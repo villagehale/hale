@@ -726,6 +726,7 @@ async function tryGroupExperienceTurn(
       send: deps.sendGroupText,
       reader: deps.groupExperienceReader,
       composer: deps.groupExperienceComposer,
+      calendar: { composer: deps.groupPlanRsvpComposer, oneToOne: deps.oneToOne },
     },
     {
       chatId: input.chatId,
@@ -788,7 +789,6 @@ async function tryGroupPlanRsvpTurn(
     senderHandle: string;
     text: string;
     tapback: LinqTapback | null;
-    tapbackMessageId?: string | null;
   },
 ): Promise<Response | null> {
   if (!linqGroupPlanRsvpEnabled() && !linqGroupPollsEnabled()) return null;
@@ -813,7 +813,6 @@ async function tryGroupPlanRsvpTurn(
       senderUserId: mappedSender.status === 'same_family' ? mappedSender.userId : null,
       text: input.text,
       tapback: input.tapback,
-      tapbackMessageId: input.tapbackMessageId,
       secretSanta: await secretSantaRunsInChat(deps.database, input.chatId),
     },
   );
@@ -2263,7 +2262,6 @@ async function answerLinqSignal(deps: LinqDoorDeps, signal: LinqSignal): Promise
       senderHandle: signal.senderHandle,
       text: '',
       tapback: parseLinqTapback(signal.reactionType),
-      tapbackMessageId: signal.messageId,
     });
     if (rsvp) return rsvp;
   }
