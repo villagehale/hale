@@ -464,6 +464,8 @@ const OPS_PAGE_PER_REF = [
   'registration_takeback_unverified',
   'billing_notice_unsent',
   'approved_action_dead',
+  // One household's calendar copy after a group lock; its ref is that household's ask row.
+  'group_plan_calendar_move',
 ] as const;
 type OpsPagePerRefSite = (typeof OPS_PAGE_PER_REF)[number];
 
