@@ -216,9 +216,9 @@ export function blackFridayRenewalCopy(
       : locale === 'zh'
         ? '续订时这个价格不变。'
         : 'This price stays when you renew.';
-  if (locale === 'zh') return `今日 ${parts.join('，')}。${stays}`;
-  if (locale === 'fr') return `${parts.join(' et ')} aujourd'hui. ${stays}`;
-  return `${parts.join(' and ')} today. ${stays}`;
+  if (locale === 'zh') return `${parts.join('，')}。${stays}`;
+  if (locale === 'fr') return `${parts.join(' et ')}. ${stays}`;
+  return `${parts.join(' and ')}. ${stays}`;
 }
 
 /** The checkout button. "Get Plus, $39/yr", and the tu / 开通 forms. */
@@ -243,9 +243,9 @@ export function blackFridayMaxHeadline(locale: 'en' | 'fr' | 'zh', saleLabel: st
 
 export function blackFridayCloseHeadline(locale: 'en' | 'fr' | 'zh', saleLabel: string): string {
   const price = blackFridayPriceLabel(locale, saleLabel);
-  if (locale === 'fr') return `Max à ${price}, aujourd'hui.`;
-  if (locale === 'zh') return `今日 Max ${price}。`;
-  return `Max for ${price}, today.`;
+  if (locale === 'fr') return `Max à ${price}.`;
+  if (locale === 'zh') return `Max ${price}。`;
+  return `Max for ${price}.`;
 }
 
 export function blackFridayYearlyNote(locale: 'en' | 'fr' | 'zh'): string {
@@ -370,4 +370,9 @@ export function blackFridayCountdownPair(
   const when = blackFridayCountdownCopy(locale, remainingMs);
   if (!when) return null;
   return { when, left: blackFridayEndsInCopy(locale, blackFridayCountdownClock(remainingMs)) };
+}
+
+/** The sale sticker on the banner and sticky bar. */
+export function blackFridaySticker(locale: 'en' | 'fr' | 'zh'): string {
+  return locale === 'zh' ? '网络星期一' : 'Cyber Monday';
 }
