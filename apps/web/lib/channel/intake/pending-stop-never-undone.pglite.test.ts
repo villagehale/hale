@@ -284,7 +284,7 @@ describe('a pending stop redelivered and read as a start', () => {
     expect(linq.requests.slice(before)).toEqual([]);
   }, 30_000);
 
-  it('flag off: the start re-enrols and is welcomed back, as on main', async () => {
+  it('flag off: the number stays stopped, because the start was not sent after the stop', async () => {
     vi.stubEnv(OPT_OUT_HOLD_UNTIL_STOP_COMMITS_ENV, 'false');
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await enrolledParent();
@@ -292,9 +292,8 @@ describe('a pending stop redelivered and read as a start', () => {
 
     const before = await stopThenStart(linq);
 
-    expect(linq.requests.slice(before)).toHaveLength(1);
-    expect(linq.requests[before]).toContain(WELCOME_BACK);
-    expect(await liveChannels()).toBe(1);
+    expect(linq.requests.slice(before)).toEqual([]);
+    expect(await liveChannels()).toBe(0);
   }, 30_000);
 
   it('positive control: a stop ends with one model-written confirmation, then silence', async () => {

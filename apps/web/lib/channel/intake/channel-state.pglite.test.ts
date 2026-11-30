@@ -39,6 +39,7 @@ import { FakeTransport } from './transport';
 const KEY = Buffer.alloc(32, 7).toString('base64');
 const PHONE = '+14165551234';
 const NOW = new Date('2026-10-01T08:30:00.000Z');
+const STOPPED_AT = new Date(NOW.getTime() - 60_000);
 
 let db: TestDb;
 
@@ -83,7 +84,7 @@ async function seedRevokedChannel(seated: boolean): Promise<{
     phoneE164Encrypted: encryptString(PHONE),
     phoneE164Hash: phoneBlindIndex(PHONE),
     verifiedAt: NOW,
-    revokedAt: NOW,
+    revokedAt: STOPPED_AT,
   });
   return { familyId, userId };
 }

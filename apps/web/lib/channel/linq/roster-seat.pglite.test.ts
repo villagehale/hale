@@ -1162,7 +1162,7 @@ describe('seatConfirmedMember for a number that texted STOP', () => {
         phoneE164: GRAN,
         verbatimReply: 'START',
         providerMessageId: `start-${granUserId}`,
-        sentAt: NOW,
+        sentAt: new Date(NOW.getTime() + 60_000),
       },
       NOW,
     );

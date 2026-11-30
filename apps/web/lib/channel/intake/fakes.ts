@@ -462,7 +462,8 @@ export function makeFakeDb(): FakeDb {
     table === schema.auditLog ||
     table === schema.children ||
     table === schema.familyMembers ||
-    table === schema.smsIntakeTurnClaims;
+    table === schema.smsIntakeTurnClaims ||
+    table === schema.consentRecords;
 
   /** A SELECT's rows. See the module note for which predicates are evaluated. */
   const selectFrom = (table: unknown) => {

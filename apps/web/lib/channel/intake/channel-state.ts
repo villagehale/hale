@@ -68,7 +68,8 @@ export async function findRevokedChannelOwner(
  *
  * Nor for a number, or a person, with a live channel: a start from someone Hale already
  * texts is a text like any other, and the number may be someone else's by now. Nor for a
- * start sent before a stop: Linq delivers a text again for hours, and the last word stands.
+ * start not sent after every stop: Linq delivers a text again for hours, and the last word
+ * stands. A text that was read as a stop is not sent after itself.
  */
 export async function findReenrollableChannelOwner(
   database: Database,
@@ -95,7 +96,7 @@ export async function findReenrollableChannelOwner(
     .select({ revokedAt: schema.parentChannels.revokedAt })
     .from(schema.parentChannels)
     .where(or(ofNumber, ofPerson));
-  if (channels.some(({ revokedAt }) => revokedAt === null || revokedAt > sentAt)) return null;
+  if (channels.some(({ revokedAt }) => revokedAt === null || revokedAt >= sentAt)) return null;
   const ledger = await database
     .select({ granted: schema.consentRecords.granted, evidence: schema.consentRecords.evidence })
     .from(schema.consentRecords)
@@ -107,10 +108,13 @@ export async function findReenrollableChannelOwner(
       ),
     );
   const stoppedAgain = ledger.some(
-    (row) => !row.granted && stopSentAt(row.evidence) > sentAt.getTime(),
+    (row) => !row.granted && stopSentAt(row.evidence) >= sentAt.getTime(),
   );
   return stoppedAgain ? null : owner;
 }
+
+/** On the consent of every re-enrolment {@link reenrolOnStart} writes. */
+const START_INTERPRETATION = 'CASL START keyword sent from the number itself';
 
 /** When the stop of {@link recordStopAgain}'s row was sent. Zero for any other row. */
 function stopSentAt(evidence: unknown): number {
@@ -126,7 +130,7 @@ async function lockNumber(tx: Database, phoneE164: string): Promise<void> {
 
 /**
  * A stop from a number with no channel to revoke. One that a start wrote meanwhile is
- * revoked. Otherwise the ledger says when the stop was sent, or nothing would, and a start
+ * revoked, and its owner returned. Otherwise the ledger says when the stop was sent, or nothing would, and a start
  * from before it could undo it. That row is only for a number a start could re-enrol: a
  * withdrawal must never be the last word on someone who is texted on another number.
  */
@@ -134,17 +138,18 @@ export async function recordStopAgain(
   database: Database,
   input: { phoneE164: string; sentAt: Date },
   now: Date,
-): Promise<void> {
-  await database.transaction(async (rawTx) => {
+): Promise<RevokedChannelOwner | null> {
+  return database.transaction(async (rawTx) => {
     const tx = rawTx as unknown as Database;
     await lockNumber(tx, input.phoneE164);
     const live = await resolveVerifiedChannelByPhone(tx, input.phoneE164);
     if (live) {
-      await revokeSmsChannel(tx, { userId: live.userId, familyId: live.familyId }, { now });
-      return;
+      const restarted = { userId: live.userId, familyId: live.familyId };
+      await revokeSmsChannel(tx, restarted, { now });
+      return restarted;
     }
     const owner = await findReenrollableChannelOwner(tx, input.phoneE164, input.sentAt);
-    if (!owner) return;
+    if (!owner) return null;
     const [consent] = await tx
       .insert(schema.consentRecords)
       .values({
@@ -165,10 +170,15 @@ export async function recordStopAgain(
       targetId: consent.id,
       after: { revoked: true },
     });
+    return null;
   });
 }
 
-/** The channel this start wrote: the one verified at the moment it was claimed. */
+/**
+ * The channel this start wrote: the one verified at the moment it was claimed, on a consent
+ * given by a start. An onboarding turn stamps its claim and its channel alike, and is not ours
+ * to finish.
+ */
 export async function findRestartedChannel(
   database: Database,
   phoneE164: string,
@@ -179,6 +189,7 @@ export async function findRestartedChannel(
       userId: schema.parentChannels.userId,
       familyId: schema.parentChannels.familyId,
       revokedAt: schema.parentChannels.revokedAt,
+      consentRecordId: schema.parentChannels.consentRecordId,
     })
     .from(schema.parentChannels)
     .where(
@@ -187,7 +198,14 @@ export async function findRestartedChannel(
         eq(schema.parentChannels.verifiedAt, claimedAt),
       ),
     );
-  return written.find((row) => row.revokedAt === null) ?? written[0] ?? null;
+  const channel = written.find((row) => row.revokedAt === null) ?? written[0];
+  if (!channel?.consentRecordId) return null;
+  const [consent] = await database
+    .select({ evidence: schema.consentRecords.evidence })
+    .from(schema.consentRecords)
+    .where(eq(schema.consentRecords.id, channel.consentRecordId));
+  const evidence = consent?.evidence as { interpretation?: unknown } | null | undefined;
+  return evidence?.interpretation === START_INTERPRETATION ? channel : null;
 }
 
 /**
@@ -226,7 +244,7 @@ export async function reenrolOnStart(
         policyVersion: POLICY_VERSION,
         evidence: {
           verbatimReply: input.verbatimReply,
-          interpretation: 'CASL START keyword sent from the number itself',
+          interpretation: START_INTERPRETATION,
         },
       })
       .returning({ id: schema.consentRecords.id });

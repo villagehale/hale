@@ -117,7 +117,8 @@ class Life {
   }
 }
 
-type Fault = 'network' | 'lost' | 400 | 429 | 500 | 503;
+/** `lost` and `taken_409`: Linq has the message, and its answer does not say so. */
+type Fault = 'network' | 'lost' | 'taken_409' | 400 | 408 | 409 | 425 | 429 | 500 | 503;
 
 /** Linq: a message posted again under a key it has seen is the message it has. */
 class Linq {
@@ -156,6 +157,7 @@ class Linq {
     this.onTaken = null;
     await taken?.();
     if (fault === 'lost') throw new TypeError('fetch failed');
+    if (fault === 'taken_409') return Response.json({ error: { code: 2002 } }, { status: 409 });
     return Response.json({ message: { id } }, { status: 202 });
   };
 }
@@ -350,7 +352,7 @@ describe('a start from a number that stopped', () => {
     expect(await record(familyId, userId)).toEqual(ONCE);
   });
 
-  it.each<Fault>(['network', 500, 503, 429])(
+  it.each<Fault>(['network', 500, 503, 429, 408, 409, 425])(
     'is finished by the redelivery when its one confirmation failed (%s)',
     async (fault) => {
       const { phone, familyId, userId } = await seedStopped();
@@ -365,12 +367,32 @@ describe('a start from a number that stopped', () => {
     },
   );
 
-  it('whose answer was lost after Linq took it is one bubble, under one key', async () => {
-    const { phone, familyId, userId } = await seedStopped();
-    phone.linq.faults.push('lost');
+  it.each<Fault>(['lost', 'taken_409'])(
+    'whose answer was %s after Linq took it is one bubble, under one key',
+    async (fault) => {
+      const { phone, familyId, userId } = await seedStopped();
+      phone.linq.faults.push(fault);
 
-    expect(await phone.deliver(START)).toMatch(/^500/);
+      expect(await phone.deliver(START)).toMatch(/^500/);
+      expect(await phone.deliver(START)).toBe('200 intake');
+
+      expect(phone.linq.bubbles).toEqual([WELCOME]);
+      expect(phone.linq.keys).toEqual([expect.any(String), phone.linq.keys[0]]);
+      expect(await record(familyId, userId)).toEqual(ONCE);
+    },
+  );
+
+  it('delivered again while its send is open, and answered 409 there, keeps its row', async () => {
+    const { phone, familyId, userId } = await seedStopped();
+    let second = '';
+    phone.linq.onTaken = async () => {
+      phone.linq.faults.push(409);
+      second = await phone.deliver(START);
+    };
+
     expect(await phone.deliver(START)).toBe('200 intake');
+    expect(second).toMatch(/^500/);
+    expect(await phone.deliver(START)).toMatch(/^200/);
 
     expect(phone.linq.bubbles).toEqual([WELCOME]);
     expect(phone.linq.keys).toEqual([expect.any(String), phone.linq.keys[0]]);
@@ -477,6 +499,37 @@ describe('a start from a number that stopped', () => {
     expect(await record(familyId, userId)).toEqual({ ...ONCE, outRows: 0, outAudits: 0 });
   });
 
+  it('does not finish the claim of an onboarding turn that died once it had provisioned', async () => {
+    const { phone, familyId, userId } = await seedParent('+15555550110');
+    const [consent] = await db.database
+      .insert(schema.consentRecords)
+      .values({
+        userId,
+        familyId,
+        consentType: 'sms_service_messages',
+        granted: true,
+        consentScope: 'onboarding',
+        policyVersion: '2026-11',
+        evidence: { verbatimReply: 'hi', interpretation: 'texted first' },
+      })
+      .returning({ id: schema.consentRecords.id });
+    await db.database
+      .update(schema.parentChannels)
+      .set({ verifiedAt: new Date(T0 + START.at * 60_000), consentRecordId: consent?.id })
+      .where(eq(schema.parentChannels.userId, userId));
+    const { id: providerMessageId } = START;
+    await db.database
+      .insert(schema.smsIntakeTurnClaims)
+      .values({ providerMessageId, claimedAt: new Date(T0 + START.at * 60_000) });
+
+    await phone.deliver(START);
+
+    expect(phone.linq.keys).toEqual([]);
+    const [claim] = await db.database.select().from(schema.smsIntakeTurnClaims);
+    expect(claim?.completedAt).toBeNull();
+    expect((await record(familyId, userId)).enrolled).toBe(0);
+  });
+
   it('that comes again and again as new texts re-enrols after each stop (control)', async () => {
     const { phone, userId } = await seedStopped();
     await phone.deliver(START);
@@ -517,14 +570,20 @@ describe('a stop sent after a start stands', () => {
     expect(phone.enqueued).toEqual([]);
   });
 
-  it('when it came from a number already stopped, in an onboarding still open', async () => {
-    const { phone, familyId, userId } = await seedStopped();
+  async function openOnboarding(parent: { phone: Phone; familyId: string; userId: string }) {
     const session = await createSession(db.database, {
-      phoneE164: phone.number,
+      phoneE164: parent.phone.number,
       state: 'awaiting_watch_reply',
       sourceCode: null,
     });
+    const { familyId, userId } = parent;
     await saveSession(db.database, session, { familyId, userId }, new Date(T0));
+  }
+
+  it('when it came from a number already stopped, in an onboarding still open', async () => {
+    const parent = await seedStopped();
+    const { phone, userId } = parent;
+    await openOnboarding(parent);
     await phone.deliver(START, new Life(0));
     await phone.deliver({ id: 'stop-2', body: 'STOP', at: 20 });
 
@@ -532,6 +591,28 @@ describe('a stop sent after a start stands', () => {
 
     await stopped(userId);
     expect(phone.linq.bubbles).toEqual([SCRIPTED_STOP_CONFIRMATION]);
+  });
+
+  it.each([
+    ['a subscribed', () => seedParent('+15555550111')],
+    ['a stopped', () => seedStopped()],
+  ])('when %s number’s text was read as a stop, and redelivered as a start', async (of, seed) => {
+    const { phone, userId } = await seed();
+    const text = { id: 'both-1', body: `that is it then, for ${of} number`, at: 10 };
+    const say = (intent: 'stop' | 'start') => ({
+      read: async () => ({ intent, confirmation: intent === 'stop' ? 'Stopped.' : WELCOME }),
+    });
+    phone.reader = say('stop');
+    phone.linq.faults.push(503);
+    expect(await phone.deliver(text)).toMatch(/^500/);
+    phone.reader = say('start');
+    const later = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000);
+
+    expect(await phone.deliver(text)).toMatch(/^200/);
+
+    later.mockRestore();
+    await stopped(userId);
+    expect(phone.linq.bubbles).toEqual([]);
   });
 
   it('when it was said on another number of the same person', async () => {
@@ -555,34 +636,50 @@ describe('a stop sent after a start stands', () => {
     expect(phone.linq.bubbles).toEqual([WELCOME]);
   });
 
-  it('when the start re-enrols the number between the stop’s look at it and its lock', async () => {
-    const stop = { id: 'stop-2', body: 'STOP', at: 20 };
-    const rehearsal = new Life();
-    await (await seedStopped()).phone.deliver(stop, rehearsal);
-    const lock = rehearsal.steps.findIndex((step) => step.includes('pg_advisory_xact_lock'));
-    const look = rehearsal.steps.findLastIndex(
-      (step, index) => index < lock && step.includes('from "parent_channels"'),
-    );
-    expect(look).toBeGreaterThan(0);
-    await db.exec(
-      'truncate table families, users, sms_intake_turn_claims, sms_intake_sessions, channel_messages, consent_records, audit_log cascade',
-    );
-    const { phone, userId } = await seedStopped();
-    const life = new Life();
-    let start = '';
-    life.afterStep = {
-      index: look,
-      run: async () => {
-        start = await phone.deliver(START);
-      },
-    };
+  it.each([
+    ['', async () => {}],
+    [', in an onboarding still open', openOnboarding],
+  ])(
+    'when the start re-enrols the number between the stop’s look at it and its lock%s',
+    async (_where, prepare) => {
+      const stop = { id: 'stop-2', body: 'STOP', at: 20 };
+      const rehearsal = new Life();
+      const rehearsed = await seedStopped();
+      await prepare(rehearsed);
+      await rehearsed.phone.deliver(stop, rehearsal);
+      const lock = rehearsal.steps.findIndex((step) => step.includes('pg_advisory_xact_lock'));
+      const look = rehearsal.steps.findLastIndex(
+        (step, index) => index < lock && step.includes('from "parent_channels"'),
+      );
+      expect(look).toBeGreaterThan(0);
+      await db.exec(
+        'truncate table families, users, sms_intake_turn_claims, sms_intake_sessions, channel_messages, consent_records, audit_log cascade',
+      );
+      const parent = await seedStopped();
+      const { phone, familyId, userId } = parent;
+      await prepare(parent);
+      const life = new Life();
+      let start = '';
+      life.afterStep = {
+        index: look,
+        run: async () => {
+          start = await phone.deliver(START);
+        },
+      };
 
-    expect(await phone.deliver(stop, life)).toBe('200 intake');
+      expect(await phone.deliver(stop, life)).toBe('200 intake');
 
-    expect(start).toBe('200 intake');
-    await stopped(userId);
-    expect(phone.linq.bubbles).toEqual([WELCOME, SCRIPTED_STOP_CONFIRMATION]);
-  });
+      expect(start).toBe('200 intake');
+      await stopped(userId);
+      expect(phone.linq.bubbles).toEqual([WELCOME, SCRIPTED_STOP_CONFIRMATION]);
+      expect(await record(familyId, userId)).toEqual({
+        ...ONCE,
+        live: 0,
+        outRows: 2,
+        outAudits: 2,
+      });
+    },
+  );
 
   it('and the start, delivered again once another start re-enrolled the number, says nothing', async () => {
     const { phone, userId } = await seedStopped();

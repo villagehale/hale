@@ -73,10 +73,12 @@ import { answerGuestDraws, owedGuestDraws } from '~/lib/channel/linq/secret-sant
 import {
   GARBLED_TEXT,
   type LinqChatService,
+  LinqSendError,
   refuseGarbledText,
 } from '~/lib/channel/linq/transport';
 import { provinceOfPostal } from '~/lib/channel/off-domain/place';
 import {
+  linqRefusedForCertain,
   plainTextWithoutLinks,
   readSendRefusal,
   sendResolvingNewChat,
@@ -113,6 +115,7 @@ import { groupsFromFindBody } from './activity-map';
 import { type IntakeAnswerComposer, OWED_LINES } from './answer';
 import { acceptCalendarDate } from './calendar-date';
 import {
+  type RevokedChannelOwner,
   findRestartedChannel,
   findRevokedChannelOwner,
   recordStopAgain,
@@ -4726,9 +4729,12 @@ async function restartFromReader(
     if (isGarbledRefusal(error)) return finished('voice_unsent');
     // VIL-348: an opt-out list that still holds this number refuses the confirmation
     // permanently (21610) although Hale has re-enrolled them. Named, never a 500 that
-    // would only retry identically after the consent write. A transient failure throws.
+    // would only retry identically after the consent write. A transient failure throws,
+    // and so does an answer that may follow a text Linq took: the next delivery asks again
+    // under the same key.
     const refusal = readSendRefusal(error);
-    if (!refusal?.permanent) throw error;
+    const unclear = error instanceof LinqSendError && !linqRefusedForCertain(error);
+    if (!refusal?.permanent || unclear) throw error;
     return finished('provider_refused');
   }
   const pipe = messagingPipe(inbound);
@@ -4796,7 +4802,7 @@ export async function handleStop(
   // reuses it rather than writing a second revocation path that could drift from it.
   // Per-USER by construction: a caregiver's STOP revokes the caregiver's channel and
   // leaves every parent in the household subscribed.
-  const owner =
+  let owner: RevokedChannelOwner | null =
     session?.familyId && session.userId
       ? { userId: session.userId, familyId: session.familyId }
       : await resolveVerifiedChannelByPhone(database, phoneE164);
@@ -4804,7 +4810,12 @@ export async function handleStop(
     ? await revokeSmsChannel(database, { userId: owner.userId, familyId: owner.familyId }, { now })
     : null;
   if (revoked?.status !== 'revoked') {
-    await recordStopAgain(database, { phoneE164, sentAt: inbound.receivedAt }, now);
+    const restarted = await recordStopAgain(
+      database,
+      { phoneE164, sentAt: inbound.receivedAt },
+      now,
+    );
+    owner = restarted ?? owner;
   }
 
   // Closed BEFORE the ack, never after: the unsubscribe is the instruction, the ack is
