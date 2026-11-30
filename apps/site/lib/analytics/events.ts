@@ -79,6 +79,11 @@ export type AnalyticsEvent =
   // The web funnel's first step after the landing: one per arrival on /pricing in any
   // locale (lib/analytics/funnel-views.ts). Carries the provider's attribution keys.
   | 'pricing_viewed'
+  // What was tapped on /pricing, in any locale: a buy button or a Text Hale door (beside
+  // its own event) or an FAQ row, with the words on it
+  // (lib/analytics/pricing-tap.ts). It counts taps on that page. The funnel still reads
+  // promo_cta_click, cta_text_click and cta_message_click, so never add the two.
+  | 'pricing_tap'
   // Server-only, from /api/checkout, after Stripe returns a session id.
   // Distinct id is `cs:` plus a hash of that id. Emits when the funnel flag
   // is on, or when this site's web analytics flag is already on.
