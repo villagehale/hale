@@ -22,6 +22,7 @@ import '../redesign.css';
 import '../redesign-dark.css';
 import '../consent.css';
 import '../promo.css';
+import { assertLocale } from '~/i18n/known-locale';
 
 // Self-hosted variable fonts (app/fonts/, Fontsource-packaged, OFL). next/font/google
 // fetched these from fonts.gstatic.com AT BUILD TIME, and a Google CDN outage failed
@@ -93,6 +94,7 @@ export async function generateMetadata({
   params: Promise<{ locale: Locale }>;
 }): Promise<Metadata> {
   const { locale } = await params;
+  assertLocale(locale);
   return homeMetadata(locale, await shareQueryForRequest(locale));
 }
 

@@ -164,6 +164,9 @@ function PriceLockup({
   const shownPlus = plus ?? promo.plus;
   const shownMax = max ?? promo.max;
   const maxPrice = shownMax;
+  // French writes the dollar sign after the number: "99 $/an", like every
+  // other French price on the site.
+  const symbolAfter = locale === 'fr';
   return (
     <div className="promo-offer">
       <p className="promo-offer-tier">Max</p>
@@ -171,15 +174,19 @@ function PriceLockup({
         <span className="promo-sr">
           Max: {blackFridayHeardPrice(locale, maxPrice.saleLabel, maxPrice.regularLabel)}
         </span>
-        <span className="promo-price-sym" aria-hidden="true">
-          {promo.symbol}
-        </span>
+        {symbolAfter ? null : (
+          <span className="promo-price-sym" aria-hidden="true">
+            {promo.symbol}
+          </span>
+        )}
         <span className="promo-price-num" aria-hidden="true">
           {maxPrice.sale}
         </span>
         <span className="promo-price-side" aria-hidden="true">
           <s className="promo-price-regular">{promoPriceLabel(locale, maxPrice.regularLabel)}</s>
-          <span className="promo-price-per">{promoYearUnit(locale)}</span>
+          <span className="promo-price-per">
+            {symbolAfter ? `${promo.symbol}${promoYearUnit(locale)}` : promoYearUnit(locale)}
+          </span>
         </span>
       </p>
       <p className="promo-offer-plus">

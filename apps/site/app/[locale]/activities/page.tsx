@@ -7,6 +7,7 @@ import { intakePrefill } from '~/lib/intake-prefill';
 import { pageSource } from '~/lib/page-source';
 import { shareCardImage, shareQueryForRequest } from '~/lib/site/share-cards';
 import { readSmsNumber } from '~/lib/text-entry';
+import { assertLocale } from '~/i18n/known-locale';
 
 interface PageProps {
   params: Promise<{ locale: Locale }>;
@@ -15,6 +16,7 @@ interface PageProps {
 
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { locale } = await params;
+  assertLocale(locale);
   const t = getTranslator(locale, 'Activities');
   const title = t('metaTitle');
   const description = t('metaDescription');
@@ -41,6 +43,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
 
 export default async function ActivitiesHub({ params, searchParams }: PageProps) {
   const { locale } = await params;
+  assertLocale(locale);
   return (
     <RedesignActivities
       locale={locale}
