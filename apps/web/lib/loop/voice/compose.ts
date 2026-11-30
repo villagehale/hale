@@ -138,8 +138,14 @@ function validateVoice<TVoice>(
   for (const text of args.voiceStrings(voice)) {
     const invented = findInventedFacts(text, args.factSlots);
     if (invented.length > 0) {
+      // Counts only: the tokens themselves are pieces of the refused text.
+      const urls = invented.filter((fact) => fact.startsWith('http')).length;
       console.error(
-        { familyId: args.familyId, voice: args.traceName, invented },
+        {
+          familyId: args.familyId,
+          voice: args.traceName,
+          invented: { times: invented.length - urls, urls },
+        },
         'voice: model invented a fact not in slots — sending deterministic copy',
       );
       return { voice: null, reason: 'invented' };
@@ -202,7 +208,12 @@ export async function composeVoice<TVoice>(
     // The model call itself failed (network/API/timeout) — the send must still go on
     // the deterministic copy rather than error out (rule #8: log, never throw/block).
     console.error(
-      { err, familyId: args.familyId, voice: args.traceName },
+      {
+        // A provider's 400 can quote the request, which holds names and titles.
+        err: err instanceof Error ? err.constructor.name : 'unknown',
+        familyId: args.familyId,
+        voice: args.traceName,
+      },
       'voice: compose call failed — sending deterministic copy',
     );
     return { voice: null, degraded: true, reason: 'unavailable' };

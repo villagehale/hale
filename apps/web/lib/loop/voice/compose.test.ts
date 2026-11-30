@@ -1,3 +1,4 @@
+import { inspect } from 'node:util';
 import type Anthropic from '@anthropic-ai/sdk';
 import type { AgentClient, Skill } from '@hale/agent';
 import { schema } from '@hale/db';
@@ -49,12 +50,12 @@ function fakeDb(capture: { agentRuns: Record<string, unknown>[] }) {
   } as never;
 }
 
-/** A fake client whose single create call returns `text`, or throws when `throws`. */
-function fakeClient(text: string | { throws: true }): AgentClient {
+/** A fake client whose single create call returns `text`, or throws `throws`. */
+function fakeClient(text: string | { throws: Error }): AgentClient {
   return {
     messages: {
       create: vi.fn(async () => {
-        if (typeof text !== 'string') throw new Error('model unavailable');
+        if (typeof text !== 'string') throw text.throws;
         return {
           content: [{ type: 'text', text }],
           usage: { input_tokens: 100, output_tokens: 20 },
@@ -65,7 +66,7 @@ function fakeClient(text: string | { throws: true }): AgentClient {
 }
 
 function run(
-  text: string | { throws: true },
+  text: string | { throws: Error },
   factSlots: string[],
   capture: { agentRuns: Record<string, unknown>[] },
 ) {
@@ -169,12 +170,40 @@ describe('composeVoice', () => {
    */
   it('degrades to null when the model call throws, never surfacing the error (rule #8)', async () => {
     const capture = { agentRuns: [] as Record<string, unknown>[] };
-    const { voice, degraded, reason } = await run({ throws: true }, [], capture);
+    const outage = { throws: new Error('model unavailable') };
+    const { voice, degraded, reason } = await run(outage, [], capture);
     expect(voice).toBeNull();
     expect(degraded).toBe(true);
     expect(reason).toBe('unavailable');
     // The control: an outage is the ONE degradation that records no run at all, so a
     // reason of 'unavailable' can never be a relabelled answer-side failure.
     expect(capture.agentRuns).toHaveLength(0);
+  });
+
+  describe('what a degraded run logs', () => {
+    class BadRequestError extends Error {}
+
+    it.each([
+      [
+        'a refused draft',
+        JSON.stringify({
+          line: 'Juniper swims at 9:15 and 9:45, see https://example.org/juniper-swim',
+        }),
+        { invented: { times: 2, urls: 1 } },
+      ],
+      [
+        'a failed call',
+        { throws: new BadRequestError('400 {"content":"Juniper swims at 9:15"}') },
+        { err: 'BadRequestError' },
+      ],
+    ])('keeps every word of %s out', async (_name, text, named) => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      await run(text, ['swim on Saturday'], { agentRuns: [] });
+      const [fields, message] = log.mock.calls[0] ?? [];
+      expect(log.mock.calls).toEqual([[fields, message]]);
+      log.mockRestore();
+      expect(fields).toEqual({ familyId: FAMILY_ID, voice: 'weekly-plan-voice', ...named });
+      expect(inspect([fields, message], { depth: null })).not.toMatch(/juniper|9:|example\.org/i);
+    });
   });
 });
