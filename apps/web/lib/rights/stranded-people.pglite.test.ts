@@ -724,6 +724,21 @@ describe('the rows go when there is nobody left to close', () => {
     },
   );
 
+  it('a number two households held keeps the newer time when it is the standing row’s', async () => {
+    const parent = await scheduled(await seedParent({ revokedAt: LONG_AGO }));
+    const standing = {
+      userId: parent.userId,
+      phoneHash: parent.hash,
+      letGoAt: new Date(NOW.getTime() - 3 * DAY),
+      askedAt: ASKED,
+      createdAt: new Date(NOW.getTime() - 2 * DAY),
+    };
+    await db.database.insert(schema.strandedPeople).values(standing);
+    await seedSession({ userId: parent.userId });
+    await erase();
+    expect(await rows()).toEqual([standing]);
+  });
+
   it('a person seated in another household keeps no row of the erased one', async () => {
     const parent = await scheduled(await seedParent());
     const other = await seedHousehold();
@@ -799,6 +814,89 @@ describe('the rows go when there is nobody left to close', () => {
     expect(await rows()).toHaveLength(1);
     await db.database.delete(schema.users).where(eq(schema.users.id, parent.userId));
     expect(await rows()).toEqual([]);
+  });
+});
+
+describe('what is locked before it is read or written', () => {
+  /**
+   * The rows of a table a transaction holds locked, this strongly or more, just before each of
+   * its statements that match. A row's `xmax` alone does not say: the stamp outlives the lock,
+   * and every seat and channel seeded here left its foreign key's. So the lock is asked for
+   * again in a savepoint. A row the transaction holds keeps the transaction's stamp, and any
+   * other takes the savepoint's.
+   */
+  function heldBefore(
+    statement: RegExp,
+    lock: 'update' | 'key share',
+    table: 'users' | 'families',
+  ): string[][] {
+    const held: string[][] = [];
+    const real = db.client.transaction.bind(db.client);
+    vi.spyOn(db.client, 'transaction').mockImplementation((run) =>
+      real((tx) => {
+        const query = tx.query.bind(tx);
+        tx.query = (async (text: string, ...rest: unknown[]) => {
+          if (statement.test(text)) {
+            await query('savepoint look');
+            await query(`select id from ${table} for ${lock}`);
+            const { rows: own } = await query<{ id: string }>(
+              `select id from ${table} where xmax = pg_current_xact_id()::xid order by id`,
+            );
+            await query('rollback to savepoint look');
+            held.push(own.map(({ id }) => id));
+          }
+          return (query as (...args: unknown[]) => unknown)(text, ...rest);
+        }) as typeof tx.query;
+        return run(tx);
+      }),
+    );
+    return held;
+  }
+
+  // Negative control: a person and a household that nothing below has a reason to lock.
+  beforeEach(async () => {
+    await seedParent();
+  });
+
+  async function seatedAgain(): Promise<Parent> {
+    const parent = await stranded();
+    const familyId = await seedHousehold();
+    await db.database
+      .insert(schema.familyMembers)
+      .values({ familyId, userId: parent.userId, role: 'co_parent' });
+    return parent;
+  }
+
+  it.each([
+    ['closed', () => stranded()],
+    ['forgotten', seatedAgain],
+  ])('a person who is %s, before their facts are read again', async (_what, seed) => {
+    const { userId } = await seed();
+    const held = heldBefore(/^select "user_id" from "family_members"/, 'update', 'users');
+    await runOrphanUserSweep(db.database, NOW);
+    expect(held).toEqual([[userId]]);
+    expect(await rows()).toEqual([]);
+  });
+
+  it('a household, before its channels and its seats are read', async () => {
+    const { familyId } = await scheduled(await seedParent());
+    const held = heldBefore(
+      /^select .*"user_id".* from "(?:parent_channels|family_members)" .*"family_id" = /,
+      'update',
+      'families',
+    );
+    expect(await erase()).toMatchObject({ erased: 1 });
+    expect(held).toEqual([[familyId], [familyId]]);
+  });
+
+  it('everyone recorded, before their rows are written', async () => {
+    const parent = await scheduled(await seedParent());
+    const partner = await seedMember(parent.familyId, {
+      externalAuthId: `sms:${phoneBlindIndex(OTHER_PHONE)}`,
+    });
+    const held = heldBefore(/^insert into "stranded_people"/, 'key share', 'users');
+    expect(await erase()).toMatchObject({ erased: 1 });
+    expect(held).toEqual([[parent.userId, partner].sort()]);
   });
 });
 

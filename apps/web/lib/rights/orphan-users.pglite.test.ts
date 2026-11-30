@@ -754,6 +754,30 @@ describe('who the orphan sweep never touches', () => {
     expect(await identity(o.userId)).toMatchObject({ name: 'Sam' });
   });
 
+  it('a stranded person who starts onboarding after they were selected stays recorded', async () => {
+    const o = await orphan();
+    await db.database.delete(schema.families).where(eq(schema.families.id, o.familyId));
+    const row = {
+      userId: o.userId,
+      phoneHash: o.hash,
+      letGoAt: LONG_AGO,
+      askedAt: LONG_AGO,
+      createdAt: NOW,
+    };
+    await db.database.insert(schema.strandedPeople).values(row);
+    beforeFirstErasure(() => seedSession({ userId: o.userId }));
+    expect(await runOrphanUserSweep(db.database, NOW)).toMatchObject({
+      swept: 0,
+      kept: { open_intake: 1 },
+    });
+    expect(await db.database.select().from(schema.strandedPeople)).toEqual([row]);
+
+    // That row is all a later run finds them by: their channel went with the household.
+    await db.database.update(schema.smsIntakeSessions).set({ closedAt: NOW });
+    expect(await runOrphanUserSweep(db.database, NOW)).toMatchObject({ swept: 1 });
+    expect(await identity(o.userId)).toMatchObject({ name: null });
+  });
+
   async function erasedHousehold() {
     const o = await orphan();
     await db.database

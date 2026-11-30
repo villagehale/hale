@@ -8,8 +8,11 @@ import { smsExternalAuthId, verifyPromoJoinCode } from '~/lib/billing/new-visito
 import { hashOtpCode } from '~/lib/channels/otp';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
+import { provisionAndWriteChildren } from '~/lib/onboarding/persist';
 import { type TestDb, createTestDb } from '~/lib/testing/pglite';
 import { ensureAccount, lockAccount } from './account-lock';
+
+vi.mock('~/auth', () => ({ auth: vi.fn() }));
 
 /**
  * The race itself needs two connections, which pglite does not have: it was run on
@@ -161,6 +164,49 @@ describe('a code verified on the site', () => {
     expect(
       await db.database.select({ userId: schema.familyMembers.userId }).from(schema.familyMembers),
     ).toEqual([{ userId }]);
+  });
+});
+
+describe('a parent onboarding on the web', () => {
+  const PARENT = { externalAuthId: IDENTITY, email: 'parent@example.test', name: 'Sam' };
+  const CHILD = {
+    name: 'Pip',
+    lastName: null,
+    dateOfBirth: '2023-01-10',
+    gender: 'unspecified' as const,
+  };
+  const CLOSE = 'update users set external_auth_id = null;';
+  const onboard = () => inTx((tx) => provisionAndWriteChildren(tx, PARENT, [CHILD]));
+  const seats = () =>
+    db.database.select({ userId: schema.familyMembers.userId }).from(schema.familyMembers);
+
+  it.each([
+    ['closed', CLOSE],
+    [
+      'closed and made anew',
+      `${CLOSE} insert into users (external_auth_id) values ('${IDENTITY}');`,
+    ],
+  ])('seats nobody when the account was %s after it was read', async (_what, happens) => {
+    await seedUser(IDENTITY);
+    const real = db.client.transaction.bind(db.client);
+    vi.spyOn(db.client, 'transaction').mockImplementationOnce((run) =>
+      real((tx) => {
+        const query = tx.query.bind(tx);
+        tx.query = (async (text: string, ...rest: unknown[]) => {
+          if (text.endsWith('for key share')) await tx.exec(happens);
+          return (query as (...args: unknown[]) => unknown)(text, ...rest);
+        }) as typeof tx.query;
+        return run(tx);
+      }),
+    );
+    await expect(onboard()).rejects.toThrow('the account was closed before it was seated');
+    expect(await seats()).toEqual([]);
+  });
+
+  it('positive control: the same account, left as it is, is seated', async () => {
+    const userId = await seedUser(IDENTITY);
+    await onboard();
+    expect(await seats()).toEqual([{ userId }]);
   });
 });
 
