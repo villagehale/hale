@@ -21,8 +21,7 @@ import { logoSrc, shoreSrc } from './assets';
 import { ShoreArt } from './shore-hero';
 import { TextDoor } from './text-door';
 import { BlackFridayBanner } from '~/components/promo/black-friday-banner';
-import { BlackFridaySticky } from '~/components/promo/black-friday-sticky';
-import { PromoBanner, PromoFaqItems, PromoSection, PromoStickyCta, TierSalePrice } from '~/components/promo/holiday-promo';
+import { PromoBanner, PromoFaqItems, PromoSection, TierSalePrice } from '~/components/promo/holiday-promo';
 import { FoundingCheckoutLink } from '~/components/promo/founding-checkout-link';
 import {
   type BlackFridayOffer,
@@ -136,11 +135,11 @@ export function RedesignPricing({
 
   return (
     <>
-      {blackFriday ? <BlackFridayBanner offer={blackFriday} locale={locale} /> : promo ? <PromoBanner promo={promo} locale={locale} cyberMonday={false} /> : null}
+      {blackFriday ? <BlackFridayBanner offer={blackFriday} locale={locale} seePrices={false} /> : promo ? <PromoBanner promo={promo} locale={locale} cyberMonday={false} jump={false} /> : null}
       <SiteHeader locale={locale} source={source} />
       <div className="rd">
         <FaqDeepLink />
-<div className="stage sp-stage">
+<div className={promo ? 'stage sp-stage sp-sale' : 'stage sp-stage'}>
 <ShoreArt />
 <main id="main" className="sp-hero">
   <PricingHeroCopy
@@ -155,7 +154,7 @@ export function RedesignPricing({
  </main>
 </div>
 <div className="hs-page">
-{promo ? <PromoSection promo={promo} todayPlus={blackFriday?.plus} todayMax={blackFriday?.max} checkoutQuery={blackFriday?.checkoutQuery ?? ''} cyberMonday={blackFriday != null} locale={locale} smsNumber={smsNumber} prefill={prefill} mode={mode} source={source} /> : null}
+{promo ? <PromoSection promo={promo} todayPlus={blackFriday?.plus} todayMax={blackFriday?.max} checkoutQuery={blackFriday?.checkoutQuery ?? ''} cyberMonday={blackFriday != null} buyFirst locale={locale} smsNumber={smsNumber} prefill={prefill} mode={mode} source={source} /> : null}
 <section className="hs hs-wash-c" id="pricing">
  <div className="hs-wrap">
   <ol className="hs-tiers">
@@ -229,7 +228,6 @@ export function RedesignPricing({
 
 
       </div>
-      {blackFriday ? <BlackFridaySticky offer={blackFriday} locale={locale} /> : promo ? <PromoStickyCta promo={promo} locale={locale} smsNumber={smsNumber} prefill={prefill} mode={mode} source={source} /> : null}
       <SiteFooter locale={locale} />
     </>
   );

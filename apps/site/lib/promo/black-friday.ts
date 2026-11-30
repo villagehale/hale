@@ -210,10 +210,9 @@ export function blackFridayRenewalCopy(
     if (locale === 'zh') return `${plan} ${price}`;
     return `${plan} is ${price}`;
   };
-  const parts = [
-    plus ? named('Plus', plus) : null,
-    max ? named('Max', max) : null,
-  ].filter((part): part is string => part !== null);
+  const parts = [plus ? named('Plus', plus) : null, max ? named('Max', max) : null].filter(
+    (part): part is string => part !== null,
+  );
   if (locale === 'zh') return `${parts.join('，')}。`;
   if (locale === 'fr') return `${parts.join(' et ')}.`;
   return `${parts.join(' and ')}.`;
@@ -281,7 +280,10 @@ export function blackFridayEndsLine(locale: 'en' | 'fr' | 'zh'): string {
 }
 
 /** Today's price on the mobile bar and the sticky. No strike, no unit. */
-export function blackFridayShortPriceLine(locale: 'en' | 'fr' | 'zh', offer: BlackFridayOffer): string {
+export function blackFridayShortPriceLine(
+  locale: 'en' | 'fr' | 'zh',
+  offer: BlackFridayOffer,
+): string {
   const bits: string[] = [];
   if (offer.plus) bits.push(`Plus ${blackFridayPlainAmount(locale, offer.plus.sale, false)}`);
   if (offer.max) bits.push(`Max ${blackFridayPlainAmount(locale, offer.max.sale, false)}`);
@@ -303,18 +305,28 @@ export function blackFridayCloseLabel(locale: 'en' | 'fr' | 'zh'): string {
 }
 
 /** Accessible name for the bar link. Prices are today's, with the unit. */
-export function blackFridayBarLabel(locale: 'en' | 'fr' | 'zh', offer: BlackFridayOffer): string {
+export function blackFridayBarLabel(
+  locale: 'en' | 'fr' | 'zh',
+  offer: BlackFridayOffer,
+  includeSee = true,
+): string {
   const bits: string[] = [];
   if (offer.plus) bits.push(`Plus ${blackFridayPlainAmount(locale, offer.plus.sale, true)}`);
   if (offer.max) bits.push(`Max ${blackFridayPlainAmount(locale, offer.max.sale, true)}`);
-  const see = blackFridaySeePrices(locale);
   const prices = bits.join(' · ');
+  if (!includeSee) {
+    if (locale === 'zh') return `网络星期一。${prices}`;
+    return `Cyber Monday. ${prices}.`;
+  }
+  const see = blackFridaySeePrices(locale);
   if (locale === 'zh') return `网络星期一。${prices}。${see}`;
   return `Cyber Monday. ${prices}. ${see}.`;
 }
 
 /** Under the clock digits. Not uppercased. */
-export function blackFridayClockLabels(locale: 'en' | 'fr' | 'zh'): readonly [string, string, string] {
+export function blackFridayClockLabels(
+  locale: 'en' | 'fr' | 'zh',
+): readonly [string, string, string] {
   if (locale === 'fr') return ['h', 'min', 's'];
   if (locale === 'zh') return ['时', '分', '秒'];
   return ['hrs', 'min', 'sec'];

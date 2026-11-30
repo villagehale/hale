@@ -1,0 +1,148 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import type { Locale } from '~/i18n/routing';
+import { RedesignHome } from '~/components/redesign/home';
+import { RedesignPricing } from '~/components/redesign/pricing';
+import {
+  blackFridayPlanButton,
+  blackFridaySeePrices,
+  resolveBlackFridayOffer,
+} from '~/lib/promo/black-friday';
+import { buildHolidayPromo } from '~/lib/promo/holiday';
+import { holidayMaxCta, promoSeeOffer, promoTextStart } from '~/lib/promo/promo-copy';
+
+/**
+ * /pricing leads with the Max checkout button as the dark primary.
+ * Home stays text-first, and still shows See prices plus the sticky bar.
+ */
+
+const IDS = {
+  HOLIDAY_PROMO_ENABLED: 'true',
+  STRIPE_PRICE_BF_PLUS_ANNUAL_CAD: 'price_bf_plus_cad',
+  STRIPE_PRICE_BF_PLUS_ANNUAL_USD: 'price_bf_plus_usd',
+  STRIPE_PRICE_BF_MAX_ANNUAL_CAD: 'price_bf_max_cad',
+  STRIPE_PRICE_BF_MAX_ANNUAL_USD: 'price_bf_max_usd',
+};
+
+const door = { smsNumber: '+16475551234', prefill: 'Hi Hale' };
+const locales = ['en', 'fr', 'zh'] as const satisfies readonly Locale[];
+const currencies = ['CAD', 'USD'] as const;
+
+function saleCtas(html: string): string {
+  const section = html.match(/id="founding"[\s\S]*?<\/section>/)?.[0] ?? '';
+  return section.match(/<div class="promo-ctas"[^>]*>[\s\S]*?<\/div>/)?.[0] ?? '';
+}
+
+function slots(ctas: string): { weight: string; html: string }[] {
+  return [
+    ...ctas.matchAll(
+      /<span class="promo-cta" data-promo-weight="(primary|secondary)">([\s\S]*?)<\/span>/g,
+    ),
+  ].map((match) => ({ weight: match[1] ?? '', html: match[2] ?? '' }));
+}
+
+describe('pricing sale-card button order and weight', () => {
+  const at = new Date('2026-11-30T12:00:00.000Z');
+
+  for (const locale of locales) {
+    for (const currency of currencies) {
+      const country = currency === 'USD' ? 'US' : 'CA';
+      const offer = resolveBlackFridayOffer({ now: at, country, env: IDS });
+      const promo = buildHolidayPromo('black_friday', currency);
+      const label = blackFridayPlanButton(locale, 'max', offer?.max?.saleLabel ?? '');
+      const textStart = promoTextStart(locale);
+      const see = blackFridaySeePrices(locale);
+
+      it(`${locale} ${currency} Cyber Monday: Max is the dark primary and Text Hale is secondary`, () => {
+        expect(offer?.max?.saleLabel).toBeTruthy();
+        const html = renderToStaticMarkup(
+          createElement(RedesignPricing, { ...door, locale, promo, blackFriday: offer }),
+        );
+        const ctas = saleCtas(html);
+        expect(ctas).toContain('data-promo-cta-order="buy-first"');
+        const [first, second] = slots(ctas);
+        expect(first?.weight).toBe('primary');
+        expect(second?.weight).toBe('secondary');
+        expect(first?.html).toContain('class="btn btn-hero promo-btn"');
+        expect(first?.html).toContain('href="/api/checkout?tier=max"');
+        expect(first?.html).toContain(label);
+        expect(first?.html).not.toContain('promo-lockin');
+        expect(second?.html).toContain('class="promo-lockin"');
+        expect(second?.html).toContain(textStart);
+        expect(second?.html).not.toContain('promo-btn');
+        expect(second?.html).not.toContain('/api/checkout');
+        expect(html).toContain('promo-buy-first');
+        expect(html).not.toContain(see);
+        expect(html).not.toContain('bf-sticky');
+        expect(html).not.toContain('promo-sticky');
+        expect(html).not.toContain('<a class="bf-banner-link"');
+      });
+
+      it(`${locale} ${currency} home stays text-first during Cyber Monday`, () => {
+        const html = renderToStaticMarkup(
+          createElement(RedesignHome, { ...door, locale, promo, blackFriday: offer }),
+        );
+        const ctas = saleCtas(html);
+        expect(ctas).toContain('data-promo-cta-order="text-first"');
+        const [first, second] = slots(ctas);
+        expect(first?.weight).toBe('primary');
+        expect(second?.weight).toBe('secondary');
+        expect(first?.html).toContain('class="btn btn-hero promo-btn"');
+        expect(first?.html).toContain(textStart);
+        expect(first?.html).not.toContain('/api/checkout');
+        expect(second?.html).toContain('class="promo-lockin"');
+        expect(second?.html).toContain('href="/api/checkout?tier=max"');
+        expect(second?.html).toContain(label);
+        expect(second?.html).not.toContain('promo-btn');
+        expect(html).not.toContain('promo-buy-first');
+        expect(html).toContain(see);
+        expect(html).toContain('bf-sticky');
+        expect(html).toContain('<a class="bf-banner-link"');
+      });
+    }
+  }
+
+  for (const locale of locales) {
+    for (const currency of currencies) {
+      const promo = buildHolidayPromo('holiday', currency);
+      const label = holidayMaxCta(locale, promo.max.saleLabel);
+      const textStart = promoTextStart(locale);
+
+      it(`${locale} ${currency} holiday pricing: Max is the dark primary`, () => {
+        const html = renderToStaticMarkup(
+          createElement(RedesignPricing, { ...door, locale, promo }),
+        );
+        const ctas = saleCtas(html);
+        expect(ctas).toContain('data-promo-cta-order="buy-first"');
+        const [first, second] = slots(ctas);
+        expect(first?.weight).toBe('primary');
+        expect(first?.html).toContain('class="btn btn-hero promo-btn"');
+        expect(first?.html).toContain('href="/api/checkout?tier=max"');
+        expect(first?.html).toContain(label);
+        expect(second?.weight).toBe('secondary');
+        expect(second?.html).toContain('class="promo-lockin"');
+        expect(second?.html).toContain(textStart);
+        expect(second?.html).not.toContain('promo-btn');
+        expect(html).not.toContain('promo-bar-link');
+        expect(html).not.toContain('promo-sticky');
+        expect(html).not.toContain(promoSeeOffer(locale));
+      });
+
+      it(`${locale} ${currency} holiday home stays text-first, with the jump and the sticky bar`, () => {
+        const html = renderToStaticMarkup(createElement(RedesignHome, { ...door, locale, promo }));
+        const ctas = saleCtas(html);
+        expect(ctas).toContain('data-promo-cta-order="text-first"');
+        const [first, second] = slots(ctas);
+        expect(first?.html).toContain('class="btn btn-hero promo-btn"');
+        expect(first?.html).toContain(textStart);
+        expect(second?.html).toContain('class="promo-lockin"');
+        expect(second?.html).toContain(label);
+        expect(second?.html).toContain('href="/api/checkout?tier=max"');
+        expect(html).toContain('promo-bar-link');
+        expect(html).toContain('promo-sticky');
+        expect(html).not.toContain('promo-buy-first');
+      });
+    }
+  }
+});

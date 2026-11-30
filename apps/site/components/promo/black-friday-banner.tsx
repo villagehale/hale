@@ -105,7 +105,8 @@ function BlackFridayCount({
 }) {
   const remaining = useBlackFridayCountdownRemaining(serverNow);
   if (remaining !== null && remaining <= 0) return null;
-  const clock = remaining === null ? BLACK_FRIDAY_COUNTDOWN_HOLD : blackFridayCountdownClock(remaining);
+  const clock =
+    remaining === null ? BLACK_FRIDAY_COUNTDOWN_HOLD : blackFridayCountdownClock(remaining);
   const [hh = '88', mm = '88', ss = '88'] = clock.split(':');
   const [hours, minutes, seconds] = blackFridayClockLabels(locale);
   const live = remaining !== null;
@@ -178,14 +179,24 @@ function PriceLine({ offer, locale }: { offer: BlackFridayOffer; locale: Locale 
   );
 }
 
-/** Desktop row: struck price, Ends in, the clock, See prices. */
-function BlackFridayDesktopCluster({ offer, locale }: { offer: BlackFridayOffer; locale: Locale }) {
+/** Desktop row: struck price, Ends in, the clock, and See prices unless this is already /pricing. */
+function BlackFridayDesktopCluster({
+  offer,
+  locale,
+  seePrices = true,
+}: {
+  offer: BlackFridayOffer;
+  locale: Locale;
+  seePrices?: boolean;
+}) {
   return (
     <span className="bf-desk">
       <span className={`bf-sticker ${heroBrush.className}`}>{blackFridaySticker(locale)}</span>
       <PriceLine offer={offer} locale={locale} />
       <BlackFridayCount serverNow={offer.serverNow} locale={locale} labeled />
-      <span className={`bf-see ${bfInter.className}`}>{blackFridaySeePrices(locale)}</span>
+      {seePrices ? (
+        <span className={`bf-see ${bfInter.className}`}>{blackFridaySeePrices(locale)}</span>
+      ) : null}
     </span>
   );
 }
@@ -197,19 +208,25 @@ function BlackFridayDesktopCluster({ offer, locale }: { offer: BlackFridayOffer;
 export function BlackFridayMobileCluster({
   offer,
   locale,
+  seePrices = true,
 }: {
   offer: BlackFridayOffer;
   locale: Locale;
+  seePrices?: boolean;
 }) {
   return (
     <span className="bf-mob">
       <span className="bf-lead">
         <span className={`bf-sticker ${heroBrush.className}`}>{blackFridaySticker(locale)}</span>
-        <span className={`bf-prices ${bfInter.className}`}>{blackFridayShortPriceLine(locale, offer)}</span>
+        <span className={`bf-prices ${bfInter.className}`}>
+          {blackFridayShortPriceLine(locale, offer)}
+        </span>
         <span className={`bf-ends ${bfMono.className}`}>{blackFridayEndsLine(locale)}</span>
       </span>
       <BlackFridayClock serverNow={offer.serverNow} locale={locale} />
-      <span className={`bf-see ${bfInter.className}`}>{blackFridaySeePrices(locale)}</span>
+      {seePrices ? (
+        <span className={`bf-see ${bfInter.className}`}>{blackFridaySeePrices(locale)}</span>
+      ) : null}
     </span>
   );
 }
@@ -234,27 +251,39 @@ export function BlackFridayClose({
   );
 }
 
-/** Black bar in the promo-bar slot. The whole cluster links to pricing. */
+/** Black bar in the promo-bar slot. The whole cluster links to pricing, except on /pricing. */
 export function BlackFridayBanner({
   offer,
   locale,
+  seePrices = true,
 }: {
   offer: BlackFridayOffer;
   locale: Locale;
+  /** False on /pricing: the See prices pill links here, so it is not a link. */
+  seePrices?: boolean;
 }) {
   useRestoreWhenGateCloses(offer.serverNow, offer.checkoutQuery.length > 0);
   const { dismissed, dismiss } = useBlackFridayDismissed();
   if (dismissed) return null;
+  const cluster = (
+    <>
+      <BlackFridayDesktopCluster offer={offer} locale={locale} seePrices={seePrices} />
+      <BlackFridayMobileCluster offer={offer} locale={locale} seePrices={seePrices} />
+    </>
+  );
   return (
     <div className="rd bf-banner" data-bf="1" data-bf-currency={offer.currency}>
-      <a
-        className="bf-banner-link"
-        href={localeHref(locale, '/pricing')}
-        aria-label={blackFridayBarLabel(locale, offer)}
-      >
-        <BlackFridayDesktopCluster offer={offer} locale={locale} />
-        <BlackFridayMobileCluster offer={offer} locale={locale} />
-      </a>
+      {seePrices ? (
+        <a
+          className="bf-banner-link"
+          href={localeHref(locale, '/pricing')}
+          aria-label={blackFridayBarLabel(locale, offer)}
+        >
+          {cluster}
+        </a>
+      ) : (
+        <div className="bf-banner-link">{cluster}</div>
+      )}
       <BlackFridayClose locale={locale} onDismiss={dismiss} />
     </div>
   );

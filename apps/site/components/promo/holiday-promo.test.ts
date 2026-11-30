@@ -193,14 +193,18 @@ for (const { phase, currency } of CASES) {
         expect(body).not.toMatch(/by the year or the month/i);
       });
 
-      it('offers Stripe Checkout from the sale buttons and a mobile sticky CTA', () => {
+      it('offers Stripe Checkout from the sale buttons, and the sticky bar only on home', () => {
         expect(html).toContain('data-cta="promo_cta_click"');
         expect(html).toContain('href="/api/checkout?tier=max"');
         if (name === 'pricing') expect(html).toContain('href="/api/checkout?tier=plus"');
         expect(html).not.toContain('/settings/founding');
         expect(html).not.toContain('plan=');
         expect(html).not.toContain('villagehale.com/founding');
-        expect(html).toContain('promo-sticky');
+        if (name === 'home') expect(html).toContain('promo-sticky');
+        else {
+          expect(html).not.toContain('promo-sticky');
+          expect(html).not.toContain('bf-sticky');
+        }
       });
     });
   }

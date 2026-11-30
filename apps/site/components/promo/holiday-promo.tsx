@@ -108,10 +108,13 @@ export function PromoBanner({
   promo,
   locale = 'en',
   cyberMonday = false,
+  jump = true,
 }: {
   promo: HolidayPromo;
   locale?: Locale;
   cyberMonday?: boolean;
+  /** False on /pricing. The jump lands on this page. */
+  jump?: boolean;
 }) {
   const max = promoPriceLabel(locale, promo.max.saleLabel);
   const plus = promoPriceLabel(locale, promo.plus.saleLabel);
@@ -128,16 +131,18 @@ export function PromoBanner({
           <span className="promo-bar-long">, Plus {plus}</span>
           <span className="promo-bar-long">. {promoJoinBy(locale)}</span>.
         </span>
-        <a className="promo-bar-link" href={`#${PROMO_OFFER_ID}`}>
-          {locale === 'en' ? (
-            <>
-              See<span className="promo-bar-long"> the</span> offer
-            </>
-          ) : (
-            promoSeeOffer(locale)
-          )}
-          <Arrow />
-        </a>
+        {jump ? (
+          <a className="promo-bar-link" href={`#${PROMO_OFFER_ID}`}>
+            {locale === 'en' ? (
+              <>
+                See<span className="promo-bar-long"> the</span> offer
+              </>
+            ) : (
+              promoSeeOffer(locale)
+            )}
+            <Arrow />
+          </a>
+        ) : null}
       </p>
     </div>
   );
@@ -292,6 +297,57 @@ function PromoPhone({ locale }: { locale: Locale }) {
   );
 }
 
+/** Max checkout and the text door. On /pricing, Max is the dark primary and comes first. */
+function SaleCtas({
+  buyFirst,
+  maxLabel,
+  phase,
+  currency,
+  checkoutQuery,
+  door,
+}: {
+  buyFirst: boolean;
+  maxLabel: string;
+  phase: HolidayPromo['phase'];
+  currency: HolidayPromo['currency'];
+  checkoutQuery: string;
+  door: DoorProps;
+}) {
+  const text = (
+    <span className="promo-cta" data-promo-weight={buyFirst ? 'secondary' : 'primary'}>
+      <TextDoor
+        className={buyFirst ? 'promo-lockin' : 'btn btn-hero promo-btn'}
+        placement="promo_section"
+        {...door}
+      >
+        {buyFirst ? null : <Bubble />}
+        {promoTextStart(door.locale)}
+      </TextDoor>
+    </span>
+  );
+  const buy = (
+    <span className="promo-cta" data-promo-weight={buyFirst ? 'primary' : 'secondary'}>
+      <FoundingCheckoutLink
+        className={buyFirst ? 'btn btn-hero promo-btn' : 'promo-lockin'}
+        placement="promo_section"
+        phase={phase}
+        currency={currency}
+        plan="max"
+        query={checkoutQuery}
+      >
+        {maxLabel}
+        <Arrow />
+      </FoundingCheckoutLink>
+    </span>
+  );
+  return (
+    <div className="promo-ctas" data-promo-cta-order={buyFirst ? 'buy-first' : 'text-first'}>
+      {buyFirst ? buy : text}
+      {buyFirst ? text : buy}
+    </div>
+  );
+}
+
 /** The sale offer. The id is what the banner and sticky bar jump to. */
 export function PromoSection({
   promo,
@@ -299,6 +355,7 @@ export function PromoSection({
   todayMax = null,
   checkoutQuery = '',
   cyberMonday = false,
+  buyFirst = false,
   ...door
 }: {
   promo: HolidayPromo;
@@ -307,6 +364,8 @@ export function PromoSection({
   checkoutQuery?: string;
   /** Cyber Monday gate is open (through 2026-12-01T08:00:00Z). */
   cyberMonday?: boolean;
+  /** /pricing: Max buy is the dark primary and sits above the text door. */
+  buyFirst?: boolean;
 } & DoorProps) {
   const plusPrice = todayPlus ?? promo.plus;
   const maxPrice = todayMax ?? promo.max;
@@ -314,9 +373,23 @@ export function PromoSection({
     cyberMonday || plusPrice.sale !== promo.plus.sale || maxPrice.sale !== promo.max.sale;
   const { locale } = door;
   const saleLines = promoSaleLines(locale, oneDay);
+  const ctas = (
+    <SaleCtas
+      buyFirst={buyFirst}
+      maxLabel={
+        oneDay
+          ? blackFridayPlanButton(locale, 'max', maxPrice.saleLabel)
+          : holidayMaxCta(locale, maxPrice.saleLabel)
+      }
+      phase={promo.phase}
+      currency={promo.currency}
+      checkoutQuery={checkoutQuery}
+      door={door}
+    />
+  );
   return (
     <section
-      className="hs promo-sec promo-notes"
+      className={buyFirst ? 'hs promo-sec promo-notes promo-buy-first' : 'hs promo-sec promo-notes'}
       id={PROMO_OFFER_ID}
       aria-labelledby={`${PROMO_OFFER_ID}-h`}
       data-promo-phase={oneDay ? 'black_friday' : promo.phase}
@@ -341,32 +414,20 @@ export function PromoSection({
                 ) : null}
               </h2>
               <PriceLockup promo={promo} plus={plusPrice} max={maxPrice} locale={locale} />
-              <p className="promo-price-note">{blackFridayRefundLine(locale)}</p>
+              {buyFirst ? null : (
+                <p className="promo-price-note">{blackFridayRefundLine(locale)}</p>
+              )}
+              {buyFirst ? ctas : null}
+              {buyFirst ? (
+                <p className="promo-price-note">{blackFridayRefundLine(locale)}</p>
+              ) : null}
               {oneDay ? null : <p className="promo-lede">{holidayCardLede(locale)}</p>}
               <ul className="promo-chips">
                 {promoChips(locale).map((chip) => (
                   <li key={chip}>{chip}</li>
                 ))}
               </ul>
-              <div className="promo-ctas">
-                <TextDoor className="btn btn-hero promo-btn" placement="promo_section" {...door}>
-                  <Bubble />
-                  {promoTextStart(locale)}
-                </TextDoor>
-                <FoundingCheckoutLink
-                  className="promo-lockin"
-                  placement="promo_section"
-                  phase={promo.phase}
-                  currency={promo.currency}
-                  plan="max"
-                  query={checkoutQuery}
-                >
-                  {oneDay
-                    ? blackFridayPlanButton(locale, 'max', maxPrice.saleLabel)
-                    : holidayMaxCta(locale, maxPrice.saleLabel)}
-                  <Arrow />
-                </FoundingCheckoutLink>
-              </div>
+              {buyFirst ? null : ctas}
               <p className="promo-fine">{promoFinePrint(locale, oneDay)}</p>
             </div>
             <div className="promo-notes-aside" aria-hidden="true">
