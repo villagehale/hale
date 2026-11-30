@@ -41,6 +41,12 @@
  * them, so an email's PIN "1987" goes. Digits spelled out in words are not read as
  * digits; they stay with the prompt and the eval.
  *
+ * A letter with no case (Chinese, Japanese, Korean, Thai, Arabic) is written straight
+ * against a code or a digit run and is never part of one, so it hides neither. What else
+ * such text writes straight against its letters is let through: a word with its number
+ * ("Grade5学生", "iPhone15"), a year with its counter ("2026年"), an amount of money an email
+ * gave as one ("1500加元" for "$1,500"), and digits no email carries ("1000メートル") (VIL-843).
+ *
  * Codes in short upper-case groups split by one space, slash or dot ("AB 12 CD") are a
  * code when an email carries the same letters and digits in that order, so a route
  * ("TTC 504") the email never wrote as one code is kept. Hale's own find refs
@@ -120,6 +126,18 @@ const QUANTITY = /^\p{Nd}+\p{L}{0,2}$/u;
 // "48-29-13", "482 913"). Four digits or more read as a code.
 const DIGIT_GROUPS = /(?<![\p{L}\p{N}])\p{Nd}+(?:[^\p{L}\p{N}]{1,3}\p{Nd}+)*(?![\p{L}\p{N}])/gu;
 const CODE_MIN_DIGITS = 4;
+const YEAR_COUNTER = /^\s?[年년]/u;
+const MONEY = '(?:[加美][元币幣]|[元块塊圆圓円원]|บาท|ドル|달러)';
+const MONEY_COUNTER = new RegExp(`^\\s?${MONEY}`, 'u');
+/** The longest counter of money, and a space. */
+const MONEY_REACH = 4;
+// An amount as an email writes one: after a currency sign, or before a counter of money.
+const EMAIL_AMOUNT = new RegExp(
+  `\\p{Sc}\\s?(\\p{Nd}[\\p{Nd},]*)|(\\p{Nd}[\\p{Nd},]*)\\s?${MONEY}`,
+  'gu',
+);
+// 'Grade5', 'Room204', 'iPhone15': a word with small letters and a number of up to three digits.
+const NUMBERED_WORD = /^\p{L}*\p{Ll}\p{L}*\p{Nd}{1,3}$/u;
 // '10:30', '9.45', '10-12': two groups of two digits or fewer.
 const CLOCK_GROUP_MAX_DIGITS = 2;
 // Upper-case letters and digits in short groups split by one space, slash or dot
@@ -128,6 +146,24 @@ const CLOCK_GROUP_MAX_DIGITS = 2;
 const SPACED_CODE =
   /(?<![\p{L}\p{N}])[\p{Lu}\p{Nd}]{1,6}(?:[\s/.·][\p{Lu}\p{Nd}]{1,6}){1,5}(?![\p{L}\p{N}])/gu;
 const SPACED_CODE_MIN_GROUPS = 3;
+interface CodePatterns {
+  code: RegExp;
+  spacedCode: RegExp;
+  digitGroups: RegExp;
+}
+const ENDED_BY_ANY_LETTER: CodePatterns = {
+  code: CODE,
+  spacedCode: SPACED_CODE,
+  digitGroups: DIGIT_GROUPS,
+};
+/** The same three where a letter with no case may stand straight against them. */
+const BESIDE_LETTER: CodePatterns = {
+  code: /(?<![\p{Lu}\p{Ll}\p{Lt}\p{N}_-])[\p{Lu}\p{Ll}\p{Lt}\p{Nd}]+(?:[-_][\p{Lu}\p{Ll}\p{Lt}\p{Nd}]+)*(?![\p{Lu}\p{Ll}\p{Lt}\p{N}_])/gu,
+  spacedCode:
+    /(?<![\p{Lu}\p{Ll}\p{Lt}\p{N}])[\p{Lu}\p{Nd}]{1,6}(?:[\s/.·][\p{Lu}\p{Nd}]{1,6}){1,5}(?![\p{Lu}\p{Ll}\p{Lt}\p{N}])/gu,
+  digitGroups:
+    /(?<![\p{Lu}\p{Ll}\p{Lt}\p{N}])\p{Nd}+(?:[^\p{L}\p{N}]{1,3}\p{Nd}+)*(?![\p{Lu}\p{Ll}\p{Lt}\p{N}])/gu,
+};
 // Every digit run in a text with no letter between its digits: how an email carries digits.
 const DIGIT_RUN = /\p{Nd}(?:[^\p{L}\p{Nd}]*\p{Nd})*/gu;
 const YEAR = /^(?:19|20)\d{2}$/;
@@ -143,9 +179,11 @@ type ShapesExempt = (text: string) => boolean;
 
 interface EmailShapes {
   shapesExempt: ShapesExempt;
-  /** Whether an email carries these letters and digits in this order, whatever sits
+  /** Whether an email carries this key's letters and digits in this order, whatever sits
    * between them. */
-  carries: (alphanumerics: string) => boolean;
+  carries: (key: string) => boolean;
+  /** Whether an email gives these digits as an amount of money. */
+  prices: (digits: string) => boolean;
 }
 
 const ANY_DIGIT = /\p{Nd}/gu;
@@ -189,6 +227,7 @@ const LOOKALIKE_VALUE: Readonly<Record<string, string>> = {
   Ι: '1',
   ӏ: '1',
 };
+const KEY_LOOKALIKE = /[oоοiіιlӏ]/gu;
 const WORD_TIME =
   /(?<![\p{L}\p{N}_])(\d{1,2})(?:[:.](\d{2}))?\s?(?:([ap])\.?m\.?|h(\d{2})?)(?![\p{L}\p{N}_])/giu;
 const DASH = /^[-‐-―−]$/u;
@@ -208,6 +247,15 @@ function digitReadOf(read: string): string {
         ? run.replace(DIGIT_LOOKALIKE, (letter) => LOOKALIKE_VALUE[letter] as string)
         : run,
     );
+}
+
+/** A code's letters and digits as its key: in one case first, then a letter that stands for
+ * a digit as the digit, so a code in lower case has the key it has in capitals. */
+function codeKey(code: string): string {
+  return code
+    .replace(/[^\p{L}\p{N}]/gu, '')
+    .toLowerCase()
+    .replace(KEY_LOOKALIKE, (letter) => (/[oоο]/u.test(letter) ? '0' : '1'));
 }
 
 function isClock(hours: number, minutes: number, maxHours: number): boolean {
@@ -369,15 +417,35 @@ function isClockOrRange(groups: readonly string[]): boolean {
   return groups.length === 2 && groups.every((group) => group.length <= CLOCK_GROUP_MAX_DIGITS);
 }
 
+function overlaps(found: readonly Token[], from: number, to: number): boolean {
+  return found.some((token) => token.from < to && from < token.to);
+}
+
+/** Whether a letter stands straight against read[from, to). Only one with no case can. */
+function touchesLetter(read: string, from: number, to: number): boolean {
+  const [before, after] = [read.slice(Math.max(0, from - 2), from), read.slice(to, to + 2)];
+  return /\p{L}$/u.test(before) || /^\p{L}/u.test(after);
+}
+
+/** What text of a script with no case writes straight against its letters, and is no code.
+ * A word is read as it was typed: the reading for digits has "Room204" as "R00m204". */
+function isWrittenJoined(read: string, { key, from, to }: Token, email: EmailShapes): boolean {
+  const run = read.slice(from, to);
+  if (/\p{L}/u.test(run)) return NUMBERED_WORD.test(run);
+  const after = read.slice(to, to + MONEY_REACH);
+  return (
+    (YEAR.test(run) && YEAR_COUNTER.test(after)) ||
+    (MONEY_COUNTER.test(after) && email.prices(key)) ||
+    !email.carries(key)
+  );
+}
+
 /** Phones and codes in a reading (`readOf`), where each sits in it. */
 function numbersIn(read: string, email: EmailShapes): Token[] {
   const found: Token[] = [];
   const push = (kind: EmailOnlyKind, key: string, from: number, length: number) =>
     found.push({ kind, key, from, to: from + length });
-  const overlapsFound = (from: number, to: number) =>
-    found.some((token) => token.from < to && from < token.to);
   const digitRead = digitReadOf(read);
-  const codeRead = codeReadOf(digitRead);
   for (const match of digitRead.matchAll(PHONE)) {
     const to = match.index + match[0].length;
     if (isPhone(match[0]) && !isDateTimeOrPrice(digitRead, match.index, to)) {
@@ -392,54 +460,81 @@ function numbersIn(read: string, email: EmailShapes): Token[] {
   for (const match of read.matchAll(DIALLED_VANITY)) {
     const from = match.index;
     const to = from + match[0].length;
-    if (vanities.some((token) => token.from < to && from < token.to)) continue;
+    if (overlaps(vanities, from, to)) continue;
     if (/[A-Za-z]/.test(match[0])) {
       push('phone', keypadDigits(match[0]), match.index, match[0].length);
     }
   }
-  for (const match of codeRead.matchAll(CODE)) {
+  const codeRead = codeReadOf(digitRead);
+  const numbers = [...found];
+  found.push(...codesIn(codeRead, ENDED_BY_ANY_LETTER, numbers, email));
+  // What a letter with no case hid, beside what is found without it and never instead: a code
+  // can hold one the parent wrote.
+  found.push(
+    ...codesIn(codeRead, BESIDE_LETTER, numbers, email).filter(
+      (token) => touchesLetter(read, token.from, token.to) && !isWrittenJoined(read, token, email),
+    ),
+  );
+  return found;
+}
+
+/** The codes in a reading (`codeReadOf`), less digits inside a phone already `known`. */
+function codesIn(
+  codeRead: string,
+  patterns: CodePatterns,
+  known: readonly Token[],
+  email: EmailShapes,
+): Token[] {
+  const found: Token[] = [];
+  const push = (key: string, from: number, length: number) =>
+    found.push({ kind: 'code', key, from, to: from + length });
+  for (const match of codeRead.matchAll(patterns.code)) {
     if (isCode(match[0], email.shapesExempt)) {
-      push('code', match[0].replace(/[-_]/g, '').toLowerCase(), match.index, match[0].length);
+      push(codeKey(match[0]), match.index, match[0].length);
     }
   }
-  for (const match of codeRead.matchAll(SPACED_CODE)) {
+  for (const match of codeRead.matchAll(patterns.spacedCode)) {
     const groups = match[0].split(/[\s/.·]/);
-    const key = groups.join('').toLowerCase();
+    const written = groups.join('');
     const mixed =
       groups.length >= SPACED_CODE_MIN_GROUPS ||
       groups.some((group) => /\p{L}/u.test(group) && /\d/.test(group));
     if (
       mixed &&
-      key.length >= CODE_MIN_CHARS &&
-      /\p{L}/u.test(key) &&
-      /\d/.test(key) &&
-      email.carries(key) &&
-      !overlapsFound(match.index, match.index + match[0].length)
+      written.length >= CODE_MIN_CHARS &&
+      /\p{L}/u.test(written) &&
+      /\d/.test(written) &&
+      email.carries(codeKey(written)) &&
+      !overlaps([...known, ...found], match.index, match.index + match[0].length)
     ) {
-      push('code', key, match.index, match[0].length);
+      push(codeKey(written), match.index, match[0].length);
     }
   }
   // Read last, so digits inside a phone or a code are not a second token.
-  const taken = [...found];
-  for (const match of codeRead.matchAll(DIGIT_GROUPS)) {
+  const taken = [...known, ...found];
+  for (const match of codeRead.matchAll(patterns.digitGroups)) {
     const from = match.index;
     const to = from + match[0].length;
     const groups = digitGroups(match[0]);
     if (digitsOf(match[0]).length < CODE_MIN_DIGITS || isClockOrRange(groups)) continue;
-    if (taken.some((token) => token.from < to && from < token.to)) continue;
+    if (overlaps(taken, from, to)) continue;
     if (isDateTimeOrPrice(codeRead, from, to)) continue;
     const shortGroups = groups.every((group) => group.length < CODE_MIN_DIGITS || YEAR.test(group));
     if (email.shapesExempt(match[0]) && (shortGroups || isQuantityOrPrice(codeRead, from, to))) {
       continue;
     }
-    push('code', digitsOf(match[0]), from, match[0].length);
+    push(digitsOf(match[0]), from, match[0].length);
   }
   return found;
 }
 
 /** Every number trusted text holds, and each run of whole digit groups inside one, so a
  * parent's "555-0101, 555-0102" vouches for either number alone. */
-const EVERY_SHAPE: EmailShapes = { shapesExempt: () => false, carries: () => true };
+const EVERY_SHAPE: EmailShapes = {
+  shapesExempt: () => false,
+  carries: () => true,
+  prices: () => false,
+};
 
 function trustedNumbersIn(read: string): Token[] {
   const found = numbersIn(read, EVERY_SHAPE);
@@ -527,7 +622,12 @@ export function dropEmailOnlyTokens(reply: string, check: EmailOnlyCheck): Email
   const emailDigits = emailReads.flatMap((email) =>
     [...email.matchAll(DIGIT_RUN)].map((match) => digitsOf(match[0])),
   );
-  const emailAlphanumerics = emailReads.map((email) => email.replace(/[^\p{L}\p{N}]/gu, ''));
+  const emailKeys = emailReads.map(codeKey);
+  const emailPrices = new Set(
+    emailReads.flatMap((email) =>
+      [...email.matchAll(EMAIL_AMOUNT)].map((match) => digitsOf(match[1] ?? (match[2] as string))),
+    ),
+  );
   // A shape lets a token off only when no email carries it: neither the same text nor,
   // for four digits or more, the same digits in the same order however they were split.
   const shapesExempt: ShapesExempt = (text) => {
@@ -540,7 +640,8 @@ export function dropEmailOnlyTokens(reply: string, check: EmailOnlyCheck): Email
   };
   const email: EmailShapes = {
     shapesExempt,
-    carries: (alphanumerics) => emailAlphanumerics.some((run) => run.includes(alphanumerics)),
+    carries: (key) => emailKeys.some((run) => run.includes(key)),
+    prices: (digits) => emailPrices.has(digits),
   };
 
   let text = reply;
