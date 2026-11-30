@@ -15,9 +15,9 @@
 //   node scripts/ci/all-flags-on.mjs -- pnpm exec turbo run test --env-mode=loose --force
 //   node scripts/ci/all-flags-on.mjs --launch-set -- pnpm exec turbo run test --env-mode=loose --force --continue
 //
-// --only=A_ENABLED,B_ENABLED,RAW_NAME=value turns on exactly those and removes every other
+// --only=A_ENABLED,B_ENABLED,RAW_ENABLED=value turns on exactly those and removes every other
 // catalog flag from the env, so a run matches what Production has on. A name the catalog does
-// not know needs its value.
+// not know needs its value. A flag that reads another flag is dark until that one is named too.
 
 import { spawn, spawnSync } from 'node:child_process';
 import path from 'node:path';
@@ -27,6 +27,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const catalogPath = path.join(root, 'packages', 'flags', 'src', 'catalog.ts');
 // A flag outside the catalog. Nothing else may be set from a dispatched run's input.
 const RAW_FLAG = /^[A-Z][A-Z0-9_]*_ENABLED=[a-z0-9]{1,16}$/;
+// The instant a flag is armed from (BILLING_THREAD_NOTICES_SINCE).
+const RAW_SINCE = /^[A-Z][A-Z0-9_]*_SINCE=\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 const LAUNCH_PAYMENT_ENV = new Set(['BROWSER_USE_SIGNUP_PAYMENT_ENABLED']);
 // PROACTIVE_SENDS_PAUSED refuses every proactive send when on, so no launch state has it on.
 // PROACTIVE_WEEKLY_CAP_ENABLED stays off until Barton says go.
@@ -125,16 +127,16 @@ export function onlyEnv(flags, paymentEnvOnly, list) {
   for (const entry of names) {
     const [name, value] = entry.split('=', 2);
     const spec = flags.find((row) => row.env === name);
-    if (value !== undefined && RAW_FLAG.test(entry)) env[name] = value;
+    if (value !== undefined && (RAW_FLAG.test(entry) || RAW_SINCE.test(entry))) env[name] = value;
     else if (value !== undefined) throw new Error(`--only: '${name}' is not a flag assignment`);
-    else if (spec) env[name] = onValue(spec);
+    else if (spec) Object.assign(env, { [name]: onValue(spec) }, forcedOnEnv([spec]));
     else if (paymentEnvOnly.some((row) => row.env === name)) env[name] = 'true';
     else throw new Error(`--only: the catalog has no flag '${name}'; give its value as NAME=value`);
   }
   return {
     env,
     unset: [
-      ...flags.filter(isDefaultOff).map((row) => row.env),
+      ...flags.flatMap((row) => (row.allowlistEnv ? [row.env, row.allowlistEnv] : [row.env])),
       ...paymentEnvOnly.map((row) => row.env),
     ].filter((name) => !(name in env)),
   };

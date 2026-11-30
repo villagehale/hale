@@ -71,7 +71,31 @@ describe('onlyEnv', () => {
   it('turns on exactly the named flags and removes every other default-off one', () => {
     expect(onlyEnv(flags, payment, 'A_ENABLED, B_ENABLED,PAY_ENABLED,RAW_ENABLED=true')).toEqual({
       env: { A_ENABLED: 'true', B_ENABLED: 'on', PAY_ENABLED: 'true', RAW_ENABLED: 'true' },
-      unset: ['C_ENABLED', 'CARD_ENABLED'],
+      unset: ['C_ENABLED', 'ON_ENABLED', 'CARD_ENABLED'],
+    });
+  });
+
+  it('turns a flag on the way its reader needs: its allowlist, and the env it also asks for', () => {
+    const listed = { ...off('LISTED'), allowlistEnv: 'LISTED_FAMILIES', allowlistMode: 'both' };
+    const armed = { ...off('ARMED'), allowlistEnv: 'ARMED_FAMILIES', allowlistMode: 'arm' };
+    const also = { ...off('ALSO'), envAlso: { env: 'VERCEL_ENV', value: 'preview' } };
+    const { env, unset } = onlyEnv([listed, armed, also], [], 'LISTED,ALSO');
+
+    expect(env).toEqual({
+      LISTED: 'true',
+      LISTED_FAMILIES: 'forced-on',
+      ALSO: 'true',
+      VERCEL_ENV: 'preview',
+    });
+    expect(envEnabled(listed, undefined, env)).toBe(true);
+    expect(unset).toEqual(['ARMED', 'ARMED_FAMILIES']);
+  });
+
+  it('takes the instant a flag is armed from', () => {
+    const since = 'BILLING_THREAD_NOTICES_SINCE=2026-11-01T00:00:00.000Z';
+    expect(onlyEnv(flags, payment, `A_ENABLED,${since}`).env).toEqual({
+      A_ENABLED: 'true',
+      BILLING_THREAD_NOTICES_SINCE: '2026-11-01T00:00:00.000Z',
     });
   });
 
@@ -87,6 +111,8 @@ describe('onlyEnv', () => {
     'X_ENABLED=$(id)',
     'X_ENABLED=',
     'X_ENABLED=true=1',
+    'X_SINCE=$(id)',
+    'X_SINCE=2026-11-01T00:00:00.000Z;id',
     ' NODE_OPTIONS=x',
   ])('sets nothing but a flag: %s', (entry) => {
     expect(() => onlyEnv(flags, payment, `A_ENABLED,${entry}`)).toThrow('is not a flag assignment');
