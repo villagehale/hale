@@ -181,9 +181,9 @@ export const OPS_PAGE_VOCABULARY = {
    * moved. `_over` ends the debt, so it is claimed apart from the tries that came before.
    */
   group_plan_calendar_move: {
-    failure: ['move_failed', 'line_unwritten', 'line_unsent', 'follow_up_failed'],
+    failure: ['line_unwritten', 'line_unsent', 'follow_up_failed'],
   },
-  group_plan_calendar_over: { failure: ['no_recipient', 'given_up'] },
+  group_plan_calendar_over: { failure: ['no_recipient', 'given_up', 'not_moved'] },
   group_conflict_unwritten: { stage: ['skill_load', 'after_retry'] },
   spoken_line_unwritten: { stage: ['skill_load', 'after_retry'] },
   /** VIL-721 · the one Google link's text: the model could not write it, so it did not go. */

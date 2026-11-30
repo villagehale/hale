@@ -8,6 +8,7 @@ import { type TestDb, createTestDb } from '~/lib/testing/pglite';
 import { considerGroupExperience } from '../group-experience/inbound';
 import { createPostgresGroupExperienceStore } from '../group-experience/store';
 import { fakeGroupExperienceComposer } from '../group-experience/voice-fake';
+import { leaveFamilyFromSharedGroup, unseatMultiFamilyMember } from '../multi-family';
 import {
   considerCalendarTapback,
   considerGroupPlanRsvp,
@@ -445,7 +446,7 @@ const acceptLedgerRows = () => db.exec('drop trigger if exists refuse_rows on ch
 
 const page = (failure: string, ref: string | undefined) =>
   `Hale: ops page. site group_plan_calendar_${
-    failure === 'given_up' || failure === 'no_recipient' ? 'over' : 'move'
+    ['given_up', 'no_recipient', 'not_moved'].includes(failure) ? 'over' : 'move'
   }. failure ${failure}. ref ${ref}.`;
 
 const asksFor = (phone: string, day: string) =>
@@ -1271,7 +1272,6 @@ describe('an answer is to the ask it was read against', () => {
     ['an ask is opened', /^insert into "linq_group_plan_calendar_consents"/, 'claim'],
     ['a no is reopened', /^update "linq_group_plan_calendar_consents"/, 'reopen'],
     ['an OK is written', /^update "linq_group_plan_calendar_consents" set "status"/, 'write'],
-    ['a copy is moved', /^select .* from "linq_group_plan_calendar_consents"/, 'move'],
   ] as const)(
     'a lock and a household take turns on the plan: it is held before %s',
     async (_what, statement, step) => {
@@ -1291,19 +1291,10 @@ describe('an answer is to the ask it was read against', () => {
       const S = { userId: w.s, phone: S_PHONE };
       if (step !== 'claim') await says('yes', S, NOW);
       if (step === 'reopen') await oks(S, at(1), readsAs('decline'));
-      if (step === 'move') {
-        await oks(S, at(1));
-        await lock(w, at(2), NEW_START, fakeGroupPlanRsvpComposer({ fail: true }));
-        await db.database
-          .update(schema.linqGroupPlans)
-          .set({ startsAt: THIRD_START })
-          .where(eq(schema.linqGroupPlans.id, w.plan.id));
-      }
       const held = plansHeldBefore(statement);
       if (step === 'claim') await says('yes', S, NOW);
       if (step === 'reopen') await oks(S, at(2), readsAs('reopen'));
       if (step === 'write') await oks(S, at(1));
-      if (step === 'move') await run(at(2 + HOUR));
       expect(held[0]).toEqual([w.plan.id]);
     },
   );
@@ -1323,7 +1314,7 @@ describe('every owed line ends', () => {
     expect(asksFor(A_PHONE, 'Nov 30')).toHaveLength(1);
   });
 
-  it('the copy is moved at any hour; only the line waits for morning', async () => {
+  it('only the line waits for morning; the lock moved the copy', async () => {
     const w = await world();
     const S = { userId: w.s, phone: S_PHONE };
     await says('yes', S, NOW);
@@ -1543,15 +1534,204 @@ describe("an occasion goes on a household's week once", () => {
     expect(asksFor(A_PHONE, 'Nov 30')).toHaveLength(1);
   });
 
-  it('a move onto a time the week already holds keeps one row', async () => {
+  const bothRows = [OLD_START.toISOString(), NEW_START.toISOString()];
+
+  it.each<[string, (w: World) => Promise<unknown>]>([
+    ['the turn', (w) => lock(w, at(2))],
+    [
+      'the run, when the turn refused its lines',
+      async (w) => {
+        net.answers.set(S_PHONE, 'refuse');
+        net.answers.set(A_PHONE, 'refuse');
+        await lock(w, at(2));
+        net.answers.clear();
+      },
+    ],
+    [
+      'the run, when the process ended',
+      async (w) => {
+        void lock(w, at(2), NEW_START, hung());
+        await vi.waitFor(async () => expect((await consentOf(w.famA))?.decidedAt).toBeNull());
+      },
+    ],
+    [
+      'the run, when the line was held for the night',
+      async (w) => {
+        void lock(w, at(2), NEW_START, hung());
+        await vi.waitFor(async () => expect((await consentOf(w.famA))?.decidedAt).toBeNull());
+        await run(new Date('2026-11-15T04:26:00.000Z'));
+      },
+    ],
+    [
+      'the run, when sends were paused',
+      async (w) => {
+        vi.stubEnv('PROACTIVE_SENDS_PAUSED', 'true');
+        await lock(w, at(2));
+        vi.stubEnv('PROACTIVE_SENDS_PAUSED', '');
+      },
+    ],
+    [
+      'the run, when Slack was down',
+      async (w) => {
+        net.state.slack = 'down';
+        await lock(w, at(2));
+        net.state.slack = 'ok';
+      },
+    ],
+  ])(
+    'a lock onto a time the week already holds changes neither row, and #ops is told: %s',
+    async (_by, locked) => {
+      const w = await world();
+      const A = { userId: w.a, phone: A_PHONE };
+      const S = { userId: w.s, phone: S_PHONE };
+      // Positive control: a household whose week does not hold it is moved and told. It is
+      // first in line, so a process that ends in its line never reaches the other.
+      await says('yes', A, NOW);
+      await oks(A, at(0.2));
+      await says('yes', S, at(0.4));
+      await oks(S, at(0.6));
+      await byHand(w.famS, NEW_START);
+      await locked(w);
+      for (const day of [15, 16]) await run(new Date(`2026-11-${day}T14:26:00.000Z`));
+
+      expect((await week(w.famS)).sort()).toEqual(bothRows);
+      expect(net.to(S_PHONE, 'calendar_moved')).toEqual([]);
+      expect(await audits(w.famS, 'linq_group_plan_calendar_moved')).toEqual([]);
+      const row = await consentOf(w.famS);
+      const ended = net.pages.filter((text) => text.includes('group_plan_calendar_over'));
+      expect(ended).toEqual([page('not_moved', row?.id)]);
+      expect(row?.decidedAt).not.toBeNull();
+
+      expect(await week(w.famA)).toEqual([NEW_START.toISOString()]);
+      expect(net.to(A_PHONE, 'calendar_moved')).toHaveLength(1);
+    },
+  );
+
+  it('a move no write could land leaves that copy alone, and the household after it is moved', async () => {
+    const w = await world();
+    const A = { userId: w.a, phone: A_PHONE };
+    const S = { userId: w.s, phone: S_PHONE };
+    await says('yes', A, NOW);
+    await oks(A, at(1));
+    await says('yes', S, at(2));
+    await oks(S, at(3));
+    await db.exec(`
+      create or replace function refuse_move() returns trigger language plpgsql as $$
+      begin
+        if new.family_id = '${w.famS}' then raise exception 'copy move refused'; end if;
+        return new;
+      end $$;
+      create trigger refuse_move before update on family_events
+      for each row execute function refuse_move();
+    `);
+    try {
+      await lock(w, at(4));
+    } finally {
+      await db.exec('drop trigger refuse_move on family_events; drop function refuse_move()');
+    }
+    await run(at(4 + HOUR));
+    expect(await week(w.famS)).toEqual([OLD_START.toISOString()]);
+    expect(net.to(S_PHONE, 'calendar_moved')).toEqual([]);
+    expect(net.pages).toEqual([page('not_moved', (await consentOf(w.famS))?.id)]);
+    expect(await week(w.famA)).toEqual([NEW_START.toISOString()]);
+    expect(net.to(A_PHONE, 'calendar_moved')).toHaveLength(1);
+  });
+
+  it("the run never moves a copy: a parent's own change after the lock stands, and the line still goes", async () => {
     const w = await world();
     const S = { userId: w.s, phone: S_PHONE };
     await says('yes', S, NOW);
     await oks(S, at(1));
-    await byHand(w.famS, NEW_START);
+    net.answers.set(S_PHONE, 'refuse');
     await lock(w, at(2));
+    net.answers.delete(S_PHONE);
     expect(await week(w.famS)).toEqual([NEW_START.toISOString()]);
+    const theirs = new Date('2026-11-30T17:30:00.000Z');
+    await db.database
+      .update(schema.familyEvents)
+      .set({ startsAt: theirs })
+      .where(eq(schema.familyEvents.familyId, w.famS));
+    await run(at(2 + HOUR));
+    expect(await week(w.famS)).toEqual([theirs.toISOString()]);
     expect(net.to(S_PHONE, 'calendar_moved')).toHaveLength(1);
+    expect(await audits(w.famS, 'linq_group_plan_calendar_moved')).toHaveLength(1);
+  });
+
+  it("a lock of one plan leaves another plan's copy of the same occasion alone, and asks", async () => {
+    const w = await world();
+    const S = { userId: w.s, phone: S_PHONE };
+    const elsewhere = 'chat-owed-2';
+    await joinShared(w.famS, w.s, S_PHONE, elsewhere);
+    await createPostgresGroupPlanRsvpStore(db.database).createPlan({
+      chatId: elsewhere,
+      familyId: w.famS,
+      title: w.plan.title,
+      startsAt: OLD_START,
+      location: null,
+      rsvpDeadlineAt: null,
+      createdByUserId: w.s,
+      expected: [],
+      now: NOW,
+    });
+    await considerGroupPlanRsvp(ports(NOW), {
+      chatId: elsewhere,
+      senderHandle: S_PHONE,
+      senderUserId: w.s,
+      text: 'we are in',
+      tapback: null,
+    });
+    await oks(S, at(1));
+    expect(await week(w.famS)).toEqual([OLD_START.toISOString()]);
+
+    await says('yes', S, at(2));
+    await oks(S, at(3));
+    await lock(w, at(4));
+    expect(await week(w.famS)).toEqual([OLD_START.toISOString()]);
+    expect(net.to(S_PHONE, 'calendar_moved')).toEqual([]);
+    expect(asksFor(S_PHONE, 'Nov 30')).toHaveLength(1);
+    await run(at(4 + HOUR));
+    expect(net.pages).toEqual([]);
+  });
+
+  it('a copy taken off the calendar after the lock moved it is not spoken about', async () => {
+    const w = await world();
+    const S = { userId: w.s, phone: S_PHONE };
+    await says('yes', S, NOW);
+    await oks(S, at(1));
+    vi.stubEnv('PROACTIVE_SENDS_PAUSED', 'true');
+    await lock(w, at(2));
+    vi.stubEnv('PROACTIVE_SENDS_PAUSED', '');
+    expect(await week(w.famS)).toEqual([NEW_START.toISOString()]);
+    await db.database
+      .update(schema.familyEvents)
+      .set({ deletedAt: at(3) })
+      .where(eq(schema.familyEvents.familyId, w.famS));
+    await run(at(2 + HOUR));
+    expect(net.to(S_PHONE, 'calendar_moved')).toEqual([]);
+    expect(net.pages).toEqual([]);
+    expect(await run(at(2 + 2 * HOUR))).toEqual({ owed: 0 });
+  });
+
+  it.each([
+    ['a minute later, where only the copy itself is near', null, 1],
+    ['where the parent had already put the copy', new Date('2026-11-20T18:00:00.000Z'), 0],
+  ] as const)('a lock to a start %s is told once', async (_where, theirs, audited) => {
+    const w = await world();
+    const S = { userId: w.s, phone: S_PHONE };
+    await says('yes', S, NOW);
+    await oks(S, at(1));
+    if (theirs) {
+      await db.database
+        .update(schema.familyEvents)
+        .set({ startsAt: theirs })
+        .where(eq(schema.familyEvents.familyId, w.famS));
+    }
+    const start = theirs ?? new Date(OLD_START.getTime() + 60_000);
+    await lock(w, at(2), start);
+    expect(await week(w.famS)).toEqual([start.toISOString()]);
+    expect(net.to(S_PHONE, 'calendar_moved')).toHaveLength(1);
+    expect(await audits(w.famS, 'linq_group_plan_calendar_moved')).toHaveLength(audited);
+    expect(net.pages).toEqual([]);
   });
 
   it('a copy the parent took off their calendar is not put back by a lock', async () => {
@@ -1568,5 +1748,190 @@ describe("an occasion goes on a household's week once", () => {
     expect(await week(w.famS)).toEqual([]);
     expect(net.to(S_PHONE, 'calendar_moved')).toEqual([]);
     expect(net.pages).toEqual([]);
+  });
+});
+
+describe("a lock moves a household's copy only while that household is in the group", () => {
+  const left = (w: World) =>
+    leaveFamilyFromSharedGroup(db.database, {
+      chatId: CHAT,
+      familyId: w.famS,
+      userId: w.s,
+      verbatim: 'take us out of this group',
+      now: at(4),
+    });
+
+  it.each<[string, (w: World) => Promise<unknown>]>([
+    ['they left it', async (w) => expect(await left(w)).toMatchObject({ outcome: 'left' })],
+    [
+      'Linq removed their one parent',
+      async () =>
+        expect(
+          await unseatMultiFamilyMember(db.database, {
+            chatId: CHAT,
+            participantHandle: S_PHONE,
+            now: at(4),
+          }),
+        ).toMatchObject({ outcome: 'linq_multi_family_unseated' }),
+    ],
+    [
+      'their consent to it was revoked and the seat stayed',
+      (w) =>
+        db.database
+          .update(schema.consentRecords)
+          .set({ revokedAt: at(4) })
+          .where(eq(schema.consentRecords.familyId, w.famS)),
+    ],
+    [
+      'their join ended and the seat stayed',
+      (w) =>
+        db.database
+          .update(schema.linqMultiFamilyJoins)
+          .set({ leftAt: at(4) })
+          .where(eq(schema.linqMultiFamilyJoins.familyId, w.famS)),
+    ],
+    [
+      'their one parent is no longer a parent',
+      (w) =>
+        db.database
+          .update(schema.familyMembers)
+          .set({ role: 'nanny' })
+          .where(eq(schema.familyMembers.userId, w.s)),
+    ],
+  ])(
+    '%s: nothing of theirs changes, #ops is told, and the one that stayed is moved and told',
+    async (_how, gone) => {
+      vi.stubEnv('LINQ_MULTI_FAMILY_GROUPS_ENABLED', 'true');
+      const w = await world();
+      const A = { userId: w.a, phone: A_PHONE };
+      const S = { userId: w.s, phone: S_PHONE };
+      await says('yes', A, NOW);
+      await oks(A, at(1));
+      await says('yes', S, at(2));
+      await oks(S, at(3));
+      await gone(w);
+      await lock(w, at(5));
+      const { id } = (await consentOf(w.famS)) ?? {};
+      await run(at(5 + HOUR));
+      await run(at(5 + 2 * HOUR));
+
+      expect(await week(w.famS)).toEqual([OLD_START.toISOString()]);
+      expect(await audits(w.famS, 'linq_group_plan_calendar_moved')).toEqual([]);
+      expect(net.to(S_PHONE, 'calendar_moved')).toEqual([]);
+      expect(net.pages).toEqual([page('not_moved', id)]);
+
+      expect(await week(w.famA)).toEqual([NEW_START.toISOString()]);
+      expect(await audits(w.famA, 'linq_group_plan_calendar_moved')).toHaveLength(1);
+      expect(net.to(A_PHONE, 'calendar_moved')).toHaveLength(1);
+    },
+  );
+
+  it('a family that leaves after the lock moved its copy hears nothing more, and #ops is told', async () => {
+    vi.stubEnv('LINQ_MULTI_FAMILY_GROUPS_ENABLED', 'true');
+    const w = await world();
+    const S = { userId: w.s, phone: S_PHONE };
+    await says('yes', S, NOW);
+    await oks(S, at(1));
+    net.answers.set(S_PHONE, 'refuse');
+    await lock(w, at(2));
+    net.answers.delete(S_PHONE);
+    expect(await left(w)).toMatchObject({ outcome: 'left' });
+    const { id } = (await consentOf(w.famS)) ?? {};
+    await run(at(2 + HOUR));
+    expect(net.to(S_PHONE, 'calendar_moved')).toEqual([]);
+    expect(net.pages.at(-1)).toEqual(page('no_recipient', id));
+    expect((await consentOf(w.famS))?.decidedAt).not.toBeNull();
+  });
+
+  it.each([
+    ['an ask', false],
+    ['the moved line', true],
+  ] as const)(
+    'consent to the group revoked with the seat still there: %s does not go after a lock, and #ops is told',
+    async (_line, written) => {
+      const w = await world();
+      const A = { userId: w.a, phone: A_PHONE };
+      const S = { userId: w.s, phone: S_PHONE };
+      for (const [who, minute] of [
+        [A, 0.1],
+        [S, 0.3],
+      ] as const) {
+        await says('yes', who, at(minute));
+        if (written) await oks(who, at(minute + 0.1));
+      }
+      vi.stubEnv('PROACTIVE_SENDS_PAUSED', 'true');
+      await lock(w, at(2));
+      vi.stubEnv('PROACTIVE_SENDS_PAUSED', '');
+      const { id } = (await consentOf(w.famS)) ?? {};
+      await db.database
+        .update(schema.consentRecords)
+        .set({ revokedAt: at(3) })
+        .where(eq(schema.consentRecords.familyId, w.famS));
+      await run(at(2 + HOUR));
+      const about = (phone: string) =>
+        written ? net.to(phone, 'calendar_moved') : asksFor(phone, 'Nov 30');
+      expect(about(S_PHONE)).toEqual([]);
+      expect(net.pages).toEqual([page('no_recipient', id)]);
+      expect(about(A_PHONE)).toHaveLength(1);
+    },
+  );
+
+  it('a seat with no join row yet: their own yes is answered with the ask, a lock says nothing', async () => {
+    const w = await world();
+    await db.database
+      .delete(schema.linqMultiFamilyJoins)
+      .where(eq(schema.linqMultiFamilyJoins.familyId, w.famS));
+    await says('yes', { userId: w.s, phone: S_PHONE }, NOW);
+    expect(net.to(S_PHONE, 'calendar_ask')).toHaveLength(1);
+    await lock(w, at(2));
+    expect(net.to(S_PHONE, 'calendar_ask')).toHaveLength(1);
+    expect(net.pages).toEqual([expect.stringContaining('failure no_recipient.')]);
+  });
+
+  it('a second lock does not move the copy of a family the first one found gone, even back in the group', async () => {
+    vi.stubEnv('LINQ_MULTI_FAMILY_GROUPS_ENABLED', 'true');
+    const w = await world();
+    const S = { userId: w.s, phone: S_PHONE };
+    await says('yes', S, NOW);
+    await oks(S, at(1));
+    await left(w);
+    await lock(w, at(5));
+    await joinShared(w.famS, w.s, S_PHONE);
+    await lock(w, at(30), THIRD_START);
+    expect(await week(w.famS)).toEqual([OLD_START.toISOString()]);
+    expect(net.to(S_PHONE, 'calendar_moved')).toEqual([]);
+    expect(asksFor(S_PHONE, 'Dec 4')).toHaveLength(1);
+    // Their new yes is what moves it, and it is one row.
+    await taps(S, asksFor(S_PHONE, 'Dec 4')[0]?.id, at(31));
+    expect(await week(w.famS)).toEqual([THIRD_START.toISOString()]);
+  });
+});
+
+describe("a withdrawn ask tells the family nothing about one adult's own 1:1", () => {
+  const withdrawnRows = (familyId: string) =>
+    db.database
+      .select({ after: schema.auditLog.after, audience: schema.auditLog.audience })
+      .from(schema.auditLog)
+      .where(
+        and(
+          eq(schema.auditLog.familyId, familyId),
+          eq(schema.auditLog.actionTaken, 'linq_group_plan_calendar_withdrawn'),
+        ),
+      );
+
+  it('a parent with no 1:1 thread is the only one who reads that row', async () => {
+    const w = await world();
+    net.state.noThread.add(A_PHONE);
+    await says('yes', { userId: w.a, phone: A_PHONE }, NOW);
+    expect(await withdrawnRows(w.famA)).toEqual([
+      { after: { familyId: w.famA, reason: 'no_thread' }, audience: w.a },
+    ]);
+
+    // Positive control: what the household itself said is the family's to read.
+    await says('yes', { userId: w.s, phone: S_PHONE }, at(1));
+    await says('no', { userId: w.s, phone: S_PHONE }, at(2));
+    expect(await withdrawnRows(w.famS)).toEqual([
+      { after: { familyId: w.famS, reason: 'household_said_no' }, audience: null },
+    ]);
   });
 });

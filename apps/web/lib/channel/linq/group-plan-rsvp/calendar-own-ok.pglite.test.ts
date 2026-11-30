@@ -709,7 +709,7 @@ describe('a locked new start', () => {
     expect(await events()).toEqual([{ familyId: w.famS, startsAt: OLD_START, deletedAt: null }]);
     const askS = await consentIdOf(w.famS);
     expect(posted).toEqual([
-      `Hale: ops page. site group_plan_calendar_move. failure move_failed. ref ${askS}.`,
+      `Hale: ops page. site group_plan_calendar_over. failure not_moved. ref ${askS}.`,
     ]);
   });
 
@@ -999,7 +999,7 @@ describe('a moved copy always has its audit row', () => {
     expect(kinds(out.to(S_PHONE))).toEqual(['calendar_ask', 'calendar_written']);
     const askS = await consentIdOf(w.famS);
     expect(posted).toEqual([
-      `Hale: ops page. site group_plan_calendar_move. failure move_failed. ref ${askS}.`,
+      `Hale: ops page. site group_plan_calendar_over. failure not_moved. ref ${askS}.`,
     ]);
   });
 });

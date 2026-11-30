@@ -441,7 +441,7 @@ export function createMemoryGroupPlanRsvpStore(world: MemoryGroupPlanWorld): Gro
       });
     },
 
-    async commitCalendarMove() {
+    async copyOnCalendar() {
       throw new Error('memory store: a lock runs on postgres only');
     },
 

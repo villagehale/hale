@@ -210,7 +210,7 @@ export interface GroupPlanCalendarMovedLineInput {
   kind: 'calendar_moved';
   language: ReplyLanguage | null;
   parentWords: null;
-  facts: CalendarAskFacts & { previousStartsAt: string | null };
+  facts: CalendarAskFacts;
   questions: 0;
 }
 
@@ -309,6 +309,35 @@ export function postgresGroupPlanHouseholds(database: Database): GroupPlanHouseh
       return { status: 'ambiguous' };
     },
   };
+}
+
+/**
+ * Whether this household is in the chat now: a parent of theirs resolves to it, and it is
+ * the family that claimed the chat or one with a live consented join. A seat alone is not
+ * enough here: what the group said is about to move this household's copy, or reach a
+ * parent of it who asked nothing.
+ */
+export async function householdInChat(
+  database: Database,
+  input: { chatId: string; familyId: string },
+): Promise<boolean> {
+  const [covering] = await database
+    .select({ id: schema.families.id })
+    .from(schema.families)
+    .where(eq(schema.families.linqGroupChatId, input.chatId))
+    .limit(1);
+  const joined = await consentedJoinFamilyIds(database, input.chatId);
+  if (covering?.id !== input.familyId && !joined.has(input.familyId)) return false;
+  const members = await database
+    .select({ userId: schema.familyMembers.userId })
+    .from(schema.familyMembers)
+    .where(eq(schema.familyMembers.familyId, input.familyId));
+  const homes = postgresGroupPlanHouseholds(database);
+  for (const { userId } of members) {
+    const home = await homes.resolve({ chatId: input.chatId, userId });
+    if (home.status === 'one' && home.familyId === input.familyId) return true;
+  }
+  return false;
 }
 
 /** A parent who has left the chat is not seated, so they cannot OK a calendar write. */

@@ -93,6 +93,22 @@ describe('VIL-455 per-family copy store', () => {
     expect((await liveCopies(familyId))[0]?.deletedAt).not.toBeNull();
     expect(await copies.cancelCopy(PLAN.groupPlanId, other?.familyId as string)).toBeNull();
   });
+
+  it("a copy is read and moved only while it is live, and read only as that family's", async () => {
+    const [fam, other] = await seedFamilies(2);
+    const familyId = fam?.familyId as string;
+    const copies = createFamilyEventsCopyStore(db.database);
+    const { familyEventId } = await copies.upsertCopy(PLAN, familyId);
+    const later = new Date('2026-11-08T15:00:00Z');
+    expect(await copies.copyStart(familyEventId, other?.familyId as string)).toBeNull();
+    expect(await copies.moveCopy(familyEventId, later)).toBe(true);
+    expect(await copies.copyStart(familyEventId, familyId)).toEqual(later);
+
+    await copies.cancelCopy(PLAN.groupPlanId, familyId);
+    expect(await copies.copyStart(familyEventId, familyId)).toBeNull();
+    expect(await copies.moveCopy(familyEventId, PLAN.startsAt)).toBe(false);
+    expect((await liveCopies(familyId))[0]?.startsAt).toEqual(later);
+  });
 });
 
 describe('VIL-455 attendance request shape', () => {

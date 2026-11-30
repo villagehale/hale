@@ -2550,7 +2550,6 @@ const CALENDAR_WITHDRAW_LINE = {
   household_said_no: 'Hale set aside the calendar question after your household said no',
   household_said_maybe: 'Hale set aside the calendar question after your household said maybe',
   plan_changed: 'Hale set aside the calendar question after the plan changed',
-  no_thread: 'Hale set aside the calendar question because that parent has not texted Hale yet',
 } as const;
 
 export function calendarWithdrawnSentence(after: unknown): string | null {

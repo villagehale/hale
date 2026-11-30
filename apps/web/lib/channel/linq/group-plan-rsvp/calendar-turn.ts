@@ -6,10 +6,10 @@ import {
   type CalendarAskFacts,
   type CalendarConsentReader,
   type CalendarConsentReading,
+  type CalendarPrivateKind,
   type CalendarPrivateSender,
   type CalendarUnsentReason,
   GROUP_PLAN_RSVP_CALENDAR_MOVED_SKILL,
-  type GroupPlanCalendarVoiceKind,
   type GroupPlanCalendarWriter,
   type GroupPlanHouseholdResolver,
   type HouseholdResolution,
@@ -154,7 +154,7 @@ async function deliverPrivate(
     language: ReplyLanguage | null;
     /** The parent's own message, or null when this turn has no words. */
     parentWords: string | null;
-    kind: GroupPlanCalendarVoiceKind | { kind: 'calendar_moved'; previousStartsAt: Date | null };
+    kind: CalendarPrivateKind;
   },
 ): Promise<Delivered> {
   const { familyId } = input.row;
@@ -164,24 +164,21 @@ async function deliverPrivate(
     startsAt: householdWhen(input.plan.startsAt, timeZone),
   };
   const spoken = await composeGroupPlanRsvpLine(
-    typeof input.kind === 'string'
-      ? groupPlanCalendarLineInput({
+    input.kind === 'calendar_moved'
+      ? {
+          skill: GROUP_PLAN_RSVP_CALENDAR_MOVED_SKILL,
+          kind: input.kind,
+          language: input.language,
+          parentWords: null,
+          facts,
+          questions: 0,
+        }
+      : groupPlanCalendarLineInput({
           kind: input.kind,
           language: input.language,
           parentWords: input.parentWords,
           facts,
-        })
-      : {
-          skill: GROUP_PLAN_RSVP_CALENDAR_MOVED_SKILL,
-          kind: 'calendar_moved',
-          language: input.language,
-          parentWords: null,
-          facts: {
-            ...facts,
-            previousStartsAt: householdWhen(input.kind.previousStartsAt, timeZone),
-          },
-          questions: 0,
-        },
+        }),
     ports.composer ?? productionGroupPlanRsvpComposer(),
   );
   if (spoken.status === 'skipped') return { status: 'skipped', reason: spoken.reason };
@@ -195,7 +192,7 @@ async function deliverPrivate(
     familyId,
     userId: input.userId,
     text: spoken.line,
-    kind: typeof input.kind === 'string' ? input.kind : input.kind.kind,
+    kind: input.kind,
   });
 }
 
@@ -227,13 +224,18 @@ async function askHousehold(
   return { status: 'asked' };
 }
 
+const ENDING_FAILURES = ['no_recipient', 'given_up', 'not_moved'] as const;
+/** A debt that is over: the page is the last anybody hears of it. */
+export type CalendarEndingFailure = (typeof ENDING_FAILURES)[number];
+
 type CalendarPageFailure =
-  | 'move_failed'
+  | CalendarEndingFailure
   | 'line_unwritten'
   | 'line_unsent'
-  | 'no_recipient'
-  | 'given_up'
   | 'follow_up_failed';
+
+const isEnding = (failure: CalendarPageFailure): failure is CalendarEndingFailure =>
+  (ENDING_FAILURES as readonly string[]).includes(failure);
 
 /**
  * Whether #ops now has this page, so a debt it ends may be dropped. A page another process
@@ -252,7 +254,7 @@ export async function pageCalendar(
     return true;
   }
   const outcome = await pager.page(
-    failure === 'given_up' || failure === 'no_recipient'
+    isEnding(failure)
       ? { site: 'group_plan_calendar_over', facts: { failure }, ref: consentId }
       : { site: 'group_plan_calendar_move', facts: { failure }, ref: consentId },
   );
@@ -617,6 +619,8 @@ export type OwedLine =
   | { status: 'held' }
   /** Nobody in the household may be told. */
   | { status: 'no_recipient' }
+  /** The lock left this household's copy where it was. */
+  | { status: 'not_moved' }
   /** Nothing unprompted goes to this family any more. */
   | { status: 'erasure_scheduled' };
 
@@ -633,7 +637,7 @@ interface OwedInput {
   userId: string | null;
   language: ReplyLanguage | null;
   now: Date;
-  /** The copy may move at any time; a line waits for the run's hours and for a pause. */
+  /** A line waits for the run's hours and for a pause. */
   holdLine: boolean;
 }
 
@@ -650,19 +654,18 @@ export async function askOwed(input: OwedInput, ports: CalendarTurnPorts): Promi
 }
 
 /**
- * A lock moved the plan. The copy this household accepted moves to the plan's start with
- * its audit row in that household, in one transaction, and the parent who agreed hears it
- * in a line the model writes.
+ * The lock moved this household's copy ({@link lockPlanStart}) and the parent who agreed
+ * hears it in a line the model writes; or it did not, and only #ops can say so. A copy the
+ * household took off its calendar, before the lock or after, is nobody's news.
  */
-export async function moveOwed(
+export async function tellMoved(
   input: OwedInput,
   ports: CalendarTurnPorts,
   settle: () => Promise<void>,
 ): Promise<OwedLine> {
-  const moved = await ports.store.commitCalendarMove(input.row);
-  if (moved.status === 'failed') return { status: 'owed', failure: 'move_failed' };
-  if (moved.status === 'withdrawn') return { status: 'settled' };
-  if (moved.status === 'gone') {
+  const { familyEventId, familyId } = input.row;
+  if (!familyEventId) return { status: 'not_moved' };
+  if (!(await ports.store.copyOnCalendar({ familyEventId, familyId }))) {
     await settle();
     return { status: 'settled' };
   }
@@ -671,10 +674,7 @@ export async function moveOwed(
   const sent = await deliverPrivate(ports, {
     ...input,
     parentWords: null,
-    kind: {
-      kind: 'calendar_moved',
-      previousStartsAt: moved.status === 'moved' ? moved.previousStartsAt : null,
-    },
+    kind: 'calendar_moved',
   });
   if (sent.status === 'skipped') return owedLine(sent.reason);
   await settle();

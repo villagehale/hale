@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { AgentClient } from '@hale/agent';
 import { pickLane } from '@hale/agent';
 import { type Database, schema } from '@hale/db';
-import { type AnyColumn, and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { forceToolJson } from '~/lib/pipeline/structured';
@@ -252,20 +252,12 @@ export type CopyWrite =
 
 export interface GroupPlanCopyStore {
   upsertCopy(plan: GroupPlan, familyId: string): Promise<CopyWrite>;
-  /** The copy on this family's calendar now. Null: never placed, or taken off. */
-  liveCopy(groupPlanId: string, familyId: string): Promise<{ id: string; startsAt: Date } | null>;
-  moveCopy(familyEventId: string, startsAt: Date): Promise<void>;
+  /** When this copy is on this family's calendar now. Null: it was taken off. */
+  copyStart(familyEventId: string, familyId: string): Promise<Date | null>;
+  /** False: it was taken off. */
+  moveCopy(familyEventId: string, startsAt: Date): Promise<boolean>;
   /** Soft-deletes the live copy. Null when this family never had one live. */
   cancelCopy(groupPlanId: string, familyId: string): Promise<string | null>;
-}
-
-/** The ids of the copies Hale placed for this family: a subquery for a row's `family_id`. */
-export function halesCopyIds(database: Database, familyId: AnyColumn) {
-  const fe = schema.familyEvents;
-  return database
-    .select({ id: fe.id })
-    .from(fe)
-    .where(and(eq(fe.familyId, familyId), isNotNull(fe.groupPlanCopyKey)));
 }
 
 export function createFamilyEventsCopyStore(database: Database): GroupPlanCopyStore {
@@ -307,17 +299,21 @@ export function createFamilyEventsCopyStore(database: Database): GroupPlanCopySt
         .where(eq(fe.id, row.id));
       return { status: 'written', familyEventId: row.id };
     },
-    async liveCopy(groupPlanId, familyId) {
-      const key = groupPlanCopyKey(groupPlanId, familyId);
+    async copyStart(familyEventId, familyId) {
       const [row] = await database
-        .select({ id: fe.id, startsAt: fe.startsAt })
+        .select({ startsAt: fe.startsAt })
         .from(fe)
-        .where(and(eq(fe.groupPlanCopyKey, key), eq(fe.familyId, familyId), isNull(fe.deletedAt)))
+        .where(and(eq(fe.id, familyEventId), eq(fe.familyId, familyId), isNull(fe.deletedAt)))
         .limit(1);
-      return row ?? null;
+      return row?.startsAt ?? null;
     },
     async moveCopy(familyEventId, startsAt) {
-      await database.update(fe).set({ startsAt, endsAt: null }).where(eq(fe.id, familyEventId));
+      const moved = await database
+        .update(fe)
+        .set({ startsAt, endsAt: null })
+        .where(and(eq(fe.id, familyEventId), isNull(fe.deletedAt)))
+        .returning({ id: fe.id });
+      return moved.length > 0;
     },
     async cancelCopy(groupPlanId, familyId) {
       const key = groupPlanCopyKey(groupPlanId, familyId);

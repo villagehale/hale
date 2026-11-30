@@ -26,11 +26,18 @@ import {
   type CalendarPrivateLine,
   type CalendarUnsentReason,
   hostFamilyIdForPlan,
+  householdInChat,
   postgresGroupPlanCalendarWriter,
   postgresGroupPlanHouseholds,
   sharedCalendarConsentReader,
 } from './calendar';
-import { answerPendingCalendarAsk, askOwed, moveOwed, pageCalendar } from './calendar-turn';
+import {
+  type CalendarEndingFailure,
+  answerPendingCalendarAsk,
+  askOwed,
+  pageCalendar,
+  tellMoved,
+} from './calendar-turn';
 import { followupBlockedByQuietHours } from './followups';
 import { senderMemberKey } from './member-key';
 import {
@@ -137,8 +144,8 @@ type CalendarSpeech = 'reply' | 'unprompted';
 /**
  * The one way a calendar line leaves. Everything that decides whether it may is read here,
  * after it was written: the row it is about, the parent's seat in that household and this
- * group, their own 1:1 thread, and, for a line nobody texted for, a hold on their number
- * and an erasure of their family. An earlier read only saves a model call.
+ * group, their own 1:1 thread, and, for a line nobody texted for, their household's own
+ * place in the group, a hold on their number and an erasure of their family. An earlier read only saves a model call.
  */
 function privateCalendarSend(ports: CalendarSendPorts, speech: CalendarSpeech) {
   return {
@@ -197,6 +204,12 @@ async function calendarLineRefused(
     userId: line.userId,
   });
   if (home.status !== 'one' || home.familyId !== line.familyId) return 'not_a_parent';
+  if (
+    speech === 'unprompted' &&
+    !(await householdInChat(ports.database, { chatId: plan.chatId, familyId: line.familyId }))
+  ) {
+    return 'not_a_parent';
+  }
   // Hale never texts a number first. A written-copy line answers that parent's own 1:1 OK
   // in the same turn; every other calendar line needs a thread they started.
   if (line.kind === 'calendar_written') return null;
@@ -519,8 +532,9 @@ const OWED_FOR_MS = 24 * 60 * 60_000;
 /**
  * One household's owed line. A failure pages #ops and leaves the row owed, so the next run
  * tries it again on the same Linq key. A debt that is over (a day old, the plan closed or
- * past, or nobody left to tell) is dropped only after the page that says so has left. One
- * to a family that asked to be erased ends with no page: nothing is wrong.
+ * past, nobody left to tell, or a copy the lock could not move) is dropped only after the
+ * page that says so has left. One to a family that asked to be erased ends with no page:
+ * nothing is wrong. No calendar is written here: the lock moved what it was going to.
  */
 async function settleOneHousehold(
   ports: OwedPorts,
@@ -535,7 +549,7 @@ async function settleOneHousehold(
     if (row.status === 'written') await settle();
     else await store.releaseCalendarAsk(row.id, null, reason);
   };
-  const drop = async (failure: 'given_up' | 'no_recipient') => {
+  const drop = async (failure: CalendarEndingFailure) => {
     console.error(
       { outcome: 'group_plan_calendar_dropped', failure, ref: row.id, planId: row.planId },
       "group plan calendar: one household's owed line is over, not sent",
@@ -552,7 +566,7 @@ async function settleOneHousehold(
     ) {
       return await drop('given_up');
     }
-    const line = await (row.status === 'written' ? moveOwed : askOwed)(
+    const line = await (row.status === 'written' ? tellMoved : askOwed)(
       {
         plan,
         row,
@@ -570,7 +584,9 @@ async function settleOneHousehold(
       { store, ...calendarPorts(ports, 'unprompted') },
       settle,
     );
-    if (line.status === 'no_recipient') return await drop('no_recipient');
+    if (line.status === 'no_recipient' || line.status === 'not_moved') {
+      return await drop(line.status);
+    }
     if (line.status === 'erasure_scheduled') return await end('erasure_scheduled');
     if (line.status !== 'owed') return;
     console.error(
