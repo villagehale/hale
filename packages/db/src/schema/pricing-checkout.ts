@@ -1,6 +1,24 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  type AnyPgColumn,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { families } from './families.js';
+
+/**
+ * The clean success address's `checkout_ref`, computed from the session id. Spelled with
+ * decode(…, 'escape') because an index expression must be immutable and convert_to is
+ * not; a session id has no backslash, so the bytes are the id's own.
+ */
+export function pricingCheckoutRef(stripeSessionId: AnyPgColumn) {
+  return sql<string>`left(encode(sha256(decode(${stripeSessionId}, 'escape')), 'hex'), 32)`;
+}
 
 /**
  * A paid Checkout Session from /pricing, before any family exists.
@@ -34,11 +52,19 @@ export const pricingCheckoutPayments = pgTable(
     attribution: text('attribution'),
     /** Consented PostHog distinct id. Null when analytics consent was not granted. */
     analyticsDistinctId: text('analytics_distinct_id'),
+    /**
+     * SHA-256 of the nonce the browser got when it started this checkout, from the
+     * session's metadata. Null is never proven. Filled once, never replaced.
+     */
+    checkoutProofHash: text('checkout_proof_hash'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => ({
     sessionUniq: uniqueIndex('pricing_checkout_payments_session_uniq').on(table.stripeSessionId),
     phoneIdx: index('pricing_checkout_payments_phone_idx').on(table.phoneE164Hash),
+    refUniq: uniqueIndex('pricing_checkout_payments_ref_uniq').on(
+      pricingCheckoutRef(table.stripeSessionId),
+    ),
   }),
 );
 
