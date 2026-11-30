@@ -33,16 +33,13 @@ export const GUEST_OF_HONOUR = 'the guest of honour';
  *
  * Whole-word ({@link nameSource}), case-insensitive. Whole-word matters in both directions:
  * a host who typed "maya" must not slip through, and a party at "Samosa Palace" must not
- * lose its venue to a child named Sam.
+ * lose its venue to a child named Sam. All names in one reading: what replaces one is
+ * letters, and would hide the name beside it.
  */
 export function redactTeenNames(text: string, teenFirstNames: readonly string[]): string {
-  let out = text;
-  for (const name of teenFirstNames) {
-    const trimmed = name.trim();
-    if (trimmed.length === 0) continue;
-    out = out.replace(new RegExp(nameSource(trimmed), 'giu'), GUEST_OF_HONOUR);
-  }
-  return out;
+  const names = teenFirstNames.map((name) => name.trim()).filter((name) => name !== '');
+  if (names.length === 0) return text;
+  return text.replace(new RegExp(names.map(nameSource).join('|'), 'giu'), GUEST_OF_HONOUR);
 }
 
 /**

@@ -1,7 +1,7 @@
 import { nameSource } from '@hale/types';
 import { distinctiveWords, mentionsActivity } from '~/lib/channel/followup/screen';
 import { reachesForTheHealthLine } from '~/lib/channel/off-domain/copy';
-import { renderChildName, resolveChildNameLevel } from '~/lib/loop/prefs';
+import { CHILD_NAME_GENERIC, resolveChildNameLevel } from '~/lib/loop/prefs';
 import { type RefLink, attachLinks } from './activity-links';
 
 /**
@@ -89,22 +89,20 @@ export interface SmsReplyArgs {
  * and the reminder templates use — so a child who turned 13 this morning is redacted
  * this afternoon without anything being re-stamped. A younger child is left named,
  * because a reply that will not say "Milo" is a reply the parent has to decode. A sibling
- * named Léana keeps her name when Léa is the teen ({@link nameSource}).
+ * named Léana keeps her name when Léa is the teen ({@link nameSource}). All names in one
+ * reading: what replaces one is letters, and would hide the name beside it.
  */
 export function redactTeenNames(
   text: string,
   children: readonly ReplyChild[],
   now: Date = new Date(),
 ): string {
-  let out = text;
-  for (const child of children) {
-    const name = child.name?.trim();
-    if (!name) continue;
-    if (resolveChildNameLevel(child.dateOfBirth, 'first_name', now) !== 'generic') continue;
-    const generic = renderChildName(child, 'generic');
-    out = out.replace(new RegExp(nameSource(name), 'giu'), () => generic);
-  }
-  return out;
+  const names = children
+    .filter((child) => resolveChildNameLevel(child.dateOfBirth, 'first_name', now) === 'generic')
+    .map((child) => child.name?.trim() ?? '')
+    .filter((name) => name !== '');
+  if (names.length === 0) return text;
+  return text.replace(new RegExp(names.map(nameSource).join('|'), 'giu'), CHILD_NAME_GENERIC);
 }
 
 /** Characters a model reaches for that cost more than twice what their ASCII twin does. */

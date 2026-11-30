@@ -62,6 +62,8 @@ const ONE_LETTER: readonly [text: string, name: string][] = [
   ['준비 다 됐어', '준'],
 ];
 const LOSES_A_WORD = /search|MCP/;
+/** A title of one known child: the name's letters go wherever they stand, as they are stored. */
+const WHEREVER_IT_STANDS = /MCP/;
 
 const NOW = new Date('2026-11-30T15:00:00Z');
 const TEEN = { name: '', dateOfBirth: new Date('2011-01-01T00:00:00Z') };
@@ -159,7 +161,7 @@ describe.each(MATCHERS)('%s', (label, sees) => {
   });
 
   it.each(NOT_NAMED)('sees nobody in: %s', (text, name) => {
-    expect(sees(text, name)).toBe(false);
+    expect(sees(text, name)).toBe(WHEREVER_IT_STANDS.test(label) && text.includes(name));
   });
 
   it.each(ONE_LETTER)(
@@ -180,12 +182,92 @@ it('takes out the name and nothing beside it', () => {
   );
 });
 
-it('takes a 13+ child out of a week title every time and in any case', () => {
-  const item = { title: 'Emma, then EMMA and Emma', childIds: ['teen'] };
-  const teen = { ...TEEN, id: 'teen', name: 'Emma' };
-  expect(leveledWhat(item as never, [teen] as never, 'first_name', NOW)).toBe(
-    'your kid, then your kid and your kid',
-  );
+describe('a week title read over MCP', () => {
+  const leveled = (title: string, name: string) =>
+    leveledWhat(
+      { title, childIds: ['teen'] } as never,
+      [{ ...TEEN, id: 'teen', name }] as never,
+      'first_name',
+      NOW,
+    );
+
+  it('loses a 13+ child every time and in any case', () => {
+    expect(leveled('Emma, then EMMA and Emma', 'Emma')).toBe(
+      'your kid, then your kid and your kid',
+    );
+  });
+
+  it.each([
+    ['Emmas Klavierstunde', 'Emma', 'your kids Klavierstunde'],
+    ['Leos hockey practice, Leos skates', 'Leo', 'your kids hockey practice, your kids skates'],
+    ['Тренировка Ивана', 'Иван', 'Тренировка your kidа'],
+    ['Занятие с Иваном', 'Иван', 'Занятие с your kidом'],
+    ['Trening Adama', 'Adam', 'Trening your kida'],
+    ['EmmaSwim', 'Emma', 'your kidSwim'],
+    ['المعلمة لنورة', 'نور', 'المعلمة لyour kidة'],
+    ['Emmas and EMMA', ' Emma ', 'your kids and your kid'],
+  ])('%s loses %s with its ending', (title, name, read) => {
+    expect(leveled(title, name)).toBe(read);
+  });
+
+  it('keeps a word that has the letters only in another case', () => {
+    expect(leveled('Start of art class', 'Art')).toBe('Start of your kid class');
+  });
+
+  it('holds no name that main took out of it', () => {
+    const PIECES = ['s', 'a', 'E', ' ', '.', '5', '明', 'が', 'ом', 'ة', 'ל', 'é', 'Emma', '小明'];
+    const NAMES = ['Emma', 'Leo', 'A.', 'Иван', 'نور', 'נועה', '小明', '明', 'Zoé', 'Mary Ann'];
+    let state = 841;
+    const piece = () => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return PIECES[Math.floor((state / 2 ** 32) * PIECES.length)];
+    };
+    for (const name of NAMES) {
+      for (let round = 0; round < 300; round += 1) {
+        const title = `${piece()}${piece()}${name}${piece()}${piece()}${name}${piece()}`;
+        expect([title, leveled(title, name).includes(name)]).toEqual([title, false]);
+      }
+    }
+  });
+});
+
+/** Taking one child out must not write letters against the name beside it. */
+describe('children written one straight after the other', () => {
+  const TEXT = '带Emma小明Leo去游泳';
+  const ORDERS = [
+    ['小明', 'Emma', 'Leo'],
+    ['Emma', '小明', 'Leo'],
+    ['Leo', 'Emma', '小明'],
+  ];
+
+  it.each(ORDERS)('none of them goes to a web search: %s, %s, %s', (...names) => {
+    expect(scrubChildNames(TEXT, names)).toEqual({ ok: true, text: '带去游泳' });
+  });
+
+  it.each([
+    ['one in a looser form beside a removed one', 'Zoe小明x', ['Zoé', '小明']],
+    ['one that only the removal puts together', 'Em小明ma', ['小明', 'Emma']],
+  ])('the search is refused: %s', (_label, text, names) => {
+    expect(scrubChildNames(text, names)).toEqual({ ok: false, refusal: 'names_a_child' });
+  });
+
+  it.each(ORDERS)('none of them is in Hale’s reply: %s, %s, %s', (...names) => {
+    const teens = names.map((name) => ({ ...TEEN, name }));
+    expect(redactTeenNames(TEXT, teens as never, NOW)).toBe('带your kidyour kidyour kid去游泳');
+  });
+
+  it.each(ORDERS)('none of them is on an invitation: %s, %s, %s', (...names) => {
+    expect(redactGuest(TEXT, names)).toBe(`带${GUEST_OF_HONOUR.repeat(3)}去游泳`);
+  });
+
+  it.each(ORDERS)('none of them is in the classifier’s input: %s, %s, %s', (...names) => {
+    expect(redactText(TEXT, names)).toBe('带[CHILD][CHILD][CHILD]去游泳');
+  });
+
+  it('a household with no name to take out reads as it was', () => {
+    expect(redactTeenNames(TEXT, [{ ...TEEN, name: ' ' }] as never, NOW)).toBe(TEXT);
+    expect(redactGuest(TEXT, ['', ' '])).toBe(TEXT);
+  });
 });
 
 it('leaves a postal code whole beside a child of one initial', () => {

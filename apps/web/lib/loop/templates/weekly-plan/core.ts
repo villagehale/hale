@@ -114,7 +114,8 @@ export function strippedWhat(item: WeekPlanItem, children: readonly PlanChild[])
 /** The item's "what" with the baked first name re-leveled to the parent's dial
  * (email shows titles). first_name is a no-op; relation/generic swap in "your
  * daughter" / "your kid"; a teen (already generic in the artifact) has no name to
- * swap and stays generic — the age gate can only make it more private. */
+ * swap and stays generic — the age gate can only make it more private. The name's letters go
+ * wherever they stand ("Emmas", Ивана); in another case, only where they stand as a name. */
 export function leveledWhat(
   item: WeekPlanItem,
   children: readonly PlanChild[],
@@ -126,7 +127,9 @@ export function leveledWhat(
   if (!child || !name) return item.title;
   const leveled = loopChildName(child, level, now);
   if (leveled === child.name) return item.title;
-  return item.title.replace(new RegExp(nameAnywhereSource(name), 'giu'), () => leveled);
+  return item.title
+    .replaceAll(name, () => leveled)
+    .replace(new RegExp(nameAnywhereSource(name), 'giu'), () => leveled);
 }
 
 // ── Voice re-leveling (render-time privacy for the model-composed strings) ──────

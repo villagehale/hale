@@ -22,6 +22,10 @@ function folded(value: string): string {
   return canonical(value).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
 }
 
+/** Stands where a name was until every name is out. Not a letter, or Emma小明Leo would become
+ * the one word EmmaLeo; a noncharacter, so no text holds it and no normalisation changes it. */
+const TAKEN_OUT = '\uFDD0';
+
 function nameMatcher(name: string): RegExp {
   return new RegExp(nameAnywhereSource(name), 'giu');
 }
@@ -40,7 +44,9 @@ export function namesAChild(text: string, names: readonly string[]): boolean {
 export function scrubChildNames(text: string, names: readonly string[]): ChildNameScrub {
   const wanted = wantedNames(names);
   let out = canonical(text);
-  for (const name of wanted) out = out.replace(nameMatcher(name), '');
-  if (namesAChild(out, wanted)) return { ok: false, refusal: 'names_a_child' };
-  return { ok: true, text: out };
+  for (const name of wanted) out = out.replace(nameMatcher(name), TAKEN_OUT);
+  const scrubbed = out.replaceAll(TAKEN_OUT, '');
+  if (namesAChild(out, wanted) || namesAChild(scrubbed, wanted))
+    return { ok: false, refusal: 'names_a_child' };
+  return { ok: true, text: scrubbed };
 }

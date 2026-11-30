@@ -66,10 +66,14 @@ function filesMatching(pattern: RegExp): string[] {
 
 /** A pattern that is the shared boundary's and nothing else. */
 const SHARED_BOUNDARY =
-  /^(?:nameSource|nameAnywhereSource)\([\w.]+(?:\(\))?\)$|^`\$\{EMAIL_RE\.source\}\|\(\?:\$\{names\.map\(nameSource\)\.join\('\|'\)\}\)\$\{REST_OF_ADDRESS\}`$/;
+  /^(?:nameSource|nameAnywhereSource)\([\w.]+(?:\(\))?\)$|^names\.map\(nameSource\)\.join\(['"]\|['"]\)$|^`\$\{EMAIL_RE\.source\}\|\(\?:\$\{names\.map\(nameSource\)\.join\('\|'\)\}\)\$\{REST_OF_ADDRESS\}`$/;
+
+/** A string method that makes a pattern of the string it is given. */
+const MAKES_A_PATTERN = /\.(?:match|matchAll|search)$/;
 
 /** How many patterns a file makes out of values it is handed: every RegExp built inside a
- * function out of anything but a constant of the module, less the shared boundary's. */
+ * function out of anything but a constant of the module, less the shared boundary's, every
+ * string put together for match, matchAll or search, and RegExp under another name. */
 function patternsMade(source: string): number {
   const file = ts.createSourceFile('file.tsx', source, ts.ScriptTarget.Latest, true);
   let made = 0;
@@ -90,6 +94,18 @@ function patternsMade(source: string): number {
       if (pattern && !isConstant(pattern, local) && !SHARED_BOUNDARY.test(pattern.getText(file)))
         made += 1;
     }
+    if (ts.isCallExpression(node) && MAKES_A_PATTERN.test(node.expression.getText(file))) {
+      const pattern = node.arguments[0];
+      if (
+        pattern &&
+        (ts.isTemplateExpression(pattern) || ts.isBinaryExpression(pattern)) &&
+        !isConstant(pattern, local)
+      )
+        made += 1;
+    }
+    if (ts.isVariableDeclaration(node) || ts.isParameter(node))
+      if (node.initializer && /^(?:globalThis\.)?RegExp$/.test(node.initializer.getText(file)))
+        made += 1;
     ts.forEachChild(node, (child) => walk(child, inFunction || ts.isFunctionLike(node)));
   };
   walk(file, false);
@@ -202,6 +218,10 @@ describe('one teen-name matcher', () => {
     ['without new', 'RegExp(`(?<!\\w)${name}`)'],
     ['through globalThis', 'new globalThis.RegExp(`(^|\\s)${name}`)'],
     ['a boundary around the shared one', 'new RegExp(`\\b${nameSource(name)}\\b`)'],
+    ['a string that match makes a pattern of', 'text.match(`\\b${name}\\b`)'],
+    ['matchAll', 'text.matchAll("\\b" + name)'],
+    ['search', 'text?.search(`(^|\\s)${name}`)'],
+    ['another name for RegExp', '((R = RegExp) => new R(`\\b${name}`))()'],
     ['a name written as a constant', '((NAME) => new RegExp(`\\b${NAME}\\b`))(name)'],
   ])('sees a name boundary written by hand: %s', (_label, written) => {
     expect(patternsMade(`function seen(name: string) { return ${written}; }`)).toBe(1);
@@ -210,7 +230,10 @@ describe('one teen-name matcher', () => {
   it.each([
     ['const read = (name: string) => new RegExp(nameSource(name), "iu");'],
     ['const read = (name: string) => new RegExp(nameAnywhereSource(name.trim()), "iu");'],
+    ['const read = (names: string[]) => new RegExp(names.map(nameSource).join("|"), "giu");'],
     ['const read = () => new RegExp("[a-z]+", "u");'],
+    ['const read = (text: string) => text.match(/[a-z]+/u);'],
+    ['const read = (text: string, word: RegExp) => word instanceof RegExp && text.search(word);'],
     ['const DAY = "mon|tue"; const read = () => new RegExp(`\\b${DAY}\\b`);'],
     ['const DAYS = new RegExp(`\\b(?:${WORDS.join("|")})\\b`);'],
   ])('passes %s', (written) => {
@@ -219,7 +242,7 @@ describe('one teen-name matcher', () => {
 
   it('no module makes a pattern of its own out of a name', () => {
     const made: Record<string, number> = {};
-    for (const file of filesMatching(/\bRegExp\b/)) {
+    for (const file of filesMatching(/\bRegExp\b|\.(?:match|matchAll|search)\(/)) {
       const count = patternsMade(readFileSync(join(REPO_ROOT, file), 'utf8'));
       if (count > 0) made[file] = count;
     }
