@@ -929,31 +929,18 @@ export async function erasePricingCheckoutRows(
   database: Database,
   familyIds: readonly string[],
 ): Promise<void> {
-  if (familyIds.length === 0) return;
-  const channels = await database
-    .select({ hash: schema.parentChannels.phoneE164Hash })
-    .from(schema.parentChannels)
-    .where(inArray(schema.parentChannels.familyId, [...familyIds]));
-  const hashes = [...new Set(channels.map((row) => row.hash))];
-  const byFamily = inArray(schema.pricingCheckoutPayments.boundFamilyId, [...familyIds]);
-  await database
-    .delete(schema.pricingCheckoutPayments)
-    .where(
-      hashes.length === 0
-        ? byFamily
-        : or(
-            byFamily,
-            inArray(schema.pricingCheckoutPayments.phoneE164Hash, hashes),
-            inArray(schema.pricingCheckoutPayments.boundPhoneE164Hash, hashes),
-          ),
-    );
+  for (const familyId of familyIds) {
+    await database.transaction(async (tx) => {
+      await erasePricingCheckoutRowsOf(tx as unknown as Database, familyId);
+    });
+  }
 }
 
 /**
- * The same erasure with billing on, for one family and in the transaction of its DELETE. A
- * purchase a verified code bound to another family is that family's: it keeps its row and
- * Stripe ids, and loses only the erased family's number. Returns the deleted rows, each the
- * last thing in Hale that names its subscription.
+ * One family's erasure. A purchase a verified code bound to another family is that family's:
+ * it keeps its row and Stripe ids, and loses only the erased family's number. Returns the
+ * deleted rows, each the last thing in Hale that names its subscription, so with billing on
+ * it runs in the transaction of the family's DELETE.
  */
 export async function erasePricingCheckoutRowsOf(
   tx: Database,
