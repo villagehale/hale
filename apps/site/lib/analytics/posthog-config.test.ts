@@ -85,6 +85,8 @@ describe('marketing-site PostHog posture', () => {
 });
 
 describe('the privacy policy still matches that posture', () => {
+  const prose = privacyPage.replace(/\s+/g, ' ');
+
   it('is the page we think it is', () => {
     // Positive control for the absence assertions below: prove this file is the policy
     // and that it does discuss cookies where it has something true to say (Vercel).
@@ -95,8 +97,36 @@ describe('the privacy policy still matches that posture', () => {
   it('still describes PostHog as writing nothing to the visitor’s device', () => {
     // Google Ads may set advertising cookies (google-ads.test.ts). PostHog must not
     // quietly start doing the same, or this sentence becomes a lie.
-    expect(privacyPage).toContain('On the marketing site, PostHog is configured');
-    expect(privacyPage).toContain('to write nothing to your device');
+    expect(prose).toContain('On the marketing site, PostHog is configured');
+    expect(prose).toContain('to write nothing to your device');
     expect(privacyPage).not.toContain('Tracking Technologies');
+  });
+
+  it('names the click-tracking pages, says session replay is on, and history page views', () => {
+    // VIL-814. The sentence has to move with what production records. Click
+    // tracking is on for the allowlisted pages. Replay is on for those pages
+    // when measurement is allowed. The public page names no env var and no
+    // retention period. Page views follow history_change plus a page leave.
+    const joined = POSTHOG_AUTOCAPTURE_URL_ALLOWLIST.map((re) => re.source).join('\n');
+    expect(joined).toContain('privacy');
+    expect(joined).toContain('terms');
+    expect(prose).not.toContain('Autocapture stays off');
+    expect(prose).not.toContain('autocapture');
+    expect(prose).not.toContain('heatmaps');
+    expect(prose).not.toContain('web vitals');
+    expect(prose).not.toContain('surveys');
+    expect(prose).toContain('Click tracking records a click');
+    expect(prose).toContain('home page in each language, the privacy page, and the terms page');
+    expect(prose).toContain('without a full reload');
+    expect(prose).toContain('when you leave a page');
+    expect(prose).toContain(
+      'We record anonymous session replays on a few pages (our home, privacy and terms pages, and the app’s sign-in, sign-up and demo pages), only when measurement is allowed, and anything you type is masked.',
+    );
+    expect(prose).not.toContain('Session replay is off');
+    expect(prose).not.toContain('NEXT_PUBLIC_POSTHOG');
+    expect(prose).not.toContain('kept for 30');
+    expect(prose).toContain('We also see where people click and how fast pages load.');
+    expect(prose).toContain('The app may show a short survey.');
+    expect(prose).toContain('Do Not Track setting');
   });
 });

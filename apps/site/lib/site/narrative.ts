@@ -46,7 +46,7 @@ export const PILLARS = [
   { title: 'Runs the group chat', sub: 'With the other families' },
 ] as const;
 
-export const TEXT_FIRST_TERMS = 'You text first. Standard message rates apply.';
+export const TEXT_FIRST_TERMS = 'Text Hale to start. Standard message rates apply.';
 
 export const SIGNUP_ANSWER = 'With your ok. You say yes, and you pay.';
 

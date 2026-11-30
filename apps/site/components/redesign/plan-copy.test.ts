@@ -41,9 +41,9 @@ const NUDGE: Record<Locale, string> = {
 };
 
 const DIFF: Record<Locale, string> = {
-  en: 'Max searches deeper and watches more spots and signups at once.',
-  fr: 'Max cherche plus en profondeur et surveille plus de places et d’inscriptions à la fois.',
-  zh: 'Max 搜索更深入，同时盯着更多名额和报名。',
+  en: 'Max searches deeper and watches more spots and signups at once. Unlimited chat, on your own or in a group, up to 30 texts an hour on one number, 30 answers an hour in a group, and 20 full replies an hour per parent.',
+  fr: 'Max cherche plus en profondeur et surveille plus de places et d’inscriptions à la fois. Textos illimités, pour toi ou dans un groupe : jusqu’à 30 textos l’heure pour un numéro, 30 réponses l’heure dans un groupe, et 20 réponses complètes l’heure par parent.',
+  zh: 'Max 搜索更深入，同时盯着更多名额和报名。聊天不限量，自己聊或者在群里：一个号码一小时最多 30 条，一个群一小时最多 30 条回复，一个家长一小时 20 条完整回复。',
 };
 
 const HOW_OFTEN =
@@ -128,11 +128,14 @@ describe('VIL-802 plan and FAQ copy', () => {
     }
   });
 
-  it('uses the decided FAQ answer, and still never texts a number first', async () => {
+  it('uses the decided FAQ answer, and names the texts that are not a reply', async () => {
     const often = FAQ.find((item) => item.id === 'how-often-will-hale-text-me');
     expect(often?.answer).toBe(HOW_OFTEN);
     const start = FAQ.find((item) => item.id === 'how-do-i-start');
-    expect(start?.answer).toContain('Hale never texts a number that hasn’t texted it first.');
+    expect(start?.answer).toContain(
+      'The only texts you’ll get without texting first: a sign-in code you asked for on our site, or a party reminder you signed up for as a guest.',
+    );
+    expect(start?.answer).not.toContain('never texts');
 
     const en = renderToStaticMarkup(await FaqPage({ params: Promise.resolve({ locale: 'en' }) }));
     expect(en).toContain(HOW_OFTEN);

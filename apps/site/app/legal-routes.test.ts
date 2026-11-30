@@ -382,10 +382,12 @@ describe('the policies are Canadian — no US or EU artifact survived the templa
         'Colorado',
         'Connecticut',
         'Shine the Light',
-        'Do Not Track',
         'export control',
       ]);
     }
+    // The browser setting is named on purpose. Both sites honor it. It is not a
+    // state-privacy notice, which is what the rest of this list still refuses.
+    expect(privacyHtml).toContain('Do Not Track setting');
     // Positive control: a rights framework IS named, and it is the Canadian one.
     expect(privacyHtml).toContain('PIPEDA');
     expect(privacyHtml).toContain('Law 25');

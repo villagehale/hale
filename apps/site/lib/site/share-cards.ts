@@ -462,7 +462,7 @@ function pageHeadline(id: ShareCardId, query: ShareCardQuery): string {
       return HOME_CARD[locale].plain;
     case 'pricing':
       if (query.offer) return shareSaleHeadline(locale, query.bf24 === true);
-      return tx(locale, 'More done for you, all year.');
+      return tx(locale, 'Hale gets to know your family and keeps track, season to season.');
     case 'faq':
       return tx(locale, 'Is Hale right for your family?');
     case 'about':
