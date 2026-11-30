@@ -95,6 +95,9 @@ describe('Playwright cache wiring', () => {
   it('lets one web shard save, and the other workflows only restore', () => {
     const ci = workflows.find((workflow) => workflow.file === 'ci.yml').text;
     expect(ci).toContain("save: ${{ matrix.web_shard == '1/8' && 'true' || 'false' }}");
+    expect(ci).toContain(
+      "if: ${{ needs.changes.outputs.docs_only != 'true' && matrix.web_shard != '' }}",
+    );
     expect(ci.match(/playwright-chromium/g)).toHaveLength(1);
     for (const file of ['flags-on.yml', 'web-smoke.yml']) {
       const text = workflows.find((workflow) => workflow.file === file).text;
