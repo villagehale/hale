@@ -120,8 +120,9 @@ export const RATE_LIMITS = {
   // Naming the phone Stripe collected without the browser's proof, per Checkout Session,
   // across the code and verify routes. A buyer in another browser names it once, enters a
   // code in one to three tries and perhaps reloads; 10 an hour covers that, and nobody can
-  // search for the number. A window, not a lifetime count, so a stranger holding the id
-  // cannot lock the buyer out for good. Fail-closed. A proven browser never spends one.
+  // search for the number. A window, not a lifetime count: a stranger who holds the
+  // id can stall a buyer without proof only while they keep naming numbers, and the buyer
+  // who holds the proof is never stalled. Fail-closed. A proven browser never spends one.
   'checkout-unproven-phone': { limit: 10, windowSec: 3600 },
 } as const satisfies Record<string, RateLimitOptions>;
 

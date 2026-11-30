@@ -205,25 +205,25 @@ describe('pricing checkout payments', () => {
 
   it('stores the proof hash, fills a row that has none, and never replaces one', async () => {
     const id = sessionId();
-    const noProof = paidEvent(id, '+14165551003', 'plus', {
+    const noProof = paidEvent(id, '+14165550103', 'plus', {
       checkout_proof_sha256: 'A'.repeat(64),
     });
     await recordPricingDirectCheckout(db.database, noProof);
     expect((await payment(id))?.checkoutProofHash).toBeNull();
 
-    await recordPricingDirectCheckout(db.database, paidEvent(id, '+14165551003'));
+    await recordPricingDirectCheckout(db.database, paidEvent(id, '+14165550103'));
     expect((await payment(id))?.checkoutProofHash).toBe(PROOF_HASH);
 
     const other = createHash('sha256').update('another').digest('hex');
     await recordPricingDirectCheckout(
       db.database,
-      paidEvent(id, '+14165551003', 'plus', { checkout_proof_sha256: other }),
+      paidEvent(id, '+14165550103', 'plus', { checkout_proof_sha256: other }),
     );
     expect((await payment(id))?.checkoutProofHash).toBe(PROOF_HASH);
   });
 
   it('reads the proof hash from a retrieved session and stores null for a malformed one', () => {
-    const { object } = paidEvent('cs_test_snapshot', '+14165551003').data;
+    const { object } = paidEvent('cs_test_snapshot', '+14165550103').data;
     expect(snapshotFromStripeSession(object)?.proofHash).toBe(PROOF_HASH);
     for (const value of ['', 'abc', PROOF_HASH.toUpperCase(), `${PROOF_HASH}0`]) {
       const metadata = { ...object.metadata, checkout_proof_sha256: value };
@@ -235,7 +235,7 @@ describe('pricing checkout payments', () => {
     await db.applyMigration('0270_checkout_proof.sql');
     await db.applyMigration('0270_checkout_proof.sql');
     const id = sessionId();
-    await recordPricingDirectCheckout(db.database, paidEvent(id, '+14165551004'));
+    await recordPricingDirectCheckout(db.database, paidEvent(id, '+14165550104'));
     const ref = createHash('sha256').update(id).digest('hex').slice(0, 32);
     await expect(pricingSessionIdForRef(db.database, ref)).resolves.toBe(id);
     for (const bad of [ref.slice(1), ref.toUpperCase(), `${ref}0`, id, '', null, "' or 1=1"]) {

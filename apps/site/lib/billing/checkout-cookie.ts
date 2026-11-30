@@ -58,7 +58,9 @@ async function tapProofBytes(tapKey: string, secret: string): Promise<Uint8Array
 
 /**
  * A tap that is sent again must post Stripe the same form, so its nonce comes from the tap.
- * It is keyed because the tap id is in the page and in Stripe's request log.
+ * It is keyed because the tap id is in the page and in Stripe's request log. Whoever posts
+ * the tap again gets the same cookie, so the tap id is a bearer value: a POST body only,
+ * never a URL, a log or analytics.
  */
 export async function mintCheckoutProof(
   tapKey: string | null,
