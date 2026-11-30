@@ -41,6 +41,11 @@ export function familyInPreviewScope(familyId: string, env: Env = process.env): 
   return previewTestFamilyIds(env).has(familyId.trim().toLowerCase());
 }
 
+/** The families a query may read on preview. Null off preview, where it reads all of them. */
+export function previewFamilyScope(env: Env = process.env): string[] | null {
+  return isPreviewDeploy(env) ? [...previewTestFamilyIds(env)] : null;
+}
+
 /** Keep only in-scope rows. Returns the input untouched off preview. */
 export function scopeFamilies<T extends { familyId: string }>(
   rows: readonly T[],
@@ -52,7 +57,8 @@ export function scopeFamilies<T extends { familyId: string }>(
 
 /**
  * How each cron behaves on Preview. `family_scoped` crons filter their family
- * loop through {@link scopeFamilies}; `skip` crons touch shared state (the
+ * loop through {@link scopeFamilies} or read it through {@link previewFamilyScope};
+ * `skip` crons touch shared state (the
  * pg-boss queue, retention, ops paging) or run sweeps not yet scoped, so they
  * do nothing on Preview.
  */
@@ -76,6 +82,8 @@ export const PREVIEW_CRON_POLICY: Readonly<Record<string, 'family_scoped' | 'own
   {
     reminders: 'family_scoped',
     'registration-sequence': 'family_scoped',
+    // Its one family read is scoped in the query (previewFamilyScope).
+    'proactive-review': 'family_scoped',
     // Preview drains and maintains its OWN pg-boss schema (queueSchema), never prod's.
     // The drain's shared-table legs (first-reply, group reminders, signup watches) are
     // skipped on Preview inside the route.
@@ -84,7 +92,6 @@ export const PREVIEW_CRON_POLICY: Readonly<Record<string, 'family_scoped' | 'own
     // Runs eight family sweeps (follow-ups, check-ins, duty asks, ...) not yet scoped.
     nudge: 'skip',
     'intake-sitting-reminder': 'skip',
-    'proactive-review': 'skip',
     'social-watch': 'skip',
     'party-reminders': 'skip',
     // Carpool and group-plan family sweeps, not yet scoped.
