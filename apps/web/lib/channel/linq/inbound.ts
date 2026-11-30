@@ -941,21 +941,27 @@ async function withGroupLoopGuard(
       'linq inbound: group loop guard tripped, Hale is quiet here until a person speaks',
     );
   }
-  // One cached read per text, and none at all for a message with no text. A read that
-  // failed may have been a stop, so its text goes on to the path that asks again.
+  // One cached read per text, and none at all for a message with no text.
   const optOut = turn.text.trim()
     ? await readIntentOnce(sharedOptOutReader(), { text: turn.text, language: null })
     : { intent: 'none' as const };
-  if (!optOut || optOut.intent === 'stop' || optOut.intent === 'start') {
+  if (optOut?.intent === 'stop' || optOut?.intent === 'start') {
     deps.log.info(
-      {
-        outcome: 'group_loop_guard_opt_out',
-        optOut: optOut?.intent ?? 'unread',
-        providerMessageId,
-      },
-      'linq inbound: an opt-out, or a text nobody could read, goes on through a quiet group',
+      { outcome: 'group_loop_guard_opt_out', optOut: optOut.intent, providerMessageId },
+      'linq inbound: an opt-out goes on through a quiet group',
     );
     return answer(deps);
+  }
+  if (!optOut) {
+    // Held like the rest, because a sender can write a text the reader cannot read, and
+    // letting those through would end the quiet. It may have been a stop, so it has its own
+    // name: the reader has tried twice and paged #ops by now.
+    deps.log.warn(
+      { outcome: 'group_loop_guard_opt_out_unread', cap: guard.cap, providerMessageId },
+      'linq inbound: a text nobody could read was held in a quiet group',
+    );
+    await deps.countOutcome('ignored', 'opt_out_unread');
+    return json({ outcome: 'group_loop_guard_opt_out_unread' });
   }
   deps.log.info(
     {

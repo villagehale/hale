@@ -421,41 +421,38 @@ describe('a text in a quiet chat whose opt-out read failed (VIL-816)', () => {
     return wire;
   }
 
-  const stoppedAt = async () => {
-    const [seat] = await db.database
-      .select({ stoppedAt: schema.linqSharedGroupPeople.stoppedAt })
-      .from(schema.linqSharedGroupPeople)
-      .where(eq(schema.linqSharedGroupPeople.phoneE164Hash, phoneBlindIndex(BOT)));
-    return seat?.stoppedAt ?? null;
-  };
-
-  it('is not dropped: the path behind the guard reads it again, and a stop is kept', async () => {
+  it('is held under its own name and counted apart, and nothing is sent', async () => {
     const wire = await quietChat();
-    let failures = 1;
-    setSharedOptOutReader({
-      read: async (input) => {
-        if (failures > 0) {
-          failures -= 1;
-          return null;
-        }
-        return scriptedOptOutReader.read(input);
-      },
-    });
-    // Its own words: a read is remembered by its text, across tests.
+    const before = { sends: wire.sends.length, reads: wire.reads.length };
+    setSharedOptOutReader({ read: async () => null });
+    for (const text of ['leave me alone', 'a text nobody can read', 'leave me alone']) {
+      tick();
+      expect(await post(wire.deps, BOT, text)).toBe('group_loop_guard_opt_out_unread');
+    }
+    expect(wire.sends).toHaveLength(before.sends);
+    expect(wire.reads).toHaveLength(before.reads);
+    expect(wire.outcomes.slice(-3)).toEqual(Array(3).fill('ignored'));
+    expect(wire.warned).toContainEqual(
+      expect.objectContaining({ outcome: 'group_loop_guard_opt_out_unread' }),
+    );
+  });
+
+  it('the same words, once they can be read, stop Hale (control)', async () => {
+    const wire = await quietChat();
+    setSharedOptOutReader({ read: async () => null });
+    await post(wire.deps, BOT, 'leave me alone');
+    setSharedOptOutReader(scriptedOptOutReader);
+    tick();
     expect(await post(wire.deps, BOT, 'leave me alone')).toBe('member_stopped');
-    expect(failures).toBe(0);
-    expect(await stoppedAt()).not.toBeNull();
   });
 
-  it('a text the reader could read, and that is no stop, is still held (control)', async () => {
+  it('a text that was read, and is no stop, is held as before (control)', async () => {
     const wire = await quietChat();
-    const sent = wire.sends.length;
     expect(await post(wire.deps, BOT, 'snacks are on me')).toBe('group_loop_guard_quiet');
-    expect(await stoppedAt()).toBeNull();
-    expect(wire.sends).toHaveLength(sent);
+    expect(wire.outcomes.at(-1)).toBe('rate_limited');
   });
 
-  it('a tapback has no text to read and is still held', async () => {
+  it('a tapback has no text to read and is held as before', async () => {
     const wire = await quietChat();
     setSharedOptOutReader({ read: async () => null });
     expect(await signal(wire.deps, groupReaction(BOT))).toBe('group_loop_guard_quiet');
