@@ -10,6 +10,7 @@ import {
   pageOps,
 } from '~/lib/monitoring/failure-page';
 import { erasureGoogleLogLine, runDeletionSweep, sweepMessageRetention } from '~/lib/rights/delete';
+import { dropStrandedWhileOff } from '~/lib/rights/orphan-users';
 import { sweepRecordRetention } from '~/lib/rights/record-retention';
 import { remoteProfileDeleterFromEnv } from '~/lib/signup/browser-use/runner';
 import { sweepExpiredProviderSessions } from '~/lib/signup/browser-use/vault';
@@ -62,6 +63,10 @@ export const runtime = 'nodejs';
  * THE ORPHAN SWEEP'S OWN ERRORS ARE PER PERSON (rights/orphan-users.ts): one never stops
  * the next, and any of them pages (`orphan_sweep`) and fails the hour here.
  *
+ * ITS RECORD OF THE PEOPLE IT HAS NOT CLOSED IS NOT KEPT PAST THE PROMISE. While the sweep
+ * is off, `stranded_people` is cut back on a step of its own (`stranded_retention`), so an
+ * erasure that throws cannot hold it.
+ *
  * Cron-secret gated like every cron route: a request without the matching
  * `Authorization: Bearer <CRON_SECRET>` gets 401 and does NOTHING — no DB read,
  * no delete. The erased + purged-object counts are logged so the erasure (rows AND
@@ -102,6 +107,9 @@ export const GET = cronRoute('delete-sweep', async () => {
   // One person's error does not throw out of the sweep, so the hour is failed here instead.
   const orphanSweep =
     !failed(sweep) && sweep.orphans.failed > 0 ? await pageStep('orphan_sweep') : null;
+  const strandedDropped = await runStep('stranded_retention', () =>
+    dropStrandedWhileOff(db(), now),
+  );
   const checkInNotesPurged = await runStep('check_in_notes', () => purgeExpiredCheckInNotes(db()));
   const messageRetention = await runStep('message_retention', () => sweepMessageRetention(db()));
   const recordRetention = await runStep('record_retention', () => sweepRecordRetention(db()));
@@ -119,6 +127,7 @@ export const GET = cronRoute('delete-sweep', async () => {
   const anyFailed = [
     sweep,
     orphanSweep,
+    strandedDropped,
     checkInNotesPurged,
     messageRetention,
     recordRetention,
@@ -159,6 +168,13 @@ export const GET = cronRoute('delete-sweep', async () => {
     // own line because it is a different erasure with a different subject: the family
     // sweep above answers a REQUEST, and this one closes doors nobody asked about.
     console.info(summary.orphans, 'cron/delete-sweep: closed accounts no household holds');
+  }
+  if (!failed(strandedDropped) && strandedDropped > 0) {
+    // Counts only (rule #1).
+    console.info(
+      { strandedDropped },
+      'cron/delete-sweep: dropped records of stranded people while the account sweep is off',
+    );
   }
   if (
     !failed(messageRetention) &&
@@ -223,6 +239,7 @@ export const GET = cronRoute('delete-sweep', async () => {
           }
         : { deletionSweep: sweep }),
       ...(orphanSweep ? { orphanSweep } : {}),
+      strandedDropped,
       checkInNotesPurged,
       messageRetention,
       recordRetention,

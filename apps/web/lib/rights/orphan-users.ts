@@ -1,16 +1,19 @@
 import { type Database, schema } from '@hale/db';
 import { isEnabled } from '@hale/flags';
 import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm';
-import { smsExternalAuthId } from '../billing/new-visitor-join.js';
+import { smsNumberOf } from '../billing/new-visitor-join.js';
 import { stripDepartedPayerNotices } from '../billing/notices/retention.js';
 import { POLICY_VERSION } from '../consent.js';
 import { type OpsPagerOutcome, pageOps } from '../monitoring/failure-page.js';
 import type { RateLimitRoute } from '../rate-limit/config.js';
 import {
+  IDENTITY_COLUMNS,
+  NO_IDENTITY,
   countStranded,
   dropAgedStranded,
   forgetSettled,
   forgetStranded,
+  holdsIdentity,
   lockPerson,
   strandedUserIds,
 } from './stranded-people.js';
@@ -171,8 +174,6 @@ export interface OrphanSweepSummary {
    * about them did. `sweep_off`: nobody is closed while the flag is off, so nobody is late. */
   strandedOverdue: number;
   strandedPage: OpsPagerOutcome | 'nothing_to_page' | 'sweep_off';
-  /** Rows of stranded people taken because the sweep is off and they outlived their window. */
-  strandedDropped: number;
 }
 
 function nobodyKept(): Record<OrphanKeepReason, number> {
@@ -204,7 +205,6 @@ export function emptyOrphanSweepSummary(): OrphanSweepSummary {
     strandedWaiting: 0,
     strandedOverdue: 0,
     strandedPage: 'nothing_to_page',
-    strandedDropped: 0,
   };
 }
 
@@ -318,17 +318,10 @@ export async function selectOrphanedUsers(database: Database): Promise<OrphanedU
   if (candidates.size === 0) return [];
 
   const identities = await database
-    .select({
-      id: schema.users.id,
-      email: schema.users.email,
-      name: schema.users.name,
-      externalAuthId: schema.users.externalAuthId,
-    })
+    .select({ id: schema.users.id, account: IDENTITY_COLUMNS })
     .from(schema.users);
   const identified = new Set(
-    identities
-      .filter((u) => u.email !== null || u.name !== null || u.externalAuthId !== null)
-      .map((u) => u.id),
+    identities.filter(({ account }) => holdsIdentity(account)).map(({ id }) => id),
   );
 
   const scoped = new Set<string>();
@@ -343,8 +336,6 @@ export async function selectOrphanedUsers(database: Database): Promise<OrphanedU
     .map(([userId, c]) => ({ userId, familyId: c.familyId }))
     .sort((a, b) => a.userId.localeCompare(b.userId));
 }
-
-const SMS_IDENTITY_PREFIX = smsExternalAuthId('');
 
 /** When each number was let go: null while they hold it. */
 type LetGo = ReadonlyMap<string, Date | null>;
@@ -367,12 +358,10 @@ function numbersOf(
   };
   for (const row of channels) note(row.phoneHash, row.revokedAt);
   for (const row of stranded) note(row.phoneHash, row.letGoAt);
-  if (identity?.startsWith(SMS_IDENTITY_PREFIX)) {
-    const hash = identity.slice(SMS_IDENTITY_PREFIX.length);
-    if (!letGo.has(hash)) {
-      const erasures = stranded.map((row) => row.createdAt.getTime());
-      letGo.set(hash, erasures.length === 0 ? null : new Date(Math.max(...erasures)));
-    }
+  const hash = smsNumberOf(identity);
+  if (hash !== null && !letGo.has(hash)) {
+    const erasures = stranded.map((row) => row.createdAt.getTime());
+    letGo.set(hash, erasures.length === 0 ? null : new Date(Math.max(...erasures)));
   }
   return letGo;
 }
@@ -670,7 +659,7 @@ async function sweepOne(
     // their number).
     const anonymised = await tx
       .update(schema.users)
-      .set({ email: null, name: null, externalAuthId: null, updatedAt: now })
+      .set({ ...NO_IDENTITY, updatedAt: now })
       .where(eq(schema.users.id, userId))
       .returning({ id: schema.users.id });
     result.identitiesAnonymised = anonymised.length;
@@ -715,13 +704,21 @@ function logFailed(err: unknown): void {
   );
 }
 
+/**
+ * While the sweep is off, takes the rows past their window and answers how many. Its own step
+ * of the cron, because the sweep runs behind every household's erasure and one that throws
+ * there must not keep a row past what the site promises.
+ */
+export async function dropStrandedWhileOff(database: Database, now: Date): Promise<number> {
+  return orphanUserSweepEnabled() ? 0 : dropAgedStranded(database, now);
+}
+
 export async function runOrphanUserSweep(
   database: Database,
   now: Date = new Date(),
 ): Promise<OrphanSweepSummary> {
   const total = emptyOrphanSweepSummary();
   const armed = orphanUserSweepEnabled();
-  if (!armed) total.strandedDropped = await dropAgedStranded(database, now);
 
   const orphans = await selectOrphanedUsers(database);
   const selected = new Set(orphans.map((orphan) => orphan.userId));
@@ -807,13 +804,9 @@ async function settleWaiting(
   if (Object.values(total.kept).some((count) => count > 0)) {
     console.info({ kept: total.kept }, 'orphan sweep: seatless accounts left as they are');
   }
-  if (waiting > 0 || total.strandedDropped > 0) {
+  if (waiting > 0) {
     console.info(
-      {
-        strandedWaiting: waiting,
-        strandedOverdue: overdue,
-        strandedDropped: total.strandedDropped,
-      },
+      { strandedWaiting: waiting, strandedOverdue: overdue },
       'orphan sweep: people of erased households not closed yet',
     );
   }

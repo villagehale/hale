@@ -76,6 +76,7 @@ function fakeDatabase() {
           const rows = [{ id: `${tableName(table)}-id` }];
           return {
             limit: async () => rows,
+            for: async () => rows,
             // The open-invite sweep awaits the `where` itself, with no `limit` after it
             // — a builder whose only terminal is `limit` makes that read explode rather
             // than come back with the rows it is post-filtering.

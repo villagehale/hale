@@ -1,5 +1,6 @@
 import { type Database, schema } from '@hale/db';
 import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm';
+import { lockAccount } from '~/lib/account-lock';
 import { isParentRole } from '~/lib/channel/role-scope';
 import { OTP_MAX_ATTEMPTS, isOtpExpired, isOtpLockedOut, verifyOtpCode } from '~/lib/channels/otp';
 import type { OtpSender } from '~/lib/channels/otp-sender';
@@ -27,8 +28,17 @@ import { familyAlreadySubscribed } from './already-subscribed.js';
  * same way claim-by-phone does (rule #1).
  */
 
+const SMS_IDENTITY_PREFIX = 'sms:';
+
 export function smsExternalAuthId(phoneHash: string): string {
-  return `sms:${phoneHash}`;
+  return `${SMS_IDENTITY_PREFIX}${phoneHash}`;
+}
+
+/** The blind index of the number a sign-in identity is, or null when it is not a number. */
+export function smsNumberOf(externalAuthId: string | null): string | null {
+  return externalAuthId?.startsWith(SMS_IDENTITY_PREFIX)
+    ? externalAuthId.slice(SMS_IDENTITY_PREFIX.length)
+    : null;
 }
 
 export type PromoJoinRequestOutcome =
@@ -175,8 +185,8 @@ async function loadPendingCode(
 
 async function ensurePendingFamily(
   database: Database,
-  input: { userId: string; now: Date },
-): Promise<{ familyId: string; created: boolean }> {
+  input: { userId: string; externalAuthId: string; now: Date },
+): Promise<{ familyId: string; created: boolean } | null> {
   const membership = await membershipForUser(database, input.userId);
   if (membership?.familyId) {
     return { familyId: membership.familyId, created: false };
@@ -184,6 +194,8 @@ async function ensurePendingFamily(
 
   const created = await database.transaction(async (rawTx) => {
     const tx = rawTx as unknown as Database;
+    // Closed since the code was read: a seat on it would be one nobody can sign in to.
+    if ((await lockAccount(tx, input.externalAuthId)) !== input.userId) return null;
     const raced = await membershipForUser(tx, input.userId);
     if (raced?.familyId) return { familyId: raced.familyId, created: false };
 
@@ -284,7 +296,8 @@ export async function verifyPromoJoinCode(
     .returning({ id: schema.phoneVerifications.id });
   if (!burned[0]) return refuse('no_pending_code');
 
-  const family = await ensurePendingFamily(database, { userId: user.id, now });
+  const family = await ensurePendingFamily(database, { userId: user.id, externalAuthId, now });
+  if (!family) return refuse('no_identity');
   await database.insert(schema.auditLog).values({
     familyId: family.familyId,
     actor: user.id,

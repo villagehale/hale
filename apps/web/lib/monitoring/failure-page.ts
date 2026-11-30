@@ -394,6 +394,7 @@ export const OPS_PAGE_VOCABULARY = {
     step: [
       'deletion_sweep',
       'orphan_sweep',
+      'stranded_retention',
       'check_in_notes',
       'message_retention',
       'record_retention',

@@ -5,9 +5,17 @@ import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { OPS_PAGE_ROUTE, pageOps } from '~/lib/monitoring/failure-page';
 import { type TestDb, createTestDb } from '~/lib/testing/pglite';
-import { runDeletionSweep } from './delete';
-import { ORPHAN_USER_SWEEP_ENABLED_ENV, runOrphanUserSweep } from './orphan-users';
-import { STRANDED_OFF_RETENTION_MS, STRANDED_WAIT_PAGE_MS } from './stranded-people';
+import { DELETION_GRACE_MS, runDeletionSweep } from './delete';
+import {
+  ORPHAN_USER_SWEEP_ENABLED_ENV,
+  dropStrandedWhileOff,
+  runOrphanUserSweep,
+} from './orphan-users';
+import {
+  ERASURE_PROMISE_MS,
+  STRANDED_OFF_RETENTION_MS,
+  STRANDED_WAIT_PAGE_MS,
+} from './stranded-people';
 
 /**
  * VIL-820 · a person whose household was erased is found again by a later sweep until they
@@ -117,10 +125,27 @@ async function seedParent(
   return { userId, familyId, phone, hash };
 }
 
-async function scheduled(parent: Parent): Promise<Parent> {
+/** A second adult of a household, with no channel in it. */
+async function seedMember(
+  familyId: string,
+  account: Partial<typeof schema.users.$inferInsert>,
+): Promise<string> {
+  const [user] = await db.database
+    .insert(schema.users)
+    .values({ name: 'Sam', createdAt: LONG_AGO, ...account })
+    .returning({ id: schema.users.id });
+  const userId = user?.id as string;
+  await db.database.insert(schema.familyMembers).values({ familyId, userId, role: 'co_parent' });
+  return userId;
+}
+
+/** When everyone of a {@link scheduled} household asked: its erasure is a second overdue. */
+const ASKED = new Date(NOW.getTime() - 1_000 - DELETION_GRACE_MS);
+
+async function scheduled(parent: Parent, askedAt: Date = ASKED): Promise<Parent> {
   await db.database
     .update(schema.families)
-    .set({ scheduledDeletionAt: new Date(NOW.getTime() - 1_000) })
+    .set({ scheduledDeletionAt: new Date(askedAt.getTime() + DELETION_GRACE_MS) })
     .where(eq(schema.families.id, parent.familyId));
   return parent;
 }
@@ -129,12 +154,13 @@ async function scheduled(parent: Parent): Promise<Parent> {
 async function stranded(
   letGoAt: Date = LONG_AGO,
   createdAt: Date = new Date(NOW.getTime() - HOUR),
+  askedAt: Date = new Date(createdAt.getTime() - DELETION_GRACE_MS),
 ): Promise<Parent> {
   const parent = await seedParent();
   await db.database.delete(schema.families).where(eq(schema.families.id, parent.familyId));
   await db.database
     .insert(schema.strandedPeople)
-    .values({ userId: parent.userId, phoneHash: parent.hash, letGoAt, createdAt });
+    .values({ userId: parent.userId, phoneHash: parent.hash, letGoAt, askedAt, createdAt });
   return parent;
 }
 
@@ -176,9 +202,15 @@ describe('a person a household’s erasure stranded', () => {
       orphans: { swept: 0, kept: { open_intake: 1 }, strandedWaiting: 1 },
     });
     expect(await name(parent.userId)).toBe('Sam');
-    // Exactly what a later run needs: the account, its number's index, and two clocks.
+    // Exactly what a later run needs: the account, its number's index, and three clocks.
     expect(await rows()).toEqual([
-      { userId: parent.userId, phoneHash: parent.hash, letGoAt: NOW, createdAt: NOW },
+      {
+        userId: parent.userId,
+        phoneHash: parent.hash,
+        letGoAt: NOW,
+        askedAt: ASKED,
+        createdAt: NOW,
+      },
     ]);
     // Still there, still kept: the fact has not gone.
     expect(await runOrphanUserSweep(db.database, NEXT_RUN)).toMatchObject({
@@ -228,6 +260,106 @@ describe('a person a household’s erasure stranded', () => {
     await seedSession({ userId: parent.userId });
     await erase();
     expect((await rows()).map((row) => row.letGoAt)).toEqual([NOW]);
+  });
+
+  it('a member with no channel there is recorded by the number they sign in with', async () => {
+    const parent = await scheduled(await seedParent());
+    const partner = await seedMember(parent.familyId, {
+      externalAuthId: `sms:${phoneBlindIndex(OTHER_PHONE)}`,
+    });
+    await seedSession({ userId: parent.userId });
+    await seedSession({ userId: partner, phoneHash: phoneBlindIndex(OTHER_PHONE) });
+    await erase();
+    expect(new Map((await rows()).map((row) => [row.userId, row]))).toEqual(
+      new Map([
+        [
+          parent.userId,
+          {
+            userId: parent.userId,
+            phoneHash: parent.hash,
+            letGoAt: NOW,
+            askedAt: ASKED,
+            createdAt: NOW,
+          },
+        ],
+        [
+          partner,
+          {
+            userId: partner,
+            phoneHash: phoneBlindIndex(OTHER_PHONE),
+            letGoAt: NOW,
+            askedAt: ASKED,
+            createdAt: NOW,
+          },
+        ],
+      ]),
+    );
+    await closeSessions();
+    expect(await runOrphanUserSweep(db.database, NEXT_RUN)).toMatchObject({ swept: 2 });
+    expect(await name(partner)).toBeNull();
+  });
+
+  it.each([
+    ['on', 'true'],
+    ['off', ''],
+  ])(
+    'a person seated again is recorded again when that household is erased too, though they hold no channel there, with the sweep %s',
+    async (_state, flag) => {
+      vi.stubEnv(ORPHAN_USER_SWEEP_ENABLED_ENV, flag);
+      const parent = await stranded();
+      const second = await seedHousehold();
+      await db.database
+        .insert(schema.familyMembers)
+        .values({ familyId: second, userId: parent.userId, role: 'co_parent' });
+      await runOrphanUserSweep(db.database, NOW);
+      expect(await rows()).toEqual([]);
+
+      await scheduled({ ...parent, familyId: second });
+      await seedSession({ userId: parent.userId });
+      expect(await erase()).toMatchObject({ erased: 1, orphans: { strandedWaiting: 1 } });
+      expect(await rows()).toEqual([
+        {
+          userId: parent.userId,
+          phoneHash: parent.hash,
+          letGoAt: NOW,
+          askedAt: ASKED,
+          createdAt: NOW,
+        },
+      ]);
+    },
+  );
+
+  it('nothing names a number for a member with no channel there whose sign-in is not one', async () => {
+    const parent = await scheduled(await seedParent());
+    const partner = await seedMember(parent.familyId, { externalAuthId: 'google-subject' });
+    await seedSession({ userId: parent.userId });
+    await erase();
+    expect((await rows()).map((row) => row.userId)).toEqual([parent.userId]);
+    expect(await name(partner)).toBe('Sam');
+  });
+
+  it('a household whose deletion was called off after it was selected is not erased', async () => {
+    const parent = await scheduled(await seedParent());
+    // The last step before the DELETE's own transaction.
+    const real = db.database.transaction.bind(db.database);
+    vi.spyOn(db.database, 'transaction').mockImplementation(async (run, config) => {
+      await db.database
+        .update(schema.families)
+        .set({ scheduledDeletionAt: null })
+        .where(eq(schema.families.id, parent.familyId));
+      return real(run, config);
+    });
+    await expect(erase()).rejects.toThrow('no deletion is scheduled');
+    expect(await db.database.select({ id: schema.families.id }).from(schema.families)).toEqual([
+      { id: parent.familyId },
+    ]);
+    expect(await rows()).toEqual([]);
+
+    // Positive control: the same household, still scheduled, goes.
+    vi.restoreAllMocks();
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    await scheduled(parent);
+    expect(await erase()).toMatchObject({ erased: 1 });
   });
 
   it('is written with the DELETE or not at all', async () => {
@@ -510,20 +642,87 @@ describe('a number that changed hands', () => {
   });
 });
 
-describe('the rows go when there is nobody left to close', () => {
-  it('a number two households held keeps the first row’s age and the newer time', async () => {
-    const parent = await scheduled(await seedParent());
-    const letGoAt = new Date(NOW.getTime() - 3 * DAY);
-    const createdAt = new Date(NOW.getTime() - 2 * DAY);
-    await db.database
-      .insert(schema.strandedPeople)
-      .values({ userId: parent.userId, phoneHash: parent.hash, letGoAt, createdAt });
-    await seedSession({ userId: parent.userId });
-    await erase();
-    expect(await rows()).toEqual([
-      { userId: parent.userId, phoneHash: parent.hash, letGoAt: NOW, createdAt },
-    ]);
+describe('a name read from Google', () => {
+  const givenName = async (userId: string) => {
+    const [row] = await db.database
+      .select({ givenName: schema.users.googleGivenName })
+      .from(schema.users)
+      .where(eq(schema.users.id, userId));
+    return row?.givenName;
+  };
+  const nameFromGoogle = (userId: string) =>
+    db.database
+      .update(schema.users)
+      .set({ googleGivenName: 'Sam' })
+      .where(eq(schema.users.id, userId));
+
+  it('goes with the rest of their identity', async () => {
+    const parent = await stranded();
+    await nameFromGoogle(parent.userId);
+    const standing = await seedParent();
+    await nameFromGoogle(standing.userId);
+    expect(await runOrphanUserSweep(db.database, NOW)).toMatchObject({ swept: 1 });
+    expect(await givenName(parent.userId)).toBeNull();
+    expect(await givenName(standing.userId)).toBe('Sam');
   });
+
+  it('is an identity still to close when it is the only one left', async () => {
+    const parent = await stranded();
+    await db.database
+      .update(schema.users)
+      .set({ email: null, name: null, externalAuthId: null })
+      .where(eq(schema.users.id, parent.userId));
+    await nameFromGoogle(parent.userId);
+    expect(await runOrphanUserSweep(db.database, NOW)).toMatchObject({ swept: 1 });
+    expect(await givenName(parent.userId)).toBeNull();
+  });
+
+  it('keeps their row while it is the only identity left', async () => {
+    vi.stubEnv(ORPHAN_USER_SWEEP_ENABLED_ENV, '');
+    const named = await stranded();
+    const empty = await stranded();
+    for (const { userId } of [named, empty]) {
+      await db.database
+        .update(schema.users)
+        .set({ email: null, name: null, externalAuthId: null })
+        .where(eq(schema.users.id, userId));
+    }
+    await nameFromGoogle(named.userId);
+    await runOrphanUserSweep(db.database, NOW);
+    expect((await rows()).map((row) => row.userId)).toEqual([named.userId]);
+  });
+});
+
+describe('the rows go when there is nobody left to close', () => {
+  it.each([
+    ['sooner', -3 * DAY, -3 * DAY],
+    ['later', 3 * DAY, 0],
+  ])(
+    'a number two households held keeps the first row’s age, the newer time, and the day asked first: the standing row asked %s',
+    async (_when, offset, expected) => {
+      const parent = await scheduled(await seedParent());
+      const letGoAt = new Date(NOW.getTime() - 3 * DAY);
+      const createdAt = new Date(NOW.getTime() - 2 * DAY);
+      await db.database.insert(schema.strandedPeople).values({
+        userId: parent.userId,
+        phoneHash: parent.hash,
+        letGoAt,
+        askedAt: new Date(ASKED.getTime() + offset),
+        createdAt,
+      });
+      await seedSession({ userId: parent.userId });
+      await erase();
+      expect(await rows()).toEqual([
+        {
+          userId: parent.userId,
+          phoneHash: parent.hash,
+          letGoAt: NOW,
+          askedAt: new Date(ASKED.getTime() + expected),
+          createdAt,
+        },
+      ]);
+    },
+  );
 
   it('a person seated in another household keeps no row of the erased one', async () => {
     const parent = await scheduled(await seedParent());
@@ -683,7 +882,6 @@ describe('while the sweep is off', () => {
       swept: 0,
       observedOnly: 1,
       strandedWaiting: 1,
-      strandedDropped: 0,
     });
     const late = later(STRANDED_WAIT_PAGE_MS + 1);
     expect(await runOrphanUserSweep(db.database, late)).toMatchObject({
@@ -700,17 +898,30 @@ describe('while the sweep is off', () => {
     expect(await rows()).toEqual([]);
   });
 
-  it('keeps no row longer than its window, to the millisecond, and says how many went', async () => {
-    const young = await stranded(LONG_AGO, later(-STRANDED_OFF_RETENTION_MS + 1));
-    const aged = await stranded(LONG_AGO, later(-STRANDED_OFF_RETENTION_MS));
-    expect(await runOrphanUserSweep(db.database, NOW)).toMatchObject({
-      strandedDropped: 1,
-      strandedWaiting: 1,
-      observedOnly: 1,
-    });
+  it('the window is the thirty days the privacy page promises, less one for a late cron', () => {
+    expect(ERASURE_PROMISE_MS).toBe(30 * DAY);
+    expect(STRANDED_OFF_RETENTION_MS).toBe(29 * DAY);
+  });
+
+  it('keeps no row longer than its window from the day they asked, to the millisecond, however late the erasure', async () => {
+    const erasedAt = new Date(NOW.getTime() - HOUR);
+    const young = await stranded(LONG_AGO, erasedAt, later(-29 * DAY + 1));
+    const aged = await stranded(LONG_AGO, erasedAt, later(-29 * DAY));
+    expect(await dropStrandedWhileOff(db.database, NOW)).toBe(1);
     expect((await rows()).map((row) => row.userId)).toEqual([young.userId]);
     // Nothing of the person is written: only Hale's note of them is gone.
     expect(await name(aged.userId)).toBe('Sam');
+  });
+
+  it('a household erased at the end of its longest wait is recorded and dropped on the same day as any other', async () => {
+    const askedAt = later(-2 * DELETION_GRACE_MS);
+    await scheduled(await seedParent(), askedAt);
+    await erase();
+    const lastRun = new Date(askedAt.getTime() + 29 * DAY);
+    expect(await dropStrandedWhileOff(db.database, new Date(lastRun.getTime() - 1))).toBe(0);
+    expect(await rows()).toMatchObject([{ askedAt }]);
+    expect(await dropStrandedWhileOff(db.database, lastRun)).toBe(1);
+    expect(await rows()).toEqual([]);
   });
 
   it('positive control: on, an older row than that stands until its person is closed', async () => {
@@ -718,29 +929,17 @@ describe('while the sweep is off', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const kept = await stranded(LONG_AGO, later(-STRANDED_OFF_RETENTION_MS - DAY));
     await seedSession({ userId: kept.userId });
-    expect(await runOrphanUserSweep(db.database, NOW)).toMatchObject({
-      strandedDropped: 0,
-      strandedWaiting: 1,
-    });
-    // Withdrawn: the next run takes it, so no row outlives the flag by more than the window.
+    expect(await runOrphanUserSweep(db.database, NOW)).toMatchObject({ strandedWaiting: 1 });
+    expect(await dropStrandedWhileOff(db.database, NOW)).toBe(0);
+    expect(await rows()).toHaveLength(1);
+    // Switched off: the first run takes them, and switched on again nobody finds them.
     vi.stubEnv(ORPHAN_USER_SWEEP_ENABLED_ENV, '');
-    expect(await runOrphanUserSweep(db.database, NEXT_RUN)).toMatchObject({
-      strandedDropped: 1,
-      strandedWaiting: 0,
-    });
+    expect(await dropStrandedWhileOff(db.database, NEXT_RUN)).toBe(1);
     expect(await rows()).toEqual([]);
-  });
-
-  it('drops aged rows even when the people cannot be read', async () => {
-    const young = await stranded();
-    await stranded(LONG_AGO, later(-STRANDED_OFF_RETENTION_MS));
-    await db.exec('alter table loop_prefs rename to loop_prefs_away');
-    try {
-      await expect(runOrphanUserSweep(db.database, NOW)).rejects.toThrow();
-    } finally {
-      await db.exec('alter table loop_prefs_away rename to loop_prefs');
-    }
-    expect((await rows()).map((row) => row.userId)).toEqual([young.userId]);
+    vi.stubEnv(ORPHAN_USER_SWEEP_ENABLED_ENV, 'true');
+    await closeSessions();
+    expect(await runOrphanUserSweep(db.database, later(2 * HOUR))).toMatchObject({ swept: 0 });
+    expect(await name(kept.userId)).toBe('Sam');
   });
 
   it('still forgets a person who holds a seat again', async () => {

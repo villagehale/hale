@@ -7,6 +7,7 @@ import {
   serializeAttribution,
 } from '@hale/types';
 import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { ensureAccount } from '~/lib/account-lock';
 import { familyAlreadySubscribed } from '~/lib/billing/already-subscribed';
 import { smsExternalAuthId } from '~/lib/billing/new-visitor-join';
 import {
@@ -640,20 +641,7 @@ async function onboardPaidFamily(
   }
 
   const externalAuthId = smsExternalAuthId(input.phoneHash);
-  const [existingUser] = await tx
-    .select({ id: schema.users.id })
-    .from(schema.users)
-    .where(eq(schema.users.externalAuthId, externalAuthId))
-    .limit(1);
-  let userId = existingUser?.id;
-  if (!userId) {
-    const [created] = await tx
-      .insert(schema.users)
-      .values({ externalAuthId, email: null, name: null })
-      .returning({ id: schema.users.id });
-    if (!created) throw new Error('pricing checkout: user insert returned no row');
-    userId = created.id;
-  }
+  const userId = await ensureAccount(tx, { externalAuthId, email: null, name: null });
 
   const [membership] = await tx
     .select({ familyId: schema.familyMembers.familyId })

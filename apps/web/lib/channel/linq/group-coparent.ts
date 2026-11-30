@@ -1,5 +1,6 @@
 import { type Database, schema } from '@hale/db';
 import { and, eq, isNull } from 'drizzle-orm';
+import { ensureAccount } from '~/lib/account-lock';
 import {
   SeatGrantChangedError,
   closeInviteOnGroupSeat,
@@ -975,21 +976,14 @@ export async function seatAppearingCoparent(
     if (held?.inviteId !== grant.inviteId || held.open !== grant.open) {
       throw new SeatGrantChangedError();
     }
-    await tx
-      .insert(schema.users)
-      .values({
+    const user = {
+      id: await ensureAccount(tx, {
         externalAuthId: `sms:${phoneHash}`,
         email: null,
         name: null,
         timezone: await householdTimezone(tx, input.familyId),
-      })
-      .onConflictDoNothing({ target: schema.users.externalAuthId });
-    const [user] = await tx
-      .select({ id: schema.users.id })
-      .from(schema.users)
-      .where(eq(schema.users.externalAuthId, `sms:${phoneHash}`))
-      .limit(1);
-    if (!user) throw new Error('seatAppearingCoparent: users insert returned no row');
+      }),
+    };
 
     await tx
       .insert(schema.familyMembers)

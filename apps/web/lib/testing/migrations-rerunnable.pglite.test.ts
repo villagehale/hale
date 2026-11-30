@@ -620,7 +620,7 @@ describe('stranded_people', () => {
     await db.applyMigration(FILE as string);
     const { parentUserId } = await seedFamily(db.database, 'Standing Family');
     await db.exec(
-      `INSERT INTO stranded_people (user_id, phone_hash, let_go_at, created_at) VALUES ('${parentUserId}', 'hash-standing', now(), now())`,
+      `INSERT INTO stranded_people (user_id, phone_hash, let_go_at, asked_at, created_at) VALUES ('${parentUserId}', 'hash-standing', now(), now(), now())`,
     );
     await expect(db.applyMigration(FILE as string)).resolves.toBeUndefined();
 
@@ -632,6 +632,7 @@ describe('stranded_people', () => {
       "SELECT column_name, is_nullable FROM information_schema.columns WHERE table_name = 'stranded_people' ORDER BY column_name",
     );
     expect(columns.rows).toEqual([
+      { column_name: 'asked_at', is_nullable: 'NO' },
       { column_name: 'created_at', is_nullable: 'NO' },
       { column_name: 'let_go_at', is_nullable: 'NO' },
       { column_name: 'phone_hash', is_nullable: 'NO' },
@@ -644,7 +645,7 @@ describe('stranded_people', () => {
     // One row per person and number.
     await expect(
       db.exec(
-        `INSERT INTO stranded_people (user_id, phone_hash, let_go_at, created_at) VALUES ('${parentUserId}', 'hash-standing', now(), now())`,
+        `INSERT INTO stranded_people (user_id, phone_hash, let_go_at, asked_at, created_at) VALUES ('${parentUserId}', 'hash-standing', now(), now(), now())`,
       ),
     ).rejects.toThrow(/stranded_people_pkey/);
   });

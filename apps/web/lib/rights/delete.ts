@@ -550,7 +550,7 @@ export async function runDeletionSweep(
       const counts = billing
         ? await eraseBilledCheckouts(tx, familyId, billing)
         : { notEnded: 0, unbound: 0 };
-      await recordStrandedPeople(tx, familyId, now);
+      await recordStrandedPeople(tx, familyId, now, DELETION_GRACE_MS);
       await tx.delete(schema.families).where(eq(schema.families.id, familyId));
       return counts;
     });

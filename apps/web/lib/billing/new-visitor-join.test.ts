@@ -38,7 +38,7 @@ function makeFakeDb(rows: Rows) {
 
   const chain = (result: unknown[]) => {
     const c: Record<string, unknown> = {};
-    for (const m of ['where', 'orderBy', 'from', 'onConflictDoNothing', 'innerJoin']) {
+    for (const m of ['where', 'orderBy', 'from', 'onConflictDoNothing', 'innerJoin', 'for']) {
       c[m] = vi.fn(() => c);
     }
     c.limit = vi.fn(() => Promise.resolve(result));

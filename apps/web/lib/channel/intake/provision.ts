@@ -1,6 +1,7 @@
 import { type Database, schema } from '@hale/db';
 import { isEnabled } from '@hale/flags';
 import { and, eq, isNull } from 'drizzle-orm';
+import { ensureAccount } from '~/lib/account-lock';
 import { noteFamilySignedUp, noteMessage } from '~/lib/analytics/product-hooks';
 import { supersedeOpenInviteOnEnrollment } from '~/lib/channel/caregiver/invites';
 import type { ReplyLanguage } from '~/lib/channel/language';
@@ -118,16 +119,13 @@ async function ensureIntakeUser(
   timezone: string | null,
   resolved: { zone: string; source: TimezoneSource } | null,
 ): Promise<string> {
-  await tx
-    .insert(schema.users)
-    .values({
-      externalAuthId,
-      email: null,
-      name: null,
-      ...(timezone ? { timezone } : {}),
-      ...(resolved ? { resolvedTimezone: resolved.zone, timezoneSource: resolved.source } : {}),
-    })
-    .onConflictDoNothing({ target: schema.users.externalAuthId });
+  const userId = await ensureAccount(tx, {
+    externalAuthId,
+    email: null,
+    name: null,
+    ...(timezone ? { timezone } : {}),
+    ...(resolved ? { resolvedTimezone: resolved.zone, timezoneSource: resolved.source } : {}),
+  });
   // A row created before this place was known still has the column default.
   // The postal code is the source of the zone, so the signup write wins.
   // An inferred zone stays on resolved_timezone. The legacy column is written
@@ -142,16 +140,7 @@ async function ensureIntakeUser(
       })
       .where(eq(schema.users.externalAuthId, externalAuthId));
   }
-
-  const [row] = await tx
-    .select({ id: schema.users.id })
-    .from(schema.users)
-    .where(eq(schema.users.externalAuthId, externalAuthId))
-    .limit(1);
-  if (!row) {
-    throw new Error('ensureIntakeUser: no users row after upsert');
-  }
-  return row.id;
+  return userId;
 }
 
 /**

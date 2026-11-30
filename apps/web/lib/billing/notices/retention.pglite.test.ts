@@ -253,9 +253,13 @@ describe('the orphan sweep', () => {
   const seedOrphan = async () => {
     await db.database.insert(schema.loopPrefs).values({ userId: payer });
     await leaveFamily(payer);
-    await db.database
-      .insert(schema.strandedPeople)
-      .values({ userId: payer, phoneHash: 'stranded-hash', letGoAt: NOW, createdAt: NOW });
+    await db.database.insert(schema.strandedPeople).values({
+      userId: payer,
+      phoneHash: 'stranded-hash',
+      letGoAt: NOW,
+      askedAt: NOW,
+      createdAt: NOW,
+    });
   };
   const sweep = () => runOrphanUserSweep(db.database, NOW);
   const RECENT = ago(60_000);

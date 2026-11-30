@@ -137,6 +137,7 @@ function fakeSweepDb(
    * spoke `where` would fail on it rather than answer "nobody". */
   const unfiltered = <T>(rows: T[]) => ({
     where: () => Object.assign(Promise.resolve(rows), { for: async () => rows }),
+    innerJoin: () => ({ where: async () => rows }),
     // biome-ignore lint/suspicious/noThenProperty: test double of a thenable query builder
     then: <R>(resolve: (value: T[]) => R) => Promise.resolve(rows).then(resolve),
   });
@@ -150,7 +151,8 @@ function fakeSweepDb(
         return unfiltered((avatarQueue.shift() ?? []).map((storagePath) => ({ storagePath })));
       }
       if (table === schema.families) {
-        return unfiltered(dueIds.map((id) => ({ id })));
+        const scheduledDeletionAt = new Date('2026-07-10T11:00:00.000Z');
+        return unfiltered(dueIds.map((id) => ({ id, scheduledDeletionAt })));
       }
       // Every table the orphan sweep reads: no rows, so it finds nobody and this file
       // stays about family erasure. Its own behaviour is pinned in
