@@ -1,5 +1,6 @@
 import type { AgentClient } from '@hale/agent';
 import { type Database, householdFamilyEvent, schema } from '@hale/db';
+import { namesAny } from '@hale/types';
 import {
   and,
   asc,
@@ -37,10 +38,8 @@ import {
   type FamilyOutboundTarget,
   deliverFamilyOutbound,
   familyOutboundTarget,
-  familyTeenNames,
   householdCopies,
 } from '~/lib/channel/linq/family-outbound';
-import { namesTeen } from '~/lib/channel/linq/kid-event';
 import type { ListChatHandles } from '~/lib/channel/linq/roster';
 import { listLinqParticipantHandles } from '~/lib/channel/linq/transport';
 import { onCheckbackClock } from '~/lib/channel/next-day-checkback/clock';
@@ -66,6 +65,7 @@ import {
   type CaregiverRole,
   type ContentClass,
   isCaregiverRole,
+  teenChildIds,
 } from '~/lib/channel/role-scope';
 import { threadProactiveMessage } from '~/lib/channel/thread';
 import {
@@ -1735,8 +1735,8 @@ const MEMBER_NOT_TEXTABLE: readonly ProactiveHoldReason[] = ['not_enrolled', 'no
  * VIL-776 · where each chosen line goes. A line goes to the claimed group only when the
  * group-audience rule admits the class its sweep stored, asked against the chat as it is
  * now, and everyone in it may be texted; every other line, a line with no class among
- * them, takes the family's target with no class, which is 1:1, and so does a line that
- * names a child who is 13 or older now. Lines the group may hear share its one bubble.
+ * them, takes the family's target with no class, which is 1:1, and so does a line that may
+ * be about a child who is a teen by now. Lines the group may hear share its one bubble.
  */
 async function classRoutes(
   database: Database,
@@ -1747,10 +1747,16 @@ async function classRoutes(
   const { familyId, chosen, now } = input;
   const listChatHandles: ListChatHandles = (read) =>
     listLinqParticipantHandles({ ...read, fetch: deps.fetch });
-  // The class is the one the sweep stored, hours ago. A child can have turned 13 since.
-  const teens = await familyTeenNames(database, familyId, now);
+  const children = await database
+    .select({
+      id: schema.children.id,
+      name: schema.children.name,
+      dateOfBirth: schema.children.dateOfBirth,
+    })
+    .from(schema.children)
+    .where(eq(schema.children.familyId, familyId));
   const classed = chosen.filter(
-    (item) => item.contentClass !== null && !namesTeen(item.what, teens),
+    (item) => item.contentClass !== null && !mayBeATeensByNow(item, children, now),
   );
   let group: Extract<FamilyOutboundTarget, { channel: 'group' }> | null = null;
   const admitted = new Set<ContentClass>();
@@ -1781,6 +1787,27 @@ async function classRoutes(
     routes.push({ target: await deps.outboundTarget(database, familyId), items: toParents });
   }
   return routes;
+}
+
+/**
+ * The class is the one the sweep stored, hours or days ago, and a child can be a teen since
+ * (rule #1). True when a child turned 13 after the line was queued, when the household's
+ * only child is a teen now, or when the text names one who is: a date of birth can also
+ * have been corrected.
+ */
+function mayBeATeensByNow(
+  item: Pick<QueuedItem, 'what' | 'createdAt'>,
+  children: ReadonlyArray<{ id: string; name: string | null; dateOfBirth: string }>,
+  now: Date,
+): boolean {
+  const teens = teenChildIds(children, now);
+  const teensWhenQueued = teenChildIds(children, new Date(item.createdAt));
+  if ([...teens].some((id) => !teensWhenQueued.has(id))) return true;
+  if (children.length === 1 && teens.size === 1) return true;
+  const names = children.flatMap((child) =>
+    teens.has(child.id) && child.name ? [child.name] : [],
+  );
+  return namesAny(item.what, names);
 }
 
 /** Everyone one group bubble reaches: each of them is gated before it leaves. */

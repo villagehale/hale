@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { schema } from '@hale/db';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deliverDutyGroupLine } from '~/lib/channel/coparent/duty/asks';
 import { loadFamilyTextRecipients } from '~/lib/channel/family-recipients';
@@ -512,37 +512,73 @@ describe('a household line queued under live cadence', () => {
     expect(oneToOne(transport)).toEqual([COPARENT_PHONE]);
   });
 
-  it('keeps a line 1:1 when the child it names has turned 13 since it was queued', async () => {
-    const household = await seedHousehold();
-    const wire = householdWire([PRIMARY_PHONE, COPARENT_PHONE]);
-    const ABOUT_MAYA = 'FAKE line: Maya has gymnastics at three';
-    const line = (dedupeKey: string, what: string) =>
-      queueLine(household, {
+  describe('a child who is a teen by the time the line is reviewed', () => {
+    const PLAIN = 'FAKE line: practice is at three on Friday';
+    const ON_THE_DAY = '2013-09-25';
+
+    async function queued(born: string | null, what = PLAIN, others: string[] = []) {
+      const household = await seedHousehold();
+      const wire = householdWire([PRIMARY_PHONE, COPARENT_PHONE]);
+      if (others.length > 0) {
+        await db.database.insert(schema.children).values(
+          others.map((name) => ({
+            familyId: household.familyId,
+            name,
+            dateOfBirth: '2020-02-02',
+          })),
+        );
+      }
+      await queueLine(household, {
         parentUserId: household.primaryUserId,
-        dedupeKey,
+        dedupeKey: 'notice:a',
         contentClass: 'event_logistics',
         what,
+        createdAt: new Date(DAY.getTime() - 24 * 60 * 60 * 1000),
       });
-    await line('notice:maya', ABOUT_MAYA);
-    await db.database
-      .update(schema.children)
-      .set({ dateOfBirth: '2013-01-15' })
-      .where(eq(schema.children.familyId, household.familyId));
+      if (born) {
+        await db.database
+          .update(schema.children)
+          .set({ dateOfBirth: born })
+          .where(
+            and(eq(schema.children.familyId, household.familyId), eq(schema.children.name, 'Maya')),
+          );
+      }
+      const { deps, transport } = reviewDeps(wire);
+      await runProactiveReview(db.database, deps, DAY);
+      return { group: wire.groupTexts, direct: oneToOne(transport) };
+    }
 
-    const alone = reviewDeps(wire);
-    await runProactiveReview(db.database, alone.deps, DAY);
-    expect(wire.groupTexts).toEqual([]);
-    expect(oneToOne(alone.transport)).toEqual([PRIMARY_PHONE]);
-    expect(alone.transport.sent[0]?.body).toContain(ABOUT_MAYA);
+    it.each<[string, string, string, string[]]>([
+      ['turned 13 today, in a household with a younger child', ON_THE_DAY, PLAIN, ['Leo']],
+      ['turned 13 today, and is the only child', ON_THE_DAY, PLAIN, []],
+      [
+        'is the only child, and was a teen all along by a corrected date of birth',
+        '2010-05-05',
+        PLAIN,
+        [],
+      ],
+      [
+        'is named in it, by a corrected date of birth',
+        '2010-05-05',
+        'FAKE line: Maya has practice',
+        ['Leo'],
+      ],
+      ['is named in it with other accents', '2010-05-05', 'FAKE line: MÁYA has practice', ['Leo']],
+    ])('keeps the line 1:1 when a child %s', async (_name, born, what, others) => {
+      expect(await queued(born, what, others)).toEqual({ group: [], direct: [PRIMARY_PHONE] });
+    });
 
-    // Beside a line that names no teen, only that one is said to the group.
-    await line('notice:maya:2', `${ABOUT_MAYA} too`);
-    await line('notice:other', 'FAKE line: the pool is closed on Friday');
-    const mixed = reviewDeps(wire);
-    await runProactiveReview(db.database, mixed.deps, new Date(DAY.getTime() + 2 * 60 * 60 * 1000));
-    expect(wire.groupTexts).toEqual(['FAKE line: the pool is closed on Friday']);
-    expect(oneToOne(mixed.transport)).toEqual([PRIMARY_PHONE]);
-    expect(mixed.transport.sent[0]?.body).toContain('Maya');
+    it.each<[string, string | null, string, string[]]>([
+      ['nobody is a teen', null, 'FAKE line: Maya has practice', []],
+      [
+        'a teen of long standing has a younger sibling, and it names no teen',
+        '2010-05-05',
+        'FAKE line: Leo has practice',
+        ['Leo'],
+      ],
+    ])('still says it to the group when %s (control)', async (_name, born, what, others) => {
+      expect(await queued(born, what, others)).toEqual({ group: [what], direct: [] });
+    });
   });
 
   it('keeps an old row with no class 1:1, and the same line with its class goes to the group', async () => {

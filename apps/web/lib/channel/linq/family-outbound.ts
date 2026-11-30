@@ -364,11 +364,7 @@ export async function familySpeechLanguage(
 }
 
 /** The names of this family's 13+ children as of `now`: never said in a group line (rule #1). */
-export async function familyTeenNames(
-  database: Database,
-  familyId: string,
-  now: Date,
-): Promise<string[]> {
+async function familyTeenNames(database: Database, familyId: string, now: Date): Promise<string[]> {
   const children = await database
     .select({
       id: schema.children.id,
