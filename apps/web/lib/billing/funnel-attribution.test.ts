@@ -148,7 +148,7 @@ describe('landing link → checkout session metadata', () => {
       expect(landed.metadata[key]).toBe(value);
     }
     expect(Object.keys(baseline.metadata).sort()).toEqual(
-      ['currency', 'familyId', 'priceId', 'sku', 'tier'].sort(),
+      ['checkout_proof_sha256', 'currency', 'familyId', 'priceId', 'sku', 'tier'].sort(),
     );
   });
 
