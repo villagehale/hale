@@ -345,6 +345,16 @@ export async function withBoundFamily(database: Database, event: unknown): Promi
   return { ...event, data: { ...event.data, object: { ...object, metadata } } };
 }
 
+/**
+ * The end of a subscription whose purchase a code was binding while the event was read: the
+ * family is there now. Only an end, which is true whenever Stripe sends it again. A change
+ * sent again later could undo a newer one.
+ */
+export async function boundWhileEnding(database: Database, event: unknown): Promise<boolean> {
+  if (!isRecord(event) || event.type !== 'customer.subscription.deleted') return false;
+  return (await withBoundFamily(database, event)) !== event;
+}
+
 async function ensurePayment(
   database: Database,
   sessionId: string,
