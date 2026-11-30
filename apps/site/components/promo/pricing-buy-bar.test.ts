@@ -1,7 +1,14 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { openingCheckoutLabel, pricingBarGetMax } from '~/lib/promo/promo-copy';
 import { consentBannerOpen, pricingBuyBarVisible } from './pricing-buy-bar-frame';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const frameSource = readFileSync(join(here, 'pricing-buy-bar-frame.tsx'), 'utf8');
+const barSource = readFileSync(join(here, 'pricing-buy-bar.tsx'), 'utf8');
 
 const view = {
   cardsTop: 900,
@@ -44,6 +51,17 @@ describe('pricing buy bar', () => {
     expect(consentBannerOpen()).toBe(true);
     document.body.innerHTML = '';
     document.documentElement.removeAttribute('data-consent');
+  });
+});
+
+describe('pricing buy bar bundle', () => {
+  it('keeps the checkout links in the server parent', () => {
+    expect(frameSource.startsWith("'use client'")).toBe(true);
+    expect(frameSource).not.toContain('founding-checkout-link');
+    expect(frameSource).not.toContain('node:crypto');
+    expect(barSource).not.toContain('use client');
+    expect(barSource).toContain('FoundingCheckoutLink');
+    expect(barSource).toContain('PricingBuyBarFrame');
   });
 });
 
