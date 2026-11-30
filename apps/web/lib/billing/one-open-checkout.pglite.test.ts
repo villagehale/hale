@@ -6,7 +6,12 @@ import { FakeOtpSender } from '~/lib/channels/otp-sender';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { pageOps } from '~/lib/monitoring/failure-page';
-import { type FakeStripe, createFakeStripe, stripeError } from '~/lib/testing/fake-stripe';
+import {
+  type FakeStripe,
+  createFakeStripe,
+  neverAnswers,
+  stripeError,
+} from '~/lib/testing/fake-stripe';
 import { type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
 import { POST as planRoute } from '../../app/api/billing/checkout/route';
 import { POST as verifyRoute } from '../../app/api/billing/pricing-checkout/verify/route';
@@ -72,6 +77,7 @@ beforeEach(async () => {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 interface Parent {
@@ -182,6 +188,28 @@ async function statementsOf(run: () => Promise<void>): Promise<string[]> {
   return statements;
 }
 
+const isRead = (c: { method: string; path: string }) =>
+  c.method === 'GET' && c.path.startsWith('/v1/checkout/sessions/');
+const isExpire = (c: { path: string }) => c.path.endsWith('/expire');
+const isCreate = (c: { method: string; path: string }) =>
+  c.method === 'POST' && c.path === '/v1/checkout/sessions';
+
+/** createDb's idle_in_transaction_session_timeout: past it Postgres drops the transaction. */
+const IDLE_IN_TRANSACTION_MS = 15_000;
+
+/** Every time limit put on a request, each cut to an instant so a test need not wait it out. */
+function shortLimits(): number[] {
+  const limits: number[] = [];
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+    limits.push(ms);
+    return timeout(5);
+  });
+  return limits;
+}
+
+const total = (limits: number[]) => limits.reduce((sum, ms) => sum + ms, 0);
+
 /** The sessions this path recorded on its audit rows, oldest first, with who opened each. */
 async function recordedSessions(familyId: string) {
   const rows = await test.database
@@ -221,8 +249,6 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on', () => {
     const parent = await signedInParent();
     // Stripe saves a keyed POST's first response, a 500 included, and returns it to every
     // request that sends that key again, for at least 24 hours.
-    const isCreate = (c: { method: string; path: string }) =>
-      c.method === 'POST' && c.path === '/v1/checkout/sessions';
     const failedKeys = new Set<string>();
     fake.intercept(
       isCreate,
@@ -254,10 +280,25 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on', () => {
       expect((await checkout(parent, PLUS)).status).toBe('created');
     });
 
-    const lockedRead = statements.findIndex((s) => /from "families".* for update$/is.test(s));
+    const lockedRead = statements.findIndex((s) =>
+      /from "families".* for no key update$/is.test(s),
+    );
     expect(lockedRead).toBeGreaterThan(-1);
     const write = statements.findIndex((s) => /^insert into "audit_log"/i.test(s));
     expect(write).toBeGreaterThan(lockedRead);
+  });
+
+  it('stamps its rows with the clock at the write, so the newest row is the last session made', async () => {
+    // now() is when the transaction began, which is before it waited for the lock.
+    const parent = await signedInParent();
+    const statements = await statementsOf(async () => {
+      await checkout(parent, PLUS);
+      await checkout(parent, PLUS);
+      await checkout(parent, MAX);
+    });
+
+    const inserts = statements.filter((s) => /^insert into "audit_log"/i.test(s));
+    expect(inserts.map((s) => s.includes('clock_timestamp()'))).toEqual([true, true, true, true]);
   });
 
   it('a request for another price expires the open session before it creates the new one', async () => {
@@ -492,6 +533,31 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on', () => {
     );
     expect(await auditVerbs(parent.familyId, 'billing_checkout_expired')).toBe(0);
   });
+
+  it.each([
+    ['read', isRead, 1],
+    ['expire', isExpire, 3],
+    ['create', isCreate, 3],
+  ] as const)(
+    'a Stripe that never answers the %s makes nothing, and the next tap works',
+    async (_step, match, requests) => {
+      const parent = await signedInParent();
+      await checkout(parent, PLUS);
+      const limits = shortLimits();
+      fake.intercept(match, neverAnswers);
+
+      await expect(checkout(parent, MAX)).rejects.toThrow();
+
+      expect(limits).toHaveLength(requests);
+      expect(total(limits)).toBeLessThan(IDLE_IN_TRANSACTION_MS - 5_000);
+      expect(await recordedSessions(parent.familyId)).toHaveLength(1);
+      fake.clearIntercepts();
+      expect((await checkout(parent, MAX)).status).toBe('created');
+      expect(fake.payableCheckoutSessions(parent.familyId).map((s) => s.metadata.priceId)).toEqual([
+        MAX,
+      ]);
+    },
+  );
 });
 
 // The Plan and Settings pages, the sign-in link a thread sends to them, and /settings/founding
@@ -770,25 +836,28 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, a direct /pricing purchase', () => {
     expect(fake.subscriptions.get('sub_direct_4')?.metadata.familyId).toBe(parent.familyId);
   });
 
-  it.each(['read', 'expire', 'no Stripe key'])(
+  it.each([
+    'read',
+    'expire',
+    'no Stripe key',
+    'a read that never answers',
+    'an expire that never answers',
+  ])(
     'is still confirmed when the open checkout cannot be closed (%s), and #ops is paged',
     async (step) => {
       const parent = await textingParent();
       await checkout(parent, MAX);
       const bought = await direct.pay(`sub_direct_${step}`, parent.phone);
       if (step === 'expire') {
-        fake.intercept(
-          (c) => c.path.endsWith('/expire'),
-          () => stripeError(500),
-        );
+        fake.intercept(isExpire, () => stripeError(500));
       }
       const code = await direct.code(bought);
       if (step === 'read') {
-        fake.intercept(
-          (c) => c.method === 'GET' && c.path.startsWith('/v1/checkout/sessions/'),
-          () => stripeError(500),
-        );
+        fake.intercept(isRead, () => stripeError(500));
       }
+      if (step === 'a read that never answers') fake.intercept(isRead, neverAnswers);
+      if (step === 'an expire that never answers') fake.intercept(isExpire, neverAnswers);
+      const limits = shortLimits();
       const guard = directGuard(ENV_ON, step === 'no Stripe key' ? null : client);
 
       const verified = await verifyPricingCheckoutCode(
@@ -798,6 +867,8 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, a direct /pricing purchase', () => {
       );
 
       expect(verified.status).toBe('verified');
+      expect(limits).toHaveLength(step === 'no Stripe key' ? 0 : step.includes('read') ? 1 : 2);
+      expect(total(limits)).toBeLessThan(IDLE_IN_TRANSACTION_MS - 5_000);
       expect(await planOf(parent.familyId)).toBe('plus');
       expect(pages()).toEqual([
         `Hale: ops page. site checkout_session_unexpired. ref ${parent.familyId}.`,
@@ -839,7 +910,7 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, a direct /pricing purchase', () => {
     });
   });
 
-  it('one confirmed for another family, paid with another number, or with one given up, refuses nothing', async () => {
+  it('one confirmed for another family, paid with another number, or with one given up or never verified, refuses nothing', async () => {
     const corrected = await textingParent();
     await direct.webhook(await direct.pay('sub_direct_10', corrected.phone));
     await test.database
@@ -859,6 +930,14 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, a direct /pricing purchase', () => {
       .where(eq(schema.parentChannels.familyId, left.familyId));
     await direct.webhook(await direct.pay('sub_direct_8', left.phone));
     expect((await checkout(left, PLUS)).status).toBe('created');
+
+    const unverified = await textingParent();
+    await test.database
+      .update(schema.parentChannels)
+      .set({ verifiedAt: null })
+      .where(eq(schema.parentChannels.familyId, unverified.familyId));
+    await direct.webhook(await direct.pay('sub_direct_11', unverified.phone));
+    expect((await checkout(unverified, PLUS)).status).toBe('created');
   });
 
   it('locks the family row before it decides', async () => {
@@ -872,7 +951,7 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, a direct /pricing purchase', () => {
         { guard: directGuard(), onBound: async () => undefined },
       );
     });
-    const lock = statements.findIndex((s) => /from "families".* for update$/is.test(s));
+    const lock = statements.findIndex((s) => /from "families".* for no key update$/is.test(s));
     const raise = statements.findIndex((s) => /^update "families"/i.test(s));
     expect(lock).toBeGreaterThan(-1);
     expect(raise).toBeGreaterThan(lock);
@@ -899,7 +978,7 @@ describe('ONE_OPEN_CHECKOUT_ENABLED off, a direct /pricing purchase', () => {
     });
 
     expect(fake.calls).toHaveLength(before);
-    expect(statements.some((s) => / for update$/i.test(s))).toBe(false);
+    expect(statements.some((s) => / for (no key )?update$/i.test(s))).toBe(false);
     expect(fake.payableCheckoutSessions(parent.familyId)).toHaveLength(1);
     expect(pages()).toEqual([]);
   });
@@ -923,6 +1002,7 @@ describe('ONE_OPEN_CHECKOUT_ENABLED off', () => {
       'POST /v1/checkout/sessions',
     ]);
     expect(fake.calls.every((c) => c.headers.get('idempotency-key') === null)).toBe(true);
+    expect(fake.calls.map((c) => c.signal)).toEqual([null, null]);
     expect(await recordedSessions(parent.familyId)).toEqual([]);
     expect(await auditVerbs(parent.familyId, 'billing_checkout_started')).toBe(2);
   });

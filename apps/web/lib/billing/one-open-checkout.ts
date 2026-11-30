@@ -34,6 +34,8 @@ import {
  * A direct /pricing purchase has no family until its code is confirmed. One paid with a
  * number of this family and not yet confirmed answers already_paid and pages #ops, and
  * `purchaseGuard` holds the same rule for the confirmation itself.
+ * A request makes at most three Stripe calls under the lock, and each has a time limit, so a
+ * Stripe that never answers ends the request long before Postgres drops the transaction.
  * The create sends no Idempotency-Key. The lock already makes two requests take turns, and
  * Stripe returns a key's first response, a 500 included, to every later request with that
  * key for at least a day, so a key built from the request would turn one failed create
@@ -48,6 +50,13 @@ export type OneOpenCheckoutResult =
   | { status: 'created'; url: string; reused: boolean }
   | { status: 'not_found' }
   | { status: 'already_paid' };
+
+/** Three of these must stay well under createDb's 15 s idle_in_transaction_session_timeout. */
+const STRIPE_CALL_LIMIT_MS = 3_000;
+
+const limited = () => ({ signal: AbortSignal.timeout(STRIPE_CALL_LIMIT_MS) });
+
+const readSession = () => ({ ...limited(), expand: ['subscription'] });
 
 interface StripeSession {
   id: string;
@@ -102,7 +111,7 @@ export async function createOneOpenCheckout(input: {
 
     const last = await lastOpenedSession(tx, familyId);
     const prior = last
-      ? ((await retrieve(last.sessionId, { expand: ['subscription'] })) as StripeSession | null)
+      ? ((await retrieve(last.sessionId, readSession())) as StripeSession | null)
       : null;
 
     if (last && (await paidAndNotYetGranted(tx, familyId, last, prior))) {
@@ -114,10 +123,10 @@ export async function createOneOpenCheckout(input: {
         return { kind: 'done', result: { status: 'created', url: prior.url, reused: true } };
       }
       try {
-        await expire(prior.id);
+        await expire(prior.id, limited());
       } catch {
         // Stripe refuses to expire a session that was paid since the read above.
-        const now = (await retrieve(prior.id, { expand: ['subscription'] }).catch(
+        const now = (await retrieve(prior.id, readSession()).catch(
           () => null,
         )) as StripeSession | null;
         return now?.status === 'complete'
@@ -129,7 +138,7 @@ export async function createOneOpenCheckout(input: {
 
     let created: { url: string; id?: string };
     try {
-      created = await client.createCheckoutSession(params);
+      created = await client.createCheckoutSession(params, limited());
     } catch (err) {
       return { kind: 'create_failed', err };
     }
@@ -207,12 +216,13 @@ export function purchaseGuard(
         if (!retrieveCheckoutSession || !expireCheckoutSession) {
           throw new Error('stripe checkout client not configured');
         }
-        const prior = (await retrieveCheckoutSession(last.sessionId, {
-          expand: ['subscription'],
-        })) as StripeSession | null;
+        const prior = (await retrieveCheckoutSession(
+          last.sessionId,
+          readSession(),
+        )) as StripeSession | null;
         if (await paidAndNotYetGranted(tx, familyId, last, prior)) return true;
         if (prior?.status === 'open') {
-          await expireCheckoutSession(prior.id);
+          await expireCheckoutSession(prior.id, limited());
           await writeExpired(tx, familyId, actor, prior.id);
         }
       } catch (err) {
@@ -248,7 +258,8 @@ async function lockFamily(tx: Database, familyId: string) {
     .from(schema.families)
     .where(eq(schema.families.id, familyId))
     .limit(1)
-    .for('update');
+    // Not FOR UPDATE, which makes every insert that names this family wait for Stripe too.
+    .for('no key update');
   return family ?? null;
 }
 

@@ -12,6 +12,7 @@ export interface FakeStripeCall {
   query: URLSearchParams;
   headers: Headers;
   body: string | null;
+  signal: AbortSignal | null;
 }
 
 export interface FakeSubscriptionInput {
@@ -140,6 +141,13 @@ export function stripeError(status: number, code?: string): Response {
     { error: { code, type: 'api_error', message: 'fixture error' } },
     { status },
   );
+}
+
+/** A Stripe that hangs: the request ends only when its caller gives up on it. */
+export function neverAnswers(call: FakeStripeCall): Promise<Response> {
+  return new Promise((_, reject) => {
+    call.signal?.addEventListener('abort', () => reject(call.signal?.reason));
+  });
 }
 
 export function createFakeStripe() {
@@ -606,6 +614,7 @@ export function createFakeStripe() {
         typeof init?.body === 'string' || init?.body instanceof URLSearchParams
           ? init.body.toString()
           : null,
+      signal: init?.signal ?? null,
     };
     calls.push(call);
     const hookIndex = readHooks.findIndex((hook) => hook.match(call));
