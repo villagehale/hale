@@ -1,4 +1,4 @@
-import { namesAny } from '@hale/types';
+import { nameSource, namesAny } from '@hale/types';
 
 /**
  * VIL-634 · title and text gates share one matcher.
@@ -32,10 +32,6 @@ export function teenNameIn(text: string, names: readonly string[]): boolean {
 function mentionsAnyNameLegacy(text: string, names: readonly string[]): boolean {
   return names.some((name) => {
     const token = name.trim();
-    if (token.length < 2) return false;
-    const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped}(?:$|[^\\p{L}\\p{N}])`, 'iu').test(
-      ` ${text} `,
-    );
+    return token.length > 1 && new RegExp(nameSource(token), 'iu').test(text);
   });
 }

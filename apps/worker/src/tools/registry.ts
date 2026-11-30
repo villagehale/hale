@@ -1,6 +1,6 @@
 import { type Database, householdFamilyEvent, schema } from '@hale/db';
 import { REVIEWER_TOOLS, type ReviewerToolName } from '@hale/tools-contracts';
-import type { ToolResult } from '@hale/types';
+import { type ToolResult, holdsName } from '@hale/types';
 import { and, asc, eq, gt, gte, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import { db } from '../db.js';
 import { logger } from '../logger.js';
@@ -429,8 +429,7 @@ const implementations: { [K in ReviewerToolName]: ToolImpl<K> } = {
     const knownChildNames = input.knownChildNames ?? [];
     const namesUnavailable = knownChildNames.length === 0;
     for (const name of knownChildNames) {
-      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      if (new RegExp(`\\b${escaped}\\b`, 'i').test(content)) {
+      if (name.trim() && holdsName(content, name.trim())) {
         detections.push({
           kind: 'child_full_name',
           excerpt: name,
