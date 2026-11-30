@@ -4,6 +4,12 @@ import { mediaKindOf } from '~/lib/analytics/product';
 import { noteMessage } from '~/lib/analytics/product-hooks';
 import { isCanaryInbound } from '~/lib/channel/canary/config';
 import { persistableMedia } from '~/lib/channel/inbound-media';
+import {
+  type CountedInbound,
+  INTAKE_RESEND,
+  type IgnoredInbound,
+  ignoredFor,
+} from '~/lib/channel/inbound-outcome';
 import { type IntakeDeps, type KeywordAck, handleInboundSms } from '~/lib/channel/intake/machine';
 import { optOutUnreadHoldTurnEnabled } from '~/lib/channel/intake/opt-out-turn-flags';
 import { loadOpenSession } from '~/lib/channel/intake/session';
@@ -93,11 +99,11 @@ export interface InboundRouteDeps {
    * ignored, not_a_parent, malformed — are only distinguishable from "nobody texts
    * us" if every one of them is written down as a rate. Wired to a counter that
    * never throws; a refused count must not take the webhook down. */
-  countOutcome: (outcome: InboundRouteOutcome) => Promise<void>;
+  countOutcome: (...counted: CountedInbound) => Promise<void>;
   now?: () => Date;
 }
 
-export type InboundRouteOutcome =
+export type NamedInboundOutcome =
   /** Authentic, but carrying no sender or no message id — nothing to act on. */
   | 'malformed'
   | 'invalid_number'
@@ -133,8 +139,6 @@ export type InboundRouteOutcome =
    * is not. Never folded into `intake` (rule #11): before this it was, and a webhook that
    * answers 200 was then the only trace of a household Hale can no longer text. */
   | 'keyword_ack_refused'
-  /** No live channel to route to (never enrolled, or unsubscribed). */
-  | 'ignored'
   /** Linq only: a delivered, read, or failed receipt was applied to the ledger
    * (or logged when no row carries that provider id). Counted on its own so a
    * receipt is not an ignored text. SMS never produces this. */
@@ -172,6 +176,9 @@ export type InboundRouteOutcome =
    * provider id unclaimed so the next delivery can try again.
    */
   | 'opt_out_held';
+
+/** Ignored is never a bare word: it carries the closed reason it was ignored for. */
+export type InboundRouteOutcome = NamedInboundOutcome | IgnoredInbound | typeof INTAKE_RESEND;
 
 /**
  * Route one authenticated inbound text. Exported so the routing decisions are testable
@@ -239,7 +246,8 @@ export async function routeInboundText(
         outcome.walkHandOff ?? null,
       );
     }
-    if (outcome.status === 'ignored') return 'ignored';
+    if (outcome.status === 'ignored') return ignoredFor(outcome.reason);
+    if (outcome.status === 'duplicate') return INTAKE_RESEND;
     if (outcome.status === 'secret_santa_draw' && outcome.delivered === 0) {
       deps.log.error(
         { providerMessageId: inbound.providerId },
@@ -360,7 +368,7 @@ async function handOffToConversation(
   if (!phoneE164) return 'invalid_number';
 
   const owner = await resolveVerifiedChannelByPhone(deps.database, phoneE164);
-  if (!owner) return 'ignored';
+  if (!owner) return ignoredFor('no_channel_owner');
 
   const members = await deps.database
     .select({

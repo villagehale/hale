@@ -1,11 +1,8 @@
 import { schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  type InboundRouteDeps,
-  type InboundRouteOutcome,
-  routeInboundText,
-} from '~/lib/channel/inbound-route';
+import type { CountedInbound } from '~/lib/channel/inbound-outcome';
+import { type InboundRouteDeps, routeInboundText } from '~/lib/channel/inbound-route';
 import {
   FakeExtractor,
   FakeIdentityAsk,
@@ -77,11 +74,11 @@ function routeDeps(
   deps: InboundRouteDeps;
   jobs: unknown[];
   transport: FakeTransport;
-  counted: InboundRouteOutcome[];
+  counted: CountedInbound[0][];
 } {
   const transport = new FakeTransport();
   const jobs: unknown[] = [];
-  const counted: InboundRouteOutcome[] = [];
+  const counted: CountedInbound[0][] = [];
   const intake: IntakeDeps = {
     transport,
     threadMessage: async () => 'conv-1',
@@ -112,7 +109,7 @@ function routeDeps(
       jobs.push(job);
     },
     log: { info: () => {}, warn: () => {}, error: () => {} },
-    countOutcome: async (outcome) => {
+    countOutcome: async (...[outcome]) => {
       counted.push(outcome);
     },
     now: () => NOW,

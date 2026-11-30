@@ -157,7 +157,7 @@ describe('hashFamilyId', () => {
 });
 
 describe('captureInboundRouted', () => {
-  it('posts door + outcome only, keyed on the door — never a person, bounded by a timeout', async () => {
+  it('posts door, outcome and reason only, keyed on the door — never a person, bounded by a timeout', async () => {
     const fetchMock = vi.fn(
       async (_url: string, _init: RequestInit) => new Response(null, { status: 200 }),
     );
@@ -170,7 +170,11 @@ describe('captureInboundRouted', () => {
     const body = sentEvent(init);
     expect(body.event).toBe('inbound_routed');
     expect(body.distinct_id).toBe('door:sms');
-    expect(body.properties).toEqual({ door: 'sms', outcome: 'rate_limited' });
+    expect(body.properties).toEqual({
+      door: 'sms',
+      outcome: 'rate_limited',
+      reason: 'rate_limited',
+    });
     // The webhook's 15s budget cannot be spent waiting on PostHog: posthog-node's
     // request carries an abort signal (requestTimeout, posthog-node.ts).
     expect(init?.signal).toBeInstanceOf(AbortSignal);
@@ -200,11 +204,31 @@ describe('captureInboundRouted', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
 
-    await captureInboundRouted('email', 'Maya said hi');
+    await captureInboundRouted('email', 'Maya said hi' as never);
 
     const init = fetchMock.mock.calls[0]?.[1];
     const body = sentEvent(init);
     expect(body.properties).toEqual({ door: 'email', outcome: 'unclassified' });
+  });
+
+  it('carries why an inbound was ignored, and no reason on one that was answered', async () => {
+    const fetchMock = vi.fn(
+      async (_url: string, _init: RequestInit) => new Response(null, { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await captureInboundRouted('imessage', 'ignored', 'self_echo');
+    await captureInboundRouted('imessage', 'intake');
+    await captureInboundRouted('imessage', 'ignored', 'parent@example.com' as never);
+    await captureInboundRouted('imessage', ...(['ignored'] as never));
+
+    const sent = fetchMock.mock.calls.map((call) => sentEvent(call[1]).properties);
+    expect(sent).toEqual([
+      { door: 'imessage', outcome: 'ignored', reason: 'self_echo' },
+      { door: 'imessage', outcome: 'intake' },
+      { door: 'imessage', outcome: 'ignored', reason: 'unclassified' },
+      { door: 'imessage', outcome: 'ignored', reason: 'unclassified' },
+    ]);
   });
 
   it('never throws — a hung or refused counter is a named provider_error, not a webhook 500', async () => {
@@ -227,7 +251,7 @@ describe('captureInboundRouted', () => {
     vi.stubGlobal('fetch', fetchMock);
     vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    await expect(captureInboundRouted('email', 'unknown_sender')).resolves.toBe('not_configured');
+    await expect(captureInboundRouted('email', 'handed_off')).resolves.toBe('not_configured');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

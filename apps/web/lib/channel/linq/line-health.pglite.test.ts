@@ -1,7 +1,8 @@
 import { createHmac } from 'node:crypto';
 import { schema } from '@hale/db';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { InboundRouteDeps, InboundRouteOutcome } from '~/lib/channel/inbound-route';
+import type { CountedInbound } from '~/lib/channel/inbound-outcome';
+import type { InboundRouteDeps } from '~/lib/channel/inbound-route';
 import { readLineHold } from '~/lib/channel/proactive/review';
 import { type TestDb, createTestDb } from '~/lib/testing/pglite';
 import { handleLinqInboundRequest } from './inbound';
@@ -89,7 +90,7 @@ function signed(payload: Record<string, unknown>): Request {
   });
 }
 
-function deps(outcomes: InboundRouteOutcome[]): InboundRouteDeps {
+function deps(outcomes: CountedInbound[0][]): InboundRouteDeps {
   return {
     database: db.database,
     intake: () => {
@@ -99,7 +100,7 @@ function deps(outcomes: InboundRouteOutcome[]): InboundRouteDeps {
       throw new Error('a line status is not enqueued');
     },
     log: { info: () => {}, warn: () => {}, error: () => {} },
-    countOutcome: async (outcome) => {
+    countOutcome: async (...[outcome]) => {
       outcomes.push(outcome);
     },
     now: () => NOW,
@@ -167,7 +168,7 @@ describe('parseLinqWebhook · a line event that is not the shape Linq sends', ()
 describe('the Linq door · line health', () => {
   it('stores nothing for a malformed line event, and says so', async () => {
     vi.stubEnv('PROACTIVE_CADENCE', 'live');
-    const outcomes: InboundRouteOutcome[] = [];
+    const outcomes: CountedInbound[0][] = [];
     const bad = {
       ...statusEvent(FLAGGED),
       data: lineData({ status: 'x'.repeat(400), reputation: 'HEALTHY' }),
@@ -179,7 +180,7 @@ describe('the Linq door · line health', () => {
 
   it('pauses unrequested sends on a CRITICAL reputation, then clears on an active, healthy line', async () => {
     vi.stubEnv('PROACTIVE_CADENCE', 'live');
-    const outcomes: InboundRouteOutcome[] = [];
+    const outcomes: CountedInbound[0][] = [];
 
     const critical = await handleLinqInboundRequest(signed(statusEvent(CRITICAL)), deps(outcomes));
     expect(await critical.json()).toEqual({ outcome: 'line_health', paused: true });
@@ -199,7 +200,7 @@ describe('the Linq door · line health', () => {
 
   it('pauses a FLAGGED line, and does not pause an AT_RISK one', async () => {
     vi.stubEnv('PROACTIVE_CADENCE', 'live');
-    const outcomes: InboundRouteOutcome[] = [];
+    const outcomes: CountedInbound[0][] = [];
 
     const atRisk = await handleLinqInboundRequest(signed(statusEvent(AT_RISK)), deps(outcomes));
     expect(await atRisk.json()).toEqual({ outcome: 'line_health', paused: false });
@@ -212,7 +213,7 @@ describe('the Linq door · line health', () => {
 
   it('pauses sends for Hale’s sending line, and never for another line on the account', async () => {
     vi.stubEnv('PROACTIVE_CADENCE', 'live');
-    const outcomes: InboundRouteOutcome[] = [];
+    const outcomes: CountedInbound[0][] = [];
 
     const other = await handleLinqInboundRequest(
       signed(statusEvent(FLAGGED, OTHER_LINE)),
@@ -230,7 +231,7 @@ describe('the Linq door · line health', () => {
   it('reads the sending line however its variable is spelled', async () => {
     vi.stubEnv('PROACTIVE_CADENCE', 'live');
     vi.stubEnv('LINQ_FROM_E164', ' +1 (555) 555-0199 ');
-    const outcomes: InboundRouteOutcome[] = [];
+    const outcomes: CountedInbound[0][] = [];
 
     const response = await handleLinqInboundRequest(signed(statusEvent(FLAGGED)), deps(outcomes));
     expect(await response.json()).toEqual({ outcome: 'line_health', paused: true });
@@ -243,7 +244,7 @@ describe('the Linq door · line health', () => {
   it('names a line status with no sending line configured, and stores nothing', async () => {
     vi.stubEnv('PROACTIVE_CADENCE', 'live');
     vi.stubEnv('LINQ_FROM_E164', '');
-    const outcomes: InboundRouteOutcome[] = [];
+    const outcomes: CountedInbound[0][] = [];
 
     const response = await handleLinqInboundRequest(signed(statusEvent(FLAGGED)), deps(outcomes));
     expect(await response.json()).toEqual({ outcome: 'no_sending_line' });
@@ -264,7 +265,7 @@ describe('the Linq door · line health', () => {
   });
 
   it('writes nothing while the flag is unset', async () => {
-    const outcomes: InboundRouteOutcome[] = [];
+    const outcomes: CountedInbound[0][] = [];
     const response = await handleLinqInboundRequest(signed(statusEvent(FLAGGED)), deps(outcomes));
     expect(await response.json()).toEqual({ outcome: 'ignored_event' });
     expect(await db.database.select().from(schema.linqLineHealth)).toEqual([]);

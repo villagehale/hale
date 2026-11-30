@@ -43,6 +43,7 @@ import {
 } from '~/lib/channel/identity/parent-call-name';
 import { type ParentRoleGuess, storeParentRole } from '~/lib/channel/identity/parent-role';
 import type { InboundMediaPart } from '~/lib/channel/inbound-media';
+import { type IgnoreReason, senderNotAPhone } from '~/lib/channel/inbound-outcome';
 import { isJoinCode } from '~/lib/channel/join/code';
 import { type JoinOutcome, handleJoinArrival } from '~/lib/channel/join/route';
 import { type ReplyLanguage, localeFor } from '~/lib/channel/language';
@@ -460,8 +461,10 @@ export type IntakeOutcome =
       // `group_turn_during_intake` (group onboarding v2): a family-group message from a
       // number whose own 1:1 intake is still open. Onboarding is a 1:1 conversation, so
       // nothing of it is answered into the group.
-      reason:
+      reason: Extract<
+        IgnoreReason,
         | 'invalid_number'
+        | 'email_handle'
         | 'no_open_conversation'
         | 'group_turn_during_intake'
         | 'opted_out'
@@ -476,7 +479,8 @@ export type IntakeOutcome =
          * exactly `true`, the turn ends here after one `opt_out_hold_unwritten` page.
          * The text stays unclaimed so a later delivery can try the hold again.
          */
-        | 'opt_out_hold_unwritten';
+        | 'opt_out_hold_unwritten'
+      >;
       /**
        * On the hand-off (`no_open_conversation`) only, set by {@link handleInboundSms}: this
        * turn's opt-out read failed, so the text may be a stop. It rides to the router with
@@ -585,7 +589,7 @@ async function runIntakeTurn(
   // back. Dropping it is the only honest option — there is nobody to answer.
   const phoneE164 = normalizePhoneE164(inbound.from);
   if (!phoneE164) {
-    return { status: 'ignored', reason: 'invalid_number' };
+    return { status: 'ignored', reason: senderNotAPhone(inbound.from) };
   }
   const phoneHash = phoneBlindIndex(phoneE164);
 

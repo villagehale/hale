@@ -1,11 +1,8 @@
 import { schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  type InboundRouteDeps,
-  type InboundRouteOutcome,
-  routeInboundText,
-} from '~/lib/channel/inbound-route';
+import type { CountedInbound } from '~/lib/channel/inbound-outcome';
+import { type InboundRouteDeps, routeInboundText } from '~/lib/channel/inbound-route';
 import { createLinqPhoneTransport } from '~/lib/channel/linq/transport';
 import { HANDOFF_GRACE_MS, selectUnhandedInbound } from '~/lib/channel/reconcile/unhanded';
 import { threadIfParent } from '~/lib/channel/thread';
@@ -131,7 +128,7 @@ async function enrolledParent(): Promise<{ familyId: string; parentUserId: strin
 /** The inbound door with the real Linq transport; the opt-out reader answers `reading`. */
 function door(linq: LinqScript, reading: () => OptOutReading | null) {
   const jobs: unknown[] = [];
-  const counted: InboundRouteOutcome[] = [];
+  const counted: CountedInbound[0][] = [];
   const intake: IntakeDeps = {
     transport: createLinqPhoneTransport({ fetch: linq.fetch }),
     threadMessage: async () => 'conv-1',
@@ -152,7 +149,7 @@ function door(linq: LinqScript, reading: () => OptOutReading | null) {
       jobs.push(job);
     },
     log: { info: () => {}, warn: () => {}, error: () => {} },
-    countOutcome: async (outcome) => {
+    countOutcome: async (...[outcome]) => {
       counted.push(outcome);
     },
     now: () => NOW,
