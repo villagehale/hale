@@ -16,7 +16,10 @@ import { channelRouterDeps, defaultOpenQuestionReader } from '~/lib/channel/rout
 import { buildDistillTools } from '~/lib/cron/inference-tools';
 import { loadCronSkill } from '~/lib/cron/skill';
 import type { CoachOfferExtraction } from '~/lib/integrations/calendar-offer-read';
-import { recordCoachCalendarOffer } from '~/lib/integrations/email-alert-offer';
+import {
+  PHOTO_DATE_INTEGRATION_ID,
+  recordCoachCalendarOffer,
+} from '~/lib/integrations/email-alert-offer';
 import { FakeRateLimiter } from '~/lib/rate-limit/fake';
 import { assembleFamilyExport } from '~/lib/rights/export';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
@@ -732,6 +735,61 @@ describe('the answer', () => {
     expect(await audits('photo_date_declined')).toHaveLength(1);
     await answer('yes', { now: new Date(NOW.getTime() + 8 * 60_000) });
     expect(await events()).toEqual([]);
+  });
+
+  it('a yes to what the family already refused is a no, and on record as one, once', async () => {
+    const [event] = await db.database
+      .insert(schema.events)
+      .values({
+        familyId: family.familyId,
+        source: 'channel_sms',
+        eventType: 'channel_sms.calendar_intent',
+        dedupHash: randomUUID(),
+      })
+      .returning({ id: schema.events.id });
+    await db.database.insert(schema.actions).values({
+      familyId: family.familyId,
+      eventId: event?.id as string,
+      actionType: 'calendar_add',
+      payload: { title: TITLE, startsAt: STARTS_AT },
+      userVisibleState: 'reverted',
+      revertedReason: 'declined_by_human',
+      reviewerVerdict: 'approved',
+    });
+    await photoTurn();
+    const offer = await onlyOffer();
+    await answer('yes', { receipt: 'unwritten' });
+    await answer('yes', { now: new Date(NOW.getTime() + 6 * 60_000) });
+    expect(await events()).toEqual([]);
+    expect(await audits('photo_date_added')).toEqual([]);
+    expect(await audits('photo_date_declined')).toMatchObject([
+      { actor: family.parentUserId, after: { offer: offer.id }, audience: family.parentUserId },
+    ]);
+    expect((await onlyOffer()).resolution).toBe('declined');
+  });
+
+  it('an older ask of the coach about the same occasion gives way to the page', async () => {
+    const asked = await outboundRow(NOW);
+    await recordCoachCalendarOffer(db.database, {
+      familyId: family.familyId,
+      parentUserId: family.parentUserId,
+      channelMessageId: asked,
+      title: TITLE,
+      startsAt: new Date(STARTS_AT),
+      location: 'somewhere the coach said',
+      now: NOW,
+    });
+    const at = new Date(NOW.getTime() + 60_000);
+    await photoTurn({ now: at });
+    const [older, page] = await offers();
+    expect(older?.expiresAt.getTime()).toBeLessThanOrEqual(at.getTime() + 1000);
+    expect(page?.integrationId).toBe(PHOTO_DATE_INTEGRATION_ID);
+    expect(await audits('photo_date_offered')).toHaveLength(1);
+    expect((await answer('yes', { now: new Date(at.getTime() + 60_000) })).shown).toEqual([
+      [page?.id],
+    ]);
+    expect((await events()).map(({ location }) => location)).toEqual(['Maple Hall']);
+    expect(await audits('photo_date_added')).toHaveLength(1);
   });
 
   it.each(['', 'true'])(

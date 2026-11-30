@@ -320,6 +320,7 @@ export async function handleEmailAlertOfferReply(
       startsAt: offer.startsAt,
     }))
   ) {
+    if (fromPage) await auditPhotoDateDeclined(database, offer, input);
     return declined;
   }
 
@@ -874,7 +875,9 @@ export async function recordCoachCalendarOffer(
     startsAt: input.startsAt.toISOString(),
     now: input.now,
   });
-  if (standing) return 'already_asked';
+  // A page's ask was put to them in its own words, so a yes after it is about the page: an
+  // older ask, whose place is the coach's, gives way below with every other.
+  if (standing && input.integrationId !== PHOTO_DATE_INTEGRATION_ID) return 'already_asked';
 
   await database
     .update(schema.emailAlertOffers)
