@@ -5,6 +5,16 @@ import { captureSiteCheckoutStarted } from '~/lib/analytics/server-capture';
 import { adsContextFromRequest } from '~/lib/billing/ads-context';
 import { CHECKOUT_JSON_HEADER } from '~/lib/billing/checkout-client';
 import {
+  type CheckoutTap,
+  checkoutNeedsTapEnabled,
+  checkoutTapFromRequest,
+  createStripeCheckoutSession,
+  isOpenTabCheckout,
+  isReplayedSession,
+  redirectToPricing,
+  tapAlreadySpent,
+} from '~/lib/billing/checkout-tap';
+import {
   attributionFromCheckoutUrl,
   directCheckoutCancelUrl,
   directCheckoutForm,
@@ -35,12 +45,30 @@ function currencyHeaders(request: Request, url: URL): Headers {
 }
 
 /**
- * Plus and Max on /pricing. A GET so the button is a link. Nothing is created
- * before Stripe: no code, no account. The browser is sent to Checkout.
+ * The href of the Plus and Max buttons. Link previews, crawlers and prefetches
+ * request it too, so with CHECKOUT_NEEDS_TAP_ENABLED a GET creates nothing. Off,
+ * a GET is the checkout.
  */
 export async function GET(request: Request): Promise<Response> {
+  if (checkoutNeedsTapEnabled() && !isOpenTabCheckout(request)) return redirectToPricing(request);
   if (isCheckoutPrefetch(request)) return new NextResponse(null, { status: 204 });
+  return openCheckoutSession(request, null);
+}
 
+/** A tap on a sale button. A page drawn while the flag was on can still send one once it is off. */
+export async function POST(request: Request): Promise<Response> {
+  const tap = await checkoutTapFromRequest(request);
+  const enabled = checkoutNeedsTapEnabled();
+  if (!enabled && !tap) return new NextResponse(null, { status: 405 });
+  if (!enabled || !tap) return redirectToPricing(request);
+  return openCheckoutSession(request, tap);
+}
+
+/**
+ * The one place this site creates a Checkout Session. Nothing is created before
+ * Stripe: no code, no account. The browser is sent to Checkout.
+ */
+async function openCheckoutSession(request: Request, tap: CheckoutTap | null): Promise<Response> {
   const url = new URL(request.url);
   const tier = directCheckoutTier(url.searchParams.get('tier'));
   if (!tier) return NextResponse.json({ error: 'invalid_tier' }, { status: 400 });
@@ -80,6 +108,7 @@ export async function GET(request: Request): Promise<Response> {
     cookieHeader: request.headers.get('cookie'),
     headers: request.headers,
     fbclid: attribution.fbclid,
+    nowMs: tap?.atMs,
   });
   const form = directCheckoutForm({
     priceId: selected.priceId,
@@ -98,15 +127,13 @@ export async function GET(request: Request): Promise<Response> {
   let checkoutValue: number | null = null;
   let checkoutCurrency: 'CAD' | 'USD' | null = null;
   let amountTotal: number | null = null;
+  let replayed = false;
   try {
-    const res = await fetch('https://api.stripe.com/v1/checkout/sessions', {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${secret}`,
-        'content-type': 'application/x-www-form-urlencoded',
-      },
-      body: form.toString(),
-    });
+    const res = await createStripeCheckoutSession(secret, form, tap);
+    if (tap && (await tapAlreadySpent(res))) {
+      console.warn({ event: 'pricing_checkout_tap_spent', status: res.status }, 'pricing checkout');
+      return redirectToPricing(request);
+    }
     if (!res.ok) {
       console.warn(
         { event: 'pricing_checkout_create_failed', status: res.status },
@@ -132,6 +159,7 @@ export async function GET(request: Request): Promise<Response> {
         : null;
     checkoutValue = charged && cents !== null && cents >= 0 ? cents / 100 : null;
     checkoutCurrency = charged;
+    replayed = isReplayedSession(res);
   } catch (err) {
     console.warn(
       {
@@ -144,7 +172,7 @@ export async function GET(request: Request): Promise<Response> {
   }
   if (!checkoutUrl) return NextResponse.json({ error: 'stripe_unavailable' }, { status: 502 });
 
-  if (sessionId) {
+  if (sessionId && !replayed) {
     try {
       await captureSiteCheckoutStarted({
         sessionId,
