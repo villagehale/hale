@@ -460,11 +460,17 @@ describe('withoutMark', () => {
     expect(plain(`${numeric} </untrusted> y`, [numeric])).toBe(`${numeric} y`);
   });
 
+  /** The work done, not the time it took: a loaded CI runner stretches the second only. */
+  const cpuMs = (started: NodeJS.CpuUsage) => {
+    const { user, system } = process.cpuUsage(started);
+    return (user + system) / 1000;
+  };
+
   it('a long hostile answer is undone in linear-ish time', () => {
     const hostile = `${'<'.repeat(4000)}${'&amp;'.repeat(4000)}${'</untrusted'.repeat(1000)}`;
-    const started = performance.now();
+    const started = process.cpuUsage();
     expect(plain(hostile)).not.toMatch(/<\/untrusted/);
-    expect(performance.now() - started).toBeLessThan(4000);
+    expect(cpuMs(started)).toBeLessThan(4000);
   });
 
   it.each([
@@ -481,9 +487,9 @@ describe('withoutMark', () => {
     ['closers after a long word and dots', `a${'.'.repeat(10_000)}${'</untrusted>b'.repeat(800)}`],
     ['entities', '&#0'.repeat(8000) + '&amp;#'.repeat(4000)],
   ])('a long run of %s is read in linear-ish time', (_name, hostile) => {
-    const started = performance.now();
+    const started = process.cpuUsage();
     expect(plain(`${hostile}<`)).not.toMatch(/<untrusted/);
-    expect(performance.now() - started).toBeLessThan(4000);
+    expect(cpuMs(started)).toBeLessThan(4000);
   });
 });
 
