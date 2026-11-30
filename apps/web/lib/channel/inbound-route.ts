@@ -175,7 +175,13 @@ export type NamedInboundOutcome =
    * finished is stored for the recovery sweep; a hold write that threw leaves the
    * provider id unclaimed so the next delivery can try again.
    */
-  | 'opt_out_held';
+  | 'opt_out_held'
+  /** VIL-777. A 1:1 text from an Apple ID email was owed a reply and nothing went out.
+   * Linq is asked to deliver it again. */
+  | 'email_handle_unsent'
+  /** VIL-777. Another delivery of the same text is still being answered. Linq is asked to
+   * come back. A turn that died is answered only by a delivery after its life ran out. */
+  | 'email_handle_running';
 
 /** Ignored is never a bare word: it carries the closed reason it was ignored for. */
 export type InboundRouteOutcome = NamedInboundOutcome | IgnoredInbound | typeof INTAKE_RESEND;
@@ -248,6 +254,14 @@ export async function routeInboundText(
     }
     if (outcome.status === 'ignored') return ignoredFor(outcome.reason);
     if (outcome.status === 'duplicate') return INTAKE_RESEND;
+    if (outcome.status === 'email_handle_running') return outcome.status;
+    if (outcome.status === 'email_handle_unsent') {
+      deps.log.error(
+        { providerMessageId: inbound.providerId, reason: outcome.reason },
+        'inbound: a text from an Apple ID email got no reply',
+      );
+      return outcome.status;
+    }
     if (outcome.status === 'secret_santa_draw' && outcome.delivered === 0) {
       deps.log.error(
         { providerMessageId: inbound.providerId },

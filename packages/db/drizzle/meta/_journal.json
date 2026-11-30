@@ -1772,6 +1772,13 @@
       "when": 1796047251624,
       "tag": "0274_stranded_people",
       "breakpoints": true
+    },
+    {
+      "idx": 261,
+      "version": "7",
+      "when": 1796053536067,
+      "tag": "0275_linq_handle_links",
+      "breakpoints": true
     }
   ]
 }

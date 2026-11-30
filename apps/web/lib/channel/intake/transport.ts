@@ -32,6 +32,9 @@ export interface InboundMessage {
    * carries the SAME id, which is how a duplicate is told from a real second text. */
   providerId: string;
   receivedAt: Date;
+  /** When Linq says it was sent. Null when it did not say (`receivedAt` is then Hale's own
+   * clock, which a redelivery moves). Absent off Linq's message webhook. */
+  sentAt?: Date | null;
   /** The pipe the message arrived on. Absent means 'sms'. The webhook always sets it. */
   transport?: MessageTransport;
   /** Linq chat id when `transport` is `imessage`. The within-request reply (a STOP

@@ -429,6 +429,8 @@ type CrisisUnansweredReason =
   | 'not_sendable'
   /** A crisis read late: the number changed hands since the text, so nobody is told. */
   | 'holder_changed'
+  /** VIL-777: from an Apple ID email, in a chat Hale already holds and may be someone else's. */
+  | 'known_chat'
   /** A crisis read late: the reply was written, and the send threw. */
   | 'send_failed';
 

@@ -2,7 +2,14 @@ import { schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type TestDb, createTestDb } from '~/lib/testing/pglite';
-import { claimIntakeTurn, completeIntakeTurn } from './turn-claim';
+import {
+  claimIntakeTurn,
+  completeIntakeTurn,
+  completeOwnedTurn,
+  ownIntakeTurn,
+  ownedTurnState,
+  releaseOwnedTurn,
+} from './turn-claim';
 
 /**
  * The intake turn claim against the REAL DDL (migration 0106): the machine-level tests
@@ -62,5 +69,59 @@ describe('claimIntakeTurn', () => {
       .from(schema.smsIntakeTurnClaims)
       .where(eq(schema.smsIntakeTurnClaims.providerMessageId, 'SM-ancient'));
     expect(swept).toHaveLength(0);
+  });
+});
+
+describe('ownIntakeTurn (VIL-777)', () => {
+  // The inbound function lives 300 seconds; half a minute more is the margin.
+  const at = (seconds: number) => new Date(NOW.getTime() + seconds * 1000);
+  const own = async (id: string, when: Date) => {
+    const turn = await ownIntakeTurn(db.database, id, when);
+    if (turn.status !== 'owned') throw new Error(`not owned: ${turn.status}`);
+    return turn.token;
+  };
+
+  it('a turn is running for as long as its function may live, then the next delivery has it', async () => {
+    await own('SM-own-1', NOW);
+    expect(await ownIntakeTurn(db.database, 'SM-own-1', at(330))).toEqual({ status: 'running' });
+    expect(await ownedTurnState(db.database, 'SM-own-1', at(330))).toBe('running');
+    expect(await ownedTurnState(db.database, 'SM-own-1', at(331))).toBe('free');
+    expect((await ownIntakeTurn(db.database, 'SM-own-1', at(331))).status).toBe('owned');
+    expect(await ownIntakeTurn(db.database, 'SM-own-1', at(332))).toEqual({ status: 'running' });
+  });
+
+  it('a finished turn is never taken over, however old', async () => {
+    await completeOwnedTurn(db.database, await own('SM-own-2', NOW), NOW);
+    expect(await ownIntakeTurn(db.database, 'SM-own-2', at(86_000))).toEqual({
+      status: 'completed',
+    });
+    expect(await ownedTurnState(db.database, 'SM-own-2', at(86_000))).toBe('completed');
+  });
+
+  it('an owner whose turn was taken over can neither finish nor release the new one', async () => {
+    const dead = await own('SM-own-3', NOW);
+    const live = await own('SM-own-3', at(331));
+    expect(live).not.toBe(dead);
+    await completeOwnedTurn(db.database, dead, at(332));
+    await releaseOwnedTurn(db.database, dead);
+    expect(await ownedTurnState(db.database, 'SM-own-3', at(333))).toBe('running');
+    await releaseOwnedTurn(db.database, live);
+    expect(await ownedTurnState(db.database, 'SM-own-3', at(333))).toBe('free');
+  });
+
+  it('a release does not undo a turn that finished', async () => {
+    const token = await own('SM-own-4', NOW);
+    await completeOwnedTurn(db.database, token, NOW);
+    await releaseOwnedTurn(db.database, token);
+    expect(await ownedTurnState(db.database, 'SM-own-4', NOW)).toBe('completed');
+  });
+
+  it('two deliveries of a dead turn: one takes it', async () => {
+    await own('SM-own-5', NOW);
+    const taken = await Promise.all([
+      ownIntakeTurn(db.database, 'SM-own-5', at(400)),
+      ownIntakeTurn(db.database, 'SM-own-5', at(400)),
+    ]);
+    expect(taken.map((turn) => turn.status).sort()).toEqual(['owned', 'running']);
   });
 });

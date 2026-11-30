@@ -222,6 +222,9 @@ export const FLAGS = [
   exact('opt-out-hold-write-stops-turn', 'OPT_OUT_HOLD_WRITE_STOPS_TURN_ENABLED'),
   // A stop reading keeps its text's hold until the stop is recorded. Exact `true`.
   exact('opt-out-hold-until-stop-commits', 'OPT_OUT_HOLD_UNTIL_STOP_COMMITS_ENABLED'),
+  // VIL-777. A 1:1 iMessage text from an Apple ID email gets a reply. Exact `true`.
+  // Env-only: no family exists for that sender, so a family-scoped answer cannot decide it.
+  exact('email-handle-intake', 'EMAIL_HANDLE_INTAKE_ENABLED', { envOnly: true }),
   // VIL-707. An in-flight group reminder with no provider id can be cancelled,
   // and the send checks opt-out again. Exact `true`.
   exact('group-reminder-inflight-cancel', 'GROUP_REMINDER_INFLIGHT_CANCEL_ENABLED'),

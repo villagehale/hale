@@ -226,9 +226,9 @@ export async function steerNotedCoparentOneToOne(
   ports: GroupCoparentPorts,
 ): Promise<GroupCoparentEffect> {
   if (!linqGroupCoparentEnabled()) return { type: 'none' };
-  if ((await optOutIntentOf(message.text)) !== null) return { type: 'none' };
   const senderPhone = normalizePhoneE164(message.senderHandle);
   if (!senderPhone) return { type: 'none' };
+  if ((await optOutIntentOf(message.text)) !== null) return { type: 'none' };
   if (await resolveVerifiedChannelByPhone(database, senderPhone)) return { type: 'none' };
   const noted = await notedInviteForPhone(database, senderPhone, ports.now);
   if (!noted) return { type: 'none' };

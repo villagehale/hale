@@ -189,6 +189,7 @@ export const GET = cronRoute('delete-sweep', async () => {
     (recordRetention.removedEpisodesBlanked > 0 ||
       recordRetention.proactiveCandidatesDeleted > 0 ||
       recordRetention.billingNoticesStripped > 0 ||
+      recordRetention.emailHandlesDeleted > 0 ||
       (recordRetention.ackPromisesDeleted !== 'not_migrated' &&
         recordRetention.ackPromisesDeleted > 0))
   ) {

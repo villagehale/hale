@@ -64,6 +64,8 @@ const GROUP_FLOOR_MODULES: Record<string, string> = {
 };
 
 const DIRECT_ONLY: Record<string, string> = {
+  'apps/web/lib/channel/intake/email-handle.ts':
+    "the chat the text came from, reached only when Linq's own is_group is exactly false (machine.ts senderWithNoPhone)",
   'apps/web/lib/integrations/team-schedule/apply.ts':
     'the parent 1:1 door from resolveMessagingDoor with the family group excluded',
   'apps/web/lib/integrations/team-schedule/driver.ts':

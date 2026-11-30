@@ -61,6 +61,8 @@ describe('RATE_LIMITS — generous enough to stay invisible', () => {
       // signing out must not buy a fresh allowance.
       'claim-phone-send',
       'sms-inbound',
+      // VIL-777: the same conversation from an Apple ID email, keyed by the handle.
+      'email-handle-inbound',
       // The family group's own inbound budget: the same per-message spend as
       // sms-inbound, keyed by the chat instead of the sender.
       'linq-group-inbound',
