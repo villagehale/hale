@@ -39,5 +39,12 @@ export async function requestBlackFridayOffer(
     country = null;
   }
   const search = searchParams ? await searchParams : undefined;
-  return resolveBlackFridayFromSearch({ now: new Date(), country, search });
+  // Preview only. promoOverrides returns {} in production, so ?promo_cc= cannot
+  // change a live visitor's one-day price. The IP header is what Vercel sets.
+  const countryOverride = promoOverrides(search).country;
+  return resolveBlackFridayFromSearch({
+    now: new Date(),
+    country: countryOverride ?? country,
+    search,
+  });
 }
