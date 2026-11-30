@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { checkoutPersonId } from '@hale/types';
@@ -290,6 +291,30 @@ describe('POST /api/checkout with the flag on', () => {
 
     const nextTap = await post('/api/checkout?tier=plus', { tap: OTHER_TAP });
     expect(nextTap.headers.get('location')).toBe('https://checkout.stripe.com/c/pay/cs_test_2');
+  });
+
+  it('gives a retried tap the same proof, which the tap id alone cannot produce', async () => {
+    const proofOf = async (tap: string) => {
+      const providers = fakeProviders();
+      const first = await post('/api/checkout?tier=plus', { tap });
+      const retry = await post('/api/checkout?tier=plus', { tap });
+      expect(providers.sessions).toHaveLength(1);
+      expect(first.headers.getSetCookie().length).toBeGreaterThan(0);
+      expect(retry.headers.getSetCookie()).toEqual(first.headers.getSetCookie());
+      const [id, nonce = ''] =
+        first.headers.getSetCookie()[0]?.split(';')[0]?.split('=')[1]?.split('.') ?? [];
+      expect(id).toBe('cs_test_1');
+      expect(nonce).toMatch(/^[A-Za-z0-9_-]{43}$/);
+      expect(providers.sessions[0]?.get('metadata[checkout_proof_sha256]')).toBe(
+        createHash('sha256').update(nonce).digest('hex'),
+      );
+      return nonce;
+    };
+    const nonce = await proofOf(TAP);
+    expect(await proofOf(TAP)).toBe(nonce);
+    expect(await proofOf(OTHER_TAP)).not.toBe(nonce);
+    vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_another');
+    expect(await proofOf(TAP)).not.toBe(nonce);
   });
 
   it('gives an ad visitor’s later retry the same session, though no click cookie was set', async () => {

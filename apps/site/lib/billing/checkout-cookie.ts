@@ -43,8 +43,30 @@ async function sha256Hex(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export async function mintCheckoutProof(): Promise<{ nonce: string; hash: string }> {
-  const bytes = crypto.getRandomValues(new Uint8Array(CHECKOUT_PROOF_BYTES));
+/** Keeps a tap's nonce apart from anything else this key might sign. */
+const TAP_PROOF_CONTEXT = 'hale checkout proof v1\0';
+
+async function tapProofBytes(tapKey: string, secret: string): Promise<Uint8Array> {
+  const encoder = new TextEncoder();
+  const algorithm = { name: 'HMAC', hash: 'SHA-256' };
+  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), algorithm, false, [
+    'sign',
+  ]);
+  const data = encoder.encode(TAP_PROOF_CONTEXT + tapKey);
+  return new Uint8Array(await crypto.subtle.sign('HMAC', key, data));
+}
+
+/**
+ * A tap that is sent again must post Stripe the same form, so its nonce comes from the tap.
+ * It is keyed because the tap id is in the page and in Stripe's request log.
+ */
+export async function mintCheckoutProof(
+  tapKey: string | null,
+  secret: string,
+): Promise<{ nonce: string; hash: string }> {
+  const bytes = tapKey
+    ? await tapProofBytes(tapKey, secret)
+    : crypto.getRandomValues(new Uint8Array(CHECKOUT_PROOF_BYTES));
   const nonce = btoa(String.fromCharCode(...bytes))
     .replaceAll('+', '-')
     .replaceAll('/', '_')

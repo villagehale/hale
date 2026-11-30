@@ -111,7 +111,7 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
     fbclid: attribution.fbclid,
     nowMs: tap?.atMs,
   });
-  const proof = await mintCheckoutProof();
+  const proof = await mintCheckoutProof(tap?.idempotencyKey ?? null, secret);
   const form = directCheckoutForm({
     priceId: selected.priceId,
     tier: selected.tier,
