@@ -532,13 +532,13 @@ function paint(
   const cyber = query.bf24 === true;
   const oneDay = id === 'home' && cyber;
   const pricingSale = id === 'pricing' && query.offer;
-  // Home keeps a price line in every locale. The one-day line stays the English
-  // "Plus … · Max …" shape it already had. The season line is localized.
+  // Home keeps a price line in every locale. One-day stays Plus-first.
+  // Amounts use promoPriceLabel, the same formatter as the pricing card.
   const homeSeason = id === 'home' && query.offer && !cyber;
   // While the gate is open every sale chip names Cyber Monday and today's price.
   const gateChip = pricingSale || (cyber && promo !== null);
   const priceRuns = oneDay
-    ? sharePriceRuns('en', true, 'plus-first')
+    ? sharePriceRuns(query.locale, true, 'plus-first')
     : gateChip
       ? sharePriceRuns(query.locale, cyber, 'max-first')
       : homeSeason

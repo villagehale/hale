@@ -38,6 +38,9 @@ const CM_LINE =
   `Max ${PROMO_PRICE_DISPLAY.family.CAD.perYear} ${BLACK_FRIDAY_PRICE_DISPLAY.family.CAD.perYear}` +
   ` · Plus ${PROMO_PRICE_DISPLAY.plus.CAD.perYear} ${BLACK_FRIDAY_PRICE_DISPLAY.plus.CAD.perYear}`;
 const HOLIDAY_LINE = 'Max $329/yr $99/yr · Plus $159/yr $59/yr';
+/** Same Plus-first line, in the pricing page's money style. */
+const CM_HOME_FR = 'Plus 59 $/an 39 $/an · Max 99 $/an 59 $/an';
+const CM_HOME_ZH = 'Plus 每年 $59 每年 $39 · Max 每年 $99 每年 $59';
 
 const LOCALES: Locale[] = ['en', 'fr', 'zh'];
 const PHASES = ['black_friday', 'holiday'] as const;
@@ -207,11 +210,13 @@ describe('share card query', () => {
     expect(french.bf24).toBe(true);
     expect(shareCardUrl('home', french)).toContain('bf24');
     expect(paintShareCard('home', french).flag).toBe('Se termine à minuit.');
-    expect(paintShareCard('home', french).prices).toBe(CM_HOME);
+    expect(paintShareCard('home', french).prices).toBe(CM_HOME_FR);
+    expect(paintShareCard('home', french).prices).not.toMatch(/\/yr/);
     expect(paintShareCard('pricing', french).alt).toBe('Hale. Soldes Cyber Monday : Max à 59 $/an.');
     const chinese = shareCardQueryFrom({ locale: 'zh', now: inside, country: 'CA', env: BF_ENV });
     expect(paintShareCard('home', chinese).flag).toBe('午夜结束。');
-    expect(paintShareCard('home', chinese).prices).toBe(CM_HOME);
+    expect(paintShareCard('home', chinese).prices).toBe(CM_HOME_ZH);
+    expect(paintShareCard('home', chinese).prices).not.toMatch(/\/yr/);
     expect(paintShareCard('pricing', chinese).alt).toBe('Hale. 网络星期一：Max 每年 $59。');
     const frenchShut = shareCardQueryFrom({ locale: 'fr', now: after, country: 'CA', env: BF_ENV });
     const chineseShut = shareCardQueryFrom({ locale: 'zh', now: after, country: 'CA', env: BF_ENV });
@@ -326,7 +331,12 @@ describe('share card query', () => {
         const pricingOpen = paintShareCard('pricing', open);
         const homeShut = paintShareCard('home', shut);
         const pricingShut = paintShareCard('pricing', shut);
-        expect(homeOpen.prices, `${locale} ${country}`).toBe(CM_HOME);
+        expect(homeOpen.prices, `${locale} ${country}`).toBe(
+          locale === 'fr' ? CM_HOME_FR : locale === 'zh' ? CM_HOME_ZH : CM_HOME,
+        );
+        if (locale !== 'en') {
+          expect(homeOpen.prices, `${locale} ${country}`).not.toMatch(/\/yr/);
+        }
         expect(homeOpen.flag, `${locale} ${country}`).toBe(
           locale === 'fr'
             ? 'Se termine à minuit.'
