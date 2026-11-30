@@ -1,10 +1,10 @@
 import { schema } from '@hale/db';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHANNEL_SIGNIN_TTL_MS, consumeChannelSigninToken } from '~/lib/auth/channel-signin';
 import { loadOpenInviteByPhone } from '~/lib/channel/caregiver/invites';
 import { GOOGLE_UNVERIFIED_APP_FACT } from '~/lib/channel/connect/text-connect';
-import type { SaidLineInput } from '~/lib/channel/voice/said-line';
+import type { SaidLineInput, SaidLineWriter } from '~/lib/channel/voice/said-line';
 import { scriptedSaidLine } from '~/lib/channel/voice/scripted-said-line.fixture';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
@@ -1205,5 +1205,340 @@ describe('a co-parent seat whose grant ends between the read and the seat', () =
         .from(schema.consentRecords)
         .where(eq(schema.consentRecords.consentScope, 'sms_coparent_invite_reply')),
     ).toEqual([]);
+  });
+});
+
+describe('the calendar ask on the send receipt', () => {
+  const ASK_KEY = 'linq:coparent_calendar_ask';
+
+  beforeEach(() => {
+    vi.stubEnv('PARENT_SEND_RECEIPT_ENABLED', 'true');
+    vi.stubEnv('OPS_SLACK_WEBHOOK_URL', '');
+  });
+
+  /** Linq over a stubbed fetch. `answers` are used in order, and the last one repeats. */
+  function linq(...answers: Array<'ok' | 'dies' | number>) {
+    const posted: Array<{ idempotencyKey: string; text: string }> = [];
+    const fetchImpl = (async (_url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as {
+        message: { idempotency_key: string; parts: Array<{ value: string }> };
+      };
+      const answer = answers[Math.min(posted.length, answers.length - 1)];
+      posted.push({
+        idempotencyKey: body.message.idempotency_key,
+        text: body.message.parts[0]?.value ?? '',
+      });
+      if (answer === 'dies') return new Promise<Response>(() => {});
+      if (typeof answer === 'number') {
+        return Response.json({ error: { code: answer } }, { status: answer });
+      }
+      return Response.json({ message: { id: `accepted-${posted.length}` } }, { status: 200 });
+    }) as unknown as typeof fetch;
+    return { fetch: fetchImpl, posted };
+  }
+
+  async function seatedAndNamed() {
+    const seeded = await seedHousehold();
+    await db.database
+      .update(schema.families)
+      .set({ linqGroupChatId: GROUP })
+      .where(eq(schema.families.id, seeded.familyId));
+    const [user] = await db.database
+      .insert(schema.users)
+      .values({ externalAuthId: `imessage:sam-${seeded.familyId}`, name: 'Sam' })
+      .returning({ id: schema.users.id });
+    const userId = user?.id as string;
+    await db.database
+      .insert(schema.familyMembers)
+      .values({ familyId: seeded.familyId, userId, role: 'co_parent' });
+    await db.database.insert(schema.parentChannels).values({
+      userId,
+      familyId: seeded.familyId,
+      kind: 'sms',
+      phoneE164Encrypted: encryptString(COPARENT_PHONE),
+      phoneE164Hash: phoneBlindIndex(COPARENT_PHONE),
+      verifiedAt: NOW,
+    });
+    await db.database.insert(schema.linqGroupOnboarding).values({
+      familyId: seeded.familyId,
+      userId,
+      providerChatId: GROUP,
+      step: 'awaiting_calendar',
+    });
+    return { familyId: seeded.familyId, userId };
+  }
+
+  let texts = 0;
+  function say(wire: { fetch: typeof fetch }, now: Date, writer: SaidLineWriter = saidLine) {
+    texts += 1;
+    return considerGroupCoparent(
+      db.database,
+      inbound({ messageId: `m-ask-${texts}`, senderHandle: COPARENT_PHONE, text: 'ready' }),
+      { now, fetch: wire.fetch, recordInbound, saidLine: writer },
+    );
+  }
+
+  async function askRow() {
+    const [row] = await db.database
+      .select({
+        status: schema.channelMessages.status,
+        errorCode: schema.channelMessages.errorCode,
+        sentAt: schema.channelMessages.sentAt,
+        providerMessageId: schema.channelMessages.providerMessageId,
+        dedupeKey: schema.channelMessages.dedupeKey,
+      })
+      .from(schema.channelMessages)
+      .where(eq(schema.channelMessages.templateKey, ASK_KEY));
+    return row ?? null;
+  }
+
+  async function stepNow() {
+    const [row] = await db.database
+      .select({ step: schema.linqGroupOnboarding.step })
+      .from(schema.linqGroupOnboarding);
+    return row?.step;
+  }
+
+  async function liveLinks(userId: string) {
+    const rows = await db.database
+      .select({ id: schema.channelSigninTokens.id })
+      .from(schema.channelSigninTokens)
+      .where(
+        and(
+          eq(schema.channelSigninTokens.userId, userId),
+          isNull(schema.channelSigninTokens.consumedAt),
+        ),
+      );
+    return rows.map((row) => row.id);
+  }
+
+  async function mintedCount() {
+    const rows = await db.database
+      .select({ id: schema.channelSigninTokens.id })
+      .from(schema.channelSigninTokens);
+    return rows.length;
+  }
+
+  // The claim is stamped by the database clock, so these turns run on it too.
+  const at = (minutes: number) => new Date(Date.now() + minutes * 60_000);
+  const linkIn = (text: string | undefined) =>
+    new URL(text?.match(/https?:\/\/\S+/)?.[0] ?? '').searchParams.get('t') ?? '';
+
+  it('a turn that finds the ask in flight mints nothing, sends nothing and revokes nothing', async () => {
+    const { userId } = await seatedAndNamed();
+    const dying = linq('dies');
+    void say(dying, at(0));
+    await vi.waitFor(() => expect(dying.posted).toHaveLength(1));
+    const links = await liveLinks(userId);
+    expect(links).toHaveLength(1);
+
+    const second = linq('ok');
+    await expect(say(second, at(0))).resolves.toMatchObject({
+      outcome: 'group_coparent_link_held',
+    });
+
+    expect(second.posted).toEqual([]);
+    expect(await mintedCount()).toBe(1);
+    expect(await liveLinks(userId)).toEqual(links);
+  });
+
+  it('a process that dies mid-send leaves nothing sent, and the next text sends it once', async () => {
+    const { userId } = await seatedAndNamed();
+    const dying = linq('dies');
+    void say(dying, at(0));
+    await vi.waitFor(() => expect(dying.posted).toHaveLength(1));
+    expect(await askRow()).toMatchObject({
+      status: 'failed',
+      errorCode: 'send_in_flight',
+      sentAt: null,
+    });
+    expect(await stepNow()).toBe('awaiting_calendar');
+    const [firstLink] = await liveLinks(userId);
+
+    const next = linq('ok');
+    await expect(say(next, at(10))).resolves.toMatchObject({ outcome: 'group_coparent_gcal' });
+
+    expect(next.posted.map((post) => post.idempotencyKey)).toEqual([
+      dying.posted[0]?.idempotencyKey,
+    ]);
+    expect(await askRow()).toMatchObject({ status: 'sent', providerMessageId: 'accepted-1' });
+    // The dead try may have landed, and then its link is the one in the chat.
+    expect(await liveLinks(userId)).toContain(firstLink);
+    expect(await stepNow()).toBe('awaiting_gmail');
+  });
+
+  it('after an unclear answer it pages, and the retry keeps the key and the link already out', async () => {
+    await seatedAndNamed();
+    const wire = linq(503, 'ok');
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(say(wire, at(0))).resolves.toMatchObject({ outcome: 'group_coparent_link_held' });
+    expect(await askRow()).toMatchObject({ status: 'failed', errorCode: 'unconfirmed:503' });
+    expect(error).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 'parent_send_unsent', reason: 'not_confirmed' }),
+      expect.any(String),
+    );
+
+    await say(wire, at(1));
+
+    expect(wire.posted).toHaveLength(2);
+    expect(wire.posted[1]?.idempotencyKey).toBe(wire.posted[0]?.idempotencyKey);
+    expect(await askRow()).toMatchObject({ status: 'sent' });
+    const used = await consumeChannelSigninToken(linkIn(wire.posted[0]?.text), db.database, {
+      now: at(1),
+    });
+    expect(used).toMatchObject({ ok: true });
+  });
+
+  it('after a certain refusal the retry is a new key, and the link nobody got is revoked', async () => {
+    const { userId } = await seatedAndNamed();
+    const wire = linq(400, 'ok');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await say(wire, at(0));
+    const [refusedLink] = await liveLinks(userId);
+
+    await say(wire, at(1));
+
+    expect(wire.posted).toHaveLength(2);
+    expect(wire.posted[1]?.idempotencyKey).not.toBe(wire.posted[0]?.idempotencyKey);
+    expect(await askRow()).toMatchObject({ status: 'sent' });
+    const live = await liveLinks(userId);
+    expect(live).toHaveLength(1);
+    expect(live).not.toContain(refusedLink);
+  });
+
+  for (const first of [503, 'dies'] as const) {
+    for (const refusal of [400, 403, 422]) {
+      it(`a refused retry (${first}, then ${refusal}) is still one key, and the first link works`, async () => {
+        await seatedAndNamed();
+        const wire = linq(first, refusal, 'ok');
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const firstTurn = say(wire, at(0));
+        if (first === 'dies') await vi.waitFor(() => expect(wire.posted).toHaveLength(1));
+        else await firstTurn;
+        error.mockClear();
+
+        await expect(say(wire, at(10))).resolves.toMatchObject({
+          outcome: 'group_coparent_link_held',
+        });
+        expect(await askRow()).toMatchObject({
+          status: 'failed',
+          errorCode: `unconfirmed:${refusal}`,
+        });
+        expect(error).toHaveBeenCalledWith(
+          expect.objectContaining({ page: 'parent_send_unsent', reason: 'not_confirmed' }),
+          expect.any(String),
+        );
+        const unsent = await db.database
+          .select({ after: schema.auditLog.after })
+          .from(schema.auditLog)
+          .where(eq(schema.auditLog.actionTaken, 'parent_send_unsent'));
+        expect(unsent.at(-1)?.after).toEqual({ surface: 'group_line', failure: 'not_confirmed' });
+
+        await say(wire, at(11));
+
+        expect(wire.posted).toHaveLength(3);
+        expect(new Set(wire.posted.map((post) => post.idempotencyKey)).size).toBe(1);
+        expect(await askRow()).toMatchObject({ status: 'sent' });
+        await expect(
+          consumeChannelSigninToken(linkIn(wire.posted[0]?.text), db.database, { now: at(11) }),
+        ).resolves.toMatchObject({ ok: true });
+      });
+    }
+  }
+
+  it('a retry the model cannot write still says the first try may have landed', async () => {
+    await seatedAndNamed();
+    const wire = linq(503, 'ok');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await say(wire, at(0));
+
+    await say(wire, at(1), { write: async () => null });
+
+    expect(wire.posted).toHaveLength(1);
+    expect(await askRow()).toMatchObject({
+      status: 'failed',
+      errorCode: 'unconfirmed:503',
+      dedupeKey: expect.stringContaining(ASK_KEY),
+    });
+  });
+
+  it('a retry the send seam refuses as garbled still says the first try may have landed', async () => {
+    await seatedAndNamed();
+    const wire = linq(503, 'ok');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await say(wire, at(0));
+
+    await say(wire, at(1), {
+      write: async (input) => `${await saidLine.write(input)} \u{1F469}���`,
+    });
+
+    expect(wire.posted).toHaveLength(1);
+    expect(await askRow()).toMatchObject({
+      status: 'failed',
+      errorCode: 'unconfirmed:503',
+      dedupeKey: expect.stringContaining(ASK_KEY),
+    });
+  });
+
+  it('an ask the model cannot write frees its claim, so the next text asks', async () => {
+    await seatedAndNamed();
+    const wire = linq('ok');
+    await say(wire, at(0), { write: async () => null });
+    expect(wire.posted).toEqual([]);
+
+    await expect(say(wire, at(0))).resolves.toMatchObject({ outcome: 'group_coparent_gcal' });
+    expect(wire.posted).toHaveLength(1);
+  });
+
+  it('a parent who leaves while the ask is written is not texted', async () => {
+    const { userId } = await seatedAndNamed();
+    const wire = linq('ok');
+    await say(wire, at(0), {
+      write: async (input) => {
+        await db.database
+          .update(schema.parentChannels)
+          .set({ revokedAt: at(0) })
+          .where(eq(schema.parentChannels.userId, userId));
+        return saidLine.write(input);
+      },
+    });
+    expect(wire.posted).toEqual([]);
+    expect(await stepNow()).toBe('awaiting_calendar');
+  });
+
+  it('control: an ordinary ask records sent on accept, and is never minted or sent again', async () => {
+    const { userId } = await seatedAndNamed();
+    const wire = linq('ok');
+    await expect(say(wire, at(0))).resolves.toMatchObject({ outcome: 'group_coparent_gcal' });
+    expect(await askRow()).toMatchObject({ status: 'sent', providerMessageId: 'accepted-1' });
+    expect(wire.posted).toHaveLength(1);
+    expect(await mintedCount()).toBe(1);
+
+    // The process died after Linq took it and before the step moved.
+    await db.database
+      .update(schema.linqGroupOnboarding)
+      .set({ step: 'awaiting_calendar' })
+      .where(eq(schema.linqGroupOnboarding.userId, userId));
+    await say(wire, at(1));
+
+    expect(wire.posted).toHaveLength(1);
+    expect(await mintedCount()).toBe(1);
+    expect(await stepNow()).toBe('awaiting_gmail');
+  });
+
+  it('with the flag off the ask is as it was: claimed as sent, minted again, step unmoved', async () => {
+    vi.stubEnv('PARENT_SEND_RECEIPT_ENABLED', '');
+    await seatedAndNamed();
+    const dying = linq('dies');
+    void say(dying, at(0));
+    await vi.waitFor(() => expect(dying.posted).toHaveLength(1));
+    expect(await askRow()).toMatchObject({ status: 'sent', providerMessageId: null });
+
+    const second = linq('ok');
+    await say(second, at(0));
+
+    expect(second.posted).toEqual([]);
+    expect(await mintedCount()).toBe(2);
+    expect(await stepNow()).toBe('awaiting_calendar');
   });
 });

@@ -21,6 +21,7 @@ import {
   sendResolvingNewChat,
 } from '~/lib/channel/outbound-transport';
 import { readParentLanguage } from '~/lib/channel/parent-language';
+import { parentSendReceiptEnabled } from '~/lib/channel/parent-send';
 import { threadProactiveMessage } from '~/lib/channel/thread';
 import {
   type SaidLineWriter,
@@ -165,8 +166,8 @@ async function sendFresh(
 
   const body = minted.body;
   const channel = door.channel === 'imessage' ? 'imessage' : 'sms';
-  if (args.provider === 'google') {
-    return sendFreshGoogleLink(database, args, ports, { phone, chatId, channel, body });
+  if (args.provider === 'google' || parentSendReceiptEnabled()) {
+    return sendFreshLinkOnReceipt(database, args, ports, { phone, chatId, channel, body });
   }
   const [claimed] = await database
     .insert(schema.channelMessages)
@@ -232,10 +233,11 @@ async function sendFresh(
   return 'sent';
 }
 
-/** VIL-721. The one link's fresh text: sent only on Linq's word (google-send-receipt.ts). */
-async function sendFreshGoogleLink(
+/** Sent only on Linq's word (google-send-receipt.ts): VIL-721's one link always, and every
+ * other fresh link with PARENT_SEND_RECEIPT_ENABLED. */
+async function sendFreshLinkOnReceipt(
   database: Database,
-  args: { familyId: string; parentUserId: string; now: Date },
+  args: Parameters<typeof textFreshConnectorLink>[1],
   ports: FreshLinkPorts,
   out: { phone: string; chatId: string | null; channel: 'sms' | 'imessage'; body: string },
 ): Promise<FreshLinkOutcome> {
@@ -280,7 +282,7 @@ async function sendFreshGoogleLink(
   if (outcome.status === 'gated') return 'gated';
   if (outcome.status !== 'accepted') {
     console.error(
-      { familyId: args.familyId, provider: 'google', code: outcome.code },
+      { familyId: args.familyId, provider: args.provider, code: outcome.code },
       'connector link: fresh link did not reach the parent',
     );
     return 'send_failed';
@@ -292,7 +294,7 @@ async function sendFreshGoogleLink(
   });
   if (linkOmitted) {
     console.warn(
-      { familyId: args.familyId, provider: 'google' },
+      { familyId: args.familyId, provider: args.provider },
       'connector link: fresh link text sent without its link',
     );
     return 'link_omitted';

@@ -7,6 +7,11 @@ import { resolveMessagingDoor } from '~/lib/channel/messaging-door';
 import { withOptOut } from '~/lib/channel/opt-out';
 import { assertProactiveSendAllowed, buildOutboundGatePorts } from '~/lib/channel/outbound-gate';
 import {
+  deliverParentText,
+  parentSendReceiptEnabled,
+  parentSendSpent,
+} from '~/lib/channel/parent-send';
+import {
   handOffProactive,
   isFamilySendQueued,
   isQueuedForDecider,
@@ -15,6 +20,7 @@ import { type ContentClass, teenChildIds } from '~/lib/channel/role-scope';
 import { threadProactiveMessage } from '~/lib/channel/thread';
 import { resolveSendablePhone } from '~/lib/channels/sms-consent-core';
 import type { CalendarChange } from '~/lib/integrations/calendar-alert';
+import { failurePageOpsPager } from '~/lib/monitoring/failure-page';
 import {
   crossParentClashEnabled,
   linqGroupConflictAlertsEnabled,
@@ -212,6 +218,16 @@ const NOTICE_CLASS: Record<HouseholdNotice['kind'], ContentClass> = {
   handoff: 'pickup_duty',
   who_takes: 'pickup_duty',
 };
+
+const GROUP_NOTICE_TEMPLATE = {
+  kid_event: 'linq:group_kid_event',
+  followup: 'linq:group_followup',
+  conflict: 'linq:group_conflict',
+  clash: 'linq:group_clash',
+  handoff: 'linq:group_handoff',
+  who_takes: 'linq:group_who_takes',
+} as const satisfies Record<HouseholdNotice['kind'], `linq:group_${string}`>;
+export const GROUP_NOTICE_TEMPLATE_KEYS = Object.values(GROUP_NOTICE_TEMPLATE);
 
 export interface HandoffStatement {
   userId: string;
@@ -1200,7 +1216,8 @@ export async function narrateHouseholdCalendar(
       fetch: input.fetch,
     });
   }
-  if (sent !== 'sent') return;
+  // An unclear answer ends the notice, so its events must not come back in another one.
+  if (sent !== 'sent' && sent !== 'unclear') return;
   for (const mark of notice.mark) {
     await database
       .update(schema.parentCalendarBlocks)
@@ -1262,7 +1279,7 @@ async function clashNotice(
     // VIL-609: both parents hear this in 1:1, never in the group.
     if (uncoverSameKid && clashCrossParent(clash, kids, parents)) continue;
     const sendKey = familySendKey(clash.dedupeKey, input.familyId);
-    if (await familySendSpent(database, input.familyId, sendKey)) continue;
+    if (await noticeSpent(database, input.familyId, sendKey, input.now)) continue;
     const pair = 'plan' in clash.second ? [clash.first, clash.second.plan] : [clash.first];
     const recipient =
       [clash.suggested?.personId, ...pair.map((plan) => clash.restsOn[plan.key])].find(
@@ -1633,10 +1650,11 @@ export async function takeGroupPickupClaim(
   const sent: GroupClash[] = [];
   for (const clash of findGroupClashes({ plans, busy, people, now: input.now })) {
     if (
-      await familySendSpent(
+      await noticeSpent(
         database,
         input.familyId,
         familySendKey(clash.dedupeKey, input.familyId),
+        input.now,
       )
     ) {
       sent.push(clash);
@@ -1803,6 +1821,53 @@ export async function narrateHouseholdMailbox(
     'household mailbox: group speech suppressed',
   );
   return { suppressed: 'mail_not_in_group' };
+}
+
+/** The receipt's door: sent only on Linq's word, and one answer from Linq ends the notice.
+ * So does a garbled draft. */
+async function deliverGroupNotice(
+  database: Database,
+  input: {
+    familyId: string;
+    chatId: string;
+    notice: HouseholdNotice;
+    body: string;
+    now: Date;
+    fetch?: typeof fetch;
+  },
+): Promise<'sent' | 'already_sent' | 'not_sent' | 'unclear'> {
+  const { notice } = input;
+  const result = await deliverParentText(database, {
+    familyId: input.familyId,
+    parentUserId: notice.recipientUserId,
+    logicalKey: notice.dedupeKey,
+    channel: 'imessage',
+    category: notice.category,
+    templateKey: GROUP_NOTICE_TEMPLATE[notice.kind],
+    providerChatId: input.chatId,
+    now: input.now,
+    recordBody: null,
+    surface: 'group_line',
+    final: true,
+    endsOnAnswer: true,
+    audit: {
+      actor: 'system',
+      actionTaken: notice.category === 'followup' ? 'sms_reply_sent' : 'calendar_alert_sent',
+      after: { kind: notice.kind },
+    },
+    pager: failurePageOpsPager(() => database),
+    send: async (sendKey) => {
+      const sent = await sendLinqChatMessage({
+        chatId: input.chatId,
+        text: input.body,
+        sendKey,
+        fetch: input.fetch,
+      });
+      return { providerMessageId: sent.providerMessageId, chatId: input.chatId };
+    },
+  });
+  if (result.outcome === 'sent' || result.outcome === 'already_sent') return result.outcome;
+  return result.outcome === 'unknown' ? 'unclear' : 'not_sent';
 }
 
 /**
@@ -2145,6 +2210,18 @@ async function sendCrossParentOneToOne(
   }
 }
 
+/** Whether this group has had, or may have had, this notice. A crashed claim has not. */
+function noticeSpent(
+  database: Database,
+  familyId: string,
+  key: FamilySendKey,
+  now: Date,
+): Promise<boolean> {
+  return parentSendReceiptEnabled()
+    ? parentSendSpent(database, { familyId, key, now })
+    : familySendSpent(database, familyId, key);
+}
+
 async function sendGroupNotice(
   database: Database,
   input: {
@@ -2154,8 +2231,8 @@ async function sendGroupNotice(
     now: Date;
     fetch?: typeof fetch;
   },
-): Promise<'sent' | 'already_sent' | 'held' | 'not_sent' | 'queued'> {
-  if (await familySendSpent(database, input.familyId, input.notice)) return 'already_sent';
+): Promise<'sent' | 'already_sent' | 'held' | 'not_sent' | 'queued' | 'unclear'> {
+  if (await noticeSpent(database, input.familyId, input.notice, input.now)) return 'already_sent';
   const verdict = await assertProactiveSendAllowed(
     {
       familyId: input.familyId,
@@ -2212,6 +2289,7 @@ async function sendGroupNotice(
     return 'queued';
   }
   const body = withOptOut(input.notice.text, verdict.optOut);
+  if (parentSendReceiptEnabled()) return deliverGroupNotice(database, { ...input, body });
   const [claimed] = await database
     .insert(schema.channelMessages)
     .values({

@@ -7,9 +7,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  */
 
 const pageFailureAlertsMock = vi.fn();
+const settleStrandedMock = vi.fn();
+const pager = { page: async () => 'paged' as const };
 
 vi.mock('~/lib/monitoring/failure-page', () => ({
   pageFailureAlerts: (...args: unknown[]) => pageFailureAlertsMock(...args),
+  failurePageOpsPager: () => pager,
+}));
+vi.mock('~/lib/channel/parent-send', () => ({
+  settleStrandedParentSends: (...args: unknown[]) => settleStrandedMock(...args),
 }));
 vi.mock('~/lib/db', () => ({ db: () => ({}) }));
 
@@ -23,6 +29,7 @@ describe('GET /api/cron/failure-page', () => {
   beforeEach(() => {
     process.env.CRON_SECRET = SECRET;
     pageFailureAlertsMock.mockReset();
+    settleStrandedMock.mockReset();
   });
 
   afterEach(() => {
@@ -37,6 +44,7 @@ describe('GET /api/cron/failure-page', () => {
 
     expect(response.status).toBe(401);
     expect(pageFailureAlertsMock).not.toHaveBeenCalled();
+    expect(settleStrandedMock).not.toHaveBeenCalled();
   });
 
   it('answers 401 and does nothing on a wrong bearer token', async () => {
@@ -46,6 +54,7 @@ describe('GET /api/cron/failure-page', () => {
 
     expect(response.status).toBe(401);
     expect(pageFailureAlertsMock).not.toHaveBeenCalled();
+    expect(settleStrandedMock).not.toHaveBeenCalled();
   });
 
   it('runs the sweep and answers its counts', async () => {
@@ -59,6 +68,8 @@ describe('GET /api/cron/failure-page', () => {
       optOutHolds: { posted: 0, deduped: 0, failed: 0 },
     });
 
+    settleStrandedMock.mockResolvedValue(2);
+
     const response = await GET(request());
 
     expect(response.status).toBe(200);
@@ -70,7 +81,26 @@ describe('GET /api/cron/failure-page', () => {
       deadLetters: { posted: 0, deduped: 0, failed: 0 },
       deferredPileups: { posted: 0, deduped: 0, failed: 0 },
       optOutHolds: { posted: 0, deduped: 0, failed: 0 },
+      strandedSends: 2,
     });
     expect(pageFailureAlertsMock).toHaveBeenCalledTimes(1);
+    expect(settleStrandedMock).toHaveBeenCalledWith(
+      {},
+      {
+        now: expect.any(Date),
+        pager,
+        groupTemplateKeys: [
+          'linq:coparent_calendar_ask',
+          'linq:coparent_gmail_ask',
+          'linq:group_kid_event',
+          'linq:group_followup',
+          'linq:group_conflict',
+          'linq:group_clash',
+          'linq:group_handoff',
+          'linq:group_who_takes',
+        ],
+        parentTemplateKeys: ['connector:fresh_link'],
+      },
+    );
   });
 });
