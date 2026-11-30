@@ -546,10 +546,11 @@ export function renderShareCard(card: PaintedShareCard): ImageResponse {
             {card.flag}
           </div>
         ) : null}
-        {card.prices ? (
+        {card.priceRuns?.length ? (
           <div
             style={{
               display: 'flex',
+              alignItems: 'center',
               marginTop: 8,
               fontFamily: 'Figtree',
               fontWeight: 600,
@@ -557,7 +558,21 @@ export function renderShareCard(card: PaintedShareCard): ImageResponse {
               color: INK,
             }}
           >
-            {card.prices}
+            {card.priceRuns.map((run, index) => (
+              <div
+                key={`${index}:${run.text}:${run.strike ? 's' : 'p'}`}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  // The pricing card strikes the regular at 0.7em. Same ratio
+                  // here (18 of 26) so both prices fit the existing row.
+                  fontSize: run.strike ? 18 : 26,
+                  textDecoration: run.strike ? 'line-through' : 'none',
+                }}
+              >
+                {run.text}
+              </div>
+            ))}
           </div>
         ) : null}
       </div>

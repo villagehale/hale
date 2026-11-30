@@ -1,22 +1,20 @@
 import {
   BLACK_FRIDAY_PRICE_DISPLAY,
+  BLACK_FRIDAY_WINDOW_END_MS,
+  BLACK_FRIDAY_WINDOW_START_MS,
   type BillingCurrency,
   PROMO_PRICE_DISPLAY,
   type PromoPhase,
-  currencyFromIpCountry,
+  isBlackFridayWindowOpen,
+  resolveBlackFridayNow,
 } from '@hale/types';
 import { headers } from 'next/headers';
 import { connection } from 'next/server';
 import { tx } from '~/components/redesign/tx';
-import { H1 } from '~/lib/site/narrative';
 import type { Locale } from '~/i18n/routing';
 import { getTranslator } from '~/i18n/server';
 import { SITE_URL } from '~/lib/app-url';
-import {
-  blackFridayCheckoutQuery,
-  homeShareOneDay,
-  homeShareOneDayCopy,
-} from '~/lib/promo/black-friday';
+import { HOME_SHARE_ONE_DAY_ENDS, blackFridayCheckoutQuery } from '~/lib/promo/black-friday';
 import {
   type HolidayPromo,
   type PromoOverrides,
@@ -26,25 +24,52 @@ import {
   resolveHolidayPromo,
 } from '~/lib/promo/holiday';
 import { promoPriceLabel, promoSaleLabel } from '~/lib/promo/promo-copy';
+import { H1 } from '~/lib/site/narrative';
 import { SHARE_SEARCH_HEADER } from '~/lib/site/share-search-header';
 
 /**
  * Style D share cards. The image URL is the cache key: version, locale, sale
- * phase, currency, and whether the offer is on. Twitter refetches when any of
- * those change, including the Dec 1 phase switch, without a new deploy.
+ * phase, and whether the one-day gate is open. Amounts do not vary by country,
+ * so `cc` stays CAD. Twitter refetches when the gate closes because `bf24`
+ * leaves the URL, and the image response itself expires at that same instant.
  *
- * The phase, the offer, and the prices come from the same helpers the holiday
- * banner uses. A page passes the request clock and the review query
- * (`?promo_phase=holiday` on Preview). The image route paints whatever the URL
- * says, so a crawler that saved the URL gets that card.
+ * Prices are the Canadian amounts from the pricing config. Request geo,
+ * cookies, and `promo_cc` do not apply: Facebook's crawler is in the US, and
+ * the audience is the GTA. The page still prices from geo. The gate is
+ * `isBlackFridayWindowOpen` (through BLACK_FRIDAY_WINDOW_END, Dec 1 03:00 ET).
+ * A preview `bf` / `bf_now` can move that clock. The image route recomputes
+ * the gate from the clock, so a saved `cc=USD` or `bf24=1` URL cannot keep
+ * the US amount or the one-day amount after the gate.
  */
 /**
- * Cache key for the painted PNG. /og caches for a day. v=d8 was hero B
- * with C$ on the season home prices. v=d9 is that card in a plain "$".
- * v=d10 follows the live gate: Cyber Monday through Dec 1 03:00 ET, then
- * Holiday, with a plain "$" and no C$ / CAD / USD prefix.
+ * Cache key for the painted PNG. v=d8 was hero B with C$. v=d9 dropped the
+ * C$. v=d10 followed the live gate but still took USD from request geo.
+ * v=d11 is that card locked to the Canadian amounts.
  */
-export const SHARE_CARD_VERSION = 'd10';
+export const SHARE_CARD_VERSION = 'd11';
+/** Freshness cap once the Cyber Monday gate is shut. Never longer than the gate. */
+const SHARE_IMAGE_MAX_AGE = 86_400;
+
+/**
+ * CDN freshness for one painted PNG. A response born inside the gate cannot
+ * outlive BLACK_FRIDAY_WINDOW_END. A preview clock pin is not stored.
+ */
+export function shareImageCacheControl(now: Date, options?: { bypass?: boolean }): string {
+  if (options?.bypass) return 'private, no-store';
+  const t = now.getTime();
+  const boundary =
+    t < BLACK_FRIDAY_WINDOW_START_MS
+      ? BLACK_FRIDAY_WINDOW_START_MS
+      : t < BLACK_FRIDAY_WINDOW_END_MS
+        ? BLACK_FRIDAY_WINDOW_END_MS
+        : null;
+  const maxAge =
+    boundary === null
+      ? SHARE_IMAGE_MAX_AGE
+      : Math.min(SHARE_IMAGE_MAX_AGE, Math.floor((boundary - t) / 1000));
+  if (maxAge <= 0) return 'public, max-age=0, s-maxage=0, must-revalidate';
+  return `public, max-age=${maxAge}, s-maxage=${maxAge}, must-revalidate`;
+}
 export const SHARE_CARD_SIZE = { width: 1200, height: 630 } as const;
 
 export const SHARE_CARD_IDS = [
@@ -71,26 +96,37 @@ export function isShareCardId(value: string): value is ShareCardId {
 export interface ShareCardQuery {
   locale: Locale;
   phase: PromoPhase;
+  /** Always CAD. Share images do not follow request geo. Kept so the URL stays explicit. */
   currency: BillingCurrency;
   /** The holiday offer is on, so the card paints the sale name and both yearly prices. */
   offer: boolean;
   /** Checkout only. The paid confirmation heading, otherwise the unpaid one. */
   paid: boolean;
   /**
-   * True while the one-day gate is open and both price ids for this currency
-   * exist. The home and pricing image URLs add `bf24=1` for that request
-   * and omit it again when the gate closes. The gate, not `phase`, decides:
-   * `phase` flips to holiday at midnight Toronto, three hours before the gate.
+   * True while the one-day gate is open and the offer is on. The home and
+   * pricing image URLs add `bf24=1` for that request and omit it again when
+   * the gate closes. The gate, not `phase`, decides: `phase` flips to holiday
+   * at midnight Toronto, three hours before the gate.
    */
   bf24?: boolean;
   /** Non-production `bf` / `bf_now`, forwarded on the home and pricing image URLs. */
   bfForward?: string;
 }
 
+/** One run of the price line. `strike` is the regular price the pricing card already strikes. */
+export interface SharePriceRun {
+  text: string;
+  strike: boolean;
+}
+
 export type ShareSearch = { [key: string]: string | string[] | undefined } | undefined;
 
 type Env = Record<string, string | undefined>;
 
+/**
+ * Canadian amounts only. `country` and `promo_cc` are ignored on purpose:
+ * the share image must not follow the crawler's geo or a review country.
+ */
 export function shareCardQueryFrom(input: {
   locale: Locale;
   now?: Date;
@@ -102,23 +138,29 @@ export function shareCardQueryFrom(input: {
   const now = input.now ?? new Date();
   const env = input.env ?? process.env;
   const overrides: PromoOverrides = promoOverrides(input.search, env);
-  const country = overrides.country ?? input.country;
-  const promo = resolveHolidayPromo({ now, country, overrides, env });
-  const currency = promo?.currency ?? currencyFromIpCountry(country);
+  const promo = resolveHolidayPromo({
+    now,
+    country: 'CA',
+    overrides: { show: overrides.show, phase: overrides.phase },
+    env,
+  });
   const phase = promo?.phase ?? overrides.phase ?? promoPhase(now);
   const bf = searchValue(input.search?.bf);
   const bfNow = searchValue(input.search?.bf_now);
-  const oneDay =
-    promo !== null ? homeShareOneDay({ now, currency, env, bf, bfNow }) : null;
   return {
     locale: input.locale,
     phase,
-    currency,
+    currency: 'CAD',
     offer: promo !== null,
     paid: input.paid === true,
-    bf24: oneDay !== null,
+    bf24: promo !== null && shareGateOpen(now, env, bf, bfNow),
     bfForward: blackFridayCheckoutQuery({ env, bf, bfNow }),
   };
+}
+
+/** Cyber Monday display window, including a non-production bf / bf_now pin. */
+function shareGateOpen(now: Date, env: Env, bf: string | null, bfNow: string | null): boolean {
+  return isBlackFridayWindowOpen(resolveBlackFridayNow({ now, env, bf, bfNow }));
 }
 
 function searchValue(value: string | string[] | undefined): string | null {
@@ -166,16 +208,15 @@ export async function shareQueryForRequest(
   } catch {
     // No request store.
   }
-  let country: string | null = null;
   let resolved = search;
   try {
     const headerStore = await headers();
-    country = headerStore.get('x-vercel-ip-country');
+    // The search stamp only. The country header is not read: image prices are CAD.
     if (!resolved) resolved = searchFromShareHeader(headerStore.get(SHARE_SEARCH_HEADER));
   } catch {
-    country = null;
+    // No request store.
   }
-  return shareCardQueryFrom({ locale, search: resolved, country, paid });
+  return shareCardQueryFrom({ locale, search: resolved, paid });
 }
 
 export function shareCardQueryFromUrl(
@@ -187,33 +228,22 @@ export function shareCardQueryFromUrl(
   const locale: Locale = localeRaw === 'fr' || localeRaw === 'zh' ? localeRaw : 'en';
   const fallback = defaultShareQuery(locale, now, env);
   const phaseRaw = url.searchParams.get('phase');
-  const ccRaw = url.searchParams.get('cc');
   const offerRaw = url.searchParams.get('offer');
   const paidRaw = url.searchParams.get('paid');
   const phase = phaseRaw === 'holiday' || phaseRaw === 'black_friday' ? phaseRaw : fallback.phase;
-  const currency = ccRaw === 'USD' || ccRaw === 'CAD' ? ccRaw : fallback.currency;
   const offer = offerRaw === '1' ? true : offerRaw === '0' ? false : fallback.offer;
   const bf = url.searchParams.get('bf');
   const bfNow = url.searchParams.get('bf_now');
-  const oneDay = offer ? homeShareOneDay({ now, currency, env, bf, bfNow }) : null;
+  // `cc` is ignored. A crawler that saved cc=USD still gets the Canadian amounts.
   return {
     locale,
     phase,
-    currency,
+    currency: 'CAD',
     offer,
     paid: paidRaw === '1' ? true : paidRaw === '0' ? false : fallback.paid,
-    bf24: oneDay !== null,
+    bf24: offer && shareGateOpen(now, env, bf, bfNow),
     bfForward: blackFridayCheckoutQuery({ env, bf, bfNow }),
   };
-}
-
-/**
- * Site price cards print a bare "$" for both currencies. A share card has no
- * other currency cue, so CAD is C$ and USD stays that same bare "$".
- */
-export function sharePriceLabel(currency: BillingCurrency, label: string): string {
-  if (currency === 'CAD' && label.startsWith('$')) return `C${label}`;
-  return label;
 }
 
 export function shareCardQueryString(query: ShareCardQuery): string {
@@ -328,7 +358,10 @@ export interface PaintedShareCard {
   slogan: SloganLines | null;
   headline: string;
   flag: string | null;
+  /** Joined price line, including the struck regulars. Null when the offer is off. */
   prices: string | null;
+  /** Same line, with `strike` on the regular price the pricing card already strikes. */
+  priceRuns: SharePriceRun[] | null;
   footer: Array<{ text: string; font: 'DM Mono' | 'Ma Shan Zheng' }>;
   chat: {
     group: string;
@@ -356,28 +389,65 @@ function footerLine(locale: Locale): PaintedShareCard['footer'] {
   return [{ text: `${prefix}${suffix}`, font: 'DM Mono' }];
 }
 
-function yearlyLabel(
-  cyber: boolean,
-  plan: 'plus' | 'family',
-  currency: BillingCurrency,
-): string {
-  if (cyber) return BLACK_FRIDAY_PRICE_DISPLAY[plan][currency].perYear;
-  return `$${PROMO_PRICE_DISPLAY[plan][currency].amount}/yr`;
+/**
+ * Canadian sale and the regular price struck beside it on the pricing card.
+ * Cyber Monday strikes the holiday price. After the gate, the holiday price
+ * strikes the list price. Both come from the existing display config.
+ */
+function cadTier(cyber: boolean, plan: 'plus' | 'family'): { regular: string; sale: string } {
+  if (cyber) {
+    const holiday = PROMO_PRICE_DISPLAY[plan].CAD.perYear;
+    const today = BLACK_FRIDAY_PRICE_DISPLAY[plan].CAD.perYear;
+    return { regular: holiday, sale: today };
+  }
+  const promo = buildHolidayPromo('holiday', 'CAD');
+  const tier = plan === 'family' ? promo.max : promo.plus;
+  return { regular: tier.regularLabel, sale: tier.saleLabel };
 }
 
-/** Pricing-card headline. Plain "$" in every locale. Cyber Monday while the gate is open. */
-function shareSaleHeadline(locale: Locale, cyber: boolean, currency: BillingCurrency): string {
+function priceText(locale: Locale, label: string): string {
+  return promoPriceLabel(locale, label);
+}
+
+/** Pricing-card headline. Plain "$" in every locale. The Max sale price for this window. */
+function shareSaleHeadline(locale: Locale, cyber: boolean): string {
   const name = promoSaleLabel(locale, cyber);
-  const price = promoPriceLabel(locale, yearlyLabel(cyber, 'family', currency));
+  const price = priceText(locale, cadTier(cyber, 'family').sale);
   if (locale === 'fr') return `${name} : Max à ${price}.`;
   if (locale === 'zh') return `${name}：Max ${price}。`;
   return `${name}: Max for ${price}.`;
 }
 
-function shareSalePrices(locale: Locale, cyber: boolean, currency: BillingCurrency): string {
-  const max = promoPriceLabel(locale, yearlyLabel(cyber, 'family', currency));
-  const plus = promoPriceLabel(locale, yearlyLabel(cyber, 'plus', currency));
-  return `Max ${max} · Plus ${plus}`;
+/**
+ * Max then Plus, except the home one-day line, which already leads with Plus.
+ * Each tier is the struck regular, then today's price. No C$, CAD, or USD.
+ */
+function sharePriceRuns(
+  locale: Locale,
+  cyber: boolean,
+  order: 'max-first' | 'plus-first',
+): SharePriceRun[] {
+  const max = cadTier(cyber, 'family');
+  const plus = cadTier(cyber, 'plus');
+  // Non-breaking spaces: Satori drops ordinary spaces at the edge of a run.
+  const tier = (name: string, regular: string, sale: string): SharePriceRun[] => [
+    { text: `${name}\u00A0`, strike: false },
+    { text: priceText(locale, regular), strike: true },
+    { text: `\u00A0${priceText(locale, sale)}`, strike: false },
+  ];
+  const maxRuns = tier('Max', max.regular, max.sale);
+  const plusRuns = tier('Plus', plus.regular, plus.sale);
+  const [first, second] = order === 'plus-first' ? [plusRuns, maxRuns] : [maxRuns, plusRuns];
+  return [...first, { text: '\u00A0·\u00A0', strike: false }, ...second];
+}
+
+function joinRuns(runs: SharePriceRun[]): string {
+  // The runs use non-breaking spaces so Satori keeps the gaps. The readable
+  // line, and the tests, use ordinary spaces.
+  return runs
+    .map((run) => run.text)
+    .join('')
+    .replaceAll('\u00A0', ' ');
 }
 
 function pageHeadline(id: ShareCardId, query: ShareCardQuery): string {
@@ -386,7 +456,7 @@ function pageHeadline(id: ShareCardId, query: ShareCardQuery): string {
     case 'home':
       return HOME_CARD[locale].plain;
     case 'pricing':
-      if (query.offer) return shareSaleHeadline(locale, query.bf24 === true, query.currency);
+      if (query.offer) return shareSaleHeadline(locale, query.bf24 === true);
       return tx(locale, 'More done for you, all year.');
     case 'faq':
       return tx(locale, 'Is Hale right for your family?');
@@ -435,7 +505,7 @@ function thread(locale: Locale): ShareThreadLine[] {
  */
 function paintedPromo(query: ShareCardQuery): HolidayPromo | null {
   if (query.locale !== 'en' || !query.offer) return null;
-  return buildHolidayPromo(query.phase, query.currency);
+  return buildHolidayPromo(query.phase, 'CAD');
 }
 
 function paint(
@@ -445,22 +515,23 @@ function paint(
   slogan: PaintedShareCard['slogan'],
 ): PaintedShareCard {
   const promo = paintedPromo(query);
-  const max = promo ? sharePriceLabel(promo.currency, promo.max.saleLabel) : null;
-  const plus = promo ? sharePriceLabel(promo.currency, promo.plus.saleLabel) : null;
-  // Promo prices on the home card are a plain "$" in both countries. Other
-  // cards still mark CAD with C$, because that line is the only currency cue.
-  const seasonPrices =
-    promo && id === 'home'
-      ? `Max ${promo.max.saleLabel} · Plus ${promo.plus.saleLabel}`
-      : max && plus
-        ? `Max ${max} · Plus ${plus}`
-        : null;
   const cyber = query.bf24 === true;
-  const oneDay = id === 'home' && cyber ? homeShareOneDayCopy(query.currency) : null;
+  const oneDay = id === 'home' && cyber;
   const pricingSale = id === 'pricing' && query.offer;
-  // While the gate is open every sale chip names Cyber Monday and today's
-  // price. A season chip keeps its C$ cue, which is the only currency mark.
+  // Home keeps a price line in every locale. The one-day line stays the English
+  // "Plus … · Max …" shape it already had. The season line is localized.
+  const homeSeason = id === 'home' && query.offer && !cyber;
+  // While the gate is open every sale chip names Cyber Monday and today's price.
   const gateChip = pricingSale || (cyber && promo !== null);
+  const priceRuns = oneDay
+    ? sharePriceRuns('en', true, 'plus-first')
+    : gateChip
+      ? sharePriceRuns(query.locale, cyber, 'max-first')
+      : homeSeason
+        ? sharePriceRuns(query.locale, false, 'max-first')
+        : promo
+          ? sharePriceRuns('en', false, 'max-first')
+          : null;
   return {
     id,
     alt: `Hale. ${headline}`,
@@ -468,12 +539,13 @@ function paint(
     headlineFont: hasHan(headline) ? 'Ma Shan Zheng' : 'Caveat Brush',
     slogan,
     headline,
-    flag:
-      oneDay?.flag ??
-      (gateChip ? promoSaleLabel(query.locale, cyber) : (promo?.saleName ?? null)),
-    prices:
-      oneDay?.prices ??
-      (gateChip ? shareSalePrices(query.locale, cyber, query.currency) : seasonPrices),
+    flag: oneDay
+      ? HOME_SHARE_ONE_DAY_ENDS
+      : gateChip || homeSeason
+        ? promoSaleLabel(query.locale, cyber)
+        : (promo?.saleName ?? null),
+    prices: priceRuns ? joinRuns(priceRuns) : null,
+    priceRuns,
     footer: footerLine(query.locale),
     chat: {
       group: tx(query.locale, 'Saturday crew'),
