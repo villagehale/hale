@@ -1406,6 +1406,46 @@ describe('the calendar ask on the send receipt', () => {
     expect(live).not.toContain(refusedLink);
   });
 
+  for (const first of [503, 'dies'] as const) {
+    for (const refusal of [400, 403, 422]) {
+      it(`a refused retry (${first}, then ${refusal}) is still one key, and the first link works`, async () => {
+        await seatedAndNamed();
+        const wire = linq(first, refusal, 'ok');
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const firstTurn = say(wire, at(0));
+        if (first === 'dies') await vi.waitFor(() => expect(wire.posted).toHaveLength(1));
+        else await firstTurn;
+        error.mockClear();
+
+        await expect(say(wire, at(10))).resolves.toMatchObject({
+          outcome: 'group_coparent_link_held',
+        });
+        expect(await askRow()).toMatchObject({
+          status: 'failed',
+          errorCode: `unconfirmed:${refusal}`,
+        });
+        expect(error).toHaveBeenCalledWith(
+          expect.objectContaining({ page: 'parent_send_unsent', reason: 'not_confirmed' }),
+          expect.any(String),
+        );
+        const unsent = await db.database
+          .select({ after: schema.auditLog.after })
+          .from(schema.auditLog)
+          .where(eq(schema.auditLog.actionTaken, 'parent_send_unsent'));
+        expect(unsent.at(-1)?.after).toEqual({ surface: 'group_line', failure: 'not_confirmed' });
+
+        await say(wire, at(11));
+
+        expect(wire.posted).toHaveLength(3);
+        expect(new Set(wire.posted.map((post) => post.idempotencyKey)).size).toBe(1);
+        expect(await askRow()).toMatchObject({ status: 'sent' });
+        await expect(
+          consumeChannelSigninToken(linkIn(wire.posted[0]?.text), db.database, { now: at(11) }),
+        ).resolves.toMatchObject({ ok: true });
+      });
+    }
+  }
+
   it('a retry the model cannot write still says the first try may have landed', async () => {
     await seatedAndNamed();
     const wire = linq(503, 'ok');

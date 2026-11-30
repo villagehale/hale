@@ -245,11 +245,12 @@ export const OPS_PAGE_VOCABULARY = {
   /**
    * VIL-749 / VIL-753. A parent text on the shared receipt that Linq refused, or
    * that a one-shot sender will not try again after an answer that did not prove
-   * a refusal. Nothing in the facts is a body, a name, or a phone.
+   * a refusal, or that came out garbled where a later run would write it the same way.
+   * Nothing in the facts is a body, a name, or a phone.
    */
   parent_send_unsent: {
     surface: ['one_to_one', 'group_line'],
-    reason: ['send_refused', 'not_confirmed'],
+    reason: ['send_refused', 'not_confirmed', 'garbled'],
   },
   /** VIL-732 · a refused dispatch leg whose verdict could not be stored. The refusal stands. */
   claim_refusal_unstored: {},

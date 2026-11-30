@@ -1342,12 +1342,17 @@ describe('the group notice on the send receipt', () => {
   }
 
   type Seeded = Awaited<ReturnType<typeof seedPair>>;
-  function sweep(seeded: Seeded, wire: { fetch: typeof fetch }, eventIds = ['gym']) {
+  function sweep(
+    seeded: Seeded,
+    wire: { fetch: typeof fetch },
+    eventIds = ['gym'],
+    title = 'Maya gymnastics',
+  ) {
     return rememberAndNarrateCalendar(db.database, {
       integrationId: seeded.primaryIntegrationId,
       familyId: seeded.familyId,
       userId: seeded.primaryUserId,
-      changes: eventIds.map((eventId) => change({ eventId, title: 'Maya gymnastics' })),
+      changes: eventIds.map((eventId) => change({ eventId, title })),
       seeding: false,
       now: DAY,
       fetch: wire.fetch,
@@ -1464,6 +1469,77 @@ describe('the group notice on the send receipt', () => {
     await sweep(seeded, wire);
     expect(wire.posted).toHaveLength(1);
     expect(await notices()).toMatchObject([{ status: 'failed', errorCode: '400' }]);
+  });
+
+  it('a crash and then a refusal may have landed, so no later notice repeats its event', async () => {
+    const seeded = await seedPair();
+    await crash(seeded);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const wire = linq(400, 'ok');
+    await sweep(seeded, wire);
+    expect(await notices()).toMatchObject([{ status: 'failed', errorCode: 'unconfirmed:400' }]);
+    expect(await announced()).toBe(true);
+
+    await sweep(seeded, wire, ['gym', 'swim']);
+    expect(wire.posted).toHaveLength(2);
+    expect(wire.posted[1]?.text.match(/gymnastics/g)).toHaveLength(1);
+  });
+
+  async function garbledAudits() {
+    return db.database
+      .select({ after: schema.auditLog.after })
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.actionTaken, 'channel_text_garbled'));
+  }
+
+  const GARBLED_TITLE = 'Maya gymnastics \u{FFFD}\u{FFFD}\u{FFFD}';
+
+  for (const { title, posts, held } of [
+    { title: GARBLED_TITLE, posts: 0, held: 1 },
+    { title: 'Maya gymnastics', posts: 1, held: 0 },
+  ]) {
+    it(`two sweeps of one notice end it: ${held ? 'garbled, held once' : 'control, sent once'}`, async () => {
+      const seeded = await seedPair();
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const wire = linq('ok');
+      await sweep(seeded, wire, ['gym'], title);
+      await sweep(seeded, wire, ['gym'], title);
+
+      expect(wire.posted).toHaveLength(posts);
+      expect(await notices()).toMatchObject([
+        held ? { status: 'failed', errorCode: 'garbled_text', sentAt: null } : { status: 'sent' },
+      ]);
+      expect(await garbledAudits()).toHaveLength(held);
+      const pages = error.mock.calls.filter(([line]) => line?.page === 'parent_send_unsent');
+      expect(pages.map(([line]) => line.reason)).toEqual(held ? ['garbled'] : []);
+    });
+  }
+
+  it('a crash and then a garbled retry ends the notice as one that may have landed', async () => {
+    const seeded = await seedPair();
+    await crash(seeded);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const wire = linq('ok');
+    await sweep(seeded, wire, ['gym'], GARBLED_TITLE);
+    await sweep(seeded, wire, ['gym'], GARBLED_TITLE);
+    expect(wire.posted).toEqual([]);
+    expect(await notices()).toMatchObject([
+      { status: 'failed', errorCode: 'unconfirmed:garbled_text' },
+    ]);
+    expect(await garbledAudits()).toHaveLength(1);
+    expect(await announced()).toBe(true);
+  });
+
+  it('a notice Linq was never asked to send is sent once Linq is there', async () => {
+    const seeded = await seedPair();
+    const wire = linq('ok');
+    vi.stubEnv('LINQ_API_KEY', '');
+    await sweep(seeded, wire);
+    expect(wire.posted).toEqual([]);
+
+    vi.stubEnv('LINQ_API_KEY', 'linq_test_key_not_a_secret');
+    await sweep(seeded, wire);
+    expect(wire.posted).toHaveLength(1);
   });
 
   it('a notice the door before this one left failed is not sent again', async () => {

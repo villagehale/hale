@@ -1,7 +1,6 @@
 import { type CalendarStanding, type Database, householdFamilyEvent, schema } from '@hale/db';
 import { and, eq, gt, inArray, isNotNull, isNull, lte, or } from 'drizzle-orm';
 import { type FamilySendKey, familySendKey, providerPollKey } from '~/lib/channel/family-send-key';
-import { recordGarbledRefusal } from '~/lib/channel/garbled-refusal';
 import { type ReplyLanguage, localeFor } from '~/lib/channel/language';
 import { acceptedStatus, dedupeActive, familySendSpent } from '~/lib/channel/ledger';
 import { resolveMessagingDoor } from '~/lib/channel/messaging-door';
@@ -98,7 +97,7 @@ import {
 } from './logistics-poll';
 import { type PollOptionWrite, sendChoicePoll } from './poll';
 import type { ListChatHandles } from './roster';
-import { GARBLED_TEXT, LinqSendError, listLinqParticipantHandles } from './transport';
+import { LinqSendError, listLinqParticipantHandles } from './transport';
 
 /**
  * Both parents' calendars, read together, spoken into the claimed Linq group.
@@ -1824,7 +1823,8 @@ export async function narrateHouseholdMailbox(
   return { suppressed: 'mail_not_in_group' };
 }
 
-/** The receipt's door: sent only on Linq's word, and one answer from Linq ends the notice. */
+/** The receipt's door: sent only on Linq's word, and one answer from Linq ends the notice.
+ * So does a garbled draft. */
 async function deliverGroupNotice(
   database: Database,
   input: {
@@ -1867,9 +1867,6 @@ async function deliverGroupNotice(
     },
   });
   if (result.outcome === 'sent' || result.outcome === 'already_sent') return result.outcome;
-  if (result.outcome === 'released' && result.code === GARBLED_TEXT) {
-    await recordGarbledRefusal(database, { familyId: input.familyId, surface: 'family_outbound' });
-  }
   return result.outcome === 'unknown' ? 'unclear' : 'not_sent';
 }
 
