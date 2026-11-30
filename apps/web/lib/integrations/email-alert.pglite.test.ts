@@ -1960,6 +1960,14 @@ describe('a quiet-hours hold is a debt, not a drop', () => {
   const MORNING = new Date('2026-09-17T12:00:00.000Z');
   const QUIET = { allowed: false, reason: 'quiet_hours' } as const;
 
+  // The cadence decider takes the send out of this lane's hands when it is live; the
+  // cadence case below turns it on, and every other case here is about the direct send.
+  // A matched team schedule change is another lane's answer and reads a model client.
+  beforeEach(() => {
+    vi.stubEnv('PROACTIVE_CADENCE', 'off');
+    vi.stubEnv('TEAM_SCHEDULE_CHANGES_ENABLED', '');
+  });
+
   function sweepAt(h: Harness, now: Date, envelopes: GmailAlertEnvelope[] = []) {
     return alertParentForGmailSweep(
       db.database,
@@ -2154,12 +2162,82 @@ describe('a quiet-hours hold is a debt, not a drop', () => {
     await expect(holdRows()).resolves.toMatchObject([{ closedAt: nine, outcome: 'sent' }]);
   });
 
+  it('a process that dies after the send and before the debt closes does not text twice', async () => {
+    await holdAt0750();
+    await db.exec(`
+      create function simulated_death() returns trigger language plpgsql as $$
+        begin raise exception 'simulated process death'; end $$;
+      create trigger simulated_death before update on email_alert_holds
+        for each row execute function simulated_death();
+    `);
+    const dying = harness();
+    try {
+      await expect(sweepAt(dying, MORNING)).rejects.toThrow();
+    } finally {
+      await db.exec('drop trigger simulated_death on email_alert_holds');
+    }
+    expect(dying.transport.sent).toHaveLength(1);
+    await expect(holdRows()).resolves.toMatchObject([{ closedAt: null, outcome: null }]);
+
+    const restarted = harness();
+    const next = new Date(MORNING.getTime() + 15 * 60_000);
+    await expect(sweepAt(restarted, next)).resolves.toEqual(['already_sent']);
+    expect(restarted.transport.sent).toEqual([]);
+    await expect(holdRows()).resolves.toMatchObject([{ closedAt: next, outcome: 'already_sent' }]);
+  });
+
+  it('with the cadence decider live, the re-offer is queued once at 08:00 and the debt closes as queued', async () => {
+    await holdAt0750();
+    vi.stubEnv('PROACTIVE_CADENCE', 'live');
+    const waiting = harness({ verdict: QUIET });
+    await expect(sweepAt(waiting, new Date('2026-09-17T11:59:00.000Z'))).resolves.toEqual([
+      'hold_waiting',
+    ]);
+    expect(waiting.rereads).toEqual([]);
+
+    const morning = harness();
+    await expect(sweepAt(morning, MORNING)).resolves.toEqual(['queued']);
+    expect(morning.transport.sent).toEqual([]);
+    const queued = await db.database
+      .select({ dedupeKey: schema.proactiveCandidates.dedupeKey })
+      .from(schema.proactiveCandidates)
+      .where(eq(schema.proactiveCandidates.familyId, family.familyId));
+    expect(queued.map((row) => row.dedupeKey)).toEqual([`email_alert:${INTEGRATION}:m1`]);
+    await expect(holdRows()).resolves.toMatchObject([{ closedAt: MORNING, outcome: 'queued' }]);
+
+    const later = harness();
+    await expect(sweepAt(later, new Date(MORNING.getTime() + 15 * 60_000))).resolves.toEqual([]);
+    expect(later.rereads).toEqual([]);
+  });
+
+  it('a hold survives the process that wrote it: a fresh sweep over the same rows re-offers it once', async () => {
+    await holdAt0750();
+    const rowsBefore = await holdRows();
+    expect(rowsBefore).toHaveLength(1);
+
+    const afterRestart = harness();
+    await expect(sweepAt(afterRestart, MORNING)).resolves.toEqual(['sent']);
+    expect(afterRestart.rereads).toEqual(['m1']);
+    expect(afterRestart.transport.sent).toHaveLength(1);
+
+    const again = harness();
+    await expect(sweepAt(again, new Date(MORNING.getTime() + 15 * 60_000))).resolves.toEqual([]);
+    expect(again.rereads).toEqual([]);
+    expect(again.transport.sent).toEqual([]);
+  });
+
   describe('through the production chokepoint', () => {
-    async function enrol() {
+    async function enrol(timezone: string | null = 'America/Toronto') {
+      if (timezone !== null) {
+        await db.database
+          .update(schema.users)
+          .set({ timezone })
+          .where(eq(schema.users.id, family.parentUserId));
+      }
+      // The pglite instance is shared and a live phone is unique across it.
       await db.database
-        .update(schema.users)
-        .set({ timezone: 'America/Toronto' })
-        .where(eq(schema.users.id, family.parentUserId));
+        .delete(schema.parentChannels)
+        .where(eq(schema.parentChannels.phoneE164Hash, phoneBlindIndex(PHONE)));
       await db.database.insert(schema.parentChannels).values({
         userId: family.parentUserId,
         familyId: family.familyId,
@@ -2199,6 +2277,122 @@ describe('a quiet-hours hold is a debt, not a drop', () => {
       await expect(sweepAt(morning, MORNING)).resolves.toEqual(['sent']);
       expect(morning.transport.sent).toHaveLength(1);
       await expect(holdRows()).resolves.toMatchObject([{ outcome: 'sent' }]);
+    });
+
+    // Toronto is UTC-5 in winter and UTC-4 in summer, so the instant 08:00 local moves by
+    // an hour across the change. A debt read on a fixed offset would wake an hour early or
+    // an hour late on the morning after the clocks move.
+    it.each([
+      {
+        name: 'the night the clocks spring forward',
+        heldAt: '2027-03-14T03:00:00.000Z',
+        waits: ['2027-03-14T11:00:00.000Z', '2027-03-14T11:59:00.000Z'],
+        sendsAt: '2027-03-14T12:00:00.000Z',
+      },
+      {
+        name: 'a hold at 07:50 on the morning the clocks spring forward',
+        heldAt: '2027-03-14T11:50:00.000Z',
+        waits: [],
+        sendsAt: '2027-03-14T12:00:00.000Z',
+      },
+      {
+        name: 'the night the clocks fall back',
+        heldAt: '2026-11-01T02:00:00.000Z',
+        waits: ['2026-11-01T12:00:00.000Z', '2026-11-01T12:59:00.000Z'],
+        sendsAt: '2026-11-01T13:00:00.000Z',
+      },
+      {
+        name: 'a hold at 07:50 on the morning the clocks fall back',
+        heldAt: '2026-11-01T12:50:00.000Z',
+        waits: [],
+        sendsAt: '2026-11-01T13:00:00.000Z',
+      },
+    ])('across a clock change, $name: waits until 08:00 local, then sends once', async (c) => {
+      await enrol();
+      const heldAt = new Date(c.heldAt);
+      const sendsAt = new Date(c.sendsAt);
+      const classification = classified({
+        originalTime: new Date(heldAt.getTime() + 6 * 86_400_000).toISOString(),
+      });
+      const reread: GmailAlertEnvelope = {
+        messageId: 'm1',
+        threadId: 't-m1',
+        labelIds: ['INBOX'],
+        ...ENVELOPE,
+        receivedAt: new Date(heldAt.getTime() - 60_000).toISOString(),
+      };
+      const held = { ...reread };
+      await expect(
+        sweepAt(harness({ productionGate: true, classification }), heldAt, [held]),
+      ).resolves.toEqual(['gate_refused:quiet_hours']);
+
+      for (const at of c.waits) {
+        const still = harness({ productionGate: true, classification, reread });
+        await expect(sweepAt(still, new Date(at))).resolves.toEqual(['hold_waiting']);
+        expect(still.rereads).toEqual([]);
+        expect(still.transport.sent).toEqual([]);
+      }
+
+      const morning = harness({ productionGate: true, classification, reread });
+      await expect(sweepAt(morning, sendsAt)).resolves.toEqual(['sent']);
+      expect(morning.transport.sent).toHaveLength(1);
+      await expect(holdRows()).resolves.toMatchObject([{ closedAt: sendsAt, outcome: 'sent' }]);
+
+      const later = harness({ productionGate: true, classification, reread });
+      await expect(sweepAt(later, new Date(sendsAt.getTime() + 15 * 60_000))).resolves.toEqual([]);
+      expect(later.transport.sent).toEqual([]);
+    });
+
+    it('a family with no timezone on file is read on its stored UTC clock, held and re-offered by it', async () => {
+      vi.stubEnv('FAMILY_TZ_RESOLVE_ENABLED', '');
+      await enrol(null);
+      const [parent] = await db.database
+        .select({ timezone: schema.users.timezone, resolved: schema.users.resolvedTimezone })
+        .from(schema.users)
+        .where(eq(schema.users.id, family.parentUserId));
+      expect(parent).toEqual({ timezone: 'UTC', resolved: null });
+
+      const heldAt = new Date('2026-09-17T07:50:00.000Z');
+      const classification = classified();
+      await expect(
+        sweepAt(harness({ productionGate: true, classification }), heldAt, [
+          { ...HELD_ENVELOPE, receivedAt: '2026-09-17T07:49:00.000Z' },
+        ]),
+      ).resolves.toEqual(['gate_refused:quiet_hours']);
+      const reread = { ...HELD_ENVELOPE, receivedAt: '2026-09-17T07:49:00.000Z' };
+
+      const still = harness({ productionGate: true, classification, reread });
+      await expect(sweepAt(still, new Date('2026-09-17T07:59:00.000Z'))).resolves.toEqual([
+        'hold_waiting',
+      ]);
+      expect(still.rereads).toEqual([]);
+
+      const eight = new Date('2026-09-17T08:00:00.000Z');
+      const morning = harness({ productionGate: true, classification, reread });
+      await expect(sweepAt(morning, eight)).resolves.toEqual(['sent']);
+      expect(morning.transport.sent).toHaveLength(1);
+      await expect(holdRows()).resolves.toMatchObject([{ closedAt: eight, outcome: 'sent' }]);
+    });
+
+    it('with the zone resolver on and no stored zone, the phone area gives the clock the debt is re-offered by', async () => {
+      vi.stubEnv('FAMILY_TZ_RESOLVE_ENABLED', 'true');
+      await enrol(null);
+      const classification = classified();
+      const reread = { ...HELD_ENVELOPE };
+      await expect(
+        sweepAt(harness({ productionGate: true, classification }), HELD_AT, [HELD_ENVELOPE]),
+      ).resolves.toEqual(['gate_refused:quiet_hours']);
+
+      const still = harness({ productionGate: true, classification, reread });
+      await expect(sweepAt(still, new Date('2026-09-17T11:59:00.000Z'))).resolves.toEqual([
+        'hold_waiting',
+      ]);
+      expect(still.rereads).toEqual([]);
+
+      const morning = harness({ productionGate: true, classification, reread });
+      await expect(sweepAt(morning, MORNING)).resolves.toEqual(['sent']);
+      expect(morning.transport.sent).toHaveLength(1);
+      await expect(holdRows()).resolves.toMatchObject([{ closedAt: MORNING, outcome: 'sent' }]);
     });
 
     it('never a cold text: a parent with no live channel is not texted, and the debt closes', async () => {
