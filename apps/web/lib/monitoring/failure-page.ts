@@ -199,6 +199,17 @@ export const OPS_PAGE_VOCABULARY = {
     ],
     reason: ['write_failed', 'writer_absent'],
   },
+  /** VIL-777 · a 1:1 text from an Apple ID email that got no reply. Linq is asked to retry. */
+  email_handle_unsent: {
+    reason: [
+      'answer_failed',
+      'write_failed',
+      'must_convey',
+      'judge_failed',
+      'send_refused',
+      'send_unconfirmed',
+    ],
+  },
   opt_out_hold_unwritten: {},
   opt_out_hold_id_collision: {},
   opt_out_unread: {},

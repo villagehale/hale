@@ -184,6 +184,11 @@ export interface IntakeAnswerInput {
    * country and province or state, never the code; the answer model is told nothing.
    */
   regionToken?: string | null;
+  /**
+   * The answer is a fact for another writer, so nothing of Hale's is asked after it
+   * (VIL-777). The model's return line is dropped unread, and `body` is the answer alone.
+   */
+  answerOnly?: true;
 }
 
 export interface IntakeAnswerComposer {
@@ -278,6 +283,13 @@ export function refusals(
   return found;
 }
 
+/** What a pair must be to end on Hale's question. An answer alone has no question to keep. */
+const ABOUT_THE_ASK: ReadonlySet<IntakeAnswerRefusal> = new Set([
+  'answer_carries_question',
+  'return_asks_nothing',
+  'return_repeats_the_ask',
+]);
+
 /** The only thing any catch here may log: a provider error can carry the request back,
  * and the request is a parent's own words (rule #1). */
 function message(err: unknown): string {
@@ -304,6 +316,11 @@ export function readPair(
   // refusal for a stage that did its job.
   if (answer === '') return { status: 'nothing_to_answer' };
 
+  if (input.answerOnly) {
+    const problems = refusals(answer, '', input).filter((why) => !ABOUT_THE_ASK.has(why));
+    if (problems.length > 0) return unavailable('unusable', problems.join('+'));
+    return { status: 'answered', body: answer };
+  }
   const problems = refusals(answer, returnLine, input);
   if (problems.length > 0) return unavailable('unusable', problems.join('+'));
   return { status: 'answered', body: `${answer} ${returnLine}` };

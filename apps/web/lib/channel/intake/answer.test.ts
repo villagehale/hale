@@ -625,3 +625,35 @@ describe('intake answer · what the model is shown', () => {
     expect(JSON.stringify(context)).not.toContain('http');
   });
 });
+
+describe('readPair, the answer alone (VIL-777)', () => {
+  const alone = { ...INPUT, answerOnly: true as const };
+
+  it("is the answer with nothing of Hale's asked after it, whatever the return line says", () => {
+    for (const returnLine of [RETURN, '', 'not a question', INPUT.pendingAsk]) {
+      expect(readPair({ answer: 'OHIP covers it. Want the details?', returnLine }, alone)).toEqual({
+        status: 'answered',
+        body: 'OHIP covers it. Want the details?',
+      });
+    }
+  });
+
+  it('is refused for everything untrue that the pair is refused for', () => {
+    for (const answer of [
+      "I'll watch that for you.",
+      'Your swim class is at 10:45.',
+      'See https://example.com for it.',
+    ]) {
+      expect(readPair({ answer, returnLine: RETURN }, alone)).toEqual({
+        status: 'unavailable',
+        reason: 'unusable',
+      });
+    }
+  });
+
+  it('is nothing when there was nothing to answer', () => {
+    expect(readPair({ answer: ' ', returnLine: RETURN }, alone)).toEqual({
+      status: 'nothing_to_answer',
+    });
+  });
+});

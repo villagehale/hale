@@ -131,6 +131,12 @@ import {
   parseIntakePostal,
   summarizeChildren,
 } from './derive';
+import {
+  type EmailHandleOutcome,
+  type EmailHandlePorts,
+  handleEmailHandleTurn,
+} from './email-handle';
+import { emailHandleIntakeEnabled } from './email-handle-flag';
 import type { ExtractedChild, IntakeCollected, IntakeExtractor } from './extract';
 import { firstTouchLocationCardEnabled } from './first-touch-flag';
 import { type FirstTouchPlace, placeFromVenue } from './first-touch-place';
@@ -339,6 +345,9 @@ export interface IntakeDeps {
    * wiring error, not a silent skip of the later ask. */
   identityAsk: IdentityAskVoice;
   limiter: RateLimiter;
+  /** VIL-777 · writes and sends the reply to an Apple ID email. Optional because the
+   * DEFAULT IS THE REAL EFFECT: a test seam, never a way to withhold the reply. */
+  emailHandle?: EmailHandlePorts;
   /**
    * Live "this week" lookup for the first-touch ladder. Absent is named
    * `not_configured` and the locked empty line goes out — never a guess.
@@ -465,6 +474,7 @@ export type IntakeOutcome =
         IgnoreReason,
         | 'invalid_number'
         | 'email_handle'
+        | 'email_handle_chat_unknown'
         | 'no_open_conversation'
         | 'group_turn_during_intake'
         | 'opted_out'
@@ -504,6 +514,8 @@ export type IntakeOutcome =
   // VIL-759 · the add command's answer with ADD_COMMAND_NO_COLD_TEXT_ENABLED on: one
   // reply to the parent, nobody else texted.
   | AddThemYourselfOutcome
+  // VIL-777 · a 1:1 text from an Apple ID email, which no phone-keyed branch can hold.
+  | EmailHandleOutcome
   // The co-parent join link's two ends. Kept OUT of `ignored` deliberately: that
   // outcome's `no_open_conversation` reason is what hands the turn to C1
   // (inbound-route.ts), and a redemption has already been answered.
@@ -588,9 +600,7 @@ async function runIntakeTurn(
   // 1. A number we cannot canonicalize is a number we cannot hash, look up, or text
   // back. Dropping it is the only honest option — there is nobody to answer.
   const phoneE164 = normalizePhoneE164(inbound.from);
-  if (!phoneE164) {
-    return { status: 'ignored', reason: senderNotAPhone(inbound.from) };
-  }
+  if (!phoneE164) return senderWithNoPhone(database, inbound, deps);
   const phoneHash = phoneBlindIndex(phoneE164);
 
   // 2. #868 · no keyword list. The opt-out reader reads every turn, in any wording and
@@ -894,6 +904,30 @@ async function runIntakeTurn(
   return claimedTurn(database, inbound, now, () =>
     handleDetails(database, { session, phoneE164, inbound, now }, deps),
   );
+}
+
+/**
+ * A sender Hale cannot key on a phone. VIL-777: with its flag on, an Apple ID email in a
+ * chat Linq itself called a 1:1 is answered in that chat, on a path that knows no phone.
+ */
+async function senderWithNoPhone(
+  database: Database,
+  inbound: Inbound,
+  deps: IntakeDeps,
+): Promise<IntakeOutcome> {
+  const reason = senderNotAPhone(inbound.from);
+  const { chatId, isGroup, transport } = inbound;
+  if (
+    reason !== 'email_handle' ||
+    transport !== 'imessage' ||
+    !chatId ||
+    isGroup === true ||
+    !emailHandleIntakeEnabled()
+  ) {
+    return { status: 'ignored', reason };
+  }
+  if (isGroup !== false) return { status: 'ignored', reason: 'email_handle_chat_unknown' };
+  return handleEmailHandleTurn(database, { ...inbound, chatId }, deps);
 }
 
 /**

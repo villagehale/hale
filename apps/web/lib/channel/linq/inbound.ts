@@ -502,6 +502,10 @@ export async function handleLinqInboundRequest(
     'linq inbound: routed',
   );
   await deps.countOutcome(...countedInbound(outcome));
+  // Released, or held by a turn that may have died: Linq retries a 503.
+  if (outcome === 'email_handle_unsent' || outcome === 'email_handle_running') {
+    return json({ outcome }, 503);
+  }
   return json({ outcome: inboundOutcomeName(outcome) });
 }
 

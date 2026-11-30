@@ -15,6 +15,8 @@ export const NAMED_DROPS = [
   'duplicate',
   'not_a_parent',
   'opt_out_held',
+  'email_handle_unsent',
+  'email_handle_running',
   'location_stopped',
   'location_ignored',
   'location_handle_not_phone',
@@ -28,6 +30,7 @@ export const IGNORE_REASONS = [
   ...NAMED_DROPS,
   // the 1:1 door and the intake machine
   'email_handle',
+  'email_handle_chat_unknown',
   'no_channel_owner',
   'no_open_conversation',
   'group_turn_during_intake',

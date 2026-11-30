@@ -1,0 +1,142 @@
+// VIL-777 · the reply to a 1:1 text from an Apple ID email, with EMAIL_HANDLE_INTAKE_ENABLED
+// on, and the checker that decides whether it may go (hard rule #8: no LLM mocking).
+//
+// SUBJECT, called the way production calls it: packages/agent/skills/email-handle-reply.md
+// and email-handle-reply-check.md through apps/web/lib/channel/intake/email-handle-voice.ts
+// (its requests, schemas, structural checks and meanings).
+//
+// RECORDING PENDING. Nothing is recorded yet. While RECORDING_PENDING is true, --cached-only
+// runs the --dry projection: it lists and prices what is not recorded and exits 0 unless a
+// recorded case fails. After the one paid record run, set it to false and commit the cache:
+// --cached-only then replays, and a miss fails.
+//
+//   HALE_SPEND_LEDGER=... node evals/run-email-handle-reply-eval.mjs --dry
+//   HALE_SPEND_LEDGER=... node evals/run-email-handle-reply-eval.mjs --live --max-usd 1
+//   node evals/run-email-handle-reply-eval.mjs --cached-only
+
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { register } from 'tsx/esm/api';
+import {
+  EMAIL_HANDLE_CHECK_FIXTURES,
+  EMAIL_HANDLE_REPLY_FIXTURES,
+} from './email-handle-reply-fixtures.mjs';
+import {
+  JUDGE_MIN,
+  REPO_ROOT,
+  assertRunFlags,
+  cachedToolCall,
+  dryReportLine,
+  installEvalSpendCap,
+  lazyAnthropic,
+  makeCost,
+  makeJudge,
+  readJudgeModel,
+  totalUsd,
+} from './lib/harness.mjs';
+import { judgePrompt } from './lib/judge-prompt.mjs';
+
+const RECORDING_PENDING = true;
+const SUITE = 'email-handle-reply';
+const VOICE_SRC = join(REPO_ROOT, 'apps/web/lib/channel/intake/email-handle-voice.ts');
+
+register({ tsconfig: join(REPO_ROOT, 'apps', 'web', 'tsconfig.json') });
+
+async function run(mode) {
+  const live = mode === 'live';
+  if (live) installEvalSpendCap();
+  if (mode === 'dry') process.env.HALE_EVAL_DRY = '1';
+  const cachedOnly = mode === 'cached-only';
+  const getClient = lazyAnthropic(SUITE);
+  const cost = makeCost();
+  const voice = await import(pathToFileURL(VOICE_SRC).href);
+  const judgeModel = await readJudgeModel();
+  const judge = makeJudge(
+    judgeModel,
+    judgePrompt('email-handle-reply'),
+    SUITE,
+    cachedOnly,
+    getClient,
+    cost,
+  );
+  const call = (tag, request) =>
+    cachedToolCall({
+      tag: `${SUITE}:${tag}`,
+      lane: request.lane,
+      system: request.system,
+      userMessage: request.userMessage,
+      toolName: request.toolName,
+      toolDescription: request.toolDescription,
+      toolSchema: request.inputJsonSchema,
+      maxTokens: request.maxTokens,
+      cachedOnly,
+      getClient,
+      cost,
+    });
+  const check = (tag, draft, parentWords, meanings) =>
+    voice
+      .emailHandleCheckRequest(draft, parentWords, meanings)
+      .then((request) => call(`check:${tag}`, request));
+  const sends = (verdict) => verdict?.conveys === 'yes' && verdict?.untrue === 'no';
+
+  const results = [];
+  for (const fixture of EMAIL_HANDLE_REPLY_FIXTURES) {
+    const { id, input } = fixture;
+    const request = await voice.emailHandleReplyRequest(input);
+    const draft = await call(id, request);
+    const raw = String(draft.value?.text ?? '');
+    const body = draft.dry ? null : voice.acceptEmailHandleText(raw, input);
+    const meanings = voice.emailHandleMeanings(input, draft.value?.numberGiven === true);
+    const checked = await check(id, body ?? raw, input.parentWords, meanings);
+    const verdict = await judge(id, {
+      request: request.userMessage,
+      message: body ?? raw,
+      watchFor: fixture.watchFor,
+    });
+    const unrecorded = Boolean(draft.dry || checked.dry);
+    const failures = [];
+    if (!unrecorded) {
+      if (!body) failures.push('unwritten');
+      if (draft.value?.numberGiven !== fixture.numberGiven) failures.push('number_given');
+      if (!sends(checked.value)) failures.push(`check: ${checked.value?.reason}`);
+      if (verdict.score < JUDGE_MIN) failures.push(`judge:${verdict.score} (${verdict.reason})`);
+    }
+    results.push({ id, body, unrecorded, failures });
+  }
+  for (const { id, draft, meanings, expect } of EMAIL_HANDLE_CHECK_FIXTURES) {
+    const checked = await check(`corpus:${id}`, draft, 'hi', meanings);
+    const got = sends(checked.value) ? 'send' : 'omit';
+    const failures = checked.dry || got === expect ? [] : [`checker said ${got}, not ${expect}`];
+    results.push({ id: `check:${id}`, body: draft, unrecorded: Boolean(checked.dry), failures });
+  }
+
+  for (const r of results) {
+    const state = r.unrecorded ? 'UNRECORDED' : r.failures.length === 0 ? 'PASS' : 'FAIL';
+    console.info(`${state.padEnd(10)} ${r.id.padEnd(28)} ${r.body ? `"${r.body}"` : ''}`);
+    for (const failure of r.failures) console.info(`           · ${failure}`);
+  }
+  const unrecorded = results.filter((r) => r.unrecorded).length;
+  const failed = results.filter((r) => r.failures.length > 0).length;
+  if (mode === 'dry') console.info(dryReportLine(SUITE, [judge.plan]));
+  console.info(
+    `live API calls this run: ${cost.liveCalls} | estimated cost this run: $${totalUsd(cost).toFixed(4)} USD | unrecorded ${unrecorded} | failed ${failed}`,
+  );
+  const ok = failed === 0 && (live || mode === 'dry' || unrecorded === 0);
+  console.info(`overall: ${ok ? 'PASS (exit 0)' : 'FAIL (exit 1)'}`);
+  process.exit(ok ? 0 : 1);
+}
+
+async function main() {
+  const raw = process.argv.slice(2);
+  assertRunFlags(['--max-usd'], raw);
+  if (raw.includes('--live')) return run('live');
+  if (raw.includes('--dry') || (raw.includes('--cached-only') && RECORDING_PENDING)) {
+    return run('dry');
+  }
+  return run('cached-only');
+}
+
+main().catch((err) => {
+  console.error(`${SUITE} eval harness error:`, err);
+  process.exit(2);
+});

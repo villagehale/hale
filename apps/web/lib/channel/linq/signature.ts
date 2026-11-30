@@ -24,6 +24,10 @@ export const LINQ_SIGNATURE_TOLERANCE_SECONDS = 5 * 60;
  */
 export const LINQ_WEBHOOK_TIMEOUT_MS = 10_000;
 
+/** The inbound route's `maxDuration`, which the platform needs spelled out there too
+ * (route-duration.test.ts holds the two equal). No turn of it outlives this. */
+export const LINQ_INBOUND_MAX_DURATION_SECONDS = 300;
+
 /** The payload version this door accepts. Pinned on the subscription URL. */
 export const LINQ_WEBHOOK_VERSION = '2026-02-03';
 

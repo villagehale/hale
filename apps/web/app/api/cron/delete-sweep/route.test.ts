@@ -79,6 +79,7 @@ describe('GET /api/cron/delete-sweep — counts only', () => {
       removedEpisodesBlanked: 0,
       proactiveCandidatesDeleted: 0,
       billingNoticesStripped: 0,
+      emailHandlesDeleted: 0,
     });
     dropStrandedWhileOffMock.mockReset().mockResolvedValue(0);
     sweepExpiredProviderSessionsMock
