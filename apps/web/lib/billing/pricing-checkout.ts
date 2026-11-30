@@ -977,6 +977,21 @@ export async function erasePricingCheckoutRowsOf(
       subscriptionId: purchase.stripeSubscriptionId,
       boundFamilyId: purchase.boundFamilyId,
     });
+  // A bind to this family that was in flight for that delete, on a number that is not the
+  // family's, is committed once the lock is ours, and no later one can commit. The lock comes
+  // after the first delete: a bind holds its purchase while it waits for the family.
+  await tx
+    .select({ id: schema.families.id })
+    .from(schema.families)
+    .where(eq(schema.families.id, familyId))
+    .for('update');
+  const boundMeanwhile = await tx
+    .delete(purchase)
+    .where(eq(purchase.boundFamilyId, familyId))
+    .returning({
+      subscriptionId: purchase.stripeSubscriptionId,
+      boundFamilyId: purchase.boundFamilyId,
+    });
   const kept = await tx
     .update(purchase)
     .set({
@@ -986,11 +1001,15 @@ export async function erasePricingCheckoutRowsOf(
     })
     .where(and(isNotNull(purchase.boundFamilyId), matches))
     .returning({ sessionId: purchase.stripeSessionId });
+  // A code can have gone to the erased family's number on a purchase that names another one.
   await tx.delete(schema.pricingCheckoutCodes).where(
-    inArray(
-      schema.pricingCheckoutCodes.stripeSessionId,
-      kept.map((row) => row.sessionId),
+    or(
+      inArray(
+        schema.pricingCheckoutCodes.stripeSessionId,
+        kept.map((row) => row.sessionId),
+      ),
+      inArray(schema.pricingCheckoutCodes.phoneE164Hash, hashes),
     ),
   );
-  return deleted;
+  return [...deleted, ...boundMeanwhile];
 }

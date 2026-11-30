@@ -986,6 +986,85 @@ describe('erasing a family Stripe still bills', () => {
 
   // The row is bound by a verified code, so it and its subscription are the other family's.
   // Only the erased family's number on it goes.
+  it('a checkout a code binds to the family while its rows are being deleted goes too, and is paged', async () => {
+    const fake = createFakeStripe();
+    const pages: string[] = [];
+    const familyId = await dueFamily(null);
+    await channel(familyId);
+    const id = `late${serial}`;
+    live(fake, `sub_${id}`, `cus_${id}`, null);
+    // The number typed at Stripe is not the family's: the code was sent to a corrected one.
+    await directCheckout(id, { phoneHash: 'b2'.repeat(32) });
+    const statements: string[] = [];
+    const transaction = db.client.transaction.bind(db.client);
+    vi.spyOn(db.client, 'transaction').mockImplementation((run) =>
+      transaction((tx) =>
+        run(
+          new Proxy(tx, {
+            get(target, key) {
+              if (key !== 'query') return Reflect.get(target, key).bind(target);
+              return async (text: string, ...rest: unknown[]) => {
+                const answer = await Reflect.apply(target.query, target, [text, ...rest]);
+                if (/^delete from "pricing_checkout_payments"/.test(text)) {
+                  if (!statements.includes('delete')) {
+                    await target.query(
+                      'update pricing_checkout_payments set bound_family_id = $1, bound_at = now(), bound_phone_e164_hash = $2 where stripe_session_id = $3',
+                      [familyId, PHONE_HASH, `cs_test_${id}`],
+                    );
+                  }
+                  statements.push('delete');
+                }
+                if (/from "families".* for update/.test(text)) statements.push('lock');
+                if (/^delete from "families"/.test(text)) statements.push('family');
+                return answer;
+              };
+            },
+          }),
+        ),
+      ),
+    );
+
+    const summary = await runDeletionSweep(
+      db.database,
+      NOW,
+      async () => {},
+      noPager,
+      (due) => endBillingForFamilyErasure(db.database, due, billingDeps(fake, pages)),
+      () => pageErasureBillingNotEnded(db.database, { now: NOW, post: record(pages) }),
+    );
+
+    expect(statements).toEqual(['delete', 'lock', 'delete', 'family']);
+    expect(await familyStands(familyId)).toBe(false);
+    expect(await checkouts()).toEqual([]);
+    expect(fake.deletes()).toEqual([]);
+    expect(pages).toHaveLength(1);
+    expect(pages[0]).toContain(`sub_${id}`);
+    expect(summary.erasureBilling.erasedNotEnded).toBe(1);
+  });
+
+  it("a code sent to the erased family's number on somebody else's purchase goes, and the purchase stays", async () => {
+    const fake = createFakeStripe();
+    const familyId = await dueFamily(null);
+    await channel(familyId);
+    const id = `stranger${serial}`;
+    live(fake, `sub_${id}`, `cus_${id}`, null);
+    await directCheckout(id, { phoneHash: 'b2'.repeat(32) });
+    await code(id, PHONE_HASH);
+    await code(id, 'b2'.repeat(32));
+
+    await runDeletionSweep(
+      db.database,
+      NOW,
+      async () => {},
+      noPager,
+      (due) => endBillingForFamilyErasure(db.database, due, billingDeps(fake, [])),
+    );
+
+    expect(await familyStands(familyId)).toBe(false);
+    expect(await codeHashes()).toEqual(['b2'.repeat(32)]);
+    expect((await purchase(id))?.phoneHash).toBe('b2'.repeat(32));
+  });
+
   for (const [name, over, boundPhoneHash] of [
     ['typed number', { phoneHash: PHONE_HASH, boundPhoneHash: 'd4'.repeat(32) }, 'd4'.repeat(32)],
     ['bound number', { boundPhoneHash: PHONE_HASH }, null],
