@@ -104,7 +104,7 @@ for (const { phase, currency } of CASES) {
           expect(c).toContain(`<s class="promo-tier-regular">${regular}</s>`);
           expect(c).toContain(`<span class="promo-tier-sale">${sale}</span>`);
           expect(c).toContain(FOUNDING_REFUND_LINE);
-          expect(text(c)).toContain(`Lock in ${sale}`);
+          expect(text(c)).toContain(`Get ${tier === 'plus' ? 'Plus' : 'Max'}, ${sale}`);
           expect(c).toContain(`href="/api/checkout?tier=${tier}"`);
           expect(c).not.toContain('/settings/founding');
           expect(c).not.toContain('plan=');
@@ -128,9 +128,10 @@ for (const { phase, currency } of CASES) {
         expect(body).not.toContain(`Our biggest ${'sale'} of the year`);
         expect(body).not.toMatch(/\bbiggest\b/i);
         expect(body).not.toMatch(/lowest price of the year/i);
-        expect(body).toContain(
-          'Your price for the rest of the year, locked in for as long as you’re a member. Join by Dec 31. Refund anytime.',
-        );
+        expect(body).toContain('This price stays when you renew. Join by Dec 31. Refund anytime.');
+        if (name === 'pricing') expect(body).toContain('Holiday Sale: join by Dec 31.');
+        expect(body).toContain(`Max for ${want.max[1]}.`);
+        expect(body).not.toMatch(/locked in|lock in/i);
         expect(body).toContain(
           'Billed once a year. Sale prices are for families who join by Dec 31, 2026.',
         );
@@ -166,7 +167,8 @@ for (const { phase, currency } of CASES) {
       it('promises refunds anytime and the lifetime lock, with no trial wording', () => {
         expect(body).toMatch(/Refund anytime/);
         expect(body).toContain(FOUNDING_REFUND_LINE);
-        expect(body).toMatch(/locked in for as long as you’re a member/);
+        expect(body).toContain('When you renew');
+        expect(body).not.toMatch(/locked in|lock in/i);
         expect(body).not.toMatch(/try it for a month|try a month|\btrial\b|first month/i);
         expect(body.toLowerCase()).not.toContain('fr' + 'ee' + ' trial');
       });
@@ -193,6 +195,66 @@ for (const { phase, currency } of CASES) {
     });
   }
 }
+
+describe('promo sale label by phase and locale', () => {
+  const promo = buildHolidayPromo('holiday', 'CAD');
+
+  it('uses the Cyber Monday label on the landing card while that phase is on', () => {
+    for (const [locale, label] of [
+      ['en', 'Cyber Monday sale'],
+      ['fr', 'Soldes Cyber Monday'],
+      ['zh', '网络星期一'],
+    ] as const) {
+      const html = renderToStaticMarkup(
+        createElement(PromoSection, {
+          ...door,
+          locale,
+          promo,
+          mode: 'chooser',
+          cyberMonday: true,
+          todayPlus: { ...promo.plus, sale: 39, saleLabel: '$39/yr' },
+          todayMax: { ...promo.max, sale: 59, saleLabel: '$59/yr' },
+        }),
+      );
+      const body = text(html);
+      expect(body, locale).toContain(label);
+      expect(body, locale).not.toContain('Holiday Sale');
+      expect(body, locale).not.toContain('节日特惠');
+      expect(body, locale).not.toMatch(/locked in|lock in/i);
+      expect(body, locale).not.toMatch(/\btoday\b|aujourd'hui|今日/);
+    }
+  });
+
+  it('returns holiday wording, without locked-in, from the Dec 1 banner and card', () => {
+    for (const [locale, label, plusBit, join] of [
+      ['en', 'Holiday Sale', ', Plus $59/yr', 'Join by Dec 31'],
+      ['fr', 'Soldes des Fêtes', ', Plus 59 $/an', "Inscris-toi d'ici le 31 décembre"],
+      ['zh', '节日特惠', ', Plus 每年 $59', '12 月 31 日前加入'],
+    ] as const) {
+      const bannerHtml = renderToStaticMarkup(createElement(PromoBanner, { promo, locale }));
+      const bannerText = text(bannerHtml);
+      const card = text(
+        renderToStaticMarkup(
+          createElement(PromoSection, { ...door, locale, promo, mode: 'chooser' }),
+        ),
+      );
+      expect(bannerText, locale).toContain(label);
+      expect(bannerHtml, locale).toContain(plusBit);
+      expect(bannerText, locale).toContain(join);
+      expect(bannerHtml, locale).not.toMatch(/locked in|lock in/i);
+      expect(card, locale).toContain(label);
+      expect(card, locale).toContain(
+        locale === 'en'
+          ? 'This price stays when you renew. Join by Dec 31. Refund anytime.'
+          : locale === 'fr'
+            ? 'Ce prix reste quand tu renouvelles.'
+            : '续订时这个价格不变。',
+      );
+      expect(card, locale).not.toMatch(/Cyber Monday|网络星期一/);
+      expect(card, locale).not.toMatch(/locked in|lock in/i);
+    }
+  });
+});
 
 describe('promo lock-in door', () => {
   it('opens Stripe Checkout for the tier and keeps a click id off the plan query', () => {

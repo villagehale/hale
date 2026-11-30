@@ -6,15 +6,14 @@ import { type HolidayPromo, promoOverrides, resolveHolidayPromo } from './holida
 type Search = Record<string, string | string[] | undefined>;
 
 /**
- * The holiday promo for this request. English only: the promo copy has no
- * French or Chinese translation yet, so those locales keep the regular page.
- * Outside a request (unit renders) the geo header is absent and CAD is used.
+ * The holiday promo for this request, in every locale. Copy is localized at
+ * render time. Outside a request (unit renders) the geo header is absent and
+ * CAD is used. The FAQ keeps French and Chinese on the list price itself.
  */
 export async function requestHolidayPromo(
-  locale: Locale,
+  _locale: Locale,
   searchParams?: Promise<Search> | Search,
 ): Promise<HolidayPromo | null> {
-  if (locale !== 'en') return null;
   let country: string | null = null;
   try {
     country = (await headers()).get('x-vercel-ip-country');

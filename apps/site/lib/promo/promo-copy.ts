@@ -1,0 +1,175 @@
+import type { Locale } from '~/i18n/routing';
+import { FOUNDING_REFUND_LINE } from './holiday';
+
+/**
+ * Parent-facing promo words. The data model keeps saleName "Holiday Sale".
+ * While the Cyber Monday gate is open the visible label is the CM name.
+ * From 2026-12-01T08:00:00Z the holiday name returns.
+ * Plain "$" only. No was / save / % off, and no "today".
+ */
+
+export function promoPriceLabel(locale: Locale, saleLabel: string): string {
+  const amount = saleLabel.match(/\$(\d+)/)?.[1];
+  if (!amount) return saleLabel;
+  if (locale === 'fr') return `${amount} $/an`;
+  if (locale === 'zh') return `每年 $${amount}`;
+  return saleLabel;
+}
+
+/** Full sale name for the banner, sticky, tags, and close. */
+export function promoSaleLabel(locale: Locale, cyberMonday: boolean): string {
+  if (cyberMonday) {
+    if (locale === 'zh') return '网络星期一';
+    if (locale === 'fr') return 'Soldes Cyber Monday';
+    return 'Cyber Monday sale';
+  }
+  if (locale === 'zh') return '节日特惠';
+  if (locale === 'fr') return 'Soldes des Fêtes';
+  return 'Holiday Sale';
+}
+
+/** Two lines of the notes headline. Accent is the highlighted word. */
+export function promoSaleLines(
+  locale: Locale,
+  cyberMonday: boolean,
+): { lead: string; accent: string | null } {
+  if (cyberMonday) {
+    if (locale === 'zh') return { lead: '网络星期一', accent: null };
+    if (locale === 'fr') return { lead: 'Soldes', accent: 'Cyber Monday' };
+    return { lead: 'Cyber Monday', accent: 'sale' };
+  }
+  if (locale === 'zh') return { lead: '节日', accent: '特惠' };
+  if (locale === 'fr') return { lead: 'Soldes', accent: 'des Fêtes' };
+  return { lead: 'Holiday', accent: 'Sale' };
+}
+
+export function promoKicker(locale: Locale, cyberMonday: boolean): string {
+  if (cyberMonday) return promoSaleLabel(locale, true);
+  if (locale === 'fr') return 'Nos soldes des Fêtes cette saison';
+  if (locale === 'zh') return '这个季节的节日特惠';
+  return 'Our holiday sale this season';
+}
+
+export function promoJoinBy(locale: Locale): string {
+  if (locale === 'fr') return "Inscris-toi d'ici le 31 décembre";
+  if (locale === 'zh') return '12 月 31 日前加入';
+  return 'Join by Dec 31';
+}
+
+export function promoSeeOffer(locale: Locale): string {
+  if (locale === 'fr') return "Voir l'offre";
+  if (locale === 'zh') return '查看优惠';
+  return 'See the offer';
+}
+
+export function refundAnytime(locale: Locale): string {
+  if (locale === 'fr') return 'Remboursement en tout temps.';
+  if (locale === 'zh') return '随时可退款。';
+  return 'Refund anytime.';
+}
+
+export function holidayCardLede(locale: Locale): string {
+  if (locale === 'fr') {
+    return "Ce prix reste quand tu renouvelles. Inscris-toi d'ici le 31 décembre. Remboursement en tout temps.";
+  }
+  if (locale === 'zh') return '续订时这个价格不变。12 月 31 日前加入。随时可退款。';
+  return 'This price stays when you renew. Join by Dec 31. Refund anytime.';
+}
+
+export function holidayMaxCta(locale: Locale, saleLabel: string): string {
+  const price = promoPriceLabel(locale, saleLabel);
+  if (locale === 'fr') return `Tu textes déjà Hale? Prends Max à ${price}`;
+  if (locale === 'zh') return `已经在给 Hale 发消息？以 ${price} 开通 Max`;
+  return `Already texting Hale? Get Max at ${price}`;
+}
+
+export function whenYouRenewHeading(locale: Locale): string {
+  if (locale === 'fr') return 'Quand tu renouvelles';
+  if (locale === 'zh') return '续订时';
+  return 'When you renew';
+}
+
+export function holidayPricingLede(locale: Locale, plusLabel: string, maxLabel: string): string {
+  const plus = promoPriceLabel(locale, plusLabel);
+  const max = promoPriceLabel(locale, maxLabel);
+  if (locale === 'fr') {
+    return `Plus coûte ${plus} et Max coûte ${max}. Inscris-toi d'ici le 31 décembre. Ce prix reste quand tu renouvelles. Remboursement complet en tout temps si ce n'est pas pour toi.`;
+  }
+  if (locale === 'zh') {
+    return `Plus ${plus}，Max ${max}。12 月 31 日前加入。续订时这个价格不变。不合适可随时全额退款。`;
+  }
+  return `Plus is ${plus} and Max is ${max}. Join by Dec 31. This price stays when you renew. ${FOUNDING_REFUND_LINE}`;
+}
+
+export function holidayTierTag(locale: Locale, cyberMonday: boolean): string {
+  const name = promoSaleLabel(locale, cyberMonday);
+  if (locale === 'fr') return `${name} : inscris-toi d'ici le 31 décembre.`;
+  if (locale === 'zh') return `${name}：12 月 31 日前加入。`;
+  return `${name}: join by Dec 31.`;
+}
+
+export function holidayMaxFor(locale: Locale, saleLabel: string): string {
+  const price = promoPriceLabel(locale, saleLabel);
+  if (locale === 'fr') return `Max à ${price}.`;
+  if (locale === 'zh') return `Max ${price}。`;
+  return `Max for ${price}.`;
+}
+
+export function holidayMaxHeadline(locale: Locale, saleLabel: string): string {
+  const name = promoSaleLabel(locale, false);
+  const price = promoPriceLabel(locale, saleLabel);
+  if (locale === 'fr') return `${name} : Max à ${price}.`;
+  if (locale === 'zh') return `${name}：Max ${price}。`;
+  return `${name}: Max for ${price}.`;
+}
+
+export function holidayCloseSub(locale: Locale, plusLabel: string): string {
+  const name = promoSaleLabel(locale, false);
+  const plus = promoPriceLabel(locale, plusLabel);
+  if (locale === 'fr') {
+    return `${name}. Plus coûte ${plus}. Inscris-toi d'ici le 31 décembre. Remboursement en tout temps.`;
+  }
+  if (locale === 'zh') return `${name}。Plus ${plus}。12 月 31 日前加入。随时可退款。`;
+  return `${name}. Plus is ${plus}. Join by Dec 31. Refund anytime.`;
+}
+
+export function holidayYearlyNote(locale: Locale): string {
+  if (locale === 'fr') {
+    return "Plus et Max sont facturés à l'année. Les prix des soldes sont pour les familles qui s'inscrivent d'ici le 31 décembre. Ce prix reste quand tu renouvelles.";
+  }
+  if (locale === 'zh') {
+    return 'Plus 和 Max 按年计费。特惠价给 12 月 31 日前加入的家庭。续订时这个价格不变。';
+  }
+  return 'Plus and Max are billed yearly. Sale prices are for families who join by Dec 31. This price stays when you renew.';
+}
+
+export function promoFinePrint(locale: Locale, cyberMonday: boolean): string {
+  if (cyberMonday) {
+    if (locale === 'fr') return 'Facturé une fois par année. Ce prix reste quand tu renouvelles.';
+    if (locale === 'zh') return '每年结算一次。续订时这个价格不变。';
+    return 'Billed once a year. This price stays when you renew.';
+  }
+  if (locale === 'fr') {
+    return "Facturé une fois par année. Les prix des soldes sont pour les familles qui s'inscrivent d'ici le 31 décembre 2026.";
+  }
+  if (locale === 'zh') return '每年结算一次。特惠价适用于 2026 年 12 月 31 日前加入的家庭。';
+  return 'Billed once a year. Sale prices are for families who join by Dec 31, 2026.';
+}
+
+export function promoTextStart(locale: Locale): string {
+  if (locale === 'fr') return 'Texte Hale pour commencer';
+  if (locale === 'zh') return '给 Hale 发消息，开始';
+  return 'Text Hale to start';
+}
+
+export function promoTextHale(locale: Locale): string {
+  if (locale === 'fr') return 'Texte Hale';
+  if (locale === 'zh') return '给 Hale 发 iMessage';
+  return 'Text Hale';
+}
+
+export function promoChips(locale: Locale): readonly string[] {
+  if (locale === 'fr') return ['Connaît ta famille', 'Trouve ce qui convient', 'Tient les groupes'];
+  if (locale === 'zh') return ['了解你的家庭', '找到合适的', '管这些家长群'];
+  return ['Knows your family', 'Finds a fit', 'Runs group chats'];
+}

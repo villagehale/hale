@@ -45,10 +45,11 @@ export default async function FaqPage({ params, searchParams }: PageProps) {
   const { locale } = await params;
   const source = await pageSource(searchParams);
   const currency = await visitorCurrency();
-  // Same helpers as /pricing. requestHolidayPromo is null in French and Chinese,
-  // so those pages stay on the list yearly price. JSON-LD below is this request's
-  // sentence: the visitor's currency, and the sale price while the English promo runs.
-  const promo = await requestHolidayPromo(locale, searchParams);
+  // French and Chinese stay on the list yearly price. That sentence is a
+  // dictionary key, and the sale sentence is not in those files. JSON-LD below
+  // is this request's sentence: the visitor's currency, and the sale price
+  // while the English promo runs.
+  const promo = locale === 'en' ? await requestHolidayPromo(locale, searchParams) : null;
   const costAnswer = paidPlansYearlyAnswer(currency, promo);
   const items = FAQ.map((item) => ({
     question: tx(locale, item.question),

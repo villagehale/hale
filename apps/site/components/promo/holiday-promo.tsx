@@ -5,14 +5,27 @@ import type { Locale } from '~/i18n/routing';
 import {
   type BlackFridayOffer,
   blackFridayHeardPrice,
+  blackFridayPlanButton,
+  blackFridayRefundLine,
   blackFridayRenewalCopy,
 } from '~/lib/promo/black-friday';
+import { type HolidayPromo, PROMO_OFFER_ID, type PromoTierPrice } from '~/lib/promo/holiday';
 import {
-  FOUNDING_REFUND_LINE,
-  type HolidayPromo,
-  PROMO_OFFER_ID,
-  type PromoTierPrice,
-} from '~/lib/promo/holiday';
+  holidayCardLede,
+  holidayMaxCta,
+  promoChips,
+  promoFinePrint,
+  promoJoinBy,
+  promoKicker,
+  promoPriceLabel,
+  promoSaleLabel,
+  promoSaleLines,
+  promoSeeOffer,
+  promoTextHale,
+  promoTextStart,
+  refundAnytime,
+  whenYouRenewHeading,
+} from '~/lib/promo/promo-copy';
 import { ONE_LINER, PLUS_SIGNUP_LINE, REFUND_EMAIL } from '~/lib/site/narrative';
 import { BlackFridaySticky } from './black-friday-sticky';
 import { FoundingCheckoutLink } from './founding-checkout-link';
@@ -89,7 +102,17 @@ function Check() {
 }
 
 /** Thin strip above the header: sale name, the Max and Plus prices, a jump to the offer. */
-export function PromoBanner({ promo }: { promo: HolidayPromo }) {
+export function PromoBanner({
+  promo,
+  locale = 'en',
+  cyberMonday = false,
+}: {
+  promo: HolidayPromo;
+  locale?: Locale;
+  cyberMonday?: boolean;
+}) {
+  const max = promoPriceLabel(locale, promo.max.saleLabel);
+  const plus = promoPriceLabel(locale, promo.plus.saleLabel);
   return (
     <div
       className="rd promo-bar"
@@ -97,14 +120,20 @@ export function PromoBanner({ promo }: { promo: HolidayPromo }) {
       data-promo-currency={promo.currency}
     >
       <p className="promo-bar-in">
-        <strong className="promo-bar-sale">{promo.saleName}</strong>
+        <strong className="promo-bar-sale">{promoSaleLabel(locale, cyberMonday)}</strong>
         <span className="promo-bar-offer">
-          Max <b>{promo.max.saleLabel}</b>
-          <span className="promo-bar-long">, Plus {promo.plus.saleLabel}</span>, locked in
-          <span className="promo-bar-long">. Join by Dec 31</span>.
+          Max <b>{max}</b>
+          <span className="promo-bar-long">, Plus {plus}</span>
+          <span className="promo-bar-long">. {promoJoinBy(locale)}</span>.
         </span>
         <a className="promo-bar-link" href={`#${PROMO_OFFER_ID}`}>
-          See<span className="promo-bar-long"> the</span> offer
+          {locale === 'en' ? (
+            <>
+              See<span className="promo-bar-long"> the</span> offer
+            </>
+          ) : (
+            promoSeeOffer(locale)
+          )}
           <Arrow />
         </a>
       </p>
@@ -158,8 +187,6 @@ function PriceLockup({
     </div>
   );
 }
-
-const CHIPS = ['Knows your family', 'Finds a fit', 'Runs group chats'];
 
 /**
  * The style-D group chat, same order as the share card: Priya, then Hale's
@@ -269,16 +296,22 @@ export function PromoSection({
   todayPlus = null,
   todayMax = null,
   checkoutQuery = '',
+  cyberMonday = false,
   ...door
 }: {
   promo: HolidayPromo;
   todayPlus?: PromoTierPrice | null;
   todayMax?: PromoTierPrice | null;
   checkoutQuery?: string;
+  /** Cyber Monday gate is open (through 2026-12-01T08:00:00Z). */
+  cyberMonday?: boolean;
 } & DoorProps) {
   const plusPrice = todayPlus ?? promo.plus;
   const maxPrice = todayMax ?? promo.max;
-  const oneDay = plusPrice.sale !== promo.plus.sale || maxPrice.sale !== promo.max.sale;
+  const oneDay =
+    cyberMonday || plusPrice.sale !== promo.plus.sale || maxPrice.sale !== promo.max.sale;
+  const { locale } = door;
+  const saleLines = promoSaleLines(locale, oneDay);
   return (
     <section
       className="hs promo-sec promo-notes"
@@ -295,27 +328,32 @@ export function PromoSection({
           </div>
           <div className="promo-sheet">
             <div className="promo-main">
-              <p className="promo-kicker">Our holiday sale this season</p>
+              <p className="promo-kicker">{promoKicker(locale, oneDay)}</p>
               <h2 className="promo-sale" id={`${PROMO_OFFER_ID}-h`}>
-                <span>{promo.saleName.replace(/ Sale$/, '')}</span>{' '}
-                <span className="promo-sale-word">Sale</span>
+                <span>{saleLines.lead}</span>
+                {saleLines.accent ? (
+                  <>
+                    {' '}
+                    <span className="promo-sale-word">{saleLines.accent}</span>
+                  </>
+                ) : null}
               </h2>
               <PriceLockup promo={promo} plus={plusPrice} max={maxPrice} />
-              <p className="promo-price-note">{FOUNDING_REFUND_LINE}</p>
+              <p className="promo-price-note">{blackFridayRefundLine(locale)}</p>
               <p className="promo-lede">
                 {oneDay
-                  ? `${blackFridayRenewalCopy('en', plusPrice.saleLabel, maxPrice.saleLabel)} Refund anytime.`
-                  : 'Your price for the rest of the year, locked in for as long as you’re a member. Join by Dec 31. Refund anytime.'}
+                  ? `${blackFridayRenewalCopy(locale, plusPrice.saleLabel, maxPrice.saleLabel)} ${refundAnytime(locale)}`
+                  : holidayCardLede(locale)}
               </p>
               <ul className="promo-chips">
-                {CHIPS.map((chip) => (
+                {promoChips(locale).map((chip) => (
                   <li key={chip}>{chip}</li>
                 ))}
               </ul>
               <div className="promo-ctas">
                 <TextDoor className="btn btn-hero promo-btn" placement="promo_section" {...door}>
                   <Bubble />
-                  Text Hale to start
+                  {promoTextStart(locale)}
                 </TextDoor>
                 <FoundingCheckoutLink
                   className="promo-lockin"
@@ -326,16 +364,12 @@ export function PromoSection({
                   query={checkoutQuery}
                 >
                   {oneDay
-                    ? `Get Max, ${maxPrice.saleLabel}`
-                    : `Already texting Hale? Lock in Max at ${maxPrice.saleLabel}`}
+                    ? blackFridayPlanButton(locale, 'max', maxPrice.saleLabel)
+                    : holidayMaxCta(locale, maxPrice.saleLabel)}
                   <Arrow />
                 </FoundingCheckoutLink>
               </div>
-              <p className="promo-fine">
-                {oneDay
-                  ? 'Billed once a year. This price stays when you renew.'
-                  : 'Billed once a year. Sale prices are for families who join by Dec 31, 2026.'}
-              </p>
+              <p className="promo-fine">{promoFinePrint(locale, oneDay)}</p>
             </div>
             <div className="promo-notes-aside" aria-hidden="true">
               <img
@@ -354,10 +388,10 @@ export function PromoSection({
                 <Check />
               </span>
               <div>
-                <h3>{oneDay ? 'When you renew' : 'Locked in'}</h3>
+                <h3>{whenYouRenewHeading(locale)}</h3>
                 <p>
                   {oneDay
-                    ? `${blackFridayRenewalCopy('en', plusPrice.saleLabel, maxPrice.saleLabel)} If you cancel, it ends with the membership.`
+                    ? `${blackFridayRenewalCopy(locale, plusPrice.saleLabel, maxPrice.saleLabel)} If you cancel, it ends with the membership.`
                     : `Join by Dec 31 and your price (${promo.max.saleLabel} for Max, ${promo.plus.saleLabel} for Plus) stays the same for as long as you’re a member. It doesn’t go up at renewal. If you cancel, the sale price ends with the membership.`}
                 </p>
               </div>
@@ -465,13 +499,14 @@ export function PromoStickyCta({
   return (
     <PromoStickyReveal phase={promo.phase}>
       <div className="promo-sticky-copy">
-        <strong>{promo.saleName}</strong>
+        <strong>{promoSaleLabel(door.locale, blackFriday != null)}</strong>
         <span>
-          Max {promo.max.saleLabel}, Plus {promo.plus.saleLabel}. Join by Dec&nbsp;31
+          Max {promoPriceLabel(door.locale, promo.max.saleLabel)}, Plus{' '}
+          {promoPriceLabel(door.locale, promo.plus.saleLabel)}. {promoJoinBy(door.locale)}
         </span>
       </div>
       <TextDoor className="promo-sticky-btn" placement="promo_sticky" {...door}>
-        Text Hale
+        {promoTextHale(door.locale)}
       </TextDoor>
     </PromoStickyReveal>
   );

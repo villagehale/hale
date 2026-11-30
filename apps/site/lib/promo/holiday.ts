@@ -50,7 +50,7 @@ export interface PromoTierPrice {
   name: 'Plus' | 'Max';
   /** Regular annual price, shown struck through. */
   regular: number;
-  /** Sale annual price, locked in for families who join by Dec 31. */
+  /** Sale annual price for families who join by Dec 31. */
   sale: number;
   /** "$329/yr" */
   regularLabel: string;
