@@ -130,6 +130,7 @@ type DropReason =
   | 'plan_kept'
   | 'flag_off'
   | 'merged'
+  | 'replaced'
   | 'send_retries_exhausted'
   | 'send_unconfirmed';
 
@@ -550,6 +551,10 @@ async function heldAtSend(
         eq(schema.billingNotices.lane, row.lane),
         eq(schema.billingNotices.status, 'open'),
         ne(schema.billingNotices.id, row.id),
+        // Two payers' losses owe each other a text, and one adult's is never the other's.
+        row.lane === 'other_parent'
+          ? eq(schema.billingNotices.parentUserId, row.parentUserId)
+          : undefined,
       ),
     )
     .limit(1);
@@ -851,7 +856,9 @@ async function waitOpen(
  * Back to `open`, so the row can absorb a later event. An event that arrived during the
  * attempt opened a row of its own: this one's facts merge into it and this one drops as
  * `merged`, so a refund and a cancel still end up as one text. A row that may have landed
- * goes back to `unconfirmed` instead, and merges nothing.
+ * goes back to `unconfirmed` instead, and merges nothing. The other parent's row merges only
+ * into their own: when the open one is another adult's, this adult is the payer now, with a
+ * text of their own, and the row ends as `replaced`.
  */
 async function returnToOpen(
   database: Database,
@@ -904,6 +911,15 @@ async function returnToOpen(
         .update(schema.billingNotices)
         .set({ status: 'open', nextTryAt: next.nextTryAt, attempts: next.attempts, updatedAt: now })
         .where(eq(schema.billingNotices.id, row.id));
+      return;
+    }
+    if (row.lane === 'other_parent' && other.parentUserId !== current.parentUserId) {
+      await writeNoticeDrop(tx, row, current, {
+        reason: 'replaced',
+        attempts: next.attempts,
+        now,
+        boundPayerOnly: true,
+      });
       return;
     }
     await tx

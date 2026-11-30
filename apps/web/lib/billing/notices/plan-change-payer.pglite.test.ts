@@ -745,10 +745,59 @@ describe('two adults, the subscription bound to one', () => {
       (await rowsIn('other_parent')).map((row) => [row.parentUserId, row.status, row.dropReason]),
     ).toEqual(
       expect.arrayContaining([
-        [other, 'dropped', 'recipient_gone'],
+        [other, 'dropped', 'replaced'],
         [replacement, 'sent', null],
       ]),
     );
+  });
+
+  it('two payers, one loss each, and the first one’s text to the other fails: each is told their own', async () => {
+    await paid(other, 'sub_2', B_PAID_AT);
+    await ended('sub_1', 'family', 'plus');
+    await tick();
+    const [theirs] = await rowsIn('other_parent');
+    expect(theirs).toMatchObject({ parentUserId: other, status: 'open' });
+    await tick({
+      answers: [
+        async () => {
+          await ended('sub_2', 'plus', 'free');
+          await tick();
+          return { status: 'failed', reason: 'unwritten' };
+        },
+      ],
+    });
+    expect(await noticeRow(theirs?.id as string)).toMatchObject({
+      status: 'dropped',
+      dropReason: 'replaced',
+      parentUserId: other,
+      facts: { lostPlan: 'Max' },
+    });
+    clock.now = later(clock.now, 10);
+    await drain();
+    expect(linq.map((sent) => sent.to)).toEqual([payer, other, payer]);
+    expect(composed.at(-1)).toMatchObject({ previousPlan: 'Plus', plan: 'Free' });
+  });
+
+  it('two payers, one loss each, and the second comes while the first’s other parent is written to: theirs still leaves', async () => {
+    await paid(other, 'sub_2', B_PAID_AT);
+    await ended('sub_1', 'family', 'plus');
+    await tick();
+    const [theirs] = await rowsIn('other_parent');
+    await tick({
+      atDispatch: async () => {
+        if (linq.length !== 1) return;
+        await db.database.insert(schema.billingNotices).values({
+          familyId,
+          lane: 'other_parent',
+          parentUserId: payer,
+          facts: { eventIds: [], lostPlan: 'Plus' },
+          lastEventAt: clock.now,
+          nextTryAt: later(clock.now, 30),
+        });
+      },
+    });
+    expect(linq.map((sent) => sent.to)).toEqual([payer, other]);
+    expect((await noticeRow(theirs?.id as string)).status).toBe('sent');
   });
 });
 
@@ -862,6 +911,73 @@ describe('a subscription nobody is bound to', () => {
     composed = [];
     clock.now = later(clock.now, 10);
     await unresolved(notice.id);
+  });
+
+  it('a row the old rule resolved, dropped under this one before it is read: names nobody, keeps no amount', async () => {
+    await checkoutStarted(payer, A_PAID_AT);
+    const notice = await refunded('sub_unbound');
+    await tick({ env: ARMED, answers: [{ status: 'failed', reason: 'unwritten' }] });
+    expect(await noticeRow(notice.id)).toMatchObject({ status: 'open', parentUserId: payer });
+    await scheduleErasure();
+    clock.now = later(clock.now, 10);
+    await tick();
+    const row = await noticeRow(notice.id);
+    expect(row).toMatchObject({
+      status: 'dropped',
+      dropReason: 'erasure_scheduled',
+      parentUserId: null,
+    });
+    expect(row.facts.refunds?.[0]).not.toHaveProperty('refundedMinor');
+    expect((await audits('billing_notice_dropped')).map(({ audience }) => audience)).toEqual([
+      null,
+    ]);
+  });
+
+  it('a payer this rule resolved is kept through the same drop', async () => {
+    await paid(payer, 'sub_1', A_PAID_AT);
+    const notice = await refunded();
+    await tick({ answers: [{ status: 'failed', reason: 'unwritten' }] });
+    expect(await noticeRow(notice.id)).toMatchObject({ status: 'open', parentUserId: payer });
+    await scheduleErasure();
+    clock.now = later(clock.now, 10);
+    await tick();
+    const row = await noticeRow(notice.id);
+    expect(row).toMatchObject({ dropReason: 'erasure_scheduled', parentUserId: payer });
+    expect(row.facts.refunds?.[0]).toMatchObject({ refundedMinor: 15900 });
+  });
+
+  it('a text the old rule sent, settled under this one after a crash: owes the other parent nothing', async () => {
+    await checkoutStarted(payer, A_PAID_AT);
+    const notice = await ended('sub_unbound');
+    await tick({ env: ARMED });
+    expect(linq.map((sent) => sent.to)).toEqual([payer]);
+    await db.database
+      .update(schema.billingNotices)
+      .set({ status: 'sending', channelMessageId: null, nextTryAt: clock.now })
+      .where(eq(schema.billingNotices.id, notice.id));
+    clock.now = later(clock.now, 1);
+    await drain();
+    expect((await noticeRow(notice.id)).status).toBe('sent');
+    expect(await rowsIn('other_parent')).toEqual([]);
+    expect(linq.map((sent) => sent.to)).toEqual([payer]);
+  });
+
+  it('a text the old rule could not send, dropped under this one: owes the other parent nothing', async () => {
+    await checkoutStarted(payer, A_PAID_AT);
+    const notice = await ended('sub_unbound');
+    await tick({ env: ARMED, answers: [{ status: 'failed', reason: 'unwritten' }] });
+    await db.database
+      .update(schema.billingNotices)
+      .set({ status: 'sending', attempts: 3, nextTryAt: clock.now })
+      .where(eq(schema.billingNotices.id, notice.id));
+    clock.now = later(clock.now, 10);
+    await drain();
+    expect(await noticeRow(notice.id)).toMatchObject({
+      status: 'dropped',
+      dropReason: 'send_retries_exhausted',
+      parentUserId: null,
+    });
+    expect(await rowsIn('other_parent')).toEqual([]);
   });
 });
 
@@ -1185,6 +1301,21 @@ describe('a /pricing purchase bound by code', () => {
     await ended('sub_direct');
     await drain();
     expect(linq.map((sent) => sent.to)).toEqual([other, payer]);
+  });
+
+  it('the rule before this one resolved the other adult, and the drop is under this one: nobody is named', async () => {
+    await checkoutStarted(payer, A_PAID_AT);
+    await boundByCode(other, 'sub_direct');
+    const notice = await refunded('sub_direct');
+    await tick({ env: ARMED, answers: [{ status: 'failed', reason: 'unwritten' }] });
+    expect(await noticeRow(notice.id)).toMatchObject({ status: 'open', parentUserId: payer });
+    await scheduleErasure();
+    clock.now = later(clock.now, 10);
+    await tick();
+    expect(await noticeRow(notice.id)).toMatchObject({
+      dropReason: 'erasure_scheduled',
+      parentUserId: null,
+    });
   });
 
   it('a refund of it that keeps the plan reaches them alone', async () => {

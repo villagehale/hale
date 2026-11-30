@@ -3,6 +3,7 @@ import { and, eq, inArray, ne } from 'drizzle-orm';
 import { PARENT_ROLES } from '~/lib/channel/role-scope';
 import { billingPlanName, losesPlan, planBeforeChange } from './facts';
 import { mergeNoticeFacts } from './merge';
+import { boundPlanChangePayer } from './payer';
 import { type NoticeTx, writeNoticeAudit, writeNoticeDrop } from './store';
 
 /** The payer had their text, or only their own thread or settings kept it from them. */
@@ -32,6 +33,8 @@ export async function oweOtherParent(
   now: Date,
 ): Promise<void> {
   if (notice.lane !== 'plan_change') return;
+  // The rule before this one wrote payers nothing binds, and a crash can leave one to settle.
+  if ((await boundPlanChangePayer(tx, notice)) !== payerUserId) return;
   const [family] = await tx
     .select({ planTier: schema.families.planTier })
     .from(schema.families)
@@ -90,7 +93,7 @@ export async function oweOtherParent(
   }
   if (open) {
     await writeNoticeDrop(tx, open, open, {
-      reason: 'recipient_gone',
+      reason: 'replaced',
       attempts: open.attempts,
       now,
       boundPayerOnly: true,

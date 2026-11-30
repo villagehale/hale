@@ -154,7 +154,7 @@ async function subscriptionPayer(
 }
 
 /** The one adult every subscription in this notice is bound to. */
-async function boundPlanChangePayer(
+export async function boundPlanChangePayer(
   database: PayerDb,
   notice: Pick<BillingNotice, 'familyId' | 'facts'>,
 ): Promise<string | null> {
