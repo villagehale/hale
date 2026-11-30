@@ -452,7 +452,7 @@ describe('share card copy', () => {
       paintShareCard('pricing', query({ locale: 'en', offer: true, currency: 'USD' })).headline,
     ).toBe('Holiday Sale: Max for $99/yr.');
     expect(paintShareCard('pricing', query({ locale: 'en', offer: false })).headline).toBe(
-      'Hale knows your family and signs them up with your ok.',
+      'Hale gets to know your family and keeps track, season to season.',
     );
     expect(paintShareCard('pricing', query({ locale: 'fr', offer: true })).headline).toBe(
       'Soldes des Fêtes : Max à 99 $/an.',

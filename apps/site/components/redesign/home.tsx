@@ -329,7 +329,7 @@ export function RedesignHome({
       <HaleHead />
       <div className="im-thread">
        <OneStamp today={t("Today")} time={t("9:41 AM")} />
-       <div className="im-run" data-motion-step="0.6"><TypingBubble /><div className="im-b in tail">{t("From Maya's school email: the winter concert moved to Thursday at 6. I’ll tell you the new time. Tonight.")}</div></div>
+       <div className="im-run" data-motion-step="0.6"><TypingBubble /><div className="im-b in tail">{t("From Maya's school email: the winter concert moved to Thursday at 6. I’ll remind you that day. Tonight.")}</div></div>
       </div>
      </div>
      <div className="im-event" data-motion-step="1.4"><div className="hs-rem-date"><span className="hs-rem-cal"><i>{t("Thu")}</i><b>6</b></span><div><div className="hs-rem-t">{t("The winter concert")}</div><div className="hs-wm">{t("Thursday · 6:00 p.m.")}</div></div></div></div>
@@ -398,7 +398,7 @@ export function RedesignHome({
     <div className="hs-tier-head"><span className="hs-tier-name">{t("Text")}</span><span className="hs-tier-num">01</span></div>
     <h3>{yearlyOnly ? "$0" : t("$0/mo")}</h3>
     <p className="hs-tier-meta">{t("No card needed at all")}</p>
-    <p className="hs-tier-body">{t("Unlimited chat, on your own or in a group, with a quiet hourly cap. Hale finds what's on near you, and signs them up with your ok.")}</p>
+    <p className="hs-tier-body">{t("Unlimited chat, on your own or in a group, with an hourly cap. Hale finds what's on near you.")}</p>
     <ul className="hs-checks"><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Unlimited chat")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Live find")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Finds what fits")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Group chats and your co-parent")}</span></li></ul>
     <div className="hs-tier-cta"><TextDoor className="hs-btn-primary" placement="home_pricing" locale={locale} smsNumber={smsNumber} prefill={prefill} mode={mode} source={source}>{t("Text Hale")}</TextDoor></div>
    </li>
@@ -412,7 +412,7 @@ export function RedesignHome({
     <h3>{t(plusMonthlyLabel(currency))}</h3>
     <p className="hs-tier-meta">{t(orAnnualLabel(currency))}</p>
     </>)}
-    <p className="hs-tier-body">{t("Hale knows your family and signs them up with your ok.")}</p>
+    <p className="hs-tier-body">{t("Hale gets to know your family and keeps track, season to season.")}</p>
     <ul className="hs-checks"><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Knows your family")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Keeps them, season to season")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Signs them up.")}</span></li></ul>
     <div className="hs-tier-cta">{blackFriday?.plus ? <FoundingCheckoutLink className="hs-btn-primary" placement="home_pricing" phase="black_friday" currency={blackFriday.currency} plan="plus" query={blackFriday.checkoutQuery}>{blackFridayPlanButton(locale, 'plus', blackFriday.plus.saleLabel)}</FoundingCheckoutLink> : list || yearlyOnly ? <TextDoor className="hs-btn-primary" placement="home_pricing" locale={locale} smsNumber={smsNumber} prefill={prefill} mode={mode} source={source}>{t("Text Hale")}</TextDoor> : <button type="button" className="hs-btn-soon" disabled>{t("Coming soon")}</button>}</div>
    </li>
@@ -441,7 +441,7 @@ export function RedesignHome({
    <FaqItem id="is-it-free" question={list || yearlyOnly ? t("What does Plus cost?") : t("What's the cost?")}>{blackFriday ? renewal : yearlyOnly ? t(paidPlansYearlyAnswer(currency)) : list ? t(plusPriceStartSentence(currency)) : t(PAID_PLANS_LINE)}</FaqItem>
    </>)}
    <FaqItem id="do-i-need-an-app" question={t("Do I need an app?")}>{t("No. Hale works in iMessage and regular texts. Add it to a group chat, or text it on its own.")}</FaqItem>
-   <FaqItem id="what-about-our-privacy" question={t("What about our privacy?")}><Phrase locale={locale} sentence="We don’t sell your family’s data. A paid checkout can send Meta a hashed email, a hashed phone, the IP address, the browser type, and Meta click cookies, to measure ads. Nothing from your inbox or personal calendar shows up in a group chat. Tell Hale to stop texting, in any words, and it stops right away. Our privacy policy has the details." phrase="privacy policy" href={localeHref(locale, "/privacy")} /></FaqItem>
+   <FaqItem id="what-about-our-privacy" question={t("What about our privacy?")}><Phrase locale={locale} sentence="We don’t sell your family’s data. When you buy a plan, Meta gets a hashed email and phone, your IP, browser type and its click cookies, only to measure our ads. Nothing from your inbox or personal calendar shows up in a group chat. Tell Hale to stop texting, in any words, and it stops right away. Our privacy policy has the details." phrase="privacy policy" href={localeHref(locale, "/privacy")} /></FaqItem>
    <a className="hs-more hs-mobile-only" href={localeHref(locale, "/faq")}><span>{t("All questions")}</span><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg></a>
   </div>
  </div>

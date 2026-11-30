@@ -112,10 +112,11 @@ describe('PostHog replay + exception config', () => {
 });
 
 /**
- * The privacy policy's PostHog disclosure must match this app's init (VIL-814).
- * Autocapture is the sign-in door only. The public line says session replay is
- * off, with no env var name and no retention period. Typed values stay masked.
- * Page views use history_change. Identity is an opaque id.
+ * The privacy policy's PostHog disclosure must match what this app records (VIL-814).
+ * Click tracking is the sign-in door only. Replay is on for those pages when
+ * measurement is allowed. The public page names no env var and no retention
+ * period. Typed values stay masked. Page views use history_change. Identity is
+ * an opaque id.
  *
  * The policy lives on the marketing site (D20 — the app's /privacy is a 308 to it),
  * but the config it describes lives HERE, so the guard stays beside the config
@@ -133,14 +134,17 @@ describe('privacy page PostHog disclosure', () => {
     expect(source).not.toContain('does not record session replays');
   });
 
-  it('names the sign-in autocapture pages and the replay switch', () => {
+  it('names the sign-in click-tracking pages and says replay is on', () => {
     const joined = POSTHOG_AUTOCAPTURE_URL_ALLOWLIST.map((re) => re.source).join('\n');
     expect(joined).toContain('sign-in');
     expect(joined).toContain('sign-up');
     expect(joined).toContain('demo\\/sign-in');
     expect(source).toContain('sign-in, sign-up, and the demo sign-in page only');
-    expect(source).toContain('Session replay is off.');
-    expect(source).not.toContain('NEXT_PUBLIC_POSTHOG_REPLAY_ENABLED');
+    expect(source).toContain(
+      'We record anonymous session replays on a few pages (our home, privacy and terms pages, and the app’s sign-in, sign-up and demo pages), only when measurement is allowed, and anything you type is masked.',
+    );
+    expect(source).not.toContain('Session replay is off');
+    expect(source).not.toContain('NEXT_PUBLIC_POSTHOG');
     expect(source).not.toContain('kept for 30');
     expect(source).toContain('without a full reload');
     expect(POSTHOG_INIT_CONFIG.capture_pageview).toBe('history_change');

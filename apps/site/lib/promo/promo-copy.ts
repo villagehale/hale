@@ -206,7 +206,7 @@ export function promoFinePrint(locale: Locale, cyberMonday: boolean): string {
 }
 
 export function promoTextStart(locale: Locale): string {
-  if (locale === 'fr') return 'Texte Hale pour commencer';
+  if (locale === 'fr') return 'Écris à Hale pour commencer';
   if (locale === 'zh') return '给 Hale 发消息，开始';
   return 'Text Hale to start';
 }

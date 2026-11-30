@@ -24,6 +24,7 @@ const HOME_IDS = [
 const PRICING_IDS = [
   'when-do-plus-and-max-open',
   'whats-the-difference-between-plus-and-max',
+  'how-many-texts-an-hour',
 ] as const;
 
 const FAQ_SECTION_IDS = ['main', 'start', 'groups', 'does', 'cost', 'privacy', 'ask'] as const;

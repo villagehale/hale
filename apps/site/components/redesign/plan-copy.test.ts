@@ -133,7 +133,7 @@ describe('VIL-802 plan and FAQ copy', () => {
     expect(often?.answer).toBe(HOW_OFTEN);
     const start = FAQ.find((item) => item.id === 'how-do-i-start');
     expect(start?.answer).toContain(
-      'A sign-in code can go to a number you type on the site, and a party guest who asked for a reminder can get a text.',
+      'The only texts you’ll get without texting first: a sign-in code you asked for on our site, or a party reminder you signed up for as a guest.',
     );
     expect(start?.answer).not.toContain('never texts');
 
