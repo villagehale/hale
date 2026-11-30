@@ -512,6 +512,39 @@ describe('a household line queued under live cadence', () => {
     expect(oneToOne(transport)).toEqual([COPARENT_PHONE]);
   });
 
+  it('keeps a line 1:1 when the child it names has turned 13 since it was queued', async () => {
+    const household = await seedHousehold();
+    const wire = householdWire([PRIMARY_PHONE, COPARENT_PHONE]);
+    const ABOUT_MAYA = 'FAKE line: Maya has gymnastics at three';
+    const line = (dedupeKey: string, what: string) =>
+      queueLine(household, {
+        parentUserId: household.primaryUserId,
+        dedupeKey,
+        contentClass: 'event_logistics',
+        what,
+      });
+    await line('notice:maya', ABOUT_MAYA);
+    await db.database
+      .update(schema.children)
+      .set({ dateOfBirth: '2013-01-15' })
+      .where(eq(schema.children.familyId, household.familyId));
+
+    const alone = reviewDeps(wire);
+    await runProactiveReview(db.database, alone.deps, DAY);
+    expect(wire.groupTexts).toEqual([]);
+    expect(oneToOne(alone.transport)).toEqual([PRIMARY_PHONE]);
+    expect(alone.transport.sent[0]?.body).toContain(ABOUT_MAYA);
+
+    // Beside a line that names no teen, only that one is said to the group.
+    await line('notice:maya:2', `${ABOUT_MAYA} too`);
+    await line('notice:other', 'FAKE line: the pool is closed on Friday');
+    const mixed = reviewDeps(wire);
+    await runProactiveReview(db.database, mixed.deps, new Date(DAY.getTime() + 2 * 60 * 60 * 1000));
+    expect(wire.groupTexts).toEqual(['FAKE line: the pool is closed on Friday']);
+    expect(oneToOne(mixed.transport)).toEqual([PRIMARY_PHONE]);
+    expect(mixed.transport.sent[0]?.body).toContain('Maya');
+  });
+
   it('keeps an old row with no class 1:1, and the same line with its class goes to the group', async () => {
     const household = await seedHousehold();
     const wire = householdWire([PRIMARY_PHONE, COPARENT_PHONE]);

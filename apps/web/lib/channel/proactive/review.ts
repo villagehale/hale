@@ -37,8 +37,10 @@ import {
   type FamilyOutboundTarget,
   deliverFamilyOutbound,
   familyOutboundTarget,
+  familyTeenNames,
   householdCopies,
 } from '~/lib/channel/linq/family-outbound';
+import { namesTeen } from '~/lib/channel/linq/kid-event';
 import type { ListChatHandles } from '~/lib/channel/linq/roster';
 import { listLinqParticipantHandles } from '~/lib/channel/linq/transport';
 import { onCheckbackClock } from '~/lib/channel/next-day-checkback/clock';
@@ -1733,8 +1735,8 @@ const MEMBER_NOT_TEXTABLE: readonly ProactiveHoldReason[] = ['not_enrolled', 'no
  * VIL-776 · where each chosen line goes. A line goes to the claimed group only when the
  * group-audience rule admits the class its sweep stored, asked against the chat as it is
  * now, and everyone in it may be texted; every other line, a line with no class among
- * them, takes the family's target with no class, which is 1:1. Lines the group may hear
- * share its one bubble.
+ * them, takes the family's target with no class, which is 1:1, and so does a line that
+ * names a child who is 13 or older now. Lines the group may hear share its one bubble.
  */
 async function classRoutes(
   database: Database,
@@ -1745,9 +1747,14 @@ async function classRoutes(
   const { familyId, chosen, now } = input;
   const listChatHandles: ListChatHandles = (read) =>
     listLinqParticipantHandles({ ...read, fetch: deps.fetch });
+  // The class is the one the sweep stored, hours ago. A child can have turned 13 since.
+  const teens = await familyTeenNames(database, familyId, now);
+  const classed = chosen.filter(
+    (item) => item.contentClass !== null && !namesTeen(item.what, teens),
+  );
   let group: Extract<FamilyOutboundTarget, { channel: 'group' }> | null = null;
   const admitted = new Set<ContentClass>();
-  for (const contentClass of new Set(chosen.map((item) => item.contentClass))) {
+  for (const contentClass of new Set(classed.map((item) => item.contentClass))) {
     if (contentClass === null) continue;
     const target = await deps.outboundTarget(database, familyId, { contentClass, listChatHandles });
     if (target.channel !== 'group') continue;
@@ -1757,7 +1764,7 @@ async function classRoutes(
   const routes: Array<{ target: FamilyOutboundTarget; items: QueuedItem[] }> = [];
   let toParents = [...chosen];
   if (group !== null) {
-    const heard = chosen.filter((item) => item.contentClass && admitted.has(item.contentClass));
+    const heard = classed.filter((item) => item.contentClass && admitted.has(item.contentClass));
     const members = await groupCopyMembers(database, deps, familyId, group.chatId, heard);
     const verdict = await gateCopy(gate, familyId, { members, items: heard }, now);
     if ('refused' in verdict && MEMBER_NOT_TEXTABLE.includes(verdict.refused.reason)) {
