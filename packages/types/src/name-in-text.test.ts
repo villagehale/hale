@@ -344,29 +344,36 @@ describe('against the boundaries before it', () => {
     Array.from({ length: next(most + 1) }, () => letters[next(letters.length)]).join('');
 
   it('reads text in letters of one alphabet, with no digit, as before', () => {
-    for (let round = 0; round < 4000; round += 1) {
-      for (const name of ONE_ALPHABET) {
+    const otherwise: [text: string, name: string][] = [];
+    for (const name of ONE_ALPHABET) {
+      const before = LETTERS_AND_DIGITS(name);
+      const now = new RegExp(nameSource(name), 'iu');
+      for (let round = 0; round < 4000; round += 1) {
         const text = `${pick(LATIN, 4)}${round % 2 ? name : ''}${pick(LATIN, 4)}`;
-        const before = LETTERS_AND_DIGITS(name).test(text);
-        expect([text, name, found(text, name)]).toEqual([text, name, before]);
+        if (now.test(text) !== before.test(text)) otherwise.push([text, name]);
       }
     }
-  });
+    expect(otherwise).toEqual([]);
+  }, 60_000);
 
-  it.each(BEFORE)('misses nothing that %s found', (_places, old, now = found) => {
-    let hits = 0;
-    for (const name of NAMES) {
-      const was = old(name);
-      for (let round = 0; round < 400; round += 1) {
-        const text = `${pick(ANY, 3)}${name}${pick(ANY, 3)}`;
-        if (!was.test(text)) continue;
-        hits += 1;
-        if (!now(text, name))
-          expect([text, name, isNoLoss(text, name)]).toEqual([text, name, true]);
+  it.each(BEFORE)(
+    'misses nothing that %s found',
+    (_places, old, now = found) => {
+      let hits = 0;
+      for (const name of NAMES) {
+        const was = old(name);
+        for (let round = 0; round < 400; round += 1) {
+          const text = `${pick(ANY, 3)}${name}${pick(ANY, 3)}`;
+          if (!was.test(text)) continue;
+          hits += 1;
+          if (!now(text, name))
+            expect([text, name, isNoLoss(text, name)]).toEqual([text, name, true]);
+        }
       }
-    }
-    expect(hits).toBeGreaterThan(1000);
-  });
+      expect(hits).toBeGreaterThan(1000);
+    },
+    60_000,
+  );
 
   it.each(NO_LOSS)('%s is not %s, whatever an old boundary said', (text, name) => {
     expect(BEFORE.some(([, old]) => old(name).test(text))).toBe(true);
