@@ -239,23 +239,12 @@ jobs:
 
       # The signup sandbox drives local mock forms through Playwright. The
       # package is already a web devDependency; the browser binary is not.
-      - name: Cache Playwright browsers
+      # Shard 1/8 is the only saver. The other seven restore the same key.
+      - name: Playwright Chromium
         if: ${{ matrix.web_shard != '' }}
-        uses: actions/cache@v4
+        uses: ./.github/actions/playwright-chromium
         with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-ms-playwright-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-ms-playwright-
-
-      - name: Install Playwright chromium
-        if: ${{ matrix.web_shard != '' }}
-        run: |
-          # Browser binaries come from the cache (or a download). --with-deps
-          # goes through apt; hosted-runner mirrors flake with exit 100.
-          pnpm --filter @hale/web exec playwright install chromium
-          sudo sed -i 's|http://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' /etc/apt/apt-mirrors.txt || true
-          pnpm --filter @hale/web exec playwright install --with-deps chromium || echo 'playwright --with-deps skipped (apt flake)'
+          save: ${{ matrix.web_shard == '1/8' && 'true' || 'false' }}
 
       # Named 'Test' on purpose: scripts/ci/classify.mjs reruns a pglite timeout flake only from a step named Test.
       - name: Test

@@ -21,6 +21,7 @@ on:
       - 'packages/**'
       - 'pnpm-lock.yaml'
       - '.github/workflows/web-smoke.yml'
+      - '.github/actions/playwright-chromium/**'
   pull_request:
     branches: [main, production]
     paths:
@@ -29,6 +30,7 @@ on:
       - 'packages/**'
       - 'pnpm-lock.yaml'
       - '.github/workflows/web-smoke.yml'
+      - '.github/actions/playwright-chromium/**'
 
 concurrency:
   # Same rule as ci.yml: cancel a superseded pull-request run, and let main finish.
@@ -87,21 +89,12 @@ jobs:
           echo "AUTH_SECRET=${AUTH_SECRET}" >> "$GITHUB_ENV"
           echo "APP_ENCRYPTION_KEY=${APP_ENCRYPTION_KEY}" >> "$GITHUB_ENV"
 
-      - name: Cache Playwright browsers
-        uses: actions/cache@v4
+      # Same Chromium cache as ci.yml. This job does not save, so it cannot
+      # race the shard that owns the save.
+      - name: Playwright Chromium
+        uses: ./.github/actions/playwright-chromium
         with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-ms-playwright-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-ms-playwright-
-
-      - name: Install Playwright chromium
-        run: |
-          # Browser binaries come from the cache (or a download). --with-deps
-          # goes through apt; hosted-runner mirrors flake with exit 100.
-          pnpm --filter @hale/web exec playwright install chromium
-          sudo sed -i 's|http://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' /etc/apt/apt-mirrors.txt || true
-          pnpm --filter @hale/web exec playwright install --with-deps chromium || echo 'playwright --with-deps skipped (apt flake)'
+          save: 'false'
 
       # pnpm topo-order package scripts, NOT `pnpm build` (turbo): a workspace
       # turbo build also builds apps/site, which this smoke does not need.
