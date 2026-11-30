@@ -387,9 +387,13 @@ export const OPS_PAGE_VOCABULARY = {
   erasure_billing_not_ended: {
     reason: ['no_key', 'stripe_refused', 'stripe_unavailable', 'truncated'],
   },
+  /** VIL-820 · people whose household was erased and whose account is still not closed after
+   * STRANDED_WAIT_PAGE_MS (rights/stranded-people.ts). `count` is how many. */
+  erased_person_waiting: {},
   retention_step_failed: {
     step: [
       'deletion_sweep',
+      'orphan_sweep',
       'check_in_notes',
       'message_retention',
       'record_retention',
@@ -431,6 +435,10 @@ const OPS_PAGE_PER_REF = [
   'approved_action_dead',
 ] as const;
 type OpsPagePerRefSite = (typeof OPS_PAGE_PER_REF)[number];
+
+/** Sites paged once per day rather than once per hour: an hourly cron finds the same people
+ * waiting every time. */
+const OPS_PAGE_DAILY: readonly OpsPageSite[] = ['erased_person_waiting'];
 
 /** A page's facts, from its site's vocabulary: never a body, phone or name. `ref` is the
  * id of the one row ops resolves the page from; anything but a row id travels as
@@ -841,6 +849,13 @@ function parseCrisisIdentifier(
 function providerIncidentWindow(now: Date): Date {
   const windowMs = PROVIDER_INCIDENT_WINDOW_HOURS * 3_600_000;
   return new Date(Math.floor(now.getTime() / windowMs) * windowMs);
+}
+
+/** The window in which a second page of the same claim is `already_paged`. */
+function opsPageWindowStart(page: OpsPage, now: Date): Date {
+  return OPS_PAGE_DAILY.includes(page.site)
+    ? new Date(Math.floor(now.getTime() / DAY_MS) * DAY_MS)
+    : hourWindowStart(now);
 }
 
 function hourWindowStart(now: Date): Date {

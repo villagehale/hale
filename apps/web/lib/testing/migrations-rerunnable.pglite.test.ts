@@ -593,3 +593,59 @@ describe('opt_out_held_messages kind', () => {
     expect(rows.rows).toEqual([{ kind: 'message' }]);
   });
 });
+
+/** VIL-820 · the people an erasure stranded, found by suffix so it survives renumbering. */
+describe('stranded_people', () => {
+  const FILE = migrationFiles().find((f) => f.endsWith('_stranded_people.sql'));
+  const files = migrationFiles();
+  const before = files[files.indexOf(FILE as string) - 1];
+  let db: TestDb;
+
+  // Booted in a hook, never inside it(): a replay through `before` runs past 5s on CI.
+  beforeAll(async () => {
+    db = await createTestDb(before);
+  });
+
+  afterAll(async () => {
+    await db.close();
+  });
+
+  it('applies twice over a standing row, with row-level security on and nothing else stored', async () => {
+    expect(FILE).toMatch(/^\d{4}_stranded_people\.sql$/);
+    const absent = await db.client.query<{ reg: string | null }>(
+      "SELECT to_regclass('public.stranded_people')::text AS reg",
+    );
+    expect(absent.rows).toEqual([{ reg: null }]);
+
+    await db.applyMigration(FILE as string);
+    const { parentUserId } = await seedFamily(db.database, 'Standing Family');
+    await db.exec(
+      `INSERT INTO stranded_people (user_id, phone_hash, let_go_at, created_at) VALUES ('${parentUserId}', 'hash-standing', now(), now())`,
+    );
+    await expect(db.applyMigration(FILE as string)).resolves.toBeUndefined();
+
+    const table = await db.client.query<{ relrowsecurity: boolean }>(
+      "SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass('public.stranded_people')",
+    );
+    expect(table.rows).toEqual([{ relrowsecurity: true }]);
+    const columns = await db.client.query<{ column_name: string; is_nullable: string }>(
+      "SELECT column_name, is_nullable FROM information_schema.columns WHERE table_name = 'stranded_people' ORDER BY column_name",
+    );
+    expect(columns.rows).toEqual([
+      { column_name: 'created_at', is_nullable: 'NO' },
+      { column_name: 'let_go_at', is_nullable: 'NO' },
+      { column_name: 'phone_hash', is_nullable: 'NO' },
+      { column_name: 'user_id', is_nullable: 'NO' },
+    ]);
+    const rows = await db.client.query<{ phone_hash: string }>(
+      'SELECT phone_hash FROM stranded_people',
+    );
+    expect(rows.rows).toEqual([{ phone_hash: 'hash-standing' }]);
+    // One row per person and number.
+    await expect(
+      db.exec(
+        `INSERT INTO stranded_people (user_id, phone_hash, let_go_at, created_at) VALUES ('${parentUserId}', 'hash-standing', now(), now())`,
+      ),
+    ).rejects.toThrow(/stranded_people_pkey/);
+  });
+});

@@ -59,6 +59,9 @@ export const runtime = 'nodejs';
  * that step's counts as `{ failed: true, page }`, and the steps after it still run. The
  * route then answers 500, so the hour reads as failed while every other promise was kept.
  *
+ * THE ORPHAN SWEEP'S OWN ERRORS ARE PER PERSON (rights/orphan-users.ts): one never stops
+ * the next, and any of them pages (`orphan_sweep`) and fails the hour here.
+ *
  * Cron-secret gated like every cron route: a request without the matching
  * `Authorization: Bearer <CRON_SECRET>` gets 401 and does NOTHING — no DB read,
  * no delete. The erased + purged-object counts are logged so the erasure (rows AND
@@ -78,11 +81,15 @@ async function runStep<T>(step: Step, run: () => Promise<T>): Promise<T | StepFa
       { step, err: err instanceof Error ? err.name : 'unknown' },
       'cron/delete-sweep: a step threw; the steps after it still run',
     );
-    const page = await pageOps(db(), { site: 'retention_step_failed', facts: { step } }).catch(
-      (): OpsPagerOutcome => 'page_failed',
-    );
-    return { failed: true, page };
+    return pageStep(step);
   }
+}
+
+async function pageStep(step: Step): Promise<StepFailed> {
+  const page = await pageOps(db(), { site: 'retention_step_failed', facts: { step } }).catch(
+    (): OpsPagerOutcome => 'page_failed',
+  );
+  return { failed: true, page };
 }
 
 function failed<T>(result: T | StepFailed): result is StepFailed {
@@ -92,6 +99,9 @@ function failed<T>(result: T | StepFailed): result is StepFailed {
 export const GET = cronRoute('delete-sweep', async () => {
   const now = new Date();
   const sweep = await runStep('deletion_sweep', () => runDeletionSweep(db()));
+  // One person's error does not throw out of the sweep, so the hour is failed here instead.
+  const orphanSweep =
+    !failed(sweep) && sweep.orphans.failed > 0 ? await pageStep('orphan_sweep') : null;
   const checkInNotesPurged = await runStep('check_in_notes', () => purgeExpiredCheckInNotes(db()));
   const messageRetention = await runStep('message_retention', () => sweepMessageRetention(db()));
   const recordRetention = await runStep('record_retention', () => sweepRecordRetention(db()));
@@ -108,6 +118,7 @@ export const GET = cronRoute('delete-sweep', async () => {
   );
   const anyFailed = [
     sweep,
+    orphanSweep,
     checkInNotesPurged,
     messageRetention,
     recordRetention,
@@ -211,6 +222,7 @@ export const GET = cronRoute('delete-sweep', async () => {
             google,
           }
         : { deletionSweep: sweep }),
+      ...(orphanSweep ? { orphanSweep } : {}),
       checkInNotesPurged,
       messageRetention,
       recordRetention,

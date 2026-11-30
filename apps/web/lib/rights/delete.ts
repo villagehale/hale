@@ -34,6 +34,7 @@ import {
   releaseErasedCrisisMarks,
 } from '../monitoring/failure-page.js';
 import { type OrphanSweepSummary, runOrphanUserSweep } from './orphan-users.js';
+import { recordStrandedPeople } from './stranded-people.js';
 
 export {
   MESSAGE_RETENTION_BATCH,
@@ -503,24 +504,8 @@ export async function runDeletionSweep(
     }
     familyIds.push(familyId);
   }
-  // READ BEFORE THE DELETES, because the delete is what destroys it. `parent_channels`
-  // cascades from `families`, and that row is the orphan sweep's whole evidence that a
-  // person ever held a channel — so a parent erased below is invisible to a sweep that
-  // runs afterwards, and their name, address and sign-in identity survive the erasure
-  // they asked for. These rows are that evidence, carried across the cascade by hand.
-  const stranded =
-    familyIds.length === 0
-      ? []
-      : await database
-          .select({
-            userId: schema.parentChannels.userId,
-            phoneHash: schema.parentChannels.phoneE164Hash,
-          })
-          .from(schema.parentChannels)
-          .where(inArray(schema.parentChannels.familyId, familyIds));
-
   // VIL-553 · held opt-out reads are keyed by the number and the text alone, out of the
-  // cascade's reach. Read before the delete, like `stranded`.
+  // cascade's reach. Read before the delete, because the delete destroys what names them.
   const erasedHolds = await erasedFamilyHolds(database, familyIds);
   // Their crisis claims and reply marks are keyed by the texts the cascade deletes, and by
   // the pre-signup texts only their intake transcripts name.
@@ -553,19 +538,19 @@ export async function runDeletionSweep(
     purgedObjects += await purgeFamilyStorage(database, familyId, removeObject);
     const unconfirmed = erasedPastWait.get(familyId);
     const billing = billed.get(familyId);
-    if (unconfirmed === undefined && billing === undefined) {
-      await database.delete(schema.families).where(eq(schema.families.id, familyId));
-      continue;
-    }
     // Each page's record commits with the DELETE: a throw later in this sweep cannot lose
     // it, and a DELETE that fails records nothing. A checkout row can be the only thing that
     // names a subscription, so it goes here too, after the purge a later sweep may retry.
+    // So are the people this strands: `parent_channels` cascades from `families`, and that
+    // row is the orphan sweep's whole evidence that a person ever held a channel, so a
+    // parent erased here would be invisible to every later run of it.
     const left = await database.transaction(async (rawTx) => {
       const tx = rawTx as unknown as Database;
       if (unconfirmed) await recordErasureGoogleUnconfirmed(tx, unconfirmed);
       const counts = billing
         ? await eraseBilledCheckouts(tx, familyId, billing)
         : { notEnded: 0, unbound: 0 };
+      await recordStrandedPeople(tx, familyId, now);
       await tx.delete(schema.families).where(eq(schema.families.id, familyId));
       return counts;
     });
@@ -582,7 +567,7 @@ export async function runDeletionSweep(
   // for the next run to retry. Sweeping first would strip a parent whose household is
   // still there. The cost is that these people's audit rows have nowhere to live — see
   // `sweptWithoutTrail`, which is counted and logged rather than quietly skipped.
-  const orphans = await runOrphanUserSweep(database, now, stranded);
+  const orphans = await runOrphanUserSweep(database, now);
   // The claims were recorded with each DELETE above; this pages them now. A page that does
   // not leave stays owed for the failure-page cron, and a pager that throws is named here
   // rather than skipping the cron's later retention sweeps.

@@ -148,6 +148,32 @@ describe('GET /api/cron/delete-sweep — counts only', () => {
     expect(JSON.stringify(body)).not.toContain('statement timeout');
   });
 
+  it('pages and fails the hour when one person of the orphan sweep failed, and the steps after it run', async () => {
+    runDeletionSweepMock.mockResolvedValue({
+      ...summaryWithGoogleRow(),
+      orphans: { ...emptyOrphanSweepSummary(), swept: 2, failed: 1 },
+    });
+    const { GET } = await import('./route');
+
+    const res = await GET(
+      new Request('http://localhost/api/cron/delete-sweep', {
+        headers: { authorization: `Bearer ${SECRET}` },
+      }),
+    );
+
+    expect(pageOpsMock.mock.calls.map((call) => call[1])).toEqual([
+      { site: 'retention_step_failed', facts: { step: 'orphan_sweep' } },
+    ]);
+    expect(res.status).toBe(500);
+    expect(await res.json()).toMatchObject({
+      ok: false,
+      erased: 1,
+      orphans: { swept: 2, failed: 1 },
+      orphanSweep: { failed: true, page: 'paged' },
+    });
+    expect(sweepExpiredProviderSessionsMock).toHaveBeenCalledTimes(1);
+  });
+
   it('pages nothing when every step runs', async () => {
     const { GET } = await import('./route');
 

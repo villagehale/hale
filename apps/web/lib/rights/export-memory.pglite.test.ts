@@ -162,10 +162,23 @@ const NOT_IN_EXPORT: Record<string, string> = {
   week_plans: 'unreviewed',
 };
 
-function familyTables(): string[] {
+/**
+ * Tables about a person that carry no `family_id`, so the scan above cannot see them: named
+ * here with the reason no export reads them.
+ */
+const PERSON_TABLES_NOT_IN_EXPORT: Record<string, string> = {
+  stranded_people:
+    'VIL-820 account id, blind index of a number and two times, written when a household is erased so that the erasure of its people completes. There is no household left to ask for a copy, and the rows go in the transaction that closes the person (or when they hold a seat again)',
+};
+
+function allTables() {
   return (Object.values(schema) as unknown[])
     .filter((value): value is PgTable => value instanceof PgTable)
-    .map((table) => getTableConfig(table))
+    .map((table) => getTableConfig(table));
+}
+
+function familyTables(): string[] {
+  return allTables()
     .filter((config) => config.columns.some((column) => column.name === 'family_id'))
     .map((config) => config.name)
     .sort();
@@ -661,6 +674,14 @@ describe('family memory in the right-to-access copy', () => {
     // group_list_items has no family_id, so the schema scan above cannot see it; the
     // export reads it through group_lists.
     expect(read.has('group_list_items')).toBe(true);
+    for (const table of Object.keys(PERSON_TABLES_NOT_IN_EXPORT)) {
+      expect(read.has(table), table).toBe(false);
+      const columns = allTables().find((config) => config.name === table)?.columns;
+      const names = columns?.map((column) => column.name);
+      expect(names, table).toContain('user_id');
+      // One with a family_id belongs to the ratchet above.
+      expect(names, table).not.toContain('family_id');
+    }
   });
 
   it('marks no table unreviewed that the freeze does not hold', () => {

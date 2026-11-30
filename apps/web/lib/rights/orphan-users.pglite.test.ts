@@ -58,7 +58,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
   await db.exec(
-    'truncate table families, users, sms_intake_sessions, pricing_checkout_payments, rate_limits, opt_out_held_messages, opt_out_read_holds cascade',
+    'truncate table families, users, sms_intake_sessions, pricing_checkout_payments, rate_limits, opt_out_held_messages, opt_out_read_holds, stranded_people cascade',
   );
 });
 
@@ -687,20 +687,39 @@ describe('who the orphan sweep never touches', () => {
     'rate_limits',
     'opt_out_held_messages',
     'opt_out_read_holds',
-    'phone_verifications',
-  ])('sweeps nobody while %s cannot be read', async (table) => {
-    const o = await orphan();
-    const other = await orphan();
-    await db.exec(`alter table ${table} rename to ${table}_away`);
-    try {
-      await expect(runOrphanUserSweep(db.database, NOW)).rejects.toThrow();
-    } finally {
-      await db.exec(`alter table ${table}_away rename to ${table}`);
-    }
-    expect(await identity(o.userId)).toMatchObject({ name: 'Sam' });
-    expect(await identity(other.userId)).toMatchObject({ name: 'Sam' });
-    expect(await runOrphanUserSweep(db.database, NOW)).toMatchObject({ swept: 2 });
-  });
+  ])(
+    'closes nobody while %s cannot be read, and says how many it could not read',
+    async (table) => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const o = await orphan();
+      const other = await orphan();
+      await db.exec(`alter table ${table} rename to ${table}_away`);
+      try {
+        expect(await runOrphanUserSweep(db.database, NOW)).toMatchObject({ swept: 0, failed: 2 });
+      } finally {
+        await db.exec(`alter table ${table}_away rename to ${table}`);
+      }
+      expect(error).toHaveBeenCalledTimes(2);
+      expect(await identity(o.userId)).toMatchObject({ name: 'Sam' });
+      expect(await identity(other.userId)).toMatchObject({ name: 'Sam' });
+      expect(await runOrphanUserSweep(db.database, NOW)).toMatchObject({ swept: 2, failed: 0 });
+    },
+  );
+
+  it.each(['phone_verifications', 'stranded_people'])(
+    'throws before anyone is read while %s, which names the people, cannot be read',
+    async (table) => {
+      const o = await orphan();
+      await db.exec(`alter table ${table} rename to ${table}_away`);
+      try {
+        await expect(runOrphanUserSweep(db.database, NOW)).rejects.toThrow();
+      } finally {
+        await db.exec(`alter table ${table}_away rename to ${table}`);
+      }
+      expect(await identity(o.userId)).toMatchObject({ name: 'Sam' });
+      expect(await runOrphanUserSweep(db.database, NOW)).toMatchObject({ swept: 1 });
+    },
+  );
 
   /** Runs `happens` after the selection, just before the first person's transaction. */
   function beforeFirstErasure(happens: () => Promise<unknown>) {
@@ -748,21 +767,6 @@ describe('who the orphan sweep never touches', () => {
   }
   const erase = async () => (await runDeletionSweep(db.database, NOW, async () => {})).orphans;
 
-  it('keeps an erased household’s parent who is onboarding, and says nothing will find them again', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const o = await erasedHousehold();
-    // Opened on their number after they let it go, so the household's erasure leaves it.
-    await db.database.update(schema.parentChannels).set({ revokedAt: LONG_AGO });
-    await seedSession({ phoneHash: o.hash, createdAt: ago(3_600_000) });
-
-    expect(await erase()).toMatchObject({ swept: 0, kept: { open_intake: 1 }, keptForGood: 1 });
-    expect(await identity(o.userId)).toMatchObject({ name: 'Sam' });
-    expect(error).toHaveBeenCalledWith(
-      { keptForGood: 1 },
-      'orphan sweep: accounts of an erased household kept, and no later sweep can find them',
-    );
-  });
-
   it('a recent text or a young channel does not outlive the erasure a household asked for', async () => {
     const o = await erasedHousehold();
     await db.database.update(schema.parentChannels).set({ createdAt: ago(1_000) });
@@ -772,7 +776,7 @@ describe('who the orphan sweep never touches', () => {
       windowStart: ago(3_600_000),
       count: 1,
     });
-    expect(await erase()).toMatchObject({ swept: 1, keptForGood: 0 });
+    expect(await erase()).toMatchObject({ swept: 1, strandedWaiting: 0 });
     expect(await identity(o.userId)).toMatchObject({ name: null });
   });
 
@@ -787,6 +791,6 @@ describe('who the orphan sweep never touches', () => {
       createdAt: LONG_AGO,
       revokedAt: YOUNG,
     });
-    expect(await erase()).toMatchObject({ swept: 0, kept: { too_new: 1 }, keptForGood: 0 });
+    expect(await erase()).toMatchObject({ swept: 0, kept: { too_new: 1 }, strandedWaiting: 1 });
   });
 });

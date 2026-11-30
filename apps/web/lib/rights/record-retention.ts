@@ -15,6 +15,9 @@ import { isUndefinedTable } from '~/lib/channel/linq/roster';
  * | `ack_promises` | 7 days after `claimed_at`, or after `due_at` if never claimed | DELETE the row | It holds a chat id and a message id only so one late note can be threaded. A row the flag stopped sweeping is never claimed, and is past saying a week on. A database without the table answers `not_migrated`. |
  * | `billing_notices`, any status | 7 days after `last_event_at` | BLANK the amounts and Stripe ids, keep the row | Past that no refund event can still be compared with them. A payment keeps the subscription it was for while its payer holds a seat, so a later cancel or refund finds them (billing/notices/retention.ts). |
  *
+ * `stranded_people` is not in this sweep: its rows go when their person is closed, and 90
+ * days after they were made while the account sweep's flag is off (stranded-people.ts).
+ *
  * What each clock leaves behind, decided:
  *
  * - A fact an inferencer derived from a removed episode: KEPT. A fact records no episode
