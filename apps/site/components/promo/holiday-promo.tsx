@@ -11,6 +11,7 @@ import {
 } from '~/lib/promo/black-friday';
 import { type HolidayPromo, PROMO_OFFER_ID, type PromoTierPrice } from '~/lib/promo/holiday';
 import {
+  heroCompactButton,
   holidayCardLede,
   holidayMaxCta,
   promoAfterDec31,
@@ -306,10 +307,22 @@ function PromoPhone({ locale }: { locale: Locale }) {
 }
 
 /** Max checkout and the text door. On /pricing, Max is the dark primary, Plus sits beside it, and the text door stays under them. */
+function PlanLabel({ full, compact }: { full: string; compact: string | null }) {
+  if (!compact) return full;
+  return (
+    <>
+      <b className="promo-label-full">{full}</b>
+      <b className="promo-label-short">{compact}</b>
+    </>
+  );
+}
+
 function SaleCtas({
   buyFirst,
   maxLabel,
   plusLabel,
+  maxCompact,
+  plusCompact,
   phase,
   currency,
   checkoutQuery,
@@ -318,6 +331,8 @@ function SaleCtas({
   buyFirst: boolean;
   maxLabel: string;
   plusLabel: string;
+  maxCompact: string | null;
+  plusCompact: string | null;
   phase: HolidayPromo['phase'];
   currency: HolidayPromo['currency'];
   checkoutQuery: string;
@@ -345,7 +360,7 @@ function SaleCtas({
         plan="max"
         query={checkoutQuery}
       >
-        {maxLabel}
+        <PlanLabel full={maxLabel} compact={maxCompact} />
         <Arrow />
       </FoundingCheckoutLink>
     </span>
@@ -360,7 +375,7 @@ function SaleCtas({
         plan="plus"
         query={checkoutQuery}
       >
-        {plusLabel}
+        <PlanLabel full={plusLabel} compact={plusCompact} />
       </FoundingCheckoutLink>
     </span>
   );
@@ -407,6 +422,8 @@ export function PromoSection({
           : holidayMaxCta(locale, maxPrice.saleLabel)
       }
       plusLabel={blackFridayPlanButton(locale, 'plus', plusPrice.saleLabel)}
+      maxCompact={buyFirst ? heroCompactButton(locale, 'max', maxPrice.saleLabel) : null}
+      plusCompact={buyFirst ? heroCompactButton(locale, 'plus', plusPrice.saleLabel) : null}
       phase={promo.phase}
       currency={promo.currency}
       checkoutQuery={checkoutQuery}

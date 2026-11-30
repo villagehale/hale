@@ -3,43 +3,50 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { openingCheckoutLabel, pricingBarGetMax } from '~/lib/promo/promo-copy';
-import { consentBannerOpen, pricingBuyBarVisible } from './pricing-buy-bar-frame';
+import { heroCompactButton, openingCheckoutLabel, pricingBarGetMax } from '~/lib/promo/promo-copy';
+import {
+  cardCheckoutOnScreen,
+  consentBannerOpen,
+  pricingBuyBarVisible,
+} from './pricing-buy-bar-frame';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const frameSource = readFileSync(join(here, 'pricing-buy-bar-frame.tsx'), 'utf8');
 const barSource = readFileSync(join(here, 'pricing-buy-bar.tsx'), 'utf8');
 
-const view = {
-  cardsTop: 900,
-  cardsBottom: 1600,
-  footerTop: 2400,
-  footerBottom: 2800,
-  viewportHeight: 700,
-  consentOpen: false,
-};
-
 describe('pricing buy bar', () => {
   it('stays hidden while the first-screen buttons are still on the page', () => {
-    expect(pricingBuyBarVisible({ ...view, heroBottom: 40 })).toBe(false);
-    expect(pricingBuyBarVisible({ ...view, heroBottom: 800 })).toBe(false);
+    expect(pricingBuyBarVisible({ heroBottom: 40, cardCheckoutInView: false })).toBe(false);
+    expect(pricingBuyBarVisible({ heroBottom: 800, cardCheckoutInView: false })).toBe(false);
   });
 
-  it('shows once those buttons have scrolled off, before the plan cards', () => {
-    expect(pricingBuyBarVisible({ ...view, heroBottom: -8 })).toBe(true);
+  it('shows once those buttons have scrolled off, even while the notice is open', () => {
+    expect(pricingBuyBarVisible({ heroBottom: -8, cardCheckoutInView: false })).toBe(true);
   });
 
-  it('hides while the cookie notice is open', () => {
-    expect(pricingBuyBarVisible({ ...view, heroBottom: -8, consentOpen: true })).toBe(false);
-  });
-
-  it('hides while the plan cards or the footer are in view', () => {
-    expect(pricingBuyBarVisible({ ...view, heroBottom: -8, cardsTop: 400, cardsBottom: 900 })).toBe(
-      false,
-    );
-    expect(
-      pricingBuyBarVisible({ ...view, heroBottom: -8, footerTop: 600, footerBottom: 900 }),
-    ).toBe(false);
+  it('hides only while a plan card checkout button is on screen', () => {
+    expect(pricingBuyBarVisible({ heroBottom: -8, cardCheckoutInView: true })).toBe(false);
+    document.body.innerHTML =
+      '<section class="hs-tiers"><a href="/api/checkout?tier=max">Max</a></section>';
+    const link = document.querySelector('a');
+    if (!link) throw new Error('missing card checkout');
+    const rect = (top: number): DOMRect =>
+      ({
+        top,
+        bottom: top + 44,
+        left: 0,
+        right: 80,
+        width: 80,
+        height: 44,
+        x: 0,
+        y: top,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    link.getBoundingClientRect = () => rect(400);
+    expect(cardCheckoutOnScreen(document, 700)).toBe(true);
+    link.getBoundingClientRect = () => rect(800);
+    expect(cardCheckoutOnScreen(document, 700)).toBe(false);
+    document.body.innerHTML = '';
   });
 
   it('reads the notice as open until a stored choice, and again when settings reopen it', () => {
@@ -62,6 +69,8 @@ describe('pricing buy bar bundle', () => {
     expect(barSource).not.toContain('use client');
     expect(barSource).toContain('FoundingCheckoutLink');
     expect(barSource).toContain('PricingBuyBarFrame');
+    expect(frameSource).toContain('.hs-tiers a[href*="/api/checkout"]');
+    expect(frameSource).toContain('--buybar-lift');
   });
 });
 
@@ -73,6 +82,12 @@ describe('checkout press copy', () => {
     expect(pricingBarGetMax('en')).toBe('Get Max');
     expect(pricingBarGetMax('fr')).toBe('Prends Max');
     expect(pricingBarGetMax('zh')).toBe('开通 Max');
+    expect(heroCompactButton('en', 'max', '$99/yr')).toBe('Get Max · $99');
+    expect(heroCompactButton('fr', 'max', '$99/yr')).toBe('Prends Max · 99 $');
+    expect(heroCompactButton('zh', 'max', '$99/yr')).toBe('开通 Max · $99');
+    expect(heroCompactButton('en', 'plus', '$59/yr')).toBe('Get Plus · $59');
+    expect(heroCompactButton('fr', 'plus', '$39/yr')).toBe('Prends Plus · 39 $');
+    expect(heroCompactButton('zh', 'plus', '$49/yr')).toBe('开通 Plus · $49');
     for (const locale of ['en', 'fr', 'zh'] as const) {
       expect(openingCheckoutLabel(locale)).not.toMatch(/CAD|USD|C\$|today/i);
       expect(pricingBarGetMax(locale)).not.toMatch(/CAD|USD|C\$|today/i);

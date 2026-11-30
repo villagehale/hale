@@ -1,27 +1,29 @@
 'use client';
 
-import { type ReactNode, useEffect, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
 
 /**
- * Phone buy bar for /pricing. It appears after the first-screen buttons have
- * scrolled off, and stays hidden while the cookie notice is open, while the
- * plan cards are on screen, and while the footer is on screen.
+ * Phone buy bar for /pricing. It appears once the first-screen buttons have
+ * scrolled off, and hides only while a plan card's own checkout button is on
+ * screen. The cookie notice does not hide it: the bar stacks above the notice.
  */
 export function pricingBuyBarVisible(input: {
   heroBottom: number;
-  cardsTop: number;
-  cardsBottom: number;
-  footerTop: number;
-  footerBottom: number;
-  viewportHeight: number;
-  consentOpen: boolean;
+  cardCheckoutInView: boolean;
 }): boolean {
-  if (input.consentOpen) return false;
   if (input.heroBottom > 0) return false;
-  const inView = (top: number, bottom: number) => top < input.viewportHeight && bottom > 0;
-  if (inView(input.cardsTop, input.cardsBottom)) return false;
-  if (inView(input.footerTop, input.footerBottom)) return false;
+  if (input.cardCheckoutInView) return false;
   return true;
+}
+
+/** True when any plan-card checkout control intersects the viewport. */
+export function cardCheckoutOnScreen(doc: Document, viewportHeight: number): boolean {
+  const buttons = doc.querySelectorAll('.hs-tiers a[href*="/api/checkout"]');
+  for (const button of buttons) {
+    const rect = button.getBoundingClientRect();
+    if (rect.top < viewportHeight && rect.bottom > 0) return true;
+  }
+  return false;
 }
 
 /** The notice is open when no choice is stored, or when Cookie settings reopens it. */
@@ -33,32 +35,32 @@ export function consentBannerOpen(doc: Document = document): boolean {
   return true;
 }
 
-function rectOf(selector: string): { top: number; bottom: number } | null {
-  const el = document.querySelector(selector);
-  if (!el) return null;
-  const rect = el.getBoundingClientRect();
-  return { top: rect.top, bottom: rect.bottom };
+function heroBottom(): number {
+  const el = document.querySelector('.promo-buy-first .promo-ctas');
+  if (!el) return 1;
+  return el.getBoundingClientRect().bottom;
+}
+
+function noticeLift(): number {
+  if (!consentBannerOpen()) return 0;
+  const banner = document.querySelector('.consent-banner');
+  if (!banner) return 0;
+  return banner.getBoundingClientRect().height;
 }
 
 /** The scrolling shell. Checkout links stay in the server parent, off this bundle. */
 export function PricingBuyBarFrame({ children }: { children: ReactNode }) {
   const [show, setShow] = useState(false);
+  const [lift, setLift] = useState(0);
   useEffect(() => {
     const update = () => {
-      const hero = rectOf('.promo-buy-first .promo-ctas');
-      const cards = rectOf('.hs-tiers');
-      const footer = rectOf('footer');
       setShow(
         pricingBuyBarVisible({
-          heroBottom: hero?.bottom ?? 1,
-          cardsTop: cards?.top ?? Number.POSITIVE_INFINITY,
-          cardsBottom: cards?.bottom ?? Number.POSITIVE_INFINITY,
-          footerTop: footer?.top ?? Number.POSITIVE_INFINITY,
-          footerBottom: footer?.bottom ?? Number.POSITIVE_INFINITY,
-          viewportHeight: window.innerHeight,
-          consentOpen: consentBannerOpen(),
+          heroBottom: heroBottom(),
+          cardCheckoutInView: cardCheckoutOnScreen(document, window.innerHeight),
         }),
       );
+      setLift(noticeLift());
     };
     window.addEventListener('scroll', update, { passive: true });
     window.addEventListener('resize', update);
@@ -82,8 +84,9 @@ export function PricingBuyBarFrame({ children }: { children: ReactNode }) {
       data-show={show ? 'true' : 'false'}
       inert={!show}
       aria-hidden={show ? undefined : true}
+      style={{ '--buybar-lift': `${lift}px` } as CSSProperties}
     >
-      <div className="pricing-buybar-in">{children}</div>
+      <div className="pricing-buybar-in site-glass">{children}</div>
     </div>
   );
 }

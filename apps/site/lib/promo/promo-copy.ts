@@ -138,6 +138,22 @@ export function holidayMaxCta(locale: Locale, saleLabel: string): string {
   return `Get Max at ${price}`;
 }
 
+/**
+ * Phone hero label under 400px. The amount is the live sale price (`$99/yr`),
+ * written the way that locale already writes a price.
+ */
+export function heroCompactButton(
+  locale: Locale,
+  plan: 'max' | 'plus',
+  saleLabel: string,
+): string {
+  const amount = saleLabel.match(/\$(\d+)/)?.[1] ?? '';
+  const name = plan === 'max' ? 'Max' : 'Plus';
+  if (locale === 'fr') return `Prends ${name} · ${amount} $`;
+  if (locale === 'zh') return `开通 ${name} · $${amount}`;
+  return `Get ${name} · $${amount}`;
+}
+
 /** The phone buy bar. The price is written beside the plan name, not in this label. */
 export function pricingBarGetMax(locale: Locale): string {
   if (locale === 'fr') return 'Prends Max';

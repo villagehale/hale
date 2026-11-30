@@ -49,7 +49,10 @@
     "reject": "Non merci",
     "turnOff": "Éteindre",
     "accept": "Accepter",
-    "region": "Témoins"
+    "region": "Témoins",
+    "shortText": "Rien ne charge sans ton oui.",
+    "shortNotice": "C’est allumé. Tu peux éteindre.",
+    "shortPrivacy": "Vie privée"
   },
   "ThemeSwitch": {
     "light": "Clair",

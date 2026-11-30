@@ -151,6 +151,9 @@ export default async function RootLayout({
           text={consent('text')}
           notice={consent('notice')}
           privacyLabel={footer('linkPrivacy')}
+          shortText={consent('shortText')}
+          shortNotice={consent('shortNotice')}
+          shortPrivacy={consent('shortPrivacy')}
           rejectLabel={consent('reject')}
           turnOffLabel={consent('turnOff')}
           acceptLabel={consent('accept')}

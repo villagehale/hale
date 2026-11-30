@@ -66,6 +66,8 @@ function previewCountry(search: string): string {
 
 /** A second press this soon is a double tap. The same window the checkout call uses. */
 const PRESS_GUARD_MS = 2_000;
+/** If Stripe never takes the page, the spinner must not stay up. */
+const OPEN_RESET_MS = 8_000;
 
 function pageLocale(): 'en' | 'fr' | 'zh' {
   if (typeof document === 'undefined') return 'en';
@@ -106,13 +108,25 @@ export function FoundingCheckoutButton({
   const consentedIds = useConsentedIds();
   const href = pricingCheckoutTarget(plan, query);
   const openedAt = useRef(0);
+  const resetTimer = useRef(0);
   const [opening, setOpening] = useState(false);
   useEffect(() => {
-    const reset = () => {
+    const onPageHide = () => {
       openedAt.current = 0;
     };
-    window.addEventListener('pagehide', reset);
-    return () => window.removeEventListener('pagehide', reset);
+    const onPageShow = (event: Event) => {
+      if (!('persisted' in event) || event.persisted !== true) return;
+      window.clearTimeout(resetTimer.current);
+      openedAt.current = 0;
+      setOpening(false);
+    };
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
+      window.clearTimeout(resetTimer.current);
+    };
   }, []);
   return (
     <a
@@ -131,6 +145,11 @@ export function FoundingCheckoutButton({
         }
         openedAt.current = now;
         setOpening(true);
+        window.clearTimeout(resetTimer.current);
+        resetTimer.current = window.setTimeout(() => {
+          openedAt.current = 0;
+          setOpening(false);
+        }, OPEN_RESET_MS);
         capture('promo_cta_click', {
           cta_placement: placement,
           promo_phase: phase,

@@ -164,6 +164,30 @@ describe('the sale button', () => {
     expect(chinese.textContent).toContain('正在打开付款…');
   });
 
+  it('clears the spinner when a restored page comes back, and after eight seconds', async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-30T18:00:00.000Z'));
+    const anchor = await mount('plus');
+    await tap(anchor);
+    expect(anchor.textContent).toContain('Opening checkout…');
+    const restored = new Event('pageshow');
+    Object.defineProperty(restored, 'persisted', { value: true });
+    await act(async () => {
+      window.dispatchEvent(restored);
+    });
+    expect(anchor.textContent).toBe('Get it');
+    expect(anchor.hasAttribute('data-opening')).toBe(false);
+
+    await tap(anchor);
+    expect(anchor.textContent).toContain('Opening checkout…');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(8_000);
+    });
+    expect(anchor.textContent).toBe('Get it');
+    expect(anchor.hasAttribute('aria-busy')).toBe(false);
+  });
+
   it('posts the same tap again when the visitor taps after a slow wait, and a new one after leaving', async () => {
     const anchor = await mount('plus');
     await tap(anchor);

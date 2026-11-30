@@ -101,8 +101,19 @@ html[data-consent] .consent-banner:not(.is-open) {
   white-space: nowrap;
 }
 
-.consent-inline {
+.consent-inline,
+.consent-short {
   display: none;
+}
+
+.consent-privacy {
+  font-family: inherit;
+  font-weight: 600;
+  color: var(--cb-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+  white-space: nowrap;
 }
 
 .consent-inline a {
@@ -244,7 +255,7 @@ html[data-consent] .consent-banner:not(.is-open) {
 }
 
 @media (max-width: 767.98px) {
-  /* One line, 56px, so a phone's first buy button stays clear of the notice. */
+  /* Up to two lines, about 68px, so the sentence is never cut off. */
   .consent-banner {
     display: flex;
     flex-direction: row;
@@ -255,9 +266,9 @@ html[data-consent] .consent-banner:not(.is-open) {
     width: auto;
     max-width: none;
     bottom: 0;
-    height: 56px;
-    max-height: 56px;
-    padding: 0 8px 0 12px;
+    height: auto;
+    max-height: 68px;
+    padding: 12px 10px;
     border-radius: 14px 14px 0 0;
     overflow: hidden;
     --cb-glass: linear-gradient(180deg, rgb(255 255 255 / 0.72) 0%, rgb(253 252 250 / 0.62) 100%);
@@ -267,27 +278,22 @@ html[data-consent] .consent-banner:not(.is-open) {
     flex: 1 1 auto;
     min-width: 0;
     margin: 0;
-    font-size: 12.5px;
-    line-height: 1.2;
+    font-size: 13px;
+    line-height: 1.25;
   }
 
-  .consent-full {
+  .consent-full,
+  .consent-inline {
     display: none;
   }
 
-  .consent-inline {
+  .consent-short {
     display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     font-family: var(--font-serif), "Source Serif 4", Georgia, serif;
     font-weight: 400;
-    font-size: 12.5px;
-    line-height: 1.2;
+    font-size: 13px;
+    line-height: 1.25;
     color: var(--cb-body);
-    text-decoration: underline;
-    text-underline-offset: 2px;
-    text-decoration-thickness: 1px;
   }
 
   .consent-actions {
@@ -303,13 +309,25 @@ html[data-consent] .consent-banner:not(.is-open) {
   .consent-actions button {
     flex: none;
     min-width: 0;
-    height: 36px;
+    height: 44px;
+    min-height: 44px;
     padding: 0 10px;
-    font-size: 13px;
+    font-size: 14px;
   }
 
   :root[data-theme="dark"] .consent-banner {
     --cb-glass: linear-gradient(180deg, rgb(23 41 74 / 0.7) 0%, rgb(12 26 54 / 0.74) 100%);
+  }
+}
+
+@media (max-width: 360px) {
+  .consent-short {
+    font-size: 12.5px;
+    line-height: 1.25;
+  }
+
+  .consent-actions button {
+    padding: 0 8px;
   }
 }
 
