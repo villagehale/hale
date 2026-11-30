@@ -42,6 +42,7 @@ import type { ChannelMessageReceivedJob } from '~/lib/channel/inbound-route';
 import type { LoopMessage } from '~/lib/channel/types';
 import { POLICY_VERSION } from '~/lib/consent';
 import { bindInboundQueue } from '~/lib/cron/singleton-fetch';
+import { startBoss } from '~/lib/pg-boss-start';
 import { queueSchema } from '~/lib/preview/family-scope';
 
 /**
@@ -975,8 +976,7 @@ export async function runDrainCron(options: DrainOptions = {}): Promise<DrainSum
   // Approved send_email actions leave from the approving parent's own Gmail.
   const sendEmail = createGmailEmailSender(db());
 
-  const boss = new PgBoss(drainBossConfig(connectionString));
-  await boss.start();
+  const boss = await startBoss(() => new PgBoss(drainBossConfig(connectionString)));
   try {
     return await drainHotQueues(
       {

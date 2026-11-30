@@ -1,4 +1,5 @@
 import PgBoss from 'pg-boss';
+import { startBoss } from '~/lib/pg-boss-start';
 import { queueSchema } from '~/lib/preview/family-scope';
 
 let cachedBoss: PgBoss | undefined;
@@ -27,7 +28,7 @@ export async function getQueue(): Promise<PgBoss> {
       throw new Error('DATABASE_URL is not set');
     }
     const attempt = (async () => {
-      const boss = new PgBoss({
+      const config = {
         connectionString: url,
         // Keep the web app's queue role lean — it only sends.
         schema: queueSchema(),
@@ -41,8 +42,8 @@ export async function getQueue(): Promise<PgBoss> {
         // the queue-maintenance cron owns `maintain()`; the producer never got the memo.
         supervise: false,
         schedule: false,
-      });
-      await boss.start();
+      };
+      const boss = await startBoss(() => new PgBoss(config));
       cachedBoss = boss;
       return boss;
     })();
