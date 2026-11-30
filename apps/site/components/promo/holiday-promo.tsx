@@ -11,7 +11,6 @@ import {
 } from '~/lib/promo/black-friday';
 import { type HolidayPromo, PROMO_OFFER_ID, type PromoTierPrice } from '~/lib/promo/holiday';
 import {
-  billedOnceAYear,
   holidayCardLede,
   holidayMaxCta,
   promoChips,
@@ -27,7 +26,6 @@ import {
   promoTextStart,
   whatHaleDoesBody,
   whatHaleDoesHeading,
-  whenYouRenewHeading,
 } from '~/lib/promo/promo-copy';
 import { ONE_LINER, REFUND_EMAIL } from '~/lib/site/narrative';
 import { BlackFridaySticky } from './black-friday-sticky';
@@ -382,15 +380,6 @@ export function PromoSection({
             <PromoPhone locale={door.locale} />
           </div>
           <ol className="promo-points">
-            <li>
-              <span className="promo-pt-ic" aria-hidden="true">
-                <Check />
-              </span>
-              <div>
-                <h3>{whenYouRenewHeading(locale)}</h3>
-                <p>{billedOnceAYear(locale)}</p>
-              </div>
-            </li>
             <li>
               <span className="promo-pt-ic" aria-hidden="true">
                 <Check />

@@ -176,7 +176,8 @@ for (const { phase, currency } of CASES) {
       it('promises refunds anytime and the lifetime lock, with no trial wording', () => {
         expect(body).toMatch(/Refund anytime/);
         expect(body).toContain(FOUNDING_REFUND_LINE);
-        expect(body).toContain('When you renew');
+        expect(body).toContain('What Hale does');
+        expect(body).not.toContain('When you renew');
         expect(body).not.toMatch(/locked in|lock in/i);
         expect(body).not.toMatch(/try it for a month|try a month|\btrial\b|first month/i);
         expect(body.toLowerCase()).not.toContain('fr' + 'ee' + ' trial');
@@ -230,6 +231,9 @@ describe('promo sale label by phase and locale', () => {
       expect(html, locale).toContain('data-promo-phase="black_friday"');
       expect(html, locale).not.toContain('data-promo-phase="holiday"');
       expect(body, locale).not.toMatch(/Holiday|holiday sale|节日特惠|Soldes des Fêtes/);
+      expect(body, locale).not.toContain('When you renew');
+      expect(body, locale).not.toContain('Quand tu renouvelles');
+      expect(body, locale).not.toContain('续订时');
       expect(body, locale).not.toContain('This price stays when you renew.');
       expect(body, locale).not.toContain('Ce prix reste quand tu renouvelles.');
       expect(body, locale).not.toContain('续订时这个价格不变。');
@@ -292,6 +296,9 @@ describe('promo sale label by phase and locale', () => {
       if (locale !== 'en') expect(card, locale).not.toContain('Billed once a year.');
       expect(card, locale).not.toContain('From Dec 1');
       expect(card, locale).not.toMatch(/stays the same|go up at renewal|as long as you/i);
+      expect(card, locale).not.toContain('When you renew');
+      expect(card, locale).not.toContain('Quand tu renouvelles');
+      expect(card, locale).not.toContain('续订时');
       expect(card, locale).not.toContain('This price stays when you renew.');
       expect(card, locale).not.toContain('Ce prix reste quand tu renouvelles.');
       expect(card, locale).not.toContain('续订时这个价格不变。');

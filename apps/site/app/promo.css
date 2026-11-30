@@ -1170,6 +1170,14 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 28px;
   }
+  .promo-sec.promo-notes .promo-points:has(> li:nth-child(2):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .promo-sec.promo-notes .promo-points:has(> li:nth-child(2):last-child) > li {
+    justify-self: start;
+    width: 100%;
+    margin-left: calc(50% + 14px);
+  }
   .promo-sec.promo-notes .promo-phone-bezel {
     display: flex;
     flex-direction: column;
