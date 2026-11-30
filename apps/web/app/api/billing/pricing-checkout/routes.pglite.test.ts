@@ -232,7 +232,7 @@ describe('the session id alone', () => {
   it('tells no phone when the send to a number it named throws', async () => {
     const { session } = paidSession();
     await post(open, { sessionId: session.id });
-    vi.stubEnv('APP_ENCRYPTION_KEY', '');
+    vi.spyOn(test.database, 'transaction').mockRejectedValue(new Error('database down'));
     const { json } = await post(code, { sessionId: session.id, phone: session.phone });
     expect(json).toMatchObject({ status: 'send_failed', phone: null });
     expect(sent).toEqual([]);
