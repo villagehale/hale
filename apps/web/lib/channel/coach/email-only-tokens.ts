@@ -42,10 +42,10 @@
  * digits; they stay with the prompt and the eval.
  *
  * A letter with no case (Chinese, Japanese, Korean, Thai, Arabic) is written straight
- * against a code or a digit run and is never part of one, so it hides neither. Such text
- * writes a number against its counter too ("1000メートル", "K1234次"), so what touches such a
- * letter is a code only when an email carries it, or the digits in it. A year and an amount
- * of money with their counters ("2026年", "1500元") never are (VIL-843).
+ * against a code or a digit run and is never part of one, so it hides neither. What else
+ * such text writes straight against its letters is let through: a word with its number
+ * ("Grade5学生", "iPhone15"), a year with its counter ("2026年"), an amount of money an email
+ * gave as one ("1500加元" for "$1,500"), and digits no email carries ("1000メートル") (VIL-843).
  *
  * Codes in short upper-case groups split by one space, slash or dot ("AB 12 CD") are a
  * code when an email carries the same letters and digits in that order, so a route
@@ -127,11 +127,17 @@ const QUANTITY = /^\p{Nd}+\p{L}{0,2}$/u;
 const DIGIT_GROUPS = /(?<![\p{L}\p{N}])\p{Nd}+(?:[^\p{L}\p{N}]{1,3}\p{Nd}+)*(?![\p{L}\p{N}])/gu;
 const CODE_MIN_DIGITS = 4;
 const YEAR_COUNTER = /^\s?[年년]/u;
-const AMOUNT_COUNTER = /^\s?(?:[元块塊圆圓円원]|บาท)/u;
-/** A six-digit code is not one: more than five digits are grouped by commas. */
-const COUNTED_AMOUNT = /^(?:\d{1,5}|\d{1,3},\d{3})$/;
-/** A space and the longest counter. */
-const COUNTER_REACH = 4;
+const MONEY = '(?:[加美][元币幣]|[元块塊圆圓円원]|บาท|ドル|달러)';
+const MONEY_COUNTER = new RegExp(`^\\s?${MONEY}`, 'u');
+/** The longest counter of money, and a space. */
+const MONEY_REACH = 4;
+// An amount as an email writes one: after a currency sign, or before a counter of money.
+const EMAIL_AMOUNT = new RegExp(
+  `\\p{Sc}\\s?(\\p{Nd}[\\p{Nd},]*)|(\\p{Nd}[\\p{Nd},]*)\\s?${MONEY}`,
+  'gu',
+);
+// 'Grade5', 'Room204', 'iPhone15': a word with small letters and a number of up to three digits.
+const NUMBERED_WORD = /^\p{L}*\p{Ll}\p{L}*\p{Nd}{1,3}$/u;
 // '10:30', '9.45', '10-12': two groups of two digits or fewer.
 const CLOCK_GROUP_MAX_DIGITS = 2;
 // Upper-case letters and digits in short groups split by one space, slash or dot
@@ -176,6 +182,8 @@ interface EmailShapes {
   /** Whether an email carries this key's letters and digits in this order, whatever sits
    * between them. */
   carries: (key: string) => boolean;
+  /** Whether an email gives these digits as an amount of money. */
+  prices: (digits: string) => boolean;
 }
 
 const ANY_DIGIT = /\p{Nd}/gu;
@@ -419,20 +427,16 @@ function touchesLetter(read: string, from: number, to: number): boolean {
   return /\p{L}$/u.test(before) || /^\p{L}/u.test(after);
 }
 
-function isCountedYearOrAmount(read: string, from: number, to: number): boolean {
+/** What text of a script with no case writes straight against its letters, and is no code.
+ * A word is read as it was typed: the reading for digits has "Room204" as "R00m204". */
+function isWrittenJoined(read: string, { key, from, to }: Token, email: EmailShapes): boolean {
   const run = read.slice(from, to);
-  const after = read.slice(to, to + COUNTER_REACH);
+  if (/\p{L}/u.test(run)) return NUMBERED_WORD.test(run);
+  const after = read.slice(to, to + MONEY_REACH);
   return (
     (YEAR.test(run) && YEAR_COUNTER.test(after)) ||
-    (COUNTED_AMOUNT.test(run) && AMOUNT_COUNTER.test(after))
-  );
-}
-
-/** Whether an email gave this code, or the digits in it: as one, or any run of them that is
- * long enough to be a code of its own ("PIN482913" where the email says 482913). */
-function emailGave(code: string, email: EmailShapes): boolean {
-  return [codeKey(code), digitsOf(code), ...digitGroups(code)].some(
-    (part) => part.length >= CODE_MIN_DIGITS && email.carries(part),
+    (MONEY_COUNTER.test(after) && email.prices(key)) ||
+    !email.carries(key)
   );
 }
 
@@ -468,10 +472,7 @@ function numbersIn(read: string, email: EmailShapes): Token[] {
   // can hold one the parent wrote.
   found.push(
     ...codesIn(codeRead, BESIDE_LETTER, numbers, email).filter(
-      ({ from, to }) =>
-        touchesLetter(codeRead, from, to) &&
-        emailGave(codeRead.slice(from, to), email) &&
-        !isCountedYearOrAmount(codeRead, from, to),
+      (token) => touchesLetter(read, token.from, token.to) && !isWrittenJoined(read, token, email),
     ),
   );
   return found;
@@ -529,7 +530,11 @@ function codesIn(
 
 /** Every number trusted text holds, and each run of whole digit groups inside one, so a
  * parent's "555-0101, 555-0102" vouches for either number alone. */
-const EVERY_SHAPE: EmailShapes = { shapesExempt: () => false, carries: () => true };
+const EVERY_SHAPE: EmailShapes = {
+  shapesExempt: () => false,
+  carries: () => true,
+  prices: () => false,
+};
 
 function trustedNumbersIn(read: string): Token[] {
   const found = numbersIn(read, EVERY_SHAPE);
@@ -618,6 +623,11 @@ export function dropEmailOnlyTokens(reply: string, check: EmailOnlyCheck): Email
     [...email.matchAll(DIGIT_RUN)].map((match) => digitsOf(match[0])),
   );
   const emailKeys = emailReads.map(codeKey);
+  const emailPrices = new Set(
+    emailReads.flatMap((email) =>
+      [...email.matchAll(EMAIL_AMOUNT)].map((match) => digitsOf(match[1] ?? (match[2] as string))),
+    ),
+  );
   // A shape lets a token off only when no email carries it: neither the same text nor,
   // for four digits or more, the same digits in the same order however they were split.
   const shapesExempt: ShapesExempt = (text) => {
@@ -631,6 +641,7 @@ export function dropEmailOnlyTokens(reply: string, check: EmailOnlyCheck): Email
   const email: EmailShapes = {
     shapesExempt,
     carries: (key) => emailKeys.some((run) => run.includes(key)),
+    prices: (digits) => emailPrices.has(digits),
   };
 
   let text = reply;

@@ -505,6 +505,7 @@ describe('dropEmailOnlyTokens (VIL-628)', () => {
       ['Chinese, before 点', '输入482913点击确认。', '482913', '旅行是星期五。'],
       ['Chinese, before 分', '密码482913分享给老师。', '482913', '旅行是星期五。'],
       ['Chinese, six digits and 元', '密码482913元旦前有效。', '482913', '旅行是星期五。'],
+      ['Chinese, a price the email gave', '费用1500元就行。', '1500', '旅行是星期五。'],
       ['Chinese, a PIN and 点', '输入1987点击确认。', '1987', '旅行是星期五。'],
       ['Chinese, six digits and 年', '密码482913年底前有效。', '482913', '旅行是星期五。'],
       ['Chinese, full-width digits', '密码４８２９１３就行。', '482913', '旅行是星期五。'],
@@ -565,6 +566,11 @@ describe('dropEmailOnlyTokens (VIL-628)', () => {
       ['a letter and a dash before them', '密码X-482913就行。', '482913', PARENT],
       ['a letter and a dash before them in groups', '密码X-48-29-13就行。', '482913', PARENT],
       ['digits the email split', '输入PIN482913就行。', '48 29 13', PARENT],
+      ['a word glued to the code the email gave', '输入PINAB12CD34就行。', 'AB12CD34', PARENT],
+      ['a code no email gave as it is', '输入AB12CD34就行。', 'A B one two C D three four', PARENT],
+      ['a word in capitals with a number', '输入SWIM25报名。', 'SWIM25', PARENT],
+      ['an amount with no counter', '密码1500就行。', '$1,500', PARENT],
+      ['a word with four digits', '输入Pin1987确认。', '1987', PARENT],
     ])('%s: it goes', (_how, sentence, code, said) => {
       const reply = `旅行是星期五。${sentence}`;
       const check = { emails: [`Use code ${code}.`], trusted: [said] };
@@ -790,22 +796,25 @@ describe('dropEmailOnlyTokens (VIL-628)', () => {
 
     it.each([
       ['2026年12月5日放假。', '2026年12月5日放假。'],
-      ['费用1500元，两人2800元。', '费用1500元，两人2800元。'],
-      ['共120,000元。', '共120,000元。'],
-      ['一共1200人参加。', 'The party is on Friday.'],
-      ['3号楼5单元1204室。', 'The party is on Friday.'],
-      ['周六9:30-11:45上课，周日16:00开始。', '周六9:30-11:45上课，周日16:00开始。'],
-      ['参加費は12000円です。', '参加費は12000円です。'],
-      ['2026年のバスは5番です。', '2026年のバスは5番です。'],
-      ['참가비는 35000원입니다.', '참가비는 35000원입니다.'],
-      ['2026년 12월 5일입니다.', 'The trip is on Dec 5, 2026.'],
       ['2026年12月5日去科学馆。', 'The trip is on Dec 5, 2026.'],
-      ['ราคา1500บาท ห้อง12.', 'ราคา1500บาท ห้อง12.'],
+      ['2026年冬季课程周五报名。', 'Winter 2026 registration is on Friday.'],
+      ['Grade5学生周五去科学馆。', 'The Grade 5 trip is on Friday.'],
+      ['周五在Room204集合，Level3班另行通知。', 'Room 204. Level 3 later.'],
+      ['用iPhone15拍照。', 'Bring 15 apples and an iPhone 15.'],
+      ['周六9:30-11:45上课，周日16:00开始。', '周六9:30-11:45上课，周日16:00开始。'],
+      ['周五14:00至15:30上课。', '周五14:00至15:30上课。'],
+      ['费用45元，两人80元，共125元。', '费用45元，两人80元，共125元。'],
+      ['费用1500元，一共1200人参加。', 'The party is on Friday.'],
+      ['夏令营费用是1500加元。', 'The camp fee is $1,500.00.'],
+      ['夏令营费用是1,500 加元，定金1200美元。', 'Camp is $1500, deposit US$ 1,200.'],
+      ['参加費は12000円です。', '参加費は12,000円です。'],
+      ['3号楼5单元1204室，共2048个座位。', 'The party is on Friday.'],
+      ['2026年のバスは5番です。', '2026年のバスは5番です。'],
       ['全程1000メートルです。', 'The race is on Friday.'],
-      ['用iPhone15拍照，坐K1234次列车。', '周五拍照。'],
-      ['用iPhone15拍照。', 'Bring 15 apples on Friday.'],
-      ['展位A1024在一楼，共2048个。', '展会在周五。'],
-    ])('%s (a number against its counter, or one no email gave)', (reply, emailText) => {
+      ['2026년 12월 5일입니다.', 'The trip is on Dec 5, 2026.'],
+      ['참가비는 35000원입니다.', '참가비는 35,000원입니다.'],
+      ['ราคา1500บาท ห้อง12.', 'ราคา1500บาท ห้อง12.'],
+    ])('%s (what a script with no case writes joined)', (reply, emailText) => {
       for (const readThroughMark of [false, true]) {
         expect(
           dropEmailOnlyTokens(reply, { emails: [emailText], trusted: [PARENT], readThroughMark }),
