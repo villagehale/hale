@@ -946,6 +946,98 @@ describe('a stalled reader (VIL-400)', () => {
     expect(questions.map((q) => q.kind)).toEqual(['plan_offer']);
   });
 
+  it('a question whose read stalled is open again on the next turn', async () => {
+    let stalled = true;
+    const offer = { id: 'offer-1', summary: 'an offer', subject: 'it', askedAt: T0 };
+    const reader = createOpenQuestionReader(
+      sources({
+        planOffer: async () => null,
+        emailAlertOffers: () => (stalled ? new Promise(() => null) : Promise.resolve([offer])),
+      }),
+      { timeoutMs: 30 },
+    );
+
+    expect(await reader.open({} as never, input)).toEqual([]);
+    stalled = false;
+    const [question] = await reader.open({} as never, input);
+
+    expect(question).toMatchObject({ id: 'offer-1', kind: 'email_alert_add', askedAt: T0 });
+  });
+
+  describe('with the pool', () => {
+    /** Every reader waits its turn at a gate the test opens, so what runs at once is seen. */
+    function gated(overrides: Partial<OpenQuestionSources> = {}) {
+      const running = new Set<string>();
+      const started: string[] = [];
+      let most = 0;
+      let open: () => void = () => {};
+      const gate = new Promise<void>((resolve) => {
+        open = resolve;
+      });
+      const base = sources();
+      const all = Object.fromEntries(
+        Object.keys(base).map((name) => [
+          name,
+          async () => {
+            started.push(name);
+            running.add(name);
+            most = Math.max(most, running.size);
+            await gate;
+            running.delete(name);
+            return name === 'pendingApprovals' || name === 'emailAlertOffers' ? [] : null;
+          },
+        ]),
+      ) as unknown as OpenQuestionSources;
+      return { all: { ...all, ...overrides }, started, open: () => open(), most: () => most };
+    }
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
+
+    it('reads every question on at most six connections', async () => {
+      const readers = gated();
+      const reading = createOpenQuestionReader(readers.all, { timeoutMs: 2_000 }).open(
+        {} as never,
+        input,
+      );
+      await settle();
+      expect(readers.started).toHaveLength(6);
+
+      readers.open();
+      expect(await reading).toEqual([]);
+      expect(readers.started.sort()).toEqual(Object.keys(sources()).sort());
+      expect(readers.most()).toBe(6);
+    });
+
+    it('a stalled reader holds one of them, and the rest read every other question', async () => {
+      const readers = gated({ introOptInOpen: () => new Promise(() => null) });
+      readers.open();
+      const timedOut: string[] = [];
+      const reading = createOpenQuestionReader(readers.all, {
+        timeoutMs: 400,
+        onReaderTimeout: ({ reader }) => {
+          timedOut.push(reader);
+        },
+      }).open({} as never, input);
+      await settle();
+      expect(readers.started).toHaveLength(Object.keys(sources()).length - 1);
+
+      await reading;
+      expect(timedOut).toEqual(['introOptIn']);
+    });
+
+    it('a reader that fails still fails the turn, after the others have settled', async () => {
+      const readers = gated({
+        weekdayCare: async () => {
+          throw new Error('db down');
+        },
+      });
+      readers.open();
+      await expect(
+        createOpenQuestionReader(readers.all, { timeoutMs: 2_000 }).open({} as never, input),
+      ).rejects.toThrow('db down');
+      expect(readers.started).toHaveLength(Object.keys(sources()).length - 1);
+    });
+  });
+
   it('still throws when a reader fails', async () => {
     const reader = createOpenQuestionReader(
       sources({
