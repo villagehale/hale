@@ -681,9 +681,14 @@ describe('stop and start', () => {
     });
     expect((await rows())[0]).toMatchObject({ state: 'stopped', stateSaidAt: at(1) });
 
-    await say(door, NONE, 'hello?', 'msg-3');
-    expect(door.counted.at(-1)).toEqual(['ignored', 'opted_out']);
+    const crisis: OptOutReading = { intent: 'crisis_mental', confirmation: '', language: 'en' };
+    for (const reading of [NONE, crisis]) {
+      await say(door, reading, 'hello?', `after-stop-${reading.intent}`);
+      expect(door.counted.at(-1)).toEqual(['ignored', 'opted_out']);
+    }
     expect(door.linq.sent).toHaveLength(2);
+    expect(door.voiceInputs).toHaveLength(2);
+    expect(door.asked).toHaveLength(1);
 
     await say(door, start, 'ok you can text me', 'msg-4');
     expect(door.voiceInputs.at(-1)).toEqual({
@@ -744,7 +749,7 @@ describe('stop and start', () => {
   });
 
   it('owes one confirmation to the text that stopped the row, on every delivery of it', async () => {
-    const said = (providerId: string | null, seconds: number) =>
+    const said = (providerId: string, seconds: number) =>
       stopHandle(db.database, {
         handleHash: HASH(),
         providerId,
@@ -757,8 +762,6 @@ describe('stop and start', () => {
     await reopenHandle(db.database, { handleHash: HASH(), saidAt: at(3), now: START });
     expect(await said('stop-1', 1)).toMatchObject({ state: 'pending', owed: false });
     expect(await said('stop-3', 4)).toMatchObject({ state: 'stopped', owed: true });
-    await reopenHandle(db.database, { handleHash: HASH(), saidAt: at(5), now: START });
-    expect(await said(null, 6)).toMatchObject({ state: 'stopped', owed: false });
   });
 
   it('a stop over the limit is recorded and finished with no word written, then or later', async () => {

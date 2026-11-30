@@ -215,7 +215,7 @@ async function stop(
   const { database, inbound, handleHash, now } = turn;
   const link = await stopHandle(database, {
     handleHash,
-    providerId: allowed ? inbound.providerId : null,
+    providerId: inbound.providerId,
     saidAt: inbound.sentAt ?? inbound.receivedAt,
     now,
   });

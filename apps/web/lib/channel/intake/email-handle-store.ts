@@ -49,13 +49,13 @@ export interface HandleStop {
 }
 
 /** A stop, unless a start sent after it has been heard. The text that takes the row from
- * not stopped to stopped owes the one confirmation (none with a null `providerId`). */
+ * not stopped to stopped owes the one confirmation. */
 export async function stopHandle(
   database: Database,
-  input: { handleHash: string; providerId: string | null; saidAt: Date; now: Date },
+  input: { handleHash: string; providerId: string; saidAt: Date; now: Date },
 ): Promise<HandleStop> {
   const { handleHash, providerId, saidAt, now } = input;
-  const stopped = { state: 'stopped' as const, stateSaidAt: saidAt, owedClaimedAt: null };
+  const stopped = { state: 'stopped' as const, stateSaidAt: saidAt };
   await database
     .insert(links)
     .values({ handleHash, lastInboundAt: now, owedProviderId: providerId, ...stopped })
@@ -63,7 +63,7 @@ export async function stopHandle(
       target: links.handleHash,
       set: {
         ...stopped,
-        owedProviderId: sql`case when ${links.state} = 'stopped' then ${links.owedProviderId} else ${providerId}::text end`,
+        owedProviderId: sql`case when ${links.state} = 'stopped' then ${links.owedProviderId} else ${providerId} end`,
         askSentAt: null,
       },
       setWhere: or(isNull(links.stateSaidAt), lte(links.stateSaidAt, saidAt)),
@@ -73,8 +73,7 @@ export async function stopHandle(
     .from(links)
     .where(eq(links.handleHash, handleHash));
   if (!row) throw new Error('linq_handle_links has no row for a recorded stop');
-  const owed = row.state === 'stopped' && providerId !== null && row.owedProviderId === providerId;
-  return { id: row.id, state: row.state, owed };
+  return { id: row.id, state: row.state, owed: row.owedProviderId === providerId };
 }
 
 /**
