@@ -47,6 +47,6 @@ describe('refundFamilyLatestPayment', () => {
   it('prints the next step and fails the command when the operator still has something to do', () => {
     const script = readFileSync(join(here, '../../scripts/stripe-refund-family.ts'), 'utf8');
     expect(script).toContain('console.info(refundNextStep(result));');
-    expect(script).toMatch(/'refunded_cancel_failed',/);
+    expect(script).toContain('process.exit(refundNeedsOperator(result) ? 1 : 0);');
   });
 });

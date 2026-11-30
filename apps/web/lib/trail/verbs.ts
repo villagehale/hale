@@ -546,6 +546,7 @@ export const AUDIT_VERBS = [
   'billing_checkout_started',
   'promo_join_family_created',
   'promo_join_verified',
+  'billing_refund_started',
   'billing_refunded',
   'billing_subscription_ended',
   'billing_notice_sent',
@@ -2068,6 +2069,8 @@ const VERBS: Record<AuditVerb, Verb> = {
     family: 'note',
   },
   billing_refunded: { sentence: 'Hale refunded a payment', family: 'done' },
+  // VIL-772. The ops refund script is about to refund a charge. Internal, like its other half.
+  billing_refund_started: { sentence: 'recorded an update', family: 'neutral' },
   // VIL-772. The ops refund script ended the subscription it refunded. Internal: the refund
   // is the visible row, so no parent-facing copy (hidden via INTERNAL_TRAIL_VERBS).
   billing_subscription_ended: { sentence: 'recorded an update', family: 'neutral' },
@@ -2613,7 +2616,8 @@ export const INTERNAL_TRAIL_VERBS = [
   'billing_notice_dropped',
   // VIL-736. Billing bookkeeping for ops; a person resolves it in Stripe.
   'billing_plan_unsettled',
-  // VIL-772. The second half of a refund History already shows.
+  // VIL-772. The first and last steps of a refund History already shows.
+  'billing_refund_started',
   'billing_subscription_ended',
   // VIL-758. That a sign-in code went to one adult's number.
   'connector_link_code_sent',

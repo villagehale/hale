@@ -1,5 +1,5 @@
 import { type Database, schema } from '@hale/db';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { ENDED_SUBSCRIPTION } from '~/lib/webhooks/stripe-billing';
 import {
   STRIPE_LOOKUP_TIMEOUT_MS,
@@ -17,9 +17,10 @@ import {
  * of that charge — no pro-rating, no time window. No parent-visible copy.
  * Dry-run unless apply is true. Named outcomes, never a silent no-op (rule #11).
  *
- * Safe to run again after any outcome. It only ever refunds the family's latest paid
- * charge, so a run that finds that charge refunded never moves on to an older one, and a
- * run that finds an earlier refund's subscription still live only ends that subscription.
+ * Every refund is named on record (`billing_refund_started`) before Stripe is asked for it.
+ * A run first finishes what an earlier run left open: it writes the missing row, ends the
+ * subscription, and refunds nothing, whatever was paid since. Only with nothing open does
+ * it refund, and only the latest paid charge, never an older one.
  */
 
 export type RefundFamilyResult =
@@ -34,14 +35,26 @@ export type RefundFamilyResult =
     }
   | { status: 'refunded_no_subscription'; familyId: string; refundId: string; chargeId: string }
   /** No money moved: an earlier refund's subscription was still live, and it is ended now. */
-  | { status: 'cancelled'; familyId: string; refundId: string | null; subscriptionId: string }
+  | {
+      status: 'cancelled';
+      familyId: string;
+      refundId: string | null;
+      subscriptionId: string;
+      /** Paid on that subscription after the refund, and not refunded. A person decides. */
+      unrefundedChargeId: string | null;
+    }
   | {
       status: 'cancel_failed';
       familyId: string;
       refundId: string | null;
       subscriptionId: string;
     }
-  | { status: 'already_refunded'; familyId: string; chargeId: string }
+  | {
+      status: 'already_refunded';
+      familyId: string;
+      chargeId: string;
+      unrefundedChargeId: string | null;
+    }
   | {
       status: 'dry_run';
       would: 'refund' | 'cancel_only';
@@ -61,7 +74,10 @@ export type RefundFamilyResult =
   | {
       status: 'failed';
       reason: 'stripe_error' | 'refund_refused' | 'refund_unconfirmed' | 'refund_unrecorded';
-    };
+    }
+  /** A read that will be refused again: a missing key scope, or the wrong account or mode. */
+  | { status: 'failed'; reason: 'stripe_refused'; statusCode: number | null }
+  | { status: 'failed'; reason: 'refund_unknown'; refundId: string };
 
 export interface PaidCharge {
   chargeId: string;
@@ -85,10 +101,21 @@ export interface StripeRefundApi {
 
 const REFUND_NOT_MADE: ReadonlySet<string> = new Set(['failed', 'canceled']);
 
-interface RecordedRefund {
-  refundId: string;
+interface StartedRefund {
   chargeId: string;
   subscriptionId: string | null;
+  stripeCustomerId: string | null;
+}
+
+interface RecordedRefund extends StartedRefund {
+  refundId: string;
+}
+
+/** A refund that went through and that an earlier run did not finish. */
+interface OpenRefund {
+  refund: RecordedRefund;
+  recorded: boolean;
+  live: boolean;
 }
 
 export async function refundFamilyLatestPayment(input: {
@@ -119,12 +146,12 @@ export async function refundFamilyLatestPayment(input: {
   }
 
   const row = { familyId, actor, targetTable: 'families', targetId: familyId };
-  const recordRefund = (after: {
-    refundId: string;
-    chargeId: string;
-    subscriptionId: string | null;
-    stripeCustomerId: string;
-  }) => database.insert(schema.auditLog).values({ ...row, actionTaken: 'billing_refunded', after });
+  const recordStarted = (after: StartedRefund) =>
+    database
+      .insert(schema.auditLog)
+      .values({ ...row, actionTaken: 'billing_refund_started', after });
+  const recordRefund = (after: RecordedRefund) =>
+    database.insert(schema.auditLog).values({ ...row, actionTaken: 'billing_refunded', after });
   const recordEnded = (after: {
     subscriptionId: string;
     refundId: string | null;
@@ -139,6 +166,7 @@ export async function refundFamilyLatestPayment(input: {
     refundId: string | null,
     chargeId: string,
     subscriptionId: string,
+    unrefundedChargeId: string | null,
   ): Promise<RefundFamilyResult> => {
     if (!apply) {
       return { status: 'dry_run', would: 'cancel_only', familyId, chargeId, subscriptionId };
@@ -147,60 +175,106 @@ export async function refundFamilyLatestPayment(input: {
       return { status: 'cancel_failed', familyId, refundId, subscriptionId };
     }
     await recordEnded({ subscriptionId, refundId, chargeId });
-    return { status: 'cancelled', familyId, refundId, subscriptionId };
+    return { status: 'cancelled', familyId, refundId, subscriptionId, unrefundedChargeId };
+  };
+
+  const finishOpen = async (
+    { refund, recorded, live }: OpenRefund,
+    unrefundedChargeId: string | null,
+  ): Promise<RefundFamilyResult> => {
+    const { refundId, chargeId, subscriptionId } = refund;
+    if (apply && !recorded) await recordRefund(refund);
+    if (subscriptionId && live) {
+      return finishCancel(refundId, chargeId, subscriptionId, unrefundedChargeId);
+    }
+    if (apply && subscriptionId) await recordEnded({ subscriptionId, refundId, chargeId });
+    return { status: 'already_refunded', familyId, chargeId, unrefundedChargeId };
   };
 
   let target: { charge: PaidCharge; customerId: string; subscriptionId: string | null };
   try {
+    const { started, recorded, endedRefundIds } = await refundRows(database, familyId);
     const standing: RecordedRefund[] = [];
-    for (const refund of await recordedRefunds(database, familyId)) {
-      if (await stripe.refundStands(refund.refundId)) standing.push(refund);
-    }
-    for (const refund of standing) {
-      if (refund.subscriptionId && (await stripe.subscriptionLive(refund.subscriptionId))) {
-        return await finishCancel(refund.refundId, refund.chargeId, refund.subscriptionId);
+    for (const refund of recorded) {
+      try {
+        if (await stripe.refundStands(refund.refundId)) standing.push(refund);
+      } catch (err) {
+        if (!isNotFound(err)) throw err;
+        return { status: 'failed', reason: 'refund_unknown', refundId: refund.refundId };
       }
+    }
+    const open: OpenRefund[] = [];
+    const isLive = async (subscriptionId: string | null) =>
+      subscriptionId !== null && (await stripe.subscriptionLive(subscriptionId));
+    for (const refund of standing) {
+      if (!refund.subscriptionId || endedRefundIds.has(refund.refundId)) continue;
+      open.push({ refund, recorded: true, live: await isLive(refund.subscriptionId) });
+    }
+    const unrecorded = new Map(started.map((refund) => [refund.chargeId, refund]));
+    for (const { chargeId } of standing) unrecorded.delete(chargeId);
+    for (const refund of unrecorded.values()) {
+      const refundId = await stripe.ownRefund(refund.chargeId, familyId);
+      if (!refundId) continue;
+      open.push({
+        refund: { ...refund, refundId },
+        recorded: false,
+        live: await isLive(refund.subscriptionId),
+      });
     }
 
     const customerIds = await customersOf(database, familyId, family.stripeCustomerId);
+    const latest = await newestCharge(stripe, customerIds);
+    const paidSubscription = latest
+      ? await stripe.subscriptionForCharge(latest.charge.chargeId)
+      : null;
+    const subscriptionId = paidSubscription ?? family.stripeSubscriptionId;
+
+    let finished: RefundFamilyResult | null = null;
+    for (const item of open) {
+      const later =
+        latest &&
+        !latest.charge.refunded &&
+        latest.charge.chargeId !== item.refund.chargeId &&
+        item.refund.subscriptionId === subscriptionId;
+      const outcome = await finishOpen(item, later ? latest.charge.chargeId : null);
+      // The first one that leaves something to a person is the one reported.
+      if (!finished || !refundNeedsOperator(finished)) finished = outcome;
+    }
+    if (finished) return finished;
+
     if (customerIds.length === 0) {
       return { status: 'skipped', reason: 'no_customer' };
     }
-    const latest = await newestCharge(stripe, customerIds);
     if (!latest) {
       return { status: 'skipped', reason: 'no_payment' };
     }
     const { charge, customerId } = latest;
-    const paidSubscription = await stripe.subscriptionForCharge(charge.chargeId);
-    const recorded = standing.find((refund) => refund.chargeId === charge.chargeId);
-    if (charge.refunded || recorded) {
-      // The refund went through and its row did not: a lost answer, or a lost write.
-      const unrecorded = recorded ? null : await stripe.ownRefund(charge.chargeId, familyId);
-      const subscriptionId = paidSubscription ?? (unrecorded ? family.stripeSubscriptionId : null);
-      if (unrecorded && apply) {
-        await recordRefund({
-          refundId: unrecorded,
-          chargeId: charge.chargeId,
-          subscriptionId,
-          stripeCustomerId: customerId,
-        });
+    const mine = standing.find((refund) => refund.chargeId === charge.chargeId);
+    if (charge.refunded || mine) {
+      if (paidSubscription && (await stripe.subscriptionLive(paidSubscription))) {
+        const refundId = mine?.refundId ?? null;
+        return await finishCancel(refundId, charge.chargeId, paidSubscription, null);
       }
-      if (subscriptionId && (await stripe.subscriptionLive(subscriptionId))) {
-        const refundId = recorded?.refundId ?? unrecorded;
-        return await finishCancel(refundId, charge.chargeId, subscriptionId);
-      }
-      return { status: 'already_refunded', familyId, chargeId: charge.chargeId };
+      return {
+        status: 'already_refunded',
+        familyId,
+        chargeId: charge.chargeId,
+        unrefundedChargeId: null,
+      };
     }
-    const subscriptionId = paidSubscription ?? family.stripeSubscriptionId;
-    // Stripe renewed a subscription this script had already refunded. A person decides.
-    if (subscriptionId && standing.some((refund) => refund.subscriptionId === subscriptionId)) {
+    // A renewal of a subscription this script refunded, or two payments Stripe ties to
+    // none. A person decides.
+    if (standing.some((refund) => refund.subscriptionId === subscriptionId)) {
       return { status: 'skipped', reason: 'subscription_already_refunded' };
     }
     target = { charge, customerId, subscriptionId };
   } catch (err) {
     if (!(err instanceof StripeLookupError)) throw err;
-    console.warn('billing refund: stripe_error', { familyId });
-    return { status: 'failed', reason: 'stripe_error' };
+    const reason = err.kind === 'transient' ? 'stripe_error' : 'stripe_refused';
+    console.warn('billing refund: Stripe not read', { familyId, reason, code: err.statusCode });
+    return reason === 'stripe_error'
+      ? { status: 'failed', reason }
+      : { status: 'failed', reason, statusCode: err.statusCode };
   }
 
   const { charge, customerId, subscriptionId } = target;
@@ -215,6 +289,8 @@ export async function refundFamilyLatestPayment(input: {
     };
   }
 
+  const started = { chargeId, subscriptionId, stripeCustomerId: customerId };
+  await recordStarted(started);
   let refund: { refundId: string; status: string };
   try {
     refund = await stripe.refundCharge(chargeId, familyId);
@@ -229,12 +305,7 @@ export async function refundFamilyLatestPayment(input: {
     return { status: 'failed', reason: 'refund_refused' };
   }
   try {
-    await recordRefund({
-      refundId,
-      chargeId,
-      subscriptionId,
-      stripeCustomerId: customerId,
-    });
+    await recordRefund({ ...started, refundId });
   } catch (err) {
     console.error('billing refund: refund made, row not written', {
       familyId,
@@ -263,23 +334,48 @@ async function cancelled(stripe: StripeRefundApi, subscriptionId: string): Promi
   }
 }
 
-/** This script's own rows. The webhook's carry no charge id. */
-async function recordedRefunds(database: Database, familyId: string): Promise<RecordedRefund[]> {
-  return database
+/** This script's own rows. The webhook's `billing_refunded` rows carry no charge id. */
+async function refundRows(
+  database: Database,
+  familyId: string,
+): Promise<{
+  started: StartedRefund[];
+  recorded: RecordedRefund[];
+  endedRefundIds: ReadonlySet<string>;
+}> {
+  const rows = await database
     .select({
-      refundId: sql<string>`${schema.auditLog.after}->>'refundId'`,
+      verb: schema.auditLog.actionTaken,
+      refundId: sql<string | null>`${schema.auditLog.after}->>'refundId'`,
       chargeId: sql<string>`${schema.auditLog.after}->>'chargeId'`,
       subscriptionId: sql<string | null>`${schema.auditLog.after}->>'subscriptionId'`,
+      stripeCustomerId: sql<string | null>`${schema.auditLog.after}->>'stripeCustomerId'`,
     })
     .from(schema.auditLog)
     .where(
       and(
         eq(schema.auditLog.familyId, familyId),
-        eq(schema.auditLog.actionTaken, 'billing_refunded'),
-        sql`${schema.auditLog.after}->>'refundId' is not null`,
+        inArray(schema.auditLog.actionTaken, [
+          'billing_refund_started',
+          'billing_refunded',
+          'billing_subscription_ended',
+        ]),
         sql`${schema.auditLog.after}->>'chargeId' is not null`,
       ),
     );
+  const refundIds = (verb: string) =>
+    rows.flatMap(({ verb: found, refundId, ...row }) =>
+      found === verb && refundId ? [{ ...row, refundId }] : [],
+    );
+  return {
+    started: rows.flatMap(({ verb, refundId, ...row }) =>
+      verb === 'billing_refund_started' ? [row] : [],
+    ),
+    recorded: refundIds('billing_refunded'),
+    endedRefundIds: new Set(
+      refundIds('billing_subscription_ended').map(({ refundId }) => refundId),
+    ),
+  };
 }
 
 /** A direct checkout's customer may be nowhere but its own row: the bind's copy is best-effort. */
@@ -321,29 +417,69 @@ export function refundNextStep(result: RefundFamilyResult): string {
     case 'refunded_no_subscription':
       return 'The refund was made and recorded. Stripe names no subscription for this charge, so nothing was cancelled. Check the customer in Stripe.';
     case 'cancelled':
-      return 'Done. An earlier refund had left this subscription live. It is cancelled now, and nothing was refunded by this run.';
+      return result.unrefundedChargeId
+        ? `An earlier refund had left this subscription live. It is cancelled now, and nothing was refunded by this run. ${laterPayment(result.unrefundedChargeId)}`
+        : 'Done. An earlier refund had left this subscription live. It is cancelled now, and nothing was refunded by this run.';
     case 'cancel_failed':
-      return 'Nothing was refunded by this run. The cancel failed again, so the subscription can still renew. Run this command again, or cancel it in Stripe.';
+      return result.refundId
+        ? 'Nothing was refunded by this run. The cancel failed again, so the subscription can still renew. Run this command again, or cancel it in Stripe.'
+        : 'Nothing was refunded by this run. The payment was refunded outside this command and the cancel failed, so the subscription can still renew. Cancel it in Stripe. Do not run this command again after it renews: it would refund the renewal.';
     case 'already_refunded':
-      return 'Nothing to do. The latest payment is already refunded and no live subscription is tied to it. An older payment is never refunded here: use Stripe if one is owed.';
+      return `Nothing was refunded by this run. Payment ${result.chargeId} is already refunded and no live subscription is tied to it. ${
+        result.unrefundedChargeId
+          ? laterPayment(result.unrefundedChargeId)
+          : 'An older payment is never refunded here: use Stripe if one is owed. To refund a newer purchase on another subscription, run this command again.'
+      }`;
     case 'dry_run':
       return result.would === 'refund'
         ? 'Dry run. With --apply this refunds the charge in full and cancels the subscription.'
         : 'Dry run. The charge is already refunded. With --apply this only cancels the subscription.';
     case 'skipped':
       return result.reason === 'subscription_already_refunded'
-        ? 'Nothing was done. This subscription was already refunded once and a later charge was paid on it. Check the charges in Stripe and refund there if one is owed.'
+        ? 'Nothing was done. This command already refunded a payment that the latest one may renew. Check the charges in Stripe and refund there if one is owed.'
         : 'Nothing was done.';
     case 'failed':
-      return {
-        stripe_error: 'Nothing was done. Stripe could not be read. Run this command again.',
-        refund_refused:
-          'No refund was made by this run: Stripe refused it. Check the charge in Stripe before you run this again.',
-        refund_unconfirmed:
-          'Stripe did not answer, so the refund may or may not have been made. Run this command again: it reads the charge first and never refunds it twice.',
-        refund_unrecorded:
-          'The refund was made, its audit row was not written, and nothing was cancelled. Run this command again: it will write the row and cancel, and refund nothing.',
-      }[result.reason];
+      return failedNextStep(result);
+  }
+}
+
+function laterPayment(chargeId: string): string {
+  return `Payment ${chargeId} was paid on this subscription after the refund and has not been refunded. Refund it in Stripe if it is owed.`;
+}
+
+function failedNextStep(result: Extract<RefundFamilyResult, { status: 'failed' }>): string {
+  switch (result.reason) {
+    case 'stripe_error':
+      return 'Nothing was done. Stripe could not be read. Run this command again.';
+    case 'stripe_refused':
+      return `Nothing was done. Stripe refused a read (${result.statusCode === null ? 'an answer this command cannot use' : `HTTP ${result.statusCode}`}). Running this again will not help. Check that STRIPE_SECRET_KEY is for the right account and mode, and that a restricted key has Charges and Refunds write, Invoices read, Payment Intents read, Subscriptions write.`;
+    case 'refund_unknown':
+      return `Nothing was done. The audit log names refund ${result.refundId} and Stripe does not know it. Running this again will not help. Check that STRIPE_SECRET_KEY is for the account and mode that made it.`;
+    case 'refund_refused':
+      return 'No refund was made by this run: Stripe refused it. Check the charge in Stripe before you run this again.';
+    case 'refund_unconfirmed':
+      return 'Stripe did not answer, so the refund may or may not have been made. Run this command again: it looks for that refund first. If it was made, that run only records it and cancels.';
+    case 'refund_unrecorded':
+      return 'The refund was made, its audit row was not written, and nothing was cancelled. Run this command again: it will write the row and cancel, and refund nothing.';
+  }
+}
+
+/** The command exits 1 on these. */
+export function refundNeedsOperator(result: RefundFamilyResult): boolean {
+  switch (result.status) {
+    case 'failed':
+    case 'refunded_cancel_failed':
+    case 'refunded_no_subscription':
+    case 'cancel_failed':
+      return true;
+    case 'cancelled':
+    case 'already_refunded':
+      return result.unrefundedChargeId !== null;
+    case 'skipped':
+      return result.reason === 'subscription_already_refunded';
+    case 'refunded':
+    case 'dry_run':
+      return false;
   }
 }
 

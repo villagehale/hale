@@ -7,6 +7,7 @@ import { applyStripeBillingEvent } from '~/lib/webhooks/stripe-billing-apply';
 import {
   type RefundFamilyResult,
   refundFamilyLatestPayment,
+  refundNeedsOperator,
   refundNextStep,
   stripeRefundApiFromEnv,
 } from './refund-family.js';
@@ -113,6 +114,36 @@ function run(
   });
 }
 
+/** The refund reaches Stripe and its answer never comes back. */
+function runWithLostAnswer(fake: FakeStripe, familyId: string): Promise<RefundFamilyResult> {
+  const dropped = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const answer = await fake.fetch(input, init);
+    if (init?.method === 'POST') throw new Error('socket hang up');
+    return answer;
+  }) as typeof fetch;
+  return refundFamilyLatestPayment({
+    familyId,
+    apply: true,
+    database: db.database,
+    stripe: stripeRefundApiFromEnv(ENV, dropped),
+  });
+}
+
+/** Every write works except one audit verb's. */
+function losing(verb: string): Database {
+  return new Proxy(db.database, {
+    get(target, key) {
+      if (key !== 'insert') return Reflect.get(target, key, target);
+      return (table: typeof schema.auditLog) => ({
+        values: (value: typeof schema.auditLog.$inferInsert) => {
+          if (value.actionTaken === verb) return Promise.reject(new Error('database gone'));
+          return target.insert(table).values(value);
+        },
+      });
+    },
+  });
+}
+
 async function rows(familyId: string, verb: string) {
   const found = await db.database
     .select({ actor: schema.auditLog.actor, after: schema.auditLog.after })
@@ -169,6 +200,7 @@ describe('refunding a family', () => {
       status: 'already_refunded',
       familyId,
       chargeId: `ch_${id}`,
+      unrefundedChargeId: null,
     });
     expect(fake.refundPosts()).toEqual([`ch_${id}`]);
     expect(fake.deletes()).toEqual([`sub_${id}`]);
@@ -207,6 +239,7 @@ describe('refunding a family', () => {
       familyId,
       refundId: 're_1',
       subscriptionId: `sub_${id}`,
+      unrefundedChargeId: null,
     });
     expect(fake.subscriptions.get(`sub_${id}`)?.status).toBe('canceled');
     expect(await rows(familyId, 'billing_subscription_ended')).toHaveLength(1);
@@ -242,12 +275,234 @@ describe('refunding a family', () => {
     expect(await run(fake, familyId)).toMatchObject({ status: 'refunded_cancel_failed' });
     pay(fake, `${id}next`, `sub_${id}`, NOW_S - 5 * DAY);
 
-    expect(await run(fake, familyId)).toMatchObject({ status: 'cancelled' });
+    expect(await run(fake, familyId)).toEqual({
+      status: 'cancelled',
+      familyId,
+      refundId: 're_1',
+      subscriptionId: `sub_${id}`,
+      unrefundedChargeId: `ch_${id}next`,
+    });
     expect(await run(fake, familyId)).toEqual({
       status: 'skipped',
       reason: 'subscription_already_refunded',
     });
     expect(fake.refundPosts()).toEqual([`ch_${id}`]);
+  });
+
+  it('a renewal someone already refunded is not reported as owed', async () => {
+    const fake = createFakeStripe();
+    const id = `renewdash${serial}`;
+    const familyId = await family(`cus_${id}`, `sub_${id}`);
+    buy(fake, id, `cus_${id}`, familyId, 370);
+    refuseCancel(fake);
+    await run(fake, familyId);
+    pay(fake, `${id}next`, `sub_${id}`, NOW_S - 5 * DAY);
+    fake.refund(`ch_${id}next`);
+
+    expect(await run(fake, familyId)).toMatchObject({
+      status: 'cancelled',
+      unrefundedChargeId: null,
+    });
+  });
+
+  it('a refund still waiting on the bank is not reported as a later payment', async () => {
+    const fake = createFakeStripe();
+    const id = `waiting${serial}`;
+    const familyId = await family(`cus_${id}`, `sub_${id}`);
+    buy(fake, id, `cus_${id}`, familyId, 30);
+    refuseCancel(fake);
+    await run(fake, familyId);
+    const refund = fake.refunds[0];
+    const charge = fake.charges.get(`ch_${id}`);
+    if (!refund || !charge) throw new Error('fixture');
+    refund.status = 'requires_action';
+    charge.refunded = false;
+
+    expect(await run(fake, familyId)).toMatchObject({
+      status: 'cancelled',
+      unrefundedChargeId: null,
+    });
+    expect(await run(fake, familyId)).toMatchObject({ status: 'already_refunded' });
+    expect(fake.refundPosts()).toEqual([`ch_${id}`]);
+  });
+
+  it('a refund whose answer was lost, then a renewal: only the first charge is ever refunded', async () => {
+    const fake = createFakeStripe();
+    const id = `lostrenew${serial}`;
+    const familyId = await family(`cus_${id}`, `sub_${id}`);
+    buy(fake, id, `cus_${id}`, familyId, 370);
+    expect(await runWithLostAnswer(fake, familyId)).toMatchObject({
+      reason: 'refund_unconfirmed',
+    });
+    pay(fake, `${id}next`, `sub_${id}`, NOW_S - 5 * DAY);
+
+    expect(await run(fake, familyId)).toEqual({
+      status: 'cancelled',
+      familyId,
+      refundId: 're_1',
+      subscriptionId: `sub_${id}`,
+      unrefundedChargeId: `ch_${id}next`,
+    });
+    expect(await run(fake, familyId)).toMatchObject({ reason: 'subscription_already_refunded' });
+    expect(fake.refundPosts()).toEqual([`ch_${id}`]);
+    expect(await rows(familyId, 'billing_refunded')).toEqual([
+      {
+        actor: 'ops',
+        refundId: 're_1',
+        chargeId: `ch_${id}`,
+        subscriptionId: `sub_${id}`,
+        stripeCustomerId: `cus_${id}`,
+      },
+    ]);
+  });
+
+  it('a refund whose row was lost, then a renewal: only the first charge is ever refunded', async () => {
+    const fake = createFakeStripe();
+    const id = `unrecrenew${serial}`;
+    const familyId = await family(`cus_${id}`, `sub_${id}`);
+    buy(fake, id, `cus_${id}`, familyId, 370);
+    expect(await run(fake, familyId, { database: losing('billing_refunded') })).toMatchObject({
+      reason: 'refund_unrecorded',
+    });
+    pay(fake, `${id}next`, `sub_${id}`, NOW_S - 5 * DAY);
+
+    expect(await run(fake, familyId)).toMatchObject({
+      status: 'cancelled',
+      refundId: 're_1',
+      unrefundedChargeId: `ch_${id}next`,
+    });
+    expect(await run(fake, familyId)).toMatchObject({ reason: 'subscription_already_refunded' });
+    expect(fake.refundPosts()).toEqual([`ch_${id}`]);
+    expect(await rows(familyId, 'billing_refunded')).toMatchObject([
+      { refundId: 're_1', chargeId: `ch_${id}` },
+    ]);
+  });
+
+  it('a refund whose answer was lost, then a purchase on another customer: the next run finishes the refund and leaves the purchase', async () => {
+    const fake = createFakeStripe();
+    const id = `lostbuy${serial}`;
+    const familyId = await family(`cus_${id}`, `sub_${id}`);
+    buy(fake, id, `cus_${id}`, familyId, 30);
+    await runWithLostAnswer(fake, familyId);
+    const ended = fake.subscriptions.get(`sub_${id}`);
+    if (!ended) throw new Error('fixture');
+    ended.status = 'canceled';
+    buy(fake, `${id}b`, `cus_${id}b`, familyId, 5);
+    await db.database
+      .update(schema.families)
+      .set({ stripeCustomerId: `cus_${id}b`, stripeSubscriptionId: `sub_${id}b` })
+      .where(eq(schema.families.id, familyId));
+
+    expect(await run(fake, familyId)).toEqual({
+      status: 'already_refunded',
+      familyId,
+      chargeId: `ch_${id}`,
+      unrefundedChargeId: null,
+    });
+    expect(fake.refundPosts()).toEqual([`ch_${id}`]);
+    expect(fake.subscriptions.get(`sub_${id}b`)?.status).toBe('active');
+    expect(await rows(familyId, 'billing_refunded')).toMatchObject([{ refundId: 're_1' }]);
+    expect(await rows(familyId, 'billing_subscription_ended')).toMatchObject([
+      { refundId: 're_1', subscriptionId: `sub_${id}` },
+    ]);
+  });
+
+  it('a refund whose cancel failed and was ended elsewhere: the next run refunds nothing, and a new purchase can be refunded after it', async () => {
+    const fake = createFakeStripe();
+    const id = `endedelse${serial}`;
+    const familyId = await family(`cus_${id}`, `sub_${id}`);
+    buy(fake, id, `cus_${id}`, familyId, 30);
+    refuseCancel(fake);
+    expect(await run(fake, familyId)).toMatchObject({ status: 'refunded_cancel_failed' });
+    const ended = fake.subscriptions.get(`sub_${id}`);
+    if (!ended) throw new Error('fixture');
+    ended.status = 'canceled';
+    buy(fake, `${id}b`, `cus_${id}`, familyId, 5);
+
+    expect(await run(fake, familyId)).toMatchObject({
+      status: 'already_refunded',
+      chargeId: `ch_${id}`,
+    });
+    expect(fake.refundPosts()).toEqual([`ch_${id}`]);
+    expect(await run(fake, familyId)).toMatchObject({
+      status: 'refunded',
+      subscriptionId: `sub_${id}b`,
+    });
+  });
+
+  it('a cancel whose own row was lost is recorded by the next run, which refunds nothing', async () => {
+    const fake = createFakeStripe();
+    const id = `lostend${serial}`;
+    const familyId = await family(`cus_${id}`, `sub_${id}`);
+    buy(fake, id, `cus_${id}`, familyId, 30);
+    await expect(
+      run(fake, familyId, { database: losing('billing_subscription_ended') }),
+    ).rejects.toThrow('database gone');
+
+    expect(await run(fake, familyId)).toMatchObject({ status: 'already_refunded' });
+    expect(await rows(familyId, 'billing_subscription_ended')).toHaveLength(1);
+    expect(fake.refundPosts()).toEqual([`ch_${id}`]);
+  });
+
+  it('names the charge on record before any money moves, and moves none if that write fails', async () => {
+    const fake = createFakeStripe();
+    const id = `intent${serial}`;
+    const familyId = await family(`cus_${id}`, `sub_${id}`);
+    buy(fake, id, `cus_${id}`, familyId, 30);
+    await expect(
+      run(fake, familyId, { database: losing('billing_refund_started') }),
+    ).rejects.toThrow('database gone');
+    expect(fake.refundPosts()).toEqual([]);
+
+    let startedAtPost: unknown[] = [];
+    fake.beforeRead(
+      (call) => call.method === 'POST',
+      async () => {
+        startedAtPost = await rows(familyId, 'billing_refund_started');
+      },
+    );
+    expect(await run(fake, familyId)).toMatchObject({ status: 'refunded' });
+    expect(startedAtPost).toEqual([
+      {
+        actor: 'ops',
+        chargeId: `ch_${id}`,
+        subscriptionId: `sub_${id}`,
+        stripeCustomerId: `cus_${id}`,
+      },
+    ]);
+  });
+
+  it('positive control: a refund that never reached Stripe is made by the next run, once', async () => {
+    const fake = createFakeStripe();
+    const id = `never${serial}`;
+    const familyId = await family(`cus_${id}`, `sub_${id}`);
+    buy(fake, id, `cus_${id}`, familyId, 30);
+    fake.intercept(
+      (call) => call.method === 'POST',
+      () => stripeError(503),
+      1,
+    );
+    expect(await run(fake, familyId)).toMatchObject({ reason: 'refund_unconfirmed' });
+    expect(fake.refunds).toEqual([]);
+
+    expect(await run(fake, familyId)).toMatchObject({ status: 'refunded', refundId: 're_1' });
+    expect(fake.refunds).toHaveLength(1);
+  });
+
+  it('a dry run over an unfinished refund writes nothing', async () => {
+    const fake = createFakeStripe();
+    const id = `lostdry${serial}`;
+    const familyId = await family(`cus_${id}`, `sub_${id}`);
+    buy(fake, id, `cus_${id}`, familyId, 30);
+    await runWithLostAnswer(fake, familyId);
+
+    expect(await run(fake, familyId, { apply: false })).toMatchObject({
+      status: 'dry_run',
+      would: 'cancel_only',
+      chargeId: `ch_${id}`,
+    });
+    expect(await rows(familyId, 'billing_refunded')).toEqual([]);
+    expect(fake.deletes()).toEqual([]);
   });
 
   it('positive control: a later purchase on a new subscription can be refunded', async () => {
@@ -311,6 +566,14 @@ describe('refunding a family', () => {
     expect(await rows(familyId, 'billing_refunded')).toHaveLength(1);
     expect(await run(fake, familyId)).toMatchObject({ status: 'already_refunded' });
     expect(fake.refundPosts()).toEqual([`ch_${id}`]);
+
+    buy(fake, `${id}next`, `cus_${id}`, familyId, 5);
+    fake.invoicePayments.length = 0;
+    expect(await run(fake, familyId)).toEqual({
+      status: 'skipped',
+      reason: 'subscription_already_refunded',
+    });
+    expect(fake.refundPosts()).toEqual([`ch_${id}`]);
   });
 
   it('a newer direct checkout on a customer the family row never stored is the latest payment', async () => {
@@ -342,20 +605,11 @@ describe('refunding a family', () => {
     const familyId = await family(`cus_${id}`, `sub_${id}`);
     buy(fake, `${id}old`, `cus_${id}`, familyId, 400);
     buy(fake, id, `cus_${id}`, familyId, 30);
-    const dropped = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const answer = await fake.fetch(input, init);
-      if (init?.method === 'POST') throw new Error('socket hang up');
-      return answer;
-    }) as typeof fetch;
 
-    expect(
-      await refundFamilyLatestPayment({
-        familyId,
-        apply: true,
-        database: db.database,
-        stripe: stripeRefundApiFromEnv(ENV, dropped),
-      }),
-    ).toEqual({ status: 'failed', reason: 'refund_unconfirmed' });
+    expect(await runWithLostAnswer(fake, familyId)).toEqual({
+      status: 'failed',
+      reason: 'refund_unconfirmed',
+    });
     expect(await rows(familyId, 'billing_refunded')).toEqual([]);
 
     expect(await run(fake, familyId)).toMatchObject({
@@ -373,20 +627,8 @@ describe('refunding a family', () => {
     const id = `unrec${serial}`;
     const familyId = await family(`cus_${id}`, `sub_${id}`);
     buy(fake, id, `cus_${id}`, familyId, 30);
-    const broken = new Proxy(db.database, {
-      get(target, key) {
-        if (key === 'insert') {
-          return () => ({
-            values: async () => {
-              throw new Error('database gone');
-            },
-          });
-        }
-        return Reflect.get(target, key, target);
-      },
-    });
 
-    expect(await run(fake, familyId, { database: broken })).toEqual({
+    expect(await run(fake, familyId, { database: losing('billing_refunded') })).toEqual({
       status: 'failed',
       reason: 'refund_unrecorded',
     });
@@ -412,6 +654,7 @@ describe('refunding a family', () => {
       familyId,
       refundId: null,
       subscriptionId: `sub_${id}`,
+      unrefundedChargeId: null,
     });
     expect(fake.refundPosts()).toEqual([]);
     expect(fake.subscriptions.get(`sub_${id}old`)?.status).toBe('active');
@@ -480,6 +723,47 @@ describe('refunding a family', () => {
     );
 
     expect(await run(fake, familyId)).toEqual({ status: 'failed', reason: 'stripe_error' });
+    expect(fake.refundPosts()).toEqual([]);
+    expect(fake.deletes()).toEqual([]);
+  });
+
+  it('a read Stripe refuses is not reported as one to try again', async () => {
+    const fake = createFakeStripe();
+    const id = `scope${serial}`;
+    const familyId = await family(`cus_${id}`, `sub_${id}`);
+    buy(fake, id, `cus_${id}`, familyId, 30);
+    fake.intercept(
+      (call) => call.path === '/v1/invoice_payments',
+      () => stripeError(403),
+    );
+
+    expect(await run(fake, familyId)).toEqual({
+      status: 'failed',
+      reason: 'stripe_refused',
+      statusCode: 403,
+    });
+    expect(fake.refundPosts()).toEqual([]);
+  });
+
+  it('a recorded refund Stripe does not know is named, and nothing moves', async () => {
+    const fake = createFakeStripe();
+    const id = `unknown${serial}`;
+    const familyId = await family(`cus_${id}`, `sub_${id}`);
+    buy(fake, id, `cus_${id}`, familyId, 30);
+    await db.database.insert(schema.auditLog).values({
+      familyId,
+      actor: 'ops',
+      actionTaken: 'billing_refunded',
+      targetTable: 'families',
+      targetId: familyId,
+      after: { refundId: 're_gone', chargeId: 'ch_gone', subscriptionId: `sub_${id}` },
+    });
+
+    expect(await run(fake, familyId)).toEqual({
+      status: 'failed',
+      reason: 'refund_unknown',
+      refundId: 're_gone',
+    });
     expect(fake.refundPosts()).toEqual([]);
     expect(fake.deletes()).toEqual([]);
   });
@@ -573,41 +857,94 @@ describe('refunding a family', () => {
 
 describe('what the operator is told to do next', () => {
   const familyId = 'fam';
-  it.each<[RefundFamilyResult, RegExp]>([
+  const ids = { familyId, refundId: 're_1', subscriptionId: 'sub_1' };
+  it.each<[RefundFamilyResult, RegExp, 'done' | 'operator']>([
+    [{ status: 'refunded', ...ids }, /^Done\./, 'done'],
     [
-      {
-        status: 'refunded_cancel_failed',
-        familyId,
-        refundId: 're_1',
-        chargeId: 'ch_1',
-        subscriptionId: 'sub_1',
-      },
+      { status: 'refunded_cancel_failed', ...ids, chargeId: 'ch_1' },
       /Run this command again: it will retry only the cancel and refund nothing/,
+      'operator',
     ],
-    [
-      { status: 'cancel_failed', familyId, refundId: 're_1', subscriptionId: 'sub_1' },
-      /Run this command again, or cancel it in Stripe/,
-    ],
-    [
-      { status: 'failed', reason: 'refund_unconfirmed' },
-      /Run this command again: it reads the charge first and never refunds it twice/,
-    ],
-    [
-      { status: 'failed', reason: 'refund_unrecorded' },
-      /Run this command again: it will write the row and cancel, and refund nothing/,
-    ],
-    [{ status: 'failed', reason: 'refund_refused' }, /Check the charge in Stripe before/],
-    [{ status: 'failed', reason: 'stripe_error' }, /Nothing was done.*Run this command again/],
     [
       { status: 'refunded_no_subscription', familyId, refundId: 're_1', chargeId: 'ch_1' },
       /nothing was cancelled\. Check the customer in Stripe/,
+      'operator',
+    ],
+    [{ status: 'cancelled', ...ids, unrefundedChargeId: null }, /^Done\./, 'done'],
+    [
+      { status: 'cancelled', ...ids, unrefundedChargeId: 'ch_2' },
+      /Payment ch_2 was paid on this subscription after the refund and has not been refunded\. Refund it in Stripe/,
+      'operator',
+    ],
+    [
+      { status: 'cancel_failed', ...ids },
+      /Run this command again, or cancel it in Stripe/,
+      'operator',
+    ],
+    [
+      { status: 'cancel_failed', ...ids, refundId: null },
+      /Cancel it in Stripe\. Do not run this command again/,
+      'operator',
+    ],
+    [
+      { status: 'already_refunded', familyId, chargeId: 'ch_1', unrefundedChargeId: null },
+      /Nothing was refunded by this run\. Payment ch_1 is already refunded.*run this command again/,
+      'done',
+    ],
+    [
+      { status: 'already_refunded', familyId, chargeId: 'ch_1', unrefundedChargeId: 'ch_2' },
+      /Payment ch_2 was paid on this subscription after the refund/,
+      'operator',
+    ],
+    [
+      {
+        status: 'dry_run',
+        would: 'refund',
+        familyId,
+        chargeId: 'ch_1',
+        subscriptionId: 'sub_1',
+      },
+      /^Dry run\./,
+      'done',
     ],
     [
       { status: 'skipped', reason: 'subscription_already_refunded' },
       /Check the charges in Stripe and refund there if one is owed/,
+      'operator',
     ],
-    [{ status: 'already_refunded', familyId, chargeId: 'ch_1' }, /Nothing to do/],
-  ])('%j', (result, next) => {
+    [{ status: 'skipped', reason: 'no_payment' }, /Nothing was done/, 'done'],
+    [
+      { status: 'failed', reason: 'refund_unconfirmed' },
+      /Run this command again: it looks for that refund first/,
+      'operator',
+    ],
+    [
+      { status: 'failed', reason: 'refund_unrecorded' },
+      /Run this command again: it will write the row and cancel, and refund nothing/,
+      'operator',
+    ],
+    [
+      { status: 'failed', reason: 'refund_refused' },
+      /Check the charge in Stripe before/,
+      'operator',
+    ],
+    [
+      { status: 'failed', reason: 'stripe_error' },
+      /Nothing was done.*Run this command again/,
+      'operator',
+    ],
+    [
+      { status: 'failed', reason: 'stripe_refused', statusCode: 403 },
+      /Nothing was done.*HTTP 403.*Running this again will not help.*Invoices read, Payment Intents read/,
+      'operator',
+    ],
+    [
+      { status: 'failed', reason: 'refund_unknown', refundId: 're_9' },
+      /Nothing was done.*refund re_9.*Running this again will not help/,
+      'operator',
+    ],
+  ])('%j', (result, next, left) => {
     expect(refundNextStep(result)).toMatch(next);
+    expect(refundNeedsOperator(result)).toBe(left === 'operator');
   });
 });
