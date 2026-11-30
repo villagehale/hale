@@ -50,6 +50,14 @@ const INDIRECT_WRITE_SITES: Record<string, readonly string[]> = {
   'apps/web/lib/monitoring/failure-page.ts': ['crisis_unanswered'],
   // VIL-472. One recorder writes the tapback and the sticker moment.
   'apps/web/lib/channel/linq/moments.ts': ['linq_tapback', 'linq_sticker'],
+  // The shared send receipt writes the verb its sender names, and a group notice names one
+  // of two by its category.
+  'apps/web/lib/channel/parent-send.ts': [
+    'sms_reply_sent',
+    'calendar_alert_sent',
+    'parent_send_unsent',
+  ],
+  'apps/web/lib/channel/linq/household-calendar.ts': ['sms_reply_sent', 'calendar_alert_sent'],
   // VIL-479. One helper writes Hale's edit and a parent's edit of their own bubble.
   'apps/web/lib/channel/linq/edit.ts': ['linq_message_edited', 'linq_parent_message_edited'],
   // VIL-226. One audit helper writes every verb of the hourly proactive review, and a
