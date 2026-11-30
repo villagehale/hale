@@ -39,6 +39,7 @@ import { FakeTransport } from './transport';
 const KEY = Buffer.alloc(32, 7).toString('base64');
 const PHONE = '+14165551234';
 const NOW = new Date('2026-10-01T08:30:00.000Z');
+const STOPPED_AT = new Date(NOW.getTime() - 60_000);
 
 let db: TestDb;
 
@@ -56,7 +57,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  await db.exec('truncate table families, users cascade');
+  await db.exec('truncate table families, users, sms_intake_turn_claims cascade');
 });
 
 async function seedRevokedChannel(seated: boolean): Promise<{
@@ -83,7 +84,7 @@ async function seedRevokedChannel(seated: boolean): Promise<{
     phoneE164Encrypted: encryptString(PHONE),
     phoneE164Hash: phoneBlindIndex(PHONE),
     verifiedAt: NOW,
-    revokedAt: NOW,
+    revokedAt: STOPPED_AT,
   });
   return { familyId, userId };
 }
@@ -92,7 +93,10 @@ describe('findReenrollableChannelOwner — START may only re-enter a seat that s
   it('hands back the owner while the seat stands', async () => {
     const { familyId, userId } = await seedRevokedChannel(true);
 
-    expect(await findReenrollableChannelOwner(db.database, PHONE)).toEqual({ familyId, userId });
+    expect(await findReenrollableChannelOwner(db.database, PHONE, NOW)).toEqual({
+      familyId,
+      userId,
+    });
   });
 
   it('hands back nothing once the seat is gone — the number is a stranger again', async () => {
@@ -103,7 +107,7 @@ describe('findReenrollableChannelOwner — START may only re-enter a seat that s
         and(eq(schema.familyMembers.familyId, familyId), eq(schema.familyMembers.userId, userId)),
       );
 
-    expect(await findReenrollableChannelOwner(db.database, PHONE)).toBeNull();
+    expect(await findReenrollableChannelOwner(db.database, PHONE, NOW)).toBeNull();
     // …while the SUPPRESSION answer is unchanged: the number still said STOP, and the
     // proactive senders that read this must keep skipping it.
     expect(await findRevokedChannelOwner(db.database, PHONE)).toEqual({ familyId, userId });
@@ -119,7 +123,7 @@ describe('findReenrollableChannelOwner — START may only re-enter a seat that s
       .insert(schema.familyMembers)
       .values({ familyId: other?.id as string, userId, role: 'co_parent' });
 
-    expect(await findReenrollableChannelOwner(db.database, PHONE)).toBeNull();
+    expect(await findReenrollableChannelOwner(db.database, PHONE, NOW)).toBeNull();
     expect(await findRevokedChannelOwner(db.database, PHONE)).toEqual({ familyId, userId });
   });
 });
@@ -140,7 +144,7 @@ describe('reenrolOnStart — which consent copy a row is recorded under', () => 
 
     await reenrolOnStart(
       db.database,
-      { userId, familyId, phoneE164: PHONE, verbatimReply: 'START' },
+      { phoneE164: PHONE, verbatimReply: 'START', providerMessageId: 'in-start-1', sentAt: NOW },
       NOW,
     );
 
@@ -245,12 +249,12 @@ describe('reenrolOnStart — closes the invite in flight on the same number', ()
   }
 
   it('closes it as superseded_by_enrollment, and the number\'s "yes" never reaches it', async () => {
-    const { familyId, userId } = await seedRevokedChannel(true);
+    await seedRevokedChannel(true);
     const inviteId = await seedOpenInviteFromAnotherFamily();
 
     await reenrolOnStart(
       db.database,
-      { userId, familyId, phoneE164: PHONE, verbatimReply: 'START' },
+      { phoneE164: PHONE, verbatimReply: 'START', providerMessageId: 'in-start-1', sentAt: NOW },
       NOW,
     );
 
@@ -286,11 +290,11 @@ describe('reenrolOnStart — closes the invite in flight on the same number', ()
   });
 
   it('positive control: with no invite in flight, START re-enrols and touches no invite', async () => {
-    const { familyId, userId } = await seedRevokedChannel(true);
+    await seedRevokedChannel(true);
 
     await reenrolOnStart(
       db.database,
-      { userId, familyId, phoneE164: PHONE, verbatimReply: 'START' },
+      { phoneE164: PHONE, verbatimReply: 'START', providerMessageId: 'in-start-1', sentAt: NOW },
       NOW,
     );
 

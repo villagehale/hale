@@ -1812,7 +1812,9 @@ export function createLinqTextTransport(deps: {
         decorations: input.decorations,
         replyTo: deps.replyToMessageId ? { messageId: deps.replyToMessageId } : undefined,
         ...(mention ? { mention } : {}),
-        ...(input.sendKey && oneLinqKeyPerMessage() ? { sendKey: input.sendKey } : {}),
+        ...(input.sendKey && (input.keyAlways || oneLinqKeyPerMessage())
+          ? { sendKey: input.sendKey }
+          : {}),
         ...(input.keyMayBeTaken ? { keyMayBeTaken: true } : {}),
         fetch: deps.fetch,
       });

@@ -1526,6 +1526,7 @@ async function routeClaimedGroup(
     body: message.text,
     providerId: message.messageId,
     receivedAt: message.receivedAt,
+    sentAt: message.sentAt,
     chatId: message.chatId,
     isGroup: true,
     providerAnsweredKeyword: null,
@@ -2011,6 +2012,7 @@ async function answerLinqSignal(deps: LinqDoorDeps, signal: LinqSignal): Promise
           body: option.text,
           providerId,
           receivedAt: deps.now?.() ?? new Date(),
+          sentAt: null,
           chatId: signal.chatId,
           providerAnsweredKeyword: null,
         });
