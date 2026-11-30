@@ -11,6 +11,9 @@ name: CI
 #   its cached-only replay, and worker evals either passed or were skipped
 #   because the diff was site-only. Branch protection should require this name.
 #   It already fails closed when evals were supposed to run and did not pass.
+#   A pull request into main also fails when its title or body contains
+#   "DO NOT MERGE" (any case, or the hyphenated form) or it has a label named
+#   do-not-merge. Pull requests into any other branch are not affected.
 #
 # Site-only lane (`site_only`): pull requests whose files are ALL under apps/site/.
 #   Narrower than "evals skipped" below: a lockfile change or a push never takes it.
@@ -40,6 +43,9 @@ on:
     branches: [main, production]
   pull_request:
     branches: [main, production]
+    # opened, synchronize, and reopened are the defaults. edited, labeled, and
+    # unlabeled re-run this workflow so removing a merge block clears the check.
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
   # Lets ci-heal.yml dispatch a fresh run after pushing a heal commit —
   # GITHUB_TOKEN pushes never retrigger pull_request workflows on their own.
   workflow_dispatch:
@@ -736,6 +742,18 @@ jobs:
         with:
           node-version: 22
           check-latest: true
+
+      # Title and body come through the environment. Interpolating the body into
+      # this shell script would be a script injection. Other base branches skip it.
+      - name: Block a held pull request into main
+        if: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' }}
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.base_ref }}
+          PR_TITLE: ${{ github.event.pull_request.title || '' }}
+          PR_BODY: ${{ github.event.pull_request.body || '' }}
+          PR_LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
+        run: node scripts/ci/do-not-merge-guard.mjs
 
       - name: Require workspace checks, worker evals and every eval suite
         env:
