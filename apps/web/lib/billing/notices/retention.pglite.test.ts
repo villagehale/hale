@@ -130,19 +130,26 @@ describe('the retention window', () => {
     expect((await rowOf(id)).facts).toEqual(PLAN_CHANGE);
   });
 
-  it('a payment keeps only the subscription it was for, so a later cancel still finds its payer', async () => {
-    const id = await notice({ lane: 'payment', facts: PAYMENT });
-    await sweepRecordRetention(db.database, NOW);
-    expect((await rowOf(id)).facts).toEqual({ eventIds: [], subscriptionId: 'sub_1' });
-    await expect(
-      resolveNoticePayer(db.database, {
-        familyId,
-        lane: 'plan_change',
-        facts: { eventIds: ['evt_2'], ended: { subscriptionId: 'sub_1', why: 'cancelled' } },
-      }),
-    ).resolves.toEqual({ status: 'resolved', parentUserId: payer });
-    expect((await sweepRecordRetention(db.database, NOW)).billingNoticesStripped).toBe(0);
-  });
+  it.each([false, true])(
+    'a payment keeps only the subscription it was for, so a later cancel still finds its payer (bound payer only: %s)',
+    async (boundPayerOnly) => {
+      const id = await notice({ lane: 'payment', facts: PAYMENT });
+      await sweepRecordRetention(db.database, NOW);
+      expect((await rowOf(id)).facts).toEqual({ eventIds: [], subscriptionId: 'sub_1' });
+      await expect(
+        resolveNoticePayer(
+          db.database,
+          {
+            familyId,
+            lane: 'plan_change',
+            facts: { eventIds: ['evt_2'], ended: { subscriptionId: 'sub_1', why: 'cancelled' } },
+          },
+          { boundPayerOnly },
+        ),
+      ).resolves.toEqual({ status: 'resolved', parentUserId: payer });
+      expect((await sweepRecordRetention(db.database, NOW)).billingNoticesStripped).toBe(0);
+    },
+  );
 
   it('a payment whose payer has left the family keeps nothing, even with a seat elsewhere', async () => {
     const id = await notice({ lane: 'payment', facts: PAYMENT });

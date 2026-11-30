@@ -345,6 +345,10 @@ export const FLAGS = [
     onVariant: 'enforce',
     offVariant: 'off',
   },
+  // VIL-729. Who hears about a plan change: only the adult bound to that subscription, and
+  // the other parent only when the plan they have goes down. Exact `true` only. Takes effect
+  // under BILLING_THREAD_NOTICES_ENABLED. Env-only, like the payment rows.
+  exact('plan-change-payer', 'PLAN_CHANGE_PAYER_ENABLED', { envOnly: true }),
   exact('proactive-family-decision-cap', 'PROACTIVE_FAMILY_DECISION_CAP_ENABLED'),
   // VIL-763. When a proactive text would mean the same thing as one Hale already
   // sent this parent, the writer sends nothing. Exact `true` only.
