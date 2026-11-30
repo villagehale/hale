@@ -117,6 +117,27 @@ export const POSTHOG_INIT_CONFIG = {
   before_send: (event) => redactSecretEvent(redactMarketingEvent(event)),
 } satisfies Partial<Parameters<PostHog['init']>[1]>;
 
+const RECORDER_CHECK_MS = 250;
+const RECORDER_CHECKS = 60;
+
+/**
+ * posthog-js holds every byte of a replay until the recorder has seen the visitor do
+ * something, and the recorder attaches seconds after a phone has drawn the page. A visitor
+ * who scrolled before that and then read left no replay. One scroll event, which moves
+ * nothing, once the recorder listens. It does not bubble, so the page's own listeners,
+ * the scroll-depth one included, do not hear it.
+ */
+export function wakeRecorder(posthog: Pick<PostHog, 'sessionRecordingStarted'>): void {
+  if (!posthogReplayEnabled()) return;
+  let checks = 0;
+  const timer = window.setInterval(() => {
+    checks += 1;
+    const started = posthog.sessionRecordingStarted();
+    if (started) document.dispatchEvent(new Event('scroll'));
+    if (started || checks >= RECORDER_CHECKS) window.clearInterval(timer);
+  }, RECORDER_CHECK_MS);
+}
+
 interface Analytics {
   client: PostHog | null;
   /** Stamped on every event, overriding any call site — see {@link useAnalytics}. */
@@ -209,6 +230,7 @@ export function PostHogProvider({
           posthog.register(buildEvent(PAGEVIEW, base).properties);
         }
         markMeasurementStarted();
+        wakeRecorder(posthog);
         if (hasAnalyticsOptOut()) {
           posthog.opt_out_capturing();
           return;
