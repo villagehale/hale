@@ -62,6 +62,7 @@ Owners: Noah (Head of Eng) for flow and infra. Eugene for model-routing and eval
 | `CHECKOUT_SERVER_CURRENCY_ENABLED` | `apps/web/lib/billing/flags.ts` | `true` (exact) | OFF | empty, `TRUE`, or `true\n` | Barton |
 | `CHECKOUT_SUCCESS_STATES_ENABLED` | `apps/web/lib/billing/flags.ts`, `apps/site/lib/billing/checkout-success.ts` | `true` (exact) | OFF | empty, `TRUE`, or `true\n` | Barton |
 | `CHECKOUT_NEEDS_TAP_ENABLED` | `apps/site/lib/billing/checkout-tap.ts` | `true` (exact) | OFF | empty, `TRUE`, or `true\n` | Noah |
+| `HOMEPAGE_PRICING_CLICK_EVENT_ENABLED` | `apps/site/lib/analytics/homepage-pricing-click-env.ts` | `true` (exact) | OFF | empty, `TRUE`, or `true\n` | Noah |
 | `STRIPE_BILLING_REVOKE_ENABLED` | `apps/web/lib/billing/flags.ts` | `true` (exact) | OFF | empty, or `on` | Barton |
 | `STRIPE_REFUND_ENDS_SUBSCRIPTION_ENABLED` | `apps/web/lib/billing/flags.ts` | `true` (exact; needs `STRIPE_BILLING_REVOKE_ENABLED` too) | OFF | empty, `TRUE`, or `true\n` | Barton |
 | `STRIPE_CLEAR_DELETED_SUBSCRIPTION_ENABLED` | `apps/web/lib/billing/flags.ts` | `true` (exact) | OFF | empty, `TRUE`, or `true\n` | Barton |

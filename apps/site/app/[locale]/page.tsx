@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
+import { HomepagePricingClick } from '~/components/homepage-pricing-click';
 import { RedesignHome } from '~/components/redesign/home';
 import { assertLocale } from '~/i18n/known-locale';
 import type { Locale } from '~/i18n/routing';
+import { homepagePricingClick } from '~/lib/analytics/homepage-pricing-click-env';
 import { sitePriceSurface } from '~/lib/billing/site-price-surface';
 import { visitorCurrency } from '~/lib/billing/visitor-currency';
 import { intakePrefill } from '~/lib/intake-prefill';
@@ -53,6 +55,7 @@ export default async function LandingPage({
   const blackFriday = await requestBlackFridayOffer(locale, searchParams);
   const priceSurface = sitePriceSurface();
   const currency = await visitorCurrency();
+  const pricingClick = homepagePricingClick();
   return (
     <>
       <script
@@ -70,6 +73,7 @@ export default async function LandingPage({
         priceSurface={priceSurface}
         currency={currency}
       />
+      {pricingClick ? <HomepagePricingClick sendTo={pricingClick.sendTo} /> : null}
     </>
   );
 }
