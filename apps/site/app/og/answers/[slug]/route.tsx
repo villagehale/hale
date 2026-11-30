@@ -8,7 +8,7 @@ import {
 
 export const runtime = 'nodejs';
 
-/** Absolute article card: https://www.villagehale.com/og/answers/<slug>?v=d11&… */
+/** Absolute article card: https://www.villagehale.com/og/answers/<slug>?v=d12&… */
 export async function GET(
   request: Request,
   context: { params: Promise<{ slug: string }> },

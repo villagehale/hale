@@ -14,7 +14,11 @@ import { tx } from '~/components/redesign/tx';
 import type { Locale } from '~/i18n/routing';
 import { getTranslator } from '~/i18n/server';
 import { SITE_URL } from '~/lib/app-url';
-import { HOME_SHARE_ONE_DAY_ENDS, blackFridayCheckoutQuery } from '~/lib/promo/black-friday';
+import {
+  HOME_SHARE_ONE_DAY_ENDS,
+  blackFridayCheckoutQuery,
+  blackFridayEndsLine,
+} from '~/lib/promo/black-friday';
 import {
   type HolidayPromo,
   type PromoOverrides,
@@ -45,8 +49,9 @@ import { SHARE_SEARCH_HEADER } from '~/lib/site/share-search-header';
  * Cache key for the painted PNG. v=d8 was hero B with C$. v=d9 dropped the
  * C$. v=d10 followed the live gate but still took USD from request geo.
  * v=d11 is that card locked to the Canadian amounts.
+ * v=d12 localizes the home chip for French and Chinese.
  */
-export const SHARE_CARD_VERSION = 'd11';
+export const SHARE_CARD_VERSION = 'd12';
 /** Freshness cap once the Cyber Monday gate is shut. Never longer than the gate. */
 const SHARE_IMAGE_MAX_AGE = 86_400;
 
@@ -500,6 +505,15 @@ function thread(locale: Locale): ShareThreadLine[] {
 }
 
 /**
+ * Home chip while the Cyber Monday gate is open.
+ * English keeps "Ends Monday at midnight". French and Chinese reuse the
+ * promo bar's midnight line. There is no existing translation of the Monday sentence.
+ */
+function homeOneDayChip(locale: Locale): string {
+  return locale === 'en' ? HOME_SHARE_ONE_DAY_ENDS : blackFridayEndsLine(locale);
+}
+
+/**
  * The sale chip on cards other than pricing. Pricing names the sale in every
  * locale. These stay English, on the same strings the home card already paints.
  */
@@ -540,7 +554,7 @@ function paint(
     slogan,
     headline,
     flag: oneDay
-      ? HOME_SHARE_ONE_DAY_ENDS
+      ? homeOneDayChip(query.locale)
       : gateChip || homeSeason
         ? promoSaleLabel(query.locale, cyber)
         : (promo?.saleName ?? null),
