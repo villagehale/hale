@@ -24,7 +24,13 @@ import {
   type BurstPlan,
   pendingBurst,
 } from './burst';
-import { DeadlineError, turnRemainingMs, turnSignalAborted, withTimeout } from './deadline';
+import {
+  DeadlineError,
+  isCallTimeout,
+  turnRemainingMs,
+  turnSignalAborted,
+  withTimeout,
+} from './deadline';
 import { AGENT_TURN_LIMIT, AGENT_TURN_ROUTE } from './flood';
 import type { ReplyRoute } from './reply-route';
 import type { ChannelRouterDeps } from './route';
@@ -248,7 +254,16 @@ export function watchSideTurns(
       if (stopped) return;
       const left = turnRemainingMs();
       if (left !== undefined && left < (deps.sideTurn.budgetMs ?? SIDE_TURN_BUDGET_MS)) return;
-      const [head, ...waiting] = await pendingBurst(deps.database, anchor, BURST_MAX_MEMBERS);
+      let pending: readonly BurstMember[];
+      try {
+        pending = await pendingBurst(deps.database, anchor, BURST_MAX_MEMBERS);
+      } catch (err) {
+        // One look the database did not answer in time. The next is a new statement.
+        if (!isCallTimeout(err)) throw err;
+        deps.log.info({ runningId: running.channel_message_id }, 'side turn: a look timed out');
+        continue;
+      }
+      const [head, ...waiting] = pending;
       const [candidate, ...more] = waiting;
       if (!head || !candidate || more.length > 0) continue;
       if (considered.has(candidate.channelMessageId)) continue;

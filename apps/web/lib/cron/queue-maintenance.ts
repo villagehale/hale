@@ -1,4 +1,5 @@
 import PgBoss from 'pg-boss';
+import { startBoss } from '~/lib/pg-boss-start';
 import { queueSchema } from '~/lib/preview/family-scope';
 
 /**
@@ -19,8 +20,9 @@ export async function runQueueMaintenanceCron(): Promise<void> {
     throw new Error('DATABASE_DIRECT_URL or DATABASE_URL must be set for queue maintenance');
   }
 
-  const boss = new PgBoss({ connectionString, schema: queueSchema(), supervise: true });
-  await boss.start();
+  const boss = await startBoss(
+    () => new PgBoss({ connectionString, schema: queueSchema(), supervise: true }),
+  );
   try {
     await boss.maintain();
   } finally {
