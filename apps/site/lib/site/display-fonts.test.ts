@@ -34,4 +34,14 @@ describe('fonts', () => {
       'apps/web/app/layout.tsx',
     ]);
   });
+
+  // Off Apple devices the phone mocks are drawn in the face this file loads.
+  it('keep the family name the stylesheet asks for', () => {
+    const css = readFileSync(path.join(ROOT, 'apps/site/app/redesign.css'), 'utf8');
+    const faces = readFileSync(path.join(ROOT, 'apps/site/lib/site/display-fonts.ts'), 'utf8');
+    expect(/--font-ios:[^;]*,\s*(Inter),/.exec(css)?.[1]).toBe('Inter');
+    expect(
+      [...faces.matchAll(/prop: 'font-family', value: '([^']+)'/g)].map(([, name]) => name),
+    ).toEqual(['Caveat Brush', 'Inter', 'DM Mono']);
+  });
 });
