@@ -51,7 +51,7 @@
     "accept": "同意",
     "region": "Cookie",
     "shortText": "同意之前，什么都不会加载。",
-    "shortNotice": "已经打开，你可以关掉。",
+    "shortNotice": "我们用 Cookie 衡量广告效果，目前已开启，你可以关掉。",
     "shortPrivacy": "隐私"
   },
   "ThemeSwitch": {

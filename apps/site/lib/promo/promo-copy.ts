@@ -139,7 +139,7 @@ export function holidayMaxCta(locale: Locale, saleLabel: string): string {
 }
 
 /**
- * Phone hero label under 400px. The amount is the live sale price (`$99/yr`),
+ * Phone hero label under 380px. The amount is the live sale price (`$99/yr`),
  * written the way that locale already writes a price.
  */
 export function heroCompactButton(

@@ -1099,7 +1099,7 @@
 .promo-label-short {
   display: none;
 }
-@media (max-width: 399.98px) {
+@media (max-width: 379.98px) {
   .promo-sec.promo-notes.promo-buy-first .promo-label-full {
     display: none;
   }
@@ -1356,13 +1356,16 @@
     white-space: nowrap;
   }
   .promo-sec.promo-notes.promo-buy-first .promo-price-num {
-    font-size: 32px;
-    line-height: 40px;
+    font-size: 44px;
+    line-height: 1;
   }
   .promo-sec.promo-notes.promo-buy-first .promo-price {
     box-sizing: border-box;
+    height: auto;
+    line-height: 1;
+    overflow: visible;
     align-items: flex-end;
-    padding-bottom: 4px;
+    padding-bottom: 0;
   }
   .promo-sec.promo-notes.promo-buy-first .promo-price-sym,
   .promo-sec.promo-notes.promo-buy-first .promo-price-per,
@@ -1379,16 +1382,19 @@
     font-size: 14px;
   }
   .promo-sec.promo-notes.promo-buy-first .promo-offer-tier {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     width: fit-content;
-    padding-top: 0;
-    padding-bottom: 0;
+    height: auto;
+    line-height: 1.15;
+    overflow: visible;
+    padding: 4px 12px;
   }
   .promo-sec.promo-notes.promo-buy-first .promo-ctas {
     height: auto;
     margin: 0;
-    gap: 0;
+    row-gap: 0;
+    column-gap: 8px;
     align-content: stretch;
   }
   .promo-sec.promo-notes.promo-buy-first .promo-ctas .promo-btn,
@@ -1400,7 +1406,7 @@
   .promo-sec.promo-notes.promo-buy-first .promo-lede,
   .promo-sec.promo-notes.promo-buy-first .promo-fine {
     height: auto;
-    line-height: 44px;
+    line-height: 1.4;
     overflow: visible;
   }
   .promo-sec.promo-notes.promo-buy-first .promo-chips {
@@ -2035,6 +2041,11 @@ a[data-cta="promo_cta_click"][data-opening="true"] {
   }
   .pricing-buybar[data-show="true"] {
     transform: none;
+  }
+  /* The bar floats over the page. This keeps the company line above it,
+     including while the bar is lifted over the cookie notice. */
+  body:has(.pricing-buybar) footer .shell {
+    padding-bottom: 152px;
   }
   .pricing-buybar-in {
     --bb-ink: #17294a;

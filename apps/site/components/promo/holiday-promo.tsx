@@ -451,7 +451,7 @@ export function PromoSection({
                 <span>{saleLines.lead}</span>
                 {saleLines.accent ? (
                   <>
-                    {' '}
+                    {locale === 'zh' ? null : ' '}
                     <span className="promo-sale-word">{saleLines.accent}</span>
                   </>
                 ) : null}

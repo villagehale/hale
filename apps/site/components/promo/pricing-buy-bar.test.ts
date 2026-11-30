@@ -81,6 +81,21 @@ describe('pricing buy bar bundle', () => {
     expect(phone).toContain('transform 260ms cubic-bezier(0.4, 0, 0.2, 1)');
     expect(phone).toContain('var(--buybar-lift, 0px)');
   });
+
+  it('keeps a 44px price, a natural Max chip, and an 8px gap on a short phone', () => {
+    const short = promoCss.slice(
+      promoCss.indexOf('@media (max-width: 767.98px) and (max-height: 700px)'),
+    );
+    const price = short.slice(short.indexOf('.promo-price-num {'), short.indexOf('.promo-price {'));
+    expect(price).toContain('font-size: 44px');
+    expect(short).toContain('column-gap: 8px');
+    expect(short).toContain('line-height: 1.4');
+    expect(short).toContain('height: auto');
+    expect(promoCss).toContain('@media (max-width: 379.98px)');
+    expect(promoCss).not.toContain('399.98px');
+    expect(promoCss).toContain('body:has(.pricing-buybar) footer .shell');
+    expect(promoCss).toContain('padding-bottom: 152px');
+  });
 });
 
 describe('checkout press copy', () => {

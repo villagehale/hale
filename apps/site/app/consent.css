@@ -271,7 +271,7 @@ html[data-consent] .consent-banner:not(.is-open) {
     padding: 12px 10px;
     border-radius: 14px 14px 0 0;
     overflow: hidden;
-    --cb-glass: linear-gradient(180deg, rgb(255 255 255 / 0.72) 0%, rgb(253 252 250 / 0.62) 100%);
+    --cb-glass: linear-gradient(180deg, rgb(255 255 255 / 0.88) 0%, rgb(253 252 250 / 0.82) 100%);
   }
 
   .consent-text {
@@ -296,6 +296,12 @@ html[data-consent] .consent-banner:not(.is-open) {
     color: var(--cb-body);
   }
 
+  .consent-privacy {
+    display: inline-block;
+    padding-block: 14px;
+    margin-block: -14px;
+  }
+
   .consent-actions {
     flex: none;
     margin-top: 0;
@@ -316,7 +322,7 @@ html[data-consent] .consent-banner:not(.is-open) {
   }
 
   :root[data-theme="dark"] .consent-banner {
-    --cb-glass: linear-gradient(180deg, rgb(23 41 74 / 0.7) 0%, rgb(12 26 54 / 0.74) 100%);
+    --cb-glass: linear-gradient(180deg, rgb(23 41 74 / 0.86) 0%, rgb(12 26 54 / 0.9) 100%);
   }
 }
 
@@ -333,7 +339,7 @@ html[data-consent] .consent-banner:not(.is-open) {
 
 @media (max-width: 767.98px) and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .consent-banner {
-    --cb-glass: linear-gradient(180deg, rgb(23 41 74 / 0.7) 0%, rgb(12 26 54 / 0.74) 100%);
+    --cb-glass: linear-gradient(180deg, rgb(23 41 74 / 0.86) 0%, rgb(12 26 54 / 0.9) 100%);
   }
 }
 

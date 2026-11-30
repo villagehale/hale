@@ -32,6 +32,25 @@ describe('consent banner glass', () => {
     expect(css).not.toContain('is-equal');
   });
 
+  it('names cookies and ads on the phone notice, and gives Privacy a 44px tap', () => {
+    const phone = css.slice(css.indexOf('@media (max-width: 767.98px)'));
+    expect(phone).toContain('padding-block: 14px');
+    expect(phone).toContain('margin-block: -14px');
+    expect(phone).toContain('rgb(255 255 255 / 0.88)');
+    for (const [file, notice] of [
+      ['en.json', "Cookies measure ads. They're on. Turn them off."],
+      ['fr.json', 'Les cookies mesurent les pubs. Éteins-les.'],
+      ['zh.json', '我们用 Cookie 衡量广告效果，目前已开启，你可以关掉。'],
+    ] as const) {
+      const messages = readFileSync(
+        fileURLToPath(new URL(`../messages/${file}`, import.meta.url)),
+        'utf8',
+      );
+      expect(messages, file).toContain(`"shortNotice": ${JSON.stringify(notice)}`);
+      expect(messages, file).toContain('"shortText"');
+    }
+  });
+
   it('wraps the Chinese trailing clause and still clears the click cookie on No thanks', () => {
     expect(banner).toContain('什么都不会加载。');
     expect(banner).toContain('consent-nowrap');
