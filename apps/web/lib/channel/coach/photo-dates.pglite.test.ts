@@ -144,6 +144,24 @@ async function inboundRow(body: string, now: Date, parentUserId = family.parentU
   return { id: row.id, providerMessageId };
 }
 
+async function outboundRow(now: Date): Promise<string> {
+  const [row] = await db.database
+    .insert(schema.channelMessages)
+    .values({
+      familyId: family.familyId,
+      parentUserId: family.parentUserId,
+      channel: 'sms',
+      direction: 'out',
+      category: 'reply',
+      status: 'sent',
+      sentAt: now,
+      createdAt: now,
+    })
+    .returning({ id: schema.channelMessages.id });
+  if (!row) throw new Error('no outbound row');
+  return row.id;
+}
+
 function routerDeps(input: {
   body: string;
   now: Date;
@@ -257,10 +275,12 @@ async function photoTurn(over: PhotoTurn = {}) {
   return { result, seen, routed, remembered };
 }
 
-/** A later text, read as this answer to this offer when the offer is on the open list. */
+/** A later text, read as this answer to this offer when the offer is on the open list.
+ * `unplaced` is a text the reader placed on nothing, which the coach answers. */
 async function answer(
-  polarity: 'yes' | 'no',
+  polarity: 'yes' | 'no' | 'unplaced',
   over: {
+    reply?: string;
     now?: Date;
     chatId?: string | null;
     parentUserId?: string;
@@ -277,14 +297,21 @@ async function answer(
     media: false,
     coach: {
       async respond() {
-        return { reply: 'Noted.', planOffer: null, activityPromise: null, spotWatch: null };
+        return {
+          reply: over.reply ?? 'Noted.',
+          planOffer: null,
+          activityPromise: null,
+          spotWatch: null,
+        };
       },
     },
     calendarOffers: {
       readParent: async ({ questions }) => {
         shown.push(questions.map((question) => question.id));
         const target = over.target ?? questions[0]?.id;
-        return target && questions.some((question) => question.id === target)
+        return polarity !== 'unplaced' &&
+          target &&
+          questions.some((question) => question.id === target)
           ? {
               status: 'resolved',
               questionId: target,
@@ -300,6 +327,10 @@ async function answer(
   if (over.receipt === 'unwritten') {
     deps.handlers = [emailAlertAddHandler({ writeReceipt: { write: async () => null } })];
   }
+  const remembered: string[] = [];
+  deps.rememberWorkstream = async (input) => {
+    remembered.push(input.haleText);
+  };
   const parentUserId = over.parentUserId ?? family.parentUserId;
   const inbound = await inboundRow(polarity, now, parentUserId);
   const routed = await routeChannelMessage(deps, {
@@ -310,7 +341,7 @@ async function answer(
     received_at: now.toISOString(),
     in_group: (over.chatId ?? null) !== null,
   });
-  return { shown, routed };
+  return { shown, routed, remembered };
 }
 
 const offers = () =>
@@ -533,30 +564,97 @@ describe('the ask', () => {
   });
 });
 
+/** What the nightly memory writer is shown of the family's texts. */
+async function memorySees(): Promise<{ role: string; content: string }[]> {
+  const read = buildDistillTools(db.database, new Date()).find(
+    (tool) => tool.name === 'read_recent_conversations',
+  );
+  const { turns } = (await read?.handler({}, { familyId: family.familyId, actor: 'system' })) as {
+    turns: { role: string; content: string }[];
+  };
+  return turns;
+}
+
+/** Every text of Hale's on the family's thread, oldest first. */
+async function saidOnThread(): Promise<string[]> {
+  const rows = await db.database
+    .select({ content: schema.messages.content })
+    .from(schema.messages)
+    .innerJoin(schema.conversations, eq(schema.conversations.id, schema.messages.conversationId))
+    .where(
+      and(
+        eq(schema.conversations.familyId, family.familyId),
+        eq(schema.messages.role, 'assistant'),
+      ),
+    )
+    .orderBy(schema.messages.createdAt);
+  return rows.map((row) => row.content);
+}
+
 describe('memory waits for the yes', () => {
+  const soon = (minutes: number) => new Date(Date.now() + minutes * 60_000);
+  const WHEN = 'Friday, Dec 18 at 6:30 p.m.';
+  const named = (turns: { content: string }[]) =>
+    turns.filter((turn) => turn.content.includes(TITLE)).map((turn) => turn.content);
+
   it("nothing Hale wrote about the page reaches tonight's memory writer", async () => {
     const { remembered } = await photoTurn({ now: new Date() });
     expect(remembered).toEqual(['']);
-    const distill = buildDistillTools(db.database, new Date()).find(
-      (tool) => tool.name === 'read_recent_conversations',
-    );
-    const { turns } = (await distill?.handler(
-      {},
-      { familyId: family.familyId, actor: 'system' },
-    )) as { turns: { role: string; content: string }[] };
-    expect(turns.some((turn) => turn.content.includes(TITLE))).toBe(false);
-    const thread = await db.database
-      .select({ content: schema.messages.content })
-      .from(schema.messages)
-      .innerJoin(schema.conversations, eq(schema.conversations.id, schema.messages.conversationId))
-      .where(
-        and(
-          eq(schema.conversations.familyId, family.familyId),
-          eq(schema.messages.role, 'assistant'),
-        ),
-      );
+    expect(named(await memorySees())).toEqual([]);
     // Positive control: the reply is on the thread, the memory writer just skips it.
-    expect(thread.map((row) => row.content)).toEqual([ASK]);
+    expect(await saidOnThread()).toEqual([ASK]);
+  });
+
+  it('nor does the receipt for a no', async () => {
+    await photoTurn({ now: new Date() });
+    await answer('no', { now: soon(5) });
+    expect(named(await memorySees())).toEqual([]);
+    expect(await saidOnThread()).toEqual([ASK, `declined|${TITLE}|${WHEN}`]);
+  });
+
+  it('nor does the receipt for a yes that came after an unanswered no', async () => {
+    await photoTurn({ now: new Date() });
+    await answer('no', { now: soon(5), receipt: 'unwritten' });
+    await answer('yes', { now: soon(8) });
+    expect(named(await memorySees())).toEqual([]);
+    expect(await saidOnThread()).toEqual([ASK, `declined|${TITLE}|${WHEN}`]);
+  });
+
+  it('nor does a reply written while the ask still stands', async () => {
+    await photoTurn({ now: new Date() });
+    const reply = `Do you mean ${TITLE} on the 18th?`;
+    const { remembered } = await answer('unplaced', { now: soon(5), reply });
+    expect(named(await memorySees())).toEqual([]);
+    expect(remembered).toEqual(['']);
+    expect(await saidOnThread()).toEqual([ASK, reply]);
+  });
+
+  it('a later reply about something else is read again once the ask is answered', async () => {
+    await photoTurn({ now: new Date() });
+    await answer('no', { now: soon(5) });
+    const { remembered } = await answer('unplaced', { now: soon(10), reply: 'Swim is at 9.' });
+    expect((await memorySees()).map((turn) => turn.content)).toContain('Swim is at 9.');
+    expect(remembered).toEqual(['Swim is at 9.']);
+  });
+
+  it('the receipt for a yes is read', async () => {
+    await photoTurn({ now: new Date() });
+    await answer('yes', { now: soon(5) });
+    expect(named(await memorySees())).toEqual([`added|${TITLE}|${WHEN}`]);
+  });
+
+  it("a no to the coach's own offer is read, as it is today", async () => {
+    const carrier = await outboundRow(new Date());
+    await recordCoachCalendarOffer(db.database, {
+      ...family,
+      channelMessageId: carrier,
+      title: TITLE,
+      startsAt: new Date(STARTS_AT),
+      location: null,
+      now: new Date(),
+    });
+    await answer('no', { now: soon(5) });
+    expect(named(await memorySees())).toEqual([`declined|${TITLE}|${WHEN}`]);
   });
 });
 
@@ -611,6 +709,15 @@ describe('the answer', () => {
     expect((await onlyOffer()).resolution).toBe('declined');
   });
 
+  it('a yes whose receipt could not be written is placed and audited once', async () => {
+    await photoTurn();
+    await answer('yes', { receipt: 'unwritten' });
+    await answer('yes', { now: new Date(NOW.getTime() + 6 * 60_000) });
+    expect(await events()).toHaveLength(1);
+    expect(await audits('photo_date_added')).toHaveLength(1);
+    expect((await onlyOffer()).resolution).toBe('added');
+  });
+
   it('a no whose receipt could not be written is audited once and still refuses a later yes', async () => {
     await photoTurn();
     await answer('no', { receipt: 'unwritten' });
@@ -649,6 +756,69 @@ describe('the answer', () => {
     },
   );
 
+  describe('two parents who each sent the same page', () => {
+    async function bothAsked() {
+      const first = family;
+      const other = await seedFamily(db.database);
+      await db.database
+        .insert(schema.familyMembers)
+        .values({ familyId: first.familyId, userId: other.parentUserId, role: 'co_parent' });
+      await photoTurn();
+      family = { familyId: first.familyId, parentUserId: other.parentUserId };
+      await db.database
+        .update(schema.users)
+        .set({ timezone: 'America/Toronto' })
+        .where(eq(schema.users.id, other.parentUserId));
+      await photoTurn({ now: new Date(NOW.getTime() + 60_000) });
+      expect(await offers()).toHaveLength(2);
+      return { first: first.parentUserId, second: other.parentUserId };
+    }
+
+    it('both say yes: it is on the week once, and each yes is audited and closed', async () => {
+      const { first, second } = await bothAsked();
+      await answer('yes', { parentUserId: first });
+      await answer('yes', { parentUserId: second, now: new Date(NOW.getTime() + 10 * 60_000) });
+      const placed = await events();
+      expect(placed.map((row) => row.title)).toEqual([TITLE]);
+      const added = await audits('photo_date_added');
+      expect(added.map((row) => row.actor).sort()).toEqual([first, second].sort());
+      expect(added.map((row) => row.targetId)).toEqual([placed[0]?.id, placed[0]?.id]);
+      expect((await offers()).map((row) => row.resolution)).toEqual(['added', 'added']);
+    });
+
+    it('a second yes whose receipt could not be written is audited once', async () => {
+      const { first, second } = await bothAsked();
+      await answer('yes', { parentUserId: first });
+      for (const minutes of [10, 12]) {
+        await answer('yes', {
+          parentUserId: second,
+          now: new Date(NOW.getTime() + minutes * 60_000),
+          receipt: 'unwritten',
+        });
+      }
+      expect(await events()).toHaveLength(1);
+      expect(await audits('photo_date_added')).toHaveLength(2);
+    });
+
+    it('the first was taken off the week again: the second yes puts it back', async () => {
+      const { first, second } = await bothAsked();
+      await answer('yes', { parentUserId: first });
+      await db.database
+        .update(schema.familyEvents)
+        .set({ deletedAt: NOW })
+        .where(eq(schema.familyEvents.familyId, family.familyId));
+      await answer('yes', { parentUserId: second, now: new Date(NOW.getTime() + 10 * 60_000) });
+      expect((await events()).filter((row) => row.deletedAt === null)).toHaveLength(1);
+    });
+
+    it('a no from one leaves the other free to say yes', async () => {
+      const { first, second } = await bothAsked();
+      await answer('no', { parentUserId: first });
+      await answer('yes', { parentUserId: second, now: new Date(NOW.getTime() + 10 * 60_000) });
+      expect(await events()).toHaveLength(1);
+    });
+  });
+
   it("a co-parent's yes does nothing", async () => {
     await photoTurn();
     const other = await seedFamily(db.database);
@@ -677,22 +847,10 @@ describe('the answer', () => {
   it('a yes to another open question places that one and not this', async () => {
     await photoTurn();
     const photo = await onlyOffer();
-    const [carrier] = await db.database
-      .insert(schema.channelMessages)
-      .values({
-        familyId: family.familyId,
-        parentUserId: family.parentUserId,
-        channel: 'sms',
-        direction: 'out',
-        category: 'reply',
-        status: 'sent',
-        sentAt: NOW,
-        createdAt: NOW,
-      })
-      .returning({ id: schema.channelMessages.id });
+    const carrier = await outboundRow(NOW);
     await recordCoachCalendarOffer(db.database, {
       ...family,
-      channelMessageId: carrier?.id as string,
+      channelMessageId: carrier,
       title: 'Swim',
       startsAt: new Date('2026-12-05T15:00:00.000Z'),
       location: null,

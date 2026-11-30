@@ -241,7 +241,13 @@ export function emailAlertOfferSubject(offer: OpenEmailAlertOffer): string {
  * at the handler, never a template. */
 export type EmailAlertOfferReplyOutcome =
   | { status: 'added'; offerId: string; facts: OfferReceiptFacts }
-  | { status: 'declined'; offerId: string; facts: OfferReceiptFacts }
+  | {
+      status: 'declined';
+      offerId: string;
+      facts: OfferReceiptFacts;
+      /** VIL-792: the receipt repeats a page the parent did not want remembered. */
+      readFromPage?: true;
+    }
   | { status: 'no_open_offer' };
 
 /**
@@ -292,25 +298,32 @@ export async function handleEmailAlertOfferReply(
   };
 
   const fromPage = offer.integrationId === PHOTO_DATE_INTEGRATION_ID;
+  const declined = {
+    status: 'declined' as const,
+    offerId: offer.id,
+    facts: { ...facts, happened: 'declined' as const },
+    ...(fromPage ? { readFromPage: true as const } : {}),
+  };
   if (input.polarity === 'no') {
     if (fromPage) await auditPhotoDateDeclined(database, offer, input);
-    return { status: 'declined', offerId: offer.id, facts };
+    return declined;
   }
 
   // The parent already refused this add. A later YES must not place it, even
   // while the offer is still open because its decline receipt has not gone out.
   if (
-    (fromPage && (await photoDateDeclined(database, offer, input))) ||
+    (fromPage && (await photoDateAudited(database, offer, input, 'photo_date_declined'))) ||
     (await parentDeclinedCalendarAdd(database, {
       familyId: input.familyId,
       title: offer.title,
       startsAt: offer.startsAt,
     }))
   ) {
-    return { status: 'declined', offerId: offer.id, facts: { ...facts, happened: 'declined' } };
+    return declined;
   }
 
-  await placeOfferedEvent(database, offer, input);
+  if (fromPage) await placePhotoDate(database, offer, input);
+  else await placeOfferedEvent(database, offer, input);
   // The coach also drafted this add. The parent's YES just placed it, so the draft
   // must leave the queue or the next YES is not answerable and the coach drafts it again.
   await supersedeUnapprovedCalendarAdds(database, {
@@ -459,23 +472,24 @@ async function parentDeclinedCalendarAdd(
   });
 }
 
-async function photoDateDeclined(
+async function photoDateAudited(
   database: Database,
   offer: OpenEmailAlertOffer,
   input: { familyId: string },
+  verb: 'photo_date_added' | 'photo_date_declined',
 ): Promise<boolean> {
-  const [declined] = await database
+  const [audited] = await database
     .select({ id: schema.auditLog.id })
     .from(schema.auditLog)
     .where(
       and(
         eq(schema.auditLog.familyId, input.familyId),
-        eq(schema.auditLog.actionTaken, 'photo_date_declined'),
+        eq(schema.auditLog.actionTaken, verb),
         sql`${schema.auditLog.after} ->> 'offer' = ${offer.id}`,
       ),
     )
     .limit(1);
-  return declined !== undefined;
+  return audited !== undefined;
 }
 
 /** A photo date has no draft behind it whose decline is audited, so its no is audited here,
@@ -485,7 +499,7 @@ async function auditPhotoDateDeclined(
   offer: OpenEmailAlertOffer,
   input: { familyId: string; parentUserId: string },
 ): Promise<void> {
-  if (await photoDateDeclined(database, offer, input)) return;
+  if (await photoDateAudited(database, offer, input, 'photo_date_declined')) return;
   await database.insert(schema.auditLog).values({
     familyId: input.familyId,
     actor: input.parentUserId,
@@ -495,6 +509,35 @@ async function auditPhotoDateDeclined(
     targetId: input.parentUserId,
     after: { offer: offer.id },
     audience: input.parentUserId,
+  });
+}
+
+/**
+ * Both parents may have sent the same page and both may say yes. The occasion goes on the
+ * week once: the second yes finds the row the first one placed, and only its audit is
+ * written. One at a time per household, so two yeses together cannot both find nothing.
+ */
+async function placePhotoDate(
+  database: Database,
+  offer: OpenEmailAlertOffer,
+  input: { familyId: string; parentUserId: string },
+): Promise<void> {
+  await database.transaction(async (transaction) => {
+    const tx = transaction as unknown as Database;
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`photo_date:${input.familyId}`}))`,
+    );
+    const heldId = await householdOccasionId(tx, { ...offer, familyId: input.familyId });
+    if (heldId === null) return placeOfferedEvent(tx, offer, input);
+    if (await photoDateAudited(tx, offer, input, 'photo_date_added')) return;
+    await tx.insert(schema.auditLog).values({
+      familyId: input.familyId,
+      actor: input.parentUserId,
+      actionTaken: 'photo_date_added',
+      targetTable: 'family_events',
+      targetId: heldId,
+      after: { kind: offer.kind, offer: offer.id },
+    });
   });
 }
 
@@ -561,7 +604,7 @@ async function placeOfferedEvent(
       // The extraction KIND and nothing else. Not the title, not the place, not the time:
       // an audit row a support agent can read is a copy of the email in a table that is
       // never redacted (the alert's own audit row keeps the same rule).
-      after: { kind: offer.kind },
+      after: { kind: offer.kind, ...(fromPage ? { offer: offer.id } : {}) },
     });
     noteTaskCompleted({
       familyId: input.familyId,
@@ -681,6 +724,26 @@ async function parentTimeZone(database: Database, parentUserId: string): Promise
   return parentTimeZoneForOffer(database, parentUserId);
 }
 
+/** The row on the week the household shares that is already this occasion, or null. */
+async function householdOccasionId(
+  database: Database,
+  input: { familyId: string; title: string; startsAt: Date },
+): Promise<string | null> {
+  const [event] = await database
+    .select({ id: schema.familyEvents.id })
+    .from(schema.familyEvents)
+    .where(
+      and(
+        eq(schema.familyEvents.familyId, input.familyId),
+        eq(schema.familyEvents.startsAt, input.startsAt),
+        householdFamilyEvent(),
+        sql`lower(trim(${schema.familyEvents.title})) = ${input.title.trim().toLowerCase()}`,
+      ),
+    )
+    .limit(1);
+  return event?.id ?? null;
+}
+
 /**
  * The occasion is already on the week the household shares, or on this parent's
  * kid-related Google block. A mirror row (`google_event_id` set) is one parent's
@@ -690,21 +753,9 @@ export async function occasionAlreadyHeld(
   database: Database,
   input: { familyId: string; parentUserId: string; title: string; startsAt: Date },
 ): Promise<boolean> {
-  const title = input.title.trim().toLowerCase();
-  const [event] = await database
-    .select({ id: schema.familyEvents.id })
-    .from(schema.familyEvents)
-    .where(
-      and(
-        eq(schema.familyEvents.familyId, input.familyId),
-        eq(schema.familyEvents.startsAt, input.startsAt),
-        householdFamilyEvent(),
-        sql`lower(trim(${schema.familyEvents.title})) = ${title}`,
-      ),
-    )
-    .limit(1);
-  if (event) return true;
+  if ((await householdOccasionId(database, input)) !== null) return true;
 
+  const title = input.title.trim().toLowerCase();
   const [block] = await database
     .select({ eventId: schema.parentCalendarBlocks.eventId })
     .from(schema.parentCalendarBlocks)

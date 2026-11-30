@@ -71,6 +71,7 @@ import { loadOpenCheckupOffer } from '~/lib/health/offer';
 import { defaultHealthReplyDeps } from '~/lib/health/reply';
 import { createCalendarOfferReader } from '~/lib/integrations/calendar-offer-read';
 import {
+  PHOTO_DATE_INTEGRATION_ID,
   emailAlertOfferSubject,
   emailAlertOfferSummary,
   loadOpenEmailAlertOffers,
@@ -1151,6 +1152,9 @@ export function defaultOpenQuestionReader(options?: OpenQuestionReaderOptions): 
             askedAt: await askSent(database, input.familyId, offer.askedVia),
             title: offer.title,
             startsAt: offer.startsAt.toISOString(),
+            ...(offer.integrationId === PHOTO_DATE_INTEGRATION_ID
+              ? { readFromPage: true as const }
+              : {}),
           })),
         );
       },

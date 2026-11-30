@@ -86,7 +86,7 @@ function calendarFor(locale: string): Calendar {
         // 2026年12月18日
         '(?:(?<!\\d)(\\d{4})年 ?)?(?<!\\d)(\\d{1,2})月 ?(\\d{1,2})[日号號]',
         // December 18th, 2026
-        `(?<!\\p{L})(${month})(?!\\p{L})\\.? (\\d{1,2})(?!\\d|:| ?h(?!\\p{L})| ?[ap]\\.? ?m(?!\\p{L}))${ordinal}${year}`,
+        `(?<!\\p{L})(${month})(?!\\p{L})\\.? (\\d{1,2})(?!\\d|:\\d| ?h(?!\\p{L})| ?[ap]\\.? ?m(?!\\p{L}))${ordinal}${year}`,
         // 18 de diciembre de 2026
         `(?<![\\d:])(\\d{1,2})${ordinal} (?:of |de )?(${month})(?!\\p{L})\\.?${year}`,
       ].join('|'),
@@ -170,7 +170,8 @@ function readClocks(text: string): Clocks | 'no_time' | 'unclear' {
     if (before) {
       const gap = text.slice(before.end, clock.start);
       const also = ALSO.test(gap) || (before.french && clock.french && ALSO_FRENCH.test(gap));
-      if (!also) return 'unclear';
+      // Two ways of writing one: "7 pm, 2h" is a clock and how long it lasts.
+      if (!also || before.french !== clock.french) return 'unclear';
     }
     const next = clocks[at + 1];
     const until = next !== undefined && UNTIL.test(text.slice(clock.end, next.start));
@@ -191,6 +192,8 @@ function readClocks(text: string): Clocks | 'no_time' | 'unclear' {
       at += 1;
       hours = true;
     }
+    const earlier = starts.at(-1);
+    if (earlier !== undefined && start < earlier) return 'unclear';
     starts.push(start);
   }
   const last = clocks[clocks.length - 1] as Clock;

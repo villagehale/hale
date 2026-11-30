@@ -47,6 +47,9 @@ describe('readPageDate: one date and its clock', () => {
     ['le vendredi 18 décembre, de 18 h à 20 h', kept('2026-12-18', 'fri', '18:00')],
     ['el viernes 18 de diciembre a las 6:30 pm', kept('2026-12-18', 'fri', '18:30')],
     ['December 18, 2026 - 6:30 pm', kept('2026-12-18', 'fri', '18:30')],
+    // A colon that ends the date, not one inside a clock.
+    ['Dec 5: 9 am, 12 pm, 3 pm', kept('2026-12-05', 'sat', '09:00', '12:00', '15:00')],
+    ['18 décembre: 18 h', kept('2026-12-18', 'fri', '18:00')],
     // Today, later today.
     ['November 30, 6 pm', kept('2026-11-30', 'mon', '18:00')],
   ])('%s', (text, expected) => {
@@ -73,6 +76,8 @@ describe('readPageDate: what it refuses, by name', () => {
     ['Friday, December 18, 2026', 'no_time'],
     ['December 18, all day', 'no_time'],
     ['December 18, 6:30', 'unclear'],
+    ['Dec 5:30 pm', 'no_date'],
+    ['Dec 15:30', 'no_date'],
     ['December 18 at 6', 'unclear'],
     ['December 18, room 204, 6 pm', 'unclear'],
     ['December 18, 25:00', 'unclear'],
@@ -136,6 +141,14 @@ describe('readPageDate: what it refuses, by name', () => {
     'Dec 18, 20.15',
     'Dec 18, 6:30 pm, tickets 20.15',
     'Dec 10.10 pm',
+    // How long it lasts, or a clock that has crossed into the next day.
+    'Dec 18, 7 pm, 2h',
+    'Dec 18, 7 pm, 1h30',
+    'Dec 18, 10 am, 12h',
+    'Dec 18, 18:30, 1h30',
+    'Dec 18, 18:30 & 20 h',
+    '18 décembre, 19 h, 2 h',
+    'Dec 18, 10 pm and 12 am',
     // A hyphen that may join the day to the clock.
     'December 5-7 pm',
     'December 5 - 7 pm',
