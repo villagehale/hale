@@ -12,7 +12,7 @@ const OUT = '/tmp/og-preview';
 mkdirSync(OUT, { recursive: true });
 
 function query(partial: Partial<ShareCardQuery>): ShareCardQuery {
-  return {
+  const card: ShareCardQuery = {
     locale: 'en',
     phase: 'black_friday',
     currency: 'CAD',
@@ -20,6 +20,8 @@ function query(partial: Partial<ShareCardQuery>): ShareCardQuery {
     paid: false,
     ...partial,
   };
+  // The painter keys Cyber Monday off the gate, not the phase name.
+  return { ...card, bf24: card.phase === 'black_friday' };
 }
 
 const jobs: Array<{ file: string; card: ReturnType<typeof paintShareCard> }> = [];

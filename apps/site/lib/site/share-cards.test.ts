@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { PROMO_PRICE_DISPLAY, currencyFromIpCountry } from '@hale/types';
+import {
+  BLACK_FRIDAY_PRICE_DISPLAY,
+  BLACK_FRIDAY_WINDOW_END_MS,
+  BLACK_FRIDAY_WINDOW_START_MS,
+  PROMO_PRICE_DISPLAY,
+} from '@hale/types';
 import { describe, expect, it, vi } from 'vitest';
 import { tx } from '~/components/redesign/tx';
 import { H1 } from '~/lib/site/narrative';
@@ -21,7 +26,18 @@ import {
   shareCardQueryString,
   shareCardUrl,
   shareCardVisibleText,
+  shareImageCacheControl,
 } from './share-cards';
+
+/** Cyber Monday home line: Plus first, holiday price struck, today's price beside it. */
+const CM_HOME =
+  `Plus ${PROMO_PRICE_DISPLAY.plus.CAD.perYear} ${BLACK_FRIDAY_PRICE_DISPLAY.plus.CAD.perYear}` +
+  ` · Max ${PROMO_PRICE_DISPLAY.family.CAD.perYear} ${BLACK_FRIDAY_PRICE_DISPLAY.family.CAD.perYear}`;
+/** Cyber Monday everywhere else: Max first, same struck regulars. */
+const CM_LINE =
+  `Max ${PROMO_PRICE_DISPLAY.family.CAD.perYear} ${BLACK_FRIDAY_PRICE_DISPLAY.family.CAD.perYear}` +
+  ` · Plus ${PROMO_PRICE_DISPLAY.plus.CAD.perYear} ${BLACK_FRIDAY_PRICE_DISPLAY.plus.CAD.perYear}`;
+const HOLIDAY_LINE = 'Max $329/yr $99/yr · Plus $159/yr $59/yr';
 
 const LOCALES: Locale[] = ['en', 'fr', 'zh'];
 const PHASES = ['black_friday', 'holiday'] as const;
@@ -109,7 +125,9 @@ describe('share card query', () => {
       search: { promo_phase: 'holiday', promo_cc: 'US' },
       env: { VERCEL_ENV: 'preview' },
     });
-    expect(card).toMatchObject({ locale: 'en', phase: 'holiday', currency: 'USD', offer: true });
+    expect(card).toMatchObject({ locale: 'en', phase: 'holiday', currency: 'CAD', offer: true });
+    expect(paintShareCard('pricing', card).prices).toBe(HOLIDAY_LINE);
+    expect(paintShareCard('pricing', card).prices).not.toMatch(/\$79|\$39|C\$|USD/);
   });
 
   it('turns the offer on in French and Chinese, including a preview review query', () => {
@@ -150,34 +168,41 @@ describe('share card query', () => {
     );
     const cad = paintShareCard('home', open);
     expect(cad.flag).toBe('Ends Monday at midnight');
-    expect(cad.prices).toBe('Plus $39/yr · Max $59/yr');
+    expect(cad.prices).toBe(CM_HOME);
+    expect(cad.priceRuns?.filter((run) => run.strike).map((run) => run.text)).toEqual([
+      PROMO_PRICE_DISPLAY.plus.CAD.perYear,
+      PROMO_PRICE_DISPLAY.family.CAD.perYear,
+    ]);
     expect(cad.headline).toBe(HOME_CARD.en.plain);
     expect(cad.flag).not.toMatch(/PT|ET|time zone/i);
     const usd = shareCardQueryFrom({ locale: 'en', now: inside, country: 'US', env: BF_ENV });
-    expect(paintShareCard('home', usd).prices).toBe('Plus $29/yr · Max $49/yr');
+    expect(paintShareCard('home', usd).prices).toBe(CM_HOME);
+    expect(usd.currency).toBe('CAD');
     expect(shut.phase).toBe('holiday');
     expect(shut.bf24).toBe(false);
     expect(paintShareCard('home', shut).flag).toBe('Holiday Sale');
-    expect(paintShareCard('home', shut).prices).toBe('Max $99/yr · Plus $59/yr');
+    expect(paintShareCard('home', shut).prices).toBe(HOLIDAY_LINE);
     const pricing = paintShareCard('pricing', open);
     expect(pricing.headline).toBe('Cyber Monday sale: Max for $59/yr.');
     expect(pricing.alt).toBe('Hale. Cyber Monday sale: Max for $59/yr.');
     expect(pricing.flag).toBe('Cyber Monday sale');
-    expect(pricing.prices).toBe('Max $59/yr · Plus $39/yr');
+    expect(pricing.prices).toBe(CM_LINE);
     expect(shareCardVisibleText(pricing)).not.toMatch(/Holiday|C\$|US\$|\bCAD\b|\bUSD\b/);
-    expect(paintShareCard('pricing', usd).headline).toBe('Cyber Monday sale: Max for $49/yr.');
+    expect(paintShareCard('pricing', usd).headline).toBe('Cyber Monday sale: Max for $59/yr.');
+    expect(paintShareCard('pricing', usd).prices).toBe(CM_LINE);
     const faq = paintShareCard('faq', open);
     expect(faq.flag).toBe('Cyber Monday sale');
-    expect(faq.prices).toBe('Max $59/yr · Plus $39/yr');
+    expect(faq.prices).toBe(CM_LINE);
     expect(faq.alt).not.toMatch(/Holiday|C\$/);
     const missing = shareCardQueryFrom({
       locale: 'en',
       now: inside,
-      country: 'CA',
+      country: 'US',
       env: { HOLIDAY_PROMO_ENABLED: 'true', VERCEL_ENV: 'production' },
     });
-    expect(missing.bf24).toBe(false);
-    expect(paintShareCard('home', missing).prices).toBe('Max $99/yr · Plus $59/yr');
+    expect(missing.bf24).toBe(true);
+    expect(missing.currency).toBe('CAD');
+    expect(paintShareCard('home', missing).prices).toBe(CM_HOME);
     const french = shareCardQueryFrom({ locale: 'fr', now: inside, country: 'CA', env: BF_ENV });
     expect(french.bf24).toBe(true);
     expect(shareCardUrl('home', french)).toContain('bf24');
@@ -208,7 +233,11 @@ describe('share card query', () => {
       }),
     );
     expect(after.alt).toBe('Hale. Holiday Sale: Max for $99/yr.');
-    expect(after.prices).toBe('Max $99/yr · Plus $59/yr');
+    expect(after.prices).toBe(HOLIDAY_LINE);
+    expect(after.priceRuns?.filter((run) => run.strike).map((run) => run.text)).toEqual([
+      '$329/yr',
+      '$159/yr',
+    ]);
     expect(shareCardVisibleText(after)).not.toMatch(/C\$|US\$|\bCAD\b|\bUSD\b/);
   });
 
@@ -222,7 +251,8 @@ describe('share card query', () => {
       env: { ...BF_ENV, VERCEL_ENV: 'preview' },
     });
     expect(shareCardUrl('home', preview)).toContain('&bf24=1&bf=1');
-    expect(paintShareCard('home', preview).prices).toBe('Plus $29/yr · Max $49/yr');
+    expect(preview.currency).toBe('CAD');
+    expect(paintShareCard('home', preview).prices).toBe(CM_HOME);
     const hidden = shareCardQueryFrom({
       locale: 'en',
       now,
@@ -245,10 +275,14 @@ describe('share card query', () => {
       `${SITE_URL}/og/home?v=${SHARE_CARD_VERSION}&locale=en&phase=black_friday&cc=CAD&offer=1&paid=0&bf=1&bf24=1`,
     );
     const forced = shareCardQueryFromUrl(image, now, { ...BF_ENV, VERCEL_ENV: 'preview' });
-    expect(paintShareCard('home', forced).prices).toBe('Plus $39/yr · Max $59/yr');
+    expect(paintShareCard('home', forced).prices).toBe(CM_HOME);
+    const usdUrl = new URL(image.href.replace('cc=CAD', 'cc=USD'));
+    const fromUsd = shareCardQueryFromUrl(usdUrl, now, { ...BF_ENV, VERCEL_ENV: 'preview' });
+    expect(fromUsd.currency).toBe('CAD');
+    expect(paintShareCard('home', fromUsd).prices).toBe(CM_HOME);
     const ignored = shareCardQueryFromUrl(image, now, BF_ENV);
     expect(ignored.bf24).toBe(false);
-    expect(paintShareCard('home', ignored).prices).toBe('Max $99/yr · Plus $59/yr');
+    expect(paintShareCard('home', ignored).prices).toBe(HOLIDAY_LINE);
     const bumpOnly = new URL(
       `${SITE_URL}/og/home?v=${SHARE_CARD_VERSION}&locale=en&phase=black_friday&cc=CAD&offer=1&paid=0&bf24=1`,
     );
@@ -258,35 +292,118 @@ describe('share card query', () => {
     });
     expect(stale.bf24).toBe(false);
     expect(paintShareCard('home', stale).flag).toBe('Holiday Sale');
-    expect(paintShareCard('home', stale).prices).toBe('Max $99/yr · Plus $59/yr');
+    expect(paintShareCard('home', stale).prices).toBe(HOLIDAY_LINE);
   });
 
-  it('uses CAD when no country is known, the same default as the site', () => {
+  it('paints the same Canadian prices for US, CA, and unknown geo', () => {
+    const during = new Date(BLACK_FRIDAY_WINDOW_END_MS - 60_000);
+    const after = new Date(BLACK_FRIDAY_WINDOW_END_MS);
+    for (const country of ['US', 'CA', null] as const) {
+      for (const locale of LOCALES) {
+        const open = shareCardQueryFrom({ locale, now: during, country, env: BF_ENV });
+        const shut = shareCardQueryFrom({ locale, now: after, country, env: BF_ENV });
+        expect(open.currency, `${locale} ${country}`).toBe('CAD');
+        expect(shut.currency, `${locale} ${country}`).toBe('CAD');
+        expect(open.bf24, `${locale} ${country}`).toBe(true);
+        expect(shut.bf24, `${locale} ${country}`).toBe(false);
+        const homeOpen = paintShareCard('home', open);
+        const pricingOpen = paintShareCard('pricing', open);
+        const homeShut = paintShareCard('home', shut);
+        const pricingShut = paintShareCard('pricing', shut);
+        expect(homeOpen.prices, `${locale} ${country}`).toBe(CM_HOME);
+        expect(homeOpen.prices, `${locale} ${country}`).not.toMatch(/\$29|\$49|C\$|USD/);
+        expect(pricingOpen.prices, `${locale} ${country}`).not.toMatch(/\$29|\$49|\$79|C\$|USD/);
+        if (locale === 'en') {
+          expect(pricingOpen.prices).toBe(CM_LINE);
+          expect(homeShut.prices).toBe(HOLIDAY_LINE);
+          expect(pricingShut.prices).toBe(HOLIDAY_LINE);
+        } else if (locale === 'fr') {
+          expect(pricingOpen.prices).toBe('Max 99 $/an 59 $/an · Plus 59 $/an 39 $/an');
+          expect(pricingShut.prices).toBe('Max 329 $/an 99 $/an · Plus 159 $/an 59 $/an');
+          expect(homeShut.prices).toBe('Max 329 $/an 99 $/an · Plus 159 $/an 59 $/an');
+        } else {
+          expect(pricingOpen.prices).toBe('Max 每年 $99 每年 $59 · Plus 每年 $59 每年 $39');
+          expect(pricingShut.prices).toBe('Max 每年 $329 每年 $99 · Plus 每年 $159 每年 $59');
+          expect(homeShut.prices).toBe('Max 每年 $329 每年 $99 · Plus 每年 $159 每年 $59');
+        }
+      }
+    }
+  });
+
+  it('uses CAD when no country is known, including when server currency is on', () => {
     const now = new Date('2026-11-25T12:00:00-05:00');
     const env = { HOLIDAY_PROMO_ENABLED: 'true', VERCEL_ENV: 'production' };
-    expect(currencyFromIpCountry(null)).toBe('CAD');
     expect(shareCardQueryFrom({ locale: 'en', now, country: null, env }).currency).toBe('CAD');
     expect(
       shareCardQueryFrom({
         locale: 'en',
         now,
+        country: 'US',
         env: { ...env, CHECKOUT_SERVER_CURRENCY_ENABLED: 'true' },
       }).currency,
     ).toBe('CAD');
+    const priced = paintShareCard(
+      'home',
+      shareCardQueryFrom({
+        locale: 'en',
+        now,
+        country: 'US',
+        env: { ...env, CHECKOUT_SERVER_CURRENCY_ENABLED: 'true' },
+      }),
+    );
+    expect(priced.prices).toBe(HOLIDAY_LINE);
+  });
+});
+
+describe('share image cache', () => {
+  it('expires a cyber monday image at the gate, not a day later', () => {
+    const now = new Date(BLACK_FRIDAY_WINDOW_END_MS - 125_000);
+    expect(shareImageCacheControl(now)).toBe('public, max-age=125, s-maxage=125, must-revalidate');
+    expect(shareImageCacheControl(now)).not.toContain('stale-while-revalidate');
+  });
+
+  it('does not cache across the gate opening, and caches a day once it has shut', () => {
+    const early = new Date(BLACK_FRIDAY_WINDOW_START_MS - 5_000);
+    expect(shareImageCacheControl(early)).toBe('public, max-age=5, s-maxage=5, must-revalidate');
+    const wayEarly = new Date(BLACK_FRIDAY_WINDOW_START_MS - 3 * 86_400_000);
+    expect(shareImageCacheControl(wayEarly)).toContain('max-age=86400');
+    expect(shareImageCacheControl(new Date(BLACK_FRIDAY_WINDOW_END_MS))).toContain('max-age=86400');
+  });
+
+  it('does not store a preview clock pin', () => {
+    expect(
+      shareImageCacheControl(new Date(BLACK_FRIDAY_WINDOW_END_MS - 1000), { bypass: true }),
+    ).toBe('private, no-store');
+  });
+
+  it('does not read request geo or cookies when painting the image', () => {
+    const source = [
+      readFileSync(fileURLToPath(new URL('./share-cards.ts', import.meta.url)), 'utf8'),
+      readFileSync(
+        fileURLToPath(new URL('../../app/og/[card]/route.tsx', import.meta.url)),
+        'utf8',
+      ),
+      readFileSync(
+        fileURLToPath(new URL('../../app/og/answers/[slug]/route.tsx', import.meta.url)),
+        'utf8',
+      ),
+    ].join('\n');
+    expect(source).not.toContain('x-vercel-ip-country');
+    expect(source).not.toMatch(/\.get\(['"]cookie['"]\)|request\.cookies/);
+    expect(source).not.toContain('max-age=86400');
+    expect(source).toContain('shareImageCacheControl');
   });
 });
 
 describe('share card copy', () => {
-  it('paints the shared promo prices, in both currencies', () => {
+  it('paints Canadian holiday prices even when the query says USD', () => {
     for (const currency of CURRENCIES) {
       const card = paintShareCard(
         'home',
         query({ locale: 'en', currency, offer: true, phase: 'holiday' }),
       );
-      expect(card.prices).toBe(
-        `Max $${PROMO_PRICE_DISPLAY.family[currency].amount}/yr · Plus $${PROMO_PRICE_DISPLAY.plus[currency].amount}/yr`,
-      );
-      expect(card.prices).not.toMatch(/C\$|US\$/);
+      expect(card.prices).toBe(HOLIDAY_LINE);
+      expect(card.prices).not.toMatch(/C\$|US\$|\$79/);
       expect(card.flag).toBe('Holiday Sale');
     }
   });
@@ -297,7 +414,7 @@ describe('share card copy', () => {
     expect(on.alt).toBe('Hale. Holiday Sale: Max for $99/yr.');
     expect(
       paintShareCard('pricing', query({ locale: 'en', offer: true, currency: 'USD' })).headline,
-    ).toBe('Holiday Sale: Max for $79/yr.');
+    ).toBe('Holiday Sale: Max for $99/yr.');
     expect(paintShareCard('pricing', query({ locale: 'en', offer: false })).headline).toBe(
       'More done for you, all year.',
     );
@@ -309,7 +426,7 @@ describe('share card copy', () => {
     );
   });
 
-  it('paints the localized sale on French and Chinese pricing cards only', () => {
+  it('paints the localized Canadian sale on French and Chinese home and pricing cards', () => {
     for (const locale of ['fr', 'zh'] as const) {
       for (const phase of PHASES) {
         for (const id of SHARE_CARD_IDS) {
@@ -323,14 +440,16 @@ describe('share card copy', () => {
               paid: id === 'checkout',
             }),
           );
-          if (id === 'pricing') {
-            expect(card.flag, `${locale} ${phase}`).toBe(
+          if (id === 'pricing' || id === 'home') {
+            expect(card.flag, `${locale} ${phase} ${id}`).toBe(
               locale === 'fr' ? 'Soldes des Fêtes' : '节日特惠',
             );
-            expect(card.prices, `${locale} ${phase}`).toBe(
-              locale === 'fr' ? 'Max 79 $/an · Plus 39 $/an' : 'Max 每年 $79 · Plus 每年 $39',
+            expect(card.prices, `${locale} ${phase} ${id}`).toBe(
+              locale === 'fr'
+                ? 'Max 329 $/an 99 $/an · Plus 159 $/an 59 $/an'
+                : 'Max 每年 $329 每年 $99 · Plus 每年 $159 每年 $59',
             );
-            expect(card.prices, `${locale} ${phase}`).not.toMatch(/C\$|US\$|\bCAD\b|\bUSD\b/);
+            expect(card.prices, `${locale} ${phase} ${id}`).not.toMatch(/C\$|US\$|\bCAD\b|\bUSD\b/);
             continue;
           }
           expect(card.flag, `${locale} ${phase} ${id}`).toBeNull();
