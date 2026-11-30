@@ -80,6 +80,18 @@ describe('onlyEnv', () => {
     expect(() => onlyEnv(flags, payment, '')).toThrow('the catalog has no flag');
   });
 
+  it.each([
+    'NODE_OPTIONS=--require=/tmp/x.js',
+    'PATH=/tmp',
+    'npm_config_script_shell=sh',
+    'X_ENABLED=$(id)',
+    'X_ENABLED=',
+    'X_ENABLED=true=1',
+    ' NODE_OPTIONS=x',
+  ])('sets nothing but a flag: %s', (entry) => {
+    expect(() => onlyEnv(flags, payment, `A_ENABLED,${entry}`)).toThrow('is not a flag assignment');
+  });
+
   it('is what the command runs with, even when the shell exports another flag', () => {
     const run = spawnSync(
       process.execPath,

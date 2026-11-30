@@ -25,6 +25,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const catalogPath = path.join(root, 'packages', 'flags', 'src', 'catalog.ts');
+// A flag outside the catalog. Nothing else may be set from a dispatched run's input.
+const RAW_FLAG = /^[A-Z][A-Z0-9_]*_ENABLED=[a-z0-9]{1,16}$/;
 const LAUNCH_PAYMENT_ENV = new Set(['BROWSER_USE_SIGNUP_PAYMENT_ENABLED']);
 // PROACTIVE_SENDS_PAUSED refuses every proactive send when on, so no launch state has it on.
 // PROACTIVE_WEEKLY_CAP_ENABLED stays off until Barton says go.
@@ -123,7 +125,8 @@ export function onlyEnv(flags, paymentEnvOnly, list) {
   for (const entry of names) {
     const [name, value] = entry.split('=', 2);
     const spec = flags.find((row) => row.env === name);
-    if (value !== undefined) env[name] = value;
+    if (value !== undefined && RAW_FLAG.test(entry)) env[name] = value;
+    else if (value !== undefined) throw new Error(`--only: '${name}' is not a flag assignment`);
     else if (spec) env[name] = onValue(spec);
     else if (paymentEnvOnly.some((row) => row.env === name)) env[name] = 'true';
     else throw new Error(`--only: the catalog has no flag '${name}'; give its value as NAME=value`);
