@@ -3,7 +3,14 @@ import { schema } from '@hale/db';
 import type { PlanTier } from '@hale/types';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { endBillingForFamilyErasure } from '~/lib/billing/erasure-billing';
 import { verifyPricingCheckoutCode } from '~/lib/billing/pricing-checkout';
+import {
+  ERASURE_BILLING_PAGE_ROUTE,
+  pageErasureBillingNotEnded,
+  pageFailureAlerts,
+} from '~/lib/monitoring/failure-page';
+import { runDeletionSweep } from '~/lib/rights/delete';
 import { type FakeStripe, createFakeStripe, stripeError } from '~/lib/testing/fake-stripe';
 import { type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
 import { billingRevokeUnresolvedSentence } from '~/lib/trail/verbs';
@@ -91,7 +98,7 @@ function harness(env: Record<string, string> = FLAGS_ON) {
   };
   const apply = (event: Record<string, unknown>) =>
     applyStripeBillingEvent(signed(event), db.database, TIERS, {}, deps);
-  return { fake, unresolved, held, pages, apply };
+  return { fake, unresolved, held, pages, apply, deps };
 }
 
 async function family(tier: PlanTier, suffix: string): Promise<string> {
@@ -644,6 +651,158 @@ describe('a refund of a direct /pricing checkout', () => {
     expect((await purchase(id))?.endedAt).toEqual(NOW);
     expect(await h.apply(failed)).toEqual({ status: 'duplicate' });
     expect(h.unresolved).toHaveLength(1);
+  });
+
+  describe('unbound, with another open invoice on the customer, so the cancel is held', () => {
+    const owed = () =>
+      db.database
+        .select({ identifier: schema.rateLimits.identifier })
+        .from(schema.rateLimits)
+        .where(eq(schema.rateLimits.route, ERASURE_BILLING_PAGE_ROUTE));
+    const heldPage = (id: string) =>
+      `Hale: a /pricing purchase nobody has claimed was refunded in full, and its subscription was left live: another invoice on its customer is open and cancelling would stop its collection. A person decides. on file sub_${id}.`;
+
+    beforeEach(() => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
+
+    afterEach(async () => {
+      vi.restoreAllMocks();
+      await db.database
+        .delete(schema.rateLimits)
+        .where(eq(schema.rateLimits.route, ERASURE_BILLING_PAGE_ROUTE));
+    });
+
+    async function heldRefund(prefix: string, phoneHash?: string) {
+      const h = harness();
+      const id = `${prefix}${serial}`;
+      buy(h.fake, id, null);
+      await checkout(id);
+      if (phoneHash) {
+        await db.database
+          .update(schema.pricingCheckoutPayments)
+          .set({ phoneE164Hash: phoneHash })
+          .where(eq(schema.pricingCheckoutPayments.stripeSessionId, `cs_test_${id}`));
+      }
+      h.fake.addOpenInvoice({
+        id: `in_open_${id}`,
+        customer: `cus_${id}`,
+        subscriptionId: null,
+        created: NOW_S,
+      });
+      return { ...h, id, event: fullRefundEvent(h.fake, `ch_${id}`) };
+    }
+
+    it('is paged once with the subscription, and the purchase cannot be bound', async () => {
+      const { apply, fake, pages, held, id, event } = await heldRefund('dheld');
+
+      expect(await apply(event)).toEqual({
+        status: 'unresolved',
+        reason: 'cancel_would_stop_collection',
+        opsAlert: 'sent',
+      });
+      expect(fake.deletes()).toEqual([]);
+      expect((await purchase(id))?.endedAt).toEqual(NOW);
+      expect(pages).toEqual([heldPage(id)]);
+      expect(held).toEqual([]);
+      expect(await owed()).toEqual([]);
+
+      expect(await apply(event)).toEqual({ status: 'duplicate' });
+      expect(pages).toHaveLength(1);
+    });
+
+    it('a page Slack refused stays owed with the claim, and the cron posts it once', async () => {
+      const { deps, apply, id, event } = await heldRefund('dheldlost');
+      deps.pageDeps = { now: NOW, post: async () => 'failed' };
+
+      expect(await apply(event)).toEqual({
+        status: 'unresolved',
+        reason: 'cancel_would_stop_collection',
+        opsAlert: 'failed',
+      });
+      expect(await isClaimed(event.id)).toBe(true);
+      expect(await owed()).toHaveLength(1);
+      expect(await apply(event)).toEqual({ status: 'duplicate' });
+
+      const pages: string[] = [];
+      const cron = () =>
+        pageFailureAlerts(db.database, {
+          now: NOW,
+          post: async (text) => {
+            pages.push(text);
+            return 'sent';
+          },
+        });
+      expect((await cron()).erasureBilling).toEqual({ posted: 1, deduped: 0, failed: 0 });
+      expect((await cron()).erasureBilling).toBeUndefined();
+      expect(pages).toEqual([heldPage(id)]);
+      expect(await owed()).toEqual([]);
+    });
+
+    for (const pager of ['sent', 'failed'] as const) {
+      it(`a later erasure of the typed number still pages the subscription (first page ${pager})`, async () => {
+        const phoneHash = `e${serial}`.padEnd(64, 'e');
+        const { deps, apply, fake, id, event } = await heldRefund('dheldera', phoneHash);
+        deps.pageDeps = { now: NOW, post: async () => pager };
+        await apply(event);
+        const { familyId, parentUserId: userId } = await seedFamily(db.database, 'Erased family');
+        await db.database
+          .update(schema.families)
+          .set({ scheduledDeletionAt: new Date(NOW.getTime() - 60_000) })
+          .where(eq(schema.families.id, familyId));
+        await db.database.insert(schema.parentChannels).values({
+          familyId,
+          userId,
+          phoneE164Encrypted: 'fixture',
+          phoneE164Hash: phoneHash,
+          verifiedAt: NOW,
+        });
+
+        const pages: string[] = [];
+        const summary = await runDeletionSweep(
+          db.database,
+          NOW,
+          async () => {},
+          async () => ({ posted: 0, deduped: 0, failed: 0 }),
+          (due) =>
+            endBillingForFamilyErasure(db.database, due, {
+              env: FLAGS_ON,
+              now: NOW,
+              stripeFetch: fake.fetch,
+            }),
+          () =>
+            pageErasureBillingNotEnded(db.database, {
+              now: NOW,
+              post: async (text) => {
+                pages.push(text);
+                return 'sent';
+              },
+            }),
+        );
+
+        expect(summary.erasureBilling.unboundLeft).toBe(1);
+        expect(fake.subscriptions.get(`sub_${id}`)?.status).toBe('active');
+        expect(await purchase(id)).toBeUndefined();
+        const left = `Hale: a /pricing purchase nobody has claimed was removed from our records, because the phone number typed at checkout matches a family being erased. Nothing was cancelled and it may still bill. Find out in Stripe who paid before you cancel anything. on file sub_${id}.`;
+        expect([...pages].sort()).toEqual(
+          (pager === 'sent' ? [left] : [left, heldPage(id)]).sort(),
+        );
+      });
+    }
+
+    it('positive control: with no other open invoice the same refund ends it and owes nothing', async () => {
+      const h = harness();
+      const id = `dheldctl${serial}`;
+      buy(h.fake, id, null);
+      await checkout(id);
+
+      expect(await h.apply(fullRefundEvent(h.fake, `ch_${id}`))).toEqual({
+        status: 'unbound_ended',
+      });
+      expect(h.fake.subscriptions.get(`sub_${id}`)?.status).toBe('canceled');
+      expect(await owed()).toEqual([]);
+      expect(h.pages).toEqual([]);
+    });
   });
 
   it('a full refund nothing ties to a purchase still pages no_family and cancels nothing', async () => {

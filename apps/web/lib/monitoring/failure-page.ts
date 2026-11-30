@@ -466,10 +466,11 @@ export class CrisisInboundIdMissing extends Error {
  */
 export const ERASURE_GOOGLE_PAGE_ROUTE = 'ops:erasure-google-unconfirmed';
 /**
- * A family erased past its erasure wait that Stripe may still bill, or an unbound /pricing
- * purchase its erasure removed (UNBOUND_CHECKOUT_REASON). The claim row IS the record: the
- * family, or the purchase's row, is gone. Identifier `<family uuid>:<reason>:<subscription ids>`: the
- * metadata.familyId its subscriptions carry and the ids on file, because a direct checkout's
+ * A family erased past its erasure wait that Stripe may still bill, an unbound /pricing
+ * purchase its erasure removed (UNBOUND_CHECKOUT_REASON), or one refunded with its
+ * subscription left live (UNBOUND_REFUND_HELD_REASON). The claim row IS the record: no
+ * family holds the subscription. Identifier `<family uuid>:<reason>:<subscription ids>`, or
+ * `<purchase uuid>:…` for a held refund: the metadata.familyId its subscriptions carry and the ids on file, because a direct checkout's
  * may carry none, so a person can find and cancel them. Count 0 is owed; a paged row
  * is deleted, so the erased family's id does not outlive the page.
  */
@@ -525,7 +526,7 @@ export interface FailurePageResult {
   crisisUnanswered: FailurePageCounts;
   optOutHolds: FailurePageCounts;
   erasureGoogle: FailurePageCounts;
-  /** Present only when a family erased while Stripe may still bill it was owed a page. */
+  /** Present only when an ERASURE_BILLING_PAGE_ROUTE page was owed. */
   erasureBilling?: FailurePageCounts;
 }
 
@@ -682,6 +683,10 @@ export function composeErasureGoogleAlert(input: {
  * typed number matches the erased family's. Whose it is, is not known: nothing is cancelled. */
 export const UNBOUND_CHECKOUT_REASON = 'unbound_checkout';
 
+/** The claim's reason when a full refund of an unbound /pricing purchase ended its row and not
+ * its subscription, because the cancel would stop another invoice's collection. */
+export const UNBOUND_REFUND_HELD_REASON = 'unbound_refund_held';
+
 const SUBSCRIPTION_ID_RE = /^sub_[A-Za-z0-9_]+$/;
 
 /** Ids and a reason only: what a person finds the subscriptions in Stripe by. */
@@ -696,6 +701,12 @@ export function composeErasureBillingAlert(input: {
     return [
       'Hale: a /pricing purchase nobody has claimed was removed from our records, because the phone number typed at checkout matches a family being erased.',
       'Nothing was cancelled and it may still bill. Find out in Stripe who paid before you cancel anything.',
+      ...onFile,
+    ].join(' ');
+  }
+  if (input.reason === UNBOUND_REFUND_HELD_REASON) {
+    return [
+      'Hale: a /pricing purchase nobody has claimed was refunded in full, and its subscription was left live: another invoice on its customer is open and cancelling would stop its collection. A person decides.',
       ...onFile,
     ].join(' ');
   }
@@ -1852,9 +1863,9 @@ export async function pageErasureGoogleUnconfirmed(
   return counts;
 }
 
-/** One claim, recorded beside the DELETE that leaves nothing else naming the subscription. */
+/** One claim, recorded in the transaction that leaves nothing else naming the subscription. */
 export async function recordErasureBillingNotEnded(
-  database: Database,
+  database: Pick<Database, 'insert'>,
   input: { familyId: string; reason: string; subscriptionIds: readonly string[] },
 ): Promise<void> {
   const ids = input.subscriptionIds.filter((id) => SUBSCRIPTION_ID_RE.test(id));

@@ -12,7 +12,13 @@ import {
   stripePlanReaderFromEnv,
 } from '~/lib/billing/stripe-charge-context';
 import { alertUnsettledBillingPlan } from '~/lib/monitoring/billing-tier-alert';
-import { type OpsPagerOutcome, pageOps } from '~/lib/monitoring/failure-page';
+import {
+  type OpsPagerOutcome,
+  UNBOUND_REFUND_HELD_REASON,
+  pageErasureBillingNotEnded,
+  pageOps,
+  recordErasureBillingNotEnded,
+} from '~/lib/monitoring/failure-page';
 import type { ApplyStripeBillingDeps, ApplyStripeBillingResult } from './stripe-billing-apply.js';
 import {
   ENDED_SUBSCRIPTION,
@@ -251,8 +257,9 @@ class PurchaseBoundDuringSettle extends Error {}
 /**
  * A full refund of a direct checkout nobody has bound yet. There is no family and no plan,
  * so the same proof ends the subscription, and `ended_at` keeps the purchase from being
- * bound afterwards. That row is the record: audit_log needs a family. `bound` means a
- * family took the purchase meanwhile, and nothing was claimed.
+ * bound afterwards. That row is the record: audit_log needs a family. It says the purchase
+ * is over, not that its subscription is: a cancel that is held owes #ops a page that names
+ * it. `bound` means a family took the purchase meanwhile, and nothing was claimed.
  */
 export async function settleUnboundRefund(
   signal: Extract<PlanSignal, { kind: 'refund' }>,
@@ -266,9 +273,9 @@ export async function settleUnboundRefund(
     const outcome = truncated
       ? hold('truncated', 'decision', subscription)
       : await judgeRefund(signal, subscription, reader);
-    const ended =
-      outcome === null ||
-      (outcome.kind === 'hold' && outcome.reason === 'cancel_would_stop_collection');
+    const cancelHeld =
+      outcome?.kind === 'hold' && outcome.reason === 'cancel_would_stop_collection';
+    const ended = outcome === null || cancelHeld;
     const claimed = await database.transaction(async (tx) => {
       if (!(await claimEvent(tx, signal.eventId))) return false;
       const purchase = schema.pricingCheckoutPayments;
@@ -282,6 +289,14 @@ export async function settleUnboundRefund(
         .where(and(eq(purchase.id, purchaseId), isNull(purchase.boundAt)))
         .returning({ id: purchase.id });
       if (open.length === 0) throw new PurchaseBoundDuringSettle();
+      // No family holds this purchase, so the owed page is the record that it still bills.
+      if (cancelHeld) {
+        await recordErasureBillingNotEnded(tx, {
+          familyId: purchaseId,
+          reason: UNBOUND_REFUND_HELD_REASON,
+          subscriptionIds: [signal.subscriptionId],
+        });
+      }
       return true;
     });
     if (!claimed) return { status: 'duplicate' };
@@ -292,6 +307,14 @@ export async function settleUnboundRefund(
       return { status: 'unbound_ended' };
     }
     if (outcome.kind !== 'hold') return { status: 'kept', reason: 'older_invoice' };
+    if (cancelHeld) {
+      const { failed } = await pageErasureBillingNotEnded(database, deps.pageDeps);
+      return {
+        status: 'unresolved',
+        reason: outcome.reason,
+        opsAlert: failed > 0 ? 'failed' : 'sent',
+      };
+    }
     return await pageHold(
       { status: 'unresolved', reason: outcome.reason, opsAlert: 'sent' },
       signal.eventId,

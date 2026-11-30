@@ -821,6 +821,127 @@ describe('refunding a family', () => {
     expect(fake.subscriptions.get(`sub_${id}`)?.status).toBe('canceled');
   });
 
+  // A Stripe customer two families share. The latest payment on it is the other one's.
+  for (const named of ['Stripe', 'a direct checkout bound to it'] as const) {
+    describe(`a charge on the family’s customer that ${named} ties to another family`, () => {
+      async function shared(prefix: string) {
+        const fake = createFakeStripe();
+        const id = `${prefix}${named === 'Stripe' ? 's' : 'c'}${serial}`;
+        const familyId = await family(`cus_${id}`, `sub_${id}`);
+        const other = await family(null);
+        buy(fake, id, `cus_${id}`, familyId, 100);
+        buy(fake, `${id}b`, `cus_${id}`, named === 'Stripe' ? other : null, 30);
+        if (named !== 'Stripe') {
+          await db.database.insert(schema.pricingCheckoutPayments).values({
+            stripeSessionId: `cs_test_${id}b`,
+            tier: 'plus',
+            stripeCustomerId: `cus_${id}`,
+            stripeSubscriptionId: `sub_${id}b`,
+            boundFamilyId: other,
+            boundAt: new Date(NOW_S * 1000),
+          });
+        }
+        const stopped = {
+          status: 'other_family' as const,
+          familyId,
+          chargeId: `ch_${id}b`,
+          subscriptionId: `sub_${id}b`,
+        };
+        return { fake, id, familyId, stopped };
+      }
+
+      for (const apply of [true, false]) {
+        it(`stops before any money moves (${apply ? 'apply' : 'dry run'})`, async () => {
+          const { fake, familyId, stopped } = await shared('of');
+
+          expect(await run(fake, familyId, { apply })).toEqual(stopped);
+          expect(fake.refundPosts()).toEqual([]);
+          expect(fake.deletes()).toEqual([]);
+          expect(await rows(familyId, 'billing_refund_started')).toEqual([]);
+        });
+
+        it(`already refunded, its subscription is not cancelled (${apply ? 'apply' : 'dry run'})`, async () => {
+          const { fake, id, familyId, stopped } = await shared('ofr');
+          fake.refund(`ch_${id}b`);
+
+          expect(await run(fake, familyId, { apply })).toEqual(stopped);
+          expect(fake.deletes()).toEqual([]);
+          expect(fake.subscriptions.get(`sub_${id}b`)?.status).toBe('active');
+        });
+      }
+
+      it('a refund already on record for it is kept, and its subscription is not cancelled', async () => {
+        const { fake, id, familyId, stopped } = await shared('ofo');
+        const refund = fake.refund(`ch_${id}b`);
+        await db.database.insert(schema.auditLog).values({
+          familyId,
+          actor: 'ops',
+          actionTaken: 'billing_refunded',
+          targetTable: 'families',
+          targetId: familyId,
+          after: { refundId: refund.id, chargeId: `ch_${id}b`, subscriptionId: `sub_${id}b` },
+        });
+
+        expect(await run(fake, familyId)).toEqual(stopped);
+        expect(fake.deletes()).toEqual([]);
+        expect(await rows(familyId, 'billing_subscription_ended')).toEqual([]);
+      });
+
+      it('the stored subscription a charge falls back to is not cancelled when it is the other family’s', async () => {
+        const { fake, id, familyId, stopped } = await shared('off');
+        await db.database
+          .update(schema.families)
+          .set({ stripeSubscriptionId: `sub_${id}b` })
+          .where(eq(schema.families.id, familyId));
+        fake.invoicePayments.length = 0;
+
+        expect(await run(fake, familyId)).toEqual(stopped);
+        expect(fake.refundPosts()).toEqual([]);
+        expect(fake.deletes()).toEqual([]);
+      });
+
+      it('positive control: the family’s own later payment on that customer is refunded', async () => {
+        const { fake, id, familyId } = await shared('ofp');
+        buy(fake, `${id}own`, `cus_${id}`, familyId, 5);
+
+        expect(await run(fake, familyId)).toMatchObject({
+          status: 'refunded',
+          subscriptionId: `sub_${id}own`,
+        });
+        expect(fake.refundPosts()).toEqual([`ch_${id}own`]);
+        expect(fake.deletes()).toEqual([`sub_${id}own`]);
+      });
+    });
+  }
+
+  it('a charge tied to no subscription that names another family itself is not refunded', async () => {
+    const fake = createFakeStripe();
+    const id = `chname${serial}`;
+    const familyId = await family(`cus_${id}`);
+    const other = await family(null);
+    buy(fake, id, `cus_${id}`, null, 30);
+    fake.invoicePayments.length = 0;
+    Object.assign(fake.charges.get(`ch_${id}`) ?? {}, { metadata: { familyId: other } });
+
+    expect(await run(fake, familyId)).toEqual({
+      status: 'other_family',
+      familyId,
+      chargeId: `ch_${id}`,
+      subscriptionId: null,
+    });
+    expect(fake.refundPosts()).toEqual([]);
+  });
+
+  it('positive control: a charge that names no family is refunded as before', async () => {
+    const fake = createFakeStripe();
+    const id = `noname${serial}`;
+    const familyId = await family(`cus_${id}`, `sub_${id}`);
+    buy(fake, id, `cus_${id}`, null, 30);
+
+    expect(await run(fake, familyId)).toMatchObject({ status: 'refunded' });
+    expect(fake.deletes()).toEqual([`sub_${id}`]);
+  });
+
   it('dry run names the charge and the subscription, and touches nothing', async () => {
     const fake = createFakeStripe();
     const id = `dry${serial}`;
@@ -910,6 +1031,11 @@ describe('what the operator is told to do next', () => {
     [
       { status: 'skipped', reason: 'subscription_already_refunded' },
       /Check the charges in Stripe and refund there if one is owed/,
+      'operator',
+    ],
+    [
+      { status: 'other_family', familyId, chargeId: 'ch_1', subscriptionId: 'sub_1' },
+      /Payment ch_1 \(subscription sub_1\) belongs to another family.*no refund was made and nothing was cancelled.*Check whose it is/,
       'operator',
     ],
     [{ status: 'skipped', reason: 'no_payment' }, /Nothing was done/, 'done'],

@@ -5,6 +5,7 @@ import { type FailurePageDeps, type OpsPagerOutcome, pageOps } from '~/lib/monit
 import { CUSTOMER_MEMORY_VERBS } from '~/lib/webhooks/settle-family-plan';
 import { ENDED_SUBSCRIPTION } from '~/lib/webhooks/stripe-billing';
 import { stripeBillingRevokeEnabled, stripeRefundEndsSubscriptionEnabled } from './flags';
+import { pricingPurchaseFor } from './pricing-checkout';
 import { StripeLookupError, stripePlanReaderFromEnv } from './stripe-charge-context';
 
 /**
@@ -26,7 +27,8 @@ type NotEndedReason = 'no_key' | 'stripe_refused' | 'stripe_unavailable' | 'trun
 
 export type ErasureBillingOutcome =
   | { status: 'off' }
-  | { status: 'ended'; cancelled: number }
+  /** `subscriptionIds` are the ones on file that this run asked Stripe about. */
+  | { status: 'ended'; cancelled: number; subscriptionIds: readonly string[] }
   | { status: 'not_ended'; reason: NotEndedReason; cancelled: number; opsAlert: OpsPagerOutcome }
   /** `subscriptionIds` are the ones on file: a direct checkout's may name no family in Stripe. */
   | {
@@ -93,7 +95,7 @@ export async function endBillingForFamilyErasure(
     ),
   ];
   // A refund-ready purchase stores no customer id, and search may not have indexed it yet.
-  const subscriptionIds = [
+  const onFile = [
     ...new Set(
       [
         family?.subscriptionId,
@@ -101,6 +103,10 @@ export async function endBillingForFamilyErasure(
       ].filter(present),
     ),
   ];
+  const subscriptionIds: string[] = [];
+  for (const id of onFile) {
+    if (!(await boundToAnotherFamily(database, id, familyId))) subscriptionIds.push(id);
+  }
 
   let cancelled = 0;
   const notEnded = async (reason: NotEndedReason): Promise<ErasureBillingOutcome> =>
@@ -130,6 +136,11 @@ export async function endBillingForFamilyErasure(
     let refused: StripeLookupError | null = null;
     for (const subscription of subscriptions) {
       if (ENDED_SUBSCRIPTION.has(subscription.status)) continue;
+      // Listed from a customer the family remembers, which Stripe's metadata need not settle.
+      if (await boundToAnotherFamily(database, subscription.id, familyId)) {
+        console.info('erasure billing: a subscription bound to another family is left alone');
+        continue;
+      }
       try {
         await reader.cancelSubscription(subscription.id);
       } catch (err) {
@@ -150,9 +161,21 @@ export async function endBillingForFamilyErasure(
     }
     if (refused) throw refused;
     if (truncated) return notEnded('truncated');
-    return { status: 'ended', cancelled };
+    return { status: 'ended', cancelled, subscriptionIds };
   } catch (err) {
     if (!(err instanceof StripeLookupError)) throw err;
     return notEnded(err.kind === 'transient' ? 'stripe_unavailable' : 'stripe_refused');
   }
+}
+
+/** A verified code bound the direct checkout this subscription came from to another family. */
+async function boundToAnotherFamily(
+  database: Database,
+  subscriptionId: string,
+  familyId: string,
+): Promise<boolean> {
+  const purchase = await pricingPurchaseFor(database, { subscriptionId, customerId: null });
+  return (
+    purchase !== null && purchase.boundFamilyId !== null && purchase.boundFamilyId !== familyId
+  );
 }

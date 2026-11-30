@@ -1,9 +1,11 @@
 import { type Database, schema } from '@hale/db';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { ENDED_SUBSCRIPTION } from '~/lib/webhooks/stripe-billing';
+import { pricingPurchaseFor } from './pricing-checkout';
 import {
   STRIPE_LOOKUP_TIMEOUT_MS,
   StripeLookupError,
+  familyFromMetadata,
   isNotFound,
   pinnedGet,
   pinnedHeaders,
@@ -62,6 +64,8 @@ export type RefundFamilyResult =
       chargeId: string;
       subscriptionId: string;
     }
+  /** The payment or the subscription to cancel is another family's. Nothing is moved. */
+  | { status: 'other_family'; familyId: string; chargeId: string; subscriptionId: string | null }
   | {
       status: 'skipped';
       reason:
@@ -89,8 +93,8 @@ export interface StripeRefundApi {
   /** The newest paid charge, refunded or not. */
   latestPaidCharge(customerId: string): Promise<PaidCharge | null>;
   /** Through the payment intent and its invoice: `charge.invoice` is null on live charges. */
-  subscriptionForCharge(chargeId: string): Promise<string | null>;
-  subscriptionLive(subscriptionId: string): Promise<boolean>;
+  chargeLink(chargeId: string): Promise<{ subscriptionId: string | null; familyId: string | null }>;
+  subscription(subscriptionId: string): Promise<{ live: boolean; familyId: string | null }>;
   refundCharge(chargeId: string, familyId: string): Promise<{ refundId: string; status: string }>;
   /** False only when Stripe says the refund failed or was cancelled, so the money never left. */
   refundStands(refundId: string): Promise<boolean>;
@@ -161,6 +165,20 @@ export async function refundFamilyLatestPayment(input: {
       .insert(schema.auditLog)
       .values({ ...row, actionTaken: 'billing_subscription_ended', after });
 
+  /** By Stripe's metadata on the charge or the subscription, or a direct checkout's bind. */
+  const othersFamily = async (
+    subscriptionId: string | null,
+    namedByCharge: string | null,
+  ): Promise<boolean> => {
+    const purchase = await pricingPurchaseFor(database, { subscriptionId, customerId: null });
+    const named = [
+      namedByCharge,
+      purchase?.boundFamilyId ?? null,
+      subscriptionId ? (await stripe.subscription(subscriptionId)).familyId : null,
+    ];
+    return named.some((id) => id !== null && id !== familyId);
+  };
+
   /** Ends the subscription of a refund already made, and records it. No money moves. */
   const finishCancel = async (
     refundId: string | null,
@@ -168,6 +186,9 @@ export async function refundFamilyLatestPayment(input: {
     subscriptionId: string,
     unrefundedChargeId: string | null,
   ): Promise<RefundFamilyResult> => {
+    if (await othersFamily(subscriptionId, null)) {
+      return { status: 'other_family', familyId, chargeId, subscriptionId };
+    }
     if (!apply) {
       return { status: 'dry_run', would: 'cancel_only', familyId, chargeId, subscriptionId };
     }
@@ -205,7 +226,7 @@ export async function refundFamilyLatestPayment(input: {
     }
     const open: OpenRefund[] = [];
     const isLive = async (subscriptionId: string | null) =>
-      subscriptionId !== null && (await stripe.subscriptionLive(subscriptionId));
+      subscriptionId !== null && (await stripe.subscription(subscriptionId)).live;
     for (const refund of standing) {
       if (!refund.subscriptionId || endedRefundIds.has(refund.refundId)) continue;
       open.push({ refund, recorded: true, live: await isLive(refund.subscriptionId) });
@@ -224,9 +245,8 @@ export async function refundFamilyLatestPayment(input: {
 
     const customerIds = await customersOf(database, familyId, family.stripeCustomerId);
     const latest = await newestCharge(stripe, customerIds);
-    const paidSubscription = latest
-      ? await stripe.subscriptionForCharge(latest.charge.chargeId)
-      : null;
+    const link = latest ? await stripe.chargeLink(latest.charge.chargeId) : null;
+    const paidSubscription = link?.subscriptionId ?? null;
     const subscriptionId = paidSubscription ?? family.stripeSubscriptionId;
 
     let finished: RefundFamilyResult | null = null;
@@ -249,9 +269,12 @@ export async function refundFamilyLatestPayment(input: {
       return { status: 'skipped', reason: 'no_payment' };
     }
     const { charge, customerId } = latest;
+    if (await othersFamily(subscriptionId, link?.familyId ?? null)) {
+      return { status: 'other_family', familyId, chargeId: charge.chargeId, subscriptionId };
+    }
     const mine = standing.find((refund) => refund.chargeId === charge.chargeId);
     if (charge.refunded || mine) {
-      if (paidSubscription && (await stripe.subscriptionLive(paidSubscription))) {
+      if (paidSubscription && (await stripe.subscription(paidSubscription)).live) {
         const refundId = mine?.refundId ?? null;
         return await finishCancel(refundId, charge.chargeId, paidSubscription, null);
       }
@@ -434,6 +457,8 @@ export function refundNextStep(result: RefundFamilyResult): string {
       return result.would === 'refund'
         ? 'Dry run. With --apply this refunds the charge in full and cancels the subscription.'
         : 'Dry run. The charge is already refunded. With --apply this only cancels the subscription.';
+    case 'other_family':
+      return `Payment ${result.chargeId} (${result.subscriptionId ? `subscription ${result.subscriptionId}` : 'no subscription'}) belongs to another family, so no refund was made and nothing was cancelled for it. Running this again will not help. Check whose it is in Stripe, and refund or cancel there if it is owed.`;
     case 'skipped':
       return result.reason === 'subscription_already_refunded'
         ? 'Nothing was done. This command already refunded a payment that the latest one may renew. Check the charges in Stripe and refund there if one is owed.'
@@ -471,6 +496,7 @@ export function refundNeedsOperator(result: RefundFamilyResult): boolean {
     case 'refunded_cancel_failed':
     case 'refunded_no_subscription':
     case 'cancel_failed':
+    case 'other_family':
       return true;
     case 'cancelled':
     case 'already_refunded':
@@ -506,16 +532,17 @@ export function stripeRefundApiFromEnv(
       }
       return { chargeId: charge.id, created: charge.created, refunded: charge.refunded === true };
     },
-    async subscriptionForCharge(chargeId) {
-      return (await reader.refundedCharge(chargeId)).subscriptionId;
+    async chargeLink(chargeId) {
+      const { subscriptionId, familyId } = await reader.refundedCharge(chargeId);
+      return { subscriptionId, familyId };
     },
-    async subscriptionLive(subscriptionId) {
+    async subscription(subscriptionId) {
       try {
-        const { status } = await get(`/v1/subscriptions/${encodeURIComponent(subscriptionId)}`);
-        if (typeof status !== 'string') throw new StripeLookupError('refused', null);
-        return !ENDED_SUBSCRIPTION.has(status);
+        const row = await get(`/v1/subscriptions/${encodeURIComponent(subscriptionId)}`);
+        if (typeof row.status !== 'string') throw new StripeLookupError('refused', null);
+        return { live: !ENDED_SUBSCRIPTION.has(row.status), familyId: familyFromMetadata(row) };
       } catch (err) {
-        if (isNotFound(err)) return false;
+        if (isNotFound(err)) return { live: false, familyId: null };
         throw err;
       }
     },

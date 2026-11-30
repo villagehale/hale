@@ -923,22 +923,20 @@ export async function rememberStripeCustomer(
 /**
  * Right-to-erasure. The checkout foreign key only clears `bound_family_id`,
  * so the sweep deletes the payment (and its codes) while the family and its
- * channel hashes are still there. Returns the subscriptions of the deleted purchases that
- * nobody had bound and that had not ended: a typed number matched them, so whose they are is
- * not known, and Stripe may go on billing them.
+ * channel hashes are still there.
  */
 export async function erasePricingCheckoutRows(
   database: Database,
   familyIds: readonly string[],
-): Promise<{ subscriptionId: string | null }[]> {
-  if (familyIds.length === 0) return [];
+): Promise<void> {
+  if (familyIds.length === 0) return;
   const channels = await database
     .select({ hash: schema.parentChannels.phoneE164Hash })
     .from(schema.parentChannels)
     .where(inArray(schema.parentChannels.familyId, [...familyIds]));
   const hashes = [...new Set(channels.map((row) => row.hash))];
   const byFamily = inArray(schema.pricingCheckoutPayments.boundFamilyId, [...familyIds]);
-  const deleted = await database
+  await database
     .delete(schema.pricingCheckoutPayments)
     .where(
       hashes.length === 0
@@ -948,13 +946,51 @@ export async function erasePricingCheckoutRows(
             inArray(schema.pricingCheckoutPayments.phoneE164Hash, hashes),
             inArray(schema.pricingCheckoutPayments.boundPhoneE164Hash, hashes),
           ),
-    )
+    );
+}
+
+/**
+ * The same erasure with billing on, for one family and in the transaction of its DELETE. A
+ * purchase a verified code bound to another family is that family's: it keeps its row and
+ * Stripe ids, and loses only the erased family's number. Returns the deleted rows, each the
+ * last thing in Hale that names its subscription.
+ */
+export async function erasePricingCheckoutRowsOf(
+  tx: Database,
+  familyId: string,
+): Promise<{ subscriptionId: string | null; boundFamilyId: string | null }[]> {
+  const purchase = schema.pricingCheckoutPayments;
+  const channels = await tx
+    .select({ hash: schema.parentChannels.phoneE164Hash })
+    .from(schema.parentChannels)
+    .where(eq(schema.parentChannels.familyId, familyId));
+  const hashes = [...new Set(channels.map((row) => row.hash))];
+  const matches = or(
+    inArray(purchase.phoneE164Hash, hashes),
+    inArray(purchase.boundPhoneE164Hash, hashes),
+  );
+  // Deleted before cleared: a bind that commits between the two is cleared by the second.
+  const deleted = await tx
+    .delete(purchase)
+    .where(or(eq(purchase.boundFamilyId, familyId), and(isNull(purchase.boundFamilyId), matches)))
     .returning({
-      subscriptionId: schema.pricingCheckoutPayments.stripeSubscriptionId,
-      boundAt: schema.pricingCheckoutPayments.boundAt,
-      endedAt: schema.pricingCheckoutPayments.endedAt,
+      subscriptionId: purchase.stripeSubscriptionId,
+      boundFamilyId: purchase.boundFamilyId,
     });
-  return deleted
-    .filter((row) => row.boundAt === null && row.endedAt === null)
-    .map(({ subscriptionId }) => ({ subscriptionId }));
+  const kept = await tx
+    .update(purchase)
+    .set({
+      phoneE164Encrypted: null,
+      phoneE164Hash: null,
+      boundPhoneE164Hash: sql`case when ${inArray(purchase.boundPhoneE164Hash, hashes)} then null else ${purchase.boundPhoneE164Hash} end`,
+    })
+    .where(and(isNotNull(purchase.boundFamilyId), matches))
+    .returning({ sessionId: purchase.stripeSessionId });
+  await tx.delete(schema.pricingCheckoutCodes).where(
+    inArray(
+      schema.pricingCheckoutCodes.stripeSessionId,
+      kept.map((row) => row.sessionId),
+    ),
+  );
+  return deleted;
 }

@@ -151,7 +151,7 @@ function familyFromSubscriptionDetails(invoice: Record<string, unknown>): string
   return details ? familyFromMetadata(details) : null;
 }
 
-function familyFromMetadata(value: Record<string, unknown>): string | null {
+export function familyFromMetadata(value: Record<string, unknown>): string | null {
   const metadata = isRecord(value.metadata) ? value.metadata : null;
   return metadata ? readString(metadata.familyId) : null;
 }
