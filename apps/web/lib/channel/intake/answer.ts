@@ -304,6 +304,9 @@ function unavailable(reason: IntakeAnswerFallback, detail?: string): IntakeAnswe
   return { status: 'unavailable', reason };
 }
 
+/** Full-width, Arabic, Armenian and Greek. */
+const OTHER_QUESTION_MARKS = /[\uFF1F\u061F\u055E\u037E]/g;
+
 /**
  * Read the model's pair. The health-line tripwire is not here: it runs over every
  * outcome in {@link screenedForTheHealthLine}, after this has refused or passed.
@@ -320,7 +323,7 @@ export function readPair(
   if (answer === '') return { status: 'nothing_to_answer' };
 
   if (input.answerOnly) {
-    const problems = refusals(answer.replaceAll('？', '?'), '', input).filter(
+    const problems = refusals(answer.replace(OTHER_QUESTION_MARKS, '?'), '', input).filter(
       (why) => !ABOUT_THE_RETURN.has(why),
     );
     if (problems.length > 0) return unavailable('unusable', problems.join('+'));

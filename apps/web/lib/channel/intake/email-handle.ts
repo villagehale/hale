@@ -233,6 +233,10 @@ async function stop(
       ask: false,
       answer: { state: 'stop' },
     });
+    // They asked to start again while it was being written: it would not be true any more.
+    if (!(await handleIsStopped(database, handleHash))) {
+      return end(turn, token, { status: 'duplicate' });
+    }
     const sent = written.status === 'written' ? await trySend(turn, written.text) : written.reason;
     if (sent === 'known_chat') return pageStop(turn, token, link.id);
     if (sent !== 'sent') await unsent(turn, sent);

@@ -287,7 +287,7 @@ describe('sweepRecordRetention: Apple ID emails that texted (VIL-777)', () => {
       {
         handleHash: 'stopped-this-year',
         state: 'stopped',
-        lastInboundAt: ago(364),
+        lastInboundAt: ago(366),
         stateSaidAt: ago(364),
       },
     ]);

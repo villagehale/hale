@@ -865,6 +865,7 @@ describe('stop and start', () => {
     finish();
     await stopping;
     expect((await rows())[0]).toMatchObject({ state: 'pending', askSentAt: START });
+    expect(door.linq.sent.map(({ text }) => text)).toEqual(['reply to: start']);
   });
 
   it('a stop the writer cannot word sends nothing, pages, and still stops', async () => {
@@ -891,6 +892,29 @@ describe('stop and start', () => {
     finish();
     await writing;
     expect(door.linq.sent.map(({ text }) => text)).toEqual(['reply to: stop']);
+  });
+
+  it('a crisis reply goes out though they said stop while it was being written', async () => {
+    const door = new Door();
+    let finish: () => void = () => {};
+    const writing = vi.fn(
+      () =>
+        new Promise<string>((resolve) => {
+          finish = () => resolve('Call or text 988, or 911.');
+        }),
+    );
+    door.saidLine = { write: writing };
+    door.reading = () => ({ intent: 'crisis_mental', confirmation: '', language: 'en' });
+    const answering = door.text('i cannot do this any more');
+    await vi.waitFor(() => expect(writing).toHaveBeenCalledTimes(1));
+    await say(door, stop, 'stop', 'msg-2');
+    finish();
+    await answering;
+    expect(door.linq.sent.map(({ text }) => text)).toEqual([
+      'reply to: stop',
+      'Call or text 988, or 911.',
+    ]);
+    expect((await rows())[0]?.state).toBe('stopped');
   });
 
   it('a redelivered start, answered before, does not undo a newer stop', async () => {
@@ -1318,7 +1342,19 @@ describe('what a stop from an email handle covers', () => {
       await door.text('stop', { id: 'other-1', from: 'other@example.com' });
       expect(posted).toHaveLength(2);
       expect(new Set(posted).size).toBe(2);
-      expect((await claims()).every(({ completedAt }) => completedAt !== null)).toBe(true);
+      const kept = await claims();
+      expect(kept).toHaveLength(11);
+      expect(kept.every(({ completedAt }) => completedAt !== null)).toBe(true);
+    });
+
+    it('is not posted again for a stop Linq delivers again after the hour', async () => {
+      const door = await inKnownChat();
+      await door.text('stop', { id: 'stop-1' });
+      door.later(2 * 3600 * SECOND_MS);
+      await door.text('stop', { id: 'stop-1' });
+      expect(door.counted.at(-1)).toEqual(['duplicate']);
+      expect(door.reads).toBe(1);
+      expect(posted).toHaveLength(1);
     });
 
     it('is not hidden by the page of an unwritten reply in the same hour', async () => {

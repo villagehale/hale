@@ -643,6 +643,8 @@ describe('readPair, the answer alone (VIL-777)', () => {
       'Sure. How old is she?',
       'Bien sûr. Quel âge a-t-elle ?',
       '好的，她几岁？',
+      'بالتأكيد. كم عمرها؟',
+      'Βέβαια. Πόσων χρονών είναι\u037E',
     ]) {
       expect(readPair({ answer, returnLine: RETURN }, alone)).toEqual({
         status: 'unavailable',
