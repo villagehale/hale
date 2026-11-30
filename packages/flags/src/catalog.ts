@@ -291,6 +291,10 @@ export const FLAGS = [
   // guards a live payment path, so a PostHog rollout must never be able to change it. Read by
   // apps/web and apps/site, so both Vercel projects carry it, hale-web first.
   exact('one-open-checkout', 'ONE_OPEN_CHECKOUT_ENABLED', { envOnly: true }),
+  // VIL-835. On, the failure-page cron asks Stripe again to cancel the second subscription of a
+  // duplicate /pricing purchase. Off, it only pages. Exact `true`. Env-only: it ends a
+  // subscription, so a PostHog rollout must never be able to change it.
+  exact('duplicate-purchase-recancel', 'DUPLICATE_PURCHASE_RECANCEL_ENABLED', { envOnly: true }),
   exact('friend-voice-leftover-marks', 'FRIEND_VOICE_LEFTOVER_MARKS_ENABLED', {
     upcoming: true,
   }),

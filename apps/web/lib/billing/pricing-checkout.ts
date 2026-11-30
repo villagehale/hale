@@ -9,6 +9,7 @@ import {
 import { and, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import { ensureAccount } from '~/lib/account-lock';
 import { familyAlreadySubscribed } from '~/lib/billing/already-subscribed';
+import { recordErasedOpenDuplicates } from '~/lib/billing/duplicate-purchase';
 import { smsExternalAuthId } from '~/lib/billing/new-visitor-join';
 import { type PurchaseGuard, purchaseGuard } from '~/lib/billing/one-open-checkout';
 import {
@@ -1013,15 +1014,18 @@ export async function rememberStripeCustomer(
 /**
  * Right-to-erasure. The checkout foreign key only clears `bound_family_id`,
  * so the sweep deletes the payment (and its codes) while the family and its
- * channel hashes are still there.
+ * channel hashes are still there. A duplicate's subscription nobody has shown ended is owed
+ * a page first.
  */
 export async function erasePricingCheckoutRows(
   database: Database,
   familyIds: readonly string[],
 ): Promise<void> {
   for (const familyId of familyIds) {
-    await database.transaction(async (tx) => {
-      await erasePricingCheckoutRowsOf(tx as unknown as Database, familyId);
+    await database.transaction(async (rawTx) => {
+      const tx = rawTx as unknown as Database;
+      const erased = await erasePricingCheckoutRowsOf(tx, familyId);
+      await recordErasedOpenDuplicates(tx, familyId, erased);
     });
   }
 }
@@ -1035,7 +1039,7 @@ export async function erasePricingCheckoutRows(
 export async function erasePricingCheckoutRowsOf(
   tx: Database,
   familyId: string,
-): Promise<{ subscriptionId: string | null; boundFamilyId: string | null }[]> {
+): Promise<{ sessionId: string; subscriptionId: string | null; boundFamilyId: string | null }[]> {
   const purchase = schema.pricingCheckoutPayments;
   const channels = await tx
     .select({ hash: schema.parentChannels.phoneE164Hash })
@@ -1065,6 +1069,7 @@ export async function erasePricingCheckoutRowsOf(
     .delete(purchase)
     .where(or(eq(purchase.boundFamilyId, familyId), and(isNull(purchase.boundFamilyId), matches)))
     .returning({
+      sessionId: purchase.stripeSessionId,
       subscriptionId: purchase.stripeSubscriptionId,
       boundFamilyId: purchase.boundFamilyId,
     });
@@ -1079,6 +1084,7 @@ export async function erasePricingCheckoutRowsOf(
     .delete(purchase)
     .where(eq(purchase.boundFamilyId, familyId))
     .returning({
+      sessionId: purchase.stripeSessionId,
       subscriptionId: purchase.stripeSubscriptionId,
       boundFamilyId: purchase.boundFamilyId,
     });

@@ -108,6 +108,16 @@ export function oneOpenCheckoutEnabled(
   return isEnabled('one-open-checkout', undefined, env);
 }
 
+/**
+ * The failure-page cron asks Stripe again for a duplicate /pricing purchase's cancel that did
+ * not land. Exact `true`, env-only in the `@hale/flags` catalog (`duplicate-purchase-recancel`).
+ */
+export function duplicatePurchaseRecancelEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return isEnabled('duplicate-purchase-recancel', undefined, env);
+}
+
 export function stripeClearDeletedSubscriptionEnabled(
   env: Record<string, string | undefined> = process.env,
 ): boolean {

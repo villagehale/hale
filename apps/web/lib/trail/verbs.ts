@@ -2112,8 +2112,9 @@ const VERBS: Record<AuditVerb, Verb> = {
   // VIL-772. The ops refund script is about to refund a charge. Internal, like its other half.
   billing_refund_started: { sentence: 'recorded an update', family: 'neutral' },
   // VIL-772. The ops refund script ended the subscription it refunded, or an erasure ended
-  // the family's. Internal: the refund, or the scheduled deletion, is the visible row, so no
-  // parent-facing copy (hidden via INTERNAL_TRAIL_VERBS).
+  // the family's, or a duplicate purchase's ended. Internal: the refund, the scheduled
+  // deletion, or the duplicate is the visible row, so no parent-facing copy (hidden via
+  // INTERNAL_TRAIL_VERBS).
   billing_subscription_ended: { sentence: 'recorded an update', family: 'neutral' },
   // VIL-735. Hidden from History; each adult's own copy carries their notices.
   billing_notice_sent: { sentence: 'Hale texted you about your plan', family: 'done' },
@@ -2661,7 +2662,7 @@ export const INTERNAL_TRAIL_VERBS = [
   // VIL-736. Billing bookkeeping for ops; a person resolves it in Stripe.
   'billing_plan_unsettled',
   // VIL-772. The first and last steps of a refund History already shows. The second also
-  // records a subscription an erasure ended.
+  // records a subscription an erasure ended, and a duplicate purchase's.
   'billing_refund_started',
   'billing_subscription_ended',
   // VIL-729. Checkout bookkeeping: the checkout that replaced it is the visible row.

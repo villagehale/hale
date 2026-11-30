@@ -1,13 +1,11 @@
 import { NextResponse } from 'next/server';
+import { endDuplicateSubscription } from '~/lib/billing/duplicate-purchase';
 import {
   pricingCheckoutSessionId,
   rememberStripeCustomer,
   verifyPricingCheckoutCode,
 } from '~/lib/billing/pricing-checkout';
-import {
-  annotatePricingSubscription,
-  cancelPricingSubscription,
-} from '~/lib/billing/pricing-checkout-stripe';
+import { annotatePricingSubscription } from '~/lib/billing/pricing-checkout-stripe';
 import { db } from '~/lib/db';
 
 export const dynamic = 'force-dynamic';
@@ -17,6 +15,9 @@ export const dynamic = 'force-dynamic';
  * the code. A later invoice can find the family only if the subscription
  * metadata patch lands; a failed patch leaves the bind in place, and a later change
  * or end of the subscription finds the family without it (withBoundFamily).
+ * A duplicate's subscription is asked to end after the bind has committed, never before: its
+ * end would stamp the unbound purchase, and the code would then bind nothing. An ask that
+ * fails is the failure-page cron's (duplicate-purchase.ts).
  */
 export async function POST(request: Request): Promise<Response> {
   const body = await readBody(request);
@@ -43,9 +44,10 @@ export async function POST(request: Request): Promise<Response> {
         }
       }
     }
-    if (result.status === 'already_subscribed' && result.subscriptionId) {
+    if (result.status === 'already_subscribed' && result.familyId && result.subscriptionId) {
+      const { familyId, subscriptionId } = result;
       try {
-        await cancelPricingSubscription(secret, result.subscriptionId);
+        await endDuplicateSubscription(db(), { familyId, subscriptionId });
       } catch (err) {
         console.warn(
           {
