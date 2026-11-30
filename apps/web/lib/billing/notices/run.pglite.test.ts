@@ -1111,7 +1111,7 @@ describe('a send Linq may have taken', () => {
     },
   );
 
-  it.each(['opt_out_held', 'facts_moved', 'left_sending'])(
+  it.each(['opt_out_held', 'facts_moved', 'left_sending', 'recipient_gone', 'erasure_scheduled'])(
     'a Linq 502 carrying the code %s is a try that may have landed, not this lane\'s hold',
     async (code) => {
       const linq = realLinq([() => Response.json({ error: { code } }, { status: 502 }), accepted]);
@@ -2331,6 +2331,113 @@ describe('what changed while the text was being written', () => {
     expect(row.attempts).toBe(0);
     expect(row.nextTryAt).toEqual(later(AFTERNOON, 60));
   });
+
+  const removeSeat = async () => {
+    await db.database
+      .delete(schema.familyMembers)
+      .where(
+        and(
+          eq(schema.familyMembers.familyId, familyId),
+          eq(schema.familyMembers.userId, parentUserId),
+        ),
+      );
+  };
+  const demoteSeat = async () => {
+    await db.database
+      .update(schema.familyMembers)
+      .set({ role: 'extended' })
+      .where(
+        and(
+          eq(schema.familyMembers.familyId, familyId),
+          eq(schema.familyMembers.userId, parentUserId),
+        ),
+      );
+  };
+  const scheduleErasure = async () => {
+    await db.database
+      .update(schema.families)
+      .set({ scheduledDeletionAt: later(AFTERNOON, 60) })
+      .where(eq(schema.families.id, familyId));
+  };
+
+  describe.each([
+    ['the payer’s seat is removed', removeSeat, 'recipient_gone'],
+    ['the payer’s seat is no longer a parent’s', demoteSeat, 'recipient_gone'],
+    ['the family asks for erasure', scheduleErasure, 'erasure_scheduled'],
+  ] as const)('%s', (_label, change, reason) => {
+    const endedUnsent = async (id: string) => {
+      expect(linqCalls).toHaveLength(0);
+      const row = await noticeRow(id);
+      expect(row).toMatchObject({ status: 'dropped', dropReason: reason, attempts: 0 });
+      expect(row.mayHaveLanded).toBe(false);
+      expect((await auditRows('billing_notice_dropped')).map((a) => a.after)).toEqual([
+        { lane: row.lane, reason, attempts: 0 },
+      ]);
+      expect(await auditRows('billing_notice_send_failed')).toHaveLength(0);
+      expect(await auditRows('billing_notice_sent')).toHaveLength(0);
+      expect(pages).toEqual([]);
+
+      clock.now = later(AFTERNOON, 24 * 60);
+      await tick();
+      expect(linqCalls).toHaveLength(0);
+      expect(composed).toHaveLength(1);
+    };
+
+    it.each(['payment', 'plan_change'] as const)(
+      `during the write, ${reason}, no retry: %s`,
+      async (lane) => {
+        const notice = lane === 'payment' ? await insertNotice({}) : await refundNotice();
+        await tick({
+          answers: [
+            async () => {
+              await change();
+              return { status: 'written', text: "You're on Plus now." };
+            },
+          ],
+        });
+        await endedUnsent(notice.id);
+      },
+    );
+
+    it(`during the claim read, ${reason}, no retry`, async () => {
+      const notice = await refundNotice();
+      await tick({ duringClaimRead: change });
+      await endedUnsent(notice.id);
+    });
+
+    it('on a retry that may already have landed, the row keeps its amounts', async () => {
+      const notice = await refundNotice({ status: 'unconfirmed', attempts: 1, parentUserId });
+      await tick({ duringClaimRead: change });
+      expect(linqCalls).toHaveLength(0);
+      const row = await noticeRow(notice.id);
+      expect(row).toMatchObject({ status: 'dropped', dropReason: reason, mayHaveLanded: true });
+      expect(row.facts.refunds?.[0]?.refundedMinor).toBe(15900);
+    });
+  });
+
+  it('the family row is already gone: zero Linq calls, and nothing is retried', async () => {
+    await refundNotice();
+    await tick({
+      duringClaimRead: async () => {
+        await db.database.delete(schema.families).where(eq(schema.families.id, familyId));
+      },
+    });
+    expect(linqCalls).toHaveLength(0);
+    expect(await db.database.select().from(schema.billingNotices)).toEqual([]);
+  });
+
+  it.each(['payment', 'plan_change'] as const)(
+    'the seat and the family unchanged: one %s text, to the payer (positive control)',
+    async (lane) => {
+      const notice = lane === 'payment' ? await insertNotice({}) : await refundNotice();
+      await tick({ duringClaimRead: async () => {} });
+      expect(linqCalls.map((call) => call.userId)).toEqual([parentUserId]);
+      expect((await noticeRow(notice.id)).status).toBe('sent');
+      clock.now = later(AFTERNOON, 60);
+      await tick();
+      expect(linqCalls).toHaveLength(1);
+    },
+  );
 
   it('nothing changed: the check lets the text through (positive control)', async () => {
     const notice = await refundNotice();

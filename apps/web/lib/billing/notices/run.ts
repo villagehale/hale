@@ -75,9 +75,17 @@ const OPT_OUT_RETRY_MS = 60 * 60_000;
 const QUIET_RETRY_MS = 30 * 60_000;
 /** The draft no longer matches the facts: the next tick writes it again. */
 const FACTS_MOVED_RETRY_MS = 60_000;
-/** Why the last check before the send stopped it. Neither is a failed attempt. */
+/** Why the last check before the send stopped it. None is a failed attempt. */
 const OPT_OUT_HELD = 'opt_out_held';
 const FACTS_MOVED = 'facts_moved';
+/** These two end the notice: nobody is left to tell. */
+const RECIPIENT_GONE = 'recipient_gone';
+const ERASURE_SCHEDULED = 'erasure_scheduled';
+type HeldAtSend =
+  | typeof OPT_OUT_HELD
+  | typeof FACTS_MOVED
+  | typeof RECIPIENT_GONE
+  | typeof ERASURE_SCHEDULED;
 /** Another run owns the row now, so this one neither sends nor records a failure. */
 const LEFT_SENDING = 'left_sending';
 /** The transport's refusal for a Preview capture run, raised before any fetch. */
@@ -438,6 +446,9 @@ async function writeAndSend(
     if (await settleIfAccepted(database, row, deps)) return 'sent';
     if (!(err instanceof ChannelRetryableError)) throw err;
     if (err instanceof NoticeHeldAtSend) {
+      if (err.code === RECIPIENT_GONE || err.code === ERASURE_SCHEDULED) {
+        return dropNotice(database, row, err.code, deps);
+      }
       const wait = err.code === OPT_OUT_HELD ? OPT_OUT_RETRY_MS : FACTS_MOVED_RETRY_MS;
       await returnToOpen(
         database,
@@ -455,22 +466,29 @@ async function writeAndSend(
 
 /**
  * The last read before the text leaves, after the writer and the claim reader have had
- * their minutes. An opt-out hold is not something the dispatch checks. A plan that moved,
- * or a new event for this lane, means the draft may no longer be true, so it is discarded
- * and the row goes back to `open` to be written again from the new facts.
+ * their minutes. The payer may have left the family, or the family asked for erasure: the
+ * notice ends there. An opt-out hold is not something the dispatch checks. A plan that
+ * moved, or a new event for this lane, means the draft may no longer be true, so it is
+ * discarded and the row goes back to `open` to be written again from the new facts.
  */
 async function heldAtSend(
   database: Database,
   row: BillingNotice & { parentUserId: string },
   plan: BillingPlanName,
-): Promise<typeof OPT_OUT_HELD | typeof FACTS_MOVED | null> {
-  if (await isParentHeld(database, row.parentUserId)) return OPT_OUT_HELD;
+): Promise<HeldAtSend | null> {
   const [family] = await database
-    .select({ planTier: schema.families.planTier })
+    .select({
+      planTier: schema.families.planTier,
+      scheduledDeletionAt: schema.families.scheduledDeletionAt,
+    })
     .from(schema.families)
     .where(eq(schema.families.id, row.familyId))
     .limit(1);
-  if (!family || billingPlanName(family.planTier) !== plan) return FACTS_MOVED;
+  if (!family || family.scheduledDeletionAt !== null) return ERASURE_SCHEDULED;
+  const seat = await confirmPayerSeat(database, row.familyId, row.parentUserId);
+  if (seat.status !== 'resolved') return RECIPIENT_GONE;
+  if (await isParentHeld(database, row.parentUserId)) return OPT_OUT_HELD;
+  if (billingPlanName(family.planTier) !== plan) return FACTS_MOVED;
   // This row takes no merges now, so a newer row is that event's own text.
   if (row.mayHaveLanded) return null;
   const [newer] = await database
