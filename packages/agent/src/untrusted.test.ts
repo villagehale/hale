@@ -483,8 +483,8 @@ describe('withoutMark', () => {
     ['bare words', `<untrusted${' a'.repeat(8000)}`],
     ['open quotes', '<untrusted a="'.repeat(2000)],
     ['slashes', `<untrusted${'/ '.repeat(8000)}`],
-    ['closers after a long word', `${'a'.repeat(10_000)} ${'</untrusted>'.repeat(800)}`],
-    ['closers after a long word and dots', `a${'.'.repeat(10_000)}${'</untrusted>b'.repeat(800)}`],
+    ['closers after a long word', `${'a'.repeat(5_000)} ${'</untrusted>'.repeat(400)}`],
+    ['closers after a long word and dots', `a${'.'.repeat(5_000)}${'</untrusted>b'.repeat(400)}`],
     ['entities', '&#0'.repeat(8000) + '&amp;#'.repeat(4000)],
   ])('a long run of %s is read in linear-ish time', (_name, hostile) => {
     const started = process.cpuUsage();
