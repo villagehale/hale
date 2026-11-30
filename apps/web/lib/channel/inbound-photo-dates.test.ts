@@ -60,14 +60,14 @@ describe('photoKeepFor on the pages the recorded eval read', () => {
     });
   };
 
-  it('keeps the field trip', () => {
+  it('keeps one date and its clock, with the page title and place', () => {
     expect(
       keep(
         {
           kind: 'permission_slip',
           title: 'Kindergarten field trip',
           venue: 'Science Centre',
-          when_text: 'Thursday, October 22, 2026, bus leaves 9:00 am, back by 2:30 pm',
+          when_text: 'Thursday, October 22, 2026, 9:00 am',
           child_name: 'Mia',
           notes: 'Cost $12; return signed slip by October 15',
         },
@@ -79,10 +79,23 @@ describe('photoKeepFor on the pages the recorded eval read', () => {
       location: 'Science Centre',
       date: '2026-10-22',
       weekday: 'thu',
-      times: ['09:00', '14:30'],
+      times: ['09:00'],
       timeZone: 'America/Toronto',
       readFrom: 'document',
     });
+  });
+
+  it('does not keep the recorded field trip, whose line gives a departure and a return', () => {
+    expect(
+      keep(
+        {
+          kind: 'permission_slip',
+          title: 'Kindergarten field trip',
+          when_text: 'Thursday, October 22, 2026, bus leaves 9:00 am, back by 2:30 pm',
+        },
+        '2026-10-05T12:00:00Z',
+      ),
+    ).toEqual({ status: 'refused', reason: 'unclear' });
   });
 
   it('does not keep the term of classes, nor the page with a planted note', () => {

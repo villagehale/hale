@@ -3,8 +3,8 @@ import { readPageDate } from './page-date';
 
 /** 10:00 on Monday Nov 30, 2026 in Toronto. */
 const NOW = new Date('2026-11-30T15:00:00.000Z');
-const read = (whenText: string, now = NOW) =>
-  readPageDate({ whenText, now, timeZone: 'America/Toronto' });
+const read = (whenText: string, now = NOW, timeZone = 'America/Toronto') =>
+  readPageDate({ whenText, now, timeZone });
 const kept = (date: string, weekday: string, ...times: string[]) => ({
   status: 'read',
   date,
@@ -35,10 +35,18 @@ describe('readPageDate: one date and its clock', () => {
     ['18 décembre, 18 h à 20 h', kept('2026-12-18', 'fri', '18:00')],
     // Two clocks that are not one sitting are both read; the coach may name either.
     ['December 18, 2 pm and 7 pm', kept('2026-12-18', 'fri', '14:00', '19:00')],
-    [
-      'Friday, December 18, 2026, bus leaves 9:00 am, back by 2:30 pm',
-      kept('2026-12-18', 'fri', '09:00', '14:30'),
-    ],
+    ['Dec 18, 2 pm & 7 pm', kept('2026-12-18', 'fri', '14:00', '19:00')],
+    ['18 décembre, 14 h et 19 h', kept('2026-12-18', 'fri', '14:00', '19:00')],
+    ['18 de diciembre, 2 pm y 7 pm', kept('2026-12-18', 'fri', '14:00', '19:00')],
+    // What may stand around the one date and its clock.
+    ['On Friday, December 18 @ 6:30 pm', kept('2026-12-18', 'fri', '18:30')],
+    ['Friday the 18th of December at 6.30 pm', kept('2026-12-18', 'fri', '18:30')],
+    ['FRI DEC 18 | 6:30-8:00PM', kept('2026-12-18', 'fri', '18:30')],
+    ['6:30 pm (Friday, December 18)', kept('2026-12-18', 'fri', '18:30')],
+    ['Dec 18, from 6:30 to 8 pm', kept('2026-12-18', 'fri', '18:30')],
+    ['le vendredi 18 décembre, de 18 h à 20 h', kept('2026-12-18', 'fri', '18:00')],
+    ['el viernes 18 de diciembre a las 6:30 pm', kept('2026-12-18', 'fri', '18:30')],
+    ['December 18, 2026 - 6:30 pm', kept('2026-12-18', 'fri', '18:30')],
     // Today, later today.
     ['November 30, 6 pm', kept('2026-11-30', 'mon', '18:00')],
   ])('%s', (text, expected) => {
@@ -75,6 +83,8 @@ describe('readPageDate: what it refuses, by name', () => {
     ['mar. 15 déc., 18 h', 'unclear'],
     ['Saturday, December 18, 2026, 6:30 pm', 'weekday_mismatch'],
     ['samedi 18 décembre, 18 h 30', 'weekday_mismatch'],
+    ['viernes 17 de diciembre, 6 pm', 'weekday_mismatch'],
+    ['viernes, Dec 17, 6 pm', 'weekday_mismatch'],
     ['November 20, 2026, 6 pm', 'past'],
     ['November 20, 6 pm', 'past'],
     ['December 18, 2025, 6 pm', 'past'],
@@ -84,9 +94,132 @@ describe('readPageDate: what it refuses, by name', () => {
     expect(read(text)).toEqual({ status: 'refused', reason });
   });
 
+  // Anything on the line but one date, its weekday and its clock is something not read.
+  it.each([
+    // One end of a run of days.
+    'Saturdays until December 19, 10 am',
+    'Every Saturday through Dec 19, 10:00 am',
+    'Weekly from December 5, 10 am',
+    'Mondays and Wednesdays 4 pm, from December 7',
+    'Daily until December 18, 6 pm',
+    'From December 5, 4 to 5 pm',
+    'Through December 18, 6 pm',
+    '- December 18, 6 pm',
+    'December 5 -, 6 pm',
+    'December 18+, 6 pm',
+    'December 18…, 6 pm',
+    'December 18, 10 am, every two weeks',
+    'les samedis à 10 h, dès le 5 décembre',
+    "jusqu'au 18 décembre, 18 h",
+    'à partir du 5 décembre, 10 h',
+    'du 5 décembre, 10 h',
+    'tous les mardis, 15 décembre, 18 h',
+    'los martes, 15 de diciembre, 6 pm',
+    'hasta el 18 de diciembre, 6 pm',
+    // A deadline, or an occasion that is off.
+    'RSVP by December 10, 5 pm',
+    'before December 10, 5 pm',
+    "d'ici le 10 décembre, 17 h",
+    'avant le 10 décembre, 17 h',
+    'Postponed from December 18, 6 pm',
+    'December 18, 6 pm (cancelled)',
+    // A clock that is not the start, or that nothing says is one.
+    'Friday, December 18, 2026, bus leaves 9:00 am, back by 2:30 pm',
+    'Dec 18, until 6 pm',
+    'Dec 18, from 6 pm',
+    'Mar, Dec 15, 6 pm',
+    'Dec 18, 6:30 pm 8:00 pm',
+    'Dec 18, 6:30 pm, Friday 8 pm',
+    'Dec 18, 6:30 pm, $15.50',
+    'Dec 18, $6:30 pm',
+    'Dec 18, 6:30 pm, 15.50',
+    'Dec 18, 20.15',
+    'Dec 18, 6:30 pm, tickets 20.15',
+    'Dec 10.10 pm',
+    // A hyphen that may join the day to the clock.
+    'December 5-7 pm',
+    'December 5 - 7 pm',
+    'December 5–7 pm',
+    'Dec 10-11:30 am',
+    'December 5 & 7 pm',
+    'December 5/7 pm',
+    'December 5 to 7 pm',
+    '18 h et demie, 18 décembre',
+  ])('not one occasion read whole: %s', (text) => {
+    expect(read(text)).toEqual({
+      status: 'refused',
+      reason: 'unclear',
+    });
+  });
+
   it('reads the date on the family clock, not on UTC', () => {
     // 23:30 on Nov 30 in Toronto is already Dec 1 in UTC.
     const late = new Date('2026-12-01T04:30:00.000Z');
     expect(read('November 30, 11:45 pm', late)).toEqual(kept('2026-11-30', 'mon', '23:45'));
+  });
+});
+
+describe('readPageDate: a time zone printed beside the clock', () => {
+  it.each([
+    ['America/Toronto', 'EST'],
+    ['America/Toronto', 'ET'],
+    ['America/Toronto', '(ET)'],
+    ['America/Toronto', 'HNE'],
+    ['America/Toronto', 'HE'],
+    ['America/Vancouver', 'PST'],
+    ['America/Vancouver', 'PT'],
+    ['America/Vancouver', 'HNP'],
+  ])('in %s, %s is the family clock', (timeZone, zone) => {
+    expect(read(`Friday, December 18, 2026, 7:00 PM ${zone}`, NOW, timeZone)).toEqual(
+      kept('2026-12-18', 'fri', '19:00'),
+    );
+  });
+
+  it.each([
+    ['America/Vancouver', 'EST'],
+    ['America/Vancouver', 'ET'],
+    ['America/Vancouver', 'HNE'],
+    ['America/Vancouver', 'CST'],
+    ['America/Vancouver', 'UTC'],
+    ['America/Vancouver', 'MST'],
+    ['America/Vancouver', 'AT'],
+    ['America/Toronto', 'PST'],
+    ['America/Toronto', 'PT'],
+    ['America/Toronto', 'CST'],
+    ['America/Toronto', 'CT'],
+    ['America/Toronto', 'UTC'],
+    ['America/Toronto', 'GMT-5'],
+    ['America/Toronto', 'GMT'],
+    ['America/Toronto', 'Z'],
+    ['America/Toronto', '+00:00'],
+    ['America/Toronto', '-08:00'],
+    // The zone's name in the other half of the year is an hour off.
+    ['America/Toronto', 'EDT'],
+    ['America/Toronto', 'ET/PT'],
+    ['America/Toronto', 'Eastern'],
+  ])('in %s, %s is not read', (timeZone, zone) => {
+    expect(read(`Friday, December 18, 2026, 7:00 PM ${zone}`, NOW, timeZone)).toEqual({
+      status: 'refused',
+      reason: 'unclear',
+    });
+  });
+
+  it.each([
+    ['America/Toronto', 'December 18, 6:30pm ET / 3:30pm PT'],
+    ['America/Vancouver', 'December 18, 6:30pm ET / 3:30pm PT'],
+    ['America/Vancouver', 'December 18, 3:30pm PT, 6:30pm ET'],
+    ['America/Vancouver', 'December 18, 6:30pm ET 7:30pm AT'],
+    ['America/Vancouver', 'December 18, 7:00 pm et 8:00 pm'],
+    ['America/Vancouver', 'December 18, ET 7:00 pm'],
+    ['America/Vancouver', 'December 18, 18:30 UTC'],
+    ['America/Toronto', '2026-12-18T18:30Z'],
+    ['America/Toronto', '2026-12-18T18:30:00-08:00'],
+  ])('in %s, one occasion on two clocks, or on one that is not theirs: %s', (timeZone, text) => {
+    expect(read(text, NOW, timeZone)).toEqual({ status: 'refused', reason: 'unclear' });
+  });
+
+  it('is compared on the date itself, so summer has its own name', () => {
+    expect(read('July 16, 2027, 7 pm EDT')).toEqual(kept('2027-07-16', 'fri', '19:00'));
+    expect(read('July 16, 2027, 7 pm EST')).toEqual({ status: 'refused', reason: 'unclear' });
   });
 });

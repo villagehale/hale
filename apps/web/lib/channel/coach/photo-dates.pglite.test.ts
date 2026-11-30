@@ -418,6 +418,9 @@ describe('the ask', () => {
     ['an all-day date', 'Friday, December 18, 2026', 'no_time'],
     ['a past date', 'November 20, 2026, 6:30 pm', 'past'],
     ['a weekday that is not that date', 'Saturday, December 18, 2026, 6:30 pm', 'weekday_mismatch'],
+    ['a run that ends', 'Every Saturday through December 19, 10:00 am', 'unclear'],
+    ['a deadline', 'RSVP by December 10, 5:00 pm', 'unclear'],
+    ['another time zone', 'Friday, December 18, 2026, 6:30 pm PST', 'unclear'],
     ['no date at all', null, 'no_date'],
   ])('keeps nothing from %s, and tells the coach why', async (_name, when_text, reason) => {
     const { result, seen } = await photoTurn({ page: { ...PAGE, when_text } });
@@ -425,6 +428,24 @@ describe('the ask', () => {
     expect(result).toEqual({ drafted: false, reason });
     await expectNothingKept();
   });
+
+  it.each(['19:00', '16:00'])(
+    "a Vancouver family's %s is not kept off a page that says 7 pm Eastern",
+    async (time) => {
+      await db.database
+        .update(schema.users)
+        .set({ timezone: 'America/Vancouver' })
+        .where(eq(schema.users.id, family.parentUserId));
+      const { result } = await photoTurn({
+        page: { ...PAGE, when_text: 'Friday, December 18, 2026, 7:00 PM EST' },
+        add: { ...ADD, time },
+      });
+      expect(result).toEqual({ drafted: false, reason: 'unclear' });
+      await expectNothingKept();
+      await answer('yes');
+      expect(await events()).toEqual([]);
+    },
+  );
 
   it('a date without a year is the next one', async () => {
     await photoTurn({ page: { ...PAGE, when_text: 'Fri Dec 18, 6:30pm' } });

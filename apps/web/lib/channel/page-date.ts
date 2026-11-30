@@ -4,9 +4,10 @@ import { WEEKDAYS, type Weekday, weekdayOf } from './coach/weekday';
 /**
  * VIL-792 · the one date a page states, read by code off the line the photo read copied
  * from it (`PhotoFacts.whenText`). The coach proposes a day and a time; this is what they
- * must equal, so it reads a printed format and guesses nothing: any digit it cannot
- * account for, a second date, a date the named weekday contradicts, or a clock with no
- * am/pm is a named refusal and Hale asks. It never reads a parent's words.
+ * must equal, so it reads a printed format and guesses nothing: a second date, a date the
+ * named weekday contradicts, a clock with no am/pm, or anything else left on the line once
+ * the one date, its weekday and its clock are read ("until", "every", "RSVP by", another
+ * time zone, a price) is a named refusal and Hale asks. It never reads a parent's words.
  */
 
 export type PageDateRefusal =
@@ -16,7 +17,7 @@ export type PageDateRefusal =
   | 'several_dates'
   /** A date with no clock: an all-day date. */
   | 'no_time'
-  /** Digits or a clock code cannot place. */
+  /** Digits, a clock or words code cannot place. */
   | 'unclear'
   | 'weekday_mismatch'
   | 'past'
@@ -96,14 +97,26 @@ function calendarFor(locale: string): Calendar {
 
 let calendars: Calendar[] | null = null;
 
-/** Stands where a date or a clock was read out, so what is left is what was not read. */
-const TAKEN = '␟';
+/** Stand where a date and the clocks were read out, so what is left is what was not read. */
+const DATE = '␟';
+const TIME = '␞';
 
 /** A one or two digit number and whatever makes it a clock. */
 const CLOCK =
-  /(?<![\d:])(\d{1,2})(?:[:.](\d{2})(?!\d)| ?h(?:(?= )| ?(\d{2})(?!\d))?(?!\p{L}))?(?: ?([ap])\.? ?m(?!\p{L})\.?)?(?![\d:])/gu;
+  /(?<![\d:.])(\d{1,2})(?:([:.])(\d{2})(?!\d)| ?h(?:(?= )| ?(\d{2})(?!\d))?(?!\p{L}))?(?: ?([ap])\.? ?m(?!\p{L})\.?)?(?![\d:])/gu;
 /** What joins the two clocks of one sitting ("6:30 to 8 pm", "18 h - 20 h"). */
 const UNTIL = /^ ?(?:-|–|—|to|until|till|a|hasta) ?$/u;
+/** What joins two showings on one day. "et" does only between clocks written the French
+ * way: after "7 pm" it may be Eastern Time. */
+const ALSO = /^ ?(?:,|&|(?:, )?(?:and|y)) ?$/u;
+const ALSO_FRENCH = /^ ?et ?$/u;
+/** What may stand around one date and its clocks and say nothing more about them. */
+const LEADS_TO_DATE = new RegExp(`(?<!\\p{L})(?:(?:on|the|le|el) )+(?=${DATE})`, 'gu');
+const LEADS_TO_TIME = new RegExp(`(?<!\\p{L})(?:at|a(?: las?)?) ?(?=${TIME})`, 'gu');
+const LEADS_TO_HOURS = new RegExp(`(?<!\\p{L})(?:from|de|desde) (?=${TIME})`, 'gu');
+const NOTHING_MORE = new RegExp(`^(?!.*\\.\\.)[ ${DATE}${TIME}.,;:|•·@()]*$`, 'u');
+/** With its year written, a date cannot be joined to a clock as a span of days. */
+const DASH_AFTER_YEAR = new RegExp(`${DATE} [-–—] (?=\\d)`, 'u');
 
 interface Clock {
   hour: number;
@@ -111,7 +124,7 @@ interface Clock {
   half: 'a' | 'p' | null;
   /** Written as a 24-hour clock, so it needs no am/pm. */
   full: boolean;
-  bare: boolean;
+  french: boolean;
   start: number;
   end: number;
 }
@@ -123,26 +136,42 @@ function minutesOf(clock: Clock, half: Clock['half']): number | null {
   return ((clock.hour % 12) + (half === 'p' ? 12 : 0)) * 60 + clock.minute;
 }
 
-function readClocks(text: string): string[] | 'no_time' | 'unclear' {
+interface Clocks {
+  times: string[];
+  /** The text with the clocks, and what joins them, read out. */
+  rest: string;
+  hours: boolean;
+}
+
+function readClocks(text: string): Clocks | 'no_time' | 'unclear' {
   const clocks: Clock[] = [...text.matchAll(CLOCK)].map((match) => {
-    const [whole, hour, minute, frenchMinute, half] = match;
+    const [whole, hour, point, minute, frenchMinute, half] = match;
     const french = /h/u.test(whole);
     return {
       hour: Number(hour),
       minute: Number(minute ?? frenchMinute ?? 0),
       half: (half as 'a' | 'p' | undefined) ?? null,
-      full: half === undefined && (french || (minute !== undefined && Number(hour) > 12)),
-      bare: half === undefined && !french && minute === undefined,
+      // "20.15" is as likely a price.
+      full: half === undefined && (french || (point === ':' && Number(hour) > 12)),
+      french,
       start: match.index,
       end: match.index + whole.length,
     };
   });
-  if (/\d/u.test(text.replace(CLOCK, TAKEN))) return 'unclear';
-  if (clocks.length === 0) return 'no_time';
+  if (/\d/u.test(text.replace(CLOCK, TIME))) return 'unclear';
+  const [first] = clocks;
+  if (!first) return 'no_time';
 
   const starts: number[] = [];
+  let hours = false;
   for (let at = 0; at < clocks.length; at += 1) {
     const clock = clocks[at] as Clock;
+    const before = clocks[at - 1];
+    if (before) {
+      const gap = text.slice(before.end, clock.start);
+      const also = ALSO.test(gap) || (before.french && clock.french && ALSO_FRENCH.test(gap));
+      if (!also) return 'unclear';
+    }
     const next = clocks[at + 1];
     const until = next !== undefined && UNTIL.test(text.slice(clock.end, next.start));
     const end = until ? minutesOf(next, next.full ? null : next.half) : null;
@@ -160,13 +189,43 @@ function readClocks(text: string): string[] | 'no_time' | 'unclear' {
     if (end !== null) {
       if (start >= end) return 'unclear';
       at += 1;
+      hours = true;
     }
     starts.push(start);
   }
-  return starts.map(
-    (minutes) =>
-      `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`,
+  const last = clocks[clocks.length - 1] as Clock;
+  return {
+    times: starts.map(
+      (minutes) =>
+        `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`,
+    ),
+    rest: `${text.slice(0, first.start)}${TIME}${text.slice(last.end)}`,
+    hours,
+  };
+}
+
+/** What the family's own zone is called at that instant: EST, ET and HNE for Toronto. */
+function zoneNames(at: Date, timeZone: string): string[] {
+  return LOCALES.flatMap((locale) =>
+    (['short', 'shortGeneric'] as const).flatMap((timeZoneName) =>
+      new Intl.DateTimeFormat(locale, { timeZone, timeZoneName })
+        .formatToParts(at)
+        .flatMap((part) => (part.type === 'timeZoneName' ? fold(part.value) : [])),
+    ),
   );
+}
+
+/** Whether the line says nothing but the one date, its weekday and its clocks. */
+function nothingMore(clocks: Clocks, zones: string[], weekdays: ReadonlyMap<string, number>) {
+  const left = clocks.rest
+    .replace(new RegExp(`${TIME} ?\\(?(\\p{L}+)`, 'u'), (whole, word: string) =>
+      zones.includes(word) ? TIME : whole,
+    )
+    .replace(/\p{L}+/gu, (word) => (weekdays.has(word) ? DATE : word))
+    .replace(LEADS_TO_DATE, '')
+    .replace(LEADS_TO_TIME, '')
+    .replace(LEADS_TO_HOURS, (lead) => (clocks.hours ? '' : lead));
+  return NOTHING_MORE.test(left);
 }
 
 type Stated = { month: number; day: number; year: number | null };
@@ -215,6 +274,7 @@ function resolveDay(
 
 function readIn(
   calendar: Calendar,
+  weekdays: ReadonlyMap<string, number>,
   text: string,
   now: Date,
   timeZone: string,
@@ -222,27 +282,27 @@ function readIn(
   const matches = [...text.matchAll(calendar.date)];
   if (matches.length === 0) return 'unmatched';
   if (matches.length > 1) return { status: 'refused', reason: 'several_dates' };
-  const rest = text.replace(calendar.date, TAKEN);
+  const onPage = statedDate(matches[0] as RegExpMatchArray, calendar);
+  const undated = text.replace(calendar.date, DATE);
+  const rest = onPage.year === null ? undated : undated.replace(DASH_AFTER_YEAR, `${DATE} `);
   const words = rest.match(/\p{L}+/gu) ?? [];
   // "may" is a month and an English verb; any month left unread is a date not read.
   if (words.some((word) => calendar.months.has(word) && !calendar.weekdays.has(word))) {
     return { status: 'refused', reason: 'unclear' };
   }
-  const day = resolveDay(
-    statedDate(matches[0] as RegExpMatchArray, calendar),
-    dayKeyIn(now, timeZone),
-  );
+  const day = resolveDay(onPage, dayKeyIn(now, timeZone));
   if ('reason' in day) return { status: 'refused', reason: day.reason };
   const weekday = weekdayOf(day.key, timeZone);
-  const stated = words.flatMap((word) => calendar.weekdays.get(word) ?? []);
+  const stated = words.flatMap((word) => weekdays.get(word) ?? []);
   if (stated.some((index) => WEEKDAYS[index] !== weekday)) {
     return { status: 'refused', reason: 'weekday_mismatch' };
   }
   const clocks = readClocks(rest);
   if (typeof clocks === 'string') return { status: 'refused', reason: clocks };
-  const times = clocks.filter(
-    (time) => zonedLocalInstant(day.key, time, timeZone).getTime() > now.getTime(),
-  );
+  const at = (time: string) => zonedLocalInstant(day.key, time, timeZone);
+  const zones = zoneNames(at(clocks.times[0] as string), timeZone);
+  if (!nothingMore(clocks, zones, weekdays)) return { status: 'refused', reason: 'unclear' };
+  const times = clocks.times.filter((time) => at(time).getTime() > now.getTime());
   if (times.length === 0) return { status: 'refused', reason: 'past' };
   return { status: 'read', date: day.key, weekday, times: [...new Set(times)] };
 }
@@ -258,8 +318,9 @@ export function readPageDate(input: {
 }): PageDate {
   calendars ??= LOCALES.map(calendarFor);
   const text = fold(input.whenText);
+  const weekdays = new Map(calendars.flatMap((calendar) => [...calendar.weekdays]));
   const readings = calendars
-    .map((calendar) => readIn(calendar, text, input.now, input.timeZone))
+    .map((calendar) => readIn(calendar, weekdays, text, input.now, input.timeZone))
     .filter((reading) => reading !== 'unmatched');
   const [first] = readings;
   if (!first) return { status: 'refused', reason: 'no_date' };
