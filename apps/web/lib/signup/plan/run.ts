@@ -9,22 +9,22 @@ import {
   SIGNUP_RUN_MAX_COST_USD,
 } from '../browser-use/engine';
 import { browserUseSignupPaymentEnabled } from '../browser-use/flag';
+import { type ReceiptResult, captureMaskedReceipt } from '../browser-use/receipt';
 import {
   type BrowserUsePlanCheckpoint,
   type BrowserUsePlanInput,
   type BrowserUsePlanResult,
   CHECKOUT_REVIEW_RUN_MAX_COST_USD,
-  type PlanBinding,
   type PlanCharged,
-  type PlanConfirmedFacts,
   type PlanEngineDetail,
   type PlanEngineOutcome,
+  type PlanBinding,
+  type PlanConfirmedFacts,
   PlanEngineThrew,
   type PlanPaymentInput,
   type PlanResumeToken,
 } from '../browser-use/plan-engine';
 import { browserUseProxyFor } from '../browser-use/proxy';
-import { type ReceiptResult, captureMaskedReceipt } from '../browser-use/receipt';
 import { loadProviderSession, recordBrowserUseProfile } from '../browser-use/vault';
 import { signupProviderHost, typedOutsideGrant } from '../consent';
 import {
@@ -36,13 +36,13 @@ import { markCredentialsStale, readCredentialsForRun } from '../credentials/stor
 import { loginLinkExpiresAt } from '../login-link/code';
 import { mintFreshLoginLink } from '../login-link/store';
 import { BROWSER_USE_REGISTRATION_RESERVE_USD, signupSpendingCap } from '../run';
-import { releaseSignupHelpAttempt, signupHelpSlotReleaseEnabled } from '../signup-help-season';
 import {
   loadSignupIdentity,
   markOffer,
   recordBrowserUseCost,
   reserveBrowserUseAllowance,
 } from '../store';
+import { releaseSignupHelpAttempt, signupHelpSlotReleaseEnabled } from '../signup-help-season';
 import { termsTimeZone } from '../terms/ask';
 import { registrationFreeCheckoutEnabled, registrationPreflightEnabled } from '../terms/flag';
 import {
