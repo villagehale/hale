@@ -1788,6 +1788,7 @@ describe('the facts the writer is handed', () => {
   });
 
   it('an unresolved clock whose zones disagree on the day states no date', async () => {
+    vi.stubEnv('FAMILY_TZ_RESOLVE_ENABLED', '');
     await db.database
       .update(schema.users)
       .set({ timezone: 'UTC' })
@@ -1843,6 +1844,7 @@ describe('when it may go', () => {
   });
 
   it('a parent stored as UTC, resolve flag off: a 03:30 refund waits, no zone written, goes at 13:30', async () => {
+    vi.stubEnv('FAMILY_TZ_RESOLVE_ENABLED', '');
     await db.database
       .update(schema.users)
       .set({ timezone: 'UTC' })
