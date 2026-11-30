@@ -18,6 +18,7 @@ import {
   tapAlreadySpent,
 } from '~/lib/billing/checkout-tap';
 import {
+  CHECKOUT_SESSION_ID_PLACEHOLDER,
   attributionFromCheckoutUrl,
   directCheckoutCancelUrl,
   directCheckoutForm,
@@ -30,6 +31,12 @@ import {
   selectDirectCheckoutPrice,
   stripeHostedCheckoutUrl,
 } from '~/lib/billing/direct-checkout';
+import {
+  type HeldCheckout,
+  heldCheckoutCookie,
+  oneOpenCheckoutEnabled,
+  settleHeldCheckout,
+} from '~/lib/billing/held-checkout';
 import { visitorCurrencyFromHeaders } from '~/lib/billing/visitor-currency';
 
 export const dynamic = 'force-dynamic';
@@ -102,6 +109,11 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
       { error: 'stripe_billing_not_live', reason: 'no_key' },
       { status: 501 },
     );
+  }
+
+  if (oneOpenCheckoutEnabled()) {
+    const held = await settleHeldCheckout(request.headers.get('cookie'), selected.priceId, secret);
+    if (held.status !== 'none') return answerHeldCheckout(request, held, url.origin);
   }
 
   const origin = url.origin;
@@ -241,6 +253,10 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
     if (amountTotal !== null) headers.set('x-hale-amount-total', String(amountTotal));
   }
 
+  if (oneOpenCheckoutEnabled() && sessionId) {
+    headers.append('set-cookie', heldCheckoutCookie(sessionId));
+  }
+
   if (request.headers.get(CHECKOUT_JSON_HEADER) === 'json') {
     return NextResponse.json(
       {
@@ -256,4 +272,27 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
 
   headers.set('location', checkoutUrl);
   return new NextResponse(null, { status: 303, headers });
+}
+
+/**
+ * Nothing is created and nothing is recorded: this browser's session was counted when it
+ * was made. A paid one goes to the success page, where its buyer confirms the number.
+ */
+function answerHeldCheckout(
+  request: Request,
+  held: Exclude<HeldCheckout, { status: 'none' }>,
+  origin: string,
+): Response {
+  if (held.status === 'unsettled') {
+    return NextResponse.json({ error: 'stripe_unavailable' }, { status: 502 });
+  }
+  const location =
+    held.status === 'open'
+      ? held.url
+      : directCheckoutSuccessUrl(origin).replace(CHECKOUT_SESSION_ID_PLACEHOLDER, held.sessionId);
+  const headers = { 'cache-control': 'no-store' };
+  if (request.headers.get(CHECKOUT_JSON_HEADER) === 'json') {
+    return NextResponse.json({ url: location }, { headers });
+  }
+  return new NextResponse(null, { status: 303, headers: { ...headers, location } });
 }

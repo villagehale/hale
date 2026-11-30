@@ -544,6 +544,7 @@ export const AUDIT_VERBS = [
   'integration.gmail_draft_failed',
   'user_preferences_updated',
   'billing_checkout_started',
+  'billing_checkout_expired',
   'promo_join_family_created',
   'promo_join_verified',
   'billing_refund_started',
@@ -2060,6 +2061,9 @@ const VERBS: Record<AuditVerb, Verb> = {
   user_preferences_updated: { sentence: 'you updated your preferences', family: 'done' },
   // Started, not finished: the row is written before checkout completes.
   billing_checkout_started: { sentence: 'you started an upgrade', family: 'note' },
+  // VIL-729. A newer checkout replaced one nobody had paid, so only one can be paid. Hidden
+  // from the trail via INTERNAL_TRAIL_VERBS. The family's export still carries it.
+  billing_checkout_expired: { sentence: 'Hale closed an unfinished upgrade', family: 'note' },
   promo_join_family_created: {
     sentence: 'you joined Hale with a text code',
     family: 'note',
@@ -2621,6 +2625,8 @@ export const INTERNAL_TRAIL_VERBS = [
   // records a subscription an erasure ended.
   'billing_refund_started',
   'billing_subscription_ended',
+  // VIL-729. Checkout bookkeeping: the checkout that replaced it is the visible row.
+  'billing_checkout_expired',
   // VIL-758. That a sign-in code went to one adult's number.
   'connector_link_code_sent',
 ] as const satisfies readonly AuditVerb[];
