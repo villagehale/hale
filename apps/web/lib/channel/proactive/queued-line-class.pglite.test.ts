@@ -821,26 +821,30 @@ describe('a group plan report queued under live cadence', () => {
 describe('the proactive_candidates content_class migration', () => {
   const files = migrationFiles();
   const at = files.findIndex((file) => file.endsWith('_proactive_candidates_content_class.sql'));
+  const [previous, migration] = [files[at - 1] as string, files[at] as string];
+  let before: TestDb;
+
+  beforeAll(async () => {
+    before = await createTestDb(previous);
+  });
+
+  afterAll(async () => {
+    await before.close();
+  });
 
   it('is in the chain, applies twice, and leaves an old row with no class', async () => {
-    const [previous, migration] = [files[at - 1] as string, files[at] as string];
     expect(migration).toMatch(/^\d{4}_proactive_candidates_content_class\.sql$/);
-    const before = await createTestDb(previous);
-    try {
-      const household = await seedFamily(before.database);
-      await before.exec(
-        `insert into proactive_candidates (family_id, parent_user_id, kind, category, template_key, what, why, dedupe_key)
+    const household = await seedFamily(before.database);
+    await before.exec(
+      `insert into proactive_candidates (family_id, parent_user_id, kind, category, template_key, what, why, dedupe_key)
          values ('${household.familyId}', '${household.parentUserId}', 'calendar_alert', 'calendar_alert', 'linq:group_kid_event', 'FAKE old line', 'calendar_alert', 'old-row')`,
-      );
-      await before.applyMigration(migration);
-      await before.applyMigration(migration);
-      const [row] = await before.database
-        .select({ contentClass: schema.proactiveCandidates.contentClass })
-        .from(schema.proactiveCandidates)
-        .where(eq(schema.proactiveCandidates.dedupeKey, 'old-row'));
-      expect(row).toEqual({ contentClass: null });
-    } finally {
-      await before.close();
-    }
+    );
+    await before.applyMigration(migration);
+    await before.applyMigration(migration);
+    const [row] = await before.database
+      .select({ contentClass: schema.proactiveCandidates.contentClass })
+      .from(schema.proactiveCandidates)
+      .where(eq(schema.proactiveCandidates.dedupeKey, 'old-row'));
+    expect(row).toEqual({ contentClass: null });
   });
 });
