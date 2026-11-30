@@ -574,7 +574,7 @@ export default async function PrivacyPage({
             replay is off. Text marked as personal is masked. Surveys can run. Error tracking
             records unhandled errors (a stack trace, not your data) so we can fix them. We identify
             a signed-in account by an opaque account id, never your name or email. Both sites follow
-            Do Not Track and an opt-out. Processed in the United States. On the public website,
+            the browser’s request not to be tracked, and an opt-out. Processed in the United States. On the public website,
             PostHog analytics and session replay follow the same measurement choice as Google Ads
             and the Meta Pixel, described under Cookies on the public website. Visitors can change
             that choice at any time with Cookie settings in the site footer.{' '}
