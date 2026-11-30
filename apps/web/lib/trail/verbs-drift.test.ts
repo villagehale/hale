@@ -46,6 +46,12 @@ const INDIRECT_WRITE_SITES: Record<string, readonly string[]> = {
     'registration_sequence_leg_sent',
     'registration_date_moved_sent',
   ],
+  // VIL-758. One helper writes every verb of a Google consent that waits for a parent's word.
+  'apps/web/lib/integrations/held-connect.ts': [
+    'google_connect_held',
+    'google_connect_confirmed',
+    'google_connect_declined',
+  ],
   // VIL-559. The crisis pager writes its audit row from CRISIS_UNANSWERED_AUDIT_ACTION.
   'apps/web/lib/monitoring/failure-page.ts': ['crisis_unanswered'],
   // VIL-472. One recorder writes the tapback and the sticker moment.

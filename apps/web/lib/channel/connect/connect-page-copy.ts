@@ -260,6 +260,18 @@ function success(provider: TextConnectProvider | GoogleBundleLink): StatusCopy {
   };
 }
 
+/** Google said yes and nothing is connected: the question is in their texts. */
+function waiting(): StatusCopy {
+  return {
+    aria: BACK_TO_TEXTS,
+    tabTitle: BACK_TO_TEXTS,
+    icon: 'clock',
+    heading: [BACK_TO_TEXTS],
+    lede: ['You can close this page, and Hale will text ', { nw: `you to${NBSP}confirm.` }],
+    sms: true,
+  };
+}
+
 function denied(
   provider: TextConnectProvider | GoogleBundleLink | null,
   fresh: boolean | undefined,
@@ -452,6 +464,7 @@ export function connectedStatus(
   const bundle = provider === 'google' ? provider : null;
   const fresh = options?.freshLink;
   if (status === 'ok' && (connected ?? bundle)) return success(connected ?? 'google');
+  if (status === 'confirm') return waiting();
   if (status === 'denied') return denied(connected ?? bundle, fresh);
   if (status === 'partial' && bundle) return bundlePartial(fresh);
   if (status === 'partial' && connected) return partial(connected, fresh);

@@ -9,6 +9,7 @@ import { recallChannelSigninParent } from '~/lib/auth/channel-signin';
 import { createClaimCodeSender } from '~/lib/auth/claim-code-sender';
 import { CLAIM_CODE_ERROR, CLAIM_RATE_LIMIT } from '~/lib/auth/claim-phone-copy';
 import { connectLinkCodeEnabled, requestConnectLinkCode } from '~/lib/auth/connect-link-code';
+import { connectLinkFamilyEnabled } from '~/lib/auth/connect-link-family';
 import { authRateLimited } from '~/lib/auth/rate-limit';
 import {
   REDEEM_CODE_JUST_SENT,
@@ -26,6 +27,7 @@ import {
 } from '~/lib/channel/connect/text-connect';
 import { db } from '~/lib/db';
 import { resolveUserIdForUser } from '~/lib/family';
+import { enforceRateLimit } from '~/lib/rate-limit/apply';
 
 /**
  * Server action for the /connect redeem page, with a destination the CALLER
@@ -88,6 +90,9 @@ export async function redeemChannelLinkAction(
   // tapped (the one link for the one link), and do not open Google on a token that
   // can no longer sign them in.
   if (recalled && !recalled.usable && (named || bundle)) {
+    if (connectLinkFamilyEnabled() && !(await ownDeadLinkFirstTap(recalled))) {
+      return { status: 'error', message: EXPIRED };
+    }
     const outcome = await textFreshConnectorLink(db(), {
       familyId: recalled.familyId,
       parentUserId: recalled.userId,
@@ -101,7 +106,7 @@ export async function redeemChannelLinkAction(
   const redirectTo = destination(to, named, recalled?.usable ? recalled.tokenId : undefined);
   if (connectLinkCodeEnabled()) {
     if (!recalled?.usable) return { status: 'error', message: EXPIRED };
-    return redeemWithCode(token, recalled.userId, redirectTo, _formData);
+    return redeemWithCode(token, recalled, redirectTo, _formData);
   }
   try {
     await signIn('channel-link', { token, redirectTo });
@@ -118,18 +123,33 @@ export async function redeemChannelLinkAction(
 }
 
 /**
+ * With CONNECT_LINK_FAMILY_ENABLED on, a dead link texts and mints for nobody but the parent
+ * it names, in a browser already signed in as them. Anyone else holding it gets the expired
+ * page: no text, and no change to a link or a consent the parent has open. Theirs earns one
+ * fresh link an hour; a limiter that cannot answer earns none.
+ */
+async function ownDeadLinkFirstTap(link: { userId: string; tokenId: string }): Promise<boolean> {
+  const subject = (await auth())?.user?.id;
+  if (!subject || (await resolveUserIdForUser(subject, db())) !== link.userId) return false;
+  return (await enforceRateLimit('connect-dead-link', link.tokenId, true)) === null;
+}
+
+/**
  * Holding the link is not enough. A session already signed in as the user it names goes
  * straight on. Anyone else gets a code texted to that user's number, on this tap and
- * never on page load, and the provider checks the code they bring back.
+ * never on page load, and the provider checks the code they bring back. With
+ * CONNECT_LINK_FAMILY_ENABLED on, that session goes straight on only once this link's code
+ * has been typed: a browser left signed in is not the parent's thread.
  */
 async function redeemWithCode(
   token: string,
-  linkUserId: string,
+  link: { userId: string; confirmed: boolean },
   redirectTo: Route,
   formData: FormData,
 ): Promise<ChannelLinkRedeemState> {
   const subject = (await auth())?.user?.id;
-  if (subject && (await resolveUserIdForUser(subject, db())) === linkUserId) {
+  const skipsCode = link.confirmed || !connectLinkFamilyEnabled();
+  if (skipsCode && subject && (await resolveUserIdForUser(subject, db())) === link.userId) {
     redirect(redirectTo);
   }
 

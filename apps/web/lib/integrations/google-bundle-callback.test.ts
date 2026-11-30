@@ -136,6 +136,7 @@ beforeEach(() => {
     m.mockReset();
   }
   vi.stubEnv('AUTH_SECRET', 'test-signing-secret');
+  vi.stubEnv('CONNECT_LINK_FAMILY_ENABLED', '');
   vi.stubEnv('APP_URL', 'https://app.example.com');
   // The blind index of the Google account id needs the app key; a test-only constant.
   vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));

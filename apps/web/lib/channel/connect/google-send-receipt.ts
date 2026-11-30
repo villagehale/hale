@@ -24,7 +24,7 @@ import { pageOps } from '~/lib/monitoring/failure-page';
 export const GOOGLE_SEND_IN_FLIGHT = 'send_in_flight';
 const MAY_HAVE_LANDED_PREFIX = 'unconfirmed:';
 /** Longer than any compose plus send on one request: a claim this old was a crash. */
-const IN_FLIGHT_STALE_MS = 5 * 60_000;
+export const IN_FLIGHT_STALE_MS = 5 * 60_000;
 
 export type GoogleSendSurface = 'card' | 'fresh_link' | 'receipt' | 'ask';
 export type GoogleSendGate = 'open' | 'stopped' | 'erasure_scheduled' | 'held';

@@ -105,6 +105,8 @@ const NOT_IN_EXPORT: Record<string, string> = {
     'a send-order number and a miss count for one parent; no family content',
   linq_group_plan_calendar_consents:
     'per-plan calendar ask state; each ask, answer, write, removal and set-aside is an exported audit row, and the copy Hale wrote is an exported calendar event',
+  channel_signin_tokens:
+    "a link's hash and times, and for a few minutes a sealed Google code, the sealed question about it and the id of the text that replied; the link, its sign-in, and each consent held, confirmed or declined are audit rows in that adult's own export",
   caregiver_invites: 'unreviewed',
   channel_pending_asks: 'unreviewed',
   chat_attachments: 'unreviewed',

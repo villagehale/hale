@@ -171,8 +171,13 @@ async function settingsDoor(): Promise<DoorRun> {
   };
 }
 
-async function linkDoorFor(userId: string): Promise<DoorRun> {
-  const [link] = await mintChannelSigninTokens(db.database, { userId, count: 1, now: new Date() });
+async function linkDoorFor(userId: string, familyId: string): Promise<DoorRun> {
+  const [link] = await mintChannelSigninTokens(db.database, {
+    userId,
+    familyId,
+    count: 1,
+    now: new Date(),
+  });
   if (!link) throw new Error('expected a link');
   return {
     userId,
@@ -197,7 +202,8 @@ async function linkDoorFor(userId: string): Promise<DoorRun> {
 }
 
 async function linkDoor(): Promise<DoorRun> {
-  return linkDoorFor((await seedTextParent()).userId);
+  const parent = await seedTextParent();
+  return linkDoorFor(parent.userId, parent.familyId);
 }
 
 const DOORS: Array<[string, () => Promise<DoorRun>]> = [
@@ -306,7 +312,7 @@ describe('a guess on one door leaves a code sent for another alone', () => {
 
   it('a /sign-in guess neither spends nor consumes a pending connect-link code', async () => {
     const parent = await seedTextParent();
-    const link = await linkDoorFor(parent.userId);
+    const link = await linkDoorFor(parent.userId, parent.familyId);
     await link.send();
     const code = lastCode();
 
@@ -329,7 +335,7 @@ describe('a guess on one door leaves a code sent for another alone', () => {
 
   it('a connect-link guess neither spends nor consumes a pending /sign-in code', async () => {
     const parent = await seedTextParent();
-    const link = await linkDoorFor(parent.userId);
+    const link = await linkDoorFor(parent.userId, parent.familyId);
     expect(
       await requestClaimCode(db.database, { phoneRaw: parent.phone, now: new Date() }, { sender }),
     ).toEqual({ status: 'sent' });
@@ -358,7 +364,7 @@ describe('a guess on one door leaves a code sent for another alone', () => {
 
   it('a new-visitor join guess neither spends nor consumes a pending connect-link code', async () => {
     const parent = await seedTextParent();
-    const link = await linkDoorFor(parent.userId);
+    const link = await linkDoorFor(parent.userId, parent.familyId);
     await link.send();
     const code = lastCode();
 
@@ -381,7 +387,7 @@ describe('a guess on one door leaves a code sent for another alone', () => {
 
   it('a Settings number check neither spends nor consumes a pending connect-link code', async () => {
     const parent = await seedTextParent();
-    const link = await linkDoorFor(parent.userId);
+    const link = await linkDoorFor(parent.userId, parent.familyId);
     await link.send();
     const code = lastCode();
 

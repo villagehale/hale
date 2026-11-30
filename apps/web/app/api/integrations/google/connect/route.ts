@@ -1,11 +1,12 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { auth } from '~/auth';
 import { authConfigured } from '~/lib/auth-config';
+import { connectLinkFamilyEnabled } from '~/lib/auth/connect-link-family';
 import { threadOnboardingV2Enabled } from '~/lib/channel/intake/thread-onboarding-v2';
 import { appBaseUrl } from '~/lib/cron/email-compliance';
 import { db } from '~/lib/db';
 import { resolveFamilyForUser, resolveUserIdForUser } from '~/lib/family';
-import { adoptSigninToken } from '~/lib/integrations/adopt-signin-token';
+import { adoptSigninToken, confirmedConnectLink } from '~/lib/integrations/adopt-signin-token';
 import { signConnectState } from '~/lib/integrations/connect-state';
 import {
   buildGoogleBundleAuthUrl,
@@ -53,19 +54,21 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
   }
   const database = db();
-  const [familyId, userId] = await Promise.all([
+  const [sessionFamilyId, userId] = await Promise.all([
     resolveFamilyForUser(externalAuthId, database),
     resolveUserIdForUser(externalAuthId, database),
   ]);
-  if (!familyId || !userId) {
+  if (!sessionFamilyId || !userId) {
     return NextResponse.json({ error: 'no_family' }, { status: 403 });
   }
-  const channelSigninTokenId = await adoptSigninToken(database, {
-    familyId,
-    userId,
-    provider: 'google',
-    link: url.searchParams.get('link'),
-  });
+  const link = url.searchParams.get('link');
+  const confirmed = connectLinkFamilyEnabled()
+    ? await confirmedConnectLink(database, { userId, provider: 'google', link })
+    : null;
+  const familyId = confirmed?.familyId ?? sessionFamilyId;
+  const channelSigninTokenId = connectLinkFamilyEnabled()
+    ? confirmed?.tokenId
+    : await adoptSigninToken(database, { familyId, userId, provider: 'google', link });
   // The callback spends this link before it exchanges a code: that is what makes the state
   // single-use, so a consent with no live link of this parent's does not start.
   if (!channelSigninTokenId) {

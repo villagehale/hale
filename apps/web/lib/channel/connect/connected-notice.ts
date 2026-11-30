@@ -37,6 +37,7 @@ import {
 import { readParentLanguage } from '~/lib/channel/parent-language';
 import { threadProactiveMessage } from '~/lib/channel/thread';
 import { resolveSendablePhone } from '~/lib/channels/sms-consent-core';
+import type { HeldQuestion } from '~/lib/integrations/held-reply';
 import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
 import { PostgresRateLimiter } from '~/lib/rate-limit/postgres';
 import {
@@ -95,6 +96,7 @@ export interface ConnectedNoticePorts {
     chatId: string;
     body: string;
     sendKey?: string;
+    heldQuestion?: HeldQuestion;
   }) => Promise<{ providerMessageId: string }>;
   threadMessage: typeof threadProactiveMessage;
   /**
@@ -162,6 +164,7 @@ export function defaultConnectedNoticePorts(): ConnectedNoticePorts {
         chatId: input.chatId,
         text: input.body,
         ...(input.sendKey ? { sendKey: input.sendKey } : {}),
+        heldQuestion: input.heldQuestion,
       }),
     threadMessage: threadProactiveMessage,
     friendVoice: client ? createFriendVoiceComposer(client) : undefined,

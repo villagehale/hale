@@ -42,6 +42,7 @@ describe('GET /api/integrations/[provider]/connect — which surface the consent
     vi.resetModules();
     for (const m of [authMock, resolveFamilyMock, resolveUserIdMock]) m.mockReset();
     vi.stubEnv('AUTH_SECRET', 'test-signing-secret');
+    vi.stubEnv('CONNECT_LINK_FAMILY_ENABLED', '');
     vi.stubEnv('APP_URL', 'https://app.example.com');
     vi.stubEnv('GOOGLE_OAUTH_CLIENT_ID', 'client-id.apps.googleusercontent.com');
     vi.stubEnv('NEXTAUTH_SECRET', 'test-signing-secret');
@@ -115,6 +116,7 @@ describe('GET /api/integrations/[provider]/connect - one host, never the request
     vi.resetModules();
     for (const m of [authMock, resolveFamilyMock, resolveUserIdMock]) m.mockReset();
     vi.stubEnv('AUTH_SECRET', 'test-signing-secret');
+    vi.stubEnv('CONNECT_LINK_FAMILY_ENABLED', '');
     vi.stubEnv('APP_URL', 'https://app.example.com');
     vi.stubEnv('GOOGLE_OAUTH_CLIENT_ID', 'client-id.apps.googleusercontent.com');
     vi.stubEnv('GOOGLE_OAUTH_CLIENT_SECRET', 'signin-secret');
@@ -204,6 +206,7 @@ describe('GET /api/integrations/[provider]/connect - the project is named at con
     infoLines.length = 0;
     for (const m of [authMock, resolveFamilyMock, resolveUserIdMock]) m.mockReset();
     vi.stubEnv('AUTH_SECRET', 'test-signing-secret');
+    vi.stubEnv('CONNECT_LINK_FAMILY_ENABLED', '');
     vi.stubEnv('APP_URL', 'https://app.example.com');
     vi.stubEnv('GOOGLE_OAUTH_CLIENT_ID', 'signin-id.apps.googleusercontent.com');
     vi.stubEnv('GOOGLE_OAUTH_CLIENT_SECRET', 'signin-secret');

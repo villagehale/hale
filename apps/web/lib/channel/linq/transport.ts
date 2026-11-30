@@ -91,6 +91,9 @@ export function refuseGarbledText(text: string): void {
   throw new LinqSendError(GARBLED_TEXT, 0, true);
 }
 
+/** VIL-758 · stopped at Hale's own door before any fetch, and worth another try. */
+export const HELD_CONSENT_UNENDED = 'held_consent_unended';
+
 /** The statuses that prove Linq rejected the request, rather than took it and answered badly. */
 const LINQ_CERTAIN_REFUSALS: ReadonlySet<number> = new Set([400, 401, 403, 404, 422]);
 
@@ -113,7 +116,9 @@ export function linqSendMayHaveLanded(err: unknown): boolean {
   if (!parentSendReceiptEnabled()) return false;
   let current: unknown = err;
   for (let depth = 0; depth < 6 && current != null; depth += 1) {
-    if (current instanceof LinqSendError) return !linqRefusedForCertain(current);
+    if (current instanceof LinqSendError) {
+      return current.code !== HELD_CONSENT_UNENDED && !linqRefusedForCertain(current);
+    }
     current = (current as { cause?: unknown }).cause;
   }
   return false;

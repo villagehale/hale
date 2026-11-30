@@ -55,6 +55,7 @@ beforeEach(() => {
     m.mockReset();
   }
   vi.stubEnv('AUTH_SECRET', 'test-signing-secret');
+  vi.stubEnv('CONNECT_LINK_FAMILY_ENABLED', '');
   vi.stubEnv('APP_URL', 'https://app.example.com');
   vi.stubEnv('GOOGLE_OAUTH_CLIENT_ID', 'client-id.apps.googleusercontent.com');
   vi.stubEnv('GOOGLE_CONNECTOR_CLIENT_ID', '');

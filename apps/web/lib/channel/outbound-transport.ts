@@ -11,6 +11,7 @@ import {
 } from '~/lib/channel/preview-capture-transport';
 import { previewGroupCaptureOpen } from '~/lib/channel/preview-linq-capture';
 import type { MessageTransport } from '~/lib/channel/transport-address';
+import { type HeldQuestion, endHeldConsentsAt } from '~/lib/integrations/held-reply';
 import { isPreviewDeploy } from '~/lib/preview/family-scope';
 
 /**
@@ -60,7 +61,35 @@ export function createOutboundTransport(deps: { fetch?: typeof fetch } = {}): Ch
       },
     };
   }
-  return createLinqPhoneTransport(deps);
+  const phone = createLinqPhoneTransport(deps);
+  const { sendImage } = phone;
+  return {
+    ...phone,
+    send: (input) => endingHeldConsents(input, () => phone.send(input)),
+    ...(sendImage && {
+      sendImage: (input) => endingHeldConsents(input, () => sendImage(input)),
+    }),
+  };
+}
+
+/**
+ * VIL-758. The Google consent that waits for a parent ends before anything else is sent to them,
+ * so no yes can be to both. A send that could not end it does not leave: it fails as one to try
+ * again, and the update is tried twice first, because not every sender tries again.
+ */
+async function endingHeldConsents<T>(
+  address: Parameters<typeof endHeldConsentsAt>[0],
+  send: () => Promise<T>,
+): Promise<T> {
+  if (!(await endHeldConsentsAt(address)) && !(await endHeldConsentsAt(address))) {
+    throw new LinqSendError(linq.HELD_CONSENT_UNENDED, 0, false);
+  }
+  try {
+    return await send();
+  } finally {
+    // One that came back while this was on its way, whatever became of it.
+    await endHeldConsentsAt(address);
+  }
 }
 
 /** The pipe a failed attempt is recorded on, when the send never reported one. */
@@ -97,15 +126,16 @@ export function refusalStopsRetry(err: unknown): boolean {
 }
 
 /**
- * A pre-claimed ledger row after a refusal. `not_configured` drops the dedupe
- * key so the next tick can claim again; every other code keeps it.
+ * A pre-claimed ledger row after a refusal. A send that never reached Linq
+ * (`not_configured`, `held_consent_unended`) drops the dedupe key so the next tick
+ * can claim again; every other code keeps it.
  */
 export function failedSendPatch(code: string): {
   status: 'failed';
   errorCode: string;
   dedupeKey?: null;
 } {
-  if (code === 'not_configured') {
+  if (code === 'not_configured' || code === linq.HELD_CONSENT_UNENDED) {
     return { status: 'failed', errorCode: code, dedupeKey: null };
   }
   return { status: 'failed', errorCode: code };
@@ -116,6 +146,7 @@ export function refusalIsRateLimit(err: unknown): boolean {
   return err instanceof LinqSendError && linq.isLinqRateLimit(err);
 }
 
+export const HELD_CONSENT_UNENDED = linq.HELD_CONSENT_UNENDED;
 export const linqRefusedForCertain = linq.linqRefusedForCertain;
 export const linqSendMayHaveLanded = linq.linqSendMayHaveLanded;
 
@@ -167,6 +198,7 @@ export async function sendResolvingNewChat(
       to: input.to,
       body: plain,
       ...(input.sendKey ? { sendKey: input.sendKey } : {}),
+      heldQuestion: input.heldQuestion,
     });
     return { ...sent, linkOmitted: 'link_on_new_chat' };
   }
@@ -316,14 +348,19 @@ function captured(op: string, input: object): string {
   return capturePreviewChatOp(op, input as Record<string, unknown>).providerMessageId;
 }
 
+/** These put nothing in the thread, and typing starts before a parent's yes is read. */
+const SENDS_NOTHING: ReadonlySet<string> = new Set(['mark_read', 'typing_start', 'typing_stop']);
+
 function captureOrLinq<T>(
-  input: object,
+  input: object & { chatId?: string; heldQuestion?: HeldQuestion },
   op: string,
   send: () => Promise<T>,
   asCaptured: (id: string) => T,
 ): Promise<T> {
-  if (!previewCaptureRequested()) return send();
-  if (previewGroupCaptureOpen()) return send();
+  if (!previewCaptureRequested() || previewGroupCaptureOpen()) {
+    if (SENDS_NOTHING.has(op)) return send();
+    return endingHeldConsents({ chatId: input.chatId, heldQuestion: input.heldQuestion }, send);
+  }
   return Promise.resolve(asCaptured(captured(op, input)));
 }
 
@@ -369,7 +406,7 @@ export async function findHaleDirectChat(
 
 /** VIL-479 · edit one text part of a message already sent. The text is the caller's. */
 export async function editLinqMessage(
-  input: In<typeof linq.editLinqMessage>,
+  input: In<typeof linq.editLinqMessage> & { chatId: string },
 ): Promise<{ providerMessageId: string }> {
   return captureOrLinq(
     input,
@@ -382,7 +419,7 @@ export async function editLinqMessage(
 }
 
 export async function sendLinqChatMessage(
-  input: In<typeof linq.sendLinqChatMessage>,
+  input: In<typeof linq.sendLinqChatMessage> & { heldQuestion?: HeldQuestion },
 ): Promise<{ providerMessageId: string }> {
   return captureOrLinq(
     input,
@@ -641,7 +678,16 @@ export function createChatReplyTransport(
   deps: In<typeof linq.createLinqTextTransport>,
 ): ChannelTransport {
   if (!previewCaptureRequested() || previewGroupCaptureOpen()) {
-    return linq.createLinqTextTransport(deps);
+    const live = linq.createLinqTextTransport(deps);
+    const { requestLocation } = live;
+    return {
+      ...live,
+      send: (input) => endingHeldConsents({ chatId: deps.chatId }, () => live.send(input)),
+      ...(requestLocation && {
+        requestLocation: (input) =>
+          endingHeldConsents({ chatId: deps.chatId }, () => requestLocation(input)),
+      }),
+    };
   }
   return {
     async send(input) {
@@ -682,7 +728,7 @@ export async function sendLinqVoiceMemo(
   input: In<typeof linq.sendLinqVoiceMemo>,
 ): ReturnType<typeof linq.sendLinqVoiceMemo> {
   refuseCaptureWithoutGroups();
-  return linq.sendLinqVoiceMemo(input);
+  return endingHeldConsents({ chatId: input.chatId }, () => linq.sendLinqVoiceMemo(input));
 }
 
 export async function checkLinqIMessageCapability(

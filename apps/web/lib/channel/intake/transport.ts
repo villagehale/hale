@@ -1,6 +1,7 @@
 import type { InboundMediaPart } from '~/lib/channel/inbound-media';
 import type { LinqChatService, LinqTextDecoration } from '~/lib/channel/linq/transport';
 import type { MessageTransport } from '~/lib/channel/transport-address';
+import type { HeldQuestion } from '~/lib/integrations/held-reply';
 
 /**
  * VIL-237 · M2 — the raw two-way SMS transport, deliberately smaller than the loop's
@@ -112,6 +113,8 @@ export interface OutboundMessage {
   };
   /** The caller's identity for this one send (Linq's idempotency key, see `linqSendKey`). */
   sendKey?: string;
+  /** VIL-758 · this is the Google question (integrations/held-reply.ts). */
+  heldQuestion?: HeldQuestion;
 }
 
 /** The native iMessage location-request card. SMS transports do not implement it. */
