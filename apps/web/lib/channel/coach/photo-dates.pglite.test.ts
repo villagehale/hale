@@ -592,6 +592,13 @@ async function saidOnThread(): Promise<string[]> {
 }
 
 describe('memory waits for the yes', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   const soon = (minutes: number) => new Date(Date.now() + minutes * 60_000);
   const WHEN = 'Friday, Dec 18 at 6:30 p.m.';
   const named = (turns: { content: string }[]) =>
