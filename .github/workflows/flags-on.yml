@@ -3,19 +3,27 @@
 # the suite cannot block a PR. Own workflow, not a job in ci.yml, because it runs far
 # longer than the required jobs, and Deploy, ci-heal and main's concurrency slot all
 # wait for the CI workflow to finish.
+#
+# Runs on main, nightly and by hand. A pull request runs it only with the `flags-on`
+# label: it took 33 minutes at the median on every PR.
 name: Flags-on tests
 
 on:
   push:
     branches: [main, production]
+  schedule:
+    - cron: '17 8 * * *'
   pull_request:
     branches: [main, production]
+    types: [opened, reopened, synchronize, labeled]
   # Lets someone run this on a chosen ref before a flag turn-on.
   workflow_dispatch:
 
 concurrency:
-  # Same rule as ci.yml: cancel a superseded pull-request run, and let main finish.
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Same rule as ci.yml: cancel a superseded pull-request run, and let main finish. The
+  # nightly run and an unrelated label each get their own group: the first would queue
+  # behind main's pushes, and the second would cancel a run already under way.
+  group: ${{ github.workflow }}-${{ (github.event_name == 'schedule' || (github.event.action == 'labeled' && github.event.label.name != 'flags-on')) && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # Read-only: this job runs the whole third-party dependency tree.
@@ -25,6 +33,7 @@ permissions:
 jobs:
   flags-on:
     name: Unit tests (default-off flags on)
+    if: ${{ github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'flags-on') && (github.event.action != 'labeled' || github.event.label.name == 'flags-on')) }}
     continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 45

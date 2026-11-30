@@ -246,10 +246,9 @@ describe('flags-on CI job', () => {
     const flagsOn = workflow('flags-on.yml');
     expect(flagsOn.match(/^name: (.+)$/m)[1]).toBe('Flags-on tests');
     expect(flagsOn).toContain(
-      '\non:\n  push:\n    branches: [main, production]\n  pull_request:\n    branches: [main, production]\n',
+      "\non:\n  push:\n    branches: [main, production]\n  schedule:\n    - cron: '17 8 * * *'\n  pull_request:\n    branches: [main, production]\n    types: [opened, reopened, synchronize, labeled]\n",
     );
     expect(flagsOn).toMatch(/^ {2}workflow_dispatch:$/m);
-    expect(flagsOn).toMatch(/group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.ref \}\}\n/);
     expect(flagsOn).toContain("cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}\n");
     expect(Number(flagsOn.match(/timeout-minutes: (\d+)/)[1])).toBeGreaterThan(
       SLOWEST_MEASURED_RUN_MINUTES,

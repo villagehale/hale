@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "cd ../.. && pnpm --filter @hale/db exec node scripts/vercel-production-migrate.mjs && rm -rf packages/*/dist packages/*/*.tsbuildinfo packages/*/tsconfig.tsbuildinfo && pnpm turbo build --filter=@hale/web --force",
+  "buildCommand": "cd ../.. && pnpm --filter @hale/db exec node scripts/vercel-production-migrate.mjs && rm -rf packages/*/dist packages/*/*.tsbuildinfo packages/*/tsconfig.tsbuildinfo && pnpm turbo build --filter=@hale/web $([ \"$VERCEL_ENV\" = preview ] || echo --force)",
+  "ignoreCommand": "bash ../../scripts/vercel/ignore-build.sh @hale/web",
   "regions": ["yul1"],
   "crons": [
     { "path": "/api/cron/intake-sitting-reminder", "schedule": "8 * * * *" },

@@ -1,4 +1,6 @@
-// Decide whether a CI diff must run the worker eval suites.
+// Decide whether a CI diff must run the worker eval suites, and whether a pull
+// request may take the site-only lane (no web shards, no other packages, no eval
+// replay). A push never takes that lane: main always runs everything.
 //
 // Skip evals only when every changed path is site-only:
 //   - apps/site/**
@@ -45,6 +47,12 @@ export function workerEvalsRequired(files, lockBefore = '', lockAfter = '') {
   if (rest.length === 0) return false;
   if (!rest.every((file) => file === LOCKFILE)) return true;
   return lockfileAffectsWorkerEvals(lockBefore, lockAfter);
+}
+
+// The site-only lane is for pull requests alone. A push to main, a dispatched run and
+// a diff the filter could not read all run the full suite.
+export function siteOnlyLane(event, evalsRequired) {
+  return event === 'pull_request' && evalsRequired === false;
 }
 
 export function lockfileAffectsWorkerEvals(before, after) {
@@ -295,18 +303,22 @@ function listChangedFiles(base) {
   return pathsFromNameStatus(lines);
 }
 
-function writeOutput(required) {
-  const line = `worker_evals=${required ? 'true' : 'false'}`;
-  console.info(line);
+function writeOutput(required, siteOnly) {
+  const lines = [
+    `worker_evals=${required ? 'true' : 'false'}`,
+    `site_only=${siteOnly ? 'true' : 'false'}`,
+  ];
+  for (const line of lines) console.info(line);
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, `${line}\n`);
+    appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join('\n')}\n`);
   }
 }
 
-function writeSummary(files, required) {
+function writeSummary(files, required, siteOnly) {
   const summary = process.env.GITHUB_STEP_SUMMARY;
   if (!summary) return;
-  const decision = required ? 'run' : 'skip (site-only diff)';
+  const lane = siteOnly ? '; site-only lane' : '';
+  const decision = required ? 'run' : `skip (site-only diff)${lane}`;
   const listed = files.length > 0 ? files.slice(0, 40).join('\n') : '(no file list — evals run)';
   const more = files.length > 40 ? `\n… ${files.length - 40} more` : '';
   appendFileSync(
@@ -341,8 +353,9 @@ export function main() {
     console.error(`worker-eval path filter failed closed (evals will run): ${err.message}`);
     required = true;
   }
-  writeOutput(required);
-  writeSummary(files, required);
+  const siteOnly = siteOnlyLane(event, required);
+  writeOutput(required, siteOnly);
+  writeSummary(files, required, siteOnly);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -7,6 +7,7 @@ import {
   packageKeyReferenced,
   parseLockfile,
   pathsFromNameStatus,
+  siteOnlyLane,
   splitPackageKey,
   workerEvalsRequired,
 } from './worker-eval-paths.mjs';
@@ -71,6 +72,24 @@ describe('pathsFromNameStatus', () => {
       'apps/worker/old.ts',
       'apps/site/new.ts',
     ]);
+  });
+});
+
+describe('siteOnlyLane', () => {
+  it('is open to a pull request whose diff the filter called site-only', () => {
+    expect(siteOnlyLane('pull_request', false)).toBe(true);
+    expect(siteOnlyLane('pull_request', true)).toBe(false);
+  });
+
+  it('is never open to a push, a dispatched run or an unknown event', () => {
+    for (const event of ['push', 'workflow_dispatch', 'schedule', 'pull_request_target', '']) {
+      expect(siteOnlyLane(event, false)).toBe(false);
+    }
+  });
+
+  it('is closed when the filter could not decide', () => {
+    expect(siteOnlyLane('pull_request', undefined)).toBe(false);
+    expect(siteOnlyLane('pull_request', workerEvalsRequired([]))).toBe(false);
   });
 });
 

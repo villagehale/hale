@@ -1,6 +1,6 @@
-// Local pre-merge check. Uses gh. Exits non-zero when the PR is behind or
-// conflicting with main, when main's latest CI run is red, or when the PR is
-// part of a GitHub-native stack. Prints each reason.
+// Local pre-merge check. Uses gh. Exits non-zero when the PR conflicts with
+// main, when main's latest CI run is red, or when the PR is part of a
+// GitHub-native stack. Being behind main is fine. Prints each reason.
 //
 //   node scripts/ci/merge-ready.mjs <pr-number>
 
@@ -14,7 +14,6 @@ const PR_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
     pullRequest(number: $number) {
       number
       baseRefName
-      headRefOid
       mergeable
       mergeStateStatus
       stack { number }
@@ -27,7 +26,6 @@ const PR_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
  *   baseRefName?: string,
  *   mergeable?: string,
  *   mergeStateStatus?: string,
- *   behindBy?: number,
  *   stacked?: boolean,
  *   stackNumber?: number | null,
  *   mainCi?: { status?: string, conclusion?: string | null, url?: string, headSha?: string } | null,
@@ -46,14 +44,8 @@ export function mergeReadyReasons(input) {
   }
 
   const baseIsMain = input.baseRefName === 'main';
-  const behindBy = Number(input.behindBy) || 0;
   const status = String(input.mergeStateStatus ?? '').toUpperCase();
   const mergeable = String(input.mergeable ?? '').toUpperCase();
-
-  if (behindBy > 0 || (baseIsMain && status === 'BEHIND')) {
-    const count = behindBy > 0 ? ` by ${behindBy} ${behindBy === 1 ? 'commit' : 'commits'}` : '';
-    reasons.push(`PR is behind main${count}`);
-  }
 
   if (baseIsMain && (mergeable === 'CONFLICTING' || status === 'DIRTY')) {
     reasons.push('PR conflicts with main');
@@ -156,16 +148,6 @@ function readPullRequest(owner, name, number) {
   return { ok: true, pullRequest };
 }
 
-function readBehind(owner, name, sha) {
-  const compare = `repos/${owner}/${name}/compare/main...${sha}`;
-  const result = ghJson(['api', '--jq', '{behind_by,status}', compare]);
-  if (!result.ok) return result;
-  if (typeof result.value.behind_by !== 'number') {
-    return { ok: false, error: 'compare response did not include behind_by', status: 1 };
-  }
-  return { ok: true, behindBy: result.value.behind_by };
-}
-
 function readMainCi(owner, name) {
   const result = ghJson([
     'run',
@@ -210,12 +192,6 @@ async function collect(prNumber) {
     pull = readPullRequest(repo.owner, repo.name, prNumber);
     if (!pull.ok) return pull;
   }
-  const sha = pull.pullRequest.headRefOid;
-  if (typeof sha !== 'string' || sha.length === 0) {
-    return { ok: false, error: `PR #${prNumber} has no head sha`, status: 1 };
-  }
-  const behind = readBehind(repo.owner, repo.name, sha);
-  if (!behind.ok) return behind;
   const ci = readMainCi(repo.owner, repo.name);
   if (!ci.ok) return ci;
   const stack = pull.pullRequest.stack;
@@ -225,7 +201,6 @@ async function collect(prNumber) {
       baseRefName: pull.pullRequest.baseRefName,
       mergeable: pull.pullRequest.mergeable,
       mergeStateStatus: pull.pullRequest.mergeStateStatus,
-      behindBy: behind.behindBy,
       stacked: stack != null,
       stackNumber: typeof stack?.number === 'number' ? stack.number : null,
       mainCi: ci.mainCi,
