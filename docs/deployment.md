@@ -47,6 +47,7 @@ GitHub Actions (`.github/workflows/ci.yml`):
 - Every PR reports **Lint, typecheck, test, build**. That check passes when workspace lint, typecheck, test, and build pass, and when the cached-only worker evals pass or were skipped.
 - A diff limited to `apps/site/**` (including a `pnpm-lock.yaml` change that only touches the site importer and site-only package entries) skips the worker eval job. `apps/web`, `apps/worker`, `packages/agent`, and the shared packages (`packages/types`, `packages/db`, `packages/tools-contracts`) keep those evals.
 - Branch protection should require **Lint, typecheck, test, build**. That job already fails when evals were required and did not pass. **Worker evals (cached-only)** is skipped on site-only PRs; requiring that name on its own leaves those PRs waiting on a skipped check.
+- Auto-merge is never armed on a draft or preview PR, and PRs titled DO NOT MERGE into main fail the required check.
 - On merge to `main`:
   - Vercel auto-deploys `hale-web` (app + `/api/cron/*`) and the marketing site.
   - `.github/workflows/deploy.yml` applies Supabase migrations and runs the drift check when `DATABASE_DIRECT_URL` is set. It does not deploy a worker.

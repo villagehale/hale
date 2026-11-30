@@ -6,6 +6,10 @@
 #
 # Runs on main, nightly and by hand. A pull request runs it only with the `flags-on`
 # label: it took 33 minutes at the median on every PR.
+#
+# A failure on main posts one line to Slack #ops when OPS_SLACK_WEBHOOK_URL is
+# set, and skips that post when the secret is absent. The URL is never printed.
+# continue-on-error stays, and this workflow is not a required check.
 name: Flags-on tests
 
 on:
@@ -25,10 +29,11 @@ on:
         default: ''
 
 concurrency:
-  # Same rule as ci.yml: cancel a superseded pull-request run, and let main finish. The
-  # nightly run and an unrelated label each get their own group: the first would queue
-  # behind main's pushes, and the second would cancel a run already under way.
-  group: ${{ github.workflow }}-${{ (github.event_name == 'schedule' || (github.event.action == 'labeled' && github.event.label.name != 'flags-on')) && github.run_id || github.ref }}
+  # A pull request shares one group, so a newer push cancels the run it replaced.
+  # A push to main is its own group per commit. cancel-in-progress false still
+  # cancels a queued run in a shared group, and that was dropping flags-on on main.
+  # The nightly run and an unrelated label keep their own groups.
+  group: ${{ github.workflow }}-${{ (github.event_name == 'schedule' || (github.event.action == 'labeled' && github.event.label.name != 'flags-on')) && github.run_id || (github.event_name == 'push' && github.ref == 'refs/heads/main') && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # Read-only: this job runs the whole third-party dependency tree.
@@ -91,3 +96,55 @@ jobs:
           set_to_run="--launch-set"
           if [ -n "$ONLY" ]; then set_to_run="--only=$ONLY"; fi
           node scripts/ci/all-flags-on.mjs "$set_to_run" -- pnpm exec turbo run test --env-mode=loose --force --continue
+
+      # failure() sees a failed step. continue-on-error on the job does not.
+      # A pull request's ref is refs/pull/N/merge, so this does not page for PRs.
+      - name: Note whether #ops webhook is configured
+        id: ops-webhook
+        if: ${{ failure() && github.ref == 'refs/heads/main' }}
+        env:
+          OPS_SLACK_WEBHOOK_URL: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}
+        run: |
+          if [ -n "${OPS_SLACK_WEBHOOK_URL:-}" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping #ops post: Actions secret OPS_SLACK_WEBHOOK_URL is unset."
+          fi
+
+      - name: Page Slack #ops
+        if: ${{ failure() && github.ref == 'refs/heads/main' && steps.ops-webhook.outputs.configured == 'true' }}
+        env:
+          OPS_SLACK_WEBHOOK_URL: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}
+          SLACK_OPS_CHANNEL: ${{ vars.SLACK_OPS_CHANNEL }}
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'EOF'
+          const url = process.env.OPS_SLACK_WEBHOOK_URL ?? '';
+          if (!url.startsWith('https://')) {
+            console.error('::error::OPS_SLACK_WEBHOOK_URL must be an https incoming-webhook URL');
+            process.exit(1);
+          }
+          const channel = (process.env.SLACK_OPS_CHANNEL || 'C0C5XMCAQ56').trim();
+          const sha = (process.env.SHA || 'unknown').slice(0, 12);
+          const runUrl = process.env.RUN_URL || '';
+          const text = `Hale: Flags-on tests failed on main (${sha}). ${runUrl}`.trim();
+          let response;
+          try {
+            response = await fetch(url, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ text, channel }),
+              signal: AbortSignal.timeout(15_000),
+            });
+          } catch {
+            console.error('::error::ops Slack webhook request failed');
+            process.exit(1);
+          }
+          if (!response.ok) {
+            console.error(`::error::ops Slack webhook refused with HTTP ${response.status}`);
+            process.exit(1);
+          }
+          EOF
