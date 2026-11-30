@@ -1,0 +1,30 @@
+import {
+  ANALYTICS_DISTINCT_ID_KEY,
+  ANALYTICS_SESSION_ID_KEY,
+  analyticsDistinctId,
+  analyticsSessionId,
+} from '@hale/types';
+
+/** The PostHog ids of one sale tap, from a visitor who allows measurement. */
+export interface CheckoutIds {
+  distinctId: string | null;
+  sessionId: string | null;
+}
+
+/** The two fields, for a request body or header and never for an address. */
+export function writeCheckoutIds(ids: CheckoutIds): URLSearchParams {
+  const fields = new URLSearchParams();
+  const distinct = analyticsDistinctId(ids.distinctId);
+  if (!distinct) return fields;
+  fields.set(ANALYTICS_DISTINCT_ID_KEY, distinct);
+  const session = analyticsSessionId(ids.sessionId);
+  if (session) fields.set(ANALYTICS_SESSION_ID_KEY, session);
+  return fields;
+}
+
+/** What a tap sent, checked again: the request is the visitor's. Null without a distinct id. */
+export function readCheckoutIds(fields: URLSearchParams): CheckoutIds | null {
+  const distinctId = analyticsDistinctId(fields.get(ANALYTICS_DISTINCT_ID_KEY));
+  if (!distinctId) return null;
+  return { distinctId, sessionId: analyticsSessionId(fields.get(ANALYTICS_SESSION_ID_KEY)) };
+}

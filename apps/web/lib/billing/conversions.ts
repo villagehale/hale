@@ -5,6 +5,7 @@ import {
   type Attribution,
   type BillingCurrency,
   analyticsDistinctId,
+  checkoutJoin,
   checkoutPersonId,
 } from '@hale/types';
 import { PROMO_PRICE_DISPLAY } from '@hale/types';
@@ -497,7 +498,8 @@ export type UnboundPurchaseAlias = (distinctId: string, alias: string) => Promis
  * Paid checkout.session.completed with no family. PostHog distinct id is
  * `cs:` plus a hash of the session id. Properties are region, currency, plan,
  * tier, interval, amount, and attribution — never phone or email. A consented
- * browser id in metadata.ph_distinct_id is aliased onto that person. Meta
+ * browser id in metadata.ph_distinct_id is aliased onto that person, and the visit's
+ * session and the site's name for the checkout, beside it, are on both events. Meta
  * event_id is the session id, so a browser Purchase with the same eventID
  * dedupes. The Stripe event id and
  * `purchase:<session id>` are claimed together; a retry or a second event for
@@ -531,7 +533,9 @@ export async function deliverUnboundCheckoutPurchase(
   const claimed = await claimUnboundPurchase(database, eventId, purchase.eventId);
   if (!claimed) return { status: 'skipped', reason: 'duplicate' };
   try {
-    const browser = analyticsDistinctId(stripeEventMetadata(payload)?.[ANALYTICS_DISTINCT_ID_KEY]);
+    const metadata = stripeEventMetadata(payload);
+    const join = checkoutJoin(metadata);
+    const browser = analyticsDistinctId(metadata?.[ANALYTICS_DISTINCT_ID_KEY]);
     if (browser && browser !== person) {
       try {
         await alias(browser, person);
@@ -543,8 +547,8 @@ export async function deliverUnboundCheckoutPurchase(
     }
     const [meta, posthog, funnelOutcome] = await Promise.all([
       sendMetaPurchase(purchase, env, fetchImpl),
-      sendUnboundPosthogPurchase(purchase, person, capture),
-      sendUnboundFunnelCheckoutCompleted(purchase, person, env, funnel),
+      sendUnboundPosthogPurchase(purchase, person, join, capture),
+      sendUnboundFunnelCheckoutCompleted(purchase, person, join, env, funnel),
     ]);
     return { meta, posthog, funnel: funnelOutcome };
   } catch (err) {
@@ -592,9 +596,10 @@ async function claimUnboundPurchase(
 async function sendUnboundPosthogPurchase(
   purchase: PurchaseConversion,
   distinctId: string,
+  join: Record<string, string>,
   capture: UnboundPurchaseCapture,
 ): Promise<ConversionSendResult> {
-  const properties = purchaseAnalyticsProperties(purchase);
+  const properties = { ...purchaseAnalyticsProperties(purchase), ...join };
   try {
     const outcome = await capture('purchase', distinctId, properties);
     if (outcome === 'not_configured') return { status: 'skipped', reason: 'not_configured' };
@@ -608,6 +613,7 @@ async function sendUnboundPosthogPurchase(
 async function sendUnboundFunnelCheckoutCompleted(
   purchase: PurchaseConversion,
   distinctId: string,
+  join: Record<string, string>,
   env: Record<string, string | undefined>,
   sender: FunnelSender,
 ): Promise<FunnelOutcome> {
@@ -616,7 +622,7 @@ async function sendUnboundFunnelCheckoutCompleted(
       event: 'checkout_completed',
       distinctId,
       attribution: purchase.attribution,
-      properties: purchaseAnalyticsProperties(purchase),
+      properties: { ...purchaseAnalyticsProperties(purchase), ...join },
     },
     { sender, env },
   );

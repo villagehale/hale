@@ -98,6 +98,7 @@ describe('openDirectCheckout', () => {
     });
     await openDirectCheckout({
       href: '/api/checkout?tier=plus',
+      ids: null,
       fbq,
       storage,
       fetchImpl,
@@ -112,6 +113,7 @@ describe('openDirectCheckout', () => {
     expect(assigned).toEqual(['https://checkout.stripe.com/c/pay/cs_test_json']);
     await openDirectCheckout({
       href: '/api/checkout?tier=plus',
+      ids: null,
       fbq,
       storage,
       fetchImpl,

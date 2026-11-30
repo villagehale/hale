@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   analyticsDistinctId,
   attributionIsEmpty,
+  checkoutJoin,
   checkoutPersonId,
   mergeFirstTouch,
   parseAttribution,
@@ -66,6 +67,30 @@ describe('analyticsDistinctId', () => {
     expect(analyticsDistinctId('cs:cs_test_session')).toBeNull();
     expect(analyticsDistinctId('short')).toBeNull();
     expect(analyticsDistinctId(null)).toBeNull();
+  });
+});
+
+describe('checkoutJoin', () => {
+  const ids = {
+    ph_distinct_id: '0123456789abcdef',
+    ph_session_id: '019a22b6-0000-7000-8000-0000000000e2',
+    checkout_ref: '0123456789abcdef0123456789abcdef',
+  };
+
+  it('names the visit and the checkout of a session that carries a consented id', () => {
+    expect(checkoutJoin({ ...ids, tier: 'plus', email: 'parent@example.com' })).toEqual({
+      $session_id: ids.ph_session_id,
+      checkout_ref: ids.checkout_ref,
+    });
+    expect(checkoutJoin({ ...ids, ph_session_id: 'cs_test_1', checkout_ref: 'cs_test_1' })).toEqual(
+      {},
+    );
+  });
+
+  it('names nothing without one', () => {
+    expect(checkoutJoin(null)).toEqual({});
+    expect(checkoutJoin({ ...ids, ph_distinct_id: undefined })).toEqual({});
+    expect(checkoutJoin({ ...ids, ph_distinct_id: 'parent@example.com' })).toEqual({});
   });
 });
 

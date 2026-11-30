@@ -1,6 +1,6 @@
 'use client';
 
-import { analyticsDistinctId, parseAttribution } from '@hale/types';
+import { analyticsDistinctId, analyticsSessionId, parseAttribution } from '@hale/types';
 import { usePathname } from 'next/navigation';
 import type { PostHog } from 'posthog-js';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
@@ -12,7 +12,6 @@ import { posthogReplayEnabled, posthogWebEnabled } from './flags';
 import { createFunnelViewTracker } from './funnel-views';
 import { hasAnalyticsOptOut } from './opt-out';
 import { POSTHOG_PROXY_PATH, posthogUiHost } from './posthog-proxy';
-import { analyticsSessionId } from './session-id';
 import { type SessionLike, readFirstTouchSourceCode } from './source-code';
 import { hasSecretQuery, redactSecretEvent } from './url-secrets';
 

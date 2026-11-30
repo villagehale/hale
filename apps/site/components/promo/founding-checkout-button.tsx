@@ -1,16 +1,13 @@
 'use client';
 
 import {
-  ANALYTICS_DISTINCT_ID_KEY,
   type Attribution,
-  analyticsDistinctId,
   mergeFirstTouch,
   parseAttribution,
   serializeAttribution,
 } from '@hale/types';
 import type { ReactNode } from 'react';
 import { ATTRIBUTION_STORAGE_KEY } from '~/lib/analytics/attribution';
-import { ANALYTICS_SESSION_ID_KEY, analyticsSessionId } from '~/lib/analytics/session-id';
 import { useAnalytics, useConsentedIds } from '~/lib/analytics/posthog-provider';
 import { readFirstTouchSourceCode } from '~/lib/analytics/source-code';
 import { openCheckoutOnTap, openDirectCheckout } from '~/lib/billing/checkout-client';
@@ -22,7 +19,8 @@ import { readConsent } from '~/lib/site/consent';
  * query. On tap, first-touch UTMs / gclid / fbclid / msclkid ride along, plus the
  * validated card code (the attribution reader drops `source_code` from the URL).
  * A consented PostHog distinct id and session id ride only when that client is
- * loaded. No cookie is written here.
+ * loaded, in the request's body or header: an address is kept in the browser's
+ * history. No cookie is written here.
  */
 export function pricingCheckoutPath(plan: PromoTier): string {
   return `/api/checkout?tier=${plan}`;
@@ -31,27 +29,19 @@ export function pricingCheckoutPath(plan: PromoTier): string {
 /**
  * Query string for /api/checkout, with no leading `?`. `source_code` comes only
  * from the validated card code, never from a `source_code` param on the landing
- * URL or in stored attribution. The distinct id is added only when it passes
- * the consented-id check.
+ * URL or in stored attribution.
  */
 export function pricingCheckoutQuery(input: {
   stored: string | null;
   search?: string | null;
   sourceCode: string | null;
-  distinctId: string | null;
-  sessionId?: string | null;
 }): string {
   const remembered = dropSourceCode(parseAttribution(input.stored ?? undefined));
   const fromUrl = dropSourceCode(parseAttribution(input.search ?? undefined));
   const attribution = dropSourceCode(mergeFirstTouch(remembered, fromUrl));
   const code = parseAttribution({ source_code: input.sourceCode ?? undefined }).source_code;
   if (code) attribution.source_code = code;
-  const params = new URLSearchParams(serializeAttribution(attribution));
-  const distinct = analyticsDistinctId(input.distinctId);
-  if (distinct) params.set(ANALYTICS_DISTINCT_ID_KEY, distinct);
-  const session = analyticsSessionId(input.sessionId);
-  if (distinct && session) params.set(ANALYTICS_SESSION_ID_KEY, session);
-  return params.toString();
+  return serializeAttribution(attribution);
 }
 
 /** Card codes are not taken from a landing URL or from stored attribution under this name. */
@@ -129,13 +119,7 @@ export function FoundingCheckoutButton({
           sourceCode = null;
         }
         const ids = consentedIds();
-        const attributionQuery = pricingCheckoutQuery({
-          stored,
-          search,
-          sourceCode,
-          distinctId: ids?.distinctId ?? null,
-          sessionId: ids?.sessionId ?? null,
-        });
+        const attributionQuery = pricingCheckoutQuery({ stored, search, sourceCode });
         const merged = [query, attributionQuery].filter(Boolean).join('&');
         const target = pricingCheckoutTarget(plan, merged);
         const fbq = (window as Window & { fbq?: (...args: unknown[]) => void }).fbq;
@@ -149,6 +133,7 @@ export function FoundingCheckoutButton({
           void openCheckoutOnTap({
             plan,
             href: country ? `${target}&${country}` : target,
+            ids,
             pixel,
           });
           return;
@@ -157,6 +142,7 @@ export function FoundingCheckoutButton({
           event.preventDefault();
           void openDirectCheckout({
             href: target,
+            ids,
             fbq,
             storage: window.sessionStorage,
             assign: (url) => window.location.assign(url),
