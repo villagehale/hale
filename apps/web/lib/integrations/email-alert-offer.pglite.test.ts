@@ -13,6 +13,7 @@ import { groupPlanDraftPort } from '~/lib/channel/group-plan/stamp';
 import { emailAlertAddHandler } from '~/lib/channel/router/handlers';
 import type { HandlerContext, HandlerVerdict, ResolvedAnswer } from '~/lib/channel/router/route';
 import { defaultOpenQuestionReader } from '~/lib/channel/router/wiring';
+import { applyProviderChange } from '~/lib/loop/reminders/provider-change';
 import { defaultReminderRunDeps, runReminderCron } from '~/lib/loop/reminders/run';
 import { type TestDb, createTestDb, seedFamily, seedIntegration } from '~/lib/testing/pglite';
 import {
@@ -635,7 +636,9 @@ describe('an occasion already on the week is not placed again (VIL-836)', () => 
     await expect(audits()).resolves.toEqual(['email_alert_event_added']);
   });
 
-  it('the booking of that email points at the row the week holds', async () => {
+  const PROVIDER = 'recreation.brookfield.example.ca';
+
+  async function bookedOffer() {
     const [integrationId, messageId] = [randomUUID(), randomUUID()];
     const channelMessageId = await sentAlert();
     const offerId = await seedOffer({
@@ -649,20 +652,63 @@ describe('an occasion already on the week is not placed again (VIL-836)', () => 
       parentUserId: family.parentUserId,
       integrationId,
       messageId,
-      providerHost: 'recreation.brookfield.example.ca',
+      providerHost: PROVIDER,
       title: TITLE,
       firstSessionAt: STARTS_AT,
       channelMessageId,
     });
-    const placedId = await approvedElsewhere();
+    return offerId;
+  }
 
-    await yes(offerId);
-
+  const bookedEvent = async () => {
     const [booking] = await db.database
       .select({ eventId: schema.activityBookings.eventId })
       .from(schema.activityBookings)
       .where(eq(schema.activityBookings.familyId, family.familyId));
-    expect(booking?.eventId).toBe(placedId);
+    return booking?.eventId;
+  };
+
+  it('the booking of that email points at the row the week holds', async () => {
+    const offerId = await bookedOffer();
+    const placedId = await approvedElsewhere();
+    await yes(offerId);
+    expect(await bookedEvent()).toBe(placedId);
+  });
+
+  it('a row a parent made by hand stays theirs: that sender’s later email records nothing on it', async () => {
+    const offerId = await bookedOffer();
+    const [own] = await db.database
+      .insert(schema.familyEvents)
+      .values({
+        familyId: family.familyId,
+        title: TITLE,
+        startsAt: STARTS_AT,
+        source: 'parent',
+        createdBy: family.parentUserId,
+      })
+      .returning();
+    const later = (eventId: string) =>
+      applyProviderChange(db.database, {
+        familyId: family.familyId,
+        eventId,
+        providerHost: PROVIDER,
+        source: { startsAt: new Date(STARTS_AT.getTime() + 3_600_000), location: null },
+        timeZone: 'America/Toronto',
+        now: NOW,
+        move: false,
+      });
+
+    await yes(offerId);
+
+    expect(await bookedEvent()).toBe(own?.id);
+    await expect(later(own?.id as string)).resolves.toBeNull();
+    await expect(events()).resolves.toEqual([own]);
+    // Positive control: a row Hale placed is that provider's to report on.
+    await db.database
+      .update(schema.familyEvents)
+      .set({ source: 'placement', createdBy: null })
+      .where(eq(schema.familyEvents.id, own?.id as string));
+    await expect(later(own?.id as string)).resolves.toMatchObject({ field: 'time' });
   });
 
   it('untracking that email afterwards leaves the placement the family approved', async () => {
