@@ -47,13 +47,13 @@ export const FAQ: readonly FaqItem[] = [
     id: 'how-do-i-start',
     question: 'How do I start?',
     answer:
-      'Text the number. Hale asks where you are and how old the kids are, then shows you what’s on this week. Anything else it asks for later, only when it needs it. Hale never texts a number that hasn’t texted it first.',
+      'Text the number. Hale asks where you are and how old the kids are, then shows you what’s on this week. Anything else it asks for later, only when it needs it. A sign-in code can go to a number you type on the site, and a party guest who asked for a reminder can get a text.',
   },
   {
     id: 'do-i-need-an-app-or-an-account',
     question: 'Do I need an app or an account?',
     answer:
-      'No. Hale works in iMessage and regular texts. The website is only there if you want to look back at what Hale has sent.',
+      'No. Hale works in iMessage and regular texts. You connect Google on a web page, and that page can ask for a code Hale texts you. You can also look back at what Hale has sent.',
   },
   {
     id: 'can-hale-join-our-group-chat',
@@ -123,7 +123,7 @@ export const FAQ: readonly FaqItem[] = [
     id: 'what-happens-to-our-data',
     question: 'What happens to our data?',
     answer:
-      'It’s never sold or used for ads. Tell Hale to stop texting, in any words, and it stops right away. Our privacy policy covers what Hale keeps and why, and how to have it deleted.',
+      'We don’t sell it. A paid checkout can send Meta a hashed email, a hashed phone, the IP address, the browser type, and Meta click cookies, to measure ads. Tell Hale to stop texting, in any words, and it stops right away. Our privacy policy covers what Hale keeps and why, and how to have it deleted.',
   },
   {
     id: 'is-hale-a-person',
@@ -135,7 +135,7 @@ export const FAQ: readonly FaqItem[] = [
     id: 'is-hale-official',
     question: 'Is Hale official?',
     answer:
-      'Hale is independent. It isn’t run by a centre, a town, a region or a province. Every date it sends comes with the source page, and if the two ever disagree, the source page wins.',
+      'Hale is independent. It isn’t run by a centre, a town, a region or a province. A find or a registration date comes with the page it came from, and if the two disagree, the source page wins. A date from your email does not include a link.',
   },
 ] as const;
 

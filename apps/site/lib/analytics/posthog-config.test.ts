@@ -85,6 +85,8 @@ describe('marketing-site PostHog posture', () => {
 });
 
 describe('the privacy policy still matches that posture', () => {
+  const prose = privacyPage.replace(/\s+/g, ' ');
+
   it('is the page we think it is', () => {
     // Positive control for the absence assertions below: prove this file is the policy
     // and that it does discuss cookies where it has something true to say (Vercel).
@@ -95,8 +97,24 @@ describe('the privacy policy still matches that posture', () => {
   it('still describes PostHog as writing nothing to the visitor’s device', () => {
     // Google Ads may set advertising cookies (google-ads.test.ts). PostHog must not
     // quietly start doing the same, or this sentence becomes a lie.
-    expect(privacyPage).toContain('On the marketing site, PostHog is configured');
-    expect(privacyPage).toContain('to write nothing to your device');
+    expect(prose).toContain('On the marketing site, PostHog is configured');
+    expect(prose).toContain('to write nothing to your device');
     expect(privacyPage).not.toContain('Tracking Technologies');
+  });
+
+  it('names the autocapture pages, the replay switch, and history page views', () => {
+    // VIL-814. The sentence has to move with the init. Autocapture is on for the
+    // allowlisted pages, replay is off unless the env is exactly true, and page
+    // views follow history_change plus a page leave. Line breaks in the JSX source
+    // are not part of the sentence.
+    const joined = POSTHOG_AUTOCAPTURE_URL_ALLOWLIST.map((re) => re.source).join('\n');
+    expect(joined).toContain('privacy');
+    expect(joined).toContain('terms');
+    expect(prose).not.toContain('Autocapture stays off');
+    expect(prose).toContain('home page in each language, the privacy page, and the terms page');
+    expect(prose).toContain('without a full reload');
+    expect(prose).toContain('when you leave a page');
+    expect(prose).toContain('NEXT_PUBLIC_POSTHOG_REPLAY_ENABLED is exactly true');
+    expect(prose).toContain('Heatmaps and web vitals are on. Surveys are off.');
   });
 });

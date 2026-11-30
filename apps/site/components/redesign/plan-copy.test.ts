@@ -128,11 +128,14 @@ describe('VIL-802 plan and FAQ copy', () => {
     }
   });
 
-  it('uses the decided FAQ answer, and still never texts a number first', async () => {
+  it('uses the decided FAQ answer, and names the texts that are not a reply', async () => {
     const often = FAQ.find((item) => item.id === 'how-often-will-hale-text-me');
     expect(often?.answer).toBe(HOW_OFTEN);
     const start = FAQ.find((item) => item.id === 'how-do-i-start');
-    expect(start?.answer).toContain('Hale never texts a number that hasn’t texted it first.');
+    expect(start?.answer).toContain(
+      'A sign-in code can go to a number you type on the site, and a party guest who asked for a reminder can get a text.',
+    );
+    expect(start?.answer).not.toContain('never texts');
 
     const en = renderToStaticMarkup(await FaqPage({ params: Promise.resolve({ locale: 'en' }) }));
     expect(en).toContain(HOW_OFTEN);

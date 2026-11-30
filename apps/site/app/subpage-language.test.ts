@@ -212,7 +212,7 @@ describe('/pricing — the tier cards have anatomy', () => {
     {
       name: 'Text',
       features: [
-        'Unlimited chat',
+        'Chat, with an hourly cap',
         'Live find',
         'Finds what fits',
         'Group chats and your co-parent',
