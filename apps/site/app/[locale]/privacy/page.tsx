@@ -567,7 +567,7 @@ export default async function PrivacyPage({
             records when you leave a page. Click tracking records a click and the words on what you
             clicked. It is on for the home page in each language, the privacy page, and the terms
             page. Attributes on those elements are not sent. The words are this site’s own copy.
-            We record anonymous session replays on a few pages (our home, privacy and terms pages, and the app’s sign-in, sign-up and demo pages), only when measurement is allowed, and anything you type is masked. Every typed value is <strong>masked</strong>. We also see where people click and how fast pages load. On the
+            We record anonymous session replays on a few pages (our home, privacy and terms pages, and the app’s sign-in, sign-up and demo pages), only when measurement is allowed, and anything you type is masked. We also see where people click and how fast pages load. On the
             app, PostHog doesn’t load on a page whose address carries a secret. It records page views and page leaves the same way. Click tracking is on for sign-in, sign-up, and the demo sign-in page only. Text marked as personal is masked. The app may show a short survey. Error tracking
             records unhandled errors (a stack trace, not your data) so we can fix them. We identify
             a signed-in account by an opaque account id, never your name or email. Both sites respect
