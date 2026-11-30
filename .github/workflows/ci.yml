@@ -9,7 +9,9 @@ name: CI
 #   Reports on every PR (push, pull_request, workflow_dispatch). Passes when
 #   workspace lint, typecheck, test, and build passed, every eval suite passed
 #   its cached-only replay, and worker evals either passed or were skipped
-#   because the diff was site-only. Branch protection should require this name.
+#   because the diff was site-only. A docs/CI pull request passes the same
+#   check without that replay: the heavy steps no-op, and a workflow-file diff
+#   is parsed first. Branch protection should require this name.
 #   It already fails closed when evals were supposed to run and did not pass.
 #   A pull request into main also fails when its title or body contains
 #   "DO NOT MERGE" (any case, or the hyphenated form) or it has a label named
@@ -22,13 +24,21 @@ name: CI
 #   elsewhere that read the site's files. The required check accepts those skips
 #   only when `site_only` is true and `site-tests` passed.
 #
+# Docs and CI lane (`docs_only`): pull requests whose files are ALL docs or
+#   workflow files. `docs/**`, a root `*.md`, `.github/workflows/**`, and
+#   `.github/actions/**`. A push never takes it. Any other path (apps, packages,
+#   scripts, lockfiles, the rest of `.github`) keeps the full pipeline. Heavy
+#   steps no-op. Worker evals are skipped. The required check still runs,
+#   including the do-not-merge guard. When the diff touches a workflow file,
+#   that check parses the workflow YAML and runs actionlint if it is on PATH.
+#
 # Not a required check: "Worker evals (cached-only)"
 #   Skipped when the diff is site-only. Requiring this job name leaves those
 #   PRs stuck, because a skipped required check does not count as success.
 #
 # "Every eval suite (cached-only)", required through the aggregator above
 #   Replays every apps/worker/evals/run-*.mjs from the committed cache on every
-#   PR outside the site-only lane, and on main (VIL-650): a shared gate or skill
+#   PR outside the site-only and docs/CI lanes, and on main (VIL-650): a shared gate or skill
 #   can break a suite no path filter would pick. Same script as eval-sweep.yml. Zero
 #   API calls and no secrets: a cache miss fails the suite instead of spending.
 #
@@ -69,6 +79,8 @@ jobs:
     outputs:
       worker_evals: ${{ steps.decide.outputs.worker_evals }}
       site_only: ${{ steps.decide.outputs.site_only }}
+      docs_only: ${{ steps.decide.outputs.docs_only }}
+      workflow_files: ${{ steps.decide.outputs.workflow_files }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -85,7 +97,9 @@ jobs:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           BASE_REF: ${{ github.event_name == 'pull_request' && github.base_ref || '' }}
-        run: node scripts/ci/worker-eval-paths.mjs
+        run: |
+          node scripts/ci/worker-eval-paths.mjs
+          node .github/actions/docs-ci-lane/decide.mjs
 
   verify:
     name: Workspace lint, typecheck, test, build
@@ -96,15 +110,23 @@ jobs:
     timeout-minutes: 20
 
     steps:
+      - name: Docs and CI lane
+        if: ${{ needs.changes.outputs.docs_only == 'true' }}
+        run: |
+          echo "docs/ci lane: full pipeline skipped"
+
       - name: Checkout
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         uses: actions/checkout@v4
 
       - name: Setup pnpm
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         uses: pnpm/action-setup@v4
         with:
           version: 9.15.0
 
       - name: Setup Node
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -112,12 +134,15 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         run: pnpm install --frozen-lockfile
 
       - name: Lint
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         run: pnpm lint
 
       - name: Repo scripts test (ci-heal classifier)
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         run: pnpm test:scripts
 
       - name: Site typecheck and test
@@ -132,23 +157,54 @@ jobs:
 
       - name: Typecheck
         if: ${{ needs.changes.outputs.site_only != 'true' }}
-        run: pnpm typecheck
+        env:
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+        run: |
+          if [ "$DOCS_ONLY" = "true" ]; then
+            echo "docs/ci lane: typecheck skipped"
+            exit 0
+          fi
+          unset DOCS_ONLY
+          pnpm typecheck
 
       - name: Prompt lockfile check
         if: ${{ needs.changes.outputs.site_only != 'true' }}
-        run: pnpm --filter @hale/worker prompts:check
+        env:
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+        run: |
+          if [ "$DOCS_ONLY" = "true" ]; then
+            echo "docs/ci lane: prompt lockfile check skipped"
+            exit 0
+          fi
+          unset DOCS_ONLY
+          pnpm --filter @hale/worker prompts:check
 
       - name: Skill lockfile check
         if: ${{ needs.changes.outputs.site_only != 'true' }}
-        run: pnpm --filter @hale/agent skills:check
+        env:
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+        run: |
+          if [ "$DOCS_ONLY" = "true" ]; then
+            echo "docs/ci lane: skill lockfile check skipped"
+            exit 0
+          fi
+          unset DOCS_ONLY
+          pnpm --filter @hale/agent skills:check
 
       - name: Build
         if: ${{ needs.changes.outputs.site_only != 'true' }}
-        run: pnpm build
         env:
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
           NODE_ENV: production
           DATABASE_URL: postgresql://stub:stub@localhost:5432/stub
           DATABASE_DIRECT_URL: postgresql://stub:stub@localhost:5432/stub
+        run: |
+          if [ "$DOCS_ONLY" = "true" ]; then
+            echo "docs/ci lane: build skipped"
+            exit 0
+          fi
+          unset DOCS_ONLY
+          pnpm build
 
   site-tests:
     name: Tests that read the site
@@ -215,15 +271,23 @@ jobs:
             web_shard: ''
 
     steps:
+      - name: Docs and CI lane
+        if: ${{ needs.changes.outputs.docs_only == 'true' }}
+        run: |
+          echo "docs/ci lane: workspace tests skipped"
+
       - name: Checkout
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         uses: actions/checkout@v4
 
       - name: Setup pnpm
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         uses: pnpm/action-setup@v4
         with:
           version: 9.15.0
 
       - name: Setup Node
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -231,45 +295,36 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         run: pnpm install --frozen-lockfile
 
       - name: Build workspace packages
-        if: ${{ matrix.web_shard != '' }}
+        if: ${{ needs.changes.outputs.docs_only != 'true' && matrix.web_shard != '' }}
         run: pnpm exec turbo run build --filter='./packages/*'
 
       # The signup sandbox drives local mock forms through Playwright. The
       # package is already a web devDependency; the browser binary is not.
-      - name: Cache Playwright browsers
-        if: ${{ matrix.web_shard != '' }}
-        uses: actions/cache@v4
+      # Shard 1/8 is the only saver. The other seven restore the same key.
+      # Docs-only pull requests skip this with the rest of the test job.
+      - name: Playwright Chromium
+        if: ${{ needs.changes.outputs.docs_only != 'true' && matrix.web_shard != '' }}
+        uses: ./.github/actions/playwright-chromium
         with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-ms-playwright-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-ms-playwright-
-
-      - name: Install Playwright chromium
-        if: ${{ matrix.web_shard != '' }}
-        run: |
-          # Browser binaries come from the cache (or a download). --with-deps
-          # goes through apt; hosted-runner mirrors flake with exit 100.
-          pnpm --filter @hale/web exec playwright install chromium
-          sudo sed -i 's|http://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' /etc/apt/apt-mirrors.txt || true
-          pnpm --filter @hale/web exec playwright install --with-deps chromium || echo 'playwright --with-deps skipped (apt flake)'
+          save: ${{ matrix.web_shard == '1/8' && 'true' || 'false' }}
 
       # Named 'Test' on purpose: scripts/ci/classify.mjs reruns a pglite timeout flake only from a step named Test.
       - name: Test
-        if: ${{ matrix.web_shard != '' }}
+        if: ${{ needs.changes.outputs.docs_only != 'true' && matrix.web_shard != '' }}
         run: pnpm --filter @hale/web exec vitest run --shard=${{ matrix.web_shard }}
 
       - name: Test
-        if: ${{ matrix.web_shard == '' }}
+        if: ${{ needs.changes.outputs.docs_only != 'true' && matrix.web_shard == '' }}
         run: pnpm exec turbo run test --filter='!@hale/web'
 
   worker-evals:
     name: Worker evals (cached-only)
     needs: changes
-    if: ${{ needs.changes.result == 'success' && needs.changes.outputs.worker_evals == 'true' }}
+    if: ${{ needs.changes.result == 'success' && needs.changes.outputs.worker_evals == 'true' && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -698,15 +753,23 @@ jobs:
     timeout-minutes: 20
 
     steps:
+      - name: Docs and CI lane
+        if: ${{ needs.changes.outputs.docs_only == 'true' }}
+        run: |
+          echo "docs/ci lane: eval replay skipped"
+
       - name: Checkout
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         uses: actions/checkout@v4
 
       - name: Setup pnpm
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         uses: pnpm/action-setup@v4
         with:
           version: 9.15.0
 
       - name: Setup Node
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -714,19 +777,24 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         run: pnpm install --frozen-lockfile
 
       - name: Build leaf packages
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         run: pnpm --filter @hale/db --filter @hale/types --filter @hale/flags --filter @hale/tools-contracts --filter @hale/agent --filter @hale/worker build
 
       - name: Run every eval suite (cached-only)
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         run: scripts/ci/run-every-eval.sh
 
   # Aggregator that preserves the historical check name. Always reports, including
   # when worker evals were skipped, so branch protection is not left waiting on a
   # skipped job. Fails when workspace checks fail or when evals were required and
   # did not pass, or when any suite failed its every-eval cached-only replay. The
-  # test shards and the replay may be skipped only on the site-only lane.
+  # test shards and the replay may be skipped only on the site-only lane. A
+  # docs/CI pull request no-ops that work and still reports this check. The
+  # do-not-merge guard below runs on that lane too.
   required:
     name: Lint, typecheck, test, build
     needs: [changes, verify, test, site-tests, worker-evals, all-evals]
@@ -755,7 +823,25 @@ jobs:
           PR_LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
         run: node scripts/ci/do-not-merge-guard.mjs
 
+      - name: Docs and CI lane
+        if: ${{ needs.changes.outputs.docs_only == 'true' }}
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_REF: ${{ github.event_name == 'pull_request' && github.base_ref || '' }}
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          VERIFY_RESULT: ${{ needs.verify.result }}
+          TEST_RESULT: ${{ needs.test.result }}
+          EVALS_RESULT: ${{ needs.worker-evals.result }}
+          EVERY_EVAL_RESULT: ${{ needs.all-evals.result }}
+          SITE_TESTS_RESULT: ${{ needs.site-tests.result }}
+        run: |
+          node --test .github/actions/docs-ci-lane/lane.test.mjs
+          node .github/actions/docs-ci-lane/required.mjs
+
       - name: Require workspace checks, worker evals and every eval suite
+        if: ${{ needs.changes.outputs.docs_only != 'true' }}
         env:
           CHANGES_RESULT: ${{ needs.changes.result }}
           VERIFY_RESULT: ${{ needs.verify.result }}

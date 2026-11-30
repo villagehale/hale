@@ -29,8 +29,9 @@ export type AttributionKey = (typeof ATTRIBUTION_KEYS)[number];
 
 export type Attribution = Partial<Record<AttributionKey, string>>;
 
-const MAX_VALUE_LENGTH = 200;
-const UNSAFE_VALUE = /@|:\/\/|[<>"]/;
+/** Every attribution value is cut to this, and one that could hold an email or an address is dropped. */
+export const ATTRIBUTION_VALUE_MAX = 200;
+export const UNSAFE_ATTRIBUTION_VALUE = /@|:\/\/|[<>"]/;
 /** The site's card-code grammar (apps/site/lib/text-entry.ts SOURCE_CODE_PATTERN). */
 const SOURCE_CODE_VALUE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SOURCE_CODE_MAX_LENGTH = 48;
@@ -53,8 +54,8 @@ function cleanValue(key: AttributionKey, raw: unknown): string | undefined {
     if (JOIN_CAPABILITY.test(trimmed)) return undefined;
     return trimmed;
   }
-  const bounded = trimmed.slice(0, MAX_VALUE_LENGTH);
-  return UNSAFE_VALUE.test(bounded) ? undefined : bounded;
+  const bounded = trimmed.slice(0, ATTRIBUTION_VALUE_MAX);
+  return UNSAFE_ATTRIBUTION_VALUE.test(bounded) ? undefined : bounded;
 }
 
 /** Pull the known keys out of a query string, URLSearchParams, or a loose map. */

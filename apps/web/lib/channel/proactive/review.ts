@@ -57,7 +57,7 @@ import {
   assertProactiveSendAllowed,
   buildOutboundGatePorts,
 } from '~/lib/channel/outbound-gate';
-import { createOutboundTransport } from '~/lib/channel/outbound-transport';
+import { createOutboundTransport, previewCaptureLine } from '~/lib/channel/outbound-transport';
 import { readParentLanguage } from '~/lib/channel/parent-language';
 import {
   CONTENT_CLASSES,
@@ -87,6 +87,7 @@ import {
   providerPreflight,
 } from '~/lib/monitoring/provider-health';
 import { addDaysToKey, zonedLocalInstant } from '~/lib/plan/spine';
+import { previewFamilyScope } from '~/lib/preview/family-scope';
 import { REGISTRATION_OPENING_KIND } from '~/lib/registration/city/context';
 import { ownCityRegistrationEnabled } from '~/lib/registration/city/flag';
 import { closeBriefedTrip, tripIdFromBriefDedupeKey } from '~/lib/travel/sweep';
@@ -238,7 +239,8 @@ export function defaultProactiveReviewDeps(): ProactiveReviewDeps {
     compose: composeProactiveBatch,
     buildGate: buildOutboundGatePorts,
     resolveSendablePhone,
-    lineHold: readLineHold,
+    // A Preview proof run has the capture door's stand-in line, and no other.
+    lineHold: (database) => readLineHold(database, previewCaptureLine() ?? sendingLineE164()),
     loadRecipients: loadFamilyTextRecipients,
     outboundTarget: familyOutboundTarget,
     threadMessage: threadProactiveMessage,
@@ -256,8 +258,10 @@ export type LineHold = 'line_health' | 'no_sending_line';
  * claimed group's bubble needs no `from` to leave, so nothing could pause it: held by that
  * name instead.
  */
-export async function readLineHold(database: Database): Promise<LineHold | null> {
-  const sendingLine = sendingLineE164();
+export async function readLineHold(
+  database: Database,
+  sendingLine: string | null = sendingLineE164(),
+): Promise<LineHold | null> {
   if (sendingLine === null) return 'no_sending_line';
   const [row] = await database
     .select({ paused: schema.linqLineHealth.paused })
@@ -344,23 +348,29 @@ async function dueFamilyIds(database: Database, now: Date, onlyDue: boolean): Pr
       ),
     ),
   );
+  const scope = previewFamilyScope();
   const rows = await database
     .select({ familyId: schema.proactiveCandidates.familyId })
     .from(schema.proactiveCandidates)
     .where(
-      onlyDue
-        ? and(
-            actionable,
-            ownCityRegistrationEnabled()
-              ? undefined
-              : not(eq(schema.proactiveCandidates.kind, REGISTRATION_OPENING_KIND)),
-            schoolBreakEnabled()
-              ? undefined
-              : not(
-                  inArray(schema.proactiveCandidates.templateKey, [...SCHOOL_BREAK_TEMPLATE_KEYS]),
-                ),
-          )
-        : open,
+      and(
+        scope === null ? undefined : inArray(schema.proactiveCandidates.familyId, scope),
+        onlyDue
+          ? and(
+              actionable,
+              ownCityRegistrationEnabled()
+                ? undefined
+                : not(eq(schema.proactiveCandidates.kind, REGISTRATION_OPENING_KIND)),
+              schoolBreakEnabled()
+                ? undefined
+                : not(
+                    inArray(schema.proactiveCandidates.templateKey, [
+                      ...SCHOOL_BREAK_TEMPLATE_KEYS,
+                    ]),
+                  ),
+            )
+          : open,
+      ),
     )
     .groupBy(schema.proactiveCandidates.familyId)
     .orderBy(

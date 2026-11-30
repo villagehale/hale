@@ -120,7 +120,9 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
     checkoutRef: checkoutRefOf(tap),
   };
   const ads = adsContextFromRequest({
-    cookieHeader: request.headers.get('cookie'),
+    // The pixel's cookies can appear between two requests of an early tap, and Stripe
+    // answers the second one only if it builds the form the first one built.
+    cookieHeader: tap?.early ? null : request.headers.get('cookie'),
     headers: request.headers,
     fbclid: attribution.fbclid,
     nowMs: tap?.atMs,

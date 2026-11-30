@@ -84,6 +84,11 @@ export type AnalyticsEvent =
   // (lib/analytics/pricing-tap.ts). It counts taps on that page. The funnel still reads
   // promo_cta_click, cta_text_click and cta_message_click, so never add the two.
   | 'pricing_tap'
+  // A tap from a homepage (any locale) through to pricing (any locale), once per tap, on
+  // whichever door. The ads' secondary signal: the same tap goes to Google Ads and Meta
+  // (lib/analytics/homepage-pricing-click.ts). It says nothing of the page opening, which
+  // is pricing_viewed. Dark unless HOMEPAGE_PRICING_CLICK_EVENT_ENABLED.
+  | 'homepage_pricing_click'
   // Server-only, from /api/checkout, after Stripe returns a session id.
   // Distinct id is `cs:` plus a hash of that id. Emits when the funnel flag
   // is on, or when this site's web analytics flag is already on.

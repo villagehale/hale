@@ -136,6 +136,7 @@ function post(
     country?: string;
     headers?: Record<string, string>;
     ids?: Record<string, string>;
+    early?: boolean;
   } = {},
 ): Promise<Response> {
   return route.POST(
@@ -149,6 +150,7 @@ function post(
       body: new URLSearchParams({
         ...input.ids,
         ...(input.tap === undefined ? {} : { tap: input.tap }),
+        ...(input.early ? { early: '1' } : {}),
       }),
     }),
   );
@@ -352,6 +354,23 @@ describe('POST /api/checkout with the flag on', () => {
     const retry = await post(path, { tap: TAP });
     expect(retry.headers.get('location')).toBe('https://checkout.stripe.com/c/pay/cs_test_1');
     expect(providers.sessions).toHaveLength(1);
+    expect(providers.sessions[0]?.get('metadata[fbc]')).toBe(`fb.1.${NOW.getTime()}.Face`);
+  });
+
+  it('gives an early tap the same session when the pixel sets its cookies before the retry', async () => {
+    const providers = fakeProviders();
+    const path = '/api/checkout?tier=plus&fbclid=Face';
+    await post(path, { tap: TAP, early: true });
+    vi.setSystemTime(NOW.getTime() + 5_000);
+    const retry = await post(path, {
+      tap: TAP,
+      early: true,
+      headers: { cookie: '_fbp=fb.1.1.cookie; _fbc=fb.1.9.fromcookie' },
+    });
+    expect(retry.headers.get('location')).toBe('https://checkout.stripe.com/c/pay/cs_test_1');
+    expect(providers.sessions).toHaveLength(1);
+    expect(providers.started()).toHaveLength(1);
+    expect(providers.sessions[0]?.has('metadata[fbp]')).toBe(false);
     expect(providers.sessions[0]?.get('metadata[fbc]')).toBe(`fb.1.${NOW.getTime()}.Face`);
   });
 

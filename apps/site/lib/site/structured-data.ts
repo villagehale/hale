@@ -1,29 +1,60 @@
-import { PROMO_PRICE_DISPLAY } from '@hale/types';
+import { type BillingCurrency, PROMO_PRICE_DISPLAY } from '@hale/types';
 import { languageTag } from '~/i18n/metadata';
 import { type Locale, routing } from '~/i18n/routing';
 import { getTranslator } from '~/i18n/server';
 import { APP_URL, SITE_URL } from '~/lib/app-url';
+import { resolveBlackFridayFromSearch } from '~/lib/promo/black-friday';
 import { HALE_SAME_AS } from '~/lib/site/social';
 
-/** Sale offers stay valid through the Dec 31 join date. */
+/** Season sale offers stay valid through the Dec 31 join date. */
 export const SALE_PRICE_VALID_UNTIL = '2026-12-31';
 
-/** Canada and the US, Plus and Max. Amounts come from the promo display table. */
-export function saleOffers(): Array<Record<string, string>> {
-  const rows = [
-    ['Plus', 'CAD', PROMO_PRICE_DISPLAY.plus.CAD.amount],
-    ['Max', 'CAD', PROMO_PRICE_DISPLAY.family.CAD.amount],
-    ['Plus', 'USD', PROMO_PRICE_DISPLAY.plus.USD.amount],
-    ['Max', 'USD', PROMO_PRICE_DISPLAY.family.USD.amount],
-  ] as const;
-  return rows.map(([name, priceCurrency, amount]) => ({
-    '@type': 'Offer',
-    name,
-    price: String(amount),
-    priceCurrency,
-    priceValidUntil: SALE_PRICE_VALID_UNTIL,
-    url: `${SITE_URL}/pricing`,
-  }));
+/**
+ * Clock for the offers. Tests pass `now`. A page omits it and the server
+ * clock is used. Production ignores `bf` and `bf_now`, the same rule as the page.
+ */
+export interface SaleOfferClock {
+  now?: Date;
+  env?: Record<string, string | undefined>;
+  search?: Record<string, string | string[] | undefined>;
+}
+
+const SALE_ROWS = [
+  ['Plus', 'plus', 'CAD'],
+  ['Max', 'family', 'CAD'],
+  ['Plus', 'plus', 'USD'],
+  ['Max', 'family', 'USD'],
+] as const;
+
+/**
+ * Canada and the US, Plus and Max.
+ *
+ * While the one-day gate is open, a tier uses the amount the page shows and
+ * expires when that offer does. The gate is `resolveBlackFridayFromSearch`,
+ * the same one the page consults before `promoSaleLabel`. A tier the gate
+ * does not return, and every tier once the gate is closed, stays on the
+ * season amount through Dec 31.
+ */
+export function saleOffers(clock: SaleOfferClock = {}): Array<Record<string, string>> {
+  const env = clock.env ?? process.env;
+  const now = clock.now ?? new Date();
+  const live: Record<BillingCurrency, ReturnType<typeof resolveBlackFridayFromSearch>> = {
+    CAD: resolveBlackFridayFromSearch({ now, country: 'CA', search: clock.search, env }),
+    USD: resolveBlackFridayFromSearch({ now, country: 'US', search: clock.search, env }),
+  };
+  return SALE_ROWS.map(([name, plan, currency]) => {
+    const offer = live[currency];
+    const tier = plan === 'plus' ? offer?.plus : offer?.max;
+    return {
+      '@type': 'Offer',
+      name,
+      price: String(tier ? tier.sale : PROMO_PRICE_DISPLAY[plan][currency].amount),
+      priceCurrency: currency,
+      priceValidUntil:
+        tier && offer ? new Date(offer.endsAt).toISOString() : SALE_PRICE_VALID_UNTIL,
+      url: `${SITE_URL}/pricing`,
+    };
+  });
 }
 
 /**
@@ -36,7 +67,10 @@ export function saleOffers(): Array<Record<string, string>> {
  * than eyeballed in the browser. No user input ever reaches it (hard rule #1). The
  * descriptions and `inLanguage` track the language the page is rendered in.
  */
-export function siteJsonLd(locale: Locale = routing.defaultLocale): Record<string, unknown> {
+export function siteJsonLd(
+  locale: Locale = routing.defaultLocale,
+  clock: SaleOfferClock = {},
+): Record<string, unknown> {
   const t = getTranslator(locale, 'Jsonld');
   const inLanguage = languageTag(locale);
 
@@ -73,7 +107,7 @@ export function siteJsonLd(locale: Locale = routing.defaultLocale): Record<strin
     inLanguage,
     publisher: { '@id': `${SITE_URL}/#organization` },
     description: t('appDescription'),
-    offers: saleOffers(),
+    offers: saleOffers(clock),
   };
 
   return {
@@ -87,7 +121,10 @@ export function siteJsonLd(locale: Locale = routing.defaultLocale): Record<strin
  * founders and the countries Hale serves. Pure, no user input.
  */
 /** /pricing JSON-LD. Same sale Offers as the homepage, in the page's language. */
-export function pricingJsonLd(locale: Locale = routing.defaultLocale): Record<string, unknown> {
+export function pricingJsonLd(
+  locale: Locale = routing.defaultLocale,
+  clock: SaleOfferClock = {},
+): Record<string, unknown> {
   const t = getTranslator(locale, 'Jsonld');
   const prefix = locale === routing.defaultLocale ? '' : `/${locale}`;
   return {
@@ -99,7 +136,7 @@ export function pricingJsonLd(locale: Locale = routing.defaultLocale): Record<st
     url: `${SITE_URL}${prefix}/pricing`,
     inLanguage: languageTag(locale),
     description: t('appDescription'),
-    offers: saleOffers(),
+    offers: saleOffers(clock),
   };
 }
 

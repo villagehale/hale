@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { RedesignPricing } from '~/components/redesign/pricing';
+import { assertLocale } from '~/i18n/known-locale';
 import { absolutePageUrl, buildAlternates, ogLocale } from '~/i18n/metadata';
 import type { Locale } from '~/i18n/routing';
 import { getTranslator } from '~/i18n/server';
@@ -12,7 +13,6 @@ import { requestBlackFridayOffer, requestHolidayPromo } from '~/lib/promo/server
 import { shareCardImage, shareQueryForRequest } from '~/lib/site/share-cards';
 import { pricingJsonLd } from '~/lib/site/structured-data';
 import { readSmsNumber } from '~/lib/text-entry';
-import { assertLocale } from '~/i18n/known-locale';
 
 interface PageProps {
   params: Promise<{ locale: Locale }>;
@@ -58,7 +58,7 @@ export default async function PricingPage({ params, searchParams }: PageProps) {
       <script
         type="application/ld+json"
         // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD is a serialized in-repo data object (no user input).
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(pricingJsonLd(locale)) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(pricingJsonLd(locale, { search })) }}
       />
       <RedesignPricing
         regionBlocked={checkoutCurrency === null}
