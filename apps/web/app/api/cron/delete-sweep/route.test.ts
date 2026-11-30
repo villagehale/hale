@@ -63,9 +63,11 @@ describe('GET /api/cron/delete-sweep — counts only', () => {
     vi.stubEnv('CRON_SECRET', SECRET);
     vi.spyOn(console, 'info').mockImplementation(() => {});
     runDeletionSweepMock.mockReset().mockResolvedValue(summaryWithGoogleRow());
-    sweepRecordRetentionMock
-      .mockReset()
-      .mockResolvedValue({ removedEpisodesBlanked: 0, proactiveCandidatesDeleted: 0 });
+    sweepRecordRetentionMock.mockReset().mockResolvedValue({
+      removedEpisodesBlanked: 0,
+      proactiveCandidatesDeleted: 0,
+      billingNoticesStripped: 0,
+    });
     sweepExpiredProviderSessionsMock
       .mockReset()
       .mockResolvedValue({ deleted: 0, remotePending: 0, remoteFailed: 0 });

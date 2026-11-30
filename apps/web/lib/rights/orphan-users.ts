@@ -1,6 +1,7 @@
 import { type Database, schema } from '@hale/db';
 import { isEnabled } from '@hale/flags';
 import { and, desc, eq, isNull } from 'drizzle-orm';
+import { stripDepartedPayerNotices } from '../billing/notices/retention.js';
 import { POLICY_VERSION } from '../consent.js';
 
 /**
@@ -60,6 +61,9 @@ export interface OrphanSweepSummary {
   scopedRowsDeleted: number;
   /** `users` rows stripped of name, address and sign-in identity. */
   identitiesAnonymised: number;
+  /** Their finished billing notices that lost their amounts and Stripe ids. The notice is
+   * keyed on a family that stands, so no cascade reaches it. */
+  billingNoticesStripped: number;
   /**
    * How many of `swept` left NO audit row, because the only household they belonged to
    * was erased on this same run.
@@ -99,6 +103,7 @@ export function emptyOrphanSweepSummary(): OrphanSweepSummary {
     consentWithdrawn: 0,
     scopedRowsDeleted: 0,
     identitiesAnonymised: 0,
+    billingNoticesStripped: 0,
     sweptWithoutTrail: 0,
     observedOnly: 0,
     emailSuppressionRetained: 0,
@@ -355,6 +360,8 @@ async function sweepOne(
       .returning({ id: schema.users.id });
     result.identitiesAnonymised = anonymised.length;
 
+    result.billingNoticesStripped = await stripDepartedPayerNotices(tx, userId);
+
     if (familyId === null) {
       // Nowhere to write it: their only household was erased on this run and
       // `audit_log.family_id` cascades from it. Counted instead — see the field.
@@ -373,6 +380,7 @@ async function sweepOne(
         channelsRevoked: result.channelsRevoked,
         consentWithdrawn: result.consentWithdrawn,
         scopedRowsDeleted: result.scopedRowsDeleted,
+        billingNoticesStripped: result.billingNoticesStripped,
         // The ROW survives (the channel below it is the CASL evidence and cascades from
         // it); what it holds does not. Named for the row, not for the person — an
         // `identityRetained` here would read as the opposite of what just happened.
@@ -413,6 +421,7 @@ export async function runOrphanUserSweep(
     total.consentWithdrawn += one.consentWithdrawn;
     total.scopedRowsDeleted += one.scopedRowsDeleted;
     total.identitiesAnonymised += one.identitiesAnonymised;
+    total.billingNoticesStripped += one.billingNoticesStripped;
     total.sweptWithoutTrail += one.sweptWithoutTrail;
     total.emailSuppressionRetained += one.emailSuppressionRetained;
   }
