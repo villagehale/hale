@@ -328,26 +328,42 @@ it('leaves a postal code whole beside a child of one initial', () => {
   expect(redactTeenNames('K7L 3N6', [{ ...TEEN, name: 'L' }] as never, NOW)).toBe('K7L 3N6');
 });
 
-/** A name of two letters or more is also found with an ending joined to it, which makes the
- * start of one name another. A 13+ child is found by either reading, a younger one by the name. */
-describe('a stamp, when one child’s name is the start of another’s', () => {
-  const ren = (teenager: boolean) => ({ id: 'ren', name: 'Ren', teenager });
-  const rene = (teenager: boolean) => ({ id: 'rene', name: 'René', teenager });
+/** A child is named where the name does not stand inside a longer name of another child. */
+describe('a stamp, when one child’s name is in another’s', () => {
+  const child = (name: string, teenager: boolean) => ({ id: name, name, teenager });
 
-  it.each(['René has hockey', 'Renés hockey'])('%s is not Ren’s when René is 13+', (text) => {
-    expect(assignChild(text, null, [ren(false), rene(true)] as never)).toEqual({
-      ok: false,
-      reason: 'teen',
+  it.each([
+    ['René has hockey', 'Ren', 'René'],
+    ['Renés hockey', 'Ren', 'René'],
+    ['Mary Ann has hockey', 'Mary', 'Mary Ann'],
+    ['はるか has piano', 'はる', 'はるか'],
+    ['陈佳佳 piano', '陈佳', '陈佳佳'],
+  ])('%s is not %s’s when %s is 13+', (text, name, longer) => {
+    for (const children of [
+      [child(name, false), child(longer, true)],
+      [child(longer, true), child(name, false)],
+    ])
+      expect(assignChild(text, null, children as never)).toEqual({ ok: false, reason: 'teen' });
+  });
+
+  it('names nobody by a blank name', () => {
+    const children = [child(' ', false), child('Otto', false)];
+    expect(assignChild('swim class, 4 pm', null, children as never)).toEqual({
+      ok: true,
+      childId: null,
+      ambiguous: true,
     });
   });
 
   it.each([
-    ['René has hockey', 'rene', [ren(true), rene(false)]],
-    ['Ren has hockey', 'ren', [ren(false), rene(true)]],
-  ])('%s is %s’s', (text, childId, children) => {
-    expect(assignChild(text, null, children as never)).toEqual({
+    ['René has hockey', 'René', 'Ren'],
+    ['Ren has hockey', 'Ren', 'René'],
+    ['Zoés Schwimmen', 'Zoé', 'Otto'],
+    ['Mary and Mary Ann', 'Mary', 'Mary Ann'],
+  ])('%s is %s’s when %s is 13+', (text, name, teen) => {
+    expect(assignChild(text, null, [child(name, false), child(teen, true)] as never)).toEqual({
       ok: true,
-      childId,
+      childId: name,
       ambiguous: false,
     });
   });

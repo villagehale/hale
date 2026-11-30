@@ -5,6 +5,7 @@ import {
   nameAnywhereSource,
   nameSource,
   namesSource,
+  replaceFound,
 } from './name-in-text.js';
 import { namesAny } from './teen-name.js';
 
@@ -186,11 +187,12 @@ describe('a single letter of a script with no spaces', () => {
 });
 
 /** What a reader of several names takes out: each by either reading, as the redactor does. */
-const all = (text: string, names: string[]) => {
-  const whole = text.replace(new RegExp(namesSource(names), 'giu'), '_');
-  const words = asciiWords(names, 'gi');
-  return words ? whole.replace(words, '_') : whole;
-};
+const all = (text: string, names: string[]) =>
+  replaceFound(
+    text,
+    [new RegExp(namesSource(names), 'giu'), ...asciiWords(names, 'gi')],
+    () => '_',
+  );
 
 describe('holdsName', () => {
   it.each(NAMED)('%s names %s', (text, name) => {
@@ -233,8 +235,17 @@ describe('asciiWords', () => {
     expect(all('Renés', ['Ren', 'René'])).toBe('_s');
   });
 
+  it.each([
+    ['le match dÉmile Roy', ['Émile Roy', 'Roy'], 'le match d_'],
+    ['dÉva Ann, Éva Anns, Ann', ['Ann', 'Éva Ann'], 'd_, Éva Anns, _'],
+    ['陈佳佳Zoés', ['佳佳', '陈佳佳', 'Zoé'], '__s'],
+    ['Ana Zoé Renés', ['Ana Zoé', 'Zoé René'], '_s'],
+  ])('%s: what one reading finds does not hide what the other finds', (text, names, read) => {
+    for (const order of [names, [...names].reverse()]) expect(all(text, order)).toBe(read);
+  });
+
   it('has no pattern for names of one letter', () => {
-    expect(asciiWords(['A.', '明'], 'i')).toBeNull();
+    expect(asciiWords(['A.', '明'], 'i')).toEqual([]);
   });
 });
 

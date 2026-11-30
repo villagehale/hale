@@ -24,6 +24,7 @@ export {
   nameAnywhereSource,
   nameSource,
   namesSource,
+  replaceFound,
 } from './name-in-text.js';
 export * from './teen-name.js';
 export * from './place-token.js';

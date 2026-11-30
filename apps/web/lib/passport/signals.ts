@@ -10,7 +10,7 @@
  * visit stamp. An unclear signal does not stamp and does not ask.
  */
 
-import { holdsName, nameSource } from '@hale/types';
+import { asciiWords, holdsName, namesSource, replaceFound } from '@hale/types';
 import { glueMonthDay } from './month-day';
 
 export type StampKind = 'activity' | 'outing';
@@ -320,6 +320,12 @@ function levelOf(text: string): string | null {
   return level?.[0] ?? null;
 }
 
+function withoutNames(text: string, names: readonly string[]): string {
+  if (names.length === 0) return text;
+  const readings = [new RegExp(namesSource(names), 'giu'), ...asciiWords(names, 'gi')];
+  return replaceFound(text, readings, () => ' ');
+}
+
 export function assignChild(
   text: string,
   childRef: string | null,
@@ -334,12 +340,13 @@ export function assignChild(
     if (hit.teenager) return { ok: false, reason: 'teen' };
     return { ok: true, childId: hit.id, ambiguous: false };
   }
-  const named = children.filter((child) => {
-    const name = child.name?.trim() ?? '';
+  const names = children.map((child) => child.name?.trim() ?? '');
+  const named = children.filter((_child, i) => {
+    const name = names[i] ?? '';
     if (!name) return false;
-    // A 13+ child is named by either reading. A younger one only where the name stands by
-    // itself, or René, who is 13+, would be stamped as Ren.
-    return child.teenager ? holdsName(text, name) : new RegExp(nameSource(name), 'iu').test(text);
+    // Inside a longer name it is that child's (Ren in Renés, Mary in Mary Ann).
+    const longer = names.filter((other) => other.length > name.length);
+    return holdsName(withoutNames(text, longer), name);
   });
   if (named.length === 1) {
     const only = named[0];
