@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { parseAttribution, serializeAttribution } from '@hale/types';
 import { localeHref } from '~/i18n/navigation';
-import { routing } from '~/i18n/routing';
+import { type Locale, routing } from '~/i18n/routing';
 import { type CheckoutIds, readCheckoutIds } from '~/lib/analytics/checkout-ids';
 import { CHECKOUT_IDS_HEADER, CHECKOUT_JSON_HEADER, CHECKOUT_TAP_FIELD } from './checkout-client';
 import { isCheckoutPrefetch } from './direct-checkout';
@@ -77,7 +77,7 @@ export function isOpenTabCheckout(request: Request): boolean {
 }
 
 /** The URL is the only record of a visitor's language, so it is read off the page they left. */
-function localeOfReferer(request: Request, origin: string) {
+export function localeOfReferer(request: Request, origin: string): Locale {
   const referer = request.headers.get('referer');
   const from = referer && URL.canParse(referer) ? new URL(referer) : null;
   const segment = from?.origin === origin ? from.pathname.split('/')[1] : undefined;

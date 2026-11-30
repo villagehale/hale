@@ -169,6 +169,46 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const LINE = {
+  en: "Full refund anytime if it's not for you. Hale texts you here.",
+  fr: 'Remboursement complet en tout temps si ce n’est pas pour toi. Hale t’écrit ici.',
+  zh: '不合适可随时全额退款。Hale 会在这里给你发消息。',
+};
+
+describe.each(['plus', 'max'])('the line above the pay button, %s', (tier) => {
+  it.each<[string | null, keyof typeof LINE]>([
+    [`${ORIGIN}/pricing`, 'en'],
+    [`${ORIGIN}/fr/pricing`, 'fr'],
+    [`${ORIGIN}/zh/pricing?utm_source=meta`, 'zh'],
+    [`${ORIGIN}/fr`, 'fr'],
+    [`${ORIGIN}/de/pricing`, 'en'],
+    [`${ORIGIN}/frites`, 'en'],
+    ['https://example.com/fr/pricing', 'en'],
+    ['not a url', 'en'],
+    [null, 'en'],
+  ])('for a visitor who comes from %s is in %s', async (referer, locale) => {
+    const headers: Record<string, string> = referer === null ? {} : { referer };
+    const providers = fakeProviders();
+    await post(`/api/checkout?tier=${tier}`, { tap: TAP, headers });
+    vi.stubEnv(FLAG, '');
+    await get(`/api/checkout?tier=${tier}`, headers);
+    const lines = providers.sessions.map((form) =>
+      [...form].filter(([key]) => key.startsWith('custom_text')),
+    );
+    const line = [['custom_text[submit][message]', LINE[locale]]];
+    expect(lines).toEqual([line, line]);
+  });
+
+  it('is the same for a retry of one tap, so Stripe answers it with the same session', async () => {
+    const providers = fakeProviders();
+    const sent = { tap: TAP, headers: { referer: `${ORIGIN}/fr/pricing` } };
+    await post(`/api/checkout?tier=${tier}`, sent);
+    const again = await post(`/api/checkout?tier=${tier}`, sent);
+    expect(again.headers.get('location')).toBe('https://checkout.stripe.com/c/pay/cs_test_1');
+    expect(providers.sessions).toHaveLength(1);
+  });
+});
+
 describe('GET /api/checkout with the flag on', () => {
   it.each(Object.entries(PREVIEW_UAS))(
     'creates and records nothing for %s following the link, with no purpose header',

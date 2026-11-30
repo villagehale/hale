@@ -143,6 +143,7 @@ describe('direct checkout price', () => {
       currency: 'CAD',
       successUrl: 'https://www.villagehale.com/checkout/success?session_id={CHECKOUT_SESSION_ID}',
       cancelUrl: 'https://www.villagehale.com/pricing?checkout=cancelled',
+      locale: 'en',
       attribution: { gclid: 'click' },
     });
     expect(form.get('phone_number_collection[enabled]')).toBe('true');
@@ -176,6 +177,7 @@ describe('direct checkout price', () => {
       currency: 'CAD' as const,
       successUrl: 'https://www.villagehale.com/checkout/success?session_id={CHECKOUT_SESSION_ID}',
       cancelUrl: 'https://www.villagehale.com/pricing?checkout=cancelled',
+      locale: 'en' as const,
       attribution: { msclkid: 'msclk', source_code: 'poster-oakville', gclid: 'click' },
       analyticsDistinctId: '0123456789abcdef',
     };
@@ -222,6 +224,7 @@ describe('direct checkout price', () => {
         currency: 'CAD',
         successUrl: 'https://www.villagehale.com/checkout/success?session_id={CHECKOUT_SESSION_ID}',
         cancelUrl: 'https://www.villagehale.com/pricing?checkout=cancelled',
+        locale: 'en',
         analyticsDistinctId: '0123456789abcdef',
         analyticsSessionId: SESSION,
         env: { NEXT_PUBLIC_POSTHOG_WEB_ENABLED: 'true' },
@@ -249,6 +252,7 @@ describe('direct checkout price', () => {
         currency: 'CAD',
         successUrl: 'https://www.villagehale.com/checkout/success?session_id={CHECKOUT_SESSION_ID}',
         cancelUrl: 'https://www.villagehale.com/pricing?checkout=cancelled',
+        locale: 'en',
         analyticsDistinctId: '0123456789abcdef',
         checkoutRef: REF,
         env: { NEXT_PUBLIC_POSTHOG_WEB_ENABLED: 'true' },
