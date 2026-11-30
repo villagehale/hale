@@ -1,6 +1,5 @@
 import { setFlagEvaluatorForTests } from '@hale/flags';
 import { afterEach, describe, expect, it } from 'vitest';
-import { planCityLoginOwnerEnabled } from './credentials/flag';
 import { registrationPlanAtOpenEnabled } from './plan/flag';
 import { signupHelpSlotReleaseEnabled } from './signup-help-season';
 
@@ -14,7 +13,6 @@ describe('VIL-704 flags', () => {
     const posthog = { POSTHOG_FLAGS_ENABLED: 'true', POSTHOG_ID_SALT: 'salt' };
     const readers = [
       [registrationPlanAtOpenEnabled, 'REGISTRATION_PLAN_AT_OPEN_ENABLED'],
-      [planCityLoginOwnerEnabled, 'PLAN_CITY_LOGIN_OWNER_ENABLED'],
       [signupHelpSlotReleaseEnabled, 'SIGNUP_HELP_SLOT_RELEASE_ENABLED'],
     ] as const;
     for (const [read, name] of readers) {

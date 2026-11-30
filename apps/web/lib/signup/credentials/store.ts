@@ -2,7 +2,7 @@ import { type Database, schema } from '@hale/db';
 import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { signupProviderHost } from '../consent';
 import { decryptWithDek, encryptWithDek } from './envelope';
-import { planCityLoginOwnerEnabled, providerCredentialsEnabled } from './flag';
+import { providerCredentialsEnabled } from './flag';
 import { type CredentialKms, envCredentialKms, newFamilyDek } from './kms';
 import { parseTotpSeed, totpCode } from './totp';
 
@@ -108,12 +108,12 @@ export type CredentialRead =
  * Decrypt only for a Browser Use run. Stale rows and a credentials flag that is off
  * are `absent`. The TOTP seed is turned into a current code here, never passed as a seed.
  *
- * While PLAN_CITY_LOGIN_OWNER_ENABLED is exactly `true`, a row saved by a different
- * parent is `other_parent` and is not decrypted. There is no share grant.
+ * A row saved by a different parent is `other_parent` and is not decrypted. There is no
+ * share grant.
  */
 export async function readCredentialsForRun(
   database: Database,
-  input: { familyId: string; providerHost: string; now: Date; parentUserId?: string },
+  input: { familyId: string; providerHost: string; now: Date; parentUserId: string },
   kms: CredentialKms = envCredentialKms(),
 ): Promise<CredentialRead> {
   if (!providerCredentialsEnabled()) return { status: 'absent' };
@@ -127,9 +127,7 @@ export async function readCredentialsForRun(
     )
     .limit(1);
   if (!row) return { status: 'absent' };
-  if (planCityLoginOwnerEnabled() && row.parentUserId !== input.parentUserId) {
-    return { status: 'other_parent' };
-  }
+  if (row.parentUserId !== input.parentUserId) return { status: 'other_parent' };
   const keys = schema.familyProviderDataKeys;
   const [key] = await database
     .select()
@@ -152,7 +150,7 @@ export async function readCredentialsForRun(
 /** The ready credentials, or null when there is nothing this run may use. */
 export async function loadCredentialsForRun(
   database: Database,
-  input: { familyId: string; providerHost: string; now: Date; parentUserId?: string },
+  input: { familyId: string; providerHost: string; now: Date; parentUserId: string },
   kms: CredentialKms = envCredentialKms(),
 ): Promise<SavedProviderCredentials | null> {
   const read = await readCredentialsForRun(database, input, kms);

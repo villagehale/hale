@@ -106,18 +106,23 @@ export async function storeProviderSession(
 
 export interface LoadedProviderSession {
   id: string;
-  /** The parent who captured this session. A plan run may refuse a different parent. */
-  parentUserId: string;
   storageState: ProviderStorageState;
   browserUseProfileId: string | null;
   expiresAt: Date;
 }
 
-/** Null when nothing was captured for this host, or it is past 48 hours. */
+export type ProviderSessionRead =
+  | { status: 'ready'; session: LoadedProviderSession }
+  /** The other parent captured it. Nothing was decrypted. */
+  | { status: 'other_parent' }
+  /** Nothing was captured for this host, or it is past 48 hours. */
+  | { status: 'absent' };
+
+/** The session of the parent whose yes this is. No lane acts in another parent's account. */
 export async function loadProviderSession(
   database: Database,
-  input: { familyId: string; providerHost: string; now: Date },
-): Promise<LoadedProviderSession | null> {
+  input: { familyId: string; parentUserId: string; providerHost: string; now: Date },
+): Promise<ProviderSessionRead> {
   const providerHost = signupProviderHost(input.providerHost);
   const [row] = await database
     .select()
@@ -129,15 +134,18 @@ export async function loadProviderSession(
       ),
     )
     .limit(1);
-  if (!row || row.expiresAt.getTime() <= input.now.getTime()) return null;
+  if (!row || row.expiresAt.getTime() <= input.now.getTime()) return { status: 'absent' };
+  if (row.parentUserId !== input.parentUserId) return { status: 'other_parent' };
   const state = parseProviderStorageState(JSON.parse(decryptString(row.storageStateCiphertext)));
-  if (!state) return null;
+  if (!state) return { status: 'absent' };
   return {
-    id: row.id,
-    parentUserId: row.parentUserId,
-    storageState: state,
-    browserUseProfileId: row.browserUseProfileId,
-    expiresAt: row.expiresAt,
+    status: 'ready',
+    session: {
+      id: row.id,
+      storageState: state,
+      browserUseProfileId: row.browserUseProfileId,
+      expiresAt: row.expiresAt,
+    },
   };
 }
 

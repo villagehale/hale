@@ -21,7 +21,6 @@ import {
 } from '../browser-use/plan-engine';
 import { storeProviderSession } from '../browser-use/vault';
 import {
-  PLAN_CITY_LOGIN_OWNER_ENABLED_ENV,
   PROVIDER_ACCOUNT_CREATE_ENABLED_ENV,
   PROVIDER_CREDENTIALS_ENABLED_ENV,
 } from '../credentials/flag';
@@ -2126,9 +2125,8 @@ describe("a co-parent plan cannot use the other parent's city login (VIL-704)", 
     vi.stubEnv(PROVIDER_CREDENTIALS_MASTER_KEY_ENV, Buffer.alloc(32, 9).toString('base64'));
   }
 
-  it('refuses the other parent password and session when the flag is exactly true', async () => {
+  it('refuses the other parent password and session', async () => {
     armCredentials();
-    vi.stubEnv(PLAN_CITY_LOGIN_OWNER_ENABLED_ENV, 'true');
     const family = await plannedFamily({ session: true });
     const coParentId = await coParentOf(family.familyId);
     expect(
@@ -2183,31 +2181,25 @@ describe("a co-parent plan cannot use the other parent's city login (VIL-704)", 
     });
   });
 
-  it('still passes the family login when the flag is not exactly true', async () => {
-    armCredentials();
-    vi.stubEnv(PLAN_CITY_LOGIN_OWNER_ENABLED_ENV, 'true\n');
-    const family = await plannedFamily({ session: false });
+  it('refuses the other parent session when it is all there is, and says which', async () => {
+    const family = await plannedFamily({ session: true });
     const coParentId = await coParentOf(family.familyId);
-    expect(
-      (
-        await saveProviderCredentials(db.database, {
-          familyId: family.familyId,
-          parentUserId: family.parentUserId,
-          providerHost: AUTO_HOST,
-          username: 'ada',
-          password: SECRET,
-          now: NOW,
-        })
-      ).ok,
-    ).toBe(true);
     await givePlanTo(family, coParentId);
     const { runner, inputs } = engineLike(PAID);
     const result = await runDueSignupPlans(db.database, { now: OPENS }, deps(runner).deps);
-    expect(result.plans.find((plan) => plan.offerId === family.offerId)?.outcome).toBe('completed');
-    expect(inputs.find((input) => input.correlationId === family.offerId)?.credentials).toEqual({
-      username: 'ada',
-      password: SECRET,
-      totp: null,
+    expect(result.plans.find((plan) => plan.offerId === family.offerId)).toMatchObject({
+      outcome: 'needs_login',
+      detail: 'no_provider_session',
     });
+    expect(inputs.some((input) => input.correlationId === family.offerId)).toBe(false);
+    expect(
+      (await steps(family.offerId)).find((step) => step.step === 'plan_city_login_refused'),
+    ).toMatchObject({ reason: 'other_parent', refused: 'session' });
+
+    const none = await plannedFamily({ session: false });
+    await runDueSignupPlans(db.database, { now: OPENS }, deps(engineLike(PAID).runner).deps);
+    const told = (await steps(none.offerId)).map((step) => step.step);
+    expect(told).toContain('plan_finished');
+    expect(told).not.toContain('plan_city_login_refused');
   });
 });
