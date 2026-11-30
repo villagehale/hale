@@ -42,6 +42,7 @@ vi.mock('~/lib/pipeline/client', async (importOriginal) => {
 const CONVERSATION_ID = '66666666-6666-4666-8666-666666666666';
 const NOW = new Date('2026-11-08T15:00:00.000Z');
 const THROUGH_PRODUCTION = 15_000;
+const MODEL_ANSWER = 'Those are the ones I can keep an eye on.';
 
 const FULL_COURSE = '85770d4d-bce9-4e53-b969-cf7e88775180';
 const COURSE_URL = courseUrl(FULL_COURSE);
@@ -179,7 +180,7 @@ async function turn(home: Household, body: string, tool: string, inputs: readonl
         );
       }
       return {
-        answer: 'ok.',
+        answer: MODEL_ANSWER,
         steps: 1,
         hitMaxSteps: false,
         truncatedRetries: 0,
@@ -203,7 +204,7 @@ async function turn(home: Household, body: string, tool: string, inputs: readonl
     },
     [],
   );
-  return { outcomes, spotWatch: result.spotWatch };
+  return { outcomes, spotWatch: result.spotWatch, reply: result.reply };
 }
 
 function askToWatch(home: Household) {
@@ -220,10 +221,11 @@ async function expectArmed(home: Household) {
 }
 
 async function expectRefusedAt(home: Household, cap: number) {
-  const { outcomes, spotWatch } = await askToWatch(home);
+  const { outcomes, spotWatch, reply } = await askToWatch(home);
   expect(outcomes).toEqual([
-    expect.stringContaining(`already watching ${cap} classes, which is their cap of ${cap}`),
+    `This household is already watching ${cap} classes, which is their cap of ${cap}.`,
   ]);
+  expect(reply).toBe(MODEL_ANSWER);
   expect(spotWatch).toBeNull();
   expect(portalReads).toEqual([]);
 }
@@ -292,13 +294,70 @@ describe('MAX_ENTITLEMENTS_ENABLED · the live watch cap, from the family row', 
     THROUGH_PRODUCTION,
   );
 
-  it(
-    'caps nobody with the flag off',
-    async () => {
+  it.each(['plus', 'family'] as const)(
+    'caps nobody with the flag off: %s',
+    async (planTier) => {
       vi.stubEnv('MAX_ENTITLEMENTS_ENABLED', 'false');
-      const home = await household('plus');
-      await watchPages(home, 8);
+      const home = await household(planTier);
+      await watchPages(home, 20);
       await expectArmed(home);
+    },
+    THROUGH_PRODUCTION,
+  );
+});
+
+describe('MAX_ENTITLEMENTS_ENABLED · the provider watch cap, from the family row', () => {
+  const ASK = 'please check this page for openings';
+
+  async function askForProviderWatch(home: Household, spotId: string) {
+    const { outcomes, reply } = await turn(home, ASK, 'add_watch_target', [
+      { sourceRef: `spot:${spotId}`, kind: 'openings', parentAgreement: ASK },
+    ]);
+    expect(reply).toBe(MODEL_ANSWER);
+    return outcomes;
+  }
+
+  beforeEach(() => {
+    vi.stubEnv('BROWSER_USE_WATCH_ENABLED', 'true');
+  });
+
+  it.each([
+    { planTier: 'plus', cap: 8 },
+    { planTier: 'free', cap: 8 },
+    { planTier: 'family', cap: 20 },
+  ] as const)(
+    '$planTier: takes watch $cap and refuses the next',
+    async ({ planTier, cap }) => {
+      const home = await household(planTier);
+      const [spotId] = await watchPages(home, 1);
+      await watchProviders(home, cap - 2);
+      expect(await askForProviderWatch(home, spotId as string)).toEqual([
+        expect.objectContaining({ watching: true, kind: 'openings' }),
+      ]);
+
+      const other = await watchPage(home, courseUrl('22222222-2222-4222-8222-222222222222'));
+      await releaseWatchedSpot(db.database, {
+        spotId: spotId as string,
+        reason: 'parent_stopped',
+        now: NOW,
+      });
+      expect(await askForProviderWatch(home, other)).toEqual([
+        `This household is already watching ${cap} classes, which is their cap of ${cap}.`,
+      ]);
+    },
+    THROUGH_PRODUCTION,
+  );
+
+  it.each(['plus', 'family'] as const)(
+    'caps nobody with the flag off: %s',
+    async (planTier) => {
+      vi.stubEnv('MAX_ENTITLEMENTS_ENABLED', 'false');
+      const home = await household(planTier);
+      const [spotId] = await watchPages(home, 1);
+      await watchProviders(home, 20);
+      expect(await askForProviderWatch(home, spotId as string)).toEqual([
+        expect.objectContaining({ watching: true, kind: 'openings' }),
+      ]);
     },
     THROUGH_PRODUCTION,
   );
@@ -312,6 +371,7 @@ describe('MAX_ENTITLEMENTS_ENABLED · the search budget, from the family row', (
     { flag: 'true', planTier: 'plus', calls: 2, perCall: 3 },
     { flag: 'true', planTier: 'free', calls: 2, perCall: 3 },
     { flag: 'false', planTier: 'family', calls: 2, perCall: 3 },
+    { flag: 'false', planTier: 'plus', calls: 2, perCall: 3 },
   ] as const)(
     'flag $flag, plan $planTier: $calls calls a turn, $perCall web searches each',
     async ({ flag, planTier, calls, perCall }) => {
@@ -319,14 +379,14 @@ describe('MAX_ENTITLEMENTS_ENABLED · the search budget, from the family row', (
       vi.stubEnv('MAX_ENTITLEMENTS_ENABLED', flag);
       const home = await household(planTier);
 
-      const { outcomes } = await turn(
+      const { outcomes, reply } = await turn(
         home,
         'what is on?',
         'find_activities',
         SUBJECTS.map((subject) => ({ subject })),
       );
 
-      const refused = expect.stringContaining(`already searched the web ${calls} times`);
+      const refused = `You have already searched the web ${calls} times this turn. Answer with what those searches found.`;
       expect(outcomes).toEqual(
         SUBJECTS.map((_, i) =>
           i < calls ? expect.objectContaining({ found: false, reason: 'ground_failed' }) : refused,
@@ -334,6 +394,7 @@ describe('MAX_ENTITLEMENTS_ENABLED · the search budget, from the family row', (
       );
       expect(new Set(net.searchBudgets)).toEqual(new Set([perCall]));
       expect(net.searchBudgets.length).toBeGreaterThanOrEqual(calls);
+      expect(reply).toBe(MODEL_ANSWER);
     },
     THROUGH_PRODUCTION,
   );
