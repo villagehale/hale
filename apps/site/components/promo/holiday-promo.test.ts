@@ -164,7 +164,8 @@ for (const { phase, currency } of CASES) {
             ]),
           ),
         );
-        expect(promoOnly).toContain('Starting Dec 1, signs them up with your ok.');
+        expect(promoOnly).toContain('Signs them up with your ok.');
+        expect(promoOnly).not.toContain('Starting Dec 1, signs them up with your ok.');
         expect(promoOnly).not.toMatch(/\bcamps?\b/i);
         expect(body).not.toMatch(/signs your kid up|sign-ups done for you/i);
         expect(body).not.toMatch(/referr|refer a|gift a year|gift-a-year/i);
@@ -341,5 +342,42 @@ describe('promo off', () => {
     expect(card).not.toMatch(/\b(CAD|USD)\b/);
     expect(card).not.toContain('$14/mo');
     expect(card).not.toMatch(/<(s|del|strike)[\s>]|promo-tier-regular|line-through/i);
+  });
+});
+
+describe('/fr/pricing and /zh/pricing', () => {
+  const english = [
+    'Starting Dec 1, signs them up with your ok.',
+    'and we\u2019ll refund you and end the membership.',
+    "and we'll refund you and end the membership.",
+    'Hale is the AI agent for family life.',
+  ];
+
+  it('contains none of the English FAQ sentences', () => {
+    for (const locale of ['fr', 'zh'] as const) {
+      const html = renderToStaticMarkup(
+        createElement(RedesignPricing, {
+          ...door,
+          locale,
+          promo: buildHolidayPromo('holiday', 'CAD'),
+        }),
+      );
+      const visible = text(html);
+      for (const sentence of english) {
+        expect(visible, locale).not.toContain(sentence);
+      }
+      expect(visible, locale).not.toMatch(/Dec 1|1er décembre|12\s*月\s*1\s*日/);
+      if (locale === 'fr') {
+        expect(visible).toContain('Les inscrit avec ton accord.');
+        expect(visible).toContain("et on te rembourse et on met fin à l'abonnement.");
+        expect(visible).toContain('agent IA pour la vie de famille.');
+        expect(visible).toContain('Aucune appli à télécharger.');
+      } else {
+        expect(visible).toContain('经你同意帮他们报名。');
+        expect(visible).toContain('，我们退款并结束会员。');
+        expect(visible).toContain('Hale 是家庭生活的 AI 智能体。');
+        expect(visible).toContain('不用下载应用。');
+      }
+    }
   });
 });

@@ -1,6 +1,7 @@
 import logo from '~/assets/hale-logo.jpeg';
 import { FaqItem } from '~/components/redesign/faq-item';
 import { TextDoor } from '~/components/redesign/text-door';
+import { tx } from '~/components/redesign/tx';
 import type { Locale } from '~/i18n/routing';
 import {
   type BlackFridayOffer,
@@ -16,6 +17,7 @@ import {
   promoChips,
   promoFinePrint,
   promoJoinBy,
+  promoRefundAnswer,
   promoKicker,
   promoPriceLabel,
   promoSaleLabel,
@@ -27,7 +29,7 @@ import {
   whatHaleDoesHeading,
   whenYouRenewHeading,
 } from '~/lib/promo/promo-copy';
-import { ONE_LINER, PLUS_SIGNUP_LINE, REFUND_EMAIL } from '~/lib/site/narrative';
+import { ONE_LINER, REFUND_EMAIL } from '~/lib/site/narrative';
 import { BlackFridaySticky } from './black-friday-sticky';
 import { FoundingCheckoutLink } from './founding-checkout-link';
 import { PromoStickyReveal } from './promo-sticky';
@@ -43,7 +45,7 @@ import { PromoStickyReveal } from './promo-sticky';
  *  - plain "$" in both countries and no CAD / USD beside any price: the
  *    numbers themselves change with the visitor's country;
  *  - yearly only, no monthly option and no trial wording;
- *  - signup stays "Starting Dec 1, signs them up with your ok"; no camp-finding,
+ *  - signup on pricing is "Signs them up with your ok"; no camp-finding,
  *    no child names, no referral or gift offer.
  *
  * Look: both phases share one treatment, the Notes-app page (IG style D).
@@ -426,10 +428,13 @@ export function foundingAfterLine(promo: HolidayPromo): string {
 export function PromoFaqItems({
   promo,
   oneDay = false,
+  locale = 'en',
 }: {
   promo: HolidayPromo;
   oneDay?: boolean;
+  locale?: Locale;
 }) {
+  const refund = promoRefundAnswer(locale);
   return (
     <>
       {oneDay ? null : (
@@ -438,10 +443,13 @@ export function PromoFaqItems({
         </FaqItem>
       )}
       <FaqItem id="can-i-get-a-refund" question="Can I get a refund?">
-        Yes, any time. Email {REFUND_EMAIL} and we’ll refund you and end the membership.
+        {refund.before}
+        {REFUND_EMAIL}
+        {refund.after}
       </FaqItem>
       <FaqItem id="what-does-hale-do" question="What does Hale do?">
-        {ONE_LINER} {PLUS_SIGNUP_LINE} No app to download.
+        {tx(locale, ONE_LINER)} {tx(locale, 'Signs them up with your ok.')}{' '}
+        {tx(locale, 'No app to download.')}
       </FaqItem>
       <FaqItem id="why-this-currency" question="Why do I see this currency?">
         Prices follow where you are: Canadian dollars in Canada, US dollars in the US. Checkout

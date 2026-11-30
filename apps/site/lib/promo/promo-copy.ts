@@ -69,6 +69,26 @@ export function holidayCardLede(locale: Locale): string {
 }
 
 /** The When you renew card. Same line the Cyber Monday fine print already uses. */
+/** The refund FAQ answer, split so the address stays one string. */
+export function promoRefundAnswer(locale: Locale): { before: string; after: string } {
+  if (locale === 'fr') {
+    return {
+      before: "Oui, n'importe quand. Écris à ",
+      after: " et on te rembourse et on met fin à l'abonnement.",
+    };
+  }
+  if (locale === 'zh') {
+    return {
+      before: '可以，随时都行。写到 ',
+      after: '，我们退款并结束会员。',
+    };
+  }
+  return {
+    before: 'Yes, any time. Email ',
+    after: ' and we\u2019ll refund you and end the membership.',
+  };
+}
+
 export function billedOnceAYear(locale: Locale): string {
   if (locale === 'fr') return 'Facturé une fois par année.';
   if (locale === 'zh') return '每年结算一次。';

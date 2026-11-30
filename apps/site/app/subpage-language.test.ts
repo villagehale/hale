@@ -224,7 +224,7 @@ describe('/pricing — the tier cards have anatomy', () => {
       features: [
         'Knows your family',
         'Keeps them, season to season',
-        'Signs them up Dec 1.',
+        'Signs them up with your ok.',
       ],
     },
     {
