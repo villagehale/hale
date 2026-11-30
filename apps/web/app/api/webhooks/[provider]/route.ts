@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse, after } from 'next/server';
 import { deliverUnboundCheckoutPurchase, reportBillingPurchase } from '~/lib/billing/conversions';
 import { recordBillingNoticeIntent } from '~/lib/billing/notices/record';
+import { boundWhileEnding, withBoundFamily } from '~/lib/billing/pricing-checkout';
 import { HOT_QUEUE_EXPIRE_SECONDS } from '~/lib/cron/drain';
 import { kickDrain } from '~/lib/cron/kick-drain';
 import { db } from '~/lib/db';
@@ -57,6 +58,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
     } catch {
       return NextResponse.json({ error: 'invalid_json' }, { status: 400 });
     }
+    billingEvent = await withBoundFamily(db(), billingEvent);
     const applied = await applyStripeBillingEvent(billingEvent);
     if (applied.status === 'applied') {
       try {
@@ -78,6 +80,10 @@ export async function POST(req: NextRequest, context: RouteContext) {
     // After conversions on purpose: a retry of this event answers `duplicate` and would
     // never report the purchase again. A thrown write stays a 500 so Stripe redelivers.
     await recordBillingNoticeIntent(db(), billingEvent, applied);
+    // Nothing was claimed, so Stripe's next delivery applies it.
+    if (applied.status === 'unbound' && (await boundWhileEnding(db(), billingEvent))) {
+      return NextResponse.json({ status: 'retry', reason: 'purchase_bound' }, { status: 503 });
+    }
     const body: { status: string; opsAlert?: string } = { status: applied.status };
     if (applied.status === 'refund_ready') {
       body.opsAlert = applied.opsAlert;

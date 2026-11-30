@@ -15,7 +15,8 @@ export const dynamic = 'force-dynamic';
 /**
  * Verifies the code for this session. The bound number is the one stored with
  * the code. A later invoice can find the family only if the subscription
- * metadata patch lands; a failed patch leaves the bind in place.
+ * metadata patch lands; a failed patch leaves the bind in place, and a later change
+ * or end of the subscription finds the family without it (withBoundFamily).
  */
 export async function POST(request: Request): Promise<Response> {
   const body = await readBody(request);

@@ -6,7 +6,7 @@ import {
   parseAttribution,
   serializeAttribution,
 } from '@hale/types';
-import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import { ensureAccount } from '~/lib/account-lock';
 import { familyAlreadySubscribed } from '~/lib/billing/already-subscribed';
 import { smsExternalAuthId } from '~/lib/billing/new-visitor-join';
@@ -30,6 +30,7 @@ import type { OtpSender } from '~/lib/channels/otp-sender';
 import { maskPhoneE164, normalizePhoneE164 } from '~/lib/channels/phone';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { decryptString, encryptString } from '~/lib/crypto/string-cipher';
+import { familyIdFromStripeEvent } from '~/lib/webhooks/stripe-billing';
 
 /**
  * Paid /pricing checkout, before a family exists.
@@ -302,6 +303,56 @@ export async function pricingPurchaseFor(
     if (row) return { id: row.id, bound: row.boundAt !== null, boundFamilyId: row.boundFamilyId };
   }
   return null;
+}
+
+/**
+ * The event as if Stripe had named the family, when it is a change or the end of a
+ * subscription whose /pricing purchase a code bound to a family. The one call that writes
+ * the family into the subscription can fail, and it comes after the bind.
+ * No other event: a checkout.session.completed or a customer.subscription.created named
+ * here would grant the tier a second time. Not a family on Free: an event delivered late,
+ * after the end, would give the plan back. Not an `updated` older than the bind: what it
+ * says is what was bound, and the plan may have moved since.
+ */
+export async function withBoundFamily(database: Database, event: unknown): Promise<unknown> {
+  if (!isRecord(event) || !isRecord(event.data) || !isRecord(event.data.object)) return event;
+  const changed = event.type === 'customer.subscription.updated';
+  if (!changed && event.type !== 'customer.subscription.deleted') return event;
+  const { object } = event.data;
+  const subscriptionId = readString(object.id);
+  if (!subscriptionId || familyIdFromStripeEvent(event)) return event;
+  const { families, pricingCheckoutPayments: purchase } = schema;
+  const [bound] = await database
+    .select({ familyId: families.id, boundAt: purchase.boundAt })
+    .from(families)
+    .innerJoin(
+      purchase,
+      and(
+        eq(purchase.boundFamilyId, families.id),
+        eq(purchase.stripeSubscriptionId, families.stripeSubscriptionId),
+      ),
+    )
+    .where(and(eq(families.stripeSubscriptionId, subscriptionId), ne(families.planTier, 'free')))
+    .limit(1);
+  if (!bound?.boundAt) return event;
+  // Stripe's clock is in whole seconds.
+  const boundSecond = Math.floor(bound.boundAt.getTime() / 1000);
+  if (changed && typeof event.created === 'number' && event.created < boundSecond) return event;
+  const metadata = {
+    ...(isRecord(object.metadata) ? object.metadata : {}),
+    familyId: bound.familyId,
+  };
+  return { ...event, data: { ...event.data, object: { ...object, metadata } } };
+}
+
+/**
+ * The end of a subscription whose purchase a code was binding while the event was read: the
+ * family is there now. Only an end, which is true whenever Stripe sends it again. A change
+ * sent again later could undo a newer one.
+ */
+export async function boundWhileEnding(database: Database, event: unknown): Promise<boolean> {
+  if (!isRecord(event) || event.type !== 'customer.subscription.deleted') return false;
+  return (await withBoundFamily(database, event)) !== event;
 }
 
 async function ensurePayment(
@@ -843,6 +894,9 @@ export async function verifyPricingCheckoutCode(
         .update(schema.pricingCheckoutPayments)
         .set({ boundFamilyId: onboarded.familyId })
         .where(eq(schema.pricingCheckoutPayments.id, fresh.id));
+      if (!onboarded.duplicate && fresh.stripeSubscriptionId) {
+        await storeStripeIds(tx, onboarded.familyId, fresh, now);
+      }
       return {
         status: onboarded.duplicate ? 'already_subscribed' : 'verified',
         familyId: onboarded.familyId,
@@ -883,6 +937,41 @@ export async function verifyPricingCheckoutCode(
   }
   const { bind: _bound, ...result } = outcome;
   return result;
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  if (!isRecord(err)) return false;
+  return err.code === '23505' || (isRecord(err.cause) && err.cause.code === '23505');
+}
+
+/**
+ * In the transaction of the bind, so that a family never holds a purchase without its ids,
+ * and after the code and the purchase, which is the order an erasure takes its rows in. The
+ * ids of a plan that has ended are replaced. Each id has its own savepoint: one that another
+ * family holds must undo neither the bind nor the other id.
+ */
+async function storeStripeIds(
+  tx: Database,
+  familyId: string,
+  { stripeSubscriptionId, stripeCustomerId }: PaymentRow,
+  now: Date,
+): Promise<void> {
+  for (const id of [
+    { stripeSubscriptionId },
+    ...(stripeCustomerId ? [{ stripeCustomerId }] : []),
+  ]) {
+    try {
+      await tx.transaction((savepoint) =>
+        savepoint
+          .update(schema.families)
+          .set({ ...id, updatedAt: now })
+          .where(eq(schema.families.id, familyId)),
+      );
+    } catch (err) {
+      if (!isUniqueViolation(err)) throw err;
+      logCheckout('pricing_checkout_stripe_ids_unrecorded', err);
+    }
+  }
 }
 
 /** Best-effort. A unique customer already on another family must not undo the bind. */

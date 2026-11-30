@@ -1643,6 +1643,14 @@ async function planIs(familyId: string, planTier: 'free' | 'plus') {
     .where(eq(schema.families.id, familyId));
 }
 
+/** What the guard reads is then the purchase, not the subscription id on the family row. */
+async function lacksStripeIds(familyId: string) {
+  await test.database
+    .update(schema.families)
+    .set({ stripeSubscriptionId: null })
+    .where(eq(schema.families.id, familyId));
+}
+
 async function planOf(familyId: string) {
   const [family] = await test.database
     .select({ planTier: schema.families.planTier })
@@ -1695,13 +1703,14 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, a direct /pricing purchase', () => {
     ['plus', 'same_plan'],
     ['family', 'other_plan'],
   ])(
-    'a second purchase (%s) is a duplicate before the first one’s Stripe ids are stored',
+    'a second purchase (%s) is a duplicate when the family row lacks the first one’s Stripe ids',
     async (tier, transition) => {
       const parent = await textingParent();
       const first = await direct.pay(`sub_first_${tier}`, parent.phone);
       const second = await direct.pay(`sub_second_${tier}`, parent.phone, tier);
 
       expect(await direct.confirm(first)).toMatchObject({ status: 'verified' });
+      await lacksStripeIds(parent.familyId);
       await test.database
         .update(schema.pricingCheckoutCodes)
         .set({ createdAt: new Date(Date.now() - 120_000) })
@@ -1891,6 +1900,7 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, a direct /pricing purchase', () => {
         .update(schema.pricingCheckoutCodes)
         .set({ createdAt: new Date(Date.now() - 120_000) })
         .where(eq(schema.pricingCheckoutCodes.stripeSessionId, first));
+      await lacksStripeIds(parent.familyId);
       await planIs(parent.familyId, planTier);
 
       const second = await direct.pay(`sub_direct_second_${planTier}`, parent.phone);
@@ -1907,6 +1917,7 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, a direct /pricing purchase', () => {
       .update(schema.pricingCheckoutCodes)
       .set({ createdAt: new Date(Date.now() - 120_000) })
       .where(eq(schema.pricingCheckoutCodes.stripeSessionId, first));
+    await lacksStripeIds(parent.familyId);
     await planUpdated(parent.familyId, 'free');
 
     const second = await direct.pay('sub_direct_after', parent.phone);
@@ -1950,6 +1961,7 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, a direct /pricing purchase', () => {
       .update(schema.pricingCheckoutCodes)
       .set({ createdAt: new Date(Date.now() - 120_000) })
       .where(eq(schema.pricingCheckoutCodes.stripeSessionId, first));
+    await lacksStripeIds(parent.familyId);
     await happens(parent.familyId);
 
     const second = await direct.pay('sub_direct_kept_2', parent.phone);

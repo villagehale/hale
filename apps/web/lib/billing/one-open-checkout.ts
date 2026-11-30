@@ -661,9 +661,9 @@ async function unconfirmedPurchase(tx: Database, familyId: string): Promise<bool
 }
 
 /**
- * The family row can still lack the first purchase's subscription id: the bind writes it
- * after its commit, best-effort. A purchase from before the family's plan last ended pays
- * for nothing now.
+ * The family row can still lack the first purchase's subscription id: a purchase can name
+ * none, or one another family holds. A purchase from before the family's plan last ended
+ * pays for nothing now.
  */
 async function anotherPurchaseBound(tx: Database, familyId: string): Promise<boolean> {
   const { auditLog, pricingCheckoutPayments: purchase } = schema;

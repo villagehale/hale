@@ -369,8 +369,8 @@ async function readFamily(database: Database, familyId: string): Promise<FamilyR
           )})
           and a.after->>'stripeCustomerId' is not null
       ), '[]')`,
-      // A direct checkout bound to this family. Its ids can be nowhere else: the bind's
-      // write of them to the family row and to Stripe's metadata are both best-effort.
+      // A direct checkout bound to this family. Its ids can be nowhere else: the family row
+      // holds one subscription, and the bind's write to Stripe's metadata is best-effort.
       purchases: sql<string>`coalesce((
         select json_agg(json_build_object(
           'customerId', p.stripe_customer_id, 'subscriptionId', p.stripe_subscription_id
