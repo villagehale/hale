@@ -27,6 +27,7 @@ export function createReplyTransport(deps: {
     mention?: string;
     sendKey?: string;
     plainResendOnlyIfRefused?: boolean;
+    keyMayBeTaken?: boolean;
   }) => Promise<{ providerMessageId: string }>;
   /**
    * VIL-475 — pick one seated handle for this group reply, or undefined.
@@ -43,6 +44,7 @@ export function createReplyTransport(deps: {
       mention?: string;
       sendKey?: string;
       plainResendOnlyIfRefused?: boolean;
+      keyMayBeTaken?: boolean;
     }) =>
       sendLinqChatMessage({
         chatId: input.chatId,
@@ -51,9 +53,16 @@ export function createReplyTransport(deps: {
         ...(input.mention ? { mention: input.mention } : {}),
         ...(input.sendKey ? { sendKey: input.sendKey } : {}),
         ...(input.plainResendOnlyIfRefused ? { plainResendOnlyIfRefused: true } : {}),
+        ...(input.keyMayBeTaken ? { keyMayBeTaken: true } : {}),
       }));
   return {
-    async send({ route, body, sendKey, plainResendOnlyIfRefused }): Promise<ReplySent> {
+    async send({
+      route,
+      body,
+      sendKey,
+      plainResendOnlyIfRefused,
+      keyMayBeTaken,
+    }): Promise<ReplySent> {
       switch (route.channel) {
         case 'sms': {
           const sent = await sendResolvingNewChat(deps.phone, {
@@ -79,6 +88,7 @@ export function createReplyTransport(deps: {
             ...(mention ? { mention } : {}),
             ...(sendKey ? { sendKey } : {}),
             ...(plainResendOnlyIfRefused ? { plainResendOnlyIfRefused } : {}),
+            ...(keyMayBeTaken ? { keyMayBeTaken } : {}),
           });
           return { providerMessageId: sent.providerMessageId, channel: 'imessage' };
         }

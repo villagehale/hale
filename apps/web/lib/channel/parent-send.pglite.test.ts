@@ -450,6 +450,7 @@ describe('a threaded reply', () => {
 
   it('with the flag on, a 409 is not sent again under a new key', async () => {
     vi.stubEnv('PARENT_SEND_RECEIPT_ENABLED', 'true');
+    vi.stubEnv('ONE_LINQ_KEY_PER_MESSAGE_ENABLED', 'false');
     const keys: string[] = [];
     const fetchImpl: typeof fetch = async (_input, init) => {
       keys.push(idempotencyOf(init));

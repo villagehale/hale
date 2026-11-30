@@ -2199,6 +2199,7 @@ describe('a texted connect link belongs to the family it was minted for', () => 
         'ends it whatever the last answer of several was (receipts %s)',
         async (receipts, statuses, calls) => {
           vi.stubEnv('PARENT_SEND_RECEIPT_ENABLED', receipts === 'on' ? 'true' : '');
+          vi.stubEnv('ONE_LINQ_KEY_PER_MESSAGE_ENABLED', '');
           const { parent } = await heldConsent();
           const own = `threaded ${receipts}`;
           await inChat(parent, own);

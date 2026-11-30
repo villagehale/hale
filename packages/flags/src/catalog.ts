@@ -248,6 +248,10 @@ export const FLAGS = [
   // that says sent only after Linq accepts. Env-only: a failure has no family for
   // PostHog, and a synced 100% flag would light this with no env value.
   exact('parent-send-receipt', 'PARENT_SEND_RECEIPT_ENABLED', { envOnly: true }),
+  // VIL-749. One Linq key per message, whatever form it goes in, on the paths named in
+  // `oneLinqKeyPerMessage`. Does nothing unless parent-send-receipt is on. Env-only: a
+  // failed send has no family for PostHog, and a synced 100% flag would light it.
+  exact('one-linq-key-per-message', 'ONE_LINQ_KEY_PER_MESSAGE_ENABLED', { envOnly: true }),
   // VIL-742. The RSVP page names no reply keyword. Exact `true`.
   exact('rsvp-guest-plain-stop', 'RSVP_GUEST_PLAIN_STOP_ENABLED'),
   // VIL-744. The group lines, the coach's answer to doubt and two app pages name no reply

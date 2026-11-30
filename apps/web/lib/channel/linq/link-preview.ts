@@ -82,6 +82,8 @@ export async function sendLinkOnce(input: {
    * Linq may remember the refused one.
    */
   sendKey?: string;
+  /** Linq may hold `sendKey` from an earlier try at this link, so the text keeps it too. */
+  keyMayBeTaken?: boolean;
   /**
    * Read again before the preview and before the text that follows a preview that did not
    * land. False sends nothing and returns `code: 'gated'`. Callers that omit it send as before.
@@ -106,7 +108,8 @@ export async function sendLinkOnce(input: {
     return { status: 'preview', providerMessageId: preview.providerMessageId };
   }
   const why = preview.reason;
-  const previewRefused = preview.reason === 'refused' && preview.certain === true;
+  const previewRefused =
+    preview.reason === 'refused' && preview.certain === true && !input.keyMayBeTaken;
   const previewUnclear =
     preview.reason === 'unreachable' || (preview.reason === 'refused' && !previewRefused);
   // The preview did not land. A stop that arrived while it was in flight stops the text too,
@@ -126,6 +129,7 @@ export async function sendLinkOnce(input: {
       to: input.to,
       body: input.url,
       ...(textKey ? { sendKey: textKey } : {}),
+      ...(textKey && previewUnclear ? { keyMayBeTaken: true } : {}),
     });
   } catch (err) {
     const code = readSendRefusal(err)?.code ?? 'unknown';

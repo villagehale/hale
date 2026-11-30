@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import { pageDroppedNotices } from '~/lib/billing/notices/owed-page';
 import { FRESH_CONNECTOR_LINK_TEMPLATE_KEY } from '~/lib/channel/connect/fresh-link';
+import {
+  PARENT_NAME_ASK_TEMPLATE_KEY,
+  PARENT_NAME_CONFIRM_TEMPLATE_KEY,
+} from '~/lib/channel/identity/asked';
 import { GROUP_CONNECT_ASK_TEMPLATE_KEYS } from '~/lib/channel/linq/group-coparent';
 import { GROUP_NOTICE_TEMPLATE_KEYS } from '~/lib/channel/linq/household-calendar';
 import { settleStrandedParentSends } from '~/lib/channel/parent-send';
@@ -37,7 +41,11 @@ export const GET = cronRoute('failure-page', async () => {
     now: new Date(),
     pager: failurePageOpsPager(db),
     groupTemplateKeys: [...GROUP_CONNECT_ASK_TEMPLATE_KEYS, ...GROUP_NOTICE_TEMPLATE_KEYS],
-    parentTemplateKeys: [FRESH_CONNECTOR_LINK_TEMPLATE_KEY],
+    parentTemplateKeys: [
+      FRESH_CONNECTOR_LINK_TEMPLATE_KEY,
+      PARENT_NAME_ASK_TEMPLATE_KEY,
+      PARENT_NAME_CONFIRM_TEMPLATE_KEY,
+    ],
   });
   let droppedNotices: number | 'failed';
   try {

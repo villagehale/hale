@@ -1382,6 +1382,8 @@ describe('the call-name line after a find', () => {
 
   it('asks once after a registration find, confirms a Google name, and does not ask again', async () => {
     vi.stubEnv('F14_ENABLED', 'true');
+    // Its fake database is main's path. The keyed one is identity/name-ask-one-key.pglite.test.ts.
+    vi.stubEnv('ONE_LINQ_KEY_PER_MESSAGE_ENABLED', 'false');
     const open = harness({
       windows: [win()],
       parentCallName: { needsName: true, alreadyAsked: false, googleGivenName: null },
