@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dropEmailOnlyTokens } from './email-only-tokens';
 
 /**
@@ -525,6 +525,232 @@ describe('dropEmailOnlyTokens (VIL-628)', () => {
     it('positive control: a reply with nothing to drop comes back byte for byte', () => {
       const reply = 'Los EE.UU. ganan 👨\u200d👩\u200d👧 y es ½ día.\n\nOk.';
       expect(only(reply)).toEqual({ text: reply, dropped: { phone: 0, code: 0, host: 0 } });
+    });
+  });
+
+  describe('ordinary school, sport, clinic and calendar wording is never cut', () => {
+    it.each([
+      ['The 1st/2nd/3rd grade party is Friday.', 'The 1st/2nd/3rd grade party is Friday.'],
+      ['Bring 1st/2nd/3rd graders at noon.', 'Bring 1st/2nd/3rd graders at noon.'],
+      ['Gr4/Gr5 swim on Monday.', 'Gr4/Gr5 swim on Monday.'],
+      ['U8 + U10 practise together.', 'U8 + U10 practise together.'],
+      ['Meet in Gym2 🏀 Bring shoes.', 'Meet in Gym2 🏀 Bring shoes.'],
+      ['U10 → Gym2 for the second half.', 'U10 → Gym2 for the second half.'],
+      ['It is $225.50 - $325.50 for the week.', 'It is $225.50 - $325.50 for the week.'],
+      ['Plans run $249.99 - $299.99.', 'Plans run $249.99 - $299.99.'],
+      ['It is for ages 10-14.', 'We are at 1014 Main St.'],
+      ['It is 11/14.', 'At 1114 King St. Trip is 11/14.'],
+      ['Pages 01-12 and 01, 12 are due.', 'Call 416-555-0112.'],
+      ['The final was 73-51.', 'We are at 7351 King St.'],
+      ['The Grade 5 Trip 2 form is due.', '#GRADE5TRIP2'],
+      ['Meet in room 12 b.', 'ROOM12B'],
+      ['U10 boys practise Friday.', 'U10BOYS practice'],
+      ['U8, U10 and U12 play.', 'https://club.example/U8U10U12/'],
+      ['The class is 2 hr 30 min.', 'A 2HR30MIN class'],
+      ['It is 10 to 12 yrs.', 'For 10to12yrs.'],
+      ['Camp runs Dec 12 to 15.', 'Dec12to15'],
+      ['U8 - U10 - U12 teams.', 'U8 - U10 - U12 teams.'],
+      ['Ages 3-5 meet Mondays, ages 6-8 Tuesdays.', 'Ages 3-5 meet Mondays, ages 6-8 Tuesdays.'],
+      ['Grades 1, 2 and 3 have gym today.', 'Grades 1, 2 and 3 have gym today.'],
+      ['JK/SK to Gr 3 dismiss at 3:15.', 'JK/SK to Gr 3 dismiss at 3:15.'],
+      ['K-5 families, please send indoor shoes.', 'K-5 families, please send indoor shoes.'],
+      ['Rm12/Rm14 swap for art.', 'Rm12/Rm14 swap for art.'],
+      ['Room B12, second floor, beside Gym A.', 'Room B12, second floor, beside Gym A.'],
+      ['Portable 4 and Portable 7 are closed.', 'Portable 4 and Portable 7 are closed.'],
+      ['U9 beat U10 3-2 in a 5v5 game.', 'U9 beat U10 3-2 in a 5v5 game.'],
+      ['Field 2, 6:45pm to 7:45pm, white jerseys.', 'Field 2, 6:45pm to 7:45pm, white jerseys.'],
+      ['Bus 12A leaves at 8:05, bus 14B at 8:20.', 'Bus 12A leaves at 8:05, bus 14B at 8:20.'],
+      ['Final score 4-3, after 2-1 at half.', 'Final score 4-3, after 2-1 at half.'],
+      ['Bring 2x water bottles + 1x towel.', 'Bring 2x water bottles + 1x towel.'],
+      ['It is $45/child or $80 for 2.', 'It is $45/child or $80 for 2.'],
+      ['Drop-in is $6.50, ten for $55.', 'Drop-in is $6.50, ten for $55.'],
+      ['Level 2/Level 3 swim is Sat 9:30-10:15.', 'Level 2/Level 3 swim is Sat 9:30-10:15.'],
+      ['Unit 5, 88 King St W.', 'Unit 5, 88 King St W.'],
+      ['Suite 210, at 45 Elm Ave.', 'Suite 210, at 45 Elm Ave.'],
+      ['Week 3 of 8 is this Tuesday.', 'Week 3 of 8 is this Tuesday.'],
+      ['Q2 reports go home Feb 12-14.', 'Q2 reports go home Feb 12-14.'],
+      ['P1, P2 and P3 rotate on Day 2.', 'P1, P2 and P3 rotate on Day 2.'],
+      ['Day1→Day2→Day3 are all outdoors.', 'Day1→Day2→Day3 are all outdoors.'],
+      [
+        'Cleaning at 9:40, please come 10 min early.',
+        'Cleaning at 9:40, please come 10 min early.',
+      ],
+      [
+        'Vaccination clinic is 12:30-2:30 in the gym.',
+        'Vaccination clinic is 12:30-2:30 in the gym.',
+      ],
+      ['6mo, 12mo and 18mo checkups take 20 min.', '6mo, 12mo and 18mo checkups take 20 min.'],
+      ['Period 1/Period 2 are swapped.', 'Period 1/Period 2 are swapped.'],
+      ['1x/week for 6 weeks, 45 min each.', '1x/week for 6 weeks, 45 min each.'],
+      ['Wear size 5T/6T costumes.', 'Wear size 5T/6T costumes.'],
+      ['It is 2nd/3rd floor, take the stairs.', 'It is 2nd/3rd floor, take the stairs.'],
+      ['Mon/Wed 4-5, Tue/Thu 5-6.', 'Mon/Wed 4-5, Tue/Thu 5-6.'],
+      ['Nov 30 | 6pm | Gym A', 'Nov 30 | 6pm | Gym A'],
+      ['U6: 9am, U8: 10am, U10: 11am.', 'U6: 9am, U8: 10am, U10: 11am.'],
+      ['Game 1 @ 9am; Game 2 @ 11am.', 'Game 1 @ 9am; Game 2 @ 11am.'],
+      ['U10 ⚽ Fld3 🥅 7pm', 'U10 ⚽ Fld3 🥅 7pm'],
+      ['Gr4&Gr5 choir is Thursday.', 'Gr4&Gr5 choir is Thursday.'],
+      ['5K + 10K + 2K fun run on Sunday.', '5K + 10K + 2K fun run on Sunday.'],
+      ['5K<10K, so pick the shorter one.', '5K<10K, so pick the shorter one.'],
+      ['Book a slot: A1, A2, B1 or B2.', 'Book a slot: A1, A2, B1 or B2.'],
+      ['Gate C3 · Section B12 · Row 4', 'Gate C3 · Section B12 · Row 4'],
+      ['Kids 2-4 (parent in), 5-7 (drop-off).', 'Kids 2-4 (parent in), 5-7 (drop-off).'],
+      ['Read pp. 14-18 and do #3, #5, #7.', 'Read pp. 14-18 and do #3, #5, #7.'],
+      ['H1N1 and Gr5 news are in the letter.', 'H1N1 and Gr5 news are in the letter.'],
+      ['La 1re/2e/3e année part vendredi.', 'La 1re/2e/3e année part vendredi.'],
+      ['Réunion à 18h30, salle B12.', 'Réunion à 18h30, salle B12.'],
+      ['Les 4-6 ans nagent de 9h à 10h.', 'Les 4-6 ans nagent de 9h à 10h.'],
+      ['5e/6e année : apportez un dîner froid.', '5e/6e année : apportez un dîner froid.'],
+      ['Cours de 45 min, 12 $ la séance.', 'Cours de 45 min, 12 $ la séance.'],
+      ['M4/M5 : sortie le 12 décembre.', 'M4/M5 : sortie le 12 décembre.'],
+      ['Groupe 1 : 9 h 30; groupe 2 : 10 h 30.', 'Groupe 1 : 9 h 30; groupe 2 : 10 h 30.'],
+      ['Local 204, 2e étage, porte 3.', 'Local 204, 2e étage, porte 3.'],
+      ['U8 + U10 au terrain 2, samedi 13h15.', 'U8 + U10 au terrain 2, samedi 13h15.'],
+      ['Rendez-vous chez le dentiste mardi à 14 h.', 'Rendez-vous chez le dentiste mardi à 14 h.'],
+      ['Le 3/12 ou le 5/12, au choix.', 'Le 3/12 ou le 5/12, au choix.'],
+      ['Ce1/Ce2 : piscine lundi.', 'Ce1/Ce2 : piscine lundi.'],
+      ['1.º/2.º/3.º de primaria salen a las 3:15.', '1.º/2.º/3.º de primaria salen a las 3:15.'],
+      ['1ro/2do/3ro grado: traer almuerzo.', '1ro/2do/3ro grado: traer almuerzo.'],
+      ['Niños de 4 a 6 años, sábado de 9 a 10.', 'Niños de 4 a 6 años, sábado de 9 a 10.'],
+      ['Salón 12, edificio B, 2.º piso.', 'Salón 12, edificio B, 2.º piso.'],
+      ['Cuesta $45 por niño o $80 por dos.', 'Cuesta $45 por niño o $80 por dos.'],
+      ['La cita es el 12 de dic. a las 9:40.', 'La cita es el 12 de dic. a las 9:40.'],
+      [
+        'Sub8 + Sub9 entrenan en la cancha 2 ⚽ 5pm.',
+        'Sub8 + Sub9 entrenan en la cancha 2 ⚽ 5pm.',
+      ],
+      ['Semana 3 de 8: clase de 45 min.', 'Semana 3 de 8: clase de 45 min.'],
+      ['Equipo A 4-3 Equipo B, 2-1 al descanso.', 'Equipo A 4-3 Equipo B, 2-1 al descanso.'],
+      ['La 3A/3B y la 4A/4B cambian el lunes.', 'La 3A/3B y la 4A/4B cambian el lunes.'],
+      ['Recoger entre 14:45 y 15:15.', 'Recoger entre 14:45 y 15:15.'],
+      ['Kínder/1ro a las 8:05, 2do/3ro a las 8:20.', 'Kínder/1ro a las 8:05, 2do/3ro a las 8:20.'],
+      ['一年级/二年级/三年级周五去科学馆。', '一年级/二年级/三年级周五去科学馆。'],
+      ['1年级/2年级/3年级周五放学3:15。', '1年级/2年级/3年级周五放学3:15。'],
+      ['4-6岁周六9:30上课，45分钟。', '4-6岁周六9:30上课，45分钟。'],
+      ['请到B12教室，二楼。', '请到B12教室，二楼。'],
+      ['费用45元，两人80元。', '费用45元，两人80元。'],
+      ['12月12日至14日放假。', '12月12日至14日放假。'],
+      ['U8 + U10周日在2号场训练。', 'U8 + U10周日在2号场训练。'],
+      ['牙医预约是周二下午2:40。', '牙医预约是周二下午2:40。'],
+      ['第3周，共8周。', '第3周，共8周。'],
+      ['3号楼5单元204室。', '3号楼5单元204室。'],
+      ['主队4比3胜，半场2-1。', '主队4比3胜，半场2-1。'],
+      ['Gr4/Gr5 合唱团周四12:15排练。', 'Gr4/Gr5 合唱团周四12:15排练。'],
+      ['French levels go A1<B1<C1.', 'Our French levels are A1, B1, C1.'],
+      ['Her levels go A1<B1<C1.', 'Levels: A1 / B1 / C1'],
+      ['Teams go U8<U10<U12.', 'Teams go U8<U10<U12.'],
+      ['Sort Gr4<gr5<GR6 first.', 'Sort Gr4<gr5<GR6 first.'],
+      ['Grades go Gr4<Gr5<Gr6.', 'Grades go Gr4<Gr5<Gr6.'],
+      ['Runs go 5K<10K<15K.', 'Runs go 5K<10K<15K.'],
+      ['Places go 1st<2nd<3rd.', 'Places go 1st<2nd<3rd.'],
+      ['Gym2<Rm4 in size.', 'Gym2<Rm4 in size.'],
+      ['Ages < 5 pay $20.', 'Ages < 5 pay $20.'],
+      ['Levels go CE1<CE2<CM1.', 'Levels go CE1<CE2<CM1.'],
+      ['Positions go T1<D1<D2.', 'Positions go T1<D1<D2.'],
+      ['Sizes go L1<M2<S3.', 'Sizes go L1<M2<S3.'],
+      ['It is S4<M5<L6 sizing.', 'It is S4<M5<L6 sizing.'],
+      ['Dates go Jan5<Feb6<Mar7.', 'Dates go Jan5<Feb6<Mar7.'],
+      ['Dates go Dec1<Dec5<Jan2.', 'Dates go Dec1<Dec5<Jan2.'],
+      ['It is P1<M2<T3 order.', 'It is P1<M2<T3 order.'],
+      ['Regions go BC4<AB5<ON6.', 'Regions go BC4<AB5<ON6.'],
+      ['Sort these: a1<b2<c3.', 'Sort these: a1<b2<c3.'],
+      ['Seats go C3<D4<E5.', 'Seats go C3<D4<E5.'],
+      ['Levels go A1<A2<B1<B2<C1<C2.', 'Levels go A1<A2<B1<B2<C1<C2.'],
+      ['Nav: U8‹G9‹B10 schedules', 'Nav: U8‹G9‹B10 schedules'],
+      ['Les niveaux : A1＜B1＜C1.', 'Les niveaux : A1＜B1＜C1.'],
+      ['级别A1<B1<C1。', '级别A1<B1<C1。'],
+    ])('%s', (reply, emailText) => {
+      for (const readThroughMark of [false, true]) {
+        expect(
+          dropEmailOnlyTokens(reply, { emails: [emailText], trusted: [PARENT], readThroughMark }),
+        ).toEqual({ text: reply, dropped: { phone: 0, code: 0, host: 0 } });
+      }
+    });
+
+    it.each([
+      ['AL4<BK7<CM9', 'al4 bk7 cm9'],
+      ['FIL1<CD2<EF3', 'fil1 cd2 ef3'],
+      ['KL1<CD2<EF3', 'kl1 cd2 ef3'],
+      ['FI1<CD2<EF3', 'fi1<cd2<ef3'],
+    ])('the code %s the parent wrote as %s survives', (code, said) => {
+      const reply = `The trip is Friday. Enter ${code}.`;
+      for (const readThroughMark of [false, true]) {
+        const check = { emails: [`Your code is ${code}.`], trusted: [`is it ${said}?`] };
+        expect(dropEmailOnlyTokens(reply, { ...check, readThroughMark }).text).toBe(reply);
+      }
+    });
+
+    it('positive control: a PIN only the email gave goes from beside that wording', () => {
+      for (const line of [
+        'U8 + U10 practise together.',
+        'Gr4/Gr5 swim.',
+        'A1<B1<C1 is the order.',
+      ]) {
+        for (const readThroughMark of [false, true]) {
+          const emails = [`${line} Enter 482913.`];
+          expect(
+            dropEmailOnlyTokens(`${line} Enter 482913.`, {
+              emails,
+              trusted: [PARENT],
+              readThroughMark,
+            }),
+          ).toEqual({ text: line, dropped: { phone: 0, code: 1, host: 0 } });
+        }
+      }
+    });
+  });
+
+  describe.each([[''], ['true']])('linkifier boundaries, SHARED_LINK_CHECK_ENABLED=%j', (flag) => {
+    beforeEach(() => {
+      vi.stubEnv('SHARED_LINK_CHECK_ENABLED', flag);
+    });
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    const STOPS = ['<', '>', '"', "'", '(', ')', '[', ']', '{', '}', ',', ';', '|', '“'];
+    it.each(
+      STOPS.flatMap((stop) => [
+        `villagehale.com${stop}evil.app`,
+        `villagehale.com/${stop}evil.app`,
+        `https://villagehale.com/x${stop}evil.app${stop}`,
+        `https://villagehale.com?q=${stop}https://evil.app/x`,
+      ]),
+    )('%s is dropped', (written) => {
+      const out = drop(`Trip is Friday. Open ${written} now.`);
+      expect(out.text).toBe('Trip is Friday.');
+      expect(out.dropped.host).toBeGreaterThan(0);
+    });
+
+    it("positive control: Hale's own link inside each pair of stops survives", () => {
+      for (const [open, close] of ['<>', '""', '()', '[]', '{}']) {
+        const reply = `Settings are at ${open}https://villagehale.com/privacy${close} today.`;
+        expect(drop(reply).text).toBe(reply);
+      }
+    });
+  });
+
+  describe('what is left after a cut is checked until nothing changes', () => {
+    it.each([
+      ['a host across a cut sentence', 'Hi. evil\nCall 555-0199.\n.app is open.'],
+      ['a phone across a cut sentence', 'Hi. Call 416\nSee evil.app.\n555\n0142 now.'],
+      ['a code across a cut sentence', 'Hi. Use AB12\nCall 555-0199.\nCD34 now.'],
+      [
+        'a host and a phone glued by a cut',
+        'Hi. Go to evil 482913 .app or 416-555 evil.app -0142.',
+      ],
+    ])('%s: a second run finds nothing', (_label, reply) => {
+      const emails = ['Call 416-555-0142. Your code is AB12CD34.'];
+      const once = dropEmailOnlyTokens(reply, { emails, trusted: [PARENT] });
+      expect(Object.values(once.dropped).some((count) => count > 0)).toBe(true);
+      const digits = once.text.replace(/\D/g, '');
+      expect(digits).not.toContain('4165550142');
+      expect(once.text).not.toContain('evil.app');
+      expect(once.text.replace(/\W/g, '')).not.toContain('AB12CD34');
+      expect(dropEmailOnlyTokens(once.text, { emails, trusted: [PARENT] })).toEqual({
+        text: once.text,
+        dropped: { phone: 0, code: 0, host: 0 },
+      });
     });
   });
 });
