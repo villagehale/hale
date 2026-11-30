@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { cookieValue } from './ads-context';
 import { stripeHostedCheckoutUrl } from './direct-checkout';
 
@@ -5,9 +6,10 @@ import { stripeHostedCheckoutUrl } from './direct-checkout';
  * ONE_OPEN_CHECKOUT_ENABLED on this site. A /pricing buyer has no account, so the browser
  * is the buyer until the code after payment names a family: it holds the session it opened
  * in a cookie, and the next tap gets that session back, or has it expired in Stripe before
- * a new one is made. Two tabs tapped before either answer arrives still open two sessions;
- * the confirmation after payment is what catches the second one (apps/web,
- * lib/billing/one-open-checkout.ts).
+ * a new one is made. A session id is public (Meta receives it), so the cookie is signed
+ * and only the browser it was set on can name that session here. Two tabs tapped before
+ * either answer arrives still open two sessions; the confirmation after payment is what
+ * catches the second one (apps/web, lib/billing/one-open-checkout.ts).
  */
 export function oneOpenCheckoutEnabled(
   env: Record<string, string | undefined> = process.env,
@@ -20,7 +22,6 @@ const HELD_COOKIE = 'hale_checkout_open';
 const HELD_COOKIE_PATH = '/api/checkout';
 /** A Checkout Session lives 24 hours. */
 const HELD_COOKIE_SECONDS = 24 * 60 * 60;
-const SESSION_ID = /^cs_[A-Za-z0-9_]+$/;
 const SESSIONS = 'https://api.stripe.com/v1/checkout/sessions';
 
 /** The webhook's live set, and `incomplete`, whose first payment may yet go through. */
@@ -28,20 +29,35 @@ const PAID_OR_PENDING = new Set(['active', 'trialing', 'past_due', 'incomplete']
 
 export type HeldCheckout =
   | { status: 'none' }
-  /** Still payable, at the price this tap asks for. */
+  /** Still payable, at the price this tap asks for, and carrying nothing it would not send. */
   | { status: 'open'; url: string }
   | { status: 'paid'; sessionId: string }
   /** Stripe would not read or expire it, so it may still be payable. */
   | { status: 'unsettled' };
 
-export function heldCheckoutCookie(sessionId: string): string {
-  return `${HELD_COOKIE}=${sessionId}; Path=${HELD_COOKIE_PATH}; Max-Age=${HELD_COOKIE_SECONDS}; HttpOnly; Secure; SameSite=Lax`;
+/** The label keeps this from being a signature for any other use of the Stripe key. */
+function signature(sessionId: string, secret: string): Buffer {
+  return createHmac('sha256', secret).update(`${HELD_COOKIE}:${sessionId}`).digest();
+}
+
+export function heldCheckoutCookie(sessionId: string, secret: string): string {
+  const signed = `${sessionId}.${signature(sessionId, secret).toString('base64url')}`;
+  return `${HELD_COOKIE}=${signed}; Path=${HELD_COOKIE_PATH}; Max-Age=${HELD_COOKIE_SECONDS}; HttpOnly; Secure; SameSite=Lax`;
+}
+
+function heldSessionId(cookieHeader: string | null, secret: string): string | null {
+  const [sessionId, given] = cookieValue(cookieHeader, HELD_COOKIE)?.split('.') ?? [];
+  if (!sessionId || !given) return null;
+  const expected = signature(sessionId, secret);
+  const provided = Buffer.from(given, 'base64url');
+  if (expected.length !== provided.length || !timingSafeEqual(expected, provided)) return null;
+  return sessionId;
 }
 
 interface StripeSession {
   status?: unknown;
   url?: unknown;
-  metadata?: { source?: unknown } | null;
+  metadata?: Record<string, unknown> | null;
   line_items?: { data?: Array<{ price?: { id?: unknown } | null }> };
   subscription?: unknown;
 }
@@ -49,11 +65,12 @@ interface StripeSession {
 /** Settles the session this browser holds, so that at most one it knows of can be paid. */
 export async function settleHeldCheckout(
   cookieHeader: string | null,
-  priceId: string,
+  /** What this tap would create. */
+  form: URLSearchParams,
   secret: string,
 ): Promise<HeldCheckout> {
-  const sessionId = cookieValue(cookieHeader, HELD_COOKIE);
-  if (!sessionId || !SESSION_ID.test(sessionId)) return { status: 'none' };
+  const sessionId = heldSessionId(cookieHeader, secret);
+  if (!sessionId) return { status: 'none' };
   try {
     const headers = { authorization: `Bearer ${secret}` };
     const read = await fetch(`${SESSIONS}/${sessionId}?expand[]=line_items`, {
@@ -71,7 +88,11 @@ export async function settleHeldCheckout(
     }
     if (session.status !== 'open') return { status: 'none' };
     const url = stripeHostedCheckoutUrl(session.url);
-    if (url && session.line_items?.data?.[0]?.price?.id === priceId) return { status: 'open', url };
+    const samePrice = session.line_items?.data?.[0]?.price?.id === form.get('line_items[0][price]');
+    // A visitor who has refused measurement since sends none of its ids, and Stripe would
+    // hand the ones on this session to Meta and PostHog when it is paid.
+    const carriesMore = Object.keys(session.metadata).some((key) => !form.has(`metadata[${key}]`));
+    if (url && samePrice && !carriesMore) return { status: 'open', url };
     const expired = await fetch(`${SESSIONS}/${sessionId}/expire`, { method: 'POST', headers });
     return expired.ok ? { status: 'none' } : unsettled('expire', expired.status);
   } catch (err) {

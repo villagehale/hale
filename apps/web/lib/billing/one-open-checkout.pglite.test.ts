@@ -423,6 +423,47 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on', () => {
     expect(creates()).toBe(3);
   });
 
+  // A refusal clears the Meta cookies and the hale_attr cookie, which is where each of
+  // these comes from.
+  describe.each<
+    [string, Pick<CheckoutSessionParams, 'adsContext' | 'attribution'>, Record<string, string>]
+  >([
+    ['the Meta browser id', { adsContext: { fbp: 'fb.1.1.2' } }, { fbp: 'fb.1.1.2' }],
+    ['the Meta click id', { adsContext: { fbc: 'fb.1.1.click' } }, { fbc: 'fb.1.1.click' }],
+    ['an ad click', { attribution: { fbclid: 'click' } }, { fbclid: 'click' }],
+    ['a campaign', { attribution: { utm_source: 'poster' } }, { utm_source: 'poster' }],
+  ])('a session that carries %s', (_what, measured, carried) => {
+    it('is expired and replaced by one that carries none, once the parent refuses', async () => {
+      const parent = await signedInParent();
+      await checkout(parent, PLUS, ENV_ON, measured);
+      const [consented] = fake.payableCheckoutSessions(parent.familyId);
+      expect(consented?.metadata).toMatchObject(carried);
+
+      const refused = await checkout(parent, PLUS);
+
+      expect(consented?.status).toBe('expired');
+      const payable = fake.payableCheckoutSessions(parent.familyId);
+      expect(payable).toHaveLength(1);
+      expect(refused).toEqual({ status: 'created', url: payable[0]?.url });
+      for (const key of Object.keys(carried)) {
+        expect(payable[0]?.metadata).not.toHaveProperty(key);
+      }
+      expect(await auditVerbs(parent.familyId, 'billing_checkout_expired')).toBe(1);
+    });
+
+    it('is the session the parent gets back while the consent stands, or before it was given', async () => {
+      const consented = await signedInParent();
+      await checkout(consented, PLUS, ENV_ON, measured);
+      await checkout(consented, PLUS, ENV_ON, measured);
+      expect(creates()).toBe(1);
+
+      const later = await signedInParent();
+      await checkout(later, PLUS);
+      await checkout(later, PLUS, ENV_ON, measured);
+      expect(creates()).toBe(2);
+    });
+  });
+
   it("a co-parent's request for the same price gets its own session, so the payer is theirs", async () => {
     const parent = await signedInParent();
     const coParent = await secondParent(parent.familyId);

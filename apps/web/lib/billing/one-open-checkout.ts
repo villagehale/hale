@@ -8,6 +8,7 @@ import { smsExternalAuthId } from './new-visitor-join.js';
 import {
   type CheckoutSessionParams,
   type StripeCheckoutClient,
+  checkoutForm,
   stripeCheckoutClientFromEnv,
 } from './stripe-client.js';
 
@@ -22,7 +23,9 @@ import {
  * adult who opened it. Rows are stamped with the database clock at the write, under the
  * lock, so the newest row is the last session made. Under the lock that session is read
  * from Stripe:
- *   - open, same adult, same price: that session is returned, and nothing new is made;
+ *   - open, same adult, same price, and no metadata this request would not send: that
+ *     session is returned, and nothing new is made. A parent who has refused measurement
+ *     since sends none of its ids, and paying that session would still send them to Meta;
  *   - open otherwise: it is expired in Stripe first. Another adult gets their own session,
  *     because the payer is read from who opened it. If Stripe will not expire it, nothing
  *     is made, #ops is paged, and the request fails;
@@ -79,7 +82,7 @@ interface StripeSession {
   id: string;
   status: string;
   url: string | null;
-  metadata: { priceId?: string } | null;
+  metadata: Record<string, string> | null;
   subscription: { status?: string } | string | null;
 }
 
@@ -141,7 +144,11 @@ export async function createOneOpenCheckout(input: {
       return { kind: 'done', result: { status: 'already_paid' } };
     }
     if (prior?.status === 'open') {
-      if (prior.url && last?.actor === userId && prior.metadata?.priceId === params.priceId) {
+      const form = checkoutForm(params);
+      const held = prior.metadata ?? {};
+      const carriesMore = Object.keys(held).some((key) => !form.has(`metadata[${key}]`));
+      const sameAsk = last?.actor === userId && held.priceId === params.priceId;
+      if (prior.url && sameAsk && !carriesMore) {
         await tx.insert(schema.auditLog).values(started(prior.id));
         return { kind: 'done', result: { status: 'created', url: prior.url, reused: true } };
       }

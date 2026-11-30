@@ -133,7 +133,7 @@ export function stripeCheckoutClientFromEnv(
  * must put the tier we're selling there. The subscription itself carries the real
  * price (items.data[0].price.id), so subscription.* events map from that, not metadata.
  */
-function checkoutForm(params: CheckoutSessionParams): URLSearchParams {
+export function checkoutForm(params: CheckoutSessionParams): URLSearchParams {
   const form = new URLSearchParams({
     mode: 'subscription',
     'line_items[0][price]': params.priceId,

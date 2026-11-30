@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type FakeStripe,
@@ -5,6 +6,7 @@ import {
   stripeError,
 } from '../../../web/lib/testing/fake-stripe';
 import * as route from '../../app/api/checkout/route';
+import { heldCheckoutCookie } from './held-checkout';
 
 /**
  * VIL-729 · the /pricing door, against the repo's fake Stripe: the real route, one browser
@@ -100,6 +102,11 @@ function browser(door: Door) {
 
 function payable() {
   return [...fake.checkoutSessions.values()].filter((session) => session.status === 'open');
+}
+
+/** The cookie this server would set for a session, as a browser sends it back. */
+function signed(sessionId: string, secret = ENV.STRIPE_SECRET_KEY): string {
+  return /=([^;]+)/.exec(heldCheckoutCookie(sessionId, secret))?.[1] ?? '';
 }
 
 function creates(): number {
@@ -224,7 +231,7 @@ describe.each(DOORS)('ONE_OPEN_CHECKOUT_ENABLED on, opened by a %s', (door) => {
       body: 'metadata[familyId]=family-1&line_items[0][price]=price_plus_cad',
     });
     const visitor = browser(door);
-    visitor.jar.set(COOKIE, 'cs_test_1');
+    visitor.jar.set(COOKIE, signed('cs_test_1'));
 
     const res = await visitor.open(MAX);
 
@@ -234,18 +241,114 @@ describe.each(DOORS)('ONE_OPEN_CHECKOUT_ENABLED on, opened by a %s', (door) => {
 
   it('a cookie that names no session of this account does not stop a checkout', async () => {
     const visitor = browser(door);
-    for (const value of ['cs_gone', '../subscriptions/sub_1']) {
+    for (const value of [signed('cs_gone'), '../subscriptions/sub_1.AAAA']) {
       visitor.jar.set(COOKIE, value);
       expect((await visitor.open(PLUS)).status).toBe(303);
     }
     expect(creates()).toBe(2);
+    expect(fake.calls.some((c) => c.path.includes('cs_gone'))).toBe(true);
     expect(fake.calls.some((c) => c.path.includes('subscriptions'))).toBe(false);
+  });
+
+  // A session id is public: Meta receives it as the InitiateCheckout event id.
+  describe.each<[string, (id: string) => string]>([
+    ['the bare session id', (id) => id],
+    ['an empty signature', (id) => `${id}.`],
+    ['a signature cut short', (id) => signed(id).slice(0, -8)],
+    ['another session’s signature', (id) => `${id}.${signed('cs_test_other').split('.')[1]}`],
+    ['a signature made with another key', (id) => signed(id, 'sk_test_another')],
+    [
+      'a signature made for another use of the key',
+      (id) => `${id}.${createHmac('sha256', ENV.STRIPE_SECRET_KEY).update(id).digest('base64url')}`,
+    ],
+  ])('a visitor who presents %s', (_what, forge) => {
+    it.each([PLUS, MAX])('neither reads, receives nor expires that session: %s', async (path) => {
+      await browser(door).open(PLUS);
+      const [theirs] = payable();
+      if (!theirs) throw new Error('expected a session');
+      const other = browser(door);
+      other.jar.set(COOKIE, forge(theirs.id));
+
+      const res = await other.open(path);
+
+      expect(fake.calls.filter((c) => c.path.includes(theirs.id))).toEqual([]);
+      expect(theirs.status).toBe('open');
+      expect(res.headers.get('location')).toBe(fake.checkoutSessions.get('cs_test_2')?.url);
+    });
+
+    it('is not sent to that session’s success page once it is paid', async () => {
+      await browser(door).open(PLUS);
+      const id = payable()[0]?.id ?? '';
+      fake.completeCheckout(id, 'sub_theirs', '+14165550152');
+      const other = browser(door);
+      other.jar.set(COOKIE, forge(id));
+      const res = await other.open(PLUS);
+      expect(res.headers.get('location')).toBe(payable()[0]?.url);
+    });
+  });
+
+  const FBP = 'fb.1.1764680000000.1234567890';
+  const FBC = 'fb.1.1764680000000.click_one';
+  const IDS =
+    '&ph_distinct_id=visitor_abcdefghij&ph_session_id=01930000-0000-7000-8000-000000000001';
+
+  describe.each<[string, Record<string, string>, string, Record<string, string>]>([
+    ['the Meta browser id', { _fbp: FBP }, '', { fbp: FBP }],
+    ['the Meta click id', { _fbc: FBC }, '', { fbc: FBC }],
+    [
+      'the PostHog ids',
+      {},
+      IDS,
+      {
+        ph_distinct_id: 'visitor_abcdefghij',
+        ph_session_id: '01930000-0000-7000-8000-000000000001',
+      },
+    ],
+  ])('a session that carries %s', (_what, cookies, query, carried) => {
+    it('is expired and replaced by one that carries none, once the visitor refuses', async () => {
+      const visitor = browser(door);
+      for (const [name, value] of Object.entries(cookies)) visitor.jar.set(name, value);
+      await visitor.open(PLUS + query);
+      const [consented] = payable();
+      expect(consented?.metadata).toMatchObject(carried);
+
+      for (const name of Object.keys(cookies)) visitor.jar.delete(name);
+      const res = await visitor.open(PLUS);
+
+      expect(consented?.status).toBe('expired');
+      const [left, ...more] = payable();
+      expect(more).toEqual([]);
+      expect(res.headers.get('location')).toBe(left?.url);
+      for (const key of ['fbp', 'fbc', 'ph_distinct_id', 'ph_session_id']) {
+        expect(left?.metadata).not.toHaveProperty(key);
+      }
+    });
+
+    it('is the session a visitor gets back while the consent stands', async () => {
+      const visitor = browser(door);
+      for (const [name, value] of Object.entries(cookies)) visitor.jar.set(name, value);
+      await visitor.open(PLUS + query);
+      const res = await visitor.open(PLUS + query);
+      expect(res.headers.get('location')).toBe(fake.checkoutSessions.get('cs_test_1')?.url);
+      expect(creates()).toBe(1);
+    });
+
+    it('is not asked for: one made before the consent is still given back', async () => {
+      const visitor = browser(door);
+      await visitor.open(PLUS);
+      for (const [name, value] of Object.entries(cookies)) visitor.jar.set(name, value);
+      const res = await visitor.open(PLUS + query);
+      expect(res.headers.get('location')).toBe(payable()[0]?.url);
+      expect(creates()).toBe(1);
+    });
   });
 
   it('holds the session in a cookie only this door receives, and puts it nowhere else', async () => {
     const res = await browser(door).open(PLUS);
-    expect(res.headers.get('set-cookie')).toBe(
-      `${COOKIE}=cs_test_1; Path=/api/checkout; Max-Age=86400; HttpOnly; Secure; SameSite=Lax`,
+    expect(res.headers.get('set-cookie')).toMatch(
+      new RegExp(
+        `^${COOKIE}=cs_test_1\\.[\\w-]{43}; Path=/api/checkout; Max-Age=86400; HttpOnly; Secure; SameSite=Lax$`,
+      ),
     );
   });
 
@@ -280,7 +383,7 @@ describe.each(DOORS)('ONE_OPEN_CHECKOUT_ENABLED off, opened by a %s', (door) => 
     async (value) => {
       vi.stubEnv('ONE_OPEN_CHECKOUT_ENABLED', value);
       const visitor = browser(door);
-      visitor.jar.set(COOKIE, 'cs_test_1');
+      visitor.jar.set(COOKIE, signed('cs_test_1'));
       const first = await visitor.open(PLUS);
       const second = await visitor.open(PLUS);
       expect(first.headers.get('set-cookie')).toBeNull();

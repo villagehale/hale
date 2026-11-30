@@ -111,11 +111,6 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
     );
   }
 
-  if (oneOpenCheckoutEnabled()) {
-    const held = await settleHeldCheckout(request.headers.get('cookie'), selected.priceId, secret);
-    if (held.status !== 'none') return answerHeldCheckout(request, held, url.origin);
-  }
-
   const origin = url.origin;
   const attribution = attributionFromCheckoutUrl(url);
   const ids = tap ? tap.ids : idsOfConsentedFetch(request);
@@ -142,6 +137,11 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
     ...join,
     ads,
   });
+
+  if (oneOpenCheckoutEnabled()) {
+    const held = await settleHeldCheckout(request.headers.get('cookie'), form, secret);
+    if (held.status !== 'none') return answerHeldCheckout(request, held, origin);
+  }
 
   let checkoutUrl: string | null = null;
   let sessionId: string | null = null;
@@ -254,7 +254,7 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
   }
 
   if (oneOpenCheckoutEnabled() && sessionId) {
-    headers.append('set-cookie', heldCheckoutCookie(sessionId));
+    headers.append('set-cookie', heldCheckoutCookie(sessionId, secret));
   }
 
   if (request.headers.get(CHECKOUT_JSON_HEADER) === 'json') {
