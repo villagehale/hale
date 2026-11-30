@@ -1,5 +1,6 @@
 import { ANALYTICS_DISTINCT_ID_KEY, resolveBlackFridayNow } from '@hale/types';
 import { NextResponse } from 'next/server';
+import { ANALYTICS_SESSION_ID_KEY } from '~/lib/analytics/session-id';
 import { adsCurrency, metaEventSourceUrl, sendSiteMetaCapi } from '~/lib/analytics/meta-capi';
 import { captureSiteCheckoutStarted } from '~/lib/analytics/server-capture';
 import { adsContextFromRequest } from '~/lib/billing/ads-context';
@@ -104,6 +105,7 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
   const origin = url.origin;
   const attribution = attributionFromCheckoutUrl(url);
   const distinctId = url.searchParams.get(ANALYTICS_DISTINCT_ID_KEY);
+  const analyticsSession = url.searchParams.get(ANALYTICS_SESSION_ID_KEY);
   const ads = adsContextFromRequest({
     cookieHeader: request.headers.get('cookie'),
     headers: request.headers,
@@ -119,6 +121,7 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
     cancelUrl: directCheckoutCancelUrl(origin),
     attribution,
     analyticsDistinctId: distinctId,
+    analyticsSessionId: analyticsSession,
     ads,
   });
 
@@ -185,6 +188,7 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
         amount: checkoutValue,
         attribution,
         analyticsDistinctId: distinctId,
+        analyticsSessionId: analyticsSession,
       });
     } catch (err) {
       console.warn(

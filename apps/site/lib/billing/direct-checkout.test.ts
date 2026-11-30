@@ -211,6 +211,33 @@ describe('direct checkout price', () => {
     expect(web.get('metadata[ph_distinct_id]')).toBe('0123456789abcdef');
     expect(web.get('client_reference_id')).toBeNull();
   });
+
+  it('puts the analytics session on the session metadata only, beside a consented distinct id', () => {
+    const SESSION = '019a22b6-0000-7000-8000-0000000000e2';
+    const form = (over: Partial<Parameters<typeof directCheckoutForm>[0]>) =>
+      directCheckoutForm({
+        priceId: 'price_plus_cad',
+        tier: 'plus',
+        sku: 'promo_plus_annual',
+        currency: 'CAD',
+        successUrl: 'https://www.villagehale.com/checkout/success?session_id={CHECKOUT_SESSION_ID}',
+        cancelUrl: 'https://www.villagehale.com/pricing?checkout=cancelled',
+        analyticsDistinctId: '0123456789abcdef',
+        analyticsSessionId: SESSION,
+        env: { NEXT_PUBLIC_POSTHOG_WEB_ENABLED: 'true' },
+        ...over,
+      });
+    expect(form({}).get('metadata[ph_session_id]')).toBe(SESSION);
+    expect(form({}).get('subscription_data[metadata][ph_session_id]')).toBeNull();
+    for (const over of [
+      { env: {} },
+      { analyticsDistinctId: null },
+      { analyticsDistinctId: 'parent@example.com' },
+      { analyticsSessionId: 'cs_test_session_id' },
+    ]) {
+      expect(form(over).get('metadata[ph_session_id]')).toBeNull();
+    }
+  });
 });
 
 describe('GET /api/checkout', () => {
@@ -331,7 +358,7 @@ describe('GET /api/checkout', () => {
     const headers = new Headers({ 'x-vercel-ip-country': 'CA' });
     const res = await GET(
       new Request(
-        'https://preview.villagehale.com/api/checkout?tier=plus&msclkid=msclk&source_code=poster-oakville&ph_distinct_id=0123456789abcdef',
+        'https://preview.villagehale.com/api/checkout?tier=plus&msclkid=msclk&source_code=poster-oakville&ph_distinct_id=0123456789abcdef&ph_session_id=019a22b6-0000-7000-8000-0000000000e2',
         { headers },
       ),
     );
@@ -341,6 +368,7 @@ describe('GET /api/checkout', () => {
     expect(form.get('metadata[msclkid]')).toBe('msclk');
     expect(form.get('metadata[source_code]')).toBe('poster-oakville');
     expect(form.get('metadata[ph_distinct_id]')).toBe('0123456789abcdef');
+    expect(form.get('metadata[ph_session_id]')).toBe('019a22b6-0000-7000-8000-0000000000e2');
     const captures = calls
       .filter((call) => call.url.includes('/capture/'))
       .map(
@@ -353,6 +381,7 @@ describe('GET /api/checkout', () => {
       );
     const started = captures.find((call) => call.event === 'checkout_started');
     const alias = captures.find((call) => call.event === '$create_alias');
+    expect(started?.properties?.$session_id).toBe('019a22b6-0000-7000-8000-0000000000e2');
     expect(started?.distinct_id).toBe(checkoutPersonId('cs_test_attr'));
     expect(started?.distinct_id).not.toContain('cs_test_attr');
     expect(started?.properties).toMatchObject({
@@ -369,6 +398,33 @@ describe('GET /api/checkout', () => {
     expect(JSON.stringify(started)).not.toContain('@');
     expect(alias?.distinct_id).toBe('0123456789abcdef');
     expect(alias?.properties).toMatchObject({ alias: checkoutPersonId('cs_test_attr') });
+  });
+
+  it('tells neither Stripe nor PostHog of a session that comes without a consented distinct id', async () => {
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_WEB_ENABLED', 'true');
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', 'ph_test_key');
+    const bodies: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        bodies.push(String(init?.body ?? ''));
+        return new Response(
+          JSON.stringify({
+            id: 'cs_test_alone',
+            url: 'https://checkout.stripe.com/c/pay/cs_test_alone',
+          }),
+          { status: 200 },
+        );
+      }),
+    );
+    await GET(
+      new Request(
+        'https://preview.villagehale.com/api/checkout?tier=plus&ph_session_id=019a22b6-0000-7000-8000-0000000000e2',
+        { headers: { 'x-vercel-ip-country': 'CA' } },
+      ),
+    );
+    expect(bodies.some((body) => body.includes('checkout_started'))).toBe(true);
+    expect(bodies.join('\n')).not.toContain('019a22b6-0000-7000-8000-0000000000e2');
   });
 
   it('flushes checkout_started before the redirect when only the web analytics flag is on', async () => {
