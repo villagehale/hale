@@ -32,6 +32,13 @@ export function billingPlanName(tier: string): BillingPlanName | null {
   return PLAN_NAME[tier] ?? null;
 }
 
+const PLAN_RANK: Record<BillingPlanName, number> = { Free: 0, Plus: 1, Max: 2 };
+
+/** Whether going from one plan to the other takes something away from the family. */
+export function losesPlan(from: BillingPlanName, to: BillingPlanName): boolean {
+  return PLAN_RANK[to] < PLAN_RANK[from];
+}
+
 /** One purchase writes several plan rows around the subscription's own start. */
 const PURCHASE_ROWS_MS = 60_000;
 /** A refund landed before its cancel: how long the deletion event gets to arrive. */
@@ -43,7 +50,12 @@ export type NoticeFactsRead =
   | { status: 'ready'; writer: BillingNoticeFacts; claim: BillingClaimFacts }
   | {
       status: 'drop';
-      reason: 'plan_not_paid' | 'plan_mismatch' | 'duplicate_payment' | 'plan_state_unsettled';
+      reason:
+        | 'plan_not_paid'
+        | 'plan_mismatch'
+        | 'duplicate_payment'
+        | 'plan_state_unsettled'
+        | 'plan_kept';
       page: boolean;
     }
   /** Stripe says the subscription ended and Hale has not heard yet: back to open. */
@@ -126,8 +138,8 @@ async function planBeforePurchase(
 }
 
 /** The tier before the earliest of this notice's own plan rows. None: it did not move. */
-async function planBeforeChange(
-  database: Database,
+export async function planBeforeChange(
+  database: Pick<Database, 'select'>,
   notice: Pick<BillingNotice, 'familyId' | 'facts'>,
 ): Promise<BillingPlanName | null> {
   const [earliest] = await database
@@ -188,9 +200,41 @@ export async function readNoticeFacts(
     billingNoticeClock(database, notice.parentUserId),
   ]);
   const shared = { language, clock, plan, currentSubscriptionId: family.stripeSubscriptionId };
-  return notice.lane === 'payment'
-    ? paymentFacts(database, notice, deps, shared)
-    : planChangeFacts(database, notice, deps, shared);
+  switch (notice.lane) {
+    case 'payment':
+      return paymentFacts(database, notice, deps, shared);
+    case 'plan_change':
+      return planChangeFacts(database, notice, deps, shared);
+    case 'other_parent':
+      return otherParentFacts(notice, shared);
+  }
+}
+
+/** What went away for the parent who did not pay. The reason it ended is the payer's. */
+function otherParentFacts(notice: BillingNotice, { language, plan }: SharedFacts): NoticeFactsRead {
+  const { lostPlan } = notice.facts;
+  if (!lostPlan) throw new Error('billing notice: other parent row names no plan');
+  if (!losesPlan(lostPlan, plan)) return { status: 'drop', reason: 'plan_kept', page: false };
+  return {
+    status: 'ready',
+    writer: {
+      happened: 'plan_change',
+      language,
+      plan,
+      previousPlan: lostPlan,
+      ended: { why: null },
+      refunds: [],
+      paidThrough: null,
+    },
+    claim: {
+      language,
+      plan,
+      previousPlan: lostPlan,
+      ended: true,
+      refunds: [],
+      paidThrough: null,
+    },
+  };
 }
 
 interface SharedFacts {

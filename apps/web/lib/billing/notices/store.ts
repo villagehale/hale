@@ -8,6 +8,7 @@ export const BILLING_NOTICE_LOCK_NS = 735_001;
 
 /** A connection or a transaction: both write these rows. */
 export type NoticeDb = Pick<Database, 'select' | 'insert' | 'update' | 'execute'>;
+export type NoticeTx = NoticeDb & Pick<Database, 'selectDistinct'>;
 
 type NoticeRef = Pick<BillingNotice, 'id' | 'familyId' | 'lane' | 'parentUserId'>;
 
@@ -72,16 +73,16 @@ async function payerOnDrop(
   tx: Pick<Database, 'select' | 'selectDistinct'>,
   row: BillingNotice,
   current: Pick<BillingNotice, 'facts' | 'parentUserId'>,
-  reason: string,
+  { reason, boundPayerOnly }: { reason: string; boundPayerOnly: boolean },
 ): Promise<string | null> {
   if (reason === 'payer_unresolved') return null;
   if (current.parentUserId) return current.parentUserId;
   if (row.parentUserId && !addsNoticeSubject(row.facts, current.facts)) return row.parentUserId;
-  const payer = await resolveNoticePayer(tx, {
-    familyId: row.familyId,
-    lane: row.lane,
-    facts: current.facts,
-  });
+  const payer = await resolveNoticePayer(
+    tx,
+    { familyId: row.familyId, lane: row.lane, facts: current.facts },
+    { boundPayerOnly },
+  );
   return payer.status === 'resolved' ? payer.parentUserId : null;
 }
 
@@ -92,12 +93,12 @@ async function payerOnDrop(
  * compared with them. The access export shows them to the payer alone.
  */
 export async function writeNoticeDrop(
-  tx: NoticeDb & Pick<Database, 'selectDistinct'>,
+  tx: NoticeTx,
   row: BillingNotice,
   current: Pick<BillingNotice, 'facts' | 'parentUserId' | 'mayHaveLanded'>,
-  drop: { reason: string; attempts: number; now: Date },
-): Promise<void> {
-  const parentUserId = await payerOnDrop(tx, row, current, drop.reason);
+  drop: { reason: string; attempts: number; now: Date; boundPayerOnly: boolean },
+): Promise<string | null> {
+  const parentUserId = await payerOnDrop(tx, row, current, drop);
   await tx
     .update(schema.billingNotices)
     .set({
@@ -116,4 +117,5 @@ export async function writeNoticeDrop(
     { ...row, parentUserId },
     { reason: drop.reason, attempts: drop.attempts },
   );
+  return parentUserId;
 }

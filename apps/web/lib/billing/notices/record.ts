@@ -15,6 +15,7 @@ import type { OpsPager } from '~/lib/monitoring/failure-page';
 import { isPreviewDeploy } from '~/lib/preview/family-scope';
 import { familyIdFromStripeEvent, stripeRefsFromStripeEvent } from '~/lib/webhooks/stripe-billing';
 import type { ApplyStripeBillingResult } from '~/lib/webhooks/stripe-billing-apply';
+import { planChangePayerEnabled } from './flag';
 import { addsNoticeSubject, mergeNoticeFacts } from './merge';
 import { BILLING_NOTICE_LOCK_NS, writeNoticeDrop } from './store';
 
@@ -152,7 +153,15 @@ async function recordArmed(
     const incoming = incomingFacts(event, proven.tier);
     if (incoming === null) return 'not_applied';
     return await database.transaction((tx) =>
-      writeIntent(tx, { familyId, lane, event, incoming, now, armedAt }),
+      writeIntent(tx, {
+        familyId,
+        lane,
+        event,
+        incoming,
+        now,
+        armedAt,
+        boundPayerOnly: planChangePayerEnabled(env),
+      }),
     );
   } catch (err) {
     const pager = deps.pager ?? defaultPager(database);
@@ -341,9 +350,10 @@ async function writeIntent(
     incoming: BillingNoticeEventFacts;
     now: Date;
     armedAt: Date;
+    boundPayerOnly: boolean;
   },
 ): Promise<BillingNoticeRecordOutcome> {
-  const { familyId, lane, event, incoming, now, armedAt } = input;
+  const { familyId, lane, event, incoming, now, armedAt, boundPayerOnly } = input;
   await tx.execute(
     sql`select pg_advisory_xact_lock(${BILLING_NOTICE_LOCK_NS}::int, hashtext(${familyId}))`,
   );
@@ -375,6 +385,7 @@ async function writeIntent(
       reason: 'before_arm',
       attempts: open.attempts,
       now,
+      boundPayerOnly,
     });
     open = undefined;
   }

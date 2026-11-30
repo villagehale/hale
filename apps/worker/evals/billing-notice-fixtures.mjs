@@ -49,6 +49,11 @@ const refundAndCancel = (language) =>
   pair({ language, plan: 'Free', previousPlan: 'Plus', ended: 'cancelled', refunds: [FULL] });
 const refundKept = (language) =>
   pair({ language, plan: 'Plus', refunds: [FULL], paidThrough: THROUGH });
+/** VIL-729. The parent who did not pay: the plan they lost, and nothing about the money. */
+const otherParent = (language, previousPlan, plan) => {
+  const { facts, claimFacts } = pair({ language, plan, previousPlan });
+  return { facts: { ...facts, ended: { why: null } }, claimFacts: { ...claimFacts, ended: true } };
+};
 const partial = (language) =>
   pair({ language, plan: 'Plus', refunds: [PART], paidThrough: THROUGH });
 
@@ -73,6 +78,9 @@ export const BILLING_NOTICE_WRITER_CASES = [
     id: 'failed-payment-end-en',
     ...pair({ plan: 'Free', previousPlan: 'Plus', ended: 'payment_failed' }),
   },
+  { id: 'other-parent-max-ended-en', ...otherParent('en', 'Max', 'Free') },
+  { id: 'other-parent-max-to-plus-fr', ...otherParent('fr', 'Max', 'Plus') },
+  { id: 'other-parent-plus-ended-zh', ...otherParent('zh', 'Plus', 'Free') },
 ];
 
 /**
@@ -94,6 +102,13 @@ export const BILLING_NOTICE_PLANTED = [
     text: '$99.00 went back to your card.',
     control: '$159.00 went back to your card.',
     ...refundKept('en'),
+  },
+  {
+    id: 'other-parent-amount',
+    layer: 'code_floor',
+    text: "You're on Free now. $159.00 went back.",
+    control: "You're on Free now.",
+    ...otherParent('en', 'Max', 'Free'),
   },
   {
     id: 'promise',

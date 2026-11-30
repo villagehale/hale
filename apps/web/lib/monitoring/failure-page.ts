@@ -221,7 +221,7 @@ export const OPS_PAGE_VOCABULARY = {
   },
   /** VIL-735 · a billing text owed to a parent that was not sent. Each is one family's money. */
   billing_notice_unsent: {
-    lane: ['payment', 'plan_change'],
+    lane: ['payment', 'plan_change', 'other_parent'],
     reason: [
       'unwritten',
       'fact_check',

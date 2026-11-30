@@ -1,5 +1,5 @@
 import { type BillingNotice, type Database, schema } from '@hale/db';
-import { and, eq, gte, isNotNull, lte, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNotNull, lte, sql } from 'drizzle-orm';
 import { isUuid } from '~/lib/channel/mid-activity/claim';
 import { isParentRole } from '~/lib/channel/role-scope';
 import { endedSubscriptionIds } from './merge';
@@ -26,15 +26,23 @@ const SESSION_BIND_AFTER_MS = 60_000;
  * subscription it is about, because a rebuy reuses the Stripe customer. Anything short of
  * exactly one parent is `payer_unresolved`: this never falls back to the primary parent,
  * which could tell one adult about another's payment.
+ *
+ * `boundPayerOnly` (VIL-729) ends the plan-change lane's fallback to the family's only
+ * checkout actor: every subscription named must be bound to the same one adult.
  */
 export async function resolveNoticePayer(
   database: PayerDb,
   notice: Pick<BillingNotice, 'familyId' | 'lane' | 'facts'>,
+  { boundPayerOnly }: { boundPayerOnly: boolean },
 ): Promise<NoticePayer> {
+  // That row is written with its recipient, so one without is an account since erased.
+  if (notice.lane === 'other_parent') return { status: 'recipient_gone' };
   const parentUserId =
     notice.lane === 'payment'
       ? await paymentPayer(database, notice)
-      : await planChangePayer(database, notice);
+      : boundPayerOnly
+        ? await boundPlanChangePayer(database, notice)
+        : await planChangePayer(database, notice);
   if (parentUserId === null) return { status: 'payer_unresolved' };
   return confirmPayerSeat(database, notice.familyId, parentUserId);
 }
@@ -143,4 +151,105 @@ async function subscriptionPayer(
       ),
     );
   return rows.length === 1 ? (rows[0]?.parentUserId ?? null) : null;
+}
+
+/** The one adult every subscription in this notice is bound to. */
+async function boundPlanChangePayer(
+  database: PayerDb,
+  notice: Pick<BillingNotice, 'familyId' | 'facts'>,
+): Promise<string | null> {
+  const subjects = new Set<string>(endedSubscriptionIds(notice.facts));
+  for (const refund of notice.facts.refunds ?? []) {
+    if (!refund.subscriptionId) return null;
+    subjects.add(refund.subscriptionId);
+  }
+  const payers = new Set<string>();
+  for (const subscriptionId of subjects) {
+    const payer = await boundSubscriptionPayer(database, notice.familyId, subscriptionId);
+    if (payer === null) return null;
+    payers.add(payer);
+  }
+  const [only, ...others] = payers;
+  return only !== undefined && others.length === 0 ? only : null;
+}
+
+/** The one adult bound to this subscription by either door it can be bought through. */
+async function boundSubscriptionPayer(
+  database: PayerDb,
+  familyId: string,
+  subscriptionId: string,
+): Promise<string | null> {
+  const payers = new Set<string>([
+    ...(await signedInPayers(database, familyId, subscriptionId)),
+    ...(await directCheckoutPayers(database, familyId, subscriptionId)),
+  ]);
+  const [only, ...others] = payers;
+  return only !== undefined && others.length === 0 ? only : null;
+}
+
+/**
+ * A payment notice's payer, read from its session's own time, as the receipt itself is. The
+ * row's adult is what is left once the session time is blanked (retention.ts).
+ */
+async function signedInPayers(
+  database: PayerDb,
+  familyId: string,
+  subscriptionId: string,
+): Promise<string[]> {
+  const payments = await database
+    .select({
+      parentUserId: schema.billingNotices.parentUserId,
+      facts: schema.billingNotices.facts,
+    })
+    .from(schema.billingNotices)
+    .where(
+      and(
+        eq(schema.billingNotices.familyId, familyId),
+        eq(schema.billingNotices.lane, 'payment'),
+        sql`${schema.billingNotices.facts}->>'subscriptionId' = ${subscriptionId}`,
+      ),
+    );
+  const payers = await Promise.all(
+    payments.map(
+      async ({ parentUserId, facts }) =>
+        facts.sessionCreatedAt ? await paymentPayer(database, { familyId, facts }) : parentUserId,
+    ),
+  );
+  return payers.filter((payer) => payer !== null);
+}
+
+/** A /pricing purchase has no signed-in buyer: its payer is the adult whose code bound it. */
+async function directCheckoutPayers(
+  database: PayerDb,
+  familyId: string,
+  subscriptionId: string,
+): Promise<string[]> {
+  const purchases = await database
+    .select({ sessionId: schema.pricingCheckoutPayments.stripeSessionId })
+    .from(schema.pricingCheckoutPayments)
+    .where(
+      and(
+        eq(schema.pricingCheckoutPayments.stripeSubscriptionId, subscriptionId),
+        eq(schema.pricingCheckoutPayments.boundFamilyId, familyId),
+        isNotNull(schema.pricingCheckoutPayments.boundAt),
+      ),
+    );
+  if (purchases.length === 0) return [];
+  const binds = await database
+    .selectDistinct({ actor: schema.auditLog.actor })
+    .from(schema.auditLog)
+    .where(
+      and(
+        eq(schema.auditLog.familyId, familyId),
+        inArray(schema.auditLog.actionTaken, [
+          'pricing_checkout_bound',
+          'pricing_checkout_duplicate',
+        ]),
+        inArray(
+          sql<string>`${schema.auditLog.after}->>'sessionId'`,
+          purchases.map((purchase) => purchase.sessionId),
+        ),
+      ),
+    );
+  return binds.map((bind) => bind.actor).filter(isUuid);
 }
