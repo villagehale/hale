@@ -2,8 +2,8 @@
 
 import type { BillingPeriod } from '@hale/types';
 import { useState } from 'react';
-import stage from '~/components/hale/connect/connect.module.css';
 import type { PaidTier } from '~/lib/webhooks/stripe-billing';
+import portal from './portal.module.css';
 import styles from './signin.module.css';
 
 export function PlanCheckoutButton({
@@ -58,7 +58,7 @@ export function PlanCheckoutButton({
     <div>
       <button
         type="button"
-        className={`${stage.btn} ${styles.full}`}
+        className={`${portal.primary} ${styles.full}`}
         disabled={busy}
         onClick={start}
       >
