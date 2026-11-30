@@ -4,7 +4,11 @@ import { hashOtpCode } from '~/lib/channels/otp';
 import { FakeOtpSender } from '~/lib/channels/otp-sender';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
-import { requestPromoJoinCode, smsExternalAuthId, verifyPromoJoinCode } from './new-visitor-join.js';
+import {
+  requestPromoJoinCode,
+  smsExternalAuthId,
+  verifyPromoJoinCode,
+} from './new-visitor-join.js';
 
 const KEY = Buffer.alloc(32, 5).toString('base64');
 const PHONE = '+15195551234';
@@ -38,7 +42,7 @@ function makeFakeDb(rows: Rows) {
 
   const chain = (result: unknown[]) => {
     const c: Record<string, unknown> = {};
-    for (const m of ['where', 'orderBy', 'from', 'onConflictDoNothing', 'innerJoin']) {
+    for (const m of ['where', 'orderBy', 'from', 'onConflictDoNothing', 'innerJoin', 'for']) {
       c[m] = vi.fn(() => c);
     }
     c.limit = vi.fn(() => Promise.resolve(result));

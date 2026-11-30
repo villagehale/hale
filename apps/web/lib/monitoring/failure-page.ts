@@ -396,9 +396,14 @@ export const OPS_PAGE_VOCABULARY = {
   erasure_billing_not_ended: {
     reason: ['no_key', 'stripe_refused', 'stripe_unavailable', 'truncated'],
   },
+  /** VIL-820 · people whose household was erased and whose account is still not closed after
+   * STRANDED_WAIT_PAGE_MS (rights/stranded-people.ts). `count` is how many. */
+  erased_person_waiting: {},
   retention_step_failed: {
     step: [
       'deletion_sweep',
+      'orphan_sweep',
+      'stranded_retention',
       'check_in_notes',
       'message_retention',
       'record_retention',
@@ -442,6 +447,10 @@ const OPS_PAGE_PER_REF = [
   'approved_action_dead',
 ] as const;
 type OpsPagePerRefSite = (typeof OPS_PAGE_PER_REF)[number];
+
+/** Sites paged once a UTC day rather than once an hour: a silent loop stays silent, and a
+ * person waiting stays waiting, until someone acts. */
+const OPS_PAGE_DAILY: readonly OpsPageSite[] = ['loop_silent', 'erased_person_waiting'];
 
 /** A page's facts, from its site's vocabulary: never a body, phone or name. `ref` is the
  * id of the one row ops resolves the page from; anything but a row id travels as
@@ -860,10 +869,10 @@ function hourWindowStart(now: Date): Date {
   );
 }
 
-/** The window one page of this site stands for: an hour, or a UTC day for a silent loop,
- * which stays silent until someone acts. */
+/** The window one page of this site stands for: an hour, or a UTC day for one of
+ * {@link OPS_PAGE_DAILY}. */
 function opsPageWindowStart(page: OpsPage, now: Date): Date {
-  if (page.site !== 'loop_silent') return hourWindowStart(now);
+  if (!OPS_PAGE_DAILY.includes(page.site)) return hourWindowStart(now);
   return new Date(Math.floor(now.getTime() / DAY_MS) * DAY_MS);
 }
 

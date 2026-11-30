@@ -1034,7 +1034,8 @@ describe('erasing a family Stripe still bills', () => {
       () => pageErasureBillingNotEnded(db.database, { now: NOW, post: record(pages) }),
     );
 
-    expect(statements).toEqual(['codes', 'delete', 'lock', 'delete', 'family']);
+    // The second lock is the record of the people this strands, on the row already held.
+    expect(statements).toEqual(['codes', 'delete', 'lock', 'delete', 'lock', 'family']);
     expect(await familyStands(familyId)).toBe(false);
     expect(await checkouts()).toEqual([]);
     expect(fake.deletes()).toEqual([]);

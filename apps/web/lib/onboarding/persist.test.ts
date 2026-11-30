@@ -37,7 +37,16 @@ const CHILDREN = [
  */
 function builder(rows: unknown[]) {
   const chain: Record<string, unknown> = {};
-  for (const m of ['set', 'where', 'from', 'values', 'onConflictDoNothing', 'returning', 'limit']) {
+  for (const m of [
+    'set',
+    'where',
+    'from',
+    'values',
+    'onConflictDoNothing',
+    'returning',
+    'limit',
+    'for',
+  ]) {
     chain[m] = vi.fn(() => chain);
   }
   // biome-ignore lint/suspicious/noThenProperty: drizzle builders are deliberately thenable; the mock must be awaitable

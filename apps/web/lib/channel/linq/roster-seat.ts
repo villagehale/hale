@@ -1,5 +1,6 @@
 import { type Database, schema } from '@hale/db';
 import { and, eq, isNull, notInArray } from 'drizzle-orm';
+import { ensureAccount } from '~/lib/account-lock';
 import {
   SeatGrantChangedError,
   closeInviteOnGroupSeat,
@@ -316,22 +317,13 @@ export async function seatConfirmedMember(
       if (!live) throw new SeatChannelRevokedError();
     }
     const externalAuthId = `sms:${member.phoneE164Hash}`;
-    await tx
-      .insert(schema.users)
-      .values({
-        externalAuthId,
-        email: null,
-        name: null,
-        timezone: await householdTimezone(tx, member.familyId),
-      })
-      .onConflictDoNothing({ target: schema.users.externalAuthId });
-    const [user] = await tx
-      .select({ id: schema.users.id })
-      .from(schema.users)
-      .where(eq(schema.users.externalAuthId, externalAuthId))
-      .limit(1);
-    const seatedUserId = existing?.userId ?? user?.id;
-    if (!seatedUserId) throw new Error('seatConfirmedMember: users insert returned no row');
+    const accountId = await ensureAccount(tx, {
+      externalAuthId,
+      email: null,
+      name: null,
+      timezone: await householdTimezone(tx, member.familyId),
+    });
+    const seatedUserId = existing?.userId ?? accountId;
 
     await tx
       .insert(schema.familyMembers)

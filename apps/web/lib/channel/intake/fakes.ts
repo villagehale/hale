@@ -388,6 +388,7 @@ export function makeFakeDb(): FakeDb {
       'from',
       'onConflictDoNothing',
       'onConflictDoUpdate',
+      'for',
     ]) {
       chain[method] = () => chain;
     }
