@@ -8,7 +8,7 @@ import {
 
 export const runtime = 'nodejs';
 
-/** Absolute share images: https://www.villagehale.com/og/<card>?v=d11&… */
+/** Absolute share images: https://www.villagehale.com/og/<card>?v=d12&… */
 export async function GET(
   request: Request,
   context: { params: Promise<{ card: string }> },
