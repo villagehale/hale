@@ -169,6 +169,9 @@ export const FLAGS = [
   exact('interest-passport', 'INTEREST_PASSPORT_ENABLED'),
   exact('join-door-model-copy', 'JOIN_DOOR_MODEL_COPY_ENABLED'),
   exact('loop-send', 'LOOP_SEND_ENABLED'),
+  // The search, watch and sign-up help each plan gets. Exact `true`. Env-only, like the
+  // payment rows: nothing in PostHog may change what a paying family is entitled to.
+  exact('max-entitlements', 'MAX_ENTITLEMENTS_ENABLED', { envOnly: true }),
   exact('memory-digest-apply', 'MEMORY_DIGEST_APPLY', {
     allowlistEnv: 'MEMORY_DIGEST_FAMILY_ALLOWLIST',
     allowlistMode: 'both',

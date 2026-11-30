@@ -130,6 +130,7 @@ describe('PostHog can light nothing: every catalog flag on in PostHog', () => {
     const envOnly = CATALOG.filter((spec) => spec.envOnly);
     expect(envOnly.map((spec) => spec.key)).toContain('proactive-sends-paused');
     expect(envOnly.map((spec) => spec.key)).toContain('thread-onboarding-v2');
+    expect(envOnly.map((spec) => spec.key)).toContain('max-entitlements');
     for (const spec of envOnly) {
       loaded.poller = payload();
       expect(server.isEnabled(spec.key, LISTED, PATH_ON)).toBe(spec.default);

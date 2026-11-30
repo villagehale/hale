@@ -149,7 +149,7 @@ Owners: Noah (Head of Eng) for flow and infra. Eugene for model-routing and eval
 | `LINQ_REFUSED_FOR_CERTAIN_ENABLED` | `apps/web/lib/channel/linq/config.ts:222` (env-only) | `true` | OFF | empty, `TRUE`, or `true\n` | Barton |
 | `LINQ_REACTIONS_ENABLED` | `apps/web/lib/channel/linq/tapback.ts:124` (trimmed, `!== 'false'`) | unset (anything except `false`) | ON | `false` | Sloane |
 | `LOOP_SEND_ENABLED` | `apps/web/lib/loop/send.ts:4` | `true` | OFF | `false` | Noah |
-| `MAX_ENTITLEMENTS_ENABLED` | `apps/web/lib/billing/max-entitlements.ts:16` | `true` (exact, env-only; nothing in PostHog may turn this on) | OFF | empty, or `false` | Barton |
+| `MAX_ENTITLEMENTS_ENABLED` | `apps/web/lib/billing/max-entitlements.ts:15` | `true` (exact, env-only: `max-entitlements` in `packages/flags/src/catalog.ts`; nothing in PostHog may turn this on) | OFF | empty, or `false` | Barton |
 | `MEMORY_DIGEST_APPLY` | `apps/web/lib/memory/digest.ts:40` | `true` | OFF | `false` | Noah |
 | `MEMORY_SYNTHESIS_APPLY` | `apps/web/lib/memory/synthesis.ts:44` | `true` | OFF | `false` | Noah |
 | `MID_ACTIVITY_ASK_ENABLED` | `apps/web/lib/channel/mid-activity/flag.ts:14` | `true` | OFF | `false` | Noah |
