@@ -120,7 +120,7 @@ for (const { phase, currency } of CASES) {
         const faq = text(renderToStaticMarkup(createElement(PromoFaqItems, { promo })));
         expect(faq).toContain(foundingAfterLine(promo));
         expect(foundingAfterLine(promo)).toBe(
-          `Families who join by Dec 31 keep ${want.max[1]} for Max or ${want.plus[1]} for Plus for as long as they’re members. Families who join after that pay the regular price.`,
+          `Families who join by Dec 31 pay ${want.max[1]} for Max or ${want.plus[1]} for Plus. Families who join after that pay the regular price.`,
         );
       });
 
@@ -128,7 +128,9 @@ for (const { phase, currency } of CASES) {
         expect(body).not.toContain(`Our biggest ${'sale'} of the year`);
         expect(body).not.toMatch(/\bbiggest\b/i);
         expect(body).not.toMatch(/lowest price of the year/i);
-        expect(body).toContain('Join by Dec 31. Refund anytime.');
+        expect(body).toContain('Join by Dec 31.');
+        expect(body).not.toContain('Join by Dec 31. Refund anytime.');
+        expect(body).toContain('Billed once a year.');
         expect(body).not.toContain('This price stays when you renew.');
         if (name === 'pricing') expect(body).toContain('Holiday Sale: join by Dec 31.');
         expect(body).toContain(`Max for ${want.max[1]}.`);
@@ -136,7 +138,12 @@ for (const { phase, currency } of CASES) {
         expect(body).toContain(
           'Billed once a year. Sale prices are for families who join by Dec 31, 2026.',
         );
-        expect(body).toContain('If you cancel, the sale price ends with the membership.');
+        expect(body).toContain(
+          'With your ok, it signs them up, and then the plan stays with everyone in the chat for good.',
+        );
+        expect(body).not.toContain('From Dec 1');
+        expect(body).not.toMatch(/stays the same|go up at renewal|as long as you/i);
+        expect(body).not.toContain('If you cancel, the sale price ends with the membership.');
         expect(body).not.toMatch(/founding/i);
       });
 
@@ -225,6 +232,23 @@ describe('promo sale label by phase and locale', () => {
       expect(body, locale).not.toContain('This price stays when you renew.');
       expect(body, locale).not.toContain('Ce prix reste quand tu renouvelles.');
       expect(body, locale).not.toContain('续订时这个价格不变。');
+      expect(body, locale).toContain(
+        locale === 'fr'
+          ? 'Facturé une fois par année.'
+          : locale === 'zh'
+            ? '每年结算一次。'
+            : 'Billed once a year.',
+      );
+      if (locale !== 'en') expect(body, locale).not.toContain('Billed once a year.');
+      expect(body, locale).toContain(
+        locale === 'fr'
+          ? 'Avec ton accord, il les inscrit'
+          : locale === 'zh'
+            ? '经你同意，它帮他们报名'
+            : 'With your ok, it signs them up, and then the plan stays with everyone in the chat for good.',
+      );
+      expect(body, locale).not.toContain('From Dec 1');
+      expect(body, locale).not.toMatch(/stays the same|go up at renewal|as long as you/i);
       expect(body, locale).not.toMatch(/locked in|lock in/i);
       expect(body, locale).not.toMatch(/\btoday\b|aujourd'hui|今日/);
     }
@@ -250,11 +274,23 @@ describe('promo sale label by phase and locale', () => {
       expect(card, locale).toContain(label);
       expect(card, locale).toContain(
         locale === 'en'
-          ? 'Join by Dec 31. Refund anytime.'
+          ? 'Join by Dec 31.'
           : locale === 'fr'
-            ? "Inscris-toi d'ici le 31 décembre. Remboursement en tout temps."
-            : '12 月 31 日前加入。随时可退款。',
+            ? "Inscris-toi d'ici le 31 décembre."
+            : '12 月 31 日前加入。',
       );
+      expect(card, locale).not.toContain('Refund anytime.');
+      expect(card, locale).not.toContain('Remboursement en tout temps.');
+      expect(card, locale).toContain(
+        locale === 'fr'
+          ? 'Facturé une fois par année.'
+          : locale === 'zh'
+            ? '每年结算一次。'
+            : 'Billed once a year.',
+      );
+      if (locale !== 'en') expect(card, locale).not.toContain('Billed once a year.');
+      expect(card, locale).not.toContain('From Dec 1');
+      expect(card, locale).not.toMatch(/stays the same|go up at renewal|as long as you/i);
       expect(card, locale).not.toContain('This price stays when you renew.');
       expect(card, locale).not.toContain('Ce prix reste quand tu renouvelles.');
       expect(card, locale).not.toContain('续订时这个价格不变。');

@@ -62,16 +62,33 @@ export function promoSeeOffer(locale: Locale): string {
   return 'See the offer';
 }
 
-export function refundAnytime(locale: Locale): string {
-  if (locale === 'fr') return 'Remboursement en tout temps.';
-  if (locale === 'zh') return '随时可退款。';
-  return 'Refund anytime.';
+export function holidayCardLede(locale: Locale): string {
+  if (locale === 'fr') return "Inscris-toi d'ici le 31 décembre.";
+  if (locale === 'zh') return '12 月 31 日前加入。';
+  return 'Join by Dec 31.';
 }
 
-export function holidayCardLede(locale: Locale): string {
-  if (locale === 'fr') return "Inscris-toi d'ici le 31 décembre. Remboursement en tout temps.";
-  if (locale === 'zh') return '12 月 31 日前加入。随时可退款。';
-  return 'Join by Dec 31. Refund anytime.';
+/** The When you renew card. Same line the Cyber Monday fine print already uses. */
+export function billedOnceAYear(locale: Locale): string {
+  if (locale === 'fr') return 'Facturé une fois par année.';
+  if (locale === 'zh') return '每年结算一次。';
+  return 'Billed once a year.';
+}
+
+export function whatHaleDoesHeading(locale: Locale): string {
+  if (locale === 'fr') return 'Ce que Hale fait';
+  if (locale === 'zh') return 'Hale 做什么';
+  return 'What Hale does';
+}
+
+export function whatHaleDoesBody(locale: Locale): string {
+  if (locale === 'fr') {
+    return "Hale trouve de vrais cours et des plans près de toi, par texto. Envoie un dépliant ou une capture d'écran et il garde les dates. Avec ton accord, il les inscrit, et ensuite le plan reste avec tout le monde dans la conversation.";
+  }
+  if (locale === 'zh') {
+    return 'Hale 用短信帮你找附近真实的课程和安排。发一张传单或截图，它会记下日期。经你同意，它帮他们报名，然后这个计划会一直留在聊天里。';
+  }
+  return 'Hale finds real classes and plans near you, by text. Send a flyer or a screenshot and it keeps the dates. With your ok, it signs them up, and then the plan stays with everyone in the chat for good.';
 }
 
 export function holidayMaxCta(locale: Locale, saleLabel: string): string {
@@ -125,10 +142,10 @@ export function holidayCloseSub(locale: Locale, plusLabel: string): string {
   const name = promoSaleLabel(locale, false);
   const plus = promoPriceLabel(locale, plusLabel);
   if (locale === 'fr') {
-    return `${name}. Plus coûte ${plus}. Inscris-toi d'ici le 31 décembre. Remboursement en tout temps.`;
+    return `${name}. Plus coûte ${plus}. Inscris-toi d'ici le 31 décembre.`;
   }
-  if (locale === 'zh') return `${name}。Plus ${plus}。12 月 31 日前加入。随时可退款。`;
-  return `${name}. Plus is ${plus}. Join by Dec 31. Refund anytime.`;
+  if (locale === 'zh') return `${name}。Plus ${plus}。12 月 31 日前加入。`;
+  return `${name}. Plus is ${plus}. Join by Dec 31.`;
 }
 
 export function holidayYearlyNote(locale: Locale): string {
@@ -140,11 +157,7 @@ export function holidayYearlyNote(locale: Locale): string {
 }
 
 export function promoFinePrint(locale: Locale, cyberMonday: boolean): string {
-  if (cyberMonday) {
-    if (locale === 'fr') return 'Facturé une fois par année.';
-    if (locale === 'zh') return '每年结算一次。';
-    return 'Billed once a year.';
-  }
+  if (cyberMonday) return billedOnceAYear(locale);
   if (locale === 'fr') {
     return "Facturé une fois par année. Les prix des soldes sont pour les familles qui s'inscrivent d'ici le 31 décembre 2026.";
   }

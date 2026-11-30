@@ -2,7 +2,6 @@ import {
   BLACK_FRIDAY_PRICE_DISPLAY,
   BLACK_FRIDAY_WINDOW_END_MS,
   type BillingCurrency,
-  PROMO_PRICE_DISPLAY,
   blackFridayCountdownClock,
   currencyFromIpCountry,
   isBlackFridayWindowOpen,
@@ -10,7 +9,12 @@ import {
   serverCheckoutCurrency,
 } from '@hale/types';
 import { bfAnnualPriceId } from '~/lib/billing/direct-checkout';
-import { FOUNDING_REFUND_LINE, type PromoTier, type PromoTierPrice } from './holiday';
+import {
+  FOUNDING_REFUND_LINE,
+  REGULAR_ANNUAL_DISPLAY,
+  type PromoTier,
+  type PromoTierPrice,
+} from './holiday';
 
 /**
  * The one-day price, as the marketing site shows it.
@@ -51,7 +55,7 @@ function displayCurrency(country: string | null | undefined, env: Env): BillingC
 
 function tierCard(currency: BillingCurrency, tier: PromoTier): BlackFridayTier {
   const plan = tier === 'max' ? 'family' : 'plus';
-  const regular = PROMO_PRICE_DISPLAY[plan][currency].amount;
+  const regular = REGULAR_ANNUAL_DISPLAY[currency][tier];
   const sale = BLACK_FRIDAY_PRICE_DISPLAY[plan][currency];
   return {
     tier,

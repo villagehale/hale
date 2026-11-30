@@ -70,17 +70,17 @@ describe('resolveBlackFridayOffer', () => {
     expect(start?.plus?.banner).toBe('$29');
     expect(start?.max?.banner).toBe('$49');
     expect(start?.plus).toMatchObject({
-      regular: 39,
+      regular: 119,
       sale: 29,
-      regularLabel: '$39/yr',
+      regularLabel: '$119/yr',
       saleLabel: '$29/yr',
     });
     expect(last?.plus?.banner).toBe('$39');
     expect(last?.max?.banner).toBe('$59');
     expect(last?.max).toMatchObject({
-      regular: 99,
+      regular: 329,
       sale: 59,
-      regularLabel: '$99/yr',
+      regularLabel: '$329/yr',
       saleLabel: '$59/yr',
     });
   });
@@ -346,11 +346,13 @@ describe('in-window pages name only today’s price', () => {
     expect(home).toContain('Get Max, $59/yr');
     for (const html of [homeHtml, pricingHtml]) {
       expect(html).toContain('href="/pricing"');
-      expect(html).toContain('<s>$59</s>');
-      expect(html).toContain('<s>$99</s>');
+      expect(html).toContain('<s>$159</s>');
+      expect(html).toContain('<s>$329</s>');
+      expect(html).not.toContain('<s>$59</s>');
+      expect(html).not.toContain('<s>$99</s>');
     }
-    expect(pricingHtml).toContain('<s class="promo-tier-regular">$59/yr</s>');
-    expect(pricingHtml).toContain('<s class="promo-tier-regular">$99/yr</s>');
+    expect(pricingHtml).toContain('<s class="promo-tier-regular">$159/yr</s>');
+    expect(pricingHtml).toContain('<s class="promo-tier-regular">$329/yr</s>');
     expect(homeHtml).toContain('aria-label="Close"');
     for (const marker of ['bf-banner', 'bf-sticky']) {
       const chunk = homeHtml.slice(homeHtml.indexOf(marker));

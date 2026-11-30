@@ -7,10 +7,10 @@ import {
   blackFridayHeardPrice,
   blackFridayPlanButton,
   blackFridayRefundLine,
-  blackFridayRenewalCopy,
 } from '~/lib/promo/black-friday';
 import { type HolidayPromo, PROMO_OFFER_ID, type PromoTierPrice } from '~/lib/promo/holiday';
 import {
+  billedOnceAYear,
   holidayCardLede,
   holidayMaxCta,
   promoChips,
@@ -23,7 +23,8 @@ import {
   promoSeeOffer,
   promoTextHale,
   promoTextStart,
-  refundAnytime,
+  whatHaleDoesBody,
+  whatHaleDoesHeading,
   whenYouRenewHeading,
 } from '~/lib/promo/promo-copy';
 import { ONE_LINER, PLUS_SIGNUP_LINE, REFUND_EMAIL } from '~/lib/site/narrative';
@@ -340,11 +341,7 @@ export function PromoSection({
               </h2>
               <PriceLockup promo={promo} plus={plusPrice} max={maxPrice} />
               <p className="promo-price-note">{blackFridayRefundLine(locale)}</p>
-              <p className="promo-lede">
-                {oneDay
-                  ? `${blackFridayRenewalCopy(locale, plusPrice.saleLabel, maxPrice.saleLabel)} ${refundAnytime(locale)}`
-                  : holidayCardLede(locale)}
-              </p>
+              {oneDay ? null : <p className="promo-lede">{holidayCardLede(locale)}</p>}
               <ul className="promo-chips">
                 {promoChips(locale).map((chip) => (
                   <li key={chip}>{chip}</li>
@@ -389,11 +386,7 @@ export function PromoSection({
               </span>
               <div>
                 <h3>{whenYouRenewHeading(locale)}</h3>
-                <p>
-                  {oneDay
-                    ? `${blackFridayRenewalCopy(locale, plusPrice.saleLabel, maxPrice.saleLabel)} If you cancel, it ends with the membership.`
-                    : `Join by Dec 31 and your price (${promo.max.saleLabel} for Max, ${promo.plus.saleLabel} for Plus) stays the same for as long as you’re a member. It doesn’t go up at renewal. If you cancel, the sale price ends with the membership.`}
-                </p>
+                <p>{billedOnceAYear(locale)}</p>
               </div>
             </li>
             <li>
@@ -413,12 +406,8 @@ export function PromoSection({
                 <Check />
               </span>
               <div>
-                <h3>What Hale does</h3>
-                <p>
-                  Hale finds real classes and plans near you, by text. Send a flyer or a screenshot
-                  and it keeps the dates. From Dec 1, with your ok, it signs them up, and then the
-                  plan stays with everyone in the chat for good.
-                </p>
+                <h3>{whatHaleDoesHeading(locale)}</h3>
+                <p>{whatHaleDoesBody(locale)}</p>
               </div>
             </li>
           </ol>
@@ -430,7 +419,7 @@ export function PromoSection({
 
 /** The FAQ's neutral "after Dec 31" fact. Exported for the tests. */
 export function foundingAfterLine(promo: HolidayPromo): string {
-  return `Families who join by Dec 31 keep ${promo.max.saleLabel} for Max or ${promo.plus.saleLabel} for Plus for as long as they’re members. Families who join after that pay the regular price.`;
+  return `Families who join by Dec 31 pay ${promo.max.saleLabel} for Max or ${promo.plus.saleLabel} for Plus. Families who join after that pay the regular price.`;
 }
 
 /** The promo questions, in the site's FAQ rows. */
