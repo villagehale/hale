@@ -25,7 +25,33 @@ function fakeDb(
 }
 
 function fakeQueue(): ApproveQueue & { send: ReturnType<typeof vi.fn> } {
-  return { send: vi.fn().mockResolvedValue('job-1') };
+  return { send: vi.fn().mockResolvedValue('job-1'), getJobById: async () => null };
+}
+
+const AWAITING = {
+  id: ACTION_ID,
+  familyId: FAMILY_ID,
+  userVisibleState: 'drafted_for_approval',
+  reviewerVerdict: 'approved',
+};
+const APPROVE = { actionId: ACTION_ID, familyId: FAMILY_ID, approvedBy: APPROVER };
+
+/** A queue that holds these jobs, by id, and answers as pg-boss does. */
+function queueHolding(states: Record<string, string>) {
+  const jobs = new Map(Object.entries(states));
+  return {
+    jobs,
+    send: vi.fn(async (_name: string, _data: unknown, options?: { id: string }) => {
+      const id = options?.id ?? '';
+      if (jobs.has(id)) return null;
+      jobs.set(id, 'created');
+      return id;
+    }),
+    getJobById: async (_name: string, id: string) => {
+      const state = jobs.get(id);
+      return state ? { state } : null;
+    },
+  };
 }
 
 describe('approveDraftedAction', () => {
@@ -66,27 +92,55 @@ describe('approveDraftedAction', () => {
     expect(Number.isNaN(Date.parse(payload?.approved_at ?? ''))).toBe(false);
   });
 
-  it('answers 202 when the job already exists (send → null): the approval is already on its way', async () => {
-    const db = fakeDb([
-      {
-        id: ACTION_ID,
-        familyId: FAMILY_ID,
-        userVisibleState: 'drafted_for_approval',
-        reviewerVerdict: 'approved',
-      },
+  it.each(['created', 'retry', 'active'])(
+    'answers 202 and makes no second job while one is %s: the approval is on its way',
+    async (state) => {
+      const queue = queueHolding({ [ACTION_ID]: state });
+      const result = await approveDraftedAction(fakeDb([AWAITING]), queue, APPROVE);
+      expect(result.status).toBe(202);
+      expect(queue.send).toHaveBeenCalledTimes(1);
+      expect([...queue.jobs.keys()]).toEqual([ACTION_ID]);
+    },
+  );
+
+  it.each(['completed', 'cancelled', 'failed'])(
+    'makes the later yes a job of its own when the one before is %s',
+    async (state) => {
+      const queue = queueHolding({ [ACTION_ID]: state });
+      expect(await approveDraftedAction(fakeDb([AWAITING]), queue, APPROVE)).toMatchObject({
+        status: 202,
+      });
+      const [, next, ...more] = [...queue.jobs.keys()];
+      expect(more).toEqual([]);
+      expect(next).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
+      expect(queue.send.mock.calls.at(-1)).toEqual([
+        'actions.approved',
+        expect.objectContaining({ action_id: ACTION_ID, approved_by: APPROVER }),
+        { expireInSeconds: HOT_QUEUE_EXPIRE_SECONDS, id: next },
+      ]);
+    },
+  );
+
+  it('keeps one live job however many ended before it, and two yeses at once make one', async () => {
+    const queue = queueHolding({ [ACTION_ID]: 'completed' });
+    for (let refused = 0; refused < 3; refused += 1) {
+      await approveDraftedAction(fakeDb([AWAITING]), queue, APPROVE);
+      for (const id of queue.jobs.keys()) queue.jobs.set(id, 'completed');
+    }
+    expect(queue.jobs.size).toBe(4);
+    await Promise.all([
+      approveDraftedAction(fakeDb([AWAITING]), queue, APPROVE),
+      approveDraftedAction(fakeDb([AWAITING]), queue, APPROVE),
     ]);
-    const queue: ApproveQueue & { send: ReturnType<typeof vi.fn> } = {
-      send: vi.fn().mockResolvedValue(null),
-    };
+    expect([...queue.jobs.values()].filter((state) => state === 'created')).toHaveLength(1);
+    expect(queue.jobs.size).toBe(5);
+  });
 
-    const result = await approveDraftedAction(db, queue, {
-      actionId: ACTION_ID,
-      familyId: FAMILY_ID,
-      approvedBy: APPROVER,
-    });
-
-    expect(result.status).toBe(202);
-    expect(queue.send).toHaveBeenCalledTimes(1);
+  it('throws when the queue made no job and holds none: a yes is never lost by that name', async () => {
+    const queue: ApproveQueue = { send: async () => null, getJobById: async () => null };
+    await expect(approveDraftedAction(fakeDb([AWAITING]), queue, APPROVE)).rejects.toThrow(
+      'created no job',
+    );
   });
 
   it('returns 409 and does NOT enqueue when the action is not awaiting approval', async () => {

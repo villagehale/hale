@@ -189,6 +189,7 @@ export async function runDrainLoadProbe(input: ProbeRunInput): Promise<ProbeRunR
     },
     runOrchestrator: notInProbe('events.ingested'),
     executeApprovedAction: notInProbe('actions.approved'),
+    approvedActionDead: notInProbe('actions.approved.dead'),
     rerank: notInProbe('village.rerank'),
     channelSend: notInProbe('channel.send'),
     channelSendDead: notInProbe('channel.send.dead'),

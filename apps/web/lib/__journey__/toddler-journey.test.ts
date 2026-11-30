@@ -794,6 +794,7 @@ async function runToddlerJourney(): Promise<Journey> {
   // ── STAGE 7 · the parent approves, in their own words ─────────────────────
   const queue: ApproveQueue & { send: ReturnType<typeof vi.fn> } = {
     send: vi.fn(async () => 'job-1'),
+    getJobById: async () => null,
   };
   const spine: ApprovalSpine = {
     listPending: async (): Promise<PendingAction[]> =>
