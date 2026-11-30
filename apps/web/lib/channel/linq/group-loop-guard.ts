@@ -262,7 +262,12 @@ async function unseatedTurn(
   const cap = groupLoopGuardCap(env);
   await database
     .insert(guards)
-    .values({ chatId: input.chatId, runStartedAt: input.now, updatedAt: input.now })
+    .values({
+      chatId: input.chatId,
+      runStartedAt: input.now,
+      haleReplies: 0,
+      updatedAt: input.now,
+    })
     .onConflictDoNothing({ target: guards.chatId });
   const [run] = await database
     .select({
