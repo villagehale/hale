@@ -138,6 +138,20 @@ export function holidayMaxCta(locale: Locale, saleLabel: string): string {
   return `Get Max at ${price}`;
 }
 
+/** The phone buy bar. The price is written beside the plan name, not in this label. */
+export function pricingBarGetMax(locale: Locale): string {
+  if (locale === 'fr') return 'Prends Max';
+  if (locale === 'zh') return '开通 Max';
+  return 'Get Max';
+}
+
+/** Shown on a checkout control from the moment it is pressed until Stripe opens. */
+export function openingCheckoutLabel(locale: Locale): string {
+  if (locale === 'fr') return 'On ouvre le paiement…';
+  if (locale === 'zh') return '正在打开付款…';
+  return 'Opening checkout…';
+}
+
 export function whenYouRenewHeading(locale: Locale): string {
   if (locale === 'fr') return 'Quand tu renouvelles';
   if (locale === 'zh') return '续订时';

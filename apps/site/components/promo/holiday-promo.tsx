@@ -305,10 +305,11 @@ function PromoPhone({ locale }: { locale: Locale }) {
   );
 }
 
-/** Max checkout and the text door. On /pricing, Max is the dark primary and comes first. */
+/** Max checkout and the text door. On /pricing, Max is the dark primary, Plus sits beside it, and the text door stays under them. */
 function SaleCtas({
   buyFirst,
   maxLabel,
+  plusLabel,
   phase,
   currency,
   checkoutQuery,
@@ -316,13 +317,14 @@ function SaleCtas({
 }: {
   buyFirst: boolean;
   maxLabel: string;
+  plusLabel: string;
   phase: HolidayPromo['phase'];
   currency: HolidayPromo['currency'];
   checkoutQuery: string;
   door: DoorProps;
 }) {
   const text = (
-    <span className="promo-cta" data-promo-weight={buyFirst ? 'secondary' : 'primary'}>
+    <span className="promo-cta" data-promo-weight={buyFirst ? 'text' : 'primary'}>
       <TextDoor
         className={buyFirst ? 'promo-lockin' : 'btn btn-hero promo-btn'}
         placement="promo_section"
@@ -348,9 +350,24 @@ function SaleCtas({
       </FoundingCheckoutLink>
     </span>
   );
+  const plus = (
+    <span className="promo-cta" data-promo-weight="secondary">
+      <FoundingCheckoutLink
+        className="promo-btn-plus"
+        placement="promo_section"
+        phase={phase}
+        currency={currency}
+        plan="plus"
+        query={checkoutQuery}
+      >
+        {plusLabel}
+      </FoundingCheckoutLink>
+    </span>
+  );
   return (
     <div className="promo-ctas" data-promo-cta-order={buyFirst ? 'buy-first' : 'text-first'}>
       {buyFirst ? buy : text}
+      {buyFirst ? plus : null}
       {buyFirst ? text : buy}
     </div>
   );
@@ -389,6 +406,7 @@ export function PromoSection({
           ? blackFridayPlanButton(locale, 'max', maxPrice.saleLabel)
           : holidayMaxCta(locale, maxPrice.saleLabel)
       }
+      plusLabel={blackFridayPlanButton(locale, 'plus', plusPrice.saleLabel)}
       phase={promo.phase}
       currency={promo.currency}
       checkoutQuery={checkoutQuery}

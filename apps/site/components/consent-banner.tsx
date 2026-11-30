@@ -188,10 +188,11 @@ export function ConsentBanner({
         {regionLabel}
       </h2>
       <p className="consent-text">
-        <ConsentSentence text={measuring ? notice : text} />
-        <span className="consent-inline">
-          {' '}
-          <a href={privacyHref}>{privacyLabel}</a>
+        <a className="consent-inline" href={privacyHref}>
+          <ConsentSentence text={measuring ? notice : text} />
+        </a>
+        <span className="consent-full">
+          <ConsentSentence text={measuring ? notice : text} />
         </span>
       </p>
       <div className="consent-actions">

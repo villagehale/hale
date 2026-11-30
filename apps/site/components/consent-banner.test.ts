@@ -16,6 +16,8 @@ describe('consent banner glass', () => {
     expect(css).toContain('border-radius: 14px 14px 0 0');
     expect(css).toContain('bottom: 0;');
     expect(css).toContain('height: 44px');
+    expect(css).toContain('height: 56px');
+    expect(css).toContain('max-height: 56px');
     expect(css).toContain('height: 36px');
     expect(css).toContain('min-width: 112px');
     expect(css).toContain('backdrop-filter: var(--cb-blur)');

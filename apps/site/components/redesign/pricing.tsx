@@ -24,6 +24,7 @@ import { TextDoor } from './text-door';
 import { BlackFridayBanner } from '~/components/promo/black-friday-banner';
 import { PromoBanner, PromoFaqItems, PromoSection, TierSalePrice } from '~/components/promo/holiday-promo';
 import { FoundingCheckoutLink } from '~/components/promo/founding-checkout-link';
+import { PricingBuyBar } from '~/components/promo/pricing-buy-bar';
 import {
   type BlackFridayOffer,
   blackFridayCloseHeadline,
@@ -230,6 +231,15 @@ export function RedesignPricing({
 
 
       </div>
+      {promo && !regionBlocked ? (
+        <PricingBuyBar
+          locale={locale}
+          phase={checkoutPhase}
+          currency={checkoutCurrency}
+          query={blackFriday?.checkoutQuery ?? ''}
+          maxSaleLabel={(maxCard ?? promo.max).saleLabel}
+        />
+      ) : null}
       <SiteFooter locale={locale} />
     </>
   );

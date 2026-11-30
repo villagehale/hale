@@ -6,12 +6,13 @@ import {
   parseAttribution,
   serializeAttribution,
 } from '@hale/types';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ATTRIBUTION_STORAGE_KEY } from '~/lib/analytics/attribution';
 import { useAnalytics, useConsentedIds } from '~/lib/analytics/posthog-provider';
 import { readFirstTouchSourceCode } from '~/lib/analytics/source-code';
 import { openCheckoutOnTap, openDirectCheckout } from '~/lib/billing/checkout-client';
 import type { PromoPhase, PromoTier } from '~/lib/promo/holiday';
+import { openingCheckoutLabel } from '~/lib/promo/promo-copy';
 import { readConsent } from '~/lib/site/consent';
 
 /**
@@ -63,6 +64,17 @@ function previewCountry(search: string): string {
   return country ? new URLSearchParams({ country }).toString() : '';
 }
 
+/** A second press this soon is a double tap. The same window the checkout call uses. */
+const PRESS_GUARD_MS = 2_000;
+
+function pageLocale(): 'en' | 'fr' | 'zh' {
+  if (typeof document === 'undefined') return 'en';
+  const lang = document.documentElement.lang;
+  if (lang.startsWith('fr')) return 'fr';
+  if (lang.startsWith('zh')) return 'zh';
+  return 'en';
+}
+
 export interface FoundingCheckoutLinkProps {
   placement: string;
   phase: PromoPhase;
@@ -93,6 +105,15 @@ export function FoundingCheckoutButton({
   const capture = useAnalytics();
   const consentedIds = useConsentedIds();
   const href = pricingCheckoutTarget(plan, query);
+  const openedAt = useRef(0);
+  const [opening, setOpening] = useState(false);
+  useEffect(() => {
+    const reset = () => {
+      openedAt.current = 0;
+    };
+    window.addEventListener('pagehide', reset);
+    return () => window.removeEventListener('pagehide', reset);
+  }, []);
   return (
     <a
       href={href}
@@ -100,7 +121,16 @@ export function FoundingCheckoutButton({
       className={className}
       data-cta="promo_cta_click"
       data-cta-placement={placement}
+      data-opening={opening ? 'true' : undefined}
+      aria-busy={opening ? true : undefined}
       onClick={(event) => {
+        const now = Date.now();
+        if (now - openedAt.current < PRESS_GUARD_MS) {
+          event.preventDefault();
+          return;
+        }
+        openedAt.current = now;
+        setOpening(true);
         capture('promo_cta_click', {
           cta_placement: placement,
           promo_phase: phase,
@@ -155,7 +185,14 @@ export function FoundingCheckoutButton({
         }
       }}
     >
-      {children}
+      {opening ? (
+        <span className="checkout-opening">
+          <span className="checkout-spin" aria-hidden="true" />
+          {openingCheckoutLabel(pageLocale())}
+        </span>
+      ) : (
+        children
+      )}
     </a>
   );
 }
