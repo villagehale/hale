@@ -28,6 +28,7 @@ import {
   taskWithFacts,
   waitForRunUntil,
 } from './engine';
+import { browserUseSignupHardeningEnabled } from './flag';
 import {
   BOUND_PLAN_OUTPUT_SCHEMA,
   BOUND_REVIEW_OUTPUT_SCHEMA,
@@ -583,7 +584,10 @@ async function drivePlan(
       return stop('cancelled', 'authorization_lapsed', choiceIndex);
     }
     // A free order is armed by its own family-scoped switch, and never by the payment one.
-    if (!(free ? input.binding?.freeCheckoutEnabled === true : input.paymentEnabled)) {
+    // Hardened, a card needs an approval bound to this cart, whatever the caller armed.
+    const paymentArmed =
+      input.paymentEnabled && (Boolean(input.binding) || !browserUseSignupHardeningEnabled());
+    if (!(free ? input.binding?.freeCheckoutEnabled === true : paymentArmed)) {
       return { ...checkout, detail: 'payment_off' };
     }
     if (!ids.sessionId) return checkout;

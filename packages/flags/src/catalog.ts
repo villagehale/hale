@@ -95,6 +95,9 @@ export const FLAGS = [
     allowlistMode: 'arm',
   }),
   exact('browser-use-signup', 'BROWSER_USE_SIGNUP_ENABLED'),
+  // VIL-825. The refusals of the signup engines. Exact `true`. Env-only: PostHog can turn any
+  // other flag down, and down is the unsafe side of this one.
+  exact('browser-use-signup-hardening', 'BROWSER_USE_SIGNUP_HARDENING_ENABLED', { envOnly: true }),
   exact('browser-use-watch', 'BROWSER_USE_WATCH_ENABLED'),
   exact('calendar-alert', 'CALENDAR_ALERT_ENABLED'),
   exact('caregiver-reminder-model-copy', 'CAREGIVER_REMINDER_MODEL_COPY_ENABLED'),
