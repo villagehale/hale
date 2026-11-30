@@ -1,5 +1,5 @@
 import { type Database, schema } from '@hale/db';
-import { and, desc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, or, sql } from 'drizzle-orm';
 import { supersedeOpenInviteOnEnrollment } from '~/lib/channel/caregiver/invites';
 import { maskPhoneE164 } from '~/lib/channels/phone';
 import { SMS_CONSENT_SCOPE } from '~/lib/channels/sms-consent-copy';
@@ -30,14 +30,6 @@ export async function findRevokedChannelOwner(
   database: Database,
   phoneE164: string,
 ): Promise<RevokedChannelOwner | null> {
-  const row = await newestRevokedChannel(database, phoneE164);
-  return row && { userId: row.userId, familyId: row.familyId };
-}
-
-async function newestRevokedChannel(
-  database: Database,
-  phoneE164: string,
-): Promise<(RevokedChannelOwner & { revokedAt: Date }) | null> {
   const [row] = await database
     .select({
       userId: schema.parentChannels.userId,
@@ -53,8 +45,10 @@ async function newestRevokedChannel(
     )
     .orderBy(desc(schema.parentChannels.createdAt))
     .limit(1);
+  // Defense in depth, mirroring resolveVerifiedChannelByPhone: only ever hand back a
+  // genuinely REVOKED row.
   if (!row || row.revokedAt === null) return null;
-  return { userId: row.userId, familyId: row.familyId, revokedAt: row.revokedAt };
+  return { userId: row.userId, familyId: row.familyId };
 }
 
 /**
@@ -81,9 +75,9 @@ export async function findReenrollableChannelOwner(
   phoneE164: string,
   sentAt: Date,
 ): Promise<RevokedChannelOwner | null> {
-  const revoked = await newestRevokedChannel(database, phoneE164);
-  if (!revoked || revoked.revokedAt > sentAt) return null;
-  const { userId, familyId } = revoked;
+  const owner = await findRevokedChannelOwner(database, phoneE164);
+  if (!owner) return null;
+  const { userId, familyId } = owner;
   const [seat] = await database
     .select({ userId: schema.familyMembers.userId })
     .from(schema.familyMembers)
@@ -92,20 +86,16 @@ export async function findReenrollableChannelOwner(
     )
     .limit(1);
   if (!seat) return null;
-  const [live] = await database
-    .select({ id: schema.parentChannels.id })
+  const ofNumber = eq(schema.parentChannels.phoneE164Hash, phoneBlindIndex(phoneE164));
+  const ofPerson = and(
+    eq(schema.parentChannels.userId, userId),
+    eq(schema.parentChannels.kind, 'sms'),
+  );
+  const channels = await database
+    .select({ revokedAt: schema.parentChannels.revokedAt })
     .from(schema.parentChannels)
-    .where(
-      and(
-        isNull(schema.parentChannels.revokedAt),
-        or(
-          eq(schema.parentChannels.phoneE164Hash, phoneBlindIndex(phoneE164)),
-          and(eq(schema.parentChannels.userId, userId), eq(schema.parentChannels.kind, 'sms')),
-        ),
-      ),
-    )
-    .limit(1);
-  if (live) return null;
+    .where(or(ofNumber, ofPerson));
+  if (channels.some(({ revokedAt }) => revokedAt === null || revokedAt > sentAt)) return null;
   const ledger = await database
     .select({ granted: schema.consentRecords.granted, evidence: schema.consentRecords.evidence })
     .from(schema.consentRecords)
@@ -119,7 +109,7 @@ export async function findReenrollableChannelOwner(
   const stoppedAgain = ledger.some(
     (row) => !row.granted && stopSentAt(row.evidence) > sentAt.getTime(),
   );
-  return stoppedAgain ? null : { userId, familyId };
+  return stoppedAgain ? null : owner;
 }
 
 /** When the stop of {@link recordStopAgain}'s row was sent. Zero for any other row. */

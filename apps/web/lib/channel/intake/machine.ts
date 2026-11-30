@@ -4800,9 +4800,10 @@ export async function handleStop(
     session?.familyId && session.userId
       ? { userId: session.userId, familyId: session.familyId }
       : await resolveVerifiedChannelByPhone(database, phoneE164);
-  if (owner) {
-    await revokeSmsChannel(database, { userId: owner.userId, familyId: owner.familyId }, { now });
-  } else {
+  const revoked = owner
+    ? await revokeSmsChannel(database, { userId: owner.userId, familyId: owner.familyId }, { now })
+    : null;
+  if (revoked?.status !== 'revoked') {
     await recordStopAgain(database, { phoneE164, sentAt: inbound.receivedAt }, now);
   }
 

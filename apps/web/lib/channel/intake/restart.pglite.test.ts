@@ -26,6 +26,7 @@ import {
   SCRIPTED_STOP_CONFIRMATION,
   scriptedOptOutReader,
 } from './scripted-opt-out-reader.fixture';
+import { createSession, saveSession } from './session';
 
 /**
  * VIL-832 · a text that reads as "start" re-enrols a number that stopped, once, and its one
@@ -63,7 +64,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   await db.exec(
-    'truncate table families, users, sms_intake_turn_claims, channel_messages, consent_records, audit_log cascade',
+    'truncate table families, users, sms_intake_turn_claims, sms_intake_sessions, channel_messages, consent_records, audit_log cascade',
   );
 });
 
@@ -401,7 +402,7 @@ describe('a start from a number that stopped', () => {
 
     for (let limit = 0; limit < healthy.steps.length; limit++) {
       await db.exec(
-        'truncate table families, users, sms_intake_turn_claims, channel_messages, consent_records, audit_log cascade',
+        'truncate table families, users, sms_intake_turn_claims, sms_intake_sessions, channel_messages, consent_records, audit_log cascade',
       );
       const { phone, familyId, userId } = await seedStopped();
       const at = `died at ${limit}: ${healthy.steps[limit]}`;
@@ -516,6 +517,44 @@ describe('a stop sent after a start stands', () => {
     expect(phone.enqueued).toEqual([]);
   });
 
+  it('when it came from a number already stopped, in an onboarding still open', async () => {
+    const { phone, familyId, userId } = await seedStopped();
+    const session = await createSession(db.database, {
+      phoneE164: phone.number,
+      state: 'awaiting_watch_reply',
+      sourceCode: null,
+    });
+    await saveSession(db.database, session, { familyId, userId }, new Date(T0));
+    await phone.deliver(START, new Life(0));
+    await phone.deliver({ id: 'stop-2', body: 'STOP', at: 20 });
+
+    expect(await phone.deliver(START)).toMatch(/^200/);
+
+    await stopped(userId);
+    expect(phone.linq.bubbles).toEqual([SCRIPTED_STOP_CONFIRMATION]);
+  });
+
+  it('when it was said on another number of the same person', async () => {
+    const { phone, familyId, userId } = await seedStopped();
+    await phone.deliver(START, new Life(0));
+    await holdChannel({ userId, familyId }, '+15555550109', { verified: 15, revoked: 20 });
+
+    expect(await phone.deliver(START)).toBe('200 ignored');
+
+    expect(await liveChannels(userId)).toBe(0);
+    expect(phone.linq.bubbles).toEqual([]);
+  });
+
+  it('and a stop of another number before the start does not hold it (positive control)', async () => {
+    const { phone, familyId, userId } = await seedStopped();
+    await holdChannel({ userId, familyId }, '+15555550109', { verified: 1, revoked: 5 });
+
+    expect(await phone.deliver(START)).toBe('200 intake');
+
+    expect(await liveChannels(userId)).toBe(1);
+    expect(phone.linq.bubbles).toEqual([WELCOME]);
+  });
+
   it('when the start re-enrols the number between the stop’s look at it and its lock', async () => {
     const stop = { id: 'stop-2', body: 'STOP', at: 20 };
     const rehearsal = new Life();
@@ -526,7 +565,7 @@ describe('a stop sent after a start stands', () => {
     );
     expect(look).toBeGreaterThan(0);
     await db.exec(
-      'truncate table families, users, sms_intake_turn_claims, channel_messages, consent_records, audit_log cascade',
+      'truncate table families, users, sms_intake_turn_claims, sms_intake_sessions, channel_messages, consent_records, audit_log cascade',
     );
     const { phone, userId } = await seedStopped();
     const life = new Life();
