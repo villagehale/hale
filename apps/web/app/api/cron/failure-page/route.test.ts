@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const pageFailureAlertsMock = vi.fn();
 const settleStrandedMock = vi.fn();
 const pageDroppedMock = vi.fn();
+const sweepDuplicatesMock = vi.fn();
 const pager = { page: async () => 'paged' as const };
 
 vi.mock('~/lib/monitoring/failure-page', () => ({
@@ -20,6 +21,9 @@ vi.mock('~/lib/channel/parent-send', () => ({
 }));
 vi.mock('~/lib/billing/notices/owed-page', () => ({
   pageDroppedNotices: (...args: unknown[]) => pageDroppedMock(...args),
+}));
+vi.mock('~/lib/billing/duplicate-purchase', () => ({
+  sweepDuplicatePurchases: (...args: unknown[]) => sweepDuplicatesMock(...args),
 }));
 vi.mock('~/lib/db', () => ({ db: () => ({}) }));
 
@@ -35,6 +39,7 @@ describe('GET /api/cron/failure-page', () => {
     pageFailureAlertsMock.mockReset();
     settleStrandedMock.mockReset();
     pageDroppedMock.mockReset();
+    sweepDuplicatesMock.mockReset();
   });
 
   afterEach(() => {
@@ -50,6 +55,7 @@ describe('GET /api/cron/failure-page', () => {
     expect(response.status).toBe(401);
     expect(pageFailureAlertsMock).not.toHaveBeenCalled();
     expect(settleStrandedMock).not.toHaveBeenCalled();
+    expect(sweepDuplicatesMock).not.toHaveBeenCalled();
   });
 
   it('answers 401 and does nothing on a wrong bearer token', async () => {
@@ -60,6 +66,7 @@ describe('GET /api/cron/failure-page', () => {
     expect(response.status).toBe(401);
     expect(pageFailureAlertsMock).not.toHaveBeenCalled();
     expect(settleStrandedMock).not.toHaveBeenCalled();
+    expect(sweepDuplicatesMock).not.toHaveBeenCalled();
   });
 
   it('runs the sweep and answers its counts', async () => {
@@ -75,6 +82,7 @@ describe('GET /api/cron/failure-page', () => {
 
     settleStrandedMock.mockResolvedValue(2);
     pageDroppedMock.mockResolvedValue(3);
+    sweepDuplicatesMock.mockResolvedValue({ ended: 1, open: 0, busy: 0, failed: 0 });
 
     const response = await GET(request());
 
@@ -89,7 +97,9 @@ describe('GET /api/cron/failure-page', () => {
       optOutHolds: { posted: 0, deduped: 0, failed: 0 },
       strandedSends: 2,
       droppedNotices: 3,
+      duplicatePurchases: { ended: 1, open: 0, busy: 0, failed: 0 },
     });
+    expect(sweepDuplicatesMock).toHaveBeenCalledWith({}, { now: expect.any(Date), pager });
     expect(pageDroppedMock).toHaveBeenCalledWith({}, { now: expect.any(Date), pager });
     expect(pageFailureAlertsMock).toHaveBeenCalledTimes(1);
     expect(settleStrandedMock).toHaveBeenCalledWith(
@@ -130,6 +140,35 @@ describe('GET /api/cron/failure-page', () => {
     expect(said.mock.calls[0]).toEqual([
       { err: 'TypeError' },
       'failure page: the dropped billing notices could not be read',
+    ]);
+  });
+
+  it('runs the duplicate purchases last, and answers the rest when they cannot be read', async () => {
+    const { GET } = await import('./route');
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+    pageFailureAlertsMock.mockResolvedValue({ turns: { posted: 1, deduped: 0, failed: 0 } });
+    settleStrandedMock.mockResolvedValue(2);
+    pageDroppedMock.mockResolvedValue(3);
+    sweepDuplicatesMock.mockImplementation(async () => {
+      expect(pageFailureAlertsMock).toHaveBeenCalledTimes(1);
+      expect(settleStrandedMock).toHaveBeenCalledTimes(1);
+      expect(pageDroppedMock).toHaveBeenCalledTimes(1);
+      throw new TypeError('the statement names a parent');
+    });
+
+    const response = await GET(request());
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      ok: true,
+      turns: { posted: 1, deduped: 0, failed: 0 },
+      strandedSends: 2,
+      droppedNotices: 3,
+      duplicatePurchases: 'failed',
+    });
+    expect(said.mock.calls[0]).toEqual([
+      { err: 'TypeError' },
+      'failure page: the duplicate purchases could not be read',
     ]);
   });
 });

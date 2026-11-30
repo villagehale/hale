@@ -1,4 +1,8 @@
 import { NextResponse } from 'next/server';
+import {
+  type DuplicatePurchaseSweep,
+  sweepDuplicatePurchases,
+} from '~/lib/billing/duplicate-purchase';
 import { pageDroppedNotices } from '~/lib/billing/notices/owed-page';
 import { FRESH_CONNECTOR_LINK_TEMPLATE_KEY } from '~/lib/channel/connect/fresh-link';
 import {
@@ -31,7 +35,9 @@ export const maxDuration = 30;
  *
  * It also settles the parent texts whose process died mid-send and that no run retried
  * within a day (parent-send.ts), so each of them ends in a page, and pages the dropped
- * billing texts whose own page never left (notices/owed-page.ts).
+ * billing texts whose own page never left (notices/owed-page.ts). Last, because it waits for
+ * Stripe, it settles the duplicate /pricing purchases whose cancel nobody has shown to have
+ * landed (billing/duplicate-purchase.ts).
  */
 export const GET = cronRoute('failure-page', async () => {
   const result = await pageFailureAlerts(db(), {
@@ -60,5 +66,21 @@ export const GET = cronRoute('failure-page', async () => {
     );
     droppedNotices = 'failed';
   }
-  return NextResponse.json({ ok: true, ...result, strandedSends, droppedNotices }, { status: 200 });
+  let duplicatePurchases: DuplicatePurchaseSweep | 'failed';
+  try {
+    duplicatePurchases = await sweepDuplicatePurchases(db(), {
+      now: new Date(),
+      pager: failurePageOpsPager(db),
+    });
+  } catch (err) {
+    console.error(
+      { err: err instanceof Error ? err.name : 'unknown' },
+      'failure page: the duplicate purchases could not be read',
+    );
+    duplicatePurchases = 'failed';
+  }
+  return NextResponse.json(
+    { ok: true, ...result, strandedSends, droppedNotices, duplicatePurchases },
+    { status: 200 },
+  );
 });
