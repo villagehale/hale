@@ -4685,6 +4685,8 @@ async function restartFromReader(
 ): Promise<IntakeOutcome | null> {
   const { phoneE164, inbound, now } = args;
   const { providerId } = inbound;
+  // A start with no time of its own cannot be shown to be newer than the stop.
+  if (inbound.sentAt === null) return null;
   if (!(await readIntakeTurnClaim(database, providerId))) {
     await reenrolOnStart(
       database,

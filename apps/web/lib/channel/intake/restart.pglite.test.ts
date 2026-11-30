@@ -75,6 +75,8 @@ class Life {
   ended = false;
   /** Runs once the statement at this index has run. */
   afterStep: { index: number; run: () => Promise<unknown> } | null = null;
+  /** Each statement takes longer than the clock's tick. */
+  slow = false;
   readonly database: Database;
 
   constructor(private readonly limit = Number.POSITIVE_INFINITY) {
@@ -101,6 +103,7 @@ class Life {
             const index = this.steps.length - 1;
             const rows = await value.call(target, text, ...rest);
             if (this.afterStep?.index === index) await this.afterStep.run();
+            if (this.slow) await new Promise((resolve) => setTimeout(resolve, 5));
             return rows;
           };
         }
@@ -166,8 +169,9 @@ class Linq {
 interface Text {
   id: string;
   body: string;
-  /** Minutes after T0 the sender sent it. Linq says the same on every delivery. */
-  at: number;
+  /** Minutes after T0 the sender sent it. Linq says the same on every delivery. Null: Linq
+   * does not say. */
+  at: number | null;
   isGroup?: boolean;
 }
 
@@ -194,7 +198,7 @@ class Phone {
         sender_handle: { handle: this.number, is_me: false },
         chat: { id: this.chat, is_group: text.isGroup ?? false },
         parts: [{ type: 'text', value: text.body }],
-        sent_at: new Date(T0 + text.at * 60_000).toISOString(),
+        ...(text.at === null ? {} : { sent_at: new Date(T0 + text.at * 60_000).toISOString() }),
         service: 'iMessage',
       },
     });
@@ -286,7 +290,7 @@ async function seedStopped(
   return parent;
 }
 
-const START: Text = { id: 'start-1', body: 'START', at: 10 };
+const START = { id: 'start-1', body: 'START', at: 10 };
 
 async function liveChannels(userId: string): Promise<number> {
   const rows = await db.database
@@ -636,6 +640,25 @@ describe('a stop sent after a start stands', () => {
     expect(phone.linq.bubbles).toEqual([]);
   });
 
+  it('when it was said on another number of the same person, in another household', async () => {
+    const { phone, userId } = await seedStopped();
+    await phone.deliver(START, new Life(0));
+    const { familyId: other } = await seedFamily(db.database);
+    await db.database
+      .insert(schema.familyMembers)
+      .values({ familyId: other, userId, role: 'primary_parent' });
+    const second = '+15555550109';
+    await holdChannel({ userId, familyId: other }, second, { verified: -90, revoked: -80 });
+
+    expect(await new Phone(second).deliver({ id: 'stop-2', body: 'STOP', at: 20 })).toBe(
+      '200 intake',
+    );
+    expect(await phone.deliver(START)).toBe('200 ignored');
+
+    expect(await liveChannels(userId)).toBe(0);
+    expect(phone.linq.bubbles).toEqual([]);
+  });
+
   it('and a stop of another number before the start does not hold it (positive control)', async () => {
     const { phone, familyId, userId } = await seedStopped();
     await holdChannel({ userId, familyId }, '+15555550109', { verified: 1, revoked: 5 });
@@ -780,6 +803,30 @@ describe('a stop sent after a start stands', () => {
     expect(phone.linq.bubbles).toEqual([WELCOME]);
   });
 
+  /** The transaction begins before it waits for the other one, so its own time is no order. */
+  it('and each consent row is dated when it is written, after the wait for the number', async () => {
+    const { phone, userId } = await seedStopped();
+    const slow = () => Object.assign(new Life(), { slow: true });
+    await phone.deliver({ id: 'stop-2', body: 'STOP', at: 5 }, slow());
+    await phone.deliver(START, slow());
+    await phone.deliver({ id: 'stop-3', body: 'STOP', at: 20 }, slow());
+
+    const { rows } = await db.client.query<{ granted: boolean; after: boolean }>(
+      `select c.granted, c.granted_at > a.occurred_at as after
+         from (select *, row_number() over (order by granted_at) as n
+                 from consent_records where user_id = $1) c
+         join (select *, row_number() over (order by occurred_at) as n from audit_log
+                where action_taken in ('channel_sms_enrolled', 'channel_sms_revoked')) a using (n)
+        where n > 1 order by n`,
+      [userId],
+    );
+    expect(rows).toEqual([
+      { granted: false, after: true },
+      { granted: true, after: true },
+      { granted: false, after: true },
+    ]);
+  });
+
   it('and a stop from the old number of a parent who changed numbers says nothing about the new one', async () => {
     const { familyId, userId } = await seedParent('+15555550107');
     const oldNumber = '+15555550108';
@@ -848,6 +895,21 @@ describe('a start from a number that is not stopped is a text like any other', (
     expect(await liveChannels(old.parentUserId)).toBe(0);
     expect(await inboundRows(old.familyId)).toEqual([]);
   });
+
+  it.each([false, true])(
+    'from a number that stopped, when Linq does not say when it was sent (group: %s)',
+    async (isGroup) => {
+      const { phone, userId } = await seedStopped();
+      const ordinary = await phone.deliver({ id: 'text-1', body: 'hi', at: 30, isGroup });
+
+      expect(await phone.deliver({ id: 'start-2', body: 'START', at: null, isGroup })).toBe(
+        ordinary,
+      );
+
+      expect(await liveChannels(userId)).toBe(0);
+      expect(phone.linq.bubbles).toEqual([]);
+    },
+  );
 
   it('and from the old number of a parent who changed numbers it writes nothing', async () => {
     const { familyId, userId } = await seedParent('+15555550105');

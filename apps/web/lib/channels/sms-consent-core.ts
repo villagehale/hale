@@ -438,6 +438,7 @@ export async function revokeSmsChannel(
       granted: false,
       consentScope: SMS_CONSENT_SCOPE,
       policyVersion: POLICY_VERSION,
+      grantedAt: sql`clock_timestamp()`,
       ip: input.ip ?? null,
       userAgent: input.userAgent ?? null,
     });

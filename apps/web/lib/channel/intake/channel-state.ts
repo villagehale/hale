@@ -103,7 +103,6 @@ export async function findReenrollableChannelOwner(
     .where(
       and(
         eq(schema.consentRecords.userId, userId),
-        eq(schema.consentRecords.familyId, familyId),
         eq(schema.consentRecords.consentType, 'sms_service_messages'),
       ),
     );
@@ -122,7 +121,9 @@ function stopSentAt(evidence: unknown): number {
   return typeof sentAt === 'string' ? Date.parse(sentAt) : 0;
 }
 
-/** A stop and a start of one number, one after the other: each sees what the other wrote. */
+/** A stop and a start of one number, one after the other: each sees what the other wrote.
+ * The consent rows written after it are dated with the clock and not with the transaction,
+ * which began before the wait. */
 async function lockNumber(tx: Database, phoneE164: string): Promise<void> {
   const key = `sms_opt_out:${phoneBlindIndex(phoneE164)}`;
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${key}))`);
@@ -159,6 +160,7 @@ export async function recordStopAgain(
         granted: false,
         consentScope: SMS_CONSENT_SCOPE,
         policyVersion: POLICY_VERSION,
+        grantedAt: sql`clock_timestamp()`,
         evidence: { stopSentAt: input.sentAt.toISOString() },
       })
       .returning({ id: schema.consentRecords.id });
@@ -243,6 +245,7 @@ export async function reenrolOnStart(
         granted: true,
         consentScope: SMS_CONSENT_SCOPE,
         policyVersion: POLICY_VERSION,
+        grantedAt: sql`clock_timestamp()`,
         evidence: {
           verbatimReply: input.verbatimReply,
           interpretation: START_INTERPRETATION,
