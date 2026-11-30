@@ -10,6 +10,9 @@ overrides:
   tldts-core: 7.4.19
 
 patchedDependencies:
+  node-fetch@2.7.0:
+    hash: xu4k6wjdve7fp6vhto6xvks2za
+    path: patches/node-fetch@2.7.0.patch
   postgres@3.4.9:
     hash: qccqxnwq6fp73yo3x5knc6ukza
     path: patches/postgres@3.4.9.patch
@@ -3526,7 +3529,7 @@ snapshots:
       agentkeepalive: 4.6.0
       form-data-encoder: 1.7.2
       formdata-node: 4.4.1
-      node-fetch: 2.7.0
+      node-fetch: 2.7.0(patch_hash=xu4k6wjdve7fp6vhto6xvks2za)
     transitivePeerDependencies:
       - encoding
 
@@ -5428,7 +5431,7 @@ snapshots:
 
   node-domexception@1.0.0: {}
 
-  node-fetch@2.7.0:
+  node-fetch@2.7.0(patch_hash=xu4k6wjdve7fp6vhto6xvks2za):
     dependencies:
       whatwg-url: 5.0.0
 
