@@ -25,8 +25,8 @@ import { encryptString } from '~/lib/crypto/string-cipher';
 import { FakeRateLimiter } from '~/lib/rate-limit/fake';
 import {
   type ChannelMessageReceivedJob,
+  type CountedInbound,
   type InboundRouteDeps,
-  type InboundRouteOutcome,
   routeInboundText,
 } from './inbound-route';
 
@@ -45,7 +45,7 @@ interface Harness {
   /** The routed-outcome lines — the shell's one info line per authentic request. */
   infos: unknown[][];
   /** Every outcome the shell counted, in order (rule #11's rate). */
-  counted: InboundRouteOutcome[];
+  counted: CountedInbound[0][];
   deps: InboundRouteDeps;
   intakeBuilds: number;
   /** The transport each intake build was told the message arrived on. */
@@ -63,7 +63,7 @@ function harness(): Harness {
   const errors: unknown[][] = [];
   const warns: unknown[][] = [];
   const infos: unknown[][] = [];
-  const counted: InboundRouteOutcome[] = [];
+  const counted: CountedInbound[0][] = [];
   const state = { intakeBuilds: 0 };
   const intake: IntakeDeps = {
     transport,
@@ -106,7 +106,7 @@ function harness(): Harness {
           errors.push(args);
         },
       },
-      countOutcome: async (outcome) => {
+      countOutcome: async (...[outcome]) => {
         counted.push(outcome);
       },
       intake: (
@@ -327,7 +327,7 @@ describe('routing', () => {
 
     const outcome = await routeInboundText(h.deps, inbound({ body: '', media: [PHOTO] }));
 
-    expect(outcome).toBe('ignored');
+    expect(outcome).toEqual({ outcome: 'ignored', reason: 'opted_out' });
     expect(h.transport.sent).toHaveLength(0);
   });
 
@@ -377,7 +377,7 @@ describe('routing', () => {
       inbound({ from: 'not-a-number', body: '', media: [PHOTO] }),
     );
 
-    expect(outcome).toBe('ignored');
+    expect(outcome).toEqual({ outcome: 'ignored', reason: 'invalid_number' });
     expect(h.transport.sent).toHaveLength(0);
   });
 });

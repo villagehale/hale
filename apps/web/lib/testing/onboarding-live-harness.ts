@@ -9,6 +9,7 @@ import {
   emailFactsFromMessages,
 } from '~/lib/channel/connect/aha-read';
 import { sendConnectorConnectedText } from '~/lib/channel/connect/connected-notice';
+import { inboundOutcomeName } from '~/lib/channel/inbound-outcome';
 import { routeInboundText } from '~/lib/channel/inbound-route';
 import { type ActivityMapGroup, renderActivityMapBody } from '~/lib/channel/intake/activity-map';
 import {
@@ -310,7 +311,12 @@ export async function runOnboardingReplay(
       inbound,
     );
     const bubbles = transport.bodies().slice(from);
-    turns.push({ inbound: body, bubbles, ms: Date.now() - started, outcome });
+    turns.push({
+      inbound: body,
+      bubbles,
+      ms: Date.now() - started,
+      outcome: inboundOutcomeName(outcome),
+    });
     show(`> ${body}`, bubbles);
     if (outcome === 'handed_off') print("  (handed off to the coach: that reply is the worker's)");
   };

@@ -1,6 +1,8 @@
 import { canaryCaptureExtras } from '@hale/agent/canary-analytics';
 import { hashFamilyIdForEvents } from '@hale/flags';
 import { after } from 'next/server';
+import { IGNORE_REASONS, dropReason } from '~/lib/channel/inbound-outcome';
+import type { CountedInbound } from '~/lib/channel/inbound-route';
 import { familyIsCanary } from './canary-tag';
 import { type AnalyticsEvent, buildEvent } from './events';
 import { captureSafeException } from './exceptions';
@@ -246,8 +248,9 @@ const INBOUND_CAPTURE_TIMEOUT_MS = 4_000;
  */
 export async function captureInboundRouted(
   door: InboundDoor,
-  outcome: string,
+  ...counted: CountedInbound
 ): Promise<CaptureOutcome> {
+  const [outcome] = counted;
   const key = keyOrNull();
   if (!key) {
     return 'not_configured';
@@ -259,10 +262,14 @@ export async function captureInboundRouted(
   // so this stamps the event only — never the person.
   const distinctId = `door:${door}`;
   const safeOutcome = ENUM_TOKEN.test(outcome) ? outcome : 'unclassified';
+  const said = dropReason(...counted);
+  // A dropped text always carries a reason; one outside the closed set ships as a word.
+  const reason = said !== null && !IGNORE_REASONS.includes(said) ? 'unclassified' : said;
   const extras = canaryCaptureExtras(safeOutcome === 'handed_off_canary', distinctId);
   const { event, properties } = buildEvent('inbound_routed', {
     door,
     outcome: safeOutcome,
+    ...(reason === null ? {} : { reason }),
     ...extras.event,
   });
   try {

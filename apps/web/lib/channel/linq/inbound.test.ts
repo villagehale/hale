@@ -266,6 +266,113 @@ describe('handleLinqInboundRequest', () => {
     expect(h.fake.writes).toHaveLength(0);
   });
 
+  describe('an ignored inbound says why (VIL-777)', () => {
+    const texted = (change: (data: Record<string, unknown>) => void) => {
+      const body = JSON.parse(messageBody()) as { data: Record<string, unknown> };
+      change(body.data);
+      return JSON.stringify(body);
+    };
+    const event = (event_type: string, data: Record<string, unknown> = {}) =>
+      messageBody({ event_type, data: { chat_id: CHAT_ID, ...data } });
+
+    it.each<[string, () => string, unknown[], Record<string, unknown>]>([
+      [
+        "a copy of Hale's own text",
+        () => texted((data) => Object.assign(data, { direction: 'outbound' })),
+        ['ignored', 'self_echo'],
+        { outcome: 'ignored_outbound' },
+      ],
+      [
+        'an Apple ID sender',
+        () =>
+          texted((data) =>
+            Object.assign(data, {
+              sender_handle: { handle: 'parent@example.com', is_me: false },
+            }),
+          ),
+        ['ignored', 'email_handle'],
+        { outcome: 'ignored' },
+      ],
+      [
+        'a sender that is not a US or Canada number',
+        () =>
+          texted((data) =>
+            Object.assign(data, { sender_handle: { handle: '12345', is_me: false } }),
+          ),
+        ['ignored', 'invalid_number'],
+        { outcome: 'ignored' },
+      ],
+      [
+        'a group text from an Apple ID',
+        () =>
+          texted((data) =>
+            Object.assign(data, {
+              chat: { id: CHAT_ID, is_group: true },
+              sender_handle: { handle: 'parent@example.com', is_me: false },
+            }),
+          ),
+        ['ignored', 'group_unknown_sender'],
+        { outcome: 'group_unknown_sender', hold: 'not_sent' },
+      ],
+      [
+        'a typing bubble',
+        () => event('chat.typing_indicator.started'),
+        ['ignored', 'typing_indicator'],
+        { outcome: 'chat.typing_indicator.started' },
+      ],
+      [
+        'an event this door does not act on',
+        () => event('message.sent'),
+        ['ignored', 'unhandled_event'],
+        { outcome: 'ignored_event' },
+      ],
+    ])('%s', async (_what, body, counted, answer) => {
+      const h = harness();
+      const calls: unknown[][] = [];
+      const infos: string[] = [];
+      h.deps = {
+        ...h.deps,
+        holdGroup: async () => 'not_sent',
+        countOutcome: async (...args) => {
+          calls.push(args);
+        },
+        log: { ...h.deps.log, info: (fields: unknown) => infos.push(JSON.stringify(fields)) },
+      };
+      const res = await handleLinqInboundRequest(request(body()), h.deps);
+
+      expect(calls).toEqual([counted]);
+      await expect(res.json()).resolves.toEqual(answer);
+      expect(h.transport.sent).toHaveLength(0);
+      expect(infos.join()).not.toContain('parent@example.com');
+    });
+
+    it('logs the reason on the routed line, and counts a resend as a duplicate', async () => {
+      const h = harness();
+      const calls: unknown[][] = [];
+      const infos: unknown[] = [];
+      h.deps = {
+        ...h.deps,
+        countOutcome: async (...args) => {
+          calls.push(args);
+        },
+        log: { ...h.deps.log, info: (fields: unknown) => infos.push(fields) },
+      };
+      const email = texted((data) =>
+        Object.assign(data, { sender_handle: { handle: 'parent@example.com', is_me: false } }),
+      );
+      await handleLinqInboundRequest(request(email), h.deps);
+      expect(infos).toContainEqual({
+        outcome: 'ignored',
+        reason: 'email_handle',
+        providerMessageId: MESSAGE_ID,
+      });
+
+      await handleLinqInboundRequest(request(messageBody()), h.deps);
+      await handleLinqInboundRequest(request(messageBody()), h.deps);
+      expect(calls.slice(1)).toEqual([['intake'], ['duplicate']]);
+    });
+  });
+
   it('refuses a subscription URL that is not pinned to 2026-02-03', async () => {
     const h = harness();
     const body = messageBody();

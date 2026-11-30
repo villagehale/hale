@@ -10,6 +10,7 @@ import {
   emptyAha,
 } from '~/lib/channel/connect/aha-read';
 import { connectedReceiptBody } from '~/lib/channel/connect/connected-notice';
+import { inboundOutcomeName } from '~/lib/channel/inbound-outcome';
 import { routeInboundText } from '~/lib/channel/inbound-route';
 import {
   HALE_CONTACT_FIRST_NAME,
@@ -392,7 +393,7 @@ function conversation(options?: {
       );
       return {
         bodies: transport.bodies().slice(sentFrom),
-        outcome,
+        outcome: inboundOutcomeName(outcome),
         marks: marks.slice(from),
       };
     },

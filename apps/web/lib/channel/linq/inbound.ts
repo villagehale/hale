@@ -6,8 +6,18 @@ import { settleDutyMemory } from '~/lib/channel/coparent/duty/settle';
 import { shadowTapbackIfDuty, shadowWhenArmed } from '~/lib/channel/coparent/duty/shadow';
 import { applyDeliveryStatus } from '~/lib/channel/delivery-status';
 import {
+  type IgnoreReason,
+  countedFor,
+  countedInbound,
+  ignoredFor,
+  inboundOutcomeName,
+  loggedInbound,
+} from '~/lib/channel/inbound-outcome';
+import {
+  type CountedInbound,
   type InboundRouteDeps,
   type InboundRouteOutcome,
+  type NamedInboundOutcome,
   routeInboundText,
 } from '~/lib/channel/inbound-route';
 import { firstTouchLadderEnabled } from '~/lib/channel/intake/first-touch-flag';
@@ -369,8 +379,9 @@ export async function handleLinqInboundRequest(
   }
   if (parsed.kind === 'ignored') {
     const outcome = IGNORE_OUTCOME[parsed.reason];
-    deps.log.info({ outcome }, 'linq inbound: ignored');
-    await deps.countOutcome(ignoreCount(parsed.reason));
+    const counted = ignoreCount(parsed.reason);
+    deps.log.info({ outcome, reason: counted[1] ?? counted[0] }, 'linq inbound: ignored');
+    await deps.countOutcome(...counted);
     return json({ outcome });
   }
   if (parsed.kind === 'signal') return handleLinqSignal(deps, parsed.signal);
@@ -389,7 +400,7 @@ export async function handleLinqInboundRequest(
   try {
     const steered = await steerNotedCoparentOneToOne(deps.database, message, coparentPorts(deps));
     if (steered.type === 'done') {
-      outcome = steered.count;
+      outcome = reasoned(steered.count, 'group_coparent_quiet');
       answered = steered.body;
     } else {
       const trigger = matchLinqGroupTrigger(message.text);
@@ -474,12 +485,15 @@ export async function handleLinqInboundRequest(
       { outcome: answered.outcome, providerMessageId: message.messageId },
       'linq inbound: group trigger in the 1:1',
     );
-    await deps.countOutcome(outcome);
+    await deps.countOutcome(...countedInbound(outcome));
     return json(answered);
   }
-  deps.log.info({ outcome, providerMessageId: message.messageId }, 'linq inbound: routed');
-  await deps.countOutcome(outcome);
-  return json({ outcome });
+  deps.log.info(
+    { ...loggedInbound(outcome), providerMessageId: message.messageId },
+    'linq inbound: routed',
+  );
+  await deps.countOutcome(...countedInbound(outcome));
+  return json({ outcome: inboundOutcomeName(outcome) });
 }
 
 async function handleLinqLocation(
@@ -543,9 +557,9 @@ async function handleLinqLocation(
     // chat as a 1:1 (`channel_messages.in_group`): unknown is recorded as unknown.
     isGroup: undefined,
   });
-  deps.log.info({ outcome }, 'linq inbound: location share continued the ladder');
-  await deps.countOutcome(outcome);
-  return json({ outcome });
+  deps.log.info(loggedInbound(outcome), 'linq inbound: location share continued the ladder');
+  await deps.countOutcome(...countedInbound(outcome));
+  return json({ outcome: inboundOutcomeName(outcome) });
 }
 
 async function routeOneToOne(
@@ -651,7 +665,7 @@ async function privateCalendarReply(
   if (!reply.handled) return null;
   deps.log.info({ outcome: reply.outcome }, 'linq inbound: private calendar reply');
   return {
-    count: reply.count,
+    count: reasoned(reply.count, 'calendar_reply_unsent'),
     body: {
       outcome: reply.outcome,
       ...(reply.notice ? { notice: reply.notice } : {}),
@@ -701,7 +715,7 @@ async function tryGroupExperienceTurn(
   );
   if (!groupExperienceTakesTheTurn(result)) return null;
   deps.log.info({ outcome: result.outcome }, 'linq inbound: group experience');
-  await deps.countOutcome(result.count);
+  await deps.countOutcome(...countedFor(result.count, 'group_experience_quiet'));
   return json({
     outcome: result.outcome,
     ...(result.notice ? { notice: result.notice } : {}),
@@ -739,7 +753,7 @@ async function tryGroupExperiencePollVote(
   );
   if (!vote.handled) return null;
   deps.log.info({ outcome: vote.outcome }, 'linq inbound: group experience poll vote');
-  await deps.countOutcome(vote.count);
+  await deps.countOutcome(...countedFor(vote.count, 'group_experience_quiet'));
   return json({ outcome: vote.outcome });
 }
 
@@ -785,7 +799,7 @@ async function tryGroupPlanRsvpTurn(
     { outcome: rsvp.outcome },
     input.tapback ? 'linq inbound: group plan rsvp tapback' : 'linq inbound: group plan rsvp',
   );
-  await deps.countOutcome(rsvp.count);
+  await deps.countOutcome(...countedFor(rsvp.count, 'group_plan_quiet'));
   return json({
     outcome: rsvp.outcome,
     ...(rsvp.notice ? { notice: rsvp.notice } : {}),
@@ -838,7 +852,7 @@ async function tryGroupPollCardVote(
   );
   if (!vote.handled) return null;
   deps.log.info({ outcome: vote.outcome }, 'linq inbound: group poll card vote');
-  await deps.countOutcome(vote.count);
+  await deps.countOutcome(...countedFor(vote.count, 'group_plan_quiet'));
   return json({
     outcome: vote.outcome,
     ...(vote.notice ? { notice: vote.notice } : {}),
@@ -1010,7 +1024,7 @@ async function handleLinqGroup(
         { outcome: shared.outcome, aside: shared.aside },
         'linq inbound: multi-family group',
       );
-      await deps.countOutcome(shared.count);
+      await deps.countOutcome(...countedFor(shared.count, 'group_shared_quiet'));
       return json({
         outcome: shared.outcome,
         ...(shared.notice ? { notice: shared.notice } : {}),
@@ -1021,13 +1035,13 @@ async function handleLinqGroup(
     const stopped = await stopInGroup(deps.database, message, rosterPorts(deps));
     if (stopped.handled) {
       deps.log.info({ outcome: stopped.outcome }, 'linq inbound: group STOP');
-      await deps.countOutcome(stopped.count);
+      await deps.countOutcome(...countedFor(stopped.count, 'group_opt_out'));
       return json(stopped.body);
     }
     const turn = await takeRosterTurn(deps.database, message, rosterPorts(deps));
     if (turn.handled) {
       deps.log.info({ outcome: turn.outcome }, 'linq inbound: group roster');
-      await deps.countOutcome(turn.count);
+      await deps.countOutcome(...countedFor(turn.count, 'group_roster_quiet'));
       return json(turn.body);
     }
   }
@@ -1040,7 +1054,7 @@ async function handleLinqGroup(
   }
   if (coparent.type === 'done') {
     deps.log.info({ outcome: coparent.outcome }, 'linq inbound: group coparent');
-    await deps.countOutcome(coparent.count);
+    await deps.countOutcome(...countedFor(coparent.count, 'group_coparent_quiet'));
     return json(coparent.body);
   }
 
@@ -1065,7 +1079,7 @@ async function handleLinqGroup(
   if (!linqGroupOnboardingV2Enabled() && (await shouldHoldGroupStranger(deps.database, message))) {
     if (optOut === 'stop') {
       deps.log.info({ outcome: 'group_opt_out' }, 'linq inbound: group opt-out, no reply');
-      await deps.countOutcome('ignored');
+      await deps.countOutcome('ignored', 'group_opt_out');
       return json({ outcome: 'group_opt_out' });
     }
     const held = await holdTrueStrangerOnce(deps.database, {
@@ -1076,7 +1090,7 @@ async function handleLinqGroup(
     });
     if (held !== 'no_family') {
       deps.log.info({ outcome: 'group_unknown_sender', hold: held }, 'linq inbound: group held');
-      await deps.countOutcome('ignored');
+      await deps.countOutcome('ignored', 'group_unknown_sender');
       return json({ outcome: 'group_unknown_sender', hold: held });
     }
   }
@@ -1089,7 +1103,7 @@ async function handleLinqGroup(
   if (mapped.status !== 'same_family') {
     if (optOut === 'stop') {
       deps.log.info({ outcome: 'group_opt_out' }, 'linq inbound: group opt-out, no reply');
-      await deps.countOutcome('ignored');
+      await deps.countOutcome('ignored', 'group_opt_out');
       return json({ outcome: 'group_opt_out' });
     }
     const hold = deps.holdGroup ?? ((input: { chatId: string }) => holdUnknownGroupSender(input));
@@ -1097,7 +1111,7 @@ async function handleLinqGroup(
     const outcome =
       mapped.status === 'unknown_sender' ? 'group_unknown_sender' : 'group_mixed_family';
     deps.log.info({ outcome, hold: held }, 'linq inbound: group held');
-    await deps.countOutcome('ignored');
+    await deps.countOutcome('ignored', outcome);
     return json({ outcome, hold: held });
   }
 
@@ -1112,7 +1126,7 @@ async function handleLinqGroup(
       { outcome: 'group_unclaimed' },
       'linq inbound: group is not the household thread',
     );
-    await deps.countOutcome('ignored');
+    await deps.countOutcome('ignored', 'group_unclaimed');
     return json({ outcome: 'group_unclaimed' });
   }
 
@@ -1289,7 +1303,7 @@ async function routeClaimedGroup(
         { outcome: 'group_turn_reader_off', providerMessageId: message.messageId },
         'linq inbound: group turn',
       );
-      await deps.countOutcome('ignored');
+      await deps.countOutcome('ignored', 'group_turn_reader_off');
       return json({ outcome: 'group_turn_reader_off' });
     }
     const mentionFacts = optOut
@@ -1315,14 +1329,17 @@ async function routeClaimedGroup(
         { outcome: 'group_turn_unread', providerMessageId: message.messageId },
         'linq inbound: group turn',
       );
-      await deps.countOutcome('ignored');
+      await deps.countOutcome('ignored', 'group_turn_unread');
       return json({ outcome: 'group_turn_unread' });
     }
     const turn = groupTurnFromReading(reading, optOut);
     if (turn.route === 'duty' || turn.route === 'ignore') {
       const outcome = turn.route === 'duty' ? 'group_duty_statement' : turn.outcome;
       deps.log.info({ outcome, providerMessageId: message.messageId }, 'linq inbound: group turn');
-      await deps.countOutcome('ignored');
+      await deps.countOutcome(
+        'ignored',
+        turn.route === 'duty' ? 'group_duty_statement' : 'group_not_addressed',
+      );
       return json({ outcome });
     }
     if (turn.route === 'coach') {
@@ -1351,7 +1368,7 @@ async function routeClaimedGroup(
           },
           'linq inbound: group turn',
         );
-        await deps.countOutcome('ignored');
+        await deps.countOutcome('ignored', 'group_coach_refused');
         return json({ outcome: 'group_coach_refused', reason: audience.reason });
       }
       const limiter = deps.groupLimiter ?? new PostgresRateLimiter(deps.database);
@@ -1375,7 +1392,7 @@ async function routeClaimedGroup(
           { outcome: reminder, providerMessageId: message.messageId },
           'linq inbound: group turn',
         );
-        await deps.countOutcome(reminderCount(reminder));
+        await deps.countOutcome(...countedInbound(reminderCount(reminder)));
         // Released for redelivery: Linq retries a 503 and the turn runs again from the top.
         if (reminder === 'group_reminder_retry') return json({ outcome: reminder }, 503);
         return json({ outcome: reminder });
@@ -1394,9 +1411,12 @@ async function routeClaimedGroup(
     budget,
     media: message.media,
   });
-  deps.log.info({ outcome, providerMessageId: message.messageId }, 'linq inbound: group routed');
-  await deps.countOutcome(outcome);
-  return json({ outcome });
+  deps.log.info(
+    { ...loggedInbound(outcome), providerMessageId: message.messageId },
+    'linq inbound: group routed',
+  );
+  await deps.countOutcome(...countedInbound(outcome));
+  return json({ outcome: inboundOutcomeName(outcome) });
 }
 
 /**
@@ -1477,7 +1497,7 @@ async function claimGroupFromTrigger(
     claim.status === 'claimed_by_other_family' || claim.status === 'already_other_chat';
   if (!accepted && !claimWasRefused) {
     deps.log.info({ outcome: claim.status }, 'linq inbound: group claim did not land');
-    await deps.countOutcome('ignored');
+    await deps.countOutcome('ignored', 'group_claim_refused');
     return json({ outcome: 'group_claim_refused', claim: claim.status });
   }
 
@@ -1565,7 +1585,10 @@ async function answerGroupTriggerInOneToOne(
     : await linqGroupLineMissing(language);
   if (!text) {
     deps.log.info({ reason: 'model_unreachable' }, 'linq inbound: group instruction unreachable');
-    return { count: 'ignored', body: { outcome: 'group_trigger_in_1to1', notice: 'not_sent' } };
+    return {
+      count: ignoredFor('group_trigger_unwritten'),
+      body: { outcome: 'group_trigger_in_1to1', notice: 'not_sent' },
+    };
   }
   const notice = await deliverLinqGroupNotice(deps.database, {
     familyId: mapped.familyId,
@@ -1652,7 +1675,7 @@ async function handleLinqSignal(deps: LinqDoorDeps, signal: LinqSignal): Promise
           isFromMe: signal.isFromMe,
         })
       : 'linq_background_no_family';
-    await deps.countOutcome('ignored');
+    await deps.countOutcome('ignored', 'chat_background');
     return json({ outcome });
   }
   if (signal.event === 'participant.removed' && signal.chatId) {
@@ -1677,7 +1700,7 @@ async function handleLinqSignal(deps: LinqDoorDeps, signal: LinqSignal): Promise
     );
     if (added.handled) {
       deps.log.info({ outcome: added.outcome }, 'linq inbound: multi-family Hale added');
-      await deps.countOutcome(added.count);
+      await deps.countOutcome(...countedFor(added.count, 'group_shared_quiet'));
       return json({
         outcome: added.outcome,
         ...(added.notice ? { notice: added.notice } : {}),
@@ -1698,7 +1721,9 @@ async function handleLinqSignal(deps: LinqDoorDeps, signal: LinqSignal): Promise
           ? await sayNoFamilyYet(deps.database, { chatId: rosterTrigger.chatId, ...ports })
           : null;
     deps.log.info({ outcome: roster.outcome, ask: said?.outcome }, 'linq roster');
-    await deps.countOutcome(said && 'notice' in said ? 'intake' : 'ignored');
+    await deps.countOutcome(
+      ...countedFor(said && 'notice' in said ? 'intake' : 'ignored', 'group_roster_quiet'),
+    );
     return json({
       outcome: roster.outcome,
       ...(said ? { ask: said.outcome } : {}),
@@ -1716,11 +1741,11 @@ async function handleLinqSignal(deps: LinqDoorDeps, signal: LinqSignal): Promise
       now: deps.now?.() ?? new Date(),
     });
     deps.log.info({ outcome: ejected.outcome }, 'linq inbound: Hale removed from the group');
-    await deps.countOutcome('ignored');
+    await deps.countOutcome('ignored', 'participant_change');
     return json({ outcome: ejected.outcome });
   }
   if (signal.isFromMe) {
-    await deps.countOutcome('ignored');
+    await deps.countOutcome('ignored', 'own_signal');
     return json({ outcome: 'signal_from_me' });
   }
   if (
@@ -1752,7 +1777,7 @@ async function handleLinqSignal(deps: LinqDoorDeps, signal: LinqSignal): Promise
   ) {
     const option = await lookupLinqPollOption(deps.database, signal.optionId);
     if (!option) {
-      await deps.countOutcome('ignored');
+      await deps.countOutcome('ignored', 'poll_option_unknown');
       return json({ outcome: 'poll_option_unknown' });
     }
     const mapped = await mapGroupHandlesToFamily(deps.database, {
@@ -1760,7 +1785,7 @@ async function handleLinqSignal(deps: LinqDoorDeps, signal: LinqSignal): Promise
       others: [],
     });
     if (mapped.status !== 'same_family' || mapped.familyId !== option.familyId) {
-      await deps.countOutcome('ignored');
+      await deps.countOutcome('ignored', 'poll_sender_unknown');
       return json({ outcome: 'poll_sender_unknown' });
     }
     // Same as a 1:1 message: mark read overlaps the turn and cannot fail it.
@@ -1812,7 +1837,7 @@ async function handleLinqSignal(deps: LinqDoorDeps, signal: LinqSignal): Promise
             optionText: option.text,
             now: deps.now?.() ?? new Date(),
           });
-          outcome = vote === 'ignored' ? 'ignored' : 'poll_logistics';
+          outcome = vote === 'ignored' ? ignoredFor('poll_vote_not_taken') : 'poll_logistics';
         }
       } else if (option.choiceKind === 'none' || isYearFindPollNone(option.text)) {
         const recorded = await recordHandledInbound(
@@ -1864,8 +1889,8 @@ async function handleLinqSignal(deps: LinqDoorDeps, signal: LinqSignal): Promise
         );
       }
     }
-    await deps.countOutcome(outcome);
-    return json({ outcome });
+    await deps.countOutcome(...countedInbound(outcome));
+    return json({ outcome: inboundOutcomeName(outcome) });
   }
   if (signal.event === 'participant.added' && signal.chatId && linqMultiFamilyGroupsEnabled()) {
     const added = await noticeSharedGroupAdded(
@@ -1880,7 +1905,7 @@ async function handleLinqSignal(deps: LinqDoorDeps, signal: LinqSignal): Promise
     );
     if (added.handled) {
       deps.log.info({ outcome: added.outcome }, 'linq inbound: multi-family Hale added');
-      await deps.countOutcome(added.count);
+      await deps.countOutcome(...countedFor(added.count, 'group_shared_quiet'));
       return json({
         outcome: added.outcome,
         ...(added.notice ? { notice: added.notice } : {}),
@@ -1900,7 +1925,7 @@ async function handleLinqSignal(deps: LinqDoorDeps, signal: LinqSignal): Promise
       listHandles: ports.listHandles,
     });
     if (roster.outcome === 'not_migrated') {
-      await deps.countOutcome('ignored');
+      await deps.countOutcome('ignored', 'group_roster_quiet');
       return json({ outcome: roster.outcome });
     }
     const asked = await askParticipantAdded(deps.database, {
@@ -1910,7 +1935,9 @@ async function handleLinqSignal(deps: LinqDoorDeps, signal: LinqSignal): Promise
       voice: ports.voice,
       send: ports.send,
     });
-    await deps.countOutcome(asked.outcome === 'member_asked' ? 'intake' : 'ignored');
+    await deps.countOutcome(
+      ...countedFor(asked.outcome === 'member_asked' ? 'intake' : 'ignored', 'group_roster_quiet'),
+    );
     return json({
       outcome: asked.outcome,
       ...('notice' in asked ? { notice: asked.notice } : {}),
@@ -1934,7 +1961,12 @@ async function handleLinqSignal(deps: LinqDoorDeps, signal: LinqSignal): Promise
         send: deps.sendGroupText,
         voice: deps.groupVoice,
       });
-      await deps.countOutcome(seated.outcome === 'group_member_seated' ? 'intake' : 'ignored');
+      await deps.countOutcome(
+        ...countedFor(
+          seated.outcome === 'group_member_seated' ? 'intake' : 'ignored',
+          'participant_change',
+        ),
+      );
       return json({
         outcome: seated.outcome,
         ...(seated.outcome === 'group_member_seated'
@@ -1961,7 +1993,7 @@ async function handleLinqSignal(deps: LinqDoorDeps, signal: LinqSignal): Promise
           now,
         })
       : null;
-    await deps.countOutcome('ignored');
+    await deps.countOutcome('ignored', 'participant_change');
     return json({
       outcome:
         multi?.outcome === 'linq_multi_family_unseated'
@@ -2000,7 +2032,7 @@ async function handleLinqSignal(deps: LinqDoorDeps, signal: LinqSignal): Promise
           now,
         })
       : null;
-    await deps.countOutcome('ignored');
+    await deps.countOutcome('ignored', 'participant_change');
     return json({
       outcome:
         multi?.outcome === 'linq_multi_family_unseated'
@@ -2022,7 +2054,7 @@ async function handleLinqSignal(deps: LinqDoorDeps, signal: LinqSignal): Promise
       participantHandle: signal.participantHandle,
       now: deps.now?.() ?? new Date(),
     });
-    await deps.countOutcome('ignored');
+    await deps.countOutcome('ignored', 'participant_change');
     return json({ outcome: multi.outcome });
   }
   if (
@@ -2041,7 +2073,7 @@ async function handleLinqSignal(deps: LinqDoorDeps, signal: LinqSignal): Promise
         via: 'participant_added',
       });
       if (label.status === 'needs_own_reply') {
-        await deps.countOutcome('ignored');
+        await deps.countOutcome('ignored', 'group_seat_needs_own_reply');
         return json({ outcome: 'seat_needs_own_reply' });
       }
     }
@@ -2068,7 +2100,7 @@ async function handleLinqSignal(deps: LinqDoorDeps, signal: LinqSignal): Promise
     );
     if (calendarTap.handled) {
       deps.log.info({ outcome: calendarTap.outcome }, 'linq inbound: calendar tapback');
-      await deps.countOutcome(calendarTap.count);
+      await deps.countOutcome(...countedFor(calendarTap.count, 'calendar_reply_unsent'));
       return json({
         outcome: calendarTap.outcome,
         ...(calendarTap.notice ? { notice: calendarTap.notice } : {}),
@@ -2104,7 +2136,7 @@ async function handleLinqSignal(deps: LinqDoorDeps, signal: LinqSignal): Promise
     );
     if (reacted.handled) {
       deps.log.info({ outcome: reacted.outcome }, 'linq inbound: multi-family tapback');
-      await deps.countOutcome(reacted.count);
+      await deps.countOutcome(...countedFor(reacted.count, 'group_shared_quiet'));
       return json({
         outcome: reacted.outcome,
         ...(reacted.notice ? { notice: reacted.notice } : {}),
@@ -2188,7 +2220,7 @@ async function handleLinqSignal(deps: LinqDoorDeps, signal: LinqSignal): Promise
       }
     }
   }
-  await deps.countOutcome('ignored');
+  await deps.countOutcome('ignored', SIGNAL_IGNORED_AS[signal.event]);
   return json({ outcome: signal.event });
 }
 
@@ -2218,12 +2250,12 @@ async function handleLinqLineHealth(
   const sendingLine = sendingLineE164();
   if (sendingLine === null) {
     deps.log.info({ outcome: 'no_sending_line' }, 'linq line health: no sending line, ignored');
-    await deps.countOutcome('ignored');
+    await deps.countOutcome('ignored', 'line_status_not_ours');
     return json({ outcome: 'no_sending_line' });
   }
   if (line.phoneNumber !== sendingLine) {
     deps.log.info({ outcome: 'other_line' }, 'linq line health: not the sending line, ignored');
-    await deps.countOutcome('ignored');
+    await deps.countOutcome('ignored', 'line_status_not_ours');
     return json({ outcome: 'other_line' });
   }
   const paused = lineHealthPauses(line);
@@ -2264,8 +2296,30 @@ const IGNORE_OUTCOME = {
   outbound: 'ignored_outbound',
 } as const;
 
-/** The counter's vocabulary is the SMS door's. Group / outbound / other events
- * are `ignored`; a body we cannot read is `malformed`. */
-function ignoreCount(reason: keyof typeof IGNORE_OUTCOME): InboundRouteOutcome {
-  return reason === 'malformed' || reason === 'unsupported_version' ? 'malformed' : 'ignored';
+/** A body we cannot read is `malformed`. A copy of Hale's own text is `self_echo`, so it
+ * stops inflating what looks like a dropped parent. */
+function ignoreCount(reason: keyof typeof IGNORE_OUTCOME): CountedInbound {
+  if (reason === 'malformed' || reason === 'unsupported_version') return ['malformed'];
+  return ['ignored', reason === 'outbound' ? 'self_echo' : 'unhandled_event'];
+}
+
+/** What a Linq signal no branch above took was. */
+const SIGNAL_IGNORED_AS: Record<LinqSignal['event'], IgnoreReason> = {
+  'reaction.added': 'reaction',
+  'reaction.removed': 'reaction',
+  'chat.typing_indicator.started': 'typing_indicator',
+  'chat.typing_indicator.stopped': 'typing_indicator',
+  'poll.vote.added': 'poll_vote',
+  'poll.vote.removed': 'poll_vote',
+  'participant.added': 'participant_change',
+  'participant.removed': 'participant_change',
+  'chat.created': 'chat_created',
+  'chat.background_updated': 'chat_background',
+};
+
+function reasoned(
+  count: NamedInboundOutcome | 'ignored',
+  reason: IgnoreReason,
+): InboundRouteOutcome {
+  return count === 'ignored' ? ignoredFor(reason) : count;
 }

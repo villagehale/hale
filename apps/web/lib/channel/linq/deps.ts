@@ -14,8 +14,8 @@ export function linqInboundDeps(): InboundRouteDeps {
     intake: buildIntakeDeps,
     enqueue: enqueueChannelMessageReceived,
     log: console,
-    countOutcome: async (outcome) => {
-      await captureInboundRouted('imessage', outcome);
+    countOutcome: async (...counted) => {
+      await captureInboundRouted('imessage', ...counted);
     },
   };
 }
