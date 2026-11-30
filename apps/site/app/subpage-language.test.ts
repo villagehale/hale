@@ -216,7 +216,6 @@ describe('/pricing — the tier cards have anatomy', () => {
         'Live find',
         'Finds what fits',
         'Group chats and your co-parent',
-        'A nudge when a weekend’s empty',
       ],
     },
     {
@@ -231,8 +230,7 @@ describe('/pricing — the tier cards have anatomy', () => {
       name: 'Max',
       features: [
         'Everything in Plus',
-        'The highest limits on searches',
-        'Priority support',
+        'Searches deeper and watches more spots and signups at once.',
         'Help with sign-ups',
       ],
     },
@@ -257,7 +255,7 @@ describe('/pricing — the tier cards have anatomy', () => {
   });
 
   it('lists every shipped feature, and marks Plus and Max coming soon', () => {
-    expect(TIERS.flatMap((tier) => tier.features)).toHaveLength(12);
+    expect(TIERS.flatMap((tier) => tier.features)).toHaveLength(10);
     for (const tier of TIERS) {
       for (const feature of tier.features) {
         expect(rawText(html)).toContain(feature);

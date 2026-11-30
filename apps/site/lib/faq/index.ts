@@ -99,7 +99,7 @@ export const FAQ: readonly FaqItem[] = [
     id: 'how-often-will-hale-text-me',
     question: 'How often will Hale text me?',
     answer:
-      'You text first. Hale answers in the thread, and it does not text a number that has not texted it.',
+      'Mostly when you text it. Hale also texts on its own when something needs you, like a reminder, a date that moved, a spot that opened or an empty weekend it can help fill. It decides each time, keeps it short, and stops when you tell it to, in any words.',
   },
   {
     id: 'will-hale-tell-me-if-a-class-is-any-good',

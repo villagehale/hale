@@ -253,8 +253,8 @@ describe('/checkout/success', () => {
     expect(main).toContain('Welcome to Hale Max.');
     expect(main).toContain('What’s in Max');
     expect(main).toContain('Everything in Plus');
-    expect(main).toContain('Highest limits on searches');
-    expect(main).toContain('Priority support');
+    expect(main).toContain('Searches deeper and watches more spots and signups at once.');
+    expect(main).not.toMatch(/\b(highest|most)\b/i);
     expect(main).not.toContain('Knows your family');
     expect(main).not.toContain('Welcome to Hale Plus.');
   });
