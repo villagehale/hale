@@ -686,7 +686,7 @@ describe.each(FLAG_SETS)('refund flags: %s', (_set, flags) => {
       expect(await endedRows()).toEqual([]);
     });
 
-    it.each(['canceled', 'incomplete_expired', 'unpaid', 'incomplete', 'paused'])(
+    it.each(['canceled', 'incomplete_expired', 'unpaid', 'incomplete', 'paused', 'past_due'])(
       'the plan on the family’s row is `%s` at Stripe while the row says paid: no cancel, one page',
       async (status) => {
         const { first, duplicate, familyId } = await openDuplicate();
@@ -715,9 +715,23 @@ describe.each(FLAG_SETS)('refund flags: %s', (_set, flags) => {
       expect(pageTexts()).toEqual([pageText(familyId)]);
     });
 
-    it.each(['trialing', 'past_due'])('a plan that is `%s` at Stripe is live', async (status) => {
+    it.each([
+      ['at the end of its period', { cancel_at_period_end: true }],
+      ['on a day', { cancel_at: 1_900_000_000 }],
+    ])('the plan on the family’s row is set to end %s: no cancel, one page', async (_when, end) => {
+      const { first, duplicate, familyId } = await openDuplicate();
+      Object.assign(subscription(first.subscriptionId), end);
+
+      for (let run = 0; run < 3; run += 1) await cronAfter(15 * MINUTE);
+
+      expect(asks).toEqual([]);
+      expect(statusOf(duplicate)).toBe('active');
+      expect(pageTexts()).toEqual([pageText(familyId)]);
+    });
+
+    it('a plan that is `trialing` at Stripe is live', async () => {
       const { first, duplicate } = await openDuplicate();
-      endAtStripe(first, status);
+      endAtStripe(first, 'trialing');
 
       await cronAfter(5 * MINUTE);
 

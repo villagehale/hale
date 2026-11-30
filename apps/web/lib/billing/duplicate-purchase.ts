@@ -21,8 +21,9 @@ import { pinnedGet, stripePlanReaderFromEnv } from './stripe-charge-context';
  * one is paged. One that has not is paged, and with DUPLICATE_PURCHASE_RECANCEL_ENABLED on is
  * asked for again first. That ask takes a plan away on nobody's tap, so it is made only
  * while the family is on a paid plan, the subscription on its row is another one, and Stripe
- * itself shows that other one live: the row can still say paid after it has ended, and then
- * the duplicate is the only plan the parent has. Anything else is for the person paged.
+ * itself shows that other one live, paid and not set to end: the row can still say paid after
+ * it has ended, and then the duplicate is the only plan the parent has. Anything else is for
+ * the person paged.
  *
  * Older than three days it is left alone: by then somebody may have swapped the two by hand.
  */
@@ -51,16 +52,23 @@ interface Stripe {
   stripeFetch?: typeof fetch;
 }
 
+interface AtStripe {
+  status: string;
+  /** Set to end, though it is live today. */
+  ending: boolean;
+}
+
 /** Null without a key, and when Stripe names no status. */
-async function statusAtStripe(
+async function subscriptionAtStripe(
   subscriptionId: string,
   { env = process.env, stripeFetch = fetch }: Stripe,
-): Promise<string | null> {
+): Promise<AtStripe | null> {
   const secret = env.STRIPE_SECRET_KEY?.trim();
   if (!secret) return null;
   const path = `/v1/subscriptions/${encodeURIComponent(subscriptionId)}`;
-  const { status } = await pinnedGet(secret, path, stripeFetch);
-  return typeof status === 'string' ? status : null;
+  const { status, cancel_at, cancel_at_period_end } = await pinnedGet(secret, path, stripeFetch);
+  if (typeof status !== 'string') return null;
+  return { status, ending: cancel_at_period_end === true || typeof cancel_at === 'number' };
 }
 
 /** A run that listed the purchase before another settled it adds no second row. */
@@ -100,15 +108,15 @@ export async function endDuplicateSubscription(
     );
     return 'not_configured';
   }
-  let status: string | null = null;
+  let read: AtStripe | null = null;
   try {
     await reader.cancelSubscription(purchase.subscriptionId);
-    status = await statusAtStripe(purchase.subscriptionId, stripe);
+    read = await subscriptionAtStripe(purchase.subscriptionId, stripe);
   } catch (err) {
     logNotEnded(err);
     return 'not_ended';
   }
-  if (!status || !ENDED_SUBSCRIPTION.has(status)) {
+  if (!read || !ENDED_SUBSCRIPTION.has(read.status)) {
     logNotEnded();
     return 'not_ended';
   }
@@ -227,9 +235,9 @@ async function settle(
   if (!(await takeLease(database, purchase.id, stamp))) return 'busy';
   try {
     // Before anything is cancelled: a yes whose process ended, or a cancel made by hand.
-    const status = await readStatus(purchase.subscriptionId, stripe);
-    if (status === null) return 'open';
-    if (ENDED_SUBSCRIPTION.has(status)) {
+    const read = await readSubscription(purchase.subscriptionId, stripe);
+    if (read === null) return 'open';
+    if (ENDED_SUBSCRIPTION.has(read.status)) {
       await recordEnded(database, purchase);
       return 'ended';
     }
@@ -251,14 +259,16 @@ async function holdsAnotherLivePlan(
   if (!family || !familyAlreadySubscribed(family)) return false;
   const stored = family.stripeSubscriptionId;
   if (!stored || stored === subscriptionId) return false;
-  const status = await readStatus(stored, stripe);
-  return status !== null && LIVE_SUBSCRIPTION.has(status);
+  const plan = await readSubscription(stored, stripe);
+  if (plan === null || !LIVE_SUBSCRIPTION.has(plan.status)) return false;
+  // Failing or about to end, it may not be the one to leave the parent with.
+  return plan.status !== 'past_due' && !plan.ending;
 }
 
 /** A Stripe that does not answer has shown nothing: neither ended nor live. */
-async function readStatus(subscriptionId: string, stripe: Stripe): Promise<string | null> {
+async function readSubscription(subscriptionId: string, stripe: Stripe): Promise<AtStripe | null> {
   try {
-    return await statusAtStripe(subscriptionId, stripe);
+    return await subscriptionAtStripe(subscriptionId, stripe);
   } catch (err) {
     console.warn(
       {
