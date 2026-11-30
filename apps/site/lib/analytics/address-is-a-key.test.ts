@@ -192,11 +192,12 @@ describe('a tag loads', () => {
     readFirstTouchSourceCode('?s=earlyon-aurora', sessionStorage);
     expect(await start()).toEqual(LOADED);
     clear();
-    vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
+    const refused = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
       throw new DOMException('denied', 'SecurityError');
     });
     expect(() => window.sessionStorage).toThrow('denied');
     expect(pageHoldsSecret()).toBe(false);
+    refused.mockRestore();
   });
 });
 
