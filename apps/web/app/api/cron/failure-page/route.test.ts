@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const pageFailureAlertsMock = vi.fn();
 const settleStrandedMock = vi.fn();
+const pageDroppedMock = vi.fn();
 const pager = { page: async () => 'paged' as const };
 
 vi.mock('~/lib/monitoring/failure-page', () => ({
@@ -16,6 +17,9 @@ vi.mock('~/lib/monitoring/failure-page', () => ({
 }));
 vi.mock('~/lib/channel/parent-send', () => ({
   settleStrandedParentSends: (...args: unknown[]) => settleStrandedMock(...args),
+}));
+vi.mock('~/lib/billing/notices/owed-page', () => ({
+  pageDroppedNotices: (...args: unknown[]) => pageDroppedMock(...args),
 }));
 vi.mock('~/lib/db', () => ({ db: () => ({}) }));
 
@@ -30,6 +34,7 @@ describe('GET /api/cron/failure-page', () => {
     process.env.CRON_SECRET = SECRET;
     pageFailureAlertsMock.mockReset();
     settleStrandedMock.mockReset();
+    pageDroppedMock.mockReset();
   });
 
   afterEach(() => {
@@ -69,6 +74,7 @@ describe('GET /api/cron/failure-page', () => {
     });
 
     settleStrandedMock.mockResolvedValue(2);
+    pageDroppedMock.mockResolvedValue(3);
 
     const response = await GET(request());
 
@@ -82,7 +88,9 @@ describe('GET /api/cron/failure-page', () => {
       deferredPileups: { posted: 0, deduped: 0, failed: 0 },
       optOutHolds: { posted: 0, deduped: 0, failed: 0 },
       strandedSends: 2,
+      droppedNotices: 3,
     });
+    expect(pageDroppedMock).toHaveBeenCalledWith({}, { now: expect.any(Date), pager });
     expect(pageFailureAlertsMock).toHaveBeenCalledTimes(1);
     expect(settleStrandedMock).toHaveBeenCalledWith(
       {},
@@ -102,5 +110,26 @@ describe('GET /api/cron/failure-page', () => {
         parentTemplateKeys: ['connector:fresh_link'],
       },
     );
+  });
+
+  it('answers the rest when the dropped billing texts cannot be read, and says so', async () => {
+    const { GET } = await import('./route');
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+    pageFailureAlertsMock.mockResolvedValue({ turns: { posted: 1, deduped: 0, failed: 0 } });
+    settleStrandedMock.mockResolvedValue(0);
+    pageDroppedMock.mockRejectedValue(new TypeError('the statement names a parent'));
+
+    const response = await GET(request());
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      ok: true,
+      turns: { posted: 1 },
+      droppedNotices: 'failed',
+    });
+    expect(said.mock.calls[0]).toEqual([
+      { err: 'TypeError' },
+      'failure page: the dropped billing notices could not be read',
+    ]);
   });
 });

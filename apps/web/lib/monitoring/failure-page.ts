@@ -245,6 +245,8 @@ export const OPS_PAGE_VOCABULARY = {
       'stale',
       'unrecorded',
       'unexpected',
+      // VIL-840. Said only by the sweep, which no longer knows what the last try failed on.
+      'send_retries_exhausted',
     ],
   },
   /** A co-parent duty ask or ack Linq never accepted: nothing reached the parents. */
