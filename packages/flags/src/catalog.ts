@@ -164,6 +164,9 @@ export const FLAGS = [
     default: true,
   }),
   exact('inbound-photo-facts', 'INBOUND_PHOTO_FACTS_ENABLED'),
+  // VIL-792. The date on that page may be offered for the parent's week. Inert while
+  // inbound photo facts are off. Exact `true`; anything else, `true\n` included, is off.
+  exact('inbound-photo-dates', 'INBOUND_PHOTO_DATES_ENABLED', { envOnly: true }),
   exact('intake-stated-place', 'INTAKE_STATED_PLACE_ENABLED'),
   exact('intake-photo-read', 'INTAKE_PHOTO_READ_ENABLED'),
   exact('interest-passport', 'INTEREST_PASSPORT_ENABLED'),

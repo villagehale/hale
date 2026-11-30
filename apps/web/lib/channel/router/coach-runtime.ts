@@ -3,6 +3,7 @@ import type { CapabilityNotes } from '~/lib/channel/capabilities/ledger';
 import type { ExperienceCardIntent } from '~/lib/channel/coach/experience-card-tool';
 import type { ReactionChoice } from '~/lib/channel/coach/reaction-tool';
 import type { InboundMediaPart } from '~/lib/channel/inbound-media';
+import type { PhotoDateOffer, PhotoKeep } from '~/lib/channel/inbound-photo-dates';
 import type { TurnPhotoFacts } from '~/lib/channel/inbound-photo-facts';
 import type { PlanOffer } from '~/lib/channel/plan/offer';
 import type { SpotWatchIntent } from '~/lib/channel/spots/store';
@@ -99,6 +100,12 @@ export interface ChannelTurn {
    */
   photoFacts?: TurnPhotoFacts;
   /**
+   * VIL-792 — what may be kept off this turn's photo or PDF, or why nothing may. Set by the
+   * coach runtime, and only on a 1:1 turn that carried one while INBOUND_PHOTO_DATES_ENABLED
+   * is lit. Present, it is the only thing propose_calendar_add may ask about.
+   */
+  photoKeep?: PhotoKeep;
+  /**
    * How many texts the parent sent back to back that this turn reads as one (burst.ts).
    * Absent unless two or more, so a lone turn keeps its prompt bytes and cache keys.
    */
@@ -189,6 +196,12 @@ export interface ChannelTurnResult {
    * production runtime always sets it; absent means no email was read.
    */
   emailRead?: boolean;
+  /**
+   * VIL-792 — present on a lit turn that carried a photo or a PDF. `offer` is the page's
+   * own occasion the coach asked about, or null when it asked about none. The router writes
+   * the offer row after the send, and reads no other offer out of this reply.
+   */
+  photoDate?: { offer: PhotoDateOffer | null };
 }
 
 export interface ChannelCoachRuntime {

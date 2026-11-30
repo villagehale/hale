@@ -58,6 +58,14 @@ const INDIRECT_WRITE_SITES: Record<string, readonly string[]> = {
     'parent_send_unsent',
   ],
   'apps/web/lib/channel/linq/household-calendar.ts': ['sms_reply_sent', 'calendar_alert_sent'],
+  // VIL-792. The placed offer names the page it was read off, or the email. The no is a
+  // literal and is listed too.
+  'apps/web/lib/integrations/email-alert-offer.ts': [
+    'email_alert_event_added',
+    'photo_date_added',
+    'photo_date_declined',
+    'action.superseded_by_calendar_offer',
+  ],
   // VIL-479. One helper writes Hale's edit and a parent's edit of their own bubble.
   'apps/web/lib/channel/linq/edit.ts': ['linq_message_edited', 'linq_parent_message_edited'],
   // VIL-226. One audit helper writes every verb of the hourly proactive review, and a

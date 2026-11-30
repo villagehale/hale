@@ -45,6 +45,12 @@ import {
   readInboundMedia,
 } from '~/lib/channel/inbound-media';
 import {
+  type PhotoDateOffer,
+  inboundPhotoDatesEnabled,
+  photoKeepFor,
+  photoKeepForModel,
+} from '~/lib/channel/inbound-photo-dates';
+import {
   type PhotoFacts,
   type ReadPhotoFactsInput,
   type TurnPhotoFacts,
@@ -105,6 +111,7 @@ import { POLICY_VERSION } from '~/lib/consent';
 import { appBaseUrl } from '~/lib/cron/email-compliance';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { DEFAULT_TIMEZONE } from '~/lib/format/datetime';
+import { occasionAlreadyHeld } from '~/lib/integrations/email-alert-offer';
 import { HOT_SMS_CLIENT_OPTIONS, activityClient, budgetedAnthropic } from '~/lib/pipeline/client';
 import { createLiveClassAvailabilityReader } from '~/lib/registration/class-availability';
 import { createFetchBody } from '~/lib/registration/verify-sweep';
@@ -339,6 +346,8 @@ export interface ChannelCoachPorts {
     onSignupOffer: (offer: RecordedSignupOffer) => void,
     /** The family row's plan. Absent treats the household as Plus (today's budgets). */
     planTier?: PlanTier,
+    /** VIL-792: the page's own occasion the turn asked about; the router records it. */
+    onPhotoDate?: (offer: PhotoDateOffer) => void,
   ): RegisteredTool[];
   /**
    * WHAT OTHER FAMILIES NEARBY SAID about one of the activities this turn offered, or
@@ -431,6 +440,12 @@ export interface ChannelCoachPorts {
    * canned line is sent.
    */
   readPhotoFacts?(input: ReadPhotoFactsInput): Promise<PhotoFacts | null>;
+  /**
+   * VIL-792 — whether a date read off that photo or PDF may be offered for the week
+   * (`INBOUND_PHOTO_DATES_ENABLED`, inert without inbound photo facts). Absent or false:
+   * no `photoFacts.keep`, no addendum, and propose_calendar_add is the one it was.
+   */
+  photoDatesEnabled?(): boolean;
   runAgent(args: RunAgentArgs): Promise<RunAgentResult>;
   recordRun(run: ChannelRunRecord): Promise<void>;
   now(): Date;
@@ -479,6 +494,8 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
       const signupOffers: RecordedSignupOffer[] = [];
       // VIL-495: the model chose to say this reply as a voice memo.
       let voiceChosen = false;
+      // VIL-792: the occasion on the page this turn asked to keep. One per message.
+      let photoDateOffer: PhotoDateOffer | null = null;
       // VIL-680: the tapback the model chose for the parent's message. LAST CALL WINS.
       let reactionChoice: ReactionChoice | null = null;
       // VIL-447: writes a failed turn must take back (shared-list adds and check-offs), so
@@ -750,6 +767,21 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         { stage: 'coach', ...llmFamilyContext(turn.familyId) },
         () => photoFactsForTurn(turn, ports, media.blocks, now, timeZone),
       );
+      // VIL-792. Decided for every lit turn that carried a photo or a PDF, read or not: a
+      // page nothing was read off must not be a way to draft from what only the model saw.
+      const photoKeep =
+        turn.audience === 'direct' &&
+        media.blocks.length > 0 &&
+        (ports.photoFactsEnabled?.() ?? false) &&
+        (ports.photoDatesEnabled?.() ?? false)
+          ? photoKeepFor({
+              facts: photoFacts,
+              parentWords: turn.body,
+              children,
+              now,
+              timeZone,
+            })
+          : null;
       // A 1:1 turn the router lit for several bubbles gets their addendum, last. Every
       // other turn keeps the skill object it already had, and its recordings their keys.
       const bubblesLit = turn.replyBubbles === true && turn.audience === 'direct';
@@ -758,16 +790,30 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
       const skillForTurn = augmentCoachSkillForBubbles(
         augmentCoachSkillForReactions(
           photoFacts
-            ? augmentCoachSkillForPhotoFacts(coachSkill, await loadCronSkill('coach-photo-facts'))
+            ? augmentCoachSkillForPhotoFacts(
+                augmentCoachSkillForPhotoFacts(
+                  coachSkill,
+                  await loadCronSkill('coach-photo-facts'),
+                ),
+                photoKeep ? await loadCronSkill('coach-photo-dates') : null,
+              )
             : coachSkill,
           reactLit ? await loadCronSkill('coach-reaction') : null,
         ),
         bubblesLit ? await loadCronSkill('coach-bubbles') : null,
       );
       if (photoFacts) {
-        Object.assign(context, { photoFacts });
+        Object.assign(context, {
+          photoFacts: photoKeep
+            ? { ...photoFacts, keep: photoKeepForModel(photoKeep) }
+            : photoFacts,
+        });
       }
-      const turnForTools = photoFacts ? { ...turn, photoFacts } : turn;
+      const turnForTools = {
+        ...turn,
+        ...(photoFacts ? { photoFacts } : {}),
+        ...(photoKeep ? { photoKeep } : {}),
+      };
       // VIL-439 (T18): every group turn sees only group-safe context and tools. No flag:
       // the router sets the group audience for any message the door marked in_group.
       const groupScoped = turn.audience === 'group';
@@ -815,6 +861,9 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   signupOffers.push(offer);
                 },
                 familyContext.planTier,
+                (offer) => {
+                  photoDateOffer = offer;
+                },
               );
               // VIL-439 (T18): no inbox, memory or Gmail tools in a group, and calendar reads
               // are busy-only, on every group turn. VIL-615: once read_email returns text,
@@ -1150,6 +1199,8 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 voiceMemo: voiceChosen && !noticeReady,
                 draftedActionIds,
                 emailRead: emailRead(),
+                // A Gmail draft notice replaces the answer, and the sentence that asked.
+                ...(photoKeep ? { photoDate: { offer: noticeReady ? null : photoDateOffer } } : {}),
                 // Absent on a turn not lit for reactions, so its result is today's.
                 ...(reactLit ? { reaction: chosen ? { ...chosen, otherToolCalls } : null } : {}),
               };
@@ -1264,6 +1315,7 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
     experienceCardsEnabled: linqExperiencesEnabled,
     voiceMemosEnabled: linqVoiceMemosEnabled,
     photoFactsEnabled: inboundPhotoFactsEnabled,
+    photoDatesEnabled: inboundPhotoDatesEnabled,
     groupLeaveEnabled: linqGroupLeaveEnabled,
     groupLeaveCheck: (chatId) => groupLeaveEligibility({ chatId, explicitAsk: true }),
     emailReader: productionCoachEmailReader(database),
@@ -1348,6 +1400,7 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
       familyCountry,
       onSignupOffer,
       planTier,
+      onPhotoDate,
     ) => {
       const listJournal = createGroupListJournal();
       const factReader: FactReader =
@@ -1465,6 +1518,21 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
               journal: listJournal,
             }
           : null,
+        ...(turn.photoKeep && onPhotoDate
+          ? {
+              photoDate: {
+                keep: turn.photoKeep,
+                alreadyHeld: ({ title, startsAt }) =>
+                  occasionAlreadyHeld(database, {
+                    familyId: turn.familyId,
+                    parentUserId: turn.parentUserId,
+                    title,
+                    startsAt,
+                  }),
+                onOffer: onPhotoDate,
+              },
+            }
+          : {}),
         providerWatch: browserUseWatchEnabled()
           ? {
               database,

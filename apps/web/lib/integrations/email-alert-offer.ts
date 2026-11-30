@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { type Database, householdFamilyEvent, schema } from '@hale/db';
-import { noteTaskCompleted } from '~/lib/analytics/product-hooks';
 import { and, desc, eq, gt, isNull, ne, sql } from 'drizzle-orm';
+import { noteTaskCompleted } from '~/lib/analytics/product-hooks';
 import {
   calendarInstantsClose,
   matchingCalendarAddId,
@@ -19,6 +19,8 @@ import type { OfferReceiptFacts } from './offer-receipt';
  * message is one coach offer, via `messageId`.
  */
 export const COACH_CALENDAR_INTEGRATION_ID = '00000000-0000-4000-8000-000000000410';
+/** VIL-792. The same, for an offer read off a photo or a PDF (photo-date-offer.ts). */
+export const PHOTO_DATE_INTEGRATION_ID = '00000000-0000-4000-8000-000000000792';
 
 /**
  * THE YES AT THE END OF AN EMAIL ALERT — the row it lands in, and what it does.
@@ -289,18 +291,21 @@ export async function handleEmailAlertOfferReply(
     parentReply: input.parentReply,
   };
 
+  const fromPage = offer.integrationId === PHOTO_DATE_INTEGRATION_ID;
   if (input.polarity === 'no') {
+    if (fromPage) await auditPhotoDateDeclined(database, offer, input);
     return { status: 'declined', offerId: offer.id, facts };
   }
 
   // The parent already refused this add. A later YES must not place it, even
   // while the offer is still open because its decline receipt has not gone out.
   if (
-    await parentDeclinedCalendarAdd(database, {
+    (fromPage && (await photoDateDeclined(database, offer, input))) ||
+    (await parentDeclinedCalendarAdd(database, {
       familyId: input.familyId,
       title: offer.title,
       startsAt: offer.startsAt,
-    })
+    }))
   ) {
     return { status: 'declined', offerId: offer.id, facts: { ...facts, happened: 'declined' } };
   }
@@ -454,6 +459,45 @@ async function parentDeclinedCalendarAdd(
   });
 }
 
+async function photoDateDeclined(
+  database: Database,
+  offer: OpenEmailAlertOffer,
+  input: { familyId: string },
+): Promise<boolean> {
+  const [declined] = await database
+    .select({ id: schema.auditLog.id })
+    .from(schema.auditLog)
+    .where(
+      and(
+        eq(schema.auditLog.familyId, input.familyId),
+        eq(schema.auditLog.actionTaken, 'photo_date_declined'),
+        sql`${schema.auditLog.after} ->> 'offer' = ${offer.id}`,
+      ),
+    )
+    .limit(1);
+  return declined !== undefined;
+}
+
+/** A photo date has no draft behind it whose decline is audited, so its no is audited here,
+ * once: a turn whose receipt did not go out is driven again. */
+async function auditPhotoDateDeclined(
+  database: Database,
+  offer: OpenEmailAlertOffer,
+  input: { familyId: string; parentUserId: string },
+): Promise<void> {
+  if (await photoDateDeclined(database, offer, input)) return;
+  await database.insert(schema.auditLog).values({
+    familyId: input.familyId,
+    actor: input.parentUserId,
+    actionTaken: 'photo_date_declined',
+    // The parent it is about, so their own copy holds the row and no one else's does.
+    targetTable: 'users',
+    targetId: input.parentUserId,
+    after: { offer: offer.id },
+    audience: input.parentUserId,
+  });
+}
+
 /**
  * The claim, then the row.
  *
@@ -504,13 +548,14 @@ async function placeOfferedEvent(
   // changed nothing, and audit_log is append-only, so a second row there would be a second
   // claim that a calendar entry was created.
   if (placed[0]) {
+    const fromPage = offer.integrationId === PHOTO_DATE_INTEGRATION_ID;
     await database.insert(schema.auditLog).values({
       familyId: input.familyId,
       // The PARENT, by their own id: they asked for this row, and the column's contract
       // is 'system' or a user uuid (audit.ts). 'system' here would attribute a parent's
       // decision to Hale.
       actor: input.parentUserId,
-      actionTaken: 'email_alert_event_added',
+      actionTaken: fromPage ? 'photo_date_added' : 'email_alert_event_added',
       targetTable: 'family_events',
       targetId: eventId,
       // The extraction KIND and nothing else. Not the title, not the place, not the time:
@@ -518,7 +563,12 @@ async function placeOfferedEvent(
       // never redacted (the alert's own audit row keeps the same rule).
       after: { kind: offer.kind },
     });
-    noteTaskCompleted({ familyId: input.familyId, type: 'email_action', source: 'email' });
+    noteTaskCompleted({
+      familyId: input.familyId,
+      ...(fromPage
+        ? { type: 'calendar_change' as const, source: 'photo' }
+        : { type: 'email_action' as const, source: 'email' }),
+    });
   }
 
   // THE BOOKING THIS EMAIL ALSO WROTE, now on the calendar. Two rows from one email, so
@@ -731,6 +781,8 @@ export async function recordCoachCalendarOffer(
     startsAt: Date;
     location: string | null;
     now: Date;
+    /** Where the occasion came from. Absent: the coach's own sentence. */
+    integrationId?: typeof PHOTO_DATE_INTEGRATION_ID;
   },
 ): Promise<CoachCalendarOfferOutcome> {
   const title = input.title.trim();
@@ -771,7 +823,7 @@ export async function recordCoachCalendarOffer(
   const recorded = await recordEmailAlertOffer(database, {
     familyId: input.familyId,
     parentUserId: input.parentUserId,
-    integrationId: COACH_CALENDAR_INTEGRATION_ID,
+    integrationId: input.integrationId ?? COACH_CALENDAR_INTEGRATION_ID,
     messageId: `coach:${input.channelMessageId}`,
     channelMessageId: input.channelMessageId,
     draft: { kind: 'new_event', title, startsAt: input.startsAt, location: input.location },

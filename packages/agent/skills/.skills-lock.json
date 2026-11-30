@@ -215,6 +215,10 @@
     "file": "coach-no-stop-keyword.md",
     "sha256": "339c6245f99f89fe37107926bd2afc34cd74dee9a2c4913f3a2bc4520a2855eb"
   },
+  "coach-photo-dates.md": {
+    "file": "coach-photo-dates.md",
+    "sha256": "2b2abb6fd508ad93cb240b59f34d899be4e8b77efa856517d9a97246ba365f83"
+  },
   "coach-photo-facts.md": {
     "file": "coach-photo-facts.md",
     "sha256": "50cb3d0323f8852c0397103a7dafbe2bc604c543b1d9f2387a625b541095e0a9"

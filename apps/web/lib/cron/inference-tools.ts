@@ -523,7 +523,8 @@ async function loadDistillTurns(
         isNull(schema.messages.deletedAt),
         // VIL-616: a reply written after `read_email` may repeat a stranger's name,
         // number or code. The router marks its row, and no fact is learned from it.
-        sql`coalesce(${schema.messages.source} ->> 'kind', '') <> 'read_email'`,
+        // VIL-792: the same for a reply about a page the parent sent.
+        sql`coalesce(${schema.messages.source} ->> 'kind', '') not in ('read_email', 'inbound_photo')`,
       ),
     )
     .orderBy(desc(schema.messages.createdAt))

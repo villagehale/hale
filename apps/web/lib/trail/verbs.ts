@@ -348,6 +348,10 @@ export const AUDIT_VERBS = [
   // VIL-619 · the one-time scrub of the email previews older alerts kept.
   'email_alert_snippets_scrubbed',
   'email_alert_event_added',
+  // VIL-792 · a date read off a photo or PDF: asked, put on the week, left off it.
+  'photo_date_offered',
+  'photo_date_added',
+  'photo_date_declined',
   'activity_booking_recorded',
   'activity_booking_cancelled',
   'calendar_alert_sent',
@@ -1389,6 +1393,20 @@ const VERBS: Record<AuditVerb, Verb> = {
   email_alert_event_added: {
     sentence: 'you put something from your email on your week',
     family: 'done',
+  },
+  // VIL-792. The ask and the no are about one adult's own text: their audience, off History
+  // and the family export. The yes is the parent's decision, like the row above.
+  photo_date_offered: {
+    sentence: 'Hale asked you about putting a date from a photo on your week',
+    family: 'note',
+  },
+  photo_date_added: {
+    sentence: 'you put a date from a photo on your week',
+    family: 'done',
+  },
+  photo_date_declined: {
+    sentence: 'you left a date from a photo off your week',
+    family: 'note',
   },
   // A provider's receipt, written down so Hale can check back on it. 'note', not 'done':
   // Hale did not put the family in the class and must not read as though it had - it
@@ -2603,6 +2621,9 @@ export const INTERNAL_TRAIL_VERBS = [
   'ack_eta_promised',
   'ack_eta_deadline',
   'ack_eta_late_note_sent',
+  // VIL-792. One parent was asked about a date on a page they sent, or said no to it.
+  'photo_date_offered',
+  'photo_date_declined',
   // VIL-686. One giver's own draw text: about that adult alone.
   'linq_secret_santa_draw_sent',
   // A failed write. The parent's History would otherwise read it as Hale choosing quiet.

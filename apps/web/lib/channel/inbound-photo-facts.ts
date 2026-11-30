@@ -23,7 +23,7 @@ import {
  * Dark (`INBOUND_PHOTO_FACTS_ENABLED` unset): the extract never runs, PDFs stay
  * unwatched files, and the coach's prompt bytes are today's. Lit: one forced-tool
  * turn reads the blocks, Zod validates, and the facts ride this turn only. Nothing is
- * stored. No parent-facing copy is produced here; if the model cannot write the coach
+ * stored, except the one date a parent says yes to (VIL-792, inbound-photo-dates.ts). No parent-facing copy is produced here; if the model cannot write the coach
  * reply, nothing is sent. What code keeps of the read is in inbound-photo-facts-read.ts.
  */
 

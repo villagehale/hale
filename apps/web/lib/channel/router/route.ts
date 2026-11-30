@@ -163,6 +163,7 @@ import {
   parentTimeZoneForOffer,
   recordCoachCalendarOffer,
 } from '~/lib/integrations/email-alert-offer';
+import { recordPhotoDateOffer } from '~/lib/integrations/photo-date-offer';
 import { noteCrisisReplySent, pageOps, reportTurnFailures } from '~/lib/monitoring/failure-page';
 import {
   type IncidentFailure,
@@ -2732,11 +2733,33 @@ async function recordCoachOfferFromReply(
     /** What the parent got (runAgentTurn): nothing said, nothing offered. */
     said: string;
     channelMessageId: string;
+    /** VIL-792: a lit photo turn. Only the page's own occasion may become an offer. */
+    photoDate: ChannelTurnResult['photoDate'];
     now: Date;
   },
 ): Promise<void> {
   if (input.said.trim() === '') return;
   try {
+    if (input.photoDate) {
+      const { offer } = input.photoDate;
+      const outcome = offer
+        ? await recordPhotoDateOffer(deps.database, {
+            familyId: input.familyId,
+            parentUserId: input.parentUserId,
+            channelMessageId: input.channelMessageId,
+            offer,
+            said: input.said,
+            sentence: await deps.calendarOffers.readCoach({
+              text: input.said,
+              now: input.now,
+              timeZone: offer.timeZone,
+            }),
+            now: input.now,
+          })
+        : 'no_date_asked';
+      deps.log.info({ outcome }, 'channel router: photo date offer');
+      return;
+    }
     const timeZone = await parentTimeZoneForOffer(deps.database, input.parentUserId);
     const extracted = await deps.calendarOffers.readCoach({
       text: input.said,
@@ -2885,12 +2908,18 @@ async function runAgentTurn(
       emailRead,
       capabilityNotes,
       signupOffers,
+      photoDate,
       singleBubble,
       reaction: chosenReaction,
     } = await composeReconciledReply(deps, args, view);
     // VIL-616: a reply written after reading an email may repeat the sender's words, so
     // its thread row says so and the nightly memory writer leaves it out.
-    const threadSource: schema.MessageSource | null = emailRead ? { kind: 'read_email' } : null;
+    // VIL-792: so may a reply about a page, and nothing on it is remembered without a yes.
+    const threadSource: schema.MessageSource | null = emailRead
+      ? { kind: 'read_email' }
+      : photoDate
+        ? { kind: 'inbound_photo' }
+        : null;
     // VIL-504 · a model that wrote nothing is answered with nothing. No fixed line
     // stands in for an empty reply (absolute-zero fixed parent copy). A card the model
     // chose does not go either: it rides beside the words (VIL-495 Design lock), and
@@ -3133,6 +3162,7 @@ async function runAgentTurn(
       parentUserId: args.turn.parentUserId,
       said,
       channelMessageId,
+      photoDate,
       now: args.turn.now,
     });
     // THE MENU THE COACH JUST OFFERED (VIL-304). This turn was an answer Hale could not
@@ -3187,7 +3217,7 @@ async function runAgentTurn(
         await deps.rememberWorkstream({
           familyId: args.turn.familyId,
           parentText: args.turn.body,
-          haleText: said,
+          haleText: photoDate ? '' : said,
           provenance: args.job.channel_message_id,
           now: args.turn.now,
         });
