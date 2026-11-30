@@ -94,6 +94,7 @@ export const CALENDAR_WITHDRAW_REASONS = [
   'household_said_maybe',
   'plan_changed',
   'no_thread',
+  'erasure_scheduled',
 ] as const;
 export type CalendarWithdrawReason = (typeof CALENDAR_WITHDRAW_REASONS)[number];
 

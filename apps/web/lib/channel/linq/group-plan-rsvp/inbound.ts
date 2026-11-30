@@ -1,6 +1,7 @@
 import { type Database, schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { payerThreadProof } from '~/lib/billing/notices/thread';
+import { googleSendGate } from '~/lib/channel/connect/google-send-receipt';
 import { findHaleDirectChat } from '~/lib/channel/outbound-transport';
 import { proactiveSendsPaused } from '~/lib/channel/proactive/flag';
 import { DEFAULT_TIMEZONE } from '~/lib/format/datetime';
@@ -130,15 +131,19 @@ function ledgeredSend(ports: GroupPlanRsvpInboundPorts) {
         });
 }
 
+/** A `reply` answers that parent's own message in this turn. Nothing else does. */
+type CalendarSpeech = 'reply' | 'unprompted';
+
 /**
  * The one way a calendar line leaves. Everything that decides whether it may is read here,
  * after it was written: the row it is about, the parent's seat in that household and this
- * group, and their own 1:1 thread. An earlier read only saves a model call.
+ * group, their own 1:1 thread, and, for a line nobody texted for, a hold on their number
+ * and an erasure of their family. An earlier read only saves a model call.
  */
-function privateCalendarSend(ports: CalendarSendPorts) {
+function privateCalendarSend(ports: CalendarSendPorts, speech: CalendarSpeech) {
   return {
     async send(line: CalendarPrivateLine) {
-      const refused = await calendarLineRefused(ports, line);
+      const refused = await calendarLineRefused(ports, line, speech);
       if (refused) {
         console.info(
           { outcome: `group_plan_calendar_${refused}`, kind: line.kind },
@@ -172,6 +177,7 @@ type CalendarSendPorts = Pick<
 async function calendarLineRefused(
   ports: CalendarSendPorts,
   line: CalendarPrivateLine,
+  speech: CalendarSpeech,
 ): Promise<CalendarUnsentReason | null> {
   if (!line.userId) return 'no_parent';
   if (
@@ -198,8 +204,14 @@ async function calendarLineRefused(
     before: null,
     findDirectChat: ports.findDirectChat ?? ((phone) => findHaleDirectChat(phone)),
   });
-  if (proof === 'thread') return null;
-  return proof === 'unread' ? 'thread_unread' : 'no_thread';
+  if (proof !== 'thread') return proof === 'unread' ? 'thread_unread' : 'no_thread';
+  if (speech === 'reply') return null;
+  const gate = await googleSendGate(ports.database, {
+    familyId: line.familyId,
+    parentUserId: line.userId,
+  });
+  if (gate === 'stopped') return 'no_parent';
+  return gate === 'open' ? null : gate;
 }
 
 /**
@@ -298,7 +310,7 @@ export async function considerGroupPlanRsvp(
       households: postgresGroupPlanHouseholds(ports.database),
       calendar: postgresGroupPlanCalendarWriter(ports.database),
       consentReader: ports.consentReader ?? sharedCalendarConsentReader(),
-      privateSend: privateCalendarSend(ports),
+      privateSend: privateCalendarSend(ports, 'reply'),
       pager: ports.pager ?? failurePageOpsPager(() => ports.database),
     },
   );
@@ -309,13 +321,14 @@ function calendarPorts(
     GroupPlanRsvpInboundPorts,
     'database' | 'now' | 'composer' | 'consentReader' | 'oneToOne' | 'findDirectChat' | 'pager'
   >,
+  speech: CalendarSpeech,
 ) {
   return {
     households: postgresGroupPlanHouseholds(ports.database),
     calendar: postgresGroupPlanCalendarWriter(ports.database),
     consentReader: ports.consentReader ?? sharedCalendarConsentReader(),
     composer: ports.composer,
-    privateSend: privateCalendarSend(ports),
+    privateSend: privateCalendarSend(ports, speech),
     pager: ports.pager ?? failurePageOpsPager(() => ports.database),
   };
 }
@@ -455,7 +468,7 @@ export async function considerPrivateCalendarReply(
       consentId: consent.id,
       ...(decided ? { decided } : {}),
     },
-    { store, ...calendarPorts(ports) },
+    { store, ...calendarPorts(ports, 'reply') },
   );
   if (!answered.consumed) return { handled: false };
   const tally = (await store.loadTally(plan.id)).tally;
@@ -488,7 +501,7 @@ export async function considerCalendarTapback(
       language: await householdLanguage(ports.database, found.consent.familyId),
       now: ports.now,
     },
-    { store, ...calendarPorts(ports) },
+    { store, ...calendarPorts(ports, 'reply') },
   );
   if (!answered.consumed) return { handled: false };
   const tally = (await store.loadTally(found.plan.id)).tally;
@@ -506,7 +519,8 @@ const OWED_FOR_MS = 24 * 60 * 60_000;
 /**
  * One household's owed line. A failure pages #ops and leaves the row owed, so the next run
  * tries it again on the same Linq key. A debt that is over (a day old, the plan closed or
- * past, or nobody left to tell) is dropped only after the page that says so has left.
+ * past, or nobody left to tell) is dropped only after the page that says so has left. One
+ * to a family that asked to be erased ends with no page: nothing is wrong.
  */
 async function settleOneHousehold(
   ports: OwedPorts,
@@ -517,14 +531,17 @@ async function settleOneHousehold(
   const pager = ports.pager ?? failurePageOpsPager(() => database);
   const store = createPostgresGroupPlanRsvpStore(database);
   const settle = () => settleWrittenCalendar(database, row.id, now);
+  const end = async (reason: 'send_failed' | 'erasure_scheduled') => {
+    if (row.status === 'written') await settle();
+    else await store.releaseCalendarAsk(row.id, null, reason);
+  };
   const drop = async (failure: 'given_up' | 'no_recipient') => {
     console.error(
       { outcome: 'group_plan_calendar_dropped', failure, ref: row.id, planId: row.planId },
       "group plan calendar: one household's owed line is over, not sent",
     );
     if (!(await pageCalendar(pager, row.id, failure))) return;
-    if (row.status === 'written') await settle();
-    else await store.releaseCalendarAsk(row.id, null, 'send_failed');
+    await end('send_failed');
   };
   try {
     if (
@@ -543,17 +560,18 @@ async function settleOneHousehold(
         language: await householdLanguage(database, row.familyId),
         now,
         holdLine:
-          inRun &&
-          (proactiveSendsPaused() ||
+          proactiveSendsPaused() ||
+          (inRun &&
             followupBlockedByQuietHours(
               now,
               (await store.householdTimeZone(row.familyId)) ?? DEFAULT_TIMEZONE,
             )),
       },
-      { store, ...calendarPorts(ports) },
+      { store, ...calendarPorts(ports, 'unprompted') },
       settle,
     );
     if (line.status === 'no_recipient') return await drop('no_recipient');
+    if (line.status === 'erasure_scheduled') return await end('erasure_scheduled');
     if (line.status !== 'owed') return;
     console.error(
       { outcome: 'group_plan_calendar_owed', failure: line.failure, ref: row.id },

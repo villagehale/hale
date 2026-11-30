@@ -613,12 +613,15 @@ export type OwedLine =
   | { status: 'settled' }
   /** Still owed, and why. */
   | { status: 'owed'; failure: CalendarPageFailure }
-  /** Owed, and not now: it waits for the run's hours. */
+  /** Owed, and not now: it waits for the run's hours, or for a hold to be lifted. */
   | { status: 'held' }
   /** Nobody in the household may be told. */
-  | { status: 'no_recipient' };
+  | { status: 'no_recipient' }
+  /** Nothing unprompted goes to this family any more. */
+  | { status: 'erasure_scheduled' };
 
 function owedLine(reason: CalendarSkipReason): OwedLine {
+  if (reason === 'held' || reason === 'erasure_scheduled') return { status: reason };
   const failure = unsentFailure(reason);
   if (failure === null) return { status: 'settled' };
   return failure === 'no_recipient' ? { status: failure } : { status: 'owed', failure };
@@ -630,7 +633,7 @@ interface OwedInput {
   userId: string | null;
   language: ReplyLanguage | null;
   now: Date;
-  /** The copy may move at any hour; a line waits for the run's hours. */
+  /** The copy may move at any time; a line waits for the run's hours and for a pause. */
   holdLine: boolean;
 }
 

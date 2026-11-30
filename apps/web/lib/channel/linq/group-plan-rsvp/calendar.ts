@@ -177,6 +177,10 @@ export type CalendarUnsentReason =
   | 'thread_unread'
   /** No longer a parent of that household who sits in the group. */
   | 'not_a_parent'
+  /** A text of theirs may be a stop that is not recorded yet. */
+  | 'held'
+  /** Their family asked to be erased. */
+  | 'erasure_scheduled'
   /** A lock, or the household's own answer, replaced the row this line is about. */
   | 'withdrawn';
 

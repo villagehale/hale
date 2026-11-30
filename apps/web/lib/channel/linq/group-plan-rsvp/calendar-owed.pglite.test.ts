@@ -1,6 +1,7 @@
 import { schema } from '@hale/db';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { STOP_PENDING_HOLD, placeHold } from '~/lib/channel/intake/opt-out-hold';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { type TestDb, createTestDb } from '~/lib/testing/pglite';
@@ -72,7 +73,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
   process.env.APP_ENCRYPTION_KEY = KEY;
   await db.exec('drop trigger if exists refuse_rows on channel_messages');
-  await db.exec('truncate table families, users, rate_limits cascade');
+  await db.exec('truncate table families, users, rate_limits, opt_out_held_messages cascade');
 });
 
 const dm = (phone: string) => `dm-${phone.slice(-4)}`;
@@ -927,6 +928,170 @@ describe('who a line may go to is read as it leaves', () => {
     expect(net.to(A_PHONE, 'calendar_ask').map((line) => line.body)).toEqual([
       expect.stringContaining('Nov 30'),
     ]);
+  });
+});
+
+describe('a line nobody texted for reads what else Hale holds unprompted texts for', () => {
+  const whileSolsLineIsWritten = (happens: () => Promise<unknown>): Composer => {
+    const inner = fakeGroupPlanRsvpComposer();
+    return {
+      calls: inner.calls,
+      compose: async (input, options) => {
+        const line = await inner.compose(input, options);
+        if ('displayName' in input.facts && input.facts.displayName === 'Sol') await happens();
+        return line;
+      },
+    };
+  };
+
+  const holdSol = async () => {
+    await placeHold(db.database, {
+      phoneHash: phoneBlindIndex(S_PHONE),
+      providerMessageId: 'sols-text',
+      heldAt: NOW,
+      nextReadAt: NOW,
+    });
+    await db.database.update(schema.optOutHeldMessages).set({ kind: STOP_PENDING_HOLD });
+  };
+  const releaseSol = () => db.database.delete(schema.optOutHeldMessages);
+
+  const eraseFamily = (familyId: string, at: Date | null) =>
+    db.database
+      .update(schema.families)
+      .set({ scheduledDeletionAt: at })
+      .where(eq(schema.families.id, familyId));
+
+  /** Both households owe a line of this kind after a lock, sent by the turn or by the run. */
+  async function owedLines(
+    kind: 'calendar_ask' | 'calendar_moved',
+    door: 'turn' | 'run',
+    happens: (w: World) => Promise<unknown>,
+  ) {
+    const w = await world();
+    const parents = [
+      { userId: w.a, phone: A_PHONE },
+      { userId: w.s, phone: S_PHONE },
+    ];
+    for (const parent of parents) {
+      await says('yes', parent, NOW);
+      if (kind === 'calendar_moved') await oks(parent, at(1));
+    }
+    const composer = whileSolsLineIsWritten(() => happens(w));
+    if (door === 'turn') {
+      await lock(w, at(2), NEW_START, composer);
+    } else {
+      await lock(w, at(2), NEW_START, fakeGroupPlanRsvpComposer({ fail: true }));
+      net.pages.length = 0;
+      await run(at(2 + HOUR), composer);
+    }
+    const lines = (phone: string) =>
+      net
+        .to(phone, kind)
+        .filter((line) => kind === 'calendar_moved' || line.body.includes('Nov 30'));
+    expect(composer.calls.filter((call) => call.input.kind === kind)).toHaveLength(2);
+    // Positive control: the same line, to the household nothing happened to.
+    expect(lines(A_PHONE)).toHaveLength(1);
+    return { ...w, lines };
+  }
+
+  const everyLine = [
+    ['calendar_ask', 'turn'],
+    ['calendar_ask', 'run'],
+    ['calendar_moved', 'turn'],
+    ['calendar_moved', 'run'],
+  ] as const;
+
+  it.each(everyLine)(
+    'a parent whose stop is not recorded yet is not sent the %s by the %s: no page, and it goes once the hold is off',
+    async (kind, door) => {
+      const { famS, lines } = await owedLines(kind, door, holdSol);
+      expect(lines(S_PHONE)).toEqual([]);
+      const { id } = (await consentOf(famS)) ?? {};
+      await run(at(2 + 2 * HOUR));
+      expect(lines(S_PHONE)).toEqual([]);
+      expect(net.pages).toEqual([]);
+      expect(await week(famS)).toEqual(kind === 'calendar_moved' ? [NEW_START.toISOString()] : []);
+
+      await releaseSol();
+      await run(at(2 + 3 * HOUR));
+      await run(at(2 + 4 * HOUR));
+      expect(lines(S_PHONE)).toHaveLength(1);
+      expect(await consentOf(famS)).toMatchObject({ id });
+      expect(lines(A_PHONE)).toHaveLength(1);
+    },
+  );
+
+  it('a hold that outlasts the day ends with the debt', async () => {
+    const { famS, lines } = await owedLines('calendar_ask', 'turn', holdSol);
+    const { id } = (await consentOf(famS)) ?? {};
+    for (let hour = 1; hour < 24; hour += 1) await run(at(2 + hour * HOUR));
+    expect(net.pages).toEqual([]);
+    expect(await consentOf(famS)).toMatchObject({ id });
+    await run(at(2 + 24 * HOUR));
+    expect(net.pages).toEqual([page('given_up', id)]);
+    expect(await consentOf(famS)).toBeUndefined();
+    await releaseSol();
+    await run(at(2 + 25 * HOUR));
+    expect(lines(S_PHONE)).toEqual([]);
+  });
+
+  it('a held parent still hears the line that answers their own message', async () => {
+    const w = await world();
+    const S = { userId: w.s, phone: S_PHONE };
+    await holdSol();
+    await says('yes', S, NOW);
+    expect(net.to(S_PHONE, 'calendar_ask')).toHaveLength(1);
+    await oks(S, at(1), readsAs('decline'));
+    await oks(S, at(2), readsAs('reopen'));
+    expect(net.to(S_PHONE, 'calendar_ask')).toHaveLength(2);
+    await oks(S, at(3));
+    expect(net.to(S_PHONE, 'calendar_written')).toHaveLength(1);
+    await says('no', S, at(4));
+    expect(net.to(S_PHONE, 'calendar_removed')).toHaveLength(1);
+  });
+
+  it.each(everyLine)(
+    'a family that asked to be erased is not sent the %s by the %s: the debt is over, and nobody is paged',
+    async (kind, door) => {
+      const { famS, lines } = await owedLines(kind, door, (w) => eraseFamily(w.famS, at(60_000)));
+      expect(lines(S_PHONE)).toEqual([]);
+      const reasons = (await audits(famS, 'linq_group_plan_calendar_withdrawn')).map(
+        (row) => (row.after as { reason: string }).reason,
+      );
+      if (kind === 'calendar_ask') {
+        expect(await consentOf(famS)).toBeUndefined();
+        expect(reasons).toEqual(['plan_changed', 'erasure_scheduled']);
+      } else {
+        expect(await consentOf(famS)).toMatchObject({ status: 'written' });
+        expect((await consentOf(famS))?.decidedAt).not.toBeNull();
+        expect(await week(famS)).toEqual([NEW_START.toISOString()]);
+        expect(await audits(famS, 'linq_group_plan_calendar_moved')).toHaveLength(1);
+      }
+      // It is over, not waiting: an erasure taken back does not bring the line.
+      await eraseFamily(famS, null);
+      await run(at(2 + 2 * HOUR));
+      expect(lines(S_PHONE)).toEqual([]);
+      expect(net.pages).toEqual([]);
+    },
+  );
+
+  it('paused sends hold the lines after a lock; the copy still moves', async () => {
+    const w = await world();
+    const A = { userId: w.a, phone: A_PHONE };
+    const S = { userId: w.s, phone: S_PHONE };
+    await says('yes', A, NOW);
+    await says('yes', S, NOW);
+    await oks(S, at(1));
+    vi.stubEnv('PROACTIVE_SENDS_PAUSED', 'true');
+    await lock(w, at(2));
+    expect(asksFor(A_PHONE, 'Nov 30')).toEqual([]);
+    expect(net.to(S_PHONE, 'calendar_moved')).toEqual([]);
+    expect(net.pages).toEqual([]);
+    expect(await week(w.famS)).toEqual([NEW_START.toISOString()]);
+    vi.stubEnv('PROACTIVE_SENDS_PAUSED', '');
+    await run(at(2 + HOUR));
+    expect(asksFor(A_PHONE, 'Nov 30')).toHaveLength(1);
+    expect(net.to(S_PHONE, 'calendar_moved')).toHaveLength(1);
   });
 });
 
