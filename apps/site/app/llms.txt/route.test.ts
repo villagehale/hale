@@ -42,7 +42,7 @@ describe('llms.txt', () => {
     const text = await body();
     expect(text).toMatch(/^# Hale/);
     expect(text).toContain(ONE_LINER);
-    expect(text).toContain('Starting Dec 1, signs them up with your ok.');
+    expect(text).toContain('Signs them up with your ok.');
     expect(text.toLowerCase()).not.toContain('family ai');
     expect(text.toLowerCase()).toContain('0–18');
     expect(text.toLowerCase()).toContain('not medical advice');

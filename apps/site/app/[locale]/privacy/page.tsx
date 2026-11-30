@@ -65,8 +65,11 @@ import { shareCardImage, shareQueryForRequest } from '~/lib/site/share-cards';
  * prod), and Calendar asks for calendar.events.owned.readonly, so the scope list
  * matches the Google verification submission (VIL-556).
  *
+ * 2026-11-30: The signup line no longer names a start date. What stays is
+ * "With your ok, it may sign them up."
+ *
  * The public "last updated" line is the Toronto calendar day the text was last
- * edited (2026-11-26). A later merge should bump that line to the merge date.
+ * edited (2026-11-30). A later merge should bump that line to the merge date.
  * Counsel should read the diff.
  *
  * app.villagehale.com/privacy is the signed-in data-rights page (VIL-432), which
@@ -143,7 +146,7 @@ export default async function PrivacyPage({
       locale={locale}
       source={await pageSource(searchParams)}
       title="Privacy Policy"
-      lastUpdatedIso="2026-11-26"
+      lastUpdatedIso="2026-11-30"
       intro={
         <p>
           Hale knows your family, finds what fits, and runs group chats you add it to, so it handles
@@ -162,7 +165,7 @@ export default async function PrivacyPage({
         <p>
           Hale is a family assistant you reach by iMessage or text message. It knows your family,
           finds what fits, can join a group chat you already have, and reads Gmail and calendar when
-          you connect them. Starting Dec 1, with your ok, it may sign them up. Today Hale does not
+          you connect them. With your ok, it may sign them up. Today Hale does not
           book or register on your behalf. If we later offer a feature that acts on your instruction
           (for example, completing a sign-up), it will only act after you confirm that specific
           action, and we will update this policy first. You (a parent or legal guardian) text the
