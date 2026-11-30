@@ -10,6 +10,7 @@
  * visit stamp. An unclear signal does not stamp and does not ask.
  */
 
+import { nameSource } from '@hale/types';
 import { glueMonthDay } from './month-day';
 
 export type StampKind = 'activity' | 'outing';
@@ -319,10 +320,6 @@ function levelOf(text: string): string | null {
   return level?.[0] ?? null;
 }
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 export function assignChild(
   text: string,
   childRef: string | null,
@@ -340,7 +337,7 @@ export function assignChild(
   const named = children.filter((child) => {
     const name = child.name?.trim() ?? '';
     if (!name) return false;
-    return new RegExp(`\\b${escapeRegExp(name)}\\b`, 'i').test(text);
+    return new RegExp(nameSource(name), 'iu').test(text);
   });
   if (named.length === 1) {
     const only = named[0];

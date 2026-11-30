@@ -1,4 +1,5 @@
 import { type AgentClient, hasGarbledText, pickLane } from '@hale/agent';
+import { nameSource } from '@hale/types';
 import { z } from 'zod';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { hasLinkShape, noteLinkGate } from '~/lib/format/link-shape';
@@ -67,10 +68,7 @@ export function loginCardViolations(card: LoginCardText, facts: PlanPrepFacts): 
   );
   const host = new RegExp(escapeRegExp(facts.host), 'gi');
   const child = facts.childFirstName?.trim()
-    ? new RegExp(
-        `(?<![\\p{L}\\p{M}])${escapeRegExp(facts.childFirstName.trim())}(?![\\p{L}\\p{M}])`,
-        'iu',
-      )
+    ? new RegExp(nameSource(facts.childFirstName.trim()), 'iu')
     : null;
   for (const [field, text] of [
     ['title', card.title],

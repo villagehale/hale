@@ -9,7 +9,7 @@
  * word; a false negative (leaked PII) violates rule #1. When in doubt, redact.
  */
 
-import { placeTokensIn, scrubPlaceTokens } from '@hale/types';
+import { nameSource, placeTokensIn, scrubPlaceTokens } from '@hale/types';
 
 /**
  * An address. A match starts at the first character of a run of address characters, or at
@@ -23,13 +23,9 @@ const DATE_RE = /\b\d{4}-\d{2}-\d{2}\b/g;
 // NANP phone: optional +1, 3-3-4 with common separators.
 const PHONE_RE = /\b(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b/g;
 
-function escapeRe(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 function nameRe(names: readonly string[]): RegExp | null {
-  const parts = names.filter((n) => n?.trim()).map(escapeRe);
-  return parts.length ? new RegExp(`\\b(?:${parts.join('|')})\\b`, 'gi') : null;
+  const parts = names.filter((n) => n?.trim()).map((n) => nameSource(n.trim()));
+  return parts.length ? new RegExp(parts.join('|'), 'giu') : null;
 }
 
 /** Redact known child names + dates/postal/ZIP/email/phone from free text. */

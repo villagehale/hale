@@ -1,3 +1,4 @@
+import { nameSource } from '@hale/types';
 import { distinctiveWords, mentionsActivity } from '~/lib/channel/followup/screen';
 import { reachesForTheHealthLine } from '~/lib/channel/off-domain/copy';
 import { renderChildName, resolveChildNameLevel } from '~/lib/loop/prefs';
@@ -87,7 +88,8 @@ export interface SmsReplyArgs {
  * The gate is `resolveChildNameLevel` — the same age-derived resolver the weekly plan
  * and the reminder templates use — so a child who turned 13 this morning is redacted
  * this afternoon without anything being re-stamped. A younger child is left named,
- * because a reply that will not say "Milo" is a reply the parent has to decode.
+ * because a reply that will not say "Milo" is a reply the parent has to decode. A sibling
+ * named Léana keeps her name when Léa is the teen ({@link nameSource}).
  */
 export function redactTeenNames(
   text: string,
@@ -99,33 +101,9 @@ export function redactTeenNames(
     if (!child.name) continue;
     if (resolveChildNameLevel(child.dateOfBirth, 'first_name', now) !== 'generic') continue;
     const generic = renderChildName(child, 'generic');
-    out = out.replace(nameAnywhere(child.name), (_match, before: string) => `${before}${generic}`);
+    out = out.replace(new RegExp(nameSource(child.name), 'giu'), () => generic);
   }
   return out;
-}
-
-/**
- * The name as a whole word, bounded by anything that is not a letter or a digit.
- *
- * NOT `\b`: that boundary is defined on [A-Za-z0-9_], so it reads the é in "Chloé" as a
- * boundary character and then demands a word character after it — which a following
- * space is not. Chloé, Émile and Zoé went out to the carrier verbatim while Nora was
- * redacted, in a product whose compliance baseline is Quebec. The property-based
- * boundary holds in both directions for every alphabet: a sibling named Léana keeps her
- * name when Léa is the teen. (party/card.ts redacts host copy with the same shape.)
- *
- * Exported for the activity lane, which asks the OPPOSITE question of the same matcher:
- * this file replaces a name it finds in an outbound body, and that one REFUSES a search
- * query it finds one in (rule #1 — a name must not cross the border at all). One boundary
- * rule rather than two, so a household whose names this file redacts is exactly the
- * household whose names that one will not send.
- */
-export function nameAnywhere(name: string): RegExp {
-  return new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegExp(name)}(?![\\p{L}\\p{N}])`, 'giu');
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /** Characters a model reaches for that cost more than twice what their ASCII twin does. */

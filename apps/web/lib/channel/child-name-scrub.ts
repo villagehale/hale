@@ -3,18 +3,16 @@
  * Anthropic's US web_search (rule #1). The intake search paths are chosen by the model's
  * read in any language (VIL-555), so this has to hold in every alphabet a family writes.
  *
- * Not `\b`: JavaScript defines it on [A-Za-z0-9_], so 小明, Zoé and José went to the
- * search intact. A name is bounded by anything that is not a letter or a digit, and a
- * name in a script written without spaces (小明什么时候…) is removed wherever it appears.
+ * Where a name starts and ends is {@link nameSource}'s to say: 小明什么时候…, 带Emma去游泳
+ * and Zoé all went to the search intact under a boundary of their own.
  *
  * A name that survives the scrub in a looser form (Zoe for Zoé) is a refusal, not a
  * search: the caller does not search and names the outcome.
  */
 
-export type ChildNameScrub = { ok: true; text: string } | { ok: false; refusal: 'names_a_child' };
+import { nameSource } from '@hale/types';
 
-const UNSPACED_SCRIPT =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+export type ChildNameScrub = { ok: true; text: string } | { ok: false; refusal: 'names_a_child' };
 
 function canonical(value: string): string {
   return value.normalize('NFKC').replace(/\p{Cf}/gu, '');
@@ -25,10 +23,7 @@ function folded(value: string): string {
 }
 
 function nameMatcher(name: string): RegExp {
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return UNSPACED_SCRIPT.test(name)
-    ? new RegExp(escaped, 'giu')
-    : new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'giu');
+  return new RegExp(nameSource(name), 'giu');
 }
 
 function wantedNames(names: readonly string[]): string[] {

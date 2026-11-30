@@ -1,4 +1,4 @@
-import { namesAny, stageFromAgeInMonths } from '@hale/types';
+import { nameSource, namesAny, stageFromAgeInMonths } from '@hale/types';
 import { teenNameSharedMatcherEnabled } from '~/lib/privacy/teen-name';
 import type { FamilyChildRef } from './types';
 
@@ -32,9 +32,7 @@ export function namesTeenChild(
     .map((child) => fold(child.name ?? '').trim().split(/\s+/)[0] ?? '')
     .filter((name) => name.length > 0);
   const text = fold(texts.join('\n'));
-  return names.some((name) =>
-    new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(name)}(?![\\p{L}\\p{N}])`, 'u').test(text),
-  );
+  return names.some((name) => new RegExp(nameSource(name), 'u').test(text));
 }
 
 function fold(value: string): string {
@@ -42,8 +40,4 @@ function fold(value: string): string {
     .normalize('NFKD')
     .replace(/[\p{M}\p{Cf}]/gu, '')
     .toLowerCase();
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

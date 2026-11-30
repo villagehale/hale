@@ -22,33 +22,25 @@
  * resolved by age, so the gate is deterministic in tests.
  */
 
+import { nameSource } from '@hale/types';
+
 /** What a redacted teen becomes. Reads naturally in the possessive ("the guest of
  * honour's 16th birthday") and carries no age or gender Hale would be inventing. */
 export const GUEST_OF_HONOUR = 'the guest of honour';
 
-/** Escapes a first name so it is matched as literal text. A name is user data, and a
- * name like "A." compiled as a pattern would redact every two-character run. */
-function literal(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 /**
  * Removes every teenager's first name from host-entered text.
  *
- * Whole-word, case-insensitive. Whole-word matters in both directions: a host who typed
- * "maya" must not slip through, and a party at "Samosa Palace" must not lose its venue
- * to a child named Sam. Non-word boundaries are used rather than `\b` so a name ending
- * in punctuation ("A.") still anchors correctly.
+ * Whole-word ({@link nameSource}), case-insensitive. Whole-word matters in both directions:
+ * a host who typed "maya" must not slip through, and a party at "Samosa Palace" must not
+ * lose its venue to a child named Sam.
  */
 export function redactTeenNames(text: string, teenFirstNames: readonly string[]): string {
   let out = text;
   for (const name of teenFirstNames) {
     const trimmed = name.trim();
     if (trimmed.length === 0) continue;
-    out = out.replace(
-      new RegExp(`(^|[^\\p{L}\\p{N}])${literal(trimmed)}(?![\\p{L}\\p{N}])`, 'giu'),
-      (_match, prefix: string) => `${prefix}${GUEST_OF_HONOUR}`,
-    );
+    out = out.replace(new RegExp(nameSource(trimmed), 'giu'), GUEST_OF_HONOUR);
   }
   return out;
 }

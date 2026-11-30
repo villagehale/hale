@@ -1,5 +1,5 @@
 import type { WeekPlanItem } from '@hale/db';
-import { deriveStage } from '@hale/types';
+import { deriveStage, nameSource } from '@hale/types';
 import { isGsm7 } from '~/lib/channel/sms-segments';
 import { type ChildNameLevel, loopChildName } from '~/lib/loop/prefs';
 import type { PlanChild } from './payload';
@@ -134,17 +134,10 @@ export function leveledWhat(
 // — so a name baked into the voice must be re-leveled HERE, the same seam the titles use
 // (loopChildName), or the narrative leaks a name the deterministic facts already redact.
 
-/** Escape a literal for embedding in a RegExp source. */
-function escapeRegExp(literal: string): string {
-  return literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-/** A whole-word matcher for a child's name: not flanked by a letter on either side, so
- * "Maya" and the possessive "Maya's" match (apostrophe is a non-letter boundary) but a
- * name that is a substring of another word ("Al" in "Also") does not. Unicode-aware so
- * accented names ("Chloé") are bounded correctly. */
+/** A whole-word matcher for a child's name ({@link nameSource}): "Maya" and the possessive
+ * "Maya's" match, a name that is a substring of another word ("Al" in "Also") does not. */
 function nameWordRegExp(name: string, flags: string): RegExp {
-  return new RegExp(`(?<!\\p{L})${escapeRegExp(name)}(?!\\p{L})`, flags);
+  return new RegExp(nameSource(name), flags);
 }
 
 /** Re-level every baked child first name inside a model-composed voice string to the

@@ -1,6 +1,6 @@
+import type { PiiLeakOutput } from '@hale/tools-contracts';
 import { describe, expect, it } from 'vitest';
 import { invokeReviewerTool } from './registry.js';
-import type { PiiLeakOutput } from '@hale/tools-contracts';
 
 /**
  * Rule #1 — check_pii_leak must detect all six declared kinds, not just SIN +
@@ -85,6 +85,23 @@ describe('check_pii_leak — child_full_name (case-insensitive whole word)', () 
   it('does not match a name substring inside another word', async () => {
     const out = await scan('the dilemma is what to cook', ['Emma']);
     expect(kinds(out)).not.toContain('child_full_name');
+  });
+
+  it.each([
+    ['带Emma去游泳', 'Emma'],
+    ['Emmaちゃんのピアノ', 'Emma'],
+    ['陈美玲钢琴演奏会', '陈美玲'],
+    ['민지가 피아노를 쳐요', '민지'],
+    ['le récital de Zoé', 'Zoé'],
+    ['Émile a hockey', ' Émile '],
+  ])('detects the name in a sentence that writes it joined or accented: %s', async (text, name) => {
+    expect(kinds(await scan(text, [name]))).toContain('child_full_name');
+  });
+
+  it('a blank name names nobody', async () => {
+    expect(kinds(await scan('the order shipped today', ['', ' ']))).not.toContain(
+      'child_full_name',
+    );
   });
 
   it('passes when the content does not contain the child name', async () => {

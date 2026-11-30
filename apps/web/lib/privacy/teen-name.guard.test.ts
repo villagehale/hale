@@ -89,6 +89,44 @@ describe('one teen-name matcher', () => {
     expect(filesMatching(HAND_WRITTEN_MATCHER)).toEqual([SHARED_MATCHER]);
   });
 
+  /**
+   * VIL-841 · a boundary written by hand around a word that is put into it. A child's name
+   * never belongs in one: `nameSource` (@hale/types) is where a name starts and ends in every
+   * script. A file here reads something else, and says what.
+   */
+  const HAND_WRITTEN_BOUNDARY = /\\\\(?:b|p\{[LMN]\}[\])]*)\$\{/;
+  const NOT_A_CHILDS_NAME: Record<string, string> = {
+    'apps/web/lib/channel/connect/detect.ts': 'fixed phrases about connecting an account',
+    'apps/web/lib/channel/coparent/duty/cadence.ts': 'weekday names',
+    'apps/web/lib/channel/coparent/duty/extract.ts':
+      'an adult the model already named in a duty answer; a miss drops the claim',
+    'apps/web/lib/channel/intake/friend-voice.ts':
+      "checks of Hale's own draft: the parent's name, an activity's title, a day",
+    'apps/web/lib/channel/linq/kid-event.ts': 'activity words, and whether a title is about a kid',
+    'apps/web/lib/channel/linq/secret-santa.ts':
+      'an adult in a gift draw, matched as a substring in unspaced scripts',
+    'apps/web/lib/channel/page-date.ts': 'month and weekday names',
+    'apps/web/lib/channel/reconcile/day-time.ts': 'weekday names',
+    'apps/web/lib/coach/activity-query.ts': 'fixed time phrases',
+    'apps/web/lib/health/framing.ts': 'health terms',
+    'apps/web/lib/social/age-band.ts': 'age terms',
+    'packages/agent/src/untrusted.ts': 'the marker around untrusted text',
+    'packages/types/src/place-token.ts': 'postal codes',
+    'packages/types/src/teen-name.ts': 'one Korean syllable, which is not joined to anything',
+  };
+
+  it('no module writes a name boundary of its own', () => {
+    for (const written of [
+      'new RegExp(`(?<![\\\\p{L}\\\\p{N}])${escapeRegExp(name)}`)',
+      'new RegExp(`\\\\b${escaped}\\\\b`)',
+      'new RegExp(`(^|[^\\\\p{L}])${name}`)',
+    ]) {
+      expect(HAND_WRITTEN_BOUNDARY.test(written)).toBe(true);
+    }
+    expect(HAND_WRITTEN_BOUNDARY.test('new RegExp(nameSource(name), "iu")')).toBe(false);
+    expect(filesMatching(HAND_WRITTEN_BOUNDARY)).toEqual(Object.keys(NOT_A_CHILDS_NAME).sort());
+  });
+
   it('every title and text gate goes through teenNameIn or namesAny', () => {
     for (const [file, reason] of Object.entries(GATES_USING_SHARED)) {
       const source = readFileSync(join(REPO_ROOT, file), 'utf8');
