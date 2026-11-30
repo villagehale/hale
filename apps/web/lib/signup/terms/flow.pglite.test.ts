@@ -20,7 +20,10 @@ import type { SignupConsentReader } from '../consent-reader';
 import { AUTHORIZED_SIGNUP_ENABLED_ENV } from '../flag';
 import { activityKeyFor, offerSignupFromFacts } from '../offer-from-facts';
 import { offerSignupTool } from '../offer-tool';
-import { REGISTRATION_PLAN_RUN_ENABLED_ENV } from '../plan/flag';
+import {
+  REGISTRATION_PLAN_RUN_ENABLED_ENV,
+  REGISTRATION_TAKE_BACK_UNVERIFIED_ENABLED_ENV,
+} from '../plan/flag';
 import { type MismatchReader, createMismatchReader } from '../plan/mismatch-reader';
 import { createPlanNotifier } from '../plan/notice';
 import { createProviderNoticeWriter, providerNoticeUserMessage } from '../plan/notice-writer';
@@ -1544,6 +1547,7 @@ describe('the run', () => {
   });
 
   it('a running plan the parent took back hears nothing, even with no terms row', async () => {
+    vi.stubEnv(REGISTRATION_TAKE_BACK_UNVERIFIED_ENABLED_ENV, '');
     const posted = stubOps();
     const f = await household();
     const offerId = await approveAndClaimable(f);

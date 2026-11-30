@@ -188,6 +188,11 @@ export const FLAGS = [
     allowlistMode: 'narrow',
   }),
   exact('plan-ops-stop', 'PLAN_OPS_STOP_ENABLED', { envOnly: true }),
+  // VIL-756. A parent's take-back whose run may have submitted is never called cancelled.
+  // Exact `true`. Env-only: the plan sweep reads it with no family id.
+  exact('registration-take-back-unverified', 'REGISTRATION_TAKE_BACK_UNVERIFIED_ENABLED', {
+    envOnly: true,
+  }),
   exact('same-activity-meet', 'SAME_ACTIVITY_MEET_ENABLED'),
   exact('signup-sandbox-runtime', 'SIGNUP_SANDBOX_RUNTIME_ENABLED'),
   exact('travel-brief', 'TRAVEL_BRIEF_ENABLED', {

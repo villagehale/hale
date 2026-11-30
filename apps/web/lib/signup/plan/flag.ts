@@ -28,6 +28,19 @@ export function planOpsStopEnabled(env: Record<string, string | undefined> = pro
 }
 
 /**
+ * A parent's take-back whose run may have left something at the provider is recorded with an
+ * unknown charge, told to the parent and paged to #ops. Env-only, on only for exact `true`.
+ */
+export const REGISTRATION_TAKE_BACK_UNVERIFIED_ENABLED_ENV =
+  'REGISTRATION_TAKE_BACK_UNVERIFIED_ENABLED';
+
+export function registrationTakeBackUnverifiedEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return isEnabled('registration-take-back-unverified', undefined, env);
+}
+
+/**
  * VIL-558 step 6 · the assisted mode's own switch, for ActiveNet towns: Hale joins the open,
  * fills the registration and hands the parent the live browser to submit and pay. Off unless
  * REGISTRATION_ASSISTED_RUN_ENABLED is exactly `true`. It only adds hosts to the plan lane, so

@@ -35,6 +35,7 @@ import {
   REGISTRATION_ASSISTED_RUN_ENABLED_ENV,
   REGISTRATION_PLAN_AT_OPEN_ENABLED_ENV,
   REGISTRATION_PLAN_RUN_ENABLED_ENV,
+  REGISTRATION_TAKE_BACK_UNVERIFIED_ENABLED_ENV,
 } from './flag';
 import type { PlanPrepFacts } from './prep';
 import {
@@ -1413,6 +1414,7 @@ describe('what the parent is told was charged', () => {
 
 describe('a parent takes back a plan that is already running', () => {
   it('a take-back between sweeps is recorded, and the next sweep lets the run go instead of resuming it', async () => {
+    vi.stubEnv(REGISTRATION_TAKE_BACK_UNVERIFIED_ENABLED_ENV, '');
     const family = await plannedFamily();
     const { runner } = queueing(family.offerId, 99);
     const { deps: d, notices } = deps(runner);

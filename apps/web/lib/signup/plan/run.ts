@@ -54,7 +54,11 @@ import {
 import type { CartDifference } from '../terms/types';
 import { registrationUrlAllowed } from '../url';
 import { childFirstName, parentTimeZone } from './conversation';
-import { registrationPlanAtOpenEnabled, registrationPlanRunEnabled } from './flag';
+import {
+  registrationPlanAtOpenEnabled,
+  registrationPlanRunEnabled,
+  registrationTakeBackUnverifiedEnabled,
+} from './flag';
 import { signupPlanPrepDepsFromEnv } from './notice';
 import {
   type PlanNoticeKind,
@@ -276,7 +280,8 @@ export async function runDueSignupPlans(
 }
 
 /**
- * What an ops-stopped run may end on without its parent hearing: no provider run yet, or a run
+ * What an ops-stopped run may end on without its parent hearing, and what a parent's take-back
+ * may end on and still be called cancelled: no provider run yet, or a run
  * whose read answer stopped short of submitting, paying or joining a waitlist. A cart it
  * reached lapses with the browser this ending closes. The list names what is silenced, so a
  * detail added later is told.
@@ -467,6 +472,17 @@ async function runOnePlan(
       ending.charged === 'nothing' && !paymentMayExist && (await planOpsStopped(database, plan));
     // A run let go here was cancelled before anyone read what it did.
     const letGoUnread = held !== null && !engineRan;
+    // VIL-756. A parent's take-back backs "that was cancelled" only where nothing can be left
+    // at the provider. A plan an earlier sweep claimed may have a run whose id it never stored.
+    const runUnread = plan.resume !== null && !engineRan;
+    const takeBackUnverified =
+      registrationTakeBackUnverifiedEnabled() &&
+      !opsStopped &&
+      ending.charged === 'nothing' &&
+      !paymentMayExist &&
+      (runUnread || (engineRan && !leftNothingAtProvider(ending))) &&
+      (await planTakenBack(database, plan));
+    const unconfirmed = takeBackUnverified ? runUnread : letGoUnread;
     const silenced = opsStopped && !letGoUnread && leftNothingAtProvider(ending);
     const result = silenced
       ? {
@@ -479,12 +495,12 @@ async function runOnePlan(
             ? await runner.release(ending.openBrowser)
             : ending.sessionCostUsd,
         }
-      : opsStopped
+      : opsStopped || takeBackUnverified
         ? // It cannot prove nothing was left, so it never reads as "nothing charged" later.
           {
             ...ending,
-            outcome: letGoUnread ? ('needs_human' as const) : ending.outcome,
-            detail: letGoUnread ? ('unconfirmed' as const) : ending.detail,
+            outcome: unconfirmed ? ('needs_human' as const) : ending.outcome,
+            detail: unconfirmed ? ('unconfirmed' as const) : ending.detail,
             charged: 'unknown' as const,
           }
         : ending;
@@ -532,6 +548,17 @@ async function runOnePlan(
       console.error(
         { offerId: plan.offerId, outcome: result.outcome, notice },
         'signup plans: parent notice failed',
+      );
+    }
+    if (takeBackUnverified) {
+      const page = await pageOps(database, {
+        site: 'registration_takeback_unverified',
+        facts: { notice },
+        ref: plan.offerId,
+      });
+      console.warn(
+        { offerId: plan.offerId, notice, page },
+        'signup plans: a taken-back run may have left something at the provider',
       );
     }
     // After the parent's text, so paging never holds it. Named whatever the text did.
