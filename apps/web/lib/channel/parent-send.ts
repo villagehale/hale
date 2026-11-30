@@ -1,7 +1,8 @@
 import { type Database, schema } from '@hale/db';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, lt, or, sql } from 'drizzle-orm';
+import type { FamilySendKey } from '~/lib/channel/family-send-key';
 import { isGarbledRefusal } from '~/lib/channel/garbled-refusal';
-import { SENT_STATUSES, acceptedStatus } from '~/lib/channel/ledger';
+import { CONSUMED_SEND_STATUSES, SENT_STATUSES, acceptedStatus } from '~/lib/channel/ledger';
 import { parentSendReceiptEnabled } from '~/lib/channel/linq/config';
 import { LinqSendError } from '~/lib/channel/linq/transport';
 import { linqRefusedForCertain } from '~/lib/channel/outbound-transport';
@@ -28,13 +29,18 @@ import type { OpsPager } from '~/lib/monitoring/failure-page';
  *   not a send. The next call uses the same Linq key, which is the family id and the
  *   logical key, hashed before it leaves. Linq then cannot put a second bubble down.
  * - `not_configured` and a garbled draft release the key. Nothing was handed to Linq,
- *   and a later call must be able to try. Neither pages as an unsent text.
+ *   and a later call must be able to try. Neither pages as an unsent text. A try that
+ *   continued one which may have landed goes back to saying so, and keeps the key.
+ * - A crashed claim nobody retries is settled by {@link settleStrandedParentSends}.
  *
  * With {@link parentSendReceiptEnabled} off, callers do not enter here.
  */
 
 export const PARENT_SEND_IN_FLIGHT = 'send_in_flight';
 const UNCONFIRMED_PREFIX = 'unconfirmed:';
+
+/** A day covers a whole night of quiet hours, so a held retry is not settled under it. */
+const STRANDED_AFTER_MS = 24 * 60 * 60_000;
 
 export type ParentSendSurface = 'one_to_one' | 'group_line';
 
@@ -86,6 +92,17 @@ interface ParentSendInput {
    * #ops. A caller that will retry leaves this false, and the next call reuses the key.
    */
   final: boolean;
+  /**
+   * One answer from Linq ends this text, whatever it was: only a claim that crashed is
+   * taken over. For a sender that writes new words on every run.
+   */
+  endsOnAnswer?: boolean;
+  /** The audit row an accepted send writes. Default: `sms_reply_sent` by the parent. */
+  audit?: {
+    actor: string;
+    actionTaken: 'calendar_alert_sent' | 'sms_reply_sent';
+    after: Record<string, unknown>;
+  };
   pager: OpsPager;
   send: (sendKey: string) => Promise<{ providerMessageId: string; chatId?: string | null }>;
 }
@@ -129,9 +146,22 @@ function linqKeyFor(familyId: string, logicalKey: string, retry: number): string
 
 function nextRetry(row: SendRow | null): number {
   if (!row) return 0;
-  const { code, retry } = splitStored(row.errorCode);
-  if (code === PARENT_SEND_IN_FLIGHT || code?.startsWith(UNCONFIRMED_PREFIX) === true) return retry;
-  return retry + 1;
+  const { retry } = splitStored(row.errorCode);
+  return mayHaveLanded(row) ? retry : retry + 1;
+}
+
+function inFlight(row: SendRow): boolean {
+  return (
+    row.status === 'failed' &&
+    row.providerMessageId === null &&
+    splitStored(row.errorCode).code === PARENT_SEND_IN_FLIGHT
+  );
+}
+
+/** A crash or an unclear answer. A certain refusal is not one. */
+function mayHaveLanded(row: SendRow): boolean {
+  const { code } = splitStored(row.errorCode);
+  return code === PARENT_SEND_IN_FLIGHT || code?.startsWith(UNCONFIRMED_PREFIX) === true;
 }
 
 function freshInFlight(row: SendRow, now: Date): boolean {
@@ -177,6 +207,8 @@ export interface OwnedParentSend {
   retry: number;
   sendKey: string;
   inFlightCode: string;
+  /** The earlier try on this row, restored if this one ends before Linq hears of it. */
+  prior: { code: string | null; claimedAt: Date; mayHaveLanded: boolean } | null;
 }
 
 export type BegunParentSend =
@@ -201,6 +233,9 @@ export async function beginParentSend(
   if (existing && freshInFlight(existing, input.now)) {
     return { state: 'in_flight' };
   }
+  if (existing && input.endsOnAnswer && !inFlight(existing)) {
+    return { state: 'already_sent', rowId: existing.id };
+  }
 
   const retry = nextRetry(existing);
   const inFlightCode = withRetry(PARENT_SEND_IN_FLIGHT, retry);
@@ -220,6 +255,11 @@ export async function beginParentSend(
       retry,
       sendKey: linqKeyFor(input.familyId, input.logicalKey, retry),
       inFlightCode,
+      prior: existing && {
+        code: existing.errorCode,
+        claimedAt: existing.createdAt,
+        mayHaveLanded: mayHaveLanded(existing),
+      },
     },
   };
 }
@@ -243,8 +283,126 @@ export async function deliverParentText(
 export async function releaseParentSend(database: Database, owned: OwnedParentSend): Promise<void> {
   await database
     .update(schema.channelMessages)
-    .set({ status: 'failed', errorCode: 'released', dedupeKey: null, body: null })
+    .set(releasedAs(owned, 'released'))
     .where(owns(owned));
+}
+
+function releasedAs(owned: OwnedParentSend, code: string) {
+  return owned.prior
+    ? { errorCode: owned.prior.code, createdAt: owned.prior.claimedAt }
+    : { status: 'failed' as const, errorCode: code, dedupeKey: null, body: null };
+}
+
+/**
+ * Whether an `endsOnAnswer` text is spent under this key: sent, refused, unclear or running.
+ * Only a claim that crashed before it recorded an answer is not.
+ */
+export async function parentSendSpent(
+  database: Database,
+  input: { familyId: string; key: FamilySendKey; now: Date },
+): Promise<boolean> {
+  const { dedupeKey, legacyDedupeKey } = input.key;
+  const rows = await database
+    .select({ ...ROW, dedupeKey: schema.channelMessages.dedupeKey })
+    .from(schema.channelMessages)
+    .where(
+      and(
+        legacyDedupeKey === null
+          ? eq(schema.channelMessages.dedupeKey, dedupeKey)
+          : and(
+              eq(schema.channelMessages.familyId, input.familyId),
+              inArray(schema.channelMessages.dedupeKey, [dedupeKey, legacyDedupeKey]),
+            ),
+        inArray(schema.channelMessages.status, [...CONSUMED_SEND_STATUSES]),
+      ),
+    );
+  return rows.some(
+    (row) => row.dedupeKey !== dedupeKey || !inFlight(row) || freshInFlight(row, input.now),
+  );
+}
+
+/**
+ * A claim that crashed and that no run has retried for a day. It may have reached Linq, so
+ * it becomes `unconfirmed:` (an `endsOnAnswer` text is then over, any other keeps its key),
+ * with an audit row and one #ops page. Returns how many.
+ */
+export async function settleStrandedParentSends(
+  database: Database,
+  input: {
+    now: Date;
+    pager: OpsPager;
+    /** Texts to a family's group. */
+    groupTemplateKeys: readonly string[];
+    /** Texts to one parent, whose audit row only that parent may read. */
+    parentTemplateKeys: readonly string[];
+  },
+): Promise<number> {
+  if (!parentSendReceiptEnabled()) return 0;
+  const templateKeys = [...input.groupTemplateKeys, ...input.parentTemplateKeys];
+  const stranded = await database
+    .select({
+      ...ROW,
+      familyId: schema.channelMessages.familyId,
+      parentUserId: schema.channelMessages.parentUserId,
+      templateKey: schema.channelMessages.templateKey,
+    })
+    .from(schema.channelMessages)
+    .where(
+      and(
+        eq(schema.channelMessages.direction, 'out'),
+        eq(schema.channelMessages.status, 'failed'),
+        inArray(schema.channelMessages.templateKey, templateKeys),
+        or(
+          eq(schema.channelMessages.errorCode, PARENT_SEND_IN_FLIGHT),
+          sql`left(${schema.channelMessages.errorCode}, ${PARENT_SEND_IN_FLIGHT.length + RETRY_MARK.length}) = ${PARENT_SEND_IN_FLIGHT + RETRY_MARK}`,
+        ),
+        lt(schema.channelMessages.createdAt, new Date(input.now.getTime() - STRANDED_AFTER_MS)),
+      ),
+    );
+  let settled = 0;
+  let surface: ParentSendSurface = 'one_to_one';
+  for (const row of stranded) {
+    if (!inFlight(row)) continue;
+    const { retry } = splitStored(row.errorCode);
+    const toOneParent = input.parentTemplateKeys.includes(row.templateKey ?? '');
+    const rowSurface: ParentSendSurface = toOneParent ? 'one_to_one' : 'group_line';
+    const taken = await database.transaction(async (tx) => {
+      const [written] = await tx
+        .update(schema.channelMessages)
+        .set({ errorCode: withRetry(`${UNCONFIRMED_PREFIX}crashed`, retry) })
+        .where(
+          and(
+            eq(schema.channelMessages.id, row.id),
+            eq(schema.channelMessages.errorCode, row.errorCode ?? ''),
+            claimedAt(row.createdAt),
+          ),
+        )
+        .returning({ id: schema.channelMessages.id });
+      if (!written) return false;
+      await tx.insert(schema.auditLog).values({
+        familyId: row.familyId,
+        actor: 'system',
+        actionTaken: 'parent_send_unsent',
+        targetTable: 'channel_messages',
+        targetId: row.id,
+        audience: toOneParent ? row.parentUserId : null,
+        after: { surface: rowSurface, failure: 'not_confirmed' },
+      });
+      return true;
+    });
+    if (!taken) continue;
+    settled += 1;
+    if (rowSurface === 'group_line') surface = rowSurface;
+  }
+  // One page: #ops claims this site once an hour, so a second would be swallowed.
+  if (settled > 0) {
+    await input.pager.page({
+      site: 'parent_send_unsent',
+      facts: { surface, reason: 'not_confirmed' },
+      count: settled,
+    });
+  }
+  return settled;
 }
 
 /** Postgres keeps microseconds and a Date read back from it keeps milliseconds. */
@@ -335,11 +493,11 @@ export async function completeParentSend(
       if (!row) return false;
       await tx.insert(schema.auditLog).values({
         familyId: input.familyId,
-        actor: input.parentUserId,
-        actionTaken: 'sms_reply_sent',
+        actor: input.audit?.actor ?? input.parentUserId,
+        actionTaken: input.audit?.actionTaken ?? 'sms_reply_sent',
         targetTable: 'channel_messages',
         targetId: owned.claimId,
-        after: { templateKey: input.templateKey, surface: input.surface },
+        after: input.audit?.after ?? { templateKey: input.templateKey, surface: input.surface },
       });
       return true;
     });
@@ -387,7 +545,7 @@ async function settleFailure(
   if (kind === 'garbled' || kind === 'release') {
     const [released] = await database
       .update(schema.channelMessages)
-      .set({ status: 'failed', errorCode: code, dedupeKey: null, body: null })
+      .set(releasedAs(owned, code))
       .where(owns(owned))
       .returning({ id: schema.channelMessages.id });
     if (!released) return { outcome: 'in_flight' };

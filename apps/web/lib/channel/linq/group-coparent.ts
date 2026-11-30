@@ -15,14 +15,25 @@ import { type ReplyLanguage, acceptReplyLanguage } from '~/lib/channel/language'
 import { acceptedStatus } from '~/lib/channel/ledger';
 import { familySpeechLanguage } from '~/lib/channel/linq/family-outbound';
 import { outboundLineFrom, sendLinqChatMessage } from '~/lib/channel/outbound-transport';
-import { deliverParentText, parentSendReceiptEnabled } from '~/lib/channel/parent-send';
+import {
+  type OwnedParentSend,
+  type ParentSendResult,
+  beginParentSend,
+  completeParentSend,
+  deliverParentText,
+  parentSendReceiptEnabled,
+  releaseParentSend,
+} from '~/lib/channel/parent-send';
 import {
   type SaidLineWriter,
   createSaidLineWriter,
   writeGroupConnectAsk,
 } from '~/lib/channel/voice/said-line';
 import { normalizePhoneE164 } from '~/lib/channels/phone';
-import { resolveVerifiedChannelByPhone } from '~/lib/channels/sms-consent-core';
+import {
+  resolveSendablePhone,
+  resolveVerifiedChannelByPhone,
+} from '~/lib/channels/sms-consent-core';
 import { POLICY_VERSION } from '~/lib/consent';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
@@ -76,6 +87,7 @@ const GMAIL_ASK_KEY = 'linq:coparent_gmail_ask';
 const GMAIL_RECEIPT_KEY = 'linq:coparent_gmail_receipt';
 const UNCLAIMED_KEY = 'linq:coparent_unclaimed';
 const RECEIPT_KEY = 'linq:coparent_calendar_receipt';
+export const GROUP_CONNECT_ASK_TEMPLATE_KEYS = [CALENDAR_ASK_KEY, GMAIL_ASK_KEY] as const;
 
 export type GroupCoparentEffect =
   | { type: 'none' }
@@ -363,7 +375,9 @@ async function advanceSeatedCoparent(
       now: ports.now,
       fetch: ports.fetch,
     });
-    if (sent === 'sent') await setStep(database, sender.userId, 'awaiting_gmail', ports.now);
+    if (sent === 'sent' || (sent === 'already_sent' && parentSendReceiptEnabled())) {
+      await setStep(database, sender.userId, 'awaiting_gmail', ports.now);
+    }
     const outcome = sent === 'sent' ? 'group_coparent_gcal' : 'group_coparent_link_held';
     return {
       type: 'done',
@@ -483,6 +497,10 @@ function productionSaidLine(): SaidLineWriter {
  * The ask and its card, one bubble. Linq refuses a link part beside text, so
  * the URL sits inside the model's words in the same text part. The model never sees
  * the token; it writes a slot and code fills it. Nothing here opens a 1:1.
+ *
+ * On the receipt the ask is claimed before the link is minted, so a turn that will not
+ * send cannot revoke the link already in the chat. A try that continues one which may have
+ * landed revokes nothing either: Linq drops its copy, and the first link is the one there.
  */
 async function sendAskWithLink(
   database: Database,
@@ -501,22 +519,44 @@ async function sendAskWithLink(
     invalidatePrior?: boolean;
   },
 ): Promise<'sent' | 'already_sent' | 'not_sent'> {
+  const row = {
+    familyId: input.familyId,
+    parentUserId: input.parentUserId,
+    chatId: input.groupChatId,
+    templateKey: input.templateKey,
+    dedupeKey: input.dedupeKey,
+    now: input.now,
+    fetch: input.fetch,
+  };
+  let owned: OwnedParentSend | null = null;
+  if (parentSendReceiptEnabled()) {
+    const begun = await beginParentSend(database, groupLineReceipt(row));
+    if (begun.state === 'already_sent') return 'already_sent';
+    if (begun.state === 'in_flight') return 'not_sent';
+    owned = begun.owned;
+  }
+  const release = async (): Promise<'not_sent'> => {
+    if (owned) await releaseParentSend(database, owned);
+    return 'not_sent';
+  };
   const minted = await offerConnectorLinks(database, {
     familyId: input.familyId,
     parentUserId: input.parentUserId,
     providers: [input.provider],
     now: input.now,
-    invalidatePrior: input.invalidatePrior ?? input.provider === 'gcal',
+    invalidatePrior: owned?.prior?.mayHaveLanded
+      ? false
+      : (input.invalidatePrior ?? input.provider === 'gcal'),
   });
   if (minted.status !== 'minted') {
     console.warn(
       { familyId: input.familyId, provider: input.provider, reason: minted.status },
       'linq group coparent: no connector link',
     );
-    return 'not_sent';
+    return release();
   }
   const url = minted.urls[0];
-  if (!url) return 'not_sent';
+  if (!url) return release();
   // THE MODEL WRITES THE ASK, caution included, as it does for the 1:1 link; code only
   // fills the link slot. A failed write sends nothing rather than a canned line.
   const text = await writeGroupConnectAsk(input.saidLine ?? productionSaidLine(), {
@@ -525,17 +565,21 @@ async function sendAskWithLink(
     name: input.name,
     url,
   });
-  if (text === null) return 'not_sent';
-  return sendLine(database, {
-    familyId: input.familyId,
-    parentUserId: input.parentUserId,
-    chatId: input.groupChatId,
-    text,
-    templateKey: input.templateKey,
-    dedupeKey: input.dedupeKey,
-    now: input.now,
-    fetch: input.fetch,
-  });
+  if (text === null) return release();
+  if (!owned) return sendLine(database, { ...row, text });
+  if (!(await resolveSendablePhone(database, input.parentUserId))) {
+    console.info(
+      { familyId: input.familyId, provider: input.provider, reason: 'no_send_target' },
+      'linq group coparent: the parent stopped while the ask was written',
+    );
+    return release();
+  }
+  return groupLineOutcome(
+    await completeParentSend(database, owned, {
+      ...groupLineReceipt(row),
+      ...groupLineSend(database, row, text),
+    }),
+  );
 }
 
 /**
@@ -1077,46 +1121,63 @@ async function setStep(database: Database, userId: string, step: string, now: Da
     .where(eq(schema.linqGroupOnboarding.userId, userId));
 }
 
-async function deliverGroupLine(
-  database: Database,
-  input: {
-    familyId: string;
-    parentUserId: string;
-    chatId: string;
-    text: string | null;
-    templateKey: string;
-    dedupeKey: string;
-    now: Date;
-    fetch?: typeof fetch;
-  },
-): Promise<'sent' | 'already_sent' | 'not_sent'> {
-  const text = input.text;
-  if (!text) return 'not_sent';
-  const result = await deliverParentText(database, {
-    familyId: input.familyId,
-    parentUserId: input.parentUserId,
-    logicalKey: input.dedupeKey,
+interface GroupLineRow {
+  familyId: string;
+  parentUserId: string;
+  chatId: string;
+  templateKey: string;
+  dedupeKey: string;
+  now: Date;
+  fetch?: typeof fetch;
+}
+
+function groupLineReceipt(row: GroupLineRow) {
+  return {
+    familyId: row.familyId,
+    parentUserId: row.parentUserId,
+    logicalKey: row.dedupeKey,
     channel: 'imessage',
     category: 'reply',
-    templateKey: input.templateKey,
-    providerChatId: input.chatId,
-    now: input.now,
+    templateKey: row.templateKey,
+    providerChatId: row.chatId,
+    now: row.now,
     recordBody: null,
     surface: 'group_line',
+  } as const;
+}
+
+function groupLineSend(database: Database, row: GroupLineRow, text: string) {
+  return {
     final: true,
     pager: failurePageOpsPager(() => database),
-    send: async (sendKey) => {
+    send: async (sendKey: string) => {
       const sent = await sendLinqChatMessage({
-        chatId: input.chatId,
+        chatId: row.chatId,
         text,
         sendKey,
-        fetch: input.fetch,
+        fetch: row.fetch,
       });
-      return { providerMessageId: sent.providerMessageId, chatId: input.chatId };
+      return { providerMessageId: sent.providerMessageId, chatId: row.chatId };
     },
-  });
+  };
+}
+
+function groupLineOutcome(result: ParentSendResult): 'sent' | 'already_sent' | 'not_sent' {
   if (result.outcome === 'sent' || result.outcome === 'already_sent') return result.outcome;
   return 'not_sent';
+}
+
+async function deliverGroupLine(
+  database: Database,
+  input: GroupLineRow & { text: string | null },
+): Promise<'sent' | 'already_sent' | 'not_sent'> {
+  if (!input.text) return 'not_sent';
+  return groupLineOutcome(
+    await deliverParentText(database, {
+      ...groupLineReceipt(input),
+      ...groupLineSend(database, input, input.text),
+    }),
+  );
 }
 
 async function sendLine(

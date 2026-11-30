@@ -10,6 +10,9 @@ import {
   completeParentSend,
   deliverParentText,
   parentLinqKey,
+  parentSendSpent,
+  releaseParentSend,
+  settleStrandedParentSends,
 } from '~/lib/channel/parent-send';
 import type { OpsPage, OpsPager } from '~/lib/monitoring/failure-page';
 import { type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
@@ -462,5 +465,207 @@ describe('a threaded reply', () => {
       }),
     ).rejects.toMatchObject({ httpStatus: 409 });
     expect(keys).toHaveLength(1);
+  });
+});
+
+describe('a crashed claim', () => {
+  const DAY_MS = 24 * 60 * 60_000;
+  const GROUP_TEMPLATE = 'linq:group_kid_event';
+  const PARENT_TEMPLATE = 'connector:fresh_link';
+  let db: TestDb;
+  let familyId: string;
+  let parentUserId: string;
+
+  beforeAll(async () => {
+    db = await createTestDb();
+  });
+
+  beforeEach(async () => {
+    vi.stubEnv('PARENT_SEND_RECEIPT_ENABLED', 'true');
+    await db.exec('truncate table families, users cascade');
+    const family = await seedFamily(db.database);
+    familyId = family.familyId;
+    parentUserId = family.parentUserId;
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const NOW = new Date('2026-11-20T18:00:00.000Z');
+  let n = 0;
+
+  async function stored(
+    errorCode: string,
+    over: Partial<typeof schema.channelMessages.$inferInsert> = {},
+  ) {
+    n += 1;
+    const [row] = await db.database
+      .insert(schema.channelMessages)
+      .values({
+        familyId,
+        parentUserId,
+        channel: 'imessage',
+        direction: 'out',
+        category: 'calendar_alert',
+        templateKey: GROUP_TEMPLATE,
+        dedupeKey: `stored:${n}`,
+        status: 'failed',
+        errorCode,
+        createdAt: new Date(NOW.getTime() - DAY_MS - 60_000),
+        ...over,
+      })
+      .returning({ id: schema.channelMessages.id, dedupeKey: schema.channelMessages.dedupeKey });
+    if (!row?.dedupeKey) throw new Error('expected a keyed row');
+    return { id: row.id, dedupeKey: row.dedupeKey };
+  }
+
+  async function codeOf(id: string) {
+    const [row] = await db.database
+      .select({ code: schema.channelMessages.errorCode })
+      .from(schema.channelMessages)
+      .where(eq(schema.channelMessages.id, id));
+    return row?.code;
+  }
+
+  function settle(ops: { pager: OpsPager }) {
+    return settleStrandedParentSends(db.database, {
+      now: NOW,
+      pager: ops.pager,
+      groupTemplateKeys: [GROUP_TEMPLATE],
+      parentTemplateKeys: [PARENT_TEMPLATE],
+    });
+  }
+
+  function input(logicalKey: string, over: { endsOnAnswer?: boolean; now?: Date } = {}) {
+    return {
+      familyId,
+      parentUserId,
+      logicalKey,
+      channel: 'imessage' as const,
+      category: 'calendar_alert' as const,
+      templateKey: GROUP_TEMPLATE,
+      providerChatId: CHAT,
+      now: NOW,
+      recordBody: null,
+      surface: 'group_line' as const,
+      ...over,
+    };
+  }
+
+  it('no run retried it for a day: it says so once, with an audit row and one page', async () => {
+    const group = await stored('send_in_flight');
+    const retried = await stored('send_in_flight:retry:2');
+    const parent = await stored('send_in_flight', { templateKey: PARENT_TEMPLATE });
+    const ops = pager();
+
+    await expect(settle(ops)).resolves.toBe(3);
+
+    expect(await codeOf(group.id)).toBe('unconfirmed:crashed');
+    expect(await codeOf(retried.id)).toBe('unconfirmed:crashed:retry:2');
+    expect(await codeOf(parent.id)).toBe('unconfirmed:crashed');
+    expect(ops.pages).toEqual([
+      {
+        site: 'parent_send_unsent',
+        facts: { surface: 'group_line', reason: 'not_confirmed' },
+        count: 3,
+      },
+    ]);
+    const audits = await db.database
+      .select({
+        targetId: schema.auditLog.targetId,
+        audience: schema.auditLog.audience,
+        after: schema.auditLog.after,
+      })
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.actionTaken, 'parent_send_unsent'));
+    expect(audits).toHaveLength(3);
+    expect(audits).toContainEqual({
+      targetId: group.id,
+      audience: null,
+      after: { surface: 'group_line', failure: 'not_confirmed' },
+    });
+    // One parent's link is that parent's: the other parent's copy of the trail has no row.
+    expect(audits).toContainEqual({
+      targetId: parent.id,
+      audience: parentUserId,
+      after: { surface: 'one_to_one', failure: 'not_confirmed' },
+    });
+
+    await expect(settle(ops)).resolves.toBe(0);
+    expect(ops.pages).toHaveLength(1);
+  });
+
+  it('settles nothing younger, answered, accepted, of another lane, or with the flag off', async () => {
+    const kept = [
+      await stored('send_in_flight', { createdAt: new Date(NOW.getTime() - DAY_MS + 60_000) }),
+      await stored('unconfirmed:timeout'),
+      await stored('400'),
+      await stored('send_in_flight', { providerMessageId: 'accepted-then-failed' }),
+      await stored('send_in_flight', { templateKey: 'linq:group_duty_night_before' }),
+    ];
+    const before = await Promise.all(kept.map((row) => codeOf(row.id)));
+    const ops = pager();
+    await expect(settle(ops)).resolves.toBe(0);
+    expect(await Promise.all(kept.map((row) => codeOf(row.id)))).toEqual(before);
+
+    const due = await stored('send_in_flight');
+    vi.stubEnv('PARENT_SEND_RECEIPT_ENABLED', 'true\n');
+    await expect(settle(ops)).resolves.toBe(0);
+    expect(await codeOf(due.id)).toBe('send_in_flight');
+    expect(ops.pages).toEqual([]);
+  });
+
+  const spent = (dedupeKey: string, legacyDedupeKey: string | null = null) =>
+    parentSendSpent(db.database, { familyId, key: { dedupeKey, legacyDedupeKey }, now: NOW });
+
+  it('spends the key for everything except a crash on that key', async () => {
+    expect(await spent('never-claimed')).toBe(false);
+    expect(await spent((await stored('send_in_flight')).dedupeKey)).toBe(false);
+    for (const code of ['unconfirmed:503', 'unconfirmed:crashed', '400', 'timeout']) {
+      expect([code, await spent((await stored(code)).dedupeKey)]).toEqual([code, true]);
+    }
+    const running = await stored('send_in_flight', { createdAt: NOW });
+    expect(await spent(running.dedupeKey)).toBe(true);
+    const accepted = await stored('send_in_flight', { status: 'sent', providerMessageId: 'm' });
+    expect(await spent(accepted.dedupeKey)).toBe(true);
+    // A row under the key this text had before the family was in it is never taken over.
+    expect(await spent('scoped-key', (await stored('send_in_flight')).dedupeKey)).toBe(true);
+  });
+
+  it('endsOnAnswer: a crash is taken over on its own Linq key, and any answer is the end', async () => {
+    const crashed = await stored('send_in_flight');
+    expect(
+      await beginParentSend(db.database, input(crashed.dedupeKey, { endsOnAnswer: true })),
+    ).toMatchObject({
+      state: 'owned',
+      owned: { sendKey: parentLinqKey(familyId, crashed.dedupeKey) },
+    });
+    for (const code of ['unconfirmed:503', '400', 'timeout']) {
+      const row = await stored(code);
+      expect(
+        await beginParentSend(db.database, input(row.dedupeKey, { endsOnAnswer: true })),
+      ).toEqual({ state: 'already_sent', rowId: row.id });
+      // Positive control: a sender that retries still takes the same row.
+      expect(await beginParentSend(db.database, input(row.dedupeKey))).toMatchObject({
+        state: 'owned',
+      });
+    }
+  });
+
+  it('a released retry goes back to what the row said, and keeps its place and key', async () => {
+    for (const code of ['send_in_flight', 'unconfirmed:503:retry:1', '400']) {
+      const row = await stored(code);
+      const begun = await beginParentSend(db.database, input(row.dedupeKey));
+      if (begun.state !== 'owned') throw new Error(`expected a claim, got ${begun.state}`);
+      expect(begun.owned.prior).toMatchObject({ code, mayHaveLanded: code !== '400' });
+      await releaseParentSend(db.database, begun.owned);
+      expect(await codeOf(row.id)).toBe(code);
+      const again = await beginParentSend(db.database, input(row.dedupeKey));
+      expect(again).toMatchObject({
+        state: 'owned',
+        owned: { claimId: row.id, sendKey: begun.owned.sendKey },
+      });
+    }
   });
 });
