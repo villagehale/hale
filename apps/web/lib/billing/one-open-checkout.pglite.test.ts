@@ -1,4 +1,4 @@
-import { schema } from '@hale/db';
+import { QUERY_TIMEOUT_MS, schema } from '@hale/db';
 import { and, asc, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeFunnelSender } from '~/lib/analytics/funnel.testkit';
@@ -18,7 +18,7 @@ import { POST as verifyRoute } from '../../app/api/billing/pricing-checkout/veri
 import { POST as joinRoute } from '../../app/api/promo/join/checkout/route';
 import { createBillingCheckout } from './create-checkout';
 import { requestPromoJoinCode, smsExternalAuthId, verifyPromoJoinCode } from './new-visitor-join';
-import { type PurchaseGuard, purchaseGuard } from './one-open-checkout';
+import { type PurchaseGuard, createOneOpenCheckout, purchaseGuard } from './one-open-checkout';
 import {
   recordPricingDirectCheckout,
   sendPricingCheckoutCode,
@@ -26,7 +26,11 @@ import {
 } from './pricing-checkout';
 import { retrievePricingCheckoutSnapshot } from './pricing-checkout-stripe';
 import { PROMO_JOIN_COOKIE, signPromoJoinBinding } from './promo-join-cookie';
-import { type StripeCheckoutClient, stripeCheckoutClientFromEnv } from './stripe-client';
+import {
+  type CheckoutSessionParams,
+  type StripeCheckoutClient,
+  stripeCheckoutClientFromEnv,
+} from './stripe-client';
 
 // Who is signed in, for the one route that asks. Everything else takes its caller as input.
 const signedIn = vi.hoisted(() => ({ userId: null as string | null }));
@@ -194,21 +198,54 @@ const isExpire = (c: { path: string }) => c.path.endsWith('/expire');
 const isCreate = (c: { method: string; path: string }) =>
   c.method === 'POST' && c.path === '/v1/checkout/sessions';
 
-/** createDb's idle_in_transaction_session_timeout: past it Postgres drops the transaction. */
-const IDLE_IN_TRANSACTION_MS = 15_000;
+/**
+ * A statement that waits for the family row is canceled at QUERY_TIMEOUT_MS. The longest
+ * line is a webhook behind a confirmation behind a checkout, so two limits and a second
+ * for the queries have to fit in it.
+ */
+const LONGEST_STRIPE_LIMIT_MS = (QUERY_TIMEOUT_MS - 1_000) / 2;
 
-/** Every time limit put on a request, each cut to an instant so a test need not wait it out. */
+/** Every time limit a request set, each cut short so a test need not wait it out. */
 function shortLimits(): number[] {
   const limits: number[] = [];
   const timeout = AbortSignal.timeout.bind(AbortSignal);
   vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
     limits.push(ms);
-    return timeout(5);
+    return timeout(250);
   });
   return limits;
 }
 
-const total = (limits: number[]) => limits.reduce((sum, ms) => sum + ms, 0);
+/**
+ * pglite has one connection, so no row is ever locked by another. Answers the checkout's
+ * lock the way Postgres does while another transaction holds the row, `times` times.
+ */
+function familyRowHeldElsewhere(times: number): { asked: () => number } {
+  let asked = 0;
+  const original = test.client.transaction.bind(test.client);
+  vi.spyOn(test.client, 'transaction').mockImplementation((callback) =>
+    original((tx) => {
+      const query = tx.query.bind(tx);
+      return callback(
+        Object.assign(Object.create(tx), {
+          query: async (text: string, ...rest: unknown[]) => {
+            const result = await (query as (...args: unknown[]) => Promise<{ rows: unknown[] }>)(
+              text,
+              ...rest,
+            );
+            if (!CHECKOUT_LOCK.test(text)) return result;
+            asked += 1;
+            return asked <= times ? { ...result, rows: [] } : result;
+          },
+        }),
+      );
+    }),
+  );
+  return { asked: () => asked };
+}
+
+const CHECKOUT_LOCK = /from "families".* for no key update skip locked$/is;
+const CONFIRMATION_LOCK = /from "families".* for no key update$/is;
 
 /** The sessions this path recorded on its audit rows, oldest first, with who opened each. */
 async function recordedSessions(familyId: string) {
@@ -280,12 +317,57 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on', () => {
       expect((await checkout(parent, PLUS)).status).toBe('created');
     });
 
-    const lockedRead = statements.findIndex((s) =>
-      /from "families".* for no key update$/is.test(s),
-    );
+    const lockedRead = statements.findIndex((s) => CHECKOUT_LOCK.test(s));
     expect(lockedRead).toBeGreaterThan(-1);
     const write = statements.findIndex((s) => /^insert into "audit_log"/i.test(s));
     expect(write).toBeGreaterThan(lockedRead);
+  });
+
+  it('a checkout that finds the family row held tries again, and gets its session', async () => {
+    const parent = await signedInParent();
+    const held = familyRowHeldElsewhere(2);
+
+    expect((await checkout(parent, PLUS)).status).toBe('created');
+
+    expect(held.asked()).toBe(3);
+    expect(creates()).toBe(1);
+    expect(await auditVerbs(parent.familyId, 'billing_checkout_started')).toBe(1);
+  });
+
+  it('a checkout whose family row stays held gives up before Stripe is asked anything', async () => {
+    const parent = await signedInParent();
+    familyRowHeldElsewhere(Number.POSITIVE_INFINITY);
+    const waits: number[] = [];
+    const later = globalThis.setTimeout;
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void, ms?: number) => {
+      waits.push(ms ?? 0);
+      return later(run, 0);
+    }) as typeof setTimeout);
+
+    await expect(checkout(parent, PLUS)).rejects.toThrow(/family is busy/);
+
+    expect(fake.calls).toEqual([]);
+    expect(await auditVerbs(parent.familyId, 'billing_checkout_started')).toBe(0);
+    const waited = waits.reduce((sum, ms) => sum + ms, 0);
+    expect(waited).toBeGreaterThanOrEqual(2 * 2_900);
+    expect(waited).toBeLessThan(QUERY_TIMEOUT_MS);
+  });
+
+  it('a family erased since the request began is not_found, not busy', async () => {
+    const parent = await signedInParent();
+
+    const gone = createOneOpenCheckout({
+      database: test.database,
+      client,
+      familyId: crypto.randomUUID(),
+      userId: parent.userId,
+      params: {} as CheckoutSessionParams,
+      audit: {},
+      page: (database, ops) => pageOps(database, ops, { post }),
+    });
+
+    expect(await gone).toEqual({ status: 'not_found' });
+    expect(fake.calls).toEqual([]);
   });
 
   it('stamps its rows with the clock at the write, so the newest row is the last session made', async () => {
@@ -326,6 +408,19 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on', () => {
     expect(() => fake.completeCheckout(plusSession.id, 'sub_plus')).toThrow(/is not open/);
     expect(await auditVerbs(parent.familyId, 'billing_checkout_expired')).toBe(1);
     expect(await auditVerbs(parent.familyId, 'billing_checkout_started')).toBe(2);
+  });
+
+  it('Plus, then Max, then Plus leaves one payable session, at the Plus price', async () => {
+    const parent = await signedInParent();
+
+    await checkout(parent, PLUS);
+    await checkout(parent, MAX);
+    const last = await checkout(parent, PLUS);
+
+    const payable = fake.payableCheckoutSessions(parent.familyId);
+    expect(payable.map((s) => s.metadata.priceId)).toEqual([PLUS]);
+    expect(last).toEqual({ status: 'created', url: payable[0]?.url });
+    expect(creates()).toBe(3);
   });
 
   it("a co-parent's request for the same price gets its own session, so the payer is theirs", async () => {
@@ -535,12 +630,12 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on', () => {
   });
 
   it.each([
-    ['read', isRead, 1],
-    ['expire', isExpire, 3],
-    ['create', isCreate, 3],
+    ['read', isRead],
+    ['expire', isExpire],
+    ['create', isCreate],
   ] as const)(
     'a Stripe that never answers the %s makes nothing, and the next tap works',
-    async (_step, match, requests) => {
+    async (_step, match) => {
       const parent = await signedInParent();
       await checkout(parent, PLUS);
       const limits = shortLimits();
@@ -548,8 +643,8 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on', () => {
 
       await expect(checkout(parent, MAX)).rejects.toThrow();
 
-      expect(limits).toHaveLength(requests);
-      expect(total(limits)).toBeLessThan(IDLE_IN_TRANSACTION_MS - 5_000);
+      expect(limits).toHaveLength(1);
+      expect(limits[0]).toBeLessThanOrEqual(LONGEST_STRIPE_LIMIT_MS);
       expect(await recordedSessions(parent.familyId)).toHaveLength(1);
       fake.clearIntercepts();
       expect((await checkout(parent, MAX)).status).toBe('created');
@@ -867,8 +962,8 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, a direct /pricing purchase', () => {
       );
 
       expect(verified.status).toBe('verified');
-      expect(limits).toHaveLength(step === 'no Stripe key' ? 0 : step.includes('read') ? 1 : 2);
-      expect(total(limits)).toBeLessThan(IDLE_IN_TRANSACTION_MS - 5_000);
+      expect(limits).toHaveLength(step === 'no Stripe key' ? 0 : 1);
+      expect(Math.max(0, ...limits)).toBeLessThanOrEqual(LONGEST_STRIPE_LIMIT_MS);
       expect(await planOf(parent.familyId)).toBe('plus');
       expect(pages()).toEqual([
         `Hale: ops page. site checkout_session_unexpired. ref ${parent.familyId}.`,
@@ -951,7 +1046,7 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, a direct /pricing purchase', () => {
         { guard: directGuard(), onBound: async () => undefined },
       );
     });
-    const lock = statements.findIndex((s) => /from "families".* for no key update$/is.test(s));
+    const lock = statements.findIndex((s) => CONFIRMATION_LOCK.test(s));
     const raise = statements.findIndex((s) => /^update "families"/i.test(s));
     expect(lock).toBeGreaterThan(-1);
     expect(raise).toBeGreaterThan(lock);

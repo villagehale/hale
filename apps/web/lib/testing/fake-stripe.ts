@@ -603,6 +603,7 @@ export function createFakeStripe() {
   }
 
   const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    init?.signal?.throwIfAborted();
     const url = new URL(String(input));
     if (url.origin !== API_ORIGIN) throw new Error(`fake stripe: unexpected origin ${url.origin}`);
     const call: FakeStripeCall = {
