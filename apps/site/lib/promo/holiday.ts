@@ -19,8 +19,7 @@ import {
  *    is still picked per request from HOLIDAY_SALE_STARTS_AT
  *    (America/Toronto), so the switch needs no deploy. Cyber Monday is
  *    only the one-day price, and only while that gate is open.
- *  - Both paid tiers are on sale, billed yearly, locked for as long as the
- *    family stays a member (Barton, Nov 16 1:07 PM ET):
+ *  - Both paid tiers are on sale and billed yearly (Barton, Nov 16 1:07 PM ET):
  *      Canada: Plus $59/yr, Max $99/yr. US: Plus $39/yr, Max $79/yr.
  *    The headline leads with the Max price. Each sale price sits next to its
  *    regular annual price, struck through.
@@ -50,7 +49,7 @@ export interface PromoTierPrice {
   name: 'Plus' | 'Max';
   /** Regular annual price, shown struck through. */
   regular: number;
-  /** Sale annual price, locked in for families who join by Dec 31. */
+  /** Sale annual price for families who join by Dec 31. */
   sale: number;
   /** "$329/yr" */
   regularLabel: string;

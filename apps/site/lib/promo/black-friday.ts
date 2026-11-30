@@ -2,7 +2,6 @@ import {
   BLACK_FRIDAY_PRICE_DISPLAY,
   BLACK_FRIDAY_WINDOW_END_MS,
   type BillingCurrency,
-  PROMO_PRICE_DISPLAY,
   blackFridayCountdownClock,
   currencyFromIpCountry,
   isBlackFridayWindowOpen,
@@ -10,7 +9,12 @@ import {
   serverCheckoutCurrency,
 } from '@hale/types';
 import { bfAnnualPriceId } from '~/lib/billing/direct-checkout';
-import { FOUNDING_REFUND_LINE, type PromoTier, type PromoTierPrice } from './holiday';
+import {
+  FOUNDING_REFUND_LINE,
+  REGULAR_ANNUAL_DISPLAY,
+  type PromoTier,
+  type PromoTierPrice,
+} from './holiday';
 
 /**
  * The one-day price, as the marketing site shows it.
@@ -51,7 +55,7 @@ function displayCurrency(country: string | null | undefined, env: Env): BillingC
 
 function tierCard(currency: BillingCurrency, tier: PromoTier): BlackFridayTier {
   const plan = tier === 'max' ? 'family' : 'plus';
-  const regular = PROMO_PRICE_DISPLAY[plan][currency].amount;
+  const regular = REGULAR_ANNUAL_DISPLAY[currency][tier];
   const sale = BLACK_FRIDAY_PRICE_DISPLAY[plan][currency];
   return {
     tier,
@@ -194,7 +198,7 @@ function blackFridayPlanName(plan: 'plus' | 'max'): 'Plus' | 'Max' {
   return plan === 'plus' ? 'Plus' : 'Max';
 }
 
-/** Today's price, and that it stays at renewal. No season amount. */
+/** Today's price. No season amount. */
 export function blackFridayRenewalCopy(
   locale: 'en' | 'fr' | 'zh',
   plus: string | null,
@@ -210,15 +214,9 @@ export function blackFridayRenewalCopy(
     plus ? named('Plus', plus) : null,
     max ? named('Max', max) : null,
   ].filter((part): part is string => part !== null);
-  const stays =
-    locale === 'fr'
-      ? 'Ce prix reste quand tu renouvelles.'
-      : locale === 'zh'
-        ? '续订时这个价格不变。'
-        : 'This price stays when you renew.';
-  if (locale === 'zh') return `${parts.join('，')}。${stays}`;
-  if (locale === 'fr') return `${parts.join(' et ')}. ${stays}`;
-  return `${parts.join(' and ')}. ${stays}`;
+  if (locale === 'zh') return `${parts.join('，')}。`;
+  if (locale === 'fr') return `${parts.join(' et ')}.`;
+  return `${parts.join(' and ')}.`;
 }
 
 /** The checkout button. "Get Plus, $39/yr", and the tu / 开通 forms. */
@@ -249,9 +247,9 @@ export function blackFridayCloseHeadline(locale: 'en' | 'fr' | 'zh', saleLabel: 
 }
 
 export function blackFridayYearlyNote(locale: 'en' | 'fr' | 'zh'): string {
-  if (locale === 'fr') return "Plus et Max sont facturés à l'année. Ce prix reste quand tu renouvelles.";
-  if (locale === 'zh') return 'Plus 和 Max 按年计费。续订时这个价格不变。';
-  return 'Plus and Max are billed yearly. This price stays when you renew.';
+  if (locale === 'fr') return "Plus et Max sont facturés à l'année.";
+  if (locale === 'zh') return 'Plus 和 Max 按年计费。';
+  return 'Plus and Max are billed yearly.';
 }
 
 export function blackFridayRefundLine(locale: 'en' | 'fr' | 'zh'): string {

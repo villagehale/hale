@@ -104,7 +104,7 @@ for (const { phase, currency } of CASES) {
           expect(c).toContain(`<s class="promo-tier-regular">${regular}</s>`);
           expect(c).toContain(`<span class="promo-tier-sale">${sale}</span>`);
           expect(c).toContain(FOUNDING_REFUND_LINE);
-          expect(text(c)).toContain(`Lock in ${sale}`);
+          expect(text(c)).toContain(`Get ${tier === 'plus' ? 'Plus' : 'Max'}, ${sale}`);
           expect(c).toContain(`href="/api/checkout?tier=${tier}"`);
           expect(c).not.toContain('/settings/founding');
           expect(c).not.toContain('plan=');
@@ -120,7 +120,7 @@ for (const { phase, currency } of CASES) {
         const faq = text(renderToStaticMarkup(createElement(PromoFaqItems, { promo })));
         expect(faq).toContain(foundingAfterLine(promo));
         expect(foundingAfterLine(promo)).toBe(
-          `Families who join by Dec 31 keep ${want.max[1]} for Max or ${want.plus[1]} for Plus for as long as they’re members. Families who join after that pay the regular price.`,
+          `Families who join by Dec 31 pay ${want.max[1]} for Max or ${want.plus[1]} for Plus. Families who join after that pay the regular price.`,
         );
       });
 
@@ -128,13 +128,22 @@ for (const { phase, currency } of CASES) {
         expect(body).not.toContain(`Our biggest ${'sale'} of the year`);
         expect(body).not.toMatch(/\bbiggest\b/i);
         expect(body).not.toMatch(/lowest price of the year/i);
-        expect(body).toContain(
-          'Your price for the rest of the year, locked in for as long as you’re a member. Join by Dec 31. Refund anytime.',
-        );
+        expect(body).toContain('Join by Dec 31.');
+        expect(body).not.toContain('Join by Dec 31. Refund anytime.');
+        expect(body).toContain('Billed once a year.');
+        expect(body).not.toContain('This price stays when you renew.');
+        if (name === 'pricing') expect(body).toContain('Holiday Sale: join by Dec 31.');
+        expect(body).toContain(`Max for ${want.max[1]}.`);
+        expect(body).not.toMatch(/locked in|lock in/i);
         expect(body).toContain(
           'Billed once a year. Sale prices are for families who join by Dec 31, 2026.',
         );
-        expect(body).toContain('If you cancel, the sale price ends with the membership.');
+        expect(body).toContain(
+          'With your ok, it signs them up, and then the plan stays with everyone in the chat for good.',
+        );
+        expect(body).not.toContain('From Dec 1');
+        expect(body).not.toMatch(/stays the same|go up at renewal|as long as you/i);
+        expect(body).not.toContain('If you cancel, the sale price ends with the membership.');
         expect(body).not.toMatch(/founding/i);
       });
 
@@ -155,7 +164,8 @@ for (const { phase, currency } of CASES) {
             ]),
           ),
         );
-        expect(promoOnly).toContain('Starting Dec 1, signs them up with your ok.');
+        expect(promoOnly).toContain('Signs them up with your ok.');
+        expect(promoOnly).not.toContain('Starting Dec 1, signs them up with your ok.');
         expect(promoOnly).not.toMatch(/\bcamps?\b/i);
         expect(body).not.toMatch(/signs your kid up|sign-ups done for you/i);
         expect(body).not.toMatch(/referr|refer a|gift a year|gift-a-year/i);
@@ -166,7 +176,9 @@ for (const { phase, currency } of CASES) {
       it('promises refunds anytime and the lifetime lock, with no trial wording', () => {
         expect(body).toMatch(/Refund anytime/);
         expect(body).toContain(FOUNDING_REFUND_LINE);
-        expect(body).toMatch(/locked in for as long as you’re a member/);
+        expect(body).toContain('What Hale does');
+        expect(body).not.toContain('When you renew');
+        expect(body).not.toMatch(/locked in|lock in/i);
         expect(body).not.toMatch(/try it for a month|try a month|\btrial\b|first month/i);
         expect(body.toLowerCase()).not.toContain('fr' + 'ee' + ' trial');
       });
@@ -193,6 +205,108 @@ for (const { phase, currency } of CASES) {
     });
   }
 }
+
+describe('promo sale label by phase and locale', () => {
+  const promo = buildHolidayPromo('holiday', 'CAD');
+
+  it('uses the Cyber Monday label on the landing card while that phase is on', () => {
+    for (const [locale, label] of [
+      ['en', 'Cyber Monday sale'],
+      ['fr', 'Soldes Cyber Monday'],
+      ['zh', '网络星期一'],
+    ] as const) {
+      const html = renderToStaticMarkup(
+        createElement(PromoSection, {
+          ...door,
+          locale,
+          promo,
+          mode: 'chooser',
+          cyberMonday: true,
+          todayPlus: { ...promo.plus, sale: 39, saleLabel: '$39/yr' },
+          todayMax: { ...promo.max, sale: 59, saleLabel: '$59/yr' },
+        }),
+      );
+      const body = text(html);
+      expect(body, locale).toContain(label);
+      expect(html, locale).toContain('data-promo-phase="black_friday"');
+      expect(html, locale).not.toContain('data-promo-phase="holiday"');
+      expect(body, locale).not.toMatch(/Holiday|holiday sale|节日特惠|Soldes des Fêtes/);
+      expect(body, locale).not.toContain('When you renew');
+      expect(body, locale).not.toContain('Quand tu renouvelles');
+      expect(body, locale).not.toContain('续订时');
+      expect(body, locale).not.toContain('This price stays when you renew.');
+      expect(body, locale).not.toContain('Ce prix reste quand tu renouvelles.');
+      expect(body, locale).not.toContain('续订时这个价格不变。');
+      expect(body, locale).toContain(
+        locale === 'fr'
+          ? 'Facturé une fois par année.'
+          : locale === 'zh'
+            ? '每年结算一次。'
+            : 'Billed once a year.',
+      );
+      if (locale !== 'en') expect(body, locale).not.toContain('Billed once a year.');
+      expect(body, locale).toContain(
+        locale === 'fr'
+          ? 'Avec ton accord, il les inscrit'
+          : locale === 'zh'
+            ? '经你同意，它帮他们报名'
+            : 'With your ok, it signs them up, and then the plan stays with everyone in the chat for good.',
+      );
+      expect(body, locale).not.toContain('From Dec 1');
+      expect(body, locale).not.toMatch(/stays the same|go up at renewal|as long as you/i);
+      expect(body, locale).not.toMatch(/locked in|lock in/i);
+      expect(body, locale).not.toMatch(/\btoday\b|aujourd'hui|今日/);
+    }
+  });
+
+  it('returns holiday wording, without locked-in, from the Dec 1 banner and card', () => {
+    for (const [locale, label, plusBit, join] of [
+      ['en', 'Holiday Sale', ', Plus $59/yr', 'Join by Dec 31'],
+      ['fr', 'Soldes des Fêtes', ', Plus 59 $/an', "Inscris-toi d'ici le 31 décembre"],
+      ['zh', '节日特惠', ', Plus 每年 $59', '12 月 31 日前加入'],
+    ] as const) {
+      const bannerHtml = renderToStaticMarkup(createElement(PromoBanner, { promo, locale }));
+      const bannerText = text(bannerHtml);
+      const card = text(
+        renderToStaticMarkup(
+          createElement(PromoSection, { ...door, locale, promo, mode: 'chooser' }),
+        ),
+      );
+      expect(bannerText, locale).toContain(label);
+      expect(bannerHtml, locale).toContain(plusBit);
+      expect(bannerText, locale).toContain(join);
+      expect(bannerHtml, locale).not.toMatch(/locked in|lock in/i);
+      expect(card, locale).toContain(label);
+      expect(card, locale).toContain(
+        locale === 'en'
+          ? 'Join by Dec 31.'
+          : locale === 'fr'
+            ? "Inscris-toi d'ici le 31 décembre."
+            : '12 月 31 日前加入。',
+      );
+      expect(card, locale).not.toContain('Refund anytime.');
+      expect(card, locale).not.toContain('Remboursement en tout temps.');
+      expect(card, locale).toContain(
+        locale === 'fr'
+          ? 'Facturé une fois par année.'
+          : locale === 'zh'
+            ? '每年结算一次。'
+            : 'Billed once a year.',
+      );
+      if (locale !== 'en') expect(card, locale).not.toContain('Billed once a year.');
+      expect(card, locale).not.toContain('From Dec 1');
+      expect(card, locale).not.toMatch(/stays the same|go up at renewal|as long as you/i);
+      expect(card, locale).not.toContain('When you renew');
+      expect(card, locale).not.toContain('Quand tu renouvelles');
+      expect(card, locale).not.toContain('续订时');
+      expect(card, locale).not.toContain('This price stays when you renew.');
+      expect(card, locale).not.toContain('Ce prix reste quand tu renouvelles.');
+      expect(card, locale).not.toContain('续订时这个价格不变。');
+      expect(card, locale).not.toMatch(/Cyber Monday|网络星期一/);
+      expect(card, locale).not.toMatch(/locked in|lock in/i);
+    }
+  });
+});
 
 describe('promo lock-in door', () => {
   it('opens Stripe Checkout for the tier and keeps a click id off the plan query', () => {
@@ -235,5 +349,42 @@ describe('promo off', () => {
     expect(card).not.toMatch(/\b(CAD|USD)\b/);
     expect(card).not.toContain('$14/mo');
     expect(card).not.toMatch(/<(s|del|strike)[\s>]|promo-tier-regular|line-through/i);
+  });
+});
+
+describe('/fr/pricing and /zh/pricing', () => {
+  const english = [
+    'Starting Dec 1, signs them up with your ok.',
+    'and we\u2019ll refund you and end the membership.',
+    "and we'll refund you and end the membership.",
+    'Hale is the AI agent for family life.',
+  ];
+
+  it('contains none of the English FAQ sentences', () => {
+    for (const locale of ['fr', 'zh'] as const) {
+      const html = renderToStaticMarkup(
+        createElement(RedesignPricing, {
+          ...door,
+          locale,
+          promo: buildHolidayPromo('holiday', 'CAD'),
+        }),
+      );
+      const visible = text(html);
+      for (const sentence of english) {
+        expect(visible, locale).not.toContain(sentence);
+      }
+      expect(visible, locale).not.toMatch(/Dec 1|1er décembre|12\s*月\s*1\s*日/);
+      if (locale === 'fr') {
+        expect(visible).toContain('Les inscrit avec ton accord.');
+        expect(visible).toContain("et on te rembourse et on met fin à l'abonnement.");
+        expect(visible).toContain('agent IA pour la vie de famille.');
+        expect(visible).toContain('Aucune appli à télécharger.');
+      } else {
+        expect(visible).toContain('经你同意帮他们报名。');
+        expect(visible).toContain('，我们退款并结束会员。');
+        expect(visible).toContain('Hale 是家庭生活的 AI 智能体。');
+        expect(visible).toContain('不用下载应用。');
+      }
+    }
   });
 });

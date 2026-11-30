@@ -33,7 +33,7 @@ function buildLlmsTxt(): string {
     `- What it is: ${ONE_LINER} No app to download.`,
     '- Who it is for: parents and caregivers in Canada and the US with kids from newborn to 18, plus co-parents and other parents they plan with.',
     `- Sign-ups: ${PLUS_SIGNUP_LINE} You say yes, and you pay.`,
-    '- How it works: you text first. Hale asks where you are and how old the kids are, then shows what fits this week. Reply STOP any time.',
+    '- How it works: you text first. Hale asks where you are and how old the kids are, then shows what fits this week. Tell Hale to stop texting, in any words, and it stops right away.',
     `- Price: In Canada, Plus is ${PROMO_PRICE_DISPLAY.plus.CAD.perYear} and Max is ${PROMO_PRICE_DISPLAY.family.CAD.perYear}. In the US, Plus is ${PROMO_PRICE_DISPLAY.plus.USD.perYear} and Max is ${PROMO_PRICE_DISPLAY.family.USD.perYear}. Through Dec 31. ${REFUND_LINE}`,
     '- Company: Village Hale Technologies Inc., Toronto. Barton Dong (CEO) and Eugene Song (CTO). Contact aloha@villagehale.com.',
     `- Pages: [About](${SITE_URL}/about), [FAQ](${SITE_URL}/faq), [Pricing](${SITE_URL}/pricing)`,

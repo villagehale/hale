@@ -1,19 +1,33 @@
 import logo from '~/assets/hale-logo.jpeg';
 import { FaqItem } from '~/components/redesign/faq-item';
 import { TextDoor } from '~/components/redesign/text-door';
+import { tx } from '~/components/redesign/tx';
 import type { Locale } from '~/i18n/routing';
 import {
   type BlackFridayOffer,
   blackFridayHeardPrice,
-  blackFridayRenewalCopy,
+  blackFridayPlanButton,
+  blackFridayRefundLine,
 } from '~/lib/promo/black-friday';
+import { type HolidayPromo, PROMO_OFFER_ID, type PromoTierPrice } from '~/lib/promo/holiday';
 import {
-  FOUNDING_REFUND_LINE,
-  type HolidayPromo,
-  PROMO_OFFER_ID,
-  type PromoTierPrice,
-} from '~/lib/promo/holiday';
-import { ONE_LINER, PLUS_SIGNUP_LINE, REFUND_EMAIL } from '~/lib/site/narrative';
+  holidayCardLede,
+  holidayMaxCta,
+  promoChips,
+  promoFinePrint,
+  promoJoinBy,
+  promoRefundAnswer,
+  promoKicker,
+  promoPriceLabel,
+  promoSaleLabel,
+  promoSaleLines,
+  promoSeeOffer,
+  promoTextHale,
+  promoTextStart,
+  whatHaleDoesBody,
+  whatHaleDoesHeading,
+} from '~/lib/promo/promo-copy';
+import { ONE_LINER, REFUND_EMAIL } from '~/lib/site/narrative';
 import { BlackFridaySticky } from './black-friday-sticky';
 import { FoundingCheckoutLink } from './founding-checkout-link';
 import { PromoStickyReveal } from './promo-sticky';
@@ -29,7 +43,7 @@ import { PromoStickyReveal } from './promo-sticky';
  *  - plain "$" in both countries and no CAD / USD beside any price: the
  *    numbers themselves change with the visitor's country;
  *  - yearly only, no monthly option and no trial wording;
- *  - signup stays "Starting Dec 1, signs them up with your ok"; no camp-finding,
+ *  - signup on pricing is "Signs them up with your ok"; no camp-finding,
  *    no child names, no referral or gift offer.
  *
  * Look: both phases share one treatment, the Notes-app page (IG style D).
@@ -89,22 +103,38 @@ function Check() {
 }
 
 /** Thin strip above the header: sale name, the Max and Plus prices, a jump to the offer. */
-export function PromoBanner({ promo }: { promo: HolidayPromo }) {
+export function PromoBanner({
+  promo,
+  locale = 'en',
+  cyberMonday = false,
+}: {
+  promo: HolidayPromo;
+  locale?: Locale;
+  cyberMonday?: boolean;
+}) {
+  const max = promoPriceLabel(locale, promo.max.saleLabel);
+  const plus = promoPriceLabel(locale, promo.plus.saleLabel);
   return (
     <div
       className="rd promo-bar"
-      data-promo-phase={promo.phase}
+      data-promo-phase={cyberMonday ? 'black_friday' : promo.phase}
       data-promo-currency={promo.currency}
     >
       <p className="promo-bar-in">
-        <strong className="promo-bar-sale">{promo.saleName}</strong>
+        <strong className="promo-bar-sale">{promoSaleLabel(locale, cyberMonday)}</strong>
         <span className="promo-bar-offer">
-          Max <b>{promo.max.saleLabel}</b>
-          <span className="promo-bar-long">, Plus {promo.plus.saleLabel}</span>, locked in
-          <span className="promo-bar-long">. Join by Dec 31</span>.
+          Max <b>{max}</b>
+          <span className="promo-bar-long">, Plus {plus}</span>
+          <span className="promo-bar-long">. {promoJoinBy(locale)}</span>.
         </span>
         <a className="promo-bar-link" href={`#${PROMO_OFFER_ID}`}>
-          See<span className="promo-bar-long"> the</span> offer
+          {locale === 'en' ? (
+            <>
+              See<span className="promo-bar-long"> the</span> offer
+            </>
+          ) : (
+            promoSeeOffer(locale)
+          )}
           <Arrow />
         </a>
       </p>
@@ -158,8 +188,6 @@ function PriceLockup({
     </div>
   );
 }
-
-const CHIPS = ['Knows your family', 'Finds a fit', 'Runs group chats'];
 
 /**
  * The style-D group chat, same order as the share card: Priya, then Hale's
@@ -269,22 +297,28 @@ export function PromoSection({
   todayPlus = null,
   todayMax = null,
   checkoutQuery = '',
+  cyberMonday = false,
   ...door
 }: {
   promo: HolidayPromo;
   todayPlus?: PromoTierPrice | null;
   todayMax?: PromoTierPrice | null;
   checkoutQuery?: string;
+  /** Cyber Monday gate is open (through 2026-12-01T08:00:00Z). */
+  cyberMonday?: boolean;
 } & DoorProps) {
   const plusPrice = todayPlus ?? promo.plus;
   const maxPrice = todayMax ?? promo.max;
-  const oneDay = plusPrice.sale !== promo.plus.sale || maxPrice.sale !== promo.max.sale;
+  const oneDay =
+    cyberMonday || plusPrice.sale !== promo.plus.sale || maxPrice.sale !== promo.max.sale;
+  const { locale } = door;
+  const saleLines = promoSaleLines(locale, oneDay);
   return (
     <section
       className="hs promo-sec promo-notes"
       id={PROMO_OFFER_ID}
       aria-labelledby={`${PROMO_OFFER_ID}-h`}
-      data-promo-phase={promo.phase}
+      data-promo-phase={oneDay ? 'black_friday' : promo.phase}
       data-promo-currency={promo.currency}
     >
       <div className="hs-wrap">
@@ -295,27 +329,28 @@ export function PromoSection({
           </div>
           <div className="promo-sheet">
             <div className="promo-main">
-              <p className="promo-kicker">Our holiday sale this season</p>
+              <p className="promo-kicker">{promoKicker(locale, oneDay)}</p>
               <h2 className="promo-sale" id={`${PROMO_OFFER_ID}-h`}>
-                <span>{promo.saleName.replace(/ Sale$/, '')}</span>{' '}
-                <span className="promo-sale-word">Sale</span>
+                <span>{saleLines.lead}</span>
+                {saleLines.accent ? (
+                  <>
+                    {' '}
+                    <span className="promo-sale-word">{saleLines.accent}</span>
+                  </>
+                ) : null}
               </h2>
               <PriceLockup promo={promo} plus={plusPrice} max={maxPrice} />
-              <p className="promo-price-note">{FOUNDING_REFUND_LINE}</p>
-              <p className="promo-lede">
-                {oneDay
-                  ? `${blackFridayRenewalCopy('en', plusPrice.saleLabel, maxPrice.saleLabel)} Refund anytime.`
-                  : 'Your price for the rest of the year, locked in for as long as you’re a member. Join by Dec 31. Refund anytime.'}
-              </p>
+              <p className="promo-price-note">{blackFridayRefundLine(locale)}</p>
+              {oneDay ? null : <p className="promo-lede">{holidayCardLede(locale)}</p>}
               <ul className="promo-chips">
-                {CHIPS.map((chip) => (
+                {promoChips(locale).map((chip) => (
                   <li key={chip}>{chip}</li>
                 ))}
               </ul>
               <div className="promo-ctas">
                 <TextDoor className="btn btn-hero promo-btn" placement="promo_section" {...door}>
                   <Bubble />
-                  Text Hale to start
+                  {promoTextStart(locale)}
                 </TextDoor>
                 <FoundingCheckoutLink
                   className="promo-lockin"
@@ -326,16 +361,12 @@ export function PromoSection({
                   query={checkoutQuery}
                 >
                   {oneDay
-                    ? `Get Max, ${maxPrice.saleLabel}`
-                    : `Already texting Hale? Lock in Max at ${maxPrice.saleLabel}`}
+                    ? blackFridayPlanButton(locale, 'max', maxPrice.saleLabel)
+                    : holidayMaxCta(locale, maxPrice.saleLabel)}
                   <Arrow />
                 </FoundingCheckoutLink>
               </div>
-              <p className="promo-fine">
-                {oneDay
-                  ? 'Billed once a year. This price stays when you renew.'
-                  : 'Billed once a year. Sale prices are for families who join by Dec 31, 2026.'}
-              </p>
+              <p className="promo-fine">{promoFinePrint(locale, oneDay)}</p>
             </div>
             <div className="promo-notes-aside" aria-hidden="true">
               <img
@@ -354,19 +385,6 @@ export function PromoSection({
                 <Check />
               </span>
               <div>
-                <h3>{oneDay ? 'When you renew' : 'Locked in'}</h3>
-                <p>
-                  {oneDay
-                    ? `${blackFridayRenewalCopy('en', plusPrice.saleLabel, maxPrice.saleLabel)} If you cancel, it ends with the membership.`
-                    : `Join by Dec 31 and your price (${promo.max.saleLabel} for Max, ${promo.plus.saleLabel} for Plus) stays the same for as long as you’re a member. It doesn’t go up at renewal. If you cancel, the sale price ends with the membership.`}
-                </p>
-              </div>
-            </li>
-            <li>
-              <span className="promo-pt-ic" aria-hidden="true">
-                <Check />
-              </span>
-              <div>
                 <h3>Refund anytime</h3>
                 <p>
                   Changed your mind? Email <a href={`mailto:${REFUND_EMAIL}`}>{REFUND_EMAIL}</a> and
@@ -379,12 +397,8 @@ export function PromoSection({
                 <Check />
               </span>
               <div>
-                <h3>What Hale does</h3>
-                <p>
-                  Hale finds real classes and plans near you, by text. Send a flyer or a screenshot
-                  and it keeps the dates. From Dec 1, with your ok, it signs them up, and then the
-                  plan stays with everyone in the chat for good.
-                </p>
+                <h3>{whatHaleDoesHeading(locale)}</h3>
+                <p>{whatHaleDoesBody(locale)}</p>
               </div>
             </li>
           </ol>
@@ -396,33 +410,35 @@ export function PromoSection({
 
 /** The FAQ's neutral "after Dec 31" fact. Exported for the tests. */
 export function foundingAfterLine(promo: HolidayPromo): string {
-  return `Families who join by Dec 31 keep ${promo.max.saleLabel} for Max or ${promo.plus.saleLabel} for Plus for as long as they’re members. Families who join after that pay the regular price.`;
+  return `Families who join by Dec 31 pay ${promo.max.saleLabel} for Max or ${promo.plus.saleLabel} for Plus. Families who join after that pay the regular price.`;
 }
 
 /** The promo questions, in the site's FAQ rows. */
 export function PromoFaqItems({
   promo,
   oneDay = false,
+  locale = 'en',
 }: {
   promo: HolidayPromo;
   oneDay?: boolean;
+  locale?: Locale;
 }) {
+  const refund = promoRefundAnswer(locale);
   return (
     <>
-      {oneDay ? (
-        <FaqItem id="what-happens-when-you-renew" question="What happens when you renew?">
-          This price stays when you renew.
-        </FaqItem>
-      ) : (
+      {oneDay ? null : (
         <FaqItem id="what-happens-after-dec-31" question="What happens after Dec 31?">
           {foundingAfterLine(promo)}
         </FaqItem>
       )}
       <FaqItem id="can-i-get-a-refund" question="Can I get a refund?">
-        Yes, any time. Email {REFUND_EMAIL} and we’ll refund you and end the membership.
+        {refund.before}
+        {REFUND_EMAIL}
+        {refund.after}
       </FaqItem>
       <FaqItem id="what-does-hale-do" question="What does Hale do?">
-        {ONE_LINER} {PLUS_SIGNUP_LINE} No app to download.
+        {tx(locale, ONE_LINER)} {tx(locale, 'Signs them up with your ok.')}{' '}
+        {tx(locale, 'No app to download.')}
       </FaqItem>
       <FaqItem id="why-this-currency" question="Why do I see this currency?">
         Prices follow where you are: Canadian dollars in Canada, US dollars in the US. Checkout
@@ -465,13 +481,14 @@ export function PromoStickyCta({
   return (
     <PromoStickyReveal phase={promo.phase}>
       <div className="promo-sticky-copy">
-        <strong>{promo.saleName}</strong>
+        <strong>{promoSaleLabel(door.locale, blackFriday != null)}</strong>
         <span>
-          Max {promo.max.saleLabel}, Plus {promo.plus.saleLabel}. Join by Dec&nbsp;31
+          Max {promoPriceLabel(door.locale, promo.max.saleLabel)}, Plus{' '}
+          {promoPriceLabel(door.locale, promo.plus.saleLabel)}. {promoJoinBy(door.locale)}
         </span>
       </div>
       <TextDoor className="promo-sticky-btn" placement="promo_sticky" {...door}>
-        Text Hale
+        {promoTextHale(door.locale)}
       </TextDoor>
     </PromoStickyReveal>
   );

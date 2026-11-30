@@ -123,7 +123,7 @@ export const FAQ: readonly FaqItem[] = [
     id: 'what-happens-to-our-data',
     question: 'What happens to our data?',
     answer:
-      'It’s never sold or used for ads. Reply STOP and the texts stop. Our privacy policy covers what Hale keeps and why, and how to have it deleted.',
+      'It’s never sold or used for ads. Tell Hale to stop texting, in any words, and it stops right away. Our privacy policy covers what Hale keeps and why, and how to have it deleted.',
   },
   {
     id: 'is-hale-a-person',

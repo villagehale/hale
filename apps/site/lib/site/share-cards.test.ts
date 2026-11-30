@@ -6,7 +6,6 @@ import { tx } from '~/components/redesign/tx';
 import { H1 } from '~/lib/site/narrative';
 import type { Locale } from '~/i18n/routing';
 import { allAnswers } from '~/lib/answers/index';
-import { buildHolidayPromo } from '~/lib/promo/holiday';
 import { SITE_URL } from '~/lib/app-url';
 import { generateMetadata as pricingMetadata } from '../../app/[locale]/pricing/page';
 import {
@@ -22,7 +21,6 @@ import {
   shareCardQueryString,
   shareCardUrl,
   shareCardVisibleText,
-  sharePriceLabel,
 } from './share-cards';
 
 const LOCALES: Locale[] = ['en', 'fr', 'zh'];
@@ -114,7 +112,7 @@ describe('share card query', () => {
     expect(card).toMatchObject({ locale: 'en', phase: 'holiday', currency: 'USD', offer: true });
   });
 
-  it('leaves the offer off in French and Chinese, including a preview review query', () => {
+  it('turns the offer on in French and Chinese, including a preview review query', () => {
     for (const locale of ['fr', 'zh'] as const) {
       const card = shareCardQueryFrom({
         locale,
@@ -123,7 +121,9 @@ describe('share card query', () => {
         country: 'US',
         env: { HOLIDAY_PROMO_ENABLED: 'true', VERCEL_ENV: 'preview' },
       });
-      expect(card.offer, locale).toBe(false);
+      expect(card.offer, locale).toBe(true);
+      expect(card.phase, locale).toBe('black_friday');
+      expect(card.currency, locale).toBe('CAD');
     }
   });
 
@@ -146,9 +146,8 @@ describe('share card query', () => {
     expect(shareCardUrl('home', shut)).toBe(`${SITE_URL}/og/home?${shareCardQueryString(shut)}`);
     expect(shareCardUrl('home', early)).toBe(`${SITE_URL}/og/home?${shareCardQueryString(early)}`);
     expect(shareCardUrl('pricing', open)).toBe(
-      `${SITE_URL}/og/pricing?${shareCardQueryString(open)}`,
+      `${SITE_URL}/og/pricing?${shareCardQueryString(open)}&bf24=1`,
     );
-    expect(shareCardUrl('pricing', open)).not.toContain('bf24');
     const cad = paintShareCard('home', open);
     expect(cad.flag).toBe('Ends Monday at midnight');
     expect(cad.prices).toBe('Plus $39/yr · Max $59/yr');
@@ -160,7 +159,17 @@ describe('share card query', () => {
     expect(shut.bf24).toBe(false);
     expect(paintShareCard('home', shut).flag).toBe('Holiday Sale');
     expect(paintShareCard('home', shut).prices).toBe('Max $99/yr · Plus $59/yr');
-    expect(paintShareCard('pricing', open).headline).toBe('Holiday Sale: Max for C$99/yr.');
+    const pricing = paintShareCard('pricing', open);
+    expect(pricing.headline).toBe('Cyber Monday sale: Max for $59/yr.');
+    expect(pricing.alt).toBe('Hale. Cyber Monday sale: Max for $59/yr.');
+    expect(pricing.flag).toBe('Cyber Monday sale');
+    expect(pricing.prices).toBe('Max $59/yr · Plus $39/yr');
+    expect(shareCardVisibleText(pricing)).not.toMatch(/Holiday|C\$|US\$|\bCAD\b|\bUSD\b/);
+    expect(paintShareCard('pricing', usd).headline).toBe('Cyber Monday sale: Max for $49/yr.');
+    const faq = paintShareCard('faq', open);
+    expect(faq.flag).toBe('Cyber Monday sale');
+    expect(faq.prices).toBe('Max $59/yr · Plus $39/yr');
+    expect(faq.alt).not.toMatch(/Holiday|C\$/);
     const missing = shareCardQueryFrom({
       locale: 'en',
       now: inside,
@@ -170,8 +179,37 @@ describe('share card query', () => {
     expect(missing.bf24).toBe(false);
     expect(paintShareCard('home', missing).prices).toBe('Max $99/yr · Plus $59/yr');
     const french = shareCardQueryFrom({ locale: 'fr', now: inside, country: 'CA', env: BF_ENV });
-    expect(french.bf24).toBe(false);
-    expect(shareCardUrl('home', french)).not.toContain('bf24');
+    expect(french.bf24).toBe(true);
+    expect(shareCardUrl('home', french)).toContain('bf24');
+    expect(paintShareCard('pricing', french).alt).toBe('Hale. Soldes Cyber Monday : Max à 59 $/an.');
+    const chinese = shareCardQueryFrom({ locale: 'zh', now: inside, country: 'CA', env: BF_ENV });
+    expect(paintShareCard('pricing', chinese).alt).toBe('Hale. 网络星期一：Max 每年 $59。');
+  });
+
+  it('keeps Cyber Monday on the pricing card through the Toronto midnight gap', () => {
+    const gap = shareCardQueryFrom({
+      locale: 'en',
+      now: new Date('2026-12-01T06:00:00.000Z'),
+      country: 'CA',
+      env: BF_ENV,
+    });
+    expect(gap.phase).toBe('holiday');
+    expect(gap.bf24).toBe(true);
+    const card = paintShareCard('pricing', gap);
+    expect(card.alt).toBe('Hale. Cyber Monday sale: Max for $59/yr.');
+    expect(shareCardVisibleText(card)).not.toMatch(/Holiday|C\$/);
+    const after = paintShareCard(
+      'pricing',
+      shareCardQueryFrom({
+        locale: 'en',
+        now: new Date('2026-12-01T08:00:00.000Z'),
+        country: 'CA',
+        env: BF_ENV,
+      }),
+    );
+    expect(after.alt).toBe('Hale. Holiday Sale: Max for $99/yr.');
+    expect(after.prices).toBe('Max $99/yr · Plus $59/yr');
+    expect(shareCardVisibleText(after)).not.toMatch(/C\$|US\$|\bCAD\b|\bUSD\b/);
   });
 
   it('lets a preview ?bf force the home card and ignores it in production', () => {
@@ -253,13 +291,10 @@ describe('share card copy', () => {
     }
   });
 
-  it('uses the pricing page H1 when the offer is on in English, and the yearly line otherwise', () => {
-    const promo = buildHolidayPromo('black_friday', 'CAD');
+  it('uses the holiday pricing headline when the offer is on and the gate is shut', () => {
     const on = paintShareCard('pricing', query({ locale: 'en', offer: true }));
-    expect(on.headline).toBe(
-      `${promo.saleName}: Max for ${sharePriceLabel('CAD', promo.max.saleLabel)}.`,
-    );
-    expect(on.headline).toBe('Holiday Sale: Max for C$99/yr.');
+    expect(on.headline).toBe('Holiday Sale: Max for $99/yr.');
+    expect(on.alt).toBe('Hale. Holiday Sale: Max for $99/yr.');
     expect(
       paintShareCard('pricing', query({ locale: 'en', offer: true, currency: 'USD' })).headline,
     ).toBe('Holiday Sale: Max for $79/yr.');
@@ -267,14 +302,14 @@ describe('share card copy', () => {
       'More done for you, all year.',
     );
     expect(paintShareCard('pricing', query({ locale: 'fr', offer: true })).headline).toBe(
-      tx('fr', 'More done for you, all year.'),
+      'Soldes des Fêtes : Max à 99 $/an.',
     );
     expect(paintShareCard('pricing', query({ locale: 'zh', offer: true })).headline).toBe(
-      tx('zh', 'More done for you, all year.'),
+      '节日特惠：Max 每年 $99。',
     );
   });
 
-  it('paints no sale chip and no promo prices on French or Chinese cards', () => {
+  it('paints the localized sale on French and Chinese pricing cards only', () => {
     for (const locale of ['fr', 'zh'] as const) {
       for (const phase of PHASES) {
         for (const id of SHARE_CARD_IDS) {
@@ -288,6 +323,16 @@ describe('share card copy', () => {
               paid: id === 'checkout',
             }),
           );
+          if (id === 'pricing') {
+            expect(card.flag, `${locale} ${phase}`).toBe(
+              locale === 'fr' ? 'Soldes des Fêtes' : '节日特惠',
+            );
+            expect(card.prices, `${locale} ${phase}`).toBe(
+              locale === 'fr' ? 'Max 79 $/an · Plus 39 $/an' : 'Max 每年 $79 · Plus 每年 $39',
+            );
+            expect(card.prices, `${locale} ${phase}`).not.toMatch(/C\$|US\$|\bCAD\b|\bUSD\b/);
+            continue;
+          }
           expect(card.flag, `${locale} ${phase} ${id}`).toBeNull();
           expect(card.prices, `${locale} ${phase} ${id}`).toBeNull();
         }

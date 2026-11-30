@@ -224,9 +224,11 @@ export function PricingCheckoutVerify({
         <h1 className="hs-h2" style={copyStyle}>
           {max ? copy.welcomeMax : copy.welcomePlus}
         </h1>
-        <p className="hs-p" style={copyStyle}>
-          {copy.priceLocked}
-        </p>
+        {copy.priceLocked ? (
+          <p className="hs-p" style={copyStyle}>
+            {copy.priceLocked}
+          </p>
+        ) : null}
         {middle}
         <h2 className="hs-h3" style={{ ...copyStyle, marginTop: 'var(--s5)' }}>
           {max ? copy.inMax : copy.inPlus}

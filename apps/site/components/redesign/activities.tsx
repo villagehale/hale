@@ -289,7 +289,7 @@ export function RedesignActivities({
                   </div>
                   <p className="hs-close-terms">
                     {t(
-                      'You text first. Standard message rates apply, reply STOP any time.',
+                      'You text first. Standard message rates apply. Tell Hale to stop texting, in any words, and it stops right away.',
                     )}
                   </p>
                 </div>

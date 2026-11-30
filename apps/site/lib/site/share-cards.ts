@@ -1,4 +1,10 @@
-import { type BillingCurrency, type PromoPhase, currencyFromIpCountry } from '@hale/types';
+import {
+  BLACK_FRIDAY_PRICE_DISPLAY,
+  type BillingCurrency,
+  PROMO_PRICE_DISPLAY,
+  type PromoPhase,
+  currencyFromIpCountry,
+} from '@hale/types';
 import { headers } from 'next/headers';
 import { connection } from 'next/server';
 import { tx } from '~/components/redesign/tx';
@@ -19,6 +25,7 @@ import {
   promoPhase,
   resolveHolidayPromo,
 } from '~/lib/promo/holiday';
+import { promoPriceLabel, promoSaleLabel } from '~/lib/promo/promo-copy';
 import { SHARE_SEARCH_HEADER } from '~/lib/site/share-search-header';
 
 /**
@@ -34,8 +41,10 @@ import { SHARE_SEARCH_HEADER } from '~/lib/site/share-search-header';
 /**
  * Cache key for the painted PNG. /og caches for a day. v=d8 was hero B
  * with C$ on the season home prices. v=d9 is that card in a plain "$".
+ * v=d10 follows the live gate: Cyber Monday through Dec 1 03:00 ET, then
+ * Holiday, with a plain "$" and no C$ / CAD / USD prefix.
  */
-export const SHARE_CARD_VERSION = 'd9';
+export const SHARE_CARD_VERSION = 'd10';
 export const SHARE_CARD_SIZE = { width: 1200, height: 630 } as const;
 
 export const SHARE_CARD_IDS = [
@@ -68,12 +77,13 @@ export interface ShareCardQuery {
   /** Checkout only. The paid confirmation heading, otherwise the unpaid one. */
   paid: boolean;
   /**
-   * Home card only. True while the one-day gate is open and both price ids
-   * for this currency exist. The home image URL adds `bf24=1` for that
-   * request and omits it again when the gate closes.
+   * True while the one-day gate is open and both price ids for this currency
+   * exist. The home and pricing image URLs add `bf24=1` for that request
+   * and omit it again when the gate closes. The gate, not `phase`, decides:
+   * `phase` flips to holiday at midnight Toronto, three hours before the gate.
    */
   bf24?: boolean;
-  /** Non-production `bf` / `bf_now`, forwarded on the home image URL only. */
+  /** Non-production `bf` / `bf_now`, forwarded on the home and pricing image URLs. */
   bfForward?: string;
 }
 
@@ -93,18 +103,13 @@ export function shareCardQueryFrom(input: {
   const env = input.env ?? process.env;
   const overrides: PromoOverrides = promoOverrides(input.search, env);
   const country = overrides.country ?? input.country;
-  // English only, the same rule as requestHolidayPromo: the promo copy has no
-  // French or Chinese translation, so those cards stay on the regular page.
-  const promo =
-    input.locale === 'en' ? resolveHolidayPromo({ now, country, overrides, env }) : null;
+  const promo = resolveHolidayPromo({ now, country, overrides, env });
   const currency = promo?.currency ?? currencyFromIpCountry(country);
   const phase = promo?.phase ?? overrides.phase ?? promoPhase(now);
   const bf = searchValue(input.search?.bf);
   const bfNow = searchValue(input.search?.bf_now);
   const oneDay =
-    phase === 'black_friday' && promo !== null
-      ? homeShareOneDay({ now, currency, env, bf, bfNow })
-      : null;
+    promo !== null ? homeShareOneDay({ now, currency, env, bf, bfNow }) : null;
   return {
     locale: input.locale,
     phase,
@@ -190,10 +195,7 @@ export function shareCardQueryFromUrl(
   const offer = offerRaw === '1' ? true : offerRaw === '0' ? false : fallback.offer;
   const bf = url.searchParams.get('bf');
   const bfNow = url.searchParams.get('bf_now');
-  const oneDay =
-    phase === 'black_friday' && offer
-      ? homeShareOneDay({ now, currency, env, bf, bfNow })
-      : null;
+  const oneDay = offer ? homeShareOneDay({ now, currency, env, bf, bfNow }) : null;
   return {
     locale,
     phase,
@@ -227,9 +229,10 @@ export function shareCardQueryString(query: ShareCardQuery): string {
 
 export function shareCardUrl(id: string, query: ShareCardQuery = defaultShareQuery('en')): string {
   const base = `${SITE_URL}/og/${id}?${shareCardQueryString(query)}`;
-  // Home only. `bf24` is the cache bump for the one-day gate. Other cards,
-  // and the home card outside the gate, stay on the query string above.
-  if (id !== 'home') return base;
+  // Home and pricing change while the one-day gate is open. `bf24` is the
+  // cache bump. Every other card, and these two outside the gate, stay on
+  // the query string above.
+  if (id !== 'home' && id !== 'pricing') return base;
   const extra = [query.bf24 ? 'bf24=1' : null, query.bfForward ? query.bfForward : null].filter(
     (part): part is string => part !== null,
   );
@@ -353,20 +356,37 @@ function footerLine(locale: Locale): PaintedShareCard['footer'] {
   return [{ text: `${prefix}${suffix}`, font: 'DM Mono' }];
 }
 
-function pageHeadline(
-  id: ShareCardId,
-  locale: Locale,
-  promo: HolidayPromo | null,
-  paid: boolean,
+function yearlyLabel(
+  cyber: boolean,
+  plan: 'plus' | 'family',
+  currency: BillingCurrency,
 ): string {
+  if (cyber) return BLACK_FRIDAY_PRICE_DISPLAY[plan][currency].perYear;
+  return `$${PROMO_PRICE_DISPLAY[plan][currency].amount}/yr`;
+}
+
+/** Pricing-card headline. Plain "$" in every locale. Cyber Monday while the gate is open. */
+function shareSaleHeadline(locale: Locale, cyber: boolean, currency: BillingCurrency): string {
+  const name = promoSaleLabel(locale, cyber);
+  const price = promoPriceLabel(locale, yearlyLabel(cyber, 'family', currency));
+  if (locale === 'fr') return `${name} : Max à ${price}.`;
+  if (locale === 'zh') return `${name}：Max ${price}。`;
+  return `${name}: Max for ${price}.`;
+}
+
+function shareSalePrices(locale: Locale, cyber: boolean, currency: BillingCurrency): string {
+  const max = promoPriceLabel(locale, yearlyLabel(cyber, 'family', currency));
+  const plus = promoPriceLabel(locale, yearlyLabel(cyber, 'plus', currency));
+  return `Max ${max} · Plus ${plus}`;
+}
+
+function pageHeadline(id: ShareCardId, query: ShareCardQuery): string {
+  const { locale } = query;
   switch (id) {
     case 'home':
       return HOME_CARD[locale].plain;
     case 'pricing':
-      if (promo) {
-        const max = sharePriceLabel(promo.currency, promo.max.saleLabel);
-        return `${promo.saleName}: Max for ${max}.`;
-      }
+      if (query.offer) return shareSaleHeadline(locale, query.bf24 === true, query.currency);
       return tx(locale, 'More done for you, all year.');
     case 'faq':
       return tx(locale, 'Is Hale right for your family?');
@@ -390,7 +410,7 @@ function pageHeadline(
       return title.endsWith(suffix) ? title.slice(0, -suffix.length) : title;
     }
     case 'checkout':
-      return getTranslator(locale, 'CheckoutSuccess')(paid ? 'heading' : 'unpaidHeading');
+      return getTranslator(locale, 'CheckoutSuccess')(query.paid ? 'heading' : 'unpaidHeading');
     default: {
       const exhaustive: never = id;
       return exhaustive;
@@ -410,8 +430,8 @@ function thread(locale: Locale): ShareThreadLine[] {
 }
 
 /**
- * The sale chip and the promo prices. Off unless the locale is English,
- * matching requestHolidayPromo.
+ * The sale chip on cards other than pricing. Pricing names the sale in every
+ * locale. These stay English, on the same strings the home card already paints.
  */
 function paintedPromo(query: ShareCardQuery): HolidayPromo | null {
   if (query.locale !== 'en' || !query.offer) return null;
@@ -435,7 +455,12 @@ function paint(
       : max && plus
         ? `Max ${max} · Plus ${plus}`
         : null;
-  const oneDay = id === 'home' && query.bf24 ? homeShareOneDayCopy(query.currency) : null;
+  const cyber = query.bf24 === true;
+  const oneDay = id === 'home' && cyber ? homeShareOneDayCopy(query.currency) : null;
+  const pricingSale = id === 'pricing' && query.offer;
+  // While the gate is open every sale chip names Cyber Monday and today's
+  // price. A season chip keeps its C$ cue, which is the only currency mark.
+  const gateChip = pricingSale || (cyber && promo !== null);
   return {
     id,
     alt: `Hale. ${headline}`,
@@ -443,8 +468,12 @@ function paint(
     headlineFont: hasHan(headline) ? 'Ma Shan Zheng' : 'Caveat Brush',
     slogan,
     headline,
-    flag: oneDay?.flag ?? promo?.saleName ?? null,
-    prices: oneDay?.prices ?? seasonPrices,
+    flag:
+      oneDay?.flag ??
+      (gateChip ? promoSaleLabel(query.locale, cyber) : (promo?.saleName ?? null)),
+    prices:
+      oneDay?.prices ??
+      (gateChip ? shareSalePrices(query.locale, cyber, query.currency) : seasonPrices),
     footer: footerLine(query.locale),
     chat: {
       group: tx(query.locale, 'Saturday crew'),
@@ -455,7 +484,7 @@ function paint(
 }
 
 export function paintShareCard(id: ShareCardId, query: ShareCardQuery): PaintedShareCard {
-  const headline = pageHeadline(id, query.locale, paintedPromo(query), query.paid);
+  const headline = pageHeadline(id, query);
   const slogan =
     id === 'home' ? HOME_CARD[query.locale] : id === 'about' ? HOME_SLOGAN[query.locale] : null;
   return paint(id, headline, query, slogan);
