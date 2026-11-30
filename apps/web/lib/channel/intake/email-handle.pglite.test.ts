@@ -1624,7 +1624,7 @@ it('the migration applies to a database that already has it', async () => {
   await db.database
     .insert(schema.linqHandleLinks)
     .values({ handleHash: 'kept', lastInboundAt: START });
-  await db.applyMigration('0274_linq_handle_links.sql');
+  await db.applyMigration('0275_linq_handle_links.sql');
   expect((await rows()).map(({ handleHash, state }) => ({ handleHash, state }))).toEqual([
     { handleHash: 'kept', state: 'pending' },
   ]);
