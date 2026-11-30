@@ -12,6 +12,7 @@ import { posthogReplayEnabled, posthogWebEnabled } from './flags';
 import { createFunnelViewTracker } from './funnel-views';
 import { hasAnalyticsOptOut } from './opt-out';
 import { POSTHOG_PROXY_PATH, posthogUiHost } from './posthog-proxy';
+import { analyticsSessionId } from './session-id';
 import { type SessionLike, readFirstTouchSourceCode } from './source-code';
 import { hasSecretQuery, redactSecretEvent } from './url-secrets';
 
@@ -291,18 +292,34 @@ export function useAnalyticsReady(): boolean {
 }
 
 /**
- * The PostHog distinct id, only when the client has loaded. The client is set
- * after Accept and not when the visitor has opted out, so a null result means
- * analytics consent was not granted.
+ * The visitor's choice as it is now. A client can outlive it on a page that did not reload,
+ * and it starts for a visitor whose browser asks not to be tracked, sending nothing.
  */
-export function useConsentedDistinctId(): string | null {
+function measurementAllowed(client: PostHog): boolean {
+  return readConsent() === 'granted' && !hasAnalyticsOptOut() && !client.has_opted_out_capturing();
+}
+
+/**
+ * The PostHog ids of this page view, read at the moment of asking: the choice can have
+ * changed since the client started, and so can the session. Null when there is no client or
+ * the choice does not allow it.
+ */
+export function useConsentedIds(): () => {
+  distinctId: string | null;
+  sessionId: string | null;
+} | null {
   const client = useContext(PostHogContext).client;
-  if (!client) return null;
-  try {
-    return analyticsDistinctId(client.get_distinct_id());
-  } catch {
-    return null;
-  }
+  return () => {
+    if (!client || !measurementAllowed(client)) return null;
+    try {
+      return {
+        distinctId: analyticsDistinctId(client.get_distinct_id()),
+        sessionId: analyticsSessionId(client.get_session_id()),
+      };
+    } catch {
+      return null;
+    }
+  };
 }
 
 /** The site's funnel page views (lib/analytics/funnel-views.ts). Renders nothing. */

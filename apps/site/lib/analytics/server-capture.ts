@@ -5,6 +5,7 @@ import {
   parseAttribution,
 } from '@hale/types';
 import type { ConsentChoice } from '~/lib/site/consent';
+import { analyticsSessionId } from './session-id';
 import { siteCheckoutAnalyticsEnabled } from './checkout-analytics';
 import { type CapturedEvent, buildEvent } from './events';
 
@@ -168,6 +169,8 @@ export async function captureSiteCheckoutStarted(input: {
   amount?: number | null;
   attribution?: Attribution;
   analyticsDistinctId?: string | null;
+  /** Put on the event as PostHog's own session, so it joins the visit and its replay. */
+  analyticsSessionId?: string | null;
   env?: Env;
   fetchImpl?: typeof fetch;
 }): Promise<SiteCaptureOutcome> {
@@ -204,6 +207,8 @@ export async function captureSiteCheckoutStarted(input: {
     region: input.region,
     ...parseAttribution(input.attribution),
   };
+  const session = browser ? analyticsSessionId(input.analyticsSessionId) : null;
+  if (session) properties.$session_id = session;
   if (typeof input.amount === 'number' && Number.isFinite(input.amount) && input.amount >= 0) {
     properties.amount = input.amount;
     properties.value = input.amount;

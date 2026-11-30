@@ -10,7 +10,8 @@ import {
 } from '@hale/types';
 import type { ReactNode } from 'react';
 import { ATTRIBUTION_STORAGE_KEY } from '~/lib/analytics/attribution';
-import { useAnalytics, useConsentedDistinctId } from '~/lib/analytics/posthog-provider';
+import { ANALYTICS_SESSION_ID_KEY, analyticsSessionId } from '~/lib/analytics/session-id';
+import { useAnalytics, useConsentedIds } from '~/lib/analytics/posthog-provider';
 import { readFirstTouchSourceCode } from '~/lib/analytics/source-code';
 import { openCheckoutOnTap, openDirectCheckout } from '~/lib/billing/checkout-client';
 import type { PromoPhase, PromoTier } from '~/lib/promo/holiday';
@@ -20,8 +21,8 @@ import { readConsent } from '~/lib/site/consent';
  * Plus and Max go straight to Stripe Checkout on this site. The tier is in the
  * query. On tap, first-touch UTMs / gclid / fbclid / msclkid ride along, plus the
  * validated card code (the attribution reader drops `source_code` from the URL).
- * A consented PostHog distinct id rides only when that client is loaded. No
- * cookie is written here.
+ * A consented PostHog distinct id and session id ride only when that client is
+ * loaded. No cookie is written here.
  */
 export function pricingCheckoutPath(plan: PromoTier): string {
   return `/api/checkout?tier=${plan}`;
@@ -38,6 +39,7 @@ export function pricingCheckoutQuery(input: {
   search?: string | null;
   sourceCode: string | null;
   distinctId: string | null;
+  sessionId?: string | null;
 }): string {
   const remembered = dropSourceCode(parseAttribution(input.stored ?? undefined));
   const fromUrl = dropSourceCode(parseAttribution(input.search ?? undefined));
@@ -47,6 +49,8 @@ export function pricingCheckoutQuery(input: {
   const params = new URLSearchParams(serializeAttribution(attribution));
   const distinct = analyticsDistinctId(input.distinctId);
   if (distinct) params.set(ANALYTICS_DISTINCT_ID_KEY, distinct);
+  const session = analyticsSessionId(input.sessionId);
+  if (distinct && session) params.set(ANALYTICS_SESSION_ID_KEY, session);
   return params.toString();
 }
 
@@ -97,7 +101,7 @@ export function FoundingCheckoutButton({
   needsTap,
 }: FoundingCheckoutLinkProps & { needsTap: boolean }) {
   const capture = useAnalytics();
-  const distinctId = useConsentedDistinctId();
+  const consentedIds = useConsentedIds();
   const href = pricingCheckoutTarget(plan, query);
   return (
     <a
@@ -124,11 +128,13 @@ export function FoundingCheckoutButton({
           stored = null;
           sourceCode = null;
         }
+        const ids = consentedIds();
         const attributionQuery = pricingCheckoutQuery({
           stored,
           search,
           sourceCode,
-          distinctId,
+          distinctId: ids?.distinctId ?? null,
+          sessionId: ids?.sessionId ?? null,
         });
         const merged = [query, attributionQuery].filter(Boolean).join('&');
         const target = pricingCheckoutTarget(plan, merged);
