@@ -1,4 +1,6 @@
+import { CHECKOUT_PROOF_HEADER } from '@hale/types';
 import { NextResponse } from 'next/server';
+import { checkoutProofHashFromMetadata, checkoutProofMatches } from '~/lib/billing/checkout-proof';
 import {
   checkoutSessionIdFromUnknown,
   paidCheckoutFactsFromStripeSession,
@@ -8,6 +10,7 @@ import {
   sessionFactsFromStripe,
 } from '~/lib/billing/checkout-success-view';
 import { checkoutSuccessStatesEnabled } from '~/lib/billing/flags';
+import { CHECKOUT_UNCACHED } from '~/lib/billing/pricing-checkout-request';
 import { stripeCheckoutClientFromEnv } from '~/lib/billing/stripe-client';
 import { findHaleDirectChat } from '~/lib/channel/outbound-transport';
 import { isParentRole } from '~/lib/channel/role-scope';
@@ -16,8 +19,6 @@ import { pageOps } from '~/lib/monitoring/failure-page';
 import { rateLimitStatus } from '~/lib/rate-limit/apply';
 
 export const runtime = 'nodejs';
-
-const UNCACHED = { 'cache-control': 'private, no-store' };
 
 /**
  * GET /api/billing/checkout-session?session_id=cs_…
@@ -30,7 +31,9 @@ const UNCACHED = { 'cache-control': 'private, no-store' };
  * and screenshots carry, and it is the purchase id Google and Meta receive. So it alone
  * unlocks only those Stripe facts. With CHECKOUT_SUCCESS_STATES_ENABLED, `view` (the page
  * state, and with it the family reads, the Linq read and the #ops page) is computed only
- * for a signed-in parent of the family that session paid for.
+ * for the browser that holds this checkout's proof, which the site's server sends in a
+ * header, or for a signed-in parent of the family that session paid for. `proven` tells
+ * the site this page render may report the purchase.
  */
 export async function GET(req: Request): Promise<Response> {
   const sessionId = checkoutSessionIdFromUnknown(new URL(req.url).searchParams.get('session_id'));
@@ -52,21 +55,26 @@ export async function GET(req: Request): Promise<Response> {
     if (!facts) {
       return NextResponse.json({ error: 'not_found' }, { status: 404 });
     }
+    const proven = checkoutProofMatches(
+      checkoutProofHashFromMetadata((session as { metadata?: unknown }).metadata),
+      req.headers.get(CHECKOUT_PROOF_HEADER),
+    );
+    const answer = proven ? { ...facts, proven } : facts;
     if (!statesEnabled) {
-      return NextResponse.json(facts, { status: 200 });
+      return NextResponse.json(answer, { status: 200, headers: CHECKOUT_UNCACHED });
     }
     if (
-      !(await signedInParentOfPayingFamily(session)) ||
+      !(proven || (await signedInParentOfPayingFamily(session))) ||
       !(await rateLimitStatus('checkout-session-view', sessionId)).allowed
     ) {
-      return NextResponse.json(facts, { status: 200, headers: UNCACHED });
+      return NextResponse.json(answer, { status: 200, headers: CHECKOUT_UNCACHED });
     }
     const view = await checkoutViewFromSession(session, facts.tier, {
       database: defaultDb,
       page: pageOps,
       findDirectChat: (phone) => findHaleDirectChat(phone),
     });
-    return NextResponse.json({ ...facts, view }, { status: 200, headers: UNCACHED });
+    return NextResponse.json({ ...answer, view }, { status: 200, headers: CHECKOUT_UNCACHED });
   } catch {
     return NextResponse.json({ error: 'stripe_retrieve_failed' }, { status: 502 });
   }

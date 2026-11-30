@@ -1,3 +1,4 @@
+import { CHECKOUT_PROOF_PARAM, CHECKOUT_REF_PARAM } from '@hale/types';
 import type { CaptureResult } from 'posthog-js';
 
 /**
@@ -7,9 +8,25 @@ import type { CaptureResult } from 'posthog-js';
  * sends the URL in the flags request, past `before_send`); a later event that still names
  * one goes out with a placeholder.
  */
-const SECRET_PARAMS = ['session_id', 't', 'token', 'sig', 'u', 'code', 'state', 'email'];
+const SECRET_PARAMS = [
+  'session_id',
+  CHECKOUT_PROOF_PARAM,
+  't',
+  'token',
+  'sig',
+  'u',
+  'code',
+  'state',
+  'email',
+];
+/**
+ * The clean success address. It unlocks nothing, so Google and Meta may see it and report
+ * the purchase. PostHog stays off: that page can show the buyer's phone, and PostHog
+ * records pages.
+ */
+const POSTHOG_SECRET_PARAMS = [...SECRET_PARAMS, CHECKOUT_REF_PARAM];
 const SECRET_QUERY = new RegExp(
-  `([?&#]|%3F|%26|%23)(${SECRET_PARAMS.join('|')})(=|%3D)[^&#"'\\\\\\s]*`,
+  `([?&#]|%3F|%26|%23)(${POSTHOG_SECRET_PARAMS.join('|')})(=|%3D)[^&#"'\\\\\\s]*`,
   'gi',
 );
 
@@ -17,6 +34,12 @@ const SECRET_QUERY = new RegExp(
 export function hasSecretQuery(search: string): boolean {
   const params = new URLSearchParams(search.replace(/^[?#]/, ''));
   return SECRET_PARAMS.some((name) => params.has(name));
+}
+
+/** What PostHog refuses to load on: every secret, and the clean success address. */
+export function hasPosthogSecretQuery(search: string): boolean {
+  const params = new URLSearchParams(search.replace(/^[?#]/, ''));
+  return POSTHOG_SECRET_PARAMS.some((name) => params.has(name));
 }
 
 function redact<T>(value: T): T {

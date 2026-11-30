@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { PROMO_PRICE_DISPLAY, checkoutPersonId } from '@hale/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET } from '../../app/api/checkout/route';
@@ -143,8 +144,11 @@ describe('direct checkout price', () => {
       currency: 'CAD',
       successUrl: 'https://www.villagehale.com/checkout/success?session_id={CHECKOUT_SESSION_ID}',
       cancelUrl: 'https://www.villagehale.com/pricing?checkout=cancelled',
+      proofHash: 'a'.repeat(64),
       attribution: { gclid: 'click' },
     });
+    expect(form.get('metadata[checkout_proof_sha256]')).toBe('a'.repeat(64));
+    expect(form.has('subscription_data[metadata][checkout_proof_sha256]')).toBe(false);
     expect(form.get('phone_number_collection[enabled]')).toBe('true');
     expect(form.get('payment_method_types[0]')).toBe('card');
     expect(form.get('payment_method_types[1]')).toBe('link');
@@ -170,6 +174,7 @@ describe('direct checkout price', () => {
       currency: 'CAD' as const,
       successUrl: 'https://www.villagehale.com/checkout/success?session_id={CHECKOUT_SESSION_ID}',
       cancelUrl: 'https://www.villagehale.com/pricing?checkout=cancelled',
+      proofHash: 'a'.repeat(64),
       attribution: { msclkid: 'msclk', source_code: 'poster-oakville', gclid: 'click' },
       analyticsDistinctId: '0123456789abcdef',
     };
@@ -281,6 +286,45 @@ describe('GET /api/checkout', () => {
     expect(max.get('metadata[interval]')).toBe('annual');
     expect(max.get('metadata[region]')).toBe('US');
     expect(max.get('metadata[currency]')).toBe('USD');
+  });
+
+  it.each([
+    ['the redirect', undefined, 303],
+    ['the consented JSON answer', { 'x-hale-checkout': 'json' }, 200],
+  ])('sets this browser’s proof on %s, and Stripe holds its hash', async (_name, extra, status) => {
+    const bodies: URLSearchParams[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        if (!String(url).startsWith('https://api.stripe.com/')) return Response.json({});
+        bodies.push(new URLSearchParams(String(init.body)));
+        return Response.json({
+          id: `cs_test_proof_${bodies.length}`,
+          url: 'https://checkout.stripe.com/c/pay/cs_test_abc',
+        });
+      }),
+    );
+    const names = new Set<string>();
+    for (const n of [1, 2]) {
+      const res = await GET(request('plus', 'CA', extra));
+      expect(res.status).toBe(status);
+      const set = res.headers.getSetCookie();
+      const values = new Set(set.map((cookie) => cookie.split(';')[0]));
+      expect(values.size).toBe(1);
+      const [name = '', value = ''] = [...values][0]?.split('=') ?? [];
+      names.add(name);
+      const [id, nonce = '', returned] = value.split('.');
+      expect(id).toBe(`cs_test_proof_${n}`);
+      expect(nonce).toMatch(/^[A-Za-z0-9_-]{43}$/);
+      expect(returned).toBe('');
+      expect(bodies[n - 1]?.get('metadata[checkout_proof_sha256]')).toBe(
+        createHash('sha256').update(nonce).digest('hex'),
+      );
+      expect(bodies[n - 1]?.toString()).not.toContain(nonce);
+      expect(res.headers.get('location') ?? '').not.toContain(nonce);
+      expect(await res.text()).not.toContain(nonce);
+    }
+    expect(names.size).toBe(2);
   });
 
   it('does not mint a session for a prefetch, a country outside US and CA, or a missing price', async () => {

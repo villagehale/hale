@@ -302,6 +302,76 @@ describe('purchase conversions across the pending state', () => {
     await act(async () => root.unmount());
   });
 
+  it('fires each Purchase once, with the session id, across refreshes of the clean address', async () => {
+    document.documentElement.dataset.consentMode = 'opt-out';
+    window.history.replaceState(null, '', `/checkout/success?checkout_ref=${'0'.repeat(32)}`);
+    const sentToMeta: unknown[][] = [];
+    for (let load = 0; load < 3; load += 1) {
+      // A refresh is a new document: no tag and no queue survive it, only sessionStorage.
+      const w = window as Window & { fbq?: unknown; __haleMetaPixel?: boolean };
+      w.fbq = undefined;
+      w.__haleMetaPixel = undefined;
+      const container = document.createElement('div');
+      const root = createRoot(container);
+      await act(async () => {
+        root.render([
+          createElement(GooglePurchaseConversion, {
+            ...BASE,
+            key: 'google',
+            sendTo: 'AW-1/test',
+            transactionId: 'cs_test_refresh',
+          }),
+          createElement(MetaPurchaseConversion, {
+            ...BASE,
+            key: 'meta',
+            pixelId: '1111111111111111',
+            transactionId: 'cs_test_refresh',
+          }),
+        ]);
+      });
+      const queue = (w.fbq as { queue?: unknown[][] } | undefined)?.queue ?? [];
+      sentToMeta.push(...queue.filter(([, name]) => name === 'Purchase'));
+      await act(async () => root.unmount());
+    }
+    expect(sentToMeta).toEqual([
+      ['track', 'Purchase', { value: 59, currency: 'CAD' }, { eventID: 'cs_test_refresh' }],
+    ]);
+    expect(googleConversions()).toEqual([
+      [
+        'event',
+        'conversion',
+        { send_to: 'AW-1/test', value: 59, currency: 'CAD', transaction_id: 'cs_test_refresh' },
+      ],
+    ]);
+    expect(window.location.href).not.toContain('cs_');
+  });
+
+  it('fires nothing on the clean address after a refusal', async () => {
+    localStorage.setItem('hale-site-consent', 'denied');
+    document.documentElement.dataset.consentMode = 'opt-out';
+    window.history.replaceState(null, '', `/checkout/success?checkout_ref=${'0'.repeat(32)}`);
+    const root = createRoot(document.createElement('div'));
+    await act(async () => {
+      root.render([
+        createElement(GooglePurchaseConversion, {
+          ...BASE,
+          key: 'google',
+          sendTo: 'AW-1/test',
+          transactionId: 'cs_test_refused',
+        }),
+        createElement(MetaPurchaseConversion, {
+          ...BASE,
+          key: 'meta',
+          pixelId: '1111111111111111',
+          transactionId: 'cs_test_refused',
+        }),
+      ]);
+    });
+    expect(googleConversions()).toEqual([]);
+    expect((window as Window & { fbq?: unknown }).fbq).toBeUndefined();
+    await act(async () => root.unmount());
+  });
+
   it('fires Google in a default-on region with no stored choice', async () => {
     document.documentElement.dataset.consentMode = 'opt-out';
     const container = document.createElement('div');

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { type Database, schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,6 +17,7 @@ vi.mock('~/lib/channel/outbound-transport', () => ({
   findHaleDirectChat: (...args: unknown[]) => findDirectChatMock(...args),
 }));
 
+const PROOF = 'p'.repeat(43);
 const PARENT_NAME = 'Riley Parent';
 const PARENT_PHONE = '+14165550101';
 const CHAT_ID = 'chat_direct_payer';
@@ -34,7 +36,8 @@ afterAll(async () => {
   await test.close();
 });
 
-beforeEach(() => {
+beforeEach(async () => {
+  await test.database.delete(schema.stripeBillingEvents);
   stripe = createFakeStripe();
   vi.stubGlobal('fetch', stripe.fetch);
   vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_fake');
@@ -130,17 +133,24 @@ async function seedPaidFamily() {
         client_reference_id: familyId,
         customer: 'cus_no_personal_data',
         customer_details: { email, phone: PARENT_PHONE, name: PARENT_NAME },
-        metadata: { familyId, tier: 'plus', priceId: 'price_plus' },
+        metadata: {
+          familyId,
+          tier: 'plus',
+          priceId: 'price_plus',
+          checkout_proof_sha256: createHash('sha256').update(PROOF).digest('hex'),
+        },
         subscription: { id: 'sub_no_personal_data', created: created + 10, status: 'active' },
       }),
   );
   return { familyId, parentUserId, email };
 }
 
-async function get(): Promise<{ text: string; body: Record<string, unknown> }> {
+async function get(proof?: string): Promise<{ text: string; body: Record<string, unknown> }> {
   const { GET } = await import('./route');
-  const res = await GET(new Request(URL_WITH_ID));
+  const headers: Record<string, string> = proof ? { 'x-hale-checkout-proof': proof } : {};
+  const res = await GET(new Request(URL_WITH_ID, { headers }));
   expect(res.status).toBe(200);
+  expect(res.headers.get('cache-control')).toBe('private, no-store');
   const text = await res.text();
   return { text, body: JSON.parse(text) };
 }
@@ -200,6 +210,41 @@ describe('GET /api/billing/checkout-session on real family rows', () => {
     expectNothingPersonal(text, paying);
   });
 
+  it('gives the browser that holds the proof the page state, with no sign-in', async () => {
+    const paying = await seedPaidFamily();
+
+    const { text, body } = await get(`${'q'.repeat(43)}.${PROOF}`);
+
+    expect(body).toEqual({
+      transactionId: SESSION_ID,
+      value: 59,
+      currency: 'CAD',
+      paid: true,
+      tier: 'plus',
+      proven: true,
+      view: { state: 'plan_active', checkInDue: true },
+    });
+    expect(authMock).not.toHaveBeenCalled();
+    expect(findDirectChatMock).toHaveBeenCalledWith(PARENT_PHONE);
+    expectNothingPersonal(text, paying);
+    expect(text).not.toContain(PROOF);
+  });
+
+  it.each([
+    ['the proof of another session', 'q'.repeat(43)],
+    ['the stored hash', createHash('sha256').update(PROOF).digest('hex')],
+    ['a malformed proof', 'p'.repeat(42)],
+  ])('gives %s only the Stripe facts, with no Linq read', async (_name, proof) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await seedPaidFamily();
+
+    const { body } = await get(proof);
+
+    expect(Object.keys(body).sort()).toEqual(PUBLIC_KEYS);
+    expect(findDirectChatMock).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
   it('gives a signed-in parent of another family only the Stripe facts', async () => {
     const paying = await seedPaidFamily();
     const other = await seedFamily(test.database, 'Other Family');
@@ -245,6 +290,20 @@ describe('GET /api/billing/checkout-session on real family rows', () => {
 
     expect(checks).toEqual([[SESSION_ID, 'checkout-session-view']]);
     expect(Object.keys(body).sort()).toEqual(PUBLIC_KEYS);
+    expect(findDirectChatMock).not.toHaveBeenCalled();
+  });
+
+  it('gives the proven browser the Stripe facts alone once this session is over its limit', async () => {
+    await seedPaidFamily();
+    setRateLimiterForTesting({
+      async check() {
+        return { allowed: false, retryAfterSec: 60, firstDenied: true };
+      },
+    });
+
+    const { body } = await get(PROOF);
+
+    expect(Object.keys(body).sort()).toEqual([...PUBLIC_KEYS, 'proven'].sort());
     expect(findDirectChatMock).not.toHaveBeenCalled();
   });
 });

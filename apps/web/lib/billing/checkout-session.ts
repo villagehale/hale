@@ -1,3 +1,4 @@
+import { CHECKOUT_PROOF_PARAM } from '@hale/types';
 import { safeHttpUrl } from '~/lib/format/http-url';
 
 /**
@@ -74,9 +75,14 @@ export function paidCheckoutFactsFromStripeSession(payload: unknown): PaidChecko
   };
 }
 
-export function checkoutSuccessUrl(marketingOrigin: string): string {
+/**
+ * A family checkout starts on this app's host and returns on the marketing one, so no
+ * cookie set here reaches that page. The nonce returns in the URL; the site's middleware
+ * takes it out of the address and into a cookie before the page renders.
+ */
+export function checkoutSuccessUrl(marketingOrigin: string, proofNonce: string): string {
   const base = marketingOrigin.replace(/\/$/, '');
-  return `${base}/checkout/success?session_id=${CHECKOUT_SESSION_ID_PLACEHOLDER}`;
+  return `${base}/checkout/success?session_id=${CHECKOUT_SESSION_ID_PLACEHOLDER}&${CHECKOUT_PROOF_PARAM}=${proofNonce}`;
 }
 
 /** State H: the pricing page says no charge was made. */

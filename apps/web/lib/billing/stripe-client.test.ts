@@ -29,6 +29,7 @@ describe('stripeCheckoutClientFromEnv', () => {
       period: 'annual',
       successUrl: 'https://app.example.com/settings?checkout=success#billing',
       cancelUrl: 'https://app.example.com/settings?checkout=cancelled#billing',
+      proofHash: 'a'.repeat(64),
       customerEmail: 'p@example.com',
       sku: 'promo_plus_annual',
       currency: 'CAD',
@@ -52,6 +53,8 @@ describe('stripeCheckoutClientFromEnv', () => {
     expect(body.get('metadata[familyId]')).toBe('fam-7');
     expect(body.get('metadata[tier]')).toBe('plus');
     expect(body.get('metadata[priceId]')).toBe('price_plus_annual');
+    expect(body.get('metadata[checkout_proof_sha256]')).toBe('a'.repeat(64));
+    expect(body.has('subscription_data[metadata][checkout_proof_sha256]')).toBe(false);
     expect(body.get('subscription_data[metadata][familyId]')).toBe('fam-7');
     expect(body.get('subscription_data[metadata][tier]')).toBe('plus');
     expect(body.get('metadata[sku]')).toBe('promo_plus_annual');
@@ -93,6 +96,7 @@ describe('stripeCheckoutClientFromEnv', () => {
       period: 'annual',
       successUrl: 'https://www.villagehale.com/checkout/success?session_id={CHECKOUT_SESSION_ID}',
       cancelUrl: 'https://app.example.com/join?checkout=cancelled',
+      proofHash: 'b'.repeat(64),
       customerId: 'cus_existing',
       customerEmail: 'p@example.com',
       idempotencyKey: 'hale-checkout-fam-7',
@@ -162,6 +166,7 @@ describe('stripeCheckoutClientFromEnv', () => {
         period: 'monthly',
         successUrl: 's',
         cancelUrl: 'c',
+        proofHash: 'c'.repeat(64),
       }),
     ).rejects.toThrow(/stripe checkout session create failed/);
   });

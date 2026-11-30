@@ -13,7 +13,7 @@ import { createFunnelViewTracker } from './funnel-views';
 import { hasAnalyticsOptOut } from './opt-out';
 import { POSTHOG_PROXY_PATH, posthogUiHost } from './posthog-proxy';
 import { type SessionLike, readFirstTouchSourceCode } from './source-code';
-import { hasSecretQuery, redactSecretEvent } from './url-secrets';
+import { hasPosthogSecretQuery, redactSecretEvent } from './url-secrets';
 
 const KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY;
 
@@ -162,13 +162,13 @@ export function PostHogProvider({
   const [analytics, setAnalytics] = useState<Analytics>({ client: null, base: {} });
 
   useEffect(() => {
-    // A page whose URL holds a secret (the checkout success page's session id) does not
-    // load PostHog: the first load would send that URL in the flags request.
+    // A page whose URL holds a secret, or names a checkout, does not load PostHog: the
+    // first load would send that URL in the flags request.
     if (
       !KEY ||
       !posthogWebEnabled() ||
-      hasSecretQuery(window.location.search) ||
-      hasSecretQuery(window.location.hash)
+      hasPosthogSecretQuery(window.location.search) ||
+      hasPosthogSecretQuery(window.location.hash)
     ) {
       return;
     }

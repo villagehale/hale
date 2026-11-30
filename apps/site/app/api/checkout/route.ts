@@ -4,6 +4,7 @@ import { adsCurrency, metaEventSourceUrl, sendSiteMetaCapi } from '~/lib/analyti
 import { captureSiteCheckoutStarted } from '~/lib/analytics/server-capture';
 import { adsContextFromRequest } from '~/lib/billing/ads-context';
 import { CHECKOUT_JSON_HEADER } from '~/lib/billing/checkout-client';
+import { checkoutSetCookies, mintCheckoutProof } from '~/lib/billing/checkout-cookie';
 import {
   type CheckoutTap,
   checkoutNeedsTapEnabled,
@@ -110,6 +111,7 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
     fbclid: attribution.fbclid,
     nowMs: tap?.atMs,
   });
+  const proof = await mintCheckoutProof();
   const form = directCheckoutForm({
     priceId: selected.priceId,
     tier: selected.tier,
@@ -117,6 +119,7 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
     currency: selected.currency,
     successUrl: directCheckoutSuccessUrl(origin),
     cancelUrl: directCheckoutCancelUrl(origin),
+    proofHash: proof.hash,
     attribution,
     analyticsDistinctId: distinctId,
     ads,
@@ -227,6 +230,10 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
   }
 
   const headers = new Headers({ 'cache-control': 'no-store' });
+  if (sessionId) {
+    const held = { sessionId, created: proof.nonce, returned: null };
+    for (const cookie of await checkoutSetCookies(held)) headers.append('set-cookie', cookie);
+  }
   if (process.env.VERCEL_ENV !== 'production') {
     headers.set('x-hale-price-id', selected.priceId);
     if (amountTotal !== null) headers.set('x-hale-amount-total', String(amountTotal));

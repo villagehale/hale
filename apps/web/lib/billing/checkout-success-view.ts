@@ -11,10 +11,10 @@ import { payerThreadProof } from './notices/thread';
 /**
  * Which state the checkout success page shows, from the Stripe session and Hale's DB.
  *
- * The route computes it only for a signed-in parent of the paying family, but the page it
- * picks can still be seen over a shoulder or in a screenshot. So it carries no personal
- * data, family rows are read only until the session's `expires_at`, and `checkInDue`
- * exists only on `plan_active`. `upgraded` and `already_on_plan` render on the page but nothing here
+ * The route computes it only for the browser that proved it made the checkout or a
+ * signed-in parent of the paying family, but the page it picks can still be seen over a
+ * shoulder or in a screenshot. So it carries no personal data, family rows are read only
+ * until the session's `expires_at`, and `checkInDue` exists only on `plan_active`. `upgraded` and `already_on_plan` render on the page but nothing here
  * selects them: no billing flow charges "only the difference" or queues a duplicate's
  * refund, so their copy would be untrue today.
  */
@@ -75,7 +75,7 @@ const LIVE_SUBSCRIPTION = new Set<string | null>(['active', 'trialing', 'past_du
 const ENDED_SUBSCRIPTION = new Set<string | null>(['canceled', 'incomplete_expired']);
 /** Stops clock skew turning a real first purchase into a false duplicate. */
 const PURCHASE_CLOCK_SKEW_SECONDS = 60;
-/** "Shortly" stops being true after this, and it bounds the Linq read a public URL can cause. */
+/** "Shortly" stops being true after this. */
 const CHECK_IN_WINDOW_SECONDS = 30 * 60;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -264,6 +264,55 @@ async function loadFamilyFacts(database: Database, s: SessionFacts): Promise<Fam
   };
 }
 
+/** True for the one caller that takes this key. */
+async function claimOnce(database: Database, key: string): Promise<boolean> {
+  const inserted = await database
+    .insert(schema.stripeBillingEvents)
+    .values({ eventId: key })
+    .onConflictDoNothing()
+    .returning({ id: schema.stripeBillingEvents.id });
+  return inserted.length > 0;
+}
+
+async function isClaimed(database: Database, key: string): Promise<boolean> {
+  const [row] = await database
+    .select({ id: schema.stripeBillingEvents.id })
+    .from(schema.stripeBillingEvents)
+    .where(eq(schema.stripeBillingEvents.eventId, key))
+    .limit(1);
+  return row !== undefined;
+}
+
+/**
+ * The thread proof reads Linq, so it runs once per session and its answer is kept. A read
+ * that died or is still running in another tab has no answer: the sentence is left out.
+ */
+async function threadProofOnce(
+  database: Database,
+  s: SessionFacts,
+  payerId: string,
+  findDirectChat: CheckoutViewDeps['findDirectChat'],
+): Promise<boolean> {
+  const key = `checkout-check-in:${s.id}`;
+  const dueKey = `${key}:due`;
+  const notDueKey = `${key}:not-due`;
+  if (!(await claimOnce(database, key))) {
+    if (await isClaimed(database, dueKey)) return true;
+    if (!(await isClaimed(database, notDueKey))) {
+      console.warn('checkout view: check-in read has no answer yet');
+    }
+    return false;
+  }
+  const proof = await payerThreadProof(database, payerId, {
+    before: new Date(s.createdAt * 1000),
+    findDirectChat,
+  });
+  if (proof === 'unread') console.warn('checkout view: thread proof unread');
+  const due = proof === 'thread';
+  await claimOnce(database, due ? dueKey : notDueKey);
+  return due;
+}
+
 /**
  * Whether the page may promise a check-in: the notices lane is armed for this purchase and
  * its own thread proof holds, so the page never promises a text the lane would refuse to
@@ -280,12 +329,7 @@ async function checkInIsDue(
   if (armedAt === null || s.subscriptionCreated === null) return false;
   if (s.subscriptionCreated * 1000 <= armedAt.getTime()) return false;
   try {
-    const proof = await payerThreadProof(database, payerId, {
-      before: new Date(s.createdAt * 1000),
-      findDirectChat: deps.findDirectChat,
-    });
-    if (proof === 'unread') console.warn('checkout view: thread proof unread');
-    return proof === 'thread';
+    return await threadProofOnce(database, s, payerId, deps.findDirectChat);
   } catch (err) {
     console.warn('checkout view: thread proof failed', {
       err: err instanceof Error ? err.name : 'unknown',
@@ -301,7 +345,13 @@ async function familyView(
 ): Promise<CheckoutSuccessView> {
   const family = await loadFamilyFacts(database, s);
   const state = familyDecidedState(s, family);
-  if (state === 'under_review' && family && !family.purchaseRefused) {
+  const pagedKey = `checkout-duplicate-page:${s.id}`;
+  if (
+    state === 'under_review' &&
+    family &&
+    !family.purchaseRefused &&
+    !(await isClaimed(database, pagedKey))
+  ) {
     const transition = family.priorTier === s.tier ? 'same_plan' : 'other_plan';
     const page = await deps.page(database, {
       site: 'checkout_duplicate_payment',
@@ -312,6 +362,9 @@ async function familyView(
       { familyId: family.familyId, transition, page },
       'checkout view: a family on a paid plan paid again',
     );
+    // Only once a page has left. The pager's own claim, per family and hour, keeps two
+    // reads in the same moment to one page.
+    if (page === 'paged') await claimOnce(database, pagedKey);
   }
   if (state !== 'plan_active') return { state };
   const payerId = s.justPaid ? (family?.payerId ?? null) : null;

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { Database } from '@hale/db';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CheckoutSessionParams, StripeCheckoutClient } from './stripe-client.js';
@@ -100,8 +101,15 @@ describe('createBillingCheckout', () => {
       period: 'annual',
       customerEmail: 'parent@example.com',
     });
-    expect(calls[0]?.successUrl).toBe(
+    const [successUrl, nonce] = calls[0]?.successUrl.split('&checkout_proof=') ?? [];
+    expect(successUrl).toBe(
       'https://www.villagehale.com/checkout/success?session_id={CHECKOUT_SESSION_ID}',
+    );
+    expect(nonce).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(calls[0]?.proofHash).toBe(
+      createHash('sha256')
+        .update(nonce ?? '')
+        .digest('hex'),
     );
     expect(calls[0]?.idempotencyKey).toBeUndefined();
     expect(calls[0]?.cancelUrl).toBe('https://app.example.com/settings?checkout=cancelled#billing');

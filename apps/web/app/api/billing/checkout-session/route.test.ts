@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const retrieveMock = vi.fn();
@@ -12,9 +13,9 @@ vi.mock('~/lib/billing/stripe-client', () => ({
 }));
 vi.mock('~/lib/db', () => ({ db: () => dbMock() }));
 
-async function get(url: string) {
+async function get(url: string, proof?: string) {
   const { GET } = await import('./route');
-  return GET(new Request(url));
+  return GET(new Request(url, { headers: proof ? { 'x-hale-checkout-proof': proof } : {} }));
 }
 
 const FAMILY_ID = '11111111-1111-4111-8111-111111111111';
@@ -108,7 +109,33 @@ describe('GET /api/billing/checkout-session', () => {
     });
     expect(retrieveMock.mock.calls[0]).toEqual(['cs_test_state']);
     expect(dbMock).not.toHaveBeenCalled();
-    expect(res.headers.get('cache-control')).toBeNull();
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+  });
+
+  it('with the flag off a proof adds only `proven`, and still reads no family', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const proof = 'p'.repeat(43);
+    const facts = {
+      transactionId: 'cs_test_state',
+      value: 59,
+      currency: 'CAD',
+      paid: true,
+      tier: 'plus',
+    };
+    retrieveMock.mockResolvedValue(
+      stripeSession({
+        metadata: {
+          familyId: FAMILY_ID,
+          tier: 'plus',
+          checkout_proof_sha256: createHash('sha256').update(proof).digest('hex'),
+        },
+      }),
+    );
+    expect(await (await get(STATE_URL)).json()).toEqual(facts);
+    expect(await (await get(STATE_URL, 'q'.repeat(43))).json()).toEqual(facts);
+    expect(await (await get(STATE_URL, proof)).json()).toEqual({ ...facts, proven: true });
+    expect(dbMock).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   describe('with the flag on', () => {

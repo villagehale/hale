@@ -12,6 +12,7 @@ export * from './registration-season.js';
 export * from './promo.js';
 export * from './black-friday.js';
 export * from './attribution.js';
+export * from './checkout-proof.js';
 export * from './gcal-classify.js';
 export * from './village.js';
 export * from './onboarding-intents.js';

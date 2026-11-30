@@ -6,6 +6,7 @@ import { requireUserIdForUser, resolveFamilyForUser } from '~/lib/family';
 import type { PaidTier } from '~/lib/webhooks/stripe-billing';
 import type { AdsCheckoutContext } from './ads-context.js';
 import { familyAlreadySubscribed } from './already-subscribed.js';
+import { mintCheckoutProof } from './checkout-proof.js';
 import { checkoutCancelUrl, checkoutSuccessUrl } from './checkout-session.js';
 import { checkoutSuccessStatesEnabled, holidayPromoEnabled } from './flags.js';
 import {
@@ -125,12 +126,14 @@ export async function createBillingCheckout(input: {
     return { status: 'founding_only' };
   }
 
+  const proof = mintCheckoutProof();
   const { url } = await client.createCheckoutSession({
     priceId,
     familyId,
     tier,
     period,
-    successUrl: checkoutSuccessUrl(marketingOrigin),
+    successUrl: checkoutSuccessUrl(marketingOrigin, proof.nonce),
+    proofHash: proof.hash,
     cancelUrl: checkoutSuccessStatesEnabled(env)
       ? checkoutCancelUrl(marketingOrigin)
       : (input.cancelUrl ??

@@ -1,5 +1,10 @@
 import { createHash } from 'node:crypto';
-import type { Attribution, BillingCurrency, BillingPeriod } from '@hale/types';
+import {
+  type Attribution,
+  type BillingCurrency,
+  type BillingPeriod,
+  CHECKOUT_PROOF_METADATA_KEY,
+} from '@hale/types';
 import type { PaidTier } from '~/lib/webhooks/stripe-billing';
 import type { AdsCheckoutContext } from './ads-context.js';
 import { adsContextToStripeMetadata } from './ads-context.js';
@@ -21,6 +26,8 @@ export interface CheckoutSessionParams {
   readonly period: BillingPeriod;
   readonly successUrl: string;
   readonly cancelUrl: string;
+  /** SHA-256 of the nonce in `successUrl`. Session metadata only. */
+  readonly proofHash: string;
   /** Prefills the Stripe-hosted form; safe to omit. */
   readonly customerEmail?: string | null;
   /** Reuses an existing Stripe Customer so a family cannot mint a second one. */
@@ -121,6 +128,7 @@ function checkoutForm(params: CheckoutSessionParams): URLSearchParams {
     'metadata[familyId]': params.familyId,
     'metadata[tier]': params.tier,
     'metadata[priceId]': params.priceId,
+    [`metadata[${CHECKOUT_PROOF_METADATA_KEY}]`]: params.proofHash,
     'subscription_data[metadata][familyId]': params.familyId,
     'subscription_data[metadata][tier]': params.tier,
     integration_identifier: integrationIdentifier(params.familyId),

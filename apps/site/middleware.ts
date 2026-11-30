@@ -1,6 +1,7 @@
 import createMiddleware from 'next-intl/middleware';
 import type { NextRequest } from 'next/server';
 import { routing } from './i18n/routing';
+import { checkoutReturnRedirect } from './lib/billing/checkout-return';
 import {
   CONSENT_GEO_HEADER,
   consentGeoOverrideActive,
@@ -37,7 +38,11 @@ export function stampShareSearch(response: Response, search: string): void {
   stampRequestHeader(response, SHARE_SEARCH_HEADER, search);
 }
 
-export default function middleware(request: NextRequest) {
+export default async function middleware(request: NextRequest): Promise<Response> {
+  return (await checkoutReturnRedirect(request)) ?? pageMiddleware(request);
+}
+
+export function pageMiddleware(request: NextRequest) {
   const response = handleI18n(request);
   if (request.nextUrl.searchParams.has('promo_phase')) {
     stampShareSearch(response, request.nextUrl.search);

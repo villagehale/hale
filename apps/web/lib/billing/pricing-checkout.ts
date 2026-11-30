@@ -1,6 +1,7 @@
 import { type Database, schema } from '@hale/db';
 import {
   type Attribution,
+  CHECKOUT_REF_PATTERN,
   analyticsDistinctId,
   attributionIsEmpty,
   parseAttribution,
@@ -28,6 +29,7 @@ import type { OtpSender } from '~/lib/channels/otp-sender';
 import { maskPhoneE164, normalizePhoneE164 } from '~/lib/channels/phone';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { decryptString, encryptString } from '~/lib/crypto/string-cipher';
+import { checkoutProofHashFromMetadata, checkoutProofMatches } from './checkout-proof';
 
 /**
  * Paid /pricing checkout, before a family exists.
@@ -37,6 +39,11 @@ import { decryptString, encryptString } from '~/lib/crypto/string-cipher';
  * reaches a query — the dark-notice test installs a database that throws on
  * touch, and this module has to leave it alone. The one other query is a
  * subscription that has ended: that stamps `ended_at` on an unbound row.
+ *
+ * The session id is not a secret, so it alone moves nothing. A request that proves it
+ * comes from the browser that started the checkout sees the phone and may correct it.
+ * Every other request can only name the number Stripe collected: a code goes there, and
+ * only a code sent there can bind.
  */
 
 const SESSION_ID = /^cs_[A-Za-z0-9_]+$/;
@@ -60,6 +67,7 @@ export type DirectCheckoutSnapshot = {
   subscriptionId: string | null;
   attribution: Attribution;
   analyticsDistinctId: string | null;
+  proofHash: string | null;
 };
 
 export type PricingSendStatus =
@@ -69,6 +77,8 @@ export type PricingSendStatus =
   | 'not_configured'
   | 'send_failed'
   | 'invalid_phone'
+  | 'needs_phone'
+  | 'phone_mismatch'
   | 'already_bound'
   | 'payment_ended'
   | 'no_payment';
@@ -91,6 +101,7 @@ export type PricingVerifyStatus =
   | 'already_bound'
   | 'already_subscribed'
   | 'attempts_limited'
+  | 'phone_mismatch'
   | 'payment_ended'
   | 'no_payment';
 
@@ -160,6 +171,7 @@ export function snapshotFromStripeSession(payload: unknown): DirectCheckoutSnaps
     subscriptionId: stripeId(payload.subscription),
     attribution: parseAttribution(metadata),
     analyticsDistinctId: analyticsDistinctId(metadata.ph_distinct_id),
+    proofHash: checkoutProofHashFromMetadata(metadata),
   };
 }
 
@@ -214,9 +226,22 @@ export async function storePricingSnapshot(
       stripeSubscriptionId: snapshot.subscriptionId,
       attribution: storedAttribution(snapshot.attribution),
       analyticsDistinctId: snapshot.analyticsDistinctId,
+      checkoutProofHash: snapshot.proofHash,
     })
     .onConflictDoNothing()
     .returning({ id: schema.pricingCheckoutPayments.id });
+  if (inserted.length === 0 && snapshot.proofHash) {
+    // A row stored before this column existed. A hash already there is never replaced.
+    await database
+      .update(schema.pricingCheckoutPayments)
+      .set({ checkoutProofHash: snapshot.proofHash })
+      .where(
+        and(
+          eq(schema.pricingCheckoutPayments.stripeSessionId, snapshot.sessionId),
+          isNull(schema.pricingCheckoutPayments.checkoutProofHash),
+        ),
+      );
+  }
   const outcome = inserted.length > 0 ? 'stored' : 'replay';
   console.info({ event: 'pricing_checkout_stored', outcome }, 'pricing checkout');
   return outcome;
@@ -276,16 +301,32 @@ async function loadPayment(database: Database, sessionId: string): Promise<Payme
   return row ?? null;
 }
 
+/** The stored session a clean address names. A pure digest: it proves nothing about the caller. */
+export async function pricingSessionIdForRef(
+  database: Database,
+  ref: unknown,
+): Promise<string | null> {
+  if (typeof ref !== 'string' || !CHECKOUT_REF_PATTERN.test(ref)) return null;
+  const { stripeSessionId } = schema.pricingCheckoutPayments;
+  const [row] = await database
+    .select({ sessionId: stripeSessionId })
+    .from(schema.pricingCheckoutPayments)
+    .where(eq(schema.pricingCheckoutRef(stripeSessionId), ref))
+    .limit(1);
+  return row?.sessionId ?? null;
+}
+
 async function ensurePayment(
   database: Database,
   sessionId: string,
+  proof: string | null,
   retrieve?: (sessionId: string) => Promise<DirectCheckoutSnapshot | null>,
 ): Promise<PaymentRow | null> {
   const existing = await loadPayment(database, sessionId);
-  if (existing) return existing;
-  if (!retrieve) return null;
+  if (existing && (existing.checkoutProofHash !== null || proof === null)) return existing;
+  if (!retrieve) return existing;
   const snapshot = await retrieve(sessionId);
-  if (!snapshot) return null;
+  if (!snapshot) return existing;
   await storePricingSnapshot(database, snapshot);
   return loadPayment(database, sessionId);
 }
@@ -365,6 +406,21 @@ function logCheckout(event: string, err?: unknown): void {
   );
 }
 
+/** Counts one try at naming the Stripe number, and answers whether it may be compared. */
+export type UnprovenPhoneTry = (sessionId: string) => Promise<boolean>;
+
+async function isStripePhone(
+  payment: PaymentRow,
+  phoneE164: string,
+  tryAllowed: UnprovenPhoneTry,
+): Promise<boolean> {
+  if (!(await tryAllowed(payment.stripeSessionId))) {
+    logCheckout('pricing_checkout_unproven_tries_spent');
+    return false;
+  }
+  return phoneBlindIndex(phoneE164) === payment.phoneE164Hash;
+}
+
 /**
  * Send a code, or report the one already in flight. `resend` replaces it.
  * A different phone replaces it too. The sender runs only after the row
@@ -374,6 +430,8 @@ export async function sendPricingCheckoutCode(
   database: Database,
   input: {
     sessionId: string;
+    proof: string | null;
+    unprovenPhoneTryAllowed: UnprovenPhoneTry;
     phone?: string | null;
     resend?: boolean;
     now?: Date;
@@ -384,14 +442,44 @@ export async function sendPricingCheckoutCode(
   const now = input.now ?? new Date();
   const sessionId = pricingCheckoutSessionId(input.sessionId);
   if (!sessionId) return view(null, 'no_payment', null);
-  const payment = await ensurePayment(database, sessionId, input.retrieve);
+  const payment = await ensurePayment(database, sessionId, input.proof, input.retrieve);
   if (!payment) return view(null, 'no_payment', null);
+  const proven = checkoutProofMatches(payment.checkoutProofHash, input.proof);
   try {
-    return await deliverPricingCode(database, payment, sessionId, input, now);
+    if (proven) return await deliverPricingCode(database, payment, sessionId, input, now);
+    return await deliverUnprovenCode(database, payment, input, now);
   } catch (err) {
     logCheckout('pricing_checkout_code_send_failed', err);
-    return view(payment, 'send_failed', storedPhone(payment));
+    return view(payment, 'send_failed', proven ? storedPhone(payment) : null);
   }
+}
+
+/** Never answers with a phone, and sends only to the number Stripe collected. */
+async function deliverUnprovenCode(
+  database: Database,
+  payment: PaymentRow,
+  input: {
+    phone?: string | null;
+    resend?: boolean;
+    sender: OtpSender;
+    unprovenPhoneTryAllowed: UnprovenPhoneTry;
+  },
+  now: Date,
+): Promise<PricingCheckoutView> {
+  if (payment.endedAt) return view(payment, 'payment_ended', null);
+  if (payment.boundAt) return view(payment, 'already_bound', null);
+  if (!input.phone?.trim()) {
+    logCheckout('pricing_checkout_needs_phone');
+    return view(payment, 'needs_phone', null);
+  }
+  const phone = normalizePhoneE164(input.phone);
+  if (!phone) return view(payment, 'invalid_phone', null);
+  if (!(await isStripePhone(payment, phone, input.unprovenPhoneTryAllowed))) {
+    logCheckout('pricing_checkout_phone_mismatch');
+    return view(payment, 'phone_mismatch', null);
+  }
+  const sent = await deliverPricingCode(database, payment, payment.stripeSessionId, input, now);
+  return { ...sent, phone: null };
 }
 
 async function deliverPricingCode(
@@ -689,11 +777,20 @@ function attemptsLeft(attemptCount: number, spent: number): number {
  * The bound number is the number on the code row, never a phone the browser
  * sends beside the code. One session binds once (`bound_at` is still null).
  * The code is claimed with `consumed_at is null` inside the same transaction
- * as the bind, so a correction that landed first cannot still bind.
+ * as the bind, so a correction that landed first cannot still bind. Without the
+ * proof the posted phone only has to equal the number Stripe collected, and the code
+ * has to be one sent to that number.
  */
 export async function verifyPricingCheckoutCode(
   database: Database,
-  input: { sessionId: string; code: string; now?: Date },
+  input: {
+    sessionId: string;
+    code: string;
+    proof: string | null;
+    unprovenPhoneTryAllowed: UnprovenPhoneTry;
+    phone?: string | null;
+    now?: Date;
+  },
   deps: { onBound?: (bound: PricingBindInput) => Promise<void> } = {},
 ): Promise<PricingVerifyResult> {
   const now = input.now ?? new Date();
@@ -703,6 +800,15 @@ export async function verifyPricingCheckoutCode(
   if (!payment) return { status: 'no_payment' };
   if (payment.endedAt) return { status: 'payment_ended' };
   if (payment.boundAt) return { status: 'already_bound' };
+
+  const proven = checkoutProofMatches(payment.checkoutProofHash, input.proof);
+  if (!proven) {
+    const phone = normalizePhoneE164(input.phone ?? '');
+    if (!phone || !(await isStripePhone(payment, phone, input.unprovenPhoneTryAllowed))) {
+      logCheckout('pricing_checkout_phone_mismatch');
+      return { status: 'phone_mismatch' };
+    }
+  }
 
   const code = input.code.trim();
   const outcome: VerifyOutcome = await database.transaction(
@@ -723,6 +829,10 @@ export async function verifyPricingCheckoutCode(
       const codes = await sessionCodes(tx, sessionId);
       const live = codes.find((row) => row.consumedAt === null) ?? null;
       if (!live) return { status: 'no_pending' };
+      if (!proven && live.phoneE164Hash !== fresh.phoneE164Hash) {
+        logCheckout('pricing_checkout_code_for_other_number');
+        return { status: 'no_pending' };
+      }
       await tx.execute(
         sql`select pg_advisory_xact_lock(hashtext(${`pricing-phone:${live.phoneE164Hash}`}))`,
       );
