@@ -141,7 +141,7 @@ describe('Preview', () => {
       'git fetch --quiet --no-tags --depth=200 https://github.com/owner/repo.git main',
     );
     expect(result.calls).toContain(
-      `npx --yes turbo-ignore@2.9.15 @hale/web --turbo-version=2.9.15 --fallback=${BRANCH_POINT} |`,
+      `npx --yes turbo-ignore@2.9.15 @hale/web --turbo-version=2.9.15 --max-buffer=65536 --fallback=${BRANCH_POINT} |`,
     );
     expect(result.calls).not.toContain('HEAD^');
   });

@@ -13,6 +13,7 @@ set -u
 pkg="${1:?usage: ignore-build.sh <package>}"
 # The lockfile's turbo. turbo-ignore would otherwise run whatever npm serves that day.
 TURBO="2.9.15"
+MAX_BUFFER_KB=65536
 
 build() {
   echo "ignore-build: build $pkg ($1)"
@@ -53,7 +54,9 @@ fi
 # [skip vercel] above is the only one that counts.
 export VERCEL_GIT_COMMIT_MESSAGE="marker already checked"
 
-npx --yes "turbo-ignore@$TURBO" "$pkg" "--turbo-version=$TURBO" ${fallback[@]+"${fallback[@]}"}
+# The answer for an app whose packages changed is over the default buffer, and an overflow is an error.
+npx --yes "turbo-ignore@$TURBO" "$pkg" "--turbo-version=$TURBO" "--max-buffer=$MAX_BUFFER_KB" \
+  ${fallback[@]+"${fallback[@]}"}
 case "$?" in
   0) skip "nothing it depends on changed" ;;
   *) build "affected, or turbo-ignore could not tell" ;;

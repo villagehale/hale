@@ -5,5 +5,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['scripts/**/*.test.mjs'],
+    // Many of these spawn git and node, which a busy machine answers late.
+    testTimeout: 20_000,
   },
 });

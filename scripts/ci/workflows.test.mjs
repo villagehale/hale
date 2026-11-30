@@ -50,7 +50,11 @@ describe('the site-only lane', () => {
       ['Site build', 'pnpm exec turbo run build --filter=@hale/site...'],
     ]) {
       expect(step(name)).toContain(lane);
-      expect(step(name)).toContain(`\n        run: ${run}`);
+      expect(
+        step(name)
+          .split('\n')
+          .map((line) => line.trim()),
+      ).toContain(`run: ${run}`);
     }
     for (const name of ['Typecheck', 'Prompt lockfile check', 'Skill lockfile check', 'Build']) {
       expect(step(name)).toContain(skipped);
