@@ -101,10 +101,12 @@ interface ParentSendInput {
    * a claim that crashed is taken over. For a sender that writes new words on every run.
    */
   endsOnAnswer?: boolean;
+  /** The one adult every audit row of this text is about. Absent: family rows, as they were. */
+  audience?: string;
   /** The audit row an accepted send writes. Default: `sms_reply_sent` by the parent. */
   audit?: {
     actor: string;
-    actionTaken: 'calendar_alert_sent' | 'sms_reply_sent';
+    actionTaken: 'calendar_alert_sent' | 'parent_name_asked' | 'sms_reply_sent';
     after: Record<string, unknown>;
   };
   pager: OpsPager;
@@ -117,10 +119,12 @@ const ROW = {
   errorCode: schema.channelMessages.errorCode,
   providerMessageId: schema.channelMessages.providerMessageId,
   createdAt: schema.channelMessages.createdAt,
+  templateKey: schema.channelMessages.templateKey,
 };
 
 type SendRow = {
   id: string;
+  templateKey: string | null;
   status: string;
   errorCode: string | null;
   providerMessageId: string | null;
@@ -163,7 +167,7 @@ function inFlight(row: SendRow): boolean {
 }
 
 /** A crash or an unclear answer. A certain refusal is not one. */
-function mayHaveLanded(row: SendRow): boolean {
+export function mayHaveLanded(row: { errorCode: string | null }): boolean {
   const { code } = splitStored(row.errorCode);
   return code === PARENT_SEND_IN_FLIGHT || code?.startsWith(UNCONFIRMED_PREFIX) === true;
 }
@@ -212,7 +216,12 @@ export interface OwnedParentSend {
   sendKey: string;
   inFlightCode: string;
   /** The earlier try on this row, restored if this one ends before Linq hears of it. */
-  prior: { code: string | null; claimedAt: Date; mayHaveLanded: boolean } | null;
+  prior: {
+    code: string | null;
+    templateKey: string | null;
+    claimedAt: Date;
+    mayHaveLanded: boolean;
+  } | null;
 }
 
 export type BegunParentSend =
@@ -244,7 +253,7 @@ export async function beginParentSend(
   const retry = nextRetry(existing);
   const inFlightCode = withRetry(PARENT_SEND_IN_FLIGHT, retry);
   const claimed = existing
-    ? await takeOver(database, existing, input.now, inFlightCode)
+    ? await takeOver(database, existing, input, inFlightCode)
     : await insertClaim(database, input, inFlightCode);
   if (!claimed) {
     const raced = await readRow(database, input);
@@ -261,6 +270,7 @@ export async function beginParentSend(
       inFlightCode,
       prior: existing && {
         code: existing.errorCode,
+        templateKey: existing.templateKey,
         claimedAt: existing.createdAt,
         mayHaveLanded: mayHaveLanded(existing),
       },
@@ -283,6 +293,84 @@ export async function deliverParentText(
   return completeParentSend(database, begun.owned, input);
 }
 
+/**
+ * A text whose sender keeps no claim row, after an answer that does not prove a refusal: it
+ * ends here. The row is not a send, its audit row is in the same transaction, and #ops is
+ * paged once the two are written.
+ */
+export async function endUnconfirmedParentSend(
+  database: Database,
+  input: {
+    familyId: string;
+    parentUserId: string;
+    category: ChannelCategory;
+    templateKey: string;
+    /** Null where nothing reads the row back by key. */
+    logicalKey: string | null;
+    providerChatId: string | null;
+    surface: ParentSendSurface;
+    code: string;
+    pager: OpsPager;
+  },
+): Promise<void> {
+  await database.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(schema.channelMessages)
+      .values({
+        familyId: input.familyId,
+        parentUserId: input.parentUserId,
+        channel: 'imessage',
+        direction: 'out',
+        category: input.category,
+        templateKey: input.templateKey,
+        dedupeKey: input.logicalKey,
+        providerChatId: input.providerChatId,
+        status: 'failed',
+        errorCode: `${UNCONFIRMED_PREFIX}${input.code}`,
+        body: null,
+      })
+      .onConflictDoNothing()
+      .returning({ id: schema.channelMessages.id });
+    const ended = row ?? (await endEarlierTry(tx as unknown as Database, input));
+    if (!ended) return;
+    await tx.insert(schema.auditLog).values({
+      familyId: input.familyId,
+      actor: 'system',
+      actionTaken: 'parent_send_unsent',
+      targetTable: 'channel_messages',
+      targetId: ended.id,
+      audience: input.surface === 'one_to_one' ? input.parentUserId : null,
+      after: { surface: input.surface, failure: 'not_confirmed' },
+    });
+  });
+  await pageUnsent(input.pager, input.surface, 'not_confirmed');
+}
+
+/** The key is an earlier try's. A certain refusal becomes this unclear answer, so the text is
+ * not sent again under a new key. A try that says it may have landed already stands. */
+async function endEarlierTry(
+  tx: Database,
+  input: { familyId: string; logicalKey: string | null; templateKey: string; code: string },
+): Promise<{ id: string } | null> {
+  if (input.logicalKey === null) return null;
+  const earlier = await readRow(tx, { familyId: input.familyId, logicalKey: input.logicalKey });
+  if (!earlier || parentSendClosed(earlier) || mayHaveLanded(earlier)) return earlier;
+  const { retry } = splitStored(earlier.errorCode);
+  await tx
+    .update(schema.channelMessages)
+    .set({
+      errorCode: withRetry(`${UNCONFIRMED_PREFIX}${input.code}`, retry),
+      templateKey: input.templateKey,
+    })
+    .where(
+      and(
+        eq(schema.channelMessages.id, earlier.id),
+        eq(schema.channelMessages.errorCode, earlier.errorCode ?? ''),
+      ),
+    );
+  return earlier;
+}
+
 /** Drop a claim that never reached Linq, so a later try can start clean. */
 export async function releaseParentSend(database: Database, owned: OwnedParentSend): Promise<void> {
   await database
@@ -293,7 +381,11 @@ export async function releaseParentSend(database: Database, owned: OwnedParentSe
 
 function releasedAs(owned: OwnedParentSend, code: string) {
   return owned.prior
-    ? { errorCode: owned.prior.code, createdAt: owned.prior.claimedAt }
+    ? {
+        errorCode: owned.prior.code,
+        templateKey: owned.prior.templateKey,
+        createdAt: owned.prior.claimedAt,
+      }
     : { status: 'failed' as const, errorCode: code, dedupeKey: null, body: null };
 }
 
@@ -450,16 +542,20 @@ async function insertClaim(
   return claimed ?? null;
 }
 
-/** A crashed or unconfirmed try. Null: another caller took the row first. */
+/**
+ * An earlier try's row, for this one: it names the text this one sends, which may be another
+ * of the same message (the open name ask after a refused confirm). Null: another caller took
+ * the row first.
+ */
 async function takeOver(
   database: Database,
   row: SendRow,
-  now: Date,
+  input: { now: Date; templateKey: string },
   inFlightCode: string,
 ): Promise<{ id: string; createdAt: Date } | null> {
   const [taken] = await database
     .update(schema.channelMessages)
-    .set({ errorCode: inFlightCode, createdAt: now })
+    .set({ errorCode: inFlightCode, templateKey: input.templateKey, createdAt: input.now })
     .where(
       and(
         eq(schema.channelMessages.id, row.id),
@@ -501,6 +597,7 @@ export async function completeParentSend(
         actionTaken: input.audit?.actionTaken ?? 'sms_reply_sent',
         targetTable: 'channel_messages',
         targetId: owned.claimId,
+        audience: input.audience,
         after: input.audit?.after ?? { templateKey: input.templateKey, surface: input.surface },
       });
       return true;
@@ -577,6 +674,7 @@ async function settleFailure(
       await recordGarbledRefusal(tx, {
         familyId: input.familyId,
         surface: input.surface === 'group_line' ? 'family_outbound' : 'one_to_one',
+        audience: input.audience,
       });
       return true;
     }
@@ -587,6 +685,7 @@ async function settleFailure(
       actionTaken: 'parent_send_unsent',
       targetTable: 'channel_messages',
       targetId: owned.claimId,
+      audience: input.audience,
       after: { surface: input.surface, failure },
     });
     return true;

@@ -19,12 +19,15 @@ export async function recordGarbledRefusal(
   input: {
     familyId: string;
     surface: 'intake' | 'family_outbound' | 'one_to_one' | 'group_reminder';
+    /** The one adult the text was for, when only they may read that. */
+    audience?: string;
   },
 ): Promise<void> {
   await database.insert(schema.auditLog).values({
     familyId: input.familyId,
     actor: 'system',
     actionTaken: 'channel_text_garbled',
+    audience: input.audience,
     after: { surface: input.surface, reason: GARBLED_TEXT },
   });
 }

@@ -107,7 +107,7 @@ describe('GET /api/cron/failure-page', () => {
           'linq:group_handoff',
           'linq:group_who_takes',
         ],
-        parentTemplateKeys: ['connector:fresh_link'],
+        parentTemplateKeys: ['connector:fresh_link', 'parent_name_ask', 'parent_name_confirm'],
       },
     );
   });

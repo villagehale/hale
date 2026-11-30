@@ -10,9 +10,11 @@ import {
 import { offerConnectorLinks, offerGoogleBundleLink } from '~/lib/channel/connect/offer';
 import type { ReplyLanguage } from '~/lib/channel/language';
 import { acceptedStatus } from '~/lib/channel/ledger';
+import { oneLinqKeyPerMessage } from '~/lib/channel/linq/config';
 import { type LinkOnceOutcome, sendLinkOnce } from '~/lib/channel/linq/link-preview';
+import { LinqSendError } from '~/lib/channel/linq/transport';
 import { inProactiveQuietHours } from '~/lib/channel/outbound-gate';
-import { readSendRefusal } from '~/lib/channel/outbound-transport';
+import { linqRefusedForCertain, readSendRefusal } from '~/lib/channel/outbound-transport';
 import type { threadProactiveMessage } from '~/lib/channel/thread';
 import { DEFAULT_TIMEZONE } from '~/lib/format/datetime';
 import { pageOps } from '~/lib/monitoring/failure-page';
@@ -362,6 +364,8 @@ export async function sendGoogleConnectorCard(
   let linked = false;
   let unconfirmed = false;
   let gatedBeforeLink = false;
+  // Linq may have the words, and the link, from the try before this one.
+  const retaken = oneLinqKeyPerMessage() && claim.prior !== null;
   // The link is its own send, and the preview and its text are separate tries. A stop,
   // erasure, or hold that lands after the words are accepted stops whichever try is next.
   // It runs before the card's row says it was sent, so a crash before the link settles is
@@ -379,6 +383,7 @@ export async function sendGoogleConnectorCard(
         parentUserId: args.parentUserId,
         now: args.now,
         sendKey: `${claim.id}:link`,
+        ...(retaken ? { keyMayBeTaken: true } : {}),
         maySend: async () => (await googleSendGate(database, args)) === 'open',
       }).catch(
         // It can throw after Linq took the link, so a throw is not proof the link stayed home.
@@ -437,7 +442,20 @@ export async function sendGoogleConnectorCard(
       chatId: null,
       surface: 'card',
     },
-    (sendKey) => ports.transport.send({ to: args.phoneE164, body: prose, sendKey }),
+    (sendKey) =>
+      ports.transport
+        .send({
+          to: args.phoneE164,
+          body: prose,
+          sendKey,
+          ...(retaken ? { keyMayBeTaken: true } : {}),
+        })
+        .catch((err: unknown) => {
+          // A refused retry says nothing about the try before it, which may have landed, so
+          // the card keeps its key.
+          if (!retaken || !linqRefusedForCertain(err)) throw err;
+          throw new LinqSendError(readSendRefusal(err)?.code ?? 'unknown', 0, false);
+        }),
     sendLink,
   );
   if (outcome.status === 'gated') return 'gated';

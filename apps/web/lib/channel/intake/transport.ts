@@ -115,6 +115,8 @@ export interface OutboundMessage {
   sendKey?: string;
   /** VIL-758 · this is the Google question (integrations/held-reply.ts). */
   heldQuestion?: HeldQuestion;
+  /** See `sendLinqChatMessage`: Linq may already hold `sendKey`. */
+  keyMayBeTaken?: boolean;
 }
 
 /** The native iMessage location-request card. SMS transports do not implement it. */

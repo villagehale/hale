@@ -14,6 +14,7 @@ import {
 import {
   type LinqEffectDecider,
   type LinqMomentWithheld,
+  type LinqUnclearEffect,
   applyLinqEffect,
   lastLinqEffectAt,
   linqEffectClockFacts,
@@ -43,7 +44,8 @@ import {
  */
 
 export type LinqMoment =
-  | { handled: false }
+  /** The words go. `unclear`: their effect form was tried first, and Linq may have it. */
+  | { handled: false; unclear?: LinqUnclearEffect }
   /** A moment stood in for the words, which were not sent. `reactedAlone`: it was the
    * coach's tapback (VIL-680). */
   | {
@@ -104,6 +106,8 @@ export async function considerLinqReply(
      * plain resend of the same bubble are one send to Linq. Absent: the reply is one bubble.
      */
     firstOfSeveral?: { text: string; sendKey: string };
+    /** The key of a one-bubble reply's effect form. Absent: an effect is its own send. */
+    sendKey?: string;
     /** Bubbles the edit read may replace. Absent: no edit is considered, and that is
      * logged when the flag is on. */
     edit?: {
@@ -327,7 +331,7 @@ export async function considerLinqReply(
     chatId,
     ...(args.firstOfSeveral
       ? { text: args.firstOfSeveral.text, sendKey: args.firstOfSeveral.sendKey }
-      : { text: args.outboundBody }),
+      : { text: args.outboundBody, ...(args.sendKey ? { sendKey: args.sendKey } : {}) }),
     replyToMessageId: args.route.replyToMessageId,
     read: {
       audience: args.effect.audience,
@@ -341,7 +345,10 @@ export async function considerLinqReply(
     fetch: args.fetch,
   });
   // A decline or a definite refusal did not land. An uncertain POST may have.
-  if (sent.status === 'declined' || sent.status === 'not_sent') return { handled: false };
+  if (sent.status === 'declined') return { handled: false };
+  if (sent.status === 'not_sent') {
+    return { handled: false, ...(sent.unclear ? { unclear: sent.unclear } : {}) };
+  }
   return sent.status === 'sent'
     ? { handled: 'effect', delivery: 'sent', providerMessageId: sent.providerMessageId }
     : { handled: 'effect', delivery: 'unknown', providerMessageId: null };

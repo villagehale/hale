@@ -50,7 +50,11 @@ import { type JoinOutcome, handleJoinArrival } from '~/lib/channel/join/route';
 import { type ReplyLanguage, localeFor } from '~/lib/channel/language';
 import { acceptedStatus } from '~/lib/channel/ledger';
 import { bubbleGaps } from '~/lib/channel/linq/bubble-gap';
-import { linqFromE164, linqGroupOnboardingV2Enabled } from '~/lib/channel/linq/config';
+import {
+  linqFromE164,
+  linqGroupOnboardingV2Enabled,
+  oneLinqKeyPerMessage,
+} from '~/lib/channel/linq/config';
 import {
   deliverHaleLinqContactCard,
   finishCardWithinReplyBudget,
@@ -77,6 +81,7 @@ import {
   readSendRefusal,
   sendResolvingNewChat,
 } from '~/lib/channel/outbound-transport';
+import { endUnconfirmedParentSend } from '~/lib/channel/parent-send';
 import type { threadProactiveMessage } from '~/lib/channel/thread';
 import {
   type CrisisPager,
@@ -94,6 +99,7 @@ import { takeHeldReply } from '~/lib/integrations/held-reply';
 import { writeFact } from '~/lib/memory/facts';
 import {
   failurePageCrisisPager,
+  failurePageOpsPager,
   noteCrisisReplyLeaving,
   noteCrisisReplySent,
   pageOps,
@@ -1294,8 +1300,22 @@ async function sendAndRecord(
         familyId: ctx.session.familyId,
         parentUserId: ctx.session.userId,
         now: ctx.now,
+        ...(oneLinqKeyPerMessage() ? { sendKey: `${id}:link` } : {}),
       });
       if (link.status !== 'not_sent') threaded = `${wireBody}\n${lifted.url}`;
+      else if (link.unconfirmed) {
+        await endUnconfirmedParentSend(database, {
+          familyId: ctx.session.familyId,
+          parentUserId: ctx.session.userId,
+          category: 'intake',
+          templateKey: 'linq:link_text',
+          logicalKey: null,
+          providerChatId: chatId,
+          surface: ctx.pipe.isGroup ? 'group_line' : 'one_to_one',
+          code: link.code,
+          pager: failurePageOpsPager(() => database),
+        });
+      }
     }
     // What the parent reads back, and what the coach re-reads next turn. The body as
     // SENT: intake appends no CASL footer, so the wire and the thread are one string.
@@ -4769,6 +4789,7 @@ export async function handleStop(
     const sent = await sendResolvingNewChat(deps.transport, {
       to: phoneE164,
       body,
+      ...(oneLinqKeyPerMessage() ? { sendKey: `intake-stop:${inbound.providerId}` } : {}),
     });
     // The ack is the last outbound this family will get, and it must be on the record
     // like every other (rule #6). Only when an OWNER exists: a guest's or invitee's

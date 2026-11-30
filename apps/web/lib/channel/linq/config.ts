@@ -236,6 +236,17 @@ export function parentSendReceiptEnabled(
 }
 
 /**
+ * VIL-749. Exactly `true`, with {@link parentSendReceiptEnabled} on. One text has one Linq
+ * key in every form it goes in (threaded, plain, unmentioned, with an effect, as a card)
+ * until Linq certainly refuses it, and a later try keeps it only where its words cannot
+ * differ or nothing is bound to them. A router reply's later delivery writes new words, so
+ * it never goes under an earlier delivery's key because of this flag.
+ */
+export function oneLinqKeyPerMessage(): boolean {
+  return isEnabled('one-linq-key-per-message') && parentSendReceiptEnabled();
+}
+
+/**
  * VIL-480 — Linq experience cards (`link`/`open`, rendered by Linq's own iMessage app)
  * instead of a bare link preview. Exactly `true` enables it. Unset, empty, `on`, and
  * `false` stay dark: dark never sends an experience and reads an inbound app card

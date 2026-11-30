@@ -1,8 +1,15 @@
+import { randomUUID } from 'node:crypto';
 import { type Database, schema } from '@hale/db';
 import { acceptedStatus } from '~/lib/channel/ledger';
-import { checkLinqIMessageCapability, sendLinqExperience } from '~/lib/channel/outbound-transport';
+import {
+  checkLinqIMessageCapability,
+  linqRefusedForCertain,
+  sendLinqExperience,
+} from '~/lib/channel/outbound-transport';
+import { endUnconfirmedParentSend } from '~/lib/channel/parent-send';
 import { parentFacingActivityUrl } from '~/lib/format/http-url';
-import { linqExperiencesEnabled } from './config';
+import { failurePageOpsPager } from '~/lib/monitoring/failure-page';
+import { linqExperiencesEnabled, oneLinqKeyPerMessage } from './config';
 import { type LinqLinkPreviewOutcome, sendLinqLinkPreview } from './link-preview';
 import { type LinqExperienceWire, LinqSendError } from './transport';
 
@@ -105,7 +112,14 @@ export async function sendLinqAppCard(input: {
   parentUserId?: string;
   now?: Date;
 }): Promise<LinqAppCardOutcome> {
+  // VIL-749. The page's one Linq key, card or link. The link keeps it unless Linq certainly
+  // refused the card, so Linq drops the link when it already took the card.
+  const sendKey = oneLinqKeyPerMessage() ? randomUUID() : undefined;
+  /** The card POST's failure, when there was one. */
+  let cardFailure: unknown = null;
   const fallback = async (why: LinqAppCardRefusal): Promise<LinqAppCardOutcome> => {
+    const cardUnclear = cardFailure !== null && !linqRefusedForCertain(cardFailure);
+    const linkKey = sendKey && cardFailure !== null && !cardUnclear ? `${sendKey}:link` : sendKey;
     const link = await sendLinqLinkPreview({
       channel: input.channel,
       chatId: input.chatId,
@@ -115,7 +129,32 @@ export async function sendLinqAppCard(input: {
       familyId: input.familyId,
       parentUserId: input.parentUserId,
       now: input.now,
+      ...(linkKey ? { sendKey: linkKey } : {}),
     });
+    const linkUnclear =
+      link.status === 'not_sent' &&
+      (link.reason === 'unreachable' || (link.reason === 'refused' && link.certain === false));
+    if (
+      sendKey &&
+      link.status === 'not_sent' &&
+      (cardUnclear || linkUnclear) &&
+      input.database &&
+      input.familyId &&
+      input.parentUserId
+    ) {
+      const database = input.database;
+      await endUnconfirmedParentSend(database, {
+        familyId: input.familyId,
+        parentUserId: input.parentUserId,
+        category: 'reply',
+        templateKey: 'linq:experience_card',
+        logicalKey: null,
+        providerChatId: input.chatId,
+        surface: 'one_to_one',
+        code: 'code' in link ? link.code : link.reason,
+        pager: failurePageOpsPager(() => database),
+      });
+    }
     console.info({ why, link: link.status }, 'linq experience card: fell back to link preview');
     return { status: 'fallback', why, link };
   };
@@ -140,10 +179,12 @@ export async function sendLinqAppCard(input: {
     }
   }
 
+  let sent: Awaited<ReturnType<typeof sendLinqExperience>> | null = null;
   try {
-    const sent = await sendLinqExperience({
+    sent = await sendLinqExperience({
       chatId: input.chatId,
       experience: built.experience,
+      ...(sendKey ? { sendKey } : {}),
       fetch: input.fetch,
     });
     if (input.database && input.familyId && input.parentUserId) {
@@ -162,6 +203,9 @@ export async function sendLinqAppCard(input: {
     }
     return { status: 'card', providerMessageId: sent.providerMessageId };
   } catch (err) {
+    // Linq took the card and its ledger row is what failed. A link would be a second one.
+    if (sent && sendKey) throw err;
+    if (!sent) cardFailure = err;
     const code = err instanceof LinqSendError ? err.code : 'unknown';
     if (code === 'not_configured') return fallback('not_configured');
     if (code === 'timeout' || code === 'network') return fallback('unreachable');

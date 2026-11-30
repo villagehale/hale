@@ -1,6 +1,8 @@
 import { schema } from '@hale/db';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeLinq } from '~/lib/channel/linq/one-linq-key.fixture';
+import { createLinqTextTransport } from '~/lib/channel/linq/transport';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { type TestDb, createTestDb } from '~/lib/testing/pglite';
@@ -238,5 +240,74 @@ describe('sendGoogleConnectorCard (VIL-721)', () => {
 
     expect(transport.bodies.join('\n')).not.toContain('elsewhere.example');
     expect(transport.bodies.filter((body) => body.startsWith('https://'))).toHaveLength(1);
+  });
+});
+
+/** VIL-749 · a retaken card's keys may be at Linq already, in whatever form it went. */
+describe('a card retaken after an unclear answer, in a chat that threads', () => {
+  const LATER = new Date(NOW.getTime() + 60 * 60_000);
+  const refused = { status: 400, landed: false, beforeKey: true as const };
+  const accepted = { status: 201, landed: true, accept: true as const };
+
+  async function twice(faults: Parameters<typeof fakeLinq>[0], flag: string) {
+    vi.stubEnv('PARENT_SEND_RECEIPT_ENABLED', 'true');
+    vi.stubEnv('ONE_LINQ_KEY_PER_MESSAGE_ENABLED', flag);
+    const linq = fakeLinq(faults);
+    vi.stubGlobal('fetch', linq.fetch);
+    const parent = await seedParent();
+    const transport = createLinqTextTransport({
+      chatId: CHAT,
+      replyToMessageId: 'in-1',
+      fetch: linq.fetch,
+    });
+    const first = await offer(parent, transport);
+    const second = await offer(parent, transport, { now: LATER });
+    const of = (text: (post: string) => boolean) => linq.posts.filter((post) => text(post.text));
+    return {
+      first,
+      second,
+      bubbles: linq.bubbles.map((text) => (text === PROSE ? PROSE : 'link')),
+      proseKeys: new Set(of((text) => text === PROSE).map((post) => post.key)).size,
+      linkKeys: new Set(of((text) => text !== PROSE).map((post) => post.key)).size,
+    };
+  }
+
+  it('its words refused their thread on the retry: they keep the key', async () => {
+    expect(await twice([{ status: 503, landed: true }, refused], 'true')).toEqual({
+      first: 'send_failed',
+      second: 'sent',
+      bubbles: [PROSE, 'link'],
+      proseKeys: 1,
+      linkKeys: 1,
+    });
+  });
+
+  it('its words refused in both forms on the retry: still unconfirmed, and its key is kept', async () => {
+    const run = await twice([{ status: 503, landed: true }, refused, refused], 'true');
+    expect(run).toMatchObject({ second: 'send_failed', bubbles: [PROSE], proseKeys: 1 });
+    const [card] = await db.database
+      .select({
+        errorCode: schema.channelMessages.errorCode,
+        dedupeKey: schema.channelMessages.dedupeKey,
+      })
+      .from(schema.channelMessages)
+      .where(eq(schema.channelMessages.templateKey, INTAKE_GOOGLE_CARD_TEMPLATE_KEY));
+    expect(card?.errorCode).toMatch(/^unconfirmed:/);
+    expect(card?.dedupeKey).not.toBeNull();
+  });
+
+  it('positive control: taken at once, it is one text and one link', async () => {
+    expect(await twice([accepted], 'true')).toMatchObject({
+      first: 'sent',
+      second: 'already_sent',
+      bubbles: [PROSE, 'link'],
+    });
+  });
+
+  it('with the flag off, as main: the retry is a second text', async () => {
+    expect(await twice([{ status: 503, landed: true }, refused], 'false')).toMatchObject({
+      bubbles: [PROSE, PROSE, 'link'],
+      proseKeys: 3,
+    });
   });
 });

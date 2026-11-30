@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { type Database, type UnmetIntentLane, schema } from '@hale/db';
 import type { DeepResearchPayload } from '@hale/tools-contracts';
 import { waitUntil } from '@vercel/functions';
@@ -60,7 +61,7 @@ import { acceptedStatus } from '~/lib/channel/ledger';
 import { queueActivityDecisionFromReply } from '~/lib/channel/linq/activity-decision';
 import { sendLinqAppCard } from '~/lib/channel/linq/app-card';
 import { bubbleGaps, sentUnlessThrown } from '~/lib/channel/linq/bubble-gap';
-import { linqFromE164 } from '~/lib/channel/linq/config';
+import { linqFromE164, oneLinqKeyPerMessage } from '~/lib/channel/linq/config';
 import { parseCoParentNumberReply } from '~/lib/channel/linq/coparent-invite';
 import {
   linqMessageEditEnabled,
@@ -71,6 +72,7 @@ import {
   LINQ_EFFECT_DELIVERY_UNKNOWN,
   LINQ_EFFECT_TEMPLATE_KEY,
   type LinqMomentWithheld,
+  type LinqUnclearEffect,
   sharedLinqEffectDecider,
 } from '~/lib/channel/linq/effect';
 import { familySpeechLanguage } from '~/lib/channel/linq/family-outbound';
@@ -4170,6 +4172,7 @@ async function sendReply(deps: ChannelRouterDeps, args: SendReplyArgs): Promise<
     channel: 'imessage';
     chatId: string;
   } | null = null;
+  let unclear: LinqUnclearEffect | undefined;
   if (!plain && !voiced && args.route.channel === 'imessage' && args.inboundBody !== undefined) {
     let edit:
       | {
@@ -4216,6 +4219,7 @@ async function sendReply(deps: ChannelRouterDeps, args: SendReplyArgs): Promise<
           ? { sticker: { decider: sharedLinqStickerDecider(), ...args.stickerRead } }
           : {}),
         ...(args.withheld ? { withheld: args.withheld } : {}),
+        ...(oneLinqKeyPerMessage() ? { sendKey: randomUUID() } : {}),
         ...(args.effectRead
           ? { effect: { decider: sharedLinqEffectDecider(), ...args.effectRead } }
           : {}),
@@ -4261,12 +4265,13 @@ async function sendReply(deps: ChannelRouterDeps, args: SendReplyArgs): Promise<
     // An effect reply already went out: the deadline cannot unsend it, and it must not
     // throw away the claim either.
     if (!effected) assertTurnLive();
+    if (moment.handled === false) unclear = moment.unclear;
   }
   const { sent, keep } = voiced
     ? { sent: voiced, keep: null }
     : effected
       ? { sent: effected, keep: null }
-      : await sendStamped(deps, args);
+      : await sendStamped(deps, { ...args, unclear });
   await claimAnswerQuietly(deps, args);
   if (args.onSent) await args.onSent();
   await mirrorActivityDecision(deps, args);
@@ -4305,15 +4310,24 @@ async function sendStamped(
     sendKey?: string;
     plainResendOnlyIfRefused?: boolean;
     stamp?: SendStamp;
+    /** These words' effect form, which Linq may have. */
+    unclear?: LinqUnclearEffect;
   },
 ): Promise<StampedSend> {
+  const { unclear } = args;
+  const sendKey = unclear?.sendKey ?? args.sendKey;
   const keep = args.stamp ? await args.stamp() : null;
-  const sent = await deps.transport.send({
-    route: args.route,
-    body: args.body,
-    ...(args.sendKey ? { sendKey: args.sendKey } : {}),
-    ...(args.plainResendOnlyIfRefused ? { plainResendOnlyIfRefused: true } : {}),
-  });
+  const sent = await deps.transport
+    .send({
+      route: args.route,
+      body: args.body,
+      ...(sendKey ? { sendKey } : {}),
+      ...(args.plainResendOnlyIfRefused ? { plainResendOnlyIfRefused: true } : {}),
+      ...(unclear ? { keyMayBeTaken: true } : {}),
+    })
+    .catch((err: unknown) => {
+      throw unclear && !isTurnTimeout(err) ? unclear.error : err;
+    });
   return { sent, keep };
 }
 
@@ -4604,6 +4618,7 @@ async function sendReplySet(
     channel: 'imessage';
     chatId: string;
   } | null = null;
+  let unclear: LinqUnclearEffect | undefined;
   const whole = args.bodies.join(REPLY_BUBBLE_BREAK);
   if (
     !plain &&
@@ -4637,6 +4652,8 @@ async function sendReplySet(
           channel: 'imessage',
           chatId: args.route.chatId,
         };
+      } else if (moment.handled === false) {
+        unclear = moment.unclear;
       }
     } catch (err) {
       if (isTurnTimeout(err)) throw err;
@@ -4689,6 +4706,7 @@ async function sendReplySet(
         body: text,
         sendKey: keys[index] as string,
         stamp: args.stamps?.[index],
+        ...(index === 0 && unclear ? { unclear } : {}),
       });
       keeps[index] = stamped.keep;
       bubblesSent = index + 1;
