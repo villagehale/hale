@@ -51,9 +51,11 @@ export default function middleware(request: NextRequest) {
     }
   }
   // The next page's tags report where the visitor came from. Not for every address: the
-  // checkout reads the visitor's language off it, and the funnel reads which page led to /pricing.
+  // checkout reads the visitor's language off it, and the funnel reads which page led to
+  // /pricing. `origin` and not `strict-origin`: only `origin` and `no-referrer` also keep
+  // the address out of the next page's navigation.entries().
   if (hasSecretQuery(request.nextUrl.search)) {
-    response.headers.set('referrer-policy', 'strict-origin');
+    response.headers.set('referrer-policy', 'origin');
   }
   return response;
 }

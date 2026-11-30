@@ -18,7 +18,7 @@ describe('the referrer policy', () => {
     `/fr/text?s=${TAG}`,
     `/?src=${TAG.toUpperCase()}`,
   ])('keeps the address of %s from the next page', (path) => {
-    expect(policy(path)).toBe('strict-origin');
+    expect(policy(path)).toBe('origin');
   });
 
   it.each([
