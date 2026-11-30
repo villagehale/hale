@@ -30,8 +30,12 @@ function nameMatcher(name: string): RegExp {
   return new RegExp(nameAnywhereSource(name), 'giu');
 }
 
+/** Longest first, or はる would take the start of はるか and leave the rest in the search. */
 function wantedNames(names: readonly string[]): string[] {
-  return names.map((name) => canonical(name).trim()).filter((name) => name !== '');
+  return names
+    .map((name) => canonical(name).trim())
+    .filter((name) => name !== '')
+    .sort((a, b) => b.length - a.length);
 }
 
 /** True when `text` holds any of `names` in any form this file reads as that name: in any

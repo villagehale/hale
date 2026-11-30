@@ -22,7 +22,7 @@
  * resolved by age, so the gate is deterministic in tests.
  */
 
-import { nameSource } from '@hale/types';
+import { namesSource } from '@hale/types';
 
 /** What a redacted teen becomes. Reads naturally in the possessive ("the guest of
  * honour's 16th birthday") and carries no age or gender Hale would be inventing. */
@@ -31,7 +31,7 @@ export const GUEST_OF_HONOUR = 'the guest of honour';
 /**
  * Removes every teenager's first name from host-entered text.
  *
- * Whole-word ({@link nameSource}), case-insensitive. Whole-word matters in both directions:
+ * Whole-word ({@link namesSource}), case-insensitive. Whole-word matters in both directions:
  * a host who typed "maya" must not slip through, and a party at "Samosa Palace" must not
  * lose its venue to a child named Sam. All names in one reading: what replaces one is
  * letters, and would hide the name beside it.
@@ -39,7 +39,7 @@ export const GUEST_OF_HONOUR = 'the guest of honour';
 export function redactTeenNames(text: string, teenFirstNames: readonly string[]): string {
   const names = teenFirstNames.map((name) => name.trim()).filter((name) => name !== '');
   if (names.length === 0) return text;
-  return text.replace(new RegExp(names.map(nameSource).join('|'), 'giu'), GUEST_OF_HONOUR);
+  return text.replace(new RegExp(namesSource(names), 'giu'), GUEST_OF_HONOUR);
 }
 
 /**

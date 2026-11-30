@@ -98,6 +98,7 @@ describe('check_pii_leak — child_full_name (case-insensitive whole word)', () 
     ['Renés hockey', 'René'],
     ['le match dÉmile', 'Émile'],
     ['Davidův trénink', 'David'],
+    ['Emma\u017f piano', 'Emma'],
   ])('detects the name in a sentence that writes it joined or accented: %s', async (text, name) => {
     expect(kinds(await scan(text, [name]))).toContain('child_full_name');
   });

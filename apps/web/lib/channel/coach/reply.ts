@@ -1,4 +1,4 @@
-import { nameSource } from '@hale/types';
+import { namesSource } from '@hale/types';
 import { distinctiveWords, mentionsActivity } from '~/lib/channel/followup/screen';
 import { reachesForTheHealthLine } from '~/lib/channel/off-domain/copy';
 import { CHILD_NAME_GENERIC, resolveChildNameLevel } from '~/lib/loop/prefs';
@@ -89,7 +89,7 @@ export interface SmsReplyArgs {
  * and the reminder templates use — so a child who turned 13 this morning is redacted
  * this afternoon without anything being re-stamped. A younger child is left named,
  * because a reply that will not say "Milo" is a reply the parent has to decode. A sibling
- * named Léana keeps her name when Léa is the teen ({@link nameSource}). All names in one
+ * named Léana keeps her name when Léa is the teen ({@link namesSource}). All names in one
  * reading: what replaces one is letters, and would hide the name beside it.
  */
 export function redactTeenNames(
@@ -102,7 +102,7 @@ export function redactTeenNames(
     .map((child) => child.name?.trim() ?? '')
     .filter((name) => name !== '');
   if (names.length === 0) return text;
-  return text.replace(new RegExp(names.map(nameSource).join('|'), 'giu'), CHILD_NAME_GENERIC);
+  return text.replace(new RegExp(namesSource(names), 'giu'), CHILD_NAME_GENERIC);
 }
 
 /** Characters a model reaches for that cost more than twice what their ASCII twin does. */

@@ -10,7 +10,7 @@
  * visit stamp. An unclear signal does not stamp and does not ask.
  */
 
-import { namesOrWordsSource } from '@hale/types';
+import { holdsName, nameSource } from '@hale/types';
 import { glueMonthDay } from './month-day';
 
 export type StampKind = 'activity' | 'outing';
@@ -337,7 +337,9 @@ export function assignChild(
   const named = children.filter((child) => {
     const name = child.name?.trim() ?? '';
     if (!name) return false;
-    return new RegExp(namesOrWordsSource([name]), 'iu').test(text);
+    // A 13+ child is named by either reading. A younger one only where the name stands by
+    // itself, or René, who is 13+, would be stamped as Ren.
+    return child.teenager ? holdsName(text, name) : new RegExp(nameSource(name), 'iu').test(text);
   });
   if (named.length === 1) {
     const only = named[0];

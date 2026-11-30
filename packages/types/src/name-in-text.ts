@@ -83,21 +83,34 @@ export function nameAnywhereSource(name: string): string {
   return UNSPACED.test(name) ? literal(name) : nameSource(name);
 }
 
+/** {@link nameSource} of every name, in one reading, so that what replaces one cannot hide the
+ * name beside it. Longest first, or はる would take the start of はるか. */
+export function namesSource(names: readonly string[]): string {
+  return [...names]
+    .sort((a, b) => b.length - a.length)
+    .map(nameSource)
+    .join('|');
+}
+
 /**
- * {@link nameSource} of every name, and after them every name of two letters or more where no
- * ASCII letter, digit or underscore lengthens it. That second reading finds a name with an
- * ending or an elided word joined to it when either has an accent (Zoés, dÉmile, Davidův),
- * and the start of a longer word with one (Ren in René): for the redactor, the gates behind
- * it and a 13+ child's stamp, which would rather lose a word. Whole names go first and longer
- * ones before shorter, so a sibling's name is not cut in two (Zoé, Zoéline).
+ * Names of two letters or more where no ASCII letter, digit or underscore lengthens them, or
+ * null when there are none. A second reading beside {@link nameSource}, for the redactor, the
+ * gates behind it and a 13+ child's stamp, which would rather lose a word: it finds a name
+ * with an ending or an elided word joined to it when either has an accent (Zoés, dÉmile,
+ * Davidův). It is the reading they had before, so nothing they found is lost. A pattern of its
+ * own because the u flag would make ſ and K word characters.
  */
-export function namesOrWordsSource(names: readonly string[]): string {
-  const longestFirst = [...names].sort((a, b) => b.length - a.length);
-  const words = longestFirst.filter((name) => lettersIn(name) > 1);
-  return [
-    ...longestFirst.map(nameSource),
-    ...words.map((name) => `\\b${literal(name)}\\b`),
-  ].join('|');
+export function asciiWords(names: readonly string[], flags: 'gi' | 'i'): RegExp | null {
+  const words = names.filter((name) => lettersIn(name) > 1).sort((a, b) => b.length - a.length);
+  if (words.length === 0) return null;
+  return new RegExp(`\\b(?:${words.map(literal).join('|')})\\b`, flags);
+}
+
+/** Whether `text` names `name`, by either reading. */
+export function holdsName(text: string, name: string): boolean {
+  return (
+    new RegExp(nameSource(name), 'iu').test(text) || asciiWords([name], 'i')?.test(text) === true
+  );
 }
 
 /** A name's runs of one kind of writing: "Mia美玲" is written "Mia" and "美玲". */

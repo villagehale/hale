@@ -57,6 +57,8 @@ describe('redactText', () => {
     ['ZoéLeo, ZoéZoé', ['Zoé', 'Leo'], '[CHILD][CHILD], [CHILD][CHILD]'],
     ['Zoéline and Zoé', ['Zoé', 'Zoéline'], '[CHILD] and [CHILD]'],
     ['Renés with René', ['Ren', 'René'], '[CHILD]s with [CHILD]'],
+    // The u flag reads ſ and K (the Kelvin sign) as letters of an ASCII word.
+    ['Emma\u017f, \u212aLeo', ['Emma', 'Leo'], '[CHILD]\u017f, \u212a[CHILD]'],
   ])('takes out a name with an ending of its language: %s', (text, names, expected) => {
     const out = redactText(text, names);
     expect(out).toBe(expected);

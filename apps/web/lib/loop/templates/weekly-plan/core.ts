@@ -111,6 +111,9 @@ export function strippedWhat(item: WeekPlanItem, children: readonly PlanChild[])
   return item.title;
 }
 
+/** A noncharacter: no text holds it, and it is not a letter beside another name. */
+const NAME_WAS_HERE = '\uFDD0';
+
 /** The item's "what" with the baked first name re-leveled to the parent's dial
  * (email shows titles). first_name is a no-op; relation/generic swap in "your
  * daughter" / "your kid"; a teen (already generic in the artifact) has no name to
@@ -127,9 +130,11 @@ export function leveledWhat(
   if (!child || !name) return item.title;
   const leveled = loopChildName(child, level, now);
   if (leveled === child.name) return item.title;
+  // Held until both readings are done, or the second would read what the first wrote.
   return item.title
-    .replaceAll(name, () => leveled)
-    .replace(new RegExp(nameAnywhereSource(name), 'giu'), () => leveled);
+    .replaceAll(name, NAME_WAS_HERE)
+    .replace(new RegExp(nameAnywhereSource(name), 'giu'), NAME_WAS_HERE)
+    .replaceAll(NAME_WAS_HERE, () => leveled);
 }
 
 // ── Voice re-leveling (render-time privacy for the model-composed strings) ──────

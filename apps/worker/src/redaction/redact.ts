@@ -9,7 +9,7 @@
  * word; a false negative (leaked PII) violates rule #1. When in doubt, redact.
  */
 
-import { namesOrWordsSource, placeTokensIn, scrubPlaceTokens } from '@hale/types';
+import { asciiWords, holdsName, namesSource, placeTokensIn, scrubPlaceTokens } from '@hale/types';
 
 /**
  * An address. A match starts at the first character of a run of address characters, or at
@@ -32,15 +32,15 @@ function trimmed(names: readonly string[]): string[] {
 
 /**
  * Names and addresses in one reading, whichever starts first: a name in the middle of an
- * address must not break it, and an address must not take half a name ("Mary Ann@…").
+ * address must not break it, and an address must not take half a name ("Mary Ann@…"). Then
+ * the names that stand there as words of ASCII letters ({@link asciiWords}).
  */
 function redactNames(text: string, names: readonly string[]): string {
   if (names.length === 0) return text;
-  const part = new RegExp(
-    `${EMAIL_RE.source}|(?:${namesOrWordsSource(names)})${REST_OF_ADDRESS}`,
-    'giu',
-  );
-  return text.replace(part, (found) => (found.includes('@') ? '[EMAIL]' : '[CHILD]'));
+  const part = new RegExp(`${EMAIL_RE.source}|(?:${namesSource(names)})${REST_OF_ADDRESS}`, 'giu');
+  const read = text.replace(part, (found) => (found.includes('@') ? '[EMAIL]' : '[CHILD]'));
+  const words = asciiWords(names, 'gi');
+  return words ? read.replace(words, '[CHILD]') : read;
 }
 
 function redactOnce(text: string, names: readonly string[]): string {
@@ -88,9 +88,7 @@ export function redactEventPayload<T>(payload: T, knownChildNames: readonly stri
  */
 export function assertNoPII(text: string, knownChildNames: readonly string[] = []): void {
   const hits: string[] = [];
-  const named = trimmed(knownChildNames).some((name) =>
-    new RegExp(namesOrWordsSource([name]), 'iu').test(text),
-  );
+  const named = trimmed(knownChildNames).some((name) => holdsName(text, name));
   if (named) hits.push('name');
   if (EMAIL_RE.test(text)) hits.push('email');
   if (placeTokensIn(text).length > 0) hits.push('postal');

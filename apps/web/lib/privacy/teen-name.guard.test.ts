@@ -66,7 +66,7 @@ function filesMatching(pattern: RegExp): string[] {
 
 /** A pattern that is the shared boundary's and nothing else. */
 const SHARED_BOUNDARY =
-  /^(?:nameSource|nameAnywhereSource)\([\w.]+(?:\(\))?\)$|^namesOrWordsSource\(\[[\w.]+(?:\(\))?\]\)$|^names\.map\(nameSource\)\.join\(['"]\|['"]\)$|^`\$\{EMAIL_RE\.source\}\|\(\?:\$\{namesOrWordsSource\(names\)\}\)\$\{REST_OF_ADDRESS\}`$/;
+  /^(?:nameSource|nameAnywhereSource)\([\w.]+(?:\(\))?\)$|^namesSource\(names\)$|^`\$\{EMAIL_RE\.source\}\|\(\?:\$\{namesSource\(names\)\}\)\$\{REST_OF_ADDRESS\}`$/;
 
 /** A string method that makes a pattern of the string it is given. */
 const MAKES_A_PATTERN = /\.(?:match|matchAll|search)$/;
@@ -78,9 +78,13 @@ function patternsMade(source: string): number {
   const file = ts.createSourceFile('file.tsx', source, ts.ScriptTarget.Latest, true);
   let made = 0;
   const local = new Set<string>();
+  const putTogether = new Set<string>();
   const declare = (node: ts.Node, inFunction: boolean): void => {
-    if (inFunction && (ts.isVariableDeclaration(node) || ts.isParameter(node)))
+    if (inFunction && (ts.isVariableDeclaration(node) || ts.isParameter(node))) {
       local.add(node.name.getText(file));
+      if (node.initializer && isPutTogether(node.initializer, file))
+        putTogether.add(node.name.getText(file));
+    }
     ts.forEachChild(node, (child) => declare(child, inFunction || ts.isFunctionLike(node)));
   };
   declare(file, false);
@@ -98,7 +102,7 @@ function patternsMade(source: string): number {
       const pattern = node.arguments[0];
       if (
         pattern &&
-        (ts.isTemplateExpression(pattern) || ts.isBinaryExpression(pattern)) &&
+        (isPutTogether(pattern, file) || putTogether.has(pattern.getText(file))) &&
         !isConstant(pattern, local)
       )
         made += 1;
@@ -110,6 +114,15 @@ function patternsMade(source: string): number {
   };
   walk(file, false);
   return made;
+}
+
+/** A string made of others: a template, a concatenation, concat or join. */
+function isPutTogether(node: ts.Expression, file: ts.SourceFile): boolean {
+  return (
+    ts.isTemplateExpression(node) ||
+    ts.isBinaryExpression(node) ||
+    (ts.isCallExpression(node) && /\.(?:concat|join)$/.test(node.expression.getText(file)))
+  );
 }
 
 /** A string, or strings put together with constants of the module (WEEKDAY_WORD). */
@@ -193,7 +206,7 @@ describe('one teen-name matcher', () => {
     'apps/web/lib/signup/plan/notice-writer.ts': [1, 'the host of a login page'],
     'apps/web/lib/social/age-band.ts': [1, 'age terms'],
     'apps/web/lib/testing/onboarding-live-rules.ts': [1, "a test rule: the parent's name"],
-    'packages/types/src/name-in-text.ts': [1, 'the shared boundary'],
+    'packages/types/src/name-in-text.ts': [2, 'the shared boundary'],
   };
 
   it.each([
@@ -221,6 +234,9 @@ describe('one teen-name matcher', () => {
     ['a string that match makes a pattern of', 'text.match(`\\b${name}\\b`)'],
     ['matchAll', 'text.matchAll("\\b" + name)'],
     ['search', 'text?.search(`(^|\\s)${name}`)'],
+    ['a string in a variable', '((own = "\\b" + name) => text.match(own))()'],
+    ['concat', 'text.search("\\b".concat(name))'],
+    ['join', 'text.matchAll(["\\b", name].join(""))'],
     ['another name for RegExp', '((R = RegExp) => new R(`\\b${name}`))()'],
     ['a name written as a constant', '((NAME) => new RegExp(`\\b${NAME}\\b`))(name)'],
   ])('sees a name boundary written by hand: %s', (_label, written) => {
@@ -230,8 +246,7 @@ describe('one teen-name matcher', () => {
   it.each([
     ['const read = (name: string) => new RegExp(nameSource(name), "iu");'],
     ['const read = (name: string) => new RegExp(nameAnywhereSource(name.trim()), "iu");'],
-    ['const read = (names: string[]) => new RegExp(names.map(nameSource).join("|"), "giu");'],
-    ['const read = (name: string) => new RegExp(namesOrWordsSource([name.trim()]), "iu");'],
+    ['const read = (names: string[]) => new RegExp(namesSource(names), "giu");'],
     ['const read = () => new RegExp("[a-z]+", "u");'],
     ['const read = (text: string) => text.match(/[a-z]+/u);'],
     ['const read = (text: string, word: RegExp) => word instanceof RegExp && text.search(word);'],

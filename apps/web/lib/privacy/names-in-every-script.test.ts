@@ -179,14 +179,20 @@ const JOINED: readonly [text: string, name: string][] = [
   ['Renés hockey', 'René'],
   ['le match dÉmile', 'Émile'],
   ['Davidův trénink', 'David'],
+  // The u flag reads ſ and K (the Kelvin sign) as letters of an ASCII word.
+  ['Emma\u017f piano', 'Emma'],
+  ['\u212aEmma piano', 'Emma'],
 ];
 const SEES_A_JOINED_NAME = /classifier|gate behind it|stamp|MCP/;
 
-describe.each(MATCHERS.filter(([label]) => SEES_A_JOINED_NAME.test(label)))('%s', (_label, sees) => {
-  it.each(JOINED)('sees the child in: %s', (text, name) => {
-    expect(sees(text, name)).toBe(true);
-  });
-});
+describe.each(MATCHERS.filter(([label]) => SEES_A_JOINED_NAME.test(label)))(
+  '%s',
+  (_label, sees) => {
+    it.each(JOINED)('sees the child in: %s', (text, name) => {
+      expect(sees(text, name)).toBe(true);
+    });
+  },
+);
 
 it('takes out the name and nothing beside it', () => {
   expect(scrubChildNames('带Emma去游泳有什么好地方', ['Emma'])).toEqual({
@@ -224,6 +230,21 @@ describe('a week title read over MCP', () => {
     ['Emmas and EMMA', ' Emma ', 'your kids and your kid'],
   ])('%s loses %s with its ending', (title, name, read) => {
     expect(leveled(title, name)).toBe(read);
+  });
+
+  it('does not read what it wrote', () => {
+    const son = {
+      ...TEEN,
+      id: 'c',
+      name: 'Son',
+      dateOfBirth: new Date('2020-01-01'),
+      gender: 'boy',
+    };
+    const title = { title: 'Son and SON, piano', childIds: ['c'] };
+
+    expect(leveledWhat(title as never, [son] as never, 'relation', NOW)).toBe(
+      'your son and your son, piano',
+    );
   });
 
   it('keeps a word that has the letters only in another case', () => {
@@ -280,6 +301,23 @@ describe('children written one straight after the other', () => {
     expect(redactText(TEXT, names)).toBe('带[CHILD][CHILD][CHILD]去游泳');
   });
 
+  /** One name that begins another, where no space ends either. */
+  it.each([
+    ['はるか has piano', ['はる', 'はるか'], '', ' has piano'],
+    ['Piano (陈佳佳), 4pm', ['陈佳', '陈佳佳'], 'Piano (', '), 4pm'],
+    ['민지아 피아노', ['민지', '민지아'], '', ' 피아노'],
+    ['พิมพ์มา piano', ['พิมพ์', 'พิมพ์มา'], '', ' piano'],
+    ['Leo2 has piano', ['Leo', 'Leo2'], '', ' has piano'],
+  ])('%s: the longer name goes whole, in either order', (text, names, before, after) => {
+    for (const order of [names, [...names].reverse()]) {
+      const teens = order.map((name) => ({ ...TEEN, name }));
+      expect(redactTeenNames(text, teens as never, NOW)).toBe(`${before}your kid${after}`);
+      expect(redactGuest(text, order)).toBe(`${before}${GUEST_OF_HONOUR}${after}`);
+      expect(redactText(text, order)).toBe(`${before}[CHILD]${after}`);
+      expect(scrubChildNames(text, order)).toEqual({ ok: true, text: `${before}${after}` });
+    }
+  });
+
   it('a household with no name to take out reads as it was', () => {
     expect(redactTeenNames(TEXT, [{ ...TEEN, name: ' ' }] as never, NOW)).toBe(TEXT);
     expect(redactGuest(TEXT, ['', ' '])).toBe(TEXT);
@@ -288,4 +326,29 @@ describe('children written one straight after the other', () => {
 
 it('leaves a postal code whole beside a child of one initial', () => {
   expect(redactTeenNames('K7L 3N6', [{ ...TEEN, name: 'L' }] as never, NOW)).toBe('K7L 3N6');
+});
+
+/** A name of two letters or more is also found with an ending joined to it, which makes the
+ * start of one name another. A 13+ child is found by either reading, a younger one by the name. */
+describe('a stamp, when one child’s name is the start of another’s', () => {
+  const ren = (teenager: boolean) => ({ id: 'ren', name: 'Ren', teenager });
+  const rene = (teenager: boolean) => ({ id: 'rene', name: 'René', teenager });
+
+  it.each(['René has hockey', 'Renés hockey'])('%s is not Ren’s when René is 13+', (text) => {
+    expect(assignChild(text, null, [ren(false), rene(true)] as never)).toEqual({
+      ok: false,
+      reason: 'teen',
+    });
+  });
+
+  it.each([
+    ['René has hockey', 'rene', [ren(true), rene(false)]],
+    ['Ren has hockey', 'ren', [ren(false), rene(true)]],
+  ])('%s is %s’s', (text, childId, children) => {
+    expect(assignChild(text, null, children as never)).toEqual({
+      ok: true,
+      childId,
+      ambiguous: false,
+    });
+  });
 });

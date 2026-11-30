@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { nameAnywhereSource, nameSource, namesOrWordsSource } from './name-in-text.js';
+import {
+  asciiWords,
+  holdsName,
+  nameAnywhereSource,
+  nameSource,
+  namesSource,
+} from './name-in-text.js';
 import { namesAny } from './teen-name.js';
 
 const found = (text: string, name: string) => new RegExp(nameSource(name), 'iu').test(text);
@@ -179,14 +185,38 @@ describe('a single letter of a script with no spaces', () => {
   });
 });
 
-describe('namesOrWordsSource', () => {
-  const all = (text: string, names: string[]) =>
-    text.replace(new RegExp(namesOrWordsSource(names), 'giu'), '_');
+/** What a reader of several names takes out: each by either reading, as the redactor does. */
+const all = (text: string, names: string[]) => {
+  const whole = text.replace(new RegExp(namesSource(names), 'giu'), '_');
+  const words = asciiWords(names, 'gi');
+  return words ? whole.replace(words, '_') : whole;
+};
 
+describe('holdsName', () => {
   it.each(NAMED)('%s names %s', (text, name) => {
-    expect(new RegExp(namesOrWordsSource([name]), 'iu').test(text)).toBe(true);
+    expect(holdsName(text, name)).toBe(true);
   });
 
+  it.each([
+    ['Zoés Klavierstunde', 'Zoé'],
+    ['Andrés e Noés', 'Noé'],
+    ['le match dÉmile', 'Émile'],
+    ['Davidův trénink', 'David'],
+    // The u flag reads ſ and K (the Kelvin sign) as letters of an ASCII word.
+    ['Emma\u017f', 'Emma'],
+    ['\u017fEmma', 'Emma'],
+    ['Emma\u212a', 'Emma'],
+    ['\u212aMary Ann', 'Mary Ann'],
+  ])('%s names %s, with what is joined to it', (text, name) => {
+    expect(holdsName(text, name)).toBe(true);
+  });
+
+  it.each(['a banana', 'ananás', 'Susana', 'Anabelé'])('%s holds no Ana', (text) => {
+    expect(holdsName(text, 'Ana')).toBe(false);
+  });
+});
+
+describe('asciiWords', () => {
   it.each([
     ['Zoés Klavierstunde', ['Zoé'], '_s Klavierstunde'],
     ['Chloés, Renés, Josés', ['Chloé', 'René', 'José'], '_s, _s, _s'],
@@ -199,14 +229,27 @@ describe('namesOrWordsSource', () => {
     expect(all(text, names)).toBe(read);
   });
 
-  it('a name that stands whole goes before one that is the start of it', () => {
-    expect(all('Zoéline, Zoé', ['Zoé', 'Zoéline'])).toBe('_, _');
-    expect(all('René, Ren', ['Ren', 'René'])).toBe('_, _');
+  it('takes the longer of two names that start alike', () => {
     expect(all('Renés', ['Ren', 'René'])).toBe('_s');
   });
 
-  it.each(['a banana', 'ananás', 'Susana', 'Anabelé'])('%s holds no Ana', (text) => {
-    expect(all(text, ['Ana'])).toBe(text);
+  it('has no pattern for names of one letter', () => {
+    expect(asciiWords(['A.', '明'], 'i')).toBeNull();
+  });
+});
+
+describe('namesSource', () => {
+  it.each([
+    ['Zoéline, Zoé', ['Zoé', 'Zoéline'], '_, _'],
+    ['René, Ren', ['Ren', 'René'], '_, _'],
+    ['はるか has piano', ['はる', 'はるか'], '_ has piano'],
+    ['Piano (陈佳佳), 4pm', ['陈佳', '陈佳佳'], 'Piano (_), 4pm'],
+    ['민지아가 피아노', ['민지', '민지아'], '_가 피아노'],
+    ['Leo2 a piano', ['Leo', 'Leo2'], '_ a piano'],
+  ])('%s: the longer name goes whole, whichever is stored first', (text, names, read) => {
+    for (const order of [names, [...names].reverse()]) {
+      expect(text.replace(new RegExp(namesSource(order), 'giu'), '_')).toBe(read);
+    }
   });
 });
 
@@ -216,22 +259,26 @@ const UNSPACED =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
 const LETTERS_AND_DIGITS = (name: string) =>
   new RegExp(`(?<![\\p{L}\\p{N}])${literal(name)}(?![\\p{L}\\p{N}])`, 'iu');
-const ASCII_WORD = (name: string) => new RegExp(`\\b${literal(name)}\\b`, 'iu');
-const BEFORE: readonly [places: string, old: (name: string) => RegExp, now?: typeof nameSource][] =
+/** Without the u flag, as main had it: ſ and K are no letters to it. */
+const ASCII_WORD = (name: string) => new RegExp(`\\b${literal(name)}\\b`, 'i');
+const BEFORE: readonly [
+  places: string,
+  old: (name: string) => RegExp,
+  now?: (text: string, name: string) => boolean,
+][] = [
+  ['the coach, the party, titles, emails and the shared matcher', LETTERS_AND_DIGITS],
+  ['the weekly email', (name) => new RegExp(`(?<!\\p{L})${literal(name)}(?!\\p{L})`, 'iu')],
   [
-    ['the coach, the party, titles, emails and the shared matcher', LETTERS_AND_DIGITS],
-    ['the weekly email', (name) => new RegExp(`(?<!\\p{L})${literal(name)}(?!\\p{L})`, 'iu')],
-    [
-      'the login card',
-      (name) => new RegExp(`(?<![\\p{L}\\p{M}])${literal(name)}(?![\\p{L}\\p{M}])`, 'iu'),
-    ],
-    ['the classifier, the reviewer and the stamp', ASCII_WORD, (name) => namesOrWordsSource([name])],
-    [
-      'the scrub',
-      (name) => (UNSPACED.test(name) ? new RegExp(literal(name), 'iu') : LETTERS_AND_DIGITS(name)),
-      nameAnywhereSource,
-    ],
-  ];
+    'the login card',
+    (name) => new RegExp(`(?<![\\p{L}\\p{M}])${literal(name)}(?![\\p{L}\\p{M}])`, 'iu'),
+  ],
+  ['the classifier, the reviewer and the stamp', ASCII_WORD, holdsName],
+  [
+    'the scrub',
+    (name) => (UNSPACED.test(name) ? new RegExp(literal(name), 'iu') : LETTERS_AND_DIGITS(name)),
+    (text, name) => new RegExp(nameAnywhereSource(name), 'iu').test(text),
+  ],
+];
 
 /**
  * What an old boundary found that this one does not, and why that is no loss: one letter
@@ -254,6 +301,8 @@ describe('against the boundaries before it', () => {
   const ANY = [
     ...LATIN,
     ...['明', '小', 'か', 'ン', 'ー', '민', 'ไ', 'ี', 'מ', 'ل', 'ن', '5', 'Ⅳ', 'Ж', 'मा', '_', 'ª'],
+    // ſ and the Kelvin sign: letters of an ASCII word only under the u flag.
+    ...['\u017f', '\u212a'],
   ];
   const ONE_ALPHABET = ['An', 'Ana', 'né', 'Emma', 'ÜL', 'Zoé'];
   const NAMES = [
@@ -293,16 +342,15 @@ describe('against the boundaries before it', () => {
     }
   });
 
-  it.each(BEFORE)('misses nothing that %s found', (_places, old, now = nameSource) => {
+  it.each(BEFORE)('misses nothing that %s found', (_places, old, now = found) => {
     let hits = 0;
     for (const name of NAMES) {
       const was = old(name);
-      const is = new RegExp(now(name), 'iu');
       for (let round = 0; round < 400; round += 1) {
         const text = `${pick(ANY, 3)}${name}${pick(ANY, 3)}`;
         if (!was.test(text)) continue;
         hits += 1;
-        if (!is.test(text))
+        if (!now(text, name))
           expect([text, name, isNoLoss(text, name)]).toEqual([text, name, true]);
       }
     }
@@ -312,7 +360,7 @@ describe('against the boundaries before it', () => {
   it.each(NO_LOSS)('%s is not %s, whatever an old boundary said', (text, name) => {
     expect(BEFORE.some(([, old]) => old(name).test(text))).toBe(true);
     expect(found(text, name)).toBe(false);
-    expect(new RegExp(namesOrWordsSource([name]), 'iu').test(text)).toBe(false);
+    expect(holdsName(text, name)).toBe(false);
   });
 
   it('the search of the shared matcher too', () => {
