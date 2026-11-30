@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse, after } from 'next/server';
 import { deliverUnboundCheckoutPurchase, reportBillingPurchase } from '~/lib/billing/conversions';
 import { recordBillingNoticeIntent } from '~/lib/billing/notices/record';
+import { withBoundFamily } from '~/lib/billing/pricing-checkout';
 import { HOT_QUEUE_EXPIRE_SECONDS } from '~/lib/cron/drain';
 import { kickDrain } from '~/lib/cron/kick-drain';
 import { db } from '~/lib/db';
@@ -57,6 +58,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
     } catch {
       return NextResponse.json({ error: 'invalid_json' }, { status: 400 });
     }
+    billingEvent = await withBoundFamily(db(), billingEvent);
     const applied = await applyStripeBillingEvent(billingEvent);
     if (applied.status === 'applied') {
       try {
