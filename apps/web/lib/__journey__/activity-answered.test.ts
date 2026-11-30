@@ -521,7 +521,7 @@ describe('the activity question is answered', { timeout: RECORD_TIMEOUT }, () =>
    * wiring opens eagerly, one line before the call.
    */
   function spineWithFakeQueue() {
-    const queue: ApproveQueue = { send: async () => 'job-1' };
+    const queue: ApproveQueue = { send: async () => 'job-1', getJobById: async () => null };
     return {
       ...defaultApprovalSpine(),
       approve: async (

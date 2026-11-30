@@ -180,6 +180,7 @@ function makeDeps(boss: DrainBoss, overrides: Partial<DrainDeps['handlers']> = {
     handlers: {
       runOrchestrator: vi.fn(async () => undefined),
       executeApprovedAction: vi.fn(async () => undefined),
+      approvedActionDead: vi.fn(async () => undefined),
       rerank: vi.fn(async () => undefined),
       channelSend: vi.fn(async () => undefined),
       channelSendDead: vi.fn(async () => undefined),
@@ -1185,6 +1186,47 @@ describe('every work queue declares an explicit retry policy and a dead letter',
       const declared = created.find((c) => c.name === queue);
       expect(updated, `${queue} is never converged`).toContainEqual(declared);
     }
+  });
+});
+
+/** VIL-831 · a parent's yes that spent every retry was one log line. */
+describe('actions.approved.dead', () => {
+  const dead = { action_id: ACTION, family_id: FAMILY, approved_by: PARENT, approved_at: 'now' };
+
+  it('tells #ops which approval died, once, and completes', async () => {
+    const approvedActionDead = vi.fn(async () => undefined);
+    const { boss, completed } = makeFakeBoss({
+      [ACTIONS_DEAD]: [{ id: 'a1', data: { ...dead, approved_at: new Date().toISOString() } }],
+    });
+    const deps = makeDeps(boss, { approvedActionDead });
+    const summary = await drainHotQueues(deps);
+    expect(approvedActionDead.mock.calls).toEqual([[ACTION]]);
+    expect(completed(ACTIONS_DEAD)).toEqual(['a1']);
+    expect(summary.dropped).toBe(1);
+    expect(deps.log.error).toHaveBeenCalledWith(
+      { queue: ACTIONS_DEAD, jobId: 'a1', outcome: 'job_retries_exhausted' },
+      expect.any(String),
+    );
+  });
+
+  it('keeps the letter when the page cannot be claimed, and names one it cannot read', async () => {
+    const approvedActionDead = vi.fn(async () => {
+      throw new Error('db down');
+    });
+    const { boss, completed, failed } = makeFakeBoss({
+      [ACTIONS_DEAD]: [
+        { id: 'a1', data: { ...dead, approved_at: new Date().toISOString() } },
+        { id: 'bad', data: { not: 'an approval' } },
+      ],
+    });
+    const deps = makeDeps(boss, { approvedActionDead });
+    await drainHotQueues(deps);
+    expect(failed(ACTIONS_DEAD)).toEqual(['a1']);
+    expect(completed(ACTIONS_DEAD)).toEqual(['bad']);
+    expect(deps.log.error).toHaveBeenCalledWith(
+      { queue: ACTIONS_DEAD, jobId: 'bad', outcome: 'job_retries_exhausted' },
+      expect.any(String),
+    );
   });
 });
 

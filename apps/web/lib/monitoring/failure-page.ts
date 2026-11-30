@@ -317,6 +317,8 @@ export const OPS_PAGE_VOCABULARY = {
   // `count` is how much is due.
   loop_silent: { loop: ['reminders', 'proactive_review', 'watched_spots', 'group_reminders'] },
   proactive_decider_failed: { reason: ['model_failed', 'unparsed'] },
+  // VIL-831. A parent's yes that spent every retry: nothing was done. `ref` is the action.
+  approved_action_dead: {},
   // VIL-719 · a tell-after text (the text after Hale did a tell-after action) the model
   // could not write. Nothing was sent; the action stands. Paged only while
   // ASK_POLICY_TIERS_ENABLED is on for the family. One site per lane, so one lane's hour
@@ -426,6 +428,7 @@ const OPS_PAGE_PER_REF = [
   'registration_stop_unverified',
   'registration_takeback_unverified',
   'billing_notice_unsent',
+  'approved_action_dead',
 ] as const;
 type OpsPagePerRefSite = (typeof OPS_PAGE_PER_REF)[number];
 

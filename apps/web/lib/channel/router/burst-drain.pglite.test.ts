@@ -210,6 +210,7 @@ function drainDeps(channelMessage: DrainHandlers['channelMessage']): DrainDeps {
     handlers: {
       runOrchestrator: inert as unknown as DrainHandlers['runOrchestrator'],
       executeApprovedAction: inert as unknown as DrainHandlers['executeApprovedAction'],
+      approvedActionDead: inert,
       rerank: inert,
       channelSend: inert,
       channelSendDead: inert,
