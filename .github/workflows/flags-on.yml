@@ -18,6 +18,11 @@ on:
     types: [opened, reopened, synchronize, labeled]
   # Lets someone run this on a chosen ref before a flag turn-on.
   workflow_dispatch:
+    inputs:
+      only:
+        description: 'Turn on only these, comma-separated (NAME, or NAME=value outside the catalog). Empty: the launch set.'
+        type: string
+        default: ''
 
 concurrency:
   # Same rule as ci.yml: cancel a superseded pull-request run, and let main finish. The
@@ -80,4 +85,9 @@ jobs:
       # --launch-set holds promo, the proactive pause, the weekly cap and every payment flag
       # except BROWSER_USE_SIGNUP_PAYMENT_ENABLED off.
       - name: Test
-        run: node scripts/ci/all-flags-on.mjs --launch-set -- pnpm exec turbo run test --env-mode=loose --force --continue
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          set_to_run="--launch-set"
+          if [ -n "$ONLY" ]; then set_to_run="--only=$ONLY"; fi
+          node scripts/ci/all-flags-on.mjs "$set_to_run" -- pnpm exec turbo run test --env-mode=loose --force --continue

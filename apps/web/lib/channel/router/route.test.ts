@@ -10988,8 +10988,10 @@ describe('several bubbles through the production ledger and database', () => {
       vi.stubEnv('LINQ_EFFECTS_ENABLED', 'true');
       vi.stubEnv('LINQ_STICKERS_ENABLED', 'true');
       vi.stubEnv('LINQ_MESSAGE_EDIT_ENABLED', 'true');
-      effectDecide.mockResolvedValue({ effect: { type: 'screen', name: 'confetti' } });
-      stickerDecide.mockResolvedValue({ sticker: '🙌', sendReply: false });
+      effectDecide.mockReset().mockResolvedValue({
+        effect: { type: 'screen', name: 'confetti' },
+      });
+      stickerDecide.mockReset().mockResolvedValue({ sticker: '🙌', sendReply: false });
       const posted: string[] = [];
       vi.stubGlobal('fetch', async (url: string) => {
         posted.push(new URL(url).pathname);
@@ -11005,6 +11007,21 @@ describe('several bubbles through the production ledger and database', () => {
         expect(await turn.seq(turn.ids.kickers)).not.toBeNull();
       } finally {
         effectDecide.mockReset();
+        stickerDecide.mockReset();
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('positive control: the same turn with no offer in its words is read for a sticker', async () => {
+      vi.stubEnv('LINQ_API_KEY', 'test-key');
+      vi.stubEnv('LINQ_STICKERS_ENABLED', 'true');
+      stickerDecide.mockReset().mockResolvedValue({ sticker: null, sendReply: true });
+      vi.stubGlobal('fetch', async () => Response.json({}, { status: 201 }));
+      try {
+        const turn = await offerTurn(async () => {}, { reply: 'Kickers opens Dec 8 at 7.' });
+        expect(stickerDecide).toHaveBeenCalledTimes(1);
+        expect(turn.said).toEqual(['Kickers opens Dec 8 at 7.']);
+      } finally {
         stickerDecide.mockReset();
         vi.unstubAllGlobals();
       }

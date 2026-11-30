@@ -1034,6 +1034,8 @@ describe('the watch a turn started', () => {
         readClassAvailability: {} as never,
         parentWords: `can you watch this for a spot? ${COURSE_URL}`,
         linksThisTurn: () => [],
+        countLiveWatches: async () => 0,
+        hasLiveSpotWatch: async () => false,
         onWatch: onWatch as never,
       }),
     ];
@@ -1046,6 +1048,7 @@ describe('the watch a turn started', () => {
   it('carries the intent the verb collected out of the turn, last call winning', async () => {
     vi.stubEnv('WATCHED_SPOTS_ENABLED', 'true');
     vi.stubEnv('F14_ENABLED', 'true');
+    vi.stubEnv('MAX_ENTITLEMENTS_ENABLED', 'true');
     const p = ports({
       buildTools: (_turn, _onDraft, _onOffer, _onShare, _onPromise, onWatch) =>
         watchTools(onWatch as never),
