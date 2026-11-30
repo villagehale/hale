@@ -2,6 +2,7 @@ import { hasGarbledText } from '@hale/agent';
 import { type BillingNotice, type BillingNoticeEventFacts, type Database, schema } from '@hale/db';
 import { and, asc, eq, gte, inArray, lte, ne, sql } from 'drizzle-orm';
 import { recordAgentRun } from '~/lib/agent-run';
+import { withLlmContext } from '~/lib/analytics/llm-trace';
 import { billingThreadNoticesArmedAt } from '~/lib/billing/flags';
 import {
   type StripeChargeLookup,
@@ -427,7 +428,10 @@ async function writeAndSend(
   };
   let result: DispatchResult;
   try {
-    result = await deps.dispatch(message, { beforeSend, noPostMade });
+    // The dispatch's claim read carries this text and a row per refund.
+    result = await withLlmContext({ omitContent: true }, () =>
+      deps.dispatch(message, { beforeSend, noPostMade }),
+    );
   } catch (err) {
     if (err instanceof NoticeHeldAtSend && err.code === LEFT_SENDING) return 'skipped';
     // A throw after Linq accepted (the thread write, say) is still a text they received.

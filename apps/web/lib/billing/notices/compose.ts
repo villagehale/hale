@@ -8,7 +8,7 @@ import {
 } from '@hale/agent';
 import { z } from 'zod';
 import type { RecordAgentRunInput } from '~/lib/agent-run';
-import { llmFamilyContext, withLlmContext } from '~/lib/analytics/llm-trace';
+import { type LlmTraceContext, llmFamilyContext, withLlmContext } from '~/lib/analytics/llm-trace';
 import type { ReplyLanguage } from '~/lib/channel/language';
 import { writesOptOutLine } from '~/lib/channel/opt-out';
 import {
@@ -90,6 +90,11 @@ export function billingNoticeRefusals(text: string): string[] {
   return found;
 }
 
+/** One parent's amounts and text never leave in a trace, whatever content capture says. */
+function noticeLlmContext(familyId: string): LlmTraceContext {
+  return { stage: 'notice', ...llmFamilyContext(familyId), omitContent: true };
+}
+
 export type CheckBillingNotice = (input: {
   client: AgentClient;
   facts: BillingNoticeFacts;
@@ -108,18 +113,20 @@ export const checkBillingNotice: CheckBillingNotice = async ({
 }) => {
   try {
     const skill = await loadCronSkill(BILLING_NOTICE_CHECK_SKILL);
-    const { value } = await forceToolJson({
-      client,
-      lane: pickLane(skill.meta.task),
-      system: skill.instructions,
-      userMessage: billingNoticeCheckMessage(facts, draft),
-      toolName: BILLING_NOTICE_CHECK_TOOL,
-      toolDescription: BILLING_NOTICE_CHECK_TOOL_DESCRIPTION,
-      inputJsonSchema: BILLING_NOTICE_CHECK_JSON_SCHEMA,
-      schema: checkSchema,
-      maxTokens: BILLING_NOTICE_CHECK_MAX_TOKENS,
-      signal,
-    });
+    const { value } = await withLlmContext(noticeLlmContext(familyId), () =>
+      forceToolJson({
+        client,
+        lane: pickLane(skill.meta.task),
+        system: skill.instructions,
+        userMessage: billingNoticeCheckMessage(facts, draft),
+        toolName: BILLING_NOTICE_CHECK_TOOL,
+        toolDescription: BILLING_NOTICE_CHECK_TOOL_DESCRIPTION,
+        inputJsonSchema: BILLING_NOTICE_CHECK_JSON_SCHEMA,
+        schema: checkSchema,
+        maxTokens: BILLING_NOTICE_CHECK_MAX_TOKENS,
+        signal,
+      }),
+    );
     return value.supported && value.unsupported.length === 0;
   } catch (err) {
     console.warn(
@@ -176,22 +183,20 @@ export const composeBillingNotice: ComposeBillingNotice = async (input) => {
     let usage: Anthropic.Usage | null = null;
     let written: string | null = null;
     try {
-      const answered = await withLlmContext(
-        { stage: 'notice', ...llmFamilyContext(familyId) },
-        () =>
-          forceToolJson({
-            client,
-            lane,
-            system: skill.instructions,
-            cacheTtl: SPARSE_CACHE_TTL,
-            userMessage: billingNoticeUserMessage(facts),
-            toolName: BILLING_NOTICE_TOOL,
-            toolDescription: BILLING_NOTICE_TOOL_DESCRIPTION,
-            inputJsonSchema: BILLING_NOTICE_JSON_SCHEMA,
-            schema: writerSchema,
-            maxTokens: BILLING_NOTICE_MAX_TOKENS,
-            signal,
-          }),
+      const answered = await withLlmContext(noticeLlmContext(familyId), () =>
+        forceToolJson({
+          client,
+          lane,
+          system: skill.instructions,
+          cacheTtl: SPARSE_CACHE_TTL,
+          userMessage: billingNoticeUserMessage(facts),
+          toolName: BILLING_NOTICE_TOOL,
+          toolDescription: BILLING_NOTICE_TOOL_DESCRIPTION,
+          inputJsonSchema: BILLING_NOTICE_JSON_SCHEMA,
+          schema: writerSchema,
+          maxTokens: BILLING_NOTICE_MAX_TOKENS,
+          signal,
+        }),
       );
       usage = answered.usage;
       const text = answered.value.text.trim();
