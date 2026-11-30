@@ -116,7 +116,7 @@ export function PromoBanner({
   return (
     <div
       className="rd promo-bar"
-      data-promo-phase={promo.phase}
+      data-promo-phase={cyberMonday ? 'black_friday' : promo.phase}
       data-promo-currency={promo.currency}
     >
       <p className="promo-bar-in">
@@ -317,7 +317,7 @@ export function PromoSection({
       className="hs promo-sec promo-notes"
       id={PROMO_OFFER_ID}
       aria-labelledby={`${PROMO_OFFER_ID}-h`}
-      data-promo-phase={promo.phase}
+      data-promo-phase={oneDay ? 'black_friday' : promo.phase}
       data-promo-currency={promo.currency}
     >
       <div className="hs-wrap">
@@ -443,11 +443,7 @@ export function PromoFaqItems({
 }) {
   return (
     <>
-      {oneDay ? (
-        <FaqItem id="what-happens-when-you-renew" question="What happens when you renew?">
-          This price stays when you renew.
-        </FaqItem>
-      ) : (
+      {oneDay ? null : (
         <FaqItem id="what-happens-after-dec-31" question="What happens after Dec 31?">
           {foundingAfterLine(promo)}
         </FaqItem>

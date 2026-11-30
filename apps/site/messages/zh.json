@@ -162,7 +162,7 @@
     "memberMax": "MAX 会员",
     "welcomePlus": "欢迎来到 Hale Plus。",
     "welcomeMax": "欢迎来到 Hale Max。",
-    "priceLocked": "续订时这个价格不变。",
+    "priceLocked": "",
     "verifyPrompt": "还有一步：确认你的号码，好让 Hale 知道是你。",
     "sayHi": "打个招呼。发一张传单或截图，日期会留下来。",
     "inPlus": "Plus 里有什么",

@@ -69,11 +69,9 @@ export function refundAnytime(locale: Locale): string {
 }
 
 export function holidayCardLede(locale: Locale): string {
-  if (locale === 'fr') {
-    return "Ce prix reste quand tu renouvelles. Inscris-toi d'ici le 31 décembre. Remboursement en tout temps.";
-  }
-  if (locale === 'zh') return '续订时这个价格不变。12 月 31 日前加入。随时可退款。';
-  return 'This price stays when you renew. Join by Dec 31. Refund anytime.';
+  if (locale === 'fr') return "Inscris-toi d'ici le 31 décembre. Remboursement en tout temps.";
+  if (locale === 'zh') return '12 月 31 日前加入。随时可退款。';
+  return 'Join by Dec 31. Refund anytime.';
 }
 
 export function holidayMaxCta(locale: Locale, saleLabel: string): string {
@@ -93,12 +91,12 @@ export function holidayPricingLede(locale: Locale, plusLabel: string, maxLabel: 
   const plus = promoPriceLabel(locale, plusLabel);
   const max = promoPriceLabel(locale, maxLabel);
   if (locale === 'fr') {
-    return `Plus coûte ${plus} et Max coûte ${max}. Inscris-toi d'ici le 31 décembre. Ce prix reste quand tu renouvelles. Remboursement complet en tout temps si ce n'est pas pour toi.`;
+    return `Plus coûte ${plus} et Max coûte ${max}. Inscris-toi d'ici le 31 décembre. Remboursement complet en tout temps si ce n'est pas pour toi.`;
   }
   if (locale === 'zh') {
-    return `Plus ${plus}，Max ${max}。12 月 31 日前加入。续订时这个价格不变。不合适可随时全额退款。`;
+    return `Plus ${plus}，Max ${max}。12 月 31 日前加入。不合适可随时全额退款。`;
   }
-  return `Plus is ${plus} and Max is ${max}. Join by Dec 31. This price stays when you renew. ${FOUNDING_REFUND_LINE}`;
+  return `Plus is ${plus} and Max is ${max}. Join by Dec 31. ${FOUNDING_REFUND_LINE}`;
 }
 
 export function holidayTierTag(locale: Locale, cyberMonday: boolean): string {
@@ -135,19 +133,17 @@ export function holidayCloseSub(locale: Locale, plusLabel: string): string {
 
 export function holidayYearlyNote(locale: Locale): string {
   if (locale === 'fr') {
-    return "Plus et Max sont facturés à l'année. Les prix des soldes sont pour les familles qui s'inscrivent d'ici le 31 décembre. Ce prix reste quand tu renouvelles.";
+    return "Plus et Max sont facturés à l'année. Les prix des soldes sont pour les familles qui s'inscrivent d'ici le 31 décembre.";
   }
-  if (locale === 'zh') {
-    return 'Plus 和 Max 按年计费。特惠价给 12 月 31 日前加入的家庭。续订时这个价格不变。';
-  }
-  return 'Plus and Max are billed yearly. Sale prices are for families who join by Dec 31. This price stays when you renew.';
+  if (locale === 'zh') return 'Plus 和 Max 按年计费。特惠价给 12 月 31 日前加入的家庭。';
+  return 'Plus and Max are billed yearly. Sale prices are for families who join by Dec 31.';
 }
 
 export function promoFinePrint(locale: Locale, cyberMonday: boolean): string {
   if (cyberMonday) {
-    if (locale === 'fr') return 'Facturé une fois par année. Ce prix reste quand tu renouvelles.';
-    if (locale === 'zh') return '每年结算一次。续订时这个价格不变。';
-    return 'Billed once a year. This price stays when you renew.';
+    if (locale === 'fr') return 'Facturé une fois par année.';
+    if (locale === 'zh') return '每年结算一次。';
+    return 'Billed once a year.';
   }
   if (locale === 'fr') {
     return "Facturé une fois par année. Les prix des soldes sont pour les familles qui s'inscrivent d'ici le 31 décembre 2026.";

@@ -128,7 +128,8 @@ for (const { phase, currency } of CASES) {
         expect(body).not.toContain(`Our biggest ${'sale'} of the year`);
         expect(body).not.toMatch(/\bbiggest\b/i);
         expect(body).not.toMatch(/lowest price of the year/i);
-        expect(body).toContain('This price stays when you renew. Join by Dec 31. Refund anytime.');
+        expect(body).toContain('Join by Dec 31. Refund anytime.');
+        expect(body).not.toContain('This price stays when you renew.');
         if (name === 'pricing') expect(body).toContain('Holiday Sale: join by Dec 31.');
         expect(body).toContain(`Max for ${want.max[1]}.`);
         expect(body).not.toMatch(/locked in|lock in/i);
@@ -218,8 +219,12 @@ describe('promo sale label by phase and locale', () => {
       );
       const body = text(html);
       expect(body, locale).toContain(label);
-      expect(body, locale).not.toContain('Holiday Sale');
-      expect(body, locale).not.toContain('节日特惠');
+      expect(html, locale).toContain('data-promo-phase="black_friday"');
+      expect(html, locale).not.toContain('data-promo-phase="holiday"');
+      expect(body, locale).not.toMatch(/Holiday|holiday sale|节日特惠|Soldes des Fêtes/);
+      expect(body, locale).not.toContain('This price stays when you renew.');
+      expect(body, locale).not.toContain('Ce prix reste quand tu renouvelles.');
+      expect(body, locale).not.toContain('续订时这个价格不变。');
       expect(body, locale).not.toMatch(/locked in|lock in/i);
       expect(body, locale).not.toMatch(/\btoday\b|aujourd'hui|今日/);
     }
@@ -245,11 +250,14 @@ describe('promo sale label by phase and locale', () => {
       expect(card, locale).toContain(label);
       expect(card, locale).toContain(
         locale === 'en'
-          ? 'This price stays when you renew. Join by Dec 31. Refund anytime.'
+          ? 'Join by Dec 31. Refund anytime.'
           : locale === 'fr'
-            ? 'Ce prix reste quand tu renouvelles.'
-            : '续订时这个价格不变。',
+            ? "Inscris-toi d'ici le 31 décembre. Remboursement en tout temps."
+            : '12 月 31 日前加入。随时可退款。',
       );
+      expect(card, locale).not.toContain('This price stays when you renew.');
+      expect(card, locale).not.toContain('Ce prix reste quand tu renouvelles.');
+      expect(card, locale).not.toContain('续订时这个价格不变。');
       expect(card, locale).not.toMatch(/Cyber Monday|网络星期一/);
       expect(card, locale).not.toMatch(/locked in|lock in/i);
     }
