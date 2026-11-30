@@ -62,6 +62,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
   await db.exec(
     'truncate table families, users, sms_intake_turn_claims, sms_intake_sessions, channel_messages, consent_records, audit_log cascade',
@@ -367,9 +368,18 @@ describe('a start from a number that stopped', () => {
     },
   );
 
-  it.each<Fault>(['lost', 'taken_409'])(
-    'whose answer was %s after Linq took it is one bubble, under one key',
-    async (fault) => {
+  it.each<[Fault, string, string]>([
+    ['lost', 'false', 'false'],
+    ['lost', 'true', 'false'],
+    ['lost', 'true', 'true'],
+    ['taken_409', 'false', 'false'],
+    ['taken_409', 'true', 'false'],
+    ['taken_409', 'true', 'true'],
+  ])(
+    'whose answer was %s after Linq took it is one bubble, under one key (receipt %s, one key %s)',
+    async (fault, receipt, oneKey) => {
+      vi.stubEnv('PARENT_SEND_RECEIPT_ENABLED', receipt);
+      vi.stubEnv('ONE_LINQ_KEY_PER_MESSAGE_ENABLED', oneKey);
       const { phone, familyId, userId } = await seedStopped();
       phone.linq.faults.push(fault);
 
@@ -875,7 +885,11 @@ describe('a start from a number that is not stopped is a text like any other', (
     },
   );
 
-  it('from a caregiver who stopped and came back', async () => {
+  it.each([
+    ['true', 1],
+    ['false', 0],
+  ])('from a caregiver who stopped and came back (join door %s)', async (joinDoor, replies) => {
+    vi.stubEnv('JOIN_DOOR_MODEL_COPY_ENABLED', joinDoor);
     const { phone, familyId, userId } = await seedStopped();
     await phone.deliver(START);
     await db.database
@@ -883,10 +897,17 @@ describe('a start from a number that is not stopped is a text like any other', (
       .set({ role: 'grandparent' })
       .where(eq(schema.familyMembers.userId, userId));
     phone.linq.keys.length = 0;
+    phone.linq.bubbles.length = 0;
 
-    expect(await phone.deliver({ id: 'start-2', body: 'start', at: 30 })).toMatch(/^200/);
+    const ordinary = await phone.deliver({ id: 'text-1', body: 'what is on today?', at: 25 });
+    const answer = phone.linq.bubbles.splice(0);
+    expect(ordinary).toBe('200 intake');
+    expect(answer).toHaveLength(replies);
+    expect(await phone.deliver({ id: 'start-2', body: 'start', at: 30 })).toBe(ordinary);
 
-    expect(phone.linq.keys).toEqual([]);
-    expect(await record(familyId, userId)).toEqual(ONCE);
+    expect(phone.linq.bubbles).toEqual(answer);
+    expect(answer).not.toContain(WELCOME);
+    const { live, granted, enrolled } = await record(familyId, userId);
+    expect({ live, granted, enrolled }).toEqual({ live: 1, granted: 1, enrolled: 1 });
   });
 });

@@ -117,6 +117,9 @@ export interface OutboundMessage {
   heldQuestion?: HeldQuestion;
   /** See `sendLinqChatMessage`: Linq may already hold `sendKey`. */
   keyMayBeTaken?: boolean;
+  /** The in-chat transport carries `sendKey` for this text even while one key per message
+   * (`oneLinqKeyPerMessage`) is dark. */
+  keyAlways?: boolean;
 }
 
 /** The native iMessage location-request card. SMS transports do not implement it. */

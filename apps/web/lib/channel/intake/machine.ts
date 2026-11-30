@@ -4722,6 +4722,7 @@ async function restartFromReader(
       to: phoneE164,
       body,
       sendKey: `start:${providerId}`,
+      keyAlways: true,
     });
   } catch (error) {
     // VIL-683 · the send seam refused a garbled confirmation: no provider refused anything,
