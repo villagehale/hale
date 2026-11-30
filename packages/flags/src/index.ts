@@ -5,6 +5,7 @@ export {
   PAYMENT_ENV_ONLY,
   POSTHOG_FEATURE_FLAGS_KEY_ENV,
   POSTHOG_FLAGS_ENABLED_ENV,
+  allowlistNamesEveryFamily,
   envEnabled,
   envVariant,
   getFlag,

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { type Database, schema } from '@hale/db';
-import { isEnabled } from '@hale/flags';
+import { allowlistNamesEveryFamily, getFlag, isEnabled } from '@hale/flags';
 import { deriveStage } from '@hale/types';
 import { and, count, eq, gte, inArray, isNull, like, lt } from 'drizzle-orm';
 import { TOPICS } from '~/lib/coach/topic';
@@ -33,6 +33,8 @@ const BELIEF_WRITERS = new Set<string>(SYNTHESIS_WRITERS);
 export interface DigestMode {
   /** True only when the flag is exactly `true` AND the allowlist is non-empty. */
   apply: boolean;
+  /** The allowlist is exactly the all-families value; `allowlist` is then empty. */
+  allFamilies: boolean;
   allowlist: ReadonlySet<string>;
 }
 
@@ -42,7 +44,12 @@ export function resolveDigestMode(env: NodeJS.ProcessEnv): DigestMode {
     .split(',')
     .map((id) => id.trim())
     .filter((id) => id.length > 0);
-  return { apply: isEnabled('memory-digest-apply', undefined, env), allowlist: new Set(ids) };
+  const allFamilies = allowlistNamesEveryFamily(getFlag('memory-digest-apply'), env);
+  return {
+    apply: isEnabled('memory-digest-apply', undefined, env),
+    allFamilies,
+    allowlist: new Set(allFamilies ? [] : ids),
+  };
 }
 
 export interface DigestSummary {
