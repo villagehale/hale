@@ -76,20 +76,45 @@ describe('pathsFromNameStatus', () => {
 });
 
 describe('siteOnlyLane', () => {
-  it('is open to a pull request whose diff the filter called site-only', () => {
-    expect(siteOnlyLane('pull_request', false)).toBe(true);
-    expect(siteOnlyLane('pull_request', true)).toBe(false);
+  const site = ['apps/site/app/page.tsx', 'apps/site/package.json'];
+
+  it('is open to a pull request whose files are all under apps/site', () => {
+    expect(siteOnlyLane('pull_request', site)).toBe(true);
+  });
+
+  it('is closed as soon as one file is anywhere else', () => {
+    for (const file of [
+      'apps/web/app/page.tsx',
+      'packages/types/src/index.ts',
+      'scripts/ci/worker-eval-paths.mjs',
+      '.github/workflows/ci.yml',
+      'apps/sitemap.ts',
+      'README.md',
+    ]) {
+      expect(siteOnlyLane('pull_request', [...site, file])).toBe(false);
+    }
+  });
+
+  it('is closed to a lockfile change, even one that skips the worker evals', () => {
+    const files = ['apps/site/package.json', 'pnpm-lock.yaml'];
+    expect(workerEvalsRequired(files, LOCKFILE_BEFORE, withSiteUqr('0.1.4'))).toBe(false);
+    expect(siteOnlyLane('pull_request', files)).toBe(false);
+    expect(siteOnlyLane('pull_request', ['pnpm-lock.yaml'])).toBe(false);
+  });
+
+  it('is closed to a file renamed into the site from elsewhere', () => {
+    const files = pathsFromNameStatus(['R100\tapps/web/lib/a.ts\tapps/site/lib/a.ts']);
+    expect(siteOnlyLane('pull_request', files)).toBe(false);
   });
 
   it('is never open to a push, a dispatched run or an unknown event', () => {
     for (const event of ['push', 'workflow_dispatch', 'schedule', 'pull_request_target', '']) {
-      expect(siteOnlyLane(event, false)).toBe(false);
+      expect(siteOnlyLane(event, site)).toBe(false);
     }
   });
 
-  it('is closed when the filter could not decide', () => {
-    expect(siteOnlyLane('pull_request', undefined)).toBe(false);
-    expect(siteOnlyLane('pull_request', workerEvalsRequired([]))).toBe(false);
+  it('is closed when the filter could not read the diff', () => {
+    for (const files of [[], null, undefined]) expect(siteOnlyLane('pull_request', files)).toBe(false);
   });
 });
 

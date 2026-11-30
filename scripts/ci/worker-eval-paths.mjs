@@ -49,10 +49,17 @@ export function workerEvalsRequired(files, lockBefore = '', lockAfter = '') {
   return lockfileAffectsWorkerEvals(lockBefore, lockAfter);
 }
 
-// The site-only lane is for pull requests alone. A push to main, a dispatched run and
-// a diff the filter could not read all run the full suite.
-export function siteOnlyLane(event, evalsRequired) {
-  return event === 'pull_request' && evalsRequired === false;
+// The site-only lane is for pull requests alone, and only when every file is under
+// apps/site. A lockfile change never takes it, even one that skips the evals: the lane
+// skips every web test, so it does not rest on reading a lockfile right. A push to main,
+// a dispatched run and a diff the filter could not read all run the full suite.
+export function siteOnlyLane(event, files) {
+  return (
+    event === 'pull_request' &&
+    Array.isArray(files) &&
+    files.length > 0 &&
+    files.every(isSiteTreePath)
+  );
 }
 
 export function lockfileAffectsWorkerEvals(before, after) {
@@ -353,7 +360,7 @@ export function main() {
     console.error(`worker-eval path filter failed closed (evals will run): ${err.message}`);
     required = true;
   }
-  const siteOnly = siteOnlyLane(event, required);
+  const siteOnly = !required && siteOnlyLane(event, files);
   writeOutput(required, siteOnly);
   writeSummary(files, required, siteOnly);
 }
