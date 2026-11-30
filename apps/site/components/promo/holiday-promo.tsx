@@ -13,12 +13,13 @@ import { type HolidayPromo, PROMO_OFFER_ID, type PromoTierPrice } from '~/lib/pr
 import {
   holidayCardLede,
   holidayMaxCta,
+  promoAfterDec31,
   promoChips,
   promoFinePrint,
   promoJoinBy,
-  promoRefundAnswer,
   promoKicker,
   promoPriceLabel,
+  promoRefundAnswer,
   promoSaleLabel,
   promoSaleLines,
   promoSeeOffer,
@@ -147,10 +148,12 @@ function PriceLockup({
   promo,
   plus,
   max,
+  locale,
 }: {
   promo: HolidayPromo;
   plus?: PromoTierPrice | null;
   max?: PromoTierPrice | null;
+  locale: Locale;
 }) {
   const shownPlus = plus ?? promo.plus;
   const shownMax = max ?? promo.max;
@@ -160,8 +163,7 @@ function PriceLockup({
       <p className="promo-offer-tier">Max</p>
       <p className="promo-price">
         <span className="promo-sr">
-          Max: {maxPrice.saleLabel.replace('/yr', ' a year')}, regular price{' '}
-          {maxPrice.regularLabel.replace('/yr', ' a year')}.
+          Max: {blackFridayHeardPrice(locale, maxPrice.saleLabel, maxPrice.regularLabel)}
         </span>
         <span className="promo-price-sym" aria-hidden="true">
           {promo.symbol}
@@ -176,8 +178,7 @@ function PriceLockup({
       </p>
       <p className="promo-offer-plus">
         <span className="promo-sr">
-          Plus: {shownPlus.saleLabel.replace('/yr', ' a year')}, regular price{' '}
-          {shownPlus.regularLabel.replace('/yr', ' a year')}.
+          Plus: {blackFridayHeardPrice(locale, shownPlus.saleLabel, shownPlus.regularLabel)}
         </span>
         <span aria-hidden="true">
           <span className="promo-offer-plus-name">Plus</span>{' '}
@@ -339,7 +340,7 @@ export function PromoSection({
                   </>
                 ) : null}
               </h2>
-              <PriceLockup promo={promo} plus={plusPrice} max={maxPrice} />
+              <PriceLockup promo={promo} plus={plusPrice} max={maxPrice} locale={locale} />
               <p className="promo-price-note">{blackFridayRefundLine(locale)}</p>
               {oneDay ? null : <p className="promo-lede">{holidayCardLede(locale)}</p>}
               <ul className="promo-chips">
@@ -385,10 +386,9 @@ export function PromoSection({
                 <Check />
               </span>
               <div>
-                <h3>Refund anytime</h3>
+                <h3>{tx(locale, 'Refund anytime')}</h3>
                 <p>
-                  Changed your mind? Email <a href={`mailto:${REFUND_EMAIL}`}>{REFUND_EMAIL}</a> and
-                  we’ll refund you, any time.
+                  <RefundAnytimeBody locale={locale} />
                 </p>
               </div>
             </li>
@@ -409,8 +409,25 @@ export function PromoSection({
 }
 
 /** The FAQ's neutral "after Dec 31" fact. Exported for the tests. */
-export function foundingAfterLine(promo: HolidayPromo): string {
-  return `Families who join by Dec 31 pay ${promo.max.saleLabel} for Max or ${promo.plus.saleLabel} for Plus. Families who join after that pay the regular price.`;
+export function foundingAfterLine(promo: HolidayPromo, locale: Locale = 'en'): string {
+  return promoAfterDec31(locale, promo.max.saleLabel, promo.plus.saleLabel);
+}
+
+/** Refund card body. The address stays a mailto link in every language. */
+function RefundAnytimeBody({ locale }: { locale: Locale }) {
+  const sentence = tx(
+    locale,
+    `Changed your mind? Email ${REFUND_EMAIL} and we’ll refund you, any time.`,
+  );
+  const at = sentence.indexOf(REFUND_EMAIL);
+  if (at < 0) return sentence;
+  return (
+    <>
+      {sentence.slice(0, at)}
+      <a href={`mailto:${REFUND_EMAIL}`}>{REFUND_EMAIL}</a>
+      {sentence.slice(at + REFUND_EMAIL.length)}
+    </>
+  );
 }
 
 /** The promo questions, in the site's FAQ rows. */
@@ -427,22 +444,24 @@ export function PromoFaqItems({
   return (
     <>
       {oneDay ? null : (
-        <FaqItem id="what-happens-after-dec-31" question="What happens after Dec 31?">
-          {foundingAfterLine(promo)}
+        <FaqItem id="what-happens-after-dec-31" question={tx(locale, 'What happens after Dec 31?')}>
+          {foundingAfterLine(promo, locale)}
         </FaqItem>
       )}
-      <FaqItem id="can-i-get-a-refund" question="Can I get a refund?">
+      <FaqItem id="can-i-get-a-refund" question={tx(locale, 'Can I get a refund?')}>
         {refund.before}
         {REFUND_EMAIL}
         {refund.after}
       </FaqItem>
-      <FaqItem id="what-does-hale-do" question="What does Hale do?">
+      <FaqItem id="what-does-hale-do" question={tx(locale, 'What does Hale do?')}>
         {tx(locale, ONE_LINER)} {tx(locale, 'Signs them up with your ok.')}{' '}
         {tx(locale, 'No app to download.')}
       </FaqItem>
-      <FaqItem id="why-this-currency" question="Why do I see this currency?">
-        Prices follow where you are: Canadian dollars in Canada, US dollars in the US. Checkout
-        charges the same currency.
+      <FaqItem id="why-this-currency" question={tx(locale, 'Why do I see this currency?')}>
+        {tx(
+          locale,
+          'Prices follow where you are: Canadian dollars in Canada, US dollars in the US. Checkout charges the same currency.',
+        )}
       </FaqItem>
     </>
   );
