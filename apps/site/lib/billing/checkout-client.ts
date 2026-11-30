@@ -1,7 +1,12 @@
+import type { CheckoutIds } from '~/lib/analytics/checkout-ids';
+import { writeCheckoutIds } from '~/lib/analytics/checkout-ids';
 import { fireMetaInitiateCheckout } from '~/lib/analytics/meta-browser';
 
 /** Set on the consented click fetch. A plain navigation stays a 303. */
 export const CHECKOUT_JSON_HEADER = 'x-hale-checkout';
+
+/** The ids of that fetch. A GET has no body, and an address is kept in the browser's history. */
+export const CHECKOUT_IDS_HEADER = 'x-hale-checkout-ids';
 
 /** The body field that names one tap. Every request that tap sends carries the same value. */
 export const CHECKOUT_TAP_FIELD = 'tap';
@@ -46,6 +51,7 @@ function fireCheckoutPixel(
  */
 export async function openDirectCheckout(input: {
   href: string;
+  ids: CheckoutIds | null;
   fbq: ((...args: unknown[]) => void) | undefined;
   storage: Pick<Storage, 'getItem' | 'setItem'>;
   fetchImpl?: typeof fetch;
@@ -53,7 +59,11 @@ export async function openDirectCheckout(input: {
 }): Promise<void> {
   try {
     const res = await (input.fetchImpl ?? fetch)(input.href, {
-      headers: { accept: 'application/json', [CHECKOUT_JSON_HEADER]: 'json' },
+      headers: {
+        accept: 'application/json',
+        [CHECKOUT_JSON_HEADER]: 'json',
+        ...(input.ids ? { [CHECKOUT_IDS_HEADER]: writeCheckoutIds(input.ids).toString() } : {}),
+      },
       credentials: 'same-origin',
     });
     const url = fireCheckoutPixel(await res.json(), input.fbq, input.storage);
@@ -74,6 +84,8 @@ interface OpenTap {
   plan: string;
   href: string;
   id: string;
+  /** Read once, at the tap: a retry must build the form Stripe already holds. */
+  ids: CheckoutIds | null;
   at: number;
   request: AbortController;
 }
@@ -91,17 +103,26 @@ function newTapId(): string {
   return `${Date.now()}${random}`;
 }
 
+/** What every request of one tap sends in its body. */
+function tapBody(tap: OpenTap): URLSearchParams {
+  const body = tap.ids ? writeCheckoutIds(tap.ids) : new URLSearchParams();
+  body.set(CHECKOUT_TAP_FIELD, tap.id);
+  return body;
+}
+
 /** A form post is a navigation, so the server's redirect opens Stripe and its errors show. */
 function postTap(tap: OpenTap): void {
   const form = document.createElement('form');
   form.method = 'post';
   form.action = tap.href;
   form.hidden = true;
-  const field = document.createElement('input');
-  field.type = 'hidden';
-  field.name = CHECKOUT_TAP_FIELD;
-  field.value = tap.id;
-  form.append(field);
+  for (const [name, value] of tapBody(tap)) {
+    const field = document.createElement('input');
+    field.type = 'hidden';
+    field.name = name;
+    field.value = value;
+    form.append(field);
+  }
   document.body.append(form);
   form.submit();
 }
@@ -115,6 +136,8 @@ function postTap(tap: OpenTap): void {
 export async function openCheckoutOnTap(input: {
   plan: string;
   href: string;
+  /** Null unless the visitor allows measurement. */
+  ids: CheckoutIds | null;
   /** Null unless the visitor consented and the pixel is loaded. */
   pixel: {
     fbq: (...args: unknown[]) => void;
@@ -134,6 +157,7 @@ export async function openCheckoutOnTap(input: {
     plan: input.plan,
     href: input.href,
     id: newTapId(),
+    ids: input.ids,
     at: now,
     request: new AbortController(),
   };
@@ -148,7 +172,7 @@ export async function openCheckoutOnTap(input: {
     const res = await fetch(tap.href, {
       method: 'POST',
       headers: { accept: 'application/json', [CHECKOUT_JSON_HEADER]: 'json' },
-      body: new URLSearchParams({ [CHECKOUT_TAP_FIELD]: tap.id }),
+      body: tapBody(tap),
       credentials: 'same-origin',
       signal: tap.request.signal,
     });

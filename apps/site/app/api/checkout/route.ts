@@ -1,6 +1,5 @@
-import { ANALYTICS_DISTINCT_ID_KEY, resolveBlackFridayNow } from '@hale/types';
+import { resolveBlackFridayNow } from '@hale/types';
 import { NextResponse } from 'next/server';
-import { ANALYTICS_SESSION_ID_KEY } from '~/lib/analytics/session-id';
 import { adsCurrency, metaEventSourceUrl, sendSiteMetaCapi } from '~/lib/analytics/meta-capi';
 import { captureSiteCheckoutStarted } from '~/lib/analytics/server-capture';
 import { adsContextFromRequest } from '~/lib/billing/ads-context';
@@ -8,8 +7,10 @@ import { CHECKOUT_JSON_HEADER } from '~/lib/billing/checkout-client';
 import {
   type CheckoutTap,
   checkoutNeedsTapEnabled,
+  checkoutRefOf,
   checkoutTapFromRequest,
   createStripeCheckoutSession,
+  idsOfConsentedFetch,
   isOpenTabCheckout,
   isReplayedSession,
   redirectToPricing,
@@ -104,8 +105,12 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
 
   const origin = url.origin;
   const attribution = attributionFromCheckoutUrl(url);
-  const distinctId = url.searchParams.get(ANALYTICS_DISTINCT_ID_KEY);
-  const analyticsSession = url.searchParams.get(ANALYTICS_SESSION_ID_KEY);
+  const ids = tap ? tap.ids : idsOfConsentedFetch(request);
+  const join = {
+    analyticsDistinctId: ids?.distinctId ?? null,
+    analyticsSessionId: ids?.sessionId ?? null,
+    checkoutRef: checkoutRefOf(tap),
+  };
   const ads = adsContextFromRequest({
     cookieHeader: request.headers.get('cookie'),
     headers: request.headers,
@@ -120,8 +125,7 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
     successUrl: directCheckoutSuccessUrl(origin),
     cancelUrl: directCheckoutCancelUrl(origin),
     attribution,
-    analyticsDistinctId: distinctId,
-    analyticsSessionId: analyticsSession,
+    ...join,
     ads,
   });
 
@@ -187,8 +191,7 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
         region: directCheckoutRegion(selected.currency),
         amount: checkoutValue,
         attribution,
-        analyticsDistinctId: distinctId,
-        analyticsSessionId: analyticsSession,
+        ...join,
       });
     } catch (err) {
       console.warn(

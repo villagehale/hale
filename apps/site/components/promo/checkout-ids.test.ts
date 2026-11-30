@@ -37,8 +37,14 @@ const posthog = vi.hoisted(() => {
 vi.mock('posthog-js', () => ({ default: posthog }));
 vi.mock('next/navigation', () => ({ usePathname: () => '/pricing' }));
 
+const IDS = { ph_distinct_id: DISTINCT, ph_session_id: LIVE };
+
 let leave: () => Promise<void>;
-let sent: URLSearchParams[];
+/** Every request a tap made: its address, and the ids it carried beside it. */
+let sent: Array<{ address: string; ids: Record<string, string> }>;
+
+const idsIn = (fields: Iterable<[string, string]>) =>
+  Object.fromEntries([...fields].filter(([key]) => key.startsWith('ph_')));
 
 async function visit(): Promise<HTMLAnchorElement> {
   const { PostHogProvider } = await import('~/lib/analytics/posthog-provider');
@@ -63,7 +69,27 @@ async function tap(anchor: HTMLAnchorElement): Promise<Record<string, string>> {
     anchor.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
   });
   expect(sent).toHaveLength(1);
-  return Object.fromEntries([...(sent[0] ?? [])].filter(([key]) => key.startsWith('ph_')));
+  for (const { address } of sent) {
+    expect(address).toContain('/api/checkout?tier=plus');
+    expect(address).not.toMatch(/ph_|checkout_ref|019a22b6/);
+  }
+  return sent[0]?.ids ?? {};
+}
+
+/** The pixel of a visitor who allows measurement: the tap asks for the session as JSON. */
+function withPixel(): void {
+  (window as Window & { fbq?: unknown }).fbq = () => undefined;
+  vi.stubGlobal('fetch', async (address: string, init?: RequestInit) => {
+    const headers = new Headers(init?.headers);
+    sent.push({
+      address,
+      ids: {
+        ...idsIn(new URLSearchParams(String(init?.body ?? ''))),
+        ...idsIn(new URLSearchParams(headers.get('x-hale-checkout-ids') ?? '')),
+      },
+    });
+    return Response.json({ url: 'https://checkout.stripe.com/c/pay/cs_test_1' });
+  });
 }
 
 beforeEach(() => {
@@ -74,7 +100,13 @@ beforeEach(() => {
   vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(function (
     this: HTMLFormElement,
   ) {
-    sent.push(new URL(this.action).searchParams);
+    const fields = new FormData(this) as unknown as Iterable<[string, string]>;
+    sent.push({ address: this.action, ids: idsIn(fields) });
+  });
+  vi.spyOn(window.location, 'assign').mockImplementation((address) => {
+    if (!String(address).startsWith('https://checkout.stripe.com/')) {
+      sent.push({ address: String(address), ids: {} });
+    }
   });
 });
 
@@ -84,15 +116,35 @@ afterEach(async () => {
   window.localStorage.clear();
   document.cookie = `${ANALYTICS_OPT_OUT_COOKIE}=; path=/; max-age=0`;
   document.body.replaceChildren();
+  (window as Window & { fbq?: unknown }).fbq = undefined;
   resetConsentDocumentState();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 describe('the analytics ids a sale tap carries to the checkout', () => {
   it('are the visitor and the session of the tap itself', async () => {
     const anchor = await visit();
-    expect(await tap(anchor)).toEqual({ ph_distinct_id: DISTINCT, ph_session_id: LIVE });
+    expect(await tap(anchor)).toEqual(IDS);
+  });
+
+  it.each(['true', ''])(
+    'are the same beside the pixel, with CHECKOUT_NEEDS_TAP_ENABLED=%s',
+    async (flag) => {
+      vi.stubEnv('CHECKOUT_NEEDS_TAP_ENABLED', flag);
+      const anchor = await visit();
+      withPixel();
+      expect(await tap(anchor)).toEqual(IDS);
+    },
+  );
+
+  it('are none on a tap that is a link, because a link is an address', async () => {
+    vi.stubEnv('CHECKOUT_NEEDS_TAP_ENABLED', '');
+    window.history.replaceState(null, '', '/pricing?utm_source=meta');
+    const anchor = await visit();
+    expect(await tap(anchor)).toEqual({});
+    window.history.replaceState(null, '', '/pricing');
   });
 
   it.each<[string, () => void]>([

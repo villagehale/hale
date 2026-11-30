@@ -9,6 +9,10 @@ const ORIGIN = 'https://preview.villagehale.com';
 const TAP = `${NOW.getTime()}${'a'.repeat(32)}`;
 const OTHER_TAP = `${NOW.getTime()}${'b'.repeat(32)}`;
 const FLAG = 'CHECKOUT_NEEDS_TAP_ENABLED';
+const IDS = {
+  ph_distinct_id: '0123456789abcdef',
+  ph_session_id: '019a22b6-0000-7000-8000-0000000000e2',
+};
 
 const ENV = {
   HOLIDAY_PROMO_ENABLED: 'true',
@@ -127,7 +131,12 @@ function get(path: string, headers: Record<string, string> = {}): Promise<Respon
 /** What the button sends. The consented fetch adds the JSON header; the form cannot. */
 function post(
   path: string,
-  input: { tap?: string; country?: string; headers?: Record<string, string> } = {},
+  input: {
+    tap?: string;
+    country?: string;
+    headers?: Record<string, string>;
+    ids?: Record<string, string>;
+  } = {},
 ): Promise<Response> {
   return route.POST(
     new Request(`${ORIGIN}${path}`, {
@@ -137,7 +146,10 @@ function post(
         'sec-fetch-site': 'same-origin',
         ...input.headers,
       },
-      body: new URLSearchParams(input.tap === undefined ? {} : { tap: input.tap }),
+      body: new URLSearchParams({
+        ...input.ids,
+        ...(input.tap === undefined ? {} : { tap: input.tap }),
+      }),
     }),
   );
 }
@@ -369,9 +381,10 @@ describe('POST /api/checkout with the flag on', () => {
   it('carries attribution, the card code, the consented id, fbp and fbc to the session', async () => {
     const providers = fakeProviders();
     await post(
-      '/api/checkout?tier=plus&utm_source=meta&utm_campaign=bf26&gclid=Click&fbclid=Face&msclkid=Ms&source_code=poster-oakville&ph_distinct_id=0123456789abcdef',
+      '/api/checkout?tier=plus&utm_source=meta&utm_campaign=bf26&gclid=Click&fbclid=Face&msclkid=Ms&source_code=poster-oakville',
       {
         tap: TAP,
+        ids: IDS,
         headers: {
           cookie: '_fbp=fb.1.1.cookie; _fbc=fb.1.9.fromcookie',
           'user-agent': BROWSER_UA,
@@ -387,7 +400,8 @@ describe('POST /api/checkout with the flag on', () => {
       'metadata[fbclid]': 'Face',
       'metadata[msclkid]': 'Ms',
       'metadata[source_code]': 'poster-oakville',
-      'metadata[ph_distinct_id]': '0123456789abcdef',
+      'metadata[ph_distinct_id]': IDS.ph_distinct_id,
+      'metadata[ph_session_id]': IDS.ph_session_id,
       'metadata[fbp]': 'fb.1.1.cookie',
       'metadata[fbc]': 'fb.1.9.fromcookie',
       'metadata[client_ip]': '203.0.113.9',
@@ -398,9 +412,50 @@ describe('POST /api/checkout with the flag on', () => {
     expect(form?.has('metadata[tap]')).toBe(false);
     expect(providers.started()[0]).toMatchObject({
       distinct_id: checkoutPersonId('cs_test_1'),
-      properties: { plan: 'plus', utm_source: 'meta', source_code: 'poster-oakville', amount: 59 },
+      properties: {
+        plan: 'plus',
+        utm_source: 'meta',
+        source_code: 'poster-oakville',
+        amount: 59,
+        $session_id: IDS.ph_session_id,
+        checkout_ref: form?.get('metadata[checkout_ref]'),
+      },
     });
-    expect(providers.aliases()[0]?.distinct_id).toBe('0123456789abcdef');
+    expect(providers.aliases()[0]?.distinct_id).toBe(IDS.ph_distinct_id);
+  });
+
+  it('names a checkout once per tap, so a retry sends Stripe the same form', async () => {
+    const providers = fakeProviders();
+    await post('/api/checkout?tier=plus', { tap: TAP, ids: IDS });
+    const retry = await post('/api/checkout?tier=plus', { tap: TAP, ids: IDS });
+    await post('/api/checkout?tier=plus', { tap: OTHER_TAP, ids: IDS });
+    expect(retry.headers.get('location')).toBe('https://checkout.stripe.com/c/pay/cs_test_1');
+    const [first, second, ...more] = providers.sessions.map((form) =>
+      form.get('metadata[checkout_ref]'),
+    );
+    expect(more).toEqual([]);
+    expect(first).toMatch(/^[0-9a-f]{32}$/);
+    expect(second).toMatch(/^[0-9a-f]{32}$/);
+    expect(second).not.toBe(first);
+    expect(TAP).not.toContain(first);
+  });
+
+  it.each<[string, Record<string, string>, string]>([
+    ['no consented id', {}, ''],
+    ['an id in its address', {}, '&ph_distinct_id=0123456789abcdef'],
+    ['an email for an id', { ph_distinct_id: 'parent@example.com' }, ''],
+    ['a session id alone', { ph_session_id: '019a22b6-0000-7000-8000-0000000000e2' }, ''],
+  ])('joins nothing for a tap with %s', async (_name, ids, query) => {
+    const providers = fakeProviders();
+    await post(`/api/checkout?tier=plus${query}`, { tap: TAP, ids });
+    const told = JSON.stringify([
+      providers.sessions.map((form) => [...form]),
+      providers.started(),
+      providers.aliases(),
+    ]);
+    expect(providers.started()).toHaveLength(1);
+    expect(told).not.toMatch(/ph_distinct_id|ph_session_id|checkout_ref|\$session_id|0123456789/);
+    expect(providers.aliases()).toEqual([]);
   });
 
   it('sends InitiateCheckout once with the session id for a consented tap, and never without consent', async () => {

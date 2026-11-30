@@ -1,15 +1,18 @@
 import {
   ANALYTICS_DISTINCT_ID_KEY,
+  ANALYTICS_SESSION_ID_KEY,
   ATTRIBUTION_KEYS,
   type Attribution,
   type BillingCurrency,
+  CHECKOUT_REF_KEY,
   analyticsDistinctId,
+  analyticsSessionId,
+  checkoutRef,
   isBlackFridayWindowOpen,
   isFoundingPromoWindowOpen,
   parseAttribution,
   parseFoundingPromoEndsAt,
 } from '@hale/types';
-import { ANALYTICS_SESSION_ID_KEY, analyticsSessionId } from '~/lib/analytics/session-id';
 import { siteCheckoutAnalyticsEnabled } from '../analytics/checkout-analytics';
 
 /**
@@ -223,6 +226,8 @@ export function directCheckoutForm(input: {
   analyticsDistinctId?: string | null;
   /** The consented PostHog session id. Written beside the distinct id, never without it. */
   analyticsSessionId?: string | null;
+  /** This server's name for the checkout. Written beside the distinct id, never without it. */
+  checkoutRef?: string | null;
   /** Meta click cookies. Session metadata only, never the subscription. */
   ads?: {
     fbp?: string;
@@ -271,6 +276,8 @@ export function directCheckoutForm(input: {
   if (distinct) form.set(`metadata[${ANALYTICS_DISTINCT_ID_KEY}]`, distinct);
   const session = distinct ? analyticsSessionId(input.analyticsSessionId) : null;
   if (session) form.set(`metadata[${ANALYTICS_SESSION_ID_KEY}]`, session);
+  const ref = distinct ? checkoutRef(input.checkoutRef) : null;
+  if (ref) form.set(`metadata[${CHECKOUT_REF_KEY}]`, ref);
   if (input.ads?.fbp) form.set('metadata[fbp]', input.ads.fbp);
   if (input.ads?.fbc) form.set('metadata[fbc]', input.ads.fbc);
   if (input.ads?.clientIp) form.set('metadata[client_ip]', input.ads.clientIp);

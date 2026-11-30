@@ -238,6 +238,33 @@ describe('direct checkout price', () => {
       expect(form(over).get('metadata[ph_session_id]')).toBeNull();
     }
   });
+
+  it('puts its own name for the checkout on the session metadata only, beside a consented distinct id', () => {
+    const REF = '0123456789abcdef0123456789abcdef';
+    const form = (over: Partial<Parameters<typeof directCheckoutForm>[0]>) =>
+      directCheckoutForm({
+        priceId: 'price_plus_cad',
+        tier: 'plus',
+        sku: 'promo_plus_annual',
+        currency: 'CAD',
+        successUrl: 'https://www.villagehale.com/checkout/success?session_id={CHECKOUT_SESSION_ID}',
+        cancelUrl: 'https://www.villagehale.com/pricing?checkout=cancelled',
+        analyticsDistinctId: '0123456789abcdef',
+        checkoutRef: REF,
+        env: { NEXT_PUBLIC_POSTHOG_WEB_ENABLED: 'true' },
+        ...over,
+      });
+    expect(form({}).get('metadata[checkout_ref]')).toBe(REF);
+    expect(form({}).get('subscription_data[metadata][checkout_ref]')).toBeNull();
+    for (const over of [
+      { env: {} },
+      { analyticsDistinctId: null },
+      { analyticsDistinctId: 'parent@example.com' },
+      { checkoutRef: 'parent@example.com' },
+    ]) {
+      expect(form(over).get('metadata[checkout_ref]')).toBeNull();
+    }
+  });
 });
 
 describe('GET /api/checkout', () => {
@@ -355,20 +382,27 @@ describe('GET /api/checkout', () => {
         return new Response('ok', { status: 200 });
       }),
     );
-    const headers = new Headers({ 'x-vercel-ip-country': 'CA' });
+    const headers = new Headers({
+      'x-vercel-ip-country': 'CA',
+      'x-hale-checkout': 'json',
+      'x-hale-checkout-ids':
+        'ph_distinct_id=0123456789abcdef&ph_session_id=019a22b6-0000-7000-8000-0000000000e2',
+    });
     const res = await GET(
       new Request(
-        'https://preview.villagehale.com/api/checkout?tier=plus&msclkid=msclk&source_code=poster-oakville&ph_distinct_id=0123456789abcdef&ph_session_id=019a22b6-0000-7000-8000-0000000000e2',
+        'https://preview.villagehale.com/api/checkout?tier=plus&msclkid=msclk&source_code=poster-oakville',
         { headers },
       ),
     );
-    expect(res.status).toBe(303);
+    expect(res.status).toBe(200);
     const stripe = calls.find((call) => call.url.includes('api.stripe.com'));
     const form = new URLSearchParams(stripe?.body);
     expect(form.get('metadata[msclkid]')).toBe('msclk');
     expect(form.get('metadata[source_code]')).toBe('poster-oakville');
     expect(form.get('metadata[ph_distinct_id]')).toBe('0123456789abcdef');
     expect(form.get('metadata[ph_session_id]')).toBe('019a22b6-0000-7000-8000-0000000000e2');
+    const ref = form.get('metadata[checkout_ref]');
+    expect(ref).toMatch(/^[0-9a-f]{32}$/);
     const captures = calls
       .filter((call) => call.url.includes('/capture/'))
       .map(
@@ -382,6 +416,7 @@ describe('GET /api/checkout', () => {
     const started = captures.find((call) => call.event === 'checkout_started');
     const alias = captures.find((call) => call.event === '$create_alias');
     expect(started?.properties?.$session_id).toBe('019a22b6-0000-7000-8000-0000000000e2');
+    expect(started?.properties?.checkout_ref).toBe(ref);
     expect(started?.distinct_id).toBe(checkoutPersonId('cs_test_attr'));
     expect(started?.distinct_id).not.toContain('cs_test_attr');
     expect(started?.properties).toMatchObject({
@@ -418,13 +453,52 @@ describe('GET /api/checkout', () => {
       }),
     );
     await GET(
-      new Request(
-        'https://preview.villagehale.com/api/checkout?tier=plus&ph_session_id=019a22b6-0000-7000-8000-0000000000e2',
-        { headers: { 'x-vercel-ip-country': 'CA' } },
-      ),
+      new Request('https://preview.villagehale.com/api/checkout?tier=plus', {
+        headers: {
+          'x-vercel-ip-country': 'CA',
+          'x-hale-checkout': 'json',
+          'x-hale-checkout-ids': 'ph_session_id=019a22b6-0000-7000-8000-0000000000e2',
+        },
+      }),
     );
     expect(bodies.some((body) => body.includes('checkout_started'))).toBe(true);
     expect(bodies.join('\n')).not.toContain('019a22b6-0000-7000-8000-0000000000e2');
+    expect(bodies.join('\n')).not.toContain('checkout_ref');
+  });
+
+  it.each<[string, string, Record<string, string>]>([
+    ['an address', '&ph_distinct_id=0123456789abcdef', { 'x-hale-checkout': 'json' }],
+    ['a plain link, whatever its headers', '', {}],
+  ])('reads no analytics id from %s', async (_name, query, headers) => {
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_WEB_ENABLED', 'true');
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', 'ph_test_key');
+    const bodies: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        bodies.push(decodeURIComponent(String(init?.body ?? '')));
+        return Response.json({
+          id: 'cs_test_address',
+          url: 'https://checkout.stripe.com/c/pay/cs_test_address',
+        });
+      }),
+    );
+    const send = (over: Record<string, string>) =>
+      GET(
+        new Request(`https://preview.villagehale.com/api/checkout?tier=plus${query}`, {
+          headers: { 'x-vercel-ip-country': 'CA', ...headers, ...over },
+        }),
+      );
+    await send(query ? {} : { 'x-hale-checkout-ids': 'ph_distinct_id=0123456789abcdef' });
+    expect(bodies.some((body) => body.includes('checkout_started'))).toBe(true);
+    expect(bodies.join('\n')).not.toMatch(/0123456789abcdef|ph_distinct_id|checkout_ref/);
+    // Control: the same id, sent the one way that counts.
+    await send({
+      'x-hale-checkout': 'json',
+      'x-hale-checkout-ids': 'ph_distinct_id=0123456789abcdef',
+    });
+    expect(bodies.join('\n')).toContain('metadata[ph_distinct_id]=0123456789abcdef');
+    expect(bodies.join('\n')).toContain('checkout_ref');
   });
 
   it('flushes checkout_started before the redirect when only the web analytics flag is on', async () => {
@@ -458,7 +532,7 @@ describe('GET /api/checkout', () => {
     let settled = false;
     const pending = GET(
       new Request(
-        'https://preview.villagehale.com/api/checkout?tier=plus&utm_source=meta&utm_campaign=bf26&source_code=poster-oakville&ph_distinct_id=0123456789abcdef',
+        'https://preview.villagehale.com/api/checkout?tier=plus&utm_source=meta&utm_campaign=bf26&source_code=poster-oakville',
         { headers: { 'x-vercel-ip-country': 'CA' } },
       ),
     ).then((res) => {
@@ -475,7 +549,6 @@ describe('GET /api/checkout', () => {
     expect(form.get('metadata[interval]')).toBe('annual');
     expect(form.get('metadata[region]')).toBe('CA');
     expect(form.get('metadata[source_code]')).toBe('poster-oakville');
-    expect(form.get('metadata[ph_distinct_id]')).toBe('0123456789abcdef');
     expect(form.get('client_reference_id')).toBeNull();
     const started = JSON.parse(
       calls.find((call) => call.body.includes('checkout_started'))?.body ?? '{}',
@@ -496,7 +569,6 @@ describe('GET /api/checkout', () => {
       source_code: 'poster-oakville',
     });
     expect(JSON.stringify(started)).not.toContain('ph_distinct_id');
-    expect(calls.some((call) => call.body.includes('$create_alias'))).toBe(true);
     releaseCapture();
     const res = await pending;
     expect(res.status).toBe(303);

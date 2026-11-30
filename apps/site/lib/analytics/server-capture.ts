@@ -1,11 +1,14 @@
 import {
+  ANALYTICS_DISTINCT_ID_KEY,
+  ANALYTICS_SESSION_ID_KEY,
   type Attribution,
+  CHECKOUT_REF_KEY,
   analyticsDistinctId,
+  checkoutJoin,
   checkoutPersonId,
   parseAttribution,
 } from '@hale/types';
 import type { ConsentChoice } from '~/lib/site/consent';
-import { analyticsSessionId } from './session-id';
 import { siteCheckoutAnalyticsEnabled } from './checkout-analytics';
 import { type CapturedEvent, buildEvent } from './events';
 
@@ -171,6 +174,8 @@ export async function captureSiteCheckoutStarted(input: {
   analyticsDistinctId?: string | null;
   /** Put on the event as PostHog's own session, so it joins the visit and its replay. */
   analyticsSessionId?: string | null;
+  /** Put on the event and on the Stripe session, so the paid events join this one. */
+  checkoutRef?: string | null;
   env?: Env;
   fetchImpl?: typeof fetch;
 }): Promise<SiteCaptureOutcome> {
@@ -206,9 +211,12 @@ export async function captureSiteCheckoutStarted(input: {
     currency: input.currency,
     region: input.region,
     ...parseAttribution(input.attribution),
+    ...checkoutJoin({
+      [ANALYTICS_DISTINCT_ID_KEY]: input.analyticsDistinctId,
+      [ANALYTICS_SESSION_ID_KEY]: input.analyticsSessionId,
+      [CHECKOUT_REF_KEY]: input.checkoutRef,
+    }),
   };
-  const session = browser ? analyticsSessionId(input.analyticsSessionId) : null;
-  if (session) properties.$session_id = session;
   if (typeof input.amount === 'number' && Number.isFinite(input.amount) && input.amount >= 0) {
     properties.amount = input.amount;
     properties.value = input.amount;

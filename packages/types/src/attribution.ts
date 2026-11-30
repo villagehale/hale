@@ -129,6 +129,45 @@ export function analyticsDistinctId(value: unknown): string | null {
 }
 
 /**
+ * Stripe session metadata key for the PostHog session id of the same tap. Written beside the
+ * distinct id, never without it.
+ */
+export const ANALYTICS_SESSION_ID_KEY = 'ph_session_id';
+
+const ANALYTICS_SESSION_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+/** A PostHog session id, or null. It is a UUID, so nothing a visitor typed passes. */
+export function analyticsSessionId(value: unknown): string | null {
+  return typeof value === 'string' && ANALYTICS_SESSION_ID.test(value) ? value : null;
+}
+
+/**
+ * Stripe session metadata key, and event property, for the site server's own name for one
+ * checkout. Written beside the distinct id, never without it.
+ */
+export const CHECKOUT_REF_KEY = 'checkout_ref';
+
+const CHECKOUT_REF = /^[0-9a-f]{32}$/;
+
+export function checkoutRef(value: unknown): string | null {
+  return typeof value === 'string' && CHECKOUT_REF.test(value) ? value : null;
+}
+
+/**
+ * What joins a checkout's events to the visit that opened it, as event properties. Empty
+ * for a visitor who did not allow measurement: such a checkout carries no distinct id.
+ */
+export function checkoutJoin(metadata: Record<string, unknown> | null): Record<string, string> {
+  if (!analyticsDistinctId(metadata?.[ANALYTICS_DISTINCT_ID_KEY])) return {};
+  const session = analyticsSessionId(metadata?.[ANALYTICS_SESSION_ID_KEY]);
+  const ref = checkoutRef(metadata?.[CHECKOUT_REF_KEY]);
+  return {
+    ...(session ? { $session_id: session } : {}),
+    ...(ref ? { [CHECKOUT_REF_KEY]: ref } : {}),
+  };
+}
+
+/**
  * Person key for a Checkout Session that has no family yet. Null when the id
  * is not a session id. The key is `cs:` plus the SHA-256 of the session id.
  * The raw id opens the success-page code send, so it does not go to PostHog.
