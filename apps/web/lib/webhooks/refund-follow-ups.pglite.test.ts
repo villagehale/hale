@@ -3,6 +3,7 @@ import { schema } from '@hale/db';
 import type { PlanTier } from '@hale/types';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { verifyPricingCheckoutCode } from '~/lib/billing/pricing-checkout';
 import { type FakeStripe, createFakeStripe, stripeError } from '~/lib/testing/fake-stripe';
 import { type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
 import { billingRevokeUnresolvedSentence } from '~/lib/trail/verbs';
@@ -21,6 +22,7 @@ const FLAGS_ON = {
   STRIPE_BILLING_REVOKE_ENABLED: 'true',
   STRIPE_REFUND_ENDS_SUBSCRIPTION_ENABLED: 'true',
 };
+const REVOKE_ONLY = { ...FLAGS_OFF, STRIPE_BILLING_REVOKE_ENABLED: 'true' };
 const TIERS = { price_plus: 'plus', price_max: 'family' } as const;
 const WEBHOOK_SECRET = 'whsec_fixture';
 const NOW = new Date('2026-11-20T12:00:00.000Z');
@@ -123,6 +125,7 @@ function buy(fake: FakeStripe, suffix: string, familyId: string | null): void {
     periodEnd: BOUGHT + 365 * DAY,
     amount: PRICE,
   });
+  Object.assign(fake.charges.get(`ch_${suffix}`) ?? {}, { invoice: null });
 }
 
 /** Part of the charge back, as Stripe records it: the charge is not marked refunded. */
@@ -376,9 +379,23 @@ describe('a refund Stripe later reports failed', () => {
     expect(h.unresolved).toHaveLength(1);
   });
 
-  it('the family history line names neither a refund nor a failure', () => {
-    const sentence = billingRevokeUnresolvedSentence({ reason: 'refund_failed' });
-    expect(sentence).toBe('a payment needs a second look, so the plan was left as it is');
+  it('the family history line names neither a refund nor a failure, and never says the plan stayed when the refund moved it', async () => {
+    const h = harness();
+    const suffix = `rline${serial}`;
+    const familyId = await family('plus', suffix);
+    buy(h.fake, suffix, familyId);
+    await h.apply(fullRefundEvent(h.fake, `ch_${suffix}`));
+    await h.apply(refundFailedEvent(h.fake, `ch_${suffix}`));
+    expect(await planTier(familyId)).toBe('free');
+
+    const [row] = await afters(familyId, 'billing_revoke_unresolved');
+    const sentence = billingRevokeUnresolvedSentence(row);
+    expect(sentence).toBe('a payment needs a second look');
+    expect(sentence).not.toMatch(/refund|fail|plan/);
+    // Positive controls: a dispute does leave the plan, and an unmatched refund is neither.
+    expect(billingRevokeUnresolvedSentence({ reason: 'dispute_needs_review' })).toBe(
+      'a payment needs a second look, so the plan was left as it is',
+    );
     expect(billingRevokeUnresolvedSentence({ reason: 'subscription_unresolved' })).toBeNull();
   });
 
@@ -401,6 +418,20 @@ describe('a refund Stripe later reports failed', () => {
     expect(await afters(familyId, 'billing_revoke_unresolved')).toEqual([]);
   });
 
+  it('with only STRIPE_BILLING_REVOKE_ENABLED on, refund.failed is a no_tier that claims and reads nothing, exactly as main', async () => {
+    const h = harness(REVOKE_ONLY);
+    const suffix = `rfailrev${serial}`;
+    const familyId = await family('free', suffix);
+    buy(h.fake, suffix, familyId);
+    h.fake.refund(`ch_${suffix}`);
+    const failed = refundFailedEvent(h.fake, `ch_${suffix}`);
+
+    expect(await h.apply(failed)).toEqual({ status: 'no_tier' });
+    expect(await isClaimed(failed.id)).toBe(false);
+    expect(h.fake.calls).toEqual([]);
+    expect(await afters(familyId, 'billing_revoke_unresolved')).toEqual([]);
+  });
+
   it('flags off: refund.failed is a no_tier, exactly as main', async () => {
     const h = harness(FLAGS_OFF);
     const suffix = `rfailoff${serial}`;
@@ -411,5 +442,248 @@ describe('a refund Stripe later reports failed', () => {
       status: 'no_tier',
     });
     expect(h.fake.calls).toEqual([]);
+  });
+});
+
+/**
+ * A paid /pricing checkout. Its subscription carries no familyId until a verified code
+ * binds it, and the bind's writes to the family row and to Stripe are both best-effort.
+ */
+describe('a refund of a direct /pricing checkout', () => {
+  async function checkout(id: string, boundFamilyId: string | null = null): Promise<void> {
+    await db.database.insert(schema.pricingCheckoutPayments).values({
+      stripeSessionId: `cs_test_${id}`,
+      tier: 'plus',
+      stripeCustomerId: `cus_${id}`,
+      stripeSubscriptionId: `sub_${id}`,
+      ...(boundFamilyId ? { boundFamilyId, boundAt: new Date(BOUGHT * 1000) } : {}),
+    });
+  }
+
+  async function purchase(id: string) {
+    const [row] = await db.database
+      .select()
+      .from(schema.pricingCheckoutPayments)
+      .where(eq(schema.pricingCheckoutPayments.stripeSessionId, `cs_test_${id}`));
+    return row;
+  }
+
+  it('bound, and stored nowhere but its own row: a full refund ends the subscription and the plan, once', async () => {
+    const h = harness();
+    const id = `dbound${serial}`;
+    const { familyId } = await seedFamily(db.database, 'Direct checkout family');
+    await db.database
+      .update(schema.families)
+      .set({ planTier: 'plus' })
+      .where(eq(schema.families.id, familyId));
+    buy(h.fake, id, null);
+    await checkout(id, familyId);
+    const event = fullRefundEvent(h.fake, `ch_${id}`);
+    expect(event.data.object).toMatchObject({ invoice: null, payment_intent: `pi_${id}` });
+
+    expect(await h.apply(event)).toEqual({ status: 'applied', tier: 'free' });
+    expect(h.fake.deletes()).toEqual([`sub_${id}`]);
+    expect(await planTier(familyId)).toBe('free');
+    expect(await isClaimed(event.id)).toBe(true);
+
+    expect(await h.apply(event)).toEqual({ status: 'duplicate' });
+    expect(h.fake.deletes()).toEqual([`sub_${id}`]);
+    expect(await afters(familyId, 'family_plan_updated')).toHaveLength(1);
+    expect(h.unresolved).toEqual([]);
+  });
+
+  it('a bound checkout still paid for keeps the plan when an older purchase is refunded', async () => {
+    const h = harness();
+    const old = `dold${serial}`;
+    const current = `dcur${serial}`;
+    const familyId = await family('plus', old);
+    buy(h.fake, old, familyId);
+    buy(h.fake, current, null);
+    await checkout(current, familyId);
+
+    expect(await h.apply(fullRefundEvent(h.fake, `ch_${old}`))).toEqual({
+      status: 'kept',
+      reason: 'plan_unchanged',
+    });
+    expect(h.fake.deletes()).toEqual([`sub_${old}`]);
+    expect(await planTier(familyId)).toBe('plus');
+  });
+
+  it('unbound: a full refund ends the subscription and the purchase can no longer be bound', async () => {
+    const h = harness();
+    const id = `dopen${serial}`;
+    buy(h.fake, id, null);
+    await checkout(id);
+    const event = fullRefundEvent(h.fake, `ch_${id}`);
+
+    expect(await h.apply(event)).toEqual({ status: 'unbound_ended' });
+    expect(h.fake.deletes()).toEqual([`sub_${id}`]);
+    expect((await purchase(id))?.endedAt).toEqual(NOW);
+    expect(await isClaimed(event.id)).toBe(true);
+    expect(h.unresolved).toEqual([]);
+
+    const bind = await verifyPricingCheckoutCode(db.database, {
+      sessionId: `cs_test_${id}`,
+      code: '000000',
+      now: NOW,
+    });
+    expect(bind).toEqual({ status: 'payment_ended' });
+
+    expect(await h.apply(event)).toEqual({ status: 'duplicate' });
+    expect(h.fake.deletes()).toEqual([`sub_${id}`]);
+  });
+
+  it('positive control: the same purchase unrefunded is still waiting for its code', async () => {
+    const id = `dctl${serial}`;
+    await checkout(id);
+    expect(
+      await verifyPricingCheckoutCode(db.database, {
+        sessionId: `cs_test_${id}`,
+        code: '000000',
+        now: NOW,
+      }),
+    ).toEqual({ status: 'no_pending' });
+  });
+
+  it('unbound: a part refund keeps the subscription, and the purchase can still be bound', async () => {
+    const h = harness();
+    const id = `dpart${serial}`;
+    buy(h.fake, id, null);
+    await checkout(id);
+    const event = partialRefundEvent(h.fake, `ch_${id}`, 1000);
+
+    expect(await h.apply(event)).toEqual({ status: 'kept', reason: 'partial_refund' });
+    expect(h.fake.deletes()).toEqual([]);
+    expect((await purchase(id))?.endedAt).toBeNull();
+    expect(await isClaimed(event.id)).toBe(true);
+    expect(h.unresolved).toEqual([]);
+  });
+
+  it('unbound: a refund still pending ends nothing and is retried, and ends it once it succeeds', async () => {
+    const h = harness();
+    const id = `dpend${serial}`;
+    buy(h.fake, id, null);
+    await checkout(id);
+    const event = fullRefundEvent(h.fake, `ch_${id}`);
+    const refund = h.fake.refunds[0];
+    if (!refund) throw new Error('fixture');
+    refund.status = 'pending';
+    refund.pending_reason = 'processing';
+
+    expect(await h.apply(event)).toMatchObject({ status: 'retry', reason: 'refund_pending' });
+    expect(h.fake.deletes()).toEqual([]);
+    expect((await purchase(id))?.endedAt).toBeNull();
+    expect(await isClaimed(event.id)).toBe(false);
+
+    refund.status = 'succeeded';
+    expect(await h.apply(event)).toEqual({ status: 'unbound_ended' });
+    expect(h.fake.deletes()).toEqual([`sub_${id}`]);
+  });
+
+  it('unbound: a cancel Stripe refuses is retried unclaimed and paged', async () => {
+    const h = harness();
+    const id = `dref${serial}`;
+    buy(h.fake, id, null);
+    await checkout(id);
+    h.fake.intercept(
+      (call) => call.method === 'DELETE',
+      () => stripeError(403),
+      1,
+    );
+    const event = fullRefundEvent(h.fake, `ch_${id}`);
+
+    expect(await h.apply(event)).toMatchObject({ status: 'retry', reason: 'stripe_cancel_failed' });
+    expect(await isClaimed(event.id)).toBe(false);
+    expect((await purchase(id))?.endedAt).toBeNull();
+    expect(h.pages).toHaveLength(1);
+
+    expect(await h.apply(event)).toEqual({ status: 'unbound_ended' });
+    expect(h.fake.subscriptions.get(`sub_${id}`)?.status).toBe('canceled');
+  });
+
+  it('bound while its refund is being read: the family it was bound to is settled, not left on the plan', async () => {
+    const h = harness();
+    const id = `drace${serial}`;
+    const { familyId } = await seedFamily(db.database, 'Direct checkout family');
+    buy(h.fake, id, null);
+    await checkout(id);
+    h.fake.duringDelete(async () => {
+      await db.database
+        .update(schema.pricingCheckoutPayments)
+        .set({ boundFamilyId: familyId, boundAt: NOW })
+        .where(eq(schema.pricingCheckoutPayments.stripeSessionId, `cs_test_${id}`));
+      await db.database
+        .update(schema.families)
+        .set({ planTier: 'plus' })
+        .where(eq(schema.families.id, familyId));
+    });
+
+    expect(await h.apply(fullRefundEvent(h.fake, `ch_${id}`))).toEqual({
+      status: 'applied',
+      tier: 'free',
+    });
+    expect(await planTier(familyId)).toBe('free');
+    expect(h.fake.deletes()).toEqual([`sub_${id}`]);
+  });
+
+  it('unbound: a refund that then fails is paged as a failed refund, and the purchase stays ended', async () => {
+    const h = harness();
+    const id = `dfail${serial}`;
+    buy(h.fake, id, null);
+    await checkout(id);
+    await h.apply(fullRefundEvent(h.fake, `ch_${id}`));
+    const failed = refundFailedEvent(h.fake, `ch_${id}`);
+
+    expect(await h.apply(failed)).toEqual({
+      status: 'unresolved',
+      reason: 'refund_failed',
+      opsAlert: 'sent',
+    });
+    expect(h.unresolved).toEqual([{ eventId: failed.id, reason: 'refund_failed' }]);
+    expect(await isClaimed(failed.id)).toBe(true);
+    expect((await purchase(id))?.endedAt).toEqual(NOW);
+    expect(await h.apply(failed)).toEqual({ status: 'duplicate' });
+    expect(h.unresolved).toHaveLength(1);
+  });
+
+  it('a full refund nothing ties to a purchase still pages no_family and cancels nothing', async () => {
+    const h = harness();
+    const id = `dnone${serial}`;
+    buy(h.fake, id, null);
+
+    expect(await h.apply(fullRefundEvent(h.fake, `ch_${id}`))).toMatchObject({
+      status: 'unresolved',
+      reason: 'no_family',
+    });
+    expect(h.fake.deletes()).toEqual([]);
+  });
+
+  it('flags off: an unbound refund is a no_tier that reads and ends nothing, exactly as main', async () => {
+    const h = harness(FLAGS_OFF);
+    const id = `doff${serial}`;
+    buy(h.fake, id, null);
+    await checkout(id);
+
+    expect(await h.apply(fullRefundEvent(h.fake, `ch_${id}`))).toEqual({ status: 'no_tier' });
+    expect(h.fake.calls).toEqual([]);
+    expect((await purchase(id))?.endedAt).toBeNull();
+  });
+
+  it('with only STRIPE_BILLING_REVOKE_ENABLED on, an unbound refund pages no_family and ends nothing, exactly as main', async () => {
+    const h = harness(REVOKE_ONLY);
+    const id = `drev${serial}`;
+    buy(h.fake, id, null);
+    await checkout(id);
+    const event = fullRefundEvent(h.fake, `ch_${id}`);
+    vi.stubGlobal('fetch', h.fake.fetch);
+
+    expect(await h.apply(event)).toEqual({
+      status: 'unresolved',
+      reason: 'no_family',
+      opsAlert: 'sent',
+    });
+    expect(h.fake.deletes()).toEqual([]);
+    expect((await purchase(id))?.endedAt).toBeNull();
+    expect(await isClaimed(event.id)).toBe(true);
   });
 });

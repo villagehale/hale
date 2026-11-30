@@ -3,8 +3,13 @@ import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type ErasureBillingDeps, endBillingForFamilyErasure } from '~/lib/billing/erasure-billing';
 import { GOOGLE_REVOKE_PENDING_RETENTION_MS } from '~/lib/integrations/google-disconnect';
+import {
+  ERASURE_BILLING_PAGE_ROUTE,
+  pageErasureBillingNotEnded,
+  pageFailureAlerts,
+} from '~/lib/monitoring/failure-page';
 import { type FakeStripe, createFakeStripe, stripeError } from '~/lib/testing/fake-stripe';
-import { type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
+import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
 import { runDeletionSweep } from './delete';
 
 /**
@@ -86,6 +91,7 @@ async function familyStands(familyId: string): Promise<boolean> {
 function billingDeps(fake: FakeStripe, pages: string[], env = FLAGS_ON): ErasureBillingDeps {
   return {
     env,
+    now: NOW,
     stripeFetch: fake.fetch,
     pageDeps: {
       post: async (text) => {
@@ -96,6 +102,26 @@ function billingDeps(fake: FakeStripe, pages: string[], env = FLAGS_ON): Erasure
     },
   };
 }
+
+const record = (pages: string[]) => async (text: string) => {
+  pages.push(text);
+  return 'sent' as const;
+};
+
+async function owedPages(): Promise<string[]> {
+  const rows = await db.database
+    .select({ identifier: schema.rateLimits.identifier })
+    .from(schema.rateLimits)
+    .where(eq(schema.rateLimits.route, ERASURE_BILLING_PAGE_ROUTE));
+  return rows.map((row) => row.identifier);
+}
+
+const summaryOf = (cancelled: number, notEnded: number) => ({
+  cancelled,
+  notEnded,
+  erasedNotEnded: 0,
+  page: 'nothing_to_page',
+});
 
 const noPager = async () => ({ posted: 0, deduped: 0, failed: 0 });
 
@@ -121,7 +147,7 @@ describe('erasing a family Stripe still bills', () => {
     expect(fake.subscriptions.get(`sub_${suffix}`)?.status).toBe('canceled');
     expect(await familyStands(familyId)).toBe(false);
     expect(summary.erased).toBe(1);
-    expect(summary.erasureBilling).toEqual({ cancelled: 1, notEnded: 0, erasedNotEnded: 0 });
+    expect(summary.erasureBilling).toEqual(summaryOf(1, 0));
   });
 
   it('a subscription on the same customer that names another family is left alone', async () => {
@@ -143,7 +169,7 @@ describe('erasing a family Stripe still bills', () => {
     expect(fake.deletes()).toEqual([`sub_${suffix}`]);
     expect(fake.subscriptions.get(`sub_other_${suffix}`)?.status).toBe('active');
     expect(await familyStands(familyId)).toBe(false);
-    expect(summary.erasureBilling).toEqual({ cancelled: 1, notEnded: 0, erasedNotEnded: 0 });
+    expect(summary.erasureBilling).toEqual(summaryOf(1, 0));
     expect(pages).toEqual([]);
   });
 
@@ -172,7 +198,7 @@ describe('erasing a family Stripe still bills', () => {
     expect(await familyStands(familyId)).toBe(true);
     expect(fake.subscriptions.get(`sub_${suffix}`)?.status).toBe('active');
     expect(first.erased).toBe(0);
-    expect(first.erasureBilling).toEqual({ cancelled: 0, notEnded: 1, erasedNotEnded: 0 });
+    expect(first.erasureBilling).toEqual(summaryOf(0, 1));
     expect(pages).toHaveLength(1);
     expect(pages[0]).toContain('erasure_billing_not_ended');
     expect(pages[0]).toContain('stripe_refused');
@@ -181,7 +207,7 @@ describe('erasing a family Stripe still bills', () => {
 
     expect(fake.subscriptions.get(`sub_${suffix}`)?.status).toBe('canceled');
     expect(await familyStands(familyId)).toBe(false);
-    expect(second.erasureBilling).toEqual({ cancelled: 1, notEnded: 0, erasedNotEnded: 0 });
+    expect(second.erasureBilling).toEqual(summaryOf(1, 0));
   });
 
   it('past the erasure wait, a cancel Stripe still refuses no longer holds the erasure, and #ops is paged with the family', async () => {
@@ -205,15 +231,111 @@ describe('erasing a family Stripe still bills', () => {
       async () => {},
       noPager,
       (id) => endBillingForFamilyErasure(db.database, id, billingDeps(fake, pages)),
+      () => pageErasureBillingNotEnded(db.database, { now: NOW, post: record(pages) }),
     );
 
     expect(await familyStands(familyId)).toBe(false);
     expect(summary.erased).toBe(1);
     expect(fake.subscriptions.get(`sub_${suffix}`)?.status).toBe('active');
-    expect(summary.erasureBilling).toEqual({ cancelled: 0, notEnded: 0, erasedNotEnded: 1 });
+    expect(summary.erasureBilling).toEqual({
+      cancelled: 0,
+      notEnded: 0,
+      erasedNotEnded: 1,
+      page: { posted: 1, deduped: 0, failed: 0 },
+    });
     expect(pages).toEqual([
-      `Hale: ops page. site erasure_billing_erased_not_ended. reason stripe_refused. ref ${familyId}.`,
+      `Hale: a family was erased while Stripe may still bill it. Cancel its subscriptions by hand. reason stripe_refused. metadata.familyId ${familyId}. on file sub_${suffix}.`,
     ]);
+    // The erased family's id does not outlive the page.
+    expect(await owedPages()).toEqual([]);
+  });
+
+  it('past the wait, a page Slack refused stays owed after the family is gone, and the cron posts it once', async () => {
+    const fake = createFakeStripe();
+    const pages: string[] = [];
+    const familyId = await dueFamily(
+      `lost${serial}`,
+      new Date(NOW.getTime() - GOOGLE_REVOKE_PENDING_RETENTION_MS - 60_000),
+    );
+
+    const summary = await runDeletionSweep(
+      db.database,
+      NOW,
+      async () => {},
+      noPager,
+      (id) =>
+        endBillingForFamilyErasure(db.database, id, {
+          ...billingDeps(fake, pages),
+          env: { ...FLAGS_ON, STRIPE_SECRET_KEY: '' },
+        }),
+      () => pageErasureBillingNotEnded(db.database, { now: NOW, post: async () => 'failed' }),
+    );
+
+    expect(await familyStands(familyId)).toBe(false);
+    expect(summary.erasureBilling.page).toEqual({ posted: 0, deduped: 0, failed: 1 });
+    expect(await owedPages()).toEqual([`${familyId}:no_key:sub_lost${serial}`]);
+
+    const cron = await pageFailureAlerts(db.database, { now: NOW, post: record(pages) });
+    expect(cron.erasureBilling).toEqual({ posted: 1, deduped: 0, failed: 0 });
+    expect(pages).toHaveLength(1);
+    expect(pages[0]).toContain(familyId);
+
+    const again = await pageFailureAlerts(db.database, { now: NOW, post: record(pages) });
+    expect(again.erasureBilling).toBeUndefined();
+    expect(pages).toHaveLength(1);
+  });
+
+  it('past the wait, a purge that throws leaves the family standing and owes no page', async () => {
+    const familyId = await dueFamily(
+      `purge${serial}`,
+      new Date(NOW.getTime() - GOOGLE_REVOKE_PENDING_RETENTION_MS - 60_000),
+    );
+    const childId = await seedChild(db.database, familyId, 'Robin', 30, undefined, NOW);
+    await db.database
+      .update(schema.children)
+      .set({ avatarPath: `avatars/${familyId}/${childId}` })
+      .where(eq(schema.children.id, childId));
+
+    await expect(
+      runDeletionSweep(
+        db.database,
+        NOW,
+        async () => {
+          throw new Error('storage down');
+        },
+        noPager,
+        async () => ({ status: 'past_wait', reason: 'no_key', subscriptionIds: [] }),
+      ),
+    ).rejects.toThrow('storage down');
+
+    expect(await familyStands(familyId)).toBe(true);
+    expect(await owedPages()).toEqual([]);
+  });
+
+  it('one cancel Stripe refuses does not leave the family’s other subscription billing', async () => {
+    const fake = createFakeStripe();
+    const pages: string[] = [];
+    const suffix = `two${serial}`;
+    const familyId = await dueFamily(suffix);
+    live(fake, `sub_${suffix}`, `cus_${suffix}`, familyId);
+    live(fake, `sub_${suffix}b`, `cus_${suffix}`, familyId);
+    fake.intercept(
+      (call) => call.method === 'DELETE' && call.path === `/v1/subscriptions/sub_${suffix}`,
+      () => stripeError(403),
+    );
+
+    const summary = await runDeletionSweep(
+      db.database,
+      NOW,
+      async () => {},
+      noPager,
+      (id) => endBillingForFamilyErasure(db.database, id, billingDeps(fake, pages)),
+    );
+
+    expect(fake.subscriptions.get(`sub_${suffix}`)?.status).toBe('active');
+    expect(fake.subscriptions.get(`sub_${suffix}b`)?.status).toBe('canceled');
+    expect(await familyStands(familyId)).toBe(true);
+    expect(summary.erasureBilling).toEqual(summaryOf(0, 1));
   });
 
   it('a family whose row holds no Stripe id is still found by its metadata and cancelled', async () => {
@@ -233,7 +355,7 @@ describe('erasing a family Stripe still bills', () => {
     expect(fake.deletes()).toEqual([`sub_meta${serial}`]);
     expect(fake.subscriptions.get(`sub_meta${serial}`)?.status).toBe('canceled');
     expect(await familyStands(familyId)).toBe(false);
-    expect(summary.erasureBilling).toEqual({ cancelled: 1, notEnded: 0, erasedNotEnded: 0 });
+    expect(summary.erasureBilling).toEqual(summaryOf(1, 0));
     expect(pages).toEqual([]);
   });
 
@@ -264,7 +386,7 @@ describe('erasing a family Stripe still bills', () => {
     expect(fake.deletes()).toEqual([subscriptionId]);
     expect(fake.subscriptions.get(subscriptionId)?.status).toBe('canceled');
     expect(await familyStands(familyId)).toBe(false);
-    expect(summary.erasureBilling).toEqual({ cancelled: 1, notEnded: 0, erasedNotEnded: 0 });
+    expect(summary.erasureBilling).toEqual(summaryOf(1, 0));
     expect(pages).toEqual([]);
   });
 
@@ -314,8 +436,102 @@ describe('erasing a family Stripe still bills', () => {
     expect(fake.calls.map((call) => `${call.method} ${call.path}`)).toEqual([
       'GET /v1/subscriptions/search',
     ]);
-    expect(summary.erasureBilling).toEqual({ cancelled: 0, notEnded: 0, erasedNotEnded: 0 });
+    expect(summary.erasureBilling).toEqual(summaryOf(0, 0));
     expect(pages).toEqual([]);
+  });
+
+  const PHONE_HASH = 'a1'.repeat(32);
+
+  async function directCheckout(
+    id: string,
+    over: { boundFamilyId?: string; phoneHash?: string; customerId?: string },
+  ): Promise<void> {
+    await db.database.insert(schema.pricingCheckoutPayments).values({
+      stripeSessionId: `cs_test_${id}`,
+      tier: 'plus',
+      stripeCustomerId: over.customerId ?? `cus_${id}`,
+      stripeSubscriptionId: `sub_${id}`,
+      phoneE164Hash: over.phoneHash ?? null,
+      ...(over.boundFamilyId ? { boundFamilyId: over.boundFamilyId, boundAt: PAST } : {}),
+    });
+  }
+
+  async function checkouts(): Promise<string[]> {
+    const rows = await db.database
+      .select({ id: schema.pricingCheckoutPayments.stripeSessionId })
+      .from(schema.pricingCheckoutPayments);
+    return rows.map((row) => row.id).sort();
+  }
+
+  async function verifiedNumber(familyId: string): Promise<void> {
+    const [member] = await db.database
+      .select({ userId: schema.familyMembers.userId })
+      .from(schema.familyMembers)
+      .where(eq(schema.familyMembers.familyId, familyId));
+    if (!member) throw new Error('fixture');
+    await db.database.insert(schema.parentChannels).values({
+      familyId,
+      userId: member.userId,
+      phoneE164Encrypted: 'fixture',
+      phoneE164Hash: PHONE_HASH,
+      verifiedAt: PAST,
+    });
+  }
+
+  it('a direct checkout bound to the family is ended before its row and the family go, though neither names it in Stripe', async () => {
+    const fake = createFakeStripe();
+    const pages: string[] = [];
+    const familyId = await dueFamily(null);
+    const id = `bound${serial}`;
+    // The bind's two best-effort writes both failed: no stored id, no metadata.
+    live(fake, `sub_${id}`, `cus_${id}`, null);
+    await directCheckout(id, { boundFamilyId: familyId });
+    let atCancel: { family: boolean; checkouts: string[] } | null = null;
+    fake.duringDelete(async () => {
+      atCancel = { family: await familyStands(familyId), checkouts: await checkouts() };
+    });
+
+    const summary = await runDeletionSweep(
+      db.database,
+      NOW,
+      async () => {},
+      noPager,
+      (due) => endBillingForFamilyErasure(db.database, due, billingDeps(fake, pages)),
+    );
+
+    expect(atCancel).toEqual({ family: true, checkouts: [`cs_test_${id}`] });
+    expect(fake.deletes()).toEqual([`sub_${id}`]);
+    expect(await familyStands(familyId)).toBe(false);
+    expect(await checkouts()).toEqual([]);
+    expect(summary.erasureBilling).toEqual(summaryOf(1, 0));
+  });
+
+  it('an unbound direct checkout paid from the family’s number is ended too, and one bound to another family is not', async () => {
+    const fake = createFakeStripe();
+    const pages: string[] = [];
+    const familyId = await dueFamily(null);
+    await verifiedNumber(familyId);
+    const { familyId: otherFamily } = await seedFamily(db.database, 'Other family');
+    live(fake, `sub_open${serial}`, `cus_open${serial}`, null);
+    live(fake, `sub_theirs${serial}`, `cus_theirs${serial}`, null);
+    live(fake, `sub_stranger${serial}`, `cus_stranger${serial}`, null);
+    await directCheckout(`open${serial}`, { phoneHash: PHONE_HASH });
+    await directCheckout(`theirs${serial}`, { phoneHash: PHONE_HASH, boundFamilyId: otherFamily });
+    await directCheckout(`stranger${serial}`, { phoneHash: 'b2'.repeat(32) });
+
+    const summary = await runDeletionSweep(
+      db.database,
+      NOW,
+      async () => {},
+      noPager,
+      (due) => endBillingForFamilyErasure(db.database, due, billingDeps(fake, pages)),
+    );
+
+    expect(fake.deletes()).toEqual([`sub_open${serial}`]);
+    expect(fake.subscriptions.get(`sub_theirs${serial}`)?.status).toBe('active');
+    expect(fake.subscriptions.get(`sub_stranger${serial}`)?.status).toBe('active');
+    expect(await familyStands(familyId)).toBe(false);
+    expect(summary.erasureBilling).toEqual(summaryOf(1, 0));
   });
 
   for (const off of ['STRIPE_REFUND_ENDS_SUBSCRIPTION_ENABLED', 'STRIPE_BILLING_REVOKE_ENABLED']) {

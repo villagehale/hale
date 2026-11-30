@@ -376,11 +376,6 @@ export const OPS_PAGE_VOCABULARY = {
   erasure_billing_not_ended: {
     reason: ['no_key', 'stripe_refused', 'stripe_unavailable', 'truncated'],
   },
-  /** A family erased past its erasure wait that Stripe may still bill. `ref` is its id, the
-   * metadata.familyId its subscriptions carry, so ops can find and cancel them. */
-  erasure_billing_erased_not_ended: {
-    reason: ['no_key', 'stripe_refused', 'stripe_unavailable', 'truncated'],
-  },
   retention_step_failed: {
     step: [
       'deletion_sweep',
@@ -421,7 +416,6 @@ const OPS_PAGE_PER_REF = [
   'registration_receipt_unrecorded',
   'registration_stop_unverified',
   'billing_notice_unsent',
-  'erasure_billing_erased_not_ended',
 ] as const;
 type OpsPagePerRefSite = (typeof OPS_PAGE_PER_REF)[number];
 
@@ -471,6 +465,14 @@ export class CrisisInboundIdMissing extends Error {
  * failed>`, counts only; count 0 is owed, 1 is paged.
  */
 export const ERASURE_GOOGLE_PAGE_ROUTE = 'ops:erasure-google-unconfirmed';
+/**
+ * A family erased past its erasure wait that Stripe may still bill. The claim row IS the
+ * record: the family is gone. Identifier `<family uuid>:<reason>:<subscription ids>`: the
+ * metadata.familyId its subscriptions carry and the ids on file, because a direct checkout's
+ * may carry none, so a person can find and cancel them. Count 0 is owed; a paged row
+ * is deleted, so the erased family's id does not outlive the page.
+ */
+export const ERASURE_BILLING_PAGE_ROUTE = 'ops:erasure-billing-not-ended';
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 
@@ -522,6 +524,8 @@ export interface FailurePageResult {
   crisisUnanswered: FailurePageCounts;
   optOutHolds: FailurePageCounts;
   erasureGoogle: FailurePageCounts;
+  /** Present only when a family erased while Stripe may still bill it was owed a page. */
+  erasureBilling?: FailurePageCounts;
 }
 
 export interface FailurePageDeps {
@@ -670,6 +674,23 @@ export function composeErasureGoogleAlert(input: {
     'Hale: families erased with Google unconfirmed.',
     `revoke unanswered ${pageCount(input.unconfirmed)}.`,
     `end failed ${pageCount(input.endFailed)}.`,
+  ].join(' ');
+}
+
+const SUBSCRIPTION_ID_RE = /^sub_[A-Za-z0-9_]+$/;
+
+/** Ids and a reason only: what a person finds the subscriptions in Stripe by. */
+export function composeErasureBillingAlert(input: {
+  familyId: string;
+  reason: string;
+  subscriptionIds: readonly string[];
+}): string {
+  const ids = input.subscriptionIds.filter((id) => SUBSCRIPTION_ID_RE.test(id));
+  return [
+    'Hale: a family was erased while Stripe may still bill it. Cancel its subscriptions by hand.',
+    `reason ${failureCategory(input.reason)}.`,
+    `metadata.familyId ${uuidOr(input.familyId, 'redacted')}.`,
+    ...(ids.length > 0 ? [`on file ${ids.join(' ')}.`] : []),
   ].join(' ');
 }
 
@@ -940,13 +961,13 @@ async function releaseStaleClaims(database: Database, now: Date): Promise<void> 
         lt(schema.rateLimits.count, staleBefore),
       ),
     );
-  // And an erasure's unconfirmed Google.
+  // And an erasure's unconfirmed Google, or its unended billing.
   await database
     .update(schema.rateLimits)
     .set({ count: UNALERTED_COUNT })
     .where(
       and(
-        eq(schema.rateLimits.route, ERASURE_GOOGLE_PAGE_ROUTE),
+        inArray(schema.rateLimits.route, [ERASURE_GOOGLE_PAGE_ROUTE, ERASURE_BILLING_PAGE_ROUTE]),
         eq(schema.rateLimits.windowStart, CLAIM_EPOCH),
         gt(schema.rateLimits.count, ALERTED_COUNT),
         lt(schema.rateLimits.count, staleBefore),
@@ -1072,16 +1093,18 @@ async function finishClaim(
     eq(schema.rateLimits.windowStart, windowStart),
     eq(schema.rateLimits.count, stamp),
   );
-  if (posted) {
+  if (posted && route !== ERASURE_BILLING_PAGE_ROUTE) {
     await database.update(schema.rateLimits).set({ count: ALERTED_COUNT }).where(claim);
     return;
   }
   // First hellos, dead letters, crises and erasures keep the row: count 0 means "still owed".
   if (
-    route === FIRST_HELLO_PAGE_ROUTE ||
-    route === DEAD_LETTER_PAGE_ROUTE ||
-    route === CRISIS_UNANSWERED_PAGE_ROUTE ||
-    route === ERASURE_GOOGLE_PAGE_ROUTE
+    !posted &&
+    (route === FIRST_HELLO_PAGE_ROUTE ||
+      route === DEAD_LETTER_PAGE_ROUTE ||
+      route === CRISIS_UNANSWERED_PAGE_ROUTE ||
+      route === ERASURE_GOOGLE_PAGE_ROUTE ||
+      route === ERASURE_BILLING_PAGE_ROUTE)
   ) {
     await database.update(schema.rateLimits).set({ count: UNALERTED_COUNT }).where(claim);
     return;
@@ -1596,6 +1619,38 @@ async function pageErasureGoogle(
   }
 }
 
+/** Every family owed a page because it was erased while Stripe may still bill it. */
+async function pageErasureBilling(
+  database: Database,
+  post: (text: string) => Promise<OpsPageOutcome>,
+  now: Date,
+  counts: FailurePageCounts,
+): Promise<void> {
+  const rows = await database
+    .select({ identifier: schema.rateLimits.identifier })
+    .from(schema.rateLimits)
+    .where(
+      and(
+        eq(schema.rateLimits.route, ERASURE_BILLING_PAGE_ROUTE),
+        eq(schema.rateLimits.windowStart, CLAIM_EPOCH),
+        eq(schema.rateLimits.count, UNALERTED_COUNT),
+      ),
+    )
+    .limit(MAX_PER_RUN);
+  const stamp = claimStamp(now);
+  for (const row of rows) {
+    if (
+      !(await claimOwed(database, ERASURE_BILLING_PAGE_ROUTE, row.identifier, stamp, CLAIM_EPOCH))
+    ) {
+      counts.deduped += 1;
+      continue;
+    }
+    const [familyId = '', reason = '', ids = ''] = row.identifier.split(':');
+    const text = composeErasureBillingAlert({ familyId, reason, subscriptionIds: ids.split(',') });
+    await deliver(database, ERASURE_BILLING_PAGE_ROUTE, row.identifier, text, stamp, post, counts);
+  }
+}
+
 /**
  * VIL-553 · what stands in the two hold tables, by count. A hold row carries no family,
  * so canary traffic cannot be told apart here and nothing is excluded.
@@ -1742,6 +1797,15 @@ export async function pageFailureAlerts(
       err: err instanceof Error ? err.name : 'unknown',
     });
   }
+  try {
+    const counts = emptyCounts();
+    await pageErasureBilling(database, post, now, counts);
+    if (counts.posted + counts.deduped + counts.failed > 0) result.erasureBilling = counts;
+  } catch (err) {
+    console.error('failure page: erasure billing sweep threw', {
+      err: err instanceof Error ? err.name : 'unknown',
+    });
+  }
   return result;
 }
 
@@ -1772,6 +1836,36 @@ export async function pageErasureGoogleUnconfirmed(
   const post = deps.post ?? ((text: string) => postOpsSlack(text));
   const counts = emptyCounts();
   await pageErasureGoogle(database, post, now, counts);
+  return counts;
+}
+
+/** One family erased past its wait that Stripe may still bill, recorded beside its DELETE. */
+export async function recordErasureBillingNotEnded(
+  database: Database,
+  input: { familyId: string; reason: string; subscriptionIds: readonly string[] },
+): Promise<void> {
+  const ids = input.subscriptionIds.filter((id) => SUBSCRIPTION_ID_RE.test(id));
+  await database
+    .insert(schema.rateLimits)
+    .values({
+      identifier: `${input.familyId}:${failureCategory(input.reason)}:${ids.join(',')}`,
+      route: ERASURE_BILLING_PAGE_ROUTE,
+      windowStart: CLAIM_EPOCH,
+      count: UNALERTED_COUNT,
+    })
+    .onConflictDoNothing();
+}
+
+/** Page every owed erasure-billing claim now. One that does not leave stays owed, and the
+ * failure-page cron retries it. */
+export async function pageErasureBillingNotEnded(
+  database: Database,
+  deps: FailurePageDeps = {},
+): Promise<FailurePageCounts> {
+  const now = deps.now ?? new Date();
+  const post = deps.post ?? ((text: string) => postOpsSlack(text));
+  const counts = emptyCounts();
+  await pageErasureBilling(database, post, now, counts);
   return counts;
 }
 

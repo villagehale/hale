@@ -276,6 +276,32 @@ async function loadPayment(database: Database, sessionId: string): Promise<Payme
   return row ?? null;
 }
 
+/** The direct checkout a Stripe subscription or customer came from. No family while unbound. */
+export async function pricingPurchaseFor(
+  database: Database,
+  ref: { subscriptionId: string | null; customerId: string | null },
+): Promise<{ id: string; bound: boolean; boundFamilyId: string | null } | null> {
+  for (const match of [
+    ref.subscriptionId
+      ? eq(schema.pricingCheckoutPayments.stripeSubscriptionId, ref.subscriptionId)
+      : null,
+    ref.customerId ? eq(schema.pricingCheckoutPayments.stripeCustomerId, ref.customerId) : null,
+  ]) {
+    if (!match) continue;
+    const [row] = await database
+      .select({
+        id: schema.pricingCheckoutPayments.id,
+        boundAt: schema.pricingCheckoutPayments.boundAt,
+        boundFamilyId: schema.pricingCheckoutPayments.boundFamilyId,
+      })
+      .from(schema.pricingCheckoutPayments)
+      .where(match)
+      .limit(1);
+    if (row) return { id: row.id, bound: row.boundAt !== null, boundFamilyId: row.boundFamilyId };
+  }
+  return null;
+}
+
 async function ensurePayment(
   database: Database,
   sessionId: string,
