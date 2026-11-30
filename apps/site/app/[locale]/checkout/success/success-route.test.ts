@@ -205,7 +205,7 @@ describe('/checkout/success', () => {
     expect(main).toContain('Use a different number');
     expect(main).toContain('PLUS MEMBER');
     expect(main).toContain('Welcome to Hale Plus.');
-    expect(main).toContain('Starting Dec 1, signs them up with your ok.');
+    expect(main).toContain('Signs them up with your ok.');
     expect(main).toContain('mailto:aloha@villagehale.com');
     expect(html).toContain('shore-art');
     expect(main).toContain('hs-glass');

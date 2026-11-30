@@ -109,9 +109,10 @@ describe('the FAQ this build serves', () => {
     expect(start?.answer).toContain('Hale never texts a number that hasn’t texted it first.');
   });
 
-  it('dates signup and says you pay', () => {
+  it('says signup is with your ok, and you pay', () => {
     const book = FAQ.find((item) => item.question === 'Does Hale book or register for me?');
-    expect(book?.answer).toContain('Starting Dec 1, with your ok.');
+    expect(book?.answer).toContain('With your ok.');
     expect(book?.answer).toContain('You say yes, and you pay.');
+    expect(book?.answer).not.toContain('Dec 1');
   });
 });

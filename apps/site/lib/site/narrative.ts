@@ -30,10 +30,10 @@ export const MISSION =
 /** About bullet with the retired year clause removed. */
 export const AGE_SPAN = 'From the first months to almost grown, not one season or one app.';
 
-/** Until signup is live, the third pillar carries this dated promise. */
-export const GETS_THE_SPOT_UNTIL = 'starting Dec 1, with your ok';
+/** The third pillar carries the consent line. */
+export const GETS_THE_SPOT_UNTIL = 'with your ok';
 
-export const PLUS_SIGNUP_LINE = 'Starting Dec 1, signs them up with your ok.';
+export const PLUS_SIGNUP_LINE = 'Signs them up with your ok.';
 
 /** The refund address. One constant, so the mailto and the visible address stay the same sentence. */
 export const REFUND_EMAIL = 'aloha@villagehale.com';
@@ -48,7 +48,6 @@ export const PILLARS = [
 
 export const TEXT_FIRST_TERMS = 'You text first. Standard message rates apply.';
 
-export const SIGNUP_ANSWER =
-  'Starting Dec 1, with your ok. Hale does not sign them up before that. You say yes, and you pay.';
+export const SIGNUP_ANSWER = 'With your ok. You say yes, and you pay.';
 
 export const TEXTING_COST_QUESTION = 'What does texting Hale cost?';

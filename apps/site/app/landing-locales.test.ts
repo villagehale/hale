@@ -72,7 +72,7 @@ describe('every locale renders the redesign', () => {
   it('keeps the FR and ZH hero and sign-up lines on the English promise', () => {
     const fr = rd(HTML.fr);
     expect(fr).toContain('Il connaît tes enfants');
-    expect(fr).toContain('Les inscrit le 1er déc.');
+    expect(fr).toContain('Les inscrit.');
     expect(fr).toContain('Plus de choses faites pour toi, toute l’année.');
     expect(fr).toContain('Il surveille plus à la fois.');
     expect(fr).toContain('Tu dis oui, et tu paies.');
@@ -83,7 +83,7 @@ describe('every locale renders the redesign', () => {
     expect(rd(HTML.en)).not.toContain('For the whole crew');
     const zh = rd(HTML.zh);
     expect(zh).toContain('它了解你家的孩子');
-    expect(zh).toContain('12 月 1 日帮他们报名。');
+    expect(zh).toContain('帮他们报名。');
     expect(zh).toContain('一整年，更多事由它来做。');
     expect(zh).toContain('它同时盯得更多。');
     expect(zh).not.toContain('每个孩子，照顾的人也算上');

@@ -65,7 +65,7 @@ it('gives each of the five feature cards one gallery chat scene and types Hale b
   expect(watches.match(/data-motion-typing/g)).toHaveLength(1);
   expect(watches).toContain('class="im-screen" data-motion-scene="chat"');
   expect(watches).toContain('class="im-link"');
-  expect(watches).toContain('Starting Dec 1, with your ok,');
+  expect(watches).toContain('With your ok, Hale signs them up');
 
   expect(steps(reminds)).toEqual(['0.6', '1.4']);
   expect(reminds.match(/data-motion-typing/g)).toHaveLength(1);
@@ -98,7 +98,7 @@ it('keeps the year-card sentences and leaves HomeMotion as the only player', () 
   expect(home).toContain('I can sign them up');
   expect(home).not.toContain('A seat just ' + 'opened');
   expect(home).not.toContain('Gets the open ' + 'spot');
-  expect(home).toContain('Starting Dec 1, with your ok,');
+  expect(home).toContain('With your ok, Hale signs them up');
   expect(home).toContain('In the thread already');
   expect(home).toContain("From Maya's school email: the winter concert moved to Thursday at 6.");
   expect(home).toContain('Knows your family');
