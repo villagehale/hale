@@ -308,6 +308,102 @@ describe('promo sale label by phase and locale', () => {
   });
 });
 
+describe('fr and zh promo copy', () => {
+  const promo = buildHolidayPromo('holiday', 'CAD');
+  const billed = `Billed yearly. ${FOUNDING_REFUND_LINE}`;
+  const currency =
+    'Prices follow where you are: Canadian dollars in Canada, US dollars in the US. Checkout charges the same currency.';
+  const copy = {
+    en: {
+      refundTitle: 'Refund anytime',
+      mind: 'Changed your mind? Email aloha@villagehale.com and we’ll refund you, any time.',
+      billed,
+      refundQ: 'Can I get a refund?',
+      haleQ: 'What does Hale do?',
+      currencyQ: 'Why do I see this currency?',
+      currency,
+      afterQ: 'What happens after Dec 31?',
+      after: foundingAfterLine(promo, 'en'),
+      heard: 'regular price',
+      haleCard: 'What Hale does',
+      dow: 'class="dow">W<',
+      swim: 'Swim, Swimmer 3',
+    },
+    fr: {
+      refundTitle: 'Remboursement à tout moment',
+      mind: 'Tu as changé d’avis? Écris à aloha@villagehale.com et on te rembourse, n’importe quand.',
+      billed: 'Facturé à l’année. Remboursement complet en tout temps si ce n’est pas pour toi.',
+      refundQ: 'Je peux me faire rembourser?',
+      haleQ: 'Que fait Hale?',
+      currencyQ: 'Pourquoi je vois cette devise?',
+      currency:
+        'Les prix suivent l’endroit où tu es : des dollars canadiens au Canada, des dollars américains aux États-Unis. Le paiement se fait dans la même devise.',
+      afterQ: 'Que se passe-t-il après le 31 décembre?',
+      after: foundingAfterLine(promo, 'fr'),
+      heard: 'prix habituel',
+      haleCard: 'Ce que Hale fait',
+      dow: 'class="dow">L<',
+      swim: 'Natation, Nageur 3',
+    },
+    zh: {
+      refundTitle: '随时退款',
+      mind: '改主意了？发邮件到 aloha@villagehale.com，我们随时退款。',
+      billed: '按年计费。不合适可随时全额退款。',
+      refundQ: '可以退款吗？',
+      haleQ: 'Hale 做什么？',
+      currencyQ: '为什么我看到的是这个货币？',
+      currency: '价格跟着你所在的地方：在加拿大是加元，在美国是美元。结账收的是同一种货币。',
+      afterQ: '12 月 31 日之后会怎样？',
+      after: foundingAfterLine(promo, 'zh'),
+      heard: '原价',
+      haleCard: 'Hale 做什么',
+      dow: 'class="dow">三<',
+      swim: '游泳 3 级',
+    },
+  } as const;
+
+  it('translates the refund card, plan line, FAQ, and the other English left on pricing and home', () => {
+    for (const locale of ['en', 'fr', 'zh'] as const) {
+      const want = copy[locale];
+      const pricing = renderToStaticMarkup(
+        createElement(RedesignPricing, { ...door, locale, promo }),
+      );
+      const home = renderToStaticMarkup(createElement(RedesignHome, { ...door, locale, promo }));
+      const body = text(pricing);
+      const plain = pricing.replace(/<[^>]+>/g, '');
+      expect(body, locale).toContain(want.refundTitle);
+      expect(plain, locale).toContain(want.mind);
+      expect(body, locale).toContain('aloha@villagehale.com');
+      expect(pricing, locale).toContain('href="mailto:aloha@villagehale.com"');
+      expect(body, locale).toContain(want.billed);
+      expect(body, locale).toContain(want.refundQ);
+      expect(body, locale).toContain(want.haleQ);
+      expect(body, locale).toContain(want.currencyQ);
+      expect(plain, locale).toContain(want.currency);
+      expect(body, locale).toContain(want.afterQ);
+      expect(body, locale).toContain(want.after);
+      expect(body, locale).toContain(want.heard);
+      expect(body, locale).toContain(want.haleCard);
+      expect(home, locale).toContain(want.dow);
+      expect(home, locale).toContain(want.swim);
+      expect(body, locale).not.toMatch(/\b(CAD|USD|C\$|US\$)\b/);
+      expect(body, locale).not.toMatch(/\bwas\s+\$|\bsave\b|% ?off|\btoday\b|Dec 1(?!\d)/i);
+      if (locale !== 'en') {
+        expect(body, locale).not.toContain('Refund anytime');
+        expect(body, locale).not.toContain('Changed your mind?');
+        expect(body, locale).not.toContain('Billed yearly');
+        expect(body, locale).not.toContain('Can I get a refund?');
+        expect(body, locale).not.toContain('What does Hale do?');
+        expect(body, locale).not.toContain('Why do I see this currency?');
+        expect(body, locale).not.toContain('regular price');
+        expect(body, locale).not.toContain(' a year');
+        expect(home, locale).not.toContain('class="dow">W<');
+        expect(home, locale).not.toContain('Swimmer 3');
+      }
+    }
+  });
+});
+
 describe('promo lock-in door', () => {
   it('opens Stripe Checkout for the tier and keeps a click id off the plan query', () => {
     expect(pricingCheckoutTarget('plus')).toBe('/api/checkout?tier=plus');

@@ -62,6 +62,19 @@ export function promoSeeOffer(locale: Locale): string {
   return 'See the offer';
 }
 
+/** FAQ line for families who join after Dec 31. The amounts stay plain dollar labels. */
+export function promoAfterDec31(locale: Locale, maxLabel: string, plusLabel: string): string {
+  const max = promoPriceLabel(locale, maxLabel);
+  const plus = promoPriceLabel(locale, plusLabel);
+  if (locale === 'fr') {
+    return `Les familles qui s'inscrivent d'ici le 31 décembre paient ${max} pour Max ou ${plus} pour Plus. Les familles qui s'inscrivent après paient le prix habituel.`;
+  }
+  if (locale === 'zh') {
+    return `12 月 31 日前加入的家庭，Max 付 ${max}，Plus 付 ${plus}。之后加入的家庭付原价。`;
+  }
+  return `Families who join by Dec 31 pay ${max} for Max or ${plus} for Plus. Families who join after that pay the regular price.`;
+}
+
 export function holidayCardLede(locale: Locale): string {
   if (locale === 'fr') return "Inscris-toi d'ici le 31 décembre.";
   if (locale === 'zh') return '12 月 31 日前加入。';

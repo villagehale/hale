@@ -47,6 +47,17 @@ import { localeHref } from '~/i18n/navigation';
 import { heroBrush } from '~/lib/site/display-fonts';
 import { LandingScrollAnalytics } from '~/components/landing-scroll-analytics';
 
+/** Monday through Sunday, one letter, in the hero calendar. */
+const HERO_DOW: Record<Locale, readonly string[]> = {
+  en: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
+  fr: ['L', 'M', 'M', 'J', 'V', 'S', 'D'],
+  zh: ['一', '二', '三', '四', '五', '六', '日'],
+};
+
+function heroDow(locale: Locale, index: number): string {
+  return HERO_DOW[locale][index] ?? '';
+}
+
 export function RedesignHome({
   locale,
   smsNumber,
@@ -146,13 +157,13 @@ export function RedesignHome({
           </div>
 
           <div className="week">
-            <div className="day today"><span className="dow">M</span><span className="num">12</span><span className="dot" /></div>
-            <div className="day"><span className="dow">T</span><span className="num">13</span><span className="dot amber" /></div>
-            <div className="day"><span className="dow">W</span><span className="num">14</span><span className="dot ink" /></div>
-            <div className="day"><span className="dow">T</span><span className="num">15</span><span className="dot ink" /></div>
-            <div className="day"><span className="dow">F</span><span className="num">16</span><span className="dot" /></div>
-            <div className="day"><span className="dow">S</span><span className="num">17</span><span className="dot amber" /></div>
-            <div className="day"><span className="dow">S</span><span className="num">18</span><span className="dot" /></div>
+            <div className="day today"><span className="dow">{heroDow(locale, 0)}</span><span className="num">12</span><span className="dot" /></div>
+            <div className="day"><span className="dow">{heroDow(locale, 1)}</span><span className="num">13</span><span className="dot amber" /></div>
+            <div className="day"><span className="dow">{heroDow(locale, 2)}</span><span className="num">14</span><span className="dot ink" /></div>
+            <div className="day"><span className="dow">{heroDow(locale, 3)}</span><span className="num">15</span><span className="dot ink" /></div>
+            <div className="day"><span className="dow">{heroDow(locale, 4)}</span><span className="num">16</span><span className="dot" /></div>
+            <div className="day"><span className="dow">{heroDow(locale, 5)}</span><span className="num">17</span><span className="dot amber" /></div>
+            <div className="day"><span className="dow">{heroDow(locale, 6)}</span><span className="num">18</span><span className="dot" /></div>
           </div>
 
           <div className="agenda">

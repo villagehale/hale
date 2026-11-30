@@ -171,7 +171,7 @@ export function RedesignPricing({
     <div className="hs-tier-head"><span className="hs-tier-name">Plus</span><span className="hs-tier-num">02</span></div>
     {plusCard ? (<>
     <TierSalePrice price={plusCard} locale={locale} />
-    {promo ? <p className="hs-tier-meta promo-tier-refund">Billed yearly. {FOUNDING_REFUND_LINE}</p> : null}
+    {promo ? <p className="hs-tier-meta promo-tier-refund">{t(`Billed yearly. ${FOUNDING_REFUND_LINE}`)}</p> : null}
     </>) : yearlyOnly ? (
     <h3>{t(plusAnnualLabel(currency))}</h3>
     ) : (<>
@@ -187,7 +187,7 @@ export function RedesignPricing({
     <div className="hs-tier-head"><span className="hs-tier-name">Max</span><span className="hs-tier-num">03</span></div>
     {maxCard ? (<>
     <TierSalePrice price={maxCard} locale={locale} />
-    {promo ? <p className="hs-tier-meta promo-tier-refund">Billed yearly. {FOUNDING_REFUND_LINE}</p> : null}
+    {promo ? <p className="hs-tier-meta promo-tier-refund">{t(`Billed yearly. ${FOUNDING_REFUND_LINE}`)}</p> : null}
     {blackFriday?.max ? null : promo ? <p className="promo-tier-tag" data-promo-phase={blackFriday != null ? 'black_friday' : promo.phase}>{holidayTierTag(locale, blackFriday != null)}</p> : null}
     </>) : (<>
     <h3>{t(maxAnnualLabel(currency))}</h3>
