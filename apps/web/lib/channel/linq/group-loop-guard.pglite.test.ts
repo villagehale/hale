@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from 'node:fs';
 import { schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -177,6 +178,20 @@ async function runAtCap(): Promise<void> {
   tick();
   await haleAnswers(await guard(BOT), GROUP_LOOP_GUARD_CAP_DEFAULT);
 }
+
+describe('the hale_replies migration', () => {
+  it('runs again over a table that already has the column, and keeps its rows', async () => {
+    await db.database
+      .insert(schema.linqGroupLoopGuards)
+      .values({ chatId: CHAT, runStartedAt: NOW, haleReplies: 3 });
+    const drizzle = new URL('../../../../../packages/db/drizzle/', import.meta.url);
+    const file = readdirSync(drizzle).find((name) =>
+      name.endsWith('_group_loop_guard_replies.sql'),
+    );
+    await db.exec(readFileSync(new URL(String(file), drizzle), 'utf8'));
+    expect((await guardRows())[0]?.haleReplies).toBe(3);
+  });
+});
 
 describe('groupLoopGuardCap', () => {
   it('is the default when unset or blank', () => {
