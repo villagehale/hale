@@ -151,6 +151,12 @@ function inserts(fake: FakeDb, table: unknown) {
   return fake.writes.filter((w) => w.op === 'insert' && w.table === table).map((w) => w.payload);
 }
 
+/** With CONNECT_LINK_FAMILY_ENABLED on, every 1:1 text first marks the Google consent it may
+ * be the reply to, before the machine decides anything (lib/integrations/held-reply.ts). */
+function intakeWrites(fake: FakeDb) {
+  return fake.writes.filter((write) => write.table !== schema.channelSigninTokens);
+}
+
 beforeEach(() => {
   process.env.APP_ENCRYPTION_KEY = KEY;
   // Today's walk. The thread-v2 walk has its own suites (golden-conversation-v2).
@@ -698,7 +704,7 @@ describe('intake · guards', () => {
     const result = await text(fake, transport, deps, 'hi');
     expect(result).toEqual({ status: 'rate_limited' });
     expect(transport.sent).toHaveLength(0);
-    expect(fake.writes).toHaveLength(0);
+    expect(intakeWrites(fake)).toHaveLength(0);
   });
 
   it('does not spend the sender budget on a group turn the door already charged to the chat', async () => {
@@ -757,12 +763,12 @@ describe('intake · guards', () => {
     const first = transport.inbound(PHONE, 'hi');
     await handleInboundSms(fake.db, first, deps);
     const sentAfterFirst = transport.sent.length;
-    const writesAfterFirst = fake.writes.length;
+    const writesAfterFirst = intakeWrites(fake).length;
 
     const retry = await handleInboundSms(fake.db, { ...first }, deps);
     expect(retry).toEqual({ status: 'duplicate' });
     expect(transport.sent).toHaveLength(sentAfterFirst);
-    expect(fake.writes).toHaveLength(writesAfterFirst);
+    expect(intakeWrites(fake)).toHaveLength(writesAfterFirst);
   });
 
   it('ignores a number it cannot canonicalize (there is nobody to answer)', async () => {
