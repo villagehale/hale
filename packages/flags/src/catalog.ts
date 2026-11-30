@@ -213,8 +213,8 @@ export const FLAGS = [
   // VIL-707. An in-flight group reminder with no provider id can be cancelled,
   // and the send checks opt-out again. Exact `true`.
   exact('group-reminder-inflight-cancel', 'GROUP_REMINDER_INFLIGHT_CANCEL_ENABLED'),
-  // VIL-728. After a run of Hale group messages with no verified person speaking, Hale
-  // answers no unverified sender in that chat until a verified person speaks. Exact `true`.
+  // VIL-728. After a run of Hale replies with no seated person speaking, Hale answers no
+  // unseated sender in that chat until a seated person speaks. Exact `true`.
   // Env-only: the guard runs per chat before any family is known, so a family-scoped
   // PostHog answer must not turn it on or off.
   exact('group-loop-guard', 'GROUP_LOOP_GUARD_ENABLED', { envOnly: true }),

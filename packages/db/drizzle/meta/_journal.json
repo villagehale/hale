@@ -1744,6 +1744,13 @@
       "when": 1796017107663,
       "tag": "0270_checkout_proof",
       "breakpoints": true
+    },
+    {
+      "idx": 257,
+      "version": "7",
+      "when": 1796024410012,
+      "tag": "0271_group_loop_guard_replies",
+      "breakpoints": true
     }
   ]
 }
