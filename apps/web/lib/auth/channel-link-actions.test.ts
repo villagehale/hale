@@ -47,8 +47,13 @@ describe('redeemChannelLinkAction — the destination the tap earns', () => {
     recallMock.mockResolvedValue(null);
     freshMock.mockReset();
     freshMock.mockResolvedValue('sent');
+    // The code path has its own file: connect-link-code.pglite.test.ts.
+    vi.stubEnv('CONNECT_LINK_CODE_ENABLED', 'false');
   });
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
 
   it('sends a calendar link straight into Google consent, with no portal in between', async () => {
     expect(await redeem('tok-1', 'gcal')).toEqual({

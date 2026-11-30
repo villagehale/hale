@@ -73,6 +73,8 @@ function ports(overrides: Partial<Parameters<typeof watchForOpeningTool>[0]> = {
     readClassAvailability,
     parentWords: `can you watch these? ${PASTED}`,
     linksThisTurn: () => [],
+    countLiveWatches: async () => 0,
+    hasLiveSpotWatch: async () => false,
     onWatch: (watch) => armed.push(watch),
     ...overrides,
   });
@@ -85,6 +87,8 @@ function ports(overrides: Partial<Parameters<typeof watchForOpeningTool>[0]> = {
 beforeEach(() => {
   vi.stubEnv('WATCHED_SPOTS_ENABLED', 'true');
   vi.stubEnv('F14_ENABLED', 'true');
+  // On in Production, so every gate below is read with the cap in front of it.
+  vi.stubEnv('MAX_ENTITLEMENTS_ENABLED', 'true');
 });
 
 afterEach(() => {
@@ -169,7 +173,18 @@ describe('watch_for_opening — the dark gate', () => {
     expect(armed).toHaveLength(1);
   });
 
+  it('refuses to arm when nothing can count the live watches, before it reads the page', async () => {
+    const { tool, fetchBody, armed } = ports({ countLiveWatches: undefined });
+
+    await expect(
+      tool.handler({ url: courseUrl(FULL_COURSE), label: 'Preschool swim' }, CTX),
+    ).rejects.toThrow(/cannot tell how many classes this household is already watching/);
+    expect(fetchBody).not.toHaveBeenCalled();
+    expect(armed).toEqual([]);
+  });
+
   it('does not cap watches while MAX_ENTITLEMENTS_ENABLED is off', async () => {
+    vi.stubEnv('MAX_ENTITLEMENTS_ENABLED', 'false');
     const { tool, fetchBody, armed } = ports({
       planTier: 'plus',
       countLiveWatches: async () => 100,

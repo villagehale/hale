@@ -357,6 +357,55 @@ describe('a texted connect link needs a code', () => {
       );
     });
 
+    it('continues to the family page from a google link while the one link is dark', async () => {
+      vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'false');
+      const parent = await seedParent();
+      const link = await mintLink(parent.userId);
+
+      await tap(link.token, 'google');
+      const result = await tap(link.token, 'google', { code: lastCode() });
+
+      expect(result.redirect).toBe('/family');
+    });
+
+    it.each([
+      { to: 'gcal', path: '/api/integrations/gcal/connect?from=text&link=' },
+      { to: 'gmail', path: '/api/integrations/gmail/connect?from=text&link=' },
+    ])('carries the link id into the $to consent', async ({ to, path }) => {
+      const parent = await seedParent();
+      const link = await mintLink(parent.userId);
+
+      await tap(link.token, to);
+      const result = await tap(link.token, to, { code: lastCode() });
+
+      expect(result.redirect).toBe(`${path}${link.tokenId}`);
+      expect(h.freshLink).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { to: null, page: '/family' },
+      { to: 'privacy', page: '/privacy' },
+      { to: '../../sign-out', page: '/family' },
+      { to: 'gdrive', page: '/family' },
+      { to: '//evil.com', page: '/family' },
+      { to: 'gcal ', page: '/family' },
+      { to: 'GCAL', page: '/family' },
+      { to: '', page: '/family' },
+      { to: 'PRIVACY', page: '/family' },
+      { to: 'privacy ', page: '/family' },
+      { to: '/privacy', page: '/family' },
+    ])('lands a link to $to on $page, with no link id on it', async ({ to, page }) => {
+      const parent = await seedParent();
+      const link = await mintLink(parent.userId);
+
+      const asked = await tap(link.token, to);
+      expect(asked.state).toEqual({ status: 'code', message: null });
+      const result = await tap(link.token, to, { code: lastCode() });
+
+      expect(result.redirect).toBe(page);
+      expect(h.session?.user.id).toBe(parent.externalAuthId);
+    });
+
     it('is spent once: the same code does not sign in a second time', async () => {
       const parent = await seedParent();
       const link = await mintLink(parent.userId);
@@ -572,6 +621,49 @@ describe('a texted connect link needs a code', () => {
       });
       expect(sender.sent).toEqual([]);
     });
+
+    it('texts one fresh Google link for a dead one, and sends no code', async () => {
+      vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+      vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+      const parent = await seedParent();
+      const link = await mintLink(parent.userId);
+      await db.database
+        .update(schema.channelSigninTokens)
+        .set({ consumedAt: new Date() })
+        .where(eq(schema.channelSigninTokens.id, link.tokenId));
+
+      const result = await tap(link.token, 'google');
+
+      expect(h.freshLink).toHaveBeenCalledTimes(1);
+      expect(h.freshLink.mock.calls[0]?.[1]).toMatchObject({
+        familyId: parent.familyId,
+        parentUserId: parent.userId,
+        provider: 'google',
+      });
+      expect(result.state).toEqual({
+        status: 'error',
+        message: 'This link is invalid or has expired. A fresh one is in your texts.',
+      });
+      expect(sender.sent).toEqual([]);
+    });
+
+    it.each(['gcal', 'google', null])(
+      'opens nothing and texts nobody for a token Hale never minted, to %s',
+      async (to) => {
+        vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+        vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+        const result = await tap('not-a-token-hale-minted', to, { code: WRONG_CODE });
+
+        expect(result.redirect).toBeUndefined();
+        expect(result.state).toEqual({
+          status: 'error',
+          message: 'This link is invalid or has expired.',
+        });
+        expect(sender.sent).toEqual([]);
+        expect(h.freshLink).not.toHaveBeenCalled();
+        expect(h.session).toBeNull();
+      },
+    );
 
     it('fails closed with a named outcome when the user has no verified number', async () => {
       const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
