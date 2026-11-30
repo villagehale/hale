@@ -1340,7 +1340,7 @@ describe('a private reply among calendar asks', () => {
       expected: [],
       now: NOW,
     });
-    await store.claimCalendarAsk({
+    const ask = await store.claimCalendarAsk({
       planId: plan.id,
       familyId: priya.familyId,
       memberKey: 'priya',
@@ -1349,8 +1349,7 @@ describe('a private reply among calendar asks', () => {
       now: NOW,
     });
     await store.markCalendarDeclined({
-      planId: plan.id,
-      familyId: priya.familyId,
+      consentId: ask?.id ?? '',
       actorUserId: priya.userId,
       now: NOW,
     });

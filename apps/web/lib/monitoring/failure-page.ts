@@ -178,18 +178,12 @@ export const OPS_PAGE_VOCABULARY = {
   group_plan_unwritten: { change: ['added', 'moved', 'cancelled'] },
   /**
    * A group plan's calendar line one household is owed: an ask, or a word that its copy
-   * moved. `given_up` and `no_recipient` end the debt; every other is tried again.
+   * moved. `_over` ends the debt, so it is claimed apart from the tries that came before.
    */
   group_plan_calendar_move: {
-    failure: [
-      'move_failed',
-      'line_unwritten',
-      'line_unsent',
-      'no_recipient',
-      'given_up',
-      'follow_up_failed',
-    ],
+    failure: ['move_failed', 'line_unwritten', 'line_unsent', 'follow_up_failed'],
   },
+  group_plan_calendar_over: { failure: ['no_recipient', 'given_up'] },
   group_conflict_unwritten: { stage: ['skill_load', 'after_retry'] },
   spoken_line_unwritten: { stage: ['skill_load', 'after_retry'] },
   /** VIL-721 · the one Google link's text: the model could not write it, so it did not go. */
@@ -475,6 +469,7 @@ const OPS_PAGE_PER_REF = [
   'approved_action_dead',
   // One household's calendar copy after a group lock; its ref is that household's ask row.
   'group_plan_calendar_move',
+  'group_plan_calendar_over',
 ] as const;
 type OpsPagePerRefSite = (typeof OPS_PAGE_PER_REF)[number];
 
@@ -484,6 +479,7 @@ const OPS_PAGE_DAILY: readonly OpsPageSite[] = [
   'loop_silent',
   'erased_person_waiting',
   'group_plan_calendar_move',
+  'group_plan_calendar_over',
 ];
 
 /** A page's facts, from its site's vocabulary: never a body, phone or name. `ref` is the

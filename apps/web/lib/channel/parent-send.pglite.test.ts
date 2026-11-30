@@ -217,6 +217,27 @@ describe('deliverParentText through Linq, fetch stubbed', () => {
     expect(second.state).toBe('owned');
   });
 
+  it.each([
+    ['the newest line of its thread, by default', false],
+    ['as old as the try it continues, for a sender that asks for that', true],
+  ])('a retry of a try that may have landed is %s', async (_place, keepsPlace) => {
+    const key = `${LOGICAL}:place-${keepsPlace}`;
+    const firstAt = new Date(Date.now() - 60 * 60 * 1000);
+    const first = await beginParentSend(db.database, receiptInput(firstAt, key));
+    if (first.state !== 'owned') throw new Error(`expected a claim, got ${first.state}`);
+    await db.database
+      .update(schema.channelMessages)
+      .set({ createdAt: firstAt })
+      .where(eq(schema.channelMessages.id, first.owned.claimId));
+    const retryAt = new Date();
+    await deliverParentText(db.database, { ...receiptInput(retryAt, key), keepsPlace });
+    const [row] = await db.database
+      .select({ createdAt: schema.channelMessages.createdAt })
+      .from(schema.channelMessages)
+      .where(eq(schema.channelMessages.id, first.owned.claimId));
+    expect(row?.createdAt).toEqual(keepsPlace ? firstAt : retryAt);
+  });
+
   it('a Linq refusal leaves the row unsent and pages', async () => {
     const key = 'linq:coparent_welcome:refused';
     const fetchImpl: typeof fetch = async () =>

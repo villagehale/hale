@@ -235,7 +235,10 @@ type CalendarPageFailure =
   | 'given_up'
   | 'follow_up_failed';
 
-/** False only when the page did not leave, so whatever owes it must not be dropped yet. */
+/**
+ * Whether #ops now has this page, so a debt it ends may be dropped. A page another process
+ * has claimed has not left yet. With no Slack configured there is nobody to tell.
+ */
 export async function pageCalendar(
   pager: OpsPager | undefined,
   consentId: string,
@@ -248,12 +251,12 @@ export async function pageCalendar(
     );
     return true;
   }
-  const outcome = await pager.page({
-    site: 'group_plan_calendar_move',
-    facts: { failure },
-    ref: consentId,
-  });
-  return outcome !== 'page_failed';
+  const outcome = await pager.page(
+    failure === 'given_up' || failure === 'no_recipient'
+      ? { site: 'group_plan_calendar_over', facts: { failure }, ref: consentId }
+      : { site: 'group_plan_calendar_move', facts: { failure }, ref: consentId },
+  );
+  return outcome === 'paged' || outcome === 'page_not_configured';
 }
 
 function isVoiceSkip(reason: CalendarSkipReason): reason is GroupPlanRsvpVoiceSkip {
@@ -343,22 +346,23 @@ export async function answerPendingCalendarAsk(
 
   if (row.status === 'declined') {
     if (reading.decision !== 'reopen') return { consumed: false };
-    return reopenCalendarAsk(
-      { ...input, parentWords: input.text.trim() || null },
-      ports,
-      familyId,
-      row,
-    );
+    return reopenCalendarAsk({ ...input, parentWords: input.text.trim() || null }, ports, row);
   }
 
   if (reading.decision === 'reopen') return { consumed: false };
   if (reading.decision === 'decline') {
-    await ports.store.markCalendarDeclined({
-      planId: input.plan.id,
-      familyId,
+    const declined = await ports.store.markCalendarDeclined({
+      consentId: row.id,
       actorUserId: input.userId,
       now: input.now,
     });
+    if (!declined) {
+      return {
+        consumed: true,
+        kind: 'unwritten',
+        effect: { status: 'skipped', reason: 'withdrawn' },
+      };
+    }
     return { consumed: true, kind: 'declined', effect: { status: 'declined' } };
   }
 
@@ -425,22 +429,19 @@ async function reopenCalendarAsk(
   input: {
     plan: GroupPlanRecord;
     userId: string | null;
+    senderName: string | null;
     language: ReplyLanguage | null;
     parentWords: string | null;
     now: Date;
   },
   ports: CalendarTurnPorts,
-  familyId: string,
   row: CalendarConsentRow,
 ): Promise<PendingCalendarAnswer> {
-  const cleared = await ports.store.deleteCalendarConsent(input.plan.id, familyId, 'declined');
-  if (!cleared) return { consumed: false };
-  const claimed = await ports.store.claimCalendarAsk({
+  const claimed = await ports.store.reopenCalendarAsk({
+    consentId: row.id,
     planId: input.plan.id,
-    familyId,
-    memberKey: row.memberKey,
-    displayName: row.displayName,
-    householdLabel: row.householdLabel,
+    actorUserId: input.userId,
+    displayName: input.senderName?.trim() || 'someone',
     now: input.now,
   });
   if (!claimed) return { consumed: false };
@@ -450,13 +451,9 @@ async function reopenCalendarAsk(
       { outcome: 'group_plan_calendar_reopen_unsent', reason: asked.reason },
       'group plan calendar: reopen ask not sent',
     );
-    if (await releaseUnasked(ports, claimed, input.userId, asked.reason)) {
-      await ports.store.recordCalendarDecline({
-        planId: input.plan.id,
-        familyId,
-        memberKey: row.memberKey,
-        displayName: row.displayName,
-        householdLabel: row.householdLabel,
+    if (await unaskedIsOver(ports, claimed, asked.reason)) {
+      await ports.store.markCalendarDeclined({
+        consentId: claimed.id,
         actorUserId: input.userId,
         now: input.now,
       });
@@ -470,30 +467,24 @@ async function pageUnsent(
   ports: CalendarTurnPorts,
   consentId: string,
   reason: CalendarSkipReason,
-): Promise<void> {
+): Promise<boolean> {
   const failure = unsentFailure(reason);
-  if (failure) await pageCalendar(ports.pager, consentId, failure);
+  return failure === null || pageCalendar(ports.pager, consentId, failure);
 }
 
 /**
- * The turn's own ask did not go. One that may have reached them keeps its row, so the next
- * run tries it on the same key; any other is withdrawn, and their next yes asks afresh. A
- * parent with no 1:1 thread was never going to be asked, so #ops is not told. True when the
- * row went.
+ * The turn's own ask did not go. One that may have reached them, or whose page did not
+ * leave, keeps its row, so the next run tries it on the same key. Any other is over, and
+ * their next yes or reopen asks afresh. A parent with no 1:1 thread was never going to be
+ * asked, so #ops is not told.
  */
-async function releaseUnasked(
+async function unaskedIsOver(
   ports: CalendarTurnPorts,
   row: CalendarConsentRow,
-  userId: string | null,
   reason: CalendarSkipReason,
 ): Promise<boolean> {
-  if (reason !== 'no_thread') await pageUnsent(ports, row.id, reason);
-  if (reason === 'unconfirmed') return false;
-  return ports.store.releaseCalendarAsk(
-    row.id,
-    userId,
-    reason === 'no_thread' ? 'no_thread' : 'send_failed',
-  );
+  if (reason === 'no_thread') return true;
+  return (await pageUnsent(ports, row.id, reason)) && reason !== 'unconfirmed';
 }
 
 /**
@@ -567,7 +558,13 @@ export async function settleCalendarAfterAnswer(
       { outcome: 'group_plan_calendar_ask_unsent', reason: asked.reason },
       'group plan calendar: ask not sent',
     );
-    await releaseUnasked(ports, claimed, input.userId, asked.reason);
+    if (await unaskedIsOver(ports, claimed, asked.reason)) {
+      await ports.store.releaseCalendarAsk(
+        claimed.id,
+        input.userId,
+        asked.reason === 'no_thread' ? 'no_thread' : 'send_failed',
+      );
+    }
   }
   return asked;
 }
@@ -659,7 +656,7 @@ export async function moveOwed(
   ports: CalendarTurnPorts,
   settle: () => Promise<void>,
 ): Promise<OwedLine> {
-  const moved = await ports.store.commitCalendarMove(input.row.id);
+  const moved = await ports.store.commitCalendarMove(input.row);
   if (moved.status === 'failed') return { status: 'owed', failure: 'move_failed' };
   if (moved.status === 'withdrawn') return { status: 'settled' };
   if (moved.status === 'gone') {

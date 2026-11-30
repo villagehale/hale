@@ -105,6 +105,11 @@ interface ParentSendInput {
   endsOnAnswer?: boolean;
   /** The one adult every audit row of this text is about. Absent: family rows, as they were. */
   audience?: string;
+  /**
+   * For a question whose yes is read against the newest 1:1 line: a retry that may be a
+   * second try of a bubble already there is not counted as newer than a line sent since.
+   */
+  keepsPlace?: boolean;
   /** The audit row an accepted send writes. Default: `sms_reply_sent` by the parent. */
   audit?: {
     actor: string;
@@ -521,8 +526,8 @@ function owns(owned: OwnedParentSend) {
  * puts no second bubble down, so a line Hale sent in between is newer than this one, and
  * it is what the parent's next words answer.
  */
-function keptPlace(owned: OwnedParentSend) {
-  return owned.prior?.mayHaveLanded ? { createdAt: owned.prior.claimedAt } : {};
+function keptPlace(owned: OwnedParentSend, input: Pick<ParentSendInput, 'keepsPlace'>) {
+  return input.keepsPlace && owned.prior?.mayHaveLanded ? { createdAt: owned.prior.claimedAt } : {};
 }
 
 async function insertClaim(
@@ -598,7 +603,7 @@ export async function completeParentSend(
           providerChatId: sent.chatId ?? input.providerChatId,
           sentAt: input.now,
           body: input.recordBody,
-          ...keptPlace(owned),
+          ...keptPlace(owned, input),
         })
         .where(owns(owned))
         .returning({ id: schema.channelMessages.id });
@@ -678,7 +683,7 @@ async function settleFailure(
     const tx = rawTx as unknown as Database;
     const [row] = await tx
       .update(schema.channelMessages)
-      .set({ status: 'failed', errorCode: stored, body: null, ...keptPlace(owned) })
+      .set({ status: 'failed', errorCode: stored, body: null, ...keptPlace(owned, input) })
       .where(owns(owned))
       .returning({ id: schema.channelMessages.id });
     if (!row) return false;

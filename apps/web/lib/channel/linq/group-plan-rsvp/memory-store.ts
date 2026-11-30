@@ -354,6 +354,18 @@ export function createMemoryGroupPlanRsvpStore(world: MemoryGroupPlanWorld): Gro
       return { ...row };
     },
 
+    async reopenCalendarAsk(input) {
+      const row = [...world.consents.values()].find((consent) => consent.id === input.consentId);
+      const seat = [...world.seats.values()].flat().find((s) => s.userId === input.actorUserId);
+      if (row?.status !== 'declined' || !seat) return null;
+      row.id = randomUUID();
+      row.status = 'asked';
+      row.memberKey = seat.memberKey;
+      row.displayName = input.displayName;
+      row.askProviderMessageId = null;
+      return { ...row };
+    },
+
     async releaseCalendarAsk(consentId, actorUserId, reason) {
       const row = [...world.consents.values()].find((consent) => consent.id === consentId);
       if (row?.status !== 'asked') return false;
@@ -412,27 +424,6 @@ export function createMemoryGroupPlanRsvpStore(world: MemoryGroupPlanWorld): Gro
       return true;
     },
 
-    async recordCalendarDecline(input) {
-      const key = consentKey(input.planId, input.familyId);
-      if (!world.consents.has(key)) {
-        world.consents.set(key, {
-          id: randomUUID(),
-          planId: input.planId,
-          familyId: input.familyId,
-          memberKey: input.memberKey,
-          displayName: input.displayName,
-          householdLabel: input.householdLabel,
-          status: 'declined',
-          familyEventId: null,
-          askProviderMessageId: null,
-        });
-      }
-      world.audits.push({
-        actionTaken: 'linq_group_plan_calendar_declined',
-        after: { familyId: input.familyId, restored: true },
-      });
-    },
-
     async noteCalendarRemoved(input) {
       world.audits.push({
         actionTaken: 'linq_group_plan_calendar_removed',
@@ -455,12 +446,14 @@ export function createMemoryGroupPlanRsvpStore(world: MemoryGroupPlanWorld): Gro
     },
 
     async markCalendarDeclined(input) {
-      const row = world.consents.get(consentKey(input.planId, input.familyId));
-      if (row?.status === 'asked') row.status = 'declined';
+      const row = [...world.consents.values()].find((consent) => consent.id === input.consentId);
+      if (row?.status !== 'asked') return false;
+      row.status = 'declined';
       world.audits.push({
         actionTaken: 'linq_group_plan_calendar_declined',
-        after: { familyId: input.familyId },
+        after: { familyId: row.familyId },
       });
+      return true;
     },
 
     async commitCalendarWrite(input) {

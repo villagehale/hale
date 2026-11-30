@@ -87,11 +87,17 @@ function network() {
   const pages: string[] = [];
   const byKey = new Map<string, string>();
   const answers = new Map<string, Answer>();
-  const state = { slack: 'ok' as 'ok' | 'down', noThread: new Set<string>() };
+  const state = {
+    slack: 'ok' as 'ok' | 'down',
+    /** What Slack waits for before it answers. */
+    slackHeld: null as Promise<void> | null,
+    noThread: new Set<string>(),
+  };
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
   const fetchStub = vi.fn(async (url: string | URL, init?: RequestInit) => {
     const target = String(url);
     if (target === SLACK) {
+      await state.slackHeld;
       if (state.slack === 'down') return new Response('no', { status: 500 });
       pages.push((JSON.parse(String(init?.body)) as { text: string }).text);
       return new Response('ok');
@@ -297,14 +303,30 @@ async function says(
   });
 }
 
-async function oks(who: { userId: string; phone: string }, now: Date) {
-  return considerPrivateCalendarReply(ports(now), {
+async function oks(
+  who: { userId: string; phone: string },
+  now: Date,
+  extra: Record<string, unknown> = {},
+) {
+  return considerPrivateCalendarReply(ports(now, extra), {
     senderUserId: who.userId,
     senderName: 'Parent',
     chatId: dm(who.phone),
-    text: 'yes put it on our calendar',
+    text: 'a reply in their own 1:1',
   });
 }
+
+const readsAs = (
+  decision: 'ok' | 'decline' | 'reopen',
+  first: () => unknown = () => undefined,
+): Record<string, unknown> => ({
+  consentReader: {
+    read: async () => {
+      await first();
+      return { decision, confidence: 'high' as const };
+    },
+  },
+});
 
 async function taps(who: { userId: string }, messageId: string | undefined, now: Date) {
   return considerCalendarTapback(ports(now), {
@@ -421,7 +443,9 @@ async function refuseLedgerRowsOf(familyId: string) {
 const acceptLedgerRows = () => db.exec('drop trigger if exists refuse_rows on channel_messages');
 
 const page = (failure: string, ref: string | undefined) =>
-  `Hale: ops page. site group_plan_calendar_move. failure ${failure}. ref ${ref}.`;
+  `Hale: ops page. site group_plan_calendar_${
+    failure === 'given_up' || failure === 'no_recipient' ? 'over' : 'move'
+  }. failure ${failure}. ref ${ref}.`;
 
 const asksFor = (phone: string, day: string) =>
   net.to(phone, 'calendar_ask').filter((line) => line.body.includes(day));
@@ -727,7 +751,9 @@ describe('who a line may go to is read as it leaves', () => {
     await says('yes', { userId: w.b, phone: B_PHONE }, NOW);
     await lock(w, at(2), NEW_START, slowLeaving(w.b));
     expect(net.to(B_PHONE)).toHaveLength(1);
-    expect(net.pages).toEqual([expect.stringContaining('failure no_recipient.')]);
+    expect(net.pages).toEqual([
+      expect.stringContaining('group_plan_calendar_over. failure no_recipient.'),
+    ]);
     expect(await consentOf(w.famA)).toBeUndefined();
     await run(at(2 + HOUR));
     expect(net.to(B_PHONE)).toHaveLength(1);
@@ -745,7 +771,9 @@ describe('who a line may go to is read as it leaves', () => {
     await lock(w, at(2), NEW_START, slowLeaving(w.b));
     expect(net.to(B_PHONE, 'calendar_moved')).toEqual([]);
     expect(await week(w.famA)).toEqual([NEW_START.toISOString()]);
-    expect(net.pages).toEqual([expect.stringContaining('failure no_recipient.')]);
+    expect(net.pages).toEqual([
+      expect.stringContaining('group_plan_calendar_over. failure no_recipient.'),
+    ]);
     await run(at(2 + HOUR));
     expect(net.to(B_PHONE, 'calendar_moved')).toEqual([]);
   });
@@ -781,6 +809,73 @@ describe('who a line may go to is read as it leaves', () => {
     };
     await lock(w, at(2), NEW_START, stopping);
     expect(net.to(A_PHONE)).toHaveLength(1);
+  });
+
+  /** Asha is asked and drops out; Bo's own yes opens the ask that is owed now. */
+  async function bosOwnAsk(answer: Answer | 'ended') {
+    const w = await world();
+    const A = { userId: w.a, phone: A_PHONE };
+    const B = { userId: w.b, phone: B_PHONE };
+    await says('yes', A, NOW);
+    await says('no', A, at(1));
+    if (answer === 'ended') {
+      void says('yes', B, at(2), { composer: hung() });
+      await vi.waitFor(async () => expect(await consentOf(w.famA)).toBeDefined());
+    } else {
+      net.answers.set(B_PHONE, answer);
+      await says('yes', B, at(2));
+      net.answers.delete(B_PHONE);
+    }
+    await run(at(HOUR));
+    await run(at(2 * HOUR));
+    return { ...w, B };
+  }
+
+  it('the retry of an ask goes to the parent whose yes it is, never one asked before them', async () => {
+    const { famA, B } = await bosOwnAsk('ended');
+    expect(net.to(A_PHONE)).toHaveLength(1);
+    expect(net.to(B_PHONE)).toHaveLength(1);
+    await taps(B, net.to(B_PHONE)[0]?.id, at(3 * HOUR));
+    expect(await week(famA)).toEqual([OLD_START.toISOString()]);
+  });
+
+  it("one parent's Linq key never carries a line to another's number", async () => {
+    await bosOwnAsk('lands_then_500');
+    const [first, ...bos] = net.tries;
+    expect(first?.to).toBe(A_PHONE);
+    expect(bos.map((t) => t.to)).toEqual([B_PHONE, B_PHONE]);
+    expect(new Set(bos.map((t) => t.key)).size).toBe(1);
+  });
+
+  it('a reopened ask is the parent who reopened it, through a retry and a lock', async () => {
+    const w = await world();
+    const A = { userId: w.a, phone: A_PHONE };
+    const B = { userId: w.b, phone: B_PHONE };
+    await says('yes', A, NOW);
+    await oks(A, at(1), readsAs('decline'));
+    expect(await consentOf(w.famA)).toMatchObject({ status: 'declined' });
+    net.answers.set(B_PHONE, 'lands_then_500');
+    // More than a day after the first ask: the reopened one has a day of its own.
+    await considerPrivateCalendarReply(ports(at(26 * HOUR), readsAs('reopen')), {
+      senderUserId: w.b,
+      senderName: 'Bo',
+      chatId: dm(B_PHONE),
+      text: 'put it on after all',
+    });
+    net.answers.delete(B_PHONE);
+    await run(at(27 * HOUR));
+    const [, ...after] = net.tries;
+    expect(after.map((t) => t.to)).toEqual([B_PHONE, B_PHONE]);
+    expect(net.to(B_PHONE)).toHaveLength(1);
+
+    const composer = fakeGroupPlanRsvpComposer();
+    await lock(w, at(28 * HOUR), NEW_START, composer);
+    expect(asksFor(A_PHONE, 'Nov 30')).toEqual([]);
+    expect(composer.calls.map((call) => call.input.facts)).toEqual([
+      expect.objectContaining({ displayName: 'Bo' }),
+    ]);
+    await taps(B, asksFor(B_PHONE, 'Nov 30')[0]?.id, at(29 * HOUR));
+    expect(await week(w.famA)).toEqual([NEW_START.toISOString()]);
   });
 
   it('a household that said no while the ask was written is not asked', async () => {
@@ -835,6 +930,150 @@ describe('who a line may go to is read as it leaves', () => {
   });
 });
 
+describe('an answer is to the ask it was read against', () => {
+  async function declinedWhile(composer: Composer) {
+    const w = await world();
+    const A = { userId: w.a, phone: A_PHONE };
+    await says('yes', A, NOW);
+    const locking = async () => {
+      const locked = lock(w, at(2), NEW_START, composer);
+      await vi.waitFor(async () => {
+        const [row] = await db.database.select().from(schema.linqGroupPlans);
+        expect(row?.startsAt?.toISOString()).toBe(NEW_START.toISOString());
+      });
+      if (composer !== ended) await locked;
+    };
+    const said = await oks(A, at(1), readsAs('decline', locking));
+    expect(said).toMatchObject({ outcome: 'group_plan_calendar_unwritten' });
+    expect(await audits(w.famA, 'linq_group_plan_calendar_declined')).toEqual([]);
+    return { w, A };
+  }
+  const ended = hung();
+
+  it('a no to the old start, read while a lock landed, leaves the new ask to be answered', async () => {
+    const { w, A } = await declinedWhile(fakeGroupPlanRsvpComposer());
+    expect(asksFor(A_PHONE, 'Nov 30')).toHaveLength(1);
+    await taps(A, asksFor(A_PHONE, 'Nov 30')[0]?.id, at(3));
+    expect(await week(w.famA)).toEqual([NEW_START.toISOString()]);
+  });
+
+  it('a no to the old start, read while a lock landed and its process ended, leaves the new ask owed', async () => {
+    const { w } = await declinedWhile(ended);
+    expect(await consentOf(w.famA)).toMatchObject({ status: 'asked' });
+    await run(at(2 + HOUR));
+    expect(asksFor(A_PHONE, 'Nov 30')).toHaveLength(1);
+  });
+
+  it('a no to the ask that stands is that no, once', async () => {
+    const w = await world();
+    const A = { userId: w.a, phone: A_PHONE };
+    await says('yes', A, NOW);
+    expect(await oks(A, at(1), readsAs('decline'))).toMatchObject({
+      outcome: 'group_plan_calendar_declined',
+    });
+    expect(await audits(w.famA, 'linq_group_plan_calendar_declined')).toHaveLength(1);
+    await lock(w, at(2));
+    expect(asksFor(A_PHONE, 'Nov 30')).toEqual([]);
+  });
+
+  it('a reopen of a no that another parent already reopened and answered asks nobody again', async () => {
+    const w = await world();
+    const A = { userId: w.a, phone: A_PHONE };
+    const B = { userId: w.b, phone: B_PHONE };
+    await says('yes', A, NOW);
+    await oks(A, at(1), readsAs('decline'));
+    const bosTurn = async () => {
+      await oks(B, at(2), readsAs('reopen'));
+      await oks(B, at(3), readsAs('decline'));
+    };
+    expect(await oks(A, at(2), readsAs('reopen', bosTurn))).toEqual({ handled: false });
+    expect(net.to(B_PHONE)).toHaveLength(1);
+    expect(net.to(A_PHONE)).toHaveLength(1);
+    expect(await consentOf(w.famA)).toMatchObject({ status: 'declined' });
+  });
+
+  it('a reopened ask Linq refuses is the no again, and the next reopen asks', async () => {
+    const w = await world();
+    const A = { userId: w.a, phone: A_PHONE };
+    await says('yes', A, NOW);
+    await oks(A, at(1), readsAs('decline'));
+    net.answers.set(A_PHONE, 'refuse');
+    await oks(A, at(2), readsAs('reopen'));
+    expect(await consentOf(w.famA)).toMatchObject({ status: 'declined' });
+    net.answers.delete(A_PHONE);
+    await run(at(HOUR));
+    expect(net.to(A_PHONE)).toHaveLength(1);
+    await oks(A, at(HOUR + 1), readsAs('reopen'));
+    expect(net.to(A_PHONE)).toHaveLength(2);
+  });
+
+  /** Plans held as strongly as `share` by the transaction that is about to run `statement`. */
+  function plansHeldBefore(statement: RegExp): string[][] {
+    const held: string[][] = [];
+    const real = db.client.transaction.bind(db.client);
+    vi.spyOn(db.client, 'transaction').mockImplementation((run) =>
+      real((tx) => {
+        const query = tx.query.bind(tx);
+        tx.query = (async (text: string, ...rest: unknown[]) => {
+          if (statement.test(text)) {
+            await query('savepoint look');
+            await query('select id from linq_group_plans for share');
+            const { rows } = await query<{ id: string }>(
+              'select id from linq_group_plans where xmax = pg_current_xact_id()::xid order by id',
+            );
+            await query('rollback to savepoint look');
+            held.push(rows.map(({ id }) => id));
+          }
+          return (query as (...args: unknown[]) => unknown)(text, ...rest);
+        }) as typeof tx.query;
+        return run(tx);
+      }),
+    );
+    return held;
+  }
+
+  it.each([
+    ['an ask is opened', /^insert into "linq_group_plan_calendar_consents"/, 'claim'],
+    ['a no is reopened', /^update "linq_group_plan_calendar_consents"/, 'reopen'],
+    ['an OK is written', /^update "linq_group_plan_calendar_consents" set "status"/, 'write'],
+    ['a copy is moved', /^select .* from "linq_group_plan_calendar_consents"/, 'move'],
+  ] as const)(
+    'a lock and a household take turns on the plan: it is held before %s',
+    async (_what, statement, step) => {
+      const w = await world();
+      // Negative control: a plan nothing below has a reason to hold.
+      await createPostgresGroupPlanRsvpStore(db.database).createPlan({
+        chatId: 'chat-other',
+        familyId: w.famS,
+        title: 'Another plan',
+        startsAt: OLD_START,
+        location: null,
+        rsvpDeadlineAt: null,
+        createdByUserId: w.s,
+        expected: [],
+        now: NOW,
+      });
+      const S = { userId: w.s, phone: S_PHONE };
+      if (step !== 'claim') await says('yes', S, NOW);
+      if (step === 'reopen') await oks(S, at(1), readsAs('decline'));
+      if (step === 'move') {
+        await oks(S, at(1));
+        await lock(w, at(2), NEW_START, fakeGroupPlanRsvpComposer({ fail: true }));
+        await db.database
+          .update(schema.linqGroupPlans)
+          .set({ startsAt: THIRD_START })
+          .where(eq(schema.linqGroupPlans.id, w.plan.id));
+      }
+      const held = plansHeldBefore(statement);
+      if (step === 'claim') await says('yes', S, NOW);
+      if (step === 'reopen') await oks(S, at(2), readsAs('reopen'));
+      if (step === 'write') await oks(S, at(1));
+      if (step === 'move') await run(at(2 + HOUR));
+      expect(held[0]).toEqual([w.plan.id]);
+    },
+  );
+});
+
 describe('every owed line ends', () => {
   it('the run waits out the night, and asks in the morning', async () => {
     const w = await world();
@@ -884,17 +1123,88 @@ describe('every owed line ends', () => {
     const mute = fakeGroupPlanRsvpComposer({ fail: true });
     await lock(w, at(2), NEW_START, mute);
     const { id } = (await consentOf(w.famA)) ?? {};
-    for (let hour = 1; hour <= 4; hour += 1) await run(at(2 + hour * HOUR), mute);
-    expect(net.pages).toEqual([page('line_unwritten', id)]);
+    for (let hour = 1; hour < 24; hour += 1) await run(at(2 + hour * HOUR), mute);
+    // One while it is tried, each UTC day.
+    expect(net.pages).toEqual([page('line_unwritten', id), page('line_unwritten', id)]);
     expect(await consentOf(w.famA)).toMatchObject({ id, status: 'asked' });
 
-    await run(at(3 + 24 * HOUR), mute);
-    expect(net.pages).toEqual([page('line_unwritten', id), page('given_up', id)]);
+    for (let hour = 24; hour < 27; hour += 1) await run(at(2 + hour * HOUR), mute);
+    expect(net.pages.slice(2)).toEqual([page('given_up', id)]);
     expect(await consentOf(w.famA)).toBeUndefined();
-    await run(at(3 + 25 * HOUR));
+    await run(at(2 + 27 * HOUR));
     expect(asksFor(A_PHONE, 'Nov 30')).toEqual([]);
-    await says('yes', A, at(4 + 25 * HOUR));
+    await says('yes', A, at(3 + 27 * HOUR));
     expect(asksFor(A_PHONE, 'Nov 30')).toHaveLength(1);
+  });
+
+  it.each([
+    [
+      'no_recipient',
+      'the parent leaves the household',
+      (w: World) =>
+        db.database.delete(schema.familyMembers).where(eq(schema.familyMembers.userId, w.a)),
+    ],
+    [
+      'given_up',
+      'the plan closes',
+      () => db.database.update(schema.linqGroupPlans).set({ closedAt: at(30) }),
+    ],
+  ])('%s is paged the same day a try already was: %s', async (failure, _what, over) => {
+    const w = await world();
+    await says('yes', { userId: w.a, phone: A_PHONE }, NOW);
+    await lock(w, at(2), NEW_START, fakeGroupPlanRsvpComposer({ fail: true }));
+    const { id } = (await consentOf(w.famA)) ?? {};
+    await over(w);
+    await run(at(2 + HOUR));
+    expect(net.pages).toEqual([page('line_unwritten', id), page(failure, id)]);
+    expect(await consentOf(w.famA)).toBeUndefined();
+  });
+
+  it('a page another run is still sending has not left: the debt stands until one has', async () => {
+    const w = await world();
+    await says('yes', { userId: w.a, phone: A_PHONE }, NOW);
+    const mute = fakeGroupPlanRsvpComposer({ fail: true });
+    await lock(w, at(2), NEW_START, mute);
+    const { id } = (await consentOf(w.famA)) ?? {};
+    net.pages.length = 0;
+    let slackAnswers = () => {};
+    net.state.slackHeld = new Promise((resolve) => {
+      slackAnswers = resolve;
+    });
+    net.state.slack = 'down';
+    const over = at(3 + 24 * HOUR);
+    const claimed = () =>
+      db.database
+        .select({ id: schema.rateLimits.identifier })
+        .from(schema.rateLimits)
+        .where(eq(schema.rateLimits.identifier, `group_plan_calendar_over:${id}`));
+    const first = run(over, mute);
+    await vi.waitFor(async () => expect(await claimed()).toHaveLength(1));
+    await run(over, mute);
+    expect(await consentOf(w.famA)).toMatchObject({ id });
+    slackAnswers();
+    await first;
+    net.state.slack = 'ok';
+    await run(at(4 + 24 * HOUR), mute);
+    expect(net.pages).toEqual([page('given_up', id)]);
+    expect(await consentOf(w.famA)).toBeUndefined();
+  });
+
+  it('a first ask that did not go, whose page Slack did not take, is left to the run', async () => {
+    const w = await world();
+    net.state.slack = 'down';
+    await says('yes', { userId: w.a, phone: A_PHONE }, NOW, {
+      composer: fakeGroupPlanRsvpComposer({
+        body: (input: GroupLineInput) => {
+          if (input.kind === 'calendar_ask') throw new Error('fake voice: model failed');
+          return `${input.kind}.`;
+        },
+      }),
+    });
+    expect(net.to(A_PHONE)).toEqual([]);
+    net.state.slack = 'ok';
+    await run(at(HOUR));
+    expect(asksFor(A_PHONE, 'Nov 20')).toHaveLength(1);
   });
 
   it('a page Slack did not take is tried again before the debt is dropped', async () => {

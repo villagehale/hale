@@ -347,6 +347,7 @@ export async function sendHouseholdPrivateLine(
     recordBody: null,
     surface: 'one_to_one',
     final: input.final,
+    keepsPlace: true,
     pager: failurePageOpsPager(() => database),
     send: async (sendKey) => {
       const sent = await door.text({ to, body: input.body, sendKey });
