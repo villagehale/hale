@@ -43,28 +43,19 @@ export const EMAIL_HANDLE_NEVER = [
   "that Hale wants a child's name, age or other details here",
 ] as const;
 
-/** What a stop from here did. The phone is known only in a chat Hale already holds as its 1:1. */
+/** What a stop from here did: it covers the address, and no phone. */
 export const EMAIL_HANDLE_STOP_FACTS = {
-  address: {
-    stopped: 'Hale will not write again to the email address this message came from',
-    scope:
-      'that covers this address only. Hale cannot tell from here which phone is theirs, so if Hale also texts a phone of theirs, those texts stop when they say so from that phone',
-    comeBack: 'if they want Hale back, saying so here in their own words is enough',
-  },
-  phone: {
-    stopped: 'Hale will not write again in this thread, or text the phone this thread belongs to',
-    comeBack: 'if they want Hale back, saying so from that phone in their own words is enough',
-  },
+  stopped: 'Hale will not write again to the email address this message came from',
+  scope:
+    'that covers this address only. Hale cannot tell from here which phone is theirs, so if Hale also texts a phone of theirs, those texts stop when they say so from that phone',
+  comeBack: 'if they want Hale back, saying so here in their own words is enough',
 } as const;
 
-/** What the confirmation of a stop may never say. `address` only: the phone was not stopped. */
-export const EMAIL_HANDLE_STOP_NEVER = {
-  address: [
-    ...NOTHING_FOUND,
-    'that this message stops Hale texting their phone, or stops every text from Hale',
-  ],
-  phone: NOTHING_FOUND,
-} as const;
+/** What the confirmation of a stop may never say. */
+export const EMAIL_HANDLE_STOP_NEVER = [
+  ...NOTHING_FOUND,
+  'that this message stops Hale texting their phone, or stops every text from Hale',
+] as const;
 
 /** What became of the thing they asked. The words for it are the writer's. */
 export type EmailHandleAnswer =
@@ -76,9 +67,9 @@ export type EmailHandleAnswer =
         | 'not_posted'
         | 'no_source'
         | 'cheer_up'
-        | 'could_not_answer';
+        | 'could_not_answer'
+        | 'stop';
     }
-  | { state: 'stop'; phoneToo: boolean }
   | { state: 'identity' | 'health'; facts: Record<string, string>; mustInclude: readonly string[] };
 
 export interface EmailHandleReplyInput {
@@ -141,14 +132,8 @@ function mustInclude(answer: EmailHandleAnswer): readonly string[] {
   return 'mustInclude' in answer ? answer.mustInclude : [];
 }
 
-function stopScope(answer: EmailHandleAnswer): 'address' | 'phone' | null {
-  if (answer.state !== 'stop') return null;
-  return answer.phoneToo ? 'phone' : 'address';
-}
-
 function factsFor(answer: EmailHandleAnswer): Record<string, string> {
-  const stop = stopScope(answer);
-  if (stop) return { ...EMAIL_HANDLE_STOP_FACTS[stop] };
+  if (answer.state === 'stop') return { ...EMAIL_HANDLE_STOP_FACTS };
   return { ...EMAIL_HANDLE_FACTS, ...('facts' in answer ? answer.facts : {}) };
 }
 
@@ -182,10 +167,9 @@ export function emailHandleRules(
   input: EmailHandleReplyInput,
   numberGiven: boolean,
 ): EmailHandleRules {
-  const stop = stopScope(input.answer);
-  if (stop) {
-    const { comeBack, ...mustConvey } = EMAIL_HANDLE_STOP_FACTS[stop];
-    return { mustConvey, neverTrue: EMAIL_HANDLE_STOP_NEVER[stop] };
+  if (input.answer.state === 'stop') {
+    const { comeBack, ...mustConvey } = EMAIL_HANDLE_STOP_FACTS;
+    return { mustConvey, neverTrue: EMAIL_HANDLE_STOP_NEVER };
   }
   const mustConvey = {
     ...(input.answer.state === 'answered' ? { answer: input.answer.answer } : {}),

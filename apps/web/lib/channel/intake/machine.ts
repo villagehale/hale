@@ -475,6 +475,7 @@ export type IntakeOutcome =
         | 'invalid_number'
         | 'email_handle'
         | 'email_handle_chat_unknown'
+        | 'email_handle_known_chat'
         | 'no_open_conversation'
         | 'group_turn_during_intake'
         | 'opted_out'

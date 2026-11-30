@@ -80,31 +80,19 @@ describe('what the reader of a draft is asked', () => {
     ).toEqual({});
   });
 
-  const stopSaid = async (phoneToo: boolean) => {
+  it('the confirmation of a stop must say it is this address alone, never that a phone stopped', async () => {
     const { voice, seen } = scripted([{ numberGiven: true, text: 'a text' }], [OK]);
-    await voice.write({ ...INPUT, ask: false, answer: { state: 'stop', phoneToo } });
-    return seen as [
-      { facts: unknown; askNow: boolean },
-      { mustConvey: unknown; neverTrue: unknown },
-    ];
-  };
-
-  it('a stop that covers the address alone must say so, and may not say the phone stopped', async () => {
-    const [writer, reader] = await stopSaid(false);
-    const { stopped, scope } = EMAIL_HANDLE_STOP_FACTS.address;
-    expect(writer).toMatchObject({ askNow: false, facts: EMAIL_HANDLE_STOP_FACTS.address });
-    expect(reader.mustConvey).toEqual({ stopped, scope });
-    expect(reader.neverTrue).toEqual([
-      ...EMAIL_HANDLE_NEVER.slice(0, 2),
-      expect.stringContaining('stops Hale texting their phone'),
-    ]);
-  });
-
-  it('a stop that covers the phone too must say that, with no word of a phone that goes on', async () => {
-    const [writer, reader] = await stopSaid(true);
-    expect(writer.facts).toEqual(EMAIL_HANDLE_STOP_FACTS.phone);
-    expect(reader.mustConvey).toEqual({ stopped: EMAIL_HANDLE_STOP_FACTS.phone.stopped });
-    expect(reader.neverTrue).toEqual(EMAIL_HANDLE_NEVER.slice(0, 2));
+    await voice.write({ ...INPUT, ask: false, answer: { state: 'stop' } });
+    const { stopped, scope } = EMAIL_HANDLE_STOP_FACTS;
+    expect(seen[0]).toMatchObject({ askNow: false, facts: EMAIL_HANDLE_STOP_FACTS });
+    expect(seen[1]).toMatchObject({
+      mustConvey: { stopped, scope },
+      neverTrue: [
+        ...EMAIL_HANDLE_NEVER.slice(0, 2),
+        expect.stringContaining('stops Hale texting their phone'),
+      ],
+    });
+    expect(scope).toContain('this address only');
   });
 
   it('may not promise to watch anything, or want anything about a child, from here', async () => {

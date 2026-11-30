@@ -31,6 +31,7 @@ export const IGNORE_REASONS = [
   // the 1:1 door and the intake machine
   'email_handle',
   'email_handle_chat_unknown',
+  'email_handle_known_chat',
   'no_channel_owner',
   'no_open_conversation',
   'group_turn_during_intake',

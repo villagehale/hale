@@ -199,7 +199,9 @@ export const OPS_PAGE_VOCABULARY = {
     ],
     reason: ['write_failed', 'writer_absent'],
   },
-  /** VIL-777 · a 1:1 text from an Apple ID email that got no reply. Linq is asked to retry. */
+  /** VIL-777 · a 1:1 text from an Apple ID email that got no reply. Linq is asked to retry.
+   * `stop_known_chat` was not owed one: a stop in a chat Hale already holds, which stopped the
+   * address and nothing else, so a person looks at it. Its `ref` is the handle's row. */
   email_handle_unsent: {
     reason: [
       'answer_failed',
@@ -208,6 +210,7 @@ export const OPS_PAGE_VOCABULARY = {
       'judge_failed',
       'send_refused',
       'send_unconfirmed',
+      'stop_known_chat',
     ],
   },
   opt_out_hold_unwritten: {},
@@ -480,11 +483,13 @@ function isPerRefPage(page: OpsPage): page is Extract<OpsPage, { site: OpsPagePe
 }
 
 /** The claim's identifier: the site, and for a per-row site its row too. A silent loop is
- * claimed by its own name, so one loop's page does not hide another's. */
+ * claimed by its own name, so one loop's page does not hide another's, and a page about an
+ * Apple ID email that names its row is claimed by that row. */
 function opsPageClaimKey(page: OpsPage): string {
   const site = failureCategory(page.site);
   if (page.site === 'loop_silent') return `${site}:${failureCategory(page.facts.loop)}`;
-  return isPerRefPage(page) ? `${site}:${uuidOr(page.ref, 'redacted')}` : site;
+  const ref = isPerRefPage(page) || page.site === 'email_handle_unsent' ? page.ref : undefined;
+  return ref === undefined ? site : `${site}:${uuidOr(ref, 'redacted')}`;
 }
 
 /** Same vocabulary as CrisisPageOutcome. A page that did not leave is its own outcome,
