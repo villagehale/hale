@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { type Database, schema } from '@hale/db';
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, isNull } from 'drizzle-orm';
+import { connectLinkFamilyEnabled } from '~/lib/auth/connect-link-family';
 import { isParentRole } from '~/lib/channel/role-scope';
 
 /**
@@ -38,6 +39,14 @@ function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
+/** A waiting Google consent, dropped: its code is gone and no question is about it. */
+export const CONSENT_SETTLED = {
+  heldCodeEncrypted: null,
+  heldAskId: null,
+  heldAskEncrypted: null,
+  heldReplyId: null,
+};
+
 export interface MintedChannelSigninToken {
   token: string;
   tokenId: string;
@@ -54,7 +63,14 @@ export interface MintedChannelSigninToken {
  */
 export async function mintChannelSigninTokens(
   database: Database,
-  input: { userId: string; count: number; now: Date; invalidatePrior?: boolean },
+  input: {
+    userId: string;
+    /** The family the ask came from: the only one the link may connect. */
+    familyId: string;
+    count: number;
+    now: Date;
+    invalidatePrior?: boolean;
+  },
 ): Promise<MintedChannelSigninToken[]> {
   // A fresh ask kills every unconsumed link. A continuation of the SAME ask
   // (the Gmail card finishing after the calendar card already left) must not:
@@ -67,6 +83,16 @@ export async function mintChannelSigninTokens(
         and(
           eq(schema.channelSigninTokens.userId, input.userId),
           isNull(schema.channelSigninTokens.consumedAt),
+        ),
+      );
+    // And every consent an earlier link brought back: the new link is the one they asked for.
+    await database
+      .update(schema.channelSigninTokens)
+      .set(CONSENT_SETTLED)
+      .where(
+        and(
+          eq(schema.channelSigninTokens.userId, input.userId),
+          isNotNull(schema.channelSigninTokens.heldCodeEncrypted),
         ),
       );
   }
@@ -82,6 +108,7 @@ export async function mintChannelSigninTokens(
       .insert(schema.channelSigninTokens)
       .values({
         userId: input.userId,
+        familyId: input.familyId,
         tokenHash: hashToken(token),
         expiresAt,
         createdAt: input.now,
@@ -186,30 +213,55 @@ export async function consumeChannelSigninToken(
 /**
  * Sign-in for the Redeem tap. Same gates as {@link consumeChannelSigninToken}, and
  * the same audit row, but the row stays unconsumed. Consent success burns it.
+ *
+ * `confirmed` is the caller saying the code texted to the parent's own number was just
+ * typed for this link: it is written on the row, and Google's consent asks for it.
  */
 export async function presentChannelSigninToken(
   token: string,
   database: Database,
-  opts?: { now?: Date },
+  opts?: { now?: Date; confirmed?: boolean },
 ): Promise<
   | { ok: true; identity: { id: string; email: null }; tokenId: string }
-  | { ok: false; reason: 'not_usable' | 'no_identity' | 'no_family' }
+  | { ok: false; reason: 'not_usable' | IdentityRefusal }
 > {
   const now = opts?.now ?? new Date();
   const pending = await usableChannelSigninToken(token, database, now);
   if (!pending) return { ok: false, reason: 'not_usable' };
 
-  const identity = await channelSigninIdentity(database, pending.userId);
+  const identity = await channelSigninIdentity(database, pending.userId, pending.familyId);
   if (!identity.ok) return identity;
 
-  await database.insert(schema.auditLog).values({
+  const signedIn = {
     familyId: identity.familyId,
     actor: pending.userId,
     actionTaken: 'connector_link_signed_in',
     targetTable: 'channel_signin_tokens',
     targetId: pending.id,
     occurredAt: now,
-  });
+  };
+  if (opts?.confirmed) {
+    // The confirmation and the record of it land together, or neither does (rule #6).
+    const recorded = await database.transaction(async (rawTx) => {
+      const tx = rawTx as unknown as Database;
+      const [row] = await tx
+        .update(schema.channelSigninTokens)
+        .set({ confirmedAt: now })
+        .where(
+          and(
+            eq(schema.channelSigninTokens.id, pending.id),
+            isNull(schema.channelSigninTokens.consumedAt),
+          ),
+        )
+        .returning({ id: schema.channelSigninTokens.id });
+      if (!row) return false;
+      await tx.insert(schema.auditLog).values(signedIn);
+      return true;
+    });
+    if (!recorded) return { ok: false, reason: 'not_usable' };
+  } else {
+    await database.insert(schema.auditLog).values(signedIn);
+  }
 
   return { ok: true, identity: { id: identity.externalAuthId, email: null }, tokenId: pending.id };
 }
@@ -223,28 +275,82 @@ export async function recallChannelSigninParent(
   token: string,
   database: Database,
   opts?: { now?: Date },
-): Promise<{ userId: string; familyId: string; tokenId: string; usable: boolean } | null> {
+): Promise<{
+  userId: string;
+  familyId: string;
+  tokenId: string;
+  usable: boolean;
+  confirmed: boolean;
+} | null> {
   const now = opts?.now ?? new Date();
   if (!token || token.length > 64) return null;
   const [row] = await database
     .select({
       id: schema.channelSigninTokens.id,
       userId: schema.channelSigninTokens.userId,
+      familyId: schema.channelSigninTokens.familyId,
       consumedAt: schema.channelSigninTokens.consumedAt,
       expiresAt: schema.channelSigninTokens.expiresAt,
+      confirmedAt: schema.channelSigninTokens.confirmedAt,
     })
     .from(schema.channelSigninTokens)
     .where(eq(schema.channelSigninTokens.tokenHash, hashToken(token)))
     .limit(1);
   if (!row) return null;
-  const identity = await channelSigninIdentity(database, row.userId);
-  if (!identity.ok) return null;
+  const identity = await channelSigninIdentity(database, row.userId, row.familyId);
+  if (!identity.ok) {
+    if (connectLinkFamilyEnabled()) {
+      console.info({ refused: identity.reason }, 'channel-link: not a link for a family of theirs');
+    }
+    return null;
+  }
   return {
     userId: row.userId,
     familyId: identity.familyId,
     tokenId: row.id,
     usable: row.consumedAt === null && row.expiresAt > now,
+    confirmed: row.confirmedAt !== null,
   };
+}
+
+export type ConnectLinkRefusal = 'not_usable' | 'not_confirmed' | IdentityRefusal;
+
+/**
+ * What a texted link may connect, with CONNECT_LINK_FAMILY_ENABLED on: the family it was
+ * minted for, for the user it was minted for, while they hold a parent seat there and the
+ * link was confirmed by its code. Read again at the consent door and at the callback.
+ */
+export async function resolveConnectLink(
+  database: Database,
+  input: {
+    tokenId: string;
+    userId: string;
+    now?: Date;
+    /** As on {@link consumeChannelSigninTokenById}: a consent may return after expiry. */
+    ignoreExpiry?: boolean;
+  },
+): Promise<{ ok: true; familyId: string } | { ok: false; reason: ConnectLinkRefusal }> {
+  const now = input.now ?? new Date();
+  const [row] = await database
+    .select({
+      familyId: schema.channelSigninTokens.familyId,
+      confirmedAt: schema.channelSigninTokens.confirmedAt,
+    })
+    .from(schema.channelSigninTokens)
+    .where(
+      and(
+        eq(schema.channelSigninTokens.id, input.tokenId),
+        eq(schema.channelSigninTokens.userId, input.userId),
+        isNull(schema.channelSigninTokens.consumedAt),
+        input.ignoreExpiry ? undefined : gt(schema.channelSigninTokens.expiresAt, now),
+      ),
+    )
+    .limit(1);
+  if (!row) return { ok: false, reason: 'not_usable' };
+  const identity = await channelSigninIdentity(database, input.userId, row.familyId);
+  if (!identity.ok) return identity;
+  if (row.confirmedAt === null) return { ok: false, reason: 'not_confirmed' };
+  return { ok: true, familyId: identity.familyId };
 }
 
 /** True when this unconsumed, unexpired token belongs to the signed-in user. */
@@ -285,10 +391,12 @@ export async function consumeChannelSigninTokenById(
      * state single-use, so it holds for an expired row too.
      */
     ignoreExpiry?: boolean;
+    /** The family the caller proved the link belongs to: the burn's audit row goes there. */
+    familyId?: string;
   },
 ): Promise<{ ok: true } | { ok: false; reason: 'not_usable' | 'spent' }> {
   const now = input.now ?? new Date();
-  const identity = await channelSigninIdentity(database, input.userId);
+  const identity = await channelSigninIdentity(database, input.userId, input.familyId ?? null);
   if (!identity.ok) return { ok: false, reason: 'not_usable' };
 
   const burned = await database.transaction(async (rawTx) => {
@@ -323,10 +431,14 @@ async function usableChannelSigninToken(
   token: string,
   database: Database,
   now: Date,
-): Promise<{ id: string; userId: string } | null> {
+): Promise<{ id: string; userId: string; familyId: string | null } | null> {
   if (!token || token.length > 64) return null;
   const [pending] = await database
-    .select({ id: schema.channelSigninTokens.id, userId: schema.channelSigninTokens.userId })
+    .select({
+      id: schema.channelSigninTokens.id,
+      userId: schema.channelSigninTokens.userId,
+      familyId: schema.channelSigninTokens.familyId,
+    })
     .from(schema.channelSigninTokens)
     .where(
       and(
@@ -339,12 +451,15 @@ async function usableChannelSigninToken(
   return pending ?? null;
 }
 
-async function channelSigninIdentity(
+type IdentityRefusal = 'no_identity' | 'no_family' | 'no_parent_seat' | 'ambiguous_family';
+
+export async function channelSigninIdentity(
   database: Database,
   userId: string,
+  /** The family the link was minted for; null on a link older than the column. */
+  linkFamilyId: string | null,
 ): Promise<
-  | { ok: true; externalAuthId: string; familyId: string }
-  | { ok: false; reason: 'no_identity' | 'no_family' }
+  { ok: true; externalAuthId: string; familyId: string } | { ok: false; reason: IdentityRefusal }
 > {
   const [user] = await database
     .select({ externalAuthId: schema.users.externalAuthId })
@@ -357,7 +472,17 @@ async function channelSigninIdentity(
     .select({ familyId: schema.familyMembers.familyId, role: schema.familyMembers.role })
     .from(schema.familyMembers)
     .where(eq(schema.familyMembers.userId, userId));
-  const familyId = memberships.find((m) => isParentRole(m.role))?.familyId;
+  const parentSeats = memberships.filter((m) => isParentRole(m.role));
+  if (connectLinkFamilyEnabled()) {
+    if (linkFamilyId === null && parentSeats.length > 1) {
+      return { ok: false, reason: 'ambiguous_family' };
+    }
+    if (linkFamilyId !== null && !parentSeats.some((m) => m.familyId === linkFamilyId)) {
+      return { ok: false, reason: 'no_parent_seat' };
+    }
+  }
+  const familyId =
+    connectLinkFamilyEnabled() && linkFamilyId !== null ? linkFamilyId : parentSeats[0]?.familyId;
   if (!familyId) return { ok: false, reason: 'no_family' };
   return { ok: true, externalAuthId, familyId };
 }

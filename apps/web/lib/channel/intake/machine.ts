@@ -5,6 +5,7 @@ import type { AnalyticsEvent } from '~/lib/analytics/events';
 import { noteMessage } from '~/lib/analytics/product-hooks';
 import { captureServerEvent, captureWebEvent, hashFamilyId } from '~/lib/analytics/server-capture';
 import { signupFunnelExtras } from '~/lib/analytics/funnel';
+import { connectLinkFamilyEnabled } from '~/lib/auth/connect-link-family';
 import type { ActivityFinder } from '~/lib/channel/activity/lane';
 import { activityPlaceOfPostal } from '~/lib/channel/activity/place';
 import type { AddThemYourselfVoice } from '~/lib/channel/caregiver/add-them-yourself';
@@ -88,6 +89,8 @@ import { resolveVerifiedChannelByPhone, revokeSmsChannel } from '~/lib/channels/
 import { recordCommitment } from '~/lib/commitments/ledger';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { recordCheckpointTold } from '~/lib/health/told';
+import { readHeldConnectAnswer, settleHeldConnect } from '~/lib/integrations/held-connect';
+import { takeHeldReply } from '~/lib/integrations/held-reply';
 import { writeFact } from '~/lib/memory/facts';
 import {
   failurePageCrisisPager,
@@ -395,6 +398,11 @@ export type IntakeOutcome =
    * `delivered` is how many draws landed; zero means nothing was sent this turn.
    */
   | { status: 'secret_santa_draw'; delivered: number }
+  /**
+   * VIL-758 · a parent's own word about the Google consent waiting for it. `spoke` false:
+   * nothing reached them this turn, whatever it settled.
+   */
+  | { status: 'google_connect_answered'; spoke: boolean }
   /** VIL-385 ladder beat that is not yet a provisioned family. */
   | { status: 'first_touch'; step: 'place_asked' | 'place_waiting' | 'find_sent' | 'ages_waiting' }
   | { status: 'follow_up_asked' }
@@ -605,6 +613,7 @@ async function runIntakeTurn(
   const phoneE164 = normalizePhoneE164(inbound.from);
   if (!phoneE164) return senderWithNoPhone(database, inbound, deps);
   const phoneHash = phoneBlindIndex(phoneE164);
+  if (inbound.isGroup !== true) await takeHeldReply(database, inbound);
 
   // 2. #868 · no keyword list. The opt-out reader reads every turn, in any wording and
   // any language; a stop is never throttled away (step 3 still reads an over-limit turn).
@@ -760,6 +769,45 @@ async function runIntakeTurn(
     }
   }
 
+  // 5d. VIL-758 · a Google consent waiting for this parent's own word. Only a 1:1 turn the
+  // opt-out read cleanly called ordinary, and only a clear yes or no to the question still
+  // standing in this very thread. Anything else goes on as the turn it always was.
+  if (connectLinkFamilyEnabled() && inbound.isGroup !== true && turnIntent === 'none') {
+    const owner = await resolveVerifiedChannelByPhone(database, phoneE164);
+    const answer = owner
+      ? await readHeldConnectAnswer(
+          database,
+          { ...inbound, userId: owner.userId },
+          deps.intentReader,
+        )
+      : null;
+    if (answer) {
+      return claimedTurn(database, inbound, now, async () => {
+        const channelMessageId = await writeChannelMessage(
+          database,
+          { familyId: answer.parent.familyId, parentUserId: answer.parent.userId },
+          {
+            direction: 'in',
+            body: inbound.body,
+            providerId: inbound.providerId,
+            at: inbound.receivedAt.toISOString(),
+            channel: inbound.transport === 'imessage' ? 'imessage' : 'sms',
+            chatId: inbound.chatId ?? null,
+            ...(inbound.isGroup === undefined ? {} : { inGroup: inbound.isGroup }),
+          },
+          now,
+        );
+        deps.keepTyping?.();
+        const { spoke } = await settleHeldConnect(database, answer, {
+          channelMessageId,
+          body: inbound.body,
+          now,
+        });
+        return { status: 'google_connect_answered', spoke };
+      });
+    }
+  }
+
   // 6. A live join code outranks whatever conversation this number is already in.
   //
   // It has to be read HERE rather than inside the greeting, because a session shadows
@@ -810,7 +858,11 @@ async function runIntakeTurn(
     const existing = await resolveVerifiedChannelByPhone(database, phoneE164);
     if (existing) {
       // A yes above seated this number, so its resend arrives here rather than at the invite.
-      if (joinDoorModelCopyEnabled() && (await intakeTurnClaimed(database, inbound.providerId))) {
+      // So does the resend of a word about Google, once 5d has acted on it.
+      if (
+        (joinDoorModelCopyEnabled() || connectLinkFamilyEnabled()) &&
+        (await intakeTurnClaimed(database, inbound.providerId))
+      ) {
         return { status: 'duplicate' };
       }
       // Either a caregiver (who gets the one scoped line) or a parent adding one. Any

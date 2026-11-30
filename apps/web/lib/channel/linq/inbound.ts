@@ -35,6 +35,7 @@ import {
 } from '~/lib/channel/proactive/line-health';
 import { normalizePhoneE164 } from '~/lib/channels/phone';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
+import { takeHeldReply } from '~/lib/integrations/held-reply';
 import {
   type GroupReminderHandled,
   takeGroupReminderTurn,
@@ -404,6 +405,11 @@ export async function handleLinqInboundRequest(
   let outcome: InboundRouteOutcome;
   let answered: Record<string, unknown> | null = null;
   try {
+    // The machine takes it too. Not every text in a 1:1 gets there.
+    await takeHeldReply(deps.database, {
+      from: message.senderHandle,
+      providerId: message.messageId,
+    });
     const steered = await steerNotedCoparentOneToOne(deps.database, message, coparentPorts(deps));
     if (steered.type === 'done') {
       outcome = reasoned(steered.count, 'group_coparent_quiet');

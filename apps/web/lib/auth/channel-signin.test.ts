@@ -48,7 +48,12 @@ describe('channel sign-in tokens', () => {
 
   /** One link's worth of the ask — what every case but the pair below needs. */
   async function mintOne(now: Date = NOW) {
-    const [minted] = await mintChannelSigninTokens(db.database, { userId, count: 1, now });
+    const [minted] = await mintChannelSigninTokens(db.database, {
+      userId,
+      familyId,
+      count: 1,
+      now,
+    });
     if (!minted) throw new Error('no token minted');
     return minted;
   }
@@ -86,6 +91,7 @@ describe('channel sign-in tokens', () => {
   it('issues a whole ask at once, each link redeemable on its own', async () => {
     const [calendar, gmail] = await mintChannelSigninTokens(db.database, {
       userId,
+      familyId,
       count: 2,
       now: NOW,
     });
@@ -106,7 +112,12 @@ describe('channel sign-in tokens', () => {
   /** The invalidation is per ASK, not per link: the next ask kills the whole previous
    * message, not just its last link. */
   it('kills every link of the prior ask, not only its last', async () => {
-    const pair = await mintChannelSigninTokens(db.database, { userId, count: 2, now: NOW });
+    const pair = await mintChannelSigninTokens(db.database, {
+      userId,
+      familyId,
+      count: 2,
+      now: NOW,
+    });
     await mintOne(new Date(NOW.getTime() + 1000));
 
     for (const dead of pair) {
@@ -188,6 +199,7 @@ describe('channel sign-in tokens', () => {
   it('burns the presented token when consent succeeds, and only that token', async () => {
     const [calendar, gmail] = await mintChannelSigninTokens(db.database, {
       userId,
+      familyId,
       count: 2,
       now: NOW,
     });
@@ -230,6 +242,7 @@ describe('channel sign-in tokens', () => {
       familyId,
       tokenId: minted.tokenId,
       usable: false,
+      confirmed: false,
     });
     expect(await recallChannelSigninParent('missing-token', db.database)).toBeNull();
   });

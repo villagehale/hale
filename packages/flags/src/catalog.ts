@@ -273,6 +273,10 @@ export const FLAGS = [
   // the number held for the parent it names. Exact `true`. Env-only: read before any family
   // is known, so a PostHog 100% rollout must never be able to light it.
   exact('connect-link-code', 'CONNECT_LINK_CODE_ENABLED', { envOnly: true }),
+  // VIL-758. A texted /connect link connects the family it was minted for and no other, and
+  // only after its code was typed and that parent said yes in their own thread, so nothing is
+  // exchanged, stored or synced before that. Read only with connect-link-code on. Exact `true`. Env-only, as the flag it rides.
+  exact('connect-link-family', 'CONNECT_LINK_FAMILY_ENABLED', { envOnly: true }),
   // VIL-774. Every check of a texted code spends one of its three tries in one statement,
   // so guesses sent at the same moment cannot share a try, and a check on one door never
   // touches a code sent for a texted link (or the reverse). Exact `true`. Env-only: read

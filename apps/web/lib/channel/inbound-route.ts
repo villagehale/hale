@@ -269,6 +269,13 @@ export async function routeInboundText(
       );
       return 'intake_unsent';
     }
+    if (outcome.status === 'google_connect_answered' && !outcome.spoke) {
+      deps.log.error(
+        { providerMessageId: inbound.providerId },
+        "inbound: a parent's word about a Google consent was acted on and nothing was sent",
+      );
+      return 'intake_unsent';
+    }
     if (outcome.status === 'reply_garbled') {
       deps.log.error(
         { providerMessageId: inbound.providerId, reason: outcome.status },

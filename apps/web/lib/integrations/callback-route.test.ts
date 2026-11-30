@@ -106,6 +106,7 @@ describe('GET /api/integrations/callback — consent-fixation binding (rule #1)'
     freshMock.mockResolvedValue('not_enrolled');
     settleSupersededMock.mockResolvedValue('revoked');
     vi.stubEnv('AUTH_SECRET', 'test-signing-secret');
+    vi.stubEnv('CONNECT_LINK_FAMILY_ENABLED', '');
     vi.stubEnv('APP_URL', 'https://app.example.com');
     kickMock.mockResolvedValue({ outcome: 'off' });
     readProfileMock.mockResolvedValue(null);
@@ -259,6 +260,7 @@ describe('GET /api/integrations/callback — the text surface', () => {
     }
     freshMock.mockResolvedValue('not_enrolled');
     vi.stubEnv('AUTH_SECRET', 'test-signing-secret');
+    vi.stubEnv('CONNECT_LINK_FAMILY_ENABLED', '');
     vi.stubEnv('APP_URL', 'https://app.example.com');
     kickMock.mockResolvedValue({ outcome: 'completed' });
     exchangeMock.mockResolvedValue({
@@ -517,6 +519,7 @@ describe('GET /api/integrations/callback — granted-scope validation', () => {
     }
     freshMock.mockResolvedValue('not_enrolled');
     vi.stubEnv('AUTH_SECRET', 'test-signing-secret');
+    vi.stubEnv('CONNECT_LINK_FAMILY_ENABLED', '');
     vi.stubEnv('APP_URL', 'https://app.example.com');
     noticeMock.mockResolvedValue({ status: 'sent', channelMessageId: 'cm-1' });
     kickMock.mockResolvedValue({ outcome: 'off' });

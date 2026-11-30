@@ -9,6 +9,7 @@ process.env.CLAIM_READER_MODE ??= 'off';
 
 // #868: keywords.ts is gone; stop/start is a model read. Every test gets the scripted
 // reader unless it hands its own (deps.optOutReader) or installs another.
+import { vi } from 'vitest';
 import { setSharedOptOutReader } from '~/lib/channel/intake/opt-out-reader';
 import { scriptedOptOutReader } from '~/lib/channel/intake/scripted-opt-out-reader.fixture';
 import { setSharedRecMorningReader } from '~/lib/channel/rec-morning/read';
@@ -22,3 +23,11 @@ setSharedOptOutReader(scriptedOptOutReader);
 setSharedSpokenLineWriter(scriptedSpokenLineWriter);
 setSharedRecMorningReader(scriptedRecMorningReader);
 setSharedRecMorningTopicPicker(scriptedRecMorningTopicPicker);
+
+// VIL-758: with CONNECT_LINK_FAMILY_ENABLED on (the flags-on run), the outbound door asks db()
+// before every send, and db() has nothing behind it here. connect-link-family.pglite.test.ts
+// has a database and takes the real one back.
+vi.mock('~/lib/integrations/held-reply', async (load) => ({
+  ...(await load<typeof import('~/lib/integrations/held-reply')>()),
+  endHeldConsentsAt: async () => true,
+}));

@@ -30,6 +30,9 @@ import type { RateLimitOptions } from './limiter';
 export const RATE_LIMITS = {
   ingest: { limit: 120, windowSec: 60 },
   auth: { limit: 20, windowSec: 60 },
+  // Keyed by the link's row: one dead connect link earns its own parent one fresh text an
+  // hour, however often it is tapped. Fail-closed.
+  'connect-dead-link': { limit: 1, windowSec: 3600 },
   'avatar-upload': { limit: 20, windowSec: 3600 },
   'sms-otp-send': { limit: 5, windowSec: 3600 },
   'sms-otp-verify': { limit: 10, windowSec: 3600 },

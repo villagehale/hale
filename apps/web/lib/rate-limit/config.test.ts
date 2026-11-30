@@ -60,6 +60,8 @@ describe('RATE_LIMITS — generous enough to stay invisible', () => {
       // side (claiming an account by its number), so it carries the same hour budget —
       // signing out must not buy a fresh allowance.
       'claim-phone-send',
+      // A text and a model call per fresh link, so a dead link earns one an hour.
+      'connect-dead-link',
       'sms-inbound',
       // VIL-777: the same conversation from an Apple ID email, keyed by the handle.
       'email-handle-inbound',

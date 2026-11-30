@@ -67,6 +67,8 @@
     "eval:team-schedule:dry": "node evals/run-team-schedule-eval.mjs --dry",
     "eval:join-door": "node evals/run-join-door-eval.mjs --cached-only",
     "eval:join-door:dry": "node evals/run-join-door-eval.mjs --dry",
+    "eval:google-connect-confirm": "node evals/run-google-connect-confirm-eval.mjs --cached-only",
+    "eval:google-connect-confirm:dry": "node evals/run-google-connect-confirm-eval.mjs --dry",
     "eval:billing-notice:dry": "node evals/run-billing-notice-eval.mjs --dry",
     "eval:intro-voice": "node evals/run-intro-voice-eval.mjs --cached-only",
     "eval:intro-group-voice": "node evals/run-intro-group-voice-eval.mjs --cached-only",

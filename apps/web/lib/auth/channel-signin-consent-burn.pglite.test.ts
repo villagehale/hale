@@ -19,10 +19,11 @@ const AFTER_EXPIRY = new Date(NOW.getTime() + CHANNEL_SIGNIN_TTL_MS + 60_000);
 describe('consumeChannelSigninTokenById on a consent that outlived its link', () => {
   let db: TestDb;
   let userId: string;
+  let familyId: string;
 
   beforeAll(async () => {
     db = await createTestDb();
-    ({ parentUserId: userId } = await seedFamily(db.database));
+    ({ parentUserId: userId, familyId } = await seedFamily(db.database));
     await db.database
       .update(schema.users)
       .set({ externalAuthId: 'sms:consent-burn' })
@@ -34,7 +35,12 @@ describe('consumeChannelSigninTokenById on a consent that outlived its link', ()
   });
 
   it('refuses an expired link by default, and spends it exactly once when told to', async () => {
-    const [link] = await mintChannelSigninTokens(db.database, { userId, count: 1, now: NOW });
+    const [link] = await mintChannelSigninTokens(db.database, {
+      userId,
+      familyId,
+      count: 1,
+      now: NOW,
+    });
     if (!link) throw new Error('expected a token');
     const input = { tokenId: link.tokenId, userId, now: AFTER_EXPIRY };
 

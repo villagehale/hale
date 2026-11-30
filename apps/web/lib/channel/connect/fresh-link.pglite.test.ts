@@ -87,6 +87,7 @@ describe('textFreshConnectorLink', () => {
   it('texts a Gmail link when the Gmail connect failed, and leaves the old token spent', async () => {
     const [oldLink] = await mintChannelSigninTokens(db.database, {
       userId: parentUserId,
+      familyId,
       count: 1,
       now: NOW,
     });
