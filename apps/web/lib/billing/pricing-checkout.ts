@@ -9,6 +9,7 @@ import {
 import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { familyAlreadySubscribed } from '~/lib/billing/already-subscribed';
 import { smsExternalAuthId } from '~/lib/billing/new-visitor-join';
+import { type PurchaseGuard, purchaseGuard } from '~/lib/billing/one-open-checkout';
 import {
   type PricingBindInput,
   recordPricingBindAnalytics,
@@ -611,8 +612,12 @@ async function onboardPaidFamily(
     sessionId: string;
     subscriptionId: string | null;
     now: Date;
+    guard: PurchaseGuard | null;
   },
 ): Promise<{ familyId: string; duplicate: boolean; created: boolean }> {
+  const isDuplicate = async (familyId: string, actor: string) =>
+    (input.guard !== null && (await input.guard.holdsAnotherPlan(tx, { familyId, actor }))) ||
+    existingSubscriptionDiffers(tx, familyId, input.subscriptionId);
   const [channel] = await tx
     .select({
       familyId: schema.parentChannels.familyId,
@@ -628,7 +633,7 @@ async function onboardPaidFamily(
     )
     .limit(1);
   if (channel) {
-    const duplicate = await existingSubscriptionDiffers(tx, channel.familyId, input.subscriptionId);
+    const duplicate = await isDuplicate(channel.familyId, channel.userId);
     if (!duplicate) await raisePlan(tx, channel.familyId, input.tier, input.now);
     await writeBindAudit(tx, {
       ...input,
@@ -661,11 +666,7 @@ async function onboardPaidFamily(
     .where(eq(schema.familyMembers.userId, userId))
     .limit(1);
   if (membership) {
-    const duplicate = await existingSubscriptionDiffers(
-      tx,
-      membership.familyId,
-      input.subscriptionId,
-    );
+    const duplicate = await isDuplicate(membership.familyId, userId);
     if (!duplicate) await raisePlan(tx, membership.familyId, input.tier, input.now);
     await writeBindAudit(tx, {
       ...input,
@@ -720,7 +721,10 @@ function attemptsLeft(attemptCount: number, spent: number): number {
 export async function verifyPricingCheckoutCode(
   database: Database,
   input: { sessionId: string; code: string; now?: Date },
-  deps: { onBound?: (bound: PricingBindInput) => Promise<void> } = {},
+  deps: {
+    onBound?: (bound: PricingBindInput) => Promise<void>;
+    guard?: PurchaseGuard | null;
+  } = {},
 ): Promise<PricingVerifyResult> {
   const now = input.now ?? new Date();
   const sessionId = pricingCheckoutSessionId(input.sessionId);
@@ -730,9 +734,10 @@ export async function verifyPricingCheckoutCode(
   if (payment.endedAt) return { status: 'payment_ended' };
   if (payment.boundAt) return { status: 'already_bound' };
 
+  const guard = deps.guard === undefined ? purchaseGuard() : deps.guard;
   const code = input.code.trim();
-  const outcome: VerifyOutcome = await database.transaction(
-    async (rawTx): Promise<VerifyOutcome> => {
+  const bind = () =>
+    database.transaction(async (rawTx): Promise<VerifyOutcome> => {
       const tx = rawTx as unknown as Database;
       await tx.execute(
         sql`select pg_advisory_xact_lock(hashtext(${`pricing-session:${sessionId}`}))`,
@@ -844,6 +849,7 @@ export async function verifyPricingCheckoutCode(
         sessionId,
         subscriptionId: fresh.stripeSubscriptionId,
         now,
+        guard,
       });
       await tx
         .update(schema.pricingCheckoutPayments)
@@ -864,8 +870,15 @@ export async function verifyPricingCheckoutCode(
           now,
         },
       };
-    },
-  );
+    });
+  const outcome = await (guard ? guard.confirm(database, bind) : bind());
+  if (guard && outcome.bind) {
+    guard.report(database, {
+      familyId: outcome.bind.familyId,
+      tier: outcome.bind.tier,
+      duplicate: outcome.status === 'already_subscribed',
+    });
+  }
   if (outcome.bind) {
     const notify = deps.onBound ?? recordPricingBindAnalytics;
     try {

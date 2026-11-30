@@ -38,12 +38,23 @@ export interface CheckoutSessionParams {
   readonly adsContext?: AdsCheckoutContext;
 }
 
+/** Gives up on the request. Absent, a request waits for as long as Stripe takes. */
+export interface StripeRequestOptions {
+  signal?: AbortSignal;
+}
+
 export interface StripeCheckoutClient {
-  createCheckoutSession(params: CheckoutSessionParams): Promise<{ url: string }>;
+  /** `id` is Stripe's session id, whenever Stripe's response carried one. */
+  createCheckoutSession(
+    params: CheckoutSessionParams,
+    options?: StripeRequestOptions,
+  ): Promise<{ url: string; id?: string }>;
   retrieveCheckoutSession?(
     sessionId: string,
-    options?: { expand?: readonly string[] },
+    options?: StripeRequestOptions & { expand?: readonly string[] },
   ): Promise<unknown | null>;
+  /** Closes an open session so it can no longer be paid. Throws when Stripe refuses. */
+  expireCheckoutSession?(sessionId: string, options?: StripeRequestOptions): Promise<void>;
 }
 
 const STRIPE_CHECKOUT_ENDPOINT = 'https://api.stripe.com/v1/checkout/sessions';
@@ -59,7 +70,7 @@ export function stripeCheckoutClientFromEnv(
   const secret = env.STRIPE_SECRET_KEY;
   if (!secret) return null;
   return {
-    async createCheckoutSession(params) {
+    async createCheckoutSession(params, options) {
       const form = checkoutForm(params);
       const headers: Record<string, string> = {
         authorization: `Bearer ${secret}`,
@@ -72,15 +83,26 @@ export function stripeCheckoutClientFromEnv(
         method: 'POST',
         headers,
         body: form.toString(),
+        signal: options?.signal,
       });
       if (!res.ok) {
         throw new Error(`stripe checkout session create failed: ${res.status}`);
       }
-      const json = (await res.json()) as { url?: unknown };
+      const json = (await res.json()) as { url?: unknown; id?: unknown };
       if (typeof json.url !== 'string' || json.url.length === 0) {
         throw new Error('stripe checkout session response missing url');
       }
-      return { url: json.url };
+      return typeof json.id === 'string' ? { url: json.url, id: json.id } : { url: json.url };
+    },
+    async expireCheckoutSession(sessionId, options) {
+      const res = await fetchImpl(`${STRIPE_CHECKOUT_ENDPOINT}/${sessionId}/expire`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${secret}` },
+        signal: options?.signal,
+      });
+      if (!res.ok) {
+        throw new Error(`stripe checkout session expire failed: ${res.status}`);
+      }
     },
     async retrieveCheckoutSession(sessionId, options) {
       const expand = new URLSearchParams(
@@ -90,6 +112,7 @@ export function stripeCheckoutClientFromEnv(
       const res = await fetchImpl(url, {
         method: 'GET',
         headers: { authorization: `Bearer ${secret}` },
+        signal: options?.signal,
       });
       if (res.status === 404) return null;
       if (!res.ok) {
@@ -110,7 +133,7 @@ export function stripeCheckoutClientFromEnv(
  * must put the tier we're selling there. The subscription itself carries the real
  * price (items.data[0].price.id), so subscription.* events map from that, not metadata.
  */
-function checkoutForm(params: CheckoutSessionParams): URLSearchParams {
+export function checkoutForm(params: CheckoutSessionParams): URLSearchParams {
   const form = new URLSearchParams({
     mode: 'subscription',
     'line_items[0][price]': params.priceId,
