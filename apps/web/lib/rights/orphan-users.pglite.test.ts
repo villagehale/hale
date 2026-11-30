@@ -597,8 +597,18 @@ describe('who the orphan sweep never touches', () => {
       windowStart: ago(ORPHAN_TEXT_WINDOW_MS - 1),
       count: 1,
     });
+    // Another limiter of the same number says nothing of a text, however recent it is.
+    await db.database.insert(schema.rateLimits).values({
+      identifier: o.hash,
+      route: 'sms-otp-verify',
+      windowStart: ago(1_000),
+      count: 1,
+    });
     await expectKeptOnlyBy(o.userId, 'recent_text', () =>
-      db.database.update(schema.rateLimits).set({ windowStart: ago(ORPHAN_TEXT_WINDOW_MS) }),
+      db.database
+        .update(schema.rateLimits)
+        .set({ windowStart: ago(ORPHAN_TEXT_WINDOW_MS) })
+        .where(eq(schema.rateLimits.route, 'sms-inbound')),
     );
   });
 

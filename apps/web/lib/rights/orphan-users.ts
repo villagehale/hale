@@ -4,6 +4,7 @@ import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm';
 import { smsExternalAuthId } from '../billing/new-visitor-join.js';
 import { stripDepartedPayerNotices } from '../billing/notices/retention.js';
 import { POLICY_VERSION } from '../consent.js';
+import type { RateLimitRoute } from '../rate-limit/config.js';
 
 /**
  * VIL-355 follow-up · the account that outlived every household it belonged to.
@@ -83,7 +84,7 @@ export const ORPHAN_CHECKOUT_WINDOW_MS = 30 * DAY_MS;
 export const ORPHAN_TEXT_WINDOW_MS = 30 * DAY_MS;
 
 /** The intake limiter's route (intake/machine.ts), keyed by the number's blind index. */
-const INTAKE_LIMITER_ROUTE = 'sms-inbound';
+const INTAKE_LIMITER_ROUTE: RateLimitRoute = 'sms-inbound';
 
 /** Why a seatless account is left as it is. One per person, the first that holds. */
 export const ORPHAN_KEEP_REASONS = [
