@@ -683,7 +683,7 @@ const SCHOOL_BREAK_TEMPLATE_KEYS: readonly string[] = [
 ];
 
 /** A row whose own lane has a kill switch, and it is off. */
-function laneSwitchedOff(kind: string, templateKey: string | null): boolean {
+export function laneSwitchedOff(kind: string, templateKey: string | null): boolean {
   if (kind === REGISTRATION_OPENING_KIND && !ownCityRegistrationEnabled()) return true;
   return SCHOOL_BREAK_TEMPLATE_KEYS.includes(templateKey ?? '') && !schoolBreakEnabled();
 }

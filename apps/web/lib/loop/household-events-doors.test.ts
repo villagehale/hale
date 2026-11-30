@@ -94,6 +94,8 @@ const DOORS: Record<string, Door> = {
   'apps/web/lib/channel/group-plan/send.ts': 'scoped',
   'apps/web/lib/reviews/capture.ts': 'scoped',
   'apps/web/lib/reviews/subject.ts': 'scoped',
+  // VIL-739: joins to tell a calendar copy from a Hale event; only a count leaves, to #ops
+  'apps/web/lib/monitoring/loop-liveness.ts': 'harness',
   'apps/web/lib/testing/onboarding-live-harness.ts': 'harness',
 };
 

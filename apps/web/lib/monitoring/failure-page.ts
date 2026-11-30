@@ -313,6 +313,9 @@ export const OPS_PAGE_VOCABULARY = {
   // VIL-767. The loop guard could not read its state, so that group turn ran unguarded, or
   // could not write down what Hale answered.
   group_loop_guard_unread: {},
+  // VIL-739. A live loop whose work has been due for 72 hours and that did none of it.
+  // `count` is how much is due.
+  loop_silent: { loop: ['reminders', 'proactive_review', 'watched_spots', 'group_reminders'] },
   proactive_decider_failed: { reason: ['model_failed', 'unparsed'] },
   // VIL-719 · a tell-after text (the text after Hale did a tell-after action) the model
   // could not write. Nothing was sent; the action stands. Paged only while
@@ -442,9 +445,11 @@ function isPerRefPage(page: OpsPage): page is Extract<OpsPage, { site: OpsPagePe
   return (OPS_PAGE_PER_REF as readonly string[]).includes(page.site);
 }
 
-/** The claim's identifier: the site, and for a per-row site its row too. */
+/** The claim's identifier: the site, and for a per-row site its row too. A silent loop is
+ * claimed by its own name, so one loop's page does not hide another's. */
 function opsPageClaimKey(page: OpsPage): string {
   const site = failureCategory(page.site);
+  if (page.site === 'loop_silent') return `${site}:${failureCategory(page.facts.loop)}`;
   return isPerRefPage(page) ? `${site}:${uuidOr(page.ref, 'redacted')}` : site;
 }
 
@@ -839,6 +844,13 @@ function hourWindowStart(now: Date): Date {
   return new Date(
     Math.floor(now.getTime() / DEFERRED_PILEUP_WINDOW_MS) * DEFERRED_PILEUP_WINDOW_MS,
   );
+}
+
+/** The window one page of this site stands for: an hour, or a UTC day for a silent loop,
+ * which stays silent until someone acts. */
+function opsPageWindowStart(page: OpsPage, now: Date): Date {
+  if (page.site !== 'loop_silent') return hourWindowStart(now);
+  return new Date(Math.floor(now.getTime() / DAY_MS) * DAY_MS);
 }
 
 /** No canary household can exist without the encryption key its blind index needs.
@@ -2511,26 +2523,29 @@ export function failurePageCrisisPager(
 
 /**
  * Process-local dedupe for an ops page whose claim insert threw (the database is
- * failing). Keyed on the same hour bucket as the claim, so a flood is still one page per
- * site per hour on this instance. Entries from older hours are pruned on insert.
+ * failing). Keyed on the same window as the claim, so a flood is still one page per
+ * site per window on this instance. Entries a day old are pruned on insert.
  */
 const opsPagesWithoutClaim = new Set<string>();
 
 function takeInProcess(site: string, windowStart: Date): string | null {
-  const hour = windowStart.toISOString();
-  for (const key of opsPagesWithoutClaim) {
-    if (!key.endsWith(`@${hour}`)) opsPagesWithoutClaim.delete(key);
+  const key = `${site}@${windowStart.toISOString()}`;
+  for (const taken of opsPagesWithoutClaim) {
+    const age = windowStart.getTime() - Date.parse(taken.slice(taken.indexOf('@') + 1));
+    if (Math.abs(age) >= DAY_MS) opsPagesWithoutClaim.delete(taken);
   }
-  const key = `${site}@${hour}`;
   if (opsPagesWithoutClaim.has(key)) return null;
   opsPagesWithoutClaim.add(key);
   return key;
 }
 
-/** A page with no claim row to take: deduped in this process only, per site and hour. */
+/** A page with no claim row to take: deduped in this process only, per site and window. */
 async function pageWithoutClaim(page: OpsPage, deps: FailurePageDeps): Promise<OpsPagerOutcome> {
   const post = deps.post ?? ((text: string) => postOpsSlack(text));
-  const key = takeInProcess(opsPageClaimKey(page), hourWindowStart(deps.now ?? new Date()));
+  const key = takeInProcess(
+    opsPageClaimKey(page),
+    opsPageWindowStart(page, deps.now ?? new Date()),
+  );
   if (key === null) return 'already_paged';
   const outcome = pagerOutcome(await postAlert(post, OPS_PAGE_ROUTE, composeOpsPageAlert(page)));
   if (outcome !== 'paged') opsPagesWithoutClaim.delete(key);
@@ -2539,9 +2554,10 @@ async function pageWithoutClaim(page: OpsPage, deps: FailurePageDeps): Promise<O
 
 /**
  * VIL-602 · the one way a path pages #ops. A body-free URGENT log, then a claim on
- * `ops:page` for this site (and row, for a per-row site) and hour, then the post. A second
- * page of the same claim in the same hour is `already_paged`; a post that did not leave
- * releases the claim, so the next occurrence tries again. Never throws.
+ * `ops:page` for this site (and row, for a per-row site) and hour, or UTC day for a silent
+ * loop, then the post. A second page of the same claim in the same window is
+ * `already_paged`; a post that did not leave releases the claim, so the next occurrence
+ * tries again. Never throws.
  */
 export async function pageOps(
   database: Database,
@@ -2560,7 +2576,7 @@ export async function pageOps(
     `URGENT: ${site} - paging #ops`,
   );
   const text = composeOpsPageAlert(page);
-  const windowStart = hourWindowStart(now);
+  const windowStart = opsPageWindowStart(page, now);
   const stamp = claimStamp(now);
   const key = opsPageClaimKey(page);
   let claimed: boolean;

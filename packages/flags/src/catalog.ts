@@ -254,6 +254,9 @@ export const FLAGS = [
   exact('team-schedule-send-receipt', 'TEAM_SCHEDULE_SEND_RECEIPT_ENABLED'),
   // VIL-734. A group reminder that closes failed pages #ops. Exact `true`.
   exact('group-reminder-unsent-page', 'GROUP_REMINDER_UNSENT_PAGE_ENABLED'),
+  // VIL-739. A live loop that has had due work for 72 hours and done none of it pages
+  // #ops. Exact `true`. Env-only: read with no family.
+  exact('loop-liveness-alert', 'LOOP_LIVENESS_ALERT_ENABLED', { envOnly: true }),
   exact('untrusted-field-marking', 'UNTRUSTED_FIELD_MARKING_ENABLED'),
   exact('friend-voice-model-fields', 'FRIEND_VOICE_MODEL_FIELDS_ENABLED'),
   // VIL-721. Onboarding in the thread: the kids' activities asked after their ages,

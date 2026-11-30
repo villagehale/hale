@@ -11,12 +11,14 @@ import {
   claimDeliveryIncident,
   loadDeliveryStats,
 } from '~/lib/monitoring/delivery-health';
+import { pageOps } from '~/lib/monitoring/failure-page';
 import {
   checkLinqCapacity,
   countDbChatIds,
   countLinqChats,
   rateLimitLatchStore,
 } from '~/lib/monitoring/linq-capacity';
+import { checkLoopLiveness } from '~/lib/monitoring/loop-liveness';
 import { postOpsSlack } from '~/lib/monitoring/ops-slack';
 
 // Node runtime: instantiates pg-boss (prepared statements, raw pg) — not edge.
@@ -27,7 +29,7 @@ export const maxDuration = 120;
  * GET /api/cron/queue-maintenance — the queue's own upkeep, on a Vercel Cron
  * schedule (yul1). Cron-secret gated like every cron route.
  *
- * Five jobs, all of the same kind: things a single request cannot finish for itself.
+ * Six jobs, all of the same kind: things a single request cannot finish for itself.
  *   1. pg-boss maintenance — expire stuck `active` jobs, archive completed (recipe #2).
  *   2. The inbound hand-off reconciler — re-drive texts that were recorded but whose
  *      enqueue failed. A provider retry cannot do it (the claim index makes the retry a
@@ -40,6 +42,9 @@ export const maxDuration = 120;
  *   5. Linq chat-ID capacity — counts the line's chat IDs and pages Slack #ops once per
  *      upward crossing of 70% and 90%. Monitoring only; it gates no send
  *      (linq-capacity.ts).
+ *   6. Loop liveness — pages Slack #ops when a live loop has had due work for 72 hours and
+ *      done none of it. Read-only, behind a flag, and last: a read of its that fails is a
+ *      named outcome and fails nothing here (loop-liveness.ts).
  *
  * Sequential, and maintenance goes first: if it throws, the run fails here and the
  * reconciler waits for the next tick ten minutes later. That is the right order —
@@ -75,7 +80,15 @@ export const GET = cronRoute('queue-maintenance', async () => {
       },
       new Date(),
     );
-    return NextResponse.json({ ok: true, inbound, claims, health, capacity }, { status: 200 });
+    const loops = await checkLoopLiveness(
+      database,
+      { page: (page) => pageOps(database, page) },
+      new Date(),
+    );
+    return NextResponse.json(
+      { ok: true, inbound, claims, health, capacity, loops },
+      { status: 200 },
+    );
   } catch (err) {
     // Surface the failure instead of 500-ing silently: log to the platform, then
     // re-throw so the run stays a real error, not a masked success (rule #8).

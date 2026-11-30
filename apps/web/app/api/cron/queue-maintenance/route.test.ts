@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const calls: string[] = [];
 const checkDeliveryHealthMock = vi.fn();
 const checkLinqCapacityMock = vi.fn();
+const checkLoopLivenessMock = vi.fn();
 const countLinqChatsMock = vi.fn();
 const listLinqChatsPageStub = vi.fn();
 const countDbChatIdsStub = vi.fn();
@@ -48,6 +49,16 @@ vi.mock('~/lib/monitoring/linq-capacity', () => ({
   countDbChatIds: countDbChatIdsStub,
   rateLimitLatchStore: () => latchStore,
 }));
+vi.mock('~/lib/monitoring/loop-liveness', () => ({
+  checkLoopLiveness: (...args: unknown[]) => {
+    calls.push('loops');
+    return checkLoopLivenessMock(...args);
+  },
+}));
+const pageOpsMock = vi.fn();
+vi.mock('~/lib/monitoring/failure-page', () => ({
+  pageOps: (...args: unknown[]) => pageOpsMock(...args),
+}));
 vi.mock('~/lib/channel/linq/transport', () => ({ listLinqChatsPage: listLinqChatsPageStub }));
 vi.mock('~/lib/db', () => ({ db: () => ({}) }));
 
@@ -63,6 +74,8 @@ describe('GET /api/cron/queue-maintenance', () => {
     calls.length = 0;
     checkDeliveryHealthMock.mockReset();
     checkLinqCapacityMock.mockReset();
+    checkLoopLivenessMock.mockReset();
+    pageOpsMock.mockReset();
     countLinqChatsMock.mockReset();
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
@@ -80,21 +93,41 @@ describe('GET /api/cron/queue-maintenance', () => {
     expect(calls).toEqual([]);
   });
 
-  it('runs the capacity watch after delivery health and answers its outcome', async () => {
+  it('runs the loop monitor last, paging through pageOps', async () => {
     const { GET } = await import('./route');
     checkDeliveryHealthMock.mockResolvedValue({ outcome: 'healthy', attempted: 0, failed: 0 });
     checkLinqCapacityMock.mockResolvedValue({ outcome: 'below', total: 12, rearmed: [] });
+    checkLoopLivenessMock.mockResolvedValue({ skipped: 'read_failed' });
 
     const response = await GET(request());
 
     expect(response.status).toBe(200);
-    expect(calls).toEqual(['maintenance', 'inbound', 'claims', 'health', 'capacity']);
+    expect(calls.at(-1)).toBe('loops');
+    expect(await response.json()).toMatchObject({ loops: { skipped: 'read_failed' } });
+    const [database, deps, now] = checkLoopLivenessMock.mock.calls.at(-1) ?? [];
+    expect(now).toBeInstanceOf(Date);
+    const page = { site: 'loop_silent', facts: { loop: 'reminders' }, count: 1 };
+    await deps.page(page);
+    expect(pageOpsMock).toHaveBeenCalledWith(database, page);
+  });
+
+  it('runs the capacity watch after delivery health and answers its outcome', async () => {
+    const { GET } = await import('./route');
+    checkDeliveryHealthMock.mockResolvedValue({ outcome: 'healthy', attempted: 0, failed: 0 });
+    checkLinqCapacityMock.mockResolvedValue({ outcome: 'below', total: 12, rearmed: [] });
+    checkLoopLivenessMock.mockResolvedValue({ skipped: 'flag_off' });
+
+    const response = await GET(request());
+
+    expect(response.status).toBe(200);
+    expect(calls).toEqual(['maintenance', 'inbound', 'claims', 'health', 'capacity', 'loops']);
     expect(await response.json()).toEqual({
       ok: true,
       inbound: { redriven: 0 },
       claims: { swept: 0 },
       health: { outcome: 'healthy', attempted: 0, failed: 0 },
       capacity: { outcome: 'below', total: 12, rearmed: [] },
+      loops: { skipped: 'flag_off' },
     });
 
     const [, deps, now] = checkLinqCapacityMock.mock.calls[0] ?? [];
