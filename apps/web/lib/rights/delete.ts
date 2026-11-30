@@ -507,20 +507,17 @@ export async function runDeletionSweep(
   // cascades from `families`, and that row is the orphan sweep's whole evidence that a
   // person ever held a channel — so a parent erased below is invisible to a sweep that
   // runs afterwards, and their name, address and sign-in identity survive the erasure
-  // they asked for. These ids are that evidence, carried across the cascade by hand.
+  // they asked for. These rows are that evidence, carried across the cascade by hand.
   const stranded =
     familyIds.length === 0
       ? []
-      : [
-          ...new Set(
-            (
-              await database
-                .select({ userId: schema.parentChannels.userId })
-                .from(schema.parentChannels)
-                .where(inArray(schema.parentChannels.familyId, familyIds))
-            ).map((row) => row.userId),
-          ),
-        ];
+      : await database
+          .select({
+            userId: schema.parentChannels.userId,
+            phoneHash: schema.parentChannels.phoneE164Hash,
+          })
+          .from(schema.parentChannels)
+          .where(inArray(schema.parentChannels.familyId, familyIds));
 
   // VIL-553 · held opt-out reads are keyed by the number and the text alone, out of the
   // cascade's reach. Read before the delete, like `stranded`.

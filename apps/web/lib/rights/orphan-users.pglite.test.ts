@@ -8,7 +8,11 @@ import { encryptString } from '~/lib/crypto/string-cipher';
 import { type TestDb, createTestDb } from '~/lib/testing/pglite';
 import { runDeletionSweep } from './delete';
 import {
+  ORPHAN_CHECKOUT_WINDOW_MS,
+  ORPHAN_MIN_AGE_MS,
+  ORPHAN_TEXT_WINDOW_MS,
   ORPHAN_USER_SWEEP_ENABLED_ENV,
+  emptyOrphanSweepSummary,
   runOrphanUserSweep,
   selectOrphanedUsers,
 } from './orphan-users';
@@ -26,6 +30,9 @@ import {
 
 const KEY = Buffer.alloc(32, 7).toString('base64');
 const NOW = new Date('2026-09-16T14:12:00.000Z');
+
+/** Older than every window the sweep waits out, so only the fact under test keeps anyone. */
+const LONG_AGO = new Date('2026-01-05T15:00:00.000Z');
 
 let db: TestDb;
 let seq = 0;
@@ -50,7 +57,9 @@ beforeEach(() => {
 afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
-  await db.exec('truncate table families, users cascade');
+  await db.exec(
+    'truncate table families, users, sms_intake_sessions, pricing_checkout_payments, rate_limits, opt_out_held_messages, opt_out_read_holds cascade',
+  );
 });
 
 async function seedFamily(): Promise<string> {
@@ -80,6 +89,7 @@ async function seedUser(
       externalAuthId: `sms:orphan-${seq}`,
       email: `orphan-${seq}@example.test`,
       name: 'Sam',
+      createdAt: LONG_AGO,
     })
     .returning({ id: schema.users.id });
   const userId = user?.id as string;
@@ -92,8 +102,9 @@ async function seedUser(
     kind: 'sms',
     phoneE164Encrypted: encryptString(phone),
     phoneE164Hash: phoneBlindIndex(phone),
-    verifiedAt: NOW,
-    ...(options.live === false ? { revokedAt: NOW } : {}),
+    verifiedAt: LONG_AGO,
+    createdAt: LONG_AGO,
+    ...(options.live === false ? { revokedAt: LONG_AGO } : {}),
   });
   await db.database.insert(schema.consentRecords).values({
     userId,
@@ -116,7 +127,9 @@ async function seedUser(
     userId,
     phoneE164Encrypted: encryptString(phone),
     codeHash: `code-${seq}`,
-    expiresAt: new Date(NOW.getTime() + 600_000),
+    expiresAt: new Date(LONG_AGO.getTime() + 600_000),
+    lastSentAt: LONG_AGO,
+    createdAt: LONG_AGO,
   });
   // The FIFTH user-scoped table, and the one the sweep must leave standing: a CASL
   // suppression that a right-to-erasure may not quietly turn back on.
@@ -162,6 +175,7 @@ describe('the orphan-user sweep', () => {
     const summary = await runOrphanUserSweep(db.database, NOW);
 
     expect(summary).toEqual({
+      ...emptyOrphanSweepSummary(),
       swept: 1,
       channelsRevoked: 1,
       consentWithdrawn: 1,
@@ -234,6 +248,7 @@ describe('the orphan-user sweep', () => {
     const observed = await runOrphanUserSweep(db.database, NOW);
 
     expect(observed).toEqual({
+      ...emptyOrphanSweepSummary(),
       swept: 0,
       channelsRevoked: 0,
       consentWithdrawn: 0,
@@ -297,6 +312,7 @@ describe('the orphan-user sweep', () => {
     const again = await runOrphanUserSweep(db.database, NOW);
 
     expect(again).toEqual({
+      ...emptyOrphanSweepSummary(),
       swept: 0,
       channelsRevoked: 0,
       consentWithdrawn: 0,
@@ -344,11 +360,19 @@ describe('the orphan-user sweep', () => {
     expect(await identity(leaving.userId)).toMatchObject({ name: 'Sam' });
     expect(await userScopedRowCount(leaving.userId)).toBe(4);
 
-    const summary = await runOrphanUserSweep(db.database, NOW);
+    // A departure an hour old can still be a mistake: the age floor starts at the departure.
+    const kept = await runOrphanUserSweep(db.database, new Date(departedAt.getTime() + 3_600_000));
+    expect(kept).toMatchObject({ swept: 0, kept: { too_new: 1 } });
+
+    const summary = await runOrphanUserSweep(
+      db.database,
+      new Date(departedAt.getTime() + ORPHAN_MIN_AGE_MS),
+    );
 
     // The departure already revoked the channel and appended the withdrawal, so those
     // two counts are zero — and that is the point of counting them separately.
     expect(summary).toEqual({
+      ...emptyOrphanSweepSummary(),
       swept: 1,
       channelsRevoked: 0,
       consentWithdrawn: 0,
@@ -421,5 +445,338 @@ describe('the orphan-user sweep', () => {
       purgedObjects: 0,
       orphans: { swept: 1, identitiesAnonymised: 1 },
     });
+  });
+});
+
+describe('who the orphan sweep never touches', () => {
+  const ago = (ms: number) => new Date(NOW.getTime() - ms);
+  const OTHER_PHONE = '+14165550150';
+
+  /** The exclusion, then its positive control: the same person without the fact IS swept. */
+  async function expectKeptOnlyBy(
+    userId: string,
+    reason: string,
+    takeAway: () => Promise<unknown>,
+  ) {
+    const held = await runOrphanUserSweep(db.database, NOW);
+    expect(held).toMatchObject({ swept: 0, channelsRevoked: 0, kept: { [reason]: 1 } });
+    expect(await identity(userId)).toMatchObject({ name: 'Sam' });
+    expect(await userScopedRowCount(userId)).toBe(4);
+    expect(await erasures()).toEqual([]);
+
+    await takeAway();
+    expect(await runOrphanUserSweep(db.database, NOW)).toMatchObject({ swept: 1 });
+    expect(await identity(userId)).toEqual({ email: null, name: null, externalAuthId: null });
+  }
+
+  async function erasures() {
+    return db.database
+      .select({ targetId: schema.auditLog.targetId })
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.actionTaken, 'orphan_user_erased'));
+  }
+
+  async function orphan(): Promise<SeedUser & { hash: string; familyId: string }> {
+    const familyId = await seedFamily();
+    const seeded = await seedUser(familyId);
+    return { ...seeded, hash: phoneBlindIndex(seeded.phone), familyId };
+  }
+
+  function seedSession(values: Partial<typeof schema.smsIntakeSessions.$inferInsert>) {
+    return db.database.insert(schema.smsIntakeSessions).values({
+      phoneHash: phoneBlindIndex(OTHER_PHONE),
+      phoneEncrypted: encryptString(OTHER_PHONE),
+      state: 'awaiting_place',
+      dataEncrypted: encryptString('{}'),
+      createdAt: LONG_AGO,
+      updatedAt: LONG_AGO,
+      ...values,
+    });
+  }
+
+  function seedPurchase(values: Partial<typeof schema.pricingCheckoutPayments.$inferInsert>) {
+    seq += 1;
+    return db.database.insert(schema.pricingCheckoutPayments).values({
+      stripeSessionId: `cs_test_${seq}`,
+      tier: 'plus',
+      stripeSubscriptionId: `sub_test_${seq}`,
+      createdAt: LONG_AGO,
+      ...values,
+    });
+  }
+
+  it.each([
+    ['their number', (o: { hash: string }) => ({ phoneHash: o.hash })],
+    ['their account, on another number', (o: { userId: string }) => ({ userId: o.userId })],
+  ])('keeps someone with an open intake session on %s', async (_on, values) => {
+    const o = await orphan();
+    await seedSession(values(o));
+    await expectKeptOnlyBy(o.userId, 'open_intake', () =>
+      db.database.update(schema.smsIntakeSessions).set({ closedAt: LONG_AGO }),
+    );
+  });
+
+  it('keeps someone with an unbound paid subscription, however old it is', async () => {
+    const o = await orphan();
+    await seedPurchase({ phoneE164Hash: o.hash });
+    await expectKeptOnlyBy(o.userId, 'unbound_purchase', () =>
+      db.database.update(schema.pricingCheckoutPayments).set({ endedAt: LONG_AGO }),
+    );
+  });
+
+  it('keeps someone whose number is the one a checkout code went to', async () => {
+    const o = await orphan();
+    await seedPurchase({
+      stripeSessionId: 'cs_test_code',
+      phoneE164Hash: phoneBlindIndex(OTHER_PHONE),
+    });
+    await db.database.insert(schema.pricingCheckoutCodes).values({
+      stripeSessionId: 'cs_test_code',
+      phoneE164Encrypted: encryptString(o.phone),
+      phoneE164Hash: o.hash,
+      codeHash: 'x',
+      expiresAt: LONG_AGO,
+      createdAt: LONG_AGO,
+    });
+    await expectKeptOnlyBy(o.userId, 'unbound_purchase', () =>
+      db.database.update(schema.pricingCheckoutPayments).set({ boundAt: LONG_AGO }),
+    );
+  });
+
+  it('keeps an account whose sign-in number, not its channel number, is on the purchase', async () => {
+    const o = await orphan();
+    const hash = phoneBlindIndex(OTHER_PHONE);
+    await db.database
+      .update(schema.users)
+      .set({ externalAuthId: `sms:${hash}` })
+      .where(eq(schema.users.id, o.userId));
+    await seedPurchase({ phoneE164Hash: hash });
+    await expectKeptOnlyBy(o.userId, 'unbound_purchase', () =>
+      db.database.delete(schema.pricingCheckoutPayments),
+    );
+  });
+
+  const WITHIN = ago(ORPHAN_CHECKOUT_WINDOW_MS - 1);
+  const PAST = ago(ORPHAN_CHECKOUT_WINDOW_MS);
+  it.each([
+    ['created', 'phoneE164Hash', { createdAt: WITHIN, endedAt: LONG_AGO }, { createdAt: PAST }],
+    ['bound', 'boundPhoneE164Hash', { boundAt: WITHIN }, { boundAt: PAST }],
+    ['ended', 'phoneE164Hash', { endedAt: WITHIN }, { endedAt: PAST }],
+  ] as const)(
+    'keeps someone whose checkout was %s inside the window, and not past it',
+    async (_what, hashColumn, recent, past) => {
+      const o = await orphan();
+      await seedPurchase({ [hashColumn]: o.hash, ...recent });
+      await expectKeptOnlyBy(o.userId, 'recent_checkout', () =>
+        db.database.update(schema.pricingCheckoutPayments).set(past),
+      );
+    },
+  );
+
+  it('keeps someone whose number got a checkout code inside the window', async () => {
+    const o = await orphan();
+    await seedPurchase({ stripeSessionId: 'cs_test_recent', boundAt: LONG_AGO });
+    await db.database.insert(schema.pricingCheckoutCodes).values({
+      stripeSessionId: 'cs_test_recent',
+      phoneE164Encrypted: encryptString(o.phone),
+      phoneE164Hash: o.hash,
+      codeHash: 'x',
+      expiresAt: WITHIN,
+      createdAt: WITHIN,
+    });
+    await expectKeptOnlyBy(o.userId, 'recent_checkout', () =>
+      db.database.update(schema.pricingCheckoutCodes).set({ createdAt: PAST }),
+    );
+  });
+
+  it('keeps someone whose number texted inside the window, whatever that text came to', async () => {
+    const o = await orphan();
+    await db.database.insert(schema.rateLimits).values({
+      identifier: o.hash,
+      route: 'sms-inbound',
+      windowStart: ago(ORPHAN_TEXT_WINDOW_MS - 1),
+      count: 1,
+    });
+    await expectKeptOnlyBy(o.userId, 'recent_text', () =>
+      db.database.update(schema.rateLimits).set({ windowStart: ago(ORPHAN_TEXT_WINDOW_MS) }),
+    );
+  });
+
+  it('keeps someone with a held text that has not been read', async () => {
+    const o = await orphan();
+    await db.database.insert(schema.optOutHeldMessages).values({
+      providerMessageId: 'held-1',
+      phoneHash: o.hash,
+      heldAt: LONG_AGO,
+      nextReadAt: LONG_AGO,
+    });
+    await expectKeptOnlyBy(o.userId, 'unread_text', () =>
+      db.database.delete(schema.optOutHeldMessages),
+    );
+  });
+
+  it('keeps someone with a hold from before holds named their text', async () => {
+    const o = await orphan();
+    await db.database
+      .insert(schema.optOutReadHolds)
+      .values({ phoneHash: o.hash, heldAt: LONG_AGO });
+    await expectKeptOnlyBy(o.userId, 'unread_text', () =>
+      db.database.delete(schema.optOutReadHolds),
+    );
+  });
+
+  const YOUNG = ago(ORPHAN_MIN_AGE_MS - 1);
+  const OF_AGE = ago(ORPHAN_MIN_AGE_MS);
+  it.each([
+    ['account', (at: Date) => db.database.update(schema.users).set({ createdAt: at })],
+    ['channel', (at: Date) => db.database.update(schema.parentChannels).set({ createdAt: at })],
+    [
+      'verification',
+      (at: Date) => db.database.update(schema.parentChannels).set({ verifiedAt: at }),
+    ],
+    ['departure', (at: Date) => db.database.update(schema.parentChannels).set({ revokedAt: at })],
+    [
+      'phone code',
+      (at: Date) => db.database.update(schema.phoneVerifications).set({ createdAt: at }),
+    ],
+    [
+      'resent phone code',
+      (at: Date) => db.database.update(schema.phoneVerifications).set({ lastSentAt: at }),
+    ],
+  ])('waits out the age floor from the newest %s, to the millisecond', async (_what, setAt) => {
+    const o = await orphan();
+    await setAt(YOUNG);
+    await expectKeptOnlyBy(o.userId, 'too_new', () => setAt(OF_AGE));
+  });
+
+  it('holds back only the person the fact is about', async () => {
+    const o = await orphan();
+    const other = await orphan();
+    await seedSession({ phoneHash: o.hash });
+    expect(await runOrphanUserSweep(db.database, NOW)).toMatchObject({ swept: 1 });
+    expect(await identity(o.userId)).toMatchObject({ name: 'Sam' });
+    expect(await identity(other.userId)).toMatchObject({ name: null });
+  });
+
+  it('observe-only leaves the kept out of what it would close', async () => {
+    vi.stubEnv(ORPHAN_USER_SWEEP_ENABLED_ENV, '');
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    const o = await orphan();
+    await orphan();
+    await seedSession({ phoneHash: o.hash });
+    expect(await runOrphanUserSweep(db.database, NOW)).toMatchObject({
+      observedOnly: 1,
+      kept: { open_intake: 1 },
+    });
+  });
+
+  it.each([
+    'sms_intake_sessions',
+    'pricing_checkout_payments',
+    'pricing_checkout_codes',
+    'rate_limits',
+    'opt_out_held_messages',
+    'opt_out_read_holds',
+    'phone_verifications',
+  ])('sweeps nobody while %s cannot be read', async (table) => {
+    const o = await orphan();
+    const other = await orphan();
+    await db.exec(`alter table ${table} rename to ${table}_away`);
+    try {
+      await expect(runOrphanUserSweep(db.database, NOW)).rejects.toThrow();
+    } finally {
+      await db.exec(`alter table ${table}_away rename to ${table}`);
+    }
+    expect(await identity(o.userId)).toMatchObject({ name: 'Sam' });
+    expect(await identity(other.userId)).toMatchObject({ name: 'Sam' });
+    expect(await runOrphanUserSweep(db.database, NOW)).toMatchObject({ swept: 2 });
+  });
+
+  /** Runs `happens` after the selection, just before the first person's transaction. */
+  function beforeFirstErasure(happens: () => Promise<unknown>) {
+    const real = db.database.transaction.bind(db.database);
+    vi.spyOn(db.database, 'transaction').mockImplementationOnce(async (run, config) => {
+      await happens();
+      return real(run, config);
+    });
+  }
+
+  it.each([
+    [
+      'start onboarding',
+      'open_intake',
+      (o: { hash: string }) => seedSession({ phoneHash: o.hash }),
+    ],
+    [
+      'are seated again',
+      'seated',
+      (o: { userId: string; familyId: string }) =>
+        db.database
+          .insert(schema.familyMembers)
+          .values({ familyId: o.familyId, userId: o.userId, role: 'co_parent' }),
+    ],
+  ])('keeps people who %s after they were selected', async (_what, reason, happens) => {
+    const o = await orphan();
+    beforeFirstErasure(() => happens(o));
+    expect(await runOrphanUserSweep(db.database, NOW)).toMatchObject({
+      swept: 0,
+      kept: { [reason]: 1 },
+    });
+    expect(await identity(o.userId)).toMatchObject({ name: 'Sam' });
+  });
+
+  async function erasedHousehold() {
+    const o = await orphan();
+    await db.database
+      .insert(schema.familyMembers)
+      .values({ familyId: o.familyId, userId: o.userId, role: 'primary_parent' });
+    await db.database
+      .update(schema.families)
+      .set({ scheduledDeletionAt: ago(1_000) })
+      .where(eq(schema.families.id, o.familyId));
+    return o;
+  }
+  const erase = async () => (await runDeletionSweep(db.database, NOW, async () => {})).orphans;
+
+  it('keeps an erased household’s parent who is onboarding, and says nothing will find them again', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const o = await erasedHousehold();
+    // Opened on their number after they let it go, so the household's erasure leaves it.
+    await db.database.update(schema.parentChannels).set({ revokedAt: LONG_AGO });
+    await seedSession({ phoneHash: o.hash, createdAt: ago(3_600_000) });
+
+    expect(await erase()).toMatchObject({ swept: 0, kept: { open_intake: 1 }, keptForGood: 1 });
+    expect(await identity(o.userId)).toMatchObject({ name: 'Sam' });
+    expect(error).toHaveBeenCalledWith(
+      { keptForGood: 1 },
+      'orphan sweep: accounts of an erased household kept, and no later sweep can find them',
+    );
+  });
+
+  it('a recent text or a young channel does not outlive the erasure a household asked for', async () => {
+    const o = await erasedHousehold();
+    await db.database.update(schema.parentChannels).set({ createdAt: ago(1_000) });
+    await db.database.insert(schema.rateLimits).values({
+      identifier: o.hash,
+      route: 'sms-inbound',
+      windowStart: ago(3_600_000),
+      count: 1,
+    });
+    expect(await erase()).toMatchObject({ swept: 1, keptForGood: 0 });
+    expect(await identity(o.userId)).toMatchObject({ name: null });
+  });
+
+  it('the age floor still holds a parent who keeps a channel record in another household', async () => {
+    const o = await erasedHousehold();
+    const standing = await seedFamily();
+    await db.database.insert(schema.parentChannels).values({
+      userId: o.userId,
+      familyId: standing,
+      phoneE164Encrypted: encryptString(OTHER_PHONE),
+      phoneE164Hash: phoneBlindIndex(OTHER_PHONE),
+      createdAt: LONG_AGO,
+      revokedAt: YOUNG,
+    });
+    expect(await erase()).toMatchObject({ swept: 0, kept: { too_new: 1 }, keptForGood: 0 });
   });
 });

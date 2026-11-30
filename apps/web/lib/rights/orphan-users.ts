@@ -1,6 +1,7 @@
 import { type Database, schema } from '@hale/db';
 import { isEnabled } from '@hale/flags';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm';
+import { smsExternalAuthId } from '../billing/new-visitor-join.js';
 import { stripDepartedPayerNotices } from '../billing/notices/retention.js';
 import { POLICY_VERSION } from '../consent.js';
 
@@ -16,12 +17,12 @@ import { POLICY_VERSION } from '../consent.js';
  * `departCoParent` names this gap in its own header; this is the change it points at.
  *
  * THE ERASED HOUSEHOLD CANNOT BE FOUND FROM HERE, and that is why {@link
- * selectOrphanedUsers} takes `strandedUserIds`. `parent_channels` cascades from
+ * selectOrphanedUsers} takes `stranded`. `parent_channels` cascades from
  * `families`, so by the time a family erasure has committed, the channel row that is
  * this sweep's evidence somebody HELD one is gone with it and the ex-parent is invisible
  * — invisible with their name, their address and their sign-in identity intact, which is
  * the PIPEDA right-to-erasure gap, not a tidiness one. `runDeletionSweep` reads those
- * user ids BEFORE it deletes and hands them over; nothing else may pass them, because
+ * channels BEFORE it deletes and hands them over; nothing else may pass them, because
  * "had a channel once" is a fact only the caller who watched it disappear can vouch for.
  *
  * WHAT IT DOES, AND WHAT IT DELIBERATELY DOES NOT. It closes every door and empties
@@ -37,6 +38,13 @@ import { POLICY_VERSION } from '../consent.js';
  * and `acceptInvite` both write the seat and the channel in ONE transaction, so a
  * half-built member never exists to be seen.
  *
+ * WHO IT KEEPS ({@link ORPHAN_KEEP_REASONS}). Someone with no seat can still be on their
+ * way to one: onboarding again, checking out, holding a paid plan nobody has bound, or
+ * texting a line that has not answered them. What this sweep takes cannot be given back,
+ * so every such fact keeps them, and a fact that cannot be read throws before anything is
+ * written. Each person is read once at selection and again, with their row locked, inside
+ * the transaction that would close them.
+ *
  * IT IS OBSERVE-ONLY UNTIL IT IS ARMED ({@link orphanUserSweepEnabled}). Every other
  * sweep in this product can be wrong for an hour; this one cannot be wrong at all, and
  * its FIRST tick is its largest — every co-parent who ever departed and every caregiver
@@ -49,6 +57,46 @@ import { POLICY_VERSION } from '../consent.js';
  * says so — which is also the only definition of "finished" that stays true if a pass
  * dies halfway through.
  */
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * How long an account has to have been left alone before this sweep may close it, counted
+ * from the newest of: the account, its channels (made, verified or revoked) and the codes
+ * it asked for. A month, so a departure or a revoked grant that was a mistake can be put
+ * right, and so nobody is closed on the tick that first sees them.
+ */
+export const ORPHAN_MIN_AGE_MS = 30 * DAY_MS;
+
+/**
+ * How long a checkout keeps its person after it was paid, bound, ended or sent a code. A
+ * month is one monthly charge: a refund, a dispute or a second try falls inside it.
+ */
+export const ORPHAN_CHECKOUT_WINDOW_MS = 30 * DAY_MS;
+
+/**
+ * How long a text from their number keeps someone, whatever came of it. VIL-777's ignored
+ * inbounds store no row of their own (the reason goes to the log and the counter), so the
+ * text is read off the number's intake limiter row, which stands until that number texts
+ * again. The same month as the floor: a text is a sign of life like any other.
+ */
+export const ORPHAN_TEXT_WINDOW_MS = 30 * DAY_MS;
+
+/** The intake limiter's route (intake/machine.ts), keyed by the number's blind index. */
+const INTAKE_LIMITER_ROUTE = 'sms-inbound';
+
+/** Why a seatless account is left as it is. One per person, the first that holds. */
+export const ORPHAN_KEEP_REASONS = [
+  'seated',
+  'account_unread',
+  'open_intake',
+  'unbound_purchase',
+  'unread_text',
+  'recent_checkout',
+  'recent_text',
+  'too_new',
+] as const;
+export type OrphanKeepReason = (typeof ORPHAN_KEEP_REASONS)[number];
 
 export interface OrphanSweepSummary {
   /** People whose last doors were closed on this run. */
@@ -94,6 +142,27 @@ export interface OrphanSweepSummary {
    * {@link USER_SCOPED_TABLES}.
    */
   emailSuppressionRetained: number;
+  /** Accounts left as they are, by reason. Never folded into `swept` or `observedOnly`. */
+  kept: Record<OrphanKeepReason, number>;
+  /**
+   * How many of `kept` belonged to a household erased on this run and hold no channel
+   * record anywhere else. The cascade took the only thing a later sweep could find them
+   * by, so for these "kept" is not "kept for now", and the sweep says so.
+   */
+  keptForGood: number;
+}
+
+function nobodyKept(): Record<OrphanKeepReason, number> {
+  return {
+    seated: 0,
+    account_unread: 0,
+    open_intake: 0,
+    unbound_purchase: 0,
+    unread_text: 0,
+    recent_checkout: 0,
+    recent_text: 0,
+    too_new: 0,
+  };
 }
 
 export function emptyOrphanSweepSummary(): OrphanSweepSummary {
@@ -107,6 +176,8 @@ export function emptyOrphanSweepSummary(): OrphanSweepSummary {
     sweptWithoutTrail: 0,
     observedOnly: 0,
     emailSuppressionRetained: 0,
+    kept: nobodyKept(),
+    keptForGood: 0,
   };
 }
 
@@ -139,6 +210,15 @@ export interface OrphanedUser {
    * erased: the cascade took the channel row and the trail's home with it, and the
    * sweep counts that case rather than inventing an address for it. */
   familyId: string | null;
+  /** The numbers the erased household's channel rows named for them, which nothing else
+   * holds now. Empty for everyone this run did not strand. */
+  strandedPhoneHashes: readonly string[];
+}
+
+/** One channel row the caller watched a family cascade take. */
+export interface StrandedChannel {
+  userId: string;
+  phoneHash: string;
 }
 
 /**
@@ -173,7 +253,7 @@ export async function selectOrphanedUsers(
   database: Database,
   /** People the caller WATCHED lose their channel row to a family cascade on this run —
    * see the module header. Empty on every path but the deletion sweep's. */
-  strandedUserIds: readonly string[] = [],
+  stranded: readonly StrandedChannel[] = [],
 ): Promise<OrphanedUser[]> {
   const channels = (
     await database
@@ -190,7 +270,7 @@ export async function selectOrphanedUsers(
     // channel evidence belongs to. Sorted here rather than in SQL because the whole
     // read is already in memory and the ordering is part of the predicate, not a plan.
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  if (channels.length === 0 && strandedUserIds.length === 0) return [];
+  if (channels.length === 0 && stranded.length === 0) return [];
 
   const seated = new Set(
     (await database.select({ userId: schema.familyMembers.userId }).from(schema.familyMembers)).map(
@@ -202,7 +282,7 @@ export async function selectOrphanedUsers(
   // The stranded go in FIRST with no household, so a channel row in a household that
   // SURVIVED still wins the audit home below — a separated parent who lost one family
   // keeps their trail in the other.
-  for (const userId of strandedUserIds) {
+  for (const { userId } of stranded) {
     if (seated.has(userId)) continue;
     candidates.set(userId, { familyId: null, liveChannel: false });
   }
@@ -245,8 +325,163 @@ export async function selectOrphanedUsers(
 
   return [...candidates.entries()]
     .filter(([userId, c]) => c.liveChannel || identified.has(userId) || scoped.has(userId))
-    .map(([userId, c]) => ({ userId, familyId: c.familyId }))
+    .map(([userId, c]) => ({
+      userId,
+      familyId: c.familyId,
+      strandedPhoneHashes: stranded
+        .filter((row) => row.userId === userId)
+        .map((row) => row.phoneHash),
+    }))
     .sort((a, b) => a.userId.localeCompare(b.userId));
+}
+
+const SMS_IDENTITY_PREFIX = smsExternalAuthId('');
+
+/**
+ * Why this person must not be closed now, or null when nothing keeps them. Reads only, and
+ * a read that throws is the caller's to throw: nobody is closed on a fact nobody read.
+ *
+ * Someone an erasure stranded (no channel record left, so `familyId` is null) has waited
+ * out the household's own deletion grace, and no later sweep can find them. The two waits
+ * and the checkout window would therefore never end for them and do not apply; what is
+ * still open does.
+ */
+async function reasonToKeep(
+  database: Database,
+  orphan: OrphanedUser,
+  now: Date,
+): Promise<OrphanKeepReason | null> {
+  const { userId } = orphan;
+  const [seat] = await database
+    .select({ userId: schema.familyMembers.userId })
+    .from(schema.familyMembers)
+    .where(eq(schema.familyMembers.userId, userId))
+    .limit(1);
+  if (seat) return 'seated';
+
+  const [account] = await database
+    .select({ externalAuthId: schema.users.externalAuthId, createdAt: schema.users.createdAt })
+    .from(schema.users)
+    .where(eq(schema.users.id, userId));
+  const channels = await database
+    .select({
+      phoneHash: schema.parentChannels.phoneE164Hash,
+      createdAt: schema.parentChannels.createdAt,
+      verifiedAt: schema.parentChannels.verifiedAt,
+      revokedAt: schema.parentChannels.revokedAt,
+    })
+    .from(schema.parentChannels)
+    .where(eq(schema.parentChannels.userId, userId));
+  const identity = account?.externalAuthId;
+  const hashes = [
+    ...new Set([
+      ...orphan.strandedPhoneHashes,
+      ...channels.map((row) => row.phoneHash),
+      ...(identity?.startsWith(SMS_IDENTITY_PREFIX)
+        ? [identity.slice(SMS_IDENTITY_PREFIX.length)]
+        : []),
+    ]),
+  ];
+  // No row or no number: every fact below would read as absent rather than as unknown.
+  if (!account || hashes.length === 0) return 'account_unread';
+
+  const sessions = schema.smsIntakeSessions;
+  const [openIntake] = await database
+    .select({ id: sessions.id })
+    .from(sessions)
+    .where(
+      and(
+        isNull(sessions.closedAt),
+        or(inArray(sessions.phoneHash, hashes), eq(sessions.userId, userId)),
+      ),
+    )
+    .limit(1);
+
+  const purchase = schema.pricingCheckoutPayments;
+  const codes = await database
+    .select({
+      sessionId: schema.pricingCheckoutCodes.stripeSessionId,
+      createdAt: schema.pricingCheckoutCodes.createdAt,
+    })
+    .from(schema.pricingCheckoutCodes)
+    .where(inArray(schema.pricingCheckoutCodes.phoneE164Hash, hashes));
+  const purchases = await database
+    .select({
+      createdAt: purchase.createdAt,
+      boundAt: purchase.boundAt,
+      endedAt: purchase.endedAt,
+    })
+    .from(purchase)
+    .where(
+      or(
+        inArray(purchase.phoneE164Hash, hashes),
+        inArray(purchase.boundPhoneE164Hash, hashes),
+        inArray(
+          purchase.stripeSessionId,
+          codes.map((row) => row.sessionId),
+        ),
+      ),
+    );
+
+  const [heldText] = await database
+    .select({ phoneHash: schema.optOutHeldMessages.phoneHash })
+    .from(schema.optOutHeldMessages)
+    .where(inArray(schema.optOutHeldMessages.phoneHash, hashes))
+    .limit(1);
+  const [legacyHold] = await database
+    .select({ phoneHash: schema.optOutReadHolds.phoneHash })
+    .from(schema.optOutReadHolds)
+    .where(inArray(schema.optOutReadHolds.phoneHash, hashes))
+    .limit(1);
+  const texts = await database
+    .select({ at: schema.rateLimits.windowStart })
+    .from(schema.rateLimits)
+    .where(
+      and(
+        inArray(schema.rateLimits.identifier, hashes),
+        eq(schema.rateLimits.route, INTAKE_LIMITER_ROUTE),
+      ),
+    );
+  const verifications = await database
+    .select({
+      createdAt: schema.phoneVerifications.createdAt,
+      lastSentAt: schema.phoneVerifications.lastSentAt,
+    })
+    .from(schema.phoneVerifications)
+    .where(eq(schema.phoneVerifications.userId, userId));
+
+  if (openIntake) return 'open_intake';
+  if (purchases.some((row) => row.boundAt === null && row.endedAt === null)) {
+    return 'unbound_purchase';
+  }
+  if (heldText || legacyHold) return 'unread_text';
+  if (orphan.familyId === null) return null;
+
+  const anyWithin = (windowMs: number, times: readonly (Date | null)[]) =>
+    times.some((at) => at !== null && now.getTime() - at.getTime() < windowMs);
+  if (
+    anyWithin(ORPHAN_CHECKOUT_WINDOW_MS, [
+      ...purchases.flatMap((row) => [row.createdAt, row.boundAt, row.endedAt]),
+      ...codes.map((row) => row.createdAt),
+    ])
+  ) {
+    return 'recent_checkout';
+  }
+  if (
+    anyWithin(
+      ORPHAN_TEXT_WINDOW_MS,
+      texts.map((row) => row.at),
+    )
+  ) {
+    return 'recent_text';
+  }
+  return anyWithin(ORPHAN_MIN_AGE_MS, [
+    account.createdAt,
+    ...channels.flatMap((row) => [row.createdAt, row.verifiedAt, row.revokedAt]),
+    ...verifications.flatMap((row) => [row.createdAt, row.lastSentAt]),
+  ])
+    ? 'too_new'
+    : null;
 }
 
 /**
@@ -291,6 +526,15 @@ async function standingMessagingConsents(
     .map((v) => ({ familyId: v.familyId, consentScope: v.consentScope }));
 }
 
+function countKept(
+  summary: OrphanSweepSummary,
+  orphan: OrphanedUser,
+  reason: OrphanKeepReason,
+): void {
+  summary.kept[reason] += 1;
+  if (orphan.familyId === null && reason !== 'seated') summary.keptForGood += 1;
+}
+
 async function sweepOne(
   database: Database,
   orphan: OrphanedUser,
@@ -300,6 +544,19 @@ async function sweepOne(
   return database.transaction(async (rawTx) => {
     const tx = rawTx as unknown as Database;
     const result = emptyOrphanSweepSummary();
+
+    // Locked before the facts are read again: a seat or a session naming this person
+    // commits before the read and is seen, or waits for this transaction.
+    await tx
+      .select({ id: schema.users.id })
+      .from(schema.users)
+      .where(eq(schema.users.id, userId))
+      .for('update');
+    const keep = await reasonToKeep(tx, orphan, now);
+    if (keep !== null) {
+      countKept(result, orphan, keep);
+      return result;
+    }
     result.swept = 1;
 
     const revoked = await tx
@@ -395,10 +652,16 @@ async function sweepOne(
 export async function runOrphanUserSweep(
   database: Database,
   now: Date = new Date(),
-  strandedUserIds: readonly string[] = [],
+  stranded: readonly StrandedChannel[] = [],
 ): Promise<OrphanSweepSummary> {
   const total = emptyOrphanSweepSummary();
-  const candidates = await selectOrphanedUsers(database, strandedUserIds);
+  // Everyone is read before anyone is closed, so a fact that cannot be read closes nobody.
+  const candidates: OrphanedUser[] = [];
+  for (const orphan of await selectOrphanedUsers(database, stranded)) {
+    const keep = await reasonToKeep(database, orphan, now);
+    if (keep === null) candidates.push(orphan);
+    else countKept(total, orphan, keep);
+  }
 
   if (!orphanUserSweepEnabled()) {
     // OBSERVE ONLY. The selection ran in full — the same predicate, over the same rows —
@@ -411,6 +674,7 @@ export async function runOrphanUserSweep(
         'orphan sweep: observe-only - accounts that WOULD be closed, nothing written',
       );
     }
+    logKept(total);
     return total;
   }
 
@@ -424,6 +688,8 @@ export async function runOrphanUserSweep(
     total.billingNoticesStripped += one.billingNoticesStripped;
     total.sweptWithoutTrail += one.sweptWithoutTrail;
     total.emailSuppressionRetained += one.emailSuppressionRetained;
+    for (const reason of ORPHAN_KEEP_REASONS) total.kept[reason] += one.kept[reason];
+    total.keptForGood += one.keptForGood;
   }
   if (total.sweptWithoutTrail > 0) {
     // The missing audit rows, said out loud where they can still be read (rule #11).
@@ -433,5 +699,19 @@ export async function runOrphanUserSweep(
       'orphan sweep: accounts closed with no surviving household to hold their audit row',
     );
   }
+  logKept(total);
   return total;
+}
+
+/** Counts only, never an id of a person the row is about (rule #1). */
+function logKept(summary: OrphanSweepSummary): void {
+  if (Object.values(summary.kept).some((count) => count > 0)) {
+    console.info({ kept: summary.kept }, 'orphan sweep: seatless accounts left as they are');
+  }
+  if (summary.keptForGood > 0) {
+    console.error(
+      { keptForGood: summary.keptForGood },
+      'orphan sweep: accounts of an erased household kept, and no later sweep can find them',
+    );
+  }
 }

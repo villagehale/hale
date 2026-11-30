@@ -247,7 +247,8 @@ describe('the orphan sweep', () => {
     await db.database.insert(schema.loopPrefs).values({ userId: payer });
     await leaveFamily(payer);
   };
-  const sweep = () => runOrphanUserSweep(db.database, NOW, [payer]);
+  const sweep = () =>
+    runOrphanUserSweep(db.database, NOW, [{ userId: payer, phoneHash: 'stranded-hash' }]);
   const RECENT = ago(60_000);
 
   it('strips a departed payer’s finished notices without waiting for the window', async () => {

@@ -161,7 +161,7 @@ Owners: Noah (Head of Eng) for flow and infra. Eugene for model-routing and eval
 | `OPT_OUT_HOLD_UNTIL_STOP_COMMITS_ENABLED` | `apps/web/lib/channel/intake/opt-out-turn-flags.ts` (`optOutHoldUntilStopCommitsEnabled`; parsed `exact` in `packages/flags/src/catalog.ts`) | `true` | OFF | unset, or anything except exact `true` | unassigned |
 | `OPT_OUT_HOLD_WRITE_STOPS_TURN_ENABLED` | `apps/web/lib/channel/intake/opt-out-turn-flags.ts` (`optOutHoldWriteStopsTurnEnabled`; parsed `exact` in `packages/flags/src/catalog.ts`) | `true` | OFF | unset, or anything except exact `true` | unassigned |
 | `OPT_OUT_UNREAD_HOLD_TURN_ENABLED` | `apps/web/lib/channel/intake/opt-out-turn-flags.ts` (`optOutUnreadHoldTurnEnabled`; parsed `exact` in `packages/flags/src/catalog.ts`) | `true` | OFF | unset, or anything except exact `true` | unassigned |
-| `ORPHAN_USER_SWEEP_ENABLED` | `apps/web/lib/rights/orphan-users.ts:124` | `true` | OFF | `false` | Noah |
+| `ORPHAN_USER_SWEEP_ENABLED` | `apps/web/lib/rights/orphan-users.ts:200` | `true` | OFF | `false` | Noah |
 | `OWN_CITY_REGISTRATION_ENABLED` | `apps/web/lib/registration/city/flag.ts` (`isEnabled('own-city-registration')`, trimmed `true`) | `true` (trimmed) | OFF | unset | Noah |
 | `PARENT_CALENDAR_MIRROR_ENABLED` | `apps/web/lib/channel/lanes.ts:19` (compared at :26) | `true` | OFF | unset | Barton |
 | `PARTY_GUEST_MODEL_COPY_ENABLED` | `apps/web/lib/party/reminders.ts` (`isEnabled('party-guest-model-copy')`; parsed `exact` and `envOnly` in `packages/flags/src/catalog.ts`: PostHog never decides it and sync never creates it) | `true` | OFF | `false` | Sloane |
