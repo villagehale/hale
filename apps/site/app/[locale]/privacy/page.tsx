@@ -69,6 +69,10 @@ import { assertLocale } from '~/i18n/known-locale';
  * 2026-11-30: The signup line no longer names a start date. What stays is
  * "With your ok, it may sign them up."
  *
+ * 2026-11-30: The text-message lines no longer name a keyword. A person tells
+ * Hale to stop in any words, and the messages stop immediately, until they ask
+ * to start again. Counsel should read the diff.
+ *
  * The public "last updated" line is the Toronto calendar day the text was last
  * edited (2026-11-30). A later merge should bump that line to the merge date.
  * Counsel should read the diff.
@@ -221,8 +225,8 @@ export default async function PrivacyPage({
             co-parent, a grandparent, a caregiver) and their phone numbers. Hale uses them only to
             help that family, and only for the purposes in this policy. Please add Hale only to
             chats whose members you have told about Hale. Hale introduces itself when it joins, and
-            a member can reply STOP to stop Hale writing to them in that chat. A member who is not a
-            Hale user can ask us at{' '}
+            a member can tell Hale to stop, in any words, and Hale stops writing to them in that
+            chat right away. A member who is not a Hale user can ask us at{' '}
             <a href="mailto:privacy@villagehale.com" className="link">
               privacy@villagehale.com
             </a>{' '}
@@ -682,7 +686,8 @@ export default async function PrivacyPage({
           Your phone number is encrypted where we store it and matched through a keyed hash, so we
           can recognise your family without keeping a readable list of numbers. Your consent to
           receive messages is recorded in the words you used to give it, and you can end it at any
-          time: reply STOP to any message and we stop, immediately, until you ask us to start again.
+          time: just tell Hale to stop, in any words, and we stop, immediately, until you ask us to
+          start again.
           Standard message and data rates from your carrier apply.
         </p>
         <p>
@@ -786,8 +791,8 @@ export default async function PrivacyPage({
         </p>
         <ul>
           <li>
-            <strong>Stop the texts.</strong> Reply STOP to any message and the messages stop,
-            immediately, until you ask us to start again.
+            <strong>Stop the texts.</strong> Just tell Hale to stop, in any words, and the messages
+            stop, immediately, until you ask us to start again.
           </li>
           <li>
             <strong>Stop the email.</strong> Every non-essential email carries a working unsubscribe

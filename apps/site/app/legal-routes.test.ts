@@ -190,7 +190,8 @@ describe('terms (migrated verbatim)', () => {
    * sign-in and never mentioned texting at all — a contradiction a reader hits
    * two clicks after the homepage. These pin the corrections; each one maps to a
    * shipped fact (SMS is the product surface, sign-in is the phone number plus a
-   * one-time code, STOP ends the conversation, carrier rates are the reader's).
+   * one-time code, telling Hale to stop ends the conversation, carrier rates are
+   * the reader's).
    */
   it('governs the product that actually exists — an assistant you reach by text, not a Google-only app', () => {
     expect(termsHtml).not.toContain('You sign in through Google.');
@@ -208,12 +209,28 @@ describe('terms (migrated verbatim)', () => {
   });
 
   it('carries the text-channel terms that lived only in the privacy policy', () => {
-    expect(termsHtml).toContain('Reply STOP to any message and the messages stop');
-    expect(termsHtml).toContain('reply HELP for help');
+    expect(termsHtml).toContain('Just tell Hale to stop, in any words, and the messages stop');
     expect(termsHtml).toContain('Standard message and data rates from your mobile carrier apply');
     expect(termsHtml).toContain('Hale texts only people who texted it first');
-    expect(termsHtml).toContain('Anyone can reply STOP');
+    expect(termsHtml).toContain(
+      'Anyone can tell Hale to stop, in any words, and it stops right away',
+    );
+    expect(termsHtml).toContain('Text messages and carrier rates');
     expect(termsHtml).toContain('id="text-messages"');
+  });
+
+  it('does not teach an opt-out keyword on any locale', async () => {
+    for (const locale of ['en', 'fr', 'zh'] as const) {
+      const props = { params: Promise.resolve({ locale }) };
+      for (const html of [
+        renderToStaticMarkup(await TermsPage(props)),
+        renderToStaticMarkup(await PrivacyPage(props)),
+      ]) {
+        expect(html).not.toContain('STOP');
+        expect(html.toLowerCase()).not.toContain('reply help');
+        expect(html).toContain('tell Hale to stop, in any words');
+      }
+    }
   });
 
   it('keeps every internal link inside the reader’s locale', async () => {
@@ -298,7 +315,9 @@ describe('privacy (migrated verbatim, plus the SMS-transit disclosure)', () => {
 
   it('names what is held back from a text message by design', () => {
     expect(privacyHtml).toContain('names the task, never the condition');
-    expect(privacyHtml).toContain('reply STOP');
+    expect(privacyHtml).toContain(
+      'just tell Hale to stop, in any words, and we stop, immediately, until you ask us to start again',
+    );
   });
 
   it('lists the SMS section in the table of contents', () => {
