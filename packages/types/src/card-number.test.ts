@@ -55,6 +55,16 @@ describe('scrubCardNumbers', () => {
     ['two with one space between', '4242424242424242 5555555555554444', '[CARD] [CARD]'],
     ['after another group of digits', 'order 123 4242 4242 4242 4242', 'order 123 [CARD]'],
     ['before its security code', '4242 4242 4242 4242 123', '[CARD] 123'],
+    [
+      'whole, after a phone that passes for a card with its start',
+      '604 555 0107 4242 4242 4242 4242',
+      '[CARD]',
+    ],
+    [
+      'whole, with another after it',
+      '604 555 0107 4242 4242 4242 4242 and 4242424242424242',
+      '[CARD] and [CARD]',
+    ],
     ['in a JSON string', '{"n":"4242 4242 4242 4242"}', '{"n":"[CARD]"}'],
     ['as a JSON number', '{"n":4242424242424242}', '{"n":[CARD]}'],
     ['in Chinese', '卡号4242424242424242谢谢', '卡号[CARD]谢谢'],
@@ -82,8 +92,10 @@ describe('scrubCardNumbers', () => {
     expect(scrub(text)).toBe(text);
   });
 
-  it('reads a very long run of digits in linear time', () => {
-    const text = '4'.repeat(200_000);
+  it.each([
+    ['digits', '4'.repeat(200_000)],
+    ['cards that run into each other', '4 2 '.repeat(50_000)],
+  ])('reads a very long run of %s in linear time', (_what, text) => {
     const before = process.cpuUsage().user;
     scrub(text);
     expect(process.cpuUsage().user - before).toBeLessThan(4_000_000);

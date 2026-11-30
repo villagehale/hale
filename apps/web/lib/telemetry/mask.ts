@@ -51,7 +51,8 @@ const RAW_CONTENT_FIELDS = new Set([
   'question',
 ]);
 
-const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+/** An address, also one whose local part was read as a card. */
+const EMAIL_RE = /(?:\[REDACTED_CARD\]|[A-Za-z0-9._%+-])+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 /** North-American phone numbers: separated (optional +1, separators ., -, space,
  * or ()) OR a bare 10/11-digit run. Rule #1 defaults to most restrictive, so a
  * bare 10-digit number is redacted even though it could in theory be another id. */
@@ -60,29 +61,39 @@ const PHONE_RE = /(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b|\b1?\d{10}
 const ADDRESS_RE =
   /\b\d{1,6}\s+[A-Za-z0-9.'-]+(?:\s+[A-Za-z0-9.'-]+){0,3}\s+(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr|Lane|Ln|Court|Ct|Place|Pl|Way|Crescent|Cres|Terrace|Terr)\b\.?/gi;
 
-/** Cards first: the phone and ZIP patterns would take a part of one and leave the rest. */
 function scrubPii(text: string): string {
-  return scrubCardNumbers(text, CARD_PLACEHOLDER)
+  return text
     .replace(EMAIL_RE, EMAIL_PLACEHOLDER)
     .replace(ADDRESS_RE, ADDRESS_PLACEHOLDER)
     .replace(PHONE_RE, PHONE_PLACEHOLDER);
 }
 
 /**
- * A postal code or a ZIP, by the matcher every search shares (place-token.ts), after the
+ * A card first: the phone and ZIP patterns would take a part of one and leave the rest. A
+ * postal code or a ZIP, by the matcher every search shares (place-token.ts), after the
  * other patterns so a five-digit house number goes with its street.
  */
 function scrubText(text: string): string {
-  return scrubPlaceTokens(scrubPii(text), POSTAL_PLACEHOLDER);
+  return scrubPlaceTokens(scrubPii(scrubCardNumbers(text, CARD_PLACEHOLDER)), POSTAL_PLACEHOLDER);
+}
+
+/** A number too large to be exact has lost digits, so its check digit tells nothing. */
+function mayBeCard(value: number): boolean {
+  return (
+    value > Number.MAX_SAFE_INTEGER ||
+    (Number.isInteger(value) && scrubCardNumbers(String(value), '') === '')
+  );
 }
 
 /**
  * {@link scrubText} on each STRING of a payload, keys included. Not over the stringified whole: a bare
  * five digits is a ZIP to the place matcher, and a JSON number (a token count, a latency)
- * is not a place.
+ * is not a place. A JSON number is read for a card alone, by its value: a fraction's digits
+ * are not one.
  */
 function scrubPlaceLeaves(value: unknown): unknown {
   if (typeof value === 'string') return scrubText(value);
+  if (typeof value === 'number') return mayBeCard(value) ? CARD_PLACEHOLDER : value;
   if (Array.isArray(value)) return value.map(scrubPlaceLeaves);
   if (value && typeof value === 'object') {
     return Object.fromEntries(

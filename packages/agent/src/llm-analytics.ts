@@ -79,8 +79,9 @@ export interface Usage {
 
 const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 /** E.164 and common North-American forms, in any script's digits, and any longer run of
- * digits: a card number goes as one. Digit runs shorter than a phone are left. */
-const PHONE = /(?<!\p{Nd})(?:\+?\p{Nd}[\p{Nd}\s().\p{Pd}]{8,}\p{Nd})(?!\p{Nd})/gu;
+ * digits: a card number goes as one. A character that is not seen does not split one. Digit
+ * runs shorter than a phone are left. */
+const PHONE = /(?<!\p{Nd})(?:\+?\p{Nd}[\p{Nd}\s().\p{Pd}−\p{Cf}\p{M}]{8,}\p{Nd})(?!\p{Nd})/gu;
 const STREET =
   /\b\d{1,5}\s+(?:[A-Za-z0-9.'-]+\s+){0,5}(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr|Lane|Ln|Court|Ct|Way|Place|Pl|Crescent|Cres|Terrace|Ter)\.?\b/gi;
 
@@ -92,6 +93,11 @@ export function redactLlmPii(text: string): string {
 
 export function redactLlmPiiDeep<T>(value: T): T {
   if (typeof value === 'string') return redactLlmPii(value) as T;
+  if (Number.isInteger(value)) {
+    const digits = String(value);
+    const redacted = redactLlmPii(digits);
+    return (redacted === digits ? value : redacted) as T;
+  }
   if (Array.isArray(value)) return value.map((item) => redactLlmPiiDeep(item)) as T;
   if (value && typeof value === 'object') {
     const out: Record<string, unknown> = {};

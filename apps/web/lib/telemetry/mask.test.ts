@@ -86,15 +86,32 @@ describe('haleMask — rule #1 redaction', () => {
     expect(out).toBe('the card is [REDACTED_CARD]');
   });
 
-  it('takes out a card number that is a JSON number', () => {
-    expect(haleMask({ data: '{"card":4242424242424242}' })).not.toContain('4242');
+  it.each([
+    ['in a field', '{"card":4242424242424242}', '{"card":"[REDACTED_CARD]"}'],
+    ['alone', '4242424242424242', '"[REDACTED_CARD]"'],
+    [
+      'with more digits than a number holds',
+      '{"card":4000000000000000006}',
+      '{"card":"[REDACTED_CARD]"}',
+    ],
+  ])('takes out a card number that is a JSON number, %s', (_where, data, left) => {
+    expect(haleMask({ data })).toBe(left);
   });
 
-  it('keeps an order number, a UUID and a time', () => {
+  it.each([
+    ['whose local part is a card number', 'write to 4242424242424242@example.com please'],
+    ['straight after a card number', 'write to 4242 4242 4242 4242@example.com please'],
+  ])('takes out the whole of an address %s', (_how, data) => {
+    expect(haleMask({ data })).toBe('write to [REDACTED_EMAIL] please');
+  });
+
+  it('keeps an order number, a UUID, a time and a fraction', () => {
     const payload = {
       order: '9999999999999995',
       id: '550e8400-e29b-41d4-a716-446655440000',
       at: 1796057502363,
+      score: 0.4242424242424242,
+      seconds: 4.242424242424242,
     };
 
     expect(haleMask({ data: JSON.stringify(payload) })).toBe(JSON.stringify(payload));

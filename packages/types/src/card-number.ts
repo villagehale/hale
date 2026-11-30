@@ -47,22 +47,25 @@ function* cards(shape: string): Iterable<readonly [start: number, end: number]> 
       if (DIGIT.test(run[0][i] as string)) at.push(run.index + i);
     }
     const startsGroup = (i: number) => i === 0 || (at[i] as number) - (at[i - 1] as number) > 1;
-    let first = 0;
-    while (first + FEWEST_DIGITS <= at.length) {
-      const card = startsGroup(first) ? cardFrom(shape, at, first, startsGroup) : null;
-      if (card) yield [at[first] as number, (at[card - 1] as number) + 1];
-      first = card ?? first + 1;
+    const endFrom = (i: number) => (startsGroup(i) ? cardFrom(shape, at, i, startsGroup) : 0);
+    for (let first = 0; first < at.length; first += 1) {
+      let end = endFrom(first);
+      if (end === 0) continue;
+      // A phone and the start of a card can pass for one, and the card still goes whole.
+      for (let i = first + 1; i < end; i += 1) end = Math.max(end, endFrom(i));
+      yield [at[first] as number, (at[end - 1] as number) + 1];
+      first = end - 1;
     }
   }
 }
 
-/** Where the card that starts at digit `first` ends, longest first. Null: there is none. */
+/** Where the card that starts at digit `first` ends, longest first. 0: there is none. */
 function cardFrom(
   shape: string,
   at: readonly number[],
   first: number,
   startsGroup: (i: number) => boolean,
-): number | null {
+): number {
   for (let end = Math.min(first + MOST_DIGITS, at.length); end >= first + FEWEST_DIGITS; end -= 1) {
     if (end < at.length && !startsGroup(end)) continue;
     const digits = at
@@ -71,7 +74,7 @@ function cardFrom(
       .join('');
     if (ISSUED.test(digits) && checkDigitFits(digits)) return end;
   }
-  return null;
+  return 0;
 }
 
 /** `text` with every card number replaced by `replacement`. */
