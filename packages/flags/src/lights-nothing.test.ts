@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as browser from './browser.js';
-import { FLAGS, type FlagSpec } from './catalog.js';
+import { FLAGS, type FlagSpec, getFlag } from './catalog.js';
 import * as server from './evaluate.js';
 import { hashFamilyIdForFlags } from './hash.js';
-import { type LoadedPoller, evaluateLoadedFlag } from './local.js';
+import { type LoadedPoller, type LocalFlag, evaluateLoadedFlag } from './local.js';
 import { syncFlags } from './sync.js';
 
 const loaded = vi.hoisted(() => ({ poller: undefined as unknown }));
@@ -31,16 +31,21 @@ function onEnv(spec: FlagSpec): Record<string, string> {
   };
 }
 
-type Shape = { variant?: string; active?: boolean; perFamily?: boolean };
+type Shape = { variant?: string; active?: boolean; perFamily?: boolean; rollout?: number };
 
-function payload({ variant, active = true, perFamily = false }: Shape = {}): LoadedPoller {
+function payload({
+  variant,
+  active = true,
+  perFamily = false,
+  rollout = 100,
+}: Shape = {}): LoadedPoller & { featureFlagsByKey: Record<string, LocalFlag> } {
   const flag = (spec: FlagSpec) => {
     const own = spec.type === 'boolean' && VARIANTS.includes(variant ?? '') ? undefined : variant;
     return {
       key: spec.posthogKey,
       active,
       filters: {
-        groups: [{ properties: [], rollout_percentage: 100, variant: own }],
+        groups: [{ properties: [], rollout_percentage: rollout, variant: own }],
         ...(perFamily ? { aggregation_group_type_index: 0 } : {}),
         ...(own ? { multivariate: { variants: [{ key: own, rollout_percentage: 100 }] } } : {}),
       },
@@ -133,6 +138,23 @@ describe('PostHog can light nothing: every catalog flag on in PostHog', () => {
     }
   });
 
+  it('an env-only multivariate ignores PostHog both ways', () => {
+    const spec = getFlag('claim-reader-mode');
+    const row = spec as { envOnly?: boolean };
+    const was = row.envOnly;
+    row.envOnly = true;
+    try {
+      const read = (envValue: string, variant: string) => {
+        loaded.poller = payload({ variant });
+        return server.flagValue(spec.key, LISTED, { ...PATH_ON, [spec.env]: envValue });
+      };
+      expect(read('enforce', 'off')).toBe('enforce');
+      expect(read('off', 'enforce')).toBe('off');
+    } finally {
+      row.envOnly = was;
+    }
+  });
+
   it('control: a boolean flag that is on in the env still obeys a PostHog off', () => {
     const booleans = CATALOG.filter((spec) => spec.type === 'boolean' && !spec.envOnly);
     expect(booleans.length).toBeGreaterThan(50);
@@ -163,6 +185,24 @@ describe('PostHog can light nothing: every catalog flag on in PostHog', () => {
       expect(read(off, top)).toBe(off);
       expect(read(shadow)).toBe(shadow);
       expect(read(top, undefined, false)).toBe(off);
+    },
+  );
+
+  it.each([
+    { variant: 'off', split: false, rollout: 100, want: 'off' },
+    { variant: 'shadow', split: false, rollout: 100, want: 'shadow' },
+    { variant: 'off', split: true, rollout: 100, want: 'off' },
+    { variant: 'off', split: false, rollout: 50, want: 'enforce' },
+    { variant: 'off', split: false, rollout: 0, want: 'off' },
+  ])(
+    'a read with no family obeys a per-family variant only when every family gets it: %j',
+    ({ variant, split, rollout, want }) => {
+      const poller = payload({ variant, perFamily: true, rollout });
+      const condition = poller.featureFlagsByKey['registration-date-check']?.filters?.groups?.[0];
+      if (split && condition) condition.variant = undefined;
+      loaded.poller = poller;
+      const env = { ...PATH_ON, REGISTRATION_DATE_CHECK: 'enforce' };
+      expect(server.flagValue('registration-date-check', undefined, env)).toBe(want);
     },
   );
 });
@@ -230,6 +270,53 @@ describe('the sync, against a fake PostHog project', () => {
       { key: 'shadow', name: 'shadow', rollout_percentage: 100 },
       { key: 'enforce', name: 'enforce', rollout_percentage: 0 },
     ]);
+  });
+
+  const ALL_ON: Record<string, string> = Object.assign(
+    {},
+    ...CATALOG.map((spec) =>
+      spec.type === 'multivariate' ? { [spec.env]: spec.variants?.at(-1) } : onEnv(spec),
+    ),
+  );
+  const MISSING = 'friend-voice-model-fields';
+  const TURNED_DOWN: Shape[] = [
+    { active: false },
+    { rollout: 0 },
+    { rollout: 50 },
+    { variant: 'shadow' },
+    { variant: 'off' },
+  ].flatMap((shape) => [shape, { ...shape, perFamily: true }]);
+
+  it.each(TURNED_DOWN)('raises no flag PostHog has turned down: %j', async (shape) => {
+    for (const env of [{ FRIEND_VOICE_MODEL_FIELDS_ENABLED: 'true' }, ALL_ON]) {
+      const poller = payload(shape);
+      delete poller.featureFlagsByKey[MISSING];
+      const remotes: Remote[] = Object.values(poller.featureFlagsByKey).map((flag, id) => ({
+        ...flag,
+        id,
+        name: 'set by hand',
+        filters: flag.filters,
+      }));
+      const kept = structuredClone(remotes);
+      loaded.poller = poller;
+      const before = read({ ...PATH_ON, ...env });
+      const result = await runSync(env, remotes);
+      expect(remotes.slice(0, kept.length)).toEqual(kept);
+      expect(read({ ...PATH_ON, ...env })).toEqual(before);
+
+      expect(remotes.slice(kept.length).map((flag) => flag.key)).toEqual([MISSING]);
+      expect(remotes.at(-1)?.filters?.groups?.[0]?.rollout_percentage).toBe(100);
+      expect(result.flags.filter((row) => row.action === 'create').map((row) => row.key)).toEqual([
+        MISSING,
+      ]);
+      loaded.poller = undefined;
+      if (shape.active === false || shape.rollout === 0) {
+        expect(before).toContainEqual(['coach-bubbles', 'family-plain', 'false']);
+        expect(server.flagValue('coach-bubbles', 'family-plain', { ...PATH_ON, ...env })).toBe(
+          'true',
+        );
+      }
+    }
   });
 
   it('leaves a flag that is off alone, even one already at 100% in PostHog', async () => {

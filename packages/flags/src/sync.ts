@@ -10,7 +10,7 @@ export interface SyncOptions {
 export interface SyncFlagResult {
   key: string;
   env: string;
-  action: 'create' | 'update' | 'unchanged' | 'would-create' | 'would-update' | 'left-off';
+  action: 'create' | 'unchanged' | 'would-create' | 'left-off';
 }
 
 export interface SyncResult {
@@ -21,11 +21,7 @@ export interface SyncResult {
 }
 
 interface RemoteFlag {
-  id: number;
   key: string;
-  name: string;
-  active: boolean;
-  filters: Record<string, unknown>;
 }
 
 function apiOrigin(env: Record<string, string | undefined>): string {
@@ -105,10 +101,6 @@ function desiredPayload(
   };
 }
 
-function sameFilters(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
-}
-
 async function listAllFlags(
   env: Record<string, string | undefined>,
   fetchImpl: typeof fetch,
@@ -152,9 +144,9 @@ async function familyGroupIndex(
 }
 
 /**
- * Create or update at 100% rollout (Barton's rule) every catalog flag that is already on
- * in `env`, at the variant it is on at. A flag that is off is not created and not changed.
- * Idempotent.
+ * Create at 100% rollout (Barton's rule) every missing catalog flag that is already on in
+ * `env`, at the variant it is on at. A flag that is off is not created, and a flag that
+ * PostHog already has is never changed, so a sync cannot undo a turn-down. Idempotent.
  * Payment env vars are never created. `--dry` prints the plan and writes nothing.
  */
 export async function syncFlags(options: SyncOptions = {}): Promise<SyncResult> {
@@ -163,7 +155,7 @@ export async function syncFlags(options: SyncOptions = {}): Promise<SyncResult> 
   const dry = options.dry === true;
   const groupIndex = dry ? null : await familyGroupIndex(env, fetchImpl);
   const existing = dry ? [] : await listAllFlags(env, fetchImpl);
-  const byKey = new Map(existing.map((flag) => [flag.key, flag]));
+  const existingKeys = new Set(existing.map((flag) => flag.key));
   const results: SyncFlagResult[] = [];
 
   for (const spec of FLAGS as readonly FlagSpec[]) {
@@ -172,31 +164,17 @@ export async function syncFlags(options: SyncOptions = {}): Promise<SyncResult> 
       results.push({ key: spec.posthogKey, env: spec.env, action: 'left-off' });
       continue;
     }
-    const payload = desiredPayload(spec, groupIndex, env);
-    const remote = byKey.get(spec.posthogKey);
-    if (!remote) {
-      if (dry) {
-        results.push({ key: spec.posthogKey, env: spec.env, action: 'would-create' });
-        continue;
-      }
-      await api(env, fetchImpl, 'POST', '/feature_flags/', payload);
-      results.push({ key: spec.posthogKey, env: spec.env, action: 'create' });
-      continue;
-    }
-    const needs =
-      remote.active !== true ||
-      remote.name !== payload.name ||
-      !sameFilters(remote.filters, payload.filters);
-    if (!needs) {
+    if (existingKeys.has(spec.posthogKey)) {
       results.push({ key: spec.posthogKey, env: spec.env, action: 'unchanged' });
       continue;
     }
     if (dry) {
-      results.push({ key: spec.posthogKey, env: spec.env, action: 'would-update' });
+      results.push({ key: spec.posthogKey, env: spec.env, action: 'would-create' });
       continue;
     }
-    await api(env, fetchImpl, 'PATCH', `/feature_flags/${remote.id}/`, payload);
-    results.push({ key: spec.posthogKey, env: spec.env, action: 'update' });
+    const payload = desiredPayload(spec, groupIndex, env);
+    await api(env, fetchImpl, 'POST', '/feature_flags/', payload);
+    results.push({ key: spec.posthogKey, env: spec.env, action: 'create' });
   }
 
   return {

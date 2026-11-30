@@ -83,10 +83,17 @@ export function evaluateLoadedFlag(
     if (!groupName) return undefined;
     const groupKey = groups?.[groupName];
     if (!groupKey) {
-      // A per-family flag cannot answer a read with no family, unless it is 0% for everyone.
-      return conditions.every((condition) => condition.rollout_percentage === 0)
-        ? false
-        : undefined;
+      // A read with no family gets an answer only when every family would get that one.
+      const first = conditions.find((condition) => condition.rollout_percentage !== 0);
+      if (!first) return false;
+      if ((first.properties ?? []).length > 0 || (first.rollout_percentage ?? 100) < 100) {
+        return undefined;
+      }
+      const variants = filters.multivariate?.variants ?? [];
+      const picked =
+        variants.find((row) => row.key === first.variant) ??
+        variants.find((row) => row.rollout_percentage === 100);
+      return picked?.key;
     }
     bucketing = groupKey;
   }
