@@ -1014,6 +1014,7 @@ describe('erasing a family Stripe still bills', () => {
                   }
                   statements.push('delete');
                 }
+                if (/^delete from "pricing_checkout_codes"/.test(text)) statements.push('codes');
                 if (/from "families".* for update/.test(text)) statements.push('lock');
                 if (/^delete from "families"/.test(text)) statements.push('family');
                 return answer;
@@ -1033,7 +1034,7 @@ describe('erasing a family Stripe still bills', () => {
       () => pageErasureBillingNotEnded(db.database, { now: NOW, post: record(pages) }),
     );
 
-    expect(statements).toEqual(['delete', 'lock', 'delete', 'family']);
+    expect(statements).toEqual(['codes', 'delete', 'lock', 'delete', 'family']);
     expect(await familyStands(familyId)).toBe(false);
     expect(await checkouts()).toEqual([]);
     expect(fake.deletes()).toEqual([]);
@@ -1079,6 +1080,7 @@ describe('erasing a family Stripe still bills', () => {
       live(fake, `sub_${id}`, `cus_${id}`, null);
       await directCheckout(id, { ...over, boundFamilyId: other });
       await code(id, PHONE_HASH);
+      await code(id, 'c3'.repeat(32));
       const stranger = `stranger${serial}`;
       await directCheckout(stranger, { phoneHash: 'b2'.repeat(32) });
       await code(stranger, 'b2'.repeat(32));

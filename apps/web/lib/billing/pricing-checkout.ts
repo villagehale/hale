@@ -969,6 +969,20 @@ export async function erasePricingCheckoutRowsOf(
     inArray(purchase.phoneE164Hash, hashes),
     inArray(purchase.boundPhoneE164Hash, hashes),
   );
+  // The order in which a code check takes its rows: the code, the purchase, the family. A
+  // code can also have gone to the erased family's number on a purchase that names another.
+  await tx.delete(schema.pricingCheckoutCodes).where(
+    or(
+      inArray(schema.pricingCheckoutCodes.phoneE164Hash, hashes),
+      inArray(
+        schema.pricingCheckoutCodes.stripeSessionId,
+        tx
+          .select({ id: purchase.stripeSessionId })
+          .from(purchase)
+          .where(or(eq(purchase.boundFamilyId, familyId), matches)),
+      ),
+    ),
+  );
   // Deleted before cleared: a bind that commits between the two is cleared by the second.
   const deleted = await tx
     .delete(purchase)
@@ -978,8 +992,7 @@ export async function erasePricingCheckoutRowsOf(
       boundFamilyId: purchase.boundFamilyId,
     });
   // A bind to this family that was in flight for that delete, on a number that is not the
-  // family's, is committed once the lock is ours, and no later one can commit. The lock comes
-  // after the first delete: a bind holds its purchase while it waits for the family.
+  // family's, is committed once the lock is ours, and no later one can commit.
   await tx
     .select({ id: schema.families.id })
     .from(schema.families)
@@ -992,24 +1005,13 @@ export async function erasePricingCheckoutRowsOf(
       subscriptionId: purchase.stripeSubscriptionId,
       boundFamilyId: purchase.boundFamilyId,
     });
-  const kept = await tx
+  await tx
     .update(purchase)
     .set({
       phoneE164Encrypted: null,
       phoneE164Hash: null,
       boundPhoneE164Hash: sql`case when ${inArray(purchase.boundPhoneE164Hash, hashes)} then null else ${purchase.boundPhoneE164Hash} end`,
     })
-    .where(and(isNotNull(purchase.boundFamilyId), matches))
-    .returning({ sessionId: purchase.stripeSessionId });
-  // A code can have gone to the erased family's number on a purchase that names another one.
-  await tx.delete(schema.pricingCheckoutCodes).where(
-    or(
-      inArray(
-        schema.pricingCheckoutCodes.stripeSessionId,
-        kept.map((row) => row.sessionId),
-      ),
-      inArray(schema.pricingCheckoutCodes.phoneE164Hash, hashes),
-    ),
-  );
+    .where(and(isNotNull(purchase.boundFamilyId), matches));
   return [...deleted, ...boundMeanwhile];
 }
