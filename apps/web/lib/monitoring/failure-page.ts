@@ -210,7 +210,8 @@ export const OPS_PAGE_VOCABULARY = {
   /** A family already on a paid plan paid again. Nothing refunds it on its own. */
   checkout_duplicate_payment: { transition: ['same_plan', 'other_plan'] },
   /** VIL-729 · Stripe would not read or expire a family's open checkout. No second one was
-   * made, or a direct purchase was confirmed beside it. That first session can still be paid. */
+   * made, or a direct purchase was confirmed beside it. Nothing shows that it was closed, so
+   * that first session may still be payable. */
   checkout_session_unexpired: {},
   /** VIL-729 · a checkout was refused: a /pricing purchase paid with this family's number is
    * still waiting for its code, so the family has paid and has no plan. */

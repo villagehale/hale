@@ -13,7 +13,7 @@ import {
   holidayPromoEnabled,
   oneOpenCheckoutEnabled,
 } from './flags.js';
-import { createOneOpenCheckout } from './one-open-checkout.js';
+import { createOneOpenCheckout, settleCloseAfterAnswer } from './one-open-checkout.js';
 import {
   type CheckoutSku,
   foundingWindowOpen,
@@ -121,12 +121,13 @@ export async function createBillingCheckout(input: {
   if (!family) {
     return { status: 'not_found' };
   }
+  const env = input.env ?? process.env;
   if (familyAlreadySubscribed(family)) {
+    if (oneOpenCheckoutEnabled(env)) settleCloseAfterAnswer({ database, client, familyId });
     return { status: 'already_paid' };
   }
 
   const now = input.now ?? new Date();
-  const env = input.env ?? process.env;
   const promoActive =
     foundingWindowOpen(now, env) &&
     (holidayPromoEnabled(env) || isPromoPreviewFamily(familyId, env));

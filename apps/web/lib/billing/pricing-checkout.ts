@@ -736,8 +736,8 @@ export async function verifyPricingCheckoutCode(
 
   const guard = deps.guard === undefined ? purchaseGuard() : deps.guard;
   const code = input.code.trim();
-  const outcome: VerifyOutcome = await database.transaction(
-    async (rawTx): Promise<VerifyOutcome> => {
+  const bind = () =>
+    database.transaction(async (rawTx): Promise<VerifyOutcome> => {
       const tx = rawTx as unknown as Database;
       await tx.execute(
         sql`select pg_advisory_xact_lock(hashtext(${`pricing-session:${sessionId}`}))`,
@@ -870,10 +870,10 @@ export async function verifyPricingCheckoutCode(
           now,
         },
       };
-    },
-  );
+    });
+  const outcome = await (guard ? guard.confirm(database, bind) : bind());
   if (guard && outcome.bind) {
-    await guard.report(database, {
+    guard.report(database, {
       familyId: outcome.bind.familyId,
       tier: outcome.bind.tier,
       duplicate: outcome.status === 'already_subscribed',

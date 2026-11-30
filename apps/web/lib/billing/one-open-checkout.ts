@@ -1,5 +1,6 @@
 import { type Database, schema } from '@hale/db';
-import { and, desc, eq, gte, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { waitUntil } from '@vercel/functions';
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, notExists, sql } from 'drizzle-orm';
 import { type OpsPage, type OpsPagerOutcome, pageOps } from '~/lib/monitoring/failure-page';
 import { LIVE_SUBSCRIPTION } from '~/lib/webhooks/stripe-billing';
 import { familyAlreadySubscribed } from './already-subscribed.js';
@@ -34,14 +35,19 @@ import {
  *     family's tier is the answer, so a refunded family can buy again;
  *   - expired, gone from Stripe, or paid with a subscription that leaves the family on
  *     Free: a new session is made.
+ * Stripe is asked to close a session only once a committed row says so
+ * (`billing_checkout_expire_started`), because an answer can be lost and a transaction can
+ * roll back after Stripe closed it. A session whose row has no `billing_checkout_expired`
+ * beside it gets one from whoever next reads it expired before its own 24 hours were up:
+ * the same request once its answer is out, the next tap, or the next confirmation.
  * A direct /pricing purchase has no family until its code is confirmed. One paid with a
- * number of this family and not yet confirmed answers already_paid and pages #ops, and
- * `purchaseGuard` holds the same rule for the confirmation itself.
+ * number of this family in the last day and not yet confirmed answers already_paid and
+ * pages #ops, and `purchaseGuard` holds the same rule for the confirmation itself.
  * A checkout never queues for the lock: while another transaction holds the row it tries
  * again, holding nothing, and then gives up. So whatever does queue for that row, a
  * confirmation or a billing webhook, waits for one checkout and not for a line of taps. All
- * the Stripe calls a request makes under the lock share one time limit, so a Stripe that
- * never answers cannot cost what waits behind it its own query timer.
+ * the Stripe calls a transaction makes under the lock share one time limit, so a Stripe that
+ * never answers cannot cost what waits behind it its own query timer. No page is waited for.
  * The create sends no Idempotency-Key. The lock already makes two requests take turns, and
  * Stripe returns a key's first response, a 500 included, to every later request with that
  * key for at least a day, so a key built from the request would turn one failed create
@@ -62,7 +68,7 @@ export type OneOpenCheckoutResult =
   | { status: 'already_paid' };
 
 /**
- * For every Stripe call one request makes under the lock, together. createDb cancels a
+ * For every Stripe call one transaction makes under the lock, together. createDb cancels a
  * statement after QUERY_TIMEOUT_MS (8 s), one that waits for this lock included, and a
  * webhook can wait behind a confirmation that waits behind a checkout: two limits, plus
  * their queries, must fit.
@@ -73,6 +79,15 @@ const STRIPE_UNDER_LOCK_MS = 3_000;
 const LOCK_TRIES = 60;
 const LOCK_RETRY_MS = 100;
 
+/** A confirmation looks again after it puts a close on record. Taps may land in between. */
+const CONFIRMATION_LOOKS = 3;
+
+/**
+ * The number on an unconfirmed /pricing purchase was typed at Stripe and nobody has proven
+ * it, so it holds up that number's family for a day and no longer.
+ */
+const UNCONFIRMED_PURCHASE_REFUSES_MS = 24 * 60 * 60 * 1000;
+
 const stripeLimit = () => {
   const signal = AbortSignal.timeout(STRIPE_UNDER_LOCK_MS);
   return { limited: { signal }, readSession: { signal, expand: ['subscription'] } };
@@ -82,6 +97,8 @@ interface StripeSession {
   id: string;
   status: string;
   url: string | null;
+  /** Unix seconds. Stripe keeps it when a session is closed early. */
+  expires_at: number;
   metadata: Record<string, string> | null;
   subscription: { status?: string } | string | null;
 }
@@ -90,6 +107,7 @@ type Pager = (database: Database, page: OpsPage) => Promise<OpsPagerOutcome>;
 
 type Decision =
   | { kind: 'busy' }
+  | { kind: 'close_recorded' }
   | { kind: 'done'; result: OneOpenCheckoutResult }
   | { kind: 'unconfirmed_purchase' }
   | { kind: 'unexpired' }
@@ -139,31 +157,33 @@ export async function createOneOpenCheckout(input: {
     const prior = last
       ? ((await retrieve(last.sessionId, readSession)) as StripeSession | null)
       : null;
+    if (last && prior) await settleClose(tx, familyId, last, prior);
 
     if (last && (await paidAndNotYetGranted(tx, familyId, last, prior))) {
       return { kind: 'done', result: { status: 'already_paid' } };
     }
-    if (prior?.status === 'open') {
+    if (last && prior?.status === 'open') {
       const form = checkoutForm(params);
       const held = prior.metadata ?? {};
       const carriesMore = Object.keys(held).some((key) => !form.has(`metadata[${key}]`));
-      const sameAsk = last?.actor === userId && held.priceId === params.priceId;
+      const sameAsk = last.actor === userId && held.priceId === params.priceId;
       if (prior.url && sameAsk && !carriesMore) {
         await tx.insert(schema.auditLog).values(started(prior.id));
         return { kind: 'done', result: { status: 'created', url: prior.url, reused: true } };
       }
-      try {
-        await expire(prior.id, limited);
-      } catch {
-        // Stripe refuses to expire a session that was paid since the read above.
-        const now = (await retrieve(prior.id, readSession).catch(
-          () => null,
-        )) as StripeSession | null;
-        return now?.status === 'complete'
-          ? { kind: 'done', result: { status: 'already_paid' } }
-          : { kind: 'unexpired' };
+      const close = { familyId, actor: userId, sessionId: prior.id };
+      if (!last.closeAskedBy) {
+        await writeCloseAsked(tx, close);
+        return { kind: 'close_recorded' };
       }
-      await writeExpired(tx, familyId, userId, prior.id);
+      const after = await closeSession(tx, close, {
+        expire: () => expire(prior.id, limited),
+        read: () => retrieve(prior.id, readSession),
+      });
+      if (after === null) return { kind: 'unexpired' };
+      if (after.status === 'complete') {
+        return { kind: 'done', result: { status: 'already_paid' } };
+      }
     }
 
     let created: { url: string; id?: string };
@@ -183,8 +203,14 @@ export async function createOneOpenCheckout(input: {
   };
 
   let decision = await database.transaction(decide);
-  for (let tries = 1; decision.kind === 'busy' && tries < LOCK_TRIES; tries++) {
-    await new Promise((resolve) => setTimeout(resolve, LOCK_RETRY_MS));
+  for (
+    let tries = 1;
+    (decision.kind === 'busy' || decision.kind === 'close_recorded') && tries < LOCK_TRIES;
+    tries++
+  ) {
+    if (decision.kind === 'busy') {
+      await new Promise((resolve) => setTimeout(resolve, LOCK_RETRY_MS));
+    }
     decision = await database.transaction(decide);
   }
 
@@ -192,20 +218,19 @@ export async function createOneOpenCheckout(input: {
   // fails, and the page's claim row is not rolled back.
   switch (decision.kind) {
     case 'busy':
+    case 'close_recorded':
       throw new FamilyCheckoutBusy('one open checkout: the family is busy');
     case 'done':
       return decision.result;
     case 'create_failed':
       throw decision.err;
     case 'unconfirmed_purchase':
-      await input.page(database, {
-        site: 'checkout_unconfirmed_purchase',
-        facts: {},
-        ref: familyId,
-      });
+      afterTheAnswer(() =>
+        input.page(database, { site: 'checkout_unconfirmed_purchase', facts: {}, ref: familyId }),
+      );
       return { status: 'already_paid' };
     case 'unexpired':
-      await input.page(database, { site: 'checkout_session_unexpired', facts: {}, ref: familyId });
+      pageUnlessClosed({ database, client, familyId, page: input.page });
       throw new OpenCheckoutNotExpired('the open checkout session was not expired');
   }
 }
@@ -215,13 +240,23 @@ export async function createOneOpenCheckout(input: {
  * Null while the flag is off.
  */
 export interface PurchaseGuard {
+  /** Runs the confirmation, and runs it again once a close it needs is on record. */
+  confirm<T>(database: Database, bind: () => Promise<T>): Promise<T>;
   /** Under the family lock: expires its open session, and true when it holds another plan. */
   holdsAnotherPlan(tx: Database, purchase: { familyId: string; actor: string }): Promise<boolean>;
-  /** After the commit, so no page is claimed by a transaction that rolled back. */
+  /** After the commit, so no page is claimed by a transaction that rolled back. Waits for nothing. */
   report(
     database: Database,
     bound: { familyId: string; tier: 'plus' | 'family'; duplicate: boolean },
-  ): Promise<void>;
+  ): void;
+}
+
+/** Rolls the confirmation back, so that the close is on record before Stripe is asked for it. */
+class CloseNotOnRecord extends Error {
+  override name = 'CloseNotOnRecord';
+  constructor(readonly close: SessionClose) {
+    super('the close of an open checkout is not on record');
+  }
 }
 
 export function purchaseGuard(
@@ -235,10 +270,26 @@ export function purchaseGuard(
   if (!oneOpenCheckoutEnabled(env)) return null;
   const client = deps.client === undefined ? stripeCheckoutClientFromEnv(env) : deps.client;
   const page = deps.page ?? pageOps;
+  let looks = 0;
   let unexpired = false;
   let heldTier: string | null = null;
+  const notClosed = (reason: string) => {
+    unexpired = true;
+    console.warn({ event: 'pricing_checkout_open_session_unexpired', reason }, 'pricing checkout');
+  };
 
   return {
+    async confirm(database, bind) {
+      for (;;) {
+        looks += 1;
+        try {
+          return await bind();
+        } catch (err) {
+          if (!(err instanceof CloseNotOnRecord)) throw err;
+          await writeCloseAsked(database, err.close);
+        }
+      }
+    },
     async holdsAnotherPlan(tx, { familyId, actor }) {
       const family = await lockFamily(tx, familyId);
       if (!family) throw new Error('purchase guard: the family is missing');
@@ -249,46 +300,117 @@ export function purchaseGuard(
       const last = await lastOpenedSession(tx, familyId);
       if (!last) return false;
       // This buyer has paid, so a Stripe that cannot answer must not undo the confirmation.
+      const { retrieveCheckoutSession, expireCheckoutSession } = client ?? {};
+      if (!retrieveCheckoutSession || !expireCheckoutSession) {
+        notClosed('stripe checkout client not configured');
+        return false;
+      }
+      const { limited, readSession } = stripeLimit();
+      const read = () => retrieveCheckoutSession(last.sessionId, readSession);
+      let prior: StripeSession | null;
       try {
-        const { retrieveCheckoutSession, expireCheckoutSession } = client ?? {};
-        if (!retrieveCheckoutSession || !expireCheckoutSession) {
-          throw new Error('stripe checkout client not configured');
-        }
-        const { limited, readSession } = stripeLimit();
-        const prior = (await retrieveCheckoutSession(
-          last.sessionId,
-          readSession,
-        )) as StripeSession | null;
-        if (await paidAndNotYetGranted(tx, familyId, last, prior)) return true;
-        if (prior?.status === 'open') {
-          await expireCheckoutSession(prior.id, limited);
-          await writeExpired(tx, familyId, actor, prior.id);
-        }
+        prior = (await read()) as StripeSession | null;
       } catch (err) {
-        unexpired = true;
-        console.warn(
-          {
-            event: 'pricing_checkout_open_session_unexpired',
-            name: err instanceof Error ? err.name : 'unknown',
-          },
-          'pricing checkout',
+        notClosed(err instanceof Error ? err.name : 'unknown');
+        return false;
+      }
+      if (prior) await settleClose(tx, familyId, last, prior);
+      if (prior?.status !== 'open') return paidAndNotYetGranted(tx, familyId, last, prior);
+
+      const close = { familyId, actor, sessionId: prior.id };
+      if (!last.closeAskedBy) {
+        if (looks < CONFIRMATION_LOOKS) throw new CloseNotOnRecord(close);
+        notClosed('another checkout each time');
+        return false;
+      }
+      const after = await closeSession(tx, close, {
+        expire: () => expireCheckoutSession(close.sessionId, limited),
+        read,
+      });
+      if (after === null) {
+        notClosed('expire');
+        return false;
+      }
+      return paidAndNotYetGranted(tx, familyId, last, after);
+    },
+    report(database, { familyId, tier, duplicate }) {
+      if (duplicate) {
+        const transition = heldTier === tier ? 'same_plan' : 'other_plan';
+        afterTheAnswer(() =>
+          page(database, {
+            site: 'checkout_duplicate_payment',
+            facts: { transition },
+            ref: familyId,
+          }),
         );
       }
-      return false;
-    },
-    async report(database, { familyId, tier, duplicate }) {
-      if (unexpired) {
-        await page(database, { site: 'checkout_session_unexpired', facts: {}, ref: familyId });
-      }
-      if (!duplicate) return;
-      const transition = heldTier === tier ? 'same_plan' : 'other_plan';
-      await page(database, {
-        site: 'checkout_duplicate_payment',
-        facts: { transition },
-        ref: familyId,
-      });
+      if (unexpired) pageUnlessClosed({ database, client, familyId, page });
+      else settleCloseAfterAnswer({ database, client, familyId });
     },
   };
+}
+
+/** A slow Slack, or a Stripe that is down, must not hold a parent at checkout. */
+function afterTheAnswer(run: () => Promise<unknown>): void {
+  waitUntil(
+    run().catch((err: unknown) => {
+      console.error(
+        {
+          event: 'one_open_checkout_after_answer_failed',
+          name: err instanceof Error ? err.name : 'unknown',
+        },
+        'one open checkout',
+      );
+    }),
+  );
+}
+
+interface CloseLookup {
+  database: Database;
+  client: StripeCheckoutClient | null;
+  familyId: string;
+}
+
+/** Looks once more, with a new time limit, and pages unless Stripe shows the session closed. */
+function pageUnlessClosed({ page, ...lookup }: CloseLookup & { page: Pager }): void {
+  afterTheAnswer(async () => {
+    const closed = await settleUnansweredClose(lookup).catch(() => false);
+    if (closed) return;
+    const { database, familyId } = lookup;
+    await page(database, { site: 'checkout_session_unexpired', facts: {}, ref: familyId });
+  });
+}
+
+/** For a request that answers without reading the family's last session. */
+export function settleCloseAfterAnswer(lookup: CloseLookup): void {
+  afterTheAnswer(() => settleUnansweredClose(lookup));
+}
+
+/**
+ * Asks Stripe nothing unless a close is on record with no outcome. Stripe is read before the
+ * lock is taken, because what the answer is followed by also writes to the family row, and
+ * an expired session stays expired.
+ */
+async function settleUnansweredClose({
+  database,
+  client,
+  familyId,
+}: CloseLookup): Promise<boolean> {
+  const asked = await lastOpenedSession(database, familyId);
+  if (!client?.retrieveCheckoutSession || !asked?.closeAskedBy) return false;
+  const { readSession } = stripeLimit();
+  const session = (await client.retrieveCheckoutSession(
+    asked.sessionId,
+    readSession,
+  )) as StripeSession | null;
+  if (session?.status !== 'expired') return false;
+  await database.transaction(async (rawTx) => {
+    const tx = rawTx as unknown as Database;
+    await lockFamily(tx, familyId);
+    const last = await lastOpenedSession(tx, familyId);
+    if (last?.sessionId === session.id) await settleClose(tx, familyId, last, session);
+  });
+  return true;
 }
 
 async function lockFamily(tx: Database, familyId: string, options?: { skipLocked: true }) {
@@ -316,6 +438,8 @@ interface OpenedSession {
   actor: string;
   /** Text, because a JS Date would drop the microseconds. */
   openedAt: string;
+  /** Who asked for it to be closed, while no row says that it was. */
+  closeAskedBy: string | null;
 }
 
 async function lastOpenedSession(tx: Database, familyId: string): Promise<OpenedSession | null> {
@@ -336,14 +460,30 @@ async function lastOpenedSession(tx: Database, familyId: string): Promise<Opened
     )
     .orderBy(desc(auditLog.occurredAt))
     .limit(1);
-  return last ?? null;
+  if (!last) return null;
+  const closes = await tx
+    .select({ actor: auditLog.actor, verb: auditLog.actionTaken })
+    .from(auditLog)
+    .where(
+      and(
+        eq(auditLog.familyId, familyId),
+        inArray(auditLog.actionTaken, [
+          'billing_checkout_expire_started',
+          'billing_checkout_expired',
+        ]),
+        sql`${auditLog.before} ->> 'sessionId' = ${last.sessionId}`,
+      ),
+    )
+    .orderBy(desc(auditLog.occurredAt));
+  const closed = closes.some(({ verb }) => verb === 'billing_checkout_expired');
+  return { ...last, closeAskedBy: closed ? null : (closes[0]?.actor ?? null) };
 }
 
 async function paidAndNotYetGranted(
   tx: Database,
   familyId: string,
   last: OpenedSession,
-  session: StripeSession | null,
+  session: Pick<StripeSession, 'status' | 'subscription'> | null,
 ): Promise<boolean> {
   if (session?.status !== 'complete' || subscriptionEnded(session.subscription)) return false;
   const { auditLog } = schema;
@@ -362,24 +502,74 @@ async function paidAndNotYetGranted(
   return grant === undefined;
 }
 
-async function writeExpired(
-  tx: Database,
-  familyId: string,
-  actor: string,
-  sessionId: string,
-): Promise<void> {
-  await tx.insert(schema.auditLog).values({
+interface SessionClose {
+  familyId: string;
+  actor: string;
+  sessionId: string;
+}
+
+function closeRow({ familyId, actor, sessionId }: SessionClose) {
+  return {
     familyId,
     actor,
-    actionTaken: 'billing_checkout_expired',
     targetTable: 'families',
     targetId: familyId,
     before: { sessionId },
     occurredAt: sql`clock_timestamp()`,
-  });
+  };
 }
 
-/** A paid /pricing purchase that confirming a code on one of this family's numbers would bind here. */
+/** Committed before Stripe is asked. */
+async function writeCloseAsked(database: Database, close: SessionClose): Promise<void> {
+  await database
+    .insert(schema.auditLog)
+    .values({ ...closeRow(close), actionTaken: 'billing_checkout_expire_started' });
+}
+
+async function writeClosed(tx: Database, close: SessionClose): Promise<void> {
+  await tx
+    .insert(schema.auditLog)
+    .values({ ...closeRow(close), actionTaken: 'billing_checkout_expired' });
+}
+
+/** Expired early, so closed by request. At its 24 hours a session ends on its own. */
+function closedEarly(session: StripeSession): boolean {
+  return session.status === 'expired' && Date.now() < session.expires_at * 1000;
+}
+
+/** Writes the row of a close that was asked for and whose answer Hale never recorded. */
+async function settleClose(
+  tx: Database,
+  familyId: string,
+  last: OpenedSession,
+  session: StripeSession,
+): Promise<void> {
+  if (!last.closeAskedBy || !closedEarly(session)) return;
+  await writeClosed(tx, { familyId, actor: last.closeAskedBy, sessionId: last.sessionId });
+}
+
+/**
+ * Closes a session whose close is on record. The session as it is now, expired or paid
+ * since it was read, or null when Stripe does not show either.
+ */
+async function closeSession(
+  tx: Database,
+  close: SessionClose,
+  stripe: { expire: () => Promise<void>; read: () => Promise<unknown> },
+): Promise<Pick<StripeSession, 'status' | 'subscription'> | null> {
+  try {
+    await stripe.expire();
+  } catch {
+    const now = (await stripe.read().catch(() => null)) as StripeSession | null;
+    if (now?.status !== 'expired') return now?.status === 'complete' ? now : null;
+    if (closedEarly(now)) await writeClosed(tx, close);
+    return now;
+  }
+  await writeClosed(tx, close);
+  return { status: 'expired', subscription: null };
+}
+
+/** A paid /pricing purchase of the last day that confirming one of this family's numbers would bind here. */
 async function unconfirmedPurchase(tx: Database, familyId: string): Promise<boolean> {
   const { familyMembers, parentChannels, pricingCheckoutPayments: purchase, users } = schema;
   const channels = await tx
@@ -412,6 +602,7 @@ async function unconfirmedPurchase(tx: Database, familyId: string): Promise<bool
         inArray(purchase.phoneE164Hash, hashes),
         isNull(purchase.boundAt),
         isNull(purchase.endedAt),
+        gt(purchase.createdAt, new Date(Date.now() - UNCONFIRMED_PURCHASE_REFUSES_MS)),
       ),
     )
     .limit(1);
@@ -420,13 +611,32 @@ async function unconfirmedPurchase(tx: Database, familyId: string): Promise<bool
 
 /**
  * The family row can still lack the first purchase's subscription id: the bind writes it
- * after its commit, best-effort.
+ * after its commit, best-effort. A purchase from before the family's plan last ended pays
+ * for nothing now.
  */
 async function anotherPurchaseBound(tx: Database, familyId: string): Promise<boolean> {
+  const { auditLog, pricingCheckoutPayments: purchase } = schema;
   const [other] = await tx
-    .select({ id: schema.pricingCheckoutPayments.id })
-    .from(schema.pricingCheckoutPayments)
-    .where(eq(schema.pricingCheckoutPayments.boundFamilyId, familyId))
+    .select({ id: purchase.id })
+    .from(purchase)
+    .where(
+      and(
+        eq(purchase.boundFamilyId, familyId),
+        notExists(
+          tx
+            .select({ id: auditLog.id })
+            .from(auditLog)
+            .where(
+              and(
+                eq(auditLog.familyId, familyId),
+                eq(auditLog.actionTaken, 'family_plan_updated'),
+                gte(auditLog.occurredAt, purchase.boundAt),
+                sql`${auditLog.after} ->> 'planTier' = 'free'`,
+              ),
+            ),
+        ),
+      ),
+    )
     .limit(1);
   return other !== undefined;
 }

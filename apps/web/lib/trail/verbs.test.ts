@@ -57,10 +57,11 @@ describe('trailVerb — every verb the app writes maps to a human sentence', () 
       expect(isInternalTrailVerb(verb)).toBe(true);
       return;
     }
-    // VIL-728 and VIL-772 · the loop guard's and the refund script's ops rows are internal,
-    // never a parent sentence.
+    // VIL-728, VIL-729 and VIL-772 · the loop guard's, the checkout's and the refund script's
+    // ops rows are internal, never a parent sentence.
     if (
       verb === 'linq_group_loop_guard_quiet' ||
+      verb === 'billing_checkout_expire_started' ||
       verb === 'billing_refund_started' ||
       verb === 'billing_subscription_ended'
     ) {
