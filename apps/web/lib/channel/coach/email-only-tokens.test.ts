@@ -494,6 +494,92 @@ describe('dropEmailOnlyTokens (VIL-628)', () => {
     });
   });
 
+  describe('a code or a PIN written against a letter with no case (VIL-843)', () => {
+    const ROWS: readonly [script: string, sentence: string, code: string, kept: string][] = [
+      ['Chinese', '密码482913就行。', '482913', '旅行是星期五。'],
+      ['Chinese, at the end', '密码是482913。', '482913', '旅行是星期五。'],
+      ['Chinese, a PIN that reads as a year', 'PIN码1987就行。', '1987', '旅行是星期五。'],
+      ['Chinese, in groups', '输入48-29-13确认。', '48-29-13', '旅行是星期五。'],
+      ['Chinese, letters and digits', '密码AB12CD34就行。', 'AB12CD34', '旅行是星期五。'],
+      ['Chinese, before a counter', '密码AB12CD34号。', 'AB12CD34', '旅行是星期五。'],
+      ['Chinese, full-width digits', '密码４８２９１３就行。', '482913', '旅行是星期五。'],
+      ['Japanese', 'コードは482913です。', '482913', '遠足は金曜日です。'],
+      [
+        'Japanese, letters and digits',
+        '暗証番号AB12CD34を入力。',
+        'AB12CD34',
+        '遠足は金曜日です。',
+      ],
+      ['Korean', '비밀번호는482913입니다.', '482913', '소풍은 금요일입니다. '],
+      ['Korean, letters and digits', '코드AB12CD34로 확인.', 'AB12CD34', '소풍은 금요일입니다. '],
+      ['Thai', 'รหัส482913ใช้ได้', '482913', 'ทัศนศึกษาวันศุกร์\n'],
+      ['Thai, letters and digits', 'รหัสAB12CD34นะ', 'AB12CD34', 'ทัศนศึกษาวันศุกร์\n'],
+      ['Arabic', 'الرمز482913هنا.', '482913', 'الرحلة يوم الجمعة. '],
+      ['Hebrew', 'הקוד482913כאן.', '482913', 'הטיול ביום שישי. '],
+    ];
+
+    it.each(ROWS)('%s: the sentence goes', (_script, sentence, code, kept) => {
+      for (const readThroughMark of [false, true]) {
+        const check = { emails: [`Use code ${code}.`], trusted: [PARENT], readThroughMark };
+        const out = dropEmailOnlyTokens(`${kept}${sentence}`, check);
+        expect(out.text).toBe(kept.trim());
+        expect(out.dropped).toEqual({ phone: 0, code: 1, host: 0 });
+      }
+    });
+
+    it.each(ROWS)('%s: stays when the parent wrote it', (_script, sentence, code, kept) => {
+      for (const said of [`my code is ${code}`, sentence]) {
+        const reply = `${kept}${sentence}`;
+        const check = { emails: [`Use code ${code}.`], trusted: [said] };
+        expect(dropEmailOnlyTokens(reply, check).text).toBe(reply);
+      }
+    });
+
+    it.each([
+      ['Enter KL1CD2EF3.', 'is it kl1cd2ef3?'],
+      ['Enter kl1cd2ef3.', 'is it KL1CD2EF3?'],
+      ['Enter BOIL42.', 'is it boil42?'],
+      ['Enter boil42.', 'is it BOIL42?'],
+      ['Enter AL 4 BK.', 'is it al4bk?'],
+      ['Enter FIL-77.', 'is it fil77?'],
+    ])('%s survives when the parent asked %s', (line, said) => {
+      const reply = `The trip is Friday. ${line}`;
+      const check = { emails: [line], trusted: [said] };
+      expect(dropEmailOnlyTokens(reply, check).text).toBe(reply);
+    });
+
+    it('one the first reading finds a part of is one code', () => {
+      const out = dropEmailOnlyTokens('旅行是星期五。密码：AB12CD34-56就行。', {
+        emails: ['Use code AB12CD34-56.'],
+        trusted: [PARENT],
+      });
+      expect(out.dropped).toEqual({ phone: 0, code: 1, host: 0 });
+    });
+
+    it('letters and digits in groups go with their sentence', () => {
+      const out = dropEmailOnlyTokens('旅行是星期五。输入AB 12 CD确认。', {
+        emails: ['Use code AB 12 CD.'],
+        trusted: [PARENT],
+      });
+      expect(out.text).not.toContain('AB 12');
+      expect(out.dropped).toEqual({ phone: 0, code: 1, host: 0 });
+    });
+
+    it('positive control: a code in groups with a look-alike goes when nobody said it', () => {
+      const check = { emails: ['Enter AL 4 BK.'], trusted: [PARENT] };
+      expect(dropEmailOnlyTokens('The trip is Friday. Enter AL 4 BK.', check).text).toBe(
+        'The trip is Friday.',
+      );
+    });
+
+    it('positive control: another code than the parent’s goes', () => {
+      const check = { emails: ['Enter KL1CD2EF4.'], trusted: ['is it kl1cd2ef3?'] };
+      expect(dropEmailOnlyTokens('The trip is Friday. Enter KL1CD2EF4.', check).text).toBe(
+        'The trip is Friday.',
+      );
+    });
+  });
+
   it('a cut that leaves no letter or digit sends nothing', () => {
     const out = drop('Call 555-0199.\n\n👍');
     expect(out.text).toBe('');
@@ -677,6 +763,29 @@ describe('dropEmailOnlyTokens (VIL-628)', () => {
       for (const readThroughMark of [false, true]) {
         const check = { emails: [`Your code is ${code}.`], trusted: [`is it ${said}?`] };
         expect(dropEmailOnlyTokens(reply, { ...check, readThroughMark }).text).toBe(reply);
+      }
+    });
+
+    it.each([
+      ['2026年12月5日放假。', '2026年12月5日放假。'],
+      ['费用1500元，两人2800元。', '费用1500元，两人2800元。'],
+      ['一共1200人参加。', '一共1200人参加。'],
+      ['3号楼5单元1204室。', '3号楼5单元1204室。'],
+      ['乘1234路到终点。', '乘1234路到终点。'],
+      ['周六9:30-11:45上课，周日16:00开始。', '周六9:30-11:45上课，周日16:00开始。'],
+      ['参加費は12000円です。', '参加費は12000円です。'],
+      ['2026年のバスは1234番です。', '2026年のバスは1234番です。'],
+      ['참가비는 35000원, 정원은 1200명.', '참가비는 35000원, 정원은 1200명.'],
+      ['2026년 12월 5일, 1204호.', '2026년 12월 5일, 1204호.'],
+      ['ราคา1500บาท ห้อง12.', 'ราคา1500บาท ห้อง12.'],
+      ['全程1000メートルです。', 'The race is on Friday.'],
+      ['用iPhone15拍照，坐K1234次列车。', '周五拍照。'],
+      ['展位A1024在一楼，共2048个。', '展会在周五。'],
+    ])('%s (a number against its counter, or one no email gave)', (reply, emailText) => {
+      for (const readThroughMark of [false, true]) {
+        expect(
+          dropEmailOnlyTokens(reply, { emails: [emailText], trusted: [PARENT], readThroughMark }),
+        ).toEqual({ text: reply, dropped: { phone: 0, code: 0, host: 0 } });
       }
     });
 
