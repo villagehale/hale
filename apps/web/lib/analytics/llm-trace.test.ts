@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import Anthropic from '@anthropic-ai/sdk';
 import type { PostHog } from 'posthog-node';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetCanaryFamilyCacheForTests, setCanaryFamilyLookupForTests } from './canary-tag';
@@ -65,18 +66,97 @@ afterEach(() => {
 });
 
 describe('inert without POSTHOG_PROJECT_API_KEY', () => {
-  it('returns the very same client object — no proxy, no capture', async () => {
+  it('captures and observes nothing, and hands back what the client answers', async () => {
     vi.stubEnv('POSTHOG_PROJECT_API_KEY', '');
     resetPosthogClientsForTests();
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
+    // Loaded again: the suite's setup read the module before the observer was replaced.
+    vi.resetModules();
+    const { traceAnthropic: trace } = await import('./llm-trace');
     const client = fakeAnthropic();
-    const traced = traceAnthropic(client);
-    expect(traced).toBe(client);
-    await traced.messages.create(params as never);
+    const traced = trace(client);
+    expect(await traced.messages.create(params as never)).toMatchObject({ id: 'msg_1' });
+    expect(client.messages.create).toHaveBeenCalledWith(params);
+    expect(traced.other).toBe('kept');
     expect(fetchMock).not.toHaveBeenCalled();
     expect(observeAnthropicCall).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
+  });
+});
+
+/** VIL-829. Every caller's own line said `err: 'Error'`, whatever the provider answered. */
+describe('a call that fails says why', () => {
+  const refused = (status: number, type: string) =>
+    Anthropic.APIError.generate(
+      status,
+      { type: 'error', error: { type, message: `${PROMPT_MARKER} ${EMAIL_MARKER} sk-ant-x` } },
+      undefined,
+      { 'request-id': 'req_011CSabc' },
+    );
+  const failed = () => vi.spyOn(console, 'error').mockImplementation(() => {});
+
+  it.each([
+    ['without PostHog', null],
+    ['with PostHog', fakePosthog().client],
+  ])(
+    '%s, once, with the stage it was made in, and throws what it threw',
+    async (_name, posthog) => {
+      const line = failed();
+      const client = fakeAnthropic();
+      const err = refused(400, 'invalid_request_error');
+      client.messages.create.mockRejectedValueOnce(err);
+      const traced = traceAnthropic(client, { stage: 'opt_out_read' as never }, posthog);
+      await expect(traced.messages.create(params as never)).rejects.toBe(err);
+      expect(line.mock.calls).toEqual([
+        [
+          {
+            stage: 'opt_out_read',
+            model: 'claude-x',
+            error: 'BadRequestError',
+            status: 400,
+            type: 'invalid_request_error',
+            requestId: 'req_011CSabc',
+          },
+          'model call failed',
+        ],
+      ]);
+      expect(JSON.stringify(line.mock.calls)).not.toMatch(/marker|example\.com|sk-ant/);
+      line.mockRestore();
+    },
+  );
+
+  it('for a stream too', async () => {
+    const line = failed();
+    const client = fakeAnthropic();
+    client.messages.stream.mockReturnValueOnce({
+      finalMessage: vi.fn(async () => {
+        throw refused(529, 'overloaded_error');
+      }),
+    });
+    const stream = traceAnthropic(client, {}, null).messages.stream(params as never) as {
+      finalMessage: () => Promise<unknown>;
+    };
+    await expect(stream.finalMessage()).rejects.toThrow();
+    await vi.waitFor(() => expect(line).toHaveBeenCalledTimes(1));
+    expect(line.mock.calls[0]?.[0]).toMatchObject({
+      stage: null,
+      error: 'InternalServerError',
+      status: 529,
+      type: 'overloaded_error',
+    });
+    line.mockRestore();
+  });
+
+  it('and one that is answered says nothing', async () => {
+    const line = failed();
+    const traced = traceAnthropic(fakeAnthropic(), {}, null);
+    await traced.messages.create(params as never);
+    await (
+      traced.messages.stream(params as never) as { finalMessage: () => Promise<unknown> }
+    ).finalMessage();
+    expect(line).not.toHaveBeenCalled();
+    line.mockRestore();
   });
 });
 

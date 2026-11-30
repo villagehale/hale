@@ -9,5 +9,6 @@ export * from './structured.js';
 export * from './llm-analytics.js';
 export * from './canary-analytics.js';
 export * from './credit-alert.js';
+export * from './model-failure.js';
 export * from './garbled-text.js';
 export * from './untrusted.js';

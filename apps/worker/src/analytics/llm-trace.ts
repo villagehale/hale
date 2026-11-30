@@ -7,6 +7,7 @@ import {
   canaryCaptureExtras,
   hashLlmFamilyId,
   llmContentCaptureEnabled,
+  logModelFailure,
 } from '@hale/agent';
 import type { PostHog } from 'posthog-node';
 import { observeAnthropicCall } from './anthropic-credit.js';
@@ -17,11 +18,11 @@ import { projectClient } from './posthog.js';
  * LLM analytics for every Anthropic call.
  *
  * Every worker client is built by src/anthropic/client.ts, and that factory hands it
- * through {@link traceAnthropic}. With POSTHOG_PROJECT_API_KEY unset and the prepaid
- * credit alert off, the client is returned UNTOUCHED — the same object, no proxy, no
- * timer — which is the inert path the tests pin. With the key set, `messages.create`
- * and `messages.stream` report one `$ai_generation` per call: model, tokens, cache,
- * cost, latency, stage, hashed family. The credit observer also wraps when
+ * through {@link traceAnthropic}. A call that fails logs why, whatever is configured.
+ * With POSTHOG_PROJECT_API_KEY unset and the prepaid credit alert off, that is all:
+ * nothing is captured or observed. With the key set, `messages.create` and
+ * `messages.stream` report one `$ai_generation` per call: model, tokens, cache, cost,
+ * latency, stage, hashed family. The credit observer also runs when
  * ANTHROPIC_CREDIT_ALERT_ENABLED is exactly `true`, even without PostHog.
  *
  * Content ($ai_input / $ai_output_choices) is behind POSTHOG_LLM_CONTENT_ENABLED (exact
@@ -65,11 +66,16 @@ function afterCall(
   error: unknown | undefined,
   request: { model?: string; system?: unknown; messages?: unknown } | null,
 ): void {
-  observeAnthropicCall(
-    error !== undefined
-      ? { model, error }
-      : { model, usage: (result?.usage as never) ?? undefined },
-  );
+  if (error !== undefined) {
+    logModelFailure({ model, ...(ctx.stage ? { stage: ctx.stage } : {}) }, error);
+  }
+  if (posthog || anthropicCreditAlertEnabled()) {
+    observeAnthropicCall(
+      error !== undefined
+        ? { model, error }
+        : { model, usage: (result?.usage as never) ?? undefined },
+    );
+  }
   if (posthog) report(posthog, ctx, model, started, result, error, request);
 }
 
@@ -127,17 +133,16 @@ interface MessagesLike {
 }
 
 /**
- * Wrap an Anthropic client's `messages.create` / `messages.stream` with LLM-analytics
- * tracing and the prepaid-credit spend observer. Returns `client` itself, unwrapped,
- * when POSTHOG_PROJECT_API_KEY is unset and ANTHROPIC_CREDIT_ALERT_ENABLED is not
- * exactly `true`.
+ * Wrap an Anthropic client's `messages.create` / `messages.stream` with the failure log,
+ * LLM-analytics tracing and the prepaid-credit spend observer. Without
+ * POSTHOG_PROJECT_API_KEY, and with ANTHROPIC_CREDIT_ALERT_ENABLED not exactly `true`,
+ * only the failure log is left.
  */
 export function traceAnthropic<C extends { messages: MessagesLike }>(
   client: C,
   base: LlmTraceContext = {},
   posthog: PostHog | null = projectClient(),
 ): C {
-  if (!posthog && !anthropicCreditAlertEnabled()) return client;
   const messages = client.messages;
   const ctxNow = (): LlmTraceContext => ({ ...base, ...storage.getStore() });
 
