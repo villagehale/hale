@@ -1063,12 +1063,20 @@ async function runBrowserUseBranch(
     );
     return done(browserUseAbsent('error', 'not_configured'));
   }
-  const stored = await loadProviderSession(database, {
+  const sessionRead = await loadProviderSession(database, {
     familyId: input.familyId,
+    parentUserId: input.parentUserId,
     providerHost: ctx.providerHost,
     now: input.now,
   });
-  if (!stored) return done(browserUseAbsent('needs_login', 'no_provider_session'));
+  if (sessionRead.status !== 'ready') {
+    console.info(
+      { offerId: ctx.offerId, session: sessionRead.status },
+      'authorized signup: no login of this parent to act in',
+    );
+    return done(browserUseAbsent('needs_login', 'no_provider_session'));
+  }
+  const stored = sessionRead.session;
 
   const paymentSkipped = signupPaymentSkipped();
   if (paymentSkipped !== 'payment_flag_off') {

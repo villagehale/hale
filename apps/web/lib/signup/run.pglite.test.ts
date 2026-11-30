@@ -1624,6 +1624,37 @@ describe('authorized signup runner', () => {
       expect(run).not.toHaveBeenCalled();
     });
 
+    it("returns needs_login when the only session is the other parent's, and its own runs", async () => {
+      const seeded = await familyWithOffer({ ageMonths: 36, url: ACTIVENET });
+      const [other] = await db.database
+        .insert(schema.users)
+        .values({ email: `other-${seeded.familyId}@example.test`, name: 'Other Parent' })
+        .returning({ id: schema.users.id });
+      if (!other) throw new Error('no second parent');
+      await db.database
+        .insert(schema.familyMembers)
+        .values({ familyId: seeded.familyId, userId: other.id, role: 'co_parent' });
+      await withProviderSession({ familyId: seeded.familyId, parentUserId: other.id });
+      const run = vi.fn(async () => CHECKOUT);
+      const refused = await runAuthorizedSignup(db.database, await yes(seeded), {
+        browserUseSignup: { run },
+      });
+      expect(refused.outcome).toBe('needs_login');
+      expect(refused.browserUse).toMatchObject({
+        detail: 'no_provider_session',
+        liveViewUrl: null,
+      });
+      expect(run).not.toHaveBeenCalled();
+
+      await addOffer(seeded, ACTIVENET);
+      await withProviderSession(seeded);
+      const own = await runAuthorizedSignup(db.database, await yes(seeded), {
+        browserUseSignup: { run },
+      });
+      expect(own.outcome).toBe('reached_checkout');
+      expect(run).toHaveBeenCalledTimes(1);
+    });
+
     async function setSpentUsd(familyId: string, usd: string) {
       await db.database.update(schema.authorizedSignupOffers).set({ browserUseCostUsd: null });
       await db.database

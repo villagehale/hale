@@ -59,22 +59,55 @@ describe('provider session vault', () => {
 
     const loaded = await loadProviderSession(db.database, {
       familyId: family.familyId,
+      parentUserId: family.parentUserId,
       providerHost: 'WWW.example-rec.test',
       now: new Date(CAPTURED.getTime() + 60_000),
     });
-    expect(loaded?.storageState.cookies[0]?.value).toBe('cookie-secret-fixture');
-    expect(loaded?.parentUserId).toBe(family.parentUserId);
-    expect(loaded?.browserUseProfileId).toBeNull();
+    if (loaded.status !== 'ready') throw new Error(loaded.status);
+    expect(loaded.session.storageState.cookies[0]?.value).toBe('cookie-secret-fixture');
+    expect(loaded.session.browserUseProfileId).toBeNull();
+  });
+
+  it("does not open the other parent's session: it is not even decrypted", async () => {
+    const { family, result } = await stored();
+    const other = await seedFamily(db.database);
+    const read = () =>
+      loadProviderSession(db.database, {
+        familyId: family.familyId,
+        parentUserId: other.parentUserId,
+        providerHost: 'cityofvaughan.perfectmind.com',
+        now: new Date(CAPTURED.getTime() + 60_000),
+      });
+    expect(await read()).toEqual({ status: 'other_parent' });
+
+    await db.database
+      .update(schema.providerSignupSessions)
+      .set({ storageStateCiphertext: 'not a ciphertext' })
+      .where(eq(schema.providerSignupSessions.id, result.id));
+    expect(await read()).toEqual({ status: 'other_parent' });
+  });
+
+  it("the other parent's session past its time is no session", async () => {
+    const { family } = await stored();
+    const other = await seedFamily(db.database);
+    const read = await loadProviderSession(db.database, {
+      familyId: family.familyId,
+      parentUserId: other.parentUserId,
+      providerHost: 'cityofvaughan.perfectmind.com',
+      now: new Date(CAPTURED.getTime() + PROVIDER_SESSION_TTL_MS),
+    });
+    expect(read).toEqual({ status: 'absent' });
   });
 
   it('does not hand out a session past 48 hours', async () => {
     const { family } = await stored();
     const loaded = await loadProviderSession(db.database, {
       familyId: family.familyId,
+      parentUserId: family.parentUserId,
       providerHost: 'cityofvaughan.perfectmind.com',
       now: new Date(CAPTURED.getTime() + PROVIDER_SESSION_TTL_MS),
     });
-    expect(loaded).toBeNull();
+    expect(loaded).toEqual({ status: 'absent' });
   });
 
   it('refuses a state that carries a password', async () => {
