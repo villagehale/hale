@@ -18,12 +18,16 @@ const AI_CRAWLERS = [
   'Claude-User',
 ];
 
+/** Nothing to read there, and following a sale button's link opens a Checkout Session. */
+const NOT_FOR_CRAWLERS = '/api/';
+
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: [
-      { userAgent: '*', allow: '/' },
-      ...AI_CRAWLERS.map((userAgent) => ({ userAgent, allow: '/' })),
-    ],
+    rules: ['*', ...AI_CRAWLERS].map((userAgent) => ({
+      userAgent,
+      allow: '/',
+      disallow: NOT_FOR_CRAWLERS,
+    })),
     sitemap: `${SITE_URL}/sitemap.xml`,
     host: SITE_URL,
   };

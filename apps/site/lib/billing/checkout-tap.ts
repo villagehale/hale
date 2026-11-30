@@ -1,0 +1,121 @@
+import { parseAttribution, serializeAttribution } from '@hale/types';
+import { localeHref } from '~/i18n/navigation';
+import { routing } from '~/i18n/routing';
+import { CHECKOUT_JSON_HEADER, CHECKOUT_TAP_FIELD } from './checkout-client';
+import { isCheckoutPrefetch } from './direct-checkout';
+
+/**
+ * On, only a tap on a sale button opens a Checkout Session. Off, any GET of the
+ * button's link does.
+ */
+export function checkoutNeedsTapEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return env.CHECKOUT_NEEDS_TAP_ENABLED === 'true';
+}
+
+/** The tap's clock in milliseconds, then 32 random hex characters. */
+const TAP_ID = /^(\d{13})[0-9a-f]{32}$/;
+
+export interface CheckoutTap {
+  /** Stripe answers every request that carries it with the same session. */
+  idempotencyKey: string;
+  /** A retry builds the same form as the tap, so nothing in it may read the clock again. */
+  atMs: number;
+}
+
+/** A browser that sends no fetch metadata is judged by the tap id alone. */
+function fromAnotherSite(request: Request): boolean {
+  const site = request.headers.get('sec-fetch-site');
+  return site !== null && site !== 'same-origin';
+}
+
+/** Null unless the sale button's script sent this POST. */
+export async function checkoutTapFromRequest(request: Request): Promise<CheckoutTap | null> {
+  if (fromAnotherSite(request)) return null;
+  const id = new URLSearchParams(await request.text()).get(CHECKOUT_TAP_FIELD);
+  const match = id ? TAP_ID.exec(id) : null;
+  return match ? { idempotencyKey: `pricing_checkout_${id}`, atMs: Number(match[1]) } : null;
+}
+
+/**
+ * The consented fetch of a page drawn before the flag went on. It is a GET, but a
+ * link, a preview and a crawler cannot set this header.
+ */
+export function isOpenTabCheckout(request: Request): boolean {
+  return (
+    request.headers.get(CHECKOUT_JSON_HEADER) === 'json' &&
+    !isCheckoutPrefetch(request) &&
+    !fromAnotherSite(request)
+  );
+}
+
+/** The URL is the only record of a visitor's language, so it is read off the page they left. */
+function localeOfReferer(request: Request, origin: string) {
+  const referer = request.headers.get('referer');
+  const from = referer && URL.canParse(referer) ? new URL(referer) : null;
+  const segment = from?.origin === origin ? from.pathname.split('/')[1] : undefined;
+  return routing.locales.find((locale) => locale === segment) ?? routing.defaultLocale;
+}
+
+const PREVIEW_OVERRIDES = ['bf', 'bf_now', 'country'];
+
+/** The pricing page, with nothing created. The visitor id and the card code stay off its URL. */
+export function redirectToPricing(request: Request): Response {
+  const url = new URL(request.url);
+  const { source_code, ...attribution } = parseAttribution(url.searchParams);
+  void source_code;
+  const params = new URLSearchParams(serializeAttribution(attribution));
+  if (process.env.VERCEL_ENV !== 'production') {
+    for (const key of PREVIEW_OVERRIDES) {
+      const value = url.searchParams.get(key);
+      if (value) params.set(key, value);
+    }
+  }
+  const path = localeHref(localeOfReferer(request, url.origin), '/pricing');
+  const search = params.size > 0 ? `?${params}` : '';
+  return new Response(null, {
+    status: 303,
+    headers: { location: `${url.origin}${path}${search}`, 'cache-control': 'no-store' },
+  });
+}
+
+/** Stripe still answering this tap's first request. Six tries cover about two seconds. */
+const IN_FLIGHT_STATUS = 409;
+const IN_FLIGHT_TRIES = 6;
+const IN_FLIGHT_WAIT_MS = 400;
+
+export async function createStripeCheckoutSession(
+  secret: string,
+  form: URLSearchParams,
+  tap: CheckoutTap | null,
+): Promise<Response> {
+  const send = () =>
+    fetch('https://api.stripe.com/v1/checkout/sessions', {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${secret}`,
+        'content-type': 'application/x-www-form-urlencoded',
+        ...(tap ? { 'idempotency-key': tap.idempotencyKey } : {}),
+      },
+      body: form.toString(),
+    });
+  let res = await send();
+  for (let tries = 1; tap && res.status === IN_FLIGHT_STATUS && tries < IN_FLIGHT_TRIES; tries++) {
+    await new Promise((resolve) => setTimeout(resolve, IN_FLIGHT_WAIT_MS));
+    res = await send();
+  }
+  return res;
+}
+
+/** Stripe already holds this tap's session and will not answer this request with it. */
+export async function tapAlreadySpent(res: Response): Promise<boolean> {
+  if (res.status !== IN_FLIGHT_STATUS && res.status !== 400) return false;
+  const body = (await res.json()) as { error?: { type?: unknown } };
+  return body.error?.type === 'idempotency_error';
+}
+
+/** A replay of a session an earlier request of the same tap created and recorded. */
+export function isReplayedSession(res: Response): boolean {
+  return res.headers.get('idempotent-replayed') === 'true';
+}

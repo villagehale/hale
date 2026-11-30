@@ -213,6 +213,7 @@ describe('GET /api/checkout', () => {
     vi.setSystemTime(NOW);
     for (const [key, value] of Object.entries(PROMO)) vi.stubEnv(key, value);
     vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_example');
+    vi.stubEnv('CHECKOUT_NEEDS_TAP_ENABLED', '');
     vi.stubEnv('FUNNEL_ATTRIBUTION_ENABLED', '');
     vi.stubEnv('NEXT_PUBLIC_POSTHOG_WEB_ENABLED', '');
     vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', '');
