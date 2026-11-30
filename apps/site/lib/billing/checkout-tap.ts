@@ -3,7 +3,12 @@ import { parseAttribution, serializeAttribution } from '@hale/types';
 import { localeHref } from '~/i18n/navigation';
 import { type Locale, routing } from '~/i18n/routing';
 import { type CheckoutIds, readCheckoutIds } from '~/lib/analytics/checkout-ids';
-import { CHECKOUT_IDS_HEADER, CHECKOUT_JSON_HEADER, CHECKOUT_TAP_FIELD } from './checkout-client';
+import {
+  CHECKOUT_EARLY_FIELD,
+  CHECKOUT_IDS_HEADER,
+  CHECKOUT_JSON_HEADER,
+  CHECKOUT_TAP_FIELD,
+} from './checkout-client';
 import { isCheckoutPrefetch } from './direct-checkout';
 
 /**
@@ -26,6 +31,8 @@ export interface CheckoutTap {
   atMs: number;
   /** Null unless the visitor allows measurement. */
   ids: CheckoutIds | null;
+  /** Sent before the page's scripts were there. */
+  early: boolean;
 }
 
 /** A browser that sends no fetch metadata is judged by the tap id alone. */
@@ -45,6 +52,7 @@ export async function checkoutTapFromRequest(request: Request): Promise<Checkout
     idempotencyKey: `pricing_checkout_${id}`,
     atMs: Number(match[1]),
     ids: readCheckoutIds(fields),
+    early: fields.has(CHECKOUT_EARLY_FIELD),
   };
 }
 

@@ -11,6 +11,9 @@ export const CHECKOUT_IDS_HEADER = 'x-hale-checkout-ids';
 /** The body field that names one tap. Every request that tap sends carries the same value. */
 export const CHECKOUT_TAP_FIELD = 'tap';
 
+/** On a tap sent before the page's scripts were there (early-tap.ts). */
+export const CHECKOUT_EARLY_FIELD = 'early';
+
 /** On a sale button whose own click handler is attached. Until then early-tap.ts answers. */
 export const TAP_READY_ATTRIBUTE = 'data-tap-ready';
 

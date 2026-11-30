@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TAP_READY_ATTRIBUTE } from '~/lib/billing/checkout-client';
 import { checkoutTapFromRequest } from '~/lib/billing/checkout-tap';
 import { attributionFromCheckoutUrl } from '~/lib/billing/direct-checkout';
+import { CONSENT_STORAGE_KEY, resetConsentDocumentState } from '~/lib/site/consent';
 import { EarlyTapScript } from './early-tap-script';
 import type { FoundingCheckoutLinkProps } from './founding-checkout-button';
 import { FoundingCheckoutLink } from './founding-checkout-link';
@@ -21,6 +22,8 @@ const NOW = new Date('2026-11-30T18:00:00.000Z');
 interface Posted {
   method: string;
   action: string;
+  seen: boolean;
+  target: string;
   fields: Record<string, string>;
 }
 
@@ -107,6 +110,8 @@ beforeEach(() => {
     posted.push({
       method: this.method.toLowerCase(),
       action: this.getAttribute('action') ?? '',
+      seen: !this.hidden || inputs.some((input) => input.type !== 'hidden'),
+      target: this.target,
       fields: Object.fromEntries(inputs.map((input) => [input.name, input.value])),
     });
   });
@@ -119,10 +124,19 @@ afterEach(async () => {
     for (const root of roots) root.unmount();
   });
   document.body.replaceChildren();
+  (window as Window & { fbq?: unknown }).fbq = undefined;
+  localStorage.clear();
+  sessionStorage.clear();
+  window.name = '';
+  for (const cookie of document.cookie.split('; ')) {
+    document.cookie = `${cookie}; expires=${new Date(0).toUTCString()}`;
+  }
+  resetConsentDocumentState();
   window.history.replaceState(null, '', '/');
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 describe('a tap on a sale button React has not hydrated', () => {
@@ -137,19 +151,38 @@ describe('a tap on a sale button React has not hydrated', () => {
     expect(await tap(button.firstElementChild as Element)).toBe(false);
     expect(posted).toHaveLength(1);
     const sent = posted[0] as Posted;
-    expect(sent).toMatchObject({ method: 'post', action: `/api/checkout?tier=${plan}` });
+    expect(sent).toMatchObject({
+      method: 'post',
+      action: `/api/checkout?tier=${plan}`,
+      seen: false,
+      target: '',
+    });
+    expect(Object.keys(sent.fields)).toEqual(['tap', 'early']);
     expect(await accepted(sent)).toEqual({
       idempotencyKey: `pricing_checkout_${sent.fields.tap}`,
       atMs: NOW.getTime(),
       ids: null,
+      early: true,
     });
+  });
+
+  it('has an id of its own, for two visitors who tap in the same millisecond too', async () => {
+    runHeadScript();
+    const { button } = draw('plus');
+    const ids = new Set<string | undefined>();
+    for (let i = 0; i < 5; i++) {
+      await tap(button);
+      ids.add(posted.at(-1)?.fields.tap);
+      window.dispatchEvent(new Event('pagehide'));
+    }
+    expect(ids.size).toBe(5);
   });
 
   it('carries the ad that brought the visitor, the Preview country, and nothing else of the address', async () => {
     window.history.replaceState(
       null,
       '',
-      `/pricing?tier=max&utm_source=chatgpt&utm_campaign=${encodeURIComponent('a b&tier=max')}&gclid=Gc-1&fbclid=Fb&msclkid=Ms&country=US&source_code=card-1&s=join-${'a'.repeat(32)}&session_id=cs_live_1&tap=1`,
+      `/pricing?tier=max&utm_source=chatgpt&utm_campaign=${encodeURIComponent('a b&tier=max')}&gclid=Gc-1&fbclid=Fb&msclkid=Ms&country=US&source_code=card-1&s=join-${'a'.repeat(32)}&session_id=cs_live_1&tap=1#faq`,
     );
     runHeadScript();
     await tap(draw('plus').button);
@@ -170,7 +203,43 @@ describe('a tap on a sale button React has not hydrated', () => {
       fbclid: 'Fb',
       msclkid: 'Ms',
     });
-    expect(Object.keys(posted[0]?.fields ?? {})).toEqual(['tap']);
+    expect(posted[0]?.action).not.toContain('#');
+  });
+
+  it('cleans what it carries as the hydrated button does', async () => {
+    const search = new URLSearchParams({
+      utm_source: '  chatgpt ',
+      utm_term: 'https://elsewhere.example/?t=1',
+      utm_content: 'someone@example.com',
+      utm_campaign: 'x'.repeat(300),
+      gclid: '<b>',
+    });
+    window.history.replaceState(null, '', `/pricing?${search}`);
+    runHeadScript();
+    const { container, button } = draw('plus');
+    await tap(button);
+    window.dispatchEvent(new Event('pagehide'));
+    await hydrate(container, 'plus');
+    await tap(button);
+    const [early, hydrated] = posted.map((sent) => new URL(sent.action, ORIGIN).searchParams);
+    expect(Object.fromEntries(early ?? [])).toEqual({
+      tier: 'plus',
+      utm_source: 'chatgpt',
+      utm_campaign: 'x'.repeat(200),
+    });
+    expect([...(early ?? [])]).toEqual([...(hydrated ?? [])]);
+  });
+
+  it('sends the same request again when the address has changed meanwhile', async () => {
+    window.history.replaceState(null, '', '/pricing?utm_source=chatgpt');
+    runHeadScript();
+    const { button } = draw('plus');
+    await tap(button);
+    window.history.replaceState(null, '', '/pricing');
+    wait(5_000);
+    await tap(button);
+    expect(posted).toHaveLength(2);
+    expect(posted[1]).toEqual(posted[0]);
   });
 
   it('is one post when doubled, the same tap after a slow wait, and a new one after leaving', async () => {
@@ -241,7 +310,12 @@ describe('a sale button React has hydrated', () => {
     expect(posted[1]).toEqual(posted[0]);
   });
 
-  it('takes the other plan, and takes this one again once the visitor has left', async () => {
+  it('leaves the other plan to the script too, so that the last plan tapped is the one that opens', async () => {
+    localStorage.setItem(CONSENT_STORAGE_KEY, 'granted');
+    const pixel = vi.fn();
+    (window as Window & { fbq?: unknown }).fbq = pixel;
+    const fetchImpl = vi.fn(async () => Response.json({}));
+    vi.stubGlobal('fetch', fetchImpl);
     runHeadScript();
     const plus = draw('plus');
     const max = draw('max');
@@ -253,11 +327,13 @@ describe('a sale button React has hydrated', () => {
       '/api/checkout?tier=plus',
       '/api/checkout?tier=max',
     ]);
+    expect(posted[1]?.fields.tap).not.toBe(posted[0]?.fields.tap);
+    // A fetch would not stop the form post that is on its way, and Plus would open.
+    expect(fetchImpl).not.toHaveBeenCalled();
+
     window.dispatchEvent(new Event('pagehide'));
-    const script = vi.spyOn(Event.prototype, 'stopImmediatePropagation');
-    await tap(plus.button);
-    expect(script).not.toHaveBeenCalled();
-    expect(new Set(posted.map((sent) => sent.fields.tap)).size).toBe(3);
+    await tap(max.button);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -277,18 +353,38 @@ describe('the head script', () => {
   });
 
   it('writes nothing to the device', async () => {
-    const written = vi.spyOn(Storage.prototype, 'setItem');
-    const cookie = vi.spyOn(document, 'cookie', 'set');
-    const history = [
-      vi.spyOn(window.history, 'pushState'),
-      vi.spyOn(window.history, 'replaceState'),
-    ];
+    const onTheDevice = () => ({
+      local: { ...localStorage },
+      session: { ...sessionStorage },
+      cookie: document.cookie,
+      name: window.name,
+      address: window.location.href,
+      entries: window.history.length,
+    });
+    const before = onTheDevice();
     runHeadScript();
     await tap(draw('plus').button);
     expect(posted).toHaveLength(1);
-    expect(written).not.toHaveBeenCalled();
-    expect(cookie).not.toHaveBeenCalled();
-    for (const spy of history) expect(spy).not.toHaveBeenCalled();
+    expect(onTheDevice()).toEqual(before);
+
+    // Positive control: each of them would have been seen.
+    const writes = [
+      () => localStorage.setItem('seen', '1'),
+      () => sessionStorage.setItem('seen', '1'),
+      () => {
+        document.cookie = 'seen=1';
+      },
+      () => {
+        window.name = 'seen';
+      },
+      () => window.history.replaceState(null, '', '/#seen'),
+    ];
+    let last = before;
+    for (const write of writes) {
+      write();
+      expect(onTheDevice()).not.toEqual(last);
+      last = onTheDevice();
+    }
   });
 
   it.each([undefined, 'TRUE', 'true\n'])('is not there while the flag is %j', async (value) => {
@@ -301,6 +397,7 @@ describe('the head script', () => {
 
   it('is in the head of every page', () => {
     const layout = readFileSync(join(import.meta.dirname, '../../app/[locale]/layout.tsx'), 'utf8');
-    expect(/<head>([\s\S]*)<\/head>/.exec(layout)?.[1]).toContain('<EarlyTapScript />');
+    const head = /<head>([\s\S]*)<\/head>/.exec(layout)?.[1]?.replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+    expect(head).toContain('<EarlyTapScript />');
   });
 });
