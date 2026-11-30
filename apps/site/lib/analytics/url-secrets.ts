@@ -1,4 +1,5 @@
 import type { CaptureResult } from 'posthog-js';
+import { SOURCE_CODE_STORAGE_KEY } from './source-code';
 
 /**
  * Query and hash values that act as a key: the Stripe Checkout Session id on the success
@@ -13,14 +14,54 @@ const SECRET_QUERY = new RegExp(
   'gi',
 );
 
+/**
+ * A co-parent join tag (`/text?s=join-…`, apps/web lib/channel/join/code.ts): whoever
+ * redeems it is seated on the family. It travels where a card code does, so it is known by
+ * its shape and not by the name of its parameter.
+ */
+const JOIN_TAG = '(join(?:-|%2D))[0-9a-f]{32}';
+const HAS_JOIN_TAG = new RegExp(JOIN_TAG, 'i');
+const EVERY_JOIN_TAG = new RegExp(JOIN_TAG, 'gi');
+
 /** True when a query string or hash (with or without its leading `?` or `#`) holds a secret. */
 export function hasSecretQuery(search: string): boolean {
   const params = new URLSearchParams(search.replace(/^[?#]/, ''));
-  return SECRET_PARAMS.some((name) => params.has(name));
+  return SECRET_PARAMS.some((name) => params.has(name)) || HAS_JOIN_TAG.test(params.toString());
+}
+
+/**
+ * Every "Text Hale" link of a tab that a join link opened carries its tag, on later pages
+ * too, and Meta's pixel reports where a clicked link goes.
+ */
+function tabHoldsJoinTag(): boolean {
+  try {
+    return HAS_JOIN_TAG.test(window.sessionStorage.getItem(SOURCE_CODE_STORAGE_KEY) ?? '');
+  } catch {
+    // A browser that refuses storage remembers no tag, so no later link carries one.
+    return false;
+  }
+}
+
+/**
+ * True when a tag on this page could report a key: in its address, in the address of the
+ * page of this site it was reached from, or in its links. Another site's address is not
+ * ours to judge, and an ad network's redirect uses these parameter names.
+ */
+export function pageHoldsSecret(): boolean {
+  if (typeof window === 'undefined') return false;
+  const { search, hash, origin } = window.location;
+  if (hasSecretQuery(search) || hasSecretQuery(hash) || tabHoldsJoinTag()) return true;
+  if (!URL.canParse(document.referrer)) return false;
+  const from = new URL(document.referrer);
+  return from.origin === origin && hasSecretQuery(from.search);
 }
 
 function redact<T>(value: T): T {
-  if (typeof value === 'string') return value.replace(SECRET_QUERY, '$1$2$3[redacted]') as T;
+  if (typeof value === 'string') {
+    return value
+      .replace(SECRET_QUERY, '$1$2$3[redacted]')
+      .replace(EVERY_JOIN_TAG, '$1[redacted]') as T;
+  }
   if (Array.isArray(value)) return value.map(redact) as T;
   if (value && Object.getPrototypeOf(value) === Object.prototype) {
     return Object.fromEntries(

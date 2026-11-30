@@ -13,7 +13,7 @@ import { createFunnelViewTracker } from './funnel-views';
 import { hasAnalyticsOptOut } from './opt-out';
 import { POSTHOG_PROXY_PATH, posthogUiHost } from './posthog-proxy';
 import { type SessionLike, readFirstTouchSourceCode } from './source-code';
-import { hasSecretQuery, redactSecretEvent } from './url-secrets';
+import { pageHoldsSecret, redactSecretEvent } from './url-secrets';
 
 const KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY;
 
@@ -185,14 +185,7 @@ export function PostHogProvider({
   useEffect(() => {
     // A page whose URL holds a secret (the checkout success page's session id) does not
     // load PostHog: the first load would send that URL in the flags request.
-    if (
-      !KEY ||
-      !posthogWebEnabled() ||
-      hasSecretQuery(window.location.search) ||
-      hasSecretQuery(window.location.hash)
-    ) {
-      return;
-    }
+    if (!KEY || !posthogWebEnabled() || pageHoldsSecret()) return;
     let active = true;
     const storage = sessionStorageOrNull();
     // A join tag matches the card grammar and must not become a super property.
