@@ -44,6 +44,11 @@ export interface FlagSpec {
   offVariant?: string;
   allowlistEnv?: string;
   allowlistMode?: AllowlistMode;
+  /**
+   * `both` only: the one whole allowlist value that means every family. Compared byte for
+   * byte, never as a list entry, so a stray newline, a case or a comma is not everybody.
+   */
+  allowlistAll?: string;
   /** Extra AND on the env path only (e.g. preview-only mentions). */
   envAlso?: { env: string; value: string };
   /** Catalog + sync only — no reader is wired on this branch. */
@@ -167,6 +172,7 @@ export const FLAGS = [
   exact('memory-digest-apply', 'MEMORY_DIGEST_APPLY', {
     allowlistEnv: 'MEMORY_DIGEST_FAMILY_ALLOWLIST',
     allowlistMode: 'both',
+    allowlistAll: 'all-families',
   }),
   exact('memory-synthesis-apply', 'MEMORY_SYNTHESIS_APPLY'),
   exact('mid-activity-ask', 'MID_ACTIVITY_ASK_ENABLED'),
@@ -483,6 +489,15 @@ export function parseAllowlist(env: Record<string, string | undefined>, name: st
   );
 }
 
+/** True only when the family allowlist is exactly the spec's all-families value. */
+export function allowlistNamesEveryFamily(
+  spec: FlagSpec,
+  env: Record<string, string | undefined>,
+): boolean {
+  if (!spec.allowlistEnv || spec.allowlistAll === undefined) return false;
+  return env[spec.allowlistEnv] === spec.allowlistAll;
+}
+
 export function parseEnvBoolean(spec: FlagSpec, env: Record<string, string | undefined>): boolean {
   const raw = env[spec.env];
   switch (spec.parser) {
@@ -550,6 +565,8 @@ export function envEnabled(
   }
   // both: flag AND a non-empty allowlist (memory digest). A named family must
   // be on the list; a process-wide read is true only when the list is non-empty.
+  // The spec's all-families value is on for every family and is not a list.
+  if (on && allowlistNamesEveryFamily(spec, env)) return true;
   if (!on || list.size === 0) return false;
   return familyId === undefined || list.has(familyId);
 }

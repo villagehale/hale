@@ -10,12 +10,13 @@ import { MAX_FAMILIES_PER_RUN, selectFamiliesForRun } from './families';
 
 /**
  * The memory-digest window. Observe-only unless MEMORY_DIGEST_APPLY is exactly
- * `true` and MEMORY_DIGEST_FAMILY_ALLOWLIST names the family. No model call,
- * no send.
+ * `true` and MEMORY_DIGEST_FAMILY_ALLOWLIST names the family or is exactly
+ * `all-families`. No model call, no send.
  */
 
 export interface DigestCronResult {
   apply: boolean;
+  allFamilies: boolean;
   allowlistSize: number;
   families: number;
   deferredFamilies: number;
@@ -60,6 +61,7 @@ export async function runMemoryDigestCron(
   const totalFamilies = Number(counted[0]?.n ?? 0);
   const summary: DigestCronResult = {
     apply: mode.apply,
+    allFamilies: mode.allFamilies,
     allowlistSize: mode.allowlist.size,
     families: familyIds.length,
     deferredFamilies: Math.max(0, totalFamilies - familyIds.length),

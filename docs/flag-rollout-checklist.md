@@ -232,7 +232,7 @@ Allowlists are separate reads. Empty in `.env.example`. A non-empty list turns t
 | `COPARENT_SPLIT_DUTY_FAMILY_ALLOWLIST` | `COPARENT_SPLIT_DUTY_ENABLED` |
 | `F14_FAMILY_ALLOWLIST` | `F14_ENABLED` |
 | `FOLLOWUP_ASKS_FAMILY_ALLOWLIST` | `FOLLOWUP_ASKS_ENABLED` |
-| `MEMORY_DIGEST_FAMILY_ALLOWLIST` | `MEMORY_DIGEST_APPLY` (apply also needs this list) |
+| `MEMORY_DIGEST_FAMILY_ALLOWLIST` | `MEMORY_DIGEST_APPLY` (apply also needs this list; the whole value `all-families`, exactly, means every family) |
 | `TEAM_SCHEDULE_CHANGES_FAMILY_ALLOWLIST` | `TEAM_SCHEDULE_CHANGES_ENABLED` |
 | `TRAVEL_BRIEF_FAMILY_ALLOWLIST` | `TRAVEL_BRIEF_ENABLED` |
 | `GOOGLE_WRITE_SCOPES_ALLOWLIST` | `GOOGLE_WRITE_SCOPES_ENABLED` (Hale user ids, not family ids; a listed user is armed while the flag is unset) |
