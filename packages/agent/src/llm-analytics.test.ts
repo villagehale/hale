@@ -26,6 +26,30 @@ describe('redactLlmPii', () => {
     expect(redacted).not.toContain('parent@example.com');
     expect(redacted).not.toContain('Maple');
   });
+
+  // Visa's and Amex's published test numbers: nobody's card.
+  it.each([
+    ['a card, plain', '4242424242424242'],
+    ['a card, grouped', '4242 4242 4242 4242'],
+    ['an Amex with hyphens', '3782-822463-10005'],
+    ['a card in full-width digits', '４２４２ ４２４２ ４２４２ ４２４２'],
+    ['a card in Arabic-Indic digits', '٤٢٤٢٤٢٤٢٤٢٤٢٤٢٤٢'],
+    ['a phone in full-width digits', '４１６－５５５－０１９９'],
+    ['a phone in Persian digits', '۴۱۶ ۵۵۵ ۰۱۹۹'],
+  ])('takes out %s, in a body, a block and a key', (_what, digits) => {
+    expect(redactLlmPii(`it is ${digits} ok`)).toBe('it is [phone] ok');
+    const sent = JSON.stringify(
+      serializeAiInput({
+        messages: [{ role: 'user', content: [{ type: 'text', text: digits, [digits]: 'saved' }] }],
+      }),
+    );
+    expect(sent).not.toContain(digits);
+    expect(sent).toContain('[phone]');
+  });
+
+  it.each(['May 2027', '10:45', '$84.88', 'R-20417', 'K7L 3N6'])('leaves %s', (text) => {
+    expect(redactLlmPii(text)).toBe(text);
+  });
 });
 
 describe('hashLlmFamilyId', () => {

@@ -14,9 +14,9 @@
  *     content fields (raw_content / rawContent / body / subject / content / text /
  *     answer / message) are replaced with a category placeholder; the event
  *     category and a length hint are kept so the trace stays diagnosable.
- *   - Emails, phone numbers, postal codes and ZIPs, and precise street addresses,
- *     scrubbed by pattern unconditionally (so they're gone even when they appear in
- *     a non-teen payload's free text).
+ *   - Card numbers, emails, phone numbers, postal codes and ZIPs, and precise street
+ *     addresses, scrubbed by pattern unconditionally (so they're gone even when they
+ *     appear in a non-teen payload's free text).
  *
  * What MAY be sent (HIPAA-grade, intentionally NOT masked):
  *   - Non-teen content (newborn/toddler/child) — the product's core signal.
@@ -27,9 +27,10 @@
  * that throws would drop the whole export batch — see the Langfuse masking docs).
  */
 
-import { CANADIAN_POSTAL, redactInShape, scrubPlaceTokens } from '@hale/types';
+import { CANADIAN_POSTAL, redactInShape, scrubCardNumbers, scrubPlaceTokens } from '@hale/types';
 
 const TEEN_CONTENT_PLACEHOLDER = '[REDACTED_TEEN_CONTENT]';
+const CARD_PLACEHOLDER = '[REDACTED_CARD]';
 const EMAIL_PLACEHOLDER = '[REDACTED_EMAIL]';
 const PHONE_PLACEHOLDER = '[REDACTED_PHONE]';
 const POSTAL_PLACEHOLDER = '[REDACTED_POSTAL]';
@@ -59,8 +60,9 @@ const PHONE_RE = /(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b|\b1?\d{10}
 const ADDRESS_RE =
   /\b\d{1,6}\s+[A-Za-z0-9.'-]+(?:\s+[A-Za-z0-9.'-]+){0,3}\s+(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr|Lane|Ln|Court|Ct|Place|Pl|Way|Crescent|Cres|Terrace|Terr)\b\.?/gi;
 
+/** Cards first: the phone and ZIP patterns would take a part of one and leave the rest. */
 function scrubPii(text: string): string {
-  return text
+  return scrubCardNumbers(text, CARD_PLACEHOLDER)
     .replace(EMAIL_RE, EMAIL_PLACEHOLDER)
     .replace(ADDRESS_RE, ADDRESS_PLACEHOLDER)
     .replace(PHONE_RE, PHONE_PLACEHOLDER);
