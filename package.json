@@ -47,7 +47,8 @@
     },
     "patchedDependencies": {
       "vitest@3.2.6": "patches/vitest@3.2.6.patch",
-      "postgres@3.4.9": "patches/postgres@3.4.9.patch"
+      "postgres@3.4.9": "patches/postgres@3.4.9.patch",
+      "node-fetch@2.7.0": "patches/node-fetch@2.7.0.patch"
     }
   }
 }
