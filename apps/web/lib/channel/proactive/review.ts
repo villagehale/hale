@@ -1,6 +1,5 @@
 import type { AgentClient } from '@hale/agent';
 import { type Database, householdFamilyEvent, schema } from '@hale/db';
-import { namesAny } from '@hale/types';
 import {
   and,
   asc,
@@ -1735,8 +1734,8 @@ const MEMBER_NOT_TEXTABLE: readonly ProactiveHoldReason[] = ['not_enrolled', 'no
  * VIL-776 · where each chosen line goes. A line goes to the claimed group only when the
  * group-audience rule admits the class its sweep stored, asked against the chat as it is
  * now, and everyone in it may be texted; every other line, a line with no class among
- * them, takes the family's target with no class, which is 1:1, and so does a line that may
- * be about a child who is a teen by now. Lines the group may hear share its one bubble.
+ * them, takes the family's target with no class, which is 1:1, and so does every line of a
+ * household with a teen. Lines the group may hear share its one bubble.
  */
 async function classRoutes(
   database: Database,
@@ -1748,16 +1747,13 @@ async function classRoutes(
   const listChatHandles: ListChatHandles = (read) =>
     listLinqParticipantHandles({ ...read, fetch: deps.fetch });
   const children = await database
-    .select({
-      id: schema.children.id,
-      name: schema.children.name,
-      dateOfBirth: schema.children.dateOfBirth,
-    })
+    .select({ id: schema.children.id, dateOfBirth: schema.children.dateOfBirth })
     .from(schema.children)
     .where(eq(schema.children.familyId, familyId));
-  const classed = chosen.filter(
-    (item) => item.contentClass !== null && !mayBeATeensByNow(item, children, now),
-  );
+  // The stored class is hours or days old and names no child, so nothing here can show that
+  // a line is not about a child who is a teen by now (rule #1).
+  const classed =
+    teenChildIds(children, now).size > 0 ? [] : chosen.filter((item) => item.contentClass !== null);
   let group: Extract<FamilyOutboundTarget, { channel: 'group' }> | null = null;
   const admitted = new Set<ContentClass>();
   for (const contentClass of new Set(classed.map((item) => item.contentClass))) {
@@ -1787,27 +1783,6 @@ async function classRoutes(
     routes.push({ target: await deps.outboundTarget(database, familyId), items: toParents });
   }
   return routes;
-}
-
-/**
- * The class is the one the sweep stored, hours or days ago, and a child can be a teen since
- * (rule #1). True when a child turned 13 after the line was queued, when the household's
- * only child is a teen now, or when the text names one who is: a date of birth can also
- * have been corrected.
- */
-function mayBeATeensByNow(
-  item: Pick<QueuedItem, 'what' | 'createdAt'>,
-  children: ReadonlyArray<{ id: string; name: string | null; dateOfBirth: string }>,
-  now: Date,
-): boolean {
-  const teens = teenChildIds(children, now);
-  const teensWhenQueued = teenChildIds(children, new Date(item.createdAt));
-  if ([...teens].some((id) => !teensWhenQueued.has(id))) return true;
-  if (children.length === 1 && teens.size === 1) return true;
-  const names = children.flatMap((child) =>
-    teens.has(child.id) && child.name ? [child.name] : [],
-  );
-  return namesAny(item.what, names);
 }
 
 /** Everyone one group bubble reaches: each of them is gated before it leaves. */
