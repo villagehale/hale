@@ -76,15 +76,8 @@
   letter-spacing: 0.06em;
   color: var(--on-soft);
 }
-.lede {
-  margin-top: 24px;
-  font-size: 18px;
-  line-height: 1.45;
-  font-weight: 500;
-  color: var(--on-soft);
-}
 .after {
-  margin-top: 8px;
+  margin-top: 24px;
   font-size: 14px;
   line-height: 1.5;
   color: var(--on-faint);

@@ -139,9 +139,6 @@ export function FoundingCheckout({
               /yr
             </span>
           </p>
-          <p className={styles.lede}>
-            Your {planName} price, locked in for as long as you’re a member.
-          </p>
           <p className={styles.after}>
             {todayOnly ? 'Today only. Refund anytime.' : 'Join by Dec 31. Refund anytime.'}
           </p>
