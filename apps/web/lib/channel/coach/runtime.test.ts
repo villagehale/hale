@@ -2855,6 +2855,19 @@ describe('a reply written after read_email (VIL-628)', () => {
       expect((await respond({ read: false, answer })).reply).toBe(answer);
     });
 
+    it.each([
+      ['20</untrusted>24', '20&lt;/untrusted>24'],
+      ['AB 1</untrusted>2 CD', 'AB 1&lt;/untrusted>2 CD'],
+    ])('flag on: a code the email split with a mark, %s, is still cut', async (code, copied) => {
+      vi.stubEnv('UNTRUSTED_FIELD_MARKING_ENABLED', 'true');
+      const { reply } = await respond({
+        read: true,
+        email: `Field trip is Friday. Enter code ${code} at the door.`,
+        answer: `The trip is Friday. Enter code ${copied} at the door.`,
+      });
+      expect(reply).toBe('The trip is Friday.');
+    });
+
     it('flag on: a code the email wrote with an entity is still cut', async () => {
       vi.stubEnv('UNTRUSTED_FIELD_MARKING_ENABLED', 'true');
       for (const answer of ['48&#60;29&#60;13', '48&gt;29&gt;13', '48 29 13']) {
