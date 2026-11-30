@@ -179,9 +179,12 @@ describe('readPageDate: a time zone printed beside the clock', () => {
     ['America/Toronto', '(ET)'],
     ['America/Toronto', 'HNE'],
     ['America/Toronto', 'HE'],
-    ['America/Vancouver', 'PST'],
+    // Los Angeles and not Vancouver: British Columbia no longer changes its clocks, so whether
+    // December there is PST depends on how new the runtime's zone data is.
+    ['America/Los_Angeles', 'PST'],
+    ['America/Los_Angeles', 'PT'],
+    ['America/Los_Angeles', 'HNP'],
     ['America/Vancouver', 'PT'],
-    ['America/Vancouver', 'HNP'],
   ])('in %s, %s is the family clock', (timeZone, zone) => {
     expect(read(`Friday, December 18, 2026, 7:00 PM ${zone}`, NOW, timeZone)).toEqual(
       kept('2026-12-18', 'fri', '19:00'),
@@ -189,13 +192,13 @@ describe('readPageDate: a time zone printed beside the clock', () => {
   });
 
   it.each([
-    ['America/Vancouver', 'EST'],
-    ['America/Vancouver', 'ET'],
-    ['America/Vancouver', 'HNE'],
-    ['America/Vancouver', 'CST'],
-    ['America/Vancouver', 'UTC'],
-    ['America/Vancouver', 'MST'],
-    ['America/Vancouver', 'AT'],
+    ['America/Los_Angeles', 'EST'],
+    ['America/Los_Angeles', 'ET'],
+    ['America/Los_Angeles', 'HNE'],
+    ['America/Los_Angeles', 'CST'],
+    ['America/Los_Angeles', 'UTC'],
+    ['America/Los_Angeles', 'MST'],
+    ['America/Los_Angeles', 'AT'],
     ['America/Toronto', 'PST'],
     ['America/Toronto', 'PT'],
     ['America/Toronto', 'CST'],
