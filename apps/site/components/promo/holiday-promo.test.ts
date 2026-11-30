@@ -104,7 +104,7 @@ for (const { phase, currency } of CASES) {
           expect(c).toContain(`<s class="promo-tier-regular">${regular}</s>`);
           expect(c).toContain(`<span class="promo-tier-sale">${sale}</span>`);
           expect(c).toContain(FOUNDING_REFUND_LINE);
-          expect(text(c)).toContain(`Get ${tier === 'plus' ? 'Plus' : 'Max'}, ${sale}`);
+          expect(text(c)).toContain(tier === 'plus' ? `Get Plus, ${sale}` : `Get Max at ${sale}`);
           expect(c).toContain(`href="/api/checkout?tier=${tier}"`);
           expect(c).not.toContain('/settings/founding');
           expect(c).not.toContain('plan=');
@@ -388,6 +388,29 @@ describe('fr and zh promo copy', () => {
       expect(body, locale).toContain(want.after);
       expect(body, locale).toContain(want.heard);
       expect(body, locale).toContain(want.haleCard);
+      const offer = pricing.match(/id="founding"[\s\S]*?<\/section>/)?.[0] ?? '';
+      if (locale === 'fr') {
+        expect(pricing).toContain('Soldes des Fêtes\u00A0: Max à 99 $/an.');
+        expect(offer).toContain('Prends Max à 99 $/an');
+        expect(offer).toContain('<s class="promo-price-regular">329 $/an</s>');
+        expect(offer).toContain('<s class="promo-price-regular">159 $/an</s>');
+        expect(offer).toContain('<b>59 $/an</b>');
+        expect(offer).toContain('class="promo-price-per">/an</span>');
+        expect(offer).not.toContain('/yr');
+        expect(offer).not.toContain('Tu textes déjà Hale?');
+      } else if (locale === 'zh') {
+        expect(offer).toContain('以每年 $99 开通 Max');
+        expect(offer).toContain('<s class="promo-price-regular">每年 $329</s>');
+        expect(offer).toContain('<s class="promo-price-regular">每年 $159</s>');
+        expect(offer).toContain('<b>每年 $59</b>');
+        expect(offer).toContain('class="promo-price-per">每年</span>');
+        expect(offer).not.toContain('/yr');
+        expect(offer).not.toContain('已经在给 Hale 发消息？');
+      } else {
+        expect(offer).toContain('Get Max at $99/yr');
+        expect(offer).toContain('class="promo-price-per">/yr</span>');
+        expect(offer).not.toContain('Already texting Hale?');
+      }
       expect(home, locale).toContain(want.dow);
       expect(home, locale).toContain(want.swim);
       expect(body, locale).not.toMatch(/\b(CAD|USD|C\$|US\$)\b/);

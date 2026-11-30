@@ -25,6 +25,7 @@ import {
   promoSeeOffer,
   promoTextHale,
   promoTextStart,
+  promoYearUnit,
   whatHaleDoesBody,
   whatHaleDoesHeading,
 } from '~/lib/promo/promo-copy';
@@ -177,8 +178,8 @@ function PriceLockup({
           {maxPrice.sale}
         </span>
         <span className="promo-price-side" aria-hidden="true">
-          <s className="promo-price-regular">{maxPrice.regularLabel}</s>
-          <span className="promo-price-per">/yr</span>
+          <s className="promo-price-regular">{promoPriceLabel(locale, maxPrice.regularLabel)}</s>
+          <span className="promo-price-per">{promoYearUnit(locale)}</span>
         </span>
       </p>
       <p className="promo-offer-plus">
@@ -187,8 +188,8 @@ function PriceLockup({
         </span>
         <span aria-hidden="true">
           <span className="promo-offer-plus-name">Plus</span>{' '}
-          <s className="promo-price-regular">{shownPlus.regularLabel}</s>{' '}
-          <b>{shownPlus.saleLabel}</b>
+          <s className="promo-price-regular">{promoPriceLabel(locale, shownPlus.regularLabel)}</s>{' '}
+          <b>{promoPriceLabel(locale, shownPlus.saleLabel)}</b>
         </span>
       </p>
     </div>
@@ -542,8 +543,8 @@ export function TierSalePrice({
         {blackFridayHeardPrice(locale, price.saleLabel, price.regularLabel)}
       </span>
       <span className="promo-tier-pair" aria-hidden="true">
-        <s className="promo-tier-regular">{price.regularLabel}</s>
-        <span className="promo-tier-sale">{price.saleLabel}</span>
+        <s className="promo-tier-regular">{promoPriceLabel(locale, price.regularLabel)}</s>
+        <span className="promo-tier-sale">{promoPriceLabel(locale, price.saleLabel)}</span>
       </span>
     </h3>
   );

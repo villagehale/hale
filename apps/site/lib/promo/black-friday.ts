@@ -11,10 +11,11 @@ import {
 import { bfAnnualPriceId } from '~/lib/billing/direct-checkout';
 import {
   FOUNDING_REFUND_LINE,
-  REGULAR_ANNUAL_DISPLAY,
   type PromoTier,
   type PromoTierPrice,
+  REGULAR_ANNUAL_DISPLAY,
 } from './holiday';
+import { holidayMaxCta } from './promo-copy';
 
 /**
  * The one-day price, as the marketing site shows it.
@@ -194,10 +195,6 @@ export function blackFridayPriceLabel(locale: 'en' | 'fr' | 'zh', saleLabel: str
   return saleLabel;
 }
 
-function blackFridayPlanName(plan: 'plus' | 'max'): 'Plus' | 'Max' {
-  return plan === 'plus' ? 'Plus' : 'Max';
-}
-
 /** Today's price. No season amount. */
 export function blackFridayRenewalCopy(
   locale: 'en' | 'fr' | 'zh',
@@ -218,17 +215,17 @@ export function blackFridayRenewalCopy(
   return `${parts.join(' and ')}.`;
 }
 
-/** The checkout button. "Get Plus, $39/yr", and the tu / 开通 forms. */
+/** Plus stays "Get Plus, $39/yr". Max is "Get Max at $59/yr", using this phase's price. */
 export function blackFridayPlanButton(
   locale: 'en' | 'fr' | 'zh',
   plan: 'plus' | 'max',
   saleLabel: string,
 ): string {
-  const name = blackFridayPlanName(plan);
+  if (plan === 'max') return holidayMaxCta(locale, saleLabel);
   const price = blackFridayPriceLabel(locale, saleLabel);
-  if (locale === 'fr') return `Prends ${name}, ${price}`;
-  if (locale === 'zh') return `开通 ${name}，${price}`;
-  return `Get ${name}, ${price}`;
+  if (locale === 'fr') return `Prends Plus, ${price}`;
+  if (locale === 'zh') return `开通 Plus，${price}`;
+  return `Get Plus, ${price}`;
 }
 
 export function blackFridayMaxHeadline(locale: 'en' | 'fr' | 'zh', saleLabel: string): string {
