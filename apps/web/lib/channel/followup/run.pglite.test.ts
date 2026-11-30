@@ -45,6 +45,10 @@ afterAll(async () => {
 
 beforeEach(() => {
   process.env.APP_ENCRYPTION_KEY = KEY;
+  // Live cadence queues the composed ask instead of sending it; these tests are the send.
+  vi.stubEnv('PROACTIVE_CADENCE', 'off');
+  // Each test arms its own household through the allowlist (`armFor`).
+  vi.stubEnv('FOLLOWUP_ASKS_ENABLED', 'false');
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
@@ -230,6 +234,7 @@ describe('defaultFollowupSweepDeps().loadDueActivities — the real union reader
       title: 'Swim Level 2',
       childId: null,
       sensitive: false,
+      origin: 'one_parent',
     });
   });
 

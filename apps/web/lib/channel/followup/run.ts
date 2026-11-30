@@ -10,6 +10,7 @@ import {
   loadWeekdayCare,
   weekdayCareEnabled,
 } from '~/lib/care/weekday';
+import type { CHANNEL_SOURCE } from '~/lib/channel/coach/draft';
 import {
   ACTIVITY_FOLLOWUP_ASK_TEMPLATE_KEY,
   activityFollowupAskDedupeKey,
@@ -17,12 +18,16 @@ import {
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { acceptedStatus, dedupeActive } from '~/lib/channel/ledger';
 import {
+  type FamilyOutboundTarget,
   deliverFamilyOutbound,
   familyOutboundTarget,
   familySpeech,
   notePermanentSkip,
 } from '~/lib/channel/linq/family-outbound';
-import { groupActivityHowItWent } from '~/lib/channel/linq/group-coparent-copy';
+import {
+  type ActivityOrigin,
+  groupActivityHowItWent,
+} from '~/lib/channel/linq/group-coparent-copy';
 import { withOptOut } from '~/lib/channel/opt-out';
 import {
   type DeliveryHoldReason,
@@ -35,10 +40,12 @@ import { handOffProactive, isQueuedForDecider } from '~/lib/channel/proactive/qu
 import { type SendRefusalReason, refuseUnbackedSend } from '~/lib/channel/reconcile/gate';
 import { threadProactiveMessage } from '~/lib/channel/thread';
 import { resolveSendablePhone } from '~/lib/channels/sms-consent-core';
+import type { InlineActionOrigin } from '~/lib/coach/inline-action';
 import { readDueBookings } from '~/lib/integrations/booking';
 import { isPrivateEvent } from '~/lib/loop/templates/reminder/core';
 import type { ReminderChild } from '~/lib/loop/templates/reminder/payload';
 import { CRON_SWEEP_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
+import type { VILLAGE_SOURCE } from '~/lib/village/accept';
 import { discoverableUserIds } from '~/lib/village/intros/consent';
 import { inboundSince, mentionsActivity, mentionsDaycare, mentionsIntro } from './screen';
 import {
@@ -243,6 +250,9 @@ export interface DueActivity {
   startsAt: Date;
   childId: string | null;
   sensitive: boolean;
+  /** Whether this may be named in the household group. A booking never may: the row is one
+   * parent's receipt, and everyone in the chat reads the line. */
+  origin: ActivityOrigin;
 }
 
 /**
@@ -443,6 +453,8 @@ async function sendFollowup(
     familyId: string;
     parentUserId: string;
     ask: FollowupVoiceRequest;
+    /** `one_parent` is asked in that parent's own thread, never in the group. */
+    origin: ActivityOrigin;
     /** Lazy on purpose: a claimed message must not pay for a scan of the family's
      * messages to find out it was already claimed. */
     alreadyDiscussed: () => Promise<boolean>;
@@ -486,15 +498,17 @@ async function sendFollowup(
   // so an empty answer is the ordinary one and costs no query; a non-empty one means the
   // voice wrote a sentence about a row that is not there, and the claim stays unspent for
   // the next tick rather than the sentence being trimmed.
-  const target = await familyOutboundTarget(database, input.familyId);
+  const target: FamilyOutboundTarget =
+    input.origin === 'one_parent'
+      ? { channel: 'legacy' }
+      : await familyOutboundTarget(database, input.familyId);
   let spoken = composed.body;
   if (target.channel === 'group' && input.ask.kind === 'activity') {
     const speech = await familySpeech(database, input.familyId, input.parentUserId);
-    const groupLine = await groupActivityHowItWent(
-      speech.language,
-      speech.name,
-      input.ask.activity,
-    );
+    const groupLine = await groupActivityHowItWent(speech.language, speech.name, {
+      title: input.ask.activity,
+      origin: input.origin,
+    });
     if (groupLine) spoken = groupLine;
   }
   const body = withOptOut(spoken, verdict.optOut);
@@ -682,6 +696,7 @@ async function runIntroFollowups(
           familyId: side.family.familyId,
           parentUserId: side.family.parentUserId,
           ask: { kind: 'intro' },
+          origin: 'household',
           alreadyDiscussed: async () =>
             mentionsIntro(
               await deps.loadInboundSince(database, side.family.familyId, intro.introducedAt),
@@ -763,6 +778,7 @@ async function runActivityFollowups(
           // THE ITEM'S OWN PARENT, never the family's primary. See DueActivity.
           parentUserId: event.parentUserId,
           ask: { kind: 'activity', activity: event.title },
+          origin: event.origin,
           // Anchored at the event's own start, so the scan asks "did they say anything
           // about this SINCE it happened" — a mention from before it is a plan, not a
           // report, and suppressing on one would drop the follow-up for every activity
@@ -877,6 +893,7 @@ async function runDaycareFollowups(
           familyId: family.familyId,
           parentUserId: family.parentUserId,
           ask: { kind: 'daycare', provider: subject.provider },
+          origin: 'household',
           // Anchored just PAST the moment they told Hale, and the millisecond is
           // load-bearing rather than defensive: the message that created this subject
           // is the one that said "she's at Little Sprouts", and `inboundSince` is
@@ -1002,6 +1019,31 @@ async function readDueIntros(database: Database, now: Date): Promise<DueIntro[]>
 }
 
 /**
+ * The event sources a placement's action can be drafted from without reading anyone's mail or
+ * calendar: a parent's own text or ask, a pick they accepted, a public registration window.
+ * A list of what may be named, because the pipeline's other sources are free text (a
+ * connector's name, a forwarder's label): one Hale does not know is treated as a mailbox.
+ */
+const HOUSEHOLD_EVENT_SOURCES: ReadonlySet<string> = new Set([
+  'channel_sms',
+  'village',
+  'ask_hale',
+  'mcp',
+  'registration_sweep',
+] satisfies (InlineActionOrigin | typeof CHANNEL_SOURCE | typeof VILLAGE_SOURCE)[]);
+
+/** A row no action placed is a plan the group itself made: its copy names no mailbox. */
+function placementOrigin(row: {
+  placedByActionId: string | null;
+  eventSource: string | null;
+}): ActivityOrigin {
+  if (row.placedByActionId === null) return 'household';
+  return row.eventSource !== null && HOUSEHOLD_EVENT_SOURCES.has(row.eventSource)
+    ? 'household'
+    : 'one_parent';
+}
+
+/**
  * The activities HALE placed, whose start time has passed inside the ask window.
  *
  * `source = 'placement'` is the provenance test, and it is the only one that means what
@@ -1029,8 +1071,12 @@ async function readDuePlacements(
       startsAt: schema.familyEvents.startsAt,
       childId: schema.familyEvents.childId,
       sensitive: schema.familyEvents.sensitive,
+      placedByActionId: schema.familyEvents.placedByActionId,
+      eventSource: schema.events.source,
     })
     .from(schema.familyEvents)
+    .leftJoin(schema.actions, eq(schema.actions.id, schema.familyEvents.placedByActionId))
+    .leftJoin(schema.events, eq(schema.events.id, schema.actions.eventId))
     .where(
       and(
         eq(schema.familyEvents.familyId, familyId),
@@ -1052,6 +1098,7 @@ async function readDuePlacements(
     startsAt: row.startsAt,
     childId: row.childId,
     sensitive: row.sensitive,
+    origin: placementOrigin(row),
   }));
 }
 
@@ -1094,6 +1141,7 @@ async function readDueActivities(
     // nothing else - and closing it properly needs a sensitivity signal the extraction
     // contract does not carry today, not a default invented here.
     sensitive: false,
+    origin: 'one_parent',
   }));
   // Oldest first across BOTH sources: with one slot a day, the item closest to falling
   // out of its window is the one worth spending it on.
@@ -1154,7 +1202,7 @@ export async function howItWentLinesForGroupWeekly(
       ) {
         continue;
       }
-      const text = await groupActivityHowItWent(speech.language, speech.name, event.title);
+      const text = await groupActivityHowItWent(speech.language, speech.name, event);
       if (!text) continue;
       lines.push({
         text,
