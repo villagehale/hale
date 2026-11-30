@@ -48,7 +48,11 @@ afterEach(async () => {
 });
 
 /** A parent mid-ladder asks something, and the answer carries one link. */
-async function answerWithLink(linq: ReturnType<typeof fakeLinq>, replyToMessageId?: string) {
+async function answerWithLink(
+  linq: ReturnType<typeof fakeLinq>,
+  replyToMessageId?: string,
+  isGroup = false,
+) {
   texts += 1;
   vi.stubGlobal('fetch', linq.fetch);
   const phone = `+1437555${String(110 + texts).padStart(4, '0')}`;
@@ -80,7 +84,7 @@ async function answerWithLink(linq: ReturnType<typeof fakeLinq>, replyToMessageI
       receivedAt: NOW,
       transport: 'imessage',
       chatId: 'chat-1to1',
-      isGroup: false,
+      isGroup,
     },
     {
       transport: createLinqTextTransport({
@@ -202,6 +206,25 @@ describe("onboarding's link", () => {
       { audience: parentUserId, after: { surface: 'one_to_one', failure: 'not_confirmed' } },
     ]);
     expect(error.mock.calls.map(([line]) => line?.page)).toContain('parent_send_unsent');
+  });
+
+  it('unclear in the group: the row that says so is the family’s, not one parent’s', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubEnv('LINQ_GROUP_ONBOARDING_V2_ENABLED', 'false');
+    const linq = fakeLinq([ACCEPTED, linqTimeout(true), { status: 503, landed: false }]);
+    const { familyId } = await answerWithLink(linq, undefined, true);
+    const audits = await db.database
+      .select({ audience: schema.auditLog.audience, after: schema.auditLog.after })
+      .from(schema.auditLog)
+      .where(
+        and(
+          eq(schema.auditLog.familyId, familyId),
+          eq(schema.auditLog.actionTaken, 'parent_send_unsent'),
+        ),
+      );
+    expect(audits).toEqual([
+      { audience: null, after: { surface: 'group_line', failure: 'not_confirmed' } },
+    ]);
   });
 
   it('with the flag off, as main: a bare link refused its thread moves to a key of its own', async () => {

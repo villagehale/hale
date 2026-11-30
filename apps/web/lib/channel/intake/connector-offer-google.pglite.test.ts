@@ -1,6 +1,7 @@
 import { schema } from '@hale/db';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GOOGLE_SEND_IN_FLIGHT } from '~/lib/channel/connect/google-send-receipt';
 import { fakeLinq } from '~/lib/channel/linq/one-linq-key.fixture';
 import { createLinqTextTransport } from '~/lib/channel/linq/transport';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
@@ -249,7 +250,18 @@ describe('a card retaken after an unclear answer, in a chat that threads', () =>
   const refused = { status: 400, landed: false, beforeKey: true as const };
   const accepted = { status: 201, landed: true, accept: true as const };
 
-  async function twice(faults: Parameters<typeof fakeLinq>[0], flag: string) {
+  /** What a process that ended before it recorded Linq's answer leaves of the card. */
+  const crashed = () =>
+    db.database
+      .update(schema.channelMessages)
+      .set({ status: 'failed', errorCode: GOOGLE_SEND_IN_FLIGHT, providerMessageId: null })
+      .where(eq(schema.channelMessages.templateKey, INTAKE_GOOGLE_CARD_TEMPLATE_KEY));
+
+  async function twice(
+    faults: Parameters<typeof fakeLinq>[0],
+    flag: string,
+    between: () => Promise<unknown> = async () => {},
+  ) {
     vi.stubEnv('PARENT_SEND_RECEIPT_ENABLED', 'true');
     vi.stubEnv('ONE_LINQ_KEY_PER_MESSAGE_ENABLED', flag);
     const linq = fakeLinq(faults);
@@ -261,6 +273,7 @@ describe('a card retaken after an unclear answer, in a chat that threads', () =>
       fetch: linq.fetch,
     });
     const first = await offer(parent, transport);
+    await between();
     const second = await offer(parent, transport, { now: LATER });
     const of = (text: (post: string) => boolean) => linq.posts.filter((post) => text(post.text));
     return {
@@ -294,6 +307,17 @@ describe('a card retaken after an unclear answer, in a chat that threads', () =>
       .where(eq(schema.channelMessages.templateKey, INTAKE_GOOGLE_CARD_TEMPLATE_KEY));
     expect(card?.errorCode).toMatch(/^unconfirmed:/);
     expect(card?.dedupeKey).not.toBeNull();
+  });
+
+  it('its link refused as a card and its thread on the retry: it keeps the key in every form', async () => {
+    const run = await twice([accepted, accepted, accepted, refused, refused], 'true', crashed);
+    expect(run).toEqual({
+      first: 'sent',
+      second: 'sent',
+      bubbles: [PROSE, 'link'],
+      proseKeys: 1,
+      linkKeys: 1,
+    });
   });
 
   it('positive control: taken at once, it is one text and one link', async () => {

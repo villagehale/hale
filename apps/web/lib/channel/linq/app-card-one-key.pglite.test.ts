@@ -157,6 +157,20 @@ describe('an experience card under one Linq key', () => {
     expect(error.mock.calls.map(([line]) => line?.page)).toContain('parent_send_unsent');
   });
 
+  it('an unclear card, then a link refused for certain: it ends as unconfirmed too', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const linq = fakeLinq([linqTimeout(true), { status: 400, landed: false, beforeKey: true }]);
+
+    const sent = await send(linq);
+
+    expect(sent).toMatchObject({ status: 'fallback', link: { status: 'not_sent' } });
+    expect(linq.bubbles).toEqual([URL]);
+    expect(await rows()).toEqual([
+      { templateKey: 'linq:experience_card', status: 'failed', errorCode: 'unconfirmed:http_400' },
+    ]);
+    expect(await unsentAudits()).toHaveLength(1);
+  });
+
   it('refused as a card and as a link: nothing may have landed, so nothing is unconfirmed', async () => {
     const refused = { status: 400, landed: false };
     const linq = fakeLinq([refused, refused]);

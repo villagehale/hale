@@ -226,6 +226,30 @@ describe('a refused mention', () => {
     expect(linq.keys()).toEqual([key('reply'), key('reply'), key('reply')]);
     expect(linq.bubbles).toEqual([TEXT]);
   });
+
+  it('an unclear mention with no thread target, then a refusal: the unclear answer stands', async () => {
+    const linq = fakeLinq([
+      { status: 409, code: 2023, landed: true },
+      { status: 400, landed: false, beforeKey: true },
+    ]);
+
+    await expect(threaded(linq, { mention: HANDLE, replyTo: undefined })).rejects.toMatchObject({
+      httpStatus: 409,
+    });
+
+    expect(linq.keys()).toEqual([key('reply'), key('reply')]);
+    expect(linq.bubbles).toEqual([TEXT]);
+  });
+
+  it('a caller that retries the key itself is not resent unmentioned after a 409', async () => {
+    const linq = fakeLinq([{ status: 409, code: 2023, landed: true }]);
+
+    await expect(
+      threaded(linq, { mention: HANDLE, plainResendOnlyIfRefused: true }),
+    ).rejects.toMatchObject({ httpStatus: 409 });
+
+    expect(linq.keys()).toEqual([key('reply')]);
+  });
 });
 
 describe('with the flag off, as main', () => {
