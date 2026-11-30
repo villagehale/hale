@@ -102,11 +102,11 @@ describe('the privacy policy still matches that posture', () => {
     expect(privacyPage).not.toContain('Tracking Technologies');
   });
 
-  it('names the autocapture pages, the replay switch, and history page views', () => {
+  it('names the autocapture pages, says session replay is off, and history page views', () => {
     // VIL-814. The sentence has to move with the init. Autocapture is on for the
-    // allowlisted pages, replay is off unless the env is exactly true, and page
-    // views follow history_change plus a page leave. Line breaks in the JSX source
-    // are not part of the sentence.
+    // allowlisted pages. The public line says session replay is off, with no env
+    // var name and no retention period. Page views follow history_change plus a
+    // page leave. Line breaks in the JSX source are not part of the sentence.
     const joined = POSTHOG_AUTOCAPTURE_URL_ALLOWLIST.map((re) => re.source).join('\n');
     expect(joined).toContain('privacy');
     expect(joined).toContain('terms');
@@ -114,7 +114,9 @@ describe('the privacy policy still matches that posture', () => {
     expect(prose).toContain('home page in each language, the privacy page, and the terms page');
     expect(prose).toContain('without a full reload');
     expect(prose).toContain('when you leave a page');
-    expect(prose).toContain('NEXT_PUBLIC_POSTHOG_REPLAY_ENABLED is exactly true');
+    expect(prose).toContain('Session replay is off.');
+    expect(prose).not.toContain('NEXT_PUBLIC_POSTHOG_REPLAY_ENABLED');
+    expect(prose).not.toContain('kept for 30');
     expect(prose).toContain('Heatmaps and web vitals are on. Surveys are off.');
   });
 });

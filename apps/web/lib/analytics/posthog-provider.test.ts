@@ -113,8 +113,8 @@ describe('PostHog replay + exception config', () => {
 
 /**
  * The privacy policy's PostHog disclosure must match this app's init (VIL-814).
- * Autocapture is the sign-in door only. Session replay is off unless
- * NEXT_PUBLIC_POSTHOG_REPLAY_ENABLED is exactly true, and typed values stay masked.
+ * Autocapture is the sign-in door only. The public line says session replay is
+ * off, with no env var name and no retention period. Typed values stay masked.
  * Page views use history_change. Identity is an opaque id.
  *
  * The policy lives on the marketing site (D20 — the app's /privacy is a 308 to it),
@@ -139,7 +139,9 @@ describe('privacy page PostHog disclosure', () => {
     expect(joined).toContain('sign-up');
     expect(joined).toContain('demo\\/sign-in');
     expect(source).toContain('sign-in, sign-up, and the demo sign-in page only');
-    expect(source).toContain('NEXT_PUBLIC_POSTHOG_REPLAY_ENABLED is exactly true');
+    expect(source).toContain('Session replay is off.');
+    expect(source).not.toContain('NEXT_PUBLIC_POSTHOG_REPLAY_ENABLED');
+    expect(source).not.toContain('kept for 30');
     expect(source).toContain('without a full reload');
     expect(POSTHOG_INIT_CONFIG.capture_pageview).toBe('history_change');
     expect(POSTHOG_INIT_CONFIG.capture_pageleave).toBe(true);
@@ -149,6 +151,6 @@ describe('privacy page PostHog disclosure', () => {
     expect(source).toContain('masked');
     expect(source).toContain('Error tracking');
     expect(source).toContain('opaque account id');
-    expect(source).toContain('text marked as personal');
+    expect(source).toContain('Text marked as personal is masked.');
   });
 });

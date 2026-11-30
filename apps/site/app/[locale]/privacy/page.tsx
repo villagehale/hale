@@ -76,8 +76,7 @@ import { assertLocale } from '~/i18n/known-locale';
  * 2026-11-30: The PostHog bullet now matches the init in
  * apps/site/lib/analytics/posthog-provider.tsx and
  * apps/web/lib/analytics/posthog-provider.tsx. Autocapture is on for the
- * pages those allowlists name. Session replay is off on both sites unless
- * NEXT_PUBLIC_POSTHOG_REPLAY_ENABLED is exactly true. Page views use
+ * pages those allowlists name. Session replay is off. Page views use
  * history_change, plus a page leave.
  *
  * The public "last updated" line is the Toronto calendar day the text was last
@@ -560,30 +559,26 @@ export default async function PrivacyPage({
             vital.
           </li>
           <li>
-            <strong>PostHog</strong> — product analytics, session replay, and error tracking. On
-            the marketing site (villagehale.com), PostHog loads only when measurement is allowed
-            for that visit and NEXT_PUBLIC_POSTHOG_WEB_ENABLED is exactly true. It records a page
-            view when the page loads and when you move to another page without a full reload, and
-            it records when you leave a page. Autocapture records a click and the words on what you
+            <strong>PostHog</strong> — product analytics, session replay, and error tracking. On the
+            marketing site (villagehale.com), PostHog loads only when measurement is allowed for
+            that visit and NEXT_PUBLIC_POSTHOG_WEB_ENABLED is exactly true. It records a page view
+            when the page loads and when you move to another page without a full reload, and it
+            records when you leave a page. Autocapture records a click and the words on what you
             clicked. It is on for the home page in each language, the privacy page, and the terms
             page. Attributes on those elements are not sent. The words are this site’s own copy.
-            Session replay is off unless NEXT_PUBLIC_POSTHOG_REPLAY_ENABLED is exactly true. When
-            it is on, every typed value is <strong>masked</strong> before the recording leaves the
-            browser. Heatmaps and web vitals are on. Surveys are off. On the marketing site,
-            PostHog is configured to write nothing to your device. On the app
-            (app.villagehale.com), PostHog loads when NEXT_PUBLIC_POSTHOG_WEB_ENABLED is exactly
-            true, and it does not load on a page whose address carries a secret. It records page
-            views and page leaves the same way. Heatmaps are on. Autocapture is on for sign-in,
-            sign-up, and the demo sign-in page only. Session replay is off unless
-            NEXT_PUBLIC_POSTHOG_REPLAY_ENABLED is exactly true. When it is on, every typed value is
-            masked, and so is text marked as personal. Surveys can run. Error tracking records
-            unhandled errors (a stack trace, not your data) so we can fix them. We identify a
-            signed-in account by an opaque account id, never your name or email. Both sites follow
-            Do Not Track and an opt-out. Product analytics and session replay are kept for 30
-            days. Processed in the United States. On the public website, PostHog analytics and
-            session replay follow the same measurement choice as Google Ads and the Meta Pixel,
-            described under Cookies on the public website. Visitors can change that choice at any
-            time with Cookie settings in the site footer.
+            Session replay is off. Every typed value is <strong>masked</strong>. Heatmaps and web
+            vitals are on. Surveys are off. On the app (app.villagehale.com), PostHog loads when
+            NEXT_PUBLIC_POSTHOG_WEB_ENABLED is exactly true, and it does not load on a page whose
+            address carries a secret. It records page views and page leaves the same way. Heatmaps
+            are on. Autocapture is on for sign-in, sign-up, and the demo sign-in page only. Session
+            replay is off. Text marked as personal is masked. Surveys can run. Error tracking
+            records unhandled errors (a stack trace, not your data) so we can fix them. We identify
+            a signed-in account by an opaque account id, never your name or email. Both sites follow
+            Do Not Track and an opt-out. Processed in the United States. On the public website,
+            PostHog analytics and session replay follow the same measurement choice as Google Ads
+            and the Meta Pixel, described under Cookies on the public website. Visitors can change
+            that choice at any time with Cookie settings in the site footer.{' '}
+            {'On the marketing site, PostHog is configured to write nothing to your device.'}
           </li>
           <li>
             <strong>Google Ads</strong> — advertising measurement on the marketing site
