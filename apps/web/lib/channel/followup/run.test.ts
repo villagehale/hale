@@ -1,5 +1,5 @@
 import type { Database } from '@hale/db';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WEEKDAY_CARE_ENABLED_ENV } from '~/lib/care/weekday';
 import type { DaycareSubject, WeekdayCareFact } from '~/lib/care/weekday';
 import { FakeTransport } from '~/lib/channel/intake/transport';
@@ -75,6 +75,7 @@ function activity(overrides: Partial<DueActivity> = {}): DueActivity {
     startsAt: new Date(NOW.getTime() - 1.5 * DAY_MS),
     childId: null,
     sensitive: false,
+    origin: 'household',
     ...overrides,
   };
 }
@@ -217,9 +218,12 @@ function harness(
 
 beforeEach(() => {
   process.env[FOLLOWUP_ASKS_ENABLED_ENV] = 'true';
+  // Live cadence queues the composed ask instead of sending it; these tests are the send.
+  vi.stubEnv('PROACTIVE_CADENCE', 'off');
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   delete process.env[FOLLOWUP_ASKS_ENABLED_ENV];
   delete process.env[FOLLOWUP_ASKS_ALLOWLIST_ENV];
   delete process.env[WEEKDAY_CARE_ENABLED_ENV];
