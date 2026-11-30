@@ -53,6 +53,70 @@ describe('haleMask — rule #1 redaction', () => {
     expect(out).toContain('[REDACTED_ADDRESS]');
   });
 
+  // Visa's and Amex's published test numbers: nobody's card.
+  it.each([
+    ['plain', '4242424242424242'],
+    ['grouped', '4242 4242 4242 4242'],
+    ['with hyphens', '3782-822463-10005'],
+    [
+      'in full-width digits',
+      '\uff14\uff12\uff14\uff12 \uff14\uff12\uff14\uff12 \uff14\uff12\uff14\uff12 \uff14\uff12\uff14\uff12',
+    ],
+    [
+      'in Arabic-Indic digits',
+      '\u0664\u0662\u0664\u0662\u0664\u0662\u0664\u0662\u0664\u0662\u0664\u0662\u0664\u0662\u0664\u0662',
+    ],
+  ])('takes out a card number %s, in a field, a key and prose', (_how, card) => {
+    const payloads = [
+      JSON.stringify({ messages: [{ role: 'user', content: `use ${card} for swim` }] }),
+      JSON.stringify({ [card]: 'saved' }),
+      `the card is ${card}, exp 04/29`,
+    ];
+
+    for (const data of payloads) {
+      const out = haleMask({ data });
+      expect(out).not.toContain(card);
+      expect(out).toContain('[REDACTED_CARD]');
+    }
+  });
+
+  it('takes out the whole of a card whose groups look like a phone', () => {
+    const out = haleMask({ data: 'the card is 424242 424 242 4242' });
+
+    expect(out).toBe('the card is [REDACTED_CARD]');
+  });
+
+  it.each([
+    ['in a field', '{"card":4242424242424242}', '{"card":"[REDACTED_CARD]"}'],
+    ['alone', '4242424242424242', '"[REDACTED_CARD]"'],
+    [
+      'with more digits than a number holds',
+      '{"card":4000000000000000006}',
+      '{"card":"[REDACTED_CARD]"}',
+    ],
+  ])('takes out a card number that is a JSON number, %s', (_where, data, left) => {
+    expect(haleMask({ data })).toBe(left);
+  });
+
+  it.each([
+    ['whose local part is a card number', 'write to 4242424242424242@example.com please'],
+    ['straight after a card number', 'write to 4242 4242 4242 4242@example.com please'],
+  ])('takes out the whole of an address %s', (_how, data) => {
+    expect(haleMask({ data })).toBe('write to [REDACTED_EMAIL] please');
+  });
+
+  it('keeps an order number, a UUID, a time and a fraction', () => {
+    const payload = {
+      order: '9999999999999995',
+      id: '550e8400-e29b-41d4-a716-446655440000',
+      at: 1796057502363,
+      score: 0.4242424242424242,
+      seconds: 4.242424242424242,
+    };
+
+    expect(haleMask({ data: JSON.stringify(payload) })).toBe(JSON.stringify(payload));
+  });
+
   it('scrubs PII from non-JSON prose (an answer string)', () => {
     const out = haleMask({ data: 'Call the clinic at (514) 555-0123 to book.' });
 
