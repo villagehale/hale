@@ -280,6 +280,8 @@ export const OPS_PAGE_VOCABULARY = {
   registration_review_unread: {},
   /** An ops-stopped run whose ending cannot prove it left nothing at the provider. */
   registration_stop_unverified: {},
+  /** VIL-756 · the same for a parent's own take-back. `notice` is what became of their text. */
+  registration_takeback_unverified: { notice: ['sent', 'failed', 'withheld'] },
   linq_effect_delivery_unknown: {},
   signup_ask_order_uncertain: {},
   signup_ask_order_unmarked: {},
@@ -411,6 +413,7 @@ const OPS_PAGE_PER_REF = [
   'registration_receipt_unsent',
   'registration_receipt_unrecorded',
   'registration_stop_unverified',
+  'registration_takeback_unverified',
   'billing_notice_unsent',
 ] as const;
 type OpsPagePerRefSite = (typeof OPS_PAGE_PER_REF)[number];
