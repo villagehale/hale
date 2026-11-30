@@ -130,9 +130,10 @@ async function lockNumber(tx: Database, phoneE164: string): Promise<void> {
 
 /**
  * A stop from a number with no channel to revoke. One that a start wrote meanwhile is
- * revoked, and its owner returned. Otherwise the ledger says when the stop was sent, or nothing would, and a start
- * from before it could undo it. That row is only for a number a start could re-enrol: a
- * withdrawal must never be the last word on someone who is texted on another number.
+ * revoked, and its owner returned. Otherwise the ledger says when the stop was sent, or
+ * nothing would, and a start from before it could undo it. That row is only for a number a
+ * start could re-enrol: a withdrawal must never be the last word on someone who is texted
+ * on another number.
  */
 export async function recordStopAgain(
   database: Database,
