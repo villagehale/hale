@@ -127,10 +127,11 @@ export const GET = cronRoute('delete-sweep', async () => {
     summary &&
     (summary.erasureBilling.cancelled > 0 ||
       summary.erasureBilling.notEnded > 0 ||
-      summary.erasureBilling.erasedNotEnded > 0)
+      summary.erasureBilling.erasedNotEnded > 0 ||
+      summary.erasureBilling.unboundLeft > 0)
   ) {
-    // Counts only (rule #1). The erased family's own audit rows cascade away with it, so
-    // this line is the run's record of the subscriptions it ended and the families it kept.
+    // Counts only (rule #1). An erased family's audit rows cascade away with it, so this
+    // line is the run's record of the subscriptions it ended for one.
     console.info(
       summary.erasureBilling,
       'cron/delete-sweep: stripe subscriptions of families due for erasure',

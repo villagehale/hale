@@ -923,20 +923,22 @@ export async function rememberStripeCustomer(
 /**
  * Right-to-erasure. The checkout foreign key only clears `bound_family_id`,
  * so the sweep deletes the payment (and its codes) while the family and its
- * channel hashes are still there.
+ * channel hashes are still there. Returns the subscriptions of the deleted purchases that
+ * nobody had bound and that had not ended: a typed number matched them, so whose they are is
+ * not known, and Stripe may go on billing them.
  */
 export async function erasePricingCheckoutRows(
   database: Database,
   familyIds: readonly string[],
-): Promise<void> {
-  if (familyIds.length === 0) return;
+): Promise<{ subscriptionId: string | null }[]> {
+  if (familyIds.length === 0) return [];
   const channels = await database
     .select({ hash: schema.parentChannels.phoneE164Hash })
     .from(schema.parentChannels)
     .where(inArray(schema.parentChannels.familyId, [...familyIds]));
   const hashes = [...new Set(channels.map((row) => row.hash))];
   const byFamily = inArray(schema.pricingCheckoutPayments.boundFamilyId, [...familyIds]);
-  await database
+  const deleted = await database
     .delete(schema.pricingCheckoutPayments)
     .where(
       hashes.length === 0
@@ -946,5 +948,13 @@ export async function erasePricingCheckoutRows(
             inArray(schema.pricingCheckoutPayments.phoneE164Hash, hashes),
             inArray(schema.pricingCheckoutPayments.boundPhoneE164Hash, hashes),
           ),
-    );
+    )
+    .returning({
+      subscriptionId: schema.pricingCheckoutPayments.stripeSubscriptionId,
+      boundAt: schema.pricingCheckoutPayments.boundAt,
+      endedAt: schema.pricingCheckoutPayments.endedAt,
+    });
+  return deleted
+    .filter((row) => row.boundAt === null && row.endedAt === null)
+    .map(({ subscriptionId }) => ({ subscriptionId }));
 }

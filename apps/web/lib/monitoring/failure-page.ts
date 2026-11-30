@@ -466,8 +466,9 @@ export class CrisisInboundIdMissing extends Error {
  */
 export const ERASURE_GOOGLE_PAGE_ROUTE = 'ops:erasure-google-unconfirmed';
 /**
- * A family erased past its erasure wait that Stripe may still bill. The claim row IS the
- * record: the family is gone. Identifier `<family uuid>:<reason>:<subscription ids>`: the
+ * A family erased past its erasure wait that Stripe may still bill, or an unbound /pricing
+ * purchase its erasure removed (UNBOUND_CHECKOUT_REASON). The claim row IS the record: the
+ * family, or the purchase's row, is gone. Identifier `<family uuid>:<reason>:<subscription ids>`: the
  * metadata.familyId its subscriptions carry and the ids on file, because a direct checkout's
  * may carry none, so a person can find and cancel them. Count 0 is owed; a paged row
  * is deleted, so the erased family's id does not outlive the page.
@@ -677,6 +678,10 @@ export function composeErasureGoogleAlert(input: {
   ].join(' ');
 }
 
+/** The claim's reason when the sweep deleted a /pricing purchase nobody had bound, whose
+ * typed number matches the erased family's. Whose it is, is not known: nothing is cancelled. */
+export const UNBOUND_CHECKOUT_REASON = 'unbound_checkout';
+
 const SUBSCRIPTION_ID_RE = /^sub_[A-Za-z0-9_]+$/;
 
 /** Ids and a reason only: what a person finds the subscriptions in Stripe by. */
@@ -686,11 +691,19 @@ export function composeErasureBillingAlert(input: {
   subscriptionIds: readonly string[];
 }): string {
   const ids = input.subscriptionIds.filter((id) => SUBSCRIPTION_ID_RE.test(id));
+  const onFile = ids.length > 0 ? [`on file ${ids.join(' ')}.`] : [];
+  if (input.reason === UNBOUND_CHECKOUT_REASON) {
+    return [
+      'Hale: a /pricing purchase nobody has claimed was removed from our records, because the phone number typed at checkout matches a family being erased.',
+      'Nothing was cancelled and it may still bill. Find out in Stripe who paid before you cancel anything.',
+      ...onFile,
+    ].join(' ');
+  }
   return [
     'Hale: a family was erased while Stripe may still bill it. Cancel its subscriptions by hand.',
     `reason ${failureCategory(input.reason)}.`,
     `metadata.familyId ${uuidOr(input.familyId, 'redacted')}.`,
-    ...(ids.length > 0 ? [`on file ${ids.join(' ')}.`] : []),
+    ...onFile,
   ].join(' ');
 }
 
@@ -1839,7 +1852,7 @@ export async function pageErasureGoogleUnconfirmed(
   return counts;
 }
 
-/** One family erased past its wait that Stripe may still bill, recorded beside its DELETE. */
+/** One claim, recorded beside the DELETE that leaves nothing else naming the subscription. */
 export async function recordErasureBillingNotEnded(
   database: Database,
   input: { familyId: string; reason: string; subscriptionIds: readonly string[] },

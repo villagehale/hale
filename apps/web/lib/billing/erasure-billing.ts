@@ -1,5 +1,5 @@
 import { type Database, schema } from '@hale/db';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { GOOGLE_REVOKE_PENDING_RETENTION_MS } from '~/lib/integrations/google-disconnect';
 import { type FailurePageDeps, type OpsPagerOutcome, pageOps } from '~/lib/monitoring/failure-page';
 import { CUSTOMER_MEMORY_VERBS } from '~/lib/webhooks/settle-family-plan';
@@ -16,6 +16,10 @@ import { StripeLookupError, stripePlanReaderFromEnv } from './stripe-charge-cont
  * next sweep and #ops is paged, but only for the erasure wait the sweep also gives Google:
  * past it the family is erased anyway, so the deletion window still has an end, and the
  * sweep records a page with its id beside the DELETE (recordErasureBillingNotEnded).
+ *
+ * An unbound direct checkout is not the family's. Its phone is only what somebody typed at
+ * Stripe, and whoever paid can still bind it, so it is never cancelled here: the sweep pages
+ * #ops with its subscription instead (UNBOUND_CHECKOUT_REASON).
  */
 
 type NotEndedReason = 'no_key' | 'stripe_refused' | 'stripe_unavailable' | 'truncated';
@@ -23,9 +27,14 @@ type NotEndedReason = 'no_key' | 'stripe_refused' | 'stripe_unavailable' | 'trun
 export type ErasureBillingOutcome =
   | { status: 'off' }
   | { status: 'ended'; cancelled: number }
-  | { status: 'not_ended'; reason: NotEndedReason; opsAlert: OpsPagerOutcome }
+  | { status: 'not_ended'; reason: NotEndedReason; cancelled: number; opsAlert: OpsPagerOutcome }
   /** `subscriptionIds` are the ones on file: a direct checkout's may name no family in Stripe. */
-  | { status: 'past_wait'; reason: NotEndedReason; subscriptionIds: readonly string[] };
+  | {
+      status: 'past_wait';
+      reason: NotEndedReason;
+      cancelled: number;
+      subscriptionIds: readonly string[];
+    };
 
 export interface ErasureBillingDeps {
   env?: Record<string, string | undefined>;
@@ -74,23 +83,6 @@ export async function endBillingForFamilyErasure(
     })
     .from(schema.pricingCheckoutPayments)
     .where(eq(schema.pricingCheckoutPayments.boundFamilyId, familyId));
-  // The sweep deletes an unbound direct checkout paid from one of this family's numbers, so
-  // nobody could ever bind it. A row bound to another family is that family's plan.
-  const unbound = await database
-    .select({ subscriptionId: schema.pricingCheckoutPayments.stripeSubscriptionId })
-    .from(schema.pricingCheckoutPayments)
-    .where(
-      and(
-        isNull(schema.pricingCheckoutPayments.boundAt),
-        inArray(
-          schema.pricingCheckoutPayments.phoneE164Hash,
-          database
-            .select({ hash: schema.parentChannels.phoneE164Hash })
-            .from(schema.parentChannels)
-            .where(eq(schema.parentChannels.familyId, familyId)),
-        ),
-      ),
-    );
   const present = (id: string | null | undefined): id is string =>
     typeof id === 'string' && id.length > 0;
   const customerIds = [
@@ -105,17 +97,19 @@ export async function endBillingForFamilyErasure(
     ...new Set(
       [
         family?.subscriptionId,
-        ...[...remembered, ...bound, ...unbound].map((row) => row.subscriptionId),
+        ...[...remembered, ...bound].map((row) => row.subscriptionId),
       ].filter(present),
     ),
   ];
 
+  let cancelled = 0;
   const notEnded = async (reason: NotEndedReason): Promise<ErasureBillingOutcome> =>
     pastWait
-      ? { status: 'past_wait', reason, subscriptionIds }
+      ? { status: 'past_wait', reason, cancelled, subscriptionIds }
       : {
           status: 'not_ended',
           reason,
+          cancelled,
           opsAlert: await pageOps(
             database,
             { site: 'erasure_billing_not_ended', facts: { reason } },
@@ -133,17 +127,26 @@ export async function endBillingForFamilyErasure(
       rememberedCustomerIds: customerIds,
       rememberedSubscriptionIds: subscriptionIds,
     });
-    let cancelled = 0;
     let refused: StripeLookupError | null = null;
     for (const subscription of subscriptions) {
       if (ENDED_SUBSCRIPTION.has(subscription.status)) continue;
       try {
         await reader.cancelSubscription(subscription.id);
-        cancelled += 1;
       } catch (err) {
         if (!(err instanceof StripeLookupError)) throw err;
         refused = err;
+        continue;
       }
+      cancelled += 1;
+      // The family may stand after this (Google, a refused cancel, a purge that throws).
+      await database.insert(schema.auditLog).values({
+        familyId,
+        actor: 'system',
+        actionTaken: 'billing_subscription_ended',
+        targetTable: 'families',
+        targetId: familyId,
+        after: { subscriptionId: subscription.id, reason: 'family_erasure' },
+      });
     }
     if (refused) throw refused;
     if (truncated) return notEnded('truncated');
