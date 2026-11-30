@@ -14,6 +14,7 @@ import {
   type BrowserUseRunStatus,
   TERMINAL_RUN_STATUSES,
 } from './client';
+import { browserUseSignupHardeningEnabled } from './flag';
 import { CHECKOUT_KEEP_ALIVE_SECONDS, parentTakesOverLiveView } from './keep-alive';
 import { liveViewUrl } from './live-view';
 import {
@@ -536,7 +537,8 @@ async function driveSignup(
         holdExpiresAt: new Date(deps.now().getTime() + holdMinutes * 60_000),
         cartTotalCents: total,
       };
-      if (!input.payment) return checkout;
+      // No approval is bound to a one-shot run, and its card hosts are the page's own words.
+      if (!input.payment || browserUseSignupHardeningEnabled()) return checkout;
       return await payAtCheckout(input, deps, input.payment, checkout, tracker, {
         total,
         currency: output.cart_currency,

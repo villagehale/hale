@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { setFlagEvaluatorForTests } from '@hale/flags';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { linqAppClipPayEnabled } from '~/lib/channel/linq/config';
 import {
   LinkApiError,
@@ -15,7 +16,15 @@ import {
   type BrowserUseSignupInput,
   runBrowserUseSignup,
 } from './engine';
-import { browserUseSignupPaymentEnabled } from './flag';
+import { browserUseSignupHardeningEnabled, browserUseSignupPaymentEnabled } from './flag';
+
+// VIL-825. This file is the engine with its refusals off; they have their own tests.
+beforeEach(() => {
+  vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', '');
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 // Mocked Browser Use and Link responses only. No request leaves the process.
 const NOW = new Date('2026-10-21T15:00:00.000Z');
@@ -254,6 +263,51 @@ describe("payment with the parent's own Link wallet", () => {
     }
     expect(String(paymentRun?.task)).toMatch(/"amount_cents":\s*9800/);
     expect(JSON.stringify(result)).not.toContain(CARD);
+  });
+
+  describe('BROWSER_USE_SIGNUP_HARDENING_ENABLED', () => {
+    it('a one-shot run stops at checkout: no request, no card, no second run', async () => {
+      vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', 'true');
+      const { deps, log, wallet } = setup({ statuses: ['approved'] });
+      const result = await runBrowserUseSignup(input(wallet), deps);
+      expect(result).toMatchObject({
+        outcome: 'reached_checkout',
+        detail: 'none',
+        liveViewUrl: LIVE,
+        checkoutUrl: 'https://register.example-rec.test/checkout',
+        cartTotalCents: 9800,
+        confirmationNumber: null,
+      });
+      expect(linkCalls(log)).toEqual([]);
+      expect(runBodies(log)).toHaveLength(1);
+      expect(JSON.stringify(log)).not.toContain(CARD);
+    });
+
+    it.each(['', 'false', 'TRUE', '1', 'true\n'])('%j is off: the run of today', async (off) => {
+      vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', off);
+      const { deps, log, wallet } = setup({ statuses: ['approved'] });
+      expect((await runBrowserUseSignup(input(wallet), deps)).outcome).toBe('completed');
+      expect(runBodies(log)).toHaveLength(2);
+    });
+
+    it('PostHog decides nothing about it, either way', () => {
+      const env = { POSTHOG_FLAGS_ENABLED: 'true' };
+      const asked = vi.fn(() => false);
+      setFlagEvaluatorForTests(asked);
+      try {
+        expect(
+          browserUseSignupHardeningEnabled({
+            ...env,
+            BROWSER_USE_SIGNUP_HARDENING_ENABLED: 'true',
+          }),
+        ).toBe(true);
+        setFlagEvaluatorForTests(() => true);
+        expect(browserUseSignupHardeningEnabled(env)).toBe(false);
+      } finally {
+        setFlagEvaluatorForTests(null);
+      }
+      expect(asked).not.toHaveBeenCalled();
+    });
   });
 
   it('returns the live checkout link and cancels the request when the parent does not approve in time', async () => {

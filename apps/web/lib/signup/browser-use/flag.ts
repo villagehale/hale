@@ -20,6 +20,18 @@ export function browserUseSignupEnabled(
   return isEnabled('browser-use-signup', undefined, env);
 }
 
+/**
+ * VIL-825 · the signup engines' own refusals. Off unless exactly `true`, env-only in the
+ * `@hale/flags` catalog. It starts no run and arms no payment: lit, an engine refuses more.
+ * Not read together with {@link browserUseSignupEnabled}, because the plan lane, the only one
+ * that can pay, runs without that flag.
+ */
+export function browserUseSignupHardeningEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return isEnabled('browser-use-signup-hardening', undefined, env);
+}
+
 export const BROWSER_USE_SIGNUP_PAYMENT_ENABLED_ENV = 'BROWSER_USE_SIGNUP_PAYMENT_ENABLED';
 
 /**

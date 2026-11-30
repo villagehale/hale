@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
-import type { SignupIdentity } from '../types';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SignupTermsApproved } from '../terms/types';
+import type { SignupIdentity } from '../types';
 import { runBrowserUsePlanForMode } from './assisted-engine';
 import { browserUseApi } from './client';
 import type { BrowserUseEngineDeps } from './engine';
@@ -251,6 +251,14 @@ function input(over: Partial<BrowserUsePlanInput> = {}) {
 }
 
 const PAYMENT_SKILL = '# skill browser-use-saved-card-payment';
+const HARDENING = 'BROWSER_USE_SIGNUP_HARDENING_ENABLED';
+
+beforeEach(() => {
+  vi.stubEnv(HARDENING, '');
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe('a bound plan run', () => {
   it('pays once on a cart that matches (positive control)', async () => {
@@ -465,6 +473,70 @@ describe('a bound plan run', () => {
     const first = h.created()[0] as { task: string; outputSchema: { properties: object } };
     expect(first.task).toBe(first.task.replace('# skill browser-use-cart-read', '<never there>'));
     expect(Object.keys(first.outputSchema.properties)).not.toContain('cart_read');
+  });
+});
+
+/** VIL-825. One caller turns the payment off for a plan with no approval. Hardened, the engine
+ * refuses it whoever calls. */
+describe('a card needs a bound approval (BROWSER_USE_SIGNUP_HARDENING_ENABLED)', () => {
+  const unbound = () =>
+    harness({
+      plan: { ...CHECKOUT, cart_total_cents: 9760, cart_read: undefined },
+      review: { ...REVIEW, total_cents: 9760, cart_read: undefined },
+      payment: { ...PAID, amount_charged_cents: 9760 },
+    });
+
+  it.each([null, undefined])(
+    'a plan bound to %s ends as one whose payment is off',
+    async (none) => {
+      const run = (paymentEnabled: boolean) => {
+        const h = unbound();
+        const { value } = input({ binding: none, maxPriceCents: 10_000, paymentEnabled });
+        return runBrowserUsePlanSignup(value, h.deps).then((result) => ({ result, h }));
+      };
+      const off = await run(false);
+      expect(off.result).toMatchObject({ detail: 'payment_off', liveViewUrl: LIVE });
+
+      vi.stubEnv(HARDENING, 'true');
+      const refused = await run(true);
+
+      expect(refused.result).toEqual(off.result);
+      expect(refused.h.skills()).toEqual(['# skill browser-use-plan-signup']);
+    },
+  );
+
+  it.each(['', 'false', 'TRUE', '1', 'on', 'true\n'])(
+    '%j is off: the run of today',
+    async (off) => {
+      vi.stubEnv(HARDENING, off);
+      const h = unbound();
+      const { value } = input({ binding: null, maxPriceCents: 10_000, paymentEnabled: true });
+      const result = await runBrowserUsePlanSignup(value, h.deps);
+      expect(result.outcome).toBe('completed');
+      expect(h.skills()).toContain(PAYMENT_SKILL);
+    },
+  );
+
+  it('a bound plan pays once (positive control)', async () => {
+    vi.stubEnv(HARDENING, 'true');
+    const h = harness({ plan: CHECKOUT, payment: PAID });
+    const { value } = input();
+    const result = await runBrowserUsePlanSignup(value, h.deps);
+    expect(result.outcome === 'completed' && result.charged).toEqual({ cents: 8488 });
+    expect(h.skills().filter((skill) => skill === PAYMENT_SKILL)).toHaveLength(1);
+  });
+
+  it('a bound plan whose payment is off stays off, and the free path is its own', async () => {
+    vi.stubEnv(HARDENING, 'true');
+    const off = harness({ plan: CHECKOUT, payment: PAID });
+    const { value } = input({ paymentEnabled: false });
+    expect(await runBrowserUsePlanSignup(value, off.deps)).toMatchObject({ detail: 'payment_off' });
+    expect(off.skills()).toHaveLength(1);
+
+    const free = harness({ plan: FREE_CHECKOUT, review: FREE_REVIEW, payment: FREE_PLACED });
+    const bound = binding({ approved: FREE_APPROVED, freeCheckoutEnabled: true });
+    const freeInput = input({ binding: bound, maxPriceCents: 0, paymentEnabled: false }).value;
+    expect((await runBrowserUsePlanSignup(freeInput, free.deps)).outcome).toBe('completed');
   });
 });
 

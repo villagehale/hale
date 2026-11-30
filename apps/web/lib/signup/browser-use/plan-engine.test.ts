@@ -16,6 +16,11 @@ import {
 
 // Fake Browser Use responses only, in the shape the recorded v4 fixtures carry.
 // No request leaves the process.
+// VIL-825. This file is the engine with its refusals off; they have their own tests.
+beforeEach(() => {
+  vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', '');
+});
+
 const NOW = new Date('2026-12-01T11:55:00.000Z');
 const URL_ = 'https://register.example-rec.test/Clients/BookMe4LandingPages/CoursesLandingPage';
 const LIVE = 'https://live.browser-use.com/s/fixture-live-view-token';
