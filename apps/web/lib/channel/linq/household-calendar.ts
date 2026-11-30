@@ -2194,6 +2194,8 @@ async function sendGroupNotice(
           auditVerb:
             input.notice.kind === 'followup' ? 'followup_activity_asked' : 'calendar_alert_sent',
         },
+        // How it went is asked of the parent whose calendar it came from, never in the group.
+        contentClass: input.notice.kind === 'followup' ? null : NOTICE_CLASS[input.notice.kind],
       },
     ],
     'candidate',
