@@ -223,6 +223,13 @@ describe('the sync, against a fake PostHog project', () => {
     expect(written).not.toContain('email-alert');
     expect(before).toContainEqual(['f14', undefined, 'true']);
     expect(before).toContainEqual(['claim-reader-mode', LISTED, 'shadow']);
+    const claim = remotes.find((flag) => flag.key === 'claim-reader-mode');
+    expect(claim?.filters?.groups?.[0]?.variant).toBe('shadow');
+    expect(claim?.filters?.multivariate?.variants).toEqual([
+      { key: 'off', name: 'off', rollout_percentage: 0 },
+      { key: 'shadow', name: 'shadow', rollout_percentage: 100 },
+      { key: 'enforce', name: 'enforce', rollout_percentage: 0 },
+    ]);
   });
 
   it('leaves a flag that is off alone, even one already at 100% in PostHog', async () => {
