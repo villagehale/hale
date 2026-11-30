@@ -306,7 +306,8 @@ export async function loadTranscript(
 export interface MessageScope {
   childId: string | null;
   topic: string | null;
-  /** Linq id of this assistant bubble, so a later turn can edit that part in place. */
+  /** Linq id of this bubble, or of the parent's text, so a later edit of it finds the row.
+   * A row with one is in its thread once, however often it is written. */
   providerMessageId?: string | null;
   /** What a proactive turn was about (messages.source, 0212). Omitted = null. */
   source?: schema.MessageSource | null;
@@ -354,20 +355,44 @@ export async function appendMessage(
   const providerValue = scope.providerMessageId ? sql`, ${scope.providerMessageId}` : sql``;
   const authorColumn = scope.authorUserId ? sql`, author_user_id` : sql``;
   const authorValue = scope.authorUserId ? sql`, ${scope.authorUserId}` : sql``;
+  const once = scope.providerMessageId
+    ? sql` on conflict (provider_message_id) where provider_message_id is not null do nothing`
+    : sql``;
   const inserted = await database.execute(
     keepSource
       ? sql`insert into messages (conversation_id, role, content, child_id, topic, source${providerColumn}${authorColumn})
-            values (${conversationId}, ${role}, ${values.content}, ${scope.childId}, ${scope.topic}, ${JSON.stringify(scope.source)}::jsonb${providerValue}${authorValue})
+            values (${conversationId}, ${role}, ${values.content}, ${scope.childId}, ${scope.topic}, ${JSON.stringify(scope.source)}::jsonb${providerValue}${authorValue})${once}
             returning id`
       : sql`insert into messages (conversation_id, role, content, child_id, topic${providerColumn}${authorColumn})
-            values (${conversationId}, ${role}, ${values.content}, ${scope.childId}, ${scope.topic}${providerValue}${authorValue})
+            values (${conversationId}, ${role}, ${values.content}, ${scope.childId}, ${scope.topic}${providerValue}${authorValue})${once}
             returning id`,
   );
   const id = insertedId(inserted);
-  if (!id) {
-    throw new Error('messages insert returned no row');
-  }
-  return id;
+  if (id) return id;
+  if (!scope.providerMessageId) throw new Error('messages insert returned no row');
+  return alreadyInThread(conversationId, role, scope.providerMessageId, database);
+}
+
+/** The row an earlier attempt at the same text wrote. Its process may have died before the
+ * turn was settled, and the retry has no other way to know the text is in the thread. */
+async function alreadyInThread(
+  conversationId: string,
+  role: 'user' | 'assistant',
+  providerMessageId: string,
+  database: Db,
+): Promise<string> {
+  const [row] = await database
+    .select({ id: schema.messages.id })
+    .from(schema.messages)
+    .where(
+      and(
+        eq(schema.messages.providerMessageId, providerMessageId),
+        eq(schema.messages.conversationId, conversationId),
+        eq(schema.messages.role, role),
+      ),
+    );
+  if (!row) throw new Error('messages: that provider message id is another row');
+  return row.id;
 }
 
 /**

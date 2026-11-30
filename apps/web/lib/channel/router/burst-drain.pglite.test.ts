@@ -3,7 +3,7 @@ import { type Database, schema } from '@hale/db';
 import { createQueueWithPolicy } from '@hale/tools-contracts';
 import { and, asc, eq } from 'drizzle-orm';
 import PgBoss from 'pg-boss';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetPosthogClientsForTests } from '~/lib/analytics/posthog-node';
 import {
   UNANSWERED_ROUTE,
@@ -443,6 +443,55 @@ describe('a turn that crashed after folding, retried with the flag off', () => {
     expect(await answeredRows(db.database, first.channel_message_id)).toHaveLength(1);
     expect(await answeredRows(db.database, second.channel_message_id)).toHaveLength(1);
   });
+});
+
+describe('a turn whose process died after it put the text in the thread (VIL-821)', () => {
+  beforeEach(() => vi.stubEnv('LINQ_MESSAGE_EDIT_ENABLED', 'true'));
+  afterEach(() => vi.stubEnv('LINQ_MESSAGE_EDIT_ENABLED', undefined));
+  // One for both cases: Linq gives every bubble its own id, and so must the stand-in.
+  const transport = new FakeReplyTransport();
+
+  it.each([
+    ['one text', ['swim thursday at 4'], '+14165550188'],
+    ['two texts read as one', ['swim thursday at 4', 'sorry 5'], '+14165550189'],
+  ])(
+    'answers %s once on the retry, and the thread holds each once',
+    async (name, bodies, phone) => {
+      const fam = await seedDirectParent(db.database, `Died ${name}`, phone);
+      const [first] = await directTexts(db.database, fam, `chat-died-${bodies.length}`, bodies);
+      if (!first) throw new Error('no job');
+      const said = transport.sent.length;
+      const deps = routerDeps(transport, foldAllReader());
+
+      // The process dies with the model call out: nothing after it ever runs.
+      let died = () => {};
+      const death = new Promise<void>((resolve) => {
+        died = resolve;
+      });
+      void routeChannelMessage(
+        {
+          ...deps,
+          coach: {
+            respond: () => {
+              died();
+              return new Promise(() => {});
+            },
+          },
+        },
+        first,
+      );
+      await death;
+      expect(await threadedTexts(fam)).toEqual(bodies);
+      expect(transport.sent).toHaveLength(said);
+
+      const retried = await routeChannelMessage(deps, first);
+
+      expect(retried.status).toBe('agent_replied');
+      expect(transport.bodies().slice(said)).toEqual(['Looking within $900 for her.']);
+      expect(await threadedTexts(fam)).toEqual(bodies);
+      expect(await answeredRows(db.database, first.channel_message_id)).toHaveLength(1);
+    },
+  );
 });
 
 /**
