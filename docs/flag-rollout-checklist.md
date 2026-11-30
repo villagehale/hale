@@ -312,7 +312,7 @@ Dependencies, as the code reads them:
 - `GROUP_CARPOOL_ENABLED` arms the same path as `LINQ_GROUP_CARPOOL_ENABLED`.
 - `GROUP_BRING_LIST_ENABLED` arms the same path as `GROUP_SHARED_LISTS_ENABLED`.
 - `GROUP_MAIL_NOTICE_ENABLED` posts into the household group after a provider time-change; it does not replace the 1:1 email alert.
-- `GROUP_LOOP_GUARD_ENABLED` needs migrations `0266_linq_group_loop_guards` and `group_loop_guard_replies` applied first. Lit before them, every group message and tapback logs `group_loop_guard_unread`, pages #ops once an hour and runs unguarded. It depends on no other flag.
+- `GROUP_LOOP_GUARD_ENABLED` needs migrations `0266_linq_group_loop_guards` and `group_loop_guard_replies` applied first. Lit before them, every group message and tapback logs `group_loop_guard_unread`, pages #ops once an hour and runs unguarded. It depends on no other flag. Read it again before `LINQ_MULTI_FAMILY_GROUPS_ENABLED` is lit beside it: that flag places every Hale parent who texts in a shared chat, and a placed parent counts as seated, so a verified number that texted there before the chat went quiet can reopen it.
 - `INTEREST_PASSPORT_DEMO` needs `INTEREST_PASSPORT_ENABLED`; a Calendar stamp needs `CALENDAR_ALERT_ENABLED`.
 - `AUTHORIZED_SIGNUP_ENABLED` is its own gate: `BROWSER_USE_SIGNUP_ENABLED` and `SIGNUP_SANDBOX_RUNTIME_ENABLED` do not turn signup on (`apps/web/lib/signup/browser-use/flag.ts:9-11`). `SIGNUP_BROWSER_RUNTIME` is read only after `SIGNUP_SANDBOX_RUNTIME_ENABLED` is `true`.
 - `MEMORY_DIGEST_APPLY` also needs `MEMORY_DIGEST_FAMILY_ALLOWLIST`.
