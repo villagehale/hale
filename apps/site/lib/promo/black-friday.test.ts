@@ -176,11 +176,16 @@ describe('resolveBlackFridayOffer', () => {
     expect(blackFridayYearlyNote('en')).toBe('Plus and Max are billed yearly.');
     expect(blackFridayYearlyNote('fr')).toBe("Plus et Max sont facturés à l'année.");
     expect(blackFridayYearlyNote('zh')).toBe('Plus 和 Max 按年计费。');
-    expect(blackFridayRenewalCopy('en', '$39/yr', '$59/yr')).not.toMatch(/Dec 31|\$99|for life|locked in/i);
+    expect(blackFridayRenewalCopy('en', '$39/yr', '$59/yr')).not.toMatch(
+      /Dec 31|\$99|for life|locked in/i,
+    );
     expect(blackFridayPlanButton('en', 'plus', '$39/yr')).toBe('Get Plus, $39/yr');
-    expect(blackFridayPlanButton('en', 'max', '$59/yr')).toBe('Get Max, $59/yr');
+    expect(blackFridayPlanButton('en', 'max', '$59/yr')).toBe('Get Max at $59/yr');
+    expect(blackFridayPlanButton('en', 'max', '$99/yr')).toBe('Get Max at $99/yr');
     expect(blackFridayPlanButton('fr', 'plus', '$39/yr')).toBe('Prends Plus, 39 $/an');
-    expect(blackFridayPlanButton('zh', 'max', '$49/yr')).toBe('开通 Max，每年 $49');
+    expect(blackFridayPlanButton('fr', 'max', '$99/yr')).toBe('Prends Max à 99 $/an');
+    expect(blackFridayPlanButton('zh', 'max', '$49/yr')).toBe('以每年 $49 开通 Max');
+    expect(blackFridayPlanButton('zh', 'max', '$99/yr')).toBe('以每年 $99 开通 Max');
     expect(blackFridayMaxHeadline('fr', '$59/yr')).toBe('Cyber Monday : Max à 59 $/an.');
     expect(blackFridayCloseHeadline('zh', '$49/yr')).toBe('Max 每年 $49。');
   });
@@ -336,14 +341,19 @@ describe('in-window pages name only today’s price', () => {
       expect(body).not.toMatch(/Holiday|holiday sale/);
       expect(body).toContain('Ends in');
       expect(body).toContain('Ends at midnight.');
-      expect(body).toContain('See prices');
-      expect(body).not.toMatch(/Join by Dec 31|Lock in|for as long as|locked in for life|After today/i);
+      expect(body).not.toMatch(
+        /Join by Dec 31|Lock in|for as long as|locked in for life|After today/i,
+      );
       expect(body).not.toContain('Plus is $59');
       expect(body).not.toContain('Max is $99');
     }
+    expect(home).toContain('See prices');
+    expect(pricing).not.toContain('See prices');
+    expect(pricingHtml).not.toContain('bf-sticky');
     expect(pricing).toContain('Get Plus, $39/yr');
-    expect(pricing).toContain('Get Max, $59/yr');
-    expect(home).toContain('Get Max, $59/yr');
+    expect(pricing).toContain('Get Max at $59/yr');
+    expect(pricing).not.toContain('Already texting Hale?');
+    expect(home).toContain('Get Max at $59/yr');
     for (const html of [homeHtml, pricingHtml]) {
       expect(html).toContain('href="/pricing"');
       expect(html).toContain('<s>$159</s>');
@@ -369,14 +379,16 @@ describe('in-window pages name only today’s price', () => {
     const fr = french.pricing;
     expect(fr).toContain('Cyber Monday : Max à 59 $/an.');
     expect(fr).toContain('Prends Plus, 39 $/an');
-    expect(fr).toContain('Prends Max, 59 $/an');
+    expect(fr).toContain('Prends Max à 59 $/an');
+    expect(fr).not.toContain('Tu textes déjà Hale?');
     expect(fr).toContain('Plus coûte 39 $/an et Max coûte 59 $/an.');
     expect(fr).not.toContain('Ce prix reste quand tu renouvelles.');
     expect(fr).not.toMatch(/Holiday|holiday sale|Soldes des Fêtes/);
     expect(fr).toContain("si ce n'est pas pour toi.");
     expect(fr).toContain('Fin dans');
     expect(fr).toContain('Se termine à minuit.');
-    expect(fr).toContain('Voir les prix');
+    expect(fr).not.toContain('Voir les prix');
+    expect(french.home).toContain('Voir les prix');
     expect(fr).toContain('39 $/an');
     expect(fr).toContain('Plus 39 $ · Max 59 $');
     expect(french.pricingHtml).toContain('href="/fr/pricing"');
@@ -391,13 +403,15 @@ describe('in-window pages name only today’s price', () => {
     const zh = chinese.pricing;
     expect(zh).toContain('网络星期一：Max 每年 $59。');
     expect(zh).toContain('开通 Plus，每年 $39');
-    expect(zh).toContain('开通 Max，每年 $59');
+    expect(zh).toContain('以每年 $59 开通 Max');
+    expect(zh).not.toContain('已经在给 Hale 发消息？');
     expect(zh).toContain('Plus 每年 $39，Max 每年 $59。');
     expect(zh).not.toContain('续订时这个价格不变。');
     expect(zh).not.toMatch(/Holiday|holiday sale|节日特惠/);
     expect(zh).toContain('距结束');
     expect(zh).toContain('午夜结束。');
-    expect(zh).toContain('查看价格');
+    expect(zh).not.toContain('查看价格');
+    expect(chinese.home).toContain('查看价格');
     expect(zh).toContain('Plus $39 · Max $59');
     expect(chinese.pricingHtml).toContain('href="/zh/pricing"');
     expect(chinese.pricingHtml).toContain('aria-label="关闭"');

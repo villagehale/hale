@@ -11,10 +11,11 @@ import {
 import { bfAnnualPriceId } from '~/lib/billing/direct-checkout';
 import {
   FOUNDING_REFUND_LINE,
-  REGULAR_ANNUAL_DISPLAY,
   type PromoTier,
   type PromoTierPrice,
+  REGULAR_ANNUAL_DISPLAY,
 } from './holiday';
+import { holidayMaxCta } from './promo-copy';
 
 /**
  * The one-day price, as the marketing site shows it.
@@ -194,10 +195,6 @@ export function blackFridayPriceLabel(locale: 'en' | 'fr' | 'zh', saleLabel: str
   return saleLabel;
 }
 
-function blackFridayPlanName(plan: 'plus' | 'max'): 'Plus' | 'Max' {
-  return plan === 'plus' ? 'Plus' : 'Max';
-}
-
 /** Today's price. No season amount. */
 export function blackFridayRenewalCopy(
   locale: 'en' | 'fr' | 'zh',
@@ -210,26 +207,25 @@ export function blackFridayRenewalCopy(
     if (locale === 'zh') return `${plan} ${price}`;
     return `${plan} is ${price}`;
   };
-  const parts = [
-    plus ? named('Plus', plus) : null,
-    max ? named('Max', max) : null,
-  ].filter((part): part is string => part !== null);
+  const parts = [plus ? named('Plus', plus) : null, max ? named('Max', max) : null].filter(
+    (part): part is string => part !== null,
+  );
   if (locale === 'zh') return `${parts.join('，')}。`;
   if (locale === 'fr') return `${parts.join(' et ')}.`;
   return `${parts.join(' and ')}.`;
 }
 
-/** The checkout button. "Get Plus, $39/yr", and the tu / 开通 forms. */
+/** Plus stays "Get Plus, $39/yr". Max is "Get Max at $59/yr", using this phase's price. */
 export function blackFridayPlanButton(
   locale: 'en' | 'fr' | 'zh',
   plan: 'plus' | 'max',
   saleLabel: string,
 ): string {
-  const name = blackFridayPlanName(plan);
+  if (plan === 'max') return holidayMaxCta(locale, saleLabel);
   const price = blackFridayPriceLabel(locale, saleLabel);
-  if (locale === 'fr') return `Prends ${name}, ${price}`;
-  if (locale === 'zh') return `开通 ${name}，${price}`;
-  return `Get ${name}, ${price}`;
+  if (locale === 'fr') return `Prends Plus, ${price}`;
+  if (locale === 'zh') return `开通 Plus，${price}`;
+  return `Get Plus, ${price}`;
 }
 
 export function blackFridayMaxHeadline(locale: 'en' | 'fr' | 'zh', saleLabel: string): string {
@@ -281,7 +277,10 @@ export function blackFridayEndsLine(locale: 'en' | 'fr' | 'zh'): string {
 }
 
 /** Today's price on the mobile bar and the sticky. No strike, no unit. */
-export function blackFridayShortPriceLine(locale: 'en' | 'fr' | 'zh', offer: BlackFridayOffer): string {
+export function blackFridayShortPriceLine(
+  locale: 'en' | 'fr' | 'zh',
+  offer: BlackFridayOffer,
+): string {
   const bits: string[] = [];
   if (offer.plus) bits.push(`Plus ${blackFridayPlainAmount(locale, offer.plus.sale, false)}`);
   if (offer.max) bits.push(`Max ${blackFridayPlainAmount(locale, offer.max.sale, false)}`);
@@ -303,18 +302,28 @@ export function blackFridayCloseLabel(locale: 'en' | 'fr' | 'zh'): string {
 }
 
 /** Accessible name for the bar link. Prices are today's, with the unit. */
-export function blackFridayBarLabel(locale: 'en' | 'fr' | 'zh', offer: BlackFridayOffer): string {
+export function blackFridayBarLabel(
+  locale: 'en' | 'fr' | 'zh',
+  offer: BlackFridayOffer,
+  includeSee = true,
+): string {
   const bits: string[] = [];
   if (offer.plus) bits.push(`Plus ${blackFridayPlainAmount(locale, offer.plus.sale, true)}`);
   if (offer.max) bits.push(`Max ${blackFridayPlainAmount(locale, offer.max.sale, true)}`);
-  const see = blackFridaySeePrices(locale);
   const prices = bits.join(' · ');
+  if (!includeSee) {
+    if (locale === 'zh') return `网络星期一。${prices}`;
+    return `Cyber Monday. ${prices}.`;
+  }
+  const see = blackFridaySeePrices(locale);
   if (locale === 'zh') return `网络星期一。${prices}。${see}`;
   return `Cyber Monday. ${prices}. ${see}.`;
 }
 
 /** Under the clock digits. Not uppercased. */
-export function blackFridayClockLabels(locale: 'en' | 'fr' | 'zh'): readonly [string, string, string] {
+export function blackFridayClockLabels(
+  locale: 'en' | 'fr' | 'zh',
+): readonly [string, string, string] {
   if (locale === 'fr') return ['h', 'min', 's'];
   if (locale === 'zh') return ['时', '分', '秒'];
   return ['hrs', 'min', 'sec'];

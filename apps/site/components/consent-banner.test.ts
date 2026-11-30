@@ -9,12 +9,14 @@ const banner = readFileSync(
 );
 
 describe('consent banner glass', () => {
-  it('keeps the floating card measurements and the solid fallbacks', () => {
+  it('keeps the desktop floating card and a shorter phone bar', () => {
     expect(css).toContain('width: 440px');
     expect(css).toContain('left: 24px');
     expect(css).toContain('border-radius: 20px');
-    expect(css).toContain('border-radius: 22px');
+    expect(css).toContain('border-radius: 14px 14px 0 0');
+    expect(css).toContain('bottom: 0;');
     expect(css).toContain('height: 44px');
+    expect(css).toContain('height: 36px');
     expect(css).toContain('min-width: 112px');
     expect(css).toContain('backdrop-filter: var(--cb-blur)');
     expect(css).toContain('blur(24px) saturate(1.8)');

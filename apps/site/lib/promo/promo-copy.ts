@@ -16,6 +16,13 @@ export function promoPriceLabel(locale: Locale, saleLabel: string): string {
   return saleLabel;
 }
 
+/** The unit under the big sale numeral. Same yearly words as promoPriceLabel. */
+export function promoYearUnit(locale: Locale): string {
+  if (locale === 'fr') return '/an';
+  if (locale === 'zh') return '每年';
+  return '/yr';
+}
+
 /** Full sale name for the banner, sticky, tags, and close. */
 export function promoSaleLabel(locale: Locale, cyberMonday: boolean): string {
   if (cyberMonday) {
@@ -126,9 +133,9 @@ export function whatHaleDoesBody(locale: Locale): string {
 
 export function holidayMaxCta(locale: Locale, saleLabel: string): string {
   const price = promoPriceLabel(locale, saleLabel);
-  if (locale === 'fr') return `Tu textes déjà Hale? Prends Max à ${price}`;
-  if (locale === 'zh') return `已经在给 Hale 发消息？以 ${price} 开通 Max`;
-  return `Already texting Hale? Get Max at ${price}`;
+  if (locale === 'fr') return `Prends Max à ${price}`;
+  if (locale === 'zh') return `以${price} 开通 Max`;
+  return `Get Max at ${price}`;
 }
 
 export function whenYouRenewHeading(locale: Locale): string {
@@ -166,7 +173,7 @@ export function holidayMaxFor(locale: Locale, saleLabel: string): string {
 export function holidayMaxHeadline(locale: Locale, saleLabel: string): string {
   const name = promoSaleLabel(locale, false);
   const price = promoPriceLabel(locale, saleLabel);
-  if (locale === 'fr') return `${name} : Max à ${price}.`;
+  if (locale === 'fr') return `${name}\u00A0: Max à ${price}.`;
   if (locale === 'zh') return `${name}：Max ${price}。`;
   return `${name}: Max for ${price}.`;
 }
