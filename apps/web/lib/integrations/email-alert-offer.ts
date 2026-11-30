@@ -528,9 +528,7 @@ async function placeOfferOnce(
   const fromPage = offer.integrationId === PHOTO_DATE_INTEGRATION_ID;
   await database.transaction(async (transaction) => {
     const tx = transaction as unknown as Database;
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtext(${`calendar_offer:${input.familyId}`}))`,
-    );
+    await lockHouseholdOffers(tx, input.familyId);
     const heldId = await householdOccasionId(tx, { ...offer, familyId: input.familyId });
     if (heldId === null) return placeOfferedEvent(tx, offer, input);
     await stampOfferedBooking(tx, offer, { familyId: input.familyId, eventId: heldId });
@@ -737,9 +735,14 @@ async function parentTimeZone(database: Database, parentUserId: string): Promise
   return parentTimeZoneForOffer(database, parentUserId);
 }
 
+/** One yes to a calendar offer at a time in this household, until the transaction ends. */
+export async function lockHouseholdOffers(tx: Database, familyId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`calendar_offer:${familyId}`}))`);
+}
+
 /** The row on the week the household shares that is already this occasion, or null. Its
  * clock may be a minute off, as a draft's may be (`calendarInstantsClose`). */
-async function householdOccasionId(
+export async function householdOccasionId(
   database: Database,
   input: { familyId: string; title: string; startsAt: Date },
 ): Promise<string | null> {

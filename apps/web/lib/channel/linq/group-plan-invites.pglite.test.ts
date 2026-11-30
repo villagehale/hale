@@ -89,9 +89,9 @@ describe('VIL-455 per-family copy store', () => {
     const familyId = fam?.familyId as string;
     const copies = createFamilyEventsCopyStore(db.database);
     const first = await copies.upsertCopy(PLAN, familyId);
-    expect(await copies.cancelCopy(PLAN, familyId)).toBe(first.familyEventId);
+    expect(await copies.cancelCopy(PLAN.groupPlanId, familyId)).toBe(first.familyEventId);
     expect((await liveCopies(familyId))[0]?.deletedAt).not.toBeNull();
-    expect(await copies.cancelCopy(PLAN, other?.familyId as string)).toBeNull();
+    expect(await copies.cancelCopy(PLAN.groupPlanId, other?.familyId as string)).toBeNull();
   });
 });
 

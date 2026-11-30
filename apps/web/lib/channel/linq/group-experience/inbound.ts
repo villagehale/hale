@@ -93,10 +93,10 @@ export async function considerGroupExperience(
       send: ports.send,
       pollCard: postgresExperiencePollCard(ports.database),
       sendOneToOne: ports.sendOneToOne ?? productionOneToOne(ports.database, ports.now),
-      calendarAfterLock: (locked) =>
+      calendarAfterLock: (planId) =>
         settleCalendarsAfterLock(
           { database: ports.database, now: ports.now, ...ports.calendar },
-          locked,
+          planId,
         ),
       privateSlices: async (familyIds) => {
         const out = [];

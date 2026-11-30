@@ -37,7 +37,9 @@ import type { OpsPager } from '~/lib/monitoring/failure-page';
  *   and would come out garbled on every run. The key stays, and #ops is paged.
  * - A crashed claim nobody retries is settled by {@link settleStrandedParentSends}.
  *
- * With {@link parentSendReceiptEnabled} off, callers do not enter here.
+ * With {@link parentSendReceiptEnabled} off, callers do not enter here. The exception is
+ * `sendHouseholdPrivateLine` (linq/connect-link-1to1.ts), whose callers are behind their own
+ * flag and settle their own rows.
  */
 
 export const PARENT_SEND_IN_FLIGHT = 'send_in_flight';
@@ -514,6 +516,15 @@ function owns(owned: OwnedParentSend) {
   );
 }
 
+/**
+ * A try that continued one which may have landed keeps that one's place in the thread. Linq
+ * puts no second bubble down, so a line Hale sent in between is newer than this one, and
+ * it is what the parent's next words answer.
+ */
+function keptPlace(owned: OwnedParentSend) {
+  return owned.prior?.mayHaveLanded ? { createdAt: owned.prior.claimedAt } : {};
+}
+
 async function insertClaim(
   database: Database,
   input: Omit<ParentSendInput, 'send' | 'pager' | 'final'>,
@@ -587,6 +598,7 @@ export async function completeParentSend(
           providerChatId: sent.chatId ?? input.providerChatId,
           sentAt: input.now,
           body: input.recordBody,
+          ...keptPlace(owned),
         })
         .where(owns(owned))
         .returning({ id: schema.channelMessages.id });
@@ -666,7 +678,7 @@ async function settleFailure(
     const tx = rawTx as unknown as Database;
     const [row] = await tx
       .update(schema.channelMessages)
-      .set({ status: 'failed', errorCode: stored, body: null })
+      .set({ status: 'failed', errorCode: stored, body: null, ...keptPlace(owned) })
       .where(owns(owned))
       .returning({ id: schema.channelMessages.id });
     if (!row) return false;

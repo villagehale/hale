@@ -1,4 +1,5 @@
 import type { ReplyLanguage } from '~/lib/channel/language';
+import type { OpsPager } from '~/lib/monitoring/failure-page';
 import {
   linqGroupPlanRsvpCalendarEnabled,
   linqGroupPlanRsvpEnabled,
@@ -134,6 +135,8 @@ export interface GroupPlanRsvpTurnDeps {
   consentReader?: CalendarConsentReader;
   /** 1:1 calendar lines. Never the group chat. */
   privateSend?: CalendarPrivateSender;
+  /** #ops hears a calendar line that did not go. Absent is logged. */
+  pager?: OpsPager;
   /** Group polls (LINQ_GROUP_POLLS_ENABLED). */
   pollsEnabled?: () => boolean;
   /** The native poll card. Absent is named on the outcome (`no_card_port`), never silent. */
@@ -340,6 +343,7 @@ export async function takeGroupPlanRsvpTurn(
         consentReader: deps.consentReader,
         composer: deps.composer,
         privateSend: deps.privateSend,
+        pager: deps.pager,
       },
     );
   };

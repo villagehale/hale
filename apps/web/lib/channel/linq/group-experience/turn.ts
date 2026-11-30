@@ -11,7 +11,6 @@ import { senderMemberKey } from '../group-plan-rsvp/member-key';
 import { optionKeyAt } from '../group-plan-rsvp/poll-tally';
 import {
   type GroupPlanRsvpStore,
-  type LockedPlanStart,
   createPostgresGroupPlanRsvpStore,
   lockPlanStart,
 } from '../group-plan-rsvp/store';
@@ -82,10 +81,10 @@ export interface GroupExperienceTurnPorts {
   recent?: () => Promise<{ from: 'hale' | 'member'; text: string }[]>;
   households?: (chatId: string) => Promise<string[]>;
   /**
-   * With the plan calendar on: after a lock moved the plan and withdrew its open asks,
-   * re-ask those households and move the copies already written. Absent is logged.
+   * With the plan calendar on: a lock moved the plan and wrote down what each household is
+   * owed. Re-ask and move them now. Absent is logged, and the hourly run does it.
    */
-  calendarAfterLock?: (locked: LockedPlanStart) => Promise<void>;
+  calendarAfterLock?: (planId: string) => Promise<void>;
 }
 
 async function liveView(
@@ -592,7 +591,7 @@ async function lockTime(
     if (!locked) {
       return { handled: true, outcome: 'group_experience_recorded', count: 'ignored' };
     }
-    if (ports.calendarAfterLock) await ports.calendarAfterLock(locked);
+    if (ports.calendarAfterLock) await ports.calendarAfterLock(planId);
     else {
       console.warn(
         { outcome: 'calendar_after_lock_not_configured' },

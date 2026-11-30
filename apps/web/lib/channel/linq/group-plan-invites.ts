@@ -252,8 +252,11 @@ export type CopyWrite =
 
 export interface GroupPlanCopyStore {
   upsertCopy(plan: GroupPlan, familyId: string): Promise<CopyWrite>;
+  /** The copy on this family's calendar now. Null: never placed, or taken off. */
+  liveCopy(groupPlanId: string, familyId: string): Promise<{ id: string; startsAt: Date } | null>;
+  moveCopy(familyEventId: string, startsAt: Date): Promise<void>;
   /** Soft-deletes the live copy. Null when this family never had one live. */
-  cancelCopy(plan: GroupPlan, familyId: string): Promise<string | null>;
+  cancelCopy(groupPlanId: string, familyId: string): Promise<string | null>;
 }
 
 export function createFamilyEventsCopyStore(database: Database): GroupPlanCopyStore {
@@ -295,8 +298,20 @@ export function createFamilyEventsCopyStore(database: Database): GroupPlanCopySt
         .where(eq(fe.id, row.id));
       return { status: 'written', familyEventId: row.id };
     },
-    async cancelCopy(plan, familyId) {
-      const key = groupPlanCopyKey(plan.groupPlanId, familyId);
+    async liveCopy(groupPlanId, familyId) {
+      const key = groupPlanCopyKey(groupPlanId, familyId);
+      const [row] = await database
+        .select({ id: fe.id, startsAt: fe.startsAt })
+        .from(fe)
+        .where(and(eq(fe.groupPlanCopyKey, key), eq(fe.familyId, familyId), isNull(fe.deletedAt)))
+        .limit(1);
+      return row ?? null;
+    },
+    async moveCopy(familyEventId, startsAt) {
+      await database.update(fe).set({ startsAt, endsAt: null }).where(eq(fe.id, familyEventId));
+    },
+    async cancelCopy(groupPlanId, familyId) {
+      const key = groupPlanCopyKey(groupPlanId, familyId);
       const [row] = await database
         .update(fe)
         .set({ deletedAt: new Date() })

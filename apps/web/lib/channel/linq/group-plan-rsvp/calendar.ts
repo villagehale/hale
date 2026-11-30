@@ -158,21 +158,34 @@ export type GroupPlanCalendarVoiceKind = 'calendar_ask' | 'calendar_written' | '
 export type CalendarPrivateKind = GroupPlanCalendarVoiceKind | 'calendar_moved';
 
 export interface CalendarPrivateLine {
+  /** The household's row: with the kind, the one Linq key this line has on every try. */
+  consentId: string;
   planId: string;
   familyId: string;
   userId: string | null;
   text: string;
   kind: CalendarPrivateKind;
-  /** Keys a send that must go once per fact (a re-ask per new start), never per clock. */
-  sendKey?: string;
 }
+
+export type CalendarUnsentReason =
+  /** Linq did not take it. Nothing reached the parent. */
+  | 'not_sent'
+  /** It may have reached them, so only a try on the same key may follow. */
+  | 'unconfirmed'
+  | 'no_parent'
+  | 'no_thread'
+  | 'thread_unread'
+  /** No longer a parent of that household who sits in the group. */
+  | 'not_a_parent'
+  /** A lock, or the household's own answer, replaced the row this line is about. */
+  | 'withdrawn';
 
 export interface CalendarPrivateSender {
   send(
     line: CalendarPrivateLine,
   ): Promise<
-    | { status: 'sent'; providerMessageId: string | null }
-    | { status: 'skipped'; reason: 'not_sent' | 'no_parent' | 'no_thread' | 'thread_unread' }
+    | { status: 'sent'; providerMessageId: string }
+    | { status: 'skipped'; reason: CalendarUnsentReason }
   >;
 }
 
@@ -453,18 +466,7 @@ export function postgresGroupPlanCalendarWriter(database: Database): GroupPlanCa
     },
     async remove(input) {
       try {
-        const familyEventId = await copies.cancelCopy(
-          {
-            groupPlanId: input.planId,
-            chatId: '',
-            title: '',
-            startsAt: new Date(0),
-            endsAt: null,
-            location: null,
-            cancelled: true,
-          },
-          input.familyId,
-        );
+        const familyEventId = await copies.cancelCopy(input.planId, input.familyId);
         return familyEventId ? { status: 'removed', familyEventId } : { status: 'none' };
       } catch (err) {
         console.error(

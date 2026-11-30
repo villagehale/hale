@@ -1625,7 +1625,7 @@ describe('why a calendar ask was set aside', () => {
   it('records that the plan changed when that is the fact', async () => {
     const { world, store } = await picnic();
     const plan = await store.loadLivePlan(CHAT);
-    await store.claimCalendarAsk({
+    const ask = await store.claimCalendarAsk({
       planId: plan?.id ?? '',
       familyId: 'fam-priya',
       memberKey: 'priya',
@@ -1633,13 +1633,51 @@ describe('why a calendar ask was set aside', () => {
       householdLabel: null,
       now: LATER,
     });
-    expect(
-      await store.releaseCalendarAsk(plan?.id ?? '', 'fam-priya', 'u-priya', 'plan_changed'),
-    ).toBe(true);
+    expect(await store.releaseCalendarAsk(ask?.id ?? '', 'u-priya', 'plan_changed')).toBe(true);
     expect(world.audits.at(-1)).toMatchObject({
       actionTaken: 'linq_group_plan_calendar_withdrawn',
       after: { reason: 'plan_changed' },
     });
+  });
+});
+
+describe('an answer is to one ask', () => {
+  it('an OK to an ask another has since replaced writes nothing; to the ask that stands it writes', async () => {
+    const { world, store, texts } = await picnic();
+    const plan = (await store.loadLivePlan(CHAT)) as NonNullable<
+      Awaited<ReturnType<typeof store.loadLivePlan>>
+    >;
+    const ask = {
+      planId: plan.id,
+      familyId: 'fam-priya',
+      memberKey: 'priya',
+      displayName: 'Priya',
+      householdLabel: null,
+      now: LATER,
+    };
+    const first = await store.claimCalendarAsk(ask);
+    await store.releaseCalendarAsk(first?.id ?? '', null, 'plan_changed');
+    const second = await store.claimCalendarAsk(ask);
+    const deps = calendarDeps({ store, texts, reader: readerOf(rsvp('yes')), writer: writerSpy() });
+    const answer = (consentId: string | undefined) =>
+      answerPendingCalendarAsk(
+        {
+          chatId: CHAT,
+          plan,
+          userId: 'u-priya',
+          senderName: 'Priya',
+          text: 'yes put it on',
+          tapback: null,
+          language: 'en',
+          now: LATER,
+          consentId,
+        },
+        { ...deps, consentReader: consentOf('ok') },
+      );
+    expect(await answer(first?.id)).toEqual({ consumed: false });
+    expect(world.calendarWrites).toEqual([]);
+    expect(await answer(second?.id)).toMatchObject({ consumed: true, kind: 'written' });
+    expect(world.calendarWrites).toEqual(['fam-priya']);
   });
 });
 

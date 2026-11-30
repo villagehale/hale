@@ -338,7 +338,7 @@ export function createMemoryGroupPlanRsvpStore(world: MemoryGroupPlanWorld): Gro
 
     async claimCalendarAsk(input: ClaimCalendarAskInput) {
       const key = consentKey(input.planId, input.familyId);
-      if (world.consents.has(key)) return false;
+      if (world.consents.has(key)) return null;
       const row: CalendarConsentRow = {
         id: randomUUID(),
         planId: input.planId,
@@ -351,14 +351,14 @@ export function createMemoryGroupPlanRsvpStore(world: MemoryGroupPlanWorld): Gro
         askProviderMessageId: null,
       };
       world.consents.set(key, row);
-      return true;
+      return { ...row };
     },
 
-    async releaseCalendarAsk(planId, familyId, actorUserId, reason) {
-      const key = consentKey(planId, familyId);
-      const row = world.consents.get(key);
+    async releaseCalendarAsk(consentId, actorUserId, reason) {
+      const row = [...world.consents.values()].find((consent) => consent.id === consentId);
       if (row?.status !== 'asked') return false;
-      world.consents.delete(key);
+      const { familyId } = row;
+      world.consents.delete(consentKey(row.planId, familyId));
       world.audits.push({
         actionTaken: 'linq_group_plan_calendar_withdrawn',
         after: { familyId, actorUserId: actorUserId ?? 'system', reason },
@@ -372,11 +372,6 @@ export function createMemoryGroupPlanRsvpStore(world: MemoryGroupPlanWorld): Gro
       return [...plan.rsvps.values()]
         .filter((row) => row.response === 'yes')
         .map((row) => ({ memberKey: row.memberKey, userId: row.userId }));
-    },
-
-    async setCalendarAskMessage(planId, familyId, providerMessageId) {
-      const row = world.consents.get(consentKey(planId, familyId));
-      if (row) row.askProviderMessageId = providerMessageId;
     },
 
     async findCalendarAskByMessage(providerMessageId) {
@@ -446,19 +441,17 @@ export function createMemoryGroupPlanRsvpStore(world: MemoryGroupPlanWorld): Gro
     },
 
     async noteCalendarAsked(input) {
+      const row = [...world.consents.values()].find((consent) => consent.id === input.consentId);
+      if (row?.status !== 'asked') return;
+      row.askProviderMessageId = input.providerMessageId;
       world.audits.push({
         actionTaken: 'linq_group_plan_calendar_asked',
-        after: { familyId: input.familyId },
+        after: { familyId: row.familyId },
       });
     },
 
-    async commitCalendarMove(input) {
-      const familyEventId = `evt-${input.familyId}`;
-      world.audits.push({
-        actionTaken: 'linq_group_plan_calendar_moved',
-        after: { familyId: input.familyId, familyEventId },
-      });
-      return { status: 'moved', familyEventId };
+    async commitCalendarMove() {
+      throw new Error('memory store: a lock runs on postgres only');
     },
 
     async markCalendarDeclined(input) {

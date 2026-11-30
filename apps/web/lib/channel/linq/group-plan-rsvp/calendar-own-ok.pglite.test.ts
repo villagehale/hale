@@ -443,7 +443,7 @@ describe("a parent's own 1:1 OK", () => {
       seatedAt: NOW,
     });
     // The second ask, for the same household, is the newest line in Asha's 1:1.
-    await createPostgresGroupPlanRsvpStore(db.database).claimCalendarAsk({
+    const secondAsk = await createPostgresGroupPlanRsvpStore(db.database).claimCalendarAsk({
       planId: second.id,
       familyId: w.famA,
       memberKey: 'asha',
@@ -464,11 +464,11 @@ describe("a parent's own 1:1 OK", () => {
       // The ledger orders a thread by insert time; the first ask was written just now.
       createdAt: new Date(Date.now() + 60_000),
     });
-    await createPostgresGroupPlanRsvpStore(db.database).setCalendarAskMessage(
-      second.id,
-      w.famA,
-      'priv-newest',
-    );
+    await createPostgresGroupPlanRsvpStore(db.database).noteCalendarAsked({
+      consentId: secondAsk?.id as string,
+      providerMessageId: 'priv-newest',
+      actorUserId: w.a,
+    });
 
     const consent = okReader();
     await considerPrivateCalendarReply(rsvpPorts(out, at(2), { consentReader: consent }), {
@@ -698,7 +698,6 @@ describe('a locked new start', () => {
       create trigger refuse_copy_move before update on family_events
       for each row execute function refuse_copy_move();
     `);
-    const askS = await consentIdOf(w.famS);
     const posted: string[] = [];
     try {
       await lock(out, w.famA, { phone: A_PHONE, userId: w.a }, at(3), { posted });
@@ -708,6 +707,7 @@ describe('a locked new start', () => {
       );
     }
     expect(await events()).toEqual([{ familyId: w.famS, startsAt: OLD_START, deletedAt: null }]);
+    const askS = await consentIdOf(w.famS);
     expect(posted).toEqual([
       `Hale: ops page. site group_plan_calendar_move. failure move_failed. ref ${askS}.`,
     ]);
@@ -732,7 +732,6 @@ describe('a locked new start', () => {
     });
     await timePoll(w.plan.id, w.famA);
     const sentBefore = out.lines.length;
-    const askS = await consentIdOf(w.famS);
     const posted: string[] = [];
     const mute = fakeGroupPlanRsvpComposer({
       body: (input: GroupLineInput) => {
@@ -746,6 +745,7 @@ describe('a locked new start', () => {
     });
     expect(await events()).toEqual([{ familyId: w.famS, startsAt: NEW_START, deletedAt: null }]);
     expect(out.lines).toHaveLength(sentBefore);
+    const askS = await consentIdOf(w.famS);
     expect(posted).toEqual([
       `Hale: ops page. site group_plan_calendar_move. failure line_unwritten. ref ${askS}.`,
     ]);
@@ -808,7 +808,6 @@ describe("after a lock, one household's failure never stops another's", () => {
     await okInOwnOneToOne(out, w.s, S_PHONE, at(2));
     expect(await events()).toEqual([{ familyId: w.famS, startsAt: OLD_START, deletedAt: null }]);
     await timePoll(w.plan.id, w.famA);
-    const askA = await consentIdOf(w.famA);
     const posted: string[] = [];
 
     const result = await lock(out, w.famA, { phone: A_PHONE, userId: w.a }, at(3), {
@@ -821,6 +820,7 @@ describe("after a lock, one household's failure never stops another's", () => {
 
     expect(await events()).toEqual([{ familyId: w.famS, startsAt: NEW_START, deletedAt: null }]);
     expect(kinds(out.to(S_PHONE)).at(-1)).toBe('calendar_moved');
+    const askA = await consentIdOf(w.famA);
     expect(posted).toEqual([
       `Hale: ops page. site group_plan_calendar_move. failure follow_up_failed. ref ${askA}.`,
     ]);
@@ -836,8 +836,6 @@ describe("after a lock, one household's failure never stops another's", () => {
     await sayYes(out, w.s, S_PHONE, at(1));
     await okInOwnOneToOne(out, w.s, S_PHONE, at(2));
     await timePoll(w.plan.id, w.famA);
-    const askA = await consentIdOf(w.famA);
-    const askS = await consentIdOf(w.famS);
     const posted: string[] = [];
     const error = vi.spyOn(console, 'error');
 
@@ -848,6 +846,8 @@ describe("after a lock, one household's failure never stops another's", () => {
       },
     });
 
+    const askA = await consentIdOf(w.famA);
+    const askS = await consentIdOf(w.famS);
     expect([...posted].sort()).toEqual(
       [
         `Hale: ops page. site group_plan_calendar_move. failure follow_up_failed. ref ${askA}.`,
@@ -860,7 +860,7 @@ describe("after a lock, one household's failure never stops another's", () => {
     ]) {
       expect(error).toHaveBeenCalledWith(
         {
-          outcome: 'group_plan_calendar_after_lock_failed',
+          outcome: 'group_plan_calendar_owed_failed',
           ref,
           planId: w.plan.id,
           familyId,
@@ -881,7 +881,6 @@ describe("after a lock, one household's failure never stops another's", () => {
     await sayYes(out, w.s, S_PHONE, at(2));
     await okInOwnOneToOne(out, w.s, S_PHONE, at(3));
     await timePoll(w.plan.id, w.famA);
-    const askA = await consentIdOf(w.famA);
     const posted: string[] = [];
 
     const result = await lock(out, w.famA, { phone: A_PHONE, userId: w.a }, at(4), {
@@ -903,6 +902,7 @@ describe("after a lock, one household's failure never stops another's", () => {
     );
     expect(kinds(out.to(S_PHONE)).at(-1)).toBe('calendar_moved');
     expect(kinds(out.to(A_PHONE))).toEqual(['calendar_ask', 'calendar_written']);
+    const askA = await consentIdOf(w.famA);
     expect(posted).toEqual([
       `Hale: ops page. site group_plan_calendar_move. failure follow_up_failed. ref ${askA}.`,
     ]);
@@ -983,7 +983,6 @@ describe('a moved copy always has its audit row', () => {
       create trigger refuse_moved_audit before insert on audit_log
       for each row execute function refuse_moved_audit();
     `);
-    const askS = await consentIdOf(w.famS);
     const posted: string[] = [];
     try {
       await lock(out, w.famA, { phone: A_PHONE, userId: w.a }, at(3), { posted }).catch(
@@ -998,6 +997,7 @@ describe('a moved copy always has its audit row', () => {
     expect(await events()).toEqual([{ familyId: w.famS, startsAt: OLD_START, deletedAt: null }]);
     expect(await movedAudits()).toEqual([]);
     expect(kinds(out.to(S_PHONE))).toEqual(['calendar_ask', 'calendar_written']);
+    const askS = await consentIdOf(w.famS);
     expect(posted).toEqual([
       `Hale: ops page. site group_plan_calendar_move. failure move_failed. ref ${askS}.`,
     ]);

@@ -306,9 +306,10 @@ export function privateAsideOneToOne(
 }
 
 /**
- * VIL-503 — a private line to one household parent. Same 1:1 door as the
- * private aside: the parent's own number, never a group chat id. No phone
- * means nothing is sent.
+ * VIL-503 — a private line to one household parent: the parent's own number, never a
+ * group chat id. No phone means nothing is sent. It is sent only once Linq took it, on one
+ * Linq key per `dedupeKey` (parent-send.ts), whatever the receipt flag says: every caller
+ * is behind its own flag, and the flag's other path hands Linq no key.
  */
 export async function sendHouseholdPrivateLine(
   database: Database,
@@ -318,11 +319,14 @@ export async function sendHouseholdPrivateLine(
     body: string;
     templateKey: string;
     dedupeKey: string;
+    /** Nothing tries this line again, so an unclear answer pages #ops. */
+    final: boolean;
     now: Date;
     send?: OneToOneSend;
   },
 ): Promise<
-  | { status: 'sent'; providerMessageId: string | null }
+  | { status: 'sent'; providerMessageId: string }
+  | { status: 'unconfirmed' }
   | { status: 'not_sent' }
   | { status: 'no_parent' }
 > {
@@ -330,19 +334,43 @@ export async function sendHouseholdPrivateLine(
   if (!userId) return { status: 'no_parent' };
   const to = await resolveSendablePhone(database, userId);
   if (!to) return { status: 'no_parent' };
-  const out = await sendOneToOne(database, {
+  const door = input.send ?? defaultOneToOneSend();
+  const result = await deliverParentText(database, {
     familyId: input.familyId,
-    ledgerUserId: userId,
-    to,
-    body: input.body,
-    recordBody: false,
+    parentUserId: userId,
+    logicalKey: input.dedupeKey,
+    channel: 'imessage',
+    category: 'reply',
     templateKey: input.templateKey,
-    dedupeKey: input.dedupeKey,
+    providerChatId: null,
     now: input.now,
-    send: input.send ?? defaultOneToOneSend(),
+    recordBody: null,
+    surface: 'one_to_one',
+    final: input.final,
+    pager: failurePageOpsPager(() => database),
+    send: async (sendKey) => {
+      const sent = await door.text({ to, body: input.body, sendKey });
+      return { providerMessageId: sent.providerMessageId, chatId: sent.chatId };
+    },
   });
-  if (out.outcome !== 'sent') return { status: 'not_sent' };
-  return { status: 'sent', providerMessageId: out.providerMessageId };
+  if (result.outcome === 'in_flight') return { status: 'unconfirmed' };
+  if (result.outcome === 'already_sent') {
+    const [row] = await database
+      .select({ providerMessageId: schema.channelMessages.providerMessageId })
+      .from(schema.channelMessages)
+      .where(eq(schema.channelMessages.id, result.rowId));
+    if (!row?.providerMessageId) throw new Error('household line: sent with no message id');
+    return { status: 'sent', providerMessageId: row.providerMessageId };
+  }
+  const out = await oneToOneFromReceipt(database, input.familyId, result);
+  if (result.outcome === 'sent') {
+    return { status: 'sent', providerMessageId: result.providerMessageId };
+  }
+  console.warn(
+    { familyId: input.familyId, templateKey: input.templateKey, outcome: out.outcome },
+    'linq 1:1 line did not land',
+  );
+  return { status: result.outcome === 'unknown' ? 'unconfirmed' : 'not_sent' };
 }
 
 async function sendLinkPart(

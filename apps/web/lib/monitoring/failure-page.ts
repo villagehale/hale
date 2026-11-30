@@ -177,10 +177,19 @@ export const OPS_PAGE_ROUTE = 'ops:page';
 export const OPS_PAGE_VOCABULARY = {
   group_plan_unwritten: { change: ['added', 'moved', 'cancelled'] },
   /**
-   * A locked new start: a household's accepted copy did not move, its 1:1 line was not
-   * written, or that household's work after the lock threw.
+   * A group plan's calendar line one household is owed: an ask, or a word that its copy
+   * moved. `given_up` and `no_recipient` end the debt; every other is tried again.
    */
-  group_plan_calendar_move: { failure: ['move_failed', 'line_unwritten', 'follow_up_failed'] },
+  group_plan_calendar_move: {
+    failure: [
+      'move_failed',
+      'line_unwritten',
+      'line_unsent',
+      'no_recipient',
+      'given_up',
+      'follow_up_failed',
+    ],
+  },
   group_conflict_unwritten: { stage: ['skill_load', 'after_retry'] },
   spoken_line_unwritten: { stage: ['skill_load', 'after_retry'] },
   /** VIL-721 · the one Google link's text: the model could not write it, so it did not go. */
@@ -470,8 +479,12 @@ const OPS_PAGE_PER_REF = [
 type OpsPagePerRefSite = (typeof OPS_PAGE_PER_REF)[number];
 
 /** Sites paged once a UTC day rather than once an hour: a silent loop stays silent, and a
- * person waiting stays waiting, until someone acts. */
-const OPS_PAGE_DAILY: readonly OpsPageSite[] = ['loop_silent', 'erased_person_waiting'];
+ * person waiting stays waiting, until someone acts. A calendar line stays owed for a day. */
+const OPS_PAGE_DAILY: readonly OpsPageSite[] = [
+  'loop_silent',
+  'erased_person_waiting',
+  'group_plan_calendar_move',
+];
 
 /** A page's facts, from its site's vocabulary: never a body, phone or name. `ref` is the
  * id of the one row ops resolves the page from; anything but a row id travels as

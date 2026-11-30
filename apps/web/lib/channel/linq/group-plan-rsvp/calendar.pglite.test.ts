@@ -156,12 +156,27 @@ async function threadWith(input: { familyId: string; userId: string; chatId: str
   });
 }
 
+/** Linq took this household's ask. */
+async function askTaken(
+  store: ReturnType<typeof createPostgresGroupPlanRsvpStore>,
+  planId: string,
+  familyId: string,
+  providerMessageId: string,
+): Promise<void> {
+  const row = await store.loadCalendarConsent(planId, familyId);
+  await store.noteCalendarAsked({
+    consentId: row?.id as string,
+    providerMessageId,
+    actorUserId: null,
+  });
+}
+
 /** The private ask went out in the parent's 1:1 and is the newest line there. */
 async function askWasSent(
   store: ReturnType<typeof createPostgresGroupPlanRsvpStore>,
   input: { planId: string; familyId: string; userId: string; messageId: string; at: Date },
 ): Promise<void> {
-  await store.setCalendarAskMessage(input.planId, input.familyId, input.messageId);
+  await askTaken(store, input.planId, input.familyId, input.messageId);
   await haleLine({ ...input, chatId: PRIVATE_CHAT });
 }
 
@@ -711,7 +726,7 @@ describe('the private reply and a tapback use the household language', () => {
       householdLabel: null,
       now: NOW,
     });
-    await store.setCalendarAskMessage(plan.id, priya.familyId, 'ask-msg');
+    await askTaken(store, plan.id, priya.familyId, 'ask-msg');
     const composer = fakeGroupPlanRsvpComposer();
     vi.stubEnv('VERCEL_ENV', 'preview');
     vi.stubEnv('LINQ_GROUP_PLAN_RSVP_CALENDAR_ENABLED', 'true');
@@ -828,7 +843,7 @@ describe('the private reply and a tapback use the household language', () => {
       householdLabel: null,
       now: NOW,
     });
-    await store.setCalendarAskMessage(plan.id, priya.familyId, 'ask-msg');
+    await askTaken(store, plan.id, priya.familyId, 'ask-msg');
     const composer = fakeGroupPlanRsvpComposer();
     vi.stubEnv('VERCEL_ENV', 'preview');
     vi.stubEnv('LINQ_GROUP_PLAN_RSVP_CALENDAR_ENABLED', 'true');

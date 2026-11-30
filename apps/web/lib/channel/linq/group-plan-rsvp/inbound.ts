@@ -1,7 +1,10 @@
 import { type Database, schema } from '@hale/db';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { payerThreadProof } from '~/lib/billing/notices/thread';
 import { findHaleDirectChat } from '~/lib/channel/outbound-transport';
+import { proactiveSendsPaused } from '~/lib/channel/proactive/flag';
+import { DEFAULT_TIMEZONE } from '~/lib/format/datetime';
+import { COMPOSE_HOLD_FIRST_GAP_MS } from '~/lib/loop/reminders/schedule';
 import { type OpsPager, failurePageOpsPager } from '~/lib/monitoring/failure-page';
 import {
   linqGroupPlanRsvpCalendarEnabled,
@@ -20,12 +23,14 @@ import {
   type CalendarConsentReading,
   type CalendarPrivateKind,
   type CalendarPrivateLine,
+  type CalendarUnsentReason,
   hostFamilyIdForPlan,
   postgresGroupPlanCalendarWriter,
   postgresGroupPlanHouseholds,
   sharedCalendarConsentReader,
 } from './calendar';
-import { answerPendingCalendarAsk, moveWrittenCopy, reaskAfterLockedStart } from './calendar-turn';
+import { answerPendingCalendarAsk, askOwed, moveOwed, pageCalendar } from './calendar-turn';
+import { followupBlockedByQuietHours } from './followups';
 import { senderMemberKey } from './member-key';
 import {
   GROUP_POLL_CHOICE_KIND,
@@ -45,9 +50,12 @@ import {
   sendGroupPlanRsvpLine,
 } from './send';
 import {
-  type CalendarConsentRow,
-  type LockedPlanStart,
+  type OwedCalendar,
+  calendarRecipient,
+  calendarStillOwed,
   createPostgresGroupPlanRsvpStore,
+  listOwedCalendars,
+  settleWrittenCalendar,
 } from './store';
 import type { PlanTally } from './tally';
 import { type GroupPlanRsvpTurnOutcome, takeGroupPlanRsvpTurn } from './turn';
@@ -65,6 +73,8 @@ export interface GroupPlanRsvpInboundPorts {
   oneToOne?: OneToOneSend;
   /** Test seam. Production asks Linq for this number's direct chat with Hale. */
   findDirectChat?: (phone: string) => Promise<string | null>;
+  /** Test seam. Production pages #ops. */
+  pager?: OpsPager;
 }
 
 /** The household's stored language. A missing tag stays null so the writer follows their words. */
@@ -120,27 +130,21 @@ function ledgeredSend(ports: GroupPlanRsvpInboundPorts) {
         });
 }
 
-function privateCalendarSend(
-  ports: Pick<GroupPlanRsvpInboundPorts, 'database' | 'now' | 'oneToOne' | 'findDirectChat'>,
-) {
+/**
+ * The one way a calendar line leaves. Everything that decides whether it may is read here,
+ * after it was written: the row it is about, the parent's seat in that household and this
+ * group, and their own 1:1 thread. An earlier read only saves a model call.
+ */
+function privateCalendarSend(ports: CalendarSendPorts) {
   return {
     async send(line: CalendarPrivateLine) {
-      if (!line.userId) return { status: 'skipped' as const, reason: 'no_parent' as const };
-      // Hale never texts a number first. A written-copy line answers that parent's own
-      // 1:1 OK in the same turn; every other calendar line needs a thread they started.
-      if (line.kind !== 'calendar_written') {
-        const proof = await payerThreadProof(ports.database, line.userId, {
-          before: null,
-          findDirectChat: ports.findDirectChat ?? ((phone) => findHaleDirectChat(phone)),
-        });
-        if (proof !== 'thread') {
-          const reason = proof === 'unread' ? ('thread_unread' as const) : ('no_thread' as const);
-          console.info(
-            { outcome: `group_plan_calendar_${reason}`, kind: line.kind },
-            'group plan calendar: no 1:1 thread, nothing sent',
-          );
-          return { status: 'skipped' as const, reason };
-        }
+      const refused = await calendarLineRefused(ports, line);
+      if (refused) {
+        console.info(
+          { outcome: `group_plan_calendar_${refused}`, kind: line.kind },
+          'group plan calendar: this parent may not hear it, nothing sent',
+        );
+        return { status: 'skipped' as const, reason: refused };
       }
       const templateKey = calendarTemplate(line.kind);
       const result = await sendHouseholdPrivateLine(ports.database, {
@@ -148,21 +152,54 @@ function privateCalendarSend(
         userId: line.userId,
         body: line.text,
         templateKey,
-        dedupeKey: line.sendKey
-          ? `${templateKey}:${line.sendKey}`
-          : `${templateKey}:${line.planId}:${line.familyId}:${ports.now.toISOString()}`,
+        dedupeKey: `${templateKey}:${line.consentId}`,
+        final: line.kind === 'calendar_written' || line.kind === 'calendar_removed',
         now: ports.now,
         ...(ports.oneToOne ? { send: ports.oneToOne } : {}),
       });
-      if (result.status === 'sent') {
-        return { status: 'sent' as const, providerMessageId: result.providerMessageId };
-      }
-      return {
-        status: 'skipped' as const,
-        reason: result.status === 'no_parent' ? ('no_parent' as const) : ('not_sent' as const),
-      };
+      return result.status === 'sent'
+        ? result
+        : { status: 'skipped' as const, reason: result.status };
     },
   };
+}
+
+type CalendarSendPorts = Pick<
+  GroupPlanRsvpInboundPorts,
+  'database' | 'now' | 'oneToOne' | 'findDirectChat'
+>;
+
+async function calendarLineRefused(
+  ports: CalendarSendPorts,
+  line: CalendarPrivateLine,
+): Promise<CalendarUnsentReason | null> {
+  if (!line.userId) return 'no_parent';
+  if (
+    (line.kind === 'calendar_ask' || line.kind === 'calendar_moved') &&
+    !(await calendarStillOwed(ports.database, line.consentId))
+  ) {
+    return 'withdrawn';
+  }
+  const [plan] = await ports.database
+    .select({ chatId: schema.linqGroupPlans.chatId })
+    .from(schema.linqGroupPlans)
+    .where(eq(schema.linqGroupPlans.id, line.planId))
+    .limit(1);
+  if (!plan) return 'withdrawn';
+  const home = await postgresGroupPlanHouseholds(ports.database).resolve({
+    chatId: plan.chatId,
+    userId: line.userId,
+  });
+  if (home.status !== 'one' || home.familyId !== line.familyId) return 'not_a_parent';
+  // Hale never texts a number first. A written-copy line answers that parent's own 1:1 OK
+  // in the same turn; every other calendar line needs a thread they started.
+  if (line.kind === 'calendar_written') return null;
+  const proof = await payerThreadProof(ports.database, line.userId, {
+    before: null,
+    findDirectChat: ports.findDirectChat ?? ((phone) => findHaleDirectChat(phone)),
+  });
+  if (proof === 'thread') return null;
+  return proof === 'unread' ? 'thread_unread' : 'no_thread';
 }
 
 /**
@@ -262,6 +299,7 @@ export async function considerGroupPlanRsvp(
       calendar: postgresGroupPlanCalendarWriter(ports.database),
       consentReader: ports.consentReader ?? sharedCalendarConsentReader(),
       privateSend: privateCalendarSend(ports),
+      pager: ports.pager ?? failurePageOpsPager(() => ports.database),
     },
   );
 }
@@ -269,7 +307,7 @@ export async function considerGroupPlanRsvp(
 function calendarPorts(
   ports: Pick<
     GroupPlanRsvpInboundPorts,
-    'database' | 'now' | 'composer' | 'consentReader' | 'oneToOne' | 'findDirectChat'
+    'database' | 'now' | 'composer' | 'consentReader' | 'oneToOne' | 'findDirectChat' | 'pager'
   >,
 ) {
   return {
@@ -278,6 +316,7 @@ function calendarPorts(
     consentReader: ports.consentReader ?? sharedCalendarConsentReader(),
     composer: ports.composer,
     privateSend: privateCalendarSend(ports),
+    pager: ports.pager ?? failurePageOpsPager(() => ports.database),
   };
 }
 
@@ -413,6 +452,7 @@ export async function considerPrivateCalendarReply(
       tapback: null,
       language: await householdLanguage(ports.database, consent.familyId),
       now: ports.now,
+      consentId: consent.id,
       ...(decided ? { decided } : {}),
     },
     { store, ...calendarPorts(ports) },
@@ -455,40 +495,75 @@ export async function considerCalendarTapback(
   return calendarOutcome(answered, tally);
 }
 
-/** The parent a calendar ask went to: the 1:1 ledger row that carried it. */
-async function askedParentOf(
-  database: Database,
-  askProviderMessageId: string | null,
-): Promise<string | null> {
-  if (!askProviderMessageId) return null;
-  const [row] = await database
-    .select({ parentUserId: schema.channelMessages.parentUserId })
-    .from(schema.channelMessages)
-    .where(
-      and(
-        eq(schema.channelMessages.providerMessageId, askProviderMessageId),
-        eq(schema.channelMessages.direction, 'out'),
-      ),
-    )
-    .limit(1);
-  return row?.parentUserId ?? null;
-}
+type OwedPorts = Pick<
+  GroupPlanRsvpInboundPorts,
+  'database' | 'now' | 'composer' | 'oneToOne' | 'findDirectChat' | 'pager'
+>;
+
+/** A debt stands a day, which covers a whole night of quiet hours. */
+const OWED_FOR_MS = 24 * 60 * 60_000;
 
 /**
- * One household's work after a lock. The poll is already closed, so a retry never redoes
- * it: a throw pages #ops for that household and never stops the next household's work.
+ * One household's owed line. A failure pages #ops and leaves the row owed, so the next run
+ * tries it again on the same Linq key. A debt that is over (a day old, the plan closed or
+ * past, or nobody left to tell) is dropped only after the page that says so has left.
  */
 async function settleOneHousehold(
-  pager: OpsPager,
-  row: CalendarConsentRow,
-  work: () => Promise<unknown>,
-) {
+  ports: OwedPorts,
+  { consent: row, plan, since }: OwedCalendar,
+  inRun: boolean,
+): Promise<void> {
+  const { database, now } = ports;
+  const pager = ports.pager ?? failurePageOpsPager(() => database);
+  const store = createPostgresGroupPlanRsvpStore(database);
+  const settle = () => settleWrittenCalendar(database, row.id, now);
+  const drop = async (failure: 'given_up' | 'no_recipient') => {
+    console.error(
+      { outcome: 'group_plan_calendar_dropped', failure, ref: row.id, planId: row.planId },
+      "group plan calendar: one household's owed line is over, not sent",
+    );
+    if (!(await pageCalendar(pager, row.id, failure))) return;
+    if (row.status === 'written') await settle();
+    else await store.releaseCalendarAsk(row.id, null, 'send_failed');
+  };
   try {
-    await work();
+    if (
+      plan.closedAt ||
+      !plan.startsAt ||
+      plan.startsAt <= now ||
+      now.getTime() - since.getTime() >= OWED_FOR_MS
+    ) {
+      return await drop('given_up');
+    }
+    const line = await (row.status === 'written' ? moveOwed : askOwed)(
+      {
+        plan,
+        row,
+        userId: await calendarRecipient(database, row),
+        language: await householdLanguage(database, row.familyId),
+        now,
+        holdLine:
+          inRun &&
+          (proactiveSendsPaused() ||
+            followupBlockedByQuietHours(
+              now,
+              (await store.householdTimeZone(row.familyId)) ?? DEFAULT_TIMEZONE,
+            )),
+      },
+      { store, ...calendarPorts(ports) },
+      settle,
+    );
+    if (line.status === 'no_recipient') return await drop('no_recipient');
+    if (line.status !== 'owed') return;
+    console.error(
+      { outcome: 'group_plan_calendar_owed', failure: line.failure, ref: row.id },
+      'group plan calendar: line not sent, still owed',
+    );
+    await pageCalendar(pager, row.id, line.failure);
   } catch (err) {
     console.error(
       {
-        outcome: 'group_plan_calendar_after_lock_failed',
+        outcome: 'group_plan_calendar_owed_failed',
         ref: row.id,
         planId: row.planId,
         familyId: row.familyId,
@@ -496,66 +571,27 @@ async function settleOneHousehold(
       },
       "group plan calendar: one household's work after the lock failed",
     );
-    await pager.page({
-      site: 'group_plan_calendar_move',
-      facts: { failure: 'follow_up_failed' },
-      ref: row.id,
-    });
+    await pageCalendar(pager, row.id, 'follow_up_failed');
+  }
+}
+
+/** Right after a lock ({@link lockPlanStart} wrote what is owed): every household's line. */
+export async function settleCalendarsAfterLock(ports: OwedPorts, planId: string): Promise<void> {
+  for (const owed of await listOwedCalendars(ports.database, { planId })) {
+    await settleOneHousehold(ports, owed, false);
   }
 }
 
 /**
- * After a group locked a new start ({@link lockPlanStart} already withdrew every open
- * ask): each household whose ask was withdrawn is asked once more about the new start,
- * and each household whose copy was written gets it moved and hears so in their 1:1.
+ * The hourly run: every line a turn left owed, because it failed or its process ended. A
+ * row a turn may still be working on is left to it.
  */
-export async function settleCalendarsAfterLock(
-  ports: Pick<
-    GroupPlanRsvpInboundPorts,
-    'database' | 'now' | 'composer' | 'oneToOne' | 'findDirectChat'
-  > & { pager?: OpsPager },
-  locked: LockedPlanStart,
-): Promise<void> {
-  const store = createPostgresGroupPlanRsvpStore(ports.database);
-  const turnPorts = { store, ...calendarPorts(ports) };
-  const pager = ports.pager ?? failurePageOpsPager(() => ports.database);
-  for (const row of locked.withdrawn) {
-    await settleOneHousehold(pager, row, async () => {
-      const userId = await askedParentOf(ports.database, row.askProviderMessageId);
-      if (!userId) {
-        console.warn(
-          { outcome: 'group_plan_calendar_reask_no_parent' },
-          'group plan calendar: no parent on record for the withdrawn ask',
-        );
-        return;
-      }
-      await reaskAfterLockedStart(
-        {
-          plan: locked.plan,
-          row,
-          userId,
-          language: await householdLanguage(ports.database, row.familyId),
-          now: ports.now,
-        },
-        turnPorts,
-      );
-    });
-  }
-  for (const row of locked.written) {
-    await settleOneHousehold(pager, row, async () =>
-      moveWrittenCopy(
-        {
-          plan: locked.plan,
-          previousStartsAt: locked.previousStartsAt,
-          row,
-          userId: await askedParentOf(ports.database, row.askProviderMessageId),
-          language: await householdLanguage(ports.database, row.familyId),
-          now: ports.now,
-        },
-        { ...turnPorts, pager },
-      ),
-    );
-  }
+export async function retryOwedCalendars(ports: OwedPorts): Promise<{ owed: number }> {
+  if (!linqGroupPlanRsvpCalendarEnabled()) return { owed: 0 };
+  const since = new Date(ports.now.getTime() - COMPOSE_HOLD_FIRST_GAP_MS);
+  const owed = await listOwedCalendars(ports.database, { since });
+  for (const household of owed) await settleOneHousehold(ports, household, true);
+  return { owed: owed.length };
 }
 
 /**

@@ -1,7 +1,21 @@
 import { type Database, schema } from '@hale/db';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  ne,
+  notInArray,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { noteTaskCompleted } from '~/lib/analytics/product-hooks';
 import { knownHouseholdTimezone } from '~/lib/channel/household-timezone';
+import { householdOccasionId, lockHouseholdOffers } from '~/lib/integrations/email-alert-offer';
 import { readGroupMembership } from '../group-membership';
 import { createFamilyEventsCopyStore } from '../group-plan-invites';
 import { postgresGroupPlanHouseholds } from './calendar';
@@ -72,6 +86,7 @@ export interface CalendarConsentRow {
   householdLabel: string | null;
   status: CalendarConsentStatus;
   familyEventId: string | null;
+  /** The ask this parent was sent. Null on an `asked` row: Linq has not taken one yet. */
   askProviderMessageId: string | null;
 }
 
@@ -111,17 +126,15 @@ export interface GroupPlanRsvpStore extends GroupPollStore {
     now: Date,
   ): Promise<{ plan: GroupPlanRecord; timeZone: string; waitingNames: string[] }[]>;
   loadCalendarConsent(planId: string, familyId: string): Promise<CalendarConsentRow | null>;
-  /** Inserts `asked`. False when this household already has a row for the plan. */
-  claimCalendarAsk(input: ClaimCalendarAskInput): Promise<boolean>;
-  /** Drops an unanswered ask. Audits only when a row went, with the reason that happened. */
+  /** Inserts `asked`. Null when this household already has a row for the plan. */
+  claimCalendarAsk(input: ClaimCalendarAskInput): Promise<CalendarConsentRow | null>;
+  /** Drops this unanswered ask. Audits only when it went, with the reason that happened. */
   releaseCalendarAsk(
-    planId: string,
-    familyId: string,
+    consentId: string,
     actorUserId: string | null,
     reason: CalendarWithdrawReason,
   ): Promise<boolean>;
   listYesRsvps(planId: string): Promise<{ memberKey: string; userId: string | null }[]>;
-  setCalendarAskMessage(planId: string, familyId: string, providerMessageId: string): Promise<void>;
   findCalendarAskByMessage(
     providerMessageId: string,
   ): Promise<{ plan: GroupPlanRecord; consent: CalendarConsentRow } | null>;
@@ -152,23 +165,20 @@ export interface GroupPlanRsvpStore extends GroupPollStore {
     familyEventId: string;
     actorUserId: string | null;
   }): Promise<void>;
+  /**
+   * Linq took this ask: its message id and the audit row naming who was asked, in one
+   * transaction. Nothing is written for an ask a lock or an answer has since replaced.
+   */
   noteCalendarAsked(input: {
-    planId: string;
-    familyId: string;
+    consentId: string;
+    providerMessageId: string;
     actorUserId: string | null;
   }): Promise<void>;
   /**
-   * Moves the household's accepted copy to the plan's new start and audits the move in
-   * one transaction, so a moved copy always has its audit row.
+   * Moves the copy Hale placed for this household to the plan's start, with its audit row,
+   * in one transaction. A copy the parent took off their calendar is not put back.
    */
-  commitCalendarMove(input: {
-    planId: string;
-    chatId: string;
-    familyId: string;
-    title: string;
-    startsAt: Date;
-    location: string | null;
-  }): Promise<CalendarMove>;
+  commitCalendarMove(consentId: string): Promise<CalendarMove>;
   markCalendarDeclined(input: {
     planId: string;
     familyId: string;
@@ -190,8 +200,13 @@ export interface GroupPlanRsvpStore extends GroupPollStore {
 }
 
 export type CalendarMove =
-  | { status: 'moved'; familyEventId: string }
+  | { status: 'moved'; familyEventId: string; previousStartsAt: Date }
+  /** A try before this one moved it. */
   | { status: 'unchanged'; familyEventId: string }
+  /** The parent took the copy off their calendar. */
+  | { status: 'gone' }
+  /** Another lock, or the household's no, took this row. */
+  | { status: 'withdrawn' }
   | { status: 'failed' };
 
 export type CalendarCommit =
@@ -591,21 +606,11 @@ export function createPostgresGroupPlanRsvpStore(database: Database): GroupPlanR
         )
         .limit(1);
       if (!row || row.familyId !== familyId) return null;
-      return {
-        id: row.id,
-        planId: row.planId,
-        familyId: row.familyId,
-        memberKey: row.memberKey,
-        displayName: row.displayName,
-        householdLabel: row.householdLabel,
-        status: row.status as CalendarConsentStatus,
-        familyEventId: row.familyEventId,
-        askProviderMessageId: row.askProviderMessageId,
-      };
+      return consentFromRow(row);
     },
 
     async claimCalendarAsk(input) {
-      const inserted = await database
+      const [inserted] = await database
         .insert(schema.linqGroupPlanCalendarConsents)
         .values({
           planId: input.planId,
@@ -624,31 +629,32 @@ export function createPostgresGroupPlanRsvpStore(database: Database): GroupPlanR
             schema.linqGroupPlanCalendarConsents.familyId,
           ],
         })
-        .returning({ id: schema.linqGroupPlanCalendarConsents.id });
-      return inserted.length > 0;
+        .returning();
+      return inserted ? consentFromRow(inserted) : null;
     },
 
-    async releaseCalendarAsk(planId, familyId, actorUserId, reason) {
-      const deleted = await database
-        .delete(schema.linqGroupPlanCalendarConsents)
-        .where(
-          and(
-            eq(schema.linqGroupPlanCalendarConsents.planId, planId),
-            eq(schema.linqGroupPlanCalendarConsents.familyId, familyId),
-            eq(schema.linqGroupPlanCalendarConsents.status, 'asked'),
-          ),
-        )
-        .returning({ id: schema.linqGroupPlanCalendarConsents.id });
-      if (deleted.length === 0) return false;
-      await database.insert(schema.auditLog).values({
-        familyId,
-        actor: actorUserId ?? 'system',
-        actionTaken: 'linq_group_plan_calendar_withdrawn',
-        targetTable: 'linq_group_plan_calendar_consents',
-        targetId: planId,
-        after: { familyId, reason },
+    async releaseCalendarAsk(consentId, actorUserId, reason) {
+      return database.transaction(async (tx) => {
+        const [deleted] = await tx
+          .delete(schema.linqGroupPlanCalendarConsents)
+          .where(
+            and(
+              eq(schema.linqGroupPlanCalendarConsents.id, consentId),
+              eq(schema.linqGroupPlanCalendarConsents.status, 'asked'),
+            ),
+          )
+          .returning();
+        if (!deleted) return false;
+        await tx.insert(schema.auditLog).values({
+          familyId: deleted.familyId,
+          actor: actorUserId ?? 'system',
+          actionTaken: 'linq_group_plan_calendar_withdrawn',
+          targetTable: 'linq_group_plan_calendar_consents',
+          targetId: deleted.planId,
+          after: { familyId: deleted.familyId, reason },
+        });
+        return true;
       });
-      return true;
     },
 
     async listYesRsvps(planId) {
@@ -663,18 +669,6 @@ export function createPostgresGroupPlanRsvpStore(database: Database): GroupPlanR
       return rows
         .filter((row) => row.response === 'yes')
         .map((row) => ({ memberKey: row.memberKey, userId: row.userId }));
-    },
-
-    async setCalendarAskMessage(planId, familyId, providerMessageId) {
-      await database
-        .update(schema.linqGroupPlanCalendarConsents)
-        .set({ askProviderMessageId: providerMessageId, updatedAt: new Date() })
-        .where(
-          and(
-            eq(schema.linqGroupPlanCalendarConsents.planId, planId),
-            eq(schema.linqGroupPlanCalendarConsents.familyId, familyId),
-          ),
-        );
     },
 
     async findCalendarAskByMessage(providerMessageId) {
@@ -833,41 +827,68 @@ export function createPostgresGroupPlanRsvpStore(database: Database): GroupPlanR
     },
 
     async noteCalendarAsked(input) {
-      await database.insert(schema.auditLog).values({
-        familyId: input.familyId,
-        actor: input.actorUserId ?? 'system',
-        actionTaken: 'linq_group_plan_calendar_asked',
-        targetTable: 'linq_group_plan_calendar_consents',
-        targetId: input.planId,
-        after: { familyId: input.familyId },
+      const c = schema.linqGroupPlanCalendarConsents;
+      await database.transaction(async (tx) => {
+        const [row] = await tx
+          .update(c)
+          .set({ askProviderMessageId: input.providerMessageId, updatedAt: new Date() })
+          .where(and(eq(c.id, input.consentId), eq(c.status, 'asked')))
+          .returning();
+        if (!row) return;
+        await tx.insert(schema.auditLog).values({
+          familyId: row.familyId,
+          actor: input.actorUserId ?? 'system',
+          actionTaken: 'linq_group_plan_calendar_asked',
+          targetTable: 'linq_group_plan_calendar_consents',
+          targetId: row.planId,
+          after: { familyId: row.familyId },
+        });
       });
     },
 
-    async commitCalendarMove(input) {
+    async commitCalendarMove(consentId) {
+      const c = schema.linqGroupPlanCalendarConsents;
       try {
-        return await database.transaction(async (tx) => {
-          const copy = await createFamilyEventsCopyStore(tx as unknown as Database).upsertCopy(
-            {
-              groupPlanId: input.planId,
-              chatId: input.chatId,
-              title: input.title,
-              startsAt: input.startsAt,
-              endsAt: null,
-              location: input.location,
-              cancelled: false,
-            },
-            input.familyId,
-          );
-          if (copy.status === 'unchanged') return copy;
+        return await database.transaction(async (transaction) => {
+          const tx = transaction as unknown as Database;
+          const [row] = await tx
+            .select()
+            .from(c)
+            .where(and(eq(c.id, consentId), eq(c.status, 'written')))
+            .for('update');
+          const [plan] = await tx
+            .select()
+            .from(schema.linqGroupPlans)
+            .where(eq(schema.linqGroupPlans.id, row?.planId ?? consentId))
+            .limit(1);
+          if (!row || !plan?.startsAt) return { status: 'withdrawn' as const };
+          const copies = createFamilyEventsCopyStore(tx);
+          const copy = await copies.liveCopy(plan.id, row.familyId);
+          if (!copy) return { status: 'gone' as const };
+          if (copy.startsAt.getTime() === plan.startsAt.getTime()) {
+            return { status: 'unchanged' as const, familyEventId: copy.id };
+          }
+          const heldId = await heldOccasionId(tx, {
+            familyId: row.familyId,
+            title: plan.title,
+            startsAt: plan.startsAt,
+          });
+          if (heldId === null || heldId === copy.id) {
+            await copies.moveCopy(copy.id, plan.startsAt);
+          } else {
+            await copies.cancelCopy(plan.id, row.familyId);
+            await tx.update(c).set({ familyEventId: heldId }).where(eq(c.id, row.id));
+          }
+          const familyEventId = heldId ?? copy.id;
           await tx.insert(schema.auditLog).values({
-            familyId: input.familyId,
+            familyId: row.familyId,
             actor: 'system',
             actionTaken: 'linq_group_plan_calendar_moved',
             targetTable: 'family_events',
-            targetId: copy.familyEventId,
-            after: { familyId: input.familyId, startsAt: input.startsAt.toISOString() },
+            targetId: familyEventId,
+            after: { familyId: row.familyId, startsAt: plan.startsAt.toISOString() },
           });
-          return { status: 'moved' as const, familyEventId: copy.familyEventId };
+          return { status: 'moved' as const, familyEventId, previousStartsAt: copy.startsAt };
         });
       } catch (err) {
         console.error(
@@ -902,7 +923,8 @@ export function createPostgresGroupPlanRsvpStore(database: Database): GroupPlanR
     async commitCalendarWrite(input) {
       const c = schema.linqGroupPlanCalendarConsents;
       try {
-        return await database.transaction(async (tx) => {
+        return await database.transaction(async (transaction) => {
+          const tx = transaction as unknown as Database;
           const [plan] = await tx
             .select()
             .from(schema.linqGroupPlans)
@@ -919,28 +941,37 @@ export function createPostgresGroupPlanRsvpStore(database: Database): GroupPlanR
             )
             .returning({ id: c.id });
           if (!claimed) return { status: 'withdrawn' as const };
-          const copy = await createFamilyEventsCopyStore(tx as unknown as Database).upsertCopy(
-            {
-              groupPlanId: plan.id,
-              chatId: input.chatId,
-              title: plan.title,
-              startsAt: plan.startsAt,
-              endsAt: null,
-              location: plan.location,
-              cancelled: false,
-            },
-            input.familyId,
-          );
-          await tx.update(c).set({ familyEventId: copy.familyEventId }).where(eq(c.id, claimed.id));
+          const heldId = await heldOccasionId(tx, {
+            familyId: input.familyId,
+            title: plan.title,
+            startsAt: plan.startsAt,
+          });
+          const familyEventId =
+            heldId ??
+            (
+              await createFamilyEventsCopyStore(tx).upsertCopy(
+                {
+                  groupPlanId: plan.id,
+                  chatId: input.chatId,
+                  title: plan.title,
+                  startsAt: plan.startsAt,
+                  endsAt: null,
+                  location: plan.location,
+                  cancelled: false,
+                },
+                input.familyId,
+              )
+            ).familyEventId;
+          await tx.update(c).set({ familyEventId }).where(eq(c.id, claimed.id));
           await tx.insert(schema.auditLog).values({
             familyId: input.familyId,
             actor: input.actorUserId ?? 'system',
             actionTaken: 'linq_group_plan_calendar_written',
             targetTable: 'family_events',
-            targetId: copy.familyEventId,
+            targetId: familyEventId,
             after: { familyId: input.familyId },
           });
-          return { status: 'written' as const, familyEventId: copy.familyEventId };
+          return { status: 'written' as const, familyEventId };
         });
       } catch (err) {
         console.error(
@@ -969,26 +1000,36 @@ function consentFromRow(
   };
 }
 
-export interface LockedPlanStart {
-  plan: GroupPlanRecord;
-  previousStartsAt: Date | null;
-  /** Every open ask for the plan, withdrawn by this lock. */
-  withdrawn: CalendarConsentRow[];
-  /** Households whose copy was already written, so it moves to the new start. */
-  written: CalendarConsentRow[];
+/**
+ * The row already on the household's week that is this occasion, or null (VIL-836). One at a
+ * time per household, under the lock every other yes to a calendar offer takes.
+ */
+async function heldOccasionId(
+  tx: Database,
+  occasion: { familyId: string; title: string; startsAt: Date },
+): Promise<string | null> {
+  await lockHouseholdOffers(tx, occasion.familyId);
+  return householdOccasionId(tx, occasion);
 }
 
 /**
  * A group locked a new start. In one transaction: close the time poll (so a retry of
- * the same webhook finds nothing to lock), move the plan, and withdraw every open ask
- * for it, found through the plan's consent rows rather than its RSVP rows. Null when the
- * poll was already closed: another delivery of this lock did the work.
+ * the same webhook finds nothing to lock), move the plan, and give every consent row of
+ * the plan a new id, which is the one Linq key its next line goes out under and is what
+ * an OK still being read no longer matches. An open ask becomes an ask Linq has not taken;
+ * so does a yes whose occasion the household already had on its week, since Hale has no
+ * copy of its own to move. A written copy has its `decidedAt` cleared: the move and the
+ * line about it are owed until {@link settleWrittenCalendar}. The rows are found through
+ * the plan, never its RSVP rows. False when the poll was already closed: another delivery
+ * of this lock did the work.
  */
 export async function lockPlanStart(
   database: Database,
   input: { planId: string; pollId: string; startsAt: Date; now: Date },
-): Promise<LockedPlanStart | null> {
+): Promise<boolean> {
   const c = schema.linqGroupPlanCalendarConsents;
+  const fe = schema.familyEvents;
+  const round = { id: sql`gen_random_uuid()`, createdAt: input.now, updatedAt: input.now };
   return database.transaction(async (tx) => {
     const [closed] = await tx
       .update(schema.linqGroupExperience)
@@ -1000,25 +1041,50 @@ export async function lockPlanStart(
         ),
       )
       .returning({ id: schema.linqGroupExperience.id });
-    if (!closed) return null;
-    const [before] = await tx
-      .select({ startsAt: schema.linqGroupPlans.startsAt })
-      .from(schema.linqGroupPlans)
-      .where(eq(schema.linqGroupPlans.id, input.planId))
-      .limit(1);
-    const [plan] = await tx
+    if (!closed) return false;
+    const moved = await tx
       .update(schema.linqGroupPlans)
       .set({ startsAt: input.startsAt })
-      .where(eq(schema.linqGroupPlans.id, input.planId))
-      .returning();
-    if (!plan) return null;
-    const withdrawn = await tx
-      .delete(c)
-      .where(and(eq(c.planId, input.planId), eq(c.status, 'asked')))
-      .returning();
-    if (withdrawn.length > 0) {
+      .where(
+        and(
+          eq(schema.linqGroupPlans.id, input.planId),
+          or(
+            isNull(schema.linqGroupPlans.startsAt),
+            ne(schema.linqGroupPlans.startsAt, input.startsAt),
+          ),
+        ),
+      )
+      .returning({ id: schema.linqGroupPlans.id });
+    if (moved.length === 0) return true;
+    const halesCopies = tx
+      .select({ id: fe.id })
+      .from(fe)
+      .where(and(eq(fe.familyId, c.familyId), isNotNull(fe.groupPlanCopyKey)));
+    const asked = await tx
+      .update(c)
+      .set({
+        ...round,
+        status: 'asked',
+        askProviderMessageId: null,
+        familyEventId: null,
+        decidedAt: null,
+      })
+      .where(
+        and(
+          eq(c.planId, input.planId),
+          or(
+            eq(c.status, 'asked'),
+            and(
+              eq(c.status, 'written'),
+              or(isNull(c.familyEventId), notInArray(c.familyEventId, halesCopies)),
+            ),
+          ),
+        ),
+      )
+      .returning({ familyId: c.familyId });
+    if (asked.length > 0) {
       await tx.insert(schema.auditLog).values(
-        withdrawn.map((row) => ({
+        asked.map((row) => ({
           familyId: row.familyId,
           actor: 'system',
           actionTaken: 'linq_group_plan_calendar_withdrawn',
@@ -1028,26 +1094,124 @@ export async function lockPlanStart(
         })),
       );
     }
-    const written = await tx
-      .select()
-      .from(c)
+    await tx
+      .update(c)
+      .set({ ...round, decidedAt: null })
       .where(and(eq(c.planId, input.planId), eq(c.status, 'written')));
-    return {
-      plan: {
-        id: plan.id,
-        chatId: plan.chatId,
-        familyId: plan.familyId,
-        title: plan.title,
-        startsAt: plan.startsAt,
-        location: plan.location,
-        rsvpDeadlineAt: plan.rsvpDeadlineAt,
-        expectedCount: plan.expectedCount,
-      },
-      previousStartsAt: before?.startsAt ?? null,
-      withdrawn: withdrawn.map(consentFromRow),
-      written: written.map(consentFromRow),
-    };
+    return true;
   });
+}
+
+export interface OwedCalendar {
+  consent: CalendarConsentRow;
+  /** When the debt began: the first ask's claim, or the lock. */
+  since: Date;
+  plan: GroupPlanRecord & { closedAt: Date | null };
+}
+
+const owedCalendar = () =>
+  or(
+    and(
+      eq(schema.linqGroupPlanCalendarConsents.status, 'asked'),
+      isNull(schema.linqGroupPlanCalendarConsents.askProviderMessageId),
+    ),
+    and(
+      eq(schema.linqGroupPlanCalendarConsents.status, 'written'),
+      isNull(schema.linqGroupPlanCalendarConsents.decidedAt),
+    ),
+  );
+
+/** Every household a 1:1 line is owed to: an ask Linq has not taken, or a move to tell. */
+export async function listOwedCalendars(
+  database: Database,
+  scope: { planId: string } | { since: Date },
+): Promise<OwedCalendar[]> {
+  const c = schema.linqGroupPlanCalendarConsents;
+  const rows = await database
+    .select({ consent: c, plan: schema.linqGroupPlans })
+    .from(c)
+    .innerJoin(schema.linqGroupPlans, eq(schema.linqGroupPlans.id, c.planId))
+    .where(
+      and(
+        owedCalendar(),
+        'planId' in scope ? eq(c.planId, scope.planId) : lte(c.createdAt, scope.since),
+      ),
+    )
+    .orderBy(asc(c.createdAt));
+  return rows.map(({ consent, plan }) => ({
+    consent: consentFromRow(consent),
+    since: consent.createdAt,
+    plan: {
+      id: plan.id,
+      chatId: plan.chatId,
+      familyId: plan.familyId,
+      title: plan.title,
+      startsAt: plan.startsAt,
+      location: plan.location,
+      rsvpDeadlineAt: plan.rsvpDeadlineAt,
+      expectedCount: plan.expectedCount,
+      closedAt: plan.closedAt,
+    },
+  }));
+}
+
+export async function calendarStillOwed(database: Database, consentId: string): Promise<boolean> {
+  const [row] = await database
+    .select({ id: schema.linqGroupPlanCalendarConsents.id })
+    .from(schema.linqGroupPlanCalendarConsents)
+    .where(and(eq(schema.linqGroupPlanCalendarConsents.id, consentId), owedCalendar()))
+    .limit(1);
+  return row !== undefined;
+}
+
+/** The written copy's lock is over: the parent was told, or nobody is left to tell. */
+export async function settleWrittenCalendar(
+  database: Database,
+  consentId: string,
+  now: Date,
+): Promise<void> {
+  const c = schema.linqGroupPlanCalendarConsents;
+  await database
+    .update(c)
+    .set({ decidedAt: now, updatedAt: now })
+    .where(and(eq(c.id, consentId), eq(c.status, 'written')));
+}
+
+/**
+ * Who this household's line is for: the parent the last ask reached, or, when none has,
+ * the parent whose own number gave the yes. Whether they may still hear it is read when
+ * the line leaves.
+ */
+export async function calendarRecipient(
+  database: Database,
+  row: CalendarConsentRow,
+): Promise<string | null> {
+  const [asked] = await database
+    .select({ actor: schema.auditLog.actor })
+    .from(schema.auditLog)
+    .where(
+      and(
+        eq(schema.auditLog.familyId, row.familyId),
+        eq(schema.auditLog.actionTaken, 'linq_group_plan_calendar_asked'),
+        eq(schema.auditLog.targetId, row.planId),
+        ne(schema.auditLog.actor, 'system'),
+      ),
+    )
+    .orderBy(desc(schema.auditLog.occurredAt))
+    .limit(1);
+  if (asked) return asked.actor;
+  const [channel] = await database
+    .select({ userId: schema.parentChannels.userId })
+    .from(schema.parentChannels)
+    .where(
+      and(
+        eq(schema.parentChannels.phoneE164Hash, row.memberKey),
+        eq(schema.parentChannels.familyId, row.familyId),
+        isNull(schema.parentChannels.revokedAt),
+      ),
+    )
+    .limit(1);
+  return channel?.userId ?? null;
 }
 
 export { memberKeyFromHandle, memberKeyFromName };
