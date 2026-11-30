@@ -1,0 +1,42 @@
+name: Playwright Chromium
+description: |
+  Restore the Chromium Playwright actually runs, install it on a miss, and
+  save the cache from the one caller that sets save. The key is the runner
+  OS plus the @playwright/test version resolved in pnpm-lock.yaml.
+
+inputs:
+  save:
+    description: Save after a miss. Set true on one job only, so parallel shards do not race.
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Resolve Playwright version
+      id: playwright-version
+      shell: bash
+      env:
+        PLAYWRIGHT_CACHE_OS: ${{ runner.os }}
+      run: node "${{ github.action_path }}/resolve-version.mjs" pnpm-lock.yaml >> "$GITHUB_OUTPUT"
+
+    - name: Restore Playwright browsers
+      id: playwright-cache
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: ${{ steps.playwright-version.outputs.key }}
+
+    - name: Install Playwright Chromium
+      shell: bash
+      env:
+        CACHE_HIT: ${{ steps.playwright-cache.outputs.cache-hit }}
+        CACHE_KEY: ${{ steps.playwright-version.outputs.key }}
+      run: bash "${{ github.action_path }}/install.sh"
+
+    - name: Save Playwright browsers
+      if: ${{ inputs.save == 'true' && steps.playwright-cache.outputs.cache-hit != 'true' }}
+      uses: actions/cache/save@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: ${{ steps.playwright-version.outputs.key }}
