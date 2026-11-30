@@ -44,6 +44,10 @@ import { shareCardImage, shareQueryForRequest } from '~/lib/site/share-cards';
  * 2026-11-21: "Changes to Hale" no longer calls Hale early. Wording only: what
  * Hale may change and what it promises are the same.
  *
+ * 2026-11-30: The signup lines no longer name a start date. What stays is
+ * "With your ok, it may sign them up." "It does not do that before then" came
+ * out with that date, because "then" pointed only at it.
+ *
  * app.villagehale.com/terms is now a permanent 308 here (VIL-256) — kept forever,
  * because the mobile app, sent emails and stored consent records all name the old
  * URL and none of those can be rewritten. This is the only copy now; it stays
@@ -121,7 +125,7 @@ export default async function TermsPage({
       locale={locale}
       source={await pageSource(searchParams)}
       title="Terms of Service"
-      lastUpdatedIso="2026-11-21"
+      lastUpdatedIso="2026-11-30"
       intro={
         <p>
           These terms are an agreement between you and Village Hale Technologies Inc.
@@ -146,7 +150,7 @@ export default async function TermsPage({
         </p>
         <p>
           Hale knows your family, finds what fits, runs a group chat you add it to, and reads Gmail
-          and calendar when you connect them. Starting Dec 1, with your ok, it may sign them up.
+          and calendar when you connect them. With your ok, it may sign them up.
           Today Hale does not book, register or pay for anything on your behalf. It will only sign
           them up after you confirm that action, and under any extra terms we show you at the time.
           Hale is a tool to support
@@ -246,8 +250,8 @@ export default async function TermsPage({
       <LegalSectionBlock id="approval-model" title="How Hale works: you decide">
         <p>
           Hale writes and sends you messages and suggestions. It does not pay, and it does not send
-          email in your name. Starting Dec 1, with your ok, it may sign them up. It does not do that
-          before then. Spending limits apply to any action that costs money.
+          email in your name. With your ok, it may sign them up. Spending limits apply to any
+          action that costs money.
         </p>
       </LegalSectionBlock>
 

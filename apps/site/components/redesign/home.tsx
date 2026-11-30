@@ -136,7 +136,7 @@ export function RedesignHome({
         </li>
         <li>
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 2.75a4.75 4.75 0 0 0-4.75 4.75v3L3.75 13h12.5l-1.5-2.5v-3A4.75 4.75 0 0 0 10 2.75Z" /><path d="M8.25 16a1.85 1.85 0 0 0 3.5 0" /></svg>
-          <b>{t("Gets a spot")}</b><small>{t("By Dec 1, ok")}</small>
+          <b>{t("Gets a spot")}</b><small>{t("ok")}</small>
         </li>
         <li>
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 3c4.4 0 7.5 2.7 7.5 6s-3.1 6-7.5 6c-.8 0-1.6-.1-2.3-.3L3.5 16.5l1.1-3.1C3.3 12.3 2.5 10.7 2.5 9 2.5 5.7 5.6 3 10 3Z" /><path d="M7.5 10.25c.6.75 1.5 1.15 2.5 1.15s1.9-.4 2.5-1.15" /></svg>
@@ -310,14 +310,13 @@ export function RedesignHome({
     </div></div>
    </div>
    <div className="hs-beat hs-glass">
-    <p className="hs-when">{t("On Dec 1")}</p>
     <h3 className="hs-h3">{t("Signs them up with your ok")}</h3>
-    <p className="hs-p">{t("Starting Dec 1, with your ok, Hale signs them up when you say yes, and you still pay. Near you.")}</p>
+    <p className="hs-p">{t("With your ok, Hale signs them up when you say yes, and you still pay. Near you.")}</p>
     <div className="hs-art"><div className="im-screen" data-motion-scene="chat">
      <HaleHead />
      <div className="im-thread">
       <OneStamp today={t("Today")} time={t("9:41 AM")} />
-      <div className="im-run" data-motion-step="0.6"><TypingBubble /><div className="im-b in tail">{t("I can sign them up")} {t("for Swimmer 3, Saturdays 9:30. On Dec 1,")} <span className="im-link">{t("with your ok")}</span>.</div></div>
+      <div className="im-run" data-motion-step="0.6"><TypingBubble /><div className="im-b in tail">{t("I can sign them up")} {t("for Swimmer 3, Saturdays 9:30,")} <span className="im-link">{t("with your ok")}</span>.</div></div>
      </div>
     </div></div>
    </div>
@@ -414,7 +413,7 @@ export function RedesignHome({
     <p className="hs-tier-meta">{t(orAnnualLabel(currency))}</p>
     </>)}
     <p className="hs-tier-body">{t("More done for you, all year.")}</p>
-    <ul className="hs-checks"><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Knows your family")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Keeps them, season to season")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Signs them up Dec 1.")}</span></li></ul>
+    <ul className="hs-checks"><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Knows your family")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Keeps them, season to season")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Signs them up.")}</span></li></ul>
     <div className="hs-tier-cta">{blackFriday?.plus ? <FoundingCheckoutLink className="hs-btn-primary" placement="home_pricing" phase="black_friday" currency={blackFriday.currency} plan="plus" query={blackFriday.checkoutQuery}>{blackFridayPlanButton(locale, 'plus', blackFriday.plus.saleLabel)}</FoundingCheckoutLink> : list || yearlyOnly ? <TextDoor className="hs-btn-primary" placement="home_pricing" locale={locale} smsNumber={smsNumber} prefill={prefill} mode={mode} source={source}>{t("Text Hale")}</TextDoor> : <button type="button" className="hs-btn-soon" disabled>{t("Coming soon")}</button>}</div>
    </li>
    <li className="hs-tier t-max">

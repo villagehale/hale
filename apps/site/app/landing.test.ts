@@ -90,7 +90,7 @@ describe('landing — the redesign hero', () => {
   });
 
   it('says Hale signs up on a yes and you pay yourself, and drops place names outside the design', () => {
-    expect(text).toContain('Starting Dec 1, with your ok.');
+    expect(text).toContain('With your ok.');
     expect(text).toContain('You say yes, and you pay.');
     for (const banned of ['GTA', 'Georgetown', 'Stouffville', 'Your data stays in Canada']) {
       expect(text).not.toContain(banned);

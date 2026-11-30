@@ -576,6 +576,14 @@
 .rd .hs-when::before { content: ""; flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--page); border: 2px solid var(--navy); box-sizing: border-box; }
 .rd .hs-beat .hs-h3 { margin-top: var(--s4); }
 .rd .hs-beat .hs-p { margin-top: var(--s2); }
+/* A beat with no date label still sits on the shared label row, so its heading
+   lines up with the other three. The row stays empty: no dot, no copy.
+   At 640px and under the beats are a column, so this does not apply. */
+@media (min-width: 641px) {
+  .rd .hs-beat:not(:has(.hs-when)) > .hs-h3 { grid-row: 2; }
+  .rd .hs-beat:not(:has(.hs-when)) > .hs-p { grid-row: 3; }
+  .rd .hs-beat:not(:has(.hs-when)) > .hs-art { grid-row: 4; }
+}
 .rd .hs-art { margin-top: var(--s5); align-self: start; }
 .rd .hs-art-pad { padding: var(--s4); }
 .rd .hs-rem-top { display: flex; align-items: center; justify-content: space-between; }
