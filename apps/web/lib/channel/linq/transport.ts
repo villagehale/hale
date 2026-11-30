@@ -16,6 +16,7 @@ import {
   linqVoiceMemosEnabled,
   parentSendReceiptEnabled,
 } from './config';
+import { noteGroupReplySent } from './group-reply-tally';
 
 /**
  * VIL-335 — the outbound Linq leg. Raw `fetch`, no SDK. Every partner call
@@ -515,6 +516,7 @@ export async function sendLinqParts(input: {
   }
   const providerMessageId = readLinqMessageId(result.payload);
   if (!providerMessageId) throw new LinqSendError('missing_message_id', result.status, false);
+  noteGroupReplySent(input.chatId, providerMessageId);
   return { providerMessageId };
 }
 
@@ -556,6 +558,7 @@ export async function sendLinqExperience(input: {
   }
   const providerMessageId = readLinqMessageId(result.payload);
   if (!providerMessageId) throw new LinqSendError('missing_message_id', result.status, false);
+  noteGroupReplySent(input.chatId, providerMessageId);
   return { providerMessageId };
 }
 
@@ -1383,6 +1386,7 @@ export async function sendLinqPoll(input: {
   if (!result.ok) throw new LinqSendError(result.code, result.status, result.permanent);
   const envelope = readLinqPollEnvelope(result.payload);
   if (!envelope) throw new LinqSendError('missing_message_id', result.status, false);
+  noteGroupReplySent(input.chatId, envelope.messageId);
   return envelope;
 }
 

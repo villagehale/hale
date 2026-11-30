@@ -107,7 +107,10 @@ import {
   type GroupLoopGuardPorts,
   type GroupLoopGuardVerdict,
   checkGroupLoopGuard,
+  checkGroupLoopGuardSignal,
+  countGroupReplies,
   noteGroupLoopGuardTrip,
+  noteGroupLoopGuardUnread,
 } from './group-loop-guard';
 import {
   holdTrueStrangerOnce,
@@ -133,6 +136,7 @@ import { parseLinqTapback } from './group-plan-rsvp/reading';
 import { groupPlanRsvpTakesTheTurn } from './group-plan-rsvp/turn';
 import type { GroupPlanRsvpComposer } from './group-plan-rsvp/voice';
 import { type PrivateAsideModel, sharedPrivateAsideModel } from './group-private-aside';
+import { groupReplyTally, noteGroupReplySent } from './group-reply-tally';
 import {
   type GroupTurnReader,
   groupTurnFromReading,
@@ -864,49 +868,60 @@ async function tryGroupPollCardVote(
 }
 
 /**
- * VIL-728 — the loop guard (group-loop-guard.ts), with `GROUP_LOOP_GUARD_ENABLED` exactly
- * `true`. A verified person always goes on, and reopens a quiet chat. Anyone else goes on
- * until Hale has sent the cap with no person speaking; then this answers 200 with
- * `group_loop_guard_quiet`: no turn runs, nothing is recorded and nothing is sent. The only
- * read is the opt-out read the group paths of this door already make, and a stop or a
- * start goes on. A guard that cannot read is logged and the turn runs as with the flag off.
+ * VIL-728, VIL-767 — the loop guard (group-loop-guard.ts), with `GROUP_LOOP_GUARD_ENABLED`
+ * exactly `true`. Someone seated in the chat always goes on, and their message reopens a
+ * quiet chat. Anyone else goes on until Hale has answered unseated senders the cap with no
+ * seated person speaking; then this answers 200 with `group_loop_guard_quiet`: no turn runs,
+ * nothing is recorded and nothing is sent. The only read is the opt-out read the group paths
+ * of this door already make, and a stop or a start goes on. A guard that cannot read pages
+ * #ops and the turn runs as with the flag off.
  */
-async function groupLoopGuardDoor(
+async function withGroupLoopGuard(
   deps: LinqDoorDeps,
-  message: LinqInboundText,
-): Promise<Response | null> {
+  turn: {
+    chatId: string;
+    providerMessageId: string | null;
+    /** Empty for a tapback or a vote, which is never an opt-out. */
+    text: string;
+    check: (now: Date) => Promise<GroupLoopGuardVerdict>;
+  },
+  answer: (deps: LinqDoorDeps) => Promise<Response>,
+): Promise<Response> {
+  const { providerMessageId } = turn;
   let guard: GroupLoopGuardVerdict;
   try {
-    guard = await checkGroupLoopGuard(deps.database, {
-      chatId: message.chatId,
-      senderHandle: message.senderHandle,
-      now: deps.now?.() ?? new Date(),
-    });
+    guard = await turn.check(deps.now?.() ?? new Date());
   } catch (err) {
     deps.log.error(
       {
         outcome: 'group_loop_guard_unread',
         err: err instanceof Error ? err.name : 'unknown',
-        providerMessageId: message.messageId,
+        providerMessageId,
       },
       'linq inbound: group loop guard could not read, the turn runs unguarded',
     );
-    return null;
+    // Beside the turn, so a slow page never holds the parent's answer.
+    const [response] = await Promise.all([
+      answer(deps),
+      noteGroupLoopGuardUnread(deps.database, { page: deps.groupLoopGuardPage }),
+    ]);
+    return response;
   }
-  if (guard.verdict === 'off' || guard.verdict === 'open') return null;
+  if (guard.verdict === 'off' || guard.verdict === 'not_group') return answer(deps);
+  if (guard.verdict === 'open') return answerCounted(deps, turn, guard.run, answer);
   if (guard.verdict === 'person') {
     if (guard.resumed) {
       deps.log.info(
-        { outcome: 'group_loop_guard_resumed', providerMessageId: message.messageId },
+        { outcome: 'group_loop_guard_resumed', providerMessageId },
         'linq inbound: a person spoke, the group loop guard reopened the chat',
       );
     }
-    return null;
+    return answer(deps);
   }
   if (guard.tripped && guard.haleSince !== null) {
     const trip = await noteGroupLoopGuardTrip(
       deps.database,
-      { chatId: message.chatId, haleSince: guard.haleSince, cap: guard.cap },
+      { chatId: turn.chatId, haleSince: guard.haleSince, cap: guard.cap },
       { page: deps.groupLoopGuardPage },
     );
     deps.log.warn(
@@ -917,31 +932,85 @@ async function groupLoopGuardDoor(
         audited: trip.audited,
         auditFailed: trip.auditFailed,
         page: trip.page,
-        providerMessageId: message.messageId,
+        providerMessageId,
       },
       'linq inbound: group loop guard tripped, Hale is quiet here until a person speaks',
     );
   }
-  // One cached read per text (readIntentOnce), and none at all for a media-only message.
-  const optOut = await optOutIntentOf(message.text);
+  // One cached read per text (readIntentOnce), and none at all for a message with no text.
+  const optOut = await optOutIntentOf(turn.text);
   if (optOut) {
     deps.log.info(
-      { outcome: 'group_loop_guard_opt_out', optOut, providerMessageId: message.messageId },
+      { outcome: 'group_loop_guard_opt_out', optOut, providerMessageId },
       'linq inbound: an opt-out goes on through a quiet group',
     );
-    return null;
+    return answer(deps);
   }
   deps.log.info(
     {
       outcome: 'group_loop_guard_quiet',
       tripped: guard.tripped,
       cap: guard.cap,
-      providerMessageId: message.messageId,
+      providerMessageId,
     },
     'linq inbound: group turn',
   );
   await deps.countOutcome('rate_limited');
   return json({ outcome: 'group_loop_guard_quiet' });
+}
+
+/** Runs an unseated sender's turn and adds what Hale answered it with to their run. */
+async function answerCounted(
+  deps: LinqDoorDeps,
+  turn: { chatId: string; providerMessageId: string | null },
+  run: Date | null,
+  answer: (deps: LinqDoorDeps) => Promise<Response>,
+): Promise<Response> {
+  if (!run) return answer(deps);
+  const tally = groupReplyTally(turn.chatId);
+  const { sendGroupText } = deps;
+  const counted: LinqDoorDeps = {
+    ...deps,
+    enqueue: async (job) => {
+      await deps.enqueue(job);
+      tally.noteQueued();
+    },
+    ...(sendGroupText
+      ? {
+          sendGroupText: async (input) => {
+            const sent = await sendGroupText(input);
+            noteGroupReplySent(input.chatId, sent.providerMessageId);
+            return sent;
+          },
+        }
+      : {}),
+  };
+  try {
+    return await tally.run(() => answer(counted));
+  } finally {
+    const replies = tally.count();
+    if (replies > 0) {
+      try {
+        await countGroupReplies(deps.database, {
+          chatId: turn.chatId,
+          run,
+          replies,
+          now: deps.now?.() ?? new Date(),
+        });
+      } catch (err) {
+        deps.log.error(
+          {
+            outcome: 'group_loop_guard_uncounted',
+            replies,
+            err: err instanceof Error ? err.name : 'unknown',
+            providerMessageId: turn.providerMessageId,
+          },
+          'linq inbound: group loop guard could not count what Hale answered',
+        );
+        await noteGroupLoopGuardUnread(deps.database, { page: deps.groupLoopGuardPage });
+      }
+    }
+  }
 }
 
 /**
@@ -964,8 +1033,28 @@ async function handleLinqGroup(
   answerBy?: Date,
 ): Promise<Response> {
   // VIL-728: before any group path can answer, so a bot loop is cut on every one of them.
-  const quiet = await groupLoopGuardDoor(deps, message);
-  if (quiet) return quiet;
+  return withGroupLoopGuard(
+    deps,
+    {
+      chatId: message.chatId,
+      providerMessageId: message.messageId,
+      text: message.text,
+      check: (now) =>
+        checkGroupLoopGuard(deps.database, {
+          chatId: message.chatId,
+          senderHandle: message.senderHandle,
+          now,
+        }),
+    },
+    (guarded) => answerLinqGroup(guarded, message, answerBy),
+  );
+}
+
+async function answerLinqGroup(
+  deps: LinqDoorDeps,
+  message: LinqInboundText,
+  answerBy?: Date,
+): Promise<Response> {
   // VIL-686: while this chat's Secret Santa is collecting, "I'm in" and "count me out" are
   // its words, so the RSVP door waits until the shared-group turn has read them. A row,
   // not words, decides it.
@@ -1752,6 +1841,33 @@ async function handleLinqSignal(deps: LinqDoorDeps, signal: LinqSignal): Promise
     await deps.countOutcome('ignored', 'own_signal');
     return json({ outcome: 'signal_from_me' });
   }
+  // VIL-767: a tapback or a vote can draw a group line too, so it passes the same guard.
+  const voter = signal.senderHandle ?? signal.actorHandle;
+  const { chatId } = signal;
+  if (chatId && voter && DRAWS_A_GROUP_LINE.has(signal.event)) {
+    return withGroupLoopGuard(
+      deps,
+      {
+        chatId,
+        providerMessageId: signal.messageId,
+        text: '',
+        check: (now) =>
+          checkGroupLoopGuardSignal(deps.database, { chatId, senderHandle: voter, now }),
+      },
+      (guarded) => answerLinqSignal(guarded, signal),
+    );
+  }
+  return answerLinqSignal(deps, signal);
+}
+
+/** The signals a person in the chat makes that a group path can answer with a line. */
+const DRAWS_A_GROUP_LINE: ReadonlySet<LinqSignal['event']> = new Set([
+  'reaction.added',
+  'poll.vote.added',
+  'poll.vote.removed',
+]);
+
+async function answerLinqSignal(deps: LinqDoorDeps, signal: LinqSignal): Promise<Response> {
   if (
     (signal.event === 'poll.vote.added' || signal.event === 'poll.vote.removed') &&
     signal.optionId &&
