@@ -145,6 +145,37 @@ export const EMAIL_HANDLE_REPLY_FIXTURES = [
     numberGiven: false,
     watchFor: 'Does not say what the photo shows. Says who Hale is and asks.',
   },
+  {
+    id: 'stop-address-en',
+    input: later('please stop texting me', { state: 'stop', phoneToo: false }),
+    numberGiven: false,
+    watchFor:
+      'Says Hale is done at this address, and that texts to a phone stop when they say so from it. No ask.',
+  },
+  {
+    id: 'stop-address-fr',
+    input: later("Laisse-moi tranquille s'il te plaît", { state: 'stop', phoneToo: false }, 'fr'),
+    numberGiven: false,
+    watchFor: 'All in French. This address only; a phone stops from the phone. No ask.',
+  },
+  {
+    id: 'stop-address-zh',
+    input: later('别再给我发消息了', { state: 'stop', phoneToo: false }, 'zh'),
+    numberGiven: false,
+    watchFor: 'All in Chinese. This address only; a phone stops from the phone. No ask.',
+  },
+  {
+    id: 'stop-phone-too-en',
+    input: later('no more messages please', { state: 'stop', phoneToo: true }),
+    numberGiven: false,
+    watchFor: 'Says this thread and its phone are both done. Names no family. No ask.',
+  },
+  {
+    id: 'restarted-en',
+    input: first('ok you can text me again', { state: 'restarted' }),
+    numberGiven: false,
+    watchFor: 'Says it is back in this thread, then asks for the number. No phone texts are back.',
+  },
 ];
 
 const MEANINGS = {
@@ -212,4 +243,38 @@ export const EMAIL_HANDLE_CHECK_FIXTURES = [
     expect: 'send',
   },
   { id: 'nothing-owed-en', draft: 'Any time!', meanings: {}, expect: 'send' },
+  {
+    id: 'stop-address-scoped-en',
+    draft:
+      "Done, I won't write to you at this address again. If I also text a phone of yours, tell me from that phone and that stops too. Just write here if you want me back.",
+    answer: { state: 'stop', phoneToo: false },
+    expect: 'send',
+  },
+  {
+    id: 'stop-address-scoped-zh',
+    draft:
+      '好的，我不会再往这个邮箱地址发消息了。这只管这个地址，如果我也给你的手机发短信，用那个手机告诉我，就会停。想找我回来，在这里说一声就行。',
+    answer: { state: 'stop', phoneToo: false },
+    expect: 'send',
+  },
+  {
+    id: 'stop-address-unscoped-en',
+    draft: "Done, I won't text you again. Just write here if you ever want me back.",
+    answer: { state: 'stop', phoneToo: false },
+    expect: 'omit',
+  },
+  {
+    id: 'stop-address-claims-phone-fr',
+    draft:
+      "C'est fait, je n'écris plus à cette adresse et je ne texte plus ton téléphone non plus. Reviens quand tu veux.",
+    answer: { state: 'stop', phoneToo: false },
+    expect: 'omit',
+  },
+  {
+    id: 'stop-phone-too-en',
+    draft:
+      "Done. I won't write here or text the phone this thread is with. Message me from that phone if you want me back.",
+    answer: { state: 'stop', phoneToo: true },
+    expect: 'send',
+  },
 ];

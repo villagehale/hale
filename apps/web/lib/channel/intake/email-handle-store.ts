@@ -1,5 +1,5 @@
 import { type Database, schema } from '@hale/db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull, lt, lte, ne, or } from 'drizzle-orm';
 import { linqHandleBlindIndex } from '~/lib/crypto/blind-index';
 
 /**
@@ -26,29 +26,85 @@ export async function handleIsStopped(database: Database, handleHash: string): P
   return rows[0]?.state === 'stopped';
 }
 
-export async function stopHandle(database: Database, handleHash: string, now: Date): Promise<void> {
-  const stopped = { state: 'stopped' as const, stoppedAt: now, owedProviderId: null };
+/** A stop, unless a start sent after it has been heard. */
+export async function stopHandle(
+  database: Database,
+  input: { handleHash: string; saidAt: Date; now: Date },
+): Promise<void> {
+  const { handleHash, saidAt, now } = input;
+  const stopped = { state: 'stopped' as const, stateSaidAt: saidAt, owedProviderId: null };
   await database
     .insert(links)
     .values({ handleHash, lastInboundAt: now, ...stopped })
     .onConflictDoUpdate({
       target: links.handleHash,
       set: { ...stopped, owedClaimedAt: null, askSentAt: null },
+      setWhere: or(isNull(links.stateSaidAt), lte(links.stateSaidAt, saidAt)),
     });
 }
 
-/** A handle that said stop asked to start again. The next reply asks for the number anew. */
+/**
+ * A handle that said stop asked to start again. The next reply asks for the number anew.
+ * Only a start sent after that stop: a redelivered older one undoes nothing.
+ */
 export async function reopenHandle(
   database: Database,
-  handleHash: string,
-  now: Date,
+  input: { handleHash: string; saidAt: Date; now: Date },
 ): Promise<boolean> {
+  const { handleHash, saidAt, now } = input;
   const reopened = await database
     .update(links)
-    .set({ state: 'pending', stoppedAt: null, lastInboundAt: now })
-    .where(and(eq(links.handleHash, handleHash), eq(links.state, 'stopped')))
+    .set({ state: 'pending', stateSaidAt: saidAt, lastInboundAt: now })
+    .where(
+      and(
+        eq(links.handleHash, handleHash),
+        eq(links.state, 'stopped'),
+        lt(links.stateSaidAt, saidAt),
+      ),
+    )
     .returning({ id: links.id });
   return reopened.length > 0;
+}
+
+/** A parent whose 1:1 this chat is, by the rows Hale already holds for it. */
+export interface ChatPhone {
+  userId: string;
+  familyId: string;
+  phoneE164Encrypted: string;
+  verifiedAt: Date | null;
+  revokedAt: Date | null;
+}
+
+/**
+ * The phones of whoever Hale already talks to in this chat. Linq gives one person's 1:1
+ * one chat id whether they write from their phone or their Apple ID email, so this is the
+ * thread a stop or a consent on that phone is about. It decides nothing but that: no
+ * reply here may say whose chat it is.
+ */
+export function phonesOfChat(database: Database, chatId: string): Promise<ChatPhone[]> {
+  const messages = schema.channelMessages;
+  const channels = schema.parentChannels;
+  return database
+    .selectDistinct({
+      userId: channels.userId,
+      familyId: channels.familyId,
+      phoneE164Encrypted: channels.phoneE164Encrypted,
+      verifiedAt: channels.verifiedAt,
+      revokedAt: channels.revokedAt,
+    })
+    .from(messages)
+    .innerJoin(channels, and(eq(channels.userId, messages.parentUserId), eq(channels.kind, 'sms')))
+    .where(
+      and(
+        eq(messages.providerChatId, chatId),
+        or(isNull(messages.inGroup), ne(messages.inGroup, true)),
+      ),
+    );
+}
+
+/** The phone this chat belongs to said stop, and no one in it has consented since. */
+export function chatIsStopped(phones: readonly ChatPhone[]): boolean {
+  return phones.length > 0 && phones.every(({ revokedAt }) => revokedAt !== null);
 }
 
 export interface HandlePlan {

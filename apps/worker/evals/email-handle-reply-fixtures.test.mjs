@@ -34,13 +34,15 @@ describe('email handle reply eval fixtures', () => {
         'identity',
         'health',
         'cheer_up',
+        'stop',
+        'restarted',
       ]),
     );
   });
 
   it('asks the checker for drafts it must pass and drafts it must refuse', () => {
     const expected = EMAIL_HANDLE_CHECK_FIXTURES.map(({ expect: verdict }) => verdict);
-    expect(expected.filter((verdict) => verdict === 'send')).toHaveLength(5);
-    expect(expected.filter((verdict) => verdict === 'omit')).toHaveLength(5);
+    expect(expected.filter((verdict) => verdict === 'send')).toHaveLength(8);
+    expect(expected.filter((verdict) => verdict === 'omit')).toHaveLength(7);
   });
 });

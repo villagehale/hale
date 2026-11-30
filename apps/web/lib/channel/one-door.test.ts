@@ -97,7 +97,7 @@ const ONE_DOOR_ALLOWLIST: Record<string, string> = {
   'apps/web/lib/channel/linq/family-outbound.ts':
     'the household outbound resolver; proactive callers ledger the row beside deliverFamilyOutbound, postGroupDecisionSync inserts its own channel_messages row before the Linq send, and sendClaimedGroupLine does the same before mirroring a memory decision into the claimed group only',
   'apps/web/lib/channel/intake/email-handle.ts':
-    "VIL-777 replies into the 1:1 chat an Apple ID email wrote in. RESIDUE: that sender has no family, user or session, so no channel_messages row or transcript can exist; the linq_handle_links row and the completed turn claim (one per provider message id, the send's key) are written only after Linq accepts",
+    "VIL-777 replies into the 1:1 chat an Apple ID email wrote in. RESIDUE: that sender has no family, user or session, so no channel_messages row or transcript can exist; a reply's completed turn claim (one per provider message id, the send's key) is written only after Linq accepts. A stop is recorded before its confirmation is tried, and where the chat is a parent's 1:1 the confirmation Linq accepted writes a channel_messages row",
   'apps/web/lib/channel/linq/poll.ts':
     'sends the placeholder question and the poll, then writes linq:poll and linq_poll_sent',
   'apps/web/lib/channel/router/reply-transport.ts':

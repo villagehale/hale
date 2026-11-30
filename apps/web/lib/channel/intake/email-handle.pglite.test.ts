@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { type Database, schema } from '@hale/db';
-import { eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { traceAnthropic } from '~/lib/analytics/llm-trace';
@@ -16,6 +16,7 @@ import { FakeRateLimiter } from '~/lib/rate-limit/fake';
 import { type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
 import type { IntakeAnswerInput, IntakeAnswerOutcome } from './answer';
 import { EMAIL_HANDLE_INTAKE_ENV } from './email-handle-flag';
+import { reopenHandle, stopHandle } from './email-handle-store';
 import type { EmailHandleReply, EmailHandleReplyInput } from './email-handle-voice';
 import {
   FakeExtractor,
@@ -27,6 +28,7 @@ import {
 import type { IntakeDeps } from './machine';
 import type { OptOutReading } from './opt-out-reader';
 import { scriptedFriendVoice } from './scripted-friend-voice.fixture';
+import { createSession, loadOpenSession } from './session';
 import { FakeTransport } from './transport';
 
 /**
@@ -40,6 +42,7 @@ const CHAT = '8f392755-6865-4b18-880a-227f9d8b458f';
 const HANDLE = 'Parent.One@Example.com';
 const HASH = () => linqHandleBlindIndex('parent.one@example.com');
 const START = new Date('2026-11-30T15:00:00.000Z');
+const SECOND_MS = 1000;
 const STALE_MS = (LINQ_INBOUND_MAX_DURATION_SECONDS + 31) * 1000;
 const NONE: OptOutReading = { intent: 'none', confirmation: '', language: 'en' };
 const WEBHOOK = 'https://hooks.slack.test/ops';
@@ -161,6 +164,8 @@ class Door {
   phone = new FakeTransport();
   saidLine: SaidLineWriter = { write: async (input) => `${input.purpose}: call 911` };
   reads = 0;
+  /** When each text was sent, as Linq says it: the same on every delivery of it. */
+  private sentAt = new Map<string, Date>();
 
   private intake(): IntakeDeps {
     return {
@@ -204,8 +209,18 @@ class Door {
 
   async text(
     body: string,
-    options: { id?: string; from?: string; chat?: Record<string, unknown>; media?: boolean } = {},
+    options: {
+      id?: string;
+      from?: string;
+      chat?: Record<string, unknown>;
+      media?: boolean;
+      undated?: boolean;
+    } = {},
   ): Promise<{ status: number; outcome: unknown }> {
+    const id = options.id ?? 'msg-1';
+    const sentAt =
+      this.sentAt.get(id) ?? new Date(this.now.getTime() + this.sentAt.size * SECOND_MS);
+    this.sentAt.set(id, sentAt);
     const raw = JSON.stringify({
       api_version: 'v3',
       webhook_version: '2026-02-03',
@@ -213,13 +228,13 @@ class Door {
       event_id: 'evt_fixture',
       data: {
         chat: { id: CHAT, is_group: false, ...options.chat },
-        id: options.id ?? 'msg-1',
+        id,
         direction: 'inbound',
         sender_handle: { handle: options.from ?? HANDLE, is_me: false },
         parts: options.media
           ? [{ type: 'media', url: 'https://example.test/a.jpg' }]
           : [{ type: 'text', value: body }],
-        sent_at: START.toISOString(),
+        ...(options.undated ? {} : { sent_at: sentAt.toISOString() }),
         service: 'iMessage',
       },
     });
@@ -309,7 +324,7 @@ describe('a first text from an Apple ID email', () => {
         askSentAt: START,
         owedProviderId: null,
         owedClaimedAt: null,
-        stoppedAt: null,
+        stateSaidAt: null,
       },
     ]);
     expect(await householdRows()).toEqual(before);
@@ -637,45 +652,59 @@ describe('a process that ends mid-turn', () => {
   });
 });
 
-describe('stop, start and crisis', () => {
-  const stop: OptOutReading = { intent: 'stop', confirmation: 'Done, no more.', language: 'en' };
+describe('stop and start', () => {
+  const stop: OptOutReading = { intent: 'stop', confirmation: 'No more texts.', language: 'en' };
   const start: OptOutReading = { intent: 'start', confirmation: 'Back on.', language: 'en' };
+  const say = (door: Door, reading: OptOutReading, body: string, id: string) => {
+    door.reading = () => reading;
+    return door.text(body, { id });
+  };
+  const at = (seconds: number) => new Date(START.getTime() + seconds * SECOND_MS);
 
   it('a stop is confirmed in the chat and nothing follows until they ask to start', async () => {
     const door = new Door();
-    await door.text('Hi');
-    door.reading = () => stop;
-    expect(await door.text('please stop', { id: 'msg-2' })).toEqual({
+    await say(door, NONE, 'Hi', 'msg-1');
+    expect(await say(door, stop, 'please stop', 'msg-2')).toEqual({
       status: 200,
       outcome: 'intake',
     });
-    expect(door.linq.sent.at(-1)).toMatchObject({ chatId: CHAT, text: 'Done, no more.' });
-    expect((await rows())[0]).toMatchObject({ state: 'stopped', stoppedAt: START });
+    expect(door.linq.sent.at(-1)).toEqual({
+      chatId: CHAT,
+      text: 'reply to: please stop',
+      sendKey: 'email-handle:msg-2',
+    });
+    expect((await rows())[0]).toMatchObject({ state: 'stopped', stateSaidAt: at(1) });
 
-    door.reading = () => NONE;
-    await door.text('hello?', { id: 'msg-3' });
+    await say(door, NONE, 'hello?', 'msg-3');
     expect(door.counted.at(-1)).toEqual(['ignored', 'opted_out']);
     expect(door.linq.sent).toHaveLength(2);
 
-    door.reading = () => start;
-    await door.text('ok you can text me', { id: 'msg-4' });
-    expect(door.linq.sent.at(-1)?.text).toBe('Back on.');
-    door.reading = () => NONE;
-    await door.text('hello', { id: 'msg-5' });
-    expect(door.voiceInputs.at(-1)).toMatchObject({ ask: true });
+    await say(door, start, 'ok you can text me', 'msg-4');
+    expect(door.voiceInputs.at(-1)).toEqual({
+      parentWords: 'ok you can text me',
+      language: 'en',
+      first: true,
+      ask: true,
+      answer: { state: 'restarted' },
+    });
+    expect(door.linq.sent).toHaveLength(3);
+    await say(door, NONE, 'hello', 'msg-5');
+    expect(door.voiceInputs.at(-1)).toMatchObject({ ask: false });
     expect(door.linq.sent).toHaveLength(4);
   });
 
-  it('a stop with no confirmation from the reader sends nothing and still stops', async () => {
+  it('a stop the writer cannot word sends nothing, pages, and still stops', async () => {
     const door = new Door();
-    door.reading = () => ({ ...stop, confirmation: '' });
-    expect((await door.text('stop')).outcome).toBe('intake_unsent');
+    door.voice = async () => ({ status: 'unwritten', reason: 'must_convey' });
+    expect((await say(door, stop, 'stop', 'msg-1')).outcome).toBe('intake_unsent');
     expect(door.linq.sent).toEqual([]);
+    expect(posted[0]).toContain('email_handle_unsent');
     expect((await rows())[0]?.state).toBe('stopped');
   });
 
   it('a stop that lands while a reply is being written keeps that reply home', async () => {
     const door = new Door();
+    const written = door.voice;
     let finish: () => void = () => {};
     door.voice = () =>
       new Promise((resolve) => {
@@ -683,13 +712,332 @@ describe('stop, start and crisis', () => {
       });
     const writing = door.text('Hi');
     await vi.waitFor(() => expect(door.voiceInputs).toHaveLength(1));
-    door.reading = () => stop;
-    await door.text('stop', { id: 'msg-2' });
+    door.voice = written;
+    await say(door, stop, 'stop', 'msg-2');
     finish();
     await writing;
-    expect(door.linq.sent.map(({ text }) => text)).toEqual(['Done, no more.']);
+    expect(door.linq.sent.map(({ text }) => text)).toEqual(['reply to: stop']);
   });
 
+  it('a redelivered start, answered before, does not undo a newer stop', async () => {
+    const door = new Door();
+    await say(door, stop, 'stop', 'stop-1');
+    await say(door, start, 'start again', 'start-1');
+    await say(door, stop, 'no, stop', 'stop-2');
+    const sent = door.linq.sent.length;
+    expect(sent).toBe(3);
+
+    expect((await say(door, start, 'start again', 'start-1')).status).toBe(200);
+    expect(door.counted.at(-1)).toEqual(['duplicate']);
+    expect((await rows())[0]).toMatchObject({ state: 'stopped', stateSaidAt: at(2) });
+    await say(door, NONE, 'hello?', 'msg-9');
+    expect(door.counted.at(-1)).toEqual(['ignored', 'opted_out']);
+    expect(door.linq.sent).toHaveLength(sent);
+  });
+
+  it('a redelivered start that was never answered does not undo a newer stop either', async () => {
+    const door = new Door();
+    await say(door, stop, 'stop', 'stop-1');
+    door.linq.failWith = new LinqSendError('1004', 422, true);
+    expect((await say(door, start, 'start again', 'start-1')).status).toBe(503);
+    expect((await rows())[0]?.state).toBe('pending');
+    door.linq.failWith = null;
+    await say(door, stop, 'no, stop', 'stop-2');
+    const sent = door.linq.sent.length;
+
+    await say(door, start, 'start again', 'start-1');
+    expect(door.counted.at(-1)).toEqual(['ignored', 'opted_out']);
+    expect((await rows())[0]).toMatchObject({ state: 'stopped', stateSaidAt: at(2) });
+    expect(door.linq.sent).toHaveLength(sent);
+  });
+
+  it('a start never answered reopens on its redelivery when no stop came after it', async () => {
+    const door = new Door();
+    await say(door, stop, 'stop', 'stop-1');
+    door.linq.failWith = new LinqSendError('1004', 422, true);
+    await say(door, start, 'start again', 'start-1');
+    door.linq.failWith = null;
+    expect((await say(door, start, 'start again', 'start-1')).status).toBe(200);
+    expect((await rows())[0]).toMatchObject({ state: 'pending', stateSaidAt: at(1) });
+    expect(door.linq.sent.map(({ sendKey }) => sendKey)).toEqual([
+      'email-handle:stop-1',
+      'email-handle:start-1',
+    ]);
+  });
+
+  it('a redelivered stop does not undo a newer start, and moves no stop back in time', async () => {
+    const door = new Door();
+    // Each stop's turn ends after it is recorded and before it is finished.
+    const dying = async (id: string) => {
+      door.voice = async () => {
+        door.life.ended = true;
+        throw new Error('the process has ended');
+      };
+      await say(door, stop, `stop ${id}`, id).catch(() => {});
+      door.life = new Life();
+      door.voice = async () => ({ status: 'written', text: 'written' });
+    };
+    await dying('stop-1');
+    await dying('stop-2');
+    expect((await rows())[0]).toMatchObject({ state: 'stopped', stateSaidAt: at(1) });
+    door.later(STALE_MS);
+    await say(door, stop, 'stop stop-1', 'stop-1');
+    expect((await rows())[0]).toMatchObject({ state: 'stopped', stateSaidAt: at(1) });
+    await say(door, start, 'start again', 'start-1');
+    const sent = door.linq.sent.length;
+    await say(door, stop, 'stop stop-2', 'stop-2');
+    expect(door.counted.at(-1)).toEqual(['duplicate']);
+    expect((await rows())[0]?.state).toBe('pending');
+    expect(door.linq.sent).toHaveLength(sent);
+  });
+
+  it('of a stop and a start sent at the same moment, the stop stands', async () => {
+    const times = { handleHash: HASH(), saidAt: at(5), now: START };
+    await stopHandle(db.database, { ...times, saidAt: at(4) });
+    expect(await reopenHandle(db.database, times)).toBe(true);
+    await stopHandle(db.database, times);
+    expect(await reopenHandle(db.database, times)).toBe(false);
+    expect((await rows())[0]).toMatchObject({ state: 'stopped', stateSaidAt: at(5) });
+  });
+
+  it('a redelivered stop that was confirmed is a duplicate that writes nothing', async () => {
+    const door = new Door();
+    await say(door, stop, 'stop', 'stop-1');
+    await say(door, stop, 'stop', 'stop-1');
+    expect(door.counted.at(-1)).toEqual(['duplicate']);
+    expect(door.voiceInputs).toHaveLength(1);
+    expect(door.linq.sent).toHaveLength(1);
+  });
+
+  it('a start Linq gave no time to reopens nothing; a stop without one still stops', async () => {
+    const door = new Door();
+    door.reading = () => stop;
+    await door.text('stop', { id: 'stop-1', undated: true });
+    expect((await rows())[0]?.state).toBe('stopped');
+    door.later(60_000);
+    door.reading = () => start;
+    await door.text('start', { id: 'start-1', undated: true });
+    expect(door.counted.at(-1)).toEqual(['ignored', 'opted_out']);
+    expect((await rows())[0]?.state).toBe('stopped');
+    await door.text('start', { id: 'start-2' });
+    expect((await rows())[0]?.state).toBe('pending');
+  });
+});
+
+describe('what a stop from an email handle covers', () => {
+  const PHONE = '+14165550104';
+  const stop: OptOutReading = {
+    intent: 'stop',
+    confirmation: 'Hale will not text you again.',
+    language: 'en',
+  };
+  const enrol = async (
+    name: string,
+    phone: string,
+    chatId: string,
+    { inGroup = false as boolean | null, verifiedAt = START } = {},
+  ) => {
+    const { familyId, parentUserId } = await seedFamily(db.database, name);
+    const [channel] = await db.database
+      .insert(schema.parentChannels)
+      .values({
+        userId: parentUserId,
+        familyId,
+        kind: 'sms',
+        phoneE164Encrypted: encryptString(phone),
+        phoneE164Hash: phoneBlindIndex(phone),
+        verifiedAt,
+      })
+      .returning();
+    await db.database.insert(schema.channelMessages).values({
+      familyId,
+      parentUserId,
+      channel: 'imessage',
+      direction: 'in',
+      category: 'reply',
+      status: 'delivered',
+      providerMessageId: `in-${name}`,
+      providerChatId: chatId,
+      inGroup,
+    });
+    if (!channel) throw new Error('no channel');
+    return { familyId, parentUserId, channelId: channel.id };
+  };
+  const revokedAt = async (channelId: string) =>
+    (
+      await db.database
+        .select({ revokedAt: schema.parentChannels.revokedAt })
+        .from(schema.parentChannels)
+        .where(eq(schema.parentChannels.id, channelId))
+    )[0]?.revokedAt;
+
+  it("is worded from that thread's facts, never the reader's claim that all texts stop", async () => {
+    const elsewhere = await enrol('Elsewhere', PHONE, 'chat-of-their-phone');
+    const door = new Door();
+    door.reading = () => stop;
+    await door.text('leave me alone');
+    expect(door.voiceInputs).toEqual([
+      {
+        parentWords: 'leave me alone',
+        language: 'en',
+        first: false,
+        ask: false,
+        answer: { state: 'stop', phoneToo: false },
+      },
+    ]);
+    expect(door.linq.sent.map(({ text }) => text)).toEqual(['reply to: leave me alone']);
+    expect(await revokedAt(elsewhere.channelId)).toBeNull();
+  });
+
+  it.each([false, null])(
+    "in a chat Hale holds as a parent's 1:1 (in_group %j) it stops their phone too, on the record",
+    async (inGroup) => {
+      const held = await enrol('Held', PHONE, CHAT, { inGroup });
+      const other = await enrol('Other', '+14165550105', 'another-chat');
+      const door = new Door();
+      door.reading = () => stop;
+      await door.text('leave me alone');
+
+      expect(await revokedAt(held.channelId)).toEqual(START);
+      expect(await revokedAt(other.channelId)).toBeNull();
+      const consents = await db.database
+        .select({ userId: schema.consentRecords.userId, granted: schema.consentRecords.granted })
+        .from(schema.consentRecords);
+      expect(consents).toEqual([{ userId: held.parentUserId, granted: false }]);
+      expect(door.voiceInputs.map(({ answer }) => answer)).toEqual([
+        { state: 'stop', phoneToo: true },
+      ]);
+      expect(door.phone.bodies()).toEqual([]);
+      expect(door.linq.sent).toHaveLength(1);
+      const out = await db.database
+        .select({
+          familyId: schema.channelMessages.familyId,
+          parentUserId: schema.channelMessages.parentUserId,
+          chatId: schema.channelMessages.providerChatId,
+          providerMessageId: schema.channelMessages.providerMessageId,
+          body: schema.channelMessages.body,
+        })
+        .from(schema.channelMessages)
+        .where(eq(schema.channelMessages.direction, 'out'));
+      expect(out).toEqual([
+        {
+          familyId: held.familyId,
+          parentUserId: held.parentUserId,
+          chatId: CHAT,
+          providerMessageId: 'out-1',
+          body: null,
+        },
+      ]);
+      const audit = await db.database
+        .select({ action: schema.auditLog.actionTaken })
+        .from(schema.auditLog)
+        .where(eq(schema.auditLog.familyId, held.familyId))
+        .orderBy(asc(schema.auditLog.actionTaken));
+      expect(audit.map(({ action }) => action)).toEqual([
+        'channel_sms_revoked',
+        'sms_intake_outbound',
+      ]);
+    },
+  );
+
+  it('a group row with the same chat id is not a 1:1 Hale holds', async () => {
+    const group = await enrol('Group', PHONE, CHAT, { inGroup: true });
+    const door = new Door();
+    door.reading = () => stop;
+    await door.text('leave me alone');
+    expect(await revokedAt(group.channelId)).toBeNull();
+    expect(door.voiceInputs[0]?.answer).toEqual({ state: 'stop', phoneToo: false });
+  });
+
+  it('the phone stays stopped when the confirmation cannot be written', async () => {
+    const held = await enrol('Held', PHONE, CHAT);
+    const door = new Door();
+    door.reading = () => stop;
+    door.voice = async () => ({ status: 'unwritten', reason: 'judge_failed' });
+    await door.text('leave me alone');
+    expect(door.linq.sent).toEqual([]);
+    expect(posted[0]).toContain('email_handle_unsent');
+    expect(await revokedAt(held.channelId)).toEqual(START);
+  });
+
+  it('a chat whose phone said stop gets nothing from the email, a start included', async () => {
+    const held = await enrol('Held', PHONE, CHAT);
+    const door = new Door();
+    await db.database
+      .update(schema.parentChannels)
+      .set({ revokedAt: START })
+      .where(eq(schema.parentChannels.id, held.channelId));
+    for (const intent of ['none', 'start'] as const) {
+      door.reading = () => ({ ...stop, intent });
+      await door.text(intent, { id: intent });
+      expect(door.counted.at(-1)).toEqual(['ignored', 'opted_out']);
+    }
+    expect(door.linq.sent).toEqual([]);
+    expect(door.voiceInputs).toEqual([]);
+    expect(await revokedAt(held.channelId)).toEqual(START);
+  });
+
+  it('a phone that stops while a reply to its chat is being written keeps that reply home', async () => {
+    const held = await enrol('Held', PHONE, CHAT);
+    const door = new Door();
+    door.voice = async () => {
+      await db.database
+        .update(schema.parentChannels)
+        .set({ revokedAt: START })
+        .where(eq(schema.parentChannels.id, held.channelId));
+      return { status: 'written', text: 'too late' };
+    };
+    await door.text('Hi');
+    expect(door.linq.sent).toEqual([]);
+    expect(door.counted.at(-1)).toEqual(['ignored', 'opted_out']);
+  });
+
+  it('a redelivered stop does not revoke a consent given after it was sent', async () => {
+    const door = new Door();
+    const newer = await enrol('Newer', PHONE, CHAT, { verifiedAt: new Date(+START + 60_000) });
+    door.reading = () => stop;
+    await door.text('leave me alone');
+    expect(await revokedAt(newer.channelId)).toBeNull();
+    expect((await rows())[0]?.state).toBe('stopped');
+    expect(door.voiceInputs[0]?.answer).toEqual({ state: 'stop', phoneToo: false });
+  });
+
+  it('a process that ends at any statement of it leaves a stop that a redelivery finishes once', async () => {
+    const run = async (limit?: number) => {
+      await db.exec(
+        'TRUNCATE linq_handle_links, sms_intake_turn_claims, sms_intake_sessions, users, families CASCADE',
+      );
+      const held = await enrol('Held', PHONE, CHAT);
+      await createSession(db.database, {
+        phoneE164: PHONE,
+        state: 'awaiting_ladder',
+        sourceCode: null,
+      });
+      const door = new Door();
+      door.reading = () => stop;
+      door.life = new Life(limit);
+      await door.text('leave me alone').catch(() => {});
+      return { door, held };
+    };
+    const whole = await run();
+    const total = whole.door.life.statements;
+    expect(total).toBeGreaterThan(8);
+    for (let limit = 0; limit < total; limit += 1) {
+      const { door, held } = await run(limit);
+      door.life = new Life();
+      door.later(STALE_MS);
+      await door.text('leave me alone');
+      const why = `ended before statement ${limit}`;
+      expect((await rows())[0]?.state, why).toBe('stopped');
+      expect(await revokedAt(held.channelId), why).not.toBeNull();
+      expect(await loadOpenSession(db.database, PHONE), why).toBeNull();
+      expect(door.linq.sent, why).toHaveLength(1);
+      expect((await db.database.select().from(schema.consentRecords)).length, why).toBe(1);
+    }
+  }, 60_000);
+});
+
+describe('a crisis', () => {
   it('a crisis gets the crisis reply alone, and the ask waits for the next text', async () => {
     const door = new Door();
     door.reading = () => ({

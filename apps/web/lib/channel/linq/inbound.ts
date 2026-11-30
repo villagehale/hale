@@ -607,6 +607,7 @@ async function routeOneToOne(
     body: message.text,
     providerId: message.messageId,
     receivedAt: message.receivedAt,
+    sentAt: message.sentAt,
     chatId: message.chatId,
     isGroup: message.isGroup,
     providerAnsweredKeyword: null,

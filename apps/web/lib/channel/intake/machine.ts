@@ -526,6 +526,8 @@ export interface Inbound {
   body: string;
   providerId: string;
   receivedAt: Date;
+  /** See `InboundMessage.sentAt` (intake/transport.ts). */
+  sentAt?: Date | null;
   /** The pipe this text arrived on. Absent is SMS — every caller written before
    * iMessage. An iMessage turn carries `chatId` so the ledger can return to it. */
   transport?: 'sms' | 'whatsapp' | 'imessage';

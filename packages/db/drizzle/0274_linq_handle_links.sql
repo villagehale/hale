@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS "linq_handle_links" (
 	"ask_sent_at" timestamp with time zone,
 	"owed_provider_id" text,
 	"owed_claimed_at" timestamp with time zone,
-	"stopped_at" timestamp with time zone,
+	"state_said_at" timestamp with time zone,
 	CONSTRAINT "linq_handle_links_state_check" CHECK ("state" IN ('pending', 'stopped'))
 );--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "linq_handle_links_handle_uniq" ON "linq_handle_links" USING btree ("handle_hash");--> statement-breakpoint

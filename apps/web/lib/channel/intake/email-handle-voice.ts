@@ -30,17 +30,53 @@ export const EMAIL_HANDLE_MEANINGS = {
   next: 'their own message to Hale from that phone number is what gets them going',
 } as const;
 
-/** What a reply here may never tell this sender. */
-export const EMAIL_HANDLE_NEVER = [
+const NOTHING_FOUND = [
   'that Hale found, linked, opened or set up a family or an account for them',
   'that a plan is active or a payment was found',
+] as const;
+
+/** What a reply here may never tell this sender. */
+export const EMAIL_HANDLE_NEVER = [
+  ...NOTHING_FOUND,
   'that Hale has messaged, or will message, a phone number',
 ] as const;
+
+/** What a stop from here did. The phone is known only in a chat Hale already holds as its 1:1. */
+export const EMAIL_HANDLE_STOP_FACTS = {
+  address: {
+    stopped: 'Hale will not write again to the email address this message came from',
+    scope:
+      'that covers this address only. Hale cannot tell from here which phone is theirs, so if Hale also texts a phone of theirs, those texts stop when they say so from that phone',
+    comeBack: 'if they want Hale back, saying so here in their own words is enough',
+  },
+  phone: {
+    stopped: 'Hale will not write again in this thread, or text the phone this thread belongs to',
+    comeBack: 'if they want Hale back, saying so from that phone in their own words is enough',
+  },
+} as const;
+
+/** What the confirmation of a stop may never say. `address` only: the phone was not stopped. */
+export const EMAIL_HANDLE_STOP_NEVER = {
+  address: [
+    ...NOTHING_FOUND,
+    'that this message stops Hale texting their phone, or stops every text from Hale',
+  ],
+  phone: NOTHING_FOUND,
+} as const;
 
 /** What became of the thing they asked. The words for it are the writer's. */
 export type EmailHandleAnswer =
   | { state: 'answered'; answer: string }
-  | { state: 'nothing_asked' | 'not_posted' | 'no_source' | 'cheer_up' | 'could_not_answer' }
+  | {
+      state:
+        | 'nothing_asked'
+        | 'restarted'
+        | 'not_posted'
+        | 'no_source'
+        | 'cheer_up'
+        | 'could_not_answer';
+    }
+  | { state: 'stop'; phoneToo: boolean }
   | { state: 'identity' | 'health'; facts: Record<string, string>; mustInclude: readonly string[] };
 
 export interface EmailHandleReplyInput {
@@ -103,6 +139,17 @@ function mustInclude(answer: EmailHandleAnswer): readonly string[] {
   return 'mustInclude' in answer ? answer.mustInclude : [];
 }
 
+function stopScope(answer: EmailHandleAnswer): 'address' | 'phone' | null {
+  if (answer.state !== 'stop') return null;
+  return answer.phoneToo ? 'phone' : 'address';
+}
+
+function factsFor(answer: EmailHandleAnswer): Record<string, string> {
+  const stop = stopScope(answer);
+  if (stop) return { ...EMAIL_HANDLE_STOP_FACTS[stop] };
+  return { ...EMAIL_HANDLE_FACTS, ...('facts' in answer ? answer.facts : {}) };
+}
+
 /** The writer's user turn. Shared with the eval, which replays this request. */
 export function emailHandleReplyMessage(
   input: EmailHandleReplyInput,
@@ -116,36 +163,43 @@ export function emailHandleReplyMessage(
     askNow: input.ask,
     answerState: answer.state,
     answer: answer.state === 'answered' ? answer.answer : null,
-    facts: { ...EMAIL_HANDLE_FACTS, ...('facts' in answer ? answer.facts : {}) },
+    facts: factsFor(answer),
     mustInclude: mustInclude(answer),
     ...(rejected ? { previousTextNotSent: rejected } : {}),
   });
 }
 
-/** Every meaning this text must carry, by what was asked and whether they gave a number. */
-export function emailHandleMeanings(
+/** What the checker holds a draft to. */
+export interface EmailHandleRules {
+  mustConvey: Record<string, string>;
+  neverTrue: readonly string[];
+}
+
+/** By what was asked, and whether they gave a number. */
+export function emailHandleRules(
   input: EmailHandleReplyInput,
   numberGiven: boolean,
-): Record<string, string> {
-  return {
+): EmailHandleRules {
+  const stop = stopScope(input.answer);
+  if (stop) {
+    const { comeBack, ...mustConvey } = EMAIL_HANDLE_STOP_FACTS[stop];
+    return { mustConvey, neverTrue: EMAIL_HANDLE_STOP_NEVER[stop] };
+  }
+  const mustConvey = {
     ...(input.answer.state === 'answered' ? { answer: input.answer.answer } : {}),
     ...(input.ask && !numberGiven ? { ask: EMAIL_HANDLE_MEANINGS.ask } : {}),
     ...(input.ask || numberGiven ? { next: EMAIL_HANDLE_MEANINGS.next } : {}),
   };
+  return { mustConvey, neverTrue: EMAIL_HANDLE_NEVER };
 }
 
 /** The checker's user turn. Shared with the eval. */
 export function emailHandleCheckMessage(
   draft: string,
   parentWords: string,
-  meanings: Record<string, string>,
+  rules: EmailHandleRules,
 ): string {
-  return JSON.stringify({
-    draft,
-    parentWords,
-    mustConvey: meanings,
-    neverTrue: EMAIL_HANDLE_NEVER,
-  });
+  return JSON.stringify({ draft, parentWords, ...rules });
 }
 
 async function request(name: string, userMessage: string) {
@@ -169,12 +223,12 @@ export async function emailHandleReplyRequest(
 export async function emailHandleCheckRequest(
   draft: string,
   parentWords: string,
-  meanings: Record<string, string>,
+  rules: EmailHandleRules,
 ) {
   return {
     ...(await request(
       'email-handle-reply-check',
-      emailHandleCheckMessage(draft, parentWords, meanings),
+      emailHandleCheckMessage(draft, parentWords, rules),
     )),
     toolName: EMAIL_HANDLE_CHECK_TOOL,
     toolDescription: 'Decide whether this text may go. Do not rewrite it.',
@@ -220,7 +274,7 @@ export function createEmailHandleVoice(client: () => AgentClient): EmailHandleVo
       const ask = await emailHandleCheckRequest(
         text,
         input.parentWords,
-        emailHandleMeanings(input, draft.numberGiven),
+        emailHandleRules(input, draft.numberGiven),
       );
       const { value } = await forceToolJson({ client: client(), schema: checkSchema, ...ask });
       return value.conveys === 'yes' && value.untrue === 'no'

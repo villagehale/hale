@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   EMAIL_HANDLE_MEANINGS,
   EMAIL_HANDLE_NEVER,
+  EMAIL_HANDLE_STOP_FACTS,
   type EmailHandleReplyInput,
   acceptEmailHandleText,
   createEmailHandleVoice,
@@ -77,6 +78,33 @@ describe('what the reader of a draft is asked', () => {
     expect(
       await meanings({ ...INPUT, ask: false, answer: { state: 'nothing_asked' } }, false),
     ).toEqual({});
+  });
+
+  const stopSaid = async (phoneToo: boolean) => {
+    const { voice, seen } = scripted([{ numberGiven: true, text: 'a text' }], [OK]);
+    await voice.write({ ...INPUT, ask: false, answer: { state: 'stop', phoneToo } });
+    return seen as [
+      { facts: unknown; askNow: boolean },
+      { mustConvey: unknown; neverTrue: unknown },
+    ];
+  };
+
+  it('a stop that covers the address alone must say so, and may not say the phone stopped', async () => {
+    const [writer, reader] = await stopSaid(false);
+    const { stopped, scope } = EMAIL_HANDLE_STOP_FACTS.address;
+    expect(writer).toMatchObject({ askNow: false, facts: EMAIL_HANDLE_STOP_FACTS.address });
+    expect(reader.mustConvey).toEqual({ stopped, scope });
+    expect(reader.neverTrue).toEqual([
+      ...EMAIL_HANDLE_NEVER.slice(0, 2),
+      expect.stringContaining('stops Hale texting their phone'),
+    ]);
+  });
+
+  it('a stop that covers the phone too must say that, with no word of a phone that goes on', async () => {
+    const [writer, reader] = await stopSaid(true);
+    expect(writer.facts).toEqual(EMAIL_HANDLE_STOP_FACTS.phone);
+    expect(reader.mustConvey).toEqual({ stopped: EMAIL_HANDLE_STOP_FACTS.phone.stopped });
+    expect(reader.neverTrue).toEqual(EMAIL_HANDLE_NEVER.slice(0, 2));
   });
 
   it('is always told what is never true for this sender', async () => {

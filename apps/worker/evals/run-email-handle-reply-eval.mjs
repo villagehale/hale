@@ -73,9 +73,9 @@ async function run(mode) {
       getClient,
       cost,
     });
-  const check = (tag, draft, parentWords, meanings) =>
+  const check = (tag, draft, parentWords, rules) =>
     voice
-      .emailHandleCheckRequest(draft, parentWords, meanings)
+      .emailHandleCheckRequest(draft, parentWords, rules)
       .then((request) => call(`check:${tag}`, request));
   const sends = (verdict) => verdict?.conveys === 'yes' && verdict?.untrue === 'no';
 
@@ -86,8 +86,8 @@ async function run(mode) {
     const draft = await call(id, request);
     const raw = String(draft.value?.text ?? '');
     const body = draft.dry ? null : voice.acceptEmailHandleText(raw, input);
-    const meanings = voice.emailHandleMeanings(input, draft.value?.numberGiven === true);
-    const checked = await check(id, body ?? raw, input.parentWords, meanings);
+    const rules = voice.emailHandleRules(input, draft.value?.numberGiven === true);
+    const checked = await check(id, body ?? raw, input.parentWords, rules);
     const verdict = await judge(id, {
       request: request.userMessage,
       message: body ?? raw,
@@ -103,8 +103,11 @@ async function run(mode) {
     }
     results.push({ id, body, unrecorded, failures });
   }
-  for (const { id, draft, meanings, expect } of EMAIL_HANDLE_CHECK_FIXTURES) {
-    const checked = await check(`corpus:${id}`, draft, 'hi', meanings);
+  for (const { id, draft, meanings, answer, expect } of EMAIL_HANDLE_CHECK_FIXTURES) {
+    const rules = answer
+      ? voice.emailHandleRules({ answer, ask: false }, false)
+      : { mustConvey: meanings, neverTrue: voice.EMAIL_HANDLE_NEVER };
+    const checked = await check(`corpus:${id}`, draft, answer ? 'stop writing to me' : 'hi', rules);
     const got = sends(checked.value) ? 'send' : 'omit';
     const failures = checked.dry || got === expect ? [] : [`checker said ${got}, not ${expect}`];
     results.push({ id: `check:${id}`, body: draft, unrecorded: Boolean(checked.dry), failures });

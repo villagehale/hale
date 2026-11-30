@@ -28,7 +28,9 @@ export const linqHandleLinks = pgTable(
     /** The text whose reply carries the ask, while that reply is being written. One at a time. */
     owedProviderId: text('owed_provider_id'),
     owedClaimedAt: timestamp('owed_claimed_at', { withTimezone: true }),
-    stoppedAt: timestamp('stopped_at', { withTimezone: true }),
+    /** When the text that last set `state` (a stop, or the start that undid one) was sent.
+     * An older text of the two changes nothing. Null: neither has been said. */
+    stateSaidAt: timestamp('state_said_at', { withTimezone: true }),
   },
   (table) => ({
     handleUniq: uniqueIndex('linq_handle_links_handle_uniq').on(table.handleHash),
