@@ -43,9 +43,9 @@
  *
  * A letter with no case (Chinese, Japanese, Korean, Thai, Arabic) is written straight
  * against a code or a digit run and is never part of one, so it hides neither. Such text
- * writes a number against its counter too ("1204室", "1000メートル"), so what touches such a
- * letter is a code only when an email carries it, and never a digit run with a counter of
- * years, money, people, rooms or distance after it (VIL-843).
+ * writes a number against its counter too ("1000メートル", "K1234次"), so what touches such a
+ * letter is a code only when an email carries it, or the digits in it. A year and an amount
+ * of money with their counters ("2026年", "1500元") never are (VIL-843).
  *
  * Codes in short upper-case groups split by one space, slash or dot ("AB 12 CD") are a
  * code when an email carries the same letters and digits in that order, so a route
@@ -126,12 +126,12 @@ const QUANTITY = /^\p{Nd}+\p{L}{0,2}$/u;
 // "48-29-13", "482 913"). Four digits or more read as a code.
 const DIGIT_GROUPS = /(?<![\p{L}\p{N}])\p{Nd}+(?:[^\p{L}\p{N}]{1,3}\p{Nd}+)*(?![\p{L}\p{N}])/gu;
 const CODE_MIN_DIGITS = 4;
-// The counters a number of four digits or more is written against: years, money, people,
-// rooms and floors, pages, distances, steps, points and ten thousands.
-const COUNTER_AFTER =
-  /^\s?(?:[年级級届屆元块塊圆圓円人名位室房楼樓层層号號番路页頁字步歩米里分点點万萬년원명인실호층번쪽보점만]|บาท|คน|ห้อง|หน้า|ก้าว|เมตร)/u;
+const YEAR_COUNTER = /^\s?[年년]/u;
+const AMOUNT_COUNTER = /^\s?(?:[元块塊圆圓円원]|บาท)/u;
+/** A six-digit code is not one: more than five digits are grouped by commas. */
+const COUNTED_AMOUNT = /^(?:\d{1,5}|\d{1,3},\d{3})$/;
 /** A space and the longest counter. */
-const COUNTER_REACH = 6;
+const COUNTER_REACH = 4;
 // '10:30', '9.45', '10-12': two groups of two digits or fewer.
 const CLOCK_GROUP_MAX_DIGITS = 2;
 // Upper-case letters and digits in short groups split by one space, slash or dot
@@ -413,9 +413,26 @@ function overlaps(found: readonly Token[], from: number, to: number): boolean {
   return found.some((token) => token.from < to && from < token.to);
 }
 
-function hasCounter(read: string, from: number, to: number): boolean {
+/** Whether a letter stands straight against read[from, to). Only one with no case can. */
+function touchesLetter(read: string, from: number, to: number): boolean {
+  const [before, after] = [read.slice(Math.max(0, from - 2), from), read.slice(to, to + 2)];
+  return /\p{L}$/u.test(before) || /^\p{L}/u.test(after);
+}
+
+function isCountedYearOrAmount(read: string, from: number, to: number): boolean {
+  const run = read.slice(from, to);
+  const after = read.slice(to, to + COUNTER_REACH);
   return (
-    !/\p{L}/u.test(read.slice(from, to)) && COUNTER_AFTER.test(read.slice(to, to + COUNTER_REACH))
+    (YEAR.test(run) && YEAR_COUNTER.test(after)) ||
+    (COUNTED_AMOUNT.test(run) && AMOUNT_COUNTER.test(after))
+  );
+}
+
+/** Whether an email gave this code, or the digits in it: as one, or any run of them that is
+ * long enough to be a code of its own ("PIN482913" where the email says 482913). */
+function emailGave(code: string, email: EmailShapes): boolean {
+  return [codeKey(code), digitsOf(code), ...digitGroups(code)].some(
+    (part) => part.length >= CODE_MIN_DIGITS && email.carries(part),
   );
 }
 
@@ -445,18 +462,22 @@ function numbersIn(read: string, email: EmailShapes): Token[] {
     }
   }
   const codeRead = codeReadOf(digitRead);
-  found.push(...codesIn(codeRead, ENDED_BY_ANY_LETTER, found, email));
-  // What a letter with no case hid, beside what is found without it and never instead.
+  const numbers = [...found];
+  found.push(...codesIn(codeRead, ENDED_BY_ANY_LETTER, numbers, email));
+  // What a letter with no case hid, beside what is found without it and never instead: a code
+  // can hold one the parent wrote.
   found.push(
-    ...codesIn(codeRead, BESIDE_LETTER, found, email).filter(
-      ({ key, from, to }) =>
-        !overlaps(found, from, to) && !hasCounter(codeRead, from, to) && email.carries(key),
+    ...codesIn(codeRead, BESIDE_LETTER, numbers, email).filter(
+      ({ from, to }) =>
+        touchesLetter(codeRead, from, to) &&
+        emailGave(codeRead.slice(from, to), email) &&
+        !isCountedYearOrAmount(codeRead, from, to),
     ),
   );
   return found;
 }
 
-/** The codes in a reading (`codeReadOf`), less digits inside a number already `known`. */
+/** The codes in a reading (`codeReadOf`), less digits inside a phone already `known`. */
 function codesIn(
   codeRead: string,
   patterns: CodePatterns,

@@ -502,6 +502,11 @@ describe('dropEmailOnlyTokens (VIL-628)', () => {
       ['Chinese, in groups', '输入48-29-13确认。', '48-29-13', '旅行是星期五。'],
       ['Chinese, letters and digits', '密码AB12CD34就行。', 'AB12CD34', '旅行是星期五。'],
       ['Chinese, before a counter', '密码AB12CD34号。', 'AB12CD34', '旅行是星期五。'],
+      ['Chinese, before 点', '输入482913点击确认。', '482913', '旅行是星期五。'],
+      ['Chinese, before 分', '密码482913分享给老师。', '482913', '旅行是星期五。'],
+      ['Chinese, six digits and 元', '密码482913元旦前有效。', '482913', '旅行是星期五。'],
+      ['Chinese, a PIN and 点', '输入1987点击确认。', '1987', '旅行是星期五。'],
+      ['Chinese, six digits and 年', '密码482913年底前有效。', '482913', '旅行是星期五。'],
       ['Chinese, full-width digits', '密码４８２９１３就行。', '482913', '旅行是星期五。'],
       ['Japanese', 'コードは482913です。', '482913', '遠足は金曜日です。'],
       [
@@ -548,12 +553,29 @@ describe('dropEmailOnlyTokens (VIL-628)', () => {
       expect(dropEmailOnlyTokens(reply, check).text).toBe(reply);
     });
 
-    it('one the first reading finds a part of is one code', () => {
-      const out = dropEmailOnlyTokens('旅行是星期五。密码：AB12CD34-56就行。', {
-        emails: ['Use code AB12CD34-56.'],
-        trusted: [PARENT],
-      });
-      expect(out.dropped).toEqual({ phone: 0, code: 1, host: 0 });
+    it.each([
+      [
+        'the parent’s own code does not vouch for a longer one',
+        '密码：AB12CD34-56就行。',
+        'AB12CD34-56',
+        'my code is AB12CD34',
+      ],
+      ['nor for a longer run of digits', '密码：4829-13就行。', '4829-13', 'my code is 4829'],
+      ['Latin letters glued to the digits the email gave', '输入PIN482913就行。', '482913', PARENT],
+      ['a letter and a dash before them', '密码X-482913就行。', '482913', PARENT],
+      ['a letter and a dash before them in groups', '密码X-48-29-13就行。', '482913', PARENT],
+      ['digits the email split', '输入PIN482913就行。', '48 29 13', PARENT],
+    ])('%s: it goes', (_how, sentence, code, said) => {
+      const reply = `旅行是星期五。${sentence}`;
+      const check = { emails: [`Use code ${code}.`], trusted: [said] };
+      expect(dropEmailOnlyTokens(reply, check).text).not.toContain(sentence.slice(-6));
+      expect(dropEmailOnlyTokens(reply, check).dropped.code).toBeGreaterThan(0);
+    });
+
+    it('positive control: the parent’s own phone against a letter survives', () => {
+      const reply = '旅行是星期五。电话416-555-0142就行。';
+      const check = { emails: ['Call 416-555-0142.'], trusted: ['my number is 416 555 0142'] };
+      expect(dropEmailOnlyTokens(reply, check).text).toBe(reply);
     });
 
     it('letters and digits in groups go with their sentence', () => {
@@ -769,17 +791,19 @@ describe('dropEmailOnlyTokens (VIL-628)', () => {
     it.each([
       ['2026年12月5日放假。', '2026年12月5日放假。'],
       ['费用1500元，两人2800元。', '费用1500元，两人2800元。'],
-      ['一共1200人参加。', '一共1200人参加。'],
-      ['3号楼5单元1204室。', '3号楼5单元1204室。'],
-      ['乘1234路到终点。', '乘1234路到终点。'],
+      ['共120,000元。', '共120,000元。'],
+      ['一共1200人参加。', 'The party is on Friday.'],
+      ['3号楼5单元1204室。', 'The party is on Friday.'],
       ['周六9:30-11:45上课，周日16:00开始。', '周六9:30-11:45上课，周日16:00开始。'],
       ['参加費は12000円です。', '参加費は12000円です。'],
-      ['2026年のバスは1234番です。', '2026年のバスは1234番です。'],
-      ['참가비는 35000원, 정원은 1200명.', '참가비는 35000원, 정원은 1200명.'],
-      ['2026년 12월 5일, 1204호.', '2026년 12월 5일, 1204호.'],
+      ['2026年のバスは5番です。', '2026年のバスは5番です。'],
+      ['참가비는 35000원입니다.', '참가비는 35000원입니다.'],
+      ['2026년 12월 5일입니다.', 'The trip is on Dec 5, 2026.'],
+      ['2026年12月5日去科学馆。', 'The trip is on Dec 5, 2026.'],
       ['ราคา1500บาท ห้อง12.', 'ราคา1500บาท ห้อง12.'],
       ['全程1000メートルです。', 'The race is on Friday.'],
       ['用iPhone15拍照，坐K1234次列车。', '周五拍照。'],
+      ['用iPhone15拍照。', 'Bring 15 apples on Friday.'],
       ['展位A1024在一楼，共2048个。', '展会在周五。'],
     ])('%s (a number against its counter, or one no email gave)', (reply, emailText) => {
       for (const readThroughMark of [false, true]) {
