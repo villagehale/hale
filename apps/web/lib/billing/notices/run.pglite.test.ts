@@ -2,6 +2,7 @@ import { type BillingNoticeEventFacts, schema } from '@hale/db';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSmsChannel } from '~/lib/channel/adapters/phone-sms';
+import { departCoParent } from '~/lib/channel/coparent/depart';
 import { ChannelRetryableError, dispatchLoopMessage } from '~/lib/channel/dispatch';
 import type { ChannelTransport, OutboundMessage } from '~/lib/channel/intake/transport';
 import {
@@ -9,6 +10,11 @@ import {
   familyOutboundTargetForUser,
 } from '~/lib/channel/linq/family-outbound';
 import { createLinqPhoneTransport } from '~/lib/channel/linq/transport';
+import { loadClaimShadowContext } from '~/lib/channel/reconcile/candidate-rows';
+import {
+  bindDispatchClaimEnforce,
+  createClaimEnforcer,
+} from '~/lib/channel/reconcile/claim-enforce';
 import type { Channel, ChannelSendOutcome, LoopMessage } from '~/lib/channel/types';
 import { buildDispatchPorts } from '~/lib/channel/wiring';
 import { resolveSendablePhone } from '~/lib/channels/sms-consent-core';
@@ -17,6 +23,7 @@ import { encryptString } from '~/lib/crypto/string-cipher';
 import { loopTemplateRenderer } from '~/lib/loop/templates/registry';
 import type { OpsPage, OpsPager } from '~/lib/monitoring/failure-page';
 import { assembleFamilyExport } from '~/lib/rights/export';
+import { scriptedClaimReader } from '~/lib/testing/claim-reader';
 import { type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
 import type { BillingNoticeCompose, BillingNoticeFacts } from './compose';
 import { recordBillingNoticeIntent } from './record';
@@ -30,8 +37,8 @@ import type { NoticeSubscription } from './subscription-read';
 
 /**
  * VIL-735 · the drain's half of a billing notice, on the shipped dispatch and real
- * migrations. Stood in: the writer (a model call), the subscription read (Stripe) and
- * Linq's chat list and send. What the model writes is the billing-notice eval's job.
+ * migrations. Stood in: the writer and the claim reader (model calls), the subscription
+ * read (Stripe) and Linq's chat list and send. What the models say is the evals' job.
  * Toronto in November is UTC-5.
  */
 
@@ -61,6 +68,7 @@ let pages: OpsPage[];
 let linqCalls: { userId: string; text: string }[];
 let linqAnswers: ChannelSendOutcome[];
 let composed: BillingNoticeFacts[];
+let claimReads: string[];
 let subscription: NoticeSubscription;
 let subscriptionReads: string[];
 
@@ -138,6 +146,7 @@ beforeEach(async () => {
   linqCalls = [];
   linqAnswers = [];
   composed = [];
+  claimReads = [];
   subscription = ACTIVE;
   subscriptionReads = [];
   // The tick reads every family's due rows, so one test's leftovers would be the next's.
@@ -236,11 +245,13 @@ type ComposeAnswer =
 function deps(
   over: Partial<BillingNoticeRunDeps> & {
     answers?: ComposeAnswer[];
+    /** Runs as the dispatch starts, before its claim gate reads the family's rows. */
+    atDispatch?: () => Promise<void>;
     /** Runs inside the dispatch's claim read: after every check the lane makes itself. */
     duringClaimRead?: () => Promise<void>;
   } = {},
 ) {
-  const { answers, duringClaimRead, ...rest } = over;
+  const { answers, atDispatch, duringClaimRead, ...rest } = over;
   const sms: Channel = {
     kind: 'sms',
     async send({ userId, rendered }) {
@@ -262,14 +273,20 @@ function deps(
       renderer: loopTemplateRenderer,
       now: () => clock.now,
     }),
-    claimEnforce: {
-      enforces: () => true,
-      decide: async () => {
-        await duringClaimRead?.();
-        return { status: 'clean' as const };
-      },
-      recordRefusal: async () => 'off' as const,
-    },
+    claimEnforce: bindDispatchClaimEnforce(
+      db.database,
+      createClaimEnforcer({
+        enforces: () => true,
+        reader: {
+          async read(input) {
+            claimReads.push(input.body);
+            await duringClaimRead?.();
+            return scriptedClaimReader(() => []).read(input);
+          },
+        },
+        loadContext: loadClaimShadowContext,
+      }),
+    ),
   });
   const pager: OpsPager = {
     async page(page) {
@@ -303,7 +320,10 @@ function deps(
       if (typeof next === 'function') return next(signal);
       return next ?? { status: 'written', text: defaultText(facts) };
     },
-    dispatch: (message: LoopMessage, guard) => dispatchLoopMessage(message, portsFor(guard)),
+    dispatch: async (message: LoopMessage, guard) => {
+      await atDispatch?.();
+      return dispatchLoopMessage(message, portsFor(guard));
+    },
     ...rest,
   };
   return built;
@@ -2389,6 +2409,17 @@ describe('what changed while the text was being written', () => {
     expect(row.nextTryAt).toEqual(later(AFTERNOON, 60));
   });
 
+  const ledgerOut = () =>
+    db.database
+      .select({ status: schema.channelMessages.status })
+      .from(schema.channelMessages)
+      .where(
+        and(
+          eq(schema.channelMessages.familyId, familyId),
+          eq(schema.channelMessages.direction, 'out'),
+        ),
+      );
+
   const removeSeat = async () => {
     await db.database
       .delete(schema.familyMembers)
@@ -2422,13 +2453,13 @@ describe('what changed while the text was being written', () => {
     ['the payer’s seat is no longer a parent’s', demoteSeat, 'recipient_gone'],
     ['the family asks for erasure', scheduleErasure, 'erasure_scheduled'],
   ] as const)('%s', (_label, change, reason) => {
-    const endedUnsent = async (id: string) => {
+    const endedUnsent = async (id: string, attempts = 0) => {
       expect(linqCalls).toHaveLength(0);
       const row = await noticeRow(id);
-      expect(row).toMatchObject({ status: 'dropped', dropReason: reason, attempts: 0 });
+      expect(row).toMatchObject({ status: 'dropped', dropReason: reason, attempts });
       expect(row.mayHaveLanded).toBe(false);
       expect((await auditRows('billing_notice_dropped')).map((a) => a.after)).toEqual([
-        { lane: row.lane, reason, attempts: 0 },
+        { lane: row.lane, reason, attempts },
       ]);
       expect(await auditRows('billing_notice_send_failed')).toHaveLength(0);
       expect(await auditRows('billing_notice_sent')).toHaveLength(0);
@@ -2453,6 +2484,30 @@ describe('what changed while the text was being written', () => {
           ],
         });
         await endedUnsent(notice.id);
+        expect(claimReads).toEqual([]);
+        expect(await ledgerOut()).toEqual([]);
+      },
+    );
+
+    it(`during a write that fails, ${reason}, no retry`, async () => {
+      const notice = await refundNotice();
+      await tick({
+        answers: [
+          async () => {
+            await change();
+            return { status: 'failed', reason: 'unwritten' };
+          },
+        ],
+      });
+      await endedUnsent(notice.id);
+    });
+
+    it.each([0, 3])(
+      `between the last check and the claim gate, ${reason}, no retry: %i tries so far`,
+      async (attempts) => {
+        const notice = await refundNotice({ attempts });
+        await tick({ atDispatch: change });
+        await endedUnsent(notice.id, attempts);
       },
     );
 
@@ -2469,6 +2524,61 @@ describe('what changed while the text was being written', () => {
       const row = await noticeRow(notice.id);
       expect(row).toMatchObject({ status: 'dropped', dropReason: reason, mayHaveLanded: true });
       expect(row.facts.refunds?.[0]?.refundedMinor).toBe(15900);
+    });
+  });
+
+  describe('the payer leaves the household for real', () => {
+    const leave = async () => {
+      await expect(
+        departCoParent(db.database, { familyId, actorUserId: parentUserId, now: clock.now }),
+      ).resolves.toMatchObject({ outcome: 'departed', channelRevoked: 1 });
+    };
+
+    beforeEach(async () => {
+      await db.database
+        .update(schema.familyMembers)
+        .set({ role: 'co_parent' })
+        .where(eq(schema.familyMembers.userId, parentUserId));
+    });
+
+    it.each(['during the write', 'during the claim read'] as const)(
+      '%s: recipient_gone, no text, no retry',
+      async (when) => {
+        const notice = await refundNotice();
+        await tick(
+          when === 'during the write'
+            ? {
+                answers: [
+                  async () => {
+                    await leave();
+                    return { status: 'written', text: "You're on Plus now." };
+                  },
+                ],
+              }
+            : { duringClaimRead: leave },
+        );
+        expect(linqCalls).toHaveLength(0);
+        expect(await noticeRow(notice.id)).toMatchObject({
+          status: 'dropped',
+          dropReason: 'recipient_gone',
+          attempts: 0,
+          mayHaveLanded: false,
+        });
+        expect(await auditRows('billing_notice_send_failed')).toEqual([]);
+        expect(pages).toEqual([]);
+        clock.now = later(AFTERNOON, 24 * 60);
+        await tick();
+        expect(linqCalls).toHaveLength(0);
+        expect(composed).toHaveLength(1);
+      },
+    );
+
+    it('a co-parent who stays gets one text (positive control)', async () => {
+      const notice = await refundNotice();
+      await tick();
+      expect(linqCalls.map((call) => call.userId)).toEqual([parentUserId]);
+      expect((await noticeRow(notice.id)).status).toBe('sent');
+      expect(claimReads).toHaveLength(1);
     });
   });
 

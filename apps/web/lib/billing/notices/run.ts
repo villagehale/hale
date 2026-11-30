@@ -390,6 +390,10 @@ async function writeAndSend(
     familyId: row.familyId,
     signal: AbortSignal.timeout(deadline),
   });
+  // Before the dispatch: its claim gate refuses a recipient with no seat as a failed read,
+  // and never reaches the check on the adapter.
+  const payer = await payerStanding(database, row.familyId, row.parentUserId);
+  if (payer.status === 'ended') return dropNotice(database, row, payer.reason, deps);
   if (written.status === 'failed') return failAttempt(database, row, written.reason, deps);
 
   // Writing can take minutes, and an opt-out hold can land in that time. The dispatch
@@ -464,6 +468,32 @@ async function writeAndSend(
   return settleDispatch(database, row, result, deps);
 }
 
+type PayerStanding =
+  | { status: 'standing'; planTier: string }
+  | { status: 'ended'; reason: typeof RECIPIENT_GONE | typeof ERASURE_SCHEDULED };
+
+/** Whether anyone is left to tell: the family is not being erased and the payer has a seat. */
+async function payerStanding(
+  database: Database,
+  familyId: string,
+  parentUserId: string,
+): Promise<PayerStanding> {
+  const [family] = await database
+    .select({
+      planTier: schema.families.planTier,
+      scheduledDeletionAt: schema.families.scheduledDeletionAt,
+    })
+    .from(schema.families)
+    .where(eq(schema.families.id, familyId))
+    .limit(1);
+  if (!family || family.scheduledDeletionAt !== null) {
+    return { status: 'ended', reason: ERASURE_SCHEDULED };
+  }
+  const seat = await confirmPayerSeat(database, familyId, parentUserId);
+  if (seat.status !== 'resolved') return { status: 'ended', reason: RECIPIENT_GONE };
+  return { status: 'standing', planTier: family.planTier };
+}
+
 /**
  * The last read before the text leaves, after the writer and the claim reader have had
  * their minutes. The payer may have left the family, or the family asked for erasure: the
@@ -476,19 +506,10 @@ async function heldAtSend(
   row: BillingNotice & { parentUserId: string },
   plan: BillingPlanName,
 ): Promise<HeldAtSend | null> {
-  const [family] = await database
-    .select({
-      planTier: schema.families.planTier,
-      scheduledDeletionAt: schema.families.scheduledDeletionAt,
-    })
-    .from(schema.families)
-    .where(eq(schema.families.id, row.familyId))
-    .limit(1);
-  if (!family || family.scheduledDeletionAt !== null) return ERASURE_SCHEDULED;
-  const seat = await confirmPayerSeat(database, row.familyId, row.parentUserId);
-  if (seat.status !== 'resolved') return RECIPIENT_GONE;
+  const payer = await payerStanding(database, row.familyId, row.parentUserId);
+  if (payer.status === 'ended') return payer.reason;
   if (await isParentHeld(database, row.parentUserId)) return OPT_OUT_HELD;
-  if (billingPlanName(family.planTier) !== plan) return FACTS_MOVED;
+  if (billingPlanName(payer.planTier) !== plan) return FACTS_MOVED;
   // This row takes no merges now, so a newer row is that event's own text.
   if (row.mayHaveLanded) return null;
   const [newer] = await database
@@ -878,6 +899,7 @@ async function returnToOpen(
 /**
  * One failed try. `attempts` is written only here, so nothing counts a try twice. The next
  * try is a fresh model write through every gate; the last one drops the row and pages.
+ * A payer who is gone by now is not a failed try: the notice ends, whatever failed first.
  */
 async function failAttempt(
   database: Database,
@@ -900,7 +922,12 @@ async function failAttempt(
     .limit(1);
   if (!current) return 'skipped';
   // The tick's copy of a row it closed has no payer; a gate's copy has one not yet stored.
-  const held = { ...row, parentUserId: row.parentUserId ?? current.parentUserId };
+  const parentUserId = row.parentUserId ?? current.parentUserId;
+  const held = { ...row, parentUserId };
+  if (parentUserId !== null) {
+    const payer = await payerStanding(database, row.familyId, parentUserId);
+    if (payer.status === 'ended') return dropNotice(database, held, payer.reason, deps);
+  }
   const now = deps.now();
   const step = nextComposeHold(row.attempts, now);
   if (step.action === 'exhausted') {
