@@ -70,7 +70,7 @@ import {
 import {
   LINQ_EFFECT_DELIVERY_UNKNOWN,
   LINQ_EFFECT_TEMPLATE_KEY,
-  type LinqEffectWithheld,
+  type LinqMomentWithheld,
   sharedLinqEffectDecider,
 } from '~/lib/channel/linq/effect';
 import { familySpeechLanguage } from '~/lib/channel/linq/family-outbound';
@@ -1535,18 +1535,11 @@ async function routeChannelMessageInner(
         audience: inGroup || job.in_group === undefined ? 'group' : 'direct',
         parentAttachments: (context.media ?? []).map((part) => part.kind),
       },
-      // A medical answer or a safety reply (a crisis among them) never carries an effect,
-      // so the read is never asked: the lane's own facts about the reply decide, not its
-      // words.
-      effectRead:
-        medicalSource !== null
-          ? { withheld: 'medical_reply' }
-          : safetyReply
-            ? { withheld: 'safety_reply' }
-            : {
-                // A chat Linq did not say is 1:1 might be a group, so it is read as one.
-                audience: inGroup || job.in_group === undefined ? 'group' : 'direct',
-              },
+      // A medical answer or a safety reply (a crisis among them) always goes as its own
+      // words: the lane's own facts about the reply decide, not its words.
+      withheld: medicalSource !== null ? 'medical_reply' : safetyReply ? 'safety_reply' : undefined,
+      // A chat Linq did not say is 1:1 might be a group, so it is read as one.
+      effectRead: { audience: inGroup || job.in_group === undefined ? 'group' : 'direct' },
     });
 
   const answerAsker = async (
@@ -4077,9 +4070,11 @@ type SendReplyArgs = {
     audience: 'direct' | 'group';
     parentAttachments: readonly InboundMediaPart['kind'][];
   };
-  /** What the VIL-473 effect read sees beside the two bodies, or why this reply is
-   * withheld from it. Absent: no effect. */
-  effectRead?: { audience: 'direct' | 'group' } | { withheld: LinqEffectWithheld };
+  /** What the VIL-473 effect read sees beside the two bodies. Absent: no effect. */
+  effectRead?: { audience: 'direct' | 'group' };
+  /** Why this reply goes as its own words, with no iMessage moment in their place or
+   * beside them. Absent: it may have one. */
+  withheld?: LinqMomentWithheld;
   /** The text is about sign-up asks ({@link HandlerVerdict.stamp}): it goes plain, and the
    * stamp brackets its transport call. */
   stamp?: SendStamp;
@@ -4179,13 +4174,9 @@ async function sendReply(deps: ChannelRouterDeps, args: SendReplyArgs): Promise<
         ...(args.stickerRead
           ? { sticker: { decider: sharedLinqStickerDecider(), ...args.stickerRead } }
           : {}),
+        ...(args.withheld ? { withheld: args.withheld } : {}),
         ...(args.effectRead
-          ? {
-              effect:
-                'withheld' in args.effectRead
-                  ? args.effectRead
-                  : { decider: sharedLinqEffectDecider(), ...args.effectRead },
-            }
+          ? { effect: { decider: sharedLinqEffectDecider(), ...args.effectRead } }
           : {}),
       });
     } catch (err) {
@@ -4593,13 +4584,9 @@ async function sendReplySet(
         ...(args.stickerRead
           ? { sticker: { decider: sharedLinqStickerDecider(), ...args.stickerRead } }
           : {}),
+        ...(args.withheld ? { withheld: args.withheld } : {}),
         ...(args.effectRead
-          ? {
-              effect:
-                'withheld' in args.effectRead
-                  ? args.effectRead
-                  : { decider: sharedLinqEffectDecider(), ...args.effectRead },
-            }
+          ? { effect: { decider: sharedLinqEffectDecider(), ...args.effectRead } }
           : {}),
       });
       if (moment.handled === 'effect') {

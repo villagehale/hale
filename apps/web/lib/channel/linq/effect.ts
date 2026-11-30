@@ -49,11 +49,10 @@ export const LINQ_EFFECT_TEMPLATE_KEY = 'linq:effect';
 export const LINQ_EFFECT_DELIVERY_UNKNOWN = 'delivery_unknown';
 
 /**
- * Why a reply was never offered to the effect read, by the lane's own facts about it:
+ * Why a reply goes as its own words and nothing else, by the lane's own facts about it:
  * a medical answer, or a safety moment (someone hurt, ill, in danger or in crisis).
- * Each is logged by name, apart from a reply nothing wired a read for.
  */
-export type LinqEffectWithheld = 'medical_reply' | 'safety_reply';
+export type LinqMomentWithheld = 'medical_reply' | 'safety_reply';
 
 /** Latest effect reply in this chat, from the outbound ledger. */
 export async function lastLinqEffectAt(database: Database, chatId: string): Promise<Date | null> {
