@@ -437,9 +437,9 @@ const OPS_PAGE_PER_REF = [
 ] as const;
 type OpsPagePerRefSite = (typeof OPS_PAGE_PER_REF)[number];
 
-/** Sites paged once per day rather than once per hour: an hourly cron finds the same people
- * waiting every time. */
-const OPS_PAGE_DAILY: readonly OpsPageSite[] = ['erased_person_waiting'];
+/** Sites paged once a UTC day rather than once an hour: a silent loop stays silent, and a
+ * person waiting stays waiting, until someone acts. */
+const OPS_PAGE_DAILY: readonly OpsPageSite[] = ['loop_silent', 'erased_person_waiting'];
 
 /** A page's facts, from its site's vocabulary: never a body, phone or name. `ref` is the
  * id of the one row ops resolves the page from; anything but a row id travels as
@@ -852,23 +852,16 @@ function providerIncidentWindow(now: Date): Date {
   return new Date(Math.floor(now.getTime() / windowMs) * windowMs);
 }
 
-/** The window in which a second page of the same claim is `already_paged`. */
-function opsPageWindowStart(page: OpsPage, now: Date): Date {
-  return OPS_PAGE_DAILY.includes(page.site)
-    ? new Date(Math.floor(now.getTime() / DAY_MS) * DAY_MS)
-    : hourWindowStart(now);
-}
-
 function hourWindowStart(now: Date): Date {
   return new Date(
     Math.floor(now.getTime() / DEFERRED_PILEUP_WINDOW_MS) * DEFERRED_PILEUP_WINDOW_MS,
   );
 }
 
-/** The window one page of this site stands for: an hour, or a UTC day for a silent loop,
- * which stays silent until someone acts. */
+/** The window one page of this site stands for: an hour, or a UTC day for one of
+ * {@link OPS_PAGE_DAILY}. */
 function opsPageWindowStart(page: OpsPage, now: Date): Date {
-  if (page.site !== 'loop_silent') return hourWindowStart(now);
+  if (!OPS_PAGE_DAILY.includes(page.site)) return hourWindowStart(now);
   return new Date(Math.floor(now.getTime() / DAY_MS) * DAY_MS);
 }
 
