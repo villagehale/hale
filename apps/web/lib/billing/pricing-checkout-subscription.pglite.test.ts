@@ -289,6 +289,9 @@ const IDS_READ = /^select "stripe_customer_id", "stripe_subscription_id" from "f
 
 const IDS_WRITE = /^update "families" set .*"stripe_subscription_id"/;
 
+/** withBoundFamily's one statement. */
+const BOUND_READ = /from "families" inner join "pricing_checkout_payments"/;
+
 /** Runs `act` in place of that statement. */
 function onceBound(act: () => Promise<never>): () => void {
   let bound = false;
@@ -642,6 +645,55 @@ describe.each(FLAG_SETS)('flags: %s', (_name, flags) => {
 
       expect((await familyOf(purchase)).stripeSubscriptionId).toBe(purchase.subscriptionId);
     });
+
+    it.each([
+      ['canceled', 'deleted', {}, 'free', 1],
+      ['moved to Max', 'updated', { price: { id: MAX } }, 'family', 0],
+    ] as const)(
+      'a subscription %s while the code binds it is asked for again, and reaches its family',
+      async (_what, kind, change, plan, notices) => {
+        const purchase = await buy();
+        const code = await codeFor(purchase);
+        const [item] = subscription(purchase.subscriptionId).items.data;
+        const changed = {
+          id: `evt_race_${purchase.subscriptionId}`,
+          type: `customer.subscription.${kind}`,
+          created: nowSeconds() + 1,
+          livemode: true,
+          data: {
+            object: {
+              ...snapshot(purchase.subscriptionId),
+              ...(kind === 'deleted'
+                ? { status: 'canceled', cancellation_details: { reason: 'cancellation_requested' } }
+                : { items: { data: [{ ...item, ...change }] } }),
+            },
+          },
+        };
+        const query = test.client.query.bind(test.client);
+        let binding: Promise<unknown> | null = null;
+        const spy = vi.spyOn(test.client, 'query').mockImplementation((async (
+          ...args: Parameters<typeof query>
+        ) => {
+          const result = await query(...args);
+          if (BOUND_READ.test(args[0]) && !binding) {
+            binding = verify(purchase, code);
+            expect(await binding).toEqual({ http: 200, status: 'verified' });
+          }
+          return result;
+        }) as typeof test.client.query);
+
+        expect(await redeliver(changed)).toEqual({ status: 'retry', reason: 'purchase_bound' });
+        spy.mockRestore();
+        expect(await planOf(purchase)).toBe('plus');
+
+        if (kind === 'deleted') subscription(purchase.subscriptionId).status = 'canceled';
+        else if (item) item.price = { id: MAX };
+        later(60);
+        expect(await redeliver(changed)).toEqual({ status: 'applied' });
+        expect(await planOf(purchase)).toBe(plan);
+        expect(await cancelNotices(purchase)).toEqual(Array(notices).fill(purchase.subscriptionId));
+      },
+    );
 
     it('a subscription no /pricing purchase was bound from is not looked up', async () => {
       const other = await seedFamily(test.database);

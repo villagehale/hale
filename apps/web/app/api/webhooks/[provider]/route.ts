@@ -80,6 +80,14 @@ export async function POST(req: NextRequest, context: RouteContext) {
     // After conversions on purpose: a retry of this event answers `duplicate` and would
     // never report the purchase again. A thrown write stays a 500 so Stripe redelivers.
     await recordBillingNoticeIntent(db(), billingEvent, applied);
+    // A code that was binding this purchase while the event was read has its family now.
+    // Nothing was claimed, so Stripe's next delivery applies it.
+    if (
+      applied.status === 'unbound' &&
+      (await withBoundFamily(db(), billingEvent)) !== billingEvent
+    ) {
+      return NextResponse.json({ status: 'retry', reason: 'purchase_bound' }, { status: 503 });
+    }
     const body: { status: string; opsAlert?: string } = { status: applied.status };
     if (applied.status === 'refund_ready') {
       body.opsAlert = applied.opsAlert;
