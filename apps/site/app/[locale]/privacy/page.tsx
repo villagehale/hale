@@ -5,6 +5,7 @@ import { localeHref } from '~/i18n/navigation';
 import type { Locale } from '~/i18n/routing';
 import { pageSource } from '~/lib/page-source';
 import { shareCardImage, shareQueryForRequest } from '~/lib/site/share-cards';
+import { assertLocale } from '~/i18n/known-locale';
 
 /**
  * villagehale.com/privacy — the canonical home for the Privacy Policy
@@ -90,6 +91,7 @@ export async function generateMetadata({
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
   const { locale } = await params;
+  assertLocale(locale);
   const image = shareCardImage('privacy', await shareQueryForRequest(locale, await searchParams));
   return {
     title: TITLE,
@@ -141,6 +143,7 @@ export default async function PrivacyPage({
   searchParams?: Promise<{ s?: string | string[] }>;
 }) {
   const { locale } = await params;
+  assertLocale(locale);
   return (
     <LegalLayout
       locale={locale}

@@ -6,6 +6,7 @@ import { getTranslator } from '~/i18n/server';
 import { intakePrefill } from '~/lib/intake-prefill';
 import { shareQueryForRequest } from '~/lib/site/share-cards';
 import { parseSourceCode, readSmsNumber } from '~/lib/text-entry';
+import { assertLocale } from '~/i18n/known-locale';
 
 /**
  * villagehale.com/text — the QR cards' landing surface, and the destination of
@@ -27,6 +28,7 @@ export async function generateMetadata({
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
   const { locale } = await params;
+  assertLocale(locale);
   const t = getTranslator(locale, 'Text');
   const title = t('metaTitle');
   const description = t('metaDescription');
@@ -48,6 +50,7 @@ export default async function TextEntryPage({
   searchParams?: Promise<{ s?: string | string[] }>;
 }) {
   const { locale } = await params;
+  assertLocale(locale);
   // Same validator the header pill's first-touch reader uses. Absent, repeated,
   // or not a source code → null, and the door stays the bare hello.
   const source = parseSourceCode((await searchParams)?.s);

@@ -10,6 +10,7 @@ import { homeMetadata } from '~/lib/site/home-meta';
 import { shareQueryForRequest } from '~/lib/site/share-cards';
 import { siteJsonLd } from '~/lib/site/structured-data';
 import { readSmsNumber } from '~/lib/text-entry';
+import { assertLocale } from '~/i18n/known-locale';
 
 /**
  * villagehale.com. One landing, in every language — the redesigned shore.
@@ -30,6 +31,7 @@ export async function generateMetadata({
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
   const { locale } = await params;
+  assertLocale(locale);
   // The layout cannot see the review query. This replaces its preview image
   // so ?promo_phase=holiday on the homepage is the card the HTML advertises.
   return homeMetadata(locale, await shareQueryForRequest(locale, await searchParams));
@@ -43,6 +45,7 @@ export default async function LandingPage({
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { locale } = await params;
+  assertLocale(locale);
   const smsNumber = readSmsNumber(process.env.NEXT_PUBLIC_HALE_SMS_NUMBER);
   const source = await pageSource(searchParams);
   const promo = await requestHolidayPromo(locale, searchParams);

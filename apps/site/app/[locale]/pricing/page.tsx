@@ -12,6 +12,7 @@ import { requestBlackFridayOffer, requestHolidayPromo } from '~/lib/promo/server
 import { shareCardImage, shareQueryForRequest } from '~/lib/site/share-cards';
 import { pricingJsonLd } from '~/lib/site/structured-data';
 import { readSmsNumber } from '~/lib/text-entry';
+import { assertLocale } from '~/i18n/known-locale';
 
 interface PageProps {
   params: Promise<{ locale: Locale }>;
@@ -23,6 +24,7 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { locale } = await params;
+  assertLocale(locale);
   const t = getTranslator(locale, 'Pricing');
   const title = t('metaTitle');
   const description = t('metaDescription');
@@ -46,6 +48,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
 
 export default async function PricingPage({ params, searchParams }: PageProps) {
   const { locale } = await params;
+  assertLocale(locale);
   const priceSurface = sitePriceSurface();
   const checkoutCurrency = await visitorCheckoutCurrency();
   const currency = checkoutCurrency ?? 'CAD';

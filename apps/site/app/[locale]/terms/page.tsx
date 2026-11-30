@@ -5,6 +5,7 @@ import { localeHref } from '~/i18n/navigation';
 import type { Locale } from '~/i18n/routing';
 import { pageSource } from '~/lib/page-source';
 import { shareCardImage, shareQueryForRequest } from '~/lib/site/share-cards';
+import { assertLocale } from '~/i18n/known-locale';
 
 /**
  * villagehale.com/terms — the canonical home for the Terms of Service
@@ -66,6 +67,7 @@ export async function generateMetadata({
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
   const { locale } = await params;
+  assertLocale(locale);
   const image = shareCardImage('terms', await shareQueryForRequest(locale, await searchParams));
   return {
     title: TITLE,
@@ -120,6 +122,7 @@ export default async function TermsPage({
   searchParams?: Promise<{ s?: string | string[] }>;
 }) {
   const { locale } = await params;
+  assertLocale(locale);
   return (
     <LegalLayout
       locale={locale}

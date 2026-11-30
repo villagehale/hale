@@ -1,6 +1,7 @@
 import { permanentRedirect } from 'next/navigation';
 import { localeHref } from '~/i18n/navigation';
 import type { Locale } from '~/i18n/routing';
+import { assertLocale } from '~/i18n/known-locale';
 
 /**
  * RETIRED (receipts-room slimdown) — every per-age checkpoint page, retired with its
@@ -14,5 +15,6 @@ export default async function MilestoneAgePage({
   params: Promise<{ locale: Locale; age: string }>;
 }): Promise<never> {
   const { locale } = await params;
+  assertLocale(locale);
   permanentRedirect(localeHref(locale, '/'));
 }

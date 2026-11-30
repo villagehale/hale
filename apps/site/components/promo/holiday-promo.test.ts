@@ -395,7 +395,8 @@ describe('fr and zh promo copy', () => {
         expect(offer).toContain('<s class="promo-price-regular">329 $/an</s>');
         expect(offer).toContain('<s class="promo-price-regular">159 $/an</s>');
         expect(offer).toContain('<b>59 $/an</b>');
-        expect(offer).toContain('class="promo-price-per">/an</span>');
+        expect(offer).toContain('class="promo-price-per">$/an</span>');
+        expect(offer).not.toContain('class="promo-price-sym"');
         expect(offer).not.toContain('/yr');
         expect(offer).not.toContain('Tu textes déjà Hale?');
       } else if (locale === 'zh') {
