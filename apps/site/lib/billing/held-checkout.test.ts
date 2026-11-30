@@ -6,6 +6,7 @@ import {
   stripeError,
 } from '../../../web/lib/testing/fake-stripe';
 import * as route from '../../app/api/checkout/route';
+import { DIRECT_CHECKOUT_SUBMIT_MESSAGE } from './direct-checkout';
 import { heldCheckoutCookie } from './held-checkout';
 
 /**
@@ -76,7 +77,13 @@ function browser(door: Door) {
   const jar = new Map<string, string>();
   return {
     jar,
-    async open(path: string, tap = newTap(), headers: Record<string, string> = {}) {
+    /** `ids` go where the sale button puts them: in a tap's body, or on the consented fetch. */
+    async open(
+      path: string,
+      tap = newTap(),
+      headers: Record<string, string> = {},
+      ids: Record<string, string> = {},
+    ) {
       const cookie = [...jar].map(([name, value]) => `${name}=${value}`).join('; ');
       const init = {
         headers: {
@@ -84,13 +91,23 @@ function browser(door: Door) {
           'sec-fetch-site': 'same-origin',
           ...(cookie ? { cookie } : {}),
           ...headers,
+          ...(door === 'link' && Object.keys(ids).length > 0
+            ? {
+                'x-hale-checkout': 'json',
+                'x-hale-checkout-ids': new URLSearchParams(ids).toString(),
+              }
+            : {}),
         },
       };
       const url = `${ORIGIN}${path}`;
       const res =
         door === 'tap'
           ? await route.POST(
-              new Request(url, { ...init, method: 'POST', body: new URLSearchParams({ tap }) }),
+              new Request(url, {
+                ...init,
+                method: 'POST',
+                body: new URLSearchParams({ ...ids, tap }),
+              }),
             )
           : await route.GET(new Request(url, init));
       const set = res.headers.get('set-cookie')?.match(/^([^=]+)=([^;]+)/);
@@ -98,6 +115,11 @@ function browser(door: Door) {
       return res;
     },
   };
+}
+
+/** The page a tap opens: the redirect of a navigation, or the answer of the consented fetch. */
+async function opened(res: Response): Promise<unknown> {
+  return res.headers.get('location') ?? ((await res.json()) as Record<string, unknown> | null)?.url;
 }
 
 function payable() {
@@ -150,6 +172,28 @@ describe.each(DOORS)('ONE_OPEN_CHECKOUT_ENABLED on, opened by a %s', (door) => {
     expect(max.headers.get('location')).toBe(payable()[0]?.url);
     expect(started).toBe(2);
   });
+
+  it.each([
+    ['another language', 'fr', 'expired', 2],
+    ['the same language', 'en', 'open', 1],
+  ] as const)(
+    'a tap from a page in %s (%s): the English session is %s',
+    async (_what, locale, status, made) => {
+      const from = (page: string) => ({ referer: `${ORIGIN}/${page}/pricing` });
+      const visitor = browser(door);
+      await visitor.open(PLUS, newTap(), from('en'));
+      const [english] = payable();
+
+      const res = await visitor.open(PLUS, newTap(), from(locale));
+
+      expect(english?.status).toBe(status);
+      expect(creates()).toBe(made);
+      const [left, ...more] = payable();
+      expect(more).toEqual([]);
+      expect(res.headers.get('location')).toBe(left?.url);
+      expect(left?.custom_text.submit?.message).toBe(DIRECT_CHECKOUT_SUBMIT_MESSAGE[locale]);
+    },
+  );
 
   it('two taps at once on the open session’s plan get the same session', async () => {
     const visitor = browser(door);
@@ -289,57 +333,67 @@ describe.each(DOORS)('ONE_OPEN_CHECKOUT_ENABLED on, opened by a %s', (door) => {
 
   const FBP = 'fb.1.1764680000000.1234567890';
   const FBC = 'fb.1.1764680000000.click_one';
-  const IDS =
-    '&ph_distinct_id=visitor_abcdefghij&ph_session_id=01930000-0000-7000-8000-000000000001';
+  const IDS = {
+    ph_distinct_id: 'visitor_abcdefghij',
+    ph_session_id: '01930000-0000-7000-8000-000000000001',
+  };
 
-  describe.each<[string, Record<string, string>, string, Record<string, string>]>([
-    ['the Meta browser id', { _fbp: FBP }, '', { fbp: FBP }],
-    ['the Meta click id', { _fbc: FBC }, '', { fbc: FBC }],
-    [
-      'the PostHog ids',
-      {},
-      IDS,
-      {
-        ph_distinct_id: 'visitor_abcdefghij',
-        ph_session_id: '01930000-0000-7000-8000-000000000001',
-      },
-    ],
-  ])('a session that carries %s', (_what, cookies, query, carried) => {
+  describe.each<[string, Record<string, string>, Record<string, string>, object]>([
+    ['the Meta browser id', { _fbp: FBP }, {}, { fbp: FBP }],
+    ['the Meta click id', { _fbc: FBC }, {}, { fbc: FBC }],
+    ['the PostHog ids', {}, IDS, { ...IDS, checkout_ref: expect.stringMatching(/^[0-9a-f]{32}$/) }],
+  ])('a session that carries %s', (_what, cookies, ids, carried) => {
+    type Visitor = ReturnType<typeof browser>;
+    const refuses = ({ jar }: Visitor) => {
+      for (const name of Object.keys(cookies)) jar.delete(name);
+    };
+    const consents = ({ jar }: Visitor) => {
+      for (const [name, value] of Object.entries(cookies)) jar.set(name, value);
+    };
+    const consentedTap = (visitor: Visitor) => visitor.open(PLUS, newTap(), {}, ids);
+
     it('is expired and replaced by one that carries none, once the visitor refuses', async () => {
       const visitor = browser(door);
-      for (const [name, value] of Object.entries(cookies)) visitor.jar.set(name, value);
-      await visitor.open(PLUS + query);
+      consents(visitor);
+      await consentedTap(visitor);
       const [consented] = payable();
       expect(consented?.metadata).toMatchObject(carried);
 
-      for (const name of Object.keys(cookies)) visitor.jar.delete(name);
+      refuses(visitor);
       const res = await visitor.open(PLUS);
 
       expect(consented?.status).toBe('expired');
       const [left, ...more] = payable();
       expect(more).toEqual([]);
-      expect(res.headers.get('location')).toBe(left?.url);
-      for (const key of ['fbp', 'fbc', 'ph_distinct_id', 'ph_session_id']) {
+      expect(await opened(res)).toBe(left?.url);
+      for (const key of ['fbp', 'fbc', 'ph_distinct_id', 'ph_session_id', 'checkout_ref']) {
         expect(left?.metadata).not.toHaveProperty(key);
       }
     });
 
     it('is the session a visitor gets back while the consent stands', async () => {
       const visitor = browser(door);
-      for (const [name, value] of Object.entries(cookies)) visitor.jar.set(name, value);
-      await visitor.open(PLUS + query);
-      const res = await visitor.open(PLUS + query);
-      expect(res.headers.get('location')).toBe(fake.checkoutSessions.get('cs_test_1')?.url);
+      consents(visitor);
+      await consentedTap(visitor);
+      expect(payable()[0]?.metadata).toMatchObject(carried);
+      const res = await consentedTap(visitor);
+      expect(await opened(res)).toBe(fake.checkoutSessions.get('cs_test_1')?.url);
       expect(creates()).toBe(1);
     });
 
     it('is not asked for: one made before the consent is still given back', async () => {
       const visitor = browser(door);
       await visitor.open(PLUS);
-      for (const [name, value] of Object.entries(cookies)) visitor.jar.set(name, value);
-      const res = await visitor.open(PLUS + query);
-      expect(res.headers.get('location')).toBe(payable()[0]?.url);
+      const [before] = payable();
+      consents(visitor);
+      const res = await consentedTap(visitor);
+      expect(await opened(res)).toBe(before?.url);
       expect(creates()).toBe(1);
+
+      const another = browser(door);
+      consents(another);
+      await consentedTap(another);
+      expect(fake.checkoutSessions.get('cs_test_2')?.metadata).toMatchObject(carried);
     });
   });
 

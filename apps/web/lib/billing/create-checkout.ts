@@ -122,9 +122,13 @@ export async function createBillingCheckout(input: {
     return { status: 'not_found' };
   }
   const env = input.env ?? process.env;
-  if (familyAlreadySubscribed(family)) {
+  /** Every answer without a checkout: most of them never read the family's last session. */
+  const refused = <T>(result: T): T => {
     if (oneOpenCheckoutEnabled(env)) settleCloseAfterAnswer({ database, client, familyId });
-    return { status: 'already_paid' };
+    return result;
+  };
+  if (familyAlreadySubscribed(family)) {
+    return refused({ status: 'already_paid' });
   }
 
   const now = input.now ?? new Date();
@@ -132,7 +136,7 @@ export async function createBillingCheckout(input: {
     foundingWindowOpen(now, env) &&
     (holidayPromoEnabled(env) || isPromoPreviewFamily(familyId, env));
   if (promoActive && (!isPromoPriceId(priceId, env) || period !== 'annual')) {
-    return { status: 'founding_only' };
+    return refused({ status: 'founding_only' });
   }
 
   const params: CheckoutSessionParams = {
@@ -168,7 +172,7 @@ export async function createBillingCheckout(input: {
       audit,
       page: input.page ?? pageOps,
     });
-    if (result.status !== 'created') return result;
+    if (result.status !== 'created') return refused(result);
     url = result.url;
     opened = !result.reused;
   } else {

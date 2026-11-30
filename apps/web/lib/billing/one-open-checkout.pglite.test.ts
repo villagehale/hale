@@ -1,5 +1,5 @@
 import { QUERY_TIMEOUT_MS, schema } from '@hale/db';
-import { and, asc, eq } from 'drizzle-orm';
+import { type SQL, and, asc, eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeFunnelSender } from '~/lib/analytics/funnel.testkit';
 import { FakeOtpSender } from '~/lib/channels/otp-sender';
@@ -163,7 +163,8 @@ async function closes(familyId: string, verb = 'billing_checkout_expired') {
   const rows = await test.database
     .select({ actor: schema.auditLog.actor, before: schema.auditLog.before })
     .from(schema.auditLog)
-    .where(and(eq(schema.auditLog.familyId, familyId), eq(schema.auditLog.actionTaken, verb)));
+    .where(and(eq(schema.auditLog.familyId, familyId), eq(schema.auditLog.actionTaken, verb)))
+    .orderBy(asc(schema.auditLog.occurredAt));
   return rows.map((row) => ({
     sessionId: (row.before as { sessionId?: string } | null)?.sessionId,
     actor: row.actor,
@@ -554,6 +555,9 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on', () => {
     const payable = fake.payableCheckoutSessions(parent.familyId);
     expect(payable).toHaveLength(1);
     expect(theirs).toEqual({ status: 'created', url: payable[0]?.url });
+    const close = { sessionId: mineSession?.id, actor: coParent.userId };
+    expect(await closes(parent.familyId, 'billing_checkout_expire_started')).toEqual([close]);
+    expect(await closes(parent.familyId)).toEqual([close]);
   });
 
   it('a session paid before its webhook landed refuses a second checkout until that plan ends', async () => {
@@ -783,6 +787,17 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, every session Hale closed is named by on
     return open;
   };
 
+  const closeAsks = (familyId: string) => closes(familyId, 'billing_checkout_expire_started');
+
+  /** A close that Stripe made, whose answer and whose later reads never came. */
+  function losesTheCloseAndGoesDown(): void {
+    shortLimits();
+    fake.intercept(isExpire, (call) => {
+      fake.intercept(isRead, neverAnswers);
+      return closedAndNeverAnswered(call);
+    });
+  }
+
   it('a close Stripe made and answered with an error: the tap goes on, with one row', async () => {
     const parent = await signedInParent();
     await checkout(parent, PLUS);
@@ -850,7 +865,11 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, every session Hale closed is named by on
     expect(await closes(parent.familyId)).toEqual([row]);
   });
 
-  async function askedToClose(parent: Parent, sessionId: string, occurredAt = new Date()) {
+  async function askedToClose(
+    parent: Parent,
+    sessionId: string,
+    occurredAt: Date | SQL = sql`clock_timestamp()`,
+  ) {
     await test.database.insert(schema.auditLog).values({
       familyId: parent.familyId,
       actor: parent.userId,
@@ -877,15 +896,179 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, every session Hale closed is named by on
     expect(await closes(parent.familyId)).toEqual([{ sessionId: open.id, actor: coParent.userId }]);
   });
 
+  it('a close another adult had asked for names the adult whose request made it', async () => {
+    const parent = await signedInParent();
+    const coParent = await secondParent(parent.familyId);
+    await checkout(parent, PLUS);
+    const { id } = openSession(parent.familyId);
+    fake.intercept(isExpire, () => stripeError(500), 1);
+    await expect(checkout(coParent, PLUS)).rejects.toThrow(/was not expired/);
+    await afterTheAnswer();
+    expect(await closeAsks(parent.familyId)).toEqual([{ sessionId: id, actor: coParent.userId }]);
+    expect(await checkout(parent, PLUS)).toEqual({
+      status: 'created',
+      url: openSession(parent.familyId).url,
+    });
+    shortLimits();
+    fake.intercept(isExpire, closedAndNeverAnswered, 1);
+
+    await expect(checkout(parent, MAX)).rejects.toThrow(/was not expired/);
+    await afterTheAnswer();
+
+    expect(await closeAsks(parent.familyId)).toEqual([
+      { sessionId: id, actor: coParent.userId },
+      { sessionId: id, actor: parent.userId },
+    ]);
+    expect(await closes(parent.familyId)).toEqual([{ sessionId: id, actor: parent.userId }]);
+  });
+
+  it('two adults who ask for the same close at once both get an answer, and one row says who made it', async () => {
+    const parent = await signedInParent();
+    const coParent = await secondParent(parent.familyId);
+    await checkout(parent, PLUS);
+    const { id } = openSession(parent.familyId);
+    const expired = () => fake.calls.filter((c) => isExpire(c) && c.path.includes(id)).length;
+
+    const both = await Promise.all([checkout(parent, MAX), checkout(coParent, MAX)]);
+
+    expect(both.map((answer) => answer.status)).toEqual(['created', 'created']);
+    expect(fake.payableCheckoutSessions(parent.familyId)).toHaveLength(1);
+    const asks = (await closeAsks(parent.familyId)).filter((ask) => ask.sessionId === id);
+    expect(asks).toHaveLength(2);
+    expect(expired()).toBe(1);
+    const rows = (await closes(parent.familyId)).filter((row) => row.sessionId === id);
+    expect(rows).toEqual([asks[1]]);
+  });
+
+  it('an adult whose ask was overtaken by one that did nothing asks again, and is answered', async () => {
+    const parent = await signedInParent();
+    const coParent = await secondParent(parent.familyId);
+    await checkout(parent, PLUS);
+    const { id } = openSession(parent.familyId);
+    // The other adult's request ends after its first row, as a process that dies does.
+    const original = test.client.transaction.bind(test.client);
+    const spy = vi.spyOn(test.client, 'transaction').mockImplementation(async (callback) => {
+      spy.mockRestore();
+      const answer = await original(callback);
+      await askedToClose(coParent, id);
+      return answer;
+    });
+
+    expect((await checkout(parent, MAX)).status).toBe('created');
+
+    const mine = { sessionId: id, actor: parent.userId };
+    const theirs = { sessionId: id, actor: coParent.userId };
+    expect(await closeAsks(parent.familyId)).toEqual([mine, theirs, mine]);
+    expect(await closes(parent.familyId)).toEqual([mine]);
+  });
+
+  it('an adult who asks again for a close Stripe refused them puts it on record once', async () => {
+    const parent = await signedInParent();
+    await checkout(parent, PLUS);
+    fake.intercept(isExpire, () => stripeError(500), 1);
+    await expect(checkout(parent, MAX)).rejects.toThrow(/was not expired/);
+
+    expect((await checkout(parent, MAX)).status).toBe('created');
+
+    expect(await closeAsks(parent.familyId)).toHaveLength(1);
+    expect(await closes(parent.familyId)).toHaveLength(1);
+  });
+
+  it('a session another tap has closed and replaced since is not paged, and gets no second row', async () => {
+    const parent = await signedInParent();
+    await checkout(parent, PLUS);
+    const { id } = openSession(parent.familyId);
+    losesTheCloseAndGoesDown();
+    const row = {
+      familyId: parent.familyId,
+      actor: parent.userId,
+      targetTable: 'families',
+      targetId: parent.familyId,
+    };
+    const original = test.client.transaction.bind(test.client);
+    const spy = vi.spyOn(test.client, 'transaction').mockImplementation(async (callback) => {
+      try {
+        return await original(callback);
+      } finally {
+        if (fake.calls.some(isExpire)) {
+          spy.mockRestore();
+          await test.database.insert(schema.auditLog).values([
+            { ...row, actionTaken: 'billing_checkout_expired', before: { sessionId: id } },
+            {
+              ...row,
+              actionTaken: 'billing_checkout_started',
+              after: { sessionId: 'cs_test_next' },
+              occurredAt: new Date(Date.now() + 1_000),
+            },
+          ]);
+        }
+      }
+    });
+
+    await expect(checkout(parent, MAX)).rejects.toThrow(/was not expired/);
+
+    expect(await pages()).toEqual([]);
+    expect(await closes(parent.familyId)).toHaveLength(1);
+  });
+
+  // The answers of a tap that never reads the family's last session.
+  it.each<[string, 'already_paid' | 'founding_only', (parent: Texting) => Promise<() => unknown>]>([
+    [
+      'an unconfirmed purchase refuses',
+      'already_paid',
+      async (parent) => {
+        phones += 1;
+        await direct.webhook(await direct.pay(`sub_refuses_${phones}`, parent.phone));
+        return () => checkout(parent, MAX);
+      },
+    ],
+    [
+      'the holiday prices refuse',
+      'founding_only',
+      async (parent) => () =>
+        checkout(
+          parent,
+          MAX,
+          { ...ENV_ON, HOLIDAY_PROMO_ENABLED: 'true' },
+          { now: new Date('2026-12-02T18:00:00.000Z') },
+        ),
+    ],
+    [
+      'a plan that landed after the first look refuses',
+      'already_paid',
+      async (parent) => () => {
+        const original = test.client.transaction.bind(test.client);
+        const spy = vi.spyOn(test.client, 'transaction').mockImplementation(async (callback) => {
+          spy.mockRestore();
+          await planIs(parent.familyId, 'plus');
+          return original(callback);
+        });
+        return checkout(parent, MAX);
+      },
+    ],
+  ])('the next tap writes the row when %s it', async (_who, status, refusedTap) => {
+    const parent = await textingParent();
+    await checkout(parent, PLUS);
+    const { id } = openSession(parent.familyId);
+    losesTheCloseAndGoesDown();
+    await expect(checkout(parent, MAX)).rejects.toThrow(/was not expired/);
+    await afterTheAnswer();
+    expect(await closes(parent.familyId)).toEqual([]);
+    fake.clearIntercepts();
+
+    const tap = await refusedTap(parent);
+    expect(await tap()).toEqual({ status });
+    await afterTheAnswer();
+
+    expect(await closes(parent.familyId)).toEqual([{ sessionId: id, actor: parent.userId }]);
+  });
+
   it('what Stripe said of one session is never written of the next one', async () => {
     const parent = await signedInParent();
     await checkout(parent, PLUS);
     const first = openSession(parent.familyId);
     await askedToClose(parent, first.id);
-    await test.database
-      .update(schema.families)
-      .set({ planTier: 'plus' })
-      .where(eq(schema.families.id, parent.familyId));
+    await planIs(parent.familyId, 'plus');
     first.status = 'expired';
     // The family's next session is opened, and asked to close, after the read of this one.
     fake.beforeRead(isRead, async () => {
@@ -904,7 +1087,32 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, every session Hale closed is named by on
     await afterTheAnswer();
 
     expect(fake.calls.filter(isRead)).toHaveLength(1);
-    expect(await closes(parent.familyId)).toEqual([]);
+    expect(await closes(parent.familyId)).toEqual([{ sessionId: first.id, actor: parent.userId }]);
+  });
+
+  it('a row another request writes while this one reads Stripe is not written twice', async () => {
+    const parent = await signedInParent();
+    await checkout(parent, PLUS);
+    const open = openSession(parent.familyId);
+    await askedToClose(parent, open.id);
+    await planIs(parent.familyId, 'plus');
+    open.status = 'expired';
+    fake.beforeRead(isRead, async () => {
+      await test.database.insert(schema.auditLog).values({
+        familyId: parent.familyId,
+        actor: parent.userId,
+        actionTaken: 'billing_checkout_expired',
+        targetTable: 'families',
+        targetId: parent.familyId,
+        before: { sessionId: open.id },
+      });
+    });
+
+    expect(await checkout(parent, PLUS)).toEqual({ status: 'already_paid' });
+    await afterTheAnswer();
+
+    expect(fake.calls.filter(isRead)).toHaveLength(1);
+    expect(await closes(parent.familyId)).toEqual([{ sessionId: open.id, actor: parent.userId }]);
   });
 
   it('a tap that asks for nothing to be closed puts nothing on record', async () => {
@@ -1066,6 +1274,104 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, every session Hale closed is named by on
       expect((await verify()).status).toBe('verified');
       expect(await pages()).toEqual([]);
       expect(await closes(parent.familyId)).toEqual([row]);
+    });
+
+    it('a close of a checkout another adult opened names the adult who confirms', async () => {
+      const parent = await textingParent();
+      const coParent = await withPhone(await secondParent(parent.familyId));
+      await checkout(parent, MAX);
+      const { id } = openSession(parent.familyId);
+      const bought = await direct.pay('sub_close_co_parent', coParent.phone);
+
+      expect((await direct.confirm(bought)).status).toBe('verified');
+
+      const row = { sessionId: id, actor: coParent.userId };
+      expect(await closeAsks(parent.familyId)).toEqual([row]);
+      expect(await closes(parent.familyId)).toEqual([row]);
+    });
+
+    it('a close another adult had asked for names the adult whose confirmation made it', async () => {
+      const { parent, id, sessionId, row } = await bought();
+      const coParent = await secondParent(parent.familyId);
+      fake.intercept(isExpire, () => stripeError(500), 1);
+      await expect(checkout(coParent, MAX)).rejects.toThrow(/was not expired/);
+      await afterTheAnswer();
+      expect(await closeAsks(parent.familyId)).toEqual([{ sessionId: id, actor: coParent.userId }]);
+      post.mockClear();
+      shortLimits();
+      fake.intercept(isExpire, closedAndNeverAnswered, 1);
+
+      expect((await direct.confirm(sessionId)).status).toBe('verified');
+
+      expect(await pages()).toEqual([]);
+      expect(await closeAsks(parent.familyId)).toEqual([
+        { sessionId: id, actor: coParent.userId },
+        row,
+      ]);
+      expect(await closes(parent.familyId)).toEqual([row]);
+    });
+
+    it('asks for nothing when another adult’s close lands between its look and its row', async () => {
+      const { parent, id, sessionId } = await bought();
+      const coParent = await secondParent(parent.familyId);
+      await askedToClose(coParent, id);
+      const code = await direct.code(sessionId);
+      const original = test.client.transaction.bind(test.client);
+      const spy = vi.spyOn(test.client, 'transaction').mockImplementation(async (callback) => {
+        spy.mockRestore();
+        try {
+          return await original(callback);
+        } finally {
+          const session = fake.checkoutSessions.get(id);
+          if (session) session.status = 'expired';
+        }
+      });
+
+      const verified = await verifyPricingCheckoutCode(
+        test.database,
+        { sessionId, code },
+        { guard: directGuard(), onBound: async () => undefined },
+      );
+
+      expect(verified.status).toBe('verified');
+      expect(await pages()).toEqual([]);
+      const theirs = { sessionId: id, actor: coParent.userId };
+      expect(await closeAsks(parent.familyId)).toEqual([theirs]);
+      expect(await closes(parent.familyId)).toEqual([theirs]);
+    });
+
+    it('puts the close on record under the family lock', async () => {
+      const { sessionId } = await bought();
+      const statements = await statementsOf(async () => {
+        expect((await direct.confirm(sessionId)).status).toBe('verified');
+      });
+
+      const asked = statements.findIndex((s) => /^insert into "audit_log"/i.test(s));
+      const looks = statements.slice(0, asked).filter((s) => CONFIRMATION_LOCK.test(s));
+      expect(looks).toHaveLength(2);
+    });
+
+    it('is confirmed, with a page, when Stripe goes down before the close is on record', async () => {
+      const { parent, sessionId } = await bought();
+      const code = await direct.code(sessionId);
+      const asked = fake.calls.length;
+      fake.intercept(
+        (c) => isRead(c) && fake.calls.slice(asked).filter(isRead).length > 1,
+        () => stripeError(500),
+      );
+
+      const verified = await verifyPricingCheckoutCode(
+        test.database,
+        { sessionId, code },
+        { guard: directGuard(), onBound: async () => undefined },
+      );
+
+      expect(verified.status).toBe('verified');
+      expect(await pages()).toEqual([
+        `Hale: ops page. site checkout_session_unexpired. ref ${parent.familyId}.`,
+      ]);
+      expect(await closeAsks(parent.familyId)).toEqual([]);
+      expect(fake.calls.filter(isExpire)).toEqual([]);
     });
 
     it('the row is written with the confirmation, not left to a Stripe that is down after it', async () => {
@@ -1310,8 +1616,13 @@ function directGuard(
 }
 
 let phones = 0;
-async function textingParent(planTier: 'free' | 'plus' = 'free') {
-  const parent = await signedInParent(planTier);
+type Texting = Parent & { phone: string };
+
+async function textingParent(planTier: 'free' | 'plus' = 'free'): Promise<Texting> {
+  return withPhone(await signedInParent(planTier));
+}
+
+async function withPhone(parent: Parent): Promise<Texting> {
   phones += 1;
   const phone = `+1647555${String(100 + phones).padStart(4, '0')}`;
   await test.database.insert(schema.parentChannels).values({
@@ -1323,6 +1634,13 @@ async function textingParent(planTier: 'free' | 'plus' = 'free') {
     verifiedAt: new Date('2026-11-01T00:00:00Z'),
   });
   return { ...parent, phone };
+}
+
+async function planIs(familyId: string, planTier: 'free' | 'plus') {
+  await test.database
+    .update(schema.families)
+    .set({ planTier })
+    .where(eq(schema.families.id, familyId));
 }
 
 async function planOf(familyId: string) {
@@ -1480,7 +1798,7 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, a direct /pricing purchase', () => {
       expect(verified.status).toBe('verified');
       await afterTheAnswer();
       const transactions = { 'no Stripe key': 0, read: 1, 'a read that never answers': 1 }[step];
-      expect(limits).toHaveLength(transactions ?? 3);
+      expect(limits).toHaveLength(transactions ?? 4);
       expect(Math.max(0, ...limits)).toBeLessThanOrEqual(LONGEST_STRIPE_LIMIT_MS);
       expect(await planOf(parent.familyId)).toBe('plus');
       expect(await pages()).toEqual([
@@ -1559,6 +1877,27 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, a direct /pricing purchase', () => {
     expect(row?.familyId).toBe(parent.familyId);
     expect(await pages()).toEqual([]);
   });
+
+  it.each([
+    ['is bound for a family that is Free now', 'free', 'verified'],
+    ['is a duplicate for a family still on its plan', 'plus', 'already_subscribed'],
+  ] as const)(
+    'beside an earlier purchase whose end no row records, %s',
+    async (_what, planTier, status) => {
+      const parent = await textingParent();
+      const first = await direct.pay(`sub_direct_first_${planTier}`, parent.phone);
+      expect((await direct.confirm(first)).status).toBe('verified');
+      await test.database
+        .update(schema.pricingCheckoutCodes)
+        .set({ createdAt: new Date(Date.now() - 120_000) })
+        .where(eq(schema.pricingCheckoutCodes.stripeSessionId, first));
+      await planIs(parent.familyId, planTier);
+
+      const second = await direct.pay(`sub_direct_second_${planTier}`, parent.phone);
+      expect((await direct.confirm(second)).status).toBe(status);
+      expect(await planOf(parent.familyId)).toBe('plus');
+    },
+  );
 
   it('is bound for a family given a plan by hand after the plan of an earlier purchase ended', async () => {
     const parent = await textingParent();
@@ -1797,6 +2136,11 @@ describe('ONE_OPEN_CHECKOUT_ENABLED off, a direct /pricing purchase', () => {
     expect(background).toHaveLength(1);
     await afterTheAnswer();
     expect(await checkout(parent, MAX, ENV_OFF)).toEqual({ status: 'already_paid' });
+    const promo = { HOLIDAY_PROMO_ENABLED: 'true' };
+    const now = new Date('2026-12-02T18:00:00.000Z');
+    expect(await checkout(await textingParent(), MAX, promo, { now })).toEqual({
+      status: 'founding_only',
+    });
     expect(background).toEqual([]);
   });
 

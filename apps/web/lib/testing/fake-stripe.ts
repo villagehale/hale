@@ -114,6 +114,7 @@ interface StoredCheckoutSession {
   customer_details: { phone: string | null };
   metadata: Record<string, string>;
   subscription: string | null;
+  custom_text: { submit: { message: string } | null };
   line_items: { object: 'list'; data: Array<{ price: { id: string | null } }> };
 }
 
@@ -361,6 +362,7 @@ export function createFakeStripe() {
     }
     const id = `cs_test_${checkoutSessions.size + 1}`;
     const created = Math.floor(Date.now() / 1000);
+    const submit = form.get('custom_text[submit][message]');
     const session: StoredCheckoutSession = {
       id,
       object: 'checkout.session',
@@ -374,6 +376,7 @@ export function createFakeStripe() {
       customer_details: { phone: null },
       metadata,
       subscription: null,
+      custom_text: { submit: submit === null ? null : { message: submit } },
       line_items: { object: 'list', data: [{ price: { id: form.get('line_items[0][price]') } }] },
     };
     checkoutSessions.set(id, session);

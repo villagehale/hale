@@ -29,7 +29,7 @@ const PAID_OR_PENDING = new Set(['active', 'trialing', 'past_due', 'incomplete']
 
 export type HeldCheckout =
   | { status: 'none' }
-  /** Still payable, at the price this tap asks for, and carrying nothing it would not send. */
+  /** Still payable, at this tap's price, in its language, and carrying nothing it would not send. */
   | { status: 'open'; url: string }
   | { status: 'paid'; sessionId: string }
   /** Stripe would not read or expire it, so it may still be payable. */
@@ -60,6 +60,7 @@ interface StripeSession {
   metadata?: Record<string, unknown> | null;
   line_items?: { data?: Array<{ price?: { id?: unknown } | null }> };
   subscription?: unknown;
+  custom_text?: { submit?: { message?: unknown } | null };
 }
 
 /** Settles the session this browser holds, so that at most one it knows of can be paid. */
@@ -89,10 +90,13 @@ export async function settleHeldCheckout(
     if (session.status !== 'open') return { status: 'none' };
     const url = stripeHostedCheckoutUrl(session.url);
     const samePrice = session.line_items?.data?.[0]?.price?.id === form.get('line_items[0][price]');
+    // The only text on the session that Stripe does not translate.
+    const sameLanguage =
+      session.custom_text?.submit?.message === form.get('custom_text[submit][message]');
     // A visitor who has refused measurement since sends none of its ids, and Stripe would
     // hand the ones on this session to Meta and PostHog when it is paid.
     const carriesMore = Object.keys(session.metadata).some((key) => !form.has(`metadata[${key}]`));
-    if (url && samePrice && !carriesMore) return { status: 'open', url };
+    if (url && samePrice && sameLanguage && !carriesMore) return { status: 'open', url };
     const expired = await fetch(`${SESSIONS}/${sessionId}/expire`, { method: 'POST', headers });
     return expired.ok ? { status: 'none' } : unsettled('expire', expired.status);
   } catch (err) {
