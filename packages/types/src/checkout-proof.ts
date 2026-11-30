@@ -27,4 +27,5 @@ export const CHECKOUT_REF_PARAM = 'checkout_ref';
 export const CHECKOUT_REF_LENGTH = 32;
 export const CHECKOUT_REF_PATTERN = /^[0-9a-f]{32}$/;
 
-export const CHECKOUT_SESSION_ID_PATTERN = /^cs_[A-Za-z0-9_]+$/;
+/** Bounded: the site puts a matching id from the address into a cookie. */
+export const CHECKOUT_SESSION_ID_PATTERN = /^cs_[A-Za-z0-9_]{1,250}$/;

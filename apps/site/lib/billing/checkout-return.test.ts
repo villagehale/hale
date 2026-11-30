@@ -135,6 +135,7 @@ describe('Stripe’s return to the success page', () => {
 
   it.each([
     ['a malformed id', '/checkout/success?session_id=cs_test_x%22'],
+    ['an id too long for a cookie', `/checkout/success?session_id=cs_${'x'.repeat(251)}`],
     ['no id', `/checkout/success?checkout_ref=${REF}`],
     ['another page', `/pricing?session_id=${ID}`],
     ['a longer path', `/checkout/success/more?session_id=${ID}`],
