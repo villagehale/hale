@@ -14,6 +14,10 @@
 //   node scripts/ci/all-flags-on.mjs
 //   node scripts/ci/all-flags-on.mjs -- pnpm exec turbo run test --env-mode=loose --force
 //   node scripts/ci/all-flags-on.mjs --launch-set -- pnpm exec turbo run test --env-mode=loose --force --continue
+//
+// --only=A_ENABLED,B_ENABLED,RAW_NAME=value turns on exactly those and removes every other
+// catalog flag from the env, so a run matches what Production has on. A name the catalog does
+// not know needs its value.
 
 import { spawn, spawnSync } from 'node:child_process';
 import path from 'node:path';
@@ -107,6 +111,33 @@ export function launchSetEnv(flags, paymentEnvOnly) {
 }
 
 /**
+ * @param {Parameters<typeof forcedOnEnv>[0]} flags
+ * @param {readonly { env: string }[]} paymentEnvOnly
+ * @param {string} list
+ * @returns {{ env: Record<string, string>, unset: string[] }}
+ */
+export function onlyEnv(flags, paymentEnvOnly, list) {
+  /** @type {Record<string, string>} */
+  const env = {};
+  const names = list.split(',').map((name) => name.trim());
+  for (const entry of names) {
+    const [name, value] = entry.split('=', 2);
+    const spec = flags.find((row) => row.env === name);
+    if (value !== undefined) env[name] = value;
+    else if (spec) env[name] = onValue(spec);
+    else if (paymentEnvOnly.some((row) => row.env === name)) env[name] = 'true';
+    else throw new Error(`--only: the catalog has no flag '${name}'; give its value as NAME=value`);
+  }
+  return {
+    env,
+    unset: [
+      ...flags.filter(isDefaultOff).map((row) => row.env),
+      ...paymentEnvOnly.map((row) => row.env),
+    ].filter((name) => !(name in env)),
+  };
+}
+
+/**
  * @param {Record<string, string>} env
  */
 export function formatEnv(env) {
@@ -149,19 +180,23 @@ export async function main() {
   rerunWithTypeStripping();
   const { FLAGS, PAYMENT_ENV_ONLY } = await loadCatalog();
   const separator = process.argv.indexOf('--');
-  const launchSet = process.argv
-    .slice(2, separator === -1 ? undefined : separator)
-    .includes('--launch-set');
-  const { env, unset } = launchSet
-    ? launchSetEnv(FLAGS, PAYMENT_ENV_ONLY)
-    : { env: forcedOnEnv(FLAGS, PAYMENT_ENV_ONLY), unset: [] };
+  const options = process.argv.slice(2, separator === -1 ? undefined : separator);
+  const only = options.find((option) => option.startsWith('--only='))?.slice('--only='.length);
+  const { env, unset } =
+    only !== undefined
+      ? onlyEnv(FLAGS, PAYMENT_ENV_ONLY, only)
+      : options.includes('--launch-set')
+        ? launchSetEnv(FLAGS, PAYMENT_ENV_ONLY)
+        : { env: forcedOnEnv(FLAGS, PAYMENT_ENV_ONLY), unset: [] };
   if (separator === -1) {
     process.stdout.write(`${formatEnv(env)}\n`);
     return;
   }
   const command = process.argv.slice(separator + 1);
   if (command.length === 0) {
-    console.error('usage: node scripts/ci/all-flags-on.mjs [--launch-set] -- <command> [args]');
+    console.error(
+      'usage: node scripts/ci/all-flags-on.mjs [--launch-set | --only=<names>] -- <command> [args]',
+    );
     process.exit(2);
   }
   try {

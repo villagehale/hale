@@ -4,7 +4,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { FLAGS, PAYMENT_ENV_ONLY, envEnabled } from '../../packages/flags/src/catalog.ts';
-import { forcedOnEnv, formatEnv, isDefaultOff, launchSetEnv, onValue } from './all-flags-on.mjs';
+import {
+  forcedOnEnv,
+  formatEnv,
+  isDefaultOff,
+  launchSetEnv,
+  onValue,
+  onlyEnv,
+} from './all-flags-on.mjs';
 
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'all-flags-on.mjs');
 
@@ -42,6 +49,52 @@ describe('launchSetEnv with a held flag the catalog has not declared', () => {
     const { env, unset } = launchSetEnv([], []);
     expect(env).toEqual({});
     expect(unset).toContain('PROACTIVE_WEEKLY_CAP_ENABLED');
+  });
+});
+
+describe('onlyEnv', () => {
+  const off = (env, parser = 'exact-true') => ({
+    key: env,
+    env,
+    type: 'boolean',
+    parser,
+    default: false,
+  });
+  const flags = [
+    off('A_ENABLED'),
+    off('B_ENABLED', 'trimmed-on'),
+    off('C_ENABLED'),
+    { ...off('ON_ENABLED', 'trimmed-not-false'), default: true },
+  ];
+  const payment = [{ env: 'PAY_ENABLED' }, { env: 'CARD_ENABLED' }];
+
+  it('turns on exactly the named flags and removes every other default-off one', () => {
+    expect(onlyEnv(flags, payment, 'A_ENABLED, B_ENABLED,PAY_ENABLED,RAW_ENABLED=true')).toEqual({
+      env: { A_ENABLED: 'true', B_ENABLED: 'on', PAY_ENABLED: 'true', RAW_ENABLED: 'true' },
+      unset: ['C_ENABLED', 'CARD_ENABLED'],
+    });
+  });
+
+  it('refuses a name the catalog does not know, unless it comes with its value', () => {
+    expect(() => onlyEnv(flags, payment, 'A_ENABLED,NOPE_ENABLED')).toThrow('NOPE_ENABLED');
+    expect(() => onlyEnv(flags, payment, '')).toThrow('the catalog has no flag');
+  });
+
+  it('is what the command runs with, even when the shell exports another flag', () => {
+    const run = spawnSync(
+      process.execPath,
+      [
+        script,
+        '--only=LINQ_STICKERS_ENABLED,RAW_ENABLED=1',
+        '--',
+        process.execPath,
+        '-e',
+        'console.log(JSON.stringify([process.env.LINQ_STICKERS_ENABLED, process.env.RAW_ENABLED, process.env.LINQ_EXPERIENCES_ENABLED]))',
+      ],
+      { encoding: 'utf8', env: { ...process.env, LINQ_EXPERIENCES_ENABLED: 'true' } },
+    );
+    expect(run.status).toBe(0);
+    expect(JSON.parse(run.stdout)).toEqual(['true', '1', null]);
   });
 });
 
@@ -257,7 +310,13 @@ describe('flags-on CI job', () => {
     expect(flagsOn).toContain('name: Unit tests (default-off flags on)');
     expect(flagsOn).toContain('continue-on-error: true');
     expect(flagsOn).toContain(
-      'run: node scripts/ci/all-flags-on.mjs --launch-set -- pnpm exec turbo run test --env-mode=loose --force --continue',
+      [
+        '          ONLY: ${{ inputs.only }}',
+        '        run: |',
+        '          set_to_run="--launch-set"',
+        '          if [ -n "$ONLY" ]; then set_to_run="--only=$ONLY"; fi',
+        '          node scripts/ci/all-flags-on.mjs "$set_to_run" -- pnpm exec turbo run test --env-mode=loose --force --continue',
+      ].join('\n'),
     );
 
     const ci = workflow('ci.yml');
