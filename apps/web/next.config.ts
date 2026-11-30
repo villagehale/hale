@@ -1,11 +1,14 @@
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { NextConfig } from 'next';
 import { posthogProxyRewrites } from './lib/analytics/posthog-proxy';
 import { MARKETING_SITE_URL, TERMS_URL } from './lib/legal-links';
+import { managedByVersion } from './lib/patched-packages';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(here, '..', '..');
+const rootPackage = readFileSync(join(repoRoot, 'package.json'), 'utf8');
 
 const config: NextConfig = {
   reactStrictMode: true,
@@ -137,6 +140,7 @@ const config: NextConfig = {
       '.js': ['.ts', '.tsx', '.js'],
       '.mjs': ['.mts', '.mjs'],
     };
+    config.snapshot.managedPaths = [managedByVersion(rootPackage)];
     if (isServer && nextRuntime === 'nodejs') {
       // Keep node:crypto / posthog-node out of webpack. @hale/flags is bundled (its
       // ESM dist cannot be require()d by the server runtime; VIL-674).
