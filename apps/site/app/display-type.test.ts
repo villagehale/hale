@@ -341,11 +341,17 @@ describe('headings use the system display stack, not a loaded display webfont', 
     // Positive control: the directory listing is real, and the two new binaries
     // are in it beside the three the zh fallback ladder still needs.
     expect(shipped.sort()).toEqual([
+      'caveat-brush-OFL.txt',
+      'caveat-brush-latin-400-normal.woff2',
+      'dm-mono-OFL.txt',
+      'dm-mono-latin-400-normal.woff2',
       'figtree-OFL.txt',
       'figtree-latin-wght-normal.woff2',
       'fraunces-OFL.txt',
       'fraunces-latin-opsz-wght-normal.woff2',
       'instrument-serif-latin-400-normal.woff2',
+      'inter-OFL.txt',
+      'inter-latin-wght-normal.woff2',
       'jetbrains-mono-latin-wght-normal.woff2',
       'source-serif-4-latin-wght-normal.woff2',
     ]);
@@ -573,8 +579,11 @@ describe('headings use the system display stack, not a loaded display webfont', 
 
   it('carries the OFL text beside each binary it licenses', () => {
     for (const [file, family] of [
+      ['caveat-brush-OFL.txt', 'Google Inc.'],
+      ['dm-mono-OFL.txt', 'DM Mono'],
       ['fraunces-OFL.txt', 'Fraunces'],
       ['figtree-OFL.txt', 'Figtree'],
+      ['inter-OFL.txt', 'Inter'],
     ]) {
       const ofl = readFileSync(fileURLToPath(new URL(`./fonts/${file}`, import.meta.url)), 'utf8');
       expect(ofl, file).toContain('SIL OPEN FONT LICENSE Version 1.1');
