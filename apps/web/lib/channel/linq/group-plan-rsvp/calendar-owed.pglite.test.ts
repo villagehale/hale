@@ -196,7 +196,7 @@ async function person(
   return userId;
 }
 
-async function joinShared(familyId: string, userId: string, phone: string) {
+async function joinShared(familyId: string, userId: string, phone: string, chatId = CHAT) {
   const [consent] = await db.database
     .insert(schema.consentRecords)
     .values({
@@ -204,23 +204,23 @@ async function joinShared(familyId: string, userId: string, phone: string) {
       familyId,
       consentType: 'multi_family_group',
       granted: true,
-      consentScope: CHAT,
+      consentScope: chatId,
       policyVersion: 'test',
     })
     .returning({ id: schema.consentRecords.id });
   await db.database.insert(schema.linqMultiFamilyJoins).values({
-    chatId: CHAT,
+    chatId,
     familyId,
     joinedByUserId: userId,
     consentRecordId: consent?.id,
     joinedAt: NOW,
   });
-  await seat(familyId, userId, phone);
+  await seat(familyId, userId, phone, chatId);
 }
 
-async function seat(familyId: string, userId: string, phone: string) {
+async function seat(familyId: string, userId: string, phone: string, chatId = CHAT) {
   await db.database.insert(schema.linqMultiFamilyMembers).values({
-    chatId: CHAT,
+    chatId,
     familyId,
     userId,
     phoneE164Encrypted: encryptString(phone),
@@ -975,6 +975,76 @@ describe('an answer is to the ask it was read against', () => {
     await lock(w, at(2));
     expect(asksFor(A_PHONE, 'Nov 30')).toEqual([]);
   });
+
+  it('a no read while that ask was answered OK changes nothing: the copy stays and a lock moves it', async () => {
+    const w = await world();
+    const A = { userId: w.a, phone: A_PHONE };
+    await says('yes', A, NOW);
+    const okCommits = () => taps(A, net.to(A_PHONE, 'calendar_ask')[0]?.id, at(1));
+    expect(await oks(A, at(1), readsAs('decline', okCommits))).toMatchObject({
+      outcome: 'group_plan_calendar_unwritten',
+    });
+    expect(await consentOf(w.famA)).toMatchObject({ status: 'written' });
+    expect(await audits(w.famA, 'linq_group_plan_calendar_declined')).toEqual([]);
+    expect(await week(w.famA)).toEqual([OLD_START.toISOString()]);
+    await lock(w, at(2));
+    expect(await week(w.famA)).toEqual([NEW_START.toISOString()]);
+  });
+
+  it.each([
+    ['and said no again', true],
+    ['(control: nobody else did)', false],
+  ])(
+    'a reopen chosen among two noes, while the other parent reopened it %s',
+    async (_what, raced) => {
+      const w = await world();
+      const A = { userId: w.a, phone: A_PHONE };
+      const B = { userId: w.b, phone: B_PHONE };
+      await says('yes', A, NOW);
+      await oks(A, at(1), readsAs('decline'));
+      const other = 'chat-owed-other';
+      await joinShared(w.famA, w.a, A_PHONE, other);
+      const otherPlan = await createPostgresGroupPlanRsvpStore(db.database).createPlan({
+        chatId: other,
+        familyId: w.famA,
+        title: 'Another plan',
+        startsAt: OLD_START,
+        location: null,
+        rsvpDeadlineAt: null,
+        createdByUserId: w.a,
+        expected: [],
+        now: NOW,
+      });
+      await db.database.insert(schema.linqGroupPlanCalendarConsents).values({
+        planId: otherPlan.id,
+        familyId: w.famA,
+        memberKey: phoneBlindIndex(A_PHONE),
+        displayName: 'Parent',
+        status: 'declined',
+        askedAt: NOW,
+        decidedAt: NOW,
+      });
+      const bosTurn = async () => {
+        await oks(B, at(2), readsAs('reopen'));
+        await oks(B, at(3), readsAs('decline'));
+      };
+      const titles: string[] = [];
+      const reopensThePicnic = {
+        read: async ({ ask }: { ask: { title: string } }) => {
+          titles.push(ask.title);
+          const picnic = ask.title === 'Saturday picnic';
+          if (picnic && raced) await bosTurn();
+          const decision = picnic ? ('reopen' as const) : ('not_this' as const);
+          return { decision, confidence: 'high' as const };
+        },
+      };
+      const said = await oks(A, at(4), { consentReader: reopensThePicnic });
+      expect(titles.sort()).toEqual(['Another plan', 'Saturday picnic']);
+      expect(said).toMatchObject({ handled: !raced });
+      expect(net.to(B_PHONE, 'calendar_ask')).toHaveLength(raced ? 1 : 0);
+      expect(net.to(A_PHONE, 'calendar_ask')).toHaveLength(raced ? 1 : 2);
+    },
+  );
 
   it('a reopen of a no that another parent already reopened and answered asks nobody again', async () => {
     const w = await world();
