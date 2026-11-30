@@ -13,6 +13,7 @@ import {
 const here = dirname(fileURLToPath(import.meta.url));
 const frameSource = readFileSync(join(here, 'pricing-buy-bar-frame.tsx'), 'utf8');
 const barSource = readFileSync(join(here, 'pricing-buy-bar.tsx'), 'utf8');
+const promoCss = readFileSync(join(here, '../../app/promo.css'), 'utf8');
 
 describe('pricing buy bar', () => {
   it('stays hidden while the first-screen buttons are still on the page', () => {
@@ -71,6 +72,14 @@ describe('pricing buy bar bundle', () => {
     expect(barSource).toContain('PricingBuyBarFrame');
     expect(frameSource).toContain('.hs-tiers a[href*="/api/checkout"]');
     expect(frameSource).toContain('--buybar-lift');
+  });
+
+  it('moves the hidden bar’s bottom with its transform so the notice lift does not reveal it', () => {
+    const rule = promoCss.slice(promoCss.indexOf('.pricing-buybar {', promoCss.indexOf('phone buy bar')));
+    const phone = rule.slice(0, rule.indexOf('.pricing-buybar[data-show="true"]'));
+    expect(phone).toContain('bottom 260ms cubic-bezier(0.4, 0, 0.2, 1)');
+    expect(phone).toContain('transform 260ms cubic-bezier(0.4, 0, 0.2, 1)');
+    expect(phone).toContain('var(--buybar-lift, 0px)');
   });
 });
 

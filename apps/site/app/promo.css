@@ -2026,7 +2026,12 @@ a[data-cta="promo_cta_click"][data-opening="true"] {
     bottom: calc(12px + env(safe-area-inset-bottom, 0px) + var(--buybar-lift, 0px));
     border-radius: 20px;
     transform: translateY(calc(100% + 24px + var(--buybar-lift, 0px)));
-    transition: transform 260ms cubic-bezier(0.4, 0, 0.2, 1);
+    /* bottom and the hide transform both include the notice lift. They have to
+       move together, or raising the bar for the notice slides a hidden bar
+       through the first screen while only the transform is still catching up. */
+    transition:
+      transform 260ms cubic-bezier(0.4, 0, 0.2, 1),
+      bottom 260ms cubic-bezier(0.4, 0, 0.2, 1);
   }
   .pricing-buybar[data-show="true"] {
     transform: none;
