@@ -12,10 +12,12 @@ name: CI
 #   because the diff was site-only. Branch protection should require this name.
 #   It already fails closed when evals were supposed to run and did not pass.
 #
-# Site-only lane (pull requests only; a push to main always runs everything):
+# Site-only lane (`site_only`): pull requests whose files are ALL under apps/site/.
+#   Narrower than "evals skipped" below: a lockfile change or a push never takes it.
 #   The web shards, the other packages and the eval replay are skipped. `verify`
 #   checks the site and the package it depends on, and `site-tests` runs the tests
-#   elsewhere that read the site's files.
+#   elsewhere that read the site's files. The required check accepts those skips
+#   only when `site_only` is true and `site-tests` passed.
 #
 # Not a required check: "Worker evals (cached-only)"
 #   Skipped when the diff is site-only. Requiring this job name leaves those
@@ -23,11 +25,11 @@ name: CI
 #
 # "Every eval suite (cached-only)", required through the aggregator above
 #   Replays every apps/worker/evals/run-*.mjs from the committed cache on every
-#   PR that is not site-only, and on main (VIL-650): a shared gate or skill can
-#   break a suite no path filter would pick. Same script as eval-sweep.yml. Zero
+#   PR outside the site-only lane, and on main (VIL-650): a shared gate or skill
+#   can break a suite no path filter would pick. Same script as eval-sweep.yml. Zero
 #   API calls and no secrets: a cache miss fails the suite instead of spending.
 #
-# Site-only (evals skipped): every file is under apps/site/, or the only other
+# Worker evals skipped: every file is under apps/site/, or the only other
 # file is pnpm-lock.yaml and that hunk is confined to the apps/site importer
 # plus package entries no other importer selects. @hale/types is shared, so
 # packages/types still runs evals. apps/web, apps/worker, packages/agent,
@@ -717,7 +719,8 @@ jobs:
   # Aggregator that preserves the historical check name. Always reports, including
   # when worker evals were skipped, so branch protection is not left waiting on a
   # skipped job. Fails when workspace checks fail or when evals were required and
-  # did not pass, or when any suite failed its every-eval cached-only replay.
+  # did not pass, or when any suite failed its every-eval cached-only replay. The
+  # test shards and the replay may be skipped only on the site-only lane.
   required:
     name: Lint, typecheck, test, build
     needs: [changes, verify, test, site-tests, worker-evals, all-evals]

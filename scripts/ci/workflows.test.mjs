@@ -34,15 +34,23 @@ describe('the site-only lane', () => {
 
   it('runs the tests that read the site instead', () => {
     expect(job(ci, 'site-tests')).toContain(`\n    needs: changes\n    ${lane}\n`);
-    expect(job(ci, 'site-tests')).toContain('run: node scripts/ci/site-lane-tests.mjs\n');
+    expect(job(ci, 'site-tests')).toContain(
+      "run: pnpm exec turbo run build --filter='./packages/*'\n",
+    );
+    expect(job(ci, 'site-tests')).toMatch(
+      /- name: Test\n {8}run: node scripts\/ci\/site-lane-tests\.mjs\n/,
+    );
   });
 
   it('checks the site in verify, and everything in verify otherwise', () => {
     const verify = job(ci, 'verify');
     const step = (name) => verify.slice(verify.indexOf(`- name: ${name}\n`)).split('\n\n')[0];
-    for (const name of ['Site typecheck and test', 'Site build']) {
+    for (const [name, run] of [
+      ['Site typecheck and test', 'pnpm exec turbo run typecheck test --filter=@hale/site...'],
+      ['Site build', 'pnpm exec turbo run build --filter=@hale/site...'],
+    ]) {
       expect(step(name)).toContain(lane);
-      expect(step(name)).toContain('--filter=@hale/site...');
+      expect(step(name)).toContain(`\n        run: ${run}`);
     }
     for (const name of ['Typecheck', 'Prompt lockfile check', 'Skill lockfile check', 'Build']) {
       expect(step(name)).toContain(skipped);
@@ -59,6 +67,7 @@ describe('the site-only lane', () => {
       'needs: [changes, verify, test, site-tests, worker-evals, all-evals]',
     );
     expect(required).toContain('if: ${{ always() && !cancelled() }}');
+    expect(required).toMatch(/^ {8}run: node scripts\/ci\/required-check\.mjs$/m);
     for (const line of [
       'CHANGES_RESULT: ${{ needs.changes.result }}',
       'VERIFY_RESULT: ${{ needs.verify.result }}',
@@ -75,23 +84,36 @@ describe('the site-only lane', () => {
   });
 });
 
-describe('flags-on on a pull request', () => {
-  const condition = job(workflow('flags-on.yml'), 'flags-on').match(/^ {4}if: \$\{\{ (.+) \}\}$/m)[1];
-
-  /** The job's own `if`, evaluated as GitHub would for these events. */
-  function runs(event_name, { action = '', labels = [], label = '' } = {}) {
-    const github = { event_name, event: { action, label: { name: label }, pull_request: {} } };
-    const contains = (list, name) => list.includes(name);
-    const expression = condition
-      .replace('github.event.pull_request.labels.*.name', 'labels')
+/** A GitHub expression over `github`, evaluated the way GitHub reads it. */
+function evaluate(expression, github) {
+  const labels = github.event.pull_request?.labels ?? [];
+  return new Function(
+    'github',
+    'contains',
+    'labels',
+    `return ${expression
+      .replaceAll('github.event.pull_request.labels.*.name', 'labels')
       .replaceAll('==', '===')
-      .replaceAll('!=', '!==');
-    return new Function('github', 'contains', 'labels', `return ${expression}`)(
-      github,
-      contains,
-      labels,
-    );
-  }
+      .replaceAll('!=', '!==')}`,
+  )(github, (list, name) => list.includes(name), labels);
+}
+
+function event(
+  event_name,
+  { action = '', labels = [], label = '', ref = 'refs/pull/1/merge' } = {},
+) {
+  return {
+    event_name,
+    ref: event_name === 'pull_request' ? ref : 'refs/heads/main',
+    run_id: 'this-run',
+    event: { action, label: { name: label }, pull_request: { labels } },
+  };
+}
+
+describe('flags-on on a pull request', () => {
+  const text = workflow('flags-on.yml');
+  const condition = /^ {4}if: \$\{\{ (.+) \}\}$/m.exec(job(text, 'flags-on'))[1];
+  const runs = (name, options) => evaluate(condition, event(name, options));
 
   it('does not run without the flags-on label', () => {
     for (const action of ['opened', 'reopened', 'synchronize']) {
@@ -115,7 +137,26 @@ describe('flags-on on a pull request', () => {
   });
 
   it('runs on main, nightly and by hand', () => {
-    for (const event of ['push', 'schedule', 'workflow_dispatch']) expect(runs(event)).toBe(true);
+    for (const name of ['push', 'schedule', 'workflow_dispatch']) expect(runs(name)).toBe(true);
+  });
+
+  const group = /^ {2}group: \$\{\{ github\.workflow \}\}-\$\{\{ (.+) \}\}$/m.exec(text)[1];
+  const groupOf = (name, options) => evaluate(group, event(name, options));
+
+  it('shares one group per pull request and one for main', () => {
+    for (const action of ['opened', 'synchronize', 'reopened']) {
+      expect(groupOf('pull_request', { action })).toBe('refs/pull/1/merge');
+    }
+    expect(groupOf('pull_request', { action: 'labeled', label: 'flags-on' })).toBe(
+      'refs/pull/1/merge',
+    );
+    expect(groupOf('push')).toBe('refs/heads/main');
+    expect(groupOf('workflow_dispatch')).toBe('refs/heads/main');
+  });
+
+  it('keeps the nightly run and an unrelated label out of both', () => {
+    expect(groupOf('schedule')).toBe('this-run');
+    expect(groupOf('pull_request', { action: 'labeled', label: 'bug' })).toBe('this-run');
   });
 });
 

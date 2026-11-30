@@ -15,14 +15,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const TEST_FILE = /^((?:apps|packages)\/[^/]+)\/.+\.test\.(?:ts|tsx|mjs)$/;
-const PATH_INTO_SITE = /['"`](?:(?:\.\.\/)+site\/|(?:\.\.\/)*apps\/site\b)/;
-const WALKS_A_TREE = /\breaddirSync\b|\bls-files\b|['"`]grep['"`]/;
-const NAMES_THE_REPO_ROOT = /\bREPO_ROOT\b|(?:\.\.\/){4,}/;
+const PATH_INTO_SITE =
+  /['"`](?:\$\{[^}]*\}\/|\/)?(?:\.\.\/)*(?:apps\/site\b|\.\.\/site\b)|['"`]apps['"`]\s*,\s*['"`]site['"`]/;
+const WALKS_A_TREE =
+  /\b(?:readdir|readdirSync|opendir|opendirSync|glob|globSync)\b|\bls-files\b|['"`]grep['"`]/;
+const NAMES_THE_REPO_ROOT = /\bREPO_ROOT\b|(?:\.\.\/){3,}|(?:\.\.\/){2,}\.\.['"`]/;
 
 export function readsTheSite(source) {
   return (
-    PATH_INTO_SITE.test(source) ||
-    (WALKS_A_TREE.test(source) && NAMES_THE_REPO_ROOT.test(source))
+    PATH_INTO_SITE.test(source) || (WALKS_A_TREE.test(source) && NAMES_THE_REPO_ROOT.test(source))
   );
 }
 

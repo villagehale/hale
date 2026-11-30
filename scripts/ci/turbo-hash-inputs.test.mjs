@@ -62,3 +62,29 @@ describe('every tsconfig a build/typecheck task extends is in the turbo global h
     ).toBe(true);
   });
 });
+
+describe('what a build reads outside every package is in the turbo hash (VIL-804)', () => {
+  const dryRun = turboDryRun('build');
+
+  it.each([
+    'package.json',
+    '.npmrc',
+    'pnpm-workspace.yaml',
+    'patches/vitest@3.2.6.patch',
+    'scripts/posthog-sourcemaps.mjs',
+  ])('%s is in the global hash', (file) => {
+    expect(Object.keys(dryRun.globalCacheInputs.files)).toContain(file);
+  });
+
+  it('a file no build reads is not', () => {
+    expect(Object.keys(dryRun.globalCacheInputs.files)).not.toContain('README.md');
+  });
+
+  it.each(['@hale/web#build', '@hale/site#build'])(
+    '%s never shares a cache entry between Preview and Production',
+    (taskId) => {
+      const task = dryRun.tasks.find((t) => t.taskId === taskId);
+      expect(task.environmentVariables.specified.env).toContain('VERCEL_ENV');
+    },
+  );
+});
