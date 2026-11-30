@@ -20,6 +20,7 @@ import {
   blackFridayPlainAmount,
   blackFridaySeePrices,
   blackFridayShortPriceLine,
+  blackFridaySticker,
 } from '~/lib/promo/black-friday';
 import { bfInter, bfMono, heroBrush } from '~/lib/site/display-fonts';
 
@@ -181,7 +182,7 @@ function PriceLine({ offer, locale }: { offer: BlackFridayOffer; locale: Locale 
 function BlackFridayDesktopCluster({ offer, locale }: { offer: BlackFridayOffer; locale: Locale }) {
   return (
     <span className="bf-desk">
-      <span className={`bf-sticker ${heroBrush.className}`}>Black Friday</span>
+      <span className={`bf-sticker ${heroBrush.className}`}>{blackFridaySticker(locale)}</span>
       <PriceLine offer={offer} locale={locale} />
       <BlackFridayCount serverNow={offer.serverNow} locale={locale} labeled />
       <span className={`bf-see ${bfInter.className}`}>{blackFridaySeePrices(locale)}</span>
@@ -203,7 +204,7 @@ export function BlackFridayMobileCluster({
   return (
     <span className="bf-mob">
       <span className="bf-lead">
-        <span className={`bf-sticker ${heroBrush.className}`}>Black Friday</span>
+        <span className={`bf-sticker ${heroBrush.className}`}>{blackFridaySticker(locale)}</span>
         <span className={`bf-prices ${bfInter.className}`}>{blackFridayShortPriceLine(locale, offer)}</span>
         <span className={`bf-ends ${bfMono.className}`}>{blackFridayEndsLine(locale)}</span>
       </span>
