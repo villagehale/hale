@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { openingCheckoutLabel, pricingBarGetMax } from '~/lib/promo/promo-copy';
-import { consentBannerOpen, pricingBuyBarVisible } from './pricing-buy-bar';
+import { consentBannerOpen, pricingBuyBarVisible } from './pricing-buy-bar-frame';
 
 const view = {
   cardsTop: 900,
