@@ -180,7 +180,7 @@ export type NamedInboundOutcome =
    * Linq is asked to deliver it again. */
   | 'email_handle_unsent'
   /** VIL-777. Another delivery of the same text is still being answered. Linq is asked to
-   * come back, so a turn that died is answered by the delivery after it. */
+   * come back. A turn that died is answered only by a delivery after its life ran out. */
   | 'email_handle_running';
 
 /** Ignored is never a bare word: it carries the closed reason it was ignored for. */

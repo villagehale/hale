@@ -39,6 +39,8 @@ const NOTHING_FOUND = [
 export const EMAIL_HANDLE_NEVER = [
   ...NOTHING_FOUND,
   'that Hale has messaged, or will message, a phone number',
+  'that Hale is watching, tracking or keeping anything for them, or will because of this message',
+  "that Hale wants a child's name, age or other details here",
 ] as const;
 
 /** What a stop from here did. The phone is known only in a chat Hale already holds as its 1:1. */

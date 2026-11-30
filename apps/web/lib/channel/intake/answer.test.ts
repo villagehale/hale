@@ -631,9 +631,22 @@ describe('readPair, the answer alone (VIL-777)', () => {
 
   it("is the answer with nothing of Hale's asked after it, whatever the return line says", () => {
     for (const returnLine of [RETURN, '', 'not a question', INPUT.pendingAsk]) {
-      expect(readPair({ answer: 'OHIP covers it. Want the details?', returnLine }, alone)).toEqual({
+      expect(readPair({ answer: 'OHIP covers it.', returnLine }, alone)).toEqual({
         status: 'answered',
-        body: 'OHIP covers it. Want the details?',
+        body: 'OHIP covers it.',
+      });
+    }
+  });
+
+  it('is refused when it asks them anything: another writer asks, and only for a number', () => {
+    for (const answer of [
+      'Sure. How old is she?',
+      'Bien sûr. Quel âge a-t-elle ?',
+      '好的，她几岁？',
+    ]) {
+      expect(readPair({ answer, returnLine: RETURN }, alone)).toEqual({
+        status: 'unavailable',
+        reason: 'unusable',
       });
     }
   });
@@ -656,4 +669,67 @@ describe('readPair, the answer alone (VIL-777)', () => {
       status: 'nothing_to_answer',
     });
   });
+});
+
+describe('the composer, for an answer alone (VIL-777)', () => {
+  const composed = async (
+    read: Record<string, string>,
+    parentWords: string,
+    answerOnly: boolean,
+  ) => {
+    const tools: unknown[] = [];
+    const client = {
+      messages: {
+        create: async (request: { tools?: unknown[] }) => {
+          tools.push(...(request.tools ?? []));
+          return {
+            content: [{ type: 'text', text: JSON.stringify({ returnLine: RETURN, ...read }) }],
+            stop_reason: 'end_turn',
+            usage: { input_tokens: 1, output_tokens: 1 },
+          };
+        },
+      },
+    } as never;
+    const outcome = await createIntakeAnswerComposer(client, noOwnTown).compose({
+      parentWords,
+      pendingAsk: '',
+      children: [],
+      language: 'en',
+      ...(answerOnly ? { answerOnly } : {}),
+    });
+    const searches = tools.filter((tool) => JSON.stringify(tool).includes('web_search'));
+    return { outcome, searches: searches.length };
+  };
+
+  it('leaves out the kids-only door, which promises to watch an area and asks for names and ages', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const asked = 'adult lessons';
+    const door = { askKind: 'answer_here', answer: adultLearnDoor(null) };
+    expect((await composed(door, asked, false)).outcome).toEqual({
+      status: 'answered',
+      body: adultLearnDoor(null),
+    });
+    // The skill names the same line, so the model's own copy of it is refused too.
+    expect((await composed(door, asked, true)).outcome).toEqual({
+      status: 'unavailable',
+      reason: 'unusable',
+    });
+    expect(
+      (await composed({ ...door, answer: 'That is not something I do.' }, asked, true)).outcome,
+    ).toEqual({ status: 'answered', body: 'That is not something I do.' });
+  });
+
+  it.each(['program_dates', 'current_source'])(
+    'a %s ask is not searched: nobody has said which of its words is a name',
+    async (askKind) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const asked = 'is Marlowe too old for a nap';
+      const read = { askKind, answer: '' };
+      expect(await composed(read, asked, true)).toEqual({
+        outcome: { status: 'unavailable', reason: 'unusable' },
+        searches: 0,
+      });
+      expect((await composed(read, asked, false)).searches).toBe(1);
+    },
+  );
 });

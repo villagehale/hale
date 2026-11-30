@@ -1,5 +1,6 @@
 import { type Database, schema } from '@hale/db';
-import { and, eq, isNull, lt, lte, ne, or } from 'drizzle-orm';
+import { and, eq, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { linqHandleBlindIndex } from '~/lib/crypto/blind-index';
 
 /**
@@ -26,19 +27,25 @@ export async function handleIsStopped(database: Database, handleHash: string): P
   return rows[0]?.state === 'stopped';
 }
 
-/** A stop, unless a start sent after it has been heard. */
+/** A stop, unless a start sent after it has been heard. A stop of a handle already stopped
+ * leaves the confirmation of the first as it is, sent or being written. */
 export async function stopHandle(
   database: Database,
   input: { handleHash: string; saidAt: Date; now: Date },
 ): Promise<void> {
   const { handleHash, saidAt, now } = input;
-  const stopped = { state: 'stopped' as const, stateSaidAt: saidAt, owedProviderId: null };
+  const stopped = { state: 'stopped' as const, stateSaidAt: saidAt };
   await database
     .insert(links)
     .values({ handleHash, lastInboundAt: now, ...stopped })
     .onConflictDoUpdate({
       target: links.handleHash,
-      set: { ...stopped, owedClaimedAt: null, askSentAt: null },
+      set: {
+        ...stopped,
+        owedProviderId: sql`case when ${links.state} = 'stopped' then ${links.owedProviderId} end`,
+        owedClaimedAt: sql`case when ${links.state} = 'stopped' then ${links.owedClaimedAt} end`,
+        askSentAt: null,
+      },
       setWhere: or(isNull(links.stateSaidAt), lte(links.stateSaidAt, saidAt)),
     });
 }
@@ -54,7 +61,14 @@ export async function reopenHandle(
   const { handleHash, saidAt, now } = input;
   const reopened = await database
     .update(links)
-    .set({ state: 'pending', stateSaidAt: saidAt, lastInboundAt: now })
+    .set({
+      state: 'pending',
+      stateSaidAt: saidAt,
+      lastInboundAt: now,
+      owedProviderId: null,
+      owedClaimedAt: null,
+      stopConfirmedAt: null,
+    })
     .where(
       and(
         eq(links.handleHash, handleHash),
@@ -66,45 +80,135 @@ export async function reopenHandle(
   return reopened.length > 0;
 }
 
-/** A parent whose 1:1 this chat is, by the rows Hale already holds for it. */
+/**
+ * Claim this stop's confirmation: nobody else is writing one, and none was sent since the
+ * last thing it would report (`changedAt`, when a phone of this chat last stopped).
+ */
+export async function claimStopConfirmation(
+  database: Database,
+  input: {
+    handleHash: string;
+    providerId: string;
+    now: Date;
+    staleBefore: Date;
+    changedAt: Date | null;
+  },
+): Promise<boolean> {
+  const { handleHash, providerId, now, staleBefore, changedAt } = input;
+  const claimed = await database
+    .update(links)
+    .set({ owedProviderId: providerId, owedClaimedAt: now })
+    .where(
+      and(
+        eq(links.handleHash, handleHash),
+        eq(links.state, 'stopped'),
+        or(isNull(links.owedClaimedAt), lt(links.owedClaimedAt, staleBefore)),
+        or(
+          isNull(links.stopConfirmedAt),
+          changedAt ? lt(links.stopConfirmedAt, changedAt) : undefined,
+        ),
+      ),
+    )
+    .returning({ id: links.id });
+  return claimed.length > 0;
+}
+
+/** Linq took the confirmation. */
+export async function settleStopConfirmation(
+  database: Database,
+  input: { handleHash: string; providerId: string; now: Date },
+): Promise<void> {
+  await database
+    .update(links)
+    .set({ stopConfirmedAt: input.now, owedProviderId: null, owedClaimedAt: null })
+    .where(and(eq(links.handleHash, input.handleHash), eq(links.owedProviderId, input.providerId)));
+}
+
+/** A number of a parent this chat is bound to. */
 export interface ChatPhone {
   userId: string;
   familyId: string;
   phoneE164Encrypted: string;
+  phoneE164Hash: string;
   verifiedAt: Date | null;
   revokedAt: Date | null;
+  /** The number the chat was held with, and not another of the same parent. */
+  held: boolean;
+  /** Its parent has a seat in that family today, so the family may keep a record of it. */
+  seated: boolean;
 }
 
 /**
- * The phones of whoever Hale already talks to in this chat. Linq gives one person's 1:1
- * one chat id whether they write from their phone or their Apple ID email, so this is the
- * thread a stop or a consent on that phone is about. It decides nothing but that: no
- * reply here may say whose chat it is.
+ * The numbers of the parent whose 1:1 this chat is. A chat is a parent's only where a text
+ * from their own verified phone was taken in it as a 1:1 text.
+ *
+ * Every writer of an inbound iMessage `reply` row that says `in_group = false` takes its
+ * parent from the sender's number, through that parent's one live channel
+ * (email-handle-phone.guard.test.ts lists them). That lookup happened between the text's
+ * `sent_at` and the row's `created_at`, so the one channel live for all of that time is the
+ * number that wrote. A row Hale sent, a row of an unknown chat and a row an onboarding
+ * session wrote prove nothing. Anyone holding the number now is read too, and only so that
+ * a chat a new holder may have is not taken for a stopped one.
+ *
+ * It decides what a stop reaches. No reply may say whose chat it is.
  */
 export function phonesOfChat(database: Database, chatId: string): Promise<ChatPhone[]> {
   const messages = schema.channelMessages;
   const channels = schema.parentChannels;
+  const members = schema.familyMembers;
+  const wrote = alias(channels, 'wrote');
   return database
     .selectDistinct({
       userId: channels.userId,
       familyId: channels.familyId,
       phoneE164Encrypted: channels.phoneE164Encrypted,
+      phoneE164Hash: channels.phoneE164Hash,
       verifiedAt: channels.verifiedAt,
       revokedAt: channels.revokedAt,
+      held: sql<boolean>`${channels.userId} = ${wrote.userId} and ${channels.phoneE164Hash} = ${wrote.phoneE164Hash}`,
+      seated: sql<boolean>`${members.userId} is not null`,
     })
     .from(messages)
-    .innerJoin(channels, and(eq(channels.userId, messages.parentUserId), eq(channels.kind, 'sms')))
+    .innerJoin(
+      wrote,
+      and(
+        eq(wrote.userId, messages.parentUserId),
+        eq(wrote.kind, 'sms'),
+        lte(wrote.verifiedAt, messages.sentAt),
+        or(isNull(wrote.revokedAt), lt(messages.createdAt, wrote.revokedAt)),
+      ),
+    )
+    .innerJoin(
+      channels,
+      and(
+        eq(channels.kind, 'sms'),
+        or(eq(channels.userId, wrote.userId), eq(channels.phoneE164Hash, wrote.phoneE164Hash)),
+      ),
+    )
+    .leftJoin(
+      members,
+      and(eq(members.userId, channels.userId), eq(members.familyId, channels.familyId)),
+    )
     .where(
       and(
         eq(messages.providerChatId, chatId),
-        or(isNull(messages.inGroup), ne(messages.inGroup, true)),
+        eq(messages.direction, 'in'),
+        eq(messages.channel, 'imessage'),
+        eq(messages.category, 'reply'),
+        eq(messages.inGroup, false),
       ),
     );
 }
 
-/** The phone this chat belongs to said stop, and no one in it has consented since. */
+/** The parent this chat belongs to said stop, and has no live number anywhere. */
 export function chatIsStopped(phones: readonly ChatPhone[]): boolean {
   return phones.length > 0 && phones.every(({ revokedAt }) => revokedAt !== null);
+}
+
+/** When a number this chat was held with was last given up. Null: never. */
+export function heldLastStoppedAt(phones: readonly ChatPhone[]): Date | null {
+  const times = phones.flatMap(({ held, revokedAt }) => (held && revokedAt ? [+revokedAt] : []));
+  return times.length > 0 ? new Date(Math.max(...times)) : null;
 }
 
 export interface HandlePlan {

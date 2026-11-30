@@ -11,12 +11,13 @@ import { LinqSendError } from '~/lib/channel/linq/transport';
 import type { SaidLineWriter } from '~/lib/channel/voice/said-line';
 import { linqHandleBlindIndex, phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
+import { defaultPartyReminderDeps } from '~/lib/party/reminders';
 import { RATE_LIMITS } from '~/lib/rate-limit/config';
 import { FakeRateLimiter } from '~/lib/rate-limit/fake';
 import { type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
 import type { IntakeAnswerInput, IntakeAnswerOutcome } from './answer';
 import { EMAIL_HANDLE_INTAKE_ENV } from './email-handle-flag';
-import { reopenHandle, stopHandle } from './email-handle-store';
+import { claimStopConfirmation, reopenHandle, stopHandle } from './email-handle-store';
 import type { EmailHandleReply, EmailHandleReplyInput } from './email-handle-voice';
 import {
   FakeExtractor,
@@ -26,7 +27,8 @@ import {
   fakeRadar,
 } from './fakes';
 import type { IntakeDeps } from './machine';
-import type { OptOutReading } from './opt-out-reader';
+import { type OptOutReading, setSharedOptOutReader } from './opt-out-reader';
+import { resolveHeldText } from './opt-out-recovery';
 import { scriptedFriendVoice } from './scripted-friend-voice.fixture';
 import { createSession, loadOpenSession } from './session';
 import { FakeTransport } from './transport';
@@ -85,7 +87,7 @@ beforeEach(async () => {
     });
   }
   await db.exec(
-    'TRUNCATE linq_handle_links, sms_intake_turn_claims, rate_limits, sms_intake_sessions, users, families CASCADE',
+    'TRUNCATE linq_handle_links, sms_intake_turn_claims, rate_limits, opt_out_held_messages, sms_intake_sessions, users, families CASCADE',
   );
 });
 
@@ -272,6 +274,7 @@ class Door {
   }
 }
 
+const at = (seconds: number) => new Date(START.getTime() + seconds * SECOND_MS);
 const rows = () => db.database.select().from(schema.linqHandleLinks);
 const claims = () => db.database.select().from(schema.smsIntakeTurnClaims);
 
@@ -325,6 +328,7 @@ describe('a first text from an Apple ID email', () => {
         owedProviderId: null,
         owedClaimedAt: null,
         stateSaidAt: null,
+        stopConfirmedAt: null,
       },
     ]);
     expect(await householdRows()).toEqual(before);
@@ -659,8 +663,6 @@ describe('stop and start', () => {
     door.reading = () => reading;
     return door.text(body, { id });
   };
-  const at = (seconds: number) => new Date(START.getTime() + seconds * SECOND_MS);
-
   it('a stop is confirmed in the chat and nothing follows until they ask to start', async () => {
     const door = new Door();
     await say(door, NONE, 'Hi', 'msg-1');
@@ -691,6 +693,128 @@ describe('stop and start', () => {
     await say(door, NONE, 'hello', 'msg-5');
     expect(door.voiceInputs.at(-1)).toMatchObject({ ask: false });
     expect(door.linq.sent).toHaveLength(4);
+  });
+
+  it('ten stops in a minute are confirmed once, and the first one stops the handle', async () => {
+    const door = new Door();
+    for (let i = 0; i < 10; i += 1) {
+      expect(await say(door, stop, `stop ${i}`, `stop-${i}`)).toMatchObject({ status: 200 });
+      expect((await rows())[0]?.state).toBe('stopped');
+      door.later(6_000);
+    }
+    expect(door.linq.sent.map(({ text }) => text)).toEqual(['reply to: stop 0']);
+    expect(door.voiceInputs).toHaveLength(1);
+    const finished = await claims();
+    expect(finished).toHaveLength(10);
+    expect(finished.every(({ completedAt }) => completedAt !== null)).toBe(true);
+    expect(posted).toEqual([]);
+  });
+
+  it('ten stops at once are confirmed once', async () => {
+    const door = new Door();
+    door.reading = () => stop;
+    await Promise.all(
+      Array.from({ length: 10 }, (_, i) => door.text(`stop ${i}`, { id: `stop-${i}` })),
+    );
+    expect(door.linq.sent).toHaveLength(1);
+    expect(door.voiceInputs).toHaveLength(1);
+    expect((await rows())[0]?.state).toBe('stopped');
+  });
+
+  it('a second stop while the first is being confirmed leaves that confirmation to the first', async () => {
+    const door = new Door();
+    let finish: () => void = () => {};
+    door.voice = () =>
+      new Promise((resolve) => {
+        finish = () => resolve({ status: 'written', text: 'stopped' });
+      });
+    const first = say(door, stop, 'stop', 'stop-1');
+    await vi.waitFor(() => expect(door.voiceInputs).toHaveLength(1));
+    await say(door, stop, 'stop!', 'stop-2');
+    finish();
+    await first;
+    expect((await rows())[0]).toMatchObject({ stopConfirmedAt: START, owedClaimedAt: null });
+    await say(door, stop, 'stop!!', 'stop-3');
+    expect(door.linq.sent.map(({ sendKey }) => sendKey)).toEqual(['email-handle:stop-1']);
+    expect(door.voiceInputs).toHaveLength(1);
+  });
+
+  it('a start heard before the confirmation is claimed leaves no confirmation to write', async () => {
+    const times = { handleHash: HASH(), saidAt: at(1), now: START };
+    const claim = () =>
+      claimStopConfirmation(db.database, {
+        handleHash: HASH(),
+        providerId: 'stop-1',
+        now: START,
+        staleBefore: at(-331),
+        changedAt: null,
+      });
+    await stopHandle(db.database, times);
+    await reopenHandle(db.database, { ...times, saidAt: at(2) });
+    expect(await claim()).toBe(false);
+    await stopHandle(db.database, { ...times, saidAt: at(3) });
+    expect(await claim()).toBe(true);
+  });
+
+  it('a stop over the limit is recorded and finished with no word written, and is confirmed by a later one', async () => {
+    const door = new Door();
+    const spend = RATE_LIMITS['email-handle-inbound'];
+    for (let i = 0; i < spend.limit; i += 1) {
+      await door.limiter.check(HASH(), 'email-handle-inbound', spend);
+    }
+    await say(door, stop, 'stop', 'stop-1');
+    expect((await rows())[0]?.state).toBe('stopped');
+    expect(door.voiceInputs).toEqual([]);
+    expect(await claims()).toEqual([expect.objectContaining({ completedAt: expect.any(Date) })]);
+    door.later(spend.windowSec * SECOND_MS + 1);
+    await say(door, stop, 'stop!', 'stop-2');
+    expect(door.linq.sent).toHaveLength(1);
+  });
+
+  it('a stop whose confirmation did not go out leaves the next one to confirm it', async () => {
+    const door = new Door();
+    const written = door.voice;
+    door.voice = async () => ({ status: 'unwritten', reason: 'must_convey' });
+    await say(door, stop, 'stop', 'stop-1');
+    expect(door.linq.sent).toEqual([]);
+    door.voice = written;
+    await say(door, stop, 'stop!', 'stop-2');
+    expect(door.linq.sent).toHaveLength(1);
+  });
+
+  it('a stop after a start is a new stop, and is confirmed', async () => {
+    const door = new Door();
+    await say(door, stop, 'stop', 'stop-1');
+    await say(door, start, 'start', 'start-1');
+    await say(door, stop, 'stop again', 'stop-2');
+    await say(door, stop, 'and again', 'stop-3');
+    expect(door.linq.sent.map(({ sendKey }) => sendKey)).toEqual([
+      'email-handle:stop-1',
+      'email-handle:start-1',
+      'email-handle:stop-2',
+    ]);
+  });
+
+  it('a start while a stop is still being confirmed is asked for the number as usual', async () => {
+    const door = new Door();
+    const written = door.voice;
+    let finish: () => void = () => {};
+    door.voice = () =>
+      new Promise((resolve) => {
+        finish = () => resolve({ status: 'written', text: 'stopped' });
+      });
+    const stopping = say(door, stop, 'stop', 'stop-1');
+    await vi.waitFor(() => expect(door.voiceInputs).toHaveLength(1));
+    door.voice = written;
+    await say(door, start, 'start', 'start-1');
+    expect(door.voiceInputs.at(-1)).toMatchObject({ ask: true });
+    finish();
+    await stopping;
+    expect((await rows())[0]).toMatchObject({
+      state: 'pending',
+      askSentAt: START,
+      stopConfirmedAt: null,
+    });
   });
 
   it('a stop the writer cannot word sends nothing, pages, and still stops', async () => {
@@ -831,37 +955,61 @@ describe('what a stop from an email handle covers', () => {
     confirmation: 'Hale will not text you again.',
     language: 'en',
   };
-  const enrol = async (
-    name: string,
+  const HOUR_MS = 3_600_000;
+  const ago = (hours: number) => new Date(START.getTime() - hours * HOUR_MS);
+  const addPhone = async (
+    owner: { familyId: string; parentUserId: string },
     phone: string,
-    chatId: string,
-    { inGroup = false as boolean | null, verifiedAt = START } = {},
+    { verifiedAt = ago(5), revokedAt = null as Date | null } = {},
   ) => {
-    const { familyId, parentUserId } = await seedFamily(db.database, name);
     const [channel] = await db.database
       .insert(schema.parentChannels)
       .values({
-        userId: parentUserId,
-        familyId,
+        userId: owner.parentUserId,
+        familyId: owner.familyId,
         kind: 'sms',
         phoneE164Encrypted: encryptString(phone),
         phoneE164Hash: phoneBlindIndex(phone),
         verifiedAt,
+        revokedAt,
       })
       .returning();
+    if (!channel) throw new Error('no channel');
+    return channel.id;
+  };
+  let wrote = 0;
+  /** A row of the ledger: by default, what the door writes for a parent's own 1:1 text. */
+  const ledgerRow = async (
+    owner: { familyId: string; parentUserId: string },
+    chatId: string,
+    row: Partial<typeof schema.channelMessages.$inferInsert> = {},
+  ) => {
+    wrote += 1;
     await db.database.insert(schema.channelMessages).values({
-      familyId,
-      parentUserId,
+      familyId: owner.familyId,
+      parentUserId: owner.parentUserId,
       channel: 'imessage',
       direction: 'in',
       category: 'reply',
       status: 'delivered',
-      providerMessageId: `in-${name}`,
+      providerMessageId: `row-${wrote}`,
       providerChatId: chatId,
-      inGroup,
+      inGroup: false,
+      sentAt: ago(1),
+      createdAt: ago(1),
+      ...row,
     });
-    if (!channel) throw new Error('no channel');
-    return { familyId, parentUserId, channelId: channel.id };
+  };
+  const enrol = async (
+    name: string,
+    phone: string,
+    chatId: string,
+    row: Partial<typeof schema.channelMessages.$inferInsert> = {},
+  ) => {
+    const owner = await seedFamily(db.database, name);
+    const channelId = await addPhone(owner, phone);
+    await ledgerRow(owner, chatId, row);
+    return { ...owner, channelId };
   };
   const revokedAt = async (channelId: string) =>
     (
@@ -889,64 +1037,382 @@ describe('what a stop from an email handle covers', () => {
     expect(await revokedAt(elsewhere.channelId)).toBeNull();
   });
 
-  it.each([false, null])(
-    "in a chat Hale holds as a parent's 1:1 (in_group %j) it stops their phone too, on the record",
-    async (inGroup) => {
-      const held = await enrol('Held', PHONE, CHAT, { inGroup });
-      const other = await enrol('Other', '+14165550105', 'another-chat');
-      const door = new Door();
-      door.reading = () => stop;
-      await door.text('leave me alone');
-
-      expect(await revokedAt(held.channelId)).toEqual(START);
-      expect(await revokedAt(other.channelId)).toBeNull();
-      const consents = await db.database
-        .select({ userId: schema.consentRecords.userId, granted: schema.consentRecords.granted })
-        .from(schema.consentRecords);
-      expect(consents).toEqual([{ userId: held.parentUserId, granted: false }]);
-      expect(door.voiceInputs.map(({ answer }) => answer)).toEqual([
-        { state: 'stop', phoneToo: true },
-      ]);
-      expect(door.phone.bodies()).toEqual([]);
-      expect(door.linq.sent).toHaveLength(1);
-      const out = await db.database
-        .select({
-          familyId: schema.channelMessages.familyId,
-          parentUserId: schema.channelMessages.parentUserId,
-          chatId: schema.channelMessages.providerChatId,
-          providerMessageId: schema.channelMessages.providerMessageId,
-          body: schema.channelMessages.body,
-        })
-        .from(schema.channelMessages)
-        .where(eq(schema.channelMessages.direction, 'out'));
-      expect(out).toEqual([
-        {
-          familyId: held.familyId,
-          parentUserId: held.parentUserId,
-          chatId: CHAT,
-          providerMessageId: 'out-1',
-          body: null,
-        },
-      ]);
-      const audit = await db.database
-        .select({ action: schema.auditLog.actionTaken })
-        .from(schema.auditLog)
-        .where(eq(schema.auditLog.familyId, held.familyId))
-        .orderBy(asc(schema.auditLog.actionTaken));
-      expect(audit.map(({ action }) => action)).toEqual([
-        'channel_sms_revoked',
-        'sms_intake_outbound',
-      ]);
-    },
-  );
-
-  it('a group row with the same chat id is not a 1:1 Hale holds', async () => {
-    const group = await enrol('Group', PHONE, CHAT, { inGroup: true });
+  it("in a chat the parent's own phone wrote in, it stops that phone too, on the record", async () => {
+    const held = await enrol('Held', PHONE, CHAT);
+    const other = await enrol('Other', '+14165550105', 'another-chat');
     const door = new Door();
     door.reading = () => stop;
     await door.text('leave me alone');
-    expect(await revokedAt(group.channelId)).toBeNull();
+    expect(await revokedAt(held.channelId)).toEqual(START);
+    expect(await revokedAt(other.channelId)).toBeNull();
+    const consents = await db.database
+      .select({ userId: schema.consentRecords.userId, granted: schema.consentRecords.granted })
+      .from(schema.consentRecords);
+    expect(consents).toEqual([{ userId: held.parentUserId, granted: false }]);
+    expect(door.voiceInputs.map(({ answer }) => answer)).toEqual([
+      { state: 'stop', phoneToo: true },
+    ]);
+    expect(door.phone.bodies()).toEqual([]);
+    expect(door.linq.sent).toHaveLength(1);
+    expect(await sentRows()).toEqual([confirmedTo(held)]);
+    expect(await auditOf(held.familyId)).toEqual(['channel_sms_revoked', 'sms_intake_outbound']);
+  });
+
+  const sentRows = () =>
+    db.database
+      .select({
+        familyId: schema.channelMessages.familyId,
+        parentUserId: schema.channelMessages.parentUserId,
+        chatId: schema.channelMessages.providerChatId,
+        providerMessageId: schema.channelMessages.providerMessageId,
+        body: schema.channelMessages.body,
+      })
+      .from(schema.channelMessages)
+      .where(eq(schema.channelMessages.direction, 'out'));
+  const confirmedTo = ({ familyId, parentUserId }: { familyId: string; parentUserId: string }) => ({
+    familyId,
+    parentUserId,
+    chatId: CHAT,
+    providerMessageId: 'out-1',
+    body: null,
+  });
+  const auditOf = async (familyId: string) =>
+    (
+      await db.database
+        .select({ action: schema.auditLog.actionTaken })
+        .from(schema.auditLog)
+        .where(eq(schema.auditLog.familyId, familyId))
+        .orderBy(asc(schema.auditLog.actionTaken))
+    ).map(({ action }) => action);
+
+  it('the text a phone sends through the real door is the row that binds its chat', async () => {
+    const owner = await seedFamily(db.database, 'Real');
+    const channelId = await addPhone(owner, PHONE, { verifiedAt: ago(5) });
+    const door = new Door();
+    await door.text('what is on saturday?', { id: 'phone-1', from: PHONE });
+    const inbound = await db.database.select().from(schema.channelMessages);
+    expect(inbound).toEqual([
+      expect.objectContaining({
+        parentUserId: owner.parentUserId,
+        providerChatId: CHAT,
+        category: 'reply',
+        inGroup: false,
+      }),
+    ]);
+    await db.database.update(schema.channelMessages).set({ createdAt: START });
+    door.later(60_000);
+    door.reading = () => stop;
+    await door.text('leave me alone', { id: 'mac-1' });
+    expect(await revokedAt(channelId)).toEqual(door.now);
+    expect(door.voiceInputs.at(-1)?.answer).toEqual({ state: 'stop', phoneToo: true });
+  });
+
+  const guestRows: [string, Partial<typeof schema.channelMessages.$inferInsert>][] = [
+    [
+      'a Secret Santa text',
+      { direction: 'out', category: 'reply', templateKey: 'linq:secret_santa_draw' },
+    ],
+    ['an invite', { direction: 'out', category: 'co_parent_invite' }],
+    [
+      'a group greeting',
+      { direction: 'out', category: 'intake', templateKey: 'linq:coparent_group_instructions' },
+    ],
+    ['an outbound row marked a 1:1', { direction: 'out', inGroup: false }],
+    ['an inbound row of an unknown chat kind', { inGroup: null }],
+    ['an inbound group row', { inGroup: true }],
+    ['an inbound row of the onboarding session', { category: 'intake' }],
+    ['an inbound row the parent was only the inviter of', { category: 'caregiver' }],
+    ['an inbound row off iMessage', { channel: 'sms' }],
+    ['a text sent before the number was verified', { sentAt: ago(6) }],
+    ['a row written after the number was given up', { createdAt: ago(-1) }],
+  ];
+  /** A host with a phone and an open session, and this row in the guest's chat. */
+  const hostOf = async (row: 'party' | Partial<typeof schema.channelMessages.$inferInsert>) => {
+    const host = await seedFamily(db.database, 'Host');
+    const channelId = await addPhone(host, PHONE);
+    if (row === 'party') {
+      await defaultPartyReminderDeps().recordSend(db.database, {
+        familyId: host.familyId,
+        hostUserId: host.parentUserId,
+        dedupeKey: 'party:guest',
+        providerMessageId: 'party-1',
+        sentAt: ago(1),
+        channel: 'imessage',
+        providerChatId: CHAT,
+      });
+    } else {
+      await ledgerRow(host, CHAT, { inGroup: row.direction === 'out' ? null : false, ...row });
+    }
+    await createSession(db.database, {
+      phoneE164: PHONE,
+      state: 'awaiting_ladder',
+      sourceCode: null,
+    });
+    return { ...host, channelId };
+  };
+  const standing = async (familyId: string, channelId: string) => ({
+    household: await householdRows(),
+    revokedAt: await revokedAt(channelId),
+    session: (await loadOpenSession(db.database, PHONE))?.state,
+    audit: await auditOf(familyId),
+  });
+
+  it.each([['a party guest text', 'party' as const], ...guestRows] as const)(
+    '%s binds no chat: a stop there leaves the host untouched and is worded for the address',
+    async (_name, row) => {
+      const host = await hostOf(row);
+      if (row !== 'party' && row.createdAt) {
+        // The number was given up before the row was written; they hold another one.
+        await db.database
+          .update(schema.parentChannels)
+          .set({ revokedAt: START })
+          .where(eq(schema.parentChannels.id, host.channelId));
+        host.channelId = await addPhone(host, '+14165550107', { verifiedAt: START });
+      }
+      const before = await standing(host.familyId, host.channelId);
+      expect(before).toMatchObject({ revokedAt: null, session: 'awaiting_ladder' });
+      const door = new Door();
+      door.reading = () => stop;
+      await door.text('leave me alone');
+      expect((await rows())[0]?.state).toBe('stopped');
+      expect(door.linq.sent).toHaveLength(1);
+      expect(door.voiceInputs.map(({ answer }) => answer)).toEqual([
+        { state: 'stop', phoneToo: false },
+      ]);
+      expect(await standing(host.familyId, host.channelId)).toEqual(before);
+    },
+  );
+
+  it.each([['a party guest text', 'party' as const], ...guestRows.slice(0, 4)] as const)(
+    '%s, and a host who already stopped: the guest is still answered',
+    async (_name, row) => {
+      const host = await hostOf(row);
+      await db.database
+        .update(schema.parentChannels)
+        .set({ revokedAt: START })
+        .where(eq(schema.parentChannels.id, host.channelId));
+      const before = await standing(host.familyId, host.channelId);
+      const door = new Door();
+      await door.text('Hi');
+      expect(door.linq.sent.map(({ text }) => text)).toEqual(['reply to: Hi']);
+      expect(await standing(host.familyId, host.channelId)).toEqual(before);
+    },
+  );
+
+  it('of two numbers of one parent, only the one the chat was held with stops', async () => {
+    const owner = await seedFamily(db.database, 'Moved');
+    await addPhone(owner, PHONE, { verifiedAt: ago(9), revokedAt: ago(3) });
+    await ledgerRow(owner, CHAT, { sentAt: ago(4), createdAt: ago(4) });
+    const current = await addPhone(owner, '+14165550106', { verifiedAt: ago(3) });
+    const door = new Door();
+    door.reading = () => null;
+    await door.text('laisse-moi', { id: 'unread-1' });
+    expect((await householdRows()).opt_out_held_messages).toBe(0);
+    door.reading = () => stop;
+    await door.text('leave me alone');
+    expect(await sentRows()).toEqual([]);
+    expect(await revokedAt(current)).toBeNull();
     expect(door.voiceInputs[0]?.answer).toEqual({ state: 'stop', phoneToo: false });
+
+    // The same parent writes here from the number they hold now: it is that number's chat.
+    await ledgerRow(owner, CHAT);
+    door.later(60_000);
+    await door.text('I said stop', { id: 'msg-2' });
+    expect(await revokedAt(current)).toEqual(door.now);
+    expect(door.voiceInputs.at(-1)?.answer).toEqual({ state: 'stop', phoneToo: true });
+  });
+
+  it('a number the parent gave up for another does not silence the chat it was held with', async () => {
+    const owner = await seedFamily(db.database, 'Moved');
+    await addPhone(owner, PHONE, { verifiedAt: ago(9), revokedAt: ago(3) });
+    await ledgerRow(owner, CHAT, { sentAt: ago(4), createdAt: ago(4) });
+    const current = await addPhone(owner, '+14165550106', { verifiedAt: ago(3) });
+    const door = new Door();
+    await door.text('Hi');
+    expect(door.linq.sent).toHaveLength(1);
+    await db.database
+      .update(schema.parentChannels)
+      .set({ revokedAt: START })
+      .where(eq(schema.parentChannels.id, current));
+    await door.text('Hi again', { id: 'msg-2' });
+    expect(door.counted.at(-1)).toEqual(['ignored', 'opted_out']);
+  });
+
+  it("a number that is someone else's now is not stopped by its old holder's chat, nor quiets it", async () => {
+    const before = await seedFamily(db.database, 'Before');
+    await addPhone(before, PHONE, { verifiedAt: ago(9), revokedAt: ago(3) });
+    await ledgerRow(before, CHAT, { sentAt: ago(4), createdAt: ago(4) });
+    const holder = await seedFamily(db.database, 'Holder');
+    const held = await addPhone(holder, PHONE, { verifiedAt: ago(2) });
+    const door = new Door();
+    await door.text('Hi');
+    expect(door.linq.sent).toHaveLength(1);
+    door.reading = () => stop;
+    await door.text('leave me alone', { id: 'msg-2' });
+    expect(await revokedAt(held)).toBeNull();
+    expect(await sentRows()).toEqual([]);
+    expect(door.voiceInputs.at(-1)?.answer).toEqual({ state: 'stop', phoneToo: false });
+  });
+
+  it('a phone that started again is stopped by the next stop here, and that one is confirmed', async () => {
+    const owner = await seedFamily(db.database, 'Back');
+    await addPhone(owner, PHONE, { verifiedAt: ago(9) });
+    await ledgerRow(owner, CHAT);
+    const door = new Door();
+    door.reading = () => stop;
+    await door.text('leave me alone');
+    door.later(HOUR_MS);
+    const again = await addPhone(owner, PHONE, { verifiedAt: door.now });
+    door.later(HOUR_MS);
+    await door.text('stop, please', { id: 'msg-2' });
+    expect(await revokedAt(again)).toEqual(door.now);
+    expect(door.linq.sent).toHaveLength(2);
+    expect(door.voiceInputs.at(-1)?.answer).toEqual({ state: 'stop', phoneToo: true });
+  });
+
+  it("another person's open session on the number is not stopped with it", async () => {
+    const held = await enrol('Held', PHONE, CHAT);
+    const other = await enrol('Other', '+14165550105', 'another-chat');
+    const session = await createSession(db.database, {
+      phoneE164: PHONE,
+      state: 'awaiting_ladder',
+      sourceCode: null,
+    });
+    await db.database
+      .update(schema.smsIntakeSessions)
+      .set({ familyId: other.familyId, userId: other.parentUserId })
+      .where(eq(schema.smsIntakeSessions.id, session.id));
+    const door = new Door();
+    door.reading = () => stop;
+    await door.text('leave me alone');
+    expect(await revokedAt(held.channelId)).toEqual(START);
+    expect(await revokedAt(other.channelId)).toBeNull();
+    expect((await loadOpenSession(db.database, PHONE))?.id).toBe(session.id);
+  });
+
+  it("every reply Linq took in a parent's 1:1 is on their record, and none is elsewhere", async () => {
+    const held = await enrol('Held', PHONE, CHAT);
+    const door = new Door();
+    await door.text('Hi');
+    expect(await sentRows()).toEqual([confirmedTo(held)]);
+    expect(await auditOf(held.familyId)).toEqual(['sms_intake_outbound']);
+    door.reading = () => ({ intent: 'crisis_emergency', confirmation: '', language: 'en' });
+    await door.text('he is choking', { id: 'msg-2' });
+    expect(await sentRows()).toEqual([confirmedTo(held), confirmedTo(held)]);
+    door.linq.failWith = new LinqSendError('1004', 422, true);
+    door.reading = () => NONE;
+    expect((await door.text('thanks', { id: 'msg-3' })).status).toBe(503);
+    expect(await sentRows()).toHaveLength(2);
+    door.linq.failWith = null;
+    await door.text('hello', { id: 'msg-4', chat: { id: 'a-chat-of-nobody' } });
+    expect(door.linq.sent).toHaveLength(3);
+    expect(await sentRows()).toHaveLength(2);
+  });
+
+  it('a family the parent has left keeps no record of it, and their phone still stops', async () => {
+    const left = await enrol('Left', PHONE, CHAT);
+    await db.database.delete(schema.familyMembers);
+    const door = new Door();
+    door.reading = () => null;
+    expect((await door.text('laisse-moi')).status).toBe(503);
+    expect((await householdRows()).opt_out_held_messages).toBe(0);
+    door.reading = () => NONE;
+    await door.text('Hi', { id: 'msg-2' });
+    door.reading = () => stop;
+    await door.text('leave me alone', { id: 'msg-3' });
+    expect(door.linq.sent).toHaveLength(2);
+    expect(await sentRows()).toEqual([]);
+    expect((await householdRows()).channel_messages).toBe(1);
+    expect(await revokedAt(left.channelId)).toEqual(START);
+  });
+
+  it("a send is on the record of the family the parent's live number is in", async () => {
+    const before = await enrol('Before', PHONE, CHAT);
+    await db.database.update(schema.parentChannels).set({ revokedAt: ago(0.5) });
+    const now = await seedFamily(db.database, 'Now');
+    await db.database
+      .insert(schema.familyMembers)
+      .values({ familyId: now.familyId, userId: before.parentUserId, role: 'co_parent' });
+    const owner = { familyId: now.familyId, parentUserId: before.parentUserId };
+    await addPhone(owner, PHONE, { verifiedAt: ago(0.4) });
+    const door = new Door();
+    await door.text('Hi');
+    expect(await sentRows()).toEqual([confirmedTo(owner)]);
+  });
+
+  describe('a text the opt-out reader could not read', () => {
+    const holds = () => db.database.select().from(schema.optOutHeldMessages);
+
+    it("holds the phone of a parent's 1:1 by that text, and a later read lets it go", async () => {
+      const held = await enrol('Held', PHONE, CHAT);
+      await enrol('Other', '+14165550105', 'another-chat');
+      const door = new Door();
+      door.reading = () => null;
+      for (let delivery = 0; delivery < 2; delivery += 1) {
+        expect((await door.text('laisse-moi')).status).toBe(503);
+        expect(await holds()).toEqual([
+          expect.objectContaining({
+            providerMessageId: 'msg-1',
+            phoneHash: phoneBlindIndex(PHONE),
+            kind: 'message',
+          }),
+        ]);
+      }
+      const [hold] = await holds();
+      if (!hold) throw new Error('no hold');
+      expect(await resolveHeldText(db.database, hold)).toMatchObject({
+        authorUserId: held.parentUserId,
+        inbound: { body: 'laisse-moi', chatId: CHAT },
+      });
+      expect(door.linq.sent).toEqual([]);
+
+      door.reading = () => NONE;
+      expect((await door.text('laisse-moi')).status).toBe(200);
+      expect(await holds()).toEqual([]);
+      expect(door.linq.sent).toHaveLength(1);
+      expect(await revokedAt(held.channelId)).toBeNull();
+    });
+
+    it('read later as a stop, it stops the phone and only then lets the hold go', async () => {
+      const held = await enrol('Held', PHONE, CHAT);
+      const door = new Door();
+      door.reading = () => null;
+      await door.text('laisse-moi');
+      expect(await holds()).toHaveLength(1);
+      door.reading = () => stop;
+      await door.text('laisse-moi');
+      expect(await revokedAt(held.channelId)).toEqual(START);
+      expect(await holds()).toEqual([]);
+    });
+
+    it('the held row does not itself bind the chat', async () => {
+      const held = await enrol('Held', PHONE, CHAT);
+      const door = new Door();
+      door.reading = () => null;
+      await door.text('laisse-moi');
+      await db.database
+        .delete(schema.channelMessages)
+        .where(eq(schema.channelMessages.category, 'reply'));
+      door.reading = () => stop;
+      await door.text('stop', { id: 'msg-2' });
+      expect(await revokedAt(held.channelId)).toBeNull();
+    });
+
+    it('holds nobody in a chat that is no known parent, and no phone already stopped', async () => {
+      const host = await hostOf('party');
+      const door = new Door();
+      door.reading = () => null;
+      const before = await standing(host.familyId, host.channelId);
+      expect((await door.text('laisse-moi')).status).toBe(503);
+      expect(await standing(host.familyId, host.channelId)).toEqual(before);
+      await ledgerRow(host, CHAT);
+      await db.database
+        .update(schema.parentChannels)
+        .set({ revokedAt: START })
+        .where(eq(schema.parentChannels.id, host.channelId));
+      await door.text('laisse-moi', { id: 'msg-2' });
+      expect(await holds()).toEqual([]);
+    });
   });
 
   it('the phone stays stopped when the confirmation cannot be written', async () => {
@@ -994,10 +1460,12 @@ describe('what a stop from an email handle covers', () => {
 
   it('a redelivered stop does not revoke a consent given after it was sent', async () => {
     const door = new Door();
-    const newer = await enrol('Newer', PHONE, CHAT, { verifiedAt: new Date(+START + 60_000) });
+    const owner = await seedFamily(db.database, 'Newer');
+    const newer = await addPhone(owner, PHONE, { verifiedAt: at(60) });
+    await ledgerRow(owner, CHAT, { sentAt: at(90), createdAt: at(90) });
     door.reading = () => stop;
     await door.text('leave me alone');
-    expect(await revokedAt(newer.channelId)).toBeNull();
+    expect(await revokedAt(newer)).toBeNull();
     expect((await rows())[0]?.state).toBe('stopped');
     expect(door.voiceInputs[0]?.answer).toEqual({ state: 'stop', phoneToo: false });
   });
@@ -1160,6 +1628,13 @@ it('no model call of the turn is traced with its content', async () => {
   const say = (who: string) =>
     traced.messages.create({ model: 'm', messages: [{ role: 'user', content: who }] } as never);
 
+  // The door's own reader, which the co-parent steer before this lane reads with.
+  setSharedOptOutReader({
+    read: async () => {
+      await say('marker-shared-reader');
+      return NONE;
+    },
+  });
   const door = new Door();
   door.reading = () => {
     void say('marker-reader');
@@ -1180,6 +1655,10 @@ it('no model call of the turn is traced with its content', async () => {
   await door.text('ça va mal', { id: 'msg-2' });
   await vi.waitFor(() => expect(captured.length).toBeGreaterThanOrEqual(6));
   expect(captured.join()).not.toContain('marker');
+  // The same shared reader is traced, words and all, on a text from a phone.
+  await door.text('who is this?', { id: 'phone-1', from: '+14165550100' });
+  await vi.waitFor(() => expect(captured.join()).toContain('marker-shared-reader'));
+  setSharedOptOutReader(null);
 
   const before = captured.length;
   await say('marker-outside');

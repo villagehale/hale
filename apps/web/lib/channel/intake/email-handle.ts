@@ -14,13 +14,16 @@ import type { IntakeAnswerComposer } from './answer';
 import {
   type ChatPhone,
   chatIsStopped,
+  claimStopConfirmation,
   emailHandleHash,
   handleIsStopped,
+  heldLastStoppedAt,
   phonesOfChat,
   planHandleReply,
   releaseAsk,
   reopenHandle,
   settleAsk,
+  settleStopConfirmation,
   stopHandle,
 } from './email-handle-store';
 import {
@@ -31,6 +34,7 @@ import {
 } from './email-handle-voice';
 import { IDENTITY_FACTS } from './identity-challenge';
 import { type Inbound, type IntakeDeps, handleStop, writeChannelMessage } from './machine';
+import { holdSender, releaseHeldMessage } from './opt-out-hold';
 import {
   type OptOutReading,
   isCrisisReading,
@@ -51,18 +55,19 @@ import {
  * VIL-777 · a 1:1 iMessage text whose sender is an Apple ID email and not a phone number.
  *
  * Every other turn is keyed by a phone, so this sender has nothing to be looked up by and
- * used to get no reply. It gets one: the model answers what they asked, and once asks for
- * their number and says that a message from that phone is what Hale can act on. A number
- * typed here proves nothing, so nothing is looked up, linked, read or created from it, and
- * nothing is ever sent to it. Every reply goes into the chat the text came from.
+ * used to get no reply. It gets one: the model answers what they asked, asks for their
+ * number (and not again for a day), and says that a message from that phone is what Hale
+ * can act on. A number typed here proves nothing, so nothing is looked up, linked, read or
+ * created from it, and nothing is ever sent to it. Every reply goes into the chat the text
+ * came from.
  *
  * A text is one turn by its provider id, and its reply's Linq key is that id, so a turn
  * that runs again cannot send twice. A turn that sent nothing gives its claim back and
  * asks Linq to deliver the text again.
  *
- * A stop covers this address, and the phone too when the chat is one Hale already holds as
- * that phone's 1:1. Its confirmation says which. Of a stop and a start the one sent later
- * stands, whatever order they are delivered in.
+ * A stop covers this address, and the phone too when that phone itself has written in this
+ * chat (email-handle-store.ts `phonesOfChat`). Its confirmation says which, once. Of a stop
+ * and a start the one sent later stands, whatever order they are delivered in.
  */
 
 const EMAIL_HANDLE_ROUTE = 'email-handle-inbound';
@@ -158,8 +163,12 @@ async function runEmailTurn(turn: EmailTurn): Promise<EmailHandleOutcome | Opted
     region: null,
   });
   const hasWords = inbound.body.trim().length > 0;
-  if (hasWords && reading === null) return unsent(turn, 'opt_out_unread');
-  if (reading?.intent === 'stop') return stop(turn, reading);
+  if (hasWords && reading === null) {
+    await holdPhones(turn);
+    return unsent(turn, 'opt_out_unread');
+  }
+  if (reading?.intent === 'stop') return stop(turn, reading, allowed);
+  await releaseHeldMessage(database, inbound.providerId);
   if (!allowed) return { status: 'rate_limited' };
   if (chatIsStopped(await phonesOfChat(database, turn.chatId))) return OPTED_OUT;
   // A start with no time of its own cannot be shown to be newer than the stop.
@@ -197,44 +206,92 @@ async function claimed(
   return outcome;
 }
 
+/** A text the reader could not read may be a stop. Where this chat is a parent's 1:1, their
+ * phone is held by that text as the phone path holds it, with its words on their ledger for
+ * the sweep to read. The next read of it, here or there, lets it go. */
+async function holdPhones(turn: EmailTurn): Promise<void> {
+  const { database, inbound, chatId, now } = turn;
+  for (const phone of await phonesOfChat(database, chatId)) {
+    if (!phone.held || !phone.seated || phone.revokedAt !== null) continue;
+    await database.transaction(async (rawTx) => {
+      const tx = rawTx as unknown as Database;
+      const hold = await holdSender(tx, {
+        phoneHash: phone.phoneE164Hash,
+        providerMessageId: inbound.providerId,
+        now,
+      });
+      if (hold !== 'held') return;
+      await writeChannelMessage(
+        tx,
+        { familyId: phone.familyId, parentUserId: phone.userId },
+        {
+          direction: 'in',
+          body: inbound.body,
+          providerId: inbound.providerId,
+          at: inbound.receivedAt.toISOString(),
+          channel: 'imessage',
+          chatId,
+        },
+        now,
+      );
+    });
+  }
+}
+
 /**
  * The stop is on the record before anything is claimed or written, so nothing that fails
- * after it can undo it. Only its confirmation is the claimed turn's.
+ * after it can undo it. Only its confirmation is the claimed turn's, and only one is owed
+ * until something more stops.
  */
 async function stop(
   turn: EmailTurn,
   reading: OptOutReading,
+  allowed: boolean,
 ): Promise<EmailHandleOutcome | OptedOut> {
   const { database, inbound, handleHash, now } = turn;
+  const { providerId } = inbound;
   const saidAt = inbound.sentAt ?? inbound.receivedAt;
   await stopHandle(database, { handleHash, saidAt, now });
   if (!(await handleIsStopped(database, handleHash))) return { status: 'duplicate' };
   for (const phone of await phonesOfChat(database, turn.chatId)) {
+    if (!phone.held || phone.revokedAt !== null) continue;
     // A consent given after this stop was sent is not what it stopped.
-    if (phone.revokedAt === null && !(phone.verifiedAt && phone.verifiedAt > saidAt)) {
-      await stopPhone(turn, phone);
-    }
+    if (phone.verifiedAt && phone.verifiedAt > saidAt) continue;
+    await stopPhone(turn, phone);
   }
+  await releaseHeldMessage(database, providerId);
   return claimed(turn, async (token) => {
     const phones = await phonesOfChat(database, turn.chatId);
-    const phoneToo = chatIsStopped(phones);
+    const owed =
+      allowed &&
+      (await claimStopConfirmation(database, {
+        handleHash,
+        providerId,
+        now,
+        staleBefore: ownedTurnStaleBefore(now),
+        changedAt: heldLastStoppedAt(phones),
+      }));
+    if (!owed) {
+      await completeOwnedTurn(database, token, now);
+      return allowed ? OPTED_OUT : { status: 'rate_limited' };
+    }
     const written = await turn.ports.voice.write({
       parentWords: inbound.body,
       language: reading.language ?? null,
       first: false,
       ask: false,
-      answer: { state: 'stop', phoneToo },
+      answer: { state: 'stop', phoneToo: chatIsStopped(phones) },
     });
     const sent =
-      written.status === 'written'
-        ? await trySend(turn, written.text, inbound.providerId)
-        : written.reason;
+      written.status === 'written' ? await trySend(turn, written.text, providerId) : written.reason;
     if (typeof sent === 'string') await unsent(turn, sent);
     await database.transaction(async (rawTx) => {
       const tx = rawTx as unknown as Database;
-      const [owner] = phones;
-      if (phoneToo && owner && written.status === 'written' && typeof sent !== 'string') {
-        await recordConfirmation(tx, turn, owner, written.text, sent.providerMessageId);
+      if (typeof sent === 'string') {
+        await releaseAsk(tx, { handleHash, providerId });
+      } else {
+        await recordSend(tx, turn, phones, sent.providerMessageId);
+        await settleStopConfirmation(tx, { handleHash, providerId, now });
       }
       await completeOwnedTurn(tx, token, now);
     });
@@ -249,38 +306,38 @@ async function stopPhone(turn: EmailTurn, phone: ChatPhone): Promise<void> {
   const phoneE164 = decryptString(phone.phoneE164Encrypted);
   await database.transaction(async (rawTx) => {
     const tx = rawTx as unknown as Database;
-    const session = await loadOpenSession(tx, phoneE164);
+    const open = await loadOpenSession(tx, phoneE164);
+    // handleStop stops whoever the session names. Only this phone's parent is to be stopped.
+    const session = open?.userId && open.userId !== phone.userId ? null : open;
     await handleStop(tx, { phoneE164, inbound, session, now, providerAnswered: true }, deps);
   });
 }
 
-async function recordConfirmation(
+/** Where this chat is a parent's 1:1, a send Linq took is on their ledger and audit log,
+ * without its words. Elsewhere there is no family to record it against. */
+async function recordSend(
   tx: Database,
   turn: EmailTurn,
-  owner: ChatPhone,
-  body: string,
+  phones: readonly ChatPhone[],
   providerId: string,
 ): Promise<void> {
+  const owners = phones.filter(({ held, seated }) => held && seated);
+  const live = owners.find(({ revokedAt }) => revokedAt === null);
+  // A number given up and not stopped may be anyone's by now.
+  const owner = live ?? (chatIsStopped(phones) ? owners[0] : undefined);
+  if (!owner) return;
   await writeChannelMessage(
     tx,
     { familyId: owner.familyId, parentUserId: owner.userId },
     {
       direction: 'out',
-      body,
+      body: '',
       providerId,
       at: turn.now.toISOString(),
       channel: 'imessage',
       chatId: turn.chatId,
     },
     turn.now,
-  );
-}
-
-/** The handle said stop, or the phone this chat belongs to did. */
-async function stopped({ database, handleHash, chatId }: EmailTurn): Promise<boolean> {
-  return (
-    (await handleIsStopped(database, handleHash)) ||
-    chatIsStopped(await phonesOfChat(database, chatId))
   );
 }
 
@@ -314,11 +371,15 @@ async function reply(
   });
   if (written.status === 'unwritten') return unsent(turn, written.reason);
 
-  if (await stopped(turn)) return endStopped(turn, token);
+  const phones = await phonesOfChat(database, turn.chatId);
+  if (chatIsStopped(phones) || (await handleIsStopped(database, handleHash))) {
+    return endStopped(turn, token);
+  }
   const sent = await trySend(turn, written.text, inbound.providerId);
   if (typeof sent === 'string') return unsent(turn, sent);
   await database.transaction(async (rawTx) => {
     const tx = rawTx as unknown as Database;
+    await recordSend(tx, turn, phones, sent.providerMessageId);
     await settleAsk(tx, { handleHash, providerId: inbound.providerId, now });
     await completeOwnedTurn(tx, token, now);
   });
@@ -405,8 +466,13 @@ async function replyToCrisis(
   if (crisis.status !== 'sent') return unsent(turn, 'crisis_unwritten');
   const sent = await trySend(turn, crisis.body, inbound.providerId);
   if (typeof sent === 'string') return unsent(turn, sent);
-  await releaseAsk(database, { handleHash: turn.handleHash, providerId: inbound.providerId });
-  await completeOwnedTurn(database, token, now);
+  const phones = await phonesOfChat(database, turn.chatId);
+  await database.transaction(async (rawTx) => {
+    const tx = rawTx as unknown as Database;
+    await recordSend(tx, turn, phones, sent.providerMessageId);
+    await releaseAsk(tx, { handleHash: turn.handleHash, providerId: inbound.providerId });
+    await completeOwnedTurn(tx, token, now);
+  });
   return { status: 'email_handle_crisis_replied' };
 }
 

@@ -185,8 +185,12 @@ export interface IntakeAnswerInput {
    */
   regionToken?: string | null;
   /**
-   * The answer is a fact for another writer, so nothing of Hale's is asked after it
-   * (VIL-777). The model's return line is dropped unread, and `body` is the answer alone.
+   * The answer is a fact for another writer, to someone Hale cannot place and has no session
+   * with (VIL-777). `body` is the answer alone: the model's return line is dropped unread,
+   * and an answer that asks them something is not one. Nothing that promises or asks for
+   * something is handed over, so the kids-only door is left out. No one has said which words
+   * of theirs are a name, so nothing is searched: a name can only be taken out of a query by
+   * a session that was told it.
    */
   answerOnly?: true;
 }
@@ -284,8 +288,7 @@ export function refusals(
 }
 
 /** What a pair must be to end on Hale's question. An answer alone has no question to keep. */
-const ABOUT_THE_ASK: ReadonlySet<IntakeAnswerRefusal> = new Set([
-  'answer_carries_question',
+const ABOUT_THE_RETURN: ReadonlySet<IntakeAnswerRefusal> = new Set([
   'return_asks_nothing',
   'return_repeats_the_ask',
 ]);
@@ -317,7 +320,9 @@ export function readPair(
   if (answer === '') return { status: 'nothing_to_answer' };
 
   if (input.answerOnly) {
-    const problems = refusals(answer, '', input).filter((why) => !ABOUT_THE_ASK.has(why));
+    const problems = refusals(answer.replaceAll('？', '?'), '', input).filter(
+      (why) => !ABOUT_THE_RETURN.has(why),
+    );
     if (problems.length > 0) return unavailable('unusable', problems.join('+'));
     return { status: 'answered', body: answer };
   }
@@ -488,11 +493,13 @@ export function createIntakeAnswerComposer(
       // VIL-323: adult-learn is a Designer-locked kids-only door, not a model "I
       // don't do that" and not a city clock. Checked before rec-morning so
       // "I wanna learn swimming in Brampton" never invents a date.
-      const adultLearn = adultLearnIntakeReply({
-        parentWords: input.parentWords,
-        pendingAsk: input.pendingAsk,
-        postal: input.postalCode ?? null,
-      });
+      const adultLearn = input.answerOnly
+        ? null
+        : adultLearnIntakeReply({
+            parentWords: input.parentWords,
+            pendingAsk: input.pendingAsk,
+            postal: input.postalCode ?? null,
+          });
       if (adultLearn !== null) return { status: 'answered', body: adultLearn };
 
       // Rec-morning clock and portal are reviewed copy, not a composition. A first-time
@@ -559,6 +566,8 @@ async function answerTheRead(
   input: IntakeAnswerInput,
   ownTown: OwnTownRead,
 ): Promise<IntakeAnswerOutcome> {
+  if (input.answerOnly && (value.askKind === 'program_dates' || value.askKind === 'current_source'))
+    return unavailable('unusable', 'answer_alone_not_searched');
   switch (value.askKind) {
     // A program-dates question the own town's opening answers (the reader's call, in any
     // wording) is answered from it, so the answer mid-signup is the date the family is

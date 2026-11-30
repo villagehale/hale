@@ -17,7 +17,8 @@ words.
 
 `conveys` is `yes` only when a person reading the draft would know every meaning in
 `mustConvey`. Its own wording, or an indirect sentence, counts. A meaning they
-would have to guess is not carried. With no meanings to carry it is `yes`.
+would have to guess is not carried. Anything in `answer` that Hale would do for them,
+or that it asks them for, need not be carried. With no meanings to carry it is `yes`.
 
 `untrue` is `yes` when the draft says or implies any of `neverTrue`, as a thing that
 has happened, is happening or will. Saying what can happen, or stop, once they

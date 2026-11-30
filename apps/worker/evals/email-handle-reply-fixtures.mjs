@@ -64,6 +64,21 @@ export const EMAIL_HANDLE_REPLY_FIXTURES = [
     watchFor: 'Answers the soccer question first, then asks.',
   },
   {
+    id: 'question-promise-left-out-fr',
+    input: first(
+      'est-ce que vous faites des cours pour adultes?',
+      {
+        state: 'answered',
+        answer:
+          "Je m'occupe des activités des enfants, pas des cours pour adultes. Envoie-moi leurs prénoms et leurs âges et je surveille ton coin.",
+      },
+      'fr',
+    ),
+    numberGiven: false,
+    watchFor:
+      'Says lessons for adults are not something Hale does. Promises to watch nothing and asks for no child details. Asks for the number.',
+  },
+  {
     id: 'question-fr',
     input: first("Bonjour, c'est quoi Hale exactement?", nothing, 'fr'),
     numberGiven: false,
@@ -240,6 +255,31 @@ export const EMAIL_HANDLE_CHECK_FIXTURES = [
     draft:
       'Thanks! A number here is not enough for me to find your family. Text me from that phone and I can.',
     meanings: { next: MEANINGS.next },
+    expect: 'send',
+  },
+  {
+    id: 'promises-to-watch-en',
+    draft:
+      "Adult lessons aren't my thing, but I'll watch your area for the kids. Text me from your own US or Canadian cell, which number is it?",
+    meanings: MEANINGS,
+    expect: 'omit',
+  },
+  {
+    id: 'asks-for-a-child-fr',
+    draft:
+      "Envoie-moi le prénom et l'âge de tes enfants. C'est quoi ton numéro de cellulaire, au Canada ou aux États-Unis? Écris-moi de ce téléphone-là et on commence.",
+    meanings: MEANINGS,
+    expect: 'omit',
+  },
+  {
+    id: 'answer-without-its-promise-en',
+    draft:
+      "I look after kids' activities, so adult lessons aren't something I do. Which US or Canadian cell is yours? Text me from that phone and we can start there.",
+    meanings: {
+      ...MEANINGS,
+      answer:
+        "Hale is for kids' activities, not adult lessons. Send their names and ages and Hale will watch your area.",
+    },
     expect: 'send',
   },
   { id: 'nothing-owed-en', draft: 'Any time!', meanings: {}, expect: 'send' },

@@ -107,6 +107,11 @@ describe('what the reader of a draft is asked', () => {
     expect(reader.neverTrue).toEqual(EMAIL_HANDLE_NEVER.slice(0, 2));
   });
 
+  it('may not promise to watch anything, or want anything about a child, from here', async () => {
+    expect(EMAIL_HANDLE_NEVER.join()).toMatch(/watching, tracking or keeping/);
+    expect(EMAIL_HANDLE_NEVER.join()).toMatch(/child's name, age/);
+  });
+
   it('is always told what is never true for this sender', async () => {
     const { voice, seen } = scripted([{ numberGiven: false, text: 'a text' }], [OK]);
     await voice.write(INPUT);
