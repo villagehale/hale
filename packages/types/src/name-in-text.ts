@@ -83,6 +83,23 @@ export function nameAnywhereSource(name: string): string {
   return UNSPACED.test(name) ? literal(name) : nameSource(name);
 }
 
+/**
+ * {@link nameSource} of every name, and after them every name of two letters or more where no
+ * ASCII letter, digit or underscore lengthens it. That second reading finds a name with an
+ * ending or an elided word joined to it when either has an accent (Zoés, dÉmile, Davidův),
+ * and the start of a longer word with one (Ren in René): for the redactor, the gates behind
+ * it and a 13+ child's stamp, which would rather lose a word. Whole names go first and longer
+ * ones before shorter, so a sibling's name is not cut in two (Zoé, Zoéline).
+ */
+export function namesOrWordsSource(names: readonly string[]): string {
+  const longestFirst = [...names].sort((a, b) => b.length - a.length);
+  const words = longestFirst.filter((name) => lettersIn(name) > 1);
+  return [
+    ...longestFirst.map(nameSource),
+    ...words.map((name) => `\\b${literal(name)}\\b`),
+  ].join('|');
+}
+
 /** A name's runs of one kind of writing: "Mia美玲" is written "Mia" and "美玲". */
 const KINDS = [UNSPACED_LETTER, ...Object.keys(PARTICLES).map(letterOf)];
 const RUN = new RegExp(

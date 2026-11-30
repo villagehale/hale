@@ -172,6 +172,22 @@ describe.each(MATCHERS)('%s', (label, sees) => {
   );
 });
 
+/** A name with an ending or an elided word joined to it, where either has an accent. The four
+ * that looked for `\b` have always seen it. */
+const JOINED: readonly [text: string, name: string][] = [
+  ['Zoés Klavierstunde', 'Zoé'],
+  ['Renés hockey', 'René'],
+  ['le match dÉmile', 'Émile'],
+  ['Davidův trénink', 'David'],
+];
+const SEES_A_JOINED_NAME = /classifier|gate behind it|stamp|MCP/;
+
+describe.each(MATCHERS.filter(([label]) => SEES_A_JOINED_NAME.test(label)))('%s', (_label, sees) => {
+  it.each(JOINED)('sees the child in: %s', (text, name) => {
+    expect(sees(text, name)).toBe(true);
+  });
+});
+
 it('takes out the name and nothing beside it', () => {
   expect(scrubChildNames('带Emma去游泳有什么好地方', ['Emma'])).toEqual({
     ok: true,

@@ -48,6 +48,24 @@ describe('redactText', () => {
   });
 
   it.each([
+    ['Zoés Klavierstunde', ['Zoé'], '[CHILD]s Klavierstunde'],
+    ['Chloés recital, Renés hockey', ['Chloé', 'René'], '[CHILD]s recital, [CHILD]s hockey'],
+    ['Andrésʼ match', ['André'], '[CHILD]sʼ match'],
+    ['le match dÉmile', ['Émile'], 'le match d[CHILD]'],
+    ['Davidův trénink', ['David'], '[CHILD]ův trénink'],
+    ['Péteré a labda', ['Péter'], '[CHILD]é a labda'],
+    ['ZoéLeo, ZoéZoé', ['Zoé', 'Leo'], '[CHILD][CHILD], [CHILD][CHILD]'],
+    ['Zoéline and Zoé', ['Zoé', 'Zoéline'], '[CHILD] and [CHILD]'],
+    ['Renés with René', ['Ren', 'René'], '[CHILD]s with [CHILD]'],
+  ])('takes out a name with an ending of its language: %s', (text, names, expected) => {
+    const out = redactText(text, names);
+    expect(out).toBe(expected);
+    expect(redactEventPayload({ summary: text }, names)).toEqual({ summary: expected });
+    expect(() => assertNoPII(out, names)).not.toThrow();
+    expect(() => assertNoPII(text, names)).toThrow(/name/);
+  });
+
+  it.each([
     ['שיעור שחייה ביום שישי', 'שי'],
     ['明天去游泳', '明'],
     ['준비 다 됐어', '준'],

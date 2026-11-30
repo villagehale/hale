@@ -9,7 +9,7 @@
  * word; a false negative (leaked PII) violates rule #1. When in doubt, redact.
  */
 
-import { nameSource, placeTokensIn, scrubPlaceTokens } from '@hale/types';
+import { namesOrWordsSource, placeTokensIn, scrubPlaceTokens } from '@hale/types';
 
 /**
  * An address. A match starts at the first character of a run of address characters, or at
@@ -37,7 +37,7 @@ function trimmed(names: readonly string[]): string[] {
 function redactNames(text: string, names: readonly string[]): string {
   if (names.length === 0) return text;
   const part = new RegExp(
-    `${EMAIL_RE.source}|(?:${names.map(nameSource).join('|')})${REST_OF_ADDRESS}`,
+    `${EMAIL_RE.source}|(?:${namesOrWordsSource(names)})${REST_OF_ADDRESS}`,
     'giu',
   );
   return text.replace(part, (found) => (found.includes('@') ? '[EMAIL]' : '[CHILD]'));
@@ -89,7 +89,7 @@ export function redactEventPayload<T>(payload: T, knownChildNames: readonly stri
 export function assertNoPII(text: string, knownChildNames: readonly string[] = []): void {
   const hits: string[] = [];
   const named = trimmed(knownChildNames).some((name) =>
-    new RegExp(nameSource(name), 'iu').test(text),
+    new RegExp(namesOrWordsSource([name]), 'iu').test(text),
   );
   if (named) hits.push('name');
   if (EMAIL_RE.test(text)) hits.push('email');

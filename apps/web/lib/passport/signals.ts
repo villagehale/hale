@@ -10,7 +10,7 @@
  * visit stamp. An unclear signal does not stamp and does not ask.
  */
 
-import { nameSource } from '@hale/types';
+import { namesOrWordsSource } from '@hale/types';
 import { glueMonthDay } from './month-day';
 
 export type StampKind = 'activity' | 'outing';
@@ -337,7 +337,7 @@ export function assignChild(
   const named = children.filter((child) => {
     const name = child.name?.trim() ?? '';
     if (!name) return false;
-    return new RegExp(nameSource(name), 'iu').test(text);
+    return new RegExp(namesOrWordsSource([name]), 'iu').test(text);
   });
   if (named.length === 1) {
     const only = named[0];

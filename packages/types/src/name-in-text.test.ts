@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nameAnywhereSource, nameSource } from './name-in-text.js';
+import { nameAnywhereSource, nameSource, namesOrWordsSource } from './name-in-text.js';
 import { namesAny } from './teen-name.js';
 
 const found = (text: string, name: string) => new RegExp(nameSource(name), 'iu').test(text);
@@ -179,6 +179,37 @@ describe('a single letter of a script with no spaces', () => {
   });
 });
 
+describe('namesOrWordsSource', () => {
+  const all = (text: string, names: string[]) =>
+    text.replace(new RegExp(namesOrWordsSource(names), 'giu'), '_');
+
+  it.each(NAMED)('%s names %s', (text, name) => {
+    expect(new RegExp(namesOrWordsSource([name]), 'iu').test(text)).toBe(true);
+  });
+
+  it.each([
+    ['Zoés Klavierstunde', ['Zoé'], '_s Klavierstunde'],
+    ['Chloés, Renés, Josés', ['Chloé', 'René', 'José'], '_s, _s, _s'],
+    ['Andrés e Noés', ['André', 'Noé'], '_s e _s'],
+    ['le match dÉmile', ['Émile'], 'le match d_'],
+    ['Davidův trénink', ['David'], '_ův trénink'],
+    ['MYÉMILE', ['Émile'], 'MY_'],
+    ['ZoéLeo', ['Zoé', 'Leo'], '__'],
+  ])('%s: the name goes with its ending', (text, names, read) => {
+    expect(all(text, names)).toBe(read);
+  });
+
+  it('a name that stands whole goes before one that is the start of it', () => {
+    expect(all('Zoéline, Zoé', ['Zoé', 'Zoéline'])).toBe('_, _');
+    expect(all('René, Ren', ['Ren', 'René'])).toBe('_, _');
+    expect(all('Renés', ['Ren', 'René'])).toBe('_s');
+  });
+
+  it.each(['a banana', 'ananás', 'Susana', 'Anabelé'])('%s holds no Ana', (text) => {
+    expect(all(text, ['Ana'])).toBe(text);
+  });
+});
+
 /** The boundary each of the ten places had before (VIL-841). */
 const literal = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const UNSPACED =
@@ -194,7 +225,7 @@ const BEFORE: readonly [places: string, old: (name: string) => RegExp, now?: typ
       'the login card',
       (name) => new RegExp(`(?<![\\p{L}\\p{M}])${literal(name)}(?![\\p{L}\\p{M}])`, 'iu'),
     ],
-    ['the classifier, the reviewer and the stamp', ASCII_WORD],
+    ['the classifier, the reviewer and the stamp', ASCII_WORD, (name) => namesOrWordsSource([name])],
     [
       'the scrub',
       (name) => (UNSPACED.test(name) ? new RegExp(literal(name), 'iu') : LETTERS_AND_DIGITS(name)),
@@ -203,22 +234,18 @@ const BEFORE: readonly [places: string, old: (name: string) => RegExp, now?: typ
   ];
 
 /**
- * What an old boundary found that this one does not, and why that is no loss: `\b` knows
- * ASCII letters only, so it read a longer word with an accent in it as the name, and "A." in
- * a.m.; and one letter beside a digit is a code (K7L), not a child.
+ * What an old boundary found that this one does not, and why that is no loss: one letter
+ * beside another letter or a digit is part of a word or a code (a.m., K7L), not a child. A
+ * name of two letters or more has no such excuse.
  */
 const NO_LOSS: readonly [text: string, name: string][] = [
-  ['René', 'Ren'],
-  ['Emmaé', 'Emma'],
-  ['Zoéline', 'Zoé'],
   ['10 a.m.', 'A.'],
   ['J5', 'J'],
 ];
 
-function isNoLoss(text: string, name: string, old: (name: string) => RegExp): boolean {
-  const oneLetter = (name.match(/\p{L}/gu)?.length ?? 0) < 2;
-  if (!oneLetter && old !== ASCII_WORD) return false;
-  const beside = oneLetter ? '[\\p{L}\\p{N}]' : '\\p{Script=Latin}';
+function isNoLoss(text: string, name: string): boolean {
+  if ((name.match(/\p{L}/gu)?.length ?? 0) > 1) return false;
+  const beside = '[\\p{L}\\p{N}]';
   return new RegExp(`${beside}${literal(name)}|${literal(name)}${beside}`, 'iu').test(text);
 }
 
@@ -276,7 +303,7 @@ describe('against the boundaries before it', () => {
         if (!was.test(text)) continue;
         hits += 1;
         if (!is.test(text))
-          expect([text, name, isNoLoss(text, name, old)]).toEqual([text, name, true]);
+          expect([text, name, isNoLoss(text, name)]).toEqual([text, name, true]);
       }
     }
     expect(hits).toBeGreaterThan(1000);
@@ -285,6 +312,7 @@ describe('against the boundaries before it', () => {
   it.each(NO_LOSS)('%s is not %s, whatever an old boundary said', (text, name) => {
     expect(BEFORE.some(([, old]) => old(name).test(text))).toBe(true);
     expect(found(text, name)).toBe(false);
+    expect(new RegExp(namesOrWordsSource([name]), 'iu').test(text)).toBe(false);
   });
 
   it('the search of the shared matcher too', () => {

@@ -66,7 +66,7 @@ function filesMatching(pattern: RegExp): string[] {
 
 /** A pattern that is the shared boundary's and nothing else. */
 const SHARED_BOUNDARY =
-  /^(?:nameSource|nameAnywhereSource)\([\w.]+(?:\(\))?\)$|^names\.map\(nameSource\)\.join\(['"]\|['"]\)$|^`\$\{EMAIL_RE\.source\}\|\(\?:\$\{names\.map\(nameSource\)\.join\('\|'\)\}\)\$\{REST_OF_ADDRESS\}`$/;
+  /^(?:nameSource|nameAnywhereSource)\([\w.]+(?:\(\))?\)$|^namesOrWordsSource\(\[[\w.]+(?:\(\))?\]\)$|^names\.map\(nameSource\)\.join\(['"]\|['"]\)$|^`\$\{EMAIL_RE\.source\}\|\(\?:\$\{namesOrWordsSource\(names\)\}\)\$\{REST_OF_ADDRESS\}`$/;
 
 /** A string method that makes a pattern of the string it is given. */
 const MAKES_A_PATTERN = /\.(?:match|matchAll|search)$/;
@@ -231,6 +231,7 @@ describe('one teen-name matcher', () => {
     ['const read = (name: string) => new RegExp(nameSource(name), "iu");'],
     ['const read = (name: string) => new RegExp(nameAnywhereSource(name.trim()), "iu");'],
     ['const read = (names: string[]) => new RegExp(names.map(nameSource).join("|"), "giu");'],
+    ['const read = (name: string) => new RegExp(namesOrWordsSource([name.trim()]), "iu");'],
     ['const read = () => new RegExp("[a-z]+", "u");'],
     ['const read = (text: string) => text.match(/[a-z]+/u);'],
     ['const read = (text: string, word: RegExp) => word instanceof RegExp && text.search(word);'],
