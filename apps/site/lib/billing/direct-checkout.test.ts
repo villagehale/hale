@@ -146,6 +146,12 @@ describe('direct checkout price', () => {
       attribution: { gclid: 'click' },
     });
     expect(form.get('phone_number_collection[enabled]')).toBe('true');
+    expect(form.get('custom_text[submit][message]')).toBe(
+      "Full refund anytime if it's not for you. Hale texts you here.",
+    );
+    expect([...form.keys()].filter((key) => key.startsWith('custom_text'))).toEqual([
+      'custom_text[submit][message]',
+    ]);
     expect(form.get('payment_method_types[0]')).toBe('card');
     expect(form.get('payment_method_types[1]')).toBe('link');
     expect(form.get('metadata[source]')).toBe('pricing_direct');
@@ -260,6 +266,9 @@ describe('GET /api/checkout', () => {
     expect(plus.get('metadata[region]')).toBe('CA');
     expect(plus.get('metadata[source]')).toBe('pricing_direct');
     expect(plus.get('phone_number_collection[enabled]')).toBe('true');
+    expect(plus.get('custom_text[submit][message]')).toBe(
+      "Full refund anytime if it's not for you. Hale texts you here.",
+    );
     expect(plus.get('payment_method_types[0]')).toBe('card');
     expect(plus.get('payment_method_types[1]')).toBe('link');
     expect(plus.get('metadata[familyId]')).toBeNull();
@@ -281,6 +290,9 @@ describe('GET /api/checkout', () => {
     expect(max.get('metadata[interval]')).toBe('annual');
     expect(max.get('metadata[region]')).toBe('US');
     expect(max.get('metadata[currency]')).toBe('USD');
+    expect(max.get('custom_text[submit][message]')).toBe(
+      "Full refund anytime if it's not for you. Hale texts you here.",
+    );
   });
 
   it('does not mint a session for a prefetch, a country outside US and CA, or a missing price', async () => {

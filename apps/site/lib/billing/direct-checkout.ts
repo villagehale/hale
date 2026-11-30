@@ -203,7 +203,13 @@ export function directCheckoutCancelUrl(origin: string): string {
  * checkout.stripe.com when the device supports them. That domain is Stripe's, so
  * villagehale.com and a Preview host do not register an Apple Pay domain for this
  * redirect. Link is listed beside card.
+ *
+ * The submit line sits above the pay button. One English string for every
+ * locale until translated copy exists. Stripe does not translate it.
  */
+const DIRECT_CHECKOUT_SUBMIT_MESSAGE =
+  "Full refund anytime if it's not for you. Hale texts you here.";
+
 export function directCheckoutForm(input: {
   priceId: string;
   tier: DirectTier;
@@ -233,6 +239,7 @@ export function directCheckoutForm(input: {
     success_url: input.successUrl,
     cancel_url: input.cancelUrl,
     'phone_number_collection[enabled]': 'true',
+    'custom_text[submit][message]': DIRECT_CHECKOUT_SUBMIT_MESSAGE,
     'payment_method_types[0]': 'card',
     'payment_method_types[1]': 'link',
     'metadata[tier]': input.tier,
