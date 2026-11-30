@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { AgentClient } from '@hale/agent';
 import { pickLane } from '@hale/agent';
 import { type Database, schema } from '@hale/db';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { type AnyColumn, and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { forceToolJson } from '~/lib/pipeline/structured';
@@ -257,6 +257,15 @@ export interface GroupPlanCopyStore {
   moveCopy(familyEventId: string, startsAt: Date): Promise<void>;
   /** Soft-deletes the live copy. Null when this family never had one live. */
   cancelCopy(groupPlanId: string, familyId: string): Promise<string | null>;
+}
+
+/** The ids of the copies Hale placed for this family: a subquery for a row's `family_id`. */
+export function halesCopyIds(database: Database, familyId: AnyColumn) {
+  const fe = schema.familyEvents;
+  return database
+    .select({ id: fe.id })
+    .from(fe)
+    .where(and(eq(fe.familyId, familyId), isNotNull(fe.groupPlanCopyKey)));
 }
 
 export function createFamilyEventsCopyStore(database: Database): GroupPlanCopyStore {

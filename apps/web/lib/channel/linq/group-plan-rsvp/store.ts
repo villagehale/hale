@@ -1,23 +1,10 @@
 import { type Database, schema } from '@hale/db';
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  inArray,
-  isNotNull,
-  isNull,
-  lte,
-  ne,
-  notInArray,
-  or,
-  sql,
-} from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lte, ne, notInArray, or, sql } from 'drizzle-orm';
 import { noteTaskCompleted } from '~/lib/analytics/product-hooks';
 import { knownHouseholdTimezone } from '~/lib/channel/household-timezone';
 import { householdOccasionId, lockHouseholdOffers } from '~/lib/integrations/email-alert-offer';
 import { readGroupMembership } from '../group-membership';
-import { createFamilyEventsCopyStore } from '../group-plan-invites';
+import { createFamilyEventsCopyStore, halesCopyIds } from '../group-plan-invites';
 import { postgresGroupPlanHouseholds } from './calendar';
 import { memberKeyFromHandle, memberKeyFromName } from './member-key';
 import { type GroupPollStore, createPostgresGroupPollStore } from './poll-store';
@@ -1028,7 +1015,6 @@ export async function lockPlanStart(
   input: { planId: string; pollId: string; startsAt: Date; now: Date },
 ): Promise<boolean> {
   const c = schema.linqGroupPlanCalendarConsents;
-  const fe = schema.familyEvents;
   const round = { id: sql`gen_random_uuid()`, createdAt: input.now, updatedAt: input.now };
   return database.transaction(async (tx) => {
     const [closed] = await tx
@@ -1056,10 +1042,7 @@ export async function lockPlanStart(
       )
       .returning({ id: schema.linqGroupPlans.id });
     if (moved.length === 0) return true;
-    const halesCopies = tx
-      .select({ id: fe.id })
-      .from(fe)
-      .where(and(eq(fe.familyId, c.familyId), isNotNull(fe.groupPlanCopyKey)));
+    const halesCopies = halesCopyIds(tx as unknown as Database, c.familyId);
     const asked = await tx
       .update(c)
       .set({
