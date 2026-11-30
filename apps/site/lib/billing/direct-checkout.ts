@@ -13,6 +13,7 @@ import {
   parseAttribution,
   parseFoundingPromoEndsAt,
 } from '@hale/types';
+import type { Locale } from '~/i18n/routing';
 import { siteCheckoutAnalyticsEnabled } from '../analytics/checkout-analytics';
 
 /**
@@ -208,11 +209,14 @@ export function directCheckoutCancelUrl(origin: string): string {
  * villagehale.com and a Preview host do not register an Apple Pay domain for this
  * redirect. Link is listed beside card.
  *
- * The submit line sits above the pay button. One English string for every
- * locale until translated copy exists. Stripe does not translate it.
+ * The submit line sits above the pay button, in the language of the page the
+ * tap came from. Stripe does not translate it.
  */
-const DIRECT_CHECKOUT_SUBMIT_MESSAGE =
-  "Full refund anytime if it's not for you. Hale texts you here.";
+export const DIRECT_CHECKOUT_SUBMIT_MESSAGE: Record<Locale, string> = {
+  en: "Full refund anytime if it's not for you. Hale texts you here.",
+  fr: 'Remboursement complet en tout temps si ce n’est pas pour toi. Hale t’écrit ici.',
+  zh: '不合适可随时全额退款。Hale 会在这里给你发消息。',
+};
 
 export function directCheckoutForm(input: {
   priceId: string;
@@ -221,6 +225,7 @@ export function directCheckoutForm(input: {
   currency: BillingCurrency;
   successUrl: string;
   cancelUrl: string;
+  locale: Locale;
   attribution?: Attribution;
   /** Consented PostHog distinct id. Written while checkout analytics is on. */
   analyticsDistinctId?: string | null;
@@ -247,7 +252,7 @@ export function directCheckoutForm(input: {
     success_url: input.successUrl,
     cancel_url: input.cancelUrl,
     'phone_number_collection[enabled]': 'true',
-    'custom_text[submit][message]': DIRECT_CHECKOUT_SUBMIT_MESSAGE,
+    'custom_text[submit][message]': DIRECT_CHECKOUT_SUBMIT_MESSAGE[input.locale],
     'payment_method_types[0]': 'card',
     'payment_method_types[1]': 'link',
     'metadata[tier]': input.tier,

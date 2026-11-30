@@ -13,6 +13,7 @@ import {
   idsOfConsentedFetch,
   isOpenTabCheckout,
   isReplayedSession,
+  localeOfReferer,
   redirectToPricing,
   tapAlreadySpent,
 } from '~/lib/billing/checkout-tap';
@@ -124,6 +125,7 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
     currency: selected.currency,
     successUrl: directCheckoutSuccessUrl(origin),
     cancelUrl: directCheckoutCancelUrl(origin),
+    locale: localeOfReferer(request, origin),
     attribution,
     ...join,
     ads,
