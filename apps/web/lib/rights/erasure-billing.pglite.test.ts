@@ -1247,7 +1247,7 @@ describe('erasing a family Stripe still bills', () => {
   });
 
   for (const off of ['STRIPE_REFUND_ENDS_SUBSCRIPTION_ENABLED', 'STRIPE_BILLING_REVOKE_ENABLED']) {
-    it(`${off} off: nothing is read or cancelled and the family is erased, as on main`, async () => {
+    it(`${off} off: nothing is read or cancelled, and the family goes with its number and nobody else's purchase`, async () => {
       const fake = createFakeStripe();
       const pages: string[] = [];
       const suffix = `off${serial}`;
@@ -1256,7 +1256,16 @@ describe('erasing a family Stripe still bills', () => {
       await channel(familyId);
       await directCheckout(`open${serial}`, { phoneHash: PHONE_HASH });
       const { familyId: other } = await seedFamily(db.database, 'Other family');
-      await directCheckout(`theirs${serial}`, { phoneHash: PHONE_HASH, boundFamilyId: other });
+      const theirs = `theirs${serial}`;
+      await directCheckout(theirs, { phoneHash: PHONE_HASH, boundFamilyId: other });
+      await code(theirs, PHONE_HASH);
+      const alsoDue = await dueFamily(null);
+      await directCheckout(`due${serial}`, { boundFamilyId: alsoDue });
+      // Somebody typed this family's number on a stranger's purchase, then corrected it.
+      const stranger = `stranger${serial}`;
+      await directCheckout(stranger, { phoneHash: 'b2'.repeat(32) });
+      await code(stranger, PHONE_HASH);
+      await code(stranger, 'b2'.repeat(32));
 
       const summary = await runDeletionSweep(
         db.database,
@@ -1274,7 +1283,17 @@ describe('erasing a family Stripe still bills', () => {
 
       expect(fake.calls).toEqual([]);
       expect(await familyStands(familyId)).toBe(false);
-      expect(await checkouts()).toEqual([]);
+      // The unbound purchase that names the number goes. One another family bound is theirs:
+      // it stays, with its Stripe ids, and without the erased number.
+      expect(await checkouts()).toEqual([`cs_test_${stranger}`, `cs_test_${theirs}`].sort());
+      expect(await purchase(theirs)).toMatchObject({
+        boundFamilyId: other,
+        subscriptionId: `sub_${theirs}`,
+        phone: null,
+        phoneHash: null,
+      });
+      expect((await purchase(stranger))?.phoneHash).toBe('b2'.repeat(32));
+      expect(await codeHashes()).toEqual(['b2'.repeat(32)]);
       expect(summary.erasureBilling).toEqual(summaryOf(0, 0));
       expect(pages).toEqual([]);
       expect(await owedPages()).toEqual([]);
