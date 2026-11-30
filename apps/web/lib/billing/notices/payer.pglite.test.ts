@@ -101,11 +101,46 @@ describe('the payment lane', () => {
     });
   });
 
-  it('nothing in the window falls back to the only parent who ever started a checkout', async () => {
+  it('nothing in the window is unresolved, never the only parent who ever started a checkout', async () => {
     await started(parentB, at(-7200));
     await expect(resolveNoticePayer(db.database, paymentNotice())).resolves.toEqual({
+      status: 'payer_unresolved',
+    });
+  });
+
+  it('a payment with no session time is bound to nobody', async () => {
+    await started(parentB, at(1));
+    const { sessionCreatedAt: _at, ...facts } = paymentNotice().facts;
+    await expect(resolveNoticePayer(db.database, paymentNotice({ facts }))).resolves.toEqual({
+      status: 'payer_unresolved',
+    });
+  });
+
+  it.each([
+    [-11, 'payer_unresolved'],
+    [-10, 'resolved'],
+    [60, 'resolved'],
+    [61, 'payer_unresolved'],
+  ] as const)('a checkout row %i seconds from the session is %s', async (seconds, status) => {
+    await started(parentA, at(seconds));
+    await expect(resolveNoticePayer(db.database, paymentNotice())).resolves.toMatchObject({
+      status,
+    });
+  });
+
+  it('one parent twice in the window is that parent', async () => {
+    await started(parentA, at(1));
+    await started(parentA, at(20));
+    await expect(resolveNoticePayer(db.database, paymentNotice())).resolves.toEqual({
       status: 'resolved',
-      parentUserId: parentB,
+      parentUserId: parentA,
+    });
+  });
+
+  it('a checkout row whose actor is not a user is unresolved', async () => {
+    await started('system', at(1));
+    await expect(resolveNoticePayer(db.database, paymentNotice())).resolves.toEqual({
+      status: 'payer_unresolved',
     });
   });
 

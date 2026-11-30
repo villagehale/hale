@@ -1,5 +1,6 @@
 import { type Database, schema } from '@hale/db';
 import { and, asc, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import { stripAgedBillingNotices } from '~/lib/billing/notices/retention';
 import { isUndefinedTable } from '~/lib/channel/linq/roster';
 
 /**
@@ -12,6 +13,7 @@ import { isUndefinedTable } from '~/lib/channel/linq/roster';
  * | `family_memory_episodes`, removed by the parent | 30 days after `deleted_at` | BLANK `summary` and `payload`, keep `occurred_at` and `episode_type` | The soft delete keeps the row so audit rows that point at it still resolve. The words are what the parent removed, and thirty days is the erasure window the site promises. An episode's audit rows carry its time and type, not its words (companion/log-write.ts). |
  * | `proactive_candidates`, any status | 365 days after `created_at` | DELETE the row | A text Hale considered sending, kept as long as a sent message is. A settled row already holds no composed text (proactive/review.ts `mark`); its ids, codes and source link go with it. |
  * | `ack_promises` | 7 days after `claimed_at`, or after `due_at` if never claimed | DELETE the row | It holds a chat id and a message id only so one late note can be threaded. A row the flag stopped sweeping is never claimed, and is past saying a week on. A database without the table answers `not_migrated`. |
+ * | `billing_notices`, any status | 7 days after `last_event_at` | BLANK the amounts and Stripe ids, keep the row | Past that no refund event can still be compared with them. A payment keeps the subscription it was for while its payer holds a seat, so a later cancel or refund finds them (billing/notices/retention.ts). |
  *
  * What each clock leaves behind, decided:
  *
@@ -49,6 +51,7 @@ export interface RecordRetentionSummary {
   removedEpisodesBlanked: number;
   proactiveCandidatesDeleted: number;
   ackPromisesDeleted: number | 'not_migrated';
+  billingNoticesStripped: number;
 }
 
 export async function sweepRecordRetention(
@@ -76,6 +79,7 @@ export async function sweepRecordRetention(
       new Date(now.getTime() - ACK_PROMISE_RETENTION_DAYS * DAY_MS),
       batch,
     ),
+    billingNoticesStripped: await stripAgedBillingNotices(database, now, batch),
   };
 }
 

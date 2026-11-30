@@ -167,6 +167,7 @@ describe('the orphan-user sweep', () => {
       consentWithdrawn: 1,
       scopedRowsDeleted: 4,
       identitiesAnonymised: 1,
+      billingNoticesStripped: 0,
       sweptWithoutTrail: 0,
       observedOnly: 0,
       emailSuppressionRetained: 1,
@@ -238,6 +239,7 @@ describe('the orphan-user sweep', () => {
       consentWithdrawn: 0,
       scopedRowsDeleted: 0,
       identitiesAnonymised: 0,
+      billingNoticesStripped: 0,
       sweptWithoutTrail: 0,
       observedOnly: 1,
       emailSuppressionRetained: 0,
@@ -300,6 +302,7 @@ describe('the orphan-user sweep', () => {
       consentWithdrawn: 0,
       scopedRowsDeleted: 0,
       identitiesAnonymised: 0,
+      billingNoticesStripped: 0,
       sweptWithoutTrail: 0,
       observedOnly: 0,
       emailSuppressionRetained: 0,
@@ -351,6 +354,7 @@ describe('the orphan-user sweep', () => {
       consentWithdrawn: 0,
       scopedRowsDeleted: 4,
       identitiesAnonymised: 1,
+      billingNoticesStripped: 0,
       // The departure left their household standing, so the audit row has a home.
       sweptWithoutTrail: 0,
       observedOnly: 0,
@@ -387,6 +391,7 @@ describe('the orphan-user sweep', () => {
         swept: 1,
         scopedRowsDeleted: 4,
         identitiesAnonymised: 1,
+        billingNoticesStripped: 0,
         // No household is left to hold their audit row — named, never folded into the
         // rest of the tally (rule #11). The cron logs it.
         sweptWithoutTrail: 1,

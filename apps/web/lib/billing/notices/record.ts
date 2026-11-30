@@ -51,7 +51,7 @@ const NOTICE_EVENT_TYPES = [
 type NoticeEventType = (typeof NOTICE_EVENT_TYPES)[number];
 
 /** Stripe retries for three days; a Dashboard or CLI resend can be far older. */
-const MAX_EVENT_AGE_MS = 72 * 3_600_000;
+export const MAX_EVENT_AGE_MS = 72 * 3_600_000;
 /** Debounce, so a refund and a cancel seconds apart are one text. Not a send rule. */
 const SETTLE_MS = 10 * 60_000;
 /** Measured from Hale's own `created_at`, so a run of refunds cannot delay it forever. */

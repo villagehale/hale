@@ -45,7 +45,8 @@ export const runtime = 'nodejs';
  *
  * NOR ARE THE RECORDS WITH NO CLOCK OF THEIR OWN (`sweepRecordRetention`): the words of
  * an episode a parent removed go thirty days after the removal, and a proactive candidate
- * row goes after a year. Counts only.
+ * row goes after a year, and a billing notice loses its amounts and Stripe ids a week
+ * after its last event. Counts only.
  *
  * PROVIDER SIGNUP SESSIONS ARE NOT FLAG-GATED EITHER. A captured provider login
  * (cookies, never a password) lives at most 48 hours; past that the row and its
@@ -146,6 +147,7 @@ export const GET = cronRoute('delete-sweep', async () => {
     !failed(recordRetention) &&
     (recordRetention.removedEpisodesBlanked > 0 ||
       recordRetention.proactiveCandidatesDeleted > 0 ||
+      recordRetention.billingNoticesStripped > 0 ||
       (recordRetention.ackPromisesDeleted !== 'not_migrated' &&
         recordRetention.ackPromisesDeleted > 0))
   ) {
