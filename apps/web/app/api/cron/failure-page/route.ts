@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { pageDroppedNotices } from '~/lib/billing/notices/owed-page';
 import { FRESH_CONNECTOR_LINK_TEMPLATE_KEY } from '~/lib/channel/connect/fresh-link';
 import { GROUP_CONNECT_ASK_TEMPLATE_KEYS } from '~/lib/channel/linq/group-coparent';
 import { GROUP_NOTICE_TEMPLATE_KEYS } from '~/lib/channel/linq/household-calendar';
@@ -25,7 +26,8 @@ export const maxDuration = 30;
  * One failure posts once (failure-page.ts).
  *
  * It also settles the parent texts whose process died mid-send and that no run retried
- * within a day (parent-send.ts), so each of them ends in a page.
+ * within a day (parent-send.ts), so each of them ends in a page, and pages the dropped
+ * billing texts whose own page never left (notices/owed-page.ts).
  */
 export const GET = cronRoute('failure-page', async () => {
   const result = await pageFailureAlerts(db(), {
@@ -37,5 +39,18 @@ export const GET = cronRoute('failure-page', async () => {
     groupTemplateKeys: [...GROUP_CONNECT_ASK_TEMPLATE_KEYS, ...GROUP_NOTICE_TEMPLATE_KEYS],
     parentTemplateKeys: [FRESH_CONNECTOR_LINK_TEMPLATE_KEY],
   });
-  return NextResponse.json({ ok: true, ...result, strandedSends }, { status: 200 });
+  let droppedNotices: number | 'failed';
+  try {
+    droppedNotices = await pageDroppedNotices(db(), {
+      now: new Date(),
+      pager: failurePageOpsPager(db),
+    });
+  } catch (err) {
+    console.error(
+      { err: err instanceof Error ? err.name : 'unknown' },
+      'failure page: the dropped billing notices could not be read',
+    );
+    droppedNotices = 'failed';
+  }
+  return NextResponse.json({ ok: true, ...result, strandedSends, droppedNotices }, { status: 200 });
 });

@@ -135,7 +135,7 @@ type DropReason =
   | 'send_unconfirmed';
 
 /** The drops ops has to act on. The rest are ordinary states. */
-const PAGED_DROPS = [
+export const PAGED_DROPS = [
   'stale',
   'duplicate_under_review',
   'duplicate_payment',
@@ -1042,13 +1042,15 @@ async function finishDrop(
   });
 }
 
+export const NOTICE_UNSENT_SITE = 'billing_notice_unsent';
+
 async function pageUnsent(
   pager: OpsPager,
   row: BillingNotice,
   reason: Extract<OpsPage, { site: 'billing_notice_unsent' }>['facts']['reason'],
 ): Promise<void> {
   await pager.page({
-    site: 'billing_notice_unsent',
+    site: NOTICE_UNSENT_SITE,
     ref: row.id,
     facts: { lane: row.lane, reason },
   });
