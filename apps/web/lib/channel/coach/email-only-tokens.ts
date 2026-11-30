@@ -56,7 +56,7 @@
  * No `~/` imports: the injection eval loads the coach runtime under tsx.
  */
 
-import { comparableToMarked } from '@hale/agent';
+import { comparableToMarked, readingsOfMarked } from '@hale/agent';
 import { asHandsetReads, hasLinkShape, linkHostname, wordSpans } from '../../format/link-shape';
 import { MARKETING_SITE_URL } from '../../legal-links';
 import { crisisFactsForRegion } from '../crisis-resources';
@@ -521,7 +521,9 @@ export function dropEmailOnlyTokens(reply: string, check: EmailOnlyCheck): Email
   // The fold to `<` closes codes up but breaks a host's link shape ('evilᐸ.com' reads
   // 'evil<.com'), and the parent gets the original character, so it may only add cuts.
   const readings = check.readThroughMark === true ? [readOf, readAsSeen] : [readOf];
-  const emailReads = check.emails.map((email) => digitReadOf(readAsSeen(email)).toLowerCase());
+  const emailReads = check.emails
+    .flatMap((email) => (check.readThroughMark === true ? readingsOfMarked(email) : [email]))
+    .map((email) => digitReadOf(readOf(email)).toLowerCase());
   const emailDigits = emailReads.flatMap((email) =>
     [...email.matchAll(DIGIT_RUN)].map((match) => digitsOf(match[0])),
   );

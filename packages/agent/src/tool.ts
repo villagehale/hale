@@ -98,6 +98,12 @@ export interface ToolDefinition<TInput, TOutput> {
    * no such text to check.
    */
   childContentGate?: (input: TInput, ctx: ToolHandlerContext) => Promise<GuardResult>;
+  /**
+   * What the model sent, read BEFORE it is validated, so the gates, the audit row and the
+   * handler all see the one input (VIL-560: a run that was shown marked text undoes the
+   * mark here). Absent = the input is taken as sent.
+   */
+  readInput?: (rawInput: unknown) => unknown;
   handler: (input: TInput, ctx: ToolHandlerContext) => Promise<TOutput>;
 }
 
@@ -221,7 +227,7 @@ export async function invokeTool<TInput, TOutput>(
   ctx: ToolHandlerContext,
   deps: GuardDeps,
 ): Promise<TOutput> {
-  const input = tool.inputSchema.parse(rawInput);
+  const input = tool.inputSchema.parse(tool.readInput ? tool.readInput(rawInput) : rawInput);
 
   if (tool.untrustedContentGate) {
     const verdict = tool.untrustedContentGate();

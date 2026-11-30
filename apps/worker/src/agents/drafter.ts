@@ -4,6 +4,7 @@ import {
   pickLane,
   presentUntrustedJson,
   untrustedSourceFor,
+  withoutMark,
 } from '@hale/agent';
 import { isEnabled } from '@hale/flags';
 import type { ActionType, DraftedAction } from '@hale/types';
@@ -83,7 +84,7 @@ export async function runDrafter(input: DrafterRunInput): Promise<DrafterRunOutp
 
   const lane = pickLane('draft');
   const startedAt = Date.now();
-  const { value: parsed, usage } = await withLlmContext(
+  const { value: answer, usage } = await withLlmContext(
     { stage: 'drafter', ...llmFamilyContext(input.familyId) },
     () =>
       forceToolJson({
@@ -99,6 +100,7 @@ export async function runDrafter(input: DrafterRunInput): Promise<DrafterRunOutp
         maxTokens: 4096,
       }),
   );
+  const parsed = withoutMark(isEnabled('untrusted-field-marking'), answer);
 
   return {
     draft: {

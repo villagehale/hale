@@ -4,6 +4,7 @@ import {
   escapeTagOpeners,
   pickLane,
   presentUntrusted,
+  withoutMark,
 } from '@hale/agent';
 import { isEnabled } from '@hale/flags';
 import { senderLabel } from '@hale/worker/sender-label';
@@ -316,7 +317,7 @@ export function readEmailAlertNotice(
     return { notice: { send: false, why: 'not_about_the_kids' } };
   }
   if (!answer.clear) return { notice: { send: false, why: 'unclear' } };
-  let text = answer.text.trim();
+  let text = withoutMark(isEnabled('untrusted-field-marking'), answer.text).trim();
   if (body != null && body !== '') {
     text = stripEmailOnlyNoticeTokens(text, JSON.stringify(facts));
   }

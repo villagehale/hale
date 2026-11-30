@@ -5,6 +5,7 @@ import {
   pickLane,
   presentUntrusted,
   untrustedSourceFor,
+  withoutMark,
 } from '@hale/agent';
 import { isEnabled } from '@hale/flags';
 import type { ClassifierSuggestion, EventType, FamilyStage } from '@hale/types';
@@ -195,7 +196,7 @@ export async function runClassifier(
 
   const lane = pickLane('classify');
   const startedAt = Date.now();
-  const { value: parsed, usage } = await withLlmContext(
+  const { value: answer, usage } = await withLlmContext(
     { stage: 'classify_event', ...llmFamilyContext(input.familyId) },
     () =>
       forceToolJson({
@@ -212,6 +213,7 @@ export async function runClassifier(
         maxTokens: 4096,
       }),
   );
+  const parsed = withoutMark(isEnabled('untrusted-field-marking'), answer);
 
   return {
     eventType: parsed.event_type,

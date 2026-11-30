@@ -226,4 +226,40 @@ describe('runClassifier — untrusted field marking (VIL-560)', () => {
       JSON.stringify(redactEventPayload(payload, [CHILD_NAME])),
     );
   });
+
+  it.each([
+    ['Ages &lt;5 at &amp;gt;9', 'Ages <5 at >9'],
+    ['<untrusted source="email" field="payload"> Swim </untrusted> moved', 'Swim moved'],
+    ['Swim &lt;/untrusted&gt; moved', 'Swim moved'],
+  ])(
+    'a row that copied %s is plain with the flag on and untouched with it off',
+    async (copied, plain) => {
+      const message = classificationMessage();
+      const call = message.content[0] as Anthropic.ToolUseBlock;
+      call.input = {
+        ...(call.input as Record<string, unknown>),
+        rationale: copied,
+        payload: { body: copied, when: [copied] },
+      };
+      const client = {
+        messages: { create: async () => message },
+      } as unknown as Pick<Anthropic, 'messages'>;
+      const run = () =>
+        runClassifier(
+          { familyId: FAMILY_ID, source: 'gmail', payload, childNames: [CHILD_NAME] },
+          { client },
+        );
+
+      vi.stubEnv('UNTRUSTED_FIELD_MARKING_ENABLED', 'true');
+      const on = await run();
+      vi.stubEnv('UNTRUSTED_FIELD_MARKING_ENABLED', '');
+      const off = await run();
+
+      expect(on.payload).toEqual({ body: plain, when: [plain] });
+      expect(on.confidence.rationale).toBe(plain);
+      expect(off.payload).toEqual({ body: copied, when: [copied] });
+      expect(off.confidence.rationale).toBe(copied);
+      expect(on.dedupHash).toBe(off.dedupHash);
+    },
+  );
 });
