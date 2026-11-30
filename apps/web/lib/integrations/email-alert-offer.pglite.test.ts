@@ -851,6 +851,16 @@ describe('a bare YES is never stolen from another open question', () => {
 
     expect(verdict).toMatchObject({ claimed: true, outcome: 'declined' });
     await expect(events()).resolves.toHaveLength(0);
+    const ofAPage = await db.database
+      .select({ id: schema.auditLog.id })
+      .from(schema.auditLog)
+      .where(
+        and(
+          eq(schema.auditLog.familyId, family.familyId),
+          eq(schema.auditLog.actionTaken, 'photo_date_declined'),
+        ),
+      );
+    expect(ofAPage).toEqual([]);
   });
 
   it('a YES still places an afternoon add after a morning refusal of the same title', async () => {
