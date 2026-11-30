@@ -199,7 +199,7 @@ export type GroupLoopGuardVerdict =
    * true for exactly one message, the one that took the chat quiet; `haleSince` is the count
    * that did it, and null on every later quiet message (nothing was counted).
    */
-  | { verdict: 'quiet'; tripped: boolean; haleSince: number | null; cap: number };
+  | { verdict: 'quiet'; tripped: boolean; haleSince: number | null; cap: number; run: Date };
 
 export interface GroupLoopGuardCheckPorts {
   /**
@@ -284,8 +284,9 @@ async function unseatedTurn(
       chatId: input.chatId,
       haleSince: cap,
       cap,
+      run: run.runStartedAt,
     });
-    return { verdict: 'quiet', tripped: healed > 0, haleSince: null, cap };
+    return { verdict: 'quiet', tripped: healed > 0, haleSince: null, cap, run: run.runStartedAt };
   }
 
   const haleSince = run.haleReplies;
@@ -311,10 +312,17 @@ async function unseatedTurn(
         )
         .returning({ chatId: guards.chatId });
       if (took.length === 0) return false;
-      await auditGroupLoopGuardQuiet(tx, { chatId: input.chatId, haleSince, cap });
+      await auditGroupLoopGuardQuiet(tx, {
+        chatId: input.chatId,
+        haleSince,
+        cap,
+        run: run.runStartedAt,
+      });
       return true;
     });
-    if (committed) return { verdict: 'quiet', tripped: true, haleSince, cap };
+    if (committed) {
+      return { verdict: 'quiet', tripped: true, haleSince, cap, run: run.runStartedAt };
+    }
   } catch (err) {
     console.error(
       {
@@ -323,7 +331,7 @@ async function unseatedTurn(
       },
       'group loop guard: the quiet mark was not kept because the audit row was not written',
     );
-    return { verdict: 'quiet', tripped: false, haleSince, cap };
+    return { verdict: 'quiet', tripped: false, haleSince, cap, run: run.runStartedAt };
   }
 
   const [again] = await database
@@ -338,8 +346,9 @@ async function unseatedTurn(
       chatId: input.chatId,
       haleSince,
       cap,
+      run: run.runStartedAt,
     });
-    return { verdict: 'quiet', tripped: healed > 0, haleSince: null, cap };
+    return { verdict: 'quiet', tripped: healed > 0, haleSince: null, cap, run: run.runStartedAt };
   }
   return { verdict: 'open', haleSince, cap, run: run.runStartedAt };
 }
@@ -376,17 +385,19 @@ export interface GroupLoopGuardTrip {
 }
 
 /**
- * One audit row per household that does not already have one for this chat. The chat is
- * named by its keyed index, never the raw Linq id. Returns how many rows were written.
- * Throws when the write throws, so a caller inside the quiet transaction can roll it back.
+ * One audit row per household and run that does not already have one. The chat is named by
+ * its keyed index, never the raw Linq id, and the run by when it started. Returns how many
+ * rows were written. Throws when the write throws, so a caller inside the quiet transaction
+ * can roll it back.
  */
 async function auditGroupLoopGuardQuiet(
   database: DbOrTx,
-  input: { chatId: string; haleSince: number; cap: number },
+  input: { chatId: string; haleSince: number; cap: number; run: Date },
 ): Promise<number> {
   const families = await familiesInChat(database, input.chatId);
   if (families.length === 0) return 0;
   const chatKey = linqChatAuditKey(input.chatId).chatKey;
+  const run = input.run.toISOString();
   const existing = await database
     .select({ familyId: schema.auditLog.familyId })
     .from(schema.auditLog)
@@ -394,6 +405,7 @@ async function auditGroupLoopGuardQuiet(
       and(
         eq(schema.auditLog.actionTaken, 'linq_group_loop_guard_quiet'),
         sql`${schema.auditLog.after}->>'chatKey' = ${chatKey}`,
+        sql`${schema.auditLog.after}->>'run' = ${run}`,
       ),
     );
   const have = new Set(existing.map((row) => row.familyId));
@@ -406,7 +418,7 @@ async function auditGroupLoopGuardQuiet(
       actionTaken: 'linq_group_loop_guard_quiet',
       targetTable: 'linq_group_loop_guards',
       targetId: chatKey,
-      after: { haleSince: input.haleSince, cap: input.cap, chatKey },
+      after: { haleSince: input.haleSince, cap: input.cap, chatKey, run },
     })),
   );
   return missing.length;
@@ -419,7 +431,7 @@ async function auditGroupLoopGuardQuiet(
  */
 export async function noteGroupLoopGuardTrip(
   database: Database,
-  input: { chatId: string; haleSince: number; cap: number },
+  input: { chatId: string; haleSince: number; cap: number; run: Date },
   ports: GroupLoopGuardPorts = {},
 ): Promise<GroupLoopGuardTrip> {
   let audited = 0;

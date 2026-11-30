@@ -20,7 +20,11 @@ import {
   routeInboundText,
 } from '~/lib/channel/inbound-route';
 import { firstTouchLadderEnabled } from '~/lib/channel/intake/first-touch-flag';
-import { optOutIntentOf } from '~/lib/channel/intake/opt-out-reader';
+import {
+  optOutIntentOf,
+  readIntentOnce,
+  sharedOptOutReader,
+} from '~/lib/channel/intake/opt-out-reader';
 import { loadOpenSession } from '~/lib/channel/intake/session';
 import { markLinqChatRead, outboundLineFrom } from '~/lib/channel/outbound-transport';
 import {
@@ -921,7 +925,7 @@ async function withGroupLoopGuard(
   if (guard.tripped && guard.haleSince !== null) {
     const trip = await noteGroupLoopGuardTrip(
       deps.database,
-      { chatId: turn.chatId, haleSince: guard.haleSince, cap: guard.cap },
+      { chatId: turn.chatId, haleSince: guard.haleSince, cap: guard.cap, run: guard.run },
       { page: deps.groupLoopGuardPage },
     );
     deps.log.warn(
@@ -937,14 +941,27 @@ async function withGroupLoopGuard(
       'linq inbound: group loop guard tripped, Hale is quiet here until a person speaks',
     );
   }
-  // One cached read per text (readIntentOnce), and none at all for a message with no text.
-  const optOut = await optOutIntentOf(turn.text);
-  if (optOut) {
+  // One cached read per text, and none at all for a message with no text.
+  const optOut = turn.text.trim()
+    ? await readIntentOnce(sharedOptOutReader(), { text: turn.text, language: null })
+    : { intent: 'none' as const };
+  if (optOut?.intent === 'stop' || optOut?.intent === 'start') {
     deps.log.info(
-      { outcome: 'group_loop_guard_opt_out', optOut, providerMessageId },
+      { outcome: 'group_loop_guard_opt_out', optOut: optOut.intent, providerMessageId },
       'linq inbound: an opt-out goes on through a quiet group',
     );
     return answer(deps);
+  }
+  if (!optOut) {
+    // Held like the rest, because a sender can write a text the reader cannot read, and
+    // letting those through would end the quiet. It may have been a stop, so it has its own
+    // name: the reader has tried twice and paged #ops by now.
+    deps.log.warn(
+      { outcome: 'group_loop_guard_opt_out_unread', cap: guard.cap, providerMessageId },
+      'linq inbound: a text nobody could read was held in a quiet group',
+    );
+    await deps.countOutcome('ignored', 'opt_out_unread');
+    return json({ outcome: 'group_loop_guard_opt_out_unread' });
   }
   deps.log.info(
     {

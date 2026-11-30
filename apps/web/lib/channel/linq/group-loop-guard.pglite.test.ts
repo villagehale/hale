@@ -323,10 +323,22 @@ describe('a bot in a family group (VIL-728 and VIL-767 acceptance)', () => {
       const first = await echoBot(12, everyMs);
       expect(first.haleAnswered).toBe(GROUP_LOOP_GUARD_CAP_DEFAULT);
       expect(first.verdicts.slice(0, 5).map((v) => v.verdict)).toEqual(Array(5).fill('open'));
-      expect(first.verdicts[5]).toEqual({ verdict: 'quiet', tripped: true, haleSince: 5, cap: 5 });
+      expect(first.verdicts[5]).toEqual({
+        verdict: 'quiet',
+        tripped: true,
+        haleSince: 5,
+        cap: 5,
+        run: expect.any(Date),
+      });
       // Every later bot line is quiet, and only one message ever took the chat quiet.
       expect(first.verdicts.slice(6)).toEqual(
-        Array(6).fill({ verdict: 'quiet', tripped: false, haleSince: null, cap: 5 }),
+        Array(6).fill({
+          verdict: 'quiet',
+          tripped: false,
+          haleSince: null,
+          cap: 5,
+          run: expect.any(Date),
+        }),
       );
 
       tick(20_000);
@@ -362,7 +374,13 @@ describe('a bot in a family group (VIL-728 and VIL-767 acceptance)', () => {
     await seedHome();
     const run = await echoBot(6);
     expect(run.haleAnswered).toBe(2);
-    expect(run.verdicts[2]).toEqual({ verdict: 'quiet', tripped: true, haleSince: 2, cap: 2 });
+    expect(run.verdicts[2]).toEqual({
+      verdict: 'quiet',
+      tripped: true,
+      haleSince: 2,
+      cap: 2,
+      run: expect.any(Date),
+    });
   });
 });
 
@@ -436,7 +454,13 @@ describe('tapbacks and poll votes', () => {
     const first = await signal(BOT);
     expect(first).toMatchObject({ verdict: 'open', haleSince: 0 });
     await haleAnswers(first, 5);
-    expect(await signal(BOT)).toEqual({ verdict: 'quiet', tripped: true, haleSince: 5, cap: 5 });
+    expect(await signal(BOT)).toEqual({
+      verdict: 'quiet',
+      tripped: true,
+      haleSince: 5,
+      cap: 5,
+      run: expect.any(Date),
+    });
     expect((await guard(BOT)).verdict).toBe('quiet');
   });
 
@@ -503,7 +527,7 @@ describe('the trip', () => {
     const pages: OpsPage[] = [];
     const trip = await noteGroupLoopGuardTrip(
       db.database,
-      { chatId: CHAT, haleSince: 5, cap: 5 },
+      { chatId: CHAT, haleSince: 5, cap: 5, run: NOW },
       {
         page: async (page) => {
           pages.push(page);
@@ -523,7 +547,7 @@ describe('the trip', () => {
       expect(row).toMatchObject({
         actor: 'system',
         targetTable: 'linq_group_loop_guards',
-        after: { haleSince: 5, cap: 5 },
+        after: { haleSince: 5, cap: 5, run: NOW.toISOString() },
       });
       const after = row.after as { chatKey?: string };
       expect(after.chatKey).toEqual(expect.any(String));
@@ -535,10 +559,23 @@ describe('the trip', () => {
     expect(written).not.toContain(CHAT);
   });
 
+  it('audits a run once however often it is reported, and the next run again (VIL-816)', async () => {
+    await seedHome();
+    const note = (run: Date) =>
+      noteGroupLoopGuardTrip(
+        db.database,
+        { chatId: CHAT, haleSince: 5, cap: 5, run },
+        { page: async () => 'paged' },
+      );
+    expect((await note(NOW)).audited).toBe(1);
+    expect((await note(NOW)).audited).toBe(0);
+    expect((await note(new Date(NOW.getTime() + 60_000))).audited).toBe(1);
+  });
+
   it('a chat no household has claimed audits nobody and still pages', async () => {
     const trip = await noteGroupLoopGuardTrip(
       db.database,
-      { chatId: CHAT, haleSince: 5, cap: 5 },
+      { chatId: CHAT, haleSince: 5, cap: 5, run: NOW },
       { page: async () => 'paged' },
     );
     expect(trip).toEqual({ audited: 0, auditFailed: false, page: 'paged' });
@@ -551,7 +588,7 @@ describe('the trip', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const trip = await noteGroupLoopGuardTrip(
       db.database,
-      { chatId: CHAT, haleSince: 5, cap: 5 },
+      { chatId: CHAT, haleSince: 5, cap: 5, run: (run.verdicts[5] as { run: Date }).run },
       {
         page: async () => {
           throw new Error('slack down');
@@ -561,7 +598,13 @@ describe('the trip', () => {
     error.mockRestore();
     expect(trip.page).toBe('page_threw');
     tick();
-    expect(await guard(BOT)).toEqual({ verdict: 'quiet', tripped: false, haleSince: null, cap: 5 });
+    expect(await guard(BOT)).toEqual({
+      verdict: 'quiet',
+      tripped: false,
+      haleSince: null,
+      cap: 5,
+      run: expect.any(Date),
+    });
   });
 
   it('leaves the chat open when its audit row is refused, and the next message trips it', async () => {
@@ -591,7 +634,13 @@ describe('the trip', () => {
       `);
     }
     tick();
-    expect(await guard(BOT)).toEqual({ verdict: 'quiet', tripped: true, haleSince: 5, cap: 5 });
+    expect(await guard(BOT)).toEqual({
+      verdict: 'quiet',
+      tripped: true,
+      haleSince: 5,
+      cap: 5,
+      run: expect.any(Date),
+    });
     const audits = await db.database
       .select({ familyId: schema.auditLog.familyId })
       .from(schema.auditLog)

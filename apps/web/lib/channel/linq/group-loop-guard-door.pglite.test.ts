@@ -10,6 +10,8 @@ import {
   fakeRadar,
   fakeSilentAnswerComposer,
 } from '~/lib/channel/intake/fakes';
+import { setSharedOptOutReader } from '~/lib/channel/intake/opt-out-reader';
+import { scriptedOptOutReader } from '~/lib/channel/intake/scripted-opt-out-reader.fixture';
 import { FakeTransport } from '~/lib/channel/intake/transport';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
@@ -361,6 +363,14 @@ describe('an echo bot in a shared group, at the door (VIL-728 acceptance)', () =
     expect(second.haleAnswered).toBe(GROUP_LOOP_GUARD_CAP_DEFAULT);
     expect(second.outcomes.at(-1)).toBe('group_loop_guard_quiet');
     expect(wire.pages).toHaveLength(2);
+    // Two events, two rows per household (VIL-816), and the messages held after each trip
+    // wrote none of their own.
+    const audits = await guardAudits();
+    expect(audits.map((row) => row.familyId).sort()).toEqual(
+      [mei.familyId, mei.familyId, ada.familyId, ada.familyId].sort(),
+    );
+    const runs = new Set(audits.map((row) => (row.after as { run: string }).run));
+    expect(runs.size).toBe(2);
   });
 
   it('with the flag off, Hale keeps answering the bot exactly as it does today', async () => {
@@ -395,6 +405,57 @@ describe('an echo bot in a shared group, at the door (VIL-728 acceptance)', () =
       .from(schema.linqSharedGroupPeople)
       .where(eq(schema.linqSharedGroupPeople.phoneE164Hash, phoneBlindIndex(BOT)));
     expect(seat?.stoppedAt).not.toBeNull();
+  });
+});
+
+describe('a text in a quiet chat whose opt-out read failed (VIL-816)', () => {
+  afterEach(() => setSharedOptOutReader(scriptedOptOutReader));
+
+  async function quietChat() {
+    await seedSharedChat();
+    const wire = door();
+    tick();
+    await post(wire.deps, MEI, 'Hale, who is bringing snacks on Saturday?');
+    expect((await echo(wire, 6)).outcomes.at(-1)).toBe('group_loop_guard_quiet');
+    tick();
+    return wire;
+  }
+
+  it('is held under its own name and counted apart, and nothing is sent', async () => {
+    const wire = await quietChat();
+    const before = { sends: wire.sends.length, reads: wire.reads.length };
+    setSharedOptOutReader({ read: async () => null });
+    for (const text of ['leave me alone', 'a text nobody can read', 'leave me alone']) {
+      tick();
+      expect(await post(wire.deps, BOT, text)).toBe('group_loop_guard_opt_out_unread');
+    }
+    expect(wire.sends).toHaveLength(before.sends);
+    expect(wire.reads).toHaveLength(before.reads);
+    expect(wire.outcomes.slice(-3)).toEqual(Array(3).fill('ignored'));
+    expect(wire.warned).toContainEqual(
+      expect.objectContaining({ outcome: 'group_loop_guard_opt_out_unread' }),
+    );
+  });
+
+  it('the same words, once they can be read, stop Hale (control)', async () => {
+    const wire = await quietChat();
+    setSharedOptOutReader({ read: async () => null });
+    await post(wire.deps, BOT, 'leave me alone');
+    setSharedOptOutReader(scriptedOptOutReader);
+    tick();
+    expect(await post(wire.deps, BOT, 'leave me alone')).toBe('member_stopped');
+  });
+
+  it('a text that was read, and is no stop, is held as before (control)', async () => {
+    const wire = await quietChat();
+    expect(await post(wire.deps, BOT, 'snacks are on me')).toBe('group_loop_guard_quiet');
+    expect(wire.outcomes.at(-1)).toBe('rate_limited');
+  });
+
+  it('a tapback has no text to read and is held as before', async () => {
+    const wire = await quietChat();
+    setSharedOptOutReader({ read: async () => null });
+    expect(await signal(wire.deps, groupReaction(BOT))).toBe('group_loop_guard_quiet');
   });
 });
 
