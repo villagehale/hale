@@ -179,8 +179,10 @@ export default async function CheckoutSuccessPage({ params, searchParams }: Page
                 spotTitle: tx(locale, 'Gets the spot'),
                 spotLine: tx(locale, PLUS_SIGNUP_LINE),
                 maxEverything: tx(locale, 'Everything in Plus'),
-                maxLimits: t('maxLimits'),
-                maxSupport: tx(locale, 'Priority support'),
+                maxLimits: tx(
+                  locale,
+                  'Searches deeper and watches more spots and signups at once.',
+                ),
                 refund: t.raw('refund'),
                 codeSent: t('codeSent'),
                 phoneLabel: t('phoneLabel'),

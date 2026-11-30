@@ -24,7 +24,6 @@ export type PricingVerifyCopy = {
   spotLine: string;
   maxEverything: string;
   maxLimits: string;
-  maxSupport: string;
   refund: string;
   codeSent: string;
   phoneLabel: string;
@@ -238,7 +237,6 @@ export function PricingCheckoutVerify({
             <>
               <Benefit title={copy.maxEverything} />
               <Benefit title={copy.maxLimits} />
-              <Benefit title={copy.maxSupport} />
             </>
           ) : (
             <>

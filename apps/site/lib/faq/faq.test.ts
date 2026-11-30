@@ -100,6 +100,15 @@ describe('the FAQ this build serves', () => {
     expect(blob).not.toMatch(/until paid plans/i);
   });
 
+  it('says Hale texts when something needs you, and still never texts first', () => {
+    const often = FAQ.find((item) => item.id === 'how-often-will-hale-text-me');
+    expect(often?.answer).toBe(
+      'Mostly when you text it. Hale also texts on its own when something needs you, like a reminder, a date that moved, a spot that opened or an empty weekend it can help fill. It decides each time, keeps it short, and stops when you tell it to, in any words.',
+    );
+    const start = FAQ.find((item) => item.id === 'how-do-i-start');
+    expect(start?.answer).toContain('Hale never texts a number that hasn’t texted it first.');
+  });
+
   it('dates signup and says you pay', () => {
     const book = FAQ.find((item) => item.question === 'Does Hale book or register for me?');
     expect(book?.answer).toContain('Starting Dec 1, with your ok.');
