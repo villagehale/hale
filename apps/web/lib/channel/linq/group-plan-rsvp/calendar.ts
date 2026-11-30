@@ -1,7 +1,7 @@
 import type { AgentClient } from '@hale/agent';
 import { pickLane } from '@hale/agent';
 import { type Database, schema } from '@hale/db';
-import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import type { ReplyLanguage } from '~/lib/channel/language';
 import { loadCronSkill } from '~/lib/cron/skill';
@@ -21,6 +21,7 @@ import type { LinqTapback } from '../transport';
 
 export const GROUP_PLAN_RSVP_CALENDAR_READ_SKILL = 'group-plan-rsvp-calendar-read';
 export const GROUP_PLAN_RSVP_CALENDAR_VOICE_SKILL = 'group-plan-rsvp-calendar-voice';
+export const GROUP_PLAN_RSVP_CALENDAR_MOVED_SKILL = 'group-plan-rsvp-calendar-moved-voice';
 
 const PARENT_ROLES = ['primary_parent', 'co_parent'] as const;
 
@@ -154,9 +155,11 @@ export function sharedCalendarConsentReader(): CalendarConsentReader {
 export type GroupPlanCalendarVoiceKind = 'calendar_ask' | 'calendar_written' | 'calendar_removed';
 
 /** A private line to one parent. There is no group chat id on this send. */
-export type CalendarPrivateKind = GroupPlanCalendarVoiceKind;
+export type CalendarPrivateKind = GroupPlanCalendarVoiceKind | 'calendar_moved';
 
 export interface CalendarPrivateLine {
+  /** The household's row: with the kind, the one Linq key this line has on every try. */
+  consentId: string;
   planId: string;
   familyId: string;
   userId: string | null;
@@ -164,12 +167,29 @@ export interface CalendarPrivateLine {
   kind: CalendarPrivateKind;
 }
 
+export type CalendarUnsentReason =
+  /** Linq did not take it. Nothing reached the parent. */
+  | 'not_sent'
+  /** It may have reached them, so only a try on the same key may follow. */
+  | 'unconfirmed'
+  | 'no_parent'
+  | 'no_thread'
+  | 'thread_unread'
+  /** No longer a parent of that household who sits in the group. */
+  | 'not_a_parent'
+  /** A text of theirs may be a stop that is not recorded yet. */
+  | 'held'
+  /** Their family asked to be erased. */
+  | 'erasure_scheduled'
+  /** A lock, or the household's own answer, replaced the row this line is about. */
+  | 'withdrawn';
+
 export interface CalendarPrivateSender {
   send(
     line: CalendarPrivateLine,
   ): Promise<
-    | { status: 'sent'; providerMessageId: string | null }
-    | { status: 'skipped'; reason: 'not_sent' | 'no_parent' }
+    | { status: 'sent'; providerMessageId: string }
+    | { status: 'skipped'; reason: CalendarUnsentReason }
   >;
 }
 
@@ -182,6 +202,16 @@ export interface GroupPlanCalendarLineInput {
   parentWords: string | null;
   facts: CalendarAskFacts;
   questions: 0 | 1;
+}
+
+/** The copy a household accepted moved to the group's new start. */
+export interface GroupPlanCalendarMovedLineInput {
+  skill: typeof GROUP_PLAN_RSVP_CALENDAR_MOVED_SKILL;
+  kind: 'calendar_moved';
+  language: ReplyLanguage | null;
+  parentWords: null;
+  facts: CalendarAskFacts;
+  questions: 0;
 }
 
 export function groupPlanCalendarLineInput(input: {
@@ -260,7 +290,7 @@ export function postgresGroupPlanHouseholds(database: Database): GroupPlanHouseh
         .from(schema.families)
         .where(eq(schema.families.linqGroupChatId, input.chatId))
         .limit(1);
-      const joined = await consentedJoinFamilyIds(database, input.chatId);
+      const joined = await consentedJoins(database, input.chatId);
       const seated = await liveSeatFamilies(database, input.chatId, input.userId);
       const removed = await removedSeatFamilies(database, input.chatId, input.userId);
       const eligible = parentFamilies.filter((id) => {
@@ -279,6 +309,68 @@ export function postgresGroupPlanHouseholds(database: Database): GroupPlanHouseh
       return { status: 'ambiguous' };
     },
   };
+}
+
+/**
+ * Whether this household is in the chat now, and has not left it since `since`. A household
+ * that ever joined is judged by that alone, claimed chat or not: a live consented join, and
+ * a parent of theirs in a live seat of the shared group. One that never joined is there
+ * when it claimed the chat and a parent of theirs resolves to it. A seat alone is not
+ * enough here: what the group said is about to move this household's copy, or reach a
+ * parent of it who asked nothing.
+ */
+export async function householdInChat(
+  database: Database,
+  input: { chatId: string; familyId: string; since?: Date },
+): Promise<boolean> {
+  const { chatId, familyId, since } = input;
+  const j = schema.linqMultiFamilyJoins;
+  const [everJoined] = await database
+    .select({ id: j.id })
+    .from(j)
+    .where(and(eq(j.chatId, chatId), eq(j.familyId, familyId)))
+    .limit(1);
+  if (everJoined) {
+    const joinedAt = (await consentedJoins(database, chatId)).get(familyId);
+    if (!joinedAt || (since && joinedAt > since)) return false;
+    const seat = schema.linqMultiFamilyMembers;
+    const [seated] = await database
+      .select({ id: seat.id })
+      .from(seat)
+      .innerJoin(
+        schema.familyMembers,
+        and(
+          eq(schema.familyMembers.userId, seat.userId),
+          eq(schema.familyMembers.familyId, seat.familyId),
+        ),
+      )
+      .where(
+        and(
+          eq(seat.chatId, chatId),
+          eq(seat.familyId, familyId),
+          isNull(seat.removedAt),
+          inArray(schema.familyMembers.role, [...PARENT_ROLES]),
+        ),
+      )
+      .limit(1);
+    return seated !== undefined;
+  }
+  const [claimed] = await database
+    .select({ id: schema.families.id })
+    .from(schema.families)
+    .where(and(eq(schema.families.id, familyId), eq(schema.families.linqGroupChatId, chatId)))
+    .limit(1);
+  if (!claimed) return false;
+  const members = await database
+    .select({ userId: schema.familyMembers.userId })
+    .from(schema.familyMembers)
+    .where(eq(schema.familyMembers.familyId, familyId));
+  const homes = postgresGroupPlanHouseholds(database);
+  for (const { userId } of members) {
+    const home = await homes.resolve({ chatId, userId });
+    if (home.status === 'one' && home.familyId === familyId) return true;
+  }
+  return false;
 }
 
 /** A parent who has left the chat is not seated, so they cannot OK a calendar write. */
@@ -338,11 +430,16 @@ async function liveSeatFamilies(
   return new Set([...groupSeats, ...sharedSeats].map((row) => row.familyId));
 }
 
-async function consentedJoinFamilyIds(database: Database, chatId: string): Promise<Set<string>> {
+/** Each family with a live consented join to this chat, and when it joined. */
+async function consentedJoins(
+  database: Database,
+  chatId: string,
+): Promise<Map<string, Date | null>> {
   const joins = await database
     .select({
       familyId: schema.linqMultiFamilyJoins.familyId,
       consentRecordId: schema.linqMultiFamilyJoins.consentRecordId,
+      joinedAt: schema.linqMultiFamilyJoins.joinedAt,
     })
     .from(schema.linqMultiFamilyJoins)
     .where(
@@ -351,7 +448,7 @@ async function consentedJoinFamilyIds(database: Database, chatId: string): Promi
         isNull(schema.linqMultiFamilyJoins.leftAt),
       ),
     );
-  const ids = new Set<string>();
+  const found = new Map<string, Date | null>();
   for (const join of joins) {
     if (!join.consentRecordId) continue;
     const [consent] = await database
@@ -373,10 +470,10 @@ async function consentedJoinFamilyIds(database: Database, chatId: string): Promi
       consent.consentType === 'multi_family_group' &&
       consent.consentScope === chatId
     ) {
-      ids.add(join.familyId);
+      found.set(join.familyId, join.joinedAt);
     }
   }
-  return ids;
+  return found;
 }
 
 export interface GroupPlanCalendarWrite {
@@ -440,18 +537,7 @@ export function postgresGroupPlanCalendarWriter(database: Database): GroupPlanCa
     },
     async remove(input) {
       try {
-        const familyEventId = await copies.cancelCopy(
-          {
-            groupPlanId: input.planId,
-            chatId: '',
-            title: '',
-            startsAt: new Date(0),
-            endsAt: null,
-            location: null,
-            cancelled: true,
-          },
-          input.familyId,
-        );
+        const familyEventId = await copies.cancelCopy(input.planId, input.familyId);
         return familyEventId ? { status: 'removed', familyEventId } : { status: 'none' };
       } catch (err) {
         console.error(

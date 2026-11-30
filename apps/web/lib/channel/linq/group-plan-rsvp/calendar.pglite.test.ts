@@ -142,12 +142,41 @@ async function haleLine(input: {
   return row?.id as string;
 }
 
+/** They texted Hale in their own 1:1 once, so Hale may text them there. */
+async function threadWith(input: { familyId: string; userId: string; chatId: string }) {
+  await db.database.insert(schema.channelMessages).values({
+    familyId: input.familyId,
+    parentUserId: input.userId,
+    channel: 'imessage',
+    direction: 'in',
+    category: 'reply',
+    status: 'delivered',
+    providerChatId: input.chatId,
+    inGroup: false,
+  });
+}
+
+/** Linq took this household's ask. */
+async function askTaken(
+  store: ReturnType<typeof createPostgresGroupPlanRsvpStore>,
+  planId: string,
+  familyId: string,
+  providerMessageId: string,
+): Promise<void> {
+  const row = await store.loadCalendarConsent(planId, familyId);
+  await store.noteCalendarAsked({
+    consentId: row?.id as string,
+    providerMessageId,
+    actorUserId: null,
+  });
+}
+
 /** The private ask went out in the parent's 1:1 and is the newest line there. */
 async function askWasSent(
   store: ReturnType<typeof createPostgresGroupPlanRsvpStore>,
   input: { planId: string; familyId: string; userId: string; messageId: string; at: Date },
 ): Promise<void> {
-  await store.setCalendarAskMessage(input.planId, input.familyId, input.messageId);
+  await askTaken(store, input.planId, input.familyId, input.messageId);
   await haleLine({ ...input, chatId: PRIVATE_CHAT });
 }
 
@@ -697,7 +726,7 @@ describe('the private reply and a tapback use the household language', () => {
       householdLabel: null,
       now: NOW,
     });
-    await store.setCalendarAskMessage(plan.id, priya.familyId, 'ask-msg');
+    await askTaken(store, plan.id, priya.familyId, 'ask-msg');
     const composer = fakeGroupPlanRsvpComposer();
     vi.stubEnv('VERCEL_ENV', 'preview');
     vi.stubEnv('LINQ_GROUP_PLAN_RSVP_CALENDAR_ENABLED', 'true');
@@ -814,7 +843,7 @@ describe('the private reply and a tapback use the household language', () => {
       householdLabel: null,
       now: NOW,
     });
-    await store.setCalendarAskMessage(plan.id, priya.familyId, 'ask-msg');
+    await askTaken(store, plan.id, priya.familyId, 'ask-msg');
     const composer = fakeGroupPlanRsvpComposer();
     vi.stubEnv('VERCEL_ENV', 'preview');
     vi.stubEnv('LINQ_GROUP_PLAN_RSVP_CALENDAR_ENABLED', 'true');
@@ -1311,7 +1340,7 @@ describe('a private reply among calendar asks', () => {
       expected: [],
       now: NOW,
     });
-    await store.claimCalendarAsk({
+    const ask = await store.claimCalendarAsk({
       planId: plan.id,
       familyId: priya.familyId,
       memberKey: 'priya',
@@ -1320,8 +1349,7 @@ describe('a private reply among calendar asks', () => {
       now: NOW,
     });
     await store.markCalendarDeclined({
-      planId: plan.id,
-      familyId: priya.familyId,
+      consentId: ask?.id ?? '',
       actorUserId: priya.userId,
       now: NOW,
     });
@@ -1345,6 +1373,7 @@ describe('a private reply among calendar asks', () => {
     expect(quiet.handled).toBe(false);
     expect((await store.loadCalendarConsent(plan.id, priya.familyId))?.status).toBe('declined');
 
+    await threadWith({ ...priya, chatId: PRIVATE_CHAT });
     const again = await considerPrivateCalendarReply(
       {
         database: db.database,
@@ -1355,6 +1384,7 @@ describe('a private reply among calendar asks', () => {
           text: async () => ({ providerMessageId: 'priv-reopen', chatId: null }),
           link: async () => ({ providerMessageId: 'link' }),
         },
+        findDirectChat: async () => PRIVATE_CHAT,
       },
       {
         senderUserId: priya.userId,
@@ -1368,7 +1398,7 @@ describe('a private reply among calendar asks', () => {
     expect(composer.calls.some((call) => call.input.kind === 'calendar_ask')).toBe(true);
   });
 
-  it('answers the one plan the reply is about when two asks are open', async () => {
+  it('reads a reply against only the ask that is the newest 1:1 line when two are open', async () => {
     const priya = await parent({ name: 'Priya', phone: PRIYA, chat: CHAT });
     const [other] = await db.database
       .insert(schema.families)
@@ -1446,47 +1476,34 @@ describe('a private reply among calendar asks', () => {
     });
     vi.stubEnv('VERCEL_ENV', 'preview');
     vi.stubEnv('LINQ_GROUP_PLAN_RSVP_CALENDAR_ENABLED', 'true');
-    const ports = {
-      database: db.database,
-      now: new Date(NOW.getTime() + 60_000),
-      composer: fakeGroupPlanRsvpComposer(),
-      consentReader: {
-        read: async (input: { ask: { title: string } }) =>
-          input.ask.title === 'Museum Saturday'
-            ? { decision: 'ok' as const, confidence: 'high' as const }
-            : { decision: 'not_this' as const, confidence: 'high' as const },
-      },
-      oneToOne: {
-        text: async () => ({ providerMessageId: 'priv-one', chatId: null }),
-        link: async () => ({ providerMessageId: 'link' }),
-      },
-    };
-    const both = await considerPrivateCalendarReply(
+    const seen: string[] = [];
+    const reply = await considerPrivateCalendarReply(
       {
-        ...ports,
-        consentReader: { read: async () => ({ decision: 'ok', confidence: 'high' }) },
+        database: db.database,
+        now: new Date(NOW.getTime() + 60_000),
+        composer: fakeGroupPlanRsvpComposer(),
+        consentReader: {
+          read: async (input: { ask: { title: string } }) => {
+            seen.push(input.ask.title);
+            return { decision: 'ok' as const, confidence: 'high' as const };
+          },
+        },
+        oneToOne: {
+          text: async () => ({ providerMessageId: 'priv-one', chatId: null }),
+          link: async () => ({ providerMessageId: 'link' }),
+        },
       },
       {
         senderUserId: priya.userId,
         senderName: 'Priya',
         chatId: PRIVATE_CHAT,
-        text: 'both of them',
+        text: 'the picnic one',
       },
     );
-    expect(both).toMatchObject({ handled: true, outcome: 'group_plan_calendar_unwritten' });
-    expect((await store.loadCalendarConsent(picnic.id, priya.familyId))?.status).toBe('asked');
-    expect((await store.loadCalendarConsent(museum.id, otherId))?.status).toBe('asked');
-
-    const chosen = await considerPrivateCalendarReply(
-      { ...ports, now: new Date(NOW.getTime() + 120_000) },
-      {
-        senderUserId: priya.userId,
-        senderName: 'Priya',
-        chatId: PRIVATE_CHAT,
-        text: 'the museum one',
-      },
-    );
-    expect(chosen.handled).toBe(true);
+    // The museum ask is Hale's last 1:1 line, so it is the only one the reply can answer,
+    // whatever the words say. The older picnic ask stays open.
+    expect(seen).toEqual(['Museum Saturday']);
+    expect(reply).toMatchObject({ handled: true, outcome: 'group_plan_calendar_written' });
     expect((await store.loadCalendarConsent(museum.id, otherId))?.status).toBe('written');
     expect((await store.loadCalendarConsent(picnic.id, priya.familyId))?.status).toBe('asked');
   });
@@ -1549,13 +1566,12 @@ describe('a multi-family chat with no covering family', () => {
     const plans = await db.database
       .select({ familyId: schema.linqGroupPlans.familyId, title: schema.linqGroupPlans.title })
       .from(schema.linqGroupPlans);
-    expect(plans).toEqual([
-      { familyId: priya.familyId, title: 'Riverdale Farm pumpkin walk' },
-    ]);
+    expect(plans).toEqual([{ familyId: priya.familyId, title: 'Riverdale Farm pumpkin walk' }]);
     expect(
       await db.database.select({ id: schema.familyEvents.id }).from(schema.familyEvents),
     ).toEqual([]);
 
+    await threadWith({ ...priya, chatId: PRIVATE_CHAT });
     await considerGroupPlanRsvp(
       {
         database: db.database,
@@ -1581,6 +1597,7 @@ describe('a multi-family chat with no covering family', () => {
           text: async () => ({ providerMessageId: 'priv-ask', chatId: null }),
           link: async () => ({ providerMessageId: 'link' }),
         },
+        findDirectChat: async () => PRIVATE_CHAT,
       },
       {
         chatId: SHARED,

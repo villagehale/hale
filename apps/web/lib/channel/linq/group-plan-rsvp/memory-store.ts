@@ -67,6 +67,8 @@ export interface MemoryGroupPlanWorld {
   /** Household zones Hale knows, keyed by family id. Absent means unknown. */
   householdZones: Map<string, string>;
   audits: { actionTaken: string; after: Record<string, unknown> }[];
+  /** Family ids whose calendar copy was written, in write order. */
+  calendarWrites: string[];
 }
 
 export function createMemoryWorld(): MemoryGroupPlanWorld {
@@ -79,6 +81,7 @@ export function createMemoryWorld(): MemoryGroupPlanWorld {
     consents: new Map(),
     householdZones: new Map(),
     audits: [],
+    calendarWrites: [],
   };
 }
 
@@ -335,8 +338,9 @@ export function createMemoryGroupPlanRsvpStore(world: MemoryGroupPlanWorld): Gro
 
     async claimCalendarAsk(input: ClaimCalendarAskInput) {
       const key = consentKey(input.planId, input.familyId);
-      if (world.consents.has(key)) return false;
+      if (world.consents.has(key)) return null;
       const row: CalendarConsentRow = {
+        id: randomUUID(),
         planId: input.planId,
         familyId: input.familyId,
         memberKey: input.memberKey,
@@ -347,14 +351,26 @@ export function createMemoryGroupPlanRsvpStore(world: MemoryGroupPlanWorld): Gro
         askProviderMessageId: null,
       };
       world.consents.set(key, row);
-      return true;
+      return { ...row };
     },
 
-    async releaseCalendarAsk(planId, familyId, actorUserId, reason) {
-      const key = consentKey(planId, familyId);
-      const row = world.consents.get(key);
+    async reopenCalendarAsk(input) {
+      const row = [...world.consents.values()].find((consent) => consent.id === input.consentId);
+      const seat = [...world.seats.values()].flat().find((s) => s.userId === input.actorUserId);
+      if (row?.status !== 'declined' || !seat) return null;
+      row.id = randomUUID();
+      row.status = 'asked';
+      row.memberKey = seat.memberKey;
+      row.displayName = input.displayName;
+      row.askProviderMessageId = null;
+      return { ...row };
+    },
+
+    async releaseCalendarAsk(consentId, actorUserId, reason) {
+      const row = [...world.consents.values()].find((consent) => consent.id === consentId);
       if (row?.status !== 'asked') return false;
-      world.consents.delete(key);
+      const { familyId } = row;
+      world.consents.delete(consentKey(row.planId, familyId));
       world.audits.push({
         actionTaken: 'linq_group_plan_calendar_withdrawn',
         after: { familyId, actorUserId: actorUserId ?? 'system', reason },
@@ -368,11 +384,6 @@ export function createMemoryGroupPlanRsvpStore(world: MemoryGroupPlanWorld): Gro
       return [...plan.rsvps.values()]
         .filter((row) => row.response === 'yes')
         .map((row) => ({ memberKey: row.memberKey, userId: row.userId }));
-    },
-
-    async setCalendarAskMessage(planId, familyId, providerMessageId) {
-      const row = world.consents.get(consentKey(planId, familyId));
-      if (row) row.askProviderMessageId = providerMessageId;
     },
 
     async findCalendarAskByMessage(providerMessageId) {
@@ -413,26 +424,6 @@ export function createMemoryGroupPlanRsvpStore(world: MemoryGroupPlanWorld): Gro
       return true;
     },
 
-    async recordCalendarDecline(input) {
-      const key = consentKey(input.planId, input.familyId);
-      if (!world.consents.has(key)) {
-        world.consents.set(key, {
-          planId: input.planId,
-          familyId: input.familyId,
-          memberKey: input.memberKey,
-          displayName: input.displayName,
-          householdLabel: input.householdLabel,
-          status: 'declined',
-          familyEventId: null,
-          askProviderMessageId: null,
-        });
-      }
-      world.audits.push({
-        actionTaken: 'linq_group_plan_calendar_declined',
-        after: { familyId: input.familyId, restored: true },
-      });
-    },
-
     async noteCalendarRemoved(input) {
       world.audits.push({
         actionTaken: 'linq_group_plan_calendar_removed',
@@ -441,31 +432,45 @@ export function createMemoryGroupPlanRsvpStore(world: MemoryGroupPlanWorld): Gro
     },
 
     async noteCalendarAsked(input) {
+      const row = [...world.consents.values()].find((consent) => consent.id === input.consentId);
+      if (row?.status !== 'asked') return;
+      row.askProviderMessageId = input.providerMessageId;
       world.audits.push({
         actionTaken: 'linq_group_plan_calendar_asked',
-        after: { familyId: input.familyId },
+        after: { familyId: row.familyId },
       });
+    },
+
+    async copyStart() {
+      throw new Error('memory store: a lock runs on postgres only');
     },
 
     async markCalendarDeclined(input) {
-      const row = world.consents.get(consentKey(input.planId, input.familyId));
-      if (row?.status === 'asked') row.status = 'declined';
+      const row = [...world.consents.values()].find((consent) => consent.id === input.consentId);
+      if (row?.status !== 'asked') return false;
+      row.status = 'declined';
       world.audits.push({
         actionTaken: 'linq_group_plan_calendar_declined',
-        after: { familyId: input.familyId },
+        after: { familyId: row.familyId },
       });
+      return true;
     },
 
-    async markCalendarWritten(input) {
+    async commitCalendarWrite(input) {
       const row = world.consents.get(consentKey(input.planId, input.familyId));
-      if (row) {
-        row.status = 'written';
-        row.familyEventId = input.familyEventId;
+      if (!row || row.id !== input.consentId || row.status !== 'asked') {
+        return { status: 'withdrawn' };
       }
+      if (!world.plans.get(input.planId)?.startsAt) return { status: 'no_start' };
+      const familyEventId = `evt-${input.familyId}`;
+      row.status = 'written';
+      row.familyEventId = familyEventId;
+      world.calendarWrites.push(input.familyId);
       world.audits.push({
         actionTaken: 'linq_group_plan_calendar_written',
-        after: { familyId: input.familyId, familyEventId: input.familyEventId },
+        after: { familyId: input.familyId, familyEventId },
       });
+      return { status: 'written', familyEventId };
     },
   };
 }

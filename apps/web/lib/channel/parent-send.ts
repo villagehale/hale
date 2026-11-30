@@ -37,7 +37,9 @@ import type { OpsPager } from '~/lib/monitoring/failure-page';
  *   and would come out garbled on every run. The key stays, and #ops is paged.
  * - A crashed claim nobody retries is settled by {@link settleStrandedParentSends}.
  *
- * With {@link parentSendReceiptEnabled} off, callers do not enter here.
+ * With {@link parentSendReceiptEnabled} off, callers do not enter here. The exception is
+ * `sendHouseholdPrivateLine` (linq/connect-link-1to1.ts), whose callers are behind their own
+ * flag and settle their own rows.
  */
 
 export const PARENT_SEND_IN_FLIGHT = 'send_in_flight';
@@ -103,6 +105,11 @@ interface ParentSendInput {
   endsOnAnswer?: boolean;
   /** The one adult every audit row of this text is about. Absent: family rows, as they were. */
   audience?: string;
+  /**
+   * For a question whose yes is read against the newest 1:1 line: a retry that may be a
+   * second try of a bubble already there is not counted as newer than a line sent since.
+   */
+  keepsPlace?: boolean;
   /** The audit row an accepted send writes. Default: `sms_reply_sent` by the parent. */
   audit?: {
     actor: string;
@@ -514,6 +521,15 @@ function owns(owned: OwnedParentSend) {
   );
 }
 
+/**
+ * A try that continued one which may have landed keeps that one's place in the thread. Linq
+ * puts no second bubble down, so a line Hale sent in between is newer than this one, and
+ * it is what the parent's next words answer.
+ */
+function keptPlace(owned: OwnedParentSend, input: Pick<ParentSendInput, 'keepsPlace'>) {
+  return input.keepsPlace && owned.prior?.mayHaveLanded ? { createdAt: owned.prior.claimedAt } : {};
+}
+
 async function insertClaim(
   database: Database,
   input: Omit<ParentSendInput, 'send' | 'pager' | 'final'>,
@@ -587,6 +603,7 @@ export async function completeParentSend(
           providerChatId: sent.chatId ?? input.providerChatId,
           sentAt: input.now,
           body: input.recordBody,
+          ...keptPlace(owned, input),
         })
         .where(owns(owned))
         .returning({ id: schema.channelMessages.id });
@@ -666,7 +683,7 @@ async function settleFailure(
     const tx = rawTx as unknown as Database;
     const [row] = await tx
       .update(schema.channelMessages)
-      .set({ status: 'failed', errorCode: stored, body: null })
+      .set({ status: 'failed', errorCode: stored, body: null, ...keptPlace(owned, input) })
       .where(owns(owned))
       .returning({ id: schema.channelMessages.id });
     if (!row) return false;

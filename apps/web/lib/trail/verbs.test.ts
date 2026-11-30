@@ -293,6 +293,8 @@ describe('trail sentences stay on the receipts trail', () => {
       household_said_no: 'Hale set aside the calendar question after your household said no',
       household_said_maybe: 'Hale set aside the calendar question after your household said maybe',
       plan_changed: 'Hale set aside the calendar question after the plan changed',
+      // One adult's own 1:1 use of Hale is not the family's to read: no cause is named.
+      no_thread: 'Hale set aside the calendar question',
     } as const;
     for (const [reason, summary] of Object.entries(reasons)) {
       const view = toTrailView(
