@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  type CountedInbound,
   IGNORE_REASONS,
   type IgnoredInbound,
   NAMED_DROPS,
@@ -9,7 +10,7 @@ import {
   dropReason,
   ignoredFor,
 } from './inbound-outcome';
-import type { CountedInbound, InboundRouteOutcome } from './inbound-route';
+import type { InboundRouteOutcome } from './inbound-route';
 
 /** VIL-777 · a dropped inbound always says why, held by the type and by the source. */
 
@@ -43,7 +44,11 @@ describe('an ignored inbound carries a reason', () => {
     const none: IgnoredInbound = { outcome: 'ignored', reason: null };
     // @ts-expect-error and it cannot be counted without one
     const counted: CountedInbound = ['ignored'];
-    expect([bare, empty, none, counted]).toHaveLength(4);
+    // @ts-expect-error not through the counter's own helper either
+    const swapped = () => countedInbound('ignored');
+    // @ts-expect-error nor as a group turn's count, which may be ignored
+    const turn = (count: 'ignored' | 'intake') => countedInbound(count);
+    expect([bare, empty, none, counted, swapped, turn]).toHaveLength(6);
     expect(countedInbound(ignoredFor('opted_out'))).toEqual(['ignored', 'opted_out']);
   });
 

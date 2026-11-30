@@ -123,9 +123,9 @@ export type AnalyticsEvent =
   // One per authentic inbound message, whatever became of it — the counter that makes
   // the SILENCE outcomes (rate_limited, unknown_sender, not_a_parent, ignored,
   // malformed…) visible as rates, so an operator can tell "nobody texts us" from "we
-  // refuse everyone" (2026-09-03 audit; rule #11). Carries the door and the outcome
-  // enum only, assembled by `captureInboundRouted` — never a sender, an id, or a word
-  // of the message.
+  // refuse everyone" (2026-09-03 audit; rule #11). Carries the door, the outcome
+  // enum and a drop's closed `reason` only, assembled by `captureInboundRouted` — never a
+  // sender, an id, or a word of the message.
   | 'inbound_routed'
   // PostHog SMS funnel (2026-10 ticket). All keyed on the intake session id before a
   // family exists, or the hashed family id after — never a phone number.

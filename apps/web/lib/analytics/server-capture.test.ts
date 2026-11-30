@@ -157,7 +157,7 @@ describe('hashFamilyId', () => {
 });
 
 describe('captureInboundRouted', () => {
-  it('posts door + outcome only, keyed on the door — never a person, bounded by a timeout', async () => {
+  it('posts door, outcome and reason only, keyed on the door — never a person, bounded by a timeout', async () => {
     const fetchMock = vi.fn(
       async (_url: string, _init: RequestInit) => new Response(null, { status: 200 }),
     );
@@ -220,11 +220,13 @@ describe('captureInboundRouted', () => {
     await captureInboundRouted('imessage', 'ignored', 'self_echo');
     await captureInboundRouted('imessage', 'intake');
     await captureInboundRouted('imessage', 'ignored', 'parent@example.com' as never);
+    await captureInboundRouted('imessage', ...(['ignored'] as never));
 
     const sent = fetchMock.mock.calls.map((call) => sentEvent(call[1]).properties);
     expect(sent).toEqual([
       { door: 'imessage', outcome: 'ignored', reason: 'self_echo' },
       { door: 'imessage', outcome: 'intake' },
+      { door: 'imessage', outcome: 'ignored', reason: 'unclassified' },
       { door: 'imessage', outcome: 'ignored', reason: 'unclassified' },
     ]);
   });

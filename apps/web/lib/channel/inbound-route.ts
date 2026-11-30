@@ -5,10 +5,10 @@ import { noteMessage } from '~/lib/analytics/product-hooks';
 import { isCanaryInbound } from '~/lib/channel/canary/config';
 import { persistableMedia } from '~/lib/channel/inbound-media';
 import {
-  type Counted,
+  type CountedInbound,
+  INTAKE_RESEND,
   type IgnoredInbound,
   ignoredFor,
-  senderNotAPhone,
 } from '~/lib/channel/inbound-outcome';
 import { type IntakeDeps, type KeywordAck, handleInboundSms } from '~/lib/channel/intake/machine';
 import { optOutUnreadHoldTurnEnabled } from '~/lib/channel/intake/opt-out-turn-flags';
@@ -178,9 +178,7 @@ export type NamedInboundOutcome =
   | 'opt_out_held';
 
 /** Ignored is never a bare word: it carries the closed reason it was ignored for. */
-export type InboundRouteOutcome = NamedInboundOutcome | IgnoredInbound;
-
-export type CountedInbound = Counted<NamedInboundOutcome | 'ignored'>;
+export type InboundRouteOutcome = NamedInboundOutcome | IgnoredInbound | typeof INTAKE_RESEND;
 
 /**
  * Route one authenticated inbound text. Exported so the routing decisions are testable
@@ -249,7 +247,7 @@ export async function routeInboundText(
       );
     }
     if (outcome.status === 'ignored') return ignoredFor(outcome.reason);
-    if (outcome.status === 'duplicate') return 'duplicate';
+    if (outcome.status === 'duplicate') return INTAKE_RESEND;
     if (outcome.status === 'secret_santa_draw' && outcome.delivered === 0) {
       deps.log.error(
         { providerMessageId: inbound.providerId },
@@ -367,7 +365,7 @@ async function handOffToConversation(
   walkHandOff: WalkHandOff | null,
 ): Promise<InboundRouteOutcome> {
   const phoneE164 = normalizePhoneE164(inbound.from);
-  if (!phoneE164) return ignoredFor(senderNotAPhone(inbound.from));
+  if (!phoneE164) return 'invalid_number';
 
   const owner = await resolveVerifiedChannelByPhone(deps.database, phoneE164);
   if (!owner) return ignoredFor('no_channel_owner');

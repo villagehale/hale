@@ -202,8 +202,8 @@ function door(reading: GroupTurnReading | null = 'chatter', present: string[] = 
       jobs.push(job);
     },
     log: { info: () => {}, warn: () => {}, error: () => {} },
-    countOutcome: async (outcome: string) => {
-      outcomes.push(outcome);
+    countOutcome: async (...counted: string[]) => {
+      outcomes.push(counted.join(': '));
     },
     now: () => NOW,
     groupVoice: fakeGroupOnboardingComposer(),
@@ -242,7 +242,7 @@ describe('a message in the family group', () => {
     );
 
     expect(await response.json()).toEqual({ outcome: 'group_chatter_ignored' });
-    expect(outcomes).toEqual(['ignored']);
+    expect(outcomes).toEqual(['ignored: group_not_addressed']);
     expect(jobs).toEqual([]);
     expect(await inboundRows(familyId)).toEqual([]);
     expect(await budgetRows()).toEqual([]);
@@ -292,7 +292,7 @@ describe('a message in the family group', () => {
       outcome: 'group_coach_refused',
       reason: 'group_audience_empty',
     });
-    expect(outcomes).toEqual(['ignored']);
+    expect(outcomes).toEqual(['ignored: group_coach_refused']);
     expect(jobs).toEqual([]);
     expect(await inboundRows(familyId)).toEqual([]);
     expect(await budgetRows()).toEqual([]);
@@ -419,7 +419,7 @@ describe('a message in the family group', () => {
     );
 
     expect(await response.json()).toEqual({ outcome: 'group_turn_unread' });
-    expect(outcomes).toEqual(['ignored']);
+    expect(outcomes).toEqual(['ignored: group_turn_unread']);
     expect(jobs).toEqual([]);
     expect(await inboundRows(familyId)).toEqual([]);
     expect(await budgetRows()).toEqual([]);

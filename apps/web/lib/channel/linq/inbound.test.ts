@@ -267,6 +267,14 @@ describe('handleLinqInboundRequest', () => {
   });
 
   describe('an ignored inbound says why (VIL-777)', () => {
+    // Their branches join tables this file's fake database cannot. Off here so the
+    // flags-on run reads the door's own reasons.
+    beforeEach(() => {
+      vi.stubEnv('LINQ_GROUP_ONBOARDING_V2_ENABLED', 'false');
+      vi.stubEnv('LINQ_GROUP_PLAN_RSVP_ENABLED', 'false');
+      vi.stubEnv('LINQ_GROUP_POLLS_ENABLED', 'false');
+    });
+
     const texted = (change: (data: Record<string, unknown>) => void) => {
       const body = JSON.parse(messageBody()) as { data: Record<string, unknown> };
       change(body.data);
@@ -346,30 +354,83 @@ describe('handleLinqInboundRequest', () => {
       expect(infos.join()).not.toContain('parent@example.com');
     });
 
-    it('logs the reason on the routed line, and counts a resend as a duplicate', async () => {
+    it.each<[string, () => string, unknown[], Record<string, unknown>]>([
+      [
+        'a family text in a group nobody claimed',
+        () => groupBody('can you move swimming to Thursday?'),
+        ['ignored', 'group_unclaimed'],
+        { outcome: 'group_unclaimed' },
+      ],
+      [
+        'a vote for a poll option Hale never sent',
+        () =>
+          event('poll.vote.added', {
+            message_id: 'poll-msg',
+            option_id: 'opt-unknown',
+            sender_handle: { handle: PHONE, is_me: false },
+          }),
+        ['ignored', 'poll_option_unknown'],
+        { outcome: 'poll_option_unknown' },
+      ],
+      [
+        "Hale's own tapback",
+        () =>
+          event('reaction.added', {
+            message_id: MESSAGE_ID,
+            reaction_type: 'like',
+            is_from_me: true,
+          }),
+        ['ignored', 'own_signal'],
+        { outcome: 'signal_from_me' },
+      ],
+      [
+        "a parent's tapback",
+        () =>
+          event('reaction.added', {
+            message_id: MESSAGE_ID,
+            reaction_type: 'like',
+            is_from_me: false,
+            from: PHONE,
+          }),
+        ['ignored', 'reaction'],
+        { outcome: 'reaction.added' },
+      ],
+    ])('from an enrolled parent: %s', async (_what, body, counted, answer) => {
       const h = harness();
+      const { familyId } = enrol(h.fake);
+      await h.fake.db
+        .insert(schema.families)
+        .values({ id: familyId, displayName: 'Fixture' } as never);
       const calls: unknown[][] = [];
-      const infos: unknown[] = [];
       h.deps = {
         ...h.deps,
         countOutcome: async (...args) => {
           calls.push(args);
         },
-        log: { ...h.deps.log, info: (fields: unknown) => infos.push(fields) },
       };
-      const email = texted((data) =>
-        Object.assign(data, { sender_handle: { handle: 'parent@example.com', is_me: false } }),
-      );
-      await handleLinqInboundRequest(request(email), h.deps);
-      expect(infos).toContainEqual({
-        outcome: 'ignored',
-        reason: 'email_handle',
-        providerMessageId: MESSAGE_ID,
-      });
+      const res = await handleLinqInboundRequest(request(body()), h.deps);
 
-      await handleLinqInboundRequest(request(messageBody()), h.deps);
-      await handleLinqInboundRequest(request(messageBody()), h.deps);
-      expect(calls.slice(1)).toEqual([['intake'], ['duplicate']]);
+      expect(calls).toEqual([counted]);
+      await expect(res.json()).resolves.toEqual(answer);
+    });
+
+    it('counts a resend intake dropped as a duplicate, and answers Linq the same word', async () => {
+      const h = harness();
+      const calls: unknown[][] = [];
+      h.deps = {
+        ...h.deps,
+        countOutcome: async (...args) => {
+          calls.push(args);
+        },
+      };
+      const first = await handleLinqInboundRequest(request(messageBody()), h.deps);
+      const resend = await handleLinqInboundRequest(request(messageBody()), h.deps);
+
+      expect(calls).toEqual([['intake'], ['duplicate']]);
+      expect([await first.json(), await resend.json()]).toEqual([
+        { outcome: 'intake' },
+        { outcome: 'intake' },
+      ]);
     });
   });
 

@@ -1,7 +1,8 @@
 import { createHmac } from 'node:crypto';
 import { schema } from '@hale/db';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CountedInbound, InboundRouteDeps } from '~/lib/channel/inbound-route';
+import type { CountedInbound } from '~/lib/channel/inbound-outcome';
+import type { InboundRouteDeps } from '~/lib/channel/inbound-route';
 import { readLineHold } from '~/lib/channel/proactive/review';
 import { type TestDb, createTestDb } from '~/lib/testing/pglite';
 import { handleLinqInboundRequest } from './inbound';

@@ -23,9 +23,9 @@ import { createLinqPhoneTransport } from '~/lib/channel/linq/transport';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { FakeRateLimiter } from '~/lib/rate-limit/fake';
+import type { CountedInbound } from './inbound-outcome';
 import {
   type ChannelMessageReceivedJob,
-  type CountedInbound,
   type InboundRouteDeps,
   routeInboundText,
 } from './inbound-route';
@@ -336,21 +336,24 @@ describe('routing', () => {
   it.each([
     ['off', ''],
     ['on', 'true'],
-  ])('stays silent when a photo is over the inbound limit (unread-hold flag %s)', async (_state, value) => {
-    vi.stubEnv('OPT_OUT_UNREAD_HOLD_TURN_ENABLED', value);
-    const h = harness();
-    const limiter = h.deps.intake('sms').limiter as FakeRateLimiter;
-    vi.spyOn(limiter, 'check').mockResolvedValue({
-      allowed: false,
-      retryAfterSec: 60,
-      firstDenied: true,
-    });
+  ])(
+    'stays silent when a photo is over the inbound limit (unread-hold flag %s)',
+    async (_state, value) => {
+      vi.stubEnv('OPT_OUT_UNREAD_HOLD_TURN_ENABLED', value);
+      const h = harness();
+      const limiter = h.deps.intake('sms').limiter as FakeRateLimiter;
+      vi.spyOn(limiter, 'check').mockResolvedValue({
+        allowed: false,
+        retryAfterSec: 60,
+        firstDenied: true,
+      });
 
-    const outcome = await routeInboundText(h.deps, inbound({ body: '', media: [PHOTO] }));
+      const outcome = await routeInboundText(h.deps, inbound({ body: '', media: [PHOTO] }));
 
-    expect(outcome).toBe('rate_limited');
-    expect(h.transport.sent).toHaveLength(0);
-  });
+      expect(outcome).toBe('rate_limited');
+      expect(h.transport.sent).toHaveLength(0);
+    },
+  );
 
   it('does not spend the sender budget on a group photo the door already charged', async () => {
     const h = harness();

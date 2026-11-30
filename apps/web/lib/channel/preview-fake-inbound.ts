@@ -1,6 +1,6 @@
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { type InboundMediaPart, classifyInboundMedia } from '~/lib/channel/inbound-media';
-import { countedInbound, inboundOutcomeName, loggedInbound } from '~/lib/channel/inbound-outcome';
+import { countedInbound, inboundOutcomeName } from '~/lib/channel/inbound-outcome';
 import { type InboundRouteDeps, routeInboundText } from '~/lib/channel/inbound-route';
 import { countUncapturedLedgerRows, readCapturedSends } from '~/lib/channel/preview-capture-store';
 import { previewCaptureRequested } from '~/lib/channel/preview-capture-transport';
@@ -170,7 +170,10 @@ export async function handlePreviewFakeInbound(
     receivedAt: deps.now?.() ?? new Date(),
     ...(media ? { media } : {}),
   });
-  deps.log.info({ ...loggedInbound(outcome), providerId }, 'preview fake inbound: routed');
+  deps.log.info(
+    { outcome: inboundOutcomeName(outcome), providerId },
+    'preview fake inbound: routed',
+  );
   await deps.countOutcome(...countedInbound(outcome));
   return json({
     outcome: inboundOutcomeName(outcome),

@@ -5,6 +5,8 @@
  * exists only as a pair with one. Enums only: never a sender, an id, a chat or a word.
  */
 
+import type { InboundRouteOutcome, NamedInboundOutcome } from './inbound-route';
+
 /** A drop whose name already says why. The counter repeats it as the reason. */
 export const NAMED_DROPS = [
   'malformed',
@@ -77,45 +79,39 @@ export function ignoredFor(reason: IgnoreReason): IgnoredInbound {
   return { outcome: 'ignored', reason };
 }
 
+/** A resend the intake machine dropped. Linq still gets `intake`, as it did for the first
+ * delivery; the counter and the log say `duplicate`. */
+export const INTAKE_RESEND = { outcome: 'intake', countedAs: 'duplicate' } as const;
+
 /** What a counter is handed: `ignored` never travels without its reason. */
-export type Counted<Named extends string> =
-  | [outcome: Exclude<Named, 'ignored'>]
+export type CountedInbound =
+  | [outcome: NamedInboundOutcome]
   | [outcome: 'ignored', reason: IgnoreReason];
 
 /** A group turn's own `count`, with the reason an `ignored` one is filed under. */
-export function countedFor<Named extends string>(
-  count: Named,
+export function countedFor(
+  count: NamedInboundOutcome | 'ignored',
   reason: IgnoreReason,
-): Counted<Named> {
-  return count === 'ignored' ? ['ignored', reason] : [count as Exclude<Named, 'ignored'>];
+): CountedInbound {
+  return count === 'ignored' ? ['ignored', reason] : [count];
 }
 
-export function countedInbound<Named extends string>(
-  outcome: Named | IgnoredInbound,
-): Counted<Named | 'ignored'> {
-  return typeof outcome === 'string'
-    ? [outcome as Exclude<Named, 'ignored'>]
-    : [outcome.outcome, outcome.reason];
+export function countedInbound(outcome: InboundRouteOutcome): CountedInbound {
+  if (typeof outcome === 'string') return [outcome];
+  return outcome.outcome === 'ignored' ? ['ignored', outcome.reason] : [outcome.countedAs];
 }
 
 /** The one word the HTTP body carries. */
-export function inboundOutcomeName<Named extends string>(
-  outcome: Named | IgnoredInbound,
-): Named | 'ignored' {
+export function inboundOutcomeName(outcome: InboundRouteOutcome): NamedInboundOutcome | 'ignored' {
   return typeof outcome === 'string' ? outcome : outcome.outcome;
 }
 
-/** The same outcome for a log line, with its reason when it has one. */
-export function loggedInbound(outcome: string | IgnoredInbound): {
-  outcome: string;
-  reason?: IgnoreReason;
-} {
-  return typeof outcome === 'string' ? { outcome } : { ...outcome };
-}
-
-export function dropReason(...counted: Counted<string>): IgnoreReason | null {
-  if (counted[0] === 'ignored') return counted[1] ?? null;
-  return NAMED_DROPS.find((name) => name === counted[0]) ?? null;
+/** Why a counted inbound was dropped, or null when it was not. The types allow only the
+ * closed set; anything else a caller forces through is a word, never content or nothing. */
+export function dropReason(...counted: CountedInbound): IgnoreReason | 'unclassified' | null {
+  const [outcome, reason] = counted;
+  if (outcome !== 'ignored') return NAMED_DROPS.find((name) => name === outcome) ?? null;
+  return IGNORE_REASONS.find((word) => word === reason) ?? 'unclassified';
 }
 
 /** A sender the phone door cannot key on. An address is an Apple ID, which Linq delivers

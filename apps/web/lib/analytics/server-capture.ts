@@ -1,8 +1,7 @@
 import { canaryCaptureExtras } from '@hale/agent/canary-analytics';
 import { hashFamilyIdForEvents } from '@hale/flags';
 import { after } from 'next/server';
-import { IGNORE_REASONS, dropReason } from '~/lib/channel/inbound-outcome';
-import type { CountedInbound } from '~/lib/channel/inbound-route';
+import { type CountedInbound, dropReason } from '~/lib/channel/inbound-outcome';
 import { familyIsCanary } from './canary-tag';
 import { type AnalyticsEvent, buildEvent } from './events';
 import { captureSafeException } from './exceptions';
@@ -240,8 +239,8 @@ const INBOUND_CAPTURE_TIMEOUT_MS = 4_000;
  * indistinguishable from silence (rule #11; the 2026-09-03 audit found 84 formerly-Twilio
  * inbound against 19 ledger rows with nothing saying where the other 65 went).
  *
- * The payload is the door and the outcome enum, nothing else — no sender, no provider
- * id, no body (rule #1). The outcome is backstopped by the same enum-token gate the
+ * The payload is the door, the outcome enum and, for a text that went nowhere, the closed
+ * `reason` it was dropped for. Nothing else — no sender, no provider id, no body (rule #1). The outcome is backstopped by the same enum-token gate the
  * agent-error payloads use, so a call site that someday reaches for a free string
  * ships 'unclassified' instead of content. Never throws: a counter must not be able
  * to take the webhook down.
@@ -262,9 +261,7 @@ export async function captureInboundRouted(
   // so this stamps the event only — never the person.
   const distinctId = `door:${door}`;
   const safeOutcome = ENUM_TOKEN.test(outcome) ? outcome : 'unclassified';
-  const said = dropReason(...counted);
-  // A dropped text always carries a reason; one outside the closed set ships as a word.
-  const reason = said !== null && !IGNORE_REASONS.includes(said) ? 'unclassified' : said;
+  const reason = dropReason(...counted);
   const extras = canaryCaptureExtras(safeOutcome === 'handed_off_canary', distinctId);
   const { event, properties } = buildEvent('inbound_routed', {
     door,

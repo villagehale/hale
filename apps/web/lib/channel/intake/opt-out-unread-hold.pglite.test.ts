@@ -1,11 +1,8 @@
 import { schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  type CountedInbound,
-  type InboundRouteDeps,
-  routeInboundText,
-} from '~/lib/channel/inbound-route';
+import type { CountedInbound } from '~/lib/channel/inbound-outcome';
+import { type InboundRouteDeps, routeInboundText } from '~/lib/channel/inbound-route';
 import {
   FakeExtractor,
   FakeIdentityAsk,

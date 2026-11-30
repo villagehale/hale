@@ -6,15 +6,14 @@ import { settleDutyMemory } from '~/lib/channel/coparent/duty/settle';
 import { shadowTapbackIfDuty, shadowWhenArmed } from '~/lib/channel/coparent/duty/shadow';
 import { applyDeliveryStatus } from '~/lib/channel/delivery-status';
 import {
+  type CountedInbound,
   type IgnoreReason,
   countedFor,
   countedInbound,
   ignoredFor,
   inboundOutcomeName,
-  loggedInbound,
 } from '~/lib/channel/inbound-outcome';
 import {
-  type CountedInbound,
   type InboundRouteDeps,
   type InboundRouteOutcome,
   type NamedInboundOutcome,
@@ -379,9 +378,8 @@ export async function handleLinqInboundRequest(
   }
   if (parsed.kind === 'ignored') {
     const outcome = IGNORE_OUTCOME[parsed.reason];
-    const counted = ignoreCount(parsed.reason);
-    deps.log.info({ outcome, reason: counted[1] ?? counted[0] }, 'linq inbound: ignored');
-    await deps.countOutcome(...counted);
+    deps.log.info({ outcome }, 'linq inbound: ignored');
+    await deps.countOutcome(...ignoreCount(parsed.reason));
     return json({ outcome });
   }
   if (parsed.kind === 'signal') return handleLinqSignal(deps, parsed.signal);
@@ -456,7 +454,10 @@ export async function handleLinqInboundRequest(
       }
     } catch (err) {
       deps.log.error(
-        { outcome: 'secret_santa_release_failed', err: err instanceof Error ? err.name : 'unknown' },
+        {
+          outcome: 'secret_santa_release_failed',
+          err: err instanceof Error ? err.name : 'unknown',
+        },
         'linq inbound: held secret santa draws not released',
       );
     }
@@ -489,7 +490,7 @@ export async function handleLinqInboundRequest(
     return json(answered);
   }
   deps.log.info(
-    { ...loggedInbound(outcome), providerMessageId: message.messageId },
+    { outcome: inboundOutcomeName(outcome), providerMessageId: message.messageId },
     'linq inbound: routed',
   );
   await deps.countOutcome(...countedInbound(outcome));
@@ -557,7 +558,10 @@ async function handleLinqLocation(
     // chat as a 1:1 (`channel_messages.in_group`): unknown is recorded as unknown.
     isGroup: undefined,
   });
-  deps.log.info(loggedInbound(outcome), 'linq inbound: location share continued the ladder');
+  deps.log.info(
+    { outcome: inboundOutcomeName(outcome) },
+    'linq inbound: location share continued the ladder',
+  );
   await deps.countOutcome(...countedInbound(outcome));
   return json({ outcome: inboundOutcomeName(outcome) });
 }
@@ -1412,7 +1416,7 @@ async function routeClaimedGroup(
     media: message.media,
   });
   deps.log.info(
-    { ...loggedInbound(outcome), providerMessageId: message.messageId },
+    { outcome: inboundOutcomeName(outcome), providerMessageId: message.messageId },
     'linq inbound: group routed',
   );
   await deps.countOutcome(...countedInbound(outcome));
