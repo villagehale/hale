@@ -7,6 +7,11 @@ import type { ActivityPromise } from '~/lib/channel/activity/commitment';
 import type { ActivityFinder } from '~/lib/channel/activity/lane';
 import type { BoundActivityReader } from '~/lib/channel/activity/reader';
 import { findActivitiesTool, promiseActivityFollowUpTool } from '~/lib/channel/activity/tools';
+import {
+  type PhotoDateOffer,
+  type PhotoKeep,
+  pageOccasion,
+} from '~/lib/channel/inbound-photo-dates';
 import { type GroupListToolPorts, groupListTools } from '~/lib/channel/lists/tools';
 import {
   type SaidSignupToolPorts,
@@ -194,6 +199,13 @@ export interface ChannelCoachToolArgs {
   /** VIL-447 shared-list verbs (channel/lists/tools.ts). Wired only on a group turn while
    * GROUP_SHARED_LISTS_ENABLED is on; absent leaves the tool set unchanged. */
   groupLists?: GroupListToolPorts | null;
+  /** VIL-792 · a lit turn that carried a photo or a PDF: an add may only be the page's own
+   * occasion, and it asks rather than drafts. Absent leaves propose_calendar_add as it is. */
+  photoDate?: {
+    keep: PhotoKeep;
+    alreadyHeld(occasion: { title: string; startsAt: Date }): Promise<boolean>;
+    onOffer(offer: PhotoDateOffer): void;
+  };
   /** VIL-470 · record a signup offer Hale's AI wrote from facts. Wired only while
    * AUTHORIZED_SIGNUP_ENABLED is on; absent leaves the tool set unchanged. */
   signupOffer?: SignupOfferToolPorts | null;
@@ -460,6 +472,34 @@ export function matchOfferedTitle(offers: readonly OfferedCandidate[], title: st
 export function buildChannelCoachTools(args: ChannelCoachToolArgs): RegisteredTool[] {
   const { familyId, reader, draftPort, onDraft, now } = args;
   let draftsThisTurn = 0;
+  let pageDateAsked: PhotoDateOffer | null = null;
+
+  /**
+   * VIL-792 · the add on a turn that carried a photo or a PDF. Only the day and time the
+   * model passed are read, and only to find the page's own occasion; its title and place
+   * are dropped. Nothing is drafted or written: the router writes the ask down once the
+   * sentence that carries it has gone out.
+   */
+  async function askAboutPageDate(
+    photoDate: NonNullable<ChannelCoachToolArgs['photoDate']>,
+    proposed: { date: string; time: string },
+  ) {
+    const occasion = pageOccasion(photoDate.keep, proposed);
+    if ('reason' in occasion) return { drafted: false as const, reason: occasion.reason };
+    if (pageDateAsked && pageDateAsked.startsAt.getTime() !== occasion.startsAt.getTime()) {
+      return { drafted: false as const, reason: 'one_date_per_message' as const };
+    }
+    if (await photoDate.alreadyHeld(occasion)) {
+      return { drafted: false as const, reason: 'already_on_the_week' as const };
+    }
+    pageDateAsked = occasion;
+    photoDate.onOffer(occasion);
+    return {
+      drafted: true as const,
+      title: occasion.title,
+      when: longWhen(occasion.startsAt, occasion.timeZone),
+    };
+  }
 
   /** Where a group turn's yes is given (VIL-595); nothing on a 1:1 turn's result. */
   async function approvalPlace(
@@ -685,6 +725,7 @@ export function buildChannelCoachTools(args: ChannelCoachToolArgs): RegisteredTo
     handler: async (input, ctx) => {
       const timeZone = await reader.timeZone(familyId);
       refuseMismatchedWeekday(input, timeZone, 'propose_calendar_add');
+      if (args.photoDate) return askAboutPageDate(args.photoDate, input);
       const startsAt = zonedLocalInstant(input.date, input.time, timeZone);
       // A start that has already passed is not an offer (VIL-410). The model reads the
       // refusal and can say so; nothing is drafted.

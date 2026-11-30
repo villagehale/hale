@@ -67,6 +67,9 @@ const NOT_IN_FAMILY_EXPORT = [
   'billing_notice_dropped',
   // VIL-758. That a sign-in code went to one adult's number.
   'connector_link_code_sent',
+  // VIL-792. That one adult was asked about a date on a page they sent, or said no to it.
+  'photo_date_offered',
+  'photo_date_declined',
 ] as const satisfies readonly AuditVerb[];
 
 /** Of those, the rows the adult they are about gets in their own copy (right of access). */
@@ -80,6 +83,8 @@ const OWN_ROWS_IN_EXPORT = [
   'team_schedule_driver_unreachable',
   'team_schedule_change_not_run',
   'connector_link_code_sent',
+  'photo_date_offered',
+  'photo_date_declined',
 ] as const satisfies readonly (typeof NOT_IN_FAMILY_EXPORT)[number][];
 
 export interface FamilyExportDocument {

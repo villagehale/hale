@@ -883,6 +883,9 @@ export function emailAlertAddHandler(deps: {
         claimed: true,
         outcome: resolution,
         reply,
+        ...(outcome.status === 'declined' && outcome.readFromPage
+          ? { threadSource: { kind: 'inbound_photo' as const } }
+          : {}),
         // Closed by the message that told the parent, never before it. A turn that placed
         // the event and then failed to answer must leave the offer standing so the redrive
         // finds it — the event insert is claimed against the offer, so the redrive places

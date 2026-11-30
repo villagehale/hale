@@ -163,6 +163,7 @@ import {
   parentTimeZoneForOffer,
   recordCoachCalendarOffer,
 } from '~/lib/integrations/email-alert-offer';
+import { recordPhotoDateOffer } from '~/lib/integrations/photo-date-offer';
 import { noteCrisisReplySent, pageOps, reportTurnFailures } from '~/lib/monitoring/failure-page';
 import {
   type IncidentFailure,
@@ -423,6 +424,8 @@ export type HandlerVerdict =
        * ask is Hale's last word. Pace is not a keyword on the reply.
        */
       templateKey?: string;
+      /** What the thread row this reply lands in is marked with (messages.source). */
+      threadSource?: schema.MessageSource;
       /**
        * A kid-logistics decision made in this 1:1 turn. After the reply lands
        * in the thread the parent opened, one short sync bubble goes to the
@@ -1617,7 +1620,7 @@ async function routeChannelMessageInner(
           how.groupSync,
           null,
           undefined,
-          null,
+          how.threadSource ?? null,
           false,
           false,
           how.stamp,
@@ -2669,7 +2672,12 @@ async function deliver(
   verdict: Extract<HandlerVerdict, { claimed: true }>,
   answer: (
     body: string,
-    how: { templateKey: string | null; groupSync?: GroupActivityDecision; stamp?: SendStamp },
+    how: {
+      templateKey: string | null;
+      threadSource?: schema.MessageSource;
+      groupSync?: GroupActivityDecision;
+      stamp?: SendStamp;
+    },
   ) => Promise<SentAnswer>,
 ): Promise<void> {
   const bodies =
@@ -2681,6 +2689,7 @@ async function deliver(
   for (const [index, body] of bodies.entries()) {
     const { channelMessageId } = await answer(body, {
       templateKey: verdict.templateKey ?? null,
+      threadSource: verdict.threadSource,
       groupSync: verdict.groupSync,
       // A sign-up stamp brackets the first bubble's send, as afterSend follows it.
       ...(index === 0 && verdict.stamp ? { stamp: verdict.stamp } : {}),
@@ -2732,11 +2741,33 @@ async function recordCoachOfferFromReply(
     /** What the parent got (runAgentTurn): nothing said, nothing offered. */
     said: string;
     channelMessageId: string;
+    /** VIL-792: a lit photo turn. Only the page's own occasion may become an offer. */
+    photoDate: ChannelTurnResult['photoDate'];
     now: Date;
   },
 ): Promise<void> {
   if (input.said.trim() === '') return;
   try {
+    if (input.photoDate) {
+      const { offer } = input.photoDate;
+      const outcome = offer
+        ? await recordPhotoDateOffer(deps.database, {
+            familyId: input.familyId,
+            parentUserId: input.parentUserId,
+            channelMessageId: input.channelMessageId,
+            offer,
+            said: input.said,
+            sentence: await deps.calendarOffers.readCoach({
+              text: input.said,
+              now: input.now,
+              timeZone: offer.timeZone,
+            }),
+            now: input.now,
+          })
+        : 'no_date_asked';
+      deps.log.info({ outcome }, 'channel router: photo date offer');
+      return;
+    }
     const timeZone = await parentTimeZoneForOffer(deps.database, input.parentUserId);
     const extracted = await deps.calendarOffers.readCoach({
       text: input.said,
@@ -2885,12 +2916,21 @@ async function runAgentTurn(
       emailRead,
       capabilityNotes,
       signupOffers,
+      photoDate,
       singleBubble,
       reaction: chosenReaction,
     } = await composeReconciledReply(deps, args, view);
     // VIL-616: a reply written after reading an email may repeat the sender's words, so
     // its thread row says so and the nightly memory writer leaves it out.
-    const threadSource: schema.MessageSource | null = emailRead ? { kind: 'read_email' } : null;
+    // VIL-792: so may a reply about a page, or one written while the ask about it stands,
+    // and nothing on it is remembered without a yes.
+    const aboutPage =
+      photoDate !== undefined || args.questions.some((question) => question.readFromPage);
+    const threadSource: schema.MessageSource | null = emailRead
+      ? { kind: 'read_email' }
+      : aboutPage
+        ? { kind: 'inbound_photo' }
+        : null;
     // VIL-504 · a model that wrote nothing is answered with nothing. No fixed line
     // stands in for an empty reply (absolute-zero fixed parent copy). A card the model
     // chose does not go either: it rides beside the words (VIL-495 Design lock), and
@@ -3133,6 +3173,7 @@ async function runAgentTurn(
       parentUserId: args.turn.parentUserId,
       said,
       channelMessageId,
+      photoDate,
       now: args.turn.now,
     });
     // THE MENU THE COACH JUST OFFERED (VIL-304). This turn was an answer Hale could not
@@ -3187,7 +3228,7 @@ async function runAgentTurn(
         await deps.rememberWorkstream({
           familyId: args.turn.familyId,
           parentText: args.turn.body,
-          haleText: said,
+          haleText: aboutPage ? '' : said,
           provenance: args.job.channel_message_id,
           now: args.turn.now,
         });

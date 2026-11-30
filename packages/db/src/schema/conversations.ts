@@ -92,8 +92,14 @@ export interface EmailReadMessageSource {
   kind: 'read_email';
 }
 
+/** VIL-792 · a reply the coach wrote about a photo or a PDF the parent sent. It may repeat
+ * the page's words, so the nightly memory writer skips the row. */
+export interface InboundPhotoMessageSource {
+  kind: 'inbound_photo';
+}
+
 /** What a writer may store. */
-export type MessageSource = GmailMessageSource | EmailReadMessageSource;
+export type MessageSource = GmailMessageSource | EmailReadMessageSource | InboundPhotoMessageSource;
 
 /** What a reader may find, until the scrub has run. */
 export type StoredMessageSource = MessageSource | LegacyGmailMessageSource;

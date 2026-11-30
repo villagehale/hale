@@ -395,6 +395,9 @@ export interface OpenQuestion {
   declinesActionId?: string;
   /** Every unapproved draft a NO to this offer declines. A YES does not read it. */
   declinesActionIds?: readonly string[];
+  /** VIL-792. Set on an offer read off a photo or a PDF: what Hale writes while it stands
+   * may repeat the page. Not shown to the resolver. */
+  readFromPage?: true;
 }
 
 /**
@@ -784,6 +787,7 @@ export interface OpenQuestionSources {
       /** The occasion, so a matching calendar draft is the same question. */
       title?: string;
       startsAt?: string;
+      readFromPage?: true;
     }>
   >;
   /**
@@ -1187,6 +1191,7 @@ export function createOpenQuestionReader(
           ...(declinesActionIds && declinesActionIds.length > 0
             ? { declinesActionId: declinesActionIds[0], declinesActionIds }
             : {}),
+          ...(emailOffer.readFromPage ? { readFromPage: true } : {}),
         });
       }
       if (evening) {

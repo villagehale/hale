@@ -144,6 +144,7 @@ These run outside the executor. The flag changes two of them: the provider email
 | multi-family group reads, shared free/busy | `other_persons_info` | `ask_first` | per-parent `multi_family_group` and free/busy consent rows |
 | a coach calendar change (`propose_calendar_*`) | `family_calendar` | asks today (not built as tell after, see below) | the parent's yes to the draft, which writes `action.approved_by_human` |
 | an email offer's add (`email_alert_add`) | `family_calendar` | `tell_after` | the parent's yes to Hale's offer |
+| a date read off a photo or PDF (`email_alert_add`, behind `INBOUND_PHOTO_DATES_ENABLED`) | `family_calendar` | `tell_after` | that parent's own 1:1 yes to the offer row. `photo_date_offered`, `photo_date_added` and `photo_date_declined` are its audit rows |
 | a group plan copied to a household calendar | `family_calendar` | `tell_after` | the family's own words in the group |
 | `prepare_gmail_draft` | `parent_draft` | `tell_after` | the parent's ask; nothing is sent |
 
