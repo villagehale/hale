@@ -5,7 +5,7 @@ import robots from './robots.js';
  * The answer corpus exists to be cited by answer engines, so robots must welcome
  * the AI crawlers — never disallow them from the public answer pages. Per-page
  * noindex is what holds drafts back; robots stays open. These assertions lock
- * that: the AI bots are named with an allow, and nothing carries a disallow.
+ * that: the AI bots are named with an allow, and only /api/ is closed, to all.
  */
 
 const AI_CRAWLERS = [
@@ -25,13 +25,12 @@ describe('robots', () => {
       const rule = rules.find((r) => r.userAgent === bot);
       expect(rule, `expected an explicit rule for ${bot}`).toBeDefined();
       expect(rule?.allow).toBe('/');
-      expect(rule?.disallow).toBeUndefined();
     }
   });
 
-  it('never disallows any crawler (no path is blocked from answer pages)', () => {
+  it('closes /api/ to every crawler, and no path of the answer pages', () => {
     for (const rule of rules) {
-      expect(rule.disallow).toBeUndefined();
+      expect(rule.disallow).toBe('/api/');
     }
   });
 

@@ -123,7 +123,7 @@ describe('the sale button', () => {
     const on = renderToStaticMarkup(link('plus'));
     vi.stubEnv(FLAG, undefined);
     expect(on).toBe(
-      '<a href="/api/checkout?tier=plus" class="hs-btn-primary" data-cta="promo_cta_click" data-cta-placement="pricing_plus">Get it</a>',
+      '<a href="/api/checkout?tier=plus" rel="nofollow" class="hs-btn-primary" data-cta="promo_cta_click" data-cta-placement="pricing_plus">Get it</a>',
     );
     expect(renderToStaticMarkup(link('plus'))).toBe(on);
   });
@@ -185,6 +185,43 @@ describe('the sale button', () => {
       ['track', 'InitiateCheckout', { value: 59, currency: 'CAD' }, { eventID: 'cs_test_1' }],
     ]);
     expect(posted).toEqual([]);
+  });
+
+  it('asks for no JSON and fires no pixel once measurement is turned off, with fbq still loaded', async () => {
+    const fbq = consented();
+    localStorage.setItem(CONSENT_STORAGE_KEY, 'denied');
+    const fetchImpl = vi.fn(async (_url: string, _init: RequestInit) => session());
+    vi.stubGlobal('fetch', fetchImpl);
+    await tap(await mount('plus'));
+    expect(posted).toHaveLength(1);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(fbq).not.toHaveBeenCalled();
+  });
+
+  it('a second tap on a slow answer drops that answer and posts the same tap', async () => {
+    const fbq = consented();
+    let answer: (res: Response) => void = () => undefined;
+    const fetchImpl = vi.fn(
+      (_url: string, _init: RequestInit) =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    vi.stubGlobal('fetch', fetchImpl);
+    const anchor = await mount('plus');
+    await tap(anchor);
+    const init = fetchImpl.mock.calls[0]?.[1];
+    vi.setSystemTime(Date.now() + 3_000);
+    await tap(anchor);
+    expect(init?.signal?.aborted).toBe(true);
+    expect(posted).toHaveLength(1);
+    expect(posted[0]?.tap).toBe(new URLSearchParams(String(init?.body)).get('tap'));
+
+    answer(session());
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+    expect(assigned).toEqual([]);
+    expect(fbq).not.toHaveBeenCalled();
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
   it('a lost response falls back to a post of the same tap', async () => {

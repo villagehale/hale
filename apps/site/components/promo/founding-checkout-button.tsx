@@ -102,6 +102,7 @@ export function FoundingCheckoutButton({
   return (
     <a
       href={href}
+      rel="nofollow"
       className={className}
       data-cta="promo_cta_click"
       data-cta-placement={placement}
