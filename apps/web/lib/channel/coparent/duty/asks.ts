@@ -1249,6 +1249,9 @@ async function dutySendBlocked(
   return dutySendStopped(attempts);
 }
 
+/** The row key of an answer to a parent's own "who's got pickup?", first try or retry. */
+const DUTY_ANSWER_TEMPLATE_KEY = 'linq:group_duty_parent';
+
 export async function deliverDutyGroupLine(
   database: Database,
   input: {
@@ -1332,7 +1335,9 @@ export async function deliverDutyGroupLine(
   if (!input.composed && body.includes('TODO-Design')) {
     return { status: 'skipped', reason: 'placeholder' };
   }
-  if (coldStartLadderEnabled()) {
+  // An answer is no optional ask: it is never held as one and never counted as one.
+  const optionalAsk = coldStartLadderEnabled() && input.templateKey !== DUTY_ANSWER_TEMPLATE_KEY;
+  if (optionalAsk) {
     const budget = await gateOptionalAsk(database, {
       familyId: input.familyId,
       now: input.now,
@@ -1389,7 +1394,7 @@ export async function deliverDutyGroupLine(
     surface: 'ask',
     audience: null,
   });
-  if (coldStartLadderEnabled()) {
+  if (optionalAsk) {
     await recordOptionalAsk(database, {
       familyId: input.familyId,
       now: input.now,
@@ -1837,7 +1842,7 @@ export async function sweepDutyAsks(
       view,
       lines: view.plan.sendLines,
       templateKey: view.plan.sendLines.some((row) => row.mode === 'parent_initiated')
-        ? 'linq:group_duty_parent'
+        ? DUTY_ANSWER_TEMPLATE_KEY
         : 'linq:group_duty_night_before',
       ports: input.ports,
       replyClient: input.replyClient,
@@ -1983,7 +1988,7 @@ export async function answerParentDutyAsk(
     now: input.now,
     view,
     lines: view.plan.sendLines,
-    templateKey: 'linq:group_duty_parent',
+    templateKey: DUTY_ANSWER_TEMPLATE_KEY,
     ports: input.ports,
     replyClient: input.replyClient,
   });

@@ -82,6 +82,14 @@ async function secondParent(familyId: string, name: string): Promise<string> {
   return user.id;
 }
 
+async function askLedger(familyId: string): Promise<string[]> {
+  const rows = await db.database
+    .select({ key: schema.optionalAskLedger.askKey })
+    .from(schema.optionalAskLedger)
+    .where(eq(schema.optionalAskLedger.familyId, familyId));
+  return rows.map((row) => row.key).sort();
+}
+
 async function claimGroup(familyId: string, chatId: string | null): Promise<void> {
   await db.database
     .update(schema.families)
@@ -683,86 +691,185 @@ describe('duty ask sweep', () => {
     expect(body).toBe(MODEL_NIGHT);
   });
 
-  it('suppresses asks 3 to 7 for 30 days after stop asking, and still answers', async () => {
-    vi.stubEnv(COPARENT_DUTY_SENDS_ENABLED_ENV, 'true');
-    const family = await seedDutyFamily('Stop asking');
-    await secondParent(family.familyId, 'Sam');
-    await claimGroup(family.familyId, 'chat-stop');
-    await seedChild(db.database, family.familyId, 'Maya', 36, undefined, SUNDAY_EVENING);
-    await kidBlock({
-      familyId: family.familyId,
-      userId: family.parentUserId,
-      eventId: 'evt-stop',
-      title: 'Maya swim',
-      start: MONDAY,
-    });
-    await commitDutyUpdate(db.database, {
-      mode: 'write',
-      familyId: family.familyId,
-      actorUserId: family.parentUserId,
-      parentCount: 2,
-      subjectKey: 'evt-stop',
-      eventTitle: 'Maya swim',
-      childNames: ['Maya'],
-      slot: {
-        role: 'pickup',
-        claim: 'self',
-        name: null,
+  it.each([
+    ['off', ''],
+    ['on', 'true'],
+  ])(
+    'suppresses asks 3 to 7 for 30 days after stop asking, and still answers (ladder %s)',
+    async (_name, ladder) => {
+      vi.stubEnv(COPARENT_DUTY_SENDS_ENABLED_ENV, 'true');
+      vi.stubEnv('COLD_START_LADDER_ENABLED', ladder);
+      const family = await seedDutyFamily('Stop asking');
+      await secondParent(family.familyId, 'Sam');
+      await claimGroup(family.familyId, `chat-stop-ladder-${ladder}`);
+      await seedChild(db.database, family.familyId, 'Maya', 36, undefined, SUNDAY_EVENING);
+      await kidBlock({
+        familyId: family.familyId,
         userId: family.parentUserId,
-        confidence: 1,
-      },
-      prior: null,
-      source: 'text',
+        eventId: `evt-stop-${ladder}`,
+        title: 'Maya swim',
+        start: MONDAY,
+      });
+      await commitDutyUpdate(db.database, {
+        mode: 'write',
+        familyId: family.familyId,
+        actorUserId: family.parentUserId,
+        parentCount: 2,
+        subjectKey: `evt-stop-${ladder}`,
+        eventTitle: 'Maya swim',
+        childNames: ['Maya'],
+        slot: {
+          role: 'pickup',
+          claim: 'self',
+          name: null,
+          userId: family.parentUserId,
+          confidence: 1,
+        },
+        prior: null,
+        source: 'text',
+        now: SUNDAY_EVENING,
+        childId: null,
+        question: false,
+        askWhichKid: false,
+      });
+      const noted = await answerParentDutyAsk(db.database, {
+        familyId: family.familyId,
+        actorUserId: family.parentUserId,
+        text: 'stop asking',
+        now: SUNDAY_EVENING,
+      });
+      expect(noted).toEqual({ skipped: 'stop_asking' });
+      const [fact] = await db.database
+        .select({ factValue: schema.familyMemoryFacts.factValue })
+        .from(schema.familyMemoryFacts)
+        .where(
+          and(
+            eq(schema.familyMemoryFacts.familyId, family.familyId),
+            eq(schema.familyMemoryFacts.factKey, DUTY_STOP_ASKING_KEY),
+          ),
+        );
+      expect(dutyStopAskingActive(fact?.factValue, SUNDAY_EVENING)).toBe(true);
+      const until = new Date((fact?.factValue as { until: string }).until).getTime();
+      expect(until - SUNDAY_EVENING.getTime()).toBe(DUTY_STOP_ASKING_MS);
+      expect(dutyStopAskingActive(fact?.factValue, new Date(until))).toBe(false);
+      const view = await planFamilyDutyAsks(db.database, {
+        familyId: family.familyId,
+        now: SUNDAY_EVENING,
+        bubbleLeaving: true,
+      });
+      if (!('plan' in view)) throw new Error('expected a plan');
+      const modes = [...view.plan.foldLines, ...view.plan.sendLines].map((row) => row.mode);
+      expect(modes).toContain('week_overview');
+      expect(modes).not.toContain('night_before');
+      expect(modes).not.toContain('which_kid');
+      expect(modes).not.toContain('both_claimed');
+      expect(modes).not.toContain('reask_48h');
+      expect(modes).not.toContain('silent_parent');
+      const send = vi.fn();
+      await sweepDutyAsks(db.database, { now: SUNDAY_EVENING, ports: sendPorts(send) });
+      expect(send).not.toHaveBeenCalled();
+      const answer = await answerParentDutyAsk(db.database, {
+        familyId: family.familyId,
+        actorUserId: family.parentUserId,
+        text: "who's got pickup?",
+        now: SUNDAY_EVENING,
+        ports: sendPorts(async () => ({ providerMessageId: 'linq-answer' })),
+        replyClient: scriptedReply(MODEL_NIGHT),
+      });
+      expect(answer).toMatchObject({ delivery: { status: 'sent' } });
+      expect(await askLedger(family.familyId)).toEqual([]);
+    },
+  );
+
+  it('answers a parent while the optional asks are paused, and holds the ask Hale starts (VIL-818)', async () => {
+    vi.stubEnv(COPARENT_DUTY_SENDS_ENABLED_ENV, 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    const household = async (key: string) => {
+      const family = await seedDutyFamily(key);
+      await secondParent(family.familyId, 'Sam');
+      await claimGroup(family.familyId, `chat-${key}`);
+      await seedChild(db.database, family.familyId, 'Maya', 36, undefined, SUNDAY_EVENING);
+      await kidBlock({
+        familyId: family.familyId,
+        userId: family.parentUserId,
+        eventId: `evt-${key}`,
+        title: 'Maya swim',
+        start: MONDAY,
+      });
+      await commitDutyUpdate(db.database, {
+        mode: 'write',
+        familyId: family.familyId,
+        actorUserId: family.parentUserId,
+        parentCount: 2,
+        subjectKey: `evt-${key}`,
+        eventTitle: 'Maya swim',
+        childNames: ['Maya'],
+        slot: {
+          role: 'pickup',
+          claim: 'self',
+          name: null,
+          userId: family.parentUserId,
+          confidence: 1,
+        },
+        prior: null,
+        source: 'text',
+        now: SUNDAY_EVENING,
+        childId: null,
+        question: false,
+        askWhichKid: false,
+      });
+      return family;
+    };
+    const paused = await household('paused');
+    const free = await household('free');
+    // Two unanswered asks in a row: every optional ask waits until a parent writes.
+    const earlier = [4, 3].map((days) => ({
+      familyId: paused.familyId,
+      sendClass: 'duty_ask' as const,
+      askKey: `duty_ask:earlier:${days}`,
+      outcome: 'sent' as const,
+      localDay: `2026-09-2${days}`,
+      createdAt: new Date(SUNDAY_EVENING.getTime() - days * 24 * 60 * 60 * 1000),
+    }));
+    await db.database.insert(schema.optionalAskLedger).values(earlier);
+    const earlierKeys = earlier.map((row) => row.askKey).sort();
+    const ports = sendPorts(vi.fn(async () => ({ providerMessageId: 'linq-out' })));
+    const sentRows = (familyId: string) =>
+      db.database
+        .select({ templateKey: schema.channelMessages.templateKey })
+        .from(schema.channelMessages)
+        .where(
+          and(
+            eq(schema.channelMessages.familyId, familyId),
+            eq(schema.channelMessages.direction, 'out'),
+          ),
+        );
+
+    await sweepDutyAsks(db.database, {
       now: SUNDAY_EVENING,
-      childId: null,
-      question: false,
-      askWhichKid: false,
+      ports,
+      replyClient: scriptedReply(MODEL_NIGHT),
+      composeNight: async () => MODEL_NIGHT,
     });
-    const noted = await answerParentDutyAsk(db.database, {
-      familyId: family.familyId,
-      actorUserId: family.parentUserId,
-      text: 'stop asking',
-      now: SUNDAY_EVENING,
-    });
-    expect(noted).toEqual({ skipped: 'stop_asking' });
-    const [fact] = await db.database
-      .select({ factValue: schema.familyMemoryFacts.factValue })
-      .from(schema.familyMemoryFacts)
-      .where(
-        and(
-          eq(schema.familyMemoryFacts.familyId, family.familyId),
-          eq(schema.familyMemoryFacts.factKey, DUTY_STOP_ASKING_KEY),
-        ),
-      );
-    expect(dutyStopAskingActive(fact?.factValue, SUNDAY_EVENING)).toBe(true);
-    const until = new Date((fact?.factValue as { until: string }).until).getTime();
-    expect(until - SUNDAY_EVENING.getTime()).toBe(DUTY_STOP_ASKING_MS);
-    expect(dutyStopAskingActive(fact?.factValue, new Date(until))).toBe(false);
-    const view = await planFamilyDutyAsks(db.database, {
-      familyId: family.familyId,
-      now: SUNDAY_EVENING,
-      bubbleLeaving: true,
-    });
-    if (!('plan' in view)) throw new Error('expected a plan');
-    const modes = [...view.plan.foldLines, ...view.plan.sendLines].map((row) => row.mode);
-    expect(modes).toContain('week_overview');
-    expect(modes).not.toContain('night_before');
-    expect(modes).not.toContain('which_kid');
-    expect(modes).not.toContain('both_claimed');
-    expect(modes).not.toContain('reask_48h');
-    expect(modes).not.toContain('silent_parent');
-    const send = vi.fn();
-    await sweepDutyAsks(db.database, { now: SUNDAY_EVENING, ports: sendPorts(send) });
-    expect(send).not.toHaveBeenCalled();
+    expect(await sentRows(paused.familyId)).toEqual([]);
+    expect(await askLedger(paused.familyId)).toEqual(earlierKeys);
+    // Control: the same sweep asks the household with nothing paused, and counts it.
+    expect(await sentRows(free.familyId)).toEqual([
+      { templateKey: 'linq:group_duty_night_before' },
+    ]);
+    expect(await askLedger(free.familyId)).toHaveLength(1);
+
     const answer = await answerParentDutyAsk(db.database, {
-      familyId: family.familyId,
-      actorUserId: family.parentUserId,
+      familyId: paused.familyId,
+      actorUserId: paused.parentUserId,
       text: "who's got pickup?",
       now: SUNDAY_EVENING,
-      ports: sendPorts(async () => ({ providerMessageId: 'linq-answer' })),
+      ports,
       replyClient: scriptedReply(MODEL_NIGHT),
     });
     expect(answer).toMatchObject({ delivery: { status: 'sent' } });
+    expect(await sentRows(paused.familyId)).toEqual([{ templateKey: 'linq:group_duty_parent' }]);
+    expect(await askLedger(paused.familyId)).toEqual(earlierKeys);
   });
 
   it('asks one split-duty question for two overlapping kids (VIL-661)', async () => {
