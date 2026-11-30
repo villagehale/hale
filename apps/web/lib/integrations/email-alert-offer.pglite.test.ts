@@ -13,6 +13,7 @@ import { groupPlanDraftPort } from '~/lib/channel/group-plan/stamp';
 import { emailAlertAddHandler } from '~/lib/channel/router/handlers';
 import type { HandlerContext, HandlerVerdict, ResolvedAnswer } from '~/lib/channel/router/route';
 import { defaultOpenQuestionReader } from '~/lib/channel/router/wiring';
+import { applyProviderChange } from '~/lib/loop/reminders/provider-change';
 import { defaultReminderRunDeps, runReminderCron } from '~/lib/loop/reminders/run';
 import { type TestDb, createTestDb, seedFamily, seedIntegration } from '~/lib/testing/pglite';
 import {
@@ -24,6 +25,7 @@ import {
   recordCoachCalendarOffer,
   recordEmailAlertOffer,
 } from './email-alert-offer';
+import { untrackItem } from './kid-relevance/untrack';
 
 /**
  * THE YES AT THE END OF AN EMAIL ALERT, against the real DDL.
@@ -547,6 +549,253 @@ describe('a YES puts the occasion on the family week', () => {
 
   it('claims nothing at all when this family has no offer', async () => {
     await expect(reply('yes', { open: 'none' })).resolves.toEqual({ claimed: false });
+  });
+});
+
+describe('an occasion already on the week is not placed again (VIL-836)', () => {
+  /** What the executor leaves behind an approval: the placement, and the draft closed. */
+  async function approvedElsewhere(over: { startsAt?: Date; deletedAt?: Date } = {}) {
+    const startsAt = over.startsAt ?? STARTS_AT;
+    const actionId = await seedDraftedAction({ title: TITLE, startsAt: startsAt.toISOString() });
+    const [placed] = await db.database
+      .insert(schema.familyEvents)
+      .values({
+        familyId: family.familyId,
+        title: ` ${TITLE.toUpperCase()}`,
+        startsAt,
+        source: 'placement',
+        placedByActionId: actionId,
+        ...(over.deletedAt ? { deletedAt: over.deletedAt } : {}),
+      })
+      .returning({ id: schema.familyEvents.id });
+    await db.database
+      .update(schema.actions)
+      .set({ userVisibleState: 'autonomous' })
+      .where(eq(schema.actions.id, actionId));
+    return placed?.id as string;
+  }
+
+  async function seedCoParent() {
+    const [user] = await db.database
+      .insert(schema.users)
+      .values({ email: `${randomUUID()}@example.test`, timezone: 'America/Toronto' })
+      .returning({ id: schema.users.id });
+    await db.database
+      .insert(schema.familyMembers)
+      .values({ familyId: family.familyId, userId: user?.id as string, role: 'co_parent' });
+    return user?.id as string;
+  }
+
+  const audits = async () =>
+    (
+      await db.database
+        .select({ verb: schema.auditLog.actionTaken })
+        .from(schema.auditLog)
+        .where(eq(schema.auditLog.familyId, family.familyId))
+    ).map(({ verb }) => verb);
+  const yes = (offerId: string) => reply('yes', { resolved: reading(offerId, 'yes') });
+
+  it.each([
+    ['at the same minute', 0],
+    ['a minute earlier', -60_000],
+    ['two minutes later', 120_000],
+  ])(
+    'the app’s Approve placed it %s: the yes uses that row, and is told it is added',
+    async (_label, off) => {
+      const offerId = await seedOffer();
+      const placedId = await approvedElsewhere({ startsAt: new Date(STARTS_AT.getTime() + off) });
+
+      const verdict = await yes(offerId);
+
+      expect(verdict).toMatchObject({ claimed: true, outcome: 'added' });
+      expect((await events()).map(({ id }) => id)).toEqual([placedId]);
+      await expect(audits()).resolves.toEqual([]);
+      await expect(offers()).resolves.toMatchObject([{ eventId: null }]);
+      if (!verdict.claimed) throw new Error('unreachable');
+      await verdict.afterSend?.(await receipt());
+      await expect(offers()).resolves.toMatchObject([{ resolution: 'added', eventId: null }]);
+    },
+  );
+
+  it('both parents hold an offer of it and both say yes: one row, each told it is added', async () => {
+    const coParent = await seedCoParent();
+    const mine = await seedOffer();
+    const theirs = await seedOffer({ parentUserId: coParent });
+    const asCoParent = async () => {
+      const ctx = await turn('yes', { resolved: reading(theirs, 'yes') });
+      return handler().handle(db.database, { ...ctx, parentUserId: coParent });
+    };
+
+    const verdicts = await Promise.all([yes(mine), asCoParent()]);
+
+    expect(verdicts).toMatchObject([
+      { claimed: true, outcome: 'added' },
+      { claimed: true, outcome: 'added' },
+    ]);
+    await expect(events()).resolves.toHaveLength(1);
+    await expect(audits()).resolves.toEqual(['email_alert_event_added']);
+  });
+
+  const PROVIDER = 'recreation.brookfield.example.ca';
+
+  async function bookedOffer() {
+    const [integrationId, messageId] = [randomUUID(), randomUUID()];
+    const channelMessageId = await sentAlert();
+    const offerId = await seedOffer({
+      integrationId,
+      messageId,
+      kind: 'booking_confirmation',
+      channelMessageId,
+    });
+    await db.database.insert(schema.activityBookings).values({
+      familyId: family.familyId,
+      parentUserId: family.parentUserId,
+      integrationId,
+      messageId,
+      providerHost: PROVIDER,
+      title: TITLE,
+      firstSessionAt: STARTS_AT,
+      channelMessageId,
+    });
+    return offerId;
+  }
+
+  const bookedEvent = async () => {
+    const [booking] = await db.database
+      .select({ eventId: schema.activityBookings.eventId })
+      .from(schema.activityBookings)
+      .where(eq(schema.activityBookings.familyId, family.familyId));
+    return booking?.eventId;
+  };
+
+  it('the booking of that email points at the row the week holds', async () => {
+    const offerId = await bookedOffer();
+    const placedId = await approvedElsewhere();
+    await yes(offerId);
+    expect(await bookedEvent()).toBe(placedId);
+  });
+
+  it('a row a parent made by hand stays theirs: that sender’s later email records nothing on it', async () => {
+    const offerId = await bookedOffer();
+    const [own] = await db.database
+      .insert(schema.familyEvents)
+      .values({
+        familyId: family.familyId,
+        title: TITLE,
+        startsAt: STARTS_AT,
+        source: 'parent',
+        createdBy: family.parentUserId,
+      })
+      .returning();
+    const later = (eventId: string) =>
+      applyProviderChange(db.database, {
+        familyId: family.familyId,
+        eventId,
+        providerHost: PROVIDER,
+        source: { startsAt: new Date(STARTS_AT.getTime() + 3_600_000), location: null },
+        timeZone: 'America/Toronto',
+        now: NOW,
+        move: false,
+      });
+
+    await yes(offerId);
+
+    expect(await bookedEvent()).toBe(own?.id);
+    await expect(later(own?.id as string)).resolves.toBeNull();
+    await expect(events()).resolves.toEqual([own]);
+    // Positive control: a row Hale placed is that provider's to report on.
+    await db.database
+      .update(schema.familyEvents)
+      .set({ source: 'placement', createdBy: null })
+      .where(eq(schema.familyEvents.id, own?.id as string));
+    await expect(later(own?.id as string)).resolves.toMatchObject({ field: 'time' });
+  });
+
+  it('untracking that email afterwards leaves the placement the family approved', async () => {
+    const integrationId = await seedIntegration(db.database, family.familyId, family.parentUserId);
+    const messageId = 'mail-836';
+    const sent = await sentAlert();
+    await db.database
+      .update(schema.channelMessages)
+      .set({ dedupeKey: `email_alert:${integrationId}:${messageId}` })
+      .where(eq(schema.channelMessages.id, sent));
+    const offerId = await seedOffer({ integrationId, messageId, channelMessageId: sent });
+    const placedId = await approvedElsewhere();
+    await yes(offerId);
+
+    await expect(
+      untrackItem(db.database, {
+        familyId: family.familyId,
+        actorUserId: family.parentUserId,
+        target: { kind: 'channel_message', id: sent },
+        now: NOW,
+        kind: null,
+      }),
+    ).resolves.toMatchObject({ outcome: 'untracked', removedEvents: 0 });
+    expect((await events()).map(({ id, deletedAt }) => [id, deletedAt])).toEqual([
+      [placedId, null],
+    ]);
+  });
+
+  describe('and what is not on it still is placed', () => {
+    it.each([
+      ['the same title that afternoon', 7 * 60 * 60 * 1000],
+      ['three minutes off', 180_000],
+    ])('%s', async (_label, off) => {
+      const offerId = await seedOffer();
+      await approvedElsewhere({ startsAt: new Date(STARTS_AT.getTime() + off) });
+      await yes(offerId);
+      await expect(events()).resolves.toHaveLength(2);
+      await expect(audits()).resolves.toEqual(['email_alert_event_added']);
+    });
+
+    it('a placement that was taken off the week', async () => {
+      const offerId = await seedOffer();
+      await approvedElsewhere({ deletedAt: NOW });
+      await yes(offerId);
+      expect((await events()).filter(({ deletedAt }) => deletedAt === null)).toHaveLength(1);
+      await expect(audits()).resolves.toEqual(['email_alert_event_added']);
+    });
+
+    it('a class that is only in one parent’s own Google calendar', async () => {
+      const integrationId = await seedIntegration(
+        db.database,
+        family.familyId,
+        family.parentUserId,
+      );
+      await db.database.insert(schema.familyEvents).values({
+        familyId: family.familyId,
+        title: TITLE,
+        startsAt: STARTS_AT,
+        source: 'parent',
+        googleEventId: 'gcal-836',
+        integrationId,
+      });
+      const offerId = await seedOffer();
+      await yes(offerId);
+      await expect(events()).resolves.toHaveLength(2);
+      await expect(audits()).resolves.toEqual(['email_alert_event_added']);
+    });
+
+    it('another family’s row of the same name and time', async () => {
+      const offerId = await seedOffer();
+      const mine = family;
+      family = await seedFamily(db.database);
+      await approvedElsewhere();
+      family = mine;
+      await yes(offerId);
+      await expect(events()).resolves.toHaveLength(1);
+      await expect(audits()).resolves.toEqual(['email_alert_event_added']);
+    });
+
+    it('a turn that died after its own claim, driven again: its own row, once', async () => {
+      const eventId = randomUUID();
+      const offerId = await seedOffer({ eventId });
+      await yes(offerId);
+      await yes(offerId);
+      expect((await events()).map(({ id }) => id)).toEqual([eventId]);
+      await expect(audits()).resolves.toEqual(['email_alert_event_added']);
+    });
   });
 });
 

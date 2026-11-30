@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { type Database, householdFamilyEvent, schema } from '@hale/db';
-import { and, desc, eq, gt, isNull, ne, sql } from 'drizzle-orm';
+import { and, between, desc, eq, gt, isNull, ne, sql } from 'drizzle-orm';
 import { noteTaskCompleted } from '~/lib/analytics/product-hooks';
 import {
+  CALENDAR_CLOCK_TOLERANCE_MS,
   calendarInstantsClose,
   matchingCalendarAddId,
   unapprovedCalendarAddIds,
@@ -322,8 +323,7 @@ export async function handleEmailAlertOfferReply(
     return declined;
   }
 
-  if (fromPage) await placePhotoDate(database, offer, input);
-  else await placeOfferedEvent(database, offer, input);
+  await placeOfferOnce(database, offer, input);
   // The coach also drafted this add. The parent's YES just placed it, so the draft
   // must leave the queue or the next YES is not answerable and the coach drafts it again.
   await supersedeUnapprovedCalendarAdds(database, {
@@ -513,23 +513,27 @@ async function auditPhotoDateDeclined(
 }
 
 /**
- * Both parents may have sent the same page and both may say yes. The occasion goes on the
- * week once: the second yes finds the row the first one placed, and only its audit is
- * written. One at a time per household, so two yeses together cannot both find nothing.
+ * An occasion goes on the week once, however many yeses it gets: the app's Approve or the
+ * co-parent's yes to the draft of it, and both parents' yes to one email or page, may each
+ * come first (VIL-836). One at a time per household, so two yeses together cannot both find
+ * nothing. A row that already holds it is not this offer's own: untracking the email removes
+ * the row whose id the offer carries.
  */
-async function placePhotoDate(
+async function placeOfferOnce(
   database: Database,
   offer: OpenEmailAlertOffer,
   input: { familyId: string; parentUserId: string },
 ): Promise<void> {
+  const fromPage = offer.integrationId === PHOTO_DATE_INTEGRATION_ID;
   await database.transaction(async (transaction) => {
     const tx = transaction as unknown as Database;
     await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtext(${`photo_date:${input.familyId}`}))`,
+      sql`select pg_advisory_xact_lock(hashtext(${`calendar_offer:${input.familyId}`}))`,
     );
     const heldId = await householdOccasionId(tx, { ...offer, familyId: input.familyId });
     if (heldId === null) return placeOfferedEvent(tx, offer, input);
-    if (await photoDateAudited(tx, offer, input, 'photo_date_added')) return;
+    await stampOfferedBooking(tx, offer, { familyId: input.familyId, eventId: heldId });
+    if (!fromPage || (await photoDateAudited(tx, offer, input, 'photo_date_added'))) return;
     await tx.insert(schema.auditLog).values({
       familyId: input.familyId,
       actor: input.parentUserId,
@@ -614,6 +618,14 @@ async function placeOfferedEvent(
     });
   }
 
+  await stampOfferedBooking(database, offer, { familyId: input.familyId, eventId });
+}
+
+async function stampOfferedBooking(
+  database: Database,
+  offer: OpenEmailAlertOffer,
+  input: { familyId: string; eventId: string },
+): Promise<void> {
   // THE BOOKING THIS EMAIL ALSO WROTE, now on the calendar. Two rows from one email, so
   // the (connection, message) pair addresses both and no third id crosses the router.
   //
@@ -625,7 +637,7 @@ async function placeOfferedEvent(
   const stamped = await stampBookingEvent(database, {
     integrationId: offer.integrationId,
     messageId: offer.messageId,
-    eventId,
+    eventId: input.eventId,
   });
   if (stamped === 'no_booking' && offer.kind === 'booking_confirmation') {
     console.error(
@@ -724,7 +736,8 @@ async function parentTimeZone(database: Database, parentUserId: string): Promise
   return parentTimeZoneForOffer(database, parentUserId);
 }
 
-/** The row on the week the household shares that is already this occasion, or null. */
+/** The row on the week the household shares that is already this occasion, or null. Its
+ * clock may be a minute off, as a draft's may be (`calendarInstantsClose`). */
 async function householdOccasionId(
   database: Database,
   input: { familyId: string; title: string; startsAt: Date },
@@ -735,7 +748,11 @@ async function householdOccasionId(
     .where(
       and(
         eq(schema.familyEvents.familyId, input.familyId),
-        eq(schema.familyEvents.startsAt, input.startsAt),
+        between(
+          schema.familyEvents.startsAt,
+          new Date(input.startsAt.getTime() - CALENDAR_CLOCK_TOLERANCE_MS),
+          new Date(input.startsAt.getTime() + CALENDAR_CLOCK_TOLERANCE_MS),
+        ),
         householdFamilyEvent(),
         sql`lower(trim(${schema.familyEvents.title})) = ${input.title.trim().toLowerCase()}`,
       ),
