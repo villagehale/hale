@@ -1,6 +1,7 @@
 #!/usr/bin/env npx tsx
 /**
- * Create or update Hale launch flags in PostHog at 100% rollout.
+ * Create in PostHog, at 100% rollout, the missing Hale launch flags that are already on
+ * in this environment. A flag that is off, or that PostHog already has, is left alone.
  *
  *   pnpm --filter @hale/flags sync -- --dry
  *   pnpm --filter @hale/flags sync
@@ -22,10 +23,9 @@ console.warn(
       skippedPayments: [...PAYMENT_ENV_ONLY.map((row) => row.env)],
       counts: {
         create: result.flags.filter((row) => row.action === 'create').length,
-        update: result.flags.filter((row) => row.action === 'update').length,
+        leftOff: result.flags.filter((row) => row.action === 'left-off').length,
         unchanged: result.flags.filter((row) => row.action === 'unchanged').length,
         wouldCreate: result.flags.filter((row) => row.action === 'would-create').length,
-        wouldUpdate: result.flags.filter((row) => row.action === 'would-update').length,
       },
       flags: result.flags,
     },

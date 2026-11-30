@@ -76,16 +76,28 @@ export function evaluateLoadedFlag(
 
   const filters = flag.filters ?? {};
   const aggregation = filters.aggregation_group_type_index;
+  const conditions = filters.groups ?? [];
   let bucketing = distinctId;
   if (aggregation !== undefined) {
     const groupName = poller.groupTypeMapping?.[String(aggregation)];
     if (!groupName) return undefined;
     const groupKey = groups?.[groupName];
-    if (!groupKey) return false;
+    if (!groupKey) {
+      // A read with no family gets an answer only when every family would get that one.
+      const first = conditions.find((condition) => condition.rollout_percentage !== 0);
+      if (!first) return false;
+      if ((first.properties ?? []).length > 0 || (first.rollout_percentage ?? 100) < 100) {
+        return undefined;
+      }
+      const variants = filters.multivariate?.variants ?? [];
+      const picked =
+        variants.find((row) => row.key === first.variant) ??
+        variants.find((row) => row.rollout_percentage === 100);
+      return picked?.key;
+    }
     bucketing = groupKey;
   }
 
-  const conditions = filters.groups ?? [];
   if (conditions.length === 0) return false;
 
   for (const condition of conditions) {

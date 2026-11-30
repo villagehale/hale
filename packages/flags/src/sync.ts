@@ -1,4 +1,4 @@
-import { FLAGS, type FlagSpec, PAYMENT_ENV_ONLY } from './catalog.js';
+import { FLAGS, type FlagSpec, PAYMENT_ENV_ONLY, envEnabled, envVariant } from './catalog.js';
 import { posthogHost } from './client.js';
 
 export interface SyncOptions {
@@ -10,7 +10,7 @@ export interface SyncOptions {
 export interface SyncFlagResult {
   key: string;
   env: string;
-  action: 'create' | 'update' | 'unchanged' | 'would-create' | 'would-update';
+  action: 'create' | 'unchanged' | 'would-create' | 'left-off';
 }
 
 export interface SyncResult {
@@ -21,11 +21,7 @@ export interface SyncResult {
 }
 
 interface RemoteFlag {
-  id: number;
   key: string;
-  name: string;
-  active: boolean;
-  filters: Record<string, unknown>;
 }
 
 function apiOrigin(env: Record<string, string | undefined>): string {
@@ -73,8 +69,8 @@ function booleanFilters(familyGroupIndex: number | null): Record<string, unknown
 function multivariateFilters(
   spec: FlagSpec,
   familyGroupIndex: number | null,
+  onVariant: string,
 ): Record<string, unknown> {
-  const onVariant = spec.onVariant ?? spec.variants?.[spec.variants.length - 1];
   const variants = (spec.variants ?? []).map((key) => ({
     key,
     name: key,
@@ -88,7 +84,11 @@ function multivariateFilters(
   return filters;
 }
 
-function desiredPayload(spec: FlagSpec, familyGroupIndex: number | null): Record<string, unknown> {
+function desiredPayload(
+  spec: FlagSpec,
+  familyGroupIndex: number | null,
+  env: Record<string, string | undefined>,
+): Record<string, unknown> {
   return {
     key: spec.posthogKey,
     name: `${spec.posthogKey} (${spec.env})`,
@@ -96,13 +96,9 @@ function desiredPayload(spec: FlagSpec, familyGroupIndex: number | null): Record
     ensure_experience_continuity: false,
     filters:
       spec.type === 'multivariate'
-        ? multivariateFilters(spec, familyGroupIndex)
+        ? multivariateFilters(spec, familyGroupIndex, envVariant(spec, env))
         : booleanFilters(familyGroupIndex),
   };
-}
-
-function sameFilters(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 async function listAllFlags(
@@ -148,7 +144,9 @@ async function familyGroupIndex(
 }
 
 /**
- * Create or update every catalog flag at 100% rollout (Barton's rule). Idempotent.
+ * Create at 100% rollout (Barton's rule) every missing catalog flag that is already on in
+ * `env`, at the variant it is on at. A flag that is off is not created, and a flag that
+ * PostHog already has is never changed, so a sync cannot undo a turn-down. Idempotent.
  * Payment env vars are never created. `--dry` prints the plan and writes nothing.
  */
 export async function syncFlags(options: SyncOptions = {}): Promise<SyncResult> {
@@ -157,36 +155,26 @@ export async function syncFlags(options: SyncOptions = {}): Promise<SyncResult> 
   const dry = options.dry === true;
   const groupIndex = dry ? null : await familyGroupIndex(env, fetchImpl);
   const existing = dry ? [] : await listAllFlags(env, fetchImpl);
-  const byKey = new Map(existing.map((flag) => [flag.key, flag]));
+  const existingKeys = new Set(existing.map((flag) => flag.key));
   const results: SyncFlagResult[] = [];
 
   for (const spec of FLAGS as readonly FlagSpec[]) {
     if (spec.envOnly) continue;
-    const payload = desiredPayload(spec, groupIndex);
-    const remote = byKey.get(spec.posthogKey);
-    if (!remote) {
-      if (dry) {
-        results.push({ key: spec.posthogKey, env: spec.env, action: 'would-create' });
-        continue;
-      }
-      await api(env, fetchImpl, 'POST', '/feature_flags/', payload);
-      results.push({ key: spec.posthogKey, env: spec.env, action: 'create' });
+    if (!envEnabled(spec, undefined, env)) {
+      results.push({ key: spec.posthogKey, env: spec.env, action: 'left-off' });
       continue;
     }
-    const needs =
-      remote.active !== true ||
-      remote.name !== payload.name ||
-      !sameFilters(remote.filters, payload.filters);
-    if (!needs) {
+    if (existingKeys.has(spec.posthogKey)) {
       results.push({ key: spec.posthogKey, env: spec.env, action: 'unchanged' });
       continue;
     }
     if (dry) {
-      results.push({ key: spec.posthogKey, env: spec.env, action: 'would-update' });
+      results.push({ key: spec.posthogKey, env: spec.env, action: 'would-create' });
       continue;
     }
-    await api(env, fetchImpl, 'PATCH', `/feature_flags/${remote.id}/`, payload);
-    results.push({ key: spec.posthogKey, env: spec.env, action: 'update' });
+    const payload = desiredPayload(spec, groupIndex, env);
+    await api(env, fetchImpl, 'POST', '/feature_flags/', payload);
+    results.push({ key: spec.posthogKey, env: spec.env, action: 'create' });
   }
 
   return {
