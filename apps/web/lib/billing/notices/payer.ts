@@ -1,5 +1,6 @@
 import { type BillingNotice, type Database, schema } from '@hale/db';
 import { and, eq, gte, isNotNull, lte, sql } from 'drizzle-orm';
+import { isUuid } from '~/lib/channel/mid-activity/claim';
 import { isParentRole } from '~/lib/channel/role-scope';
 import { endedSubscriptionIds } from './merge';
 
@@ -20,10 +21,11 @@ const SESSION_BIND_AFTER_MS = 60_000;
  *
  * A payment binds to the session's own time, because parent A can start a checkout, B
  * open and abandon one an hour later, and A then pay: the newest row names the wrong
- * adult. A cancel or refund follows the subscription it is about, because a rebuy reuses
- * the Stripe customer. Anything short of exactly one parent is `payer_unresolved`: this
- * never falls back to the primary parent, which could tell one adult about another's
- * payment.
+ * adult. Hale's own checkout always writes that row, so a session with none in its window
+ * is one Hale did not create, and nobody is bound to it. A cancel or refund follows the
+ * subscription it is about, because a rebuy reuses the Stripe customer. Anything short of
+ * exactly one parent is `payer_unresolved`: this never falls back to the primary parent,
+ * which could tell one adult about another's payment.
  */
 export async function resolveNoticePayer(
   database: PayerDb,
@@ -86,16 +88,14 @@ async function paymentPayer(
   notice: Pick<BillingNotice, 'familyId' | 'facts'>,
 ): Promise<string | null> {
   const created = notice.facts.sessionCreatedAt;
-  if (created) {
-    const at = new Date(created).getTime();
-    const bound = await checkoutActors(database, notice.familyId, {
-      from: new Date(at - SESSION_BIND_BEFORE_MS),
-      to: new Date(at + SESSION_BIND_AFTER_MS),
-    });
-    if (bound.length === 1) return bound[0] as string;
-    if (bound.length > 1) return null;
-  }
-  return singleCheckoutActor(database, notice.familyId);
+  if (!created) return null;
+  const at = new Date(created).getTime();
+  const bound = await checkoutActors(database, notice.familyId, {
+    from: new Date(at - SESSION_BIND_BEFORE_MS),
+    to: new Date(at + SESSION_BIND_AFTER_MS),
+  });
+  const actor = bound.length === 1 ? bound[0] : undefined;
+  return actor && isUuid(actor) ? actor : null;
 }
 
 async function planChangePayer(

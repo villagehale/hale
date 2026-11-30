@@ -99,7 +99,7 @@ async function seedThread(userId: string, family: string, chat = CHAT) {
   });
 }
 
-async function seedCheckout(userId: string, family: string) {
+async function seedCheckout(userId: string, family: string, sessionAt = SESSION_AT) {
   await db.database.insert(schema.auditLog).values({
     familyId: family,
     actor: userId,
@@ -107,7 +107,7 @@ async function seedCheckout(userId: string, family: string) {
     targetTable: 'families',
     targetId: family,
     after: { tier: 'plus', period: 'annual' },
-    occurredAt: new Date(SESSION_AT.getTime() + 1000),
+    occurredAt: new Date(sessionAt.getTime() + 1000),
   });
 }
 
@@ -1460,6 +1460,60 @@ describe('who receives it', () => {
     });
   });
 
+  describe('two adults, and a payment bound to neither', () => {
+    let other: string;
+    const unbind = async () => {
+      const [user] = await db.database
+        .insert(schema.users)
+        .values({ email: `${familyId}-other@example.test`, name: 'Second Parent' })
+        .returning({ id: schema.users.id });
+      other = user?.id as string;
+      await db.database
+        .insert(schema.familyMembers)
+        .values({ familyId, userId: other, role: 'co_parent' });
+      await db.database
+        .update(schema.users)
+        .set({ timezone: 'America/Toronto' })
+        .where(eq(schema.users.id, other));
+      await seedPhone(other, familyId);
+      await seedThread(other, familyId);
+      // The first adult once opened a checkout. This payment is the other adult's.
+      await db.database
+        .update(schema.auditLog)
+        .set({ occurredAt: later(SESSION_AT, -24 * 60) })
+        .where(
+          and(
+            eq(schema.auditLog.familyId, familyId),
+            eq(schema.auditLog.actionTaken, 'billing_checkout_started'),
+          ),
+        );
+    };
+
+    it('payer_unresolved: no model call, no text to either, paged once', async () => {
+      await unbind();
+      const notice = await insertNotice({});
+      await tick();
+      expect(await noticeRow(notice.id)).toMatchObject({
+        status: 'dropped',
+        dropReason: 'payer_unresolved',
+        parentUserId: null,
+      });
+      expect(composed).toEqual([]);
+      expect(linqCalls).toEqual([]);
+      expect(pages.map((page) => page.facts)).toEqual([
+        { lane: 'payment', reason: 'payer_unresolved' },
+      ]);
+    });
+
+    it('the same household with the payment bound to the second adult texts only them (positive control)', async () => {
+      await unbind();
+      await seedCheckout(other, familyId);
+      await insertNotice({});
+      await tick();
+      expect(linqCalls.map((call) => call.userId)).toEqual([other]);
+    });
+  });
+
   it('a payer who left the family: recipient_gone, nothing sent', async () => {
     const notice = await insertNotice({ parentUserId });
     await db.database
@@ -1756,6 +1810,7 @@ describe('when it may go', () => {
       nextTryAt: clock.now,
       facts: paymentFacts({ sessionCreatedAt: later(clock.now, -2).toISOString() }),
     });
+    await seedCheckout(parentUserId, familyId, later(clock.now, -2));
     subscription = { ...ACTIVE, createdAt: later(clock.now, -2) };
     await tick();
     expect(linqCalls).toHaveLength(1);
