@@ -6,6 +6,7 @@ import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { AttributionCapture } from '~/components/attribution-capture';
 import { ConsentBanner } from '~/components/consent-banner';
+import { EarlyTapScript } from '~/components/promo/early-tap-script';
 import { localeHref } from '~/i18n/navigation';
 import { type Locale, routing } from '~/i18n/routing';
 import { getTranslator } from '~/i18n/server';
@@ -141,6 +142,7 @@ export default async function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: MESSAGES_NO_FLASH_SCRIPT }} />
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: consent must be known before paint so a returning visitor never sees the banner flash. */}
         <script dangerouslySetInnerHTML={{ __html: CONSENT_NO_FLASH_SCRIPT }} />
+        <EarlyTapScript />
       </head>
       <body>
         <a href="#main" className="skip-link">

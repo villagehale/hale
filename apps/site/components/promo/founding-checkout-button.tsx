@@ -10,7 +10,11 @@ import type { ReactNode } from 'react';
 import { ATTRIBUTION_STORAGE_KEY } from '~/lib/analytics/attribution';
 import { useAnalytics, useConsentedIds } from '~/lib/analytics/posthog-provider';
 import { readFirstTouchSourceCode } from '~/lib/analytics/source-code';
-import { openCheckoutOnTap, openDirectCheckout } from '~/lib/billing/checkout-client';
+import {
+  TAP_READY_ATTRIBUTE,
+  openCheckoutOnTap,
+  openDirectCheckout,
+} from '~/lib/billing/checkout-client';
 import type { PromoPhase, PromoTier } from '~/lib/promo/holiday';
 import { readConsent } from '~/lib/site/consent';
 
@@ -63,6 +67,11 @@ function previewCountry(search: string): string {
   return country ? new URLSearchParams({ country }).toString() : '';
 }
 
+/** React calls this in the commit that attaches the click handler. */
+function markTapReady(link: HTMLAnchorElement | null): void {
+  link?.setAttribute(TAP_READY_ATTRIBUTE, '');
+}
+
 export interface FoundingCheckoutLinkProps {
   placement: string;
   phase: PromoPhase;
@@ -95,6 +104,7 @@ export function FoundingCheckoutButton({
   const href = pricingCheckoutTarget(plan, query);
   return (
     <a
+      ref={needsTap ? markTapReady : undefined}
       href={href}
       rel="nofollow"
       className={className}

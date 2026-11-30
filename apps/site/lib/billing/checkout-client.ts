@@ -11,6 +11,9 @@ export const CHECKOUT_IDS_HEADER = 'x-hale-checkout-ids';
 /** The body field that names one tap. Every request that tap sends carries the same value. */
 export const CHECKOUT_TAP_FIELD = 'tap';
 
+/** On a sale button whose own click handler is attached. Until then early-tap.ts answers. */
+export const TAP_READY_ATTRIBUTE = 'data-tap-ready';
+
 function stripeCheckoutUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   try {
@@ -78,7 +81,7 @@ export async function openDirectCheckout(input: {
 }
 
 /** A second tap this soon is a double tap. A later one is a visitor whose page is stuck. */
-const REPEAT_TAP_MS = 2_000;
+export const REPEAT_TAP_MS = 2_000;
 
 interface OpenTap {
   plan: string;
