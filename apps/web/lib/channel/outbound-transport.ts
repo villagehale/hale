@@ -382,12 +382,18 @@ export const PREVIEW_CAPTURE_LINE = '+14375550100';
  * Anywhere else it is exactly the production line (null when Linq is unconfigured).
  */
 export function outboundLineFrom(): string | null {
-  // Preview only: the placeholder never leaves a preview deploy, even if the flag
-  // were set in production (the send itself then throws PreviewCaptureRefused).
-  if (previewCaptureRequested() && process.env.VERCEL_ENV === 'preview') {
-    return PREVIEW_CAPTURE_LINE;
-  }
-  return linqApiKey() !== null ? linqFromE164() : null;
+  return previewCaptureLine() ?? (linqApiKey() !== null ? linqFromE164() : null);
+}
+
+/**
+ * The stand-in line of a Preview proof run, whose capture door refuses a real one. Null
+ * anywhere else: the placeholder never leaves a preview deploy, even if the flag were set
+ * in production (the send itself then throws PreviewCaptureRefused).
+ */
+export function previewCaptureLine(): string | null {
+  return previewCaptureRequested() && process.env.VERCEL_ENV === 'preview'
+    ? PREVIEW_CAPTURE_LINE
+    : null;
 }
 
 /**
