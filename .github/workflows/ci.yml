@@ -12,17 +12,24 @@ name: CI
 #   because the diff was site-only. Branch protection should require this name.
 #   It already fails closed when evals were supposed to run and did not pass.
 #
+# Site-only lane (`site_only`): pull requests whose files are ALL under apps/site/.
+#   Narrower than "evals skipped" below: a lockfile change or a push never takes it.
+#   The web shards, the other packages and the eval replay are skipped. `verify`
+#   checks the site and the package it depends on, and `site-tests` runs the tests
+#   elsewhere that read the site's files. The required check accepts those skips
+#   only when `site_only` is true and `site-tests` passed.
+#
 # Not a required check: "Worker evals (cached-only)"
 #   Skipped when the diff is site-only. Requiring this job name leaves those
 #   PRs stuck, because a skipped required check does not count as success.
 #
 # "Every eval suite (cached-only)", required through the aggregator above
 #   Replays every apps/worker/evals/run-*.mjs from the committed cache on every
-#   PR and on main (VIL-650): a shared gate or skill can break a suite no path
-#   filter would pick. Same script as eval-sweep.yml. Zero API calls and no
-#   secrets: a cache miss fails the suite instead of spending.
+#   PR outside the site-only lane, and on main (VIL-650): a shared gate or skill
+#   can break a suite no path filter would pick. Same script as eval-sweep.yml. Zero
+#   API calls and no secrets: a cache miss fails the suite instead of spending.
 #
-# Site-only (evals skipped): every file is under apps/site/, or the only other
+# Worker evals skipped: every file is under apps/site/, or the only other
 # file is pnpm-lock.yaml and that hunk is confined to the apps/site importer
 # plus package entries no other importer selects. @hale/types is shared, so
 # packages/types still runs evals. apps/web, apps/worker, packages/agent,
@@ -55,6 +62,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       worker_evals: ${{ steps.decide.outputs.worker_evals }}
+      site_only: ${{ steps.decide.outputs.site_only }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -75,6 +83,7 @@ jobs:
 
   verify:
     name: Workspace lint, typecheck, test, build
+    needs: changes
     runs-on: ubuntu-latest
     # The workspace test suite runs in the `test` job's shards; this job keeps
     # lint, typecheck, the repo-script tests, the lockfile checks and the build.
@@ -102,44 +111,100 @@ jobs:
       - name: Lint
         run: pnpm lint
 
-      - name: Typecheck
-        run: pnpm typecheck
-
       - name: Repo scripts test (ci-heal classifier)
         run: pnpm test:scripts
 
+      - name: Site typecheck and test
+        if: ${{ needs.changes.outputs.site_only == 'true' }}
+        run: pnpm exec turbo run typecheck test --filter=@hale/site...
+
+      - name: Site build
+        if: ${{ needs.changes.outputs.site_only == 'true' }}
+        run: pnpm exec turbo run build --filter=@hale/site...
+        env:
+          NODE_ENV: production
+
+      - name: Typecheck
+        if: ${{ needs.changes.outputs.site_only != 'true' }}
+        run: pnpm typecheck
+
       - name: Prompt lockfile check
+        if: ${{ needs.changes.outputs.site_only != 'true' }}
         run: pnpm --filter @hale/worker prompts:check
 
       - name: Skill lockfile check
+        if: ${{ needs.changes.outputs.site_only != 'true' }}
         run: pnpm --filter @hale/agent skills:check
 
       - name: Build
+        if: ${{ needs.changes.outputs.site_only != 'true' }}
         run: pnpm build
         env:
           NODE_ENV: production
           DATABASE_URL: postgresql://stub:stub@localhost:5432/stub
           DATABASE_DIRECT_URL: postgresql://stub:stub@localhost:5432/stub
 
+  site-tests:
+    name: Tests that read the site
+    needs: changes
+    if: ${{ needs.changes.outputs.site_only == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          check-latest: true
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspace packages
+        run: pnpm exec turbo run build --filter='./packages/*'
+
+      - name: Test
+        run: node scripts/ci/site-lane-tests.mjs
+
   test:
     name: Workspace tests (${{ matrix.name }})
+    needs: changes
+    if: ${{ needs.changes.outputs.site_only != 'true' }}
     runs-on: ubuntu-latest
     # The suite used to run serially inside `verify` (12.9 minutes of a
-    # 16-minute job on 2026-11-04). Web runs in four vitest shards beside one
+    # 16-minute job on 2026-11-04). Web runs in eight vitest shards beside one
     # job for every other package; the `required` gate needs all of them.
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: web 1/4
-            web_shard: 1/4
-          - name: web 2/4
-            web_shard: 2/4
-          - name: web 3/4
-            web_shard: 3/4
-          - name: web 4/4
-            web_shard: 4/4
+          - name: web 1/8
+            web_shard: 1/8
+          - name: web 2/8
+            web_shard: 2/8
+          - name: web 3/8
+            web_shard: 3/8
+          - name: web 4/8
+            web_shard: 4/8
+          - name: web 5/8
+            web_shard: 5/8
+          - name: web 6/8
+            web_shard: 6/8
+          - name: web 7/8
+            web_shard: 7/8
+          - name: web 8/8
+            web_shard: 8/8
           - name: other packages
             web_shard: ''
 
@@ -621,6 +686,8 @@ jobs:
 
   all-evals:
     name: Every eval suite (cached-only)
+    needs: changes
+    if: ${{ needs.changes.outputs.site_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -652,10 +719,11 @@ jobs:
   # Aggregator that preserves the historical check name. Always reports, including
   # when worker evals were skipped, so branch protection is not left waiting on a
   # skipped job. Fails when workspace checks fail or when evals were required and
-  # did not pass, or when any suite failed its every-eval cached-only replay.
+  # did not pass, or when any suite failed its every-eval cached-only replay. The
+  # test shards and the replay may be skipped only on the site-only lane.
   required:
     name: Lint, typecheck, test, build
-    needs: [changes, verify, test, worker-evals, all-evals]
+    needs: [changes, verify, test, site-tests, worker-evals, all-evals]
     if: ${{ always() && !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -677,4 +745,6 @@ jobs:
           EVALS_RESULT: ${{ needs.worker-evals.result }}
           WORKER_EVALS: ${{ needs.changes.outputs.worker_evals }}
           EVERY_EVAL_RESULT: ${{ needs.all-evals.result }}
+          SITE_ONLY: ${{ needs.changes.outputs.site_only }}
+          SITE_TESTS_RESULT: ${{ needs.site-tests.result }}
         run: node scripts/ci/required-check.mjs

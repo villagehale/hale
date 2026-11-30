@@ -36,7 +36,7 @@ import { SHARE_SEARCH_HEADER } from '~/lib/site/share-search-header';
  * Prices are the Canadian amounts from the pricing config. Request geo,
  * cookies, and `promo_cc` do not apply: Facebook's crawler is in the US, and
  * the audience is the GTA. The page still prices from geo. The gate is
- * `isBlackFridayWindowOpen` (through BLACK_FRIDAY_WINDOW_END, Dec 1 03:00 ET).
+ * `isBlackFridayWindowOpen` (through BLACK_FRIDAY_WINDOW_END).
  * A preview `bf` / `bf_now` can move that clock. The image route recomputes
  * the gate from the clock, so a saved `cc=USD` or `bf24=1` URL cannot keep
  * the US amount or the one-day amount after the gate.

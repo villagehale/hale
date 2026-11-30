@@ -10,7 +10,6 @@ const ready = {
   baseRefName: 'main',
   mergeable: 'MERGEABLE',
   mergeStateStatus: 'CLEAN',
-  behindBy: 0,
   stacked: false,
   stackNumber: null,
   mainCi: {
@@ -22,29 +21,29 @@ const ready = {
 };
 
 describe('mergeReadyReasons', () => {
-  it('passes a PR that is current with main, unstacked, and on a green main', () => {
+  it('passes an unstacked PR without conflicts on a green main', () => {
     expect(mergeReadyReasons(ready)).toEqual([]);
   });
 
-  it('refuses a PR that is behind main', () => {
-    expect(mergeReadyReasons({ ...ready, behindBy: 2 })).toEqual([
-      'PR is behind main by 2 commits',
-    ]);
-    expect(mergeReadyReasons({ ...ready, behindBy: 1 })).toEqual(['PR is behind main by 1 commit']);
-    expect(mergeReadyReasons({ ...ready, mergeStateStatus: 'BEHIND' })).toEqual([
-      'PR is behind main',
-    ]);
+  it('passes a PR that is behind main', () => {
+    expect(mergeReadyReasons({ ...ready, mergeStateStatus: 'BEHIND' })).toEqual([]);
+    expect(mergeReadyReasons({ ...ready, mergeStateStatus: 'BEHIND', behindBy: 40 })).toEqual([]);
   });
 
-  it('does not treat behind-the-base as behind main when the base is not main', () => {
+  it('still refuses a behind PR that conflicts, is stacked, or waits on a red main', () => {
+    const behind = { ...ready, mergeStateStatus: 'BEHIND' };
+    expect(mergeReadyReasons({ ...behind, mergeable: 'CONFLICTING' })).toEqual([
+      'PR conflicts with main',
+    ]);
+    expect(mergeReadyReasons({ ...behind, stacked: true, stackNumber: 4 })).toEqual([
+      'PR is part of native stack #4',
+    ]);
     expect(
       mergeReadyReasons({
-        ...ready,
-        baseRefName: 'feature',
-        mergeStateStatus: 'BEHIND',
-        behindBy: 0,
+        ...behind,
+        mainCi: { status: 'completed', conclusion: 'failure', url: '', headSha: '' },
       }),
-    ).toEqual([]);
+    ).toEqual(["main's latest CI is red (failure)"]);
   });
 
   it('refuses a PR that conflicts with main', () => {
@@ -121,7 +120,6 @@ describe('mergeReadyReasons', () => {
     expect(
       mergeReadyReasons({
         ...ready,
-        behindBy: 3,
         mergeable: 'CONFLICTING',
         stacked: true,
         stackNumber: 8,
@@ -129,7 +127,6 @@ describe('mergeReadyReasons', () => {
       }),
     ).toEqual([
       'PR is part of native stack #8',
-      'PR is behind main by 3 commits',
       'PR conflicts with main',
       "main's latest CI is red (failure)",
     ]);

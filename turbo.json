@@ -1,13 +1,24 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "tui",
-  "globalDependencies": [".env", ".env.local", "tsconfig*.json", "biome.json"],
+  "globalDependencies": [
+    ".env",
+    ".env.local",
+    "tsconfig*.json",
+    "biome.json",
+    "package.json",
+    ".npmrc",
+    "pnpm-workspace.yaml",
+    "patches/**",
+    "scripts/posthog-sourcemaps.mjs"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**", "build/**"],
       "env": [
         "NODE_ENV",
+        "VERCEL_ENV",
         "DATABASE_URL",
         "DATABASE_DIRECT_URL",
         "ANTHROPIC_API_KEY",

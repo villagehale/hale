@@ -1,5 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { REQUIRED_CI_JOB } from './classify.mjs';
 import {
   isSiteTreePath,
@@ -7,6 +11,7 @@ import {
   packageKeyReferenced,
   parseLockfile,
   pathsFromNameStatus,
+  siteOnlyLane,
   splitPackageKey,
   workerEvalsRequired,
 } from './worker-eval-paths.mjs';
@@ -71,6 +76,50 @@ describe('pathsFromNameStatus', () => {
       'apps/worker/old.ts',
       'apps/site/new.ts',
     ]);
+  });
+});
+
+describe('siteOnlyLane', () => {
+  const site = ['apps/site/app/page.tsx', 'apps/site/package.json'];
+
+  it('is open to a pull request whose files are all under apps/site', () => {
+    expect(siteOnlyLane('pull_request', site)).toBe(true);
+  });
+
+  it('is closed as soon as one file is anywhere else', () => {
+    for (const file of [
+      'apps/web/app/page.tsx',
+      'packages/types/src/index.ts',
+      'scripts/ci/worker-eval-paths.mjs',
+      '.github/workflows/ci.yml',
+      'apps/sitemap.ts',
+      'README.md',
+    ]) {
+      expect(siteOnlyLane('pull_request', [...site, file])).toBe(false);
+    }
+  });
+
+  it('is closed to a lockfile change, even one that skips the worker evals', () => {
+    const files = ['apps/site/package.json', 'pnpm-lock.yaml'];
+    expect(workerEvalsRequired(files, LOCKFILE_BEFORE, withSiteUqr('0.1.4'))).toBe(false);
+    expect(siteOnlyLane('pull_request', files)).toBe(false);
+    expect(siteOnlyLane('pull_request', ['pnpm-lock.yaml'])).toBe(false);
+  });
+
+  it('is closed to a file renamed into the site from elsewhere', () => {
+    const files = pathsFromNameStatus(['R100\tapps/web/lib/a.ts\tapps/site/lib/a.ts']);
+    expect(siteOnlyLane('pull_request', files)).toBe(false);
+  });
+
+  it('is never open to a push, a dispatched run or an unknown event', () => {
+    for (const event of ['push', 'workflow_dispatch', 'schedule', 'pull_request_target', '']) {
+      expect(siteOnlyLane(event, site)).toBe(false);
+    }
+  });
+
+  it('is closed when the filter could not read the diff', () => {
+    for (const files of [[], null, undefined])
+      expect(siteOnlyLane('pull_request', files)).toBe(false);
   });
 });
 
@@ -304,5 +353,82 @@ describe('ci.yml wiring', () => {
     const stepStart = evals.lastIndexOf('- name:', at);
     expect(evals.slice(stepStart, at)).toContain('Holding-line judge (cached-only)');
     expect(evals.slice(stepStart, at)).not.toContain('continue-on-error');
+  });
+});
+
+describe('the outputs the workflow reads', () => {
+  const script = fileURLToPath(new URL('./worker-eval-paths.mjs', import.meta.url));
+  let repo;
+  let base;
+  const git = (...args) =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.test', ...args], {
+      cwd: repo,
+      encoding: 'utf8',
+    }).trim();
+  const commit = (files) => {
+    git('checkout', '-q', '--detach', base);
+    for (const [file, text] of Object.entries(files)) {
+      mkdirSync(path.join(repo, path.dirname(file)), { recursive: true });
+      writeFileSync(path.join(repo, file), text);
+    }
+    git('add', '.');
+    git('commit', '-q', '-m', 'change');
+  };
+  const outputs = (event, baseSha = base) => {
+    const out = path.join(repo, '.git', 'github-output');
+    writeFileSync(out, '');
+    const run = spawnSync(process.execPath, [script], {
+      cwd: repo,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        GITHUB_EVENT_NAME: event,
+        BASE_SHA: baseSha,
+        BASE_REF: '',
+        GITHUB_OUTPUT: out,
+        GITHUB_STEP_SUMMARY: '',
+      },
+    });
+    expect(run.status).toBe(0);
+    return readFileSync(out, 'utf8').trim().split('\n');
+  };
+
+  beforeAll(() => {
+    repo = mkdtempSync(path.join(tmpdir(), 'worker-eval-paths-'));
+    git('init', '-q');
+    writeFileSync(path.join(repo, 'pnpm-lock.yaml'), LOCKFILE_BEFORE);
+    writeFileSync(path.join(repo, 'README.md'), 'x');
+    git('add', '.');
+    git('commit', '-q', '-m', 'base');
+    base = git('rev-parse', 'HEAD');
+  });
+  afterAll(() => {
+    rmSync(repo, { recursive: true, force: true });
+  });
+
+  it('opens the lane for a site-only pull request', () => {
+    commit({ 'apps/site/app/page.tsx': 'a' });
+    expect(outputs('pull_request')).toEqual(['worker_evals=false', 'site_only=true']);
+  });
+
+  it('keeps it closed for the same diff on main or when dispatched', () => {
+    commit({ 'apps/site/app/page.tsx': 'b' });
+    expect(outputs('push')).toEqual(['worker_evals=false', 'site_only=false']);
+    expect(outputs('workflow_dispatch')).toEqual(['worker_evals=true', 'site_only=false']);
+  });
+
+  it('keeps it closed for a site dependency bump, which still skips the worker evals', () => {
+    commit({ 'apps/site/package.json': '{}', 'pnpm-lock.yaml': withSiteUqr('0.1.4') });
+    expect(outputs('pull_request')).toEqual(['worker_evals=false', 'site_only=false']);
+  });
+
+  it('keeps it closed for a mixed diff and for a diff it cannot read', () => {
+    commit({ 'apps/site/app/page.tsx': 'c', 'apps/web/app/page.tsx': 'c' });
+    expect(outputs('pull_request')).toEqual(['worker_evals=true', 'site_only=false']);
+    commit({ 'apps/site/app/page.tsx': 'd' });
+    expect(outputs('pull_request', '0'.repeat(40))).toEqual([
+      'worker_evals=true',
+      'site_only=false',
+    ]);
   });
 });
