@@ -1,3 +1,5 @@
+import { withoutMark } from '@hale/agent';
+import { isEnabled } from '@hale/flags';
 import { z } from 'zod';
 import {
   SITE_CHOICE_JSON_SCHEMA,
@@ -116,8 +118,13 @@ export const BROWSER_USE_SIGNUP_OUTPUT_SCHEMA: Record<string, unknown> = {
   },
 };
 
+/** A run is handed marked labels, so its answer is undone before anything reads it (VIL-560). */
+export function readRun(raw: unknown): unknown {
+  return withoutMark(isEnabled('untrusted-field-marking'), raw);
+}
+
 export function parseSignupOutput(raw: unknown): BrowserUseSignupOutput | null {
-  const parsed = signupOutput.safeParse(raw);
+  const parsed = signupOutput.safeParse(readRun(raw));
   return parsed.success ? parsed.data : null;
 }
 
@@ -211,7 +218,7 @@ export const BROWSER_USE_PLAN_OUTPUT_SCHEMA: Record<string, unknown> = {
 };
 
 export function parsePlanOutput(raw: unknown): BrowserUsePlanOutput | null {
-  const parsed = planOutput.safeParse(raw);
+  const parsed = planOutput.safeParse(readRun(raw));
   return parsed.success ? parsed.data : null;
 }
 
@@ -279,7 +286,7 @@ export const BROWSER_USE_REVIEW_OUTPUT_SCHEMA: Record<string, unknown> = {
 };
 
 export function parseReviewOutput(raw: unknown): BrowserUseReviewOutput | null {
-  const parsed = reviewOutput.safeParse(raw);
+  const parsed = reviewOutput.safeParse(readRun(raw));
   return parsed.success ? parsed.data : null;
 }
 
@@ -335,7 +342,7 @@ export const BROWSER_USE_PAYMENT_OUTPUT_SCHEMA: Record<string, unknown> = {
 };
 
 export function parsePaymentOutput(raw: unknown): BrowserUsePaymentOutput | null {
-  const parsed = paymentOutput.safeParse(raw);
+  const parsed = paymentOutput.safeParse(readRun(raw));
   return parsed.success ? parsed.data : null;
 }
 
@@ -369,7 +376,7 @@ export const BROWSER_USE_CONFIRMATION_OUTPUT_SCHEMA: Record<string, unknown> = {
 };
 
 export function parseConfirmationOutput(raw: unknown): BrowserUseConfirmationOutput | null {
-  const parsed = confirmationOutput.safeParse(raw);
+  const parsed = confirmationOutput.safeParse(readRun(raw));
   return parsed.success ? parsed.data : null;
 }
 

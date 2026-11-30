@@ -287,6 +287,18 @@ describe('read_email with the untrusted mark (VIL-560)', () => {
     ).toEqual({ text: '', dropped });
   });
 
+  it('undoing the escape in the email only adds cuts: what the raw text carries is still cut', () => {
+    const emails = ['Enter code AB&#60;12 at the door.'];
+    const reply = 'The trip is Friday. Enter AB 60 12 at the door.';
+    const cut = 'The trip is Friday.';
+    for (const readThroughMark of [false, true]) {
+      expect(dropEmailOnlyTokens(reply, { emails, trusted: [], readThroughMark }).text).toBe(cut);
+    }
+    expect(
+      dropEmailOnlyTokens(reply, { emails: ['See you.'], trusted: [], readThroughMark: true }).text,
+    ).toBe(reply);
+  });
+
   it.each([
     ['off', '', (cut: string) => cut],
     ['on', 'true', (cut: string) => markUntrusted('email', 'body', cut)],

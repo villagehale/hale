@@ -4,6 +4,7 @@ import {
   defineTool,
   presentUntrustedJson,
   untrustedSourceFor,
+  withoutMark,
 } from '@hale/agent';
 import { type Database, householdFamilyEvent, schema } from '@hale/db';
 import { isEnabled } from '@hale/flags';
@@ -46,6 +47,9 @@ import { CONFIDENCE_FLOOR } from '~/lib/memory/facts';
  */
 
 export { CONFIDENCE_FLOOR } from '~/lib/memory/facts';
+
+const READ_RECENT_MEMORY = 'read_recent_memory';
+const READ_RECENT_CONVERSATIONS = 'read_recent_conversations';
 
 /** How many days of recent activity the inferencer reads. */
 const WINDOW_DAYS = 7;
@@ -214,7 +218,7 @@ async function snapshotShowsEvent(
 
 export function buildInferenceTools(database: Database, now: Date = new Date()): RegisteredTool[] {
   const readRecentMemory = defineTool({
-    name: 'read_recent_memory',
+    name: READ_RECENT_MEMORY,
     description:
       "Read THIS family's children, recent activity (events + episodes in the last week) and its currently-valid memory facts — the snapshot to diff against when inferring new facts. Each fact includes kind, disposition, source, and expiry so a declined or passing fact is not saved again as identity. A child with stage teenager has no name and is never the subject of a save.",
     inputSchema: z.object({}),
@@ -660,7 +664,7 @@ function redactTimelineForDistill(
  */
 export function buildDistillTools(database: Database, now: Date = new Date()): RegisteredTool[] {
   const readRecentConversations = defineTool({
-    name: 'read_recent_conversations',
+    name: READ_RECENT_CONVERSATIONS,
     description:
       "Read THIS family's recent Ask Hale conversation turns (the last two weeks). A 13+ child's turns are already reduced to category/summary — raw teen content is never shown (rule #1). Use these to distill durable, per-child facts.",
     inputSchema: z.object({}),
@@ -770,6 +774,37 @@ export function buildDistillTools(database: Database, now: Date = new Date()): R
   });
 
   return [readRecentConversations, saveChildFact];
+}
+
+/**
+ * VIL-560 · the nightly run reads marked events in the same loop as it saves, so what any of
+ * its tools is sent has the mark undone first: before the 13+ name gate, the audit row and
+ * the write. An escape the parent typed, in a turn or a fact this run showed the model, is
+ * theirs and stays as they typed it. Flag off, the same tools.
+ */
+export function savingPlainText(tools: RegisteredTool[]): RegisteredTool[] {
+  if (!isEnabled('untrusted-field-marking')) return tools;
+  const parentWords: string[] = [];
+  return tools.map((tool) => ({
+    ...tool,
+    readInput: (rawInput: unknown) => withoutMark(true, rawInput, parentWords),
+    handler: async (input, ctx) => {
+      const result = await tool.handler(input, ctx);
+      if (tool.name === READ_RECENT_CONVERSATIONS) {
+        const { turns } = result as { turns: DistillTurn[] };
+        parentWords.push(...turns.filter((t) => t.role === 'user').map((t) => t.content));
+      }
+      if (tool.name === READ_RECENT_MEMORY) {
+        const { currentFacts } = result as MemorySnapshot;
+        parentWords.push(
+          ...currentFacts
+            .filter((fact) => fact.source === 'parent_message')
+            .map((fact) => JSON.stringify([fact.factKey, fact.factValue])),
+        );
+      }
+      return result;
+    },
+  }));
 }
 
 export const _internal = { redactTimelineForDistill, redactEventsForTeens };

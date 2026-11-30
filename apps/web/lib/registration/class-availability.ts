@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
-import { type AgentClient, pickLane, presentUntrusted, withoutMarkEscape } from '@hale/agent';
+import { type AgentClient, pickLane, presentUntrusted, withoutMark } from '@hale/agent';
 import { isEnabled } from '@hale/flags';
 import { ZodError, z } from 'zod';
 import type { SpotState } from '~/lib/channel/spots/availability';
@@ -425,7 +425,7 @@ export async function extractClassAvailability(
     schema: extractionSchema,
     maxTokens: CLASS_AVAILABILITY_MAX_TOKENS,
   });
-  return withoutMarkEscape(isEnabled('untrusted-field-marking'), value);
+  return withoutMark(isEnabled('untrusted-field-marking'), value);
 }
 
 /** The one production reader. The fetch port is the DNS-pinned fetcher that never

@@ -9,7 +9,7 @@ import {
   agentRunCostUsd,
   pickModel,
   runAgent,
-  withoutMarkEscape,
+  withoutMark,
 } from '@hale/agent';
 import type { Database } from '@hale/db';
 import { schema } from '@hale/db';
@@ -1047,23 +1047,26 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               // The model read the email through the mark, so it can hand a code back as
               // `48&lt;29`, and the email may have written it with a look-alike of `<`. The
               // gate compares in one spelling; the parent gets the model's own characters
-              // with only the entity undone.
+              // with only the mark undone. An escape the parent typed is theirs and stays.
               const marked = emails.length > 0 && isEnabled('untrusted-field-marking');
-              const asWritten = withoutMarkEscape(marked, drafted);
+              const parentWords =
+                emails.length > 0
+                  ? [
+                      ...trustedAfterEmail(turn, transcript),
+                      ...((await ports.loadParentStatedFacts?.(
+                        turn.familyId,
+                        turn.parentUserId,
+                        now,
+                      )) ?? []),
+                    ]
+                  : [];
+              const asWritten = withoutMark(marked, drafted, parentWords);
               const { text: spoken, dropped } = dropEmailOnlyTokens(asWritten, {
                 emails,
                 readThroughMark: marked,
                 trusted:
                   emails.length > 0
-                    ? [
-                        ...trustedAfterEmail(turn, transcript),
-                        ...((await ports.loadParentStatedFacts?.(
-                          turn.familyId,
-                          turn.parentUserId,
-                          now,
-                        )) ?? []),
-                        JSON.stringify(healthLineFacts(healthPlace).facts),
-                      ]
+                    ? [...parentWords, JSON.stringify(healthLineFacts(healthPlace).facts)]
                     : [],
               });
               if (Object.values(dropped).some((count) => count > 0)) {

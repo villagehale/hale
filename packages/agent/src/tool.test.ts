@@ -350,3 +350,51 @@ describe('invokeTool — input validation', () => {
     expect(audits).toHaveLength(0);
   });
 });
+
+describe('invokeTool — readInput', () => {
+  const note = (handler: (input: { text: string }) => Promise<unknown>) =>
+    defineTool({
+      name: 'save_note',
+      description: 'Save a note.',
+      monetary: false,
+      touchesChildContent: true,
+      inputSchema: z.object({ text: z.string().min(1) }),
+      handler,
+    });
+
+  it('is read before validation, so the gates, the audit row and the handler see one input', async () => {
+    const seen: unknown[] = [];
+    const { deps, audits } = depsWith({
+      checkChildContentAccess: async (_family, _tool, input) => {
+        seen.push(input);
+        return { ok: true, reason: 'fine' };
+      },
+    });
+    const tool = {
+      ...note(async (input) => {
+        seen.push(input);
+      }),
+      childContentGate: async (input: { text: string }) => {
+        seen.push(input);
+        return { ok: true, reason: 'fine' };
+      },
+      readInput: (raw: unknown) => ({ text: (raw as { text: string }).text.replace('&lt;', '<') }),
+    };
+
+    await invokeTool(tool, { text: 'ages &lt;5' }, ctx, deps);
+
+    expect(seen).toEqual([{ text: 'ages <5' }, { text: 'ages <5' }, { text: 'ages <5' }]);
+    expect(audits.map((row) => row.after)).toEqual([{ text: 'ages <5' }]);
+  });
+
+  it('an input that is nothing once read is refused before any row or handler', async () => {
+    const handler = vi.fn(async () => undefined);
+    const { deps, audits } = depsWith();
+    const tool = { ...note(handler), readInput: () => ({ text: '' }) };
+
+    await expect(invokeTool(tool, { text: 'x' }, ctx, deps)).rejects.toThrow();
+
+    expect(handler).not.toHaveBeenCalled();
+    expect(audits).toEqual([]);
+  });
+});

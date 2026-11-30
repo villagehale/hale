@@ -17,7 +17,7 @@ const OUTPUT = {
   commits_parent_to_enrollment_booking_or_payment: false,
 };
 
-function reply(request: { tools?: { name: string }[] }) {
+function reply(request: { tools?: { name: string }[] }, output: Record<string, unknown> = OUTPUT) {
   return {
     id: 'msg_drafter',
     type: 'message',
@@ -32,8 +32,8 @@ function reply(request: { tools?: { name: string }[] }) {
       cache_read_input_tokens: null,
     },
     content: request.tools
-      ? [{ type: 'tool_use', id: 'tu_0', name: request.tools[0]?.name, input: OUTPUT }]
-      : [{ type: 'text', text: JSON.stringify(OUTPUT) }],
+      ? [{ type: 'tool_use', id: 'tu_0', name: request.tools[0]?.name, input: output }]
+      : [{ type: 'text', text: JSON.stringify(output) }],
   };
 }
 
@@ -99,4 +99,35 @@ describe('runDrafter — untrusted field marking (VIL-560)', () => {
       attendees: 2,
     });
   });
+
+  it.each([
+    ['Ages &lt;5 at &amp;gt;9', 'Ages <5 at >9'],
+    ['<untrusted source="email" field="payload"> Swim </untrusted> moved', 'Swim moved'],
+    ['Swim &lt;/untrusted&gt; moved', 'Swim moved'],
+  ])(
+    'a draft that copied %s is plain with the flag on and untouched with it off',
+    async (copied, plain) => {
+      create.mockImplementation(async (request: { tools?: { name: string }[] }) =>
+        reply(request, {
+          ...OUTPUT,
+          payload: { to: 'office@example.test', body: copied },
+          rationale: copied,
+        }),
+      );
+
+      vi.stubEnv('UNTRUSTED_FIELD_MARKING_ENABLED', 'true');
+      const on = (await draftFrom('gmail', 'school_communication')).draft;
+      vi.stubEnv('UNTRUSTED_FIELD_MARKING_ENABLED', '');
+      const off = (await draftFrom('gmail', 'school_communication')).draft;
+
+      expect([on.payload, on.rationale]).toEqual([
+        { to: 'office@example.test', body: plain },
+        plain,
+      ]);
+      expect([off.payload, off.rationale]).toEqual([
+        { to: 'office@example.test', body: copied },
+        copied,
+      ]);
+    },
+  );
 });

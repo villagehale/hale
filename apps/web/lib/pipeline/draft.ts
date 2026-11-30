@@ -1,5 +1,11 @@
 import type { AgentClient, AgentUsage, ModelId } from '@hale/agent';
-import { SPARSE_CACHE_TTL, pickLane, presentUntrustedJson, untrustedSourceFor } from '@hale/agent';
+import {
+  SPARSE_CACHE_TTL,
+  pickLane,
+  presentUntrustedJson,
+  untrustedSourceFor,
+  withoutMark,
+} from '@hale/agent';
 import { isEnabled } from '@hale/flags';
 import type { ActionType, DraftedAction } from '@hale/types';
 import { z } from 'zod';
@@ -67,7 +73,7 @@ export async function draftAction(input: DraftInput, client: AgentClient): Promi
   });
 
   const lane = pickLane(skill.meta.task);
-  const { value, usage } = await forceToolJson({
+  const { value: answer, usage } = await forceToolJson({
     client,
     lane,
     system: skill.instructions,
@@ -79,6 +85,7 @@ export async function draftAction(input: DraftInput, client: AgentClient): Promi
     schema: draftOutputSchema,
     maxTokens: MAX_TOKENS,
   });
+  const value = withoutMark(isEnabled('untrusted-field-marking'), answer);
 
   return {
     draft: {

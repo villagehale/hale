@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { type AgentClient, pickLane, presentUntrusted } from '@hale/agent';
+import { type AgentClient, pickLane, presentUntrusted, withoutMark } from '@hale/agent';
 import type { FamilyEventNotes } from '@hale/db';
 import { isEnabled } from '@hale/flags';
 import { z } from 'zod';
@@ -138,7 +138,10 @@ export function createEventNotesReader(client: () => AgentClient): EventNotesRea
         schema: eventNotesSchema,
         maxTokens: MAX_TOKENS,
       });
-      return toEventNotes(value, notesSourceHash(title, description));
+      return toEventNotes(
+        withoutMark(isEnabled('untrusted-field-marking'), value),
+        notesSourceHash(title, description),
+      );
     } catch (err) {
       console.info({ reason: 'model_failed', detail: className(err) }, 'event notes read');
       return EVENT_NOTES_FAILED;

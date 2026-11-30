@@ -174,6 +174,21 @@ describe('assisted plan engine (ActiveNet)', () => {
     expect(task).not.toContain('grace@example.test');
   });
 
+  it.each([
+    ['true', READY.page_url],
+    ['', null],
+  ])('with the marking flag %j, a page the agent copied in its mark is %s', async (flag, page) => {
+    vi.stubEnv('UNTRUSTED_FIELD_MARKING_ENABLED', flag);
+    try {
+      const marked = `<untrusted source="web" field="label"> ${READY.page_url} </untrusted>`;
+      const { deps } = setup({ ...READY, page_url: marked });
+      const result = await runBrowserUseAssistedSignup(plan().input, deps);
+      expect(result.checkoutUrl).toBe(page);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('stops the browser and hands nothing over when the agent went past the submit step', async () => {
     const { deps, log } = setup({ ...READY, submitted: true });
     const result = await runBrowserUseAssistedSignup(plan().input, deps);
