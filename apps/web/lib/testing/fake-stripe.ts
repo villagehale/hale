@@ -52,6 +52,8 @@ interface StoredCharge {
   amount_captured: number;
   amount_refunded: number;
   metadata: Record<string, string>;
+  paid: boolean;
+  created: number;
 }
 
 export type FakeRefundStatus = 'pending' | 'requires_action' | 'succeeded' | 'failed' | 'canceled';
@@ -63,6 +65,7 @@ interface StoredRefund {
   amount: number;
   status: FakeRefundStatus;
   pending_reason: string | null;
+  metadata?: Record<string, string>;
 }
 
 interface StoredSubscription {
@@ -221,6 +224,8 @@ export function createFakeStripe() {
       amount_captured: amount,
       amount_refunded: refunded ? amount : 0,
       metadata: {},
+      paid: true,
+      created: input.created ?? input.periodStart,
     });
     if (refunded) addRefund(input.chargeId, amount, 'succeeded', null);
     invoicePayments.push({
@@ -320,7 +325,41 @@ export function createFakeStripe() {
       if (onDelete) await onDelete(id);
       return Response.json(subscription);
     }
+    if (method === 'POST' && path === '/v1/refunds') {
+      const params = new URLSearchParams(call.body ?? '');
+      const chargeId = params.get('charge') ?? '';
+      const charge = charges.get(chargeId);
+      if (!charge) return missing(chargeId);
+      if (params.has('amount')) throw new Error('fake stripe: a full refund sends no amount');
+      if (charge.refunded) return stripeError(400, 'charge_already_refunded');
+      const made = addRefund(chargeId, charge.amount - charge.amount_refunded, 'succeeded', null);
+      made.metadata = Object.fromEntries(
+        [...params].flatMap(([key, value]) => {
+          const name = key.match(/^metadata\[(.+)\]$/)?.[1];
+          return name ? [[name, value]] : [];
+        }),
+      );
+      charge.refunded = true;
+      charge.amount_refunded = charge.amount;
+      return Response.json(made);
+    }
     if (method !== 'GET') throw new Error(`fake stripe: unexpected ${method} ${path}`);
+
+    if (path === '/v1/charges') {
+      const customer = query.get('customer');
+      if (!customer) throw new Error('fake stripe: charge list without a customer');
+      const rows = [...charges.values()]
+        .filter((row) => row.customer === customer)
+        .sort((a, b) => b.created - a.created);
+      const limit = Number(query.get('limit') ?? '10');
+      return list(path, rows.slice(0, limit), rows.length > limit);
+    }
+
+    const refundId = path.match(/^\/v1\/refunds\/([^/]+)$/)?.[1];
+    if (refundId) {
+      const found = refunds.find((row) => row.id === refundId);
+      return found ? Response.json(found) : missing(refundId);
+    }
 
     const charge = path.match(/^\/v1\/charges\/([^/]+)$/)?.[1];
     if (charge) {
@@ -486,6 +525,12 @@ export function createFakeStripe() {
     /** Runs while a DELETE is in flight, after Stripe has cancelled the subscription. */
     duringDelete(hook: (subscriptionId: string) => Promise<void>): void {
       onDelete = hook;
+    },
+    /** The charge of each refund asked for, in order, whatever Stripe answered. */
+    refundPosts(): Array<string | null> {
+      return calls
+        .filter((call) => call.method === 'POST' && call.path === '/v1/refunds')
+        .map((call) => new URLSearchParams(call.body ?? '').get('charge'));
     },
     deletes(): string[] {
       return calls

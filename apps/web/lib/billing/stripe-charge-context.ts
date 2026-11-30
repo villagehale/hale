@@ -254,6 +254,10 @@ export interface StripePlanReader {
     rememberedCustomerIds: readonly string[];
     rememberedSubscriptionIds: readonly string[];
   }): Promise<{ subscriptions: StripeSubscriptionRead[]; truncated: boolean }>;
+  /** Named by the event, so a 404 is a refusal. */
+  subscription(
+    subscriptionId: string,
+  ): Promise<{ subscription: StripeSubscriptionRead; truncated: boolean }>;
   refundState(chargeId: string, amountCaptured: number): Promise<RefundState>;
   otherOpenInvoices(customerId: string, subscriptionId: string): Promise<boolean>;
   cancelSubscription(subscriptionId: string): Promise<void>;
@@ -272,6 +276,12 @@ export function stripePlanReaderFromEnv(
   return {
     refundedCharge: (chargeId) => refundedCharge(get, chargeId),
     familySubscriptions: (input) => familySubscriptions(get, input),
+    subscription: async (subscriptionId) =>
+      subscriptionWithPeriod(
+        get,
+        subscriptionId,
+        await get(`/v1/subscriptions/${encodeURIComponent(subscriptionId)}`),
+      ),
     async refundState(chargeId, amountCaptured) {
       const query = new URLSearchParams({ charge: chargeId, limit: STRIPE_LIST_LIMIT });
       return refundStateOf(await get(`/v1/refunds?${query}`), amountCaptured);
@@ -375,15 +385,23 @@ async function familySubscriptions(
   for (const [id, row] of found) {
     const family = familyFromMetadata(row);
     if (family !== null && family !== input.familyId) continue;
-    const subscription = subscriptionRead(id, row);
-    if (!ENDED_SUBSCRIPTION.has(subscription.status)) {
-      const period = await periodInvoices(get, subscription);
-      subscription.periodInvoices = period.invoices;
-      if (period.truncated) truncated = true;
-    }
-    subscriptions.push(subscription);
+    const read = await subscriptionWithPeriod(get, id, row);
+    if (read.truncated) truncated = true;
+    subscriptions.push(read.subscription);
   }
   return { subscriptions, truncated };
+}
+
+async function subscriptionWithPeriod(
+  get: StripeRead,
+  id: string,
+  row: StripeObject,
+): Promise<{ subscription: StripeSubscriptionRead; truncated: boolean }> {
+  const subscription = subscriptionRead(id, row);
+  if (ENDED_SUBSCRIPTION.has(subscription.status)) return { subscription, truncated: false };
+  const period = await periodInvoices(get, subscription);
+  subscription.periodInvoices = period.invoices;
+  return { subscription, truncated: period.truncated };
 }
 
 function subscriptionRead(id: string, row: StripeObject): StripeSubscriptionRead {
@@ -544,11 +562,11 @@ async function cancelSubscription(
   throw new StripeLookupError('refused', status, null, 'cancel');
 }
 
-function pinnedHeaders(secret: string): Record<string, string> {
+export function pinnedHeaders(secret: string): Record<string, string> {
   return { authorization: `Bearer ${secret}`, 'stripe-version': STRIPE_LOOKUP_VERSION };
 }
 
-async function pinnedGet(
+export async function pinnedGet(
   secret: string,
   path: string,
   fetchImpl: typeof fetch,
@@ -576,7 +594,7 @@ async function pinnedGet(
   return json;
 }
 
-async function stripeErrorCode(res: Response): Promise<string | null> {
+export async function stripeErrorCode(res: Response): Promise<string | null> {
   try {
     const body = (await res.json()) as unknown;
     return isRecord(body) && isRecord(body.error) ? readString(body.error.code) : null;
@@ -585,7 +603,7 @@ async function stripeErrorCode(res: Response): Promise<string | null> {
   }
 }
 
-function isNotFound(err: unknown): boolean {
+export function isNotFound(err: unknown): boolean {
   return (
     err instanceof StripeLookupError &&
     err.kind === 'refused' &&

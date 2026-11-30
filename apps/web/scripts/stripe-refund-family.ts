@@ -1,7 +1,9 @@
 #!/usr/bin/env tsx
 // Ops path: full refund of a family's latest paid Stripe charge (no amount,
-// no window), then cancel the subscription. Dry-run unless --apply is passed.
-// Prints ids and named outcomes only — no parent-facing copy, no secrets.
+// no window), then cancel the subscription it paid for. Dry-run unless --apply is passed.
+// Prints ids, named outcomes and the operator's next step — no parent-facing copy, no
+// secrets. Safe to run again: it never refunds an older charge, and a run after a failed
+// cancel only cancels.
 //
 //   pnpm stripe:refund-family -- --family <family-uuid>
 //   pnpm stripe:refund-family -- --family <family-uuid> --apply
@@ -9,7 +11,11 @@
 // Needs DATABASE_URL and STRIPE_SECRET_KEY.
 
 import { createDb } from '@hale/db';
-import { refundFamilyLatestPayment, stripeRefundApiFromEnv } from '../lib/billing/refund-family';
+import {
+  refundFamilyLatestPayment,
+  refundNextStep,
+  stripeRefundApiFromEnv,
+} from '../lib/billing/refund-family';
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -33,4 +39,11 @@ const result = await refundFamilyLatestPayment({
   actor: 'ops',
 });
 console.info(JSON.stringify(result));
-process.exit(result.status === 'failed' ? 1 : 0);
+console.info(refundNextStep(result));
+const NEEDS_OPERATOR: ReadonlySet<string> = new Set([
+  'failed',
+  'refunded_cancel_failed',
+  'refunded_no_subscription',
+  'cancel_failed',
+]);
+process.exit(NEEDS_OPERATOR.has(result.status) ? 1 : 0);

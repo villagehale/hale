@@ -547,6 +547,7 @@ export const AUDIT_VERBS = [
   'promo_join_family_created',
   'promo_join_verified',
   'billing_refunded',
+  'billing_subscription_ended',
   'billing_notice_sent',
   'billing_notice_send_failed',
   'billing_notice_dropped',
@@ -2067,6 +2068,9 @@ const VERBS: Record<AuditVerb, Verb> = {
     family: 'note',
   },
   billing_refunded: { sentence: 'Hale refunded a payment', family: 'done' },
+  // VIL-772. The ops refund script ended the subscription it refunded. Internal: the refund
+  // is the visible row, so no parent-facing copy (hidden via INTERNAL_TRAIL_VERBS).
+  billing_subscription_ended: { sentence: 'recorded an update', family: 'neutral' },
   // VIL-735. Hidden from History; each adult's own copy carries their notices.
   billing_notice_sent: { sentence: 'Hale texted you about your plan', family: 'done' },
   billing_notice_send_failed: {
@@ -2517,10 +2521,8 @@ export function calendarWithdrawnSentences(): readonly string[] {
 export const DISPUTE_NEEDS_REVIEW_SENTENCE =
   'a payment needs a second look, so the plan was left as it is';
 
-const NEEDS_REVIEW_REASONS: ReadonlySet<unknown> = new Set([
-  'dispute_needs_review',
-  'refund_failed',
-]);
+/** Says nothing about the plan: the refund may have moved it before it failed. */
+export const REFUND_FAILED_SENTENCE = 'a payment needs a second look';
 
 /** The registry sentence does not say the plan moved. This row did. */
 export const PLAN_CHANGED_UNSETTLED_SENTENCE =
@@ -2528,9 +2530,9 @@ export const PLAN_CHANGED_UNSETTLED_SENTENCE =
 
 export function billingRevokeUnresolvedSentence(after: unknown): string | null {
   if (typeof after !== 'object' || after === null) return null;
-  return NEEDS_REVIEW_REASONS.has((after as { reason?: unknown }).reason)
-    ? DISPUTE_NEEDS_REVIEW_SENTENCE
-    : null;
+  const reason = (after as { reason?: unknown }).reason;
+  if (reason === 'refund_failed') return REFUND_FAILED_SENTENCE;
+  return reason === 'dispute_needs_review' ? DISPUTE_NEEDS_REVIEW_SENTENCE : null;
 }
 
 export function billingPlanUnsettledSentence(after: unknown): string | null {
@@ -2611,6 +2613,8 @@ export const INTERNAL_TRAIL_VERBS = [
   'billing_notice_dropped',
   // VIL-736. Billing bookkeeping for ops; a person resolves it in Stripe.
   'billing_plan_unsettled',
+  // VIL-772. The second half of a refund History already shows.
+  'billing_subscription_ended',
   // VIL-758. That a sign-in code went to one adult's number.
   'connector_link_code_sent',
 ] as const satisfies readonly AuditVerb[];
