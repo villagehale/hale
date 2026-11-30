@@ -19,6 +19,43 @@ describe('redactText', () => {
     expect(redactText('the Mayan calendar', ['Maya'])).toBe('the Mayan calendar');
   });
 
+  it.each([
+    ['smith_leo@example.com wrote', 'Leo', '[EMAIL] wrote'],
+    ['mom_of_leo@example.com', 'Leo', '[EMAIL]'],
+    ['family2leo@example.com', 'Leo', '[EMAIL]'],
+    ['smith.leo@example.com', 'Leo', '[EMAIL]'],
+    ['leo@example.com', 'Leo', '[EMAIL]'],
+    ['Mary Ann.smith@example.com', 'Mary Ann', '[CHILD][EMAIL]'],
+    ['Mary Ann@example.com', 'Mary Ann', '[EMAIL]'],
+    ['Éva@example.com', 'Éva', '[EMAIL]'],
+    ['נועה@example.com@example.com', 'נועה', '[EMAIL]'],
+  ])('a name does not break the address it is in: %s', (text, name, expected) => {
+    expect(redactText(text, [name])).toBe(expected);
+  });
+
+  it.each([
+    ['MiaМаша', ['Mia', 'Маша'], '[CHILD][CHILD]'],
+    ['明小红', ['明', '小红'], '[CHILD][CHILD]'],
+    ['A.Leo', ['A.', 'Leo'], '[CHILD][CHILD]'],
+    ['a@example.coméva', ['Éva'], '[EMAIL][CHILD]'],
+    ['K7L 3N6, K', ['K', 'L'], '[POSTAL], [CHILD]'],
+    ['Leo2026-01-05', ['Leo'], '[CHILD][DATE]'],
+    ["נועה2026-01-05O'NeilK7L 3N6", ["O'Neil"], 'נועה[DATE][CHILD][POSTAL]'],
+  ])('leaves nothing the gate behind it refuses: %s', (text, names, expected) => {
+    const out = redactText(text, names);
+    expect(out).toBe(expected);
+    expect(() => assertNoPII(out, names)).not.toThrow();
+  });
+
+  it.each([
+    ['שיעור שחייה ביום שישי', 'שי'],
+    ['明天去游泳', '明'],
+    ['준비 다 됐어', '준'],
+    ['يجب عليك التسجيل', 'علي'],
+  ])('leaves a longer word of the same language whole: %s', (text, name) => {
+    expect(redactText(text, [name])).toBe(text);
+  });
+
   it('redacts ISO dates, Canadian postal codes, emails, and phone numbers', () => {
     const raw = 'born 2023-04-01, at M5V 2T6, email a@b.ca, call 416-555-0199';
     const out = redactText(raw, []);

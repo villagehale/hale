@@ -18,21 +18,33 @@ import { nameSource, placeTokensIn, scrubPlaceTokens } from '@hale/types';
  * the first start did not.
  */
 export const EMAIL_RE = /(?:(?<![\w.+-])|(?=\+)(?<=@[\w.-]+))[\w.+-]+@[\w-]+\.[\w.-]+/g;
+/** What makes the name before it the start of an address, when EMAIL_RE does not know its
+ * letters (Éva@…). */
+const REST_OF_ADDRESS = '(?:@[\\w-]+\\.[\\w.-]+)*';
 // ISO-ish date: YYYY-MM-DD.
 const DATE_RE = /\b\d{4}-\d{2}-\d{2}\b/g;
 // NANP phone: optional +1, 3-3-4 with common separators.
 const PHONE_RE = /\b(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b/g;
 
-function nameRe(names: readonly string[]): RegExp | null {
-  const parts = names.filter((n) => n?.trim()).map((n) => nameSource(n.trim()));
-  return parts.length ? new RegExp(parts.join('|'), 'giu') : null;
+function trimmed(names: readonly string[]): string[] {
+  return names.map((name) => name?.trim()).filter(Boolean);
 }
 
-/** Redact known child names + dates/postal/ZIP/email/phone from free text. */
-export function redactText(text: string, knownChildNames: readonly string[]): string {
-  let out = text;
-  const nre = nameRe(knownChildNames);
-  if (nre) out = out.replace(nre, '[CHILD]');
+/**
+ * Names and addresses in one reading, whichever starts first: a name in the middle of an
+ * address must not break it, and an address must not take half a name ("Mary Ann@…").
+ */
+function redactNames(text: string, names: readonly string[]): string {
+  if (names.length === 0) return text;
+  const part = new RegExp(
+    `${EMAIL_RE.source}|(?:${names.map(nameSource).join('|')})${REST_OF_ADDRESS}`,
+    'giu',
+  );
+  return text.replace(part, (found) => (found.includes('@') ? '[EMAIL]' : '[CHILD]'));
+}
+
+function redactOnce(text: string, names: readonly string[]): string {
+  let out = redactNames(text, names);
   // Email before phone (an email can contain digit runs a phone regex would grab).
   out = out.replace(EMAIL_RE, '[EMAIL]');
   out = out.replace(DATE_RE, '[DATE]');
@@ -40,6 +52,19 @@ export function redactText(text: string, knownChildNames: readonly string[]): st
   // A postal code or a ZIP by the matcher every search shares, last, so a phone's or a
   // date's digits are already gone.
   return scrubPlaceTokens(out, '[POSTAL]');
+}
+
+/** Redact known child names + dates/postal/ZIP/email/phone from free text. */
+export function redactText(text: string, knownChildNames: readonly string[]): string {
+  const names = trimmed(knownChildNames);
+  let out = redactOnce(text, names);
+  // Again, because what was taken out may be all that stood against the name beside it.
+  for (const _ of names) {
+    const again = redactOnce(out, names);
+    if (again === out) break;
+    out = again;
+  }
+  return out;
 }
 
 /** Deep-redact every string value in a payload, under every key; non-strings pass through.
@@ -62,9 +87,11 @@ export function redactEventPayload<T>(payload: T, knownChildNames: readonly stri
  * DROPS the input on throw, so raw PII can never reach a prompt.
  */
 export function assertNoPII(text: string, knownChildNames: readonly string[] = []): void {
-  const nre = nameRe(knownChildNames);
   const hits: string[] = [];
-  if (nre?.test(text)) hits.push('name');
+  const named = trimmed(knownChildNames).some((name) =>
+    new RegExp(nameSource(name), 'iu').test(text),
+  );
+  if (named) hits.push('name');
   if (EMAIL_RE.test(text)) hits.push('email');
   if (placeTokensIn(text).length > 0) hits.push('postal');
   if (DATE_RE.test(text)) hits.push('date');

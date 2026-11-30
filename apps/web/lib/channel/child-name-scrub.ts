@@ -3,14 +3,14 @@
  * Anthropic's US web_search (rule #1). The intake search paths are chosen by the model's
  * read in any language (VIL-555), so this has to hold in every alphabet a family writes.
  *
- * Where a name starts and ends is {@link nameSource}'s to say: 小明什么时候…, 带Emma去游泳
+ * Where a name starts and ends is {@link nameAnywhereSource}'s to say: 小明什么时候…, 带Emma去游泳
  * and Zoé all went to the search intact under a boundary of their own.
  *
  * A name that survives the scrub in a looser form (Zoe for Zoé) is a refusal, not a
  * search: the caller does not search and names the outcome.
  */
 
-import { nameSource } from '@hale/types';
+import { nameAnywhereSource } from '@hale/types';
 
 export type ChildNameScrub = { ok: true; text: string } | { ok: false; refusal: 'names_a_child' };
 
@@ -23,7 +23,7 @@ function folded(value: string): string {
 }
 
 function nameMatcher(name: string): RegExp {
-  return new RegExp(nameSource(name), 'giu');
+  return new RegExp(nameAnywhereSource(name), 'giu');
 }
 
 function wantedNames(names: readonly string[]): string[] {

@@ -99,7 +99,7 @@ describe('check_pii_leak — child_full_name (case-insensitive whole word)', () 
   });
 
   it('a blank name names nobody', async () => {
-    expect(kinds(await scan('the order shipped today', ['', ' ']))).not.toContain(
+    expect(kinds(await scan('order 12.  Shipped today', ['', ' ']))).not.toContain(
       'child_full_name',
     );
   });

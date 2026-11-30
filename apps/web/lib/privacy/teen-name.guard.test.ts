@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -63,6 +64,50 @@ function filesMatching(pattern: RegExp): string[] {
   return found.sort();
 }
 
+/** A pattern that is the shared boundary's and nothing else. */
+const SHARED_BOUNDARY =
+  /^(?:nameSource|nameAnywhereSource)\([\w.]+(?:\(\))?\)$|^`\$\{EMAIL_RE\.source\}\|\(\?:\$\{names\.map\(nameSource\)\.join\('\|'\)\}\)\$\{REST_OF_ADDRESS\}`$/;
+
+/** How many patterns a file makes out of values it is handed: every RegExp built inside a
+ * function out of anything but a constant of the module, less the shared boundary's. */
+function patternsMade(source: string): number {
+  const file = ts.createSourceFile('file.tsx', source, ts.ScriptTarget.Latest, true);
+  let made = 0;
+  const local = new Set<string>();
+  const declare = (node: ts.Node, inFunction: boolean): void => {
+    if (inFunction && (ts.isVariableDeclaration(node) || ts.isParameter(node)))
+      local.add(node.name.getText(file));
+    ts.forEachChild(node, (child) => declare(child, inFunction || ts.isFunctionLike(node)));
+  };
+  declare(file, false);
+  const walk = (node: ts.Node, inFunction: boolean): void => {
+    if (
+      inFunction &&
+      (ts.isNewExpression(node) || ts.isCallExpression(node)) &&
+      /^(?:globalThis\.)?RegExp$/.test(node.expression.getText(file))
+    ) {
+      const pattern = node.arguments?.[0];
+      if (pattern && !isConstant(pattern, local) && !SHARED_BOUNDARY.test(pattern.getText(file)))
+        made += 1;
+    }
+    ts.forEachChild(node, (child) => walk(child, inFunction || ts.isFunctionLike(node)));
+  };
+  walk(file, false);
+  return made;
+}
+
+/** A string, or strings put together with constants of the module (WEEKDAY_WORD). */
+function isConstant(node: ts.Expression, local: ReadonlySet<string>): boolean {
+  if (ts.isIdentifier(node)) return /^[A-Z][A-Z0-9_]+$/.test(node.text) && !local.has(node.text);
+  if (ts.isTemplateExpression(node))
+    return node.templateSpans.every((span) => isConstant(span.expression, local));
+  if (ts.isTaggedTemplateExpression(node))
+    return node.tag.getText() === 'String.raw' && isConstant(node.template as ts.Expression, local);
+  if (ts.isPropertyAccessExpression(node))
+    return node.name.text === 'source' && isConstant(node.expression, local);
+  return ts.isStringLiteralLike(node) || ts.isRegularExpressionLiteral(node);
+}
+
 describe('one teen-name matcher', () => {
   it('the detector sees a hand-written matcher and the shared namesAny loop (positive control)', () => {
     expect(
@@ -90,41 +135,97 @@ describe('one teen-name matcher', () => {
   });
 
   /**
-   * VIL-841 · a boundary written by hand around a word that is put into it. A child's name
-   * never belongs in one: `nameSource` (@hale/types) is where a name starts and ends in every
-   * script. A file here reads something else, and says what.
+   * VIL-841 · a pattern made out of a value the code is handed. A child's name never belongs
+   * in one: `nameSource` (@hale/types) is where a name starts and ends in every script, and a
+   * pattern that is exactly its source is the one way to look for a name.
+   *
+   * The pattern's boundary is not read, so how it is written does not matter (`\b`, a
+   * lookaround, a constant, a concatenation, none at all). A file here makes a pattern out of
+   * something else, and says what and how many, so one more in the same file fails too.
    */
-  const HAND_WRITTEN_BOUNDARY = /\\\\(?:b|p\{[LMN]\}[\])]*)\$\{/;
-  const NOT_A_CHILDS_NAME: Record<string, string> = {
-    'apps/web/lib/channel/connect/detect.ts': 'fixed phrases about connecting an account',
-    'apps/web/lib/channel/coparent/duty/cadence.ts': 'weekday names',
-    'apps/web/lib/channel/coparent/duty/extract.ts':
+  const NOT_A_CHILDS_NAME: Record<string, [made: number, of: string]> = {
+    'apps/web/lib/channel/coparent/duty/cadence.ts': [1, 'weekday names'],
+    'apps/web/lib/channel/coparent/duty/extract.ts': [
+      1,
       'an adult the model already named in a duty answer; a miss drops the claim',
-    'apps/web/lib/channel/intake/friend-voice.ts':
+    ],
+    'apps/web/lib/channel/followup/voice.ts': [1, 'the place the parent asked about'],
+    'apps/web/lib/channel/intake/friend-voice.ts': [
+      4,
       "checks of Hale's own draft: the parent's name, an activity's title, a day",
-    'apps/web/lib/channel/linq/kid-event.ts': 'activity words, and whether a title is about a kid',
-    'apps/web/lib/channel/linq/secret-santa.ts':
+    ],
+    'apps/web/lib/channel/linq/kid-event.ts': [
+      1,
+      'activity words, and whether a title is about a kid',
+    ],
+    'apps/web/lib/channel/linq/secret-santa.ts': [
+      1,
       'an adult in a gift draw, matched as a substring in unspaced scripts',
-    'apps/web/lib/channel/page-date.ts': 'month and weekday names',
-    'apps/web/lib/channel/reconcile/day-time.ts': 'weekday names',
-    'apps/web/lib/coach/activity-query.ts': 'fixed time phrases',
-    'apps/web/lib/health/framing.ts': 'health terms',
-    'apps/web/lib/social/age-band.ts': 'age terms',
-    'packages/agent/src/untrusted.ts': 'the marker around untrusted text',
-    'packages/types/src/place-token.ts': 'postal codes',
-    'packages/types/src/teen-name.ts': 'one Korean syllable, which is not joined to anything',
+    ],
+    'apps/web/lib/channel/page-date.ts': [1, 'month and weekday names'],
+    'apps/web/lib/channel/reconcile/day-time.ts': [1, 'weekday names'],
+    'apps/web/lib/channel/voice/crisis-check.ts': [1, 'the scripts of a language'],
+    'apps/web/lib/coach/activity-query.ts': [2, 'fixed time phrases'],
+    'apps/web/lib/coach/spoken-find.ts': [1, "a find's place in its title"],
+    'apps/web/lib/health/framing.ts': [3, 'health terms'],
+    'apps/web/lib/memory/workstream-followup.ts': [
+      3,
+      "checks of Hale's own draft: a word of the thread, a weekday, the adult who owns it",
+    ],
+    'apps/web/lib/party/guest-voice.ts': [2, 'a clock time'],
+    'apps/web/lib/patched-packages.ts': [1, 'package names'],
+    'apps/web/lib/signup/plan/notice-writer.ts': [1, 'the host of a login page'],
+    'apps/web/lib/social/age-band.ts': [1, 'age terms'],
+    'apps/web/lib/testing/onboarding-live-rules.ts': [1, "a test rule: the parent's name"],
+    'packages/types/src/name-in-text.ts': [1, 'the shared boundary'],
   };
 
-  it('no module writes a name boundary of its own', () => {
-    for (const written of [
-      'new RegExp(`(?<![\\\\p{L}\\\\p{N}])${escapeRegExp(name)}`)',
-      'new RegExp(`\\\\b${escaped}\\\\b`)',
-      'new RegExp(`(^|[^\\\\p{L}])${name}`)',
-    ]) {
-      expect(HAND_WRITTEN_BOUNDARY.test(written)).toBe(true);
+  it.each([
+    ['the scrub, an unspaced script', 'new RegExp(escaped, "giu")'],
+    ['the scrub', 'new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "giu")'],
+    ['the coach and the party', 'new RegExp(`(^|[^\\p{L}\\p{N}])${esc(name)}(?![\\p{L}])`, "giu")'],
+    ['the weekly email', 'new RegExp(`(?<!\\p{L})${esc(literal)}(?!\\p{L})`, flags)'],
+    ['a stamp', 'new RegExp(`\\b${esc(name)}\\b`, "i")'],
+    ['titles', 'new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped}(?:$|[^\\p{L}\\p{N}])`, "iu")'],
+    ['the shared matcher', 'new RegExp(`(^|[^\\p{L}\\p{N}])${esc(part)}($|[^\\p{L}\\p{N}])`, "u")'],
+    ['emails', 'new RegExp(`(?<![\\p{L}\\p{N}])${esc(name)}(?![\\p{L}\\p{N}])`, "u")'],
+    [
+      'a login card',
+      'new RegExp(`(?<![\\p{L}\\p{M}])${esc(name.trim())}(?![\\p{L}\\p{M}])`, "iu")',
+    ],
+    ['the classifier', "new RegExp(`\\b(?:${parts.join('|')})\\b`, 'gi')"],
+    ['the reviewer', 'new RegExp(`\\b${escaped}\\b`, "i")'],
+    ['a boundary in a constant', 'new RegExp(`${WB}${name}${WE}`)'],
+    ['a concatenation', 'new RegExp("\\b" + name)'],
+    ['a raw string', 'new RegExp(String.raw`\\b${name}\\b`)'],
+    ['a pattern made elsewhere', 'new RegExp(source)'],
+    ['without new', 'RegExp(`(?<!\\w)${name}`)'],
+    ['through globalThis', 'new globalThis.RegExp(`(^|\\s)${name}`)'],
+    ['a boundary around the shared one', 'new RegExp(`\\b${nameSource(name)}\\b`)'],
+    ['a name written as a constant', '((NAME) => new RegExp(`\\b${NAME}\\b`))(name)'],
+  ])('sees a name boundary written by hand: %s', (_label, written) => {
+    expect(patternsMade(`function seen(name: string) { return ${written}; }`)).toBe(1);
+  });
+
+  it.each([
+    ['const read = (name: string) => new RegExp(nameSource(name), "iu");'],
+    ['const read = (name: string) => new RegExp(nameAnywhereSource(name.trim()), "iu");'],
+    ['const read = () => new RegExp("[a-z]+", "u");'],
+    ['const DAY = "mon|tue"; const read = () => new RegExp(`\\b${DAY}\\b`);'],
+    ['const DAYS = new RegExp(`\\b(?:${WORDS.join("|")})\\b`);'],
+  ])('passes %s', (written) => {
+    expect(patternsMade(written)).toBe(0);
+  });
+
+  it('no module makes a pattern of its own out of a name', () => {
+    const made: Record<string, number> = {};
+    for (const file of filesMatching(/\bRegExp\b/)) {
+      const count = patternsMade(readFileSync(join(REPO_ROOT, file), 'utf8'));
+      if (count > 0) made[file] = count;
     }
-    expect(HAND_WRITTEN_BOUNDARY.test('new RegExp(nameSource(name), "iu")')).toBe(false);
-    expect(filesMatching(HAND_WRITTEN_BOUNDARY)).toEqual(Object.keys(NOT_A_CHILDS_NAME).sort());
+    expect(made).toEqual(
+      Object.fromEntries(Object.entries(NOT_A_CHILDS_NAME).map(([file, [count]]) => [file, count])),
+    );
   });
 
   it('every title and text gate goes through teenNameIn or namesAny', () => {

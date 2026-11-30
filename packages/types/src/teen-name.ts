@@ -1,4 +1,4 @@
-import { isJoinedScript, nameSource, scriptRuns } from './name-in-text.js';
+import { nameSource, scriptRuns } from './name-in-text.js';
 
 /**
  * VIL-634 · the one teen-name matcher. Every gate that hides a teen's title or
@@ -29,17 +29,12 @@ function fold(text: string): string {
 function waysToWrite(part: string): string[] {
   if (part.length < 2) return [];
   const runs = scriptRuns(part);
-  if (runs.length > 1) return [nameSource(part), ...runs.flatMap(waysToWrite)];
-  if (!isJoinedScript(part)) return [nameSource(part)];
+  if (runs.length > 1) return [part, ...runs.flatMap(waysToWrite)];
   const characters = [...part.normalize('NFC')];
-  // One character is a word of its own or it is in half the words there are.
-  if (characters.length < 2) return [`(?<!\\p{L})${part}(?!\\p{L})`];
   const withoutFamilyName = /^[\p{sc=Han}\p{sc=Hangul}]{3,}$/u.test(characters.join(''))
     ? [1, 2].map((n) => characters.slice(n)).filter((given) => given.length > 1)
     : [];
-  return [characters, ...withoutFamilyName].map((written) =>
-    nameSource(written.join('').normalize('NFKD')),
-  );
+  return [part, ...withoutFamilyName.map((given) => given.join('').normalize('NFKD'))];
 }
 
 /**
@@ -54,6 +49,6 @@ export function namesAny(text: string, names: readonly string[]): boolean {
     fold(name)
       .split(/[^\p{L}\p{N}]+/u)
       .flatMap(waysToWrite)
-      .some((written) => new RegExp(written, 'u').test(haystack)),
+      .some((written) => new RegExp(nameSource(written), 'u').test(haystack)),
   );
 }

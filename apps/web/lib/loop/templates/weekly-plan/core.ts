@@ -1,5 +1,5 @@
 import type { WeekPlanItem } from '@hale/db';
-import { deriveStage, nameSource } from '@hale/types';
+import { deriveStage, nameAnywhereSource, nameSource } from '@hale/types';
 import { isGsm7 } from '~/lib/channel/sms-segments';
 import { type ChildNameLevel, loopChildName } from '~/lib/loop/prefs';
 import type { PlanChild } from './payload';
@@ -122,10 +122,11 @@ export function leveledWhat(
   now: Date,
 ): string {
   const child = itemChild(item, children);
-  if (!child?.name) return item.title;
+  const name = child?.name?.trim();
+  if (!child || !name) return item.title;
   const leveled = loopChildName(child, level, now);
   if (leveled === child.name) return item.title;
-  return item.title.includes(child.name) ? item.title.replace(child.name, leveled) : item.title;
+  return item.title.replace(new RegExp(nameAnywhereSource(name), 'giu'), () => leveled);
 }
 
 // ── Voice re-leveling (render-time privacy for the model-composed strings) ──────
@@ -137,7 +138,7 @@ export function leveledWhat(
 /** A whole-word matcher for a child's name ({@link nameSource}): "Maya" and the possessive
  * "Maya's" match, a name that is a substring of another word ("Al" in "Also") does not. */
 function nameWordRegExp(name: string, flags: string): RegExp {
-  return new RegExp(nameSource(name), flags);
+  return new RegExp(nameSource(name.trim()), flags);
 }
 
 /** Re-level every baked child first name inside a model-composed voice string to the
@@ -152,7 +153,7 @@ export function relevelNames(
 ): string {
   let out = text;
   for (const child of children) {
-    if (!child.name) continue;
+    if (!child.name?.trim()) continue;
     const leveled = loopChildName(child, level, now);
     if (leveled === child.name) continue;
     out = out.replace(nameWordRegExp(child.name, 'gu'), leveled);
@@ -172,7 +173,7 @@ export function safeVoiceLine(
 ): string | null {
   const releveled = relevelNames(text, children, level, now);
   for (const child of children) {
-    if (!child.name) continue;
+    if (!child.name?.trim()) continue;
     if (loopChildName(child, level, now) === child.name) continue;
     if (nameWordRegExp(child.name, 'iu').test(releveled)) return null;
   }

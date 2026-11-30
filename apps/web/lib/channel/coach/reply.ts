@@ -98,10 +98,11 @@ export function redactTeenNames(
 ): string {
   let out = text;
   for (const child of children) {
-    if (!child.name) continue;
+    const name = child.name?.trim();
+    if (!name) continue;
     if (resolveChildNameLevel(child.dateOfBirth, 'first_name', now) !== 'generic') continue;
     const generic = renderChildName(child, 'generic');
-    out = out.replace(new RegExp(nameSource(child.name), 'giu'), () => generic);
+    out = out.replace(new RegExp(nameSource(name), 'giu'), () => generic);
   }
   return out;
 }

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { namesAPerson } from '~/lib/channel/activity/deidentify';
 import { scrubChildNames } from '~/lib/channel/child-name-scrub';
 import { redactTeenNames } from '~/lib/channel/coach/reply';
-import { relevelNames } from '~/lib/loop/templates/weekly-plan/core';
+import { leveledWhat, relevelNames } from '~/lib/loop/templates/weekly-plan/core';
 import { GUEST_OF_HONOUR, redactTeenNames as redactGuest } from '~/lib/party/card';
 import { assignChild } from '~/lib/passport/signals';
 import { namesTeenChild } from '~/lib/sentinel/teen-named';
@@ -32,6 +32,11 @@ const NAMED: readonly [text: string, name: string][] = [
   ['พิมพ์ไปเรียนเปียโน', 'พิมพ์'],
   ['مليان درس نور بيانو', 'نور'],
   ['לנועה יש שיעור', 'נועה'],
+  ['エミリーPiano発表会', 'エミリー'],
+  ['ハリーPTA', 'ハリー'],
+  ['Mia美玲 piano', 'Mia美玲'],
+  ['ונור איתה', 'נור'],
+  ['ونور', 'نور'],
   ['Zoé a un récital', 'Zoé'],
   ['le récital de Zoé', 'Zoé'],
   ['Emma has piano', 'Emma'],
@@ -43,7 +48,20 @@ const NOT_NAMED: readonly [text: string, name: string][] = [
   ['a banana split', 'Ana'],
   ['Léana has ballet', 'Léa'],
   ['小红什么时候上课', '小明'],
+  ['שיעור שחייה ביום שישי', 'שי'],
+  ['כבר דיברתי על הדבר', 'בר'],
+  ['يجب عليك التسجيل', 'علي'],
+  ['The market opens in May', 'Mark'],
+  ['Smart art, sort of', 'Mar'],
 ];
+
+/** One letter of a script with no spaces. A search, and a title of
+ * one known child, loses the letter rather than say a name. */
+const ONE_LETTER: readonly [text: string, name: string][] = [
+  ['明天去游泳，后天说明会', '明'],
+  ['준비 다 됐어', '준'],
+];
+const LOSES_A_WORD = /search|MCP/;
 
 const NOW = new Date('2026-11-30T15:00:00Z');
 const TEEN = { name: '', dateOfBirth: new Date('2011-01-01T00:00:00Z') };
@@ -70,6 +88,16 @@ const MATCHERS: readonly [label: string, sees: (text: string, name: string) => b
   [
     'the weekly email’s words',
     (text, name) => relevelNames(text, [{ ...TEEN, name }] as never, 'generic', NOW) !== text,
+  ],
+  [
+    'a week title read over MCP',
+    (text, name) =>
+      leveledWhat(
+        { title: text, childIds: ['teen'] } as never,
+        [{ ...TEEN, id: 'teen', name }] as never,
+        'first_name',
+        NOW,
+      ) !== text,
   ],
   ['a calendar title, as Production reads it', (text, name) => teenNameIn(text, [name])],
   [
@@ -125,7 +153,7 @@ const MATCHERS: readonly [label: string, sees: (text: string, name: string) => b
   ],
 ];
 
-describe.each(MATCHERS)('%s', (_label, sees) => {
+describe.each(MATCHERS)('%s', (label, sees) => {
   it.each(NAMED)('sees the child in: %s', (text, name) => {
     expect(sees(text, name)).toBe(true);
   });
@@ -133,6 +161,13 @@ describe.each(MATCHERS)('%s', (_label, sees) => {
   it.each(NOT_NAMED)('sees nobody in: %s', (text, name) => {
     expect(sees(text, name)).toBe(false);
   });
+
+  it.each(ONE_LETTER)(
+    'reads one letter as a name only to a reader that would rather lose a word: %s',
+    (text, name) => {
+      expect(sees(text, name)).toBe(LOSES_A_WORD.test(label));
+    },
+  );
 });
 
 it('takes out the name and nothing beside it', () => {
@@ -143,4 +178,16 @@ it('takes out the name and nothing beside it', () => {
   expect(redactGuest('Emma Emma带Emma去', ['Emma'])).toBe(
     `${GUEST_OF_HONOUR} ${GUEST_OF_HONOUR}带${GUEST_OF_HONOUR}去`,
   );
+});
+
+it('takes a 13+ child out of a week title every time and in any case', () => {
+  const item = { title: 'Emma, then EMMA and Emma', childIds: ['teen'] };
+  const teen = { ...TEEN, id: 'teen', name: 'Emma' };
+  expect(leveledWhat(item as never, [teen] as never, 'first_name', NOW)).toBe(
+    'your kid, then your kid and your kid',
+  );
+});
+
+it('leaves a postal code whole beside a child of one initial', () => {
+  expect(redactTeenNames('K7L 3N6', [{ ...TEEN, name: 'L' }] as never, NOW)).toBe('K7L 3N6');
 });
