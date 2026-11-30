@@ -113,8 +113,9 @@ import { groupsFromFindBody } from './activity-map';
 import { type IntakeAnswerComposer, OWED_LINES } from './answer';
 import { acceptCalendarDate } from './calendar-date';
 import {
-  findReenrollableChannelOwner,
+  findRestartedChannel,
   findRevokedChannelOwner,
+  recordStopAgain,
   reenrolOnStart,
 } from './channel-state';
 import {} from '~/lib/channel/connect/detect';
@@ -243,6 +244,7 @@ import {
   claimIntakeTurn,
   completeIntakeTurn,
   intakeTurnClaimed,
+  readIntakeTurnClaim,
   releaseIntakeTurn,
 } from './turn-claim';
 import { IMPLIED_WATCH_BASIS, recordWatchConsent } from './watch-consent';
@@ -685,10 +687,11 @@ async function runIntakeTurn(
     return { status: 'duplicate' };
   }
 
-  // 5. "Stop texting me" or "start again", in any wording, read by the model. Deliberately
-  // UNCLAIMED: a stop is a legal instruction, its handling is idempotent, and a claim here
-  // would refuse the resend that re-runs a stop whose first attempt crashed. The model
-  // writes the one confirmation; an empty one sends nothing (the revocation still runs).
+  // 5. "Stop texting me" or "start again", in any wording, read by the model. A stop is
+  // deliberately UNCLAIMED: it is a legal instruction, its handling is idempotent, and a
+  // claim here would refuse the resend that re-runs a stop whose first attempt crashed. A
+  // start takes its claim with the re-enrolment (restartFromReader). The model writes the
+  // one confirmation; an empty one sends nothing (the revocation still runs).
   let turnIntent: string | null = null;
   if (inbound.body.trim().length > 0) {
     const reading = await readTurnOnce(reader, inbound, {
@@ -996,10 +999,10 @@ async function senderWithNoPhone(
  * delivery to claim the sid runs; every later one — including a Linq resend racing
  * this very turn — is the same named 'duplicate' step 4 has always produced. Wraps
  * ONLY the branches where intake itself acts (greet, an invite answer with the door
- * flag lit, the model-bound session turns): keywords stay unclaimed (a STOP resend must
- * always be honoured), token-redeeming turns ride their own consume-once claims, and the
- * C1 fall-through claims nothing so the hand-off's 0085 arbitration and its crash-heal
- * retry stay untouched.
+ * flag lit, the model-bound session turns): a stop stays unclaimed (its resend must
+ * always be honoured), a start has a claim of its own, token-redeeming turns ride their
+ * own consume-once claims, and the C1 fall-through claims nothing so the hand-off's 0085
+ * arbitration and its crash-heal retry stay untouched.
  */
 async function claimedTurn(
   database: Database,
@@ -4657,7 +4660,15 @@ function stopConfirmationOf(reading: OptOutReading | null): string {
 /** What the provider says it already answered (always null on today's transports). */
 export type ProviderKeyword = 'stop' | 'start' | 'help';
 
-/** Re-enrolment from the reader's start reading. Null: nothing to re-enrol. */
+/**
+ * Re-enrolment from the reader's start reading. Null: nothing to re-enrol, and the text is
+ * one like any other.
+ *
+ * One text re-enrols once and is confirmed once, however often Linq delivers it. Its claim
+ * lands with the re-enrolment or not at all, and stays open until the confirmation's
+ * outcome is on record; a delivery that finds it open finishes it under the same Linq key.
+ * A stop since then revoked the channel this text wrote, so there is nothing to finish.
+ */
 async function restartFromReader(
   database: Database,
   args: {
@@ -4669,50 +4680,76 @@ async function restartFromReader(
   },
   deps: IntakeDeps,
 ): Promise<IntakeOutcome | null> {
-  const owner = await findReenrollableChannelOwner(database, args.phoneE164);
+  const { phoneE164, inbound, now } = args;
+  const { providerId } = inbound;
+  if (!(await readIntakeTurnClaim(database, providerId))) {
+    await reenrolOnStart(
+      database,
+      {
+        phoneE164,
+        verbatimReply: inbound.body,
+        providerMessageId: providerId,
+        sentAt: inbound.receivedAt,
+      },
+      now,
+    );
+  }
+  const claim = await readIntakeTurnClaim(database, providerId);
+  if (!claim) return null;
+  if (claim.completedAt) return { status: 'duplicate' };
+  const owner = await findRestartedChannel(database, phoneE164, claim.claimedAt);
   if (!owner) return null;
-  await reenrolOnStart(
-    database,
-    { ...owner, phoneE164: args.phoneE164, verbatimReply: args.inbound.body },
-    args.now,
-  );
-  if (args.providerAnswered) return { status: 'restarted', ack: 'provider_answered' };
+  if (owner.revokedAt) return { status: 'duplicate' };
+
+  const finished = async (ack: KeywordAck): Promise<IntakeOutcome> => {
+    await completeIntakeTurn(database, providerId, now);
+    return { status: 'restarted', ack };
+  };
+  if (args.providerAnswered) return finished('provider_answered');
   const body = args.confirmation.trim();
   if (body.length === 0) {
     // Empty, or withheld for a number or link (the reader logged which): re-enrolled,
     // and the outcome says nothing went out (rule #11), as the stop path does.
     console.error('opt-out reader: start read with no confirmation - re-enrolled, nothing sent');
-    return { status: 'restarted', ack: 'voice_unsent' };
+    return finished('voice_unsent');
   }
   let sent: Awaited<ReturnType<typeof sendResolvingNewChat>>;
   try {
-    sent = await sendResolvingNewChat(deps.transport, { to: args.phoneE164, body });
+    sent = await sendResolvingNewChat(deps.transport, {
+      to: phoneE164,
+      body,
+      sendKey: `start:${providerId}`,
+    });
   } catch (error) {
     // VIL-683 · the send seam refused a garbled confirmation: no provider refused anything,
     // the words never went. Re-enrolled, nothing sent, as for a withheld one.
-    if (isGarbledRefusal(error)) return { status: 'restarted', ack: 'voice_unsent' };
+    if (isGarbledRefusal(error)) return finished('voice_unsent');
     // VIL-348: an opt-out list that still holds this number refuses the confirmation
     // permanently (21610) although Hale has re-enrolled them. Named, never a 500 that
     // would only retry identically after the consent write. A transient failure throws.
     const refusal = readSendRefusal(error);
     if (!refusal?.permanent) throw error;
-    return { status: 'restarted', ack: 'provider_refused' };
+    return finished('provider_refused');
   }
-  const pipe = messagingPipe(args.inbound);
+  const pipe = messagingPipe(inbound);
   const channel = sent.transport === 'imessage' ? 'imessage' : pipe.channel;
-  await writeChannelMessage(
-    database,
-    { familyId: owner.familyId, parentUserId: owner.userId },
-    {
-      direction: 'out',
-      body,
-      providerId: sent.providerMessageId,
-      at: args.now.toISOString(),
-      channel,
-      chatId: channel === 'imessage' ? (sent.chatId ?? pipe.chatId) : pipe.chatId,
-    },
-    args.now,
-  );
+  await database.transaction(async (rawTx) => {
+    const tx = rawTx as unknown as Database;
+    if (!(await completeIntakeTurn(tx, providerId, now))) return;
+    await writeChannelMessage(
+      tx,
+      { familyId: owner.familyId, parentUserId: owner.userId },
+      {
+        direction: 'out',
+        body,
+        providerId: sent.providerMessageId,
+        at: now.toISOString(),
+        channel,
+        chatId: channel === 'imessage' ? (sent.chatId ?? pipe.chatId) : pipe.chatId,
+      },
+      now,
+    );
+  });
   return { status: 'restarted', ack: 'sent' };
 }
 
@@ -4765,6 +4802,8 @@ export async function handleStop(
       : await resolveVerifiedChannelByPhone(database, phoneE164);
   if (owner) {
     await revokeSmsChannel(database, { userId: owner.userId, familyId: owner.familyId }, { now });
+  } else {
+    await recordStopAgain(database, { phoneE164, sentAt: inbound.receivedAt }, now);
   }
 
   // Closed BEFORE the ack, never after: the unsubscribe is the instruction, the ack is

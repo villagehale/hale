@@ -461,7 +461,8 @@ export function makeFakeDb(): FakeDb {
     table === schema.users ||
     table === schema.auditLog ||
     table === schema.children ||
-    table === schema.familyMembers;
+    table === schema.familyMembers ||
+    table === schema.smsIntakeTurnClaims;
 
   /** A SELECT's rows. See the module note for which predicates are evaluated. */
   const selectFrom = (table: unknown) => {
@@ -669,13 +670,16 @@ export function makeFakeDb(): FakeDb {
    */
   const db = {
     ...handle,
-    transaction: async (cb: (tx: typeof handle) => Promise<unknown>) => {
+    transaction: async (
+      cb: (tx: typeof handle & { execute: () => Promise<unknown[]> }) => Promise<unknown>,
+    ) => {
       const snapshot = [...store].map(
         ([table, rows]) => [table, rows.map((row) => ({ ...row }))] as const,
       );
       const committed = writes.length;
       try {
-        return await cb(handle);
+        // `execute` takes the advisory lock. One caller at a time is all this fake has.
+        return await cb({ ...handle, execute: async () => [] });
       } catch (error) {
         store.clear();
         for (const [table, rows] of snapshot) store.set(table, rows);

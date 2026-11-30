@@ -50,6 +50,15 @@ export async function claimIntakeTurn(
       ),
     );
 
+  return insertIntakeTurnClaim(database, providerMessageId, at);
+}
+
+/** The claim alone, for a caller whose transaction it belongs to. */
+export async function insertIntakeTurnClaim(
+  database: Database,
+  providerMessageId: string,
+  at: Date,
+): Promise<boolean> {
   const claimed = await database
     .insert(schema.smsIntakeTurnClaims)
     .values({ providerMessageId, claimedAt: at })
@@ -57,6 +66,21 @@ export async function claimIntakeTurn(
     .returning({ id: schema.smsIntakeTurnClaims.id });
 
   return claimed.length > 0;
+}
+
+export async function readIntakeTurnClaim(
+  database: Database,
+  providerMessageId: string,
+): Promise<{ claimedAt: Date; completedAt: Date | null } | null> {
+  const [claim] = await database
+    .select({
+      claimedAt: schema.smsIntakeTurnClaims.claimedAt,
+      completedAt: schema.smsIntakeTurnClaims.completedAt,
+    })
+    .from(schema.smsIntakeTurnClaims)
+    .where(eq(schema.smsIntakeTurnClaims.providerMessageId, providerMessageId))
+    .limit(1);
+  return claim ?? null;
 }
 
 /**
@@ -92,16 +116,24 @@ export async function releaseIntakeTurn(
 
 /** Stamps the claimed turn finished. A claim whose completed_at stays NULL past the
  * turn's own lifetime is the named crash residue (rule #11) — a text that was claimed
- * and never answered — and it is a row an operator can count, never a silence. */
+ * and never answered — and it is a row an operator can count, never a silence.
+ * False: another delivery of this text had finished it. */
 export async function completeIntakeTurn(
   database: Database,
   providerMessageId: string,
   at: Date,
-): Promise<void> {
-  await database
+): Promise<boolean> {
+  const completed = await database
     .update(schema.smsIntakeTurnClaims)
     .set({ completedAt: at })
-    .where(eq(schema.smsIntakeTurnClaims.providerMessageId, providerMessageId));
+    .where(
+      and(
+        eq(schema.smsIntakeTurnClaims.providerMessageId, providerMessageId),
+        isNull(schema.smsIntakeTurnClaims.completedAt),
+      ),
+    )
+    .returning({ id: schema.smsIntakeTurnClaims.id });
+  return completed.length > 0;
 }
 
 /** The inbound function's whole life and half a minute more: a turn claimed before this
