@@ -76,16 +76,21 @@ export function evaluateLoadedFlag(
 
   const filters = flag.filters ?? {};
   const aggregation = filters.aggregation_group_type_index;
+  const conditions = filters.groups ?? [];
   let bucketing = distinctId;
   if (aggregation !== undefined) {
     const groupName = poller.groupTypeMapping?.[String(aggregation)];
     if (!groupName) return undefined;
     const groupKey = groups?.[groupName];
-    if (!groupKey) return false;
+    if (!groupKey) {
+      // A per-family flag cannot answer a read with no family, unless it is 0% for everyone.
+      return conditions.every((condition) => condition.rollout_percentage === 0)
+        ? false
+        : undefined;
+    }
     bucketing = groupKey;
   }
 
-  const conditions = filters.groups ?? [];
   if (conditions.length === 0) return false;
 
   for (const condition of conditions) {

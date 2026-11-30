@@ -30,8 +30,9 @@ export interface FlagSpec {
   parser: FlagParser;
   /** Code default when the env is unset (and PostHog did not answer). */
   default: boolean | string;
+  /** From off to fully on: PostHog may only move a value toward the front. */
   variants?: readonly string[];
-  /** Multivariate variant treated as ON for isEnabled and for 100% sync. */
+  /** Multivariate variant treated as ON. */
   onVariant?: string;
   /**
    * Multivariate kill variant, for one whose default is ON. The env value, trimmed, picks
@@ -49,8 +50,7 @@ export interface FlagSpec {
   upcoming?: boolean;
   /**
    * Read from the env in every mode and never created in PostHog. For a gate that runs
-   * before any family is known: PostHog answers a family-scoped flag "off" for no family,
-   * and a 100% rollout would turn it on with no env value at all.
+   * before any family is known, or one PostHog must not be able to switch off either.
    */
   envOnly?: boolean;
 }
@@ -338,7 +338,7 @@ export const FLAGS = [
   // sent this parent, the writer sends nothing. Exact `true` only.
   exact('proactive-no-repeat', 'PROACTIVE_NO_REPEAT_ENABLED', { envOnly: true }),
   exact('proactive-review-guards', 'PROACTIVE_REVIEW_GUARDS_ENABLED'),
-  exact('proactive-sends-paused', 'PROACTIVE_SENDS_PAUSED'),
+  exact('proactive-sends-paused', 'PROACTIVE_SENDS_PAUSED', { envOnly: true }),
   exact('nudge-model-only', 'NUDGE_MODEL_ONLY_ENABLED', { envOnly: true }),
   exact('ingest-body-max', 'INGEST_BODY_MAX_ENABLED', { envOnly: true }),
   {

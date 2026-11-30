@@ -1,4 +1,4 @@
-import { FLAGS, type FlagSpec, PAYMENT_ENV_ONLY } from './catalog.js';
+import { FLAGS, type FlagSpec, PAYMENT_ENV_ONLY, envEnabled, envVariant } from './catalog.js';
 import { posthogHost } from './client.js';
 
 export interface SyncOptions {
@@ -10,7 +10,7 @@ export interface SyncOptions {
 export interface SyncFlagResult {
   key: string;
   env: string;
-  action: 'create' | 'update' | 'unchanged' | 'would-create' | 'would-update';
+  action: 'create' | 'update' | 'unchanged' | 'would-create' | 'would-update' | 'left-off';
 }
 
 export interface SyncResult {
@@ -73,8 +73,8 @@ function booleanFilters(familyGroupIndex: number | null): Record<string, unknown
 function multivariateFilters(
   spec: FlagSpec,
   familyGroupIndex: number | null,
+  onVariant: string,
 ): Record<string, unknown> {
-  const onVariant = spec.onVariant ?? spec.variants?.[spec.variants.length - 1];
   const variants = (spec.variants ?? []).map((key) => ({
     key,
     name: key,
@@ -88,7 +88,11 @@ function multivariateFilters(
   return filters;
 }
 
-function desiredPayload(spec: FlagSpec, familyGroupIndex: number | null): Record<string, unknown> {
+function desiredPayload(
+  spec: FlagSpec,
+  familyGroupIndex: number | null,
+  env: Record<string, string | undefined>,
+): Record<string, unknown> {
   return {
     key: spec.posthogKey,
     name: `${spec.posthogKey} (${spec.env})`,
@@ -96,7 +100,7 @@ function desiredPayload(spec: FlagSpec, familyGroupIndex: number | null): Record
     ensure_experience_continuity: false,
     filters:
       spec.type === 'multivariate'
-        ? multivariateFilters(spec, familyGroupIndex)
+        ? multivariateFilters(spec, familyGroupIndex, envVariant(spec, env))
         : booleanFilters(familyGroupIndex),
   };
 }
@@ -148,7 +152,9 @@ async function familyGroupIndex(
 }
 
 /**
- * Create or update every catalog flag at 100% rollout (Barton's rule). Idempotent.
+ * Create or update at 100% rollout (Barton's rule) every catalog flag that is already on
+ * in `env`, at the variant it is on at. A flag that is off is not created and not changed.
+ * Idempotent.
  * Payment env vars are never created. `--dry` prints the plan and writes nothing.
  */
 export async function syncFlags(options: SyncOptions = {}): Promise<SyncResult> {
@@ -162,7 +168,11 @@ export async function syncFlags(options: SyncOptions = {}): Promise<SyncResult> 
 
   for (const spec of FLAGS as readonly FlagSpec[]) {
     if (spec.envOnly) continue;
-    const payload = desiredPayload(spec, groupIndex);
+    if (!envEnabled(spec, undefined, env)) {
+      results.push({ key: spec.posthogKey, env: spec.env, action: 'left-off' });
+      continue;
+    }
+    const payload = desiredPayload(spec, groupIndex, env);
     const remote = byKey.get(spec.posthogKey);
     if (!remote) {
       if (dry) {
