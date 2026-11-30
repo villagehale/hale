@@ -74,9 +74,10 @@ export interface CalendarConsentRow {
   householdLabel: string | null;
   status: CalendarConsentStatus;
   /**
-   * The copy Hale wrote for this OK, and the only event a lock may move for it. Null on a
-   * `written` row: Hale has no copy to move, because the week already held the occasion or
-   * a lock could not move it.
+   * The copy Hale wrote for this OK, and the only event a lock may move for it. A `written`
+   * row names it until that household's no takes the copy off and the row with it, so no
+   * ask is ever open beside a copy of Hale's. Null on a `written` row: the week already
+   * held the occasion, and Hale has no copy.
    */
   familyEventId: string | null;
   /** The ask this parent was sent. Null on an `asked` row: Linq has not taken one yet. */
@@ -161,16 +162,16 @@ export interface GroupPlanRsvpStore extends GroupPollStore {
     actorUserId: string | null;
   }): Promise<void>;
   /**
-   * Linq took this ask: its message id and the audit row naming who was asked, in one
-   * transaction. Nothing is written for an ask a lock or an answer has since replaced.
+   * Linq took this ask: its message id, when, and the audit row naming who was asked, in
+   * one transaction. Nothing is written for an ask a lock or an answer has since replaced.
    */
   noteCalendarAsked(input: {
     consentId: string;
     providerMessageId: string;
     actorUserId: string | null;
   }): Promise<void>;
-  /** Whether this copy is still on the household's calendar. */
-  copyOnCalendar(copy: { familyEventId: string; familyId: string }): Promise<boolean>;
+  /** Where this copy is on the household's calendar now. Null: it is not on it. */
+  copyStart(copy: { familyEventId: string; familyId: string }): Promise<Date | null>;
   /** Declines this ask, with its audit row. False, and nothing written, when it is gone. */
   markCalendarDeclined(input: {
     consentId: string;
@@ -822,9 +823,10 @@ export function createPostgresGroupPlanRsvpStore(database: Database): GroupPlanR
     async noteCalendarAsked(input) {
       const c = schema.linqGroupPlanCalendarConsents;
       await database.transaction(async (tx) => {
+        const now = new Date();
         const [row] = await tx
           .update(c)
-          .set({ askProviderMessageId: input.providerMessageId, updatedAt: new Date() })
+          .set({ askProviderMessageId: input.providerMessageId, askedAt: now, updatedAt: now })
           .where(and(eq(c.id, input.consentId), eq(c.status, 'asked')))
           .returning();
         if (!row) return;
@@ -839,9 +841,8 @@ export function createPostgresGroupPlanRsvpStore(database: Database): GroupPlanR
       });
     },
 
-    async copyOnCalendar({ familyEventId, familyId }) {
-      const copies = createFamilyEventsCopyStore(database);
-      return (await copies.copyStart(familyEventId, familyId)) !== null;
+    async copyStart({ familyEventId, familyId }) {
+      return createFamilyEventsCopyStore(database).copyStart(familyEventId, familyId);
     },
 
     async markCalendarDeclined(input) {
@@ -964,7 +965,7 @@ type CopyAfterLock =
   | 'moved'
   /** They took it off their calendar. It is not put back. */
   | 'gone'
-  /** They are not in the group any more: its words change nothing of theirs. */
+  /** They left the group since they agreed, back in it or not: its words change nothing. */
   | 'left'
   /** An event of their own is already there. Neither it nor the copy is touched. */
   | 'week_holds_it'
@@ -973,14 +974,16 @@ type CopyAfterLock =
 async function moveCopyWithPlan(
   tx: Database,
   plan: { id: string; chatId: string; title: string; startsAt: Date },
-  copy: { familyId: string; familyEventId: string },
+  copy: { familyId: string; familyEventId: string; askedAt: Date | null },
 ): Promise<CopyAfterLock> {
-  const { familyId, familyEventId } = copy;
+  const { familyId, familyEventId, askedAt } = copy;
   await lockHouseholdOffers(tx, familyId);
   const copies = createFamilyEventsCopyStore(tx);
   const was = await copies.copyStart(familyEventId, familyId);
   if (!was) return 'gone';
-  if (!(await householdInChat(tx, { chatId: plan.chatId, familyId }))) return 'left';
+  if (!askedAt || !(await householdInChat(tx, { chatId: plan.chatId, familyId, since: askedAt }))) {
+    return 'left';
+  }
   if (was.getTime() === plan.startsAt.getTime()) return 'moved';
   const heldId = await householdOccasionId(tx, { ...plan, familyId });
   if (heldId !== null && heldId !== familyEventId) return 'week_holds_it';
@@ -1001,12 +1004,12 @@ async function moveCopyWithPlan(
  * the same webhook finds nothing to lock), move the plan, and give every consent row of
  * the plan a new id, which is the one Linq key its next line goes out under and is what
  * an OK still being read no longer matches. An open ask becomes an ask Linq has not taken;
- * so does a yes Hale has no copy for. A copy Hale wrote moves here or never: what is owed
- * after ({@link listOwedCalendars}) is only the word about it, to the parent when it moved
- * and to #ops when it did not, which the row says by naming a copy or none. One household's
- * failed move undoes that household's and no other. The rows are found through the plan,
- * never its RSVP rows. False when the poll was already closed: another delivery of this
- * lock did the work.
+ * so does a yes Hale has no copy for. A copy Hale wrote moves here or never, and its row
+ * goes on naming it: what is owed after ({@link listOwedCalendars}) is only the word about
+ * it, to the parent when the copy is at the plan's start and to #ops when it is not. One
+ * household's failed move undoes that household's and no other. The rows are found through
+ * the plan, never its RSVP rows. False when the poll was already closed: another delivery
+ * of this lock did the work.
  */
 export async function lockPlanStart(
   database: Database,
@@ -1069,18 +1072,23 @@ export async function lockPlanStart(
     }
     // In one order for every lock, so two that share households never wait on each other.
     const written = await tx
-      .select({ id: c.id, familyId: c.familyId, familyEventId: c.familyEventId })
+      .select({
+        id: c.id,
+        familyId: c.familyId,
+        familyEventId: c.familyEventId,
+        askedAt: c.askedAt,
+      })
       .from(c)
       .where(and(eq(c.planId, input.planId), eq(c.status, 'written')))
       .orderBy(asc(c.familyId));
-    for (const { id, familyId, familyEventId } of written) {
+    for (const { id, familyId, familyEventId, askedAt } of written) {
       if (!familyEventId) continue;
       const copy = await tx
         .transaction((savepoint) =>
           moveCopyWithPlan(
             savepoint as unknown as Database,
             { ...plan, startsAt: input.startsAt },
-            { familyId, familyEventId },
+            { familyId, familyEventId, askedAt },
           ),
         )
         .catch((err: unknown): CopyAfterLock => {
@@ -1098,11 +1106,7 @@ export async function lockPlanStart(
       }
       await tx
         .update(c)
-        .set({
-          ...round,
-          decidedAt: null,
-          familyEventId: copy === 'moved' || copy === 'gone' ? familyEventId : null,
-        })
+        .set({ ...round, decidedAt: null })
         .where(eq(c.id, id));
     }
     return true;

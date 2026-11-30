@@ -14,8 +14,9 @@ import {
   considerGroupPlanRsvp,
   considerPrivateCalendarReply,
   retryOwedCalendars,
+  settleOwedCalendar,
 } from './inbound';
-import { createPostgresGroupPlanRsvpStore } from './store';
+import { createPostgresGroupPlanRsvpStore, listOwedCalendars } from './store';
 import type { GroupLineInput } from './voice';
 import { fakeGroupPlanRsvpComposer } from './voice-fake';
 
@@ -215,7 +216,7 @@ async function joinShared(familyId: string, userId: string, phone: string, chatI
     familyId,
     joinedByUserId: userId,
     consentRecordId: consent?.id,
-    joinedAt: NOW,
+    joinedAt: new Date(),
   });
   await seat(familyId, userId, phone, chatId);
 }
@@ -367,12 +368,18 @@ async function lock(
   return sayLock(w, now, composer);
 }
 
-function sayLock(w: World, now: Date, composer: Composer = fakeGroupPlanRsvpComposer()) {
+function sayLock(
+  w: World,
+  now: Date,
+  composer: Composer = fakeGroupPlanRsvpComposer(),
+  extra: Partial<Parameters<typeof considerGroupExperience>[0]> = {},
+) {
   vi.setSystemTime(now);
   return considerGroupExperience(
     {
       database: db.database,
       now,
+      ...extra,
       reader: {
         read: async () => ({
           kind: 'time_lock' as const,
@@ -1142,6 +1149,36 @@ describe('an answer is to the ask it was read against', () => {
     expect(asksFor(A_PHONE, 'Nov 30')).toEqual([]);
   });
 
+  it("an OK read while the household's other parent said no to that ask writes nothing", async () => {
+    const w = await world();
+    const A = { userId: w.a, phone: A_PHONE };
+    await says('yes', A, NOW);
+    const ask = net.to(A_PHONE, 'calendar_ask')[0]?.id;
+    const coParentDeclines = () =>
+      considerCalendarTapback(ports(at(1)), {
+        senderUserId: w.b,
+        senderName: 'Bo',
+        messageId: ask ?? 'none',
+        tapback: 'dislike',
+      });
+    expect(await oks(A, at(1), readsAs('ok', coParentDeclines))).toMatchObject({
+      outcome: 'group_plan_calendar_unwritten',
+    });
+    expect(await consentOf(w.famA)).toMatchObject({ status: 'declined' });
+    expect(await week(w.famA)).toEqual([]);
+    expect(await audits(w.famA, 'linq_group_plan_calendar_written')).toEqual([]);
+    expect(await audits(w.famA, 'linq_group_plan_calendar_declined')).toHaveLength(1);
+    // Positive control: with no such no, the same reply writes it.
+    const S = { userId: w.s, phone: S_PHONE };
+    await says('yes', S, at(2));
+    await oks(
+      S,
+      at(3),
+      readsAs('ok', async () => undefined),
+    );
+    expect(await week(w.famS)).toEqual([OLD_START.toISOString()]);
+  });
+
   it('a no read while that ask was answered OK changes nothing: the copy stays and a lock moves it', async () => {
     const w = await world();
     const A = { userId: w.a, phone: A_PHONE };
@@ -1567,6 +1604,8 @@ describe("an occasion goes on a household's week once", () => {
       async (w) => {
         vi.stubEnv('PROACTIVE_SENDS_PAUSED', 'true');
         await lock(w, at(2));
+        // A page is nobody's unprompted text: it does not wait.
+        expect(net.pages).toEqual([page('not_moved', (await consentOf(w.famS))?.id)]);
         vi.stubEnv('PROACTIVE_SENDS_PAUSED', '');
       },
     ],
@@ -1637,14 +1676,17 @@ describe("an occasion goes on a household's week once", () => {
     expect(net.to(A_PHONE, 'calendar_moved')).toHaveLength(1);
   });
 
-  it("the run never moves a copy: a parent's own change after the lock stands, and the line still goes", async () => {
+  it("the run never moves a copy: a parent's own change after the lock stands, and #ops is told", async () => {
     const w = await world();
+    const A = { userId: w.a, phone: A_PHONE };
     const S = { userId: w.s, phone: S_PHONE };
-    await says('yes', S, NOW);
-    await oks(S, at(1));
-    net.answers.set(S_PHONE, 'refuse');
+    await says('yes', A, NOW);
+    await oks(A, at(0.2));
+    await says('yes', S, at(0.4));
+    await oks(S, at(0.6));
+    vi.stubEnv('PROACTIVE_SENDS_PAUSED', 'true');
     await lock(w, at(2));
-    net.answers.delete(S_PHONE);
+    vi.stubEnv('PROACTIVE_SENDS_PAUSED', '');
     expect(await week(w.famS)).toEqual([NEW_START.toISOString()]);
     const theirs = new Date('2026-11-30T17:30:00.000Z');
     await db.database
@@ -1652,9 +1694,34 @@ describe("an occasion goes on a household's week once", () => {
       .set({ startsAt: theirs })
       .where(eq(schema.familyEvents.familyId, w.famS));
     await run(at(2 + HOUR));
+    await run(at(2 + 2 * HOUR));
     expect(await week(w.famS)).toEqual([theirs.toISOString()]);
-    expect(net.to(S_PHONE, 'calendar_moved')).toHaveLength(1);
     expect(await audits(w.famS, 'linq_group_plan_calendar_moved')).toHaveLength(1);
+    expect(net.to(S_PHONE, 'calendar_moved')).toEqual([]);
+    expect(net.pages).toEqual([page('not_moved', (await consentOf(w.famS))?.id)]);
+    // Positive control: a copy still where the lock put it is told.
+    expect(net.to(A_PHONE, 'calendar_moved')).toHaveLength(1);
+  });
+
+  it('a copy read before a second lock and judged after it: only the second lock is told about', async () => {
+    const w = await world();
+    const S = { userId: w.s, phone: S_PHONE };
+    await says('yes', S, NOW);
+    await oks(S, at(1));
+    vi.stubEnv('PROACTIVE_SENDS_PAUSED', 'true');
+    await lock(w, at(2));
+    const [first] = await listOwedCalendars(db.database, { planId: w.plan.id });
+    await lock(w, at(3), THIRD_START);
+    vi.stubEnv('PROACTIVE_SENDS_PAUSED', '');
+    if (!first) throw new Error('the first lock owes a line');
+    const composer = fakeGroupPlanRsvpComposer();
+    await settleOwedCalendar({ database: db.database, now: at(4), composer }, first, false);
+    expect(net.pages).toEqual([]);
+    await run(at(3 + HOUR));
+    expect(net.to(S_PHONE, 'calendar_moved').map((line) => line.body)).toEqual([
+      expect.stringContaining('Dec 4'),
+    ]);
+    expect(net.pages).toEqual([]);
   });
 
   it("a lock of one plan leaves another plan's copy of the same occasion alone, and asks", async () => {
@@ -1798,6 +1865,75 @@ describe("a lock moves a household's copy only while that household is in the gr
           .set({ role: 'nanny' })
           .where(eq(schema.familyMembers.userId, w.s)),
     ],
+    [
+      'their one parent is now their caregiver, and a parent of another family',
+      async (w) => {
+        await db.database
+          .update(schema.familyMembers)
+          .set({ role: 'nanny' })
+          .where(eq(schema.familyMembers.userId, w.s));
+        await db.database
+          .insert(schema.familyMembers)
+          .values({ familyId: w.famA, userId: w.s, role: 'co_parent' });
+      },
+    ],
+    [
+      'the consent of their join is to another chat',
+      (w) =>
+        db.database
+          .update(schema.consentRecords)
+          .set({ consentScope: 'chat-owed-2' })
+          .where(eq(schema.consentRecords.familyId, w.famS)),
+    ],
+    [
+      'Linq removed their one parent, and their caregiver sits there as a parent of another family',
+      async (w) => {
+        await unseatMultiFamilyMember(db.database, {
+          chatId: CHAT,
+          participantHandle: S_PHONE,
+          now: at(4),
+        });
+        await db.database
+          .insert(schema.familyMembers)
+          .values({ familyId: w.famS, userId: w.a, role: 'nanny' });
+      },
+    ],
+    [
+      'Linq removed their one parent, and a co-parent of theirs sits there as a parent of another family',
+      async (w) => {
+        await unseatMultiFamilyMember(db.database, {
+          chatId: CHAT,
+          participantHandle: S_PHONE,
+          now: at(4),
+        });
+        await db.database
+          .insert(schema.familyMembers)
+          .values({ familyId: w.famS, userId: w.a, role: 'co_parent' });
+      },
+    ],
+    [
+      'Linq removed their one parent, who still sits in another group',
+      async (w) => {
+        await seat(w.famS, w.s, S_PHONE, 'chat-owed-2');
+        await unseatMultiFamilyMember(db.database, {
+          chatId: CHAT,
+          participantHandle: S_PHONE,
+          now: at(4),
+        });
+      },
+    ],
+    [
+      'their one parent sits there only in a household seat',
+      async (w) => {
+        await left(w);
+        await joinShared(w.famS, w.s, S_PHONE);
+        await db.database
+          .update(schema.linqMultiFamilyMembers)
+          .set({ removedAt: at(4) })
+          .where(eq(schema.linqMultiFamilyMembers.familyId, w.famS));
+        await householdSeat(w.famS, w.s, S_PHONE);
+      },
+    ],
   ])(
     '%s: nothing of theirs changes, #ops is told, and the one that stayed is moved and told',
     async (_how, gone) => {
@@ -1888,22 +2024,309 @@ describe("a lock moves a household's copy only while that household is in the gr
     expect(net.pages).toEqual([expect.stringContaining('failure no_recipient.')]);
   });
 
-  it('a second lock does not move the copy of a family the first one found gone, even back in the group', async () => {
+  async function householdSeat(familyId: string, userId: string, phone: string) {
+    await db.database.insert(schema.linqGroupMembers).values({
+      chatId: CHAT,
+      familyId,
+      userId,
+      phoneE164Encrypted: encryptString(phone),
+      phoneE164Hash: phoneBlindIndex(phone),
+      role: 'parent',
+      seatedAt: new Date(),
+    });
+  }
+
+  const unjoined = (w: World) =>
+    db.database
+      .delete(schema.linqMultiFamilyJoins)
+      .where(eq(schema.linqMultiFamilyJoins.familyId, w.famS));
+
+  it.each<[string, (w: World) => Promise<unknown>, boolean]>([
+    [
+      'left it, and their other parent was never seated',
+      async (w) => {
+        expect(await left(w)).toMatchObject({ outcome: 'left' });
+        await person(w.famS, 'Sky', '+14375550184', 'co_parent');
+      },
+      false,
+    ],
+    [
+      'left it, and their parent still holds a household seat there',
+      async (w) => {
+        await householdSeat(w.famS, w.s, S_PHONE);
+        expect(await left(w)).toMatchObject({ outcome: 'left' });
+      },
+      false,
+    ],
+    [
+      'stayed, but Linq removed the one parent who sat there',
+      async (w) => {
+        await person(w.famS, 'Sky', '+14375550184', 'co_parent');
+        await unseatMultiFamilyMember(db.database, {
+          chatId: CHAT,
+          participantHandle: S_PHONE,
+          now: at(4),
+        });
+      },
+      false,
+    ],
+    ['still sits there by its join', async () => undefined, true],
+    ['never joined: it is there by its claim', unjoined, true],
+    [
+      'never joined this one, only another it has left: it is there by its claim',
+      async (w) => {
+        await unjoined(w);
+        await joinShared(w.famS, w.s, S_PHONE, 'chat-owed-2');
+        await db.database
+          .update(schema.linqMultiFamilyJoins)
+          .set({ leftAt: at(4) })
+          .where(eq(schema.linqMultiFamilyJoins.chatId, 'chat-owed-2'));
+      },
+      true,
+    ],
+    [
+      'never joined, and has claimed another chat since',
+      async (w) => {
+        await unjoined(w);
+        await db.database
+          .update(schema.families)
+          .set({ linqGroupChatId: 'chat-owed-2' })
+          .where(eq(schema.families.id, w.famS));
+      },
+      false,
+    ],
+    [
+      'never joined, and only its caregiver, a parent of another family, sits there',
+      async (w) => {
+        await unjoined(w);
+        await unseatMultiFamilyMember(db.database, {
+          chatId: CHAT,
+          participantHandle: S_PHONE,
+          now: at(4),
+        });
+        await db.database
+          .insert(schema.familyMembers)
+          .values({ familyId: w.famS, userId: w.a, role: 'nanny' });
+      },
+      false,
+    ],
+  ])('a family that claimed the chat and %s', async (_how, gone, moved) => {
     vi.stubEnv('LINQ_MULTI_FAMILY_GROUPS_ENABLED', 'true');
+    const w = await world();
+    const S = { userId: w.s, phone: S_PHONE };
+    await says('yes', S, NOW);
+    await oks(S, at(1));
+    await db.database
+      .update(schema.families)
+      .set({ linqGroupChatId: CHAT })
+      .where(eq(schema.families.id, w.famS));
+    await gone(w);
+    await vote(w, at(5));
+    await sayLock(w, at(5), fakeGroupPlanRsvpComposer(), {
+      send: async () => ({ providerMessageId: 'group-line' }),
+    });
+    const { id } = (await consentOf(w.famS)) ?? {};
+    expect(await week(w.famS)).toEqual([(moved ? NEW_START : OLD_START).toISOString()]);
+    expect(net.to(S_PHONE, 'calendar_moved')).toHaveLength(moved ? 1 : 0);
+    expect(net.pages).toEqual(moved ? [] : [page('not_moved', id)]);
+  });
+
+  it.each([
+    ['a lock found them gone', true],
+    ['no lock landed while they were away', false],
+  ] as const)(
+    'a family that left and came back: its old OK moves nothing, its new one does (%s)',
+    async (_when, lockedAway) => {
+      vi.stubEnv('LINQ_MULTI_FAMILY_GROUPS_ENABLED', 'true');
+      const w = await world();
+      const A = { userId: w.a, phone: A_PHONE };
+      const S = { userId: w.s, phone: S_PHONE };
+      await says('yes', A, NOW);
+      await oks(A, at(0.2));
+      await says('yes', S, at(0.4));
+      await oks(S, at(0.6));
+      vi.setSystemTime(at(4));
+      expect(await left(w)).toMatchObject({ outcome: 'left' });
+      if (lockedAway) await lock(w, at(5));
+      vi.setSystemTime(at(20));
+      await joinShared(w.famS, w.s, S_PHONE);
+      net.pages.length = 0;
+      await lock(w, at(30), THIRD_START);
+
+      expect(await week(w.famS)).toEqual([OLD_START.toISOString()]);
+      expect(net.to(S_PHONE, 'calendar_moved')).toEqual([]);
+      expect(asksFor(S_PHONE, 'Dec 4')).toEqual([]);
+      expect(net.pages).toEqual([page('not_moved', (await consentOf(w.famS))?.id)]);
+      // Positive control: the family that stayed.
+      expect(await week(w.famA)).toEqual([THIRD_START.toISOString()]);
+
+      // Their no takes Hale's copy off, their yes asks again, and that OK is one row.
+      await says('no', S, at(31));
+      expect(await week(w.famS)).toEqual([]);
+      await says('yes', S, at(32));
+      await taps(S, asksFor(S_PHONE, 'Dec 4')[0]?.id, at(33));
+      expect(await week(w.famS)).toEqual([THIRD_START.toISOString()]);
+      await lock(w, at(40));
+      expect(await week(w.famS)).toEqual([NEW_START.toISOString()]);
+    },
+  );
+
+  it('an ask a lock asked again after they came back: that OK is since they joined, and moves', async () => {
+    vi.stubEnv('LINQ_MULTI_FAMILY_GROUPS_ENABLED', 'true');
+    const w = await world();
+    const S = { userId: w.s, phone: S_PHONE };
+    await says('yes', S, NOW);
+    await left(w);
+    vi.setSystemTime(at(20));
+    await joinShared(w.famS, w.s, S_PHONE);
+    await lock(w, at(30));
+    await taps(S, asksFor(S_PHONE, 'Nov 30')[0]?.id, at(31));
+    expect(await week(w.famS)).toEqual([NEW_START.toISOString()]);
+    await lock(w, at(40), THIRD_START);
+    expect(await week(w.famS)).toEqual([THIRD_START.toISOString()]);
+    expect(net.pages).toEqual([]);
+  });
+
+  it("a row that names another family's event moves nothing of theirs", async () => {
+    const w = await world();
+    const S = { userId: w.s, phone: S_PHONE };
+    await says('yes', S, NOW);
+    await oks(S, at(1));
+    const [theirs] = await db.database
+      .insert(schema.familyEvents)
+      .values({ familyId: w.famA, title: 'A swim', startsAt: OLD_START, source: 'parent' })
+      .returning({ id: schema.familyEvents.id });
+    await db.database
+      .update(schema.linqGroupPlanCalendarConsents)
+      .set({ familyEventId: theirs?.id })
+      .where(eq(schema.linqGroupPlanCalendarConsents.familyId, w.famS));
+    await lock(w, at(2));
+    expect(await week(w.famA)).toEqual([OLD_START.toISOString()]);
+    expect(await audits(w.famS, 'linq_group_plan_calendar_moved')).toEqual([]);
+  });
+});
+
+describe('a copy a lock could not move is still the copy that household agreed to', () => {
+  type Who = { userId: string; phone: string };
+  const refuseMoves = (familyId: string) =>
+    db.exec(`
+      create or replace function refuse_move() returns trigger language plpgsql as $$
+      begin
+        if new.family_id = '${familyId}' and new.deleted_at is null then
+          raise exception 'copy move refused';
+        end if;
+        return new;
+      end $$;
+      create trigger refuse_move before update on family_events
+      for each row execute function refuse_move();
+    `);
+  const holds = (familyId: string, startsAt: Date) =>
+    db.database
+      .insert(schema.familyEvents)
+      .values({ familyId, title: 'Saturday picnic', startsAt, source: 'parent' });
+  const leaves = async (w: World) =>
+    expect(
+      await leaveFamilyFromSharedGroup(db.database, {
+        chatId: CHAT,
+        familyId: w.famS,
+        userId: w.s,
+        verbatim: 'take us out of this group',
+        now: at(4),
+      }),
+    ).toMatchObject({ outcome: 'left' });
+  const returns = async (w: World) => {
+    vi.setSystemTime(at(20));
+    await joinShared(w.famS, w.s, S_PHONE);
+  };
+  const nothing = async () => undefined;
+
+  const own = [NEW_START.toISOString()];
+  /** Why the first lock left it, what stops being so before the second, and their own rows. */
+  const reasons: [
+    string,
+    (w: World) => Promise<unknown>,
+    (w: World) => Promise<unknown>,
+    string[],
+  ][] = [
+    ['their week already held it', (w) => holds(w.famS, NEW_START), nothing, own],
+    ['they had left, and came back', leaves, returns, []],
+    ['they had left, and come back after a second lock', leaves, nothing, []],
+    [
+      'the write was refused',
+      (w) => refuseMoves(w.famS),
+      () => db.exec('drop trigger refuse_move on family_events'),
+      [],
+    ],
+  ];
+  const answers: [string, (w: World, who: Who) => Promise<unknown>][] = [
+    ['the group no', nothing],
+    [
+      'a decline in their 1:1, then the group no',
+      (_w, who) => oks(who, at(41), readsAs('decline')),
+    ],
+    ['a yes in their 1:1, then the group no', (_w, who) => oks(who, at(41))],
+  ];
+  const rows = reasons.flatMap((reason) =>
+    answers.flatMap((answer) =>
+      (['one lock', 'two locks', 'two locks, the second onto a start they hold'] as const).map(
+        (locks) => [reason[0], locks, answer[0], reason, answer] as const,
+      ),
+    ),
+  );
+
+  afterEach(() => db.exec('drop trigger if exists refuse_move on family_events'));
+
+  it.each(rows)('%s; %s; %s takes it off', async (_why, locks, _how, reason, [, answer]) => {
+    vi.stubEnv('LINQ_MULTI_FAMILY_GROUPS_ENABLED', 'true');
+    const [why, left, undone, theirs] = reason;
     const w = await world();
     const S = { userId: w.s, phone: S_PHONE };
     await says('yes', S, NOW);
     await oks(S, at(1));
     await left(w);
     await lock(w, at(5));
-    await joinShared(w.famS, w.s, S_PHONE);
-    await lock(w, at(30), THIRD_START);
-    expect(await week(w.famS)).toEqual([OLD_START.toISOString()]);
     expect(net.to(S_PHONE, 'calendar_moved')).toEqual([]);
-    expect(asksFor(S_PHONE, 'Dec 4')).toHaveLength(1);
-    // Their new yes is what moves it, and it is one row.
-    await taps(S, asksFor(S_PHONE, 'Dec 4')[0]?.id, at(31));
-    expect(await week(w.famS)).toEqual([THIRD_START.toISOString()]);
+    expect(await week(w.famS)).toContain(OLD_START.toISOString());
+    expect(net.pages).toEqual([page('not_moved', (await consentOf(w.famS))?.id)]);
+    await undone(w);
+    const held = locks === 'two locks, the second onto a start they hold';
+    if (held) await holds(w.famS, THIRD_START);
+    if (locks !== 'one lock') await lock(w, at(30), THIRD_START);
+    if (why === 'they had left, and come back after a second lock') await returns(w);
+
+    await answer(w, S);
+    await says('no', S, at(42));
+    expect((await week(w.famS)).sort()).toEqual(
+      held ? [...theirs, THIRD_START.toISOString()] : theirs,
+    );
+    expect(await audits(w.famS, 'linq_group_plan_calendar_removed')).toHaveLength(1);
+    expect(await consentOf(w.famS)).toBeUndefined();
+    // No lock asked about a plan whose copy Hale has on their calendar.
+    expect(net.to(S_PHONE, 'calendar_ask')).toHaveLength(1);
+  });
+
+  it.each([
+    ['their week already held the first start', (w: World) => holds(w.famS, NEW_START), nothing],
+    [
+      'the first write was refused',
+      (w: World) => refuseMoves(w.famS),
+      () => db.exec('drop trigger refuse_move on family_events'),
+    ],
+  ])('the next lock moves it and tells them: %s', async (_why, stuck, undone) => {
+    const w = await world();
+    const S = { userId: w.s, phone: S_PHONE };
+    await says('yes', S, NOW);
+    await oks(S, at(1));
+    await stuck(w);
+    await lock(w, at(5));
+    await undone();
+    await lock(w, at(30), THIRD_START);
+    expect(await week(w.famS)).toContain(THIRD_START.toISOString());
+    expect(await week(w.famS)).not.toContain(OLD_START.toISOString());
+    expect(net.to(S_PHONE, 'calendar_moved').map((line) => line.body)).toEqual([
+      expect.stringContaining('Dec 4'),
+    ]);
+    expect(net.pages).toHaveLength(1);
   });
 });
 

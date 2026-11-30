@@ -619,7 +619,7 @@ export type OwedLine =
   | { status: 'held' }
   /** Nobody in the household may be told. */
   | { status: 'no_recipient' }
-  /** The lock left this household's copy where it was. */
+  /** This household's copy is not where the plan is. */
   | { status: 'not_moved' }
   /** Nothing unprompted goes to this family any more. */
   | { status: 'erasure_scheduled' };
@@ -654,9 +654,10 @@ export async function askOwed(input: OwedInput, ports: CalendarTurnPorts): Promi
 }
 
 /**
- * The lock moved this household's copy ({@link lockPlanStart}) and the parent who agreed
- * hears it in a line the model writes; or it did not, and only #ops can say so. A copy the
- * household took off its calendar, before the lock or after, is nobody's news.
+ * The one copy this row names is where the plan is now, and the parent who agreed hears it
+ * in a line the model writes; or it is somewhere else (the lock could not move it, or the
+ * parent changed it since), and only #ops can say so. A copy the household took off its
+ * calendar, before the lock or after, is nobody's news.
  */
 export async function tellMoved(
   input: OwedInput,
@@ -664,11 +665,12 @@ export async function tellMoved(
   settle: () => Promise<void>,
 ): Promise<OwedLine> {
   const { familyEventId, familyId } = input.row;
-  if (!familyEventId) return { status: 'not_moved' };
-  if (!(await ports.store.copyOnCalendar({ familyEventId, familyId }))) {
+  const start = familyEventId ? await ports.store.copyStart({ familyEventId, familyId }) : null;
+  if (!start) {
     await settle();
     return { status: 'settled' };
   }
+  if (start.getTime() !== input.plan.startsAt?.getTime()) return { status: 'not_moved' };
   if (input.holdLine) return { status: 'held' };
   if (!input.userId) return { status: 'no_recipient' };
   const sent = await deliverPrivate(ports, {

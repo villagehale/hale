@@ -1,7 +1,7 @@
 import type { AgentClient } from '@hale/agent';
 import { pickLane } from '@hale/agent';
 import { type Database, schema } from '@hale/db';
-import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import type { ReplyLanguage } from '~/lib/channel/language';
 import { loadCronSkill } from '~/lib/cron/skill';
@@ -290,7 +290,7 @@ export function postgresGroupPlanHouseholds(database: Database): GroupPlanHouseh
         .from(schema.families)
         .where(eq(schema.families.linqGroupChatId, input.chatId))
         .limit(1);
-      const joined = await consentedJoinFamilyIds(database, input.chatId);
+      const joined = await consentedJoins(database, input.chatId);
       const seated = await liveSeatFamilies(database, input.chatId, input.userId);
       const removed = await removedSeatFamilies(database, input.chatId, input.userId);
       const eligible = parentFamilies.filter((id) => {
@@ -312,30 +312,63 @@ export function postgresGroupPlanHouseholds(database: Database): GroupPlanHouseh
 }
 
 /**
- * Whether this household is in the chat now: a parent of theirs resolves to it, and it is
- * the family that claimed the chat or one with a live consented join. A seat alone is not
+ * Whether this household is in the chat now, and has not left it since `since`. A household
+ * that ever joined is judged by that alone, claimed chat or not: a live consented join, and
+ * a parent of theirs in a live seat of the shared group. One that never joined is there
+ * when it claimed the chat and a parent of theirs resolves to it. A seat alone is not
  * enough here: what the group said is about to move this household's copy, or reach a
  * parent of it who asked nothing.
  */
 export async function householdInChat(
   database: Database,
-  input: { chatId: string; familyId: string },
+  input: { chatId: string; familyId: string; since?: Date },
 ): Promise<boolean> {
-  const [covering] = await database
+  const { chatId, familyId, since } = input;
+  const j = schema.linqMultiFamilyJoins;
+  const [everJoined] = await database
+    .select({ id: j.id })
+    .from(j)
+    .where(and(eq(j.chatId, chatId), eq(j.familyId, familyId)))
+    .limit(1);
+  if (everJoined) {
+    const joinedAt = (await consentedJoins(database, chatId)).get(familyId);
+    if (!joinedAt || (since && joinedAt > since)) return false;
+    const seat = schema.linqMultiFamilyMembers;
+    const [seated] = await database
+      .select({ id: seat.id })
+      .from(seat)
+      .innerJoin(
+        schema.familyMembers,
+        and(
+          eq(schema.familyMembers.userId, seat.userId),
+          eq(schema.familyMembers.familyId, seat.familyId),
+        ),
+      )
+      .where(
+        and(
+          eq(seat.chatId, chatId),
+          eq(seat.familyId, familyId),
+          isNull(seat.removedAt),
+          inArray(schema.familyMembers.role, [...PARENT_ROLES]),
+        ),
+      )
+      .limit(1);
+    return seated !== undefined;
+  }
+  const [claimed] = await database
     .select({ id: schema.families.id })
     .from(schema.families)
-    .where(eq(schema.families.linqGroupChatId, input.chatId))
+    .where(and(eq(schema.families.id, familyId), eq(schema.families.linqGroupChatId, chatId)))
     .limit(1);
-  const joined = await consentedJoinFamilyIds(database, input.chatId);
-  if (covering?.id !== input.familyId && !joined.has(input.familyId)) return false;
+  if (!claimed) return false;
   const members = await database
     .select({ userId: schema.familyMembers.userId })
     .from(schema.familyMembers)
-    .where(eq(schema.familyMembers.familyId, input.familyId));
+    .where(eq(schema.familyMembers.familyId, familyId));
   const homes = postgresGroupPlanHouseholds(database);
   for (const { userId } of members) {
-    const home = await homes.resolve({ chatId: input.chatId, userId });
-    if (home.status === 'one' && home.familyId === input.familyId) return true;
+    const home = await homes.resolve({ chatId, userId });
+    if (home.status === 'one' && home.familyId === familyId) return true;
   }
   return false;
 }
@@ -397,11 +430,16 @@ async function liveSeatFamilies(
   return new Set([...groupSeats, ...sharedSeats].map((row) => row.familyId));
 }
 
-async function consentedJoinFamilyIds(database: Database, chatId: string): Promise<Set<string>> {
+/** Each family with a live consented join to this chat, and when it joined. */
+async function consentedJoins(
+  database: Database,
+  chatId: string,
+): Promise<Map<string, Date | null>> {
   const joins = await database
     .select({
       familyId: schema.linqMultiFamilyJoins.familyId,
       consentRecordId: schema.linqMultiFamilyJoins.consentRecordId,
+      joinedAt: schema.linqMultiFamilyJoins.joinedAt,
     })
     .from(schema.linqMultiFamilyJoins)
     .where(
@@ -410,7 +448,7 @@ async function consentedJoinFamilyIds(database: Database, chatId: string): Promi
         isNull(schema.linqMultiFamilyJoins.leftAt),
       ),
     );
-  const ids = new Set<string>();
+  const found = new Map<string, Date | null>();
   for (const join of joins) {
     if (!join.consentRecordId) continue;
     const [consent] = await database
@@ -432,10 +470,10 @@ async function consentedJoinFamilyIds(database: Database, chatId: string): Promi
       consent.consentType === 'multi_family_group' &&
       consent.consentScope === chatId
     ) {
-      ids.add(join.familyId);
+      found.set(join.familyId, join.joinedAt);
     }
   }
-  return ids;
+  return found;
 }
 
 export interface GroupPlanCalendarWrite {

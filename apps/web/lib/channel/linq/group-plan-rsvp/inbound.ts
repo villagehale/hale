@@ -532,11 +532,13 @@ const OWED_FOR_MS = 24 * 60 * 60_000;
 /**
  * One household's owed line. A failure pages #ops and leaves the row owed, so the next run
  * tries it again on the same Linq key. A debt that is over (a day old, the plan closed or
- * past, nobody left to tell, or a copy the lock could not move) is dropped only after the
- * page that says so has left. One to a family that asked to be erased ends with no page:
- * nothing is wrong. No calendar is written here: the lock moved what it was going to.
+ * past, nobody left to tell, or a copy that is not where the plan is) is dropped only after
+ * the page that says so has left, and one a later lock or an answer replaced is not paged
+ * about: only a lock changes a plan's start, and it gives the row a new id. One to a family
+ * that asked to be erased ends with no page: nothing is wrong. No calendar is written here:
+ * the lock moved what it was going to.
  */
-async function settleOneHousehold(
+export async function settleOwedCalendar(
   ports: OwedPorts,
   { consent: row, plan, since }: OwedCalendar,
   inRun: boolean,
@@ -550,6 +552,7 @@ async function settleOneHousehold(
     else await store.releaseCalendarAsk(row.id, null, reason);
   };
   const drop = async (failure: CalendarEndingFailure) => {
+    if (!(await calendarStillOwed(database, row.id))) return;
     console.error(
       { outcome: 'group_plan_calendar_dropped', failure, ref: row.id, planId: row.planId },
       "group plan calendar: one household's owed line is over, not sent",
@@ -612,7 +615,7 @@ async function settleOneHousehold(
 /** Right after a lock ({@link lockPlanStart} wrote what is owed): every household's line. */
 export async function settleCalendarsAfterLock(ports: OwedPorts, planId: string): Promise<void> {
   for (const owed of await listOwedCalendars(ports.database, { planId })) {
-    await settleOneHousehold(ports, owed, false);
+    await settleOwedCalendar(ports, owed, false);
   }
 }
 
@@ -624,7 +627,7 @@ export async function retryOwedCalendars(ports: OwedPorts): Promise<{ owed: numb
   if (!linqGroupPlanRsvpCalendarEnabled()) return { owed: 0 };
   const since = new Date(ports.now.getTime() - COMPOSE_HOLD_FIRST_GAP_MS);
   const owed = await listOwedCalendars(ports.database, { since });
-  for (const household of owed) await settleOneHousehold(ports, household, true);
+  for (const household of owed) await settleOwedCalendar(ports, household, true);
   return { owed: owed.length };
 }
 
