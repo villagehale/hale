@@ -1,6 +1,13 @@
 import { type Database, schema } from '@hale/db';
 import { and, eq, inArray, isNotNull, lte, or } from 'drizzle-orm';
-import { erasePricingCheckoutRows } from '../billing/pricing-checkout.js';
+import {
+  type ErasureBillingOutcome,
+  endBillingForFamilyErasure,
+} from '../billing/erasure-billing.js';
+import {
+  erasePricingCheckoutRows,
+  erasePricingCheckoutRowsOf,
+} from '../billing/pricing-checkout.js';
 import { type CoParentDeparted, departCoParent } from '../channel/coparent/depart.js';
 import {
   type UndecodableIntakeOutcome,
@@ -19,7 +26,10 @@ import {
 import { CONNECTOR_PROVIDERS, type ConnectorProvider } from '../integrations/google-oauth.js';
 import {
   type FailurePageCounts,
+  UNBOUND_CHECKOUT_REASON,
+  pageErasureBillingNotEnded,
   pageErasureGoogleUnconfirmed,
+  recordErasureBillingNotEnded,
   recordErasureGoogleUnconfirmed,
   releaseErasedCrisisMarks,
 } from '../monitoring/failure-page.js';
@@ -230,6 +240,18 @@ export interface DeletionSweepSummary {
   /** Intake sessions of the erased families that would not decode, and the page about them.
    * Such a session never stops the erasure: zero sessions is `nothing_to_page`. */
   undecodableIntake: UndecodableIntakeOutcome;
+  /** Stripe subscriptions ended for families due for erasure, families kept because Stripe
+   * would not end one, families erased past their wait that Stripe may still bill, and
+   * unbound /pricing purchases removed but not cancelled. Each of the last two commits its
+   * page claim with its DELETE, and `page` is what paging them did. All zero while the
+   * refund flags are off. */
+  erasureBilling: {
+    cancelled: number;
+    notEnded: number;
+    erasedNotEnded: number;
+    unboundLeft: number;
+    page: FailurePageCounts | 'nothing_to_page' | 'page_failed';
+  };
 }
 
 /** A Google row of a due family. Past the wait, `google_unconfirmed` is a revoke Google
@@ -255,8 +277,11 @@ export function erasureGoogleLogLine(summary: DeletionSweepSummary) {
   return { googleRevokePending, googleEndFailed, pastGoogleWait, google };
 }
 
-/** Pages #ops with every owed erasure claim (failure-page.ts). */
-type PageErasureGoogle = () => Promise<FailurePageCounts>;
+/** Pages #ops with every owed claim of one kind (failure-page.ts). */
+type PageErasureClaims = () => Promise<FailurePageCounts>;
+
+/** Ends what Stripe still bills a family for, before the family is erased. */
+type EndErasureBilling = (familyId: string) => Promise<ErasureBillingOutcome>;
 
 /**
  * How long a due family is kept waiting for Google: its scheduled deletion plus the same
@@ -335,6 +360,40 @@ async function purgeFamilyStorage(
 }
 
 /**
+ * Deletes the checkout rows of a family whose billing was ended, and records the #ops pages
+ * for what Stripe may still bill: the family itself past its wait, a purchase bound to it
+ * after Stripe was read, and a purchase no family holds.
+ */
+async function eraseBilledCheckouts(
+  tx: Database,
+  familyId: string,
+  billing: Extract<ErasureBillingOutcome, { status: 'ended' | 'past_wait' }>,
+): Promise<{ notEnded: number; unbound: number }> {
+  const rows = await erasePricingCheckoutRowsOf(tx, familyId);
+  const idsOf = (found: typeof rows) => found.flatMap((row) => row.subscriptionId ?? []);
+  const unbound = rows.filter((row) => row.boundFamilyId === null);
+  if (unbound.length > 0) {
+    await recordErasureBillingNotEnded(tx, {
+      familyId,
+      reason: UNBOUND_CHECKOUT_REASON,
+      subscriptionIds: idsOf(unbound),
+    });
+  }
+  const late = idsOf(rows.filter((row) => row.boundFamilyId !== null)).filter(
+    (id) => !billing.subscriptionIds.includes(id),
+  );
+  if (billing.status === 'ended' && late.length === 0) {
+    return { notEnded: 0, unbound: unbound.length };
+  }
+  await recordErasureBillingNotEnded(tx, {
+    familyId,
+    reason: billing.status === 'past_wait' ? billing.reason : 'bound_during_sweep',
+    subscriptionIds: billing.status === 'past_wait' ? [...billing.subscriptionIds, ...late] : late,
+  });
+  return { notEnded: 1, unbound: unbound.length };
+}
+
+/**
  * The closing leg of the reversible-by-grace deletion: hard-delete every family
  * whose grace window has elapsed. Per family the bytes go BEFORE the row —
  * purgeFamilyStorage empties the bucket, THEN a single DELETE drops the family and
@@ -362,7 +421,10 @@ export async function runDeletionSweep(
   database: Database,
   now: Date = new Date(),
   removeObject: RemoveObject = removeDocument,
-  pageErasureGoogle: PageErasureGoogle = () => pageErasureGoogleUnconfirmed(database, { now }),
+  pageErasureGoogle: PageErasureClaims = () => pageErasureGoogleUnconfirmed(database, { now }),
+  endBilling: EndErasureBilling = (familyId) =>
+    endBillingForFamilyErasure(database, familyId, { now }),
+  pageErasureBilling: PageErasureClaims = () => pageErasureBillingNotEnded(database, { now }),
 ): Promise<DeletionSweepSummary> {
   const due = await selectFamiliesDueForDeletion(database, now);
   // FIRST, because the cascade deletes keys and pending tokens and deleting a key revokes
@@ -378,7 +440,28 @@ export async function runDeletionSweep(
   let googleEndFailed = 0;
   const pastWait = { unconfirmed: 0, endFailed: 0 };
   const erasedPastWait = new Map<string, { unconfirmed: number; endFailed: number }>();
+  const erasureBilling: DeletionSweepSummary['erasureBilling'] = {
+    cancelled: 0,
+    notEnded: 0,
+    erasedNotEnded: 0,
+    unboundLeft: 0,
+    page: 'nothing_to_page',
+  };
+  const billed = new Map<
+    string,
+    Extract<ErasureBillingOutcome, { status: 'ended' | 'past_wait' }>
+  >();
   for (const familyId of due) {
+    // Before anything irreversible: a family Stripe still bills is kept, and paged, until
+    // its subscriptions are ended or its erasure wait runs out. Nothing is read while the
+    // refund flags are off.
+    const billing = await endBilling(familyId);
+    if (billing.status !== 'off') erasureBilling.cancelled += billing.cancelled;
+    if (billing.status === 'not_ended') {
+      erasureBilling.notEnded += 1;
+      continue;
+    }
+    if (billing.status !== 'off') billed.set(familyId, billing);
     let settled: ErasureSettlement[] | null = null;
     try {
       settled = await endGoogleForFamilyErasure(database, familyId);
@@ -461,24 +544,36 @@ export async function runDeletionSweep(
   }
 
   // Before the family delete. The checkout row's family pointer only SET NULLs,
-  // which would keep the phone ciphertext after the household is gone.
-  await erasePricingCheckoutRows(database, familyIds);
+  // which would keep the phone ciphertext after the household is gone. A family whose billing
+  // was ended above loses its rows beside its own DELETE instead.
+  await erasePricingCheckoutRows(
+    database,
+    familyIds.filter((id) => !billed.has(id)),
+  );
 
   let purgedObjects = 0;
   for (const familyId of familyIds) {
     purgedObjects += await purgeFamilyStorage(database, familyId, removeObject);
     const unconfirmed = erasedPastWait.get(familyId);
-    if (unconfirmed === undefined) {
+    const billing = billed.get(familyId);
+    if (unconfirmed === undefined && billing === undefined) {
       await database.delete(schema.families).where(eq(schema.families.id, familyId));
       continue;
     }
-    // The page's record commits with the DELETE: a throw later in this sweep cannot lose
-    // it, and a DELETE that fails records nothing.
-    await database.transaction(async (rawTx) => {
+    // Each page's record commits with the DELETE: a throw later in this sweep cannot lose
+    // it, and a DELETE that fails records nothing. A checkout row can be the only thing that
+    // names a subscription, so it goes here too, after the purge a later sweep may retry.
+    const left = await database.transaction(async (rawTx) => {
       const tx = rawTx as unknown as Database;
-      await recordErasureGoogleUnconfirmed(tx, unconfirmed);
+      if (unconfirmed) await recordErasureGoogleUnconfirmed(tx, unconfirmed);
+      const counts = billing
+        ? await eraseBilledCheckouts(tx, familyId, billing)
+        : { notEnded: 0, unbound: 0 };
       await tx.delete(schema.families).where(eq(schema.families.id, familyId));
+      return counts;
     });
+    erasureBilling.erasedNotEnded += left.notEnded;
+    erasureBilling.unboundLeft += left.unbound;
   }
   const undecodableIntake = await releaseErasedHolds(database, erasedHolds);
   // AFTER the families, and on the same tick rather than a cron of its own: an erasure
@@ -506,6 +601,17 @@ export async function runDeletionSweep(
       );
     }
   }
+  if (erasureBilling.erasedNotEnded + erasureBilling.unboundLeft > 0) {
+    try {
+      erasureBilling.page = await pageErasureBilling();
+    } catch (err) {
+      erasureBilling.page = 'page_failed';
+      console.error(
+        { error: err instanceof Error ? err.name : 'unknown' },
+        'deletion sweep: erasure billing page threw',
+      );
+    }
+  }
   return {
     erased: familyIds.length,
     purgedObjects,
@@ -515,5 +621,6 @@ export async function runDeletionSweep(
     google,
     orphans,
     undecodableIntake,
+    erasureBilling,
   };
 }

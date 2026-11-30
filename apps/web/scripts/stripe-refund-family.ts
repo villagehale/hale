@@ -1,15 +1,23 @@
 #!/usr/bin/env tsx
 // Ops path: full refund of a family's latest paid Stripe charge (no amount,
-// no window), then cancel the subscription. Dry-run unless --apply is passed.
-// Prints ids and named outcomes only — no parent-facing copy, no secrets.
+// no window), then cancel the subscription it paid for. Dry-run unless --apply is passed.
+// Prints ids, named outcomes and the operator's next step — no parent-facing copy, no
+// secrets. A run first finishes a refund an earlier run left open and then refunds nothing;
+// it never refunds an older charge. Exits 1 when something is left for the operator.
 //
 //   pnpm stripe:refund-family -- --family <family-uuid>
 //   pnpm stripe:refund-family -- --family <family-uuid> --apply
 //
-// Needs DATABASE_URL and STRIPE_SECRET_KEY.
+// Needs DATABASE_URL and STRIPE_SECRET_KEY. A restricted key needs Charges and Refunds write,
+// Invoices read, Payment Intents read and Subscriptions write.
 
 import { createDb } from '@hale/db';
-import { refundFamilyLatestPayment, stripeRefundApiFromEnv } from '../lib/billing/refund-family';
+import {
+  refundFamilyLatestPayment,
+  refundNeedsOperator,
+  refundNextStep,
+  stripeRefundApiFromEnv,
+} from '../lib/billing/refund-family';
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -33,4 +41,5 @@ const result = await refundFamilyLatestPayment({
   actor: 'ops',
 });
 console.info(JSON.stringify(result));
-process.exit(result.status === 'failed' ? 1 : 0);
+console.info(refundNextStep(result));
+process.exit(refundNeedsOperator(result) ? 1 : 0);

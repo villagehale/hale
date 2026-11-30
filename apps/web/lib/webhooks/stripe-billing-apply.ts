@@ -6,6 +6,7 @@ import {
   stripeClearDeletedSubscriptionEnabled,
   stripeRefundEndsSubscriptionEnabled,
 } from '~/lib/billing/flags';
+import { pricingPurchaseFor } from '~/lib/billing/pricing-checkout';
 import { decidePaidSessionGrant } from '~/lib/billing/session-price-guard';
 import {
   type RefundedCharge,
@@ -27,6 +28,7 @@ import {
   planReaderFor,
   retryFromFailure,
   settleFamilyPlan,
+  settleUnboundRefund,
   writeHeldRow,
 } from './settle-family-plan.js';
 import {
@@ -75,6 +77,8 @@ export type ApplyStripeBillingResult =
   | { status: 'duplicate' }
   | { status: 'no_tier' }
   | { status: 'unbound' }
+  /** A direct checkout no family has bound: its subscription ended and it cannot be bound. */
+  | { status: 'unbound_ended' }
   | { status: 'unknown_family' }
   | { status: 'ignored' }
   | { status: 'refund_ready'; opsAlert: OpsPageOutcome }
@@ -90,12 +94,33 @@ export type ApplyStripeBillingResult =
     }
   | {
       status: 'unresolved';
-      reason: 'no_family' | 'dispute_needs_review' | PlanHoldReason;
+      reason:
+        | 'no_family'
+        | 'dispute_needs_review'
+        | 'partial_refund_unresolved'
+        | 'refund_failed'
+        | PlanHoldReason;
       opsAlert: OpsPageOutcome;
     }
   | PlanRetry;
 
-type UnresolvedRevokeReason = 'no_family' | 'subscription_unresolved' | 'dispute_needs_review';
+type UnresolvedRevokeReason =
+  | 'no_family'
+  | 'subscription_unresolved'
+  | 'dispute_needs_review'
+  | 'partial_refund_unresolved'
+  | 'refund_failed';
+
+/** What a charge event read through the pinned reader is about. */
+type LinkedChargeKind = 'refund' | 'partial_refund' | 'dispute' | 'refund_failed';
+
+/** The reason a charge event of each kind pages under when nothing ties it to a plan. */
+const UNTIED_REASON: Record<LinkedChargeKind, UnresolvedRevokeReason> = {
+  refund: 'subscription_unresolved',
+  partial_refund: 'partial_refund_unresolved',
+  dispute: 'dispute_needs_review',
+  refund_failed: 'refund_failed',
+};
 
 export interface ApplyStripeBillingDeps {
   now?: Date;
@@ -149,10 +174,16 @@ export async function applyStripeBillingEvent(
     return markRefundReady(event, eventId, priceDecision, database, priceTierMap, deps);
   }
   if (stripeBillingRevokeEnabled(env)) {
+    if (stripeRefundEndsSubscriptionEnabled(env) && stripeEventType(event) === 'refund.failed') {
+      return settleRefundFailed(event, eventId, database, deps);
+    }
     const revoke = chargeRevokeDecision(event);
     if (revoke.action !== 'ignore') {
       if (stripeRefundEndsSubscriptionEnabled(env) && isFullRefund(revoke)) {
         return settleRefund(event, eventId, database, priceTierMap, deps);
+      }
+      if (stripeRefundEndsSubscriptionEnabled(env) && revoke.kind === 'refund') {
+        return recordPartialRefund(event, eventId, database, deps);
       }
       if (stripeRefundEndsSubscriptionEnabled(env) && revoke.kind === 'dispute') {
         return settleDispute(event, eventId, database, deps);
@@ -328,23 +359,32 @@ function lifecycleSignal(
   };
 }
 
-/** Links the charge through the pinned read. `done` is an outcome to return as it stands. */
+/**
+ * Links the charge through the pinned read. `done` is an outcome to return as it stands.
+ * `familyId: null` is a paid direct checkout no family has bound yet.
+ */
 async function readLinkedCharge(
   event: unknown,
   eventId: string,
-  refund: boolean,
+  kind: LinkedChargeKind,
   database: Database,
   deps: ApplyStripeBillingDeps,
-): Promise<{ done: ApplyStripeBillingResult } | { charge: RefundedCharge; familyId: string }> {
+): Promise<
+  | { done: ApplyStripeBillingResult }
+  | { charge: RefundedCharge; familyId: string }
+  | { charge: RefundedCharge; familyId: null; purchaseId: string }
+> {
   if (await eventAlreadyClaimed(database, eventId)) return { done: { status: 'duplicate' } };
   const { chargeId } = chargeLinkFromStripeEvent(event);
-  const namedFamily = await familyIdForLinkedCharge(
-    {
-      familyId: familyIdFromStripeEvent(event),
-      customerId: stripeRefsFromStripeEvent(event).customerId,
-    },
-    database,
-  );
+  const named = {
+    familyId: familyIdFromStripeEvent(event),
+    customerId: stripeRefsFromStripeEvent(event).customerId,
+    subscriptionId: null,
+  };
+  const namedFamily =
+    (await familyIdForLinkedCharge(named, database)) ??
+    (await pricingPurchaseFor(database, named))?.boundFamilyId ??
+    null;
   // Stripe can name a family Hale has erased. audit_log's foreign key would throw,
   // the claim would roll back, and Stripe would retry with no page.
   if (namedFamily && !(await familyOnFile(database, namedFamily))) {
@@ -354,14 +394,7 @@ async function readLinkedCharge(
   if (!chargeId) {
     return {
       done: knownFamily
-        ? await unresolvedRevoke(
-            eventId,
-            refund ? 'subscription_unresolved' : 'dispute_needs_review',
-            knownFamily,
-            database,
-            deps,
-            true,
-          )
+        ? await unresolvedRevoke(eventId, UNTIED_REASON[kind], knownFamily, database, deps, true)
         : await unresolvedRevoke(eventId, 'no_family', null, database, deps, true),
     };
   }
@@ -375,7 +408,7 @@ async function readLinkedCharge(
         eventId,
         familyId: knownFamily,
         eventCreated: eventCreatedSeconds(event),
-        refund,
+        refund: kind === 'refund',
         subscriptionId: null,
         periodEnd: null,
       },
@@ -385,12 +418,18 @@ async function readLinkedCharge(
     if (retry) return { done: retry };
     throw err;
   }
+  const purchase = await pricingPurchaseFor(database, charge);
   const familyId =
     knownFamily ??
     (await familyIdForLinkedCharge(
       { familyId: charge.familyId, customerId: charge.customerId },
       database,
-    ));
+    )) ??
+    purchase?.boundFamilyId ??
+    null;
+  if (!familyId && purchase && !purchase.bound) {
+    return { charge, familyId: null, purchaseId: purchase.id };
+  }
   if (!familyId || !(await familyOnFile(database, familyId))) {
     return { done: await unresolvedRevoke(eventId, 'no_family', null, database, deps, true) };
   }
@@ -414,28 +453,27 @@ async function settleRefund(
   priceTierMap: PriceTierMap,
   deps: ApplyStripeBillingDeps,
 ): Promise<ApplyStripeBillingResult> {
-  const read = await readLinkedCharge(event, eventId, true, database, deps);
+  const read = await readLinkedCharge(event, eventId, 'refund', database, deps);
   if ('done' in read) return read.done;
   const { charge, familyId } = read;
   if (!charge.subscriptionId || !charge.invoice) {
     return unresolvedRevoke(eventId, 'subscription_unresolved', familyId, database, deps, true);
   }
-  return settleFamilyPlan(
-    familyId,
-    {
-      kind: 'refund',
-      eventId,
-      eventCreated: eventCreatedSeconds(event),
-      customerId: charge.customerId,
-      subscriptionId: charge.subscriptionId,
-      invoice: charge.invoice,
-      chargeId: charge.chargeId,
-      chargeAmountCaptured: charge.amountCaptured,
-    },
-    database,
-    priceTierMap,
-    deps,
-  );
+  const signal: Extract<PlanSignal, { kind: 'refund' }> = {
+    kind: 'refund',
+    eventId,
+    eventCreated: eventCreatedSeconds(event),
+    customerId: charge.customerId,
+    subscriptionId: charge.subscriptionId,
+    invoice: charge.invoice,
+    chargeId: charge.chargeId,
+    chargeAmountCaptured: charge.amountCaptured,
+  };
+  if (read.familyId !== null) {
+    return settleFamilyPlan(read.familyId, signal, database, priceTierMap, deps);
+  }
+  const settled = await settleUnboundRefund(signal, read.purchaseId, database, deps);
+  return settled === 'bound' ? settleRefund(event, eventId, database, priceTierMap, deps) : settled;
 }
 
 /**
@@ -448,8 +486,11 @@ async function settleDispute(
   database: Database,
   deps: ApplyStripeBillingDeps,
 ): Promise<ApplyStripeBillingResult> {
-  const read = await readLinkedCharge(event, eventId, false, database, deps);
+  const read = await readLinkedCharge(event, eventId, 'dispute', database, deps);
   if ('done' in read) return read.done;
+  if (read.familyId === null) {
+    return unresolvedRevoke(eventId, 'dispute_needs_review', null, database, deps, true);
+  }
   const [family] = await database
     .select({ id: schema.families.id })
     .from(schema.families)
@@ -458,6 +499,67 @@ async function settleDispute(
   return family
     ? unresolvedRevoke(eventId, 'dispute_needs_review', family.id, database, deps, true)
     : unresolvedRevoke(eventId, 'no_family', null, database, deps, true);
+}
+
+/**
+ * Part of a payment back never ends the plan or the subscription. It is recorded against
+ * the subscription it paid, and a person is paged when Stripe does not say which one.
+ */
+async function recordPartialRefund(
+  event: unknown,
+  eventId: string,
+  database: Database,
+  deps: ApplyStripeBillingDeps,
+): Promise<ApplyStripeBillingResult> {
+  const read = await readLinkedCharge(event, eventId, 'partial_refund', database, deps);
+  if ('done' in read) return read.done;
+  const { charge, familyId } = read;
+  if (!charge.subscriptionId || !charge.invoice) {
+    return unresolvedRevoke(eventId, 'partial_refund_unresolved', familyId, database, deps, true);
+  }
+  return database.transaction(async (tx): Promise<ApplyStripeBillingResult> => {
+    if (!(await claimEvent(tx, eventId))) return { status: 'duplicate' };
+    // No family holds this purchase yet, so there is no plan to keep and no row to write.
+    if (familyId === null) return { status: 'kept', reason: 'partial_refund' };
+    const [current] = await tx
+      .select({ planTier: schema.families.planTier })
+      .from(schema.families)
+      .where(eq(schema.families.id, familyId))
+      .limit(1);
+    if (!current) return { status: 'unknown_family' };
+    await tx.insert(schema.auditLog).values({
+      familyId,
+      actor: 'system',
+      actionTaken: 'billing_refunded',
+      targetTable: 'families',
+      targetId: familyId,
+      after: {
+        planTier: current.planTier,
+        source: 'stripe',
+        stripeEventId: eventId,
+        stripeCustomerId: charge.customerId,
+        subscriptionId: charge.subscriptionId,
+        reason: 'partial_refund',
+        tierChanged: false,
+      },
+    });
+    return { status: 'kept', reason: 'partial_refund' };
+  });
+}
+
+/**
+ * Stripe can fail a refund after it succeeded, by which time the plan may have moved and
+ * the subscription been cancelled. A cancel cannot be undone, so a person is paged.
+ */
+async function settleRefundFailed(
+  event: unknown,
+  eventId: string,
+  database: Database,
+  deps: ApplyStripeBillingDeps,
+): Promise<ApplyStripeBillingResult> {
+  const read = await readLinkedCharge(event, eventId, 'refund_failed', database, deps);
+  if ('done' in read) return read.done;
+  return unresolvedRevoke(eventId, 'refund_failed', read.familyId, database, deps, true);
 }
 
 interface LinkedCharge {

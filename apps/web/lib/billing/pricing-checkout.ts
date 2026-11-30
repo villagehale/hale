@@ -276,6 +276,32 @@ async function loadPayment(database: Database, sessionId: string): Promise<Payme
   return row ?? null;
 }
 
+/** The direct checkout a Stripe subscription or customer came from. No family while unbound. */
+export async function pricingPurchaseFor(
+  database: Database,
+  ref: { subscriptionId: string | null; customerId: string | null },
+): Promise<{ id: string; bound: boolean; boundFamilyId: string | null } | null> {
+  for (const match of [
+    ref.subscriptionId
+      ? eq(schema.pricingCheckoutPayments.stripeSubscriptionId, ref.subscriptionId)
+      : null,
+    ref.customerId ? eq(schema.pricingCheckoutPayments.stripeCustomerId, ref.customerId) : null,
+  ]) {
+    if (!match) continue;
+    const [row] = await database
+      .select({
+        id: schema.pricingCheckoutPayments.id,
+        boundAt: schema.pricingCheckoutPayments.boundAt,
+        boundFamilyId: schema.pricingCheckoutPayments.boundFamilyId,
+      })
+      .from(schema.pricingCheckoutPayments)
+      .where(match)
+      .limit(1);
+    if (row) return { id: row.id, bound: row.boundAt !== null, boundFamilyId: row.boundFamilyId };
+  }
+  return null;
+}
+
 async function ensurePayment(
   database: Database,
   sessionId: string,
@@ -921,4 +947,71 @@ export async function erasePricingCheckoutRows(
             inArray(schema.pricingCheckoutPayments.boundPhoneE164Hash, hashes),
           ),
     );
+}
+
+/**
+ * The same erasure with billing on, for one family and in the transaction of its DELETE. A
+ * purchase a verified code bound to another family is that family's: it keeps its row and
+ * Stripe ids, and loses only the erased family's number. Returns the deleted rows, each the
+ * last thing in Hale that names its subscription.
+ */
+export async function erasePricingCheckoutRowsOf(
+  tx: Database,
+  familyId: string,
+): Promise<{ subscriptionId: string | null; boundFamilyId: string | null }[]> {
+  const purchase = schema.pricingCheckoutPayments;
+  const channels = await tx
+    .select({ hash: schema.parentChannels.phoneE164Hash })
+    .from(schema.parentChannels)
+    .where(eq(schema.parentChannels.familyId, familyId));
+  const hashes = [...new Set(channels.map((row) => row.hash))];
+  const matches = or(
+    inArray(purchase.phoneE164Hash, hashes),
+    inArray(purchase.boundPhoneE164Hash, hashes),
+  );
+  // The order in which a code check takes its rows: the code, the purchase, the family. A
+  // code can also have gone to the erased family's number on a purchase that names another.
+  await tx.delete(schema.pricingCheckoutCodes).where(
+    or(
+      inArray(schema.pricingCheckoutCodes.phoneE164Hash, hashes),
+      inArray(
+        schema.pricingCheckoutCodes.stripeSessionId,
+        tx
+          .select({ id: purchase.stripeSessionId })
+          .from(purchase)
+          .where(or(eq(purchase.boundFamilyId, familyId), matches)),
+      ),
+    ),
+  );
+  // Deleted before cleared: a bind that commits between the two is cleared by the second.
+  const deleted = await tx
+    .delete(purchase)
+    .where(or(eq(purchase.boundFamilyId, familyId), and(isNull(purchase.boundFamilyId), matches)))
+    .returning({
+      subscriptionId: purchase.stripeSubscriptionId,
+      boundFamilyId: purchase.boundFamilyId,
+    });
+  // A bind to this family that was in flight for that delete, on a number that is not the
+  // family's, is committed once the lock is ours, and no later one can commit.
+  await tx
+    .select({ id: schema.families.id })
+    .from(schema.families)
+    .where(eq(schema.families.id, familyId))
+    .for('update');
+  const boundMeanwhile = await tx
+    .delete(purchase)
+    .where(eq(purchase.boundFamilyId, familyId))
+    .returning({
+      subscriptionId: purchase.stripeSubscriptionId,
+      boundFamilyId: purchase.boundFamilyId,
+    });
+  await tx
+    .update(purchase)
+    .set({
+      phoneE164Encrypted: null,
+      phoneE164Hash: null,
+      boundPhoneE164Hash: sql`case when ${inArray(purchase.boundPhoneE164Hash, hashes)} then null else ${purchase.boundPhoneE164Hash} end`,
+    })
+    .where(and(isNotNull(purchase.boundFamilyId), matches));
+  return [...deleted, ...boundMeanwhile];
 }
