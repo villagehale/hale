@@ -12,6 +12,7 @@ import {
   PLAN_ASK_BACK_QUESTION,
   stoppedTurn,
 } from '../asks';
+import { browserUseSignupHardeningEnabled } from '../browser-use/flag';
 import { signupProviderHost } from '../consent';
 import { namesFacts } from '../parent-quote';
 import type { SignupRunInput, SignupRunResult } from '../run';
@@ -31,12 +32,12 @@ import { boundWallClock } from '../terms/cart';
 import { type DobReader, acceptDobReading, createDobReader } from '../terms/dob-reader';
 import { ageFitFromRule } from '../terms/evaluate';
 import { registrationPreflightEnabled } from '../terms/flag';
+import { priorChargeMayExist } from '../terms/prior-charge';
 import {
   type SignupTermsRead,
   type SignupTermsRow,
   askIsOnTerms,
   loadSignupTerms,
-  priorChargeUnknown,
   someOfferHasTerms,
   termsAskStamp,
 } from '../terms/store';
@@ -542,7 +543,7 @@ async function approveOnTerms(
     ...termsRead.row.shown,
     priorChargeUnknown:
       termsRead.row.shown.priorChargeUnknown ||
-      (await priorChargeUnknown(database, {
+      (await priorChargeMayExist(database, {
         familyId: input.familyId,
         childId: plan.childId,
         activityKey: plan.activityKey,
@@ -686,7 +687,7 @@ async function pickAsNewAsk(
     refund: null,
     currency: prior.status === 'read' ? prior.row.shown.currency : null,
     countsAgainstSeason: false,
-    priorChargeUnknown: await priorChargeUnknown(database, {
+    priorChargeUnknown: await priorChargeMayExist(database, {
       familyId: input.familyId,
       childId: plan.childId,
       activityKey: plan.activityKey,
@@ -905,7 +906,17 @@ async function planOnHold(
     offerId: plan.offerId,
     familyId: input.familyId,
   });
-  return terms.status === 'unreadable' || (terms.status === 'read' && !!terms.row.approved?.hold);
+  if (terms.status === 'unreadable') return true;
+  if (terms.status === 'read' && terms.row.approved?.hold) return true;
+  // VIL-825. The sweep reads this too, and joins no waitlist where it is true.
+  return (
+    browserUseSignupHardeningEnabled() &&
+    priorChargeMayExist(database, {
+      familyId: input.familyId,
+      childId: plan.childId,
+      activityKey: plan.activityKey,
+    })
+  );
 }
 
 /** The option with this id. A site can repeat an id, and then it names no one option. */

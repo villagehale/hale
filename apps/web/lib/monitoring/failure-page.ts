@@ -302,6 +302,8 @@ export const OPS_PAGE_VOCABULARY = {
   registration_receipt_unrecorded: {},
   registration_review_placed_order: {},
   registration_review_unread: {},
+  /** VIL-825 · a first run nobody read, or one that says it entered payment details. No review ran. */
+  registration_run_unread: {},
   /** An ops-stopped run whose ending cannot prove it left nothing at the provider. */
   registration_stop_unverified: {},
   /** VIL-756 · the same for a parent's own take-back. `notice` is what became of their text. */
@@ -450,6 +452,7 @@ const OPS_PAGE_PER_REF = [
   'checkout_unconfirmed_purchase',
   'registration_review_placed_order',
   'registration_review_unread',
+  'registration_run_unread',
   // VIL-715: one family's registration each, so a second family's in the same hour pages too.
   'registration_text_unwritten',
   'registration_terms_unreadable',

@@ -7,9 +7,11 @@ import type { ClaimShadow } from '~/lib/channel/reconcile/claim-shadow';
 import { refuseUnbackedSend } from '~/lib/channel/reconcile/gate';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
+import { pageOps } from '~/lib/monitoring/failure-page';
 import { scriptedClaimReader } from '~/lib/testing/claim-reader';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
 import { browserUseApi } from '../browser-use/client';
+import type { BrowserUseEngineDeps } from '../browser-use/engine';
 import { BROWSER_USE_SIGNUP_PAYMENT_ENABLED_ENV } from '../browser-use/flag';
 import {
   type BrowserUsePlanCheckpoint,
@@ -19,9 +21,10 @@ import {
   type PlanPayingToken,
   type PlanPaymentInput,
   type PlanResumeToken,
+  releasePlanRun,
   runBrowserUsePlanSignup,
 } from '../browser-use/plan-engine';
-import { storeProviderSession } from '../browser-use/vault';
+import { recordBrowserUseProfile, storeProviderSession } from '../browser-use/vault';
 import {
   PROVIDER_ACCOUNT_CREATE_ENABLED_ENV,
   PROVIDER_CREDENTIALS_ENABLED_ENV,
@@ -30,8 +33,15 @@ import { PROVIDER_CREDENTIALS_MASTER_KEY_ENV } from '../credentials/kms';
 import { saveProviderCredentials } from '../credentials/store';
 import { loginPurposeLine } from '../login-link/page-copy';
 import { lookupLoginLink } from '../login-link/store';
+import {
+  SIGNUP_HELP_SLOT_RELEASE_ENABLED_ENV,
+  claimSignupHelpAttempt,
+  signupHelpAttempted,
+} from '../signup-help-season';
 import { siteChoiceSchema } from '../site-choices';
 import { isOneSubmittingViolation, recordSignupOffer } from '../store';
+import { priorChargeMayExist } from '../terms/prior-charge';
+import { priorChargeUnknown } from '../terms/store';
 import type { PlanNoticePart } from './bubbles';
 import {
   REGISTRATION_ASSISTED_RUN_ENABLED_ENV,
@@ -46,8 +56,10 @@ import {
   PLAN_JOIN_LEAD_MS,
   PLAN_LEASE_MS,
   PLAN_MAX_LATE_MS,
+  PLAN_RUN_ALLOWANCE_USD,
   type PlanOutcomeNotice,
   type PlanRunDeps,
+  type PlanSignupRunner,
   runDueSignupPlans,
 } from './run';
 import {
@@ -56,6 +68,7 @@ import {
   claimDuePlan,
   parkSignupPlan,
   releaseUnstartedPlansBeforeOpen,
+  requestStopForRunningPlans,
   savePlanResume,
 } from './store';
 
@@ -114,6 +127,8 @@ beforeEach(async () => {
   await db.database.update(schema.authorizedSignupOffers).set({ browserUseCostUsd: null });
   vi.stubEnv(REGISTRATION_PLAN_RUN_ENABLED_ENV, 'true');
   vi.stubEnv('REGISTRATION_PREFLIGHT_ENABLED', '');
+  // VIL-825. This file is the sweep with the engines' refusals off; the last describe lights them.
+  vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', '');
   vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
 });
 afterEach(() => {
@@ -2429,5 +2444,1160 @@ describe("a co-parent plan cannot use the other parent's city login (VIL-704)", 
     const told = (await steps(none.offerId)).map((step) => step.step);
     expect(told).toContain('plan_finished');
     expect(told).not.toContain('plan_city_login_refused');
+  });
+});
+
+// VIL-825. The first run works in the parent's signed-in account, which may hold a saved card.
+// With BROWSER_USE_SIGNUP_HARDENING_ENABLED exactly true, a first run nobody read, or one that
+// says it entered payment details, is a charge of unknown amount with its own #ops page. Every
+// test runs the unhardened arm too: it is main, nothing charged and no such page.
+describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)', () => {
+  const HARDENING = 'BROWSER_USE_SIGNUP_HARDENING_ENABLED';
+  const LIVE_VIEW = 'https://live.browser-use.com/s/fixture-live-view-token';
+  const PLAN_SKILL = '# skill browser-use-plan-signup';
+  const REVIEW_SKILL = '# skill browser-use-checkout-review';
+  const PAYMENT_SKILL = '# skill browser-use-saved-card-payment';
+  const page = (site: string, offerId: string) => `Hale: ops page. site ${site}. ref ${offerId}.`;
+  const runUnread = (offerId: string) => page('registration_run_unread', offerId);
+
+  const CART_READ = {
+    provider_course_id: 'c-1',
+    session_label: 'Preschool Swim',
+    session_date: '2027-01-09',
+    session_time: null,
+    participant_first_name: 'Ada',
+    line_count: 1,
+    quantity: 1,
+  };
+  const AT_CHECKOUT = {
+    outcome: 'reached_checkout',
+    detail: 'none',
+    choice_index: 0,
+    checkout_url: `https://${AUTO_HOST}/Checkout`,
+    cart_total_cents: 9800,
+    cart_currency: 'cad',
+    hold_minutes: 5,
+    saved_card_on_file: true,
+    security_code_required: false,
+    payment_details_entered: false,
+    cart_read: CART_READ,
+  };
+  const PAYMENT_ENTERED = {
+    ...AT_CHECKOUT,
+    outcome: 'needs_human',
+    choice_index: null,
+    cart_total_cents: null,
+    payment_details_entered: true,
+  };
+  const REVIEWED = {
+    outcome: 'ready_to_place',
+    detail: 'none',
+    total_cents: 9800,
+    currency: 'cad',
+    tax_cents: 0,
+    fees_cents: 0,
+    saved_card_selected: true,
+    order_placed: false,
+    cart_read: CART_READ,
+  };
+  const PAID_ANSWER = {
+    outcome: 'paid',
+    detail: 'none',
+    confirmation_number: 'R-55120',
+    amount_charged_cents: 9800,
+  };
+
+  beforeEach(async () => {
+    await db.database.delete(schema.authorizedSignupOffers);
+    vi.stubEnv(BROWSER_USE_SIGNUP_PAYMENT_ENABLED_ENV, 'true');
+  });
+
+  /**
+   * The real plan engine on a fake Browser Use: each run answers as the skill it was created
+   * with. No request leaves the process. `created` is every run's skill, in order.
+   */
+  function realEngine(answers: {
+    first: Record<string, unknown>;
+    /**
+     * The review's run fails; the first run's answer is lost in transit; or its create is, is
+     * answered 503, or is refused.
+     */
+    breaks?: 'review_fails' | 'first_read_drops' | 'create_drops' | 'create_5xx' | 'create_refused';
+    /** Lands while the first run is going. */
+    midRun?: () => Promise<unknown>;
+  }) {
+    const created: string[] = [];
+    let landed = false;
+    const fetchImpl = async (url: string, init: RequestInit) => {
+      const path = new URL(url).pathname.replace('/api/v4', '');
+      if (init.method === 'POST' && path === '/runs') {
+        created.push(String(JSON.parse(String(init.body)).task).split('\n')[0] ?? '');
+        if (answers.breaks === 'create_drops') throw new TypeError('fetch failed');
+        if (answers.breaks === 'create_5xx') return new Response('', { status: 503 });
+        if (answers.breaks === 'create_refused') return new Response('', { status: 422 });
+        return Response.json({ id: `run-${created.length}`, sessionId: 'bu-session-1' });
+      }
+      const index = /^\/runs\/run-(\d+)/.exec(path)?.[1];
+      const skill = index ? created[Number(index) - 1] : undefined;
+      if (skill && path.endsWith('/status')) {
+        if (!landed) {
+          landed = true;
+          await answers.midRun?.();
+        }
+        const failed = skill === REVIEW_SKILL && answers.breaks === 'review_fails';
+        return Response.json({ status: failed ? 'failed' : 'completed' });
+      }
+      if (skill && path.endsWith('/events')) {
+        const data = { live_view_url: LIVE_VIEW, browser_session_id: 'browser-1' };
+        return Response.json({ events: [{ id: 1, type: 'browser.ready', data }], nextAfter: null });
+      }
+      if (skill && path.endsWith('/cancel')) {
+        return Response.json({ id: `run-${index}`, status: 'cancelled' });
+      }
+      if (skill === PLAN_SKILL && answers.breaks === 'first_read_drops') {
+        throw new TypeError('fetch failed');
+      }
+      if (skill) {
+        return Response.json({
+          id: `run-${index}`,
+          status: 'completed',
+          sessionId: 'bu-session-1',
+          output:
+            skill === PLAN_SKILL ? answers.first : skill === REVIEW_SKILL ? REVIEWED : PAID_ANSWER,
+          error: null,
+          totalCostUsd: '0.0400',
+        });
+      }
+      if (path === '/sessions/bu-session-1/cost') {
+        return Response.json({ sessionId: 'bu-session-1', totalCostUsd: '0.060000' });
+      }
+      if (init.method === 'PATCH' && path.startsWith('/browsers/')) return Response.json({});
+      throw new Error(`unexpected ${init.method} ${path}`);
+    };
+    const engine: BrowserUseEngineDeps = {
+      api: browserUseApi({ apiKey: 'test-key', fetch: fetchImpl as never }),
+      seeder: null,
+      loadTask: async (skill) => `# skill ${skill}`,
+      sleep: async () => undefined,
+      now: () => NOW,
+    };
+    const runner: PlanSignupRunner = {
+      run: (input) => runBrowserUsePlanSignup(input, engine),
+      release: (resume) => releasePlanRun(resume, engine),
+      settlePayment: async () => {
+        throw new Error('no payment under way');
+      },
+    };
+    return { runner, created };
+  }
+
+  type Family = Awaited<ReturnType<typeof plannedFamily>>;
+
+  /** A due plan bound to the terms Hale read, on a saved login that has its browser profile. */
+  async function boundFamily(): Promise<Family> {
+    const family = await plannedFamily();
+    await bindTerms(family);
+    const [session] = await db.database
+      .select({ id: schema.providerSignupSessions.id })
+      .from(schema.providerSignupSessions)
+      .where(eq(schema.providerSignupSessions.familyId, family.familyId));
+    await recordBrowserUseProfile(db.database, {
+      sessionRowId: session?.id as string,
+      profileId: 'profile-seeded',
+    });
+    return family;
+  }
+
+  /** The same parent's next yes, on the same class for the same child, bound the same way. */
+  async function nextYes(family: Family): Promise<Family> {
+    const first = await offerRow(family.offerId);
+    const offer = await recordSignupOffer(db.database, {
+      familyId: family.familyId,
+      childId: first?.childId as string,
+      parentUserId: family.parentUserId,
+      activityKey: 'swim-preschool',
+      registrationUrl: AUTO_URL,
+      sessions: SESSIONS,
+      approvedPriceCents: null,
+      now: NOW,
+    });
+    if (!offer.ok) throw new Error(offer.reason);
+    messageSeq += 1;
+    expect(
+      await approveSignupPlan(db.database, {
+        offerId: offer.id,
+        familyId: family.familyId,
+        parentUserId: family.parentUserId,
+        messageId: `msg-plan-${messageSeq}`,
+        choiceIds: ['sat-0900', 'sun-1000'],
+        maxPriceCents: 10000,
+        opensAt: OPENS,
+        waiverAccepted: true,
+        now: new Date(NOW.getTime() - 60 * MIN),
+      }),
+    ).toEqual({ ok: true });
+    const next = { ...family, offerId: offer.id };
+    await bindTerms(next);
+    return next;
+  }
+
+  const mayHaveCharged = async (family: Family) => {
+    const first = await offerRow(family.offerId);
+    return priorChargeUnknown(db.database, {
+      familyId: family.familyId,
+      childId: first?.childId as string,
+      activityKey: 'swim-preschool',
+    });
+  };
+  const finished = async (offerId: string) => (await steps(offerId)).at(-1);
+  const summaryOf = (result: Awaited<ReturnType<typeof runDueSignupPlans>>, offerId: string) =>
+    result.plans.find((p) => p.offerId === offerId);
+
+  it('a run that says it entered payment details: unknown with a payment row, each family paged once, and the next yes on that class is held unpaid', async () => {
+    const arm = async (flag: string) => {
+      vi.stubEnv(HARDENING, flag);
+      const posted = stubOpsSlack();
+      const family = await boundFamily();
+      const other = await boundFamily();
+      const { deps: d, notices } = deps(realEngine({ first: PAYMENT_ENTERED }).runner);
+      const first = await runDueSignupPlans(db.database, { now: NOW }, d);
+      const paged = [...posted].sort();
+      const next = await nextYes(family);
+      const second = realEngine({ first: AT_CHECKOUT });
+      const after = await runDueSignupPlans(db.database, { now: NOW }, deps(second.runner).deps);
+      return { family, other, notices, first, paged, next, second, after };
+    };
+    const ENDING = { outcome: 'error', detail: 'payment_boundary' };
+
+    const off = await arm('');
+    expect(summaryOf(off.first, off.family.offerId)).toEqual({
+      offerId: off.family.offerId,
+      ...ENDING,
+      notice: 'sent',
+    });
+    expect(off.notices.find((n) => n.offerId === off.family.offerId)).toMatchObject({
+      ...ENDING,
+      charged: 'nothing',
+    });
+    expect(await finished(off.family.offerId)).toMatchObject({ ...ENDING, charged: 'nothing' });
+    expect((await steps(off.family.offerId)).map((s) => s.step)).not.toContain('plan_payment');
+    expect(off.paged).toEqual([]);
+    expect(await mayHaveCharged(off.family)).toBe(false);
+    // Main: nothing holds the next yes, so the saved card pays.
+    expect(summaryOf(off.after, off.next.offerId)).toMatchObject({ outcome: 'completed' });
+    expect(off.second.created).toEqual([PLAN_SKILL, REVIEW_SKILL, PAYMENT_SKILL]);
+
+    const on = await arm('true');
+    // Only what was charged and the page differ from main.
+    expect(summaryOf(on.first, on.family.offerId)).toEqual({
+      offerId: on.family.offerId,
+      ...ENDING,
+      notice: 'sent',
+    });
+    expect(on.notices.find((n) => n.offerId === on.family.offerId)).toMatchObject({
+      ...ENDING,
+      charged: 'unknown',
+      amountChargedCents: null,
+      liveViewUrl: null,
+    });
+    expect(await finished(on.family.offerId)).toMatchObject({ ...ENDING, charged: 'unknown' });
+    expect((await steps(on.family.offerId)).filter((s) => s.step === 'plan_payment')).toEqual([
+      {
+        step: 'plan_payment',
+        ...ENDING,
+        amountChargedCents: null,
+        confirmed: false,
+        host: AUTO_HOST,
+      },
+    ]);
+    // Two families in the same hour: each one's possible charge is its own page, once.
+    expect(on.paged).toEqual([runUnread(on.family.offerId), runUnread(on.other.offerId)].sort());
+    expect(
+      await pageOps(db.database, {
+        site: 'registration_run_unread',
+        facts: {},
+        ref: on.family.offerId,
+      }),
+    ).toBe('already_paged');
+    expect(await mayHaveCharged(on.family)).toBe(true);
+    expect(summaryOf(on.after, on.next.offerId)).toEqual({
+      offerId: on.next.offerId,
+      outcome: 'needs_human',
+      detail: 'prior_charge_unknown',
+      notice: 'sent',
+    });
+    expect(on.second.created).toEqual([PLAN_SKILL]);
+    expect((await steps(on.next.offerId)).map((s) => s.step)).not.toContain('plan_payment');
+  });
+
+  // The offer leaves `submitting` before the parent's text, and `plan_finished` is written
+  // after it. A sweep that dies in between leaves a run's id on a handed-back plan and no row
+  // saying what that run did.
+  const PAYS = [PLAN_SKILL, REVIEW_SKILL, PAYMENT_SKILL];
+  const SOLD_OUT_FIRST = {
+    ...AT_CHECKOUT,
+    outcome: 'sold_out',
+    choice_index: null,
+    cart_total_cents: null,
+  };
+  /** A plan ends, its sweep dying before the last row or not, and the next yes is swept. */
+  const thenTheNextYes = async (
+    flag: string,
+    first: Record<string, unknown>,
+    dies: boolean,
+    reached = true,
+    breaks?: 'create_drops' | 'create_5xx' | 'create_refused',
+  ) => {
+    vi.stubEnv(HARDENING, flag);
+    stubOpsSlack();
+    const family = await boundFamily();
+    const { deps: d } = deps(realEngine({ first, ...(breaks ? { breaks } : {}) }).runner);
+    // Past the opening window, a plan no sweep had started ends before any run is created.
+    const sweepAt = reached ? NOW : new Date(OPENS.getTime() + PLAN_MAX_LATE_MS + MIN);
+    const died = (): never => {
+      throw new Error('the sweep died');
+    };
+    const sweep = runDueSignupPlans(
+      db.database,
+      { now: sweepAt },
+      dies ? { ...d, notifyParent: died } : d,
+    );
+    if (dies) await expect(sweep).rejects.toThrow('the sweep died');
+    else await sweep;
+    const left = await offerRow(family.offerId);
+    expect(left).toMatchObject({
+      status: 'handed_back',
+      planResume: { runId: reached && !breaks ? 'run-1' : null },
+    });
+    const rows = (await steps(family.offerId)).map((s) => s.step);
+    expect(rows.includes('plan_finished')).toBe(!dies);
+    const next = await nextYes(family);
+    const second = realEngine({ first: AT_CHECKOUT });
+    const after = await runDueSignupPlans(db.database, { now: NOW }, deps(second.runner).deps);
+    return { summary: summaryOf(after, next.offerId), created: second.created };
+  };
+
+  it('a sweep that dies after handing the plan back, before its last row: the next yes on that class is held unpaid; off, it pays', async () => {
+    // Main: the row that would hold the next yes was never written, so the saved card pays.
+    const off = await thenTheNextYes('', PAYMENT_ENTERED, true);
+    expect(off.summary).toMatchObject({ outcome: 'completed' });
+    expect(off.created).toEqual(PAYS);
+
+    const on = await thenTheNextYes('true', PAYMENT_ENTERED, true);
+    expect(on.summary).toMatchObject({ outcome: 'needs_human', detail: 'prior_charge_unknown' });
+    expect(on.created).toEqual([PLAN_SKILL]);
+
+    // A run that was read, ended with its row and charged nothing holds no one.
+    const read = await thenTheNextYes('true', SOLD_OUT_FIRST, false);
+    expect(read.summary).toMatchObject({ outcome: 'completed' });
+    expect(read.created).toEqual(PAYS);
+
+    // Nor does a plan whose sweep died before any run was created: it holds no run's id.
+    const unstarted = await thenTheNextYes('true', PAYMENT_ENTERED, true, false);
+    expect(unstarted.summary).toMatchObject({ outcome: 'completed' });
+    expect(unstarted.created).toEqual(PAYS);
+  });
+
+  it('a run that was read and ended before anyone wrote it down holds the next yes too', async () => {
+    const next = await thenTheNextYes('true', SOLD_OUT_FIRST, true);
+    expect(next.created).toEqual([PLAN_SKILL]);
+    expect(next.summary).toMatchObject({ detail: 'prior_charge_unknown' });
+  });
+
+  it("another plan's last row does not finish this one", async () => {
+    vi.stubEnv(HARDENING, 'true');
+    stubOpsSlack();
+    const family = await boundFamily();
+    const ended = realEngine({ first: SOLD_OUT_FIRST });
+    await runDueSignupPlans(db.database, { now: NOW }, deps(ended.runner).deps);
+    const second = await nextYes(family);
+    const died = (): never => {
+      throw new Error('the sweep died');
+    };
+    const { deps: d } = deps(realEngine({ first: PAYMENT_ENTERED }).runner);
+    await expect(
+      runDueSignupPlans(db.database, { now: NOW }, { ...d, notifyParent: died }),
+    ).rejects.toThrow('the sweep died');
+    expect((await steps(second.offerId)).map((s) => s.step)).not.toContain('plan_finished');
+    const third = await nextYes(family);
+    const engine = realEngine({ first: AT_CHECKOUT });
+    const after = await runDueSignupPlans(db.database, { now: NOW }, deps(engine.runner).deps);
+    expect(summaryOf(after, third.offerId)).toMatchObject({ detail: 'prior_charge_unknown' });
+    expect(engine.created).toEqual([PLAN_SKILL]);
+  });
+
+  // A create that got no answer may have made a run whose id never came back. One that Browser
+  // Use refused made none.
+  it.each<['create_drops' | 'create_5xx' | 'create_refused', string, boolean]>([
+    ['create_drops', 'true', true],
+    ['create_5xx', 'true', true],
+    ['create_refused', 'true', false],
+    ['create_drops', '', false],
+    ['create_5xx', '', false],
+  ])('the same death after %s, hardened %j: held %s', async (breaks, flag, heldUnpaid) => {
+    const next = await thenTheNextYes(flag, PAYMENT_ENTERED, true, true, breaks);
+    expect(next.created).toEqual(heldUnpaid ? [PLAN_SKILL] : PAYS);
+    if (heldUnpaid) expect(next.summary).toMatchObject({ detail: 'prior_charge_unknown' });
+  });
+
+  it('a review nobody read keeps the review page: a review ran', async () => {
+    vi.stubEnv(HARDENING, 'true');
+    const posted = stubOpsSlack();
+    const family = await boundFamily();
+    const engine = realEngine({ first: AT_CHECKOUT, breaks: 'review_fails' });
+    const { deps: d, notices } = deps(engine.runner);
+    await runDueSignupPlans(db.database, { now: NOW }, d);
+    expect(engine.created).toEqual([PLAN_SKILL, REVIEW_SKILL]);
+    expect(notices.find((n) => n.offerId === family.offerId)).toMatchObject({
+      detail: 'run_failed',
+      charged: 'unknown',
+    });
+    expect(posted).toEqual([page('registration_review_unread', family.offerId)]);
+  });
+
+  // The engine rethrows what is not a Browser Use answer. The sweep is where a throw is
+  // recorded, so this is the real engine behind the real sweep.
+  it.each<[string, 'first_read_drops' | 'create_drops', string[]]>([
+    ['reading the first run fails in transit', 'first_read_drops', [PLAN_SKILL]],
+    ['the create is lost in transit, so a run may exist with no id', 'create_drops', [PLAN_SKILL]],
+  ])(
+    'the real engine throws because %s: unknown and paged; off, nothing',
+    async (_name, breaks, posts) => {
+      const arm = async (flag: string) => {
+        vi.stubEnv(HARDENING, flag);
+        const posted = stubOpsSlack();
+        const family = await boundFamily();
+        const engine = realEngine({ first: AT_CHECKOUT, breaks });
+        const { deps: d, notices } = deps(engine.runner);
+        await runDueSignupPlans(db.database, { now: NOW }, d);
+        expect(engine.created).toEqual(posts);
+        return { family, posted, told: notices.find((n) => n.offerId === family.offerId) };
+      };
+
+      const payments = async (family: Family) =>
+        (await steps(family.offerId)).filter((s) => s.step === 'plan_payment');
+
+      const off = await arm('');
+      expect(off.told).toMatchObject({ detail: 'engine_threw', charged: 'nothing' });
+      expect(await finished(off.family.offerId)).toMatchObject({ charged: 'nothing' });
+      expect(await payments(off.family)).toEqual([]);
+      expect(off.posted).toEqual([]);
+      expect(await mayHaveCharged(off.family)).toBe(false);
+
+      const on = await arm('true');
+      expect(on.told).toMatchObject({ detail: 'engine_threw', charged: 'unknown' });
+      expect(await finished(on.family.offerId)).toMatchObject({ charged: 'unknown' });
+      // The engine cannot write the row for its own throw: the sweep that records it does.
+      expect(await payments(on.family)).toEqual([
+        {
+          step: 'plan_payment',
+          outcome: 'error',
+          detail: 'engine_threw',
+          amountChargedCents: null,
+          confirmed: false,
+          host: AUTO_HOST,
+        },
+      ]);
+      expect(on.posted).toEqual([runUnread(on.family.offerId)]);
+      expect(await mayHaveCharged(on.family)).toBe(true);
+    },
+  );
+
+  const consentGone = (family: Family) =>
+    db.database
+      .delete(schema.authorizedSignupConsents)
+      .where(eq(schema.authorizedSignupConsents.familyId, family.familyId));
+  const optedOut = (family: Family) =>
+    db.database
+      .update(schema.parentChannels)
+      .set({ revokedAt: at(5) })
+      .where(eq(schema.parentChannels.userId, family.parentUserId));
+
+  // An earlier sweep left the run going; this one ends the plan before the engine, so the run
+  // is cancelled with its answer unread.
+  it.each<
+    [string, (family: Family) => Promise<unknown>, Date, Record<string, string>, string[], string]
+  >([
+    [
+      'the opening window passed',
+      async () => undefined,
+      new Date(OPENS.getTime() + PLAN_MAX_LATE_MS + MIN),
+      { outcome: 'not_open', detail: 'open_window_passed', notice: 'sent' },
+      [],
+      'open_window_passed',
+    ],
+    [
+      'no approval can be read',
+      async () => vi.stubEnv('REGISTRATION_PREFLIGHT_ENABLED', 'true'),
+      at(11),
+      { outcome: 'needs_human', detail: 'terms_unreadable', notice: 'sent' },
+      ['registration_terms_unreadable'],
+      // The words for terms_unreadable say that nothing was charged.
+      'unconfirmed',
+    ],
+    [
+      'the consent is gone',
+      consentGone,
+      at(11),
+      { outcome: 'needs_human', detail: 'consent_missing', notice: 'sent' },
+      [],
+      'consent_missing',
+    ],
+    [
+      'the parent opted out',
+      optedOut,
+      at(11),
+      { outcome: 'cancelled', detail: 'authorization_lapsed', notice: 'withheld' },
+      [],
+      'authorization_lapsed',
+    ],
+  ])(
+    'a queued run let go unread because %s: unknown and paged; off, nothing',
+    async (_name, between, sweepAt, ending, mainPages, hardenedDetail) => {
+      const arm = async (flag: string) => {
+        vi.stubEnv(HARDENING, flag);
+        vi.stubEnv('REGISTRATION_PREFLIGHT_ENABLED', '');
+        const posted = stubOpsSlack();
+        const family = await plannedFamily();
+        const { runner } = queueing(family.offerId, 99);
+        const { deps: d, notices } = deps(runner);
+        await runDueSignupPlans(db.database, { now: NOW }, d);
+        expect((await offerRow(family.offerId))?.status).toBe('submitting');
+        await between(family);
+        const result = await runDueSignupPlans(db.database, { now: sweepAt }, d);
+        const told = notices.filter((n) => n.offerId === family.offerId);
+        return { family, posted, told, runner, summary: summaryOf(result, family.offerId) };
+      };
+      const texts = ending.notice === 'sent' ? 1 : 0;
+
+      const off = await arm('');
+      expect(off.summary).toEqual({ offerId: off.family.offerId, ...ending });
+      expect(off.runner.release).toHaveBeenCalledWith({ ...QUEUED, browserId: 'browser-queue' });
+      expect(await finished(off.family.offerId)).toMatchObject({
+        step: 'plan_finished',
+        detail: ending.detail,
+        charged: 'nothing',
+      });
+      expect(off.told.map((n) => n.charged)).toEqual(Array(texts).fill('nothing'));
+      expect(off.posted).toEqual(mainPages.map((site) => page(site, off.family.offerId)));
+      expect(await mayHaveCharged(off.family)).toBe(false);
+
+      const on = await arm('true');
+      // Who is texted is main's. What was charged and the page differ, and a detail whose words
+      // say that nothing was charged.
+      const hardened = { ...ending, detail: hardenedDetail };
+      expect(on.summary).toEqual({ offerId: on.family.offerId, ...hardened });
+      expect(on.runner.release).toHaveBeenCalledWith({ ...QUEUED, browserId: 'browser-queue' });
+      expect(await finished(on.family.offerId)).toMatchObject({
+        step: 'plan_finished',
+        detail: hardenedDetail,
+        charged: 'unknown',
+      });
+      expect(on.told.map((n) => [n.detail, n.charged])).toEqual(
+        Array(texts).fill([hardenedDetail, 'unknown']),
+      );
+      expect(on.posted).toEqual([
+        ...mainPages.map((site) => page(site, on.family.offerId)),
+        runUnread(on.family.offerId),
+      ]);
+      expect(await mayHaveCharged(on.family)).toBe(true);
+    },
+  );
+
+  const takeBack = (family: Family) =>
+    cancelSignupPlan(db.database, {
+      offerId: family.offerId,
+      familyId: family.familyId,
+      actor: family.parentUserId,
+      now: NOW,
+    });
+  const opsStop = () => requestStopForRunningPlans(db.database, { now: NOW });
+  const takeBackPage = (offerId: string) =>
+    `Hale: ops page. site registration_takeback_unverified. notice sent. ref ${offerId}.`;
+
+  // A take-back (VIL-756) and an ops stop each have their own page for a run they cannot vouch
+  // for. Lit together with this flag, a plan is still paged once: the run's own page when the
+  // engine says the charge is unknown, theirs when they are the ones that let the run go.
+  describe('with a take-back or an ops stop on the same plan, one page', () => {
+    beforeEach(() => {
+      vi.stubEnv(HARDENING, 'true');
+      vi.stubEnv(REGISTRATION_TAKE_BACK_UNVERIFIED_ENABLED_ENV, 'true');
+    });
+
+    it.each<[string, (family: Family) => Promise<unknown>]>([
+      ['a take-back', takeBack],
+      ['an ops stop', opsStop],
+    ])('%s while the run that entered payment details is going', async (_name, lands) => {
+      const posted = stubOpsSlack();
+      const family = await boundFamily();
+      const engine = realEngine({ first: PAYMENT_ENTERED, midRun: () => lands(family) });
+      const { deps: d, notices } = deps(engine.runner);
+      const result = await runDueSignupPlans(db.database, { now: NOW }, d);
+      expect(summaryOf(result, family.offerId)).toEqual({
+        offerId: family.offerId,
+        outcome: 'error',
+        detail: 'payment_boundary',
+        notice: 'sent',
+      });
+      expect(notices.map((n) => [n.offerId, n.charged])).toEqual([[family.offerId, 'unknown']]);
+      expect(await finished(family.offerId)).toMatchObject({ charged: 'unknown' });
+      expect(posted).toEqual([runUnread(family.offerId)]);
+    });
+
+    it.each<[string, (family: Family) => Promise<unknown>, (offerId: string) => string]>([
+      ['a take-back', takeBack, takeBackPage],
+      ['an ops stop', opsStop, (offerId) => page('registration_stop_unverified', offerId)],
+    ])('%s between sweeps, on a queued run', async (_name, lands, theirPage) => {
+      const posted = stubOpsSlack();
+      const family = await plannedFamily();
+      const { runner } = queueing(family.offerId, 99);
+      const { deps: d, notices } = deps(runner);
+      await runDueSignupPlans(db.database, { now: NOW }, d);
+      await lands(family);
+      const result = await runDueSignupPlans(db.database, { now: at(11) }, d);
+      expect(summaryOf(result, family.offerId)).toEqual({
+        offerId: family.offerId,
+        outcome: 'needs_human',
+        detail: 'unconfirmed',
+        notice: 'sent',
+      });
+      expect(notices.map((n) => [n.offerId, n.charged])).toEqual([[family.offerId, 'unknown']]);
+      expect(posted).toEqual([theirPage(family.offerId)]);
+    });
+  });
+
+  // A sweep that died after its claim may have created a run whose id it never stored. Nobody
+  // can read or cancel that run, so a plan ended before the engine cannot vouch for it.
+  const claimedWithNoRunId = (family: Family) =>
+    db.database
+      .update(schema.authorizedSignupOffers)
+      .set({
+        status: 'submitting',
+        planResume: { phase: 'signup', runId: null, sessionId: null, browserId: null },
+        planLeaseUntil: null,
+      })
+      .where(eq(schema.authorizedSignupOffers.id, family.offerId));
+
+  it('a claim whose run id was never stored, ended before the engine: unknown and paged; off, nothing', async () => {
+    const arm = async (flag: string, claimed: boolean) => {
+      vi.stubEnv(HARDENING, flag);
+      const posted = stubOpsSlack();
+      const family = await plannedFamily();
+      if (claimed) await claimedWithNoRunId(family);
+      await consentGone(family);
+      const { runner } = engineLike(PAID);
+      const { deps: d, notices } = deps(runner);
+      const result = await runDueSignupPlans(db.database, { now: NOW }, d);
+      expect(summaryOf(result, family.offerId)).toMatchObject({ detail: 'consent_missing' });
+      expect(runner.run).not.toHaveBeenCalled();
+      expect(runner.release).not.toHaveBeenCalled();
+      return { family, posted, told: notices.find((n) => n.offerId === family.offerId) };
+    };
+
+    const off = await arm('', true);
+    expect(off.told).toMatchObject({ detail: 'consent_missing', charged: 'nothing' });
+    expect(off.posted).toEqual([]);
+
+    const on = await arm('true', true);
+    expect(on.told).toMatchObject({ detail: 'consent_missing', charged: 'unknown' });
+    expect(on.posted).toEqual([runUnread(on.family.offerId)]);
+    expect(await mayHaveCharged(on.family)).toBe(true);
+
+    // A plan no sweep had claimed has no run: the same ending charged nothing.
+    const fresh = await arm('true', false);
+    expect(fresh.told).toMatchObject({ detail: 'consent_missing', charged: 'nothing' });
+    expect(fresh.posted).toEqual([]);
+    expect(await mayHaveCharged(fresh.family)).toBe(false);
+  });
+
+  // An ops stop ends silently a plan that proves it left nothing at the provider. A claim
+  // whose run id was never stored proves nothing, so hardened it is on the stop's own page.
+  it('an ops stop on a claim whose run id was never stored: unknown on the stop page, and the parent is told; off, silent', async () => {
+    const arm = async (flag: string) => {
+      vi.stubEnv(HARDENING, flag);
+      const posted = stubOpsSlack();
+      const family = await plannedFamily();
+      await claimedWithNoRunId(family);
+      await opsStop();
+      const { runner } = engineLike(PAID);
+      const { deps: d, notices } = deps(runner);
+      const result = await runDueSignupPlans(db.database, { now: NOW }, d);
+      expect(runner.run).not.toHaveBeenCalled();
+      return {
+        family,
+        posted,
+        told: notices.map((n) => [n.detail, n.charged]),
+        summary: summaryOf(result, family.offerId),
+      };
+    };
+
+    const off = await arm('');
+    expect(off.summary).toEqual({
+      offerId: off.family.offerId,
+      outcome: 'cancelled',
+      detail: 'authorization_lapsed',
+      notice: 'withheld',
+    });
+    expect(off.told).toEqual([]);
+    expect(await finished(off.family.offerId)).toMatchObject({ charged: 'nothing' });
+    expect(off.posted).toEqual([]);
+    expect(await mayHaveCharged(off.family)).toBe(false);
+
+    const on = await arm('true');
+    expect(on.summary).toEqual({
+      offerId: on.family.offerId,
+      outcome: 'needs_human',
+      detail: 'unconfirmed',
+      notice: 'sent',
+    });
+    expect(on.told).toEqual([['unconfirmed', 'unknown']]);
+    expect(await finished(on.family.offerId)).toMatchObject({ charged: 'unknown' });
+    expect(on.posted).toEqual([page('registration_stop_unverified', on.family.offerId)]);
+    expect(await mayHaveCharged(on.family)).toBe(true);
+  });
+
+  const threw =
+    (ids: { runId: string | null; reviewStarted: boolean; runAttempted?: boolean }) =>
+    (): never => {
+      throw new PlanEngineThrew(new TypeError('fetch failed'), {
+        runId: ids.runId,
+        sessionId: ids.runId ? 'bu-session-1' : null,
+        browserId: null,
+        sessionCostUsd: null,
+        reviewStarted: ids.reviewStarted,
+        ...(ids.runAttempted === undefined ? {} : { runAttempted: ids.runAttempted }),
+      });
+    };
+  const fellOver = (): never => {
+    throw new Error('engine fell over');
+  };
+
+  it.each<[string, () => never, string, string | null, string, string | null]>([
+    [
+      'once the first run exists',
+      threw({ runId: 'run-1', reviewStarted: false }),
+      'nothing',
+      null,
+      'unknown',
+      'registration_run_unread',
+    ],
+    // The same rule as the allowance: a throw that names no run may still have started one.
+    ['that names no run at all', fellOver, 'nothing', null, 'unknown', 'registration_run_unread'],
+    [
+      'once the create had left the process, with no id back',
+      threw({ runId: null, reviewStarted: false, runAttempted: true }),
+      'nothing',
+      null,
+      'unknown',
+      'registration_run_unread',
+    ],
+    [
+      'before any run exists',
+      threw({ runId: null, reviewStarted: false }),
+      'nothing',
+      null,
+      'nothing',
+      null,
+    ],
+    [
+      'once the review started',
+      threw({ runId: 'run-1', reviewStarted: true }),
+      'unknown',
+      'registration_review_unread',
+      'unknown',
+      'registration_review_unread',
+    ],
+  ])(
+    'an engine that throws %s',
+    async (_name, thrown, mainCharged, mainSite, hardenedCharged, hardenedSite) => {
+      const arm = async (flag: string) => {
+        vi.stubEnv(HARDENING, flag);
+        const posted = stubOpsSlack();
+        const family = await plannedFamily();
+        const runner = { ...engineLike(PAID).runner, run: vi.fn(async () => thrown()) };
+        const { deps: d, notices } = deps(runner);
+        await runDueSignupPlans(db.database, { now: NOW }, d);
+        const told = notices.find((n) => n.offerId === family.offerId);
+        return { family, posted, told };
+      };
+
+      const off = await arm('');
+      expect(off.told).toMatchObject({ detail: 'engine_threw', charged: mainCharged });
+      expect(off.posted).toEqual(mainSite ? [page(mainSite, off.family.offerId)] : []);
+
+      const on = await arm('true');
+      expect(on.told).toMatchObject({ detail: 'engine_threw', charged: hardenedCharged });
+      expect(on.posted).toEqual(hardenedSite ? [page(hardenedSite, on.family.offerId)] : []);
+    },
+  );
+
+  // An earlier sweep died during the checkout review. Hardened, that is still the review's
+  // page: a review ran, so it is not a first run nobody read.
+  it('a sweep that died during the review keeps the review page, and only that one', async () => {
+    vi.stubEnv(HARDENING, 'true');
+    const posted = stubOpsSlack();
+    const family = await plannedFamily();
+    await db.database
+      .update(schema.authorizedSignupOffers)
+      .set({
+        status: 'submitting',
+        planResume: {
+          phase: 'signup',
+          runId: 'run-1',
+          sessionId: 'bu-session-1',
+          browserId: 'browser-1',
+          reviewStarted: true,
+        },
+        planLeaseUntil: null,
+      })
+      .where(eq(schema.authorizedSignupOffers.id, family.offerId));
+    const { runner } = engineLike(PAID);
+    const { deps: d, notices } = deps(runner);
+    await runDueSignupPlans(db.database, { now: NOW }, d);
+    expect(runner.run).not.toHaveBeenCalled();
+    expect(notices.find((n) => n.offerId === family.offerId)).toMatchObject({
+      outcome: 'needs_human',
+      detail: 'total_unread',
+      charged: 'unknown',
+    });
+    expect(posted).toEqual([page('registration_review_unread', family.offerId)]);
+  });
+
+  // The allowance and the season sign-up a yes took go back only when no run reached the
+  // provider. A run that may exist is recorded as a charge of unknown amount, so it keeps both.
+  const SEASON = 'winter-2027';
+  const HELD = PLAN_RUN_ALLOWANCE_USD.toFixed(6);
+  const withSeasonSlot = async (family: Family) => {
+    vi.stubEnv(SIGNUP_HELP_SLOT_RELEASE_ENABLED_ENV, 'true');
+    const terms = schema.authorizedSignupTerms;
+    const [row] = await db.database
+      .select({ approved: terms.approved })
+      .from(terms)
+      .where(eq(terms.offerId, family.offerId));
+    if (!row?.approved) throw new Error('the plan has no approval');
+    await db.database
+      .update(terms)
+      .set({ approved: { ...row.approved, seasonKey: SEASON } })
+      .where(eq(terms.offerId, family.offerId));
+    expect(
+      await claimSignupHelpAttempt(db.database, {
+        familyId: family.familyId,
+        seasonKey: SEASON,
+        cap: 3,
+        now: NOW,
+      }),
+    ).toEqual({ ok: true, attempted: 1 });
+  };
+  const kept = async (family: Family) => ({
+    allowance: (await offerRow(family.offerId))?.browserUseCostUsd,
+    seasonUsed: await signupHelpAttempted(db.database, {
+      familyId: family.familyId,
+      seasonKey: SEASON,
+    }),
+  });
+
+  it.each<[string, 'create_drops' | 'create_5xx', string]>([
+    ['is lost in transit', 'create_drops', 'engine_threw'],
+    ['is answered 503', 'create_5xx', 'api_error'],
+  ])(
+    'a first run whose create %s keeps its allowance and its season sign-up; off, both go back',
+    async (_name, breaks, detail) => {
+      const arm = async (flag: string, how: typeof breaks | 'create_refused') => {
+        vi.stubEnv(HARDENING, flag);
+        stubOpsSlack();
+        const family = await boundFamily();
+        await withSeasonSlot(family);
+        const engine = realEngine({ first: AT_CHECKOUT, breaks: how });
+        await runDueSignupPlans(db.database, { now: NOW }, deps(engine.runner).deps);
+        expect(engine.created).toEqual([PLAN_SKILL]);
+        return { family, last: await finished(family.offerId) };
+      };
+
+      const off = await arm('', breaks);
+      expect(off.last).toMatchObject({ detail, charged: 'nothing' });
+      expect(await kept(off.family)).toEqual({ allowance: '0.000000', seasonUsed: 0 });
+
+      const on = await arm('true', breaks);
+      expect(on.last).toMatchObject({ detail, charged: 'unknown' });
+      expect(await kept(on.family)).toEqual({ allowance: HELD, seasonUsed: 1 });
+
+      // A create the provider refused made no run: both go back, hardened too.
+      const refused = await arm('true', 'create_refused');
+      expect(refused.last).toMatchObject({ detail: 'api_error', charged: 'nothing' });
+      expect(await kept(refused.family)).toEqual({ allowance: '0.000000', seasonUsed: 0 });
+    },
+  );
+
+  // Off, the sweep takes the engine's ids alone, as main does, whatever the charge says.
+  it('an unknown charge from an engine that names no run keeps both only when hardened', async () => {
+    const NO_IDS: BrowserUsePlanResult = {
+      ...PAID,
+      outcome: 'needs_human',
+      detail: 'unconfirmed',
+      confirmationNumber: null,
+      amountChargedCents: null,
+      charged: 'unknown',
+      runId: null,
+      sessionId: null,
+      browserId: null,
+      sessionCostUsd: null,
+    };
+    const arm = async (flag: string) => {
+      vi.stubEnv(HARDENING, flag);
+      stubOpsSlack();
+      const family = await boundFamily();
+      await withSeasonSlot(family);
+      await runDueSignupPlans(db.database, { now: NOW }, deps(engineLike(NO_IDS).runner).deps);
+      expect(await finished(family.offerId)).toMatchObject({ charged: 'unknown' });
+      return kept(family);
+    };
+
+    expect(await arm('')).toEqual({ allowance: '0.000000', seasonUsed: 0 });
+    expect(await arm('true')).toEqual({ allowance: HELD, seasonUsed: 1 });
+  });
+
+  it('a claim whose run id was never stored keeps its season sign-up; off, it goes back', async () => {
+    const arm = async (flag: string, claimed: boolean) => {
+      vi.stubEnv(HARDENING, flag);
+      stubOpsSlack();
+      const family = await plannedFamily();
+      await bindTerms(family);
+      await withSeasonSlot(family);
+      if (claimed) await claimedWithNoRunId(family);
+      await consentGone(family);
+      const { runner } = engineLike(PAID);
+      await runDueSignupPlans(db.database, { now: NOW }, deps(runner).deps);
+      expect(runner.run).not.toHaveBeenCalled();
+      return {
+        charged: (await finished(family.offerId))?.charged,
+        seasonUsed: (await kept(family)).seasonUsed,
+      };
+    };
+
+    expect(await arm('', true)).toEqual({ charged: 'nothing', seasonUsed: 0 });
+    expect(await arm('true', true)).toEqual({ charged: 'unknown', seasonUsed: 1 });
+    // A plan no sweep had claimed has no run: its sign-up goes back.
+    expect(await arm('true', false)).toEqual({ charged: 'nothing', seasonUsed: 0 });
+  });
+
+  it('a claim whose run id was never stored is not run again, and the next yes is held unpaid; off, it is run again and paid for', async () => {
+    const arm = async (flag: string, claimed: boolean) => {
+      vi.stubEnv(HARDENING, flag);
+      const posted = stubOpsSlack();
+      const family = await boundFamily();
+      await withSeasonSlot(family);
+      if (claimed) await claimedWithNoRunId(family);
+      await db.database
+        .update(schema.authorizedSignupOffers)
+        .set({ browserUseCostUsd: claimed ? HELD : null })
+        .where(eq(schema.authorizedSignupOffers.id, family.offerId));
+      const engine = realEngine({ first: AT_CHECKOUT });
+      const { deps: d, notices } = deps(engine.runner);
+      const ran = await runDueSignupPlans(db.database, { now: NOW }, d);
+      const stays = await kept(family);
+      const next = await nextYes(family);
+      const second = realEngine({ first: AT_CHECKOUT });
+      const after = await runDueSignupPlans(db.database, { now: NOW }, deps(second.runner).deps);
+      return {
+        ended: summaryOf(ran, family.offerId),
+        told: notices.map((n) => n.charged),
+        created: engine.created,
+        paged: posted.length > 0 && posted.every((text) => text === runUnread(family.offerId)),
+        stays,
+        nextEnded: summaryOf(after, next.offerId),
+        nextCreated: second.created,
+      };
+    };
+
+    const off = await arm('', true);
+    expect(off).toMatchObject({ created: PAYS, told: [{ cents: 9800 }], paged: false });
+    expect(await arm('true', true)).toMatchObject({
+      ended: { outcome: 'needs_human', detail: 'unconfirmed', notice: 'sent' },
+      told: ['unknown'],
+      created: [],
+      paged: true,
+      stays: { allowance: HELD, seasonUsed: 1 },
+      nextEnded: { detail: 'prior_charge_unknown' },
+      nextCreated: [PLAN_SKILL],
+    });
+    // A plan no sweep had claimed has no earlier run.
+    expect(await arm('true', false)).toMatchObject({ created: PAYS, paged: false });
+  });
+
+  it.each(['', 'true'])('a run whose id is stored is taken up again, hardened %j', async (flag) => {
+    vi.stubEnv(HARDENING, flag);
+    stubOpsSlack();
+    const family = await boundFamily();
+    const resume = {
+      phase: 'signup' as const,
+      runId: 'run-1',
+      sessionId: 'bu-session-1',
+      browserId: 'browser-1',
+    };
+    await db.database
+      .update(schema.authorizedSignupOffers)
+      .set({ status: 'submitting', planResume: resume, planLeaseUntil: null })
+      .where(eq(schema.authorizedSignupOffers.id, family.offerId));
+    const { runner, inputs } = engineLike(PAID);
+    const result = await runDueSignupPlans(db.database, { now: NOW }, deps(runner).deps);
+    expect(inputs.map((input) => input.resume)).toEqual([resume]);
+    expect(summaryOf(result, family.offerId)).toMatchObject({ outcome: 'completed' });
+  });
+
+  it('a sweep that hands back such a claim and dies before its last row: the next yes is held unpaid; off, it pays', async () => {
+    const arm = async (flag: string) => {
+      vi.stubEnv(HARDENING, flag);
+      stubOpsSlack();
+      const family = await boundFamily();
+      await claimedWithNoRunId(family);
+      await consentGone(family);
+      const { deps: d } = deps(engineLike(PAID).runner);
+      const died = (): never => {
+        throw new Error('the sweep died');
+      };
+      await expect(
+        runDueSignupPlans(db.database, { now: NOW }, { ...d, notifyParent: died }),
+      ).rejects.toThrow('the sweep died');
+      expect(await offerRow(family.offerId)).toMatchObject({
+        status: 'handed_back',
+        planResume: { runId: null },
+      });
+      expect((await steps(family.offerId)).map((s) => s.step)).toEqual([
+        'plan_approved',
+        'plan_resumed',
+      ]);
+      const next = await nextYes(family);
+      const second = realEngine({ first: AT_CHECKOUT });
+      const after = await runDueSignupPlans(db.database, { now: NOW }, deps(second.runner).deps);
+      return { ended: summaryOf(after, next.offerId), created: second.created };
+    };
+
+    expect(await arm('')).toMatchObject({ created: PAYS });
+    expect(await arm('true')).toMatchObject({
+      ended: { detail: 'prior_charge_unknown' },
+      created: [PLAN_SKILL],
+    });
+  });
+
+  it('a run nobody finished counts for its own child and class only', async () => {
+    vi.stubEnv(HARDENING, 'true');
+    stubOpsSlack();
+    const family = await boundFamily();
+    const { deps: d } = deps(realEngine({ first: PAYMENT_ENTERED }).runner);
+    const died = (): never => {
+      throw new Error('the sweep died');
+    };
+    await expect(
+      runDueSignupPlans(db.database, { now: NOW }, { ...d, notifyParent: died }),
+    ).rejects.toThrow('the sweep died');
+    const own = {
+      familyId: family.familyId,
+      childId: (await offerRow(family.offerId))?.childId as string,
+      activityKey: 'swim-preschool',
+    };
+    const sibling = await seedChild(db.database, family.familyId, 'Bo', 60, undefined, NOW);
+    const counts = (over: Partial<typeof own>) =>
+      priorChargeMayExist(db.database, { ...own, ...over });
+    expect(await counts({})).toBe(true);
+    expect(await counts({ childId: sibling })).toBe(false);
+    expect(await counts({ activityKey: 'gym-preschool' })).toBe(false);
+    expect(await counts({ familyId: (await boundFamily()).familyId })).toBe(false);
+  });
+
+  it('a held run let go after the window may have charged, so its season sign-up stays; off, it goes back', async () => {
+    const arm = async (flag: string) => {
+      vi.stubEnv(HARDENING, flag);
+      stubOpsSlack();
+      const family = await plannedFamily();
+      await bindTerms(family);
+      await withSeasonSlot(family);
+      await db.database
+        .update(schema.authorizedSignupOffers)
+        .set({
+          status: 'submitting',
+          planResume: { phase: 'signup', runId: 'run-1', sessionId: null, browserId: null },
+          planLeaseUntil: null,
+        })
+        .where(eq(schema.authorizedSignupOffers.id, family.offerId));
+      const { runner } = engineLike(PAID);
+      const late = new Date(OPENS.getTime() + PLAN_MAX_LATE_MS + MIN);
+      const result = await runDueSignupPlans(db.database, { now: late }, deps(runner).deps);
+      expect(summaryOf(result, family.offerId)).toMatchObject({
+        outcome: 'not_open',
+        detail: 'open_window_passed',
+      });
+      return {
+        charged: (await finished(family.offerId))?.charged,
+        seasonUsed: (await kept(family)).seasonUsed,
+      };
+    };
+
+    expect(await arm('')).toEqual({ charged: 'nothing', seasonUsed: 0 });
+    expect(await arm('true')).toEqual({ charged: 'unknown', seasonUsed: 1 });
+  });
+
+  // A waitlist join finishes inside the first run, before the cart check that reads the hold.
+  it('after a run nobody finished, the next yes joins no waitlist; off, it joins', async () => {
+    const SOLD_OUT = {
+      ...AT_CHECKOUT,
+      outcome: 'sold_out',
+      choice_index: null,
+      cart_total_cents: null,
+    };
+    const arm = async (
+      flag: string,
+      first: Record<string, unknown>,
+      how: 'sweep_dies' | 'review_fails' | 'ends',
+    ) => {
+      vi.stubEnv(HARDENING, flag);
+      stubOpsSlack();
+      const family = await boundFamily();
+      const engine = realEngine({
+        first,
+        ...(how === 'review_fails' ? { breaks: how } : {}),
+      });
+      const { deps: d } = deps(engine.runner);
+      const died = (): never => {
+        throw new Error('the sweep died');
+      };
+      const sweep = runDueSignupPlans(
+        db.database,
+        { now: NOW },
+        how === 'sweep_dies' ? { ...d, notifyParent: died } : d,
+      );
+      if (how === 'sweep_dies') await expect(sweep).rejects.toThrow('the sweep died');
+      else await sweep;
+      // What the unhardened check (VIL-715) sees of the first plan, before the next yes.
+      const seenUnhardened = await mayHaveCharged(family);
+      const next = await nextYes(family);
+      await db.database
+        .update(schema.authorizedSignupOffers)
+        .set({ planAvailability: { kind: 'join_waitlist' } })
+        .where(eq(schema.authorizedSignupOffers.id, next.offerId));
+      const second = engineLike(PAID);
+      await runDueSignupPlans(db.database, { now: NOW }, deps(second.runner).deps);
+      return { seenUnhardened, joins: second.inputs.map((input) => input.joinWaitlist) };
+    };
+
+    expect(await arm('', PAYMENT_ENTERED, 'sweep_dies')).toEqual({
+      seenUnhardened: false,
+      joins: [true],
+    });
+    expect(await arm('true', PAYMENT_ENTERED, 'sweep_dies')).toEqual({
+      seenUnhardened: false,
+      joins: [false],
+    });
+    // A review nobody read is a possible charge on main too, and main joins the waitlist on an
+    // approval with no hold: off stays main, and only hardened does it hold the waitlist.
+    expect(await arm('', AT_CHECKOUT, 'review_fails')).toEqual({
+      seenUnhardened: true,
+      joins: [true],
+    });
+    expect(await arm('true', AT_CHECKOUT, 'review_fails')).toEqual({
+      seenUnhardened: true,
+      joins: [false],
+    });
+    // A run that was read, ended with its row and charged nothing holds no one.
+    expect(await arm('true', SOLD_OUT, 'ends')).toEqual({ seenUnhardened: false, joins: [true] });
   });
 });
