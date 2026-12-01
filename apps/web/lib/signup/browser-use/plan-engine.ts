@@ -456,7 +456,12 @@ async function drivePlan(
     if (!runId) {
       const profile = await ensureProfile(input, deps);
       if (!profile.ok)
-        return planResult(failure('error', profile.detail), 'error', profile.detail, null);
+        return planResult(
+          failure(profile.outcome, profile.detail),
+          profile.outcome,
+          profile.detail,
+          null,
+        );
 
       const run = await deps.api.createRun({
         task: taskWithFacts(await boundSkill(input, deps, PLAN_SIGNUP_SKILL), planFacts(input)),

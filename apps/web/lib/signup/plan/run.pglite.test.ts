@@ -764,6 +764,54 @@ describe('carrying out plans at the open', () => {
     });
   });
 
+  it('hardened, asks the same when the saved session is of another site, on the real engine', async () => {
+    const outcomeOf = async (hardening: string) => {
+      vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', hardening);
+      const family = await plannedFamily({ session: false });
+      await storeProviderSession(db.database, {
+        familyId: family.familyId,
+        parentUserId: family.parentUserId,
+        providerHost: AUTO_HOST,
+        storageState: { cookies: [{ name: 'SID', value: 'c', domain: '.bank.example' }] },
+        capturedAt: new Date(NOW.getTime() - 60 * 60_000),
+      });
+      const fetchImpl = vi.fn(async () => Response.json({}, { status: 503 }));
+      const { runner } = engineLike(PAID);
+      const { deps: d, notices } = deps({
+        ...runner,
+        run: (input) =>
+          runBrowserUsePlanSignup(input, {
+            api: browserUseApi({ apiKey: 'test-key', fetch: fetchImpl }),
+            seeder: { seed: async () => undefined },
+            loadTask: async (skill) => skill,
+            sleep: async () => undefined,
+            now: () => NOW,
+          }),
+      });
+      const result = await runDueSignupPlans(db.database, { now: NOW }, d);
+      const row = await offerRow(family.offerId);
+      return {
+        requests: fetchImpl.mock.calls.length,
+        plan: result.plans.find((p) => p.offerId === family.offerId),
+        notice: notices.find((n) => n.offerId === family.offerId),
+        status: row?.status,
+        held: Number(row?.browserUseCostUsd),
+      };
+    };
+    const refused = { outcome: 'needs_login', detail: 'no_provider_session' };
+    expect(await outcomeOf('true')).toMatchObject({
+      requests: 0,
+      plan: refused,
+      notice: { ...refused, charged: 'nothing', liveViewUrl: null },
+      status: 'handed_back',
+      held: 0,
+    });
+    expect(await outcomeOf('')).toMatchObject({
+      requests: 1,
+      plan: { outcome: 'error', detail: 'api_error' },
+    });
+  });
+
   it('runs one registration per family at a time', async () => {
     const family = await plannedFamily();
     const childId = await seedChild(db.database, family.familyId, 'Bo', 50, undefined, NOW);

@@ -30,7 +30,7 @@ import {
   sameProviderHttpsUrl,
 } from './outcome';
 import type { BrowserUsePlanResult } from './plan-engine';
-import type { ProviderSessionSeeder } from './seed';
+import { type ProviderSessionSeeder, holdsNothing, portalSessionOnly } from './seed';
 import type { ProviderStorageState } from './vault';
 
 /**
@@ -84,6 +84,8 @@ export type BrowserUseEngineDetail =
   | BrowserUseSignupDetail
   | 'seed_unavailable'
   | 'seed_failed'
+  /** The saved session holds nothing for this portal, and the run has no login of its own. */
+  | 'no_provider_session'
   | 'browser_unavailable'
   | 'run_failed'
   | 'run_cancelled'
@@ -385,13 +387,33 @@ export async function waitForRunUntil(
 export async function ensureProfile(
   input: Pick<
     BrowserUseSignupInput,
-    'providerSession' | 'correlationId' | 'onProfileCreated' | 'proxyCountryCode'
+    | 'providerSession'
+    | 'correlationId'
+    | 'onProfileCreated'
+    | 'proxyCountryCode'
+    | 'registrationUrl'
+    | 'credentials'
   >,
   deps: BrowserUseEngineDeps,
-): Promise<{ ok: true; profileId: string } | { ok: false; detail: BrowserUseEngineDetail }> {
+): Promise<
+  | { ok: true; profileId: string }
+  | { ok: false; outcome: 'error' | 'needs_login'; detail: BrowserUseEngineDetail }
+> {
   const existing = input.providerSession.browserUseProfileId;
   if (existing) return { ok: true, profileId: existing };
-  if (!deps.seeder) return { ok: false, detail: 'seed_unavailable' };
+  if (!deps.seeder) return { ok: false, outcome: 'error', detail: 'seed_unavailable' };
+  const captured = input.providerSession.storageState;
+  const hardened = browserUseSignupHardeningEnabled();
+  const session = hardened
+    ? portalSessionOnly(captured, input.registrationUrl, deps.now())
+    : captured;
+  if (hardened && holdsNothing(session) && !input.credentials) {
+    console.info(
+      { correlationId: input.correlationId, detail: 'no_provider_session' },
+      'browser use: the saved session holds nothing for this portal',
+    );
+    return { ok: false, outcome: 'needs_login', detail: 'no_provider_session' };
+  }
   const profile = await deps.api.createProfile({
     name: 'hale-signup',
     userId: input.correlationId,
@@ -403,11 +425,11 @@ export async function ensureProfile(
     proxyCountryCode: input.proxyCountryCode ?? null,
   });
   try {
-    if (!browser.cdpUrl) return { ok: false, detail: 'browser_unavailable' };
+    if (!browser.cdpUrl) return { ok: false, outcome: 'error', detail: 'browser_unavailable' };
     try {
-      await deps.seeder.seed(browser.cdpUrl, input.providerSession.storageState);
+      await deps.seeder.seed(browser.cdpUrl, session);
     } catch {
-      return { ok: false, detail: 'seed_failed' };
+      return { ok: false, outcome: 'error', detail: 'seed_failed' };
     }
   } finally {
     // Stopping saves the seeded cookies into the profile.
@@ -477,7 +499,7 @@ async function driveSignup(
   let sessionId: string | null = null;
   try {
     const profile = await ensureProfile(input, deps);
-    if (!profile.ok) return failure('error', profile.detail);
+    if (!profile.ok) return failure(profile.outcome, profile.detail);
 
     const task = taskWithFacts(await deps.loadTask(SIGNUP_SKILL), signupFacts(input));
     const run = await deps.api.createRun({

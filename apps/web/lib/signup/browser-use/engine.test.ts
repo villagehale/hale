@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SignupIdentity } from '../types';
 import { BrowserUseApiError, browserUseApi } from './client';
 import {
@@ -17,6 +17,8 @@ import eventsReady from './fixtures/run-events-ready.json';
 import checkoutSummary from './fixtures/run-summary-checkout.json';
 import confirmationSummary from './fixtures/run-summary-confirmation.json';
 import failedSummary from './fixtures/run-summary-failed.json';
+import { type CdpConnector, cdpSessionSeeder } from './seed';
+import type { ProviderStorageState } from './vault';
 
 // Recorded Browser Use API v4 responses only. No request leaves the process.
 const NOW = new Date('2026-10-21T15:00:00.000Z');
@@ -628,4 +630,197 @@ describe('browser use engine throws', () => {
     expect(thrown).toMatchObject({ runId: null, sessionId: null, sessionCostUsd: null });
     expect(requests.some((r) => r.path === '/api/v4/runs')).toBe(false);
   });
+});
+
+describe("a portal's profile is seeded with that portal's session only (VIL-825)", () => {
+  const HARDENING = 'BROWSER_USE_SIGNUP_HARDENING_ENABLED';
+  const HOST = 'anc.ca.apm.activecommunities.com';
+  afterEach(() => vi.unstubAllEnvs());
+
+  const cookie = (name: string, domain: string): ProviderStorageState['cookies'][number] => ({
+    name,
+    value: `${name}-value`,
+    domain,
+    path: '/',
+    expires: -1,
+    httpOnly: true,
+    secure: true,
+    sameSite: 'Lax',
+  });
+  const origin = (url: string) => ({
+    origin: url,
+    localStorage: [{ name: 'token', value: `token of ${url}` }],
+  });
+  const PORTAL: ProviderStorageState = {
+    cookies: [cookie('JSESSIONID', HOST), cookie('portal_remember', HOST)],
+    origins: [origin(`https://${HOST}`)],
+  };
+  const FOREIGN: ProviderStorageState = {
+    cookies: [
+      cookie('bank', '.bank.example'),
+      cookie('second_tenant', 'other.ca.apm.activecommunities.com'),
+      cookie('parent_host_only', 'activecommunities.com'),
+      cookie('look_alike', '.evilactivecommunities.com'),
+    ],
+    origins: [
+      origin('https://bank.example'),
+      origin('https://other.ca.apm.activecommunities.com'),
+      origin(`https://evil${HOST}`),
+    ],
+  };
+  const NOTHING: ProviderStorageState = { cookies: [], origins: [] };
+
+  /** The real seeder over a fake CDP browser: what Playwright was asked to load. */
+  function seeding() {
+    const cookies: ProviderStorageState['cookies'][] = [];
+    const opened: string[] = [];
+    const stored: unknown[] = [];
+    const connectOverCDP = vi.fn(async () => ({
+      contexts: () => [
+        {
+          addCookies: async (list: ProviderStorageState['cookies']) => {
+            cookies.push(list);
+          },
+          newPage: async () => ({
+            goto: async (url: string) => opened.push(url),
+            evaluate: async (_fn: unknown, entries: unknown) => {
+              stored.push(entries);
+            },
+            close: async () => undefined,
+          }),
+        },
+      ],
+      close: async () => undefined,
+    }));
+    const seeder = cdpSessionSeeder({ connectOverCDP } as unknown as CdpConnector);
+    return { seeder, connectOverCDP, loaded: { cookies, opened, stored } };
+  }
+
+  async function run(
+    storageState: ProviderStorageState,
+    overrides: Partial<BrowserUseSignupInput> = {},
+  ) {
+    const { seeder, connectOverCDP, loaded } = seeding();
+    const { deps, requests } = setup(happyRoutes(), { seeder });
+    const onProfileCreated = vi.fn(async () => undefined);
+    const result = await runBrowserUseSignup(
+      input({
+        providerSession: { storageState, browserUseProfileId: null },
+        onProfileCreated,
+        ...overrides,
+      }),
+      deps,
+    );
+    return { result, requests, connectOverCDP, loaded, onProfileCreated };
+  }
+
+  it("on: a mixed capture seeds the portal's cookies and origin, with the exact host", async () => {
+    vi.stubEnv(HARDENING, 'true');
+    const { result, loaded } = await run({
+      cookies: [...FOREIGN.cookies, cookie('sso', '.activecommunities.com'), ...PORTAL.cookies],
+      origins: [...FOREIGN.origins, ...PORTAL.origins],
+    });
+    expect(loaded).toEqual({
+      cookies: [[cookie('sso', HOST), ...PORTAL.cookies]],
+      opened: [`https://${HOST}`],
+      stored: [[{ name: 'token', value: `token of https://${HOST}` }]],
+    });
+    expect(result.outcome).toBe('reached_checkout');
+  });
+
+  it.each([
+    ['only foreign cookies and origins', FOREIGN],
+    ['nothing', NOTHING],
+    [
+      "the portal's origin with nothing in it",
+      { cookies: [], origins: [{ origin: `https://${HOST}`, localStorage: [] }] },
+    ],
+    [
+      'a portal cookie that expired before the run',
+      {
+        cookies: [{ ...cookie('JSESSIONID', HOST), expires: NOW.getTime() / 1000 - 1 }],
+        origins: [],
+      },
+    ],
+  ])('on: %s is needs_login, with no profile and no run', async (_, state) => {
+    vi.stubEnv(HARDENING, 'true');
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const { result, requests, connectOverCDP, onProfileCreated } = await run(state);
+    expect(result).toMatchObject({
+      outcome: 'needs_login',
+      detail: 'no_provider_session',
+      liveViewUrl: null,
+      runId: null,
+      sessionId: null,
+      browserId: null,
+      sessionCostUsd: null,
+    });
+    expect(requests).toEqual([]);
+    expect(connectOverCDP).not.toHaveBeenCalled();
+    expect(onProfileCreated).not.toHaveBeenCalled();
+    expect(info.mock.calls).toEqual([
+      [
+        { correlationId: 'offer-fixture', detail: 'no_provider_session' },
+        'browser use: the saved session holds nothing for this portal',
+      ],
+    ]);
+    info.mockRestore();
+  });
+
+  it('on: local storage alone is a session', async () => {
+    vi.stubEnv(HARDENING, 'true');
+    const { result, loaded } = await run({ cookies: [], origins: PORTAL.origins });
+    expect(result.outcome).toBe('reached_checkout');
+    expect(loaded.cookies).toEqual([]);
+    expect(loaded.opened).toEqual([`https://${HOST}`]);
+  });
+
+  it('on: a run with its own login signs in itself, and loads none of a foreign capture', async () => {
+    vi.stubEnv(HARDENING, 'true');
+    const { result, loaded, requests } = await run(FOREIGN, {
+      credentials: { username: 'ada', password: 's3cret-city', totp: null },
+    });
+    expect(result.outcome).toBe('reached_checkout');
+    expect(loaded).toEqual({ cookies: [], opened: [], stored: [] });
+    expect(requests.filter((r) => r.path === '/api/v4/runs')).toHaveLength(1);
+  });
+
+  it('on or off: an ordinary portal capture is seeded whole, by the same calls', async () => {
+    vi.stubEnv(HARDENING, 'true');
+    const on = await run(PORTAL);
+    vi.stubEnv(HARDENING, '');
+    const off = await run(PORTAL);
+    expect(on.loaded).toEqual({
+      cookies: [PORTAL.cookies],
+      opened: [`https://${HOST}`],
+      stored: [PORTAL.origins[0]?.localStorage],
+    });
+    expect(off.loaded).toEqual(on.loaded);
+    expect(off.requests.map((r) => [r.method, r.path, r.body])).toEqual(
+      on.requests.map((r) => [r.method, r.path, r.body]),
+    );
+    expect(off.result).toEqual(on.result);
+  });
+
+  it.each(['', 'false', 'TRUE', '1', 'true\n'])(
+    'off (%j): the capture is handed to the seeder whole, and an empty one still runs',
+    async (off) => {
+      vi.stubEnv(HARDENING, off);
+      const mixed = {
+        cookies: [...FOREIGN.cookies, cookie('sso', '.activecommunities.com')],
+        origins: [...FOREIGN.origins, ...PORTAL.origins],
+      };
+      const { loaded, result } = await run(mixed);
+      expect(loaded.cookies).toEqual([mixed.cookies]);
+      expect(loaded.cookies[0]).toBe(mixed.cookies);
+      expect(loaded.opened).toEqual(mixed.origins.map((item) => item.origin));
+      expect(loaded.stored).toEqual(mixed.origins.map((item) => item.localStorage));
+      expect(result.outcome).toBe('reached_checkout');
+
+      const empty = await run(NOTHING);
+      expect(empty.result.outcome).toBe('reached_checkout');
+      expect(empty.connectOverCDP).toHaveBeenCalledWith(browserCreated.cdpUrl);
+      expect(empty.loaded).toEqual({ cookies: [], opened: [], stored: [] });
+    },
+  );
 });

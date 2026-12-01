@@ -1116,3 +1116,53 @@ describe('plan facts', () => {
     expect(granted.choices[0]?.label).toBe('Preschool Swim Sat 9:00');
   });
 });
+
+describe('BROWSER_USE_SIGNUP_HARDENING_ENABLED: a plan never starts logged out (VIL-825)', () => {
+  const foreign = {
+    storageState: {
+      cookies: [
+        {
+          name: 'sid',
+          value: 'fixture',
+          domain: 'other.example-rec.test',
+          path: '/',
+          expires: -1,
+          httpOnly: true,
+          secure: true,
+          sameSite: 'Lax' as const,
+        },
+      ],
+      origins: [],
+    },
+    browserUseProfileId: null,
+  };
+  const seeder = { seed: vi.fn(async () => undefined) };
+
+  it('on: a capture with nothing for this portal ends needs_login, with no profile and no run', async () => {
+    vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', 'true');
+    const { deps, log } = setup({ plan: CHECKOUT, payment: PAID });
+    const { input, steps, checkpoints } = plan({ providerSession: foreign });
+    expect(await runBrowserUsePlanSignup(input, { ...deps, seeder })).toMatchObject({
+      outcome: 'needs_login',
+      detail: 'no_provider_session',
+      charged: 'nothing',
+      choiceIndex: null,
+      liveViewUrl: null,
+      runId: null,
+      sessionId: null,
+    });
+    expect(log).toEqual([]);
+    expect(steps).toEqual([]);
+    expect(checkpoints).toEqual([]);
+    expect(seeder.seed).not.toHaveBeenCalled();
+  });
+
+  it('off: the same capture still asks for a profile', async () => {
+    const { deps, log } = setup({ plan: CHECKOUT, payment: PAID });
+    const { input } = plan({ providerSession: foreign });
+    await expect(runBrowserUsePlanSignup(input, { ...deps, seeder })).rejects.toThrow(
+      'browser use engine threw',
+    );
+    expect(log.map((entry) => `${entry.method} ${entry.path}`)).toEqual(['POST /profiles']);
+  });
+});
