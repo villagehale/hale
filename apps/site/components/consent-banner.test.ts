@@ -39,7 +39,7 @@ describe('consent banner glass', () => {
     expect(phone).toContain('rgb(255 255 255 / 0.88)');
     for (const [file, notice] of [
       ['en.json', "Cookies measure ads. They're on. Turn them off."],
-      ['fr.json', 'Les cookies mesurent les pubs. Éteins-les.'],
+      ['fr.json', 'Des témoins mesurent nos pubs. C’est activé.'],
       ['zh.json', '我们用 Cookie 衡量广告效果，目前已开启，你可以关掉。'],
     ] as const) {
       const messages = readFileSync(
