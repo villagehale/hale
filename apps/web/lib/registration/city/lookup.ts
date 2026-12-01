@@ -1,6 +1,7 @@
 import { verifyOfficialHost } from '~/lib/official-host';
 import type { LiveRegistrationReading, VerifiedRegistrationReading } from '../live-reading';
 import type { RegistrationReader, RegistrationTarget } from '../read';
+import type { SiteSearch } from '../site-search';
 import { type OfficialSite, onOfficialSite } from './official-site';
 import { opensForSomeone } from './opening';
 import type { CityPlace, OwnCity } from './place';
@@ -63,6 +64,34 @@ export interface CityLookupDeps {
   officialSite(place: CityPlace, now: Date): Promise<OfficialSite>;
   search(place: CityPlace, cycleLabel: string, today: string): Promise<PageSearch>;
   read: RegistrationReader;
+  /** VIL-826 · the official site's own search for agents, asked which of the pages to
+   * read first. Null while `SITE_AGENT_SEARCH_ENABLED` is off: the pages are read in the
+   * search's order, as before. */
+  siteSearch: SiteSearch | null;
+}
+
+/** What a city's own search is asked: the season and what Hale is looking for. No place
+ * (the site is the place) and nothing about a family. */
+export function siteSearchQuery(cycleLabel: string): string {
+  return `${cycleLabel} recreation program registration dates`;
+}
+
+/**
+ * VIL-826 · the pages to read, with the ones the official site's own search names first.
+ * Its answer only orders the reading: every date still comes off a page, read by the
+ * VIL-423 reader, and only a page the search already found on the official site is ever
+ * read, whatever the answer names. An answer that cannot be used leaves the search's
+ * order, so the lookup goes on as it would have.
+ */
+async function siteNamedFirst(
+  siteSearch: SiteSearch,
+  official: readonly string[],
+  cycleLabel: string,
+): Promise<string[]> {
+  const answer = await siteSearch(official, siteSearchQuery(cycleLabel));
+  if (answer.outcome !== 'answered') return [...official];
+  const named = answer.pages.filter((page) => official.includes(page));
+  return [...new Set([...named, ...official])];
 }
 
 /** The season as the reader is asked it. A Toronto district names its own morning, the
@@ -174,7 +203,10 @@ export async function lookupCityRegistration(
   let notYet = false;
   let noOpening = false;
   let noYear = false;
-  for (const url of official) {
+  const pages = deps.siteSearch
+    ? await siteNamedFirst(deps.siteSearch, official, cycleLabel)
+    : official;
+  for (const url of pages) {
     const reading = await readCityPage(
       deps.read,
       { place, cycleLabel, municipality: search.municipality, sourceUrl: url },

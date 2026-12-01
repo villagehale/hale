@@ -347,6 +347,10 @@ export const FLAGS = [
   }),
   trimmed('own-city-registration', 'OWN_CITY_REGISTRATION_ENABLED'),
   trimmed('school-break', 'SCHOOL_BREAK_ENABLED'),
+  // VIL-826. A city site that answers agents is asked which page holds the dates before
+  // its pages are read one by one. Exact `true`. Env-only: the lookup is a city's, with no
+  // family on the call.
+  exact('site-agent-search', 'SITE_AGENT_SEARCH_ENABLED', { envOnly: true }),
   // VIL-763. Intake stores a child name only when the parent gave one. Exact `true`
   // only; anything else keeps the previous stand-in write.
   exact('stated-child-name', 'STATED_CHILD_NAME_ENABLED', { envOnly: true }),

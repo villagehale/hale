@@ -211,7 +211,7 @@ function hostOf(raw: string): string | null {
 }
 
 /** Outcome names and the host only: never the path, query, fragment or redirect target. */
-function logged(result: RegistrationPageFetch, host: string | null): RegistrationPageFetch {
+function logged<T extends PublicHttpsFetch>(result: T, host: string | null): T {
   if (result.outcome === 'fetched') return result;
   const fields: Record<string, unknown> = { outcome: result.outcome, host };
   if ('reason' in result) fields.reason = result.reason;
@@ -221,12 +221,44 @@ function logged(result: RegistrationPageFetch, host: string | null): Registratio
   return result;
 }
 
-/** Validate inside socket lookup, not before an unpinned fetch (DNS rebinding).
- * No credentials, redirects, cookies or unbounded response buffering. Never rejects:
- * every outcome is a named value. */
+/** What one hardened request asks for. A `QUERY` (RFC 10008) carries its plain-text
+ * `body`; a `GET` has none. */
+export interface PublicHttpsRequest {
+  method: 'GET' | 'QUERY';
+  accept: string;
+  body: string | null;
+  maxBytes: number;
+  timeoutMs: number;
+}
+export type PublicHttpsFetch =
+  | Exclude<RegistrationPageFetch, { outcome: 'fetched' }>
+  | { outcome: 'fetched'; body: Buffer; contentType: string | null };
+
+const PAGE_ACCEPT = 'text/html,application/xhtml+xml';
+
 export function createRegistrationPageBytesFetch(
   timeoutMs = PAGE_FETCH_TIMEOUT_MS,
 ): (url: string) => Promise<RegistrationPageFetch> {
+  const page: PublicHttpsRequest = {
+    method: 'GET',
+    accept: PAGE_ACCEPT,
+    body: null,
+    maxBytes: MAX_PAGE_BYTES,
+    timeoutMs,
+  };
+  const fetchPage = createPublicHttpsFetch(page);
+  return async (raw) => {
+    const fetched = await fetchPage(raw);
+    return fetched.outcome === 'fetched' ? { outcome: 'fetched', body: fetched.body } : fetched;
+  };
+}
+
+/** Validate inside socket lookup, not before an unpinned fetch (DNS rebinding).
+ * No credentials, redirects, cookies or unbounded response buffering. Never rejects:
+ * every outcome is a named value. */
+export function createPublicHttpsFetch(
+  spec: PublicHttpsRequest,
+): (url: string) => Promise<PublicHttpsFetch> {
   return async (raw) => {
     const check = registrationPageUrl(raw);
     if (check.outcome === 'refused') {
@@ -239,9 +271,9 @@ export function createRegistrationPageBytesFetch(
       return logged({ outcome: 'busy', reason: 'host_busy' }, host);
     }
     inFlightByHost.set(host, inFlight + 1);
-    return new Promise<RegistrationPageFetch>((resolve) => {
+    return new Promise<PublicHttpsFetch>((resolve) => {
       let settled = false;
-      const settle = (result: RegistrationPageFetch) => {
+      const settle = (result: PublicHttpsFetch) => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
@@ -251,12 +283,18 @@ export function createRegistrationPageBytesFetch(
         resolve(logged(result, host));
       };
       const options: RequestOptions & { autoSelectFamily: boolean } = {
-        method: 'GET',
+        method: spec.method,
         agent: false,
         autoSelectFamily: false,
         headers: {
-          Accept: 'text/html,application/xhtml+xml',
+          Accept: spec.accept,
           'User-Agent': REGISTRATION_PAGE_USER_AGENT,
+          ...(spec.body === null
+            ? {}
+            : {
+                'Content-Type': 'text/plain; charset=utf-8',
+                'Content-Length': Buffer.byteLength(spec.body),
+              }),
         },
         lookup: (hostname, _options, callback) => {
           lookup(hostname, { all: true }).then(
@@ -277,7 +315,7 @@ export function createRegistrationPageBytesFetch(
       const timer = setTimeout(() => {
         settle({ outcome: 'failed', reason: 'timeout' });
         req?.destroy();
-      }, timeoutMs);
+      }, spec.timeoutMs);
       try {
         req = request(url, options, (response) => {
           const status = response.statusCode ?? 0;
@@ -297,7 +335,7 @@ export function createRegistrationPageBytesFetch(
             settle({ outcome: 'refused', reason: 'http_status', status });
             return;
           }
-          if (Number(response.headers['content-length']) > MAX_PAGE_BYTES) {
+          if (Number(response.headers['content-length']) > spec.maxBytes) {
             response.destroy();
             settle({ outcome: 'refused', reason: 'too_large' });
             return;
@@ -306,12 +344,18 @@ export function createRegistrationPageBytesFetch(
           const chunks: Buffer[] = [];
           response.on('data', (chunk: Buffer) => {
             size += chunk.length;
-            if (size > MAX_PAGE_BYTES) {
+            if (size > spec.maxBytes) {
               settle({ outcome: 'refused', reason: 'too_large' });
               response.destroy();
             } else chunks.push(chunk);
           });
-          response.on('end', () => settle({ outcome: 'fetched', body: Buffer.concat(chunks) }));
+          response.on('end', () =>
+            settle({
+              outcome: 'fetched',
+              body: Buffer.concat(chunks),
+              contentType: response.headers['content-type'] ?? null,
+            }),
+          );
           response.on('error', () => settle({ outcome: 'failed', reason: 'network_error' }));
         });
       } catch {
@@ -319,7 +363,8 @@ export function createRegistrationPageBytesFetch(
         return;
       }
       req.on('error', () => settle({ outcome: 'failed', reason: 'network_error' }));
-      req.end();
+      if (spec.body === null) req.end();
+      else req.end(spec.body);
     });
   };
 }

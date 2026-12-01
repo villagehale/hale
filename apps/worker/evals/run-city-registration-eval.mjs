@@ -413,6 +413,7 @@ async function main() {
         officialSite: (where) => lookupOfficialSite(officialSites, where),
         search,
         read: readAndKeep,
+        siteSearch: null,
       },
       fixture.place,
       CYCLE,
