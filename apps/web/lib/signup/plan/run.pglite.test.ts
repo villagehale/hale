@@ -9,6 +9,7 @@ import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { scriptedClaimReader } from '~/lib/testing/claim-reader';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
+import { browserUseApi } from '../browser-use/client';
 import { BROWSER_USE_SIGNUP_PAYMENT_ENABLED_ENV } from '../browser-use/flag';
 import {
   type BrowserUsePlanCheckpoint,
@@ -18,6 +19,7 @@ import {
   type PlanPayingToken,
   type PlanPaymentInput,
   type PlanResumeToken,
+  runBrowserUsePlanSignup,
 } from '../browser-use/plan-engine';
 import { storeProviderSession } from '../browser-use/vault';
 import {
@@ -28,6 +30,7 @@ import { PROVIDER_CREDENTIALS_MASTER_KEY_ENV } from '../credentials/kms';
 import { saveProviderCredentials } from '../credentials/store';
 import { loginPurposeLine } from '../login-link/page-copy';
 import { lookupLoginLink } from '../login-link/store';
+import { siteChoiceSchema } from '../site-choices';
 import { isOneSubmittingViolation, recordSignupOffer } from '../store';
 import type { PlanNoticePart } from './bubbles';
 import {
@@ -36,6 +39,8 @@ import {
   REGISTRATION_PLAN_RUN_ENABLED_ENV,
   REGISTRATION_TAKE_BACK_UNVERIFIED_ENABLED_ENV,
 } from './flag';
+import { signupMismatchReadUserMessage } from './mismatch-reader';
+import { providerNoticeUserMessage } from './notice-writer';
 import type { PlanPrepFacts } from './prep';
 import {
   PLAN_JOIN_LEAD_MS,
@@ -1985,6 +1990,181 @@ describe('parked password rejection and mismatched options', () => {
     expect(inputs[0]?.credentials).toEqual({ username: 'ada', password: 'city-pass', totp: null });
     expect(inputs[0]?.accountCreate).toBe(true);
     expect(inputs[0]?.providerSession.storageState).toEqual({ cookies: [], origins: [] });
+  });
+
+  /**
+   * VIL-825. The portal prints the family's card and the run copies it into its answer. The
+   * real engine reads it here, so what is walked is what a sweep stores, says and logs. A
+   * test number, read by its digits alone, whatever stands between them.
+   */
+  describe('a card number in the answer (BROWSER_USE_SIGNUP_HARDENING_ENABLED)', () => {
+    const CARD = '4111111111111111';
+    const PRINTED = 'Visa 4111 1111 1111 1111';
+    const holdsCard = (value: unknown) => JSON.stringify(value).replace(/\D/g, '').includes(CARD);
+    const ANSWER = {
+      outcome: 'options_mismatch',
+      detail: 'none',
+      choice_index: 0,
+      checkout_url: `${AUTO_URL}?pan=${CARD}`,
+      cart_total_cents: 9800,
+      cart_currency: 'cad',
+      hold_minutes: 5,
+      saved_card_on_file: true,
+      security_code_required: false,
+      payment_details_entered: false,
+      password_rejection_message: PRINTED,
+      password_rule: PRINTED,
+      site_choices: [
+        { ...CHOICES[0], label: PRINTED, starts_at: PRINTED, billing_note: PRINTED },
+        { ...CHOICES[0], id: 'nov-28', label: 'Nov 28' },
+      ],
+      seats_open: 1,
+      fees: null,
+    };
+
+    function realEngine(output: Record<string, unknown>) {
+      const bodies: unknown[] = [];
+      const answers: Record<string, unknown> = {
+        'POST /runs': { id: 'run-1', sessionId: 'bu-session-1' },
+        'GET /runs/run-1/status': { status: 'completed' },
+        'GET /runs/run-1/events': { events: [], nextAfter: null },
+        'GET /runs/run-1': { id: 'run-1', sessionId: 'bu-session-1', output },
+        'GET /sessions/bu-session-1/cost': { totalCostUsd: '0.090000' },
+      };
+      const fetchImpl = async (url: string, init: RequestInit) => {
+        const path = new URL(url).pathname.replace('/api/v4', '');
+        if (typeof init.body === 'string') bodies.push(JSON.parse(init.body));
+        const answer = answers[`${init.method} ${path}`];
+        if (!answer) throw new Error(`unexpected ${init.method} ${path}`);
+        return Response.json(answer);
+      };
+      const engineDeps = {
+        api: browserUseApi({ apiKey: 'test-key', fetch: fetchImpl }),
+        seeder: null,
+        loadTask: async (skill: string) => `# skill ${skill}`,
+        sleep: async () => undefined,
+        now: () => NOW,
+      };
+      const runner = {
+        ...returning(PAID).runner,
+        run: (value: BrowserUsePlanInput) =>
+          runBrowserUsePlanSignup(
+            {
+              ...value,
+              providerSession: { ...value.providerSession, browserUseProfileId: 'profile-1' },
+            },
+            engineDeps,
+          ),
+      };
+      return { runner, bodies };
+    }
+
+    /** Every place a sweep of this answer writes to, hands to a model, sends or logs. */
+    async function sweep(output: Record<string, unknown>) {
+      const logged: unknown[] = [];
+      for (const level of ['log', 'info', 'warn', 'error'] as const) {
+        vi.spyOn(console, level).mockImplementation((...args) => {
+          logged.push(args);
+        });
+      }
+      const posted = stubOpsSlack();
+      const family = await plannedFamily();
+      const { runner, bodies: createdRuns } = realEngine(output);
+      const { deps: d, notices: told } = deps(runner);
+      const notices = noticePrep();
+      const { plans } = await runDueSignupPlans(
+        db.database,
+        { now: NOW },
+        { ...d, prep: notices.prep },
+      );
+      vi.restoreAllMocks();
+      const summary = plans.find((plan) => plan.offerId === family.offerId);
+      const offer = await offerRow(family.offerId);
+      const audit = await db.database
+        .select({ after: schema.auditLog.after, before: schema.auditLog.before })
+        .from(schema.auditLog)
+        .where(eq(schema.auditLog.familyId, family.familyId));
+      const choices = siteChoiceSchema.array().parse(offer?.planAvailability?.choices ?? []);
+      const readerRequests = [true, false].map((labelsFromPage) =>
+        signupMismatchReadUserMessage({
+          text: 'Nov 28 please',
+          askedStart: null,
+          choices,
+          labelsFromPage,
+        }),
+      );
+      const writerRequests = notices.facts.flatMap((facts) =>
+        [true, false].map((labelsFromPage) =>
+          providerNoticeUserMessage({ ...facts, labelsFromPage }, null),
+        ),
+      );
+      return {
+        summary,
+        choices,
+        notices,
+        told,
+        places: {
+          offer,
+          audit,
+          readerRequests,
+          writerRequests,
+          createdRuns,
+          told,
+          bodies: notices.bodies,
+          posted,
+          logged,
+        },
+      };
+    }
+
+    const holding = (places: Record<string, unknown>) =>
+      Object.keys(places).filter((place) => holdsCard(places[place]));
+
+    it('is in no row, request, text or log line of options that do not match', async () => {
+      vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', 'true');
+      const on = await sweep(ANSWER);
+      expect(on.summary).toMatchObject({ outcome: 'options_mismatch', notice: 'sent' });
+      expect(on.choices.map(({ id, label }) => ({ id, label }))).toEqual([
+        { id: 'nov-21', label: 'Visa [card number]' },
+        { id: 'nov-28', label: 'Nov 28' },
+      ]);
+      expect(on.notices.facts).toHaveLength(1);
+      expect(on.places.createdRuns).toHaveLength(1);
+      expect(on.places.audit.length).toBeGreaterThan(2);
+      expect(holding(on.places)).toEqual([]);
+
+      vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', '');
+      const off = await sweep(ANSWER);
+      expect(holding(off.places)).toEqual(['offer', 'readerRequests', 'writerRequests']);
+    });
+
+    it('is in no row, request, text or log line of a rejected password', async () => {
+      const rejected = { ...ANSWER, outcome: 'needs_login', detail: 'password_rejected' };
+      vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', 'true');
+      const on = await sweep(rejected);
+      expect(on.notices.facts[0]?.passwordRejectionMessage).toBe('Visa [card number]');
+      expect(holding(on.places)).toEqual([]);
+
+      vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', '');
+      const off = await sweep(rejected);
+      expect(holding(off.places)).toEqual(['writerRequests']);
+    });
+
+    it('is in no row, request, text or log line of a total', async () => {
+      const total = {
+        ...ANSWER,
+        outcome: 'reached_checkout',
+        cart_total_cents: Number(CARD),
+        site_choices: [],
+      };
+      vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', 'true');
+      const on = await sweep(total);
+      expect(on.summary).toMatchObject({ outcome: 'error', detail: 'unreadable_output' });
+      expect(holding(on.places)).toEqual([]);
+
+      vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', '');
+      expect(holding((await sweep(total)).places)).toContain('audit');
+    });
   });
 });
 
