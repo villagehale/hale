@@ -217,3 +217,25 @@ describe('a newer push cancels the older run, except on main', () => {
     expect(text).toMatch(/^ {2}group: \$\{\{ github\.workflow \}\}-\$\{\{ .*github\.ref \}\}$/m);
   });
 });
+
+describe('cc site visuals is visible and not required', () => {
+  const guard = job(ci, 'cc-site-visuals');
+  const required = job(ci, 'required');
+
+  it('runs on pull requests, outside the required aggregator', () => {
+    expect(guard).toContain('name: cc site visuals');
+    expect(guard).toContain("if: ${{ github.event_name == 'pull_request' }}");
+    expect(required).toContain(
+      'needs: [changes, verify, test, site-tests, worker-evals, all-evals]',
+    );
+    expect(required).not.toContain('cc-site-visuals');
+  });
+
+  it('reads the title and body from the environment, not the shell', () => {
+    expect(guard).toContain("PR_HEAD_REF: ${{ github.event.pull_request.head.ref || '' }}");
+    expect(guard).toContain("PR_TITLE: ${{ github.event.pull_request.title || '' }}");
+    expect(guard).toContain("PR_BODY: ${{ github.event.pull_request.body || '' }}");
+    expect(guard).toContain('run: node scripts/ci/cc-site-visuals-guard.mjs');
+    expect(guard).not.toMatch(/run:.*github\.event\.pull_request\.body/);
+  });
+});
