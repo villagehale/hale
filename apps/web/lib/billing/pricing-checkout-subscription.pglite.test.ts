@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { type Database, schema } from '@hale/db';
+import { checkoutEventId } from '@hale/types';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
@@ -536,7 +537,7 @@ describe.each(FLAG_SETS)('flags: %s', (_name, flags) => {
 
         expect(await planOf(purchase)).toBe('family');
         expect(metaPosts.map((purchaseEvent) => purchaseEvent.event_id)).toEqual(
-          Array(sent).fill(purchase.sessionId),
+          Array(sent).fill(checkoutEventId(purchase.sessionId)),
         );
       },
     );

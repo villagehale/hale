@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { checkoutPersonId } from '@hale/types';
+import { checkoutEventId, checkoutPersonId } from '@hale/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as route from '../../app/api/checkout/route';
+import { openDirectCheckout } from './checkout-client';
 
 const NOW = new Date('2026-11-25T18:00:00.000Z');
 const ORIGIN = 'https://preview.villagehale.com';
@@ -517,7 +518,7 @@ describe('POST /api/checkout with the flag on', () => {
     expect(providers.aliases()).toEqual([]);
   });
 
-  it('sends InitiateCheckout once with the session id for a consented tap, and never without consent', async () => {
+  it('sends InitiateCheckout once with the hash of the session id for a consented tap, and never without consent', async () => {
     const providers = fakeProviders();
     const referer = 'https://www.villagehale.com/pricing';
     const consented = { tap: TAP, headers: { 'x-hale-checkout': 'json', referer } };
@@ -528,12 +529,40 @@ describe('POST /api/checkout with the flag on', () => {
       currency: 'CAD',
     });
     expect(providers.capi).toMatchObject([
-      { event_name: 'InitiateCheckout', event_id: 'cs_test_1' },
+      { event_name: 'InitiateCheckout', event_id: checkoutEventId('cs_test_1') },
     ]);
+    expect(JSON.stringify(providers.capi)).not.toContain('cs_');
     await post('/api/checkout?tier=plus', consented);
     await post('/api/checkout?tier=plus', { tap: OTHER_TAP, headers: { referer } });
     expect(providers.sessions).toHaveLength(2);
     expect(providers.capi).toHaveLength(1);
+  });
+
+  it('gives the pixel the id the server gave Meta, and gives neither the session id', async () => {
+    const providers = fakeProviders();
+    const fbq = vi.fn();
+    const stored: string[] = [];
+    await openDirectCheckout({
+      href: '/api/checkout?tier=plus',
+      ids: null,
+      fbq,
+      storage: { getItem: () => null, setItem: (key) => void stored.push(key) },
+      fetchImpl: async () =>
+        post('/api/checkout?tier=plus', {
+          tap: TAP,
+          headers: {
+            'x-hale-checkout': 'json',
+            referer: 'https://www.villagehale.com/pricing',
+          },
+        }),
+      assign: () => undefined,
+    });
+    const [, , , pixel] = fbq.mock.calls[0] ?? [];
+    expect(fbq).toHaveBeenCalledTimes(1);
+    expect(providers.capi).toHaveLength(1);
+    expect(pixel).toEqual({ eventID: providers.capi[0]?.event_id });
+    expect(pixel).toEqual({ eventID: checkoutEventId('cs_test_1') });
+    expect(JSON.stringify([fbq.mock.calls, providers.capi, stored])).not.toContain('cs_');
   });
 
   it('keeps every error status', async () => {

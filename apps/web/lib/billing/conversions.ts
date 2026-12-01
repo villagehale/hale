@@ -5,6 +5,7 @@ import {
   type Attribution,
   type BillingCurrency,
   analyticsDistinctId,
+  checkoutEventId,
   checkoutJoin,
   checkoutPersonId,
 } from '@hale/types';
@@ -33,8 +34,9 @@ import { isPromoPreviewFamily } from './promo-preview.js';
 /**
  * Server-side Purchase conversions from a verified Stripe billing webhook.
  *
- * Meta CAPI is the Purchase source of truth. event_id is the Stripe Checkout
- * Session id so a browser Pixel Purchase with the same eventID dedupes.
+ * Meta CAPI is the Purchase source of truth. event_id is the one-way hash of the Stripe
+ * Checkout Session id, so a browser Pixel Purchase with the same eventID dedupes and
+ * Meta never holds the receipt's key.
  * The post goes to the first id in NEXT_PUBLIC_META_PIXEL_ID only. A later
  * dataset has no CAPI access token yet and receives the browser pixel only.
  * Google Ads Purchase fires in the browser on the checkout success page.
@@ -116,7 +118,7 @@ export function metaCapiPurchaseBody(
       {
         event_name: 'Purchase',
         event_time: Math.floor(Date.now() / 1000),
-        event_id: purchase.eventId,
+        event_id: checkoutEventId(purchase.eventId),
         action_source: 'website',
         user_data: userData,
         custom_data: {
@@ -164,7 +166,7 @@ function readNumber(value: unknown): number | null {
 /**
  * Only checkout.session.completed with a paid session is a Purchase.
  * invoice.paid on a renewal is a later charge, not an ads conversion.
- * eventId is the Checkout Session id (cs_…) so Meta can dedupe Pixel + CAPI.
+ * eventId is the Checkout Session id (cs_…). What leaves is its hash.
  */
 export function purchaseFromStripeEvent(payload: unknown): PurchaseConversion | null {
   if (!isRecord(payload)) return null;
@@ -500,7 +502,7 @@ export type UnboundPurchaseAlias = (distinctId: string, alias: string) => Promis
  * tier, interval, amount, and attribution — never phone or email. A consented
  * browser id in metadata.ph_distinct_id is aliased onto that person, and the visit's
  * session and the site's name for the checkout, beside it, are on both events. Meta
- * event_id is the session id, so a browser Purchase with the same eventID
+ * event_id is the hash of the session id, so a browser Purchase with the same eventID
  * dedupes. The Stripe event id and
  * `purchase:<session id>` are claimed together; a retry or a second event for
  * the same session does not send again. Dark until FUNNEL_ATTRIBUTION_ENABLED,

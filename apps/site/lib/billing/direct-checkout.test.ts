@@ -1,4 +1,4 @@
-import { PROMO_PRICE_DISPLAY, checkoutPersonId } from '@hale/types';
+import { PROMO_PRICE_DISPLAY, checkoutEventId, checkoutPersonId } from '@hale/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET } from '../../app/api/checkout/route';
 import { directCheckoutForm, selectDirectCheckoutPrice } from './direct-checkout';
@@ -643,7 +643,7 @@ describe('GET /api/checkout', () => {
     };
     expect(body.data[0]).toMatchObject({
       event_name: 'InitiateCheckout',
-      event_id: 'cs_test_ads',
+      event_id: checkoutEventId('cs_test_ads'),
       event_source_url: 'https://www.villagehale.com/pricing',
       custom_data: { value: 59, currency: 'CAD' },
       user_data: {

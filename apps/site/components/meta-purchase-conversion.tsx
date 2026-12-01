@@ -7,8 +7,7 @@ import { pageHoldsSecret } from '~/lib/analytics/url-secrets';
 import { CONSENT_EVENT, readConsent } from '~/lib/site/consent';
 
 /**
- * Browser Purchase with eventID = Stripe Checkout Session id, so Meta
- * dedupes against the CAPI event. Reloads are a no-op. The pixel installs
+ * Browser Purchase with the CAPI event's eventID, so Meta dedupes the two. Reloads are a no-op. The pixel installs
  * only when readConsent() is granted: a stored Accept, or a default-on region
  * with no stored refusal and no Global Privacy Control. A grant that arrives
  * after the first effect still sends Purchase. A later dataset has no CAPI

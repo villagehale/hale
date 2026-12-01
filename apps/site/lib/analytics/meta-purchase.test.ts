@@ -1,3 +1,4 @@
+import { checkoutEventId } from '@hale/types';
 import { describe, expect, it, vi } from 'vitest';
 import {
   type MetaPurchaseEvent,
@@ -33,7 +34,7 @@ function memoryStorage(seed: Record<string, string> = {}): Storage {
 }
 
 describe('fireMetaPurchaseConversion', () => {
-  it('fires fbq Purchase once per Checkout Session id with that id as eventID', () => {
+  it('fires fbq Purchase once per Checkout Session, with its one-way hash as eventID', () => {
     const fbq = vi.fn();
     const storage = memoryStorage();
     expect(fireMetaPurchaseConversion(EVENT, fbq, storage)).toBe('fired');
@@ -41,8 +42,10 @@ describe('fireMetaPurchaseConversion', () => {
       'track',
       'Purchase',
       { value: 79, currency: 'CAD' },
-      { eventID: 'cs_test_1' },
+      { eventID: checkoutEventId('cs_test_1') },
     );
+    expect(JSON.stringify(fbq.mock.calls)).not.toContain('cs_');
+    expect(metaPurchaseStorageKey('cs_test_1')).not.toContain('cs_');
     expect(storage.getItem(metaPurchaseStorageKey('cs_test_1'))).toBe('1');
     expect(fireMetaPurchaseConversion(EVENT, fbq, storage)).toBe('already_fired');
     expect(fbq).toHaveBeenCalledTimes(1);
@@ -57,7 +60,7 @@ describe('fireMetaPurchaseConversion', () => {
       'track',
       'Purchase',
       { value: 39, currency: 'USD' },
-      { eventID: 'cs_test_usd' },
+      { eventID: checkoutEventId('cs_test_usd') },
     );
     expect(fireMetaPurchaseConversion(event, fbq, storage)).toBe('already_fired');
     expect(fbq).toHaveBeenCalledTimes(1);

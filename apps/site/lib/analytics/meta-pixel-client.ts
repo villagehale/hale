@@ -30,8 +30,8 @@ function pixelWindow(): PixelWindow | null {
  * PageView once. `fbq('track')` sends that event to each initialized pixel, so
  * one track is one PageView per pixel. A second track, or `trackSingle` beside
  * it, would count the event twice. A second call does not add a second loader.
- * Purchase is not fired here — the success page sends one Purchase with the
- * Checkout Session id as eventID, which reaches every initialized pixel.
+ * Purchase is not fired here — the success page sends one Purchase, which reaches every
+ * initialized pixel (meta-purchase.ts).
  */
 export function installMetaPixel(pixelId: string | readonly string[]): void {
   const ids = parseMetaPixelIds(pixelId);
