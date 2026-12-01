@@ -1,4 +1,11 @@
-import { ATTRIBUTION_KEYS, ATTRIBUTION_VALUE_MAX, UNSAFE_ATTRIBUTION_VALUE } from '@hale/types';
+import {
+  ATTRIBUTION_KEYS,
+  ATTRIBUTION_VALUE_MAX,
+  JOIN_CAPABILITY,
+  UNSAFE_ATTRIBUTION_VALUE,
+} from '@hale/types';
+import { SOURCE_CODE_PARAMS, SOURCE_CODE_STORAGE_KEY } from '~/lib/analytics/source-code';
+import { SOURCE_CODE_MAX_LENGTH, SOURCE_CODE_PATTERN } from '~/lib/text-entry';
 import {
   CHECKOUT_EARLY_FIELD,
   CHECKOUT_TAP_FIELD,
@@ -8,8 +15,9 @@ import {
 
 /**
  * What an early tap carries from the page's address, cleaned as the hydrated button cleans
- * it. The card code is not in it: that button reads it from the site's own tag. `country`
- * is what a Preview visitor picks a price with, and Production does not read it.
+ * it. The card code is not in it: that button never takes it from a `source_code` in the
+ * address, and the script reads it where that button does (source-code.ts). `country` is
+ * what a Preview visitor picks a price with, and Production does not read it.
  */
 const CARRIED = [...ATTRIBUTION_KEYS.filter((key) => key !== 'source_code'), 'country'];
 
@@ -48,6 +56,14 @@ export const EARLY_TAP_SCRIPT = `(function () {
           action += '&' + key + '=' + encodeURIComponent(value);
         }
       });
+      var seen = [];
+      try { seen.push(sessionStorage.getItem('${SOURCE_CODE_STORAGE_KEY}')); } catch (refused) {}
+      ${JSON.stringify(SOURCE_CODE_PARAMS)}.forEach(function (key) { seen.push(search.get(key)); });
+      if (search.get('utm_source') === 'poster') seen.push(search.get('utm_campaign'));
+      var card = seen.find(function (code) {
+        return code && code.length <= ${SOURCE_CODE_MAX_LENGTH} && ${SOURCE_CODE_PATTERN}.test(code);
+      });
+      if (card && !${JOIN_CAPABILITY}.test(card)) action += '&source_code=' + card;
       open = { path: path, action: action, id: id };
     } else if (now - open.at < ${REPEAT_TAP_MS}) {
       return;

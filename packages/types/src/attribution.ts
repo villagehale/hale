@@ -41,7 +41,7 @@ const SOURCE_CODE_MAX_LENGTH = 48;
  * matches a card code. It is a capability: whoever redeems it is seated on the
  * family. It must not be stored as attribution or sent to Stripe or PostHog.
  */
-const JOIN_CAPABILITY = /^join-[0-9a-f]{32}$/;
+export const JOIN_CAPABILITY = /^join-[0-9a-f]{32}$/;
 
 function cleanValue(key: AttributionKey, raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined;
