@@ -107,6 +107,7 @@ describe('portalSessionOnly', () => {
     ['a look-alike of the parent', '.evilperfectmind.com'],
     ['a look-alike of the host', `evil${HOST}`],
     ['half a label', '.ridge.perfectmind.com'],
+    ['a host that only ends like this one', 'ridge.perfectmind.com'],
     ['a bare suffix with no dot boundary', '.mind.com'],
     ['a public suffix, which no browser stores', '.com'],
     ['nothing but a dot', '.'],
