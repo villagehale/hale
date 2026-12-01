@@ -247,6 +247,8 @@ export const FLAGS = [
   // the reply says how that person gets in. Exact `true`. Env-only: a PostHog sync must
   // never decide who Hale texts first.
   exact('add-command-no-cold-text', 'ADD_COMMAND_NO_COLD_TEXT_ENABLED', { envOnly: true }),
+  // VIL-759. A co-parent or caregiver invite goes to that person's number, not the turn's chat.
+  exact('third-party-invite-route', 'THIRD_PARTY_INVITE_ROUTE_ENABLED', { envOnly: true }),
   // VIL-749 / VIL-753. One send path: a stable family-scoped Linq key, and a row
   // that says sent only after Linq accepts. Env-only: a failure has no family for
   // PostHog, and a synced 100% flag would light this with no env value.
