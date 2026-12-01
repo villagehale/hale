@@ -17,6 +17,16 @@ export function promoPriceLabel(locale: Locale, saleLabel: string): string {
   return saleLabel;
 }
 
+/**
+ * The struck regular price beside the big numeral. The unit already sits under it
+ * (promoYearUnit), so this is the amount alone: `$329`, `329 $`.
+ */
+export function promoStruckAmount(locale: Locale, regularLabel: string): string {
+  const amount = regularLabel.match(/\$(\d+)/)?.[1];
+  if (!amount) return regularLabel;
+  return locale === 'fr' ? `${amount} $` : `$${amount}`;
+}
+
 /** The unit under the big sale numeral. Same yearly words as promoPriceLabel. */
 export function promoYearUnit(locale: Locale): string {
   if (locale === 'fr') return '/an';
@@ -59,9 +69,9 @@ export function promoKicker(locale: Locale, cyberMonday: boolean): string {
 }
 
 export function promoJoinBy(locale: Locale): string {
-  if (locale === 'fr') return "Inscris-toi d'ici le 31 décembre";
-  if (locale === 'zh') return '12 月 31 日前加入';
-  return 'Join by Dec 31';
+  if (locale === 'fr') return "Inscris-toi d'ici le 31\u00A0décembre";
+  if (locale === 'zh') return '12\u00A0月\u00A031\u00A0日前加入';
+  return 'Join by Dec\u00A031';
 }
 
 export function promoSeeOffer(locale: Locale): string {
@@ -134,8 +144,8 @@ export function whatHaleDoesBody(locale: Locale): string {
 
 export function holidayMaxCta(locale: Locale, saleLabel: string): string {
   const price = promoPriceLabel(locale, saleLabel);
-  if (locale === 'fr') return `Prends Max à ${price}`;
-  if (locale === 'zh') return `以${price} 开通 Max`;
+  if (locale === 'fr') return `Prends Max, ${price}`;
+  if (locale === 'zh') return `开通 Max，${price}`;
   return `Get Max at ${price}`;
 }
 
@@ -179,12 +189,12 @@ export function holidayPricingLede(locale: Locale, plusLabel: string, maxLabel: 
   const plus = promoPriceLabel(locale, plusLabel);
   const max = promoPriceLabel(locale, maxLabel);
   if (locale === 'fr') {
-    return `Plus coûte ${plus} et Max coûte ${max}. Inscris-toi d'ici le 31 décembre. Remboursement complet en tout temps si ce n'est pas pour toi.`;
+    return `Plus coûte ${plus} et Max coûte ${max}. Inscris-toi d'ici le 31\u00A0décembre. Remboursement complet en tout temps si ce n'est pas pour toi.`;
   }
   if (locale === 'zh') {
-    return `Plus ${plus}，Max ${max}。12 月 31 日前加入。不合适可随时全额退款。`;
+    return `Plus ${plus}，Max ${max}。12\u00A0月\u00A031\u00A0日前加入。不合适可随时全额退款。`;
   }
-  return `Plus is ${plus} and Max is ${max}. Join by Dec 31. ${FOUNDING_REFUND_LINE}`;
+  return `Plus is ${plus} and Max is ${max}. Join by Dec\u00A031. ${FOUNDING_REFUND_LINE}`;
 }
 
 export function holidayTierTag(locale: Locale, cyberMonday: boolean): string {

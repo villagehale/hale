@@ -27,6 +27,7 @@ import {
   writeConsent,
 } from '~/lib/site/consent';
 import type { ConsentMode } from '~/lib/site/consent-region';
+import { applyCookieBarSpace, syncCookieBarSpace } from '~/lib/site/cookie-bar-space';
 
 /** Keeps the last ZH clause on one line so a single character is not stranded. */
 const ZH_UNBROKEN = '什么都不会加载。';
@@ -139,6 +140,29 @@ export function ConsentBanner({
       window.removeEventListener('storage', onStorage);
     };
   }, [pixelId, mode, gpc]);
+
+  useEffect(() => {
+    const update = () => {
+      syncCookieBarSpace();
+    };
+    update();
+    window.addEventListener('resize', update);
+    const banner = document.querySelector('.consent-banner');
+    const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : null;
+    if (banner && resize) resize.observe(banner);
+    const mutations = new MutationObserver(update);
+    mutations.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-consent'],
+    });
+    if (banner) mutations.observe(banner, { attributes: true, attributeFilter: ['class'] });
+    return () => {
+      window.removeEventListener('resize', update);
+      resize?.disconnect();
+      mutations.disconnect();
+      applyCookieBarSpace(document, 0);
+    };
+  }, []);
 
   function accept() {
     const previous = readConsent();

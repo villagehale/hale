@@ -95,9 +95,7 @@ export function SiteFooter({
   ];
 
   const legal = [
-    ...(omitPrivacyLink
-      ? []
-      : [{ label: t('linkPrivacy'), href: localeHref(locale, '/privacy') }]),
+    ...(omitPrivacyLink ? [] : [{ label: t('linkPrivacy'), href: localeHref(locale, '/privacy') }]),
     { label: t('linkTerms'), href: localeHref(locale, '/terms') },
   ];
   // Sign-in stays last. Cookie settings sits between Terms and Sign in.
@@ -110,16 +108,16 @@ export function SiteFooter({
           <div className="lg:max-w-[22rem]">
             <a
               href={localeHref(locale, '/')}
-              className="flex items-center gap-2.5"
+              className="inline-flex min-h-11 items-center gap-2.5"
               aria-label="Hale, home"
             >
               <LogoMark size={28} />
               <Wordmark className="text-spruce" />
             </a>
-            <p className="mt-5 text-[13px] leading-[1.6] text-slate-green">{t('blurb')}</p>
+            <p className="mt-5 text-[15px] leading-[1.6] text-slate-green">{t('blurb')}</p>
             {/* The name, said out loud. It carries the whole brand — Hawaiian for
                 home, a honu for a mark, aloha@ for an address. */}
-            <p className="mt-4 text-[12px] leading-[1.6] text-slate-green">
+            <p className="mt-4 text-[13px] leading-[1.6] text-slate-green">
               <span translate="no">{t('pronunciationPrefix')}</span>{' '}
               <span className="font-mono" translate="no">
                 {t('pronunciation')}
@@ -136,7 +134,7 @@ export function SiteFooter({
                 }}
               />
               <LanguageSelect locale={locale} label={lang('label')} />
-              <div className="flex items-center gap-3">
+              <div className="-mx-3 flex items-center">
                 {HALE_SOCIAL.map((profile) => (
                   <a
                     key={profile.id}
@@ -144,7 +142,7 @@ export function SiteFooter({
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={t(profile.label)}
-                    className="text-slate-green transition-colors hover:text-spruce"
+                    className="inline-flex h-11 w-11 items-center justify-center text-slate-green transition-colors hover:text-spruce"
                   >
                     <SocialIcon id={profile.id} />
                   </a>
@@ -156,13 +154,13 @@ export function SiteFooter({
           <nav aria-label="Footer" className="grid grid-cols-2 gap-8 md:gap-12 lg:w-[38%]">
             {columns.map((column) => (
               <div key={column.heading}>
-                <h2 className="mb-5 text-[14px] font-semibold text-spruce">{column.heading}</h2>
-                <ul className="flex flex-col gap-3.5">
+                <h2 className="mb-2 text-[14px] font-semibold text-spruce">{column.heading}</h2>
+                <ul className="flex flex-col">
                   {column.links.map((item) => (
                     <li key={item.label}>
                       <a
                         href={item.href}
-                        className="text-[13px] text-slate-green transition-colors hover:text-spruce"
+                        className="-mx-2 inline-flex min-h-11 items-center px-2 text-[15px] text-slate-green transition-colors hover:text-spruce"
                       >
                         {item.label}
                       </a>
@@ -177,16 +175,16 @@ export function SiteFooter({
         <hr className="mb-6 mt-12 border-hair" />
 
         <div className="flex flex-col-reverse items-start justify-between gap-4 md:flex-row md:items-center">
-          <div className="text-[13px] leading-[1.6] text-slate-green">
+          <div className="text-[14px] leading-[1.6] text-slate-green">
             <p>{t('copyright', { year: String(new Date().getFullYear()) })}</p>
             <p className="mt-1">{t('company')}</p>
           </div>
-          <div className="flex flex-wrap gap-6">
+          <div className="flex flex-wrap gap-x-2">
             {legal.map((item) => (
               <a
                 key={item.label}
                 href={item.href}
-                className="text-[13px] text-slate-green underline decoration-rule underline-offset-[4px] transition-colors hover:text-spruce hover:decoration-current"
+                className="-mx-2 inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-[14px] text-slate-green underline decoration-rule underline-offset-[4px] transition-colors hover:text-spruce hover:decoration-current"
               >
                 {item.label}
               </a>
@@ -194,7 +192,7 @@ export function SiteFooter({
             <CookieSettingsButton label={t('cookieSettings')} />
             <a
               href={signIn.href}
-              className="text-[13px] text-slate-green underline decoration-rule underline-offset-[4px] transition-colors hover:text-spruce hover:decoration-current"
+              className="-mx-2 inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-[14px] text-slate-green underline decoration-rule underline-offset-[4px] transition-colors hover:text-spruce hover:decoration-current"
             >
               {signIn.label}
             </a>

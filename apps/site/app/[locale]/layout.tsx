@@ -23,6 +23,7 @@ import '../redesign.css';
 import '../redesign-dark.css';
 import '../consent.css';
 import '../promo.css';
+import '../phone-fit.css';
 import { assertLocale } from '~/i18n/known-locale';
 
 // Self-hosted variable fonts (app/fonts/, Fontsource-packaged, OFL). next/font/google

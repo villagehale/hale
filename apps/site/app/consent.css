@@ -388,3 +388,34 @@ html[data-consent] .consent-banner:not(.is-open) {
     transform: none;
   }
 }
+
+/* Space occupied by the cookie bar, so CTAs can sit or scroll above it.
+   JS sets an exact pixel value on <html>. Before that, a phone with no stored
+   choice reserves the bar's max height. A stored choice (data-consent, set
+   before paint) or a hidden bar leaves the space at 0, so the layout does not
+   change. */
+html {
+  --cookie-bar-space: 0px;
+}
+
+@media (max-width: 767.98px) {
+  html:not([data-consent]) {
+    --cookie-bar-space: calc(68px + env(safe-area-inset-bottom, 0px));
+  }
+
+  html:not([data-consent]) body,
+  html.cookie-bar-showing body,
+  html:has(.consent-banner.is-open) body {
+    padding-bottom: var(--cookie-bar-space);
+  }
+
+  html:not([data-consent]) .promo-ctas,
+  html.cookie-bar-showing .promo-ctas,
+  html:has(.consent-banner.is-open) .promo-ctas {
+    scroll-margin-bottom: var(--cookie-bar-space);
+  }
+
+  html {
+    scroll-padding-bottom: var(--cookie-bar-space);
+  }
+}

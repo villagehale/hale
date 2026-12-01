@@ -32,7 +32,7 @@ describe('state H: a cancelled checkout back on the pricing page', () => {
     async (locale) => {
       vi.stubEnv('CHECKOUT_SUCCESS_STATES_ENABLED', 'true');
       const html = await render(locale, { checkout: 'cancelled' });
-      expect(html).toContain(`<p class="hs-meta">${LINE[locale]}</p>`);
+      expect(html).toContain(`<p class="hs-meta sp-nocharge" aria-live="polite">${LINE[locale]}</p>`);
       expect(html.indexOf(LINE[locale])).toBeLessThan(html.indexOf('hs-tiers'));
     },
   );
