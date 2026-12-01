@@ -6,6 +6,7 @@ import {
   NOT_PRODUCTION,
   type SourceTree,
   Tracer,
+  bare,
   isAccess,
   memberName,
   parseSource,
@@ -47,6 +48,11 @@ const RULES = {
     'lib/crypto/string-cipher.ts#decryptString',
     'lib/channel/caregiver/invites.ts#throughExpiry',
     'lib/channel/linq/coparent-invite.ts#parseCoParentNumberReply',
+  ]),
+  // A test port of the group door, and the model call behind a spoken line.
+  harmless: new Set([
+    'lib/channel/linq/inbound.ts#answerCounted.sendGroupText: sendGroupText(input)',
+    'lib/channel/spoken-line.ts#speak: sharedSpokenLineWriter().write(request)',
   ]),
 };
 
@@ -548,7 +554,8 @@ function scan(tree: SourceTree): Scan {
         else if (ts.isBindingElement(member)) internals.push(`${placeOf(member)} ${name}`);
         continue;
       }
-      if (tracer.takesText(member)) continue;
+      const text = tracer.takesText(member);
+      if (text && !(called && names((call as ts.CallExpression).arguments[0], 'to'))) continue;
       if (called) {
         judge(`${placeOf(call)} ${name}`, call.arguments[0], ['to'], false);
         continue;
@@ -558,7 +565,7 @@ function scan(tree: SourceTree): Scan {
         : tracer.flow(member, []);
       for (const site of sites) {
         if (site.kind === 'call') {
-          if (!tracer.takesText(site.call.expression))
+          if (!tracer.takesText(site.call.expression) || names(site.call.arguments[0], 'to'))
             judge(`${placeOf(site.call)} ${name}`, site.call.arguments[0], ['to'], false);
           continue;
         }
@@ -607,7 +614,8 @@ function numbersOnTheWire(tracer: Tracer): string[] {
 }
 
 /** True when an argument writes the property itself: `{ to: … }`. */
-function names(arg: ts.Expression | undefined, prop: string | undefined): boolean {
+function names(node: ts.Expression | undefined, prop: string | undefined): boolean {
+  const arg = node && bare(node);
   if (!arg || !ts.isObjectLiteralExpression(arg)) return false;
   return arg.properties.some((p) => p.name?.getText() === prop);
 }
@@ -752,6 +760,12 @@ function findings(s: Scan): string[] {
     ...Object.keys(WRITERS)
       .filter((w) => !places.has(w))
       .map((w) => `writer gone: ${w}`),
+    ...difference(
+      [...s.tracer.harmlessSeen].sort(),
+      [...RULES.harmless],
+      'new harmless call',
+      'harmless call gone',
+    ),
     ...difference(s.unresolved, IMPORTS_IT_CANNOT_READ, 'import it cannot read', 'import now gone'),
   ];
 }
@@ -830,6 +844,7 @@ const FIXTURES: Record<string, Fixture> = {
 import { sendResolvingNewChat } from '~/lib/channel/outbound-transport';
 import { transportToPerson } from './invite-send';
 
+const inviteSendKey = (invite: CaregiverInvite) => invite.id;
 async function sendInviteToPerson(
   database: Database,
   deps: CaregiverDeps,
@@ -844,7 +859,7 @@ async function sendInviteToPerson(
       sendKey: inviteSendKey(invite),
     }));
   } catch (err) {
-    return { opsPage: await settleFailedInviteSend(database, invite, err, now) };
+    return { opsPage: await pagerFor(deps)({ key: invite.id, problem: String(err) }) };
   }
   return null;
 }`,
@@ -1141,6 +1156,23 @@ ${INVITE_REPLY}
       `unproven number: ${at('later')} send <- ${at('later', 'aim')}: text.replace('a', '')`,
     ],
   },
+  'a proved message changed in another file': {
+    edits: {
+      [planted('kept')]: `
+        import { resolveSendablePhone } from '~/lib/channels/sms-consent-core';
+        export const kept = { to: await resolveSendablePhone(null as never, 'u'), body: 'hello' };`,
+      [planted('kept-sender')]: `
+        import type { ChannelTransport } from '~/lib/channel/intake/transport';
+        import { kept } from './kept';
+        export const planted = (phone: ChannelTransport, text: string) => {
+          kept.to = text.replace('f', '');
+          return phone.send(kept);
+        };`,
+    },
+    finds: [
+      `unproven number: ${at('kept-sender')} send <- ${at('kept-sender')}: text.replace('f', '')`,
+    ],
+  },
   "the words of the parent's text, not its sender": {
     edits: {
       'apps/web/lib/channel/intake/machine.ts': [
@@ -1369,6 +1401,81 @@ export const p = (t: T, x: string) => use(make(t), x);`,
   'a piece of a proved number': `export async function p(t: T) { await t.send({ to: (await ok()).replace('4', '5'), body: '' }); }`,
   'a send that is thrown': `export async function p(t: T, x: string) { try { throw t.send; } catch (send) { await send({ to: cut(x), body: '' }); } }`,
   'a transport in a list': `export async function p(t: T, x: string) { for (const each of [t]) await each.send({ to: cut(x), body: '' }); }`,
+  'then, on a promise of an object': `const f = async (x: string) => { return { phone: cut(x) }; };
+export async function p(t: T, x: string) { const to = (await ok()) ?? (await f(x).then((r) => r.phone)); await t.send({ to, body: '' }); }`,
+  'then, on a promise of null': `const f = async (_x: string) => null;
+export async function p(t: T, x: string) { const to = (await ok()) ?? (await f(x).then(() => cut(x))); await t.send({ to, body: '' }); }`,
+  'then, on a promise of nothing': `const f = async (x: string) => { console.log(x); };
+export async function p(t: T, x: string) { const to = (await ok()) ?? (await f(x).then(() => cut(x))); await t.send({ to, body: '' }); }`,
+  'then, on a promise of a boolean': `const f = async () => true;
+export async function p(t: T, x: string) { const to = (await ok()) ?? (await f().then(() => cut(x))); await t.send({ to, body: '' }); }`,
+  'then, on a promise of a number': `const f = async () => 1;
+export async function p(t: T, x: string) { const to = (await ok()) ?? (await f().then(() => cut(x))); await t.send({ to, body: '' }); }`,
+  'catch, on a promise of an object': `const f = async (x: string) => { return { phone: x }; };
+export async function p(t: T, x: string) { const m = (await ok()) ?? (await f(x).catch(() => ({ phone: cut(x) }))).phone; await t.send({ to: m, body: '' }); }`,
+  'catch, on a promise of null': `const f = async () => null;
+export async function p(t: T, x: string) { const to = (await ok()) ?? (await f().catch(() => cut(x))); await t.send({ to, body: '' }); }`,
+  'catch, on a promise of nothing': `const f = async () => {};
+export async function p(t: T, x: string) { const to = (await ok()) ?? (await f().catch(() => cut(x))); await t.send({ to, body: '' }); }`,
+  'what a catch is handed': `const f = async (x: string) => { throw { phone: cut(x) }; };
+export async function p(t: T, x: string) { const to = (await ok()) ?? (await f(x).catch((e) => e.phone)); await t.send({ to, body: '' }); }`,
+  'then, after a catch': `const f = async () => null;
+export async function p(t: T, x: string) { const to = (await ok()) ?? (await f().catch(() => null).then(() => cut(x))); await t.send({ to, body: '' }); }`,
+  'finally, on a promise of an object': `const f = async (x: string) => { return { phone: cut(x) }; };
+export async function p(t: T, x: string) { const to = (await ok()) ?? (await f(x).finally(() => {})).phone; await t.send({ to, body: '' }); }`,
+  'finally, on a promise of null': `const f = async () => null;
+export async function p(t: T, x: string) { const to = (await ok()) ?? (await f().finally(() => {}).then(() => cut(x))); await t.send({ to, body: '' }); }`,
+  'finally, on a promise of nothing': `const f = async () => {};
+export async function p(t: T, x: string) { const to = (await ok()) ?? (await f().finally(() => {}).then(() => cut(x))); await t.send({ to, body: '' }); }`,
+  'a method that is named finally': `const o = { finally: (x: string) => ({ to: cut(x), body: '' }) };
+export async function p(t: T, x: string) { await t.send({ to: await ok(), ...o.finally(x) }); }`,
+  'a method that is named join': `const o = { join: (x: string) => ({ to: cut(x), body: '' }) };
+export async function p(t: T, x: string) { await t.send({ to: await ok(), ...o.join(x) }); }`,
+  'a method that is named values': `const o = { values: (x: string) => ({ to: cut(x), body: '' }) };
+export async function p(t: T, x: string) { await t.send({ to: await ok(), ...o.values(x) }); }`,
+  'a number made of text': `export async function p(t: T, x: string) { await t.send({ to: (await ok()) ?? +x, body: '' }); }`,
+  'a number that is not text': `export async function p(t: T) { await t.send({ to: (await ok()) ?? 14165550123, body: '' }); }`,
+  'a prototype': `export async function p(t: T, x: string) { const m = x ? { to: await ok(), body: '' } : { __proto__: { to: cut(x) }, body: '' }; await t.send(m); }`,
+  'a list with its head cut off': `export async function p(t: T, x: string) { const a = [await ok(), cut(x)]; a.shift(); await t.send({ to: a[0], body: '' }); }`,
+  'a list turned round in place': `export async function p(t: T, x: string) { const a = [await ok(), cut(x)]; a.reverse(); const [to] = a; await t.send({ to, body: '' }); }`,
+  'a list turned round': `export async function p(t: T, x: string) { const [to] = [await ok(), cut(x)].reverse(); await t.send({ to, body: '' }); }`,
+  'the rest of a list': `export async function p(t: T, x: string) { const [, ...r] = [await ok(), cut(x)]; await t.send({ to: r[0], body: '' }); }`,
+  'the end of two lists': `export async function p(t: T, x: string) { const to = [await ok()].concat([cut(x)])[1]; await t.send({ to: (await ok()) ?? to, body: '' }); }`,
+  'two lists spread into one': `export async function p(t: T, x: string) { const a = [...[await ok()], ...[cut(x)]]; await t.send({ to: (await ok()) ?? a[1], body: '' }); }`,
+  'a message handed out by a function and changed': `export async function p(t: T, x: string) { const m = { to: await ok(), body: '' }; const g = () => m; g().to = cut(x); await t.send(m); }`,
+  'a message changed in a forEach': `export async function p(t: T, x: string) { const m = { to: await ok(), body: '' }; [m].forEach((e) => { e.to = cut(x); }); await t.send(m); }`,
+  'a message changed in a for…of': `export async function p(t: T, x: string) { const ms = [{ to: await ok(), body: '' }]; for (const e of ms) e.to = cut(x); for (const e of ms) await t.send(e); }`,
+  'a message changed under a condition': `export async function p(t: T, x: string) { const m = { to: await ok(), body: '' }; const n = { to: await ok(), body: '' }; (x ? m : n).to = cut(x); await t.send(m); }`,
+  'a message changed behind ??': `export async function p(t: T, x: string) { const m = { to: await ok(), body: '' }; const a = m ?? null; a.to = cut(x); await t.send(m); }`,
+  'a message found in a list and changed': `export async function p(t: T, x: string) { const ms = [{ to: await ok(), body: '' }]; const e = ms.find(Boolean); e.to = cut(x); await t.send(ms[0]); }`,
+  'a list filled': `export async function p(t: T, x: string) { const a = [await ok()]; a.fill(cut(x)); await createLinqChat({ to: a }); }`,
+  'a list handed to its own callback': `export async function p(t: T, x: string) { const a = [await ok()]; a.forEach((_v, i, all) => { all[i] = cut(x); }); await createLinqChat({ to: a }); }`,
+  'a message handed to a package': `import { set } from 'lodash';
+export async function p(t: T, x: string) { const m = { to: await ok(), body: '' }; set(m, 'to', cut(x)); await t.send(m); }`,
+  'a message handed to a port': `export async function p(t: T, x: string, d: { fill(a: { to: string }, x: string): void }) { const m = { to: await ok(), body: '' }; d.fill(m, x); await t.send(m); }`,
+  'a property set by a name worked out': `export async function p(t: T, x: string) { const m = { to: await ok(), body: '' }; for (const k in m) m[k] = cut(x); await t.send(m); }`,
+  'a for…in': `export async function p(t: T, x: string) { let to = await ok(); for (to in JSON.parse(x)) void to; await t.send({ to, body: '' }); }`,
+  'a message changed through Object.values': `export async function p(t: T, x: string) { const c = { m: { to: await ok(), body: '' } }; Object.values(c)[0].to = cut(x); await t.send(c.m); }`,
+  'a method that calls another through this': `export async function p(t: T, x: string) { const o = { go(to: string) { return t.send({ to, body: '' }); }, both(y: string) { return this.go(cut(y)); } }; await o.go(await ok()); await o.both(x); }`,
+  'a function called with new': `function W(t: T, to: string) { void t.send({ to, body: '' }); }
+export async function p(t: T, x: string) { W(t, await ok()); new W(t, cut(x)); }`,
+  'a send taken off by a name worked out': `const k = 'send';
+export async function p(t: T, x: string) { const { [k]: s } = t; await s({ to: cut(x), body: '' }); }`,
+  'a message kept in a class and changed': `class B { constructor(public m: { to: string }) {} }
+export async function p(t: T, x: string) { const m = { to: await ok(), body: '' }; new B(m).m.to = cut(x); await t.send(m); }`,
+  'a message taken out of a list and changed': `export async function p(t: T, x: string) { const m = { to: await ok(), body: '' }; const [a] = [m]; a.to = cut(x); await t.send(m); }`,
+  'a message pushed to a list and changed': `export async function p(t: T, x: string) { const m = { to: await ok(), body: '' }; const q: (typeof m)[] = []; q.push(m); q[0].to = cut(x); await t.send(m); }`,
+  'a message given a second name and changed': `export async function p(t: T, x: string) { const m = { to: await ok(), body: '' }; let q; q = m; q.to = cut(x); await t.send(m); }`,
+  'a message kept in another object and changed': `export async function p(t: T, x: string) { const m = { to: await ok(), body: '' }; const q = { m: null as never }; q.m = m; q.m.to = cut(x); await t.send(m); }`,
+  'a message handed to rest parameters': `const fill = (...all: { to: string }[]) => { all[0].to = 'x'.replace('x', ''); };
+export async function p(t: T) { const m = { to: await ok(), body: '' }; fill(m); await t.send(m); }`,
+  'a message handed over in a spread': `const fill = (a: { to: string }, x: string) => { a.to = cut(x); };
+export async function p(t: T, x: string) { const m = { to: await ok(), body: '' }; fill(...([m, x] as const)); await t.send(m); }`,
+  'a message a helper hands back, changed': `const same = (a: { to: string }) => a;
+export async function p(t: T, x: string) { const m = { to: await ok(), body: '' }; same(m).to = cut(x); await t.send(m); }`,
+  'a message handed to a method': `const filler = { fill(a: { to: string }, x: string) { a.to = cut(x); } };
+export async function p(t: T, x: string) { const m = { to: await ok(), body: '' }; filler.fill(m, x); await t.send(m); }`,
+  'a message sent by a send declared to take text': `export async function p(x: string, d: { phone: { send: (line: string) => Promise<void> } }) { await d.phone.send({ to: cut(x), body: '' } as never); }`,
 };
 
 const roundabout = (index: number) => planted(`roundabout-${index}`);
