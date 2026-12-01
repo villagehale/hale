@@ -13,7 +13,7 @@ import {
   denyMetaPixel,
   installMetaPixel,
 } from '~/lib/analytics/meta-pixel-client';
-import { hasSecretQuery } from '~/lib/analytics/url-secrets';
+import { pageHoldsSecret } from '~/lib/analytics/url-secrets';
 import {
   CONSENT_OPEN_EVENT,
   CONSENT_STORAGE_KEY,
@@ -41,11 +41,6 @@ function ConsentSentence({ text }: { text: string }): ReactNode {
       {text.slice(at + ZH_UNBROKEN.length)}
     </>
   );
-}
-
-function pageCarriesSecret(): boolean {
-  if (typeof window === 'undefined') return false;
-  return hasSecretQuery(window.location.search) || hasSecretQuery(window.location.hash);
 }
 
 function shutdownTrackers(reload: boolean): void {
@@ -120,7 +115,7 @@ export function ConsentBanner({
     const stored = readStoredConsent();
     setStorageBlocked(stored.blocked);
     setChoice(stored.choice);
-    const secret = pageCarriesSecret();
+    const secret = pageHoldsSecret();
     setPageBlocked(secret);
     const allowed = readConsent() === 'granted';
     setPersistable(allowed || readStoredConsent().choice === 'granted');

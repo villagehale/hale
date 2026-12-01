@@ -3,6 +3,7 @@ import {
   analyticsDistinctId,
   attributionIsEmpty,
   checkoutJoin,
+  checkoutEventId,
   checkoutPersonId,
   mergeFirstTouch,
   parseAttribution,
@@ -91,6 +92,14 @@ describe('checkoutJoin', () => {
     expect(checkoutJoin(null)).toEqual({});
     expect(checkoutJoin({ ...ids, ph_distinct_id: undefined })).toEqual({});
     expect(checkoutJoin({ ...ids, ph_distinct_id: 'parent@example.com' })).toEqual({});
+  });
+});
+
+describe('checkoutEventId', () => {
+  it('is the hash inside the PostHog person, and fits Google', () => {
+    const id = checkoutEventId('cs_test_abc');
+    expect(id).toBe('5de34a3d92b2fa97543cd2d091ea4b39502ec92253d8659be67e67cadb1e9b67');
+    expect(checkoutPersonId('cs_test_abc')).toBe(`cs:${id}`);
   });
 });
 

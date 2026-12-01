@@ -90,6 +90,25 @@ describe('a secret in the URL never reaches PostHog on the marketing site', () =
     expect(requests.some((r) => r.includes('/flags') || r.includes('/config'))).toBe(true);
   });
 
+  it('PostHog does not load on a co-parent join link, nor on the page reached from a key', async () => {
+    const join = `/text?s=join-${'0a'.repeat(16)}`;
+    await bootAt(join);
+    expect(requests).toEqual([]);
+    sessionStorage.clear();
+
+    const from = vi.spyOn(document, 'referrer', 'get');
+    for (const key of [join, `/checkout/success?session_id=${SESSION}`]) {
+      from.mockReturnValue(`${location.origin}${key}`);
+      await bootAt('/pricing');
+      expect(requests).toEqual([]);
+    }
+
+    from.mockReturnValue(`${location.origin}/text?s=earlyon-aurora`);
+    await bootAt('/pricing');
+    from.mockRestore();
+    expect(requests.some((r) => r.includes('/flags') || r.includes('/config'))).toBe(true);
+  });
+
   it('rewrites a secret in every string and key of a later event', async () => {
     const { redactSecretEvent } = await import('./url-secrets');
     const out = redactSecretEvent({

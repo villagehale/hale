@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { checkoutEventId } from '@hale/types';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { denyMetaPixel, installMetaPixel } from './meta-pixel-client.js';
 import { fireMetaPurchaseConversion } from './meta-purchase.js';
@@ -90,7 +91,7 @@ describe('installMetaPixel', () => {
     );
   });
 
-  it('tracks Purchase once, with the Checkout Session id, after both pixels are inited', () => {
+  it('tracks Purchase once, with the hash of the session id, after both pixels are inited', () => {
     installMetaPixel(`${OLD_ID},${NEW_ID}`);
     const fbq = (window as PixelWindow).fbq as ((...args: unknown[]) => void) | undefined;
     expect(
@@ -110,7 +111,12 @@ describe('installMetaPixel', () => {
       ['init', NEW_ID],
     ]);
     expect(queue().filter(([method, name]) => method === 'track' && name === 'Purchase')).toEqual([
-      ['track', 'Purchase', { value: 79, currency: 'CAD' }, { eventID: 'cs_test_1' }],
+      [
+        'track',
+        'Purchase',
+        { value: 79, currency: 'CAD' },
+        { eventID: checkoutEventId('cs_test_1') },
+      ],
     ]);
     expect(queue().some(([method]) => method === 'trackSingle')).toBe(false);
   });

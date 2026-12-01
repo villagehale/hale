@@ -1,5 +1,5 @@
 import { schema } from '@hale/db';
-import { checkoutPersonId } from '@hale/types';
+import { checkoutEventId, checkoutPersonId } from '@hale/types';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createFakeFunnelSender } from '~/lib/analytics/funnel.testkit';
@@ -158,7 +158,8 @@ describe('deliverUnboundCheckoutPurchase', () => {
     const body = JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body)) as {
       data: Array<{ event_id?: string; user_data?: Record<string, unknown> }>;
     };
-    expect(body.data[0]?.event_id).toBe('cs_test_unbound_1');
+    expect(body.data[0]?.event_id).toBe(checkoutEventId('cs_test_unbound_1'));
+    expect(JSON.stringify(body)).not.toContain('cs_');
     expect(body.data[0]?.user_data).toMatchObject({
       fbp: 'fb.1.1.cookie',
       fbc: 'fb.1.1.click',

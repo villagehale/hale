@@ -1,6 +1,7 @@
 import createMiddleware from 'next-intl/middleware';
 import type { NextRequest } from 'next/server';
 import { routing } from './i18n/routing';
+import { hasSecretQuery } from './lib/analytics/url-secrets';
 import {
   CONSENT_GEO_HEADER,
   consentGeoOverrideActive,
@@ -48,6 +49,13 @@ export default function middleware(request: NextRequest) {
     if (raw && parseConsentGeoOverride(raw)) {
       stampRequestHeader(response, CONSENT_GEO_HEADER, raw.trim());
     }
+  }
+  // The next page's tags report where the visitor came from. Not for every address: the
+  // checkout reads the visitor's language off it, and the funnel reads which page led to
+  // /pricing. `origin` and not `strict-origin`: only `origin` and `no-referrer` also keep
+  // the address out of the next page's navigation.entries().
+  if (hasSecretQuery(request.nextUrl.search)) {
+    response.headers.set('referrer-policy', 'origin');
   }
   return response;
 }

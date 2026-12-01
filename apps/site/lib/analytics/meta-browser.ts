@@ -1,5 +1,8 @@
+import { checkoutEventId } from '@hale/types';
+
 /**
- * Browser pixel events that dedupe with Conversions API on eventID.
+ * Browser pixel events that dedupe with Conversions API on eventID. A checkout's is the
+ * one-way hash of its session id, which is the receipt's key.
  *
  * PageView stays in installMetaPixel. These helpers do not install the pixel
  * and do not call track PageView. fbq is absent until Accept, which is the
@@ -23,8 +26,8 @@ export function metaLeadEventId(): string {
   return `lead_${hex}`;
 }
 
-export function metaInitiateStorageKey(eventId: string): string {
-  return `hale.meta_ic.${eventId}`;
+export function metaInitiateStorageKey(sessionId: string): string {
+  return `hale.meta_ic.${checkoutEventId(sessionId)}`;
 }
 
 export function fireMetaInitiateCheckout(
@@ -43,7 +46,7 @@ export function fireMetaInitiateCheckout(
     'track',
     'InitiateCheckout',
     { value: event.value, currency: event.currency },
-    { eventID: event.eventId },
+    { eventID: checkoutEventId(event.eventId) },
   );
   return 'fired';
 }

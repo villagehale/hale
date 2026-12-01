@@ -175,7 +175,16 @@ export function checkoutJoin(metadata: Record<string, unknown> | null): Record<s
  */
 export function checkoutPersonId(sessionId: string): string | null {
   if (!/^cs_[A-Za-z0-9_]+$/.test(sessionId)) return null;
-  return `cs:${sha256Hex(sessionId)}`;
+  return `cs:${checkoutEventId(sessionId)}`;
+}
+
+/**
+ * What Google and Meta know one checkout by, in the browser and on the server. The session
+ * id is the key of the receipt, so it goes to neither. Google takes 64 characters, which is
+ * this hash and nothing before it.
+ */
+export function checkoutEventId(sessionId: string): string {
+  return sha256Hex(sessionId);
 }
 
 function rotr(value: number, bits: number): number {

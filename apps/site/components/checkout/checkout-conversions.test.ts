@@ -1,9 +1,12 @@
 // @vitest-environment happy-dom
+import { checkoutEventId } from '@hale/types';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GooglePurchaseConversion } from '~/components/google-purchase-conversion';
 import { MetaPurchaseConversion } from '~/components/meta-purchase-conversion';
+import { googlePurchaseStorageKey } from '~/lib/analytics/google-purchase';
+import { metaPurchaseStorageKey } from '~/lib/analytics/meta-purchase';
 import { resetConsentDocumentState, writeConsent } from '~/lib/site/consent';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -86,8 +89,8 @@ describe('purchase conversions across the pending state', () => {
       ([kind, name]) => kind === 'event' && name === 'conversion',
     );
     expect(sent.map(([, , params]) => params.transaction_id)).toEqual([
-      'cs_test_once',
-      'cs_test_other',
+      checkoutEventId('cs_test_once'),
+      checkoutEventId('cs_test_other'),
     ]);
   });
 
@@ -100,8 +103,8 @@ describe('purchase conversions across the pending state', () => {
     );
     const sent = fbq.mock.calls.filter(([kind, name]) => kind === 'track' && name === 'Purchase');
     expect(sent.map(([, , , options]) => options.eventID)).toEqual([
-      'cs_test_once',
-      'cs_test_other',
+      checkoutEventId('cs_test_once'),
+      checkoutEventId('cs_test_other'),
     ]);
   });
 
@@ -129,7 +132,12 @@ describe('purchase conversions across the pending state', () => {
       queued.filter(([method, name]) => method === 'track' && name === 'PageView'),
     ).toHaveLength(1);
     expect(queued.filter(([method, name]) => method === 'track' && name === 'Purchase')).toEqual([
-      ['track', 'Purchase', { value: 59, currency: 'CAD' }, { eventID: 'cs_test_two' }],
+      [
+        'track',
+        'Purchase',
+        { value: 59, currency: 'CAD' },
+        { eventID: checkoutEventId('cs_test_two') },
+      ],
     ]);
     expect(queued.some(([method]) => method === 'trackSingle')).toBe(false);
     await act(async () => root.unmount());
@@ -150,7 +158,7 @@ describe('purchase conversions across the pending state', () => {
       );
     });
     expect((window as Window & { fbq?: unknown }).fbq).toBeUndefined();
-    expect(sessionStorage.getItem('hale.meta_purchase.cs_test_denied')).toBeNull();
+    expect(sessionStorage.getItem(metaPurchaseStorageKey('cs_test_denied'))).toBeNull();
     await act(async () => root.unmount());
   });
 
@@ -167,7 +175,7 @@ describe('purchase conversions across the pending state', () => {
         }),
       );
     });
-    expect(sessionStorage.getItem('hale.meta_purchase.cs_test_late')).toBeNull();
+    expect(sessionStorage.getItem(metaPurchaseStorageKey('cs_test_late'))).toBeNull();
     await act(async () => {
       writeConsent('granted');
     });
@@ -178,7 +186,12 @@ describe('purchase conversions across the pending state', () => {
       ['init', '2222222222222222'],
     ]);
     expect(queued.filter(([method, name]) => method === 'track' && name === 'Purchase')).toEqual([
-      ['track', 'Purchase', { value: 59, currency: 'CAD' }, { eventID: 'cs_test_late' }],
+      [
+        'track',
+        'Purchase',
+        { value: 59, currency: 'CAD' },
+        { eventID: checkoutEventId('cs_test_late') },
+      ],
     ]);
     await act(async () => {
       writeConsent('granted');
@@ -210,7 +223,12 @@ describe('purchase conversions across the pending state', () => {
       [
         'event',
         'conversion',
-        { send_to: 'AW-1/test', value: 59, currency: 'CAD', transaction_id: 'cs_test_google_late' },
+        {
+          send_to: 'AW-1/test',
+          value: 59,
+          currency: 'CAD',
+          transaction_id: checkoutEventId('cs_test_google_late'),
+        },
       ],
     ]);
     await act(async () => {
@@ -237,7 +255,12 @@ describe('purchase conversions across the pending state', () => {
     const fbq = (window as Window & { fbq?: { queue?: unknown[][] } }).fbq;
     const queued = fbq?.queue ?? [];
     expect(queued.filter(([method, name]) => method === 'track' && name === 'Purchase')).toEqual([
-      ['track', 'Purchase', { value: 59, currency: 'CAD' }, { eventID: 'cs_test_default_on' }],
+      [
+        'track',
+        'Purchase',
+        { value: 59, currency: 'CAD' },
+        { eventID: checkoutEventId('cs_test_default_on') },
+      ],
     ]);
     expect(localStorage.getItem('hale-site-consent')).toBeNull();
     await act(async () => root.unmount());
@@ -259,7 +282,7 @@ describe('purchase conversions across the pending state', () => {
       );
     });
     expect((window as Window & { fbq?: unknown }).fbq).toBeUndefined();
-    expect(sessionStorage.getItem('hale.meta_purchase.cs_test_gpc')).toBeNull();
+    expect(sessionStorage.getItem(metaPurchaseStorageKey('cs_test_gpc'))).toBeNull();
     await act(async () => root.unmount());
   });
 
@@ -298,8 +321,31 @@ describe('purchase conversions across the pending state', () => {
       );
     });
     expect((window as Window & { fbq?: unknown }).fbq).toBeUndefined();
-    expect(sessionStorage.getItem('hale.meta_purchase.cs_test_secret')).toBeNull();
+    expect(sessionStorage.getItem(metaPurchaseStorageKey('cs_test_secret'))).toBeNull();
     await act(async () => root.unmount());
+  });
+
+  it('sends neither Purchase from a page that is a key, with both tags already on it', async () => {
+    localStorage.setItem('hale-site-consent', 'granted');
+    window.history.replaceState(null, '', '/checkout/success?session_id=cs_test_secret');
+    const gtag = installedGtag();
+    const fbq = vi.fn();
+    Object.assign(window, { fbq, __haleMetaPixel: true });
+    const render = (transactionId: string) =>
+      createElement(
+        'div',
+        null,
+        createElement(GooglePurchaseConversion, { ...BASE, sendTo: 'AW-1/test', transactionId }),
+        createElement(MetaPurchaseConversion, { ...BASE, pixelId: '1000', transactionId }),
+      );
+    await mountAcrossPolling(render);
+    expect(gtag.mock.calls.filter(([kind]) => kind === 'event')).toEqual([]);
+    expect(fbq.mock.calls.filter(([kind]) => kind === 'track')).toEqual([]);
+
+    window.history.replaceState(null, '', '/checkout/success');
+    await mountAcrossPolling(render);
+    expect(gtag.mock.calls.filter(([kind]) => kind === 'event')).toHaveLength(2);
+    expect(fbq.mock.calls.filter(([kind]) => kind === 'track')).toHaveLength(2);
   });
 
   it('fires Google in a default-on region with no stored choice', async () => {
@@ -324,7 +370,7 @@ describe('purchase conversions across the pending state', () => {
           send_to: 'AW-1/test',
           value: 59,
           currency: 'CAD',
-          transaction_id: 'cs_test_google_default',
+          transaction_id: checkoutEventId('cs_test_google_default'),
         },
       ],
     ]);
@@ -347,7 +393,7 @@ describe('purchase conversions across the pending state', () => {
       );
     });
     expect(gtag.mock.calls.filter(([kind]) => kind === 'event')).toEqual([]);
-    expect(sessionStorage.getItem('hale.google_ads_purchase.cs_test_google_denied')).toBeNull();
+    expect(sessionStorage.getItem(googlePurchaseStorageKey('cs_test_google_denied'))).toBeNull();
     await act(async () => root.unmount());
   });
 });

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { checkoutEventId } from '@hale/types';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -223,7 +224,12 @@ describe('the sale button', () => {
     expect(new Headers(init?.headers).get('x-hale-checkout')).toBe('json');
     expect(new URLSearchParams(String(init?.body)).get('tap')).toMatch(/^\d{13}[0-9a-f]{32}$/);
     expect(fbq.mock.calls).toEqual([
-      ['track', 'InitiateCheckout', { value: 59, currency: 'CAD' }, { eventID: 'cs_test_1' }],
+      [
+        'track',
+        'InitiateCheckout',
+        { value: 59, currency: 'CAD' },
+        { eventID: checkoutEventId('cs_test_1') },
+      ],
     ]);
     expect(posted).toEqual([]);
   });

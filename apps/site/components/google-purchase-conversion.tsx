@@ -6,21 +6,21 @@ import {
   type GooglePurchaseEvent,
   fireGooglePurchaseConversion,
 } from '~/lib/analytics/google-purchase';
-import { hasSecretQuery } from '~/lib/analytics/url-secrets';
+import { pageHoldsSecret } from '~/lib/analytics/url-secrets';
 import { CONSENT_EVENT, readConsent } from '~/lib/site/consent';
 
 /**
  * Fires the Google Ads Website Purchase only when readConsent() is granted: a stored
  * Accept, or a default-on region with no stored refusal and no Global Privacy Control.
  * Turn off or No thanks sends nothing. A grant that arrives after the first effect
- * still sends the Purchase. Reloads are a no-op: sessionStorage is keyed by the
- * Stripe Checkout Session id.
+ * still sends the Purchase. Reloads are a no-op: sessionStorage is keyed by the hash of
+ * the Stripe Checkout Session id.
  */
 export function GooglePurchaseConversion(event: GooglePurchaseEvent): null {
   const { sendTo, value, currency, transactionId } = event;
   useEffect(() => {
     function send() {
-      if (hasSecretQuery(window.location.search) || hasSecretQuery(window.location.hash)) return;
+      if (pageHoldsSecret()) return;
       if (readConsent() !== 'granted') return;
       installGoogleAds();
       const gtag = (window as Window & { gtag?: (...args: unknown[]) => void }).gtag;

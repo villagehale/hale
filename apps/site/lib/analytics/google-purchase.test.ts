@@ -1,3 +1,4 @@
+import { checkoutEventId } from '@hale/types';
 import { describe, expect, it, vi } from 'vitest';
 import { GOOGLE_ADS_ID } from './google-ads.js';
 import {
@@ -42,8 +43,10 @@ describe('fireGooglePurchaseConversion', () => {
       send_to: EVENT.sendTo,
       value: 79,
       currency: 'CAD',
-      transaction_id: 'cs_test_1',
+      transaction_id: checkoutEventId('cs_test_1'),
     });
+    expect(JSON.stringify(gtag.mock.calls)).not.toContain('cs_');
+    expect(googlePurchaseStorageKey('cs_test_1')).not.toContain('cs_');
     expect(storage.getItem(googlePurchaseStorageKey('cs_test_1'))).toBe('1');
     expect(fireGooglePurchaseConversion(EVENT, gtag, storage)).toBe('already_fired');
     expect(gtag).toHaveBeenCalledTimes(1);

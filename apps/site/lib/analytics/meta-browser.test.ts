@@ -1,3 +1,4 @@
+import { checkoutEventId } from '@hale/types';
 import { describe, expect, it, vi } from 'vitest';
 import { openDirectCheckout } from '~/lib/billing/checkout-client';
 import {
@@ -29,7 +30,7 @@ function memoryStorage(seed: Record<string, string> = {}): Storage {
 }
 
 describe('InitiateCheckout pixel', () => {
-  it('fires once per Checkout Session id, which is the eventID', () => {
+  it('fires once per Checkout Session, and the eventID is its one-way hash', () => {
     const fbq = vi.fn();
     const storage = memoryStorage();
     const event = { eventId: 'cs_test_checkout', value: 59, currency: 'CAD' };
@@ -38,9 +39,11 @@ describe('InitiateCheckout pixel', () => {
       'track',
       'InitiateCheckout',
       { value: 59, currency: 'CAD' },
-      { eventID: 'cs_test_checkout' },
+      { eventID: checkoutEventId('cs_test_checkout') },
     );
     expect(storage.getItem(metaInitiateStorageKey('cs_test_checkout'))).toBe('1');
+    expect(JSON.stringify(fbq.mock.calls)).not.toContain('cs_');
+    expect(metaInitiateStorageKey('cs_test_checkout')).not.toContain('cs_');
     expect(fireMetaInitiateCheckout({ ...event, currency: 'USD', value: 39 }, fbq, storage)).toBe(
       'already_fired',
     );
@@ -81,7 +84,7 @@ describe('Lead pixel', () => {
 });
 
 describe('openDirectCheckout', () => {
-  it('fires InitiateCheckout with the session id, then opens Stripe', async () => {
+  it('fires InitiateCheckout with the hash of the session id, then opens Stripe', async () => {
     const fbq = vi.fn();
     const storage = memoryStorage();
     const assigned: string[] = [];
@@ -108,7 +111,7 @@ describe('openDirectCheckout', () => {
       'track',
       'InitiateCheckout',
       { value: 39, currency: 'USD' },
-      { eventID: 'cs_test_json' },
+      { eventID: checkoutEventId('cs_test_json') },
     );
     expect(assigned).toEqual(['https://checkout.stripe.com/c/pay/cs_test_json']);
     await openDirectCheckout({
