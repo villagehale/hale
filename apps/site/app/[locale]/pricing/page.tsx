@@ -9,7 +9,11 @@ import { sitePriceSurface } from '~/lib/billing/site-price-surface';
 import { visitorCheckoutCurrency } from '~/lib/billing/visitor-currency';
 import { intakePrefill } from '~/lib/intake-prefill';
 import { pageSource } from '~/lib/page-source';
-import { requestBlackFridayOffer, requestHolidayPromo } from '~/lib/promo/server';
+import {
+  requestBlackFridayOffer,
+  requestHolidayPromo,
+  requestPricingHeadline,
+} from '~/lib/promo/server';
 import { shareCardImage, shareQueryForRequest } from '~/lib/site/share-cards';
 import { pricingJsonLd } from '~/lib/site/structured-data';
 import { readSmsNumber } from '~/lib/text-entry';
@@ -73,6 +77,7 @@ export default async function PricingPage({ params, searchParams }: PageProps) {
         blackFriday={await requestBlackFridayOffer(locale, searchParams)}
         priceSurface={priceSurface}
         currency={currency}
+        headlineTest={await requestPricingHeadline()}
       />
     </>
   );

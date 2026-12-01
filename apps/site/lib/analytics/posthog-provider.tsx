@@ -7,11 +7,13 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { Locale } from '~/i18n/routing';
 import { CONSENT_EVENT, markMeasurementStarted, readConsent } from '~/lib/site/consent';
 import { readFirstTouchAttribution } from './attribution';
+import type { CheckoutIds } from './checkout-ids';
 import { type CapturedEvent, type EventProperties, PAGEVIEW, buildEvent } from './events';
 import { posthogReplayEnabled, posthogWebEnabled } from './flags';
 import { createFunnelViewTracker } from './funnel-views';
 import { hasAnalyticsOptOut } from './opt-out';
 import { POSTHOG_PROXY_PATH, posthogUiHost } from './posthog-proxy';
+import { shownPricingHeadline, withShownPricingHeadline } from './pricing-headline';
 import { type SessionLike, readFirstTouchSourceCode } from './source-code';
 import { pageHoldsSecret, redactSecretEvent } from './url-secrets';
 
@@ -114,7 +116,8 @@ export const POSTHOG_INIT_CONFIG = {
   mask_all_element_attributes: true,
   // The checkout id is stripped first. url-secrets then strips every other bearer,
   // including a session id, so main's attribution redaction and this checkout stay.
-  before_send: (event) => redactSecretEvent(redactMarketingEvent(event)),
+  before_send: (event) =>
+    withShownPricingHeadline(redactSecretEvent(redactMarketingEvent(event))),
 } satisfies Partial<Parameters<PostHog['init']>[1]>;
 
 const RECORDER_CHECK_MS = 250;
@@ -296,10 +299,7 @@ function measurementAllowed(client: PostHog): boolean {
  * changed since the client started, and so can the session. Null when there is no client or
  * the choice does not allow it.
  */
-export function useConsentedIds(): () => {
-  distinctId: string | null;
-  sessionId: string | null;
-} | null {
+export function useConsentedIds(): () => CheckoutIds | null {
   const client = useContext(PostHogContext).client;
   return () => {
     if (!client || !measurementAllowed(client)) return null;
@@ -307,6 +307,7 @@ export function useConsentedIds(): () => {
       return {
         distinctId: analyticsDistinctId(client.get_distinct_id()),
         sessionId: analyticsSessionId(client.get_session_id()),
+        headline: shownPricingHeadline(),
       };
     } catch {
       return null;

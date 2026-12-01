@@ -117,6 +117,7 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
   const join = {
     analyticsDistinctId: ids?.distinctId ?? null,
     analyticsSessionId: ids?.sessionId ?? null,
+    pricingHeadline: ids?.headline ?? null,
     checkoutRef: checkoutRefOf(tap),
   };
   const ads = adsContextFromRequest({

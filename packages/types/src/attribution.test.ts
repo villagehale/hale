@@ -88,8 +88,27 @@ describe('checkoutJoin', () => {
     );
   });
 
+  it.each(['control', 'mental_load'])(
+    'names the pricing headline %s as PostHog reads it',
+    (shown) => {
+      expect(checkoutJoin({ ...ids, pricing_headline: shown })).toEqual({
+        $session_id: ids.ph_session_id,
+        checkout_ref: ids.checkout_ref,
+        '$feature/exp-pricing-headline-holiday-2026': shown,
+      });
+    },
+  );
+
+  it.each(['test', 'constructor', '', null, 1])('names no pricing headline %j', (value) => {
+    expect(Object.keys(checkoutJoin({ ...ids, pricing_headline: value }))).toEqual([
+      '$session_id',
+      'checkout_ref',
+    ]);
+  });
+
   it('names nothing without one', () => {
     expect(checkoutJoin(null)).toEqual({});
+    expect(checkoutJoin({ pricing_headline: 'mental_load' })).toEqual({});
     expect(checkoutJoin({ ...ids, ph_distinct_id: undefined })).toEqual({});
     expect(checkoutJoin({ ...ids, ph_distinct_id: 'parent@example.com' })).toEqual({});
   });

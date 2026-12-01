@@ -1,4 +1,4 @@
-import { type BillingCurrency, CHECKOUT_REGION_UNSUPPORTED_MESSAGE } from '@hale/types';
+import { type BillingCurrency, CHECKOUT_REGION_UNSUPPORTED_MESSAGE, type PricingHeadline } from '@hale/types';
 import {
   PAID_PLANS_LINE,
   maxAnnualLabel,
@@ -16,6 +16,7 @@ import { FaqItem } from './faq-item';
 import { tx } from './tx';
 import { SiteFooter } from '~/components/site-footer';
 import { SiteHeader } from '~/components/site-header';
+import { PricingHeadlineTest } from '~/components/pricing-headline-test';
 import { PricingTapAnalytics } from '~/components/pricing-tap-analytics';
 import type { SitePriceSurface } from '~/lib/billing/site-price-surface';
 import { logoSrc, shoreSrc } from './assets';
@@ -35,7 +36,7 @@ import {
   blackFridayYearlyNote,
 } from '~/lib/promo/black-friday';
 import { type HolidayPromo, FOUNDING_REFUND_LINE } from '~/lib/promo/holiday';
-import { holidayCloseSub, holidayMaxFor, holidayMaxHeadline, holidayPricingLede, holidayTierTag, holidayYearlyNote } from '~/lib/promo/promo-copy';
+import { holidayCloseSub, holidayMaxFor, holidayPricingLede, holidayTierTag, holidayYearlyNote, pricingHeadlines } from '~/lib/promo/promo-copy';
 
 /** The pricing hero type block. The success page reuses it, hidden, so the shore crop matches. */
 export function PricingHeroCopy({
@@ -46,6 +47,7 @@ export function PricingHeroCopy({
   currency,
   regionBlocked = false,
   noChargeLine = null,
+  headlineTest = null,
   decorative = false,
 }: {
   locale: Locale;
@@ -55,6 +57,8 @@ export function PricingHeroCopy({
   currency: BillingCurrency;
   regionBlocked?: boolean;
   noChargeLine?: string | null;
+  /** The headline this drawing picked, or null when the page is not part of the test. */
+  headlineTest?: PricingHeadline | null;
   /** A sizing copy, not a second page heading. */
   decorative?: boolean;
 }) {
@@ -63,10 +67,11 @@ export function PricingHeroCopy({
   const yearlyOnly = locale === 'fr' || locale === 'zh';
   const maxShown = blackFriday?.max?.saleLabel ?? promo?.max.saleLabel;
   const plusShown = blackFriday?.plus?.saleLabel ?? promo?.plus.saleLabel;
+  const saleHeadlines = promo && maxShown && !blackFriday?.max ? pricingHeadlines(locale, maxShown) : null;
   const headline = blackFriday?.max
     ? blackFridayMaxHeadline(locale, blackFriday.max.saleLabel)
-    : promo && maxShown
-      ? holidayMaxHeadline(locale, maxShown)
+    : saleHeadlines
+      ? saleHeadlines.control
       : list || yearlyOnly
         ? t('Plus, by the year.')
         : t('What you pay.');
@@ -86,7 +91,7 @@ export function PricingHeroCopy({
     <div className="sp-grid">
       <div className="sp-copy">
         <p className="hs-eyebrow">{t('Pricing')}</p>
-        <Heading className="sp-h1">{headline}</Heading>
+        {saleHeadlines && headlineTest ? <PricingHeadlineTest drew={headlineTest} lines={saleHeadlines} /> : <Heading className="sp-h1">{headline}</Heading>}
         <p className="sp-lede">{lede}</p>
         {regionBlocked ? <p className="hs-meta">{CHECKOUT_REGION_UNSUPPORTED_MESSAGE}</p> : null}
         {noChargeLine ? <p className="hs-meta">{noChargeLine}</p> : null}
@@ -106,6 +111,7 @@ export function RedesignPricing({
   currency = 'CAD',
   regionBlocked = false,
   noChargeLine = null,
+  headlineTest = null,
 }: {
   locale: Locale;
   smsNumber: string;
@@ -122,6 +128,8 @@ export function RedesignPricing({
   regionBlocked?: boolean;
   /** Set when a cancelled Stripe checkout returned here. */
   noChargeLine?: string | null;
+  /** See PricingHeroCopy. */
+  headlineTest?: PricingHeadline | null;
 }) {
   const t = (s: string) => tx(locale, s);
   const mode = 'sms' as const;
@@ -153,6 +161,7 @@ export function RedesignPricing({
     currency={currency}
     regionBlocked={regionBlocked}
     noChargeLine={noChargeLine}
+    headlineTest={headlineTest}
   />
  </main>
 </div>

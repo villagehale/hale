@@ -481,7 +481,40 @@ describe('POST /api/checkout with the flag on', () => {
         checkout_ref: form?.get('metadata[checkout_ref]'),
       },
     });
+    expect(JSON.stringify([[...(form ?? [])], providers.started()])).not.toMatch(
+      /pricing_headline|exp-pricing-headline/,
+    );
     expect(providers.aliases()[0]?.distinct_id).toBe(IDS.ph_distinct_id);
+  });
+
+  it.each(['control', 'mental_load'])(
+    'carries the pricing headline %s to the session and to checkout_started',
+    async (headline) => {
+      const providers = fakeProviders();
+      await post('/api/checkout?tier=max', {
+        tap: TAP,
+        ids: { ...IDS, pricing_headline: headline },
+      });
+      const form = providers.sessions[0];
+      expect(form?.get('metadata[pricing_headline]')).toBe(headline);
+      expect(form?.has('subscription_data[metadata][pricing_headline]')).toBe(false);
+      expect(providers.started()[0]?.properties).toMatchObject({
+        '$feature/exp-pricing-headline-holiday-2026': headline,
+      });
+    },
+  );
+
+  it.each<[string, Record<string, string>, string]>([
+    ['no consented id', { pricing_headline: 'mental_load' }, ''],
+    ['another headline', { ...IDS, pricing_headline: 'test' }, ''],
+    ['a headline in its address', IDS, '&pricing_headline=mental_load'],
+  ])('carries no headline for a tap with %s', async (_name, ids, query) => {
+    const providers = fakeProviders();
+    await post(`/api/checkout?tier=max${query}`, { tap: TAP, ids });
+    expect(providers.started()).toHaveLength(1);
+    expect(
+      JSON.stringify([providers.sessions.map((form) => [...form]), providers.started()]),
+    ).not.toMatch(/pricing_headline|exp-pricing-headline/);
   });
 
   it('names a checkout once per tap, so a retry sends Stripe the same form', async () => {

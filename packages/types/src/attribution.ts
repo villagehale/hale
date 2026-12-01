@@ -1,3 +1,9 @@
+import {
+  PRICING_HEADLINE_KEY,
+  PRICING_HEADLINE_PROPERTY,
+  pricingHeadline,
+} from './pricing-headline.js';
+
 /**
  * First-touch acquisition params that survive landing → signup → checkout.
  *
@@ -162,9 +168,11 @@ export function checkoutJoin(metadata: Record<string, unknown> | null): Record<s
   if (!analyticsDistinctId(metadata?.[ANALYTICS_DISTINCT_ID_KEY])) return {};
   const session = analyticsSessionId(metadata?.[ANALYTICS_SESSION_ID_KEY]);
   const ref = checkoutRef(metadata?.[CHECKOUT_REF_KEY]);
+  const headline = pricingHeadline(metadata?.[PRICING_HEADLINE_KEY]);
   return {
     ...(session ? { $session_id: session } : {}),
     ...(ref ? { [CHECKOUT_REF_KEY]: ref } : {}),
+    ...(headline ? { [PRICING_HEADLINE_PROPERTY]: headline } : {}),
   };
 }
 
