@@ -264,3 +264,31 @@ header nav.v4-nav > a:first-child {
     font-size: 14px;
   }
 }
+
+/* When the cookie bar is showing on a short phone, tighten the /pricing fold
+   just enough that the Max button sits above the bar (about 11px short in
+   French with the no-charge pill at 360x640). None of this applies when the
+   bar is hidden. */
+@media (max-width: 767.98px) and (max-height: 700px) {
+  html:not([data-consent]) .rd .sp-stage.sp-sale .sp-hero,
+  html.cookie-bar-showing .rd .sp-stage.sp-sale .sp-hero,
+  html:has(.consent-banner.is-open) .rd .sp-stage.sp-sale .sp-hero {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  html:not([data-consent]) .rd .sp-stage.sp-sale .sp-copy,
+  html.cookie-bar-showing .rd .sp-stage.sp-sale .sp-copy,
+  html:has(.consent-banner.is-open) .rd .sp-stage.sp-sale .sp-copy {
+    padding-block: 6px;
+  }
+  html:not([data-consent]) .rd .sp-stage.sp-sale + .hs-page > section.promo-buy-first .promo-ctas,
+  html.cookie-bar-showing .rd .sp-stage.sp-sale + .hs-page > section.promo-buy-first .promo-ctas,
+  html:has(.consent-banner.is-open)
+    .rd
+    .sp-stage.sp-sale
+    + .hs-page
+    > section.promo-buy-first
+    .promo-ctas {
+    margin-top: 4px;
+  }
+}

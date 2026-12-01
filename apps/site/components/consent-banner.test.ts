@@ -58,3 +58,15 @@ describe('consent banner glass', () => {
     expect(banner).not.toContain('URLSearchParams');
   });
 });
+
+describe('cookie bar clearance', () => {
+  it('reserves the bar height as a CSS variable and pads CTAs only while it is showing', () => {
+    expect(css).toContain('--cookie-bar-space');
+    expect(css).toContain('html.cookie-bar-showing body');
+    expect(css).toContain('padding-bottom: var(--cookie-bar-space)');
+    expect(css).toContain('scroll-padding-bottom: var(--cookie-bar-space)');
+    expect(css).toContain('calc(68px + env(safe-area-inset-bottom, 0px))');
+    expect(banner).toContain('syncCookieBarSpace');
+    expect(banner).toContain('applyCookieBarSpace');
+  });
+});
