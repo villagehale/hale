@@ -144,7 +144,7 @@ export function looksLikeAddCommand(body: string): boolean {
 
 /** A run of digits the phone normalizer accepts as a CA/US line — never merely "some
  * digits", so a date or a time in a calendar request is not read as a number. */
-function containsPhoneNumber(body: string): boolean {
+export function containsPhoneNumber(body: string): boolean {
   for (const match of body.matchAll(new RegExp(PHONE_RUN, 'g'))) {
     if (normalizePhoneE164(match[0])) return true;
   }

@@ -4,6 +4,7 @@ import { addCommandNoColdTextEnabled } from '~/lib/channel/caregiver/add-them-yo
 import { startCoParentInvite } from '~/lib/channel/caregiver/invites';
 import type { ConsentAskWriter } from '~/lib/channel/consent-ask';
 import { f14EnabledFor } from '~/lib/channel/f14';
+import type { CoparentGroupMode } from '~/lib/channel/intake/onboarding-turn';
 import { type ReplyLanguage, copyLanguage } from '~/lib/channel/language';
 import { familySpeechLanguage } from '~/lib/channel/linq/family-outbound';
 import { resolveSendablePhone } from '~/lib/channels/sms-consent-core';
@@ -33,7 +34,7 @@ const CONFIRMED_INVITE = new Set(['accepted', 'awaiting_caregiver_reply', 'ident
 export async function openChosenHouseholdGroup(
   database: Database,
   args: {
-    mode: 'existing' | 'new' | null;
+    mode: CoparentGroupMode | null;
     familyId: string;
     parentUserId: string;
     parentPhoneE164: string;

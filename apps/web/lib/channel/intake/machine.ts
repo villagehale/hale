@@ -131,11 +131,15 @@ import {
   sendYearConnectorCards,
 } from './connector-offer';
 import {
+  COPARENT_STEP_TEMPLATE_KEY,
   INTAKE_COPARENT_ASK_TEMPLATE_KEY,
   type IntakeGap,
   sourceCodeFromBody,
   venueForCode,
 } from './copy';
+import { coparentStepOffersLink } from './coparent-step-flag';
+import { familyPageUrl } from './coparent-way-facts';
+import { coparentAnswered, coparentLinkAtStep, coparentStepMoot } from './coparent-ways';
 import {
   type PostalContext,
   crisisRegionForPlace,
@@ -166,7 +170,7 @@ import {
   speakFriend,
   turnsFromTranscript,
 } from './friend-voice';
-import { householdGroupForTurn } from './household-group';
+import { householdGroupChat, householdGroupForTurn } from './household-group';
 import { identityChallengeReply } from './identity-challenge';
 import { intakePhotoReadEnabled } from './intake-photo';
 import type { ReplyIntent, ReplyIntentReader } from './intent';
@@ -674,7 +678,7 @@ async function runIntakeTurn(
     }
   }
 
-  const session = await loadOpenSession(database, phoneE164);
+  const found = await loadOpenSession(database, phoneE164);
 
   // 4. The carrier retried. The provider id is the same, so this is not a parent
   // texting twice — replying again would double every message in the conversation.
@@ -686,7 +690,7 @@ async function runIntakeTurn(
   // message. The fall-through paths to C1 (ignored/no_open_conversation) deliberately
   // claim NOTHING: that seam has its own 0085 claim, and an intake-side refusal there
   // would swallow the retry that heals a crash before the hand-off row existed.
-  if (session && session.lastProviderId === inbound.providerId) {
+  if (found && found.lastProviderId === inbound.providerId) {
     return { status: 'duplicate' };
   }
 
@@ -699,8 +703,8 @@ async function runIntakeTurn(
   if (inbound.body.trim().length > 0) {
     const reading = await readTurnOnce(reader, inbound, {
       text: inbound.body,
-      language: session?.ladderLanguage ?? null,
-      region: crisisRegionForSession(session),
+      language: found?.ladderLanguage ?? null,
+      region: crisisRegionForSession(found),
     });
     turnIntent = reading?.intent ?? null;
     read.optOutUnread = reading === null;
@@ -720,7 +724,7 @@ async function runIntakeTurn(
         {
           phoneE164,
           inbound,
-          session,
+          session: found,
           now,
           providerAnswered: inbound.providerAnsweredKeyword === 'stop',
           confirmation: stopConfirmationOf(reading),
@@ -750,14 +754,16 @@ async function runIntakeTurn(
   // 5b. Group onboarding v2 — onboarding is this number's 1:1 conversation. A message they
   // send in the family group while it is open is not an onboarding turn, and its reply
   // must not land in front of the whole group. Named, and nothing is sent.
-  if (
+  // The one that lands in the group the family claimed may leave the walk nothing to ask.
+  const groupTurnInWalk =
     inbound.isGroup === true &&
-    session &&
-    session.state !== 'stopped' &&
-    linqGroupOnboardingV2Enabled()
-  ) {
+    found !== null &&
+    found.state !== 'stopped' &&
+    linqGroupOnboardingV2Enabled();
+  if (groupTurnInWalk && !(await groupClosedTheWalk(database, found, inbound, now))) {
     return { status: 'ignored', reason: 'group_turn_during_intake' };
   }
+  const session = groupTurnInWalk ? null : found;
 
   // 5c. VIL-686 · a guest whose Secret Santa draw waits on their first text to Hale. Only a
   // 1:1 turn the opt-out read cleanly called ordinary (not a stop, a start, a crisis or an
@@ -2098,6 +2104,7 @@ function coparentTrailer(
   join: { line: string; phrase: string } | null,
   mode: CoparentGroupMode | null,
 ): string | null {
+  if (mode === 'link') return familyPageUrl();
   if (!join) return null;
   if (!linqGroupOnboardingV2Enabled()) return `${join.line}\n${join.phrase}`;
   return mode === 'existing' ? join.line : null;
@@ -2238,13 +2245,60 @@ function givenFromStored(
   return given;
 }
 
+/** What the walk holds before this message, but for the co-parent step. */
+function coldTurnChecklist(
+  session: IntakeSession,
+  args: { needsName: boolean; lineCount: number; inGroup: boolean },
+): Omit<OnboardingChecklist, 'coparent'> {
+  const given = session.firstTouch?.given ?? null;
+  return {
+    postal: placeSettled(session.firstTouch),
+    kids: kidsKnown(session.collected.children, given),
+    ages: agesKnown(session.collected.children),
+    name: nameKnown(given, args.needsName),
+    gmail: gmailAnswered(given),
+    calendar: calendarAnswered(given),
+    schedule: scheduleKnown(given, args.lineCount),
+    ...threadV2Known(given, args.inGroup),
+  };
+}
+
+/**
+ * This text came from the group the family claimed, and the co-parent step is not asked
+ * once it has one. A walk with nothing else left closes, with no answer stored, and the
+ * text is an ordinary group turn. A walk with more to ask stays open.
+ */
+async function groupClosedTheWalk(
+  database: Database,
+  session: IntakeSession,
+  inbound: Inbound,
+  now: Date,
+): Promise<boolean> {
+  const { familyId, userId, firstTouch } = session;
+  const progress = firstTouch?.coldStart;
+  const given = firstTouch?.given;
+  if (!coparentStepOffersLink() || session.state !== 'awaiting_cold_start') return false;
+  if (!familyId || !userId || !progress || !given || coparentAnswered(given)) return false;
+  if (progress.findDelivered === false || pendingConnector(given, progress)) return false;
+  if (!inbound.chatId || (await householdGroupChat(database, familyId)) !== inbound.chatId) {
+    return false;
+  }
+  const missing = onboardingMissing({
+    ...coldTurnChecklist(session, {
+      needsName: await parentNeedsName(database, userId),
+      lineCount: linesOfFind(progress.findBody).length,
+      inGroup: false,
+    }),
+    coparent: true,
+  });
+  if (missing.length > 0) return false;
+  await saveSession(database, session, { state: 'complete', closedAt: now, ladderNext: null }, now);
+  return true;
+}
+
 /** Nothing to schedule when the map had no lines. */
 function scheduleKnown(given: FirstTouchGiven | null, lineCount: number): boolean {
   return lineCount === 0 || given?.scheduleDone === true;
-}
-
-function coparentKnown(given: FirstTouchGiven | null): boolean {
-  return given?.coparentGroup != null;
 }
 
 /**
@@ -2854,6 +2908,11 @@ async function friendColdTurn(
   // Their Saturday, on their clock: the zone signup wrote from their postal code.
   const timeZone = await householdTimezone(database, familyId);
   const photo = await intakePhotoExtra(deps, inbound, knownTimezone(timeZone));
+  const coparentLink = await coparentLinkAtStep(database, {
+    familyId,
+    linkCanGo: ctx.pipe.channel === 'imessage',
+  });
+  const coparentFact = coparentLink === null ? {} : { coparentLink };
   // The map never reached them. Retry it before any later ask. A miss sends
   // nothing and leaves the debt; the bubbles go out ahead of this turn's reply.
   let alreadyRecorded: {
@@ -2881,6 +2940,7 @@ async function friendColdTurn(
         parentName: session.firstTouch?.given?.parentName ?? null,
         now,
         timeZone,
+        ...coparentFact,
       }),
       {
         pageScope: familyId,
@@ -2917,22 +2977,23 @@ async function friendColdTurn(
   const lines = linesOfFind(progress.findBody);
   const needsName = await parentNeedsName(database, userId);
   const given = session.firstTouch?.given ?? null;
+  const coparentMoot = await coparentStepMoot(database, familyId, coparentLink);
   const checklist: OnboardingChecklist = {
-    postal: placeSettled(session.firstTouch),
-    kids: kidsKnown(session.collected.children, given),
-    ages: agesKnown(session.collected.children),
-    name: nameKnown(given, needsName),
-    gmail: gmailAnswered(given),
-    calendar: calendarAnswered(given),
-    schedule: scheduleKnown(given, lines.length),
-    coparent: coparentKnown(given),
-    ...threadV2Known(given, ctx.pipe.isGroup),
+    ...coldTurnChecklist(session, {
+      needsName,
+      lineCount: lines.length,
+      inGroup: ctx.pipe.isGroup,
+    }),
+    coparent: coparentAnswered(given) || coparentMoot,
   };
   const gap = onboardingMissing(checklist)[0];
   const step = friendStepForGap(gap, false);
-  const join = gap === 'schedule' || gap === 'coparent' ? coparentJoinFor(ctx, language) : null;
+  const join =
+    coparentLink === null && (gap === 'schedule' || gap === 'coparent')
+      ? coparentJoinFor(ctx, language)
+      : null;
   const householdGroup = await householdGroupForTurn(database, familyId, {
-    wanted: given?.coparentGroup ?? null,
+    wanted: given?.coparentGroupMode === 'link' ? null : (given?.coparentGroup ?? null),
     asking: gap === 'coparent',
   });
   const spoken = await friendSpeak(
@@ -2959,6 +3020,8 @@ async function friendColdTurn(
       timeZone,
       scheduled: scheduledForModel(given, language),
       coparentJoin: join,
+      ...coparentFact,
+      ...(coparentLink ? { coparentPage: 'on_pick' as const } : {}),
       checklist,
       householdGroup,
       ...kidActivitiesFor(given, ctx.pipe.isGroup),
@@ -2988,15 +3051,38 @@ async function friendColdTurn(
     return { status: 'ignored', reason: 'no_open_conversation', walkHandOff: handOff };
   }
   if (!alreadyRecorded && (await handedOff())) return { status: 'duplicate' };
+  const tookTheLink =
+    coparentLink === true &&
+    spoken.capture.coparentGroup === true &&
+    spoken.capture.coparentGroupMode === 'link';
   if (spoken.capture.stopAsking) {
     const recorded =
       alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
     const voiced = friendOutbound(spoken);
-    if (voiced) await sendAndRecord(database, ctx, voiced, deps, recorded.transcript);
+    if (voiced) {
+      const body = tookTheLink ? `${voiced}\n${familyPageUrl()}` : voiced;
+      const key = tookTheLink ? COPARENT_STEP_TEMPLATE_KEY : undefined;
+      await sendAndRecord(database, ctx, body, deps, recorded.transcript, key);
+    }
+    const taken =
+      tookTheLink && session.firstTouch && given
+        ? {
+            firstTouch: {
+              ...session.firstTouch,
+              given: { ...given, coparentGroup: true, coparentGroupMode: 'link' as const },
+            },
+          }
+        : {};
     await saveSession(
       database,
       session,
-      { state: 'complete', closedAt: now, lastProviderId: inbound.providerId, ladderNext: null },
+      {
+        ...taken,
+        state: 'complete',
+        closedAt: now,
+        lastProviderId: inbound.providerId,
+        ladderNext: null,
+      },
       now,
     );
     return { status: 'first_touch', step: 'place_waiting' };
@@ -3117,7 +3203,7 @@ async function friendColdTurn(
     gmail: gmailAnswered(nextGiven),
     calendar: calendarAnswered(nextGiven),
     schedule: scheduleKnown(nextGiven, lines.length) || everyLineScheduled,
-    coparent: coparentKnown(nextGiven),
+    coparent: coparentAnswered(nextGiven) || coparentMoot,
     ...threadV2Known(nextGiven, ctx.pipe.isGroup),
   };
   const next = onboardingMissing(after)[0];
@@ -3128,6 +3214,12 @@ async function friendColdTurn(
     calendarAsked: after.calendar,
     emailAsked: after.gmail,
   };
+  // The number door recognises its answer by this key (coparent-invite.ts): a number may
+  // answer the ask, or follow the reply that took their pick and closed the walk.
+  const replyKey =
+    coparentLink !== null && (spoken.step === 'coparent' || spoken.capture.coparentGroup === true)
+      ? COPARENT_STEP_TEMPLATE_KEY
+      : undefined;
   const recorded =
     alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
   let voiced = friendOutbound(spoken);
@@ -3178,8 +3270,10 @@ async function friendColdTurn(
           : null;
   const wantedCard = pendingConnector(nextGiven, progress) ?? askCard;
   // The one link never goes into a group. The reply still does, and the card waits for
-  // this parent's own thread.
-  const pending = ctx.pipe.isGroup && wantedCard === 'google' ? null : wantedCard;
+  // this parent's own thread. A card also waits for a reply with no page under it: it
+  // carries the words alone.
+  const cardWaits = (ctx.pipe.isGroup && wantedCard === 'google') || tookTheLink;
+  const pending = cardWaits ? null : wantedCard;
   const googleOwedInOwnThread =
     ctx.pipe.isGroup &&
     threadOnboardingV2Enabled() &&
@@ -3226,7 +3320,7 @@ async function friendColdTurn(
       voicedOut = label === 'sent' || label === 'link_unconfirmed' || label === 'link_unsent';
     } else {
       console.info({ reason: gate.reason, ask: 'google' }, 'onboarding-friend: connector held');
-      await sendAndRecord(database, ctx, voiced, deps, recorded.transcript);
+      await sendAndRecord(database, ctx, voiced, deps, recorded.transcript, replyKey);
     }
   } else if (pending) {
     const provider = pending;
@@ -3263,12 +3357,13 @@ async function friendColdTurn(
     } else {
       console.info({ reason: gate.reason, ask }, 'onboarding-friend: connector held');
     }
-    if (!carried) await sendAndRecord(database, ctx, voiced, deps, recorded.transcript);
+    if (!carried) await sendAndRecord(database, ctx, voiced, deps, recorded.transcript, replyKey);
   } else {
-    await sendAndRecord(database, ctx, voiced, deps, recorded.transcript);
+    await sendAndRecord(database, ctx, voiced, deps, recorded.transcript, replyKey);
   }
   // A connector card is its own turn. The next ask rides the receipt or the next text.
-  const complete = next == null && !pending && !googleOwedInOwnThread;
+  const cardOwed = tookTheLink && wantedCard !== null;
+  const complete = next == null && !pending && !googleOwedInOwnThread && !cardOwed;
   await saveSession(
     database,
     session,
@@ -3798,6 +3893,10 @@ async function provision(
     }
     const empty = findLines.length === 0;
     const nameKnown = Boolean(given?.parentName) || given?.nameDeclined === true;
+    const coparentLink = await coparentLinkAtStep(database, {
+      familyId,
+      linkCanGo: ctx.pipe.channel === 'imessage',
+    });
     const checklist: OnboardingChecklist = {
       postal: true,
       kids: kidsKnown(gathered.collected.children, given),
@@ -3820,6 +3919,7 @@ async function provision(
       checklist,
       // Dated facts need the family's own clock. No zone: none is read, and none is guessed.
       ...(location?.timezone ? { now, timeZone: location.timezone } : {}),
+      ...(coparentLink === null ? {} : { coparentLink }),
       ...kidActivitiesFor(given, ctx.pipe.isGroup),
     };
     // Step 4: the map, as two or three bubbles with no question, then the next
@@ -4296,17 +4396,27 @@ async function handleLadder(
     });
     next = card.next;
   } else {
-    const join = coparentJoinFor(ctx, language);
+    // This ask closes the walk, so the link's line goes under it: no later turn places it.
+    const link = await coparentLinkAtStep(database, {
+      familyId,
+      linkCanGo: ctx.pipe.channel === 'imessage',
+    });
+    const moot = await coparentStepMoot(database, familyId, link);
+    const join = link === null ? coparentJoinFor(ctx, language) : null;
     const spoken = await friendSpeak(
       deps,
       { transcript: recorded.transcript, door: ctx.pipe },
-      friendFields('coparent', language, friendAddress(ctx), {
+      friendFields(moot ? 'ack' : 'coparent', language, friendAddress(ctx), {
         parentWords: inbound.body,
         coparentJoin: join,
+        ...(link === null ? {} : { coparentLink: link }),
+        ...(link ? { coparentPage: moot ? ('on_pick' as const) : ('follows' as const) } : {}),
       }),
-      { trailer: coparentTrailer(join, null) },
+      { trailer: link ? null : coparentTrailer(join, null) },
     );
-    const voiced = friendOutbound(spoken);
+    const reply = friendOutbound(spoken);
+    const pageBelow = link && (!moot || spoken.capture.coparentGroupMode === 'link');
+    const voiced = reply && pageBelow ? `${reply}\n${familyPageUrl()}` : reply;
     if (voiced) {
       await sendAndRecord(
         database,
@@ -4314,7 +4424,7 @@ async function handleLadder(
         voiced,
         deps,
         recorded.transcript,
-        INTAKE_COPARENT_ASK_TEMPLATE_KEY,
+        moot ? undefined : INTAKE_COPARENT_ASK_TEMPLATE_KEY,
       );
     }
     next = null;
@@ -4506,7 +4616,7 @@ async function helpBody(
       given,
       linesOfFind(session?.firstTouch?.coldStart?.findBody ?? '').length,
     ),
-    coparent: coparentKnown(given),
+    coparent: coparentAnswered(given),
     ...threadV2Known(given, inGroup),
   };
   const spoken = await friendSpeak(

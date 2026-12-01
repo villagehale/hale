@@ -23,6 +23,7 @@ import {
   lineHeld,
 } from '~/lib/channel/door-line';
 import { f14EnabledFor } from '~/lib/channel/f14';
+import { coparentLinkOpen } from '~/lib/channel/intake/coparent-ways';
 import type { ChannelTransport, InboundMessage } from '~/lib/channel/intake/transport';
 import { looksLikeJoinRequest } from '~/lib/channel/join/parse';
 import { type JoinOutcome, handleJoinRequest } from '~/lib/channel/join/route';
@@ -40,7 +41,9 @@ import { type OpsPagerOutcome, failurePageOpsPager } from '~/lib/monitoring/fail
 import {
   type AddThemYourselfUnwritten,
   type AddThemYourselfVoice,
+  type CoparentContact,
   addCommandNoColdTextEnabled,
+  wordsWithoutNumbers,
   writeAddThemYourself,
 } from './add-them-yourself';
 import {
@@ -1189,6 +1192,20 @@ async function startFromCommand(
   // Before any guard below: each of them looks the named number up, and the reply must
   // not tell the parent whether that number has an account or an open invite anywhere.
   if (addCommandNoColdTextEnabled()) {
+    const channel = inbound.transport === 'imessage' ? 'imessage' : 'sms';
+    // A role this command did not read ("as dad", "as parent") may be the other parent.
+    const known = parsed.ok && parsed.role === 'co_parent';
+    const coparent: CoparentContact | null =
+      known || !parsed.ok
+        ? {
+            link: await coparentLinkOpen(database, {
+              familyId: owner.familyId,
+              linkCanGo: channel === 'imessage' && inbound.isGroup !== true,
+            }),
+            known,
+            words: known ? null : wordsWithoutNumbers(inbound.body),
+          }
+        : null;
     const written = await writeAddThemYourself(
       deps.addThemYourself,
       failurePageOpsPager(() => database),
@@ -1197,9 +1214,13 @@ async function startFromCommand(
         language: await familySpeechLanguage(database, owner.familyId),
         name: parsed.ok ? parsed.name : null,
         role: parsed.ok ? parsed.role : null,
-        channel: inbound.transport === 'imessage' ? 'imessage' : 'sms',
+        channel,
+        ...(coparent ? { coparent } : {}),
       },
     );
+    if (written.status === 'not_this_ask') {
+      throw new Error('add command: only the number door asks what a number is for');
+    }
     if (written.status === 'unwritten') {
       return {
         status: 'add_them_yourself_unwritten',

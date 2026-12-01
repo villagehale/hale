@@ -1,5 +1,6 @@
 import { type Database, schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
+import { coparentStepOffersLink } from './coparent-step-flag';
 import { latestCoparentGroupWish } from './session';
 
 /**
@@ -28,31 +29,43 @@ export function householdGroupFact(args: {
   return args.wanted === true ? 'pending' : 'unclaimed';
 }
 
-/** The family's Linq group is claimed: Hale is in it. */
-export async function householdGroupClaimed(
+/** The chat the family claimed as its group, or null. */
+export async function householdGroupChat(
   database: Database,
   familyId: string,
-): Promise<boolean> {
+): Promise<string | null> {
   const rows = await database
     .select({ linqGroupChatId: schema.families.linqGroupChatId })
     .from(schema.families)
     .where(eq(schema.families.id, familyId))
     .limit(1);
   const chatId = rows[0]?.linqGroupChatId;
-  return typeof chatId === 'string' && chatId.length > 0;
+  return chatId ? chatId : null;
 }
 
-/** The fact for one turn. Reads the claim only when the group is in play. */
+/** The family's Linq group is claimed: Hale is in it. */
+export async function householdGroupClaimed(
+  database: Database,
+  familyId: string,
+): Promise<boolean> {
+  return (await householdGroupChat(database, familyId)) !== null;
+}
+
+/**
+ * The fact for one turn. Reads the claim only when the group is in play. While the
+ * co-parent step offers only the join link, no group is to come.
+ */
 export async function householdGroupForTurn(
   database: Database,
   familyId: string,
   args: { wanted: boolean | null; asking: boolean },
 ): Promise<HouseholdGroupFact | null> {
   if (args.wanted !== true && !args.asking) return null;
-  return householdGroupFact({
+  const fact = householdGroupFact({
     ...args,
     claimed: await householdGroupClaimed(database, familyId),
   });
+  return fact === 'claimed' || !coparentStepOffersLink() ? fact : null;
 }
 
 /** The fact for a turn outside the co-parent ask: the stored answer against the claim. */

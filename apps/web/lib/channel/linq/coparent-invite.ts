@@ -1,17 +1,21 @@
 import { type Database, schema } from '@hale/db';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, isNull } from 'drizzle-orm';
 import {
   type AddThemYourselfUnwritten,
   type AddThemYourselfVoice,
+  type CoparentContact,
   addCommandNoColdTextEnabled,
+  wordsWithoutNumbers,
   writeAddThemYourself,
 } from '~/lib/channel/caregiver/add-them-yourself';
 import {
+  INVITE_SILENCE_MS,
   familyHasCoParent,
   loadPendingAssent,
   recordCoParentAssent,
   startCoParentInvite,
 } from '~/lib/channel/caregiver/invites';
+import { containsPhoneNumber } from '~/lib/channel/caregiver/parse';
 import type { ConsentAskWriter } from '~/lib/channel/consent-ask';
 import { writeConsentAsk } from '~/lib/channel/consent-ask';
 import {
@@ -21,8 +25,20 @@ import {
 } from '~/lib/channel/coparent/copy';
 import { type DoorLineHold, composeDoorLine, lineHeld } from '~/lib/channel/door-line';
 import { f14EnabledFor } from '~/lib/channel/f14';
-import { INTAKE_COPARENT_ASK_TEMPLATE_KEY } from '~/lib/channel/intake/copy';
-import { latestCoparentGroupMode } from '~/lib/channel/intake/session';
+import { coparentStepOffersLink } from '~/lib/channel/intake/coparent-step-flag';
+import { COPARENT_LINK, joinPageReachable } from '~/lib/channel/intake/coparent-way-facts';
+import { coparentLinkOpen } from '~/lib/channel/intake/coparent-ways';
+import {
+  COPARENT_STEP_TEMPLATE_KEY,
+  INTAKE_COPARENT_ASK_TEMPLATE_KEY,
+  RECEIPT_COPARENT_ASK_TEMPLATE_KEY,
+} from '~/lib/channel/intake/copy';
+import { householdGroupClaimed } from '~/lib/channel/intake/household-group';
+import {
+  latestCoparentAnswer,
+  latestCoparentGroupMode,
+  latestCoparentGroupWish,
+} from '~/lib/channel/intake/session';
 import { type ReplyLanguage, copyLanguage } from '~/lib/channel/language';
 import { SENT_STATUSES, acceptedStatus } from '~/lib/channel/ledger';
 import { familySpeechLanguage } from '~/lib/channel/linq/family-outbound';
@@ -75,6 +91,24 @@ export function parseCoParentNumberReply(
   const name = match?.groups?.name?.replace(/\s+/g, ' ').trim() ?? '';
   if (!phone || name.length === 0 || name.length > 40) return null;
   return { phoneE164: phone, name };
+}
+
+/**
+ * ADD_COMMAND_NO_COLD_TEXT_ENABLED on: a phone number anywhere in the text. What it is for
+ * is the model's reading. A pasted contact carries its own dashes.
+ */
+function carriesPhoneNumber(body: string): boolean {
+  return containsPhoneNumber(body.replace(/\p{Pd}/gu, '-'));
+}
+
+/** Whether a text could be the ask's answer, with nothing read by a model. */
+export async function mayAnswerCoParentAsk(
+  database: Database,
+  input: { familyId: string; parentUserId: string; body: string; now: Date },
+): Promise<boolean> {
+  if (parseCoParentNumberReply(input.body)) return true;
+  if (!addCommandNoColdTextEnabled()) return false;
+  return carriesPhoneNumber(input.body) && (await openCoParentAsk(database, input)) !== null;
 }
 
 /** Slot fill for the locked sent-ack when the parent did not name them. */
@@ -182,18 +216,17 @@ export async function deliverCoParentNumberInvite(
     body: string;
     now: Date;
     inboundChannelMessageId: string | null;
+    conversationId?: string;
     sendSms: CoParentNumberDeps['sendSms'];
     ask?: ConsentAskWriter;
     addThemYourself?: AddThemYourselfVoice;
   },
 ): Promise<CoParentNumberOutcome> {
+  if (addCommandNoColdTextEnabled()) return tellThemHowToGetIn(database, input);
   const parsed = parseCoParentNumberReply(input.body);
   if (!parsed) return { status: 'not_pending' };
 
   const door = await resolveMessagingDoor(database, input.parentUserId);
-  if (addCommandNoColdTextEnabled()) {
-    return tellThemHowToGetIn(database, input, parsed, door.channel);
-  }
   // Sloane, 2026-09-25. A number on iMessage is not an invite and not a note.
   // The co-parent ask already told them how to start the group.
   if (door.channel === 'imessage') return answerNewGroupChoice(database, input, parsed);
@@ -201,7 +234,8 @@ export async function deliverCoParentNumberInvite(
   const language = await familySpeechLanguage(database, input.familyId);
   const label = inviteeLabel(parsed.name, language);
   if (await familyHasCoParent(database, input.familyId)) return { status: 'not_pending' };
-  if (!(await askWasDelivered(database, input))) return { status: 'not_pending' };
+  if (!(await askWasDelivered(database, { ...input, keys: [INTAKE_COPARENT_ASK_TEMPLATE_KEY] })))
+    return { status: 'not_pending' };
 
   // A redrive of an SMS invite that already left tells the truth again and
   // does not text the number a second time.
@@ -323,30 +357,52 @@ export async function deliverCoParentNumberInvite(
  * co-parent ask, and Hale never texts a number first: the reply says how that person
  * gets in. Nothing about the number is looked up, so the reply cannot say whether it has
  * an account or an open invite anywhere.
+ *
+ * A number in any words may answer the ask while the ask is open ({@link openCoParentAsk}).
+ * Whose number it is and what it is for are then the model's reading: a grandparent's or a
+ * clinic's, or the other parent's in some other request, is the coach's turn.
  */
 async function tellThemHowToGetIn(
   database: Database,
   input: {
     familyId: string;
     parentUserId: string;
+    body: string;
+    now: Date;
+    inboundChannelMessageId: string | null;
+    conversationId?: string;
     addThemYourself?: AddThemYourselfVoice;
   },
-  parsed: { name: string | null },
-  channel: 'imessage' | 'sms',
 ): Promise<CoParentNumberOutcome> {
-  if (await familyHasCoParent(database, input.familyId)) return { status: 'not_pending' };
-  if (!(await askWasDelivered(database, input))) return { status: 'not_pending' };
+  if (!carriesPhoneNumber(input.body)) return { status: 'not_pending' };
+  const answering = await openCoParentAsk(database, input);
+  if (!answering) return { status: 'not_pending' };
+  const { channel } = await resolveMessagingDoor(database, input.parentUserId);
+  const inGroup = await arrivedInGroup(database, input);
   const written = await writeAddThemYourself(
     input.addThemYourself,
     failurePageOpsPager(() => database),
     'number_door',
     {
       language: await familySpeechLanguage(database, input.familyId),
-      name: parsed.name,
-      role: 'co_parent',
+      name: null,
+      role: null,
       channel,
+      coparent: {
+        link: await coparentLinkOpen(database, {
+          familyId: input.familyId,
+          linkCanGo: channel === 'imessage' && !inGroup,
+        }),
+        known: false,
+        words: wordsWithoutNumbers(input.body),
+        answering: {
+          to: answering,
+          lastFromHale: inGroup ? null : await lastFromHale(database, input.conversationId),
+        },
+      },
     },
   );
+  if (written.status === 'not_this_ask') return { status: 'not_pending' };
   if (written.status === 'unwritten') {
     return {
       status: 'add_them_yourself_unwritten',
@@ -358,9 +414,91 @@ async function tellThemHowToGetIn(
   return { status: 'told_add_themselves', reply: written.body };
 }
 
+/**
+ * What a number from this parent may be the answer to: the ask, while it is as fresh as an
+ * open invite, or the group Hale told them it would start, which has no end. Null once the
+ * co-parent seat is filled, or when they said no.
+ */
+async function openCoParentAsk(
+  database: Database,
+  input: { familyId: string; parentUserId: string; now: Date },
+): Promise<NonNullable<CoparentContact['answering']>['to'] | null> {
+  if (await familyHasCoParent(database, input.familyId)) return null;
+  if ((await latestCoparentAnswer(database, input)) === false) return null;
+  if ((await latestCoparentGroupMode(database, input.parentUserId)) === 'new') {
+    return 'a_new_group_hale_said_it_would_start';
+  }
+  const since = new Date(input.now.getTime() - INVITE_SILENCE_MS);
+  const asked =
+    (await askWasDelivered(database, {
+      ...input,
+      since,
+      keys: [INTAKE_COPARENT_ASK_TEMPLATE_KEY, COPARENT_STEP_TEMPLATE_KEY],
+    })) || (await receiptAskWasDelivered(database, input));
+  return asked ? 'the_coparent_ask' : null;
+}
+
+/**
+ * The coach's fact for a 1:1 turn while nobody is in the co-parent seat and this parent was
+ * told a group would bring the other parent in, has Hale in their group, or was just asked.
+ * Undefined: not in play.
+ */
+export async function coparentJoinForCoach(
+  database: Database,
+  input: { familyId: string; parentUserId: string; now: Date },
+): Promise<{ how: string } | null | undefined> {
+  if (!coparentStepOffersLink()) return undefined;
+  if (await familyHasCoParent(database, input.familyId)) return undefined;
+  const inPlay =
+    (await latestCoparentGroupWish(database, input.familyId)) === true ||
+    (await householdGroupClaimed(database, input.familyId)) ||
+    (await openCoParentAsk(database, input)) !== null;
+  if (!inPlay) return undefined;
+  const { channel } = await resolveMessagingDoor(database, input.parentUserId);
+  return channel === 'imessage' && joinPageReachable() ? { how: COPARENT_LINK.how } : null;
+}
+
+async function arrivedInGroup(
+  database: Database,
+  input: { familyId: string; inboundChannelMessageId: string | null },
+): Promise<boolean> {
+  if (!input.inboundChannelMessageId) return false;
+  const [row] = await database
+    .select({ inGroup: schema.channelMessages.inGroup })
+    .from(schema.channelMessages)
+    .where(
+      and(
+        eq(schema.channelMessages.id, input.inboundChannelMessageId),
+        eq(schema.channelMessages.familyId, input.familyId),
+      ),
+    )
+    .limit(1);
+  return row?.inGroup === true;
+}
+
+async function lastFromHale(
+  database: Database,
+  conversationId: string | undefined,
+): Promise<string | null> {
+  if (!conversationId) return null;
+  const [row] = await database
+    .select({ content: schema.messages.content })
+    .from(schema.messages)
+    .where(
+      and(
+        eq(schema.messages.conversationId, conversationId),
+        eq(schema.messages.role, 'assistant'),
+        isNull(schema.messages.deletedAt),
+      ),
+    )
+    .orderBy(desc(schema.messages.createdAt))
+    .limit(1);
+  return row ? wordsWithoutNumbers(row.content) : null;
+}
+
 async function askWasDelivered(
   database: Database,
-  input: { familyId: string; parentUserId: string },
+  input: { familyId: string; parentUserId: string; keys: string[]; since?: Date },
 ): Promise<boolean> {
   const rows = await database
     .select({
@@ -375,19 +513,47 @@ async function askWasDelivered(
       and(
         eq(schema.channelMessages.familyId, input.familyId),
         eq(schema.channelMessages.parentUserId, input.parentUserId),
-        eq(schema.channelMessages.templateKey, INTAKE_COPARENT_ASK_TEMPLATE_KEY),
+        inArray(schema.channelMessages.templateKey, input.keys),
         eq(schema.channelMessages.direction, 'out'),
         inArray(schema.channelMessages.status, [...SENT_STATUSES]),
+        input.since ? gte(schema.channelMessages.sentAt, input.since) : undefined,
       ),
     );
   return rows.some(
     (row) =>
       row.familyId === input.familyId &&
       row.parentUserId === input.parentUserId &&
-      row.templateKey === INTAKE_COPARENT_ASK_TEMPLATE_KEY &&
+      row.templateKey !== null &&
+      input.keys.includes(row.templateKey) &&
       row.direction === 'out' &&
       (SENT_STATUSES as readonly string[]).includes(row.status),
   );
+}
+
+/**
+ * The ask Hale sent after a connect, as fresh as an open invite. The dark claim writes its
+ * row before the send, so only a provider id says Linq took it.
+ */
+async function receiptAskWasDelivered(
+  database: Database,
+  input: { familyId: string; parentUserId: string; now: Date },
+): Promise<boolean> {
+  const [row] = await database
+    .select({ id: schema.channelMessages.id })
+    .from(schema.channelMessages)
+    .where(
+      and(
+        eq(schema.channelMessages.familyId, input.familyId),
+        eq(schema.channelMessages.parentUserId, input.parentUserId),
+        eq(schema.channelMessages.templateKey, RECEIPT_COPARENT_ASK_TEMPLATE_KEY),
+        eq(schema.channelMessages.direction, 'out'),
+        inArray(schema.channelMessages.status, [...SENT_STATUSES]),
+        isNotNull(schema.channelMessages.providerMessageId),
+        gte(schema.channelMessages.sentAt, new Date(input.now.getTime() - INVITE_SILENCE_MS)),
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
 }
 
 async function priorSmsInvite(database: Database, familyId: string): Promise<boolean> {

@@ -70,6 +70,7 @@ import {
   linqGroupLeaveEnabled,
   linqVoiceMemosEnabled,
 } from '~/lib/channel/linq/config';
+import { coparentJoinForCoach } from '~/lib/channel/linq/coparent-invite';
 import { type GroupLeaveEligibility, groupLeaveEligibility } from '~/lib/channel/linq/group-leave';
 import { hearVoiceMemo } from '~/lib/channel/linq/voice-speech';
 import { groupSharedListsEnabled } from '~/lib/channel/lists/flag';
@@ -636,10 +637,14 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
       const householdSkill = familyContext.householdGroup
         ? await appendHouseholdGroupSkill(composedSkill)
         : composedSkill;
+      const coparentSkill =
+        familyContext.coparentJoin === undefined
+          ? householdSkill
+          : await appendCoparentWaysSkill(householdSkill);
       const sourcedSkill =
         turn.audience !== 'group' && familyContext.memoryFacts.some((fact) => fact.seenIn)
-          ? await appendFactSourceSkill(householdSkill)
-          : householdSkill;
+          ? await appendFactSourceSkill(coparentSkill)
+          : coparentSkill;
       // VIL-435: the local-day addendum rides only when a day fact does.
       const dayedSkill = augmentCoachSkillForLocalDay(
         sourcedSkill,
@@ -1274,6 +1279,11 @@ async function appendHouseholdGroupSkill(skill: Skill): Promise<Skill> {
   return { ...skill, instructions: `${skill.instructions}\n\n${group.instructions}` };
 }
 
+async function appendCoparentWaysSkill(skill: Skill): Promise<Skill> {
+  const ways = await loadCronSkill('coparent-ways');
+  return { ...skill, instructions: `${skill.instructions}\n\n${ways.instructions}` };
+}
+
 async function appendFactSourceSkill(skill: Skill): Promise<Skill> {
   const addendum = await loadCronSkill('coach-fact-source');
   return { ...skill, instructions: `${skill.instructions}\n\n${addendum.instructions}` };
@@ -1343,7 +1353,20 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
     loadContext: async (input) => {
       const context = await loadAgentContext(input, database);
       const householdGroup = await loadHouseholdGroupFact(database, input.familyId);
-      return householdGroup ? { ...context, householdGroup } : context;
+      // The join link is one parent's own: a group turn carries nothing of it.
+      const coparentJoin =
+        input.inGroup || !input.readerUserId
+          ? undefined
+          : await coparentJoinForCoach(database, {
+              familyId: input.familyId,
+              parentUserId: input.readerUserId,
+              now: new Date(),
+            });
+      return {
+        ...context,
+        ...(householdGroup ? { householdGroup } : {}),
+        ...(coparentJoin === undefined ? {} : { coparentJoin }),
+      };
     },
     loadChildren: (familyId) => loadReplyChildren(database, familyId),
     loadHealthPlace: (familyId) => readHealthPlace(database, familyId),

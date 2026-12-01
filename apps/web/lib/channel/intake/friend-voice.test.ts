@@ -36,6 +36,8 @@ const EASTERN = 'America/Toronto';
 // Dark is the default. A process that exports the flag must not flip these cases.
 beforeEach(() => {
   vi.stubEnv('FRIEND_VOICE_MODEL_FIELDS_ENABLED', undefined);
+  // The co-parent step before it offers only the join link (coparent-step-no-cold-text.pglite.test.ts).
+  vi.stubEnv('ADD_COMMAND_NO_COLD_TEXT_ENABLED', '');
 });
 
 function blank(over: Partial<FriendVoiceInput> & Pick<FriendVoiceInput, 'step'>): FriendVoiceInput {

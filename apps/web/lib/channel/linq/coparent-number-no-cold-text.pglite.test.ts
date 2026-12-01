@@ -4,6 +4,7 @@ import type {
   AddThemYourselfComposed,
   AddThemYourselfRequest,
   AddThemYourselfVoice,
+  CoparentContact,
 } from '~/lib/channel/caregiver/add-them-yourself';
 import { INTAKE_COPARENT_ASK_TEMPLATE_KEY } from '~/lib/channel/intake/copy';
 import { createOutboundTransport } from '~/lib/channel/outbound-transport';
@@ -114,6 +115,7 @@ beforeEach(() => {
   vi.stubEnv('APP_ENCRYPTION_KEY', KEY);
   vi.stubEnv('F14_ENABLED', 'true');
   vi.stubEnv('JOIN_DOOR_MODEL_COPY_ENABLED', 'true');
+  vi.stubEnv('INTEREST_PASSPORT_ENABLED', '');
   vi.stubEnv('LINQ_API_KEY', 'linq_test_key_not_a_secret');
   vi.stubEnv('LINQ_FROM_E164', LINE);
   vi.stubEnv('OPS_SLACK_WEBHOOK_URL', OPS_WEBHOOK);
@@ -268,6 +270,26 @@ async function inviteRows(): Promise<Array<{ state: string }>> {
   return db.database.select({ state: schema.caregiverInvites.state }).from(schema.caregiverInvites);
 }
 
+/** What the composer is handed: the parent's words without the number, and the link. */
+function asked(
+  channel: 'imessage' | 'sms',
+  words: string | null,
+  link: CoparentContact['link'],
+): AddThemYourselfRequest {
+  return {
+    language: 'en',
+    name: null,
+    role: null,
+    channel,
+    coparent: {
+      link,
+      known: false,
+      words,
+      answering: { to: 'the_coparent_ask', lastFromHale: null },
+    },
+  };
+}
+
 describe('flag on: a number after the co-parent ask texts nobody but the parent', () => {
   it('on SMS: one reply to the parent, nothing to the number, no invite', async () => {
     const seeded = await seedAskedHousehold('sms');
@@ -278,7 +300,7 @@ describe('flag on: a number after the co-parent ask texts nobody but the parent'
     expect(messages()).toEqual([{ path: '/chats', to: [PARENT_PHONE], text: REPLY }]);
     expect(toTheCoParent()).toEqual([]);
     expect(await inviteRows()).toEqual([]);
-    expect(composed).toEqual([{ language: 'en', name: 'Sam', role: 'co_parent', channel: 'sms' }]);
+    expect(composed).toEqual([asked('sms', 'Sam', false)]);
   });
 
   it("on iMessage: one reply in the parent's own chat, nothing to the number", async () => {
@@ -290,9 +312,7 @@ describe('flag on: a number after the co-parent ask texts nobody but the parent'
     expect(messages()).toEqual([{ path: `/chats/${CHAT}/messages`, to: null, text: REPLY }]);
     expect(toTheCoParent()).toEqual([]);
     expect(await inviteRows()).toEqual([]);
-    expect(composed).toEqual([
-      { language: 'en', name: null, role: 'co_parent', channel: 'imessage' },
-    ]);
+    expect(composed).toEqual([asked('imessage', null, true)]);
   });
 
   it('a reply the model cannot write sends nothing and pages #ops without the number', async () => {
