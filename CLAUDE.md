@@ -30,6 +30,8 @@ Hale is a **planner for your kids' year** (**Find what's on. Hear how it went.**
 
 11. **An injected effect is required, or its absence is a first-class outcome.** Any dependency that sends, writes, enqueues, notifies or executes must be non-nullable — or, if it may genuinely be absent, its absence must be LOGGED and named in the return value (the channel adapters' `skipped: 'not_configured'`, the push channel's `disabled`, the dispatch's `channel_unavailable`). Never a silent no-op, and never folded into a bucket that means something else. Three of the eight P0s in the toddler audit were one shape — `transport: ChannelTransport | null` plus a result variant meaning "did the work, sent nothing" — so a caller that wants to compose without sending models that explicitly and visibly, not by withholding a dependency (VIL-262/267).
 
+12. **Marketing-site visuals and copy are owned by Noah and Sloane, never by Claude Code (cc).** The `apps/site` landing, `/pricing`, promo and FAQ UI, layout, CSS and copy are built only by Noah and Sloane (Barton rule, restated 1 December 2026). A cc pull request may touch `apps/site` only for invisible event wiring that a ticket explicitly names (for example `apps/site/lib/analytics/**`). Do not change pages, layouts, components, CSS, `messages/*.json`, or public assets. CI flags a `cc/`-branch PR that breaks this; the `site-event-wiring` label (Noah or Sloane) plus a named ticket is the escape for allowlisted analytics modules only.
+
 ## Stack reminder
 
 - Language: TypeScript 5.x strict

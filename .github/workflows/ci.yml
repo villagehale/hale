@@ -36,6 +36,12 @@ name: CI
 #   Skipped when the diff is site-only. Requiring this job name leaves those
 #   PRs stuck, because a skipped required check does not count as success.
 #
+# Not a required check: "cc site visuals"
+#   Runs on every pull request. Fails visibly when a `cc/` branch changes
+#   marketing-site visuals or copy under apps/site. It is not part of the
+#   required aggregator, so a red result here does not block that check,
+#   and Noah's noah/ and cursor/ site pull requests are never flagged.
+#
 # "Every eval suite (cached-only)", required through the aggregator above
 #   Replays every apps/worker/evals/run-*.mjs from the committed cache on every
 #   PR outside the site-only and docs/CI lanes, and on main (VIL-650): a shared gate or skill
@@ -787,6 +793,36 @@ jobs:
       - name: Run every eval suite (cached-only)
         if: ${{ needs.changes.outputs.docs_only != 'true' }}
         run: scripts/ci/run-every-eval.sh
+
+  # Advisory only: not in the required aggregator's needs list. A cc/ branch
+  # that changes marketing-site visuals or copy fails this job so the breach
+  # is visible on the pull request. Other branches, including Noah's site
+  # work, always pass. Title and body come through the environment.
+  cc-site-visuals:
+    name: cc site visuals
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          check-latest: true
+
+      - name: Flag a cc pull request that changes marketing-site visuals
+        env:
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref || '' }}
+          PR_TITLE: ${{ github.event.pull_request.title || '' }}
+          PR_BODY: ${{ github.event.pull_request.body || '' }}
+          PR_LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.base_ref }}
+        run: node scripts/ci/cc-site-visuals-guard.mjs
 
   # Aggregator that preserves the historical check name. Always reports, including
   # when worker evals were skipped, so branch protection is not left waiting on a
