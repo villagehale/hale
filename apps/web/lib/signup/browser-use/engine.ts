@@ -269,7 +269,8 @@ export function signupFacts(
     credentials: input.credentials ? credentialFactAliases(Boolean(input.credentials.totp)) : null,
     account_create: input.accountCreate === true && providerAccountCreateEnabled(),
     join_waitlist: input.joinWaitlist === true,
-    asked_start: input.askedStart ?? null,
+    // It can be a site option's own words, and no skill reads it.
+    ...(browserUseSignupHardeningEnabled() ? {} : { asked_start: input.askedStart ?? null }),
   };
 }
 
