@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { drawPricingHeadline } from './pricing-headline-flag';
+import {
+  drawPricingHeadline,
+  parsePricingHeadlineOverride,
+  pricingHeadlineOverrideActive,
+} from './pricing-headline-flag';
 
 const FLAG = 'exp-pricing-headline-holiday-2026';
 const ON = {
@@ -108,5 +112,26 @@ describe('the headline PostHog draws for one page', () => {
     const fetchImpl = posthog(() => flag({ enabled: true, variant: 'mental_load' }));
     expect(await draw(fetchImpl, { ...ON, ...over })).toBeNull();
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('the Preview headline override', () => {
+  it.each(['control', 'mental_load'] as const)('reads %s', (variant) => {
+    expect(parsePricingHeadlineOverride(variant)).toBe(variant);
+  });
+
+  it.each(['', 'test', 'CONTROL', 'constructor', null, undefined])(
+    'ignores %j',
+    (raw) => {
+      expect(parsePricingHeadlineOverride(raw)).toBeNull();
+    },
+  );
+
+  it('is on in preview and local, and off in production', () => {
+    expect(pricingHeadlineOverrideActive({ VERCEL_ENV: 'preview' })).toBe(true);
+    expect(pricingHeadlineOverrideActive({ VERCEL_ENV: 'development' })).toBe(true);
+    expect(pricingHeadlineOverrideActive({})).toBe(true);
+    expect(pricingHeadlineOverrideActive({ VERCEL_ENV: 'production' })).toBe(false);
   });
 });

@@ -36,7 +36,24 @@ import {
   blackFridayYearlyNote,
 } from '~/lib/promo/black-friday';
 import { type HolidayPromo, FOUNDING_REFUND_LINE } from '~/lib/promo/holiday';
-import { holidayCloseSub, holidayMaxFor, holidayPricingLede, holidayTierTag, holidayYearlyNote, pricingHeadlines } from '~/lib/promo/promo-copy';
+import { holidayCloseSub, holidayMaxFor, holidayPricingLede, holidayTierTag, holidayYearlyNote, pricingHeadlines, splitZhPricingLedeJoin } from '~/lib/promo/promo-copy';
+
+function PricingLede({ locale, lede }: { locale: Locale; lede: string }) {
+  const parts = locale === 'zh' ? splitZhPricingLedeJoin(lede) : null;
+  return (
+    <p className="sp-lede">
+      {parts ? (
+        <>
+          {parts.before}
+          <span className="sp-lede-keep">{parts.phrase}</span>
+          {parts.after}
+        </>
+      ) : (
+        lede
+      )}
+    </p>
+  );
+}
 
 /** The pricing hero type block. The success page reuses it, hidden, so the shore crop matches. */
 export function PricingHeroCopy({
@@ -92,7 +109,7 @@ export function PricingHeroCopy({
       <div className="sp-copy">
         <p className="hs-eyebrow">{t('Pricing')}</p>
         {saleHeadlines && headlineTest ? <PricingHeadlineTest drew={headlineTest} lines={saleHeadlines} /> : <Heading className="sp-h1">{headline}</Heading>}
-        <p className="sp-lede">{lede}</p>
+        <PricingLede locale={locale} lede={lede} />
         {regionBlocked ? <p className="hs-meta">{CHECKOUT_REGION_UNSUPPORTED_MESSAGE}</p> : null}
         {noChargeLine ? <p className="hs-meta sp-nocharge" aria-live="polite">{noChargeLine}</p> : null}
       </div>

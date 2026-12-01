@@ -185,6 +185,25 @@ export function whenYouRenewHeading(locale: Locale): string {
   return 'When you renew';
 }
 
+/**
+ * The date phrase in the zh /pricing hero lede. Rendered nowrap so a phone
+ * line cannot break inside 加入. Wording is unchanged.
+ */
+export const ZH_PRICING_LEDE_JOIN = '12\u00A0月\u00A031\u00A0日前加入';
+
+/** Split that phrase out of a zh lede so the page can keep it on one line. */
+export function splitZhPricingLedeJoin(
+  lede: string,
+): { before: string; phrase: string; after: string } | null {
+  const index = lede.indexOf(ZH_PRICING_LEDE_JOIN);
+  if (index < 0) return null;
+  return {
+    before: lede.slice(0, index),
+    phrase: ZH_PRICING_LEDE_JOIN,
+    after: lede.slice(index + ZH_PRICING_LEDE_JOIN.length),
+  };
+}
+
 export function holidayPricingLede(locale: Locale, plusLabel: string, maxLabel: string): string {
   const plus = promoPriceLabel(locale, plusLabel);
   const max = promoPriceLabel(locale, maxLabel);
@@ -192,7 +211,7 @@ export function holidayPricingLede(locale: Locale, plusLabel: string, maxLabel: 
     return `Plus coûte ${plus} et Max coûte ${max}. Inscris-toi d'ici le 31\u00A0décembre. Remboursement complet en tout temps si ce n'est pas pour toi.`;
   }
   if (locale === 'zh') {
-    return `Plus ${plus}，Max ${max}。12\u00A0月\u00A031\u00A0日前加入。不合适可随时全额退款。`;
+    return `Plus ${plus}，Max ${max}。${ZH_PRICING_LEDE_JOIN}。不合适可随时全额退款。`;
   }
   return `Plus is ${plus} and Max is ${max}. Join by Dec\u00A031. ${FOUNDING_REFUND_LINE}`;
 }

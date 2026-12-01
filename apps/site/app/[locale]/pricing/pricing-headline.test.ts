@@ -35,7 +35,9 @@ async function heading(
   vi.setSystemTime(new Date(now));
   received = await throughMiddleware(path, { 'x-vercel-ip-country': country, ...sent });
   const element = await PricingPage({
-    params: Promise.resolve({ locale: path.startsWith('/fr') ? 'fr' : 'en' }),
+    params: Promise.resolve({
+      locale: path.startsWith('/fr') ? 'fr' : path.startsWith('/zh') ? 'zh' : 'en',
+    }),
     searchParams: Promise.resolve({}),
   });
   return /<h1[^>]*>(.*?)<\/h1>/.exec(renderToStaticMarkup(element))?.[1];
@@ -120,5 +122,50 @@ describe('a visit of the pricing page', () => {
     const handed = await throughMiddleware(path, {});
     expect(asked).toEqual([]);
     expect(handed.has('x-hale-pricing-headline')).toBe(false);
+  });
+});
+
+
+describe('a Preview review link', () => {
+  beforeEach(() => {
+    vi.stubEnv('VERCEL_ENV', 'preview');
+  });
+
+  it.each([
+    ['/pricing?pricing_headline=mental_load', 'CA', 'Hale for the mental load. Max is $99/yr.'],
+    ['/pricing?pricing_headline=mental_load', 'US', 'Hale for the mental load. Max is $79/yr.'],
+    ['/fr/pricing?pricing_headline=mental_load', 'CA', 'Hale pour la charge mentale. Max à 99 $/an.'],
+    ['/zh/pricing?pricing_headline=mental_load', 'CA', '家庭的心力负担，交给 Hale。Max 每年 $99。'],
+    ['/pricing?pricing_headline=control', 'CA', 'Holiday Sale: Max for $99/yr.'],
+    ['/zh/pricing?pricing_headline=control', 'CA', '节日特惠：Max 每年 $99。'],
+  ])('%s from %s shows that headline and does not ask PostHog', async (path, country, line) => {
+    variant = null;
+    expect(await heading(SALE, { path, country })).toBe(line);
+    expect(asked).toEqual([]);
+  });
+
+  it('lets the named headline win over the flag', async () => {
+    variant = 'mental_load';
+    expect(await heading(SALE, { path: '/pricing?pricing_headline=control' })).toBe(
+      'Holiday Sale: Max for $99/yr.',
+    );
+    expect(asked).toEqual([]);
+  });
+
+  it.each(['test', 'CONTROL', ''])('ignores a bad %j and asks as usual', async (value) => {
+    variant = null;
+    const path = value === '' ? '/pricing?pricing_headline=' : `/pricing?pricing_headline=${value}`;
+    expect(await heading(SALE, { path })).toBe('Holiday Sale: Max for $99/yr.');
+    expect(asked).toHaveLength(1);
+  });
+});
+
+describe('the same query in production', () => {
+  it('ignores it, even when the flag is off', async () => {
+    variant = null;
+    expect(await heading(SALE, { path: '/pricing?pricing_headline=mental_load' })).toBe(
+      'Holiday Sale: Max for $99/yr.',
+    );
+    expect(asked).toHaveLength(1);
   });
 });

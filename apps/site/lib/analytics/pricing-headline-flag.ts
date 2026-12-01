@@ -8,6 +8,23 @@ export const PRICING_HEADLINE_HEADER = 'x-hale-pricing-headline';
 /** The visitor waits for this answer, so a slow one is no answer. */
 const FLAG_TIMEOUT_MS = 300;
 
+/** Preview and local review: `?pricing_headline=control` or `mental_load`. */
+export const PRICING_HEADLINE_PARAM = 'pricing_headline';
+
+/** Preview and local development only. Production never honors the query. */
+export function pricingHeadlineOverrideActive(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return env.VERCEL_ENV !== 'production';
+}
+
+/** `control` or `mental_load`. Anything else is ignored. */
+export function parsePricingHeadlineOverride(
+  raw: string | null | undefined,
+): PricingHeadline | null {
+  return pricingHeadline(raw);
+}
+
 /**
  * The headline for one visit of /pricing. PostHog picks it, so the split, the start and the
  * kill switch are the flag's. Asked on the server: most visitors land on /pricing, and a

@@ -63,6 +63,10 @@ header nav.v4-nav > a:first-child {
   max-width: 680px;
   font-size: 15px;
 }
+.rd .sp-lede .sp-lede-keep {
+  white-space: nowrap;
+  word-break: keep-all;
+}
 
 /* ── Dark: the brush name sits on a full highlighter stroke, not half on the night sky ── */
 :root[data-theme="dark"] .rd .hero h1 .h1-name,

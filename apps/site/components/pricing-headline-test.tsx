@@ -38,7 +38,11 @@ export function PricingHeadlineTest({
       </h1>
       <script
         // biome-ignore lint/security/noDangerouslySetInnerHtml: it must run before the headline is painted, and holds only the two in-repo lines.
-        dangerouslySetInnerHTML={{ __html: pricingHeadlineScript(lines) }}
+        dangerouslySetInnerHTML={{
+          __html: pricingHeadlineScript(lines, {
+            honorOverride: process.env.VERCEL_ENV !== 'production',
+          }),
+        }}
       />
     </>
   );
