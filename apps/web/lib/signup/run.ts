@@ -27,7 +27,11 @@ import {
   PAYMENT_RUN_MAX_COST_USD,
   SIGNUP_RUN_MAX_COST_USD,
 } from './browser-use/engine';
-import { browserUseSignupEnabled, browserUseSignupPaymentEnabled } from './browser-use/flag';
+import {
+  browserUseSignupEnabled,
+  browserUseSignupHardeningEnabled,
+  browserUseSignupPaymentEnabled,
+} from './browser-use/flag';
 import { browserUseProxyFor } from './browser-use/proxy';
 import { type BrowserUseSignupRunner, browserUseSignupRunnerFromEnv } from './browser-use/runner';
 import { loadProviderSession, recordBrowserUseProfile } from './browser-use/vault';
@@ -578,7 +582,8 @@ async function runOneShotAsk(
     host,
   });
 
-  if (browserUseSignupEnabled()) {
+  const hardened = browserUseSignupHardeningEnabled();
+  if (browserUseSignupEnabled() && !(hardened && route.kind === 'connector')) {
     const [family] = await database
       .select({ planTier: schema.families.planTier })
       .from(schema.families)
@@ -674,6 +679,18 @@ async function runOneShotAsk(
           offerId: offer.id,
           outcome: booked.reason,
           reason: booked.reason,
+          link: offer.registrationUrl,
+          prefilled: [],
+          host,
+        });
+      }
+      // Its yes comes with no confirmation number, so nothing proves a registration.
+      if (hardened) {
+        await finish(database, input, offer.id, 'handed_back');
+        return replyFor(database, input, reportDeps, door, {
+          offerId: offer.id,
+          outcome: 'unconfirmed',
+          reason: 'unconfirmed',
           link: offer.registrationUrl,
           prefilled: [],
           host,
