@@ -246,7 +246,8 @@ export interface PlanConfirmedFacts {
 /**
  * What this run charged, as the engine knows it. `nothing`: the run stopped before any
  * payment run, or the card was declined. `unknown`: a payment run started, or the review
- * placed the order, and no charged amount was read; never read as zero. `cents`: the
+ * placed the order, and no charged amount was read; never read as zero. Hardened (VIL-825),
+ * also a first run nobody read, or one that says it entered payment details. `cents`: the
  * amount the payment run read.
  */
 export type PlanCharged = 'nothing' | 'unknown' | { cents: number };
@@ -265,17 +266,30 @@ export interface BrowserUsePlanResult extends Omit<BrowserUseSignupResult, 'outc
 interface PlanTracker extends BrowserTracker {
   /** Set before the checkout review run is created: from then on it may have placed the order. */
   reviewStarted: boolean;
+  /**
+   * VIL-825 · set just before the first run's create leaves the process: from then on a run
+   * may exist, even when no id comes back.
+   */
+  runAttempted: boolean;
 }
 
-/** The plan engine threw. `reviewStarted`: the checkout review may have placed the order. */
+/**
+ * The plan engine threw. `reviewStarted`: the checkout review may have placed the order.
+ * `runAttempted`: the first run's create had left the process, so a run may exist with no id.
+ */
 export class PlanEngineThrew extends BrowserUseEngineThrew {
   readonly reviewStarted: boolean;
+  readonly runAttempted: boolean;
   constructor(
     cause: unknown,
-    ids: ConstructorParameters<typeof BrowserUseEngineThrew>[1] & { reviewStarted: boolean },
+    ids: ConstructorParameters<typeof BrowserUseEngineThrew>[1] & {
+      reviewStarted: boolean;
+      runAttempted?: boolean;
+    },
   ) {
     super(cause, ids);
     this.reviewStarted = ids.reviewStarted;
+    this.runAttempted = ids.runAttempted === true;
   }
 }
 
@@ -400,6 +414,7 @@ async function tracked(
     runId: resume?.runId ?? null,
     sessionId: resume?.sessionId ?? null,
     reviewStarted: false,
+    runAttempted: false,
   };
   let result: BrowserUsePlanResult | BrowserUsePlanCheckpoint;
   try {
@@ -416,6 +431,7 @@ async function tracked(
       browserId: tracker.browserId,
       sessionCostUsd,
       reviewStarted: tracker.reviewStarted,
+      runAttempted: tracker.runAttempted,
     });
   }
   // The browser holds the family's place in line until a later sweep picks it up.
@@ -467,8 +483,13 @@ async function drivePlan(
           null,
         );
 
+      const task = taskWithFacts(
+        await boundSkill(input, deps, PLAN_SIGNUP_SKILL),
+        planFacts(input),
+      );
+      tracker.runAttempted = true;
       const run = await deps.api.createRun({
-        task: taskWithFacts(await boundSkill(input, deps, PLAN_SIGNUP_SKILL), planFacts(input)),
+        task,
         outputSchema: input.binding ? BOUND_PLAN_OUTPUT_SCHEMA : BROWSER_USE_PLAN_OUTPUT_SCHEMA,
         ...ACTION_MODEL,
         browserSettings: {
@@ -516,12 +537,19 @@ async function drivePlan(
       detail: PlanEngineDetail,
       choice: number | null = null,
     ) => planResult(failure('error', 'none', ids), outcome, detail, choice);
-    if (waited.status === 'failed') return stop('error', 'run_failed');
-    if (waited.status === 'cancelled') return stop('error', 'run_cancelled');
+    // VIL-825. This run works in the parent's signed-in account, which may hold a saved card.
+    // Hardened, an ending nobody read, or one that says it entered payment details, is never
+    // `nothing`: it is reported as a charge of unknown amount.
+    const mayHavePaid = async (detail: PlanEngineDetail) =>
+      browserUseSignupHardeningEnabled()
+        ? reportPayment(input, stop('error', detail))
+        : stop('error', detail);
+    if (waited.status === 'failed') return mayHavePaid('run_failed');
+    if (waited.status === 'cancelled') return mayHavePaid('run_cancelled');
 
     const output = parsePlanOutput(summary.output);
-    if (!output) return stop('error', 'unreadable_output');
-    if (output.payment_details_entered) return stop('error', 'payment_boundary');
+    if (!output) return mayHavePaid('unreadable_output');
+    if (output.payment_details_entered) return mayHavePaid('payment_boundary');
     const live = waited.liveViewUrl;
 
     if (output.outcome !== 'reached_checkout') {
@@ -713,8 +741,14 @@ async function drivePlan(
         'api_error',
         null,
       );
-      // Once the review run exists it may have placed the order, as for a throw.
-      return tracker.reviewStarted ? reportPayment(input, failed) : failed;
+      // Once the review run exists it may have placed the order, as for a throw. Hardened
+      // (VIL-825), so may the first run once it exists, or once its create left the process
+      // and got no answer: only a 4xx says no run was made.
+      const refused = error.status >= 400 && error.status < 500;
+      const firstRunMayExist = runId !== null || (tracker.runAttempted && !refused);
+      return tracker.reviewStarted || (firstRunMayExist && browserUseSignupHardeningEnabled())
+        ? reportPayment(input, failed)
+        : failed;
     }
     throw error;
   }
@@ -908,7 +942,8 @@ async function resumePayment(
 
 /**
  * The one door for a result where a charge may exist: every payment run's end, a payment
- * whose run id was never stored, and a review that placed the order or was never read. It
+ * whose run id was never stored, a review that placed the order or was never read, and,
+ * hardened (VIL-825), a first run that was never read or says it entered payment details. It
  * writes the payment row and says what was charged.
  */
 async function reportPayment(

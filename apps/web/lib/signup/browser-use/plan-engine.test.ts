@@ -74,6 +74,22 @@ type Outputs = {
   payment?: Record<string, unknown>;
   /** The review run ends with no answer: its run fails, Browser Use answers 500, or the network drops. */
   reviewBreaks?: 'run_failed' | 'api_error' | 'network';
+  /**
+   * The first run ends with no answer: its run fails or is cancelled, or Browser Use answers
+   * 500 or the network drops when it is read. `create_refused`: Browser Use answered 422 to
+   * the create, so no run exists. `create_unanswered` (a 500) and `create_dropped` (the
+   * network fails): the create may have reached Browser Use, and no id came back.
+   */
+  planBreaks?:
+    | 'run_failed'
+    | 'run_cancelled'
+    | 'api_error'
+    | 'network'
+    | 'create_refused'
+    | 'create_unanswered'
+    | 'create_dropped'
+    /** Every question about the first run is answered with this status. */
+    | number;
 };
 
 /** `runningUntil`: a run reports `running` until the clock reaches that time (a long queue). */
@@ -95,16 +111,25 @@ function fakeFetch(
     const body = typeof init.body === 'string' ? JSON.parse(init.body) : {};
     log.push({ method, path, body });
     if (method === 'POST' && path === '/runs') {
+      if (outputs.planBreaks === 'create_refused') return new Response('{}', { status: 422 });
+      if (outputs.planBreaks === 'create_unanswered') return new Response('{}', { status: 500 });
+      if (outputs.planBreaks === 'create_dropped') throw new TypeError('fetch failed');
       runs += 1;
       skillOf.set(`run-${runs}`, String(body.task).split('\n')[0] ?? '');
       return Response.json({ id: `run-${runs}`, sessionId: 'bu-session-1' });
     }
     const run = /^\/runs\/(run-\d)/.exec(path)?.[1];
     const review = run !== undefined && skillOf.get(run) === '# skill browser-use-checkout-review';
+    const first = run !== undefined && skillOf.get(run) === '# skill browser-use-plan-signup';
+    if (run && typeof outputs.planBreaks === 'number' && !path.endsWith('/cancel'))
+      return new Response('{}', { status: outputs.planBreaks });
     if (run && path.endsWith('/status')) {
       const busy = clock.runningUntil?.[run];
       if (review && outputs.reviewBreaks === 'run_failed')
         return Response.json({ status: 'failed' });
+      if (first && outputs.planBreaks === 'run_failed') return Response.json({ status: 'failed' });
+      if (first && outputs.planBreaks === 'run_cancelled')
+        return Response.json({ status: 'cancelled' });
       return Response.json({
         status: busy !== undefined && clock.now() < busy ? 'running' : 'completed',
       });
@@ -124,6 +149,8 @@ function fakeFetch(
     if (run && path.endsWith('/cancel')) return Response.json({ id: run, status: 'cancelled' });
     if (review && outputs.reviewBreaks === 'api_error') return new Response('{}', { status: 500 });
     if (review && outputs.reviewBreaks === 'network') throw new TypeError('fetch failed');
+    if (first && outputs.planBreaks === 'api_error') return new Response('{}', { status: 500 });
+    if (first && outputs.planBreaks === 'network') throw new TypeError('fetch failed');
     if (run) {
       const skill = skillOf.get(run);
       const output =
@@ -884,6 +911,167 @@ describe('what the run charged, as the engine itself knows it', () => {
     const early = await runBrowserUsePlanSignup(before.input, setup({ plan: CHECKOUT }).deps);
     expect(early).toMatchObject({ detail: 'api_error', charged: 'nothing' });
     expect(before.steps.map((s) => s.step)).not.toContain('payment');
+  });
+});
+
+// VIL-825. The first run works in the parent's signed-in account, which may hold a saved card.
+// Hardened, an ending where nobody read what it did, or where it says it entered payment
+// details, is `unknown` with a payment row of unknown amount. Unhardened it is main's `nothing`.
+describe('what the first run may have charged (BROWSER_USE_SIGNUP_HARDENING_ENABLED)', () => {
+  const STOPPED = { ...CHECKOUT, choice_index: null, cart_total_cents: null };
+  const apiErrorOnFirstCall = () => {
+    let calls = 0;
+    return async () => {
+      calls += 1;
+      if (calls === 1) throw new BrowserUseApiError(503, '/runs');
+      return true;
+    };
+  };
+  const run = async (outputs: Outputs, overrides: Partial<BrowserUsePlanInput> = {}) => {
+    const { deps, log } = setup(outputs);
+    const { input, steps } = plan(overrides);
+    const result = await runBrowserUsePlanSignup(input, deps);
+    if (result.outcome === 'checkpointed') throw new Error('checkpointed');
+    return { result, steps, log };
+  };
+
+  const mayHavePaid: Array<[string, Outputs, Partial<BrowserUsePlanInput>, string]> = [
+    [
+      'says it entered payment details',
+      { plan: { ...STOPPED, outcome: 'needs_human', payment_details_entered: true } },
+      {},
+      'payment_boundary',
+    ],
+    [
+      'reached checkout and says it entered payment details',
+      { plan: { ...CHECKOUT, payment_details_entered: true }, payment: PAID },
+      {},
+      'payment_boundary',
+    ],
+    ['ended failed', { plan: CHECKOUT, planBreaks: 'run_failed' }, {}, 'run_failed'],
+    ['ended cancelled', { plan: CHECKOUT, planBreaks: 'run_cancelled' }, {}, 'run_cancelled'],
+    [
+      'returned an answer that cannot be read',
+      { plan: { outcome: 'reached_checkout' } },
+      {},
+      'unreadable_output',
+    ],
+    [
+      'could not be read back from Browser Use',
+      { plan: CHECKOUT, planBreaks: 'api_error' },
+      {},
+      'api_error',
+    ],
+    [
+      'was read, and Browser Use failed before the review',
+      { plan: CHECKOUT, payment: PAID },
+      { stillAuthorized: apiErrorOnFirstCall() },
+      'api_error',
+    ],
+    // A 5xx to the create says nothing about whether the run was made, and no id came back.
+    [
+      'may have been created, with no answer to the create',
+      { plan: CHECKOUT, planBreaks: 'create_unanswered' },
+      {},
+      'api_error',
+    ],
+  ];
+
+  it.each(mayHavePaid)(
+    'a first run that %s: unknown, with a payment row; off, nothing',
+    async (_name, outputs, overrides, detail) => {
+      const off = await run(outputs, overrides);
+      expect(off.result).toMatchObject({ outcome: 'error', detail, charged: 'nothing' });
+      expect(off.steps.map((s) => s.step)).not.toContain('payment');
+
+      vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', 'true');
+      const on = await run(outputs, {
+        ...overrides,
+        ...(overrides.stillAuthorized ? { stillAuthorized: apiErrorOnFirstCall() } : {}),
+      });
+      // Only what was charged differs: the outcome, the detail and the closed browser are main's.
+      expect(on.result).toEqual({ ...off.result, charged: 'unknown' });
+      expect(on.steps.at(-1)).toEqual({
+        step: 'payment',
+        outcome: 'error',
+        detail,
+        amountChargedCents: null,
+        confirmed: false,
+      });
+      expect(on.steps.filter((s) => s.step === 'payment')).toHaveLength(1);
+      // No review and no payment run follows it.
+      expect(skills(on.log)).toEqual(['# skill browser-use-plan-signup']);
+    },
+  );
+
+  // A 4xx clears only a create. Once the run exists, whatever Browser Use answers about it
+  // leaves what it did unread, on the sweep that made it and on one that resumes it.
+  it.each([404, 429, 503])(
+    'a first run that exists and whose read is answered %s: unknown; off, nothing',
+    async (status) => {
+      const readAgain = async (resume: BrowserUsePlanInput['resume']) => {
+        const { deps } = setup({ plan: CHECKOUT, planBreaks: status });
+        const { input, steps } = plan({ resume });
+        const result = await runBrowserUsePlanSignup(input, deps);
+        return { ...result, reported: steps.filter((s) => s.step === 'payment').length };
+      };
+      const held = { phase: 'signup' as const, runId: 'run-1', sessionId: null, browserId: null };
+      for (const resume of [null, held]) {
+        vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', '');
+        expect(await readAgain(resume)).toMatchObject({ charged: 'nothing', reported: 0 });
+        vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', 'true');
+        expect(await readAgain(resume)).toMatchObject({ charged: 'unknown', reported: 1 });
+      }
+    },
+  );
+
+  // An answer Hale read, that stopped short and entered no payment details, charged nothing.
+  it.each<[string, Outputs, string, string]>([
+    ['not open yet', { plan: { ...STOPPED, outcome: 'not_open' } }, 'not_open', 'none'],
+    ['sold out', { plan: { ...STOPPED, outcome: 'sold_out' } }, 'sold_out', 'none'],
+    ['a login wall', { plan: { ...STOPPED, outcome: 'needs_login' } }, 'needs_login', 'none'],
+    ['a cart the cap refuses', { plan: CHECKOUT, payment: PAID }, 'needs_human', 'spending_cap'],
+    // Browser Use refused the create outright (a 4xx), so no run can have paid.
+    [
+      'a run Browser Use refused to create',
+      { plan: CHECKOUT, planBreaks: 'create_refused' },
+      'error',
+      'api_error',
+    ],
+  ])('%s stays nothing, hardened or not', async (_name, outputs, outcome, detail) => {
+    const overrides =
+      detail === 'spending_cap'
+        ? { checkSpendingCap: async () => ({ ok: false, reason: 'over' }) }
+        : {};
+    for (const flag of ['', 'true']) {
+      vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', flag);
+      const { result, steps } = await run(outputs, overrides);
+      expect(result).toMatchObject({ outcome, detail, charged: 'nothing' });
+      expect(steps.map((s) => s.step)).not.toContain('payment');
+    }
+  });
+
+  it('a throw says whether the first run may exist: from the create on, never before it', async () => {
+    const during = setup({ plan: CHECKOUT, planBreaks: 'network' });
+    const thrown = await runBrowserUsePlanSignup(plan().input, during.deps).catch((e) => e);
+    expect(thrown).toBeInstanceOf(PlanEngineThrew);
+    expect(thrown).toMatchObject({ runId: 'run-1', runAttempted: true, reviewStarted: false });
+
+    // The create left the process and nothing came back: a run may exist that has no id.
+    const dropped = setup({ plan: CHECKOUT, planBreaks: 'create_dropped' });
+    const lost = await runBrowserUsePlanSignup(plan().input, dropped.deps).catch((e) => e);
+    expect(lost).toBeInstanceOf(PlanEngineThrew);
+    expect(lost).toMatchObject({ runId: null, runAttempted: true, reviewStarted: false });
+    expect(runPosts(dropped.log)).toHaveLength(1);
+
+    const before = setup({ plan: CHECKOUT });
+    before.deps.loadTask = async () => {
+      throw new Error('skill store down');
+    };
+    const early = await runBrowserUsePlanSignup(plan().input, before.deps).catch((e) => e);
+    expect(early).toBeInstanceOf(PlanEngineThrew);
+    expect(early).toMatchObject({ runId: null, runAttempted: false, reviewStarted: false });
+    expect(runPosts(before.log)).toEqual([]);
   });
 });
 
