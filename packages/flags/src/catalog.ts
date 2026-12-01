@@ -495,6 +495,12 @@ export const PAYMENT_ENV_ONLY = [
     note: 'env-only; exact `true`; on the marketing site one tap from a homepage to pricing is one event in PostHog, Google Ads and Meta, each only with consent. Read by apps/site only; nothing in PostHog may turn this on',
   },
   {
+    env: 'SITE_AGENT_ENDPOINT_ENABLED',
+    posthogKey: null,
+    type: 'boolean' as const,
+    note: 'env-only; exact `true`; on the marketing site /.well-known/search answers an agent in Markdown with what the public pages say, and llms.txt names it. Read by apps/site only; nothing in PostHog may turn this on',
+  },
+  {
     env: 'STRIPE_BILLING_REVOKE_ENABLED',
     posthogKey: null,
     type: 'boolean' as const,

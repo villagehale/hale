@@ -1,4 +1,5 @@
 import { type FamilyStage, PROMO_PRICE_DISPLAY } from '@hale/types';
+import { siteAgentEndpointEnabled } from '~/lib/agent-search/flag';
 import { publishedAnswers } from '~/lib/answers/index';
 import { SITE_URL } from '~/lib/app-url';
 import { REFUND_LINE } from '~/lib/billing/plain-price';
@@ -37,6 +38,7 @@ function buildLlmsTxt(): string {
     `- Price: In Canada, Plus is ${PROMO_PRICE_DISPLAY.plus.CAD.perYear} and Max is ${PROMO_PRICE_DISPLAY.family.CAD.perYear}. In the US, Plus is ${PROMO_PRICE_DISPLAY.plus.USD.perYear} and Max is ${PROMO_PRICE_DISPLAY.family.USD.perYear}. Through Dec 31. ${REFUND_LINE}`,
     '- Company: Village Hale Technologies Inc., Toronto. Barton Dong (CEO) and Eugene Song (CTO). Contact aloha@villagehale.com.',
     `- Pages: [About](${SITE_URL}/about), [FAQ](${SITE_URL}/faq), [Pricing](${SITE_URL}/pricing)`,
+    ...(siteAgentEndpointEnabled() ? [`- Search: ${SITE_URL}/.well-known/search?q={query}`] : []),
     '',
     '## Answer pages',
     '',
@@ -57,7 +59,9 @@ function buildLlmsTxt(): string {
 
   lines.push('## More');
   lines.push('');
-  lines.push(`- [All answers](${SITE_URL}/answers): The full index of Hale's cited parenting-health answers.`);
+  lines.push(
+    `- [All answers](${SITE_URL}/answers): The full index of Hale's cited parenting-health answers.`,
+  );
   lines.push('');
 
   return lines.join('\n');
