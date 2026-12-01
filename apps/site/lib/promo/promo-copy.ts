@@ -1,3 +1,4 @@
+import type { PricingHeadline } from '@hale/types';
 import type { Locale } from '~/i18n/routing';
 import { FOUNDING_REFUND_LINE } from './holiday';
 
@@ -206,6 +207,24 @@ export function holidayMaxHeadline(locale: Locale, saleLabel: string): string {
   if (locale === 'fr') return `${name}\u00A0: Max à ${price}.`;
   if (locale === 'zh') return `${name}：Max ${price}。`;
   return `${name}: Max for ${price}.`;
+}
+
+/** Both sides of the pricing headline test. `control` is the page without it. */
+export function pricingHeadlines(
+  locale: Locale,
+  saleLabel: string,
+): Record<PricingHeadline, string> {
+  return {
+    control: holidayMaxHeadline(locale, saleLabel),
+    mental_load: mentalLoadMaxHeadline(locale, saleLabel),
+  };
+}
+
+function mentalLoadMaxHeadline(locale: Locale, saleLabel: string): string {
+  const price = promoPriceLabel(locale, saleLabel);
+  if (locale === 'fr') return `Hale pour la charge mentale. Max à ${price}.`;
+  if (locale === 'zh') return `家庭的心力负担，交给 Hale。Max ${price}。`;
+  return `Hale for the mental load. Max is ${price}.`;
 }
 
 export function holidayCloseSub(locale: Locale, plusLabel: string): string {

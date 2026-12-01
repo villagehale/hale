@@ -1,5 +1,7 @@
+import { type PricingHeadline, pricingHeadline } from '@hale/types';
 import { headers } from 'next/headers';
 import type { Locale } from '~/i18n/routing';
+import { PRICING_HEADLINE_HEADER } from '~/lib/analytics/pricing-headline-flag';
 import { type BlackFridayOffer, resolveBlackFridayFromSearch } from './black-friday';
 import { type HolidayPromo, promoOverrides, resolveHolidayPromo } from './holiday';
 
@@ -47,4 +49,13 @@ export async function requestBlackFridayOffer(
     country: countryOverride ?? country,
     search,
   });
+}
+
+/** The headline the middleware drew for this request, or null when it drew none. */
+export async function requestPricingHeadline(): Promise<PricingHeadline | null> {
+  try {
+    return pricingHeadline((await headers()).get(PRICING_HEADLINE_HEADER));
+  } catch {
+    return null;
+  }
 }

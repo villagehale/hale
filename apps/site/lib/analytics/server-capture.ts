@@ -3,6 +3,8 @@ import {
   ANALYTICS_SESSION_ID_KEY,
   type Attribution,
   CHECKOUT_REF_KEY,
+  PRICING_HEADLINE_KEY,
+  type PricingHeadline,
   analyticsDistinctId,
   checkoutJoin,
   checkoutPersonId,
@@ -174,6 +176,8 @@ export async function captureSiteCheckoutStarted(input: {
   analyticsDistinctId?: string | null;
   /** Put on the event as PostHog's own session, so it joins the visit and its replay. */
   analyticsSessionId?: string | null;
+  /** The pricing headline the visitor was shown. */
+  pricingHeadline?: PricingHeadline | null;
   /** Put on the event and on the Stripe session, so the paid events join this one. */
   checkoutRef?: string | null;
   env?: Env;
@@ -215,6 +219,7 @@ export async function captureSiteCheckoutStarted(input: {
       [ANALYTICS_DISTINCT_ID_KEY]: input.analyticsDistinctId,
       [ANALYTICS_SESSION_ID_KEY]: input.analyticsSessionId,
       [CHECKOUT_REF_KEY]: input.checkoutRef,
+      [PRICING_HEADLINE_KEY]: input.pricingHeadline,
     }),
   };
   if (typeof input.amount === 'number' && Number.isFinite(input.amount) && input.amount >= 0) {

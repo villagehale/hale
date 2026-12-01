@@ -89,6 +89,10 @@ export type AnalyticsEvent =
   // (lib/analytics/homepage-pricing-click.ts). It says nothing of the page opening, which
   // is pricing_viewed. Dark unless HOMEPAGE_PRICING_CLICK_EVENT_ENABLED.
   | 'homepage_pricing_click'
+  // The /pricing headline test (PRICING_HEADLINE_FLAG): this tab was shown its headline.
+  // Once per assignment. Which one is on every event of the tab, stamped by the provider
+  // (lib/analytics/pricing-headline.ts). Nothing fires it while the flag is off.
+  | 'pricing_headline_exposed'
   // Server-only, from /api/checkout, after Stripe returns a session id.
   // Distinct id is `cs:` plus a hash of that id. Emits when the funnel flag
   // is on, or when this site's web analytics flag is already on.

@@ -242,6 +242,33 @@ describe('direct checkout price', () => {
     }
   });
 
+  it('puts the pricing headline on the session metadata only, beside a consented distinct id', () => {
+    const form = (over: Partial<Parameters<typeof directCheckoutForm>[0]>) =>
+      directCheckoutForm({
+        priceId: 'price_max_cad',
+        tier: 'family',
+        sku: 'promo_max_annual',
+        currency: 'CAD',
+        successUrl: 'https://www.villagehale.com/checkout/success?session_id={CHECKOUT_SESSION_ID}',
+        cancelUrl: 'https://www.villagehale.com/pricing?checkout=cancelled',
+        locale: 'en',
+        analyticsDistinctId: '0123456789abcdef',
+        pricingHeadline: 'mental_load',
+        env: { NEXT_PUBLIC_POSTHOG_WEB_ENABLED: 'true' },
+        ...over,
+      });
+    expect(form({}).get('metadata[pricing_headline]')).toBe('mental_load');
+    expect(form({}).get('subscription_data[metadata][pricing_headline]')).toBeNull();
+    for (const over of [
+      { env: {} },
+      { analyticsDistinctId: null },
+      { analyticsDistinctId: 'parent@example.com' },
+      { pricingHeadline: null },
+    ]) {
+      expect(form(over).has('metadata[pricing_headline]')).toBe(false);
+    }
+  });
+
   it('puts its own name for the checkout on the session metadata only, beside a consented distinct id', () => {
     const REF = '0123456789abcdef0123456789abcdef';
     const form = (over: Partial<Parameters<typeof directCheckoutForm>[0]>) =>

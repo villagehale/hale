@@ -5,6 +5,8 @@ import {
   type Attribution,
   type BillingCurrency,
   CHECKOUT_REF_KEY,
+  PRICING_HEADLINE_KEY,
+  type PricingHeadline,
   analyticsDistinctId,
   analyticsSessionId,
   checkoutRef,
@@ -231,6 +233,8 @@ export function directCheckoutForm(input: {
   analyticsDistinctId?: string | null;
   /** The consented PostHog session id. Written beside the distinct id, never without it. */
   analyticsSessionId?: string | null;
+  /** The pricing headline they were shown. Written beside the distinct id, never without it. */
+  pricingHeadline?: PricingHeadline | null;
   /** This server's name for the checkout. Written beside the distinct id, never without it. */
   checkoutRef?: string | null;
   /** Meta click cookies. Session metadata only, never the subscription. */
@@ -281,6 +285,8 @@ export function directCheckoutForm(input: {
   if (distinct) form.set(`metadata[${ANALYTICS_DISTINCT_ID_KEY}]`, distinct);
   const session = distinct ? analyticsSessionId(input.analyticsSessionId) : null;
   if (session) form.set(`metadata[${ANALYTICS_SESSION_ID_KEY}]`, session);
+  const headline = distinct ? input.pricingHeadline : null;
+  if (headline) form.set(`metadata[${PRICING_HEADLINE_KEY}]`, headline);
   const ref = distinct ? checkoutRef(input.checkoutRef) : null;
   if (ref) form.set(`metadata[${CHECKOUT_REF_KEY}]`, ref);
   if (input.ads?.fbp) form.set('metadata[fbp]', input.ads.fbp);

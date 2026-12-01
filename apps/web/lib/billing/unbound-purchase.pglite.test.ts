@@ -183,6 +183,7 @@ describe('deliverUnboundCheckoutPurchase', () => {
     const ids = {
       ph_session_id: '019a22b6-0000-7000-8000-0000000000e2',
       checkout_ref: '0123456789abcdef0123456789abcdef',
+      pricing_headline: 'mental_load',
     };
     const payload = unboundEvent(`cs_test_unbound_${id}`, `evt_unbound_${id}`);
     const { ph_distinct_id, ...metadata } = payload.data.object.metadata;
@@ -213,6 +214,9 @@ describe('deliverUnboundCheckoutPurchase', () => {
     for (const properties of paid) {
       expect(properties.$session_id).toBe(joined ? ids.ph_session_id : undefined);
       expect(properties.checkout_ref).toBe(joined ? ids.checkout_ref : undefined);
+      expect(properties['$feature/exp-pricing-headline-holiday-2026']).toBe(
+        joined ? 'mental_load' : undefined,
+      );
     }
     expect(JSON.stringify(paid)).not.toContain('ph_');
     expect(fetchImpl).toHaveBeenCalledTimes(1);

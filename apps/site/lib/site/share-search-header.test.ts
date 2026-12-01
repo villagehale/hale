@@ -53,21 +53,21 @@ describe('share-search header', () => {
 const PAGE_PATHS = ['/', '/fr', '/zh', '/pricing'] as const;
 
 describe('middleware promo_phase regression', () => {
-  it('without promo_phase, locale redirects and next-intl headers are unchanged', () => {
+  it('without promo_phase, locale redirects and next-intl headers are unchanged', async () => {
     for (const path of PAGE_PATHS) {
       const before = intl(page(path));
-      const after = middleware(page(path));
+      const after = await middleware(page(path));
       expect(after.status, path).toBe(before.status);
       expect(headerBag(after), path).toEqual(headerBag(before));
       expect(after.headers.get(`x-middleware-request-${SHARE_SEARCH_HEADER}`), path).toBeNull();
     }
   });
 
-  it('with promo_phase, stamps the share search header', () => {
+  it('with promo_phase, stamps the share search header', async () => {
     const search = '?promo_phase=holiday';
     for (const path of PAGE_PATHS) {
       const before = intl(page(`${path}${search}`));
-      const after = middleware(page(`${path}${search}`));
+      const after = await middleware(page(`${path}${search}`));
       expect(after.status, path).toBe(before.status);
       expect(after.headers.get('location'), path).toBe(before.headers.get('location'));
       expect(after.headers.get('x-middleware-rewrite'), path).toBe(
@@ -92,21 +92,21 @@ describe('consent geo override', () => {
     else process.env.VERCEL_ENV = original;
   });
 
-  it('stamps the override outside production and ignores it in production', () => {
+  it('stamps the override outside production and ignores it in production', async () => {
     process.env.VERCEL_ENV = 'preview';
-    const preview = middleware(page('/?consent_geo=US'));
+    const preview = await middleware(page('/?consent_geo=US'));
     expect(preview.headers.get(`x-middleware-request-${CONSENT_GEO_HEADER}`)).toBe('US');
 
     process.env.VERCEL_ENV = 'production';
-    const production = middleware(page('/?consent_geo=US'));
+    const production = await middleware(page('/?consent_geo=US'));
     const untouched = intl(page('/?consent_geo=US'));
     expect(production.headers.get(`x-middleware-request-${CONSENT_GEO_HEADER}`)).toBeNull();
     expect(headerBag(production)).toEqual(headerBag(untouched));
   });
 
-  it('does not stamp an invalid override', () => {
+  it('does not stamp an invalid override', async () => {
     process.env.VERCEL_ENV = 'preview';
-    const response = middleware(page('/?consent_geo=not-a-region'));
+    const response = await middleware(page('/?consent_geo=not-a-region'));
     expect(response.headers.get(`x-middleware-request-${CONSENT_GEO_HEADER}`)).toBeNull();
   });
 });
