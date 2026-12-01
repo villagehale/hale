@@ -470,3 +470,13 @@ export const INTAKE_GMAIL_CARD_TEMPLATE_KEY = 'intake:gmail_card';
  * mints a forwardable link when a parent types that phrase later.
  */
 export const INTAKE_COPARENT_ASK_TEMPLATE_KEY = 'intake:coparent_ask';
+
+/**
+ * The in-thread co-parent step's replies while it offers only the join link. Not the
+ * ladder ask's key: with ADD_COMMAND_NO_COLD_TEXT_ENABLED off, a row with that key lets a
+ * number be texted.
+ */
+export const COPARENT_STEP_TEMPLATE_KEY = 'intake:coparent_step';
+
+/** The same ask, sent by Hale after a Google connect (connected-notice.ts). */
+export const RECEIPT_COPARENT_ASK_TEMPLATE_KEY = 'onboarding:coparent_ask';

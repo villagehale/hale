@@ -27,6 +27,8 @@ import { StructuredOutputError, forceToolJson, llmTransport } from '~/lib/pipeli
 import { addDaysToKey, dayKeyIn } from '~/lib/plan/spine';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
 import { ageFitCorrectionEnabled } from './age-fit-correction';
+import { coparentStepOffersLink } from './coparent-step-flag';
+import { coparentJoinFact } from './coparent-ways';
 import { friendVoiceModelFieldsEnabled } from './friend-voice-model-fields';
 import type { HouseholdGroupFact } from './household-group';
 import { HALE_IDENTITY, NAMES_HALE_COMPANY } from './identity-challenge';
@@ -277,6 +279,16 @@ export interface FriendVoiceInput {
   scheduled?: readonly FriendScheduled[];
   /** Hale's iMessage line and the group trigger phrase, when the co-parent ask is on iMessage. */
   coparentJoin?: { line: string; phrase: string } | null;
+  /**
+   * Whether the join link is open to this parent, while the co-parent step offers only it
+   * (coparent-ways.ts). Absent or null: the step is not held to it.
+   */
+  coparentLink?: boolean | null;
+  /**
+   * Where code puts the Family page: under this reply, or under it when they pick the link.
+   * Absent: this turn places no page, so it takes no pick.
+   */
+  coparentPage?: 'follows' | 'on_pick';
   /** Their answer on the co-parent step, for the closing receipt. */
   coparentGroup?: boolean | null;
   /**
@@ -521,6 +533,8 @@ export interface SpeakOptions {
 
 /** The judge sees the link decision already made for the step it judges. */
 type JudgeOptions = Omit<SpeakOptions, 'linkFollows'> & {
+  /** Code places the Family page under this reply: they picked the join link. */
+  joinPageBelow?: boolean;
   linkFollows?: boolean;
   asksCount?: number;
   asksName?: boolean;
@@ -620,7 +634,12 @@ const replyFields = z.object({
   scheduleAdds: z.array(scheduleAddSchema).optional().default([]),
   scheduleDone: z.boolean().optional().default(false).catch(false),
   coparentGroup: z.boolean().nullable().optional().default(null).catch(null),
-  coparentGroupMode: z.enum(['existing', 'new']).nullable().optional().default(null).catch(null),
+  coparentGroupMode: z
+    .enum(['existing', 'new', 'link'])
+    .nullable()
+    .optional()
+    .default(null)
+    .catch(null),
   nameDeclined: z.boolean().optional().default(false).catch(false),
   nameTakenBack: z.boolean().optional().default(false).catch(false),
   kidsNamesDeclined: z.boolean().optional().default(false).catch(false),
@@ -787,9 +806,17 @@ export function onboardingReplyToolSchema(
   required: readonly string[];
 } {
   const { coparentGroupMode: _choice, ...flagOff } = replyJsonSchema.properties;
-  const schema = linqGroupOnboardingV2Enabled()
-    ? replyJsonSchema
-    : { ...replyJsonSchema, properties: flagOff };
+  const schema = coparentStepOffersLink()
+    ? {
+        ...replyJsonSchema,
+        properties: {
+          ...flagOff,
+          coparentGroupMode: { type: ['string', 'null'], enum: ['link', null] },
+        },
+      }
+    : linqGroupOnboardingV2Enabled()
+      ? replyJsonSchema
+      : { ...replyJsonSchema, properties: flagOff };
   const stated = intakeStatedPlaceEnabled()
     ? {
         country: { type: ['string', 'null'], enum: ['CA', 'US', 'other', null] },
@@ -1125,18 +1152,22 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       scheduled: input.scheduled ?? [],
       // Code puts the join data under the reply; the model only knows it is there.
       // Flag off is today's phrase. Flag on names the choice and never a phrase to text.
-      coparentJoin: input.coparentJoin
-        ? linqGroupOnboardingV2Enabled()
-          ? {
-              below:
-                'when coparentGroupMode is existing, the number on its own line under the reply',
-              how: 'they add Hale to the iMessage group they already have, or Hale starts a new one. A plain yes names neither. An MMS, Android, or green-bubble group cannot add this number.',
-            }
-          : {
-              below: 'the number and a short phrase, on their own lines',
-              how: 'start a group text with the other parent and the number below, then send the phrase below in it',
-            }
-        : null,
+      coparentJoin: coparentStepOffersLink()
+        ? input.coparentLink
+          ? coparentJoinFact(input.coparentPage ?? null)
+          : null
+        : input.coparentJoin
+          ? linqGroupOnboardingV2Enabled()
+            ? {
+                below:
+                  'when coparentGroupMode is existing, the number on its own line under the reply',
+                how: 'they add Hale to the iMessage group they already have, or Hale starts a new one. A plain yes names neither. An MMS, Android, or green-bubble group cannot add this number.',
+              }
+            : {
+                below: 'the number and a short phrase, on their own lines',
+                how: 'start a group text with the other parent and the number below, then send the phrase below in it',
+              }
+          : null,
       coparentGroup: input.coparentGroup ?? null,
       ...(input.currency ? { currency: input.currency } : {}),
       ...(input.photo ? { photo: photoForModel(input.photo) } : {}),
@@ -1256,10 +1287,15 @@ function readingForModel(input: FriendVoiceInput): string | null {
  * this chat can hold the iMessage number. MMS and a green bubble cannot, so an
  * existing-group reading becomes a new group Hale starts.
  */
-function withGroupMode(capture: OnboardingCapture, input: FriendVoiceInput): OnboardingCapture {
+function withGroupMode(
+  capture: OnboardingCapture,
+  input: FriendVoiceInput,
+  cardRides: (step: FriendStep) => boolean,
+): OnboardingCapture {
   if (!linqGroupOnboardingV2Enabled() || capture.coparentGroup !== true) {
     return { ...capture, coparentGroupMode: null };
   }
+  if (coparentStepOffersLink()) return withCoparentLink(capture, input, cardRides);
   const mode =
     capture.coparentGroupMode === 'existing' || capture.coparentGroupMode === 'new'
       ? capture.coparentGroupMode
@@ -1268,6 +1304,49 @@ function withGroupMode(capture: OnboardingCapture, input: FriendVoiceInput): Onb
     return { ...capture, coparentGroupMode: 'new' };
   }
   return { ...capture, coparentGroupMode: mode };
+}
+
+/**
+ * A yes is an answer only when the model reads it as the join link, so the step stays open
+ * for anything else they want, a group included. The page goes under the reply that takes
+ * the pick, so a pick waits for its turn: when the co-parent item is the one left to ask
+ * after the rest of this message, or when they end the asking. A reply a connector card
+ * carries has no line under it, and neither has one that takes a yes to a connector.
+ */
+function withCoparentLink(
+  capture: OnboardingCapture,
+  input: FriendVoiceInput,
+  cardRides: (step: FriendStep) => boolean,
+): OnboardingCapture {
+  const open = { ...capture, coparentGroup: null, coparentGroupMode: null };
+  const pageGoes =
+    input.coparentLink === true &&
+    input.coparentPage !== undefined &&
+    (capture.stopAsking || coparentIsClosed(input) || coparentIsLeft(input, open)) &&
+    !saysYesToAConnector(input, capture) &&
+    !cardRides(judgeInputFor(input, capture).step);
+  return pageGoes && capture.coparentGroupMode === 'link' ? capture : open;
+}
+
+/** Told no before, or their group is claimed: the item has no turn to wait for. */
+function coparentIsClosed(input: FriendVoiceInput): boolean {
+  return input.checklist?.coparent === true;
+}
+
+/** A yes this message gives, so its card is the next thing to send. */
+function saysYesToAConnector(input: FriendVoiceInput, capture: OnboardingCapture): boolean {
+  return (
+    (capture.connectGoogle === true && input.checklist?.google === false) ||
+    (capture.connectGmail === true && input.checklist?.gmail === false) ||
+    (capture.connectCalendar === true && input.checklist?.calendar === false)
+  );
+}
+
+/** Nothing else is left to ask. The ladder's last message carries no checklist. */
+function coparentIsLeft(input: FriendVoiceInput, capture: OnboardingCapture): boolean {
+  if (!input.checklist) return true;
+  const left = onboardingMissing(checklistAfter(input.checklist, capture));
+  return left.every((item) => item === 'coparent');
 }
 
 /**
@@ -1441,6 +1520,7 @@ export function friendFactSlots(input: FriendVoiceInput, link?: string | null): 
   }
   if (link) slots.push(link);
   if (input.coparentJoin) slots.push(input.coparentJoin.line, input.coparentJoin.phrase);
+  if (input.coparentLink) slots.push('Family page', 'page Famille');
   for (const item of input.scheduled ?? []) slots.push(item.title, item.when);
   if (input.now) {
     const zone = familyZone(input);
@@ -2053,7 +2133,11 @@ export function judgeFriendReply(
     const attached = Boolean(options.link && trimmed.includes(options.link));
     const above = options.linkAbove === true && LINK_ABOVE.test(trimmed);
     const follows = options.linkFollows === true && LINK_STEPS.has(input.step);
-    if (!attached && !follows && !above) return { ok: false, reason: 'link' };
+    // The join link on the Family page: offered at the co-parent step, or placed under this
+    // reply because they picked it.
+    const join =
+      options.joinPageBelow === true || (input.step === 'coparent' && input.coparentLink === true);
+    if (!attached && !follows && !above && !join) return { ok: false, reason: 'link' };
   }
   // Nothing is connected until they tap the link: the ask and the reply to a yes say so.
   if (LINK_STEPS.has(input.step) && CONNECTED_CLAIM.test(trimmed)) {
@@ -2383,11 +2467,19 @@ function scheduleLimits(input: FriendVoiceInput): ScheduleLimits {
   };
 }
 
+/** The co-parent item is one to ask only on a turn that holds the join link it offers. */
+function coparentAskNeedsLink(input: FriendVoiceInput): FriendVoiceInput {
+  return input.checklist && coparentStepOffersLink() && input.coparentLink !== true
+    ? { ...input, checklist: { ...input.checklist, coparent: true } }
+    : input;
+}
+
 export async function speakFriend(
   composer: FriendVoiceComposer | undefined,
-  given: FriendVoiceInput,
+  turn: FriendVoiceInput,
   options: SpeakOptions = {},
 ): Promise<FriendVoiceResult> {
+  const given = coparentAskNeedsLink(turn);
   // A lone name after the name ask is read by code: the reply is written from
   // the step after it, so the model greets them and moves on instead of asking again.
   // Lit, a lone name is the model's field, read after it writes. Code does not
@@ -2461,6 +2553,11 @@ export async function speakFriend(
 
   const timeoutMs = options.attemptTimeoutMs ?? FRIEND_ATTEMPT_TIMEOUT_MS;
 
+  const cardRides = (step: FriendStep): boolean =>
+    typeof options.linkFollows === 'function'
+      ? options.linkFollows(step)
+      : options.linkFollows === true;
+
   const attempt = async (
     prompt: 'full' | 'short',
     input: FriendVoiceInput = base,
@@ -2520,7 +2617,10 @@ export async function speakFriend(
       const capture =
         input.parentWords.trim().length > 0
           ? placeOpenUntilCoarseAsked(
-              dropTakeBackName(input.parentWords, settleSchedule(withGroupMode(decided, input))),
+              dropTakeBackName(
+                input.parentWords,
+                withGroupMode(settleSchedule(decided), input, cardRides),
+              ),
               input,
             )
           : empty;
@@ -2628,6 +2728,16 @@ export async function speakFriend(
           retry: { draft, problem: retryProblem('join') },
         };
       }
+      // The step offers only the link the parent sends themselves, so a reply that says
+      // Hale starts the group is a promise nothing keeps.
+      if (coparentStepOffersLink() && marks.joinPointer === 'hale_starts') {
+        noteRefusal({ reason: 'hale_starts_group', step: input.step, prompt }, 'unusable');
+        return {
+          fail: 'unusable',
+          capture,
+          retry: { draft, problem: retryProblem('join') },
+        };
+      }
       // With the group flag on, code puts the number under the reply only for their
       // existing group (machine.ts coparentTrailer). A reply that points below at
       // anything else points at nothing.
@@ -2635,12 +2745,40 @@ export async function speakFriend(
         input.coparentJoin != null &&
         capture.coparentGroup === true &&
         capture.coparentGroupMode === 'existing';
-      if (v2 && friendVoiceModelFieldsEnabled() && marks.joinPointer === 'below' && !numberBelow) {
+      const pageBelow =
+        input.coparentPage === 'follows' ||
+        (capture.coparentGroup === true && capture.coparentGroupMode === 'link');
+      if (pageBelow && marks.joinPointer !== 'below') {
+        noteRefusal(
+          { reason: 'page_not_pointed', joinPointer: marks.joinPointer, step: input.step, prompt },
+          'unusable',
+        );
+        return {
+          fail: 'unusable',
+          capture,
+          retry: { draft, problem: retryProblem('join', 'page') },
+        };
+      }
+      if (
+        v2 &&
+        friendVoiceModelFieldsEnabled() &&
+        marks.joinPointer === 'below' &&
+        !numberBelow &&
+        !pageBelow
+      ) {
         noteRefusal({ reason: 'join_points_at_nothing', step: input.step, prompt }, 'unusable');
         return {
           fail: 'unusable',
           capture,
-          retry: { draft, problem: retryProblem('join') },
+          retry: {
+            draft,
+            problem: retryProblem(
+              'join',
+              cardRides(judgeInput.step) || saysYesToAConnector(input, capture)
+                ? 'card'
+                : undefined,
+            ),
+          },
         };
       }
       const joinWritten =
@@ -2656,11 +2794,11 @@ export async function speakFriend(
           retry: { draft, problem: retryProblem('join') },
         };
       }
-      const { linkFollows, ...rest } = options;
+      const { linkFollows: _linkFollows, ...rest } = options;
       const judgeOptions = {
         ...rest,
-        linkFollows:
-          typeof linkFollows === 'function' ? linkFollows(judgeInput.step) : linkFollows === true,
+        linkFollows: cardRides(judgeInput.step),
+        joinPageBelow: pageBelow,
         ahaMention: composed.ahaMention ?? null,
         yesToLink: yesToLink(input, capture),
         scheduleRecorded: capture.scheduleAdds.length > 0,
@@ -2892,6 +3030,15 @@ export function retryProblem(
     case 'stop_still_asking':
       return 'It set stopAsking and still asked a question. stopAsking ends the conversation, so that question would never be answered. If the parent asked Hale to stop, write a close that asks nothing; if not, set stopAsking false and ask.';
     case 'join':
+      if (coparentStepOffersLink()) {
+        if (detail === 'page') {
+          return 'Code puts their Family page on its own line right below this reply, and the draft does not point at it. Say it is right below and how the join link works, and set joinPointer to below. Do not write the page address.';
+        }
+        if (detail === 'card') {
+          return 'A connector card goes under this reply, so nothing about the other parent does: the join link waits for its own step. Do not say the Family page is below. joinPointer is null: it is never about the card.';
+        }
+        return 'You cannot start, set up or create a group, and you never text anyone first. Adding you to a group does not bring the other parent in. Offer only the join link in facts.coparentJoin, and nothing when it is null. Code places the Family page under the reply when they picked it: set joinPointer to below only when coparentGroupMode is link. Do not write a number or a page address. While coparentGroupMode is null nothing is below, so joinPointer is null.';
+      }
       return linqGroupOnboardingV2Enabled()
         ? 'When coparentGroupMode is existing, code places the number on its own line under the reply. Set joinPointer to below when the reply points at it. Do not write the digits or a phrase to text. When it is new, say you will start the group and set joinPointer to hale_starts. A plain yes leaves coparentGroupMode null and joinPointer null.'
         : "Under their yes, code puts Hale's number and the phrase on their own lines right below. Set joinPointer to below when the reply points at them, wrong_owner when that number is the other parent's, placeholder when a stand-in sits where they go, hale_starts when Hale starts the group, or missing when the reply does not point at them. Do not write the number or the phrase.";
@@ -2924,7 +3071,9 @@ export function retryProblem(
         ? 'This message asks to connect their Google Calendar: a trust line from facts.access, then that question.'
         : 'This message asks to connect their Gmail: a trust line from facts.access, then that question.';
     case 'link':
-      return 'It mentioned a link that does not go with this message. Do not mention a link.';
+      return input?.coparentLink
+        ? 'It mentioned a link that does not go with this message. Do not mention a link. If they asked about the other parent, name their Family page instead.'
+        : 'It mentioned a link that does not go with this message. Do not mention a link.';
     case 'identity':
       return detail === 'price'
         ? 'They asked about price: say in a clause that villagehale.com has the details, including price. Never say it is free or quote a price.'
@@ -2952,7 +3101,9 @@ export function askInWords(
     case 'schedule':
       return 'ask which of the map activities they want reminders for (suggest one per kid first)';
     case 'coparent':
-      return 'ask whether a group chat with the other parent would help';
+      return coparentStepOffersLink()
+        ? "ask whether they would like the other parent in on the kids' plans, through the join link"
+        : 'ask whether a group chat with the other parent would help';
     case 'names':
     case 'name_confirm':
       return 'ask what to call them';
@@ -3170,8 +3321,11 @@ export async function friendVoiceSystem(
   short: boolean,
 ) {
   const skill = short ? await loadOnboardingFriendShortSkill() : await loadOnboardingFriendSkill();
-  const choice =
-    linqGroupOnboardingV2Enabled() && input.step === 'coparent'
+  // `coparent-ways` replaces what both skills say of the co-parent item, and a parent may
+  // raise the other parent on any turn, so neither goes without it.
+  const choice = coparentStepOffersLink()
+    ? await loadCronSkill('coparent-ways')
+    : linqGroupOnboardingV2Enabled() && input.step === 'coparent'
       ? await loadCronSkill('group-onboarding-voice')
       : null;
   const group = input.householdGroup ? await loadCronSkill('household-group') : null;

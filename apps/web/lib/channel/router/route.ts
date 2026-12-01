@@ -50,6 +50,7 @@ import { settleDutyMemory } from '~/lib/channel/coparent/duty/settle';
 import { type DoorLineHold, composeDoorLine, lineHeld } from '~/lib/channel/door-line';
 import type { InboundMediaPart } from '~/lib/channel/inbound-media';
 import type { ChannelMessageReceivedJob } from '~/lib/channel/inbound-route';
+import { coparentStepOffersLink } from '~/lib/channel/intake/coparent-step-flag';
 import {
   IDENTITY_CHALLENGE_TEMPLATE_KEY,
   identityChallengeReply,
@@ -3682,11 +3683,12 @@ async function composeReconciledReply(
     // The whole reply was an unbacked invite. On Linq a number is not an
     // invite. The backstop is the locked co-parent ask, one bubble, so the
     // cut does not 500 and does not say an invite left. SMS still fails the
-    // turn rather than promising a text that did not leave.
+    // turn rather than promising a text that did not leave, and so does every door
+    // while a group is not how the other parent gets in.
     const inviteOnly = enforced
       ? inviteOnlyCut(refusedVerdict, enforced.judged)
       : refusedVerdict.refused.every((resolution) => resolution.reason === 'no_coparent_invite');
-    if (inviteOnly && parseCoParentNumberReply(args.turn.body)) {
+    if (inviteOnly && !coparentStepOffersLink() && parseCoParentNumberReply(args.turn.body)) {
       const door = await resolveMessagingDoor(deps.database, args.turn.parentUserId);
       if (door.channel === 'imessage') {
         const language = await familySpeechLanguage(deps.database, args.turn.familyId);

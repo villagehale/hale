@@ -129,6 +129,7 @@ beforeEach(() => {
   voice = scriptedVoice({ status: 'composed', body: REPLY });
   vi.stubEnv('APP_ENCRYPTION_KEY', KEY);
   vi.stubEnv('F14_ENABLED', 'true');
+  vi.stubEnv('INTEREST_PASSPORT_ENABLED', '');
   vi.stubEnv('LINQ_API_KEY', 'linq_test_key_not_a_secret');
   vi.stubEnv('LINQ_FROM_E164', LINE);
   vi.stubEnv('OPS_SLACK_WEBHOOK_URL', OPS_WEBHOOK);
@@ -284,7 +285,17 @@ describe('flag on: the add command texts nobody but the parent', () => {
         expect(sendsTouchingThePerson()).toEqual([]);
         expect(await inviteRows()).toEqual([]);
         expect(threaded).toEqual([REPLY]);
-        expect(composed).toEqual([{ language: 'en', name: each.name, role: each.role, channel }]);
+        // The other parent's way in on iMessage is the join link, never a text or a group.
+        const link = channel === 'imessage';
+        expect(composed).toEqual([
+          {
+            language: 'en',
+            name: each.name,
+            role: each.role,
+            channel,
+            ...(each.role === 'co_parent' ? { coparent: { link, known: true, words: null } } : {}),
+          },
+        ]);
         expect(JSON.stringify(composed)).not.toMatch(/\d{3}/);
         expect(await auditText()).not.toMatch(PERSON_DIGITS);
         expect(logged.join('\n')).not.toMatch(PERSON_DIGITS);

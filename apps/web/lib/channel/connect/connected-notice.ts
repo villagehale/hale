@@ -4,6 +4,12 @@ import { householdTimezone } from '~/lib/channel/household-timezone';
 import { parentNeedsName } from '~/lib/channel/identity/name-reply';
 import { groupsFromFindBody } from '~/lib/channel/intake/activity-map';
 import { sendYearConnectorCards } from '~/lib/channel/intake/connector-offer';
+import {
+  coparentAnswered,
+  coparentLinkAtStep,
+  coparentStepMoot,
+} from '~/lib/channel/intake/coparent-ways';
+import { RECEIPT_COPARENT_ASK_TEMPLATE_KEY } from '~/lib/channel/intake/copy';
 import { summarizeChildren } from '~/lib/channel/intake/derive';
 import {
   type FriendVoiceComposer,
@@ -698,7 +704,12 @@ async function askAfterCalendarReceipt(
     const given = session.firstTouch?.given ?? null;
     const lines = progress ? linesOfFind(progress.findBody) : [];
     const scheduleOpen = lines.length > 0 && given?.scheduleDone !== true;
-    const coparentOpen = given?.coparentGroup == null;
+    const coparentLink = await coparentLinkAtStep(database, {
+      familyId: args.familyId,
+      linkCanGo: args.chatId !== null,
+    });
+    const coparentOpen =
+      !coparentAnswered(given) && !(await coparentStepMoot(database, args.familyId, coparentLink));
     const step = scheduleOpen ? 'schedule' : coparentOpen ? 'coparent' : null;
     if (!step) {
       await rememberConnected(database, session, { ...remember, now: args.now });
@@ -706,7 +717,8 @@ async function askAfterCalendarReceipt(
     }
     // One ask per session off this receipt. A reconnect does not ask again;
     // the walk continues from the parent's next text.
-    const templateKey = step === 'schedule' ? 'onboarding:schedule_ask' : 'onboarding:coparent_ask';
+    const templateKey =
+      step === 'schedule' ? 'onboarding:schedule_ask' : RECEIPT_COPARENT_ASK_TEMPLATE_KEY;
     let strictClaim: GoogleSendClaim | null = null;
     if (strict) {
       const held = await claimGoogleSend(database, {
@@ -763,6 +775,7 @@ async function askAfterCalendarReceipt(
         now: args.now,
         timeZone: await householdTimezone(database, args.familyId),
         coparentJoin: null,
+        ...(coparentOpen ? { coparentLink, coparentPage: 'on_pick' as const } : {}),
       },
       { page: pageOncePerDay(new PostgresRateLimiter(database), args.familyId) },
     );
@@ -878,7 +891,12 @@ function receiptVoiceBase(
 ) {
   const given = session?.firstTouch?.given ?? null;
   const children = session?.collected.children ?? [];
-  const checklist = session ? storedChecklist(session, connected, nameStored) : undefined;
+  const checklist = session
+    ? {
+        ...storedChecklist(session, connected, nameStored),
+        coparent: coparentAnswered(given),
+      }
+    : undefined;
   return {
     ...(checklist ? { checklist } : {}),
     language,

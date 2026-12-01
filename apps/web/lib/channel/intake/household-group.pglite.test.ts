@@ -1,6 +1,6 @@
 import { schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { productionChannelCoachPorts } from '~/lib/channel/coach/runtime';
 import { type TestDb, createTestDb } from '~/lib/testing/pglite';
 import { householdGroupFact, loadHouseholdGroupFact } from './household-group';
@@ -30,9 +30,12 @@ afterAll(async () => {
 
 beforeEach(() => {
   process.env.APP_ENCRYPTION_KEY = KEY;
+  // The co-parent step before it offers only the join link (coparent-step-no-cold-text.pglite.test.ts).
+  vi.stubEnv('ADD_COMMAND_NO_COLD_TEXT_ENABLED', '');
 });
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   await db.exec('truncate table sms_intake_sessions, families cascade');
 });
 

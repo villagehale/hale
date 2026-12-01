@@ -45,7 +45,7 @@ import {
 import {
   type CoParentNumberDeps,
   deliverCoParentNumberInvite,
-  parseCoParentNumberReply,
+  mayAnswerCoParentAsk,
 } from '~/lib/channel/linq/coparent-invite';
 import { familySpeechLanguage } from '~/lib/channel/linq/family-outbound';
 import { declinePrivilegedGroupSeat } from '~/lib/channel/linq/group-members';
@@ -1106,8 +1106,8 @@ export function coParentAssentHandler(): DeterministicHandler {
 export function coParentNumberHandler(deps: CoParentNumberDeps): DeterministicHandler {
   return {
     name: 'co_parent_number',
-    async detects(_database, ctx) {
-      return parseCoParentNumberReply(ctx.body) !== null;
+    async detects(database, ctx) {
+      return mayAnswerCoParentAsk(database, ctx);
     },
     async handle(database, ctx): Promise<HandlerVerdict> {
       const outcome = await deliverCoParentNumberInvite(database, {
@@ -1116,6 +1116,7 @@ export function coParentNumberHandler(deps: CoParentNumberDeps): DeterministicHa
         body: ctx.body,
         now: ctx.now,
         inboundChannelMessageId: ctx.inboundChannelMessageId,
+        conversationId: ctx.conversationId,
         sendSms: deps.sendSms,
         ask: deps.ask,
         addThemYourself: deps.addThemYourself,

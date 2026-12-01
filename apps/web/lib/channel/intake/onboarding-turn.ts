@@ -54,7 +54,7 @@ export interface ScheduleAdd {
  * of each field and stores what passes. It does not read the parent's words to
  * decide which fields are present.
  */
-export type CoparentGroupMode = 'existing' | 'new';
+export type CoparentGroupMode = 'existing' | 'new' | 'link';
 
 export interface OnboardingCapture {
   postalCode: string | null;
@@ -84,7 +84,8 @@ export interface OnboardingCapture {
   coparentGroup: boolean | null;
   /**
    * Which group a yes means: the family group they already have (`existing`), or a
-   * new one with the other parent (`new`). Code holds it to the parent's words.
+   * new one with the other parent (`new`). Code holds it to the parent's words. While the
+   * step offers only the join link (coparent-ways.ts), `link` is the one choice.
    */
   coparentGroupMode: CoparentGroupMode | null;
   /** They do not want to give a parent name. Do not ask it again. */
@@ -377,7 +378,7 @@ function acceptBool(value: unknown): boolean | null {
 }
 
 function acceptGroupMode(value: unknown): CoparentGroupMode | null {
-  return value === 'existing' || value === 'new' ? value : null;
+  return value === 'existing' || value === 'new' || value === 'link' ? value : null;
 }
 
 function validDayKey(value: string): boolean {

@@ -140,6 +140,8 @@ describe('VIL-721 what the walk keeps, on Postgres', () => {
     // stand-in does not fill the marks the model-fields flag would require.
     vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'false');
     vi.stubEnv('FRIEND_VOICE_MODEL_FIELDS_ENABLED', 'false');
+    // It replaces the Family page the join link is made on, and the co-parent step then waits.
+    vi.stubEnv('INTEREST_PASSPORT_ENABLED', 'false');
     vi.stubEnv('LINQ_API_KEY', 'linq_test_key_not_a_secret');
     vi.stubEnv('LINQ_FROM_E164', FROM);
     vi.stubEnv('APP_URL', 'https://app.example.com');

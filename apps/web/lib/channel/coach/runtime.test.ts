@@ -218,6 +218,37 @@ describe('channelCoachRuntime', () => {
     expect(none?.instructions).not.toContain(group);
   });
 
+  it('carries how the other parent gets in, and its skill, only when the context has it (VIL-759)', async () => {
+    const ways = (await loadCronSkill('coparent-ways')).instructions;
+    const run = async (extra: object) => {
+      const seen: { context: unknown; instructions: string }[] = [];
+      const p = ports({
+        loadContext: async (input) =>
+          ({
+            question: input.question,
+            transcript: input.transcript,
+            memoryFacts: [],
+            location: { city: null, province: null, country: 'Canada' },
+            ...extra,
+          }) as never,
+        runAgent: async (args) => {
+          seen.push({ context: args.context, instructions: promptOf(args) });
+          return answering('ok.')(args);
+        },
+      });
+      await channelCoachRuntime(p).respond(turn(), []);
+      return seen[0];
+    };
+    for (const coparentJoin of [{ how: 'the link' }, null]) {
+      const told = await run({ coparentJoin });
+      expect(told?.context).toHaveProperty('coparentJoin', coparentJoin);
+      expect(told?.instructions.endsWith(`\n\n${ways}`)).toBe(true);
+    }
+    const none = await run({});
+    expect(none?.context).not.toHaveProperty('coparentJoin');
+    expect(none?.instructions).not.toContain(ways);
+  });
+
   it('carries the fact-source skill only on a 1:1 turn holding a fact read in email (VIL-429)', async () => {
     const addendum = (await loadCronSkill('coach-fact-source')).instructions;
     const fact = { childId: null, factType: 'routine', factKey: 'soccer_day', factValue: 'Thu' };
