@@ -1066,3 +1066,78 @@ describe('a class with no stated price', () => {
     expect(task).toMatch(/"max_price_cents":\s*null/);
   });
 });
+
+describe('how a run may act on the page (BROWSER_USE_SIGNUP_HARDENING_ENABLED)', () => {
+  const CONTROL = '\n\n# skill browser-use-control';
+  const runs = {
+    'a paid plan': async () => {
+      const h = harness({ plan: CHECKOUT, payment: PAID });
+      await runBrowserUsePlanSignup(input().value, h.deps);
+      return h.created();
+    },
+    'a free plan': async () => {
+      const h = harness({ plan: FREE_CHECKOUT, review: FREE_REVIEW, payment: FREE_PLACED });
+      const bound = binding({ approved: FREE_APPROVED, freeCheckoutEnabled: true });
+      const { value } = input({ binding: bound, maxPriceCents: 0, paymentEnabled: false });
+      await runBrowserUsePlanSignup(value, h.deps);
+      return h.created();
+    },
+    'an unbound plan': async () => {
+      const h = harness({ plan: CHECKOUT });
+      await runBrowserUsePlanSignup(input({ binding: null, paymentEnabled: false }).value, h.deps);
+      return h.created();
+    },
+    'a one-shot signup': async () => {
+      const h = harness({ plan: CHECKOUT, payment: CHECKOUT });
+      const { value } = input();
+      const [session] = value.choices;
+      if (!session) throw new Error('a plan has at least one choice');
+      await runBrowserUseSignup(
+        { ...value, session, approvedPriceCents: 8488, payment: null },
+        h.deps,
+      );
+      return h.created();
+    },
+  } satisfies Record<string, () => Promise<{ task?: unknown }[]>>;
+  const tasksOf = async (run: () => Promise<{ task?: unknown }[]>) =>
+    (await run()).map(({ task }) => String(task));
+  const own = (task: string) => /^# skill (\S+)/.exec(task)?.[1];
+
+  it.each(Object.entries(runs))(
+    'on: every task of %s says it once, before its facts',
+    async (_, run) => {
+      vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', 'true');
+      for (const task of await tasksOf(run)) {
+        expect(task.split(CONTROL)).toHaveLength(2);
+        expect(task.indexOf(CONTROL)).toBeLessThan(task.indexOf('\n\n## This registration\n'));
+        expect(own(task)).not.toBe('browser-use-control');
+      }
+    },
+  );
+
+  it('on: that is all six tasks a signup can be given', async () => {
+    vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', 'true');
+    const tasks = (await Promise.all(Object.values(runs).map(tasksOf))).flat();
+    expect([...new Set(tasks.map(own))].sort()).toEqual([
+      'browser-use-checkout-review',
+      'browser-use-free-checkout',
+      'browser-use-free-review',
+      'browser-use-plan-signup',
+      'browser-use-saved-card-payment',
+      'browser-use-signup',
+    ]);
+  });
+
+  it.each(Object.entries(runs))('off: the tasks of %s are the same without it', async (_, run) => {
+    vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', 'true');
+    const on = await tasksOf(run);
+    for (const off of ['', 'false', 'TRUE', '1']) {
+      vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', off);
+      const tasks = await tasksOf(run);
+      expect(tasks.join('')).not.toContain('browser-use-control');
+      expect(tasks.map((task) => task.replace(/,\n {2}"asked_start": null/, ''))).toEqual(
+        on.map((task) => task.replace(CONTROL, '')),
+      );
+    }
+  });
+});

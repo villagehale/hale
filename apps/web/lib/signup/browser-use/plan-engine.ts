@@ -26,6 +26,7 @@ import {
   stopAndReadCost,
   sumCost,
   taskWithFacts,
+  withControl,
   waitForRunUntil,
 } from './engine';
 import { browserUseSignupHardeningEnabled } from './flag';
@@ -324,15 +325,18 @@ export async function withPriceUnstated(
   return priceUnstated(input) ? `${task}\n\n${await deps.loadTask(PRICE_UNSTATED_SKILL)}` : task;
 }
 
-/** A bound run's task carries the cart-read addendum. An unbound one is today's task. */
+/** A bound run's task carries the cart-read addendum. An unbound one does not. */
 async function boundSkill(
   input: BrowserUsePlanInput,
   deps: BrowserUseEngineDeps,
   skill: string,
 ): Promise<string> {
   const task = await deps.loadTask(skill);
-  if (!input.binding) return task;
-  return withPriceUnstated(input, deps, `${task}\n\n${await deps.loadTask(CART_READ_SKILL)}`);
+  if (!input.binding) return withControl(deps, task);
+  return withControl(
+    deps,
+    await withPriceUnstated(input, deps, `${task}\n\n${await deps.loadTask(CART_READ_SKILL)}`),
+  );
 }
 
 const NOTHING_READ: CartRead = {
@@ -848,11 +852,11 @@ async function payWithSavedCard(
   try {
     run = await deps.api.createRun({
       task: pay.free
-        ? taskWithFacts(await deps.loadTask(FREE_CHECKOUT_SKILL), {
+        ? taskWithFacts(await withControl(deps, await deps.loadTask(FREE_CHECKOUT_SKILL)), {
             registration_url: input.registrationUrl,
             waiver_accepted_by_parent: input.waiverAccepted,
           })
-        : taskWithFacts(await deps.loadTask(SAVED_CARD_PAYMENT_SKILL), {
+        : taskWithFacts(await withControl(deps, await deps.loadTask(SAVED_CARD_PAYMENT_SKILL)), {
             amount_cents: pay.paying.cartTotalCents,
             currency: pay.currency,
             registration_url: input.registrationUrl,

@@ -76,6 +76,7 @@ export const CHECK_MODEL: PinnedModel = {
 
 export const SIGNUP_SKILL = 'browser-use-signup';
 export const PAYMENT_SKILL = 'browser-use-payment';
+export const CONTROL_SKILL = 'browser-use-control';
 export const PAYMENT_RUN_MAX_COST_USD = 1;
 export const LINK_POLL_INTERVAL_MS = 3000;
 export const CONFIRMATION_SKILL = 'browser-use-confirmation';
@@ -284,6 +285,15 @@ export function secretBindingsFor(
     password: input.credentials.password,
     totp: input.credentials.totp,
   });
+}
+
+/** Appended to every signup task of a hardened run. Otherwise the task is today's. */
+export async function withControl(
+  deps: Pick<BrowserUseEngineDeps, 'loadTask'>,
+  skillBody: string,
+): Promise<string> {
+  if (!browserUseSignupHardeningEnabled()) return skillBody;
+  return `${skillBody}\n\n${await deps.loadTask(CONTROL_SKILL)}`;
 }
 
 export function taskWithFacts(skillBody: string, facts: Record<string, unknown>): string {
@@ -502,7 +512,10 @@ async function driveSignup(
     const profile = await ensureProfile(input, deps);
     if (!profile.ok) return failure(profile.outcome, profile.detail);
 
-    const task = taskWithFacts(await deps.loadTask(SIGNUP_SKILL), signupFacts(input));
+    const task = taskWithFacts(
+      await withControl(deps, await deps.loadTask(SIGNUP_SKILL)),
+      signupFacts(input),
+    );
     const run = await deps.api.createRun({
       task,
       outputSchema: BROWSER_USE_SIGNUP_OUTPUT_SCHEMA,
