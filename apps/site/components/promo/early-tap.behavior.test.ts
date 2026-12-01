@@ -5,12 +5,13 @@ import { act, createElement } from 'react';
 import { type Root, hydrateRoot } from 'react-dom/client';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SOURCE_CODE_STORAGE_KEY, readFirstTouchSourceCode } from '~/lib/analytics/source-code';
 import { TAP_READY_ATTRIBUTE } from '~/lib/billing/checkout-client';
 import { checkoutTapFromRequest } from '~/lib/billing/checkout-tap';
 import { attributionFromCheckoutUrl } from '~/lib/billing/direct-checkout';
 import { CONSENT_STORAGE_KEY, resetConsentDocumentState } from '~/lib/site/consent';
 import { EarlyTapScript } from './early-tap-script';
-import type { FoundingCheckoutLinkProps } from './founding-checkout-button';
+import { type FoundingCheckoutLinkProps, pricingCheckoutQuery } from './founding-checkout-button';
 import { FoundingCheckoutLink } from './founding-checkout-link';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -204,6 +205,63 @@ describe('a tap on a sale button React has not hydrated', () => {
       msclkid: 'Ms',
     });
     expect(posted[0]?.action).not.toContain('#');
+  });
+
+  const JOIN_TAG = `join-${'a0'.repeat(16)}`;
+
+  it.each<[address: string, stored: string | null, credited: string | undefined]>([
+    ['?s=noahtest', null, 'noahtest'],
+    ['?utm_source=x&s=earlyon-richmondhill&gclid=G', null, 'earlyon-richmondhill'],
+    ['?src=poster-one', null, 'poster-one'],
+    ['?src=poster-one&s=card-one', null, 'card-one'],
+    ['?s=Not%20A%20Card&src=poster-one', null, 'poster-one'],
+    ['?utm_source=poster&utm_campaign=swim-fair', null, 'swim-fair'],
+    ['?utm_source=instagram&utm_campaign=swim-fair', null, undefined],
+    ['?s=one&s=two', null, 'one'],
+    [`?s=${'a'.repeat(48)}`, null, 'a'.repeat(48)],
+    [`?s=${'a'.repeat(49)}`, null, undefined],
+    ['?s=%20noahtest', null, undefined],
+    ['?s=', null, undefined],
+    ['', null, undefined],
+    ['?source_code=card-one', null, undefined],
+    [`?s=${JOIN_TAG}`, null, undefined],
+    [`?s=${JOIN_TAG}&src=poster-one`, null, undefined],
+    ['', 'first-card', 'first-card'],
+    ['?s=second-card', 'first-card', 'first-card'],
+    ['?s=second-card', '<b>', 'second-card'],
+    ['?s=second-card', JOIN_TAG, undefined],
+  ])(
+    'credits the card the hydrated button credits (%s, stored %s)',
+    async (address, stored, credited) => {
+      window.history.replaceState(null, '', `/pricing${address}`);
+      if (stored !== null) sessionStorage.setItem(SOURCE_CODE_STORAGE_KEY, stored);
+      runHeadScript();
+      await tap(draw('max').button);
+      const early = new URL(posted[0]?.action ?? '', ORIGIN);
+      expect(early.searchParams.getAll('source_code')).toEqual(credited ? [credited] : []);
+      expect(attributionFromCheckoutUrl(early).source_code).toBe(credited);
+
+      const hydrated = pricingCheckoutQuery({
+        stored: null,
+        search: address,
+        sourceCode: readFirstTouchSourceCode(address, sessionStorage),
+      });
+      expect(new URLSearchParams(hydrated).get('source_code') ?? undefined).toBe(credited);
+    },
+  );
+
+  it('credits the card in the address when the browser refuses storage', async () => {
+    window.history.replaceState(null, '', '/pricing?s=noahtest');
+    runHeadScript();
+    const { button } = draw('plus');
+    const storage = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
+      throw new DOMException('refused', 'SecurityError');
+    });
+    await tap(button);
+    storage.mockRestore();
+    expect(posted.map(({ action }) => action)).toEqual([
+      '/api/checkout?tier=plus&source_code=noahtest',
+    ]);
   });
 
   it('cleans what it carries as the hydrated button does', async () => {
