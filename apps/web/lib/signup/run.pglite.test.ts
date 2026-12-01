@@ -32,6 +32,7 @@ import {
 import { storeLinkWallet } from './link/vault';
 import type { SignupOutcomeFacts } from './outcome-reply';
 import { signupInfoPack } from './pack';
+import type { ConnectorBookingResult } from './providers';
 import {
   BROWSER_USE_REGISTRATION_RESERVE_USD,
   BROWSER_USE_RUN_ALLOWANCE_USD,
@@ -696,6 +697,7 @@ describe('authorized signup runner', () => {
   });
 
   it('uses a connector and does not open the browser', async () => {
+    vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', '');
     const href = 'https://book.example-swim.test/lessons';
     const seeded = await familyWithOffer({ ageMonths: 36, url: href });
     const { browser, calls } = browserFor(SAFE);
@@ -1120,6 +1122,7 @@ describe('authorized signup runner', () => {
   });
 
   it('uses the sandbox partnership connector before the browser when the flag is on', async () => {
+    vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', '');
     vi.stubEnv('BOOKING_REFERENCE_CONNECTOR_ENABLED', 'on');
     vi.stubEnv('BOOKING_REFERENCE_CONNECTOR_BASE_URL', 'https://api.sandbox-partner.test');
     const href = 'https://book.sandbox-partner.test/lessons';
@@ -2679,6 +2682,103 @@ describe('authorized signup runner', () => {
         expect(await languageFor('en-CA', 'fr')).toBe('en-ca');
         expect(await languageFor(null, 'fr')).toBe('fr');
       });
+    });
+
+    describe('a provider that has a connector (VIL-825)', () => {
+      const BOOKING = 'https://book.example-swim.test/lessons';
+
+      async function book(hardening: string, answer: ConnectorBookingResult, url = BOOKING) {
+        vi.stubEnv('MAX_ENTITLEMENTS_ENABLED', 'true');
+        vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', hardening);
+        const seeded = await familyWithOffer({ ageMonths: 36, url });
+        await db.database
+          .update(schema.users)
+          .set({ timezone: 'America/Toronto' })
+          .where(eq(schema.users.id, seeded.parentUserId));
+        const host = new URL(url).hostname;
+        await storeProviderSession(db.database, {
+          familyId: seeded.familyId,
+          parentUserId: seeded.parentUserId,
+          providerHost: host,
+          storageState: { cookies: [{ name: 'SID', value: 'c', domain: `.${host}` }] },
+          capturedAt: new Date(NOW.getTime() - 60 * 60 * 1000),
+        });
+        const { browser, calls } = browserFor(SAFE);
+        const run = vi.fn(async () => CHECKOUT);
+        const connector = vi.fn(async () => answer);
+        const result = await runAuthorizedSignup(db.database, await yes(seeded), {
+          browser,
+          browserUseSignup: { run },
+          connectors: [
+            {
+              id: 'example-swim-api',
+              matches: ({ hostname }) => hostname === 'book.example-swim.test',
+              book: connector,
+            },
+          ],
+        });
+        const [offer] = await db.database
+          .select({ status: schema.authorizedSignupOffers.status })
+          .from(schema.authorizedSignupOffers)
+          .where(eq(schema.authorizedSignupOffers.familyId, seeded.familyId));
+        const seasons = await db.database
+          .select({ attempted: schema.familySignupHelpSeasons.attempted })
+          .from(schema.familySignupHelpSeasons)
+          .where(eq(schema.familySignupHelpSeasons.familyId, seeded.familyId));
+        return {
+          outcome: result.outcome,
+          said: /confirmed=true/.test(result.reply ?? ''),
+          connector: connector.mock.calls.length,
+          browserUse: run.mock.calls.length,
+          opened: calls.opened,
+          offer: offer?.status,
+          seasons,
+          steps: (await audits(seeded.familyId)).match(/"step":"\w+"/g),
+        };
+      }
+
+      it('on: the connector is asked and no browser runs, and its yes is not a registration', async () => {
+        expect(await book('true', { ok: true })).toEqual({
+          outcome: 'unconfirmed',
+          said: false,
+          connector: 1,
+          browserUse: 0,
+          opened: 0,
+          offer: 'handed_back',
+          seasons: [],
+          steps: expect.not.arrayContaining(['"step":"completed"']),
+        });
+      });
+
+      it('on: what the connector refuses is handed back, with no browser', async () => {
+        expect(await book('true', { ok: false, reason: 'price_change' })).toMatchObject({
+          outcome: 'price_change',
+          connector: 1,
+          browserUse: 0,
+          opened: 0,
+          offer: 'handed_back',
+          seasons: [],
+        });
+      });
+
+      it('on: with no connector for the site, Browser Use runs as it does', async () => {
+        expect(await book('true', { ok: true }, ACTIVENET)).toMatchObject({
+          outcome: 'reached_checkout',
+          connector: 0,
+          browserUse: 1,
+        });
+      });
+
+      it.each(['', 'false', 'TRUE', '1'])(
+        'off (%j): Browser Use runs first, as it did',
+        async (hardening) => {
+          expect(await book(hardening, { ok: true })).toMatchObject({
+            outcome: 'reached_checkout',
+            connector: 0,
+            browserUse: 1,
+          });
+        },
+      );
     });
   });
 });
