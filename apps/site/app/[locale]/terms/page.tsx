@@ -57,8 +57,7 @@ import { assertLocale } from '~/i18n/known-locale';
  * 2026-12-01: Sloane asked for one line on sale pricing. The first year is
  * billed at the sale price; the plan then renews on its own each year at the
  * regular price shown on the pricing page; we send a reminder before it
- * renews; the refund policy in this section is unchanged. Counsel should
- * read the diff.
+ * renews. Counsel should read the diff.
  *
  * app.villagehale.com/terms is now a permanent 308 here (VIL-256) — kept forever,
  * because the mobile app, sent emails and stored consent records all name the old
@@ -279,7 +278,7 @@ export default async function TermsPage({
         <p>
           {tx(
             locale,
-            'If you join on a sale price, the first year is billed at that sale price. The plan then renews on its own each year at the regular price shown on the pricing page. We send a reminder before it renews. The refund policy in this section is unchanged.',
+            'If you join on a sale price, the first year is billed at that sale price. The plan then renews on its own each year at the regular price shown on the pricing page. We send a reminder before it renews.',
           )}
         </p>
       </LegalSectionBlock>

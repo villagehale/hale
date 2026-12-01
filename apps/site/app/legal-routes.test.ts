@@ -174,13 +174,13 @@ describe('legal pages (long-form shell)', () => {
 
 describe('terms sale-price renewal line (VIL-879)', () => {
   const EN =
-    'If you join on a sale price, the first year is billed at that sale price. The plan then renews on its own each year at the regular price shown on the pricing page. We send a reminder before it renews. The refund policy in this section is unchanged.';
+    'If you join on a sale price, the first year is billed at that sale price. The plan then renews on its own each year at the regular price shown on the pricing page. We send a reminder before it renews.';
   const FR =
-    'Si vous prenez un prix des soldes, la première année est facturée à ce prix des soldes. Le forfait se renouvelle ensuite de lui-même chaque année au prix habituel indiqué sur la page des tarifs. Nous envoyons un rappel avant le renouvellement. La politique de remboursement de cette section reste inchangée.';
+    'Si tu prends un prix des soldes, la première année est facturée à ce prix des soldes. Le forfait se renouvelle ensuite de lui-même chaque année au prix habituel indiqué sur la page des tarifs. On t’envoie un rappel avant le renouvellement.';
   const ZH =
-    '如果您以特惠价加入，第一年按该特惠价计费。之后方案按价格页所示的常规价格每年自动续订。续订前我们会发送提醒。本节的退款政策不变。';
+    '如果您以特惠价加入，第一年按该特惠价计费。之后方案按价格页所示的常规价格每年自动续订。续订前我们会发送提醒。';
 
-  it('names first-year billing, yearly renewal at the regular price, a reminder, and the existing refund', async () => {
+  it('names first-year billing, yearly renewal at the regular price, and a reminder', async () => {
     expect(termsHtml).toContain(EN);
     expect(termsHtml).toContain('Full refund anytime if it’s not for you.');
     const fr = { params: Promise.resolve({ locale: 'fr' as const }) };
