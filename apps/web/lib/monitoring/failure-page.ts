@@ -308,6 +308,8 @@ export const OPS_PAGE_VOCABULARY = {
   registration_stop_unverified: {},
   /** VIL-756 · the same for a parent's own take-back. `notice` is what became of their text. */
   registration_takeback_unverified: { notice: ['sent', 'failed', 'withheld'] },
+  /** VIL-880 · Browser Use would not, or did not, turn its captcha solver off: no run goes on. */
+  registration_captcha_solver: {},
   linq_effect_delivery_unknown: {},
   signup_ask_order_uncertain: {},
   signup_ask_order_unmarked: {},
@@ -465,6 +467,7 @@ const OPS_PAGE_PER_REF = [
   'registration_receipt_unrecorded',
   'registration_stop_unverified',
   'registration_takeback_unverified',
+  'registration_captcha_solver',
   'billing_notice_unsent',
   'approved_action_dead',
 ] as const;

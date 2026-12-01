@@ -22,6 +22,18 @@ describe('parentTakesOverLiveView', () => {
     expect(parentTakesOverLiveView('error', 'session_not_found')).toBe(false);
   });
 
+  it('keeps a captcha, and only a captcha, for the takeover link', () => {
+    expect(parentTakesOverLiveView('needs_human', 'captcha', true)).toBe(true);
+    for (const [outcome, detail] of [
+      ['needs_human', 'session_not_found'],
+      ['needs_human', 'page_error'],
+      ['error', 'captcha'],
+      ['sold_out', 'captcha'],
+    ] as const) {
+      expect(parentTakesOverLiveView(outcome, detail, true)).toBe(false);
+    }
+  });
+
   it('is 15 minutes, never the four-hour API default', () => {
     expect(CHECKOUT_KEEP_ALIVE_SECONDS).toBe(900);
     expect(CHECKOUT_KEEP_ALIVE_SECONDS).toBeLessThan(14400);

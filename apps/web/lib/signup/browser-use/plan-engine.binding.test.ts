@@ -179,7 +179,7 @@ function harness(outputs: Outputs, opts: { browserId?: string | null } = {}) {
         totalCostUsd: '0.0100',
       });
     }
-    if (method === 'PATCH' && path.startsWith('/browsers/')) return Response.json({});
+    if (path.startsWith('/browsers/')) return Response.json({ solveCaptchas: false });
     if (path === '/sessions/bu-session-1/cost') {
       return Response.json({ sessionId: 'bu-session-1', totalCostUsd: '0.090000' });
     }

@@ -354,6 +354,9 @@ export const FLAGS = [
   // VIL-763. Intake stores a child name only when the parent gave one. Exact `true`
   // only; anything else keeps the previous stand-in write.
   exact('stated-child-name', 'STATED_CHILD_NAME_ENABLED', { envOnly: true }),
+  // VIL-718 / VIL-880. A registration run stopped at a step only the parent can do keeps its
+  // browser for them. Exact `true`. Env-only: a PostHog sync must never light it.
+  exact('takeover-link', 'TAKEOVER_LINK_ENABLED', { envOnly: true }),
   exact('linq-group-coparent', 'LINQ_GROUP_COPARENT', {
     parser: 'trimmed-not-off',
     default: true,

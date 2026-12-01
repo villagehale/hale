@@ -622,6 +622,13 @@ async function runOnePlan(
       ...(result.cartDifferences ? { cartDifferences: result.cartDifferences } : {}),
       ...(opsStopped ? { stoppedFrom: { outcome: ending.outcome, detail: ending.detail } } : {}),
     });
+    if (result.detail === 'captcha_solver') {
+      await pageOps(database, {
+        site: 'registration_captcha_solver',
+        facts: {},
+        ref: plan.offerId,
+      });
+    }
     if (result.outcome === 'error') {
       noteRegistrationRunFailed({
         familyId: plan.familyId,

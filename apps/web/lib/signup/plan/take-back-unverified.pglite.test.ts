@@ -343,7 +343,7 @@ function engineRunner(answer: Answer, midRun: () => Promise<unknown>) {
     if (path === '/sessions/bu-session-1/cost') {
       return Response.json({ sessionId: 'bu-session-1', totalCostUsd: '0.060000' });
     }
-    if (init.method === 'PATCH' && path.startsWith('/browsers/')) return Response.json({});
+    if (path.startsWith('/browsers/')) return Response.json({ solveCaptchas: false });
     throw new Error(`unexpected ${init.method} ${path}`);
   };
   let clock = NOW.getTime();

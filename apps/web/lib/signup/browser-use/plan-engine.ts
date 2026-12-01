@@ -1,6 +1,7 @@
 import { presentUntrusted } from '@hale/agent';
 import type { AuthorizedSignupPlanResume } from '@hale/db';
 import { isEnabled } from '@hale/flags';
+import { takeoverLinkEnabled } from '../takeover/flag';
 import { chargesNothing, compareCart, hasUnstatedPrice } from '../terms/cart';
 import type { CartDifference, CartRead, SignupTermsApproved } from '../terms/types';
 import { BrowserUseApiError } from './client';
@@ -17,6 +18,7 @@ import {
   DEFAULT_CART_HOLD_MINUTES,
   PAYMENT_RUN_MAX_COST_USD,
   SIGNUP_RUN_MAX_COST_USD,
+  apiErrorDetail,
   ensureProfile,
   failure,
   parentTakesOverLiveView,
@@ -26,8 +28,8 @@ import {
   stopAndReadCost,
   sumCost,
   taskWithFacts,
-  withControl,
   waitForRunUntil,
+  withControl,
 } from './engine';
 import { browserUseSignupHardeningEnabled } from './flag';
 import {
@@ -555,7 +557,9 @@ async function drivePlan(
     if (output.outcome !== 'reached_checkout') {
       return {
         ...stop(output.outcome, output.detail),
-        liveViewUrl: parentTakesOverLiveView(output.outcome, output.detail) ? live : null,
+        liveViewUrl: parentTakesOverLiveView(output.outcome, output.detail, takeoverLinkEnabled())
+          ? live
+          : null,
         cartTotalCents: output.cart_total_cents,
         passwordRejectionMessage: output.password_rejection_message,
         passwordRule: output.password_rule,
@@ -735,10 +739,11 @@ async function drivePlan(
   } catch (error) {
     if (runId) await deps.api.cancelRun(runId).catch(() => undefined);
     if (error instanceof BrowserUseApiError) {
+      const detail = apiErrorDetail(error);
       const failed = planResult(
-        failure('error', 'api_error', { runId, sessionId: tracker.sessionId }),
+        failure('error', detail, { runId, sessionId: tracker.sessionId }),
         'error',
-        'api_error',
+        detail,
         null,
       );
       // Once the review run exists it may have placed the order, as for a throw. Hardened

@@ -6,12 +6,14 @@ import { providerAccountCreateEnabled } from '../credentials/flag';
 import { LINK_SPEND_CEILING_CENTS, LinkApiError, type LinkCard } from '../link/client';
 import type { SignupPaymentWallet } from '../link/wallet';
 import type { SiteChoice, SiteFees } from '../site-choices';
+import { takeoverLinkEnabled } from '../takeover/flag';
 import type { SignupIdentity } from '../types';
 import {
   type BrowserUseApi,
   BrowserUseApiError,
   type BrowserUseRunRequest,
   type BrowserUseRunStatus,
+  CaptchaSolverNotOff,
   TERMINAL_RUN_STATUSES,
 } from './client';
 import { browserUseSignupHardeningEnabled } from './flag';
@@ -107,6 +109,8 @@ export type BrowserUseEngineDetail =
   | 'card_unavailable'
   | 'card_declined'
   | 'link_api_error'
+  /** Browser Use's own captcha solver could not be shown to be off: the run was not let go on. */
+  | 'captcha_solver'
   | 'api_error';
 
 export interface BrowserUseSignupInput {
@@ -355,6 +359,21 @@ export async function waitForRun(
   return waited;
 }
 
+/**
+ * VIL-880. The setting a run is created with is asked of the browser it got: a browser that
+ * does not say its captcha solver is off does not go on.
+ */
+async function requireSolverOff(deps: BrowserUseEngineDeps, browserId: string): Promise<void> {
+  const browser = await deps.api.getBrowser(browserId);
+  if (browser.solveCaptchas === false) return;
+  console.error({ browserId }, 'browser use: the captcha solver is not off');
+  throw new CaptchaSolverNotOff(200, '/browsers');
+}
+
+export function apiErrorDetail(error: BrowserUseApiError): 'captcha_solver' | 'api_error' {
+  return error instanceof CaptchaSolverNotOff ? 'captcha_solver' : 'api_error';
+}
+
 /** Polls until the run ends or `deadline` (epoch ms) passes. Leaves a run still going running. */
 export async function waitForRunUntil(
   deps: BrowserUseEngineDeps,
@@ -364,6 +383,7 @@ export async function waitForRunUntil(
 ): Promise<RunWait> {
   let cursor = 0;
   let live: string | null = null;
+  let solverOffOn: string | null = null;
   for (;;) {
     const status = await deps.api.getRunStatus(runId);
     for (let page = 0; page < 20; page += 1) {
@@ -378,7 +398,11 @@ export async function waitForRunUntil(
           }
           live = pinned ?? live;
           const browserId = event.data.browser_session_id;
-          if (typeof browserId === 'string' && browserId) tracker.browserId = browserId;
+          if (typeof browserId === 'string' && browserId) {
+            tracker.browserId = browserId;
+            if (solverOffOn !== browserId) await requireSolverOff(deps, browserId);
+            solverOffOn = browserId;
+          }
         }
       }
       if (events.nextAfter === null || events.nextAfter <= cursor) {
@@ -583,7 +607,9 @@ async function driveSignup(
     }
     return {
       ...failure(output.outcome, output.detail, ids),
-      liveViewUrl: parentTakesOverLiveView(output.outcome, output.detail) ? live : null,
+      liveViewUrl: parentTakesOverLiveView(output.outcome, output.detail, takeoverLinkEnabled())
+        ? live
+        : null,
       cartTotalCents: output.cart_total_cents,
       passwordRejectionMessage: output.password_rejection_message,
       passwordRule: output.password_rule,
@@ -594,7 +620,7 @@ async function driveSignup(
   } catch (error) {
     if (runId) await deps.api.cancelRun(runId).catch(() => undefined);
     if (error instanceof BrowserUseApiError)
-      return failure('error', 'api_error', { runId, sessionId });
+      return failure('error', apiErrorDetail(error), { runId, sessionId });
     throw error;
   }
 }

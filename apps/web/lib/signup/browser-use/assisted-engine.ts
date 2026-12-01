@@ -7,6 +7,7 @@ import {
   BrowserUseEngineThrew,
   CHECKOUT_KEEP_ALIVE_SECONDS,
   SIGNUP_RUN_MAX_COST_USD,
+  apiErrorDetail,
   ensureProfile,
   failure,
   settleBrowser,
@@ -228,7 +229,7 @@ async function driveAssisted(
     );
   } catch (error) {
     if (runId) await deps.api.cancelRun(runId).catch(() => undefined);
-    if (error instanceof BrowserUseApiError) return end('error', 'api_error');
+    if (error instanceof BrowserUseApiError) return end('error', apiErrorDetail(error));
     throw error;
   }
 }

@@ -132,6 +132,9 @@ describe('with the flag off', () => {
         created.push(JSON.parse(String(init.body)));
         return Response.json({ id: `run-${created.length}`, sessionId: 'bu-session-1' });
       }
+      if (method === 'GET' && path === '/browsers/browser-1') {
+        return Response.json({ solveCaptchas: false });
+      }
       if (path.endsWith('/status')) return Response.json({ status: 'completed' });
       if (path.includes('/events')) {
         return Response.json({

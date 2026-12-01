@@ -1196,6 +1196,9 @@ async function runBrowserUseBranch(
     sessionMayExist = true;
     return done(browserUseAbsent('error', 'engine_threw'), paymentSkipped);
   }
+  if (result.detail === 'captcha_solver') {
+    await pageOps(database, { site: 'registration_captcha_solver', facts: {}, ref: ctx.offerId });
+  }
   return done(result, paymentSkipped);
 }
 

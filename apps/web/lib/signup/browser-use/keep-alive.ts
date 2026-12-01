@@ -21,8 +21,16 @@ const PARENT_HANDOFF_DETAILS = new Set([
  * live view: a real login, or a checkout / filled-form hand-off. A generic
  * `needs_human` stop (captcha, session not found, unreadable choice) closes
  * it. `session_not_found` is never a hand-off.
+ *
+ * VIL-880 · with `takeover` (TAKEOVER_LINK_ENABLED, read by the caller), a captcha keeps the
+ * browser too: the parent answers it there, and Hale never does.
  */
-export function parentTakesOverLiveView(outcome: string, detail: string): boolean {
+export function parentTakesOverLiveView(
+  outcome: string,
+  detail: string,
+  takeover = false,
+): boolean {
+  if (takeover && outcome === 'needs_human' && detail === 'captcha') return true;
   if (outcome === 'needs_login' || outcome === 'ready_for_parent') return true;
   if (outcome === 'reached_checkout' || outcome === 'payment_not_approved') return true;
   if (outcome !== 'needs_human') return false;

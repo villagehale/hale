@@ -52,6 +52,14 @@ export interface BrowserUseRunRequest {
   secretBindings?: BrowserUseSecretBinding[];
 }
 
+/**
+ * VIL-880. Hale never solves a captcha: the parent does, on the live browser. Browser Use
+ * solves them by itself unless it is told not to, so every browser of ours is created with
+ * this, here and nowhere else. A project that may not set it on a run is answered 422.
+ */
+const NO_CAPTCHA_SOLVER = { solveCaptchas: false } as const;
+const UNPROCESSABLE = 422;
+
 /** A credential typed by alias, only into fields on `allowedDomains`. */
 export interface BrowserUseSecretBinding {
   alias: string;
@@ -113,8 +121,15 @@ export interface BrowserUseApi {
     id: string;
     cdpUrl: string | null;
   }>;
-  /** GET /browsers/{id}. `cdpUrl` is a credential: never logged, never stored. */
-  getBrowser(browserId: string): Promise<{ id: string; cdpUrl: string | null }>;
+  /**
+   * GET /browsers/{id}. `cdpUrl` is a credential: never logged, never stored. `solveCaptchas`
+   * is the setting in effect, or null when the answer does not say.
+   */
+  getBrowser(browserId: string): Promise<{
+    id: string;
+    cdpUrl: string | null;
+    solveCaptchas: boolean | null;
+  }>;
   stopBrowser(browserId: string): Promise<void>;
   createRun(input: BrowserUseRunRequest): Promise<{ id: string; sessionId: string }>;
   getRunStatus(runId: string): Promise<BrowserUseRunStatus>;
@@ -144,6 +159,11 @@ export class BrowserUseApiError extends Error {
     super(`browser use ${path} answered ${status}`);
     this.name = 'BrowserUseApiError';
   }
+}
+
+/** Browser Use would not turn its captcha solver off for a run, or did not. */
+export class CaptchaSolverNotOff extends BrowserUseApiError {
+  override name = 'CaptchaSolverNotOff';
 }
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
@@ -183,26 +203,41 @@ export function browserUseApi(options: {
         timeout: input.timeoutMinutes,
         proxyCountryCode: input.proxyCountryCode,
         enableRecording: false,
-        // Barton approved CAPTCHA solving for the seed browser (supersedes VIL-558's
-        // "never solve"). V4 run browserSettings has no such field, so only a browser
-        // Hale creates itself can carry it.
-        solveCaptchas: true,
+        ...NO_CAPTCHA_SOLVER,
       });
       return { id: browser.id, cdpUrl: browser.cdpUrl ?? null };
     },
     async getBrowser(browserId) {
-      const browser = await call<{ id: string; cdpUrl?: string | null }>(
-        'GET',
-        `/browsers/${id(browserId)}`,
-      );
-      return { id: browser.id, cdpUrl: browser.cdpUrl ?? null };
+      const browser = await call<{
+        id: string;
+        cdpUrl?: string | null;
+        solveCaptchas?: boolean;
+      }>('GET', `/browsers/${id(browserId)}`);
+      return {
+        id: browser.id,
+        cdpUrl: browser.cdpUrl ?? null,
+        solveCaptchas: browser.solveCaptchas ?? null,
+      };
     },
     async stopBrowser(browserId) {
       await call('PATCH', `/browsers/${id(browserId)}`, { action: 'stop' });
     },
     async createRun(input) {
-      const run = await call<{ id: string; sessionId: string }>('POST', '/runs', input);
-      return { id: run.id, sessionId: run.sessionId };
+      const { browserSettings } = input;
+      try {
+        const run = await call<{ id: string; sessionId: string }>('POST', '/runs', {
+          ...input,
+          ...(browserSettings
+            ? { browserSettings: { ...browserSettings, ...NO_CAPTCHA_SOLVER } }
+            : {}),
+        });
+        return { id: run.id, sessionId: run.sessionId };
+      } catch (error) {
+        if (error instanceof BrowserUseApiError && error.status === UNPROCESSABLE) {
+          throw new CaptchaSolverNotOff(error.status, error.path);
+        }
+        throw error;
+      }
     },
     async getRunStatus(runId) {
       const status = await call<{ status: BrowserUseRunStatus }>(

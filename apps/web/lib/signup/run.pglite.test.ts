@@ -2536,6 +2536,32 @@ describe('authorized signup runner', () => {
         expect(unconfirmed?.pack ?? []).toEqual([]);
       });
 
+      it('a run whose captcha solver could not be turned off pages #ops', async () => {
+        const posted: string[] = [];
+        vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.test/ops-fixture');
+        vi.stubGlobal('fetch', async (_url: string, init?: { body?: string }) => {
+          posted.push(JSON.parse(init?.body ?? '{}').text);
+          return new Response('ok', { status: 200 });
+        });
+        for (const detail of ['api_error', 'captcha_solver'] as const) {
+          const seeded = await familyWithOffer({ ageMonths: 36, url: REC });
+          await withProviderSession(seeded, REC_HOST);
+          await runAuthorizedSignup(
+            db.database,
+            await yes(seeded, await inboundYes(seeded, false)),
+            {
+              browserUseSignup: {
+                run: engineSays({ outcome: 'error', detail, liveViewUrl: null }),
+              },
+              outcomeWriter: echoOutcomeWriter(),
+            },
+          );
+          expect(
+            posted.filter((text) => text.includes('registration_captcha_solver')),
+          ).toHaveLength(detail === 'captcha_solver' ? 1 : 0);
+        }
+      });
+
       it('hands a captcha to the parent on the live browser, without the details', async () => {
         const seeded = await familyWithOffer({ ageMonths: 36, url: REC });
         await withProviderSession(seeded, REC_HOST);
