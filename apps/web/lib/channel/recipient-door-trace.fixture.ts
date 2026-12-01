@@ -63,8 +63,8 @@ export function parseSource(rel: string, text: string): ts.SourceFile {
 type Call = {
   call: ts.CallExpression;
   ctx: Frame | null;
-  /** The call hands the function its receiver (`then`) or each element of it (`map`). */
-  gives?: 'receiver' | 'element';
+  /** The call hands the function its receiver (`then`). */
+  gives?: 'receiver';
 };
 type Step = string | Call;
 type Path = readonly Step[];
@@ -87,8 +87,6 @@ export type End =
 
 export type UseSite =
   | { kind: 'call'; call: ts.CallExpression }
-  /** A callback an array or promise method calls: its first parameter is `of`. */
-  | { kind: 'each'; of: ts.Expression; step: Path }
   | { kind: 'escape'; at: ts.Node; why: string };
 
 type Link = {
@@ -148,20 +146,6 @@ const CUTS = new Set([...CUTS_TO_TEXT, 'match', 'matchAll', 'exec', 'split', 're
 /** Array and Set methods that hand no element out. */
 const KEEPS_INSIDE = new Set(['push', 'unshift', 'includes', 'indexOf', 'join', 'has', 'add']);
 const ONE_ELEMENT = new Set(['find', 'findLast', 'at', 'pop', 'shift']);
-const EACH = new Set([
-  'map',
-  'flatMap',
-  'filter',
-  'forEach',
-  'some',
-  'every',
-  'find',
-  'findLast',
-  'findIndex',
-  'sort',
-  'toSorted',
-]);
-
 export const isFn = (n: ts.Node): n is ts.FunctionLikeDeclaration =>
   ts.isFunctionDeclaration(n) ||
   ts.isFunctionExpression(n) ||
@@ -677,7 +661,7 @@ export class Tracer {
         op === ts.SyntaxKind.EqualsToken
       )
         return this.walk(n.right, path, ctx, job);
-      return isComparison(op) ? none() : open();
+      return open();
     }
     if (ts.isStringLiteralLike(n))
       return path.length === 0
@@ -696,14 +680,8 @@ export class Tracer {
     )
       return job.end({ kind: 'absent' });
     if (ts.isRegularExpressionLiteral(n) || ts.isTypeOfExpression(n)) return none();
-    if (ts.isTemplateExpression(n)) {
-      if (namesAMember(path)) return job.end({ kind: 'absent' });
-      if (path.length > 0) return open();
-      const [only] = n.templateSpans;
-      return n.head.text === '' && n.templateSpans.length === 1 && only && only.literal.text === ''
-        ? this.walk(only.expression, path, ctx, job)
-        : open();
-    }
+    if (ts.isTemplateExpression(n))
+      return namesAMember(path) ? job.end({ kind: 'absent' }) : open();
     if (ts.isArrowFunction(n) || ts.isFunctionExpression(n)) return this.walkFn(n, path, ctx, job);
     if (ts.isObjectLiteralExpression(n)) {
       if (head === undefined || typeof head !== 'string' || head === ELEMENT) return open();
@@ -742,19 +720,6 @@ export class Tracer {
     if (ts.isNewExpression(n)) {
       const cls = n.expression;
       const decl = ts.isIdentifier(cls) ? this.target(cls) : null;
-      if (ts.isIdentifier(cls) && (cls.text === 'Set' || cls.text === 'Map') && n.arguments?.[0])
-        return this.walk(n.arguments[0], path, ctx, job);
-      const [executor] = n.arguments ?? [];
-      if (ts.isIdentifier(cls) && cls.text === 'Promise' && executor && isFn(executor)) {
-        const resolve = executor.parameters[0];
-        for (const site of resolve ? this.usesOf(resolve, []) : []) {
-          if (site.kind === 'each') this.walk(site.of, [...site.step, ...path], null, job);
-          else if (site.kind === 'call' && site.call.arguments[0])
-            this.walk(site.call.arguments[0], path, ctx, job);
-          else if (site.kind === 'escape') open(`resolve (${site.why})`);
-        }
-        return;
-      }
       if (decl && ts.isClassDeclaration(decl) && typeof head === 'string') {
         const member = decl.members.find((m) => propName(m.name) === head);
         if (member && ts.isMethodDeclaration(member)) return this.walkFn(member, rest, ctx, job);
@@ -791,16 +756,6 @@ export class Tracer {
           cb
         )
           return this.walk(cb, path, ctx, job);
-        if (self.text === 'Promise' && name === 'allSettled' && cb)
-          return this.walk(
-            cb,
-            path.filter((s) => s !== 'value'),
-            ctx,
-            job,
-          );
-        if (self.text === 'Array' && name === 'from' && cb && n.arguments.length === 1)
-          return this.walk(cb, path, ctx, job);
-        if (self.text === 'Object' && name === 'freeze' && cb) return this.walk(cb, path, ctx, job);
       }
       if (name && CUTS.has(name)) {
         return job.end(
@@ -817,50 +772,12 @@ export class Tracer {
         return this.walk(self, path, ctx, job);
       }
       if (name && ONE_ELEMENT.has(name)) return this.walk(self, [ELEMENT, ...path], ctx, job);
-      if (cb && (name === 'map' || name === 'flatMap') && path[0] !== undefined) {
-        const rest = name === 'map' ? path.slice(1) : path;
-        return this.walk(cb, [{ call: n, ctx, gives: 'element' }, ...rest], ctx, job);
-      }
-      if (cb && name === 'then')
-        return this.walk(cb, [{ call: n, ctx, gives: 'receiver' }, ...path], ctx, job);
       if (cb && name === 'catch') {
         this.walk(self, path, ctx, job);
         return this.walk(cb, [{ call: n, ctx, gives: 'receiver' }, ...path], ctx, job);
       }
-      if (name === 'get' && n.arguments.length === 1) {
-        const map = this.mapValues(self);
-        if (map) {
-          for (const value of map) this.walk(value, path, ctx, job);
-          return;
-        }
-      }
     }
     return this.walk(callee, [{ call: n, ctx }, ...path], ctx, job);
-  }
-
-  /** The values `.set` on a `new Map()` of this function. Null when it is not such a map. */
-  private mapValues(self: ts.Expression): ts.Expression[] | null {
-    const id = bare(self);
-    if (!ts.isIdentifier(id)) return null;
-    const decl = this.declOf(id);
-    if (
-      !decl ||
-      !ts.isVariableDeclaration(decl) ||
-      !decl.initializer ||
-      !ts.isIdentifier(decl.name)
-    )
-      return null;
-    const made = bare(decl.initializer);
-    if (!ts.isNewExpression(made) || made.arguments?.length) return null;
-    const values: ts.Expression[] = [];
-    for (const use of this.localUses(decl, decl.name)) {
-      const access = use.parent;
-      if (!ts.isPropertyAccessExpression(access) || !ts.isCallExpression(access.parent))
-        return null;
-      if (access.name.text === 'set' && access.parent.arguments[1])
-        values.push(access.parent.arguments[1]);
-    }
-    return values;
   }
 
   private tail(path: Path): string {
@@ -1098,10 +1015,7 @@ export class Tracer {
     for (const site of this.callers(fn)) {
       if (site.kind === 'call')
         this.walkArg({ call: site.call, ctx: null }, index, param, path, job);
-      else if (site.kind === 'each') {
-        if (index === 0) this.walk(site.of, [...site.step, ...path], null, job);
-        else open(`parameter ${index} of a callback`);
-      } else open(`parameter ${param.name.getText()} (${site.why})`);
+      else open(`parameter ${param.name.getText()} (${site.why})`);
     }
     if (this.callers(fn).length === 0) open('no caller');
   }
@@ -1118,7 +1032,7 @@ export class Tracer {
     if (from.gives) {
       const self = (bare(call.expression) as ts.PropertyAccessExpression).expression;
       if (index > 0) return open(`parameter ${index} of a callback`);
-      return this.walk(self, from.gives === 'element' ? [ELEMENT, ...path] : path, ctx, job);
+      return this.walk(self, path, ctx, job);
     }
     if (param.dotDotDotToken) return open('rest parameter');
     if (call.arguments.slice(0, index + 1).some(ts.isSpreadElement))
@@ -1288,8 +1202,12 @@ export class Tracer {
     out: UseSite[],
     seen: Set<string>,
   ): Done {
-    for (const use of this.localUses(decl, name)) this.flowUse(use, path, out);
     const file = decl.getSourceFile();
+    for (const use of this.localUses(decl, name)) {
+      this.flowUse(use, path, out);
+      if (ts.isExportAssignment(use.parent))
+        this.exportUses(file.fileName, 'default', path, out, seen);
+    }
     if (path.length === 0 || ts.isNamespaceImport(decl))
       for (const st of file.statements)
         if (
@@ -1329,7 +1247,7 @@ export class Tracer {
       fill(found);
       const seen = new Set<string>();
       for (const s of found) {
-        const k = `${s.kind}${this.id(s.kind === 'call' ? s.call : s.kind === 'each' ? s.of : s.at)}`;
+        const k = `${s.kind}${this.id(s.kind === 'call' ? s.call : s.at)}`;
         if (!seen.has(k)) out.push(s);
         seen.add(k);
       }
@@ -1376,7 +1294,7 @@ export class Tracer {
         return void out.push(...this.flow(p, path));
       if (op === ts.SyntaxKind.AmpersandAmpersandToken || op === ts.SyntaxKind.CommaToken)
         return p.right === node ? void out.push(...this.flow(p, path)) : undefined;
-      if (isAssign(p) && p.right === node) return this.flowAssign(p.left, path, out);
+      if (isAssign(p) && p.right === node) return void lost('assigned away');
       return;
     }
     if (ts.isCallExpression(p)) {
@@ -1397,31 +1315,12 @@ export class Tracer {
         return;
       }
       if (name === head) return void out.push(...this.flow(p, rest));
-      if (head === ELEMENT && ts.isCallExpression(p.parent) && p.parent.expression === p) {
-        const call = p.parent;
-        if (ONE_ELEMENT.has(name)) return void out.push(...this.flow(call, rest));
-        if (SAME_VALUE.has(name)) out.push(...this.flow(call, path));
-        const [cb] = call.arguments;
-        if (EACH.has(name)) {
-          for (const fn of cb ? this.functionsOf(cb) : []) {
-            const param = (fn as ts.FunctionLikeDeclaration).parameters[0];
-            if (param) this.flowBinding(param.name, rest, out);
-          }
-        } else if (!SAME_VALUE.has(name) && !KEEPS_INSIDE.has(name)) lost(`.${name}()`);
-        return;
+      if (ts.isCallExpression(p.parent) && p.parent.expression === p) {
+        if (head === 'then') return;
+        if (name === 'then' || name === 'catch') return void lost(name);
+        if (typeof head === 'string' && isElement(head) && !KEEPS_INSIDE.has(name))
+          lost(`.${name}()`);
       }
-      if (head === 'then') return;
-      if (name === 'then' && ts.isCallExpression(p.parent)) {
-        const [cb] = p.parent.arguments;
-        if (cb)
-          for (const fn of this.functionsOf(cb)) {
-            const param = (fn as ts.FunctionLikeDeclaration).parameters[0];
-            if (param) this.flowBinding(param.name, path, out);
-          }
-        return;
-      }
-      if (name === 'catch' && ts.isCallExpression(p.parent))
-        return void out.push(...this.flow(p.parent, path));
       return;
     }
     if (ts.isElementAccessExpression(p)) return;
@@ -1440,20 +1339,7 @@ export class Tracer {
         return;
       return void out.push(...this.flow(literal, path));
     }
-    if (ts.isSpreadElement(p)) return void out.push(...this.flow(p.parent, path));
-    if (ts.isArrayLiteralExpression(p)) {
-      const inAll =
-        ts.isCallExpression(p.parent) && /^Promise\.\w+$/.test(p.parent.expression.getText());
-      return void out.push(
-        ...this.flow(p, [
-          inAll ? String(p.elements.indexOf(node as ts.Expression)) : ELEMENT,
-          ...path,
-        ]),
-      );
-    }
     if (ts.isVariableDeclaration(p) && p.initializer === node)
-      return this.flowBinding(p.name, path, out, p);
-    if (ts.isBindingElement(p) && p.initializer === node)
       return this.flowBinding(p.name, path, out, p);
     if (ts.isParameter(p) && p.initializer === node) return this.flowBinding(p.name, path, out, p);
     if (ts.isReturnStatement(p) || (ts.isArrowFunction(p) && p.body === node)) {
@@ -1461,15 +1347,8 @@ export class Tracer {
       if (!fn) return void lost('module return');
       for (const site of this.callers(fn)) {
         if (site.kind === 'call') out.push(...this.flow(site.call, path));
-        else if (site.kind === 'escape') out.push({ ...site, why: `returned from ${site.why}` });
-        else if (site.kind === 'each') lost('returned from a callback');
+        else out.push({ ...site, why: `returned from ${site.why}` });
       }
-      return;
-    }
-    if (ts.isForOfStatement(p) && p.expression === node) {
-      const init = p.initializer;
-      if (head === ELEMENT && ts.isVariableDeclarationList(init) && init.declarations[0])
-        return this.flowBinding(init.declarations[0].name, rest, out, init.declarations[0]);
       return;
     }
     if (
@@ -1481,32 +1360,12 @@ export class Tracer {
       ts.isTemplateSpan(p) ||
       ts.isVoidExpression(p) ||
       ts.isSwitchStatement(p) ||
-      ts.isThrowStatement(p) ||
       ts.isForStatement(p) ||
       ts.isTypeNode(p) ||
       ts.isCaseClause(p)
     )
       return;
     lost(ts.SyntaxKind[p.kind] ?? 'unknown');
-  }
-
-  private flowAssign(left: ts.Expression, path: Path, out: UseSite[]): Done {
-    const to = bare(left);
-    if (ts.isIdentifier(to)) {
-      const decl = this.declOf(to);
-      if (decl && (ts.isVariableDeclaration(decl) || ts.isParameter(decl)))
-        return this.flowBinding(decl.name, path, out, decl);
-    }
-    if (isAccess(to)) {
-      const name = memberName(to);
-      const base = bare(to.expression);
-      if (name !== null && ts.isIdentifier(base)) {
-        const decl = this.declOf(base);
-        if (decl && ts.isVariableDeclaration(decl))
-          return this.flowBinding(decl.name, [name, ...path], out, decl);
-      }
-    }
-    out.push({ kind: 'escape', at: left, why: 'assigned away' });
   }
 
   private flowBinding(
@@ -1520,47 +1379,19 @@ export class Tracer {
       return;
     }
     const [head, ...rest] = path;
-    name.elements.forEach((el, i) => {
-      if (!ts.isBindingElement(el)) return;
-      if (ts.isArrayBindingPattern(name)) {
-        if (head === ELEMENT || head === String(i)) this.flowBinding(el.name, rest, out, el);
-      } else if (el.dotDotDotToken) this.flowBinding(el.name, path, out, el);
+    for (const el of name.elements) {
+      if (!ts.isBindingElement(el)) continue;
+      if (ts.isArrayBindingPattern(name))
+        out.push({ kind: 'escape', at: el, why: 'an array taken apart' });
+      else if (el.dotDotDotToken) this.flowBinding(el.name, path, out, el);
       else if (propName(el.propertyName ?? el.name) === head)
         this.flowBinding(el.name, rest, out, el);
-    });
+    }
   }
 
   private flowArg(call: ts.CallExpression, arg: ts.Expression, path: Path, out: UseSite[]): Done {
     const lost = (why: string) => out.push({ kind: 'escape', at: arg, why });
     const callee = bare(call.expression);
-    if (isAccess(callee)) {
-      const name = memberName(callee);
-      const self = callee.expression;
-      if (path.length === 0 && name && EACH.has(name) && call.arguments[0] === arg) {
-        out.push({ kind: 'each', of: self, step: [ELEMENT] });
-        return;
-      }
-      if (path.length === 0 && name === 'then') {
-        if (call.arguments[0] === arg) out.push({ kind: 'each', of: self, step: [] });
-        else lost('then(,cb)');
-        return;
-      }
-      if (path.length === 0 && name === 'catch') return void lost('catch');
-      if (ts.isIdentifier(self) && this.declOf(self) === null) {
-        if (self.text === 'Promise' && (name === 'race' || name === 'resolve' || name === 'all'))
-          return void out.push(...this.flow(call, path));
-        if (self.text === 'Object' && (name === 'freeze' || name === 'assign')) {
-          const [to] = call.arguments;
-          if (name === 'assign' && to && to !== arg) this.flowAssign(to, path, out);
-          return void out.push(...this.flow(call, path));
-        }
-      }
-      if ((name === 'push' || name === 'unshift') && ts.isIdentifier(bare(self))) {
-        const decl = this.declOf(bare(self) as ts.Identifier);
-        if (decl && ts.isVariableDeclaration(decl))
-          return this.flowBinding(decl.name, [ELEMENT, ...path], out, decl);
-      }
-    }
     const fns = this.functionsOf(callee);
     if (fns.length === 0 || this.alsoUnknown(callee))
       lost(`given to ${squash(callee.getText()).slice(0, 50)}`);
@@ -1603,14 +1434,6 @@ function isText(type: ts.TypeNode | undefined, path: Path): boolean {
   if (ts.isTypeReferenceNode(type) && type.typeName.getText() === 'Promise')
     return isText(type.typeArguments?.[0], path);
   return type.kind === ts.SyntaxKind.StringKeyword;
-}
-
-function isComparison(op: ts.SyntaxKind): boolean {
-  return (
-    (op >= ts.SyntaxKind.LessThanToken && op <= ts.SyntaxKind.ExclamationEqualsEqualsToken) ||
-    op === ts.SyntaxKind.InKeyword ||
-    op === ts.SyntaxKind.InstanceOfKeyword
-  );
 }
 
 function isAssign(n: ts.BinaryExpression): boolean {

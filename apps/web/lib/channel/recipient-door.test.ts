@@ -523,9 +523,9 @@ function scan(tree: SourceTree): Scan {
       if (site.kind === 'call')
         judge(`${placeOf(site.call)} ${name}`, site.call.arguments[index], path, true);
       else
-        pairs.set(`${name} escapes ${placeOf(site.kind === 'each' ? site.of : site.at)}`, {
-          wire: `${placeOf(site.kind === 'each' ? site.of : site.at)} ${name}`,
-          source: `carried away (${site.kind === 'each' ? 'a callback' : site.why})`,
+        pairs.set(`${name} escapes ${placeOf(site.at)}`, {
+          wire: `${placeOf(site.at)} ${name}`,
+          source: `carried away (${site.why})`,
         });
     }
   }
@@ -563,7 +563,7 @@ function scan(tree: SourceTree): Scan {
           continue;
         }
         const wire = `${placeOf(member)} ${name}`;
-        const source = `carried away (${site.kind === 'each' ? 'a callback' : site.why})`;
+        const source = `carried away (${site.why})`;
         pairs.set(`${wire} <- ${source}`, { wire, source });
       }
     }
@@ -974,6 +974,19 @@ ${INVITE_REPLY}
     },
     finds: opensChat('reexport'),
   },
+  'the send behind a default re-export': {
+    edits: {
+      [planted('default-barrel')]:
+        "import { sendResolvingNewChat } from '../outbound-transport';\nexport default sendResolvingNewChat;",
+      ...spelling(
+        'default',
+        "import textThem from './default-barrel';",
+        "await textThem(deps.phone, { to: phone, body: 'hello' });",
+        [],
+      ).edits,
+    },
+    finds: [`unproven number: ${at('default')} sendResolvingNewChat <- ${at('default')}: ${CUT}`],
+  },
   'createLinqChat through a require': spelling(
     'required',
     "const door = require('~/lib/channel/outbound-transport');",
@@ -1354,6 +1367,7 @@ export async function p(t: T, x: string) { await t.send({ to: last(await ok(), c
 const use = (d: ReturnType<typeof make>, x: string) => d.text(cut(x));
 export const p = (t: T, x: string) => use(make(t), x);`,
   'a piece of a proved number': `export async function p(t: T) { await t.send({ to: (await ok()).replace('4', '5'), body: '' }); }`,
+  'a send that is thrown': `export async function p(t: T, x: string) { try { throw t.send; } catch (send) { await send({ to: cut(x), body: '' }); } }`,
   'a transport in a list': `export async function p(t: T, x: string) { for (const each of [t]) await each.send({ to: cut(x), body: '' }); }`,
 };
 
@@ -1437,9 +1451,12 @@ beforeAll(() => {
   );
 }, 300_000);
 
+const HOW_TO_READ =
+  'Say where each number below comes from. Through resolveSendablePhone, a new sender needs its row in DOORS or CHAT_SEND_PLACES and no more. A new export of outbound-transport that sends nothing goes in NOT_CHAT_SENDS. KNOWN_HOLES takes no new row.';
+
 describe('main', () => {
   it('has no finding', () => {
-    expect(findings(main)).toEqual([]);
+    expect(findings(main), HOW_TO_READ).toEqual([]);
   });
 
   it('has seven known holes, and the number can only go down', () => {
