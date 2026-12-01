@@ -80,10 +80,15 @@ header nav.v4-nav > a:first-child {
 }
 
 @media (max-width: 640px) {
-  /* One 16px gutter: nav, sections, sale card, footer. */
+  /* One 16px gutter: nav, sections, sale card, footer.
+     redesign.css sets these to 24px with body:has(.rd), which is more
+     specific than body > header.sticky. Match that specificity so the
+     later phone-fit rule wins. */
+  body:has(.rd) > header.sticky,
   body > header.sticky {
     padding-inline: 16px;
   }
+  body:has(.rd) > footer .shell,
   body > footer .shell {
     padding-inline: 16px;
   }
