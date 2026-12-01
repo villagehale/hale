@@ -1,4 +1,4 @@
-import type { BillingCurrency, PlanTier } from '@hale/types';
+import { type BillingCurrency, type PlanTier, regularAnnualLabel } from '@hale/types';
 import { Bell, Star } from 'lucide-react';
 import {
   maxListPriceLabel,
@@ -83,9 +83,10 @@ export function PromoOfferPlan({
         </span>
         <span className={styles['fp-badge']}>{label}</span>
       </div>
-      <h2 className={styles['fp-title']}>{amount}, locked in.</h2>
+      <h2 className={styles['fp-title']}>{amount} for the first year.</h2>
       <p className={styles['fp-body']}>
-        Yearly, at this price, for as long as you keep it. Full refund anytime.
+        Then it renews at the regular price, {regularAnnualLabel('en', tier, currency)}. Full refund
+        anytime.
       </p>
       <div className={styles['fp-rule']} />
       <PlanCheckoutButton tier={tier} />

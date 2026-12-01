@@ -1,4 +1,4 @@
-import { type FamilyStage, PROMO_PRICE_DISPLAY } from '@hale/types';
+import { type FamilyStage, PROMO_PRICE_DISPLAY, regularAnnualLabel } from '@hale/types';
 import { publishedAnswers } from '~/lib/answers/index';
 import { SITE_URL } from '~/lib/app-url';
 import { REFUND_LINE } from '~/lib/billing/plain-price';
@@ -34,7 +34,7 @@ function buildLlmsTxt(): string {
     '- Who it is for: parents and caregivers in Canada and the US with kids from newborn to 18, plus co-parents and other parents they plan with.',
     `- Sign-ups: ${PLUS_SIGNUP_LINE} You say yes, and you pay.`,
     '- How it works: you text first. Hale asks where you are and how old the kids are, then shows what fits this week. Tell Hale to stop texting, in any words, and it stops right away.',
-    `- Price: In Canada, Plus is ${PROMO_PRICE_DISPLAY.plus.CAD.perYear} and Max is ${PROMO_PRICE_DISPLAY.family.CAD.perYear}. In the US, Plus is ${PROMO_PRICE_DISPLAY.plus.USD.perYear} and Max is ${PROMO_PRICE_DISPLAY.family.USD.perYear}. Through Dec 31. ${REFUND_LINE}`,
+    `- Price: In Canada, Plus is ${PROMO_PRICE_DISPLAY.plus.CAD.perYear} and Max is ${PROMO_PRICE_DISPLAY.family.CAD.perYear}. In the US, Plus is ${PROMO_PRICE_DISPLAY.plus.USD.perYear} and Max is ${PROMO_PRICE_DISPLAY.family.USD.perYear}. Through Dec 31. These are first-year prices: after the first year, each plan renews at its regular price, ${regularAnnualLabel('en', 'plus', 'CAD')} and ${regularAnnualLabel('en', 'family', 'CAD')} in Canada, ${regularAnnualLabel('en', 'plus', 'USD')} and ${regularAnnualLabel('en', 'family', 'USD')} in the US. ${REFUND_LINE}`,
     '- Company: Village Hale Technologies Inc., Toronto. Barton Dong (CEO) and Eugene Song (CTO). Contact aloha@villagehale.com.',
     `- Pages: [About](${SITE_URL}/about), [FAQ](${SITE_URL}/faq), [Pricing](${SITE_URL}/pricing)`,
     '',
@@ -57,7 +57,9 @@ function buildLlmsTxt(): string {
 
   lines.push('## More');
   lines.push('');
-  lines.push(`- [All answers](${SITE_URL}/answers): The full index of Hale's cited parenting-health answers.`);
+  lines.push(
+    `- [All answers](${SITE_URL}/answers): The full index of Hale's cited parenting-health answers.`,
+  );
   lines.push('');
 
   return lines.join('\n');

@@ -40,7 +40,10 @@ describe('Plan page offer surface', () => {
     expect(html).toContain('$99/yr');
     expect(html.replaceAll('$0/mo', '')).not.toContain('/mo');
     expect(html).not.toContain('Continue ·');
-    expect(html).not.toContain('$159/yr');
+    // The regular price shows only as what the first-year sale price renews at.
+    expect(html).toContain('Then it renews at the regular price, $159/yr.');
+    expect(html).not.toContain('Continue · $159/yr');
+    expect(html).not.toMatch(/locked in|as long as you keep/);
     expect(html).not.toContain('disabled');
     expect(html).not.toMatch(/\bCAD\b/);
   });

@@ -6,9 +6,11 @@
  * not in env (`STRIPE_PRICE_PLUS_ANNUAL` is an id); they match the existing
  * public Plus copy. USD list cents match `pnpm stripe:create-prices`.
  *
- * The cutoff only stops NEW founding checkouts. A subscription that already
- * sits on a founding price keeps renewing on that price after the window.
- * The promo is only that yearly price, locked for life — no referral program
+ * The cutoff only stops NEW founding checkouts. The sale price is a
+ * first-year price (Barton, 2026-12-01 2:53 PM ET): a subscription bought on a
+ * promo or Black Friday price pays it for its first year, then renews at that
+ * tier's regular annual price. hale-web moves it with a Stripe subscription
+ * schedule (apps/web/lib/billing/first-year-schedule.ts). No referral program
  * and no gift-a-year.
  */
 
@@ -60,6 +62,47 @@ export const MAX_LIST_PRICE_DISPLAY: Record<
   CAD: { annualLabel: '$329/yr', annualCents: 32900 },
   USD: { annualLabel: '$259/yr', annualCents: 25900 },
 };
+
+/** Regular annual amount for a paid tier (`family` is Max). Whole dollars. */
+export function regularAnnualAmount(tier: 'plus' | 'family', currency: BillingCurrency): number {
+  const cents =
+    tier === 'family'
+      ? MAX_LIST_PRICE_DISPLAY[currency].annualCents
+      : PLUS_LIST_PRICE_DISPLAY[currency].annualCents;
+  return cents / 100;
+}
+
+export type FirstYearLocale = 'en' | 'fr' | 'zh';
+
+/**
+ * The renewal amount the way each locale already writes a yearly price:
+ * `$159/yr`, `159 $/an`, `每年 $159`. Plain "$", never a currency code.
+ */
+export function regularAnnualLabel(
+  locale: FirstYearLocale,
+  tier: 'plus' | 'family',
+  currency: BillingCurrency,
+): string {
+  const amount = regularAnnualAmount(tier, currency);
+  if (locale === 'fr') return `${amount} $/an`;
+  if (locale === 'zh') return `每年 $${amount}`;
+  return `$${amount}/yr`;
+}
+
+/**
+ * One line beside a sale price and on Stripe Checkout: the sale price covers
+ * the first year, then the plan renews at its regular price.
+ */
+export function firstYearRenewalLine(
+  locale: FirstYearLocale,
+  tier: 'plus' | 'family',
+  currency: BillingCurrency,
+): string {
+  const amount = regularAnnualAmount(tier, currency);
+  if (locale === 'fr') return `Prix de la première année. Se renouvelle à ${amount} $/an.`;
+  if (locale === 'zh') return `首年价格。之后每年按 $${amount} 续订。`;
+  return `First-year price. Renews at $${amount}/yr.`;
+}
 
 /**
  * US → USD; every other country code, and a missing header, → CAD.

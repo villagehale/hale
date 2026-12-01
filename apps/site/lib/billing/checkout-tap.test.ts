@@ -178,6 +178,20 @@ const LINE = {
   zh: '不合适可随时全额退款。Hale 会在这里给你发消息。',
 };
 
+/** A sale price is a first-year price; the line names the regular CAD renewal. */
+const FIRST_YEAR = {
+  plus: {
+    en: 'First-year price. Renews at $159/yr. ',
+    fr: 'Prix de la première année. Se renouvelle à 159 $/an. ',
+    zh: '首年价格。之后每年按 $159 续订。',
+  },
+  max: {
+    en: 'First-year price. Renews at $329/yr. ',
+    fr: 'Prix de la première année. Se renouvelle à 329 $/an. ',
+    zh: '首年价格。之后每年按 $329 续订。',
+  },
+} as const;
+
 describe.each(['plus', 'max'])('the line above the pay button, %s', (tier) => {
   it.each<[string | null, keyof typeof LINE]>([
     [`${ORIGIN}/pricing`, 'en'],
@@ -198,7 +212,12 @@ describe.each(['plus', 'max'])('the line above the pay button, %s', (tier) => {
     const lines = providers.sessions.map((form) =>
       [...form].filter(([key]) => key.startsWith('custom_text')),
     );
-    const line = [['custom_text[submit][message]', LINE[locale]]];
+    const line = [
+      [
+        'custom_text[submit][message]',
+        `${FIRST_YEAR[tier as 'plus' | 'max'][locale]}${LINE[locale]}`,
+      ],
+    ];
     expect(lines).toEqual([line, line]);
   });
 

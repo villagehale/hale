@@ -433,7 +433,7 @@ it('keeps the zh join-by date together in the hero lede, and leaves English and 
   const zh = renderToString(pricing({ locale: 'zh', currency: 'CAD', drew: 'mental_load' }));
   expect(zh).toContain(`<span class="sp-lede-keep">${phrase}</span>`);
   expect(zh.replace(`<span class="sp-lede-keep">${phrase}</span>`, phrase)).toContain(
-    `Plus 每年 $59，Max 每年 $99。${phrase}。不合适可随时全额退款。`,
+    `首年 Plus 每年 $59，Max 每年 $99，之后按常规价格续订：Plus 每年 $159，Max 每年 $329。${phrase}。不合适可随时全额退款。`,
   );
   expect(renderToString(pricing({ locale: 'en', currency: 'CAD', drew: 'control' }))).not.toContain(
     'sp-lede-keep',
@@ -442,4 +442,3 @@ it('keeps the zh join-by date together in the hero lede, and leaves English and 
     'sp-lede-keep',
   );
 });
-

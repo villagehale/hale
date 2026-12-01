@@ -5,6 +5,7 @@ import {
   type BillingCurrency,
   PROMO_PRICE_DISPLAY,
   type PromoPhase,
+  regularAnnualLabel,
 } from '@hale/types';
 import { ArrowLeft, ArrowRight, Check, LockKeyhole } from 'lucide-react';
 import { useState } from 'react';
@@ -44,8 +45,8 @@ const ERROR_TEXT: Record<string, string> = {
 };
 
 /**
- * A confirmation before Stripe: price, annual recurrence and the lifetime lock
- * are all visible before a parent taps through. The server route still owns the
+ * A confirmation before Stripe: price, annual recurrence, and that the sale
+ * price covers the first year before the regular renewal price, are all visible before a parent taps through. The server route still owns the
  * currency, promo window and price id; nothing charged comes from this client.
  */
 export function FoundingCheckout({
@@ -67,6 +68,7 @@ export function FoundingCheckout({
   const perYear = `$${amount}/yr`;
   const display = { symbol: base.symbol, amount, perYear };
   const planName = tier === 'family' ? 'Max' : 'Plus';
+  const regular = regularAnnualLabel('en', tier, currency);
   // Holiday Sale in both phases. Cyber Monday is only the one-day site price.
   const saleName = 'Holiday Sale';
   void phase;
@@ -140,7 +142,7 @@ export function FoundingCheckout({
             </span>
           </p>
           <p className={styles.lede}>
-            Your {planName} price, locked in for as long as you’re a member.
+            Your {planName} price for the first year. It renews at the regular price, {regular}.
           </p>
           <p className={styles.after}>
             {todayOnly ? 'Today only. Refund anytime.' : 'Join by Dec 31. Refund anytime.'}
@@ -156,11 +158,13 @@ export function FoundingCheckout({
           <ul>
             <li>
               <Check aria-hidden="true" />
-              <span>Billed {display.perYear}, starting today.</span>
+              <span>Billed {display.perYear} for the first year.</span>
             </li>
             <li>
               <Check aria-hidden="true" />
-              <span>Renews once a year at the same price while you stay subscribed.</span>
+              <span>
+                Renews once a year at the regular price, {regular}, while you stay subscribed.
+              </span>
             </li>
             <li>
               <Check aria-hidden="true" />
@@ -170,10 +174,7 @@ export function FoundingCheckout({
               </span>
             </li>
           </ul>
-          <p className={styles.note}>
-            If you cancel, this price ends with your membership. Your payment details go directly to
-            Stripe.
-          </p>
+          <p className={styles.note}>Your payment details go directly to Stripe.</p>
           {!ready ? (
             <output className={styles.error}>
               Checkout isn’t open yet. You haven’t been charged. Please try again later.

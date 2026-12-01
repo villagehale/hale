@@ -10,6 +10,7 @@ import {
   analyticsDistinctId,
   analyticsSessionId,
   checkoutRef,
+  firstYearRenewalLine,
   isBlackFridayWindowOpen,
   isFoundingPromoWindowOpen,
   parseAttribution,
@@ -220,6 +221,32 @@ export const DIRECT_CHECKOUT_SUBMIT_MESSAGE: Record<Locale, string> = {
   zh: '不合适可随时全额退款。Hale 会在这里给你发消息。',
 };
 
+/** Sale skus. Their price covers the first year, then the plan renews at the regular price. */
+export function isFirstYearSku(sku: DirectSku): boolean {
+  return (
+    sku === 'promo_plus_annual' ||
+    sku === 'promo_max_annual' ||
+    sku === 'bf_plus_annual' ||
+    sku === 'bf_max_annual'
+  );
+}
+
+/**
+ * The submit line for one checkout. A sale price leads with the first-year line
+ * and the regular price it renews at (Barton, 2026-12-01 2:53 PM ET).
+ */
+export function directCheckoutSubmitMessage(input: {
+  locale: Locale;
+  tier: DirectTier;
+  sku: DirectSku;
+  currency: BillingCurrency;
+}): string {
+  const base = DIRECT_CHECKOUT_SUBMIT_MESSAGE[input.locale];
+  if (!isFirstYearSku(input.sku)) return base;
+  const firstYear = firstYearRenewalLine(input.locale, input.tier, input.currency);
+  return input.locale === 'zh' ? `${firstYear}${base}` : `${firstYear} ${base}`;
+}
+
 export function directCheckoutForm(input: {
   priceId: string;
   tier: DirectTier;
@@ -256,7 +283,7 @@ export function directCheckoutForm(input: {
     success_url: input.successUrl,
     cancel_url: input.cancelUrl,
     'phone_number_collection[enabled]': 'true',
-    'custom_text[submit][message]': DIRECT_CHECKOUT_SUBMIT_MESSAGE[input.locale],
+    'custom_text[submit][message]': directCheckoutSubmitMessage(input),
     'payment_method_types[0]': 'card',
     'payment_method_types[1]': 'link',
     'metadata[tier]': input.tier,

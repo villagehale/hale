@@ -169,8 +169,9 @@ export function priceTierMapFromEnv(
     }
   }
   // Promo Plus yearly and Plus USD list ids grant plus. Max promo yearly
-  // grants family. invoice.paid after the cutoff still maps those prices —
-  // we never migrate a locked promo subscription to list.
+  // grants family. invoice.paid after the cutoff still maps those prices.
+  // A sale subscription moves to the regular price after its first year
+  // (first-year-schedule.ts); both ids map to the same tier.
   for (const priceId of plusPriceIdsFromEnv(env)) {
     if (!(priceId in map)) map[priceId] = 'plus';
   }
@@ -178,8 +179,8 @@ export function priceTierMapFromEnv(
     if (!(priceId in map)) map[priceId] = 'family';
   }
   // BF yearly ids grant the same tiers, including when the webhook arrives
-  // after the price gate closes. A subscription on one of them renews at that
-  // price; we never rewrite it onto the season price.
+  // after the price gate closes. Like the season price, a BF price covers the
+  // first year, then the subscription renews at the regular price.
   for (const priceId of bfMaxPriceIdsFromEnv(env)) {
     if (!(priceId in map)) map[priceId] = 'family';
   }

@@ -24,8 +24,8 @@ export type PaidTier = 'plus' | 'family';
  * During the window every new checkout is that tier's promo yearly price for
  * the visitor's currency — never a list or monthly id, even if the client asked.
  * Missing promo id is unavailable (never a silent list charge). After the
- * window, new checkouts never pick promo; a subscription that already sits
- * on a promo price is left alone.
+ * window, new checkouts never pick promo. The promo price covers the first
+ * year only; `firstYearRenewal` names the regular price it renews at.
  */
 
 export const STRIPE_PRICE_PROMO_PLUS_ANNUAL_CAD_ENV = 'STRIPE_PRICE_PROMO_PLUS_ANNUAL_CAD';
@@ -332,18 +332,74 @@ export function isFoundingPriceId(
   return isPromoPriceId(priceId, env);
 }
 
+/** What a subscription renews onto after its first year. */
+export type FirstYearRenewal =
+  /** Not a sale price: the subscription keeps renewing on the price it has. */
+  | { kind: 'unchanged' }
+  /** A sale price: year one stays on it, then the subscription renews at this price. */
+  | { kind: 'renew_at'; priceId: string; tier: PaidTier; currency: BillingCurrency }
+  /** A sale price whose regular price id is not in env. Nothing is scheduled. */
+  | { kind: 'missing_regular_price'; envVar: string; tier: PaidTier; currency: BillingCurrency };
+
+const SALE_PRICE_ENVS: ReadonlyArray<{
+  env: string;
+  tier: PaidTier;
+  currency: BillingCurrency;
+}> = [
+  { env: STRIPE_PRICE_PROMO_PLUS_ANNUAL_CAD_ENV, tier: 'plus', currency: 'CAD' },
+  { env: STRIPE_PRICE_PROMO_PLUS_ANNUAL_USD_ENV, tier: 'plus', currency: 'USD' },
+  { env: STRIPE_PRICE_PROMO_MAX_ANNUAL_CAD_ENV, tier: 'family', currency: 'CAD' },
+  { env: STRIPE_PRICE_PROMO_MAX_ANNUAL_USD_ENV, tier: 'family', currency: 'USD' },
+  { env: STRIPE_PRICE_BF_PLUS_ANNUAL_CAD_ENV, tier: 'plus', currency: 'CAD' },
+  { env: STRIPE_PRICE_BF_PLUS_ANNUAL_USD_ENV, tier: 'plus', currency: 'USD' },
+  { env: STRIPE_PRICE_BF_MAX_ANNUAL_CAD_ENV, tier: 'family', currency: 'CAD' },
+  { env: STRIPE_PRICE_BF_MAX_ANNUAL_USD_ENV, tier: 'family', currency: 'USD' },
+];
+
+/** The env var holding a tier's regular annual price id in one currency. */
+export function regularAnnualPriceEnv(tier: PaidTier, currency: BillingCurrency): string {
+  if (tier === 'family') {
+    return currency === 'USD' ? STRIPE_PRICE_MAX_ANNUAL_USD_ENV : STRIPE_PRICE_MAX_ANNUAL_CAD_ENV;
+  }
+  return currency === 'USD' ? STRIPE_PRICE_PLUS_ANNUAL_USD_ENV : 'STRIPE_PRICE_PLUS_ANNUAL';
+}
+
 /**
- * A promo subscription created inside the window keeps this price on every
- * later invoice. There is no switch to the list annual price at renewal.
+ * Sale prices are first-year prices (Barton, 2026-12-01 2:53 PM ET). A subscription
+ * on a promo or Black Friday yearly id pays it for one year, then renews at the
+ * same tier's regular annual price in the same currency:
+ * Plus $159 / $119, Max $329 / $259. The id comes from env, never an amount.
+ * Any other price keeps renewing as it is.
+ */
+export function firstYearRenewal(
+  existingPriceId: string,
+  env: Record<string, string | undefined> = process.env,
+): FirstYearRenewal {
+  const sale = SALE_PRICE_ENVS.find((entry) => trimId(env[entry.env]) === existingPriceId);
+  if (!sale) return { kind: 'unchanged' };
+  const envVar = regularAnnualPriceEnv(sale.tier, sale.currency);
+  const priceId = trimId(env[envVar]);
+  if (!priceId) {
+    return { kind: 'missing_regular_price', envVar, tier: sale.tier, currency: sale.currency };
+  }
+  return { kind: 'renew_at', priceId, tier: sale.tier, currency: sale.currency };
+}
+
+/**
+ * The price a subscription renews onto after its first year. A sale price
+ * renews at the regular price; anything else renews on itself. Null when the
+ * subscription is on a sale price but the regular id is not configured.
  */
 export function renewalPriceIdForSubscription(
   existingPriceId: string,
   now: Date,
   env: Record<string, string | undefined> = process.env,
-): string {
+): string | null {
   void now;
-  void env;
-  return existingPriceId;
+  const renewal = firstYearRenewal(existingPriceId, env);
+  if (renewal.kind === 'unchanged') return existingPriceId;
+  if (renewal.kind === 'renew_at') return renewal.priceId;
+  return null;
 }
 
 function listSelection(

@@ -404,6 +404,11 @@ export const OPS_PAGE_VOCABULARY = {
     call: ['lookup', 'cancel'],
     status: ['400', '401', '403', '404', 'other_4xx', 'no_key', 'unknown'],
   },
+  /** A sale-price subscription without its first-year schedule: it renews on the sale
+   * price until `pnpm stripe:first-year-schedules -- --apply` runs. */
+  billing_first_year_unscheduled: {
+    reason: ['missing_regular_price', 'stripe_failed'],
+  },
   /** A refund Stripe has not finished, for a reason a person has to act on. */
   billing_refund_pending: {
     reason: ['insufficient_funds', 'requires_action', 'unknown'],

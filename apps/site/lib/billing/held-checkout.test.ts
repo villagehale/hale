@@ -6,7 +6,7 @@ import {
   stripeError,
 } from '../../../web/lib/testing/fake-stripe';
 import * as route from '../../app/api/checkout/route';
-import { DIRECT_CHECKOUT_SUBMIT_MESSAGE } from './direct-checkout';
+import { directCheckoutSubmitMessage } from './direct-checkout';
 import { heldCheckoutCookie } from './held-checkout';
 
 /**
@@ -191,7 +191,14 @@ describe.each(DOORS)('ONE_OPEN_CHECKOUT_ENABLED on, opened by a %s', (door) => {
       const [left, ...more] = payable();
       expect(more).toEqual([]);
       expect(res.headers.get('location')).toBe(left?.url);
-      expect(left?.custom_text.submit?.message).toBe(DIRECT_CHECKOUT_SUBMIT_MESSAGE[locale]);
+      expect(left?.custom_text.submit?.message).toBe(
+        directCheckoutSubmitMessage({
+          locale,
+          tier: 'plus',
+          sku: 'promo_plus_annual',
+          currency: 'CAD',
+        }),
+      );
     },
   );
 

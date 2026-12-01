@@ -35,8 +35,8 @@ import {
   blackFridayRenewalCopy,
   blackFridayYearlyNote,
 } from '~/lib/promo/black-friday';
-import { type HolidayPromo, FOUNDING_REFUND_LINE } from '~/lib/promo/holiday';
-import { holidayCloseSub, holidayMaxFor, holidayPricingLede, holidayTierTag, holidayYearlyNote, pricingHeadlines, splitZhPricingLedeJoin } from '~/lib/promo/promo-copy';
+import type { HolidayPromo } from '~/lib/promo/holiday';
+import { firstYearTierLine, holidayCloseSub, holidayMaxFor, holidayPricingLede, holidayTierTag, holidayYearlyNote, pricingHeadlines, splitZhPricingLedeJoin } from '~/lib/promo/promo-copy';
 
 function PricingLede({ locale, lede }: { locale: Locale; lede: string }) {
   const parts = locale === 'zh' ? splitZhPricingLedeJoin(lede) : null;
@@ -97,7 +97,7 @@ export function PricingHeroCopy({
     : null;
   const lede = renewal
     ?? (promo && plusShown && maxShown
-      ? holidayPricingLede(locale, plusShown, maxShown)
+      ? holidayPricingLede(locale, plusShown, maxShown, promo.plus.regularLabel, promo.max.regularLabel)
       : yearlyOnly
         ? t(paidPlansYearlyAnswer(currency))
         : list
@@ -199,7 +199,7 @@ export function RedesignPricing({
     <div className="hs-tier-head"><span className="hs-tier-name">Plus</span><span className="hs-tier-num">02</span></div>
     {plusCard ? (<>
     <TierSalePrice price={plusCard} locale={locale} />
-    {promo ? <p className="hs-tier-meta promo-tier-refund">{t(`Billed yearly. ${FOUNDING_REFUND_LINE}`)}</p> : null}
+    {promo ? <p className="hs-tier-meta promo-tier-refund">{firstYearTierLine(locale, plusCard.regularLabel)}</p> : null}
     </>) : yearlyOnly ? (
     <h3>{t(plusAnnualLabel(currency))}</h3>
     ) : (<>
@@ -215,7 +215,7 @@ export function RedesignPricing({
     <div className="hs-tier-head"><span className="hs-tier-name">Max</span><span className="hs-tier-num">03</span></div>
     {maxCard ? (<>
     <TierSalePrice price={maxCard} locale={locale} />
-    {promo ? <p className="hs-tier-meta promo-tier-refund">{t(`Billed yearly. ${FOUNDING_REFUND_LINE}`)}</p> : null}
+    {promo ? <p className="hs-tier-meta promo-tier-refund">{firstYearTierLine(locale, maxCard.regularLabel)}</p> : null}
     {blackFriday?.max ? null : promo ? <p className="promo-tier-tag" data-promo-phase={blackFriday != null ? 'black_friday' : promo.phase}>{holidayTierTag(locale, blackFriday != null)}</p> : null}
     </>) : (<>
     <h3>{t(maxAnnualLabel(currency))}</h3>

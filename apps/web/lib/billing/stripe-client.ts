@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import type { Attribution, BillingCurrency, BillingPeriod } from '@hale/types';
+import { firstYearRenewalLine } from '@hale/types';
 import type { PaidTier } from '~/lib/webhooks/stripe-billing';
 import type { AdsCheckoutContext } from './ads-context.js';
 import { adsContextToStripeMetadata } from './ads-context.js';
 import { attributionToStripeMetadata } from './attribution.js';
-import type { CheckoutSku } from './prices.js';
+import { type CheckoutSku, isPromoAnnualSku } from './prices.js';
 
 /**
  * Minimal Stripe Checkout client, behind an interface so the route is testable
@@ -156,6 +157,8 @@ export function checkoutForm(params: CheckoutSessionParams): URLSearchParams {
     form.set('metadata[currency]', params.currency);
     form.set('subscription_data[metadata][currency]', params.currency);
   }
+  const submit = checkoutSubmitMessage(params);
+  if (submit) form.set('custom_text[submit][message]', submit);
   const attribution = params.attribution ? attributionToStripeMetadata(params.attribution) : {};
   for (const [key, value] of Object.entries(attribution)) {
     form.set(`metadata[${key}]`, value);
@@ -171,6 +174,18 @@ export function checkoutForm(params: CheckoutSessionParams): URLSearchParams {
     form.set('customer_email', params.customerEmail);
   }
   return form;
+}
+
+/**
+ * The line above Stripe's pay button. A sale price is a first-year price, so the
+ * page says so and names the regular price it renews at. hale-web pages are
+ * English. Other prices carry no line.
+ */
+export function checkoutSubmitMessage(
+  params: Pick<CheckoutSessionParams, 'sku' | 'tier' | 'currency'>,
+): string | null {
+  if (!params.sku || !params.currency || !isPromoAnnualSku(params.sku)) return null;
+  return firstYearRenewalLine('en', params.tier, params.currency);
 }
 
 /**

@@ -123,7 +123,7 @@ for (const { phase, currency } of CASES) {
         const faq = text(renderToStaticMarkup(createElement(PromoFaqItems, { promo })));
         expect(faq).toContain(foundingAfterLine(promo));
         expect(foundingAfterLine(promo)).toBe(
-          `Families who join by Dec 31 pay ${want.max[1]} for Max or ${want.plus[1]} for Plus. Families who join after that pay the regular price.`,
+          `Families who join by Dec 31 pay ${want.max[1]} for Max or ${want.plus[1]} for Plus for their first year. After that, Max renews at ${want.max[0]} and Plus at ${want.plus[0]}. Families who join after Dec 31 pay the regular price.`,
         );
       });
 
@@ -141,8 +141,9 @@ for (const { phase, currency } of CASES) {
         expect(body).toContain(`Max for ${want.max[1]}.`);
         expect(body).not.toMatch(/locked in|lock in/i);
         expect(body).toContain(
-          'Billed once a year. Sale prices are for families who join by Dec 31, 2026.',
+          `Billed once a year. Sale prices are first-year prices for families who join by Dec 31, 2026. After that, Plus renews at ${want.plus[0]} and Max at ${want.max[0]}.`,
         );
+        expect(body).not.toMatch(/for life|forever|lifetime/i);
         expect(body).toContain(
           'With your ok, it signs them up, and then the plan stays with everyone in the chat for good.',
         );
@@ -271,7 +272,13 @@ describe('promo sale label by phase and locale', () => {
   it('returns holiday wording, without locked-in, from the Dec 1 banner and card', () => {
     for (const [locale, label, plusBit, join, dateNbsp] of [
       ['en', 'Holiday Sale', ', Plus $59/yr', 'Join by Dec 31', 'Dec\u00A031'],
-      ['fr', 'Soldes des Fêtes', ', Plus 59 $/an', "Inscris-toi d'ici le 31 décembre", '31\u00A0décembre'],
+      [
+        'fr',
+        'Soldes des Fêtes',
+        ', Plus 59 $/an',
+        "Inscris-toi d'ici le 31 décembre",
+        '31\u00A0décembre',
+      ],
       ['zh', '节日特惠', ', Plus 每年 $59', '12 月 31 日前加入', '12\u00A0月\u00A031\u00A0日'],
     ] as const) {
       const bannerHtml = renderToStaticMarkup(createElement(PromoBanner, { promo, locale }));
@@ -320,7 +327,7 @@ describe('promo sale label by phase and locale', () => {
 
 describe('fr and zh promo copy', () => {
   const promo = buildHolidayPromo('holiday', 'CAD');
-  const billed = `Billed yearly. ${FOUNDING_REFUND_LINE}`;
+  const billed = `First-year price. Renews at $159/yr. ${FOUNDING_REFUND_LINE}`;
   const currency =
     'Prices follow where you are: Canadian dollars in Canada, US dollars in the US. Checkout charges the same currency.';
   const copy = {
@@ -342,7 +349,8 @@ describe('fr and zh promo copy', () => {
     fr: {
       refundTitle: 'Remboursement à tout moment',
       mind: 'Tu as changé d’avis? Écris à aloha@villagehale.com et on te rembourse, n’importe quand.',
-      billed: 'Facturé à l’année. Remboursement complet en tout temps si ce n’est pas pour toi.',
+      billed:
+        'Prix de la première année. Se renouvelle à 159 $/an. Remboursement complet en tout temps si ce n’est pas pour toi.',
       refundQ: 'Je peux me faire rembourser?',
       haleQ: 'Que fait Hale?',
       currencyQ: 'Pourquoi je vois cette devise?',
@@ -358,7 +366,7 @@ describe('fr and zh promo copy', () => {
     zh: {
       refundTitle: '随时退款',
       mind: '改主意了？发邮件到 aloha@villagehale.com，我们随时退款。',
-      billed: '按年计费。不合适可随时全额退款。',
+      billed: '首年价格，之后按每年 $159 续订。不合适可随时全额退款。',
       refundQ: '可以退款吗？',
       haleQ: 'Hale 做什么？',
       currencyQ: '为什么我看到的是这个货币？',
