@@ -1439,9 +1439,9 @@ export async function p(t: T, x: string) { await t.send({ to: await ok(), ...o.v
   'a list with its head cut off': `export async function p(t: T, x: string) { const a = [await ok(), cut(x)]; a.shift(); await t.send({ to: a[0], body: '' }); }`,
   'a list turned round in place': `export async function p(t: T, x: string) { const a = [await ok(), cut(x)]; a.reverse(); const [to] = a; await t.send({ to, body: '' }); }`,
   'a list turned round': `export async function p(t: T, x: string) { const [to] = [await ok(), cut(x)].reverse(); await t.send({ to, body: '' }); }`,
-  'the rest of a list': `export async function p(t: T, x: string) { const [, ...r] = [await ok(), cut(x)]; await t.send({ to: r[0], body: '' }); }`,
+  'the rest of a list': `export async function p(t: T, x: string) { const [, ...[to]] = [await ok(), cut(x)]; await t.send({ to, body: '' }); }`,
   'the end of two lists': `export async function p(t: T, x: string) { const to = [await ok()].concat([cut(x)])[1]; await t.send({ to: (await ok()) ?? to, body: '' }); }`,
-  'two lists spread into one': `export async function p(t: T, x: string) { const a = [...[await ok()], ...[cut(x)]]; await t.send({ to: (await ok()) ?? a[1], body: '' }); }`,
+  'two lists spread into one': `export async function p(t: T, x: string) { const [, b] = [...[await ok()], ...[cut(x)]]; await t.send({ to: (await ok()) ?? b, body: '' }); }`,
   'a message handed out by a function and changed': `export async function p(t: T, x: string) { const m = { to: await ok(), body: '' }; const g = () => m; g().to = cut(x); await t.send(m); }`,
   'a message changed in a forEach': `export async function p(t: T, x: string) { const m = { to: await ok(), body: '' }; [m].forEach((e) => { e.to = cut(x); }); await t.send(m); }`,
   'a message changed in a for…of': `export async function p(t: T, x: string) { const ms = [{ to: await ok(), body: '' }]; for (const e of ms) e.to = cut(x); for (const e of ms) await t.send(e); }`,
@@ -1457,6 +1457,8 @@ export async function p(t: T, x: string) { const m = { to: await ok(), body: '' 
   'a for…in': `export async function p(t: T, x: string) { let to = await ok(); for (to in JSON.parse(x)) void to; await t.send({ to, body: '' }); }`,
   'a message changed through Object.values': `export async function p(t: T, x: string) { const c = { m: { to: await ok(), body: '' } }; Object.values(c)[0].to = cut(x); await t.send(c.m); }`,
   'a method that calls another through this': `export async function p(t: T, x: string) { const o = { go(to: string) { return t.send({ to, body: '' }); }, both(y: string) { return this.go(cut(y)); } }; await o.go(await ok()); await o.both(x); }`,
+  'a function kept in an object, called through this': `export async function p(t: T, x: string) { const o = { go: function (to: string) { return t.send({ to, body: '' }); }, both: function (y: string) { return this.go(cut(y)); } }; await o.go(await ok()); await o.both(x); }`,
+  'a message that changes itself': `export async function p(t: T, x: string) { const m = { to: await ok(), body: '', set(y: string) { this.to = cut(y); } }; m.set(x); await t.send(m); }`,
   'a function called with new': `function W(t: T, to: string) { void t.send({ to, body: '' }); }
 export async function p(t: T, x: string) { W(t, await ok()); new W(t, cut(x)); }`,
   'a send taken off by a name worked out': `const k = 'send';
