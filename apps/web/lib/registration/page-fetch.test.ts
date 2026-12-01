@@ -16,6 +16,7 @@ import { MAX_PAGE_BYTES } from './fetch';
 import {
   REGISTRATION_PAGE_USER_AGENT,
   type RegistrationPageFetch,
+  createPublicHttpsFetch,
   createRegistrationPageBytesFetch,
 } from './page';
 
@@ -218,6 +219,68 @@ describe('registration HTTPS fetch wiring', () => {
     const pending = createRegistrationPageBytesFetch(100)('https://example.org/course');
     await vi.advanceTimersByTimeAsync(100);
     await expect(pending).resolves.toEqual({ outcome: 'failed', reason: 'timeout' });
+  });
+});
+
+describe('a request with its own method and bounds (VIL-826)', () => {
+  const answer = {
+    method: 'GET',
+    accept: 'text/markdown',
+    body: null,
+    maxBytes: 10,
+    timeoutMs: 50,
+  };
+
+  it('refuses a declared size over its own bound before a byte is read', async () => {
+    const pending = createPublicHttpsFetch({ ...answer, method: 'GET' })('https://example.org/s');
+    const res = response(200, { 'content-length': '11' });
+    latest().respond(res);
+    await expect(pending).resolves.toEqual({ outcome: 'refused', reason: 'too_large' });
+    expect(res.listenerCount('data')).toBe(0);
+    expect(res.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads a body at its bound and returns the type the site declared', async () => {
+    const pending = createPublicHttpsFetch({ ...answer, method: 'GET' })('https://example.org/s');
+    const res = response(200, { 'content-length': '10', 'content-type': 'text/markdown' });
+    latest().respond(res);
+    res.emit('data', Buffer.alloc(10, 'a'));
+    res.emit('end');
+    await expect(pending).resolves.toEqual({
+      outcome: 'fetched',
+      body: Buffer.alloc(10, 'a'),
+      contentType: 'text/markdown',
+    });
+    expect(latest().options).toMatchObject({ method: 'GET', agent: false });
+    expect(latest().options.headers).toEqual({
+      Accept: 'text/markdown',
+      'User-Agent': REGISTRATION_PAGE_USER_AGENT,
+    });
+    expect(latest().req.end).toHaveBeenCalledWith();
+  });
+
+  it('gives up at its own time bound', async () => {
+    const pending = createPublicHttpsFetch({ ...answer, method: 'GET' })('https://example.org/s');
+    vi.advanceTimersByTime(49);
+    expect(latest().req.destroy).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    await expect(pending).resolves.toEqual({ outcome: 'failed', reason: 'timeout' });
+  });
+
+  it('sends a QUERY with its plain-text body and nothing else', async () => {
+    const pending = createPublicHttpsFetch({ ...answer, method: 'QUERY', body: 'winter dates é' })(
+      'https://example.org/s',
+    );
+    expect(latest().options).toMatchObject({ method: 'QUERY', agent: false });
+    expect(latest().options.headers).toEqual({
+      Accept: 'text/markdown',
+      'User-Agent': REGISTRATION_PAGE_USER_AGENT,
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Content-Length': 15,
+    });
+    expect(latest().req.end).toHaveBeenCalledWith('winter dates é');
+    latest().respond(response(404));
+    await pending;
   });
 });
 

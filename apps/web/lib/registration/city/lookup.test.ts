@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LiveRegistrationReading } from '../live-reading';
 import type { RegistrationReader, RegistrationTarget } from '../read';
+import type { SiteSearch, SiteSearchAnswer } from '../site-search';
 import { type CityLookupDeps, lookupCityRegistration, readCycleLabel } from './lookup';
 import type { OfficialSite } from './official-site';
 import type { OwnCity } from './place';
@@ -56,6 +57,7 @@ function deps(
   asked: RegistrationTarget[] = [],
   site: OfficialSite = TORONTO_SITE,
   searched: string[] = [],
+  siteSearch: SiteSearch | null = null,
 ): CityLookupDeps {
   const read: RegistrationReader = async (target) => {
     asked.push(target);
@@ -70,6 +72,7 @@ function deps(
       return search;
     },
     read,
+    siteSearch,
   };
 }
 
@@ -357,6 +360,185 @@ describe("the city's official site", () => {
       NOW,
     );
     expect(found).toEqual({ status: 'retry', reason: 'official_site:source_failed:TypeError' });
+  });
+});
+
+describe("lookupCityRegistration with the official site's own search (VIL-826)", () => {
+  const C = 'https://www.toronto.ca/explore-enjoy/recreation/winter-dates/';
+  const D = 'https://www.toronto.ca/explore-enjoy/recreation/fees/';
+  const OFF_SITE = 'https://toronto.example.com/register/';
+  const later = (url: string) =>
+    ({
+      ...source(url),
+      status: 'unverified',
+      reason: 'no_dates_for_cycle',
+      partialDates: [],
+    }) satisfies LiveRegistrationReading;
+  const notOutYet = (url: string) =>
+    ({
+      ...source(url),
+      status: 'unverified',
+      reason: 'announced_later',
+      partialDates: [],
+    }) satisfies LiveRegistrationReading;
+
+  type Ask = { candidates: readonly string[]; query: string };
+  /** The asker as a scripted port. It answers what it is scripted to, even a page that
+   * was never a candidate: the lookup itself must not read one. */
+  function scriptedSearch(answer: SiteSearchAnswer, asks: Ask[] = []): SiteSearch {
+    return async (candidates, query) => {
+      asks.push({ candidates, query });
+      return answer;
+    };
+  }
+  const answered = (first: string, ...rest: string[]): SiteSearchAnswer => ({
+    outcome: 'answered',
+    via: 'homepage_meta',
+    pages: [first, ...rest],
+  });
+
+  async function reads(
+    urls: string[],
+    siteSearch: SiteSearch | null,
+    readings: Record<string, LiveRegistrationReading>,
+  ) {
+    const asked: RegistrationTarget[] = [];
+    const found = await lookupCityRegistration(
+      deps(pages(urls), readings, asked, TORONTO_SITE, [], siteSearch),
+      NORTH_YORK,
+      'Winter 2027',
+      NOW,
+    );
+    return { found, read: asked.map((target) => target.sourceUrl) };
+  }
+
+  it("with no asker (the flag off) the pages are read in the search's order", async () => {
+    const { found, read } = await reads([A, B, C], null, {
+      [A]: later(A),
+      [B]: later(B),
+      [C]: verified(C, ['unclassified_open']),
+    });
+    expect(found).toMatchObject({ status: 'verified', sourceUrl: C });
+    expect(read).toEqual([A, B, C]);
+  });
+
+  it('asks once, about the official pages only, with the season and no place', async () => {
+    const asks: Ask[] = [];
+    await reads([A, OFF_SITE, B], scriptedSearch(answered(B), asks), {
+      [A]: later(A),
+      [B]: verified(B, ['unclassified_open']),
+    });
+    expect(asks).toEqual([
+      { candidates: [A, B], query: 'Winter 2027 recreation program registration dates' },
+    ]);
+  });
+
+  it('reads the page the site named first, and no other once it verifies', async () => {
+    const { found, read } = await reads([A, B, C], scriptedSearch(answered(C)), {
+      [A]: later(A),
+      [B]: later(B),
+      [C]: verified(C, ['unclassified_open']),
+    });
+    expect(found).toMatchObject({
+      status: 'verified',
+      municipality: 'City of Toronto',
+      sourceUrl: C,
+    });
+    expect(read).toEqual([C]);
+  });
+
+  it("goes on to the search's other pages when the named page states no opening", async () => {
+    const { found, read } = await reads([A, B, C], scriptedSearch(answered(C)), {
+      [C]: later(C),
+      [A]: later(A),
+      [B]: verified(B, ['unclassified_open']),
+    });
+    expect(found).toMatchObject({ status: 'verified', sourceUrl: B });
+    expect(read).toEqual([C, A, B]);
+  });
+
+  it('reads the named pages in the order the site gave, then the rest, each once', async () => {
+    const { found, read } = await reads([A, B, C], scriptedSearch(answered(C, B, C)), {
+      [A]: later(A),
+      [B]: later(B),
+      [C]: later(C),
+    });
+    expect(found).toMatchObject({ status: 'not_found', reason: 'no_opening_for_family' });
+    expect(read).toEqual([C, B, A]);
+  });
+
+  it('never reads a page the search did not find on the official site, whoever names it', async () => {
+    const { found, read } = await reads([A, B], scriptedSearch(answered(D, OFF_SITE, B)), {
+      [A]: later(A),
+      [B]: later(B),
+    });
+    expect(found).toMatchObject({ status: 'not_found', reason: 'no_opening_for_family' });
+    expect(read).toEqual([B, A]);
+  });
+
+  it("every page the search gave is still read: a named page takes no other page's place", async () => {
+    const { found, read } = await reads([A, B, C], scriptedSearch(answered(D, C)), {
+      [A]: later(A),
+      [B]: later(B),
+      [C]: later(C),
+    });
+    expect(found).toMatchObject({
+      tried: [
+        { url: C, outcome: 'unverified:no_dates_for_cycle' },
+        { url: A, outcome: 'unverified:no_dates_for_cycle' },
+        { url: B, outcome: 'unverified:no_dates_for_cycle' },
+      ],
+    });
+    expect(read).toEqual([C, A, B]);
+  });
+
+  it('"not out yet" is said only by a page the search found, never by one the site alone named', async () => {
+    // The scripted reader would answer "announced later" for D, were it ever read.
+    const named = await reads([A], scriptedSearch(answered(D)), {
+      [D]: notOutYet(D),
+      [A]: later(A),
+    });
+    expect(named.found).toMatchObject({ status: 'not_found', reason: 'no_opening_for_family' });
+    expect(named.read).toEqual([A]);
+    const found = await reads([A, D], scriptedSearch(answered(D)), {
+      [D]: notOutYet(D),
+      [A]: later(A),
+    });
+    expect(found.found).toMatchObject({ status: 'not_found', reason: 'not_published' });
+    expect(found.read).toEqual([D, A]);
+  });
+
+  it.each(['missing', 'timeout', 'wrong_type', 'endpoint_other_host', 'no_page_named'] as const)(
+    "an answer that is %s leaves the search's own order",
+    async (reason) => {
+      const { found, read } = await reads([A, B], scriptedSearch({ outcome: 'unusable', reason }), {
+        [A]: later(A),
+        [B]: verified(B, ['unclassified_open']),
+      });
+      expect(found).toMatchObject({ status: 'verified', sourceUrl: B });
+      expect(read).toEqual([A, B]);
+    },
+  );
+
+  it('is not asked before the official site is corroborated and has a page', async () => {
+    const asks: Ask[] = [];
+    const siteSearch = scriptedSearch(answered(C), asks);
+    const unreferenced: OfficialSite = { ...TORONTO_SITE, referenced: false };
+    const uncorroborated = await lookupCityRegistration(
+      deps(pages([OFF_SITE]), {}, [], unreferenced, [], siteSearch),
+      NORTH_YORK,
+      'Winter 2027',
+      NOW,
+    );
+    expect(uncorroborated).toMatchObject({ reason: 'official_site_unconfirmed' });
+    const noPage = await lookupCityRegistration(
+      deps(pages([OFF_SITE]), {}, [], TORONTO_SITE, [], siteSearch),
+      NORTH_YORK,
+      'Winter 2027',
+      NOW,
+    );
+    expect(noPage).toMatchObject({ reason: 'no_official_page' });
+    expect(asks).toEqual([]);
   });
 });
 
