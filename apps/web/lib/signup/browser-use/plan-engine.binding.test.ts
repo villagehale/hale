@@ -3,7 +3,7 @@ import type { SignupTermsApproved } from '../terms/types';
 import type { SignupIdentity } from '../types';
 import { runBrowserUsePlanForMode } from './assisted-engine';
 import { browserUseApi } from './client';
-import type { BrowserUseEngineDeps } from './engine';
+import { type BrowserUseEngineDeps, runBrowserUseSignup } from './engine';
 import {
   type BrowserUsePlanInput,
   type PlanBinding,
@@ -537,6 +537,207 @@ describe('a card needs a bound approval (BROWSER_USE_SIGNUP_HARDENING_ENABLED)',
     const bound = binding({ approved: FREE_APPROVED, freeCheckoutEnabled: true });
     const freeInput = input({ binding: bound, maxPriceCents: 0, paymentEnabled: false }).value;
     expect((await runBrowserUsePlanSignup(freeInput, free.deps)).outcome).toBe('completed');
+  });
+});
+
+/** VIL-825. The portal prints the family's card and the run copies it into its answer. A test
+ * number, read here by its digits alone, whatever stands between them. */
+describe('a card number in an answer (BROWSER_USE_SIGNUP_HARDENING_ENABLED)', () => {
+  const CARD = '4111111111111111';
+  const PRINTED = 'Visa 4111 1111 1111 1111';
+  const CARD_URL = `https://register.example-rec.test/Checkout?pan=${CARD}`;
+  const holdsCard = (value: unknown) => JSON.stringify(value).replace(/\D/g, '').includes(CARD);
+
+  const ONE_SHOT_ANSWER = {
+    ...CHECKOUT,
+    outcome: 'rush',
+    opens_at: PRINTED,
+    payment_hosts: [PRINTED],
+  };
+  const MISMATCH = {
+    ...CHECKOUT,
+    outcome: 'options_mismatch',
+    checkout_url: CARD_URL,
+    password_rejection_message: PRINTED,
+    password_rule: PRINTED,
+    site_choices: [
+      {
+        id: 'nov-21',
+        label: PRINTED,
+        starts_at: PRINTED,
+        price_cents: 12000,
+        waitlist: false,
+        billing_note: PRINTED,
+      },
+    ],
+    seats_open: 1,
+    fees: {
+      session_cents: 9800,
+      admin_cents: null,
+      membership_cents: null,
+      total_cents: 9800,
+      billing_note: PRINTED,
+    },
+    cart_read: { ...CART_READ, session_label: PRINTED },
+  };
+
+  /** Everything the run hands out: its result, each createRun body, each step and checkpoint
+   * written, what the receipt is given, and every log line. */
+  async function walk(outputs: Outputs, over: Partial<BrowserUsePlanInput> = {}) {
+    const logged: unknown[] = [];
+    const note = (...args: unknown[]) => {
+      logged.push(args);
+    };
+    for (const level of ['log', 'info', 'warn', 'error'] as const) {
+      vi.spyOn(console, level).mockImplementation(note);
+    }
+    const checkpoints: unknown[] = [];
+    const confirmed: PlanConfirmedFacts[] = [];
+    const h = harness(outputs);
+    const { value, steps } = input({
+      onCheckpoint: async (resume) => {
+        checkpoints.push(resume);
+        return true;
+      },
+      onConfirmed: async (facts) => {
+        confirmed.push(facts);
+      },
+      ...over,
+    });
+    const result = await runBrowserUsePlanForMode(value, h.deps);
+    vi.restoreAllMocks();
+    const { created } = h;
+    return {
+      result,
+      confirmed,
+      steps,
+      all: [result, created(), steps, checkpoints, confirmed, logged],
+    };
+  }
+
+  it.each<[string, Outputs, Partial<BrowserUsePlanInput>]>([
+    ['options that do not match', { plan: MISMATCH }, {}],
+    [
+      'a checkout handed back',
+      { plan: { ...CHECKOUT, checkout_url: CARD_URL } },
+      { paymentEnabled: false },
+    ],
+    [
+      'a confirmation number',
+      { plan: CHECKOUT, payment: { ...PAID, confirmation_number: PRINTED } },
+      {},
+    ],
+    [
+      'a confirmation number beside another charge',
+      { plan: CHECKOUT, payment: { ...PAID, confirmation_number: CARD, amount_charged_cents: 1 } },
+      {},
+    ],
+    ['an amount', { plan: CHECKOUT, payment: { ...PAID, amount_charged_cents: Number(CARD) } }, {}],
+    [
+      'a total of the review',
+      { plan: CHECKOUT, review: { ...REVIEW, total_cents: Number(CARD) } },
+      {},
+    ],
+    [
+      'an assisted page',
+      {
+        plan: {},
+        assisted: {
+          outcome: 'ready_for_parent',
+          detail: 'none',
+          choice_index: 0,
+          page_url: CARD_URL,
+          fee_cents: 8488,
+          submitted: false,
+          payment_details_entered: false,
+        },
+      },
+      { mode: 'assisted' },
+    ],
+  ])('in %s is in nothing the run hands out', async (_where, outputs, over) => {
+    vi.stubEnv(HARDENING, 'true');
+    expect(holdsCard((await walk(outputs, over)).all)).toBe(false);
+
+    vi.stubEnv(HARDENING, '');
+    expect(holdsCard((await walk(outputs, over)).all)).toBe(true);
+  });
+
+  it('in a one-shot answer is in nothing the run hands out', async () => {
+    const oneShot = async () => {
+      const h = harness({ plan: {}, payment: ONE_SHOT_ANSWER });
+      const { value } = input();
+      const result = await runBrowserUseSignup(
+        {
+          ...value,
+          payment: null,
+          session: {
+            label: 'Sat 9:30',
+            startsAt: '2026-12-05T09:30:00',
+            endsAt: '2026-12-05T10:30:00',
+          },
+          approvedPriceCents: 8488,
+        },
+        h.deps,
+      );
+      return [result, h.created()];
+    };
+    vi.stubEnv(HARDENING, 'true');
+    expect(holdsCard(await oneShot())).toBe(false);
+    vi.stubEnv(HARDENING, '');
+    expect(holdsCard(await oneShot())).toBe(true);
+  });
+
+  it('a payment whose confirmation number held one ends unconfirmed, never completed', async () => {
+    const payment = { ...PAID, confirmation_number: `Card ${PRINTED}` };
+    vi.stubEnv(HARDENING, 'true');
+    const { result, confirmed, steps } = await walk({ plan: CHECKOUT, payment });
+    expect(result).toMatchObject({
+      outcome: 'needs_human',
+      detail: 'unconfirmed',
+      confirmationNumber: null,
+      amountChargedCents: 8488,
+      charged: { cents: 8488 },
+      liveViewUrl: LIVE,
+    });
+    expect(confirmed).toEqual([]);
+    expect(steps.at(-1)).toMatchObject({
+      step: 'payment',
+      detail: 'unconfirmed',
+      confirmed: false,
+    });
+
+    vi.stubEnv(HARDENING, '');
+    const off = await walk({ plan: CHECKOUT, payment });
+    expect(off.result.outcome).toBe('completed');
+    expect(off.confirmed).toHaveLength(1);
+  });
+
+  it('a free order whose confirmation number held one ends unconfirmed too', async () => {
+    const free = {
+      binding: binding({ approved: FREE_APPROVED, freeCheckoutEnabled: true }),
+      maxPriceCents: 0,
+      paymentEnabled: false,
+    };
+    const ends = (payment: Record<string, unknown>) =>
+      walk({ plan: FREE_CHECKOUT, review: FREE_REVIEW, payment }, free);
+    vi.stubEnv(HARDENING, 'true');
+    expect((await ends({ ...FREE_PLACED, confirmation_number: CARD })).result).toMatchObject({
+      outcome: 'needs_human',
+      detail: 'unconfirmed',
+      charged: 'unknown',
+    });
+    // An amount that held one is not "no amount", which would read as a $0 order placed.
+    expect(
+      (await ends({ ...FREE_PLACED, amount_charged_cents: Number(CARD) })).result,
+    ).toMatchObject({ outcome: 'needs_human', detail: 'unreadable_output', charged: 'unknown' });
+    expect((await ends(FREE_PLACED)).result.outcome).toBe('completed');
+  });
+
+  it('a run that printed none pays as before (positive control)', async () => {
+    vi.stubEnv(HARDENING, 'true');
+    const { result, confirmed } = await walk({ plan: CHECKOUT, payment: PAID });
+    expect(result).toMatchObject({ outcome: 'completed', confirmationNumber: 'R-55120' });
+    expect(confirmed).toHaveLength(1);
   });
 });
 
