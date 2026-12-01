@@ -6,7 +6,7 @@ import {
   parseAttribution,
   serializeAttribution,
 } from '@hale/types';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ATTRIBUTION_STORAGE_KEY } from '~/lib/analytics/attribution';
 import { useAnalytics, useConsentedIds } from '~/lib/analytics/posthog-provider';
 import { readFirstTouchSourceCode } from '~/lib/analytics/source-code';
@@ -16,6 +16,7 @@ import {
   openDirectCheckout,
 } from '~/lib/billing/checkout-client';
 import type { PromoPhase, PromoTier } from '~/lib/promo/holiday';
+import { openingCheckoutLabel } from '~/lib/promo/promo-copy';
 import { readConsent } from '~/lib/site/consent';
 
 /**
@@ -67,6 +68,19 @@ function previewCountry(search: string): string {
   return country ? new URLSearchParams({ country }).toString() : '';
 }
 
+/** A second press this soon is a double tap. The same window the checkout call uses. */
+const PRESS_GUARD_MS = 2_000;
+/** If Stripe never takes the page, the spinner must not stay up. */
+const OPEN_RESET_MS = 8_000;
+
+function pageLocale(): 'en' | 'fr' | 'zh' {
+  if (typeof document === 'undefined') return 'en';
+  const lang = document.documentElement.lang;
+  if (lang.startsWith('fr')) return 'fr';
+  if (lang.startsWith('zh')) return 'zh';
+  return 'en';
+}
+
 /** React calls this in the commit that attaches the click handler. */
 function markTapReady(link: HTMLAnchorElement | null): void {
   link?.setAttribute(TAP_READY_ATTRIBUTE, '');
@@ -102,6 +116,27 @@ export function FoundingCheckoutButton({
   const capture = useAnalytics();
   const consentedIds = useConsentedIds();
   const href = pricingCheckoutTarget(plan, query);
+  const openedAt = useRef(0);
+  const resetTimer = useRef(0);
+  const [opening, setOpening] = useState(false);
+  useEffect(() => {
+    const onPageHide = () => {
+      openedAt.current = 0;
+    };
+    const onPageShow = (event: Event) => {
+      if (!('persisted' in event) || event.persisted !== true) return;
+      window.clearTimeout(resetTimer.current);
+      openedAt.current = 0;
+      setOpening(false);
+    };
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
+      window.clearTimeout(resetTimer.current);
+    };
+  }, []);
   return (
     <a
       ref={needsTap ? markTapReady : undefined}
@@ -110,7 +145,21 @@ export function FoundingCheckoutButton({
       className={className}
       data-cta="promo_cta_click"
       data-cta-placement={placement}
+      data-opening={opening ? 'true' : undefined}
+      aria-busy={opening ? true : undefined}
       onClick={(event) => {
+        const now = Date.now();
+        if (now - openedAt.current < PRESS_GUARD_MS) {
+          event.preventDefault();
+          return;
+        }
+        openedAt.current = now;
+        setOpening(true);
+        window.clearTimeout(resetTimer.current);
+        resetTimer.current = window.setTimeout(() => {
+          openedAt.current = 0;
+          setOpening(false);
+        }, OPEN_RESET_MS);
         capture('promo_cta_click', {
           cta_placement: placement,
           promo_phase: phase,
@@ -165,7 +214,14 @@ export function FoundingCheckoutButton({
         }
       }}
     >
-      {children}
+      {opening ? (
+        <span className="checkout-opening">
+          <span className="checkout-spin" aria-hidden="true" />
+          {openingCheckoutLabel(pageLocale())}
+        </span>
+      ) : (
+        children
+      )}
     </a>
   );
 }

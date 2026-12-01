@@ -73,6 +73,9 @@ export function ConsentBanner({
   text,
   notice,
   privacyLabel,
+  shortText,
+  shortNotice,
+  shortPrivacy,
   rejectLabel,
   turnOffLabel,
   acceptLabel,
@@ -87,6 +90,10 @@ export function ConsentBanner({
   /** Opt-out copy: measurement is already on. */
   notice: string;
   privacyLabel: string;
+  /** Phone bar. One short sentence, then a separate Privacy link. */
+  shortText?: string;
+  shortNotice?: string;
+  shortPrivacy?: string;
   rejectLabel: string;
   turnOffLabel: string;
   acceptLabel: string;
@@ -188,10 +195,17 @@ export function ConsentBanner({
         {regionLabel}
       </h2>
       <p className="consent-text">
-        <ConsentSentence text={measuring ? notice : text} />
-        <span className="consent-inline">
-          {' '}
-          <a href={privacyHref}>{privacyLabel}</a>
+        <a className="consent-inline" href={privacyHref}>
+          <ConsentSentence text={measuring ? notice : text} />
+        </a>
+        <span className="consent-full">
+          <ConsentSentence text={measuring ? notice : text} />
+        </span>
+        <span className="consent-short">
+          {measuring ? (shortNotice ?? notice) : (shortText ?? text)}{' '}
+          <a className="consent-privacy" href={privacyHref}>
+            {shortPrivacy ?? privacyLabel}
+          </a>
         </span>
       </p>
       <div className="consent-actions">

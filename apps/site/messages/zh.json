@@ -49,7 +49,10 @@
     "reject": "不用了",
     "turnOff": "关掉",
     "accept": "同意",
-    "region": "Cookie"
+    "region": "Cookie",
+    "shortText": "同意之前，什么都不会加载。",
+    "shortNotice": "我们用 Cookie 衡量广告效果，目前已开启，你可以关掉。",
+    "shortPrivacy": "隐私"
   },
   "ThemeSwitch": {
     "light": "浅色",

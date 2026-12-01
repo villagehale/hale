@@ -16,7 +16,10 @@ describe('consent banner glass', () => {
     expect(css).toContain('border-radius: 14px 14px 0 0');
     expect(css).toContain('bottom: 0;');
     expect(css).toContain('height: 44px');
-    expect(css).toContain('height: 36px');
+    expect(css).toContain('min-height: 44px');
+    expect(css).toContain('max-height: 68px');
+    expect(css).not.toContain('max-height: 56px');
+    expect(css).not.toContain('height: 36px');
     expect(css).toContain('min-width: 112px');
     expect(css).toContain('backdrop-filter: var(--cb-blur)');
     expect(css).toContain('blur(24px) saturate(1.8)');
@@ -27,6 +30,25 @@ describe('consent banner glass', () => {
     expect(css).toMatch(/\.consent-inline a \{[^}]*text-decoration: underline/);
     expect(css).not.toContain('is-dark');
     expect(css).not.toContain('is-equal');
+  });
+
+  it('names cookies and ads on the phone notice, and gives Privacy a 44px tap', () => {
+    const phone = css.slice(css.indexOf('@media (max-width: 767.98px)'));
+    expect(phone).toContain('padding-block: 14px');
+    expect(phone).toContain('margin-block: -14px');
+    expect(phone).toContain('rgb(255 255 255 / 0.88)');
+    for (const [file, notice] of [
+      ['en.json', "Cookies measure ads. They're on. Turn them off."],
+      ['fr.json', 'Des témoins mesurent nos pubs. C’est activé.'],
+      ['zh.json', '我们用 Cookie 衡量广告效果，目前已开启，你可以关掉。'],
+    ] as const) {
+      const messages = readFileSync(
+        fileURLToPath(new URL(`../messages/${file}`, import.meta.url)),
+        'utf8',
+      );
+      expect(messages, file).toContain(`"shortNotice": ${JSON.stringify(notice)}`);
+      expect(messages, file).toContain('"shortText"');
+    }
   });
 
   it('wraps the Chinese trailing clause and still clears the click cookie on No thanks', () => {

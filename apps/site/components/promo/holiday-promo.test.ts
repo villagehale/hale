@@ -512,3 +512,18 @@ describe('/fr/pricing and /zh/pricing', () => {
     }
   });
 });
+
+describe('Chinese sale title', () => {
+  it('writes 节日特惠 as one word', () => {
+    const html = renderToStaticMarkup(
+      createElement(PromoSection, {
+        ...door,
+        locale: 'zh',
+        promo: buildHolidayPromo('holiday', 'CAD'),
+        mode: 'chooser',
+      }),
+    );
+    const h2 = html.match(/<h2 class="promo-sale"[\s\S]*?<\/h2>/)?.[0] ?? '';
+    expect(h2.replace(/<[^>]+>/g, '')).toBe('节日特惠');
+  });
+});
