@@ -14,7 +14,12 @@ import {
 } from 'vitest';
 import { sentSignupText } from '~/lib/signup/sent-text.fixture';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
-import { BrowserUseEngineThrew, type BrowserUseSignupResult } from './browser-use/engine';
+import { browserUseApi } from './browser-use/client';
+import {
+  BrowserUseEngineThrew,
+  type BrowserUseSignupResult,
+  runBrowserUseSignup,
+} from './browser-use/engine';
 import { storeProviderSession } from './browser-use/vault';
 import { SHAREABLE_SIGNUP_FIELDS, signupProviderHost } from './consent';
 import { authorizedSignupHandler } from './handler';
@@ -1828,6 +1833,45 @@ describe('authorized signup runner', () => {
         });
         expect(await attempted(seeded.familyId)).toBe(1);
       });
+
+      it.each([
+        ['true', 'needs_login', 'no_provider_session', 0, 0],
+        ['', 'error', 'api_error', 1, 1],
+      ])(
+        'hardening %j: a capture of another site on the real engine ends %s (%s), slots used %i',
+        async (hardening, outcome, detail, slots, requests) => {
+          vi.stubEnv('MAX_ENTITLEMENTS_ENABLED', 'true');
+          vi.stubEnv('SIGNUP_HELP_SLOT_RELEASE_ENABLED', 'true');
+          vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', hardening);
+          const seeded = await familyWithOffer({ ageMonths: 36, url: ACTIVENET });
+          await storeProviderSession(db.database, {
+            familyId: seeded.familyId,
+            parentUserId: seeded.parentUserId,
+            providerHost: new URL(ACTIVENET).hostname,
+            storageState: { cookies: [{ name: 'sid', value: 'c', domain: '.bank.example' }] },
+            capturedAt: new Date(NOW.getTime() - 60 * 60 * 1000),
+          });
+          await setSpentUsd(seeded.familyId, '0.000000');
+          const fetchImpl = vi.fn(async () => Response.json({}, { status: 503 }));
+          const result = await runAuthorizedSignup(db.database, await yes(seeded), {
+            browserUseSignup: {
+              run: (input) =>
+                runBrowserUseSignup(input, {
+                  api: browserUseApi({ apiKey: 'test-key', fetch: fetchImpl }),
+                  seeder: { seed: async () => undefined },
+                  loadTask: async (skill) => skill,
+                  sleep: async () => undefined,
+                  now: () => NOW,
+                }),
+            },
+          });
+          expect(result.outcome).toBe(outcome);
+          expect(result.browserUse?.detail).toBe(detail);
+          expect(fetchImpl).toHaveBeenCalledTimes(requests);
+          expect(await attempted(seeded.familyId)).toBe(slots);
+          expect(await browserUseRegistrationSpendUsd(db.database)).toBe(0);
+        },
+      );
 
       it('gives the slot back when the page is not open yet, even if a session exists', async () => {
         vi.stubEnv('MAX_ENTITLEMENTS_ENABLED', 'true');

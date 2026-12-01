@@ -864,14 +864,18 @@ export const BROWSER_USE_RUN_ALLOWANCE_USD = SIGNUP_RUN_MAX_COST_USD + PAYMENT_R
 
 /**
  * A season slot counts a run that reached the provider. A throw before any
- * provider session exists, or a page that is not open yet (`rush`), does not.
+ * provider session exists, a saved login that holds nothing for the portal, or
+ * a page that is not open yet (`rush`), does not.
  * An unknown throw may have started a session, so it keeps the slot.
  */
 function seasonSlotUnused(handoff: BrowserUseHandoff, sessionMayExist: boolean): boolean {
   if (handoff.outcome === 'rush') return true;
   const noProviderSession =
     handoff.runId === null && handoff.sessionId === null && !sessionMayExist;
-  return handoff.detail === 'engine_threw' && noProviderSession;
+  return (
+    (handoff.detail === 'engine_threw' || handoff.detail === 'no_provider_session') &&
+    noProviderSession
+  );
 }
 
 async function releaseUnusedSeasonSlot(
