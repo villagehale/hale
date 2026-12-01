@@ -79,6 +79,10 @@
     "file": "browser-use-confirmation.md",
     "sha256": "346a0f5250505a31aa9c5327a35e7699ef84c30319583eea044f80ecdb12cce8"
   },
+  "browser-use-control.md": {
+    "file": "browser-use-control.md",
+    "sha256": "57b03aaff143bf644beeea6dd743b541a805fc05bce4fe93f74c678be9b54c8f"
+  },
   "browser-use-free-checkout.md": {
     "file": "browser-use-free-checkout.md",
     "sha256": "fed11542f442ebef904bb030107f0be256a5ae8c125941a5f5808e7f8db5f580"

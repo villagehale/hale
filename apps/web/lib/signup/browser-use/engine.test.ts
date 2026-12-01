@@ -796,13 +796,9 @@ describe("a portal's profile is seeded with that portal's session only (VIL-825)
       stored: [PORTAL.origins[0]?.localStorage],
     });
     expect(off.loaded).toEqual(on.loaded);
-    // Off, the task also names the start the parent asked for, which has its own tests below.
+    // What the flag changes in the task itself has its own tests.
     const calls = ({ requests }: typeof on) =>
-      requests.map((r) => [
-        r.method,
-        r.path,
-        JSON.stringify(r.body ?? null).replace(',\\n  \\"asked_start\\": null', ''),
-      ]);
+      requests.map(({ method, path, body }) => [method, path, { ...Object(body), task: null }]);
     expect(calls(off)).toEqual(calls(on));
     expect(off.result).toEqual(on.result);
   });
