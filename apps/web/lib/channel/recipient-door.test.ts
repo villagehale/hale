@@ -1448,8 +1448,10 @@ export async function p(t: T, x: string) { await t.send({ to: await ok(), ...o.v
   'a message changed under a condition': `export async function p(t: T, x: string) { const m = { to: await ok(), body: '' }; const n = { to: await ok(), body: '' }; (x ? m : n).to = cut(x); await t.send(m); }`,
   'a message changed behind ??': `export async function p(t: T, x: string) { const m = { to: await ok(), body: '' }; const a = m ?? null; a.to = cut(x); await t.send(m); }`,
   'a message found in a list and changed': `export async function p(t: T, x: string) { const ms = [{ to: await ok(), body: '' }]; const e = ms.find(Boolean); e.to = cut(x); await t.send(ms[0]); }`,
-  'a list filled': `export async function p(t: T, x: string) { const a = [await ok()]; a.fill(cut(x)); await createLinqChat({ to: a }); }`,
-  'a list handed to its own callback': `export async function p(t: T, x: string) { const a = [await ok()]; a.forEach((_v, i, all) => { all[i] = cut(x); }); await createLinqChat({ to: a }); }`,
+  'a list filled':
+    'export async function p(t: T, x: string) { const a = [await ok()]; a.fill(cut(x)); await createLinqChat({ to: a }); }',
+  'a list handed to its own callback':
+    'export async function p(t: T, x: string) { const a = [await ok()]; a.forEach((_v, i, all) => { all[i] = cut(x); }); await createLinqChat({ to: a }); }',
   'a message handed to a package': `import { set } from 'lodash';
 export async function p(t: T, x: string) { const m = { to: await ok(), body: '' }; set(m, 'to', cut(x)); await t.send(m); }`,
   'a message handed to a port': `export async function p(t: T, x: string, d: { fill(a: { to: string }, x: string): void }) { const m = { to: await ok(), body: '' }; d.fill(m, x); await t.send(m); }`,
@@ -1529,32 +1531,6 @@ beforeAll(() => {
   sources = readSources(REPO_ROOT, ROOTS);
   tree = new Map([...sources].map(([rel, text]) => [rel, parseSource(rel, text)]));
   main = scan(tree);
-  notExpected = [];
-  for (const group of together()) {
-    const changed = new Map(tree);
-    for (const { edits } of group)
-      for (const [rel, edit] of Object.entries(edits))
-        changed.set(rel, parseSource(rel, edited(rel, edit)));
-    const found = findings(scan(changed));
-    for (const fixture of group) foundIn.set(fixture, found);
-    notExpected.push(
-      ...difference(
-        found,
-        group.flatMap((f) => f.finds),
-        'not expected',
-        'not found',
-      ),
-    );
-  }
-  const round = new Map(tree);
-  Object.values(ROUNDABOUT).forEach((code, i) =>
-    round.set(roundabout(i), parseSource(roundabout(i), roundaboutFile(code))),
-  );
-  inRoundabout = findings(scan(round));
-  const control = `export async function p(t: T) { await t.send({ to: await ok(), body: '' }); }`;
-  proved = scan(
-    new Map(tree).set(planted('proved'), parseSource(planted('proved'), roundaboutFile(control))),
-  );
   withoutParty = findings(
     scan(new Map([...tree].filter(([rel]) => rel !== 'apps/web/lib/party/reminders.ts'))),
   );
@@ -1664,6 +1640,35 @@ describe('what the named reasons rest on', () => {
 });
 
 describe('a change that breaks the rule', () => {
+  beforeAll(() => {
+    notExpected = [];
+    for (const group of together()) {
+      const changed = new Map(tree);
+      for (const { edits } of group)
+        for (const [rel, edit] of Object.entries(edits))
+          changed.set(rel, parseSource(rel, edited(rel, edit)));
+      const found = findings(scan(changed));
+      for (const fixture of group) foundIn.set(fixture, found);
+      notExpected.push(
+        ...difference(
+          found,
+          group.flatMap((f) => f.finds),
+          'not expected',
+          'not found',
+        ),
+      );
+    }
+    const round = new Map(tree);
+    Object.values(ROUNDABOUT).forEach((code, i) =>
+      round.set(roundabout(i), parseSource(roundabout(i), roundaboutFile(code))),
+    );
+    inRoundabout = findings(scan(round));
+    const control = `export async function p(t: T) { await t.send({ to: await ok(), body: '' }); }`;
+    proved = scan(
+      new Map(tree).set(planted('proved'), parseSource(planted('proved'), roundaboutFile(control))),
+    );
+  }, 300_000);
+
   it.each(Object.entries(FIXTURES))('%s', (_name, fixture) => {
     expect(fixture.finds.length).toBeGreaterThan(0);
     const found = foundIn.get(fixture) ?? [];
