@@ -464,7 +464,12 @@ export function PromoSection({
                 ))}
               </ul>
               {buyFirst ? null : ctas}
-              <p className="promo-fine">{promoFinePrint(locale, oneDay)}</p>
+              <p className="promo-fine">
+                {promoFinePrint(locale, oneDay, {
+                  plusLabel: promo.plus.regularLabel,
+                  maxLabel: promo.max.regularLabel,
+                })}
+              </p>
             </div>
             <div className="promo-notes-aside" aria-hidden="true">
               <img
@@ -507,7 +512,13 @@ export function PromoSection({
 
 /** The FAQ's neutral "after Dec 31" fact. Exported for the tests. */
 export function foundingAfterLine(promo: HolidayPromo, locale: Locale = 'en'): string {
-  return promoAfterDec31(locale, promo.max.saleLabel, promo.plus.saleLabel);
+  return promoAfterDec31(
+    locale,
+    promo.max.saleLabel,
+    promo.plus.saleLabel,
+    promo.max.regularLabel,
+    promo.plus.regularLabel,
+  );
 }
 
 /** Refund card body. The address stays a mailto link in every language. */

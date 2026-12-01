@@ -1,7 +1,11 @@
 import { PROMO_PRICE_DISPLAY, checkoutEventId, checkoutPersonId } from '@hale/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET } from '../../app/api/checkout/route';
-import { directCheckoutForm, selectDirectCheckoutPrice } from './direct-checkout';
+import {
+  directCheckoutForm,
+  directCheckoutSubmitMessage,
+  selectDirectCheckoutPrice,
+} from './direct-checkout';
 
 const NOW = new Date('2026-11-25T18:00:00.000Z');
 const AFTER = new Date('2027-01-02T05:00:00.000Z');
@@ -148,7 +152,7 @@ describe('direct checkout price', () => {
     });
     expect(form.get('phone_number_collection[enabled]')).toBe('true');
     expect(form.get('custom_text[submit][message]')).toBe(
-      "Full refund anytime if it's not for you. Hale texts you here.",
+      "First-year price. Renews at $159/yr. Full refund anytime if it's not for you. Hale texts you here.",
     );
     expect([...form.keys()].filter((key) => key.startsWith('custom_text'))).toEqual([
       'custom_text[submit][message]',
@@ -352,7 +356,7 @@ describe('GET /api/checkout', () => {
     expect(plus.get('metadata[source]')).toBe('pricing_direct');
     expect(plus.get('phone_number_collection[enabled]')).toBe('true');
     expect(plus.get('custom_text[submit][message]')).toBe(
-      "Full refund anytime if it's not for you. Hale texts you here.",
+      "First-year price. Renews at $159/yr. Full refund anytime if it's not for you. Hale texts you here.",
     );
     expect(plus.get('payment_method_types[0]')).toBe('card');
     expect(plus.get('payment_method_types[1]')).toBe('link');
@@ -376,7 +380,7 @@ describe('GET /api/checkout', () => {
     expect(max.get('metadata[region]')).toBe('US');
     expect(max.get('metadata[currency]')).toBe('USD');
     expect(max.get('custom_text[submit][message]')).toBe(
-      "Full refund anytime if it's not for you. Hale texts you here.",
+      "First-year price. Renews at $259/yr. Full refund anytime if it's not for you. Hale texts you here.",
     );
   });
 
@@ -777,5 +781,44 @@ describe('GET /api/checkout', () => {
     expect(productionCountry.status).toBe(303);
     expect(new URLSearchParams(bodies[5]).get('line_items[0][price]')).toBe('price_bf_plus_usd');
     expect(productionCountry.headers.get('x-hale-price-id')).toBeNull();
+  });
+});
+
+describe('first-year line on Stripe Checkout (Barton, 2026-12-01 2:53 PM ET)', () => {
+  it('leads a sale checkout with the first-year price and the regular renewal, in the page language', () => {
+    const msg = (locale: 'en' | 'fr' | 'zh', tier: 'plus' | 'family', currency: 'CAD' | 'USD') =>
+      directCheckoutSubmitMessage({
+        locale,
+        tier,
+        sku: tier === 'family' ? 'promo_max_annual' : 'promo_plus_annual',
+        currency,
+      });
+    expect(msg('en', 'plus', 'CAD')).toBe(
+      "First-year price. Renews at $159/yr. Full refund anytime if it's not for you. Hale texts you here.",
+    );
+    expect(msg('en', 'family', 'CAD').startsWith('First-year price. Renews at $329/yr.')).toBe(
+      true,
+    );
+    expect(msg('en', 'plus', 'USD').startsWith('First-year price. Renews at $119/yr.')).toBe(true);
+    expect(msg('en', 'family', 'USD').startsWith('First-year price. Renews at $259/yr.')).toBe(
+      true,
+    );
+    expect(msg('fr', 'plus', 'CAD')).toBe(
+      'Prix de la première année. Se renouvelle à 159 $/an. Remboursement complet en tout temps si ce n’est pas pour toi. Hale t’écrit ici.',
+    );
+    expect(msg('zh', 'family', 'USD')).toBe(
+      '首年价格。之后每年按 $259 续订。不合适可随时全额退款。Hale 会在这里给你发消息。',
+    );
+  });
+
+  it('adds no first-year line to a regular-price checkout', () => {
+    expect(
+      directCheckoutSubmitMessage({
+        locale: 'en',
+        tier: 'plus',
+        sku: 'plus_annual',
+        currency: 'CAD',
+      }),
+    ).toBe("Full refund anytime if it's not for you. Hale texts you here.");
   });
 });

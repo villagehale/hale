@@ -2,6 +2,7 @@ import { PLUS_LIST_PRICE_DISPLAY } from '@hale/types';
 import { describe, expect, it } from 'vitest';
 import {
   chargedAnnualLabel,
+  firstYearRenewal,
   foundingPromoOpen,
   isPromoPriceId,
   paidTierFromSku,
@@ -514,12 +515,10 @@ describe('resolveCheckoutPrice', () => {
 });
 
 describe('promo renewal after the cutoff', () => {
-  it('keeps a pre-cutoff promo subscription on the promo price', () => {
+  it('maps every promo price id to the plus or max grant', () => {
     const env = PROMO;
     expect(isPromoPriceId('price_plus_usd', env)).toBe(true);
     expect(isPromoPriceId('price_max_cad', env)).toBe(true);
-    expect(renewalPriceIdForSubscription('price_plus_usd', AFTER, env)).toBe('price_plus_usd');
-    expect(renewalPriceIdForSubscription('price_max_cad', AFTER, env)).toBe('price_max_cad');
     expect(plusPriceIdsFromEnv(env)).toEqual(
       expect.arrayContaining(['price_plus_cad', 'price_plus_usd']),
     );
@@ -534,5 +533,69 @@ describe('promo renewal after the cutoff', () => {
     };
     expect(plusPriceIdsFromEnv(leftover)).not.toContain('price_founding_cad');
     expect(promoPriceIdsFromEnv(leftover)).not.toContain('price_founding_cad');
+  });
+});
+
+describe('first-year renewal (Barton, 2026-12-01 2:53 PM ET)', () => {
+  const ENV = {
+    ...PROMO,
+    STRIPE_PRICE_BF_PLUS_ANNUAL_CAD: 'price_bf_plus_cad',
+    STRIPE_PRICE_BF_PLUS_ANNUAL_USD: 'price_bf_plus_usd',
+    STRIPE_PRICE_BF_MAX_ANNUAL_CAD: 'price_bf_max_cad',
+    STRIPE_PRICE_BF_MAX_ANNUAL_USD: 'price_bf_max_usd',
+    STRIPE_PRICE_PLUS_ANNUAL: 'price_plus_list_cad',
+    STRIPE_PRICE_PLUS_ANNUAL_USD: 'price_plus_list_usd',
+    STRIPE_PRICE_MAX_ANNUAL_CAD: 'price_max_list_cad',
+    STRIPE_PRICE_MAX_ANNUAL_USD: 'price_max_list_usd',
+  };
+
+  it.each([
+    ['price_plus_cad', 'price_plus_list_cad', 'plus', 'CAD'],
+    ['price_plus_usd', 'price_plus_list_usd', 'plus', 'USD'],
+    ['price_max_cad', 'price_max_list_cad', 'family', 'CAD'],
+    ['price_max_usd', 'price_max_list_usd', 'family', 'USD'],
+    ['price_bf_plus_cad', 'price_plus_list_cad', 'plus', 'CAD'],
+    ['price_bf_plus_usd', 'price_plus_list_usd', 'plus', 'USD'],
+    ['price_bf_max_cad', 'price_max_list_cad', 'family', 'CAD'],
+    ['price_bf_max_usd', 'price_max_list_usd', 'family', 'USD'],
+  ] as const)('renews sale price %s at the regular %s', (sale, regular, tier, currency) => {
+    expect(firstYearRenewal(sale, ENV)).toEqual({
+      kind: 'renew_at',
+      priceId: regular,
+      tier,
+      currency,
+    });
+    expect(renewalPriceIdForSubscription(sale, AFTER, ENV)).toBe(regular);
+    expect(renewalPriceIdForSubscription(sale, BEFORE, ENV)).toBe(regular);
+  });
+
+  it('leaves a regular or unknown price renewing on itself', () => {
+    for (const id of ['price_plus_list_cad', 'price_max_list_usd', 'price_other']) {
+      expect(firstYearRenewal(id, ENV)).toEqual({ kind: 'unchanged' });
+      expect(renewalPriceIdForSubscription(id, AFTER, ENV)).toBe(id);
+    }
+  });
+
+  it('names the missing regular id instead of renewing on the sale price', () => {
+    const { STRIPE_PRICE_PLUS_ANNUAL: _cad, ...noPlusCad } = ENV;
+    expect(firstYearRenewal('price_plus_cad', noPlusCad)).toEqual({
+      kind: 'missing_regular_price',
+      envVar: 'STRIPE_PRICE_PLUS_ANNUAL',
+      tier: 'plus',
+      currency: 'CAD',
+    });
+    expect(renewalPriceIdForSubscription('price_plus_cad', AFTER, noPlusCad)).toBeNull();
+    // USD Plus still renews: one missing id does not block the others.
+    expect(renewalPriceIdForSubscription('price_plus_usd', AFTER, noPlusCad)).toBe(
+      'price_plus_list_usd',
+    );
+  });
+
+  it('never renews Max onto Plus or USD onto CAD', () => {
+    const { STRIPE_PRICE_MAX_ANNUAL_USD: _maxUsd, ...noMaxUsd } = ENV;
+    expect(firstYearRenewal('price_max_usd', noMaxUsd)).toMatchObject({
+      kind: 'missing_regular_price',
+      envVar: 'STRIPE_PRICE_MAX_ANNUAL_USD',
+    });
   });
 });

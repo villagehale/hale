@@ -80,17 +80,42 @@ export function promoSeeOffer(locale: Locale): string {
   return 'See the offer';
 }
 
-/** FAQ line for families who join after Dec 31. The amounts stay plain dollar labels. */
-export function promoAfterDec31(locale: Locale, maxLabel: string, plusLabel: string): string {
+/**
+ * FAQ line for families who join after Dec 31. The sale price is the first
+ * year's price; the plan then renews at its regular price (Barton, 2026-12-01).
+ * The amounts stay plain dollar labels.
+ */
+export function promoAfterDec31(
+  locale: Locale,
+  maxLabel: string,
+  plusLabel: string,
+  maxRegularLabel: string,
+  plusRegularLabel: string,
+): string {
   const max = promoPriceLabel(locale, maxLabel);
   const plus = promoPriceLabel(locale, plusLabel);
+  const maxRegular = promoPriceLabel(locale, maxRegularLabel);
+  const plusRegular = promoPriceLabel(locale, plusRegularLabel);
   if (locale === 'fr') {
-    return `Les familles qui s'inscrivent d'ici le 31 décembre paient ${max} pour Max ou ${plus} pour Plus. Les familles qui s'inscrivent après paient le prix habituel.`;
+    return `Les familles qui s'inscrivent d'ici le 31 décembre paient ${max} pour Max ou ${plus} pour Plus la première année. Ensuite, Max se renouvelle à ${maxRegular} et Plus à ${plusRegular}. Les familles qui s'inscrivent après paient le prix habituel.`;
   }
   if (locale === 'zh') {
-    return `12 月 31 日前加入的家庭，Max 付 ${max}，Plus 付 ${plus}。之后加入的家庭付原价。`;
+    return `12 月 31 日前加入的家庭，首年 Max 付 ${max}，Plus 付 ${plus}。之后 Max 按${maxRegular} 续订，Plus 按${plusRegular} 续订。之后加入的家庭付常规价格。`;
   }
-  return `Families who join by Dec 31 pay ${max} for Max or ${plus} for Plus. Families who join after that pay the regular price.`;
+  return `Families who join by Dec 31 pay ${max} for Max or ${plus} for Plus for their first year. After that, Max renews at ${maxRegular} and Plus at ${plusRegular}. Families who join after Dec 31 pay the regular price.`;
+}
+
+/**
+ * Under a sale price on a pricing tier card: it is a first-year price, and the
+ * regular price it renews at. Then the refund line.
+ */
+export function firstYearTierLine(locale: Locale, regularLabel: string): string {
+  const regular = promoPriceLabel(locale, regularLabel);
+  if (locale === 'fr') {
+    return `Prix de la première année. Se renouvelle à ${regular}. Remboursement complet en tout temps si ce n’est pas pour toi.`;
+  }
+  if (locale === 'zh') return `首年价格，之后按${regular} 续订。不合适可随时全额退款。`;
+  return `First-year price. Renews at ${regular}. Full refund anytime if it’s not for you.`;
 }
 
 export function holidayCardLede(locale: Locale): string {
@@ -153,11 +178,7 @@ export function holidayMaxCta(locale: Locale, saleLabel: string): string {
  * Phone hero label under 380px. The amount is the live sale price (`$99/yr`),
  * written the way that locale already writes a price.
  */
-export function heroCompactButton(
-  locale: Locale,
-  plan: 'max' | 'plus',
-  saleLabel: string,
-): string {
+export function heroCompactButton(locale: Locale, plan: 'max' | 'plus', saleLabel: string): string {
   const amount = saleLabel.match(/\$(\d+)/)?.[1] ?? '';
   const name = plan === 'max' ? 'Max' : 'Plus';
   if (locale === 'fr') return `Prends ${name} · ${amount} $`;
@@ -204,16 +225,28 @@ export function splitZhPricingLedeJoin(
   };
 }
 
-export function holidayPricingLede(locale: Locale, plusLabel: string, maxLabel: string): string {
+/**
+ * The /pricing lede. Sale prices are first-year prices; each plan then renews
+ * at its regular price, named here.
+ */
+export function holidayPricingLede(
+  locale: Locale,
+  plusLabel: string,
+  maxLabel: string,
+  plusRegularLabel: string,
+  maxRegularLabel: string,
+): string {
   const plus = promoPriceLabel(locale, plusLabel);
   const max = promoPriceLabel(locale, maxLabel);
+  const plusRegular = promoPriceLabel(locale, plusRegularLabel);
+  const maxRegular = promoPriceLabel(locale, maxRegularLabel);
   if (locale === 'fr') {
-    return `Plus coûte ${plus} et Max coûte ${max}. Inscris-toi d'ici le 31\u00A0décembre. Remboursement complet en tout temps si ce n'est pas pour toi.`;
+    return `Plus coûte ${plus} et Max coûte ${max} la première année, puis ils se renouvellent au prix habituel\u00A0: ${plusRegular} et ${maxRegular}. Inscris-toi d'ici le 31\u00A0décembre. Remboursement complet en tout temps si ce n'est pas pour toi.`;
   }
   if (locale === 'zh') {
-    return `Plus ${plus}，Max ${max}。${ZH_PRICING_LEDE_JOIN}。不合适可随时全额退款。`;
+    return `首年 Plus ${plus}，Max ${max}，之后按常规价格续订：Plus ${plusRegular}，Max ${maxRegular}。${ZH_PRICING_LEDE_JOIN}。不合适可随时全额退款。`;
   }
-  return `Plus is ${plus} and Max is ${max}. Join by Dec\u00A031. ${FOUNDING_REFUND_LINE}`;
+  return `Plus is ${plus} and Max is ${max} for the first year, then they renew at the regular price: ${plusRegular} and ${maxRegular}. Join by Dec\u00A031. ${FOUNDING_REFUND_LINE}`;
 }
 
 export function holidayTierTag(locale: Locale, cyberMonday: boolean): string {
@@ -260,27 +293,41 @@ export function holidayCloseSub(locale: Locale, plusLabel: string): string {
   const name = promoSaleLabel(locale, false);
   const plus = promoPriceLabel(locale, plusLabel);
   if (locale === 'fr') {
-    return `${name}. Plus coûte ${plus}. Inscris-toi d'ici le 31 décembre.`;
+    return `${name}. Plus coûte ${plus} la première année. Inscris-toi d'ici le 31 décembre.`;
   }
-  if (locale === 'zh') return `${name}。Plus ${plus}。12 月 31 日前加入。`;
-  return `${name}. Plus is ${plus}. Join by Dec 31.`;
+  if (locale === 'zh') return `${name}。首年 Plus ${plus}。12 月 31 日前加入。`;
+  return `${name}. Plus is ${plus} for the first year. Join by Dec 31.`;
 }
 
 export function holidayYearlyNote(locale: Locale): string {
   if (locale === 'fr') {
-    return "Plus et Max sont facturés à l'année. Les prix des soldes sont pour les familles qui s'inscrivent d'ici le 31 décembre.";
+    return "Plus et Max sont facturés à l'année. Les prix des soldes valent pour la première année des familles qui s'inscrivent d'ici le 31 décembre. Ensuite, chaque forfait se renouvelle au prix habituel.";
   }
-  if (locale === 'zh') return 'Plus 和 Max 按年计费。特惠价给 12 月 31 日前加入的家庭。';
-  return 'Plus and Max are billed yearly. Sale prices are for families who join by Dec 31.';
+  if (locale === 'zh') {
+    return 'Plus 和 Max 按年计费。特惠价是 12 月 31 日前加入的家庭的首年价格，之后每个方案按常规价格续订。';
+  }
+  return 'Plus and Max are billed yearly. Sale prices are first-year prices for families who join by Dec 31. After the first year, each plan renews at its regular price.';
 }
 
-export function promoFinePrint(locale: Locale, cyberMonday: boolean): string {
+/**
+ * The sale card's fine print, on the home page and /pricing. Sale prices are
+ * first-year prices; it names the regular price each plan renews at.
+ */
+export function promoFinePrint(
+  locale: Locale,
+  cyberMonday: boolean,
+  regular: { plusLabel: string; maxLabel: string },
+): string {
   if (cyberMonday) return billedOnceAYear(locale);
+  const plus = promoPriceLabel(locale, regular.plusLabel);
+  const max = promoPriceLabel(locale, regular.maxLabel);
   if (locale === 'fr') {
-    return "Facturé une fois par année. Les prix des soldes sont pour les familles qui s'inscrivent d'ici le 31 décembre 2026.";
+    return `Facturé une fois par année. Les prix des soldes valent pour la première année des familles qui s'inscrivent d'ici le 31 décembre 2026. Ensuite, Plus se renouvelle à ${plus} et Max à ${max}.`;
   }
-  if (locale === 'zh') return '每年结算一次。特惠价适用于 2026 年 12 月 31 日前加入的家庭。';
-  return 'Billed once a year. Sale prices are for families who join by Dec 31, 2026.';
+  if (locale === 'zh') {
+    return `每年结算一次。特惠价是 2026 年 12 月 31 日前加入的家庭的首年价格。之后 Plus 按${plus} 续订，Max 按${max} 续订。`;
+  }
+  return `Billed once a year. Sale prices are first-year prices for families who join by Dec 31, 2026. After that, Plus renews at ${plus} and Max at ${max}.`;
 }
 
 export function promoTextStart(locale: Locale): string {

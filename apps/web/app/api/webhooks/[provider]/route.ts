@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse, after } from 'next/server';
 import { deliverUnboundCheckoutPurchase, reportBillingPurchase } from '~/lib/billing/conversions';
+import { ensureFirstYearScheduleForEvent } from '~/lib/billing/first-year-schedule';
 import { recordBillingNoticeIntent } from '~/lib/billing/notices/record';
 import { boundWhileEnding, withBoundFamily } from '~/lib/billing/pricing-checkout';
 import { HOT_QUEUE_EXPIRE_SECONDS } from '~/lib/cron/drain';
@@ -8,6 +9,7 @@ import { db } from '~/lib/db';
 import { googlePushSyncEnabled } from '~/lib/integrations/google-push-flag';
 import { handleGooglePushNotification } from '~/lib/integrations/google-push-handle';
 import { pushWebhookDeps } from '~/lib/integrations/google-push-runtime';
+import { pageOps } from '~/lib/monitoring/failure-page';
 import { getQueue } from '~/lib/queue';
 import { getAdapter } from '~/lib/webhooks/registry';
 import { resolveFamilyFromWebhook } from '~/lib/webhooks/resolve-family';
@@ -58,6 +60,13 @@ export async function POST(req: NextRequest, context: RouteContext) {
     } catch {
       return NextResponse.json({ error: 'invalid_json' }, { status: 400 });
     }
+    // Sale prices cover the first year only. A new subscription on one gets a
+    // schedule that renews it at the regular price. Never throws; a failure
+    // pages #ops and the next subscription event retries.
+    await ensureFirstYearScheduleForEvent(billingEvent, {
+      page: (reason) =>
+        pageOps(db(), { site: 'billing_first_year_unscheduled', facts: { reason } }),
+    });
     billingEvent = await withBoundFamily(db(), billingEvent);
     const applied = await applyStripeBillingEvent(billingEvent);
     if (applied.status === 'applied') {

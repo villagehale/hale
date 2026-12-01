@@ -93,7 +93,12 @@ describe('PlanOffer', () => {
     expect(html).toContain('$99/yr');
     expect(html).toContain('Continue to checkout');
     expect(html.replaceAll('$0/mo', '')).not.toContain('/mo');
-    expect(html).not.toContain('$159/yr');
+    // The regular price shows only as what the first-year sale price renews at.
+    expect(html).toContain('$59/yr for the first year.');
+    expect(html).toContain('Then it renews at the regular price, $159/yr.');
+    expect(html).toContain('Then it renews at the regular price, $329/yr.');
+    expect(html).not.toContain('Continue · $159/yr');
+    expect(html).not.toMatch(/locked in|as long as you keep/);
     expect(html).not.toContain('$19');
     expect(html).not.toContain('Continue ·');
     expect(html).not.toMatch(/grey|gray/i);
