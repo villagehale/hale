@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { LegalLayout, type LegalSection, LegalSectionBlock } from '~/components/legal-layout';
+import { tx } from '~/components/redesign/tx';
 import { absolutePageUrl, buildAlternates } from '~/i18n/metadata';
 import { localeHref } from '~/i18n/navigation';
 import type { Locale } from '~/i18n/routing';
@@ -52,6 +53,12 @@ import { assertLocale } from '~/i18n/known-locale';
  * 2026-11-30: The text-message lines no longer name a keyword. A person tells
  * Hale to stop in any words, and the messages stop immediately, until they ask
  * to start again. Carrier rates are unchanged. Counsel should read the diff.
+ *
+ * 2026-12-01: Sloane asked for one line on sale pricing. The first year is
+ * billed at the sale price; the plan then renews on its own each year at the
+ * regular price shown on the pricing page; we send a reminder before it
+ * renews; the refund policy in this section is unchanged. Counsel should
+ * read the diff.
  *
  * app.villagehale.com/terms is now a permanent 308 here (VIL-256) — kept forever,
  * because the mobile app, sent emails and stored consent records all name the old
@@ -132,7 +139,7 @@ export default async function TermsPage({
       locale={locale}
       source={await pageSource(searchParams)}
       title="Terms of Service"
-      lastUpdatedIso="2026-11-30"
+      lastUpdatedIso="2026-12-01"
       intro={
         <p>
           These terms are an agreement between you and Village Hale Technologies Inc.
@@ -268,6 +275,12 @@ export default async function TermsPage({
           Paid plans are Plus and Max. We show the price before you choose a
           paid plan, and we charge you only if you choose one. Full refund anytime if it’s not for
           you. What you already use will not start costing money without notice.
+        </p>
+        <p>
+          {tx(
+            locale,
+            'If you join on a sale price, the first year is billed at that sale price. The plan then renews on its own each year at the regular price shown on the pricing page. We send a reminder before it renews. The refund policy in this section is unchanged.',
+          )}
         </p>
       </LegalSectionBlock>
 
