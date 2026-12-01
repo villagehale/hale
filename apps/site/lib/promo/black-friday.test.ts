@@ -183,9 +183,9 @@ describe('resolveBlackFridayOffer', () => {
     expect(blackFridayPlanButton('en', 'max', '$59/yr')).toBe('Get Max at $59/yr');
     expect(blackFridayPlanButton('en', 'max', '$99/yr')).toBe('Get Max at $99/yr');
     expect(blackFridayPlanButton('fr', 'plus', '$39/yr')).toBe('Prends Plus, 39 $/an');
-    expect(blackFridayPlanButton('fr', 'max', '$99/yr')).toBe('Prends Max à 99 $/an');
-    expect(blackFridayPlanButton('zh', 'max', '$49/yr')).toBe('以每年 $49 开通 Max');
-    expect(blackFridayPlanButton('zh', 'max', '$99/yr')).toBe('以每年 $99 开通 Max');
+    expect(blackFridayPlanButton('fr', 'max', '$99/yr')).toBe('Prends Max, 99 $/an');
+    expect(blackFridayPlanButton('zh', 'max', '$49/yr')).toBe('开通 Max，每年 $49');
+    expect(blackFridayPlanButton('zh', 'max', '$99/yr')).toBe('开通 Max，每年 $99');
     expect(blackFridayMaxHeadline('fr', '$59/yr')).toBe('Cyber Monday : Max à 59 $/an.');
     expect(blackFridayCloseHeadline('zh', '$49/yr')).toBe('Max 每年 $49。');
   });
@@ -379,7 +379,7 @@ describe('in-window pages name only today’s price', () => {
     const fr = french.pricing;
     expect(fr).toContain('Cyber Monday : Max à 59 $/an.');
     expect(fr).toContain('Prends Plus, 39 $/an');
-    expect(fr).toContain('Prends Max à 59 $/an');
+    expect(fr).toContain('Prends Max, 59 $/an');
     expect(fr).not.toContain('Tu textes déjà Hale?');
     expect(fr).toContain('Plus coûte 39 $/an et Max coûte 59 $/an.');
     expect(fr).not.toContain('Ce prix reste quand tu renouvelles.');
@@ -403,7 +403,7 @@ describe('in-window pages name only today’s price', () => {
     const zh = chinese.pricing;
     expect(zh).toContain('网络星期一：Max 每年 $59。');
     expect(zh).toContain('开通 Plus，每年 $39');
-    expect(zh).toContain('以每年 $59 开通 Max');
+    expect(zh).toContain('开通 Max，每年 $59');
     expect(zh).not.toContain('已经在给 Hale 发消息？');
     expect(zh).toContain('Plus 每年 $39，Max 每年 $59。');
     expect(zh).not.toContain('续订时这个价格不变。');

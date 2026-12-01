@@ -65,7 +65,7 @@ it('gives each of the five feature cards one gallery chat scene and types Hale b
   expect(watches.match(/data-motion-typing/g)).toHaveLength(1);
   expect(watches).toContain('class="im-screen" data-motion-scene="chat"');
   expect(watches).toContain('class="im-link"');
-  expect(watches).toContain('With your ok, Hale signs them up');
+  expect(watches).toContain('Hale signs them up when you say yes');
 
   expect(steps(reminds)).toEqual(['0.6', '1.4']);
   expect(reminds.match(/data-motion-typing/g)).toHaveLength(1);
@@ -98,7 +98,7 @@ it('keeps the year-card sentences and leaves HomeMotion as the only player', () 
   expect(home).toContain('I can sign them up');
   expect(home).not.toContain('A seat just ' + 'opened');
   expect(home).not.toContain('Gets the open ' + 'spot');
-  expect(home).toContain('With your ok, Hale signs them up');
+  expect(home).toContain('Hale signs them up when you say yes');
   expect(home).toContain('In the thread already');
   expect(home).toContain("From Maya's school email: the winter concert moved to Thursday at 6.");
   expect(home).toContain('Knows your family');
@@ -112,7 +112,9 @@ it('keeps the year-card sentences and leaves HomeMotion as the only player', () 
 
   const typing = css.match(/\.rd \.im-run > \.im-typing \{[^}]*\}/)?.[0] ?? '';
   expect(typing).toContain('position: absolute');
-  expect(css).toContain('@media (prefers-reduced-motion: reduce) {\n  .rd .im-typing { display: none; }\n}');
+  expect(css).toContain(
+    '@media (prefers-reduced-motion: reduce) {\n  .rd .im-typing { display: none; }\n}',
+  );
   expect(css).toContain('.rd .hs-logi-r { margin-top: var(--s7); align-self: stretch; }');
   expect(css).toContain(
     '@media (min-width: 641px) and (max-width: 1023.98px) {\n  .rd .hs-beats { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto auto 1fr auto auto auto 1fr; row-gap: var(--s6); }\n}',

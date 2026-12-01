@@ -24,6 +24,7 @@ import {
   promoSaleLabel,
   promoSaleLines,
   promoSeeOffer,
+  promoStruckAmount,
   promoTextHale,
   promoTextStart,
   promoYearUnit,
@@ -63,14 +64,6 @@ interface DoorProps {
   prefill: string;
   source?: string | null;
   mode: 'chooser' | 'sms';
-}
-
-function Bubble() {
-  return (
-    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-      <path d="M10 2.75c4.28 0 7.75 2.86 7.75 6.38 0 3.53-3.47 6.38-7.75 6.38-.86 0-1.69-.11-2.46-.33L3.6 16.9a.4.4 0 0 1-.56-.46l.83-2.97C2.88 12.36 2.25 10.8 2.25 9.13c0-3.52 3.47-6.38 7.75-6.38Z" />
-    </svg>
-  );
 }
 
 function Arrow() {
@@ -184,7 +177,7 @@ function PriceLockup({
           {maxPrice.sale}
         </span>
         <span className="promo-price-side" aria-hidden="true">
-          <s className="promo-price-regular">{promoPriceLabel(locale, maxPrice.regularLabel)}</s>
+          <s className="promo-price-regular">{promoStruckAmount(locale, maxPrice.regularLabel)}</s>
           <span className="promo-price-per">
             {symbolAfter ? `${promo.symbol}${promoYearUnit(locale)}` : promoYearUnit(locale)}
           </span>
@@ -196,7 +189,11 @@ function PriceLockup({
         </span>
         <span aria-hidden="true">
           <span className="promo-offer-plus-name">Plus</span>{' '}
-          <s className="promo-price-regular">{promoPriceLabel(locale, shownPlus.regularLabel)}</s>{' '}
+          <s className="promo-price-regular">
+            {locale === 'zh'
+              ? promoStruckAmount(locale, shownPlus.regularLabel)
+              : promoPriceLabel(locale, shownPlus.regularLabel)}
+          </s>{' '}
           <b>{promoPriceLabel(locale, shownPlus.saleLabel)}</b>
         </span>
       </p>
@@ -338,22 +335,18 @@ function SaleCtas({
   checkoutQuery: string;
   door: DoorProps;
 }) {
+  // Max is the dark primary everywhere; the text door is the quiet link under it.
   const text = (
-    <span className="promo-cta" data-promo-weight={buyFirst ? 'text' : 'primary'}>
-      <TextDoor
-        className={buyFirst ? 'promo-lockin' : 'btn btn-hero promo-btn'}
-        placement="promo_section"
-        {...door}
-      >
-        {buyFirst ? null : <Bubble />}
+    <span className="promo-cta" data-promo-weight="text">
+      <TextDoor className="promo-lockin" placement="promo_section" {...door}>
         {promoTextStart(door.locale)}
       </TextDoor>
     </span>
   );
   const buy = (
-    <span className="promo-cta" data-promo-weight={buyFirst ? 'primary' : 'secondary'}>
+    <span className="promo-cta" data-promo-weight="primary">
       <FoundingCheckoutLink
-        className={buyFirst ? 'btn btn-hero promo-btn' : 'promo-lockin'}
+        className="btn btn-hero promo-btn"
         placement="promo_section"
         phase={phase}
         currency={currency}
@@ -380,10 +373,10 @@ function SaleCtas({
     </span>
   );
   return (
-    <div className="promo-ctas" data-promo-cta-order={buyFirst ? 'buy-first' : 'text-first'}>
-      {buyFirst ? buy : text}
+    <div className="promo-ctas" data-promo-cta-order="buy-first">
+      {buy}
       {buyFirst ? plus : null}
-      {buyFirst ? text : buy}
+      {text}
     </div>
   );
 }

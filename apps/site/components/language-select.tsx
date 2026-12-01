@@ -27,7 +27,7 @@ export function LanguageSelect({ locale, label }: { locale: Locale; label: strin
           const base = stripLocalePrefix(window.location.pathname);
           window.location.href = localeHref(event.target.value as Locale, base);
         }}
-        className="cursor-pointer rounded-full border border-rule bg-transparent py-1.5 pl-3 pr-2 text-[13px] text-slate-green transition-colors hover:text-spruce"
+        className="min-h-11 cursor-pointer rounded-full border border-rule bg-transparent py-1.5 pl-3 pr-2 text-[14px] text-slate-green transition-colors hover:text-spruce"
       >
         {routing.locales.map((l) => (
           <option key={l} value={l} translate="no">
