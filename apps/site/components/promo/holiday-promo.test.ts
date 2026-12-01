@@ -133,6 +133,8 @@ for (const { phase, currency } of CASES) {
         expect(body).not.toMatch(/lowest price of the year/i);
         expect(body).toContain('Join by Dec 31.');
         expect(body).not.toContain('Join by Dec 31. Refund anytime.');
+        if (name === 'pricing') expect(html).toContain('Join by Dec\u00A031.');
+        expect(html).toContain('Join by Dec\u00A031');
         expect(body).toContain('Billed once a year.');
         expect(body).not.toContain('This price stays when you renew.');
         if (name === 'pricing') expect(body).toContain('Holiday Sale: join by Dec 31.');
@@ -267,10 +269,10 @@ describe('promo sale label by phase and locale', () => {
   });
 
   it('returns holiday wording, without locked-in, from the Dec 1 banner and card', () => {
-    for (const [locale, label, plusBit, join] of [
-      ['en', 'Holiday Sale', ', Plus $59/yr', 'Join by Dec 31'],
-      ['fr', 'Soldes des Fêtes', ', Plus 59 $/an', "Inscris-toi d'ici le 31 décembre"],
-      ['zh', '节日特惠', ', Plus 每年 $59', '12 月 31 日前加入'],
+    for (const [locale, label, plusBit, join, dateNbsp] of [
+      ['en', 'Holiday Sale', ', Plus $59/yr', 'Join by Dec 31', 'Dec\u00A031'],
+      ['fr', 'Soldes des Fêtes', ', Plus 59 $/an', "Inscris-toi d'ici le 31 décembre", '31\u00A0décembre'],
+      ['zh', '节日特惠', ', Plus 每年 $59', '12 月 31 日前加入', '12\u00A0月\u00A031\u00A0日'],
     ] as const) {
       const bannerHtml = renderToStaticMarkup(createElement(PromoBanner, { promo, locale }));
       const bannerText = text(bannerHtml);
@@ -282,6 +284,7 @@ describe('promo sale label by phase and locale', () => {
       expect(bannerText, locale).toContain(label);
       expect(bannerHtml, locale).toContain(plusBit);
       expect(bannerText, locale).toContain(join);
+      expect(bannerHtml, locale).toContain(dateNbsp);
       expect(bannerHtml, locale).not.toMatch(/locked in|lock in/i);
       expect(card, locale).toContain(label);
       expect(card, locale).toContain(

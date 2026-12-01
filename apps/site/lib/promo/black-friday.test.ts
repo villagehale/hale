@@ -342,7 +342,7 @@ describe('in-window pages name only today’s price', () => {
       expect(body).toContain('Ends in');
       expect(body).toContain('Ends at midnight.');
       expect(body).not.toMatch(
-        /Join by Dec 31|Lock in|for as long as|locked in for life|After today/i,
+        /Join by Dec[\u00A0 ]31|Lock in|for as long as|locked in for life|After today/i,
       );
       expect(body).not.toContain('Plus is $59');
       expect(body).not.toContain('Max is $99');
