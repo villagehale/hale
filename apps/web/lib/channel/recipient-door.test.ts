@@ -273,6 +273,7 @@ const NOT_CHAT_SENDS = new Set([
   'AMBIGUOUS_SEND_CODES',
   'HELD_CONSENT_UNENDED',
   'PREVIEW_CAPTURE_LINE',
+  'previewCaptureLine',
   'linqRefusedForCertain',
   'linqSendMayHaveLanded',
 ]);
