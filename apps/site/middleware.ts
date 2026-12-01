@@ -2,7 +2,13 @@ import createMiddleware from 'next-intl/middleware';
 import type { NextRequest } from 'next/server';
 import { routing } from './i18n/routing';
 import { funnelViewForPath } from './lib/analytics/funnel-views';
-import { PRICING_HEADLINE_HEADER, drawPricingHeadline } from './lib/analytics/pricing-headline-flag';
+import {
+  PRICING_HEADLINE_HEADER,
+  PRICING_HEADLINE_PARAM,
+  drawPricingHeadline,
+  parsePricingHeadlineOverride,
+  pricingHeadlineOverrideActive,
+} from './lib/analytics/pricing-headline-flag';
 import { hasSecretQuery } from './lib/analytics/url-secrets';
 import { promoWindowOpen } from './lib/promo/holiday';
 import {
@@ -62,10 +68,18 @@ export default async function middleware(request: NextRequest) {
     }
   }
   if (drawsPricingHeadline(request.nextUrl.pathname)) {
-    const drew = await drawPricingHeadline();
-    // The page never reads a headline that the request brought.
-    if (drew || request.headers.has(PRICING_HEADLINE_HEADER)) {
-      stampRequestHeader(response, PRICING_HEADLINE_HEADER, drew ?? 'none');
+    // Preview and local only. Production ignores the query even if it is present.
+    const override = pricingHeadlineOverrideActive()
+      ? parsePricingHeadlineOverride(request.nextUrl.searchParams.get(PRICING_HEADLINE_PARAM))
+      : null;
+    if (override) {
+      stampRequestHeader(response, PRICING_HEADLINE_HEADER, override);
+    } else {
+      const drew = await drawPricingHeadline();
+      // The page never reads a headline that the request brought.
+      if (drew || request.headers.has(PRICING_HEADLINE_HEADER)) {
+        stampRequestHeader(response, PRICING_HEADLINE_HEADER, drew ?? 'none');
+      }
     }
   }
   // The next page's tags report where the visitor came from. Not for every address: the

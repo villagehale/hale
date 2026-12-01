@@ -191,6 +191,7 @@ afterEach(async () => {
   document.body.replaceChildren();
   localStorage.clear();
   sessionStorage.clear();
+  window.history.replaceState({}, '', '/pricing');
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
@@ -399,3 +400,31 @@ describe('what the test measures', () => {
     30_000,
   );
 });
+
+describe('a Preview ?pricing_headline= link', () => {
+  it('shows that headline even when this tab kept the other one', async () => {
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    sessionStorage.setItem(KEPT, 'mental_load');
+    window.history.replaceState({}, '', '/pricing?pricing_headline=control');
+    const heading = headingOf(await open({ drew: 'mental_load' }));
+    expect(painted).toEqual({
+      line: HEADLINES.en.CAD.control,
+      headline: 'control',
+      kept: 'control',
+    });
+    expect(heading?.textContent).toBe(HEADLINES.en.CAD.control);
+    expect(heading?.getAttribute('data-pricing-headline')).toBe('control');
+    expect(sessionStorage.getItem(KEPT)).toBe('control');
+    expect(mismatches).toEqual([]);
+  }, 30_000);
+
+  it('is ignored when the build is production', async () => {
+    vi.stubEnv('VERCEL_ENV', 'production');
+    sessionStorage.setItem(KEPT, 'mental_load');
+    window.history.replaceState({}, '', '/pricing?pricing_headline=control');
+    const heading = headingOf(await open({ drew: 'mental_load' }));
+    expect(heading?.textContent).toBe(HEADLINES.en.CAD.mental_load);
+    expect(sessionStorage.getItem(KEPT)).toBe('mental_load');
+  }, 30_000);
+});
+
