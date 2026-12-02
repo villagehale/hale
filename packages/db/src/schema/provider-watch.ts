@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   boolean,
   index,
@@ -10,7 +11,6 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { sql } from 'drizzle-orm';
 import { families } from './families.js';
 import { users } from './users.js';
 
@@ -51,6 +51,14 @@ export const providerWatchTargets = pgTable(
     useProxy: boolean('use_proxy').notNull().default(false),
     enabled: boolean('enabled').notNull().default(true),
     nextRunAt: timestamp('next_run_at', { withTimezone: true }).notNull().defaultNow(),
+    /**
+     * Set while a watch run's browser may still be billing, cleared after the
+     * stop attempt. The orphan reaper keeps a browser these name until
+     * `live_until`. A crash leaves them until then.
+     */
+    liveBrowserId: text('live_browser_id'),
+    liveSessionId: text('live_session_id'),
+    liveUntil: timestamp('live_until', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => ({
@@ -74,6 +82,8 @@ export const providerWatchReadings = pgTable(
     outcome: text('outcome').$type<ProviderWatchOutcome>().notNull(),
     runId: text('run_id'),
     sessionId: text('session_id'),
+    /** Which browser that run used. A record, not a keep signal for the reaper. */
+    browserId: text('browser_id'),
     reading: jsonb('reading').$type<Record<string, unknown> | null>(),
     costUsd: numeric('cost_usd', { precision: 10, scale: 4 }).notNull().default('0'),
     readAt: timestamp('read_at', { withTimezone: true }).notNull(),

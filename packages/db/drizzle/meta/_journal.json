@@ -1800,6 +1800,13 @@
       "when": 1796172800000,
       "tag": "0278_family_trips_household_fit",
       "breakpoints": true
+    },
+    {
+      "idx": 265,
+      "version": "7",
+      "when": 1796230997400,
+      "tag": "0279_browser_use_watch_live",
+      "breakpoints": true
     }
   ]
 }

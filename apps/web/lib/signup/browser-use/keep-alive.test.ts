@@ -34,8 +34,9 @@ describe('parentTakesOverLiveView', () => {
     }
   });
 
-  it('is 15 minutes, never the four-hour API default', () => {
+  it('is 15 minutes, inside the 120–14400 second range', () => {
     expect(CHECKOUT_KEEP_ALIVE_SECONDS).toBe(900);
-    expect(CHECKOUT_KEEP_ALIVE_SECONDS).toBeLessThan(14400);
+    expect(CHECKOUT_KEEP_ALIVE_SECONDS).toBeGreaterThanOrEqual(120);
+    expect(CHECKOUT_KEEP_ALIVE_SECONDS).toBeLessThanOrEqual(14400);
   });
 });

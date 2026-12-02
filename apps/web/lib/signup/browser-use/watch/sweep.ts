@@ -19,6 +19,11 @@ import { BROWSER_USE_WATCH_OUTPUT_SCHEMA, type WatchOutput, parseWatchOutput } f
  * provider_watch_readings row, which the reply model reads as data
  * (./context.ts). Nothing here writes parent-facing words.
  *
+ * The browser is stopped when the run ends (`PATCH /browsers/{id}`
+ * `{"action":"stop"}`). Closing the CDP socket does not end billing. While
+ * the run is still going, `live_browser_id` / `live_session_id` / `live_until`
+ * on the target tell the orphan reaper to leave that browser alone.
+ *
  * SPEND IS CAPPED IN CODE, three ways:
  * - per run: `maxCostUsd` on the run (Browser Use's model-cost cap), and a deadline
  *   after which the run is cancelled;
@@ -46,6 +51,14 @@ export const WATCH_SKILL = 'browser-use-watch';
 /** Status and confirmation reads: Luna on medium (Sloane's audit, item 3). */
 export const WATCH_MODEL = 'gpt-6-luna';
 export const WATCH_MODEL_PARAMS = { reasoning: { effort: 'medium' } } as const;
+/**
+ * V4 `keepAlive` seconds. 120 is the API default; 14400 is the hard cap, not
+ * the default. A watch read has no parent hand-off, so it sends the default
+ * and then stops the browser itself.
+ */
+export const WATCH_KEEP_ALIVE_SECONDS = 120;
+/** So a reaper tick at the deadline cannot win the race with the stop below. */
+const WATCH_LIVE_BUFFER_MS = 60_000;
 const PROXY_COUNTRY = 'ca';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MONTH_MS = 30 * DAY_MS;
@@ -177,8 +190,14 @@ interface RunResult {
   outcome: WatchRunOutcome;
   runId: string | null;
   sessionId: string | null;
+  browserId: string | null;
   output: WatchOutput | null;
   costUsd: number;
+}
+
+function idOrNull(value: string | null | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
 }
 
 async function runTarget(
@@ -188,6 +207,43 @@ async function runTarget(
 ): Promise<RunResult> {
   let runId: string | null = null;
   let sessionId: string | null = null;
+  let browserId: string | null = null;
+  let result: RunResult = {
+    outcome: 'failed',
+    runId: null,
+    sessionId: null,
+    browserId: null,
+    output: null,
+    costUsd: 0,
+  };
+  const finish = (
+    outcome: WatchRunOutcome,
+    costUsd: number,
+    output: WatchOutput | null,
+  ): RunResult => {
+    result = { outcome, runId, sessionId, browserId, output, costUsd };
+    return result;
+  };
+  // Written before the wait so a reaper that overlaps this run sees an owner.
+  // Cleared only after the stop attempt, so a failed stop becomes an orphan
+  // the reaper can stop rather than a browser kept until live_until.
+  const remember = async () => {
+    if (!sessionId && !browserId) return;
+    await database
+      .update(schema.providerWatchTargets)
+      .set({
+        liveBrowserId: browserId,
+        liveSessionId: sessionId,
+        liveUntil: new Date(deps.now().getTime() + WATCH_RUN_DEADLINE_MS + WATCH_LIVE_BUFFER_MS),
+      })
+      .where(eq(schema.providerWatchTargets.id, target.id))
+      .catch((err: unknown) => {
+        console.warn(
+          { error: err instanceof Error ? err.name : 'unknown' },
+          'browser use watch: live browser not recorded',
+        );
+      });
+  };
   try {
     const workspace = await workspaceFor(database, deps.api, target.providerHost);
     const task = taskWithFacts(
@@ -201,23 +257,26 @@ async function runTarget(
       model: WATCH_MODEL,
       modelParams: { ...WATCH_MODEL_PARAMS },
       maxCostUsd: WATCH_RUN_MAX_COST_USD,
+      keepAlive: WATCH_KEEP_ALIVE_SECONDS,
       agentmail: false,
       browserSettings: { proxyCountryCode: target.useProxy ? PROXY_COUNTRY : null, record: false },
     });
     runId = run.id;
-    sessionId = run.sessionId;
+    sessionId = idOrNull(run.sessionId);
+    await remember();
+    if (sessionId) {
+      browserId = await deps.api.browserForSession(sessionId).catch(() => null);
+      if (browserId) await remember();
+    }
     const waited = await waitForRun(deps, run.id);
     const summary = await deps.api.getRun(run.id);
-    sessionId = summary.sessionId || sessionId;
+    sessionId = idOrNull(summary.sessionId) ?? sessionId;
     const costUsd =
       (sessionId ? await deps.api.getSessionCostUsd(sessionId).catch(() => null) : null) ??
       usd(summary.totalCostUsd) ??
       WATCH_RUN_RESERVE_USD;
-    if (waited === 'timeout')
-      return { outcome: 'timeout', runId, sessionId, output: null, costUsd };
-    if (summary.status !== 'completed') {
-      return { outcome: 'failed', runId, sessionId, output: null, costUsd };
-    }
+    if (waited === 'timeout') return finish('timeout', costUsd, null);
+    if (summary.status !== 'completed') return finish('failed', costUsd, null);
     const output = parseWatchOutput(summary.output);
     if (output?.scriptSaved && !workspace.scriptSaved) {
       await database
@@ -225,29 +284,42 @@ async function runTarget(
         .set({ scriptSavedAt: deps.now() })
         .where(eq(schema.providerWatchWorkspaces.providerHost, target.providerHost));
     }
-    if (!output || !output.pageReached) {
-      return { outcome: 'unreadable', runId, sessionId, output, costUsd };
-    }
-    return { outcome: 'read', runId, sessionId, output, costUsd };
+    if (!output || !output.pageReached) return finish('unreadable', costUsd, output);
+    return finish('read', costUsd, output);
   } catch (error) {
     // Once a run exists it costs money whatever failed after it (an API error, a
-    // database write, a bug): try to stop it, and return the reserve so the caller
-    // still writes a failed reading and the day cap counts it.
+    // database write, a bug): try to cancel it, and return the reserve so the
+    // caller still writes a failed reading and the day cap counts it. The
+    // browser stop is the finally below, including when this catch rethrows.
     if (runId !== null) {
-      const created = runId;
-      await deps.api.cancelRun(created).catch(() => undefined);
-      return {
-        outcome: 'api_error',
-        runId,
-        sessionId,
-        output: null,
-        costUsd: WATCH_RUN_RESERVE_USD,
-      };
+      await deps.api.cancelRun(runId).catch(() => undefined);
+      return finish('api_error', WATCH_RUN_RESERVE_USD, null);
     }
-    if (error instanceof BrowserUseApiError) {
-      return { outcome: 'api_error', runId, sessionId, output: null, costUsd: 0 };
-    }
+    if (error instanceof BrowserUseApiError) return finish('api_error', 0, null);
     throw error;
+  } finally {
+    try {
+      if (!browserId && sessionId) {
+        browserId = await deps.api.browserForSession(sessionId).catch(() => null);
+      }
+      if (browserId) {
+        result.browserId = browserId;
+        await deps.api.stopBrowser(browserId).catch(() => undefined);
+      }
+    } finally {
+      if (runId !== null) {
+        await database
+          .update(schema.providerWatchTargets)
+          .set({ liveBrowserId: null, liveSessionId: null, liveUntil: null })
+          .where(eq(schema.providerWatchTargets.id, target.id))
+          .catch((err: unknown) => {
+            console.warn(
+              { error: err instanceof Error ? err.name : 'unknown' },
+              'browser use watch: live browser not cleared',
+            );
+          });
+      }
+    }
   }
 }
 
@@ -305,6 +377,7 @@ export async function runBrowserUseWatchSweep(
       outcome: readingRowOutcome(result.outcome),
       runId: result.runId,
       sessionId: result.sessionId,
+      browserId: result.browserId,
       reading: result.output
         ? {
             fetchedAt: result.output.fetchedAt,
