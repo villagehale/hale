@@ -2,6 +2,13 @@
 // doesn't require real infrastructure. Tests inject their own db handle.
 process.env.DATABASE_URL ??= 'postgres://test:test@localhost:5432/test';
 
+// Removed, not vi.stubEnv and not '': unstubAllEnvs restores whatever a later stub
+// captured, which is already absent, and the worker env schema rejects an empty
+// string. Assigning undefined would store the string "undefined". No test can bring
+// a live key back.
+// biome-ignore lint/performance/noDelete: process.env only unsets with delete
+delete process.env.ANTHROPIC_API_KEY;
+
 // The claim reader enforces by default in production, and it is a real model call
 // (rule #8: no mock). A test that is about it hands a scripted reader or sets the mode;
 // gate.pglite.test.ts deletes this to pin the production default.
@@ -10,6 +17,7 @@ process.env.CLAIM_READER_MODE ??= 'off';
 // #868: keywords.ts is gone; stop/start is a model read. Every test gets the scripted
 // reader unless it hands its own (deps.optOutReader) or installs another.
 import { vi } from 'vitest';
+import { installStubbedDutyJudge } from '~/lib/channel/coparent/duty/scope.fixture';
 import { setSharedOptOutReader } from '~/lib/channel/intake/opt-out-reader';
 import { scriptedOptOutReader } from '~/lib/channel/intake/scripted-opt-out-reader.fixture';
 import { setSharedRecMorningReader } from '~/lib/channel/rec-morning/read';
@@ -20,6 +28,7 @@ import { setSharedSpokenLineWriter } from '~/lib/channel/spoken-line';
 import { scriptedSpokenLineWriter } from '~/lib/testing/spoken-line.fixture';
 
 setSharedOptOutReader(scriptedOptOutReader);
+installStubbedDutyJudge();
 setSharedSpokenLineWriter(scriptedSpokenLineWriter);
 setSharedRecMorningReader(scriptedRecMorningReader);
 setSharedRecMorningTopicPicker(scriptedRecMorningTopicPicker);

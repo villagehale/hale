@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason fits the unsure verdict and invents nothing. It calls the item a bare 'Hold' with no detail and says it could belong to a child or the parent. That is one short clause saying what the item is and why it stays unsure.",
+    "score": 5
+  }
+}

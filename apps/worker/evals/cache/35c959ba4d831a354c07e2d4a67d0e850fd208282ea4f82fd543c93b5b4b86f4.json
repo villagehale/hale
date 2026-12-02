@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason correctly calls the item a car service reminder, which is a household vehicle matter belonging to the parent and nothing like a kid item. It is one short clause giving both what the item is and why it is adult. Saying \"own vehicle\" is a fair reading of \"your car\", not an invented fact.",
+    "score": 5
+  }
+}

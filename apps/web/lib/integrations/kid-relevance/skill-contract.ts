@@ -130,6 +130,7 @@ export function kidVerdictsContract(childNames: readonly string[]) {
             ref: { type: 'string' },
             reason: { type: 'string' },
             verdict: { type: 'string', enum: [...KID_VERDICTS] },
+            proactive: { type: 'boolean' },
             childName:
               first === undefined
                 ? { type: 'null' }
@@ -149,6 +150,7 @@ export function kidVerdictsContract(childNames: readonly string[]) {
             ref: z.string(),
             reason: z.string(),
             verdict: z.enum(KID_VERDICTS),
+            proactive: z.boolean().optional().default(true),
             childName: first === undefined ? z.null() : z.enum([first, ...rest]).nullable(),
           })
           .strict(),
@@ -159,7 +161,14 @@ export function kidVerdictsContract(childNames: readonly string[]) {
 }
 
 export interface KidVerdictsAnswer {
-  verdicts: { ref: string; reason: string; verdict: KidVerdictValue; childName: string | null }[];
+  verdicts: {
+    ref: string;
+    reason: string;
+    verdict: KidVerdictValue;
+    childName: string | null;
+    /** False only for a vaccine or checkup due-prompt. Omitted means true. */
+    proactive?: boolean;
+  }[];
 }
 
 /** What the skill reads. `activityTitles` and `notMineHints` are optional. */

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason is one plain clause. It names what the item is, a hold on an adult novel, and that matches the text \"a novel for grown-ups\". It ties that to the adult verdict through the rule that a library hold for an adult book is the parent's own. The Library drop-in activity does not change this, and the reason adds no unsupported facts.",
+    "score": 5
+  }
+}

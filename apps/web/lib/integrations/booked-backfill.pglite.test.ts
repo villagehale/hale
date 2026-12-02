@@ -113,6 +113,8 @@ function harness(classification: SentinelClassification = classified()): {
       },
       timeZone: async () => 'America/Toronto',
       rereadEnvelope: async () => null,
+      // The kid judge, stubbed. A newsletter still comes back not_parenting from the sentinel.
+      screenFamily: async () => 'kid',
     },
     transport,
     threaded,

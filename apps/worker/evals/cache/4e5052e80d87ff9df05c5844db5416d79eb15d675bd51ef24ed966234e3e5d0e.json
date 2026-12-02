@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is accurate and concise: it says the item is a daycare pickup for Wren, a named child, which is a care arrangement under the kid rules. That supports the kid verdict, and every fact in it comes from the item.",
+    "score": 5
+  }
+}

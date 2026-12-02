@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason fits the `kid` verdict and every fact in it is supported. The item is a daycare (garderie) offering Léo a spot, with a monthly fee, and that is a child's care arrangement. The reason says what the item is and why it is a kid item in one short clause.",
+    "score": 5
+  }
+}

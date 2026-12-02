@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason calls the item a date night at a restaurant, which is the parent's own dinner. The rules list date nights and restaurant bookings as adult items, so the reason matches the adult verdict. It is one plain clause and invents nothing.",
+    "score": 5
+  }
+}

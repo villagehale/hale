@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The item 公司季度会议 is a company quarterly meeting, which is the parent's work. The classifier's one short clause translates it correctly, says what kind of item it is, and gives work as the reason for the adult verdict, with no invented facts.",
+    "score": 5
+  }
+}

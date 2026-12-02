@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason correctly names the item as a library storytime, which is a kid activity on the rule list. That supports the kid verdict, and noting that no child is named is accurate. It is one plain clause with nothing invented. It could have tied storytime to the toddler and preschooler ages, but it is complete as it stands.",
+    "score": 5
+  }
+}

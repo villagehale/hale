@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly says this is a flight whose passenger list names Léo and Mia, two of the children, which makes it a family trip and so kid. It is one short clause and adds no unsupported facts. It calls a delay notice a booking, but that is a harmless simplification.",
+    "score": 5
+  }
+}

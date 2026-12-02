@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause that matches the item and supports the unsure verdict. The item is a hotel booking that gives no guest count and names no child, so under the trip rule it cannot say who is going. The reason states those facts correctly and invents nothing.",
+    "score": 5
+  }
+}

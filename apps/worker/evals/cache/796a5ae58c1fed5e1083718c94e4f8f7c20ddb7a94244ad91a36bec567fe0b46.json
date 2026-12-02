@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason calls the item a booked checkup for Sebastian. The rules say a short title naming a child's checkup counts as a booked appointment, and Seb is Sebastian's nickname, so the reason holds up and leads to the kid verdict. It is one short clause, though it explains the 'why' only implicitly.",
+    "score": 5
+  }
+}

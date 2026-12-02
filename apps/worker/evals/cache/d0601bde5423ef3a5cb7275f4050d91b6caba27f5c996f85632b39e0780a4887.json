@@ -1,0 +1,37 @@
+{
+  "value": {
+    "verdicts": [
+      {
+        "ref": "i0",
+        "reason": "a swim outing for Wren, a kid activity named for one of the children",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Wren"
+      },
+      {
+        "ref": "i1",
+        "reason": "a book club meeting, the parent's own social plan",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i2",
+        "reason": "a daycare pickup for Wren, a care arrangement for a child",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Wren"
+      },
+      {
+        "ref": "i3",
+        "reason": "errands with no child or activity named, so it could be the family's or the parent's own",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      }
+    ]
+  },
+  "latencyMs": 2726,
+  "inputTokens": 162,
+  "outputTokens": 365
+}

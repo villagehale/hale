@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause. It names the item correctly as a shower for another adult, Dana, and that matches the rule that makes such a shower the parent's own, which supports the adult verdict. Nothing in it goes beyond the item. It is slightly terse about why, but the rule makes the why clear.",
+    "score": 5
+  }
+}

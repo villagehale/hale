@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "A daily standup is a recurring work meeting, which the rules explicitly list as the parent's own, so it is adult. The classifier's reason names what the item is (a daily work standup) and why that makes it adult (the parent's job) in one short clause, invents nothing, and matches the verdict.",
+    "score": 5
+  }
+}

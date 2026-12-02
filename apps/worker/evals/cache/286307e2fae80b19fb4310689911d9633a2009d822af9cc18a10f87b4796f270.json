@@ -1,0 +1,177 @@
+{
+  "value": {
+    "verdicts": [
+      {
+        "ref": "i0",
+        "reason": "a daily work standup, the parent's own job",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i1",
+        "reason": "a parent and tot swim class that names Wren, a kid activity",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Wren"
+      },
+      {
+        "ref": "i2",
+        "reason": "a work 1:1 with a colleague identified by a surname and a design role",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i3",
+        "reason": "a dental cleaning that names no one, so it could be a child's or the parent's",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i4",
+        "reason": "a booked 18-month checkup naming Wren and a clinic, not a due-prompt",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Wren"
+      },
+      {
+        "ref": "i5",
+        "reason": "physio for a shoulder, the parent's own health appointment",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i6",
+        "reason": "a library storytime, a kid activity",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      },
+      {
+        "ref": "i7",
+        "reason": "a quarterly planning offsite, a work event",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i8",
+        "reason": "a music class that names Theo, a kid activity",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Theo"
+      },
+      {
+        "ref": "i9",
+        "reason": "a date night at a restaurant, the parent's own dinner",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i10",
+        "reason": "a daycare pickup, a childcare arrangement for the children",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      },
+      {
+        "ref": "i11",
+        "reason": "a party for another child that the family's kids would attend",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      },
+      {
+        "ref": "i12",
+        "reason": "a bare word with no activity or name, so it could be a child's or the parent's",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i13",
+        "reason": "a bare initial with no activity, so it could be a child's or the parent's",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i14",
+        "reason": "a spin class for the parent's own fitness",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i15",
+        "reason": "a mortgage call, the parent's own banking",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i16",
+        "reason": "a baby shower for another adult",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i17",
+        "reason": "a bare busy block with no activity or name, so it could be a child's or the parent's",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i18",
+        "reason": "a hotel reservation with no guest count or child named, so the guests are not known",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i19",
+        "reason": "a restaurant table booking, the parent's own dinner",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i20",
+        "reason": "a registration for a preschool swim class, which fits Theo's age",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Theo"
+      },
+      {
+        "ref": "i21",
+        "reason": "a men's Bible study, a faith group for adults",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i22",
+        "reason": "a baby rhyme time class with spaces available, a kid activity for Wren's age",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Wren"
+      },
+      {
+        "ref": "i23",
+        "reason": "a flight check-in with no guest count or child named, so the traveller is not known",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      }
+    ]
+  },
+  "latencyMs": 9553,
+  "inputTokens": 939,
+  "outputTokens": 2290
+}

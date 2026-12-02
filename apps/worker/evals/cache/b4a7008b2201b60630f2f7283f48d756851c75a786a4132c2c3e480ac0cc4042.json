@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly identifies the item as a school PD-day closure notice, which is on the kid list and supports the kid verdict. It is one plain clause. However, 'the children's school' is a small step beyond the text: the item names Maple Elementary but never says any of the children attend it. That inference is plausible, since Noor is 6, but it is not stated.",
+    "score": 4
+  }
+}

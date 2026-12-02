@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "This is a job-board email advertising an engineering role at Northline, so it belongs to the parent's job search and fits the adult verdict. The classifier's reason says exactly that in one short, accurate clause and adds no unsupported facts.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one short clause. It correctly identifies the item as a job application interview invite, which is the parent's own job search under the rules, and that supports the adult verdict without adding any unsupported facts.",
+    "score": 5
+  }
+}

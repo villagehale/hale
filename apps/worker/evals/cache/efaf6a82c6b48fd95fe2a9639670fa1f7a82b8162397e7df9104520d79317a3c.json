@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Northline's 'is hiring' email listing an engineering role is a job alert, so it belongs to the parent's job search. That makes it the parent's own item, and the classifier's reason says this in one short clause that names the item and supports the adult verdict.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause. It names the item as a work 1:1 and points to the surname and work title, which are the adult marks the rules list for an adult who shares a child's name. That supports the adult verdict, and it adds no facts the item does not give.",
+    "score": 5
+  }
+}

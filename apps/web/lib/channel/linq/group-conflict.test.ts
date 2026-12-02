@@ -623,6 +623,54 @@ describe('clashCalendar', () => {
     expect(clash?.suggested).toBeNull();
   });
 
+  it('a pickup clash names the kid item and not either parent’s adult title', () => {
+    const soccerStart = new Date('2026-09-25T21:00:00.000Z');
+    const soccerEnd = new Date('2026-09-25T22:00:00.000Z');
+    const calendar = clashCalendar({
+      blocks: [
+        block({
+          eventId: 'soccer',
+          title: 'Soccer practice - Noor',
+          start: soccerStart,
+          end: soccerEnd,
+        }),
+        block({
+          eventId: 'call',
+          title: 'Work call',
+          kidRelated: false,
+          start: new Date('2026-09-25T20:45:00.000Z'),
+          end: new Date('2026-09-25T21:30:00.000Z'),
+        }),
+        block({
+          eventId: 'dinner',
+          integrationId: 'gcal-sam',
+          userId: 'sam',
+          title: 'Client dinner',
+          kidRelated: false,
+          start: new Date('2026-09-25T21:30:00.000Z'),
+          end: new Date('2026-09-25T23:00:00.000Z'),
+        }),
+      ],
+      events: [],
+      decided: noDecision,
+    });
+    expect(calendar.plans.map((row) => row.title)).toEqual(['Soccer practice - Noor']);
+    expect(calendar.busy.map((row) => row.personId).sort()).toEqual(['barton', 'sam']);
+    const [clash] = findGroupClashes({ ...calendar, people: [barton, sam], now: NOW });
+    expect(clash).toBeDefined();
+    const line = groupConflictLineInput(clash as NonNullable<typeof clash>, {
+      people: [barton, sam],
+      kids: ['Noor'],
+      timeZone: 'America/Toronto',
+      language: 'en',
+      poll: null,
+    });
+    const body = JSON.stringify(line);
+    expect(body).toContain('Soccer practice - Noor');
+    expect(body).not.toContain('Client dinner');
+    expect(body).not.toContain('Work call');
+  });
+
   it('keeps a non-kid block as busy time only, and skips all-day and cancelled items', () => {
     const calendar = clashCalendar({
       blocks: [

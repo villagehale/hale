@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "A safety recall of an infant carrier is a recall of a baby product, which the rules list as a kid item, so the classifier's reason is a short single clause that says what the item is and correctly supports the kid verdict.",
+    "score": 5
+  }
+}

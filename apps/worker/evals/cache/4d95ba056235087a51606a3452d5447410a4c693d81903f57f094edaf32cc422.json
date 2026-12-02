@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason fits the unsure verdict and is fully supported by the item. 'Hold' is a bare calendar time block with no activity, name or context, and nothing in the context settles who it is for. The reason is one plain clause that says what the item is and why it stays open both ways.",
+    "score": 5
+  }
+}

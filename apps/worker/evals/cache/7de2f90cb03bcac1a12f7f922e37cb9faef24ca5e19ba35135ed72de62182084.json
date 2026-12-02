@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is accurate and fits the unsure verdict: \"Errands after lunch\" is a generic time block that names no child and no activity, and nothing in the context settles whose it is. It is one plain clause, but \"the family's or the parent's own\" is a slightly loose way to put the kid-versus-adult split.",
+    "score": 4
+  }
+}

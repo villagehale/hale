@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The item is a recurring work standup, which the rules list as the parent's own, so 'adult' follows. The classifier's reason is one short plain clause that names what the item is and ties it to the verdict. It adds no unsupported facts.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason says what the item is, a booking for a parent-teacher interview at an elementary school, and that it concerns a child, which is a listed kid category. It supports the kid verdict in one plain clause and invents nothing.",
+    "score": 5
+  }
+}

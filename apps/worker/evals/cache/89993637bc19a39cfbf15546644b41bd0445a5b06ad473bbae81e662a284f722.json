@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly identifies the item as a hotel booking that gives no guest count and names no child, which is exactly the trip rule's case for `unsure`. It is one short, accurate clause that supports the given verdict.",
+    "score": 5
+  }
+}

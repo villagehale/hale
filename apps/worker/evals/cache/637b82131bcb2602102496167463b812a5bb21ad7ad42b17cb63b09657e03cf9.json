@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is accurate and well supported. It correctly calls the email a recruiter's note about a job role, and the rules count job search as the parent's own. It is one short clause, it says what the item is and why that makes it adult, and it adds no unsupported facts.",
+    "score": 5
+  }
+}

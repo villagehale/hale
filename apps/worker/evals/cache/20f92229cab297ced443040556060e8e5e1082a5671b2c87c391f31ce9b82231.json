@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier reads \"Family dinner\" as a meal the whole family shares, which the rules list as a kid item, so the reason supports the given verdict. It is one plain clause stating what the item is and why it is kid, with no invented facts.",
+    "score": 5
+  }
+}

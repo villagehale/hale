@@ -143,6 +143,24 @@ beforeEach(async () => {
 });
 
 describe('judgeKidRelevance', () => {
+  it('stores a vaccine due-prompt as unsure so nothing tracks or texts it', async () => {
+    const { client } = scriptedClient(() => ({
+      verdicts: [
+        {
+          ref: 'i0',
+          reason: 'a checkup that is due and not booked',
+          verdict: 'kid',
+          proactive: false,
+          childName: 'Wren',
+        },
+      ],
+    }));
+    const judged = await judge(client, [item('a', 'Time for vaccines, please book')]);
+    expect(judged).toEqual([expect.objectContaining({ ref: 'a', verdict: 'unsure' })]);
+    const [row] = await storedVerdicts();
+    expect(row).toMatchObject({ itemKey: 'key-a', verdict: 'unsure', childId: null, reason: null });
+  });
+
   it('stores a kid verdict with its child and reason, and an adult one with no reason', async () => {
     const { client } = scriptedClient(
       byText({

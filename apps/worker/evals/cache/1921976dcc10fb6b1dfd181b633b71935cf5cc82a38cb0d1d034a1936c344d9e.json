@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause. It correctly names the item as a school permission form for a field trip, which falls under school forms and events in the kid list and so supports the kid verdict. It adds no unsupported facts. It does not say explicitly why this means kid, but naming a school form makes that clear.",
+    "score": 5
+  }
+}

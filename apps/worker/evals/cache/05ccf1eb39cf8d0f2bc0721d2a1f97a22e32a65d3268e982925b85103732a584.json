@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one short clause. It names what the item is: a flight booked by a corporate travel desk for a sales conference. That makes it plainly a work trip, which supports the adult verdict. Nothing in it is invented.",
+    "score": 5
+  }
+}

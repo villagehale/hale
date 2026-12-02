@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause. It correctly calls the item a hotel booking and points to the missing guest count and the missing child name. Under the trip rule, that is exactly why the verdict is unsure.",
+    "score": 5
+  }
+}

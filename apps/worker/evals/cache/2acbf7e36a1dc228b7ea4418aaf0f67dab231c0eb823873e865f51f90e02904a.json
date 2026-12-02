@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause. It correctly calls the item lodging for more than one guest, citing the 4 guests in the text, and notes that nothing marks it as work travel, which is exactly the trip rule behind a kid verdict. Calling it \"family\" leans slightly beyond the text, but it fits the multi-guest rule and invents no fact.",
+    "score": 5
+  }
+}

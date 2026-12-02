@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause. It names what the item is, a date night at a restaurant, and ties that to the adult verdict as the parent's own plans. That matches the rule that date nights and restaurant bookings belong to the parent. It adds no facts the item does not support.",
+    "score": 5
+  }
+}

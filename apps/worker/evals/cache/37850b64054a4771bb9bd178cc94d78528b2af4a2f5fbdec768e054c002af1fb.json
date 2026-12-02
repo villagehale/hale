@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause that matches the item and supports the unsure verdict. It says what the item is, a clinic appointment reminder, and why it cannot be placed: no child is named and no detail is given, so it fits the 18-month-old Wren and the parent equally. It adds no facts the item does not support.",
+    "score": 5
+  }
+}

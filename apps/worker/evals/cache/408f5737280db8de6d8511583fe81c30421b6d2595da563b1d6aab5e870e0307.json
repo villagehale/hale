@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause. It names the item as a booked checkup for Wren, a child who is 18 months old, which matches the rule that a short calendar title naming a child's checkup counts as a booked appointment, so the verdict is kid. Every fact it uses comes straight from the item and the children list.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one short plain clause. It says what the item is (a soccer practice) and that Noor, one of the children, is named on it. Both facts are supported and lead directly to the kid verdict. It adds no invented facts.",
+    "score": 5
+  }
+}

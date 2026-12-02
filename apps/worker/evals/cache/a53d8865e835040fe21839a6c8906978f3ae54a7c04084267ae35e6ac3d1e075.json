@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause that gets every point right. It identifies the item as a confirmed, already-booked clinic appointment, and it names Léo, one of the children. That directly supports the kid verdict, and it invents nothing the item does not say. It does not call Léo a toddler, though it could have; that small omission is not a flaw.",
+    "score": 5
+  }
+}

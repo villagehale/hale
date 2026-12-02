@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason correctly calls this a job application interview invite, and the rules make job search the parent's own, so it supports the adult verdict. It is one short plain clause that says what the item is and why that leads to the verdict, with no invented facts.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason names the item as a booked checkup for Wren, a child in the family, which supports the kid verdict. Reading a short checkup title as a booked appointment follows the rules. It is one plain clause with no unsupported facts, though it mostly restates the title and leaves the 'why kid' link implicit. It is still adequate and accurate.",
+    "score": 4
+  }
+}

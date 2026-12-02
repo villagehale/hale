@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason correctly calls the item a hotel booking and gives the deciding rule. With no guest count and no child named, a trip falls under the unsure case. That matches the verdict, uses only facts in the text, and is a single plain clause.",
+    "score": 5
+  }
+}

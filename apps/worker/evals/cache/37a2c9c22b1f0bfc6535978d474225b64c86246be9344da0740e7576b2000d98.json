@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is accurate and fits the unsure verdict: this is a bare hotel confirmation with no guest count and no child named, which is exactly the rules' undetermined-trip case. It is one plain clause saying what the item is and why it stays open. Slightly wordy but sound.",
+    "score": 5
+  }
+}

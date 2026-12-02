@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is accurate and matches the verdict. The item is a lodge booking for a family room that names both children, and the trip rule makes such a booking `kid`. It is one plain clause saying what the item is and why. The closing \"a trip for the children\" slightly overstates things, since the two adults are booked too, but it does not misstate any fact.",
+    "score": 5
+  }
+}

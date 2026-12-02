@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause that says what the item is (a soccer practice) and why it is a kid item: it names Noor, a 6-year-old child in the family, and practice is a child's activity. It supports the kid verdict and adds no facts the item lacks.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause that says what the item is: a dental cleaning with no name on it. It also says why that gives `unsure`. A dental cleaning fits the parent's own dentist visit just as well as a child's appointment. Nothing in the children, `activityTitles` or `notMineHints` settles it. The reason supports the verdict it sits beside and invents no facts.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause that says what the item is (a work 1:1) and why it is adult: the person has a surname and a work title (Product), so this is not six-year-old Mia. That matches the verdict and the rule for adults who share a child's name, and it adds no unsupported facts.",
+    "score": 5
+  }
+}

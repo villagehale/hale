@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason says what the item is: a generic errands block that names no child and no activity. It then gives a fitting why for unsure: errands could be the family's or the parent's own. That is one plain clause, supported by the item and consistent with the verdict, with no invented facts.",
+    "score": 5
+  }
+}

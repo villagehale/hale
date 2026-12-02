@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is accurate and matches the 'unsure' verdict. 'Busy' is a bare time block with no activity and no name, and nothing in the context settles whose it is. The reason is one plain clause that says both what the item is and why that leads to the verdict.",
+    "score": 5
+  }
+}

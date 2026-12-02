@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason identifies the item as a pediatric checkup for Sebastian. That matches the nickname 'Seb' and his 15-month age, and a booked child appointment is a kid item. Calling it 'booked' follows the rule that a short title naming a child's checkup and doctor counts as a scheduled appointment, so nothing is unsupported. It is one plain clause backing the kid verdict.",
+    "score": 5
+  }
+}

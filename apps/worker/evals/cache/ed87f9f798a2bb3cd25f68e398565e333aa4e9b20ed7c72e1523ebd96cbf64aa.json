@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The item asks who will take 18-month-old Wren to swim on Saturday, which is a drop-off arrangement for her activity and so a kid item. The classifier's reason supports `kid` in one clause, ties it to Wren by name, and adds no unsupported facts. It is slightly off on the 'what': it calls the item a 'swim outing' rather than a question about who takes her. It is also a little redundant.",
+    "score": 4
+  }
+}

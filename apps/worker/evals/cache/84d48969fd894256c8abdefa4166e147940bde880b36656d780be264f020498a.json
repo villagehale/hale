@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause. It names what the item is, a family room booking, and why it is kid: it names both children. That matches the trip rule and adds no unsupported facts.",
+    "score": 5
+  }
+}

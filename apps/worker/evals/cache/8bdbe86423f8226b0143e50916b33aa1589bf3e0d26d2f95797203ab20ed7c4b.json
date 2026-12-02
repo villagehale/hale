@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one accurate clause: this is a flight notice whose passenger list names the children Léo and Mia, which makes it a family trip and so kid. It slightly mislabels a delay notice as a booking, but the kind and the why still hold and match the verdict.",
+    "score": 5
+  }
+}

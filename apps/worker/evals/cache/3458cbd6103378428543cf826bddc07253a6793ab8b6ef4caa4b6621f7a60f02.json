@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause. It says the item is a team offsite, which is the parent's own work and is listed under adult in the rules. That matches the verdict, and it adds nothing the item does not support.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly reads the item as a bare errands time block that names no child and has no activity, so it is open both ways, which supports unsure. It is one plain clause with no invented facts.",
+    "score": 5
+  }
+}

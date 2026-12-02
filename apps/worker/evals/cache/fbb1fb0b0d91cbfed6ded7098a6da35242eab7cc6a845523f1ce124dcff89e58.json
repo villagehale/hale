@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one short clause that names what the item is, a job-hiring alert, and ties it to the parent's own job search, which the rules list as adult. It invents nothing and matches the verdict.",
+    "score": 5
+  }
+}

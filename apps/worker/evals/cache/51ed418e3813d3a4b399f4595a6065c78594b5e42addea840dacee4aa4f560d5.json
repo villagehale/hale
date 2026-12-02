@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one short clause that says what the item is: a quarterly planning offsite. It gives why that is adult: it is the parent's work, and offsites are listed as the parent's own. It supports the given verdict, adds no unsupported facts, and is more than the title copied back.",
+    "score": 5
+  }
+}

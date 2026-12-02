@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly says the item is a bare \"Call\" with no name or activity, which could belong to a child or the parent, and that supports the unsure verdict in one short clause with no invented facts.",
+    "score": 5
+  }
+}

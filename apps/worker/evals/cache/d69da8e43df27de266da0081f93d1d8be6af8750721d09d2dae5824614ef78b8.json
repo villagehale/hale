@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause. It correctly calls the item a kid activity (soccer practice), notes that it names the child Ezra, and so supports the kid verdict with no invented facts.",
+    "score": 5
+  }
+}

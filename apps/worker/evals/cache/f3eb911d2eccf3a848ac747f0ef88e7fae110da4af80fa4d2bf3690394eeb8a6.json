@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "A Tablebook reservation for two is a restaurant booking, which the rules list as the parent's own, so adult fits. The classifier's single clause names what the item is and gives that reason, and adds no unsupported facts.",
+    "score": 5
+  }
+}

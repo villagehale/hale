@@ -140,6 +140,8 @@ function harness(byMessage: Record<string, SentinelClassification> = {}): Harnes
       threadMessage: async () => 'conv-1',
       timeZone: async () => FAMILY_TIMEZONE,
       rereadEnvelope: async () => null,
+      // The kid judge, stubbed. These tests are about the sentinel and the occasion claim.
+      screenFamily: async () => 'kid',
     },
   };
   return h;

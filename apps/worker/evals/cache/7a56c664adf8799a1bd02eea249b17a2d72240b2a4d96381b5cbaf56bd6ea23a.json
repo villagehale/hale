@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly calls this Wren's booked checkup, not a due-prompt, which matches the rule that a short title naming a child's checkup counts as scheduled, and it supports the kid verdict in one clause. It gives the what but leaves the why for kid implicit, which is fine, and it invents nothing.",
+    "score": 5
+  }
+}

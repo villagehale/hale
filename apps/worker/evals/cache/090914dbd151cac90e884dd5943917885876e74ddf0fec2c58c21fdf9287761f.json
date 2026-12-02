@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause that says what the item is: a daycare pickup for Wren, who is named among the children. It ties that to the care-arrangement rule, which supports the kid verdict. No facts are invented.",
+    "score": 5
+  }
+}

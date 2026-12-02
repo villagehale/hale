@@ -1,0 +1,65 @@
+{
+  "value": {
+    "verdicts": [
+      {
+        "ref": "c0",
+        "reason": "a swim activity for Mia, a child on the list",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Mia"
+      },
+      {
+        "ref": "c1",
+        "reason": "a work 1:1 with a colleague who has a surname and work title, not one of the children",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "c2",
+        "reason": "a birthday party named for Mia, one of the children",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Mia"
+      },
+      {
+        "ref": "c3",
+        "reason": "an alumni dinner RSVP, the parent's own social event",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "e0",
+        "reason": "a booked 15-month checkup for Sebastian with a named doctor",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Sebastian"
+      },
+      {
+        "ref": "e1",
+        "reason": "a coffee invitation sent by a Sebastian who is an adult friend, since a 15-month-old cannot send it",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "e2",
+        "reason": "a library hold for an adult novel, the parent's own book",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "e3",
+        "reason": "a registration for Parent and Tot Swim, a toddler class matching a kid activity, for Sebastian at 15 months",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Sebastian"
+      }
+    ]
+  },
+  "latencyMs": 5328,
+  "inputTokens": 328,
+  "outputTokens": 1059
+}

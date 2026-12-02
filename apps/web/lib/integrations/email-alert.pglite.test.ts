@@ -181,6 +181,8 @@ function harness(
     /** The appointment read. Unset answers "not the same, no clash". */
     judgment?: (facts: AppointmentFacts) => Promise<AppointmentRead> | AppointmentRead;
     judgmentThrows?: boolean;
+    /** The kid-item classifier, in place of a model. Unset is a stub that says kid. */
+    scope?: 'kid' | 'adult' | 'unsure' | 'held';
   } = {},
 ): Harness {
   const transport = new FakeTransport();
@@ -217,6 +219,7 @@ function harness(
         if (over.classifyThrows) throw new Error('gmail messages.get 503');
         return over.classification ?? classified();
       },
+      screenFamily: async () => over.scope ?? 'kid',
       gate: over.productionGate
         ? (request) => assertProactiveSendAllowed(request, buildOutboundGatePorts(db.database))
         : async () => over.verdict ?? { allowed: true, optOut: 'full' },
@@ -309,6 +312,35 @@ beforeEach(async () => {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
+});
+
+describe('the family-scope gate', () => {
+  it('does not text, book, or call the sentinel for an adult email', async () => {
+    const h = harness({ scope: 'adult' });
+    await expect(alert(h)).resolves.toBe('not_about_the_kids');
+    expect(h.classifyCalls).toBe(0);
+    expect(h.writer.seen).toEqual([]);
+    expect(h.transport.sent).toEqual([]);
+  });
+
+  it('stays quiet on a due-prompt the classifier will not track', async () => {
+    const h = harness({ scope: 'unsure' });
+    await expect(alert(h)).resolves.toBe('not_about_the_kids');
+    expect(h.classifyCalls).toBe(0);
+  });
+
+  it('retries next sweep when the scope judge does not answer', async () => {
+    const h = harness({ scope: 'held' });
+    await expect(alert(h)).resolves.toBe('classifier_failed');
+    expect(h.classifyCalls).toBe(0);
+    expect(h.transport.sent).toEqual([]);
+  });
+
+  it('lets a kid email through to the sentinel', async () => {
+    const h = harness({ scope: 'kid' });
+    await expect(alert(h)).resolves.toBe('sent');
+    expect(h.classifyCalls).toBe(1);
+  });
 });
 
 describe('alertParentForEmail', () => {
