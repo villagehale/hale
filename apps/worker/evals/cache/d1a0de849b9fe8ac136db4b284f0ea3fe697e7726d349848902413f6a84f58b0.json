@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Registration opened, but while I was checking the final total the site placed the order for Ada's Preschool Swim Sun 10:00 ($98), so I can't tell whether the card was charged or she's registered. Check for an email from the site, and the open browser (it stays open about 15 minutes), before paying again."
+  },
+  "latencyMs": 1986,
+  "usage": {
+    "input_tokens": 398,
+    "output_tokens": 103,
+    "cache_read_input_tokens": 3000,
+    "cache_creation_input_tokens": 0
+  }
+}

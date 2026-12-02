@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "No problem, I won't register Ada for Preschool Swim on Dec 1. If you change your mind before it opens, just say so."
+  },
+  "latencyMs": 1837,
+  "usage": {
+    "input_tokens": 293,
+    "output_tokens": 48,
+    "cache_read_input_tokens": 3000,
+    "cache_creation_input_tokens": 0
+  }
+}

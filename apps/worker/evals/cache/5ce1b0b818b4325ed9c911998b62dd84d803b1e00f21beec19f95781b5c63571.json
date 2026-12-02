@@ -1,0 +1,19 @@
+{
+  "value": {
+    "bubbles": [
+      "Le site t'a envoyé un code à usage unique par texto ou par courriel. Ce lien ouvre le site pour que tu le tapes sur la page, puis tu touches « terminé ». Il reste ouvert 13 minutes.",
+      "Après, je continue l'inscription. Rien n'est encore inscrit."
+    ],
+    "card": {
+      "title": "Entrer le code reçu sur register.example-rec.test",
+      "description": "Pour Preschool Swim Sat 9:00"
+    }
+  },
+  "latencyMs": 2703,
+  "usage": {
+    "input_tokens": 205,
+    "output_tokens": 166,
+    "cache_read_input_tokens": 2014,
+    "cache_creation_input_tokens": 0
+  }
+}

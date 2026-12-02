@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Preschool Swim Sun 10:00 for Ada is in the cart at $98, but the site asked for the card's security code, so I stopped and nothing was charged. The browser stays open about 9 minutes for you to finish."
+  },
+  "latencyMs": 1804,
+  "usage": {
+    "input_tokens": 395,
+    "output_tokens": 79,
+    "cache_read_input_tokens": 3000,
+    "cache_creation_input_tokens": 0
+  }
+}

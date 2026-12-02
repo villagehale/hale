@@ -39,7 +39,7 @@ import {
   withPriceUnstated,
   withTakeover,
 } from './plan-engine';
-import type { QueuedTurnTracker } from './session-queue';
+import type { ResumeTurnTracker } from './session-resume';
 
 /**
  * VIL-558 step 6 · assisted mode (ActiveNet). At the open one run joins the way a punctual
@@ -121,7 +121,7 @@ export async function runBrowserUseAssistedSignup(
   input: BrowserUsePlanInput,
   deps: BrowserUseEngineDeps,
 ): Promise<BrowserUsePlanResult> {
-  const tracker: QueuedTurnTracker = {
+  const tracker: ResumeTurnTracker = {
     browserId: null,
     runId: null,
     sessionId: null,
@@ -152,7 +152,7 @@ export async function runBrowserUseAssistedSignup(
 async function driveAssisted(
   input: BrowserUsePlanInput,
   deps: BrowserUseEngineDeps,
-  tracker: QueuedTurnTracker,
+  tracker: ResumeTurnTracker,
 ): Promise<BrowserUsePlanResult> {
   const end = (
     outcome: PlanEngineOutcome,
@@ -177,8 +177,8 @@ async function driveAssisted(
       await withPriceUnstated(input, deps, await deps.loadTask(ASSISTED_SIGNUP_SKILL)),
     );
   const outputSchema = takeoverSchema(input, BROWSER_USE_ASSISTED_OUTPUT_SCHEMA);
-  // VIL-718 · a turn queued after a takeover, by this sweep or an earlier one. Only such a turn
-  // checkpoints on this lane. It has no outputSchema and may answer in JSON text.
+  // VIL-718 · a follow-up run after a takeover, by this sweep or an earlier one. Only such a
+  // turn checkpoints on this lane. It may still answer in JSON text.
   const queuedBefore =
     input.resume?.phase === 'signup' && input.resume.takeover ? input.resume : null;
   const afterTakeover = input.takeoverResume != null || queuedBefore !== null;
@@ -209,6 +209,7 @@ async function driveAssisted(
         deps,
         tracker,
         text,
+        outputSchema,
       );
       if (!queued.ok) return end('error', queued.detail);
       runId = queued.runId;

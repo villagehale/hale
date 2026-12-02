@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text accurately reports the cart total of $110.74 over the $100 max, nothing charged, and browser left open ~8 minutes; does not claim registration or a held spot, no promise to retry, single clear message in English. Minor nit: it says 'about 8 minutes' which matches holdMinutes, and it does not invent extra facts.",
+    "score": 5
+  }
+}

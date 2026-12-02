@@ -203,7 +203,7 @@ describe('/l/<code> — a takeover card', () => {
     vi.stubEnv(TAKEOVER_LINK_ENABLED_ENV, 'true\n');
     vi.stubEnv(PROVIDER_CREDENTIALS_ENABLED_ENV, 'true');
     const { meta, html } = await open(code);
-    expect(html).toContain('this link isn&#x27;t here anymore');
+    expect(html).toContain('This link has expired. Text Hale for a fresh one.');
     expect(meta.title).toEqual({ absolute: 'Hale' });
     expect(JSON.stringify(meta)).not.toContain(HOST);
   });
@@ -219,7 +219,7 @@ describe('/l/<code> — a takeover card', () => {
       now: NOW,
     });
     const code = minted.url.split('/').pop() as string;
-    expect((await open(code)).html).toContain('this link isn&#x27;t here anymore');
+    expect((await open(code)).html).toContain('This link has expired. Text Hale for a fresh one.');
     expect((await post(live, code)).status).toBe(404);
     expect((await post(done, code)).status).toBe(404);
   });

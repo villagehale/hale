@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Card title is in Spanish and names the sign-in step and register.example-rec.test; description gives the session label in Spanish-compatible form. Bubbles are Spanish, two short bubbles, state sign-in with own account, tap listo, 13 minutes, assisted carry-on for review and submit, and nothing registered. No link, no name on card, no price, no invented time beyond 13 minutes and facts. Minor: the card description is only the session label, which matches the watchFor requirement.",
+    "score": 5
+  }
+}

@@ -2212,7 +2212,6 @@ describe('VIL-718 · a takeover on a plan bound by the pre-flight', () => {
   const CART_READ_SKILL = '# skill browser-use-cart-read';
   const PRICE_UNSTATED_SKILL = '# skill browser-use-price-unstated';
   const TAKEOVER_SKILL = '# skill browser-use-takeover';
-  const QUEUED = 'run-q';
   const AT_CHECKOUT = {
     outcome: 'reached_checkout',
     detail: 'none',
@@ -2232,13 +2231,18 @@ describe('VIL-718 · a takeover on a plan bound by the pre-flight', () => {
 
   /**
    * The real engine over a fake Browser Use. Its agent answers as its task tells it: the
-   * first run stops at a code, and the turn after the parent's done reaches checkout, with
-   * the cart line copied only when the task asks for it.
+   * first run stops at a code, and the follow-up after the parent's done reaches checkout,
+   * with the cart line copied only when the task asks for it.
    */
   function bindingEngine(cart: typeof CART_READ) {
     const clock = { now: NOW };
-    const created: Array<{ task: string; outputSchema: unknown }> = [];
-    const queued: string[] = [];
+    const created: Array<{
+      task: string;
+      outputSchema: unknown;
+      sessionId: string | null;
+      browserSettings: unknown;
+      keepAlive: unknown;
+    }> = [];
     const answer = (task: string) => {
       if (!task.startsWith(RESUME_SKILL)) {
         return { ...AT_CHECKOUT, outcome: 'needs_human', detail: 'verification_code' };
@@ -2252,24 +2256,16 @@ describe('VIL-718 · a takeover on a plan bound by the pre-flight', () => {
       const path = `${parsed.pathname.replace('/api/v4', '')}${parsed.search}`;
       if (method === 'POST' && path === '/runs') {
         const body = JSON.parse(String(init.body));
-        created.push({ task: String(body.task), outputSchema: body.outputSchema });
+        created.push({
+          task: String(body.task),
+          outputSchema: body.outputSchema,
+          sessionId: typeof body.sessionId === 'string' ? body.sessionId : null,
+          browserSettings: body.browserSettings ?? null,
+          keepAlive: body.keepAlive ?? null,
+        });
         const id = `run-${created.length}`;
         taskOf.set(id, String(body.task));
         return Response.json({ id, sessionId: 'bu-session-1' });
-      }
-      if (method === 'POST' && path === '/sessions/bu-session-1/queue') {
-        const text = String(JSON.parse(String(init.body)).text);
-        queued.push(text);
-        taskOf.set(QUEUED, text);
-        return Response.json({
-          id: 7,
-          sessionId: 'bu-session-1',
-          runId: QUEUED,
-          status: 'dispatched',
-        });
-      }
-      if (method === 'PATCH' && path === '/sessions/bu-session-1/cost-cap') {
-        return Response.json({});
       }
       if (path === '/browsers/browser-1') return Response.json({ solveCaptchas: false });
       if (path === '/sessions/bu-session-1/cost') {
@@ -2296,8 +2292,7 @@ describe('VIL-718 · a takeover on a plan bound by the pre-flight', () => {
         id: run,
         status: 'completed',
         sessionId: 'bu-session-1',
-        // A queued turn has no outputSchema: it answers in JSON text.
-        output: run === QUEUED ? JSON.stringify(output) : output,
+        output,
         error: null,
         totalCostUsd: '0.0400',
       });
@@ -2315,7 +2310,7 @@ describe('VIL-718 · a takeover on a plan bound by the pre-flight', () => {
       settlePayment: (input: Parameters<typeof settleBrowserUsePlanPayment>[0]) =>
         settleBrowserUsePlanPayment(input, engine),
     };
-    return { runner, created, queued, clock };
+    return { runner, created, clock };
   }
 
   /** Parks the bound plan on a code, has the parent tap done, and runs the turn after it. */
@@ -2361,7 +2356,7 @@ describe('VIL-718 · a takeover on a plan bound by the pre-flight', () => {
       notices,
       plan: result.plans.find((p) => p.offerId === family.offerId),
       ordinary: engine.created[0],
-      resumed: engine.queued[0] ?? '',
+      resumed: engine.created[1]?.task ?? '',
     };
   }
 
@@ -2422,7 +2417,13 @@ describe('VIL-718 · a takeover on a plan bound by the pre-flight', () => {
     expect(notices).toEqual([
       expect.objectContaining({ detail: 'payment_off', charged: 'nothing', liveViewUrl: LIVE }),
     ]);
-    expect(engine.created).toHaveLength(1);
+    // The first run and the follow-up on the same session. No review and no payment run.
+    expect(engine.created).toHaveLength(2);
+    expect(engine.created[1]).toMatchObject({
+      sessionId: 'bu-session-1',
+      browserSettings: null,
+      keepAlive: 900,
+    });
   });
 
   it('a cart that differs from the approval stops at checkout with nothing charged', async () => {
@@ -2441,9 +2442,9 @@ describe('VIL-718 · a takeover on a plan bound by the pre-flight', () => {
         cartDifferences: ['kid'],
       }),
     ]);
-    // No checkout review and no payment run: the first run and the queued turn only.
-    expect(engine.created).toHaveLength(1);
-    expect(engine.queued).toHaveLength(1);
+    // No checkout review and no payment run: the first run and the follow-up only.
+    expect(engine.created).toHaveLength(2);
+    expect(engine.created[1]?.sessionId).toBe('bu-session-1');
   });
 
   it.each([

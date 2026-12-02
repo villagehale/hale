@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Ada 的 Preschool Swim 周日 10:00 报名已经开放,但我没能登录你的市政账号,所以没有报名,也没有扣款。你可以自己登录后直接报名,或者重新保存一下登录信息再告诉我。"
+  },
+  "latencyMs": 2206,
+  "usage": {
+    "input_tokens": 309,
+    "output_tokens": 94,
+    "cache_read_input_tokens": 3000,
+    "cache_creation_input_tokens": 0
+  }
+}

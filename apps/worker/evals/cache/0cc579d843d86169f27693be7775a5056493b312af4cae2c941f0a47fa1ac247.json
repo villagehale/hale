@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text accurately says the registration is filled in but not submitted, that the parent must check, tick any waiver, submit and pay, and uses the correct $98 total. It says not registered yet, makes no spot-held claim, no promise to retry, one ask, and is in English. The line about the browser staying open about 15 minutes matches holdMinutes; it doesn't mention the link but the watchFor says a link follows, which is acceptable.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text accurately says the session is in the cart at $98, nothing was charged, the site asked for the security code, and the parent finishes in the open browser within about 9 minutes. It does not claim registration or a held spot, makes no promise to retry, and stays in English with one clear ask. Minor issue: it says the browser stays open 'about 9 minutes' without the link being referenced, but the link-follows note is consistent with watchFor.",
+    "score": 5
+  }
+}

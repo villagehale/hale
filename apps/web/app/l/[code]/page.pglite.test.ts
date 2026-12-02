@@ -149,7 +149,7 @@ describe('/l/<code> — the login card and its page', () => {
     const fresh = await mintAgain();
 
     const gone = await open(replaced);
-    expect(gone.html).toContain('this link isn&#x27;t here anymore');
+    expect(gone.html).toContain('This link has expired. Text Hale for a fresh one.');
     expect(gone.html).not.toContain(HOST);
     expect(gone.meta.title).toEqual({ absolute: 'Hale' });
     expect(gone.meta.description).toBeNull();

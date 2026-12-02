@@ -239,7 +239,14 @@ export function browserUseApi(options: {
         });
         return { id: run.id, sessionId: run.sessionId };
       } catch (error) {
-        if (error instanceof BrowserUseApiError && error.status === UNPROCESSABLE) {
+        // A 422 is the captcha-solver refusal only when this run asked for a browser.
+        // A follow-up on an existing session sends no browserSettings, so its 422 is a
+        // plain refusal of the turn.
+        if (
+          browserSettings &&
+          error instanceof BrowserUseApiError &&
+          error.status === UNPROCESSABLE
+        ) {
           throw new CaptchaSolverNotOff(error.status, error.path);
         }
         throw error;

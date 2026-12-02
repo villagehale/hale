@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Perfect, I'll join the open for Ada on Tuesday, Dec 1 at 7:00 p.m. Eastern. If you also queue on your own phone or computer, the family holds two places in line."
+  },
+  "latencyMs": 2032,
+  "usage": {
+    "input_tokens": 303,
+    "output_tokens": 73,
+    "cache_read_input_tokens": 3000,
+    "cache_creation_input_tokens": 0
+  }
+}

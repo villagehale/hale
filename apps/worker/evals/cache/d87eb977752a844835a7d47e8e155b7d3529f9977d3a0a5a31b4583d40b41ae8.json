@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text accurately says the Sunday 10:00 session went into the cart at $98, Hale stopped before paying, nothing was charged, and the browser stays open about 8 minutes for the parent to pay. It does not claim registration or a held spot, which matches run.confirmed false. It mentions 'payment is off' indirectly as 'not paying for registrations right now', which is acceptable and not system talk. Tone is plain and warm; the ask is single and clear. Minor issue: it does not say a link follows, but that is optional and the link is added by code. Otherwise it fits the facts well.",
+    "score": 5
+  }
+}

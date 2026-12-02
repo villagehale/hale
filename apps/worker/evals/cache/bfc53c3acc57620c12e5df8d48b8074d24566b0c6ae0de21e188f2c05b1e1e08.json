@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Card title is in English and names the sign-in step and host; description gives the session label from loginCard. Bubbles state the link opens the site for the parent to sign in with their own login and tap done, the 13-minute window is stated once, and that Hale carries on after done in auto mode. Nothing is registered and no spot is held is stated. No child name, price, link, or 'my browser'. Only issue: second bubble says 'Nothing is registered yet', which is accurate and not a claim of a hold, so no deduction needed. Note the card description uses 'Sat 9:00' in the session label, consistent with facts.",
+    "score": 5
+  }
+}

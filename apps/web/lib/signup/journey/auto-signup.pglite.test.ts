@@ -10,8 +10,8 @@ import { Journey, PLAN_NOTICE, TAKEOVER_NOTICE, TAKEOVER_UNFINISHED } from './ha
 
 /**
  * VIL-877 / VIL-825 PR 12 · the auto-registration journey against a fake portal.
- * No Browser Use call, no model call, no parent-text matching. SMS code and captcha
- * resume are expected to fail until VIL-897 confirms the queued turn.
+ * No Browser Use call, no model call, no parent-text matching. An SMS code or a
+ * captcha resumes as a follow-up run on the same session and reaches checkout.
  */
 const NOW = new Date('2026-12-02T15:00:00.000Z');
 
@@ -165,10 +165,7 @@ describe.sequential('auto-signup journey', () => {
     );
   }, 20_000);
 
-  // VIL-897 · the queued resume stays pending after the parent finishes an SMS code,
-  // so this sweep times out instead of reaching checkout. The assertion is the
-  // behaviour once that turn is confirmed.
-  it.fails(
+  it(
     'resumes an SMS code through to checkout',
     async () => {
       const journey = await start(['code']);
@@ -195,8 +192,7 @@ describe.sequential('auto-signup journey', () => {
     );
   }, 20_000);
 
-  // VIL-897 · same pending resume after a captcha.
-  it.fails(
+  it(
     'resumes a captcha through to checkout',
     async () => {
       const journey = await start(['captcha']);

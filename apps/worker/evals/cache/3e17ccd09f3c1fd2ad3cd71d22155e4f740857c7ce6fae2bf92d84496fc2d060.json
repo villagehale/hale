@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "L'inscription d'Ada a ouvert et j'ai mis Preschool Swim dim. 10:00 au panier (98 $), mais le site n'indique pas la devise du total, donc je n'ai pas payé : rien n'a été débité et Ada n'est pas encore inscrite. Le navigateur reste ouvert environ 8 minutes pour que tu vérifies et paies toi-même."
+  },
+  "latencyMs": 4848,
+  "usage": {
+    "input_tokens": 798,
+    "output_tokens": 284,
+    "cache_read_input_tokens": 6000,
+    "cache_creation_input_tokens": 0
+  }
+}
