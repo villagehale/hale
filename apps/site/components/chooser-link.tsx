@@ -6,8 +6,7 @@ import type { Locale } from '~/i18n/routing';
 import { reportMetaLeadTap } from '~/lib/analytics/meta-lead-client';
 import { useAnalytics } from '~/lib/analytics/posthog-provider';
 import { readFirstTouchSourceCode } from '~/lib/analytics/source-code';
-import { platformFromUa } from '~/lib/chooser';
-import { primaryTextTarget } from '~/lib/primary-cta';
+import { armInAppCopy, textHalePlan } from '~/lib/in-app-text';
 
 /**
  * The primary "Text Hale" door — header pill, hero, closing band, and every
@@ -17,10 +16,13 @@ import { primaryTextTarget } from '~/lib/primary-cta';
  * already validated one). An `sms:` link is a dead click on Windows and Linux,
  * so the HTML never contains one. After hydration, iPhone, iPad, Mac, and
  * Android retarget the same anchor at the messaging app, prefilled, in the
- * form that OS reads (`&body=` on Apple, `?body=` on Android). The label does
- * not change, so the upgrade does not move layout. The click event follows
- * the href: `cta_message_click` while it is a navigation, `cta_text_click`
- * once it opens a composer.
+ * form that OS reads (`&body=` on Apple, `?body=` on Android). Instagram and
+ * Facebook swallow that link: Android navigates to an SMS intent, and either
+ * app copies the number when the page is still showing. The label does not
+ * change until that copy confirms, so the upgrade does not move layout. The
+ * click event follows the href: `cta_message_click` while it is a navigation,
+ * `cta_text_click` once it opens a composer. One tap, one event — the copy is
+ * not a second one.
  *
  * THE BODY-TOKEN SEAM (poster attribution): the `(via <code>)` token comes from
  * the remembered first-touch code, falling back to the server-validated `source`
@@ -36,6 +38,7 @@ export function ChooserLink({
   smsNumber,
   prefill,
   source = null,
+  copiedLabel = 'Copied',
 }: {
   locale: Locale;
   placement: string;
@@ -48,18 +51,21 @@ export function ChooserLink({
   prefill: string | null;
   /** A `?s=` code the server already validated. The no-JS href carries it. */
   source?: string | null;
+  /** Shown after a blocked in-app tap copies the number. Never the digits. */
+  copiedLabel?: string;
 }) {
   const capture = useAnalytics();
   const base = localeHref(locale, '/text');
   const [target, setTarget] = useState(
-    primaryTextTarget({
-      platform: 'unknown',
+    textHalePlan({
+      ua: null,
       smsNumber,
       prefill,
       source,
       textPath: base,
     }),
   );
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     let storage: Pick<Storage, 'getItem' | 'setItem'> | null = null;
@@ -73,8 +79,8 @@ export function ChooserLink({
     const code = readFirstTouchSourceCode(window.location.search, storage) ?? source;
     const ua = typeof navigator === 'undefined' ? null : (navigator.userAgent ?? null);
     setTarget(
-      primaryTextTarget({
-        platform: platformFromUa(ua),
+      textHalePlan({
+        ua,
         smsNumber,
         prefill,
         source: code,
@@ -82,6 +88,12 @@ export function ChooserLink({
       }),
     );
   }, [base, smsNumber, prefill, source]);
+
+  useEffect(() => {
+    if (!copied) return;
+    const id = window.setTimeout(() => setCopied(false), 2000);
+    return () => window.clearTimeout(id);
+  }, [copied]);
 
   return (
     <a
@@ -98,9 +110,32 @@ export function ChooserLink({
             : { cta_placement: placement },
         );
         reportMetaLeadTap();
+        armInAppCopy({
+          plan: target,
+          number: smsNumber,
+          writeText: writeClipboard,
+          stillHere: () => document.visibilityState !== 'hidden',
+          confirm: () => setCopied(true),
+          later: (fn, ms) => {
+            window.setTimeout(fn, ms);
+          },
+        });
       }}
     >
-      {children}
+      {copied ? copiedLabel : children}
     </a>
   );
+}
+
+/** The clipboard needs the tap's gesture. A missing or throwing API is a denied copy. */
+function writeClipboard(text: string): Promise<void> {
+  try {
+    const clip = navigator.clipboard;
+    if (!clip || typeof clip.writeText !== 'function') {
+      return Promise.reject(new Error('clipboard'));
+    }
+    return clip.writeText.call(clip, text);
+  } catch (error) {
+    return Promise.reject(error instanceof Error ? error : new Error('clipboard'));
+  }
 }
