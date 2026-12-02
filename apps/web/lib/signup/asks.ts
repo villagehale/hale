@@ -71,9 +71,13 @@ export async function loadLiveAsks(
   database: Database,
   input: { familyId: string; parentUserId: string; now: Date; openQuestions: readonly Asked[] },
 ): Promise<LiveAsk[]> {
+  // Off REGISTRATION_PLAN_RUN_FAMILIES a family starts no plan, but one already running stays
+  // the parent's to take back (VIL-871).
   const plans = registrationPlanRunEnabled(input.familyId)
     ? await loadConversablePlans(database, input)
-    : [];
+    : registrationPlanRunEnabled(undefined)
+      ? (await loadConversablePlans(database, input)).filter((plan) => plan.status === 'running')
+      : [];
   const planIds = new Set(plans.map((plan) => plan.offerId));
   const oneShots = (await loadPendingOffers(database, input.familyId)).filter(
     (offer) => !planIds.has(offer.id),

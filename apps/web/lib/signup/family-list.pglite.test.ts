@@ -402,7 +402,7 @@ describe('the plan lane, REGISTRATION_PLAN_RUN_FAMILIES', () => {
     expect(after.plans.map((plan) => plan.offerId)).toEqual([leftPlan]);
   });
 
-  it('a plan claimed before its provider run began waits off the list; the ops stop lets it go with no run', async () => {
+  it('a plan whose claim stored no run id waits off the list; the ops stop lets it go and starts no run', async () => {
     await db.database.delete(schema.authorizedSignupOffers);
     const listed = await household();
     const left = await household();
@@ -485,6 +485,78 @@ describe('the plan lane, REGISTRATION_PLAN_RUN_FAMILIES', () => {
     const { notices } = await runDueSignupPlanPrep(db.database, { now: NOW }, deps);
     expect(notices.map((notice) => notice.offerId)).toEqual([listedPlan]);
     expect(delivered).toEqual([listedPlan]);
+  });
+
+  it("off the list, a plan already running is still the parent's to take back", async () => {
+    await db.database.delete(schema.authorizedSignupOffers);
+    const listed = await household();
+    const left = await household();
+    const running = await planned(left);
+    await db.database
+      .update(schema.authorizedSignupOffers)
+      .set({
+        status: 'submitting',
+        planResume: { phase: 'signup', runId: 'run-left', sessionId: null, browserId: null },
+        planLeaseUntil: null,
+      })
+      .where(eq(schema.authorizedSignupOffers.id, running));
+    const keep = await askStamp(db.database, {
+      familyId: left.familyId,
+      parentUserId: left.parentUserId,
+      offerIds: [running],
+    })();
+    await keep(await sentSignupText(db.database, left));
+    vi.stubEnv('REGISTRATION_PLAN_RUN_FAMILIES', listed.familyId);
+    const asksOf = async () =>
+      (
+        await loadLiveAsks(db.database, {
+          familyId: left.familyId,
+          parentUserId: left.parentUserId,
+          now: NOW,
+          openQuestions: [],
+        })
+      ).map((ask) => (ask.lane === 'plan' ? ask.plan.status : ask.lane));
+    // With the run flag off for every family no sweep carries it, and it is no ask, as on main.
+    vi.stubEnv('REGISTRATION_PLAN_RUN_ENABLED', '');
+    expect(await asksOf()).toEqual([]);
+    vi.stubEnv('REGISTRATION_PLAN_RUN_ENABLED', 'true');
+    expect(await asksOf()).toEqual(['running']);
+
+    const [inbound] = await db.database
+      .insert(schema.channelMessages)
+      .values({
+        familyId: left.familyId,
+        parentUserId: left.parentUserId,
+        channel: 'imessage',
+        direction: 'in',
+        category: 'reply',
+        status: 'delivered',
+        body: 'stop the swim registration',
+        inGroup: false,
+        sentAt: NOW,
+      })
+      .returning({ id: schema.channelMessages.id });
+    const result = await runAuthorizedSignup(
+      db.database,
+      {
+        familyId: left.familyId,
+        parentUserId: left.parentUserId,
+        body: 'stop the swim registration',
+        inboundChannelMessageId: inbound?.id ?? null,
+        existingThread: true,
+        now: NOW,
+      },
+      {
+        planReader: { read: async () => ({ verdict: 'take_back', named: null }) },
+        planWriter: { write: async () => 'A text the model wrote.' },
+      },
+    );
+    expect(result.outcome).toBe('plan_cancelled');
+    const [row] = await db.database
+      .select({ at: schema.authorizedSignupOffers.planCancelRequestedAt })
+      .from(schema.authorizedSignupOffers)
+      .where(eq(schema.authorizedSignupOffers.id, running));
+    expect(row?.at).not.toBeNull();
   });
 
   it("off the list, the family's asks and new offers are the plan lane's off: one-shot, no open time", async () => {

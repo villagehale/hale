@@ -963,7 +963,11 @@ async function runOnePlan(
         childFirstName: identity.childFirstName ?? '',
         siblingFirstNames: await siblingFirstNames(database, plan),
         timeZone: termsTimeZone(host, await parentTimeZone(database, plan.parentUserId)),
-        freeCheckoutEnabled: registrationFreeCheckoutEnabled(plan.familyId),
+        // VIL-871. A plan carried off REGISTRATION_PLAN_RUN_FAMILIES finishes only what was
+        // under way: it starts no review and no checkout, free or paid.
+        freeCheckoutEnabled:
+          registrationFreeCheckoutEnabled(plan.familyId) &&
+          registrationPlanRunEnabled(plan.familyId),
         priorChargeNow: priorCharge,
       }
     : null;
@@ -984,7 +988,10 @@ async function runOnePlan(
       waiverAccepted: plan.waiverAccepted,
       // A card only on an approval bound to the terms read from the page; without one the
       // run stops at checkout as with the switch off, and the parent pays in the live view.
-      paymentEnabled: binding !== null && browserUseSignupPaymentEnabled(plan.familyId),
+      paymentEnabled:
+        binding !== null &&
+        browserUseSignupPaymentEnabled(plan.familyId) &&
+        registrationPlanRunEnabled(plan.familyId),
       binding,
       credentials,
       accountCreate: providerAccountCreateEnabled(),

@@ -317,7 +317,7 @@ async function household(name = 'Ada') {
 type Household = Awaited<ReturnType<typeof household>>;
 
 /** A plan due now, bound to the terms Hale read, on a saved login with its browser profile. */
-async function boundPlan(url = PLAN_URL) {
+async function boundPlan(url = PLAN_URL, cents = 9800) {
   const f = await household();
   const stored = await recordSignupOffer(db.database, {
     familyId: f.familyId,
@@ -373,7 +373,7 @@ async function boundPlan(url = PLAN_URL) {
       sessions: [
         {
           sessionId: 'sat-0900',
-          rates: [{ rate: 'resident', cents: 9800 }],
+          rates: [{ rate: 'resident', cents }],
           tax: 'included',
           source: 'course_model',
         },
@@ -387,7 +387,10 @@ async function boundPlan(url = PLAN_URL) {
           program: { courseIds: ['c-1'], name: 'Preschool Swim' },
           startsAt: SESSIONS[0]?.startsAt ?? '',
           sharesDate: false,
-          amount: { kind: 'exact', cents: [9800], currency: 'cad', plusTax: null },
+          amount:
+            cents === 0
+              ? { kind: 'free' }
+              : { kind: 'exact', cents: [cents], currency: 'cad', plusTax: null },
         },
       ],
       quantity: 1,
@@ -920,6 +923,61 @@ describe('a plan whose family leaves REGISTRATION_PLAN_RUN_FAMILIES', () => {
     await onTheTestClock(paying.familyId);
     await record();
     expect(sentFor(paying.familyId).map((event) => event.properties.result)).toEqual(['confirmed']);
+  });
+
+  /** A plan whose signup run is going when its sweep dies; then the next sweep, on or off the list. */
+  async function carried(input: {
+    listed: boolean;
+    cents?: number;
+    first?: Record<string, unknown>;
+  }) {
+    await db.database.delete(schema.authorizedSignupOffers);
+    const service = fakeBrowserUse(input.first);
+    const f = await boundPlan(PLAN_URL, input.cents);
+    vi.stubEnv('REGISTRATION_FREE_CHECKOUT_FAMILIES', f.familyId);
+    vi.stubEnv('REGISTRATION_PLAN_RUN_FAMILIES', f.familyId);
+    await sweep(
+      new Life(),
+      NOW,
+      service,
+      (method, path) => method === 'GET' && /\/runs\/run-1(\/|$)/.test(path),
+    );
+    expect((await offerRow(f.offerId))?.planResume).toMatchObject({
+      phase: 'signup',
+      runId: 'run-1',
+    });
+    if (!input.listed) {
+      vi.stubEnv('REGISTRATION_PLAN_RUN_FAMILIES', 'aaaaaaaa-1111-4111-8111-111111111111');
+    }
+    await sweep(new Life(), new Date(NOW.getTime() + PLAN_LEASE_MS + MIN), service);
+    return {
+      skills: service.skills.length,
+      status: (await offerRow(f.offerId))?.status,
+      finished: (await stepsOf(f.offerId)).filter((row) => row.step === 'plan_finished'),
+    };
+  }
+
+  it('a run carried off the list finishes only what is under way: it stops at checkout for the parent, with no review and no payment run', async () => {
+    const off = await carried({ listed: false });
+    expect(off.skills).toBe(1);
+    expect(off.status).toBe('handed_back');
+    expect(off.finished).toEqual([
+      expect.objectContaining({ outcome: 'needs_human', detail: 'payment_off', notice: 'sent' }),
+    ]);
+    // Control: on the list, the same run is reviewed and paid.
+    const on = await carried({ listed: true });
+    expect(on.skills).toBe(3);
+    expect(on.status).toBe('completed');
+  });
+
+  it('a free order carried off the list is not completed either', async () => {
+    vi.stubEnv('REGISTRATION_FREE_CHECKOUT_ENABLED', 'true');
+    const free = { ...AT_CHECKOUT, cart_total_cents: 0 };
+    const off = await carried({ listed: false, cents: 0, first: free });
+    expect(off.skills).toBe(1);
+    expect(off.finished).toEqual([expect.objectContaining({ detail: 'payment_off' })]);
+    // Control: on the list, the free order's review starts.
+    expect((await carried({ listed: true, cents: 0, first: free })).skills).toBeGreaterThan(1);
   });
 
   it('a payment whose run id was never stored is settled as unknown off the list, and never paid again', async () => {
