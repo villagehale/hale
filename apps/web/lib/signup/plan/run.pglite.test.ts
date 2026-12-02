@@ -1767,8 +1767,6 @@ describe("a run's last text that was not written or not sent (BROWSER_USE_SIGNUP
   const HARDENING = 'BROWSER_USE_SIGNUP_HARDENING_ENABLED';
   const page = (offerId: string, charged: string) =>
     `Hale: ops page. site registration_notice_failed. charged ${charged}. ref ${offerId}.`;
-  const unwritten = (offerId: string) =>
-    `Hale: ops page. site registration_text_unwritten. moment run_notice. ref ${offerId}.`;
   const NOT_PAID: BrowserUsePlanResult = {
     ...PAID,
     outcome: 'needs_human',
@@ -1843,34 +1841,17 @@ describe("a run's last text that was not written or not sent (BROWSER_USE_SIGNUP
   };
 
   it.each<
-    [
-      string,
-      (family: Family) => Promise<{ notify: PlanRunDeps['notifyParent']; sent: string[] }>,
-      (offerId: string) => string[],
-      'failed' | 'sent',
-    ]
+    [string, (family: Family) => Promise<{ notify: PlanRunDeps['notifyParent']; sent: string[] }>]
   >([
-    [
-      'the writer answers nothing, with no approval',
-      async () => notifier(null),
-      () => [],
-      'failed',
-    ],
+    ['the writer answers nothing, with no approval', async () => notifier(null)],
     [
       'the writer answers nothing, on a bound approval',
       async (family) => {
         await bindTerms(family);
         return notifier(null);
       },
-      (offerId) => [unwritten(offerId)],
-      'failed',
     ],
-    [
-      'the transport refuses it',
-      async () => notifier('Sunday is in.', refuses),
-      () => [],
-      'failed',
-    ],
+    ['the transport refuses it', async () => notifier('Sunday is in.', refuses)],
     [
       'the notifier throws',
       async () => ({
@@ -1879,45 +1860,152 @@ describe("a run's last text that was not written or not sent (BROWSER_USE_SIGNUP
         },
         sent: [],
       }),
-      () => [],
-      'failed',
     ],
-    [
-      'an earlier attempt claimed it and died',
-      async (family) => {
-        await ledger(family, { status: 'queued', sentAt: null });
-        return notifier('Sunday is in.');
-      },
-      () => [],
-      'sent',
-    ],
-    [
-      'an earlier attempt claimed it and was refused',
-      async (family) => {
-        await ledger(family, { status: 'failed', sentAt: null });
-        return notifier('Sunday is in.');
-      },
-      () => [],
-      'sent',
-    ],
-  ])(
-    '%s: one page, nothing sent, and the last row stands; off, as main',
-    async (_name, arrange, mainPages, mainNotice) => {
-      const off = await ended('', arrange);
-      expect(off.posted).toEqual(mainPages(off.family.offerId));
-      expect(off).toMatchObject({
-        sent: [],
-        finished: { step: 'plan_finished', notice: mainNotice },
+  ])('%s: one page, nothing sent, hardening on or off', async (_name, arrange) => {
+    for (const flag of ['', 'true']) {
+      const result = await ended(flag, arrange);
+      expect(result.sent).toEqual([]);
+      expect(result.posted).toEqual([page(result.family.offerId, 'nothing')]);
+      expect(result.finished).toMatchObject({
+        step: 'plan_finished',
+        notice: 'failed',
+        charged: 'nothing',
       });
+    }
+  });
 
-      const on = await ended('true', arrange);
-      expect(on.posted).toEqual([page(on.family.offerId, 'nothing')]);
-      expect(on).toMatchObject({
-        sent: [],
-        finished: { step: 'plan_finished', notice: 'failed', charged: 'nothing' },
-      });
+  it.each(['queued', 'failed'] as const)(
+    'a %s notice Linq never accepted is sent once, then a later sweep sends nothing',
+    async (status) => {
+      for (const flag of ['', 'true']) {
+        vi.stubEnv(HARDENING, flag);
+        const posted = stubOpsSlack();
+        const family = await plannedFamily();
+        await ledger(family, { status, sentAt: null });
+        const first = notifier('Sunday is in.');
+        await runDueSignupPlans(
+          db.database,
+          { now: NOW },
+          { ...deps(engineLike(NOT_PAID).runner).deps, notifyParent: first.notify },
+        );
+        expect(first.sent).toEqual([`Sunday is in.\n${AUTO_URL}`]);
+        expect(posted).toEqual([]);
+        expect((await steps(family.offerId)).at(-1)).toMatchObject({
+          step: 'plan_finished',
+          notice: 'sent',
+        });
+        const again = notifier('Sunday is in.');
+        await runDueSignupPlans(
+          db.database,
+          { now: NOW },
+          { ...deps(engineLike(NOT_PAID).runner).deps, notifyParent: again.notify },
+        );
+        expect(again.sent).toEqual([]);
+      }
     },
   );
+
+  it('a notice Linq already accepted is not sent again, and an unconfirmed one is not retried', async () => {
+    const accepted = await ended('', async (family) => {
+      await db.database.insert(schema.channelMessages).values({
+        familyId: family.familyId,
+        parentUserId: family.parentUserId,
+        channel: 'sms',
+        direction: 'out',
+        category: 'reply',
+        templateKey: PLAN_NOTICE_TEMPLATE,
+        dedupeKey: `${PLAN_NOTICE_TEMPLATE}:${family.offerId}`,
+        status: 'queued',
+        sentAt: null,
+        providerMessageId: 'prov-landed',
+      });
+      return notifier('Sunday is in.');
+    });
+    expect(accepted.sent).toEqual([]);
+    expect(accepted.posted).toEqual([]);
+    expect(accepted.finished).toMatchObject({ notice: 'sent' });
+
+    const unclear = await ended('', async (family) => {
+      await db.database.insert(schema.channelMessages).values({
+        familyId: family.familyId,
+        parentUserId: family.parentUserId,
+        channel: 'sms',
+        direction: 'out',
+        category: 'reply',
+        templateKey: PLAN_NOTICE_TEMPLATE,
+        dedupeKey: `${PLAN_NOTICE_TEMPLATE}:${family.offerId}`,
+        status: 'failed',
+        sentAt: null,
+        errorCode: 'unconfirmed:TypeError',
+      });
+      return notifier('Sunday is in.');
+    });
+    expect(unclear.sent).toEqual([]);
+    expect(unclear.posted).toEqual([page(unclear.family.offerId, 'nothing')]);
+    expect(unclear.finished).toMatchObject({ notice: 'failed' });
+  });
+
+  it('a killed sweep tells the parent without starting the engine', async () => {
+    const family = await plannedFamily();
+    await db.database
+      .update(schema.authorizedSignupOffers)
+      .set({
+        status: 'handed_back',
+        planPendingNotice: {
+          outcome: 'needs_human',
+          detail: 'spending_cap',
+          charged: 'nothing',
+          confirmed: false,
+          choiceIndex: null,
+          cartTotalCents: null,
+          amountChargedCents: null,
+          holdExpiresAt: null,
+          receiptOwed: false,
+          alreadyTold: null,
+        },
+      })
+      .where(eq(schema.authorizedSignupOffers.id, family.offerId));
+    const run = vi.fn();
+    const { notify, sent } = notifier('Sunday is in.');
+    await runDueSignupPlans(
+      db.database,
+      { now: NOW },
+      {
+        ...deps({
+          run,
+          release: async () => null,
+          settlePayment: async () => {
+            throw new Error('no payment');
+          },
+        }).deps,
+        notifyParent: notify,
+      },
+    );
+    expect(run).not.toHaveBeenCalled();
+    expect(sent).toEqual([`Sunday is in.\n${AUTO_URL}`]);
+    const [row] = await db.database
+      .select({ pending: schema.authorizedSignupOffers.planPendingNotice })
+      .from(schema.authorizedSignupOffers)
+      .where(eq(schema.authorizedSignupOffers.id, family.offerId));
+    expect(row?.pending).toBeNull();
+    expect((await steps(family.offerId)).some((step) => step.step === 'plan_finished')).toBe(true);
+    const again = notifier('Sunday is in.');
+    await runDueSignupPlans(
+      db.database,
+      { now: NOW },
+      {
+        ...deps({
+          run,
+          release: async () => null,
+          settlePayment: async () => {
+            throw new Error('no payment');
+          },
+        }).deps,
+        notifyParent: again.notify,
+      },
+    );
+    expect(again.sent).toEqual([]);
+  });
 
   it.each<[string, BrowserUsePlanResult]>([
     ['nothing', NOT_PAID],
@@ -1986,6 +2074,17 @@ describe("a run's last text that was not written or not sent (BROWSER_USE_SIGNUP
       expect(result.posted).toEqual([]);
       expect(result.finished).toMatchObject({ step: 'plan_finished', notice });
     }
+  });
+
+  it('an unwritten notice tells #ops once with hardening off, and sends nothing', async () => {
+    const off = await ended('', async () => notifier(null));
+    expect(off.sent).toEqual([]);
+    expect(off.posted).toEqual([page(off.family.offerId, 'nothing')]);
+    expect(off.finished).toMatchObject({
+      step: 'plan_finished',
+      notice: 'failed',
+      charged: 'nothing',
+    });
   });
 
   it('pages after the last row is written', async () => {

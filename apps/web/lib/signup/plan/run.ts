@@ -1,4 +1,4 @@
-import { type Database, schema } from '@hale/db';
+import { type Database, type SignupPlanPendingNotice, schema } from '@hale/db';
 import { and, eq, ne } from 'drizzle-orm';
 import { noteRegistrationRunFailed, noteTaskCompleted } from '~/lib/analytics/product-hooks';
 import { readParentLanguage } from '~/lib/channel/parent-language';
@@ -30,20 +30,17 @@ import {
 } from '../browser-use/plan-engine';
 import { browserUseProxyFor } from '../browser-use/proxy';
 import { type ReceiptResult, captureMaskedReceipt } from '../browser-use/receipt';
+import { remoteProfileDeleterFromEnv } from '../browser-use/runner';
 import { loadProviderSession, recordBrowserUseProfile } from '../browser-use/vault';
 import { signupProviderHost, typedOutsideGrant } from '../consent';
 import { providerAccountCreateEnabled, providerCredentialsEnabled } from '../credentials/flag';
 import { markCredentialsStale, readCredentialsForRun } from '../credentials/store';
+import { signupVerifiedConfirmationEnabled } from '../flag';
 import { loginLinkExpiresAt } from '../login-link/code';
 import { mintFreshLoginLink } from '../login-link/store';
 import { BROWSER_USE_REGISTRATION_RESERVE_USD, signupSpendingCap } from '../run';
 import { releaseSignupHelpAttempt, signupHelpSlotReleaseEnabled } from '../signup-help-season';
-import {
-  loadSignupIdentity,
-  markOffer,
-  recordBrowserUseCost,
-  reserveBrowserUseAllowance,
-} from '../store';
+import { loadSignupIdentity, recordBrowserUseCost, reserveBrowserUseAllowance } from '../store';
 import { takeoverLinkEnabled } from '../takeover/flag';
 import { TAKEOVER_MAX_ROUNDS, type TakeoverPurpose, takeoverPurpose } from '../takeover/purpose';
 import { lapseTakeover, letGoOfTakeover, markTakeoverQueued } from '../takeover/store';
@@ -52,14 +49,23 @@ import { registrationFreeCheckoutEnabled, registrationPreflightEnabled } from '.
 import { priorChargeMayExist } from '../terms/prior-charge';
 import { type SignupTermsRow, loadSignupTerms, someOfferHasTerms } from '../terms/store';
 import type { CartDifference } from '../terms/types';
+import { pageUnheardPlan } from '../unheard';
 import { registrationUrlAllowed } from '../url';
+import { recordVerifiedRegistration } from '../verified-confirmation';
 import { childFirstName, parentTimeZone } from './conversation';
 import {
   registrationPlanAtOpenEnabled,
   registrationPlanRunEnabled,
   registrationTakeBackUnverifiedEnabled,
 } from './flag';
-import { signupPlanPrepDepsFromEnv } from './notice';
+import { PLAN_RECEIPT_TEMPLATE, signupPlanPrepDepsFromEnv } from './notice';
+import {
+  claimUnnoticedPlan,
+  clearPlanPendingNotice,
+  commitPlanEnding,
+  finishStoredNotice,
+  replacePlanPendingNotice,
+} from './pending';
 import {
   type PlanNoticeKind,
   type PlanPrepDeps,
@@ -226,6 +232,137 @@ export type PlanSweepResult =
   | { skipped: 'flag_off' | 'not_configured'; plans: [] }
   | { skipped: null; plans: PlanRunSummary[] };
 
+const UNNOTICED_PLAN_CAP = 8;
+
+/**
+ * VIL-874. A sweep that died after storing an ending and before `plan_finished` still owes
+ * the parent that text. This never starts the engine. One pass, then the row is finished.
+ */
+async function deliverUnnoticedPlanEndings(
+  database: Database,
+  notifyParent: PlanRunDeps['notifyParent'],
+): Promise<PlanRunSummary[]> {
+  const summaries: PlanRunSummary[] = [];
+  for (let n = 0; n < UNNOTICED_PLAN_CAP; n += 1) {
+    const offer = await claimUnnoticedPlan(database);
+    if (!offer) break;
+    const pending = offer.pending ?? {
+      outcome: 'error',
+      detail: 'unreadable_output',
+      charged: 'unknown' as const,
+      confirmed: false,
+      choiceIndex: null,
+      cartTotalCents: null,
+      amountChargedCents: null,
+      holdExpiresAt: null,
+      receiptOwed: false,
+      alreadyTold: null,
+    };
+    if (!offer.pending) {
+      await pageUnheardPlan(database, offer.offerId, 'unknown');
+    }
+    const [row] = await database
+      .select({ registrationUrl: schema.authorizedSignupOffers.registrationUrl })
+      .from(schema.authorizedSignupOffers)
+      .where(eq(schema.authorizedSignupOffers.id, offer.offerId))
+      .limit(1);
+    let host: string | null = null;
+    try {
+      host = row ? signupProviderHost(new URL(row.registrationUrl).hostname) : null;
+    } catch {
+      host = null;
+    }
+    let notice: PlanNotice = pending.alreadyTold ?? 'withheld';
+    if (pending.alreadyTold === null && offer.pending) {
+      const facts: PlanOutcomeNotice = {
+        offerId: offer.offerId,
+        familyId: offer.familyId,
+        parentUserId: offer.parentUserId,
+        outcome: pending.outcome as PlanRunOutcome,
+        detail: pending.detail as PlanRunDetail,
+        charged:
+          pending.charged === 'charged'
+            ? pending.amountChargedCents === null
+              ? 'unknown'
+              : { cents: pending.amountChargedCents }
+            : pending.charged,
+        confirmationNumber: pending.confirmed ? 'verified' : null,
+        choiceIndex: pending.choiceIndex,
+        cartTotalCents: pending.cartTotalCents,
+        amountChargedCents: pending.amountChargedCents,
+        holdExpiresAt: pending.holdExpiresAt ? new Date(pending.holdExpiresAt) : null,
+        liveViewUrl: null,
+      };
+      try {
+        notice = await notifyParent(facts);
+      } catch (err) {
+        console.error({ offerId: offer.offerId, err }, 'signup plans: resumed notice threw');
+        notice = 'failed';
+      }
+      if (notice === 'failed') await pageUnheardPlan(database, offer.offerId, pending.charged);
+    }
+    if (pending.receiptOwed) {
+      const [sent] = await database
+        .select({ sentAt: schema.channelMessages.sentAt })
+        .from(schema.channelMessages)
+        .where(
+          and(
+            eq(schema.channelMessages.familyId, offer.familyId),
+            eq(schema.channelMessages.dedupeKey, `${PLAN_RECEIPT_TEMPLATE}:${offer.offerId}`),
+          ),
+        )
+        .limit(1);
+      if (!sent?.sentAt) {
+        await pageOps(database, {
+          site: 'registration_receipt_unsent',
+          facts: { reason: 'capture_failed' },
+          ref: offer.offerId,
+        });
+      }
+    }
+    await finishStoredNotice(database, {
+      offer: { ...offer, pending },
+      notice,
+      host,
+    });
+    summaries.push({
+      offerId: offer.offerId,
+      outcome: pending.outcome as PlanRunOutcome,
+      detail: pending.detail as PlanRunDetail,
+      notice,
+    });
+  }
+  return summaries;
+}
+
+function storedPlanNotice(
+  ending: {
+    outcome: string;
+    detail: string;
+    charged: PlanCharged;
+    confirmationNumber: string | null;
+    choiceIndex: number | null;
+    cartTotalCents: number | null;
+    amountChargedCents: number | null;
+    holdExpiresAt: Date | null;
+  },
+  alreadyTold: SignupPlanPendingNotice['alreadyTold'],
+  receiptOwed: boolean,
+): SignupPlanPendingNotice {
+  return {
+    outcome: ending.outcome,
+    detail: ending.detail,
+    charged: typeof ending.charged === 'string' ? ending.charged : 'charged',
+    confirmed: ending.confirmationNumber !== null,
+    choiceIndex: ending.choiceIndex,
+    cartTotalCents: ending.cartTotalCents,
+    amountChargedCents: ending.amountChargedCents,
+    holdExpiresAt: ending.holdExpiresAt?.toISOString() ?? null,
+    receiptOwed,
+    alreadyTold,
+  };
+}
+
 /**
  * VIL-558 · carries out every day-before plan whose open is now. Dark behind its own
  * kill switch. Each plan writes one audit row per step: started, checkout, spending
@@ -251,6 +388,8 @@ export async function runDueSignupPlans(
   if (!registrationPlanRunEnabled(undefined)) return { skipped: 'flag_off', plans: [] };
   const runner = deps.runner;
   if (!runner) {
+    const unnoticed = await deliverUnnoticedPlanEndings(database, deps.notifyParent);
+    if (unnoticed.length > 0) return { skipped: null, plans: unnoticed };
     console.warn({ skipped: 'not_configured' }, 'signup plans: browser use engine not configured');
     return { skipped: 'not_configured', plans: [] };
   }
@@ -307,7 +446,10 @@ export async function runDueSignupPlans(
     },
     'signup plans: sweep done',
   );
-  return { skipped: null, plans };
+  // After the claims. A killed plan's finish is written here, and a claim in this same
+  // sweep still sees that plan as unfinished, so a charge nobody audited still holds the next yes.
+  const unnoticed = await deliverUnnoticedPlanEndings(database, deps.notifyParent);
+  return { skipped: null, plans: [...unnoticed, ...plans] };
 }
 
 /**
@@ -531,7 +673,7 @@ async function runOnePlan(
   let bound: Pick<SignupTermsRow, 'shown' | 'approved'> | null = null;
   let receipt: ReceiptResult | null = null;
   const end = async (
-    ending: Omit<PlanOutcomeNotice, 'offerId' | 'familyId' | 'parentUserId'> & {
+    requested: Omit<PlanOutcomeNotice, 'offerId' | 'familyId' | 'parentUserId'> & {
       costUsd?: string | null;
       sessionCostUsd?: string | null;
       started?: boolean;
@@ -541,14 +683,37 @@ async function runOnePlan(
     /** VIL-718 · the parent was already told (or deliberately not): no second notice. */
     told?: { notice: PlanNotice },
   ): Promise<PlanRunSummary> => {
+    let ending = requested;
+    // VIL-873. "Registered" needs the provider's page. No page, no completed ending.
+    if (
+      signupVerifiedConfirmationEnabled() &&
+      ending.outcome === 'completed' &&
+      receipt?.ok !== true
+    ) {
+      if (!receipt) {
+        await pageOps(database, {
+          site: 'registration_receipt_unsent',
+          facts: { reason: 'no_browser' },
+          ref: plan.offerId,
+        });
+      }
+      ending = {
+        ...ending,
+        outcome: 'needs_human',
+        detail: 'unconfirmed',
+        confirmationNumber: null,
+      };
+    }
     // Ending before this sweep reached the engine: let go of the run an earlier one left going.
     const released = held && !engineRan ? await runner.release(held) : null;
-    await markOffer(database, {
+    // The status and the owed notice commit together. A kill after this still has the notice.
+    await commitPlanEnding(database, {
       offerId: plan.offerId,
       familyId: plan.familyId,
       from: 'submitting',
       status: ending.outcome === 'completed' ? 'completed' : 'handed_back',
       now,
+      pending: storedPlanNotice(ending, told?.notice ?? null, receipt?.ok === true),
     });
     // Read after the mark, which puts the plan out of a stop's reach: a stop that committed
     // first is seen here and none can land later. Only where no charge can exist: a payment
@@ -665,6 +830,36 @@ async function runOnePlan(
     // and neither can vouch for the plan: they are told.
     const toldStands =
       told && !(((opsStopped && !silenced) || takeBackUnverified) && told.notice === 'withheld');
+    if (
+      signupVerifiedConfirmationEnabled() &&
+      receipt?.ok === true &&
+      result.outcome === 'completed'
+    ) {
+      await recordVerifiedRegistration(
+        database,
+        {
+          offerId: plan.offerId,
+          familyId: plan.familyId,
+          parentUserId: plan.parentUserId,
+          childId: plan.childId,
+          registrationUrl: plan.registrationUrl,
+          sessions: plan.sessions,
+          choiceIds: plan.choiceIds,
+          choiceIndex: result.choiceIndex,
+          now,
+        },
+        remoteProfileDeleterFromEnv(),
+      );
+    }
+    await replacePlanPendingNotice(database, {
+      offerId: plan.offerId,
+      familyId: plan.familyId,
+      pending: storedPlanNotice(
+        result,
+        toldStands && told ? told.notice : null,
+        receipt?.ok === true,
+      ),
+    });
     const notice: PlanNotice = toldStands
       ? told.notice
       : result.detail === 'authorization_lapsed'
@@ -716,6 +911,10 @@ async function runOnePlan(
       ...(result.cartDifferences ? { cartDifferences: result.cartDifferences } : {}),
       ...(opsStopped ? { stoppedFrom: { outcome: ending.outcome, detail: ending.detail } } : {}),
     });
+    await clearPlanPendingNotice(database, {
+      offerId: plan.offerId,
+      familyId: plan.familyId,
+    });
     if (result.detail === 'captcha_solver') {
       await pageOps(database, {
         site: 'registration_captcha_solver',
@@ -723,14 +922,15 @@ async function runOnePlan(
         ref: plan.offerId,
       });
     }
-    // VIL-825. Nobody told the parent how the run ended. After the last row, so paging never
-    // holds it.
-    if (notice === 'failed' && browserUseSignupHardeningEnabled()) {
-      const page = await pageOps(database, {
-        site: 'registration_notice_failed',
-        facts: { charged: typeof result.charged === 'string' ? result.charged : 'charged' },
-        ref: plan.offerId,
-      });
+    // VIL-874. Nobody told the parent how the run ended. After the last row, so paging never
+    // holds it. Hardening no longer decides whether #ops hears it. A take-back already paged
+    // this same failure on its own site, and one plan is paged once.
+    if (notice === 'failed' && !takeBackUnverified) {
+      const page = await pageUnheardPlan(
+        database,
+        plan.offerId,
+        typeof result.charged === 'string' ? result.charged : 'charged',
+      );
       console.warn({ offerId: plan.offerId, page }, 'signup plans: the parent was told nothing');
     }
     if (result.outcome === 'error') {
@@ -1018,8 +1218,9 @@ async function runOnePlan(
   // plan and its notice are today's.
   if (termsRead.status === 'read' && approved) bound = termsRead.row;
   // The receipt follows the flag: an approval outliving the flag keeps its checks only.
+  // VIL-873. Verified confirmation reads the page even when preflight is off.
   const onConfirmed =
-    approved && registrationPreflightEnabled(plan.familyId)
+    (approved && registrationPreflightEnabled(plan.familyId)) || signupVerifiedConfirmationEnabled()
       ? async (facts: PlanConfirmedFacts) => {
           receipt = await captureMaskedReceipt(
             { getCdpUrl: facts.getCdpUrl },

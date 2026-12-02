@@ -224,6 +224,11 @@ export const FLAGS = [
   // VIL-871. One PostHog event per finished signup run and the weekly #ops line. Exact
   // `true`. Env-only: both are read by crons with no family.
   exact('signup-run-record', 'SIGNUP_RUN_RECORD_ENABLED', { envOnly: true }),
+  // VIL-873. A registration is confirmed only from the provider's page. Exact `true`.
+  // Env-only: a PostHog answer must not tell a parent they are registered.
+  exact('signup-verified-confirmation', 'SIGNUP_VERIFIED_CONFIRMATION_ENABLED', {
+    envOnly: true,
+  }),
   exact('signup-sandbox-runtime', 'SIGNUP_SANDBOX_RUNTIME_ENABLED'),
   exact('travel-brief', 'TRAVEL_BRIEF_ENABLED', {
     allowlistEnv: 'TRAVEL_BRIEF_FAMILY_ALLOWLIST',

@@ -34,6 +34,12 @@ import type {
   FamilyChildRef,
   SentinelClassification,
 } from '~/lib/sentinel';
+import { SIGNUP_VERIFIED_CONFIRMATION_ENABLED_ENV } from '~/lib/signup/flag';
+import { recordSignupOffer } from '~/lib/signup/store';
+import {
+  SIGNUP_BOOKING_INTEGRATION_ID,
+  recordVerifiedRegistration,
+} from '~/lib/signup/verified-confirmation';
 import { type ScriptedNoticeWriter, scriptedNoticeWriter } from '~/lib/testing/email-alert-notice';
 import {
   type TestDb,
@@ -1552,6 +1558,143 @@ describe('the going count in the alert path', () => {
       othersGoing: h.writer.seen[0]?.otherHaleFamiliesGoing ?? null,
     };
   }
+
+  async function signupForThisClass(childId: string) {
+    const offer = await recordSignupOffer(db.database, {
+      familyId: family.familyId,
+      childId,
+      parentUserId: family.parentUserId,
+      activityKey: 'swim-level-2',
+      registrationUrl: 'https://recreation.brookfield.example.ca/register',
+      sessions: [
+        {
+          id: 'sat',
+          label: 'Swim Level 2',
+          startsAt: FIRST_SESSION,
+          endsAt: FIRST_SESSION,
+          full: false,
+          priceCents: 1000,
+        },
+      ],
+      approvedPriceCents: null,
+      now: NOW,
+    });
+    if (!offer.ok) throw new Error(offer.reason);
+    return offer.id;
+  }
+
+  it('a confirmation email for a registration already told sends no second text', async () => {
+    const childId = await seedChild(db.database, family.familyId, 'Ada', 40);
+    const offerId = await signupForThisClass(childId);
+    vi.stubEnv(SIGNUP_VERIFIED_CONFIRMATION_ENABLED_ENV, 'true');
+    const recorded = await recordVerifiedRegistration(
+      db.database,
+      {
+        offerId,
+        familyId: family.familyId,
+        parentUserId: family.parentUserId,
+        childId,
+        registrationUrl: 'https://recreation.brookfield.example.ca/register',
+        sessions: [
+          {
+            id: 'sat',
+            label: 'Swim Level 2',
+            startsAt: FIRST_SESSION,
+            endsAt: FIRST_SESSION,
+            full: false,
+            priceCents: 1000,
+          },
+        ],
+        choiceIds: ['sat'],
+        choiceIndex: 0,
+        now: NOW,
+      },
+      { kind: 'not_configured' },
+    );
+    expect(recorded.recorded).toBe(true);
+    const h = harness({ classification: receipt() });
+    await expect(alertPair(h, 'm-city', { envelope: RECEIPT })).resolves.toMatchObject({
+      alert: 'signup_already_told',
+      booking: 'refreshed',
+    });
+    expect(h.writer.seen).toEqual([]);
+    const rows = await db.database
+      .select()
+      .from(schema.activityBookings)
+      .where(eq(schema.activityBookings.familyId, family.familyId));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.signupOfferId).toBe(offerId);
+    expect(rows[0]?.integrationId).not.toBe(SIGNUP_BOOKING_INTEGRATION_ID);
+  });
+
+  it('with the flag off, the same email still tells the parent', async () => {
+    const childId = await seedChild(db.database, family.familyId, 'Ada', 40);
+    const offerId = await signupForThisClass(childId);
+    await db.database.insert(schema.activityBookings).values({
+      familyId: family.familyId,
+      parentUserId: family.parentUserId,
+      integrationId: SIGNUP_BOOKING_INTEGRATION_ID,
+      messageId: `signup:${offerId}`,
+      providerHost: 'recreation.brookfield.example.ca',
+      title: 'Swim Level 2',
+      firstSessionAt: new Date(FIRST_SESSION),
+      signupOfferId: offerId,
+      dedupeKey: 'recreation.brookfield.example.ca|swim level 2|2026-09-26',
+    });
+    vi.stubEnv(SIGNUP_VERIFIED_CONFIRMATION_ENABLED_ENV, '');
+    const h = harness({ classification: receipt() });
+    const result = await alertPair(h, 'm-city-off', { envelope: RECEIPT });
+    expect(result.alert).not.toBe('signup_already_told');
+    expect(h.writer.seen.length).toBeGreaterThan(0);
+  });
+
+  it('a confirmation email for a different child does not attach', async () => {
+    const childId = await seedChild(db.database, family.familyId, 'Ada', 40);
+    const offerId = await signupForThisClass(childId);
+    vi.stubEnv(SIGNUP_VERIFIED_CONFIRMATION_ENABLED_ENV, 'true');
+    await recordVerifiedRegistration(
+      db.database,
+      {
+        offerId,
+        familyId: family.familyId,
+        parentUserId: family.parentUserId,
+        childId,
+        registrationUrl: 'https://recreation.brookfield.example.ca/register',
+        sessions: [
+          {
+            id: 'sat',
+            label: 'Swim Level 2',
+            startsAt: FIRST_SESSION,
+            endsAt: FIRST_SESSION,
+            full: false,
+            priceCents: 1000,
+          },
+        ],
+        choiceIds: ['sat'],
+        choiceIndex: 0,
+        now: NOW,
+      },
+      { kind: 'not_configured' },
+    );
+    const h = harness({
+      classification: classified({
+        kind: 'booking_confirmation',
+        title: 'Swim Level 2',
+        originalTime: null,
+        newTime: FIRST_SESSION,
+        location: 'the Leisure Centre',
+        childRef: '00000000-0000-4000-8000-000000000099',
+      }),
+    });
+    const result = await alertPair(h, 'm-other-child', { envelope: RECEIPT });
+    expect(result.alert).not.toBe('signup_already_told');
+    expect(h.writer.seen.length).toBeGreaterThan(0);
+    const [signupRow] = await db.database
+      .select({ integrationId: schema.activityBookings.integrationId })
+      .from(schema.activityBookings)
+      .where(eq(schema.activityBookings.signupOfferId, offerId));
+    expect(signupRow?.integrationId).toBe(SIGNUP_BOOKING_INTEGRATION_ID);
+  });
 });
 
 describe('the notice is the whole text, and the thread keeps the email for the coach', () => {

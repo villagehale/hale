@@ -404,6 +404,25 @@ describe('an env-only flag, read before any family is known', () => {
     expect(FLAG_BY_KEY['group-loop-guard'].envOnly).toBe(true);
   });
 
+  it('VIL-873: PostHog cannot light or darken verified signup confirmation', () => {
+    setFlagEvaluatorForTests(() => true);
+    expect(isEnabled('signup-verified-confirmation', undefined, ON)).toBe(false);
+    expect(
+      isEnabled('signup-verified-confirmation', undefined, {
+        ...ON,
+        SIGNUP_VERIFIED_CONFIRMATION_ENABLED: 'true\n',
+      }),
+    ).toBe(false);
+    setFlagEvaluatorForTests(() => false);
+    expect(
+      isEnabled('signup-verified-confirmation', undefined, {
+        ...ON,
+        SIGNUP_VERIFIED_CONFIRMATION_ENABLED: 'true',
+      }),
+    ).toBe(true);
+    expect(FLAG_BY_KEY['signup-verified-confirmation'].envOnly).toBe(true);
+  });
+
   it('VIL-871: PostHog cannot light or darken the signup run record', () => {
     setFlagEvaluatorForTests(() => true);
     expect(isEnabled('signup-run-record', undefined, ON)).toBe(false);

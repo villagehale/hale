@@ -1807,6 +1807,13 @@
       "when": 1796232208756,
       "tag": "0280_browser_use_watch_live",
       "breakpoints": true
+    },
+    {
+      "idx": 266,
+      "version": "7",
+      "when": 1796233024155,
+      "tag": "0281_signup_verified_confirmation",
+      "breakpoints": true
     }
   ]
 }

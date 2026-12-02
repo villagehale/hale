@@ -35,6 +35,24 @@ export interface AuthorizedSignupSession {
 export type AuthorizedSignupTakeoverPurpose = 'sign_in' | 'code' | 'passkey' | 'captcha';
 
 /**
+ * VIL-874. The ending a killed sweep still has to tell. Reason codes and amounts only.
+ * `alreadyTold` is set when the parent was already told, or deliberately not: the next
+ * sweep records the finish and does not text again.
+ */
+export interface SignupPlanPendingNotice {
+  outcome: string;
+  detail: string;
+  charged: 'nothing' | 'unknown' | 'charged';
+  confirmed: boolean;
+  choiceIndex: number | null;
+  cartTotalCents: number | null;
+  amountChargedCents: number | null;
+  holdExpiresAt: string | null;
+  receiptOwed: boolean;
+  alreadyTold: 'sent' | 'failed' | 'withheld' | null;
+}
+
+/**
  * VIL-558 · where a plan's Browser Use run stands when a sweep ends before the run does.
  * Browser Use ids, the cart total and the choice rank only; never a person or a link.
  * `paying` is written before the payment run is created, so a resume that finds it with
@@ -148,6 +166,12 @@ export const authorizedSignupOffers = pgTable(
     planApprovedAt: timestamp('plan_approved_at', { withTimezone: true }),
     /** Set from the claim on: the plan's run resumes from here on a later sweep. */
     planResume: jsonb('plan_resume').$type<AuthorizedSignupPlanResume>(),
+    /**
+     * VIL-874. Written in the same transaction as the ending status, and cleared once
+     * `plan_finished` is audited. A sweep that died between those two still owes the parent
+     * this notice. Codes only: no name, no confirmation number, no live-view link.
+     */
+    planPendingNotice: jsonb('plan_pending_notice').$type<SignupPlanPendingNotice | null>(),
     /** A sweep is carrying the plan until then. Null once it checkpointed and let go. */
     planLeaseUntil: timestamp('plan_lease_until', { withTimezone: true }),
     /** The parent took the plan back while its run was going: no payment starts after it. */

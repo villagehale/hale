@@ -181,6 +181,7 @@ interface LiveClassBooking {
   address: string | null;
   eventId: string | null;
   createdAt: Date;
+  signupOfferId: string | null;
 }
 
 /**
@@ -208,6 +209,7 @@ async function findLiveClassBooking(
       address: schema.activityBookings.address,
       eventId: schema.activityBookings.eventId,
       createdAt: schema.activityBookings.createdAt,
+      signupOfferId: schema.activityBookings.signupOfferId,
     })
     .from(schema.activityBookings)
     .where(
@@ -294,6 +296,11 @@ export async function recordActivityBooking(
     /** Set on live mail only. With it, a refresh whose booking is linked to a Hale event
      * applies the provider's new time or venue there and records the change (VIL-474). */
     timeZone?: string;
+    /**
+     * VIL-873. When this email names a child, a signup booking for a different child is
+     * not this class: it is left alone and this email is stored under its own key.
+     */
+    childId?: string | null;
   },
 ): Promise<{
   outcome: 'recorded' | 'already_recorded' | 'refreshed';
@@ -312,21 +319,57 @@ export async function recordActivityBooking(
     );
   if (sameEmail) return { outcome: 'already_recorded', bookingId: null, closed: null };
 
-  const existing = await findLiveClassBooking(database, {
+  const standardKey = bookingDedupeKey({
+    providerHost: input.draft.providerHost,
+    title: input.draft.title,
+    firstSessionAt: input.draft.firstSessionAt,
+  });
+  let dedupeOverride: string | null = null;
+  let existing = await findLiveClassBooking(database, {
     familyId: input.familyId,
     providerHost: input.draft.providerHost,
     title: input.draft.title,
     firstSessionAt: input.draft.firstSessionAt,
   });
+  // A signup row for another child is not this email's class. The shared class key would
+  // refresh it; this email is stored beside it, under a key that names the child.
+  if (existing?.signupOfferId && input.childId) {
+    const [offer] = await database
+      .select({ childId: schema.authorizedSignupOffers.childId })
+      .from(schema.authorizedSignupOffers)
+      .where(eq(schema.authorizedSignupOffers.id, existing.signupOfferId))
+      .limit(1);
+    if (offer && offer.childId !== input.childId && standardKey) {
+      dedupeOverride = `${standardKey}|child:${input.childId}`;
+      const [other] = await database
+        .select({
+          id: schema.activityBookings.id,
+          providerHost: schema.activityBookings.providerHost,
+          title: schema.activityBookings.title,
+          firstSessionAt: schema.activityBookings.firstSessionAt,
+          location: schema.activityBookings.location,
+          address: schema.activityBookings.address,
+          eventId: schema.activityBookings.eventId,
+          createdAt: schema.activityBookings.createdAt,
+          signupOfferId: schema.activityBookings.signupOfferId,
+        })
+        .from(schema.activityBookings)
+        .where(
+          and(
+            eq(schema.activityBookings.familyId, input.familyId),
+            eq(schema.activityBookings.dedupeKey, dedupeOverride),
+            isNull(schema.activityBookings.cancelledAt),
+          ),
+        )
+        .limit(1);
+      existing = other ?? null;
+    }
+  }
   if (existing) {
     const [refreshed] = await database
       .update(schema.activityBookings)
       .set({
-        dedupeKey: bookingDedupeKey({
-          providerHost: input.draft.providerHost,
-          title: input.draft.title,
-          firstSessionAt: input.draft.firstSessionAt,
-        }),
+        dedupeKey: dedupeOverride ?? standardKey,
         location: input.draft.location ?? existing.location,
         // The address belongs to the place it was given with: a receipt naming no place
         // keeps both, and one naming a place replaces both.
@@ -398,11 +441,7 @@ export async function recordActivityBooking(
         location: input.draft.location,
         address: input.draft.address,
         sessionKey: input.draft.sessionKey,
-        dedupeKey: bookingDedupeKey({
-          providerHost: input.draft.providerHost,
-          title: input.draft.title,
-          firstSessionAt: input.draft.firstSessionAt,
-        }),
+        dedupeKey: dedupeOverride ?? standardKey,
         eventId: input.draft.eventId,
         channelMessageId: input.channelMessageId,
         sourceReceivedAt: input.receivedAt,
@@ -422,7 +461,25 @@ export async function recordActivityBooking(
   } catch (err) {
     if (!isUniqueViolation(err)) throw err;
     // The other writer won the class, or this email landed between the read and the
-    // insert. Either way there is one row.
+    // insert. Either way there is one row. A child-qualified key must not collapse
+    // back onto a signup row that belongs to someone else.
+    if (dedupeOverride) {
+      const [racedChild] = await database
+        .select({ id: schema.activityBookings.id })
+        .from(schema.activityBookings)
+        .where(
+          and(
+            eq(schema.activityBookings.familyId, input.familyId),
+            eq(schema.activityBookings.dedupeKey, dedupeOverride),
+            isNull(schema.activityBookings.cancelledAt),
+          ),
+        )
+        .limit(1);
+      if (racedChild) {
+        await noteBookingMemory(database, input.familyId, input.draft.title);
+        return { outcome: 'refreshed', bookingId: racedChild.id, closed: null };
+      }
+    }
     const raced = await findLiveClassBooking(database, {
       familyId: input.familyId,
       providerHost: input.draft.providerHost,

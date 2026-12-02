@@ -1,5 +1,5 @@
 import { type Database, schema } from '@hale/db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { deliverFamilyOutbound } from '~/lib/channel/linq/family-outbound';
 import type { SendStamp } from './store';
@@ -48,8 +48,13 @@ export async function sendSignupToGroup(
     })
     .onConflictDoNothing()
     .returning({ id: schema.channelMessages.id });
-  const row = inserted[0];
-  if (!row) return 'already_sent';
+  let row = inserted[0];
+  if (!row) {
+    const again = await claimGroupRetry(database, input);
+    if (again === 'accepted') return 'already_sent';
+    if (again === 'stop') return 'failed';
+    row = again;
+  }
   try {
     const keep = await input.stamp?.();
     const delivered = await deliverFamilyOutbound(database, {
@@ -83,10 +88,52 @@ export async function sendSignupToGroup(
     await keep?.(row.id);
     return 'sent';
   } catch (err) {
-    const code = err instanceof Error ? err.message : 'send_threw';
-    await markFailed(database, row.id, input.familyId, code.slice(0, 80));
+    // The transport may have accepted this. Same key, no second call (VIL-749).
+    const code = err instanceof Error ? err.constructor.name : 'send_threw';
+    await markFailed(database, row.id, input.familyId, `unconfirmed:${code}`.slice(0, 80));
     return 'failed';
   }
+}
+
+/**
+ * VIL-749 / VIL-874. A provider id or a send time was an acceptance. `unconfirmed:` or
+ * `retried` is not tried again. Anything else never reached Linq, so it may be sent once.
+ */
+async function claimGroupRetry(
+  database: Database,
+  input: GroupSignupDelivery,
+): Promise<{ id: string } | 'accepted' | 'stop'> {
+  const messages = schema.channelMessages;
+  const [prior] = await database
+    .select({
+      id: messages.id,
+      sentAt: messages.sentAt,
+      providerMessageId: messages.providerMessageId,
+      errorCode: messages.errorCode,
+    })
+    .from(messages)
+    .where(and(eq(messages.familyId, input.familyId), eq(messages.dedupeKey, input.dedupeKey)))
+    .limit(1);
+  if (!prior) return 'stop';
+  if (prior.providerMessageId || prior.sentAt) return 'accepted';
+  const code = prior.errorCode ?? '';
+  if (code.startsWith('unconfirmed:') || code === 'retried') return 'stop';
+  const [taken] = await database
+    .update(messages)
+    .set({ errorCode: 'retried' })
+    .where(
+      and(
+        eq(messages.id, prior.id),
+        eq(messages.familyId, input.familyId),
+        isNull(messages.sentAt),
+        isNull(messages.providerMessageId),
+        prior.errorCode === null
+          ? isNull(messages.errorCode)
+          : eq(messages.errorCode, prior.errorCode),
+      ),
+    )
+    .returning({ id: messages.id });
+  return taken ?? 'stop';
 }
 
 async function markFailed(

@@ -153,6 +153,12 @@ export const activityBookings = pgTable(
     channelMessageId: uuid('channel_message_id').references(() => channelMessages.id, {
       onDelete: 'cascade',
     }),
+    /**
+     * VIL-873. Set when this row is the booking a verified registration wrote. The city's
+     * confirmation email updates this row instead of inserting another. Null on every
+     * email-born booking. No FK: the booking outlives the offer row.
+     */
+    signupOfferId: uuid('signup_offer_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => ({
@@ -178,6 +184,9 @@ export const activityBookings = pgTable(
     sessionIdx: index('activity_bookings_session_idx')
       .on(table.sessionKey)
       .where(sql`${table.cancelledAt} IS NULL`),
+    signupOfferUniq: uniqueIndex('activity_bookings_signup_offer_uniq')
+      .on(table.signupOfferId)
+      .where(sql`${table.signupOfferId} IS NOT NULL`),
   }),
 );
 
