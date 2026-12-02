@@ -200,8 +200,9 @@ describe.each(PAGES)('the real homepage, $locale, $day', ({ locale, now, env, ba
     const toPricing = (link: HTMLAnchorElement) =>
       new URL(link.getAttribute('href') ?? '', ORIGIN + HOME[locale]).pathname === PRICING[locale];
     const doors = links.filter(toPricing);
-    // The header and the footer, and on that day the bar and the sticky card.
-    expect(doors).toHaveLength(2 + bar);
+    // The header, the hero's phone link and the footer, and on that day the bar and the sticky card.
+    expect(doors).toHaveLength(3 + bar);
+    expect(doors.filter((door) => door.dataset.ctaPlacement === 'hero_pricing')).toHaveLength(1);
     expect(
       doors.map((door) => door.className).filter((name) => name.startsWith('bf-')),
     ).toHaveLength(bar);

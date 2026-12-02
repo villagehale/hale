@@ -124,6 +124,10 @@ export function RedesignHome({
         <a className="rd-textlink" href="#group-chats"><span>{t("See how it works")}</span>
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7h8M7.5 3.5 11 7l-3.5 3.5" /></svg>
         </a>
+        {/* Phones only: the header's Pricing link is hidden there (redesign.css). Counted as homepage_pricing_click, placement hero_pricing. */}
+        <a className="rd-textlink hero-pricing" href={localeHref(locale, "/pricing")} data-cta-placement="hero_pricing"><span>{t("See pricing")}</span>
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7h8M7.5 3.5 11 7l-3.5 3.5" /></svg>
+        </a>
       </div>
       <ul className="loop glass-ring" aria-label={t("What Hale does")}>
         <li>
