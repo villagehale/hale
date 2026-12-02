@@ -1734,7 +1734,9 @@ describe('VIL-718 · a stop where a payment may exist is never handed over', () 
         skillOf.set(id, skill);
         return Response.json({ id, sessionId: 'bu-session-1' });
       }
-      if (path === '/browsers/browser-1') return Response.json({ solveCaptchas: false });
+      if (path.startsWith('/browsers/')) {
+        return Response.json({ solveCaptchas: false, cdpUrl: 'wss://cdp.example.test/fixture' });
+      }
       if (path === '/sessions/bu-session-1/cost') {
         return Response.json({ sessionId: 'bu-session-1', totalCostUsd: '0.090000' });
       }
@@ -1769,6 +1771,13 @@ describe('VIL-718 · a stop where a payment may exist is never handed over', () 
       loadTask: async (skill) => `# skill ${skill}`,
       sleep: async () => undefined,
       now: () => NOW,
+      // VIL-871 arms payment only with the engines' refusals on, and those read the
+      // browser's one https tab before the card. This stand-in is that tab, on the payee.
+      connect: async () =>
+        ({
+          contexts: () => [{ pages: () => [{ url: () => `https://${HOST}/Checkout` }] }],
+          close: async () => undefined,
+        }) as never,
     };
     const runner = {
       run: (input: BrowserUsePlanInput) => runBrowserUsePlanSignup(input, engine),
@@ -1807,6 +1816,7 @@ describe('VIL-718 · a stop where a payment may exist is never handed over', () 
 
   it('a payment run stopped on a bank code gets no card, no second payment, and an honest unknown', async () => {
     vi.stubEnv(BROWSER_USE_SIGNUP_PAYMENT_ENABLED_ENV, 'true');
+    vi.stubEnv(HARDENING, 'true');
     const family = await familyWithProfile();
     const { runner, created } = stoppedAtBankCode();
     const { deps, door, notices } = engineDeps(runner);
@@ -1843,6 +1853,7 @@ describe('VIL-718 · a stop where a payment may exist is never handed over', () 
     const ending = async (flag: 'true' | 'false') => {
       vi.stubEnv(TAKEOVER_LINK_ENABLED_ENV, flag);
       vi.stubEnv(BROWSER_USE_SIGNUP_PAYMENT_ENABLED_ENV, 'true');
+      vi.stubEnv(HARDENING, 'true');
       await familyWithProfile();
       const { runner } = stoppedAtBankCode();
       const { deps, notices } = engineDeps(runner);
