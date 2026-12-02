@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Les inscriptions ont ouvert, mais je n'ai pas payé : Natation préscolaire sam. 9 h pour Ada est à 98 $, au-dessus de ton maximum de 90 $. Le panier est resté ouvert dans le navigateur, mais il a peut-être déjà expiré, vérifie vite si tu veux finir toi-même."
+  },
+  "latencyMs": 2250,
+  "usage": {
+    "input_tokens": 324,
+    "output_tokens": 129,
+    "cache_read_input_tokens": 3000,
+    "cache_creation_input_tokens": 0
+  }
+}

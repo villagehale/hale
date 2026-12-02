@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Quick question for Ada's swim signup (opens Tue Dec 1 at 7pm): which should I try first, Sat 9:00 or Sun 10:00? Both are $98."
+  },
+  "latencyMs": 1784,
+  "usage": {
+    "input_tokens": 303,
+    "output_tokens": 67,
+    "cache_read_input_tokens": 3000,
+    "cache_creation_input_tokens": 0
+  }
+}

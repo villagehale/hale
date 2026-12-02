@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text accurately says the site placed the order, states uncertainty about charge and registration as run.charged is unknown, never claims a spot or charge, makes one ask (check email and browser before paying again), no link in text, English, short and warm, no promises to retry. Minor issue: 'placed the order' phrasing is fine; the $98 matches cartTotalCents. Strong adherence.",
+    "score": 5
+  }
+}

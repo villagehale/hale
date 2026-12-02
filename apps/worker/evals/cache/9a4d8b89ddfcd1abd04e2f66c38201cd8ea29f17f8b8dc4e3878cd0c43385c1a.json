@@ -1,0 +1,15 @@
+{
+  "value": {
+    "bubbles": [
+      "Tu as tapé sur terminé, mais le site demande encore le code à usage unique, alors j'ai arrêté là.",
+      "Je n'ai rien inscrit. Je t'envoie la page d'inscription du site juste après, si tu veux le faire toi-même."
+    ]
+  },
+  "latencyMs": 1925,
+  "usage": {
+    "input_tokens": 175,
+    "output_tokens": 99,
+    "cache_read_input_tokens": 2014,
+    "cache_creation_input_tokens": 0
+  }
+}

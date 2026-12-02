@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text correctly says the login failed and nothing was registered or charged, matching run.charged 'nothing' and confirmed false. It is in Chinese, short, one ask at a time, and makes no claim of a spot or a retry promise. Minor issue: it asks the parent to re-save login info and reply, which is a second option but not a forbidden ask; the Chinese is clear and warm.",
+    "score": 4
+  }
+}

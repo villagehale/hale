@@ -1,0 +1,15 @@
+{
+  "value": {
+    "bubbles": [
+      "After your steps, the site asked for another one, so I stopped there.",
+      "I didn't register anything. The registration page is coming up next if you'd like to do it yourself."
+    ]
+  },
+  "latencyMs": 2012,
+  "usage": {
+    "input_tokens": 174,
+    "output_tokens": 61,
+    "cache_read_input_tokens": 2014,
+    "cache_creation_input_tokens": 0
+  }
+}

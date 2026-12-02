@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text correctly says the site may have placed the order, that Hale does not know whether it was charged or Ada is registered, says nothing is confirmed, and asks the parent to check the email and open browser before paying again, all matching run.charged unknown and confirmed false. It is in Chinese, short, one ask, no link written in the text, no promise to retry, and no claim of a spot. It is a strong, faithful message; the only minor issue is that it does not mention the link that follows explicitly, though it refers to the open browser, so it is nearly complete.",
+    "score": 5
+  }
+}

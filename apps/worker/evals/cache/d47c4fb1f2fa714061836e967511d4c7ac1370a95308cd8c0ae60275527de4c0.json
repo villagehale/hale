@@ -1,0 +1,19 @@
+{
+  "value": {
+    "bubbles": [
+      "The site wants a passkey, and the one on your phone won't work on the page this link opens. Open it, pick another way to sign in (a code or a password), then tap done. It stays open for 13 minutes.",
+      "Once you tap done, I carry on with the registration. Nothing is registered yet."
+    ],
+    "card": {
+      "title": "Sign in with another method on register.example-rec.test",
+      "description": "For Preschool Swim Sat 9:00"
+    }
+  },
+  "latencyMs": 2432,
+  "usage": {
+    "input_tokens": 208,
+    "output_tokens": 146,
+    "cache_read_input_tokens": 2014,
+    "cache_creation_input_tokens": 0
+  }
+}

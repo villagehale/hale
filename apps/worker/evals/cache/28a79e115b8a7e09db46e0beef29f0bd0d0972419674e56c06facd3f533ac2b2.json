@@ -1,0 +1,19 @@
+{
+  "value": {
+    "bubbles": [
+      "El sitio te pide iniciar sesión. Este enlace lo abre para que entres con tu propia cuenta, y luego tocas \"listo\". Queda abierto 13 minutos.",
+      "Cuando toques \"listo\", sigo rellenando la inscripción para que la revises y la envíes. Todavía no hay nada inscrito."
+    ],
+    "card": {
+      "title": "Iniciar sesión en register.example-rec.test",
+      "description": "Preschool Swim Sat 9:00"
+    }
+  },
+  "latencyMs": 2643,
+  "usage": {
+    "input_tokens": 211,
+    "output_tokens": 169,
+    "cache_read_input_tokens": 2014,
+    "cache_creation_input_tokens": 0
+  }
+}

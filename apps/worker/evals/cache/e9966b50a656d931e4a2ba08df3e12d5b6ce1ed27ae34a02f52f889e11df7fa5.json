@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Bubbles correctly state the link ran out before done, Hale closed the page, did not register Ada, won't retry on its own, and the registration page follows; no card, English matches facts.language, two bubbles, no link written, no invented time, no 'my browser', no system talk. The 'I'll send the registration page next' is a note that a link follows, which is allowed.",
+    "score": 5
+  }
+}

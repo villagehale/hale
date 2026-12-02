@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Preschool Swim Sat 9:00 for Ada is in the cart, but with tax and fees the total came to $110.74, over your $100 max, so I didn't pay and nothing was charged. I left the browser open for about 8 minutes if you want to finish it yourself."
+  },
+  "latencyMs": 1726,
+  "usage": {
+    "input_tokens": 321,
+    "output_tokens": 95,
+    "cache_read_input_tokens": 3000,
+    "cache_creation_input_tokens": 0
+  }
+}
