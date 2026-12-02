@@ -13,7 +13,8 @@ import {
 } from './edit';
 import {
   type LinqEffectDecider,
-  type LinqEffectWithheld,
+  type LinqMomentWithheld,
+  type LinqUnclearEffect,
   applyLinqEffect,
   lastLinqEffectAt,
   linqEffectClockFacts,
@@ -43,7 +44,8 @@ import {
  */
 
 export type LinqMoment =
-  | { handled: false }
+  /** The words go. `unclear`: their effect form was tried first, and Linq may have it. */
+  | { handled: false; unclear?: LinqUnclearEffect }
   /** A moment stood in for the words, which were not sent. `reactedAlone`: it was the
    * coach's tapback (VIL-680). */
   | {
@@ -104,6 +106,8 @@ export async function considerLinqReply(
      * plain resend of the same bubble are one send to Linq. Absent: the reply is one bubble.
      */
     firstOfSeveral?: { text: string; sendKey: string };
+    /** The key of a one-bubble reply's effect form. Absent: an effect is its own send. */
+    sendKey?: string;
     /** Bubbles the edit read may replace. Absent: no edit is considered, and that is
      * logged when the flag is on. */
     edit?: {
@@ -123,22 +127,27 @@ export async function considerLinqReply(
      * reaction-plan.ts). Read only while LINQ_REACTIONS_ENABLED is lit for the family.
      * Absent: no reaction. */
     reaction?: ReactionPlan;
-    /** What the effect read needs, or why this reply is withheld from it. Absent: no
-     * effect is considered. Either is logged by name when the flag is on. */
-    effect?:
-      | {
-          decider: LinqEffectDecider;
-          audience: 'direct' | 'group';
-          /** Parent-local zone for the wall-clock fact. `undefined` reads the user row;
-           * `null` means none is stored. */
-          timeZone?: string | null;
-          /** Prior effect in this chat. `undefined` reads send history; `null` means none. */
-          lastEffectAt?: Date | null;
-        }
-      | { withheld: LinqEffectWithheld };
+    /** Why this reply goes as its own words: no tapback, edit, sticker or effect is read.
+     * Absent: it may have one. */
+    withheld?: LinqMomentWithheld;
+    /** What the effect read needs. Absent: no effect is considered, and that is logged by
+     * name when the flag is on. */
+    effect?: {
+      decider: LinqEffectDecider;
+      audience: 'direct' | 'group';
+      /** Parent-local zone for the wall-clock fact. `undefined` reads the user row;
+       * `null` means none is stored. */
+      timeZone?: string | null;
+      /** Prior effect in this chat. `undefined` reads send history; `null` means none. */
+      lastEffectAt?: Date | null;
+    };
   },
 ): Promise<LinqMoment> {
   if (args.route.channel !== 'imessage') return { handled: false };
+  if (args.withheld) {
+    console.info({ reason: args.withheld }, 'linq moment: not considered');
+    return { handled: false };
+  }
   const standalone = args.firstOfSeveral === undefined;
 
   let reacted = false;
@@ -234,6 +243,10 @@ export async function considerLinqReply(
     if (reacted) {
       // One reaction per parent bubble: the model's tapback is already on it.
       console.info({ reason: 'reacted' }, 'linq sticker: not considered');
+    } else if (args.templateKey) {
+      // A reply with its own ledger key says something that must be read: a receipt, a
+      // holding line, a flood line. A sticker that stood in for it would lose both.
+      console.info({ reason: 'keyed_reply' }, 'linq sticker: not considered');
     } else if (!args.sticker || !inboundMessageId) {
       console.info(
         { reason: args.sticker ? 'no_inbound_message_id' : 'no_decider' },
@@ -304,10 +317,6 @@ export async function considerLinqReply(
     console.info({ reason: 'no_decider' }, 'linq effect: not considered');
     return { handled: false };
   }
-  if ('withheld' in args.effect) {
-    console.info({ reason: args.effect.withheld }, 'linq effect: not considered');
-    return { handled: false };
-  }
   const timeZone =
     args.effect.timeZone !== undefined
       ? args.effect.timeZone
@@ -322,7 +331,7 @@ export async function considerLinqReply(
     chatId,
     ...(args.firstOfSeveral
       ? { text: args.firstOfSeveral.text, sendKey: args.firstOfSeveral.sendKey }
-      : { text: args.outboundBody }),
+      : { text: args.outboundBody, ...(args.sendKey ? { sendKey: args.sendKey } : {}) }),
     replyToMessageId: args.route.replyToMessageId,
     read: {
       audience: args.effect.audience,
@@ -336,7 +345,10 @@ export async function considerLinqReply(
     fetch: args.fetch,
   });
   // A decline or a definite refusal did not land. An uncertain POST may have.
-  if (sent.status === 'declined' || sent.status === 'not_sent') return { handled: false };
+  if (sent.status === 'declined') return { handled: false };
+  if (sent.status === 'not_sent') {
+    return { handled: false, ...(sent.unclear ? { unclear: sent.unclear } : {}) };
+  }
   return sent.status === 'sent'
     ? { handled: 'effect', delivery: 'sent', providerMessageId: sent.providerMessageId }
     : { handled: 'effect', delivery: 'unknown', providerMessageId: null };

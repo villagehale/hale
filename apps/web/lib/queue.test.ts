@@ -65,6 +65,32 @@ describe('getQueue', () => {
     expect(start).toHaveBeenCalledTimes(2);
   });
 
+  describe('when Postgres shuts the connection it is starting on (VIL-783)', () => {
+    const shutdown = () => Object.assign(new Error('terminating connection'), { code: '57P01' });
+
+    it('starts a second one with the same options, and the caller never knows', async () => {
+      const getQueue = await freshGetQueue();
+      start.mockRejectedValueOnce(shutdown()).mockResolvedValue(undefined);
+
+      const boss = await getQueue();
+
+      expect(start).toHaveBeenCalledTimes(2);
+      expect(constructed).toHaveLength(2);
+      expect(constructed[1]).toEqual(constructed[0]);
+      // A start that failed is final for that instance: the one returned is the second.
+      expect(start.mock.contexts.at(-1)).toBe(boss);
+      expect(start.mock.contexts.at(0)).not.toBe(boss);
+    });
+
+    it('gives up after the second', async () => {
+      const getQueue = await freshGetQueue();
+      start.mockRejectedValue(shutdown());
+
+      await expect(getQueue()).rejects.toMatchObject({ code: '57P01' });
+      expect(start).toHaveBeenCalledTimes(2);
+    });
+  });
+
   it('still memoizes a successful start — one connection per instance, not one per enqueue', async () => {
     const getQueue = await freshGetQueue();
     start.mockResolvedValue(undefined);

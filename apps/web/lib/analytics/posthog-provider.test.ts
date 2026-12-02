@@ -112,37 +112,49 @@ describe('PostHog replay + exception config', () => {
 });
 
 /**
- * The privacy policy's PostHog disclosure must match the actual posture (VIL-483):
- * session replay runs only on the marketing site, masked, after cookie consent, and
- * the app does not record. Error tracking is on, autocapture stays off, identity is
- * an opaque id. Asserted against the page source so the legal copy can't silently
- * drift from the config.
+ * The privacy policy's PostHog disclosure must match what this app records (VIL-814).
+ * Click tracking is the sign-in door only. Replay is on for those pages when
+ * measurement is allowed. The public page names no env var and no retention
+ * period. Typed values stay masked. Page views use history_change. Identity is
+ * an opaque id.
  *
- * The policy itself now lives on the marketing site (D20 — the app's /privacy is a
- * 308 to it), but the config it describes lives HERE, so the guard stays beside the
- * config assertions above and reaches across to the page it must agree with.
+ * The policy lives on the marketing site (D20 — the app's /privacy is a 308 to it),
+ * but the config it describes lives HERE, so the guard stays beside the config
+ * assertions above and reaches across to the page it must agree with.
  */
 describe('privacy page PostHog disclosure', () => {
   const source = readFileSync(
     fileURLToPath(new URL('../../../site/app/[locale]/privacy/page.tsx', import.meta.url)),
     'utf8',
-  );
+  ).replace(/\s+/g, ' ');
 
-  it('no longer claims session replay is turned off', () => {
+  it('no longer claims session replay is turned off, or that autocapture stays off', () => {
     expect(source).not.toContain('session replay turned off');
+    expect(source).not.toContain('Autocapture stays off');
+    expect(source).not.toContain('does not record session replays');
   });
 
-  it('says the app does not record and replay runs only on the marketing site', () => {
-    expect(source).not.toContain('Session replay is on');
-    expect(source).toContain('Session replay runs only on the marketing site');
-    expect(source).toContain('only when measurement is allowed on that visit');
-    expect(source).toMatch(/app at\s+app\.villagehale\.com does not record session replays/);
+  it('names the sign-in click-tracking pages and says replay is on', () => {
+    const joined = POSTHOG_AUTOCAPTURE_URL_ALLOWLIST.map((re) => re.source).join('\n');
+    expect(joined).toContain('sign-in');
+    expect(joined).toContain('sign-up');
+    expect(joined).toContain('demo\\/sign-in');
+    expect(source).toContain('sign-in, sign-up, and the demo sign-in page only');
+    expect(source).toContain(
+      'We record anonymous session replays on a few pages (our home, privacy and terms pages, and the app’s sign-in, sign-up and demo pages), only when measurement is allowed, and anything you type is masked.',
+    );
+    expect(source).not.toContain('Session replay is off');
+    expect(source).not.toContain('NEXT_PUBLIC_POSTHOG');
+    expect(source).not.toContain('kept for 30');
+    expect(source).toContain('without a full reload');
+    expect(POSTHOG_INIT_CONFIG.capture_pageview).toBe('history_change');
+    expect(POSTHOG_INIT_CONFIG.capture_pageleave).toBe(true);
   });
 
   it('discloses masked session replay, error tracking, and opaque-id identity', () => {
     expect(source).toContain('masked');
     expect(source).toContain('Error tracking');
     expect(source).toContain('opaque account id');
-    expect(source).toContain('Autocapture stays off');
+    expect(source).toContain('Text marked as personal is masked.');
   });
 });

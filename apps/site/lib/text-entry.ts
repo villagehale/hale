@@ -23,8 +23,8 @@
  * and into an analytics property, so nothing unvalidated may reach either.
  */
 
-const SOURCE_CODE_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const SOURCE_CODE_MAX_LENGTH = 48;
+export const SOURCE_CODE_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const SOURCE_CODE_MAX_LENGTH = 48;
 
 /** The site's existing support address — the honest path while the number is unprovisioned. */
 export const CONTACT_EMAIL = 'aloha@villagehale.com';

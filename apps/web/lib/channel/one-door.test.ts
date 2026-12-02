@@ -96,6 +96,8 @@ const ONE_DOOR_ALLOWLIST: Record<string, string> = {
     'duty tapback and one-line restate on the chat the parent just used; acknowledgeDutyWrite inserts the channel_messages row (category reply, template linq:duty_tapback or linq:duty_restate) before reactToLinqMessage or sendLinqChatMessage, and a missing chat id returns no_proactive_1to1 without calling the transport',
   'apps/web/lib/channel/linq/family-outbound.ts':
     'the household outbound resolver; proactive callers ledger the row beside deliverFamilyOutbound, postGroupDecisionSync inserts its own channel_messages row before the Linq send, and sendClaimedGroupLine does the same before mirroring a memory decision into the claimed group only',
+  'apps/web/lib/channel/intake/email-handle.ts':
+    "VIL-777 replies into a 1:1 chat an Apple ID email wrote in, never one the ledger holds (chatIsOnRecord, asked again before each send). RESIDUE: that sender has no family, user or session, so no row can exist; a completed turn claim (one per provider message id, the send's key) is written only after Linq accepts. A stop is recorded before its confirmation is tried",
   'apps/web/lib/channel/linq/poll.ts':
     'sends the placeholder question and the poll, then writes linq:poll and linq_poll_sent',
   'apps/web/lib/channel/router/reply-transport.ts':

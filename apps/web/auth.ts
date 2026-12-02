@@ -4,6 +4,7 @@ import { authConfig } from '~/auth.config';
 import { presentChannelSigninToken } from '~/lib/auth/channel-signin';
 import { authorizeClaimByPhone } from '~/lib/auth/claim-phone-authorize';
 import { connectLinkCodeEnabled, verifyConnectLinkCode } from '~/lib/auth/connect-link-code';
+import { connectLinkFamilyEnabled } from '~/lib/auth/connect-link-family';
 import { authRateLimited } from '~/lib/auth/rate-limit';
 import { db } from '~/lib/db';
 
@@ -70,7 +71,9 @@ const channelLink = Credentials({
         return null;
       }
     }
-    const result = await presentChannelSigninToken(token, db());
+    const result = await presentChannelSigninToken(token, db(), {
+      confirmed: connectLinkFamilyEnabled(),
+    });
     if (!result.ok) {
       // The label only — the token never reaches a log line (rule #1).
       console.info({ reason: result.reason }, 'channel-link: sign-in refused');

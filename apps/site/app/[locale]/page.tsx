@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
+import { HomepagePricingClick } from '~/components/homepage-pricing-click';
 import { RedesignHome } from '~/components/redesign/home';
+import { assertLocale } from '~/i18n/known-locale';
 import type { Locale } from '~/i18n/routing';
+import { homepagePricingClick } from '~/lib/analytics/homepage-pricing-click-env';
 import { sitePriceSurface } from '~/lib/billing/site-price-surface';
 import { visitorCurrency } from '~/lib/billing/visitor-currency';
 import { intakePrefill } from '~/lib/intake-prefill';
@@ -30,6 +33,7 @@ export async function generateMetadata({
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
   const { locale } = await params;
+  assertLocale(locale);
   // The layout cannot see the review query. This replaces its preview image
   // so ?promo_phase=holiday on the homepage is the card the HTML advertises.
   return homeMetadata(locale, await shareQueryForRequest(locale, await searchParams));
@@ -43,18 +47,21 @@ export default async function LandingPage({
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { locale } = await params;
+  assertLocale(locale);
+  const search = await searchParams;
   const smsNumber = readSmsNumber(process.env.NEXT_PUBLIC_HALE_SMS_NUMBER);
   const source = await pageSource(searchParams);
   const promo = await requestHolidayPromo(locale, searchParams);
   const blackFriday = await requestBlackFridayOffer(locale, searchParams);
   const priceSurface = sitePriceSurface();
   const currency = await visitorCurrency();
+  const pricingClick = homepagePricingClick();
   return (
     <>
       <script
         type="application/ld+json"
         // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD is a serialized in-repo data object (no user input).
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(siteJsonLd(locale)) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(siteJsonLd(locale, { search })) }}
       />
       <RedesignHome
         locale={locale}
@@ -66,6 +73,7 @@ export default async function LandingPage({
         priceSurface={priceSurface}
         currency={currency}
       />
+      {pricingClick ? <HomepagePricingClick sendTo={pricingClick.sendTo} /> : null}
     </>
   );
 }

@@ -1,9 +1,11 @@
+import { checkoutEventId } from '@hale/types';
+
 /**
  * Browser Google Ads Purchase on the checkout success page.
  *
  * Website conversion (send_to AW-18412881223/…). send_to comes from
- * NEXT_PUBLIC_GOOGLE_ADS_CONVERSION_SEND_TO. Value, currency, and
- * transaction_id are server-read from the Stripe Checkout Session.
+ * NEXT_PUBLIC_GOOGLE_ADS_CONVERSION_SEND_TO. Value and currency are server-read from the
+ * Stripe Checkout Session, and transaction_id is the one-way hash of its id.
  */
 
 export const GOOGLE_PURCHASE_STORAGE_PREFIX = 'hale.google_ads_purchase.';
@@ -18,7 +20,7 @@ export interface GooglePurchaseEvent {
 export type GooglePurchaseFireResult = 'fired' | 'already_fired' | 'missing_gtag';
 
 export function googlePurchaseStorageKey(transactionId: string): string {
-  return `${GOOGLE_PURCHASE_STORAGE_PREFIX}${transactionId}`;
+  return `${GOOGLE_PURCHASE_STORAGE_PREFIX}${checkoutEventId(transactionId)}`;
 }
 
 export function fireGooglePurchaseConversion(
@@ -34,7 +36,7 @@ export function fireGooglePurchaseConversion(
     send_to: event.sendTo,
     value: event.value,
     currency: event.currency,
-    transaction_id: event.transactionId,
+    transaction_id: checkoutEventId(event.transactionId),
   });
   return 'fired';
 }

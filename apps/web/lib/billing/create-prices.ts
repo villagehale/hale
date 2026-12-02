@@ -1,13 +1,18 @@
 /**
  * Idempotent Stripe price bootstrap for the 2026 holiday promo.
  *
- * Promo annual (lifetime lock, not a first-year coupon):
+ * Promo annual (first-year price; hale-web schedules the renewal onto the
+ * regular annual price below, see first-year-schedule.ts):
  *   Plus CAD 5900 / USD 3900, Max CAD 9900 / USD 7900.
  *   lookup_key hale_promo_{plus|max}_annual_{cad|usd}
  *   metadata { promo: holiday-2026, tier, currency }
  *
  * Plus USD list (after the cutoff): monthly 1400 / yearly 11900,
  * metadata list=plus-usd.
+ *
+ * Plus CAD list annual 15900 on product Hale Plus, lookup_key
+ * hale_list_plus_annual_cad, metadata list=plus-cad. This is
+ * STRIPE_PRICE_PLUS_ANNUAL: the price a CAD Plus sale subscription renews at.
  *
  * Max list annual (after the cutoff, not purchasable during the window):
  *   CAD 32900 / USD 25900 on product Hale Max,
@@ -26,6 +31,7 @@ export const PROMO_MAX_CAD_CENTS = 9900;
 export const PROMO_MAX_USD_CENTS = 7900;
 export const PLUS_USD_MONTHLY_CENTS = 1400;
 export const PLUS_USD_ANNUAL_CENTS = 11900;
+export const PLUS_LIST_CAD_ANNUAL_CENTS = 15900;
 export const MAX_LIST_CAD_CENTS = 32900;
 export const MAX_LIST_USD_CENTS = 25900;
 
@@ -36,6 +42,8 @@ export const FOUNDING_USD_CENTS = PROMO_PLUS_USD_CENTS;
 
 export const HOLIDAY_PROMO = 'holiday-2026' as const;
 export const PLUS_USD_LIST_METADATA = { list: 'plus-usd' } as const;
+export const PLUS_LIST_CAD_METADATA = { list: 'plus-cad' } as const;
+export const PLUS_LIST_CAD_LOOKUP = 'hale_list_plus_annual_cad';
 export const MAX_LIST_CAD_METADATA = { list: 'max-cad' } as const;
 export const MAX_LIST_USD_METADATA = { list: 'max-usd' } as const;
 
@@ -123,6 +131,7 @@ export interface PromoPriceSet {
   maxUsd: string;
   plusMonthlyUsd: string;
   plusAnnualUsd: string;
+  plusAnnualCad: string;
   maxAnnualCad: string;
   maxAnnualUsd: string;
   created: string[];
@@ -338,6 +347,22 @@ export async function ensurePromoPrices(
       metadata: { ...PLUS_USD_LIST_METADATA },
     },
   );
+  const plusAnnualCad = await ensurePrice(
+    api,
+    prices,
+    created,
+    wouldCreate,
+    apply,
+    'STRIPE_PRICE_PLUS_ANNUAL',
+    {
+      productId: plusProductId,
+      currency: 'cad',
+      unitAmount: PLUS_LIST_CAD_ANNUAL_CENTS,
+      interval: 'year',
+      metadata: { ...PLUS_LIST_CAD_METADATA },
+      lookupKey: PLUS_LIST_CAD_LOOKUP,
+    },
+  );
   const maxAnnualCad = await ensurePrice(
     api,
     prices,
@@ -378,6 +403,7 @@ export async function ensurePromoPrices(
     maxUsd,
     plusMonthlyUsd,
     plusAnnualUsd,
+    plusAnnualCad,
     maxAnnualCad,
     maxAnnualUsd,
     created,
@@ -394,6 +420,7 @@ export function formatCreatedPriceIds(result: PromoPriceSet): string {
     [result.maxUsd]: 'STRIPE_PRICE_PROMO_MAX_ANNUAL_USD',
     [result.plusMonthlyUsd]: 'STRIPE_PRICE_PLUS_MONTHLY_USD',
     [result.plusAnnualUsd]: 'STRIPE_PRICE_PLUS_ANNUAL_USD',
+    [result.plusAnnualCad]: 'STRIPE_PRICE_PLUS_ANNUAL',
     [result.maxAnnualCad]: 'STRIPE_PRICE_MAX_ANNUAL_CAD',
     [result.maxAnnualUsd]: 'STRIPE_PRICE_MAX_ANNUAL_USD',
   };

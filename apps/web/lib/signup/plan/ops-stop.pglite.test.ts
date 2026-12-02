@@ -18,6 +18,7 @@ import {
   PLAN_OPS_STOP_ENABLED_ENV,
   REGISTRATION_PLAN_AT_OPEN_ENABLED_ENV,
   REGISTRATION_PLAN_RUN_ENABLED_ENV,
+  REGISTRATION_TAKE_BACK_UNVERIFIED_ENABLED_ENV,
 } from './flag';
 import type { PlanPrepFacts } from './prep';
 import {
@@ -168,8 +169,11 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await db.database.delete(schema.authorizedSignupOffers);
+  await db.database.delete(schema.browserUseSpend);
   vi.stubEnv(REGISTRATION_PLAN_RUN_ENABLED_ENV, 'true');
   vi.stubEnv('REGISTRATION_PREFLIGHT_ENABLED', '');
+  // VIL-825. This file is the sweep with the engines' refusals off; run.pglite.test.ts lights them.
+  vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', '');
   vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
 });
 afterEach(() => {
@@ -432,6 +436,7 @@ async function runScript(
 
 describe('an ops stop of every running plan', () => {
   it('is honoured by a deployment with the flag unset, because only --apply writes one', async () => {
+    vi.stubEnv(PLAN_OPS_STOP_ENABLED_ENV, undefined);
     expect(process.env[PLAN_OPS_STOP_ENABLED_ENV]).toBeUndefined();
     const plan = await runningPlan(QUEUED);
     expect(await planOpsStopped(db.database, plan)).toBe(false);
@@ -491,6 +496,7 @@ describe('an ops stop of every running plan', () => {
   });
 
   it("a parent's own take-back of a queued run stays silent, with no page", async () => {
+    vi.stubEnv(REGISTRATION_TAKE_BACK_UNVERIFIED_ENABLED_ENV, '');
     const paged = opsPages();
     const plan = await runningPlan(QUEUED);
     await db.database

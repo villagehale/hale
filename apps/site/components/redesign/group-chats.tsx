@@ -135,7 +135,7 @@ export function groupChatSlides(locale: Locale, framed: boolean): ReactNode[] {
             <TypingBubble />
             <div className="im-b in tail">
               {t(
-                'Got it. Tom on Tuesday, Mei on Thursday, 5:30 after soccer. I’ll keep the driver straight.',
+                'Got it. Tom on Tuesday, Mei on Thursday, 5:30 after soccer. I’ll keep track of who’s driving.',
               )}
             </div>
           </div>
@@ -168,7 +168,7 @@ export function groupChatSlides(locale: Locale, framed: boolean): ReactNode[] {
             <TypingBubble />
             <div className="im-b in tail">
               {t(
-                'Saturdays 9:30 at the community pool has room for all three. With your ok, I can sign them up.',
+                'The 9:30 Saturday class at the community pool has room for all three. With your ok, I can sign them up.',
               )}
             </div>
           </div>

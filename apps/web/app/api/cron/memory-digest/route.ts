@@ -10,7 +10,7 @@ export const maxDuration = 60;
 /**
  * GET /api/cron/memory-digest — daily memory rollup. Observe-only unless
  * MEMORY_DIGEST_APPLY is exactly `true` and the family is on
- * MEMORY_DIGEST_FAMILY_ALLOWLIST. Counts only; no message bodies, no sends.
+ * MEMORY_DIGEST_FAMILY_ALLOWLIST, or that value is exactly `all-families`. Counts only; no message bodies, no sends.
  */
 export const GET = cronRoute('memory-digest', async () => {
   const summary = await runMemoryDigestCron(db());

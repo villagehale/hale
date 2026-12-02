@@ -153,7 +153,7 @@ function approvingReviewer(): AgentClient {
 }
 
 function fakeQueue(): ApproveQueue & { send: ReturnType<typeof vi.fn> } {
-  return { send: vi.fn().mockResolvedValue('job-1') };
+  return { send: vi.fn().mockResolvedValue('job-1'), getJobById: async () => null };
 }
 
 /** Fakes the single select().from().where().limit(1) approveDraftedAction runs. */

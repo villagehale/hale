@@ -1,6 +1,6 @@
 import { type Database, schema } from '@hale/db';
 import type { PlanTier } from '@hale/types';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { stripeClearDeletedSubscriptionEnabled } from '~/lib/billing/flags';
 import {
   type RefundPendingReason,
@@ -12,7 +12,13 @@ import {
   stripePlanReaderFromEnv,
 } from '~/lib/billing/stripe-charge-context';
 import { alertUnsettledBillingPlan } from '~/lib/monitoring/billing-tier-alert';
-import { type OpsPagerOutcome, pageOps } from '~/lib/monitoring/failure-page';
+import {
+  type OpsPagerOutcome,
+  UNBOUND_REFUND_HELD_REASON,
+  pageErasureBillingNotEnded,
+  pageOps,
+  recordErasureBillingNotEnded,
+} from '~/lib/monitoring/failure-page';
 import type { ApplyStripeBillingDeps, ApplyStripeBillingResult } from './stripe-billing-apply.js';
 import {
   ENDED_SUBSCRIPTION,
@@ -39,6 +45,12 @@ const LATEST_PERIOD_REASONS: ReadonlySet<string> = new Set([
   'subscription_create',
   'subscription_cycle',
 ]);
+/** The audit verbs whose rows remember a Stripe customer the family paid from. */
+export const CUSTOMER_MEMORY_VERBS = [
+  'family_plan_updated',
+  'billing_refunded',
+  'billing_plan_unsettled',
+] as const;
 const REFUND_PENDING_PAGES: ReadonlySet<RefundPendingReason> = new Set([
   'insufficient_funds',
   'requires_action',
@@ -117,6 +129,7 @@ interface FamilyRead {
   comped: boolean;
   refundReadyIds: readonly string[];
   customerIds: readonly string[];
+  purchasedSubscriptionIds: readonly string[];
   holds: readonly HeldPlan[];
 }
 
@@ -238,6 +251,96 @@ export async function settleFamilyPlan(
   }
 }
 
+/** A direct checkout bound to a family after its refund was read. Rolls the claim back. */
+class PurchaseBoundDuringSettle extends Error {}
+
+/**
+ * A full refund of a direct checkout nobody has bound yet. There is no family and no plan,
+ * so the same proof ends the subscription, and `ended_at` keeps the purchase from being
+ * bound afterwards. That row is the record: audit_log needs a family. It says the purchase
+ * is over, not that its subscription is: a cancel that is held owes #ops a page that names
+ * it. `bound` means a family took the purchase meanwhile, and nothing was claimed.
+ */
+export async function settleUnboundRefund(
+  signal: Extract<PlanSignal, { kind: 'refund' }>,
+  purchaseId: string,
+  database: Database,
+  deps: ApplyStripeBillingDeps,
+): Promise<ApplyStripeBillingResult | 'bound'> {
+  try {
+    const reader = planReaderFor(deps);
+    const { subscription, truncated } = await reader.subscription(signal.subscriptionId);
+    const outcome = truncated
+      ? hold('truncated', 'decision', subscription)
+      : await judgeRefund(signal, subscription, reader);
+    const cancelHeld =
+      outcome?.kind === 'hold' && outcome.reason === 'cancel_would_stop_collection';
+    const ended = outcome === null || cancelHeld;
+    const claimed = await database.transaction(async (tx) => {
+      if (!(await claimEvent(tx, signal.eventId))) return false;
+      const purchase = schema.pricingCheckoutPayments;
+      const open = await tx
+        .update(purchase)
+        .set({
+          endedAt: ended
+            ? sql`coalesce(${purchase.endedAt}, ${(deps.now ?? new Date()).toISOString()}::timestamptz)`
+            : sql`${purchase.endedAt}`,
+        })
+        .where(and(eq(purchase.id, purchaseId), isNull(purchase.boundAt)))
+        .returning({ id: purchase.id });
+      if (open.length === 0) throw new PurchaseBoundDuringSettle();
+      // No family holds this purchase, so the owed page is the record that it still bills.
+      if (cancelHeld) {
+        await recordErasureBillingNotEnded(tx, {
+          familyId: purchaseId,
+          reason: UNBOUND_REFUND_HELD_REASON,
+          subscriptionIds: [signal.subscriptionId],
+        });
+      }
+      return true;
+    });
+    if (!claimed) return { status: 'duplicate' };
+    if (outcome === null) {
+      console.info('stripe billing: unbound purchase refunded and ended', {
+        eventId: signal.eventId,
+      });
+      return { status: 'unbound_ended' };
+    }
+    if (outcome.kind !== 'hold') return { status: 'kept', reason: 'older_invoice' };
+    if (cancelHeld) {
+      const { failed } = await pageErasureBillingNotEnded(database, deps.pageDeps);
+      return {
+        status: 'unresolved',
+        reason: outcome.reason,
+        opsAlert: failed > 0 ? 'failed' : 'sent',
+      };
+    }
+    return await pageHold(
+      { status: 'unresolved', reason: outcome.reason, opsAlert: 'sent' },
+      signal.eventId,
+      deps,
+      false,
+    );
+  } catch (err) {
+    if (err instanceof PurchaseBoundDuringSettle) return 'bound';
+    const retry = await retryFromFailure(
+      err,
+      {
+        eventId: signal.eventId,
+        familyId: null,
+        eventCreated: signal.eventCreated,
+        refund: true,
+        subscriptionId: signal.subscriptionId,
+        periodEnd: refundedPeriodEnd(signal),
+      },
+      database,
+      deps,
+    );
+    if (retry) return retry;
+    throw err;
+  }
+}
+
 async function readFamily(database: Database, familyId: string): Promise<FamilyRead | null> {
   // One statement, so the version and every marker come from one snapshot. These are raw
   // `families.` references because drizzle unqualifies a column in a single-table select.
@@ -260,8 +363,19 @@ async function readFamily(database: Database, familyId: string): Promise<FamilyR
       customers: sql<string>`coalesce((
         select json_agg(distinct a.after->>'stripeCustomerId')::text from audit_log a
         where a.family_id = families.id
-          and a.action_taken in ('family_plan_updated', 'billing_refunded', 'billing_plan_unsettled')
+          and a.action_taken in (${sql.join(
+            CUSTOMER_MEMORY_VERBS.map((verb) => sql`${verb}`),
+            sql`, `,
+          )})
           and a.after->>'stripeCustomerId' is not null
+      ), '[]')`,
+      // A direct checkout bound to this family. Its ids can be nowhere else: the family row
+      // holds one subscription, and the bind's write to Stripe's metadata is best-effort.
+      purchases: sql<string>`coalesce((
+        select json_agg(json_build_object(
+          'customerId', p.stripe_customer_id, 'subscriptionId', p.stripe_subscription_id
+        ))::text from pricing_checkout_payments p
+        where p.bound_family_id = families.id
       ), '[]')`,
       holds: sql<string>`coalesce((
         select json_agg(held.after)::text from audit_log held
@@ -281,6 +395,10 @@ async function readFamily(database: Database, familyId: string): Promise<FamilyR
     .where(eq(schema.families.id, familyId))
     .limit(1);
   if (!row) return null;
+  const purchases = JSON.parse(row.purchases) as Array<{
+    customerId: string | null;
+    subscriptionId: string | null;
+  }>;
   return {
     version: row.version,
     planTier: row.planTier,
@@ -288,7 +406,11 @@ async function readFamily(database: Database, familyId: string): Promise<FamilyR
     storedSubscriptionId: row.storedSubscriptionId,
     comped: row.comped,
     refundReadyIds: JSON.parse(row.refundReady) as string[],
-    customerIds: JSON.parse(row.customers) as string[],
+    customerIds: [
+      ...(JSON.parse(row.customers) as string[]),
+      ...purchases.flatMap((purchase) => purchase.customerId ?? []),
+    ],
+    purchasedSubscriptionIds: purchases.flatMap((purchase) => purchase.subscriptionId ?? []),
     holds: JSON.parse(row.holds) as HeldPlan[],
   };
 }
@@ -321,6 +443,7 @@ async function decide(
     rememberedCustomerIds,
     rememberedSubscriptionIds: [
       ...(family.storedSubscriptionId ? [family.storedSubscriptionId] : []),
+      ...family.purchasedSubscriptionIds,
       ...family.holds.flatMap((row) => row.subscriptionId ?? []),
     ],
   });

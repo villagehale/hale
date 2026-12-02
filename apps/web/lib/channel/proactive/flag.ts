@@ -100,6 +100,17 @@ export function proactiveNoRepeatEnabled(): boolean {
   return isEnabled('proactive-no-repeat');
 }
 
+export const QUEUED_LINE_CONTENT_CLASS_ENV = 'QUEUED_LINE_CONTENT_CLASS_ENABLED';
+
+/**
+ * VIL-776 · the hourly review routes each queued line by the content class its sweep
+ * stored, so a household line the family group may hear goes to the group. Off unless
+ * the env is exactly `true`: every queued line goes 1:1, as before.
+ */
+export function queuedLineContentClassEnabled(): boolean {
+  return isEnabled('queued-line-content-class');
+}
+
 /**
  * VIL-701 · per-family daily model-decision cap inside the hourly review. Off unless
  * the env is exactly `true`.
@@ -112,12 +123,10 @@ export function familyDecisionCapEnabled(): boolean {
  * VIL-705 · refuses every proactive kind, immediate ones included. Replies to an
  * inbound text do not read this. Off unless the env is exactly `true`.
  *
- * An exact env `true` pauses even when PostHog has the flag loaded as false.
- * A remote value may also pause. It cannot unpause an env that is exactly `true`.
+ * Env-only: PostHog can neither pause nor unpause.
  */
 export function proactiveSendsPaused(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
-  if (env.PROACTIVE_SENDS_PAUSED === 'true') return true;
   return isEnabled('proactive-sends-paused', undefined, env);
 }

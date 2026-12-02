@@ -257,3 +257,56 @@ describe('sweepRecordRetention: ack promises', () => {
     }
   });
 });
+
+describe('sweepRecordRetention: Apple ID emails that texted (VIL-777)', () => {
+  const HOUR_MS = 3_600_000;
+  const handles = async () =>
+    (
+      await db.database
+        .select({ hash: schema.linqHandleLinks.handleHash })
+        .from(schema.linqHandleLinks)
+        .orderBy(asc(schema.linqHandleLinks.handleHash))
+    ).map((row) => row.hash);
+
+  afterEach(async () => {
+    await db.exec('truncate table linq_handle_links');
+  });
+
+  it('drops a pending one a day after its last text and a stopped one a year after the stop', async () => {
+    const atHours = (hours: number) => new Date(NOW.getTime() - hours * HOUR_MS);
+    await db.database.insert(schema.linqHandleLinks).values([
+      { handleHash: 'pending-old', lastInboundAt: new Date(atHours(24).getTime() - 1) },
+      { handleHash: 'pending-at-the-hour', lastInboundAt: atHours(24) },
+      { handleHash: 'pending-asked-long-ago', lastInboundAt: atHours(1), askSentAt: ago(400) },
+      {
+        handleHash: 'stopped-old',
+        state: 'stopped',
+        lastInboundAt: ago(366),
+        stateSaidAt: ago(366),
+      },
+      {
+        handleHash: 'stopped-this-year',
+        state: 'stopped',
+        lastInboundAt: ago(366),
+        stateSaidAt: ago(364),
+      },
+    ]);
+
+    expect((await sweepRecordRetention(db.database, NOW)).emailHandlesDeleted).toBe(2);
+    expect(await handles()).toEqual([
+      'pending-asked-long-ago',
+      'pending-at-the-hour',
+      'stopped-this-year',
+    ]);
+    expect((await sweepRecordRetention(db.database, NOW)).emailHandlesDeleted).toBe(0);
+  });
+
+  it('stops at the batch cap and finishes on the next run', async () => {
+    await db.database
+      .insert(schema.linqHandleLinks)
+      .values(['a', 'b', 'c'].map((handleHash) => ({ handleHash, lastInboundAt: ago(9) })));
+    const run = () => sweepRecordRetention(db.database, NOW, { batchSize: 2 });
+    expect((await run()).emailHandlesDeleted).toBe(2);
+    expect((await run()).emailHandlesDeleted).toBe(1);
+  });
+});

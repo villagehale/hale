@@ -31,7 +31,7 @@ import { reviewAction } from '~/lib/pipeline/review';
  * declined and its hash was permanent) is the worse failure.
  */
 
-const CHANNEL_SOURCE = 'channel_sms';
+export const CHANNEL_SOURCE = 'channel_sms';
 const CHANNEL_EVENT_TYPE = 'channel_sms.calendar_intent';
 export const CHANNEL_AUDIT_ACTION = 'channel_sms.calendar_drafted';
 

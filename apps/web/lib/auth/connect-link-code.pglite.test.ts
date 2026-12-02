@@ -118,6 +118,7 @@ describe('a texted connect link needs a code', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: START });
     vi.stubEnv('APP_ENCRYPTION_KEY', KEY);
     vi.stubEnv('CONNECT_LINK_CODE_ENABLED', 'true');
+    vi.stubEnv('CONNECT_LINK_FAMILY_ENABLED', '');
     sender = new FakeOtpSender();
     h.sender = sender;
     h.session = null;
@@ -162,9 +163,10 @@ describe('a texted connect link needs a code', () => {
     return { familyId: family, userId, phone, externalAuthId };
   }
 
-  async function mintLink(userId: string) {
+  async function mintLink({ userId, familyId }: Pick<Parent, 'userId' | 'familyId'>) {
     const [link] = await mintChannelSigninTokens(db.database, {
       userId,
+      familyId,
       count: 1,
       now: new Date(),
     });
@@ -220,7 +222,7 @@ describe('a texted connect link needs a code', () => {
   describe('the chokepoint', () => {
     it('gives a direct POST with a valid token and no code no session', async () => {
       const parent = await seedParent();
-      const link = await mintLink(parent.userId);
+      const link = await mintLink(parent);
 
       expect(await directPost({ token: link.token })).toBeNull();
       expect(await directPost({ token: link.token, code: WRONG_CODE })).toBeNull();
@@ -229,7 +231,7 @@ describe('a texted connect link needs a code', () => {
     it('still signs in on the token alone with the flag off', async () => {
       vi.stubEnv('CONNECT_LINK_CODE_ENABLED', '');
       const parent = await seedParent();
-      const link = await mintLink(parent.userId);
+      const link = await mintLink(parent);
 
       expect(await directPost({ token: link.token })).toEqual({
         id: parent.externalAuthId,
@@ -241,7 +243,7 @@ describe('a texted connect link needs a code', () => {
     it('stays off for a value that is not exactly true', async () => {
       vi.stubEnv('CONNECT_LINK_CODE_ENABLED', 'true\n');
       const parent = await seedParent();
-      const link = await mintLink(parent.userId);
+      const link = await mintLink(parent);
 
       expect(await directPost({ token: link.token })).toEqual({
         id: parent.externalAuthId,
@@ -254,7 +256,7 @@ describe('a texted connect link needs a code', () => {
     it('texts only the number held for the user the token names, whatever the form says', async () => {
       const parent = await seedParent();
       const other = await seedParent();
-      const link = await mintLink(parent.userId);
+      const link = await mintLink(parent);
 
       const result = await tap(link.token, 'gcal', { phone: other.phone, to: other.phone });
 
@@ -271,7 +273,7 @@ describe('a texted connect link needs a code', () => {
         });
       }
       const parent = await seedParent();
-      const link = await mintLink(parent.userId);
+      const link = await mintLink(parent);
 
       await tap(link.token, 'gmail');
       const code = lastCode();
@@ -297,7 +299,7 @@ describe('a texted connect link needs a code', () => {
   describe('opening the page', () => {
     it('sends nothing until the tap', async () => {
       const parent = await seedParent();
-      const link = await mintLink(parent.userId);
+      const link = await mintLink(parent);
 
       const html = renderToStaticMarkup(
         await ConnectPage({ searchParams: Promise.resolve({ t: link.token, to: 'gcal' }) }),
@@ -320,7 +322,7 @@ describe('a texted connect link needs a code', () => {
   describe('the right code', () => {
     it('signs in exactly that user and continues to the same Google consent', async () => {
       const parent = await seedParent();
-      const link = await mintLink(parent.userId);
+      const link = await mintLink(parent);
 
       await tap(link.token, 'gcal');
       const result = await tap(link.token, 'gcal', { code: lastCode() });
@@ -347,7 +349,7 @@ describe('a texted connect link needs a code', () => {
       vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
       vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
       const parent = await seedParent();
-      const link = await mintLink(parent.userId);
+      const link = await mintLink(parent);
 
       await tap(link.token, 'google');
       const result = await tap(link.token, 'google', { code: lastCode() });
@@ -357,9 +359,58 @@ describe('a texted connect link needs a code', () => {
       );
     });
 
+    it('continues to the family page from a google link while the one link is dark', async () => {
+      vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'false');
+      const parent = await seedParent();
+      const link = await mintLink(parent);
+
+      await tap(link.token, 'google');
+      const result = await tap(link.token, 'google', { code: lastCode() });
+
+      expect(result.redirect).toBe('/family');
+    });
+
+    it.each([
+      { to: 'gcal', path: '/api/integrations/gcal/connect?from=text&link=' },
+      { to: 'gmail', path: '/api/integrations/gmail/connect?from=text&link=' },
+    ])('carries the link id into the $to consent', async ({ to, path }) => {
+      const parent = await seedParent();
+      const link = await mintLink(parent);
+
+      await tap(link.token, to);
+      const result = await tap(link.token, to, { code: lastCode() });
+
+      expect(result.redirect).toBe(`${path}${link.tokenId}`);
+      expect(h.freshLink).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { to: null, page: '/family' },
+      { to: 'privacy', page: '/privacy' },
+      { to: '../../sign-out', page: '/family' },
+      { to: 'gdrive', page: '/family' },
+      { to: '//evil.com', page: '/family' },
+      { to: 'gcal ', page: '/family' },
+      { to: 'GCAL', page: '/family' },
+      { to: '', page: '/family' },
+      { to: 'PRIVACY', page: '/family' },
+      { to: 'privacy ', page: '/family' },
+      { to: '/privacy', page: '/family' },
+    ])('lands a link to $to on $page, with no link id on it', async ({ to, page }) => {
+      const parent = await seedParent();
+      const link = await mintLink(parent);
+
+      const asked = await tap(link.token, to);
+      expect(asked.state).toEqual({ status: 'code', message: null });
+      const result = await tap(link.token, to, { code: lastCode() });
+
+      expect(result.redirect).toBe(page);
+      expect(h.session?.user.id).toBe(parent.externalAuthId);
+    });
+
     it('is spent once: the same code does not sign in a second time', async () => {
       const parent = await seedParent();
-      const link = await mintLink(parent.userId);
+      const link = await mintLink(parent);
 
       await tap(link.token, 'gcal');
       const code = lastCode();
@@ -375,11 +426,12 @@ describe('a texted connect link needs a code', () => {
       const other = await seedParent();
       const [first, sibling] = await mintChannelSigninTokens(db.database, {
         userId: parent.userId,
+        familyId: parent.familyId,
         count: 2,
         now: new Date(),
       });
       if (!first || !sibling) throw new Error('expected two links');
-      const otherLink = await mintLink(other.userId);
+      const otherLink = await mintLink(other);
 
       await tap(first.token, 'gcal');
       const code = lastCode();
@@ -397,7 +449,7 @@ describe('a texted connect link needs a code', () => {
       // code at all (no_pending_code), tested in lib/channels/code-attempts.pglite.test.ts.
       vi.stubEnv('SIGNIN_CODE_ATOMIC_ATTEMPTS_ENABLED', '');
       const parent = await seedParent();
-      const link = await mintLink(parent.userId);
+      const link = await mintLink(parent);
       await tap(link.token, 'gcal');
 
       expect(
@@ -407,7 +459,7 @@ describe('a texted connect link needs a code', () => {
 
     it('does not take a code that was sent for the sign-in page', async () => {
       const parent = await seedParent();
-      const link = await mintLink(parent.userId);
+      const link = await mintLink(parent);
       await requestClaimCode(db.database, { phoneRaw: parent.phone }, { sender });
 
       expect(await directPost({ token: link.token, code: lastCode() })).toBeNull();
@@ -417,7 +469,7 @@ describe('a texted connect link needs a code', () => {
   describe('a code that fails', () => {
     it('gives a wrong code no session and leaves the right one usable', async () => {
       const parent = await seedParent();
-      const link = await mintLink(parent.userId);
+      const link = await mintLink(parent);
       await tap(link.token, 'gcal');
 
       const wrong = await tap(link.token, 'gcal', { code: WRONG_CODE });
@@ -430,7 +482,7 @@ describe('a texted connect link needs a code', () => {
 
     it('refuses an expired code', async () => {
       const parent = await seedParent();
-      const link = await mintLink(parent.userId);
+      const link = await mintLink(parent);
       await tap(link.token, 'gcal');
       const code = lastCode();
 
@@ -442,7 +494,7 @@ describe('a texted connect link needs a code', () => {
 
     it('locks after three wrong tries, even for the right code', async () => {
       const parent = await seedParent();
-      const link = await mintLink(parent.userId);
+      const link = await mintLink(parent);
       await tap(link.token, 'gcal');
       const code = lastCode();
 
@@ -460,7 +512,7 @@ describe('a texted connect link needs a code', () => {
 
     it('does not flood the parent however many times the link is tapped', async () => {
       const parent = await seedParent();
-      const link = await mintLink(parent.userId);
+      const link = await mintLink(parent);
 
       await tap(link.token, 'gcal');
       const immediate = await tap(link.token, 'gcal');
@@ -479,7 +531,7 @@ describe('a texted connect link needs a code', () => {
 
     it('spends the hourly budget only on real sends, not on taps inside the cooldown', async () => {
       const parent = await seedParent();
-      const link = await mintLink(parent.userId);
+      const link = await mintLink(parent);
 
       for (let i = 0; i < 5; i += 1) await tap(link.token, 'gcal');
       expect(sender.sent).toHaveLength(1);
@@ -495,6 +547,7 @@ describe('a texted connect link needs a code', () => {
       const parent = await seedParent();
       const [first, sibling] = await mintChannelSigninTokens(db.database, {
         userId: parent.userId,
+        familyId: parent.familyId,
         count: 2,
         now: new Date(),
       });
@@ -520,7 +573,7 @@ describe('a texted connect link needs a code', () => {
   describe('an existing session', () => {
     it('skips the code for exactly that user', async () => {
       const parent = await seedParent();
-      const link = await mintLink(parent.userId);
+      const link = await mintLink(parent);
       h.session = { user: { id: parent.externalAuthId } };
 
       const result = await tap(link.token, 'gmail');
@@ -534,7 +587,7 @@ describe('a texted connect link needs a code', () => {
     it('does not carry over for a different user, who must pass the code', async () => {
       const parent = await seedParent();
       const other = await seedParent();
-      const link = await mintLink(parent.userId);
+      const link = await mintLink(parent);
       h.session = { user: { id: other.externalAuthId } };
 
       const first = await tap(link.token, 'gmail');
@@ -552,7 +605,7 @@ describe('a texted connect link needs a code', () => {
   describe('links that cannot take a code', () => {
     it('keeps the fresh-link behaviour for a dead token and sends no code', async () => {
       const parent = await seedParent();
-      const link = await mintLink(parent.userId);
+      const link = await mintLink(parent);
       await db.database
         .update(schema.channelSigninTokens)
         .set({ consumedAt: new Date() })
@@ -573,10 +626,53 @@ describe('a texted connect link needs a code', () => {
       expect(sender.sent).toEqual([]);
     });
 
+    it('texts one fresh Google link for a dead one, and sends no code', async () => {
+      vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+      vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+      const parent = await seedParent();
+      const link = await mintLink(parent);
+      await db.database
+        .update(schema.channelSigninTokens)
+        .set({ consumedAt: new Date() })
+        .where(eq(schema.channelSigninTokens.id, link.tokenId));
+
+      const result = await tap(link.token, 'google');
+
+      expect(h.freshLink).toHaveBeenCalledTimes(1);
+      expect(h.freshLink.mock.calls[0]?.[1]).toMatchObject({
+        familyId: parent.familyId,
+        parentUserId: parent.userId,
+        provider: 'google',
+      });
+      expect(result.state).toEqual({
+        status: 'error',
+        message: 'This link is invalid or has expired. A fresh one is in your texts.',
+      });
+      expect(sender.sent).toEqual([]);
+    });
+
+    it.each(['gcal', 'google', null])(
+      'opens nothing and texts nobody for a token Hale never minted, to %s',
+      async (to) => {
+        vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+        vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+        const result = await tap('not-a-token-hale-minted', to, { code: WRONG_CODE });
+
+        expect(result.redirect).toBeUndefined();
+        expect(result.state).toEqual({
+          status: 'error',
+          message: 'This link is invalid or has expired.',
+        });
+        expect(sender.sent).toEqual([]);
+        expect(h.freshLink).not.toHaveBeenCalled();
+        expect(h.session).toBeNull();
+      },
+    );
+
     it('fails closed with a named outcome when the user has no verified number', async () => {
       const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
       const parent = await seedParent();
-      const link = await mintLink(parent.userId);
+      const link = await mintLink(parent);
       await db.database
         .update(schema.parentChannels)
         .set({ revokedAt: new Date() })
@@ -600,7 +696,7 @@ describe('a texted connect link needs a code', () => {
     it('a forwarded link opened by someone else cannot sign in or reach Google consent', async () => {
       stubGoogleConsentEnv();
       const parent = await seedParent();
-      const link = await mintLink(parent.userId);
+      const link = await mintLink(parent);
 
       const opened = await tap(link.token, 'gcal');
       const guessed = await tap(link.token, 'gcal', { code: WRONG_CODE });
@@ -616,7 +712,7 @@ describe('a texted connect link needs a code', () => {
     it('a link posted in a family group cannot be used by another member', async () => {
       const parent = await seedParent();
       const member = await seedParent(parent.familyId);
-      const link = await mintLink(parent.userId);
+      const link = await mintLink(parent);
       h.session = { user: { id: member.externalAuthId } };
 
       const opened = await tap(link.token, 'gmail');

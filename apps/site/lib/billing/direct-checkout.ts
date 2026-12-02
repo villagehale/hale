@@ -1,15 +1,23 @@
 import {
   ANALYTICS_DISTINCT_ID_KEY,
+  ANALYTICS_SESSION_ID_KEY,
   ATTRIBUTION_KEYS,
   type Attribution,
   type BillingCurrency,
   CHECKOUT_PROOF_METADATA_KEY,
+  CHECKOUT_REF_KEY,
+  PRICING_HEADLINE_KEY,
+  type PricingHeadline,
   analyticsDistinctId,
+  analyticsSessionId,
+  checkoutRef,
+  firstYearRenewalLine,
   isBlackFridayWindowOpen,
   isFoundingPromoWindowOpen,
   parseAttribution,
   parseFoundingPromoEndsAt,
 } from '@hale/types';
+import type { Locale } from '~/i18n/routing';
 import { siteCheckoutAnalyticsEnabled } from '../analytics/checkout-analytics';
 
 /**
@@ -204,7 +212,42 @@ export function directCheckoutCancelUrl(origin: string): string {
  * checkout.stripe.com when the device supports them. That domain is Stripe's, so
  * villagehale.com and a Preview host do not register an Apple Pay domain for this
  * redirect. Link is listed beside card.
+ *
+ * The submit line sits above the pay button, in the language of the page the
+ * tap came from. Stripe does not translate it.
  */
+export const DIRECT_CHECKOUT_SUBMIT_MESSAGE: Record<Locale, string> = {
+  en: "Full refund anytime if it's not for you. Hale texts you here.",
+  fr: 'Remboursement complet en tout temps si ce n’est pas pour toi. Hale t’écrit ici.',
+  zh: '不合适可随时全额退款。Hale 会在这里给你发消息。',
+};
+
+/** Sale skus. Their price covers the first year, then the plan renews at the regular price. */
+export function isFirstYearSku(sku: DirectSku): boolean {
+  return (
+    sku === 'promo_plus_annual' ||
+    sku === 'promo_max_annual' ||
+    sku === 'bf_plus_annual' ||
+    sku === 'bf_max_annual'
+  );
+}
+
+/**
+ * The submit line for one checkout. A sale price leads with the first-year line
+ * and the regular price it renews at (Barton, 2026-12-01 2:53 PM ET).
+ */
+export function directCheckoutSubmitMessage(input: {
+  locale: Locale;
+  tier: DirectTier;
+  sku: DirectSku;
+  currency: BillingCurrency;
+}): string {
+  const base = DIRECT_CHECKOUT_SUBMIT_MESSAGE[input.locale];
+  if (!isFirstYearSku(input.sku)) return base;
+  const firstYear = firstYearRenewalLine(input.locale, input.tier, input.currency);
+  return input.locale === 'zh' ? `${firstYear}${base}` : `${firstYear} ${base}`;
+}
+
 export function directCheckoutForm(input: {
   priceId: string;
   tier: DirectTier;
@@ -214,9 +257,16 @@ export function directCheckoutForm(input: {
   cancelUrl: string;
   /** SHA-256 of the nonce in this browser's cookie. Session metadata only. */
   proofHash: string;
+  locale: Locale;
   attribution?: Attribution;
   /** Consented PostHog distinct id. Written while checkout analytics is on. */
   analyticsDistinctId?: string | null;
+  /** The consented PostHog session id. Written beside the distinct id, never without it. */
+  analyticsSessionId?: string | null;
+  /** The pricing headline they were shown. Written beside the distinct id, never without it. */
+  pricingHeadline?: PricingHeadline | null;
+  /** This server's name for the checkout. Written beside the distinct id, never without it. */
+  checkoutRef?: string | null;
   /** Meta click cookies. Session metadata only, never the subscription. */
   ads?: {
     fbp?: string;
@@ -236,6 +286,7 @@ export function directCheckoutForm(input: {
     success_url: input.successUrl,
     cancel_url: input.cancelUrl,
     'phone_number_collection[enabled]': 'true',
+    'custom_text[submit][message]': directCheckoutSubmitMessage(input),
     'payment_method_types[0]': 'card',
     'payment_method_types[1]': 'link',
     'metadata[tier]': input.tier,
@@ -263,6 +314,12 @@ export function directCheckoutForm(input: {
   }
   const distinct = analyticsOn ? analyticsDistinctId(input.analyticsDistinctId) : null;
   if (distinct) form.set(`metadata[${ANALYTICS_DISTINCT_ID_KEY}]`, distinct);
+  const session = distinct ? analyticsSessionId(input.analyticsSessionId) : null;
+  if (session) form.set(`metadata[${ANALYTICS_SESSION_ID_KEY}]`, session);
+  const headline = distinct ? input.pricingHeadline : null;
+  if (headline) form.set(`metadata[${PRICING_HEADLINE_KEY}]`, headline);
+  const ref = distinct ? checkoutRef(input.checkoutRef) : null;
+  if (ref) form.set(`metadata[${CHECKOUT_REF_KEY}]`, ref);
   if (input.ads?.fbp) form.set('metadata[fbp]', input.ads.fbp);
   if (input.ads?.fbc) form.set('metadata[fbc]', input.ads.fbc);
   if (input.ads?.clientIp) form.set('metadata[client_ip]', input.ads.clientIp);

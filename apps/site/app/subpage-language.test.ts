@@ -244,7 +244,7 @@ describe('/pricing — the tier cards have anatomy', () => {
       cursor = at;
     }
     expect(html).toContain('$0/mo');
-    expect(html).toContain('No card needed');
+    expect(html).toContain('In the thread you already have');
     expect(html).toContain('$19');
     expect(html).toContain('$329');
     expect(html).not.toContain('CAD/mo');

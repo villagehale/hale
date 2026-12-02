@@ -1,16 +1,16 @@
 import { type Database, schema } from '@hale/db';
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { readParentLanguage } from '~/lib/channel/parent-language';
 import { pageOps } from '~/lib/monitoring/failure-page';
 import { signupProviderHost } from '../consent';
-import { planCityLoginOwnerEnabled, providerCredentialsEnabled } from '../credentials/flag';
+import { providerCredentialsEnabled } from '../credentials/flag';
 import { type LoginCardText, hasOpenLoginLink, loginLinkForNotice } from '../login-link/store';
 import type { SiteChoice, SiteFees } from '../site-choices';
 import { askIsOnTerms, someOfferHasTerms } from '../terms/store';
 import type { SignupSession } from '../types';
 import { type PlanNoticePart, asBubbles, withLinkBubbles } from './bubbles';
 import { parentTimeZone } from './conversation';
-import { writePlanAudit } from './store';
+import { onPlanRunList, writePlanAudit } from './store';
 import { planOpensAtLocal } from './writer';
 
 /** Reminder fires 30 minutes before the open (6:30 for a 7:00 open). */
@@ -155,13 +155,12 @@ export function firstChoiceLabel(
 /**
  * Whether the run at the open can already sign in: a saved login that is not stale, or a
  * provider session that lasts past the open. The run reads the same two (run.ts).
- * While PLAN_CITY_LOGIN_OWNER_ENABLED is exactly `true`, only this plan's parent counts.
+ * Only this plan's parent's own counts.
  */
 async function loginReadyForOpen(
   database: Database,
   input: { familyId: string; parentUserId: string; providerHost: string; opensAt: Date },
 ): Promise<boolean> {
-  const owner = planCityLoginOwnerEnabled() ? input.parentUserId : null;
   if (providerCredentialsEnabled()) {
     const creds = schema.providerSignupCredentials;
     const [saved] = await database
@@ -172,7 +171,7 @@ async function loginReadyForOpen(
           eq(creds.familyId, input.familyId),
           eq(creds.providerHost, input.providerHost),
           isNull(creds.staleAt),
-          owner ? eq(creds.parentUserId, owner) : undefined,
+          eq(creds.parentUserId, input.parentUserId),
         ),
       )
       .limit(1);
@@ -187,7 +186,7 @@ async function loginReadyForOpen(
         eq(sessions.familyId, input.familyId),
         eq(sessions.providerHost, input.providerHost),
         gt(sessions.expiresAt, input.opensAt),
-        owner ? eq(sessions.parentUserId, owner) : undefined,
+        eq(sessions.parentUserId, input.parentUserId),
       ),
     )
     .limit(1);
@@ -228,7 +227,13 @@ export async function runDueSignupPlanPrep(
   const rows = await database
     .select()
     .from(offers)
-    .where(and(eq(offers.status, 'planned'), gt(offers.planOpensAt, sweep.now)));
+    .where(
+      and(
+        eq(offers.status, 'planned'),
+        gt(offers.planOpensAt, sweep.now),
+        onPlanRunList(sql`${offers.familyId}`),
+      ),
+    );
   const notices: PlanPrepSummary[] = [];
   for (const offer of rows) {
     if (!offer.planOpensAt) continue;

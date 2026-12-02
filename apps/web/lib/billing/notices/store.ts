@@ -1,13 +1,14 @@
 import { type BillingNotice, type BillingNoticeEventFacts, type Database, schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { addsNoticeSubject } from './merge';
-import { resolveNoticePayer } from './payer';
+import { boundPlanChangePayer, resolveNoticePayer } from './payer';
 
 /** Takes a family's notice writes one at a time (`pg_advisory_xact_lock`'s first key). */
 export const BILLING_NOTICE_LOCK_NS = 735_001;
 
 /** A connection or a transaction: both write these rows. */
 export type NoticeDb = Pick<Database, 'select' | 'insert' | 'update' | 'execute'>;
+export type NoticeTx = NoticeDb & Pick<Database, 'selectDistinct'>;
 
 type NoticeRef = Pick<BillingNotice, 'id' | 'familyId' | 'lane' | 'parentUserId'>;
 
@@ -66,22 +67,28 @@ export function withoutAmounts(facts: BillingNoticeEventFacts): BillingNoticeEve
  * Whose money this dropped row is about. The access export shows a row to its payer alone,
  * so a drop that came before the drain read the payer reads it here, from the facts as
  * they stand under the family lock. `row` carries a payer this tick already resolved, which
- * holds only while no new subject has merged in since.
+ * holds only while no new subject has merged in since. A plan change's is kept only while it
+ * is the bound one: the rule before this one wrote payers nothing binds (VIL-729).
  */
 async function payerOnDrop(
   tx: Pick<Database, 'select' | 'selectDistinct'>,
   row: BillingNotice,
   current: Pick<BillingNotice, 'facts' | 'parentUserId'>,
-  reason: string,
+  { reason, boundPayerOnly }: { reason: string; boundPayerOnly: boolean },
 ): Promise<string | null> {
   if (reason === 'payer_unresolved') return null;
-  if (current.parentUserId) return current.parentUserId;
-  if (row.parentUserId && !addsNoticeSubject(row.facts, current.facts)) return row.parentUserId;
-  const payer = await resolveNoticePayer(tx, {
-    familyId: row.familyId,
-    lane: row.lane,
-    facts: current.facts,
-  });
+  const known =
+    current.parentUserId ?? (addsNoticeSubject(row.facts, current.facts) ? null : row.parentUserId);
+  if (known && !(boundPayerOnly && row.lane === 'plan_change')) return known;
+  if (known) {
+    const bound = await boundPlanChangePayer(tx, { familyId: row.familyId, facts: current.facts });
+    return bound === known ? known : null;
+  }
+  const payer = await resolveNoticePayer(
+    tx,
+    { familyId: row.familyId, lane: row.lane, facts: current.facts },
+    { boundPayerOnly },
+  );
   return payer.status === 'resolved' ? payer.parentUserId : null;
 }
 
@@ -92,12 +99,12 @@ async function payerOnDrop(
  * compared with them. The access export shows them to the payer alone.
  */
 export async function writeNoticeDrop(
-  tx: NoticeDb & Pick<Database, 'selectDistinct'>,
+  tx: NoticeTx,
   row: BillingNotice,
   current: Pick<BillingNotice, 'facts' | 'parentUserId' | 'mayHaveLanded'>,
-  drop: { reason: string; attempts: number; now: Date },
-): Promise<void> {
-  const parentUserId = await payerOnDrop(tx, row, current, drop.reason);
+  drop: { reason: string; attempts: number; now: Date; boundPayerOnly: boolean },
+): Promise<string | null> {
+  const parentUserId = await payerOnDrop(tx, row, current, drop);
   await tx
     .update(schema.billingNotices)
     .set({
@@ -116,4 +123,5 @@ export async function writeNoticeDrop(
     { ...row, parentUserId },
     { reason: drop.reason, attempts: drop.attempts },
   );
+  return parentUserId;
 }

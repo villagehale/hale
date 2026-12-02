@@ -260,7 +260,7 @@ export function RedesignActivities({
                   <h2>{t('What’s on this weekend?')}</h2>
                   <p className="hs-close-sub">
                     {t(
-                      'Text Hale the kids’ ages and where you are. It sends a few good options the same minute.',
+                      'Text Hale the kids’ ages and where you are. It sends a few good options.',
                     )}
                   </p>
                   <div className="hs-close-cta">
@@ -289,7 +289,7 @@ export function RedesignActivities({
                   </div>
                   <p className="hs-close-terms">
                     {t(
-                      'You text first. Standard message rates apply. Tell Hale to stop texting, in any words, and it stops right away.',
+                      'Text Hale to start. Standard message rates apply. Tell Hale to stop texting, in any words, and it stops right away.',
                     )}
                   </p>
                 </div>

@@ -186,6 +186,7 @@ beforeEach(() => {
   process.env.APP_ENCRYPTION_KEY = ENC_KEY;
   vi.stubEnv('LINQ_API_KEY', API_KEY);
   vi.stubEnv('LINQ_WEBHOOK_SECRET', SECRET);
+  vi.stubEnv('EMAIL_HANDLE_INTAKE_ENABLED', undefined);
 });
 
 afterEach(() => {

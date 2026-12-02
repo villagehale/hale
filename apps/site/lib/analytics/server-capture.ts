@@ -1,6 +1,12 @@
 import {
+  ANALYTICS_DISTINCT_ID_KEY,
+  ANALYTICS_SESSION_ID_KEY,
   type Attribution,
+  CHECKOUT_REF_KEY,
+  PRICING_HEADLINE_KEY,
+  type PricingHeadline,
   analyticsDistinctId,
+  checkoutJoin,
   checkoutPersonId,
   parseAttribution,
 } from '@hale/types';
@@ -168,6 +174,12 @@ export async function captureSiteCheckoutStarted(input: {
   amount?: number | null;
   attribution?: Attribution;
   analyticsDistinctId?: string | null;
+  /** Put on the event as PostHog's own session, so it joins the visit and its replay. */
+  analyticsSessionId?: string | null;
+  /** The pricing headline the visitor was shown. */
+  pricingHeadline?: PricingHeadline | null;
+  /** Put on the event and on the Stripe session, so the paid events join this one. */
+  checkoutRef?: string | null;
   env?: Env;
   fetchImpl?: typeof fetch;
 }): Promise<SiteCaptureOutcome> {
@@ -203,6 +215,12 @@ export async function captureSiteCheckoutStarted(input: {
     currency: input.currency,
     region: input.region,
     ...parseAttribution(input.attribution),
+    ...checkoutJoin({
+      [ANALYTICS_DISTINCT_ID_KEY]: input.analyticsDistinctId,
+      [ANALYTICS_SESSION_ID_KEY]: input.analyticsSessionId,
+      [CHECKOUT_REF_KEY]: input.checkoutRef,
+      [PRICING_HEADLINE_KEY]: input.pricingHeadline,
+    }),
   };
   if (typeof input.amount === 'number' && Number.isFinite(input.amount) && input.amount >= 0) {
     properties.amount = input.amount;

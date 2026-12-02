@@ -6,6 +6,7 @@ import { LinqSendError } from '~/lib/channel/linq/transport';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
+import { REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV } from '../browser-use/flag';
 import { lookupLoginLink } from '../login-link/store';
 import { loadLastAsked, recordSignupOffer } from '../store';
 import { REGISTRATION_ASSISTED_RUN_ENABLED_ENV } from './flag';
@@ -168,6 +169,69 @@ async function storedThread(familyId: string) {
     .where(eq(schema.conversations.familyId, familyId));
   return rows.map((row) => row.content);
 }
+
+describe('a plan handed back at the month cap (VIL-870)', () => {
+  const OPS_WEBHOOK = 'https://hooks.slack.test/ops-fixture';
+  let posted: string[];
+  beforeEach(() => {
+    posted = [];
+    vi.stubEnv('OPS_SLACK_WEBHOOK_URL', OPS_WEBHOOK);
+    vi.stubGlobal('fetch', async (url: string, init?: { body?: string }) => {
+      if (url === OPS_WEBHOOK) posted.push(JSON.parse(init?.body ?? '{}').text);
+      return new Response('ok', { status: 200 });
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    // The notifier's own page. Hardened (VIL-825 PR 8), the run pages a failed text instead.
+    vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', '');
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  const atCap = {
+    outcome: 'error' as const,
+    detail: 'spend_reserve_reached' as const,
+    choiceIndex: null,
+    cartTotalCents: null,
+    liveViewUrl: null,
+    holdExpiresAt: null,
+  };
+
+  it.each([
+    ['lit', 'true'],
+    ['off', ''],
+  ])('a notice the model could not write sends nothing; %s, #ops hears whose', async (_n, flag) => {
+    vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, flag);
+    const f = await plannedFamily();
+    const { notify, sent } = rig(null);
+    expect(await notify(notice(f, atCap))).toBe('failed');
+    expect(sent).toEqual([]);
+    expect(posted).toEqual(
+      flag
+        ? [`Hale: ops page. site registration_text_unwritten. moment run_notice. ref ${f.offerId}.`]
+        : [],
+    );
+  });
+
+  it('hardened, the notifier leaves that page to the run, so #ops hears once', async () => {
+    vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, 'true');
+    vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', 'true');
+    const f = await plannedFamily();
+    const { notify, sent } = rig(null);
+    expect(await notify(notice(f, atCap))).toBe('failed');
+    expect(sent).toEqual([]);
+    expect(posted).toEqual([]);
+  });
+
+  it('positive control: lit, another notice the model could not write pages as before', async () => {
+    vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, 'true');
+    const f = await plannedFamily();
+    const { notify } = rig(null);
+    expect(await notify(notice(f))).toBe('failed');
+    expect(posted).toEqual([]);
+  });
+});
 
 describe('the parent notice after a plan run', () => {
   it('texts the approving parent 1:1 with the live browser link, and keeps the link out of history and out of the model', async () => {

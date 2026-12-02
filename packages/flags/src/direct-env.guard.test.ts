@@ -62,7 +62,10 @@ function catalogEnvNames(): Set<string> {
     if (flag.allowlistEnv) names.add(flag.allowlistEnv);
     if (flag.envAlso) names.add(flag.envAlso.env);
   }
-  for (const payment of PAYMENT_ENV_ONLY) names.add(payment.env);
+  for (const payment of PAYMENT_ENV_ONLY as readonly { env: string; allowlistEnv?: string }[]) {
+    names.add(payment.env);
+    if (payment.allowlistEnv) names.add(payment.allowlistEnv);
+  }
   return names;
 }
 

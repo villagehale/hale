@@ -9,8 +9,8 @@ import type { PlanReplyTerms } from '../plan/writer';
 import { ratesFor } from './bind';
 import { hasUnstatedPrice } from './cart';
 import { residencyFor } from './evaluate';
+import { priorChargeMayExist } from './prior-charge';
 import { type ProgramTermsDeps, liveProgramTermsDeps, readProgramTerms } from './read-page';
-import { priorChargeUnknown } from './store';
 import {
   ONTARIO_TAX_BASIS_POINTS,
   type SignupTermsApproved,
@@ -107,7 +107,7 @@ export async function prepareTermsAsk(
     currency: read.currency ?? currencyFromPostal(postal),
     // An ask with a stated open has no season limit today. Every other ask does.
     countsAgainstSeason: stated === null,
-    priorChargeUnknown: await priorChargeUnknown(database, {
+    priorChargeUnknown: await priorChargeMayExist(database, {
       familyId: input.familyId,
       childId: input.child.id,
       activityKey: input.activityKey,

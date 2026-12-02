@@ -32,10 +32,15 @@ describe('FoundingCheckout', () => {
     expect(body).toContain('Holiday Sale');
     expect(body).not.toMatch(/Cyber Monday|Black Friday/);
     expect(body).toContain('Plus');
-    expect(body).toContain('Billed $59/yr, starting today.');
-    expect(body).toContain('Renews once a year at the same price while you stay subscribed.');
+    expect(body).toContain('Billed $59/yr for the first year.');
+    expect(body).toContain(
+      'Renews once a year at the regular price, $159/yr, while you stay subscribed.',
+    );
+    expect(body).toContain(
+      'Your Plus price for the first year. It renews at the regular price, $159/yr.',
+    );
     expect(body).toContain('Refund anytime.');
-    expect(body).not.toMatch(/\$159|after Dec 31/);
+    expect(body).not.toMatch(/after Dec 31|locked in|as long as you|same price|starting today/i);
     expect(body).toContain('Continue to checkout · $59/yr');
     expect(body).not.toMatch(/\bsave\b|% ?off|\bwas\b/i);
     expect(body).not.toMatch(/C\$|US\$/);
@@ -55,7 +60,10 @@ describe('FoundingCheckout', () => {
     const body = text(html);
     expect(body).toContain('Holiday Sale');
     expect(body).toContain('Max');
-    expect(body).toContain('Billed $79/yr, starting today.');
+    expect(body).toContain('Billed $79/yr for the first year.');
+    expect(body).toContain(
+      'Renews once a year at the regular price, $259/yr, while you stay subscribed.',
+    );
     expect(body).not.toContain('$159');
     expect(body).not.toMatch(/\bCAD\b|\bUSD\b/);
     expect(body).not.toMatch(/C\$|US\$/);

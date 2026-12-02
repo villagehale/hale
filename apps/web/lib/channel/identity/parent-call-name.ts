@@ -1,11 +1,21 @@
 import { type Database, schema } from '@hale/db';
 import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { recordGarbledRefusal } from '~/lib/channel/garbled-refusal';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import type { ReplyLanguage } from '~/lib/channel/language';
 import { SENT_STATUSES, acceptedStatus } from '~/lib/channel/ledger';
+import { oneLinqKeyPerMessage } from '~/lib/channel/linq/config';
 import { deliverFamilyOutbound } from '~/lib/channel/linq/family-outbound';
+import { GARBLED_TEXT, LinqSendError } from '~/lib/channel/linq/transport';
+import { linqSendMayHaveLanded, sendResolvingNewChat } from '~/lib/channel/outbound-transport';
+import {
+  deliverParentText,
+  endUnconfirmedParentSend,
+  mayHaveLanded,
+} from '~/lib/channel/parent-send';
 import type { threadProactiveMessage } from '~/lib/channel/thread';
 import { hasLinkShape, noteLinkGate } from '~/lib/format/link-shape';
+import { failurePageOpsPager } from '~/lib/monitoring/failure-page';
 import { PARENT_NAME_ASK_TEMPLATE_KEY, PARENT_NAME_CONFIRM_TEMPLATE_KEY } from './asked';
 import { type ParentRoleGuess, storeParentRole } from './parent-role';
 
@@ -50,7 +60,9 @@ export function safeGivenName(raw: string | null | undefined): string | null {
 export interface ParentCallNameState {
   /** `users.name` is still empty. */
   needsName: boolean;
-  /** Either ask was already delivered to THIS parent. */
+  /** Either ask was already delivered to THIS parent, or Linq may have one (VIL-749): that
+   * one ended unseen for all Hale knows, so no text is an answer to it ({@link latestAsk}),
+   * and it is not asked again in new words. */
   alreadyAsked: boolean;
   /** The raw column. {@link decideParentCallName} is what makes it speakable. */
   googleGivenName: string | null;
@@ -134,12 +146,53 @@ export async function loadParentCallName(
         inArray(schema.channelMessages.status, [...SENT_STATUSES]),
       ),
     );
-  const alreadyAsked = stamps.some((row) => stampMatches(row, input));
+  const alreadyAsked =
+    stamps.some((row) => stampMatches(row, input)) ||
+    (oneLinqKeyPerMessage() &&
+      (await nameAskTries(database, input)).some(
+        (row) => row.providerMessageId === null && mayHaveLanded(row),
+      ));
   return {
     needsName,
     alreadyAsked,
     googleGivenName: user?.googleGivenName ?? null,
   };
+}
+
+/** Every ask row of this parent, whatever became of it. */
+async function nameAskTries(
+  database: Database,
+  input: { familyId: string; parentUserId: string },
+): Promise<Array<{ status: string; errorCode: string | null; providerMessageId: string | null }>> {
+  return database
+    .select({
+      status: schema.channelMessages.status,
+      errorCode: schema.channelMessages.errorCode,
+      providerMessageId: schema.channelMessages.providerMessageId,
+    })
+    .from(schema.channelMessages)
+    .where(
+      and(
+        eq(schema.channelMessages.familyId, input.familyId),
+        eq(schema.channelMessages.parentUserId, input.parentUserId),
+        inArray(schema.channelMessages.templateKey, [...ASK_KEYS]),
+      ),
+    );
+}
+
+/**
+ * The name ask's one key for this parent, whichever of the two asks it is. A parent whose
+ * ask Linq took and the carrier never delivered is asked again, as a new message.
+ */
+async function nameAskKey(
+  database: Database,
+  input: { familyId: string; parentUserId: string },
+): Promise<string> {
+  const undelivered = (await nameAskTries(database, input)).filter(
+    (row) =>
+      row.providerMessageId !== null && !(SENT_STATUSES as readonly string[]).includes(row.status),
+  ).length;
+  return `parent_name_ask:${input.familyId}:${input.parentUserId}:${undelivered}`;
 }
 
 function stampMatches(
@@ -411,7 +464,24 @@ export async function maybeSendParentCallName(
   const state = await loadParentCallName(database, input);
   const decision = decideParentCallName({ ...state, isWin: true });
   if (decision.kind === 'none') return false;
-  return send(decision);
+  try {
+    return await send(decision);
+  } catch (err) {
+    if (oneLinqKeyPerMessage() && linqSendMayHaveLanded(err)) {
+      await endUnconfirmedParentSend(database, {
+        familyId: input.familyId,
+        parentUserId: input.parentUserId,
+        category: 'reply',
+        templateKey: decision.templateKey,
+        logicalKey: await nameAskKey(database, input),
+        providerChatId: null,
+        surface: 'one_to_one',
+        code: err instanceof LinqSendError ? err.code : 'unknown',
+        pager: failurePageOpsPager(() => database),
+      });
+    }
+    throw err;
+  }
 }
 
 /** Store the held Google name as confirmed. Used when the onboarding model read a yes. */
@@ -443,6 +513,7 @@ export async function deliverParentCallNameLine(
   },
   deps: { transport: ChannelTransport; threadMessage: typeof threadProactiveMessage },
 ): Promise<void> {
+  if (oneLinqKeyPerMessage()) return deliverNameAskOnce(database, input, deps);
   const delivered = await deliverFamilyOutbound(database, {
     familyId: input.familyId,
     body: input.body,
@@ -476,6 +547,53 @@ export async function deliverParentCallNameLine(
     targetId: row.id,
     after: { templateKey: input.templateKey, origin: 'find' },
   });
+  await deps.threadMessage(database, {
+    familyId: input.familyId,
+    parentUserId: input.parentUserId,
+    body: input.body,
+  });
+}
+
+/**
+ * The ask under its one Linq key (parent-send.ts). An answer that does not prove a refusal
+ * ends it, paged; a certain refusal leaves it to the next find, under a new key. Never to a
+ * group: the caller asks a parent of a claimed group on the ladder.
+ */
+async function deliverNameAskOnce(
+  database: Database,
+  input: Parameters<typeof deliverParentCallNameLine>[1],
+  deps: Parameters<typeof deliverParentCallNameLine>[2],
+): Promise<void> {
+  const sent = await deliverParentText(database, {
+    familyId: input.familyId,
+    parentUserId: input.parentUserId,
+    logicalKey: await nameAskKey(database, input),
+    channel: 'imessage',
+    category: 'reply',
+    templateKey: input.templateKey,
+    providerChatId: null,
+    now: input.now,
+    recordBody: null,
+    surface: 'one_to_one',
+    audience: input.parentUserId,
+    final: true,
+    audit: {
+      actor: 'system',
+      actionTaken: 'parent_name_asked',
+      after: { templateKey: input.templateKey, origin: 'find' },
+    },
+    pager: failurePageOpsPager(() => database),
+    send: (sendKey) =>
+      sendResolvingNewChat(deps.transport, { to: input.to, body: input.body, sendKey }),
+  });
+  if (sent.outcome === 'released' && sent.code === GARBLED_TEXT) {
+    await recordGarbledRefusal(database, {
+      familyId: input.familyId,
+      surface: 'one_to_one',
+      audience: input.parentUserId,
+    });
+  }
+  if (sent.outcome !== 'sent') return;
   await deps.threadMessage(database, {
     familyId: input.familyId,
     parentUserId: input.parentUserId,

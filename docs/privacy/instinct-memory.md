@@ -25,7 +25,7 @@ Both default off.
 | Env | Effect |
 | --- | --- |
 | `MEMORY_DIGEST_APPLY` | Must be exactly `true`. Anything else, including `true` with a trailing newline, stays observe-only. |
-| `MEMORY_DIGEST_FAMILY_ALLOWLIST` | Comma-separated family ids. Apply does nothing unless this is non-empty, and then only those families are written. |
+| `MEMORY_DIGEST_FAMILY_ALLOWLIST` | Comma-separated family ids. Apply does nothing unless this is non-empty, and then only those families are written. The one exception is the whole value `all-families`, byte for byte: every family is written, later sign-ups included. With a space, a newline, another case or a comma it is an id no family has, so nobody is written unless real ids are listed beside it. |
 | `WORKSTREAMS_ENABLED` | Must be exactly `true`. Anything else, including `true` with a trailing newline, leaves extraction, writes, the prompt block, and the check-back sweep off. |
 
 Observe mode writes an audit row (`memory_digest_planned`, `applied: false`) when a digest would be added or updated. It does not insert digest or alias rows and does not close facts.

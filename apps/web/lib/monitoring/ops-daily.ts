@@ -43,6 +43,12 @@ import { LINQ_CHAT_ID_LIMIT, countDbChatIds } from '~/lib/monitoring/linq-capaci
 import type { OpsPageOutcome } from '~/lib/monitoring/ops-slack';
 import { PROVIDER_INCIDENT_ROUTE, providerIncidentKind } from '~/lib/monitoring/provider-health';
 import { type ReplyLatencyStat, computeReplyLatency } from '~/lib/monitoring/reply-latency';
+import { registrationMonthlySpendCapEnabled } from '~/lib/signup/browser-use/flag';
+import { WATCH_MONTH_MAX_COST_USD, spentLast30dUsd } from '~/lib/signup/browser-use/watch/sweep';
+import {
+  BROWSER_USE_REGISTRATION_MONTH_CAP_USD,
+  browserUseMonthSpendUsd,
+} from '~/lib/signup/store';
 
 /**
  * VIL-409 — one daily #ops post over every real family: reply latency from the turn
@@ -77,6 +83,10 @@ import { type ReplyLatencyStat, computeReplyLatency } from '~/lib/monitoring/rep
  * the database, where `hale-prod-qa` resolves them.
  *
  * The Linq line is the database's chat-id count (VIL-407), not a live list of Linq.
+ *
+ * With REGISTRATION_MONTHLY_SPEND_CAP_ENABLED on, one line says what Browser Use has cost or
+ * holds against each of its caps (VIL-870): registrations this Toronto month, the watch over
+ * the last 30 days. Dollars only.
  *
  * The inbound-queue line is the pg-boss table at post time (VIL-535): jobs still
  * active past their expiry, unfinished jobs, and the age of the oldest. Slack
@@ -226,6 +236,12 @@ export interface OpsDailyReport {
    * post stays the same 18 lines. Counts only — never a family id.
    */
   prioritySupport?: { maxFamilies: number; withUnanswered: number } | null;
+  /**
+   * VIL-870 · what Browser Use has cost or holds against each cap: registrations in this
+   * Toronto month, the watch in the last 30 days. Null is a total that could not be read.
+   * Absent while REGISTRATION_MONTHLY_SPEND_CAP_ENABLED is off. Dollars only.
+   */
+  browserUse?: { registrationUsd: number | null; watchUsd: number | null } | null;
 }
 
 export type OpsDailyOutcome = 'posted' | 'already_posted' | 'failed' | 'skipped_not_configured';
@@ -656,6 +672,7 @@ export async function aggregateOpsDaily(database: Database, now: Date): Promise<
   ]);
   const graded = w4Cohorts.filter((row) => row.weekN === RETENTION_GRADED_WEEK);
   const prioritySupport = await loadPrioritySupport(database, realIds, window);
+  const browserUse = await loadBrowserUseSpend(database, now);
 
   return {
     window,
@@ -695,6 +712,19 @@ export async function aggregateOpsDaily(database: Database, now: Date): Promise<
     linqChatIds,
     queue,
     ...(prioritySupport ? { prioritySupport } : {}),
+    ...(browserUse ? { browserUse } : {}),
+  };
+}
+
+async function loadBrowserUseSpend(
+  database: Database,
+  now: Date,
+): Promise<OpsDailyReport['browserUse']> {
+  if (!registrationMonthlySpendCapEnabled()) return null;
+  const known = (usd: number) => (Number.isFinite(usd) ? usd : null);
+  return {
+    registrationUsd: known(await browserUseMonthSpendUsd(database, now)),
+    watchUsd: known(await spentLast30dUsd(database, now)),
   };
 }
 
@@ -804,6 +834,11 @@ function prioritySupportLine(priority: OpsDailyReport['prioritySupport']): strin
   return `Priority support: ${priority.maxFamilies} Max families | unanswered ${priority.withUnanswered}`;
 }
 
+function browserUseLine(spend: OpsDailyReport['browserUse']): string | null {
+  if (!spend) return null;
+  return `Browser Use: registrations ${usd(spend.registrationUsd)} of ${usd(BROWSER_USE_REGISTRATION_MONTH_CAP_USD)} this month | watch ${usd(spend.watchUsd)} of ${usd(WATCH_MONTH_MAX_COST_USD)} in 30 days`;
+}
+
 /** The #ops text. ASCII, counts and closed-vocabulary reasons only. */
 export function composeOpsDailyPost(report: OpsDailyReport): string {
   const end = `${report.window.end.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
@@ -837,6 +872,7 @@ export function composeOpsDailyPost(report: OpsDailyReport): string {
     unmetLine(report.week.unmetIntents),
     papercutLine(report.week.papercuts),
     prioritySupportLine(report.prioritySupport),
+    browserUseLine(report.browserUse),
     `Linq chat IDs (DB): ${report.linqChatIds} of ${LINQ_CHAT_ID_LIMIT}`,
     queueLine(report.queue),
   ]
@@ -850,9 +886,9 @@ function claimStamp(now: Date): number {
   return Math.floor(now.getTime() / 1000);
 }
 
-function claimKey(identifier: string) {
+function claimKey(route: string, identifier: string) {
   return and(
-    eq(schema.rateLimits.route, OPS_DAILY_ROUTE),
+    eq(schema.rateLimits.route, route),
     eq(schema.rateLimits.identifier, identifier),
     eq(schema.rateLimits.windowStart, CLAIM_EPOCH),
   );
@@ -860,10 +896,16 @@ function claimKey(identifier: string) {
 
 /** The rate_limits unique index is the lock. A stamp older than two minutes is a
  * crashed poster and is taken over; count 1 is a post that already landed. */
-async function claimDay(database: Database, identifier: string, stamp: number, now: Date) {
+async function claimPost(
+  database: Database,
+  route: string,
+  identifier: string,
+  stamp: number,
+  now: Date,
+) {
   const inserted = await database
     .insert(schema.rateLimits)
-    .values({ identifier, route: OPS_DAILY_ROUTE, windowStart: CLAIM_EPOCH, count: stamp })
+    .values({ identifier, route, windowStart: CLAIM_EPOCH, count: stamp })
     .onConflictDoNothing({
       target: [
         schema.rateLimits.identifier,
@@ -880,7 +922,7 @@ async function claimDay(database: Database, identifier: string, stamp: number, n
     .set({ count: stamp })
     .where(
       and(
-        claimKey(identifier),
+        claimKey(route, identifier),
         gt(schema.rateLimits.count, POSTED_COUNT),
         lt(schema.rateLimits.count, staleBefore),
       ),
@@ -890,28 +932,45 @@ async function claimDay(database: Database, identifier: string, stamp: number, n
 }
 
 /**
- * Aggregate, claim the day, post. A refused or unconfigured post releases the claim,
- * logs, and returns its named outcome, so the next run (or a manual GET with the
- * cron secret) posts. Never texts anyone.
+ * Claim, post, and keep the claim only once the post landed. A refused or unconfigured post
+ * releases it, logs, and returns its named outcome, so the next run posts. Never texts anyone.
  */
+export async function postOnce(
+  database: Database,
+  claim: { route: string; identifier: string },
+  text: string,
+  deps: { post: (text: string) => Promise<OpsPageOutcome>; now: Date },
+): Promise<OpsDailyOutcome> {
+  const stamp = claimStamp(deps.now);
+  if (!(await claimPost(database, claim.route, claim.identifier, stamp, deps.now))) {
+    return 'already_posted';
+  }
+
+  const outcome = await deps.post(text);
+  const ours = and(claimKey(claim.route, claim.identifier), eq(schema.rateLimits.count, stamp));
+  if (outcome === 'sent') {
+    await database.update(schema.rateLimits).set({ count: POSTED_COUNT }).where(ours);
+    return 'posted';
+  }
+  await database.delete(schema.rateLimits).where(ours);
+  console.error('ops daily: the #ops post did not land — claim released', {
+    route: claim.route,
+    outcome,
+  });
+  return outcome;
+}
+
+/** Aggregate, claim the day, post ({@link postOnce}). */
 export async function runOpsDaily(
   database: Database,
   deps: { post: (text: string) => Promise<OpsPageOutcome>; now?: Date },
 ): Promise<OpsDailyOutcome> {
   const now = deps.now ?? new Date();
   const report = await aggregateOpsDaily(database, now);
-  const identifier = report.window.end.toISOString().slice(0, 10);
-  const stamp = claimStamp(now);
-
-  if (!(await claimDay(database, identifier, stamp, now))) return 'already_posted';
-
-  const outcome = await deps.post(composeOpsDailyPost(report));
-  const ours = and(claimKey(identifier), eq(schema.rateLimits.count, stamp));
-  if (outcome === 'sent') {
-    await database.update(schema.rateLimits).set({ count: POSTED_COUNT }).where(ours);
-    return 'posted';
-  }
-  await database.delete(schema.rateLimits).where(ours);
-  console.error('ops daily: the #ops post did not land — claim released', { outcome });
-  return outcome;
+  return postOnce(
+    database,
+    { route: OPS_DAILY_ROUTE, identifier: report.window.end.toISOString().slice(0, 10) },
+    composeOpsDailyPost(report),
+    { post: deps.post, now },
+  );
 }

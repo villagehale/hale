@@ -8,53 +8,52 @@ import {
   PAYMENT_RUN_MAX_COST_USD,
   SIGNUP_RUN_MAX_COST_USD,
 } from '../browser-use/engine';
-import { browserUseSignupPaymentEnabled } from '../browser-use/flag';
-import { type ReceiptResult, captureMaskedReceipt } from '../browser-use/receipt';
+import {
+  browserUseSignupHardeningEnabled,
+  browserUseSignupPaymentEnabled,
+} from '../browser-use/flag';
 import {
   type BrowserUsePlanCheckpoint,
   type BrowserUsePlanInput,
   type BrowserUsePlanResult,
   CHECKOUT_REVIEW_RUN_MAX_COST_USD,
+  type PlanBinding,
   type PlanCharged,
+  type PlanConfirmedFacts,
   type PlanEngineDetail,
   type PlanEngineOutcome,
-  type PlanBinding,
-  type PlanConfirmedFacts,
   PlanEngineThrew,
   type PlanPaymentInput,
   type PlanResumeToken,
 } from '../browser-use/plan-engine';
 import { browserUseProxyFor } from '../browser-use/proxy';
+import { type ReceiptResult, captureMaskedReceipt } from '../browser-use/receipt';
 import { loadProviderSession, recordBrowserUseProfile } from '../browser-use/vault';
 import { signupProviderHost, typedOutsideGrant } from '../consent';
-import {
-  planCityLoginOwnerEnabled,
-  providerAccountCreateEnabled,
-  providerCredentialsEnabled,
-} from '../credentials/flag';
+import { providerAccountCreateEnabled, providerCredentialsEnabled } from '../credentials/flag';
 import { markCredentialsStale, readCredentialsForRun } from '../credentials/store';
 import { loginLinkExpiresAt } from '../login-link/code';
 import { mintFreshLoginLink } from '../login-link/store';
 import { BROWSER_USE_REGISTRATION_RESERVE_USD, signupSpendingCap } from '../run';
+import { releaseSignupHelpAttempt, signupHelpSlotReleaseEnabled } from '../signup-help-season';
 import {
   loadSignupIdentity,
   markOffer,
   recordBrowserUseCost,
   reserveBrowserUseAllowance,
 } from '../store';
-import { releaseSignupHelpAttempt, signupHelpSlotReleaseEnabled } from '../signup-help-season';
 import { termsTimeZone } from '../terms/ask';
 import { registrationFreeCheckoutEnabled, registrationPreflightEnabled } from '../terms/flag';
-import {
-  type SignupTermsRow,
-  loadSignupTerms,
-  priorChargeUnknown,
-  someOfferHasTerms,
-} from '../terms/store';
+import { priorChargeMayExist } from '../terms/prior-charge';
+import { type SignupTermsRow, loadSignupTerms, someOfferHasTerms } from '../terms/store';
 import type { CartDifference } from '../terms/types';
 import { registrationUrlAllowed } from '../url';
 import { childFirstName, parentTimeZone } from './conversation';
-import { registrationPlanAtOpenEnabled, registrationPlanRunEnabled } from './flag';
+import {
+  registrationPlanAtOpenEnabled,
+  registrationPlanRunEnabled,
+  registrationTakeBackUnverifiedEnabled,
+} from './flag';
 import { signupPlanPrepDepsFromEnv } from './notice';
 import {
   type PlanNoticeKind,
@@ -216,7 +215,7 @@ export async function runDueSignupPlans(
   input: { now: Date },
   deps: PlanRunDeps,
 ): Promise<PlanSweepResult> {
-  if (!registrationPlanRunEnabled()) return { skipped: 'flag_off', plans: [] };
+  if (!registrationPlanRunEnabled(undefined)) return { skipped: 'flag_off', plans: [] };
   const runner = deps.runner;
   if (!runner) {
     console.warn({ skipped: 'not_configured' }, 'signup plans: browser use engine not configured');
@@ -276,7 +275,8 @@ export async function runDueSignupPlans(
 }
 
 /**
- * What an ops-stopped run may end on without its parent hearing: no provider run yet, or a run
+ * What an ops-stopped run may end on without its parent hearing, and what a parent's take-back
+ * may end on and still be called cancelled: no provider run yet, or a run
  * whose read answer stopped short of submitting, paying or joining a waitlist. A cart it
  * reached lapses with the browser this ending closes. The list names what is silenced, so a
  * detail added later is told.
@@ -416,15 +416,50 @@ async function runOnePlan(
 
   // A run an earlier sweep started already holds its allowance.
   let allowanceHeld = held !== null;
+  // The Browser Use session the plan's run is in, for its cost when the run ends unread.
+  let runSessionId = held?.sessionId ?? null;
   let engineRan = false;
   // Once a paying checkpoint stands, a payment run may exist: an engine that throws after it
   // cannot say nothing was charged.
   let paymentMayExist = held?.phase === 'paying';
+  // From its checkpoint on, the checkout review's run may exist. Until then the only run that
+  // can have charged is the first one.
+  let reviewMayExist = held?.phase === 'signup' && held.reviewStarted === true;
+  // VIL-825. The first run is never meant to pay either, and it works in an account that may
+  // hold a saved card. Its own page: no review ran.
+  const pageRunUnread = async (detail: PlanRunDetail) => {
+    const page = await pageOps(database, {
+      site: 'registration_run_unread',
+      facts: {},
+      ref: plan.offerId,
+    });
+    console.warn(
+      { offerId: plan.offerId, detail, page },
+      'signup plans: the first run may have charged',
+    );
+  };
   // The checkout review is never meant to pay. A charge Hale cannot rule out while no payment
   // run may exist came from it: it placed the order, its answer was never read, or the engine
   // threw once it had started. A human looks at that one.
   const pageIfReviewMayHavePlaced = async (charged: PlanCharged, detail: PlanRunDetail) => {
-    if (charged !== 'unknown' || paymentMayExist) return;
+    if (charged !== 'unknown') return;
+    // VIL-825. A payment run may exist and nobody can say what it charged.
+    if (paymentMayExist) {
+      if (!browserUseSignupHardeningEnabled()) return;
+      const page = await pageOps(database, {
+        site: 'registration_payment_unverified',
+        facts: {},
+        ref: plan.offerId,
+      });
+      console.warn(
+        { offerId: plan.offerId, detail, page },
+        'signup plans: a payment is unverified',
+      );
+      return;
+    }
+    if (!reviewMayExist && detail !== 'review_placed_order' && browserUseSignupHardeningEnabled()) {
+      return pageRunUnread(detail);
+    }
     const page = await pageOps(database, {
       site:
         detail === 'review_placed_order'
@@ -467,7 +502,25 @@ async function runOnePlan(
       ending.charged === 'nothing' && !paymentMayExist && (await planOpsStopped(database, plan));
     // A run let go here was cancelled before anyone read what it did.
     const letGoUnread = held !== null && !engineRan;
-    const silenced = opsStopped && !letGoUnread && leftNothingAtProvider(ending);
+    // VIL-756. A parent's take-back backs "that was cancelled" only where nothing can be left
+    // at the provider. A plan an earlier sweep claimed may have a run whose id it never stored.
+    const runUnread = plan.resume !== null && !engineRan;
+    const takeBackUnverified =
+      registrationTakeBackUnverifiedEnabled() &&
+      !opsStopped &&
+      ending.charged === 'nothing' &&
+      !paymentMayExist &&
+      (runUnread || (engineRan && !leftNothingAtProvider(ending))) &&
+      (await planTakenBack(database, plan));
+    // VIL-825. Hardened, a run nobody read is never "nothing charged", whoever ended the plan:
+    // one let go here, or one an earlier sweep may have created without storing its id. An ops
+    // stop and a take-back say so on their own pages, so a stop is not silent on such a plan.
+    const unreadMayHavePaid = runUnread && browserUseSignupHardeningEnabled();
+    const unconfirmed = takeBackUnverified || unreadMayHavePaid ? runUnread : letGoUnread;
+    const silenced =
+      opsStopped && !letGoUnread && !unreadMayHavePaid && leftNothingAtProvider(ending);
+    const runLetGoUnread =
+      unreadMayHavePaid && !opsStopped && !takeBackUnverified && ending.charged === 'nothing';
     const result = silenced
       ? {
           ...ending,
@@ -479,15 +532,23 @@ async function runOnePlan(
             ? await runner.release(ending.openBrowser)
             : ending.sessionCostUsd,
         }
-      : opsStopped
+      : opsStopped || takeBackUnverified
         ? // It cannot prove nothing was left, so it never reads as "nothing charged" later.
           {
             ...ending,
-            outcome: letGoUnread ? ('needs_human' as const) : ending.outcome,
-            detail: letGoUnread ? ('unconfirmed' as const) : ending.detail,
+            outcome: unconfirmed ? ('needs_human' as const) : ending.outcome,
+            detail: unconfirmed ? ('unconfirmed' as const) : ending.detail,
             charged: 'unknown' as const,
           }
-        : ending;
+        : runLetGoUnread
+          ? {
+              ...ending,
+              // The words for that detail say that nothing was charged.
+              detail:
+                ending.detail === 'terms_unreadable' ? ('unconfirmed' as const) : ending.detail,
+              charged: 'unknown' as const,
+            }
+          : ending;
     if (opsStopped && !silenced) {
       await pageOps(database, {
         site: 'registration_stop_unverified',
@@ -495,22 +556,24 @@ async function runOnePlan(
         ref: plan.offerId,
       });
     }
+    if (runLetGoUnread) await pageRunUnread(ending.detail);
     // An allowance whose run never started is released; a started one keeps its
     // hold until the session's real cost replaces it.
-    const started = result.started ?? held !== null;
+    const started = result.started ?? (held !== null || unreadMayHavePaid);
     const settled = result.sessionCostUsd ?? released ?? (allowanceHeld && !started ? '0' : null);
-    if (settled !== null) {
-      await recordBrowserUseCost(database, {
-        offerId: plan.offerId,
-        familyId: plan.familyId,
-        sessionCostUsd: settled,
-        now,
-      });
-    }
+    await recordBrowserUseCost(database, {
+      offerId: plan.offerId,
+      familyId: plan.familyId,
+      sessionCostUsd: settled,
+      sessionId: runSessionId,
+      now,
+    });
+    // VIL-825. Hardened, a sign-up that may have charged is not given back as one never used.
+    const mayHaveCharged = result.charged === 'unknown' && browserUseSignupHardeningEnabled();
     const seasonKey = bound?.approved?.seasonKey ?? null;
     if (
       seasonKey !== null &&
-      (!started || result.outcome === 'not_open') &&
+      (!started || (result.outcome === 'not_open' && !mayHaveCharged)) &&
       signupHelpSlotReleaseEnabled()
     ) {
       await releaseSignupHelpAttempt(database, { familyId: plan.familyId, seasonKey, now });
@@ -532,6 +595,17 @@ async function runOnePlan(
       console.error(
         { offerId: plan.offerId, outcome: result.outcome, notice },
         'signup plans: parent notice failed',
+      );
+    }
+    if (takeBackUnverified) {
+      const page = await pageOps(database, {
+        site: 'registration_takeback_unverified',
+        facts: { notice },
+        ref: plan.offerId,
+      });
+      console.warn(
+        { offerId: plan.offerId, notice, page },
+        'signup plans: a taken-back run may have left something at the provider',
       );
     }
     // After the parent's text, so paging never holds it. Named whatever the text did.
@@ -563,6 +637,23 @@ async function runOnePlan(
       ...(result.cartDifferences ? { cartDifferences: result.cartDifferences } : {}),
       ...(opsStopped ? { stoppedFrom: { outcome: ending.outcome, detail: ending.detail } } : {}),
     });
+    if (result.detail === 'captcha_solver') {
+      await pageOps(database, {
+        site: 'registration_captcha_solver',
+        facts: {},
+        ref: plan.offerId,
+      });
+    }
+    // VIL-825. Nobody told the parent how the run ended. After the last row, so paging never
+    // holds it.
+    if (notice === 'failed' && browserUseSignupHardeningEnabled()) {
+      const page = await pageOps(database, {
+        site: 'registration_notice_failed',
+        facts: { charged: typeof result.charged === 'string' ? result.charged : 'charged' },
+        ref: plan.offerId,
+      });
+      console.warn({ offerId: plan.offerId, page }, 'signup plans: the parent was told nothing');
+    }
     if (result.outcome === 'error') {
       noteRegistrationRunFailed({
         familyId: plan.familyId,
@@ -605,8 +696,27 @@ async function runOnePlan(
         'signup plans: browser use engine threw',
       );
       const ids = err instanceof BrowserUseEngineThrew ? err : null;
+      runSessionId = ids?.sessionId ?? runSessionId;
       const reviewStarted = err instanceof PlanEngineThrew && err.reviewStarted;
-      const charged = paymentMayExist || reviewStarted ? 'unknown' : 'nothing';
+      if (reviewStarted) reviewMayExist = true;
+      // VIL-825. Hardened, a throw once the first run exists, or once its create had left the
+      // process, cannot say that run paid nothing. A throw that names no run may still have
+      // started one, as for the allowance below.
+      const runMayExist =
+        ids === null || ids.runId !== null || (err instanceof PlanEngineThrew && err.runAttempted);
+      const runMayHavePaid = runMayExist && browserUseSignupHardeningEnabled();
+      const charged = paymentMayExist || reviewStarted || runMayHavePaid ? 'unknown' : 'nothing';
+      // The engine writes the payment row for an ending it returns. It cannot for a throw.
+      if (runMayHavePaid) {
+        await audit({
+          step: 'plan_payment',
+          outcome: 'error',
+          detail: 'engine_threw',
+          amountChargedCents: null,
+          confirmed: false,
+          host,
+        });
+      }
       await pageIfReviewMayHavePlaced(charged, 'engine_threw');
       return end({
         outcome: 'error',
@@ -619,8 +729,10 @@ async function runOnePlan(
         liveViewUrl: null,
         holdExpiresAt: null,
         sessionCostUsd: ids?.sessionCostUsd ?? null,
-        // A throw that names no session may still have started one: keep its hold.
-        started: ids ? ids.sessionId !== null || ids.runId !== null : true,
+        // A throw that names no session may still have started one: keep its hold. Hardened
+        // (VIL-825), so does a run that may exist: what is recorded as a possible charge
+        // gives back neither its allowance nor the season sign-up.
+        started: ids ? ids.sessionId !== null || ids.runId !== null || runMayHavePaid : true,
       });
     }
     if (result.outcome === 'checkpointed') {
@@ -633,6 +745,7 @@ async function runOnePlan(
       await audit({ step: 'plan_checkpointed', phase: result.resume.phase, host });
       return { offerId: plan.offerId, outcome: 'checkpointed', phase: result.resume.phase };
     }
+    runSessionId = result.sessionId ?? runSessionId;
     if (result.outcome === 'options_mismatch' || result.detail === 'password_rejected') {
       const parked = await parkAndTell(database, plan, result, now, host, deps);
       if (parked) return parked;
@@ -652,7 +765,10 @@ async function runOnePlan(
       ...(result.cartDifferences ? { cartDifferences: result.cartDifferences } : {}),
       costUsd: result.costUsd,
       sessionCostUsd: result.sessionCostUsd,
-      started: result.sessionId !== null || result.runId !== null,
+      started:
+        result.sessionId !== null ||
+        result.runId !== null ||
+        (result.charged === 'unknown' && browserUseSignupHardeningEnabled()),
       openBrowser:
         result.liveViewUrl === null
           ? null
@@ -781,16 +897,14 @@ async function runOnePlan(
   if (typedOutsideGrant(planFieldsToType(identity, choices), granted)) {
     return handBack('consent_wider');
   }
-  const storedAll = await loadProviderSession(database, {
+  const sessionRead = await loadProviderSession(database, {
     familyId: plan.familyId,
+    parentUserId: plan.parentUserId,
     providerHost,
     now,
   });
-  const ownerGate = planCityLoginOwnerEnabled();
-  const sessionForeign = Boolean(
-    ownerGate && storedAll && storedAll.parentUserId !== plan.parentUserId,
-  );
-  const stored = sessionForeign ? null : storedAll;
+  const stored = sessionRead.status === 'ready' ? sessionRead.session : null;
+  const sessionForeign = sessionRead.status === 'other_parent';
   const credentialRead = providerCredentialsEnabled()
     ? await readCredentialsForRun(database, {
         familyId: plan.familyId,
@@ -816,6 +930,11 @@ async function runOnePlan(
     );
   }
   if (!stored && !credentials) return handBack('no_provider_session', 'needs_login');
+  // VIL-825. An earlier sweep claimed this plan and stored no run's id: a run that nobody can
+  // read or cancel may exist. Hardened, no other is created beside it.
+  if (plan.resume !== null && held === null && browserUseSignupHardeningEnabled()) {
+    return handBack('unconfirmed');
+  }
   if (!held) {
     const reserved = await reserveBrowserUseAllowance(database, {
       offerId: plan.offerId,
@@ -830,6 +949,12 @@ async function runOnePlan(
 
   const cap = deps.checkSpendingCap ?? signupSpendingCap(plan.maxPriceCents);
   const pick = typeof plan.availability?.kind === 'string' ? plan.availability.kind : null;
+  const priorCharge = () =>
+    priorChargeMayExist(database, {
+      familyId: plan.familyId,
+      childId: plan.childId,
+      activityKey: plan.activityKey,
+    });
   // A plan bound to a child with no name on file cannot pass the kid check: an empty name
   // never matches a cart's, so the run stops at the cart as `unread`/`kid`, unpaid.
   const binding: PlanBinding | null = approved
@@ -838,15 +963,19 @@ async function runOnePlan(
         childFirstName: identity.childFirstName ?? '',
         siblingFirstNames: await siblingFirstNames(database, plan),
         timeZone: termsTimeZone(host, await parentTimeZone(database, plan.parentUserId)),
-        freeCheckoutEnabled: registrationFreeCheckoutEnabled(plan.familyId),
-        priorChargeNow: () =>
-          priorChargeUnknown(database, {
-            familyId: plan.familyId,
-            childId: plan.childId,
-            activityKey: plan.activityKey,
-          }),
+        // VIL-871. A plan carried off REGISTRATION_PLAN_RUN_FAMILIES finishes only what was
+        // under way: it starts no review and no checkout, free or paid.
+        freeCheckoutEnabled:
+          registrationFreeCheckoutEnabled(plan.familyId) &&
+          registrationPlanRunEnabled(plan.familyId),
+        priorChargeNow: priorCharge,
       }
     : null;
+  // VIL-825. A waitlist join finishes inside the first run, before the cart check that reads
+  // `priorChargeNow`. Hardened, an earlier run that may have charged holds it here too, whenever
+  // that became known: the approval's own hold is from the day of the yes.
+  const waitlistHeld =
+    pick === 'join_waitlist' && browserUseSignupHardeningEnabled() && (await priorCharge());
   return carry(() =>
     runner.run({
       mode,
@@ -859,12 +988,15 @@ async function runOnePlan(
       waiverAccepted: plan.waiverAccepted,
       // A card only on an approval bound to the terms read from the page; without one the
       // run stops at checkout as with the switch off, and the parent pays in the live view.
-      paymentEnabled: binding !== null && browserUseSignupPaymentEnabled(),
+      paymentEnabled:
+        binding !== null &&
+        browserUseSignupPaymentEnabled(plan.familyId) &&
+        registrationPlanRunEnabled(plan.familyId),
       binding,
       credentials,
       accountCreate: providerAccountCreateEnabled(),
       // A hold stops at checkout for the parent; a waitlist would finish it without them.
-      joinWaitlist: pick === 'join_waitlist' && !approved?.hold,
+      joinWaitlist: pick === 'join_waitlist' && !approved?.hold && !waitlistHeld,
       askedStart: askedStartFromAvailability(plan.availability),
       providerSession: stored
         ? {
@@ -902,6 +1034,8 @@ async function runOnePlan(
           letGo: false,
         });
         if (saved && resume.phase === 'paying') paymentMayExist = true;
+        // The engine starts the review whatever this write answers.
+        if (resume.phase === 'signup' && resume.reviewStarted) reviewMayExist = true;
         return saved;
       },
     }),
@@ -962,14 +1096,13 @@ async function parkAndTell(
     now,
   });
   if (parked === 'ops_stopped') return null;
-  if (result.sessionCostUsd) {
-    await recordBrowserUseCost(database, {
-      offerId: plan.offerId,
-      familyId: plan.familyId,
-      sessionCostUsd: result.sessionCostUsd,
-      now,
-    });
-  }
+  await recordBrowserUseCost(database, {
+    offerId: plan.offerId,
+    familyId: plan.familyId,
+    sessionCostUsd: result.sessionCostUsd,
+    sessionId: result.sessionId,
+    now,
+  });
   const kind: PlanNoticeKind = passwordRejected ? 'password_rejected' : 'options_mismatch';
   const facts = {
     kind,

@@ -43,6 +43,7 @@ import { requestHolidayPromo } from '~/lib/promo/server';
 import { PLUS_SIGNUP_LINE, REFUND_EMAIL } from '~/lib/site/narrative';
 import { shareCardImage, shareQueryForRequest } from '~/lib/site/share-cards';
 import { buildSmsHref, readSmsNumber } from '~/lib/text-entry';
+import { assertLocale } from '~/i18n/known-locale';
 
 interface PageProps {
   params: Promise<{ locale: Locale }>;
@@ -93,6 +94,7 @@ async function openedCheckout(
 
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { locale } = await params;
+  assertLocale(locale);
   const t = getTranslator(locale, 'CheckoutSuccess');
   const search = (await searchParams) ?? {};
   const held = await checkoutOfThisBrowser(checkoutRefFromSearch(search));
@@ -116,6 +118,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
 
 export default async function CheckoutSuccessPage({ params, searchParams }: PageProps) {
   const { locale } = await params;
+  assertLocale(locale);
   const t = getTranslator(locale, 'CheckoutSuccess');
   const search = (await searchParams) ?? {};
   const ref = checkoutRefFromSearch(search);

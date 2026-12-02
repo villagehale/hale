@@ -27,7 +27,12 @@ import {
   PAYMENT_RUN_MAX_COST_USD,
   SIGNUP_RUN_MAX_COST_USD,
 } from './browser-use/engine';
-import { browserUseSignupEnabled, browserUseSignupPaymentEnabled } from './browser-use/flag';
+import {
+  browserUseSignupEnabled,
+  browserUseSignupHardeningEnabled,
+  browserUseSignupPaymentEnabled,
+  registrationMonthlySpendCapEnabled,
+} from './browser-use/flag';
 import { browserUseProxyFor } from './browser-use/proxy';
 import { type BrowserUseSignupRunner, browserUseSignupRunnerFromEnv } from './browser-use/runner';
 import { loadProviderSession, recordBrowserUseProfile } from './browser-use/vault';
@@ -212,7 +217,7 @@ export async function runAuthorizedSignup(
   input: SignupRunInput,
   deps: SignupRunDeps = {},
 ): Promise<SignupRunResult> {
-  if (!authorizedSignupEnabled()) return { ...UNCLAIMED, outcome: 'flag_off' };
+  if (!authorizedSignupEnabled(input.familyId)) return { ...UNCLAIMED, outcome: 'flag_off' };
   const planDeps: PlanTurnDeps = {
     planReader: deps.planReader,
     takeBackReader: deps.takeBackReader,
@@ -578,7 +583,8 @@ async function runOneShotAsk(
     host,
   });
 
-  if (browserUseSignupEnabled()) {
+  const hardened = browserUseSignupHardeningEnabled();
+  if (browserUseSignupEnabled() && !(hardened && route.kind === 'connector')) {
     const [family] = await database
       .select({ planTier: schema.families.planTier })
       .from(schema.families)
@@ -674,6 +680,18 @@ async function runOneShotAsk(
           offerId: offer.id,
           outcome: booked.reason,
           reason: booked.reason,
+          link: offer.registrationUrl,
+          prefilled: [],
+          host,
+        });
+      }
+      // Its yes comes with no confirmation number, so nothing proves a registration.
+      if (hardened) {
+        await finish(database, input, offer.id, 'handed_back');
+        return replyFor(database, input, reportDeps, door, {
+          offerId: offer.id,
+          outcome: 'unconfirmed',
+          reason: 'unconfirmed',
           link: offer.registrationUrl,
           prefilled: [],
           host,
@@ -853,7 +871,10 @@ async function runOneShotAsk(
   }
 }
 
-/** Barton's production reserve for Browser Use registrations (10/25): $25 total. */
+/**
+ * Barton's production reserve for Browser Use registrations (10/25): $25 total. The month cap
+ * (`BROWSER_USE_REGISTRATION_MONTH_CAP_USD`, VIL-870) replaces it while its flag is on.
+ */
 export const BROWSER_USE_REGISTRATION_RESERVE_USD = 25;
 /**
  * Held per run: the signup and payment agent caps plus $1 for what those caps
@@ -864,14 +885,18 @@ export const BROWSER_USE_RUN_ALLOWANCE_USD = SIGNUP_RUN_MAX_COST_USD + PAYMENT_R
 
 /**
  * A season slot counts a run that reached the provider. A throw before any
- * provider session exists, or a page that is not open yet (`rush`), does not.
+ * provider session exists, a saved login that holds nothing for the portal, or
+ * a page that is not open yet (`rush`), does not.
  * An unknown throw may have started a session, so it keeps the slot.
  */
 function seasonSlotUnused(handoff: BrowserUseHandoff, sessionMayExist: boolean): boolean {
   if (handoff.outcome === 'rush') return true;
   const noProviderSession =
     handoff.runId === null && handoff.sessionId === null && !sessionMayExist;
-  return handoff.detail === 'engine_threw' && noProviderSession;
+  return (
+    (handoff.detail === 'engine_threw' || handoff.detail === 'no_provider_session') &&
+    noProviderSession
+  );
 }
 
 async function releaseUnusedSeasonSlot(
@@ -992,14 +1017,13 @@ async function runBrowserUseBranch(
       (allowanceHeld && !sessionMayExist && handoff.sessionId === null && handoff.runId === null
         ? '0'
         : null);
-    if (settledCostUsd !== null) {
-      await recordBrowserUseCost(database, {
-        offerId: ctx.offerId,
-        familyId: input.familyId,
-        sessionCostUsd: settledCostUsd,
-        now: input.now,
-      });
-    }
+    await recordBrowserUseCost(database, {
+      offerId: ctx.offerId,
+      familyId: input.familyId,
+      sessionCostUsd: settledCostUsd,
+      sessionId: handoff.sessionId,
+      now: input.now,
+    });
     const seasonSlot = await releaseUnusedSeasonSlot(database, input, ctx, handoff, {
       claimed: seasonClaimed,
       sessionMayExist,
@@ -1045,11 +1069,20 @@ async function runBrowserUseBranch(
       facts.linkIs === 'live_browser' || (facts.pack?.length ?? 0) > 0
         ? chooseReportDoor({ groupChatId: null, existingThread: input.existingThread })
         : ctx.door;
-    return {
-      ...(await replyFor(database, input, deps, door, facts)),
-      browserUse: handoff,
-      ...withheld,
-    };
+    const reply = await replyFor(database, input, deps, door, facts);
+    // A parent turned away at the month's cap heard nothing: #ops is told whose ask it was.
+    if (
+      reply.unsent === 'reply_unwritten' &&
+      handoff.detail === 'spend_reserve_reached' &&
+      registrationMonthlySpendCapEnabled()
+    ) {
+      await pageOps(database, {
+        site: 'registration_text_unwritten',
+        facts: { moment: 'reply' },
+        ref: ctx.offerId,
+      });
+    }
+    return { ...reply, browserUse: handoff, ...withheld };
   };
 
   const runner =
@@ -1063,14 +1096,22 @@ async function runBrowserUseBranch(
     );
     return done(browserUseAbsent('error', 'not_configured'));
   }
-  const stored = await loadProviderSession(database, {
+  const sessionRead = await loadProviderSession(database, {
     familyId: input.familyId,
+    parentUserId: input.parentUserId,
     providerHost: ctx.providerHost,
     now: input.now,
   });
-  if (!stored) return done(browserUseAbsent('needs_login', 'no_provider_session'));
+  if (sessionRead.status !== 'ready') {
+    console.info(
+      { offerId: ctx.offerId, session: sessionRead.status },
+      'authorized signup: no login of this parent to act in',
+    );
+    return done(browserUseAbsent('needs_login', 'no_provider_session'));
+  }
+  const stored = sessionRead.session;
 
-  const paymentSkipped = signupPaymentSkipped();
+  const paymentSkipped = signupPaymentSkipped(input.familyId);
   if (paymentSkipped !== 'payment_flag_off') {
     console.warn(
       { familyId: input.familyId, offerId: ctx.offerId, paymentSkipped },
@@ -1110,6 +1151,7 @@ async function runBrowserUseBranch(
         offerId: ctx.offerId,
         familyId: input.familyId,
         sessionCostUsd: '0',
+        sessionId: null,
         now: input.now,
       });
       return {
@@ -1167,6 +1209,9 @@ async function runBrowserUseBranch(
     sessionMayExist = true;
     return done(browserUseAbsent('error', 'engine_threw'), paymentSkipped);
   }
+  if (result.detail === 'captcha_solver') {
+    await pageOps(database, { site: 'registration_captcha_solver', facts: {}, ref: ctx.offerId });
+  }
   return done(result, paymentSkipped);
 }
 
@@ -1200,8 +1245,8 @@ export function signupSpendingCap(approvedPriceCents: number) {
  * never carries one (an ask with terms is handed back before any run), so its run stops at
  * checkout whatever the payment switch says, and the parent pays in the live view.
  */
-function signupPaymentSkipped(): SignupPaymentSkipped {
-  return browserUseSignupPaymentEnabled() ? 'no_bound_approval' : 'payment_flag_off';
+function signupPaymentSkipped(familyId: string): SignupPaymentSkipped {
+  return browserUseSignupPaymentEnabled(familyId) ? 'no_bound_approval' : 'payment_flag_off';
 }
 
 async function resolveBrowser(deps: SignupRunDeps): Promise<SignupRuntimeAcquire> {

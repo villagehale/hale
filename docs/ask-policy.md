@@ -144,6 +144,7 @@ These run outside the executor. The flag changes two of them: the provider email
 | multi-family group reads, shared free/busy | `other_persons_info` | `ask_first` | per-parent `multi_family_group` and free/busy consent rows |
 | a coach calendar change (`propose_calendar_*`) | `family_calendar` | asks today (not built as tell after, see below) | the parent's yes to the draft, which writes `action.approved_by_human` |
 | an email offer's add (`email_alert_add`) | `family_calendar` | `tell_after` | the parent's yes to Hale's offer |
+| a date read off a photo or PDF (`email_alert_add`, behind `INBOUND_PHOTO_DATES_ENABLED`) | `family_calendar` | `tell_after` | that parent's own 1:1 yes to the offer row. `photo_date_offered`, `photo_date_added` and `photo_date_declined` are its audit rows |
 | a group plan copied to a household calendar | `family_calendar` | `tell_after` | the family's own words in the group |
 | `prepare_gmail_draft` | `parent_draft` | `tell_after` | the parent's ask; nothing is sent |
 
@@ -186,7 +187,6 @@ Ask-first orchestrator drafts use today's surfaces: the thread's standing questi
 ## Known gaps (already on main, not changed by this flag)
 
 - A parent's yes on a move or cancel rewrites the event on the Google calendar that holds it, including the other parent's own, and that parent is not asked (`selectGcalConnection`). It needs Google writes armed for the approving parent. The alternatives are asking the calendar's owner, or skipping the Google write and leaving the old time on their calendar. Barton has not ruled on this.
-- A plan run can use the other parent's saved city login and card unless `PLAN_CITY_LOGIN_OWNER_ENABLED`.
 - The email to a provider after a plan options mismatch has no reviewer, its body is assembled in code, and with the flag off it has no recorded yes.
 - Team-schedule applies a calendar change through `executeApprovedAction` with the grant holder standing in as approver. With the flag on, that lane refuses any ask-first kind and any change that would text a driver outside the family's own parents. It binds no Google port, so it never writes to anyone's Google calendar.
 - Across the flag flip, a parent's tap can land on an autonomous checkpoint of an ask-first kind. That tap writes no `action.approved_by_human` row, so the door hands the action back as a draft. The tap's job id is the action id, so a second tap is ignored until pg-boss archives the finished job. An approval that lands outside the action window has the same limit today.

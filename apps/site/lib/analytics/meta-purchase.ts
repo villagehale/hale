@@ -1,8 +1,10 @@
+import { checkoutEventId } from '@hale/types';
+
 /**
  * Browser Meta Pixel Purchase on the checkout success page.
  *
  * CAPI is the source of truth and posts to the first pixel id only. This event
- * uses the Stripe Checkout Session id as eventID so Meta dedupes the two.
+ * has the same eventID, the one-way hash of the session id, so Meta dedupes the two.
  * `fbq('track')` sends the Purchase, with that same eventID, to every pixel
  * already initialized. Value and currency come from Stripe.
  */
@@ -19,7 +21,7 @@ export interface MetaPurchaseEvent {
 export type MetaPurchaseFireResult = 'fired' | 'already_fired' | 'missing_fbq';
 
 export function metaPurchaseStorageKey(transactionId: string): string {
-  return `${META_PURCHASE_STORAGE_PREFIX}${transactionId}`;
+  return `${META_PURCHASE_STORAGE_PREFIX}${checkoutEventId(transactionId)}`;
 }
 
 export function fireMetaPurchaseConversion(
@@ -35,7 +37,7 @@ export function fireMetaPurchaseConversion(
     'track',
     'Purchase',
     { value: event.value, currency: event.currency },
-    { eventID: event.transactionId },
+    { eventID: checkoutEventId(event.transactionId) },
   );
   return 'fired';
 }

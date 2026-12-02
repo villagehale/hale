@@ -43,6 +43,8 @@ const COLD_START_ASK = 'cold start ask (test fixture)';
 const KEY = Buffer.alloc(32, 7).toString('base64');
 const PHONE = '+14165551234';
 const NOW = new Date('2026-07-30T12:00:00.000Z');
+/** A start re-enrols only when it was sent after the stop, which is stamped NOW here. */
+const AFTER_NOW = new Date(NOW.getTime() + 60_000);
 
 const MAYA_AND_LEO: IntakeCollected = {
   children: [
@@ -144,11 +146,21 @@ function text(
   body: string,
   override?: IntakeDeps,
 ) {
-  return handleInboundSms(fake.db, transport.inbound(PHONE, body), override ?? deps);
+  return handleInboundSms(
+    fake.db,
+    transport.inbound(PHONE, body, { receivedAt: AFTER_NOW }),
+    override ?? deps,
+  );
 }
 
 function inserts(fake: FakeDb, table: unknown) {
   return fake.writes.filter((w) => w.op === 'insert' && w.table === table).map((w) => w.payload);
+}
+
+/** With CONNECT_LINK_FAMILY_ENABLED on, every 1:1 text first marks the Google consent it may
+ * be the reply to, before the machine decides anything (lib/integrations/held-reply.ts). */
+function intakeWrites(fake: FakeDb) {
+  return fake.writes.filter((write) => write.table !== schema.channelSigninTokens);
 }
 
 beforeEach(() => {
@@ -698,7 +710,7 @@ describe('intake · guards', () => {
     const result = await text(fake, transport, deps, 'hi');
     expect(result).toEqual({ status: 'rate_limited' });
     expect(transport.sent).toHaveLength(0);
-    expect(fake.writes).toHaveLength(0);
+    expect(intakeWrites(fake)).toHaveLength(0);
   });
 
   it('does not spend the sender budget on a group turn the door already charged to the chat', async () => {
@@ -757,12 +769,12 @@ describe('intake · guards', () => {
     const first = transport.inbound(PHONE, 'hi');
     await handleInboundSms(fake.db, first, deps);
     const sentAfterFirst = transport.sent.length;
-    const writesAfterFirst = fake.writes.length;
+    const writesAfterFirst = intakeWrites(fake).length;
 
     const retry = await handleInboundSms(fake.db, { ...first }, deps);
     expect(retry).toEqual({ status: 'duplicate' });
     expect(transport.sent).toHaveLength(sentAfterFirst);
-    expect(fake.writes).toHaveLength(writesAfterFirst);
+    expect(intakeWrites(fake)).toHaveLength(writesAfterFirst);
   });
 
   it('ignores a number it cannot canonicalize (there is nobody to answer)', async () => {
@@ -1224,7 +1236,10 @@ describe('intake · the provider answered the keyword first (VIL-348)', () => {
 
     const result = await handleInboundSms(
       fake.db,
-      transport.inbound(PHONE, 'DEBUT', { providerAnsweredKeyword: 'start' }),
+      transport.inbound(PHONE, 'DEBUT', {
+        receivedAt: AFTER_NOW,
+        providerAnsweredKeyword: 'start',
+      }),
       deps,
     );
 
@@ -1249,10 +1264,14 @@ describe('intake · the provider answered the keyword first (VIL-348)', () => {
     await text(fake, transport, deps, 'ARRET');
     const outBefore = outRows(fake);
 
-    const result = await handleInboundSms(fake.db, transport.inbound(PHONE, 'DEBUT'), {
-      ...deps,
-      transport: refusingTransport(new LinqSendError('21610', 400, true)),
-    });
+    const result = await handleInboundSms(
+      fake.db,
+      transport.inbound(PHONE, 'DEBUT', { receivedAt: AFTER_NOW }),
+      {
+        ...deps,
+        transport: refusingTransport(new LinqSendError('21610', 400, true)),
+      },
+    );
 
     expect(result).toEqual({ status: 'restarted', ack: 'provider_refused' });
     // No row claiming an acknowledgment nobody received.
@@ -1264,7 +1283,7 @@ describe('intake · the provider answered the keyword first (VIL-348)', () => {
     await text(fake, transport, deps, 'ARRET');
 
     await expect(
-      handleInboundSms(fake.db, transport.inbound(PHONE, 'DEBUT'), {
+      handleInboundSms(fake.db, transport.inbound(PHONE, 'DEBUT', { receivedAt: AFTER_NOW }), {
         ...deps,
         transport: refusingTransport(new LinqSendError('20500', 503, false)),
       }),

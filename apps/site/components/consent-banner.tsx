@@ -13,7 +13,7 @@ import {
   denyMetaPixel,
   installMetaPixel,
 } from '~/lib/analytics/meta-pixel-client';
-import { hasSecretQuery } from '~/lib/analytics/url-secrets';
+import { pageHoldsSecret } from '~/lib/analytics/url-secrets';
 import {
   CONSENT_OPEN_EVENT,
   CONSENT_STORAGE_KEY,
@@ -27,6 +27,7 @@ import {
   writeConsent,
 } from '~/lib/site/consent';
 import type { ConsentMode } from '~/lib/site/consent-region';
+import { applyCookieBarSpace, syncCookieBarSpace } from '~/lib/site/cookie-bar-space';
 
 /** Keeps the last ZH clause on one line so a single character is not stranded. */
 const ZH_UNBROKEN = '什么都不会加载。';
@@ -41,11 +42,6 @@ function ConsentSentence({ text }: { text: string }): ReactNode {
       {text.slice(at + ZH_UNBROKEN.length)}
     </>
   );
-}
-
-function pageCarriesSecret(): boolean {
-  if (typeof window === 'undefined') return false;
-  return hasSecretQuery(window.location.search) || hasSecretQuery(window.location.hash);
 }
 
 function shutdownTrackers(reload: boolean): void {
@@ -73,6 +69,9 @@ export function ConsentBanner({
   text,
   notice,
   privacyLabel,
+  shortText,
+  shortNotice,
+  shortPrivacy,
   rejectLabel,
   turnOffLabel,
   acceptLabel,
@@ -87,6 +86,10 @@ export function ConsentBanner({
   /** Opt-out copy: measurement is already on. */
   notice: string;
   privacyLabel: string;
+  /** Phone bar. One short sentence, then a separate Privacy link. */
+  shortText?: string;
+  shortNotice?: string;
+  shortPrivacy?: string;
   rejectLabel: string;
   turnOffLabel: string;
   acceptLabel: string;
@@ -113,7 +116,7 @@ export function ConsentBanner({
     const stored = readStoredConsent();
     setStorageBlocked(stored.blocked);
     setChoice(stored.choice);
-    const secret = pageCarriesSecret();
+    const secret = pageHoldsSecret();
     setPageBlocked(secret);
     const allowed = readConsent() === 'granted';
     setPersistable(allowed || readStoredConsent().choice === 'granted');
@@ -137,6 +140,29 @@ export function ConsentBanner({
       window.removeEventListener('storage', onStorage);
     };
   }, [pixelId, mode, gpc]);
+
+  useEffect(() => {
+    const update = () => {
+      syncCookieBarSpace();
+    };
+    update();
+    window.addEventListener('resize', update);
+    const banner = document.querySelector('.consent-banner');
+    const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : null;
+    if (banner && resize) resize.observe(banner);
+    const mutations = new MutationObserver(update);
+    mutations.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-consent'],
+    });
+    if (banner) mutations.observe(banner, { attributes: true, attributeFilter: ['class'] });
+    return () => {
+      window.removeEventListener('resize', update);
+      resize?.disconnect();
+      mutations.disconnect();
+      applyCookieBarSpace(document, 0);
+    };
+  }, []);
 
   function accept() {
     const previous = readConsent();
@@ -188,10 +214,17 @@ export function ConsentBanner({
         {regionLabel}
       </h2>
       <p className="consent-text">
-        <ConsentSentence text={measuring ? notice : text} />
-        <span className="consent-inline">
-          {' '}
-          <a href={privacyHref}>{privacyLabel}</a>
+        <a className="consent-inline" href={privacyHref}>
+          <ConsentSentence text={measuring ? notice : text} />
+        </a>
+        <span className="consent-full">
+          <ConsentSentence text={measuring ? notice : text} />
+        </span>
+        <span className="consent-short">
+          {measuring ? (shortNotice ?? notice) : (shortText ?? text)}{' '}
+          <a className="consent-privacy" href={privacyHref}>
+            {shortPrivacy ?? privacyLabel}
+          </a>
         </span>
       </p>
       <div className="consent-actions">

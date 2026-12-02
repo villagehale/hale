@@ -5,6 +5,7 @@ import { localeHref } from '~/i18n/navigation';
 import type { Locale } from '~/i18n/routing';
 import { pageSource } from '~/lib/page-source';
 import { shareCardImage, shareQueryForRequest } from '~/lib/site/share-cards';
+import { assertLocale } from '~/i18n/known-locale';
 
 /**
  * villagehale.com/terms — the canonical home for the Terms of Service
@@ -48,6 +49,10 @@ import { shareCardImage, shareQueryForRequest } from '~/lib/site/share-cards';
  * "With your ok, it may sign them up." "It does not do that before then" came
  * out with that date, because "then" pointed only at it.
  *
+ * 2026-11-30: The text-message lines no longer name a keyword. A person tells
+ * Hale to stop in any words, and the messages stop immediately, until they ask
+ * to start again. Carrier rates are unchanged. Counsel should read the diff.
+ *
  * app.villagehale.com/terms is now a permanent 308 here (VIL-256) — kept forever,
  * because the mobile app, sent emails and stored consent records all name the old
  * URL and none of those can be rewritten. This is the only copy now; it stays
@@ -66,6 +71,7 @@ export async function generateMetadata({
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
   const { locale } = await params;
+  assertLocale(locale);
   const image = shareCardImage('terms', await shareQueryForRequest(locale, await searchParams));
   return {
     title: TITLE,
@@ -93,7 +99,7 @@ const SECTIONS: LegalSection[] = [
   { id: 'what-hale-is', title: 'What Hale is' },
   { id: 'eligibility', title: 'Who can use Hale' },
   { id: 'privacy', title: 'Privacy' },
-  { id: 'text-messages', title: 'Text messages, STOP, and carrier rates' },
+  { id: 'text-messages', title: 'Text messages and carrier rates' },
   { id: 'accounts', title: 'Your account and security' },
   { id: 'licence', title: 'Your licence to use Hale' },
   { id: 'acceptable-use', title: 'Acceptable use' },
@@ -120,6 +126,7 @@ export default async function TermsPage({
   searchParams?: Promise<{ s?: string | string[] }>;
 }) {
   const { locale } = await params;
+  assertLocale(locale);
   return (
     <LegalLayout
       locale={locale}
@@ -184,22 +191,23 @@ export default async function TermsPage({
         </p>
       </LegalSectionBlock>
 
-      <LegalSectionBlock id="text-messages" title="Text messages, STOP, and carrier rates">
+      <LegalSectionBlock id="text-messages" title="Text messages and carrier rates">
         <p>
           Hale texts only people who texted it first, or whom a parent on the account invited or
           added — a co-parent, a caregiver, or the members of a group chat that parent asked Hale to
-          start or join. Your consent is recorded in the words you used to give it. Anyone can reply
-          STOP. If you add Hale to a group chat, Hale can write in that chat, and everyone in it can
-          read those messages. How often Hale texts depends on what your family has asked it to
+          start or join. Your consent is recorded in the words you used to give it. Anyone can tell
+          Hale to stop, in any words, and it stops right away. If you add Hale to a group chat, Hale
+          can write in that chat, and everyone in it can read those messages. How often Hale texts
+          depends on what your family has asked it to
           watch — typically a brief at the start of the week and a message when something needs you.
         </p>
         <p>
-          <strong>Reply STOP to any message and the messages stop</strong>, immediately, until you
-          ask us to start again; reply HELP for help. Standard message and data rates from your
-          mobile carrier apply. Message delivery isn&rsquo;t guaranteed and may depend on your
-          carrier or device, which we do not control. Carriers are not liable for delayed or
-          undelivered messages. Whether Hale reaches you by iMessage or SMS, treat the messages as
-          not end-to-end encrypted — see{' '}
+          <strong>Just tell Hale to stop, in any words, and the messages stop</strong>, immediately,
+          until you ask us to start again. Standard message and data rates from your mobile carrier
+          apply. Message delivery isn&rsquo;t guaranteed and may depend on your carrier or device,
+          which we do not control. Carriers are not liable for delayed or undelivered messages.
+          Whether Hale reaches you by iMessage or SMS, treat the messages as not end-to-end
+          encrypted — see{' '}
           <a href={localeHref(locale, '/privacy')} className="link">
             our Privacy Policy
           </a>{' '}
@@ -217,7 +225,7 @@ export default async function TermsPage({
         </p>
         <p>
           You can delete your account at any time from the web app, and you can end the text
-          conversation at any time by replying STOP.
+          conversation at any time by telling Hale to stop, in any words.
         </p>
       </LegalSectionBlock>
 
@@ -361,10 +369,10 @@ export default async function TermsPage({
 
       <LegalSectionBlock id="termination" title="Suspension and termination">
         <p>
-          You may stop using Hale at any time — reply STOP to end the text conversation, and delete
-          your account if you have one. We may suspend or terminate access if you breach these
-          terms, to protect the safety of a child or another user, or as required by law. When your
-          use of Hale ends, we handle your data as described in our{' '}
+          You may stop using Hale at any time — tell Hale to stop, in any words, to end the text
+          conversation, and delete your account if you have one. We may suspend or terminate access
+          if you breach these terms, to protect the safety of a child or another user, or as
+          required by law. When your use of Hale ends, we handle your data as described in our{' '}
           <a href={localeHref(locale, '/privacy')} className="link">
             Privacy Policy
           </a>
@@ -398,8 +406,8 @@ export default async function TermsPage({
         <p>
           You agree that we may communicate with you electronically — by text, by email, or by a
           notice in the web app — and that those communications meet any requirement that a notice
-          be in writing. Messages you have told us to stop sending are the exception: STOP means
-          stop.
+          be in writing. Messages you have told us to stop sending are the exception: tell Hale to
+          stop, in any words, and it stops.
         </p>
       </LegalSectionBlock>
 

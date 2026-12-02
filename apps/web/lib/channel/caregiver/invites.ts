@@ -1,5 +1,6 @@
 import { type Database, schema } from '@hale/db';
 import { and, eq, gte, isNull } from 'drizzle-orm';
+import { ensureAccount } from '~/lib/account-lock';
 import type { ConsentAskWriter } from '~/lib/channel/consent-ask';
 import { writeConsentAsk } from '~/lib/channel/consent-ask';
 import { inviterNameIsAffordable } from '~/lib/channel/coparent/copy';
@@ -1170,20 +1171,7 @@ async function ensureCaregiverUser(
   externalAuthId: string,
   timezone: string,
 ): Promise<string> {
-  await tx
-    .insert(schema.users)
-    .values({ externalAuthId, email: null, name: null, timezone })
-    .onConflictDoNothing({ target: schema.users.externalAuthId });
-
-  const rows = await tx
-    .select({ id: schema.users.id, externalAuthId: schema.users.externalAuthId })
-    .from(schema.users)
-    .where(eq(schema.users.externalAuthId, externalAuthId));
-  const row = rows.find((r) => r.externalAuthId === externalAuthId);
-  if (!row) {
-    throw new Error('ensureCaregiverUser: no users row after upsert');
-  }
-  return row.id;
+  return ensureAccount(tx, { externalAuthId, email: null, name: null, timezone });
 }
 
 export interface AcceptResult {

@@ -1,5 +1,6 @@
 import { type Database, schema } from '@hale/db';
-import { and, asc, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import { stripAgedBillingNotices } from '~/lib/billing/notices/retention';
 import { isUndefinedTable } from '~/lib/channel/linq/roster';
 
 /**
@@ -12,6 +13,12 @@ import { isUndefinedTable } from '~/lib/channel/linq/roster';
  * | `family_memory_episodes`, removed by the parent | 30 days after `deleted_at` | BLANK `summary` and `payload`, keep `occurred_at` and `episode_type` | The soft delete keeps the row so audit rows that point at it still resolve. The words are what the parent removed, and thirty days is the erasure window the site promises. An episode's audit rows carry its time and type, not its words (companion/log-write.ts). |
  * | `proactive_candidates`, any status | 365 days after `created_at` | DELETE the row | A text Hale considered sending, kept as long as a sent message is. A settled row already holds no composed text (proactive/review.ts `mark`); its ids, codes and source link go with it. |
  * | `ack_promises` | 7 days after `claimed_at`, or after `due_at` if never claimed | DELETE the row | It holds a chat id and a message id only so one late note can be threaded. A row the flag stopped sweeping is never claimed, and is past saying a week on. A database without the table answers `not_migrated`. |
+ * | `billing_notices`, any status | 7 days after `last_event_at` | BLANK the amounts and Stripe ids, keep the row | Past that no refund event can still be compared with them. A payment keeps the subscription it was for while its payer holds a seat, so a later cancel or refund finds them (billing/notices/retention.ts). |
+ * | `linq_handle_links` | pending: 24 hours after `last_inbound_at`; stopped: 365 days after `state_said_at` | DELETE the row | What Hale keeps of an Apple ID email that texted it (VIL-777): the handle's blind index and whether it was asked or said stop. It names nobody, so erasure does not look for it and these two clocks are the decision, whosever address it was. A stop is remembered as long as a message is kept. |
+ *
+ * `stranded_people` is not in this sweep: its rows go when their person is closed, and 29
+ * days after the deletion was asked for while the account sweep's flag is off
+ * (stranded-people.ts).
  *
  * What each clock leaves behind, decided:
  *
@@ -39,6 +46,8 @@ import { isUndefinedTable } from '~/lib/channel/linq/roster';
 export const REMOVED_EPISODE_RETENTION_DAYS = 30;
 export const PROACTIVE_CANDIDATE_RETENTION_DAYS = 365;
 export const ACK_PROMISE_RETENTION_DAYS = 7;
+export const PENDING_HANDLE_RETENTION_HOURS = 24;
+export const STOPPED_HANDLE_RETENTION_DAYS = 365;
 
 /** Rows handled per table per hourly run, as the message sweep's own cap. */
 export const RECORD_RETENTION_BATCH = 200;
@@ -49,6 +58,8 @@ export interface RecordRetentionSummary {
   removedEpisodesBlanked: number;
   proactiveCandidatesDeleted: number;
   ackPromisesDeleted: number | 'not_migrated';
+  billingNoticesStripped: number;
+  emailHandlesDeleted: number;
 }
 
 export async function sweepRecordRetention(
@@ -76,7 +87,32 @@ export async function sweepRecordRetention(
       new Date(now.getTime() - ACK_PROMISE_RETENTION_DAYS * DAY_MS),
       batch,
     ),
+    billingNoticesStripped: await stripAgedBillingNotices(database, now, batch),
+    emailHandlesDeleted: await deleteAgedEmailHandles(database, now, batch),
   };
+}
+
+async function deleteAgedEmailHandles(
+  database: Database,
+  now: Date,
+  batch: number,
+): Promise<number> {
+  const links = schema.linqHandleLinks;
+  const pendingBefore = new Date(now.getTime() - PENDING_HANDLE_RETENTION_HOURS * 3_600_000);
+  const stoppedBefore = new Date(now.getTime() - STOPPED_HANDLE_RETENTION_DAYS * DAY_MS);
+  const aged = or(
+    and(eq(links.state, 'pending'), lt(links.lastInboundAt, pendingBefore)),
+    and(eq(links.state, 'stopped'), lt(links.stateSaidAt, stoppedBefore)),
+  );
+  const due = await database.select({ id: links.id }).from(links).where(aged).limit(batch);
+  if (due.length === 0) return 0;
+  const ids = due.map((row) => row.id);
+  // Asked again here: one that texted or said stop since the read above is kept.
+  const deleted = await database
+    .delete(links)
+    .where(and(inArray(links.id, ids), aged))
+    .returning({ id: links.id });
+  return deleted.length;
 }
 
 async function deleteAgedAckPromises(

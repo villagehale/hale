@@ -6472,8 +6472,14 @@ describe('an iMessage effect does not send the reply twice', () => {
     });
   }
 
+  function stickerThatReplacesTheWords(): void {
+    vi.stubEnv('LINQ_STICKERS_ENABLED', 'true');
+    stickerDecide.mockResolvedValue({ sticker: '🙌', sendReply: false });
+  }
+
   afterEach(() => {
     effectDecide.mockReset();
+    stickerDecide.mockReset();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
@@ -6600,30 +6606,82 @@ describe('an iMessage effect does not send the reply twice', () => {
       'medical_reply',
     ],
   ] satisfies Array<[string, OffDomainVerdict, string]>)(
-    'never asks for an effect on %s, which goes out plain',
+    'never asks for an effect or a sticker on %s, which goes out plain',
     async (_name, verdict, reason) => {
       const info = vi.spyOn(console, 'info');
       const h = effectTurn({ offDomain: fakeLane(verdict) });
+      stickerThatReplacesTheWords();
       const posts: string[] = [];
       vi.stubGlobal('fetch', async (url: string) => {
         const path = new URL(url).pathname;
-        if (path.endsWith('/messages')) posts.push(path);
+        if (/\/(messages|reactions)$/.test(path)) posts.push(path);
         return Response.json({ message: { id: 'effect-out' } }, { status: 201 });
       });
 
       await routeChannelMessage(h.deps, job());
 
+      expect(stickerDecide).not.toHaveBeenCalled();
       expect(effectDecide).not.toHaveBeenCalled();
       expect(posts).toEqual([]);
       expect(h.transport.bodies()).toEqual([verdict.reply]);
       // Its own reason, not the bucket for a reply nothing wired a read for.
-      expect(info).toHaveBeenCalledWith({ reason }, 'linq effect: not considered');
+      expect(info).toHaveBeenCalledWith({ reason }, 'linq moment: not considered');
       expect(info).not.toHaveBeenCalledWith(
         { reason: 'no_decider' },
         'linq effect: not considered',
       );
     },
   );
+
+  it('a sticker still stands in for an ordinary answer from the same lane (positive control)', async () => {
+    const h = effectTurn({ offDomain: fakeLane(DEFLECTED) });
+    stickerThatReplacesTheWords();
+    const peeled: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      const path = new URL(url).pathname;
+      if (path.endsWith('/reactions')) peeled.push(path);
+      return Response.json({ message: { id: 'effect-out' } }, { status: 201 });
+    });
+
+    await routeChannelMessage(h.deps, job());
+
+    expect(stickerDecide).toHaveBeenCalledTimes(1);
+    expect(peeled).toHaveLength(1);
+    expect(h.transport.sent).toEqual([]);
+  });
+
+  it.each([
+    ['a sticker that would replace the words', { sticker: '🙌', sendReply: false }],
+    ['a sticker beside the words', { sticker: '🙌', sendReply: true }],
+  ])('never offers a reply with its own ledger key to %s', async (_name, decision) => {
+    const info = vi.spyOn(console, 'info');
+    const limiter: RateLimiter = {
+      check: async () => ({ allowed: false, retryAfterSec: 60, firstDenied: true }),
+    };
+    const h = effectTurn({
+      limiter,
+      floodLine: fakeFloodLine({ status: 'composed', line: 'Swamped for a second.' }),
+    });
+    stickerThatReplacesTheWords();
+    stickerDecide.mockResolvedValue(decision);
+    const peeled: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      const path = new URL(url).pathname;
+      if (path.endsWith('/reactions')) peeled.push(path);
+      return Response.json({ message: { id: 'effect-out' } }, { status: 201 });
+    });
+
+    const result = await routeChannelMessage(h.deps, job());
+
+    expect(result.status).toBe('flood_held');
+    expect(stickerDecide).not.toHaveBeenCalled();
+    expect(peeled).toEqual([]);
+    expect(h.transport.bodies()).toEqual(['Swamped for a second.']);
+    expect(ledgerRows(h.fake).filter((row) => row.direction === 'out')).toEqual([
+      expect.objectContaining({ templateKey: 'flood_line' }),
+    ]);
+    expect(info).toHaveBeenCalledWith({ reason: 'keyed_reply' }, 'linq sticker: not considered');
+  });
 
   it('asks for an effect on an ordinary answer from the same lane (positive control)', async () => {
     const h = effectTurn({ offDomain: fakeLane(DEFLECTED) });
@@ -6721,28 +6779,30 @@ describe('an iMessage effect does not send the reply twice', () => {
       },
     ],
   ] satisfies Array<[string, Pick<MarkingPorts, 'screen'> & Partial<MarkingPorts>]>)(
-    'never asks for an effect on a safety reply: %s',
+    'never asks for an effect or a sticker on a safety reply: %s',
     async (_name, ports) => {
       vi.stubEnv(GENERAL_ANSWER_SEARCH_ENABLED_ENV, 'true');
       const info = vi.spyOn(console, 'info');
       const h = effectTurn();
+      stickerThatReplacesTheWords();
       const moments: string[] = [];
       h.deps.offDomain = markingLane(h.deps.database, ports, moments);
       const posts: string[] = [];
       vi.stubGlobal('fetch', async (url: string) => {
         const path = new URL(url).pathname;
-        if (path.endsWith('/messages')) posts.push(path);
+        if (/\/(messages|reactions)$/.test(path)) posts.push(path);
         return Response.json({ message: { id: 'effect-out' } }, { status: 201 });
       });
 
       await routeChannelMessage(h.deps, job());
 
-      // The lane wrote a child-health moment, and that alone kept the effect read away.
+      // The lane wrote a child-health moment, and that alone kept both reads away.
       expect(moments).toEqual(['child_health']);
+      expect(stickerDecide).not.toHaveBeenCalled();
       expect(effectDecide).not.toHaveBeenCalled();
       expect(posts).toEqual([]);
       expect(h.transport.bodies()).toEqual(['a written safety reply']);
-      expect(info).toHaveBeenCalledWith({ reason: 'safety_reply' }, 'linq effect: not considered');
+      expect(info).toHaveBeenCalledWith({ reason: 'safety_reply' }, 'linq moment: not considered');
     },
   );
 
@@ -10988,8 +11048,10 @@ describe('several bubbles through the production ledger and database', () => {
       vi.stubEnv('LINQ_EFFECTS_ENABLED', 'true');
       vi.stubEnv('LINQ_STICKERS_ENABLED', 'true');
       vi.stubEnv('LINQ_MESSAGE_EDIT_ENABLED', 'true');
-      effectDecide.mockResolvedValue({ effect: { type: 'screen', name: 'confetti' } });
-      stickerDecide.mockResolvedValue({ sticker: '🙌', sendReply: false });
+      effectDecide.mockReset().mockResolvedValue({
+        effect: { type: 'screen', name: 'confetti' },
+      });
+      stickerDecide.mockReset().mockResolvedValue({ sticker: '🙌', sendReply: false });
       const posted: string[] = [];
       vi.stubGlobal('fetch', async (url: string) => {
         posted.push(new URL(url).pathname);
@@ -11005,6 +11067,21 @@ describe('several bubbles through the production ledger and database', () => {
         expect(await turn.seq(turn.ids.kickers)).not.toBeNull();
       } finally {
         effectDecide.mockReset();
+        stickerDecide.mockReset();
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('positive control: the same turn with no offer in its words is read for a sticker', async () => {
+      vi.stubEnv('LINQ_API_KEY', 'test-key');
+      vi.stubEnv('LINQ_STICKERS_ENABLED', 'true');
+      stickerDecide.mockReset().mockResolvedValue({ sticker: null, sendReply: true });
+      vi.stubGlobal('fetch', async () => Response.json({}, { status: 201 }));
+      try {
+        const turn = await offerTurn(async () => {}, { reply: 'Kickers opens Dec 8 at 7.' });
+        expect(stickerDecide).toHaveBeenCalledTimes(1);
+        expect(turn.said).toEqual(['Kickers opens Dec 8 at 7.']);
+      } finally {
         stickerDecide.mockReset();
         vi.unstubAllGlobals();
       }

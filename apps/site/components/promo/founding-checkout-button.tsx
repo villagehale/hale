@@ -1,27 +1,31 @@
 'use client';
 
 import {
-  ANALYTICS_DISTINCT_ID_KEY,
   type Attribution,
-  analyticsDistinctId,
   mergeFirstTouch,
   parseAttribution,
   serializeAttribution,
 } from '@hale/types';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ATTRIBUTION_STORAGE_KEY } from '~/lib/analytics/attribution';
-import { useAnalytics, useConsentedDistinctId } from '~/lib/analytics/posthog-provider';
+import { useAnalytics, useConsentedIds } from '~/lib/analytics/posthog-provider';
 import { readFirstTouchSourceCode } from '~/lib/analytics/source-code';
-import { openCheckoutOnTap, openDirectCheckout } from '~/lib/billing/checkout-client';
+import {
+  TAP_READY_ATTRIBUTE,
+  openCheckoutOnTap,
+  openDirectCheckout,
+} from '~/lib/billing/checkout-client';
 import type { PromoPhase, PromoTier } from '~/lib/promo/holiday';
+import { openingCheckoutLabel } from '~/lib/promo/promo-copy';
 import { readConsent } from '~/lib/site/consent';
 
 /**
  * Plus and Max go straight to Stripe Checkout on this site. The tier is in the
  * query. On tap, first-touch UTMs / gclid / fbclid / msclkid ride along, plus the
  * validated card code (the attribution reader drops `source_code` from the URL).
- * A consented PostHog distinct id rides only when that client is loaded. No
- * cookie is written here.
+ * A consented PostHog distinct id and session id ride only when that client is
+ * loaded, in the request's body or header: an address is kept in the browser's
+ * history. No cookie is written here.
  */
 export function pricingCheckoutPath(plan: PromoTier): string {
   return `/api/checkout?tier=${plan}`;
@@ -30,24 +34,19 @@ export function pricingCheckoutPath(plan: PromoTier): string {
 /**
  * Query string for /api/checkout, with no leading `?`. `source_code` comes only
  * from the validated card code, never from a `source_code` param on the landing
- * URL or in stored attribution. The distinct id is added only when it passes
- * the consented-id check.
+ * URL or in stored attribution.
  */
 export function pricingCheckoutQuery(input: {
   stored: string | null;
   search?: string | null;
   sourceCode: string | null;
-  distinctId: string | null;
 }): string {
   const remembered = dropSourceCode(parseAttribution(input.stored ?? undefined));
   const fromUrl = dropSourceCode(parseAttribution(input.search ?? undefined));
   const attribution = dropSourceCode(mergeFirstTouch(remembered, fromUrl));
   const code = parseAttribution({ source_code: input.sourceCode ?? undefined }).source_code;
   if (code) attribution.source_code = code;
-  const params = new URLSearchParams(serializeAttribution(attribution));
-  const distinct = analyticsDistinctId(input.distinctId);
-  if (distinct) params.set(ANALYTICS_DISTINCT_ID_KEY, distinct);
-  return params.toString();
+  return serializeAttribution(attribution);
 }
 
 /** Card codes are not taken from a landing URL or from stored attribution under this name. */
@@ -67,6 +66,24 @@ export function pricingCheckoutTarget(plan: PromoTier, query = ''): string {
 function previewCountry(search: string): string {
   const country = new URLSearchParams(search).get('country');
   return country ? new URLSearchParams({ country }).toString() : '';
+}
+
+/** A second press this soon is a double tap. The same window the checkout call uses. */
+const PRESS_GUARD_MS = 2_000;
+/** If Stripe never takes the page, the spinner must not stay up. */
+const OPEN_RESET_MS = 8_000;
+
+function pageLocale(): 'en' | 'fr' | 'zh' {
+  if (typeof document === 'undefined') return 'en';
+  const lang = document.documentElement.lang;
+  if (lang.startsWith('fr')) return 'fr';
+  if (lang.startsWith('zh')) return 'zh';
+  return 'en';
+}
+
+/** React calls this in the commit that attaches the click handler. */
+function markTapReady(link: HTMLAnchorElement | null): void {
+  link?.setAttribute(TAP_READY_ATTRIBUTE, '');
 }
 
 export interface FoundingCheckoutLinkProps {
@@ -97,16 +114,52 @@ export function FoundingCheckoutButton({
   needsTap,
 }: FoundingCheckoutLinkProps & { needsTap: boolean }) {
   const capture = useAnalytics();
-  const distinctId = useConsentedDistinctId();
+  const consentedIds = useConsentedIds();
   const href = pricingCheckoutTarget(plan, query);
+  const openedAt = useRef(0);
+  const resetTimer = useRef(0);
+  const [opening, setOpening] = useState(false);
+  useEffect(() => {
+    const onPageHide = () => {
+      openedAt.current = 0;
+    };
+    const onPageShow = (event: Event) => {
+      if (!('persisted' in event) || event.persisted !== true) return;
+      window.clearTimeout(resetTimer.current);
+      openedAt.current = 0;
+      setOpening(false);
+    };
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
+      window.clearTimeout(resetTimer.current);
+    };
+  }, []);
   return (
     <a
+      ref={needsTap ? markTapReady : undefined}
       href={href}
       rel="nofollow"
       className={className}
       data-cta="promo_cta_click"
       data-cta-placement={placement}
+      data-opening={opening ? 'true' : undefined}
+      aria-busy={opening ? true : undefined}
       onClick={(event) => {
+        const now = Date.now();
+        if (now - openedAt.current < PRESS_GUARD_MS) {
+          event.preventDefault();
+          return;
+        }
+        openedAt.current = now;
+        setOpening(true);
+        window.clearTimeout(resetTimer.current);
+        resetTimer.current = window.setTimeout(() => {
+          openedAt.current = 0;
+          setOpening(false);
+        }, OPEN_RESET_MS);
         capture('promo_cta_click', {
           cta_placement: placement,
           promo_phase: phase,
@@ -124,12 +177,8 @@ export function FoundingCheckoutButton({
           stored = null;
           sourceCode = null;
         }
-        const attributionQuery = pricingCheckoutQuery({
-          stored,
-          search,
-          sourceCode,
-          distinctId,
-        });
+        const ids = consentedIds();
+        const attributionQuery = pricingCheckoutQuery({ stored, search, sourceCode });
         const merged = [query, attributionQuery].filter(Boolean).join('&');
         const target = pricingCheckoutTarget(plan, merged);
         const fbq = (window as Window & { fbq?: (...args: unknown[]) => void }).fbq;
@@ -143,6 +192,7 @@ export function FoundingCheckoutButton({
           void openCheckoutOnTap({
             plan,
             href: country ? `${target}&${country}` : target,
+            ids,
             pixel,
           });
           return;
@@ -151,6 +201,7 @@ export function FoundingCheckoutButton({
           event.preventDefault();
           void openDirectCheckout({
             href: target,
+            ids,
             fbq,
             storage: window.sessionStorage,
             assign: (url) => window.location.assign(url),
@@ -163,7 +214,14 @@ export function FoundingCheckoutButton({
         }
       }}
     >
-      {children}
+      {opening ? (
+        <span className="checkout-opening">
+          <span className="checkout-spin" aria-hidden="true" />
+          {openingCheckoutLabel(pageLocale())}
+        </span>
+      ) : (
+        children
+      )}
     </a>
   );
 }

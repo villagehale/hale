@@ -5,6 +5,7 @@ import { localeHref } from '~/i18n/navigation';
 import type { Locale } from '~/i18n/routing';
 import { pageSource } from '~/lib/page-source';
 import { shareCardImage, shareQueryForRequest } from '~/lib/site/share-cards';
+import { assertLocale } from '~/i18n/known-locale';
 
 /**
  * villagehale.com/privacy — the canonical home for the Privacy Policy
@@ -68,6 +69,17 @@ import { shareCardImage, shareQueryForRequest } from '~/lib/site/share-cards';
  * 2026-11-30: The signup line no longer names a start date. What stays is
  * "With your ok, it may sign them up."
  *
+ * 2026-11-30: The text-message lines no longer name a keyword. A person tells
+ * Hale to stop in any words, and the messages stop immediately, until they ask
+ * to start again. Counsel should read the diff.
+ *
+ * 2026-11-30: The PostHog bullet now matches the init in
+ * apps/site/lib/analytics/posthog-provider.tsx and
+ * apps/web/lib/analytics/posthog-provider.tsx. Click tracking is on for the
+ * pages those allowlists name. Session replay runs on those pages when
+ * measurement is allowed, and typed values are masked. Page views use
+ * history_change, plus a page leave.
+ *
  * The public "last updated" line is the Toronto calendar day the text was last
  * edited (2026-11-30). A later merge should bump that line to the merge date.
  * Counsel should read the diff.
@@ -90,6 +102,7 @@ export async function generateMetadata({
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
   const { locale } = await params;
+  assertLocale(locale);
   const image = shareCardImage('privacy', await shareQueryForRequest(locale, await searchParams));
   return {
     title: TITLE,
@@ -141,6 +154,7 @@ export default async function PrivacyPage({
   searchParams?: Promise<{ s?: string | string[] }>;
 }) {
   const { locale } = await params;
+  assertLocale(locale);
   return (
     <LegalLayout
       locale={locale}
@@ -218,8 +232,8 @@ export default async function PrivacyPage({
             co-parent, a grandparent, a caregiver) and their phone numbers. Hale uses them only to
             help that family, and only for the purposes in this policy. Please add Hale only to
             chats whose members you have told about Hale. Hale introduces itself when it joins, and
-            a member can reply STOP to stop Hale writing to them in that chat. A member who is not a
-            Hale user can ask us at{' '}
+            a member can tell Hale to stop, in any words, and Hale stops writing to them in that
+            chat right away. A member who is not a Hale user can ask us at{' '}
             <a href="mailto:privacy@villagehale.com" className="link">
               privacy@villagehale.com
             </a>{' '}
@@ -542,22 +556,25 @@ export default async function PrivacyPage({
             Vercel Speed Insights runs on the public website without a consent choice. Vercel
             documents that measurement as anonymous: it is not tied to a visitor or an IP address,
             and it does not store information that would reconstruct a browsing session or identify
-            someone. A data point includes the page, the browser and device, the country, and a web
-            vital.
+            someone. A data point includes the page, the browser and device, the country, and how fast
+            the page loaded.
           </li>
           <li>
-            <strong>PostHog</strong> — product analytics, session replay, and error tracking. Event
-            data is coarse and non-identifying (no child data, no message content) — we capture only
-            a few key product steps. Session replay runs only on the marketing site
-            (villagehale.com), only when measurement is allowed on that visit, and every typed value
-            is <strong>masked</strong> before the recording leaves the browser. The Hale app at
-            app.villagehale.com does not record session replays. Product analytics and session
-            replay are kept for 30 days. Error tracking captures unhandled errors (a stack trace,
-            not your data) so we can fix them. Autocapture stays off, and we identify you by an
-            opaque account id, never your name or email. Processed in the United States. On the
-            public website, PostHog analytics and session replay follow the same measurement choice
-            as Google Ads and the Meta Pixel, described under Cookies on the public website.
-            Visitors can change that choice at any time with Cookie settings in the site footer.{' '}
+            <strong>PostHog</strong> — product analytics, session replay on a few pages, and error tracking. On the
+            marketing site (villagehale.com), PostHog loads only when measurement is allowed for
+            that visit. It records a page view
+            when the page loads and when you move to another page without a full reload, and it
+            records when you leave a page. Click tracking records a click and the words on what you
+            clicked. It is on for the home page in each language, the privacy page, and the terms
+            page. Attributes on those elements are not sent. The words are this site’s own copy.
+            We record anonymous session replays on a few pages (our home, privacy and terms pages, and the app’s sign-in, sign-up and demo pages), only when measurement is allowed, and anything you type is masked. We also see where people click and how fast pages load. On the
+            app, PostHog doesn’t load on a page whose address carries a secret. It records page views and page leaves the same way. Click tracking is on for sign-in, sign-up, and the demo sign-in page only. Text marked as personal is masked. The app may show a short survey. Error tracking
+            records unhandled errors (a stack trace, not your data) so we can fix them. We identify
+            a signed-in account by an opaque account id, never your name or email. Both sites respect
+            your browser’s Do Not Track setting and our own opt-out. Processed in the United States. On the public website,
+            PostHog follows the same measurement choice as Google Ads
+            and the Meta Pixel, described under Cookies on the public website. Visitors can change
+            that choice at any time with Cookie settings in the site footer.{' '}
             {'On the marketing site, PostHog is configured to write nothing to your device.'}
           </li>
           <li>
@@ -679,7 +696,8 @@ export default async function PrivacyPage({
           Your phone number is encrypted where we store it and matched through a keyed hash, so we
           can recognise your family without keeping a readable list of numbers. Your consent to
           receive messages is recorded in the words you used to give it, and you can end it at any
-          time: reply STOP to any message and we stop, immediately, until you ask us to start again.
+          time: just tell Hale to stop, in any words, and we stop, immediately, until you ask us to
+          start again.
           Standard message and data rates from your carrier apply.
         </p>
         <p>
@@ -783,8 +801,8 @@ export default async function PrivacyPage({
         </p>
         <ul>
           <li>
-            <strong>Stop the texts.</strong> Reply STOP to any message and the messages stop,
-            immediately, until you ask us to start again.
+            <strong>Stop the texts.</strong> Just tell Hale to stop, in any words, and the messages
+            stop, immediately, until you ask us to start again.
           </li>
           <li>
             <strong>Stop the email.</strong> Every non-essential email carries a working unsubscribe

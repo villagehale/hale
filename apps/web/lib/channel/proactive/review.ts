@@ -39,6 +39,8 @@ import {
   familyOutboundTarget,
   householdCopies,
 } from '~/lib/channel/linq/family-outbound';
+import type { ListChatHandles } from '~/lib/channel/linq/roster';
+import { listLinqParticipantHandles } from '~/lib/channel/linq/transport';
 import { onCheckbackClock } from '~/lib/channel/next-day-checkback/clock';
 import {
   type OpenAskClosedReason,
@@ -55,8 +57,15 @@ import {
   assertProactiveSendAllowed,
   buildOutboundGatePorts,
 } from '~/lib/channel/outbound-gate';
-import { createOutboundTransport } from '~/lib/channel/outbound-transport';
+import { createOutboundTransport, previewCaptureLine } from '~/lib/channel/outbound-transport';
 import { readParentLanguage } from '~/lib/channel/parent-language';
+import {
+  CONTENT_CLASSES,
+  type CaregiverRole,
+  type ContentClass,
+  isCaregiverRole,
+  teenChildIds,
+} from '~/lib/channel/role-scope';
 import { threadProactiveMessage } from '~/lib/channel/thread';
 import {
   SCHOOL_BREAK_ASK_TEMPLATE_KEY,
@@ -78,6 +87,7 @@ import {
   providerPreflight,
 } from '~/lib/monitoring/provider-health';
 import { addDaysToKey, zonedLocalInstant } from '~/lib/plan/spine';
+import { previewFamilyScope } from '~/lib/preview/family-scope';
 import { REGISTRATION_OPENING_KIND } from '~/lib/registration/city/context';
 import { ownCityRegistrationEnabled } from '~/lib/registration/city/flag';
 import { closeBriefedTrip, tripIdFromBriefDedupeKey } from '~/lib/travel/sweep';
@@ -101,6 +111,7 @@ import {
   proactiveCadence,
   proactiveNoRepeatEnabled,
   proactiveReviewGuardsEnabled,
+  queuedLineContentClassEnabled,
   requestedCadence,
   unroutedKinds,
 } from './flag';
@@ -192,7 +203,11 @@ export interface ProactiveReviewDeps {
   lineHold(database: Database): Promise<LineHold | null>;
   /** Every parent seat with a live number: who a claimed group's one bubble reaches. */
   loadRecipients(database: Database, familyId: string): Promise<FamilyTextRecipient[]>;
-  outboundTarget(database: Database, familyId: string): Promise<FamilyOutboundTarget>;
+  outboundTarget(
+    database: Database,
+    familyId: string,
+    options?: { contentClass?: ContentClass; listChatHandles?: ListChatHandles },
+  ): Promise<FamilyOutboundTarget>;
   /** The sweep's own thread write (finalize.ts). Required: a send with no thread is a
    * sentence the parent's reply has no antecedent for (rule #11). */
   threadMessage: typeof threadProactiveMessage;
@@ -224,7 +239,8 @@ export function defaultProactiveReviewDeps(): ProactiveReviewDeps {
     compose: composeProactiveBatch,
     buildGate: buildOutboundGatePorts,
     resolveSendablePhone,
-    lineHold: readLineHold,
+    // A Preview proof run has the capture door's stand-in line, and no other.
+    lineHold: (database) => readLineHold(database, previewCaptureLine() ?? sendingLineE164()),
     loadRecipients: loadFamilyTextRecipients,
     outboundTarget: familyOutboundTarget,
     threadMessage: threadProactiveMessage,
@@ -242,8 +258,10 @@ export type LineHold = 'line_health' | 'no_sending_line';
  * claimed group's bubble needs no `from` to leave, so nothing could pause it: held by that
  * name instead.
  */
-export async function readLineHold(database: Database): Promise<LineHold | null> {
-  const sendingLine = sendingLineE164();
+export async function readLineHold(
+  database: Database,
+  sendingLine: string | null = sendingLineE164(),
+): Promise<LineHold | null> {
   if (sendingLine === null) return 'no_sending_line';
   const [row] = await database
     .select({ paused: schema.linqLineHealth.paused })
@@ -265,6 +283,8 @@ interface QueuedItem extends OpenCandidate {
   templateKey: string;
   dedupeKey: string;
   payload: Record<string, unknown> | null;
+  /** The class the line's sweep stored, or null for a line with none (VIL-776). */
+  contentClass: ContentClass | null;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -328,23 +348,29 @@ async function dueFamilyIds(database: Database, now: Date, onlyDue: boolean): Pr
       ),
     ),
   );
+  const scope = previewFamilyScope();
   const rows = await database
     .select({ familyId: schema.proactiveCandidates.familyId })
     .from(schema.proactiveCandidates)
     .where(
-      onlyDue
-        ? and(
-            actionable,
-            ownCityRegistrationEnabled()
-              ? undefined
-              : not(eq(schema.proactiveCandidates.kind, REGISTRATION_OPENING_KIND)),
-            schoolBreakEnabled()
-              ? undefined
-              : not(
-                  inArray(schema.proactiveCandidates.templateKey, [...SCHOOL_BREAK_TEMPLATE_KEYS]),
-                ),
-          )
-        : open,
+      and(
+        scope === null ? undefined : inArray(schema.proactiveCandidates.familyId, scope),
+        onlyDue
+          ? and(
+              actionable,
+              ownCityRegistrationEnabled()
+                ? undefined
+                : not(eq(schema.proactiveCandidates.kind, REGISTRATION_OPENING_KIND)),
+              schoolBreakEnabled()
+                ? undefined
+                : not(
+                    inArray(schema.proactiveCandidates.templateKey, [
+                      ...SCHOOL_BREAK_TEMPLATE_KEYS,
+                    ]),
+                  ),
+            )
+          : open,
+      ),
     )
     .groupBy(schema.proactiveCandidates.familyId)
     .orderBy(
@@ -629,6 +655,7 @@ async function loadOpenItems(
       templateKey: row.templateKey,
       dedupeKey: row.dedupeKey,
       payload: row.payload ?? null,
+      contentClass: storedContentClass(row.contentClass),
       what: row.what,
       why: row.why,
       decision: row.decision,
@@ -666,7 +693,7 @@ const SCHOOL_BREAK_TEMPLATE_KEYS: readonly string[] = [
 ];
 
 /** A row whose own lane has a kill switch, and it is off. */
-function laneSwitchedOff(kind: string, templateKey: string | null): boolean {
+export function laneSwitchedOff(kind: string, templateKey: string | null): boolean {
   if (kind === REGISTRATION_OPENING_KIND && !ownCityRegistrationEnabled()) return true;
   return SCHOOL_BREAK_TEMPLATE_KEYS.includes(templateKey ?? '') && !schoolBreakEnabled();
 }
@@ -1492,42 +1519,47 @@ async function sendChosen(
     return;
   }
 
-  const byParent = new Map<string, QueuedItem[]>();
-  for (const item of chosen) {
-    byParent.set(item.parentUserId, [...(byParent.get(item.parentUserId) ?? []), item]);
-  }
-  const target = await deps.outboundTarget(database, familyId);
-  const perParent = [...byParent.entries()].map(([parentUserId, items]) => ({
-    parentUserId,
-    items,
-  }));
+  const baseGate = onCheckbackClock(deps.buildGate(database), clocks);
+  const byClass = queuedLineContentClassEnabled();
+  const gate = byClass ? withCaregiverConsent(database, familyId, baseGate) : baseGate;
+  const routes = byClass
+    ? await classRoutes(database, deps, gate, { familyId, chosen, now })
+    : [{ target: await deps.outboundTarget(database, familyId), items: chosen }];
   // A claimed group is one bubble for the household, so its one copy carries every
-  // chosen item and reaches every member: each of them is gated, and one refusal holds
-  // the copy. Without a group each parent gets their own copy of their own items.
-  let copies: Array<{ parentUserId: string; items: QueuedItem[]; members: string[] }>;
-  if (target.channel === 'group') {
-    const seats = await deps.loadRecipients(database, familyId);
-    const members = [
-      ...new Set([
-        ...seats.map((seat) => seat.parentUserId),
-        ...perParent.map((copy) => copy.parentUserId),
-        ...(await chatMemberUserIds(database, target.chatId)),
-      ]),
-    ];
-    copies = householdCopies(target, perParent).map((copy) => ({
-      ...copy,
-      items: chosen,
-      members,
+  // item routed to it and reaches every member: each of them is gated, and one refusal
+  // holds the copy. Without a group each parent gets their own copy of their own items.
+  const copies: Array<{
+    parentUserId: string;
+    items: QueuedItem[];
+    members: string[];
+    target: FamilyOutboundTarget;
+  }> = [];
+  for (const { target, items: routed } of routes) {
+    const byParent = new Map<string, QueuedItem[]>();
+    for (const item of routed) {
+      byParent.set(item.parentUserId, [...(byParent.get(item.parentUserId) ?? []), item]);
+    }
+    const perParent = [...byParent.entries()].map(([parentUserId, items]) => ({
+      parentUserId,
+      items,
     }));
-  } else {
-    copies = perParent.map((copy) => ({ ...copy, members: [copy.parentUserId] }));
+    if (target.channel === 'group') {
+      const members = await groupCopyMembers(database, deps, familyId, target.chatId, routed);
+      for (const copy of householdCopies(target, perParent)) {
+        copies.push({ ...copy, items: routed, members, target });
+      }
+    } else {
+      for (const copy of perParent) {
+        copies.push({ ...copy, members: [copy.parentUserId], target });
+      }
+    }
   }
 
-  const gate = onCheckbackClock(deps.buildGate(database), clocks);
   const gated: Array<{
     parentUserId: string;
     items: QueuedItem[];
     members: string[];
+    target: FamilyOutboundTarget;
     optOutFull: boolean;
   }> = [];
   for (const copy of copies) {
@@ -1546,6 +1578,7 @@ async function sendChosen(
       parentUserId: copy.parentUserId,
       items: copy.items,
       members: copy.members,
+      target: copy.target,
       optOutFull: verdict.optOutFull,
     });
   }
@@ -1572,13 +1605,13 @@ async function sendChosen(
     // VIL-572 · a parent's own copy is written in that parent's proactive language. The
     // household's one group copy stays in the family's.
     const language =
-      target.channel === 'group'
+      copy.target.channel === 'group'
         ? (input.language ?? null)
         : await readParentLanguage(database, { familyId, parentUserId: copy.parentUserId });
     // A group copy is read by every member. The 1:1 thread is that parent's alone
     // (rule #5), so it is not material for a text the group will see.
     const recentTexts =
-      proactiveNoRepeatEnabled() && target.channel !== 'group'
+      proactiveNoRepeatEnabled() && copy.target.channel !== 'group'
         ? await recentAssistantTexts(database, {
             familyId,
             parentUserId: copy.parentUserId,
@@ -1641,7 +1674,7 @@ async function sendChosen(
       body: withOptOut(copy.message, copy.optOutFull ? 'full' : 'short'),
       to,
       legacy: deps.transport,
-      target,
+      target: copy.target,
       fetch: deps.fetch,
       now,
     });
@@ -1698,6 +1731,143 @@ async function sendChosen(
     });
   }
   await alertVolume(database, familyId, now);
+}
+
+/**
+ * Refusals that say a member may not be texted at all. A group copy stopped by one would
+ * never leave, so its lines take their own parent's 1:1. Every other refusal lifts on its
+ * own, and the copy waits for it.
+ */
+const MEMBER_NOT_TEXTABLE: readonly ProactiveHoldReason[] = ['not_enrolled', 'no_watch_consent'];
+
+/**
+ * VIL-776 · where each chosen line goes. A line goes to the claimed group only when the
+ * group-audience rule admits the class its sweep stored, asked against the chat as it is
+ * now, and everyone in it may be texted; every other line, a line with no class among
+ * them, takes the family's target with no class, which is 1:1, and so does every line of a
+ * household with a teen. Lines the group may hear share its one bubble.
+ */
+async function classRoutes(
+  database: Database,
+  deps: ProactiveReviewDeps,
+  gate: OutboundGatePorts,
+  input: { familyId: string; chosen: readonly QueuedItem[]; now: Date },
+): Promise<Array<{ target: FamilyOutboundTarget; items: QueuedItem[] }>> {
+  const { familyId, chosen, now } = input;
+  const listChatHandles: ListChatHandles = (read) =>
+    listLinqParticipantHandles({ ...read, fetch: deps.fetch });
+  const children = await database
+    .select({ id: schema.children.id, dateOfBirth: schema.children.dateOfBirth })
+    .from(schema.children)
+    .where(eq(schema.children.familyId, familyId));
+  // The stored class is hours or days old and names no child, so nothing here can show that
+  // a line is not about a child who is a teen by now (rule #1).
+  const classed =
+    teenChildIds(children, now).size > 0 ? [] : chosen.filter((item) => item.contentClass !== null);
+  let group: Extract<FamilyOutboundTarget, { channel: 'group' }> | null = null;
+  const admitted = new Set<ContentClass>();
+  for (const contentClass of new Set(classed.map((item) => item.contentClass))) {
+    if (contentClass === null) continue;
+    const target = await deps.outboundTarget(database, familyId, { contentClass, listChatHandles });
+    if (target.channel !== 'group') continue;
+    group = target;
+    admitted.add(contentClass);
+  }
+  const routes: Array<{ target: FamilyOutboundTarget; items: QueuedItem[] }> = [];
+  let toParents = [...chosen];
+  if (group !== null) {
+    const heard = classed.filter((item) => item.contentClass && admitted.has(item.contentClass));
+    const members = await groupCopyMembers(database, deps, familyId, group.chatId, heard);
+    const verdict = await gateCopy(gate, familyId, { members, items: heard }, now);
+    if ('refused' in verdict && MEMBER_NOT_TEXTABLE.includes(verdict.refused.reason)) {
+      console.info(
+        { familyId, reason: verdict.refused.reason, items: heard.length },
+        'proactive review: someone in the group may not be texted - its lines go 1:1',
+      );
+    } else {
+      routes.push({ target: group, items: heard });
+      toParents = chosen.filter((item) => !heard.includes(item));
+    }
+  }
+  if (toParents.length > 0) {
+    routes.push({ target: await deps.outboundTarget(database, familyId), items: toParents });
+  }
+  return routes;
+}
+
+/** Everyone one group bubble reaches: each of them is gated before it leaves. */
+async function groupCopyMembers(
+  database: Database,
+  deps: ProactiveReviewDeps,
+  familyId: string,
+  chatId: string,
+  items: readonly QueuedItem[],
+): Promise<string[]> {
+  const seats = await deps.loadRecipients(database, familyId);
+  return [
+    ...new Set([
+      ...seats.map((seat) => seat.parentUserId),
+      ...items.map((item) => item.parentUserId),
+      ...(await chatMemberUserIds(database, chatId)),
+    ]),
+  ];
+}
+
+/**
+ * A caregiver in the group is gated by the consent they gave, `caregiver_scoped_messages`
+ * for this household and their seat's role: they hold no watch answer and never will. A
+ * parent's answer stays the watch answer.
+ */
+function withCaregiverConsent(
+  database: Database,
+  familyId: string,
+  gate: OutboundGatePorts,
+): OutboundGatePorts {
+  return {
+    ...gate,
+    watchConsentGranted: async (userId) => {
+      const role = await caregiverRoleOf(database, familyId, userId);
+      if (role === null) return gate.watchConsentGranted(userId);
+      const [latest] = await database
+        .select({
+          granted: schema.consentRecords.granted,
+          revokedAt: schema.consentRecords.revokedAt,
+        })
+        .from(schema.consentRecords)
+        .where(
+          and(
+            eq(schema.consentRecords.userId, userId),
+            eq(schema.consentRecords.familyId, familyId),
+            eq(schema.consentRecords.consentType, 'caregiver_scoped_messages'),
+            eq(schema.consentRecords.consentScope, `caregiver:${role}`),
+          ),
+        )
+        .orderBy(desc(schema.consentRecords.grantedAt), desc(schema.consentRecords.id))
+        .limit(1);
+      return latest?.granted === true && latest.revokedAt === null;
+    },
+  };
+}
+
+async function caregiverRoleOf(
+  database: Database,
+  familyId: string,
+  userId: string,
+): Promise<CaregiverRole | null> {
+  const [seat] = await database
+    .select({ role: schema.familyMembers.role })
+    .from(schema.familyMembers)
+    .where(
+      and(eq(schema.familyMembers.familyId, familyId), eq(schema.familyMembers.userId, userId)),
+    )
+    .limit(1);
+  return seat && isCaregiverRole(seat.role) ? seat.role : null;
+}
+
+/** A stored class this build knows, or null: an unknown value is never read as a class. */
+function storedContentClass(value: string | null): ContentClass | null {
+  if (value === null || !(CONTENT_CLASSES as readonly string[]).includes(value)) return null;
+  return value as ContentClass;
 }
 
 /**

@@ -76,6 +76,8 @@ export interface ReplyTransport {
     sendKey?: string;
     /** See `sendLinqChatMessage`: an unclear answer to the threaded try is not resent plain. */
     plainResendOnlyIfRefused?: boolean;
+    /** See `sendLinqChatMessage`: the words of an effect form Linq may have. */
+    keyMayBeTaken?: boolean;
   }): Promise<ReplySent>;
 }
 

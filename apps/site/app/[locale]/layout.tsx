@@ -6,6 +6,7 @@ import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { AttributionCapture } from '~/components/attribution-capture';
 import { ConsentBanner } from '~/components/consent-banner';
+import { EarlyTapScript } from '~/components/promo/early-tap-script';
 import { localeHref } from '~/i18n/navigation';
 import { type Locale, routing } from '~/i18n/routing';
 import { getTranslator } from '~/i18n/server';
@@ -22,6 +23,8 @@ import '../redesign.css';
 import '../redesign-dark.css';
 import '../consent.css';
 import '../promo.css';
+import '../phone-fit.css';
+import { assertLocale } from '~/i18n/known-locale';
 
 // Self-hosted variable fonts (app/fonts/, Fontsource-packaged, OFL). next/font/google
 // fetched these from fonts.gstatic.com AT BUILD TIME, and a Google CDN outage failed
@@ -93,6 +96,7 @@ export async function generateMetadata({
   params: Promise<{ locale: Locale }>;
 }): Promise<Metadata> {
   const { locale } = await params;
+  assertLocale(locale);
   return homeMetadata(locale, await shareQueryForRequest(locale));
 }
 
@@ -139,6 +143,7 @@ export default async function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: MESSAGES_NO_FLASH_SCRIPT }} />
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: consent must be known before paint so a returning visitor never sees the banner flash. */}
         <script dangerouslySetInnerHTML={{ __html: CONSENT_NO_FLASH_SCRIPT }} />
+        <EarlyTapScript />
       </head>
       <body>
         <a href="#main" className="skip-link">
@@ -149,6 +154,9 @@ export default async function RootLayout({
           text={consent('text')}
           notice={consent('notice')}
           privacyLabel={footer('linkPrivacy')}
+          shortText={consent('shortText')}
+          shortNotice={consent('shortNotice')}
+          shortPrivacy={consent('shortPrivacy')}
           rejectLabel={consent('reject')}
           turnOffLabel={consent('turnOff')}
           acceptLabel={consent('accept')}

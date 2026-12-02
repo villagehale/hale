@@ -64,6 +64,10 @@ const paymentNotice = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+/** The rule with PLAN_CHANGE_PAYER_ENABLED off. The bound rule: plan-change-payer.pglite.test.ts. */
+const payerOf = (notice: Parameters<typeof resolveNoticePayer>[1]) =>
+  resolveNoticePayer(db.database, notice, { boundPayerOnly: false });
+
 const planChange = (facts: Record<string, unknown>) => ({
   familyId,
   lane: 'plan_change' as const,
@@ -87,7 +91,7 @@ describe('the payment lane', () => {
   it('names the parent whose checkout matches the session, when the other started one later', async () => {
     await started(parentA, at(2));
     await started(parentB, at(3600));
-    await expect(resolveNoticePayer(db.database, paymentNotice())).resolves.toEqual({
+    await expect(payerOf(paymentNotice())).resolves.toEqual({
       status: 'resolved',
       parentUserId: parentA,
     });
@@ -96,29 +100,64 @@ describe('the payment lane', () => {
   it('two parents inside one session window is unresolved', async () => {
     await started(parentA, at(1));
     await started(parentB, at(5));
-    await expect(resolveNoticePayer(db.database, paymentNotice())).resolves.toEqual({
+    await expect(payerOf(paymentNotice())).resolves.toEqual({
       status: 'payer_unresolved',
     });
   });
 
-  it('nothing in the window falls back to the only parent who ever started a checkout', async () => {
+  it('nothing in the window is unresolved, never the only parent who ever started a checkout', async () => {
     await started(parentB, at(-7200));
-    await expect(resolveNoticePayer(db.database, paymentNotice())).resolves.toEqual({
+    await expect(payerOf(paymentNotice())).resolves.toEqual({
+      status: 'payer_unresolved',
+    });
+  });
+
+  it('a payment with no session time is bound to nobody', async () => {
+    await started(parentB, at(1));
+    const { sessionCreatedAt: _at, ...facts } = paymentNotice().facts;
+    await expect(payerOf(paymentNotice({ facts }))).resolves.toEqual({
+      status: 'payer_unresolved',
+    });
+  });
+
+  it.each([
+    [-11, 'payer_unresolved'],
+    [-10, 'resolved'],
+    [60, 'resolved'],
+    [61, 'payer_unresolved'],
+  ] as const)('a checkout row %i seconds from the session is %s', async (seconds, status) => {
+    await started(parentA, at(seconds));
+    await expect(payerOf(paymentNotice())).resolves.toMatchObject({
+      status,
+    });
+  });
+
+  it('one parent twice in the window is that parent', async () => {
+    await started(parentA, at(1));
+    await started(parentA, at(20));
+    await expect(payerOf(paymentNotice())).resolves.toEqual({
       status: 'resolved',
-      parentUserId: parentB,
+      parentUserId: parentA,
+    });
+  });
+
+  it('a checkout row whose actor is not a user is unresolved', async () => {
+    await started('system', at(1));
+    await expect(payerOf(paymentNotice())).resolves.toEqual({
+      status: 'payer_unresolved',
     });
   });
 
   it('nothing in the window with two past actors is unresolved', async () => {
     await started(parentA, at(-7200));
     await started(parentB, at(-3600));
-    await expect(resolveNoticePayer(db.database, paymentNotice())).resolves.toEqual({
+    await expect(payerOf(paymentNotice())).resolves.toEqual({
       status: 'payer_unresolved',
     });
   });
 
   it('no checkout row at all is unresolved, never the primary parent', async () => {
-    await expect(resolveNoticePayer(db.database, paymentNotice())).resolves.toEqual({
+    await expect(payerOf(paymentNotice())).resolves.toEqual({
       status: 'payer_unresolved',
     });
   });
@@ -126,7 +165,7 @@ describe('the payment lane', () => {
   it('a payer who has left the family is recipient_gone', async () => {
     await started(parentB, at(1));
     await db.database.delete(schema.familyMembers).where(eq(schema.familyMembers.userId, parentB));
-    await expect(resolveNoticePayer(db.database, paymentNotice())).resolves.toEqual({
+    await expect(payerOf(paymentNotice())).resolves.toEqual({
       status: 'recipient_gone',
     });
   });
@@ -137,7 +176,7 @@ describe('the payment lane', () => {
       .update(schema.familyMembers)
       .set({ role: 'extended' })
       .where(eq(schema.familyMembers.userId, parentB));
-    await expect(resolveNoticePayer(db.database, paymentNotice())).resolves.toEqual({
+    await expect(payerOf(paymentNotice())).resolves.toEqual({
       status: 'recipient_gone',
     });
   });
@@ -147,10 +186,7 @@ describe('the plan-change lane', () => {
   it('a cancel with one distinct actor resolves to them', async () => {
     await started(parentA, at(-86_400));
     await expect(
-      resolveNoticePayer(
-        db.database,
-        planChange({ ended: { subscriptionId: 'sub_a', why: 'cancelled' } }),
-      ),
+      payerOf(planChange({ ended: { subscriptionId: 'sub_a', why: 'cancelled' } })),
     ).resolves.toEqual({ status: 'resolved', parentUserId: parentA });
   });
 
@@ -158,10 +194,7 @@ describe('the plan-change lane', () => {
     await started(parentA, at(-86_400));
     await started(parentB, at(-3600));
     await expect(
-      resolveNoticePayer(
-        db.database,
-        planChange({ ended: { subscriptionId: 'sub_a', why: 'cancelled' } }),
-      ),
+      payerOf(planChange({ ended: { subscriptionId: 'sub_a', why: 'cancelled' } })),
     ).resolves.toEqual({ status: 'payer_unresolved' });
   });
 
@@ -171,8 +204,7 @@ describe('the plan-change lane', () => {
     await seedPaid(parentA, 'sub_old');
     await seedPaid(parentB, 'sub_new');
     await expect(
-      resolveNoticePayer(
-        db.database,
+      payerOf(
         planChange({
           refunds: [
             {
@@ -195,8 +227,7 @@ describe('the plan-change lane', () => {
     await seedPaid(parentA, 'sub_old');
     await seedPaid(parentB, 'sub_new');
     await expect(
-      resolveNoticePayer(
-        db.database,
+      payerOf(
         planChange({
           ended: { subscriptionId: 'sub_new', why: 'cancelled' },
           refunds: [
@@ -225,7 +256,7 @@ describe('the plan-change lane', () => {
     await started(parentB, at(-3600));
     await seedPaid(parentA, 'sub_a');
     await seedPaid(parentB, 'sub_b');
-    await expect(resolveNoticePayer(db.database, planChange({ ...twoEnded() }))).resolves.toEqual({
+    await expect(payerOf(planChange({ ...twoEnded() }))).resolves.toEqual({
       status: 'payer_unresolved',
     });
   });
@@ -235,7 +266,7 @@ describe('the plan-change lane', () => {
     await started(parentB, at(-3600));
     await seedPaid(parentA, 'sub_a');
     await seedPaid(parentA, 'sub_b');
-    await expect(resolveNoticePayer(db.database, planChange({ ...twoEnded() }))).resolves.toEqual({
+    await expect(payerOf(planChange({ ...twoEnded() }))).resolves.toEqual({
       status: 'resolved',
       parentUserId: parentA,
     });
@@ -244,8 +275,7 @@ describe('the plan-change lane', () => {
   it('a charge with no subscription falls back to the single actor', async () => {
     await started(parentB, at(-86_400));
     await expect(
-      resolveNoticePayer(
-        db.database,
+      payerOf(
         planChange({
           refunds: [
             {

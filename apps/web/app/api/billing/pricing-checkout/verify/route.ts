@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { endDuplicateSubscription } from '~/lib/billing/duplicate-purchase';
 import { rememberStripeCustomer, verifyPricingCheckoutCode } from '~/lib/billing/pricing-checkout';
 import {
   CHECKOUT_UNCACHED,
@@ -6,10 +7,7 @@ import {
   pricingSessionFromBody,
   unprovenPhoneTryAllowed,
 } from '~/lib/billing/pricing-checkout-request';
-import {
-  annotatePricingSubscription,
-  cancelPricingSubscription,
-} from '~/lib/billing/pricing-checkout-stripe';
+import { annotatePricingSubscription } from '~/lib/billing/pricing-checkout-stripe';
 import { db } from '~/lib/db';
 
 export const dynamic = 'force-dynamic';
@@ -18,7 +16,11 @@ export const dynamic = 'force-dynamic';
  * Verifies the code for this session. The bound number is the one stored with
  * the code, and without the browser's proof it can only be the one Stripe collected,
  * which the caller has to name before a guess counts. A later invoice can find the family only if the subscription
- * metadata patch lands; a failed patch leaves the bind in place.
+ * metadata patch lands; a failed patch leaves the bind in place, and a later change
+ * or end of the subscription finds the family without it (withBoundFamily).
+ * A duplicate's subscription is asked to end after the bind has committed, never before: its
+ * end would stamp the unbound purchase, and the code would then bind nothing. An ask that
+ * fails is the failure-page cron's (duplicate-purchase.ts).
  */
 export async function POST(request: Request): Promise<Response> {
   try {
@@ -62,9 +64,10 @@ export async function POST(request: Request): Promise<Response> {
         }
       }
     }
-    if (result.status === 'already_subscribed' && result.subscriptionId) {
+    if (result.status === 'already_subscribed' && result.familyId && result.subscriptionId) {
+      const { familyId, subscriptionId } = result;
       try {
-        await cancelPricingSubscription(secret, result.subscriptionId);
+        await endDuplicateSubscription(db(), { familyId, subscriptionId });
       } catch (err) {
         console.warn(
           {

@@ -2,6 +2,7 @@ import { hasGarbledText } from '@hale/agent';
 import { type BillingNotice, type BillingNoticeEventFacts, type Database, schema } from '@hale/db';
 import { and, asc, eq, gte, inArray, lte, ne, sql } from 'drizzle-orm';
 import { recordAgentRun } from '~/lib/agent-run';
+import { withLlmContext } from '~/lib/analytics/llm-trace';
 import { billingThreadNoticesArmedAt } from '~/lib/billing/flags';
 import {
   type StripeChargeLookup,
@@ -35,8 +36,10 @@ import {
   composeBillingNotice,
 } from './compose';
 import { billingNoticeClock, billingPlanName, readNoticeFacts } from './facts';
+import { planChangePayerEnabled } from './flag';
 import { addsNoticeSubject, mergeNoticeFacts } from './merge';
-import { confirmPayerSeat, resolveNoticePayer } from './payer';
+import { oweOtherParent, settlesPayer } from './other-parent';
+import { type NoticePayer, confirmPayerSeat, resolveNoticePayer } from './payer';
 import {
   BILLING_NOTICE_LOCK_NS,
   withoutAmounts,
@@ -74,9 +77,17 @@ const OPT_OUT_RETRY_MS = 60 * 60_000;
 const QUIET_RETRY_MS = 30 * 60_000;
 /** The draft no longer matches the facts: the next tick writes it again. */
 const FACTS_MOVED_RETRY_MS = 60_000;
-/** Why the last check before the send stopped it. Neither is a failed attempt. */
+/** Why the last check before the send stopped it. None is a failed attempt. */
 const OPT_OUT_HELD = 'opt_out_held';
 const FACTS_MOVED = 'facts_moved';
+/** These two end the notice: nobody is left to tell. */
+const RECIPIENT_GONE = 'recipient_gone';
+const ERASURE_SCHEDULED = 'erasure_scheduled';
+type HeldAtSend =
+  | typeof OPT_OUT_HELD
+  | typeof FACTS_MOVED
+  | typeof RECIPIENT_GONE
+  | typeof ERASURE_SCHEDULED;
 /** Another run owns the row now, so this one neither sends nor records a failure. */
 const LEFT_SENDING = 'left_sending';
 /** The transport's refusal for a Preview capture run, raised before any fetch. */
@@ -116,12 +127,15 @@ type DropReason =
   | 'plan_not_paid'
   | 'plan_mismatch'
   | 'plan_state_unsettled'
+  | 'plan_kept'
+  | 'flag_off'
   | 'merged'
+  | 'replaced'
   | 'send_retries_exhausted'
   | 'send_unconfirmed';
 
 /** The drops ops has to act on. The rest are ordinary states. */
-const PAGED_DROPS = [
+export const PAGED_DROPS = [
   'stale',
   'duplicate_under_review',
   'duplicate_payment',
@@ -305,7 +319,11 @@ async function processNotice(
 ): Promise<RowOutcome> {
   if (row.status === 'sending') return takeOver(database, row, deps);
   const now = deps.now();
+  const boundPayerOnly = planChangePayerEnabled(deps.env);
 
+  if (row.lane === 'other_parent' && !boundPayerOnly) {
+    return dropNotice(database, row, 'flag_off', deps);
+  }
   if (row.lastEventAt.getTime() <= armedAt.getTime()) {
     return dropNotice(database, row, 'before_arm', deps);
   }
@@ -320,16 +338,18 @@ async function processNotice(
   if (!family || family.scheduledDeletionAt !== null) {
     return dropNotice(database, row, 'erasure_scheduled', deps);
   }
-  if (row.lane === 'plan_change' && (await duplicateUnderReview(database, row, now))) {
+  if (row.lane !== 'payment' && (await duplicateUnderReview(database, row, now))) {
     return dropNotice(database, row, 'duplicate_under_review', deps);
   }
 
   const resolvedFacts = await withRefundSubscriptions(row.facts, deps.charges);
   if (resolvedFacts === null) return failAttempt(database, row, 'subscription_unread', deps);
 
-  const payer = row.parentUserId
-    ? await confirmPayerSeat(database, row.familyId, row.parentUserId)
-    : await resolveNoticePayer(database, { ...row, facts: resolvedFacts });
+  const payer = await noticeRecipient(
+    database,
+    { ...row, facts: resolvedFacts },
+    { boundPayerOnly },
+  );
   if (payer.status !== 'resolved') return dropNotice(database, row, payer.status, deps);
   const { parentUserId } = payer;
 
@@ -358,6 +378,25 @@ async function processNotice(
   return writeAndSend(database, { ...closed, parentUserId }, deps);
 }
 
+/**
+ * A row already resolved keeps its adult while they hold a seat. Under the bound rule a
+ * plan change is read again: the row may have been resolved before the rule was on, and
+ * a text that may already be with one adult is never continued with another.
+ */
+async function noticeRecipient(
+  database: Database,
+  row: BillingNotice,
+  rule: { boundPayerOnly: boolean },
+): Promise<NoticePayer> {
+  if (row.parentUserId === null) return resolveNoticePayer(database, row, rule);
+  const seat = await confirmPayerSeat(database, row.familyId, row.parentUserId);
+  if (seat.status !== 'resolved' || row.lane !== 'plan_change' || !rule.boundPayerOnly) return seat;
+  const payer = await resolveNoticePayer(database, row, rule);
+  return payer.status === 'resolved' && payer.parentUserId === row.parentUserId
+    ? payer
+    : { status: 'payer_unresolved' };
+}
+
 async function writeAndSend(
   database: Database,
   row: BillingNotice & { parentUserId: string },
@@ -381,6 +420,10 @@ async function writeAndSend(
     familyId: row.familyId,
     signal: AbortSignal.timeout(deadline),
   });
+  // Before the dispatch: its claim gate refuses a recipient with no seat as a failed read,
+  // and never reaches the check on the adapter.
+  const payer = await payerStanding(database, row.familyId, row.parentUserId);
+  if (payer.status === 'ended') return dropNotice(database, row, payer.reason, deps);
   if (written.status === 'failed') return failAttempt(database, row, written.reason, deps);
 
   // Writing can take minutes, and an opt-out hold can land in that time. The dispatch
@@ -427,13 +470,19 @@ async function writeAndSend(
   };
   let result: DispatchResult;
   try {
-    result = await deps.dispatch(message, { beforeSend, noPostMade });
+    // The dispatch's claim read carries this text and a row per refund.
+    result = await withLlmContext({ omitContent: true }, () =>
+      deps.dispatch(message, { beforeSend, noPostMade }),
+    );
   } catch (err) {
     if (err instanceof NoticeHeldAtSend && err.code === LEFT_SENDING) return 'skipped';
     // A throw after Linq accepted (the thread write, say) is still a text they received.
     if (await settleIfAccepted(database, row, deps)) return 'sent';
     if (!(err instanceof ChannelRetryableError)) throw err;
     if (err instanceof NoticeHeldAtSend) {
+      if (err.code === RECIPIENT_GONE || err.code === ERASURE_SCHEDULED) {
+        return dropNotice(database, row, err.code, deps);
+      }
       const wait = err.code === OPT_OUT_HELD ? OPT_OUT_RETRY_MS : FACTS_MOVED_RETRY_MS;
       await returnToOpen(
         database,
@@ -449,24 +498,48 @@ async function writeAndSend(
   return settleDispatch(database, row, result, deps);
 }
 
+type PayerStanding =
+  | { status: 'standing'; planTier: string }
+  | { status: 'ended'; reason: typeof RECIPIENT_GONE | typeof ERASURE_SCHEDULED };
+
+/** Whether anyone is left to tell: the family is not being erased and the payer has a seat. */
+async function payerStanding(
+  database: Database,
+  familyId: string,
+  parentUserId: string,
+): Promise<PayerStanding> {
+  const [family] = await database
+    .select({
+      planTier: schema.families.planTier,
+      scheduledDeletionAt: schema.families.scheduledDeletionAt,
+    })
+    .from(schema.families)
+    .where(eq(schema.families.id, familyId))
+    .limit(1);
+  if (!family || family.scheduledDeletionAt !== null) {
+    return { status: 'ended', reason: ERASURE_SCHEDULED };
+  }
+  const seat = await confirmPayerSeat(database, familyId, parentUserId);
+  if (seat.status !== 'resolved') return { status: 'ended', reason: RECIPIENT_GONE };
+  return { status: 'standing', planTier: family.planTier };
+}
+
 /**
  * The last read before the text leaves, after the writer and the claim reader have had
- * their minutes. An opt-out hold is not something the dispatch checks. A plan that moved,
- * or a new event for this lane, means the draft may no longer be true, so it is discarded
- * and the row goes back to `open` to be written again from the new facts.
+ * their minutes. The payer may have left the family, or the family asked for erasure: the
+ * notice ends there. An opt-out hold is not something the dispatch checks. A plan that
+ * moved, or a new event for this lane, means the draft may no longer be true, so it is
+ * discarded and the row goes back to `open` to be written again from the new facts.
  */
 async function heldAtSend(
   database: Database,
   row: BillingNotice & { parentUserId: string },
   plan: BillingPlanName,
-): Promise<typeof OPT_OUT_HELD | typeof FACTS_MOVED | null> {
+): Promise<HeldAtSend | null> {
+  const payer = await payerStanding(database, row.familyId, row.parentUserId);
+  if (payer.status === 'ended') return payer.reason;
   if (await isParentHeld(database, row.parentUserId)) return OPT_OUT_HELD;
-  const [family] = await database
-    .select({ planTier: schema.families.planTier })
-    .from(schema.families)
-    .where(eq(schema.families.id, row.familyId))
-    .limit(1);
-  if (!family || billingPlanName(family.planTier) !== plan) return FACTS_MOVED;
+  if (billingPlanName(payer.planTier) !== plan) return FACTS_MOVED;
   // This row takes no merges now, so a newer row is that event's own text.
   if (row.mayHaveLanded) return null;
   const [newer] = await database
@@ -478,6 +551,10 @@ async function heldAtSend(
         eq(schema.billingNotices.lane, row.lane),
         eq(schema.billingNotices.status, 'open'),
         ne(schema.billingNotices.id, row.id),
+        // Two payers' losses owe each other a text, and one adult's is never the other's.
+        row.lane === 'other_parent'
+          ? eq(schema.billingNotices.parentUserId, row.parentUserId)
+          : undefined,
       ),
     )
     .limit(1);
@@ -550,7 +627,10 @@ async function settleIfAccepted(
 ): Promise<boolean> {
   const accepted = await acceptedLedgerRow(database, row.id);
   if (!accepted) return false;
+  const boundPayerOnly = planChangePayerEnabled(deps.env);
   await database.transaction(async (tx) => {
+    // Before the row, the order every other writer takes them in.
+    if (boundPayerOnly) await lockFamily(tx, row.familyId);
     const settled = await tx
       .update(schema.billingNotices)
       .set({
@@ -559,9 +639,12 @@ async function settleIfAccepted(
         updatedAt: deps.now(),
       })
       .where(and(eq(schema.billingNotices.id, row.id), eq(schema.billingNotices.status, 'sending')))
-      .returning({ id: schema.billingNotices.id });
-    if (settled.length > 0) {
-      await writeNoticeAudit.sent(tx, row, { attempts: row.attempts });
+      .returning();
+    const [sent] = settled;
+    if (!sent) return;
+    await writeNoticeAudit.sent(tx, row, { attempts: row.attempts });
+    if (boundPayerOnly && sent.parentUserId) {
+      await oweOtherParent(tx, sent, sent.parentUserId, deps.now());
     }
   });
   return true;
@@ -773,7 +856,9 @@ async function waitOpen(
  * Back to `open`, so the row can absorb a later event. An event that arrived during the
  * attempt opened a row of its own: this one's facts merge into it and this one drops as
  * `merged`, so a refund and a cancel still end up as one text. A row that may have landed
- * goes back to `unconfirmed` instead, and merges nothing.
+ * goes back to `unconfirmed` instead, and merges nothing. The other parent's row merges only
+ * into their own: when the open one is another adult's, this adult is the payer now, with a
+ * text of their own, and the row ends as `replaced`.
  */
 async function returnToOpen(
   database: Database,
@@ -828,6 +913,15 @@ async function returnToOpen(
         .where(eq(schema.billingNotices.id, row.id));
       return;
     }
+    if (row.lane === 'other_parent' && other.parentUserId !== current.parentUserId) {
+      await writeNoticeDrop(tx, row, current, {
+        reason: 'replaced',
+        attempts: next.attempts,
+        now,
+        boundPayerOnly: true,
+      });
+      return;
+    }
     await tx
       .update(schema.billingNotices)
       .set({
@@ -856,6 +950,7 @@ async function returnToOpen(
 /**
  * One failed try. `attempts` is written only here, so nothing counts a try twice. The next
  * try is a fresh model write through every gate; the last one drops the row and pages.
+ * A payer who is gone by now is not a failed try: the notice ends, whatever failed first.
  */
 async function failAttempt(
   database: Database,
@@ -878,12 +973,17 @@ async function failAttempt(
     .limit(1);
   if (!current) return 'skipped';
   // The tick's copy of a row it closed has no payer; a gate's copy has one not yet stored.
-  const held = { ...row, parentUserId: row.parentUserId ?? current.parentUserId };
+  const parentUserId = row.parentUserId ?? current.parentUserId;
+  const held = { ...row, parentUserId };
+  if (parentUserId !== null) {
+    const payer = await payerStanding(database, row.familyId, parentUserId);
+    if (payer.status === 'ended') return dropNotice(database, held, payer.reason, deps);
+  }
   const now = deps.now();
   const step = nextComposeHold(row.attempts, now);
   if (step.action === 'exhausted') {
     const reason = current.mayHaveLanded ? 'send_unconfirmed' : 'send_retries_exhausted';
-    await finishDrop(database, held, reason, row.attempts + 1, now);
+    await finishDrop(database, held, reason, row.attempts + 1, deps);
     await pageUnsent(deps.pager, held, current.mayHaveLanded ? 'not_confirmed' : failure);
     return 'dropped';
   }
@@ -898,7 +998,7 @@ async function dropNotice(
   reason: DropReason,
   deps: BillingNoticeRunDeps,
 ): Promise<RowOutcome> {
-  const dropped = await finishDrop(database, row, reason, row.attempts, deps.now());
+  const dropped = await finishDrop(database, row, reason, row.attempts, deps);
   if (dropped && isPagedDrop(reason)) await pageUnsent(deps.pager, row, reason);
   return 'dropped';
 }
@@ -908,8 +1008,10 @@ async function finishDrop(
   row: BillingNotice,
   reason: DropReason,
   attempts: number,
-  now: Date,
+  deps: BillingNoticeRunDeps,
 ): Promise<boolean> {
+  const now = deps.now();
+  const boundPayerOnly = planChangePayerEnabled(deps.env);
   return database.transaction(async (tx) => {
     await lockFamily(tx, row.familyId);
     const [current] = await tx
@@ -927,10 +1029,20 @@ async function finishDrop(
       )
       .limit(1);
     if (!current) return false;
-    await writeNoticeDrop(tx, row, current, { reason, attempts, now });
+    const payerUserId = await writeNoticeDrop(tx, row, current, {
+      reason,
+      attempts,
+      now,
+      boundPayerOnly,
+    });
+    if (boundPayerOnly && payerUserId && settlesPayer(reason)) {
+      await oweOtherParent(tx, { ...row, facts: current.facts }, payerUserId, now);
+    }
     return true;
   });
 }
+
+export const NOTICE_UNSENT_SITE = 'billing_notice_unsent';
 
 async function pageUnsent(
   pager: OpsPager,
@@ -938,7 +1050,7 @@ async function pageUnsent(
   reason: Extract<OpsPage, { site: 'billing_notice_unsent' }>['facts']['reason'],
 ): Promise<void> {
   await pager.page({
-    site: 'billing_notice_unsent',
+    site: NOTICE_UNSENT_SITE,
     ref: row.id,
     facts: { lane: row.lane, reason },
   });

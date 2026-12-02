@@ -46,10 +46,32 @@ const INDIRECT_WRITE_SITES: Record<string, readonly string[]> = {
     'registration_sequence_leg_sent',
     'registration_date_moved_sent',
   ],
+  // VIL-758. One helper writes every verb of a Google consent that waits for a parent's word.
+  'apps/web/lib/integrations/held-connect.ts': [
+    'google_connect_held',
+    'google_connect_confirmed',
+    'google_connect_declined',
+  ],
   // VIL-559. The crisis pager writes its audit row from CRISIS_UNANSWERED_AUDIT_ACTION.
   'apps/web/lib/monitoring/failure-page.ts': ['crisis_unanswered'],
   // VIL-472. One recorder writes the tapback and the sticker moment.
   'apps/web/lib/channel/linq/moments.ts': ['linq_tapback', 'linq_sticker'],
+  // The shared send receipt writes the verb its sender names, and a group notice names one
+  // of two by its category.
+  'apps/web/lib/channel/parent-send.ts': [
+    'sms_reply_sent',
+    'calendar_alert_sent',
+    'parent_send_unsent',
+  ],
+  'apps/web/lib/channel/linq/household-calendar.ts': ['sms_reply_sent', 'calendar_alert_sent'],
+  // VIL-792. The placed offer names the page it was read off, or the email. The no is a
+  // literal and is listed too.
+  'apps/web/lib/integrations/email-alert-offer.ts': [
+    'email_alert_event_added',
+    'photo_date_added',
+    'photo_date_declined',
+    'action.superseded_by_calendar_offer',
+  ],
   // VIL-479. One helper writes Hale's edit and a parent's edit of their own bubble.
   'apps/web/lib/channel/linq/edit.ts': ['linq_message_edited', 'linq_parent_message_edited'],
   // VIL-226. One audit helper writes every verb of the hourly proactive review, and a

@@ -1,0 +1,39 @@
+diff --git a/lib/index.es.js b/lib/index.es.js
+index aae9799c1a8798d5899ffed6deda4c98b7007b48..0530c4d75c725414388c95cb8bbd5df6f92e7f98 100644
+--- a/lib/index.es.js
++++ b/lib/index.es.js
+@@ -1157,7 +1157,7 @@ function parseURL(urlStr) {
+  	Absolute URL: https://tools.ietf.org/html/rfc3986#section-4.3
+  */
+ 	if (/^[a-zA-Z][a-zA-Z\d+\-.]*:/.exec(urlStr)) {
+-		urlStr = new URL(urlStr).toString();
++		return Url.urlToHttpOptions(new URL(urlStr));
+ 	}
+ 
+ 	// Fallback to old implementation for arbitrary URLs
+diff --git a/lib/index.js b/lib/index.js
+index 567ff5da58e83683bec0ea9e86221041ddf9435f..34aba94143e111771d4e5504ba1332c04ca4aa0c 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -1161,7 +1161,7 @@ function parseURL(urlStr) {
+  	Absolute URL: https://tools.ietf.org/html/rfc3986#section-4.3
+  */
+ 	if (/^[a-zA-Z][a-zA-Z\d+\-.]*:/.exec(urlStr)) {
+-		urlStr = new URL(urlStr).toString();
++		return Url.urlToHttpOptions(new URL(urlStr));
+ 	}
+ 
+ 	// Fallback to old implementation for arbitrary URLs
+diff --git a/lib/index.mjs b/lib/index.mjs
+index 2863dd9c318754a77c6bfb57ec5e7db8759abd8b..840d7f01652f427663a0b141bbc5a7d1d1c5a86e 100644
+--- a/lib/index.mjs
++++ b/lib/index.mjs
+@@ -1155,7 +1155,7 @@ function parseURL(urlStr) {
+  	Absolute URL: https://tools.ietf.org/html/rfc3986#section-4.3
+  */
+ 	if (/^[a-zA-Z][a-zA-Z\d+\-.]*:/.exec(urlStr)) {
+-		urlStr = new URL(urlStr).toString();
++		return Url.urlToHttpOptions(new URL(urlStr));
+ 	}
+ 
+ 	// Fallback to old implementation for arbitrary URLs

@@ -1,4 +1,4 @@
-import { type AgentClient, pickLane, presentUntrusted } from '@hale/agent';
+import { type AgentClient, pickLane, presentUntrusted, withoutMark } from '@hale/agent';
 import { isEnabled } from '@hale/flags';
 import { z } from 'zod';
 import { type JevChoiceEvaluator, evaluateJevChoice, meetsJevConfidence } from '~/lib/pipeline/jev';
@@ -88,7 +88,7 @@ async function runCurrentTriage(
   return {
     childRelated: value.child_related,
     confidence: value.confidence,
-    rationale: value.rationale,
+    rationale: withoutMark(marked, value.rationale),
     usage: {
       promptTokens: usage.input_tokens + (usage.cache_creation_input_tokens ?? 0),
       completionTokens: usage.output_tokens,

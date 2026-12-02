@@ -1,4 +1,4 @@
-import { ANALYTICS_DISTINCT_ID_KEY, resolveBlackFridayNow } from '@hale/types';
+import { resolveBlackFridayNow } from '@hale/types';
 import { NextResponse } from 'next/server';
 import { adsCurrency, metaEventSourceUrl, sendSiteMetaCapi } from '~/lib/analytics/meta-capi';
 import { captureSiteCheckoutStarted } from '~/lib/analytics/server-capture';
@@ -8,14 +8,18 @@ import { checkoutSetCookies, mintCheckoutProof } from '~/lib/billing/checkout-co
 import {
   type CheckoutTap,
   checkoutNeedsTapEnabled,
+  checkoutRefOf,
   checkoutTapFromRequest,
   createStripeCheckoutSession,
+  idsOfConsentedFetch,
   isOpenTabCheckout,
   isReplayedSession,
+  localeOfReferer,
   redirectToPricing,
   tapAlreadySpent,
 } from '~/lib/billing/checkout-tap';
 import {
+  CHECKOUT_SESSION_ID_PLACEHOLDER,
   attributionFromCheckoutUrl,
   directCheckoutCancelUrl,
   directCheckoutForm,
@@ -28,6 +32,12 @@ import {
   selectDirectCheckoutPrice,
   stripeHostedCheckoutUrl,
 } from '~/lib/billing/direct-checkout';
+import {
+  type HeldCheckout,
+  heldCheckoutCookie,
+  oneOpenCheckoutEnabled,
+  settleHeldCheckout,
+} from '~/lib/billing/held-checkout';
 import { visitorCurrencyFromHeaders } from '~/lib/billing/visitor-currency';
 
 export const dynamic = 'force-dynamic';
@@ -104,9 +114,17 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
 
   const origin = url.origin;
   const attribution = attributionFromCheckoutUrl(url);
-  const distinctId = url.searchParams.get(ANALYTICS_DISTINCT_ID_KEY);
+  const ids = tap ? tap.ids : idsOfConsentedFetch(request);
+  const join = {
+    analyticsDistinctId: ids?.distinctId ?? null,
+    analyticsSessionId: ids?.sessionId ?? null,
+    pricingHeadline: ids?.headline ?? null,
+    checkoutRef: checkoutRefOf(tap),
+  };
   const ads = adsContextFromRequest({
-    cookieHeader: request.headers.get('cookie'),
+    // The pixel's cookies can appear between two requests of an early tap, and Stripe
+    // answers the second one only if it builds the form the first one built.
+    cookieHeader: tap?.early ? null : request.headers.get('cookie'),
     headers: request.headers,
     fbclid: attribution.fbclid,
     nowMs: tap?.atMs,
@@ -120,10 +138,16 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
     successUrl: directCheckoutSuccessUrl(origin),
     cancelUrl: directCheckoutCancelUrl(origin),
     proofHash: proof.hash,
+    locale: localeOfReferer(request, origin),
     attribution,
-    analyticsDistinctId: distinctId,
+    ...join,
     ads,
   });
+
+  if (oneOpenCheckoutEnabled()) {
+    const held = await settleHeldCheckout(request.headers.get('cookie'), form, secret);
+    if (held.status !== 'none') return answerHeldCheckout(request, held, origin);
+  }
 
   let checkoutUrl: string | null = null;
   let sessionId: string | null = null;
@@ -187,7 +211,7 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
         region: directCheckoutRegion(selected.currency),
         amount: checkoutValue,
         attribution,
-        analyticsDistinctId: distinctId,
+        ...join,
       });
     } catch (err) {
       console.warn(
@@ -239,6 +263,10 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
     if (amountTotal !== null) headers.set('x-hale-amount-total', String(amountTotal));
   }
 
+  if (oneOpenCheckoutEnabled() && sessionId) {
+    headers.append('set-cookie', heldCheckoutCookie(sessionId, secret));
+  }
+
   if (request.headers.get(CHECKOUT_JSON_HEADER) === 'json') {
     return NextResponse.json(
       {
@@ -254,4 +282,27 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
 
   headers.set('location', checkoutUrl);
   return new NextResponse(null, { status: 303, headers });
+}
+
+/**
+ * Nothing is created and nothing is recorded: this browser's session was counted when it
+ * was made. A paid one goes to the success page, where its buyer confirms the number.
+ */
+function answerHeldCheckout(
+  request: Request,
+  held: Exclude<HeldCheckout, { status: 'none' }>,
+  origin: string,
+): Response {
+  if (held.status === 'unsettled') {
+    return NextResponse.json({ error: 'stripe_unavailable' }, { status: 502 });
+  }
+  const location =
+    held.status === 'open'
+      ? held.url
+      : directCheckoutSuccessUrl(origin).replace(CHECKOUT_SESSION_ID_PLACEHOLDER, held.sessionId);
+  const headers = { 'cache-control': 'no-store' };
+  if (request.headers.get(CHECKOUT_JSON_HEADER) === 'json') {
+    return NextResponse.json({ url: location }, { headers });
+  }
+  return new NextResponse(null, { status: 303, headers: { ...headers, location } });
 }

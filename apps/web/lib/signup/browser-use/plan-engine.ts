@@ -1,6 +1,7 @@
 import { presentUntrusted } from '@hale/agent';
 import type { AuthorizedSignupPlanResume } from '@hale/db';
 import { isEnabled } from '@hale/flags';
+import { takeoverLinkEnabled } from '../takeover/flag';
 import { chargesNothing, compareCart, hasUnstatedPrice } from '../terms/cart';
 import type { CartDifference, CartRead, SignupTermsApproved } from '../terms/types';
 import { BrowserUseApiError } from './client';
@@ -17,6 +18,7 @@ import {
   DEFAULT_CART_HOLD_MINUTES,
   PAYMENT_RUN_MAX_COST_USD,
   SIGNUP_RUN_MAX_COST_USD,
+  apiErrorDetail,
   ensureProfile,
   failure,
   parentTakesOverLiveView,
@@ -27,7 +29,9 @@ import {
   sumCost,
   taskWithFacts,
   waitForRunUntil,
+  withControl,
 } from './engine';
+import { browserUseSignupHardeningEnabled } from './flag';
 import {
   BOUND_PLAN_OUTPUT_SCHEMA,
   BOUND_REVIEW_OUTPUT_SCHEMA,
@@ -40,6 +44,7 @@ import {
   parseReviewOutput,
   sameProviderHttpsUrl,
 } from './outcome';
+import { witnessPage } from './page-witness';
 
 /**
  * VIL-558 · carries out a parent's day-before plan at the open. One run joins the open
@@ -114,6 +119,11 @@ export type PlanEngineDetail =
   | 'review_placed_order'
   /** VIL-715 · the cart differs from what the parent approved. Nothing was charged. */
   | 'cart_mismatch'
+  /**
+   * VIL-825 · hardened, code could not see the browser on one https tab of the registration
+   * link's own host before the review or the card. No browser is handed out.
+   */
+  | 'payee_mismatch'
   /** VIL-715 · the cart matched and the approval says stop here: the parent finishes. */
   | NonNullable<SignupTermsApproved['hold']>;
 
@@ -244,7 +254,8 @@ export interface PlanConfirmedFacts {
 /**
  * What this run charged, as the engine knows it. `nothing`: the run stopped before any
  * payment run, or the card was declined. `unknown`: a payment run started, or the review
- * placed the order, and no charged amount was read; never read as zero. `cents`: the
+ * placed the order, and no charged amount was read; never read as zero. Hardened (VIL-825),
+ * also a first run nobody read, or one that says it entered payment details. `cents`: the
  * amount the payment run read.
  */
 export type PlanCharged = 'nothing' | 'unknown' | { cents: number };
@@ -263,17 +274,30 @@ export interface BrowserUsePlanResult extends Omit<BrowserUseSignupResult, 'outc
 interface PlanTracker extends BrowserTracker {
   /** Set before the checkout review run is created: from then on it may have placed the order. */
   reviewStarted: boolean;
+  /**
+   * VIL-825 · set just before the first run's create leaves the process: from then on a run
+   * may exist, even when no id comes back.
+   */
+  runAttempted: boolean;
 }
 
-/** The plan engine threw. `reviewStarted`: the checkout review may have placed the order. */
+/**
+ * The plan engine threw. `reviewStarted`: the checkout review may have placed the order.
+ * `runAttempted`: the first run's create had left the process, so a run may exist with no id.
+ */
 export class PlanEngineThrew extends BrowserUseEngineThrew {
   readonly reviewStarted: boolean;
+  readonly runAttempted: boolean;
   constructor(
     cause: unknown,
-    ids: ConstructorParameters<typeof BrowserUseEngineThrew>[1] & { reviewStarted: boolean },
+    ids: ConstructorParameters<typeof BrowserUseEngineThrew>[1] & {
+      reviewStarted: boolean;
+      runAttempted?: boolean;
+    },
   ) {
     super(cause, ids);
     this.reviewStarted = ids.reviewStarted;
+    this.runAttempted = ids.runAttempted === true;
   }
 }
 
@@ -323,15 +347,18 @@ export async function withPriceUnstated(
   return priceUnstated(input) ? `${task}\n\n${await deps.loadTask(PRICE_UNSTATED_SKILL)}` : task;
 }
 
-/** A bound run's task carries the cart-read addendum. An unbound one is today's task. */
+/** A bound run's task carries the cart-read addendum. An unbound one does not. */
 async function boundSkill(
   input: BrowserUsePlanInput,
   deps: BrowserUseEngineDeps,
   skill: string,
 ): Promise<string> {
   const task = await deps.loadTask(skill);
-  if (!input.binding) return task;
-  return withPriceUnstated(input, deps, `${task}\n\n${await deps.loadTask(CART_READ_SKILL)}`);
+  if (!input.binding) return withControl(deps, task);
+  return withControl(
+    deps,
+    await withPriceUnstated(input, deps, `${task}\n\n${await deps.loadTask(CART_READ_SKILL)}`),
+  );
 }
 
 const NOTHING_READ: CartRead = {
@@ -395,6 +422,7 @@ async function tracked(
     runId: resume?.runId ?? null,
     sessionId: resume?.sessionId ?? null,
     reviewStarted: false,
+    runAttempted: false,
   };
   let result: BrowserUsePlanResult | BrowserUsePlanCheckpoint;
   try {
@@ -411,6 +439,7 @@ async function tracked(
       browserId: tracker.browserId,
       sessionCostUsd,
       reviewStarted: tracker.reviewStarted,
+      runAttempted: tracker.runAttempted,
     });
   }
   // The browser holds the family's place in line until a later sweep picks it up.
@@ -455,10 +484,20 @@ async function drivePlan(
     if (!runId) {
       const profile = await ensureProfile(input, deps);
       if (!profile.ok)
-        return planResult(failure('error', profile.detail), 'error', profile.detail, null);
+        return planResult(
+          failure(profile.outcome, profile.detail),
+          profile.outcome,
+          profile.detail,
+          null,
+        );
 
+      const task = taskWithFacts(
+        await boundSkill(input, deps, PLAN_SIGNUP_SKILL),
+        planFacts(input),
+      );
+      tracker.runAttempted = true;
       const run = await deps.api.createRun({
-        task: taskWithFacts(await boundSkill(input, deps, PLAN_SIGNUP_SKILL), planFacts(input)),
+        task,
         outputSchema: input.binding ? BOUND_PLAN_OUTPUT_SCHEMA : BROWSER_USE_PLAN_OUTPUT_SCHEMA,
         ...ACTION_MODEL,
         browserSettings: {
@@ -506,18 +545,27 @@ async function drivePlan(
       detail: PlanEngineDetail,
       choice: number | null = null,
     ) => planResult(failure('error', 'none', ids), outcome, detail, choice);
-    if (waited.status === 'failed') return stop('error', 'run_failed');
-    if (waited.status === 'cancelled') return stop('error', 'run_cancelled');
+    // VIL-825. This run works in the parent's signed-in account, which may hold a saved card.
+    // Hardened, an ending nobody read, or one that says it entered payment details, is never
+    // `nothing`: it is reported as a charge of unknown amount.
+    const mayHavePaid = async (detail: PlanEngineDetail) =>
+      browserUseSignupHardeningEnabled()
+        ? reportPayment(input, stop('error', detail))
+        : stop('error', detail);
+    if (waited.status === 'failed') return mayHavePaid('run_failed');
+    if (waited.status === 'cancelled') return mayHavePaid('run_cancelled');
 
     const output = parsePlanOutput(summary.output);
-    if (!output) return stop('error', 'unreadable_output');
-    if (output.payment_details_entered) return stop('error', 'payment_boundary');
+    if (!output) return mayHavePaid('unreadable_output');
+    if (output.payment_details_entered) return mayHavePaid('payment_boundary');
     const live = waited.liveViewUrl;
 
     if (output.outcome !== 'reached_checkout') {
       return {
         ...stop(output.outcome, output.detail),
-        liveViewUrl: parentTakesOverLiveView(output.outcome, output.detail) ? live : null,
+        liveViewUrl: parentTakesOverLiveView(output.outcome, output.detail, takeoverLinkEnabled())
+          ? live
+          : null,
         cartTotalCents: output.cart_total_cents,
         passwordRejectionMessage: output.password_rejection_message,
         passwordRule: output.password_rule,
@@ -583,10 +631,15 @@ async function drivePlan(
       return stop('cancelled', 'authorization_lapsed', choiceIndex);
     }
     // A free order is armed by its own family-scoped switch, and never by the payment one.
-    if (!(free ? input.binding?.freeCheckoutEnabled === true : input.paymentEnabled)) {
+    // Hardened, a card needs an approval bound to this cart, whatever the caller armed.
+    const paymentArmed =
+      input.paymentEnabled && (Boolean(input.binding) || !browserUseSignupHardeningEnabled());
+    if (!(free ? input.binding?.freeCheckoutEnabled === true : paymentArmed)) {
       return { ...checkout, detail: 'payment_off' };
     }
     if (!ids.sessionId) return checkout;
+    const offPayee = await payeeStop(input, deps, tracker, checkout, output.checkout_url);
+    if (offPayee) return offPayee;
 
     await input.onCheckpoint({
       phase: 'signup',
@@ -677,6 +730,8 @@ async function drivePlan(
       return { ...reviewed, detail: 'prior_charge_unknown', cartTotalCents: final.totalCents };
     }
     const ready: BrowserUsePlanResult = { ...reviewed, cartTotalCents: final.totalCents };
+    const movedOff = await payeeStop(input, deps, tracker, ready, null);
+    if (movedOff) return movedOff;
     return await payWithSavedCard(input, deps, tracker, ready, {
       currency: output.cart_currency,
       free,
@@ -694,14 +749,21 @@ async function drivePlan(
   } catch (error) {
     if (runId) await deps.api.cancelRun(runId).catch(() => undefined);
     if (error instanceof BrowserUseApiError) {
+      const detail = apiErrorDetail(error);
       const failed = planResult(
-        failure('error', 'api_error', { runId, sessionId: tracker.sessionId }),
+        failure('error', detail, { runId, sessionId: tracker.sessionId }),
         'error',
-        'api_error',
+        detail,
         null,
       );
-      // Once the review run exists it may have placed the order, as for a throw.
-      return tracker.reviewStarted ? reportPayment(input, failed) : failed;
+      // Once the review run exists it may have placed the order, as for a throw. Hardened
+      // (VIL-825), so may the first run once it exists, or once its create left the process
+      // and got no answer: only a 4xx says no run was made.
+      const refused = error.status >= 400 && error.status < 500;
+      const firstRunMayExist = runId !== null || (tracker.runAttempted && !refused);
+      return tracker.reviewStarted || (firstRunMayExist && browserUseSignupHardeningEnabled())
+        ? reportPayment(input, failed)
+        : failed;
     }
     throw error;
   }
@@ -716,7 +778,7 @@ type CheckoutReview =
     }
   | {
       kind: 'unread';
-      detail: 'timeout' | 'run_failed' | 'unreadable_output' | 'api_error';
+      detail: 'timeout' | 'run_failed' | 'unreadable_output' | 'api_error' | 'captcha_solver';
       costUsd: string | null;
       liveViewUrl: string | null;
     };
@@ -772,7 +834,7 @@ async function reviewCheckout(
   } catch (error) {
     if (runId) await deps.api.cancelRun(runId).catch(() => undefined);
     if (error instanceof BrowserUseApiError) {
-      return { kind: 'unread', detail: 'api_error', costUsd: null, liveViewUrl: null };
+      return { kind: 'unread', detail: apiErrorDetail(error), costUsd: null, liveViewUrl: null };
     }
     throw error;
   }
@@ -813,6 +875,38 @@ function finalTotal(
 }
 
 /**
+ * VIL-825 · hardened, code reads which site the browser is on before the review and again
+ * before the card. Off the payee, or not seen, the run stops with no browser handed out:
+ * `settleBrowser` stops it, and the notice sends the stored registration link. A hardened run
+ * with no bound approval never gets here: it ends `payment_off` first.
+ */
+async function payeeStop(
+  input: BrowserUsePlanInput,
+  deps: BrowserUseEngineDeps,
+  tracker: BrowserTracker,
+  at: BrowserUsePlanResult,
+  reported: string | null,
+): Promise<BrowserUsePlanResult | null> {
+  if (!browserUseSignupHardeningEnabled()) return null;
+  const seen = await witnessPage(
+    { getCdpUrl: async (id) => (await deps.api.getBrowser(id)).cdpUrl, connect: deps.connect },
+    { browserId: tracker.browserId, registrationUrl: input.registrationUrl, reported },
+  );
+  if (seen === 'payee_host') return null;
+  console.warn(
+    { correlationId: input.correlationId, seen },
+    'signup plans: the payee was not seen',
+  );
+  return {
+    ...at,
+    detail: 'payee_mismatch',
+    liveViewUrl: null,
+    checkoutUrl: null,
+    holdExpiresAt: null,
+  };
+}
+
+/**
  * A follow-up run in the same browser places the order once with the card the
  * parent saved on their city account. No card value is sent: the run carries no
  * secret bindings, so it cannot type a card. The `paying` checkpoint is stored before
@@ -839,11 +933,11 @@ async function payWithSavedCard(
   try {
     run = await deps.api.createRun({
       task: pay.free
-        ? taskWithFacts(await deps.loadTask(FREE_CHECKOUT_SKILL), {
+        ? taskWithFacts(await withControl(deps, await deps.loadTask(FREE_CHECKOUT_SKILL)), {
             registration_url: input.registrationUrl,
             waiver_accepted_by_parent: input.waiverAccepted,
           })
-        : taskWithFacts(await deps.loadTask(SAVED_CARD_PAYMENT_SKILL), {
+        : taskWithFacts(await withControl(deps, await deps.loadTask(SAVED_CARD_PAYMENT_SKILL)), {
             amount_cents: pay.paying.cartTotalCents,
             currency: pay.currency,
             registration_url: input.registrationUrl,
@@ -858,7 +952,13 @@ async function payWithSavedCard(
     });
   } catch (error) {
     if (error instanceof BrowserUseApiError) {
-      return reportPayment(input, { ...checkout, outcome: 'needs_human', detail: 'api_error' });
+      return reportPayment(input, {
+        ...checkout,
+        outcome: 'needs_human',
+        detail: apiErrorDetail(error),
+        // VIL-825. A payment run nobody saw may be working in this browser: it is not handed on.
+        ...(browserUseSignupHardeningEnabled() ? { liveViewUrl: null } : {}),
+      });
     }
     throw error;
   }
@@ -895,15 +995,33 @@ async function resumePayment(
 
 /**
  * The one door for a result where a charge may exist: every payment run's end, a payment
- * whose run id was never stored, and a review that placed the order or was never read. It
+ * whose run id was never stored, a review that placed the order or was never read, and,
+ * hardened (VIL-825), a first run that was never read or says it entered payment details. It
  * writes the payment row and says what was charged.
  */
+/**
+ * VIL-825 · an amount is what was charged only on a registration the provider confirmed. A
+ * mismatch, an amount not read, a payment with no confirmation and a decline that names an
+ * amount or a confirmation are each of unknown amount; the amount read stays on the result.
+ */
+function provenCharge(reported: BrowserUsePlanResult): PlanCharged {
+  if (reported.outcome === 'completed' && reported.amountChargedCents !== null) {
+    return { cents: reported.amountChargedCents };
+  }
+  const plainDecline =
+    reported.detail === 'card_declined' &&
+    reported.amountChargedCents === null &&
+    reported.confirmationNumber === null;
+  return plainDecline ? 'nothing' : 'unknown';
+}
+
 async function reportPayment(
   input: Pick<BrowserUsePlanInput, 'onStep'>,
   reported: BrowserUsePlanResult,
 ): Promise<BrowserUsePlanResult> {
-  const charged: PlanCharged =
-    reported.amountChargedCents !== null
+  const charged: PlanCharged = browserUseSignupHardeningEnabled()
+    ? provenCharge(reported)
+    : reported.amountChargedCents !== null
       ? { cents: reported.amountChargedCents }
       : reported.detail === 'card_declined'
         ? 'nothing'
@@ -950,6 +1068,14 @@ async function awaitPayment(
       // A free order: nothing was due, so a null amount is $0. Only the provider's own
       // confirmation number makes it `completed`.
       const charged = output.amount_charged_cents;
+      // VIL-825. Hardened, "nothing was due" is not "nothing was charged" until a $0 is read.
+      if (charged === null && browserUseSignupHardeningEnabled()) {
+        return handsOn('charge_unverified', {
+          liveViewUrl,
+          costUsd,
+          confirmationNumber: output.confirmation_number,
+        });
+      }
       if (charged !== null && charged > 0) {
         return handsOn('charge_mismatch', {
           liveViewUrl,
@@ -1006,6 +1132,13 @@ async function awaitPayment(
         liveViewUrl,
         runId,
         costUsd,
+        // VIL-825. A decline that names an amount or a confirmation is not a plain decline.
+        ...(browserUseSignupHardeningEnabled()
+          ? {
+              amountChargedCents: output.amount_charged_cents,
+              confirmationNumber: output.confirmation_number,
+            }
+          : {}),
       });
     }
     return handsOn(output.detail === 'none' ? 'page_error' : output.detail, {
@@ -1014,7 +1147,12 @@ async function awaitPayment(
     });
   } catch (error) {
     await deps.api.cancelRun(runId).catch(() => undefined);
-    if (error instanceof BrowserUseApiError) return handsOn('api_error');
+    if (error instanceof BrowserUseApiError) {
+      return handsOn(
+        apiErrorDetail(error),
+        browserUseSignupHardeningEnabled() ? { liveViewUrl: null } : {},
+      );
+    }
     throw error;
   }
 }

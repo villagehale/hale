@@ -3,7 +3,7 @@ import {
   comparableToMarked,
   pickLane,
   presentUntrusted,
-  withoutMarkEscape,
+  withoutMark,
 } from '@hale/agent';
 import { isEnabled } from '@hale/flags';
 import { z } from 'zod';
@@ -110,7 +110,7 @@ export async function extractChildEvent(
     children: input.children.map((c) => ({ id: c.id, name: c.name, ageInMonths: c.ageInMonths })),
   });
 
-  const { value, usage } = await forceToolJson({
+  const { value: answer, usage } = await forceToolJson({
     client,
     lane: pickLane(skill.meta.task),
     system: skill.instructions,
@@ -121,6 +121,7 @@ export async function extractChildEvent(
     schema: extractOutputSchema,
     maxTokens: MAX_TOKENS,
   });
+  const value = withoutMark(marked, answer);
 
   return {
     kind: value.kind,
@@ -151,7 +152,7 @@ export async function extractChildEvent(
  */
 export function sourcedAddress(address: string | null, source: string): string | null {
   const marked = isEnabled('untrusted-field-marking');
-  const trimmed = withoutMarkEscape(marked, address?.trim() ?? '');
+  const trimmed = withoutMark(marked, address?.trim() ?? '');
   const wanted = words(comparableToMarked(marked, trimmed));
   if (!wanted.some((w) => /\p{N}/u.test(w)) || !wanted.some((w) => /\p{L}/u.test(w))) {
     return null;

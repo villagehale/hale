@@ -79,6 +79,10 @@
     "file": "browser-use-confirmation.md",
     "sha256": "346a0f5250505a31aa9c5327a35e7699ef84c30319583eea044f80ecdb12cce8"
   },
+  "browser-use-control.md": {
+    "file": "browser-use-control.md",
+    "sha256": "57b03aaff143bf644beeea6dd743b541a805fc05bce4fe93f74c678be9b54c8f"
+  },
   "browser-use-free-checkout.md": {
     "file": "browser-use-free-checkout.md",
     "sha256": "fed11542f442ebef904bb030107f0be256a5ae8c125941a5f5808e7f8db5f580"
@@ -215,6 +219,10 @@
     "file": "coach-no-stop-keyword.md",
     "sha256": "339c6245f99f89fe37107926bd2afc34cd74dee9a2c4913f3a2bc4520a2855eb"
   },
+  "coach-photo-dates.md": {
+    "file": "coach-photo-dates.md",
+    "sha256": "2b2abb6fd508ad93cb240b59f34d899be4e8b77efa856517d9a97246ba365f83"
+  },
   "coach-photo-facts.md": {
     "file": "coach-photo-facts.md",
     "sha256": "50cb3d0323f8852c0397103a7dafbe2bc604c543b1d9f2387a625b541095e0a9"
@@ -267,6 +275,10 @@
     "file": "contact-card-read.md",
     "sha256": "d732f9942d8213c45eedebb5fdf54690c659065b26a67228a28a526709e4d04e"
   },
+  "coparent-ways.md": {
+    "file": "coparent-ways.md",
+    "sha256": "f2e5db8d7781391e6fe2a14a1fc2627a4c28ad8f6ca568784b52264b87ed8ee3"
+  },
   "cross-parent-clash.md": {
     "file": "cross-parent-clash.md",
     "sha256": "88bbb9be83eaf34cde92bc0b8817d18be50e28e7fcbc8edde23a734529487578"
@@ -302,6 +314,14 @@
   "email-alert-notice.md": {
     "file": "email-alert-notice.md",
     "sha256": "ddc24c7f0be41323e5a9c21590e32a23c146b11cbace24896660bbb0e9900236"
+  },
+  "email-handle-reply-check.md": {
+    "file": "email-handle-reply-check.md",
+    "sha256": "0c9768860257152f576560cbceae7977dd3277177f68eab24a6b5bb29bbd7a4b"
+  },
+  "email-handle-reply.md": {
+    "file": "email-handle-reply.md",
+    "sha256": "9e36b8e8672844fa5cec6db190c63738b41aca39db5f696c51b288732f28a94f"
   },
   "evening-request.md": {
     "file": "evening-request.md",
@@ -378,6 +398,10 @@
   "gmail-draft-notice.md": {
     "file": "gmail-draft-notice.md",
     "sha256": "bbc089b1b8eda41ced0e4b6d8f0e209d101046fd6a05636d62efbb1fcab4d44b"
+  },
+  "google-connect-confirm.md": {
+    "file": "google-connect-confirm.md",
+    "sha256": "7ebecda3fecd32a2c94932721ecd3cedacb03278a4b736192cbcb6725bf7db17"
   },
   "group-conflict-alert.md": {
     "file": "group-conflict-alert.md",
@@ -790,6 +814,10 @@
   "signup-page-words.md": {
     "file": "signup-page-words.md",
     "sha256": "e2e12a2f64d8886cfba932c988c4987174fb36c9fda62905d98b2164be03eefd"
+  },
+  "signup-plan-hardening.md": {
+    "file": "signup-plan-hardening.md",
+    "sha256": "8305200e0f8e43a9b123c143b014f9f44a04a1d652ca4bb139f12d5de13ac561"
   },
   "signup-plan-read-terms.md": {
     "file": "signup-plan-read-terms.md",

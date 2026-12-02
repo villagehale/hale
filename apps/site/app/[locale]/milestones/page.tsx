@@ -1,6 +1,7 @@
 import { permanentRedirect } from 'next/navigation';
 import { localeHref } from '~/i18n/navigation';
 import type { Locale } from '~/i18n/routing';
+import { assertLocale } from '~/i18n/known-locale';
 
 /**
  * RETIRED (receipts-room slimdown). The milestones hub was old-positioning reference
@@ -16,5 +17,6 @@ export default async function MilestonesPage({
   params: Promise<{ locale: Locale }>;
 }): Promise<never> {
   const { locale } = await params;
+  assertLocale(locale);
   permanentRedirect(localeHref(locale, '/'));
 }

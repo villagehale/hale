@@ -348,6 +348,10 @@ export const AUDIT_VERBS = [
   // VIL-619 · the one-time scrub of the email previews older alerts kept.
   'email_alert_snippets_scrubbed',
   'email_alert_event_added',
+  // VIL-792 · a date read off a photo or PDF: asked, put on the week, left off it.
+  'photo_date_offered',
+  'photo_date_added',
+  'photo_date_declined',
   'activity_booking_recorded',
   'activity_booking_cancelled',
   'calendar_alert_sent',
@@ -532,6 +536,9 @@ export const AUDIT_VERBS = [
   'connector_link_minted',
   'connector_link_signed_in',
   'connector_link_code_sent',
+  'google_connect_held',
+  'google_connect_confirmed',
+  'google_connect_declined',
   'integration_connected',
   'integration_revoked',
   'integration_ended_for_erasure',
@@ -544,9 +551,13 @@ export const AUDIT_VERBS = [
   'integration.gmail_draft_failed',
   'user_preferences_updated',
   'billing_checkout_started',
+  'billing_checkout_expire_started',
+  'billing_checkout_expired',
   'promo_join_family_created',
   'promo_join_verified',
+  'billing_refund_started',
   'billing_refunded',
+  'billing_subscription_ended',
   'billing_notice_sent',
   'billing_notice_send_failed',
   'billing_notice_dropped',
@@ -1388,6 +1399,20 @@ const VERBS: Record<AuditVerb, Verb> = {
     sentence: 'you put something from your email on your week',
     family: 'done',
   },
+  // VIL-792. The ask and the no are about one adult's own text: their audience, off History
+  // and the family export. The yes is the parent's decision, like the row above.
+  photo_date_offered: {
+    sentence: 'Hale asked you about putting a date from a photo on your week',
+    family: 'note',
+  },
+  photo_date_added: {
+    sentence: 'you put a date from a photo on your week',
+    family: 'done',
+  },
+  photo_date_declined: {
+    sentence: 'you left a date from a photo off your week',
+    family: 'note',
+  },
   // A provider's receipt, written down so Hale can check back on it. 'note', not 'done':
   // Hale did not put the family in the class and must not read as though it had - it
   // noticed, and the noticing is what the trail records.
@@ -1998,6 +2023,18 @@ const VERBS: Record<AuditVerb, Verb> = {
     sentence: 'Hale texted a sign-in code to your phone for a link you were sent',
     family: 'note',
   },
+  google_connect_held: {
+    sentence: 'a Google connection waited for your own yes, with nothing connected',
+    family: 'note',
+  },
+  google_connect_confirmed: {
+    sentence: 'you told Hale to go ahead with a Google connection',
+    family: 'done',
+  },
+  google_connect_declined: {
+    sentence: 'you told Hale to leave a Google connection alone, and nothing was connected',
+    family: 'note',
+  },
   // Custody, in the sentence a parent reads on their own trail. "Never hands them to
   // another service" is exactly true and no more: the token goes to the provider that
   // issued it and to nobody else - no broker holds it (the connector audit row carries
@@ -2058,6 +2095,11 @@ const VERBS: Record<AuditVerb, Verb> = {
   user_preferences_updated: { sentence: 'you updated your preferences', family: 'done' },
   // Started, not finished: the row is written before checkout completes.
   billing_checkout_started: { sentence: 'you started an upgrade', family: 'note' },
+  // VIL-729. Hale is about to ask Stripe to close a checkout. Internal, like its other half.
+  billing_checkout_expire_started: { sentence: 'recorded an update', family: 'neutral' },
+  // VIL-729. A newer checkout replaced one nobody had paid, so only one can be paid. Hidden
+  // from the trail via INTERNAL_TRAIL_VERBS. The family's export still carries it.
+  billing_checkout_expired: { sentence: 'Hale closed an unfinished upgrade', family: 'note' },
   promo_join_family_created: {
     sentence: 'you joined Hale with a text code',
     family: 'note',
@@ -2067,6 +2109,13 @@ const VERBS: Record<AuditVerb, Verb> = {
     family: 'note',
   },
   billing_refunded: { sentence: 'Hale refunded a payment', family: 'done' },
+  // VIL-772. The ops refund script is about to refund a charge. Internal, like its other half.
+  billing_refund_started: { sentence: 'recorded an update', family: 'neutral' },
+  // VIL-772. The ops refund script ended the subscription it refunded, or an erasure ended
+  // the family's, or a duplicate purchase's ended. Internal: the refund, the scheduled
+  // deletion, or the duplicate is the visible row, so no parent-facing copy (hidden via
+  // INTERNAL_TRAIL_VERBS).
+  billing_subscription_ended: { sentence: 'recorded an update', family: 'neutral' },
   // VIL-735. Hidden from History; each adult's own copy carries their notices.
   billing_notice_sent: { sentence: 'Hale texted you about your plan', family: 'done' },
   billing_notice_send_failed: {
@@ -2510,11 +2559,15 @@ export function calendarWithdrawnSentences(): readonly string[] {
 }
 
 /**
- * The registry sentence says a refund could not be matched, and a dispute is not that. It
- * never names the dispute: one adult paid, and every parent seat reads the family export.
+ * The registry sentence says a refund could not be matched, and neither a dispute nor a
+ * refund that failed is that. It names neither: one adult paid, and every parent seat
+ * reads the family export.
  */
 export const DISPUTE_NEEDS_REVIEW_SENTENCE =
   'a payment needs a second look, so the plan was left as it is';
+
+/** Says nothing about the plan: the refund may have moved it before it failed. */
+export const REFUND_FAILED_SENTENCE = 'a payment needs a second look';
 
 /** The registry sentence does not say the plan moved. This row did. */
 export const PLAN_CHANGED_UNSETTLED_SENTENCE =
@@ -2522,9 +2575,9 @@ export const PLAN_CHANGED_UNSETTLED_SENTENCE =
 
 export function billingRevokeUnresolvedSentence(after: unknown): string | null {
   if (typeof after !== 'object' || after === null) return null;
-  return (after as { reason?: unknown }).reason === 'dispute_needs_review'
-    ? DISPUTE_NEEDS_REVIEW_SENTENCE
-    : null;
+  const reason = (after as { reason?: unknown }).reason;
+  if (reason === 'refund_failed') return REFUND_FAILED_SENTENCE;
+  return reason === 'dispute_needs_review' ? DISPUTE_NEEDS_REVIEW_SENTENCE : null;
 }
 
 export function billingPlanUnsettledSentence(after: unknown): string | null {
@@ -2591,6 +2644,9 @@ export const INTERNAL_TRAIL_VERBS = [
   'ack_eta_promised',
   'ack_eta_deadline',
   'ack_eta_late_note_sent',
+  // VIL-792. One parent was asked about a date on a page they sent, or said no to it.
+  'photo_date_offered',
+  'photo_date_declined',
   // VIL-686. One giver's own draw text: about that adult alone.
   'linq_secret_santa_draw_sent',
   // A failed write. The parent's History would otherwise read it as Hale choosing quiet.
@@ -2605,8 +2661,18 @@ export const INTERNAL_TRAIL_VERBS = [
   'billing_notice_dropped',
   // VIL-736. Billing bookkeeping for ops; a person resolves it in Stripe.
   'billing_plan_unsettled',
+  // VIL-772. The first and last steps of a refund History already shows. The second also
+  // records a subscription an erasure ended, and a duplicate purchase's.
+  'billing_refund_started',
+  'billing_subscription_ended',
+  // VIL-729. Checkout bookkeeping: the checkout that replaced it is the visible row.
+  'billing_checkout_expire_started',
+  'billing_checkout_expired',
   // VIL-758. That a sign-in code went to one adult's number.
   'connector_link_code_sent',
+  'google_connect_held',
+  'google_connect_confirmed',
+  'google_connect_declined',
 ] as const satisfies readonly AuditVerb[];
 
 export function isInternalTrailVerb(actionTaken: string): boolean {

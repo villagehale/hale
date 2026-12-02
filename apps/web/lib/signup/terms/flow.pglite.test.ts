@@ -8,19 +8,22 @@ import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { withoutLinks } from '~/lib/format/link-shape';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
+import { runBrowserUsePlanForMode } from '../browser-use/assisted-engine';
+import { browserUseApi } from '../browser-use/client';
 import type {
   BrowserUsePlanCheckpoint,
   BrowserUsePlanInput,
   BrowserUsePlanResult,
 } from '../browser-use/plan-engine';
-import { runBrowserUsePlanForMode } from '../browser-use/assisted-engine';
-import { browserUseApi } from '../browser-use/client';
 import { storeProviderSession } from '../browser-use/vault';
 import type { SignupConsentReader } from '../consent-reader';
 import { AUTHORIZED_SIGNUP_ENABLED_ENV } from '../flag';
 import { activityKeyFor, offerSignupFromFacts } from '../offer-from-facts';
 import { offerSignupTool } from '../offer-tool';
-import { REGISTRATION_PLAN_RUN_ENABLED_ENV } from '../plan/flag';
+import {
+  REGISTRATION_PLAN_RUN_ENABLED_ENV,
+  REGISTRATION_TAKE_BACK_UNVERIFIED_ENABLED_ENV,
+} from '../plan/flag';
 import { type MismatchReader, createMismatchReader } from '../plan/mismatch-reader';
 import { createPlanNotifier } from '../plan/notice';
 import { createProviderNoticeWriter, providerNoticeUserMessage } from '../plan/notice-writer';
@@ -418,6 +421,8 @@ describe('the ask', () => {
     await yes(f, YES);
     const row = await termsRow(offerId);
     const send = vi.fn();
+    // Hardened, the run pages this and the notifier does not.
+    vi.stubEnv(HARDENING, '');
     const notify = createPlanNotifier(db.database, {
       writer: { write: async () => null },
       transport: { send },
@@ -1310,6 +1315,85 @@ describe('the yes, against what happened since the ask', () => {
   });
 });
 
+// VIL-825. Hardened, a first run whose sweep died after handing the plan back, before its last
+// row, is a possible charge wherever one is read. Off, it is main: only a payment or a review
+// counts.
+const HARDENING = 'BROWSER_USE_SIGNUP_HARDENING_ENABLED';
+const diedAfterHandBack = (offerId: string) =>
+  db.database
+    .update(schema.authorizedSignupOffers)
+    .set({
+      status: 'handed_back',
+      planResume: {
+        phase: 'signup',
+        runId: 'run-1',
+        sessionId: 'bu-session-1',
+        browserId: 'browser-1',
+      },
+    })
+    .where(eq(schema.authorizedSignupOffers.id, offerId));
+
+describe('a first run nobody finished, at the ask and the yes (BROWSER_USE_SIGNUP_HARDENING_ENABLED)', () => {
+  it.each([
+    ['', false, null],
+    ['true', true, 'prior_charge_unknown'],
+  ] as const)(
+    'flag "%s": the next ask counts it (%s) and its yes is held (%s)',
+    async (flag, counted, hold) => {
+      vi.stubEnv(HARDENING, flag);
+      const f = await household();
+      const first = await askedAndSent(f);
+      await yes(f, YES);
+      await diedAfterHandBack(first);
+      const second = await askedAndSent(f);
+      expect((await termsRow(second))?.shown.priorChargeUnknown).toBe(counted);
+      const turn = await yes(f, YES);
+      expect(turn.result.outcome).toBe('plan_approved');
+      expect((await termsRow(second))?.approved?.hold).toBe(hold);
+    },
+  );
+
+  it.each([
+    ['', null],
+    ['true', 'prior_charge_unknown'],
+  ] as const)(
+    'flag "%s": one whose sweep died after this ask was made holds the yes (%s)',
+    async (flag, hold) => {
+      vi.stubEnv(HARDENING, flag);
+      const f = await household();
+      const earlier = await askedAndSent(f);
+      await db.database
+        .update(schema.authorizedSignupOffers)
+        .set({ status: 'planned', planMaxPriceCents: 8488 })
+        .where(eq(schema.authorizedSignupOffers.id, earlier));
+      const second = await askedAndSent(f);
+      expect((await termsRow(second))?.shown.priorChargeUnknown).toBe(false);
+      await diedAfterHandBack(earlier);
+      const turn = await yes(f, YES);
+      expect(turn.result.outcome).toBe('plan_approved');
+      expect((await termsRow(second))?.approved?.hold).toBe(hold);
+    },
+  );
+
+  it('a first run that ended with its last row and charged nothing is not counted (control)', async () => {
+    vi.stubEnv(HARDENING, 'true');
+    const f = await household();
+    const first = await askedAndSent(f);
+    await yes(f, YES);
+    await db.database.insert(schema.auditLog).values({
+      familyId: f.familyId,
+      actor: f.parentUserId,
+      actionTaken: 'authorized_signup_step',
+      targetTable: 'authorized_signup_offers',
+      targetId: first,
+      after: { step: 'plan_finished', charged: 'nothing' },
+    });
+    await diedAfterHandBack(first);
+    const second = await askedAndSent(f);
+    expect((await termsRow(second))?.shown.priorChargeUnknown).toBe(false);
+  });
+});
+
 describe('an ask with terms, after the flag goes off', () => {
   beforeEach(async () => {
     await db.database
@@ -1544,6 +1628,7 @@ describe('the run', () => {
   });
 
   it('a running plan the parent took back hears nothing, even with no terms row', async () => {
+    vi.stubEnv(REGISTRATION_TAKE_BACK_UNVERIFIED_ENABLED_ENV, '');
     const posted = stubOps();
     const f = await household();
     const offerId = await approveAndClaimable(f);
@@ -1731,6 +1816,38 @@ describe('a pick after the options did not match', () => {
     expect((await termsRow(next.id))?.approved?.hold).toBe('site_option');
     expect((await offerRow(next.id)).status).toBe('planned');
   });
+
+  it.each([
+    ['', false],
+    ['true', true],
+  ] as const)(
+    'flag "%s": a pick after a first run nobody finished counts it (%s)',
+    async (flag, counted) => {
+      vi.stubEnv(HARDENING, flag);
+      const f = await household();
+      const first = await askedAndSent(f);
+      await yes(f, YES);
+      await diedAfterHandBack(first);
+      await parked(f);
+      const mismatchReader: MismatchReader = {
+        read: vi.fn(async () => ({ verdict: 'option' as const, choiceId: 'opt-1' })),
+      };
+      await yes(f, YES, { body: 'Sunday works', mismatchReader });
+      const [next] = await db.database
+        .select({ id: schema.authorizedSignupOffers.id })
+        .from(schema.authorizedSignupOffers)
+        .where(
+          and(
+            eq(schema.authorizedSignupOffers.familyId, f.familyId),
+            eq(schema.authorizedSignupOffers.status, 'pending'),
+          ),
+        );
+      if (!next) throw new Error('no new offer');
+      const terms = await termsRow(next.id);
+      expect(terms?.shown.sessions[0]?.source).toBe('site_option');
+      expect(terms?.shown.priorChargeUnknown).toBe(counted);
+    },
+  );
 
   describe('the words of an option the site listed', () => {
     type ReadInput = Parameters<PlanReader['read']>[0];
@@ -2052,6 +2169,9 @@ function realEngine(plan: Record<string, unknown>) {
         totalCostUsd: '0.0100',
       });
     }
+    if (method === 'GET' && path.startsWith('/browsers/')) {
+      return Response.json({ solveCaptchas: false });
+    }
     if (method === 'PATCH' && path.startsWith('/browsers/')) {
       stopped.push(path);
       return Response.json({});
@@ -2160,6 +2280,8 @@ describe('a class whose page states no price', () => {
     });
 
     const written: PlanReplyFacts[] = [];
+    // Hardened, the run pages this and the notifier does not.
+    vi.stubEnv(HARDENING, '');
     const notify = createPlanNotifier(db.database, {
       writer: {
         write: async (facts) => {
@@ -2389,6 +2511,8 @@ describe('a class that needs something first', () => {
     });
 
     const written: PlanReplyFacts[] = [];
+    // Hardened, the run pages this and the notifier does not.
+    vi.stubEnv(HARDENING, '');
     const notify = createPlanNotifier(db.database, {
       writer: {
         write: async (facts) => {

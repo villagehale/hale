@@ -2,7 +2,7 @@
   "name": "hale",
   "version": "0.0.1",
   "private": true,
-  "description": "Passive multi-agent household AI assistant for families, across every stage of childhood (0\u201318)",
+  "description": "Passive multi-agent household AI assistant for families, across every stage of childhood (0–18)",
   "packageManager": "pnpm@9.15.0",
   "engines": {
     "node": ">=22.0.0",
@@ -30,6 +30,7 @@
     "stripe:create-founding-prices": "pnpm --filter @hale/web exec tsx scripts/stripe-create-founding-prices.ts",
     "stripe:promo-lockdown": "pnpm --filter @hale/web exec tsx scripts/stripe-promo-lockdown.ts",
     "stripe:refund-family": "pnpm --filter @hale/web exec tsx scripts/stripe-refund-family.ts",
+    "stripe:first-year-schedules": "pnpm --filter @hale/web exec tsx scripts/stripe-first-year-schedules.ts",
     "signup:stop-plans": "pnpm --filter @hale/web exec tsx scripts/stop-signup-plans.ts",
     "meta:test-purchase": "pnpm --filter @hale/web exec tsx scripts/meta-test-purchase.ts"
   },
@@ -46,7 +47,9 @@
       "tldts-core": "7.4.19"
     },
     "patchedDependencies": {
-      "vitest@3.2.6": "patches/vitest@3.2.6.patch"
+      "vitest@3.2.6": "patches/vitest@3.2.6.patch",
+      "postgres@3.4.9": "patches/postgres@3.4.9.patch",
+      "node-fetch@2.7.0": "patches/node-fetch@2.7.0.patch"
     }
   }
 }

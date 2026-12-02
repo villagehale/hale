@@ -408,6 +408,8 @@ beforeEach(() => {
   vi.stubEnv('LINQ_FROM_E164', FROM);
   // Today's walk. The thread-v2 walk is golden-conversation-v2.test.ts.
   vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'false');
+  // The co-parent step before it offers only the join link (coparent-step-no-cold-text.pglite.test.ts).
+  vi.stubEnv('ADD_COMMAND_NO_COLD_TEXT_ENABLED', '');
 });
 
 afterEach(() => {

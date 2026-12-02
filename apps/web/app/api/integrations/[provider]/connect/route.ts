@@ -1,11 +1,12 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { auth } from '~/auth';
 import { authConfigured } from '~/lib/auth-config';
+import { connectLinkFamilyEnabled } from '~/lib/auth/connect-link-family';
 import { asTextConnectProvider } from '~/lib/channel/connect/text-connect';
 import { appBaseUrl } from '~/lib/cron/email-compliance';
 import { db } from '~/lib/db';
 import { resolveFamilyForUser, resolveUserIdForUser } from '~/lib/family';
-import { adoptSigninToken } from '~/lib/integrations/adopt-signin-token';
+import { adoptSigninToken, confirmedConnectLink } from '~/lib/integrations/adopt-signin-token';
 import { signConnectState } from '~/lib/integrations/connect-state';
 import {
   buildGoogleAuthUrl,
@@ -58,11 +59,11 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ provider: s
     return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
   }
   const database = db();
-  const [familyId, userId] = await Promise.all([
+  const [sessionFamilyId, userId] = await Promise.all([
     resolveFamilyForUser(externalAuthId, database),
     resolveUserIdForUser(externalAuthId, database),
   ]);
-  if (!familyId || !userId) {
+  if (!sessionFamilyId || !userId) {
     return NextResponse.json({ error: 'no_family' }, { status: 403 });
   }
   // `from=text` is the redeem page saying the parent is standing in a thread. It only
@@ -70,14 +71,19 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ provider: s
   // promise a receipt (connect/text-connect.ts) that never arrives.
   const fromText =
     url.searchParams.get('from') === 'text' && asTextConnectProvider(provider) !== null;
-  const channelSigninTokenId = fromText
-    ? await adoptSigninToken(database, {
-        familyId,
-        userId,
-        provider,
-        link: url.searchParams.get('link'),
-      })
-    : undefined;
+  const link = url.searchParams.get('link');
+  let familyId = sessionFamilyId;
+  let channelSigninTokenId: string | undefined;
+  if (fromText && connectLinkFamilyEnabled()) {
+    const confirmed = await confirmedConnectLink(database, { userId, provider, link });
+    if (!confirmed) {
+      return NextResponse.redirect(`${appBaseUrl()}/connected?provider=${provider}&status=invalid`);
+    }
+    familyId = confirmed.familyId;
+    channelSigninTokenId = confirmed.tokenId;
+  } else if (fromText) {
+    channelSigninTokenId = await adoptSigninToken(database, { familyId, userId, provider, link });
+  }
   const state = signConnectState({
     familyId,
     userId,

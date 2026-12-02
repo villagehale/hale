@@ -1,4 +1,4 @@
-import { type BillingCurrency, CHECKOUT_REGION_UNSUPPORTED_MESSAGE } from '@hale/types';
+import { type BillingCurrency, CHECKOUT_REGION_UNSUPPORTED_MESSAGE, type PricingHeadline } from '@hale/types';
 import {
   PAID_PLANS_LINE,
   maxAnnualLabel,
@@ -16,6 +16,9 @@ import { FaqItem } from './faq-item';
 import { tx } from './tx';
 import { SiteFooter } from '~/components/site-footer';
 import { SiteHeader } from '~/components/site-header';
+import { PricingHeadlineTest } from '~/components/pricing-headline-test';
+import { PricingTapAnalytics } from '~/components/pricing-tap-analytics';
+import { LandingScrollAnalytics } from '~/components/landing-scroll-analytics';
 import type { SitePriceSurface } from '~/lib/billing/site-price-surface';
 import { logoSrc, shoreSrc } from './assets';
 import { ShoreArt } from './shore-hero';
@@ -23,6 +26,7 @@ import { TextDoor } from './text-door';
 import { BlackFridayBanner } from '~/components/promo/black-friday-banner';
 import { PromoBanner, PromoFaqItems, PromoSection, TierSalePrice } from '~/components/promo/holiday-promo';
 import { FoundingCheckoutLink } from '~/components/promo/founding-checkout-link';
+import { PricingBuyBar } from '~/components/promo/pricing-buy-bar';
 import {
   type BlackFridayOffer,
   blackFridayCloseHeadline,
@@ -32,8 +36,25 @@ import {
   blackFridayRenewalCopy,
   blackFridayYearlyNote,
 } from '~/lib/promo/black-friday';
-import { type HolidayPromo, FOUNDING_REFUND_LINE } from '~/lib/promo/holiday';
-import { holidayCloseSub, holidayMaxFor, holidayMaxHeadline, holidayPricingLede, holidayTierTag, holidayYearlyNote } from '~/lib/promo/promo-copy';
+import type { HolidayPromo } from '~/lib/promo/holiday';
+import { firstYearTierLine, holidayCloseSub, holidayMaxFor, holidayPricingLede, holidayTierTag, holidayYearlyNote, pricingHeadlines, splitZhPricingLedeJoin } from '~/lib/promo/promo-copy';
+
+function PricingLede({ locale, lede }: { locale: Locale; lede: string }) {
+  const parts = locale === 'zh' ? splitZhPricingLedeJoin(lede) : null;
+  return (
+    <p className="sp-lede">
+      {parts ? (
+        <>
+          {parts.before}
+          <span className="sp-lede-keep">{parts.phrase}</span>
+          {parts.after}
+        </>
+      ) : (
+        lede
+      )}
+    </p>
+  );
+}
 
 /** The pricing hero type block. The success page reuses it, hidden, so the shore crop matches. */
 export function PricingHeroCopy({
@@ -44,6 +65,7 @@ export function PricingHeroCopy({
   currency,
   regionBlocked = false,
   noChargeLine = null,
+  headlineTest = null,
   decorative = false,
 }: {
   locale: Locale;
@@ -53,6 +75,8 @@ export function PricingHeroCopy({
   currency: BillingCurrency;
   regionBlocked?: boolean;
   noChargeLine?: string | null;
+  /** The headline this drawing picked, or null when the page is not part of the test. */
+  headlineTest?: PricingHeadline | null;
   /** A sizing copy, not a second page heading. */
   decorative?: boolean;
 }) {
@@ -61,10 +85,11 @@ export function PricingHeroCopy({
   const yearlyOnly = locale === 'fr' || locale === 'zh';
   const maxShown = blackFriday?.max?.saleLabel ?? promo?.max.saleLabel;
   const plusShown = blackFriday?.plus?.saleLabel ?? promo?.plus.saleLabel;
+  const saleHeadlines = promo && maxShown && !blackFriday?.max ? pricingHeadlines(locale, maxShown) : null;
   const headline = blackFriday?.max
     ? blackFridayMaxHeadline(locale, blackFriday.max.saleLabel)
-    : promo && maxShown
-      ? holidayMaxHeadline(locale, maxShown)
+    : saleHeadlines
+      ? saleHeadlines.control
       : list || yearlyOnly
         ? t('Plus, by the year.')
         : t('What you pay.');
@@ -73,7 +98,7 @@ export function PricingHeroCopy({
     : null;
   const lede = renewal
     ?? (promo && plusShown && maxShown
-      ? holidayPricingLede(locale, plusShown, maxShown)
+      ? holidayPricingLede(locale, plusShown, maxShown, promo.plus.regularLabel, promo.max.regularLabel)
       : yearlyOnly
         ? t(paidPlansYearlyAnswer(currency))
         : list
@@ -84,10 +109,10 @@ export function PricingHeroCopy({
     <div className="sp-grid">
       <div className="sp-copy">
         <p className="hs-eyebrow">{t('Pricing')}</p>
-        <Heading className="sp-h1">{headline}</Heading>
-        <p className="sp-lede">{lede}</p>
+        {saleHeadlines && headlineTest ? <PricingHeadlineTest drew={headlineTest} lines={saleHeadlines} /> : <Heading className="sp-h1">{headline}</Heading>}
+        <PricingLede locale={locale} lede={lede} />
         {regionBlocked ? <p className="hs-meta">{CHECKOUT_REGION_UNSUPPORTED_MESSAGE}</p> : null}
-        {noChargeLine ? <p className="hs-meta">{noChargeLine}</p> : null}
+        {noChargeLine ? <p className="hs-meta sp-nocharge" aria-live="polite">{noChargeLine}</p> : null}
       </div>
     </div>
   );
@@ -104,6 +129,7 @@ export function RedesignPricing({
   currency = 'CAD',
   regionBlocked = false,
   noChargeLine = null,
+  headlineTest = null,
 }: {
   locale: Locale;
   smsNumber: string;
@@ -120,6 +146,8 @@ export function RedesignPricing({
   regionBlocked?: boolean;
   /** Set when a cancelled Stripe checkout returned here. */
   noChargeLine?: string | null;
+  /** See PricingHeroCopy. */
+  headlineTest?: PricingHeadline | null;
 }) {
   const t = (s: string) => tx(locale, s);
   const mode = 'sms' as const;
@@ -139,6 +167,8 @@ export function RedesignPricing({
       <SiteHeader locale={locale} source={source} />
       <div className="rd">
         <FaqDeepLink />
+        <PricingTapAnalytics />
+        <LandingScrollAnalytics event="pricing_scroll" />
 <div className={promo ? 'stage sp-stage sp-sale' : 'stage sp-stage'}>
 <ShoreArt />
 <main id="main" className="sp-hero">
@@ -150,6 +180,7 @@ export function RedesignPricing({
     currency={currency}
     regionBlocked={regionBlocked}
     noChargeLine={noChargeLine}
+    headlineTest={headlineTest}
   />
  </main>
 </div>
@@ -161,16 +192,16 @@ export function RedesignPricing({
    <li className="hs-tier t-free">
     <div className="hs-tier-head"><span className="hs-tier-name">{t("Text")}</span><span className="hs-tier-num">01</span></div>
     <h3>{promo || yearlyOnly ? "$0" : t("$0/mo")}</h3>
-    <p className="hs-tier-meta">{t("No card needed at all")}</p>
-    <p className="hs-tier-body">{t("Unlimited chat, on your own or in your group chats. Hale finds what's on near you, and signs them up with your ok.")}</p>
-    <ul className="hs-checks"><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Unlimited chat")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Live find")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Finds what fits")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Group chats and your co-parent")}</span></li></ul>
+    <p className="hs-tier-meta">{t("In the thread you already have")}</p>
+    <p className="hs-tier-body">{t("Chat on your own or in a group, with a fair-use hourly limit. Hale finds what's on near you.")}</p>
+    <ul className="hs-checks"><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Chat anytime")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Live find")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Finds what fits")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Group chats and your co-parent")}</span></li></ul>
     <div className="hs-tier-cta"><TextDoor className="hs-btn-primary" placement="pricing_tier" locale={locale} smsNumber={smsNumber} prefill={prefill} mode={mode} source={source}>{t("Text Hale")}</TextDoor></div>
    </li>
    <li className="hs-tier t-plus">
     <div className="hs-tier-head"><span className="hs-tier-name">Plus</span><span className="hs-tier-num">02</span></div>
     {plusCard ? (<>
     <TierSalePrice price={plusCard} locale={locale} />
-    {promo ? <p className="hs-tier-meta promo-tier-refund">{t(`Billed yearly. ${FOUNDING_REFUND_LINE}`)}</p> : null}
+    {promo ? <p className="hs-tier-meta promo-tier-refund">{firstYearTierLine(locale, plusCard.regularLabel)}</p> : null}
     </>) : yearlyOnly ? (
     <h3>{t(plusAnnualLabel(currency))}</h3>
     ) : (<>
@@ -178,7 +209,7 @@ export function RedesignPricing({
     <p className="hs-tier-meta">{t(orAnnualLabel(currency))}</p>
     </>)}
     {blackFriday?.plus ? null : promo ? <p className="promo-tier-tag" data-promo-phase={blackFriday != null ? 'black_friday' : promo.phase}>{holidayTierTag(locale, blackFriday != null)}</p> : null}
-    <p className="hs-tier-body">{t("More done for you, all year.")}</p>
+    <p className="hs-tier-body">{t("Hale gets to know your family and keeps track, season to season.")}</p>
     <ul className="hs-checks"><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Knows your family")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Keeps them, season to season")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Signs them up with your ok.")}</span></li></ul>
     <div className="hs-tier-cta">{plusCard ? <FoundingCheckoutLink className="hs-btn-primary" placement="pricing_plus" phase={checkoutPhase} currency={checkoutCurrency} plan="plus" query={blackFriday?.checkoutQuery ?? ''}>{blackFridayPlanButton(locale, 'plus', plusCard.saleLabel)}</FoundingCheckoutLink> : list || yearlyOnly ? <TextDoor className="hs-btn-primary" placement="pricing_tier" locale={locale} smsNumber={smsNumber} prefill={prefill} mode={mode} source={source}>{t("Text Hale")}</TextDoor> : <button type="button" className="hs-btn-soon" disabled>{t("Coming soon")}</button>}</div>
    </li>
@@ -186,7 +217,7 @@ export function RedesignPricing({
     <div className="hs-tier-head"><span className="hs-tier-name">Max</span><span className="hs-tier-num">03</span></div>
     {maxCard ? (<>
     <TierSalePrice price={maxCard} locale={locale} />
-    {promo ? <p className="hs-tier-meta promo-tier-refund">{t(`Billed yearly. ${FOUNDING_REFUND_LINE}`)}</p> : null}
+    {promo ? <p className="hs-tier-meta promo-tier-refund">{firstYearTierLine(locale, maxCard.regularLabel)}</p> : null}
     {blackFriday?.max ? null : promo ? <p className="promo-tier-tag" data-promo-phase={blackFriday != null ? 'black_friday' : promo.phase}>{holidayTierTag(locale, blackFriday != null)}</p> : null}
     </>) : (<>
     <h3>{t(maxAnnualLabel(currency))}</h3>
@@ -201,7 +232,7 @@ export function RedesignPricing({
 </section><section className="hs hs-wash-d">
  <div className="hs-wrap hs-grid">
   <div className="hs-faq-l"><p className="hs-eyebrow">{t("About pricing")}</p><h2 className="hs-h2">{t("Fair questions.")}</h2></div>
-  <div className="hs-faq-r">{promo ? <PromoFaqItems promo={promo} oneDay={blackFriday != null} locale={locale} /> : blackFriday ? <FaqItem id="when-do-plus-and-max-open" question={t("What do Plus and Max cost?")}>{renewal}</FaqItem> : <FaqItem id="when-do-plus-and-max-open" question={t("What do Plus and Max cost?")}>{t(yearlyOnly ? paidPlansYearlyAnswer(currency) : paidPlansCostAnswer(currency))}</FaqItem>}<FaqItem id="whats-the-difference-between-plus-and-max" question={t("What’s the difference between Plus and Max?")}>{t("Plus is more done for you, all year: remembers your family, season to season, and signs them up with your ok. Max searches deeper and watches more spots and signups at once.")}</FaqItem></div>
+  <div className="hs-faq-r">{promo ? <PromoFaqItems promo={promo} oneDay={blackFriday != null} locale={locale} /> : blackFriday ? <FaqItem id="when-do-plus-and-max-open" question={t("What do Plus and Max cost?")}>{renewal}</FaqItem> : <FaqItem id="when-do-plus-and-max-open" question={t("What do Plus and Max cost?")}>{t(yearlyOnly ? paidPlansYearlyAnswer(currency) : paidPlansCostAnswer(currency))}</FaqItem>}<FaqItem id="whats-the-difference-between-plus-and-max" question={t("What’s the difference between Plus and Max?")}>{t("Max searches deeper and watches more spots and signups at once. Unlimited chat, on your own or in a group, up to 30 texts an hour on one number, 30 answers an hour in a group, and 20 full replies an hour per parent.")}</FaqItem></div>
  </div>
 </section><section className="hs hs-close-sec" id="start">
  <div className="hs-wrap">
@@ -218,7 +249,7 @@ export function RedesignPricing({
     <p className="hs-close-sub">{blackFriday ? renewal : yearlyOnly ? t(paidPlansYearlyAnswer(currency)) : list ? t(plusCloseSentence(currency)) : t(PAID_PLANS_LINE)}</p>
     </>)}
     <div className="hs-close-cta"><TextDoor className="btn btn-hero" placement="pricing" locale={locale} smsNumber={smsNumber} prefill={prefill} mode={mode} source={source}><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true"><path d="M8 2.5c3.3 0 6 2.2 6 4.9s-2.7 4.9-6 4.9c-.7 0-1.3-.1-1.9-.2L3 13.5l.9-2.5C2.7 10.1 2 8.8 2 7.4 2 4.7 4.7 2.5 8 2.5z" /></svg>{t("Text Hale")}</TextDoor></div>
-    <p className="hs-close-terms">{t("You text first.")}</p>
+    <p className="hs-close-terms">{t("Text Hale to start.")}</p>
    </div>
   </div>
  </div>
@@ -228,6 +259,15 @@ export function RedesignPricing({
 
 
       </div>
+      {promo && !regionBlocked ? (
+        <PricingBuyBar
+          locale={locale}
+          phase={checkoutPhase}
+          currency={checkoutCurrency}
+          query={blackFriday?.checkoutQuery ?? ''}
+          maxSaleLabel={(maxCard ?? promo.max).saleLabel}
+        />
+      ) : null}
       <SiteFooter locale={locale} />
     </>
   );

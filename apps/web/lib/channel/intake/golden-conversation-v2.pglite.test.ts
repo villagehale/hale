@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routeInboundText } from '~/lib/channel/inbound-route';
 import { HALE_CONTACT_FIRST_NAME } from '~/lib/channel/linq/contact-card';
 import { LinqSendError } from '~/lib/channel/linq/transport';
+import { StructuredOutputError } from '~/lib/pipeline/structured';
 import { FakeRateLimiter } from '~/lib/rate-limit/fake';
 import { type TestDb, createTestDb } from '~/lib/testing/pglite';
 import {
@@ -13,7 +14,7 @@ import {
   fakeNoOpenQuestions,
   fakeSilentAnswerComposer,
 } from './fakes';
-import type { FriendVoiceInput } from './friend-voice';
+import type { FriendComposeOptions, FriendVoiceInput } from './friend-voice';
 import { type ScriptedTurn, findResult, v2Turn } from './golden-conversation-v2.fixture';
 import { KID_PROFILE_FACT_KEY } from './kid-profile-facts';
 import type { IntakeDeps } from './machine';
@@ -36,7 +37,7 @@ const LINK = /https:\/\/\S+/g;
 
 function conversation(
   database: TestDb['database'],
-  compose: (input: FriendVoiceInput) => ScriptedTurn = v2Turn,
+  compose: (input: FriendVoiceInput, options?: FriendComposeOptions) => ScriptedTurn = v2Turn,
 ) {
   const transport = new FakeTransport();
   const events: { event: string; properties: Record<string, unknown> }[] = [];
@@ -76,9 +77,9 @@ function conversation(
     identityAsk: new FakeIdentityAsk(),
     limiter: new FakeRateLimiter(() => clock.getTime()),
     friendVoice: {
-      async compose(input: FriendVoiceInput) {
+      async compose(input: FriendVoiceInput, options?: FriendComposeOptions) {
         seen.push(input);
-        return compose(input);
+        return compose(input, options);
       },
     },
     capture: async (event, _distinctId, properties) => {
@@ -140,6 +141,8 @@ describe('VIL-721 what the walk keeps, on Postgres', () => {
     // stand-in does not fill the marks the model-fields flag would require.
     vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'false');
     vi.stubEnv('FRIEND_VOICE_MODEL_FIELDS_ENABLED', 'false');
+    // It replaces the Family page the join link is made on, and the co-parent step then waits.
+    vi.stubEnv('INTEREST_PASSPORT_ENABLED', 'false');
     vi.stubEnv('LINQ_API_KEY', 'linq_test_key_not_a_secret');
     vi.stubEnv('LINQ_FROM_E164', FROM);
     vi.stubEnv('APP_URL', 'https://app.example.com');
@@ -323,6 +326,68 @@ describe('VIL-721 what the walk keeps, on Postgres', () => {
       if (kind === 'unclear') expect(attempts[1]?.key).toBe(attempts[0]?.key);
       else expect(attempts[1]?.key).not.toBe(attempts[0]?.key);
       expect(linksIn(talk.transport.bodies())).toHaveLength(1);
+    });
+  });
+
+  describe('lit, "not right now, maybe later" to the Google link (VIL-883)', () => {
+    const WEBHOOK = 'https://hooks.example.com/ops';
+    const LATER = 'not right now, maybe later';
+    const UP_TO_GOOGLE = ['hi', 'M5V 2T6', 'Maya', "she's 4", 'she swims on Saturdays', 'Dana'];
+
+    /** The reported turn: call markup in the full draft, then a retry that reads the later and asks nothing. */
+    const markupThenNoAsk = (input: FriendVoiceInput, options?: FriendComposeOptions) => {
+      const turn = v2Turn(input);
+      if (input.parentWords !== LATER) return turn;
+      if (options?.prompt !== 'short') {
+        throw new StructuredOutputError('reply', 'tool_markup', 'tool_use', null, 'markup');
+      }
+      return {
+        reply: 'No problem, maybe later.',
+        capture: { ...turn.capture, googleLater: true },
+        asks: false,
+      };
+    };
+
+    const pagesPosted = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(([url]) => String(url) === WEBHOOK)
+        .map(([, init]) => (JSON.parse(String(init?.body)) as { text: string }).text);
+
+    beforeEach(() => {
+      vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+      vi.stubEnv('OPS_SLACK_WEBHOOK_URL', WEBHOOK);
+    });
+
+    it('dark, as on main: nothing goes out, #ops is paged, and the next reply asks Google again', async () => {
+      vi.stubEnv('GOOGLE_DECLINE_KEPT_ENABLED', 'false');
+      const talk = conversation(db.database, markupThenNoAsk);
+      for (const words of UP_TO_GOOGLE) await talk.say(words);
+
+      expect((await talk.say(LATER)).bodies).toEqual([]);
+      expect(pagesPosted()).toEqual(['onboarding friend voice unsent step=google reason=unusable']);
+
+      const next = await talk.say('nothing on the calendar this week really');
+      expect(talk.seen.at(-1)?.step).toBe('google');
+      expect(next.bodies.join('\n')).toMatch(/connect Gmail and your calendar/);
+      expect(await audited('onboarding_ask_declined')).toEqual([]);
+    });
+
+    it('lit: nothing goes out and #ops is paged, the later is kept, and Google is not asked again', async () => {
+      vi.stubEnv('GOOGLE_DECLINE_KEPT_ENABLED', 'true');
+      const talk = conversation(db.database, markupThenNoAsk);
+      for (const words of UP_TO_GOOGLE) await talk.say(words);
+
+      expect((await talk.say(LATER)).bodies).toEqual([]);
+      expect(pagesPosted()).toEqual(['onboarding friend voice unsent step=google reason=unusable']);
+      expect((await audited('onboarding_ask_declined')).map((row) => row.after)).toEqual([
+        { ask: 'google', choice: 'later' },
+      ]);
+
+      const next = await talk.say('nothing on the calendar this week really');
+      expect(talk.seen.at(-1)?.step).toBe('schedule');
+      expect(next.bodies.join('\n')).toMatch(/weekly reminder\?$/);
+      expect(next.bodies.join('\n')).not.toMatch(/connect Gmail/);
     });
   });
 

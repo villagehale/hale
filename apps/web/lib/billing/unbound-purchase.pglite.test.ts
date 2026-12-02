@@ -1,5 +1,5 @@
 import { schema } from '@hale/db';
-import { checkoutPersonId } from '@hale/types';
+import { checkoutEventId, checkoutPersonId } from '@hale/types';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createFakeFunnelSender } from '~/lib/analytics/funnel.testkit';
@@ -158,7 +158,8 @@ describe('deliverUnboundCheckoutPurchase', () => {
     const body = JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body)) as {
       data: Array<{ event_id?: string; user_data?: Record<string, unknown> }>;
     };
-    expect(body.data[0]?.event_id).toBe('cs_test_unbound_1');
+    expect(body.data[0]?.event_id).toBe(checkoutEventId('cs_test_unbound_1'));
+    expect(JSON.stringify(body)).not.toContain('cs_');
     expect(body.data[0]?.user_data).toMatchObject({
       fbp: 'fb.1.1.cookie',
       fbc: 'fb.1.1.click',
@@ -171,6 +172,56 @@ describe('deliverUnboundCheckoutPurchase', () => {
       .from(schema.stripeBillingEvents)
       .where(eq(schema.stripeBillingEvents.eventId, 'purchase:cs_test_unbound_1'));
     expect(claims).toHaveLength(1);
+  });
+
+  it.each([
+    ['a visitor who allows measurement', '0123456789abcdef', true],
+    ['a visitor who does not', undefined, false],
+  ])('joins the paid events to the visit for %s, and tells Meta nothing of it', async (...row) => {
+    const [, distinctId, joined] = row;
+    const id = joined ? 'joined' : 'alone';
+    const ids = {
+      ph_session_id: '019a22b6-0000-7000-8000-0000000000e2',
+      checkout_ref: '0123456789abcdef0123456789abcdef',
+      pricing_headline: 'mental_load',
+    };
+    const payload = unboundEvent(`cs_test_unbound_${id}`, `evt_unbound_${id}`);
+    const { ph_distinct_id, ...metadata } = payload.data.object.metadata;
+    payload.data.object.metadata = {
+      ...metadata,
+      ...ids,
+      ...(distinctId ? { ph_distinct_id: distinctId } : {}),
+    };
+    const purchases: Record<string, unknown>[] = [];
+    const funnel = createFakeFunnelSender();
+    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
+      Response.json({ events_received: 1 }),
+    );
+    await deliverUnboundCheckoutPurchase(
+      db.database,
+      payload,
+      { FUNNEL_ATTRIBUTION_ENABLED: 'true', ...META },
+      fetchImpl,
+      funnel.sender,
+      async (_event, _distinctId, properties) => {
+        purchases.push(properties);
+        return 'sent' as const;
+      },
+      async () => undefined,
+    );
+    const paid = [...purchases, ...funnel.sent.map(({ properties }) => properties)];
+    expect(paid.map(({ sku }) => sku)).toEqual(['promo_plus_annual', 'promo_plus_annual']);
+    for (const properties of paid) {
+      expect(properties.$session_id).toBe(joined ? ids.ph_session_id : undefined);
+      expect(properties.checkout_ref).toBe(joined ? ids.checkout_ref : undefined);
+      expect(properties['$feature/exp-pricing-headline-holiday-2026']).toBe(
+        joined ? 'mental_load' : undefined,
+      );
+    }
+    expect(JSON.stringify(paid)).not.toContain('ph_');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const meta = String(fetchImpl.mock.calls[0]?.[1]?.body);
+    for (const value of Object.values(ids)) expect(meta).not.toContain(value);
   });
 
   it('does not claim or send while the funnel flag is off, even when Meta is on', async () => {

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { checkoutEventId } from '@hale/types';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   eventsReceivedFromMetaJson,
@@ -164,7 +165,7 @@ describe('senders no-op without flags or env', () => {
     expect(url).not.toContain('2222222222222222');
   });
 
-  it('sends Meta CAPI with the Checkout Session event_id, hashed PII, and matching cookies', async () => {
+  it('sends Meta CAPI with the hash of the session id, hashed PII, and matching cookies', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }));
     const result = await sendMetaPurchase(
       purchase,
@@ -194,7 +195,8 @@ describe('senders no-op without flags or env', () => {
       }>;
     };
     expect(body.data[0]?.event_name).toBe('Purchase');
-    expect(body.data[0]?.event_id).toBe('cs_1');
+    expect(body.data[0]?.event_id).toBe(checkoutEventId('cs_1'));
+    expect(JSON.stringify(body)).not.toContain('cs_');
     expect(body.data[0]?.custom_data).toMatchObject({ value: 59, currency: 'CAD' });
     expect(body.data[0]?.user_data.em).toEqual([hashEmailForAds('Sam@Example.com')]);
     expect(body.data[0]?.user_data.ph).toEqual([hashPhoneForAds('+1 (416) 555-0100')]);
@@ -336,7 +338,8 @@ describe('Meta Test Events ops probe', () => {
       }>;
     };
     expect(body.test_event_code).toBe('TEST12345');
-    expect(body.data[0]?.event_id).toBe('cs_test_ops');
+    expect(body.data[0]?.event_id).toBe(checkoutEventId('cs_test_ops'));
+    expect(JSON.stringify(body)).not.toContain('cs_');
     expect(body.data[0]?.custom_data).toMatchObject({ value: 59, currency: 'CAD' });
     expect(body.data[0]?.user_data.em).toEqual([hashEmailForAds('capi.test@example.com')]);
     expect(JSON.stringify(body)).not.toContain('capi.test@example.com');

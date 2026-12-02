@@ -6,13 +6,13 @@ import { schema } from '@hale/db';
 import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { knownTimezone } from '~/lib/channel/household-timezone';
-import { sendLinqEffect } from '~/lib/channel/outbound-transport';
+import { linqRefusedForCertain, sendLinqEffect } from '~/lib/channel/outbound-transport';
 import { assertTurnLive } from '~/lib/channel/router/deadline';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { formatSnapshotLocalNow } from '~/lib/format/datetime';
 import { LINQ_EFFECT_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
 import { forceToolJson } from '~/lib/pipeline/structured';
-import { linqEffectsEnabled } from './config';
+import { linqEffectsEnabled, oneLinqKeyPerMessage } from './config';
 import {
   LINQ_BUBBLE_EFFECTS,
   LINQ_SCREEN_EFFECTS,
@@ -49,11 +49,10 @@ export const LINQ_EFFECT_TEMPLATE_KEY = 'linq:effect';
 export const LINQ_EFFECT_DELIVERY_UNKNOWN = 'delivery_unknown';
 
 /**
- * Why a reply was never offered to the effect read, by the lane's own facts about it:
+ * Why a reply goes as its own words and nothing else, by the lane's own facts about it:
  * a medical answer, or a safety moment (someone hurt, ill, in danger or in crisis).
- * Each is logged by name, apart from a reply nothing wired a read for.
  */
-export type LinqEffectWithheld = 'medical_reply' | 'safety_reply';
+export type LinqMomentWithheld = 'medical_reply' | 'safety_reply';
 
 /** Latest effect reply in this chat, from the outbound ledger. */
 export async function lastLinqEffectAt(database: Database, chatId: string): Promise<Date | null> {
@@ -287,7 +286,27 @@ export type LinqEffectOutcome =
       reason: LinqEffectReadFailure['failed'] | 'refused' | 'unreachable' | 'not_configured';
       code?: string;
       httpStatus?: number;
+      /** Only a keyed effect send, lit for one key per message. */
+      unclear?: LinqUnclearEffect;
     };
+
+/**
+ * VIL-749. An effect form that did not go, and that Linq may have all the same: the words
+ * that follow keep its key, and if they fail too this is the failure the turn reads. After a
+ * certain refusal there is none, and the words are their own send.
+ */
+export interface LinqUnclearEffect {
+  sendKey: string;
+  error: LinqSendError;
+}
+
+function unclearEffect(
+  sendKey: string | undefined,
+  error: LinqSendError,
+): { unclear?: LinqUnclearEffect } {
+  if (!sendKey || !oneLinqKeyPerMessage() || linqRefusedForCertain(error)) return {};
+  return { unclear: { sendKey, error } };
+}
 
 /**
  * Provider outcomes that cannot prove the effect did not go out. A named
@@ -360,7 +379,12 @@ export async function applyLinqEffect(input: {
     // send's own network failure is sent again (send, then claim: turn-ledger.ts).
     if (err.code === 'network') {
       console.warn({ code: err.code }, 'linq effect: unreachable, the reply still goes out');
-      return { status: 'not_sent', reason: 'unreachable', code: err.code };
+      return {
+        status: 'not_sent',
+        reason: 'unreachable',
+        code: err.code,
+        ...unclearEffect(input.sendKey, err),
+      };
     }
     if (AMBIGUOUS_EFFECT_SEND.has(err.code) || ambiguousEffectHttp(err.httpStatus)) {
       console.warn(
@@ -373,6 +397,12 @@ export async function applyLinqEffect(input: {
       { code: err.code, httpStatus: err.httpStatus },
       'linq effect: refused, the reply still goes out',
     );
-    return { status: 'not_sent', reason: 'refused', code: err.code, httpStatus: err.httpStatus };
+    return {
+      status: 'not_sent',
+      reason: 'refused',
+      code: err.code,
+      httpStatus: err.httpStatus,
+      ...unclearEffect(input.sendKey, err),
+    };
   }
 }

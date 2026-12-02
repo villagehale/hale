@@ -38,6 +38,7 @@ import { FakeRateLimiter } from '~/lib/rate-limit/fake';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
 import { defaultPrepareReplyDeps } from '~/lib/registration/sequence/prepare-reply';
 import { defaultSequenceReplyDeps } from '~/lib/registration/sequence/reply';
+import { quietAckEtaPorts } from '~/lib/testing/ack-eta-ports';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
 import { defaultVillageIntroReplyDeps } from '~/lib/village/intros/reply';
 import { BURST_QUIET_MS, type BurstPlan, createInboundBurst } from './burst';
@@ -45,17 +46,17 @@ import type { ChannelTurn } from './coach-runtime';
 import { runTurn, turnDeadlineSignal } from './deadline';
 import { createDisambiguationStore } from './disambiguation';
 import type { FloodLineComposer } from './flood-line';
-import type { OpenQuestion, OpenQuestionKind } from './open-questions';
-import { FakeReplyTransport, type ReplyTransport } from './reply-route';
 import {
+  coParentNumberHandler,
   connectorDisconnectHandler,
   connectorLinkHandler,
-  coParentNumberHandler,
   healthReplyHandler,
   nameCaptureHandler,
   sequenceReplyHandler,
   villageIntroHandler,
 } from './handlers';
+import type { OpenQuestion, OpenQuestionKind } from './open-questions';
+import { FakeReplyTransport, type ReplyTransport } from './reply-route';
 import {
   type ChannelRouterDeps,
   type DeterministicHandler,
@@ -74,8 +75,8 @@ import {
   runSideTurn,
   watchSideTurns,
 } from './side-turn';
-import { darkSideTurn } from './side-turn.fixture';
 import type { SideTurnFamily, SideTurnInput, SideTurnReading } from './side-turn-reader';
+import { darkSideTurn } from './side-turn.fixture';
 import { type InboundTurnLedger, TURN_CLAIMED_AHEAD_ACTION } from './turn-ledger';
 import {
   auditSmokeAlarmClaim,
@@ -83,7 +84,6 @@ import {
   defaultHandlers,
   loadInboundContext,
 } from './wiring';
-import { quietAckEtaPorts } from '~/lib/testing/ack-eta-ports';
 
 /**
  * A text that lands while the parent's turn is still running (VIL-679 phase 2).
@@ -980,6 +980,7 @@ describe('through the production drain', () => {
       handlers: {
         runOrchestrator: inert as unknown as DrainHandlers['runOrchestrator'],
         executeApprovedAction: inert as unknown as DrainHandlers['executeApprovedAction'],
+        approvedActionDead: inert,
         rerank: inert,
         channelSend: inert,
         channelSendDead: inert,
@@ -1827,6 +1828,9 @@ describe('a side answer is an answer', () => {
   });
 });
 
+/** What `@hale/db` rejects with when the client gives up on a statement. */
+const queryTimeout = () => Object.assign(new Error('query_timeout'), { name: 'QueryTimeoutError' });
+
 describe('the watch on a running turn', () => {
   /**
    * One quiet text behind a running turn, watched for `forMs` inside a turn whose deadline
@@ -1841,6 +1845,8 @@ describe('the watch on a running turn', () => {
       sinceText?: number;
       /** Runs inside the watch's first look at the clock. */
       onLook?: (stop: () => void) => void;
+      /** What the database answers the watch's first look with. */
+      firstLook?: Error;
     },
     forMs = 200,
   ): Promise<number> {
@@ -1857,8 +1863,21 @@ describe('the watch on a running turn', () => {
       sideTurn: { reader, ...(setup.budgetMs ? { budgetMs: setup.budgetMs } : {}) },
     });
     let stop = () => {};
+    let failure = setup.firstLook;
+    const database = new Proxy(base.database, {
+      get(target, key) {
+        const value = Reflect.get(target, key);
+        if (key !== 'select' || !failure) return value;
+        const thrown = failure;
+        failure = undefined;
+        return () => {
+          throw thrown;
+        };
+      },
+    });
     const deps: ChannelRouterDeps = {
       ...base,
+      database,
       now: () => {
         setup.onLook?.(stop);
         const arrived = new Date(quick.job.received_at).getTime();
@@ -1909,5 +1928,21 @@ describe('the watch on a running turn', () => {
     ).toBe(0);
     // It did look: the text was there and quiet, and only the stop kept it from a read.
     expect(looks).toBe(1);
+  });
+
+  it('a look the database did not answer in time costs that look, not the watch', async () => {
+    expect(
+      await sideReads('Side Timed Out', {
+        deadlineMs: 120_000,
+        firstLook: queryTimeout(),
+      }),
+    ).toBe(1);
+    // Any other database error ends the watch, as before.
+    expect(
+      await sideReads('Side Broken', {
+        deadlineMs: 120_000,
+        firstLook: new Error('no such table'),
+      }),
+    ).toBe(0);
   });
 });

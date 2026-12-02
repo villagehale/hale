@@ -184,6 +184,15 @@ export interface IntakeAnswerInput {
    * country and province or state, never the code; the answer model is told nothing.
    */
   regionToken?: string | null;
+  /**
+   * The answer is a fact for another writer, to someone Hale cannot place and has no session
+   * with (VIL-777). `body` is the answer alone: the model's return line is dropped unread,
+   * and an answer that asks them something is not one. Nothing that promises or asks for
+   * something is handed over, so the kids-only door is left out. No one has said which words
+   * of theirs are a name, so nothing is searched: a name can only be taken out of a query by
+   * a session that was told it.
+   */
+  answerOnly?: true;
 }
 
 export interface IntakeAnswerComposer {
@@ -278,6 +287,12 @@ export function refusals(
   return found;
 }
 
+/** What a pair must be to end on Hale's question. An answer alone has no question to keep. */
+const ABOUT_THE_RETURN: ReadonlySet<IntakeAnswerRefusal> = new Set([
+  'return_asks_nothing',
+  'return_repeats_the_ask',
+]);
+
 /** The only thing any catch here may log: a provider error can carry the request back,
  * and the request is a parent's own words (rule #1). */
 function message(err: unknown): string {
@@ -288,6 +303,9 @@ function unavailable(reason: IntakeAnswerFallback, detail?: string): IntakeAnswe
   console.error({ reason, detail }, 'intake answer: no answer composed, the script reply stands');
   return { status: 'unavailable', reason };
 }
+
+/** Full-width, Arabic, Armenian and Greek. */
+const OTHER_QUESTION_MARKS = /[\uFF1F\u061F\u055E\u037E]/g;
 
 /**
  * Read the model's pair. The health-line tripwire is not here: it runs over every
@@ -304,6 +322,13 @@ export function readPair(
   // refusal for a stage that did its job.
   if (answer === '') return { status: 'nothing_to_answer' };
 
+  if (input.answerOnly) {
+    const problems = refusals(answer.replace(OTHER_QUESTION_MARKS, '?'), '', input).filter(
+      (why) => !ABOUT_THE_RETURN.has(why),
+    );
+    if (problems.length > 0) return unavailable('unusable', problems.join('+'));
+    return { status: 'answered', body: answer };
+  }
   const problems = refusals(answer, returnLine, input);
   if (problems.length > 0) return unavailable('unusable', problems.join('+'));
   return { status: 'answered', body: `${answer} ${returnLine}` };
@@ -471,11 +496,13 @@ export function createIntakeAnswerComposer(
       // VIL-323: adult-learn is a Designer-locked kids-only door, not a model "I
       // don't do that" and not a city clock. Checked before rec-morning so
       // "I wanna learn swimming in Brampton" never invents a date.
-      const adultLearn = adultLearnIntakeReply({
-        parentWords: input.parentWords,
-        pendingAsk: input.pendingAsk,
-        postal: input.postalCode ?? null,
-      });
+      const adultLearn = input.answerOnly
+        ? null
+        : adultLearnIntakeReply({
+            parentWords: input.parentWords,
+            pendingAsk: input.pendingAsk,
+            postal: input.postalCode ?? null,
+          });
       if (adultLearn !== null) return { status: 'answered', body: adultLearn };
 
       // Rec-morning clock and portal are reviewed copy, not a composition. A first-time
@@ -542,6 +569,8 @@ async function answerTheRead(
   input: IntakeAnswerInput,
   ownTown: OwnTownRead,
 ): Promise<IntakeAnswerOutcome> {
+  if (input.answerOnly && (value.askKind === 'program_dates' || value.askKind === 'current_source'))
+    return unavailable('unusable', 'answer_alone_not_searched');
   switch (value.askKind) {
     // A program-dates question the own town's opening answers (the reader's call, in any
     // wording) is answered from it, so the answer mid-signup is the date the family is

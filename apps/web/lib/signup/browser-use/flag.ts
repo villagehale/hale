@@ -10,7 +10,7 @@
  * stays a separate exact-`on` gate, and the engine runs only inside
  * `runAuthorizedSignup`, after the parent's explicit yes.
  */
-import { isEnabled } from '@hale/flags';
+import { isEnabled, paymentEnvEnabled } from '@hale/flags';
 
 export const BROWSER_USE_SIGNUP_ENABLED_ENV = 'BROWSER_USE_SIGNUP_ENABLED';
 
@@ -20,19 +20,50 @@ export function browserUseSignupEnabled(
   return isEnabled('browser-use-signup', undefined, env);
 }
 
+/**
+ * VIL-825 · the signup engines' own refusals. Off unless exactly `true`, env-only in the
+ * `@hale/flags` catalog. It starts no run and arms no payment: lit, an engine refuses more.
+ * Not read together with {@link browserUseSignupEnabled}, because the plan lane, the only one
+ * that can pay, runs without that flag.
+ */
+export function browserUseSignupHardeningEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return isEnabled('browser-use-signup-hardening', undefined, env);
+}
+
+export const REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV = 'REGISTRATION_MONTHLY_SPEND_CAP_ENABLED';
+
+/**
+ * VIL-870 · registrations spend against a cap for the Toronto month instead of the all-time
+ * reserve. Off unless exactly `true`, env-only in the `@hale/flags` catalog. It starts no run:
+ * the run's own caps and the family's season allowance apply either way.
+ */
+export function registrationMonthlySpendCapEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return isEnabled('registration-monthly-spend-cap', undefined, env);
+}
+
 export const BROWSER_USE_SIGNUP_PAYMENT_ENABLED_ENV = 'BROWSER_USE_SIGNUP_PAYMENT_ENABLED';
 
 /**
  * Agent payment through the Stripe Link wallet, and the day-before plan's payment with the
  * card saved on the parent's city account. Off unless exactly `true`; off, a plan stops at
- * checkout and the parent pays on the live browser.
+ * checkout and the parent pays on the live browser. VIL-871: also off unless
+ * BROWSER_USE_SIGNUP_HARDENING_ENABLED is on, and for a family that
+ * BROWSER_USE_SIGNUP_PAYMENT_FAMILIES leaves out when that list is set.
  *
  * ENV-ONLY. Not a PostHog flag. Nothing in PostHog can turn a payment on.
  * Runtime still stops before any payment > $0 (`payment_boundary`) and still
  * caps a signup run at $3 (`SIGNUP_RUN_MAX_COST_USD`).
  */
 export function browserUseSignupPaymentEnabled(
+  familyId: string,
   env: Record<string, string | undefined> = process.env,
 ): boolean {
-  return env[BROWSER_USE_SIGNUP_PAYMENT_ENABLED_ENV] === 'true';
+  return (
+    paymentEnvEnabled(BROWSER_USE_SIGNUP_PAYMENT_ENABLED_ENV, familyId, env) &&
+    browserUseSignupHardeningEnabled(env)
+  );
 }

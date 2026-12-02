@@ -1,12 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import type { AgentClient } from '@hale/agent';
+import { describe, expect, it, vi } from 'vitest';
+import { loadCronSkill } from '~/lib/cron/skill';
 import {
   type PlanReplyFacts,
   type PlanRunFacts,
+  SIGNUP_PLAN_HARDENING_SKILL,
+  SIGNUP_PLAN_REPLY_SKILL,
+  createPlanReplyWriter,
   planOpensAtLocal,
   planReplyBody,
   planReplyText,
-  planReplyUsesTermsSkill,
   planReplyUserMessage,
+  planReplyUsesHardeningSkill,
+  planReplyUsesTermsSkill,
   planReplyViolations,
 } from './writer';
 
@@ -402,5 +408,68 @@ describe('page words on their way to the writer', () => {
     const facts: PlanReplyFacts = { ...FACTS, moment: 'clarify', question: 'Which one?' };
     expect(planReplyUserMessage(facts, null)).toBe(JSON.stringify({ facts, violation: null }));
     expect(planReplyUsesTermsSkill(facts)).toBe(false);
+  });
+});
+
+describe('the addendum for a run stopped off the payee (VIL-825)', () => {
+  const finished = (detail: string): PlanReplyFacts => ({
+    ...FACTS,
+    moment: 'run_finished',
+    run: {
+      outcome: 'needs_human',
+      detail,
+      confirmed: false,
+      sessionLabel: null,
+      cartTotalCents: 8488,
+      amountChargedCents: null,
+      charged: 'nothing',
+      liveBrowser: false,
+      holdMinutes: null,
+    },
+  });
+
+  it('is asked for on that detail and on no other, so no other request changes', () => {
+    expect(planReplyUsesHardeningSkill(finished('payee_mismatch'))).toBe(true);
+    for (const detail of ['none', 'cart_mismatch', 'security_code', 'terms_unreadable']) {
+      expect(planReplyUsesHardeningSkill(finished(detail))).toBe(false);
+    }
+    expect(planReplyUsesHardeningSkill(FACTS)).toBe(false);
+  });
+
+  it('loads, and teaches that detail', async () => {
+    const skill = await loadCronSkill(SIGNUP_PLAN_HARDENING_SKILL);
+    expect(skill.meta.task).toBe('draft');
+    expect(skill.instructions).toContain('`payee_mismatch`');
+  });
+
+  it('goes to the model after the reply skill on that detail, and the system of any other is the reply skill alone', async () => {
+    vi.stubEnv('HALE_LLM_NO_STREAM', '1');
+    const systems: string[] = [];
+    const client = {
+      messages: {
+        create: async (request: { system: { text: string }[] }) => {
+          systems.push(request.system.map((block) => block.text).join(''));
+          return {
+            stop_reason: 'end_turn',
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify({ text: 'Hale stopped. You can register at the link.' }),
+              },
+            ],
+            usage: { input_tokens: 1, output_tokens: 1 },
+          };
+        },
+      },
+    } as unknown as AgentClient;
+    const writer = createPlanReplyWriter(() => client);
+    const reply = (await loadCronSkill(SIGNUP_PLAN_REPLY_SKILL)).instructions;
+    const addendum = (await loadCronSkill(SIGNUP_PLAN_HARDENING_SKILL)).instructions;
+    expect(await writer.write(finished('payee_mismatch'))).toBe(
+      'Hale stopped. You can register at the link.',
+    );
+    await writer.write(finished('cart_mismatch'));
+    expect(systems).toEqual([`${reply}\n\n${addendum}`, reply]);
+    vi.unstubAllEnvs();
   });
 });

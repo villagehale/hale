@@ -30,6 +30,9 @@ import type { RateLimitOptions } from './limiter';
 export const RATE_LIMITS = {
   ingest: { limit: 120, windowSec: 60 },
   auth: { limit: 20, windowSec: 60 },
+  // Keyed by the link's row: one dead connect link earns its own parent one fresh text an
+  // hour, however often it is tapped. Fail-closed.
+  'connect-dead-link': { limit: 1, windowSec: 3600 },
   'avatar-upload': { limit: 20, windowSec: 3600 },
   'sms-otp-send': { limit: 5, windowSec: 3600 },
   'sms-otp-verify': { limit: 10, windowSec: 3600 },
@@ -55,6 +58,9 @@ export const RATE_LIMITS = {
   // it while stopping a script from running up spend or pumping SMS traffic. Over the
   // limit the machine goes SILENT — replying would hand an attacker the amplification.
   'sms-inbound': { limit: 30, windowSec: 3600 },
+  // VIL-777 · a 1:1 iMessage sender that is an Apple ID email, per HANDLE (the blind
+  // index). The same conversation and the same cost as 'sms-inbound', so the same budget.
+  'email-handle-inbound': { limit: 30, windowSec: 3600 },
   // Group onboarding v2 · the family GROUP, per CHAT (the Linq chat id). Spent only by a
   // group message Hale decided to answer (linq/group-turn-reader.ts) — chatter between
   // parents spends nothing — and in place of the sender's 'sms-inbound' above, so a busy

@@ -4,12 +4,13 @@ import {
   type BillingCurrency,
   type BillingPeriod,
   CHECKOUT_PROOF_METADATA_KEY,
+  firstYearRenewalLine,
 } from '@hale/types';
 import type { PaidTier } from '~/lib/webhooks/stripe-billing';
 import type { AdsCheckoutContext } from './ads-context.js';
 import { adsContextToStripeMetadata } from './ads-context.js';
 import { attributionToStripeMetadata } from './attribution.js';
-import type { CheckoutSku } from './prices.js';
+import { type CheckoutSku, isPromoAnnualSku } from './prices.js';
 
 /**
  * Minimal Stripe Checkout client, behind an interface so the route is testable
@@ -45,12 +46,23 @@ export interface CheckoutSessionParams {
   readonly adsContext?: AdsCheckoutContext;
 }
 
+/** Gives up on the request. Absent, a request waits for as long as Stripe takes. */
+export interface StripeRequestOptions {
+  signal?: AbortSignal;
+}
+
 export interface StripeCheckoutClient {
-  createCheckoutSession(params: CheckoutSessionParams): Promise<{ url: string }>;
+  /** `id` is Stripe's session id, whenever Stripe's response carried one. */
+  createCheckoutSession(
+    params: CheckoutSessionParams,
+    options?: StripeRequestOptions,
+  ): Promise<{ url: string; id?: string }>;
   retrieveCheckoutSession?(
     sessionId: string,
-    options?: { expand?: readonly string[] },
+    options?: StripeRequestOptions & { expand?: readonly string[] },
   ): Promise<unknown | null>;
+  /** Closes an open session so it can no longer be paid. Throws when Stripe refuses. */
+  expireCheckoutSession?(sessionId: string, options?: StripeRequestOptions): Promise<void>;
 }
 
 const STRIPE_CHECKOUT_ENDPOINT = 'https://api.stripe.com/v1/checkout/sessions';
@@ -66,7 +78,7 @@ export function stripeCheckoutClientFromEnv(
   const secret = env.STRIPE_SECRET_KEY;
   if (!secret) return null;
   return {
-    async createCheckoutSession(params) {
+    async createCheckoutSession(params, options) {
       const form = checkoutForm(params);
       const headers: Record<string, string> = {
         authorization: `Bearer ${secret}`,
@@ -79,15 +91,26 @@ export function stripeCheckoutClientFromEnv(
         method: 'POST',
         headers,
         body: form.toString(),
+        signal: options?.signal,
       });
       if (!res.ok) {
         throw new Error(`stripe checkout session create failed: ${res.status}`);
       }
-      const json = (await res.json()) as { url?: unknown };
+      const json = (await res.json()) as { url?: unknown; id?: unknown };
       if (typeof json.url !== 'string' || json.url.length === 0) {
         throw new Error('stripe checkout session response missing url');
       }
-      return { url: json.url };
+      return typeof json.id === 'string' ? { url: json.url, id: json.id } : { url: json.url };
+    },
+    async expireCheckoutSession(sessionId, options) {
+      const res = await fetchImpl(`${STRIPE_CHECKOUT_ENDPOINT}/${sessionId}/expire`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${secret}` },
+        signal: options?.signal,
+      });
+      if (!res.ok) {
+        throw new Error(`stripe checkout session expire failed: ${res.status}`);
+      }
     },
     async retrieveCheckoutSession(sessionId, options) {
       const expand = new URLSearchParams(
@@ -97,6 +120,7 @@ export function stripeCheckoutClientFromEnv(
       const res = await fetchImpl(url, {
         method: 'GET',
         headers: { authorization: `Bearer ${secret}` },
+        signal: options?.signal,
       });
       if (res.status === 404) return null;
       if (!res.ok) {
@@ -117,7 +141,7 @@ export function stripeCheckoutClientFromEnv(
  * must put the tier we're selling there. The subscription itself carries the real
  * price (items.data[0].price.id), so subscription.* events map from that, not metadata.
  */
-function checkoutForm(params: CheckoutSessionParams): URLSearchParams {
+export function checkoutForm(params: CheckoutSessionParams): URLSearchParams {
   const form = new URLSearchParams({
     mode: 'subscription',
     'line_items[0][price]': params.priceId,
@@ -141,6 +165,8 @@ function checkoutForm(params: CheckoutSessionParams): URLSearchParams {
     form.set('metadata[currency]', params.currency);
     form.set('subscription_data[metadata][currency]', params.currency);
   }
+  const submit = checkoutSubmitMessage(params);
+  if (submit) form.set('custom_text[submit][message]', submit);
   const attribution = params.attribution ? attributionToStripeMetadata(params.attribution) : {};
   for (const [key, value] of Object.entries(attribution)) {
     form.set(`metadata[${key}]`, value);
@@ -156,6 +182,18 @@ function checkoutForm(params: CheckoutSessionParams): URLSearchParams {
     form.set('customer_email', params.customerEmail);
   }
   return form;
+}
+
+/**
+ * The line above Stripe's pay button. A sale price is a first-year price, so the
+ * page says so and names the regular price it renews at. hale-web pages are
+ * English. Other prices carry no line.
+ */
+export function checkoutSubmitMessage(
+  params: Pick<CheckoutSessionParams, 'sku' | 'tier' | 'currency'>,
+): string | null {
+  if (!params.sku || !params.currency || !isPromoAnnualSku(params.sku)) return null;
+  return firstYearRenewalLine('en', params.tier, params.currency);
 }
 
 /**

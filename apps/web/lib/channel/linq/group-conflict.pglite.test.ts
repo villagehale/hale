@@ -411,6 +411,60 @@ describe('group clash alerts (VIL-444)', () => {
     expect(writer.calls).toHaveLength(1);
   });
 
+  it('an alert whose process died mid-send was said to nobody, and the next sweep sends it once', async () => {
+    vi.stubEnv('PARENT_SEND_RECEIPT_ENABLED', 'true');
+    vi.stubEnv('PROACTIVE_CADENCE', 'off');
+    const seeded = await seedFamily();
+    await twoPickupsOnBarton(seeded, true);
+    const writer = fakeWriter();
+    const line = wire();
+    const keys: string[] = [];
+    const recordKey = (init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        keys.push(JSON.parse(String(init.body)).message.idempotency_key as string);
+      }
+    };
+    void narrateHouseholdCalendar(db.database, {
+      familyId: seeded.familyId,
+      now: DAY,
+      fetch: (async (url: string, init?: RequestInit) => {
+        const read = chatRead(url, init);
+        if (read) return read;
+        recordKey(init);
+        return new Promise<Response>(() => {});
+      }) as unknown as typeof fetch,
+    });
+    await vi.waitFor(() => expect(keys).toHaveLength(1));
+    expect(await sentRows()).toMatchObject([{ status: 'failed' }]);
+    await db.database.update(schema.channelMessages).set({ createdAt: DAY });
+
+    const later = new Date(DAY.getTime() + 15 * MINUTE);
+    const reader = fakeClaimReader(() => null);
+    await claim(seeded, seeded.bartonId, reader, { text: 'got it', now: later });
+    expect(reader.calls[0]?.pickups.map((offer) => offer.inAlert)).toEqual([false, false]);
+
+    const sweep = () =>
+      narrateHouseholdCalendar(db.database, {
+        familyId: seeded.familyId,
+        now: later,
+        fetch: (async (url: string, init?: RequestInit) => {
+          recordKey(init);
+          return line.fetch(url, init);
+        }) as unknown as typeof fetch,
+      });
+    await sweep();
+    expect(line.urls()).toEqual([GROUP_MESSAGES]);
+    expect(keys[1]).toBe(keys[0]);
+    expect(await sentRows()).toMatchObject([{ templateKey: 'linq:group_clash', status: 'sent' }]);
+
+    // Positive control: once Linq took it, it was said, and no later sweep says it again.
+    await claim(seeded, seeded.bartonId, reader, { text: 'got it', now: later });
+    expect(reader.calls[1]?.pickups.map((offer) => offer.inAlert)).toEqual([true, true]);
+    await sweep();
+    expect(line.urls()).toEqual([GROUP_MESSAGES]);
+    expect(writer.calls).toHaveLength(2);
+  });
+
   it('says nothing when two parents cover the overlap', async () => {
     const seeded = await seedFamily();
     await calendarItem(seeded, 'barton', {

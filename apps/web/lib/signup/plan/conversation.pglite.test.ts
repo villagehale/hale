@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { schema } from '@hale/db';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -2433,6 +2434,40 @@ describe('when the site options do not match', () => {
     expect(planReader.read).not.toHaveBeenCalled();
     expect((await offer(f.offerId)).planAvailability).toMatchObject({ kind: 'join_waitlist' });
   });
+
+  // VIL-825. The sweep joins no waitlist while an earlier run on the class may have charged.
+  it.each([
+    ['', 'plan_approved', 'join_waitlist'],
+    ['true', 'plan_refused', 'options_mismatch'],
+  ])(
+    'a waitlist pick after a run nobody finished, hardened %j: %s',
+    async (flag, outcome, kind) => {
+      vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', flag);
+      const f = await mismatched();
+      const [swim] = await db.database
+        .select()
+        .from(schema.authorizedSignupOffers)
+        .where(eq(schema.authorizedSignupOffers.id, f.offerId));
+      if (!swim) throw new Error('no offer');
+      await db.database.insert(schema.authorizedSignupOffers).values({
+        ...swim,
+        id: randomUUID(),
+        status: 'handed_back',
+        lastAskedAt: null,
+        lastAskedSeq: null,
+        planResume: { phase: 'signup', runId: 'run-1', sessionId: null, browserId: null },
+      });
+      const { planReader, planWriter, written } = fakes(APPROVE);
+      const result = await runAuthorizedSignup(db.database, await turn(f, 'join the waitlist'), {
+        planReader,
+        planWriter,
+        mismatchReader: { read: vi.fn(async () => ({ verdict: 'waitlist' as const })) },
+      });
+      expect(result?.outcome).toBe(outcome);
+      expect(written.at(-1)?.refusal ?? null).toBe(flag ? 'waitlist_on_hold' : null);
+      expect((await offer(f.offerId)).planAvailability).toMatchObject({ kind });
+    },
+  );
 
   it('parks the site option the parent named, never another', async () => {
     const f = await mismatched();

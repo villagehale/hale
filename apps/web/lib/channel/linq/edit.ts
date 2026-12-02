@@ -522,6 +522,7 @@ export async function applyLinqEdit(input: {
   assertTurnLive();
   try {
     await editLinqMessage({
+      chatId: input.chatId,
       messageId: candidate.messageId,
       text: decision.edit.text,
       partIndex: decision.edit.partIndex,

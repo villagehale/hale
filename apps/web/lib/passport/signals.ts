@@ -10,6 +10,7 @@
  * visit stamp. An unclear signal does not stamp and does not ask.
  */
 
+import { asciiWords, holdsName, namesSource, replaceFound } from '@hale/types';
 import { glueMonthDay } from './month-day';
 
 export type StampKind = 'activity' | 'outing';
@@ -319,8 +320,10 @@ function levelOf(text: string): string | null {
   return level?.[0] ?? null;
 }
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function withoutNames(text: string, names: readonly string[]): string {
+  if (names.length === 0) return text;
+  const readings = [new RegExp(namesSource(names), 'giu'), ...asciiWords(names, 'gi')];
+  return replaceFound(text, readings, () => ' ');
 }
 
 export function assignChild(
@@ -337,10 +340,13 @@ export function assignChild(
     if (hit.teenager) return { ok: false, reason: 'teen' };
     return { ok: true, childId: hit.id, ambiguous: false };
   }
-  const named = children.filter((child) => {
-    const name = child.name?.trim() ?? '';
+  const names = children.map((child) => child.name?.trim() ?? '');
+  const named = children.filter((_child, i) => {
+    const name = names[i] ?? '';
     if (!name) return false;
-    return new RegExp(`\\b${escapeRegExp(name)}\\b`, 'i').test(text);
+    // Inside a longer name it is that child's (Ren in Renés, Mary in Mary Ann).
+    const longer = names.filter((other) => other.length > name.length);
+    return holdsName(withoutNames(text, longer), name);
   });
   if (named.length === 1) {
     const only = named[0];

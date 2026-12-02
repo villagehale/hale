@@ -1158,7 +1158,12 @@ describe('seatConfirmedMember for a number that texted STOP', () => {
     await granTextsStop(familyId, granUserId);
     await reenrolOnStart(
       db.database,
-      { userId: granUserId, familyId, phoneE164: GRAN, verbatimReply: 'START' },
+      {
+        phoneE164: GRAN,
+        verbatimReply: 'START',
+        providerMessageId: `start-${granUserId}`,
+        sentAt: new Date(NOW.getTime() + 60_000),
+      },
       NOW,
     );
 

@@ -19,6 +19,7 @@ import {
 import { type CandidateDraft, queueCheckInForDecider } from '~/lib/channel/proactive/queue';
 import { boundedLine } from '~/lib/channel/proactive/tools';
 import { createLiveRegistrationReader } from '../read';
+import { createLiveSiteSearch, siteAgentSearchEnabled } from '../site-search';
 import { REGISTRATION_OPENING_KIND, cityOpeningFacts } from './context';
 import { winterCycleLabel, winterRegistrationWindow } from './cycle';
 import { ownCityRegistrationEnabled } from './flag';
@@ -150,6 +151,7 @@ export function cityLookupDeps(client: AgentClient, database: Database): CityLoo
     officialSite: (place, now) => cachedOfficialSite(database, source, place, now),
     search: (place, cycleLabel, today) => searchRegistrationPages(client, place, cycleLabel, today),
     read: createLiveRegistrationReader(client, { yearFromWeekday: winterRegistrationWindow }),
+    siteSearch: siteAgentSearchEnabled() ? createLiveSiteSearch() : null,
   };
 }
 

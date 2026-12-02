@@ -7,9 +7,12 @@ import {
   parseAttribution,
   serializeAttribution,
 } from '@hale/types';
-import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
+import { ensureAccount } from '~/lib/account-lock';
 import { familyAlreadySubscribed } from '~/lib/billing/already-subscribed';
+import { recordErasedOpenDuplicates } from '~/lib/billing/duplicate-purchase';
 import { smsExternalAuthId } from '~/lib/billing/new-visitor-join';
+import { type PurchaseGuard, purchaseGuard } from '~/lib/billing/one-open-checkout';
 import {
   type PricingBindInput,
   recordPricingBindAnalytics,
@@ -30,6 +33,7 @@ import { maskPhoneE164, normalizePhoneE164 } from '~/lib/channels/phone';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { decryptString, encryptString } from '~/lib/crypto/string-cipher';
 import { checkoutProofHashFromMetadata, checkoutProofMatches } from './checkout-proof';
+import { familyIdFromStripeEvent } from '~/lib/webhooks/stripe-billing';
 
 /**
  * Paid /pricing checkout, before a family exists.
@@ -314,6 +318,82 @@ export async function pricingSessionIdForRef(
     .where(eq(schema.pricingCheckoutRef(stripeSessionId), ref))
     .limit(1);
   return row?.sessionId ?? null;
+}
+
+/** The direct checkout a Stripe subscription or customer came from. No family while unbound. */
+export async function pricingPurchaseFor(
+  database: Database,
+  ref: { subscriptionId: string | null; customerId: string | null },
+): Promise<{ id: string; bound: boolean; boundFamilyId: string | null } | null> {
+  for (const match of [
+    ref.subscriptionId
+      ? eq(schema.pricingCheckoutPayments.stripeSubscriptionId, ref.subscriptionId)
+      : null,
+    ref.customerId ? eq(schema.pricingCheckoutPayments.stripeCustomerId, ref.customerId) : null,
+  ]) {
+    if (!match) continue;
+    const [row] = await database
+      .select({
+        id: schema.pricingCheckoutPayments.id,
+        boundAt: schema.pricingCheckoutPayments.boundAt,
+        boundFamilyId: schema.pricingCheckoutPayments.boundFamilyId,
+      })
+      .from(schema.pricingCheckoutPayments)
+      .where(match)
+      .limit(1);
+    if (row) return { id: row.id, bound: row.boundAt !== null, boundFamilyId: row.boundFamilyId };
+  }
+  return null;
+}
+
+/**
+ * The event as if Stripe had named the family, when it is a change or the end of a
+ * subscription whose /pricing purchase a code bound to a family. The one call that writes
+ * the family into the subscription can fail, and it comes after the bind.
+ * No other event: a checkout.session.completed or a customer.subscription.created named
+ * here would grant the tier a second time. Not a family on Free: an event delivered late,
+ * after the end, would give the plan back. Not an `updated` older than the bind: what it
+ * says is what was bound, and the plan may have moved since.
+ */
+export async function withBoundFamily(database: Database, event: unknown): Promise<unknown> {
+  if (!isRecord(event) || !isRecord(event.data) || !isRecord(event.data.object)) return event;
+  const changed = event.type === 'customer.subscription.updated';
+  if (!changed && event.type !== 'customer.subscription.deleted') return event;
+  const { object } = event.data;
+  const subscriptionId = readString(object.id);
+  if (!subscriptionId || familyIdFromStripeEvent(event)) return event;
+  const { families, pricingCheckoutPayments: purchase } = schema;
+  const [bound] = await database
+    .select({ familyId: families.id, boundAt: purchase.boundAt })
+    .from(families)
+    .innerJoin(
+      purchase,
+      and(
+        eq(purchase.boundFamilyId, families.id),
+        eq(purchase.stripeSubscriptionId, families.stripeSubscriptionId),
+      ),
+    )
+    .where(and(eq(families.stripeSubscriptionId, subscriptionId), ne(families.planTier, 'free')))
+    .limit(1);
+  if (!bound?.boundAt) return event;
+  // Stripe's clock is in whole seconds.
+  const boundSecond = Math.floor(bound.boundAt.getTime() / 1000);
+  if (changed && typeof event.created === 'number' && event.created < boundSecond) return event;
+  const metadata = {
+    ...(isRecord(object.metadata) ? object.metadata : {}),
+    familyId: bound.familyId,
+  };
+  return { ...event, data: { ...event.data, object: { ...object, metadata } } };
+}
+
+/**
+ * The end of a subscription whose purchase a code was binding while the event was read: the
+ * family is there now. Only an end, which is true whenever Stripe sends it again. A change
+ * sent again later could undo a newer one.
+ */
+export async function boundWhileEnding(database: Database, event: unknown): Promise<boolean> {
+  if (!isRecord(event) || event.type !== 'customer.subscription.deleted') return false;
+  return (await withBoundFamily(database, event)) !== event;
 }
 
 async function ensurePayment(
@@ -673,8 +753,12 @@ async function onboardPaidFamily(
     sessionId: string;
     subscriptionId: string | null;
     now: Date;
+    guard: PurchaseGuard | null;
   },
 ): Promise<{ familyId: string; duplicate: boolean; created: boolean }> {
+  const isDuplicate = async (familyId: string, actor: string) =>
+    (input.guard !== null && (await input.guard.holdsAnotherPlan(tx, { familyId, actor }))) ||
+    existingSubscriptionDiffers(tx, familyId, input.subscriptionId);
   const [channel] = await tx
     .select({
       familyId: schema.parentChannels.familyId,
@@ -690,7 +774,7 @@ async function onboardPaidFamily(
     )
     .limit(1);
   if (channel) {
-    const duplicate = await existingSubscriptionDiffers(tx, channel.familyId, input.subscriptionId);
+    const duplicate = await isDuplicate(channel.familyId, channel.userId);
     if (!duplicate) await raisePlan(tx, channel.familyId, input.tier, input.now);
     await writeBindAudit(tx, {
       ...input,
@@ -702,20 +786,7 @@ async function onboardPaidFamily(
   }
 
   const externalAuthId = smsExternalAuthId(input.phoneHash);
-  const [existingUser] = await tx
-    .select({ id: schema.users.id })
-    .from(schema.users)
-    .where(eq(schema.users.externalAuthId, externalAuthId))
-    .limit(1);
-  let userId = existingUser?.id;
-  if (!userId) {
-    const [created] = await tx
-      .insert(schema.users)
-      .values({ externalAuthId, email: null, name: null })
-      .returning({ id: schema.users.id });
-    if (!created) throw new Error('pricing checkout: user insert returned no row');
-    userId = created.id;
-  }
+  const userId = await ensureAccount(tx, { externalAuthId, email: null, name: null });
 
   const [membership] = await tx
     .select({ familyId: schema.familyMembers.familyId })
@@ -723,11 +794,7 @@ async function onboardPaidFamily(
     .where(eq(schema.familyMembers.userId, userId))
     .limit(1);
   if (membership) {
-    const duplicate = await existingSubscriptionDiffers(
-      tx,
-      membership.familyId,
-      input.subscriptionId,
-    );
+    const duplicate = await isDuplicate(membership.familyId, userId);
     if (!duplicate) await raisePlan(tx, membership.familyId, input.tier, input.now);
     await writeBindAudit(tx, {
       ...input,
@@ -791,7 +858,10 @@ export async function verifyPricingCheckoutCode(
     phone?: string | null;
     now?: Date;
   },
-  deps: { onBound?: (bound: PricingBindInput) => Promise<void> } = {},
+  deps: {
+    onBound?: (bound: PricingBindInput) => Promise<void>;
+    guard?: PurchaseGuard | null;
+  } = {},
 ): Promise<PricingVerifyResult> {
   const now = input.now ?? new Date();
   const sessionId = pricingCheckoutSessionId(input.sessionId);
@@ -810,9 +880,10 @@ export async function verifyPricingCheckoutCode(
     }
   }
 
+  const guard = deps.guard === undefined ? purchaseGuard() : deps.guard;
   const code = input.code.trim();
-  const outcome: VerifyOutcome = await database.transaction(
-    async (rawTx): Promise<VerifyOutcome> => {
+  const bind = () =>
+    database.transaction(async (rawTx): Promise<VerifyOutcome> => {
       const tx = rawTx as unknown as Database;
       await tx.execute(
         sql`select pg_advisory_xact_lock(hashtext(${`pricing-session:${sessionId}`}))`,
@@ -928,11 +999,15 @@ export async function verifyPricingCheckoutCode(
         sessionId,
         subscriptionId: fresh.stripeSubscriptionId,
         now,
+        guard,
       });
       await tx
         .update(schema.pricingCheckoutPayments)
         .set({ boundFamilyId: onboarded.familyId })
         .where(eq(schema.pricingCheckoutPayments.id, fresh.id));
+      if (!onboarded.duplicate && fresh.stripeSubscriptionId) {
+        await storeStripeIds(tx, onboarded.familyId, fresh, now);
+      }
       return {
         status: onboarded.duplicate ? 'already_subscribed' : 'verified',
         familyId: onboarded.familyId,
@@ -948,8 +1023,15 @@ export async function verifyPricingCheckoutCode(
           now,
         },
       };
-    },
-  );
+    });
+  const outcome = await (guard ? guard.confirm(database, bind) : bind());
+  if (guard && outcome.bind) {
+    guard.report(database, {
+      familyId: outcome.bind.familyId,
+      tier: outcome.bind.tier,
+      duplicate: outcome.status === 'already_subscribed',
+    });
+  }
   if (outcome.bind) {
     const notify = deps.onBound ?? recordPricingBindAnalytics;
     try {
@@ -966,6 +1048,41 @@ export async function verifyPricingCheckoutCode(
   }
   const { bind: _bound, ...result } = outcome;
   return result;
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  if (!isRecord(err)) return false;
+  return err.code === '23505' || (isRecord(err.cause) && err.cause.code === '23505');
+}
+
+/**
+ * In the transaction of the bind, so that a family never holds a purchase without its ids,
+ * and after the code and the purchase, which is the order an erasure takes its rows in. The
+ * ids of a plan that has ended are replaced. Each id has its own savepoint: one that another
+ * family holds must undo neither the bind nor the other id.
+ */
+async function storeStripeIds(
+  tx: Database,
+  familyId: string,
+  { stripeSubscriptionId, stripeCustomerId }: PaymentRow,
+  now: Date,
+): Promise<void> {
+  for (const id of [
+    { stripeSubscriptionId },
+    ...(stripeCustomerId ? [{ stripeCustomerId }] : []),
+  ]) {
+    try {
+      await tx.transaction((savepoint) =>
+        savepoint
+          .update(schema.families)
+          .set({ ...id, updatedAt: now })
+          .where(eq(schema.families.id, familyId)),
+      );
+    } catch (err) {
+      if (!isUniqueViolation(err)) throw err;
+      logCheckout('pricing_checkout_stripe_ids_unrecorded', err);
+    }
+  }
 }
 
 /** Best-effort. A unique customer already on another family must not undo the bind. */
@@ -1007,28 +1124,87 @@ export async function rememberStripeCustomer(
 /**
  * Right-to-erasure. The checkout foreign key only clears `bound_family_id`,
  * so the sweep deletes the payment (and its codes) while the family and its
- * channel hashes are still there.
+ * channel hashes are still there. A duplicate's subscription nobody has shown ended is owed
+ * a page first.
  */
 export async function erasePricingCheckoutRows(
   database: Database,
   familyIds: readonly string[],
 ): Promise<void> {
-  if (familyIds.length === 0) return;
-  const channels = await database
+  for (const familyId of familyIds) {
+    await database.transaction(async (rawTx) => {
+      const tx = rawTx as unknown as Database;
+      const erased = await erasePricingCheckoutRowsOf(tx, familyId);
+      await recordErasedOpenDuplicates(tx, familyId, erased);
+    });
+  }
+}
+
+/**
+ * One family's erasure. A purchase a verified code bound to another family is that family's:
+ * it keeps its row and Stripe ids, and loses only the erased family's number. Returns the
+ * deleted rows, each the last thing in Hale that names its subscription, so with billing on
+ * it runs in the transaction of the family's DELETE.
+ */
+export async function erasePricingCheckoutRowsOf(
+  tx: Database,
+  familyId: string,
+): Promise<{ sessionId: string; subscriptionId: string | null; boundFamilyId: string | null }[]> {
+  const purchase = schema.pricingCheckoutPayments;
+  const channels = await tx
     .select({ hash: schema.parentChannels.phoneE164Hash })
     .from(schema.parentChannels)
-    .where(inArray(schema.parentChannels.familyId, [...familyIds]));
+    .where(eq(schema.parentChannels.familyId, familyId));
   const hashes = [...new Set(channels.map((row) => row.hash))];
-  const byFamily = inArray(schema.pricingCheckoutPayments.boundFamilyId, [...familyIds]);
-  await database
-    .delete(schema.pricingCheckoutPayments)
-    .where(
-      hashes.length === 0
-        ? byFamily
-        : or(
-            byFamily,
-            inArray(schema.pricingCheckoutPayments.phoneE164Hash, hashes),
-            inArray(schema.pricingCheckoutPayments.boundPhoneE164Hash, hashes),
-          ),
-    );
+  const matches = or(
+    inArray(purchase.phoneE164Hash, hashes),
+    inArray(purchase.boundPhoneE164Hash, hashes),
+  );
+  // The order in which a code check takes its rows: the code, the purchase, the family. A
+  // code can also have gone to the erased family's number on a purchase that names another.
+  await tx.delete(schema.pricingCheckoutCodes).where(
+    or(
+      inArray(schema.pricingCheckoutCodes.phoneE164Hash, hashes),
+      inArray(
+        schema.pricingCheckoutCodes.stripeSessionId,
+        tx
+          .select({ id: purchase.stripeSessionId })
+          .from(purchase)
+          .where(or(eq(purchase.boundFamilyId, familyId), matches)),
+      ),
+    ),
+  );
+  // Deleted before cleared: a bind that commits between the two is cleared by the second.
+  const deleted = await tx
+    .delete(purchase)
+    .where(or(eq(purchase.boundFamilyId, familyId), and(isNull(purchase.boundFamilyId), matches)))
+    .returning({
+      sessionId: purchase.stripeSessionId,
+      subscriptionId: purchase.stripeSubscriptionId,
+      boundFamilyId: purchase.boundFamilyId,
+    });
+  // A bind to this family that was in flight for that delete, on a number that is not the
+  // family's, is committed once the lock is ours, and no later one can commit.
+  await tx
+    .select({ id: schema.families.id })
+    .from(schema.families)
+    .where(eq(schema.families.id, familyId))
+    .for('update');
+  const boundMeanwhile = await tx
+    .delete(purchase)
+    .where(eq(purchase.boundFamilyId, familyId))
+    .returning({
+      sessionId: purchase.stripeSessionId,
+      subscriptionId: purchase.stripeSubscriptionId,
+      boundFamilyId: purchase.boundFamilyId,
+    });
+  await tx
+    .update(purchase)
+    .set({
+      phoneE164Encrypted: null,
+      phoneE164Hash: null,
+      boundPhoneE164Hash: sql`case when ${inArray(purchase.boundPhoneE164Hash, hashes)} then null else ${purchase.boundPhoneE164Hash} end`,
+    })
+    .where(and(isNotNull(purchase.boundFamilyId), matches));
+  return [...deleted, ...boundMeanwhile];
 }

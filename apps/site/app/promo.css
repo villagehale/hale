@@ -266,8 +266,10 @@
   min-height: 52px;
   padding-inline: 28px;
 }
-.rd .promo-btn:hover {
-  background: var(--promo-on-night);
+@media (hover: hover) {
+  .rd .promo-btn:hover {
+    background: var(--promo-on-night);
+  }
 }
 .rd .promo-btn svg {
   width: 18px;
@@ -657,8 +659,10 @@
 .rd [data-promo-phase="black_friday"] .promo-ph {
   border: 1px solid #3a3326;
 }
-.rd [data-promo-phase="black_friday"] .promo-btn:hover {
-  background: #fffaf0;
+@media (hover: hover) {
+  .rd [data-promo-phase="black_friday"] .promo-btn:hover {
+    background: #fffaf0;
+  }
 }
 
 /* ── Holiday: deep green, cranberry and cream, soft lights and a light snowfall. ── */
@@ -703,9 +707,11 @@
   background: #9b2236;
   color: #fff8e9;
 }
-.rd [data-promo-phase="holiday"] .promo-btn:hover {
-  background: #b12a40;
-  color: #fff8e9;
+@media (hover: hover) {
+  .rd [data-promo-phase="holiday"] .promo-btn:hover {
+    background: #b12a40;
+    color: #fff8e9;
+  }
 }
 .rd [data-promo-phase="holiday"] .promo-pt-ic {
   background: #9b2236;
@@ -1024,9 +1030,11 @@
   color: #fffdf5;
   font-weight: 700;
 }
-.promo-sec.promo-notes .promo-btn:hover {
-  background: #ffe066;
-  color: #1c1c1e;
+@media (hover: hover) {
+  .promo-sec.promo-notes .promo-btn:hover {
+    background: #ffe066;
+    color: #1c1c1e;
+  }
 }
 .promo-sec.promo-notes .promo-lockin {
   color: #1c1c1e;
@@ -1039,14 +1047,84 @@
 .promo-sec.promo-notes .promo-cta {
   display: contents;
 }
-/* /pricing only. Max is the dark primary. One line, so it stays above the consent bar. */
-.promo-sec.promo-notes.promo-buy-first .promo-btn {
-  width: 100%;
-  white-space: nowrap;
-  text-align: center;
-  max-width: 100%;
-  padding-inline: 16px;
+/* /pricing only. Max stays the dark primary. Plus is the outline button beside it. */
+.promo-sec.promo-notes.promo-buy-first .promo-ctas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: stretch;
+}
+.promo-sec.promo-notes.promo-buy-first .promo-ctas .promo-lockin {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+.promo-sec.promo-notes .promo-btn-plus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 9999px;
+  background: transparent;
+  color: #1c1c1e;
+  box-shadow: inset 0 0 0 1.5px #1c1c1e;
+  font-family: var(--font-ui), Figtree, system-ui, sans-serif;
   font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+@media (hover: hover) {
+  .promo-sec.promo-notes .promo-btn-plus:hover {
+    background: rgb(255 224 102 / 0.55);
+  }
+}
+.promo-sec.promo-notes.promo-buy-first .promo-btn,
+.promo-sec.promo-notes.promo-buy-first .promo-btn-plus {
+  width: 100%;
+  max-width: 100%;
+  white-space: normal;
+  text-wrap: balance;
+  text-align: center;
+  padding-inline: 8px;
+  font-size: 13px;
+}
+.promo-label-full,
+.promo-label-short {
+  font-weight: inherit;
+  font-style: normal;
+}
+.promo-label-short {
+  display: none;
+}
+@media (max-width: 379.98px) {
+  .promo-sec.promo-notes.promo-buy-first .promo-label-full {
+    display: none;
+  }
+  .promo-sec.promo-notes.promo-buy-first .promo-label-short {
+    display: inline;
+  }
+  .promo-sec.promo-notes.promo-buy-first .promo-btn,
+  .promo-sec.promo-notes.promo-buy-first .promo-btn-plus {
+    padding-inline: 6px;
+    font-size: 14.5px;
+    line-height: 1;
+    white-space: nowrap;
+    text-wrap: nowrap;
+  }
+  .promo-sec.promo-notes.promo-buy-first .promo-btn svg {
+    display: none;
+  }
+}
+@media (min-width: 720px) {
+  .promo-sec.promo-notes.promo-buy-first .promo-btn,
+  .promo-sec.promo-notes.promo-buy-first .promo-btn-plus {
+    white-space: nowrap;
+    font-size: 14.5px;
+    padding-inline: 16px;
+  }
 }
 /* The pricing shore stays, shorter, so the sale card's Max button clears
    the first viewport at 390×844 and 1440×900 with the consent bar open.
@@ -1204,6 +1282,151 @@
   margin-top: 2px;
   font-size: 16px;
   line-height: 1.25;
+}
+/* Phones shorter than the notes card. The eyebrow goes so the headline keeps
+   8px under the nav, and each notes row sits in a 40px rule. */
+@media (max-width: 767.98px) and (max-height: 700px) {
+  .rd .sp-stage.sp-sale .sp-hero {
+    padding-top: 8px;
+    padding-bottom: 0;
+  }
+  .rd .sp-stage.sp-sale .sp-hero .hs-eyebrow {
+    display: none;
+  }
+  .rd .sp-stage.sp-sale .sp-h1 {
+    margin-top: 2px;
+    font-size: 26px;
+    line-height: 1.05;
+  }
+  .rd .sp-stage.sp-sale .sp-lede {
+    margin-top: 2px;
+    font-size: 13.5px;
+    line-height: 1.2;
+  }
+  .rd .sp-stage.sp-sale + .hs-page > section.promo-buy-first {
+    padding-top: 0;
+    padding-bottom: 16px;
+  }
+  .promo-sec.promo-notes.promo-buy-first .promo-notes-bar {
+    display: none;
+  }
+  .promo-sec.promo-notes.promo-buy-first .promo-card {
+    padding: 0 12px 8px;
+    gap: 0;
+    background-image: repeating-linear-gradient(to bottom, transparent 0 42px, #e4d3a1 42px 44px);
+  }
+  .promo-sec.promo-notes.promo-buy-first .promo-notes-aside {
+    top: 4px;
+  }
+  .promo-sec.promo-notes.promo-buy-first .promo-kicker,
+  .promo-sec.promo-notes.promo-buy-first .promo-sale > span,
+  .promo-sec.promo-notes.promo-buy-first .promo-offer-tier,
+  .promo-sec.promo-notes.promo-buy-first .promo-price,
+  .promo-sec.promo-notes.promo-buy-first .promo-offer-plus,
+  .promo-sec.promo-notes.promo-buy-first .promo-price-note,
+  .promo-sec.promo-notes.promo-buy-first .promo-lede,
+  .promo-sec.promo-notes.promo-buy-first .promo-fine,
+  .promo-sec.promo-notes.promo-buy-first .promo-lockin {
+    height: 44px;
+    margin: 0;
+    line-height: 42px;
+    overflow: hidden;
+  }
+  .promo-sec.promo-notes.promo-buy-first .promo-kicker {
+    font-size: 13px;
+    margin-bottom: 0;
+  }
+  .promo-sec.promo-notes.promo-buy-first .promo-sale {
+    margin: 0;
+    font-size: 30px;
+    line-height: 42px;
+    white-space: nowrap;
+  }
+  :lang(zh) .promo-sec.promo-notes.promo-buy-first .promo-sale {
+    height: 44px;
+    overflow: hidden;
+  }
+  :lang(zh) .promo-sec.promo-notes.promo-buy-first .promo-sale > span {
+    display: inline;
+    height: auto;
+    line-height: inherit;
+  }
+  .promo-sec.promo-notes.promo-buy-first .promo-price,
+  .promo-sec.promo-notes.promo-buy-first .promo-offer-plus {
+    white-space: nowrap;
+  }
+  .promo-sec.promo-notes.promo-buy-first .promo-price-num {
+    font-size: 44px;
+    line-height: 1;
+  }
+  .promo-sec.promo-notes.promo-buy-first .promo-price {
+    box-sizing: border-box;
+    height: auto;
+    line-height: 1;
+    overflow: visible;
+    align-items: flex-end;
+    padding-bottom: 0;
+  }
+  .promo-sec.promo-notes.promo-buy-first .promo-price-sym,
+  .promo-sec.promo-notes.promo-buy-first .promo-price-per,
+  .promo-sec.promo-notes.promo-buy-first .promo-price-regular {
+    font-size: 14px;
+    margin-bottom: 0;
+  }
+  .promo-sec.promo-notes.promo-buy-first .promo-offer,
+  .promo-sec.promo-notes.promo-buy-first .promo-offer-plus,
+  .promo-sec.promo-notes.promo-buy-first .promo-chips {
+    margin-top: 0;
+  }
+  .promo-sec.promo-notes.promo-buy-first .promo-offer-plus {
+    font-size: 14px;
+  }
+  .promo-sec.promo-notes.promo-buy-first .promo-offer-tier {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    height: auto;
+    line-height: 1.15;
+    overflow: visible;
+    padding: 4px 12px;
+  }
+  .promo-sec.promo-notes.promo-buy-first .promo-ctas {
+    height: auto;
+    margin: 0;
+    row-gap: 0;
+    column-gap: 8px;
+    align-content: stretch;
+  }
+  .promo-sec.promo-notes.promo-buy-first .promo-ctas .promo-btn,
+  .promo-sec.promo-notes.promo-buy-first .promo-ctas .promo-btn-plus {
+    height: 44px;
+    min-height: 44px;
+  }
+  .promo-sec.promo-notes.promo-buy-first .promo-price-note,
+  .promo-sec.promo-notes.promo-buy-first .promo-lede,
+  .promo-sec.promo-notes.promo-buy-first .promo-fine {
+    height: auto;
+    line-height: 1.4;
+    overflow: visible;
+  }
+  .promo-sec.promo-notes.promo-buy-first .promo-chips {
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    align-items: center;
+  }
+}
+@media (max-width: 767.98px) and (max-height: 600px) {
+  .rd .sp-stage.sp-sale .sp-h1 {
+    font-size: 22px;
+  }
+  .rd .sp-stage.sp-sale .sp-lede {
+    font-size: 12.5px;
+    line-height: 1.15;
+  }
+  .promo-sec.promo-notes.promo-buy-first .promo-kicker {
+    display: none;
+  }
 }
 @media (max-width: 640px) {
   .promo-sec.promo-notes .promo-sale {
@@ -1755,6 +1978,182 @@
     padding-left: 10px;
   }
 }
+/* A checkout control: the press is immediate, then the spinner stays until Stripe. */
+a[data-cta="promo_cta_click"] {
+  -webkit-tap-highlight-color: transparent;
+}
+a[data-cta="promo_cta_click"]:active,
+a[data-cta="promo_cta_click"][data-opening="true"] {
+  transform: translateY(1px) scale(0.98);
+  transition: none;
+}
+.checkout-opening {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.checkout-spin {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: checkout-spin 0.7s linear infinite;
+}
+@keyframes checkout-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .checkout-spin {
+    animation: none;
+  }
+  a[data-cta="promo_cta_click"]:active,
+  a[data-cta="promo_cta_click"][data-opening="true"] {
+    transform: none;
+  }
+}
+
+/* /pricing phone buy bar. Header glass, floating above the cookie notice. */
+.pricing-buybar {
+  display: none;
+}
+@media (max-width: 767.98px) {
+  .pricing-buybar {
+    display: block;
+    position: fixed;
+    z-index: 70;
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px) + var(--buybar-lift, 0px));
+    border-radius: 20px;
+    transform: translateY(calc(100% + 24px + var(--buybar-lift, 0px)));
+    /* bottom and the hide transform both include the notice lift. They have to
+       move together, or raising the bar for the notice slides a hidden bar
+       through the first screen while only the transform is still catching up. */
+    transition:
+      transform 260ms cubic-bezier(0.4, 0, 0.2, 1),
+      bottom 260ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .pricing-buybar[data-show="true"] {
+    transform: none;
+  }
+  /* The bar floats over the page. This keeps the company line above it,
+     including while the bar is lifted over the cookie notice. */
+  body:has(.pricing-buybar) footer .shell {
+    padding-bottom: 152px;
+  }
+  .pricing-buybar-in {
+    --bb-ink: #17294a;
+    --bb-muted: rgb(23 41 74 / 0.72);
+    --bb-solid: rgb(253 252 250);
+    --bb-btn: #17294a;
+    --bb-btn-ink: #fdfcfa;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 10px 8px 14px;
+    border-radius: 20px;
+    color: var(--bb-ink);
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(4px) saturate(1.4);
+    backdrop-filter: blur(4px) saturate(1.4);
+    box-shadow: inset 0 1px 0 var(--glass-highlight), 0 16px 40px -18px rgb(12 26 54 / 0.45);
+    font-family: var(--font-sans), Figtree, system-ui, sans-serif;
+  }
+  .pricing-buybar-plan {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    line-height: 1.15;
+  }
+  .pricing-buybar-plan strong {
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .pricing-buybar-plan span {
+    font-size: 13px;
+    color: var(--bb-muted);
+  }
+  .pricing-buybar-max {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 9999px;
+    background: var(--bb-btn);
+    color: var(--bb-btn-ink);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+  }
+  .pricing-buybar-plus {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 9999px;
+    box-shadow: inset 0 0 0 1.5px currentColor;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--bb-ink);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  :root[data-theme="dark"] .pricing-buybar-in {
+    --bb-ink: #f7f4ec;
+    --bb-muted: rgb(247 244 236 / 0.72);
+    --bb-solid: #0c1a36;
+    --bb-btn: #f7f4ec;
+    --bb-btn-ink: #0c1a36;
+  }
+}
+@media (max-width: 767.98px) and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pricing-buybar-in {
+    --bb-ink: #f7f4ec;
+    --bb-muted: rgb(247 244 236 / 0.72);
+    --bb-solid: #0c1a36;
+    --bb-btn: #f7f4ec;
+    --bb-btn-ink: #0c1a36;
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .pricing-buybar-in {
+    background: var(--bb-solid);
+  }
+}
+/* biome-ignore lint/correctness/noUnknownMediaFeatureName: prefers-reduced-transparency is in CSS Media Queries Level 5 */
+@media (prefers-reduced-transparency: reduce) {
+  .pricing-buybar-in {
+    background: var(--bb-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pricing-buybar {
+    transition: none;
+  }
+}
+
 .rd.promo-sticky.bf-sticky .bf-close,
 .rd.promo-sticky.bf-sticky .bf-close:hover {
   position: absolute;

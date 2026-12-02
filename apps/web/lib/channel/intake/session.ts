@@ -215,8 +215,8 @@ export interface FirstTouchGiven {
   scheduled?: FirstTouchScheduled[];
   /** Their answer to the group chat. Absent until asked and answered. */
   coparentGroup?: boolean | null;
-  /** Which group their yes meant: theirs or a new one. Absent on older sessions. */
-  coparentGroupMode?: 'existing' | 'new' | null;
+  /** Which way their yes meant: theirs, a new one, or the join link. Absent on older sessions. */
+  coparentGroupMode?: 'existing' | 'new' | 'link' | null;
   /** VIL-721. What the kids already do, as the model read it. Absent while dark. */
   activities?: KidActivity[];
   /** VIL-721. They said the kids do nothing yet, or would rather not say. */
@@ -492,7 +492,9 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
   const coparentGroup =
     row.coparentGroup === true || row.coparentGroup === false ? row.coparentGroup : null;
   const coparentGroupMode =
-    row.coparentGroupMode === 'existing' || row.coparentGroupMode === 'new'
+    row.coparentGroupMode === 'existing' ||
+    row.coparentGroupMode === 'new' ||
+    row.coparentGroupMode === 'link'
       ? row.coparentGroupMode
       : null;
   const activities = decodeActivities(row.activities);
@@ -982,7 +984,8 @@ export function decodeIntakeForRecovery(dataEncrypted: string): {
 
 /**
  * The family's newest answer to the co-parent group ask, including a closed session:
- * true for a yes, false for a no, null when it was never answered.
+ * true for a yes, false for a no, null when it was never answered, or when the answer was
+ * the join link and so asked for no group.
  */
 export async function latestCoparentGroupWish(
   database: Database,
@@ -995,8 +998,36 @@ export async function latestCoparentGroupWish(
     .orderBy(desc(schema.smsIntakeSessions.updatedAt));
   for (const row of rows) {
     try {
-      const wish = decodeData(row.dataEncrypted).firstTouch?.given?.coparentGroup;
+      const given = decodeData(row.dataEncrypted).firstTouch?.given;
+      const wish = given?.coparentGroup;
+      if (wish === true && given?.coparentGroupMode === 'link') return null;
       if (wish === true || wish === false) return wish;
+    } catch {
+      // A session blob that will not decrypt is not this answer.
+    }
+  }
+  return null;
+}
+
+/** This parent's newest yes or no on the co-parent step in this family, whatever way it named. */
+export async function latestCoparentAnswer(
+  database: Database,
+  args: { familyId: string; parentUserId: string },
+): Promise<boolean | null> {
+  const rows = await database
+    .select({ dataEncrypted: schema.smsIntakeSessions.dataEncrypted })
+    .from(schema.smsIntakeSessions)
+    .where(
+      and(
+        eq(schema.smsIntakeSessions.familyId, args.familyId),
+        eq(schema.smsIntakeSessions.userId, args.parentUserId),
+      ),
+    )
+    .orderBy(desc(schema.smsIntakeSessions.updatedAt));
+  for (const row of rows) {
+    try {
+      const answer = decodeData(row.dataEncrypted).firstTouch?.given?.coparentGroup;
+      if (answer === true || answer === false) return answer;
     } catch {
       // A session blob that will not decrypt is not this answer.
     }

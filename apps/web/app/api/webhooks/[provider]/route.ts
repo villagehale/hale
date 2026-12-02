@@ -1,12 +1,15 @@
 import { type NextRequest, NextResponse, after } from 'next/server';
 import { deliverUnboundCheckoutPurchase, reportBillingPurchase } from '~/lib/billing/conversions';
+import { ensureFirstYearScheduleForEvent } from '~/lib/billing/first-year-schedule';
 import { recordBillingNoticeIntent } from '~/lib/billing/notices/record';
+import { boundWhileEnding, withBoundFamily } from '~/lib/billing/pricing-checkout';
 import { HOT_QUEUE_EXPIRE_SECONDS } from '~/lib/cron/drain';
 import { kickDrain } from '~/lib/cron/kick-drain';
 import { db } from '~/lib/db';
 import { googlePushSyncEnabled } from '~/lib/integrations/google-push-flag';
 import { handleGooglePushNotification } from '~/lib/integrations/google-push-handle';
 import { pushWebhookDeps } from '~/lib/integrations/google-push-runtime';
+import { pageOps } from '~/lib/monitoring/failure-page';
 import { getQueue } from '~/lib/queue';
 import { getAdapter } from '~/lib/webhooks/registry';
 import { resolveFamilyFromWebhook } from '~/lib/webhooks/resolve-family';
@@ -57,6 +60,14 @@ export async function POST(req: NextRequest, context: RouteContext) {
     } catch {
       return NextResponse.json({ error: 'invalid_json' }, { status: 400 });
     }
+    // Sale prices cover the first year only. A new subscription on one gets a
+    // schedule that renews it at the regular price. Never throws; a failure
+    // pages #ops and the next subscription event retries.
+    await ensureFirstYearScheduleForEvent(billingEvent, {
+      page: (reason) =>
+        pageOps(db(), { site: 'billing_first_year_unscheduled', facts: { reason } }),
+    });
+    billingEvent = await withBoundFamily(db(), billingEvent);
     const applied = await applyStripeBillingEvent(billingEvent);
     if (applied.status === 'applied') {
       try {
@@ -78,6 +89,10 @@ export async function POST(req: NextRequest, context: RouteContext) {
     // After conversions on purpose: a retry of this event answers `duplicate` and would
     // never report the purchase again. A thrown write stays a 500 so Stripe redelivers.
     await recordBillingNoticeIntent(db(), billingEvent, applied);
+    // Nothing was claimed, so Stripe's next delivery applies it.
+    if (applied.status === 'unbound' && (await boundWhileEnding(db(), billingEvent))) {
+      return NextResponse.json({ status: 'retry', reason: 'purchase_bound' }, { status: 503 });
+    }
     const body: { status: string; opsAlert?: string } = { status: applied.status };
     if (applied.status === 'refund_ready') {
       body.opsAlert = applied.opsAlert;

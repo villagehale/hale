@@ -270,6 +270,8 @@
   display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex: none;
 }
 .rd .rd-textlink span { border-bottom: 1px solid rgb(23 41 74 / 0.28); padding-bottom: 1px; }
+/* The hero's pricing link is for phones, where the header hides its Pricing link. */
+.rd .hero-pricing { display: none; }
 .rd .trust {
   margin-top: var(--s4);
   font-family: var(--font-ui); font-size: 13.5px; font-weight: 500; color: rgb(23 41 74 / 0.9); /* live .v4-hero-terms ink */
@@ -433,6 +435,7 @@
   .rd h1.h1-fr { font-size: 36px; letter-spacing: -0.04em; }
   .rd .sub { font-size: 16px; line-height: 1.45; margin-top: var(--s5); }                                          /* production @390: 16 / 23.2px */
   .rd .cta-row { margin-top: var(--s6); justify-content: center; }
+  .rd .hero-pricing { display: inline-flex; }
   .rd .visual-col { margin-top: var(--s7); width: 100%; display: flex; justify-content: center; }
   .rd .visual { zoom: calc(342 / 588); }   /* 342px wide, so a 390px screen keeps the art inside the 24px gutters */
   /* below the artwork the four items sit on the canvas, so no glass plate is needed */

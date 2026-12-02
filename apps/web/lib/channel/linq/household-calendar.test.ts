@@ -112,15 +112,21 @@ describe('kidMailboxSubject', () => {
 
 describe('two-reader group lines', () => {
   it('names a known parent on how-it-went', async () => {
-    expect(await groupActivityHowItWent('en', 'Sam', 'swim')).toBe(
+    expect(await groupActivityHowItWent('en', 'Sam', { title: 'swim', origin: 'household' })).toBe(
       'Sam, how did swim go? One line is plenty.',
     );
-    expect(await groupActivityHowItWent('fr', 'Sam', 'natation')).toBe(
-      "Sam, comment ca s'est passe pour natation ? Une ligne suffit.",
-    );
-    expect(await groupActivityHowItWent('fr', null, 'swim')).toBe(
+    expect(
+      await groupActivityHowItWent('fr', 'Sam', { title: 'natation', origin: 'household' }),
+    ).toBe("Sam, comment ca s'est passe pour natation ? Une ligne suffit.");
+    expect(await groupActivityHowItWent('fr', null, { title: 'swim', origin: 'household' })).toBe(
       "Comment ca s'est passe pour swim ? Une ligne suffit.",
     );
+  });
+
+  it('has no how-it-went line for what came out of one parent’s inbox or calendar', async () => {
+    const swim = { title: 'swim', origin: 'one_parent' } as const;
+    expect(await groupActivityHowItWent('en', 'Sam', swim)).toBeNull();
+    expect(await groupActivityHowItWent('en', null, swim)).toBeNull();
   });
 
   it('prefixes a known evening and leaves an unknown one alone', () => {

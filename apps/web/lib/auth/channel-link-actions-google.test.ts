@@ -52,6 +52,8 @@ describe('redeemChannelLinkAction — the one Google link (VIL-721)', () => {
     freshMock.mockResolvedValue('sent');
     // Dark is pinned, not assumed: the flags-on CI job turns every default-off flag on.
     vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'false');
+    // The code path has its own file: connect-link-code.pglite.test.ts.
+    vi.stubEnv('CONNECT_LINK_CODE_ENABLED', 'false');
   });
   afterEach(() => {
     vi.unstubAllEnvs();

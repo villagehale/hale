@@ -1,3 +1,4 @@
+import { parse } from 'tldts';
 import type { ProviderStorageState } from './vault';
 
 /**
@@ -54,6 +55,63 @@ export function cdpSessionSeeder(connector: CdpConnector): ProviderSessionSeeder
       }
     },
   };
+}
+
+/**
+ * Whether a browser would send `cookie` to `host` now (RFC 6265 domain match). Only a domain
+ * that starts with a dot covers subdomains, and none is wider than one registrable domain.
+ */
+function sentTo(
+  host: string,
+  site: string | null,
+  cookie: ProviderStorageState['cookies'][number],
+  now: Date,
+): boolean {
+  // Playwright writes -1 for a cookie that ends with its browser.
+  if (cookie.expires > 0 && cookie.expires * 1000 <= now.getTime()) return false;
+  const domain = cookie.domain.toLowerCase();
+  if (domain === host || domain === `.${host}`) return true;
+  return (
+    domain.startsWith('.') && host.endsWith(domain) && site !== null && domain.endsWith(`.${site}`)
+  );
+}
+
+/**
+ * VIL-825 · the part of a capture that signs a parent in to this portal and to no other site:
+ * the cookies a browser would send to its exact host, narrowed to that host, and the local
+ * storage of its exact origin. Two cookies that become one keep the nearer host's value, so a
+ * parent domain, which another tenant can write, never replaces the portal's own.
+ */
+export function portalSessionOnly(
+  state: ProviderStorageState,
+  registrationUrl: string,
+  now: Date,
+): ProviderStorageState {
+  const portal = new URL(registrationUrl);
+  const host = portal.hostname;
+  const site = parse(host, { allowPrivateDomains: true }).domain;
+  const reach = (domain: string) =>
+    domain.startsWith('.') ? domain.length : Number.POSITIVE_INFINITY;
+  const nearest = new Map<string, { reach: number; cookie: (typeof state.cookies)[number] }>();
+  for (const cookie of state.cookies) {
+    if (!sentTo(host, site, cookie, now)) continue;
+    const key = JSON.stringify([cookie.name, cookie.path]);
+    const kept = nearest.get(key);
+    if (kept && kept.reach > reach(cookie.domain)) continue;
+    nearest.set(key, { reach: reach(cookie.domain), cookie: { ...cookie, domain: host } });
+  }
+  return {
+    cookies: [...nearest.values()].map((entry) => entry.cookie),
+    origins: state.origins
+      .filter((entry) => new URL(entry.origin).origin === portal.origin)
+      .map((entry) => ({ ...entry, origin: portal.origin })),
+  };
+}
+
+export function holdsNothing(state: ProviderStorageState): boolean {
+  return (
+    state.cookies.length === 0 && state.origins.every((origin) => origin.localStorage.length === 0)
+  );
 }
 
 export type CdpConnectorLoader = () => Promise<CdpConnector>;

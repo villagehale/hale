@@ -395,6 +395,9 @@ export interface OpenQuestion {
   declinesActionId?: string;
   /** Every unapproved draft a NO to this offer declines. A YES does not read it. */
   declinesActionIds?: readonly string[];
+  /** VIL-792. Set on an offer read off a photo or a PDF: what Hale writes while it stands
+   * may repeat the page. Not shown to the resolver. */
+  readFromPage?: true;
 }
 
 /**
@@ -784,6 +787,7 @@ export interface OpenQuestionSources {
       /** The occasion, so a matching calendar draft is the same question. */
       title?: string;
       startsAt?: string;
+      readFromPage?: true;
     }>
   >;
   /**
@@ -883,6 +887,13 @@ function readerTask<T>(name: string, empty: T, run: () => Promise<T>): ReaderTas
   return { name, empty, run };
 }
 
+/**
+ * How many of the pool's ten connections one turn's readers use. They used to start all
+ * at once, which opened every connection there was, and the reader left with the last
+ * one is the only reader that ever stalled in Production (VIL-781).
+ */
+const READER_CONNECTIONS = 6;
+
 /** A drizzle transaction exposes rollback. The pool does not. One connection
  * cannot run the readers concurrently without pipelining them. */
 function onOneConnection(database: unknown): boolean {
@@ -905,17 +916,14 @@ async function settleReaders<const T extends readonly ReaderTask<unknown>[]>(
     }
   };
 
-  if (onOneConnection(database)) {
-    const out: unknown[] = [];
-    for (const task of tasks) out.push(await runOne(task));
-    return out as { [K in keyof T]: T[K] extends ReaderTask<infer V> ? V : never };
-  }
-
-  const settled = await Promise.allSettled(tasks.map((task) => runOne(task)));
-  const out: unknown[] = [];
-  for (const result of settled) {
-    if (result.status === 'rejected') throw result.reason;
-    out.push(result.value);
+  const out: unknown[] = new Array(tasks.length);
+  const waiting = tasks.entries();
+  const lane = async () => {
+    for (const [at, task] of waiting) out[at] = await runOne(task);
+  };
+  const lanes = onOneConnection(database) ? 1 : READER_CONNECTIONS;
+  for (const settled of await Promise.allSettled(Array.from({ length: lanes }, lane))) {
+    if (settled.status === 'rejected') throw settled.reason;
   }
   return out as { [K in keyof T]: T[K] extends ReaderTask<infer V> ? V : never };
 }
@@ -1183,6 +1191,7 @@ export function createOpenQuestionReader(
           ...(declinesActionIds && declinesActionIds.length > 0
             ? { declinesActionId: declinesActionIds[0], declinesActionIds }
             : {}),
+          ...(emailOffer.readFromPage ? { readFromPage: true } : {}),
         });
       }
       if (evening) {

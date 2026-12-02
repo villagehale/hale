@@ -1,6 +1,18 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { FLAGS, FLAG_BY_KEY, PAYMENT_ENV_ONLY, parseEnvBoolean } from './catalog.js';
-import { flagValue, isEnabled, isFlagKilled, setFlagEvaluatorForTests } from './evaluate.js';
+import {
+  FLAGS,
+  FLAG_BY_KEY,
+  PAYMENT_ENV_ONLY,
+  parseEnvBoolean,
+  paymentEnvEnabled,
+} from './catalog.js';
+import {
+  flagValue,
+  isEnabled,
+  isEnabledOnList,
+  isFlagKilled,
+  setFlagEvaluatorForTests,
+} from './evaluate.js';
 import { hashFamilyIdForEvents, hashFamilyIdForFlags } from './hash.js';
 import { evaluateLoadedFlag, featureFlagHash } from './local.js';
 
@@ -108,7 +120,8 @@ describe('kill switch (PostHog path on)', () => {
 
   it('does not treat unset as a kill', () => {
     setFlagEvaluatorForTests(() => true);
-    expect(isEnabled('f14', 'fam-a', { ...ON })).toBe(true);
+    expect(isEnabled('voice', 'fam-a', { ...ON })).toBe(true);
+    expect(isEnabled('f14', 'fam-a', { ...ON })).toBe(false);
     expect(isFlagKilled('f14', { ...ON })).toBe(false);
   });
 
@@ -154,7 +167,9 @@ describe('PostHog evaluation', () => {
       seen.push(args);
       return true;
     });
-    expect(isEnabled('linq-stickers', 'fam-1', { ...ON })).toBe(true);
+    expect(isEnabled('linq-stickers', 'fam-1', { ...ON, LINQ_STICKERS_ENABLED: 'true' })).toBe(
+      true,
+    );
     expect(seen).toHaveLength(1);
     expect(seen[0]?.key).toBe('linq-stickers');
     expect(seen[0]?.distinctId).toBe(hashFamilyIdForFlags('fam-1', 'test-salt'));
@@ -213,9 +228,12 @@ describe('multivariate claim-reader-mode', () => {
     expect(isEnabled('claim-reader-mode', 'fam-a', { ...ON })).toBe(false);
   });
 
-  it('PostHog variant wins when the env is not a kill', () => {
+  it('a lower PostHog variant wins over an env that names a higher one, and not over unset', () => {
     setFlagEvaluatorForTests(() => 'shadow');
-    expect(flagValue('claim-reader-mode', 'fam-a', { ...ON })).toBe('shadow');
+    expect(flagValue('claim-reader-mode', 'fam-a', { ...ON, CLAIM_READER_MODE: 'enforce' })).toBe(
+      'shadow',
+    );
+    expect(flagValue('claim-reader-mode', 'fam-a', { ...ON })).toBe('enforce');
   });
 
   it('a default-off multivariate keeps its exact parse', () => {
@@ -300,6 +318,29 @@ describe('sync local evaluation', () => {
       ),
     ).toBe(false);
   });
+
+  it('a per-family flag cannot answer a read with no family, unless it is 0% for everyone', () => {
+    const read = (rollout_percentage: number) =>
+      evaluateLoadedFlag(
+        {
+          groupTypeMapping: { '0': 'family' },
+          featureFlagsByKey: {
+            f14: {
+              key: 'f14',
+              active: true,
+              filters: {
+                aggregation_group_type_index: 0,
+                groups: [{ properties: [], rollout_percentage }],
+              },
+            },
+          },
+        },
+        'f14',
+        'hale-process',
+      );
+    expect(read(100)).toBeUndefined();
+    expect(read(0)).toBe(false);
+  });
 });
 
 describe('an env-only flag, read before any family is known', () => {
@@ -318,8 +359,10 @@ describe('an env-only flag, read before any family is known', () => {
     expect(
       isEnabled('ingest-body-max', undefined, { ...ON, INGEST_BODY_MAX_ENABLED: 'true\n' }),
     ).toBe(false);
-    // Positive control: a flag PostHog decides is on from that same answer.
-    expect(isEnabled('f14', undefined, ON)).toBe(true);
+    // Positive control: the evaluator is live, and the exact value is what lights the flag.
+    expect(
+      isEnabled('ingest-body-max', undefined, { ...ON, INGEST_BODY_MAX_ENABLED: 'true' }),
+    ).toBe(true);
   });
 
   it('never lights the in-thread onboarding from a PostHog 100% rollout', () => {
@@ -359,6 +402,64 @@ describe('an env-only flag, read before any family is known', () => {
       isEnabled('group-loop-guard', undefined, { ...ON, GROUP_LOOP_GUARD_ENABLED: 'true' }),
     ).toBe(true);
     expect(FLAG_BY_KEY['group-loop-guard'].envOnly).toBe(true);
+  });
+
+  it('VIL-871: PostHog cannot light or darken the signup run record', () => {
+    setFlagEvaluatorForTests(() => true);
+    expect(isEnabled('signup-run-record', undefined, ON)).toBe(false);
+    expect(
+      isEnabled('signup-run-record', undefined, { ...ON, SIGNUP_RUN_RECORD_ENABLED: 'true\n' }),
+    ).toBe(false);
+    setFlagEvaluatorForTests(() => false);
+    expect(
+      isEnabled('signup-run-record', undefined, { ...ON, SIGNUP_RUN_RECORD_ENABLED: 'true' }),
+    ).toBe(true);
+  });
+});
+
+describe('VIL-871 · a signup family list narrows its flag and never lights it', () => {
+  const LISTED = 'fam-a';
+
+  it.each([
+    ['authorized-signup', 'AUTHORIZED_SIGNUP_ENABLED', 'on', 'AUTHORIZED_SIGNUP_FAMILIES'],
+    [
+      'registration-plan-run',
+      'REGISTRATION_PLAN_RUN_ENABLED',
+      'true',
+      'REGISTRATION_PLAN_RUN_FAMILIES',
+    ],
+  ])('%s', (key, env, on, list) => {
+    const lit = { [env]: on, [list]: `${LISTED}, fam-b` };
+    expect(isEnabledOnList(key, LISTED, lit)).toBe(true);
+    expect(isEnabledOnList(key, 'fam-z', lit)).toBe(false);
+    expect(isEnabled(key, 'fam-z', lit)).toBe(false);
+    expect(isEnabledOnList(key, LISTED, { [list]: LISTED })).toBe(false);
+    for (const empty of ['', ' , ']) {
+      expect(isEnabledOnList(key, 'fam-z', { [env]: on, [list]: empty })).toBe(true);
+    }
+    // PostHog answers for the whole process; the list still takes families away from a yes.
+    const asked: string[] = [];
+    setFlagEvaluatorForTests(({ distinctId }) => {
+      asked.push(distinctId);
+      return true;
+    });
+    expect(isEnabledOnList(key, LISTED, { ...ON, ...lit })).toBe(true);
+    expect(isEnabledOnList(key, 'fam-z', { ...ON, ...lit })).toBe(false);
+    expect(asked).toEqual(['hale-process', 'hale-process']);
+    setFlagEvaluatorForTests(() => false);
+    expect(isEnabledOnList(key, LISTED, { ...ON, ...lit })).toBe(false);
+  });
+
+  it('the payment list narrows the env-only payment flag and never lights it', () => {
+    const env = 'BROWSER_USE_SIGNUP_PAYMENT_ENABLED';
+    const lit = { [env]: 'true', BROWSER_USE_SIGNUP_PAYMENT_FAMILIES: LISTED };
+    expect(paymentEnvEnabled(env, LISTED, lit)).toBe(true);
+    expect(paymentEnvEnabled(env, 'fam-z', lit)).toBe(false);
+    expect(paymentEnvEnabled(env, LISTED, { BROWSER_USE_SIGNUP_PAYMENT_FAMILIES: LISTED })).toBe(
+      false,
+    );
+    expect(paymentEnvEnabled(env, 'fam-z', { [env]: 'true' })).toBe(true);
+    expect(paymentEnvEnabled(env, LISTED, { ...lit, [env]: 'true\n' })).toBe(false);
   });
 });
 

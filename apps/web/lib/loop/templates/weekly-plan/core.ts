@@ -1,5 +1,5 @@
 import type { WeekPlanItem } from '@hale/db';
-import { deriveStage } from '@hale/types';
+import { deriveStage, nameAnywhereSource, nameSource } from '@hale/types';
 import { isGsm7 } from '~/lib/channel/sms-segments';
 import { type ChildNameLevel, loopChildName } from '~/lib/loop/prefs';
 import type { PlanChild } from './payload';
@@ -111,10 +111,14 @@ export function strippedWhat(item: WeekPlanItem, children: readonly PlanChild[])
   return item.title;
 }
 
+/** A noncharacter: no text holds it, and it is not a letter beside another name. */
+const NAME_WAS_HERE = '\uFDD0';
+
 /** The item's "what" with the baked first name re-leveled to the parent's dial
  * (email shows titles). first_name is a no-op; relation/generic swap in "your
  * daughter" / "your kid"; a teen (already generic in the artifact) has no name to
- * swap and stays generic — the age gate can only make it more private. */
+ * swap and stays generic — the age gate can only make it more private. The name's letters go
+ * wherever they stand ("Emmas", Ивана); in another case, only where they stand as a name. */
 export function leveledWhat(
   item: WeekPlanItem,
   children: readonly PlanChild[],
@@ -122,10 +126,15 @@ export function leveledWhat(
   now: Date,
 ): string {
   const child = itemChild(item, children);
-  if (!child?.name) return item.title;
+  const name = child?.name?.trim();
+  if (!child || !name) return item.title;
   const leveled = loopChildName(child, level, now);
   if (leveled === child.name) return item.title;
-  return item.title.includes(child.name) ? item.title.replace(child.name, leveled) : item.title;
+  // Held until both readings are done, or the second would read what the first wrote.
+  return item.title
+    .replaceAll(name, NAME_WAS_HERE)
+    .replace(new RegExp(nameAnywhereSource(name), 'giu'), NAME_WAS_HERE)
+    .replaceAll(NAME_WAS_HERE, () => leveled);
 }
 
 // ── Voice re-leveling (render-time privacy for the model-composed strings) ──────
@@ -134,17 +143,10 @@ export function leveledWhat(
 // — so a name baked into the voice must be re-leveled HERE, the same seam the titles use
 // (loopChildName), or the narrative leaks a name the deterministic facts already redact.
 
-/** Escape a literal for embedding in a RegExp source. */
-function escapeRegExp(literal: string): string {
-  return literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-/** A whole-word matcher for a child's name: not flanked by a letter on either side, so
- * "Maya" and the possessive "Maya's" match (apostrophe is a non-letter boundary) but a
- * name that is a substring of another word ("Al" in "Also") does not. Unicode-aware so
- * accented names ("Chloé") are bounded correctly. */
+/** A whole-word matcher for a child's name ({@link nameSource}): "Maya" and the possessive
+ * "Maya's" match, a name that is a substring of another word ("Al" in "Also") does not. */
 function nameWordRegExp(name: string, flags: string): RegExp {
-  return new RegExp(`(?<!\\p{L})${escapeRegExp(name)}(?!\\p{L})`, flags);
+  return new RegExp(nameSource(name.trim()), flags);
 }
 
 /** Re-level every baked child first name inside a model-composed voice string to the
@@ -159,7 +161,7 @@ export function relevelNames(
 ): string {
   let out = text;
   for (const child of children) {
-    if (!child.name) continue;
+    if (!child.name?.trim()) continue;
     const leveled = loopChildName(child, level, now);
     if (leveled === child.name) continue;
     out = out.replace(nameWordRegExp(child.name, 'gu'), leveled);
@@ -179,7 +181,7 @@ export function safeVoiceLine(
 ): string | null {
   const releveled = relevelNames(text, children, level, now);
   for (const child of children) {
-    if (!child.name) continue;
+    if (!child.name?.trim()) continue;
     if (loopChildName(child, level, now) === child.name) continue;
     if (nameWordRegExp(child.name, 'iu').test(releveled)) return null;
   }

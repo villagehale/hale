@@ -14,8 +14,10 @@ import {
   linqApiKey,
   linqFromE164,
   linqVoiceMemosEnabled,
+  oneLinqKeyPerMessage,
   parentSendReceiptEnabled,
 } from './config';
+import { noteGroupReplySent } from './group-reply-tally';
 
 /**
  * VIL-335 — the outbound Linq leg. Raw `fetch`, no SDK. Every partner call
@@ -90,6 +92,9 @@ export function refuseGarbledText(text: string): void {
   throw new LinqSendError(GARBLED_TEXT, 0, true);
 }
 
+/** VIL-758 · stopped at Hale's own door before any fetch, and worth another try. */
+export const HELD_CONSENT_UNENDED = 'held_consent_unended';
+
 /** The statuses that prove Linq rejected the request, rather than took it and answered badly. */
 const LINQ_CERTAIN_REFUSALS: ReadonlySet<number> = new Set([400, 401, 403, 404, 422]);
 
@@ -112,7 +117,9 @@ export function linqSendMayHaveLanded(err: unknown): boolean {
   if (!parentSendReceiptEnabled()) return false;
   let current: unknown = err;
   for (let depth = 0; depth < 6 && current != null; depth += 1) {
-    if (current instanceof LinqSendError) return !linqRefusedForCertain(current);
+    if (current instanceof LinqSendError) {
+      return current.code !== HELD_CONSENT_UNENDED && !linqRefusedForCertain(current);
+    }
     current = (current as { cause?: unknown }).cause;
   }
   return false;
@@ -515,6 +522,7 @@ export async function sendLinqParts(input: {
   }
   const providerMessageId = readLinqMessageId(result.payload);
   if (!providerMessageId) throw new LinqSendError('missing_message_id', result.status, false);
+  noteGroupReplySent(input.chatId, providerMessageId);
   return { providerMessageId };
 }
 
@@ -556,6 +564,7 @@ export async function sendLinqExperience(input: {
   }
   const providerMessageId = readLinqMessageId(result.payload);
   if (!providerMessageId) throw new LinqSendError('missing_message_id', result.status, false);
+  noteGroupReplySent(input.chatId, providerMessageId);
   return { providerMessageId };
 }
 
@@ -566,6 +575,11 @@ export async function sendLinqExperience(input: {
  * thread target Linq will not accept must not swallow it. A missing key, a
  * local parts rejection, or a retryable outage still throws: those are not
  * "reply_to was the problem".
+ *
+ * Lit for one key per message, a form whose answer does not prove a refusal (a 409 for a
+ * mention in a 1:1, a 408) is followed by the next form under the SAME key, so Linq drops
+ * the copy when it already took the first. A certain refusal moves the next form to its own
+ * key, and a certain refusal of a later form never hides an unclear earlier one.
  */
 export async function sendLinqChatMessage(input: {
   chatId: string;
@@ -585,6 +599,10 @@ export async function sendLinqChatMessage(input: {
    * the same key instead.
    */
   plainResendOnlyIfRefused?: boolean;
+  /** Lit for one key per message: every form here keeps `sendKey`, whatever Linq answers,
+   * because Linq may already hold it (words after their effect form, a link's text after its
+   * preview, a retaken Google card), or because the caller's next send must know the key. */
+  keyMayBeTaken?: boolean;
   fetch?: typeof fetch;
 }): Promise<{ providerMessageId: string }> {
   const send = (
@@ -609,8 +627,18 @@ export async function sendLinqChatMessage(input: {
       sendKey,
       fetch: input.fetch,
     });
+  const oneKey = oneLinqKeyPerMessage();
+  const baseKey = input.sendKey ?? (oneKey ? randomUUID() : undefined);
+  const resendUnclear = oneKey ? !input.plainResendOnlyIfRefused : !parentSendReceiptEnabled();
+  let key = baseKey;
+  let unclear: LinqSendError | null = null;
+  const nextForm = (err: LinqSendError, form: 'unmentioned' | 'plain'): void => {
+    if (oneKey && !linqRefusedForCertain(err)) unclear ??= err;
+    const keepsKey = unclear !== null || (oneKey && input.keyMayBeTaken === true);
+    if (!keepsKey && baseKey !== undefined) key = `${baseKey}:${form}`;
+  };
   try {
-    return await send(input.replyTo, input.mention, input.sendKey);
+    return await send(input.replyTo, input.mention, key);
   } catch (first) {
     let err = first;
     // Keep a valid mention on the unthreaded retry unless Linq refused the mention itself.
@@ -620,7 +648,7 @@ export async function sendLinqChatMessage(input: {
       err instanceof LinqSendError &&
       err.permanent &&
       MENTION_REFUSED.has(err.code) &&
-      (!parentSendReceiptEnabled() || linqRefusedForCertain(err))
+      (resendUnclear || linqRefusedForCertain(err))
     ) {
       // Code and status only. The handle, the body, and the chat id stay out (rule #1).
       console.warn(
@@ -628,12 +656,9 @@ export async function sendLinqChatMessage(input: {
         'linq: mention refused — sending the answer without a mention',
       );
       mentionForRetry = undefined;
+      nextForm(err, 'unmentioned');
       try {
-        return await send(
-          input.replyTo,
-          undefined,
-          input.sendKey === undefined ? undefined : `${input.sendKey}:unmentioned`,
-        );
+        return await send(input.replyTo, undefined, key);
       } catch (inner) {
         err = inner;
       }
@@ -643,22 +668,21 @@ export async function sendLinqChatMessage(input: {
       !(err instanceof LinqSendError) ||
       !err.permanent ||
       err.httpStatus < 400 ||
-      ((input.plainResendOnlyIfRefused || parentSendReceiptEnabled()) &&
-        !linqRefusedForCertain(err))
+      ((input.plainResendOnlyIfRefused || !resendUnclear) && !linqRefusedForCertain(err))
     ) {
-      throw err;
+      throw unclear ?? err;
     }
     // Code and status only. The body and the chat id stay out of the log (rule #1).
     console.warn(
       { code: err.code, httpStatus: err.httpStatus },
       'linq: reply_to refused — sending the answer without a thread target',
     );
-    // The plain resend is a second leg of the same send, so it carries its own key.
-    return await send(
-      undefined,
-      mentionForRetry,
-      input.sendKey === undefined ? undefined : `${input.sendKey}:plain`,
-    );
+    nextForm(err, 'plain');
+    try {
+      return await send(undefined, mentionForRetry, key);
+    } catch (last) {
+      throw unclear ?? last;
+    }
   }
 }
 
@@ -1383,6 +1407,7 @@ export async function sendLinqPoll(input: {
   if (!result.ok) throw new LinqSendError(result.code, result.status, result.permanent);
   const envelope = readLinqPollEnvelope(result.payload);
   if (!envelope) throw new LinqSendError('missing_message_id', result.status, false);
+  noteGroupReplySent(input.chatId, envelope.messageId);
   return envelope;
 }
 
@@ -1448,7 +1473,8 @@ export async function sendLinqEffect(input: {
     replyTo: input.replyTo,
     effect: input.effect,
     ...(input.mention ? { mention: input.mention } : {}),
-    ...(input.sendKey ? { sendKey: input.sendKey } : {}),
+    // The words that may follow go under this one key, so no form of the effect leaves it.
+    ...(input.sendKey ? { sendKey: input.sendKey, keyMayBeTaken: true } : {}),
     fetch: input.fetch,
   });
 }
@@ -1786,6 +1812,10 @@ export function createLinqTextTransport(deps: {
         decorations: input.decorations,
         replyTo: deps.replyToMessageId ? { messageId: deps.replyToMessageId } : undefined,
         ...(mention ? { mention } : {}),
+        ...(input.sendKey && (input.keyAlways || oneLinqKeyPerMessage())
+          ? { sendKey: input.sendKey }
+          : {}),
+        ...(input.keyMayBeTaken ? { keyMayBeTaken: true } : {}),
         fetch: deps.fetch,
       });
       return {

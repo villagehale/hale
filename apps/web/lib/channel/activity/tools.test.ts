@@ -357,6 +357,7 @@ describe('find_activities', () => {
     });
 
     it('does not raise Max above two calls while the flag is off', async () => {
+      vi.stubEnv('MAX_ENTITLEMENTS_ENABLED', 'false');
       const seen: unknown[] = [];
       const tool = findActivitiesTool({
         reader: reader(),

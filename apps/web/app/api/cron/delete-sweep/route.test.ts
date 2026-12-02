@@ -15,6 +15,7 @@ const runDeletionSweepMock = vi.fn();
 const sweepRecordRetentionMock = vi.fn();
 const sweepExpiredProviderSessionsMock = vi.fn();
 const pageOpsMock = vi.fn();
+const dropStrandedWhileOffMock = vi.fn();
 
 vi.mock('~/lib/db', () => ({ db: () => ({}) }));
 vi.mock('~/lib/cron/heartbeat', () => ({ stampCronHeartbeat: vi.fn() }));
@@ -22,6 +23,10 @@ vi.mock('~/lib/rights/delete', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/lib/rights/delete')>()),
   runDeletionSweep: (...args: unknown[]) => runDeletionSweepMock(...args),
   sweepMessageRetention: async () => ({ messages: 0 }),
+}));
+vi.mock('~/lib/rights/orphan-users', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/lib/rights/orphan-users')>()),
+  dropStrandedWhileOff: (...args: unknown[]) => dropStrandedWhileOffMock(...args),
 }));
 vi.mock('~/lib/rights/record-retention', () => ({
   sweepRecordRetention: (...args: unknown[]) => sweepRecordRetentionMock(...args),
@@ -54,6 +59,13 @@ function summaryWithGoogleRow(): DeletionSweepSummary {
     pastGoogleWait: { unconfirmed: 0, endFailed: 0, page: 'nothing_to_page' },
     google: [{ integrationId: INTEGRATION_ID, provider: 'gcal', google: 'revoked' }],
     undecodableIntake: { sessions: 0, page: 'nothing_to_page' },
+    erasureBilling: {
+      cancelled: 0,
+      notEnded: 0,
+      erasedNotEnded: 0,
+      unboundLeft: 0,
+      page: 'nothing_to_page',
+    },
   };
 }
 
@@ -63,9 +75,13 @@ describe('GET /api/cron/delete-sweep — counts only', () => {
     vi.stubEnv('CRON_SECRET', SECRET);
     vi.spyOn(console, 'info').mockImplementation(() => {});
     runDeletionSweepMock.mockReset().mockResolvedValue(summaryWithGoogleRow());
-    sweepRecordRetentionMock
-      .mockReset()
-      .mockResolvedValue({ removedEpisodesBlanked: 0, proactiveCandidatesDeleted: 0 });
+    sweepRecordRetentionMock.mockReset().mockResolvedValue({
+      removedEpisodesBlanked: 0,
+      proactiveCandidatesDeleted: 0,
+      billingNoticesStripped: 0,
+      emailHandlesDeleted: 0,
+    });
+    dropStrandedWhileOffMock.mockReset().mockResolvedValue(0);
     sweepExpiredProviderSessionsMock
       .mockReset()
       .mockResolvedValue({ deleted: 0, remotePending: 0, remoteFailed: 0 });
@@ -137,6 +153,54 @@ describe('GET /api/cron/delete-sweep — counts only', () => {
     });
     // The error's own words never leave: they can echo a row.
     expect(JSON.stringify(body)).not.toContain('statement timeout');
+  });
+
+  it('pages and fails the hour when one person of the orphan sweep failed, and the steps after it run', async () => {
+    runDeletionSweepMock.mockResolvedValue({
+      ...summaryWithGoogleRow(),
+      orphans: { ...emptyOrphanSweepSummary(), swept: 2, failed: 1 },
+    });
+    const { GET } = await import('./route');
+
+    const res = await GET(
+      new Request('http://localhost/api/cron/delete-sweep', {
+        headers: { authorization: `Bearer ${SECRET}` },
+      }),
+    );
+
+    expect(pageOpsMock.mock.calls.map((call) => call[1])).toEqual([
+      { site: 'retention_step_failed', facts: { step: 'orphan_sweep' } },
+    ]);
+    expect(res.status).toBe(500);
+    expect(await res.json()).toMatchObject({
+      ok: false,
+      erased: 1,
+      orphans: { swept: 2, failed: 1 },
+      orphanSweep: { failed: true, page: 'paged' },
+    });
+    expect(sweepExpiredProviderSessionsMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops the rows of stranded people past their window even when the deletion sweep throws', async () => {
+    runDeletionSweepMock.mockRejectedValue(new Error('a file could not be removed'));
+    dropStrandedWhileOffMock.mockResolvedValue(2);
+    const { GET } = await import('./route');
+
+    const res = await GET(
+      new Request('http://localhost/api/cron/delete-sweep', {
+        headers: { authorization: `Bearer ${SECRET}` },
+      }),
+    );
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toMatchObject({
+      deletionSweep: { failed: true, page: 'paged' },
+      strandedDropped: 2,
+    });
+    expect(console.info).toHaveBeenCalledWith(
+      { strandedDropped: 2 },
+      'cron/delete-sweep: dropped records of stranded people while the account sweep is off',
+    );
   });
 
   it('pages nothing when every step runs', async () => {

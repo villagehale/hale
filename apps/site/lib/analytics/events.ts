@@ -71,6 +71,10 @@ export type AnalyticsEvent =
   // per view. The only signal the page has about whether the scroll earns the
   // CTA at the bottom of it.
   | 'landing_scroll'
+  // The same milestones on /pricing, any locale: 25/50/75/100, at most once per depth per
+  // view (components/landing-scroll-analytics.tsx). Its own name so a pricing read never
+  // counts as landing engagement. Added 2026-12-01 after the ad-funnel read.
+  | 'pricing_scroll'
   // Holiday promo: a tap on a Plus or Max sale button, which opens Stripe
   // Checkout on this site. Properties: cta_placement, promo_phase
   // (black_friday / holiday), currency (CAD / USD), plan (plus / max). The promo's
@@ -79,6 +83,20 @@ export type AnalyticsEvent =
   // The web funnel's first step after the landing: one per arrival on /pricing in any
   // locale (lib/analytics/funnel-views.ts). Carries the provider's attribution keys.
   | 'pricing_viewed'
+  // What was tapped on /pricing, in any locale: a buy button or a Text Hale door (beside
+  // its own event) or an FAQ row, with the words on it
+  // (lib/analytics/pricing-tap.ts). It counts taps on that page. The funnel still reads
+  // promo_cta_click, cta_text_click and cta_message_click, so never add the two.
+  | 'pricing_tap'
+  // A tap from a homepage (any locale) through to pricing (any locale), once per tap, on
+  // whichever door. The ads' secondary signal: the same tap goes to Google Ads and Meta
+  // (lib/analytics/homepage-pricing-click.ts). It says nothing of the page opening, which
+  // is pricing_viewed. Dark unless HOMEPAGE_PRICING_CLICK_EVENT_ENABLED.
+  | 'homepage_pricing_click'
+  // The /pricing headline test (PRICING_HEADLINE_FLAG): this tab was shown its headline.
+  // Once per assignment. Which one is on every event of the tab, stamped by the provider
+  // (lib/analytics/pricing-headline.ts). Nothing fires it while the flag is off.
+  | 'pricing_headline_exposed'
   // Server-only, from /api/checkout, after Stripe returns a session id.
   // Distinct id is `cs:` plus a hash of that id. Emits when the funnel flag
   // is on, or when this site's web analytics flag is already on.

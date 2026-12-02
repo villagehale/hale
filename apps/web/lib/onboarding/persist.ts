@@ -4,6 +4,7 @@ import { type Database, schema } from '@hale/db';
 import type { ChildGender, FamilyStage } from '@hale/types';
 import type { Session } from 'next-auth';
 import { auth } from '~/auth';
+import { lockAccount } from '~/lib/account-lock';
 import { authConfigured } from '~/lib/auth-config';
 import { db as defaultDb } from '~/lib/db';
 import { type AuthIdentity, ensureUserRow, resolveFamilyForUser } from '~/lib/family';
@@ -126,6 +127,9 @@ export async function provisionAndWriteChildren(
   children: ReadonlyArray<ChildPersist>,
 ): Promise<{ familyId: string }> {
   const userId = await ensureUserRow(identity, tx);
+  if ((await lockAccount(tx, identity.externalAuthId)) !== userId) {
+    throw new Error('provisionAndWriteChildren: the account was closed before it was seated');
+  }
 
   const inserted = await tx
     .insert(schema.families)

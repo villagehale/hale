@@ -3026,10 +3026,10 @@ describe('a late stop reaches every record on the number, only its owner superse
     await reenrolOnStart(
       db.database,
       {
-        userId: u.parentUserId,
-        familyId: u.familyId,
         phoneE164: PHONE_A,
         verbatimReply: 'start again please',
+        providerMessageId: `start-${u.parentUserId}`,
+        sentAt: ago(10),
       },
       ago(10),
     );

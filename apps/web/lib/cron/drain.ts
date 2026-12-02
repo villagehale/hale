@@ -42,6 +42,7 @@ import type { ChannelMessageReceivedJob } from '~/lib/channel/inbound-route';
 import type { LoopMessage } from '~/lib/channel/types';
 import { POLICY_VERSION } from '~/lib/consent';
 import { bindInboundQueue } from '~/lib/cron/singleton-fetch';
+import { startBoss } from '~/lib/pg-boss-start';
 import { queueSchema } from '~/lib/preview/family-scope';
 
 /**
@@ -166,6 +167,9 @@ export interface DrainBoss {
 export interface DrainHandlers {
   runOrchestrator: typeof runOrchestrator;
   executeApprovedAction: typeof executeApprovedAction;
+  /** Page #ops for an approval that spent every retry. Bound to a db by the caller; a
+   * throw re-queues the dead-letter job. */
+  approvedActionDead: (actionId: string) => Promise<void>;
   /** Materialize one family's feed rank (upsertFeedRank), bound to a db by the
    * caller — injected so the drain loop is testable without a real ranker/db. */
   rerank: (familyId: string) => Promise<void>;
@@ -557,6 +561,25 @@ async function processDeadSendJob(
 }
 
 /**
+ * A yes that spent every retry: a parent approved something and nothing was done. The
+ * draft is still theirs to approve again, so #ops hears of it and nothing else is owed. A
+ * payload that cannot be read is dropped by name (rule #11).
+ */
+async function processDeadApproval(
+  deps: DrainDeps,
+  job: { id: string; data: unknown },
+): Promise<'processed' | 'dropped'> {
+  const parsed = approvedActionPayloadSchema.safeParse(job.data);
+  deps.log.error(
+    { queue: ACTIONS_DLQ, jobId: job.id, outcome: JOB_RETRIES_EXHAUSTED },
+    'drain: job ran out of retries — dead-lettered',
+  );
+  if (!parsed.success) return 'dropped';
+  await deps.handlers.approvedActionDead(parsed.data.action_id);
+  return 'dropped';
+}
+
+/**
  * The dead letters that owe a COUNT and nothing more: an orchestrator or rerank job
  * that spent every retry has its own durable residue (the event row, the action row,
  * the open promise the hourly sweep re-selects), so the named outcome here is the
@@ -686,7 +709,7 @@ const DRAIN_PLAN = [
   { queue: EVENTS_QUEUE, process: processIngestedJob },
   { queue: EVENTS_DLQ, process: processDeadJobFor(EVENTS_DLQ) },
   { queue: ACTIONS_QUEUE, process: processApprovedJob },
-  { queue: ACTIONS_DLQ, process: processDeadJobFor(ACTIONS_DLQ) },
+  { queue: ACTIONS_DLQ, process: processDeadApproval },
   { queue: RERANK_QUEUE, process: processRerankJob },
   { queue: RERANK_DLQ, process: processDeadJobFor(RERANK_DLQ) },
   // BEFORE the queue it belongs to, unlike every pair above: the deep queue eats
@@ -975,8 +998,7 @@ export async function runDrainCron(options: DrainOptions = {}): Promise<DrainSum
   // Approved send_email actions leave from the approving parent's own Gmail.
   const sendEmail = createGmailEmailSender(db());
 
-  const boss = new PgBoss(drainBossConfig(connectionString));
-  await boss.start();
+  const boss = await startBoss(() => new PgBoss(drainBossConfig(connectionString)));
   try {
     return await drainHotQueues(
       {
@@ -991,6 +1013,10 @@ export async function runDrainCron(options: DrainOptions = {}): Promise<DrainSum
               googleCalendar: googlePlacement,
               sendEmail,
             }),
+          approvedActionDead: (actionId) =>
+            failurePageOpsPager(db)
+              .page({ site: 'approved_action_dead', facts: {}, ref: actionId })
+              .then(() => undefined),
           rerank: (familyId) => upsertFeedRank(db(), familyId).then(() => undefined),
           channelSend: (message) =>
             dispatchAndReleaseHold(
@@ -1021,7 +1047,12 @@ export async function runDrainCron(options: DrainOptions = {}): Promise<DrainSum
               '~/lib/integrations/team-schedule'
             );
             const { createOutboundTransport } = await import('~/lib/channel/outbound-transport');
-            const ports = teamSchedulePortsFor(db(), createOutboundTransport(), familyId, new Date());
+            const ports = teamSchedulePortsFor(
+              db(),
+              createOutboundTransport(),
+              familyId,
+              new Date(),
+            );
             await applyTeamScheduleEffects(db(), { actionId, familyId }, ports.driver);
           },
         },

@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import type { Locale } from '~/i18n/routing';
 import { notFoundMetadata } from '~/lib/site/not-found-copy';
 import { shareQueryForRequest } from '~/lib/site/share-cards';
+import { assertLocale } from '~/i18n/known-locale';
 
 /**
  * Unknown paths under a locale. next-intl only renders `not-found.tsx` when a
@@ -18,6 +19,7 @@ export async function generateMetadata({
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
   const { locale } = await params;
+  assertLocale(locale);
   return notFoundMetadata(locale, await shareQueryForRequest(locale, await searchParams));
 }
 

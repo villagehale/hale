@@ -8,6 +8,8 @@ import { inboundDrainOrigin, kickDrain } from '~/lib/cron/kick-drain';
 // Node runtime: signature verification is node:crypto HMAC, and the handler
 // reaches pg-boss. Neither runs on the edge runtime.
 export const runtime = 'nodejs';
+// LINQ_INBOUND_MAX_DURATION_SECONDS. A literal because the platform reads it from source.
+export const maxDuration = 300;
 
 /**
  * POST /api/channels/linq/inbound — an iMessage a parent sends Hale (VIL-335).

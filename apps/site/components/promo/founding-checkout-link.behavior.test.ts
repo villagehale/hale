@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { checkoutEventId } from '@hale/types';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -108,6 +109,7 @@ afterEach(async () => {
   });
   localStorage.clear();
   sessionStorage.clear();
+  document.documentElement.lang = 'en';
   document.body.replaceChildren();
   (window as Window & { fbq?: unknown }).fbq = undefined;
   resetConsentDocumentState();
@@ -139,12 +141,52 @@ describe('the sale button', () => {
     expect(assigned).toEqual([]);
   });
 
-  it('posts once for a double tap', async () => {
+  it('posts once for a double tap and shows that checkout is opening', async () => {
+    document.documentElement.lang = 'en';
     const anchor = await mount('plus');
     await tap(anchor);
+    expect(anchor.getAttribute('aria-busy')).toBe('true');
+    expect(anchor.getAttribute('data-opening')).toBe('true');
+    expect(anchor.textContent).toContain('Opening checkout…');
     vi.setSystemTime(Date.now() + 400);
     expect(await tap(anchor)).toBe(false);
     expect(posted).toHaveLength(1);
+  });
+
+  it('names the wait in the page language', async () => {
+    document.documentElement.lang = 'fr';
+    const french = await mount('plus');
+    await tap(french);
+    expect(french.textContent).toContain('On ouvre le paiement…');
+    document.documentElement.lang = 'zh';
+    vi.setSystemTime(Date.now() + 2_500);
+    const chinese = await mount('max');
+    await tap(chinese);
+    expect(chinese.textContent).toContain('正在打开付款…');
+  });
+
+  it('clears the spinner when a restored page comes back, and after eight seconds', async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-30T18:00:00.000Z'));
+    const anchor = await mount('plus');
+    await tap(anchor);
+    expect(anchor.textContent).toContain('Opening checkout…');
+    const restored = new Event('pageshow');
+    Object.defineProperty(restored, 'persisted', { value: true });
+    await act(async () => {
+      window.dispatchEvent(restored);
+    });
+    expect(anchor.textContent).toBe('Get it');
+    expect(anchor.hasAttribute('data-opening')).toBe(false);
+
+    await tap(anchor);
+    expect(anchor.textContent).toContain('Opening checkout…');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(8_000);
+    });
+    expect(anchor.textContent).toBe('Get it');
+    expect(anchor.hasAttribute('aria-busy')).toBe(false);
   });
 
   it('posts the same tap again when the visitor taps after a slow wait, and a new one after leaving', async () => {
@@ -182,7 +224,12 @@ describe('the sale button', () => {
     expect(new Headers(init?.headers).get('x-hale-checkout')).toBe('json');
     expect(new URLSearchParams(String(init?.body)).get('tap')).toMatch(/^\d{13}[0-9a-f]{32}$/);
     expect(fbq.mock.calls).toEqual([
-      ['track', 'InitiateCheckout', { value: 59, currency: 'CAD' }, { eventID: 'cs_test_1' }],
+      [
+        'track',
+        'InitiateCheckout',
+        { value: 59, currency: 'CAD' },
+        { eventID: checkoutEventId('cs_test_1') },
+      ],
     ]);
     expect(posted).toEqual([]);
   });
@@ -270,9 +317,11 @@ describe('the sale button', () => {
       vi.stubEnv(FLAG, value);
       const anchor = await mount('plus');
       expect(await tap(anchor)).toBe(true);
+      vi.setSystemTime(Date.now() + 2_500);
       window.history.replaceState(null, '', '/pricing?utm_source=meta');
       expect(await tap(anchor)).toBe(false);
       expect(assigned).toEqual(['/api/checkout?tier=plus&utm_source=meta']);
+      vi.setSystemTime(Date.now() + 2_500);
       consented();
       const fetchImpl = vi.fn(async (_url: string, _init: RequestInit) => session());
       vi.stubGlobal('fetch', fetchImpl);

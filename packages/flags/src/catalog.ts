@@ -30,8 +30,9 @@ export interface FlagSpec {
   parser: FlagParser;
   /** Code default when the env is unset (and PostHog did not answer). */
   default: boolean | string;
+  /** From off to fully on: PostHog may only move a value toward the front. */
   variants?: readonly string[];
-  /** Multivariate variant treated as ON for isEnabled and for 100% sync. */
+  /** Multivariate variant treated as ON. */
   onVariant?: string;
   /**
    * Multivariate kill variant, for one whose default is ON. The env value, trimmed, picks
@@ -43,14 +44,18 @@ export interface FlagSpec {
   offVariant?: string;
   allowlistEnv?: string;
   allowlistMode?: AllowlistMode;
+  /**
+   * `both` only: the one whole allowlist value that means every family. Compared byte for
+   * byte, never as a list entry, so a stray newline, a case or a comma is not everybody.
+   */
+  allowlistAll?: string;
   /** Extra AND on the env path only (e.g. preview-only mentions). */
   envAlso?: { env: string; value: string };
   /** Catalog + sync only — no reader is wired on this branch. */
   upcoming?: boolean;
   /**
    * Read from the env in every mode and never created in PostHog. For a gate that runs
-   * before any family is known: PostHog answers a family-scoped flag "off" for no family,
-   * and a 100% rollout would turn it on with no env value at all.
+   * before any family is known, or one PostHog must not be able to switch off either.
    */
   envOnly?: boolean;
 }
@@ -90,6 +95,9 @@ export const FLAGS = [
     allowlistMode: 'arm',
   }),
   exact('browser-use-signup', 'BROWSER_USE_SIGNUP_ENABLED'),
+  // VIL-825. The refusals of the signup engines. Exact `true`. Env-only: PostHog can turn any
+  // other flag down, and down is the unsafe side of this one.
+  exact('browser-use-signup-hardening', 'BROWSER_USE_SIGNUP_HARDENING_ENABLED', { envOnly: true }),
   exact('browser-use-watch', 'BROWSER_USE_WATCH_ENABLED'),
   exact('calendar-alert', 'CALENDAR_ALERT_ENABLED'),
   exact('caregiver-reminder-model-copy', 'CAREGIVER_REMINDER_MODEL_COPY_ENABLED'),
@@ -159,14 +167,21 @@ export const FLAGS = [
     default: true,
   }),
   exact('inbound-photo-facts', 'INBOUND_PHOTO_FACTS_ENABLED'),
+  // VIL-792. The date on that page may be offered for the parent's week. Inert while
+  // inbound photo facts are off. Exact `true`; anything else, `true\n` included, is off.
+  exact('inbound-photo-dates', 'INBOUND_PHOTO_DATES_ENABLED', { envOnly: true }),
   exact('intake-stated-place', 'INTAKE_STATED_PLACE_ENABLED'),
   exact('intake-photo-read', 'INTAKE_PHOTO_READ_ENABLED'),
   exact('interest-passport', 'INTEREST_PASSPORT_ENABLED'),
   exact('join-door-model-copy', 'JOIN_DOOR_MODEL_COPY_ENABLED'),
   exact('loop-send', 'LOOP_SEND_ENABLED'),
+  // The search, watch and sign-up help each plan gets. Exact `true`. Env-only, like the
+  // payment rows: nothing in PostHog may change what a paying family is entitled to.
+  exact('max-entitlements', 'MAX_ENTITLEMENTS_ENABLED', { envOnly: true }),
   exact('memory-digest-apply', 'MEMORY_DIGEST_APPLY', {
     allowlistEnv: 'MEMORY_DIGEST_FAMILY_ALLOWLIST',
     allowlistMode: 'both',
+    allowlistAll: 'all-families',
   }),
   exact('memory-synthesis-apply', 'MEMORY_SYNTHESIS_APPLY'),
   exact('mid-activity-ask', 'MID_ACTIVITY_ASK_ENABLED'),
@@ -180,7 +195,15 @@ export const FLAGS = [
   exact('party-guest-model-copy', 'PARTY_GUEST_MODEL_COPY_ENABLED', { envOnly: true }),
   exact('registration-assisted-run', 'REGISTRATION_ASSISTED_RUN_ENABLED'),
   exact('registration-ladder', 'REGISTRATION_LADDER_ENABLED'),
-  exact('registration-plan-run', 'REGISTRATION_PLAN_RUN_ENABLED'),
+  // VIL-870. A monthly cap on what Browser Use registrations may spend, in place of the
+  // all-time reserve. Exact `true`. Env-only: a PostHog answer must not change a spend limit.
+  exact('registration-monthly-spend-cap', 'REGISTRATION_MONTHLY_SPEND_CAP_ENABLED', {
+    envOnly: true,
+  }),
+  exact('registration-plan-run', 'REGISTRATION_PLAN_RUN_ENABLED', {
+    allowlistEnv: 'REGISTRATION_PLAN_RUN_FAMILIES',
+    allowlistMode: 'narrow',
+  }),
   // VIL-715. Pre-flight and approval binding on top of the plan lane. Exact `true`.
   exact('registration-preflight', 'REGISTRATION_PREFLIGHT_ENABLED', {
     envOnly: true,
@@ -188,7 +211,15 @@ export const FLAGS = [
     allowlistMode: 'narrow',
   }),
   exact('plan-ops-stop', 'PLAN_OPS_STOP_ENABLED', { envOnly: true }),
+  // VIL-756. A parent's take-back whose run may have submitted is never called cancelled.
+  // Exact `true`. Env-only: the plan sweep reads it with no family id.
+  exact('registration-take-back-unverified', 'REGISTRATION_TAKE_BACK_UNVERIFIED_ENABLED', {
+    envOnly: true,
+  }),
   exact('same-activity-meet', 'SAME_ACTIVITY_MEET_ENABLED'),
+  // VIL-871. One PostHog event per finished signup run and the weekly #ops line. Exact
+  // `true`. Env-only: both are read by crons with no family.
+  exact('signup-run-record', 'SIGNUP_RUN_RECORD_ENABLED', { envOnly: true }),
   exact('signup-sandbox-runtime', 'SIGNUP_SANDBOX_RUNTIME_ENABLED'),
   exact('travel-brief', 'TRAVEL_BRIEF_ENABLED', {
     allowlistEnv: 'TRAVEL_BRIEF_FAMILY_ALLOWLIST',
@@ -205,11 +236,14 @@ export const FLAGS = [
   exact('opt-out-hold-write-stops-turn', 'OPT_OUT_HOLD_WRITE_STOPS_TURN_ENABLED'),
   // A stop reading keeps its text's hold until the stop is recorded. Exact `true`.
   exact('opt-out-hold-until-stop-commits', 'OPT_OUT_HOLD_UNTIL_STOP_COMMITS_ENABLED'),
+  // VIL-777. A 1:1 iMessage text from an Apple ID email gets a reply. Exact `true`.
+  // Env-only: no family exists for that sender, so a family-scoped answer cannot decide it.
+  exact('email-handle-intake', 'EMAIL_HANDLE_INTAKE_ENABLED', { envOnly: true }),
   // VIL-707. An in-flight group reminder with no provider id can be cancelled,
   // and the send checks opt-out again. Exact `true`.
   exact('group-reminder-inflight-cancel', 'GROUP_REMINDER_INFLIGHT_CANCEL_ENABLED'),
-  // VIL-728. After a run of Hale group messages with no verified person speaking, Hale
-  // answers no unverified sender in that chat until a verified person speaks. Exact `true`.
+  // VIL-728. After a run of Hale replies with no seated person speaking, Hale answers no
+  // unseated sender in that chat until a seated person speaks. Exact `true`.
   // Env-only: the guard runs per chat before any family is known, so a family-scoped
   // PostHog answer must not turn it on or off.
   exact('group-loop-guard', 'GROUP_LOOP_GUARD_ENABLED', { envOnly: true }),
@@ -228,6 +262,10 @@ export const FLAGS = [
   // that says sent only after Linq accepts. Env-only: a failure has no family for
   // PostHog, and a synced 100% flag would light this with no env value.
   exact('parent-send-receipt', 'PARENT_SEND_RECEIPT_ENABLED', { envOnly: true }),
+  // VIL-749. One Linq key per message, whatever form it goes in, on the paths named in
+  // `oneLinqKeyPerMessage`. Does nothing unless parent-send-receipt is on. Env-only: a
+  // failed send has no family for PostHog, and a synced 100% flag would light it.
+  exact('one-linq-key-per-message', 'ONE_LINQ_KEY_PER_MESSAGE_ENABLED', { envOnly: true }),
   // VIL-742. The RSVP page names no reply keyword. Exact `true`.
   exact('rsvp-guest-plain-stop', 'RSVP_GUEST_PLAIN_STOP_ENABLED'),
   // VIL-744. The group lines, the coach's answer to doubt and two app pages name no reply
@@ -240,21 +278,41 @@ export const FLAGS = [
   exact('team-schedule-send-receipt', 'TEAM_SCHEDULE_SEND_RECEIPT_ENABLED'),
   // VIL-734. A group reminder that closes failed pages #ops. Exact `true`.
   exact('group-reminder-unsent-page', 'GROUP_REMINDER_UNSENT_PAGE_ENABLED'),
+  // VIL-739. A live loop that has had due work for 72 hours and done none of it pages
+  // #ops. Exact `true`. Env-only: read with no family.
+  exact('loop-liveness-alert', 'LOOP_LIVENESS_ALERT_ENABLED', { envOnly: true }),
   exact('untrusted-field-marking', 'UNTRUSTED_FIELD_MARKING_ENABLED'),
   exact('friend-voice-model-fields', 'FRIEND_VOICE_MODEL_FIELDS_ENABLED'),
   // VIL-721. Onboarding in the thread: the kids' activities asked after their ages,
   // and ONE Google link that connects Gmail and Calendar together. Exact `true`.
   // Env-only: read with no family id, so a PostHog 100% rollout would light it (VIL-755).
   exact('thread-onboarding-v2', 'THREAD_ONBOARDING_V2_ENABLED', { envOnly: true }),
+  // VIL-883. A no or a later to the one Google link stands when the reply to it is refused:
+  // the retry starts after it, and a turn that sends nothing still moves the walk on. Exact
+  // `true`. Env-only, like the walk it rides.
+  exact('google-decline-kept', 'GOOGLE_DECLINE_KEPT_ENABLED', { envOnly: true }),
   // VIL-758. A texted /connect link signs nobody in by itself: it takes a code texted to
   // the number held for the parent it names. Exact `true`. Env-only: read before any family
   // is known, so a PostHog 100% rollout must never be able to light it.
   exact('connect-link-code', 'CONNECT_LINK_CODE_ENABLED', { envOnly: true }),
+  // VIL-758. A texted /connect link connects the family it was minted for and no other, and
+  // only after its code was typed and that parent said yes in their own thread, so nothing is
+  // exchanged, stored or synced before that. Read only with connect-link-code on. Exact `true`. Env-only, as the flag it rides.
+  exact('connect-link-family', 'CONNECT_LINK_FAMILY_ENABLED', { envOnly: true }),
   // VIL-774. Every check of a texted code spends one of its three tries in one statement,
   // so guesses sent at the same moment cannot share a try, and a check on one door never
   // touches a code sent for a texted link (or the reverse). Exact `true`. Env-only: read
   // before any family is known.
   exact('signin-code-atomic-attempts', 'SIGNIN_CODE_ATOMIC_ATTEMPTS_ENABLED', { envOnly: true }),
+  // VIL-729. At most one Checkout Session a family can pay: a new checkout returns the open
+  // one (same adult, same price) or expires it in Stripe first. Exact `true`. Env-only: it
+  // guards a live payment path, so a PostHog rollout must never be able to change it. Read by
+  // apps/web and apps/site, so both Vercel projects carry it, hale-web first.
+  exact('one-open-checkout', 'ONE_OPEN_CHECKOUT_ENABLED', { envOnly: true }),
+  // VIL-835. On, the failure-page cron asks Stripe again to cancel the second subscription of a
+  // duplicate /pricing purchase. Off, it only pages. Exact `true`. Env-only: it ends a
+  // subscription, so a PostHog rollout must never be able to change it.
+  exact('duplicate-purchase-recancel', 'DUPLICATE_PURCHASE_RECANCEL_ENABLED', { envOnly: true }),
   exact('friend-voice-leftover-marks', 'FRIEND_VOICE_LEFTOVER_MARKS_ENABLED', {
     upcoming: true,
   }),
@@ -285,7 +343,11 @@ export const FLAGS = [
   trimmed('group-plan-calendar-report', 'GROUP_PLAN_CALENDAR_REPORT_ENABLED'),
   trimmed('village-intro-groups', 'VILLAGE_INTRO_GROUPS_ENABLED'),
 
-  exact('authorized-signup', 'AUTHORIZED_SIGNUP_ENABLED', { parser: 'trimmed-on' }),
+  exact('authorized-signup', 'AUTHORIZED_SIGNUP_ENABLED', {
+    parser: 'trimmed-on',
+    allowlistEnv: 'AUTHORIZED_SIGNUP_FAMILIES',
+    allowlistMode: 'narrow',
+  }),
   exact('booking-reference-connector', 'BOOKING_REFERENCE_CONNECTOR_ENABLED', {
     parser: 'trimmed-on',
   }),
@@ -304,9 +366,16 @@ export const FLAGS = [
   }),
   trimmed('own-city-registration', 'OWN_CITY_REGISTRATION_ENABLED'),
   trimmed('school-break', 'SCHOOL_BREAK_ENABLED'),
+  // VIL-826. A city site that answers agents is asked which page holds the dates before
+  // its pages are read one by one. Exact `true`. Env-only: the lookup is a city's, with no
+  // family on the call.
+  exact('site-agent-search', 'SITE_AGENT_SEARCH_ENABLED', { envOnly: true }),
   // VIL-763. Intake stores a child name only when the parent gave one. Exact `true`
   // only; anything else keeps the previous stand-in write.
   exact('stated-child-name', 'STATED_CHILD_NAME_ENABLED', { envOnly: true }),
+  // VIL-718 / VIL-880. A registration run stopped at a step only the parent can do keeps its
+  // browser for them. Exact `true`. Env-only: a PostHog sync must never light it.
+  exact('takeover-link', 'TAKEOVER_LINK_ENABLED', { envOnly: true }),
   exact('linq-group-coparent', 'LINQ_GROUP_COPARENT', {
     parser: 'trimmed-not-off',
     default: true,
@@ -328,12 +397,19 @@ export const FLAGS = [
     onVariant: 'enforce',
     offVariant: 'off',
   },
+  // VIL-729. Who hears about a plan change: only the adult bound to that subscription, and
+  // the other parent only when the plan they have goes down. Exact `true` only. Takes effect
+  // under BILLING_THREAD_NOTICES_ENABLED. Env-only, like the payment rows.
+  exact('plan-change-payer', 'PLAN_CHANGE_PAYER_ENABLED', { envOnly: true }),
   exact('proactive-family-decision-cap', 'PROACTIVE_FAMILY_DECISION_CAP_ENABLED'),
   // VIL-763. When a proactive text would mean the same thing as one Hale already
   // sent this parent, the writer sends nothing. Exact `true` only.
   exact('proactive-no-repeat', 'PROACTIVE_NO_REPEAT_ENABLED', { envOnly: true }),
+  // VIL-776. A household line the proactive queue holds keeps its content class, so the
+  // review routes it to the family group when the group may hear it. Exact `true` only.
+  exact('queued-line-content-class', 'QUEUED_LINE_CONTENT_CLASS_ENABLED', { envOnly: true }),
   exact('proactive-review-guards', 'PROACTIVE_REVIEW_GUARDS_ENABLED'),
-  exact('proactive-sends-paused', 'PROACTIVE_SENDS_PAUSED'),
+  exact('proactive-sends-paused', 'PROACTIVE_SENDS_PAUSED', { envOnly: true }),
   exact('nudge-model-only', 'NUDGE_MODEL_ONLY_ENABLED', { envOnly: true }),
   exact('ingest-body-max', 'INGEST_BODY_MAX_ENABLED', { envOnly: true }),
   {
@@ -378,7 +454,9 @@ export const PAYMENT_ENV_ONLY = [
     env: 'BROWSER_USE_SIGNUP_PAYMENT_ENABLED',
     posthogKey: null,
     type: 'boolean' as const,
-    note: 'env-only; exact `true`; nothing in PostHog may turn this on',
+    allowlistEnv: 'BROWSER_USE_SIGNUP_PAYMENT_FAMILIES',
+    allowlistMode: 'narrow' as const,
+    note: 'env-only; exact `true`, and only while BROWSER_USE_SIGNUP_HARDENING_ENABLED is exact `true` too; BROWSER_USE_SIGNUP_PAYMENT_FAMILIES, when set, narrows it to those family ids and never turns it on; nothing in PostHog may turn this on',
   },
   {
     env: 'REGISTRATION_FREE_CHECKOUT_ENABLED',
@@ -435,6 +513,12 @@ export const PAYMENT_ENV_ONLY = [
     note: 'env-only; exact `true`; on the marketing site only a tap (a POST from the sale button) creates a Checkout Session, and a GET of the button link goes to /pricing. Read by apps/site only; nothing in PostHog may turn this on',
   },
   {
+    env: 'HOMEPAGE_PRICING_CLICK_EVENT_ENABLED',
+    posthogKey: null,
+    type: 'boolean' as const,
+    note: 'env-only; exact `true`; on the marketing site one tap from a homepage to pricing is one event in PostHog, Google Ads and Meta, each only with consent. Read by apps/site only; nothing in PostHog may turn this on',
+  },
+  {
     env: 'STRIPE_BILLING_REVOKE_ENABLED',
     posthogKey: null,
     type: 'boolean' as const,
@@ -444,7 +528,7 @@ export const PAYMENT_ENV_ONLY = [
     env: 'STRIPE_REFUND_ENDS_SUBSCRIPTION_ENABLED',
     posthogKey: null,
     type: 'boolean' as const,
-    note: 'env-only; exact `true`; the plan follows what Stripe says is still paid: every entitlement event re-reads Stripe, and a full refund of the current period cancels that one subscription; only takes effect with STRIPE_BILLING_REVOKE_ENABLED also exactly `true`; nothing in PostHog may turn this on',
+    note: 'env-only; exact `true`; the plan follows what Stripe says is still paid: every entitlement event re-reads Stripe, and a full refund of the current period cancels that one subscription; a partial refund never ends a plan or a subscription, a refund Stripe reports failed pages #ops, a refunded direct /pricing checkout ends whether or not a family has bound it, and the deletion sweep cancels the subscriptions of a family before erasing it and only pages #ops about a /pricing purchase nobody has bound; only takes effect with STRIPE_BILLING_REVOKE_ENABLED also exactly `true`; nothing in PostHog may turn this on',
   },
   {
     env: 'STRIPE_CLEAR_DELETED_SUBSCRIPTION_ENABLED',
@@ -473,6 +557,41 @@ export function parseAllowlist(env: Record<string, string | undefined>, name: st
       .map((id) => id.trim())
       .filter((id) => id.length > 0),
   );
+}
+
+/**
+ * A `narrow` list. Set, it admits only the families on it. With no entry in it, it admits every
+ * family, and so does a read with no family: it never widens what it narrows.
+ */
+export function allowlistAdmits(
+  row: { allowlistEnv?: string },
+  familyId: string | undefined,
+  env: Record<string, string | undefined>,
+): boolean {
+  const list = row.allowlistEnv ? parseAllowlist(env, row.allowlistEnv) : new Set<string>();
+  return list.size === 0 || familyId === undefined || list.has(familyId);
+}
+
+/** A payment row's exact `true`, then its `narrow` family list. Nothing in PostHog decides it. */
+export function paymentEnvEnabled(
+  paymentEnv: (typeof PAYMENT_ENV_ONLY)[number]['env'],
+  familyId: string | undefined,
+  env: Record<string, string | undefined>,
+): boolean {
+  const row: { env: string; allowlistEnv?: string } | undefined = PAYMENT_ENV_ONLY.find(
+    (payment) => payment.env === paymentEnv,
+  );
+  if (!row) throw new Error(`unknown payment flag: ${paymentEnv}`);
+  return env[row.env] === 'true' && allowlistAdmits(row, familyId, env);
+}
+
+/** True only when the family allowlist is exactly the spec's all-families value. */
+export function allowlistNamesEveryFamily(
+  spec: FlagSpec,
+  env: Record<string, string | undefined>,
+): boolean {
+  if (!spec.allowlistEnv || spec.allowlistAll === undefined) return false;
+  return env[spec.allowlistEnv] === spec.allowlistAll;
 }
 
 export function parseEnvBoolean(spec: FlagSpec, env: Record<string, string | undefined>): boolean {
@@ -535,13 +654,11 @@ export function envEnabled(
     if (on) return true;
     return familyId !== undefined && list.has(familyId);
   }
-  if (spec.allowlistMode === 'narrow') {
-    if (!on) return false;
-    if (list.size === 0) return true;
-    return familyId === undefined || list.has(familyId);
-  }
+  if (spec.allowlistMode === 'narrow') return on && allowlistAdmits(spec, familyId, env);
   // both: flag AND a non-empty allowlist (memory digest). A named family must
   // be on the list; a process-wide read is true only when the list is non-empty.
+  // The spec's all-families value is on for every family and is not a list.
+  if (on && allowlistNamesEveryFamily(spec, env)) return true;
   if (!on || list.size === 0) return false;
   return familyId === undefined || list.has(familyId);
 }

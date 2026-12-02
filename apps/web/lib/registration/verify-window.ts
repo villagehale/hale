@@ -3,7 +3,7 @@ import {
   comparableToMarked,
   pickLane,
   presentUntrusted,
-  withoutMarkEscape,
+  withoutMark,
 } from '@hale/agent';
 import type { Municipality, ProgramDomain } from '@hale/db';
 import { isEnabled } from '@hale/flags';
@@ -1091,7 +1091,7 @@ export async function extractPublishedWindow(
     schema: extractionSchema,
     maxTokens: EXTRACTION_MAX_TOKENS,
   });
-  return toExtractedWindow(withoutMarkEscape(isEnabled('untrusted-field-marking'), value));
+  return toExtractedWindow(withoutMark(isEnabled('untrusted-field-marking'), value));
 }
 
 /**

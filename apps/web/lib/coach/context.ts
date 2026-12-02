@@ -235,6 +235,11 @@ export interface AgentContext {
    * bytes are unchanged. Set by the channel coach's production `loadContext`.
    */
   householdGroup?: HouseholdGroupFact;
+  /**
+   * VIL-759 — how the other parent gets in. Null: no way is open. Absent when not in play
+   * (linq/coparent-invite.ts `coparentJoinForCoach`). Set with `householdGroup`.
+   */
+  coparentJoin?: { how: string } | null;
 }
 
 function toChildContext(

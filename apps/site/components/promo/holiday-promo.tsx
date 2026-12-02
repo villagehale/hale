@@ -11,6 +11,7 @@ import {
 } from '~/lib/promo/black-friday';
 import { type HolidayPromo, PROMO_OFFER_ID, type PromoTierPrice } from '~/lib/promo/holiday';
 import {
+  heroCompactButton,
   holidayCardLede,
   holidayMaxCta,
   promoAfterDec31,
@@ -23,6 +24,7 @@ import {
   promoSaleLabel,
   promoSaleLines,
   promoSeeOffer,
+  promoStruckAmount,
   promoTextHale,
   promoTextStart,
   promoYearUnit,
@@ -62,14 +64,6 @@ interface DoorProps {
   prefill: string;
   source?: string | null;
   mode: 'chooser' | 'sms';
-}
-
-function Bubble() {
-  return (
-    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-      <path d="M10 2.75c4.28 0 7.75 2.86 7.75 6.38 0 3.53-3.47 6.38-7.75 6.38-.86 0-1.69-.11-2.46-.33L3.6 16.9a.4.4 0 0 1-.56-.46l.83-2.97C2.88 12.36 2.25 10.8 2.25 9.13c0-3.52 3.47-6.38 7.75-6.38Z" />
-    </svg>
-  );
 }
 
 function Arrow() {
@@ -164,6 +158,9 @@ function PriceLockup({
   const shownPlus = plus ?? promo.plus;
   const shownMax = max ?? promo.max;
   const maxPrice = shownMax;
+  // French writes the dollar sign after the number: "99 $/an", like every
+  // other French price on the site.
+  const symbolAfter = locale === 'fr';
   return (
     <div className="promo-offer">
       <p className="promo-offer-tier">Max</p>
@@ -171,15 +168,19 @@ function PriceLockup({
         <span className="promo-sr">
           Max: {blackFridayHeardPrice(locale, maxPrice.saleLabel, maxPrice.regularLabel)}
         </span>
-        <span className="promo-price-sym" aria-hidden="true">
-          {promo.symbol}
-        </span>
+        {symbolAfter ? null : (
+          <span className="promo-price-sym" aria-hidden="true">
+            {promo.symbol}
+          </span>
+        )}
         <span className="promo-price-num" aria-hidden="true">
           {maxPrice.sale}
         </span>
         <span className="promo-price-side" aria-hidden="true">
-          <s className="promo-price-regular">{promoPriceLabel(locale, maxPrice.regularLabel)}</s>
-          <span className="promo-price-per">{promoYearUnit(locale)}</span>
+          <s className="promo-price-regular">{promoStruckAmount(locale, maxPrice.regularLabel)}</s>
+          <span className="promo-price-per">
+            {symbolAfter ? `${promo.symbol}${promoYearUnit(locale)}` : promoYearUnit(locale)}
+          </span>
         </span>
       </p>
       <p className="promo-offer-plus">
@@ -188,7 +189,11 @@ function PriceLockup({
         </span>
         <span aria-hidden="true">
           <span className="promo-offer-plus-name">Plus</span>{' '}
-          <s className="promo-price-regular">{promoPriceLabel(locale, shownPlus.regularLabel)}</s>{' '}
+          <s className="promo-price-regular">
+            {locale === 'zh'
+              ? promoStruckAmount(locale, shownPlus.regularLabel)
+              : promoPriceLabel(locale, shownPlus.regularLabel)}
+          </s>{' '}
           <b>{promoPriceLabel(locale, shownPlus.saleLabel)}</b>
         </span>
       </p>
@@ -298,10 +303,23 @@ function PromoPhone({ locale }: { locale: Locale }) {
   );
 }
 
-/** Max checkout and the text door. On /pricing, Max is the dark primary and comes first. */
+/** Max checkout and the text door. On /pricing, Max is the dark primary, Plus sits beside it, and the text door stays under them. */
+function PlanLabel({ full, compact }: { full: string; compact: string | null }) {
+  if (!compact) return full;
+  return (
+    <>
+      <b className="promo-label-full">{full}</b>
+      <b className="promo-label-short">{compact}</b>
+    </>
+  );
+}
+
 function SaleCtas({
   buyFirst,
   maxLabel,
+  plusLabel,
+  maxCompact,
+  plusCompact,
   phase,
   currency,
   checkoutQuery,
@@ -309,42 +327,56 @@ function SaleCtas({
 }: {
   buyFirst: boolean;
   maxLabel: string;
+  plusLabel: string;
+  maxCompact: string | null;
+  plusCompact: string | null;
   phase: HolidayPromo['phase'];
   currency: HolidayPromo['currency'];
   checkoutQuery: string;
   door: DoorProps;
 }) {
+  // Max is the dark primary everywhere; the text door is the quiet link under it.
   const text = (
-    <span className="promo-cta" data-promo-weight={buyFirst ? 'secondary' : 'primary'}>
-      <TextDoor
-        className={buyFirst ? 'promo-lockin' : 'btn btn-hero promo-btn'}
-        placement="promo_section"
-        {...door}
-      >
-        {buyFirst ? null : <Bubble />}
+    <span className="promo-cta" data-promo-weight="text">
+      <TextDoor className="promo-lockin" placement="promo_section" {...door}>
         {promoTextStart(door.locale)}
       </TextDoor>
     </span>
   );
   const buy = (
-    <span className="promo-cta" data-promo-weight={buyFirst ? 'primary' : 'secondary'}>
+    <span className="promo-cta" data-promo-weight="primary">
       <FoundingCheckoutLink
-        className={buyFirst ? 'btn btn-hero promo-btn' : 'promo-lockin'}
+        className="btn btn-hero promo-btn"
         placement="promo_section"
         phase={phase}
         currency={currency}
         plan="max"
         query={checkoutQuery}
       >
-        {maxLabel}
+        <PlanLabel full={maxLabel} compact={maxCompact} />
         <Arrow />
       </FoundingCheckoutLink>
     </span>
   );
+  const plus = (
+    <span className="promo-cta" data-promo-weight="secondary">
+      <FoundingCheckoutLink
+        className="promo-btn-plus"
+        placement="promo_section"
+        phase={phase}
+        currency={currency}
+        plan="plus"
+        query={checkoutQuery}
+      >
+        <PlanLabel full={plusLabel} compact={plusCompact} />
+      </FoundingCheckoutLink>
+    </span>
+  );
   return (
-    <div className="promo-ctas" data-promo-cta-order={buyFirst ? 'buy-first' : 'text-first'}>
-      {buyFirst ? buy : text}
-      {buyFirst ? text : buy}
+    <div className="promo-ctas" data-promo-cta-order="buy-first">
+      {buy}
+      {buyFirst ? plus : null}
+      {text}
     </div>
   );
 }
@@ -382,6 +414,9 @@ export function PromoSection({
           ? blackFridayPlanButton(locale, 'max', maxPrice.saleLabel)
           : holidayMaxCta(locale, maxPrice.saleLabel)
       }
+      plusLabel={blackFridayPlanButton(locale, 'plus', plusPrice.saleLabel)}
+      maxCompact={buyFirst ? heroCompactButton(locale, 'max', maxPrice.saleLabel) : null}
+      plusCompact={buyFirst ? heroCompactButton(locale, 'plus', plusPrice.saleLabel) : null}
       phase={promo.phase}
       currency={promo.currency}
       checkoutQuery={checkoutQuery}
@@ -409,7 +444,7 @@ export function PromoSection({
                 <span>{saleLines.lead}</span>
                 {saleLines.accent ? (
                   <>
-                    {' '}
+                    {locale === 'zh' ? null : ' '}
                     <span className="promo-sale-word">{saleLines.accent}</span>
                   </>
                 ) : null}
@@ -429,7 +464,12 @@ export function PromoSection({
                 ))}
               </ul>
               {buyFirst ? null : ctas}
-              <p className="promo-fine">{promoFinePrint(locale, oneDay)}</p>
+              <p className="promo-fine">
+                {promoFinePrint(locale, oneDay, {
+                  plusLabel: promo.plus.regularLabel,
+                  maxLabel: promo.max.regularLabel,
+                })}
+              </p>
             </div>
             <div className="promo-notes-aside" aria-hidden="true">
               <img
@@ -472,7 +512,13 @@ export function PromoSection({
 
 /** The FAQ's neutral "after Dec 31" fact. Exported for the tests. */
 export function foundingAfterLine(promo: HolidayPromo, locale: Locale = 'en'): string {
-  return promoAfterDec31(locale, promo.max.saleLabel, promo.plus.saleLabel);
+  return promoAfterDec31(
+    locale,
+    promo.max.saleLabel,
+    promo.plus.saleLabel,
+    promo.max.regularLabel,
+    promo.plus.regularLabel,
+  );
 }
 
 /** Refund card body. The address stays a mailto link in every language. */

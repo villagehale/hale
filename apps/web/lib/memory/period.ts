@@ -109,6 +109,25 @@ export function zonedMidnight(date: string, timeZone: string): Date {
   return instant;
 }
 
+const SPEND_MONTH_TIME_ZONE = 'America/Toronto';
+
+/**
+ * The Toronto calendar month `now` falls in: a month of spend, and of the page about it.
+ * `start` is in it, `end` is not.
+ */
+export function spendMonth(now: Date): { start: Date; end: Date } {
+  const { year, month } = localDateParts(now, SPEND_MONTH_TIME_ZONE);
+  const first = formatLocalDate({ year, month, day: 1 });
+  const next =
+    month === 12
+      ? formatLocalDate({ year: year + 1, month: 1, day: 1 })
+      : formatLocalDate({ year, month: month + 1, day: 1 });
+  return {
+    start: zonedMidnight(first, SPEND_MONTH_TIME_ZONE),
+    end: zonedMidnight(next, SPEND_MONTH_TIME_ZONE),
+  };
+}
+
 export function previousLocalDay(now: Date, timeZone: string): string {
   return addCalendarDays(formatLocalDate(localDateParts(now, timeZone)), -1);
 }

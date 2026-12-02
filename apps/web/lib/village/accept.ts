@@ -13,7 +13,7 @@ import { HOT_QUEUE_EXPIRE_SECONDS } from '~/lib/cron/drain';
 /** The `events.source` value the accept flow tags every ingested village item
  * with — the join key the accepted-state query filters on so it never picks up a
  * non-village event that happens to carry a candidate_id. */
-const VILLAGE_SOURCE = 'village';
+export const VILLAGE_SOURCE = 'village';
 
 export interface AcceptQueue {
   send(

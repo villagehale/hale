@@ -5,6 +5,7 @@ import {
   PREVIEW_CRON_POLICY,
   familyInPreviewScope,
   previewCronSkipReason,
+  previewFamilyScope,
   previewTestFamilyIds,
   scopeFamilies,
 } from './family-scope';
@@ -55,6 +56,21 @@ describe('preview family scope', () => {
     );
     expect(previewCronSkipReason('reminders', PREVIEW)).toBeNull();
     expect(previewCronSkipReason('registration-sequence', PREVIEW)).toBeNull();
+    expect(PREVIEW_CRON_POLICY['proactive-review']).toBe('family_scoped');
+    expect(previewCronSkipReason('proactive-review', PREVIEW)).toBeNull();
+    expect(previewCronSkipReason('proactive-review', { VERCEL_ENV: 'preview' })).toBe(
+      'preview_no_test_families',
+    );
+    expect(
+      previewCronSkipReason('proactive-review', { ...PREVIEW, PREVIEW_CAPTURE_TRANSPORT: '' }),
+    ).toBe('preview_capture_off');
+  });
+
+  it('gives a query the families it may read on preview, and no limit off it', () => {
+    expect(previewFamilyScope(PREVIEW)).toEqual([TEST_FAM]);
+    expect(previewFamilyScope({ VERCEL_ENV: 'preview' })).toEqual([]);
+    expect(previewFamilyScope({ ...PREVIEW, VERCEL_ENV: 'production' })).toBeNull();
+    expect(previewFamilyScope({})).toBeNull();
   });
 
   it('every cron in vercel.json has a preview policy', () => {

@@ -134,6 +134,11 @@
     "version": null,
     "sha256": "ea2bd6875bf855b551fb13e5b76e6784a6e711eeeb58308c41d480b14501083e"
   },
+  "judges/email-handle-reply": {
+    "name": "judges/email-handle-reply",
+    "version": null,
+    "sha256": "d6e9ad3845468beb56458023db74f9983813cc53cd96fa352a5e07ff21a0e325"
+  },
   "judges/event-notes": {
     "name": "judges/event-notes",
     "version": null,

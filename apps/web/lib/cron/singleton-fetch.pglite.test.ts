@@ -269,6 +269,7 @@ describe('the per-drain expiry sweep', () => {
       handlers: {
         runOrchestrator: inert as unknown as DrainHandlers['runOrchestrator'],
         executeApprovedAction: inert as unknown as DrainHandlers['executeApprovedAction'],
+        approvedActionDead: inert,
         rerank: inert,
         channelSend: inert,
         channelSendDead: inert,

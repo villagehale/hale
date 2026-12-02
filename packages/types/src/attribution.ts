@@ -1,3 +1,9 @@
+import {
+  PRICING_HEADLINE_KEY,
+  PRICING_HEADLINE_PROPERTY,
+  pricingHeadline,
+} from './pricing-headline.js';
+
 /**
  * First-touch acquisition params that survive landing → signup → checkout.
  *
@@ -29,8 +35,9 @@ export type AttributionKey = (typeof ATTRIBUTION_KEYS)[number];
 
 export type Attribution = Partial<Record<AttributionKey, string>>;
 
-const MAX_VALUE_LENGTH = 200;
-const UNSAFE_VALUE = /@|:\/\/|[<>"]/;
+/** Every attribution value is cut to this, and one that could hold an email or an address is dropped. */
+export const ATTRIBUTION_VALUE_MAX = 200;
+export const UNSAFE_ATTRIBUTION_VALUE = /@|:\/\/|[<>"]/;
 /** The site's card-code grammar (apps/site/lib/text-entry.ts SOURCE_CODE_PATTERN). */
 const SOURCE_CODE_VALUE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SOURCE_CODE_MAX_LENGTH = 48;
@@ -40,7 +47,7 @@ const SOURCE_CODE_MAX_LENGTH = 48;
  * matches a card code. It is a capability: whoever redeems it is seated on the
  * family. It must not be stored as attribution or sent to Stripe or PostHog.
  */
-const JOIN_CAPABILITY = /^join-[0-9a-f]{32}$/;
+export const JOIN_CAPABILITY = /^join-[0-9a-f]{32}$/;
 
 function cleanValue(key: AttributionKey, raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined;
@@ -53,8 +60,8 @@ function cleanValue(key: AttributionKey, raw: unknown): string | undefined {
     if (JOIN_CAPABILITY.test(trimmed)) return undefined;
     return trimmed;
   }
-  const bounded = trimmed.slice(0, MAX_VALUE_LENGTH);
-  return UNSAFE_VALUE.test(bounded) ? undefined : bounded;
+  const bounded = trimmed.slice(0, ATTRIBUTION_VALUE_MAX);
+  return UNSAFE_ATTRIBUTION_VALUE.test(bounded) ? undefined : bounded;
 }
 
 /** Pull the known keys out of a query string, URLSearchParams, or a loose map. */
@@ -129,13 +136,63 @@ export function analyticsDistinctId(value: unknown): string | null {
 }
 
 /**
+ * Stripe session metadata key for the PostHog session id of the same tap. Written beside the
+ * distinct id, never without it.
+ */
+export const ANALYTICS_SESSION_ID_KEY = 'ph_session_id';
+
+const ANALYTICS_SESSION_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+/** A PostHog session id, or null. It is a UUID, so nothing a visitor typed passes. */
+export function analyticsSessionId(value: unknown): string | null {
+  return typeof value === 'string' && ANALYTICS_SESSION_ID.test(value) ? value : null;
+}
+
+/**
+ * Stripe session metadata key, and event property, for the site server's own name for one
+ * checkout. Written beside the distinct id, never without it.
+ */
+export const CHECKOUT_REF_KEY = 'checkout_ref';
+
+const CHECKOUT_REF = /^[0-9a-f]{32}$/;
+
+export function checkoutRef(value: unknown): string | null {
+  return typeof value === 'string' && CHECKOUT_REF.test(value) ? value : null;
+}
+
+/**
+ * What joins a checkout's events to the visit that opened it, as event properties. Empty
+ * for a visitor who did not allow measurement: such a checkout carries no distinct id.
+ */
+export function checkoutJoin(metadata: Record<string, unknown> | null): Record<string, string> {
+  if (!analyticsDistinctId(metadata?.[ANALYTICS_DISTINCT_ID_KEY])) return {};
+  const session = analyticsSessionId(metadata?.[ANALYTICS_SESSION_ID_KEY]);
+  const ref = checkoutRef(metadata?.[CHECKOUT_REF_KEY]);
+  const headline = pricingHeadline(metadata?.[PRICING_HEADLINE_KEY]);
+  return {
+    ...(session ? { $session_id: session } : {}),
+    ...(ref ? { [CHECKOUT_REF_KEY]: ref } : {}),
+    ...(headline ? { [PRICING_HEADLINE_PROPERTY]: headline } : {}),
+  };
+}
+
+/**
  * Person key for a Checkout Session that has no family yet. Null when the id
  * is not a session id. The key is `cs:` plus the SHA-256 of the session id.
  * The raw id opens the success-page code send, so it does not go to PostHog.
  */
 export function checkoutPersonId(sessionId: string): string | null {
   if (!/^cs_[A-Za-z0-9_]+$/.test(sessionId)) return null;
-  return `cs:${sha256Hex(sessionId)}`;
+  return `cs:${checkoutEventId(sessionId)}`;
+}
+
+/**
+ * What Google and Meta know one checkout by, in the browser and on the server. The session
+ * id is the key of the receipt, so it goes to neither. Google takes 64 characters, which is
+ * this hash and nothing before it.
+ */
+export function checkoutEventId(sessionId: string): string {
+  return sha256Hex(sessionId);
 }
 
 function rotr(value: number, bits: number): number {

@@ -104,11 +104,19 @@ function evaluate(expression, github) {
 
 function event(
   event_name,
-  { action = '', labels = [], label = '', ref = 'refs/pull/1/merge' } = {},
+  {
+    action = '',
+    labels = [],
+    label = '',
+    ref = 'refs/pull/1/merge',
+    sha = 'main-sha',
+    branchRef,
+  } = {},
 ) {
   return {
     event_name,
-    ref: event_name === 'pull_request' ? ref : 'refs/heads/main',
+    ref: branchRef ?? (event_name === 'pull_request' ? ref : 'refs/heads/main'),
+    sha,
     run_id: 'this-run',
     event: { action, label: { name: label }, pull_request: { labels } },
   };
@@ -147,14 +155,18 @@ describe('flags-on on a pull request', () => {
   const group = /^ {2}group: \$\{\{ github\.workflow \}\}-\$\{\{ (.+) \}\}$/m.exec(text)[1];
   const groupOf = (name, options) => evaluate(group, event(name, options));
 
-  it('shares one group per pull request and one for main', () => {
+  it('shares one group per pull request, and one group per commit on main', () => {
     for (const action of ['opened', 'synchronize', 'reopened']) {
       expect(groupOf('pull_request', { action })).toBe('refs/pull/1/merge');
     }
     expect(groupOf('pull_request', { action: 'labeled', label: 'flags-on' })).toBe(
       'refs/pull/1/merge',
     );
-    expect(groupOf('push')).toBe('refs/heads/main');
+    expect(groupOf('push')).toBe('main-sha');
+    expect(groupOf('push', { sha: 'later-sha' })).toBe('later-sha');
+    expect(groupOf('push', { branchRef: 'refs/heads/production', sha: 'prod-sha' })).toBe(
+      'refs/heads/production',
+    );
     expect(groupOf('workflow_dispatch')).toBe('refs/heads/main');
   });
 
@@ -164,10 +176,66 @@ describe('flags-on on a pull request', () => {
   });
 });
 
+describe('flags-on pages #ops only after a failure on main', () => {
+  const text = workflow('flags-on.yml');
+
+  it('stays advisory and skips the post when the webhook secret is absent', () => {
+    expect(job(text, 'flags-on')).toContain('continue-on-error: true');
+    expect(text).toContain('Skipping #ops post: Actions secret OPS_SLACK_WEBHOOK_URL is unset.');
+    expect(text).toContain(
+      "if: ${{ failure() && github.ref == 'refs/heads/main' && steps.ops-webhook.outputs.configured == 'true' }}",
+    );
+    expect(text).toContain('Hale: Flags-on tests failed on main');
+    expect(text).not.toContain('echo "$OPS_SLACK_WEBHOOK_URL"');
+    expect(text).not.toContain('echo ${OPS_SLACK_WEBHOOK_URL}');
+  });
+});
+
+describe('the required check blocks a held pull request into main', () => {
+  const required = job(ci, 'required');
+
+  it('re-runs when the title, body, or labels change', () => {
+    expect(ci).toContain('types: [opened, synchronize, reopened, edited, labeled, unlabeled]');
+  });
+
+  it('reads the title and body from the environment, not the shell', () => {
+    expect(required).toContain(
+      "if: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' }}",
+    );
+    expect(required).toContain("PR_TITLE: ${{ github.event.pull_request.title || '' }}");
+    expect(required).toContain("PR_BODY: ${{ github.event.pull_request.body || '' }}");
+    expect(required).toContain('run: node scripts/ci/do-not-merge-guard.mjs\n');
+    expect(required).not.toMatch(/run:.*github\.event\.pull_request\.body/);
+    expect(required).toContain('name: Lint, typecheck, test, build');
+  });
+});
+
 describe('a newer push cancels the older run, except on main', () => {
   it.each(['ci.yml', 'flags-on.yml', 'web-smoke.yml'])('%s', (file) => {
     const text = workflow(file);
     expect(text).toContain("cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}\n");
     expect(text).toMatch(/^ {2}group: \$\{\{ github\.workflow \}\}-\$\{\{ .*github\.ref \}\}$/m);
+  });
+});
+
+describe('cc site visuals is visible and not required', () => {
+  const guard = job(ci, 'cc-site-visuals');
+  const required = job(ci, 'required');
+
+  it('runs on pull requests, outside the required aggregator', () => {
+    expect(guard).toContain('name: cc site visuals');
+    expect(guard).toContain("if: ${{ github.event_name == 'pull_request' }}");
+    expect(required).toContain(
+      'needs: [changes, verify, test, site-tests, worker-evals, all-evals]',
+    );
+    expect(required).not.toContain('cc-site-visuals');
+  });
+
+  it('reads the title and body from the environment, not the shell', () => {
+    expect(guard).toContain("PR_HEAD_REF: ${{ github.event.pull_request.head.ref || '' }}");
+    expect(guard).toContain("PR_TITLE: ${{ github.event.pull_request.title || '' }}");
+    expect(guard).toContain("PR_BODY: ${{ github.event.pull_request.body || '' }}");
+    expect(guard).toContain('run: node scripts/ci/cc-site-visuals-guard.mjs');
+    expect(guard).not.toMatch(/run:.*github\.event\.pull_request\.body/);
   });
 });

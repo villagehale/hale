@@ -1,5 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import { type Database, schema } from '@hale/db';
-import { eq, lt } from 'drizzle-orm';
+import { and, eq, isNull, lt } from 'drizzle-orm';
+import { LINQ_INBOUND_MAX_DURATION_SECONDS } from '~/lib/channel/linq/signature';
 
 /**
  * VIL-237 / audit P1-4 — claiming an intake turn, so one inbound text is one turn.
@@ -48,6 +50,15 @@ export async function claimIntakeTurn(
       ),
     );
 
+  return insertIntakeTurnClaim(database, providerMessageId, at);
+}
+
+/** The claim alone, for a caller whose transaction it belongs to. */
+export async function insertIntakeTurnClaim(
+  database: Database,
+  providerMessageId: string,
+  at: Date,
+): Promise<boolean> {
   const claimed = await database
     .insert(schema.smsIntakeTurnClaims)
     .values({ providerMessageId, claimedAt: at })
@@ -55,6 +66,21 @@ export async function claimIntakeTurn(
     .returning({ id: schema.smsIntakeTurnClaims.id });
 
   return claimed.length > 0;
+}
+
+export async function readIntakeTurnClaim(
+  database: Database,
+  providerMessageId: string,
+): Promise<{ claimedAt: Date; completedAt: Date | null } | null> {
+  const [claim] = await database
+    .select({
+      claimedAt: schema.smsIntakeTurnClaims.claimedAt,
+      completedAt: schema.smsIntakeTurnClaims.completedAt,
+    })
+    .from(schema.smsIntakeTurnClaims)
+    .where(eq(schema.smsIntakeTurnClaims.providerMessageId, providerMessageId))
+    .limit(1);
+  return claim ?? null;
 }
 
 /**
@@ -90,14 +116,106 @@ export async function releaseIntakeTurn(
 
 /** Stamps the claimed turn finished. A claim whose completed_at stays NULL past the
  * turn's own lifetime is the named crash residue (rule #11) — a text that was claimed
- * and never answered — and it is a row an operator can count, never a silence. */
+ * and never answered — and it is a row an operator can count, never a silence.
+ * False: another delivery of this text had finished it. */
 export async function completeIntakeTurn(
   database: Database,
   providerMessageId: string,
+  at: Date,
+): Promise<boolean> {
+  const completed = await database
+    .update(schema.smsIntakeTurnClaims)
+    .set({ completedAt: at })
+    .where(
+      and(
+        eq(schema.smsIntakeTurnClaims.providerMessageId, providerMessageId),
+        isNull(schema.smsIntakeTurnClaims.completedAt),
+      ),
+    )
+    .returning({ id: schema.smsIntakeTurnClaims.id });
+  return completed.length > 0;
+}
+
+/** The inbound function's whole life and half a minute more: a turn claimed before this
+ * long ago, and not finished, is no longer running. A slow one is never run twice. */
+const OWNED_TURN_LIFE_MS = (LINQ_INBOUND_MAX_DURATION_SECONDS + 30) * 1000;
+
+export function ownedTurnStaleBefore(now: Date): Date {
+  return new Date(now.getTime() - OWNED_TURN_LIFE_MS);
+}
+
+export type OwnedTurn =
+  | { status: 'owned'; token: string }
+  | { status: 'completed' }
+  /** Another delivery has it, or had it and died less than a function's life ago. */
+  | { status: 'running' };
+
+/**
+ * A claim its owner holds by token, for a lane whose whole turn can run again (VIL-777).
+ * A death after {@link claimIntakeTurn} refuses every redelivery; here the first one after
+ * the dead turn's life takes the claim over. The row id is the token and the takeover
+ * rotates it, so a turn that was taken over can neither finish nor release the new one's.
+ */
+export async function ownIntakeTurn(
+  database: Database,
+  providerMessageId: string,
+  now: Date,
+): Promise<OwnedTurn> {
+  const claims = schema.smsIntakeTurnClaims;
+  const [claimed] = await database
+    .insert(claims)
+    .values({ providerMessageId, claimedAt: now })
+    .onConflictDoNothing({ target: claims.providerMessageId })
+    .returning({ id: claims.id });
+  if (claimed) return { status: 'owned', token: claimed.id };
+  const [taken] = await database
+    .update(claims)
+    .set({ id: randomUUID(), claimedAt: now })
+    .where(
+      and(
+        eq(claims.providerMessageId, providerMessageId),
+        isNull(claims.completedAt),
+        lt(claims.claimedAt, ownedTurnStaleBefore(now)),
+      ),
+    )
+    .returning({ id: claims.id });
+  if (taken) return { status: 'owned', token: taken.id };
+  const state = await ownedTurnState(database, providerMessageId, now);
+  return { status: state === 'completed' ? 'completed' : 'running' };
+}
+
+/** What an earlier delivery of this text left. `free`: none, or one that died. */
+export async function ownedTurnState(
+  database: Database,
+  providerMessageId: string,
+  now: Date,
+): Promise<'free' | 'running' | 'completed'> {
+  const claims = schema.smsIntakeTurnClaims;
+  const [held] = await database
+    .select({ claimedAt: claims.claimedAt, completedAt: claims.completedAt })
+    .from(claims)
+    .where(eq(claims.providerMessageId, providerMessageId));
+  if (!held) return 'free';
+  if (held.completedAt) return 'completed';
+  return held.claimedAt < ownedTurnStaleBefore(now) ? 'free' : 'running';
+}
+
+export async function completeOwnedTurn(
+  database: Database,
+  token: string,
   at: Date,
 ): Promise<void> {
   await database
     .update(schema.smsIntakeTurnClaims)
     .set({ completedAt: at })
-    .where(eq(schema.smsIntakeTurnClaims.providerMessageId, providerMessageId));
+    .where(eq(schema.smsIntakeTurnClaims.id, token));
+}
+
+/** Gives the text back so a redelivery runs it. Never one that finished. */
+export async function releaseOwnedTurn(database: Database, token: string): Promise<void> {
+  await database
+    .delete(schema.smsIntakeTurnClaims)
+    .where(
+      and(eq(schema.smsIntakeTurnClaims.id, token), isNull(schema.smsIntakeTurnClaims.completedAt)),
+    );
 }

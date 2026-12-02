@@ -13,11 +13,21 @@ export * from './promo.js';
 export * from './black-friday.js';
 export * from './attribution.js';
 export * from './checkout-proof.js';
+export * from './pricing-headline.js';
 export * from './gcal-classify.js';
 export * from './village.js';
 export * from './onboarding-intents.js';
 export * from './child-gender.js';
 export * from './measurement-units.js';
 export * from './country.js';
+export {
+  asciiWords,
+  holdsName,
+  nameAnywhereSource,
+  nameSource,
+  namesSource,
+  replaceFound,
+} from './name-in-text.js';
 export * from './teen-name.js';
+export * from './card-number.js';
 export * from './place-token.js';

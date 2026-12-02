@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
 import { recordSignupOffer } from '../store';
-import { PLAN_CITY_LOGIN_OWNER_ENABLED_ENV, PROVIDER_CREDENTIALS_ENABLED_ENV } from './flag';
+import { PROVIDER_CREDENTIALS_ENABLED_ENV } from './flag';
 import { PROVIDER_CREDENTIALS_MASTER_KEY_ENV } from './kms';
 import {
   CREDENTIAL_RETENTION_MS,
@@ -86,6 +86,7 @@ describe('encrypted provider credentials', () => {
 
     const loaded = await loadCredentialsForRun(db.database, {
       familyId: f.familyId,
+      parentUserId: f.parentUserId,
       providerHost: HOST,
       now: NOW,
     });
@@ -97,7 +98,7 @@ describe('encrypted provider credentials', () => {
     expect(loaded?.totp).toMatch(/^\d{6}$/);
   });
 
-  it('does not decrypt another parent when the owner flag is exactly true', async () => {
+  it('does not decrypt what another parent saved', async () => {
     const f = await family();
     const other = '00000000-0000-4000-8000-000000000099';
     await saveProviderCredentials(db.database, {
@@ -108,16 +109,6 @@ describe('encrypted provider credentials', () => {
       password: 'city-pass',
       now: NOW,
     });
-    vi.stubEnv(PLAN_CITY_LOGIN_OWNER_ENABLED_ENV, 'true\n');
-    expect(
-      await loadCredentialsForRun(db.database, {
-        familyId: f.familyId,
-        providerHost: HOST,
-        parentUserId: other,
-        now: NOW,
-      }),
-    ).toMatchObject({ password: 'city-pass' });
-    vi.stubEnv(PLAN_CITY_LOGIN_OWNER_ENABLED_ENV, 'true');
     expect(
       await loadCredentialsForRun(db.database, {
         familyId: f.familyId,
@@ -156,6 +147,7 @@ describe('encrypted provider credentials', () => {
     expect(
       await loadCredentialsForRun(db.database, {
         familyId: f.familyId,
+        parentUserId: f.parentUserId,
         providerHost: HOST,
         now: NOW,
       }),
@@ -171,6 +163,7 @@ describe('encrypted provider credentials', () => {
     expect(
       await loadCredentialsForRun(db.database, {
         familyId: f.familyId,
+        parentUserId: f.parentUserId,
         providerHost: HOST,
         now: NOW,
       }),
@@ -225,6 +218,7 @@ describe('encrypted provider credentials', () => {
     expect(
       await loadCredentialsForRun(db.database, {
         familyId: aged.familyId,
+        parentUserId: aged.parentUserId,
         providerHost: HOST,
         now: NOW,
       }),
@@ -232,6 +226,7 @@ describe('encrypted provider credentials', () => {
     expect(
       await loadCredentialsForRun(db.database, {
         familyId: live.familyId,
+        parentUserId: live.parentUserId,
         providerHost: HOST,
         now: NOW,
       }),

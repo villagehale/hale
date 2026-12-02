@@ -70,7 +70,18 @@ describe('ensurePromoPrices', () => {
   it('creates four promo yearly prices, Plus USD list, and Max list annual', async () => {
     const { api, createdPrices } = fakeApi({});
     const result = await ensurePromoPrices(api);
-    expect(createdPrices).toHaveLength(8);
+    expect(createdPrices).toHaveLength(9);
+    expect(createdPrices).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          currency: 'cad',
+          unitAmount: 15900,
+          interval: 'year',
+          metadata: { list: 'plus-cad' },
+          lookupKey: 'hale_list_plus_annual_cad',
+        }),
+      ]),
+    );
     expect(createdPrices).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -144,6 +155,7 @@ describe('ensurePromoPrices', () => {
       `STRIPE_PRICE_PROMO_MAX_ANNUAL_USD=${result.maxUsd}`,
       `STRIPE_PRICE_PLUS_MONTHLY_USD=${result.plusMonthlyUsd}`,
       `STRIPE_PRICE_PLUS_ANNUAL_USD=${result.plusAnnualUsd}`,
+      `STRIPE_PRICE_PLUS_ANNUAL=${result.plusAnnualCad}`,
       `STRIPE_PRICE_MAX_ANNUAL_CAD=${result.maxAnnualCad}`,
       `STRIPE_PRICE_MAX_ANNUAL_USD=${result.maxAnnualUsd}`,
     ]);
@@ -204,6 +216,15 @@ describe('ensurePromoPrices', () => {
         productId: 'prod_p',
       },
       {
+        id: 'price_exist_plus_list_cad',
+        currency: 'cad',
+        unitAmount: 15900,
+        interval: 'year',
+        metadata: { list: 'plus-cad' },
+        productId: 'prod_plus',
+        lookupKey: 'hale_list_plus_annual_cad',
+      },
+      {
         id: 'price_exist_max_list_cad',
         currency: 'cad',
         unitAmount: 32900,
@@ -240,6 +261,7 @@ describe('ensurePromoPrices', () => {
       maxUsd: 'price_exist_max_usd',
       plusMonthlyUsd: 'price_exist_mo',
       plusAnnualUsd: 'price_exist_yr',
+      plusAnnualCad: 'price_exist_plus_list_cad',
       maxAnnualCad: 'price_exist_max_list_cad',
       maxAnnualUsd: 'price_exist_max_list_usd',
       created: [],
@@ -260,6 +282,7 @@ describe('ensurePromoPrices', () => {
       'STRIPE_PRICE_PROMO_MAX_ANNUAL_USD',
       'STRIPE_PRICE_PLUS_MONTHLY_USD',
       'STRIPE_PRICE_PLUS_ANNUAL_USD',
+      'STRIPE_PRICE_PLUS_ANNUAL',
       'STRIPE_PRICE_MAX_ANNUAL_CAD',
       'STRIPE_PRICE_MAX_ANNUAL_USD',
     ]);

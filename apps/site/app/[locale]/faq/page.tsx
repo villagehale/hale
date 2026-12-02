@@ -12,6 +12,7 @@ import { pageSource } from '~/lib/page-source';
 import { requestHolidayPromo } from '~/lib/promo/server';
 import { shareCardImage, shareQueryForRequest } from '~/lib/site/share-cards';
 import { readSmsNumber } from '~/lib/text-entry';
+import { assertLocale } from '~/i18n/known-locale';
 
 interface PageProps {
   params: Promise<{ locale: Locale }>;
@@ -20,6 +21,7 @@ interface PageProps {
 
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { locale } = await params;
+  assertLocale(locale);
   const t = getTranslator(locale, 'Faq');
   const title = t('metaTitle');
   const description = t('metaDescription');
@@ -43,6 +45,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
 
 export default async function FaqPage({ params, searchParams }: PageProps) {
   const { locale } = await params;
+  assertLocale(locale);
   const source = await pageSource(searchParams);
   const currency = await visitorCurrency();
   // French and Chinese stay on the list yearly price. That sentence is a

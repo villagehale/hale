@@ -10,6 +10,7 @@ import { pageSource } from '~/lib/page-source';
 import { notFoundMetadata } from '~/lib/site/not-found-copy';
 import { answerShareImage, shareQueryForRequest } from '~/lib/site/share-cards';
 import { readSmsNumber } from '~/lib/text-entry';
+import { assertLocale } from '~/i18n/known-locale';
 
 interface PageProps {
   params: Promise<{ locale: Locale; slug: string }>;
@@ -22,6 +23,7 @@ export function generateStaticParams(): { slug: string }[] {
 
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { locale, slug } = await params;
+  assertLocale(locale);
   const page = getAnswer(slug);
   const query = await shareQueryForRequest(locale, await searchParams);
   // An unknown slug is a 404. Returning {} would leave the homepage title on
@@ -58,6 +60,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
 
 export default async function AnswerRoute({ params, searchParams }: PageProps) {
   const { locale, slug } = await params;
+  assertLocale(locale);
   const page = getAnswer(slug);
   if (!page) notFound();
 

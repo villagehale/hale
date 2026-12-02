@@ -136,7 +136,8 @@ function fakeSweepDb(
    * rides this same run reads whole tables with no predicate, and a chain that only
    * spoke `where` would fail on it rather than answer "nobody". */
   const unfiltered = <T>(rows: T[]) => ({
-    where: async () => rows,
+    where: () => Object.assign(Promise.resolve(rows), { for: async () => rows }),
+    innerJoin: () => ({ where: async () => rows }),
     // biome-ignore lint/suspicious/noThenProperty: test double of a thenable query builder
     then: <R>(resolve: (value: T[]) => R) => Promise.resolve(rows).then(resolve),
   });
@@ -150,7 +151,8 @@ function fakeSweepDb(
         return unfiltered((avatarQueue.shift() ?? []).map((storagePath) => ({ storagePath })));
       }
       if (table === schema.families) {
-        return unfiltered(dueIds.map((id) => ({ id })));
+        const scheduledDeletionAt = new Date('2026-07-10T11:00:00.000Z');
+        return unfiltered(dueIds.map((id) => ({ id, scheduledDeletionAt })));
       }
       // Every table the orphan sweep reads: no rows, so it finds nobody and this file
       // stays about family erasure. Its own behaviour is pinned in
@@ -159,13 +161,11 @@ function fakeSweepDb(
     },
   }));
 
-  /** The orphan sweep finds nobody here, so it never opens one — but `runDeletionSweep`
-   * still holds the handle, and a fake that lacked it would fail on the shape rather
-   * than on the behaviour. */
-  const transaction = vi.fn(async (run: (tx: unknown) => Promise<unknown>) => run(null));
+  const db = { select, delete: deleteFrom, update };
+  const transaction = async (run: (tx: unknown) => Promise<unknown>) => run(db);
 
   return {
-    db: { select, delete: deleteFrom, update, transaction } as never,
+    db: { ...db, transaction } as never,
     removeObject,
     spies: { deleteFn, deletedWhere, events },
   };

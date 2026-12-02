@@ -32,7 +32,7 @@ import { readParentCopyLanguage } from '~/lib/channel/parent-language';
 import { handOffProactive, isFamilySendQueued } from '~/lib/channel/proactive/queue';
 import { replyProse } from '~/lib/channel/reply-copy/apply';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
-import { teenChildIds } from '~/lib/channel/role-scope';
+import { type ContentClass, teenChildIds } from '~/lib/channel/role-scope';
 import { resolveSendablePhone } from '~/lib/channels/sms-consent-core';
 import { isWithinQuietHours, localParts } from '~/lib/loop/prefs';
 import { HALE_RECORD, closeFacts, writeFact } from '~/lib/memory/facts';
@@ -145,10 +145,13 @@ export interface DutySendPorts {
   pager?: OpsPager;
 }
 
+/** Who takes whom: what the group is asked about, and what a queued ask carries. */
+const DUTY_CLASS: ContentClass = 'pickup_duty';
+
 export function defaultDutySendPorts(): DutySendPorts {
   return {
     target: (database, familyId) =>
-      familyOutboundTarget(database, familyId, { contentClass: 'pickup_duty' }),
+      familyOutboundTarget(database, familyId, { contentClass: DUTY_CLASS }),
     gate: assertProactiveSendAllowed,
     gatePorts: buildOutboundGatePorts,
     send: (input) =>
@@ -1249,6 +1252,9 @@ async function dutySendBlocked(
   return dutySendStopped(attempts);
 }
 
+/** The row key of an answer to a parent's own "who's got pickup?", first try or retry. */
+const DUTY_ANSWER_TEMPLATE_KEY = 'linq:group_duty_parent';
+
 export async function deliverDutyGroupLine(
   database: Database,
   input: {
@@ -1313,6 +1319,7 @@ export async function deliverDutyGroupLine(
         worthlessAfter: null,
         parentRequested: false,
         dedupeKey: input.dedupeKey,
+        contentClass: DUTY_CLASS,
       },
     ],
     'candidate',
@@ -1332,7 +1339,9 @@ export async function deliverDutyGroupLine(
   if (!input.composed && body.includes('TODO-Design')) {
     return { status: 'skipped', reason: 'placeholder' };
   }
-  if (coldStartLadderEnabled()) {
+  // An answer is no optional ask: it is never held as one and never counted as one.
+  const optionalAsk = coldStartLadderEnabled() && input.templateKey !== DUTY_ANSWER_TEMPLATE_KEY;
+  if (optionalAsk) {
     const budget = await gateOptionalAsk(database, {
       familyId: input.familyId,
       now: input.now,
@@ -1389,7 +1398,7 @@ export async function deliverDutyGroupLine(
     surface: 'ask',
     audience: null,
   });
-  if (coldStartLadderEnabled()) {
+  if (optionalAsk) {
     await recordOptionalAsk(database, {
       familyId: input.familyId,
       now: input.now,
@@ -1837,7 +1846,7 @@ export async function sweepDutyAsks(
       view,
       lines: view.plan.sendLines,
       templateKey: view.plan.sendLines.some((row) => row.mode === 'parent_initiated')
-        ? 'linq:group_duty_parent'
+        ? DUTY_ANSWER_TEMPLATE_KEY
         : 'linq:group_duty_night_before',
       ports: input.ports,
       replyClient: input.replyClient,
@@ -1983,7 +1992,7 @@ export async function answerParentDutyAsk(
     now: input.now,
     view,
     lines: view.plan.sendLines,
-    templateKey: 'linq:group_duty_parent',
+    templateKey: DUTY_ANSWER_TEMPLATE_KEY,
     ports: input.ports,
     replyClient: input.replyClient,
   });

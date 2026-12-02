@@ -144,6 +144,7 @@ async function mintLinks(
       const tx = rawTx as unknown as Database;
       const minted = await mintChannelSigninTokens(tx, {
         userId: input.parentUserId,
+        familyId: input.familyId,
         count: targets.length,
         now: input.now,
         invalidatePrior: input.invalidatePrior,

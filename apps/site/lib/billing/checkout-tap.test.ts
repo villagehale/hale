@@ -1,15 +1,20 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { checkoutPersonId } from '@hale/types';
+import { checkoutEventId, checkoutPersonId } from '@hale/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as route from '../../app/api/checkout/route';
+import { openDirectCheckout } from './checkout-client';
 
 const NOW = new Date('2026-11-25T18:00:00.000Z');
 const ORIGIN = 'https://preview.villagehale.com';
 const TAP = `${NOW.getTime()}${'a'.repeat(32)}`;
 const OTHER_TAP = `${NOW.getTime()}${'b'.repeat(32)}`;
 const FLAG = 'CHECKOUT_NEEDS_TAP_ENABLED';
+const IDS = {
+  ph_distinct_id: '0123456789abcdef',
+  ph_session_id: '019a22b6-0000-7000-8000-0000000000e2',
+};
 
 const ENV = {
   HOLIDAY_PROMO_ENABLED: 'true',
@@ -128,7 +133,13 @@ function get(path: string, headers: Record<string, string> = {}): Promise<Respon
 /** What the button sends. The consented fetch adds the JSON header; the form cannot. */
 function post(
   path: string,
-  input: { tap?: string; country?: string; headers?: Record<string, string> } = {},
+  input: {
+    tap?: string;
+    country?: string;
+    headers?: Record<string, string>;
+    ids?: Record<string, string>;
+    early?: boolean;
+  } = {},
 ): Promise<Response> {
   return route.POST(
     new Request(`${ORIGIN}${path}`, {
@@ -138,7 +149,11 @@ function post(
         'sec-fetch-site': 'same-origin',
         ...input.headers,
       },
-      body: new URLSearchParams(input.tap === undefined ? {} : { tap: input.tap }),
+      body: new URLSearchParams({
+        ...input.ids,
+        ...(input.tap === undefined ? {} : { tap: input.tap }),
+        ...(input.early ? { early: '1' } : {}),
+      }),
     }),
   );
 }
@@ -156,6 +171,65 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+});
+
+const LINE = {
+  en: "Full refund anytime if it's not for you. Hale texts you here.",
+  fr: 'Remboursement complet en tout temps si ce n’est pas pour toi. Hale t’écrit ici.',
+  zh: '不合适可随时全额退款。Hale 会在这里给你发消息。',
+};
+
+/** A sale price is a first-year price; the line names the regular CAD renewal. */
+const FIRST_YEAR = {
+  plus: {
+    en: 'First-year price. Renews at $159/yr. ',
+    fr: 'Prix de la première année. Se renouvelle à 159 $/an. ',
+    zh: '首年价格。之后每年按 $159 续订。',
+  },
+  max: {
+    en: 'First-year price. Renews at $329/yr. ',
+    fr: 'Prix de la première année. Se renouvelle à 329 $/an. ',
+    zh: '首年价格。之后每年按 $329 续订。',
+  },
+} as const;
+
+describe.each(['plus', 'max'])('the line above the pay button, %s', (tier) => {
+  it.each<[string | null, keyof typeof LINE]>([
+    [`${ORIGIN}/pricing`, 'en'],
+    [`${ORIGIN}/fr/pricing`, 'fr'],
+    [`${ORIGIN}/zh/pricing?utm_source=meta`, 'zh'],
+    [`${ORIGIN}/fr`, 'fr'],
+    [`${ORIGIN}/de/pricing`, 'en'],
+    [`${ORIGIN}/frites`, 'en'],
+    ['https://example.com/fr/pricing', 'en'],
+    ['not a url', 'en'],
+    [null, 'en'],
+  ])('for a visitor who comes from %s is in %s', async (referer, locale) => {
+    const headers: Record<string, string> = referer === null ? {} : { referer };
+    const providers = fakeProviders();
+    await post(`/api/checkout?tier=${tier}`, { tap: TAP, headers });
+    vi.stubEnv(FLAG, '');
+    await get(`/api/checkout?tier=${tier}`, headers);
+    const lines = providers.sessions.map((form) =>
+      [...form].filter(([key]) => key.startsWith('custom_text')),
+    );
+    const line = [
+      [
+        'custom_text[submit][message]',
+        `${FIRST_YEAR[tier as 'plus' | 'max'][locale]}${LINE[locale]}`,
+      ],
+    ];
+    expect(lines).toEqual([line, line]);
+  });
+
+  it('is the same for a retry of one tap, so Stripe answers it with the same session', async () => {
+    const providers = fakeProviders();
+    const sent = { tap: TAP, headers: { referer: `${ORIGIN}/fr/pricing` } };
+    await post(`/api/checkout?tier=${tier}`, sent);
+    const again = await post(`/api/checkout?tier=${tier}`, sent);
+    expect(again.headers.get('location')).toBe('https://checkout.stripe.com/c/pay/cs_test_1');
+    expect(providers.sessions).toHaveLength(1);
+  });
 });
 
 describe('GET /api/checkout with the flag on', () => {
@@ -328,6 +402,23 @@ describe('POST /api/checkout with the flag on', () => {
     expect(providers.sessions[0]?.get('metadata[fbc]')).toBe(`fb.1.${NOW.getTime()}.Face`);
   });
 
+  it('gives an early tap the same session when the pixel sets its cookies before the retry', async () => {
+    const providers = fakeProviders();
+    const path = '/api/checkout?tier=plus&fbclid=Face';
+    await post(path, { tap: TAP, early: true });
+    vi.setSystemTime(NOW.getTime() + 5_000);
+    const retry = await post(path, {
+      tap: TAP,
+      early: true,
+      headers: { cookie: '_fbp=fb.1.1.cookie; _fbc=fb.1.9.fromcookie' },
+    });
+    expect(retry.headers.get('location')).toBe('https://checkout.stripe.com/c/pay/cs_test_1');
+    expect(providers.sessions).toHaveLength(1);
+    expect(providers.started()).toHaveLength(1);
+    expect(providers.sessions[0]?.has('metadata[fbp]')).toBe(false);
+    expect(providers.sessions[0]?.get('metadata[fbc]')).toBe(`fb.1.${NOW.getTime()}.Face`);
+  });
+
   it('gives a retry that arrives while Stripe is still answering the same session', async () => {
     const providers = fakeProviders();
     let release: () => void = () => undefined;
@@ -394,9 +485,10 @@ describe('POST /api/checkout with the flag on', () => {
   it('carries attribution, the card code, the consented id, fbp and fbc to the session', async () => {
     const providers = fakeProviders();
     await post(
-      '/api/checkout?tier=plus&utm_source=meta&utm_campaign=bf26&gclid=Click&fbclid=Face&msclkid=Ms&source_code=poster-oakville&ph_distinct_id=0123456789abcdef',
+      '/api/checkout?tier=plus&utm_source=meta&utm_campaign=bf26&gclid=Click&fbclid=Face&msclkid=Ms&source_code=poster-oakville',
       {
         tap: TAP,
+        ids: IDS,
         headers: {
           cookie: '_fbp=fb.1.1.cookie; _fbc=fb.1.9.fromcookie',
           'user-agent': BROWSER_UA,
@@ -412,7 +504,8 @@ describe('POST /api/checkout with the flag on', () => {
       'metadata[fbclid]': 'Face',
       'metadata[msclkid]': 'Ms',
       'metadata[source_code]': 'poster-oakville',
-      'metadata[ph_distinct_id]': '0123456789abcdef',
+      'metadata[ph_distinct_id]': IDS.ph_distinct_id,
+      'metadata[ph_session_id]': IDS.ph_session_id,
       'metadata[fbp]': 'fb.1.1.cookie',
       'metadata[fbc]': 'fb.1.9.fromcookie',
       'metadata[client_ip]': '203.0.113.9',
@@ -423,12 +516,86 @@ describe('POST /api/checkout with the flag on', () => {
     expect(form?.has('metadata[tap]')).toBe(false);
     expect(providers.started()[0]).toMatchObject({
       distinct_id: checkoutPersonId('cs_test_1'),
-      properties: { plan: 'plus', utm_source: 'meta', source_code: 'poster-oakville', amount: 59 },
+      properties: {
+        plan: 'plus',
+        utm_source: 'meta',
+        source_code: 'poster-oakville',
+        amount: 59,
+        $session_id: IDS.ph_session_id,
+        checkout_ref: form?.get('metadata[checkout_ref]'),
+      },
     });
-    expect(providers.aliases()[0]?.distinct_id).toBe('0123456789abcdef');
+    expect(JSON.stringify([[...(form ?? [])], providers.started()])).not.toMatch(
+      /pricing_headline|exp-pricing-headline/,
+    );
+    expect(providers.aliases()[0]?.distinct_id).toBe(IDS.ph_distinct_id);
   });
 
-  it('sends InitiateCheckout once with the session id for a consented tap, and never without consent', async () => {
+  it.each(['control', 'mental_load'])(
+    'carries the pricing headline %s to the session and to checkout_started',
+    async (headline) => {
+      const providers = fakeProviders();
+      await post('/api/checkout?tier=max', {
+        tap: TAP,
+        ids: { ...IDS, pricing_headline: headline },
+      });
+      const form = providers.sessions[0];
+      expect(form?.get('metadata[pricing_headline]')).toBe(headline);
+      expect(form?.has('subscription_data[metadata][pricing_headline]')).toBe(false);
+      expect(providers.started()[0]?.properties).toMatchObject({
+        '$feature/exp-pricing-headline-holiday-2026': headline,
+      });
+    },
+  );
+
+  it.each<[string, Record<string, string>, string]>([
+    ['no consented id', { pricing_headline: 'mental_load' }, ''],
+    ['another headline', { ...IDS, pricing_headline: 'test' }, ''],
+    ['a headline in its address', IDS, '&pricing_headline=mental_load'],
+  ])('carries no headline for a tap with %s', async (_name, ids, query) => {
+    const providers = fakeProviders();
+    await post(`/api/checkout?tier=max${query}`, { tap: TAP, ids });
+    expect(providers.started()).toHaveLength(1);
+    expect(
+      JSON.stringify([providers.sessions.map((form) => [...form]), providers.started()]),
+    ).not.toMatch(/pricing_headline|exp-pricing-headline/);
+  });
+
+  it('names a checkout once per tap, so a retry sends Stripe the same form', async () => {
+    const providers = fakeProviders();
+    await post('/api/checkout?tier=plus', { tap: TAP, ids: IDS });
+    const retry = await post('/api/checkout?tier=plus', { tap: TAP, ids: IDS });
+    await post('/api/checkout?tier=plus', { tap: OTHER_TAP, ids: IDS });
+    expect(retry.headers.get('location')).toBe('https://checkout.stripe.com/c/pay/cs_test_1');
+    const [first, second, ...more] = providers.sessions.map((form) =>
+      form.get('metadata[checkout_ref]'),
+    );
+    expect(more).toEqual([]);
+    expect(first).toMatch(/^[0-9a-f]{32}$/);
+    expect(second).toMatch(/^[0-9a-f]{32}$/);
+    expect(second).not.toBe(first);
+    expect(TAP).not.toContain(first);
+  });
+
+  it.each<[string, Record<string, string>, string]>([
+    ['no consented id', {}, ''],
+    ['an id in its address', {}, '&ph_distinct_id=0123456789abcdef'],
+    ['an email for an id', { ph_distinct_id: 'parent@example.com' }, ''],
+    ['a session id alone', { ph_session_id: '019a22b6-0000-7000-8000-0000000000e2' }, ''],
+  ])('joins nothing for a tap with %s', async (_name, ids, query) => {
+    const providers = fakeProviders();
+    await post(`/api/checkout?tier=plus${query}`, { tap: TAP, ids });
+    const told = JSON.stringify([
+      providers.sessions.map((form) => [...form]),
+      providers.started(),
+      providers.aliases(),
+    ]);
+    expect(providers.started()).toHaveLength(1);
+    expect(told).not.toMatch(/ph_distinct_id|ph_session_id|checkout_ref|\$session_id|0123456789/);
+    expect(providers.aliases()).toEqual([]);
+  });
+
+  it('sends InitiateCheckout once with the hash of the session id for a consented tap, and never without consent', async () => {
     const providers = fakeProviders();
     const referer = 'https://www.villagehale.com/pricing';
     const consented = { tap: TAP, headers: { 'x-hale-checkout': 'json', referer } };
@@ -439,12 +606,40 @@ describe('POST /api/checkout with the flag on', () => {
       currency: 'CAD',
     });
     expect(providers.capi).toMatchObject([
-      { event_name: 'InitiateCheckout', event_id: 'cs_test_1' },
+      { event_name: 'InitiateCheckout', event_id: checkoutEventId('cs_test_1') },
     ]);
+    expect(JSON.stringify(providers.capi)).not.toContain('cs_');
     await post('/api/checkout?tier=plus', consented);
     await post('/api/checkout?tier=plus', { tap: OTHER_TAP, headers: { referer } });
     expect(providers.sessions).toHaveLength(2);
     expect(providers.capi).toHaveLength(1);
+  });
+
+  it('gives the pixel the id the server gave Meta, and gives neither the session id', async () => {
+    const providers = fakeProviders();
+    const fbq = vi.fn();
+    const stored: string[] = [];
+    await openDirectCheckout({
+      href: '/api/checkout?tier=plus',
+      ids: null,
+      fbq,
+      storage: { getItem: () => null, setItem: (key) => void stored.push(key) },
+      fetchImpl: async () =>
+        post('/api/checkout?tier=plus', {
+          tap: TAP,
+          headers: {
+            'x-hale-checkout': 'json',
+            referer: 'https://www.villagehale.com/pricing',
+          },
+        }),
+      assign: () => undefined,
+    });
+    const [, , , pixel] = fbq.mock.calls[0] ?? [];
+    expect(fbq).toHaveBeenCalledTimes(1);
+    expect(providers.capi).toHaveLength(1);
+    expect(pixel).toEqual({ eventID: providers.capi[0]?.event_id });
+    expect(pixel).toEqual({ eventID: checkoutEventId('cs_test_1') });
+    expect(JSON.stringify([fbq.mock.calls, providers.capi, stored])).not.toContain('cs_');
   });
 
   it('keeps every error status', async () => {

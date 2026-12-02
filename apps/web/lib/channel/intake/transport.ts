@@ -1,6 +1,7 @@
 import type { InboundMediaPart } from '~/lib/channel/inbound-media';
 import type { LinqChatService, LinqTextDecoration } from '~/lib/channel/linq/transport';
 import type { MessageTransport } from '~/lib/channel/transport-address';
+import type { HeldQuestion } from '~/lib/integrations/held-reply';
 
 /**
  * VIL-237 · M2 — the raw two-way SMS transport, deliberately smaller than the loop's
@@ -32,6 +33,9 @@ export interface InboundMessage {
    * carries the SAME id, which is how a duplicate is told from a real second text. */
   providerId: string;
   receivedAt: Date;
+  /** When Linq says it was sent. Null when it did not say (`receivedAt` is then Hale's own
+   * clock, which a redelivery moves). Absent off Linq's message webhook. */
+  sentAt?: Date | null;
   /** The pipe the message arrived on. Absent means 'sms'. The webhook always sets it. */
   transport?: MessageTransport;
   /** Linq chat id when `transport` is `imessage`. The within-request reply (a STOP
@@ -109,6 +113,13 @@ export interface OutboundMessage {
   };
   /** The caller's identity for this one send (Linq's idempotency key, see `linqSendKey`). */
   sendKey?: string;
+  /** VIL-758 · this is the Google question (integrations/held-reply.ts). */
+  heldQuestion?: HeldQuestion;
+  /** See `sendLinqChatMessage`: Linq may already hold `sendKey`. */
+  keyMayBeTaken?: boolean;
+  /** The in-chat transport carries `sendKey` for this text even while one key per message
+   * (`oneLinqKeyPerMessage`) is dark. */
+  keyAlways?: boolean;
 }
 
 /** The native iMessage location-request card. SMS transports do not implement it. */

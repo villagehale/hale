@@ -1,19 +1,22 @@
 'use client';
 
-import { analyticsDistinctId, parseAttribution } from '@hale/types';
+import { analyticsDistinctId, analyticsSessionId, parseAttribution } from '@hale/types';
 import { usePathname } from 'next/navigation';
 import type { PostHog } from 'posthog-js';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { Locale } from '~/i18n/routing';
 import { CONSENT_EVENT, markMeasurementStarted, readConsent } from '~/lib/site/consent';
 import { readFirstTouchAttribution } from './attribution';
+import type { CheckoutIds } from './checkout-ids';
 import { type CapturedEvent, type EventProperties, PAGEVIEW, buildEvent } from './events';
 import { posthogReplayEnabled, posthogWebEnabled } from './flags';
 import { createFunnelViewTracker } from './funnel-views';
+import { dropInAppBrowserNoise } from './in-app-browser-noise';
 import { hasAnalyticsOptOut } from './opt-out';
 import { POSTHOG_PROXY_PATH, posthogUiHost } from './posthog-proxy';
+import { shownPricingHeadline, withShownPricingHeadline } from './pricing-headline';
 import { type SessionLike, readFirstTouchSourceCode } from './source-code';
-import { hasPosthogSecretQuery, redactSecretEvent } from './url-secrets';
+import { hasPosthogSecretQuery, pageHoldsSecret, redactSecretEvent } from './url-secrets';
 
 const KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY;
 
@@ -114,8 +117,32 @@ export const POSTHOG_INIT_CONFIG = {
   mask_all_element_attributes: true,
   // The checkout id is stripped first. url-secrets then strips every other bearer,
   // including a session id, so main's attribution redaction and this checkout stay.
-  before_send: (event) => redactSecretEvent(redactMarketingEvent(event)),
+  // The Instagram / Facebook in-app browser's own bridge errors are dropped first
+  // (in-app-browser-noise.ts): they are not this site's, and nothing here can guard them.
+  before_send: (event) =>
+    withShownPricingHeadline(redactSecretEvent(redactMarketingEvent(dropInAppBrowserNoise(event)))),
 } satisfies Partial<Parameters<PostHog['init']>[1]>;
+
+const RECORDER_CHECK_MS = 250;
+const RECORDER_CHECKS = 60;
+
+/**
+ * posthog-js holds every byte of a replay until the recorder has seen the visitor do
+ * something, and the recorder attaches seconds after a phone has drawn the page. A visitor
+ * who scrolled before that and then read left no replay. One scroll event, which moves
+ * nothing, once the recorder listens. It does not bubble, so the page's own listeners,
+ * the scroll-depth one included, do not hear it.
+ */
+export function wakeRecorder(posthog: Pick<PostHog, 'sessionRecordingStarted'>): void {
+  if (!posthogReplayEnabled()) return;
+  let checks = 0;
+  const timer = window.setInterval(() => {
+    checks += 1;
+    const started = posthog.sessionRecordingStarted();
+    if (started) document.dispatchEvent(new Event('scroll'));
+    if (started || checks >= RECORDER_CHECKS) window.clearInterval(timer);
+  }, RECORDER_CHECK_MS);
+}
 
 interface Analytics {
   client: PostHog | null;
@@ -167,6 +194,7 @@ export function PostHogProvider({
     if (
       !KEY ||
       !posthogWebEnabled() ||
+      pageHoldsSecret() ||
       hasPosthogSecretQuery(window.location.search) ||
       hasPosthogSecretQuery(window.location.hash)
     ) {
@@ -209,6 +237,7 @@ export function PostHogProvider({
           posthog.register(buildEvent(PAGEVIEW, base).properties);
         }
         markMeasurementStarted();
+        wakeRecorder(posthog);
         if (hasAnalyticsOptOut()) {
           posthog.opt_out_capturing();
           return;
@@ -269,18 +298,32 @@ export function useAnalyticsReady(): boolean {
 }
 
 /**
- * The PostHog distinct id, only when the client has loaded. The client is set
- * after Accept and not when the visitor has opted out, so a null result means
- * analytics consent was not granted.
+ * The visitor's choice as it is now. A client can outlive it on a page that did not reload,
+ * and it starts for a visitor whose browser asks not to be tracked, sending nothing.
  */
-export function useConsentedDistinctId(): string | null {
+function measurementAllowed(client: PostHog): boolean {
+  return readConsent() === 'granted' && !hasAnalyticsOptOut() && !client.has_opted_out_capturing();
+}
+
+/**
+ * The PostHog ids of this page view, read at the moment of asking: the choice can have
+ * changed since the client started, and so can the session. Null when there is no client or
+ * the choice does not allow it.
+ */
+export function useConsentedIds(): () => CheckoutIds | null {
   const client = useContext(PostHogContext).client;
-  if (!client) return null;
-  try {
-    return analyticsDistinctId(client.get_distinct_id());
-  } catch {
-    return null;
-  }
+  return () => {
+    if (!client || !measurementAllowed(client)) return null;
+    try {
+      return {
+        distinctId: analyticsDistinctId(client.get_distinct_id()),
+        sessionId: analyticsSessionId(client.get_session_id()),
+        headline: shownPricingHeadline(),
+      };
+    } catch {
+      return null;
+    }
+  };
 }
 
 /** The site's funnel page views (lib/analytics/funnel-views.ts). Renders nothing. */

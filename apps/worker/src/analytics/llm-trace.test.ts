@@ -1,3 +1,4 @@
+import Anthropic from '@anthropic-ai/sdk';
 import type { PostHog } from 'posthog-node';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetCanaryFamilyCacheForTests, setCanaryFamilyLookupForTests } from './canary-family.js';
@@ -39,18 +40,48 @@ afterEach(() => {
 });
 
 describe('worker PostHog: inert without POSTHOG_PROJECT_API_KEY', () => {
-  it('builds no client, wraps nothing, sends nothing', async () => {
+  it('builds no client, observes nothing, sends nothing', async () => {
     vi.stubEnv('POSTHOG_PROJECT_API_KEY', '');
     resetPosthogClientForTests();
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     expect(projectClient()).toBeNull();
     const client = fakeAnthropic();
-    expect(traceAnthropic(client)).toBe(client);
+    await traceAnthropic(client).messages.create({ model: 'claude-x' } as never);
+    expect(client.messages.create).toHaveBeenCalledWith({ model: 'claude-x' });
+    expect(observeAnthropicCall).not.toHaveBeenCalled();
     await expect(
       captureSafeException(new Error(MARKER), 'system', { hale_surface: 'worker' }),
     ).resolves.toBe('not_configured');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('logs why a call failed, and nothing anyone said', async () => {
+    const line = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const client = fakeAnthropic();
+    const refusal = Anthropic.APIError.generate(
+      429,
+      { type: 'error', error: { type: 'rate_limit_error', message: MARKER } },
+      undefined,
+      { 'request-id': 'req_011CSabc' },
+    );
+    client.messages.create.mockRejectedValueOnce(refusal);
+    const traced = traceAnthropic(client, { stage: 'reviewer' }, null);
+    await expect(traced.messages.create({ model: 'claude-x' } as never)).rejects.toBe(refusal);
+    expect(line.mock.calls).toEqual([
+      [
+        {
+          stage: 'reviewer',
+          model: 'claude-x',
+          error: 'RateLimitError',
+          status: 429,
+          type: 'rate_limit_error',
+          requestId: 'req_011CSabc',
+        },
+        'model call failed',
+      ],
+    ]);
+    line.mockRestore();
   });
 });
 

@@ -10,6 +10,7 @@ import {
   pageOps,
 } from '~/lib/monitoring/failure-page';
 import { erasureGoogleLogLine, runDeletionSweep, sweepMessageRetention } from '~/lib/rights/delete';
+import { dropStrandedWhileOff } from '~/lib/rights/orphan-users';
 import { sweepRecordRetention } from '~/lib/rights/record-retention';
 import { remoteProfileDeleterFromEnv } from '~/lib/signup/browser-use/runner';
 import { sweepExpiredProviderSessions } from '~/lib/signup/browser-use/vault';
@@ -45,7 +46,8 @@ export const runtime = 'nodejs';
  *
  * NOR ARE THE RECORDS WITH NO CLOCK OF THEIR OWN (`sweepRecordRetention`): the words of
  * an episode a parent removed go thirty days after the removal, and a proactive candidate
- * row goes after a year. Counts only.
+ * row goes after a year, and a billing notice loses its amounts and Stripe ids a week
+ * after its last event. Counts only.
  *
  * PROVIDER SIGNUP SESSIONS ARE NOT FLAG-GATED EITHER. A captured provider login
  * (cookies, never a password) lives at most 48 hours; past that the row and its
@@ -57,6 +59,13 @@ export const runtime = 'nodejs';
  * by step and error name, paged to #ops (`retention_step_failed`), answered in place of
  * that step's counts as `{ failed: true, page }`, and the steps after it still run. The
  * route then answers 500, so the hour reads as failed while every other promise was kept.
+ *
+ * THE ORPHAN SWEEP'S OWN ERRORS ARE PER PERSON (rights/orphan-users.ts): one never stops
+ * the next, and any of them pages (`orphan_sweep`) and fails the hour here.
+ *
+ * ITS RECORD OF THE PEOPLE IT HAS NOT CLOSED IS NOT KEPT PAST THE PROMISE. While the sweep
+ * is off, `stranded_people` is cut back on a step of its own (`stranded_retention`), so an
+ * erasure that throws cannot hold it.
  *
  * Cron-secret gated like every cron route: a request without the matching
  * `Authorization: Bearer <CRON_SECRET>` gets 401 and does NOTHING — no DB read,
@@ -77,11 +86,15 @@ async function runStep<T>(step: Step, run: () => Promise<T>): Promise<T | StepFa
       { step, err: err instanceof Error ? err.name : 'unknown' },
       'cron/delete-sweep: a step threw; the steps after it still run',
     );
-    const page = await pageOps(db(), { site: 'retention_step_failed', facts: { step } }).catch(
-      (): OpsPagerOutcome => 'page_failed',
-    );
-    return { failed: true, page };
+    return pageStep(step);
   }
+}
+
+async function pageStep(step: Step): Promise<StepFailed> {
+  const page = await pageOps(db(), { site: 'retention_step_failed', facts: { step } }).catch(
+    (): OpsPagerOutcome => 'page_failed',
+  );
+  return { failed: true, page };
 }
 
 function failed<T>(result: T | StepFailed): result is StepFailed {
@@ -91,6 +104,12 @@ function failed<T>(result: T | StepFailed): result is StepFailed {
 export const GET = cronRoute('delete-sweep', async () => {
   const now = new Date();
   const sweep = await runStep('deletion_sweep', () => runDeletionSweep(db()));
+  // One person's error does not throw out of the sweep, so the hour is failed here instead.
+  const orphanSweep =
+    !failed(sweep) && sweep.orphans.failed > 0 ? await pageStep('orphan_sweep') : null;
+  const strandedDropped = await runStep('stranded_retention', () =>
+    dropStrandedWhileOff(db(), now),
+  );
   const checkInNotesPurged = await runStep('check_in_notes', () => purgeExpiredCheckInNotes(db()));
   const messageRetention = await runStep('message_retention', () => sweepMessageRetention(db()));
   const recordRetention = await runStep('record_retention', () => sweepRecordRetention(db()));
@@ -107,6 +126,8 @@ export const GET = cronRoute('delete-sweep', async () => {
   );
   const anyFailed = [
     sweep,
+    orphanSweep,
+    strandedDropped,
     checkInNotesPurged,
     messageRetention,
     recordRetention,
@@ -123,6 +144,20 @@ export const GET = cronRoute('delete-sweep', async () => {
       'cron/delete-sweep: erased families past grace',
     );
   }
+  if (
+    summary &&
+    (summary.erasureBilling.cancelled > 0 ||
+      summary.erasureBilling.notEnded > 0 ||
+      summary.erasureBilling.erasedNotEnded > 0 ||
+      summary.erasureBilling.unboundLeft > 0)
+  ) {
+    // Counts only (rule #1). An erased family's audit rows cascade away with it, so this
+    // line is the run's record of the subscriptions it ended for one.
+    console.info(
+      summary.erasureBilling,
+      'cron/delete-sweep: stripe subscriptions of families due for erasure',
+    );
+  }
   if (google) {
     // Counts and outcome codes only (rule #1): families kept for Google, erased past the
     // wait, the page that went to #ops, and each Google row's outcome.
@@ -133,6 +168,13 @@ export const GET = cronRoute('delete-sweep', async () => {
     // own line because it is a different erasure with a different subject: the family
     // sweep above answers a REQUEST, and this one closes doors nobody asked about.
     console.info(summary.orphans, 'cron/delete-sweep: closed accounts no household holds');
+  }
+  if (!failed(strandedDropped) && strandedDropped > 0) {
+    // Counts only (rule #1).
+    console.info(
+      { strandedDropped },
+      'cron/delete-sweep: dropped records of stranded people while the account sweep is off',
+    );
   }
   if (
     !failed(messageRetention) &&
@@ -146,6 +188,8 @@ export const GET = cronRoute('delete-sweep', async () => {
     !failed(recordRetention) &&
     (recordRetention.removedEpisodesBlanked > 0 ||
       recordRetention.proactiveCandidatesDeleted > 0 ||
+      recordRetention.billingNoticesStripped > 0 ||
+      recordRetention.emailHandlesDeleted > 0 ||
       (recordRetention.ackPromisesDeleted !== 'not_migrated' &&
         recordRetention.ackPromisesDeleted > 0))
   ) {
@@ -195,6 +239,8 @@ export const GET = cronRoute('delete-sweep', async () => {
             google,
           }
         : { deletionSweep: sweep }),
+      ...(orphanSweep ? { orphanSweep } : {}),
+      strandedDropped,
       checkInNotesPurged,
       messageRetention,
       recordRetention,

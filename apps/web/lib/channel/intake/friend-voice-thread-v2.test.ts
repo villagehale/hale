@@ -1,8 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type Anthropic from '@anthropic-ai/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GOOGLE_UNVERIFIED_APP_FACT } from '~/lib/channel/connect/text-connect';
 import { loadCronSkill } from '~/lib/cron/skill';
 import {
+  type FriendComposed,
   type FriendVoiceInput,
+  createFriendVoiceComposer,
   friendVoiceContext,
   friendVoiceSystem,
   judgeFriendReply,
@@ -15,12 +20,15 @@ import {
 } from './friend-voice';
 import { FRIEND_VOICE_MODEL_FIELDS_ENABLED_ENV } from './friend-voice-model-fields';
 import {
-  type OnboardingChecklist,
   ONBOARDING_ORDER,
+  type OnboardingChecklist,
   THREAD_V2_ORDER,
   acceptOnboardingCapture,
 } from './onboarding-turn';
-import { THREAD_ONBOARDING_V2_ENABLED_ENV } from './thread-onboarding-v2';
+import {
+  GOOGLE_DECLINE_KEPT_ENABLED_ENV,
+  THREAD_ONBOARDING_V2_ENABLED_ENV,
+} from './thread-onboarding-v2';
 
 /**
  * VIL-721 · the onboarding friend with THREAD_ONBOARDING_V2_ENABLED dark and lit.
@@ -376,5 +384,231 @@ describe('lit, with the model-fields reading: a yes to the one link', () => {
       page: async () => undefined,
     });
     expect(spoken.capture.connectGoogle ?? null).toBeNull();
+  });
+});
+
+/**
+ * VIL-883 · "not right now, maybe later" to the one Google link. The full draft carried
+ * call markup and was refused where it is read; the short retry read the later and was
+ * judged as the schedule ask the later moves the walk to, and refused for its question
+ * count. Nothing went out and #ops was paged, but the later went with the refused draft,
+ * so the next replies were held to asking Google again.
+ */
+describe('lit: a no or a later to the one Google link (VIL-883)', () => {
+  const ASK_ONE = 'No problem. Want the first one on your calendar as a weekly reminder?';
+  const ASKS_NONE = 'No problem, maybe later.';
+  const MARKUP = 'false</parameter>\n<parameter name="connectorsOffered">[]';
+  const turn = blank({
+    step: 'google',
+    parentWords: 'not right now, maybe later',
+    parentName: 'Dana',
+    findLines: [
+      'Swim at the rec centre (ages 6-8) - Saturdays 10:00',
+      'Story time - Tuesdays 10:30',
+    ],
+    recentTurns: [
+      {
+        role: 'hale',
+        body: 'Google shows its own "unverified app" screen first: tap Advanced, then continue. Want me to connect Gmail and your calendar with this link?',
+        asked: true,
+      },
+    ],
+    checklist: LIT_CHECKLIST,
+  });
+  const linkOut = { linkAbove: true, page: async () => undefined };
+
+  beforeEach(() => {
+    lit();
+    vi.stubEnv(GOOGLE_DECLINE_KEPT_ENABLED_ENV, 'false');
+  });
+
+  function draft(reply: string, capture: Record<string, unknown>): FriendComposed {
+    return {
+      reply,
+      capture,
+      asks: reply.includes('?'),
+      parentQuestion: false,
+      connectorsOffered: [],
+      joinPointer: null,
+      claimsSaved: false,
+    };
+  }
+
+  /** Answers each attempt in turn and keeps the step each one was written for. */
+  function scripted(...drafts: FriendComposed[]) {
+    const steps: string[] = [];
+    const checklists: (OnboardingChecklist | undefined)[] = [];
+    const composer = {
+      async compose(input: FriendVoiceInput) {
+        steps.push(input.step);
+        checklists.push(input.checklist);
+        const next = drafts.shift();
+        if (!next) throw new Error('no draft left');
+        return next;
+      },
+    };
+    return { steps, checklists, composer };
+  }
+
+  /** The real composer, answered by the given tool inputs in turn. */
+  function replying(...inputs: Record<string, unknown>[]) {
+    const base = (
+      JSON.parse(
+        readFileSync(join(__dirname, '__recordings__', 'place-decline-truncated.json'), 'utf8'),
+      ) as { response: Anthropic.Message }
+    ).response;
+    const sent: unknown[] = [];
+    const next = async (request: unknown) => {
+      sent.push(request);
+      const input = inputs.shift();
+      if (!input) throw new Error('no draw left');
+      return {
+        ...base,
+        stop_reason: 'tool_use',
+        content: [{ type: 'tool_use', id: 'toolu_test', name: 'reply', input }],
+      } as Anthropic.Message;
+    };
+    const client = {
+      messages: {
+        create: next,
+        stream: (request: unknown) => ({ finalMessage: () => next(request) }),
+      },
+    };
+    return { sent, composer: createFriendVoiceComposer(client as never) };
+  }
+
+  it.each([
+    ['dark', 'false'],
+    ['lit', 'true'],
+  ])(
+    '%s: markup, then a retry that asks nothing: nothing goes out and #ops is paged once',
+    async (state, flag) => {
+      vi.stubEnv(GOOGLE_DECLINE_KEPT_ENABLED_ENV, flag);
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const fields = {
+          reply: ASKS_NONE,
+          asks: false,
+          connectorsOffered: [],
+          joinPointer: null,
+          claimsSaved: false,
+          googleLater: true,
+        };
+        const { sent, composer } = replying(
+          { ...fields, parentQuestion: MARKUP },
+          { ...fields, parentQuestion: false },
+        );
+        const pages: string[] = [];
+        const spoken = await speakFriend(composer, turn, {
+          linkAbove: true,
+          page: async (text) => {
+            pages.push(text);
+          },
+        });
+        expect(sent).toHaveLength(2);
+        expect(spoken).toMatchObject({ source: 'unsent', body: '' });
+        expect(pages).toEqual(['onboarding friend voice unsent step=google reason=unusable']);
+        expect(warn.mock.calls).toContainEqual([
+          expect.objectContaining({ outcome: 'tool_markup', step: 'google', prompt: 'full' }),
+          'onboarding-friend: attempt refused',
+        ]);
+        // The later moved the walk on, so the retry was judged as the schedule ask.
+        expect(error.mock.calls).toContainEqual([
+          { reason: 'question', step: 'google', judgedAs: 'schedule', prompt: 'short' },
+          'onboarding-friend: unusable reply',
+        ]);
+        expect(spoken.capture.googleLater === true).toBe(state === 'lit');
+      } finally {
+        warn.mockRestore();
+        error.mockRestore();
+      }
+    },
+  );
+
+  it('dark: after a refused later the retry is written from the Google step and held to it', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { steps, composer } = scripted(
+        draft(ASKS_NONE, { googleLater: true }),
+        draft(ASK_ONE, {}),
+      );
+      const spoken = await speakFriend(composer, turn, linkOut);
+      expect(steps).toEqual(['google', 'google']);
+      expect(error.mock.calls).toContainEqual([
+        { reason: 'topic', step: 'google', judgedAs: 'google', prompt: 'short' },
+        'onboarding-friend: unusable reply',
+      ]);
+      expect(spoken.source).toBe('unsent');
+      expect(spoken.capture.googleLater).not.toBe(true);
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  it('lit: after a refused later the retry is written and judged after Google, and the later goes out with it', async () => {
+    vi.stubEnv(GOOGLE_DECLINE_KEPT_ENABLED_ENV, 'true');
+    const { steps, checklists, composer } = scripted(
+      draft(ASKS_NONE, { googleLater: true }),
+      draft(ASK_ONE, {}),
+    );
+    const spoken = await speakFriend(composer, turn, linkOut);
+    expect(steps).toEqual(['google', 'schedule']);
+    expect(checklists[1]?.google).toBe(true);
+    expect(spoken).toMatchObject({ source: 'retry', step: 'schedule', body: ASK_ONE });
+    expect(spoken.capture.googleLater).toBe(true);
+  });
+
+  it.each([
+    ['dark', 'false'],
+    ['lit', 'true'],
+  ])(
+    '%s: an explicit no goes out with its reply, and moves a refused draft on',
+    async (_state, flag) => {
+      vi.stubEnv(GOOGLE_DECLINE_KEPT_ENABLED_ENV, flag);
+      const no = { ...turn, parentWords: 'no thanks, I do not want to connect Google' };
+      const sent = await speakFriend(
+        scripted(draft(ASK_ONE, { connectGoogle: false })).composer,
+        no,
+        linkOut,
+      );
+      expect(sent).toMatchObject({ source: 'composed', step: 'schedule', body: ASK_ONE });
+      expect(sent.capture.connectGoogle).toBe(false);
+
+      const { steps, composer } = scripted(
+        draft(ASKS_NONE, { connectGoogle: false }),
+        draft(ASK_ONE, {}),
+      );
+      const retried = await speakFriend(composer, no, linkOut);
+      expect(steps).toEqual(['google', 'schedule']);
+      expect(retried).toMatchObject({ source: 'retry', step: 'schedule' });
+      expect(retried.capture.connectGoogle).toBe(false);
+    },
+  );
+
+  it.each([
+    ['dark', 'false'],
+    ['lit', 'true'],
+  ])('%s: a no that no draft carried out stands only when lit', async (state, flag) => {
+    vi.stubEnv(GOOGLE_DECLINE_KEPT_ENABLED_ENV, flag);
+    const no = draft(ASKS_NONE, { connectGoogle: false });
+    const spoken = await speakFriend(scripted(no, no).composer, turn, linkOut);
+    expect(spoken.source).toBe('unsent');
+    expect(spoken.capture.connectGoogle ?? null).toBe(state === 'lit' ? false : null);
+  });
+
+  it('lit: a yes is never kept from a draft that did not go out', async () => {
+    vi.stubEnv(GOOGLE_DECLINE_KEPT_ENABLED_ENV, 'true');
+    const premature = draft('Great, Gmail and your calendar are connected now.', {
+      connectGoogle: true,
+    });
+    const spoken = await speakFriend(
+      scripted(premature, premature).composer,
+      { ...turn, parentWords: 'yes' },
+      linkOut,
+    );
+    expect(spoken.source).toBe('unsent');
+    expect(spoken.capture.connectGoogle ?? null).toBeNull();
+    expect(spoken.capture.googleLater).not.toBe(true);
   });
 });

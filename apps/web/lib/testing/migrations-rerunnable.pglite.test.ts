@@ -593,3 +593,110 @@ describe('opt_out_held_messages kind', () => {
     expect(rows.rows).toEqual([{ kind: 'message' }]);
   });
 });
+
+/** VIL-820 · the people an erasure stranded, found by suffix so it survives renumbering. */
+describe('stranded_people', () => {
+  const FILE = migrationFiles().find((f) => f.endsWith('_stranded_people.sql'));
+  const files = migrationFiles();
+  const before = files[files.indexOf(FILE as string) - 1];
+  let db: TestDb;
+
+  // Booted in a hook, never inside it(): a replay through `before` runs past 5s on CI.
+  beforeAll(async () => {
+    db = await createTestDb(before);
+  });
+
+  afterAll(async () => {
+    await db.close();
+  });
+
+  it('applies twice over a standing row, with row-level security on and nothing else stored', async () => {
+    expect(FILE).toMatch(/^\d{4}_stranded_people\.sql$/);
+    const absent = await db.client.query<{ reg: string | null }>(
+      "SELECT to_regclass('public.stranded_people')::text AS reg",
+    );
+    expect(absent.rows).toEqual([{ reg: null }]);
+
+    await db.applyMigration(FILE as string);
+    const { parentUserId } = await seedFamily(db.database, 'Standing Family');
+    await db.exec(
+      `INSERT INTO stranded_people (user_id, phone_hash, let_go_at, asked_at, created_at) VALUES ('${parentUserId}', 'hash-standing', now(), now(), now())`,
+    );
+    await expect(db.applyMigration(FILE as string)).resolves.toBeUndefined();
+
+    const table = await db.client.query<{ relrowsecurity: boolean }>(
+      "SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass('public.stranded_people')",
+    );
+    expect(table.rows).toEqual([{ relrowsecurity: true }]);
+    const columns = await db.client.query<{ column_name: string; is_nullable: string }>(
+      "SELECT column_name, is_nullable FROM information_schema.columns WHERE table_name = 'stranded_people' ORDER BY column_name",
+    );
+    expect(columns.rows).toEqual([
+      { column_name: 'asked_at', is_nullable: 'NO' },
+      { column_name: 'created_at', is_nullable: 'NO' },
+      { column_name: 'let_go_at', is_nullable: 'NO' },
+      { column_name: 'phone_hash', is_nullable: 'NO' },
+      { column_name: 'user_id', is_nullable: 'NO' },
+    ]);
+    const rows = await db.client.query<{ phone_hash: string }>(
+      'SELECT phone_hash FROM stranded_people',
+    );
+    expect(rows.rows).toEqual([{ phone_hash: 'hash-standing' }]);
+    // One row per person and number.
+    await expect(
+      db.exec(
+        `INSERT INTO stranded_people (user_id, phone_hash, let_go_at, asked_at, created_at) VALUES ('${parentUserId}', 'hash-standing', now(), now(), now())`,
+      ),
+    ).rejects.toThrow(/stranded_people_pkey/);
+  });
+});
+
+/** VIL-870 · the Browser Use spend ledger, found by suffix so it survives renumbering. */
+describe('browser_use_spend', () => {
+  const FILE = migrationFiles().find((f) => f.endsWith('_browser_use_spend.sql'));
+  const files = migrationFiles();
+  const before = files[files.indexOf(FILE as string) - 1];
+  let db: TestDb;
+
+  // Booted in a hook, never inside it(): a replay through `before` runs past 5s on CI.
+  beforeAll(async () => {
+    db = await createTestDb(before);
+  });
+
+  afterAll(async () => {
+    await db.close();
+  });
+
+  it('applies twice over a standing row, with row-level security on, and keeps a cost when its family goes', async () => {
+    expect(FILE).toMatch(/^\d{4}_browser_use_spend\.sql$/);
+    await db.applyMigration(FILE as string);
+    const { familyId, parentUserId } = await seedFamily(db.database, 'Ledger Family');
+    const child = await db.client.query<{ id: string }>(
+      `INSERT INTO children (family_id, name, date_of_birth) VALUES ('${familyId}', 'Ada', '2023-01-01') RETURNING id`,
+    );
+    const offer = await db.client.query<{ id: string }>(
+      `INSERT INTO authorized_signup_offers (family_id, child_id, parent_user_id, activity_key, registration_url, provider_host, sessions)
+       VALUES ('${familyId}', '${child.rows[0]?.id}', '${parentUserId}', 'swim', 'https://register.example-rec.test/x', 'register.example-rec.test', '[]') RETURNING id`,
+    );
+    await db.exec(
+      `INSERT INTO browser_use_spend (kind, offer_id, cost_usd) VALUES ('registration', '${offer.rows[0]?.id}', 6)`,
+    );
+    await expect(db.applyMigration(FILE as string)).resolves.toBeUndefined();
+
+    const table = await db.client.query<{ relrowsecurity: boolean }>(
+      "SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass('public.browser_use_spend')",
+    );
+    expect(table.rows).toEqual([{ relrowsecurity: true }]);
+    await db.exec(`DELETE FROM families WHERE id = '${familyId}'`);
+    const rows = await db.client.query<{ offer_id: string | null; cost_usd: string }>(
+      'SELECT offer_id, cost_usd FROM browser_use_spend',
+    );
+    expect(rows.rows).toEqual([{ offer_id: null, cost_usd: '6.000000' }]);
+    await expect(
+      db.exec(`INSERT INTO browser_use_spend (kind, cost_usd) VALUES ('refund', 1)`),
+    ).rejects.toThrow(/browser_use_spend_kind_chk/);
+    await expect(
+      db.exec(`INSERT INTO browser_use_spend (kind, cost_usd) VALUES ('probe', -1)`),
+    ).rejects.toThrow(/browser_use_spend_cost_chk/);
+  });
+});

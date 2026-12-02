@@ -43,6 +43,7 @@ afterAll(async () => {
 });
 beforeEach(() => {
   vi.stubEnv(REGISTRATION_PLAN_RUN_ENABLED_ENV, 'true');
+  vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', '');
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -130,6 +131,9 @@ describe('with the flag off', () => {
       if (method === 'POST' && path === '/runs') {
         created.push(JSON.parse(String(init.body)));
         return Response.json({ id: `run-${created.length}`, sessionId: 'bu-session-1' });
+      }
+      if (method === 'GET' && path === '/browsers/browser-1') {
+        return Response.json({ solveCaptchas: false });
       }
       if (path.endsWith('/status')) return Response.json({ status: 'completed' });
       if (path.includes('/events')) {

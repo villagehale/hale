@@ -6,14 +6,17 @@ import { providerAccountCreateEnabled } from '../credentials/flag';
 import { LINK_SPEND_CEILING_CENTS, LinkApiError, type LinkCard } from '../link/client';
 import type { SignupPaymentWallet } from '../link/wallet';
 import type { SiteChoice, SiteFees } from '../site-choices';
+import { takeoverLinkEnabled } from '../takeover/flag';
 import type { SignupIdentity } from '../types';
 import {
   type BrowserUseApi,
   BrowserUseApiError,
   type BrowserUseRunRequest,
   type BrowserUseRunStatus,
+  CaptchaSolverNotOff,
   TERMINAL_RUN_STATUSES,
 } from './client';
+import { browserUseSignupHardeningEnabled } from './flag';
 import { CHECKOUT_KEEP_ALIVE_SECONDS, parentTakesOverLiveView } from './keep-alive';
 import { liveViewUrl } from './live-view';
 import {
@@ -28,8 +31,9 @@ import {
   parseSignupOutput,
   sameProviderHttpsUrl,
 } from './outcome';
+import type { PageWitnessPorts } from './page-witness';
 import type { BrowserUsePlanResult } from './plan-engine';
-import type { ProviderSessionSeeder } from './seed';
+import { type ProviderSessionSeeder, holdsNothing, portalSessionOnly } from './seed';
 import type { ProviderStorageState } from './vault';
 
 /**
@@ -56,6 +60,8 @@ export const POLL_INTERVAL_MS = 2000;
 export const SIGNUP_RUN_MAX_COST_USD = 3;
 export const CONFIRMATION_RUN_MAX_COST_USD = 0.5;
 const SEED_BROWSER_TIMEOUT_MINUTES = 5;
+/** How often an unanswered question about a browser's captcha solver is asked. */
+const SOLVER_READ_TRIES = 3;
 /** How long a queued confirmation message may wait to dispatch. */
 export const QUEUE_DISPATCH_DEADLINE_MS = 60 * 1000;
 
@@ -75,6 +81,7 @@ export const CHECK_MODEL: PinnedModel = {
 
 export const SIGNUP_SKILL = 'browser-use-signup';
 export const PAYMENT_SKILL = 'browser-use-payment';
+export const CONTROL_SKILL = 'browser-use-control';
 export const PAYMENT_RUN_MAX_COST_USD = 1;
 export const LINK_POLL_INTERVAL_MS = 3000;
 export const CONFIRMATION_SKILL = 'browser-use-confirmation';
@@ -83,6 +90,8 @@ export type BrowserUseEngineDetail =
   | BrowserUseSignupDetail
   | 'seed_unavailable'
   | 'seed_failed'
+  /** The saved session holds nothing for this portal, and the run has no login of its own. */
+  | 'no_provider_session'
   | 'browser_unavailable'
   | 'run_failed'
   | 'run_cancelled'
@@ -103,6 +112,8 @@ export type BrowserUseEngineDetail =
   | 'card_unavailable'
   | 'card_declined'
   | 'link_api_error'
+  /** Browser Use's own captcha solver could not be shown to be off: the run was not let go on. */
+  | 'captcha_solver'
   | 'api_error';
 
 export interface BrowserUseSignupInput {
@@ -194,6 +205,8 @@ export interface BrowserUseEngineDeps {
   loadTask: (skill: string) => Promise<string>;
   sleep: (ms: number) => Promise<void>;
   now: () => Date;
+  /** Attaches over CDP to read which site a run's browser is on. Undefined connects with playwright-core. */
+  connect?: PageWitnessPorts['connect'];
 }
 
 export function failure(
@@ -266,7 +279,8 @@ export function signupFacts(
     credentials: input.credentials ? credentialFactAliases(Boolean(input.credentials.totp)) : null,
     account_create: input.accountCreate === true && providerAccountCreateEnabled(),
     join_waitlist: input.joinWaitlist === true,
-    asked_start: input.askedStart ?? null,
+    // It can be a site option's own words, and no skill reads it.
+    ...(browserUseSignupHardeningEnabled() ? {} : { asked_start: input.askedStart ?? null }),
   };
 }
 
@@ -280,6 +294,15 @@ export function secretBindingsFor(
     password: input.credentials.password,
     totp: input.credentials.totp,
   });
+}
+
+/** Appended to every signup task of a hardened run. Otherwise the task is today's. */
+export async function withControl(
+  deps: Pick<BrowserUseEngineDeps, 'loadTask'>,
+  skillBody: string,
+): Promise<string> {
+  if (!browserUseSignupHardeningEnabled()) return skillBody;
+  return `${skillBody}\n\n${await deps.loadTask(CONTROL_SKILL)}`;
 }
 
 export function taskWithFacts(skillBody: string, facts: Record<string, unknown>): string {
@@ -341,6 +364,29 @@ export async function waitForRun(
   return waited;
 }
 
+/**
+ * VIL-880. The setting a run is created with is asked of the browser it got: a browser that
+ * does not say its captcha solver is off does not go on.
+ */
+async function requireSolverOff(deps: BrowserUseEngineDeps, browserId: string): Promise<void> {
+  for (let tries = 1; ; tries += 1) {
+    try {
+      if ((await deps.api.getBrowser(browserId)).solveCaptchas === false) return;
+      break;
+    } catch (error) {
+      const refused = error instanceof BrowserUseApiError && error.status < 500;
+      if (refused || tries >= SOLVER_READ_TRIES) throw error;
+      await deps.sleep(POLL_INTERVAL_MS);
+    }
+  }
+  console.error({ browserId }, 'browser use: the captcha solver is not off');
+  throw new CaptchaSolverNotOff(200, '/browsers');
+}
+
+export function apiErrorDetail(error: BrowserUseApiError): 'captcha_solver' | 'api_error' {
+  return error instanceof CaptchaSolverNotOff ? 'captcha_solver' : 'api_error';
+}
+
 /** Polls until the run ends or `deadline` (epoch ms) passes. Leaves a run still going running. */
 export async function waitForRunUntil(
   deps: BrowserUseEngineDeps,
@@ -364,7 +410,12 @@ export async function waitForRunUntil(
           }
           live = pinned ?? live;
           const browserId = event.data.browser_session_id;
-          if (typeof browserId === 'string' && browserId) tracker.browserId = browserId;
+          if (typeof browserId === 'string' && browserId) {
+            const known = tracker.browserId;
+            tracker.browserId = browserId;
+            // A later run in the same browser (review, payment) was asked about when it came up.
+            if (browserId !== known) await requireSolverOff(deps, browserId);
+          }
         }
       }
       if (events.nextAfter === null || events.nextAfter <= cursor) {
@@ -384,13 +435,33 @@ export async function waitForRunUntil(
 export async function ensureProfile(
   input: Pick<
     BrowserUseSignupInput,
-    'providerSession' | 'correlationId' | 'onProfileCreated' | 'proxyCountryCode'
+    | 'providerSession'
+    | 'correlationId'
+    | 'onProfileCreated'
+    | 'proxyCountryCode'
+    | 'registrationUrl'
+    | 'credentials'
   >,
   deps: BrowserUseEngineDeps,
-): Promise<{ ok: true; profileId: string } | { ok: false; detail: BrowserUseEngineDetail }> {
+): Promise<
+  | { ok: true; profileId: string }
+  | { ok: false; outcome: 'error' | 'needs_login'; detail: BrowserUseEngineDetail }
+> {
   const existing = input.providerSession.browserUseProfileId;
   if (existing) return { ok: true, profileId: existing };
-  if (!deps.seeder) return { ok: false, detail: 'seed_unavailable' };
+  if (!deps.seeder) return { ok: false, outcome: 'error', detail: 'seed_unavailable' };
+  const captured = input.providerSession.storageState;
+  const hardened = browserUseSignupHardeningEnabled();
+  const session = hardened
+    ? portalSessionOnly(captured, input.registrationUrl, deps.now())
+    : captured;
+  if (hardened && holdsNothing(session) && !input.credentials) {
+    console.info(
+      { correlationId: input.correlationId, detail: 'no_provider_session' },
+      'browser use: the saved session holds nothing for this portal',
+    );
+    return { ok: false, outcome: 'needs_login', detail: 'no_provider_session' };
+  }
   const profile = await deps.api.createProfile({
     name: 'hale-signup',
     userId: input.correlationId,
@@ -402,11 +473,11 @@ export async function ensureProfile(
     proxyCountryCode: input.proxyCountryCode ?? null,
   });
   try {
-    if (!browser.cdpUrl) return { ok: false, detail: 'browser_unavailable' };
+    if (!browser.cdpUrl) return { ok: false, outcome: 'error', detail: 'browser_unavailable' };
     try {
-      await deps.seeder.seed(browser.cdpUrl, input.providerSession.storageState);
+      await deps.seeder.seed(browser.cdpUrl, session);
     } catch {
-      return { ok: false, detail: 'seed_failed' };
+      return { ok: false, outcome: 'error', detail: 'seed_failed' };
     }
   } finally {
     // Stopping saves the seeded cookies into the profile.
@@ -476,9 +547,12 @@ async function driveSignup(
   let sessionId: string | null = null;
   try {
     const profile = await ensureProfile(input, deps);
-    if (!profile.ok) return failure('error', profile.detail);
+    if (!profile.ok) return failure(profile.outcome, profile.detail);
 
-    const task = taskWithFacts(await deps.loadTask(SIGNUP_SKILL), signupFacts(input));
+    const task = taskWithFacts(
+      await withControl(deps, await deps.loadTask(SIGNUP_SKILL)),
+      signupFacts(input),
+    );
     const run = await deps.api.createRun({
       task,
       outputSchema: BROWSER_USE_SIGNUP_OUTPUT_SCHEMA,
@@ -536,7 +610,8 @@ async function driveSignup(
         holdExpiresAt: new Date(deps.now().getTime() + holdMinutes * 60_000),
         cartTotalCents: total,
       };
-      if (!input.payment) return checkout;
+      // No approval is bound to a one-shot run, and its card hosts are the page's own words.
+      if (!input.payment || browserUseSignupHardeningEnabled()) return checkout;
       return await payAtCheckout(input, deps, input.payment, checkout, tracker, {
         total,
         currency: output.cart_currency,
@@ -545,7 +620,9 @@ async function driveSignup(
     }
     return {
       ...failure(output.outcome, output.detail, ids),
-      liveViewUrl: parentTakesOverLiveView(output.outcome, output.detail) ? live : null,
+      liveViewUrl: parentTakesOverLiveView(output.outcome, output.detail, takeoverLinkEnabled())
+        ? live
+        : null,
       cartTotalCents: output.cart_total_cents,
       passwordRejectionMessage: output.password_rejection_message,
       passwordRule: output.password_rule,
@@ -556,7 +633,7 @@ async function driveSignup(
   } catch (error) {
     if (runId) await deps.api.cancelRun(runId).catch(() => undefined);
     if (error instanceof BrowserUseApiError)
-      return failure('error', 'api_error', { runId, sessionId });
+      return failure('error', apiErrorDetail(error), { runId, sessionId });
     throw error;
   }
 }
@@ -778,7 +855,7 @@ async function placeOrder(
     if (runId) await deps.api.cancelRun(runId).catch(() => undefined);
     if (error instanceof BrowserUseApiError) {
       await pay.cancel();
-      return handsOn('api_error');
+      return handsOn(apiErrorDetail(error));
     }
     throw error;
   }
@@ -854,7 +931,7 @@ export async function readBrowserUseConfirmation(
       sessionCostUsd,
     };
   } catch (err) {
-    if (err instanceof BrowserUseApiError) return await error('api_error');
+    if (err instanceof BrowserUseApiError) return await error(apiErrorDetail(err));
     throw err;
   }
 }

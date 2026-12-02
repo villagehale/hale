@@ -5,6 +5,7 @@ import {
   pickLane,
   presentUntrusted,
   untrustedSourceFor,
+  withoutMark,
 } from '@hale/agent';
 import { isEnabled } from '@hale/flags';
 import type { ClassifierSuggestion, EventType } from '@hale/types';
@@ -188,7 +189,8 @@ export async function classifyEvent(
     }
   }
   call ??= await run(lane);
-  const { value, usage } = call;
+  const { usage } = call;
+  const value = withoutMark(isEnabled('untrusted-field-marking'), call.value);
 
   return {
     eventType: value.event_type,

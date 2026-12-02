@@ -50,10 +50,13 @@ describe('llms.txt', () => {
     expect(text).toContain('Toronto');
     expect(text).toContain('In Canada, Plus is $59/yr and Max is $99/yr.');
     expect(text).toContain('In the US, Plus is $39/yr and Max is $79/yr. Through Dec 31.');
-    expect(text).not.toContain('$159');
-    expect(text).not.toContain('$329');
-    expect(text).not.toContain('$119');
-    expect(text).not.toContain('$259');
+    expect(text).toContain(
+      'These are first-year prices: after the first year, each plan renews at its regular price, $159/yr and $329/yr in Canada, $119/yr and $259/yr in the US.',
+    );
+    // Regular prices appear once each, only as the renewal after the first year.
+    for (const regular of ['$159', '$329', '$119', '$259']) {
+      expect(text.split(regular)).toHaveLength(2);
+    }
     expect(text).not.toContain('Paid plans are Plus and Max.');
     expect(text).toContain('Full refund anytime if it’s not for you.');
     expect(text).not.toMatch(/\b(CAD|USD|C\$|US\$)\b/);

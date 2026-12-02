@@ -11,6 +11,7 @@ import {
   inArray,
   like,
   lt,
+  notInArray,
   or,
   sql,
 } from 'drizzle-orm';
@@ -30,6 +31,7 @@ import type {
   CrisisUnanswered,
 } from '~/lib/channel/voice/said-line';
 import { decryptString, encryptString } from '~/lib/crypto/string-cipher';
+import { spendMonth } from '~/lib/memory/period';
 import { type OpsPageOutcome, postOpsSlack } from '~/lib/monitoring/ops-slack';
 import {
   INCIDENT_FAILURES,
@@ -199,6 +201,20 @@ export const OPS_PAGE_VOCABULARY = {
     ],
     reason: ['write_failed', 'writer_absent'],
   },
+  /** VIL-777 · a 1:1 text from an Apple ID email that got no reply. Linq is asked to retry.
+   * `stop_known_chat` was not owed one: a stop in a chat Hale already holds, which stopped the
+   * address and nothing else, so a person looks at it. Its `ref` is the handle's row. */
+  email_handle_unsent: {
+    reason: [
+      'answer_failed',
+      'write_failed',
+      'must_convey',
+      'judge_failed',
+      'send_refused',
+      'send_unconfirmed',
+      'stop_known_chat',
+    ],
+  },
   opt_out_hold_unwritten: {},
   opt_out_hold_id_collision: {},
   opt_out_unread: {},
@@ -209,6 +225,13 @@ export const OPS_PAGE_VOCABULARY = {
   },
   /** A family already on a paid plan paid again. Nothing refunds it on its own. */
   checkout_duplicate_payment: { transition: ['same_plan', 'other_plan'] },
+  /** VIL-729 · Stripe would not read or expire a family's open checkout. No second one was
+   * made, or a direct purchase was confirmed beside it. Nothing shows that it was closed, so
+   * that first session may still be payable. */
+  checkout_session_unexpired: {},
+  /** VIL-729 · a checkout was refused: a /pricing purchase paid with this family's number is
+   * still waiting for its code, so the family has paid and has no plan. */
+  checkout_unconfirmed_purchase: {},
   /** VIL-730 · a parent reminder whose send was refused on every try: nothing reached them. */
   reminder_unsent: { reason: ['claim_gate', 'send_refused', 'send_abandoned', 'not_confirmed'] },
   /** VIL-734 · a driver's schedule-change text that reached them on no try. */
@@ -221,7 +244,7 @@ export const OPS_PAGE_VOCABULARY = {
   },
   /** VIL-735 · a billing text owed to a parent that was not sent. Each is one family's money. */
   billing_notice_unsent: {
-    lane: ['payment', 'plan_change'],
+    lane: ['payment', 'plan_change', 'other_parent'],
     reason: [
       'unwritten',
       'fact_check',
@@ -238,6 +261,8 @@ export const OPS_PAGE_VOCABULARY = {
       'stale',
       'unrecorded',
       'unexpected',
+      // VIL-840. Said only by the sweep, which no longer knows what the last try failed on.
+      'send_retries_exhausted',
     ],
   },
   /** A co-parent duty ask or ack Linq never accepted: nothing reached the parents. */
@@ -245,11 +270,12 @@ export const OPS_PAGE_VOCABULARY = {
   /**
    * VIL-749 / VIL-753. A parent text on the shared receipt that Linq refused, or
    * that a one-shot sender will not try again after an answer that did not prove
-   * a refusal. Nothing in the facts is a body, a name, or a phone.
+   * a refusal, or that came out garbled where a later run would write it the same way.
+   * Nothing in the facts is a body, a name, or a phone.
    */
   parent_send_unsent: {
     surface: ['one_to_one', 'group_line'],
-    reason: ['send_refused', 'not_confirmed'],
+    reason: ['send_refused', 'not_confirmed', 'garbled'],
   },
   /** VIL-732 · a refused dispatch leg whose verdict could not be stored. The refusal stands. */
   claim_refusal_unstored: {},
@@ -278,8 +304,25 @@ export const OPS_PAGE_VOCABULARY = {
   registration_receipt_unrecorded: {},
   registration_review_placed_order: {},
   registration_review_unread: {},
+  /** VIL-825 · a first run nobody read, or one that says it entered payment details. No review ran. */
+  registration_run_unread: {},
   /** An ops-stopped run whose ending cannot prove it left nothing at the provider. */
   registration_stop_unverified: {},
+  /** VIL-756 · the same for a parent's own take-back. `notice` is what became of their text. */
+  registration_takeback_unverified: { notice: ['sent', 'failed', 'withheld'] },
+  /** VIL-880 · Browser Use would not, or did not, turn its captcha solver off: no run goes on. */
+  registration_captcha_solver: {},
+  /** VIL-825 · a plan's payment run may have charged, and nobody can say what. */
+  registration_payment_unverified: {},
+  /** VIL-825 · a run's last text was not written or not sent. `charged` is what the run did. */
+  registration_notice_failed: { charged: ['nothing', 'unknown', 'charged'] },
+  /**
+   * VIL-870 · what Browser Use registrations cost or hold this month reached 80% of the
+   * month's cap, and a run was handed back because the cap had no room left for it. `count` is
+   * whole US dollars.
+   */
+  registration_spend_month_80: {},
+  registration_spend_month_full: {},
   linq_effect_delivery_unknown: {},
   signup_ask_order_uncertain: {},
   signup_ask_order_unmarked: {},
@@ -304,10 +347,18 @@ export const OPS_PAGE_VOCABULARY = {
       'claim_stuck',
     ],
   },
-  // VIL-728. A group chat went quiet: Hale reached the loop guard's cap with no verified
-  // person speaking. `count` is how many Hale messages did it. No chat id, no family id.
+  // VIL-728. A group chat went quiet: Hale reached the loop guard's cap with no seated
+  // person speaking. `count` is how many Hale replies did it. No chat id, no family id.
   group_loop_guard_tripped: {},
+  // VIL-767. The loop guard could not read its state, so that group turn ran unguarded, or
+  // could not write down what Hale answered.
+  group_loop_guard_unread: {},
+  // VIL-739. A live loop whose work has been due for 72 hours and that did none of it.
+  // `count` is how much is due.
+  loop_silent: { loop: ['reminders', 'proactive_review', 'watched_spots', 'group_reminders'] },
   proactive_decider_failed: { reason: ['model_failed', 'unparsed'] },
+  // VIL-831. A parent's yes that spent every retry: nothing was done. `ref` is the action.
+  approved_action_dead: {},
   // VIL-719 · a tell-after text (the text after Hale did a tell-after action) the model
   // could not write. Nothing was sent; the action stands. Paged only while
   // ASK_POLICY_TIERS_ENABLED is on for the family. One site per lane, so one lane's hour
@@ -368,13 +419,27 @@ export const OPS_PAGE_VOCABULARY = {
     call: ['lookup', 'cancel'],
     status: ['400', '401', '403', '404', 'other_4xx', 'no_key', 'unknown'],
   },
+  /** A sale-price subscription without its first-year schedule: it renews on the sale
+   * price until `pnpm stripe:first-year-schedules -- --apply` runs. */
+  billing_first_year_unscheduled: {
+    reason: ['missing_regular_price', 'stripe_failed'],
+  },
   /** A refund Stripe has not finished, for a reason a person has to act on. */
   billing_refund_pending: {
     reason: ['insufficient_funds', 'requires_action', 'unknown'],
   },
+  /** A family due for erasure that Stripe may still bill. It is kept for the next sweep. */
+  erasure_billing_not_ended: {
+    reason: ['no_key', 'stripe_refused', 'stripe_unavailable', 'truncated'],
+  },
+  /** VIL-820 · people whose household was erased and whose account is still not closed after
+   * STRANDED_WAIT_PAGE_MS (rights/stranded-people.ts). `count` is how many. */
+  erased_person_waiting: {},
   retention_step_failed: {
     step: [
       'deletion_sweep',
+      'orphan_sweep',
+      'stranded_retention',
       'check_in_notes',
       'message_retention',
       'record_retention',
@@ -403,17 +468,35 @@ type OpsPageFacts<S extends OpsPageSite> = {
  */
 const OPS_PAGE_PER_REF = [
   'checkout_duplicate_payment',
+  'checkout_session_unexpired',
+  'checkout_unconfirmed_purchase',
   'registration_review_placed_order',
   'registration_review_unread',
+  'registration_run_unread',
   // VIL-715: one family's registration each, so a second family's in the same hour pages too.
   'registration_text_unwritten',
   'registration_terms_unreadable',
   'registration_receipt_unsent',
   'registration_receipt_unrecorded',
   'registration_stop_unverified',
+  'registration_takeback_unverified',
+  'registration_captcha_solver',
+  'registration_payment_unverified',
+  'registration_notice_failed',
   'billing_notice_unsent',
+  'approved_action_dead',
 ] as const;
 type OpsPagePerRefSite = (typeof OPS_PAGE_PER_REF)[number];
+
+/** Sites paged once a UTC day rather than once an hour: a silent loop stays silent, and a
+ * person waiting stays waiting, until someone acts. */
+const OPS_PAGE_DAILY: readonly OpsPageSite[] = ['loop_silent', 'erased_person_waiting'];
+
+/** Sites paged once a Toronto calendar month: the cap they are about resets with it. */
+const OPS_PAGE_MONTHLY: readonly OpsPageSite[] = [
+  'registration_spend_month_80',
+  'registration_spend_month_full',
+];
 
 /** A page's facts, from its site's vocabulary: never a body, phone or name. `ref` is the
  * id of the one row ops resolves the page from; anything but a row id travels as
@@ -431,10 +514,14 @@ function isPerRefPage(page: OpsPage): page is Extract<OpsPage, { site: OpsPagePe
   return (OPS_PAGE_PER_REF as readonly string[]).includes(page.site);
 }
 
-/** The claim's identifier: the site, and for a per-row site its row too. */
+/** The claim's identifier: the site, and for a per-row site its row too. A silent loop is
+ * claimed by its own name, so one loop's page does not hide another's, and a page about an
+ * Apple ID email that names its row is claimed by that row. */
 function opsPageClaimKey(page: OpsPage): string {
   const site = failureCategory(page.site);
-  return isPerRefPage(page) ? `${site}:${uuidOr(page.ref, 'redacted')}` : site;
+  if (page.site === 'loop_silent') return `${site}:${failureCategory(page.facts.loop)}`;
+  const ref = isPerRefPage(page) || page.site === 'email_handle_unsent' ? page.ref : undefined;
+  return ref === undefined ? site : `${site}:${uuidOr(ref, 'redacted')}`;
 }
 
 /** Same vocabulary as CrisisPageOutcome. A page that did not leave is its own outcome,
@@ -461,6 +548,16 @@ export class CrisisInboundIdMissing extends Error {
  * failed>`, counts only; count 0 is owed, 1 is paged.
  */
 export const ERASURE_GOOGLE_PAGE_ROUTE = 'ops:erasure-google-unconfirmed';
+/**
+ * A family erased past its erasure wait that Stripe may still bill, an unbound /pricing
+ * purchase its erasure removed (UNBOUND_CHECKOUT_REASON), or one refunded with its
+ * subscription left live (UNBOUND_REFUND_HELD_REASON). The claim row IS the record: no
+ * family holds the subscription. Identifier `<family uuid>:<reason>:<subscription ids>`, or
+ * `<purchase uuid>:…` for a held refund: the metadata.familyId its subscriptions carry and the ids on file, because a direct checkout's
+ * may carry none, so a person can find and cancel them. Count 0 is owed; a paged row
+ * is deleted, so the erased family's id does not outlive the page.
+ */
+export const ERASURE_BILLING_PAGE_ROUTE = 'ops:erasure-billing-not-ended';
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 
@@ -512,6 +609,8 @@ export interface FailurePageResult {
   crisisUnanswered: FailurePageCounts;
   optOutHolds: FailurePageCounts;
   erasureGoogle: FailurePageCounts;
+  /** Present only when an ERASURE_BILLING_PAGE_ROUTE page was owed. */
+  erasureBilling?: FailurePageCounts;
 }
 
 export interface FailurePageDeps {
@@ -663,6 +762,45 @@ export function composeErasureGoogleAlert(input: {
   ].join(' ');
 }
 
+/** The claim's reason when the sweep deleted a /pricing purchase nobody had bound, whose
+ * typed number matches the erased family's. Whose it is, is not known: nothing is cancelled. */
+export const UNBOUND_CHECKOUT_REASON = 'unbound_checkout';
+
+/** The claim's reason when a full refund of an unbound /pricing purchase ended its row and not
+ * its subscription, because the cancel would stop another invoice's collection. */
+export const UNBOUND_REFUND_HELD_REASON = 'unbound_refund_held';
+
+const SUBSCRIPTION_ID_RE = /^sub_[A-Za-z0-9_]+$/;
+
+/** Ids and a reason only: what a person finds the subscriptions in Stripe by. */
+export function composeErasureBillingAlert(input: {
+  familyId: string;
+  reason: string;
+  subscriptionIds: readonly string[];
+}): string {
+  const ids = input.subscriptionIds.filter((id) => SUBSCRIPTION_ID_RE.test(id));
+  const onFile = ids.length > 0 ? [`on file ${ids.join(' ')}.`] : [];
+  if (input.reason === UNBOUND_CHECKOUT_REASON) {
+    return [
+      'Hale: a /pricing purchase nobody has claimed was removed from our records, because the phone number typed at checkout matches a family being erased.',
+      'Nothing was cancelled and it may still bill. Find out in Stripe who paid before you cancel anything.',
+      ...onFile,
+    ].join(' ');
+  }
+  if (input.reason === UNBOUND_REFUND_HELD_REASON) {
+    return [
+      'Hale: a /pricing purchase nobody has claimed was refunded in full, and its subscription was left live: another invoice on its customer is open and cancelling would stop its collection. A person decides.',
+      ...onFile,
+    ].join(' ');
+  }
+  return [
+    'Hale: a family was erased while Stripe may still bill it. Cancel its subscriptions by hand.',
+    `reason ${failureCategory(input.reason)}.`,
+    `metadata.familyId ${uuidOr(input.familyId, 'redacted')}.`,
+    ...onFile,
+  ].join(' ');
+}
+
 function parseErasureGoogleIdentifier(
   identifier: string,
 ): { unconfirmed: number; endFailed: number } | null {
@@ -777,6 +915,14 @@ function hourWindowStart(now: Date): Date {
   return new Date(
     Math.floor(now.getTime() / DEFERRED_PILEUP_WINDOW_MS) * DEFERRED_PILEUP_WINDOW_MS,
   );
+}
+
+/** The window one page of this site stands for: an hour, a UTC day for one of
+ * {@link OPS_PAGE_DAILY}, or a Toronto month for one of {@link OPS_PAGE_MONTHLY}. */
+function opsPageWindowStart(page: OpsPage, now: Date): Date {
+  if (OPS_PAGE_MONTHLY.includes(page.site)) return spendMonth(now).start;
+  if (!OPS_PAGE_DAILY.includes(page.site)) return hourWindowStart(now);
+  return new Date(Math.floor(now.getTime() / DAY_MS) * DAY_MS);
 }
 
 /** No canary household can exist without the encryption key its blind index needs.
@@ -930,22 +1076,32 @@ async function releaseStaleClaims(database: Database, now: Date): Promise<void> 
         lt(schema.rateLimits.count, staleBefore),
       ),
     );
-  // And an erasure's unconfirmed Google.
+  // And an erasure's unconfirmed Google, or its unended billing.
   await database
     .update(schema.rateLimits)
     .set({ count: UNALERTED_COUNT })
     .where(
       and(
-        eq(schema.rateLimits.route, ERASURE_GOOGLE_PAGE_ROUTE),
+        inArray(schema.rateLimits.route, [ERASURE_GOOGLE_PAGE_ROUTE, ERASURE_BILLING_PAGE_ROUTE]),
         eq(schema.rateLimits.windowStart, CLAIM_EPOCH),
         gt(schema.rateLimits.count, ALERTED_COUNT),
         lt(schema.rateLimits.count, staleBefore),
       ),
     );
+  // A monthly claim stands for its whole month, and goes once the lookback has left it.
   await database
     .delete(schema.rateLimits)
     .where(
-      and(eq(schema.rateLimits.route, OPS_PAGE_ROUTE), lt(schema.rateLimits.windowStart, lookback)),
+      and(
+        eq(schema.rateLimits.route, OPS_PAGE_ROUTE),
+        or(
+          and(
+            lt(schema.rateLimits.windowStart, lookback),
+            notInArray(schema.rateLimits.identifier, [...OPS_PAGE_MONTHLY]),
+          ),
+          lt(schema.rateLimits.windowStart, spendMonth(lookback).start),
+        ),
+      ),
     );
 }
 
@@ -1062,16 +1218,18 @@ async function finishClaim(
     eq(schema.rateLimits.windowStart, windowStart),
     eq(schema.rateLimits.count, stamp),
   );
-  if (posted) {
+  if (posted && route !== ERASURE_BILLING_PAGE_ROUTE) {
     await database.update(schema.rateLimits).set({ count: ALERTED_COUNT }).where(claim);
     return;
   }
   // First hellos, dead letters, crises and erasures keep the row: count 0 means "still owed".
   if (
-    route === FIRST_HELLO_PAGE_ROUTE ||
-    route === DEAD_LETTER_PAGE_ROUTE ||
-    route === CRISIS_UNANSWERED_PAGE_ROUTE ||
-    route === ERASURE_GOOGLE_PAGE_ROUTE
+    !posted &&
+    (route === FIRST_HELLO_PAGE_ROUTE ||
+      route === DEAD_LETTER_PAGE_ROUTE ||
+      route === CRISIS_UNANSWERED_PAGE_ROUTE ||
+      route === ERASURE_GOOGLE_PAGE_ROUTE ||
+      route === ERASURE_BILLING_PAGE_ROUTE)
   ) {
     await database.update(schema.rateLimits).set({ count: UNALERTED_COUNT }).where(claim);
     return;
@@ -1586,6 +1744,38 @@ async function pageErasureGoogle(
   }
 }
 
+/** Every family owed a page because it was erased while Stripe may still bill it. */
+async function pageErasureBilling(
+  database: Database,
+  post: (text: string) => Promise<OpsPageOutcome>,
+  now: Date,
+  counts: FailurePageCounts,
+): Promise<void> {
+  const rows = await database
+    .select({ identifier: schema.rateLimits.identifier })
+    .from(schema.rateLimits)
+    .where(
+      and(
+        eq(schema.rateLimits.route, ERASURE_BILLING_PAGE_ROUTE),
+        eq(schema.rateLimits.windowStart, CLAIM_EPOCH),
+        eq(schema.rateLimits.count, UNALERTED_COUNT),
+      ),
+    )
+    .limit(MAX_PER_RUN);
+  const stamp = claimStamp(now);
+  for (const row of rows) {
+    if (
+      !(await claimOwed(database, ERASURE_BILLING_PAGE_ROUTE, row.identifier, stamp, CLAIM_EPOCH))
+    ) {
+      counts.deduped += 1;
+      continue;
+    }
+    const [familyId = '', reason = '', ids = ''] = row.identifier.split(':');
+    const text = composeErasureBillingAlert({ familyId, reason, subscriptionIds: ids.split(',') });
+    await deliver(database, ERASURE_BILLING_PAGE_ROUTE, row.identifier, text, stamp, post, counts);
+  }
+}
+
 /**
  * VIL-553 · what stands in the two hold tables, by count. A hold row carries no family,
  * so canary traffic cannot be told apart here and nothing is excluded.
@@ -1732,6 +1922,15 @@ export async function pageFailureAlerts(
       err: err instanceof Error ? err.name : 'unknown',
     });
   }
+  try {
+    const counts = emptyCounts();
+    await pageErasureBilling(database, post, now, counts);
+    if (counts.posted + counts.deduped + counts.failed > 0) result.erasureBilling = counts;
+  } catch (err) {
+    console.error('failure page: erasure billing sweep threw', {
+      err: err instanceof Error ? err.name : 'unknown',
+    });
+  }
   return result;
 }
 
@@ -1762,6 +1961,36 @@ export async function pageErasureGoogleUnconfirmed(
   const post = deps.post ?? ((text: string) => postOpsSlack(text));
   const counts = emptyCounts();
   await pageErasureGoogle(database, post, now, counts);
+  return counts;
+}
+
+/** One claim, recorded in the transaction that leaves nothing else naming the subscription. */
+export async function recordErasureBillingNotEnded(
+  database: Pick<Database, 'insert'>,
+  input: { familyId: string; reason: string; subscriptionIds: readonly string[] },
+): Promise<void> {
+  const ids = input.subscriptionIds.filter((id) => SUBSCRIPTION_ID_RE.test(id));
+  await database
+    .insert(schema.rateLimits)
+    .values({
+      identifier: `${input.familyId}:${failureCategory(input.reason)}:${ids.join(',')}`,
+      route: ERASURE_BILLING_PAGE_ROUTE,
+      windowStart: CLAIM_EPOCH,
+      count: UNALERTED_COUNT,
+    })
+    .onConflictDoNothing();
+}
+
+/** Page every owed erasure-billing claim now. One that does not leave stays owed, and the
+ * failure-page cron retries it. */
+export async function pageErasureBillingNotEnded(
+  database: Database,
+  deps: FailurePageDeps = {},
+): Promise<FailurePageCounts> {
+  const now = deps.now ?? new Date();
+  const post = deps.post ?? ((text: string) => postOpsSlack(text));
+  const counts = emptyCounts();
+  await pageErasureBilling(database, post, now, counts);
   return counts;
 }
 
@@ -2376,26 +2605,29 @@ export function failurePageCrisisPager(
 
 /**
  * Process-local dedupe for an ops page whose claim insert threw (the database is
- * failing). Keyed on the same hour bucket as the claim, so a flood is still one page per
- * site per hour on this instance. Entries from older hours are pruned on insert.
+ * failing). Keyed on the same window as the claim, so a flood is still one page per
+ * site per window on this instance. Entries a day old are pruned on insert.
  */
 const opsPagesWithoutClaim = new Set<string>();
 
 function takeInProcess(site: string, windowStart: Date): string | null {
-  const hour = windowStart.toISOString();
-  for (const key of opsPagesWithoutClaim) {
-    if (!key.endsWith(`@${hour}`)) opsPagesWithoutClaim.delete(key);
+  const key = `${site}@${windowStart.toISOString()}`;
+  for (const taken of opsPagesWithoutClaim) {
+    const age = windowStart.getTime() - Date.parse(taken.slice(taken.indexOf('@') + 1));
+    if (Math.abs(age) >= DAY_MS) opsPagesWithoutClaim.delete(taken);
   }
-  const key = `${site}@${hour}`;
   if (opsPagesWithoutClaim.has(key)) return null;
   opsPagesWithoutClaim.add(key);
   return key;
 }
 
-/** A page with no claim row to take: deduped in this process only, per site and hour. */
+/** A page with no claim row to take: deduped in this process only, per site and window. */
 async function pageWithoutClaim(page: OpsPage, deps: FailurePageDeps): Promise<OpsPagerOutcome> {
   const post = deps.post ?? ((text: string) => postOpsSlack(text));
-  const key = takeInProcess(opsPageClaimKey(page), hourWindowStart(deps.now ?? new Date()));
+  const key = takeInProcess(
+    opsPageClaimKey(page),
+    opsPageWindowStart(page, deps.now ?? new Date()),
+  );
   if (key === null) return 'already_paged';
   const outcome = pagerOutcome(await postAlert(post, OPS_PAGE_ROUTE, composeOpsPageAlert(page)));
   if (outcome !== 'paged') opsPagesWithoutClaim.delete(key);
@@ -2404,9 +2636,10 @@ async function pageWithoutClaim(page: OpsPage, deps: FailurePageDeps): Promise<O
 
 /**
  * VIL-602 · the one way a path pages #ops. A body-free URGENT log, then a claim on
- * `ops:page` for this site (and row, for a per-row site) and hour, then the post. A second
- * page of the same claim in the same hour is `already_paged`; a post that did not leave
- * releases the claim, so the next occurrence tries again. Never throws.
+ * `ops:page` for this site (and row, for a per-row site) and hour, or UTC day for a silent
+ * loop, or Toronto month for a monthly cap, then the post. A second page of the same claim
+ * in the same window is `already_paged`; a post that did not leave releases the claim, so
+ * the next occurrence tries again. Never throws.
  */
 export async function pageOps(
   database: Database,
@@ -2425,7 +2658,7 @@ export async function pageOps(
     `URGENT: ${site} - paging #ops`,
   );
   const text = composeOpsPageAlert(page);
-  const windowStart = hourWindowStart(now);
+  const windowStart = opsPageWindowStart(page, now);
   const stamp = claimStamp(now);
   const key = opsPageClaimKey(page);
   let claimed: boolean;

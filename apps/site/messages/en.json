@@ -49,7 +49,10 @@
     "reject": "No thanks",
     "turnOff": "Turn off",
     "accept": "Accept",
-    "region": "Cookies"
+    "region": "Cookies",
+    "shortText": "Nothing loads until you say yes.",
+    "shortNotice": "Cookies measure ads. They're on. Turn them off.",
+    "shortPrivacy": "Privacy"
   },
   "ThemeSwitch": {
     "light": "Light",

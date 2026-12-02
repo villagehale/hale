@@ -26,7 +26,7 @@ import {
 import { traceAgentRun } from '~/lib/telemetry/langfuse';
 import { MAX_FAMILIES_PER_RUN, selectFamiliesForRun } from './families';
 import { buildCronGuardDeps } from './guards';
-import { buildDistillTools, buildInferenceTools } from './inference-tools';
+import { buildDistillTools, buildInferenceTools, savingPlainText } from './inference-tools';
 import { loadInferMemorySkill } from './skill';
 
 /**
@@ -119,7 +119,10 @@ export async function runInferenceForFamily(
   // The inferencer reads events/episodes AND distills durable facts from recent
   // conversations — both tool sets, one guarded loop. Teen redaction is structural
   // in read_recent_conversations (rule #1).
-  const tools = [...buildInferenceTools(database, now), ...buildDistillTools(database, now)];
+  const tools = savingPlainText([
+    ...buildInferenceTools(database, now),
+    ...buildDistillTools(database, now),
+  ]);
   const guardDeps = buildCronGuardDeps(database);
   let client = deps.client;
   let lane: LaneConfig = pickLane(skill.meta.task);

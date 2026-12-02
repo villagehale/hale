@@ -173,6 +173,8 @@ beforeEach(() => {
   process.env.APP_ENCRYPTION_KEY = KEY;
   // These walk today's order. The thread-v2 walk has its own suites (golden-conversation-v2).
   vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'false');
+  // The co-parent step before it offers only the join link (coparent-step-no-cold-text.pglite.test.ts).
+  vi.stubEnv('ADD_COMMAND_NO_COLD_TEXT_ENABLED', '');
 });
 
 afterEach(() => {

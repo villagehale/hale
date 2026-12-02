@@ -145,16 +145,16 @@ export function inShape(text: string): string {
     .join('');
 }
 
-/** Each match of `pattern` on the shape, as the run of typed characters it was read from. */
-function matchedRuns(chars: readonly ShapedChar[], pattern: RegExp): ShapedChar[][] {
-  const shape = chars.map((c) => c.shape).join('');
+/** The spans of a shape, in order, as the runs of typed characters they were read from. */
+function typedRuns(
+  chars: readonly ShapedChar[],
+  spans: Iterable<readonly [start: number, end: number]>,
+): ShapedChar[][] {
   const runs: ShapedChar[][] = [];
-  // Matches arrive in order and a character's end never moves back, so one forward walk
+  // Spans arrive in order and a character's end never moves back, so one forward walk
   // finds every run.
   let first = 0;
-  for (const match of shape.matchAll(pattern)) {
-    const start = match.index;
-    const end = start + match[0].length;
+  for (const [start, end] of spans) {
     while (
       first < chars.length &&
       (chars[first] as ShapedChar).at + (chars[first] as ShapedChar).shape.length <= start
@@ -170,15 +170,35 @@ function matchedRuns(chars: readonly ShapedChar[], pattern: RegExp): ShapedChar[
   return runs;
 }
 
+const joinedShape = (chars: readonly ShapedChar[]) => chars.map((c) => c.shape).join('');
+
+function* matchedSpans(shape: string, pattern: RegExp): Iterable<readonly [number, number]> {
+  for (const match of shape.matchAll(pattern)) yield [match.index, match.index + match[0].length];
+}
+
+/** Each match of `pattern` on the shape, as the run of typed characters it was read from. */
+function matchedRuns(chars: readonly ShapedChar[], pattern: RegExp): ShapedChar[][] {
+  return typedRuns(chars, matchedSpans(joinedShape(chars), pattern));
+}
+
 /**
  * `text` less what `pattern` matches on its shape, each match replaced by `replacement`
  * once. Every character any part of a match was read from goes with it.
  */
 export function redactInShape(text: string, pattern: RegExp, replacement: string): string {
+  return redactSpans(text, (shape) => matchedSpans(shape, pattern), replacement);
+}
+
+/** {@link redactInShape} for a reader that is not one pattern: the spans it finds, in order. */
+export function redactSpans(
+  text: string,
+  spansOf: (shape: string) => Iterable<readonly [start: number, end: number]>,
+  replacement: string,
+): string {
   const chars = shaped(text);
   // A character two matches share belongs to the first.
   const owner = new Map<ShapedChar, ShapedChar[]>();
-  for (const run of matchedRuns(chars, pattern)) {
+  for (const run of typedRuns(chars, spansOf(joinedShape(chars)))) {
     for (const c of run) if (!owner.has(c)) owner.set(c, run);
   }
   let scrubbed = '';

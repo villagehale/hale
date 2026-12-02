@@ -604,6 +604,7 @@ describe('household calendars', () => {
   });
 
   it('does not fall back to Twilio when the group notice is refused', async () => {
+    vi.stubEnv('PARENT_SEND_RECEIPT_ENABLED', '');
     const seeded = await seedPair();
     const wire = groupWire({ status: 500 });
     await rememberAndNarrateCalendar(db.database, {
@@ -1303,5 +1304,307 @@ describe("the connector sweep's group notice under the calendar_alert lane", () 
     await sweep(seeded);
     expect(wire.linqUrls()).toEqual([GROUP_MESSAGES]);
     expect(await groupNotices(seeded.familyId)).toEqual([{ templateKey: 'linq:group_kid_event' }]);
+  });
+});
+
+describe('the group notice on the send receipt', () => {
+  beforeEach(() => {
+    vi.stubEnv('PARENT_SEND_RECEIPT_ENABLED', 'true');
+    vi.stubEnv('FAMILY_SCOPED_SEND_KEYS_ENABLED', 'true');
+    vi.stubEnv('PROACTIVE_CADENCE', 'off');
+    vi.stubEnv('OPS_SLACK_WEBHOOK_URL', '');
+    vi.stubEnv('LINQ_POLLS', '');
+    vi.stubEnv('LINQ_GROUP_CONFLICT_ALERTS_ENABLED', '');
+    vi.stubEnv('CROSS_PARENT_CLASH_ENABLED', '');
+  });
+
+  /** Linq over a stubbed fetch. `answers` are used in order, and the last one repeats. */
+  function linq(...answers: Array<'ok' | 'dies' | 'garbage' | number>) {
+    const posted: Array<{ idempotencyKey: string; text: string }> = [];
+    const fetchImpl = (async (url: string, init?: RequestInit) => {
+      const read = chatRead(url, init);
+      if (read) return read;
+      const body = JSON.parse(String(init?.body)) as {
+        message: { idempotency_key: string; parts: Array<{ value: string }> };
+      };
+      const answer = answers[Math.min(posted.length, answers.length - 1)];
+      posted.push({
+        idempotencyKey: body.message.idempotency_key,
+        text: body.message.parts[0]?.value ?? '',
+      });
+      if (answer === 'dies') return new Promise<Response>(() => {});
+      if (typeof answer === 'number') {
+        return Response.json({ error: { code: answer } }, { status: answer });
+      }
+      return Response.json({ message: { id: `accepted-${posted.length}` } }, { status: 200 });
+    }) as unknown as typeof fetch;
+    return { fetch: fetchImpl, posted };
+  }
+
+  type Seeded = Awaited<ReturnType<typeof seedPair>>;
+  function sweep(
+    seeded: Seeded,
+    wire: { fetch: typeof fetch },
+    eventIds = ['gym'],
+    title = 'Maya gymnastics',
+  ) {
+    return rememberAndNarrateCalendar(db.database, {
+      integrationId: seeded.primaryIntegrationId,
+      familyId: seeded.familyId,
+      userId: seeded.primaryUserId,
+      changes: eventIds.map((eventId) => change({ eventId, title })),
+      seeding: false,
+      now: DAY,
+      fetch: wire.fetch,
+    });
+  }
+
+  async function notices() {
+    return db.database
+      .select({
+        status: schema.channelMessages.status,
+        errorCode: schema.channelMessages.errorCode,
+        sentAt: schema.channelMessages.sentAt,
+        providerMessageId: schema.channelMessages.providerMessageId,
+      })
+      .from(schema.channelMessages)
+      .where(eq(schema.channelMessages.direction, 'out'));
+  }
+
+  async function announced(eventId = 'gym') {
+    const [block] = await db.database
+      .select({ at: schema.parentCalendarBlocks.announcedAt })
+      .from(schema.parentCalendarBlocks)
+      .where(eq(schema.parentCalendarBlocks.eventId, eventId));
+    return block?.at != null;
+  }
+
+  async function sentAudits() {
+    const rows = await db.database
+      .select({ actor: schema.auditLog.actor, after: schema.auditLog.after })
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.actionTaken, 'calendar_alert_sent'));
+    return rows;
+  }
+
+  const minutesBefore = (at: Date, minutes: number) => new Date(at.getTime() - minutes * 60_000);
+
+  /** A sweep whose process died mid-send, its claim made `minutes` before the next one. */
+  async function crash(seeded: Seeded, minutes = 15) {
+    const dying = linq('dies');
+    void sweep(seeded, dying);
+    await vi.waitFor(() => expect(dying.posted).toHaveLength(1));
+    await db.database
+      .update(schema.channelMessages)
+      .set({ createdAt: minutesBefore(DAY, minutes) })
+      .where(eq(schema.channelMessages.direction, 'out'));
+    return dying;
+  }
+
+  it('a process that dies mid-send leaves nothing sent, and the next sweep sends it once', async () => {
+    const seeded = await seedPair();
+    const dying = await crash(seeded);
+    expect(await notices()).toEqual([
+      { status: 'failed', errorCode: 'send_in_flight', sentAt: null, providerMessageId: null },
+    ]);
+    expect(await announced()).toBe(false);
+
+    const next = linq('ok');
+    await sweep(seeded, next);
+
+    expect(next.posted.map((post) => post.idempotencyKey)).toEqual([
+      dying.posted[0]?.idempotencyKey,
+    ]);
+    expect(await notices()).toEqual([
+      { status: 'sent', errorCode: null, sentAt: DAY, providerMessageId: 'accepted-1' },
+    ]);
+    expect(await announced()).toBe(true);
+
+    await sweep(seeded, next);
+    expect(next.posted).toHaveLength(1);
+  });
+
+  it('a sweep that finds the notice still in flight sends nothing', async () => {
+    const seeded = await seedPair();
+    await crash(seeded, 1);
+    const second = linq('ok');
+    await sweep(seeded, second);
+    expect(second.posted).toEqual([]);
+    expect(await notices()).toMatchObject([{ status: 'failed', errorCode: 'send_in_flight' }]);
+  });
+
+  for (const status of [503, 408, 409, 425]) {
+    it(`after an unclear answer (${status}) it pages and no later sweep says it again`, async () => {
+      const seeded = await seedPair();
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const wire = linq(status, 'ok');
+      await sweep(seeded, wire);
+      expect(await notices()).toMatchObject([
+        { status: 'failed', errorCode: `unconfirmed:${status}`, sentAt: null },
+      ]);
+      expect(error).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 'parent_send_unsent', reason: 'not_confirmed' }),
+        expect.any(String),
+      );
+
+      await sweep(seeded, wire);
+      expect(wire.posted).toHaveLength(1);
+
+      // News that joins it makes a new notice, which must carry only the new event.
+      await sweep(seeded, wire, ['gym', 'swim']);
+      expect(wire.posted).toHaveLength(2);
+      expect(wire.posted[1]?.text.match(/gymnastics/g)).toHaveLength(1);
+    });
+  }
+
+  it('after a certain refusal it pages, and the same notice is not sent again', async () => {
+    const seeded = await seedPair();
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const wire = linq(400, 'ok');
+    await sweep(seeded, wire);
+    expect(error).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 'parent_send_unsent', reason: 'send_refused' }),
+      expect.any(String),
+    );
+    await sweep(seeded, wire);
+    expect(wire.posted).toHaveLength(1);
+    expect(await notices()).toMatchObject([{ status: 'failed', errorCode: '400' }]);
+  });
+
+  it('a crash and then a refusal may have landed, so no later notice repeats its event', async () => {
+    const seeded = await seedPair();
+    await crash(seeded);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const wire = linq(400, 'ok');
+    await sweep(seeded, wire);
+    expect(await notices()).toMatchObject([{ status: 'failed', errorCode: 'unconfirmed:400' }]);
+    expect(await announced()).toBe(true);
+
+    await sweep(seeded, wire, ['gym', 'swim']);
+    expect(wire.posted).toHaveLength(2);
+    expect(wire.posted[1]?.text.match(/gymnastics/g)).toHaveLength(1);
+  });
+
+  async function garbledAudits() {
+    return db.database
+      .select({ after: schema.auditLog.after })
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.actionTaken, 'channel_text_garbled'));
+  }
+
+  const GARBLED_TITLE = 'Maya gymnastics \u{FFFD}\u{FFFD}\u{FFFD}';
+
+  for (const { title, posts, held } of [
+    { title: GARBLED_TITLE, posts: 0, held: 1 },
+    { title: 'Maya gymnastics', posts: 1, held: 0 },
+  ]) {
+    it(`two sweeps of one notice end it: ${held ? 'garbled, held once' : 'control, sent once'}`, async () => {
+      const seeded = await seedPair();
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const wire = linq('ok');
+      await sweep(seeded, wire, ['gym'], title);
+      await sweep(seeded, wire, ['gym'], title);
+
+      expect(wire.posted).toHaveLength(posts);
+      expect(await notices()).toMatchObject([
+        held ? { status: 'failed', errorCode: 'garbled_text', sentAt: null } : { status: 'sent' },
+      ]);
+      expect(await garbledAudits()).toHaveLength(held);
+      const pages = error.mock.calls.filter(([line]) => line?.page === 'parent_send_unsent');
+      expect(pages.map(([line]) => line.reason)).toEqual(held ? ['garbled'] : []);
+    });
+  }
+
+  it('a crash and then a garbled retry ends the notice as one that may have landed', async () => {
+    const seeded = await seedPair();
+    await crash(seeded);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const wire = linq('ok');
+    await sweep(seeded, wire, ['gym'], GARBLED_TITLE);
+    await sweep(seeded, wire, ['gym'], GARBLED_TITLE);
+    expect(wire.posted).toEqual([]);
+    expect(await notices()).toMatchObject([
+      { status: 'failed', errorCode: 'unconfirmed:garbled_text' },
+    ]);
+    expect(await garbledAudits()).toHaveLength(1);
+    expect(await announced()).toBe(true);
+  });
+
+  it('a notice Linq was never asked to send is sent once Linq is there', async () => {
+    const seeded = await seedPair();
+    const wire = linq('ok');
+    vi.stubEnv('LINQ_API_KEY', '');
+    await sweep(seeded, wire);
+    expect(wire.posted).toEqual([]);
+
+    vi.stubEnv('LINQ_API_KEY', 'linq_test_key_not_a_secret');
+    await sweep(seeded, wire);
+    expect(wire.posted).toHaveLength(1);
+  });
+
+  it('a notice the door before this one left failed is not sent again', async () => {
+    const seeded = await seedPair();
+    vi.stubEnv('PARENT_SEND_RECEIPT_ENABLED', '');
+    await sweep(seeded, linq(503));
+    expect(await notices()).toMatchObject([{ status: 'failed', errorCode: '503' }]);
+
+    vi.stubEnv('PARENT_SEND_RECEIPT_ENABLED', 'true');
+    const wire = linq('ok');
+    await sweep(seeded, wire);
+    expect(wire.posted).toEqual([]);
+  });
+
+  it('a retry is gated again: one that comes due in quiet hours waits', async () => {
+    const seeded = await seedPair();
+    await crash(seeded);
+    const wire = linq('ok');
+    await rememberAndNarrateCalendar(db.database, {
+      integrationId: seeded.primaryIntegrationId,
+      familyId: seeded.familyId,
+      userId: seeded.primaryUserId,
+      changes: [],
+      seeding: false,
+      now: QUIET,
+      fetch: wire.fetch,
+    });
+    expect(wire.posted).toEqual([]);
+    expect(await notices()).toMatchObject([{ status: 'failed', errorCode: 'send_in_flight' }]);
+
+    await sweep(seeded, wire);
+    expect(wire.posted).toHaveLength(1);
+  });
+
+  it('a retry is gated again: one whose parent opted out since is not sent', async () => {
+    const seeded = await seedPair();
+    await crash(seeded);
+    await db.database.update(schema.parentChannels).set({ revokedAt: DAY });
+    const wire = linq('ok');
+    await sweep(seeded, wire);
+    expect(wire.posted).toEqual([]);
+  });
+
+  it('control: an ordinary notice records sent on accept, is audited once, and is not sent again', async () => {
+    const seeded = await seedPair();
+    const wire = linq('ok');
+    await sweep(seeded, wire);
+    expect(wire.posted).toHaveLength(1);
+    expect(await notices()).toEqual([
+      { status: 'sent', errorCode: null, sentAt: DAY, providerMessageId: 'accepted-1' },
+    ]);
+    expect(await sentAudits()).toEqual([{ actor: 'system', after: { kind: 'kid_event' } }]);
+    expect(await announced()).toBe(true);
+
+    await sweep(seeded, wire);
+    expect(wire.posted).toHaveLength(1);
+  });
+
+  it('with the flag off the notice is as it was: claimed as sent, and a crash stops it', async () => {
+    vi.stubEnv('PARENT_SEND_RECEIPT_ENABLED', '');
+    const seeded = await seedPair();
+    await crash(seeded);
+    expect(await notices()).toMatchObject([{ status: 'sent', providerMessageId: null }]);
+    const wire = linq('ok');
+    await sweep(seeded, wire);
+    expect(wire.posted).toEqual([]);
   });
 });

@@ -134,6 +134,7 @@ function scripted(
       return script.search(place);
     },
     read,
+    siteSearch: null,
   };
 }
 
@@ -635,6 +636,7 @@ describe('each family is told the date for its own residency and district', () =
           ? page(MARKHAM_PAGE, markham)
           : page(VAUGHAN_PAGE, [vaughan]);
       },
+      siteSearch: null,
     };
   }
 

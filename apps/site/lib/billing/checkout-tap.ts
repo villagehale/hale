@@ -1,7 +1,14 @@
+import { createHash, randomUUID } from 'node:crypto';
 import { parseAttribution, serializeAttribution } from '@hale/types';
 import { localeHref } from '~/i18n/navigation';
-import { routing } from '~/i18n/routing';
-import { CHECKOUT_JSON_HEADER, CHECKOUT_TAP_FIELD } from './checkout-client';
+import { type Locale, routing } from '~/i18n/routing';
+import { type CheckoutIds, readCheckoutIds } from '~/lib/analytics/checkout-ids';
+import {
+  CHECKOUT_EARLY_FIELD,
+  CHECKOUT_IDS_HEADER,
+  CHECKOUT_JSON_HEADER,
+  CHECKOUT_TAP_FIELD,
+} from './checkout-client';
 import { isCheckoutPrefetch } from './direct-checkout';
 
 /**
@@ -22,6 +29,10 @@ export interface CheckoutTap {
   idempotencyKey: string;
   /** A retry builds the same form as the tap, so nothing in it may read the clock again. */
   atMs: number;
+  /** Null unless the visitor allows measurement. */
+  ids: CheckoutIds | null;
+  /** Sent before the page's scripts were there. */
+  early: boolean;
 }
 
 /** A browser that sends no fetch metadata is judged by the tap id alone. */
@@ -33,9 +44,32 @@ function fromAnotherSite(request: Request): boolean {
 /** Null unless the sale button's script sent this POST. */
 export async function checkoutTapFromRequest(request: Request): Promise<CheckoutTap | null> {
   if (fromAnotherSite(request)) return null;
-  const id = new URLSearchParams(await request.text()).get(CHECKOUT_TAP_FIELD);
+  const fields = new URLSearchParams(await request.text());
+  const id = fields.get(CHECKOUT_TAP_FIELD);
   const match = id ? TAP_ID.exec(id) : null;
-  return match ? { idempotencyKey: `pricing_checkout_${id}`, atMs: Number(match[1]) } : null;
+  if (!match) return null;
+  return {
+    idempotencyKey: `pricing_checkout_${id}`,
+    atMs: Number(match[1]),
+    ids: readCheckoutIds(fields),
+    early: fields.has(CHECKOUT_EARLY_FIELD),
+  };
+}
+
+/** The ids of the consented fetch, which has no body. An address never carries them. */
+export function idsOfConsentedFetch(request: Request): CheckoutIds | null {
+  if (request.headers.get(CHECKOUT_JSON_HEADER) !== 'json') return null;
+  return readCheckoutIds(new URLSearchParams(request.headers.get(CHECKOUT_IDS_HEADER) ?? ''));
+}
+
+/**
+ * This server's own name for one checkout, the same for every request of a tap. It is on
+ * the Stripe session and on the events of it, so they join without asking the browser.
+ */
+export function checkoutRefOf(tap: CheckoutTap | null): string {
+  return tap
+    ? createHash('sha256').update(tap.idempotencyKey).digest('hex').slice(0, 32)
+    : randomUUID().replaceAll('-', '');
 }
 
 /**
@@ -51,7 +85,7 @@ export function isOpenTabCheckout(request: Request): boolean {
 }
 
 /** The URL is the only record of a visitor's language, so it is read off the page they left. */
-function localeOfReferer(request: Request, origin: string) {
+export function localeOfReferer(request: Request, origin: string): Locale {
   const referer = request.headers.get('referer');
   const from = referer && URL.canParse(referer) ? new URL(referer) : null;
   const segment = from?.origin === origin ? from.pathname.split('/')[1] : undefined;

@@ -2,6 +2,7 @@ import {
   type FlagKey,
   type FlagSpec,
   POSTHOG_FLAGS_ENABLED_ENV,
+  allowlistAdmits,
   envEnabled,
   envVariant,
   getFlag,
@@ -84,10 +85,6 @@ function fromPosthog(
 }
 
 function asBoolean(spec: FlagSpec, value: boolean | string): boolean {
-  if (spec.type === 'multivariate') {
-    if (typeof value === 'string') return value !== offVariantOf(spec);
-    return value;
-  }
   if (typeof value === 'string') {
     const trimmed = value.trim();
     if (trimmed === 'false' || trimmed === 'off') return false;
@@ -101,13 +98,16 @@ function asBoolean(spec: FlagSpec, value: boolean | string): boolean {
 /**
  * Single chokepoint for launch flags.
  *
+ * PostHog can only turn a flag down. It never lights one.
+ *
  * 1. POSTHOG_FLAGS_ENABLED off (the default), or an env-only flag → today's env
  *    parser, including allowlists. PostHog is not touched.
  * 2. Env explicitly `false`/`off` (or `true` on VOICE_DISABLED) → OFF, even
  *    when PostHog would return true.
- * 3. Otherwise the local PostHog poller for this family (HMAC distinct_id +
- *    `family` group).
- * 4. Unset / timeout / error → env parser, else the code default.
+ * 3. Off by the env parser (or by the code default when the env is unset) → OFF.
+ *    PostHog is not asked.
+ * 4. On, and the local PostHog poller says off for this family (HMAC distinct_id +
+ *    `family` group) → OFF. A yes, a miss, a timeout or an error leaves it ON.
  */
 export function isEnabled(
   flagKey: FlagKey | string,
@@ -115,16 +115,31 @@ export function isEnabled(
   env: EnvBag = process.env,
 ): boolean {
   const spec = getFlag(flagKey);
-  if (spec.envOnly || !posthogFlagsPathEnabled(env)) return envEnabled(spec, familyId, env);
-  if (isFlagKilled(flagKey, env)) return false;
+  const on = envEnabled(spec, familyId, env);
+  if (spec.envOnly || !posthogFlagsPathEnabled(env)) return on;
+  if (!on || isFlagKilled(flagKey, env)) return false;
+  if (spec.type === 'multivariate') return flagValue(flagKey, familyId, env) !== offVariantOf(spec);
   const evaluated = fromPosthog(spec, familyId, env);
-  if (evaluated === undefined) return envEnabled(spec, familyId, env);
-  return asBoolean(spec, evaluated);
+  return evaluated === undefined || asBoolean(spec, evaluated);
+}
+
+/**
+ * {@link isEnabled} as the whole process reads it, then this family on the flag's `narrow` list.
+ * PostHog is asked with no family, as it is with no list, so a list only takes families away.
+ */
+export function isEnabledOnList(
+  flagKey: FlagKey | string,
+  familyId: string | undefined,
+  env: EnvBag = process.env,
+): boolean {
+  return isEnabled(flagKey, undefined, env) && allowlistAdmits(getFlag(flagKey), familyId, env);
 }
 
 /**
  * Multivariate (and boolean-as-string) reader. Kill and fallback match
- * {@link isEnabled}. Unknown variants fall through to the env / default.
+ * {@link isEnabled}. `variants` runs from off to fully on. PostHog may switch the flag
+ * off, and may pick a lower variant than the one the env names. With the env unset the
+ * code default stands. Unknown variants fall through to the env / default.
  */
 export function flagValue(
   flagKey: FlagKey | string,
@@ -135,12 +150,12 @@ export function flagValue(
   if (spec.type !== 'multivariate' || !spec.variants) {
     return isEnabled(flagKey, familyId, env) ? 'true' : 'false';
   }
-  if (!posthogFlagsPathEnabled(env)) return envVariant(spec, env);
+  const own = envVariant(spec, env);
+  if (spec.envOnly || !posthogFlagsPathEnabled(env)) return own;
   if (isFlagKilled(flagKey, env)) return offVariantOf(spec);
   const evaluated = fromPosthog(spec, familyId, env);
-  if (evaluated === undefined) return envVariant(spec, env);
-  if (typeof evaluated === 'string' && spec.variants.includes(evaluated)) return evaluated;
-  if (evaluated === true && spec.onVariant) return spec.onVariant;
   if (evaluated === false) return offVariantOf(spec);
-  return envVariant(spec, env);
+  if (typeof evaluated !== 'string' || env[spec.env] !== own) return own;
+  const picked = spec.variants.indexOf(evaluated);
+  return picked >= 0 && picked < spec.variants.indexOf(own) ? evaluated : own;
 }

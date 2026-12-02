@@ -1,3 +1,4 @@
+import { checkoutEventId } from '@hale/types';
 import type { AdsCheckoutContext } from '~/lib/billing/ads-context';
 import { metaPixelIdFromEnv } from './meta-pixel';
 
@@ -112,7 +113,8 @@ export async function sendSiteMetaCapi(input: {
       {
         event_name: input.eventName,
         event_time: Math.floor(Date.now() / 1000),
-        event_id: input.eventId,
+        event_id:
+          input.eventName === 'InitiateCheckout' ? checkoutEventId(input.eventId) : input.eventId,
         event_source_url: sourceUrl,
         action_source: 'website',
         user_data: metaCapiUserData(input.ads),

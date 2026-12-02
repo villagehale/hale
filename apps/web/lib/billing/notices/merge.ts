@@ -33,6 +33,8 @@ export function mergeNoticeFacts(
   Object.assign(merged, mergeEnded(a, b));
   const refunds = mergeRefunds(a.refunds ?? [], b.refunds ?? []);
   if (refunds.length > 0) merged.refunds = refunds;
+  const lostPlan = a.lostPlan === 'Max' ? a.lostPlan : (b.lostPlan ?? a.lostPlan);
+  if (lostPlan !== undefined) merged.lostPlan = lostPlan;
   return merged;
 }
 

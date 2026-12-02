@@ -99,7 +99,7 @@ export interface AnthropicBudget {
 /**
  * Every client this factory returns is ALSO handed through `traceAnthropic`
  * (lib/analytics/llm-trace.ts): one privacy-mode `$ai_generation` per call once
- * POSTHOG_PROJECT_API_KEY is set, and the bare client, untouched, until then. `stage`
+ * POSTHOG_PROJECT_API_KEY is set, and only the line a failed call logs until then. `stage`
  * labels the call for the LLM dashboard; an unlabeled client reports 'unattributed'.
  */
 export function budgetedAnthropic(

@@ -15,7 +15,8 @@ import { channelMessages } from './channel-messages.js';
 import { families } from './families.js';
 import { users } from './users.js';
 
-export type BillingNoticeLane = 'payment' | 'plan_change';
+/** `other_parent`: the parent who did not pay, told that the plan they have went down. */
+export type BillingNoticeLane = 'payment' | 'plan_change' | 'other_parent';
 export type BillingNoticeStatus = 'open' | 'sending' | 'unconfirmed' | 'sent' | 'dropped';
 
 /** What Stripe said, with no name, email, card or message text. */
@@ -41,6 +42,8 @@ export interface BillingNoticeEventFacts {
     /** Set by the drain. Null: this charge has no subscription. */
     subscriptionId?: string | null;
   }[];
+  /** Other-parent lane, and the only fact it holds: the plan they had before the change. */
+  lostPlan?: 'Plus' | 'Max';
 }
 
 /**
@@ -84,7 +87,7 @@ export const billingNotices = pgTable(
     recipient: index('billing_notices_recipient_idx').on(table.parentUserId),
     laneCheck: check(
       'billing_notices_lane_check',
-      sql`${table.lane} IN ('payment', 'plan_change')`,
+      sql`${table.lane} IN ('payment', 'plan_change', 'other_parent')`,
     ),
     statusCheck: check(
       'billing_notices_status_check',

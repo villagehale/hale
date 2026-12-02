@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { RedesignPricing } from '~/components/redesign/pricing';
+import { assertLocale } from '~/i18n/known-locale';
 import { absolutePageUrl, buildAlternates, ogLocale } from '~/i18n/metadata';
 import type { Locale } from '~/i18n/routing';
 import { getTranslator } from '~/i18n/server';
@@ -8,7 +9,11 @@ import { sitePriceSurface } from '~/lib/billing/site-price-surface';
 import { visitorCheckoutCurrency } from '~/lib/billing/visitor-currency';
 import { intakePrefill } from '~/lib/intake-prefill';
 import { pageSource } from '~/lib/page-source';
-import { requestBlackFridayOffer, requestHolidayPromo } from '~/lib/promo/server';
+import {
+  requestBlackFridayOffer,
+  requestHolidayPromo,
+  requestPricingHeadline,
+} from '~/lib/promo/server';
 import { shareCardImage, shareQueryForRequest } from '~/lib/site/share-cards';
 import { pricingJsonLd } from '~/lib/site/structured-data';
 import { readSmsNumber } from '~/lib/text-entry';
@@ -23,6 +28,7 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { locale } = await params;
+  assertLocale(locale);
   const t = getTranslator(locale, 'Pricing');
   const title = t('metaTitle');
   const description = t('metaDescription');
@@ -46,6 +52,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
 
 export default async function PricingPage({ params, searchParams }: PageProps) {
   const { locale } = await params;
+  assertLocale(locale);
   const priceSurface = sitePriceSurface();
   const checkoutCurrency = await visitorCheckoutCurrency();
   const currency = checkoutCurrency ?? 'CAD';
@@ -55,7 +62,7 @@ export default async function PricingPage({ params, searchParams }: PageProps) {
       <script
         type="application/ld+json"
         // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD is a serialized in-repo data object (no user input).
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(pricingJsonLd(locale)) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(pricingJsonLd(locale, { search })) }}
       />
       <RedesignPricing
         regionBlocked={checkoutCurrency === null}
@@ -70,6 +77,7 @@ export default async function PricingPage({ params, searchParams }: PageProps) {
         blackFriday={await requestBlackFridayOffer(locale, searchParams)}
         priceSurface={priceSurface}
         currency={currency}
+        headlineTest={await requestPricingHeadline()}
       />
     </>
   );

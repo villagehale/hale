@@ -1,3 +1,4 @@
+import { checkoutEventId } from '@hale/types';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '../../app/api/analytics/meta-lead/route';
 import { resetSiteMetaCapiAbsenceForTests, sendSiteMetaCapi } from './meta-capi';
@@ -11,7 +12,7 @@ afterEach(() => {
 });
 
 describe('sendSiteMetaCapi', () => {
-  it('sends InitiateCheckout with the session id, CAD value, and fbp/fbc, and no email', async () => {
+  it('sends InitiateCheckout with the hash of the session id, CAD value, and fbp/fbc, and no email', async () => {
     const fetchImpl = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => {
       return new Response('{}', { status: 200 });
     });
@@ -42,12 +43,13 @@ describe('sendSiteMetaCapi', () => {
     };
     expect(body.data[0]).toMatchObject({
       event_name: 'InitiateCheckout',
-      event_id: 'cs_test_capi',
+      event_id: checkoutEventId('cs_test_capi'),
       event_source_url: 'https://www.villagehale.com/pricing',
       user_data: { fbp: 'fb.1.1.cookie', fbc: 'fb.1.1.click' },
       custom_data: { value: 59, currency: 'CAD' },
     });
     expect(JSON.stringify(body)).not.toContain('@');
+    expect(JSON.stringify(body)).not.toContain('cs_');
     expect(body.data[0]?.user_data).not.toHaveProperty('em');
     expect(body.data[0]?.user_data).not.toHaveProperty('ph');
   });

@@ -87,16 +87,26 @@ export function groupAddressedLine(name: string, line: string): string {
 }
 
 /**
+ * Who heard about an activity first. `household`: Hale placed it from what a parent told or
+ * chose with Hale. `one_parent`: it came out of one parent's inbox or calendar.
+ */
+export type ActivityOrigin = 'household' | 'one_parent';
+
+/**
  * How-it-went in the group. A known parent is named. An unknown parent keeps
  * the English line and uses the French line, which has no tu.
+ *
+ * Nothing from a parent's inbox or calendar is said in a group, so a `one_parent` activity
+ * has no group line, and the writer is never handed its title.
  */
 export async function groupActivityHowItWent(
   language: ReplyLanguage | null,
   name: string | null,
-  activity: string,
+  activity: { title: string; origin: ActivityOrigin },
 ): Promise<string | null> {
-  if (name) return groupPostEventText(language, name, activity);
-  return howItWentAsk(activity, language);
+  if (activity.origin !== 'household') return null;
+  if (name) return groupPostEventText(language, name, activity.title);
+  return howItWentAsk(activity.title, language);
 }
 
 /**

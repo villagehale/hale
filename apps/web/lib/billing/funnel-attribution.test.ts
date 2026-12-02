@@ -125,6 +125,8 @@ function completedCheckout(metadata: Record<string, string>) {
 }
 
 beforeEach(() => {
+  // One checkout per call here; one-open-checkout.pglite.test.ts covers the flag on.
+  vi.stubEnv('ONE_OPEN_CHECKOUT_ENABLED', undefined);
   resolveFamilyMock.mockResolvedValue(FAMILY);
   ensureUserMock.mockResolvedValue('user-funnel');
   vi.stubEnv('CHECKOUT_SUCCESS_STATES_ENABLED', undefined);

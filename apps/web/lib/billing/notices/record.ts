@@ -15,6 +15,7 @@ import type { OpsPager } from '~/lib/monitoring/failure-page';
 import { isPreviewDeploy } from '~/lib/preview/family-scope';
 import { familyIdFromStripeEvent, stripeRefsFromStripeEvent } from '~/lib/webhooks/stripe-billing';
 import type { ApplyStripeBillingResult } from '~/lib/webhooks/stripe-billing-apply';
+import { planChangePayerEnabled } from './flag';
 import { addsNoticeSubject, mergeNoticeFacts } from './merge';
 import { BILLING_NOTICE_LOCK_NS, writeNoticeDrop } from './store';
 
@@ -51,7 +52,7 @@ const NOTICE_EVENT_TYPES = [
 type NoticeEventType = (typeof NOTICE_EVENT_TYPES)[number];
 
 /** Stripe retries for three days; a Dashboard or CLI resend can be far older. */
-const MAX_EVENT_AGE_MS = 72 * 3_600_000;
+export const MAX_EVENT_AGE_MS = 72 * 3_600_000;
 /** Debounce, so a refund and a cancel seconds apart are one text. Not a send rule. */
 const SETTLE_MS = 10 * 60_000;
 /** Measured from Hale's own `created_at`, so a run of refunds cannot delay it forever. */
@@ -152,7 +153,15 @@ async function recordArmed(
     const incoming = incomingFacts(event, proven.tier);
     if (incoming === null) return 'not_applied';
     return await database.transaction((tx) =>
-      writeIntent(tx, { familyId, lane, event, incoming, now, armedAt }),
+      writeIntent(tx, {
+        familyId,
+        lane,
+        event,
+        incoming,
+        now,
+        armedAt,
+        boundPayerOnly: planChangePayerEnabled(env),
+      }),
     );
   } catch (err) {
     const pager = deps.pager ?? defaultPager(database);
@@ -341,9 +350,10 @@ async function writeIntent(
     incoming: BillingNoticeEventFacts;
     now: Date;
     armedAt: Date;
+    boundPayerOnly: boolean;
   },
 ): Promise<BillingNoticeRecordOutcome> {
-  const { familyId, lane, event, incoming, now, armedAt } = input;
+  const { familyId, lane, event, incoming, now, armedAt, boundPayerOnly } = input;
   await tx.execute(
     sql`select pg_advisory_xact_lock(${BILLING_NOTICE_LOCK_NS}::int, hashtext(${familyId}))`,
   );
@@ -375,6 +385,7 @@ async function writeIntent(
       reason: 'before_arm',
       attempts: open.attempts,
       now,
+      boundPayerOnly,
     });
     open = undefined;
   }

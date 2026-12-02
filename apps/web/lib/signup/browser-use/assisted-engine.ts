@@ -7,6 +7,7 @@ import {
   BrowserUseEngineThrew,
   CHECKOUT_KEEP_ALIVE_SECONDS,
   SIGNUP_RUN_MAX_COST_USD,
+  apiErrorDetail,
   ensureProfile,
   failure,
   settleBrowser,
@@ -14,7 +15,7 @@ import {
   taskWithFacts,
   waitForRun,
 } from './engine';
-import { BROWSER_USE_SIGNUP_DETAILS, sameProviderHttpsUrl } from './outcome';
+import { BROWSER_USE_SIGNUP_DETAILS, readRun, sameProviderHttpsUrl } from './outcome';
 import {
   type BrowserUsePlanCheckpoint,
   type BrowserUsePlanInput,
@@ -188,7 +189,7 @@ async function driveAssisted(
     if (waited.status === 'failed') return end('error', 'run_failed', ids);
     if (waited.status === 'cancelled') return end('error', 'run_cancelled', ids);
 
-    const parsed = assistedOutput.safeParse(summary.output);
+    const parsed = assistedOutput.safeParse(readRun(summary.output));
     if (!parsed.success) return end('error', 'unreadable_output', ids);
     const output = parsed.data;
     if (output.payment_details_entered) return end('error', 'payment_boundary', ids);
@@ -228,7 +229,7 @@ async function driveAssisted(
     );
   } catch (error) {
     if (runId) await deps.api.cancelRun(runId).catch(() => undefined);
-    if (error instanceof BrowserUseApiError) return end('error', 'api_error');
+    if (error instanceof BrowserUseApiError) return end('error', apiErrorDetail(error));
     throw error;
   }
 }

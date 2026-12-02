@@ -14,6 +14,10 @@
 //   node scripts/ci/all-flags-on.mjs
 //   node scripts/ci/all-flags-on.mjs -- pnpm exec turbo run test --env-mode=loose --force
 //   node scripts/ci/all-flags-on.mjs --launch-set -- pnpm exec turbo run test --env-mode=loose --force --continue
+//
+// --only=A_ENABLED,B_ENABLED,RAW_ENABLED=value turns on exactly those and removes every other
+// catalog flag from the env, so a run matches what Production has on. A name the catalog does
+// not know needs its value. A flag that reads another flag is dark until that one is named too.
 
 import { spawn, spawnSync } from 'node:child_process';
 import path from 'node:path';
@@ -21,6 +25,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const catalogPath = path.join(root, 'packages', 'flags', 'src', 'catalog.ts');
+// A flag outside the catalog. Nothing else may be set from a dispatched run's input.
+const RAW_FLAG = /^[A-Z][A-Z0-9_]*_ENABLED=[a-z0-9]{1,16}$/;
+// The instant a flag is armed from (BILLING_THREAD_NOTICES_SINCE).
+const RAW_SINCE = /^[A-Z][A-Z0-9_]*_SINCE=\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 const LAUNCH_PAYMENT_ENV = new Set(['BROWSER_USE_SIGNUP_PAYMENT_ENABLED']);
 // PROACTIVE_SENDS_PAUSED refuses every proactive send when on, so no launch state has it on.
 // PROACTIVE_WEEKLY_CAP_ENABLED stays off until Barton says go.
@@ -107,6 +115,35 @@ export function launchSetEnv(flags, paymentEnvOnly) {
 }
 
 /**
+ * @param {Parameters<typeof forcedOnEnv>[0]} flags
+ * @param {readonly { env: string, allowlistEnv?: string }[]} paymentEnvOnly
+ * @param {string} list
+ * @returns {{ env: Record<string, string>, unset: string[] }}
+ */
+export function onlyEnv(flags, paymentEnvOnly, list) {
+  /** @type {Record<string, string>} */
+  const env = {};
+  const names = list.split(',').map((name) => name.trim());
+  for (const entry of names) {
+    const [name, value] = entry.split('=', 2);
+    const spec = flags.find((row) => row.env === name);
+    if (value !== undefined && (RAW_FLAG.test(entry) || RAW_SINCE.test(entry))) env[name] = value;
+    else if (value !== undefined) throw new Error(`--only: '${name}' is not a flag assignment`);
+    else if (spec) Object.assign(env, { [name]: onValue(spec) }, forcedOnEnv([spec]));
+    else if (paymentEnvOnly.some((row) => row.env === name)) env[name] = 'true';
+    else throw new Error(`--only: the catalog has no flag '${name}'; give its value as NAME=value`);
+  }
+  return {
+    env,
+    unset: [
+      ...[...flags, ...paymentEnvOnly].flatMap((row) =>
+        row.allowlistEnv ? [row.env, row.allowlistEnv] : [row.env],
+      ),
+    ].filter((name) => !(name in env)),
+  };
+}
+
+/**
  * @param {Record<string, string>} env
  */
 export function formatEnv(env) {
@@ -149,19 +186,23 @@ export async function main() {
   rerunWithTypeStripping();
   const { FLAGS, PAYMENT_ENV_ONLY } = await loadCatalog();
   const separator = process.argv.indexOf('--');
-  const launchSet = process.argv
-    .slice(2, separator === -1 ? undefined : separator)
-    .includes('--launch-set');
-  const { env, unset } = launchSet
-    ? launchSetEnv(FLAGS, PAYMENT_ENV_ONLY)
-    : { env: forcedOnEnv(FLAGS, PAYMENT_ENV_ONLY), unset: [] };
+  const options = process.argv.slice(2, separator === -1 ? undefined : separator);
+  const only = options.find((option) => option.startsWith('--only='))?.slice('--only='.length);
+  const { env, unset } =
+    only !== undefined
+      ? onlyEnv(FLAGS, PAYMENT_ENV_ONLY, only)
+      : options.includes('--launch-set')
+        ? launchSetEnv(FLAGS, PAYMENT_ENV_ONLY)
+        : { env: forcedOnEnv(FLAGS, PAYMENT_ENV_ONLY), unset: [] };
   if (separator === -1) {
     process.stdout.write(`${formatEnv(env)}\n`);
     return;
   }
   const command = process.argv.slice(separator + 1);
   if (command.length === 0) {
-    console.error('usage: node scripts/ci/all-flags-on.mjs [--launch-set] -- <command> [args]');
+    console.error(
+      'usage: node scripts/ci/all-flags-on.mjs [--launch-set | --only=<names>] -- <command> [args]',
+    );
     process.exit(2);
   }
   try {

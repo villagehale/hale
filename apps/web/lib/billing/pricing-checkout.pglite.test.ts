@@ -249,6 +249,7 @@ describe('pricing checkout payments', () => {
   });
 
   it('stores a pricing checkout while billing notices are dark, and skips a normal checkout', async () => {
+    vi.stubEnv('BILLING_THREAD_NOTICES_ENABLED', 'false');
     const id = sessionId();
     await expect(
       recordBillingNoticeIntent(db.database, paidEvent(id, '+14165551002'), { status: 'unbound' }),
@@ -271,6 +272,23 @@ describe('pricing checkout payments', () => {
       { status: 'unbound' },
     );
     expect(await payment(other)).toBeNull();
+  });
+
+  it('stores a pricing checkout while billing notices are lit, with no notice to a payer Hale cannot place', async () => {
+    vi.stubEnv('BILLING_THREAD_NOTICES_ENABLED', 'true');
+    vi.stubEnv('BILLING_THREAD_NOTICES_SINCE', later(-3_600_000).toISOString());
+    const id = sessionId();
+    const event = {
+      ...paidEvent(id, '+14165550142'),
+      livemode: true,
+      created: later(-60_000).getTime() / 1000,
+    };
+
+    await expect(
+      recordBillingNoticeIntent(db.database, event, { status: 'unbound' }, { now: NOW }),
+    ).resolves.toBe('no_family');
+    expect((await payment(id))?.phoneE164Hash).toBe(phoneBlindIndex('+14165550142'));
+    expect(await db.database.select().from(schema.billingNotices)).toEqual([]);
   });
 
   it('stores attribution and the consented distinct id, and reports them when the code verifies', async () => {

@@ -45,7 +45,7 @@ import {
 import {
   type CoParentNumberDeps,
   deliverCoParentNumberInvite,
-  parseCoParentNumberReply,
+  mayAnswerCoParentAsk,
 } from '~/lib/channel/linq/coparent-invite';
 import { familySpeechLanguage } from '~/lib/channel/linq/family-outbound';
 import { declinePrivilegedGroupSeat } from '~/lib/channel/linq/group-members';
@@ -883,6 +883,9 @@ export function emailAlertAddHandler(deps: {
         claimed: true,
         outcome: resolution,
         reply,
+        ...(outcome.status === 'declined' && outcome.readFromPage
+          ? { threadSource: { kind: 'inbound_photo' as const } }
+          : {}),
         // Closed by the message that told the parent, never before it. A turn that placed
         // the event and then failed to answer must leave the offer standing so the redrive
         // finds it — the event insert is claimed against the offer, so the redrive places
@@ -1103,8 +1106,8 @@ export function coParentAssentHandler(): DeterministicHandler {
 export function coParentNumberHandler(deps: CoParentNumberDeps): DeterministicHandler {
   return {
     name: 'co_parent_number',
-    async detects(_database, ctx) {
-      return parseCoParentNumberReply(ctx.body) !== null;
+    async detects(database, ctx) {
+      return mayAnswerCoParentAsk(database, ctx);
     },
     async handle(database, ctx): Promise<HandlerVerdict> {
       const outcome = await deliverCoParentNumberInvite(database, {
@@ -1113,6 +1116,7 @@ export function coParentNumberHandler(deps: CoParentNumberDeps): DeterministicHa
         body: ctx.body,
         now: ctx.now,
         inboundChannelMessageId: ctx.inboundChannelMessageId,
+        conversationId: ctx.conversationId,
         sendSms: deps.sendSms,
         ask: deps.ask,
         addThemYourself: deps.addThemYourself,

@@ -1,8 +1,12 @@
 import { createHash } from 'node:crypto';
-import { PROMO_PRICE_DISPLAY, checkoutPersonId } from '@hale/types';
+import { PROMO_PRICE_DISPLAY, checkoutEventId, checkoutPersonId } from '@hale/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET } from '../../app/api/checkout/route';
-import { directCheckoutForm, selectDirectCheckoutPrice } from './direct-checkout';
+import {
+  directCheckoutForm,
+  directCheckoutSubmitMessage,
+  selectDirectCheckoutPrice,
+} from './direct-checkout';
 
 const NOW = new Date('2026-11-25T18:00:00.000Z');
 const AFTER = new Date('2027-01-02T05:00:00.000Z');
@@ -145,11 +149,18 @@ describe('direct checkout price', () => {
       successUrl: 'https://www.villagehale.com/checkout/success?session_id={CHECKOUT_SESSION_ID}',
       cancelUrl: 'https://www.villagehale.com/pricing?checkout=cancelled',
       proofHash: 'a'.repeat(64),
+      locale: 'en',
       attribution: { gclid: 'click' },
     });
     expect(form.get('metadata[checkout_proof_sha256]')).toBe('a'.repeat(64));
     expect(form.has('subscription_data[metadata][checkout_proof_sha256]')).toBe(false);
     expect(form.get('phone_number_collection[enabled]')).toBe('true');
+    expect(form.get('custom_text[submit][message]')).toBe(
+      "First-year price. Renews at $159/yr. Full refund anytime if it's not for you. Hale texts you here.",
+    );
+    expect([...form.keys()].filter((key) => key.startsWith('custom_text'))).toEqual([
+      'custom_text[submit][message]',
+    ]);
     expect(form.get('payment_method_types[0]')).toBe('card');
     expect(form.get('payment_method_types[1]')).toBe('link');
     expect(form.get('metadata[source]')).toBe('pricing_direct');
@@ -175,6 +186,7 @@ describe('direct checkout price', () => {
       successUrl: 'https://www.villagehale.com/checkout/success?session_id={CHECKOUT_SESSION_ID}',
       cancelUrl: 'https://www.villagehale.com/pricing?checkout=cancelled',
       proofHash: 'a'.repeat(64),
+      locale: 'en' as const,
       attribution: { msclkid: 'msclk', source_code: 'poster-oakville', gclid: 'click' },
       analyticsDistinctId: '0123456789abcdef',
     };
@@ -209,6 +221,89 @@ describe('direct checkout price', () => {
     expect(web.get('metadata[source_code]')).toBe('poster-oakville');
     expect(web.get('metadata[ph_distinct_id]')).toBe('0123456789abcdef');
     expect(web.get('client_reference_id')).toBeNull();
+  });
+
+  it('puts the analytics session on the session metadata only, beside a consented distinct id', () => {
+    const SESSION = '019a22b6-0000-7000-8000-0000000000e2';
+    const form = (over: Partial<Parameters<typeof directCheckoutForm>[0]>) =>
+      directCheckoutForm({
+        priceId: 'price_plus_cad',
+        tier: 'plus',
+        sku: 'promo_plus_annual',
+        currency: 'CAD',
+        successUrl: 'https://www.villagehale.com/checkout/success?session_id={CHECKOUT_SESSION_ID}',
+        cancelUrl: 'https://www.villagehale.com/pricing?checkout=cancelled',
+        locale: 'en',
+        analyticsDistinctId: '0123456789abcdef',
+        analyticsSessionId: SESSION,
+        env: { NEXT_PUBLIC_POSTHOG_WEB_ENABLED: 'true' },
+        ...over,
+      });
+    expect(form({}).get('metadata[ph_session_id]')).toBe(SESSION);
+    expect(form({}).get('subscription_data[metadata][ph_session_id]')).toBeNull();
+    for (const over of [
+      { env: {} },
+      { analyticsDistinctId: null },
+      { analyticsDistinctId: 'parent@example.com' },
+      { analyticsSessionId: 'cs_test_session_id' },
+    ]) {
+      expect(form(over).get('metadata[ph_session_id]')).toBeNull();
+    }
+  });
+
+  it('puts the pricing headline on the session metadata only, beside a consented distinct id', () => {
+    const form = (over: Partial<Parameters<typeof directCheckoutForm>[0]>) =>
+      directCheckoutForm({
+        priceId: 'price_max_cad',
+        tier: 'family',
+        sku: 'promo_max_annual',
+        currency: 'CAD',
+        successUrl: 'https://www.villagehale.com/checkout/success?session_id={CHECKOUT_SESSION_ID}',
+        cancelUrl: 'https://www.villagehale.com/pricing?checkout=cancelled',
+        locale: 'en',
+        analyticsDistinctId: '0123456789abcdef',
+        pricingHeadline: 'mental_load',
+        env: { NEXT_PUBLIC_POSTHOG_WEB_ENABLED: 'true' },
+        ...over,
+      });
+    expect(form({}).get('metadata[pricing_headline]')).toBe('mental_load');
+    expect(form({}).get('subscription_data[metadata][pricing_headline]')).toBeNull();
+    for (const over of [
+      { env: {} },
+      { analyticsDistinctId: null },
+      { analyticsDistinctId: 'parent@example.com' },
+      { pricingHeadline: null },
+    ]) {
+      expect(form(over).has('metadata[pricing_headline]')).toBe(false);
+    }
+  });
+
+  it('puts its own name for the checkout on the session metadata only, beside a consented distinct id', () => {
+    const REF = '0123456789abcdef0123456789abcdef';
+    const form = (over: Partial<Parameters<typeof directCheckoutForm>[0]>) =>
+      directCheckoutForm({
+        priceId: 'price_plus_cad',
+        tier: 'plus',
+        sku: 'promo_plus_annual',
+        currency: 'CAD',
+        successUrl: 'https://www.villagehale.com/checkout/success?session_id={CHECKOUT_SESSION_ID}',
+        cancelUrl: 'https://www.villagehale.com/pricing?checkout=cancelled',
+        locale: 'en',
+        analyticsDistinctId: '0123456789abcdef',
+        checkoutRef: REF,
+        env: { NEXT_PUBLIC_POSTHOG_WEB_ENABLED: 'true' },
+        ...over,
+      });
+    expect(form({}).get('metadata[checkout_ref]')).toBe(REF);
+    expect(form({}).get('subscription_data[metadata][checkout_ref]')).toBeNull();
+    for (const over of [
+      { env: {} },
+      { analyticsDistinctId: null },
+      { analyticsDistinctId: 'parent@example.com' },
+      { checkoutRef: 'parent@example.com' },
+    ]) {
+      expect(form(over).get('metadata[checkout_ref]')).toBeNull();
+    }
   });
 });
 
@@ -265,6 +360,9 @@ describe('GET /api/checkout', () => {
     expect(plus.get('metadata[region]')).toBe('CA');
     expect(plus.get('metadata[source]')).toBe('pricing_direct');
     expect(plus.get('phone_number_collection[enabled]')).toBe('true');
+    expect(plus.get('custom_text[submit][message]')).toBe(
+      "First-year price. Renews at $159/yr. Full refund anytime if it's not for you. Hale texts you here.",
+    );
     expect(plus.get('payment_method_types[0]')).toBe('card');
     expect(plus.get('payment_method_types[1]')).toBe('link');
     expect(plus.get('metadata[familyId]')).toBeNull();
@@ -286,6 +384,9 @@ describe('GET /api/checkout', () => {
     expect(max.get('metadata[interval]')).toBe('annual');
     expect(max.get('metadata[region]')).toBe('US');
     expect(max.get('metadata[currency]')).toBe('USD');
+    expect(max.get('custom_text[submit][message]')).toBe(
+      "First-year price. Renews at $259/yr. Full refund anytime if it's not for you. Hale texts you here.",
+    );
   });
 
   it.each([
@@ -360,19 +461,27 @@ describe('GET /api/checkout', () => {
         return new Response('ok', { status: 200 });
       }),
     );
-    const headers = new Headers({ 'x-vercel-ip-country': 'CA' });
+    const headers = new Headers({
+      'x-vercel-ip-country': 'CA',
+      'x-hale-checkout': 'json',
+      'x-hale-checkout-ids':
+        'ph_distinct_id=0123456789abcdef&ph_session_id=019a22b6-0000-7000-8000-0000000000e2',
+    });
     const res = await GET(
       new Request(
-        'https://preview.villagehale.com/api/checkout?tier=plus&msclkid=msclk&source_code=poster-oakville&ph_distinct_id=0123456789abcdef',
+        'https://preview.villagehale.com/api/checkout?tier=plus&msclkid=msclk&source_code=poster-oakville',
         { headers },
       ),
     );
-    expect(res.status).toBe(303);
+    expect(res.status).toBe(200);
     const stripe = calls.find((call) => call.url.includes('api.stripe.com'));
     const form = new URLSearchParams(stripe?.body);
     expect(form.get('metadata[msclkid]')).toBe('msclk');
     expect(form.get('metadata[source_code]')).toBe('poster-oakville');
     expect(form.get('metadata[ph_distinct_id]')).toBe('0123456789abcdef');
+    expect(form.get('metadata[ph_session_id]')).toBe('019a22b6-0000-7000-8000-0000000000e2');
+    const ref = form.get('metadata[checkout_ref]');
+    expect(ref).toMatch(/^[0-9a-f]{32}$/);
     const captures = calls
       .filter((call) => call.url.includes('/capture/'))
       .map(
@@ -385,6 +494,8 @@ describe('GET /api/checkout', () => {
       );
     const started = captures.find((call) => call.event === 'checkout_started');
     const alias = captures.find((call) => call.event === '$create_alias');
+    expect(started?.properties?.$session_id).toBe('019a22b6-0000-7000-8000-0000000000e2');
+    expect(started?.properties?.checkout_ref).toBe(ref);
     expect(started?.distinct_id).toBe(checkoutPersonId('cs_test_attr'));
     expect(started?.distinct_id).not.toContain('cs_test_attr');
     expect(started?.properties).toMatchObject({
@@ -401,6 +512,72 @@ describe('GET /api/checkout', () => {
     expect(JSON.stringify(started)).not.toContain('@');
     expect(alias?.distinct_id).toBe('0123456789abcdef');
     expect(alias?.properties).toMatchObject({ alias: checkoutPersonId('cs_test_attr') });
+  });
+
+  it('tells neither Stripe nor PostHog of a session that comes without a consented distinct id', async () => {
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_WEB_ENABLED', 'true');
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', 'ph_test_key');
+    const bodies: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        bodies.push(String(init?.body ?? ''));
+        return new Response(
+          JSON.stringify({
+            id: 'cs_test_alone',
+            url: 'https://checkout.stripe.com/c/pay/cs_test_alone',
+          }),
+          { status: 200 },
+        );
+      }),
+    );
+    await GET(
+      new Request('https://preview.villagehale.com/api/checkout?tier=plus', {
+        headers: {
+          'x-vercel-ip-country': 'CA',
+          'x-hale-checkout': 'json',
+          'x-hale-checkout-ids': 'ph_session_id=019a22b6-0000-7000-8000-0000000000e2',
+        },
+      }),
+    );
+    expect(bodies.some((body) => body.includes('checkout_started'))).toBe(true);
+    expect(bodies.join('\n')).not.toContain('019a22b6-0000-7000-8000-0000000000e2');
+    expect(bodies.join('\n')).not.toContain('checkout_ref');
+  });
+
+  it.each<[string, string, Record<string, string>]>([
+    ['an address', '&ph_distinct_id=0123456789abcdef', { 'x-hale-checkout': 'json' }],
+    ['a plain link, whatever its headers', '', {}],
+  ])('reads no analytics id from %s', async (_name, query, headers) => {
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_WEB_ENABLED', 'true');
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', 'ph_test_key');
+    const bodies: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        bodies.push(decodeURIComponent(String(init?.body ?? '')));
+        return Response.json({
+          id: 'cs_test_address',
+          url: 'https://checkout.stripe.com/c/pay/cs_test_address',
+        });
+      }),
+    );
+    const send = (over: Record<string, string>) =>
+      GET(
+        new Request(`https://preview.villagehale.com/api/checkout?tier=plus${query}`, {
+          headers: { 'x-vercel-ip-country': 'CA', ...headers, ...over },
+        }),
+      );
+    await send(query ? {} : { 'x-hale-checkout-ids': 'ph_distinct_id=0123456789abcdef' });
+    expect(bodies.some((body) => body.includes('checkout_started'))).toBe(true);
+    expect(bodies.join('\n')).not.toMatch(/0123456789abcdef|ph_distinct_id|checkout_ref/);
+    // Control: the same id, sent the one way that counts.
+    await send({
+      'x-hale-checkout': 'json',
+      'x-hale-checkout-ids': 'ph_distinct_id=0123456789abcdef',
+    });
+    expect(bodies.join('\n')).toContain('metadata[ph_distinct_id]=0123456789abcdef');
+    expect(bodies.join('\n')).toContain('checkout_ref');
   });
 
   it('flushes checkout_started before the redirect when only the web analytics flag is on', async () => {
@@ -434,7 +611,7 @@ describe('GET /api/checkout', () => {
     let settled = false;
     const pending = GET(
       new Request(
-        'https://preview.villagehale.com/api/checkout?tier=plus&utm_source=meta&utm_campaign=bf26&source_code=poster-oakville&ph_distinct_id=0123456789abcdef',
+        'https://preview.villagehale.com/api/checkout?tier=plus&utm_source=meta&utm_campaign=bf26&source_code=poster-oakville',
         { headers: { 'x-vercel-ip-country': 'CA' } },
       ),
     ).then((res) => {
@@ -451,7 +628,6 @@ describe('GET /api/checkout', () => {
     expect(form.get('metadata[interval]')).toBe('annual');
     expect(form.get('metadata[region]')).toBe('CA');
     expect(form.get('metadata[source_code]')).toBe('poster-oakville');
-    expect(form.get('metadata[ph_distinct_id]')).toBe('0123456789abcdef');
     expect(form.get('client_reference_id')).toBeNull();
     const started = JSON.parse(
       calls.find((call) => call.body.includes('checkout_started'))?.body ?? '{}',
@@ -472,7 +648,6 @@ describe('GET /api/checkout', () => {
       source_code: 'poster-oakville',
     });
     expect(JSON.stringify(started)).not.toContain('ph_distinct_id');
-    expect(calls.some((call) => call.body.includes('$create_alias'))).toBe(true);
     releaseCapture();
     const res = await pending;
     expect(res.status).toBe(303);
@@ -543,7 +718,7 @@ describe('GET /api/checkout', () => {
     };
     expect(body.data[0]).toMatchObject({
       event_name: 'InitiateCheckout',
-      event_id: 'cs_test_ads',
+      event_id: checkoutEventId('cs_test_ads'),
       event_source_url: 'https://www.villagehale.com/pricing',
       custom_data: { value: 59, currency: 'CAD' },
       user_data: {
@@ -650,5 +825,44 @@ describe('GET /api/checkout', () => {
     expect(productionCountry.status).toBe(303);
     expect(new URLSearchParams(bodies[5]).get('line_items[0][price]')).toBe('price_bf_plus_usd');
     expect(productionCountry.headers.get('x-hale-price-id')).toBeNull();
+  });
+});
+
+describe('first-year line on Stripe Checkout (Barton, 2026-12-01 2:53 PM ET)', () => {
+  it('leads a sale checkout with the first-year price and the regular renewal, in the page language', () => {
+    const msg = (locale: 'en' | 'fr' | 'zh', tier: 'plus' | 'family', currency: 'CAD' | 'USD') =>
+      directCheckoutSubmitMessage({
+        locale,
+        tier,
+        sku: tier === 'family' ? 'promo_max_annual' : 'promo_plus_annual',
+        currency,
+      });
+    expect(msg('en', 'plus', 'CAD')).toBe(
+      "First-year price. Renews at $159/yr. Full refund anytime if it's not for you. Hale texts you here.",
+    );
+    expect(msg('en', 'family', 'CAD').startsWith('First-year price. Renews at $329/yr.')).toBe(
+      true,
+    );
+    expect(msg('en', 'plus', 'USD').startsWith('First-year price. Renews at $119/yr.')).toBe(true);
+    expect(msg('en', 'family', 'USD').startsWith('First-year price. Renews at $259/yr.')).toBe(
+      true,
+    );
+    expect(msg('fr', 'plus', 'CAD')).toBe(
+      'Prix de la première année. Se renouvelle à 159 $/an. Remboursement complet en tout temps si ce n’est pas pour toi. Hale t’écrit ici.',
+    );
+    expect(msg('zh', 'family', 'USD')).toBe(
+      '首年价格。之后每年按 $259 续订。不合适可随时全额退款。Hale 会在这里给你发消息。',
+    );
+  });
+
+  it('adds no first-year line to a regular-price checkout', () => {
+    expect(
+      directCheckoutSubmitMessage({
+        locale: 'en',
+        tier: 'plus',
+        sku: 'plus_annual',
+        currency: 'CAD',
+      }),
+    ).toBe("Full refund anytime if it's not for you. Hale texts you here.");
   });
 });

@@ -1,11 +1,16 @@
+import { withoutMark } from '@hale/agent';
+import { isEnabled } from '@hale/flags';
 import { z } from 'zod';
 import {
   SITE_CHOICE_JSON_SCHEMA,
   SITE_FEES_JSON_SCHEMA,
+  type SiteChoice,
   siteChoiceSchema,
   siteFeesSchema,
 } from '../site-choices';
 import { CART_READ_JSON_SCHEMA, cartReadSchema } from '../terms/types';
+import { CARD_MARK, withoutCardNumbers } from './card-shape';
+import { browserUseSignupHardeningEnabled } from './flag';
 
 /**
  * The structured answer a Browser Use signup run must return. The skill
@@ -116,9 +121,33 @@ export const BROWSER_USE_SIGNUP_OUTPUT_SCHEMA: Record<string, unknown> = {
   },
 };
 
+/**
+ * A run is handed marked labels, so its answer is undone before anything reads it (VIL-560).
+ * Then, hardened, the card numbers go (VIL-825): undoing a mark can join a card's two halves.
+ */
+export function readRun(raw: unknown): unknown {
+  const answer = withoutMark(isEnabled('untrusted-field-marking'), raw);
+  return browserUseSignupHardeningEnabled() ? withoutCardNumbers(answer) : answer;
+}
+
+function heldCard(text: string): boolean {
+  return browserUseSignupHardeningEnabled() && text.includes(CARD_MARK);
+}
+
+/** An option is picked by its id, and the mark would be the id of two. */
+function namedChoices<T extends { site_choices: SiteChoice[] }>(output: T): T {
+  return { ...output, site_choices: output.site_choices.filter(({ id }) => !heldCard(id)) };
+}
+
+/** A card number confirms nothing: the answer has no confirmation number. */
+function providerConfirmation<T extends { confirmation_number: string | null }>(output: T): T {
+  const number = output.confirmation_number;
+  return number !== null && heldCard(number) ? { ...output, confirmation_number: null } : output;
+}
+
 export function parseSignupOutput(raw: unknown): BrowserUseSignupOutput | null {
-  const parsed = signupOutput.safeParse(raw);
-  return parsed.success ? parsed.data : null;
+  const parsed = signupOutput.safeParse(readRun(raw));
+  return parsed.success ? namedChoices(parsed.data) : null;
 }
 
 /**
@@ -211,8 +240,8 @@ export const BROWSER_USE_PLAN_OUTPUT_SCHEMA: Record<string, unknown> = {
 };
 
 export function parsePlanOutput(raw: unknown): BrowserUsePlanOutput | null {
-  const parsed = planOutput.safeParse(raw);
-  return parsed.success ? parsed.data : null;
+  const parsed = planOutput.safeParse(readRun(raw));
+  return parsed.success ? namedChoices(parsed.data) : null;
 }
 
 /**
@@ -279,7 +308,7 @@ export const BROWSER_USE_REVIEW_OUTPUT_SCHEMA: Record<string, unknown> = {
 };
 
 export function parseReviewOutput(raw: unknown): BrowserUseReviewOutput | null {
-  const parsed = reviewOutput.safeParse(raw);
+  const parsed = reviewOutput.safeParse(readRun(raw));
   return parsed.success ? parsed.data : null;
 }
 
@@ -335,8 +364,8 @@ export const BROWSER_USE_PAYMENT_OUTPUT_SCHEMA: Record<string, unknown> = {
 };
 
 export function parsePaymentOutput(raw: unknown): BrowserUsePaymentOutput | null {
-  const parsed = paymentOutput.safeParse(raw);
-  return parsed.success ? parsed.data : null;
+  const parsed = paymentOutput.safeParse(readRun(raw));
+  return parsed.success ? providerConfirmation(parsed.data) : null;
 }
 
 const HOSTNAME = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
@@ -369,8 +398,8 @@ export const BROWSER_USE_CONFIRMATION_OUTPUT_SCHEMA: Record<string, unknown> = {
 };
 
 export function parseConfirmationOutput(raw: unknown): BrowserUseConfirmationOutput | null {
-  const parsed = confirmationOutput.safeParse(raw);
-  return parsed.success ? parsed.data : null;
+  const parsed = confirmationOutput.safeParse(readRun(raw));
+  return parsed.success ? providerConfirmation(parsed.data) : null;
 }
 
 /** Only an https page on the provider's own host family is handed to the parent. */

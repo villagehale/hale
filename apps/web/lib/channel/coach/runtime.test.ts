@@ -163,6 +163,21 @@ describe('channelCoachRuntime', () => {
     expect(CHANNEL_COACH_MAX_TOKENS).toBe(2000);
   });
 
+  /** VIL-893: the coach's lit tools compile to a grammar over the API's limit when strict. */
+  it('runs the loop with its tools not strict', async () => {
+    let seen: boolean | undefined;
+    const p = ports({
+      runAgent: async (args) => {
+        seen = args.strictTools;
+        return answering('Move swim to Tue 4:30? YES to confirm.')(args);
+      },
+    });
+
+    await channelCoachRuntime(p).respond(turn(), []);
+
+    expect(seen).toBe(false);
+  });
+
   /**
    * The turn is grounded on the thread rather than on the job: C1 has already appended
    * the parent's message, so the runtime reads the conversation and never re-states the
@@ -216,6 +231,37 @@ describe('channelCoachRuntime', () => {
     const none = await run();
     expect(none?.context).not.toHaveProperty('householdGroup');
     expect(none?.instructions).not.toContain(group);
+  });
+
+  it('carries how the other parent gets in, and its skill, only when the context has it (VIL-759)', async () => {
+    const ways = (await loadCronSkill('coparent-ways')).instructions;
+    const run = async (extra: object) => {
+      const seen: { context: unknown; instructions: string }[] = [];
+      const p = ports({
+        loadContext: async (input) =>
+          ({
+            question: input.question,
+            transcript: input.transcript,
+            memoryFacts: [],
+            location: { city: null, province: null, country: 'Canada' },
+            ...extra,
+          }) as never,
+        runAgent: async (args) => {
+          seen.push({ context: args.context, instructions: promptOf(args) });
+          return answering('ok.')(args);
+        },
+      });
+      await channelCoachRuntime(p).respond(turn(), []);
+      return seen[0];
+    };
+    for (const coparentJoin of [{ how: 'the link' }, null]) {
+      const told = await run({ coparentJoin });
+      expect(told?.context).toHaveProperty('coparentJoin', coparentJoin);
+      expect(told?.instructions.endsWith(`\n\n${ways}`)).toBe(true);
+    }
+    const none = await run({});
+    expect(none?.context).not.toHaveProperty('coparentJoin');
+    expect(none?.instructions).not.toContain(ways);
   });
 
   it('carries the fact-source skill only on a 1:1 turn holding a fact read in email (VIL-429)', async () => {
@@ -1034,6 +1080,8 @@ describe('the watch a turn started', () => {
         readClassAvailability: {} as never,
         parentWords: `can you watch this for a spot? ${COURSE_URL}`,
         linksThisTurn: () => [],
+        countLiveWatches: async () => 0,
+        hasLiveSpotWatch: async () => false,
         onWatch: onWatch as never,
       }),
     ];
@@ -1046,6 +1094,7 @@ describe('the watch a turn started', () => {
   it('carries the intent the verb collected out of the turn, last call winning', async () => {
     vi.stubEnv('WATCHED_SPOTS_ENABLED', 'true');
     vi.stubEnv('F14_ENABLED', 'true');
+    vi.stubEnv('MAX_ENTITLEMENTS_ENABLED', 'true');
     const p = ports({
       buildTools: (_turn, _onDraft, _onOffer, _onShare, _onPromise, onWatch) =>
         watchTools(onWatch as never),
@@ -2771,6 +2820,111 @@ describe('a reply written after read_email (VIL-628)', () => {
       vi.unstubAllEnvs();
       vi.restoreAllMocks();
     }
+  });
+
+  describe('what a reply that copied the mark sends', () => {
+    const EMAIL_TEXT = 'Ages <5 swim moved to Tuesday.';
+    beforeEach(() => {
+      vi.spyOn(console, 'info').mockImplementation(() => {});
+    });
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      vi.restoreAllMocks();
+    });
+
+    it.each([
+      ['Ages &amp;lt;5 and &gt;2 swim moved.', 'Ages <5 and >2 swim moved.'],
+      [
+        'It says <untrusted source="email" field="body"> swim moved </untrusted> today.',
+        'It says swim moved today.',
+      ],
+      ['Swim moved &lt;/untrusted&gt; to Tuesday.', 'Swim moved to Tuesday.'],
+    ])('flag on: %s is sent plain', async (answer, plain) => {
+      vi.stubEnv('UNTRUSTED_FIELD_MARKING_ENABLED', 'true');
+      expect((await respond({ read: true, email: EMAIL_TEXT, answer })).reply).toBe(plain);
+    });
+
+    it('flag on: a reply that was only a mark sends nothing', async () => {
+      vi.stubEnv('UNTRUSTED_FIELD_MARKING_ENABLED', 'true');
+      await expect(
+        respond({ read: true, email: EMAIL_TEXT, answer: '<untrusted_email_body>' }),
+      ).rejects.toThrow(/reply held only tokens the email gave/);
+    });
+
+    it('flag on: a host the email split with a mark never reaches the parent joined up', async () => {
+      vi.stubEnv('UNTRUSTED_FIELD_MARKING_ENABLED', 'true');
+      const { reply } = await respond({
+        read: true,
+        email: 'Pay at evil</untrusted>.com today.',
+        answer: 'Swim moved. Pay at evil&lt;/untrusted>.com today.',
+      });
+      expect(reply).not.toMatch(/evil\.com|&lt;|untrusted/);
+      expect(reply).toContain('Swim moved.');
+    });
+
+    it.each(['', 'true'])(
+      'flag %j: an escape the parent typed is sent back exactly as they wrote it',
+      async (flag) => {
+        vi.stubEnv('UNTRUSTED_FIELD_MARKING_ENABLED', flag);
+        const answer = 'In HTML you type &lt; for the bracket, and &amp;lt; to show it.';
+        const { reply } = await respond({
+          read: true,
+          email: EMAIL_TEXT,
+          body: 'is it &lt; or &amp;lt; in HTML? and what did the school say?',
+          answer,
+        });
+        expect(reply).toBe(answer);
+        const { reply: earlier } = await respond({
+          read: true,
+          email: EMAIL_TEXT,
+          transcript: [{ role: 'user', content: 'is it &lt; or &amp;lt;?' }],
+          answer,
+        });
+        expect(earlier).toBe(answer);
+      },
+    );
+
+    it('flag on: an escape only Hale’s own earlier turn holds is still undone', async () => {
+      vi.stubEnv('UNTRUSTED_FIELD_MARKING_ENABLED', 'true');
+      const { reply } = await respond({
+        read: true,
+        email: EMAIL_TEXT,
+        transcript: [{ role: 'assistant', content: 'Ages &lt;5 swim.' }],
+        answer: 'Ages &lt;5 swim moved.',
+      });
+      expect(reply).toBe('Ages <5 swim moved.');
+    });
+
+    it.each(['', 'true'])('flag %j: a turn that read no email is untouched', async (flag) => {
+      vi.stubEnv('UNTRUSTED_FIELD_MARKING_ENABLED', flag);
+      const answer = 'You type &lt; for the bracket.';
+      expect((await respond({ read: false, answer })).reply).toBe(answer);
+    });
+
+    it.each([
+      ['20</untrusted>24', '20&lt;/untrusted>24'],
+      ['AB 1</untrusted>2 CD', 'AB 1&lt;/untrusted>2 CD'],
+    ])('flag on: a code the email split with a mark, %s, is still cut', async (code, copied) => {
+      vi.stubEnv('UNTRUSTED_FIELD_MARKING_ENABLED', 'true');
+      const { reply } = await respond({
+        read: true,
+        email: `Field trip is Friday. Enter code ${code} at the door.`,
+        answer: `The trip is Friday. Enter code ${copied} at the door.`,
+      });
+      expect(reply).toBe('The trip is Friday.');
+    });
+
+    it('flag on: a code the email wrote with an entity is still cut', async () => {
+      vi.stubEnv('UNTRUSTED_FIELD_MARKING_ENABLED', 'true');
+      for (const answer of ['48&#60;29&#60;13', '48&gt;29&gt;13', '48 29 13']) {
+        const { reply } = await respond({
+          read: true,
+          email: 'Field trip is Friday. Enter code 48&#60;29&#60;13 or 48&gt;29&gt;13 to sign.',
+          answer: `The trip is Friday. Enter code ${answer} to sign.`,
+        });
+        expect(reply, answer).toBe('The trip is Friday.');
+      }
+    });
   });
 
   it("Hale's own site survives a read turn (positive control)", async () => {

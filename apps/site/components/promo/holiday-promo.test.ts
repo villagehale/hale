@@ -76,7 +76,10 @@ for (const { phase, currency } of CASES) {
         const sale = want.max[1].replace('$', '').replace('/yr', '');
         expect(offer).toMatch(/class="promo-offer-tier"[^>]*>Max</);
         expect(offer).toMatch(new RegExp(`class="promo-price-num"[^>]*>${sale}<`));
-        expect(offer).toContain(`<s class="promo-price-regular">${want.max[0]}</s>`);
+        // The struck Max price beside the numeral is the amount alone; its unit sits under it.
+        expect(offer).toContain(
+          `<s class="promo-price-regular">${want.max[0].replace('/yr', '')}</s>`,
+        );
         expect(offer).toContain(`<s class="promo-price-regular">${want.plus[0]}</s>`);
         expect(text(offer)).toContain(`Plus ${want.plus[0]} ${want.plus[1]}`);
       });
@@ -120,7 +123,7 @@ for (const { phase, currency } of CASES) {
         const faq = text(renderToStaticMarkup(createElement(PromoFaqItems, { promo })));
         expect(faq).toContain(foundingAfterLine(promo));
         expect(foundingAfterLine(promo)).toBe(
-          `Families who join by Dec 31 pay ${want.max[1]} for Max or ${want.plus[1]} for Plus. Families who join after that pay the regular price.`,
+          `Families who join by Dec 31 pay ${want.max[1]} for Max or ${want.plus[1]} for Plus for their first year. After that, Max renews at ${want.max[0]} and Plus at ${want.plus[0]}. Families who join after Dec 31 pay the regular price.`,
         );
       });
 
@@ -130,14 +133,17 @@ for (const { phase, currency } of CASES) {
         expect(body).not.toMatch(/lowest price of the year/i);
         expect(body).toContain('Join by Dec 31.');
         expect(body).not.toContain('Join by Dec 31. Refund anytime.');
+        if (name === 'pricing') expect(html).toContain('Join by Dec\u00A031.');
+        expect(html).toContain('Join by Dec\u00A031');
         expect(body).toContain('Billed once a year.');
         expect(body).not.toContain('This price stays when you renew.');
         if (name === 'pricing') expect(body).toContain('Holiday Sale: join by Dec 31.');
         expect(body).toContain(`Max for ${want.max[1]}.`);
         expect(body).not.toMatch(/locked in|lock in/i);
         expect(body).toContain(
-          'Billed once a year. Sale prices are for families who join by Dec 31, 2026.',
+          `Billed once a year. Sale prices are first-year prices for families who join by Dec 31, 2026. After that, Plus renews at ${want.plus[0]} and Max at ${want.max[0]}.`,
         );
+        expect(body).not.toMatch(/for life|forever|lifetime/i);
         expect(body).toContain(
           'With your ok, it signs them up, and then the plan stays with everyone in the chat for good.',
         );
@@ -264,10 +270,16 @@ describe('promo sale label by phase and locale', () => {
   });
 
   it('returns holiday wording, without locked-in, from the Dec 1 banner and card', () => {
-    for (const [locale, label, plusBit, join] of [
-      ['en', 'Holiday Sale', ', Plus $59/yr', 'Join by Dec 31'],
-      ['fr', 'Soldes des Fêtes', ', Plus 59 $/an', "Inscris-toi d'ici le 31 décembre"],
-      ['zh', '节日特惠', ', Plus 每年 $59', '12 月 31 日前加入'],
+    for (const [locale, label, plusBit, join, dateNbsp] of [
+      ['en', 'Holiday Sale', ', Plus $59/yr', 'Join by Dec 31', 'Dec\u00A031'],
+      [
+        'fr',
+        'Soldes des Fêtes',
+        ', Plus 59 $/an',
+        "Inscris-toi d'ici le 31 décembre",
+        '31\u00A0décembre',
+      ],
+      ['zh', '节日特惠', ', Plus 每年 $59', '12 月 31 日前加入', '12\u00A0月\u00A031\u00A0日'],
     ] as const) {
       const bannerHtml = renderToStaticMarkup(createElement(PromoBanner, { promo, locale }));
       const bannerText = text(bannerHtml);
@@ -279,6 +291,7 @@ describe('promo sale label by phase and locale', () => {
       expect(bannerText, locale).toContain(label);
       expect(bannerHtml, locale).toContain(plusBit);
       expect(bannerText, locale).toContain(join);
+      expect(bannerHtml, locale).toContain(dateNbsp);
       expect(bannerHtml, locale).not.toMatch(/locked in|lock in/i);
       expect(card, locale).toContain(label);
       expect(card, locale).toContain(
@@ -314,7 +327,7 @@ describe('promo sale label by phase and locale', () => {
 
 describe('fr and zh promo copy', () => {
   const promo = buildHolidayPromo('holiday', 'CAD');
-  const billed = `Billed yearly. ${FOUNDING_REFUND_LINE}`;
+  const billed = `First-year price. Renews at $159/yr. ${FOUNDING_REFUND_LINE}`;
   const currency =
     'Prices follow where you are: Canadian dollars in Canada, US dollars in the US. Checkout charges the same currency.';
   const copy = {
@@ -336,7 +349,8 @@ describe('fr and zh promo copy', () => {
     fr: {
       refundTitle: 'Remboursement à tout moment',
       mind: 'Tu as changé d’avis? Écris à aloha@villagehale.com et on te rembourse, n’importe quand.',
-      billed: 'Facturé à l’année. Remboursement complet en tout temps si ce n’est pas pour toi.',
+      billed:
+        'Prix de la première année. Se renouvelle à 159 $/an. Remboursement complet en tout temps si ce n’est pas pour toi.',
       refundQ: 'Je peux me faire rembourser?',
       haleQ: 'Que fait Hale?',
       currencyQ: 'Pourquoi je vois cette devise?',
@@ -352,7 +366,7 @@ describe('fr and zh promo copy', () => {
     zh: {
       refundTitle: '随时退款',
       mind: '改主意了？发邮件到 aloha@villagehale.com，我们随时退款。',
-      billed: '按年计费。不合适可随时全额退款。',
+      billed: '首年价格，之后按每年 $159 续订。不合适可随时全额退款。',
       refundQ: '可以退款吗？',
       haleQ: 'Hale 做什么？',
       currencyQ: '为什么我看到的是这个货币？',
@@ -391,17 +405,19 @@ describe('fr and zh promo copy', () => {
       const offer = pricing.match(/id="founding"[\s\S]*?<\/section>/)?.[0] ?? '';
       if (locale === 'fr') {
         expect(pricing).toContain('Soldes des Fêtes\u00A0: Max à 99 $/an.');
-        expect(offer).toContain('Prends Max à 99 $/an');
-        expect(offer).toContain('<s class="promo-price-regular">329 $/an</s>');
+        expect(offer).toContain('Prends Max, 99 $/an');
+        expect(offer).toContain('<s class="promo-price-regular">329 $</s>');
         expect(offer).toContain('<s class="promo-price-regular">159 $/an</s>');
         expect(offer).toContain('<b>59 $/an</b>');
-        expect(offer).toContain('class="promo-price-per">/an</span>');
+        expect(offer).toContain('class="promo-price-per">$/an</span>');
+        expect(offer).not.toContain('class="promo-price-sym"');
         expect(offer).not.toContain('/yr');
         expect(offer).not.toContain('Tu textes déjà Hale?');
       } else if (locale === 'zh') {
-        expect(offer).toContain('以每年 $99 开通 Max');
-        expect(offer).toContain('<s class="promo-price-regular">每年 $329</s>');
-        expect(offer).toContain('<s class="promo-price-regular">每年 $159</s>');
+        expect(offer).toContain('开通 Max，每年 $99');
+        // 每年 is written once: under the numeral, and on the sale price of the Plus line.
+        expect(offer).toContain('<s class="promo-price-regular">$329</s>');
+        expect(offer).toContain('<s class="promo-price-regular">$159</s>');
         expect(offer).toContain('<b>每年 $59</b>');
         expect(offer).toContain('class="promo-price-per">每年</span>');
         expect(offer).not.toContain('/yr');
@@ -509,5 +525,20 @@ describe('/fr/pricing and /zh/pricing', () => {
         expect(visible).toContain('不用下载应用。');
       }
     }
+  });
+});
+
+describe('Chinese sale title', () => {
+  it('writes 节日特惠 as one word', () => {
+    const html = renderToStaticMarkup(
+      createElement(PromoSection, {
+        ...door,
+        locale: 'zh',
+        promo: buildHolidayPromo('holiday', 'CAD'),
+        mode: 'chooser',
+      }),
+    );
+    const h2 = html.match(/<h2 class="promo-sale"[\s\S]*?<\/h2>/)?.[0] ?? '';
+    expect(h2.replace(/<[^>]+>/g, '')).toBe('节日特惠');
   });
 });

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { type Database, type UnmetIntentLane, schema } from '@hale/db';
 import type { DeepResearchPayload } from '@hale/tools-contracts';
 import { waitUntil } from '@vercel/functions';
@@ -49,6 +50,7 @@ import { settleDutyMemory } from '~/lib/channel/coparent/duty/settle';
 import { type DoorLineHold, composeDoorLine, lineHeld } from '~/lib/channel/door-line';
 import type { InboundMediaPart } from '~/lib/channel/inbound-media';
 import type { ChannelMessageReceivedJob } from '~/lib/channel/inbound-route';
+import { coparentStepOffersLink } from '~/lib/channel/intake/coparent-step-flag';
 import {
   IDENTITY_CHALLENGE_TEMPLATE_KEY,
   identityChallengeReply,
@@ -60,7 +62,7 @@ import { acceptedStatus } from '~/lib/channel/ledger';
 import { queueActivityDecisionFromReply } from '~/lib/channel/linq/activity-decision';
 import { sendLinqAppCard } from '~/lib/channel/linq/app-card';
 import { bubbleGaps, sentUnlessThrown } from '~/lib/channel/linq/bubble-gap';
-import { linqFromE164 } from '~/lib/channel/linq/config';
+import { linqFromE164, oneLinqKeyPerMessage } from '~/lib/channel/linq/config';
 import { parseCoParentNumberReply } from '~/lib/channel/linq/coparent-invite';
 import {
   linqMessageEditEnabled,
@@ -70,7 +72,8 @@ import {
 import {
   LINQ_EFFECT_DELIVERY_UNKNOWN,
   LINQ_EFFECT_TEMPLATE_KEY,
-  type LinqEffectWithheld,
+  type LinqMomentWithheld,
+  type LinqUnclearEffect,
   sharedLinqEffectDecider,
 } from '~/lib/channel/linq/effect';
 import { familySpeechLanguage } from '~/lib/channel/linq/family-outbound';
@@ -163,6 +166,7 @@ import {
   parentTimeZoneForOffer,
   recordCoachCalendarOffer,
 } from '~/lib/integrations/email-alert-offer';
+import { recordPhotoDateOffer } from '~/lib/integrations/photo-date-offer';
 import { noteCrisisReplySent, pageOps, reportTurnFailures } from '~/lib/monitoring/failure-page';
 import {
   type IncidentFailure,
@@ -423,6 +427,8 @@ export type HandlerVerdict =
        * ask is Hale's last word. Pace is not a keyword on the reply.
        */
       templateKey?: string;
+      /** What the thread row this reply lands in is marked with (messages.source). */
+      threadSource?: schema.MessageSource;
       /**
        * A kid-logistics decision made in this 1:1 turn. After the reply lands
        * in the thread the parent opened, one short sync bubble goes to the
@@ -1535,18 +1541,11 @@ async function routeChannelMessageInner(
         audience: inGroup || job.in_group === undefined ? 'group' : 'direct',
         parentAttachments: (context.media ?? []).map((part) => part.kind),
       },
-      // A medical answer or a safety reply (a crisis among them) never carries an effect,
-      // so the read is never asked: the lane's own facts about the reply decide, not its
-      // words.
-      effectRead:
-        medicalSource !== null
-          ? { withheld: 'medical_reply' }
-          : safetyReply
-            ? { withheld: 'safety_reply' }
-            : {
-                // A chat Linq did not say is 1:1 might be a group, so it is read as one.
-                audience: inGroup || job.in_group === undefined ? 'group' : 'direct',
-              },
+      // A medical answer or a safety reply (a crisis among them) always goes as its own
+      // words: the lane's own facts about the reply decide, not its words.
+      withheld: medicalSource !== null ? 'medical_reply' : safetyReply ? 'safety_reply' : undefined,
+      // A chat Linq did not say is 1:1 might be a group, so it is read as one.
+      effectRead: { audience: inGroup || job.in_group === undefined ? 'group' : 'direct' },
     });
 
   const answerAsker = async (
@@ -1624,7 +1623,7 @@ async function routeChannelMessageInner(
           how.groupSync,
           null,
           undefined,
-          null,
+          how.threadSource ?? null,
           false,
           false,
           how.stamp,
@@ -2676,7 +2675,12 @@ async function deliver(
   verdict: Extract<HandlerVerdict, { claimed: true }>,
   answer: (
     body: string,
-    how: { templateKey: string | null; groupSync?: GroupActivityDecision; stamp?: SendStamp },
+    how: {
+      templateKey: string | null;
+      threadSource?: schema.MessageSource;
+      groupSync?: GroupActivityDecision;
+      stamp?: SendStamp;
+    },
   ) => Promise<SentAnswer>,
 ): Promise<void> {
   const bodies =
@@ -2688,6 +2692,7 @@ async function deliver(
   for (const [index, body] of bodies.entries()) {
     const { channelMessageId } = await answer(body, {
       templateKey: verdict.templateKey ?? null,
+      threadSource: verdict.threadSource,
       groupSync: verdict.groupSync,
       // A sign-up stamp brackets the first bubble's send, as afterSend follows it.
       ...(index === 0 && verdict.stamp ? { stamp: verdict.stamp } : {}),
@@ -2739,11 +2744,33 @@ async function recordCoachOfferFromReply(
     /** What the parent got (runAgentTurn): nothing said, nothing offered. */
     said: string;
     channelMessageId: string;
+    /** VIL-792: a lit photo turn. Only the page's own occasion may become an offer. */
+    photoDate: ChannelTurnResult['photoDate'];
     now: Date;
   },
 ): Promise<void> {
   if (input.said.trim() === '') return;
   try {
+    if (input.photoDate) {
+      const { offer } = input.photoDate;
+      const outcome = offer
+        ? await recordPhotoDateOffer(deps.database, {
+            familyId: input.familyId,
+            parentUserId: input.parentUserId,
+            channelMessageId: input.channelMessageId,
+            offer,
+            said: input.said,
+            sentence: await deps.calendarOffers.readCoach({
+              text: input.said,
+              now: input.now,
+              timeZone: offer.timeZone,
+            }),
+            now: input.now,
+          })
+        : 'no_date_asked';
+      deps.log.info({ outcome }, 'channel router: photo date offer');
+      return;
+    }
     const timeZone = await parentTimeZoneForOffer(deps.database, input.parentUserId);
     const extracted = await deps.calendarOffers.readCoach({
       text: input.said,
@@ -2892,12 +2919,21 @@ async function runAgentTurn(
       emailRead,
       capabilityNotes,
       signupOffers,
+      photoDate,
       singleBubble,
       reaction: chosenReaction,
     } = await composeReconciledReply(deps, args, view);
     // VIL-616: a reply written after reading an email may repeat the sender's words, so
     // its thread row says so and the nightly memory writer leaves it out.
-    const threadSource: schema.MessageSource | null = emailRead ? { kind: 'read_email' } : null;
+    // VIL-792: so may a reply about a page, or one written while the ask about it stands,
+    // and nothing on it is remembered without a yes.
+    const aboutPage =
+      photoDate !== undefined || args.questions.some((question) => question.readFromPage);
+    const threadSource: schema.MessageSource | null = emailRead
+      ? { kind: 'read_email' }
+      : aboutPage
+        ? { kind: 'inbound_photo' }
+        : null;
     // VIL-504 · a model that wrote nothing is answered with nothing. No fixed line
     // stands in for an empty reply (absolute-zero fixed parent copy). A card the model
     // chose does not go either: it rides beside the words (VIL-495 Design lock), and
@@ -3140,6 +3176,7 @@ async function runAgentTurn(
       parentUserId: args.turn.parentUserId,
       said,
       channelMessageId,
+      photoDate,
       now: args.turn.now,
     });
     // THE MENU THE COACH JUST OFFERED (VIL-304). This turn was an answer Hale could not
@@ -3194,7 +3231,7 @@ async function runAgentTurn(
         await deps.rememberWorkstream({
           familyId: args.turn.familyId,
           parentText: args.turn.body,
-          haleText: said,
+          haleText: aboutPage ? '' : said,
           provenance: args.job.channel_message_id,
           now: args.turn.now,
         });
@@ -3646,11 +3683,12 @@ async function composeReconciledReply(
     // The whole reply was an unbacked invite. On Linq a number is not an
     // invite. The backstop is the locked co-parent ask, one bubble, so the
     // cut does not 500 and does not say an invite left. SMS still fails the
-    // turn rather than promising a text that did not leave.
+    // turn rather than promising a text that did not leave, and so does every door
+    // while a group is not how the other parent gets in.
     const inviteOnly = enforced
       ? inviteOnlyCut(refusedVerdict, enforced.judged)
       : refusedVerdict.refused.every((resolution) => resolution.reason === 'no_coparent_invite');
-    if (inviteOnly && parseCoParentNumberReply(args.turn.body)) {
+    if (inviteOnly && !coparentStepOffersLink() && parseCoParentNumberReply(args.turn.body)) {
       const door = await resolveMessagingDoor(deps.database, args.turn.parentUserId);
       if (door.channel === 'imessage') {
         const language = await familySpeechLanguage(deps.database, args.turn.familyId);
@@ -4077,9 +4115,11 @@ type SendReplyArgs = {
     audience: 'direct' | 'group';
     parentAttachments: readonly InboundMediaPart['kind'][];
   };
-  /** What the VIL-473 effect read sees beside the two bodies, or why this reply is
-   * withheld from it. Absent: no effect. */
-  effectRead?: { audience: 'direct' | 'group' } | { withheld: LinqEffectWithheld };
+  /** What the VIL-473 effect read sees beside the two bodies. Absent: no effect. */
+  effectRead?: { audience: 'direct' | 'group' };
+  /** Why this reply goes as its own words, with no iMessage moment in their place or
+   * beside them. Absent: it may have one. */
+  withheld?: LinqMomentWithheld;
   /** The text is about sign-up asks ({@link HandlerVerdict.stamp}): it goes plain, and the
    * stamp brackets its transport call. */
   stamp?: SendStamp;
@@ -4134,6 +4174,7 @@ async function sendReply(deps: ChannelRouterDeps, args: SendReplyArgs): Promise<
     channel: 'imessage';
     chatId: string;
   } | null = null;
+  let unclear: LinqUnclearEffect | undefined;
   if (!plain && !voiced && args.route.channel === 'imessage' && args.inboundBody !== undefined) {
     let edit:
       | {
@@ -4179,13 +4220,10 @@ async function sendReply(deps: ChannelRouterDeps, args: SendReplyArgs): Promise<
         ...(args.stickerRead
           ? { sticker: { decider: sharedLinqStickerDecider(), ...args.stickerRead } }
           : {}),
+        ...(args.withheld ? { withheld: args.withheld } : {}),
+        ...(oneLinqKeyPerMessage() ? { sendKey: randomUUID() } : {}),
         ...(args.effectRead
-          ? {
-              effect:
-                'withheld' in args.effectRead
-                  ? args.effectRead
-                  : { decider: sharedLinqEffectDecider(), ...args.effectRead },
-            }
+          ? { effect: { decider: sharedLinqEffectDecider(), ...args.effectRead } }
           : {}),
       });
     } catch (err) {
@@ -4229,12 +4267,13 @@ async function sendReply(deps: ChannelRouterDeps, args: SendReplyArgs): Promise<
     // An effect reply already went out: the deadline cannot unsend it, and it must not
     // throw away the claim either.
     if (!effected) assertTurnLive();
+    if (moment.handled === false) unclear = moment.unclear;
   }
   const { sent, keep } = voiced
     ? { sent: voiced, keep: null }
     : effected
       ? { sent: effected, keep: null }
-      : await sendStamped(deps, args);
+      : await sendStamped(deps, { ...args, unclear });
   await claimAnswerQuietly(deps, args);
   if (args.onSent) await args.onSent();
   await mirrorActivityDecision(deps, args);
@@ -4273,15 +4312,24 @@ async function sendStamped(
     sendKey?: string;
     plainResendOnlyIfRefused?: boolean;
     stamp?: SendStamp;
+    /** These words' effect form, which Linq may have. */
+    unclear?: LinqUnclearEffect;
   },
 ): Promise<StampedSend> {
+  const { unclear } = args;
+  const sendKey = unclear?.sendKey ?? args.sendKey;
   const keep = args.stamp ? await args.stamp() : null;
-  const sent = await deps.transport.send({
-    route: args.route,
-    body: args.body,
-    ...(args.sendKey ? { sendKey: args.sendKey } : {}),
-    ...(args.plainResendOnlyIfRefused ? { plainResendOnlyIfRefused: true } : {}),
-  });
+  const sent = await deps.transport
+    .send({
+      route: args.route,
+      body: args.body,
+      ...(sendKey ? { sendKey } : {}),
+      ...(args.plainResendOnlyIfRefused ? { plainResendOnlyIfRefused: true } : {}),
+      ...(unclear ? { keyMayBeTaken: true } : {}),
+    })
+    .catch((err: unknown) => {
+      throw unclear && !isTurnTimeout(err) ? unclear.error : err;
+    });
   return { sent, keep };
 }
 
@@ -4572,6 +4620,7 @@ async function sendReplySet(
     channel: 'imessage';
     chatId: string;
   } | null = null;
+  let unclear: LinqUnclearEffect | undefined;
   const whole = args.bodies.join(REPLY_BUBBLE_BREAK);
   if (
     !plain &&
@@ -4593,13 +4642,9 @@ async function sendReplySet(
         ...(args.stickerRead
           ? { sticker: { decider: sharedLinqStickerDecider(), ...args.stickerRead } }
           : {}),
+        ...(args.withheld ? { withheld: args.withheld } : {}),
         ...(args.effectRead
-          ? {
-              effect:
-                'withheld' in args.effectRead
-                  ? args.effectRead
-                  : { decider: sharedLinqEffectDecider(), ...args.effectRead },
-            }
+          ? { effect: { decider: sharedLinqEffectDecider(), ...args.effectRead } }
           : {}),
       });
       if (moment.handled === 'effect') {
@@ -4609,6 +4654,8 @@ async function sendReplySet(
           channel: 'imessage',
           chatId: args.route.chatId,
         };
+      } else if (moment.handled === false) {
+        unclear = moment.unclear;
       }
     } catch (err) {
       if (isTurnTimeout(err)) throw err;
@@ -4661,6 +4708,7 @@ async function sendReplySet(
         body: text,
         sendKey: keys[index] as string,
         stamp: args.stamps?.[index],
+        ...(index === 0 && unclear ? { unclear } : {}),
       });
       keeps[index] = stamped.keep;
       bubblesSent = index + 1;
