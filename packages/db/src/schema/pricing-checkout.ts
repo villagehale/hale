@@ -50,7 +50,7 @@ export const pricingCheckoutPayments = pgTable(
      * once, with the row, so bind can attribute signup without fetching Stripe.
      */
     attribution: text('attribution'),
-    /** Consented PostHog distinct id. Null when analytics consent was not granted. */
+    /** PostHog distinct id checkout_started used: the browser id, or an fb_ fallback. Null when analytics was off. */
     analyticsDistinctId: text('analytics_distinct_id'),
     /**
      * SHA-256 of the nonce the browser got when it started this checkout, from the

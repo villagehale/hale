@@ -191,7 +191,12 @@ describe('POST /api/webhooks/:provider — registry dispatch', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ status: 'applied' });
     expect(applyMock).toHaveBeenCalledWith({ id: 'evt_1', type: 'checkout.session.completed' });
-    expect(reportMock).toHaveBeenCalledWith({ id: 'evt_1', type: 'checkout.session.completed' });
+    expect(reportMock.mock.calls[0]?.[0]).toEqual({
+      id: 'evt_1',
+      type: 'checkout.session.completed',
+    });
+    // The founder lookup runs on the stub database and comes back empty.
+    expect(reportMock.mock.calls[0]?.[4]).toBeNull();
     expect(unboundMock).not.toHaveBeenCalled();
     expect(sendMock).not.toHaveBeenCalled();
   });

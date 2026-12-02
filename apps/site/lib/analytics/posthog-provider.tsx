@@ -1,6 +1,12 @@
 'use client';
 
-import { analyticsDistinctId, analyticsSessionId, parseAttribution } from '@hale/types';
+import {
+  analyticsDistinctId,
+  analyticsSessionId,
+  isBotOrCrawler,
+  isInternalTraffic,
+  parseAttribution,
+} from '@hale/types';
 import { usePathname } from 'next/navigation';
 import type { PostHog } from 'posthog-js';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
@@ -182,16 +188,22 @@ function sessionStorageOrNull(): SessionLike | null {
 export function PostHogProvider({
   locale,
   children,
+  suppress = false,
 }: {
   locale: Locale;
   children: React.ReactNode;
+  /** Server saw a bot or a datacenter city. The page still renders. */
+  suppress?: boolean;
 }) {
   const [analytics, setAnalytics] = useState<Analytics>({ client: null, base: {} });
 
   useEffect(() => {
     // A page whose URL holds a secret, or names a checkout, does not load PostHog: the
-    // first load would send that URL in the flags request.
+    // first load would send that URL in the flags request. A bot UA does not load it
+    // either. The server also passes suppress for a Meta address or a datacenter city.
     if (
+      suppress ||
+      isBotOrCrawler(typeof navigator === 'undefined' ? null : navigator.userAgent, null) ||
       !KEY ||
       !posthogWebEnabled() ||
       pageHoldsSecret() ||
@@ -215,6 +227,20 @@ export function PostHogProvider({
       ...(sourceCode ? { source_code: sourceCode } : {}),
       ...attribution,
     };
+    const internal = isInternalTraffic({
+      attribution: { ...attribution, ...(sourceCode ? { source_code: sourceCode } : {}) },
+      userAgent: navigator.userAgent,
+    });
+    const registerVisit = (ph: {
+      register: (properties: EventProperties) => void;
+      setPersonProperties?: (properties: EventProperties) => void;
+      opt_out_capturing: () => void;
+    }) => {
+      const properties = buildEvent(PAGEVIEW, base).properties;
+      ph.register(internal ? { ...properties, is_internal: true } : properties);
+      if (internal) ph.setPersonProperties?.({ is_internal: true });
+      if (hasAnalyticsOptOut()) ph.opt_out_capturing();
+    };
 
     const start = () => {
       if (!active || readConsent() !== 'granted' || hasAnalyticsOptOut()) return;
@@ -227,14 +253,13 @@ export function PostHogProvider({
             ...POSTHOG_INIT_CONFIG,
             // Runs before posthog-js captures its initial pageview (see the config note).
             loaded: (ph) => {
-              ph.register(buildEvent(PAGEVIEW, base).properties);
-              if (hasAnalyticsOptOut()) ph.opt_out_capturing();
+              registerVisit(ph);
             },
           });
         } else {
           // A locale switch re-runs this effect on an already-loaded client: restamp the
           // super properties. The switch is a URL change, so history_change counts it.
-          posthog.register(buildEvent(PAGEVIEW, base).properties);
+          registerVisit(posthog);
         }
         markMeasurementStarted();
         wakeRecorder(posthog);
@@ -252,7 +277,7 @@ export function PostHogProvider({
       active = false;
       window.removeEventListener(CONSENT_EVENT, start);
     };
-  }, [locale]);
+  }, [locale, suppress]);
 
   return (
     <PostHogContext.Provider value={analytics}>

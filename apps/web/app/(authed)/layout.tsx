@@ -4,6 +4,7 @@ import { after } from 'next/server';
 import { auth } from '~/auth';
 import { buildRootHeroes } from '~/components/hale/hero-map';
 import { PortalShell } from '~/components/portal/shell';
+import { founderFamilyIdOrNull } from '~/lib/analytics/founder-family';
 import { IdentifyUser } from '~/lib/analytics/posthog-provider';
 import { hashFamilyId } from '~/lib/analytics/server-capture';
 import { authConfigured } from '~/lib/auth-config';
@@ -61,12 +62,14 @@ export default async function AuthedLayout({ children }: { children: React.React
   // still join. Computed here on the server; the raw uuid and the phone never ride
   // in client JS (rule #1).
   let analyticsId: string | null = null;
+  let founderFamily = false;
   if (authEnabled && session?.user?.id) {
     const familyId = await resolveFamilyForUser(session.user.id, db());
     if (!familyId) {
       redirect('/sign-in');
     }
     analyticsId = hashFamilyId(familyId);
+    founderFamily = (await founderFamilyIdOrNull(db())) === familyId;
     // Day-grain retention substrate; after() so the paint never waits on it.
     after(() => markFamilyActiveToday(db(), familyId));
   }
@@ -89,7 +92,7 @@ export default async function AuthedLayout({ children }: { children: React.React
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>
-      {analyticsId ? <IdentifyUser userId={analyticsId} /> : null}
+      {analyticsId ? <IdentifyUser userId={analyticsId} internal={founderFamily} /> : null}
       <PortalShell canSignOut={authEnabled} roots={roots}>
         {shellBanner}
         {children}

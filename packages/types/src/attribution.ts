@@ -177,19 +177,9 @@ export function checkoutJoin(metadata: Record<string, unknown> | null): Record<s
 }
 
 /**
- * Person key for a Checkout Session that has no family yet. Null when the id
- * is not a session id. The key is `cs:` plus the SHA-256 of the session id.
- * The raw id opens the success-page code send, so it does not go to PostHog.
- */
-export function checkoutPersonId(sessionId: string): string | null {
-  if (!/^cs_[A-Za-z0-9_]+$/.test(sessionId)) return null;
-  return `cs:${checkoutEventId(sessionId)}`;
-}
-
-/**
  * What Google and Meta know one checkout by, in the browser and on the server. The session
  * id is the key of the receipt, so it goes to neither. Google takes 64 characters, which is
- * this hash and nothing before it.
+ * this hash and nothing before it. PostHog does not use this hash as a person.
  */
 export function checkoutEventId(sessionId: string): string {
   return sha256Hex(sessionId);

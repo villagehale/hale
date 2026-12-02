@@ -1,4 +1,9 @@
-import { resolveBlackFridayNow } from '@hale/types';
+import {
+  analyticsFallbackIdFromSeed,
+  analyticsRequestSkipped,
+  isInternalTraffic,
+  resolveBlackFridayNow,
+} from '@hale/types';
 import { NextResponse } from 'next/server';
 import { adsCurrency, metaEventSourceUrl, sendSiteMetaCapi } from '~/lib/analytics/meta-capi';
 import { captureSiteCheckoutStarted } from '~/lib/analytics/server-capture';
@@ -7,7 +12,6 @@ import { CHECKOUT_JSON_HEADER } from '~/lib/billing/checkout-client';
 import { checkoutSetCookies, mintCheckoutProof } from '~/lib/billing/checkout-cookie';
 import {
   type CheckoutTap,
-  checkoutNeedsTapEnabled,
   checkoutRefOf,
   checkoutTapFromRequest,
   createStripeCheckoutSession,
@@ -56,22 +60,30 @@ function currencyHeaders(request: Request, url: URL): Headers {
 }
 
 /**
+ * A same-origin click fetch that carries both PostHog ids. A plain GET, a
+ * prefetch, and a link unfurl are none of these, so they create no session.
+ */
+function isBrowserClickCheckout(request: Request): boolean {
+  if (!isOpenTabCheckout(request)) return false;
+  const ids = idsOfConsentedFetch(request);
+  return Boolean(ids?.distinctId && ids.sessionId);
+}
+
+/**
  * The href of the Plus and Max buttons. Link previews, crawlers and prefetches
- * request it too, so with CHECKOUT_NEEDS_TAP_ENABLED a GET creates nothing. Off,
- * a GET is the checkout.
+ * request it too. A GET creates a session only for a real click that sends the
+ * browser's distinct id and session id (VIL-782, VIL-903).
  */
 export async function GET(request: Request): Promise<Response> {
-  if (checkoutNeedsTapEnabled() && !isOpenTabCheckout(request)) return redirectToPricing(request);
   if (isCheckoutPrefetch(request)) return new NextResponse(null, { status: 204 });
+  if (!isBrowserClickCheckout(request)) return redirectToPricing(request);
   return openCheckoutSession(request, null);
 }
 
-/** A tap on a sale button. A page drawn while the flag was on can still send one once it is off. */
+/** A tap on a sale button. The tap is what creates the session. */
 export async function POST(request: Request): Promise<Response> {
   const tap = await checkoutTapFromRequest(request);
-  const enabled = checkoutNeedsTapEnabled();
-  if (!enabled && !tap) return new NextResponse(null, { status: 405 });
-  if (!enabled || !tap) return redirectToPricing(request);
+  if (!tap) return redirectToPricing(request);
   return openCheckoutSession(request, tap);
 }
 
@@ -115,11 +127,16 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
   const origin = url.origin;
   const attribution = attributionFromCheckoutUrl(url);
   const ids = tap ? tap.ids : idsOfConsentedFetch(request);
+  const browserDistinctId = ids?.distinctId ?? null;
+  const browserSessionId = ids?.sessionId ?? null;
+  const realIdentity = Boolean(browserDistinctId && browserSessionId);
+  const fallbackId = realIdentity || !tap ? null : analyticsFallbackIdFromSeed(tap.idempotencyKey);
   const join = {
-    analyticsDistinctId: ids?.distinctId ?? null,
-    analyticsSessionId: ids?.sessionId ?? null,
-    pricingHeadline: ids?.headline ?? null,
-    checkoutRef: checkoutRefOf(tap),
+    analyticsDistinctId: realIdentity ? browserDistinctId : null,
+    analyticsSessionId: realIdentity ? browserSessionId : null,
+    analyticsFallbackId: fallbackId,
+    pricingHeadline: realIdentity ? (ids?.headline ?? null) : null,
+    checkoutRef: realIdentity ? checkoutRefOf(tap) : null,
   };
   const ads = adsContextFromRequest({
     // The pixel's cookies can appear between two requests of an early tap, and Stripe
@@ -200,30 +217,45 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
   if (!checkoutUrl) return NextResponse.json({ error: 'stripe_unavailable' }, { status: 502 });
 
   if (sessionId && !replayed) {
-    try {
-      await captureSiteCheckoutStarted({
-        sessionId,
-        tier: selected.tier,
-        plan: directCheckoutPlan(selected.tier),
-        sku: selected.sku,
-        interval: directCheckoutInterval(selected.sku),
-        currency: selected.currency,
-        region: directCheckoutRegion(selected.currency),
-        amount: checkoutValue,
-        attribution,
-        ...join,
-      });
-    } catch (err) {
-      console.warn(
-        {
-          event: 'pricing_checkout_started_failed',
-          name: err instanceof Error ? err.name : 'unknown',
-        },
-        'pricing checkout',
-      );
+    const userAgent = ads.clientUserAgent ?? request.headers.get('user-agent');
+    const skipped = analyticsRequestSkipped({
+      userAgent,
+      ip: ads.clientIp,
+      city: request.headers.get('x-vercel-ip-city'),
+    });
+    if (skipped) {
+      console.info('analytics: checkout_started skipped', { reason: skipped });
+    } else {
+      const internal = !realIdentity || isInternalTraffic({ attribution, userAgent });
+      try {
+        await captureSiteCheckoutStarted({
+          sessionId,
+          tier: selected.tier,
+          plan: directCheckoutPlan(selected.tier),
+          sku: selected.sku,
+          interval: directCheckoutInterval(selected.sku),
+          currency: selected.currency,
+          region: directCheckoutRegion(selected.currency),
+          amount: checkoutValue,
+          attribution,
+          ...join,
+          identityFallback: !realIdentity,
+          internal,
+          ip: ads.clientIp,
+          userAgent,
+        });
+      } catch (err) {
+        console.warn(
+          {
+            event: 'pricing_checkout_started_failed',
+            name: err instanceof Error ? err.name : 'unknown',
+          },
+          'pricing checkout',
+        );
+      }
     }
     const consentedCheckout = request.headers.get(CHECKOUT_JSON_HEADER) === 'json';
-    if (consentedCheckout && checkoutCurrency && checkoutValue !== null) {
+    if (!skipped && consentedCheckout && checkoutCurrency && checkoutValue !== null) {
       try {
         const sourceUrl = metaEventSourceUrl(request.headers.get('referer'));
         if (!sourceUrl) {

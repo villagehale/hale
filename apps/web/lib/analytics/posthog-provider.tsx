@@ -1,6 +1,12 @@
 'use client';
 
-import { CHECKOUT_PROOF_PARAM, CHECKOUT_REF_PARAM } from '@hale/types';
+import {
+  CHECKOUT_PROOF_PARAM,
+  CHECKOUT_REF_PARAM,
+  isBotOrCrawler,
+  isInternalTraffic,
+  parseAttribution,
+} from '@hale/types';
 import type { CaptureResult, PostHog } from 'posthog-js';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { type AnalyticsEvent, buildEvent } from './events';
@@ -165,6 +171,7 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (
+      isBotOrCrawler(navigator.userAgent, null) ||
       !KEY ||
       !posthogWebEnabled() ||
       isBearerLinkPath(window.location.pathname) ||
@@ -173,6 +180,7 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
     ) {
       return;
     }
+    const internal = visitIsInternal();
     let cancelled = false;
     void import('posthog-js').then(({ default: posthog }) => {
       if (cancelled) return;
@@ -182,6 +190,7 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
           ui_host: posthogUiHost(),
           ...POSTHOG_INIT_CONFIG,
           loaded: (ph) => {
+            if (internal) tagInternal(ph);
             if (hasAnalyticsOptOut()) ph.opt_out_capturing();
           },
         });
@@ -239,10 +248,37 @@ export function useCaptureException(): (error: unknown) => void {
  * POSTHOG_ID_SALT and passed in. No-ops without a client. Mounted from the
  * authed layout, which is the only place a real family id exists.
  */
-export function IdentifyUser({ userId }: { userId: string }) {
+export function IdentifyUser({
+  userId,
+  internal = false,
+}: {
+  userId: string;
+  /** The signed-in family is the founder's. */
+  internal?: boolean;
+}) {
   const client = useContext(PostHogContext);
   useEffect(() => {
-    if (client && userId) client.identify(userId);
-  }, [client, userId]);
+    if (!client || !userId) return;
+    client.identify(userId);
+    if (internal) tagInternal(client);
+  }, [client, userId, internal]);
   return null;
+}
+
+function visitIsInternal(): boolean {
+  const params = new URLSearchParams(window.location.search);
+  const card = params.get('s') ?? params.get('src');
+  return isInternalTraffic({
+    attribution: parseAttribution(params),
+    sourceCode: card,
+    userAgent: navigator.userAgent,
+  });
+}
+
+function tagInternal(client: {
+  register: (properties: Record<string, boolean>) => void;
+  setPersonProperties?: (properties: Record<string, boolean>) => void;
+}): void {
+  client.register({ is_internal: true });
+  client.setPersonProperties?.({ is_internal: true });
 }

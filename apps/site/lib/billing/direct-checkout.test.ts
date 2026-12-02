@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
-import { PROMO_PRICE_DISPLAY, checkoutEventId, checkoutPersonId } from '@hale/types';
+import { PROMO_PRICE_DISPLAY, checkoutEventId } from '@hale/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GET } from '../../app/api/checkout/route';
+import { GET, POST } from '../../app/api/checkout/route';
 import {
   directCheckoutForm,
   directCheckoutSubmitMessage,
@@ -9,6 +9,7 @@ import {
 } from './direct-checkout';
 
 const NOW = new Date('2026-11-25T18:00:00.000Z');
+const TAP = `${NOW.getTime()}${'ab'.repeat(16)}`;
 const AFTER = new Date('2027-01-02T05:00:00.000Z');
 
 const PROMO = {
@@ -334,7 +335,7 @@ describe('GET /api/checkout', () => {
     if (country) headers.set('x-vercel-ip-country', country);
     return new Request(
       `https://preview.villagehale.com/api/checkout?tier=${tier}${search}&gclid=click`,
-      { headers },
+      { method: 'POST', headers, body: new URLSearchParams({ tap: TAP }).toString() },
     );
   }
 
@@ -352,7 +353,7 @@ describe('GET /api/checkout', () => {
         );
       }),
     );
-    const ca = await GET(request('plus', 'CA'));
+    const ca = await POST(request('plus', 'CA'));
     expect(ca.status).toBe(303);
     expect(ca.headers.get('location')).toBe('https://checkout.stripe.com/c/pay/cs_test_abc');
     const plus = new URLSearchParams(bodies[0]);
@@ -378,7 +379,7 @@ describe('GET /api/checkout', () => {
       'https://preview.villagehale.com/pricing?checkout=cancelled',
     );
 
-    const us = await GET(request('max', 'US'));
+    const us = await POST(request('max', 'US'));
     expect(us.status).toBe(303);
     const max = new URLSearchParams(bodies[1]);
     expect(max.get('line_items[0][price]')).toBe('price_max_usd');
@@ -410,7 +411,7 @@ describe('GET /api/checkout', () => {
     );
     const names = new Set<string>();
     for (const n of [1, 2]) {
-      const res = await GET(request('plus', 'CA', extra));
+      const res = await POST(request('plus', 'CA', extra));
       expect(res.status).toBe(status);
       const set = res.headers.getSetCookie();
       const values = new Set(set.map((cookie) => cookie.split(';')[0]));
@@ -434,12 +435,23 @@ describe('GET /api/checkout', () => {
   it('does not mint a session for a prefetch, a country outside US and CA, or a missing price', async () => {
     const fetchImpl = vi.fn();
     vi.stubGlobal('fetch', fetchImpl);
-    const prefetch = await GET(request('plus', 'CA', { purpose: 'prefetch' }));
+    const prefetch = await GET(
+      new Request('https://preview.villagehale.com/api/checkout?tier=plus', {
+        headers: { purpose: 'prefetch', 'x-vercel-ip-country': 'CA' },
+      }),
+    );
     expect(prefetch.status).toBe(204);
-    const outside = await GET(request('plus', 'MX'));
+    const linked = await GET(
+      new Request('https://preview.villagehale.com/api/checkout?tier=plus', {
+        headers: { 'x-vercel-ip-country': 'CA', 'user-agent': 'Slackbot-LinkExpanding 1.0' },
+      }),
+    );
+    expect(linked.status).toBe(303);
+    expect(linked.headers.get('location')).toBe('https://preview.villagehale.com/pricing');
+    const outside = await POST(request('plus', 'MX'));
     expect(outside.status).toBe(403);
     vi.stubEnv('STRIPE_PRICE_PROMO_PLUS_ANNUAL_CAD', '');
-    const missing = await GET(request('plus', 'CA'));
+    const missing = await POST(request('plus', 'CA'));
     expect(missing.status).toBe(501);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
@@ -499,8 +511,9 @@ describe('GET /api/checkout', () => {
     const alias = captures.find((call) => call.event === '$create_alias');
     expect(started?.properties?.$session_id).toBe('019a22b6-0000-7000-8000-0000000000e2');
     expect(started?.properties?.checkout_ref).toBe(ref);
-    expect(started?.distinct_id).toBe(checkoutPersonId('cs_test_attr'));
+    expect(started?.distinct_id).toBe('0123456789abcdef');
     expect(started?.distinct_id).not.toContain('cs_test_attr');
+    expect(started?.properties).not.toHaveProperty('identity_fallback');
     expect(started?.properties).toMatchObject({
       plan: 'plus',
       tier: 'plus',
@@ -513,28 +526,15 @@ describe('GET /api/checkout', () => {
     });
     expect(JSON.stringify(started)).not.toContain('ph_distinct_id');
     expect(JSON.stringify(started)).not.toContain('@');
-    expect(alias?.distinct_id).toBe('0123456789abcdef');
-    expect(alias?.properties).toMatchObject({ alias: checkoutPersonId('cs_test_attr') });
+    expect(alias).toBeUndefined();
   });
 
-  it('tells neither Stripe nor PostHog of a session that comes without a consented distinct id', async () => {
+  it('creates nothing for a click fetch that has a session id and no distinct id', async () => {
     vi.stubEnv('NEXT_PUBLIC_POSTHOG_WEB_ENABLED', 'true');
     vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', 'ph_test_key');
-    const bodies: string[] = [];
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (_url: string, init?: RequestInit) => {
-        bodies.push(String(init?.body ?? ''));
-        return new Response(
-          JSON.stringify({
-            id: 'cs_test_alone',
-            url: 'https://checkout.stripe.com/c/pay/cs_test_alone',
-          }),
-          { status: 200 },
-        );
-      }),
-    );
-    await GET(
+    const fetchImpl = vi.fn();
+    vi.stubGlobal('fetch', fetchImpl);
+    const res = await GET(
       new Request('https://preview.villagehale.com/api/checkout?tier=plus', {
         headers: {
           'x-vercel-ip-country': 'CA',
@@ -543,9 +543,8 @@ describe('GET /api/checkout', () => {
         },
       }),
     );
-    expect(bodies.some((body) => body.includes('checkout_started'))).toBe(true);
-    expect(bodies.join('\n')).not.toContain('019a22b6-0000-7000-8000-0000000000e2');
-    expect(bodies.join('\n')).not.toContain('checkout_ref');
+    expect(res.status).toBe(303);
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it.each<[string, string, Record<string, string>]>([
@@ -572,12 +571,13 @@ describe('GET /api/checkout', () => {
         }),
       );
     await send(query ? {} : { 'x-hale-checkout-ids': 'ph_distinct_id=0123456789abcdef' });
-    expect(bodies.some((body) => body.includes('checkout_started'))).toBe(true);
+    expect(bodies.some((body) => body.includes('checkout_started'))).toBe(false);
     expect(bodies.join('\n')).not.toMatch(/0123456789abcdef|ph_distinct_id|checkout_ref/);
     // Control: the same id, sent the one way that counts.
     await send({
       'x-hale-checkout': 'json',
-      'x-hale-checkout-ids': 'ph_distinct_id=0123456789abcdef',
+      'x-hale-checkout-ids':
+        'ph_distinct_id=0123456789abcdef&ph_session_id=019a22b6-0000-7000-8000-0000000000e2',
     });
     expect(bodies.join('\n')).toContain('metadata[ph_distinct_id]=0123456789abcdef');
     expect(bodies.join('\n')).toContain('checkout_ref');
@@ -612,10 +612,14 @@ describe('GET /api/checkout', () => {
       }),
     );
     let settled = false;
-    const pending = GET(
+    const pending = POST(
       new Request(
         'https://preview.villagehale.com/api/checkout?tier=plus&utm_source=meta&utm_campaign=bf26&source_code=poster-oakville',
-        { headers: { 'x-vercel-ip-country': 'CA' } },
+        {
+          method: 'POST',
+          headers: { 'x-vercel-ip-country': 'CA' },
+          body: new URLSearchParams({ tap: TAP }).toString(),
+        },
       ),
     ).then((res) => {
       settled = true;
@@ -636,7 +640,8 @@ describe('GET /api/checkout', () => {
       calls.find((call) => call.body.includes('checkout_started'))?.body ?? '{}',
     ) as { event?: string; distinct_id?: string; properties?: Record<string, unknown> };
     expect(started.event).toBe('checkout_started');
-    expect(started.distinct_id).toBe(checkoutPersonId('cs_test_flush'));
+    expect(started.distinct_id).toMatch(/^fb_[0-9a-f]{32}$/);
+    expect(started.properties).toMatchObject({ identity_fallback: true, is_internal: true });
     expect(started.properties).toMatchObject({
       plan: 'plus',
       tier: 'plus',
@@ -683,6 +688,8 @@ describe('GET /api/checkout', () => {
     const headers = new Headers({
       'x-vercel-ip-country': 'CA',
       'x-hale-checkout': 'json',
+      'x-hale-checkout-ids':
+        'ph_distinct_id=0123456789abcdef&ph_session_id=019a22b6-0000-7000-8000-0000000000e2',
       cookie: '_fbp=fb.1.1.cookie; _fbc=fb.1.9.fromcookie',
       referer: 'https://www.villagehale.com/pricing?tier=plus',
       'user-agent': 'Mozilla/5.0 HaleTest',
@@ -758,9 +765,11 @@ describe('GET /api/checkout', () => {
         return new Response('{}', { status: 200 });
       }),
     );
-    const res = await GET(
+    const res = await POST(
       new Request('https://preview.villagehale.com/api/checkout?tier=plus&fbclid=ClickFace', {
+        method: 'POST',
         headers: { 'x-vercel-ip-country': 'US' },
+        body: new URLSearchParams({ tap: TAP }).toString(),
       }),
     );
     expect(res.status).toBe(303);
@@ -790,21 +799,21 @@ describe('GET /api/checkout', () => {
     vi.stubEnv('STRIPE_PRICE_BF_PLUS_ANNUAL_CAD', 'price_bf_plus_cad');
     vi.stubEnv('VERCEL_ENV', 'preview');
     vi.setSystemTime(new Date('2026-11-27T05:00:00.000Z'));
-    const inside = await GET(request('plus', 'CA'));
+    const inside = await POST(request('plus', 'CA'));
     expect(inside.status).toBe(303);
     expect(inside.headers.get('x-hale-price-id')).toBe('price_bf_plus_cad');
     expect(inside.headers.get('x-hale-amount-total')).toBe('3900');
     expect(new URLSearchParams(bodies[0]).get('line_items[0][price]')).toBe('price_bf_plus_cad');
 
     vi.setSystemTime(new Date('2026-11-27T04:59:59.000Z'));
-    const before = await GET(request('plus', 'CA'));
+    const before = await POST(request('plus', 'CA'));
     expect(before.status).toBe(303);
     expect(new URLSearchParams(bodies[1]).get('line_items[0][price]')).toBe('price_plus_cad');
 
     vi.setSystemTime(new Date('2026-11-26T18:00:00.000Z'));
     vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('BLACK_FRIDAY_NOW_OVERRIDE', '2026-11-27T12:00:00.000Z');
-    const production = await GET(
+    const production = await POST(
       request('plus', 'CA', undefined, '&bf=1&bf_now=2026-11-27T12:00:00.000Z'),
     );
     expect(production.status).toBe(303);
@@ -812,19 +821,19 @@ describe('GET /api/checkout', () => {
     expect(production.headers.get('x-hale-price-id')).toBeNull();
 
     vi.stubEnv('VERCEL_ENV', 'preview');
-    const forced = await GET(request('plus', 'CA', undefined, '&bf=1'));
+    const forced = await POST(request('plus', 'CA', undefined, '&bf=1'));
     expect(forced.status).toBe(303);
     expect(forced.headers.get('x-hale-price-id')).toBe('price_bf_plus_cad');
     expect(new URLSearchParams(bodies[3]).get('line_items[0][price]')).toBe('price_bf_plus_cad');
 
     vi.stubEnv('STRIPE_PRICE_BF_PLUS_ANNUAL_USD', 'price_bf_plus_usd');
-    const previewCad = await GET(request('plus', 'US', undefined, '&bf=1&country=CA'));
+    const previewCad = await POST(request('plus', 'US', undefined, '&bf=1&country=CA'));
     expect(previewCad.status).toBe(303);
     expect(new URLSearchParams(bodies[4]).get('line_items[0][price]')).toBe('price_bf_plus_cad');
 
     vi.stubEnv('VERCEL_ENV', 'production');
     vi.setSystemTime(new Date('2026-11-27T12:00:00.000Z'));
-    const productionCountry = await GET(request('plus', 'US', undefined, '&country=CA&bf=1'));
+    const productionCountry = await POST(request('plus', 'US', undefined, '&country=CA&bf=1'));
     expect(productionCountry.status).toBe(303);
     expect(new URLSearchParams(bodies[5]).get('line_items[0][price]')).toBe('price_bf_plus_usd');
     expect(productionCountry.headers.get('x-hale-price-id')).toBeNull();

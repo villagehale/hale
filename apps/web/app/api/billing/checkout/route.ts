@@ -1,6 +1,7 @@
 import { type BillingPeriod, resolveBlackFridayNow } from '@hale/types';
 import { NextResponse } from 'next/server';
 import { auth } from '~/auth';
+import { founderFamilyIdOrNull } from '~/lib/analytics/founder-family';
 import { cookieHeaderHasAnalyticsOptOut } from '~/lib/analytics/opt-out';
 import { adsContextFromRequest } from '~/lib/billing/ads-context';
 import { attributionFromRequest } from '~/lib/billing/attribution';
@@ -155,6 +156,8 @@ export async function POST(req: Request): Promise<Response> {
       currency: selected.price.currency,
       attribution,
       adsContext,
+      analyticsCity: req.headers.get('x-vercel-ip-city'),
+      founderFamilyId: await founderFamilyIdOrNull(defaultDb()),
       externalAuthId,
       customerEmail: session.user?.email ?? null,
       database: defaultDb(),
