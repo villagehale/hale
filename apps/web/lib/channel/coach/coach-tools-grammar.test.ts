@@ -19,9 +19,8 @@ import { replyAsVoiceMemoTool } from './voice-memo-tool';
  * VIL-893. Every tool the 1:1 coach can offer, lit at once, through the real agent loop. On
  * Dec 1 the API refused the coach's request with a 400 ("The compiled grammar is too large")
  * because the tools went strict, and every 1:1 reply was the failure apology. The fake refuses
- * any request that carries a strict tool, which is stricter than the real limit. The coach still
- * asks for strict tools (its injection-eval recordings are of that request), so the loose retry
- * is what carries its turn.
+ * any request that carries a strict tool, which is stricter than the real limit. The coach now
+ * sends its tools loose; the loose retry carries any lane that still asks for strict.
  */
 describe('the coach with every tool lit (VIL-893)', () => {
   const allTools = (): RegisteredTool[] => [
@@ -114,7 +113,7 @@ describe('the coach with every tool lit (VIL-893)', () => {
     return { result, offered: tools.length, listedBySkill: base.meta.tools.length };
   }
 
-  it('with strict declined, every lit tool goes and the turn answers in one request', async () => {
+  it('as the coach sends it (no strict tools), the turn answers in one request', async () => {
     const { client, create } = grammarLimited();
     const { result, offered, listedBySkill } = await coachRun(client, false);
     expect(result.answer).toBe('Swim moved to Tuesday.');
@@ -126,7 +125,7 @@ describe('the coach with every tool lit (VIL-893)', () => {
     expect(offered).toBeGreaterThan(listedBySkill);
   });
 
-  it('as the coach sends it today (strict), one loose retry answers', async () => {
+  it('a lane that still asks for strict gets one loose retry and answers', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { client, create } = grammarLimited();
     const { result } = await coachRun(client);
