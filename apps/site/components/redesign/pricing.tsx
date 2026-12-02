@@ -18,6 +18,7 @@ import { SiteFooter } from '~/components/site-footer';
 import { SiteHeader } from '~/components/site-header';
 import { PricingHeadlineTest } from '~/components/pricing-headline-test';
 import { PricingTapAnalytics } from '~/components/pricing-tap-analytics';
+import { LandingScrollAnalytics } from '~/components/landing-scroll-analytics';
 import type { SitePriceSurface } from '~/lib/billing/site-price-surface';
 import { logoSrc, shoreSrc } from './assets';
 import { ShoreArt } from './shore-hero';
@@ -167,6 +168,7 @@ export function RedesignPricing({
       <div className="rd">
         <FaqDeepLink />
         <PricingTapAnalytics />
+        <LandingScrollAnalytics event="pricing_scroll" />
 <div className={promo ? 'stage sp-stage sp-sale' : 'stage sp-stage'}>
 <ShoreArt />
 <main id="main" className="sp-hero">
