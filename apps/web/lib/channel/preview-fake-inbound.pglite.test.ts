@@ -143,6 +143,77 @@ describe('preview fake inbound routing', () => {
     expect(await databaseGroupCaptureSink(t.database).chatOfMessage(providerId)).toBe(chatId);
   });
 
+  // VIL-881. Linq delivers an Apple ID as the handle, over iMessage only.
+  it('an Apple ID email on a reserved domain arrives as an iMessage 1:1 from that handle', async () => {
+    for (const name of ['LINQ_API_KEY', 'LINQ_FROM_E164', 'LINQ_WEBHOOK_SECRET'])
+      vi.stubEnv(name, '');
+    const res = await handlePreviewFakeInbound(
+      post({ from: 'Fake.Parent@Example.com', text: 'hi' }),
+      deps({ ...ON, PREVIEW_CAPTURE_GROUPS: 'on' }),
+    );
+    expect(res.status).toBe(200);
+    const { chatId } = (await res.json()) as { chatId: string };
+    expect(chatId).toMatch(/^preview-chat-direct-/);
+    expect(routeInboundText).toHaveBeenCalledTimes(1);
+    const [, inbound] = routeInboundText.mock.calls[0] as unknown as [
+      unknown,
+      Record<string, unknown>,
+    ];
+    expect(inbound).toMatchObject({
+      from: 'Fake.Parent@Example.com',
+      body: 'hi',
+      transport: 'imessage',
+      chatId,
+      isGroup: false,
+    });
+  });
+
+  it('the fake-chat store keeps a reserved-domain Apple ID and refuses a real address', async () => {
+    const sink = databaseGroupCaptureSink(t.database);
+    const record = (handle: string) =>
+      sink.record({
+        chatId: 'preview-chat-direct-0123456789abcdef',
+        kind: 'roster',
+        method: 'POST',
+        path: '/preview/inbound',
+        body: { messageId: `preview-inbound-${handle.length}`, from: handle, text: 'hi' },
+        handles: [handle],
+        providerMessageId: null,
+      });
+    await expect(record('fake.parent@example.com')).resolves.not.toThrow();
+    for (const real of ['someone@icloud.com', 'a@sub.example.com', 'a@example.com.evil.test']) {
+      await expect(record(real)).rejects.toMatchObject({ reason: 'not_fake_handle' });
+    }
+  });
+
+  it('an email sender needs the fake chats open, and nothing is routed without them', async () => {
+    const res = await handlePreviewFakeInbound(
+      post({ from: 'fake.parent@example.org', text: 'hi' }),
+      deps(ON),
+    );
+    expect(res.status).toBe(409);
+    expect(routeInboundText).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'someone@gmail.com',
+    'someone@icloud.com',
+    'a@sub.example.com',
+    'a@example.com.evil.test',
+    'a b@example.com',
+    '@example.com',
+    'a@b@example.com',
+  ])('refuses %j: not an Apple ID on a reserved domain', async (from) => {
+    for (const name of ['LINQ_API_KEY', 'LINQ_FROM_E164', 'LINQ_WEBHOOK_SECRET'])
+      vi.stubEnv(name, '');
+    const res = await handlePreviewFakeInbound(
+      post({ from, text: 'hi' }),
+      deps({ ...ON, PREVIEW_CAPTURE_GROUPS: 'on' }),
+    );
+    expect(res.status).toBe(400);
+    expect(routeInboundText).not.toHaveBeenCalled();
+  });
+
   it('carries a photo attachment, with no text', async () => {
     const res = await handlePreviewFakeInbound(
       post({

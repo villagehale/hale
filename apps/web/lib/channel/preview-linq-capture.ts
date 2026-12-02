@@ -345,15 +345,25 @@ export function recipientsInBody(body: unknown): string[] {
   return out;
 }
 
+/** RFC 2606 reserves these: no one can hold an Apple ID on them (VIL-881). */
+const FICTIONAL_EMAIL_DOMAINS = new Set(['example.com', 'example.net', 'example.org']);
+
+/** An Apple ID email handle on a reserved domain. */
+export function isFictionalAppleId(raw: string): boolean {
+  const domain = /^[^\s@]+@([^\s@]+)$/.exec(raw.trim())?.[1];
+  return domain !== undefined && FICTIONAL_EMAIL_DOMAINS.has(domain.toLowerCase());
+}
+
 function isFakeHandle(raw: string): boolean {
+  if (isFictionalAppleId(raw)) return true;
   const phone = normalizePhoneE164(raw);
   return phone !== null && isSyntheticProbeNumber(phone);
 }
 
 /**
  * Defence in depth beside captureLinqCall, mirroring preview-capture-store.ts:
- * a real chat id, or any handle outside +1 437-555 in `handles` or in the body,
- * throws before anything is stored.
+ * a real chat id, or any handle in `handles` or in the body that is neither in
+ * +1 437-555 nor a reserved-domain Apple ID, throws before anything is stored.
  */
 export function assertCapturable(call: CapturedLinqCall): void {
   if (!isFakeChatId(call.chatId)) throw new PreviewGroupCaptureRefused('not_fake_chat');
