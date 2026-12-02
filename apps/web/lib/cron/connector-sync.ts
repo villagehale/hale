@@ -47,6 +47,7 @@ import {
 } from '~/lib/integrations/event-notes';
 import { type GoingCounts, emptyGoingCounts } from '~/lib/integrations/going';
 import { refreshAccessToken } from '~/lib/integrations/google-oauth';
+import { connectorItemScope } from '~/lib/integrations/kid-relevance/judge';
 import {
   type ActiveConnectorConnection,
   type SweepableConnectorConnection,
@@ -257,7 +258,7 @@ async function alertGmailSweep(database: Database, batch: GmailAlertBatch) {
   const result = await alertParentForGmailSweep(
     database,
     gmailAlertSweepInput(batch, new Date()),
-    emailAlertPorts(database, batch.connection.familyId, batch.accessToken),
+    emailAlertPorts(database, batch.connection.familyId, batch.accessToken, batch.connection.id),
   );
   if (batch.pass !== 'backfill' && batch.connection.userId) {
     try {
@@ -299,7 +300,7 @@ function detectTravelSweep(database: Database, batch: GmailAlertBatch) {
       envelopes: batch.envelopes,
       now: new Date(),
     },
-    travelDetectPorts(database, batch.connection.familyId, batch.accessToken),
+    travelDetectPorts(database, batch.connection.familyId, batch.accessToken, batch.connection.id),
   );
 }
 
@@ -309,6 +310,7 @@ function travelDetectPorts(
   database: Database,
   familyId: string,
   accessToken: string,
+  integrationId: string,
 ): TravelDetectPorts {
   const reader = productionActivityFamilyReader();
   return {
@@ -331,6 +333,30 @@ function travelDetectPorts(
     // member — child or parent — whose name belongs there.
     householdNames: () => reader.householdNames(database, familyId),
     timeZone: (parentUserId) => buildOutboundGatePorts(database).parentTimeZone(parentUserId),
+    ...(process.env.ANTHROPIC_API_KEY
+      ? {
+          screenFamily: (envelope: {
+            messageId: string;
+            subject: string;
+            from: string;
+            snippet: string;
+          }) =>
+            connectorItemScope(
+              database,
+              {
+                familyId,
+                integrationId,
+                source: 'gmail',
+                itemKey: envelope.messageId,
+                title: [envelope.subject, envelope.snippet].filter(Boolean).join(' ').slice(0, 500),
+                sender: envelope.from,
+                now: new Date(),
+                deadline: new Date(Date.now() + 20_000),
+              },
+              kidJudgeClient(),
+            ),
+        }
+      : {}),
   };
 }
 
@@ -482,6 +508,14 @@ async function alertCalendarSweep(database: Database, batch: CalendarAlertBatch)
       changes: batch.changes,
       seeding: batch.seeding,
       now: new Date(),
+      ...(process.env.ANTHROPIC_API_KEY
+        ? {
+            kidJudge: {
+              client: kidJudgeClient(),
+              deadline: new Date(Date.now() + KID_JUDGE_SWEEP_BUDGET_MS),
+            },
+          }
+        : {}),
     };
     if (laneEnabled('calendar_alert')) {
       await rememberAndNarrateCalendar(database, household);
@@ -530,6 +564,7 @@ export function emailAlertPorts(
   database: Database,
   familyId: string,
   accessToken: string,
+  integrationId?: string,
 ): EmailAlertPorts {
   let context:
     | {
@@ -572,6 +607,30 @@ export function emailAlertPorts(
     judgeAppointment: (facts, family) =>
       composeAppointmentJudgment(pipelineClient(), facts, family, facts.email.kind),
     rereadEnvelope: (messageId) => readGmailAlertEnvelope(googleGetFetch, accessToken, messageId),
+    ...(process.env.ANTHROPIC_API_KEY && integrationId
+      ? {
+          screenFamily: (envelope: {
+            subject: string;
+            from: string;
+            snippet: string;
+            messageId: string;
+          }) =>
+            connectorItemScope(
+              database,
+              {
+                familyId,
+                integrationId,
+                source: 'gmail',
+                itemKey: envelope.messageId,
+                title: [envelope.subject, envelope.snippet].filter(Boolean).join(' ').slice(0, 500),
+                sender: envelope.from,
+                now: new Date(),
+                deadline: new Date(Date.now() + 20_000),
+              },
+              kidJudgeClient(),
+            ),
+        }
+      : {}),
   };
 }
 

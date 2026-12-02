@@ -343,10 +343,13 @@ function verdictRowFor(
     decidedAt: input.now,
   };
   const answer = result.kind === 'answered' ? result.answer.get(ref) : undefined;
-  if (!answer || answer.verdict !== 'kid') {
+  // A due-prompt is about the child and is not tracked: storing it `unsure` is the
+  // silence. `proactive` omitted means the item may be tracked.
+  const surfaced = answer?.verdict === 'kid' && answer.proactive !== false;
+  if (!answer || !surfaced) {
     return {
       ...base,
-      verdict: answer?.verdict ?? 'unsure',
+      verdict: answer?.verdict === 'kid' ? 'unsure' : (answer?.verdict ?? 'unsure'),
       childId: null,
       teen: false,
       reason: null,
@@ -481,4 +484,53 @@ export async function loadNotMineHints(database: Database, familyId: string): Pr
     .map((row) => row.hint)
     .filter((kind): kind is string => kind !== null && kind.trim().length > 0);
   return [...new Set(kinds)].sort();
+}
+
+/**
+ * One connector item through the same judge the calendar mirror uses. `held` means the
+ * model was not asked or did not answer: the caller stays quiet and tries again.
+ * A vaccine or checkup due-prompt comes back `unsure` because it is stored that way
+ * (about the child, and not tracked).
+ */
+export async function connectorItemScope(
+  database: Database,
+  input: {
+    familyId: string;
+    integrationId: string;
+    source: 'gmail';
+    itemKey: string;
+    title: string;
+    sender: string | null;
+    now: Date;
+    deadline: Date;
+  },
+  client: AgentClient,
+): Promise<'kid' | 'adult' | 'unsure' | 'held'> {
+  const [children, notMineHints] = await Promise.all([
+    loadKidRelevanceChildren(database, input.familyId),
+    loadNotMineHints(database, input.familyId),
+  ]);
+  const [judgement] = await judgeKidRelevance(
+    database,
+    {
+      familyId: input.familyId,
+      now: input.now,
+      deadline: input.deadline,
+      items: [
+        {
+          ref: input.itemKey,
+          source: input.source,
+          integrationId: input.integrationId,
+          itemKey: input.itemKey,
+          title: input.title,
+          startsAt: null,
+          place: null,
+          sender: input.sender,
+        },
+      ],
+    },
+    { client, children, notMineHints },
+  );
+  if (!judgement || judgement.verdict === 'held') return 'held';
+  return judgement.verdict;
 }

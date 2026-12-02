@@ -334,6 +334,38 @@ describe('household calendars', () => {
     ).rejects.toThrow();
   });
 
+  it('a stored adult verdict keeps a child-named title off the block and out of the group', async () => {
+    const seeded = await seedPair();
+    await db.database.insert(schema.kidRelevanceVerdicts).values({
+      familyId: seeded.familyId,
+      source: 'google_calendar',
+      integrationId: seeded.primaryIntegrationId,
+      itemKey: 'gym',
+      inputHash: 'stored',
+      verdict: 'adult',
+      decidedBy: 'parent',
+    });
+    const wire = linqFetch();
+    await rememberAndNarrateCalendar(db.database, {
+      integrationId: seeded.primaryIntegrationId,
+      familyId: seeded.familyId,
+      userId: seeded.primaryUserId,
+      changes: [change({ eventId: 'gym', title: 'Maya gymnastics' })],
+      seeding: false,
+      now: DAY,
+      fetch: wire.fetch,
+    });
+    expect(wire.texts()).toBe('[]');
+    const [row] = await db.database
+      .select({
+        title: schema.parentCalendarBlocks.title,
+        kidRelated: schema.parentCalendarBlocks.kidRelated,
+      })
+      .from(schema.parentCalendarBlocks)
+      .where(eq(schema.parentCalendarBlocks.eventId, 'gym'));
+    expect(row).toEqual({ title: null, kidRelated: false });
+  });
+
   it('does not narrate a seeding run', async () => {
     const seeded = await seedPair();
     const wire = linqFetch();

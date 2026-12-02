@@ -1193,6 +1193,70 @@ describe('reconcileCalendarMirrors - the kid gate (VIL-548)', () => {
   });
 });
 
+describe('the block the 1:1 week reads', () => {
+  it('drops an adult title and keeps a family plan the keyword list would miss', async () => {
+    await db.database.insert(schema.parentCalendarBlocks).values([
+      {
+        integrationId,
+        eventId: 'ev-work',
+        familyId: family.familyId,
+        userId: family.parentUserId,
+        startAt: SWIM_START,
+        kidRelated: true,
+        title: '1:1 with Mia Chen',
+        status: 'confirmed',
+        updatedStamp: 's1',
+      },
+      {
+        integrationId,
+        eventId: 'ev-dinner',
+        familyId: family.familyId,
+        userId: family.parentUserId,
+        startAt: new Date('2026-10-05T23:00:00.000Z'),
+        kidRelated: false,
+        title: null,
+        status: 'confirmed',
+        updatedStamp: 's2',
+      },
+    ]);
+    const { client } = scriptedKidClient({
+      '1:1 with Mia Chen': { verdict: 'adult' },
+      'Family dinner': { verdict: 'kid' },
+    });
+    await reconcileCalendarMirrors(db.database, {
+      familyId: family.familyId,
+      userId: family.parentUserId,
+      integrationId,
+      items: [
+        swim({ id: 'ev-work', summary: '1:1 with Mia Chen' }),
+        swim({
+          id: 'ev-dinner',
+          summary: 'Family dinner',
+          start: { dateTime: '2026-10-05T23:00:00.000Z' },
+          end: { dateTime: '2026-10-06T01:00:00.000Z' },
+        }),
+      ],
+      timeZone: TZ,
+      now: NOW,
+      trustWindow: true,
+      kidJudge: { mode: 'model', client, deadline: NO_DEADLINE },
+    });
+    const blocks = await db.database
+      .select({
+        eventId: schema.parentCalendarBlocks.eventId,
+        kidRelated: schema.parentCalendarBlocks.kidRelated,
+        title: schema.parentCalendarBlocks.title,
+      })
+      .from(schema.parentCalendarBlocks);
+    expect(blocks).toEqual(
+      expect.arrayContaining([
+        { eventId: 'ev-work', kidRelated: false, title: null },
+        { eventId: 'ev-dinner', kidRelated: true, title: 'Family dinner' },
+      ]),
+    );
+  });
+});
+
 /** Found by suffix, so it survives renumbering at merge. */
 describe('the calendar_standing migration (VIL-633)', () => {
   const files = migrationFiles();

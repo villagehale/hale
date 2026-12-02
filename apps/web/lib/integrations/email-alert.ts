@@ -639,6 +639,17 @@ export interface EmailAlertPorts {
    * a stand-in for Claude standing in for the classifier's judgment (rule #8 — quality is
    * the eval suite's job, and the pipeline has its own tests over a scripted client). */
   classify(envelope: InboxEnvelope, familyTimezone: string): Promise<SentinelClassification>;
+  /**
+   * The one kid-item classifier, before the sentinel. `kid` continues. Anything else
+   * is silence (`not_about_the_kids`). `held` retries next sweep (`classifier_failed`).
+   * Unset keeps the sentinel as the only gate, which is the path with no model key.
+   */
+  screenFamily?(envelope: {
+    subject: string;
+    from: string;
+    snippet: string;
+    messageId: string;
+  }): Promise<'kid' | 'adult' | 'unsure' | 'held'>;
   /** This family's children, the notice writer's context for "is this about them". */
   familyChildren(): Promise<readonly FamilyChildRef[]>;
   /** The parent's one proactive language (`readParentLanguage`): the notice is written in it. */
@@ -709,6 +720,26 @@ export async function alertParentForEmail(
   if (side !== null) return { alert: side, booking: null, going: null };
   const threadId = input.threadId;
   if (threadId === undefined) return { alert: 'no_thread_id', booking: null, going: null };
+
+  if (ports.screenFamily) {
+    let scope: 'kid' | 'adult' | 'unsure' | 'held';
+    try {
+      scope = await ports.screenFamily({
+        subject: input.envelope.subject,
+        from: input.envelope.from,
+        snippet: input.envelope.snippet,
+        messageId,
+      });
+    } catch (err) {
+      console.error(
+        { familyId, err: err instanceof Error ? err.constructor.name : 'unknown' },
+        'email alert: the family scope could not be read - no text, and the key is unspent',
+      );
+      return { alert: 'classifier_failed', booking: null, going: null };
+    }
+    if (scope === 'held') return { alert: 'classifier_failed', booking: null, going: null };
+    if (scope !== 'kid') return { alert: 'not_about_the_kids', booking: null, going: null };
+  }
 
   let classification: SentinelClassification;
   try {

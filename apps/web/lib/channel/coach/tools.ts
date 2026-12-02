@@ -1020,20 +1020,23 @@ export interface CalendarBlockRow {
 /**
  * The block the model may see.
  *
- * A non-kid row is busy/free only: the title is dropped even when a row somehow
- * still holds one (the table CHECK is the other half of that rule). A title that
- * names a teenager is replaced with the same private label family events use, so
- * the name never reaches the tool result.
+ * A non-kid row is omitted. Conflict checks read the blocks table themselves and
+ * keep an adult hour as untitled busy time; this list is what a reply can recite,
+ * so an adult block is not here even as "busy". A title that names a teenager is
+ * replaced with the same private label family events use, so the name never
+ * reaches the tool result.
  */
 export function calendarBlockForCoach(
   row: CalendarBlockRow,
   teenNames: readonly string[],
 ): CalendarBlockView | null {
-  if (row.startAt === null) return null;
-  let title: string | null = null;
-  if (row.kidRelated && row.title !== null && row.title.trim().length > 0) {
-    title = teenNameIn(row.title, teenNames) ? PRIVATE_EVENT_WHAT : row.title;
-  }
+  if (row.startAt === null || !row.kidRelated) return null;
+  const title =
+    row.title !== null && row.title.trim().length > 0
+      ? teenNameIn(row.title, teenNames)
+        ? PRIVATE_EVENT_WHAT
+        : row.title
+      : null;
   return { startsAt: row.startAt, endsAt: row.endAt, allDay: row.allDay, title };
 }
 

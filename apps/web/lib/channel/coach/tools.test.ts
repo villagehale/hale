@@ -244,7 +244,7 @@ afterEach(() => {
 describe('calendar blocks the coach may see', () => {
   const start = new Date('2026-07-28T13:00:00.000Z');
 
-  it('returns a non-kid block as busy time with no title', () => {
+  it('omits a non-kid block, so a reply cannot list or hint at it', () => {
     const view = calendarBlockForCoach(
       {
         startAt: start,
@@ -256,8 +256,7 @@ describe('calendar blocks the coach may see', () => {
       [],
     );
 
-    expect(view?.title).toBeNull();
-    expect(JSON.stringify(view)).not.toContain('Quarterly');
+    expect(view).toBeNull();
   });
 
   it('replaces a title that names a teenager with the private label', () => {

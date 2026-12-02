@@ -29,12 +29,14 @@ import { users } from './users.js';
  *     and never a binding, so a stored child would hand the teen gate a guess. The names
  *     in the text come from a live `children` read at send time.
  *
- * AND THERE IS NO ROW AT ALL for a booking whose own text gives no sign the children are
- * on it. {@link CHILD_EVIDENCE} carries two values, not three: a solo work trip's
- * destination and dates are a fact with no purpose Hale could name (PIPEDA), they would
- * sit in the due index forever, and they are the single row a requester-scoped export
- * would otherwise hand a co-parent. The miss rate is an enum-only `travel_booking_passed_over`
- * audit row instead -- countable for a month, and carrying no city and no date.
+ * AND THERE IS NO ROW AT ALL for a booking the kid judge does not call a family trip.
+ * {@link CHILD_EVIDENCE} is `named_traveller`, `child_fare`, or `household_fit` (a lodging
+ * or flight for more than one guest that the judge called a family trip, with no child
+ * named on the confirmation). A solo work trip still has no row: its destination and dates
+ * are a fact with no purpose Hale could name (PIPEDA), they would sit in the due index
+ * forever, and they are the single row a requester-scoped export would otherwise hand a
+ * co-parent. That miss is an enum-only `travel_booking_passed_over` audit row -- countable
+ * for a month, and carrying no city and no date.
  *
  * Family-scoped with a cascading FK, which IS the erasure path: runDeletionSweep issues
  * one DELETE FROM families and lets the cascade do the rest (rule #1, PIPEDA).
@@ -46,13 +48,13 @@ import { users } from './users.js';
  * `named_traveller` — a passenger or guest line matched a household child's first name.
  * `child_fare`      — the itinerary priced or counted a child or infant ("1 adult,
  *                     1 child", "INF", "Child (2-11)").
+ * `household_fit`   — no child was named, and the kid judge called it a family trip
+ *                     (more than one guest, and not a work trip).
  *
- * There is deliberately no third member. A booking that says nothing about who is going
- * produces the detect outcome `no_child_evidence` and NO ROW, which is what makes "Hale
- * never briefs a solo work trip" a property of the schema rather than of a code path
- * somebody has to keep.
+ * A booking the judge does not call a family trip, and that names no child, produces
+ * `no_child_evidence` and NO ROW. `none` is not a stored value.
  */
-export const CHILD_EVIDENCE = ['named_traveller', 'child_fare'] as const;
+export const CHILD_EVIDENCE = ['named_traveller', 'child_fare', 'household_fit'] as const;
 export type ChildEvidence = (typeof CHILD_EVIDENCE)[number];
 
 /**
@@ -128,7 +130,7 @@ export const familyTrips = pgTable(
     dueIdx: index('family_trips_due_idx').on(table.startsOn).where(sql`${table.closedAt} IS NULL`),
     childEvidenceCheck: check(
       'family_trips_child_evidence_check',
-      sql`${table.childEvidence} IN ('named_traveller', 'child_fare')`,
+      sql`${table.childEvidence} IN ('named_traveller', 'child_fare', 'household_fit')`,
     ),
     datesCheck: check('family_trips_dates_check', sql`${table.endsOn} >= ${table.startsOn}`),
     closedReasonCheck: check(

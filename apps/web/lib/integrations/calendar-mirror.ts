@@ -1,8 +1,10 @@
 import type { AgentClient } from '@hale/agent';
 import { type CalendarStanding, type Database, type FamilyEventNotes, schema } from '@hale/db';
 import { and, eq, gte, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
+import { titleForStorage } from '~/lib/channel/linq/kid-event';
 import { REMINDER_HORIZON_MS, type SuppressReason } from '~/lib/loop/reminders/schedule';
 import { zonedMidnight } from '~/lib/memory/period';
+import { kidNoticeTitle } from './calendar-notice-title';
 import { calendarStandingOf } from './calendar-standing';
 import {
   EVENT_NOTES_CONCURRENCY,
@@ -426,17 +428,6 @@ export async function reconcileCalendarMirrors(
     }
     const existing = mirrorByEvent.get(candidate.eventId);
     const judgement = judgementOf(candidate);
-    if (judgement.verdict === 'adult' || judgement.verdict === 'unsure') {
-      // The verdict, not its absence, drops the copy, so this runs on a short window too.
-      // A copy already dropped stays dropped and is not deleted (or audited) again.
-      counts.notKid += 1;
-      if (existing && existing.deletedAt === null) {
-        await softDeleteMirror(database, input, existing.id, 'not_kid');
-        existing.deletedAt = input.now;
-        counts.removed += 1;
-      }
-      continue;
-    }
     if (judgement.verdict === 'held') {
       // No verdict covers this input, so nothing is written: a changed title may be an
       // adult one. The copy is kept (deleting it would cancel a kid reminder for good) and
@@ -450,6 +441,20 @@ export async function reconcileCalendarMirrors(
           .set({ kidVerdictId: null })
           .where(eq(schema.familyEvents.id, existing.id));
         existing.kidVerdictId = null;
+      }
+      continue;
+    }
+    // The block is what the 1:1 week lists. A kid verdict keeps a cleaned title; anything
+    // else drops the title so an adult hour is not recited, even as "busy".
+    await syncBlockScope(database, input, candidate, judgement);
+    if (judgement.verdict === 'adult' || judgement.verdict === 'unsure') {
+      // The verdict, not its absence, drops the copy, so this runs on a short window too.
+      // A copy already dropped stays dropped and is not deleted (or audited) again.
+      counts.notKid += 1;
+      if (existing && existing.deletedAt === null) {
+        await softDeleteMirror(database, input, existing.id, 'not_kid');
+        existing.deletedAt = input.now;
+        counts.removed += 1;
       }
       continue;
     }
@@ -608,6 +613,35 @@ export async function reconcileCalendarMirrors(
  * judged on its own words. Its series, through `seriesKeyForEvent`, carries only a
  * parent's "that's mine".
  */
+/**
+ * The 1:1 week reads `parent_calendar_blocks`, not the mirror. A kid verdict keeps a
+ * cleaned title (phones and links dropped). Adult and unsure clear it. A block the
+ * sweep has not remembered yet is left for the next remember, which reads the verdict
+ * this judge just stored.
+ */
+async function syncBlockScope(
+  database: Database,
+  input: { integrationId: string; now: Date },
+  candidate: CalendarMirrorCandidate,
+  judgement: Extract<KidJudgement | StoredKidJudgement, { verdictId: string }>,
+): Promise<void> {
+  const kid = judgement.verdict === 'kid';
+  await database
+    .update(schema.parentCalendarBlocks)
+    .set({
+      kidRelated: kid,
+      title: titleForStorage(kid, kidNoticeTitle(candidate.title) || null),
+      childId: kid ? judgement.childId : null,
+      updatedAt: input.now,
+    })
+    .where(
+      and(
+        eq(schema.parentCalendarBlocks.integrationId, input.integrationId),
+        eq(schema.parentCalendarBlocks.eventId, candidate.eventId),
+      ),
+    );
+}
+
 async function judgeCandidates(
   database: Database,
   input: { familyId: string; integrationId: string; now: Date; kidJudge: CalendarMirrorKidJudge },

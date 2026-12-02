@@ -69,6 +69,8 @@ export const TRAVEL_DETECT_OUTCOMES = [
   'in_the_past',
   /** R3: the booking's own text gives no sign the children are on it. NO ROW. */
   'no_child_evidence',
+  /** The family-scope judge did not answer. No row, and not counted as a decided miss. */
+  'scope_unjudged',
   /** Gmail said no. Not the same fact as a model that said nothing. */
   'body_fetch_failed',
   'extract_failed',
@@ -246,6 +248,18 @@ export interface TravelDetectPorts {
   householdNames(): Promise<readonly string[]>;
   /** The parent's wall clock, so "in the past" is answered on their calendar. */
   timeZone(parentUserId: string): Promise<string>;
+  /**
+   * The kid-item classifier, asked only when the extraction found no child on the
+   * booking. `kid` writes the trip as a household-fit family lodging. Anything else
+   * stays `no_child_evidence`. `held` is `scope_unjudged` and writes nothing.
+   * Unset keeps the old rule: no child evidence, no row.
+   */
+  screenFamily?(envelope: {
+    messageId: string;
+    subject: string;
+    from: string;
+    snippet: string;
+  }): Promise<'kid' | 'adult' | 'unsure' | 'held'>;
 }
 
 export interface TravelDetectInput {
@@ -389,7 +403,24 @@ async function detectOne(
   if (startsOn < args.today) return 'in_the_past';
   if (!isAwayDestination(city, args.home)) return 'not_away';
 
-  if (extraction.childEvidence === 'none') {
+  let childEvidence: 'named_traveller' | 'child_fare' | 'household_fit' | 'none' =
+    extraction.childEvidence;
+  if (childEvidence === 'none' && ports.screenFamily) {
+    let scope: 'kid' | 'adult' | 'unsure' | 'held';
+    try {
+      scope = await ports.screenFamily(envelope);
+    } catch (err) {
+      console.error(
+        { familyId, err: err instanceof Error ? err.constructor.name : 'unknown' },
+        'travel detect: the family scope could not be read',
+      );
+      return 'scope_unjudged';
+    }
+    if (scope === 'held') return 'scope_unjudged';
+    if (scope === 'kid') childEvidence = 'household_fit';
+  }
+
+  if (childEvidence === 'none') {
     // THE MISS RATE, MADE DURABLE. An enum and nothing else — no city, no dates, no
     // subject — on the `proactive_nudge_skipped` precedent: a deliberate silence is a real
     // outcome a parent should be able to see, and `audit_log` is the only surface in this
@@ -419,7 +450,7 @@ async function detectOne(
       destinationRegion: region === '' ? null : region,
       startsOn,
       endsOn,
-      childEvidence: extraction.childEvidence,
+      childEvidence,
     })
     .onConflictDoNothing()
     .returning({ id: schema.familyTrips.id });
@@ -435,7 +466,7 @@ async function detectOne(
     // agent can read is a copy of the booking in a table that is never redacted (rule #1).
     // The city and the dates live on the trip row, which the rights export serves to the
     // parent whose mailbox it came from.
-    after: { childEvidence: extraction.childEvidence, nights },
+    after: { childEvidence, nights },
   });
   return 'trip_written';
 }

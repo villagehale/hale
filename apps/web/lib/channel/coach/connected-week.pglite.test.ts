@@ -204,12 +204,13 @@ describe('lookup_week reads the connected calendar and processed mail', () => {
     };
 
     expect(week.calendarSync).toBe('connected');
+    // The Tuesday standup is an adult block. It is not a busy hour the reply can hint at.
     expect(week.events.map((event) => event.what ?? event.kind)).toEqual([
       'Dentist',
-      'busy',
       'School play',
       'Maya gymnastics',
     ]);
+    expect(week.events.find((event) => event.kind === 'busy')).toBeUndefined();
     expect(week.events[0]).toMatchObject({
       kind: 'event',
       what: 'Dentist',
@@ -217,26 +218,20 @@ describe('lookup_week reads the connected calendar and processed mail', () => {
       source: 'parent',
     });
     expect(week.events[0]?.eventId).toBeTruthy();
-    expect(week.events[1]).toEqual({
-      kind: 'busy',
-      when: 'Tue 9:00am',
-      until: 'Tue 10:00am',
-      allDay: false,
-    });
-    expect(week.events[2]).toMatchObject({
+    expect(week.events[1]).toMatchObject({
       kind: 'event',
       what: 'School play',
       when: 'Wed 3:00pm',
       source: 'email',
     });
-    expect(week.events[3]).toMatchObject({
+    expect(week.events[2]).toMatchObject({
       kind: 'calendar',
       what: 'Maya gymnastics',
       when: 'Thu 4:30pm',
       until: 'Thu 5:30pm',
       allDay: false,
     });
-    expect(week.events[3]).not.toHaveProperty('eventId');
+    expect(week.events[2]).not.toHaveProperty('eventId');
 
     const body = JSON.stringify(week);
     expect(body).not.toContain('Tentative picnic');
@@ -386,15 +381,8 @@ describe('lookup_week reads the connected calendar and processed mail', () => {
     expect(body).not.toContain('therapy');
     expect(body).toContain(PRIVATE_EVENT_WHAT);
     const events = (week as { events: Array<Record<string, unknown>> }).events;
-    const busy = events.find((event) => event.kind === 'busy');
-    expect(busy).toEqual({
-      kind: 'busy',
-      when: 'Tue 9:00am',
-      until: 'Tue 10:00am',
-      allDay: false,
-    });
-    expect(busy).not.toHaveProperty('what');
-    expect(busy).not.toHaveProperty('title');
+    expect(events.find((event) => event.kind === 'busy')).toBeUndefined();
+    expect(events.find((event) => event.what === PRIVATE_EVENT_WHAT)).toBeDefined();
   });
 
   it('says mail sync is paused when Gmail is in error, and does not return the message', async () => {

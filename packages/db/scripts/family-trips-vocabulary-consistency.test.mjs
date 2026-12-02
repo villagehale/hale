@@ -23,6 +23,12 @@ import { describe, expect, it } from 'vitest';
  */
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATION = path.resolve(scriptDir, '..', 'drizzle', '0125_family_trips.sql');
+const CHILD_EVIDENCE_MIGRATION = path.resolve(
+  scriptDir,
+  '..',
+  'drizzle',
+  '0278_family_trips_household_fit.sql',
+);
 const SCHEMA = path.resolve(scriptDir, '..', 'src', 'schema', 'family-trips.ts');
 
 /** The quoted string literals inside a named CHECK's first `IN ( … )` list. */
@@ -43,10 +49,11 @@ function sourceValues(ts, constName) {
 
 describe('family-trips vocabulary · SQL CHECK ↔ TypeScript source', () => {
   const sql = fs.readFileSync(MIGRATION, 'utf8');
+  const childEvidenceSql = fs.readFileSync(CHILD_EVIDENCE_MIGRATION, 'utf8');
   const ts = fs.readFileSync(SCHEMA, 'utf8');
 
   it('the child-evidence CHECK allows exactly the evidence a detection can write', () => {
-    expect(checkedValues(sql, 'family_trips_child_evidence_check')).toEqual(
+    expect(checkedValues(childEvidenceSql, 'family_trips_child_evidence_check')).toEqual(
       sourceValues(ts, 'CHILD_EVIDENCE'),
     );
   });
@@ -72,7 +79,7 @@ describe('family-trips vocabulary · SQL CHECK ↔ TypeScript source', () => {
    * otherwise pass.
    */
   it("'none' is absent from the child-evidence vocabulary, in BOTH the SQL and the TS", () => {
-    const fromSql = checkedValues(sql, 'family_trips_child_evidence_check');
+    const fromSql = checkedValues(childEvidenceSql, 'family_trips_child_evidence_check');
     const fromTs = sourceValues(ts, 'CHILD_EVIDENCE');
     for (const [label, values] of [
       ['sql', fromSql],
@@ -81,7 +88,11 @@ describe('family-trips vocabulary · SQL CHECK ↔ TypeScript source', () => {
       // The positive control, first: the list really did parse and really is the
       // vocabulary, so the refusal below is a claim about content rather than about an
       // empty array.
-      expect(values, `${label} child evidence`).toEqual(['child_fare', 'named_traveller']);
+      expect(values, `${label} child evidence`).toEqual([
+        'child_fare',
+        'household_fit',
+        'named_traveller',
+      ]);
       expect(values, `${label} must not make 'none' storable`).not.toContain('none');
     }
   });

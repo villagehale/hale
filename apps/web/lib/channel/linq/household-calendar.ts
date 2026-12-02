@@ -1,3 +1,4 @@
+import type { AgentClient } from '@hale/agent';
 import { type CalendarStanding, type Database, householdFamilyEvent, schema } from '@hale/db';
 import { and, eq, gt, inArray, isNotNull, isNull, lte, or } from 'drizzle-orm';
 import { type FamilySendKey, familySendKey, providerPollKey } from '~/lib/channel/family-send-key';
@@ -20,6 +21,7 @@ import { type ContentClass, teenChildIds } from '~/lib/channel/role-scope';
 import { threadProactiveMessage } from '~/lib/channel/thread';
 import { resolveSendablePhone } from '~/lib/channels/sms-consent-core';
 import type { CalendarChange } from '~/lib/integrations/calendar-alert';
+import { judgeKidRelevance, loadNotMineHints } from '~/lib/integrations/kid-relevance/judge';
 import { failurePageOpsPager } from '~/lib/monitoring/failure-page';
 import {
   crossParentClashEnabled,
@@ -874,10 +876,110 @@ function parseGoogleWhen(value: string | null, allDay: boolean): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
+type BlockRuling = { verdict: 'kid' | 'adult' | 'unsure'; childId: string | null };
+
+/**
+ * A stored verdict wins over the keyword list. A parent's "that's mine" on the series
+ * covers every instance. A model verdict is this event's own. With a judge wired, an
+ * event that has neither is asked before it is stored; a held answer is silence.
+ */
+async function blockRulings(
+  database: Database,
+  input: {
+    integrationId: string;
+    familyId: string;
+    changes: readonly CalendarChange[];
+    children: ReadonlyArray<{ id: string; name: string | null; dateOfBirth: string }>;
+    now: Date;
+    kidJudge?: { client: AgentClient; deadline: Date };
+  },
+): Promise<Map<string, BlockRuling>> {
+  const keys = [
+    ...new Set(
+      input.changes.flatMap((change) =>
+        change.recurringEventId ? [change.eventId, change.recurringEventId] : [change.eventId],
+      ),
+    ),
+  ];
+  const stored =
+    keys.length === 0
+      ? []
+      : await database
+          .select({
+            itemKey: schema.kidRelevanceVerdicts.itemKey,
+            verdict: schema.kidRelevanceVerdicts.verdict,
+            childId: schema.kidRelevanceVerdicts.childId,
+            decidedBy: schema.kidRelevanceVerdicts.decidedBy,
+          })
+          .from(schema.kidRelevanceVerdicts)
+          .where(
+            and(
+              eq(schema.kidRelevanceVerdicts.familyId, input.familyId),
+              eq(schema.kidRelevanceVerdicts.source, 'google_calendar'),
+              eq(schema.kidRelevanceVerdicts.integrationId, input.integrationId),
+              inArray(schema.kidRelevanceVerdicts.itemKey, keys),
+            ),
+          );
+  const byKey = new Map(stored.map((row) => [row.itemKey, row]));
+  const rulingOf = new Map<string, BlockRuling>();
+  const needsJudge: CalendarChange[] = [];
+  for (const change of input.changes) {
+    const own = byKey.get(change.eventId);
+    const series = change.recurringEventId ? byKey.get(change.recurringEventId) : undefined;
+    const parent =
+      own?.decidedBy === 'parent' ? own : series?.decidedBy === 'parent' ? series : undefined;
+    const row = parent ?? (own?.decidedBy === 'model' ? own : undefined);
+    if (row) rulingOf.set(change.eventId, { verdict: row.verdict, childId: row.childId });
+    else if (input.kidJudge) needsJudge.push(change);
+  }
+  if (!input.kidJudge || needsJudge.length === 0) return rulingOf;
+  const notMineHints = await loadNotMineHints(database, input.familyId);
+  const judged = await judgeKidRelevance(
+    database,
+    {
+      familyId: input.familyId,
+      now: input.now,
+      deadline: input.kidJudge.deadline,
+      items: needsJudge.map((change) => {
+        const stamp = changeStamp(change);
+        return {
+          ref: change.eventId,
+          source: 'google_calendar' as const,
+          integrationId: input.integrationId,
+          itemKey: change.eventId,
+          seriesKey: change.recurringEventId ?? change.eventId,
+          title: change.title ?? '',
+          startsAt: stamp.start?.toISOString() ?? null,
+          place: change.location ?? null,
+          sender: null,
+        };
+      }),
+    },
+    {
+      client: input.kidJudge.client,
+      children: input.children.flatMap((child) => {
+        const name = child.name?.trim() ?? '';
+        return name.length > 0 ? [{ ...child, name }] : [];
+      }),
+      notMineHints,
+    },
+  );
+  for (const judgement of judged) {
+    rulingOf.set(
+      judgement.ref,
+      judgement.verdict === 'held'
+        ? { verdict: 'unsure', childId: null }
+        : { verdict: judgement.verdict, childId: judgement.childId },
+    );
+  }
+  return rulingOf;
+}
+
 /**
  * Remember one connection's calendar changes. Titles of non-kid events are not
  * written. Returns nothing the caller has to send; {@link narrateHouseholdCalendar}
- * does that for the whole family.
+ * does that for the whole family. A stored kid verdict, or one just judged, decides
+ * `kidRelated`. The keyword list is only the fallback when no judge is wired.
  */
 export async function rememberCalendarChanges(
   database: Database,
@@ -890,10 +992,14 @@ export async function rememberCalendarChanges(
     seeding: boolean;
     bothCalendars: boolean;
     now: Date;
+    /** When set, a block with no stored verdict is judged before it is stored. Absent,
+     * the keyword check remains, which is what the group tests drive. */
+    kidJudge?: { client: AgentClient; deadline: Date };
   },
 ): Promise<void> {
   const childNames = input.children.flatMap((child) => (child.name ? [child.name] : []));
   const teens = teenChildIds(input.children, input.now);
+  const rulingOf = await blockRulings(database, input);
   const teenNames = input.children
     .filter((child) => teens.has(child.id))
     .flatMap((child) => (child.name ? [child.name] : []));
@@ -901,11 +1007,14 @@ export async function rememberCalendarChanges(
     const stamp = changeStamp(change);
     // The teen check reads the arriving title, because someone else's title is dropped below
     // and a reader could no longer see that it named a teenager (rule #1).
+    const ruling = rulingOf.get(change.eventId);
     const [screened] = withoutTeenTitles(
       [
         {
           title: change.title ?? null,
-          kidRelated: classifyKidCalendarItem({ title: change.title, childNames }),
+          kidRelated: ruling
+            ? ruling.verdict === 'kid'
+            : classifyKidCalendarItem({ title: change.title, childNames }),
         },
       ],
       childNames,
@@ -916,7 +1025,11 @@ export async function rememberCalendarChanges(
     // The arriving title is read here to find the kid and is stored only when it is the
     // parent's own (VIL-651). An unanswered invite is kept, unannounced, so a later yes can be.
     const title = titleForStorage(kidRelated, spokenBlockTitle(change.standing, change.title));
-    const childId = childIdForKidTitle(change.title, input.children, kidRelated);
+    const childId = ruling
+      ? kidRelated
+        ? ruling.childId
+        : null
+      : childIdForKidTitle(change.title, input.children, kidRelated);
     const [prev] = await database
       .select({
         startAt: schema.parentCalendarBlocks.startAt,
@@ -2739,6 +2852,7 @@ interface HouseholdCalendarSweepInput {
   seeding: boolean;
   now: Date;
   fetch?: typeof fetch;
+  kidJudge?: { client: AgentClient; deadline: Date };
 }
 
 /** The remember half alone, for a sweep that may not speak. Blocks left unannounced
@@ -2758,6 +2872,7 @@ export async function rememberHouseholdCalendar(
     seeding: input.seeding,
     bothCalendars: context.chatId !== null || context.bothCalendars,
     now: input.now,
+    ...(input.kidJudge ? { kidJudge: input.kidJudge } : {}),
   });
 }
 

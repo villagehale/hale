@@ -465,6 +465,34 @@ describe('a booking with no child evidence', () => {
   });
 });
 
+describe('a booking the kid judge calls a family trip', () => {
+  it('writes the trip when no child is named and the judge says it is the family', async () => {
+    const spy = ports({ childEvidence: 'none' });
+    spy.ports.screenFamily = async () => 'kid';
+    expect(await run(spy)).toEqual(['trip_written']);
+    const [trip] = await database.select().from(schema.familyTrips);
+    expect(trip?.childEvidence).toBe('household_fit');
+    const [noticed] = await auditRows('travel_trip_noticed');
+    expect(noticed?.after).toEqual({ childEvidence: 'household_fit', nights: 3 });
+    expect(JSON.stringify(noticed?.after)).not.toContain('New York');
+  });
+
+  it('still writes nothing for a work hotel the judge calls the parent’s own', async () => {
+    const spy = ports({ childEvidence: 'none' });
+    spy.ports.screenFamily = async () => 'adult';
+    expect(await run(spy)).toEqual(['no_child_evidence']);
+    expect(await tripCount()).toBe(0);
+  });
+
+  it('does not count a judge that did not answer as a decided miss', async () => {
+    const spy = ports({ childEvidence: 'none' });
+    spy.ports.screenFamily = async () => 'held';
+    expect(await run(spy)).toEqual(['scope_unjudged']);
+    expect(await tripCount()).toBe(0);
+    expect(await auditRows('travel_booking_passed_over')).toEqual([]);
+  });
+});
+
 describe('the boundaries around the two things that can fail', () => {
   it('a refused body fetch is its own outcome, distinct from a model that said nothing', async () => {
     const spy = ports(
