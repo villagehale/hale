@@ -19,8 +19,14 @@ import { newlyCrossedDepths, scrolledFraction } from '~/lib/analytics/scroll-dep
  * `page` is a coarse name for WHICH long page was scrolled (the city guides pass their
  * `guide.placement`). The homepage omits it — its historical `landing_scroll` rows have
  * no `page`, and absent must keep meaning "the landing" rather than becoming a string.
+ *
+ * `event` lets /pricing report the same milestones as `pricing_scroll`, so a pricing read
+ * never counts as landing engagement in a funnel that reads `landing_scroll`.
  */
-export function LandingScrollAnalytics({ page }: { page?: string } = {}) {
+export function LandingScrollAnalytics({
+  page,
+  event = 'landing_scroll',
+}: { page?: string; event?: 'landing_scroll' | 'pricing_scroll' } = {}) {
   const capture = useAnalytics();
   const ready = useAnalyticsReady();
   const sent = useRef<Set<number>>(new Set());
@@ -39,7 +45,7 @@ export function LandingScrollAnalytics({ page }: { page?: string } = {}) {
       });
       for (const depth of newlyCrossedDepths(fraction, sent.current)) {
         sent.current.add(depth);
-        capture('landing_scroll', page ? { depth, page } : { depth });
+        capture(event, page ? { depth, page } : { depth });
       }
     };
 
@@ -48,7 +54,7 @@ export function LandingScrollAnalytics({ page }: { page?: string } = {}) {
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
-  }, [capture, ready, page]);
+  }, [capture, ready, page, event]);
 
   return null;
 }

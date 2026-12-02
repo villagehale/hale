@@ -71,6 +71,10 @@ export type AnalyticsEvent =
   // per view. The only signal the page has about whether the scroll earns the
   // CTA at the bottom of it.
   | 'landing_scroll'
+  // The same milestones on /pricing, any locale: 25/50/75/100, at most once per depth per
+  // view (components/landing-scroll-analytics.tsx). Its own name so a pricing read never
+  // counts as landing engagement. Added 2026-12-01 after the ad-funnel read.
+  | 'pricing_scroll'
   // Holiday promo: a tap on a Plus or Max sale button, which opens Stripe
   // Checkout on this site. Properties: cta_placement, promo_phase
   // (black_friday / holiday), currency (CAD / USD), plan (plus / max). The promo's

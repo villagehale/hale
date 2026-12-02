@@ -184,6 +184,24 @@ describe('landing_scroll — the money pages name which page was scrolled', () =
     vi.unstubAllGlobals();
   });
 
+  it('reports /pricing under its own event, so it never reads as landing engagement', () => {
+    capture.mockClear();
+    stubFullyReadPage();
+    LandingScrollAnalytics({ event: 'pricing_scroll' });
+    expect(capture).toHaveBeenCalledTimes(4);
+    for (const depth of [25, 50, 75, 100]) {
+      expect(capture).toHaveBeenCalledWith('pricing_scroll', { depth });
+    }
+    expect(capture).not.toHaveBeenCalledWith('landing_scroll', expect.anything());
+    vi.unstubAllGlobals();
+  });
+
+  it('is mounted on /pricing (it renders nothing, so the source is the pin)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const pricing = readFileSync(new URL('./redesign/pricing.tsx', import.meta.url), 'utf8');
+    expect(pricing).toContain('<LandingScrollAnalytics event="pricing_scroll" />');
+  });
+
   it('sends no page from the homepage, whose historical rows have none', () => {
     capture.mockClear();
     stubFullyReadPage();
