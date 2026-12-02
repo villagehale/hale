@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pageMiddleware as middleware } from '~/middleware';
+import middleware from '~/middleware';
 import PricingPage from './page';
 
 let received: Headers;

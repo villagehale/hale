@@ -16,7 +16,7 @@ import { hasAnalyticsOptOut } from './opt-out';
 import { POSTHOG_PROXY_PATH, posthogUiHost } from './posthog-proxy';
 import { shownPricingHeadline, withShownPricingHeadline } from './pricing-headline';
 import { type SessionLike, readFirstTouchSourceCode } from './source-code';
-import { hasPosthogSecretQuery, pageHoldsSecret, redactSecretEvent } from './url-secrets';
+import { pageHoldsSecret, redactSecretEvent } from './url-secrets';
 
 const KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY;
 
@@ -189,17 +189,9 @@ export function PostHogProvider({
   const [analytics, setAnalytics] = useState<Analytics>({ client: null, base: {} });
 
   useEffect(() => {
-    // A page whose URL holds a secret, or names a checkout, does not load PostHog: the
-    // first load would send that URL in the flags request.
-    if (
-      !KEY ||
-      !posthogWebEnabled() ||
-      pageHoldsSecret() ||
-      hasPosthogSecretQuery(window.location.search) ||
-      hasPosthogSecretQuery(window.location.hash)
-    ) {
-      return;
-    }
+    // A page whose URL holds a secret (the checkout success page's session id) does not
+    // load PostHog: the first load would send that URL in the flags request.
+    if (!KEY || !posthogWebEnabled() || pageHoldsSecret()) return;
     let active = true;
     const storage = sessionStorageOrNull();
     // A join tag matches the card grammar and must not become a super property.

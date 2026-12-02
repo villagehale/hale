@@ -1,9 +1,7 @@
-import { CHECKOUT_PROOF_HEADER } from '@hale/types';
 import type { GooglePurchaseEvent } from '~/lib/analytics/google-purchase';
 import { parseMetaPixelIds } from '~/lib/analytics/meta-pixel';
 import type { MetaPurchaseEvent } from '~/lib/analytics/meta-purchase';
 import { APP_URL } from '~/lib/app-url';
-import { checkoutRefFrom } from './checkout-cookie';
 
 export { metaPixelIdFromEnv, metaPixelIdsFromEnv } from '~/lib/analytics/meta-pixel';
 
@@ -14,11 +12,17 @@ export { metaPixelIdFromEnv, metaPixelIdsFromEnv } from '~/lib/analytics/meta-pi
 
 const SESSION_ID = /^cs_[A-Za-z0-9_]+$/;
 
-/** A `session_id` still in the query is ignored: the middleware moves it to a cookie. */
-export function checkoutRefFromSearch(search: {
-  checkout_ref?: string | string[];
+export function checkoutSessionIdFromSearch(search: {
+  session_id?: string | string[];
+  value?: string | string[];
+  currency?: string | string[];
 }): string | null {
-  return checkoutRefFrom(search.checkout_ref);
+  void search.value;
+  void search.currency;
+  const raw = Array.isArray(search.session_id) ? search.session_id[0] : search.session_id;
+  if (typeof raw !== 'string') return null;
+  const id = raw.trim();
+  return SESSION_ID.test(id) ? id : null;
 }
 
 export function conversionsApiEnabled(
@@ -89,8 +93,6 @@ export interface CheckoutSessionFacts {
   readonly tier: 'plus' | 'family' | null;
   /** Present only when hale-web has CHECKOUT_SUCCESS_STATES_ENABLED on. */
   readonly view?: CheckoutSuccessView;
-  /** hale-web matched this browser's proof. Only such a render may report the purchase. */
-  readonly proven?: true;
   /** A paid /pricing checkout. Present only when the app says so. */
   readonly direct?: true;
 }
@@ -189,7 +191,6 @@ export function checkoutFactsFromJson(payload: unknown): CheckoutSessionFacts | 
     paid: payload.paid === true,
     tier,
     ...(view ? { view } : {}),
-    ...(payload.proven === true ? { proven: true as const } : {}),
     ...(payload.direct === true ? { direct: true as const } : {}),
   };
 }
@@ -224,19 +225,15 @@ export function vercelProtectionBypassHeaders(
 
 export async function fetchCheckoutSessionFacts(
   sessionId: string,
-  proof: string | null,
   appUrl: string = APP_URL,
   fetchImpl: typeof fetch = fetch,
 ): Promise<CheckoutSessionFacts | null> {
   const url = `${appUrl.replace(/\/$/, '')}/api/billing/checkout-session?session_id=${encodeURIComponent(sessionId)}`;
-  const sent = {
-    ...vercelProtectionBypassHeaders(),
-    ...(proof ? { [CHECKOUT_PROOF_HEADER]: proof } : {}),
-  };
+  const bypass = vercelProtectionBypassHeaders();
   try {
     const res = await fetchImpl(url, {
       cache: 'no-store',
-      ...(Object.keys(sent).length > 0 ? { headers: sent } : {}),
+      ...(Object.keys(bypass).length > 0 ? { headers: bypass } : {}),
     });
     if (!res.ok) return null;
     return checkoutFactsFromJson(await res.json());

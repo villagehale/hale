@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
-import { cookies, headers } from 'next/headers';
-import { cache } from 'react';
+import { headers } from 'next/headers';
 import { CheckoutState } from '~/components/checkout/checkout-state';
 import { PricingCheckoutVerify } from '~/components/checkout/pricing-verify';
 import { GooglePurchaseConversion } from '~/components/google-purchase-conversion';
@@ -17,14 +16,8 @@ import type { Locale } from '~/i18n/routing';
 import { getTranslator } from '~/i18n/server';
 import { APP_URL } from '~/lib/app-url';
 import {
-  type CheckoutTarget,
-  type HeldCheckout,
-  heldCheckout,
-  presentedProof,
-} from '~/lib/billing/checkout-cookie';
-import {
   type CheckoutSuccessView,
-  checkoutRefFromSearch,
+  checkoutSessionIdFromSearch,
   checkoutViewForPage,
   conversionsApiEnabled,
   fetchCheckoutSessionFacts,
@@ -34,7 +27,7 @@ import {
   metaPurchaseFromPaidSession,
   paidPlanName,
 } from '~/lib/billing/checkout-success';
-import { type PricingCheckoutOpen, openPricingCheckout } from '~/lib/billing/pricing-checkout-open';
+import { openPricingCheckout } from '~/lib/billing/pricing-checkout-open';
 import { sitePriceSurface } from '~/lib/billing/site-price-surface';
 import { visitorCheckoutCurrency } from '~/lib/billing/visitor-currency';
 import { type Platform, platformFromUa } from '~/lib/chooser';
@@ -48,7 +41,7 @@ import { assertLocale } from '~/i18n/known-locale';
 interface PageProps {
   params: Promise<{ locale: Locale }>;
   searchParams?: Promise<{
-    checkout_ref?: string | string[];
+    session_id?: string | string[];
     value?: string | string[];
     currency?: string | string[];
   }>;
@@ -62,13 +55,6 @@ const CONFIRMED_PURCHASE_STATES: ReadonlySet<CheckoutSuccessView['state']> = new
   'new_visitor',
 ]);
 
-/** One hale-web read per request: the metadata and the page share it, and no visitor does. */
-const readFacts = cache(fetchCheckoutSessionFacts);
-
-async function checkoutOfThisBrowser(ref: string | null): Promise<HeldCheckout | null> {
-  return ref ? heldCheckout(ref, (await cookies()).toString()) : null;
-}
-
 async function requestPlatform(): Promise<Platform> {
   try {
     return platformFromUa((await headers()).get('user-agent'));
@@ -78,28 +64,14 @@ async function requestPlatform(): Promise<Platform> {
   }
 }
 
-/**
- * With the browser's proof this sends the code; without it hale-web sends nothing. A
- * browser that kept no cookie has only the ref, and may still name the phone it paid with.
- */
-async function openedCheckout(
-  ref: string | null,
-  held: HeldCheckout | null,
-  paid: boolean,
-): Promise<PricingCheckoutOpen | null> {
-  let target: CheckoutTarget | null = ref && !held ? { ref } : null;
-  if (held && paid) target = { sessionId: held.sessionId, proof: presentedProof(held) };
-  return target ? openPricingCheckout(target) : null;
-}
-
 export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { locale } = await params;
   assertLocale(locale);
   const t = getTranslator(locale, 'CheckoutSuccess');
   const search = (await searchParams) ?? {};
-  const held = await checkoutOfThisBrowser(checkoutRefFromSearch(search));
-  const facts = held ? await readFacts(held.sessionId, presentedProof(held)) : null;
-  const view = checkoutViewForPage(held?.sessionId ?? null, facts);
+  const sessionId = checkoutSessionIdFromSearch(search);
+  const facts = sessionId ? await fetchCheckoutSessionFacts(sessionId) : null;
+  const view = checkoutViewForPage(sessionId, facts);
   const purchased = view ? CONFIRMED_PURCHASE_STATES.has(view.state) : facts?.paid === true;
   const title = purchased ? t('metaTitle') : t('unpaidTitle');
   const image = shareCardImage('checkout', await shareQueryForRequest(locale, search, purchased));
@@ -121,31 +93,29 @@ export default async function CheckoutSuccessPage({ params, searchParams }: Page
   assertLocale(locale);
   const t = getTranslator(locale, 'CheckoutSuccess');
   const search = (await searchParams) ?? {};
-  const ref = checkoutRefFromSearch(search);
-  const held = await checkoutOfThisBrowser(ref);
-  const facts = held ? await readFacts(held.sessionId, presentedProof(held)) : null;
+  const sessionId = checkoutSessionIdFromSearch(search);
+  const facts = sessionId ? await fetchCheckoutSessionFacts(sessionId) : null;
   const paid = facts?.paid === true;
   const planName = paidPlanName(facts);
   const conversionsEnabled = conversionsApiEnabled();
-  const purchase = facts?.proven ? facts : null;
-  const googlePurchase = purchase
+  const googlePurchase = facts
     ? googlePurchaseFromPaidSession({
-        facts: purchase,
+        facts,
         conversionsEnabled,
         sendTo: googleAdsConversionSendTo(),
       })
     : null;
   const metaPixelIds = metaPixelIdsFromEnv();
-  const metaPurchase = purchase
+  const metaPurchase = facts
     ? metaPurchaseFromPaidSession({
-        facts: purchase,
+        facts,
         conversionsEnabled,
         pixelId: metaPixelIds.length > 0 ? metaPixelIds.join(',') : null,
       })
     : null;
   const smsNumber = readSmsNumber(process.env.NEXT_PUBLIC_HALE_SMS_NUMBER);
   const textHref = smsNumber ? buildSmsHref(smsNumber, null, intakePrefill(locale)) : null;
-  const opened = await openedCheckout(ref, held, paid);
+  const opened = paid && sessionId ? await openPricingCheckout(sessionId) : null;
   const direct =
     opened?.direct === true
       ? opened
@@ -158,7 +128,7 @@ export default async function CheckoutSuccessPage({ params, searchParams }: Page
             status: 'send_failed',
           }
         : null;
-  const view = direct ? null : checkoutViewForPage(held?.sessionId ?? null, facts);
+  const view = direct ? null : checkoutViewForPage(sessionId, facts);
   const platform = view ? await requestPlatform() : 'unknown';
   const promo = await requestHolidayPromo(locale, search);
   const currency = (await visitorCheckoutCurrency()) ?? 'CAD';
@@ -182,9 +152,9 @@ export default async function CheckoutSuccessPage({ params, searchParams }: Page
           </div>
         </div>
         <main id="main" className="checkout-over">
-          {direct && ref ? (
+          {direct && sessionId ? (
             <PricingCheckoutVerify
-              checkoutRef={ref}
+              sessionId={sessionId}
               initialPhone={direct.phone}
               initialStatus={direct.status}
               initialBound={direct.bound}
@@ -242,7 +212,7 @@ export default async function CheckoutSuccessPage({ params, searchParams }: Page
                 <CheckoutState
                   view={view}
                   locale={locale}
-                  checkoutRef={held ? ref : null}
+                  sessionId={sessionId}
                   smsNumber={smsNumber}
                   platform={platform}
                 />

@@ -64,8 +64,6 @@ type CodeResponse = {
 
 function messageFor(status: string, copy: PricingVerifyCopy): string {
   switch (status) {
-    case 'needs_phone':
-      return '';
     case 'sent':
       return copy.codeSent;
     case 'cooldown':
@@ -140,7 +138,7 @@ function RefundLine({ template, email }: { template: string; email: string }) {
  * number Hale will bind. Resend and a corrected number both ask for a new code.
  */
 export function PricingCheckoutVerify({
-  checkoutRef,
+  sessionId,
   initialPhone,
   initialStatus,
   initialBound = false,
@@ -151,7 +149,7 @@ export function PricingCheckoutVerify({
   refundEmail,
   copy,
 }: {
-  checkoutRef: string;
+  sessionId: string;
   initialPhone: string | null;
   initialStatus: string;
   initialBound?: boolean;
@@ -171,8 +169,6 @@ export function PricingCheckoutVerify({
   const [onPlan, setOnPlan] = useState(false);
   const [pending, setPending] = useState(false);
   const max = tier === 'family';
-  // Without the proof a code may already be out from before a reload; asking again would spend it.
-  const unproven = initialStatus === 'needs_phone';
 
   async function post(path: string, body: Record<string, unknown>): Promise<CodeResponse | null> {
     setPending(true);
@@ -192,7 +188,7 @@ export function PricingCheckoutVerify({
 
   async function send(nextPhone: string | null, resend: boolean) {
     const result = await post('/api/checkout/code', {
-      checkoutRef,
+      sessionId,
       resend,
       ...(nextPhone ? { phone: nextPhone } : {}),
     });
@@ -209,7 +205,7 @@ export function PricingCheckoutVerify({
 
   async function confirm(event: FormEvent) {
     event.preventDefault();
-    const result = await post('/api/checkout/verify', { checkoutRef, code, phone });
+    const result = await post('/api/checkout/verify', { sessionId, code });
     const next = result?.status ?? 'no_pending';
     if (next === 'verified' || next === 'already_bound' || next === 'already_subscribed') {
       if (next === 'already_subscribed') setOnPlan(true);
@@ -331,7 +327,7 @@ export function PricingCheckoutVerify({
               className="btn btn-hero"
               type="button"
               disabled={pending || phone.trim() === ''}
-              onClick={() => send(phone, !unproven)}
+              onClick={() => send(phone, true)}
             >
               {copy.saveNumber}
             </button>
@@ -357,7 +353,7 @@ export function PricingCheckoutVerify({
               className="rd-textlink"
               type="button"
               disabled={pending}
-              onClick={() => send(phone, true)}
+              onClick={() => send(null, true)}
             >
               <span>{copy.resend}</span>
             </button>

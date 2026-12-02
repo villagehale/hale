@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { describe, expect, it } from 'vitest';
-import { pageMiddleware as middleware } from '../../middleware';
+import middleware from '../../middleware';
 
 const ORIGIN = 'https://www.villagehale.com';
 const TAG = `join-${'0a'.repeat(16)}`;

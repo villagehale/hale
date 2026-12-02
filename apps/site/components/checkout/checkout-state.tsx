@@ -21,13 +21,13 @@ const OPENS_THE_COMPOSER: readonly Platform[] = ['apple', 'android'];
 export function CheckoutState({
   view,
   locale,
-  checkoutRef,
+  sessionId,
   smsNumber,
   platform,
 }: {
   view: CheckoutSuccessView;
   locale: Locale;
-  checkoutRef: string | null;
+  sessionId: string | null;
   smsNumber: string;
   platform: Platform;
 }) {
@@ -186,9 +186,9 @@ export function CheckoutState({
       return (
         <>
           {heading(t('pendingHeading'))}
-          {checkoutRef ? (
+          {sessionId ? (
             <CheckoutPending
-              checkoutRef={checkoutRef}
+              sessionId={sessionId}
               lede={t('pendingLede')}
               slowLede={t('pendingSlowLede')}
             />

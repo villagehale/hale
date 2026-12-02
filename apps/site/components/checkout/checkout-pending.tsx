@@ -1,6 +1,5 @@
 'use client';
 
-import { CHECKOUT_REF_PARAM } from '@hale/types';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { POLL_INTERVAL_MS, POLL_WINDOW_MS, nextPollStep } from '~/lib/billing/checkout-poll';
@@ -15,11 +14,11 @@ import { POLL_INTERVAL_MS, POLL_WINDOW_MS, nextPollStep } from '~/lib/billing/ch
  * so the loop carries on until the window closes.
  */
 export function CheckoutPending({
-  checkoutRef,
+  sessionId,
   lede,
   slowLede,
 }: {
-  checkoutRef: string;
+  sessionId: string;
   lede: string;
   slowLede: string;
 }) {
@@ -34,7 +33,7 @@ export function CheckoutPending({
     async function readSettled(): Promise<boolean> {
       try {
         const res = await fetch(
-          `/api/checkout-status?${CHECKOUT_REF_PARAM}=${encodeURIComponent(checkoutRef)}`,
+          `/api/checkout-status?session_id=${encodeURIComponent(sessionId)}`,
           { cache: 'no-store' },
         );
         if (!res.ok) return false;
@@ -64,7 +63,7 @@ export function CheckoutPending({
       stopped = true;
       clearTimeout(timer);
     };
-  }, [checkoutRef, router]);
+  }, [sessionId, router]);
 
   return (
     <output

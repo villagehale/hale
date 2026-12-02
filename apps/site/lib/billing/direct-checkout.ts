@@ -4,7 +4,6 @@ import {
   ATTRIBUTION_KEYS,
   type Attribution,
   type BillingCurrency,
-  CHECKOUT_PROOF_METADATA_KEY,
   CHECKOUT_REF_KEY,
   PRICING_HEADLINE_KEY,
   type PricingHeadline,
@@ -255,8 +254,6 @@ export function directCheckoutForm(input: {
   currency: BillingCurrency;
   successUrl: string;
   cancelUrl: string;
-  /** SHA-256 of the nonce in this browser's cookie. Session metadata only. */
-  proofHash: string;
   locale: Locale;
   attribution?: Attribution;
   /** Consented PostHog distinct id. Written while checkout analytics is on. */
@@ -296,7 +293,6 @@ export function directCheckoutForm(input: {
     'metadata[currency]': input.currency,
     'metadata[region]': directCheckoutRegion(input.currency),
     'metadata[source]': 'pricing_direct',
-    [`metadata[${CHECKOUT_PROOF_METADATA_KEY}]`]: input.proofHash,
     'subscription_data[metadata][tier]': input.tier,
     'subscription_data[metadata][sku]': input.sku,
     'subscription_data[metadata][currency]': input.currency,

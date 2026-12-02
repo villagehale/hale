@@ -1,5 +1,4 @@
 import { APP_URL } from '~/lib/app-url';
-import type { CheckoutTarget } from './checkout-cookie';
 import { vercelProtectionBypassHeaders } from './checkout-success';
 
 /**
@@ -38,7 +37,7 @@ export function pricingCheckoutOpenFromJson(payload: unknown): PricingCheckoutOp
 }
 
 export async function openPricingCheckout(
-  target: CheckoutTarget,
+  sessionId: string,
   appUrl: string = APP_URL,
   fetchImpl: typeof fetch = fetch,
 ): Promise<PricingCheckoutOpen | null> {
@@ -47,7 +46,7 @@ export async function openPricingCheckout(
     const res = await fetchImpl(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...vercelProtectionBypassHeaders() },
-      body: JSON.stringify(target),
+      body: JSON.stringify({ sessionId }),
       cache: 'no-store',
     });
     if (!res.ok) return null;

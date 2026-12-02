@@ -110,10 +110,8 @@ function browser(door: Door) {
               }),
             )
           : await route.GET(new Request(url, init));
-      for (const line of res.headers.getSetCookie()) {
-        const set = line.match(/^([^=]+)=([^;]+)/);
-        if (set?.[1] && set[2]) jar.set(set[1], set[2]);
-      }
+      const set = res.headers.get('set-cookie')?.match(/^([^=]+)=([^;]+)/);
+      if (set?.[1] && set[2]) jar.set(set[1], set[2]);
       return res;
     },
   };
@@ -122,11 +120,6 @@ function browser(door: Door) {
 /** The page a tap opens: the redirect of a navigation, or the answer of the consented fetch. */
 async function opened(res: Response): Promise<unknown> {
   return res.headers.get('location') ?? ((await res.json()) as Record<string, unknown> | null)?.url;
-}
-
-/** The held-session cookies of an answer. The checkout proof's own cookies are not these. */
-function heldCookies(res: Response): string[] {
-  return res.headers.getSetCookie().filter((line) => line.startsWith(`${COOKIE}=`));
 }
 
 function payable() {
@@ -413,8 +406,7 @@ describe.each(DOORS)('ONE_OPEN_CHECKOUT_ENABLED on, opened by a %s', (door) => {
 
   it('holds the session in a cookie only this door receives, and puts it nowhere else', async () => {
     const res = await browser(door).open(PLUS);
-    expect(heldCookies(res)).toHaveLength(1);
-    expect(heldCookies(res)[0]).toMatch(
+    expect(res.headers.get('set-cookie')).toMatch(
       new RegExp(
         `^${COOKIE}=cs_test_1\\.[\\w-]{43}; Path=/api/checkout; Max-Age=86400; HttpOnly; Secure; SameSite=Lax$`,
       ),
@@ -455,8 +447,8 @@ describe.each(DOORS)('ONE_OPEN_CHECKOUT_ENABLED off, opened by a %s', (door) => 
       visitor.jar.set(COOKIE, signed('cs_test_1'));
       const first = await visitor.open(PLUS);
       const second = await visitor.open(PLUS);
-      expect(heldCookies(first)).toEqual([]);
-      expect(heldCookies(second)).toEqual([]);
+      expect(first.headers.get('set-cookie')).toBeNull();
+      expect(second.headers.get('set-cookie')).toBeNull();
       expect(fake.calls.map((c) => `${c.method} ${c.path}`)).toEqual([
         'POST /v1/checkout/sessions',
         'POST /v1/checkout/sessions',
