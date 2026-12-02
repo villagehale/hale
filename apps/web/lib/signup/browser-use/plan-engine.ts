@@ -914,6 +914,8 @@ async function payWithSavedCard(
         ...checkout,
         outcome: 'needs_human',
         detail: apiErrorDetail(error),
+        // VIL-825. A payment run nobody saw may be working in this browser: it is not handed on.
+        ...(browserUseSignupHardeningEnabled() ? { liveViewUrl: null } : {}),
       });
     }
     throw error;
@@ -955,12 +957,29 @@ async function resumePayment(
  * hardened (VIL-825), a first run that was never read or says it entered payment details. It
  * writes the payment row and says what was charged.
  */
+/**
+ * VIL-825 · an amount is what was charged only on a registration the provider confirmed. A
+ * mismatch, an amount not read, a payment with no confirmation and a decline that names an
+ * amount or a confirmation are each of unknown amount; the amount read stays on the result.
+ */
+function provenCharge(reported: BrowserUsePlanResult): PlanCharged {
+  if (reported.outcome === 'completed' && reported.amountChargedCents !== null) {
+    return { cents: reported.amountChargedCents };
+  }
+  const plainDecline =
+    reported.detail === 'card_declined' &&
+    reported.amountChargedCents === null &&
+    reported.confirmationNumber === null;
+  return plainDecline ? 'nothing' : 'unknown';
+}
+
 async function reportPayment(
   input: Pick<BrowserUsePlanInput, 'onStep'>,
   reported: BrowserUsePlanResult,
 ): Promise<BrowserUsePlanResult> {
-  const charged: PlanCharged =
-    reported.amountChargedCents !== null
+  const charged: PlanCharged = browserUseSignupHardeningEnabled()
+    ? provenCharge(reported)
+    : reported.amountChargedCents !== null
       ? { cents: reported.amountChargedCents }
       : reported.detail === 'card_declined'
         ? 'nothing'
@@ -1007,6 +1026,14 @@ async function awaitPayment(
       // A free order: nothing was due, so a null amount is $0. Only the provider's own
       // confirmation number makes it `completed`.
       const charged = output.amount_charged_cents;
+      // VIL-825. Hardened, "nothing was due" is not "nothing was charged" until a $0 is read.
+      if (charged === null && browserUseSignupHardeningEnabled()) {
+        return handsOn('charge_unverified', {
+          liveViewUrl,
+          costUsd,
+          confirmationNumber: output.confirmation_number,
+        });
+      }
       if (charged !== null && charged > 0) {
         return handsOn('charge_mismatch', {
           liveViewUrl,
@@ -1063,6 +1090,13 @@ async function awaitPayment(
         liveViewUrl,
         runId,
         costUsd,
+        // VIL-825. A decline that names an amount or a confirmation is not a plain decline.
+        ...(browserUseSignupHardeningEnabled()
+          ? {
+              amountChargedCents: output.amount_charged_cents,
+              confirmationNumber: output.confirmation_number,
+            }
+          : {}),
       });
     }
     return handsOn(output.detail === 'none' ? 'page_error' : output.detail, {
@@ -1071,7 +1105,12 @@ async function awaitPayment(
     });
   } catch (error) {
     await deps.api.cancelRun(runId).catch(() => undefined);
-    if (error instanceof BrowserUseApiError) return handsOn(apiErrorDetail(error));
+    if (error instanceof BrowserUseApiError) {
+      return handsOn(
+        apiErrorDetail(error),
+        browserUseSignupHardeningEnabled() ? { liveViewUrl: null } : {},
+      );
+    }
     throw error;
   }
 }

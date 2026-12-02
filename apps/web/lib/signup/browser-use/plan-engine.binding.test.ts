@@ -127,6 +127,8 @@ type Outputs = {
   review?: Record<string, unknown>;
   payment?: Record<string, unknown>;
   assisted?: Record<string, unknown>;
+  /** The payment run's create, or a poll while it runs, is answered 502. */
+  paymentBreaks?: 'create' | 'poll';
 };
 
 function harness(outputs: Outputs, opts: { browserId?: string | null } = {}) {
@@ -140,11 +142,18 @@ function harness(outputs: Outputs, opts: { browserId?: string | null } = {}) {
     const body = typeof init.body === 'string' ? JSON.parse(init.body) : {};
     log.push({ method, path, body });
     if (method === 'POST' && path === '/runs') {
+      if (outputs.paymentBreaks === 'create' && String(body.task).startsWith(PAYMENT_SKILL)) {
+        return new Response('{}', { status: 502 });
+      }
       runs += 1;
       skillOf.set(`run-${runs}`, String(body.task).split('\n')[0] ?? '');
       return Response.json({ id: `run-${runs}`, sessionId: 'bu-session-1' });
     }
     const run = /^\/runs\/(run-\d)/.exec(path)?.[1];
+    const paying = run !== undefined && skillOf.get(run) === PAYMENT_SKILL;
+    if (paying && outputs.paymentBreaks === 'poll' && !path.endsWith('/cancel')) {
+      return new Response('{}', { status: 502 });
+    }
     if (run && path.endsWith('/status')) return Response.json({ status: 'completed' });
     if (run && path.includes('/events')) {
       return Response.json({
@@ -198,7 +207,7 @@ function harness(outputs: Outputs, opts: { browserId?: string | null } = {}) {
   const created = () =>
     log.filter((row) => row.method === 'POST' && row.path === '/runs').map((row) => row.body);
   const skills = () => created().map((body) => String(body.task).split('\n')[0]);
-  return { deps, skills, created };
+  return { deps, skills, created, log };
 }
 
 const binding = (over: Partial<PlanBinding> = {}): PlanBinding => ({
@@ -533,7 +542,11 @@ describe('a card needs a bound approval (BROWSER_USE_SIGNUP_HARDENING_ENABLED)',
     expect(await runBrowserUsePlanSignup(value, off.deps)).toMatchObject({ detail: 'payment_off' });
     expect(off.skills()).toHaveLength(1);
 
-    const free = harness({ plan: FREE_CHECKOUT, review: FREE_REVIEW, payment: FREE_PLACED });
+    const free = harness({
+      plan: FREE_CHECKOUT,
+      review: FREE_REVIEW,
+      payment: { ...FREE_PLACED, amount_charged_cents: 0 },
+    });
     const bound = binding({ approved: FREE_APPROVED, freeCheckoutEnabled: true });
     const freeInput = input({ binding: bound, maxPriceCents: 0, paymentEnabled: false }).value;
     expect((await runBrowserUsePlanSignup(freeInput, free.deps)).outcome).toBe('completed');
@@ -696,7 +709,8 @@ describe('a card number in an answer (BROWSER_USE_SIGNUP_HARDENING_ENABLED)', ()
       detail: 'unconfirmed',
       confirmationNumber: null,
       amountChargedCents: 8488,
-      charged: { cents: 8488 },
+      // VIL-825 PR 4. A payment that is not a confirmed registration is of unknown amount.
+      charged: 'unknown',
       liveViewUrl: LIVE,
     });
     expect(confirmed).toEqual([]);
@@ -721,16 +735,22 @@ describe('a card number in an answer (BROWSER_USE_SIGNUP_HARDENING_ENABLED)', ()
     const ends = (payment: Record<string, unknown>) =>
       walk({ plan: FREE_CHECKOUT, review: FREE_REVIEW, payment }, free);
     vi.stubEnv(HARDENING, 'true');
-    expect((await ends({ ...FREE_PLACED, confirmation_number: CARD })).result).toMatchObject({
-      outcome: 'needs_human',
-      detail: 'unconfirmed',
-      charged: 'unknown',
-    });
+    expect(
+      (await ends({ ...FREE_PLACED, amount_charged_cents: 0, confirmation_number: CARD })).result,
+    ).toMatchObject({ outcome: 'needs_human', detail: 'unconfirmed', charged: 'unknown' });
     // An amount that held one is not "no amount", which would read as a $0 order placed.
     expect(
       (await ends({ ...FREE_PLACED, amount_charged_cents: Number(CARD) })).result,
     ).toMatchObject({ outcome: 'needs_human', detail: 'unreadable_output', charged: 'unknown' });
-    expect((await ends(FREE_PLACED)).result.outcome).toBe('completed');
+    expect((await ends({ ...FREE_PLACED, amount_charged_cents: 0 })).result.outcome).toBe(
+      'completed',
+    );
+    // VIL-825 PR 4. With no amount read, "nothing was due" is not "nothing was charged".
+    expect((await ends(FREE_PLACED)).result).toMatchObject({
+      outcome: 'needs_human',
+      detail: 'charge_unverified',
+      charged: 'unknown',
+    });
   });
 
   it('a run that printed none pays as before (positive control)', async () => {
@@ -1139,5 +1159,108 @@ describe('how a run may act on the page (BROWSER_USE_SIGNUP_HARDENING_ENABLED)',
         on.map((task) => task.replace(CONTROL, '')),
       );
     }
+  });
+});
+
+/**
+ * VIL-825 PR 4. Hardened, a payment run that is not a registration the provider confirmed is a
+ * charge of unknown amount, and a payment run nobody saw end is never left in a browser handed
+ * to the parent. Each case runs main too.
+ */
+describe('a payment Hale cannot prove (BROWSER_USE_SIGNUP_HARDENING_ENABLED)', () => {
+  const DECLINED = {
+    outcome: 'declined',
+    detail: 'none',
+    confirmation_number: null,
+    amount_charged_cents: null,
+  };
+  type Log = ReturnType<typeof harness>['log'];
+  const stops = (log: Log) => log.filter((r) => r.method === 'PATCH');
+  const cancels = (log: Log) =>
+    log.filter((r) => r.method === 'POST' && r.path.endsWith('/cancel')).map((r) => r.path);
+
+  it.each(['create', 'poll'] as const)(
+    'a payment run whose %s is answered 502: the browser stops, no live view, one payment POST',
+    async (breaks) => {
+      vi.stubEnv(HARDENING, 'true');
+      const on = harness({ plan: CHECKOUT, payment: PAID, paymentBreaks: breaks });
+      expect(await runBrowserUsePlanSignup(input().value, on.deps)).toMatchObject({
+        outcome: 'needs_human',
+        detail: 'api_error',
+        liveViewUrl: null,
+        charged: 'unknown',
+      });
+      expect(on.skills().filter((skill) => skill === PAYMENT_SKILL)).toHaveLength(1);
+      expect(stops(on.log)).toEqual([
+        { method: 'PATCH', path: '/browsers/browser-1', body: { action: 'stop' } },
+      ]);
+      expect(cancels(on.log)).toEqual(breaks === 'poll' ? ['/runs/run-3/cancel'] : []);
+
+      vi.stubEnv(HARDENING, '');
+      const off = harness({ plan: CHECKOUT, payment: PAID, paymentBreaks: breaks });
+      expect(await runBrowserUsePlanSignup(input().value, off.deps)).toMatchObject({
+        outcome: 'needs_human',
+        detail: 'api_error',
+        liveViewUrl: LIVE,
+        charged: 'unknown',
+      });
+      expect(off.skills().filter((skill) => skill === PAYMENT_SKILL)).toHaveLength(1);
+      expect(stops(off.log)).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['a decline that names an amount', { ...DECLINED, amount_charged_cents: 8488 }, 'unknown'],
+    [
+      'a decline with a confirmation number',
+      { ...DECLINED, confirmation_number: 'R-1' },
+      'unknown',
+    ],
+    ['a plain decline (control)', DECLINED, 'nothing'],
+  ] as const)('%s', async (_name, payment, hardened) => {
+    vi.stubEnv(HARDENING, 'true');
+    const on = harness({ plan: CHECKOUT, payment });
+    expect(await runBrowserUsePlanSignup(input().value, on.deps)).toMatchObject({
+      outcome: 'payment_not_approved',
+      detail: 'card_declined',
+      charged: hardened,
+      amountChargedCents: payment.amount_charged_cents,
+      confirmationNumber: payment.confirmation_number,
+    });
+
+    vi.stubEnv(HARDENING, '');
+    const off = harness({ plan: CHECKOUT, payment });
+    expect(await runBrowserUsePlanSignup(input().value, off.deps)).toMatchObject({
+      outcome: 'payment_not_approved',
+      detail: 'card_declined',
+      charged: 'nothing',
+      amountChargedCents: null,
+      confirmationNumber: null,
+    });
+  });
+
+  it.each([
+    [
+      'a charge that is not the cart total',
+      { ...PAID, amount_charged_cents: 8500 },
+      'charge_mismatch',
+    ],
+    ['a charge with no confirmation', { ...PAID, confirmation_number: null }, 'unconfirmed'],
+  ] as const)('%s: unknown, its cents kept', async (_name, payment, detail) => {
+    vi.stubEnv(HARDENING, 'true');
+    const on = harness({ plan: CHECKOUT, payment });
+    expect(await runBrowserUsePlanSignup(input().value, on.deps)).toMatchObject({
+      outcome: 'needs_human',
+      detail,
+      amountChargedCents: payment.amount_charged_cents,
+      charged: 'unknown',
+    });
+
+    vi.stubEnv(HARDENING, '');
+    const off = harness({ plan: CHECKOUT, payment });
+    expect(await runBrowserUsePlanSignup(input().value, off.deps)).toMatchObject({
+      detail,
+      charged: { cents: payment.amount_charged_cents },
+    });
   });
 });

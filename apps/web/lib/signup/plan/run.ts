@@ -440,7 +440,21 @@ async function runOnePlan(
   // run may exist came from it: it placed the order, its answer was never read, or the engine
   // threw once it had started. A human looks at that one.
   const pageIfReviewMayHavePlaced = async (charged: PlanCharged, detail: PlanRunDetail) => {
-    if (charged !== 'unknown' || paymentMayExist) return;
+    if (charged !== 'unknown') return;
+    // VIL-825. A payment run may exist and nobody can say what it charged.
+    if (paymentMayExist) {
+      if (!browserUseSignupHardeningEnabled()) return;
+      const page = await pageOps(database, {
+        site: 'registration_payment_unverified',
+        facts: {},
+        ref: plan.offerId,
+      });
+      console.warn(
+        { offerId: plan.offerId, detail, page },
+        'signup plans: a payment is unverified',
+      );
+      return;
+    }
     if (!reviewMayExist && detail !== 'review_placed_order' && browserUseSignupHardeningEnabled()) {
       return pageRunUnread(detail);
     }

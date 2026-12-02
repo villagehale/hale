@@ -310,6 +310,8 @@ export const OPS_PAGE_VOCABULARY = {
   registration_takeback_unverified: { notice: ['sent', 'failed', 'withheld'] },
   /** VIL-880 · Browser Use would not, or did not, turn its captcha solver off: no run goes on. */
   registration_captcha_solver: {},
+  /** VIL-825 · a plan's payment run may have charged, and nobody can say what. */
+  registration_payment_unverified: {},
   linq_effect_delivery_unknown: {},
   signup_ask_order_uncertain: {},
   signup_ask_order_unmarked: {},
@@ -468,6 +470,7 @@ const OPS_PAGE_PER_REF = [
   'registration_stop_unverified',
   'registration_takeback_unverified',
   'registration_captcha_solver',
+  'registration_payment_unverified',
   'billing_notice_unsent',
   'approved_action_dead',
 ] as const;
