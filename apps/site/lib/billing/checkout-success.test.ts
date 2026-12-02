@@ -5,7 +5,7 @@ import {
   type CheckoutSessionFacts,
   billingThreadNoticesEnabled,
   checkoutFactsFromJson,
-  checkoutSessionIdFromSearch,
+  checkoutRefFromSearch,
   checkoutSuccessStatesEnabled,
   checkoutViewForPage,
   conversionsApiEnabled,
@@ -26,16 +26,14 @@ const PAID = {
   tier: 'family' as const,
 };
 
-describe('checkoutSessionIdFromSearch', () => {
-  it('reads only session_id, never value or currency from the query', () => {
-    expect(
-      checkoutSessionIdFromSearch({
-        session_id: 'cs_test_1',
-        value: '1',
-        currency: 'USD',
-      }),
-    ).toBe('cs_test_1');
-    expect(checkoutSessionIdFromSearch({ value: '79', currency: 'CAD' })).toBeNull();
+describe('checkoutRefFromSearch', () => {
+  it('reads one well-formed ref and nothing else', () => {
+    const ref = '0123456789abcdef0123456789abcdef';
+    expect(checkoutRefFromSearch({ checkout_ref: ref })).toBe(ref);
+    for (const bad of [undefined, '', 'cs_test_1', ref.slice(1), `${ref}0`, ref.toUpperCase()]) {
+      expect(checkoutRefFromSearch({ checkout_ref: bad })).toBeNull();
+    }
+    expect(checkoutRefFromSearch({ checkout_ref: [ref, ref] })).toBeNull();
   });
 });
 
@@ -135,6 +133,7 @@ describe('conversions flag and send_to', () => {
 
 describe('the Preview bypass on calls to hale-web', () => {
   const ok = () => new Response(JSON.stringify(PAID), { status: 200 });
+  const TARGET = { sessionId: 'cs_test_1', proof: null };
 
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -149,24 +148,24 @@ describe('the Preview bypass on calls to hale-web', () => {
 
     const fetchImpl = vi.fn().mockResolvedValue(ok());
     vi.stubEnv('VERCEL_AUTOMATION_BYPASS_SECRET', '');
-    await fetchCheckoutSessionFacts('cs_test_1', 'https://app.villagehale.com', fetchImpl);
+    await fetchCheckoutSessionFacts('cs_test_1', null, 'https://app.villagehale.com', fetchImpl);
     expect((fetchImpl.mock.calls[0]?.[1] as RequestInit).headers).toBeUndefined();
 
     vi.stubEnv('VERCEL_AUTOMATION_BYPASS_SECRET', 'bypass-secret');
-    await fetchCheckoutSessionFacts('cs_test_1', 'https://app.villagehale.com', fetchImpl);
+    await fetchCheckoutSessionFacts('cs_test_1', null, 'https://app.villagehale.com', fetchImpl);
     expect((fetchImpl.mock.calls[1]?.[1] as RequestInit).headers).toEqual({
       'x-vercel-protection-bypass': 'bypass-secret',
     });
 
     fetchImpl.mockClear();
     vi.stubEnv('VERCEL_AUTOMATION_BYPASS_SECRET', '');
-    await openPricingCheckout('cs_test_1', 'https://app.villagehale.com', fetchImpl);
+    await openPricingCheckout(TARGET, 'https://app.villagehale.com', fetchImpl);
     expect((fetchImpl.mock.calls[0]?.[1] as RequestInit).headers).toEqual({
       'content-type': 'application/json',
     });
 
     vi.stubEnv('VERCEL_AUTOMATION_BYPASS_SECRET', 'bypass-secret');
-    await openPricingCheckout('cs_test_1', 'https://app.villagehale.com', fetchImpl);
+    await openPricingCheckout(TARGET, 'https://app.villagehale.com', fetchImpl);
     expect((fetchImpl.mock.calls[1]?.[1] as RequestInit).headers).toEqual({
       'content-type': 'application/json',
       'x-vercel-protection-bypass': 'bypass-secret',
@@ -180,18 +179,46 @@ describe('fetchCheckoutSessionFacts', () => {
       .fn()
       .mockResolvedValue(new Response(JSON.stringify(PAID), { status: 200 }));
     await expect(
-      fetchCheckoutSessionFacts('cs_test_1', 'https://app.villagehale.com', fetchImpl),
+      fetchCheckoutSessionFacts('cs_test_1', null, 'https://app.villagehale.com', fetchImpl),
     ).resolves.toEqual(PAID);
     // An unknown tier from the app reads as null, never a guess.
     fetchImpl.mockResolvedValueOnce(
       new Response(JSON.stringify({ ...PAID, tier: 'max' }), { status: 200 }),
     );
     await expect(
-      fetchCheckoutSessionFacts('cs_test_1', 'https://app.villagehale.com', fetchImpl),
+      fetchCheckoutSessionFacts('cs_test_1', null, 'https://app.villagehale.com', fetchImpl),
     ).resolves.toEqual({ ...PAID, tier: null });
     expect(String(fetchImpl.mock.calls[0]?.[0])).toBe(
       'https://app.villagehale.com/api/billing/checkout-session?session_id=cs_test_1',
     );
+  });
+});
+
+describe('the proof on calls to hale-web', () => {
+  const NONCE = 'n'.repeat(43);
+
+  it('travels in a header or a POST body, never in a URL', async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify(PAID), { status: 200 }));
+    await fetchCheckoutSessionFacts('cs_test_1', NONCE, 'https://app.villagehale.com', fetchImpl);
+    await openPricingCheckout(
+      { sessionId: 'cs_test_1', proof: NONCE },
+      'https://app.villagehale.com',
+      fetchImpl,
+    );
+    const calls = fetchImpl.mock.calls as unknown as Array<[string, RequestInit]>;
+    expect(calls.map(([url]) => url).join()).not.toContain(NONCE);
+    expect(calls[0]?.[1].headers).toEqual({ 'x-hale-checkout-proof': NONCE });
+    expect(JSON.parse(String(calls[1]?.[1].body))).toEqual({
+      sessionId: 'cs_test_1',
+      proof: NONCE,
+    });
+  });
+
+  it('is claimed only when hale-web says so, exactly', async () => {
+    expect(checkoutFactsFromJson({ ...PAID, proven: true })?.proven).toBe(true);
+    for (const proven of [undefined, false, 'true', 1]) {
+      expect(checkoutFactsFromJson({ ...PAID, proven })).not.toHaveProperty('proven');
+    }
   });
 });
 

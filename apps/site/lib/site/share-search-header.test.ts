@@ -2,7 +2,7 @@ import createMiddleware from 'next-intl/middleware';
 import { NextRequest, NextResponse } from 'next/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { routing } from '~/i18n/routing';
-import middleware, { stampShareSearch } from '../../middleware';
+import { pageMiddleware as middleware, stampShareSearch } from '../../middleware';
 import { CONSENT_GEO_HEADER } from './consent-region';
 import { SHARE_SEARCH_HEADER } from './share-search-header';
 

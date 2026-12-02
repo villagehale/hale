@@ -1,13 +1,28 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import sitemap from '../../../sitemap.js';
 import CheckoutSuccessPage, { generateMetadata } from './page.js';
 
-vi.mock('next/headers', () => ({ headers: vi.fn() }));
+vi.mock('next/headers', () => ({ headers: vi.fn(), cookies: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+
+const NONCE = 'n'.repeat(43);
+
+function refOf(sessionId: string): string {
+  return createHash('sha256').update(sessionId).digest('hex').slice(0, 32);
+}
+
+/** The clean address, in the browser whose cookie names this checkout. */
+function landed(sessionId: string): { checkout_ref: string } {
+  const ref = refOf(sessionId);
+  const jar = `hale_co_${ref}=${sessionId}.${NONCE}.`;
+  vi.mocked(cookies).mockResolvedValue({ toString: () => jar } as never);
+  return { checkout_ref: ref };
+}
 
 const EN = {
   params: Promise.resolve({ locale: 'en' as const }),
@@ -66,7 +81,7 @@ describe('/checkout/success', () => {
     const html = renderToStaticMarkup(
       await CheckoutSuccessPage({
         params: Promise.resolve({ locale: 'en' as const }),
-        searchParams: Promise.resolve({ session_id: 'cs_test_1' }),
+        searchParams: Promise.resolve(landed('cs_test_1')),
       }),
     );
     expect(html).toContain('You’re in.');
@@ -98,7 +113,7 @@ describe('/checkout/success', () => {
         await CheckoutSuccessPage({
           params: Promise.resolve({ locale: 'en' as const }),
           searchParams: Promise.resolve({
-            session_id: 'cs_test_t',
+            ...landed('cs_test_t'),
             plan: 'plus',
             tier: 'plus',
           } as never),
@@ -120,7 +135,7 @@ describe('/checkout/success', () => {
     const html = renderToStaticMarkup(
       await CheckoutSuccessPage({
         params: Promise.resolve({ locale: 'en' as const }),
-        searchParams: Promise.resolve({ session_id: 'cs_test_n' }),
+        searchParams: Promise.resolve(landed('cs_test_n')),
       }),
     );
     expect(html).not.toMatch(/You’re on/);
@@ -142,7 +157,7 @@ describe('/checkout/success', () => {
     const html = renderToStaticMarkup(
       await CheckoutSuccessPage({
         params: Promise.resolve({ locale: 'en' as const }),
-        searchParams: Promise.resolve({ session_id: 'cs_test_unpaid' }),
+        searchParams: Promise.resolve(landed('cs_test_unpaid')),
       }),
     );
     expect(html).not.toContain('You’re in.');
@@ -183,7 +198,7 @@ describe('/checkout/success', () => {
     const html = renderToStaticMarkup(
       await CheckoutSuccessPage({
         params: Promise.resolve({ locale: 'en' as const }),
-        searchParams: Promise.resolve({ session_id: 'cs_test_direct' }),
+        searchParams: Promise.resolve(landed('cs_test_direct')),
       }),
     );
     const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
@@ -245,7 +260,7 @@ describe('/checkout/success', () => {
     const html = renderToStaticMarkup(
       await CheckoutSuccessPage({
         params: Promise.resolve({ locale: 'en' as const }),
-        searchParams: Promise.resolve({ session_id: 'cs_test_max' }),
+        searchParams: Promise.resolve(landed('cs_test_max')),
       }),
     );
     const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
@@ -291,7 +306,7 @@ describe('/checkout/success', () => {
     const html = renderToStaticMarkup(
       await CheckoutSuccessPage({
         params: Promise.resolve({ locale: 'en' as const }),
-        searchParams: Promise.resolve({ session_id: 'cs_test_bound' }),
+        searchParams: Promise.resolve(landed('cs_test_bound')),
       }),
     );
     expect(html).toContain('Welcome to Hale Plus.');
@@ -341,7 +356,7 @@ describe('/checkout/success', () => {
     const html = renderToStaticMarkup(
       await CheckoutSuccessPage({
         params: Promise.resolve({ locale: 'en' as const }),
-        searchParams: Promise.resolve({ session_id: 'cs_test_bound_states' }),
+        searchParams: Promise.resolve(landed('cs_test_bound_states')),
       }),
     );
     const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
@@ -375,7 +390,7 @@ describe('/checkout/success', () => {
     const html = renderToStaticMarkup(
       await CheckoutSuccessPage({
         params: Promise.resolve({ locale: 'en' as const }),
-        searchParams: Promise.resolve({ session_id: 'cs_test_direct_down' }),
+        searchParams: Promise.resolve(landed('cs_test_direct_down')),
       }),
     );
     const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
@@ -387,7 +402,7 @@ describe('/checkout/success', () => {
 
   it('never reads value or currency from the query string', () => {
     const page = readFileSync(fileURLToPath(new URL('./page.tsx', import.meta.url)), 'utf8');
-    expect(page).toContain('checkoutSessionIdFromSearch');
+    expect(page).toContain('checkoutRefFromSearch');
     expect(page).toContain('fetchCheckoutSessionFacts');
     expect(page).toContain('googlePurchaseFromPaidSession');
     expect(page).toContain('metaPurchaseFromPaidSession');
@@ -425,10 +440,7 @@ function stubFacts(view: unknown, over: Record<string, unknown> = {}) {
   );
 }
 
-function pageInput(
-  locale: Locale,
-  search: Record<string, string> = { session_id: 'cs_test_state' },
-) {
+function pageInput(locale: Locale, search: Record<string, string> = landed('cs_test_state')) {
   return {
     params: Promise.resolve({ locale }),
     searchParams: Promise.resolve(search),
@@ -679,7 +691,7 @@ describe('with the flag on', () => {
       };
       vi.stubGlobal('fetch', vi.fn());
       assertNoClaim(mainOf(await renderPage('en', {})));
-      assertNoClaim(mainOf(await renderPage('en', { session_id: 'not-a-session' })));
+      assertNoClaim(mainOf(await renderPage('en', { checkout_ref: 'not-a-ref' })));
       vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network')));
       assertNoClaim(mainOf(await renderPage()));
       vi.stubGlobal(
@@ -700,11 +712,11 @@ describe('with the flag on', () => {
     expect(main).toContain('Text Hale to start.');
   });
 
-  it('reads nothing from the query string but the session id', async () => {
+  it('reads nothing from the query string but the checkout ref', async () => {
     stubFacts({ state: 'receipt' });
     const plain = await renderPage();
     const crafted = await renderPage('en', {
-      session_id: 'cs_test_state',
+      ...landed('cs_test_state'),
       tier: 'family',
       plan: 'max',
       firstName: 'Evil',
@@ -830,7 +842,7 @@ describe('the CheckoutSuccess copy', () => {
         );
       }),
     );
-    const main = mainOf(await renderPage(locale, { session_id: 'cs_test_locale' }));
+    const main = mainOf(await renderPage(locale, landed('cs_test_locale')));
     const copy = bundle(locale);
     expect(main).toContain(copy.welcomePlus);
     expect(main).toContain(copy.verifyPrompt);

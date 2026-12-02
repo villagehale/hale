@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,7 +11,12 @@ import FaqPage from '../../app/[locale]/faq/page.js';
 import LandingPage from '../../app/[locale]/page.js';
 import PricingPage from '../../app/[locale]/pricing/page.js';
 
-vi.mock('next/headers', () => ({ headers: vi.fn() }));
+const CHECKOUT_REF = createHash('sha256').update('cs_test_max').digest('hex').slice(0, 32);
+
+vi.mock('next/headers', () => ({
+  headers: vi.fn(),
+  cookies: async () => ({ toString: () => `hale_co_${CHECKOUT_REF}=cs_test_max..` }),
+}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 /**
@@ -183,7 +189,7 @@ describe('VIL-802 plan and FAQ copy', () => {
       const html = renderToStaticMarkup(
         await CheckoutSuccessPage({
           params: Promise.resolve({ locale }),
-          searchParams: Promise.resolve({ session_id: 'cs_test_max' }),
+          searchParams: Promise.resolve({ checkout_ref: CHECKOUT_REF }),
         }),
       );
       const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
