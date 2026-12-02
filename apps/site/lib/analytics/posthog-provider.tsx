@@ -11,6 +11,7 @@ import type { CheckoutIds } from './checkout-ids';
 import { type CapturedEvent, type EventProperties, PAGEVIEW, buildEvent } from './events';
 import { posthogReplayEnabled, posthogWebEnabled } from './flags';
 import { createFunnelViewTracker } from './funnel-views';
+import { dropInAppBrowserNoise } from './in-app-browser-noise';
 import { hasAnalyticsOptOut } from './opt-out';
 import { POSTHOG_PROXY_PATH, posthogUiHost } from './posthog-proxy';
 import { shownPricingHeadline, withShownPricingHeadline } from './pricing-headline';
@@ -116,8 +117,10 @@ export const POSTHOG_INIT_CONFIG = {
   mask_all_element_attributes: true,
   // The checkout id is stripped first. url-secrets then strips every other bearer,
   // including a session id, so main's attribution redaction and this checkout stay.
+  // The Instagram / Facebook in-app browser's own bridge errors are dropped first
+  // (in-app-browser-noise.ts): they are not this site's, and nothing here can guard them.
   before_send: (event) =>
-    withShownPricingHeadline(redactSecretEvent(redactMarketingEvent(event))),
+    withShownPricingHeadline(redactSecretEvent(redactMarketingEvent(dropInAppBrowserNoise(event)))),
 } satisfies Partial<Parameters<PostHog['init']>[1]>;
 
 const RECORDER_CHECK_MS = 250;
