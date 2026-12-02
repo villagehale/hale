@@ -66,6 +66,23 @@ const importTs = (rel) => import(pathToFileURL(rel).href);
  * Cached runs play the cases at once to keep CI short; live runs go one by one.
  */
 export const PRE_COACH_MS = 7_100;
+/**
+ * The router stages inside PRE_COACH_MS, from the same Preview turn's stage marks
+ * (route.ts `mark`): pickup 2826ms, then resolver+handlers done at 3034ms, then
+ * GATE 2c-3 and the screen done at 4281ms. E7: the screen's read now starts before
+ * GATE 2a (route.ts `preread`), so it overlaps the gates instead of following them.
+ * The eval runs the real screen read and takes its recorded time `s` off the tail;
+ * a read longer than the window it can hide in (3034 - 1435 resolver mark) shows.
+ */
+const PICKUP_MS = 2_826;
+const GATES_TO_HANDLERS_MS = 3_034;
+const HANDLERS_TO_SCREEN_MS = 1_247;
+const SCREEN_HIDE_WINDOW_MS = 3_034 - 1_435;
+const preCoachMs = (screenMs) =>
+  PICKUP_MS +
+  GATES_TO_HANDLERS_MS +
+  Math.max(0, HANDLERS_TO_SCREEN_MS - screenMs) +
+  Math.max(0, screenMs - SCREEN_HIDE_WINDOW_MS);
 const OWED_CORRECTIONS_STALL_MS = 8_000;
 const FIND_SEARCH_MS = 16_000;
 const WEEK_READ_MS = 300;
@@ -409,6 +426,7 @@ async function main() {
   const judgeMod = await importTs(
     join(WEB_ROOT, 'lib', 'channel', 'coach', 'find-reasoning-judge.ts'),
   );
+  const screenMod = await importTs(join(WEB_ROOT, 'lib', 'channel', 'off-domain', 'screen.ts'));
   const conditionsMod = await importTs(
     join(WEB_ROOT, 'lib', 'channel', 'coach', 'live-conditions.ts'),
   );
@@ -508,14 +526,22 @@ async function main() {
     };
     let reply = '';
     const failures = [];
+    // The router's screen read of this text (real skill, recorded time), before the coach.
+    const screenStarted = Date.now();
+    const screened = await screenMod
+      .createInboundLaneScreen(() => cachedAgentClient(`${tag}:screen`, cachedOnly, getClient, cost))
+      .read(fixture.input);
+    const screenMs = Date.now() - screenStarted;
+    if (screened.lane !== 'in_domain') failures.push(`screen sent it to ${screened.lane}`);
+    const pre = preCoachMs(screenMs);
     const startedAt = Date.now();
     let firstBubbleMs = 0;
     try {
       const result = await runtime.respond(turn, []);
-      firstBubbleMs = PRE_COACH_MS + (Date.now() - startedAt);
+      firstBubbleMs = pre + (Date.now() - startedAt);
       reply = result.reply ?? '';
     } catch (err) {
-      firstBubbleMs = PRE_COACH_MS + (Date.now() - startedAt);
+      firstBubbleMs = pre + (Date.now() - startedAt);
       failures.push(`runtime threw ${err?.name ?? 'error'}: ${err?.message ?? err}`);
     }
     const bubbles = reply === '' ? [] : replyMod.splitReplyBubbles(reply);
@@ -552,6 +578,7 @@ async function main() {
       failures.push(`judge:${verdict.score} (${verdict.reason})`);
     }
     const modelMs = [
+      `pre ${pre}`,
       ...(MODEL_MS.get(tag) ?? []),
       ...(MODEL_MS.get(`${tag}:find-judge`) ?? []).map((ms) => `judge ${ms}`),
     ];

@@ -1656,6 +1656,12 @@ async function routeChannelMessageInner(
     return 'delivered';
   };
 
+  // E7. The screen's read of this text starts now, beside GATES 2a-3, and GATE 4 is
+  // handed it. Only the read: nothing is stamped and no lane runs before GATE 4, so a
+  // turn a gate claims costs one unused screen call and nothing else. The read never
+  // rejects (a failed read opens the gate), and GATE 4 reads the same `context.body`.
+  const screenRead = deps.offDomain.preread?.(context.body);
+
   // GATE 2a — DID HALE JUST ASK THIS PARENT TO PICK? (VIL-304, disambiguation.ts.)
   //
   // FIRST, ahead of the deterministic chain, and that ordering is the point rather than a
@@ -2114,6 +2120,7 @@ async function routeChannelMessageInner(
     try {
       verdict = await withTimeout(
         deps.offDomain.consider({
+          ...(screenRead ? { reading: screenRead } : {}),
           familyId: job.family_id,
           parentUserId: job.parent_user_id,
           channelMessageId: job.channel_message_id,

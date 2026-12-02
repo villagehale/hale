@@ -31,7 +31,10 @@ last bubble.
   count of what follows, and none ends by pointing at the next one. In one text,
   a number of picks may ride in the same breath as the picks; here each pick is
   a bubble of its own, so the number has nothing to ride with and is left out.
-  The first bubble is already the first pick, or the answer itself.
+  The first bubble is already the first pick, or the answer itself. That holds
+  in every language ("hay dos opciones", "il y en a deux" are counts too), and
+  a free day on their calendar rides in the first pick's bubble, not in one of
+  its own ahead of the picks.
 - A [link-…] marker goes in the bubble about that program, never on a line by
   itself. Code leaves that page at the end of the same bubble. One page per pick.
 - Plain text in every bubble, as always.

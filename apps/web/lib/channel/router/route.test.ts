@@ -937,6 +937,70 @@ describe('routing order', () => {
     expect(result.handler).toBe('health');
   });
 
+  it('starts the screen read before the handlers and hands GATE 4 that same read (E7)', async () => {
+    const order: string[] = [];
+    const reading = screenedAs(IN_DOMAIN);
+    let given: Promise<LaneReading> | undefined;
+    const started: Promise<LaneReading>[] = [];
+    const lane: OffDomainLane = {
+      preread(text) {
+        order.push(`preread:${text}`);
+        const read = Promise.resolve(reading);
+        started.push(read);
+        return read;
+      },
+      async consider(input) {
+        order.push('consider');
+        given = input.reading;
+        input.onScreened?.(await (input.reading as Promise<LaneReading>));
+        return IN_DOMAIN;
+      },
+    };
+    const handler = passingHandler('approval');
+    const watched: DeterministicHandler = {
+      ...handler,
+      async handle(db, ctx) {
+        order.push('handler');
+        return handler.handle(db, ctx);
+      },
+    };
+    const h = harness({
+      context: { body: 'anything on saturday' },
+      handlers: [watched],
+      offDomain: lane,
+    });
+
+    const result = await routeChannelMessage(h.deps, job());
+
+    expect(result.status).toBe('agent_replied');
+    expect(order).toEqual(['preread:anything on saturday', 'handler', 'consider']);
+    expect(started).toHaveLength(1);
+    expect(given).toBe(started[0]);
+  });
+
+  it('a turn a handler claims runs the read but never GATE 4 (E7)', async () => {
+    let prereads = 0;
+    const lane = fakeLane(IN_DOMAIN);
+    const withRead: OffDomainLane = {
+      consider: (input) => lane.consider(input),
+      preread: async () => {
+        prereads += 1;
+        return screenedAs(IN_DOMAIN);
+      },
+    };
+    const h = harness({
+      context: { body: 'done' },
+      handlers: [claimingHandler('health', 'Ok.')],
+      offDomain: withRead,
+    });
+
+    const result = await routeChannelMessage(h.deps, job());
+
+    expect(result.status).toBe('handled');
+    expect(prereads).toBe(1);
+    expect(lane.calls).toBe(0);
+  });
+
   it('reaches the coach only when every handler declines', async () => {
     const declining = [passingHandler('approval'), passingHandler('health')];
     const coach = fakeCoach();

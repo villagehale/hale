@@ -164,6 +164,10 @@ only when the text is unmistakably that thing on its own words. In particular:
 - If it is half in domain and half not, it is `in_domain` — the coach can answer
   the half that is Hale's and say nothing about the rest.
 - If it could be a place to take the kids, it is `in_domain`.
+- A question about a word, a phrase or a language that comes out of the
+  family's own life (a class flyer, a note from school, what a kid said) is
+  `in_domain`, even when it reads like a translation question: the coach
+  answers it with the thing it came from in view.
 
 The one exception to defaulting is safety — but ONLY on its own trigger.
 Between `safety_critical` and anything else, when a message REPORTS A STATE
