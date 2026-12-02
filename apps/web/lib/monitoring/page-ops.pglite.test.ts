@@ -213,6 +213,31 @@ describe('pageOps: the one primitive', () => {
     ]);
   });
 
+  it("a monthly cap's page goes once a Toronto month, whatever the sweep's cleanup does", async () => {
+    const page = { site: 'registration_spend_month_80' as const, facts: {}, count: 84 };
+    const text = 'Hale: ops page. site registration_spend_month_80. count 84.';
+    expect(await pageOps(db.database, page, { post, now: new Date('2026-12-02T15:00:00Z') })).toBe(
+      'paged',
+    );
+    // The failure-page cron clears claims older than its seven-day lookback.
+    const later = new Date('2026-12-20T15:00:00Z');
+    await pageFailureAlerts(db.database, { post, now: later });
+    expect(await pageOps(db.database, page, { post, now: later })).toBe('already_paged');
+    // Toronto's January begins at 05:00 UTC.
+    expect(await pageOps(db.database, page, { post, now: new Date('2027-01-01T04:59:59Z') })).toBe(
+      'already_paged',
+    );
+    expect(await pageOps(db.database, page, { post, now: new Date('2027-01-01T05:00:00Z') })).toBe(
+      'paged',
+    );
+    expect(posted).toEqual([text, text]);
+    // December's claim goes once the lookback has left December; January's stays.
+    await pageFailureAlerts(db.database, { post, now: new Date('2027-01-09T00:00:00Z') });
+    expect((await claims(OPS_PAGE_ROUTE)).map((row) => row.windowStart.toISOString())).toEqual([
+      '2027-01-01T05:00:00.000Z',
+    ]);
+  });
+
   it('a post that did not leave releases the claim, so the next occurrence pages', async () => {
     const page = { site: 'group_plan_unwritten' as const, facts: { change: 'moved' as const } };
     const refused = async () => 'failed' as const;

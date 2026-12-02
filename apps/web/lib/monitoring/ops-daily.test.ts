@@ -183,6 +183,24 @@ describe('composeOpsDailyPost', () => {
     expect(composeOpsDailyPost(SAMPLE)).not.toContain('Priority support:');
   });
 
+  it('adds one dollars-only line for both Browser Use caps while the month cap is lit', () => {
+    const text = composeOpsDailyPost({
+      ...SAMPLE,
+      browserUse: { registrationUsd: 42.1, watchUsd: 3.2 },
+    });
+    expect(text).toContain(
+      'Browser Use: registrations $42.10 of $100.00 this month | watch $3.20 of $15.00 in 30 days',
+    );
+    expect(text).not.toMatch(UUID);
+    expect(text).not.toMatch(NON_ASCII);
+    expect(
+      composeOpsDailyPost({ ...ZERO, browserUse: { registrationUsd: null, watchUsd: null } }),
+    ).toContain(
+      'Browser Use: registrations n/a of $100.00 this month | watch n/a of $15.00 in 30 days',
+    );
+    expect(composeOpsDailyPost(SAMPLE)).not.toContain('Browser Use:');
+  });
+
   it('still posts on a day with no families, so silence never reads as an outage', () => {
     expect(composeOpsDailyPost(ZERO)).toBe(
       [

@@ -1,19 +1,30 @@
 import { schema } from '@hale/db';
-import { and, eq, sql } from 'drizzle-orm';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { and, asc, eq, sql } from 'drizzle-orm';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ASK_TIE_WINDOW_MS } from '~/lib/channel/router/open-questions';
+import { pageFailureAlerts } from '~/lib/monitoring/failure-page';
 import { sentSignupText } from '~/lib/signup/sent-text.fixture';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
 import { loadLiveAsks } from './asks';
+import { browserUseApi } from './browser-use/client';
+import { REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV } from './browser-use/flag';
 import { AUTHORIZED_SIGNUP_ENABLED_ENV } from './flag';
 import { authorizedSignupHandler } from './handler';
+import { BROWSER_USE_REGISTRATION_RESERVE_USD } from './run';
 import {
   AskOrderUnmarked,
+  BROWSER_USE_COST_FINAL_AFTER_MS,
+  BROWSER_USE_COST_GIVE_UP_MS,
   askStamp,
+  browserUseMonthSpendUsd,
+  browserUseRegistrationSpendUsd,
   loadLastAsked,
   loadPendingOffer,
   loadPendingOffers,
+  reconcileBrowserUseSpend,
+  recordBrowserUseCost,
   recordSignupOffer,
+  reserveBrowserUseAllowance,
 } from './store';
 
 // Invented hosts and programs only.
@@ -552,5 +563,362 @@ describe('the sign-up asks, ranked with the open questions', () => {
     vi.spyOn(console, 'info').mockImplementation(() => {});
     await askStamp(db.database, about)();
     expect(await handler.offListAsks?.(db.database, ctx(f))).toEqual([{ askedAt: null }]);
+  });
+});
+
+describe('the month cap on Browser Use registrations (VIL-870)', () => {
+  const OPS_WEBHOOK = 'https://hooks.slack.test/ops-fixture';
+  // Inside one Toronto month, well clear of both of its ends.
+  const AT = new Date('2026-12-10T17:00:00.000Z');
+  const ALLOWANCE = 6;
+  const LOCK_HELD = `select count(*)::int as n from pg_locks where locktype = 'advisory' and objid = 7340025 and granted`;
+  let posted: string[];
+  let offerSeq = 0;
+
+  beforeEach(async () => {
+    vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, 'true');
+    posted = [];
+    vi.stubEnv('OPS_SLACK_WEBHOOK_URL', OPS_WEBHOOK);
+    vi.stubGlobal('fetch', async (url: string, init?: { body?: string }) => {
+      if (url === OPS_WEBHOOK) posted.push(JSON.parse(init?.body ?? '{}').text);
+      return new Response('ok', { status: 200 });
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    await db.database.delete(schema.browserUseSpend);
+    await db.database.update(schema.authorizedSignupOffers).set({ browserUseCostUsd: null });
+    await db.database.delete(schema.rateLimits);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  async function anOffer() {
+    const f = await family();
+    offerSeq += 1;
+    const stored = await record(f, GYM_URL, 'Gymnastics Tots', offerSeq);
+    if (!stored.ok) throw new Error(stored.reason);
+    return { familyId: f.familyId, offerId: stored.id };
+  }
+  type Offer = Awaited<ReturnType<typeof anOffer>>;
+  const reserve = (offer: Offer, now: Date, allowanceUsd = ALLOWANCE) =>
+    reserveBrowserUseAllowance(db.database, {
+      ...offer,
+      allowanceUsd,
+      reserveUsd: BROWSER_USE_REGISTRATION_RESERVE_USD,
+      now,
+    });
+  const settle = (offer: Offer, costUsd: string | null, now: Date, sessionId = 'bu-session-1') =>
+    recordBrowserUseCost(db.database, { ...offer, sessionCostUsd: costUsd, sessionId, now });
+  /** A probe's cost, written the way the ledger says to write one. */
+  const probe = (usd: string, at: Date) =>
+    db.exec(
+      `insert into browser_use_spend (kind, cost_usd, reserved_at) values ('probe', ${usd}, '${at.toISOString()}')`,
+    );
+  const monthUsd = (at: Date) => browserUseMonthSpendUsd(db.database, at);
+  const ledger = () =>
+    db.database
+      .select({
+        offerId: schema.browserUseSpend.offerId,
+        costUsd: schema.browserUseSpend.costUsd,
+        sessionId: schema.browserUseSpend.sessionId,
+        settled: sql<boolean>`${schema.browserUseSpend.settledAt} is not null`,
+      })
+      .from(schema.browserUseSpend)
+      .orderBy(asc(schema.browserUseSpend.id));
+  /** Browser Use's session cost endpoint, through the real client. */
+  function costApi(answer: (sessionId: string) => Response | Promise<Response>) {
+    const asked: string[] = [];
+    const api = browserUseApi({
+      apiKey: 'test-key',
+      fetch: async (url) => {
+        const sessionId = decodeURIComponent(/\/sessions\/([^/]+)\/cost$/.exec(url)?.[1] ?? '');
+        asked.push(sessionId);
+        return answer(sessionId);
+      },
+    });
+    return { api, asked };
+  }
+  const cost = (totalCostUsd: unknown) => Response.json({ sessionId: 's', totalCostUsd });
+
+  it.each([
+    // Toronto is on daylight time at the end of July: August begins at 04:00 UTC.
+    ['August, on daylight time', '2026-08-01T04:00:00.000Z'],
+    // Daylight time ended in November: December begins at 05:00 UTC.
+    ['December, on standard time', '2026-12-01T05:00:00.000Z'],
+    // Daylight time ends at 02:00 on November 1, after the month has begun on it.
+    ['November, the day daylight time ends', '2026-11-01T04:00:00.000Z'],
+  ])('a month boundary resets the cap at Toronto midnight: %s', async (_name, boundary) => {
+    const start = new Date(boundary);
+    const before = new Date(start.getTime() - 1);
+    await probe('95', before);
+    expect(await reserve(await anOffer(), before)).toEqual({ ok: false, spentUsd: 95 });
+    expect(await reserve(await anOffer(), start)).toEqual({ ok: true, spentUsd: 0 });
+    expect(await monthUsd(before)).toBe(95);
+    expect(await monthUsd(start)).toBe(ALLOWANCE);
+  });
+
+  it('a run reserved before midnight on the last day counts in that month, however late it ends', async () => {
+    // November 30 at 23:58 in Toronto, and December 1 at 00:30.
+    const reservedAt = new Date('2026-12-01T04:58:00.000Z');
+    const endedAt = new Date('2026-12-01T05:30:00.000Z');
+    const offer = await anOffer();
+    await reserve(offer, reservedAt);
+    await settle(offer, '0.400000', endedAt);
+    expect(await monthUsd(reservedAt)).toBeCloseTo(0.4);
+    expect(await monthUsd(endedAt)).toBe(0);
+  });
+
+  it('concurrent reservations never take more than the cap', async () => {
+    const offers: Offer[] = [];
+    for (let i = 0; i < 20; i += 1) offers.push(await anOffer());
+    const results = await Promise.all(offers.map((offer) => reserve(offer, AT)));
+    expect(results.filter((result) => result.ok)).toHaveLength(16);
+    expect(await monthUsd(AT)).toBe(96);
+  });
+
+  it('reads the month while it holds the reserve lock, the one the all-time reserve takes', async () => {
+    const held: number[] = [];
+    const realTransaction = db.client.transaction.bind(db.client);
+    vi.spyOn(db.client, 'transaction').mockImplementation(((
+      fn: (tx: unknown) => Promise<unknown>,
+    ) =>
+      realTransaction((tx) =>
+        fn(
+          new Proxy(tx, {
+            get(target, prop, receiver) {
+              if (prop !== 'query') return Reflect.get(target, prop, receiver);
+              return async (text: string, ...rest: unknown[]) => {
+                if (/sum\(.*browser_use_spend|sum\(.*browser_use_cost_usd/s.test(text)) {
+                  const locks = await target.query<{ n: number }>(LOCK_HELD);
+                  held.push(locks.rows[0]?.n ?? 0);
+                }
+                return (target.query as (...args: unknown[]) => unknown)(text, ...rest);
+              };
+            },
+          }),
+        ),
+      )) as never);
+    await reserve(await anOffer(), AT);
+    vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, '');
+    await reserve(await anOffer(), AT);
+    // Positive control: outside the reservation the lock is not held.
+    expect((await db.client.query<{ n: number }>(LOCK_HELD)).rows).toEqual([{ n: 0 }]);
+    expect(held).toEqual([1, 1]);
+  });
+
+  it('a session cost replaces the allowance only once it is final, and an unread one keeps it', async () => {
+    const offer = await anOffer();
+    await reserve(offer, AT);
+    await settle(offer, null, AT, 'bu-session-live');
+    // An ending that knows no session leaves the one already kept.
+    await recordBrowserUseCost(db.database, {
+      ...offer,
+      sessionCostUsd: null,
+      sessionId: null,
+      now: AT,
+    });
+    expect(await ledger()).toEqual([
+      { offerId: offer.offerId, costUsd: '6.000000', sessionId: 'bu-session-live', settled: false },
+    ]);
+    const answers: Response[] = [
+      new Response('upstream', { status: 503 }),
+      cost('NaN'),
+      cost(null),
+      cost('0.412000'),
+    ];
+    const { api, asked } = costApi(() => answers.shift() ?? cost('9.000000'));
+    const early = new Date(AT.getTime() + BROWSER_USE_COST_FINAL_AFTER_MS - 60_000);
+    expect(await reconcileBrowserUseSpend(db.database, { api, now: early })).toEqual({
+      skipped: null,
+      settled: 0,
+      unread: 0,
+    });
+    expect(asked).toEqual([]);
+    const final = new Date(AT.getTime() + BROWSER_USE_COST_FINAL_AFTER_MS);
+    for (let failed = 0; failed < 3; failed += 1) {
+      expect(await reconcileBrowserUseSpend(db.database, { api, now: final })).toEqual({
+        skipped: null,
+        settled: 0,
+        unread: 1,
+      });
+      expect(await monthUsd(AT)).toBe(ALLOWANCE);
+    }
+    expect(await reconcileBrowserUseSpend(db.database, { api, now: final })).toEqual({
+      skipped: null,
+      settled: 1,
+      unread: 0,
+    });
+    expect(asked).toEqual(Array(4).fill('bu-session-live'));
+    expect(await monthUsd(AT)).toBeCloseTo(0.412);
+    expect(await ledger()).toEqual([
+      { offerId: offer.offerId, costUsd: '0.412000', sessionId: null, settled: true },
+    ]);
+    // Read once: a later answer changes nothing.
+    await reconcileBrowserUseSpend(db.database, { api, now: final });
+    expect(asked).toHaveLength(4);
+    expect(await monthUsd(AT)).toBeCloseTo(0.412);
+  });
+
+  it('a run that settles itself while its cost is being read keeps its own figure', async () => {
+    const offer = await anOffer();
+    await reserve(offer, AT);
+    await settle(offer, null, AT, 'bu-session-live');
+    const final = new Date(AT.getTime() + BROWSER_USE_COST_FINAL_AFTER_MS);
+    const { api } = costApi(async () => {
+      await settle(offer, '0.050000', final);
+      return cost('9.000000');
+    });
+    expect(await reconcileBrowserUseSpend(db.database, { api, now: final })).toEqual({
+      skipped: null,
+      settled: 0,
+      unread: 0,
+    });
+    expect(await ledger()).toEqual([
+      { offerId: offer.offerId, costUsd: '0.050000', sessionId: null, settled: true },
+    ]);
+  });
+
+  it('a cost still unread after a week is not asked for again and keeps the allowance', async () => {
+    const offer = await anOffer();
+    await reserve(offer, AT);
+    await settle(offer, null, AT, 'bu-session-gone');
+    const { api, asked } = costApi(() => new Response('gone', { status: 404 }));
+    const week = new Date(AT.getTime() + BROWSER_USE_COST_GIVE_UP_MS);
+    expect(await reconcileBrowserUseSpend(db.database, { api, now: week })).toEqual({
+      skipped: null,
+      settled: 0,
+      unread: 0,
+    });
+    expect(asked).toEqual([]);
+    expect(await ledger()).toEqual([
+      { offerId: offer.offerId, costUsd: '6.000000', sessionId: null, settled: false },
+    ]);
+    // Positive control: a day earlier it is still asked.
+    const live = await anOffer();
+    await reserve(live, AT);
+    await settle(live, null, AT, 'bu-session-asked');
+    await reconcileBrowserUseSpend(db.database, {
+      api,
+      now: new Date(week.getTime() - 24 * 60 * 60_000),
+    });
+    expect(asked).toEqual(['bu-session-asked']);
+  });
+
+  it('names a missing Browser Use key and reads nothing', async () => {
+    const offer = await anOffer();
+    await reserve(offer, AT);
+    await settle(offer, null, AT, 'bu-session-live');
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await reconcileBrowserUseSpend(db.database, { api: null, now: AT })).toEqual({
+      skipped: 'not_configured',
+    });
+    expect(await monthUsd(AT)).toBe(ALLOWANCE);
+  });
+
+  it('a reservation left by a killed process costs the full allowance, for good, in its month', async () => {
+    const killed = await anOffer();
+    await reserve(killed, AT);
+    const { api, asked } = costApi(() => cost('0.010000'));
+    const monthLater = new Date(AT.getTime() + 31 * 24 * 60 * 60_000);
+    await reconcileBrowserUseSpend(db.database, { api, now: monthLater });
+    expect(asked).toEqual([]);
+    expect(await monthUsd(AT)).toBe(ALLOWANCE);
+    expect(await monthUsd(monthLater)).toBe(0);
+  });
+
+  it('an offer reserved twice keeps both reservations: a run again never lowers the first', async () => {
+    const offer = await anOffer();
+    await reserve(offer, AT);
+    // The first run's sweep died. The plan is run again, and that run ends with its cost.
+    await reserve(offer, new Date(AT.getTime() + 20 * 60_000));
+    await settle(offer, '0.090000', new Date(AT.getTime() + 30 * 60_000));
+    expect(await monthUsd(AT)).toBeCloseTo(6.09);
+    // The all-time reserve's single column says only the last run's cost.
+    vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, '');
+    expect(await browserUseRegistrationSpendUsd(db.database)).toBeCloseTo(0.09);
+    vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, 'true');
+    // A second ending of the settled run cannot reach the earlier, open one.
+    await settle(offer, '0.000000', new Date(AT.getTime() + 40 * 60_000));
+    expect(await ledger()).toEqual([
+      { offerId: offer.offerId, costUsd: '6.000000', sessionId: null, settled: false },
+      { offerId: offer.offerId, costUsd: '0.090000', sessionId: null, settled: true },
+    ]);
+  });
+
+  it("a family's erasure keeps what its runs spent", async () => {
+    const offer = await anOffer();
+    await reserve(offer, AT);
+    await settle(offer, '0.500000', AT);
+    await db.database.delete(schema.families).where(eq(schema.families.id, offer.familyId));
+    expect(await ledger()).toEqual([
+      { offerId: null, costUsd: '0.500000', sessionId: null, settled: true },
+    ]);
+    expect(await monthUsd(AT)).toBeCloseTo(0.5);
+  });
+
+  it('a probe is a row of its own and counts against the same cap', async () => {
+    await probe('1.25', AT);
+    await probe('93.75', AT);
+    expect(await reserve(await anOffer(), AT)).toEqual({ ok: false, spentUsd: 95 });
+    await expect(probe('-1', AT)).rejects.toThrow(/browser_use_spend_cost_chk/);
+  });
+
+  it('a cost written while the cap was off joins the month at the next reservation', async () => {
+    vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, '');
+    const before = await anOffer();
+    expect(await reserve(before, AT)).toEqual({ ok: true, spentUsd: 0 });
+    expect(await ledger()).toEqual([]);
+    vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, 'true');
+    await probe('89', AT);
+    // 89 + the run held while the cap was off + this one would pass 100.
+    expect(await reserve(await anOffer(), AT)).toEqual({ ok: false, spentUsd: 95 });
+    // That run ends now, with its real cost.
+    await settle(before, '0.300000', AT);
+    expect(await monthUsd(AT)).toBeCloseTo(89.3);
+  });
+
+  it('pages #ops once at 80% and once at 100% a month, whatever cleans up claims between', async () => {
+    const reserveAt = async (at: Date) => reserve(await anOffer(), at);
+    for (let i = 0; i < 13; i += 1) await reserveAt(AT);
+    expect(posted).toEqual([]);
+    await reserveAt(AT);
+    expect(posted).toEqual(['Hale: ops page. site registration_spend_month_80. count 84.']);
+    // The failure-page cron clears claims older than its lookback, ten days on.
+    const later = new Date(AT.getTime() + 10 * 24 * 60 * 60_000);
+    await pageFailureAlerts(db.database, { now: later, post: async () => 'sent' });
+    await reserveAt(later);
+    await reserveAt(later);
+    expect(await reserveAt(later)).toEqual({ ok: false, spentUsd: 96 });
+    expect(await reserveAt(later)).toEqual({ ok: false, spentUsd: 96 });
+    expect(posted).toEqual([
+      'Hale: ops page. site registration_spend_month_80. count 84.',
+      'Hale: ops page. site registration_spend_month_full. count 96.',
+    ]);
+    // January pages again.
+    const january = new Date('2027-01-05T17:00:00.000Z');
+    for (let i = 0; i < 14; i += 1) await reserveAt(january);
+    expect(posted).toHaveLength(3);
+    expect(posted[2]).toBe('Hale: ops page. site registration_spend_month_80. count 84.');
+  });
+
+  it('off, a reservation is the all-time reserve and never touches the ledger, as before its migration', async () => {
+    vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, '');
+    const first = await anOffer();
+    const second = await anOffer();
+    await db.exec('alter table browser_use_spend rename to browser_use_spend_absent');
+    try {
+      expect(await reserve(first, AT, 20.5)).toEqual({ ok: true, spentUsd: 0 });
+      expect(await reserve(second, AT, 5)).toEqual({ ok: false, spentUsd: 20.5 });
+      await settle(first, null, AT, 'bu-session-live');
+      expect(await browserUseRegistrationSpendUsd(db.database)).toBeCloseTo(20.5);
+      await settle(first, '0.300000', AT);
+      expect(await browserUseRegistrationSpendUsd(db.database)).toBeCloseTo(0.3);
+    } finally {
+      await db.exec('alter table browser_use_spend_absent rename to browser_use_spend');
+    }
+    expect(posted).toEqual([]);
   });
 });

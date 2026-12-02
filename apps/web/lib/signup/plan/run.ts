@@ -416,6 +416,8 @@ async function runOnePlan(
 
   // A run an earlier sweep started already holds its allowance.
   let allowanceHeld = held !== null;
+  // The Browser Use session the plan's run is in, for its cost when the run ends unread.
+  let runSessionId = held?.sessionId ?? null;
   let engineRan = false;
   // Once a paying checkpoint stands, a payment run may exist: an engine that throws after it
   // cannot say nothing was charged.
@@ -559,14 +561,13 @@ async function runOnePlan(
     // hold until the session's real cost replaces it.
     const started = result.started ?? (held !== null || unreadMayHavePaid);
     const settled = result.sessionCostUsd ?? released ?? (allowanceHeld && !started ? '0' : null);
-    if (settled !== null) {
-      await recordBrowserUseCost(database, {
-        offerId: plan.offerId,
-        familyId: plan.familyId,
-        sessionCostUsd: settled,
-        now,
-      });
-    }
+    await recordBrowserUseCost(database, {
+      offerId: plan.offerId,
+      familyId: plan.familyId,
+      sessionCostUsd: settled,
+      sessionId: runSessionId,
+      now,
+    });
     // VIL-825. Hardened, a sign-up that may have charged is not given back as one never used.
     const mayHaveCharged = result.charged === 'unknown' && browserUseSignupHardeningEnabled();
     const seasonKey = bound?.approved?.seasonKey ?? null;
@@ -695,6 +696,7 @@ async function runOnePlan(
         'signup plans: browser use engine threw',
       );
       const ids = err instanceof BrowserUseEngineThrew ? err : null;
+      runSessionId = ids?.sessionId ?? runSessionId;
       const reviewStarted = err instanceof PlanEngineThrew && err.reviewStarted;
       if (reviewStarted) reviewMayExist = true;
       // VIL-825. Hardened, a throw once the first run exists, or once its create had left the
@@ -743,6 +745,7 @@ async function runOnePlan(
       await audit({ step: 'plan_checkpointed', phase: result.resume.phase, host });
       return { offerId: plan.offerId, outcome: 'checkpointed', phase: result.resume.phase };
     }
+    runSessionId = result.sessionId ?? runSessionId;
     if (result.outcome === 'options_mismatch' || result.detail === 'password_rejected') {
       const parked = await parkAndTell(database, plan, result, now, host, deps);
       if (parked) return parked;
@@ -1086,14 +1089,13 @@ async function parkAndTell(
     now,
   });
   if (parked === 'ops_stopped') return null;
-  if (result.sessionCostUsd) {
-    await recordBrowserUseCost(database, {
-      offerId: plan.offerId,
-      familyId: plan.familyId,
-      sessionCostUsd: result.sessionCostUsd,
-      now,
-    });
-  }
+  await recordBrowserUseCost(database, {
+    offerId: plan.offerId,
+    familyId: plan.familyId,
+    sessionCostUsd: result.sessionCostUsd,
+    sessionId: result.sessionId,
+    now,
+  });
   const kind: PlanNoticeKind = passwordRejected ? 'password_rejected' : 'options_mismatch';
   const facts = {
     kind,

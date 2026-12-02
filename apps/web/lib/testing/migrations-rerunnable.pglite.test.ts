@@ -650,3 +650,53 @@ describe('stranded_people', () => {
     ).rejects.toThrow(/stranded_people_pkey/);
   });
 });
+
+/** VIL-870 · the Browser Use spend ledger, found by suffix so it survives renumbering. */
+describe('browser_use_spend', () => {
+  const FILE = migrationFiles().find((f) => f.endsWith('_browser_use_spend.sql'));
+  const files = migrationFiles();
+  const before = files[files.indexOf(FILE as string) - 1];
+  let db: TestDb;
+
+  // Booted in a hook, never inside it(): a replay through `before` runs past 5s on CI.
+  beforeAll(async () => {
+    db = await createTestDb(before);
+  });
+
+  afterAll(async () => {
+    await db.close();
+  });
+
+  it('applies twice over a standing row, with row-level security on, and keeps a cost when its family goes', async () => {
+    expect(FILE).toMatch(/^\d{4}_browser_use_spend\.sql$/);
+    await db.applyMigration(FILE as string);
+    const { familyId, parentUserId } = await seedFamily(db.database, 'Ledger Family');
+    const child = await db.client.query<{ id: string }>(
+      `INSERT INTO children (family_id, name, date_of_birth) VALUES ('${familyId}', 'Ada', '2023-01-01') RETURNING id`,
+    );
+    const offer = await db.client.query<{ id: string }>(
+      `INSERT INTO authorized_signup_offers (family_id, child_id, parent_user_id, activity_key, registration_url, provider_host, sessions)
+       VALUES ('${familyId}', '${child.rows[0]?.id}', '${parentUserId}', 'swim', 'https://register.example-rec.test/x', 'register.example-rec.test', '[]') RETURNING id`,
+    );
+    await db.exec(
+      `INSERT INTO browser_use_spend (kind, offer_id, cost_usd) VALUES ('registration', '${offer.rows[0]?.id}', 6)`,
+    );
+    await expect(db.applyMigration(FILE as string)).resolves.toBeUndefined();
+
+    const table = await db.client.query<{ relrowsecurity: boolean }>(
+      "SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass('public.browser_use_spend')",
+    );
+    expect(table.rows).toEqual([{ relrowsecurity: true }]);
+    await db.exec(`DELETE FROM families WHERE id = '${familyId}'`);
+    const rows = await db.client.query<{ offer_id: string | null; cost_usd: string }>(
+      'SELECT offer_id, cost_usd FROM browser_use_spend',
+    );
+    expect(rows.rows).toEqual([{ offer_id: null, cost_usd: '6.000000' }]);
+    await expect(
+      db.exec(`INSERT INTO browser_use_spend (kind, cost_usd) VALUES ('refund', 1)`),
+    ).rejects.toThrow(/browser_use_spend_kind_chk/);
+    await expect(
+      db.exec(`INSERT INTO browser_use_spend (kind, cost_usd) VALUES ('probe', -1)`),
+    ).rejects.toThrow(/browser_use_spend_cost_chk/);
+  });
+});

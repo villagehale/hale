@@ -1,8 +1,11 @@
 import { type Database, schema } from '@hale/db';
 import { deriveStage } from '@hale/types';
-import { and, desc, eq, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { spendMonth } from '~/lib/memory/period';
 import { pageOps } from '~/lib/monitoring/failure-page';
 import { redactSignupAudit } from './audit';
+import type { BrowserUseApi } from './browser-use/client';
+import { registrationMonthlySpendCapEnabled } from './browser-use/flag';
 import { signupProviderHost } from './consent';
 import { normalizeSession } from './forms/details';
 import type { SignupTermsShown } from './terms/types';
@@ -669,25 +672,72 @@ export async function loadBusy(database: Database, familyId: string): Promise<Bu
   });
 }
 
+/** A cost as Browser Use writes it. Anything else is a cost that was not read. */
+const COST_USD = /^\d+(\.\d+)?$/;
+
 /**
  * The Browser Use session's full cost (model, search, browser time, proxy),
  * read from GET /sessions/{id}/cost after its browser stopped. A run's own
- * totalCostUsd covers the model only.
+ * totalCostUsd covers the model only. With the monthly cap on (VIL-870) it also
+ * settles the offer's last reservation. A cost that was not read leaves that
+ * reservation at its allowance, with the ended run's session kept for
+ * {@link reconcileBrowserUseSpend}.
  */
 export async function recordBrowserUseCost(
   database: Database,
-  input: { offerId: string; familyId: string; sessionCostUsd: string; now: Date },
+  input: {
+    offerId: string;
+    familyId: string;
+    sessionCostUsd: string | null;
+    /** The session of the run that ended, when one is known. */
+    sessionId: string | null;
+    now: Date;
+  },
 ): Promise<void> {
-  if (!/^\d+(\.\d+)?$/.test(input.sessionCostUsd)) return;
+  const costUsd =
+    input.sessionCostUsd !== null && COST_USD.test(input.sessionCostUsd)
+      ? input.sessionCostUsd
+      : null;
+  if (costUsd !== null) {
+    await database
+      .update(schema.authorizedSignupOffers)
+      .set({ browserUseCostUsd: costUsd, updatedAt: input.now })
+      .where(
+        and(
+          eq(schema.authorizedSignupOffers.id, input.offerId),
+          eq(schema.authorizedSignupOffers.familyId, input.familyId),
+        ),
+      );
+  }
+  if (!registrationMonthlySpendCapEnabled() || (costUsd === null && input.sessionId === null)) {
+    return;
+  }
+  const spend = schema.browserUseSpend;
+  // The offer's last reservation only: an earlier one still open is a run nobody saw end.
   await database
-    .update(schema.authorizedSignupOffers)
-    .set({ browserUseCostUsd: input.sessionCostUsd, updatedAt: input.now })
+    .update(spend)
+    .set(
+      costUsd === null
+        ? { sessionId: input.sessionId, endedAt: input.now }
+        : { costUsd, sessionId: null, settledAt: input.now },
+    )
     .where(
       and(
-        eq(schema.authorizedSignupOffers.id, input.offerId),
-        eq(schema.authorizedSignupOffers.familyId, input.familyId),
+        eq(
+          spend.id,
+          sql`(select max(s.id) from browser_use_spend s where s.offer_id = ${input.offerId})`,
+        ),
+        isNull(spend.settledAt),
       ),
     );
+}
+
+/** Fail closed: a total that cannot be read counts as unlimited spend, so no
+ * Browser Use run starts on an unknown balance. */
+function spendUsd(row: { total: string | null } | undefined): number {
+  if (!row || row.total === null || row.total === undefined) return Number.POSITIVE_INFINITY;
+  const total = Number(row.total);
+  return Number.isFinite(total) && total >= 0 ? total : Number.POSITIVE_INFINITY;
 }
 
 /**
@@ -704,31 +754,79 @@ export async function browserUseRegistrationSpendUsd(database: Database): Promis
       >`coalesce(sum(${schema.authorizedSignupOffers.browserUseCostUsd}), 0)`,
     })
     .from(schema.authorizedSignupOffers);
-  // Fail closed: a total that cannot be read counts as unlimited spend, so no
-  // Browser Use run starts on an unknown balance.
-  if (!row || row.total === null || row.total === undefined) return Number.POSITIVE_INFINITY;
-  const total = Number(row.total);
-  return Number.isFinite(total) && total >= 0 ? total : Number.POSITIVE_INFINITY;
+  return spendUsd(row);
+}
+
+/**
+ * VIL-870 · everything Browser Use registrations and probes cost or hold in the Toronto month
+ * `now` falls in: each reservation made in that month, at its allowance until its real cost
+ * replaced it. A run counts in the month it was reserved in, whenever it ends.
+ */
+export async function browserUseMonthSpendUsd(database: Database, now: Date): Promise<number> {
+  const spend = schema.browserUseSpend;
+  const month = spendMonth(now);
+  const [row] = await database
+    .select({ total: sql<string | null>`coalesce(sum(${spend.costUsd}), 0)` })
+    .from(spend)
+    .where(and(gte(spend.reservedAt, month.start), lt(spend.reservedAt, month.end)));
+  return spendUsd(row);
+}
+
+/**
+ * A cost written while the monthly cap was off has no ledger row. It joins the ledger at the
+ * next reservation, in the month its offer was last written, so a run held or finished before
+ * the cap was lit still counts.
+ */
+async function ledgerEarlierCosts(tx: Database): Promise<void> {
+  await tx.execute(sql`
+    insert into browser_use_spend (kind, offer_id, reserved_at, cost_usd)
+    select 'registration', o.id, o.updated_at, o.browser_use_cost_usd
+    from authorized_signup_offers o
+    where o.browser_use_cost_usd > 0
+      and not exists (select 1 from browser_use_spend s where s.offer_id = o.id)`);
 }
 
 /** Serializes reservations across every instance (any fixed 64-bit key). */
 const REGISTRATION_RESERVE_LOCK = 7_340_025;
+
+/** VIL-870 · approved by Barton on Dec 1, 2026, in place of the all-time reserve. */
+export const BROWSER_USE_REGISTRATION_MONTH_CAP_USD = 100;
+/** The share of the month's cap at which #ops hears, once a month. */
+const MONTH_CAP_WARN_SHARE = 0.8;
 
 /**
  * Atomically holds `allowanceUsd` against the global registration reserve on
  * this offer before a Browser Use run starts. Concurrent signups serialize on a
  * transaction-scoped advisory lock, so two runs cannot both claim the last
  * allowance. Returns false, writing nothing, when the allowance does not fit.
+ *
+ * With the monthly cap on (VIL-870) the allowance is held against
+ * {@link BROWSER_USE_REGISTRATION_MONTH_CAP_USD} for the Toronto month of `now`, as a row of
+ * its own, and `reserveUsd` is not read. A run already holding an allowance is never checked
+ * again, so nothing in flight is cut.
  */
 export async function reserveBrowserUseAllowance(
   database: Database,
   input: { offerId: string; familyId: string; allowanceUsd: number; reserveUsd: number; now: Date },
 ): Promise<{ ok: boolean; spentUsd: number }> {
-  return database.transaction(async (rawTx) => {
+  const monthly = registrationMonthlySpendCapEnabled();
+  const reserved = await database.transaction(async (rawTx) => {
     const tx = rawTx as unknown as Database;
     await tx.execute(sql`select pg_advisory_xact_lock(${REGISTRATION_RESERVE_LOCK})`);
-    const spentUsd = await browserUseRegistrationSpendUsd(tx);
-    if (spentUsd + input.allowanceUsd > input.reserveUsd) return { ok: false, spentUsd };
+    if (monthly) await ledgerEarlierCosts(tx);
+    const spentUsd = monthly
+      ? await browserUseMonthSpendUsd(tx, input.now)
+      : await browserUseRegistrationSpendUsd(tx);
+    const capUsd = monthly ? BROWSER_USE_REGISTRATION_MONTH_CAP_USD : input.reserveUsd;
+    if (spentUsd + input.allowanceUsd > capUsd) return { ok: false, spentUsd };
+    if (monthly) {
+      await tx.insert(schema.browserUseSpend).values({
+        kind: 'registration',
+        offerId: input.offerId,
+        reservedAt: input.now,
+        costUsd: input.allowanceUsd.toFixed(6),
+      });
+    }
     await tx
       .update(schema.authorizedSignupOffers)
       .set({ browserUseCostUsd: input.allowanceUsd.toFixed(6), updatedAt: input.now })
@@ -740,4 +838,109 @@ export async function reserveBrowserUseAllowance(
       );
     return { ok: true, spentUsd };
   });
+  if (monthly) await pageMonthSpend(database, reserved, input);
+  return reserved;
+}
+
+/**
+ * #ops hears once a month when a reservation takes the month to 80% of its cap, and once when
+ * a run finds no room left. A page that did not leave is tried again by the next reservation.
+ */
+async function pageMonthSpend(
+  database: Database,
+  reserved: { ok: boolean; spentUsd: number },
+  input: { allowanceUsd: number; now: Date },
+): Promise<void> {
+  const heldUsd = reserved.ok ? reserved.spentUsd + input.allowanceUsd : reserved.spentUsd;
+  if (reserved.ok && heldUsd < MONTH_CAP_WARN_SHARE * BROWSER_USE_REGISTRATION_MONTH_CAP_USD) {
+    return;
+  }
+  await pageOps(
+    database,
+    {
+      site: reserved.ok ? 'registration_spend_month_80' : 'registration_spend_month_full',
+      facts: {},
+      count: Math.floor(heldUsd),
+    },
+    { now: input.now },
+  );
+}
+
+/** A browser outlives its run by its keep-alive, which the API caps at four hours: past that,
+ * the session's cost no longer grows. */
+export const BROWSER_USE_COST_FINAL_AFTER_MS = 4 * 60 * 60_000;
+/** A cost still unread this long after its run ended is not asked for again. */
+export const BROWSER_USE_COST_GIVE_UP_MS = 7 * 24 * 60 * 60_000;
+
+export type BrowserUseSpendReconcile =
+  | { skipped: 'not_configured' }
+  | { skipped: null; settled: number; unread: number };
+
+/**
+ * VIL-870 · a run that ended with its cost unread (a parent took over its live view, or the
+ * read failed) holds its allowance until its session's cost is final, then the real cost
+ * replaces it. A cost that cannot be read leaves the allowance counted and is asked again on
+ * the next run, for a week. A reservation nobody saw end is never read: it costs its allowance
+ * for good. Each row asked holds an allowance, so the month's cap bounds how many there are.
+ */
+export async function reconcileBrowserUseSpend(
+  database: Database,
+  input: { api: Pick<BrowserUseApi, 'getSessionCost'> | null; now: Date },
+): Promise<BrowserUseSpendReconcile> {
+  const api = input.api;
+  if (!api) {
+    console.warn({ skipped: 'not_configured' }, 'browser use spend: no API key, costs unread');
+    return { skipped: 'not_configured' };
+  }
+  const spend = schema.browserUseSpend;
+  const unsettled = isNull(spend.settledAt);
+  await database
+    .update(spend)
+    .set({ sessionId: null })
+    .where(
+      and(
+        unsettled,
+        isNotNull(spend.sessionId),
+        lte(spend.endedAt, new Date(input.now.getTime() - BROWSER_USE_COST_GIVE_UP_MS)),
+      ),
+    );
+  const due = await database
+    .select({ id: spend.id, sessionId: spend.sessionId })
+    .from(spend)
+    .where(
+      and(
+        unsettled,
+        isNotNull(spend.sessionId),
+        lte(spend.endedAt, new Date(input.now.getTime() - BROWSER_USE_COST_FINAL_AFTER_MS)),
+      ),
+    );
+  const read = await Promise.all(
+    due.map(async (row) => ({ id: row.id, costUsd: await readSessionCost(api, row.sessionId) })),
+  );
+  let settled = 0;
+  for (const row of read) {
+    if (row.costUsd === null) continue;
+    const written = await database
+      .update(spend)
+      .set({ costUsd: row.costUsd, sessionId: null, settledAt: input.now })
+      .where(and(eq(spend.id, row.id), unsettled))
+      .returning({ id: spend.id });
+    settled += written.length;
+  }
+  const unread = read.filter((row) => row.costUsd === null).length;
+  console.info({ settled, unread }, 'browser use spend: ended runs reconciled');
+  return { skipped: null, settled, unread };
+}
+
+async function readSessionCost(
+  api: Pick<BrowserUseApi, 'getSessionCost'>,
+  sessionId: string | null,
+): Promise<string | null> {
+  if (!sessionId) return null;
+  try {
+    const { totalCostUsd } = await api.getSessionCost(sessionId);
+    return COST_USD.test(totalCostUsd) ? totalCostUsd : null;
+  } catch {
+    return null;
+  }
 }

@@ -195,6 +195,11 @@ export const FLAGS = [
   exact('party-guest-model-copy', 'PARTY_GUEST_MODEL_COPY_ENABLED', { envOnly: true }),
   exact('registration-assisted-run', 'REGISTRATION_ASSISTED_RUN_ENABLED'),
   exact('registration-ladder', 'REGISTRATION_LADDER_ENABLED'),
+  // VIL-870. A monthly cap on what Browser Use registrations may spend, in place of the
+  // all-time reserve. Exact `true`. Env-only: a PostHog answer must not change a spend limit.
+  exact('registration-monthly-spend-cap', 'REGISTRATION_MONTHLY_SPEND_CAP_ENABLED', {
+    envOnly: true,
+  }),
   exact('registration-plan-run', 'REGISTRATION_PLAN_RUN_ENABLED'),
   // VIL-715. Pre-flight and approval binding on top of the plan lane. Exact `true`.
   exact('registration-preflight', 'REGISTRATION_PREFLIGHT_ENABLED', {

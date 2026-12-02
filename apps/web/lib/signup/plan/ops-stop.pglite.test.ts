@@ -169,6 +169,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await db.database.delete(schema.authorizedSignupOffers);
+  await db.database.delete(schema.browserUseSpend);
   vi.stubEnv(REGISTRATION_PLAN_RUN_ENABLED_ENV, 'true');
   vi.stubEnv('REGISTRATION_PREFLIGHT_ENABLED', '');
   // VIL-825. This file is the sweep with the engines' refusals off; run.pglite.test.ts lights them.

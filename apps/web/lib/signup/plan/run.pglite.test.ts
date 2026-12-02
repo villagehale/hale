@@ -1,5 +1,5 @@
 import { schema } from '@hale/db';
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { loadClaimShadowContext } from '~/lib/channel/reconcile/candidate-rows';
@@ -13,7 +13,10 @@ import { scriptedClaimReader } from '~/lib/testing/claim-reader';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
 import { browserUseApi } from '../browser-use/client';
 import type { BrowserUseEngineDeps } from '../browser-use/engine';
-import { BROWSER_USE_SIGNUP_PAYMENT_ENABLED_ENV } from '../browser-use/flag';
+import {
+  BROWSER_USE_SIGNUP_PAYMENT_ENABLED_ENV,
+  REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV,
+} from '../browser-use/flag';
 import {
   type BrowserUsePlanCheckpoint,
   type BrowserUsePlanInput,
@@ -40,7 +43,12 @@ import {
   signupHelpAttempted,
 } from '../signup-help-season';
 import { siteChoiceSchema } from '../site-choices';
-import { isOneSubmittingViolation, recordSignupOffer } from '../store';
+import {
+  BROWSER_USE_COST_FINAL_AFTER_MS,
+  isOneSubmittingViolation,
+  reconcileBrowserUseSpend,
+  recordSignupOffer,
+} from '../store';
 import { priorChargeMayExist } from '../terms/prior-charge';
 import { priorChargeUnknown } from '../terms/store';
 import type { PlanNoticePart } from './bubbles';
@@ -127,6 +135,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await db.database.update(schema.authorizedSignupOffers).set({ browserUseCostUsd: null });
+  await db.database.delete(schema.browserUseSpend);
   vi.stubEnv(REGISTRATION_PLAN_RUN_ENABLED_ENV, 'true');
   vi.stubEnv('REGISTRATION_PREFLIGHT_ENABLED', '');
   // VIL-825. This file is the sweep with the engines' refusals off; the last describe lights them.
@@ -3942,4 +3951,241 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
     // A run that was read, ended with its row and charged nothing holds no one.
     expect(await arm('true', SOLD_OUT, 'ends')).toEqual({ seenUnhardened: false, joins: [true] });
   });
+});
+
+describe('the month cap on registrations (VIL-870)', () => {
+  const spend = schema.browserUseSpend;
+  beforeEach(async () => {
+    vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, 'true');
+    await db.database.delete(schema.rateLimits);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  /** What the month's other runs cost or hold, as a probe's row in the month ledger. */
+  const spentThisMonth = (usd: string) =>
+    db.exec(
+      `insert into browser_use_spend (kind, cost_usd, reserved_at) values ('probe', ${usd}, '${NOW.toISOString()}')`,
+    );
+  const ledgerOf = (offerId: string) =>
+    db.database
+      .select({
+        costUsd: spend.costUsd,
+        sessionId: spend.sessionId,
+        settled: sql<boolean>`${spend.settledAt} is not null`,
+      })
+      .from(spend)
+      .where(eq(spend.offerId, offerId))
+      .orderBy(asc(spend.id));
+  const ranFor = (runner: { run: { mock: { calls: [BrowserUsePlanInput][] } } }, offerId: string) =>
+    runner.run.mock.calls.filter(([input]) => input.correlationId === offerId).length;
+
+  it("a plan the month has no room for is handed back unrun, its parent is told in the model's words, and #ops hears once", async () => {
+    const posted = stubOpsSlack();
+    await spentThisMonth('95');
+    const families = [await plannedFamily(), await plannedFamily()];
+    const { runner } = engineLike(PAID);
+    const { deps: d, notices } = deps(runner);
+    const result = await runDueSignupPlans(db.database, { now: NOW }, d);
+    for (const family of families) {
+      expect(result.plans.find((p) => p.offerId === family.offerId)).toEqual({
+        offerId: family.offerId,
+        outcome: 'error',
+        detail: 'spend_reserve_reached',
+        notice: 'sent',
+      });
+      expect(notices.find((n) => n.offerId === family.offerId)).toMatchObject({
+        outcome: 'error',
+        detail: 'spend_reserve_reached',
+        charged: 'nothing',
+      });
+      expect(ranFor(runner, family.offerId)).toBe(0);
+      expect(await ledgerOf(family.offerId)).toEqual([]);
+    }
+    expect(posted).toEqual(['Hale: ops page. site registration_spend_month_full. count 95.']);
+  });
+
+  it('a run already holding its allowance is never cut, however full the month gets', async () => {
+    stubOpsSlack();
+    const family = await plannedFamily();
+    const { runner, resumes } = queueing(family.offerId, 1);
+    await runDueSignupPlans(db.database, { now: NOW }, deps(runner).deps);
+    expect(await ledgerOf(family.offerId)).toEqual([
+      { costUsd: PLAN_RUN_ALLOWANCE_USD.toFixed(6), sessionId: null, settled: false },
+    ]);
+    // The month is now full: the queued run's 6 and every other run's 94.
+    await spentThisMonth('94');
+    const newcomer = await plannedFamily({ opensAt: at(10) });
+    const result = await runDueSignupPlans(db.database, { now: at(11) }, deps(runner).deps);
+    expect(result.plans.find((p) => p.offerId === family.offerId)).toMatchObject({
+      outcome: 'completed',
+    });
+    expect(resumes).toEqual([null, { ...QUEUED, browserId: 'browser-queue' }]);
+    expect(await ledgerOf(family.offerId)).toEqual([
+      { costUsd: PAID.sessionCostUsd, sessionId: null, settled: true },
+    ]);
+    expect(result.plans.find((p) => p.offerId === newcomer.offerId)).toMatchObject({
+      outcome: 'error',
+      detail: 'spend_reserve_reached',
+    });
+  });
+
+  it('a live view handed to the parent holds its allowance until its session cost is final', async () => {
+    stubOpsSlack();
+    const family = await plannedFamily();
+    const handoff: BrowserUsePlanResult = {
+      ...PAID,
+      outcome: 'needs_human',
+      detail: 'payment_off',
+      confirmationNumber: null,
+      amountChargedCents: null,
+      charged: 'nothing',
+      liveViewUrl: 'https://live.browser-use.com/s/fixture-live-view-token',
+      holdExpiresAt: at(15),
+      sessionCostUsd: null,
+    };
+    const runner = {
+      run: vi.fn(async (input: BrowserUsePlanInput) =>
+        input.correlationId === family.offerId ? handoff : PAID,
+      ),
+      release: vi.fn(async (_resume: PlanResumeToken) => null),
+      settlePayment: vi.fn(async () => PAID),
+    };
+    await runDueSignupPlans(db.database, { now: NOW }, deps(runner).deps);
+    expect(await ledgerOf(family.offerId)).toEqual([
+      { costUsd: PLAN_RUN_ALLOWANCE_USD.toFixed(6), sessionId: handoff.sessionId, settled: false },
+    ]);
+    const asked: string[] = [];
+    const api = browserUseApi({
+      apiKey: 'test-key',
+      fetch: async (url) => {
+        asked.push(new URL(url).pathname);
+        return Response.json({ sessionId: handoff.sessionId, totalCostUsd: '0.310000' });
+      },
+    });
+    const final = new Date(NOW.getTime() + BROWSER_USE_COST_FINAL_AFTER_MS);
+    expect(await reconcileBrowserUseSpend(db.database, { api, now: final })).toMatchObject({
+      settled: 1,
+    });
+    expect(asked).toEqual([`/api/v4/sessions/${handoff.sessionId}/cost`]);
+    expect(await ledgerOf(family.offerId)).toEqual([
+      { costUsd: '0.310000', sessionId: null, settled: true },
+    ]);
+  });
+
+  it.each<[string, (family: Awaited<ReturnType<typeof plannedFamily>>) => Promise<string>]>([
+    [
+      'an engine that threw once its session existed',
+      async (family) => {
+        const runner = {
+          run: vi.fn(async (input: BrowserUsePlanInput) => {
+            if (input.correlationId !== family.offerId) return PAID;
+            throw new PlanEngineThrew(new Error('worker killed'), {
+              runId: 'run-1',
+              sessionId: 'bu-session-thrown',
+              browserId: null,
+              sessionCostUsd: null,
+              reviewStarted: false,
+            });
+          }),
+          release: vi.fn(async (_resume: PlanResumeToken) => null),
+          settlePayment: vi.fn(async () => PAID),
+        };
+        await runDueSignupPlans(db.database, { now: NOW }, deps(runner).deps);
+        return 'bu-session-thrown';
+      },
+    ],
+    [
+      'a queued run let go past the opening window, its cost not read',
+      async (family) => {
+        const { runner } = queueing(family.offerId, 99);
+        runner.release.mockResolvedValue(null as never);
+        await runDueSignupPlans(db.database, { now: NOW }, deps(runner).deps);
+        const past = new Date(OPENS.getTime() + PLAN_MAX_LATE_MS + MIN);
+        await runDueSignupPlans(db.database, { now: past }, deps(runner).deps);
+        return QUEUED.sessionId as string;
+      },
+    ],
+    [
+      'a mismatch parked for the parent',
+      async (family) => {
+        const runner = {
+          run: vi.fn(async (input: BrowserUsePlanInput) =>
+            input.correlationId === family.offerId
+              ? {
+                  ...PAID,
+                  outcome: 'options_mismatch' as const,
+                  detail: 'none' as const,
+                  confirmationNumber: null,
+                  amountChargedCents: null,
+                  charged: 'nothing' as const,
+                  sessionCostUsd: null,
+                  siteChoices: [],
+                }
+              : PAID,
+          ),
+          release: vi.fn(async (_resume: PlanResumeToken) => null),
+          settlePayment: vi.fn(async () => PAID),
+        };
+        await runDueSignupPlans(
+          db.database,
+          { now: NOW },
+          {
+            ...deps(runner).deps,
+            prep: {
+              writer: { write: async () => ({ bubbles: ['They have other starts.'], card: null }) },
+              deliver: async () => 'sent' as const,
+            },
+          },
+        );
+        expect((await offerRow(family.offerId))?.status).toBe('planned');
+        return PAID.sessionId as string;
+      },
+    ],
+  ])('%s keeps its allowance with its session, for the cost read later', async (_name, end) => {
+    stubOpsSlack();
+    const family = await plannedFamily();
+    const sessionId = await end(family);
+    expect(await ledgerOf(family.offerId)).toEqual([
+      { costUsd: PLAN_RUN_ALLOWANCE_USD.toFixed(6), sessionId, settled: false },
+    ]);
+  });
+
+  it.each([
+    ['off', '', 2],
+    ['hardened', 'true', 1],
+  ])(
+    'a plan whose sweep died after it reserved keeps that reservation when it is picked up; %s',
+    async (_name, hardening, reservations) => {
+      vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', hardening);
+      stubOpsSlack();
+      const family = await plannedFamily();
+      let started: () => void = () => undefined;
+      const inRun = new Promise<void>((resolve) => {
+        started = resolve;
+      });
+      const { runner: finish } = engineLike(PAID);
+      const dies = {
+        ...finish,
+        run: vi.fn(async (input: BrowserUsePlanInput) => {
+          if (input.correlationId !== family.offerId) return finish.run(input);
+          started();
+          return new Promise<never>(() => undefined);
+        }),
+      };
+      void runDueSignupPlans(db.database, { now: NOW }, deps(dies).deps);
+      await inRun;
+      const late = new Date(NOW.getTime() + PLAN_LEASE_MS + MIN);
+      await runDueSignupPlans(db.database, { now: late }, deps(finish).deps);
+      const rows = await ledgerOf(family.offerId);
+      expect(rows).toHaveLength(reservations);
+      expect(rows[0]).toEqual({
+        costUsd: PLAN_RUN_ALLOWANCE_USD.toFixed(6),
+        sessionId: null,
+        settled: false,
+      });
+      if (reservations === 2) {
+        expect(rows[1]).toEqual({ costUsd: PAID.sessionCostUsd, sessionId: null, settled: true });
+      }
+    },
+  );
 });

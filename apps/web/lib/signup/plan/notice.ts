@@ -14,7 +14,10 @@ import { threadProactiveMessage } from '~/lib/channel/thread';
 import { resolveSendablePhone } from '~/lib/channels/sms-consent-core';
 import { pageOps } from '~/lib/monitoring/failure-page';
 import { runBrowserUsePlanForMode } from '../browser-use/assisted-engine';
-import { browserUseSignupHardeningEnabled } from '../browser-use/flag';
+import {
+  browserUseSignupHardeningEnabled,
+  registrationMonthlySpendCapEnabled,
+} from '../browser-use/flag';
 import { liveViewUrl } from '../browser-use/live-view';
 import { releasePlanRun, settleBrowserUsePlanPayment } from '../browser-use/plan-engine';
 import type { ReceiptResult } from '../browser-use/receipt';
@@ -162,7 +165,11 @@ export function createPlanNotifier(
     if (text === null) {
       console.warn({ offerId: notice.offerId, code: 'unwritten' }, 'signup plans: notice failed');
       // Hardened (VIL-825), the run pages every text that failed, whatever it failed on.
-      if (terms && !browserUseSignupHardeningEnabled()) {
+      if (
+        !browserUseSignupHardeningEnabled() &&
+        (terms ||
+          (notice.detail === 'spend_reserve_reached' && registrationMonthlySpendCapEnabled()))
+      ) {
         await pageOps(database, {
           site: 'registration_text_unwritten',
           facts: { moment: 'run_notice' },
