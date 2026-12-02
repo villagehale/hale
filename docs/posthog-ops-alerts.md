@@ -73,6 +73,31 @@ Intake session state becomes `complete`.
 
 `provisionFromIntake` committed a families row.
 
+### `signup_run_finished`
+
+VIL-871. Gated by `SIGNUP_RUN_RECORD_ENABLED` (env-only, exact `true`). One event per signup run of either lane, sent by the minute `/api/cron/signup-plans` cron once the run has ended: from its end row, or 15 minutes after its last row with nothing still running. A run handed to the parent waits an hour for a booking email first. The event is built from the run's `authorized_signup_step` audit rows, never from a model's words. It carries a uuid made from the run, and the time the run ended, so a send repeated after a process died is one event in PostHog. Every value is a code, a host, a number or a boolean: no name, email, phone, date of birth, card number, link or live view.
+
+| Property | Values |
+| --- | --- |
+| `lane` | `one_shot` / `plan` |
+| `mode` | plan: `auto` / `assisted` / `parent`, as the run recorded it. One-shot: `sandbox` / `browser_use` / `connector`, or `unknown` when no row says |
+| `provider_host` | the registration site's host. `redacted` when it is not a plain host name |
+| `provider_hint` | the platform the host names (`activenet`, `perfectmind`, ...); absent when it names none |
+| `vendor` | `activenet` / `xplor_perfectmind` / `other` |
+| `city` | the municipality slug the site is for, or `other` |
+| `outcome` | the run's own ending code (`completed`, `reached_checkout`, `needs_human`, `error`, `sweep_died`, ...) |
+| `stop_reason` | the run's detail code (`none`, `payment_off`, `page_error`, ...) |
+| `last_stage` | `claimed` / `started` / `queued` / `filled` / `checkout` / `cart_check` / `spending_cap` / `final_total` / `payment` / `confirmed` |
+| `result` | `confirmed` / `waitlisted` / `full` / `handed_to_parent` / `finished_by_parent` / `failed` / `cancelled` |
+| `failure_reason` | for a handed, finished-by-parent or failed result: `sign_in` / `captcha_handoff` / `payment` / `timeout` / `page_changed` / `other` |
+| `minutes` | from the run's first row to its end, to 0.1 |
+| `browser_cost_usd` | Browser Use cost from the run's own rows; absent when none was recorded |
+| `payment_path` | `link` / `saved_card` / `takeover` / `free` / `none` |
+| `parent_told` | whether the parent got a text about how the run ended |
+| `open_to_submit_seconds` | plan lane: from the registration open to the payment submit; absent otherwise |
+
+A value that is not a code arrives as `unclassified`. The same flag posts a weekly line to Slack `#ops` from `/api/cron/ops-daily`, once per week (Monday 00:00 UTC to Monday 00:00 UTC): attempts to confirmed overall, then by platform (`provider_hint`), city, vendor and mode, plus runs the parent finished and cancelled runs. Ids and codes only.
+
 ## Error events
 
 Gated by `POSTHOG_ERROR_TRACKING_ENABLED`. Each also records a redacted `$exception` (class + frames, no message).

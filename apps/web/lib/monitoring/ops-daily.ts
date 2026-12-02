@@ -886,9 +886,9 @@ function claimStamp(now: Date): number {
   return Math.floor(now.getTime() / 1000);
 }
 
-function claimKey(identifier: string) {
+function claimKey(route: string, identifier: string) {
   return and(
-    eq(schema.rateLimits.route, OPS_DAILY_ROUTE),
+    eq(schema.rateLimits.route, route),
     eq(schema.rateLimits.identifier, identifier),
     eq(schema.rateLimits.windowStart, CLAIM_EPOCH),
   );
@@ -896,10 +896,16 @@ function claimKey(identifier: string) {
 
 /** The rate_limits unique index is the lock. A stamp older than two minutes is a
  * crashed poster and is taken over; count 1 is a post that already landed. */
-async function claimDay(database: Database, identifier: string, stamp: number, now: Date) {
+async function claimPost(
+  database: Database,
+  route: string,
+  identifier: string,
+  stamp: number,
+  now: Date,
+) {
   const inserted = await database
     .insert(schema.rateLimits)
-    .values({ identifier, route: OPS_DAILY_ROUTE, windowStart: CLAIM_EPOCH, count: stamp })
+    .values({ identifier, route, windowStart: CLAIM_EPOCH, count: stamp })
     .onConflictDoNothing({
       target: [
         schema.rateLimits.identifier,
@@ -916,7 +922,7 @@ async function claimDay(database: Database, identifier: string, stamp: number, n
     .set({ count: stamp })
     .where(
       and(
-        claimKey(identifier),
+        claimKey(route, identifier),
         gt(schema.rateLimits.count, POSTED_COUNT),
         lt(schema.rateLimits.count, staleBefore),
       ),
@@ -926,28 +932,45 @@ async function claimDay(database: Database, identifier: string, stamp: number, n
 }
 
 /**
- * Aggregate, claim the day, post. A refused or unconfigured post releases the claim,
- * logs, and returns its named outcome, so the next run (or a manual GET with the
- * cron secret) posts. Never texts anyone.
+ * Claim, post, and keep the claim only once the post landed. A refused or unconfigured post
+ * releases it, logs, and returns its named outcome, so the next run posts. Never texts anyone.
  */
+export async function postOnce(
+  database: Database,
+  claim: { route: string; identifier: string },
+  text: string,
+  deps: { post: (text: string) => Promise<OpsPageOutcome>; now: Date },
+): Promise<OpsDailyOutcome> {
+  const stamp = claimStamp(deps.now);
+  if (!(await claimPost(database, claim.route, claim.identifier, stamp, deps.now))) {
+    return 'already_posted';
+  }
+
+  const outcome = await deps.post(text);
+  const ours = and(claimKey(claim.route, claim.identifier), eq(schema.rateLimits.count, stamp));
+  if (outcome === 'sent') {
+    await database.update(schema.rateLimits).set({ count: POSTED_COUNT }).where(ours);
+    return 'posted';
+  }
+  await database.delete(schema.rateLimits).where(ours);
+  console.error('ops daily: the #ops post did not land — claim released', {
+    route: claim.route,
+    outcome,
+  });
+  return outcome;
+}
+
+/** Aggregate, claim the day, post ({@link postOnce}). */
 export async function runOpsDaily(
   database: Database,
   deps: { post: (text: string) => Promise<OpsPageOutcome>; now?: Date },
 ): Promise<OpsDailyOutcome> {
   const now = deps.now ?? new Date();
   const report = await aggregateOpsDaily(database, now);
-  const identifier = report.window.end.toISOString().slice(0, 10);
-  const stamp = claimStamp(now);
-
-  if (!(await claimDay(database, identifier, stamp, now))) return 'already_posted';
-
-  const outcome = await deps.post(composeOpsDailyPost(report));
-  const ours = and(claimKey(identifier), eq(schema.rateLimits.count, stamp));
-  if (outcome === 'sent') {
-    await database.update(schema.rateLimits).set({ count: POSTED_COUNT }).where(ours);
-    return 'posted';
-  }
-  await database.delete(schema.rateLimits).where(ours);
-  console.error('ops daily: the #ops post did not land — claim released', { outcome });
-  return outcome;
+  return postOnce(
+    database,
+    { route: OPS_DAILY_ROUTE, identifier: report.window.end.toISOString().slice(0, 10) },
+    composeOpsDailyPost(report),
+    { post: deps.post, now },
+  );
 }

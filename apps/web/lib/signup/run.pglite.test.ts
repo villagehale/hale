@@ -1501,6 +1501,8 @@ describe('authorized signup runner', () => {
 
     it('gives a one-shot run no card even with the payment flag on and a linked wallet: no bound approval', async () => {
       vi.stubEnv('BROWSER_USE_SIGNUP_PAYMENT_ENABLED', 'true');
+      // VIL-871: the payment switch resolves on only with the hardening flag on too.
+      vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', 'true');
       // The real wallet wiring: Link configured (invented values) and this parent's wallet linked.
       vi.stubEnv(LINK_OAUTH_CLIENT_ID_ENV, 'client-fixture');
       vi.stubEnv(LINK_OAUTH_CLIENT_SECRET_ENV, 'secret-fixture');
@@ -1554,6 +1556,19 @@ describe('authorized signup runner', () => {
       });
       const [engineInput] = run.mock.calls[0] as unknown as [Record<string, unknown>];
       expect(engineInput.payment).toBeNull();
+      expect(await audits(seeded.familyId)).toContain('"paymentSkipped":"payment_flag_off"');
+    });
+
+    it('keeps payment off for a family the payment list leaves out (VIL-871)', async () => {
+      vi.stubEnv('BROWSER_USE_SIGNUP_PAYMENT_ENABLED', 'true');
+      vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', 'true');
+      vi.stubEnv('BROWSER_USE_SIGNUP_PAYMENT_FAMILIES', 'aaaaaaaa-1111-4111-8111-111111111111');
+      const seeded = await familyWithOffer({ ageMonths: 36, url: ACTIVENET });
+      await withProviderSession(seeded);
+      const run = vi.fn(async () => CHECKOUT);
+      await runAuthorizedSignup(db.database, await yes(seeded), {
+        browserUseSignup: { run },
+      });
       expect(await audits(seeded.familyId)).toContain('"paymentSkipped":"payment_flag_off"');
     });
 

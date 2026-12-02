@@ -1342,8 +1342,8 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
             ),
             browserUseWatchEnabled(),
           ),
-          signupOfferToolEnabled(),
-          signupAtOpenEnabled()
+          signupOfferToolEnabled(familyId),
+          signupAtOpenEnabled(familyId)
             ? await coachSignupAtOpen(registrationPreflightEnabled(familyId))
             : null,
         ),
@@ -1566,7 +1566,7 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
               linksThisTurn: watchLinks,
             }
           : null,
-        signupOffer: signupOfferToolEnabled()
+        signupOffer: signupOfferToolEnabled(turn.familyId)
           ? {
               database,
               familyId: turn.familyId,

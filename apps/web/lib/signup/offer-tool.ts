@@ -366,14 +366,16 @@ export function augmentCoachSkillForSignupOffer(
 }
 
 export function signupOfferToolEnabled(
+  familyId: string,
   env: Record<string, string | undefined> = process.env,
 ): boolean {
-  return authorizedSignupEnabled(env);
+  return authorizedSignupEnabled(familyId, env);
 }
 
 /** The plan lane: Hale can register at the open. Read from the readers the plan run reads. */
 export function signupAtOpenEnabled(
+  familyId: string,
   env: Record<string, string | undefined> = process.env,
 ): boolean {
-  return authorizedSignupEnabled(env) && registrationPlanRunEnabled(env);
+  return authorizedSignupEnabled(familyId, env) && registrationPlanRunEnabled(familyId, env);
 }

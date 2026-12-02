@@ -200,7 +200,10 @@ export const FLAGS = [
   exact('registration-monthly-spend-cap', 'REGISTRATION_MONTHLY_SPEND_CAP_ENABLED', {
     envOnly: true,
   }),
-  exact('registration-plan-run', 'REGISTRATION_PLAN_RUN_ENABLED'),
+  exact('registration-plan-run', 'REGISTRATION_PLAN_RUN_ENABLED', {
+    allowlistEnv: 'REGISTRATION_PLAN_RUN_FAMILIES',
+    allowlistMode: 'narrow',
+  }),
   // VIL-715. Pre-flight and approval binding on top of the plan lane. Exact `true`.
   exact('registration-preflight', 'REGISTRATION_PREFLIGHT_ENABLED', {
     envOnly: true,
@@ -214,6 +217,9 @@ export const FLAGS = [
     envOnly: true,
   }),
   exact('same-activity-meet', 'SAME_ACTIVITY_MEET_ENABLED'),
+  // VIL-871. One PostHog event per finished signup run and the weekly #ops line. Exact
+  // `true`. Env-only: both are read by crons with no family.
+  exact('signup-run-record', 'SIGNUP_RUN_RECORD_ENABLED', { envOnly: true }),
   exact('signup-sandbox-runtime', 'SIGNUP_SANDBOX_RUNTIME_ENABLED'),
   exact('travel-brief', 'TRAVEL_BRIEF_ENABLED', {
     allowlistEnv: 'TRAVEL_BRIEF_FAMILY_ALLOWLIST',
@@ -337,7 +343,11 @@ export const FLAGS = [
   trimmed('group-plan-calendar-report', 'GROUP_PLAN_CALENDAR_REPORT_ENABLED'),
   trimmed('village-intro-groups', 'VILLAGE_INTRO_GROUPS_ENABLED'),
 
-  exact('authorized-signup', 'AUTHORIZED_SIGNUP_ENABLED', { parser: 'trimmed-on' }),
+  exact('authorized-signup', 'AUTHORIZED_SIGNUP_ENABLED', {
+    parser: 'trimmed-on',
+    allowlistEnv: 'AUTHORIZED_SIGNUP_FAMILIES',
+    allowlistMode: 'narrow',
+  }),
   exact('booking-reference-connector', 'BOOKING_REFERENCE_CONNECTOR_ENABLED', {
     parser: 'trimmed-on',
   }),
@@ -444,7 +454,9 @@ export const PAYMENT_ENV_ONLY = [
     env: 'BROWSER_USE_SIGNUP_PAYMENT_ENABLED',
     posthogKey: null,
     type: 'boolean' as const,
-    note: 'env-only; exact `true`; nothing in PostHog may turn this on',
+    allowlistEnv: 'BROWSER_USE_SIGNUP_PAYMENT_FAMILIES',
+    allowlistMode: 'narrow' as const,
+    note: 'env-only; exact `true`, and only while BROWSER_USE_SIGNUP_HARDENING_ENABLED is exact `true` too; BROWSER_USE_SIGNUP_PAYMENT_FAMILIES, when set, narrows it to those family ids and never turns it on; nothing in PostHog may turn this on',
   },
   {
     env: 'REGISTRATION_FREE_CHECKOUT_ENABLED',
@@ -547,6 +559,32 @@ export function parseAllowlist(env: Record<string, string | undefined>, name: st
   );
 }
 
+/**
+ * A `narrow` list. Set, it admits only the families on it. With no entry in it, it admits every
+ * family, and so does a read with no family: it never widens what it narrows.
+ */
+export function allowlistAdmits(
+  row: { allowlistEnv?: string },
+  familyId: string | undefined,
+  env: Record<string, string | undefined>,
+): boolean {
+  const list = row.allowlistEnv ? parseAllowlist(env, row.allowlistEnv) : new Set<string>();
+  return list.size === 0 || familyId === undefined || list.has(familyId);
+}
+
+/** A payment row's exact `true`, then its `narrow` family list. Nothing in PostHog decides it. */
+export function paymentEnvEnabled(
+  paymentEnv: (typeof PAYMENT_ENV_ONLY)[number]['env'],
+  familyId: string | undefined,
+  env: Record<string, string | undefined>,
+): boolean {
+  const row: { env: string; allowlistEnv?: string } | undefined = PAYMENT_ENV_ONLY.find(
+    (payment) => payment.env === paymentEnv,
+  );
+  if (!row) throw new Error(`unknown payment flag: ${paymentEnv}`);
+  return env[row.env] === 'true' && allowlistAdmits(row, familyId, env);
+}
+
 /** True only when the family allowlist is exactly the spec's all-families value. */
 export function allowlistNamesEveryFamily(
   spec: FlagSpec,
@@ -616,11 +654,7 @@ export function envEnabled(
     if (on) return true;
     return familyId !== undefined && list.has(familyId);
   }
-  if (spec.allowlistMode === 'narrow') {
-    if (!on) return false;
-    if (list.size === 0) return true;
-    return familyId === undefined || list.has(familyId);
-  }
+  if (spec.allowlistMode === 'narrow') return on && allowlistAdmits(spec, familyId, env);
   // both: flag AND a non-empty allowlist (memory digest). A named family must
   // be on the list; a process-wide read is true only when the list is non-empty.
   // The spec's all-families value is on for every family and is not a list.

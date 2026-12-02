@@ -1,5 +1,5 @@
 import { type Database, schema } from '@hale/db';
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { readParentLanguage } from '~/lib/channel/parent-language';
 import { pageOps } from '~/lib/monitoring/failure-page';
 import { signupProviderHost } from '../consent';
@@ -10,7 +10,7 @@ import { askIsOnTerms, someOfferHasTerms } from '../terms/store';
 import type { SignupSession } from '../types';
 import { type PlanNoticePart, asBubbles, withLinkBubbles } from './bubbles';
 import { parentTimeZone } from './conversation';
-import { writePlanAudit } from './store';
+import { onPlanRunList, writePlanAudit } from './store';
 import { planOpensAtLocal } from './writer';
 
 /** Reminder fires 30 minutes before the open (6:30 for a 7:00 open). */
@@ -227,7 +227,13 @@ export async function runDueSignupPlanPrep(
   const rows = await database
     .select()
     .from(offers)
-    .where(and(eq(offers.status, 'planned'), gt(offers.planOpensAt, sweep.now)));
+    .where(
+      and(
+        eq(offers.status, 'planned'),
+        gt(offers.planOpensAt, sweep.now),
+        onPlanRunList(sql`${offers.familyId}`),
+      ),
+    );
   const notices: PlanPrepSummary[] = [];
   for (const offer of rows) {
     if (!offer.planOpensAt) continue;

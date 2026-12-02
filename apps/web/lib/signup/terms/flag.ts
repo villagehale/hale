@@ -12,7 +12,9 @@ export function registrationPreflightEnabled(
   familyId: string,
   env: Record<string, string | undefined> = process.env,
 ): boolean {
-  return isEnabled('registration-preflight', familyId, env) && registrationPlanRunEnabled(env);
+  return (
+    isEnabled('registration-preflight', familyId, env) && registrationPlanRunEnabled(familyId, env)
+  );
 }
 
 export const REGISTRATION_FREE_CHECKOUT_ENABLED_ENV = 'REGISTRATION_FREE_CHECKOUT_ENABLED';

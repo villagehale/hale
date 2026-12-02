@@ -53,7 +53,13 @@ export async function captureServerEvent(
   event: AnalyticsEvent,
   distinctId: string,
   properties: Record<string, unknown> = {},
-  options: { setOnce?: Record<string, unknown>; set?: Record<string, unknown> } = {},
+  options: {
+    setOnce?: Record<string, unknown>;
+    set?: Record<string, unknown>;
+    /** A send that may be repeated keeps one uuid and time, so PostHog keeps one event. */
+    uuid?: string;
+    timestamp?: Date;
+  } = {},
 ): Promise<CaptureOutcome> {
   const key = keyOrNull();
   if (!key) {
@@ -72,6 +78,8 @@ export async function captureServerEvent(
     distinctId,
     event: name,
     properties: stamped,
+    ...(options.uuid ? { uuid: options.uuid } : {}),
+    ...(options.timestamp ? { timestamp: options.timestamp } : {}),
   });
   await client.flush();
   return 'sent';

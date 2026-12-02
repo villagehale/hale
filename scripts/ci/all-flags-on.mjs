@@ -116,7 +116,7 @@ export function launchSetEnv(flags, paymentEnvOnly) {
 
 /**
  * @param {Parameters<typeof forcedOnEnv>[0]} flags
- * @param {readonly { env: string }[]} paymentEnvOnly
+ * @param {readonly { env: string, allowlistEnv?: string }[]} paymentEnvOnly
  * @param {string} list
  * @returns {{ env: Record<string, string>, unset: string[] }}
  */
@@ -136,8 +136,9 @@ export function onlyEnv(flags, paymentEnvOnly, list) {
   return {
     env,
     unset: [
-      ...flags.flatMap((row) => (row.allowlistEnv ? [row.env, row.allowlistEnv] : [row.env])),
-      ...paymentEnvOnly.map((row) => row.env),
+      ...[...flags, ...paymentEnvOnly].flatMap((row) =>
+        row.allowlistEnv ? [row.env, row.allowlistEnv] : [row.env],
+      ),
     ].filter((name) => !(name in env)),
   };
 }

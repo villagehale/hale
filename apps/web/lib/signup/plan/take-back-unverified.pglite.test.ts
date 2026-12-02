@@ -518,9 +518,10 @@ describe.each(['off', 'on'] as const)(
         expect(sent).toEqual([{ to: plan.phone, body: `${TEXT}\n${URL_}` }]);
         expect(paged).toEqual([takeBackPage(plan, 'sent')]);
         expect(await cancelledClaim(plan)).toEqual(['no_cancel_record']);
-        // Pre-flight decides what the run may do: no card without a bound approval (#1386).
+        // Pre-flight decides what the run may do: no card without a bound approval (#1386),
+        // and none with the hardening flag off, as in this file (VIL-871).
         expect(inputs.map((i) => [i.binding !== null, i.paymentEnabled])).toEqual([
-          [preflight === 'on', preflight === 'on'],
+          [preflight === 'on', false],
         ]);
       },
     );

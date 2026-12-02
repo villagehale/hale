@@ -1,5 +1,5 @@
 import { type AuthorizedSignupPlanResume, type Database, schema } from '@hale/db';
-import { and, eq, gt, inArray, isNotNull, isNull, lte, not, or, sql } from 'drizzle-orm';
+import { type SQL, and, eq, gt, inArray, isNotNull, isNull, lte, not, or, sql } from 'drizzle-orm';
 import { isParentHeld } from '~/lib/channel/intake/opt-out-hold';
 import { loadSmsChannelState } from '~/lib/channels/sms-consent-core';
 import { redactSignupAudit } from '../audit';
@@ -11,6 +11,7 @@ import {
   signupProviderHost,
 } from '../consent';
 import { LINK_SPEND_CEILING_CENTS } from '../link/client';
+import { releaseSignupHelpAttempt, signupHelpSlotReleaseEnabled } from '../signup-help-season';
 import {
   ASKED_LAST_FIRST,
   type AskOrder,
@@ -18,13 +19,13 @@ import {
   loadPendingOffer,
   loadSignupIdentity,
 } from '../store';
-import { releaseSignupHelpAttempt, signupHelpSlotReleaseEnabled } from '../signup-help-season';
 import { hasUnstatedPrice } from '../terms/cart';
 import { registrationPreflightEnabled } from '../terms/flag';
 import { loadSignupTerms } from '../terms/store';
 import type { SignupTermsApproved } from '../terms/types';
 import type { SignupSession } from '../types';
 import { registrationUrlAllowed } from '../url';
+import { registrationPlanRunFamilies } from './flag';
 
 /** A parent ranks a few sessions, not a catalogue. */
 export const MAX_PLAN_CHOICES = 5;
@@ -263,6 +264,16 @@ export interface ClaimedPlan {
 
 type OfferRow = typeof schema.authorizedSignupOffers.$inferSelect;
 
+/**
+ * VIL-871 · while REGISTRATION_PLAN_RUN_FAMILIES is set, a family it leaves out starts no plan:
+ * no new claim, no release before the open, no prep text. Compared as text, so a malformed entry
+ * matches no family instead of failing the claim for every family. Unset: no condition.
+ */
+export function onPlanRunList(familyId: SQL): SQL | undefined {
+  const families = registrationPlanRunFamilies();
+  return families.length === 0 ? undefined : inArray(sql`${familyId}::text`, families);
+}
+
 function claimedPlan(row: OfferRow, resume: AuthorizedSignupPlanResume | null): ClaimedPlan {
   if (
     !row.planChoiceIds ||
@@ -319,6 +330,7 @@ export async function claimDuePlan(
         select o.id from authorized_signup_offers o
         where o.status = 'planned'
           and o.plan_opens_at <= ${dueBy}::timestamptz
+          and ${onPlanRunList(sql`o.family_id`) ?? sql`true`}
           and (
             o.plan_availability is null
             or o.plan_availability->>'kind' in ('join_waitlist', 'take_option')
@@ -384,7 +396,9 @@ export async function releaseUnstartedPlansBeforeOpen(
     })
     .where(
       and(
-        input.offerId ? eq(offers.id, input.offerId) : abandoned,
+        input.offerId
+          ? eq(offers.id, input.offerId)
+          : and(abandoned, onPlanRunList(sql`${offers.familyId}`)),
         eq(offers.status, 'submitting'),
         gt(offers.planOpensAt, input.now),
         or(isNull(offers.planAlreadyOpen), eq(offers.planAlreadyOpen, false)),
@@ -425,6 +439,14 @@ export async function claimResumablePlan(
         select o.id from authorized_signup_offers o
         where o.status = 'submitting'
           and o.plan_resume is not null
+          and (
+            ${onPlanRunList(sql`o.family_id`) ?? sql`true`}
+            -- VIL-871. Off the list, a plan is still carried to its end once a run exists at
+            -- the provider (its card may be charged) or someone asked it to stop.
+            or coalesce(o.plan_resume->>'phase', 'signup') = 'paying'
+            or (o.plan_resume->>'runId') is not null
+            or o.plan_cancel_requested_at is not null
+          )
           and (o.plan_lease_until is null or o.plan_lease_until <= ${now}::timestamptz)
         order by o.plan_opens_at
         limit 1
