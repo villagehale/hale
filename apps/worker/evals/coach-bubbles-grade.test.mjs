@@ -2,19 +2,31 @@ import { describe, expect, it } from 'vitest';
 import { bubbleShapeFailures } from './coach-bubbles-grade.mjs';
 
 describe('bubbleShapeFailures', () => {
-  it('passes a set whose only page rides the last bubble', () => {
+  it('passes a pick whose page is the next bubble and nothing else', () => {
     expect(
       bubbleShapeFailures(
-        ['Story time is Saturday at 10:30.', 'Want to go? https://lib.example/s'],
+        ['Story time is Saturday at 10:30.', 'https://lib.example/s', 'Want to go?'],
         {},
       ),
     ).toEqual([]);
   });
 
-  it('fails a page address in a bubble before the last', () => {
+  it('fails a page address inside a sentence, and two pages in one bubble', () => {
     expect(bubbleShapeFailures(['Story time https://lib.example/s', 'Want to go?'], {})).toEqual([
-      'a page address before the last bubble',
+      'a page address inside a sentence',
     ]);
+    expect(
+      bubbleShapeFailures(
+        ['Story time is Saturday.', 'https://lib.example/a https://lib.example/b'],
+        {},
+      ),
+    ).toEqual(['two page addresses in one bubble']);
+  });
+
+  it('does not count a page bubble toward the length budget', () => {
+    expect(
+      bubbleShapeFailures(['Story time is Saturday.', 'https://lib.example/s'], { maxBubbles: 1 }),
+    ).toEqual([]);
   });
 
   it('fails a set longer than the case allows', () => {

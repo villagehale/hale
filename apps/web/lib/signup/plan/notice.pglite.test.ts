@@ -2,6 +2,7 @@ import { schema } from '@hale/db';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
+import { BUBBLE_GAP_MS } from '~/lib/channel/linq/bubble-gap';
 import { LinqSendError } from '~/lib/channel/linq/transport';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
@@ -795,13 +796,13 @@ describe('a prep notice on an iMessage chat arrives paced', () => {
     return events;
   }
 
-  it('lit, on a chat Linq said is iMessage: text, card, text about two seconds apart, typing up before each later one', async () => {
+  it('lit, on a chat Linq said is iMessage: text, card, text a short gap apart, typing up before each later one', async () => {
     expect(await timeline('true', 'iMessage')).toEqual([
       [0, 'Hale needs the swim login for Saturday.'],
       [0, 'typing POST'],
-      [2_000, 'card'],
-      [2_000, 'typing POST'],
-      [4_000, 'It takes a minute.'],
+      [BUBBLE_GAP_MS, 'card'],
+      [BUBBLE_GAP_MS, 'typing POST'],
+      [2 * BUBBLE_GAP_MS, 'It takes a minute.'],
     ]);
   });
 
@@ -811,10 +812,10 @@ describe('a prep notice on an iMessage chat arrives paced', () => {
     expect(await timeline('true', 'iMessage', 'last text')).toEqual([
       [0, 'Hale needs the swim login for Saturday.'],
       [0, 'typing POST'],
-      [2_000, 'card'],
-      [2_000, 'typing POST'],
-      [4_000, 'It takes a minute.'],
-      [4_000, 'typing DELETE'],
+      [BUBBLE_GAP_MS, 'card'],
+      [BUBBLE_GAP_MS, 'typing POST'],
+      [2 * BUBBLE_GAP_MS, 'It takes a minute.'],
+      [2 * BUBBLE_GAP_MS, 'typing DELETE'],
     ]);
   });
 
@@ -822,9 +823,9 @@ describe('a prep notice on an iMessage chat arrives paced', () => {
     expect(await timeline('true', 'iMessage', 'card')).toEqual([
       [0, 'Hale needs the swim login for Saturday.'],
       [0, 'typing POST'],
-      [2_000, 'card'],
-      [2_000, CARD],
-      [2_000, 'typing DELETE'],
+      [BUBBLE_GAP_MS, 'card'],
+      [BUBBLE_GAP_MS, CARD],
+      [BUBBLE_GAP_MS, 'typing DELETE'],
     ]);
   });
 

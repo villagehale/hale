@@ -15,8 +15,25 @@ export async function loadCronSkill(name: string): Promise<Skill> {
   const existing = cache.get(name);
   if (existing) return existing;
   const skill = await loadSkill(resolveRepoFile(join('packages', 'agent', 'skills', `${name}.md`)));
-  cache.set(name, skill);
-  return skill;
+  if (name !== 'coach-channel-sms') {
+    cache.set(name, skill);
+    return skill;
+  }
+  // The live-conditions addendum and its tool stay off the disk bytes of
+  // coach-channel-sms.md. Evals load that file directly; production loads it here.
+  const addendum = await loadCronSkill('coach-live-conditions');
+  const composed: Skill = {
+    ...skill,
+    meta: {
+      ...skill.meta,
+      tools: skill.meta.tools.includes('lookup_conditions')
+        ? skill.meta.tools
+        : [...skill.meta.tools, 'lookup_conditions'],
+    },
+    instructions: `${skill.instructions}\n\n${addendum.instructions}`,
+  };
+  cache.set(name, composed);
+  return composed;
 }
 
 export function loadInferMemorySkill(): Promise<Skill> {

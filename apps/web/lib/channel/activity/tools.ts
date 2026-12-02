@@ -3,6 +3,7 @@ import type { PlanTier } from '@hale/types';
 import { z } from 'zod';
 import { entitlementsForFamily } from '~/lib/billing/max-entitlements';
 import { linkRef } from '~/lib/channel/coach/activity-links';
+import { datesForAsk } from '~/lib/channel/coach/place-for-dates';
 import {
   type AreaRefusal,
   type NamedAreaReader,
@@ -148,6 +149,27 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
         town = named.label;
       }
 
+      // A trip or a calendar city covering the dates wins over home, including when
+      // the model passed home as `area`. A named place that is away already won above.
+      let searchedPlace: { town: string; source: 'trip' | 'calendar' } | null = null;
+      if (args.reader.whereOn) {
+        try {
+          const placed = await args.reader.whereOn(ctx.familyId, {
+            named: input.area ?? null,
+            dates: datesForAsk({ window: input.window, today }),
+          });
+          if (placed && (placed.source === 'trip' || placed.source === 'calendar')) {
+            town = placed.town;
+            searchedPlace = { town: placed.town, source: placed.source };
+          }
+        } catch (err) {
+          console.warn(
+            { err: err instanceof Error ? err.name : 'unknown' },
+            'find: place for the dates unavailable',
+          );
+        }
+      }
+
       const deidentified = deidentifyActivityQuery({
         subject: input.subject,
         window: input.window ?? null,
@@ -224,7 +246,10 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
       const family = args.reader.familyFit
         ? await args.reader.familyFit(ctx.familyId).catch(() => null)
         : null;
-      return family ? { found: true as const, picks, family } : { found: true as const, picks };
+      const where = searchedPlace ? { place: searchedPlace } : {};
+      return family
+        ? { found: true as const, picks, family, ...where }
+        : { found: true as const, picks, ...where };
     },
   });
 }

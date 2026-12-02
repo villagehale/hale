@@ -189,7 +189,7 @@ export function searchVillageTool(
   return defineTool({
     name: 'search_village',
     description:
-      'Find current local activities from live web sources for THIS family. Keep the public program/operator name in query and the requested month, year or date range in window, including on retries. When the ask is for one day, pass that day as `date` (YYYY-MM-DD, worked out from `localNow`); a full date written in query or window is removed before the search. When the parent names a different town, city, or area, pass that place alone as `area` (no street, no postal code) and the search uses it instead of the family home. Omit `area` to search around home. A place that cannot be searched comes back as `liveRead` `area_unusable`, `area_names_a_person` or `area_unread` with no candidates — home was not searched. Household names, addresses and postal codes must not be included. Unknown times remain unknown. Never answer from saved history.',
+      'Find current local activities from live web sources for THIS family. Keep the public program/operator name in query and the requested month, year or date range in window, including on retries. When the ask is for one day, pass that day as `date` (YYYY-MM-DD, worked out from `localNow`); a full date written in query or window is removed before the search. When the parent names a different town, city, or area, pass that place alone as `area` (no street, no postal code) and the search uses it instead of the family home. Omit `area` to search around home. A trip or calendar city covering `date` or `window` is searched even when `area` is omitted or is home; `place` on the result is where that search ran, and you say it. A place that cannot be searched comes back as `liveRead` `area_unusable`, `area_names_a_person` or `area_unread` with no candidates — home was not searched. Household names, addresses and postal codes must not be included. Unknown times remain unknown. Never answer from saved history.',
     inputSchema: z.object({
       query: z.string().optional(),
       window: z.string().optional(),
@@ -305,6 +305,7 @@ export function searchVillageTool(
         inVerification: 0,
         standingOption: null,
         liveRead: found.reason ?? 'verified',
+        ...(found.place ? { place: found.place } : {}),
       };
     },
   });

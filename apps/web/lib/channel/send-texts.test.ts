@@ -200,7 +200,7 @@ describe('sendTexts paced between bubbles', () => {
     vi.unstubAllGlobals();
   });
 
-  it('three bubbles: two gaps of about two seconds, typing up before each later bubble', async () => {
+  it('three bubbles: two short gaps, typing up before each later bubble', async () => {
     const gaps = bubbleGaps({ chatId: 'chat-1', service: 'iMessage', log });
     if (!gaps) throw new Error('an iMessage chat must be paced');
     const start = Date.now();
@@ -220,10 +220,10 @@ describe('sendTexts paced between bubbles', () => {
     expect((await out).status).toBe('sent');
     expect(sends).toEqual([
       [start, 'one'],
-      [start + 2_000, 'two'],
-      [start + 4_000, 'three'],
+      [start + BUBBLE_GAP_MS, 'two'],
+      [start + 2 * BUBBLE_GAP_MS, 'three'],
     ]);
-    expect(typing).toEqual([start, start + 2_000]);
+    expect(typing).toEqual([start, start + BUBBLE_GAP_MS]);
   });
 
   it('paces only after a text this call sent, handed that text’s result', async () => {

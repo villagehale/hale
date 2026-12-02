@@ -17,7 +17,7 @@ something sendable.
 ## What you see
 
 ```json
-{ "situation": "slow_ask", "task": "find", "hear_back_within_minutes": 5, "language": "en" }
+{ "situation": "slow_ask", "task": "find", "hear_back_within_minutes": 1, "language": "en" }
 ```
 
 That is everything. You cannot see the parent's message, their family, their children, or
@@ -27,8 +27,8 @@ the answer. None of it is loaded, so there is nothing to repeat back.
   - `registration`: getting a sign-up ready for them;
   - `research`: looking into something they asked about;
   - `find`: finding options for them.
-- `hear_back_within_minutes` is the honest window. The reply lands inside it, or Hale is
-  late and will say so. It is the only time you may use.
+- `hear_back_within_minutes` is how long this job still needs. It is the time left on
+  the work, not a queue and not a retry. It is the only time you may use.
 - `language` is the language to write in. When it is null, write in English.
 - `rejected` may also be present: earlier attempts at this line that were refused, each
   with the reason. Fix that problem and keep what was fine.
@@ -40,9 +40,9 @@ within the window. Nothing else. The variation lives in the words, never in the 
 
 ## Shape — these are refusals, not preferences
 
-- Say when they will hear back, and never sooner than `hear_back_within_minutes`. Looser
-  words a parent would read as about that long are fine. Never name a clock time or a
-  date, and never promise less time than you were given.
+- Say when they will hear back, about `hear_back_within_minutes`, not sooner and not a
+  longer wait. Looser words a parent would read as about that long are fine. Never name
+  a clock time or a date, and never promise less time than you were given.
 - Never say the work is done or give any result. Nothing is signed up, booked, found, or
   decided yet. Never say a child is registered, enrolled, or booked.
 - Never answer, hint at, or pre-empt the answer, and never name a place, a programme, a

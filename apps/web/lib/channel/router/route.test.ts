@@ -23,7 +23,7 @@ import type { AckEtaRouterPorts } from '~/lib/channel/ack-eta/arm';
 import { ACK_ETA_ENABLED_ENV } from '~/lib/channel/ack-eta/flag';
 import { ACK_ETA_TEMPLATE_KEY, type AckPromiseInput } from '~/lib/channel/ack-eta/promise';
 import type { AckTask } from '~/lib/channel/ack-eta/read';
-import { ackWindowMinutes } from '~/lib/channel/ack-eta/window';
+import { ACK_TEXT_AFTER_MS, ackWorkMinutes } from '~/lib/channel/ack-eta/window';
 import type { ActivityPromise } from '~/lib/channel/activity/commitment';
 import type { FindReplyGate } from '~/lib/channel/coach/find-reasoning-judge';
 import { channelCoachRuntime } from '~/lib/channel/coach/runtime';
@@ -640,6 +640,7 @@ function harness(
     ackEta?: AckEtaRouterPorts;
     sendParentReaction?: ChannelRouterDeps['sendParentReaction'];
     holdingLineAfterMs?: number;
+    ackAfterMs?: number;
     bubbleGapMs?: number;
     floodLine?: FloodLineComposer;
     consentAsk?: ChannelRouterDeps['consentAsk'];
@@ -744,6 +745,7 @@ function harness(
       floodLine: options.floodLine ?? fakeFloodLine(),
       crisisPager: options.crisisPager ?? recordingCrisisPager().pager,
       holdingLineAfterMs: options.holdingLineAfterMs,
+      ackAfterMs: options.ackAfterMs,
       // A test that is not about the pause between bubbles does not wait for it.
       bubbleGapMs: options.bubbleGapMs ?? 0,
       limiter: options.limiter ?? new FakeRateLimiter(() => NOW.getTime()),
@@ -7692,7 +7694,7 @@ describe('VIL-717 · a slow ask gets an ack with a time (ACK_ETA_ENABLED)', () =
     // The read is the only step that sees the parent's words; the writer gets facts.
     expect(ack.reads).toEqual(['find us a swim class on saturdays']);
     expect(ack.writes).toEqual([
-      { task: 'find', withinMinutes: ackWindowMinutes(), language: null },
+      { task: 'find', withinMinutes: ackWorkMinutes(10), language: null },
     ]);
     expect(ack.records).toEqual([
       expect.objectContaining({
@@ -7703,7 +7705,7 @@ describe('VIL-717 · a slow ask gets an ack with a time (ACK_ETA_ENABLED)', () =
         channel: 'sms',
         providerChatId: null,
         replyToMessageId: null,
-        promisedMinutes: ackWindowMinutes(),
+        promisedMinutes: ackWorkMinutes(10),
         askedAt: NOW,
       }),
     ]);
@@ -7716,6 +7718,58 @@ describe('VIL-717 · a slow ask gets an ack with a time (ACK_ETA_ENABLED)', () =
       expect.objectContaining({ outcome: 'ack_sent', task: 'find', promise: 'recorded' }),
       expect.any(String),
     ]);
+  });
+
+  it('a fast answer on the production clocks sends no text ack', async () => {
+    const ack = ackPorts({ task: 'find' });
+    const h = harness({
+      coach: fakeCoach('the real answer'),
+      ackEta: ack.ports,
+      context: { reply: IMESSAGE_REACT },
+    });
+
+    await routeChannelMessage(h.deps, job({ in_group: false }));
+
+    expect(h.transport.bodies()).toEqual(['the real answer']);
+    expect(ack.writes).toEqual([]);
+  });
+
+  it('a slow ask taps back at the holding clock and texts only once the ack clock arrives', async () => {
+    const ack = ackPorts({ task: 'find' });
+    const tapback = fakeHoldingTapback();
+    const h = harness({
+      coach: slowCoach(160, 'the real answer'),
+      ackEta: ack.ports,
+      holdingTapback: tapback,
+      holdingLineAfterMs: 15,
+      ackAfterMs: 60,
+      context: { reply: IMESSAGE_REACT },
+    });
+
+    await routeChannelMessage(h.deps, job({ in_group: false }));
+
+    expect(h.transport.bodies()).toEqual(['the ack, from facts', 'the real answer']);
+    expect(tapback.calls).toBe(1);
+    expect(h.reactions).toEqual([{ type: 'like' }]);
+    expect(ack.writes).toEqual([
+      expect.objectContaining({ task: 'find', withinMinutes: ackWorkMinutes(60) }),
+    ]);
+  });
+
+  it('an answer that lands before the ack clock sends no text ack', async () => {
+    const ack = ackPorts({ task: 'find' });
+    const h = harness({
+      coach: slowCoach(20, 'the real answer'),
+      ackEta: ack.ports,
+      holdingLineAfterMs: 5,
+      ackAfterMs: 80,
+      context: { reply: IMESSAGE_REACT },
+    });
+
+    await routeChannelMessage(h.deps, job({ in_group: false }));
+
+    expect(h.transport.bodies()).toEqual(['the real answer']);
+    expect(ack.writes).toEqual([]);
   });
 
   it('an iMessage slow ask: the ack text stands in for the tapback, never both', async () => {
@@ -7883,7 +7937,7 @@ describe('VIL-717 · a slow ask gets an ack with a time (ACK_ETA_ENABLED)', () =
       coach: slowCoach(150, 'the real answer'),
       ackEta: ack.ports,
       offDomain: slowScreen,
-      burst: fakeBurst({ kind: 'lone', waitedMs: 8_000, why: 'alone' }),
+      burst: fakeBurst({ kind: 'lone', waitedMs: ACK_TEXT_AFTER_MS, why: 'alone' }),
       context: { reply: SMS_ROUTE, body: 'find us a swim class on saturdays' },
     });
 
@@ -7906,7 +7960,7 @@ describe('VIL-717 · a slow ask gets an ack with a time (ACK_ETA_ENABLED)', () =
       coach: slowCoach(150, 'the real answer'),
       ackEta: ack.ports,
       offDomain: blindScreen,
-      burst: fakeBurst({ kind: 'lone', waitedMs: 8_000, why: 'alone' }),
+      burst: fakeBurst({ kind: 'lone', waitedMs: ACK_TEXT_AFTER_MS, why: 'alone' }),
       context: { reply: SMS_ROUTE },
     });
 

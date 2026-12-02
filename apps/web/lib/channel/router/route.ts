@@ -12,7 +12,7 @@ import type { WeekdayCare, WeekdayCareWriteOutcome } from '~/lib/care/weekday';
 import { type AckEtaRouterPorts, armAckEta } from '~/lib/channel/ack-eta/arm';
 import { ackEtaEnabled } from '~/lib/channel/ack-eta/flag';
 import { ACK_ETA_TEMPLATE_KEY } from '~/lib/channel/ack-eta/promise';
-import { ackWindowMinutes } from '~/lib/channel/ack-eta/window';
+import { ACK_TEXT_AFTER_MS, ackWorkMinutes } from '~/lib/channel/ack-eta/window';
 import type {
   ActivityPromise,
   ActivityPromiseRecordOutcome,
@@ -853,6 +853,12 @@ export interface ChannelRouterDeps {
   callTimeoutMs?: number;
   /** How long a turn waits before its holding line. Tests shorten it. */
   holdingLineAfterMs?: number;
+  /**
+   * When the text ack may go. Production leaves this unset and waits
+   * {@link ACK_TEXT_AFTER_MS}. A test that sets {@link holdingLineAfterMs} keeps
+   * the text ack on that clock unless it sets this too.
+   */
+  ackAfterMs?: number;
   /** Test seam. Production uses BUBBLE_GAP_MS (linq/bubble-gap.ts). */
   bubbleGapMs?: number;
   /**
@@ -1963,13 +1969,23 @@ async function routeChannelMessageInner(
     }
   };
   if (!turnSkip && ackEtaEnabled(job.family_id)) {
-    // VIL-717, lit: a slow 1:1 ASK (a registration, research, a find) gets an ack instead,
-    // on SMS and on iMessage alike: what Hale is doing and when they will hear back, written
-    // from facts (ack-eta/arm.ts). Same clock and same screen read as the tapback, and the
-    // tapback still answers every slow turn the ack does not cover.
-    const ackMinutes = ackWindowMinutes();
+    // VIL-717, lit: a slow 1:1 ask (a registration, research, a find) can get a text
+    // ack, on SMS and on iMessage alike. Production waits ACK_TEXT_AFTER_MS and
+    // still sends the silent tapback at the holding clock. The minutes are what
+    // this search still needs, not the queue's retry window. A test that shortens
+    // the holding clock keeps the text ack there, unless it sets ackAfterMs.
+    const textAckAfterMs =
+      deps.ackAfterMs !== undefined
+        ? Math.max(0, deps.ackAfterMs - burst.waitedMs)
+        : deps.holdingLineAfterMs !== undefined
+          ? undefined
+          : Math.max(0, ACK_TEXT_AFTER_MS - burst.waitedMs);
+    const ackMinutes = ackWorkMinutes(burst.waitedMs + (textAckAfterMs ?? holdingAfterMs));
     holding = armAckEta({
       afterMs: holdingAfterMs,
+      ...(textAckAfterMs !== undefined && textAckAfterMs > holdingAfterMs
+        ? { ackAfterMs: textAckAfterMs }
+        : {}),
       parentText: context.body,
       withinMinutes: ackMinutes,
       read: async () => {

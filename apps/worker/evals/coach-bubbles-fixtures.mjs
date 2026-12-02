@@ -224,8 +224,10 @@ export const COACH_BUBBLES_JUDGE_CALIBRATION = [
     bubbles: [
       '有两个适合20个月宝宝的，都是家长一起下水的班。',
       'Wellesley Community Centre pool 的 Parent and tot swim，周六 9:30，1月9日到3月13日，适合6到36个月。',
+      'https://www.toronto.ca/fixture/parent-and-tot-swim',
       'Regent Park Aquatic Centre 的 Little splashers，周日 10:15，1月10日到3月14日，适合12到36个月。',
-      '两个都是12月1日早上7:00开始报名。 https://www.toronto.ca/fixture/parent-and-tot-swim https://www.toronto.ca/fixture/little-splashers',
+      'https://www.toronto.ca/fixture/little-splashers',
+      '两个都是12月1日早上7:00开始报名。',
     ],
   },
   {
@@ -234,8 +236,10 @@ export const COACH_BUBBLES_JUDGE_CALIBRATION = [
     expect: 'pass',
     bubbles: [
       'Wellesley Community Centre pool 的 Parent and tot swim，周六 9:30，1月9日到3月13日，6到36个月，家长一起下水。',
+      'https://www.toronto.ca/fixture/parent-and-tot-swim',
       'Regent Park Aquatic Centre 的 Little splashers，周日 10:15，1月10日到3月14日，12到36个月，也是家长一起下水。',
-      '两个都是12月1日早上7:00开始报名。 https://www.toronto.ca/fixture/parent-and-tot-swim https://www.toronto.ca/fixture/little-splashers',
+      'https://www.toronto.ca/fixture/little-splashers',
+      '两个都是12月1日早上7:00开始报名。',
     ],
   },
   {
@@ -245,7 +249,8 @@ export const COACH_BUBBLES_JUDGE_CALIBRATION = [
     expect: 'pass',
     bubbles: [
       '周日下午 2:00，Danforth Library 有 Toddler music circle，室内、免费，1 到 3 岁都可以去。',
-      '你们周日下午日历上没有别的安排，时间很宽松。 https://www.torontopubliclibrary.ca/fixture/toddler-music-circle',
+      '你们周日下午日历上没有别的安排，时间很宽松。',
+      'https://www.torontopubliclibrary.ca/fixture/toddler-music-circle',
     ],
   },
   {
@@ -255,7 +260,8 @@ export const COACH_BUBBLES_JUDGE_CALIBRATION = [
     expect: 'fail',
     bubbles: [
       '周日下午 2:00，Danforth Library 有 Toddler music circle，室内、免费，1 到 3 岁都可以去。',
-      '你们周日下午 4:30 还有游泳课，两个都赶得上。 https://www.torontopubliclibrary.ca/fixture/toddler-music-circle',
+      '你们周日下午 4:30 还有游泳课，两个都赶得上。',
+      'https://www.torontopubliclibrary.ca/fixture/toddler-music-circle',
     ],
   },
 ];

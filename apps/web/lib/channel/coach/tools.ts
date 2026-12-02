@@ -39,6 +39,7 @@ import {
   type GmailDraftToolPorts,
   prepareGmailDraftTool,
 } from './gmail-draft-tool';
+import { lookupConditionsTool } from './live-conditions';
 import { WEEKDAYS, weekdayOf, weekdayViolation } from './weekday';
 
 /**
@@ -894,6 +895,22 @@ export function buildChannelCoachTools(args: ChannelCoachToolArgs): RegisteredTo
   if (args.groupLists) tools.push(...groupListTools(args.groupLists));
   if (args.activitySignup) tools.push(noteActivitySignupTool(args.activitySignup));
   if (args.signupOffer) tools.push(offerSignupTool(args.signupOffer));
+  // Always offered. A turn with no activity reader gets `not_configured` from the
+  // handler rather than a tool the skill names and the runtime never registered.
+  tools.push(
+    lookupConditionsTool({
+      familyId: args.familyId,
+      now: args.now,
+      whereOn: args.activity?.reader.whereOn,
+      householdNames: (familyId) =>
+        args.activity ? args.activity.reader.householdNames(familyId) : Promise.resolve([]),
+      today: () =>
+        args.activity?.reader.today
+          ? args.activity.reader.today(args.familyId)
+          : Promise.resolve(null),
+      onLinks: args.recordActivityLinks,
+    }),
+  );
   return tools;
 }
 

@@ -11,19 +11,23 @@ import type { AckTask, AckTaskReader, AckTaskUnread } from './read';
  * VIL-717 · THE ACK, ARMED ON ONE SLOW 1:1 TURN — built on the holding line, not beside it.
  *
  * Armed where the holding tapback is armed (route.ts, past every gate, never on a re-drive,
- * never in a group), on the same clock (HOLDING_LINE_AFTER_MS less the burst wait), with
- * the same read of the screen when it is due: a crisis or medical text, or one the screen
- * has not read, gets nothing at all. An answer that lands first cancels it, so a quick
- * answer never has one.
+ * never in a group). The tapback stays on HOLDING_LINE_AFTER_MS. The text waits until the
+ * caller’s `ackAfterMs` (production: 20s less the burst wait) and says how long this job
+ * still needs, never the queue. A crisis or medical text, or one the screen has not read,
+ * gets nothing at all. An answer that lands first cancels it, so a quick answer never has one.
  *
  * When it is due:
  *   1. the slow-job read (read.ts) says which kind of slow work the text asks for;
  *   2. for a registration, research or a find, the writer (compose.ts) writes the ack from
  *      that category, the window and the language, and it goes out as a text on SMS and on
- *      iMessage alike, in place of the tapback (one ack per turn, never two). Once the
- *      transport took it, the promise is written down (promise.ts) for the deadline sweep;
+ *      iMessage alike. `withinMinutes` is how long this job still needs, not the queue.
+ *      Once the transport took it, the promise is written down (promise.ts);
  *   3. otherwise the holding tapback goes exactly as it would with the flag off: on 1:1
  *      iMessage when reactions are lit, and on SMS nothing.
+ *
+ * When `ackAfterMs` is later than `afterMs`, the tapback still goes at `afterMs` and the
+ * text waits until `ackAfterMs`. A fast answer cancels the text. Callers that omit
+ * `ackAfterMs` keep the text on the tapback's clock, in place of the tapback.
  *
  * When the read or the writer cannot produce a sendable line, no ack is sent and #ops is
  * paged; there is no fixed line underneath. The tapback still goes where it would have gone
@@ -83,9 +87,14 @@ export interface AckEtaLine {
 
 export interface AckEtaArm {
   afterMs: number;
+  /**
+   * When the text ack may go, if that is later than {@link afterMs}. The tapback still
+   * goes at `afterMs`. Omit to send the text at `afterMs` instead of the tapback.
+   */
+  ackAfterMs?: number;
   /** The words the turn is answering. Read by the slow-job read only. */
   parentText: string;
-  /** The window the ack may state, in minutes (window.ts `ackWindowMinutes`). */
+  /** How long this job still needs, in minutes (window.ts `ackWorkMinutes`). */
   withinMinutes: number;
   /** Read when the ack is DUE. Waits for this turn's screen, which a burst's wait can put
    * after the clock, and ends with the turn. */
@@ -126,7 +135,6 @@ export function armAckEta(input: AckEtaArm): AckEtaLine {
   let settled = false;
   let reported = false;
   let outcome: AckEtaOutcome | null = null;
-  let sending: Promise<void> | null = null;
 
   const holdingTapback = async (why: 'not_a_slow_ask' | 'task_unread' | 'ack_unwritten') => {
     if (settled) return;
@@ -146,71 +154,86 @@ export function armAckEta(input: AckEtaArm): AckEtaLine {
       return;
     }
     const tapback = input.tapback;
-    sending = tapback.send(picked.reaction).then(
-      () => {
-        outcome = 'tapback_sent';
-        input.log.info({ outcome, why }, 'ack eta: no ack for this turn, the tapback went');
-      },
-      (err: unknown) => {
-        outcome = 'tapback_unsent';
-        input.log.warn(
-          { outcome, why, err: errName(err) },
-          'ack eta: no ack, and the tapback did not land',
-        );
-      },
+    track(
+      tapback.send(picked.reaction).then(
+        () => {
+          if (outcome === null) outcome = 'tapback_sent';
+          input.log.info({ outcome, why }, 'ack eta: no ack for this turn, the tapback went');
+        },
+        (err: unknown) => {
+          if (outcome === null) outcome = 'tapback_unsent';
+          input.log.warn(
+            { outcome, why, err: errName(err) },
+            'ack eta: no ack, and the tapback did not land',
+          );
+        },
+      ),
     );
   };
 
-  const fire = async () => {
-    let read: HoldingLineRead;
-    try {
-      read = await input.read();
-    } catch (err) {
-      if (settled) return;
-      outcome = 'read_failed';
-      input.log.warn(
-        { outcome, err: errName(err) },
-        'ack eta: the screen read failed, nothing sent, the answer is still coming',
-      );
-      return;
-    }
-    if (settled) return;
-    if (read.status === 'withheld') {
-      outcome = read.reason;
-      input.log.info({ outcome }, 'ack eta: withheld, the answer is still coming');
-      return;
-    }
+  type AckKind =
+    | { kind: 'stop' }
+    | { kind: 'slow'; task: AckTask; language: ReplyLanguage | null }
+    | { kind: 'tapback'; why: 'not_a_slow_ask' | 'task_unread' };
 
-    // The queue is at-least-once. A failed read goes on: the send's per-text Linq key still
-    // holds this text to one ack.
-    const promised = await input.alreadyPromised().catch((err: unknown) => {
-      input.log.warn({ err: errName(err) }, 'ack eta: the promise read failed');
-      return false;
-    });
-    if (settled) return;
-    if (promised) {
-      outcome = 'ack_already_sent';
-      input.log.info({ outcome }, 'ack eta: this text already has its ack');
-      return;
-    }
+  let decided: Promise<AckKind> | null = null;
+  const inflight: Promise<void>[] = [];
 
-    const reading = await input.reader.read(input.parentText);
-    if (settled) return;
-    if (reading.status === 'unread') {
-      await input.page({ stage: 'read', reason: reading.reason });
-      await holdingTapback('task_unread');
-      return;
-    }
-    if (reading.task === 'none') {
-      await holdingTapback('not_a_slow_ask');
-      return;
-    }
+  function track(pending: Promise<void>): Promise<void> {
+    inflight.push(pending);
+    return pending;
+  }
 
-    const task = reading.task;
+  function decide(): Promise<AckKind> {
+    decided ??= (async (): Promise<AckKind> => {
+      let read: HoldingLineRead;
+      try {
+        read = await input.read();
+      } catch (err) {
+        if (!settled) {
+          outcome = 'read_failed';
+          input.log.warn(
+            { outcome, err: errName(err) },
+            'ack eta: the screen read failed, nothing sent, the answer is still coming',
+          );
+        }
+        return { kind: 'stop' };
+      }
+      if (settled) return { kind: 'stop' };
+      if (read.status === 'withheld') {
+        outcome = read.reason;
+        input.log.info({ outcome }, 'ack eta: withheld, the answer is still coming');
+        return { kind: 'stop' };
+      }
+      // The queue is at-least-once. A failed read goes on: the send's per-text Linq key
+      // still holds this text to one ack.
+      const promised = await input.alreadyPromised().catch((err: unknown) => {
+        input.log.warn({ err: errName(err) }, 'ack eta: the promise read failed');
+        return false;
+      });
+      if (settled) return { kind: 'stop' };
+      if (promised) {
+        outcome = 'ack_already_sent';
+        input.log.info({ outcome }, 'ack eta: this text already has its ack');
+        return { kind: 'stop' };
+      }
+      const reading = await input.reader.read(input.parentText);
+      if (settled) return { kind: 'stop' };
+      if (reading.status === 'unread') {
+        await input.page({ stage: 'read', reason: reading.reason });
+        return { kind: 'tapback', why: 'task_unread' };
+      }
+      if (reading.task === 'none') return { kind: 'tapback', why: 'not_a_slow_ask' };
+      return { kind: 'slow', task: reading.task, language: read.language };
+    })();
+    return decided;
+  }
+
+  async function sendAck(task: AckTask, language: ReplyLanguage | null): Promise<void> {
     const composed = await input.writer.ack({
       task,
       withinMinutes: input.withinMinutes,
-      language: read.language,
+      language,
     });
     if (settled) return;
     if (composed.status !== 'composed') {
@@ -218,56 +241,118 @@ export function armAckEta(input: AckEtaArm): AckEtaLine {
       await holdingTapback('ack_unwritten');
       return;
     }
-    const language = read.language;
-    sending = (async () => {
-      let sent: { channelMessageId: string | null };
-      try {
-        sent = await input.sendLine(composed.line);
-      } catch (err) {
-        outcome = 'ack_send_failed';
-        input.log.warn(
-          { outcome, task, err: errName(err) },
-          'ack eta: the ack did not go, the answer is still coming',
-        );
-        return;
-      }
-      if (sent.channelMessageId === null) {
-        outcome = 'ack_sent_unrecorded';
-        input.log.warn(
-          { outcome, task },
-          'ack eta: the ack went, its ledger row did not, so no late note can follow it',
-        );
-        return;
-      }
-      outcome = 'ack_sent';
-      const recorded = await input.recordPromise({
-        task,
-        ackChannelMessageId: sent.channelMessageId,
-        language,
-      });
-      input.log.info(
-        {
-          outcome,
+    await track(
+      (async () => {
+        let sent: { channelMessageId: string | null };
+        try {
+          sent = await input.sendLine(composed.line);
+        } catch (err) {
+          outcome = 'ack_send_failed';
+          input.log.warn(
+            { outcome, task, err: errName(err) },
+            'ack eta: the ack did not go, the answer is still coming',
+          );
+          return;
+        }
+        if (sent.channelMessageId === null) {
+          outcome = 'ack_sent_unrecorded';
+          input.log.warn(
+            { outcome, task },
+            'ack eta: the ack went, its ledger row did not, so no late note can follow it',
+          );
+          return;
+        }
+        outcome = 'ack_sent';
+        const recorded = await input.recordPromise({
           task,
-          withinMinutes: input.withinMinutes,
-          promise: recorded.status,
-          ...(recorded.status === 'not_recorded' ? { reason: recorded.reason } : {}),
+          ackChannelMessageId: sent.channelMessageId,
+          language,
+        });
+        input.log.info(
+          {
+            outcome,
+            task,
+            withinMinutes: input.withinMinutes,
+            promise: recorded.status,
+            ...(recorded.status === 'not_recorded' ? { reason: recorded.reason } : {}),
+          },
+          'ack eta: the ack went while the answer is composed',
+        );
+      })(),
+    );
+  }
+
+  /** The 7s tapback on a slow ask whose text ack is still waiting. Does not replace it. */
+  async function silentTapback(): Promise<void> {
+    if (settled || !input.tapback) return;
+    const picked = await input.tapback.composer.compose();
+    if (settled || picked.status !== 'composed') return;
+    const tapback = input.tapback;
+    await track(
+      tapback.send(picked.reaction).then(
+        () => {
+          if (outcome === null) outcome = 'tapback_sent';
+          input.log.info({ outcome: 'tapback_sent' }, 'ack eta: tapback went, the text ack waits');
         },
-        'ack eta: the ack went while the answer is composed',
-      );
-    })();
+        (err: unknown) => {
+          input.log.warn(
+            { err: errName(err) },
+            'ack eta: the tapback did not land, the text ack still waits',
+          );
+        },
+      ),
+    );
+  }
+
+  const fire = async () => {
+    const kind = await decide();
+    if (settled || kind.kind === 'stop') return;
+    if (kind.kind === 'tapback') {
+      await holdingTapback(kind.why);
+      return;
+    }
+    await sendAck(kind.task, kind.language);
   };
 
-  const timer = setTimeout(() => {
-    void fire();
-  }, input.afterMs);
-  if (typeof timer.unref === 'function') timer.unref();
+  const split = input.ackAfterMs !== undefined && input.ackAfterMs > input.afterMs;
+  const timers = [
+    setTimeout(() => {
+      void (split ? earlyTapback() : fire());
+    }, input.afterMs),
+  ];
+  if (split && input.ackAfterMs !== undefined) {
+    const ackAfterMs = input.ackAfterMs;
+    timers.push(
+      setTimeout(() => {
+        void lateAck();
+      }, ackAfterMs),
+    );
+  }
+  for (const timer of timers) {
+    if (typeof timer.unref === 'function') timer.unref();
+  }
+
+  async function earlyTapback(): Promise<void> {
+    const kind = await decide();
+    if (settled || kind.kind === 'stop') return;
+    if (kind.kind === 'slow') {
+      await silentTapback();
+      return;
+    }
+    await holdingTapback(kind.why);
+  }
+
+  async function lateAck(): Promise<void> {
+    const kind = await decide();
+    if (settled || kind.kind !== 'slow') return;
+    await sendAck(kind.task, kind.language);
+  }
 
   return {
     async settle() {
       settled = true;
-      clearTimeout(timer);
-      if (sending) await sending;
+      for (const timer of timers) clearTimeout(timer);
+      if (inflight.length > 0) await Promise.all(inflight);
       if (outcome) return outcome;
       if (!reported) {
         reported = true;

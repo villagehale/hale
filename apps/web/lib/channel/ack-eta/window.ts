@@ -15,6 +15,26 @@ import { CHANNEL_MESSAGE_RECEIVED_RETRY, TURN_DEADLINE_MS } from '~/lib/channel/
 /** The scheduled drain runs every minute, so a retry that is due waits at most this long. */
 export const DRAIN_PICKUP_MS = 60_000;
 
+/**
+ * How long an in-turn web search is allowed to run. Matches
+ * `ACTIVITY_CLIENT_OPTIONS.timeout` (pipeline/client.ts). The ack states what is
+ * left of this, never the queue's retry ceiling.
+ */
+export const IN_TURN_SEARCH_MS = 50_000;
+
+/** No text acknowledgement before this. The silent tapback stays at 7s. */
+export const ACK_TEXT_AFTER_MS = 20_000;
+
+/**
+ * Minutes this job still needs, from the search budget that is left.
+ * Whole minutes, at least one. Not rounded up to a five-minute step: that
+ * rounding is what turned a short search into "about five minutes".
+ */
+export function ackWorkMinutes(elapsedMs: number): number {
+  const left = Math.max(0, IN_TURN_SEARCH_MS - Math.max(0, elapsedMs));
+  return Math.max(1, Math.ceil(left / 60_000));
+}
+
 /** The longest wait pg-boss may put before retry `n` (1-based), in milliseconds. */
 function longestBackoffMs(n: number): number {
   return CHANNEL_MESSAGE_RECEIVED_RETRY.retryDelay * 2 ** n * 1000;

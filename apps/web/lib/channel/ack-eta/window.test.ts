@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { CHANNEL_MESSAGE_RECEIVED_RETRY, TURN_DEADLINE_MS } from '~/lib/channel/config';
+import { ACTIVITY_CLIENT_OPTIONS } from '~/lib/pipeline/client';
 import {
+  ACK_TEXT_AFTER_MS,
   DRAIN_PICKUP_MS,
+  IN_TURN_SEARCH_MS,
   ackWindowMinutes,
+  ackWorkMinutes,
   lateWindowMinutes,
   retryCeilingMs,
   sayableMinutes,
@@ -24,6 +28,15 @@ describe('the ack window', () => {
     expect(ackWindowMinutes()).toBe(Math.ceil(ms / 60_000));
     // With today's settings: 90s + 30s + 60s + 90s = 4.5 minutes, stated as five.
     expect(ackWindowMinutes()).toBe(5);
+  });
+});
+
+describe('the ack for the work still running', () => {
+  it('states the search budget that is left, not the queue’s five minutes', () => {
+    expect(IN_TURN_SEARCH_MS).toBe(ACTIVITY_CLIENT_OPTIONS.timeout);
+    expect(ackWorkMinutes(0)).toBe(1);
+    expect(ackWorkMinutes(ACK_TEXT_AFTER_MS)).toBe(1);
+    expect(ackWorkMinutes(ACK_TEXT_AFTER_MS)).not.toBe(ackWindowMinutes());
   });
 });
 

@@ -18,10 +18,11 @@ it would still take that meaning. Do not match words, phrases, or a particular l
 or get the result, or how much longer Hale will keep trying. It is `no` when it gives no
 timing at all.
 
-`breaks_window` is about `latest_minutes`, the most time Hale may say it needs. When
+`breaks_window` is about `latest_minutes`, how long this job still needs. When
 `latest_minutes` is a number, it is `yes` when a parent reading the line would expect the
-result sooner than that many minutes, or when the line names a clock time or a date. It is
-`no` when the timing the line gives fits inside that many minutes, or when it gives none.
+result sooner than that many minutes, or clearly later than about that long, or when the
+line names a clock time or a date. It is `no` when the timing fits about that many
+minutes, or when it gives none.
 When `latest_minutes` is null, it is `yes` when the line says or implies that anything more
 is coming from Hale on this, and `no` when it does not.
 

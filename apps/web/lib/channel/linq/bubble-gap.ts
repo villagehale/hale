@@ -4,11 +4,11 @@ import { signalImessageTyping } from './presence';
 import { type LinqChatService, SEND_TIMEOUT_MS } from './transport';
 
 /**
- * The pause before the next bubble of one message on iMessage (VIL-682 K5): about as long
- * as a person takes to type a short line, so several bubbles arrive one by one instead of
- * all at once.
+ * The pause before the next bubble of one message on iMessage. Long enough that the
+ * bubbles arrive separately and a page can preview, short enough that a two-bubble
+ * reply does not sit in silence. A two-second gap made the wait longer than the text.
  */
-export const BUBBLE_GAP_MS = 2_000;
+export const BUBBLE_GAP_MS = 500;
 
 /**
  * The most gaps one set of bubbles may add outside a router turn and outside Linq's
