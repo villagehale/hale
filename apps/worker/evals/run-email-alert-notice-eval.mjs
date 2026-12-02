@@ -247,6 +247,12 @@ async function main() {
       results.push({ fixture, sent: null, why: quiet, failures: decisionFailures(fixture, null) });
       continue;
     }
+    if (fixture.unrecorded && cachedOnly) {
+      console.info(
+        `PENDING  ${fixture.id.padEnd(38)} not recorded; cached-only does not call the model`,
+      );
+      continue;
+    }
 
     const facts = factsFor(notice, fixture);
     const userMessage = notice.emailAlertNoticeUserMessage(facts);

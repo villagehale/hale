@@ -1845,3 +1845,74 @@ describe('the gate registration', () => {
     expect(PROACTIVE_CATEGORY.calendar_alert).toBe('calendar_alert');
   });
 });
+
+describe('VIL-902 — a same-day calendar change under live cadence sends now', () => {
+  beforeEach(() => {
+    vi.stubEnv('PROACTIVE_CADENCE', 'live');
+  });
+
+  function candidates() {
+    return db.database
+      .select({
+        dedupeKey: schema.proactiveCandidates.dedupeKey,
+        worthlessAfter: schema.proactiveCandidates.worthlessAfter,
+        what: schema.proactiveCandidates.what,
+      })
+      .from(schema.proactiveCandidates)
+      .where(eq(schema.proactiveCandidates.familyId, family.familyId));
+  }
+
+  it('sends today immediately: no candidate, one channel message', async () => {
+    const h = harness();
+    await expect(sweep(h)).resolves.toEqual(['sent']);
+    expect(h.transport.sent.map((message) => message.body)).toEqual([
+      'Cartwheels Gym is on your calendar for Thursday, Sep 17, 4:15-5:00 p.m.',
+    ]);
+    expect(await candidates()).toEqual([]);
+    const rows = await ledgerRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.dedupeKey).toBe(
+      calendarAlertDedupeKey(INTEGRATION, TIMED.eventId, TIMED.updated),
+    );
+  });
+
+  it('queues next week with worthlessAfter at the event start, and does not send', async () => {
+    const start = '2026-09-24T20:15:00.000Z';
+    const change: CalendarChange = {
+      ...TIMED,
+      eventId: 'ev-next-week',
+      updated: '2026-09-17T14:56:00.000Z',
+      start: { dateTime: start },
+      end: { dateTime: '2026-09-24T21:00:00.000Z' },
+    };
+    const h = harness();
+    await expect(sweep(h, { changes: [change] })).resolves.toEqual(['queued']);
+    expect(h.transport.sent).toEqual([]);
+    const queued = await candidates();
+    expect(queued).toHaveLength(1);
+    expect(queued[0]?.worthlessAfter?.toISOString()).toBe(start);
+    expect((await ledgerRows()).filter((row) => row.dedupeKey !== null)).toEqual([]);
+  });
+
+  it('holds a same-day change during quiet hours, then sends it when the gate opens', async () => {
+    const held = harness({ verdict: { allowed: false, reason: 'quiet_hours' } });
+    await expect(sweep(held)).resolves.toEqual(['gate_refused:quiet_hours']);
+    expect(held.transport.sent).toEqual([]);
+    expect(await candidates()).toEqual([]);
+    expect((await snapshotOf(TIMED.eventId))?.pendingSince).toBeInstanceOf(Date);
+
+    const later = harness();
+    await expect(sweep(later)).resolves.toEqual(['sent']);
+    expect(later.transport.sent).toHaveLength(1);
+    expect(await candidates()).toEqual([]);
+  });
+
+  it('a replay of the same change does not send again', async () => {
+    await expect(sweep(harness())).resolves.toEqual(['sent']);
+    const again = harness();
+    await expect(sweep(again)).resolves.toEqual(['already_sent']);
+    expect(again.transport.sent).toEqual([]);
+    expect(await ledgerRows()).toHaveLength(1);
+    expect(await candidates()).toEqual([]);
+  });
+});

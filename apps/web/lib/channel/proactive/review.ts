@@ -1510,8 +1510,9 @@ async function sendChosen(
   );
   const chosen = await holdSecondQuestions(database, familyId, ready, now, summary);
   if (chosen.length === 0) return;
-  // Nothing in the queue is time-critical (those send immediately), so a flagged line
-  // holds the whole batch.
+  // Same-day email and calendar alerts — an event that starts before the next local
+  // morning — send on their own path and never sit in this queue. What remains can
+  // wait, so a flagged line holds the whole batch.
   const lineHold = await deps.lineHold(database);
   if (lineHold !== null) {
     await holdByName(database, familyId, chosen, lineHold, now);

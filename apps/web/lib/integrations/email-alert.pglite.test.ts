@@ -3271,3 +3271,234 @@ describe('one alert per real appointment (VIL-762)', () => {
     });
   });
 });
+
+describe('VIL-902 — a same-day kid email under live cadence sends now', () => {
+  // 12:25 p.m. ET, Dec 2 2026. Next local morning is 8:00 a.m. ET Dec 3.
+  const AT = new Date('2026-12-02T17:25:00.000Z');
+  const TONIGHT = '2026-12-02T22:00:00.000Z';
+  const NEXT_WEEK = '2026-12-09T22:00:00.000Z';
+  const NOTICE = 'Holiday dinner is tonight, 5 to 7.';
+  const RECEIVED = '2026-12-02T17:25:48.000Z';
+  // 11:30 p.m. ET Dec 2, inside quiet hours, with tonight still before the next morning.
+  const NIGHT = new Date('2026-12-03T04:30:00.000Z');
+  const MORNING = new Date('2026-12-03T13:00:00.000Z');
+
+  const ENVELOPE_TONIGHT: GmailAlertEnvelope = {
+    messageId: 'm-dinner',
+    threadId: 't-dinner',
+    labelIds: ['INBOX'],
+    subject: 'Reminder: Holiday dinner tonight',
+    from: 'Cedar Grove EarlyON <hello@cedargrove-earlyon.example>',
+    snippet: 'Holiday dinner tonight from 5 to 7.',
+    receivedAt: RECEIVED,
+  };
+
+  beforeEach(() => {
+    vi.stubEnv('PROACTIVE_CADENCE', 'live');
+  });
+
+  function reminder(when: string): SentinelClassification {
+    return classified({
+      kind: 'reminder_only',
+      title: 'Holiday dinner',
+      originalTime: when,
+      newTime: null,
+    });
+  }
+
+  function candidates() {
+    return db.database
+      .select({
+        dedupeKey: schema.proactiveCandidates.dedupeKey,
+        worthlessAfter: schema.proactiveCandidates.worthlessAfter,
+        what: schema.proactiveCandidates.what,
+      })
+      .from(schema.proactiveCandidates)
+      .where(eq(schema.proactiveCandidates.familyId, family.familyId));
+  }
+
+  function holds() {
+    return db.database
+      .select()
+      .from(schema.emailAlertHolds)
+      .where(eq(schema.emailAlertHolds.integrationId, INTEGRATION));
+  }
+
+  function sweepAt(h: Harness, now: Date, envelopes: GmailAlertEnvelope[] = []) {
+    return alertParentForGmailSweep(
+      db.database,
+      {
+        familyId: family.familyId,
+        parentUserId: family.parentUserId,
+        integrationId: INTEGRATION,
+        seeding: false,
+        envelopes,
+        now,
+      },
+      h.ports,
+    ).then((results) => results.map((result) => result.alert));
+  }
+
+  it('sends a tonight reminder immediately: no candidate, one channel message', async () => {
+    const h = harness({
+      classification: reminder(TONIGHT),
+      notice: { send: true, text: NOTICE },
+    });
+    await expect(
+      alertPair(h, 'm-dinner', {
+        now: AT,
+        threadId: 't-dinner',
+        envelope: {
+          subject: ENVELOPE_TONIGHT.subject,
+          from: ENVELOPE_TONIGHT.from,
+          snippet: ENVELOPE_TONIGHT.snippet,
+          receivedAt: RECEIVED,
+        },
+      }),
+    ).resolves.toMatchObject({ alert: 'sent' });
+
+    expect(h.transport.sent).toEqual([{ to: PHONE, body: NOTICE }]);
+    expect(await candidates()).toEqual([]);
+    const rows = await ledgerRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      category: 'email_alert',
+      dedupeKey: emailAlertDedupeKey(INTEGRATION, 'm-dinner'),
+      providerMessageId: 'fake-out-1',
+      errorCode: null,
+    });
+  });
+
+  it('queues next week, with worthlessAfter at the event start, and does not send', async () => {
+    const h = harness({
+      classification: reminder(NEXT_WEEK),
+      notice: { send: true, text: 'Holiday dinner is next Wednesday, 5 to 7.' },
+    });
+    await expect(
+      alertPair(h, 'm-later', {
+        now: AT,
+        threadId: 't-later',
+        envelope: {
+          subject: 'Reminder: Holiday dinner next Wednesday',
+          from: ENVELOPE_TONIGHT.from,
+          snippet: 'Holiday dinner next Wednesday from 5 to 7.',
+          receivedAt: RECEIVED,
+        },
+      }),
+    ).resolves.toMatchObject({ alert: 'queued' });
+
+    expect(h.transport.sent).toEqual([]);
+    const queued = await candidates();
+    expect(queued).toHaveLength(1);
+    expect(queued[0]?.what).toBe('Holiday dinner is next Wednesday, 5 to 7.');
+    expect(queued[0]?.worthlessAfter?.toISOString()).toBe(NEXT_WEEK);
+    const rows = await ledgerRows();
+    expect(rows.filter((row) => row.dedupeKey !== null)).toEqual([]);
+  });
+
+  it('holds a same-day reminder during quiet hours, then sends it when the morning opens', async () => {
+    const night = harness({
+      classification: reminder(TONIGHT),
+      verdict: { allowed: false, reason: 'quiet_hours' },
+      notice: { send: true, text: NOTICE },
+    });
+    await expect(sweepAt(night, NIGHT, [ENVELOPE_TONIGHT])).resolves.toEqual([
+      'gate_refused:quiet_hours',
+    ]);
+    expect(night.transport.sent).toEqual([]);
+    expect(await candidates()).toEqual([]);
+    await expect(holds()).resolves.toMatchObject([
+      { messageId: 'm-dinner', closedAt: null, outcome: null },
+    ]);
+
+    const morning = harness({
+      classification: reminder(TONIGHT),
+      notice: { send: true, text: NOTICE },
+      reread: ENVELOPE_TONIGHT,
+    });
+    await expect(sweepAt(morning, MORNING)).resolves.toEqual(['sent']);
+    expect(morning.transport.sent).toEqual([{ to: PHONE, body: NOTICE }]);
+    expect(await candidates()).toEqual([]);
+    const sent = (await ledgerRows()).filter((row) => row.dedupeKey !== null);
+    expect(sent).toHaveLength(1);
+    await expect(holds()).resolves.toMatchObject([{ closedAt: MORNING, outcome: 'sent' }]);
+  });
+
+  it('a replay of the same message does not send again', async () => {
+    const first = harness({
+      classification: reminder(TONIGHT),
+      notice: { send: true, text: NOTICE },
+    });
+    await expect(
+      alertPair(first, 'm-dinner', {
+        now: AT,
+        threadId: 't-dinner',
+        envelope: {
+          subject: ENVELOPE_TONIGHT.subject,
+          from: ENVELOPE_TONIGHT.from,
+          snippet: ENVELOPE_TONIGHT.snippet,
+          receivedAt: RECEIVED,
+        },
+      }),
+    ).resolves.toMatchObject({ alert: 'sent' });
+
+    const replay = harness({
+      classification: reminder(TONIGHT),
+      notice: { send: true, text: NOTICE },
+    });
+    await expect(
+      alertPair(replay, 'm-dinner', {
+        now: new Date(AT.getTime() + 60_000),
+        threadId: 't-dinner',
+        envelope: {
+          subject: ENVELOPE_TONIGHT.subject,
+          from: ENVELOPE_TONIGHT.from,
+          snippet: ENVELOPE_TONIGHT.snippet,
+          receivedAt: RECEIVED,
+        },
+      }),
+    ).resolves.toMatchObject({ alert: 'already_sent' });
+    expect(replay.transport.sent).toEqual([]);
+    expect(replay.classifyCalls).toBe(0);
+    expect(await ledgerRows()).toHaveLength(1);
+    expect(await candidates()).toEqual([]);
+  });
+
+  it('a second email about the same occasion does not send again', async () => {
+    const first = harness({
+      classification: reminder(TONIGHT),
+      notice: { send: true, text: NOTICE },
+    });
+    await expect(
+      alertPair(first, 'm-dinner', {
+        now: AT,
+        threadId: 't-dinner',
+        envelope: {
+          subject: ENVELOPE_TONIGHT.subject,
+          from: ENVELOPE_TONIGHT.from,
+          snippet: ENVELOPE_TONIGHT.snippet,
+          receivedAt: RECEIVED,
+        },
+      }),
+    ).resolves.toMatchObject({ alert: 'sent' });
+
+    const again = harness({
+      classification: reminder(TONIGHT),
+      notice: { send: true, text: 'Holiday dinner is still tonight.' },
+    });
+    await expect(
+      alertPair(again, 'm-dinner-2', {
+        now: new Date(AT.getTime() + 60_000),
+        threadId: 't-dinner',
+        envelope: {
+          subject: 'Re: Holiday dinner tonight',
+          from: ENVELOPE_TONIGHT.from,
+          snippet: 'Still on for 5 to 7.',
+          receivedAt: '2026-12-02T17:26:48.000Z',
+        },
+      }),
+    ).resolves.toMatchObject({ alert: 'already_sent' });
+    expect(again.transport.sent).toEqual([]);
+    expect(await ledgerRows()).toHaveLength(1);
+  });
+});
