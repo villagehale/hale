@@ -58,9 +58,59 @@ export function cronSlug(path: string): string {
 }
 
 /**
+ * Minutes a recurring field fires at, or null when the field is one fixed
+ * minute. Recurring shapes: every minute, stepped minutes, and a comma list
+ * (secret-santa skips :25, so it is a list rather than every fifth minute).
+ */
+export function recurringMinutes(field: string): number[] | null {
+  if (field === '*') return Array.from({ length: 60 }, (_, minute) => minute);
+  if (field.includes(',')) return minuteList(field);
+  const stepped = /^(?:\*|(\d+)-59)\/(\d+)$/.exec(field);
+  if (!stepped) return null;
+  const start = Number(stepped[1] ?? 0);
+  const step = Number(stepped[2]);
+  if (!Number.isInteger(step) || step < 1) {
+    throw new Error(`unrecognized recurring minute field: ${field}`);
+  }
+  const minutes: number[] = [];
+  for (let minute = start; minute < 60; minute += step) minutes.push(minute);
+  return minutes;
+}
+
+function minuteList(field: string): number[] {
+  const minutes: number[] = [];
+  for (const part of field.split(',')) {
+    if (!/^\d{1,2}$/.test(part)) throw new Error(`unrecognized cron minute field: ${field}`);
+    const minute = Number(part);
+    if (minute > 59) throw new Error(`unrecognized cron minute field: ${field}`);
+    minutes.push(minute);
+  }
+  minutes.sort((a, b) => a - b);
+  for (let i = 1; i < minutes.length; i++) {
+    if (minutes[i] === minutes[i - 1]) {
+      throw new Error(`unrecognized cron minute field: ${field}`);
+    }
+  }
+  if (minutes.length < 2) throw new Error(`unrecognized cron minute field: ${field}`);
+  return minutes;
+}
+
+/** Worst gap in a recurring minute list, including the wrap into the next hour. */
+function worstGapMinutes(minutes: readonly number[]): number {
+  let worst = 0;
+  for (let i = 0; i < minutes.length; i++) {
+    const cur = minutes[i] ?? 0;
+    const next = minutes[(i + 1) % minutes.length] ?? 0;
+    const gap = next > cur ? next - cur : 60 - cur + next;
+    if (gap > worst) worst = gap;
+  }
+  return worst;
+}
+
+/**
  * The worst-case seconds between two fires of a schedule, classified from the
  * shapes vercel.json actually uses (the same shapes vercel-crons.test.ts
- * polices): every-minute, stepped minutes (`*​/N`, `A-59/N`), hourly (fixed
+ * polices): every-minute, stepped minutes (`*​/N`, `A-59/N`), a comma list of minutes, hourly (fixed
  * minute), daily (fixed minute+hour), weekly (fixed day-of-week). A shape this
  * function does not recognize throws — a new cadence must be classified here
  * deliberately, never guessed at.
@@ -79,9 +129,11 @@ export function schedulePeriodSeconds(schedule: string): number {
     throw new Error(`unrecognized cron schedule (day-of-month/month): ${schedule}`);
   }
 
-  if (minute === '*') return 60;
-  const stepped = /^(?:\*|\d+-59)\/(\d+)$/.exec(minute);
-  if (stepped) return Number(stepped[1]) * 60;
+  const recurring = recurringMinutes(minute);
+  if (recurring) {
+    if (hour !== '*') throw new Error(`unrecognized cron schedule: ${schedule}`);
+    return worstGapMinutes(recurring) * 60;
+  }
   if (!/^\d+$/.test(minute)) throw new Error(`unrecognized cron minute field: ${schedule}`);
 
   if (hour === '*') return 60 * 60;

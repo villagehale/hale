@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { recurringMinutes } from '~/lib/cron/deadman';
 
 /**
  * THE SCHEDULE IS A LOAD PROFILE, and this holds it to one.
@@ -35,21 +36,15 @@ function minuteField(schedule: string): string {
   return field;
 }
 
-/** A minute field that fires more than once an hour: `*`, `*​/N`, or the
- * offset-stepped `A-59/N` the staggered ten-minute sweeps use. */
+/** A minute field that fires more than once an hour. Same classifier as the dead-man. */
 function isRecurring(field: string): boolean {
-  return field.includes('*') || field.includes('/');
+  return recurringMinutes(field) !== null;
 }
 
 /** The minutes of the hour a recurring minute field fires at. */
 function sweepMinutes(field: string): number[] {
-  if (field === '*') return Array.from({ length: 60 }, (_, minute) => minute);
-  const stepped = /^(?:\*|(\d+)-59)\/(\d+)$/.exec(field);
-  if (!stepped) throw new Error(`unrecognized recurring minute field: ${field}`);
-  const start = Number(stepped[1] ?? 0);
-  const step = Number(stepped[2]);
-  const minutes: number[] = [];
-  for (let minute = start; minute < 60; minute += step) minutes.push(minute);
+  const minutes = recurringMinutes(field);
+  if (!minutes) throw new Error(`unrecognized recurring minute field: ${field}`);
   return minutes;
 }
 
@@ -102,5 +97,14 @@ describe('vercel cron schedule', () => {
   it('still runs the drain every minute — the stagger must not touch the reaper', () => {
     const drain = crons().find((cron) => cron.path === EVERY_MINUTE);
     expect(drain?.schedule).toBe('* * * * *');
+  });
+
+  it('skips secret-santa at :25, the minute that came back cancelled behind proactive-review', () => {
+    const santa = crons().find((cron) => cron.path === '/api/cron/secret-santa');
+    if (!santa) throw new Error('secret-santa is not in vercel.json');
+    const minutes = sweepMinutes(minuteField(santa.schedule));
+    expect(minutes).not.toContain(25);
+    expect(minutes).toContain(20);
+    expect(minutes).toContain(30);
   });
 });

@@ -1,3 +1,4 @@
+import { retryOnceOnConnectionError } from '@hale/db';
 import {
   type DeepResearchPayload,
   type QueueCreateOptions,
@@ -637,6 +638,17 @@ function describeThrown(err: unknown): {
   };
 }
 
+/**
+ * One more try for a queue declaration, an expiry sweep, or a fetch. Each of
+ * those either commits or it does not: a dropped connection or a cancelled
+ * statement left no parent message sent. {@link settleJob} is not wrapped —
+ * a handler that already texted must not run again in this tick. Outbound
+ * dedupe keys still cover a later pg-boss redelivery.
+ */
+function retryIdempotentDb<T>(run: () => Promise<T>): Promise<T> {
+  return retryOnceOnConnectionError(run, { includeStatementCancel: true });
+}
+
 async function drainQueue(
   deps: DrainDeps,
   queue: string,
@@ -649,7 +661,7 @@ async function drainQueue(
   batchSize: number = BATCH_SIZE,
 ): Promise<void> {
   while (deps.now() < deadlineMs) {
-    const jobs = await deps.boss.fetch<unknown>(queue, { batchSize });
+    const jobs = await retryIdempotentDb(() => deps.boss.fetch<unknown>(queue, { batchSize }));
     if (jobs.length === 0) return;
 
     for (const job of jobs) await settleJob(deps, queue, process, job, summary);
@@ -765,17 +777,19 @@ export async function drainHotQueues(
   deps: DrainDeps,
   options: DrainOptions = {},
 ): Promise<DrainSummary> {
-  await createQueueWithPolicy(deps.boss, EVENTS_QUEUE, {
+  const declareQueue: typeof createQueueWithPolicy = (boss, name, spec) =>
+    retryIdempotentDb(() => createQueueWithPolicy(boss, name, spec));
+  await declareQueue(deps.boss, EVENTS_QUEUE, {
     expireInSeconds: HOT_QUEUE_EXPIRE_SECONDS,
     retry: HOT_QUEUE_RETRY,
     deadLetter: EVENTS_DLQ,
   });
-  await createQueueWithPolicy(deps.boss, ACTIONS_QUEUE, {
+  await declareQueue(deps.boss, ACTIONS_QUEUE, {
     expireInSeconds: HOT_QUEUE_EXPIRE_SECONDS,
     retry: HOT_QUEUE_RETRY,
     deadLetter: ACTIONS_DLQ,
   });
-  await createQueueWithPolicy(deps.boss, RERANK_QUEUE, {
+  await declareQueue(deps.boss, RERANK_QUEUE, {
     expireInSeconds: HOT_QUEUE_EXPIRE_SECONDS,
     retry: HOT_QUEUE_RETRY,
     deadLetter: RERANK_DLQ,
@@ -783,7 +797,7 @@ export async function drainHotQueues(
   // The audit's P0-3 queue itself: the inbound cure's retry arc, because a transient
   // provider blip must never again out-live two zero-second retries and kill a composed
   // brief — and a dead letter whose consumer writes the failed ledger row.
-  await createQueueWithPolicy(deps.boss, CHANNEL_SEND_QUEUE, {
+  await declareQueue(deps.boss, CHANNEL_SEND_QUEUE, {
     expireInSeconds: HOT_QUEUE_EXPIRE_SECONDS,
     retry: CHANNEL_SEND_RETRY,
     deadLetter: CHANNEL_SEND_DLQ,
@@ -792,7 +806,7 @@ export async function drainHotQueues(
   // expiry to the same platform-wall ceiling that already priced this one — but a deep
   // pass's number answers to its own minutes-long budget (deep-queue.ts) and must not
   // silently follow future hot-lane tuning.
-  await createQueueWithPolicy(deps.boss, DEEP_RESEARCH_QUEUE, {
+  await declareQueue(deps.boss, DEEP_RESEARCH_QUEUE, {
     expireInSeconds: DEEP_RESEARCH_EXPIRE_SECONDS,
     retry: DEEP_RESEARCH_RETRY,
     deadLetter: DEEP_RESEARCH_DLQ,
@@ -801,7 +815,7 @@ export async function drainHotQueues(
   // loop: pg-boss only enforces a singleton key where the policy says to. Declared here
   // as well as by the producer (inbound-deps.ts) so a cold start in either order
   // lands the same queue.
-  await createQueueWithPolicy(deps.boss, CHANNEL_MESSAGE_RECEIVED_QUEUE, {
+  await declareQueue(deps.boss, CHANNEL_MESSAGE_RECEIVED_QUEUE, {
     expireInSeconds: CHANNEL_MESSAGE_RECEIVED_EXPIRE_SECONDS,
     policy: CHANNEL_MESSAGE_RECEIVED_POLICY,
     retry: CHANNEL_MESSAGE_RECEIVED_RETRY,
@@ -810,7 +824,7 @@ export async function drainHotQueues(
 
   // Before any fetch. An expired active singleton key otherwise makes pg-boss's
   // own fetch return an empty batch for every family (VIL-535).
-  const expiredActive = await deps.boss.expire();
+  const expiredActive = await retryIdempotentDb(() => deps.boss.expire());
   const startedMs = deps.now();
   const deadlineMs = startedMs + WALL_CLOCK_BUDGET_MS;
   const summary: DrainSummary = { processed: 0, failed: 0, dropped: 0, expiredActive };

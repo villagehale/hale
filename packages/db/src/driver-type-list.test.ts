@@ -1,7 +1,7 @@
 import net from 'node:net';
 import { sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { QueryTimeoutError, createDb } from './client.js';
+import { ConnectionAcquireTimeoutError, createDb } from './client.js';
 
 /**
  * Before a new connection runs its first statement, postgres.js reads Postgres's list of
@@ -64,9 +64,13 @@ describe('the type list the driver reads on a new connection', () => {
   const settled = () => new Promise((resolve) => setTimeout(resolve, 150));
 
   it('ended by Postgres after the caller gave up, rejects nothing that nobody holds', async () => {
-    const db = createDb({ connectionString: url, queryTimeoutMs: 20 });
+    // The statement is still queued behind the type list at 20ms, so this is
+    // the acquire clock, not an execution cancel.
+    const db = createDb({ connectionString: url, queryTimeoutMs: 20, acquireTimeoutMs: 20 });
     const failure = await db.execute(sql`select 1`).catch((err: unknown) => err);
-    expect((failure as { cause?: unknown }).cause ?? failure).toBeInstanceOf(QueryTimeoutError);
+    expect((failure as { cause?: unknown }).cause ?? failure).toBeInstanceOf(
+      ConnectionAcquireTimeoutError,
+    );
     await settled();
     expect(unhandled).toEqual([]);
     await db.$client.end({ timeout: 0 });
