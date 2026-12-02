@@ -31,6 +31,7 @@ export * from './family-upgrade-offers.js';
 export * from './authorized-signup-offers.js';
 export * from './authorized-signup-terms.js';
 export * from './authorized-signup-consents.js';
+export * from './browser-use-spend.js';
 export * from './family-link-wallets.js';
 export * from './provider-signup-sessions.js';
 export * from './family-provider-data-keys.js';

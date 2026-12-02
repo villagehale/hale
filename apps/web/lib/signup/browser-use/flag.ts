@@ -32,6 +32,19 @@ export function browserUseSignupHardeningEnabled(
   return isEnabled('browser-use-signup-hardening', undefined, env);
 }
 
+export const REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV = 'REGISTRATION_MONTHLY_SPEND_CAP_ENABLED';
+
+/**
+ * VIL-870 · registrations spend against a cap for the Toronto month instead of the all-time
+ * reserve. Off unless exactly `true`, env-only in the `@hale/flags` catalog. It starts no run:
+ * the run's own caps and the family's season allowance apply either way.
+ */
+export function registrationMonthlySpendCapEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return isEnabled('registration-monthly-spend-cap', undefined, env);
+}
+
 export const BROWSER_USE_SIGNUP_PAYMENT_ENABLED_ENV = 'BROWSER_USE_SIGNUP_PAYMENT_ENABLED';
 
 /**

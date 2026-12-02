@@ -11,6 +11,7 @@ import {
   inArray,
   like,
   lt,
+  notInArray,
   or,
   sql,
 } from 'drizzle-orm';
@@ -30,6 +31,7 @@ import type {
   CrisisUnanswered,
 } from '~/lib/channel/voice/said-line';
 import { decryptString, encryptString } from '~/lib/crypto/string-cipher';
+import { spendMonth } from '~/lib/memory/period';
 import { type OpsPageOutcome, postOpsSlack } from '~/lib/monitoring/ops-slack';
 import {
   INCIDENT_FAILURES,
@@ -314,6 +316,13 @@ export const OPS_PAGE_VOCABULARY = {
   registration_payment_unverified: {},
   /** VIL-825 · a run's last text was not written or not sent. `charged` is what the run did. */
   registration_notice_failed: { charged: ['nothing', 'unknown', 'charged'] },
+  /**
+   * VIL-870 · what Browser Use registrations cost or hold this month reached 80% of the
+   * month's cap, and a run was handed back because the cap had no room left for it. `count` is
+   * whole US dollars.
+   */
+  registration_spend_month_80: {},
+  registration_spend_month_full: {},
   linq_effect_delivery_unknown: {},
   signup_ask_order_uncertain: {},
   signup_ask_order_unmarked: {},
@@ -482,6 +491,12 @@ type OpsPagePerRefSite = (typeof OPS_PAGE_PER_REF)[number];
 /** Sites paged once a UTC day rather than once an hour: a silent loop stays silent, and a
  * person waiting stays waiting, until someone acts. */
 const OPS_PAGE_DAILY: readonly OpsPageSite[] = ['loop_silent', 'erased_person_waiting'];
+
+/** Sites paged once a Toronto calendar month: the cap they are about resets with it. */
+const OPS_PAGE_MONTHLY: readonly OpsPageSite[] = [
+  'registration_spend_month_80',
+  'registration_spend_month_full',
+];
 
 /** A page's facts, from its site's vocabulary: never a body, phone or name. `ref` is the
  * id of the one row ops resolves the page from; anything but a row id travels as
@@ -902,9 +917,10 @@ function hourWindowStart(now: Date): Date {
   );
 }
 
-/** The window one page of this site stands for: an hour, or a UTC day for one of
- * {@link OPS_PAGE_DAILY}. */
+/** The window one page of this site stands for: an hour, a UTC day for one of
+ * {@link OPS_PAGE_DAILY}, or a Toronto month for one of {@link OPS_PAGE_MONTHLY}. */
 function opsPageWindowStart(page: OpsPage, now: Date): Date {
+  if (OPS_PAGE_MONTHLY.includes(page.site)) return spendMonth(now).start;
   if (!OPS_PAGE_DAILY.includes(page.site)) return hourWindowStart(now);
   return new Date(Math.floor(now.getTime() / DAY_MS) * DAY_MS);
 }
@@ -1072,10 +1088,20 @@ async function releaseStaleClaims(database: Database, now: Date): Promise<void> 
         lt(schema.rateLimits.count, staleBefore),
       ),
     );
+  // A monthly claim stands for its whole month, and goes once the lookback has left it.
   await database
     .delete(schema.rateLimits)
     .where(
-      and(eq(schema.rateLimits.route, OPS_PAGE_ROUTE), lt(schema.rateLimits.windowStart, lookback)),
+      and(
+        eq(schema.rateLimits.route, OPS_PAGE_ROUTE),
+        or(
+          and(
+            lt(schema.rateLimits.windowStart, lookback),
+            notInArray(schema.rateLimits.identifier, [...OPS_PAGE_MONTHLY]),
+          ),
+          lt(schema.rateLimits.windowStart, spendMonth(lookback).start),
+        ),
+      ),
     );
 }
 
@@ -2611,9 +2637,9 @@ async function pageWithoutClaim(page: OpsPage, deps: FailurePageDeps): Promise<O
 /**
  * VIL-602 · the one way a path pages #ops. A body-free URGENT log, then a claim on
  * `ops:page` for this site (and row, for a per-row site) and hour, or UTC day for a silent
- * loop, then the post. A second page of the same claim in the same window is
- * `already_paged`; a post that did not leave releases the claim, so the next occurrence
- * tries again. Never throws.
+ * loop, or Toronto month for a monthly cap, then the post. A second page of the same claim
+ * in the same window is `already_paged`; a post that did not leave releases the claim, so
+ * the next occurrence tries again. Never throws.
  */
 export async function pageOps(
   database: Database,

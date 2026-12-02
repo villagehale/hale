@@ -20,6 +20,7 @@ import {
   type BrowserUseSignupResult,
   runBrowserUseSignup,
 } from './browser-use/engine';
+import { REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV } from './browser-use/flag';
 import { storeProviderSession } from './browser-use/vault';
 import { SHAREABLE_SIGNUP_FIELDS, signupProviderHost } from './consent';
 import { authorizedSignupHandler } from './handler';
@@ -1286,6 +1287,7 @@ describe('authorized signup runner', () => {
     beforeEach(async () => {
       // Each run holds its allowance against the shared $25 reserve; start every test clean.
       await db.database.update(schema.authorizedSignupOffers).set({ browserUseCostUsd: null });
+      await db.database.delete(schema.browserUseSpend);
       vi.stubEnv('BROWSER_USE_SIGNUP_ENABLED', 'true');
       vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
       vi.stubEnv('MAX_ENTITLEMENTS_ENABLED', '');
@@ -1672,6 +1674,8 @@ describe('authorized signup runner', () => {
     }
 
     it('stops before Browser Use once the $25 registration reserve cannot cover a worst-case run', async () => {
+      // The all-time reserve. The month cap that replaces it is lit in its own describe below.
+      vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, '');
       const seeded = await familyWithOffer({ ageMonths: 36, url: ACTIVENET });
       await withProviderSession(seeded);
       // 20.5 spent + 5 allowance (3 signup + 1 payment + 1 browser/proxy) would pass 25.
@@ -1938,6 +1942,7 @@ describe('authorized signup runner', () => {
     });
 
     it('never starts Browser Use when the spend total cannot be read', async () => {
+      vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, '');
       const seeded = await familyWithOffer({ ageMonths: 36, url: ACTIVENET });
       await withProviderSession(seeded);
       await setSpentUsd(seeded.familyId, '0.000000');
@@ -2408,6 +2413,7 @@ describe('authorized signup runner', () => {
       });
 
       it('speaks every absent-engine outcome with its reason and the details on a 1:1 yes', async () => {
+        vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, '');
         const cases = [
           { detail: 'not_configured', deps: { browserUseSignup: null }, session: true },
           {
@@ -2805,6 +2811,131 @@ describe('authorized signup runner', () => {
           });
         },
       );
+    });
+
+    describe('the month cap on registrations (VIL-870)', () => {
+      const OPS_WEBHOOK = 'https://hooks.slack.test/ops-fixture';
+      let posted: string[];
+
+      beforeEach(() => {
+        vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, 'true');
+        posted = [];
+        vi.stubEnv('OPS_SLACK_WEBHOOK_URL', OPS_WEBHOOK);
+        vi.stubGlobal('fetch', async (url: string, init?: { body?: string }) => {
+          if (url === OPS_WEBHOOK) posted.push(JSON.parse(init?.body ?? '{}').text);
+          return new Response('ok', { status: 200 });
+        });
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+      });
+      afterEach(() => {
+        vi.unstubAllEnvs();
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+      });
+
+      /** What the month's other runs cost or hold, as a probe's row in the month ledger. */
+      const spentThisMonth = (usd: string) =>
+        db.exec(
+          `insert into browser_use_spend (kind, cost_usd, reserved_at) values ('probe', ${usd}, '${NOW.toISOString()}')`,
+        );
+      const offerOf = async (familyId: string) => {
+        const [offer] = await db.database
+          .select({ id: schema.authorizedSignupOffers.id })
+          .from(schema.authorizedSignupOffers)
+          .where(eq(schema.authorizedSignupOffers.familyId, familyId));
+        return offer?.id as string;
+      };
+
+      it("a run the month has no room for is handed back in the model's words, and #ops hears once", async () => {
+        // A one-shot run holds 5: 96 leaves it no room.
+        await spentThisMonth('96');
+        const run = vi.fn(async () => CHECKOUT);
+        for (let parent = 0; parent < 2; parent += 1) {
+          const seeded = await familyWithOffer({ ageMonths: 36, url: ACTIVENET });
+          await withProviderSession(seeded);
+          const outcomeWriter = echoOutcomeWriter();
+          const result = await runAuthorizedSignup(db.database, await yes(seeded), {
+            browserUseSignup: { run },
+            outcomeWriter,
+          });
+          expect(result.browserUse?.detail).toBe('spend_reserve_reached');
+          expect(outcomeWriter.facts).toHaveLength(1);
+          expect(outcomeWriter.facts[0]).toMatchObject({
+            outcome: 'error',
+            reason: 'spend_reserve_reached',
+            link: ACTIVENET,
+          });
+          expect(result).toMatchObject({
+            outcome: 'error',
+            reply: renderEcho(outcomeWriter.facts[0] as SignupOutcomeFacts),
+          });
+        }
+        expect(run).not.toHaveBeenCalled();
+        expect(posted).toEqual(['Hale: ops page. site registration_spend_month_full. count 96.']);
+      });
+
+      it.each([
+        ['lit', 'true'],
+        ['off', ''],
+      ])(
+        'a hand-back at the cap the model could not write sends nothing; %s, #ops hears whose',
+        async (_name, flag) => {
+          vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, flag);
+          const seeded = await familyWithOffer({ ageMonths: 36, url: ACTIVENET });
+          await withProviderSession(seeded);
+          if (flag) await spentThisMonth('96');
+          else await setSpentUsd(seeded.familyId, '20.500000');
+          const result = await runAuthorizedSignup(db.database, await yes(seeded), {
+            browserUseSignup: { run: vi.fn(async () => CHECKOUT) },
+            outcomeWriter: { write: async () => null },
+          });
+          expect(result).toMatchObject({ reply: null, unsent: 'reply_unwritten' });
+          expect(result.browserUse?.detail).toBe('spend_reserve_reached');
+          const unwritten = `Hale: ops page. site registration_text_unwritten. moment reply. ref ${await offerOf(seeded.familyId)}.`;
+          expect(posted.filter((text) => text.includes('registration_text_unwritten'))).toEqual(
+            flag ? [unwritten] : [],
+          );
+        },
+      );
+
+      it('positive control: lit, another reply the model could not write pages nothing', async () => {
+        const seeded = await familyWithOffer({ ageMonths: 36, url: ACTIVENET });
+        await withProviderSession(seeded);
+        const result = await runAuthorizedSignup(db.database, await yes(seeded), {
+          browserUseSignup: null,
+          outcomeWriter: { write: async () => null },
+        });
+        expect(result).toMatchObject({ reply: null, unsent: 'reply_unwritten' });
+        expect(result.browserUse?.detail).toBe('not_configured');
+        expect(posted).toEqual([]);
+      });
+
+      it('a live view handed to the parent holds its allowance with its session, read later', async () => {
+        const seeded = await familyWithOffer({ ageMonths: 36, url: ACTIVENET });
+        await withProviderSession(seeded);
+        const result = await runAuthorizedSignup(db.database, await yes(seeded), {
+          browserUseSignup: { run: vi.fn(async () => CHECKOUT) },
+        });
+        expect(result.outcome).toBe('reached_checkout');
+        const ledger = await db.database
+          .select({
+            offerId: schema.browserUseSpend.offerId,
+            costUsd: schema.browserUseSpend.costUsd,
+            sessionId: schema.browserUseSpend.sessionId,
+            endedAt: schema.browserUseSpend.endedAt,
+            settledAt: schema.browserUseSpend.settledAt,
+          })
+          .from(schema.browserUseSpend);
+        expect(ledger).toEqual([
+          {
+            offerId: await offerOf(seeded.familyId),
+            costUsd: BROWSER_USE_RUN_ALLOWANCE_USD.toFixed(6),
+            sessionId: CHECKOUT.sessionId,
+            endedAt: NOW,
+            settledAt: null,
+          },
+        ]);
+      });
     });
   });
 });

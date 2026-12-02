@@ -31,6 +31,7 @@ import {
   browserUseSignupEnabled,
   browserUseSignupHardeningEnabled,
   browserUseSignupPaymentEnabled,
+  registrationMonthlySpendCapEnabled,
 } from './browser-use/flag';
 import { browserUseProxyFor } from './browser-use/proxy';
 import { type BrowserUseSignupRunner, browserUseSignupRunnerFromEnv } from './browser-use/runner';
@@ -870,7 +871,10 @@ async function runOneShotAsk(
   }
 }
 
-/** Barton's production reserve for Browser Use registrations (10/25): $25 total. */
+/**
+ * Barton's production reserve for Browser Use registrations (10/25): $25 total. The month cap
+ * (`BROWSER_USE_REGISTRATION_MONTH_CAP_USD`, VIL-870) replaces it while its flag is on.
+ */
 export const BROWSER_USE_REGISTRATION_RESERVE_USD = 25;
 /**
  * Held per run: the signup and payment agent caps plus $1 for what those caps
@@ -1013,14 +1017,13 @@ async function runBrowserUseBranch(
       (allowanceHeld && !sessionMayExist && handoff.sessionId === null && handoff.runId === null
         ? '0'
         : null);
-    if (settledCostUsd !== null) {
-      await recordBrowserUseCost(database, {
-        offerId: ctx.offerId,
-        familyId: input.familyId,
-        sessionCostUsd: settledCostUsd,
-        now: input.now,
-      });
-    }
+    await recordBrowserUseCost(database, {
+      offerId: ctx.offerId,
+      familyId: input.familyId,
+      sessionCostUsd: settledCostUsd,
+      sessionId: handoff.sessionId,
+      now: input.now,
+    });
     const seasonSlot = await releaseUnusedSeasonSlot(database, input, ctx, handoff, {
       claimed: seasonClaimed,
       sessionMayExist,
@@ -1066,11 +1069,20 @@ async function runBrowserUseBranch(
       facts.linkIs === 'live_browser' || (facts.pack?.length ?? 0) > 0
         ? chooseReportDoor({ groupChatId: null, existingThread: input.existingThread })
         : ctx.door;
-    return {
-      ...(await replyFor(database, input, deps, door, facts)),
-      browserUse: handoff,
-      ...withheld,
-    };
+    const reply = await replyFor(database, input, deps, door, facts);
+    // A parent turned away at the month's cap heard nothing: #ops is told whose ask it was.
+    if (
+      reply.unsent === 'reply_unwritten' &&
+      handoff.detail === 'spend_reserve_reached' &&
+      registrationMonthlySpendCapEnabled()
+    ) {
+      await pageOps(database, {
+        site: 'registration_text_unwritten',
+        facts: { moment: 'reply' },
+        ref: ctx.offerId,
+      });
+    }
+    return { ...reply, browserUse: handoff, ...withheld };
   };
 
   const runner =
@@ -1139,6 +1151,7 @@ async function runBrowserUseBranch(
         offerId: ctx.offerId,
         familyId: input.familyId,
         sessionCostUsd: '0',
+        sessionId: null,
         now: input.now,
       });
       return {

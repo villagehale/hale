@@ -10,6 +10,7 @@ import { DEAD_LETTER_PAGE_ROUTE, FIRST_HELLO_PAGE_ROUTE } from '~/lib/monitoring
 import type { OpsPageOutcome } from '~/lib/monitoring/ops-slack';
 import { PROVIDER_INCIDENT_ROUTE } from '~/lib/monitoring/provider-health';
 import { REGISTRATION_VERIFY_ROUTE } from '~/lib/registration/verify-sweep';
+import { REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV } from '~/lib/signup/browser-use/flag';
 import { type SeededFamily, type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
 import {
   OPS_DAILY_ROUTE,
@@ -785,5 +786,58 @@ describe('aggregateOpsDaily — the founder counts', () => {
     const day = await aggregateOpsDaily(db.database, new Date('2026-01-12T13:14:00Z'));
     expect(day.reverify).toEqual({ ran: true, outcomes: null });
     expect(composeOpsDailyPost(day)).toContain('Re-verify (7d): ran | no tally');
+  });
+});
+
+describe('aggregateOpsDaily — what Browser Use spent against each cap (VIL-870)', () => {
+  it('reads the month of registrations and 30 days of the watch, only while the cap is lit', async () => {
+    const [target] = await db.database
+      .insert(schema.providerWatchTargets)
+      .values({
+        providerHost: 'pool.example-rec.test',
+        sourceUrl: 'https://pool.example-rec.test/schedule',
+        kind: 'schedule',
+      })
+      .returning({ id: schema.providerWatchTargets.id });
+    const reading = (costUsd: string, readAt: Date) => ({
+      targetId: target?.id as string,
+      providerHost: 'pool.example-rec.test',
+      outcome: 'read' as const,
+      costUsd,
+      readAt,
+    });
+    await db.database
+      .insert(schema.providerWatchReadings)
+      .values([
+        reading('3.2000', new Date('2026-03-01T12:00:00Z')),
+        reading('9.0000', new Date('2026-01-20T12:00:00Z')),
+      ]);
+    // March 2 and February 27, Toronto time.
+    await db.exec(
+      `insert into browser_use_spend (kind, cost_usd, reserved_at) values ('probe', 42.1, '2026-03-02T15:00:00Z'), ('probe', 7, '2026-02-27T15:00:00Z')`,
+    );
+    vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, '');
+    expect((await aggregateOpsDaily(db.database, NOW)).browserUse).toBeUndefined();
+    vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, 'true');
+    try {
+      const report = await aggregateOpsDaily(db.database, NOW);
+      expect(report.browserUse).toEqual({ registrationUsd: 42.1, watchUsd: 3.2 });
+      expect(composeOpsDailyPost(report)).toContain(
+        'Browser Use: registrations $42.10 of $100.00 this month | watch $3.20 of $15.00 in 30 days',
+      );
+      // A cost that is not a number never enters the ledger: one such row would leave the
+      // month's total unreadable and refuse every registration until a person deleted it.
+      await expect(
+        db.exec(
+          `insert into browser_use_spend (kind, cost_usd, reserved_at) values ('probe', 'NaN', '2026-03-02T15:00:00Z')`,
+        ),
+      ).rejects.toThrow(/browser_use_spend_cost_chk/);
+      expect((await aggregateOpsDaily(db.database, NOW)).browserUse).toEqual({
+        registrationUsd: 42.1,
+        watchUsd: 3.2,
+      });
+    } finally {
+      vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, '');
+    }
   });
 });
