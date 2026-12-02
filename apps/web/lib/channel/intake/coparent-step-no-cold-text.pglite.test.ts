@@ -2252,13 +2252,14 @@ describe('a number sent afterwards, flag on', () => {
     }
   });
 
-  it('a number the coach answers with an invite it cannot back: no group is offered, and the parent is answered', async () => {
+  it('a number the coach answers with an invite it cannot back: no group is offered, and no stand-in line is texted', async () => {
     await atTheCoparentStep('in_thread', {}, true);
     coachReply = "I'll send them an invite.";
 
     const { texts } = await says('Sam 905-555-0182');
 
-    expect(texts.map((post) => post.text)).toEqual(['sorry']);
+    // A turn the coach cannot back sends nothing and pages #ops; no apology stands in.
+    expect(texts.map((post) => post.text)).toEqual([]);
     expect(toTheCoParent()).toEqual([]);
   });
 
