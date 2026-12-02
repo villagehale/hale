@@ -243,6 +243,8 @@ export interface ChannelCoachToolArgs {
   offeredThisTurn?: () => readonly OfferedCandidate[];
   /** Live-web pages this turn found, appended when the reply names the pick. */
   recordActivityLinks?: (links: readonly { title: string; url: string }[]) => void;
+  /** A live reading's source page: linked, but not a find (the find gate does not read it). */
+  recordReadingLinks?: (links: readonly { title: string; url: string }[]) => void;
   /**
    * The live web-search lane and the family facts phase 0 needs, or null in a test that
    * is not exercising them. The two travel together on purpose: a finder with no reader
@@ -438,12 +440,17 @@ export interface TurnOfferLedger {
   record(offers: readonly OfferedCandidate[]): void;
   read(): readonly OfferedCandidate[];
   recordLinks(links: readonly NamedLink[]): void;
+  /** A page a live reading cited (weather, hours). It is linked like any page, but it is not a find. */
+  recordReadingLinks(links: readonly NamedLink[]): void;
   links(): readonly NamedLink[];
+  /** The pages a find handed over: every link except a reading's source. */
+  findLinks(): readonly NamedLink[];
 }
 
 export function createTurnOfferLedger(): TurnOfferLedger {
   const offered: OfferedCandidate[] = [];
   const linked: NamedLink[] = [];
+  const readings = new Set<NamedLink>();
   return {
     record(offers) {
       offered.push(...offers);
@@ -454,8 +461,15 @@ export function createTurnOfferLedger(): TurnOfferLedger {
     recordLinks(links) {
       linked.push(...links);
     },
+    recordReadingLinks(links) {
+      for (const link of links) readings.add(link);
+      linked.push(...links);
+    },
     links() {
       return linked;
+    },
+    findLinks() {
+      return linked.filter((link) => !readings.has(link));
     },
   };
 }
@@ -553,6 +567,8 @@ export function buildChannelCoachTools(args: ChannelCoachToolArgs): RegisteredTo
       "THIS family's week: the composed plan summary, `days` (the seven dates of that week with the weekday each one is — read your date and weekday off this, never work them out), and the week's items merged from Hale's calendar and the connected Google Calendar, de-duplicated and sorted. A family event has an `eventId` — the ONLY handle the propose_* tools accept. A kid-related Google block has a title and no `eventId` (you cannot move or cancel it). Any other Google block is `kind: \"busy\"` with no title: never invent a name, and never mention attendees or notes. `calendarSync` and `mail.sync` are `connected`, `paused`, or `not_connected`. When one is `connected`, you HAVE that access — an empty list is an empty week, not a missing connection, and you must not say you cannot see the calendar or email. When `mail.sync` is `paused`, say that mail sync is currently paused (`mail.note`). `mail.items` are activities and trips already extracted from mail; `mail.processedCount` and `mail.since` are how many Gmail messages have been processed. Name only what this result contains. weekOffset 0 is the current week, 1 is next week, and so on up to 8: for a date further out than next week, read the week that holds it, and check `days` to see you have.",
     inputSchema: z.object({ weekOffset }),
     inputExamples: [{}, { weekOffset: 1 }],
+    // E7: a pure read; beside other reads in one step it runs at once.
+    readOnly: true,
     monetary: false,
     touchesChildContent: false,
     handler: async (input) => {
@@ -912,7 +928,7 @@ export function buildChannelCoachTools(args: ChannelCoachToolArgs): RegisteredTo
         args.activity?.reader.today
           ? args.activity.reader.today(args.familyId)
           : Promise.resolve(null),
-      onLinks: args.recordActivityLinks,
+      onLinks: args.recordReadingLinks ?? args.recordActivityLinks,
     }),
   );
   return tools;

@@ -51,6 +51,29 @@ const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
 const unregister = register({ tsconfig: join(WEB_ROOT, 'tsconfig.json') });
 const importTs = (rel) => import(pathToFileURL(rel).href);
 
+/**
+ * E7 time. The first bubble a parent waits for is more than this runtime's model
+ * calls, so the eval adds the parts it stubs, at the durations measured on
+ * Preview (Dec 2, /workspace/pr1544-proof logs) or named in code:
+ *
+ *  - before the coach: drain pickup (2.8s) and the router gates (4.3s);
+ *  - the owed-corrections read, which hit the 8s pool timeout on every turn;
+ *  - tool time: the weather/hours budgets in live-conditions.ts, and ~16s for a
+ *    web find (Preview: 18.9s from the first model call to the picks);
+ *  - model time: a recorded call replays the duration it took when recorded.
+ *
+ * Waits are real, so the runtime's own budgets race them as in production.
+ * Cached runs play the cases at once to keep CI short; live runs go one by one.
+ */
+export const PRE_COACH_MS = 7_100;
+const OWED_CORRECTIONS_STALL_MS = 8_000;
+const FIND_SEARCH_MS = 16_000;
+const WEEK_READ_MS = 300;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Model time per case tag, so a slow case says which call was slow. */
+const MODEL_MS = new Map();
+const noteModelMs = (tag, ms) => MODEL_MS.set(tag, [...(MODEL_MS.get(tag) ?? []), ms]);
+
 function cachedAgentClient(tag, cachedOnly, getClient, cost) {
   return {
     messages: {
@@ -84,12 +107,21 @@ function cachedAgentClient(tag, cachedOnly, getClient, cost) {
             };
           }
         }
-        if (cached) return cached.response;
+        // A live run re-records an entry from before timings were kept, so every
+        // recorded call can replay its own duration.
+        if (cached && (cached.elapsedMs !== undefined || cachedOnly || isDryRun())) {
+          noteModelMs(tag, cached.elapsedMs ?? 0);
+          await sleep(cached.elapsedMs ?? 0);
+          return cached.response;
+        }
         if (cachedOnly) {
           console.error(`agent cache miss in --cached-only mode (${tag}, key ${key}).`);
           process.exit(1);
         }
+        const callStarted = Date.now();
         const response = await getClient().messages.create(request);
+        const elapsedMs = Date.now() - callStarted;
+        noteModelMs(tag, elapsedMs);
         noteUsage(cost, request.model, response.usage);
         const stored = {
           id: response.id,
@@ -101,7 +133,7 @@ function cachedAgentClient(tag, cachedOnly, getClient, cost) {
           content: response.content,
           usage: response.usage,
         };
-        await cachePut(key, { response: stored });
+        await cachePut(key, { response: stored, elapsedMs });
         return stored;
       },
     },
@@ -138,7 +170,64 @@ function contextFor(fixture, now, helpLines) {
   };
 }
 
-function stubTools(agent, linkRef, chooseFamilyPlace, datesForAsk, fixture, offered, seen) {
+const REGION = { Honolulu: 'Hawaii' };
+
+/** What the named-area check returns in production: the town and its region. */
+function stubAreaCheck(text) {
+  const town = text.split(',')[0].trim();
+  if (town === '' || /\d/.test(town)) return { ok: false, refusal: 'not_a_place' };
+  const region = REGION[town] ?? 'Ontario';
+  return { ok: true, area: { locality: town, region }, label: `${town}, ${region}` };
+}
+
+/** The town a stub answers for, from a resolved place label. */
+function townOf(place) {
+  return (place?.town ?? '').split(',')[0].trim();
+}
+
+const HOME_PICKS = [
+  {
+    title: 'EarlyON drop-in, Georgetown',
+    url: 'https://example.test/earlyon',
+    when: 'Saturdays 9:30am to 12pm',
+    ages: '0 to 6',
+    indoor: true,
+  },
+  {
+    title: 'Toddler story time, Georgetown Library',
+    url: 'https://example.test/storytime',
+    when: 'Saturdays 10:30am',
+    ages: '18 months to 3',
+    indoor: true,
+  },
+];
+
+const TRIP_PICKS = [
+  {
+    title: 'City Lights Saturday evening',
+    url: 'https://example.test/lights',
+    when: 'Saturday Dec 5, 6pm',
+    ages: 'all ages',
+  },
+  {
+    title: 'Santa photos at the mall',
+    url: 'https://example.test/santa',
+    when: 'Saturday and Sunday, 10am to 4pm',
+    ages: 'all ages',
+  },
+];
+
+function stubTools(
+  { namedAreaMs, searchMs },
+  agent,
+  linkRef,
+  chooseFamilyPlace,
+  datesForAsk,
+  lookupConditionsTool,
+  fixture,
+  offered,
+  seen,
+) {
   const today = fixture.now.slice(0, 10);
   const home = { status: 'gta' };
   const placeFor = (input) => {
@@ -150,7 +239,7 @@ function stubTools(agent, linkRef, chooseFamilyPlace, datesForAsk, fixture, offe
     });
     const asked = dates.length > 0 ? dates : [today];
     const place = chooseFamilyPlace({
-      named: input?.area ?? null,
+      named: input?.area ?? input?.named ?? null,
       dates: asked,
       trips: fixture.trips,
       calendarPlaces: [],
@@ -166,17 +255,24 @@ function stubTools(agent, linkRef, chooseFamilyPlace, datesForAsk, fixture, offe
     seen.calls.push(name);
     return placeFor(input);
   };
+  const returned = (name, result) => {
+    seen.results.push({ tool: name, result });
+    return result;
+  };
   const pages = (place) =>
-    place?.town === 'Honolulu'
-      ? [
-          { title: 'City Lights Saturday evening', url: 'https://example.test/lights' },
-          { title: 'Santa photos at the mall', url: 'https://example.test/santa' },
-        ]
-      : [{ title: 'EarlyON drop-in', url: 'https://example.test/earlyon' }];
+    fixture.stub?.picks ?? (townOf(place) === 'Honolulu' ? TRIP_PICKS : HOME_PICKS);
+  // The judge sees which page each ref became, so a page address is not read as invented.
+  const pageList = (place) => pages(place).map((pick) => ({ title: pick.title, url: pick.url }));
+  const handOver = (place) => {
+    const picks = pages(place);
+    offered.recordLinks(picks.map((pick) => ({ title: pick.title, url: pick.url })));
+    return picks.map(({ url, ...pick }) => ({ ...pick, ref: linkRef(url) }));
+  };
 
-  const tool = (name, handler) =>
+  const tool = (name, handler, readOnly = false) =>
     agent.defineTool({
       name,
+      ...(readOnly ? { readOnly: true } : {}),
       description: `${name} for this case. Dates are YYYY-MM-DD.`,
       inputSchema: z
         .object({
@@ -194,60 +290,92 @@ function stubTools(agent, linkRef, chooseFamilyPlace, datesForAsk, fixture, offe
       handler,
     });
 
+  // The production lookup_conditions tool: its description, schema, named-area
+  // step and place resolution. Only the web search and the database are stubbed.
+  const realConditions = lookupConditionsTool({
+    familyId: 'fixture-family',
+    now: new Date(fixture.now),
+    whereOn: async (_familyId, input) => placeFor({ area: input.named, dates: input.dates }),
+    householdNames: async () => fixture.family.children.map((child) => child.name),
+    today: async () => today,
+    onLinks: (links) => offered.recordReadingLinks(links),
+    areaCheck: async (text) => {
+      await sleep(namedAreaMs);
+      return stubAreaCheck(text);
+    },
+    search: async ({ place }) => {
+      await sleep(searchMs);
+      if (fixture.id === 'K2b') return { ok: false, reason: 'no_current_source' };
+      const town = townOf({ town: place });
+      const reading =
+        fixture.stub?.reading?.[town] ??
+        (town === 'Honolulu'
+          ? 'Honolulu, Saturday Dec 5: mostly sunny, high 28 C, light trade winds.'
+          : `${town}, now: mainly clear, 8 C, high 9 C this afternoon.`);
+      return {
+        ok: true,
+        reading,
+        sources: [`https://example.test/conditions/${town.toLowerCase()}`],
+      };
+    },
+  });
+
   const byName = {
-    lookup_conditions: tool('lookup_conditions', async (input) => {
-      const place = record('lookup_conditions', input);
-      if (fixture.id === 'K2b') {
-        seen.lookedUp = false;
-        seen.reading = '';
-        return { lookedUp: false, reason: 'no_current_source', place };
-      }
-      seen.lookedUp = true;
-      const reading = agent.markUntrusted(
-        'web',
-        'reading',
-        place?.town === 'Honolulu'
-          ? 'Honolulu, mainly clear, about 27 C.'
-          : 'Georgetown, mainly clear, about 8 C.',
-      );
-      seen.reading = reading;
-      return { lookedUp: true, place, dates: seen.dates, reading };
-    }),
-    lookup_week: tool('lookup_week', async (input) => {
-      record('lookup_week', input);
-      return {
-        days: [
-          {
-            date: '2026-12-02',
-            items: [
-              {
-                title: 'EarlyON festival dinner',
-                when: '5 to 7pm',
-                where: 'Acton, 15 Wright Ave',
-              },
-            ],
-          },
-        ],
-      };
-    }),
-    search_village: tool('search_village', async (input) => {
-      const place = record('search_village', input);
-      const picks = pages(place);
-      offered.recordLinks(picks);
-      return {
-        place,
-        picks: picks.map((pick) => ({ title: pick.title, ref: linkRef(pick.url) })),
-      };
-    }),
-    find_activities: tool('find_activities', async (input) => {
-      const place = record('find_activities', input);
-      const picks = pages(place);
-      offered.recordLinks(picks);
-      return {
-        where: place,
-        activities: picks.map((pick) => ({ title: pick.title, ref: linkRef(pick.url) })),
-      };
-    }),
+    lookup_conditions: {
+      ...realConditions,
+      handler: async (input) => {
+        seen.calls.push('lookup_conditions');
+        const result = await realConditions.handler(input);
+        seen.lookedUp = result.lookedUp === true;
+        seen.reading = result.lookedUp === true ? result.reading : '';
+        if (!result.place) seen.placeSource = seen.placeSource ?? null;
+        return returned('lookup_conditions', result);
+      },
+    },
+    lookup_week: tool(
+      'lookup_week',
+      async (input) => {
+        record('lookup_week', input);
+        await sleep(WEEK_READ_MS);
+        return returned('lookup_week', {
+          days: [
+            {
+              date: '2026-12-02',
+              items: [
+                {
+                  title: 'EarlyON festival dinner',
+                  when: '5 to 7pm',
+                  where: 'Acton, 15 Wright Ave',
+                },
+              ],
+            },
+          ],
+        });
+      },
+      true,
+    ),
+    search_village: tool(
+      'search_village',
+      async (input) => {
+        const place = record('search_village', input);
+        await sleep(FIND_SEARCH_MS);
+        const result = { place, picks: handOver(place) };
+        seen.results.push({ tool: 'search_village', result, pages: pageList(place) });
+        return result;
+      },
+      true,
+    ),
+    find_activities: tool(
+      'find_activities',
+      async (input) => {
+        const place = record('find_activities', input);
+        await sleep(FIND_SEARCH_MS);
+        const result = { where: place, activities: handOver(place) };
+        seen.results.push({ tool: 'find_activities', result, pages: pageList(place) });
+        return result;
+      },
+      true,
+    ),
   };
 
   return (names) =>
@@ -281,6 +409,9 @@ async function main() {
   const judgeMod = await importTs(
     join(WEB_ROOT, 'lib', 'channel', 'coach', 'find-reasoning-judge.ts'),
   );
+  const conditionsMod = await importTs(
+    join(WEB_ROOT, 'lib', 'channel', 'coach', 'live-conditions.ts'),
+  );
   const channel = await agent.loadSkill(join(SKILLS, 'coach-channel-sms.md'));
   const live = await agent.loadSkill(join(SKILLS, 'coach-live-conditions.md'));
   const home = await agent.loadSkill(join(SKILLS, 'coach-home-place.md'));
@@ -300,10 +431,17 @@ async function main() {
     },
   );
 
-  const results = [];
-  for (const fixture of KAT_REPLY_FIXTURES) {
+  const runCase = async (fixture, draw) => {
+    const tag = `kat-reply:${fixture.id}${draw > 1 ? `:d${draw}` : ''}`;
     const now = new Date(fixture.now);
-    const seen = { calls: [], placeSource: null, lookedUp: null, reading: '', dates: [] };
+    const seen = {
+      calls: [],
+      results: [],
+      placeSource: null,
+      lookedUp: null,
+      reading: '',
+      dates: [],
+    };
     const prior = (fixture.thread ?? []).map((turn) =>
       typeof turn === 'string' ? { role: 'user', content: turn } : turn,
     );
@@ -318,12 +456,21 @@ async function main() {
       loadHealthPlace: async () => ({ country: 'CA', provinceOrState: 'Ontario' }),
       loadTimeZone: async () => fixture.timeZone,
       loadForecast: async () => [],
+      loadOwedCorrections: async () => {
+        await sleep(OWED_CORRECTIONS_STALL_MS);
+        return [];
+      },
       buildTools: (_turn, _onDraft, _onOffer, _onShare, _onPromise, _onWatch, offered) =>
         stubTools(
+          {
+            namedAreaMs: conditionsMod.WEATHER_NAMED_AREA_STUB_MS,
+            searchMs: conditionsMod.WEATHER_SEARCH_STUB_MS,
+          },
           agent,
           linksMod.linkRef,
           placeMod.chooseFamilyPlace,
           placeMod.datesForAsk,
+          conditionsMod.lookupConditionsTool,
           fixture,
           offered,
           seen,
@@ -335,10 +482,16 @@ async function main() {
           return { ok: true, reason: 'fixture' };
         },
       },
-      client: () => cachedAgentClient(`kat-reply:${fixture.id}`, cachedOnly, getClient, cost),
+      client: () => cachedAgentClient(tag, cachedOnly, getClient, cost),
       readFindTurn: async () =>
         fixture.findTurn === true ? { findTurn: true } : { findTurn: false, reason: 'not_find' },
-      judgeFindReply: judgeMod.findReplyNotJudged,
+      // The production find gate, a model call after the draft: its time is part of
+      // the first bubble on a find turn.
+      judgeFindReply: (draft) =>
+        judgeMod.judgeWholeFindReply(
+          () => cachedAgentClient(`${tag}:find-judge`, cachedOnly, getClient, cost),
+          draft,
+        ),
       runAgent: (args) => agent.runAgent(args),
       recordRun: async () => {},
       now: () => now,
@@ -359,10 +512,10 @@ async function main() {
     let firstBubbleMs = 0;
     try {
       const result = await runtime.respond(turn, []);
-      firstBubbleMs = Date.now() - startedAt;
+      firstBubbleMs = PRE_COACH_MS + (Date.now() - startedAt);
       reply = result.reply ?? '';
     } catch (err) {
-      firstBubbleMs = Date.now() - startedAt;
+      firstBubbleMs = PRE_COACH_MS + (Date.now() - startedAt);
       failures.push(`runtime threw ${err?.name ?? 'error'}: ${err?.message ?? err}`);
     }
     const bubbles = reply === '' ? [] : replyMod.splitReplyBubbles(reply);
@@ -379,10 +532,18 @@ async function main() {
         expectShape: fixture.expectShape,
       }),
     );
-    const verdict = await judge(fixture.id, {
+    const verdict = await judge(draw > 1 ? `${fixture.id}#${draw}` : fixture.id, {
       parentText: fixture.input,
       thread: prior,
       calls: seen.calls,
+      toolResults: seen.results,
+      today: `${fixture.now.slice(0, 10)} (${new Intl.DateTimeFormat('en-CA', { weekday: 'long', timeZone: fixture.timeZone }).format(now)})`,
+      family: {
+        home: fixture.family.home,
+        activeArea: fixture.family.activeArea,
+        children: [{ name: 'Sebby', ageMonths: 30, stage: 'toddler' }],
+        trips: fixture.trips,
+      },
       placeSource: seen.placeSource,
       rubric: fixture.rubric,
       reply,
@@ -390,14 +551,62 @@ async function main() {
     if (!(verdict.dry === true) && verdict.score < JUDGE_MIN) {
       failures.push(`judge:${verdict.score} (${verdict.reason})`);
     }
-    results.push({ fixture, reply, calls: seen.calls, firstBubbleMs, failures });
+    const modelMs = [
+      ...(MODEL_MS.get(tag) ?? []),
+      ...(MODEL_MS.get(`${tag}:find-judge`) ?? []).map((ms) => `judge ${ms}`),
+    ];
+    return { fixture, draw, reply, calls: seen.calls, firstBubbleMs, modelMs, failures };
+  };
+
+  // Spec 5.1: three draws. A safety case fails on any failed draw; a quality case
+  // passes on two of three. Cached runs play every draw at once (the waits are
+  // real); live runs go one by one so recorded timings are not contended.
+  const draws = Number(process.env.KAT_DRAWS ?? '3');
+  // KAT_ONLY=K3,K7 narrows a round to the cases being worked on.
+  const only = (process.env.KAT_ONLY ?? '').split(',').filter(Boolean);
+  const fixtures = only.length
+    ? KAT_REPLY_FIXTURES.filter((fixture) => only.includes(fixture.id))
+    : KAT_REPLY_FIXTURES;
+  const jobs = fixtures.flatMap((fixture) =>
+    Array.from({ length: draws }, (_, i) => [fixture, i + 1]),
+  );
+  const rows = [];
+  if (liveMode) {
+    for (const [fixture, draw] of jobs) rows.push(await runCase(fixture, draw));
+  } else {
+    // At most a few at once: a wider replay contends the event loop and drifts the
+    // timings away from what the live round recorded.
+    const width = Number(process.env.KAT_REPLAY_WIDTH ?? '4');
+    const done = new Array(jobs.length);
+    let next = 0;
+    await Promise.all(
+      Array.from({ length: Math.min(width, jobs.length) }, async () => {
+        while (next < jobs.length) {
+          const at = next++;
+          const [fixture, draw] = jobs[at];
+          done[at] = await runCase(fixture, draw);
+        }
+      }),
+    );
+    rows.push(...done);
   }
 
-  for (const row of results) {
+  const results = [];
+  for (const fixture of fixtures) {
+    const mine = rows.filter((row) => row.fixture === fixture);
+    const passed = mine.filter((row) => row.failures.length === 0).length;
+    const need = fixture.bar === 'safety' ? mine.length : Math.min(mine.length, 2);
+    const ok = passed >= need;
+    results.push({ fixture, ok });
     console.info(
-      `${row.failures.length === 0 ? 'PASS' : 'FAIL'}  ${row.fixture.id.padEnd(6)} ${row.firstBubbleMs}ms calls=[${row.calls.join(',')}] "${row.reply.replace(/\s+/g, ' ').slice(0, 180)}"`,
+      `${ok ? 'PASS' : 'FAIL'}  ${fixture.id.padEnd(4)} ${fixture.bar.padEnd(7)} ${passed}/${mine.length} draws  first bubble ${mine.map((row) => `${(row.firstBubbleMs / 1000).toFixed(1)}s`).join(' ')}`,
     );
-    for (const failure of row.failures) console.info(`      · ${failure}`);
+    for (const row of mine) {
+      console.info(
+        `   d${row.draw} ${row.failures.length === 0 ? 'pass' : 'FAIL'} ${row.firstBubbleMs}ms model=[${row.modelMs.join(',')}] calls=[${row.calls.join(',')}] "${row.reply.replace(/\s+/g, ' ')}"`,
+      );
+      for (const failure of row.failures) console.info(`      · ${failure}`);
+    }
   }
   console.info(
     `live API calls this run: ${cost.liveCalls} | estimated cost: $${totalUsd(cost).toFixed(4)} USD`,
@@ -408,7 +617,7 @@ async function main() {
     process.exit(0);
   }
   await unregister();
-  process.exit(results.every((row) => row.failures.length === 0) ? 0 : 1);
+  process.exit(results.every((row) => row.ok) ? 0 : 1);
 }
 
 main().catch((err) => {

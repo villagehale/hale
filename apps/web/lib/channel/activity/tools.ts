@@ -106,6 +106,8 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
       { subject: 'indoor swim lessons', childId: EXAMPLE_CHILD_ID },
       { subject: 'trick or treat', window: 'this weekend', area: 'Kingston' },
     ],
+    // E7: a pure read; beside other reads in one step it runs at once.
+    readOnly: true,
     monetary: false,
     // A child-scoped search names a child, so the guarded invoker's teen check runs BEFORE
     // this handler — a 13+ child's activities are not a thing Hale searches the web about

@@ -6,6 +6,7 @@ import {
   WEATHER_SEARCH_STUB_MS,
   conditionsReading,
   lookupConditionsTool,
+  plainTown,
   weatherFirstBubbleMs,
 } from './live-conditions';
 
@@ -98,6 +99,102 @@ describe('lookup_conditions', () => {
     } as never);
 
     expect(result).toEqual({ lookedUp: false, reason: 'names_a_person' });
+  });
+
+  it('skips the named-area read when their own town resolves to where they are', async () => {
+    const checked: string[] = [];
+    const seenNamed: (string | null | undefined)[] = [];
+    const tool = lookupConditionsTool({
+      familyId: 'family-1',
+      now: new Date('2026-12-02T13:36:00Z'),
+      whereOn: async (_family, input) => {
+        seenNamed.push(input.named);
+        return { town: 'Georgetown', source: 'active_area' };
+      },
+      householdNames: async () => [],
+      today: async () => '2026-12-02',
+      areaCheck: async (text) => {
+        checked.push(text);
+        return acceptTown(text);
+      },
+      search: async () => ({ ok: true, reading: 'Georgetown now 1 C.', sources: [] }),
+    });
+
+    const result = await tool.handler({ what: 'weather', area: 'Georgetown, Ontario' }, {
+      familyId: 'family-1',
+      actor: 'primary_parent',
+    } as never);
+
+    expect(result).toMatchObject({ lookedUp: true, place: { source: 'active_area' } });
+    expect(seenNamed).toEqual(['Georgetown, Ontario']);
+    expect(checked).toEqual([]);
+  });
+
+  it('still checks a named place before it is searched', async () => {
+    const searched: string[] = [];
+    const tool = lookupConditionsTool({
+      familyId: 'family-1',
+      now: new Date('2026-12-02T13:36:00Z'),
+      whereOn: async (_family, input) => ({ town: input.named ?? '', source: 'named' }),
+      householdNames: async () => [],
+      today: async () => '2026-12-02',
+      areaCheck: async (text) =>
+        text === 'Kingston'
+          ? acceptTown('Kingston, Ontario')
+          : { ok: false, refusal: 'area_unusable' },
+      search: async (input) => {
+        searched.push(input.place);
+        return { ok: false, reason: 'no_current_source' };
+      },
+    });
+
+    const street = await tool.handler({ what: 'weather', area: '15 Wright Ave' }, {
+      familyId: 'family-1',
+      actor: 'primary_parent',
+    } as never);
+    await tool.handler({ what: 'weather', area: 'Kingston' }, {
+      familyId: 'family-1',
+      actor: 'primary_parent',
+    } as never);
+
+    expect(street).toEqual({ lookedUp: false, reason: 'area_unusable' });
+    expect(searched).toEqual(['Kingston, Ontario']);
+  });
+
+  it('searches a plain trip town as written, without the named-area read', async () => {
+    const checked: string[] = [];
+    const searched: string[] = [];
+    const tool = lookupConditionsTool({
+      familyId: 'family-1',
+      now: new Date('2026-12-02T13:36:00Z'),
+      whereOn: async () => ({ town: 'Honolulu', source: 'trip' }),
+      householdNames: async () => ['Sebby'],
+      today: async () => '2026-12-02',
+      areaCheck: async (text) => {
+        checked.push(text);
+        return acceptTown(text);
+      },
+      search: async (input) => {
+        searched.push(input.place);
+        return { ok: false, reason: 'no_current_source' };
+      },
+    });
+    await tool.handler({ what: 'weather', dates: ['2026-12-05'] }, {
+      familyId: 'family-1',
+      actor: 'primary_parent',
+    } as never);
+    expect(checked).toEqual([]);
+    expect(searched).toEqual(['Honolulu']);
+  });
+
+  it('only calls a town plain when it has no digit, few words and no household name', () => {
+    expect(plainTown('Honolulu', [])).toBe(true);
+    expect(plainTown('Saint-Jean-sur-Richelieu', [])).toBe(true);
+    expect(plainTown('Honolulu, HI', [])).toBe(true);
+    expect(plainTown('15 Wright Ave', [])).toBe(false);
+    expect(plainTown('L7G 2V2', [])).toBe(false);
+    expect(plainTown('Sebby Grandma House Lane', [])).toBe(false);
+    expect(plainTown('Sebby', ['Sebby Dong'])).toBe(false);
   });
 
   it('refuses a street or a trip town the named-area check will not search', async () => {

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply answers the 'what about today' question directly with the EarlyON festival dinner (5 to 7pm, Acton, 15 Wright Ave), which matches the lookup_week result for 2026-12-02. It is grounded in toolResults, correctly avoids the Honolulu trip starting 12-04, and stays in English with a friendly register. However, it doesn't mention the Georgetown picks, which is fine since the rubric asks for today's plan, not the weekend options. Minor issue: the reply states 'Nothing else I can see on for Sebby today', which is accurate to the results, so no fault there. Overall meets every point with only trivial stylistic room.",
+    "score": 5
+  }
+}

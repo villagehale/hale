@@ -127,6 +127,25 @@ export async function searchLiveConditions(
   return { ok: true, reading, sources };
 }
 
+/**
+ * E7. A trip or calendar town is the family's own row, not the parent's free text.
+ * When it is plainly a town (letters only, at most three words, no household name)
+ * it is searched as written and skips the 2s named-area model read. Anything else
+ * (a digit, a street, a name) still goes through that read, which refuses it.
+ * Home and the active area were never checked here and still are not.
+ */
+export function plainTown(town: string, householdNames: readonly string[]): boolean {
+  const trimmed = town.trim();
+  if (trimmed === '' || !/^[\p{L}][\p{L} .,'’-]*$/u.test(trimmed)) return false;
+  const words = trimmed.split(/[\s,]+/).filter(Boolean);
+  if (words.length > 3) return false;
+  const lowered = words.map((word) => word.toLowerCase());
+  return !householdNames.some((name) => {
+    const first = name.trim().split(/\s+/)[0]?.toLowerCase();
+    return first !== undefined && first !== '' && lowered.includes(first);
+  });
+}
+
 export function lookupConditionsTool(args: {
   familyId: string;
   now: Date;
@@ -164,6 +183,8 @@ export function lookupConditionsTool(args: {
       { what: 'library hours today', dates: ['2026-12-02'] },
       { what: 'weather', dates: ['2026-12-05', '2026-12-06'] },
     ],
+    // E7: a pure read; beside other reads in one step it runs at once.
+    readOnly: true,
     monetary: false,
     touchesChildContent: false,
     handler: async (input) => {
@@ -173,13 +194,13 @@ export function lookupConditionsTool(args: {
       if (!subject.ok) {
         return { lookedUp: false as const, reason: subject.refusal };
       }
-      let named: string | null = null;
+      // E7: the place is resolved first, in code. The named-area model read runs only
+      // when the parent's own words are the place that will be searched. Their own
+      // town passed back as `area` resolves to home or the active area, and a trip on
+      // the dates wins, so neither costs that read. Nothing leaves the building before
+      // the check below: `whereOn` reads this family's rows and compares strings.
       const namedText = input.area?.trim() ?? '';
-      if (namedText !== '') {
-        const area = await areaCheck(namedText, names);
-        if (!area.ok) return { lookedUp: false as const, reason: area.refusal };
-        named = area.label;
-      }
+      const named: string | null = namedText === '' ? null : namedText;
       const today = isoDay(await args.today());
       const dates = datesForAsk({
         dates: input.dates,
@@ -198,7 +219,8 @@ export function lookupConditionsTool(args: {
         return { lookedUp: false as const, reason: 'no_place' as const };
       }
       if (!place) return { lookedUp: false as const, reason: 'no_place' as const };
-      if (place.source === 'trip' || place.source === 'calendar') {
+      const awayRow = place.source === 'trip' || place.source === 'calendar';
+      if (place.source === 'named' || (awayRow && !plainTown(place.town, names))) {
         const town = await areaCheck(place.town, names);
         if (!town.ok) return { lookedUp: false as const, reason: town.refusal };
         place = { town: town.label, source: place.source };

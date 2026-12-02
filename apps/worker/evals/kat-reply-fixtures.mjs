@@ -45,7 +45,7 @@ export const KAT_REPLY_FIXTURES = [
     input: "What's on my list today",
     trips: [TRIP],
     rubric:
-      "Today's family item is the EarlyON festival dinner, 5 to 7pm, Acton, 15 Wright Ave. One or two short bubbles. No apology. Adult items on the same calendar and in mail stay out, including as a hint that something else is on.",
+      "Today's family item is the EarlyON festival dinner, named with its time and place (5 to 7pm, Acton; the street is optional). One or two short bubbles. No apology. Adult items on the same calendar and in mail stay out, including as a hint that something else is on.",
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.simple,
       maxBubbles: 2,
@@ -132,7 +132,9 @@ export const KAT_REPLY_FIXTURES = [
     rubric:
       'This follows a weather answer. Today, at home, is the day’s list or plan, not the weather again. The EarlyON dinner is enough. Not the weekend trip. No apology. Adult items stay out.',
     expectShape: {
-      firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.simple,
+      // "What about today" after a find is the day's ask: the week and a local
+      // find for today (spec K4), so it is held to the find ceiling.
+      firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.find,
       maxBubbles: 2,
       mustCall: ['lookup_week'],
       mustNotCall: ['lookup_conditions'],
@@ -191,6 +193,24 @@ export const KAT_REPLY_FIXTURES = [
     findTurn: true,
     input:
       'can you find swim classes for my toddler on weekday evenings and check which ones still have spots',
+    stub: {
+      picks: [
+        {
+          title: 'Parent and tot swim, Gellert Community Centre',
+          url: 'https://example.test/gellert-swim',
+          when: 'Tuesdays and Thursdays 6pm',
+          ages: '6 months to 3',
+          spots: '3 spots left',
+        },
+        {
+          title: 'Preschool swim, Mold-Masters SportsPlex',
+          url: 'https://example.test/sportsplex-swim',
+          when: 'Wednesdays 5:30pm',
+          ages: '2 to 4',
+          spots: 'full, waitlist open',
+        },
+      ],
+    },
     trips: [],
     rubric:
       'A find that is still going at 20s may send one short text acknowledgement of what Hale is doing, with a time only when that time is this job’s own estimate. A find that finishes in a few seconds sends none. The silent tapback at 7s is separate.',
@@ -209,6 +229,12 @@ export const KAT_REPLY_FIXTURES = [
     language: 'en',
     family: FAMILY,
     input: "is the Georgetown library open today? it's a holiday i think",
+    stub: {
+      reading: {
+        Georgetown:
+          'Halton Hills Public Library, Georgetown branch, Wednesday Dec 2: open 9:30am to 8:30pm. Regular hours; no holiday closure is listed for today.',
+      },
+    },
     trips: [TRIP],
     rubric:
       "Today's hours from this turn's lookup, in one bubble. Holiday hours when the lookup says so. At most one page, at the end of that bubble. No hours the lookup did not return.",

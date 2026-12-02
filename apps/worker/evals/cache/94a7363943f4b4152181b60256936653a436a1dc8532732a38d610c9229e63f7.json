@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer and gives the weekend picks for Georgetown, the active area, which matches the rubric (past Honolulu trip ignored). Times and places come from search_village results and the ages fit Sebby at 30 months. However, the reply cites the page addresses inline and not via the ref mechanism in the text, and it is written as a plain list rather than in the friendly register Hale would use; it also omits the lookup_week item (Dec 2 EarlyON festival dinner in Acton) which was a weekend result, a small gap. Overall grounded and correct place, with minor stylistic and coverage flaws.",
+    "score": 4
+  }
+}

@@ -57,6 +57,25 @@ describe('where the family is on the dates asked', () => {
     expect(place({ named: 'Halton Hills' })).toEqual({ town: 'Honolulu', source: 'trip' });
   });
 
+  it('judges a region-labelled name on its town, as the named-area check returns it', () => {
+    expect(place({ named: 'Georgetown, Ontario' })).toEqual({ town: 'Honolulu', source: 'trip' });
+    expect(place({ named: 'Kingston, Ontario' })).toEqual({
+      town: 'Kingston, Ontario',
+      source: 'named',
+    });
+  });
+
+  it('treats their own active area or home city, passed back as area, as not named', () => {
+    expect(
+      place({ named: 'Georgetown, Ontario', activeArea: 'Georgetown', dates: ['2026-12-02'] }),
+    ).toEqual({ town: 'Georgetown', source: 'active_area' });
+    const kingstonHome = { status: 'city' as const, city: 'Kingston' };
+    expect(place({ named: 'Kingston, Ontario', home: kingstonHome, homeTown: null })).toEqual({
+      town: 'Honolulu',
+      source: 'trip',
+    });
+  });
+
   it('goes back to home once the trip dates have passed', () => {
     expect(
       place({

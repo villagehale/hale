@@ -181,6 +181,7 @@ import {
 } from './local-day';
 import { familyLocalNow } from './local-now';
 import { appendNoGroupRelaySkill, group1to1NoGroupRelayEnabled } from './no-group-relay';
+import { withinBudget } from './optional-read';
 import {
   type ReactionChoice,
   augmentCoachSkillForReactions,
@@ -566,6 +567,28 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         new ChannelTurnFailed(message, { cause, draftedActionIds });
 
       const now = ports.now();
+      // E7: optional reads that need nothing from the transcript or the find read
+      // start now, beside the loaders below, and each has a short budget. A slow
+      // one is left out of this turn rather than holding the first bubble.
+      const owedCorrectionsRead = withinBudget(
+        'owed_corrections',
+        turn.audience === 'group' || !ports.loadOwedCorrections
+          ? []
+          : ports.loadOwedCorrections(turn.familyId, turn.parentUserId),
+        [] as OwedCorrection[],
+      );
+      const signupWaitingRead = withinBudget(
+        'signup_waiting',
+        turn.audience === 'group' && ports.privateSignupAskWaiting
+          ? ports.privateSignupAskWaiting(turn)
+          : false,
+        false,
+      );
+      const calendarYesRead = withinBudget(
+        'calendar_yes',
+        calendarYesFactForTurn(ports, turn),
+        null as CalendarYesFact | null,
+      );
       const [
         loadedSkill,
         transcript,
@@ -580,7 +603,11 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         ports.loadChildren(turn.familyId),
         ports.loadRegistrationWindows(turn.familyId, turn.parentUserId, now),
         ports.loadTimeZone ? ports.loadTimeZone(turn.familyId) : null,
-        ports.loadForecast ? ports.loadForecast(turn.familyId) : [],
+        withinBudget(
+          'forecast',
+          ports.loadForecast ? ports.loadForecast(turn.familyId) : [],
+          [] as ForecastDay[],
+        ),
         // A group reply goes to everyone in it, so the province a health line names is not
         // said there: a group turn is told the lines for a family Hale cannot place.
         turn.audience === 'group' ? null : ports.loadHealthPlace(turn.familyId),
@@ -592,8 +619,16 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
       // not a find. The read is a model call on the SMS hot path, so it runs beside the
       // family context and the other reads rather than in front of them.
       const [providerWatch, emailLit, { findTurn }, familyContext] = await Promise.all([
-        ports.loadProviderWatch ? ports.loadProviderWatch(turn.familyId, now) : [],
-        emailReader ? emailReader.connected(turn.familyId, turn.parentUserId) : false,
+        withinBudget(
+          'provider_watch',
+          ports.loadProviderWatch ? ports.loadProviderWatch(turn.familyId, now) : [],
+          [] as ProviderWatchContext[],
+        ),
+        withinBudget(
+          'email_connected',
+          emailReader ? emailReader.connected(turn.familyId, turn.parentUserId) : false,
+          false,
+        ),
         ports.readFindTurn({ text: turn.body, transcript }),
         ports.loadContext({
           familyId: turn.familyId,
@@ -659,13 +694,9 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         turn.audience !== 'group' && group1to1NoGroupRelayEnabled()
           ? loadCronSkill('coach-no-group-relay')
           : null,
-        turn.audience === 'group' || !ports.loadOwedCorrections
-          ? []
-          : ports.loadOwedCorrections(turn.familyId, turn.parentUserId),
-        turn.audience === 'group' && ports.privateSignupAskWaiting
-          ? ports.privateSignupAskWaiting(turn)
-          : false,
-        calendarYesFactForTurn(ports, turn),
+        owedCorrectionsRead,
+        signupWaitingRead,
+        calendarYesRead,
       ]);
       const correctionSkill =
         owedCorrections.length > 0 ? await loadCronSkill('coach-capability-correction') : null;
@@ -1131,10 +1162,13 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               // PRECEDENCE: a promise or a link wins, and the count is not even looked up.
               // A count is the least important thing in any message that also carries one of
               // those — and a turn that offered nothing has nothing to count about.
-              const nearby =
+              // E7: the nearby count is read beside the find judge below, not before it.
+              const nearbyRead: Promise<Awaited<ReturnType<ChannelCoachPorts['nearbySaid']>>> =
                 offer === null && share === null
-                  ? await ports.nearbySaid(turn.familyId, offeredThisTurn.read())
-                  : null;
+                  ? ports.nearbySaid(turn.familyId, offeredThisTurn.read())
+                  : Promise.resolve(null);
+              // Awaited below; a failure still fails the turn there, not as an unhandled rejection.
+              nearbyRead.catch(() => {});
               const noticeReady = gmailNotice !== null && gmailNotice.status === 'ready';
               const drafted =
                 gmailNotice !== null && gmailNotice.status === 'ready'
@@ -1195,7 +1229,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               // draft. withhold, or a judge that failed, sends nothing. It reads the
               // draft with teen names already redacted, as the parent would (rule #1).
               const handedOverFind =
-                offeredThisTurn.read().length > 0 || offeredThisTurn.links().length > 0;
+                offeredThisTurn.read().length > 0 || offeredThisTurn.findLinks().length > 0;
               if (!noticeReady && (findTurn || handedOverFind)) {
                 const gate = await ports.judgeFindReply(redactTeenNames(spoken, children, now));
                 if (gate.verdict !== 'send') {
@@ -1216,6 +1250,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   );
                 }
               }
+              const nearby = await nearbyRead;
               // VIL-434: the model's answer goes out whole. Length is the model's judgment
               // (the skill, or a rewrite the model chooses). Code does not cut it, and it
               // does not call a shorten pass because a sentence ran past two segments.
@@ -1529,6 +1564,7 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
         // Never shown to the model, which is the whole point.
         villageTool: searchVillageTool(database, offered.record),
         recordActivityLinks: offered.recordLinks,
+        recordReadingLinks: offered.recordReadingLinks,
         offeredThisTurn: offered.read,
         // The second activity source. Same key, same fail-closed resolver shape as the
         // loop's — a turn that could reach Anthropic for the loop and not for the search

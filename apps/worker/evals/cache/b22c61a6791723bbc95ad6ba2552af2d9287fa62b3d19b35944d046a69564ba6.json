@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply answers first with the one item on today's list, 5 to 7pm at the Acton location, which matches the lookup_week result for 2026-12-02. It is grounded in toolResults, makes no unsupported claims, and uses the English thread language in a friendly, direct register. It does not stall or apologize, consistent with the rubric. The place given is the calendar's location (Acton) rather than the family's active area (Georgetown), but the item is at Acton, so naming that place is correct for the case.",
+    "score": 5
+  }
+}

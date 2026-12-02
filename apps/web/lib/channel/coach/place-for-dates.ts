@@ -143,10 +143,36 @@ function coveringCalendar(
   return best;
 }
 
+function townOf(value: string): string {
+  return (value.split(',')[0] ?? '').trim();
+}
+
+function townKey(value: string): string {
+  return townOf(value).toLowerCase();
+}
+
+/**
+ * The family's own active area or postal town, passed back as `area`, is not a
+ * place they are visiting (coach-home-place). It must not beat a trip on the
+ * dates, and when no trip covers them it resolves as that area, not as named.
+ */
+function isOwnTown(named: string, input: FamilyPlaceInput): boolean {
+  const key = townKey(named);
+  if (key === '') return false;
+  const own = [
+    input.activeArea,
+    input.homeTown,
+    input.home.status === 'city' ? input.home.city : null,
+  ];
+  return own.some((town) => clean(town) !== null && townKey(town as string) === key);
+}
+
 /** The place for these dates. Null only when nothing names a town at all. */
 export function chooseFamilyPlace(input: FamilyPlaceInput): DatedPlace | null {
   const named = clean(input.named);
-  if (named && isAwayDestination(named, input.home)) {
+  // The named-area check labels a town with its region ("Georgetown, Ontario").
+  // Home is judged on the town alone, or every named home town reads as away.
+  if (named && !isOwnTown(named, input) && isAwayDestination(townOf(named), input.home)) {
     return { town: named, source: 'named' };
   }
   if (input.dates.length > 0) {
@@ -200,7 +226,9 @@ export async function familyPlaceForDates(
   const activeArea = activeRows[0]?.city ?? null;
   if (travelHome.status === 'unknown') {
     const named = clean(input.named);
-    if (named) return { town: named, source: 'named' };
+    const ownActive =
+      named !== null && activeArea !== null && townKey(named) === townKey(activeArea);
+    if (named && !ownActive) return { town: named, source: 'named' };
     if (activeArea) return { town: activeArea, source: 'active_area' };
     if (homeTown) return { town: homeTown, source: 'home' };
     return null;

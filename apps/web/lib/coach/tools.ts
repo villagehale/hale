@@ -202,6 +202,8 @@ export function searchVillageTool(
     // Invented values only — examples are compiled into a cached grammar that sits
     // outside the protections message content gets (rule #1). See EXAMPLE_CHILD_ID.
     inputExamples: [{ query: 'swim' }, {}, { query: 'trick or treat', area: 'Kingston' }],
+    // E7: a pure read; beside other reads in one step it runs at once.
+    readOnly: true,
     monetary: false,
     touchesChildContent: false,
     handler: async (input, ctx) => {

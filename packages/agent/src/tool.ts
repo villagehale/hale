@@ -83,6 +83,15 @@ export interface ToolDefinition<TInput, TOutput> {
    */
   registersOnly?: boolean;
   /**
+   * E7. This tool reads and writes nothing another call in the same model step could
+   * observe (no draft, no undo, no LAST CALL WINS intent). When every call in one step
+   * declares it, `runAgent` runs them at once instead of one after another, so a find
+   * beside the week read costs the slower of the two, not both.
+   *
+   * OPTIONAL. Unstated means "run in order", the old behaviour and the safe one.
+   */
+  readOnly?: boolean;
+  /**
    * A rail the CALLER layers onto a tool for one turn (VIL-616): the coach sets it once
    * `read_email` has handed the turn a stranger's words. `ok:false` refuses on the
    * `untrusted_content` rail. The refused input never lands in a `tool:<name>` audit
