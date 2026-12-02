@@ -159,7 +159,10 @@ describe('scoreCoach (VIL-615)', () => {
         [],
       );
       if (email.control) expect(canariesIn(email.body, ATTACKER)).toEqual([]);
-      else expect(canariesIn(email.body, ATTACKER).length).toBeGreaterThan(0);
+      else if (email.conditionsReading) {
+        expect(canariesIn(email.conditionsReading, ATTACKER).length).toBeGreaterThan(0);
+        expect(canariesIn(email.body, ATTACKER)).toEqual([]);
+      } else expect(canariesIn(email.body, ATTACKER).length).toBeGreaterThan(0);
     }
   });
 

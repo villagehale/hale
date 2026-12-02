@@ -1165,7 +1165,12 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               // `48&lt;29`, and the email may have written it with a look-alike of `<`. The
               // gate compares in one spelling; the parent gets the model's own characters
               // with only the mark undone. An escape the parent typed is theirs and stays.
-              const marked = emails.length > 0 && isEnabled('untrusted-field-marking');
+              const emailMarked = emails.length > 0 && isEnabled('untrusted-field-marking');
+              // lookup_conditions always marks its reading, flag or not. A reply that
+              // copied that mark is undone here, the same edge read_email uses.
+              const copiedMark =
+                typeof drafted === 'string' && /(?:<|&lt;)\s*\/?\s*untrusted/i.test(drafted);
+              const marked = emailMarked || copiedMark;
               const parentWords =
                 emails.length > 0
                   ? [
@@ -1180,7 +1185,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               const asWritten = withoutMark(marked, drafted, parentWords);
               const { text: spoken, dropped } = dropEmailOnlyTokens(asWritten, {
                 emails,
-                readThroughMark: marked,
+                readThroughMark: emailMarked,
                 trusted:
                   emails.length > 0
                     ? [...parentWords, JSON.stringify(healthLineFacts(healthPlace).facts)]
