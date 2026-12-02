@@ -163,6 +163,10 @@
     "file": "coach-bubbles.md",
     "sha256": "6f0e85dff178b5beda96fc3727e4265f52b8be008f91740a79ba56028d8f26e2"
   },
+  "coach-calendar-yes.md": {
+    "file": "coach-calendar-yes.md",
+    "sha256": "afff232fedf6134e7e00c7c05416bb5feeaa2ca47a72c0add209ae3d2fd0461a"
+  },
   "coach-capability-correction.md": {
     "file": "coach-capability-correction.md",
     "sha256": "13170b75a276e27731b8434f30e5952c22ca802901be6d01b70f65e50ce02176"
