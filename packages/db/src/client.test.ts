@@ -143,7 +143,7 @@ describe('guardQuery', () => {
     const gate = createQueryAdmission(1);
     const pending = withQueryAbort(controller.signal, async () => {
       try {
-        await guardQuery(query, QUERY_TIMEOUT_MS, gate);
+        await Promise.resolve(guardQuery(query, QUERY_TIMEOUT_MS, gate));
         return 'resolved';
       } catch (err) {
         return err;
