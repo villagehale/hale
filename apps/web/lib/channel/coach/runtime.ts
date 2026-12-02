@@ -623,44 +623,71 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
           : loadedSkill;
       // VIL-510: nearby-find voice + link rules ride as an addendum so the disk
       // coach-channel-sms bytes (and every eval recording keyed on them) stay put.
-      const nearbyFind = await loadCronSkill('coach-nearby-find');
-      // Home place and live conditions are already in groupedSkill: loadCronSkill
-      // composes them into the prefix a degraded retry keeps. Nearby-find stays an
-      // extra, appended here. Do not append coach-home-place again.
-      // VIL-744: overrides the way out in "When they doubt you", on every turn. Dark, the
-      // skill text and its recordings are unchanged.
+      // Home place and live conditions are already in groupedSkill. These addenda
+      // stay extras. Load them together: they are independent disk reads on the
+      // first-bubble path (E7).
+      const [
+        nearbyFind,
+        noStopSkill,
+        findPrivate,
+        findDay,
+        contactCard,
+        experienceCardSkill,
+        voiceMemoSkill,
+        emailSkill,
+        localDaySkill,
+        ageFitSkill,
+        noRelaySkill,
+        owedCorrections,
+        signupWaiting,
+        calendarYes,
+      ] = await Promise.all([
+        loadCronSkill('coach-nearby-find'),
+        noStopKeywordCopyEnabled() ? loadCronSkill('coach-no-stop-keyword') : null,
+        findTurn ? loadCronSkill('coach-find-private') : null,
+        findTurn ? loadCronSkill('coach-find-day') : null,
+        turn.inboundMedia?.some((part) => part.kind === 'contact')
+          ? loadCronSkill('contact-card-read')
+          : null,
+        cardsLit ? loadCronSkill('experience-card-coach') : null,
+        voiceLit ? loadCronSkill('coach-voice-memo') : null,
+        emailLit ? loadCronSkill(READ_EMAIL_SKILL) : null,
+        Object.keys(localDay).length > 0 ? loadCronSkill('coach-local-day') : null,
+        turn.audience !== 'group' && ageFitCorrectionEnabled()
+          ? loadCronSkill('age-fit-correction')
+          : null,
+        turn.audience !== 'group' && group1to1NoGroupRelayEnabled()
+          ? loadCronSkill('coach-no-group-relay')
+          : null,
+        turn.audience === 'group' || !ports.loadOwedCorrections
+          ? []
+          : ports.loadOwedCorrections(turn.familyId, turn.parentUserId),
+        turn.audience === 'group' && ports.privateSignupAskWaiting
+          ? ports.privateSignupAskWaiting(turn)
+          : false,
+        calendarYesFactForTurn(ports, turn),
+      ]);
+      const correctionSkill =
+        owedCorrections.length > 0 ? await loadCronSkill('coach-capability-correction') : null;
+      const askInPrivate =
+        signupWaiting === true ? await loadCronSkill('coach-signup-group') : null;
+      // Do not append coach-home-place again. Append order below is unchanged
+      // so system bytes, and the recordings keyed on them, stay put.
       const baseSkill = appendNoStopKeywordSkill(
         {
           ...groupedSkill,
           instructions: `${groupedSkill.instructions}\n\n${nearbyFind.instructions}`,
         },
-        noStopKeywordCopyEnabled() ? await loadCronSkill('coach-no-stop-keyword') : null,
+        noStopSkill,
       );
-      // coach-nearby-find itself stays byte-identical, so coach-channel and
-      // group-privacy recordings stay keyed on the prompt they already have.
-      const findPrivate = findTurn ? await loadCronSkill('coach-find-private') : null;
-      // VIL-567: the same gate, so a bare find reads its day from the thread.
-      const findDay = findTurn ? await loadCronSkill('coach-find-day') : null;
-      // Dark and group turns pass null: the disk skill object is unchanged (VIL-497).
-      // Lit 1:1 appends experience-card-coach so citing a ref is not a substitute for
-      // the card when the answer is one venue's page (VIL-500).
-      // VIL-482. Only a turn that carried a .vcf gets this addendum. Anything else
-      // keeps the same skill object, so coach-channel and group-privacy recordings
-      // stay keyed on the bytes they already have.
-      const contactCard = turn.inboundMedia?.some((part) => part.kind === 'contact')
-        ? await loadCronSkill('contact-card-read')
-        : null;
       const composedSkill = augmentCoachSkillForContactCard(
         augmentCoachSkillForReadEmail(
           augmentCoachSkillForFindPrivate(
             augmentCoachSkillForFindPrivate(
               augmentCoachSkillForGroupLeave(
                 augmentCoachSkillForVoiceMemos(
-                  augmentCoachSkillForExperienceCards(
-                    baseSkill,
-                    cardsLit ? await loadCronSkill('experience-card-coach') : null,
-                  ),
-                  voiceLit ? await loadCronSkill('coach-voice-memo') : null,
+                  augmentCoachSkillForExperienceCards(baseSkill, experienceCardSkill),
+                  voiceMemoSkill,
                 ),
                 leaveLit,
               ),
@@ -668,7 +695,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
             ),
             findDay,
           ),
-          emailLit ? await loadCronSkill(READ_EMAIL_SKILL) : null,
+          emailSkill,
         ),
         contactCard,
       );
@@ -694,64 +721,26 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         turn.audience !== 'group' && familyContext.memoryFacts.some((fact) => fact.seenIn)
           ? await appendFactSourceSkill(coparentSkill)
           : coparentSkill;
-      // VIL-435: the local-day addendum rides only when a day fact does.
-      const dayedSkill = augmentCoachSkillForLocalDay(
-        sourcedSkill,
-        Object.keys(localDay).length > 0 ? await loadCronSkill('coach-local-day') : null,
-      );
-      // VIL-303: a 1:1 turn may say a deferred capability is not real yet while one is
-      // dark, and carries a correction while this parent is owed one. A group turn does
-      // neither: the no and its correction belong to the parent who heard the no.
+      const dayedSkill = augmentCoachSkillForLocalDay(sourcedSkill, localDaySkill);
       const darkNow = turn.audience === 'group' ? [] : darkCapabilities(turn.familyId);
-      const owedCorrections =
-        turn.audience === 'group' || !ports.loadOwedCorrections
-          ? []
-          : await ports.loadOwedCorrections(turn.familyId, turn.parentUserId);
       const skill = augmentCoachSkillForCapabilities(dayedSkill, {
         declined: darkNow.length > 0,
-        correction:
-          owedCorrections.length > 0 ? await loadCronSkill('coach-capability-correction') : null,
+        correction: correctionSkill,
       });
       const declined: DeferredCapability[] = [];
       const corrected: DeferredCapability[] = [];
-      // VIL-568: age-fit correction rides only on a 1:1 turn with the flag on.
-      // Dark and group turns keep the skill bytes they already had.
-      const withAgeFit = appendAgeFitCorrectionSkill(
-        skill,
-        turn.audience !== 'group' && ageFitCorrectionEnabled()
-          ? await loadCronSkill('age-fit-correction')
-          : null,
-      );
-      // VIL-577: a 1:1 yes or ask to tell the group rides only with the flag on.
-      // Dark and group turns keep the skill bytes they already had. The aside
-      // already never offers; this is the later coach turn.
-      const withNoRelay = appendNoGroupRelaySkill(
-        withAgeFit,
-        turn.audience !== 'group' && group1to1NoGroupRelayEnabled()
-          ? await loadCronSkill('coach-no-group-relay')
-          : null,
-      );
-      // VIL-447: list reply tone rides last, and only on a group turn with the flag on.
-      // Dark and 1:1 turns keep the skill bytes they already had.
+      const withAgeFit = appendAgeFitCorrectionSkill(skill, ageFitSkill);
+      const withNoRelay = appendNoGroupRelaySkill(withAgeFit, noRelaySkill);
       const withGroupLists =
         turn.audience === 'group' && groupSharedListsEnabled()
           ? await appendGroupListsReply(withNoRelay)
           : withNoRelay;
-      // VIL-715: a registration is answered in the asker's own thread, never in a group.
-      const askInPrivate =
-        turn.audience === 'group' && (await ports.privateSignupAskWaiting?.(turn)) === true
-          ? await loadCronSkill('coach-signup-group')
-          : null;
       const coachSkill = askInPrivate
         ? {
             ...withGroupLists,
             instructions: `${withGroupLists.instructions}\n\n${askInPrivate.instructions}`,
           }
         : withGroupLists;
-      // VIL-889. Before the model writes: a calendar add that is still only a
-      // draft, and whether a calendar is connected. Absent on a dark turn, a
-      // group, and a family with no such draft, so those prompt bytes stay put.
-      const calendarYes = await calendarYesFactForTurn(ports, turn);
 
       // NO app link anywhere on this path, deliberately. The thread does the work and
       // the app is the receipts room a parent never needs, so a reply that sends them

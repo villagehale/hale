@@ -7,6 +7,7 @@ import type { ActivityPromise } from '~/lib/channel/activity/commitment';
 import type { ActivityFinder } from '~/lib/channel/activity/lane';
 import type { BoundActivityReader } from '~/lib/channel/activity/reader';
 import { findActivitiesTool, promiseActivityFollowUpTool } from '~/lib/channel/activity/tools';
+import { zonesForStatedCity } from '~/lib/channel/family-tz';
 import {
   type PhotoDateOffer,
   type PhotoKeep,
@@ -34,6 +35,7 @@ import { type WatchToolPorts, providerWatchTools } from '~/lib/signup/browser-us
 import { type SignupOfferToolPorts, offerSignupTool } from '~/lib/signup/offer-tool';
 import { type AutonomySwitchOffPorts, turnOffAutonomyTool } from './autonomy-switch-off-tool';
 import type { ChannelDraftInput, ChannelDraftPort, GroupApprovalPlace } from './draft';
+import { clockForInstant, withZoneIfAway } from './event-clock';
 import {
   type GmailDraftNoticeBox,
   type GmailDraftToolPorts,
@@ -157,6 +159,8 @@ export interface ExtractedTrip {
   city: string;
   startsOn: string;
   endsOn: string;
+  /** IANA zone at the destination, when it could be resolved. */
+  timeZone?: string | null;
 }
 
 /** The connected-account read for one week. No email body, no attendees. */
@@ -579,7 +583,7 @@ export function buildChannelCoachTools(args: ChannelCoachToolArgs): RegisteredTo
         // No redaction here: the reader already projected a private row (VIL-270) and
         // stripped non-kid calendar titles, so this renders whatever the channel may hold.
         events: mergeWeekSchedule(events, connected.blocks).map((entry) =>
-          renderScheduleEntry(entry, timeZone),
+          renderScheduleEntry(entry, timeZone, connected.trips),
         ),
         mail: {
           sync: connected.mailSync,
@@ -590,7 +594,7 @@ export function buildChannelCoachTools(args: ChannelCoachToolArgs): RegisteredTo
             ...visibleActivities(connected.activities, events).map((activity) => ({
               kind: 'activity' as const,
               what: activity.title,
-              when: localWhen(activity.startsAt, timeZone),
+              when: labeledWhen(activity.startsAt, timeZone, connected.trips),
               where: activity.location,
             })),
             ...connected.trips.map((trip) => ({
@@ -1176,28 +1180,46 @@ function allDayLabels(block: CalendarBlockView): { when: string; until: string |
   };
 }
 
-function renderScheduleEntry(entry: WeekScheduleEntry, timeZone: string) {
+function labeledWhen(at: Date, homeTimeZone: string, trips: readonly ExtractedTrip[]) {
+  const timeZone = clockForInstant(at, homeTimeZone, trips);
+  return withZoneIfAway(localWhen(at, timeZone), at, timeZone, homeTimeZone);
+}
+
+function labeledLongWhen(at: Date, homeTimeZone: string, trips: readonly ExtractedTrip[]) {
+  const timeZone = clockForInstant(at, homeTimeZone, trips);
+  return withZoneIfAway(longWhen(at, timeZone), at, timeZone, homeTimeZone);
+}
+
+function renderScheduleEntry(
+  entry: WeekScheduleEntry,
+  homeTimeZone: string,
+  trips: readonly ExtractedTrip[],
+) {
   if (entry.kind === 'event') {
     const { startsAt, endsAt } = entry.event;
-    const spans = spansDays(startsAt, endsAt, timeZone);
+    const zone = clockForInstant(startsAt, homeTimeZone, trips);
+    const spans = spansDays(startsAt, endsAt, zone);
     return {
       kind: 'event' as const,
       eventId: entry.event.eventId,
       what: entry.event.title,
-      when: spans ? longWhen(startsAt, timeZone) : localWhen(startsAt, timeZone),
-      ...(spans ? { until: longWhen(endsAt, timeZone) } : {}),
+      when: spans
+        ? labeledLongWhen(startsAt, homeTimeZone, trips)
+        : labeledWhen(startsAt, homeTimeZone, trips),
+      ...(spans && endsAt ? { until: labeledLongWhen(endsAt, homeTimeZone, trips) } : {}),
       where: entry.event.location,
       source: entry.event.source,
     };
   }
-  const label = spansDays(entry.block.startsAt, entry.block.endsAt, timeZone)
-    ? longWhen
-    : localWhen;
+  const zone = clockForInstant(entry.block.startsAt, homeTimeZone, trips);
+  const label = spansDays(entry.block.startsAt, entry.block.endsAt, zone)
+    ? labeledLongWhen
+    : labeledWhen;
   const { when, until } = entry.block.allDay
     ? allDayLabels(entry.block)
     : {
-        when: label(entry.block.startsAt, timeZone),
-        until: entry.block.endsAt ? label(entry.block.endsAt, timeZone) : null,
+        when: label(entry.block.startsAt, homeTimeZone, trips),
+        until: entry.block.endsAt ? label(entry.block.endsAt, homeTimeZone, trips) : null,
       };
   if (entry.block.title === null) {
     return { kind: 'busy' as const, when, until, allDay: entry.block.allDay };
@@ -1303,6 +1325,7 @@ async function readConnectedWeek(
       ? database
           .select({
             city: schema.familyTrips.destinationCity,
+            region: schema.familyTrips.destinationRegion,
             startsOn: schema.familyTrips.startsOn,
             endsOn: schema.familyTrips.endsOn,
           })
@@ -1336,6 +1359,22 @@ async function readConnectedWeek(
     processedCount: Number(countRow?.n ?? 0),
     since: isoOf(countRow?.since),
     activities: activityRows.filter((row) => !teenNameIn(row.title, teenNames)),
-    trips: tripRows,
+    trips: await Promise.all(
+      tripRows.map(async (row) => ({
+        city: row.city,
+        startsOn: String(row.startsOn).slice(0, 10),
+        endsOn: String(row.endsOn).slice(0, 10),
+        timeZone: await timeZoneForTripCity(row.city, row.region ?? null),
+      })),
+    ),
   };
+}
+
+/** The one IANA zone for a trip city, when the place tables name exactly one. */
+async function timeZoneForTripCity(city: string, region: string | null): Promise<string | null> {
+  for (const country of ['US', 'CA'] as const) {
+    const zones = await zonesForStatedCity(country, city, region);
+    if (zones.length === 1) return zones[0] ?? null;
+  }
+  return null;
 }

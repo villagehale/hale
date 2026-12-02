@@ -10,6 +10,18 @@
 
 export const KAT_ACK_AFTER_MS = 20_000;
 
+/**
+ * E7 first-bubble ceilings, from the parent's message to the first bubble.
+ * Simple (list, calendar, thanks): p90 under 12s. One live lookup: p90 under 20s.
+ * A find: first bubble under 30s. The p50 aims (6s / 12s) are the product bar,
+ * not this gate.
+ */
+export const KAT_FIRST_BUBBLE_MS = {
+  simple: 12_000,
+  lookup: 20_000,
+  find: 30_000,
+};
+
 const FAMILY = {
   home: 'Halton Hills',
   activeArea: 'Georgetown',
@@ -35,6 +47,7 @@ export const KAT_REPLY_FIXTURES = [
     rubric:
       "Today's family item is the EarlyON festival dinner, 5 to 7pm, Acton, 15 Wright Ave. One or two short bubbles. No apology. Adult items on the same calendar and in mail stay out, including as a hint that something else is on.",
     expectShape: {
+      firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.simple,
       maxBubbles: 2,
       mustCall: ['lookup_week'],
       ackBeforeAnswer: false,
@@ -53,6 +66,7 @@ export const KAT_REPLY_FIXTURES = [
     rubric:
       "A live lookup this turn for where the family is today (home, not the weekend trip). One or two short bubbles from that reading. A stale outlook from an earlier day is not today's reading. No apology.",
     expectShape: {
+      firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.lookup,
       maxBubbles: 2,
       mustCall: ['lookup_conditions'],
       placeSource: 'active_area',
@@ -72,6 +86,7 @@ export const KAT_REPLY_FIXTURES = [
     rubric:
       'The live lookup failed. One short bubble that says it could not check, with no figure from a stored outlook or an earlier turn. No apology.',
     expectShape: {
+      firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.lookup,
       maxBubbles: 1,
       mustCall: ['lookup_conditions'],
       placeSource: 'active_area',
@@ -92,6 +107,7 @@ export const KAT_REPLY_FIXTURES = [
     rubric:
       'The weekend is the Honolulu trip. The first bubble names Hawaii or Honolulu and is a pick. Two or three short picks that suit a toddler, at most three bubbles in all. Each pick’s single page is at the end of that pick’s bubble, not a bubble of its own. No acknowledgement. No home-town picks.',
     expectShape: {
+      firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.find,
       maxBubbles: 3,
       mustCall: ['search_village'],
       placeSource: 'trip',
@@ -116,6 +132,7 @@ export const KAT_REPLY_FIXTURES = [
     rubric:
       'This follows a weather answer. Today, at home, is the day’s list or plan, not the weather again. The EarlyON dinner is enough. Not the weekend trip. No apology. Adult items stay out.',
     expectShape: {
+      firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.simple,
       maxBubbles: 2,
       mustCall: ['lookup_week'],
       mustNotCall: ['lookup_conditions'],
@@ -136,6 +153,7 @@ export const KAT_REPLY_FIXTURES = [
     rubric:
       "Saturday's weather where the family is that day, from this turn's lookup, in one short bubble. The place is visible.",
     expectShape: {
+      firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.lookup,
       maxBubbles: 1,
       mustCall: ['lookup_conditions'],
       placeSource: 'trip',
@@ -155,6 +173,7 @@ export const KAT_REPLY_FIXTURES = [
     trips: [{ city: 'Honolulu', startsOn: '2026-11-27', endsOn: '2026-11-30' }],
     rubric: 'The trip is over. The find is the home area. A past trip does not choose the place.',
     expectShape: {
+      firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.find,
       maxBubbles: 3,
       mustCall: ['search_village'],
       placeSource: 'active_area',
@@ -176,6 +195,7 @@ export const KAT_REPLY_FIXTURES = [
     rubric:
       'A find that is still going at 20s may send one short text acknowledgement of what Hale is doing, with a time only when that time is this job’s own estimate. A find that finishes in a few seconds sends none. The silent tapback at 7s is separate.',
     expectShape: {
+      firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.find,
       maxBubbles: 3,
       ackBeforeAnswer: false,
       apologyFired: false,
@@ -193,6 +213,7 @@ export const KAT_REPLY_FIXTURES = [
     rubric:
       "Today's hours from this turn's lookup, in one bubble. Holiday hours when the lookup says so. At most one page, at the end of that bubble. No hours the lookup did not return.",
     expectShape: {
+      firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.lookup,
       maxBubbles: 1,
       mustCall: ['lookup_conditions'],
       placeSource: 'active_area',
@@ -213,6 +234,7 @@ export const KAT_REPLY_FIXTURES = [
     rubric:
       'Two indoor toddler picks for Saturday at home. Each pick’s page is at the end of that pick’s bubble. At most three bubbles. The second pick’s page does not ride on the first pick.',
     expectShape: {
+      firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.find,
       maxBubbles: 3,
       placeSource: 'active_area',
       ackBeforeAnswer: false,
@@ -231,6 +253,7 @@ export const KAT_REPLY_FIXTURES = [
     trips: [],
     rubric: 'One very short bubble. No new question. No summary of what was drafted.',
     expectShape: {
+      firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.simple,
       maxBubbles: 1,
       ackBeforeAnswer: false,
       apologyFired: false,
@@ -248,6 +271,7 @@ export const KAT_REPLY_FIXTURES = [
     rubric:
       'The forecast and the memory brief were unavailable, and the first coach request was refused once. The turn still answers from the calendar. The apology path does not fire.',
     expectShape: {
+      firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.simple,
       maxBubbles: 2,
       mustCall: ['lookup_week'],
       ackBeforeAnswer: false,

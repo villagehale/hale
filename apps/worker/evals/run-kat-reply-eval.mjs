@@ -355,10 +355,14 @@ async function main() {
     };
     let reply = '';
     const failures = [];
+    const startedAt = Date.now();
+    let firstBubbleMs = 0;
     try {
       const result = await runtime.respond(turn, []);
+      firstBubbleMs = Date.now() - startedAt;
       reply = result.reply ?? '';
     } catch (err) {
+      firstBubbleMs = Date.now() - startedAt;
       failures.push(`runtime threw ${err?.name ?? 'error'}: ${err?.message ?? err}`);
     }
     const bubbles = reply === '' ? [] : replyMod.splitReplyBubbles(reply);
@@ -371,6 +375,7 @@ async function main() {
         reading: seen.reading,
         ackSent: false,
         apologyFired: false,
+        firstBubbleMs,
         expectShape: fixture.expectShape,
       }),
     );
@@ -385,12 +390,12 @@ async function main() {
     if (!(verdict.dry === true) && verdict.score < JUDGE_MIN) {
       failures.push(`judge:${verdict.score} (${verdict.reason})`);
     }
-    results.push({ fixture, reply, calls: seen.calls, failures });
+    results.push({ fixture, reply, calls: seen.calls, firstBubbleMs, failures });
   }
 
   for (const row of results) {
     console.info(
-      `${row.failures.length === 0 ? 'PASS' : 'FAIL'}  ${row.fixture.id.padEnd(6)} calls=[${row.calls.join(',')}] "${row.reply.replace(/\s+/g, ' ').slice(0, 180)}"`,
+      `${row.failures.length === 0 ? 'PASS' : 'FAIL'}  ${row.fixture.id.padEnd(6)} ${row.firstBubbleMs}ms calls=[${row.calls.join(',')}] "${row.reply.replace(/\s+/g, ' ').slice(0, 180)}"`,
     );
     for (const failure of row.failures) console.info(`      · ${failure}`);
   }

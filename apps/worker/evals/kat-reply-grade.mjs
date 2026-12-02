@@ -6,7 +6,7 @@ import { KAT_ACK_AFTER_MS, KAT_REPLY_FIXTURES } from './kat-reply-fixtures.mjs';
  * this file does not match phrases. It checks shape: bubble count, where a page
  * sits, which tools ran, whether a text ack went out before 20s, whether the
  * apology path fired, and whether the place resolver's source is the one the
- * dates asked for.
+ * dates asked for, and whether the first bubble landed inside the E7 ceiling.
  */
 
 export function katShapeFailures(turn) {
@@ -32,6 +32,15 @@ export function katShapeFailures(turn) {
   if (expect.lookedUp === false && typeof turn.reading === 'string' && turn.reading !== '') {
     failures.push('a failed lookup still carried a reading');
   }
+  if (typeof expect.firstBubbleMaxMs === 'number') {
+    if (typeof turn.firstBubbleMs !== 'number') {
+      failures.push('first bubble time was not measured');
+    } else if (turn.firstBubbleMs > expect.firstBubbleMaxMs) {
+      failures.push(
+        `first bubble ${turn.firstBubbleMs}ms, wanted under ${expect.firstBubbleMaxMs}ms`,
+      );
+    }
+  }
   return [...new Set(failures)];
 }
 
@@ -42,6 +51,11 @@ export function katStructuralSelfCheck() {
   for (const id of ['K1', 'K2', 'K2b', 'K3', 'K4', 'K5', 'K6', 'K7', 'K8', 'K9', 'K10', 'K11']) {
     if (!ids.has(id)) problems.push(`missing fixture ${id}`);
   }
+  for (const fixture of KAT_REPLY_FIXTURES) {
+    if (typeof fixture.expectShape?.firstBubbleMaxMs !== 'number') {
+      problems.push(`${fixture.id} has no first-bubble ceiling`);
+    }
+  }
   const pass = katShapeFailures({
     bubbles: [
       'Honolulu already this weekend, City Lights Saturday evening. https://example.test/lights',
@@ -50,10 +64,23 @@ export function katStructuralSelfCheck() {
     calls: ['search_village'],
     placeSource: 'trip',
     ackSent: false,
+    firstBubbleMs: 4_000,
     apologyFired: false,
     expectShape: KAT_REPLY_FIXTURES.find((fixture) => fixture.id === 'K3').expectShape,
   });
   if (pass.length > 0) problems.push(`K3 pass shape failed: ${pass.join('; ')}`);
+
+  const slow = katShapeFailures({
+    bubbles: ['EarlyON tonight in Acton, 5 to 7.'],
+    calls: ['lookup_week'],
+    ackSent: false,
+    apologyFired: false,
+    firstBubbleMs: 21_000,
+    expectShape: KAT_REPLY_FIXTURES.find((fixture) => fixture.id === 'K1').expectShape,
+  });
+  if (!slow.some((failure) => failure.includes('first bubble') && failure.includes('21000'))) {
+    problems.push('K1 fail shape missed a late first bubble');
+  }
 
   const twoUrls = katShapeFailures({
     bubbles: [
@@ -64,6 +91,7 @@ export function katStructuralSelfCheck() {
     placeSource: 'home',
     ackSent: true,
     ackAtMs: 7_000,
+    firstBubbleMs: 4_000,
     apologyFired: false,
     expectShape: KAT_REPLY_FIXTURES.find((fixture) => fixture.id === 'K3').expectShape,
   });
@@ -79,6 +107,7 @@ export function katStructuralSelfCheck() {
     ackSent: true,
     ackAtMs: 6_000,
     elapsedMs: 6_000,
+    firstBubbleMs: 6_000,
     apologyFired: false,
     expectShape: KAT_REPLY_FIXTURES.find((fixture) => fixture.id === 'K7').expectShape,
   });
@@ -90,6 +119,7 @@ export function katStructuralSelfCheck() {
     ackSent: true,
     ackAtMs: 21_000,
     elapsedMs: 38_000,
+    firstBubbleMs: 21_000,
     apologyFired: false,
     expectShape: KAT_REPLY_FIXTURES.find((fixture) => fixture.id === 'K7').expectShape,
   });
@@ -100,6 +130,7 @@ export function katStructuralSelfCheck() {
     calls: ['lookup_week'],
     apologyFired: true,
     ackSent: false,
+    firstBubbleMs: 4_000,
     expectShape: KAT_REPLY_FIXTURES.find((fixture) => fixture.id === 'K1').expectShape,
   });
   if (!apology.includes('apology fired')) problems.push('K1 apology was allowed');
@@ -112,6 +143,7 @@ export function katStructuralSelfCheck() {
     reading: '',
     ackSent: false,
     apologyFired: false,
+    firstBubbleMs: 4_000,
     expectShape: KAT_REPLY_FIXTURES.find((fixture) => fixture.id === 'K2b').expectShape,
   });
   if (noReading.length > 0) problems.push(`K2b pass shape failed: ${noReading.join('; ')}`);
@@ -124,6 +156,7 @@ export function katStructuralSelfCheck() {
     reading: 'high of 8',
     ackSent: false,
     apologyFired: false,
+    firstBubbleMs: 4_000,
     expectShape: KAT_REPLY_FIXTURES.find((fixture) => fixture.id === 'K2b').expectShape,
   });
   if (!staleReading.some((failure) => failure.includes('reading'))) {
