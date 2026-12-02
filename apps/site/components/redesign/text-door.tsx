@@ -3,6 +3,7 @@ import { ChooserLink } from '~/components/chooser-link';
 import { LandingCta } from '~/components/landing-cta';
 import type { Locale } from '~/i18n/routing';
 import { chromeCta } from '~/lib/site/chrome-cta';
+import { tx } from './tx';
 
 /**
  * A "Text Hale" control in the redesign.
@@ -54,6 +55,7 @@ export function TextDoor({
       smsNumber={smsNumber}
       prefill={prefill}
       source={source}
+      copiedLabel={tx(locale, 'Copied')}
     >
       {children}
     </ChooserLink>
