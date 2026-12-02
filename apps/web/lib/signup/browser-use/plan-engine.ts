@@ -525,6 +525,7 @@ async function tracked(
     browserId: resume?.browserId ?? null,
     runId: resume?.runId ?? null,
     sessionId: resume?.sessionId ?? null,
+    openedAt: deps.now(),
     reviewStarted: false,
     runAttempted: false,
     turnTaken: false,
@@ -534,10 +535,11 @@ async function tracked(
     result = await drive(tracker);
   } catch (error) {
     const sessionId = tracker.sessionId ?? null;
-    const sessionCostUsd = await stopAndReadCost(deps, {
-      browserId: tracker.browserId,
-      sessionId,
-    }).catch(() => null);
+    const sessionCostUsd = await stopAndReadCost(
+      deps,
+      { browserId: tracker.browserId, sessionId, runId: tracker.runId },
+      tracker,
+    ).catch(() => null);
     throw new PlanEngineThrew(error, {
       runId: tracker.runId ?? null,
       sessionId,

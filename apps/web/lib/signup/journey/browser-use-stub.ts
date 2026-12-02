@@ -51,6 +51,7 @@ export class JourneyBrowserUse {
         cdpUrl: null,
         solveCaptchas: false,
       }),
+      browserForSession: async () => this.browserId,
       stopBrowser: async () => {},
       createRun: (input) => this.createRun(input),
       getRunStatus: async () => 'completed',
