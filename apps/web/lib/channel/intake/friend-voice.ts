@@ -50,7 +50,7 @@ import {
   onboardingOrder,
 } from './onboarding-turn';
 import { intakeStatedPlaceEnabled } from './stated-place';
-import { threadOnboardingV2Enabled } from './thread-onboarding-v2';
+import { googleDeclineKeptEnabled, threadOnboardingV2Enabled } from './thread-onboarding-v2';
 import { WALK_HAND_OFFS } from './walk-hand-off';
 
 /**
@@ -3181,6 +3181,21 @@ function factsOnly(capture: OnboardingCapture): OnboardingCapture {
     parentRole: capture.parentRole,
     // VIL-721. What the kids do is a fact the parent stated, kept like their names.
     ...(capture.activities !== undefined ? { activities: capture.activities } : {}),
+    ...googleDeclineKept(capture),
+  };
+}
+
+/**
+ * VIL-883, lit. A no or a later to the one Google link, as the model read it, only ever has
+ * Hale ask less. Dropped with a refused draft, it left Google the open item: the retry was
+ * written for the Google step, and after a turn that sent nothing the judge held every next
+ * reply to asking for it again. A yes is never kept from a draft that did not go out.
+ */
+function googleDeclineKept(capture: OnboardingCapture): Partial<OnboardingCapture> {
+  if (!googleDeclineKeptEnabled()) return {};
+  return {
+    ...(capture.connectGoogle === false ? { connectGoogle: false } : {}),
+    ...(capture.googleLater === true ? { googleLater: true } : {}),
   };
 }
 
