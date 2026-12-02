@@ -1,11 +1,13 @@
+import { previewFakeInboundRefusal } from '~/lib/channel/preview-capture-transport';
 import { appBaseUrl } from '~/lib/cron/email-compliance';
+import { deploymentOrigin } from '~/lib/cron/kick-drain';
 import {
   CALENDAR_EVENTS_SCOPE,
   GMAIL_COMPOSE_SCOPE,
   type WriteScopeEnv,
   googleWriteScopesEnabledFor,
 } from './google-write-flag';
-import type { OAuthTokens } from './token-vault';
+import { type OAuthTokens, isPreviewFakeRefreshToken } from './token-vault';
 
 /**
  * Google OAuth for CONNECTORS — a server-side authorization-code flow that adds two
@@ -119,17 +121,36 @@ function clientSecret(): string {
 }
 
 /**
+ * VIL-882. This deployment's own URL (VERCEL_URL) when it is a Preview fake-door deploy
+ * (previewFakeInboundRefusal), else null. Never the request's host.
+ */
+export function previewConnectOrigin(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): string | null {
+  return previewFakeInboundRefusal(env) === null ? deploymentOrigin(env) : null;
+}
+
+/**
+ * The one host a texted connect runs on: its link, the consent door's host check, the
+ * redirect_uri and where the callback lands. appBaseUrl(), except on a Preview fake-door
+ * deploy, where Google is the fake in google-consent.ts and the host is the deploy's own.
+ */
+export function connectOrigin(): string {
+  return previewConnectOrigin() ?? appBaseUrl();
+}
+
+/**
  * The ONE redirect_uri: registered with Google once, and identical in the consent
  * redirect and in the token exchange BY CONSTRUCTION, because both call this.
  *
- * appBaseUrl() and never the request's own origin. A redirect_uri computed from
+ * connectOrigin() and never the request's own origin. A redirect_uri computed from
  * whatever host the request arrived on is a different string on a preview deploy,
  * on the *.vercel.app alias and in prod — three strings where Google has one
  * registered, and the flow fails at Google with a message no log of ours carries.
  * The connect route refuses off-host rather than minting that URL (`wrong_host`).
  */
 export function connectorRedirectUri(): string {
-  return `${appBaseUrl()}/api/integrations/callback`;
+  return `${connectOrigin()}/api/integrations/callback`;
 }
 
 /** The Google consent URL for connecting one connector. `state` is the CSRF/binding token. */
@@ -266,6 +287,9 @@ export async function refreshAccessToken(
   refreshToken: string,
   fetchImpl: FetchLike = fetch as unknown as FetchLike,
 ): Promise<OAuthTokens> {
+  if (isPreviewFakeRefreshToken(refreshToken)) {
+    throw new Error('google token refresh refused: preview fake grant');
+  }
   const res = await fetchImpl(GOOGLE_TOKEN_ENDPOINT, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },

@@ -21,6 +21,7 @@ import {
   decryptTokens,
   encryptRevokePending,
   encryptTokens,
+  isPreviewFakeRefreshToken,
   tokenCustody,
 } from './token-vault';
 
@@ -393,14 +394,32 @@ export async function listActiveConnectorConnections(
         isNotNull(schema.integrations.oauthTokensEncrypted),
       ),
     );
-  return rows.map((r) => ({
-    id: r.id,
-    familyId: r.familyId,
-    userId: r.userId,
-    provider: r.provider as ConnectorProvider,
-    providerMetadata: r.providerMetadata,
-    enc: r.enc as string,
-  }));
+  return rows.flatMap((r) =>
+    holdsPreviewFakeGrant(r.enc as string)
+      ? []
+      : [
+          {
+            id: r.id,
+            familyId: r.familyId,
+            userId: r.userId,
+            provider: r.provider as ConnectorProvider,
+            providerMetadata: r.providerMetadata,
+            enc: r.enc as string,
+          },
+        ],
+  );
+}
+
+/**
+ * VIL-882 · A Preview fake grant is never swept: Google never issued it. A blob that does
+ * not decrypt stays listed, so the sweep still names it decrypt_failed as before.
+ */
+function holdsPreviewFakeGrant(enc: string): boolean {
+  try {
+    return isPreviewFakeRefreshToken(decryptTokens(enc).refreshToken);
+  } catch {
+    return false;
+  }
 }
 
 /** One sweepable gmail/gcal row by id. A push syncs that connection only — it does

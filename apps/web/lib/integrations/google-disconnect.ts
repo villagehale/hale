@@ -22,6 +22,7 @@ import {
 import {
   type RevokePendingToken,
   decryptRevokePending,
+  isPreviewFakeRefreshToken,
   revokePendingCustody,
   tokenCustody,
 } from './token-vault';
@@ -94,6 +95,8 @@ export function createGoogleTokenRevoker(
 ): GoogleTokenRevoker {
   return {
     async revoke(token) {
+      // VIL-882: Google never issued a Preview fake grant; asked, it would say invalid_token.
+      if (isPreviewFakeRefreshToken(token)) return { outcome: 'invalid_token' };
       let res: Awaited<ReturnType<FetchLike>>;
       try {
         res = await withTimeout(
