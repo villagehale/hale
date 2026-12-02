@@ -4,6 +4,7 @@ import {
   JOIN_CAPABILITY,
   UNSAFE_ATTRIBUTION_VALUE,
 } from '@hale/types';
+import { ATTRIBUTION_STORAGE_KEY } from '~/lib/analytics/attribution';
 import { SOURCE_CODE_PARAMS, SOURCE_CODE_STORAGE_KEY } from '~/lib/analytics/source-code';
 import { SOURCE_CODE_MAX_LENGTH, SOURCE_CODE_PATTERN } from '~/lib/text-entry';
 import {
@@ -14,8 +15,9 @@ import {
 } from './checkout-client';
 
 /**
- * What an early tap carries from the page's address, cleaned as the hydrated button cleans
- * it. The card code is not in it: that button never takes it from a `source_code` in the
+ * What an early tap carries: the tab's first-touch attribution (attribution.ts keeps it in
+ * sessionStorage, so an ad visitor who reached /pricing from the homepage still has it), then
+ * the page's address, first touch winning, cleaned as the hydrated button cleans it. The card code is not in it: that button never takes it from a `source_code` in the
  * address, and the script reads it where that button does (source-code.ts). `country` is
  * what a Preview visitor picks a price with, and Production does not read it.
  */
@@ -49,9 +51,11 @@ export const EARLY_TAP_SCRIPT = `(function () {
         id += (byte + 256).toString(16).slice(1);
       });
       var search = new URLSearchParams(location.search);
+      var first = new URLSearchParams();
+      try { first = new URLSearchParams(sessionStorage.getItem('${ATTRIBUTION_STORAGE_KEY}') || ''); } catch (refused) {}
       var action = path;
       ${JSON.stringify(CARRIED)}.forEach(function (key) {
-        var value = (search.get(key) || '').trim().slice(0, ${ATTRIBUTION_VALUE_MAX});
+        var value = (first.get(key) || search.get(key) || '').trim().slice(0, ${ATTRIBUTION_VALUE_MAX});
         if (value && !${UNSAFE_ATTRIBUTION_VALUE}.test(value)) {
           action += '&' + key + '=' + encodeURIComponent(value);
         }
