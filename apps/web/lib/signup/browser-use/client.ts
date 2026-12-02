@@ -134,6 +134,11 @@ export interface BrowserUseApi {
     cdpUrl: string | null;
     solveCaptchas: boolean | null;
   }>;
+  /**
+   * The active browser for this agent session, or null when the list has none.
+   * `cdpUrl` and `liveUrl` on the list are credentials and are not returned.
+   */
+  browserForSession(sessionId: string): Promise<string | null>;
   stopBrowser(browserId: string): Promise<void>;
   createRun(input: BrowserUseRunRequest): Promise<{ id: string; sessionId: string }>;
   getRunStatus(runId: string): Promise<BrowserUseRunStatus>;
@@ -224,6 +229,22 @@ export function browserUseApi(options: {
         cdpUrl: browser.cdpUrl ?? null,
         solveCaptchas: browser.solveCaptchas ?? null,
       };
+    },
+    async browserForSession(sessionId) {
+      const query = new URLSearchParams({
+        agentSessionId: sessionId,
+        filterBy: 'active',
+        pageSize: '10',
+        pageNumber: '1',
+      });
+      const page = await call<{ items?: Array<{ id?: unknown; status?: unknown }> }>(
+        'GET',
+        `/browsers?${query.toString()}`,
+      );
+      const match = (page.items ?? []).find(
+        (item) => item.status === 'active' && typeof item.id === 'string' && item.id.length > 0,
+      );
+      return typeof match?.id === 'string' ? match.id : null;
     },
     async stopBrowser(browserId) {
       await call('PATCH', `/browsers/${id(browserId)}`, { action: 'stop' });

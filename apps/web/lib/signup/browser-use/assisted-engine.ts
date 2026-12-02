@@ -125,6 +125,7 @@ export async function runBrowserUseAssistedSignup(
     browserId: null,
     runId: null,
     sessionId: null,
+    openedAt: deps.now(),
     runAttempted: false,
     turnTaken: false,
   };
@@ -133,10 +134,11 @@ export async function runBrowserUseAssistedSignup(
     result = await driveAssisted(input, deps, tracker);
   } catch (error) {
     const sessionId = tracker.sessionId ?? null;
-    const sessionCostUsd = await stopAndReadCost(deps, {
-      browserId: tracker.browserId,
-      sessionId,
-    }).catch(() => null);
+    const sessionCostUsd = await stopAndReadCost(
+      deps,
+      { browserId: tracker.browserId, sessionId, runId: tracker.runId },
+      tracker,
+    ).catch(() => null);
     throw new PlanEngineThrew(error, {
       runId: tracker.runId ?? null,
       sessionId,

@@ -6,8 +6,10 @@ import {
   BrowserUseEngineThrew,
   type BrowserUseSignupInput,
   CHECKOUT_KEEP_ALIVE_SECONDS,
+  failure,
   readBrowserUseConfirmation,
   runBrowserUseSignup,
+  settleBrowser,
   signupFacts,
 } from './engine';
 import browserCreated from './fixtures/browser-created.json';
@@ -218,8 +220,8 @@ describe('browser use signup engine', () => {
       keepAlive: CHECKOUT_KEEP_ALIVE_SECONDS,
       agentmail: false,
     });
-    // V4 keepAlive is integer seconds (120-14400). Omitting it defaults to 14400
-    // (four hours). Hale always sends 900 so the timeout actually reaches Browser Use.
+    // V4 keepAlive is integer seconds (120-14400). Omitting it defaults to 120.
+    // Hale always sends 900 so the timeout actually reaches Browser Use.
     expect(CHECKOUT_KEEP_ALIVE_SECONDS).toBe(900);
     expect(body.keepAlive).toBe(900);
     expect(Object.prototype.hasOwnProperty.call(body, 'keepAlive')).toBe(true);
@@ -620,6 +622,210 @@ describe('browser use run settings, browser stop and session cost', () => {
     const result = await runBrowserUseSignup(input(), deps);
     expect(result.outcome).toBe('sold_out');
     expect(result.sessionCostUsd).toBeNull();
+  });
+});
+
+describe('a browser is stopped or named for the reaper (VIL-901)', () => {
+  const LIVE = 'https://live.browser-use.com/s/fixture-live-view-token';
+  const LISTED = 'browser-from-list';
+
+  function savedProfile() {
+    return input({
+      providerSession: { ...input().providerSession, browserUseProfileId: 'profile-existing' },
+    });
+  }
+
+  function soldOut() {
+    return summaryWith({ outcome: 'sold_out', detail: 'none', checkout_url: null });
+  }
+
+  function withoutBrowserId() {
+    return {
+      ...eventsReady,
+      events: eventsReady.events.map((event) =>
+        event.type === 'browser.ready'
+          ? { ...event, data: { live_view_url: event.data.live_view_url } }
+          : event,
+      ),
+    };
+  }
+
+  function stops(requests: { method: string; path: string; body: unknown }[]) {
+    return requests
+      .filter((request) => request.method === 'PATCH' && request.path.includes('/browsers/'))
+      .map((request) => [request.path, request.body]);
+  }
+
+  it('retries a stop that fails, then stops, and records the first failure without its body', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const { deps, requests } = setup({
+        ...happyRoutes(soldOut()),
+        ...costRoutes(),
+        [`PATCH /browsers/${AGENT_BROWSER}`]: [
+          { status: 500, body: { detail: 'test-key' } },
+          { status: 200, body: { id: AGENT_BROWSER, status: 'stopped' } },
+        ],
+      });
+      const result = await runBrowserUseSignup(savedProfile(), deps);
+      expect(result).toMatchObject({ outcome: 'sold_out', sessionCostUsd: '0.004433' });
+      expect(stops(requests)).toEqual([
+        [`/api/v4/browsers/${AGENT_BROWSER}`, { action: 'stop' }],
+        [`/api/v4/browsers/${AGENT_BROWSER}`, { action: 'stop' }],
+      ]);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(
+        { browserId: AGENT_BROWSER, attempt: 1, error: 'BrowserUseApiError', status: 500 },
+        'browser use: stop failed',
+      );
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('test-key');
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('left for the reaper');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('a stop that fails twice is left for the reaper, and the outcome still comes back', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const { deps, requests } = setup({
+        ...happyRoutes(soldOut()),
+        ...costRoutes(),
+        [`PATCH /browsers/${AGENT_BROWSER}`]: [{ status: 500 }, { status: 503 }],
+      });
+      const result = await runBrowserUseSignup(savedProfile(), deps);
+      expect(result).toMatchObject({ outcome: 'sold_out', sessionCostUsd: '0.004433' });
+      expect(stops(requests)).toEqual([
+        [`/api/v4/browsers/${AGENT_BROWSER}`, { action: 'stop' }],
+        [`/api/v4/browsers/${AGENT_BROWSER}`, { action: 'stop' }],
+      ]);
+      expect(warn).toHaveBeenCalledWith(
+        { browserId: AGENT_BROWSER, attempt: 1, error: 'BrowserUseApiError', status: 500 },
+        'browser use: stop failed',
+      );
+      expect(warn).toHaveBeenCalledWith(
+        { browserId: AGENT_BROWSER, attempt: 2, error: 'BrowserUseApiError', status: 503 },
+        'browser use: stop failed',
+      );
+      expect(warn).toHaveBeenCalledWith(
+        {
+          browserId: AGENT_BROWSER,
+          attempts: 2,
+          error: 'BrowserUseApiError',
+          status: 503,
+          reaper: 'left',
+        },
+        'browser use: stop failed; left for the reaper',
+      );
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('test-key');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('records an unknown browser id so the reaper age rule covers it, and stops nothing', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const { deps, requests } = setup({
+        ...happyRoutes(soldOut()),
+        ...costRoutes(),
+        [`GET ${RUN}/events`]: { body: withoutBrowserId() },
+        'GET /browsers': { body: { items: [] } },
+      });
+      const result = await runBrowserUseSignup(savedProfile(), deps);
+      expect(result).toMatchObject({
+        outcome: 'sold_out',
+        browserId: null,
+        sessionCostUsd: '0.004433',
+      });
+      expect(stops(requests)).toEqual([]);
+      const listed = requests.filter((request) => request.path.startsWith('/api/v4/browsers?'));
+      expect(listed.length).toBeGreaterThan(0);
+      expect(listed[0]?.path).toContain(
+        `agentSessionId=${encodeURIComponent(runCreated.sessionId)}`,
+      );
+      expect(listed[0]?.path).toContain('filterBy=active');
+      expect(warn).toHaveBeenCalledWith(
+        {
+          browserId: 'unknown',
+          sessionId: runCreated.sessionId,
+          runId: runCreated.id,
+          reaper: 'age',
+        },
+        'browser use: browser id unknown; the reaper age rule covers it',
+      );
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('test-key');
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(LIVE);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('captures the browser id from the session list the moment the events omit it, then stops it', async () => {
+    const { deps, requests } = setup({
+      ...happyRoutes(soldOut()),
+      ...costRoutes(),
+      [`GET ${RUN}/events`]: { body: withoutBrowserId() },
+      'GET /browsers': { body: { items: [{ id: LISTED, status: 'active' }] } },
+      [`PATCH /browsers/${LISTED}`]: { body: { id: LISTED, status: 'stopped' } },
+    });
+    const result = await runBrowserUseSignup(savedProfile(), deps);
+    expect(result).toMatchObject({ outcome: 'sold_out', browserId: LISTED });
+    expect(
+      requests.some(
+        (request) => request.method === 'GET' && request.path === `/api/v4/browsers/${LISTED}`,
+      ),
+    ).toBe(true);
+    expect(stops(requests)).toEqual([[`/api/v4/browsers/${LISTED}`, { action: 'stop' }]]);
+  });
+
+  it('stops the browser when the takeover window has expired, and keeps it while the window is open', async () => {
+    const held = {
+      ...failure('reached_checkout', 'none', {
+        runId: runCreated.id,
+        sessionId: runCreated.sessionId,
+      }),
+      liveViewUrl: LIVE,
+      browserId: AGENT_BROWSER,
+    };
+    const tracker = {
+      browserId: AGENT_BROWSER,
+      sessionId: runCreated.sessionId,
+      runId: runCreated.id,
+    };
+
+    const expiredDeps = setup(costRoutes());
+    const expired = await settleBrowser(
+      expiredDeps.deps,
+      { ...held, holdExpiresAt: new Date(NOW.getTime() - 1000) },
+      { ...tracker, openedAt: NOW },
+    );
+    expect(expired.liveViewUrl).toBeNull();
+    expect(expired.sessionCostUsd).toBe('0.004433');
+    expect(stops(expiredDeps.requests)).toEqual([
+      [`/api/v4/browsers/${AGENT_BROWSER}`, { action: 'stop' }],
+    ]);
+    expect(JSON.stringify(expired)).not.toContain('fixture-live-view-token');
+
+    const openDeps = setup(costRoutes());
+    const open = await settleBrowser(
+      openDeps.deps,
+      { ...held, holdExpiresAt: new Date(NOW.getTime() + 60_000) },
+      { ...tracker, openedAt: NOW },
+    );
+    expect(open.liveViewUrl).toBe(LIVE);
+    expect(open.sessionCostUsd).toBeNull();
+    expect(stops(openDeps.requests)).toEqual([]);
+
+    // The page hold can pass while a later step of this same call is still running.
+    const during = setup(costRoutes(), { now: () => new Date(NOW.getTime() + 10 * 60_000) });
+    const stillHanding = await settleBrowser(
+      during.deps,
+      { ...held, holdExpiresAt: new Date(NOW.getTime() + 5 * 60_000) },
+      { ...tracker, openedAt: NOW },
+    );
+    expect(stillHanding.liveViewUrl).toBe(LIVE);
+    expect(stops(during.requests)).toEqual([]);
   });
 });
 
