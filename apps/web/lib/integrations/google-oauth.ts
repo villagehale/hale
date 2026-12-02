@@ -7,7 +7,7 @@ import {
   type WriteScopeEnv,
   googleWriteScopesEnabledFor,
 } from './google-write-flag';
-import type { OAuthTokens } from './token-vault';
+import { type OAuthTokens, isPreviewFakeRefreshToken } from './token-vault';
 
 /**
  * Google OAuth for CONNECTORS — a server-side authorization-code flow that adds two
@@ -287,6 +287,9 @@ export async function refreshAccessToken(
   refreshToken: string,
   fetchImpl: FetchLike = fetch as unknown as FetchLike,
 ): Promise<OAuthTokens> {
+  if (isPreviewFakeRefreshToken(refreshToken)) {
+    throw new Error('google token refresh refused: preview fake grant');
+  }
   const res = await fetchImpl(GOOGLE_TOKEN_ENDPOINT, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },

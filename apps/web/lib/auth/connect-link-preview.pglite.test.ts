@@ -2,6 +2,7 @@ import { schema } from '@hale/db';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import type { NextRequest } from 'next/server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { POST as claimPhoneRequest } from '~/app/api/auth/claim-phone/request/route';
 import { GET as callbackRoute } from '~/app/api/integrations/callback/route';
 import { GET as bundleConnectRoute } from '~/app/api/integrations/google/connect/route';
 import { redeemChannelLinkAction } from '~/lib/auth/channel-link-actions';
@@ -13,12 +14,14 @@ import { type IntakeDeps, handleInboundSms } from '~/lib/channel/intake/machine'
 import { readCapturedSends } from '~/lib/channel/preview-capture-store';
 import { PreviewCaptureRefused } from '~/lib/channel/preview-capture-transport';
 import { setSharedSpokenLineWriter } from '~/lib/channel/spoken-line';
+import { createOtpSender, isOtpSenderConfigured } from '~/lib/channels/otp-sender';
 import { googleAccountBlindIndex, phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { PREVIEW_FAKE_GOOGLE, googleConsent } from '~/lib/integrations/google-consent';
-import { connectorRedirectUri } from '~/lib/integrations/google-oauth';
-import { saveConnection } from '~/lib/integrations/store';
-import { decryptTokens } from '~/lib/integrations/token-vault';
+import { createGoogleTokenRevoker } from '~/lib/integrations/google-disconnect';
+import { connectorRedirectUri, refreshAccessToken } from '~/lib/integrations/google-oauth';
+import { listActiveConnectorConnections, saveConnection } from '~/lib/integrations/store';
+import { decryptTokens, encryptRevokePending } from '~/lib/integrations/token-vault';
 import { setRateLimiterForTesting } from '~/lib/rate-limit/apply';
 import { type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
 
@@ -295,6 +298,14 @@ describe('VIL-882 · the texted Google link on a Preview fake-door deploy', () =
     return callbackRoute(new Request(url) as unknown as NextRequest);
   }
 
+  /** Their link opened with the code captured for them, up to the fake consent's answer. */
+  async function consentFor(parent: Parent, link: Link): Promise<URL> {
+    expect((await tap(link)).state).toEqual({ status: 'code', message: null });
+    const opened = await tap(link, await capturedCode(parent.phone));
+    expect(opened.redirect).toContain(`link=${link.tokenId}`);
+    return location(await openDoor(link, PREVIEW));
+  }
+
   async function captured(phone: string): Promise<string[]> {
     return (await readCapturedSends(db.database, phone)).map((row) => row.body);
   }
@@ -488,6 +499,267 @@ describe('VIL-882 · the texted Google link on a Preview fake-door deploy', () =
 
       await expectNothingConnected(parent, link);
     });
+
+    it("a co-parent's browser finishing the parent's consent connects nothing", async () => {
+      const parent = await seedParent();
+      const coParent = await seedParent();
+      await db.database
+        .insert(schema.familyMembers)
+        .values({ familyId: parent.familyId, userId: coParent.userId, role: 'co_parent' });
+      const link = await mint(parent);
+      const consent = await consentFor(parent, link);
+
+      h.session = { user: { id: coParent.externalAuthId } };
+      expect(location(await returnTo(consent)).searchParams.get('status')).toBe('invalid');
+      expect(await heldCodes(parent.userId)).toEqual([]);
+
+      // Positive control: the same consent, finished in the parent's own browser.
+      h.session = { user: { id: parent.externalAuthId } };
+      expect(location(await returnTo(consent)).searchParams.get('status')).toBe('confirm');
+      expect(await heldCodes(parent.userId)).toEqual([link.tokenId]);
+    });
+  });
+
+  describe.each(['first', 'second'] as const)(
+    'a parent in two families, link for the %s',
+    (which) => {
+      it('connects the family the link was minted for, and not the other', async () => {
+        const parent = await seedParent();
+        const { familyId: second } = await seedFamily(db.database);
+        await db.database
+          .insert(schema.familyMembers)
+          .values({ familyId: second, userId: parent.userId, role: 'co_parent' });
+        const [mine, other] =
+          which === 'first' ? [parent.familyId, second] : [second, parent.familyId];
+        const link = await mint(parent, mine);
+
+        const consent = await consentFor(parent, link);
+        expect(location(await returnTo(consent)).searchParams.get('status')).toBe('confirm');
+        expect(await say(parent, YES)).toEqual({ status: 'google_connect_answered', spoke: true });
+
+        expect((await connections(mine)).map((row) => row.provider).sort()).toEqual([
+          'gcal',
+          'gmail',
+        ]);
+        expect(await connections(other)).toEqual([]);
+      });
+    },
+  );
+
+  describe('every other code door on that deploy', () => {
+    it('stays main: one answer for a member and a stranger, and no code captured', async () => {
+      const member = await seedParent('+14165550144');
+      const fake = await seedParent();
+      for (const phone of [member.phone, fake.phone, '+14165550145']) {
+        const res = await claimPhoneRequest(
+          new Request(`${PREVIEW}/api/auth/claim-phone/request`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ phone }),
+          }),
+        );
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({ status: 'accepted' });
+      }
+      expect(await captured(fake.phone)).toEqual([]);
+      expect(isOtpSenderConfigured()).toBe(false);
+      expect(await createOtpSender().sendCode({ phoneE164: fake.phone, code: '428913' })).toEqual({
+        status: 'not_configured',
+      });
+      expect(await captured(fake.phone)).toEqual([]);
+    });
+  });
+
+  describe('the fake never touches a real family or a real grant', () => {
+    /** Another family this parent also sits in. */
+    async function theirOtherFamily(parent: Parent): Promise<string> {
+      const { familyId } = await seedFamily(db.database);
+      await db.database
+        .insert(schema.familyMembers)
+        .values({ familyId, userId: parent.userId, role: 'co_parent' });
+      return familyId;
+    }
+
+    function exchangeFor(parent: Parent) {
+      return PREVIEW_FAKE_GOOGLE.exchange(
+        { code: 'preview-fake-consent', redirectUri: `${PREVIEW}/api/integrations/callback` },
+        { database: db.database, familyId: parent.familyId, userId: parent.userId },
+      );
+    }
+
+    it.each([
+      ['another parent of the family has a real number', 'other', '+14165550146'],
+      ['their own earlier real number, now revoked', 'own', '+14165550147'],
+      ['their real number sits in another family of theirs', 'elsewhere', '+14165550148'],
+    ] as const)('grants nothing when %s', async (_, whose, phone) => {
+      const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const parent = await seedParent();
+      await db.database.insert(schema.parentChannels).values({
+        familyId: whose === 'elsewhere' ? await theirOtherFamily(parent) : parent.familyId,
+        userId: whose === 'other' ? (await seedFamily(db.database)).parentUserId : parent.userId,
+        kind: 'sms',
+        phoneE164Encrypted: encryptString(phone),
+        phoneE164Hash: phoneBlindIndex(phone),
+        verifiedAt: START,
+        // The parent's own number, since replaced by the fictional one they use now.
+        ...(whose === 'other' ? {} : { revokedAt: START }),
+      });
+
+      await expect(exchangeFor(parent)).rejects.toThrow('preview fake google refused: real_number');
+      expect(warned.mock.calls.map(([first]) => first)).toContainEqual({ refused: 'real_number' });
+    });
+
+    it('grants nothing when no number at all vouches for the family', async () => {
+      const { familyId, parentUserId } = await seedFamily(db.database);
+      await expect(
+        PREVIEW_FAKE_GOOGLE.exchange(
+          { code: 'preview-fake-consent', redirectUri: PREVIEW },
+          { database: db.database, familyId, userId: parentUserId },
+        ),
+      ).rejects.toThrow('preview fake google refused: real_number');
+    });
+
+    it('names a number it cannot read, and grants nothing', async () => {
+      const parent = await seedParent();
+      await db.database.insert(schema.parentChannels).values({
+        familyId: parent.familyId,
+        userId: parent.userId,
+        kind: 'sms',
+        phoneE164Encrypted: 'not-a-sealed-number',
+        phoneE164Hash: phoneBlindIndex('+14165550149'),
+        verifiedAt: START,
+        revokedAt: START,
+      });
+
+      await expect(exchangeFor(parent)).rejects.toThrow('preview fake google refused: unreadable');
+    });
+
+    it.each(['live', 'waiting to be revoked', 'live in another family of theirs'] as const)(
+      'grants nothing over a real grant of theirs (%s)',
+      async (held) => {
+        const parent = await seedParent();
+        const familyId =
+          held === 'live in another family of theirs'
+            ? await theirOtherFamily(parent)
+            : parent.familyId;
+        await saveConnection(db.database, {
+          familyId,
+          userId: parent.userId,
+          provider: 'gcal',
+          scopes: [GCAL, PROFILE],
+          tokens: { accessToken: 'ya29.real', refreshToken: '1//real' },
+          googleAccountKey: googleAccountBlindIndex('real-account'),
+        });
+        if (held === 'waiting to be revoked') {
+          await db.database
+            .update(schema.integrations)
+            .set({
+              oauthTokensEncrypted: null,
+              googleRevokePendingEncrypted: encryptRevokePending({
+                kind: 'refresh',
+                token: '1//real',
+              }),
+              googleRevokePendingSince: START,
+            })
+            .where(eq(schema.integrations.familyId, parent.familyId));
+        }
+
+        await expect(exchangeFor(parent)).rejects.toThrow(
+          'preview fake google refused: real_grant',
+        );
+      },
+    );
+
+    it('positive control: an earlier fake grant of theirs is no reason to refuse', async () => {
+      const parent = await seedParent();
+      const earlier = await exchangeFor(parent);
+      await saveConnection(db.database, {
+        familyId: parent.familyId,
+        userId: parent.userId,
+        provider: 'gmail',
+        scopes: [GMAIL, PROFILE],
+        tokens: earlier,
+        googleAccountKey: googleAccountBlindIndex('preview-fake-account-1'),
+      });
+
+      expect((await exchangeFor(parent)).refreshToken).toMatch(/^preview-fake-refresh-/);
+    });
+  });
+
+  describe('a stored fake grant is never used as a credential', () => {
+    it('is expired from the start, so any reader refreshes it first', async () => {
+      const parent = await seedParent();
+      const grant = await PREVIEW_FAKE_GOOGLE.exchange(
+        { code: 'preview-fake-consent', redirectUri: PREVIEW },
+        { database: db.database, familyId: parent.familyId, userId: parent.userId },
+      );
+      expect(grant.expiresAt).toBeLessThanOrEqual(Date.now());
+    });
+
+    it('a refresh of it is refused here, and a real one still goes to Google', async () => {
+      vi.stubEnv('GOOGLE_OAUTH_CLIENT_ID', 'test-client-id');
+      vi.stubEnv('GOOGLE_OAUTH_CLIENT_SECRET', 'test-client-secret');
+      const google = vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ access_token: 'ya29.fresh', expires_in: 3600 }),
+      }));
+
+      await expect(refreshAccessToken('preview-fake-refresh-1', google)).rejects.toThrow(
+        'google token refresh refused: preview fake grant',
+      );
+      expect(google).not.toHaveBeenCalled();
+      expect((await refreshAccessToken('1//real', google)).accessToken).toBe('ya29.fresh');
+      expect(google).toHaveBeenCalledTimes(1);
+    });
+
+    it('a revoke of it asks Google nothing, and a real one still does', async () => {
+      const google = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}) }));
+      const revoker = createGoogleTokenRevoker(google);
+
+      expect(await revoker.revoke('preview-fake-refresh-1')).toEqual({ outcome: 'invalid_token' });
+      expect(google).not.toHaveBeenCalled();
+      expect(await revoker.revoke('1//real')).toEqual({ outcome: 'revoked' });
+      expect(google).toHaveBeenCalledTimes(1);
+    });
+
+    it('the connector sweeps never list it', async () => {
+      const parent = await seedParent();
+      const fake = await PREVIEW_FAKE_GOOGLE.exchange(
+        { code: 'preview-fake-consent', redirectUri: PREVIEW },
+        { database: db.database, familyId: parent.familyId, userId: parent.userId },
+      );
+      const real = await seedParent();
+      for (const [owner, provider, tokens] of [
+        [parent, 'gmail', fake],
+        [real, 'gcal', { accessToken: 'ya29.real', refreshToken: '1//real' }],
+      ] as const) {
+        await saveConnection(db.database, {
+          familyId: owner.familyId,
+          userId: owner.userId,
+          provider,
+          scopes: [GMAIL, GCAL, PROFILE],
+          tokens,
+        });
+      }
+
+      // A blob that does not decrypt stays listed, so the sweep names it as on main.
+      await db.database.insert(schema.integrations).values({
+        familyId: real.familyId,
+        userId: real.userId,
+        provider: 'gmail',
+        oauthTokensEncrypted: 'not-a-sealed-grant',
+        status: 'active',
+      });
+
+      const listed = (await listActiveConnectorConnections(db.database)).filter((row) =>
+        [parent.familyId, real.familyId].includes(row.familyId),
+      );
+      expect(listed.map((row) => [row.familyId, row.provider]).sort()).toEqual([
+        [real.familyId, 'gcal'],
+        [real.familyId, 'gmail'],
+      ]);
+    });
   });
 
   describe.each(GATE_OFF)('with %s', (_, off) => {
@@ -523,7 +795,7 @@ describe('VIL-882 · the texted Google link on a Preview fake-door deploy', () =
       await expect(
         PREVIEW_FAKE_GOOGLE.exchange(
           { code: 'c', redirectUri: PREVIEW },
-          { database: db.database, userId: parent.userId },
+          { database: db.database, familyId: parent.familyId, userId: parent.userId },
         ),
       ).rejects.toThrow(refused);
       await expect(
@@ -549,7 +821,7 @@ describe('VIL-882 · the texted Google link on a Preview fake-door deploy', () =
       await expect(
         PREVIEW_FAKE_GOOGLE.exchange(
           { code: 'c', redirectUri: APP },
-          { database: db.database, userId: parent.userId },
+          { database: db.database, familyId: parent.familyId, userId: parent.userId },
         ),
       ).rejects.toThrow('preview fake google refused: no_deployment_url');
     });
@@ -560,7 +832,7 @@ describe('VIL-882 · the texted Google link on a Preview fake-door deploy', () =
       const parent = await seedParent();
       const grant = await PREVIEW_FAKE_GOOGLE.exchange(
         { code: 'preview-fake-consent', redirectUri: `${PREVIEW}/api/integrations/callback` },
-        { database: db.database, userId: parent.userId },
+        { database: db.database, familyId: parent.familyId, userId: parent.userId },
       );
       expect(grant.accessToken).toBe('');
       expect(grant.refreshToken).toMatch(/^preview-fake-refresh-/);
@@ -597,7 +869,7 @@ describe('VIL-882 · the texted Google link on a Preview fake-door deploy', () =
         refreshToken: '1//real',
       });
       expect(warned.mock.calls.map(([first]) => first)).toContainEqual({
-        refused: 'parent_not_synthetic',
+        refused: 'real_number',
       });
       expect(h.fetch).not.toHaveBeenCalled();
     });

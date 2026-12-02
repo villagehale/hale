@@ -171,7 +171,7 @@ async function redeemWithCode(
   const outcome = await requestConnectLinkCode(
     db(),
     { token },
-    { sender: createClaimCodeSender() },
+    { sender: createClaimCodeSender({ connectLink: true }) },
   );
   console.info({ outcome }, 'channel-link: code requested');
   switch (outcome) {

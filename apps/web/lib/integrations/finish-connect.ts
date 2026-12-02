@@ -151,7 +151,7 @@ export async function finishConnector<R>(
   try {
     const tokens = await google.exchange(
       { code, redirectUri: connectorRedirectUri() },
-      { database, userId: bound.userId },
+      { database, familyId: bound.familyId, userId: bound.userId },
     );
     grantedAccessToken = tokens.accessToken;
     // Granular consent lets the user deselect the scope, and a provider bug could
@@ -512,7 +512,7 @@ export async function finishGoogleBundle<R>(
   try {
     const tokens = await google.exchange(
       { code: leg.code, redirectUri: connectorRedirectUri() },
-      { database, userId: bound.userId },
+      { database, familyId: bound.familyId, userId: bound.userId },
     );
     grantedAccessToken = tokens.accessToken;
     const scopes = (tokens.scope ?? '').split(' ').filter(Boolean);

@@ -65,6 +65,17 @@ export function decryptTokens(blob: string): OAuthTokens {
   return JSON.parse(decryptString(blob)) as OAuthTokens;
 }
 
+/** VIL-882 · The refresh token of every Preview fake grant (integrations/google-consent.ts). */
+export const PREVIEW_FAKE_REFRESH_PREFIX = 'preview-fake-refresh-';
+
+/**
+ * A Preview fake grant's refresh token. Google never issued one, so it never goes to
+ * Google: its refresh and its revoke are answered here, and the connector sweeps skip it.
+ */
+export function isPreviewFakeRefreshToken(token: string | null | undefined): boolean {
+  return typeof token === 'string' && token.startsWith(PREVIEW_FAKE_REFRESH_PREFIX);
+}
+
 /**
  * The one token a disconnect keeps until Google confirms its revoke (VIL-156). A refresh
  * token is preferred, because revoking it ends the grant; an access token is kept only

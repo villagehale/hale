@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import type { Database } from '@hale/db';
+import { type Database, schema } from '@hale/db';
+import { eq, or } from 'drizzle-orm';
 import { previewFakeInboundRefusal } from '~/lib/channel/preview-capture-transport';
 import { isSyntheticProbeNumber } from '~/lib/channels/phone';
-import { resolveSendablePhone } from '~/lib/channels/sms-consent-core';
+import { decryptString } from '~/lib/crypto/string-cipher';
 import {
   GOOGLE_PROFILE_SCOPE,
   buildGoogleBundleAuthUrl,
@@ -11,7 +12,13 @@ import {
   requestedBundleScopes,
 } from '~/lib/integrations/google-oauth';
 import { readGoogleAccountSub } from '~/lib/integrations/google-profile';
-import type { OAuthTokens } from '~/lib/integrations/token-vault';
+import {
+  type OAuthTokens,
+  PREVIEW_FAKE_REFRESH_PREFIX,
+  decryptRevokePending,
+  decryptTokens,
+  isPreviewFakeRefreshToken,
+} from '~/lib/integrations/token-vault';
 
 /**
  * VIL-882 · Google's side of a connector consent: the page the parent says yes on, the code
@@ -22,10 +29,10 @@ import type { OAuthTokens } from '~/lib/integrations/token-vault';
  */
 export interface GoogleConsent {
   bundleConsentUrl(opts: { state: string; redirectUri: string }): string;
-  /** `parent` is who the grant would be stored for. */
+  /** `parent` is who the grant would be stored for, and in which family. */
   exchange(
     opts: { code: string; redirectUri: string },
-    parent: { database: Database; userId: string },
+    parent: { database: Database; familyId: string; userId: string },
   ): Promise<OAuthTokens>;
   accountSub(tokens: OAuthTokens): Promise<string | null>;
 }
@@ -38,7 +45,6 @@ const GOOGLE: GoogleConsent = {
 };
 
 const FAKE_CODE = 'preview-fake-consent';
-const FAKE_REFRESH = 'preview-fake-refresh-';
 const FAKE_ACCOUNT = 'preview-fake-account-';
 
 function refuse(reason: string): never {
@@ -52,6 +58,48 @@ function refuseOffPreview(): void {
   refuse(previewFakeInboundRefusal() ?? 'no_deployment_url');
 }
 
+/**
+ * Whatever database a Preview reads (preview/family-scope.ts), a fake grant lands only on a
+ * fake family: every number the family or the parent has verified, revoked ones too, is in
+ * the fictional +1 437-555 range, and the parent holds no grant from Google, live or waiting
+ * to be revoked. saveConnection overwrites the live one and can cancel the pending revoke.
+ */
+async function refuseRealFamilyOrGrant(parent: {
+  database: Database;
+  familyId: string;
+  userId: string;
+}): Promise<void> {
+  const numbers = await parent.database
+    .select({ phone: schema.parentChannels.phoneE164Encrypted })
+    .from(schema.parentChannels)
+    .where(
+      or(
+        eq(schema.parentChannels.familyId, parent.familyId),
+        eq(schema.parentChannels.userId, parent.userId),
+      ),
+    );
+  const grants = await parent.database
+    .select({
+      live: schema.integrations.oauthTokensEncrypted,
+      pending: schema.integrations.googleRevokePendingEncrypted,
+    })
+    .from(schema.integrations)
+    .where(eq(schema.integrations.userId, parent.userId));
+  let phones: string[];
+  let held: Array<string | undefined>;
+  try {
+    phones = numbers.map((row) => decryptString(row.phone));
+    held = grants.flatMap((row) => [
+      ...(row.live ? [decryptTokens(row.live).refreshToken] : []),
+      ...(row.pending ? [decryptRevokePending(row.pending)?.token] : []),
+    ]);
+  } catch {
+    refuse('unreadable');
+  }
+  if (phones.length === 0 || !phones.every(isSyntheticProbeNumber)) refuse('real_number');
+  if (!held.every(isPreviewFakeRefreshToken)) refuse('real_grant');
+}
+
 export const PREVIEW_FAKE_GOOGLE: GoogleConsent = {
   /** Google's consent screen, already answered yes: straight back to the callback. */
   bundleConsentUrl({ state, redirectUri }) {
@@ -59,20 +107,18 @@ export const PREVIEW_FAKE_GOOGLE: GoogleConsent = {
     return `${redirectUri}?${new URLSearchParams({ code: FAKE_CODE, state })}`;
   },
   /**
-   * What a bundle consent grants: both read scopes and the profile, and only to a parent whose
-   * verified number is in the fictional +1 437-555 range, as the capture door only sends there.
-   * Whatever database a Preview reads (preview/family-scope.ts), a fake grant never replaces a
-   * real family's. No access token: each read that follows a connect (the given name, the
-   * first look at the calendar and inbox, the Gmail backfill) skips a grant without one, so
-   * nothing goes to Google.
+   * What a bundle consent grants: both read scopes and the profile. No access token, so each
+   * read that follows a connect (the given name, the first look at the calendar and inbox,
+   * the Gmail backfill) skips it. Expired from the start, so any later reader refreshes it
+   * first, and that refresh is refused before Google (google-oauth.ts refreshAccessToken).
    */
   async exchange(_opts, parent) {
     refuseOffPreview();
-    const phone = await resolveSendablePhone(parent.database, parent.userId);
-    if (!phone || !isSyntheticProbeNumber(phone)) refuse('parent_not_synthetic');
+    await refuseRealFamilyOrGrant(parent);
     return {
       accessToken: '',
-      refreshToken: `${FAKE_REFRESH}${randomUUID()}`,
+      refreshToken: `${PREVIEW_FAKE_REFRESH_PREFIX}${randomUUID()}`,
+      expiresAt: 0,
       scope: [...requestedBundleScopes(), GOOGLE_PROFILE_SCOPE].join(' '),
     };
   },
@@ -80,8 +126,8 @@ export const PREVIEW_FAKE_GOOGLE: GoogleConsent = {
   async accountSub(tokens) {
     refuseOffPreview();
     const refresh = tokens.refreshToken ?? '';
-    return refresh.startsWith(FAKE_REFRESH)
-      ? `${FAKE_ACCOUNT}${refresh.slice(FAKE_REFRESH.length)}`
+    return isPreviewFakeRefreshToken(refresh)
+      ? `${FAKE_ACCOUNT}${refresh.slice(PREVIEW_FAKE_REFRESH_PREFIX.length)}`
       : null;
   },
 };
