@@ -4,10 +4,15 @@ import { flushPosthog, resetPosthogClientsForTests } from './posthog-node';
 import { decodeBatch, ours } from './posthog-wire.testkit';
 import {
   type AgentError,
+  agentExceptionIdentity,
   buildAgentErrorPayload,
   captureAgentError,
   hashFamilyId,
+  parentFacingOpsPage,
+  resetAgentErrorDedupeForTests,
   resetAnalyticsAbsenceLogForTests,
+  setAgentErrorPagerForTests,
+  thrownCause,
 } from './server-capture';
 
 /**
@@ -206,9 +211,8 @@ describe('reporting never makes a failure worse', () => {
     resetPosthogClientsForTests();
   });
   afterEach(async () => {
-    // captureAgentError does not await the exception report. Flush it on this
-    // test's own fetch stub before the next test installs a new one.
     await flushPosthog();
+    resetAgentErrorDedupeForTests();
     resetPosthogClientsForTests();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
@@ -306,6 +310,193 @@ describe('reporting never makes a failure worse', () => {
       lane: 'coach',
       error_class: 'unclassified',
       family_hash: hashFamilyId(FAMILY),
+    });
+  });
+});
+
+const INCIDENT = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+
+describe('the exception name carries the cause', () => {
+  it('names a coach timeout AgentError_coach_turn_timeout', () => {
+    const identity = agentExceptionIdentity({
+      lane: 'coach',
+      reason: 'turn_timeout',
+      familyId: FAMILY,
+    });
+    expect(identity.name).toBe('AgentError_coach_turn_timeout');
+    expect(identity.fingerprint).toBe('AgentError_coach_turn_timeout');
+    expect(identity.value).toBe('coach/turn_timeout');
+    expect(identity.context).toMatchObject({
+      lane: 'coach',
+      reason: 'turn_timeout',
+      code: 'turn_timeout',
+      parents: 'hit',
+      family_hash: hashFamilyId(FAMILY),
+    });
+    expect(JSON.stringify(identity)).not.toContain(FAMILY);
+  });
+
+  it('classifies a grammar 400 and a duplicate key without copying the message', () => {
+    const grammar = thrownCause(
+      Object.assign(
+        new Error(`compiled grammar is too large. ${POISON.parentText} ${POISON.phone}`),
+        {
+          status: 400,
+        },
+      ),
+    );
+    expect(grammar).toEqual({ reason: 'anthropic_400_grammar', httpStatus: 400 });
+    expect(JSON.stringify(grammar)).not.toContain('fever');
+    expect(JSON.stringify(grammar)).not.toContain('6475551234');
+
+    const duplicate = thrownCause(
+      Object.assign(new Error(`duplicate key value violates unique constraint ${POISON.phone}`), {
+        name: 'PostgresError',
+        code: '23505',
+      }),
+    );
+    expect(duplicate).toEqual({ reason: 'pg_23505', pgCode: '23505' });
+    expect(JSON.stringify(duplicate)).not.toContain(POISON.phone);
+
+    const timeout = new Error('the pool waited');
+    timeout.name = 'QueryTimeoutError';
+    expect(thrownCause(timeout)).toEqual({ reason: 'query_timeout' });
+
+    const wrapped = new Error('handler failed');
+    wrapped.cause = Object.assign(new Error('duplicate'), { code: '23505' });
+    expect(thrownCause(wrapped).pgCode).toBe('23505');
+  });
+
+  it('drops a free-text reason from the exception name', () => {
+    const identity = agentExceptionIdentity({
+      lane: 'coach',
+      reason: POISON.parentText,
+      familyId: FAMILY,
+    });
+    expect(identity.name).toBe('AgentError_coach_unclassified');
+    expect(identity.value).toBe('coach/unclassified');
+    expect(JSON.stringify(identity)).not.toContain('fever');
+    expect(JSON.stringify(identity)).not.toContain('Mia');
+  });
+});
+
+describe('one failure is one exception, and a parent-facing one pages once', () => {
+  beforeEach(() => {
+    resetAnalyticsAbsenceLogForTests();
+    resetAgentErrorDedupeForTests();
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', '');
+    vi.stubEnv('POSTHOG_PROJECT_API_KEY', 'phc_project');
+    vi.stubEnv('POSTHOG_ERROR_TRACKING_ENABLED', 'true');
+    vi.stubEnv('POSTHOG_HOST', 'https://ph.example.com');
+    resetPosthogClientsForTests();
+  });
+
+  afterEach(async () => {
+    await flushPosthog();
+    resetPosthogClientsForTests();
+    resetAgentErrorDedupeForTests();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it('sends the cause on the wire and nothing from the message', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
+      new Response('{}', { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const cause = thrownCause(
+      Object.assign(new Error(`compiled grammar is too large ${POISON.parentText}`), {
+        status: 400,
+      }),
+    );
+
+    await captureAgentError({
+      lane: 'coach',
+      reason: cause.reason,
+      familyId: FAMILY,
+      ...(cause.httpStatus !== undefined ? { httpStatus: cause.httpStatus } : {}),
+      incidentId: INCIDENT,
+    });
+
+    const decoded = fetchMock.mock.calls.map((call) => decodeBatch(call[1]));
+    const exceptions = decoded
+      .flatMap((batch) => batch.events)
+      .filter((event) => event.event === '$exception');
+    expect(exceptions).toHaveLength(1);
+    const properties = exceptions[0]?.properties ?? {};
+    const list = properties.$exception_list as { type: string; value: string }[];
+    expect(list[0]?.type).toBe('AgentError_coach_anthropic_400_grammar');
+    expect(list[0]?.value).toBe('coach/anthropic_400_grammar');
+    expect(properties.$exception_fingerprint).toBe('AgentError_coach_anthropic_400_grammar');
+    expect(properties).toMatchObject({
+      lane: 'coach',
+      reason: 'anthropic_400_grammar',
+      http_status: '400',
+      parents: 'hit',
+      family_hash: hashFamilyId(FAMILY),
+    });
+    const text = decoded.map((batch) => batch.text).join('\n');
+    expect(text).not.toContain('fever');
+    expect(text).not.toContain(FAMILY);
+    expect(text).not.toContain(POISON.phone);
+  });
+
+  it('collapses a retry of the same incident to one exception', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
+      new Response('{}', { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const error: AgentError = {
+      lane: 'drain',
+      reason: 'pg_23505',
+      familyId: FAMILY,
+      pgCode: '23505',
+      incidentId: 'job-23505',
+      stage: 'channel.send',
+    };
+
+    await captureAgentError(error);
+    await captureAgentError(error);
+
+    const exceptions = fetchMock.mock.calls
+      .flatMap((call) => decodeBatch(call[1]).events)
+      .filter((event) => event.event === '$exception');
+    expect(exceptions).toHaveLength(1);
+    expect(exceptions[0]?.properties.pg_code).toBe('23505');
+    expect(exceptions[0]?.properties.$exception_fingerprint).toBe('AgentError_drain_pg_23505');
+  });
+
+  it('pages an apology once per incident and does not page a retry or a deferral', async () => {
+    const pages: unknown[] = [];
+    setAgentErrorPagerForTests(async (page) => {
+      pages.push(page);
+      return 'paged';
+    });
+    const apology: AgentError = {
+      lane: 'coach',
+      reason: 'apology_sent',
+      familyId: FAMILY,
+      incidentId: INCIDENT,
+    };
+
+    await captureAgentError(apology);
+    await captureAgentError(apology);
+    await captureAgentError({ lane: 'coach', reason: 'model_unreachable', familyId: FAMILY });
+    await captureAgentError({ ...apology, incidentId: undefined, paged: true });
+
+    expect(pages).toEqual([
+      parentFacingOpsPage({
+        lane: 'coach',
+        reason: 'apology_sent',
+        familyId: FAMILY,
+        incidentId: INCIDENT,
+      }),
+    ]);
+    expect(pages[0]).toMatchObject({
+      site: 'agent_no_answer',
+      facts: { lane: 'coach', reason: 'apology_sent' },
+      ref: INCIDENT,
     });
   });
 });

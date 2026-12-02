@@ -1,5 +1,8 @@
 import type { ApprovedActionPayload, IngestedEventPayload } from '@hale/tools-contracts';
 import { describe, expect, it, vi } from 'vitest';
+import { flushPosthog, resetPosthogClientsForTests } from '~/lib/analytics/posthog-node';
+import { decodeBatch } from '~/lib/analytics/posthog-wire.testkit';
+import { resetAgentErrorDedupeForTests } from '~/lib/analytics/server-capture';
 import {
   DEEP_RESEARCH_BATCH_SIZE,
   DEEP_RESEARCH_BUDGET_MS,
@@ -506,6 +509,61 @@ describe('drainHotQueues', () => {
       code: 'ERR_INVALID_ARG_TYPE',
       stack: expect.stringContaining('\n    at '),
     });
+  });
+
+  it('reports a duplicate-key failure as one exception with the SQLSTATE and no message', async () => {
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', '');
+    vi.stubEnv('POSTHOG_PROJECT_API_KEY', 'phc_project');
+    vi.stubEnv('POSTHOG_ERROR_TRACKING_ENABLED', 'true');
+    vi.stubEnv('POSTHOG_HOST', 'https://ph.example.com');
+    resetPosthogClientsForTests();
+    resetAgentErrorDedupeForTests();
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
+      new Response('{}', { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const phone = '+16475551234';
+      const thrown = Object.assign(
+        new Error(`duplicate key value violates unique constraint ${phone}`),
+        { name: 'PostgresError', code: '23505' },
+      );
+      const { boss } = makeFakeBoss({
+        [CHANNEL]: [{ id: 'job-23505', data: validChannelSend() }],
+      });
+      const deps = makeDeps(boss, {
+        channelSend: vi.fn(async () => {
+          throw thrown;
+        }),
+      });
+
+      await drainHotQueues(deps);
+      await flushPosthog();
+
+      const exceptions = fetchMock.mock.calls
+        .flatMap((call) => decodeBatch(call[1]).events)
+        .filter((event) => event.event === '$exception');
+      expect(exceptions).toHaveLength(1);
+      const properties = exceptions[0]?.properties ?? {};
+      const list = properties.$exception_list as { type: string; value: string }[];
+      expect(list[0]).toMatchObject({
+        type: 'AgentError_drain_pg_23505',
+        value: 'drain/pg_23505',
+      });
+      expect(properties.$exception_fingerprint).toBe('AgentError_drain_pg_23505');
+      expect(properties.pg_code).toBe('23505');
+      expect(properties.stage).toBe('channel.send');
+      const text = fetchMock.mock.calls.map((call) => decodeBatch(call[1]).text).join('\n');
+      expect(text).not.toContain(phone);
+      expect(text).not.toContain('duplicate key');
+      expect(text).not.toContain(FAMILY);
+    } finally {
+      await flushPosthog();
+      resetPosthogClientsForTests();
+      resetAgentErrorDedupeForTests();
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
   });
 
   it('DROPS (completes, does not fail, does not throw) a schema-invalid payload', async () => {

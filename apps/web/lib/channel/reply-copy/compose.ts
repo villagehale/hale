@@ -1,6 +1,7 @@
 import { type AgentClient, type Skill, agentRunCostUsd, pickModel, runAgent } from '@hale/agent';
 import { type Database, schema } from '@hale/db';
 import { recordAgentRun } from '~/lib/agent-run';
+import { captureAgentError, thrownCause } from '~/lib/analytics/server-capture';
 import { buildCronGuardDeps } from '~/lib/cron/guards';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { traceAgentRun } from '~/lib/telemetry/langfuse';
@@ -247,6 +248,15 @@ export async function composeReplyCopy(request: ReplyCopyRequest): Promise<Reply
     );
   } catch (err) {
     console.error({ err, familyId: request.familyId }, 'reply-copy: model call failed');
+    const cause = thrownCause(err);
+    await captureAgentError({
+      lane: 'coach',
+      reason: cause.reason,
+      familyId: request.familyId,
+      stage: 'reply_copy',
+      ...(cause.httpStatus !== undefined ? { httpStatus: cause.httpStatus } : {}),
+      ...(cause.pgCode ? { pgCode: cause.pgCode } : {}),
+    });
     const audited = await auditFallback(
       request.database,
       request.familyId,

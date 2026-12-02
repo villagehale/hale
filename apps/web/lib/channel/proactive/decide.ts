@@ -1,5 +1,6 @@
 import { type AgentClient, pickLane } from '@hale/agent';
 import { z } from 'zod';
+import { captureAgentError, thrownCause } from '~/lib/analytics/server-capture';
 import { loadCronSkill } from '~/lib/cron/skill';
 import {
   type IncidentFailure,
@@ -45,6 +46,7 @@ export interface DecideResult {
 export async function decideForFamily(input: {
   snapshot: FamilySnapshot;
   client: AgentClient | null;
+  familyId?: string;
 }): Promise<DecideResult> {
   if (input.snapshot.candidates.length === 0) return { decision: null, skipped: 'empty_queue' };
   if (!input.client) return { decision: null, skipped: 'no_client' };
@@ -69,6 +71,15 @@ export async function decideForFamily(input: {
       { err: err instanceof Error ? err.constructor.name : 'unknown' },
       'proactive decider: model call failed',
     );
+    const cause = thrownCause(err);
+    await captureAgentError({
+      lane: 'proactive',
+      reason: cause.reason,
+      familyId: input.familyId ?? null,
+      stage: 'decider',
+      ...(cause.httpStatus !== undefined ? { httpStatus: cause.httpStatus } : {}),
+      ...(cause.pgCode ? { pgCode: cause.pgCode } : {}),
+    });
     const failure = classifyChainedProviderFailure(err);
     return {
       decision: null,

@@ -46,6 +46,49 @@ describe('redaction', () => {
     });
   });
 
+  it('keeps the agent allowlist and drops a phone stuffed into a reason', () => {
+    const hash = 'a'.repeat(16);
+    const props = exceptionProperties(new Error('x'), {
+      hale_surface: 'agent',
+      lane: 'coach',
+      reason: 'turn_timeout',
+      http_status: '400',
+      pg_code: '23505',
+      family_hash: hash,
+      parents: 'hit',
+    });
+    expect(props).toEqual({
+      hale_surface: 'agent',
+      error_class: 'Error',
+      lane: 'coach',
+      reason: 'turn_timeout',
+      http_status: '400',
+      pg_code: '23505',
+      family_hash: hash,
+      parents: 'hit',
+    });
+    const salted = 'ab'.repeat(32);
+    expect(
+      exceptionProperties(new Error('x'), { hale_surface: 'agent', family_hash: salted })
+        .family_hash,
+    ).toBe(salted);
+
+    const poisoned = exceptionProperties(new Error(`body ${SECRET}`), {
+      hale_surface: 'agent',
+      reason: `call ${SECRET}`,
+      http_status: 'nope',
+      pg_code: 'duplicate',
+      family_hash: SECRET,
+      parents: 'the parent said hello',
+    });
+    expect(poisoned.reason).toBe('unclassified');
+    expect(poisoned).not.toHaveProperty('http_status');
+    expect(poisoned).not.toHaveProperty('pg_code');
+    expect(poisoned).not.toHaveProperty('family_hash');
+    expect(poisoned).not.toHaveProperty('parents');
+    expect(JSON.stringify(poisoned)).not.toContain(SECRET);
+  });
+
   it('a free string in a context field ships as unclassified', () => {
     const props = exceptionProperties(new Error('x'), {
       hale_surface: 'api',

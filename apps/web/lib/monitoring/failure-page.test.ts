@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { parentFacingOpsPage } from '~/lib/analytics/server-capture';
 import { CANARY_PHONE_E164 } from '~/lib/channel/canary/config';
 import { seedCanaryHousehold } from '~/lib/channel/canary/seed';
 import { LinqSendError } from '~/lib/channel/linq/transport';
@@ -44,6 +45,7 @@ import {
   noteFirstHelloFailure,
   pageErasureGoogleUnconfirmed,
   pageFailureAlerts,
+  pageOps,
   recordErasureGoogleUnconfirmed,
 } from './failure-page';
 import type { IncidentFailure } from './provider-health';
@@ -1237,5 +1239,38 @@ describe('VIL-156 · families erased with Google unconfirmed page #ops by count'
 
     expect(result.erasureGoogle).toEqual({ posted: 0, deduped: 0, failed: 0 });
     expect(texts).toEqual([]);
+  });
+});
+
+describe('a parent-facing agent error pages #ops once per incident', () => {
+  let db: TestDb;
+
+  beforeEach(async () => {
+    db = await createTestDb();
+  });
+
+  afterEach(async () => {
+    await db.close();
+  });
+
+  it('pages an apology once per family per hour', async () => {
+    const family = await seedFamily(db.database, 'apology');
+    const page = parentFacingOpsPage({
+      lane: 'coach',
+      reason: 'apology_sent',
+      familyId: family.familyId,
+    });
+    if (!page) throw new Error('apology_sent should page');
+    const { texts, post } = recorder();
+
+    const first = await pageOps(db.database, page, { post, now: NOW });
+    const second = await pageOps(db.database, page, { post, now: NOW });
+
+    expect(first).toBe('paged');
+    expect(second).toBe('already_paged');
+    expect(texts).toEqual([
+      `Hale: ops page. site agent_no_answer. lane coach. reason apology_sent. ref ${family.familyId}.`,
+    ]);
+    assertNoParentPayload(texts[0] ?? '', family.familyId);
   });
 });
