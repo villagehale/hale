@@ -214,6 +214,7 @@ const DOORS = [
   'lib/registration/sequence/run.ts#defaultSequenceRunDeps createOutboundTransport',
   'lib/signup/plan/notice.ts#signupPlanDepsFromEnv createOutboundTransport',
   'lib/signup/plan/notice.ts#signupPlanPrepDepsFromEnv createOutboundTransport',
+  'lib/signup/plan/takeover.ts#takeoverDepsFromEnv createOutboundTransport',
   'lib/travel/sweep.ts#defaultTravelBriefDeps createOutboundTransport',
   'lib/village/intros/run.ts#defaultIntroSweepDeps createOutboundTransport',
   'lib/village/intros/group.ts#createLinqIntroGroupOpener createLinqChat',

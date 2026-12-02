@@ -31,6 +31,9 @@ export interface AuthorizedSignupSession {
   seatingNote?: string | null;
 }
 
+/** VIL-718 · the steps a takeover covers. The same list as `TAKEOVER_PURPOSES` in apps/web. */
+export type AuthorizedSignupTakeoverPurpose = 'sign_in' | 'code' | 'passkey' | 'captcha';
+
 /**
  * VIL-558 · where a plan's Browser Use run stands when a sweep ends before the run does.
  * Browser Use ids, the cart total and the choice rank only; never a person or a link.
@@ -38,6 +41,16 @@ export interface AuthorizedSignupSession {
  * no run id never creates a second one. `reviewStarted` is written before the checkout
  * review run is created: a resume that finds it cannot read what the review did, and the
  * review can place the order, so a charge may exist.
+ *
+ * VIL-718 · `takeover` is a run that stopped for a step only the parent can do. Its browser
+ * stays open and the parent holds the takeover link (`loginLinkId`, a `provider_login_links`
+ * row: never its code and never the live view). `doneAt` is stamped when the parent taps done,
+ * and the next sweep queues the next turn of the same session. `lapsedAt` is stamped by the
+ * sweep that finds the link ran out first: that plan ends, and nothing retries it. `queuedAt` is
+ * stamped before the turn after a done is queued, so a sweep that finds it knows that turn may
+ * exist with no run id stored. A `signup` token for a run picked back up after a takeover
+ * carries `takeover`, so the plan never asks the parent for the same step twice and never asks
+ * more than a set number of times.
  */
 export type AuthorizedSignupPlanResume =
   | {
@@ -46,6 +59,28 @@ export type AuthorizedSignupPlanResume =
       sessionId: string | null;
       browserId: string | null;
       reviewStarted?: true;
+      takeover?: { purpose: AuthorizedSignupTakeoverPurpose; round: number };
+      /**
+       * Begun with the takeover link on and no saved password, under a hold that covers the turns
+       * after a takeover: only such a run is handed to the parent by link.
+       */
+      takeoverAllowed?: true;
+    }
+  | {
+      phase: 'takeover';
+      /** The run that stopped for the parent. It is over; it is never waited on again. */
+      runId: string;
+      sessionId: string;
+      browserId: string | null;
+      purpose: AuthorizedSignupTakeoverPurpose;
+      loginLinkId: string;
+      /** When the link closes (ISO). The plan's lease runs to the same moment. */
+      expiresAt: string;
+      /** Takeovers this plan has asked for, this one included. */
+      round: number;
+      doneAt: string | null;
+      lapsedAt: string | null;
+      queuedAt?: string;
     }
   | {
       phase: 'paying';

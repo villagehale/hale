@@ -44,6 +44,7 @@ afterAll(async () => {
 beforeEach(() => {
   vi.stubEnv(REGISTRATION_PLAN_RUN_ENABLED_ENV, 'true');
   vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', '');
+  vi.stubEnv('TAKEOVER_LINK_ENABLED', '');
 });
 afterEach(() => {
   vi.unstubAllEnvs();

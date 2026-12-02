@@ -96,12 +96,16 @@ export type BrowserUseQueueStatus =
   | 'superseded'
   | 'failed';
 
-/** One message on a V4 session queue. `runId` is set once it dispatches. */
+/**
+ * One message on a V4 session queue. `runId` is set once it dispatches.
+ * `needsConfirmation` holds the turn until the caller authorizes another charged run.
+ */
 export interface BrowserUseQueuedMessage {
   id: number;
   sessionId: string;
   runId: string | null;
   status: BrowserUseQueueStatus;
+  needsConfirmation: boolean;
 }
 
 export interface BrowserUseRunEvent {
@@ -146,6 +150,8 @@ export interface BrowserUseApi {
     sessionId: string,
     input: { text: string; interrupt: boolean },
   ): Promise<BrowserUseQueuedMessage>;
+  /** Authorizes a held turn. Browser Use rejects this combined with text. */
+  confirmQueuedMessage(sessionId: string, messageId: number): Promise<BrowserUseQueuedMessage>;
   getQueuedMessage(sessionId: string, messageId: number): Promise<BrowserUseQueuedMessage>;
   /** PATCH /sessions/{id}/cost-cap: caps the session's active run. */
   setSessionCostCap(sessionId: string, maxCostUsd: number): Promise<void>;
@@ -278,6 +284,14 @@ export function browserUseApi(options: {
       );
       return queued(message);
     },
+    async confirmQueuedMessage(sessionId, messageId) {
+      const message = await call<BrowserUseQueuedMessage>(
+        'POST',
+        `/sessions/${id(sessionId)}/queue`,
+        { confirmInputId: messageId },
+      );
+      return queued(message);
+    },
     async getQueuedMessage(sessionId, messageId) {
       const message = await call<BrowserUseQueuedMessage>(
         'GET',
@@ -297,6 +311,7 @@ function queued(message: BrowserUseQueuedMessage): BrowserUseQueuedMessage {
     sessionId: message.sessionId,
     runId: message.runId ?? null,
     status: message.status,
+    needsConfirmation: message.needsConfirmation === true,
   };
 }
 

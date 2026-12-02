@@ -111,6 +111,14 @@
     "file": "browser-use-signup.md",
     "sha256": "1a505f89e7fc6bdc5f2aeb40eff563c1298703fbe0ab4d9b358dff81ca29fec3"
   },
+  "browser-use-takeover-resume.md": {
+    "file": "browser-use-takeover-resume.md",
+    "sha256": "5a46f6119d039737aea92e63a95225880ad4a5806afdc1293c04849991e67bd8"
+  },
+  "browser-use-takeover.md": {
+    "file": "browser-use-takeover.md",
+    "sha256": "4869b2b05028720d046c0e67477b683cc6e0ce68bbc20ce881388e0277a0b2b1"
+  },
   "browser-use-watch.md": {
     "file": "browser-use-watch.md",
     "sha256": "275ebbb858e9def0a06d3838a68352f3ce9ed6205012b68cdf8bcb5e22fa5c2d"
@@ -854,6 +862,10 @@
   "signup-step-reply.md": {
     "file": "signup-step-reply.md",
     "sha256": "7aa0d3ce6b3e3220479a2cda575ce047ee1cf99ee3e3333525de1a11594fc160"
+  },
+  "signup-takeover-notice.md": {
+    "file": "signup-takeover-notice.md",
+    "sha256": "dbe7f53f03ba3dbb952bc4152a9cef37965cb23ab5bb72fa20c4b260684faaaf"
   },
   "spoken-line.md": {
     "file": "spoken-line.md",

@@ -861,12 +861,23 @@ async function placeOrder(
   }
 }
 
-function confirmationText(skillBody: string): string {
-  return `${skillBody.trim()}\n\n## Answer format\n\nReply with only one JSON object matching this JSON Schema, and nothing else:\n\n\`\`\`json\n${JSON.stringify(BROWSER_USE_CONFIRMATION_OUTPUT_SCHEMA)}\n\`\`\`\n`;
+/**
+ * A queued turn takes no `outputSchema`, so the schema goes in the text. Shared by every
+ * queued turn (the confirmation read, VIL-718's takeover resume), byte for byte.
+ */
+export function withAnswerFormat(text: string, schema: Record<string, unknown>): string {
+  return `${text.trim()}\n\n## Answer format\n\nReply with only one JSON object matching this JSON Schema, and nothing else:\n\n\`\`\`json\n${JSON.stringify(schema)}\n\`\`\`\n`;
 }
 
-/** A queued turn has no outputSchema, so its answer may come back as JSON text. */
-function structuredOutput(raw: unknown): unknown {
+function confirmationText(skillBody: string): string {
+  return withAnswerFormat(skillBody, BROWSER_USE_CONFIRMATION_OUTPUT_SCHEMA);
+}
+
+/**
+ * A queued turn has no outputSchema, so its answer may come back as JSON text. Anything that
+ * is not a string (a run created with an outputSchema) comes back as it was.
+ */
+export function structuredOutput(raw: unknown): unknown {
   if (typeof raw !== 'string') return raw;
   const text = raw
     .trim()
@@ -879,7 +890,11 @@ function structuredOutput(raw: unknown): unknown {
   }
 }
 
-const DEAD_QUEUE_STATUSES = new Set(['cancelled', 'superseded', 'failed']);
+export const DEAD_QUEUE_STATUSES: ReadonlySet<string> = new Set([
+  'cancelled',
+  'superseded',
+  'failed',
+]);
 
 /**
  * After the parent took over and paid on the live browser: the same session
@@ -904,13 +919,15 @@ export async function readBrowserUseConfirmation(
       text: confirmationText(await deps.loadTask(CONFIRMATION_SKILL)),
       interrupt: false,
     });
-    let queued = message;
+    let queued = message.needsConfirmation
+      ? await deps.api.confirmQueuedMessage(input.sessionId, message.id)
+      : message;
     const deadline = deps.now().getTime() + QUEUE_DISPATCH_DEADLINE_MS;
     while (!queued.runId) {
       if (DEAD_QUEUE_STATUSES.has(queued.status)) return await error('run_cancelled');
       if (deps.now().getTime() >= deadline) return await error('timeout');
       await deps.sleep(POLL_INTERVAL_MS);
-      queued = await deps.api.getQueuedMessage(input.sessionId, message.id);
+      queued = await deps.api.getQueuedMessage(input.sessionId, queued.id);
     }
     await deps.api.setSessionCostCap(input.sessionId, CONFIRMATION_RUN_MAX_COST_USD);
     const waited = await waitForRun(deps, queued.runId, tracker);
