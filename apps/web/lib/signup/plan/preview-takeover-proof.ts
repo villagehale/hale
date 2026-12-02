@@ -27,6 +27,7 @@ import { approveSignupPlan } from './store';
 
 const MARK = 'Preview takeover';
 const LIVE_VIEW = /https?:\/\/[^\s)"']*browser-use\.com[^\s)"']*/gi;
+const WSS = /wss?:\/\/[^\s)"']+/gi;
 
 export type TakeoverProofCase = 'signin' | 'code' | 'passkey' | 'captcha';
 
@@ -45,9 +46,53 @@ function authorized(req: Request, env: Record<string, string | undefined>): bool
   return timingSafeEqual(digest(secret), digest(given));
 }
 
-/** Drops Browser Use live-view URLs. A Hale `/l/` card link is left as it was sent. */
+/**
+ * The deployment-protection cookie, when the proof caller passes one. It lets the
+ * cloud browser open this Preview. Never a password, never returned, never logged.
+ */
+export function proofStorageState(host: string, kind: TakeoverProofCase, protectionCookie: string | null) {
+  const state = signupTestStorageState(
+    host,
+    kind === 'signin' ? 'expired' : 'signed-in',
+    challengeFor(kind),
+  ) as {
+    cookies: Array<{
+      name: string;
+      value: string;
+      domain: string;
+      path: string;
+      expires: number;
+      httpOnly: boolean;
+      secure: boolean;
+      sameSite: 'Lax';
+    }>;
+    origins: unknown[];
+  };
+  const token = (protectionCookie ?? '').trim();
+  if (!token || token.length > 2000 || /\s/.test(token)) return state;
+  return {
+    ...state,
+    cookies: [
+      ...state.cookies,
+      {
+        name: '_vercel_jwt',
+        value: token,
+        domain: host,
+        path: '/',
+        expires: -1,
+        httpOnly: true,
+        secure: true,
+        sameSite: 'Lax' as const,
+      },
+    ],
+  };
+}
+
+/** Drops Browser Use live-view URLs and websocket addresses. A Hale `/l/` card link stays. */
 export function redactLiveViews(value: unknown): unknown {
-  if (typeof value === 'string') return value.replace(LIVE_VIEW, '[redacted-live-view]');
+  if (typeof value === 'string') {
+    return value.replace(LIVE_VIEW, '[redacted-live-view]').replace(WSS, '[redacted-socket]');
+  }
   if (Array.isArray(value)) return value.map((item) => redactLiveViews(item));
   if (value && typeof value === 'object') {
     return Object.fromEntries(
@@ -94,7 +139,13 @@ async function ownedFamily(database: Database, familyId: string): Promise<boolea
 
 async function seedProofFamily(
   database: Database,
-  input: { phone: string; kind: TakeoverProofCase; origin: string; now: Date },
+  input: {
+    phone: string;
+    kind: TakeoverProofCase;
+    origin: string;
+    now: Date;
+    protectionCookie: string | null;
+  },
 ) {
   const host = new URL(input.origin).hostname;
   const registrationUrl = `${input.origin}${SIGNUP_TEST_FORM_PATH}/register`;
@@ -188,11 +239,7 @@ async function seedProofFamily(
     familyId: family.id,
     parentUserId: parent.id,
     providerHost: host,
-    storageState: signupTestStorageState(
-      host,
-      input.kind === 'signin' ? 'expired' : 'signed-in',
-      challengeFor(input.kind),
-    ),
+    storageState: proofStorageState(host, input.kind, input.protectionCookie),
     capturedAt: input.now,
   });
   if (!stored.ok) return { ok: false as const, reason: stored.reason };
@@ -205,24 +252,40 @@ async function seedProofFamily(
   };
 }
 
+function postgresCode(err: unknown): string {
+  if (!err || typeof err !== 'object') return '';
+  if ('code' in err && typeof err.code === 'string') return err.code;
+  if ('cause' in err) return postgresCode(err.cause);
+  return '';
+}
+
 async function costs(database: Database, familyId: string) {
-  const rows = await database
-    .select({
-      offerId: schema.browserUseSpend.offerId,
-      costUsd: schema.browserUseSpend.costUsd,
-      settledAt: schema.browserUseSpend.settledAt,
-    })
-    .from(schema.browserUseSpend)
-    .innerJoin(
-      schema.authorizedSignupOffers,
-      eq(schema.browserUseSpend.offerId, schema.authorizedSignupOffers.id),
-    )
-    .where(eq(schema.authorizedSignupOffers.familyId, familyId));
-  return rows.map((row) => ({
-    offerId: row.offerId,
-    costUsd: row.costUsd,
-    settled: row.settledAt !== null,
-  }));
+  try {
+    const rows = await database
+      .select({
+        offerId: schema.browserUseSpend.offerId,
+        costUsd: schema.browserUseSpend.costUsd,
+        settledAt: schema.browserUseSpend.settledAt,
+      })
+      .from(schema.browserUseSpend)
+      .innerJoin(
+        schema.authorizedSignupOffers,
+        eq(schema.browserUseSpend.offerId, schema.authorizedSignupOffers.id),
+      )
+      .where(eq(schema.authorizedSignupOffers.familyId, familyId));
+    return {
+      ledger: 'read' as const,
+      rows: rows.map((row) => ({
+        offerId: row.offerId,
+        costUsd: row.costUsd,
+        settled: row.settledAt !== null,
+      })),
+    };
+  } catch (err) {
+    // Preview's branch can be behind the spend ledger. The sweep result still stands.
+    if (postgresCode(err) === '42P01') return { ledger: 'missing' as const, rows: [] };
+    throw err;
+  }
 }
 
 async function sweepOne(database: Database, familyId: string) {
@@ -307,7 +370,17 @@ export async function handlePreviewTakeoverProof(
     const kind = proofCase('case' in body ? body.case : null);
     if (!phone || !kind) return json({ ok: false, reason: 'phone_or_case' }, 400);
     const origin = new URL(req.url).origin;
-    const seeded = await seedProofFamily(database, { phone, kind, origin, now: new Date() });
+    const protectionCookie =
+      'protectionCookie' in body && typeof body.protectionCookie === 'string'
+        ? body.protectionCookie
+        : null;
+    const seeded = await seedProofFamily(database, {
+      phone,
+      kind,
+      origin,
+      protectionCookie,
+      now: new Date(),
+    });
     return json(seeded, seeded.ok ? 200 : 409);
   }
   const familyId = 'familyId' in body && typeof body.familyId === 'string' ? body.familyId : '';
