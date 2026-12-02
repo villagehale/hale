@@ -24,10 +24,14 @@ export class DeadlineError extends Error {
 const TURN_REASONS = new Set([READER_TIMEOUT, GATE_TIMEOUT, OFF_DOMAIN_TIMEOUT]);
 
 /** A reader, gate, or screen that gave up, or a postgres.js query the client
- * abandoned. A real database error is not one of these. */
+ * abandoned — including a connection it never acquired. A real database error
+ * is not one of these. */
 export function isCallTimeout(err: unknown): boolean {
   if (err instanceof DeadlineError) return TURN_REASONS.has(err.reason);
-  return err instanceof Error && err.name === 'QueryTimeoutError';
+  return (
+    err instanceof Error &&
+    (err.name === 'QueryTimeoutError' || err.name === 'ConnectionAcquireTimeoutError')
+  );
 }
 
 export function isTurnTimeout(err: unknown): boolean {

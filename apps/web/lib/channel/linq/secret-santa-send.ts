@@ -1,4 +1,4 @@
-import { type Database, schema } from '@hale/db';
+import { type Database, retryOnceOnConnectionError, schema } from '@hale/db';
 import { isEnabled } from '@hale/flags';
 import { and, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
 import { isGarbledRefusal } from '~/lib/channel/garbled-refusal';
@@ -656,7 +656,13 @@ export async function runSecretSantaSweep(
   if (!santaLive()) return summary;
   const d = schema.secretSantaDraws;
   const p = schema.secretSantaParticipants;
-  const draws = await database.select().from(d).where(eq(d.status, 'drawn'));
+  // The opening read is the statement that 57014'd the whole sweep at :25
+  // (VIL-906). It is a status lookup; a cancelled SELECT committed nothing.
+  // The sends below are not retried — each already has its own dedupe key.
+  const draws = await retryOnceOnConnectionError(
+    async () => database.select().from(d).where(eq(d.status, 'drawn')),
+    { includeStatementCancel: true },
+  );
   const newChats = { left: SANTA_NEW_CHATS_PER_SWEEP };
   for (const draw of draws) {
     summary.draws += 1;

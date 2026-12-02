@@ -38,10 +38,20 @@ interface CreateDbOptions {
    */
   statementTimeoutMs?: number;
   /**
-   * Client-side bound in ms. The transaction pooler strips startup parameters,
-   * and a session stuck in ClientRead is not running a statement, so
-   * statement_timeout never starts. This timer cancels the query from the
-   * client. Default 8s, the same budget an inbound reader gets.
+   * How long a statement may wait for a pooled connection, in ms. Default 8s.
+   * The clock starts when the query is submitted and stops when postgres.js
+   * writes it (`onexecute`). It does not send a server CancelRequest: a query
+   * that has no backend yet is dequeued locally. Once a backend has it, the
+   * query timeout below is a fresh clock.
+   */
+  acquireTimeoutMs?: number;
+  /**
+   * Client-side bound on execution, in ms. Starts when the driver writes the
+   * statement, after a connection is acquired — time spent waiting for a pool
+   * slot does not count. Default 8s. A timeout calls cancel(), and that is a
+   * server CancelRequest only once a backend has the statement. A session
+   * stuck in ClientRead after the statement was written still counts: the
+   * client cannot see a Supavisor backend grant until the first result byte.
    */
   queryTimeoutMs?: number;
 }
@@ -78,8 +88,37 @@ export class QueryTimeoutError extends Error {
   }
 }
 
+/**
+ * The caller gave up before a backend had the statement. `phase` is always
+ * `waiting`. This is not a server cancel: nothing was sent to Postgres, or
+ * the statement was only dequeued from the driver's local queue.
+ */
+export class ConnectionAcquireTimeoutError extends Error {
+  readonly phase = 'waiting' as const;
+  readonly poolMax: number;
+  readonly waiting: number;
+  readonly running: number;
+  readonly elapsedMs: number;
+
+  constructor(diagnostics?: Partial<QueryTimeoutDiagnostics>) {
+    super('connection_acquire_timeout');
+    this.name = 'ConnectionAcquireTimeoutError';
+    this.poolMax = diagnostics?.poolMax ?? 0;
+    this.waiting = diagnostics?.waiting ?? 0;
+    this.running = diagnostics?.running ?? 0;
+    this.elapsedMs = diagnostics?.elapsedMs ?? CONNECTION_ACQUIRE_TIMEOUT_MS;
+  }
+}
+
 /** Matches the inbound reader's per-call budget (channel/config.ts CALL_TIMEOUT_MS). */
 export const QUERY_TIMEOUT_MS = 8_000;
+
+/**
+ * Separate from {@link QUERY_TIMEOUT_MS}. A slot that arrives at 7s still gets
+ * the full execution budget. Same magnitude so a starved pool fails the caller
+ * about as fast as before, without cancelling a statement that has not started.
+ */
+export const CONNECTION_ACQUIRE_TIMEOUT_MS = 8_000;
 
 /** 30 minutes. Explicit, so a connection cannot outlive a stuck turn by the
  * driver's random 30–60 minute default. */
@@ -128,17 +167,22 @@ function abortError(): Error {
   return err;
 }
 
+function timeoutFields(timeout: QueryTimeoutError | ConnectionAcquireTimeoutError) {
+  return {
+    phase: timeout.phase,
+    poolMax: timeout.poolMax,
+    waiting: timeout.waiting,
+    running: timeout.running,
+    elapsedMs: timeout.elapsedMs,
+  };
+}
+
 function logQueryTimeout(timeout: QueryTimeoutError): void {
-  console.error(
-    {
-      phase: timeout.phase,
-      poolMax: timeout.poolMax,
-      waiting: timeout.waiting,
-      running: timeout.running,
-      elapsedMs: timeout.elapsedMs,
-    },
-    'db: query timed out',
-  );
+  console.error(timeoutFields(timeout), 'db: query timed out');
+}
+
+function logAcquireTimeout(timeout: ConnectionAcquireTimeoutError): void {
+  console.error(timeoutFields(timeout), 'db: connection acquire timed out');
 }
 
 /**
@@ -205,14 +249,13 @@ export function createQueryAdmission(max: number): QueryAdmission {
         const left = Math.max(0, timeoutMs - (Date.now() - startedAt));
         const timer = setTimeout(() => {
           const shot = snapshot();
-          const timeout = new QueryTimeoutError({
-            phase: 'waiting',
+          const timeout = new ConnectionAcquireTimeoutError({
             poolMax: shot.max,
             waiting: shot.waiting,
             running: shot.running,
             elapsedMs: Date.now() - startedAt,
           });
-          logQueryTimeout(timeout);
+          logAcquireTimeout(timeout);
           fail(timeout);
         }, left);
         if (signal) signal.addEventListener('abort', onAbort, { once: true });
@@ -224,60 +267,87 @@ export function createQueryAdmission(max: number): QueryAdmission {
 
 const guardedQueries = new WeakSet<CancellableQuery>();
 
+/** postgres.js calls `options.onexecute` once the statement has been written. */
+const QUERY_EXECUTION_START = Symbol('hale.queryExecutionStart');
+
+interface StartableQuery extends CancellableQuery {
+  state?: unknown;
+  options?: { onexecute?: (connection: unknown) => unknown };
+  [QUERY_EXECUTION_START]?: () => void;
+}
+
 /**
- * Race a postgres.js query against a client timer. `.values()` / `.raw()`
- * return the same query and do not start it; `then` does. The timer is armed
- * only then, so drizzle's `.unsafe().values()` still switches the row mode
- * before the query is sent. A timeout calls `.cancel()` and rejects with
- * {@link QueryTimeoutError}. The original promise is caught so a late cancel
- * rejection is not unhandled.
- *
- * With an admission gate, the query is not started until a slot is free. The
- * 8s bound is from submit, so a slot that never arrives times out as
- * `waiting` and a statement that was sent times out as `running`.
+ * The driver hook, or a test, calls this when the statement has a connection
+ * and has been written. Before that, the execution timer is not running.
+ */
+export function markQueryExecuting(query: CancellableQuery): void {
+  (query as StartableQuery)[QUERY_EXECUTION_START]?.();
+}
+
+function queryHasBackend(query: CancellableQuery): boolean {
+  return (query as StartableQuery).state != null;
+}
+
+function hasExecutionHook(query: CancellableQuery): boolean {
+  return typeof (query as StartableQuery).options?.onexecute === 'function';
+}
+
+function attachExecutionStart(query: CancellableQuery): void {
+  const startable = query as StartableQuery;
+  if (!startable.options) startable.options = {};
+  const options = startable.options;
+  const user = options.onexecute;
+  options.onexecute = (connection: unknown) => {
+    startable[QUERY_EXECUTION_START]?.();
+    return typeof user === 'function' ? user(connection) : true;
+  };
+}
+
+interface QueryClock {
+  queryMs: number;
+  acquireMs: number;
+}
+
+/**
+ * Race a postgres.js query against two clocks. `.values()` / `.raw()` return
+ * the same query and do not start it; `then` does. The acquire clock covers
+ * the admission slot and the driver's connection queue, and stops when the
+ * statement is written. The query clock then starts at its full budget — time
+ * already spent waiting is not subtracted. A query timeout calls `.cancel()`.
+ * An acquire timeout dequeues a statement that has no backend and does not
+ * send a server CancelRequest. The original promise is caught so a late
+ * cancel rejection is not unhandled.
  */
 export function guardQuery<Q extends CancellableQuery>(
   query: Q,
   timeoutMs: number,
   admission: QueryAdmission | null = null,
+  acquireTimeoutMs: number = CONNECTION_ACQUIRE_TIMEOUT_MS,
 ): Q {
   if (guardedQueries.has(query)) return query;
   guardedQueries.add(query);
   const originalThen = query.then.bind(query);
+  const clock: QueryClock = { queryMs: timeoutMs, acquireMs: acquireTimeoutMs };
   // postgres.js Query is a Promise. The timer has to wrap then, which is what
   // starts the query; .values() returns the same object and does not.
   // biome-ignore lint/suspicious/noThenProperty: wrapping the driver's own then
   query.then = ((onFulfilled, onRejected) => {
     const signal = queryAbortScope.getStore() ?? null;
     const started = Date.now();
-    const race = (left: number) =>
+    const run = () =>
       raceGuardedQuery(
         query,
         originalThen,
-        left,
+        clock,
         onFulfilled,
         onRejected,
         signal,
-        admission
-          ? () => {
-              const shot = admission.snapshot();
-              return {
-                phase: 'running' as const,
-                poolMax: shot.max,
-                waiting: shot.waiting,
-                running: shot.running,
-                elapsedMs: Date.now() - started,
-              };
-            }
-          : null,
+        admission,
         started,
       );
-    if (!admission) return race(timeoutMs);
-    return admission.acquire(signal, timeoutMs, started).then(
-      (held) => {
-        const left = Math.max(1, timeoutMs - (Date.now() - started));
-        return race(left).finally(() => held.release());
-      },
+    if (!admission) return run();
+    return admission.acquire(signal, clock.acquireMs, started).then(
+      (held) => run().finally(() => held.release()),
       (err) => {
         if (onRejected) return onRejected(err);
         throw err;
@@ -287,28 +357,30 @@ export function guardQuery<Q extends CancellableQuery>(
   return query;
 }
 
+function snapshotOf(admission: QueryAdmission | null): QueryPoolSnapshot | null {
+  return admission ? admission.snapshot() : null;
+}
+
 function raceGuardedQuery(
   query: CancellableQuery,
   originalThen: CancellableQuery['then'],
-  timeoutMs: number,
+  clock: QueryClock,
   onFulfilled: ((value: unknown) => unknown) | undefined,
   onRejected: ((err: unknown) => unknown) | undefined,
   signal: AbortSignal | null,
-  diagnostics: (() => QueryTimeoutDiagnostics) | null,
+  admission: QueryAdmission | null,
   startedAt: number,
 ): Promise<unknown> {
   let settled = false;
-  const pending = originalThen(
-    (value: unknown) => value,
-    (err: unknown) => {
-      throw err;
-    },
-  );
   const raced = new Promise((resolve, reject) => {
+    let executed = false;
+    let queryTimer: ReturnType<typeof setTimeout> | undefined;
+    let acquireTimer: ReturnType<typeof setTimeout> | undefined;
     const finish = (run: () => void) => {
       if (settled) return;
       settled = true;
-      clearTimeout(timer);
+      clearTimeout(queryTimer);
+      clearTimeout(acquireTimer);
       signal?.removeEventListener('abort', onAbort);
       run();
     };
@@ -333,20 +405,81 @@ function raceGuardedQuery(
       }
       fail(abortError());
     };
-    const timer = setTimeout(() => {
-      try {
-        query.cancel();
-      } catch {
-        // Cancel is best-effort. The caller stops waiting either way.
-      }
-      const timeout = diagnostics
-        ? new QueryTimeoutError(diagnostics())
-        : new QueryTimeoutError({ elapsedMs: Date.now() - startedAt });
-      if (diagnostics) logQueryTimeout(timeout);
-      fail(timeout);
-    }, timeoutMs);
-    if (signal?.aborted) onAbort();
-    else if (signal) signal.addEventListener('abort', onAbort, { once: true });
+    const armQueryTimer = () => {
+      if (executed || settled) return;
+      executed = true;
+      clearTimeout(acquireTimer);
+      const began = Date.now();
+      queryTimer = setTimeout(() => {
+        try {
+          query.cancel();
+        } catch {
+          // Cancel is best-effort. The caller stops waiting either way.
+        }
+        const shot = snapshotOf(admission);
+        const timeout = new QueryTimeoutError({
+          phase: 'running',
+          poolMax: shot?.max ?? 0,
+          waiting: shot?.waiting ?? 0,
+          running: shot?.running ?? 0,
+          elapsedMs: Date.now() - began,
+        });
+        if (shot) logQueryTimeout(timeout);
+        fail(timeout);
+      }, clock.queryMs);
+    };
+    const startable = query as StartableQuery;
+    const hooked = hasExecutionHook(query);
+    if (hooked) {
+      const prior = startable[QUERY_EXECUTION_START];
+      startable[QUERY_EXECUTION_START] = () => {
+        prior?.();
+        armQueryTimer();
+      };
+      const acquireLeft = Math.max(0, clock.acquireMs - (Date.now() - startedAt));
+      acquireTimer = setTimeout(() => {
+        if (executed || settled) return;
+        // Assigned to a backend but the write hook did not run (the connection
+        // was already full). It is executing. Do not CancelRequest from here.
+        if (queryHasBackend(query)) {
+          armQueryTimer();
+          return;
+        }
+        try {
+          query.cancel();
+        } catch {
+          // A local dequeue. There is no backend to cancel.
+        }
+        const shot = snapshotOf(admission);
+        const timeout = new ConnectionAcquireTimeoutError({
+          poolMax: shot?.max ?? 0,
+          waiting: shot?.waiting ?? 0,
+          running: shot?.running ?? 0,
+          elapsedMs: Date.now() - startedAt,
+        });
+        logAcquireTimeout(timeout);
+        fail(timeout);
+      }, acquireLeft);
+    } else {
+      // Unit-test fakes, and any path that has no driver hook. The statement
+      // is treated as started when it is submitted.
+      armQueryTimer();
+    }
+    // Already aborted: do not submit. Cancelling a query that was never sent
+    // is a no-op, and submitting it first would put it on a connection the
+    // turn has already given up.
+    if (signal?.aborted) {
+      fail(abortError());
+      return;
+    }
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
+    const pending = originalThen(
+      (value: unknown) => value,
+      (err: unknown) => {
+        throw err;
+      },
+    );
+    void pending.catch(() => {});
     pending.then(
       (value) => {
         finish(() => {
@@ -360,7 +493,6 @@ function raceGuardedQuery(
       (err: unknown) => fail(err),
     );
   });
-  void pending.catch(() => {});
   return raced;
 }
 
@@ -371,12 +503,15 @@ interface GuardableSql {
 
 function installQueryGuard(
   sql: GuardableSql,
-  timeoutMs: number,
+  clock: QueryClock,
   admission: QueryAdmission | null,
 ): void {
   const originalUnsafe = sql.unsafe.bind(sql);
-  sql.unsafe = ((...args: never[]) =>
-    guardQuery(originalUnsafe(...args), timeoutMs, admission)) as GuardableSql['unsafe'];
+  sql.unsafe = ((...args: never[]) => {
+    const query = originalUnsafe(...args);
+    attachExecutionStart(query);
+    return guardQuery(query, clock.queryMs, admission, clock.acquireMs);
+  }) as GuardableSql['unsafe'];
 
   const begin = sql.begin;
   if (typeof begin !== 'function') return;
@@ -390,12 +525,12 @@ function installQueryGuard(
       list[list.length - 1] = (tx: GuardableSql) => {
         // The transaction already holds its slot and its connection. Statements
         // inside it only need the timer, or they would take a second slot.
-        installQueryGuard(tx, timeoutMs, null);
+        installQueryGuard(tx, clock, null);
         return fn(tx);
       };
     }
     const signal = queryAbortScope.getStore() ?? null;
-    const held = admission ? await admission.acquire(signal, timeoutMs, Date.now()) : null;
+    const held = admission ? await admission.acquire(signal, clock.acquireMs, Date.now()) : null;
     try {
       return await originalBegin(...(list as never[]));
     } finally {
@@ -414,17 +549,23 @@ function installQueryGuard(
  * default of 10. One coach turn opens about 8 reads at once, so two overlapping
  * turns want 16 and the leftover lane from a 90s deadline holds a slot into the
  * re-drive. The extras queued inside postgres.js while the 8s client timer,
- * armed at submit, was already running. A session stuck in ClientRead never
- * starts statement_timeout — the pooler strips that startup parameter — so
- * Postgres recorded no statement timeout. The client timer was the failure.
+ * armed at submit, was already running (VIL-893, VIL-906). That wait is now
+ * the acquire clock. A session stuck in ClientRead after the statement was
+ * written still counts as execution: the pooler strips statement_timeout, and
+ * the client cannot see a backend grant until the first result byte.
  *
  * 4 leaves room for two instances (8) and the drain. A turn's reads then run
  * in two batches. They are indexed lookups, so the second batch is one round
- * trip, not seconds. Admission is the queue those batches wait in.
+ * trip, not seconds. Admission is the queue those batches wait in. The
+ * execution timer starts when the statement is written, so a batch waiting
+ * for one of these four connections is an acquire timeout and is not cancelled
+ * on the server.
  *
- * Not a pooler setting and not a Vercel env change. The worker process still
- * uses the driver default of 10; this cap is the web process, which runs the
- * coach.
+ * Stays 4 while the Supavisor pool is still the small one (last probed at
+ * pool_size 15, shared with the drain's session clients and the worker's
+ * default of 10). Raising this cap first would take more of that pool. The
+ * pooler change is pool_size about 24, transaction mode on :6543 and session
+ * mode on :5432 — an ops setting, not this constant.
  */
 export const WEB_POOL_MAX = 4;
 
@@ -471,7 +612,10 @@ export function createDb(options: CreateDbOptions) {
 
   installQueryGuard(
     client as unknown as GuardableSql,
-    options.queryTimeoutMs ?? QUERY_TIMEOUT_MS,
+    {
+      queryMs: options.queryTimeoutMs ?? QUERY_TIMEOUT_MS,
+      acquireMs: options.acquireTimeoutMs ?? CONNECTION_ACQUIRE_TIMEOUT_MS,
+    },
     admission,
   );
 

@@ -2,12 +2,15 @@ import { sql } from 'drizzle-orm';
 import postgres from 'postgres';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  CONNECTION_ACQUIRE_TIMEOUT_MS,
+  ConnectionAcquireTimeoutError,
   QUERY_TIMEOUT_MS,
   QueryTimeoutError,
   WEB_POOL_MAX,
   createDb,
   createQueryAdmission,
   guardQuery,
+  markQueryExecuting,
   withQueryAbort,
 } from './client.js';
 
@@ -155,6 +158,148 @@ describe('guardQuery', () => {
     expect(query.cancel).toHaveBeenCalledOnce();
     expect(gate.snapshot().running).toBe(0);
   });
+
+  it('does not submit a query when the turn is already aborted', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const query = {
+      cancel: vi.fn(),
+      submitted: false,
+      // biome-ignore lint/suspicious/noThenProperty: stand-in for a postgres.js Query
+      then() {
+        query.submitted = true;
+        return Promise.resolve('row');
+      },
+    };
+    const pending = withQueryAbort(controller.signal, async () => {
+      try {
+        await Promise.resolve(guardQuery(query, QUERY_TIMEOUT_MS));
+        return 'resolved';
+      } catch (err) {
+        return err;
+      }
+    });
+    await expect(pending).resolves.toMatchObject({ name: 'AbortError' });
+    expect(query.submitted).toBe(false);
+    expect(query.cancel).not.toHaveBeenCalled();
+  });
+
+  function hookedQuery(options?: { state?: unknown; startInThen?: boolean }) {
+    const query = {
+      cancel: vi.fn(),
+      state: options?.state ?? null,
+      submitted: false,
+      options: { onexecute: () => true },
+      // biome-ignore lint/suspicious/noThenProperty: stand-in for a postgres.js Query
+      then() {
+        query.submitted = true;
+        if (options?.startInThen) markQueryExecuting(query);
+        return new Promise(() => {});
+      },
+    };
+    return query;
+  }
+
+  it('a query that waits 9s for a slot does not cancel', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const gate = createQueryAdmission(1);
+    const held = await gate.acquire(null, CONNECTION_ACQUIRE_TIMEOUT_MS, Date.now());
+    const query = hookedQuery();
+    const pending = Promise.resolve(
+      guardQuery(query, QUERY_TIMEOUT_MS, gate, CONNECTION_ACQUIRE_TIMEOUT_MS),
+    ).then(
+      () => 'resolved',
+      (err: unknown) => err,
+    );
+    await vi.advanceTimersByTimeAsync(9_000);
+    const err = await pending;
+    expect(query.cancel).not.toHaveBeenCalled();
+    expect(query.submitted).toBe(false);
+    expect(err).toBeInstanceOf(ConnectionAcquireTimeoutError);
+    expect(err).toMatchObject({ message: 'connection_acquire_timeout' });
+    held.release();
+    vi.useRealTimers();
+  });
+
+  it('a query that runs 9s cancels', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const gate = createQueryAdmission(1);
+    const query = hookedQuery({ startInThen: true });
+    const pending = Promise.resolve(guardQuery(query, QUERY_TIMEOUT_MS, gate)).then(
+      () => 'resolved',
+      (err: unknown) => err,
+    );
+    await vi.advanceTimersByTimeAsync(9_000);
+    const err = await pending;
+    expect(err).toBeInstanceOf(QueryTimeoutError);
+    expect(err).toMatchObject({ phase: 'running', elapsedMs: QUERY_TIMEOUT_MS });
+    expect(query.cancel).toHaveBeenCalledOnce();
+    expect(console.error).toHaveBeenCalledWith(
+      expect.objectContaining({ phase: 'running', elapsedMs: QUERY_TIMEOUT_MS }),
+      'db: query timed out',
+    );
+    vi.useRealTimers();
+  });
+
+  it('time spent waiting for a slot does not shrink the execution budget', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const gate = createQueryAdmission(1);
+    const held = await gate.acquire(null, CONNECTION_ACQUIRE_TIMEOUT_MS, Date.now());
+    const query = hookedQuery({ startInThen: true });
+    const pending = Promise.resolve(guardQuery(query, QUERY_TIMEOUT_MS, gate)).then(
+      () => 'resolved',
+      (err: unknown) => err,
+    );
+    await vi.advanceTimersByTimeAsync(7_000);
+    expect(query.cancel).not.toHaveBeenCalled();
+    held.release();
+    await vi.advanceTimersByTimeAsync(7_000);
+    expect(query.cancel).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1_000);
+    const err = await pending;
+    expect(err).toBeInstanceOf(QueryTimeoutError);
+    expect(err).toMatchObject({ phase: 'running' });
+    expect(query.cancel).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+  });
+
+  it('a driver queue wait cancels locally and does not CancelRequest a backend', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const query = hookedQuery();
+    const pending = Promise.resolve(guardQuery(query, QUERY_TIMEOUT_MS)).then(
+      () => 'resolved',
+      (err: unknown) => err,
+    );
+    await vi.advanceTimersByTimeAsync(CONNECTION_ACQUIRE_TIMEOUT_MS);
+    const err = await pending;
+    expect(err).toBeInstanceOf(ConnectionAcquireTimeoutError);
+    expect(query.cancel).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+  });
+
+  it('does not cancel a statement that already has a backend when the write hook did not run', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const query = hookedQuery({ state: { pid: 1, secret: 2 } });
+    const pending = Promise.resolve(
+      guardQuery(query, QUERY_TIMEOUT_MS, createQueryAdmission(1)),
+    ).then(
+      () => 'resolved',
+      (err: unknown) => err,
+    );
+    await vi.advanceTimersByTimeAsync(CONNECTION_ACQUIRE_TIMEOUT_MS);
+    expect(query.cancel).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(QUERY_TIMEOUT_MS);
+    const err = await pending;
+    expect(err).toBeInstanceOf(QueryTimeoutError);
+    expect(err).toMatchObject({ phase: 'running' });
+    expect(query.cancel).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+  });
 });
 
 describe('query admission', () => {
@@ -179,9 +324,18 @@ describe('query admission', () => {
     );
     await vi.advanceTimersByTimeAsync(QUERY_TIMEOUT_MS);
     const err = await pending;
-    expect(err).toBeInstanceOf(QueryTimeoutError);
-    expect(err).toMatchObject({ phase: 'waiting', poolMax: 1, running: 1 });
-    expect((err as QueryTimeoutError).waiting).toBeGreaterThanOrEqual(1);
+    expect(err).toBeInstanceOf(ConnectionAcquireTimeoutError);
+    expect(err).toMatchObject({
+      message: 'connection_acquire_timeout',
+      phase: 'waiting',
+      poolMax: 1,
+      running: 1,
+    });
+    expect((err as ConnectionAcquireTimeoutError).waiting).toBeGreaterThanOrEqual(1);
+    expect(console.error).toHaveBeenCalledWith(
+      expect.objectContaining({ phase: 'waiting', poolMax: 1 }),
+      'db: connection acquire timed out',
+    );
     held.release();
     vi.useRealTimers();
   });

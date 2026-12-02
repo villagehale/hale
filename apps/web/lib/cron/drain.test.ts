@@ -406,6 +406,94 @@ describe('drainHotQueues', () => {
     expect(summary.dropped).toBe(1);
   });
 
+  it('retries a dropped connection once on fetch and does not run a handler for that attempt', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { boss } = makeFakeBoss({
+      [CHANNEL]: [{ id: 'c1', data: validChannelSend() }],
+    });
+    const fetch = boss.fetch as ReturnType<typeof vi.fn>;
+    const original = fetch.getMockImplementation();
+    if (!original) throw new Error('fake fetch has no implementation');
+    let calls = 0;
+    fetch.mockImplementation(async (...args: Parameters<typeof original>) => {
+      calls += 1;
+      if (calls === 1) {
+        throw Object.assign(new Error('terminating connection due to administrator command'), {
+          code: '57P01',
+        });
+      }
+      return original(...args);
+    });
+    const deps = makeDeps(boss);
+
+    await drainHotQueues(deps);
+
+    expect(deps.handlers.channelSend).toHaveBeenCalledTimes(1);
+    expect(deps.handlers.channelMessage).not.toHaveBeenCalled();
+    expect(calls).toBeGreaterThan(1);
+  });
+
+  it('gives up after a second connection failure and never starts a turn', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { boss } = makeFakeBoss({
+      [CHANNEL]: [{ id: 'c1', data: validChannelSend() }],
+    });
+    const fetch = boss.fetch as ReturnType<typeof vi.fn>;
+    fetch.mockImplementation(async () => {
+      throw Object.assign(new Error('connection failure'), { code: '08006' });
+    });
+    const deps = makeDeps(boss);
+
+    await expect(drainHotQueues(deps)).rejects.toMatchObject({ code: '08006' });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(deps.handlers.channelSend).not.toHaveBeenCalled();
+    expect(deps.handlers.channelMessage).not.toHaveBeenCalled();
+  });
+
+  it('does not retry a fetch that hit the connection cap', async () => {
+    const { boss } = makeFakeBoss({});
+    const fetch = boss.fetch as ReturnType<typeof vi.fn>;
+    fetch.mockImplementation(async () => {
+      throw Object.assign(new Error('sorry, too many clients already'), { code: '53300' });
+    });
+
+    await expect(drainHotQueues(makeDeps(boss))).rejects.toMatchObject({ code: '53300' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries expire once when the connection drops', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { boss } = makeFakeBoss({});
+    let attempts = 0;
+    boss.expire = vi.fn(async () => {
+      attempts += 1;
+      if (attempts === 1) throw Object.assign(new Error('reset'), { code: 'ECONNRESET' });
+      return 4;
+    });
+
+    const summary = await drainHotQueues(makeDeps(boss));
+
+    expect(summary.expiredActive).toBe(4);
+    expect(boss.expire).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not send a parent message twice when the handler itself hits a dropped connection', async () => {
+    const { boss, failed, completed } = makeFakeBoss({
+      [CHANNEL]: [{ id: 'c-reset', data: validChannelSend() }],
+    });
+    const deps = makeDeps(boss, {
+      channelSend: vi.fn(async () => {
+        throw Object.assign(new Error('reset'), { code: 'ECONNRESET' });
+      }),
+    });
+
+    await drainHotQueues(deps);
+
+    expect(deps.handlers.channelSend).toHaveBeenCalledTimes(1);
+    expect(failed(CHANNEL)).toEqual(['c-reset']);
+    expect(completed(CHANNEL)).toEqual([]);
+  });
+
   it('re-queues a channel.send job whose handler throws (transient) — never drops it', async () => {
     const { boss, completed, failed } = makeFakeBoss({
       [CHANNEL]: [{ id: 'c2', data: validChannelSend() }],

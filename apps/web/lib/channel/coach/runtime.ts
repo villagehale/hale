@@ -12,7 +12,7 @@ import {
   withoutMark,
 } from '@hale/agent';
 import type { Database } from '@hale/db';
-import { QueryTimeoutError, schema } from '@hale/db';
+import { ConnectionAcquireTimeoutError, QueryTimeoutError, schema } from '@hale/db';
 import { isEnabled } from '@hale/flags';
 import { type FamilyCountry, type PlanTier, familyCountryOf } from '@hale/types';
 import { type FactReader, factsForContext } from '@hale/worker/memory-context';
@@ -509,7 +509,7 @@ function contextReadAborted(err: unknown): boolean {
 }
 
 function contextFault(err: unknown): Record<string, unknown> {
-  if (err instanceof QueryTimeoutError) {
+  if (err instanceof QueryTimeoutError || err instanceof ConnectionAcquireTimeoutError) {
     return {
       fault: err.name,
       phase: err.phase,

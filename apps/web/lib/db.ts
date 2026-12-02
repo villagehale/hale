@@ -18,6 +18,8 @@ export function db(): Database {
     // WEB_POOL_MAX, not the driver default of 10: two coach turns plus a leftover
     // lane were exhausting the transaction pooler (pool_size 15) and the 8s
     // client timer fired while the query was still waiting for a connection.
+    // The execution clock now starts after the statement is written. This cap
+    // stays 4 until the Supavisor pool is raised to about 24.
     cached = createDb({ connectionString: url, max: WEB_POOL_MAX });
   }
   return cached;
