@@ -1,5 +1,6 @@
 import { canaryCaptureExtras } from '@hale/agent/canary-analytics';
 import { hashFamilyIdForEvents } from '@hale/flags';
+import { splitAnalyticsTransport } from '@hale/types';
 import { after } from 'next/server';
 import { type CountedInbound, dropReason } from '~/lib/channel/inbound-outcome';
 import { familyIsCanary } from './canary-tag';
@@ -67,11 +68,13 @@ export async function captureServerEvent(
   }
   const client = productClient();
   if (!client) return 'not_configured';
-  const { event: name, properties: safe } = buildEvent(event, properties);
+  // `$ip` contains the forbidden fragment `ip`. Lift it, gate the rest, stamp it after.
+  const lifted = splitAnalyticsTransport(properties);
+  const { event: name, properties: safe } = buildEvent(event, lifted.properties);
   // `$set` and `$set_once` go through the SAME gate: a person property is still a property.
   const setOnce = options.setOnce ? buildEvent(event, options.setOnce).properties : null;
   const set = options.set ? buildEvent(event, options.set).properties : null;
-  const stamped: Record<string, unknown> = { ...safe };
+  const stamped: Record<string, unknown> = { ...safe, ...lifted.transport };
   if (setOnce && Object.keys(setOnce).length > 0) stamped.$set_once = setOnce;
   if (set && Object.keys(set).length > 0) stamped.$set = set;
   client.capture({

@@ -1,5 +1,6 @@
 import {
   ANALYTICS_DISTINCT_ID_KEY,
+  ANALYTICS_FALLBACK_ID_KEY,
   ANALYTICS_SESSION_ID_KEY,
   ATTRIBUTION_KEYS,
   type Attribution,
@@ -9,6 +10,7 @@ import {
   PRICING_HEADLINE_KEY,
   type PricingHeadline,
   analyticsDistinctId,
+  analyticsFallbackId,
   analyticsSessionId,
   checkoutRef,
   firstYearRenewalLine,
@@ -261,6 +263,11 @@ export function directCheckoutForm(input: {
   attribution?: Attribution;
   /** Consented PostHog distinct id. Written while checkout analytics is on. */
   analyticsDistinctId?: string | null;
+  /**
+   * Person key when the click had no browser id. Written only then, and only
+   * while checkout analytics is on. It does not carry a session or a checkout ref.
+   */
+  analyticsFallbackId?: string | null;
   /** The consented PostHog session id. Written beside the distinct id, never without it. */
   analyticsSessionId?: string | null;
   /** The pricing headline they were shown. Written beside the distinct id, never without it. */
@@ -314,6 +321,8 @@ export function directCheckoutForm(input: {
   }
   const distinct = analyticsOn ? analyticsDistinctId(input.analyticsDistinctId) : null;
   if (distinct) form.set(`metadata[${ANALYTICS_DISTINCT_ID_KEY}]`, distinct);
+  const fallback = analyticsOn && !distinct ? analyticsFallbackId(input.analyticsFallbackId) : null;
+  if (fallback) form.set(`metadata[${ANALYTICS_FALLBACK_ID_KEY}]`, fallback);
   const session = distinct ? analyticsSessionId(input.analyticsSessionId) : null;
   if (session) form.set(`metadata[${ANALYTICS_SESSION_ID_KEY}]`, session);
   const headline = distinct ? input.pricingHeadline : null;

@@ -98,8 +98,10 @@ export type AnalyticsEvent =
   // (lib/analytics/pricing-headline.ts). Nothing fires it while the flag is off.
   | 'pricing_headline_exposed'
   // Server-only, from /api/checkout, after Stripe returns a session id.
-  // Distinct id is `cs:` plus a hash of that id. Emits when the funnel flag
-  // is on, or when this site's web analytics flag is already on.
+  // Distinct id is the browser's when the click sent one and a session id.
+  // Otherwise it is an fb_ fallback marked identity_fallback and is_internal.
+  // Emits when the funnel flag is on, or when this site's web analytics flag
+  // is already on. A bot or a datacenter city emits nothing.
   | 'checkout_started'
   // Cookieless count of the banner choice. Distinct id is the constant `consent`,
   // not a visitor. No cookie is set. Dark unless FUNNEL_ATTRIBUTION_ENABLED.

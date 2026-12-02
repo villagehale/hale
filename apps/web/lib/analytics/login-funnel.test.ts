@@ -69,7 +69,7 @@ describe('web login / signup funnel instrumentation', () => {
 
   it('identifies the portal user with a server-computed hash, never the raw family id', () => {
     expect(layout).toContain('hashFamilyId(familyId)');
-    expect(layout).toContain('<IdentifyUser userId={analyticsId} />');
+    expect(layout).toContain('<IdentifyUser userId={analyticsId}');
     expect(layout).not.toContain('<IdentifyUser userId={familyId} />');
   });
 });

@@ -1,9 +1,11 @@
 /**
  * Click and request context saved on the Stripe Checkout Session for Meta CAPI.
  *
- * fbp/fbc cookies, client IP, and user agent are advertising matching fields,
- * not product analytics. They stay off Attribution so they never spread into
- * PostHog. Stripe session metadata only — not the subscription.
+ * fbp/fbc cookies, client IP, and user agent are advertising matching fields.
+ * They stay off Attribution. fbp and fbc never go to PostHog. The IP and UA
+ * are sent only as PostHog's `$ip` and `$raw_user_agent` on checkout and
+ * purchase, after the privacy gate. Stripe session metadata only — not the
+ * subscription.
  */
 
 export interface AdsCheckoutContext {

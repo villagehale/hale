@@ -312,22 +312,13 @@ describe('the sale button', () => {
   });
 
   it.each([undefined, 'TRUE', 'true\n'])(
-    'stays today’s link while the flag is %j',
+    'posts a tap while the flag is %j, and does not follow the link',
     async (value) => {
       vi.stubEnv(FLAG, value);
       const anchor = await mount('plus');
-      expect(await tap(anchor)).toBe(true);
-      vi.setSystemTime(Date.now() + 2_500);
-      window.history.replaceState(null, '', '/pricing?utm_source=meta');
       expect(await tap(anchor)).toBe(false);
-      expect(assigned).toEqual(['/api/checkout?tier=plus&utm_source=meta']);
-      vi.setSystemTime(Date.now() + 2_500);
-      consented();
-      const fetchImpl = vi.fn(async (_url: string, _init: RequestInit) => session());
-      vi.stubGlobal('fetch', fetchImpl);
-      await tap(anchor);
-      expect(fetchImpl.mock.calls[0]?.[1].method).toBeUndefined();
-      expect(posted).toEqual([]);
+      expect(posted).toHaveLength(1);
+      expect(assigned).toEqual([]);
     },
   );
 });

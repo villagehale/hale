@@ -519,7 +519,7 @@ export const PAYMENT_ENV_ONLY = [
     env: 'CHECKOUT_NEEDS_TAP_ENABLED',
     posthogKey: null,
     type: 'boolean' as const,
-    note: 'env-only; exact `true`; on the marketing site only a tap (a POST from the sale button) creates a Checkout Session, and a GET of the button link goes to /pricing. Read by apps/site only; nothing in PostHog may turn this on',
+    note: 'env-only; the key remains, and the env no longer reopens GET session creation (VIL-782 / VIL-903). A tap POST creates a Checkout Session. A GET creates one only for a same-origin click that sends the browser distinct id and session id. Read by apps/site only; nothing in PostHog may turn a link-preview checkout back on',
   },
   {
     env: 'HOMEPAGE_PRICING_CLICK_EVENT_ENABLED',

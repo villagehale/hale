@@ -52,8 +52,8 @@ function fireCheckoutPixel(
 
 /**
  * Consented click: create the session, fire InitiateCheckout with its id, then
- * go to Stripe. Without the pixel, the caller follows the link and the server
- * still sends CAPI on that GET. A failed fetch falls back to the same GET.
+ * go to Stripe. A failed fetch follows the link. That GET does not create a
+ * session: only a tap, or a click that sent both PostHog ids, does.
  */
 export async function openDirectCheckout(input: {
   href: string;
@@ -78,7 +78,7 @@ export async function openDirectCheckout(input: {
       return;
     }
   } catch {
-    // The GET below still creates one session.
+    // The GET below does not create a session. The caller lands on pricing.
   }
   input.assign(input.href);
 }

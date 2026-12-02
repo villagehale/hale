@@ -86,6 +86,35 @@ describe('POST /api/analytics/consent', () => {
     expect(res.headers.get('set-cookie')).toBeNull();
   });
 
+  it('skips a bot and a datacenter city, and still answers 200', async () => {
+    vi.stubEnv('FUNNEL_ATTRIBUTION_ENABLED', 'true');
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', 'ph_test_key');
+    const fetchImpl = vi.fn();
+    vi.stubGlobal('fetch', fetchImpl);
+    const bot = await POST(
+      new Request('https://www.villagehale.com/api/analytics/consent', {
+        method: 'POST',
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1)' },
+        body: JSON.stringify({ choice: 'granted' }),
+      }),
+    );
+    expect(bot.status).toBe(200);
+    expect(await bot.json()).toEqual({ status: 'skipped', reason: 'bot' });
+    const city = await POST(
+      new Request('https://www.villagehale.com/api/analytics/consent', {
+        method: 'POST',
+        headers: {
+          'user-agent': 'Mozilla/5.0',
+          'x-vercel-ip-city': 'Ashburn',
+        },
+        body: JSON.stringify({ choice: 'denied' }),
+      }),
+    );
+    expect(city.status).toBe(200);
+    expect(await city.json()).toEqual({ status: 'skipped', reason: 'datacenter' });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it('returns flag_off and does not call PostHog while the funnel flag is off', async () => {
     vi.stubEnv('FUNNEL_ATTRIBUTION_ENABLED', '');
     const fetchImpl = vi.fn();

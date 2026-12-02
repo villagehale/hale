@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse, after } from 'next/server';
+import { founderFamilyIdOrNull } from '~/lib/analytics/founder-family';
 import { deliverUnboundCheckoutPurchase, reportBillingPurchase } from '~/lib/billing/conversions';
 import { ensureFirstYearScheduleForEvent } from '~/lib/billing/first-year-schedule';
 import { recordBillingNoticeIntent } from '~/lib/billing/notices/record';
@@ -69,9 +70,10 @@ export async function POST(req: NextRequest, context: RouteContext) {
     });
     billingEvent = await withBoundFamily(db(), billingEvent);
     const applied = await applyStripeBillingEvent(billingEvent);
+    const founderFamilyId = await founderFamilyIdOrNull(db());
     if (applied.status === 'applied') {
       try {
-        await reportBillingPurchase(billingEvent);
+        await reportBillingPurchase(billingEvent, process.env, fetch, undefined, founderFamilyId);
       } catch (err) {
         console.warn('billing conversions: report failed', {
           err: err instanceof Error ? err.name : 'unknown',
@@ -81,7 +83,16 @@ export async function POST(req: NextRequest, context: RouteContext) {
     // No family yet. The claim lives inside the deliver function. A database
     // error propagates so Stripe retries; a send error does not.
     if (applied.status === 'unbound') {
-      await deliverUnboundCheckoutPurchase(db(), billingEvent);
+      await deliverUnboundCheckoutPurchase(
+        db(),
+        billingEvent,
+        process.env,
+        fetch,
+        undefined,
+        undefined,
+        undefined,
+        founderFamilyId,
+      );
     }
     if (applied.status === 'retry') {
       return NextResponse.json({ status: 'retry', reason: applied.reason }, { status: 503 });

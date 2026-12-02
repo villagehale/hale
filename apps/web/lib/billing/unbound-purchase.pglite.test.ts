@@ -1,5 +1,5 @@
 import { schema } from '@hale/db';
-import { checkoutEventId, checkoutPersonId } from '@hale/types';
+import { checkoutEventId } from '@hale/types';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createFakeFunnelSender } from '~/lib/analytics/funnel.testkit';
@@ -110,12 +110,10 @@ describe('deliverUnboundCheckoutPurchase', () => {
     });
     expect(second).toEqual({ status: 'skipped', reason: 'duplicate' });
     expect(otherEvent).toEqual({ status: 'skipped', reason: 'duplicate' });
-    const person = checkoutPersonId('cs_test_unbound_1');
-    expect(person).toMatch(/^cs:[a-f0-9]{64}$/);
     expect(seen).toEqual([
       {
         event: 'purchase',
-        distinctId: person,
+        distinctId: '0123456789abcdef',
         properties: {
           currency: 'CAD',
           value: 59,
@@ -131,16 +129,15 @@ describe('deliverUnboundCheckoutPurchase', () => {
         },
       },
     ]);
-    expect(order).toEqual(['alias', 'capture']);
-    expect(aliased).toEqual([['0123456789abcdef', person]]);
-    expect(JSON.stringify(seen)).not.toContain('0123456789abcdef');
+    expect(order).toEqual(['capture']);
+    expect(aliased).toEqual([]);
     expect(JSON.stringify(seen)).not.toContain('ph_distinct_id');
     expect(JSON.stringify(seen)).not.toContain('parent@example.com');
     expect(JSON.stringify(seen)).not.toContain('555');
     expect(funnel.sent).toHaveLength(1);
     expect(funnel.sent[0]).toMatchObject({
       event: 'checkout_completed',
-      distinctId: person,
+      distinctId: '0123456789abcdef',
       properties: {
         sku: 'promo_plus_annual',
         value: 59,

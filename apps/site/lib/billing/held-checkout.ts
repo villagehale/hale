@@ -94,8 +94,11 @@ export async function settleHeldCheckout(
     const sameLanguage =
       session.custom_text?.submit?.message === form.get('custom_text[submit][message]');
     // A visitor who has refused measurement since sends none of its ids, and Stripe would
-    // hand the ones on this session to Meta and PostHog when it is paid.
-    const carriesMore = Object.keys(session.metadata).some((key) => !form.has(`metadata[${key}]`));
+    // hand the ones on this session to Meta and PostHog when it is paid. ph_fallback_id
+    // is this server's person key for a click with no browser id. It is not one of those.
+    const carriesMore = Object.keys(session.metadata).some(
+      (key) => key !== 'ph_fallback_id' && !form.has(`metadata[${key}]`),
+    );
     if (url && samePrice && sameLanguage && !carriesMore) return { status: 'open', url };
     const expired = await fetch(`${SESSIONS}/${sessionId}/expire`, { method: 'POST', headers });
     return expired.ok ? { status: 'none' } : unsettled('expire', expired.status);

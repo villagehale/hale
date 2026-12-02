@@ -474,13 +474,16 @@ describe('the head script', () => {
     }
   });
 
-  it.each([undefined, 'TRUE', 'true\n'])('is not there while the flag is %j', async (value) => {
-    vi.stubEnv(FLAG, value);
-    expect(renderToStaticMarkup(createElement(EarlyTapScript))).toBe('');
-    const { container, button } = draw('plus');
-    await hydrate(container, 'plus');
-    expect(button.hasAttribute(TAP_READY_ATTRIBUTE)).toBe(false);
-  });
+  it.each([undefined, 'TRUE', 'true\n'])(
+    'is in the page even while the flag is %j, so a link GET is not the checkout',
+    async (value) => {
+      vi.stubEnv(FLAG, value);
+      expect(renderToStaticMarkup(createElement(EarlyTapScript))).toContain('form.submit');
+      const { container, button } = draw('plus');
+      await hydrate(container, 'plus');
+      expect(button.hasAttribute(TAP_READY_ATTRIBUTE)).toBe(true);
+    },
+  );
 
   it('is in the head of every page', () => {
     const layout = readFileSync(join(import.meta.dirname, '../../app/[locale]/layout.tsx'), 'utf8');

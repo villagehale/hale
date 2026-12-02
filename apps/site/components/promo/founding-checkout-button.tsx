@@ -99,9 +99,8 @@ export interface FoundingCheckoutLinkProps {
 }
 
 /**
- * The sale button. An anchor, so a click without `needsTap` is a GET that
- * redirects to Stripe. With it, a click is a POST, and following the link creates
- * nothing. Nothing on this site asks for a phone or an account first.
+ * The sale button. A click is a POST. Following the link creates nothing.
+ * Nothing on this site asks for a phone or an account first.
  */
 export function FoundingCheckoutButton({
   placement,

@@ -12,13 +12,16 @@ import {
 import { isCheckoutPrefetch } from './direct-checkout';
 
 /**
- * On, only a tap on a sale button opens a Checkout Session. Off, any GET of the
- * button's link does.
+ * A sale button opens Checkout with a tap. A GET of its link does not.
+ *
+ * VIL-782 put this behind CHECKOUT_NEEDS_TAP_ENABLED, default off, so a link
+ * preview still created a session. The env is ignored: the tap path is always
+ * on (VIL-903). The argument stays so callers that pass an env keep compiling.
  */
 export function checkoutNeedsTapEnabled(
-  env: Record<string, string | undefined> = process.env,
+  _env: Record<string, string | undefined> = process.env,
 ): boolean {
-  return env.CHECKOUT_NEEDS_TAP_ENABLED === 'true';
+  return true;
 }
 
 /** The tap's clock in milliseconds, then 32 random hex characters. */
