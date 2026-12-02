@@ -31,6 +31,7 @@ import {
   parseSignupOutput,
   sameProviderHttpsUrl,
 } from './outcome';
+import type { PageWitnessPorts } from './page-witness';
 import type { BrowserUsePlanResult } from './plan-engine';
 import { type ProviderSessionSeeder, holdsNothing, portalSessionOnly } from './seed';
 import type { ProviderStorageState } from './vault';
@@ -204,6 +205,8 @@ export interface BrowserUseEngineDeps {
   loadTask: (skill: string) => Promise<string>;
   sleep: (ms: number) => Promise<void>;
   now: () => Date;
+  /** Attaches over CDP to read which site a run's browser is on. Undefined connects with playwright-core. */
+  connect?: PageWitnessPorts['connect'];
 }
 
 export function failure(

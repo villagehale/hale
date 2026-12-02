@@ -4,11 +4,13 @@ import type { SignupIdentity } from '../types';
 import { runBrowserUsePlanForMode } from './assisted-engine';
 import { browserUseApi } from './client';
 import { type BrowserUseEngineDeps, runBrowserUseSignup } from './engine';
+import { PAGE_WITNESS_DEADLINE_MS } from './page-witness';
 import {
   type BrowserUsePlanInput,
   type PlanBinding,
   type PlanConfirmedFacts,
   type PlanEngineStep,
+  type PlanResumeToken,
   runBrowserUsePlanSignup,
 } from './plan-engine';
 
@@ -131,7 +133,26 @@ type Outputs = {
   paymentBreaks?: 'create' | 'poll';
 };
 
-function harness(outputs: Outputs, opts: { browserId?: string | null } = {}) {
+const CDP = 'wss://cdp.browser-use.test/fixture-cdp-token';
+type Attached = Awaited<ReturnType<NonNullable<BrowserUseEngineDeps['connect']>>>;
+
+/** A browser as code sees it over CDP: its tabs' addresses. */
+const showing = (addresses: string[], close: () => Promise<void>): Attached =>
+  ({
+    contexts: () => [{ pages: () => addresses.map((address) => ({ url: () => address })) }],
+    close,
+  }) as unknown as Attached;
+
+function harness(
+  outputs: Outputs,
+  opts: {
+    browserId?: string | null;
+    /** The tabs open when code attaches, by how many runs exist. Undefined: the payee's page. */
+    tabs?: (runs: number) => string[];
+    cdpUrl?: string | null;
+    connect?: BrowserUseEngineDeps['connect'];
+  } = {},
+) {
   const log: { method: string; path: string; body: Record<string, unknown> }[] = [];
   const skillOf = new Map<string, string>();
   let runs = 0;
@@ -188,13 +209,20 @@ function harness(outputs: Outputs, opts: { browserId?: string | null } = {}) {
         totalCostUsd: '0.0100',
       });
     }
-    if (path.startsWith('/browsers/')) return Response.json({ solveCaptchas: false });
+    if (path.startsWith('/browsers/')) {
+      return Response.json({
+        solveCaptchas: false,
+        cdpUrl: opts.cdpUrl === undefined ? CDP : opts.cdpUrl,
+      });
+    }
     if (path === '/sessions/bu-session-1/cost') {
       return Response.json({ sessionId: 'bu-session-1', totalCostUsd: '0.090000' });
     }
     throw new Error(`unexpected ${method} ${path}`);
   });
   let clock = NOW.getTime();
+  let attaches = 0;
+  let closes = 0;
   const deps: BrowserUseEngineDeps = {
     api: browserUseApi({ apiKey: 'test-key', fetch: fetchImpl }),
     seeder: null,
@@ -203,11 +231,32 @@ function harness(outputs: Outputs, opts: { browserId?: string | null } = {}) {
       clock += ms;
     },
     now: () => new Date(clock),
+    connect:
+      opts.connect ??
+      (async () => {
+        attaches += 1;
+        return showing(opts.tabs ? opts.tabs(runs) : [URL_], async () => {
+          closes += 1;
+        });
+      }),
   };
   const created = () =>
     log.filter((row) => row.method === 'POST' && row.path === '/runs').map((row) => row.body);
   const skills = () => created().map((body) => String(body.task).split('\n')[0]);
-  return { deps, skills, created, log };
+  const stopped = () =>
+    log
+      .filter((row) => row.method === 'PATCH' && row.body.action === 'stop')
+      .map((row) => row.path);
+  return {
+    deps,
+    skills,
+    created,
+    stopped,
+    log,
+    requests: () => log,
+    attaches: () => attaches,
+    closes: () => closes,
+  };
 }
 
 const binding = (over: Partial<PlanBinding> = {}): PlanBinding => ({
@@ -1263,4 +1312,261 @@ describe('a payment Hale cannot prove (BROWSER_USE_SIGNUP_HARDENING_ENABLED)', (
       charged: { cents: payment.amount_charged_cents },
     });
   });
+});
+
+/** VIL-825. Code reads which site the browser is on before the review and before the card: one
+ * https tab, on the registration link's own host. Every output below reports the approved cart,
+ * so off the payee is the only reason a run stops. */
+describe('which site the browser is really on (BROWSER_USE_SIGNUP_HARDENING_ENABLED)', () => {
+  const PLAN_SKILL = '# skill browser-use-plan-signup';
+  const REVIEW_SKILL = '# skill browser-use-checkout-review';
+  const FREE_REVIEW_SKILL = '# skill browser-use-free-review';
+  const FREE_CHECKOUT_SKILL = '# skill browser-use-free-checkout';
+  const PERFECTMIND = 'https://cityofexample.perfectmind.com/23938/Clients/BookMe4LandingPages';
+  const ON_CA = 'https://register.exampletown.on.ca/activities/detail/1';
+  const ELSEWHERE = 'https://pay.elsewhere.test/Checkout';
+  const on = (registrationUrl: string, path = '/Checkout') => new URL(path, registrationUrl).href;
+  const OFF_PAYEE = {
+    outcome: 'needs_human',
+    detail: 'payee_mismatch',
+    charged: 'nothing',
+    liveViewUrl: null,
+    checkoutUrl: null,
+    holdExpiresAt: null,
+  };
+
+  beforeEach(() => {
+    vi.stubEnv(HARDENING, 'true');
+  });
+
+  type Setup = {
+    registrationUrl?: string;
+    tabs?: string[];
+    cdpUrl?: null;
+    browserId?: null;
+  };
+
+  it.each<[string, Setup]>([
+    [
+      'another perfectmind.com tenant',
+      { registrationUrl: PERFECTMIND, tabs: ['https://othertown.perfectmind.com/Checkout'] },
+    ],
+    ['another *.on.ca host', { registrationUrl: ON_CA, tabs: ['https://pay.othertown.on.ca/'] }],
+    ['http on the payee host', { tabs: ['http://register.example-rec.test/Checkout'] }],
+    ['a look-alike host', { tabs: ['https://register.example-rec.test.pay-here.test/Checkout'] }],
+    ['two tabs on the payee host', { tabs: [on(URL_), on(URL_, '/Cart')] }],
+    ['no page', { tabs: ['about:blank'] }],
+    ['no cdpUrl', { cdpUrl: null }],
+    ['no browser', { browserId: null }],
+  ])('%s: no review run and no payment run', async (_case, setup) => {
+    const registrationUrl = setup.registrationUrl ?? URL_;
+    const outputs = { plan: { ...CHECKOUT, checkout_url: on(registrationUrl) }, payment: PAID };
+    const h = harness(outputs, {
+      ...(setup.tabs ? { tabs: () => setup.tabs as string[] } : {}),
+      ...(setup.cdpUrl === null ? { cdpUrl: null } : {}),
+      ...(setup.browserId === null ? { browserId: null } : {}),
+    });
+    const checkpoints: PlanResumeToken[] = [];
+    const { value, steps } = input({
+      registrationUrl,
+      onCheckpoint: async (resume) => {
+        checkpoints.push(resume);
+        return true;
+      },
+    });
+    const result = await runBrowserUsePlanSignup(value, h.deps);
+    expect(h.skills()).toEqual([PLAN_SKILL]);
+    expect(result).toMatchObject({ ...OFF_PAYEE, choiceIndex: 0, cartTotalCents: 8488 });
+    expect(steps.some((step) => step.step === 'payment')).toBe(false);
+    // Stopped before the review: no checkpoint says one may have started.
+    expect(checkpoints.some((resume) => 'reviewStarted' in resume)).toBe(false);
+    // No live view goes out, so the browser is stopped; with no browser id there is none.
+    expect(h.stopped()).toEqual(setup.browserId === null ? [] : ['/browsers/browser-1']);
+
+    // Control: the same run with its one tab on the registration's own host pays once.
+    const payee = harness(outputs, { tabs: () => [on(registrationUrl)] });
+    const paid = await runBrowserUsePlanSignup(input({ registrationUrl }).value, payee.deps);
+    expect(paid).toMatchObject({ outcome: 'completed', charged: { cents: 8488 } });
+    expect(payee.skills()).toEqual([PLAN_SKILL, REVIEW_SKILL, PAYMENT_SKILL]);
+  });
+
+  it('a connect that does not answer in time: no review run and no payment run, and it is let go when it answers', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      let attaching: () => void = () => undefined;
+      const attached = new Promise<void>((resolve) => {
+        attaching = resolve;
+      });
+      let answer: (browser: Attached) => void = () => undefined;
+      const h = harness(
+        { plan: CHECKOUT, payment: PAID },
+        {
+          connect: () => {
+            attaching();
+            return new Promise<Attached>((resolve) => {
+              answer = resolve;
+            });
+          },
+        },
+      );
+      const pending = runBrowserUsePlanSignup(input().value, h.deps);
+      await attached;
+      await vi.advanceTimersByTimeAsync(PAGE_WITNESS_DEADLINE_MS);
+      expect(await pending).toMatchObject(OFF_PAYEE);
+      expect(h.skills()).toEqual([PLAN_SKILL]);
+      const close = vi.fn(async () => undefined);
+      answer(showing([URL_], close));
+      await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ['another tenant of the same platform', PERFECTMIND, 'https://othertown.perfectmind.com/Pay'],
+    ['another site', URL_, ELSEWHERE],
+    ['http on the payee host', URL_, 'http://register.example-rec.test/Checkout'],
+  ])(
+    'a checkout address the run gave on %s stops before the review, the tab unread',
+    async (_case, registrationUrl, reported) => {
+      const h = harness(
+        { plan: { ...CHECKOUT, checkout_url: reported }, payment: PAID },
+        { tabs: () => [on(registrationUrl)] },
+      );
+      const result = await runBrowserUsePlanSignup(input({ registrationUrl }).value, h.deps);
+      expect(h.skills()).toEqual([PLAN_SKILL]);
+      expect(result).toMatchObject(OFF_PAYEE);
+      expect(h.attaches()).toBe(0);
+    },
+  );
+
+  it('one tab on the payee host pays once, read before the review and before the card (positive control)', async () => {
+    const h = harness({ plan: CHECKOUT, payment: PAID });
+    const result = await runBrowserUsePlanSignup(input().value, h.deps);
+    expect(result).toMatchObject({ outcome: 'completed', charged: { cents: 8488 } });
+    expect(h.skills()).toEqual([PLAN_SKILL, REVIEW_SKILL, PAYMENT_SKILL]);
+    expect(h.attaches()).toBe(2);
+    expect(h.closes()).toBe(2);
+  });
+
+  it('a redirect between the review and the card: the review ran, no payment run', async () => {
+    const h = harness(
+      { plan: CHECKOUT, payment: PAID },
+      { tabs: (runs) => (runs < 2 ? [on(URL_)] : [ELSEWHERE]) },
+    );
+    const { value, steps } = input();
+    const result = await runBrowserUsePlanSignup(value, h.deps);
+    expect(h.skills()).toEqual([PLAN_SKILL, REVIEW_SKILL]);
+    // The review's answer was read, so nothing was charged.
+    expect(result).toMatchObject({ ...OFF_PAYEE, cartTotalCents: 8488 });
+    expect(steps.some((step) => step.step === 'payment')).toBe(false);
+    expect(h.stopped()).toEqual(['/browsers/browser-1']);
+  });
+
+  describe('the $0 branch', () => {
+    const free = () =>
+      input({
+        binding: binding({ approved: FREE_APPROVED, freeCheckoutEnabled: true }),
+        maxPriceCents: 0,
+        paymentEnabled: false,
+      }).value;
+    // PR 4: hardened, a $0 order with no amount read is not completed, so this one reads $0.
+    const outputs = {
+      plan: FREE_CHECKOUT,
+      review: FREE_REVIEW,
+      payment: { ...FREE_PLACED, amount_charged_cents: 0 },
+    };
+
+    it.each<[string, (runs: number) => string[], string[]]>([
+      ['before the review', () => [ELSEWHERE], [PLAN_SKILL]],
+      [
+        'between the review and placing it',
+        (runs) => (runs < 2 ? [on(URL_)] : [ELSEWHERE]),
+        [PLAN_SKILL, FREE_REVIEW_SKILL],
+      ],
+    ])('off the payee %s: the order is not placed', async (_case, tabs, created) => {
+      const h = harness(outputs, { tabs });
+      const result = await runBrowserUsePlanSignup(free(), h.deps);
+      expect(h.skills()).toEqual(created);
+      expect(result).toMatchObject(OFF_PAYEE);
+    });
+
+    it('on the payee: placed (positive control)', async () => {
+      const h = harness(outputs);
+      const result = await runBrowserUsePlanSignup(free(), h.deps);
+      expect(result).toMatchObject({ outcome: 'completed', charged: { cents: 0 } });
+      expect(h.skills()).toEqual([PLAN_SKILL, FREE_REVIEW_SKILL, FREE_CHECKOUT_SKILL]);
+      expect(h.attaches()).toBe(2);
+    });
+  });
+
+  it('no address, CDP address or live view is in anything the run hands out, and the log names the code', async () => {
+    const logged: unknown[] = [];
+    for (const level of ['log', 'info', 'warn', 'error'] as const) {
+      vi.spyOn(console, level).mockImplementation((...args: unknown[]) => {
+        logged.push(args);
+      });
+    }
+    const checkpoints: unknown[] = [];
+    const h = harness({ plan: CHECKOUT, payment: PAID }, { tabs: () => [ELSEWHERE] });
+    const { value, steps } = input({
+      onCheckpoint: async (resume) => {
+        checkpoints.push(resume);
+        return true;
+      },
+    });
+    const result = await runBrowserUsePlanSignup(value, h.deps);
+    vi.restoreAllMocks();
+    const handedOut = JSON.stringify([result, h.created(), steps, checkpoints, logged]);
+    expect(handedOut).not.toContain('pay.elsewhere.test');
+    expect(handedOut).not.toContain('fixture-cdp-token');
+    expect(handedOut).not.toContain('fixture-live-view-token');
+    expect(JSON.stringify(logged)).toContain('other_host');
+  });
+});
+
+/** VIL-825. Off, the run never looks at the browser: what it sends Browser Use is main's. */
+describe('the payee check off (BROWSER_USE_SIGNUP_HARDENING_ENABLED)', () => {
+  const PAID_REQUESTS = [
+    'POST /runs',
+    'GET /runs/run-1/status',
+    'GET /runs/run-1/events?after=0&include_output=false',
+    'GET /browsers/browser-1',
+    'GET /runs/run-1',
+    'POST /runs',
+    'GET /runs/run-2/status',
+    'GET /runs/run-2/events?after=0&include_output=false',
+    'GET /runs/run-2',
+    'POST /runs',
+    'GET /runs/run-3/status',
+    'GET /runs/run-3/events?after=0&include_output=false',
+    'GET /runs/run-3',
+    'PATCH /browsers/browser-1',
+    'GET /sessions/bu-session-1/cost',
+  ];
+
+  it.each(['', 'false', 'TRUE', '1', 'true\n'])(
+    '%j: the request log is the same whatever the browser shows, and is main’s',
+    async (off) => {
+      vi.stubEnv(HARDENING, off);
+      const run = async (opts: Parameters<typeof harness>[1]) => {
+        const h = harness({ plan: CHECKOUT, payment: PAID }, opts);
+        const result = await runBrowserUsePlanSignup(input().value, h.deps);
+        return { result, requests: h.requests(), attaches: h.attaches() };
+      };
+      const payee = await run({});
+      const elsewhere = await run({ tabs: () => ['https://pay.elsewhere.test/Checkout'] });
+      const unseen = await run({
+        cdpUrl: null,
+        connect: async () => {
+          throw new Error('must not attach');
+        },
+      });
+      expect(payee.result).toMatchObject({ outcome: 'completed', charged: { cents: 8488 } });
+      expect(elsewhere).toEqual(payee);
+      expect(unseen.requests).toEqual(payee.requests);
+      expect(payee.attaches).toBe(0);
+      expect(payee.requests.map((row) => `${row.method} ${row.path}`)).toEqual(PAID_REQUESTS);
+    },
+  );
 });

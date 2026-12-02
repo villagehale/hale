@@ -815,6 +815,10 @@
     "file": "signup-page-words.md",
     "sha256": "e2e12a2f64d8886cfba932c988c4987174fb36c9fda62905d98b2164be03eefd"
   },
+  "signup-plan-hardening.md": {
+    "file": "signup-plan-hardening.md",
+    "sha256": "8305200e0f8e43a9b123c143b014f9f44a04a1d652ca4bb139f12d5de13ac561"
+  },
   "signup-plan-read-terms.md": {
     "file": "signup-plan-read-terms.md",
     "sha256": "0b08905caf37f60aee5bcb91aa76918f661268eb14e08b0ec2072218741a39ff"

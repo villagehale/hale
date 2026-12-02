@@ -81,6 +81,7 @@ import {
   requestStopForRunningPlans,
   savePlanResume,
 } from './store';
+import type { PlanReplyFacts } from './writer';
 
 // Invented hosts and details only. The Browser Use engine is its own tested unit
 // (plan-engine.test.ts); here a stand-in runner reports steps the way it does.
@@ -2722,6 +2723,7 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
   const PLAN_SKILL = '# skill browser-use-plan-signup';
   const REVIEW_SKILL = '# skill browser-use-checkout-review';
   const PAYMENT_SKILL = '# skill browser-use-saved-card-payment';
+  const CDP_URL = 'wss://cdp.browser-use.test/fixture-cdp-token';
   const page = (site: string, offerId: string) => `Hale: ops page. site ${site}. ref ${offerId}.`;
   const runUnread = (offerId: string) => page('registration_run_unread', offerId);
 
@@ -2799,8 +2801,11 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
     midRun?: () => Promise<unknown>;
     /** The payment run's answer, when not a confirmed payment of the cart total. */
     payment?: Record<string, unknown>;
+    /** The tabs code sees when it attaches to the browser. Undefined: the registration page. */
+    tabs?: string[];
   }) {
     const created: string[] = [];
+    const stopped: string[] = [];
     let landed = false;
     const fetchImpl = async (url: string, init: RequestInit) => {
       const path = new URL(url).pathname.replace('/api/v4', '');
@@ -2850,8 +2855,10 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
       if (path === '/sessions/bu-session-1/cost') {
         return Response.json({ sessionId: 'bu-session-1', totalCostUsd: '0.060000' });
       }
-      if (path.startsWith('/browsers/'))
-        return Response.json({ solveCaptchas: answers.breaks === 'solver_on' });
+      if (path.startsWith('/browsers/')) {
+        if (init.method === 'PATCH') stopped.push(path);
+        return Response.json({ solveCaptchas: answers.breaks === 'solver_on', cdpUrl: CDP_URL });
+      }
       throw new Error(`unexpected ${init.method} ${path}`);
     };
     const engine: BrowserUseEngineDeps = {
@@ -2860,6 +2867,15 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
       loadTask: async (skill) => `# skill ${skill}`,
       sleep: async () => undefined,
       now: () => NOW,
+      connect: async () =>
+        ({
+          contexts: () => [
+            {
+              pages: () => (answers.tabs ?? [AUTO_URL]).map((address) => ({ url: () => address })),
+            },
+          ],
+          close: async () => undefined,
+        }) as never,
     };
     const runner: PlanSignupRunner = {
       run: (input) => runBrowserUsePlanSignup(input, engine),
@@ -2868,7 +2884,7 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
         throw new Error('no payment under way');
       },
     };
-    return { runner, created };
+    return { runner, created, stopped };
   }
 
   type Family = Awaited<ReturnType<typeof plannedFamily>>;
@@ -3950,6 +3966,77 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
     });
     // A run that was read, ended with its row and charged nothing holds no one.
     expect(await arm('true', SOLD_OUT, 'ends')).toEqual({ seenUnhardened: false, joins: [true] });
+  });
+
+  // VIL-825. Off the payee, the run stops unpaid and hands out no browser, so the parent's text
+  // carries the stored registration link. A text the writer cannot write is not sent.
+  it('a browser off the payee: stopped unpaid and no browser handed out; the text carries the stored link, and one the writer cannot write is not sent and pages #ops', async () => {
+    vi.stubEnv(HARDENING, 'true');
+    const posted = stubOpsSlack();
+    const sweep = async (text: string | null) => {
+      const family = await boundFamily();
+      const engine = realEngine({ first: AT_CHECKOUT, tabs: ['https://pay.elsewhere.test/Pay'] });
+      const written: PlanReplyFacts[] = [];
+      const sent: string[] = [];
+      const notifyParent = createPlanNotifier(db.database, {
+        writer: {
+          write: async (facts) => {
+            written.push(facts);
+            return text;
+          },
+        },
+        transport: {
+          send: vi.fn(async (message: { to: string; body: string }) => {
+            sent.push(message.body);
+            return { providerMessageId: `prov-${sent.length}` };
+          }),
+        } as unknown as ChannelTransport,
+        now: () => NOW,
+      });
+      const result = await runDueSignupPlans(
+        db.database,
+        { now: NOW },
+        { runner: engine.runner, autoHosts: [AUTO_HOST], notifyParent },
+      );
+      const summary = summaryOf(result, family.offerId);
+      return { family, engine, written, sent, summary, rows: await steps(family.offerId) };
+    };
+    const ENDING = { outcome: 'needs_human', detail: 'payee_mismatch' };
+
+    const unwritten = await sweep(null);
+    const offerId = unwritten.family.offerId;
+    expect(unwritten.engine.created).toEqual([PLAN_SKILL]);
+    expect(unwritten.engine.stopped).toEqual(['/browsers/browser-1']);
+    expect(unwritten.summary).toEqual({ offerId, ...ENDING, notice: 'failed' });
+    expect(unwritten.rows.at(-1)).toMatchObject({
+      step: 'plan_finished',
+      ...ENDING,
+      charged: 'nothing',
+      notice: 'failed',
+    });
+    expect(unwritten.rows.map((row) => row.step)).not.toContain('plan_payment');
+    expect(unwritten.written[0]?.run).toMatchObject({
+      ...ENDING,
+      charged: 'nothing',
+      liveBrowser: false,
+    });
+    expect(unwritten.sent).toEqual([]);
+
+    // Control: a text the writer wrote goes, with the stored registration link and no browser.
+    const sentOne = await sweep('Hale stopped before the checkout. You can register at the link.');
+    expect(sentOne.summary).toMatchObject({ ...ENDING, notice: 'sent' });
+    expect(sentOne.sent).toEqual([
+      `Hale stopped before the checkout. You can register at the link.\n${AUTO_URL}`,
+    ]);
+
+    // Paged once, for the text that was not written (hardened, the run's page: PR 8).
+    expect(posted).toEqual([
+      `Hale: ops page. site registration_notice_failed. charged nothing. ref ${offerId}.`,
+    ]);
+    const handedOut = JSON.stringify([unwritten, sentOne.rows, sentOne.written, posted]);
+    expect(handedOut).not.toContain('pay.elsewhere.test');
+    expect(handedOut).not.toContain('fixture-cdp-token');
+    expect(handedOut).not.toContain('fixture-live-view-token');
   });
 });
 
