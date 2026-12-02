@@ -35,3 +35,20 @@ export const THREAD_ONBOARDING_V2_ENABLED_ENV = 'THREAD_ONBOARDING_V2_ENABLED';
 export function threadOnboardingV2Enabled(): boolean {
   return isEnabled('thread-onboarding-v2') && coldStartLadderEnabled();
 }
+
+/**
+ * VIL-883 — a no or a later to the one Google link stands.
+ *
+ * Off unless GOOGLE_DECLINE_KEPT_ENABLED is exactly `true`. Dark, a draft the judge
+ * refused takes its no or later to Google with it: the retry is written from the Google
+ * step again unless the answer was a plain no, and a turn that sends nothing leaves Google
+ * the open item, so the next reply must ask it again. Lit, the model's no or later is kept
+ * like a fact the parent gave. A yes is never kept from a draft that was not sent. The
+ * Google item exists only while THREAD_ONBOARDING_V2_ENABLED is on.
+ */
+export const GOOGLE_DECLINE_KEPT_ENABLED_ENV = 'GOOGLE_DECLINE_KEPT_ENABLED';
+
+/** Exact `true`. A trailing newline stays off. */
+export function googleDeclineKeptEnabled(): boolean {
+  return isEnabled('google-decline-kept');
+}

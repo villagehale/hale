@@ -108,7 +108,7 @@ async function estimate() {
   for (const fixture of THREAD_V2_FIXTURES) {
     const input = inputFor(fixture);
     const tokens =
-      estimateTokens((await voice.friendVoiceSystem(input, false)).system) +
+      estimateTokens((await voice.friendVoiceSystem(input, fixture.prompt === 'short')).system) +
       estimateTokens(JSON.stringify(voice.friendVoiceContext(input))) +
       estimateTokens(voice.onboardingReplyToolSchema(input));
     usd += (tokens / 1e6) * price.input + (voice.onboardingReplyMaxTokens() / 1e6) * price.output;
@@ -147,7 +147,7 @@ async function record() {
     const result = await cachedToolCall({
       tag,
       lane,
-      system: (await voice.friendVoiceSystem(input, false)).system,
+      system: (await voice.friendVoiceSystem(input, fixture.prompt === 'short')).system,
       userMessage: JSON.stringify(voice.friendVoiceContext(input)),
       toolName: voice.ONBOARDING_REPLY_TOOL,
       toolDescription: voice.ONBOARDING_REPLY_TOOL_DESCRIPTION,
@@ -170,15 +170,19 @@ async function record() {
       console.info(`FAIL  ${fixture.id.padEnd(28)} refused:${result.refused}`);
       continue;
     }
-    // The production judge for this step, with the link this turn carries.
+    // The production judge for the step code judges, with the link this turn carries.
     const judged = fixture.sendable
-      ? voice.judgeFriendReply(String(result.value?.reply ?? ''), input, {
-          linkFollows: fixture.linkFollows === true,
-          linkAbove: fixture.linkAbove === true,
-          ahaMention: result.value?.ahaMention ?? null,
-          yesToLink: result.value?.connectGoogle === true && input.step === 'google',
-          offered: result.value?.connectorsOffered,
-        })
+      ? voice.judgeFriendReply(
+          String(result.value?.reply ?? ''),
+          { ...input, step: fixture.judgedAs ?? input.step },
+          {
+            linkFollows: fixture.linkFollows === true,
+            linkAbove: fixture.linkAbove === true,
+            ahaMention: result.value?.ahaMention ?? null,
+            yesToLink: result.value?.connectGoogle === true && input.step === 'google',
+            offered: result.value?.connectorsOffered,
+          },
+        )
       : null;
     const misses = threadV2Misses(fixture, result.value, { judged });
     if (misses.length > 0) failed += 1;

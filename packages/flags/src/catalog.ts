@@ -281,6 +281,10 @@ export const FLAGS = [
   // and ONE Google link that connects Gmail and Calendar together. Exact `true`.
   // Env-only: read with no family id, so a PostHog 100% rollout would light it (VIL-755).
   exact('thread-onboarding-v2', 'THREAD_ONBOARDING_V2_ENABLED', { envOnly: true }),
+  // VIL-883. A no or a later to the one Google link stands when the reply to it is refused:
+  // the retry starts after it, and a turn that sends nothing still moves the walk on. Exact
+  // `true`. Env-only, like the walk it rides.
+  exact('google-decline-kept', 'GOOGLE_DECLINE_KEPT_ENABLED', { envOnly: true }),
   // VIL-758. A texted /connect link signs nobody in by itself: it takes a code texted to
   // the number held for the parent it names. Exact `true`. Env-only: read before any family
   // is known, so a PostHog 100% rollout must never be able to light it.

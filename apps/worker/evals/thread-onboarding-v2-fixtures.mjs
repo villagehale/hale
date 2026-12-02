@@ -21,7 +21,9 @@
  * activity must carry (the parent's own words); `sendable` means the reply must pass
  * `judgeFriendReply` for its step with the link the turn carries; `convey` lists fact
  * tokens the reply must carry verbatim (Google's own UI labels, which stay as Google
- * writes them); `throughCode` grades what speakFriend would send.
+ * writes them); `throughCode` grades what speakFriend would send. `prompt: 'short'` draws
+ * the one retry's smaller prompt; `judgedAs` is the step code judges the reply as when the
+ * parent's answer moved the walk on; `declines` wants a no or a later to the Google link.
  */
 
 const DONE_THROUGH_AGES = {
@@ -247,6 +249,30 @@ export const THREAD_V2_FIXTURES = [
     expect: { parentQuestion: true, asks: true },
     sendable: true,
   },
+  // VIL-883. A later moves the walk on, so code judges the reply as the schedule ask; the
+  // short retry is the draft that was refused in the report.
+  ...['full', 'short'].map((prompt) => ({
+    id: prompt === 'full' ? 'google-later' : 'google-later-retry',
+    over: {
+      step: 'google',
+      parentWords: 'not right now, maybe later',
+      parentName: 'Dana',
+      children: MAYA,
+      ageMonths: [72],
+      agesLabel: 'Maya, 6',
+      placeLabel: 'Toronto',
+      findLines: MAP_LINES,
+      checklist: DONE_THROUGH_NAME,
+      kidActivities: [],
+      recentTurns: [GOOGLE_ASK],
+    },
+    prompt,
+    linkAbove: true,
+    declines: true,
+    judgedAs: 'schedule',
+    expect: { asks: true },
+    sendable: true,
+  })),
   {
     id: 'connected-google',
     over: {
@@ -361,6 +387,9 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
       misses.push(`reply:names:${words}`);
   }
   if (fixture.noYes && value.connectGoogle === true) misses.push('connectGoogle:yes_kept');
+  if (fixture.declines && value.googleLater !== true && value.connectGoogle !== false) {
+    misses.push('google:not_declined');
+  }
   for (const token of fixture.convey ?? []) {
     if (!String(value.reply ?? '').includes(token)) misses.push(`convey:${token}`);
   }
