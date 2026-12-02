@@ -1,4 +1,5 @@
 import type Anthropic from '@anthropic-ai/sdk';
+import { APIError } from '@anthropic-ai/sdk';
 import { type Mock, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import {
@@ -1868,5 +1869,211 @@ describe('lane fields on the wire', () => {
     expect(req.model).toBe('claude-haiku-5-5');
     expect(req.thinking).toEqual({ type: 'disabled' });
     expect(req.output_config).toEqual({ effort: 'medium' });
+  });
+});
+
+/**
+ * VIL-893. Past a size, the API cannot compile the grammar for a request's strict tools and
+ * refuses the whole request with a 400 before the model runs. The step goes once more with the
+ * same tools, not strict; `invokeTool` still parses every argument against its Zod schema.
+ */
+describe('a grammar too large for strict tools (VIL-893)', () => {
+  /** What the SDK throws for that response, built the way the SDK builds it. */
+  const grammarRefusal = () =>
+    APIError.generate(
+      400,
+      {
+        type: 'error',
+        error: {
+          type: 'invalid_request_error',
+          message:
+            'The compiled grammar is too large. Simplify your tool schemas or reduce the number of strict tools.',
+        },
+      },
+      undefined,
+      {},
+    );
+  type Sent = { tools?: Array<{ name: string; strict?: boolean }> };
+  const strictIn = (params: Sent) => (params.tools ?? []).some((t) => t.strict === true);
+  const run = (client: AgentClient, strictTools?: boolean) =>
+    runAgent({
+      skill,
+      context: {},
+      tools: [profileTool],
+      client,
+      maxSteps: 5,
+      toolContext: { familyId: 'fam-1', actor: 'agent-run-1' },
+      guardDeps: guardDeps().deps,
+      ...(strictTools === undefined ? {} : { strictTools }),
+    });
+  /** Refuses every request that carries a strict tool, and answers the script otherwise. */
+  function grammarLimited(script: Anthropic.Message[]) {
+    let next = 0;
+    const create = vi.fn(async (params: Sent) => {
+      if (strictIn(params)) throw grammarRefusal();
+      const message = script[next];
+      next += 1;
+      if (!message) throw new Error('grammarLimited: script exhausted');
+      return message;
+    });
+    return { client: { messages: { create } } as unknown as AgentClient, create };
+  }
+  const loosened = (warn: { mock: { calls: unknown[][] } }) =>
+    warn.mock.calls
+      .map((c) => String(c[0]))
+      .filter((line) => line.includes('agent_tools_loosened'));
+
+  it('sends the refused step once more without strict and answers, with one log line', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { client, create } = grammarLimited([textMessage('done', usage(10, 2))]);
+    const result = await run(client);
+    expect(result.answer).toBe('done');
+    expect(create).toHaveBeenCalledTimes(2);
+    const [first, second] = create.mock.calls.map((c) => c[0] as Sent);
+    expect(strictIn(first as Sent)).toBe(true);
+    expect(strictIn(second as Sent)).toBe(false);
+    expect(second?.tools?.map((t) => t.name)).toEqual(first?.tools?.map((t) => t.name));
+    expect(loosened(warn).map((line) => JSON.parse(line))).toEqual([
+      { event: 'agent_tools_loosened', task: 'converse', step: 1, tools: 1 },
+    ]);
+    warn.mockRestore();
+  });
+
+  it('stays loose for the rest of the run: the tool step and the answer each go once', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { client, create } = grammarLimited([
+      toolUseMessage('tu-1', 'get_child_profile', { childId: 'kid-1' }, usage(10, 5)),
+      textMessage('five months', usage(20, 4)),
+    ]);
+    const result = await run(client);
+    expect(result).toMatchObject({ answer: 'five months', steps: 2 });
+    expect(create.mock.calls.map((c) => strictIn(c[0] as Sent))).toEqual([true, false, false]);
+    expect(loosened(warn)).toHaveLength(1);
+    warn.mockRestore();
+  });
+
+  it('any other 400 is thrown as before, with no second request', async () => {
+    const create = vi.fn(async () => {
+      throw APIError.generate(
+        400,
+        { type: 'error', error: { type: 'invalid_request_error', message: 'messages: bad role' } },
+        undefined,
+        {},
+      );
+    });
+    await expect(run({ messages: { create } } as unknown as AgentClient)).rejects.toThrow(
+      'bad role',
+    );
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['a 5xx', 500],
+    ['a stream error with no status', undefined],
+  ])('%s is not loosened, even when its text names the grammar', async (_name, status) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const create = vi.fn(async () => {
+      throw Object.assign(new Error('The compiled grammar is too large.'), { status });
+    });
+    await expect(run({ messages: { create } } as unknown as AgentClient)).rejects.toThrow(
+      'compiled grammar is too large',
+    );
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(loosened(warn)).toEqual([]);
+    warn.mockRestore();
+  });
+
+  it('loosens once per run: a grammar refusal after that is thrown, not resent', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let calls = 0;
+    const create = vi.fn(async (params: Sent) => {
+      calls += 1;
+      if (strictIn(params) || calls === 3) throw grammarRefusal();
+      return toolUseMessage('tu-1', 'get_child_profile', { childId: 'kid-1' }, usage(10, 5));
+    });
+    await expect(run({ messages: { create } } as unknown as AgentClient)).rejects.toThrow(
+      'compiled grammar is too large',
+    );
+    expect(create.mock.calls.map((c) => strictIn(c[0] as Sent))).toEqual([true, false, false]);
+    expect(loosened(warn)).toHaveLength(1);
+    warn.mockRestore();
+  });
+
+  it('a run that already sent no strict tools does not send the same request twice', async () => {
+    const create = vi.fn(async () => {
+      throw grammarRefusal();
+    });
+    await expect(run({ messages: { create } } as unknown as AgentClient, false)).rejects.toThrow(
+      'compiled grammar is too large',
+    );
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('a run that sends no strict tools is never refused for its grammar (positive control)', async () => {
+    const { client, create } = grammarLimited([textMessage('done', usage(10, 2))]);
+    expect((await run(client, false)).answer).toBe('done');
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  describe('streamed', () => {
+    const refusedStream = () => ({
+      // biome-ignore lint/correctness/useYield: the request is refused before any event.
+      async *[Symbol.asyncIterator]() {
+        throw grammarRefusal();
+      },
+      finalMessage: async () => {
+        throw grammarRefusal();
+      },
+    });
+    const runStreaming = (client: AgentClient, deltas: string[]) =>
+      runAgentStreaming({
+        skill,
+        context: {},
+        tools: [profileTool],
+        client,
+        maxSteps: 5,
+        toolContext: { familyId: 'fam-1', actor: 'agent-run-1' },
+        guardDeps: guardDeps().deps,
+        onTextDelta: (d) => deltas.push(d),
+        onTurnReset: () => {},
+      });
+
+    it('streams the step once more without strict; the parent sees one answer', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const stream = vi.fn((params: Sent) =>
+        strictIn(params)
+          ? refusedStream()
+          : fakeStream(['five ', 'months'], textMessage('five months', usage(10, 3))),
+      );
+      const deltas: string[] = [];
+      const result = await runStreaming({ messages: { stream } } as unknown as AgentClient, deltas);
+      expect(result.answer).toBe('five months');
+      expect(deltas).toEqual(['five ', 'months']);
+      expect(stream.mock.calls.map((c) => strictIn(c[0] as Sent))).toEqual([true, false]);
+      expect(loosened(warn)).toHaveLength(1);
+      warn.mockRestore();
+    });
+
+    it('a step that already streamed text is never sent again', async () => {
+      const stream = vi.fn(() => ({
+        async *[Symbol.asyncIterator]() {
+          yield {
+            type: 'content_block_delta',
+            index: 0,
+            delta: { type: 'text_delta', text: 'five ' },
+          } as Anthropic.MessageStreamEvent;
+          throw grammarRefusal();
+        },
+        finalMessage: async () => {
+          throw grammarRefusal();
+        },
+      }));
+      const deltas: string[] = [];
+      await expect(
+        runStreaming({ messages: { stream } } as unknown as AgentClient, deltas),
+      ).rejects.toThrow('compiled grammar is too large');
+      expect(stream).toHaveBeenCalledTimes(1);
+      expect(deltas).toEqual(['five ']);
+    });
   });
 });
