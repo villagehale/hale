@@ -923,8 +923,9 @@ async function runOnePlan(
       });
     }
     // VIL-874. Nobody told the parent how the run ended. After the last row, so paging never
-    // holds it. Hardening no longer decides whether #ops hears it.
-    if (notice === 'failed') {
+    // holds it. Hardening no longer decides whether #ops hears it. A take-back already paged
+    // this same failure on its own site, and one plan is paged once.
+    if (notice === 'failed' && !takeBackUnverified) {
       const page = await pageUnheardPlan(
         database,
         plan.offerId,
