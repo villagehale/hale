@@ -574,14 +574,17 @@ describe('carrying out plans at the open', () => {
   );
 
   it.each([
-    ['exactly `true`', 'true', true],
-    ['`true` with a trailing newline', 'true\n', false],
-    ['unset', '', false],
+    ['exactly `true`', 'true', 'true', true],
+    ['`true` with a trailing newline', 'true\n', 'true', false],
+    ['unset', '', 'true', false],
+    // VIL-871: payment never resolves on without the hardening flag.
+    ['exactly `true` with the hardening flag unset', 'true', '', false],
   ])(
     'a bound plan: the pay step obeys the env-only payment kill switch: %s',
-    async (_name, value, expected) => {
+    async (_name, value, hardening, expected) => {
       vi.stubEnv('REGISTRATION_PREFLIGHT_ENABLED', 'true');
       vi.stubEnv(BROWSER_USE_SIGNUP_PAYMENT_ENABLED_ENV, value);
+      vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', hardening);
       const family = await plannedFamily();
       await bindTerms(family);
       const { runner, inputs } = engineLike(PAID);
@@ -2979,9 +2982,12 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
     expect((await steps(off.family.offerId)).map((s) => s.step)).not.toContain('plan_payment');
     expect(off.paged).toEqual([]);
     expect(await mayHaveCharged(off.family)).toBe(false);
-    // Main: nothing holds the next yes, so the saved card pays.
-    expect(summaryOf(off.after, off.next.offerId)).toMatchObject({ outcome: 'completed' });
-    expect(off.second.created).toEqual([PLAN_SKILL, REVIEW_SKILL, PAYMENT_SKILL]);
+    // Nothing holds the next yes, and without the hardening flag no card pays (VIL-871).
+    expect(summaryOf(off.after, off.next.offerId)).toMatchObject({
+      outcome: 'needs_human',
+      detail: 'payment_off',
+    });
+    expect(off.second.created).toEqual([PLAN_SKILL]);
 
     const on = await arm('true');
     // Only what was charged and the page differ from main.
@@ -3072,16 +3078,19 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
     };
     const ENDING = { outcome: 'needs_human', detail: 'unconfirmed', amountChargedCents: 9800 };
 
+    // Without the hardening flag no card pays (VIL-871), so no payment is left unconfirmed.
     const off = await arm('');
     expect(await finished(off.family.offerId)).toMatchObject({
-      ...ENDING,
-      charged: { cents: 9800 },
+      outcome: 'needs_human',
+      detail: 'payment_off',
     });
     expect(off.paged).toEqual([]);
     expect(await mayHaveCharged(off.family)).toBe(false);
-    // Main: nothing holds the next yes, so the saved card pays again.
-    expect(summaryOf(off.after, off.next.offerId)).toMatchObject({ outcome: 'completed' });
-    expect(off.second.created).toEqual([PLAN_SKILL, REVIEW_SKILL, PAYMENT_SKILL]);
+    expect(summaryOf(off.after, off.next.offerId)).toMatchObject({
+      outcome: 'needs_human',
+      detail: 'payment_off',
+    });
+    expect(off.second.created).toEqual([PLAN_SKILL]);
 
     const on = await arm('true');
     expect(await finished(on.family.offerId)).toMatchObject({ ...ENDING, charged: 'unknown' });
@@ -3145,10 +3154,10 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
   };
 
   it('a sweep that dies after handing the plan back, before its last row: the next yes on that class is held unpaid; off, it pays', async () => {
-    // Main: the row that would hold the next yes was never written, so the saved card pays.
+    // Off, nothing holds the next yes, and without the hardening flag no card pays (VIL-871).
     const off = await thenTheNextYes('', PAYMENT_ENTERED, true);
-    expect(off.summary).toMatchObject({ outcome: 'completed' });
-    expect(off.created).toEqual(PAYS);
+    expect(off.summary).toMatchObject({ outcome: 'needs_human', detail: 'payment_off' });
+    expect(off.created).toEqual([PLAN_SKILL]);
 
     const on = await thenTheNextYes('true', PAYMENT_ENTERED, true);
     expect(on.summary).toMatchObject({ outcome: 'needs_human', detail: 'prior_charge_unknown' });
@@ -3203,8 +3212,12 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
     ['create_5xx', '', false],
   ])('the same death after %s, hardened %j: held %s', async (breaks, flag, heldUnpaid) => {
     const next = await thenTheNextYes(flag, PAYMENT_ENTERED, true, true, breaks);
-    expect(next.created).toEqual(heldUnpaid ? [PLAN_SKILL] : PAYS);
-    if (heldUnpaid) expect(next.summary).toMatchObject({ detail: 'prior_charge_unknown' });
+    // Off, the next yes is not held, and no card pays without the hardening flag (VIL-871).
+    const paysAt = flag === 'true' ? PAYS : [PLAN_SKILL];
+    expect(next.created).toEqual(heldUnpaid ? [PLAN_SKILL] : paysAt);
+    expect(next.summary).toMatchObject({
+      detail: heldUnpaid ? 'prior_charge_unknown' : flag === 'true' ? 'none' : 'payment_off',
+    });
   });
 
   it('a review nobody read keeps the review page: a review ran', async () => {
@@ -3750,6 +3763,8 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
   it('a claim whose run id was never stored is not run again, and the next yes is held unpaid; off, it is run again and paid for', async () => {
     const arm = async (flag: string, claimed: boolean) => {
       vi.stubEnv(HARDENING, flag);
+      // An arm whose cart went to the parent keeps its allowance: each arm starts with the reserve free.
+      await db.database.update(schema.authorizedSignupOffers).set({ browserUseCostUsd: null });
       const posted = stubOpsSlack();
       const family = await boundFamily();
       await withSeasonSlot(family);
@@ -3776,8 +3791,9 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
       };
     };
 
+    // Off, the claim is run again, and no card pays without the hardening flag (VIL-871).
     const off = await arm('', true);
-    expect(off).toMatchObject({ created: PAYS, told: [{ cents: 9800 }], paged: false });
+    expect(off).toMatchObject({ created: [PLAN_SKILL], told: ['nothing'], paged: false });
     expect(await arm('true', true)).toMatchObject({
       ended: { outcome: 'needs_human', detail: 'unconfirmed', notice: 'sent' },
       told: ['unknown'],
@@ -3839,7 +3855,11 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
       return { ended: summaryOf(after, next.offerId), created: second.created };
     };
 
-    expect(await arm('')).toMatchObject({ created: PAYS });
+    // Off, the next yes is not held, and no card pays without the hardening flag (VIL-871).
+    expect(await arm('')).toMatchObject({
+      ended: { detail: 'payment_off' },
+      created: [PLAN_SKILL],
+    });
     expect(await arm('true')).toMatchObject({
       ended: { detail: 'prior_charge_unknown' },
       created: [PLAN_SKILL],
@@ -3954,10 +3974,10 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
       seenUnhardened: false,
       joins: [false],
     });
-    // A review nobody read is a possible charge on main too, and main joins the waitlist on an
-    // approval with no hold: off stays main, and only hardened does it hold the waitlist.
+    // A review nobody read is a possible charge on main too. Off, no review runs, because no card
+    // pays without the hardening flag (VIL-871), and the waitlist is joined.
     expect(await arm('', AT_CHECKOUT, 'review_fails')).toEqual({
-      seenUnhardened: true,
+      seenUnhardened: false,
       joins: [true],
     });
     expect(await arm('true', AT_CHECKOUT, 'review_fails')).toEqual({

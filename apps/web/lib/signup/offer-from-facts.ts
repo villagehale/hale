@@ -129,7 +129,7 @@ export async function offerSignupFromFacts(
     });
   }
   const alreadyOpen =
-    registrationPlanRunEnabled() &&
+    registrationPlanRunEnabled(input.familyId) &&
     mode !== 'parent' &&
     input.planOpensAt != null &&
     input.planOpensAt.getTime() <= input.now.getTime();
@@ -137,7 +137,7 @@ export async function offerSignupFromFacts(
     ? input.now
     : input.planOpensAt &&
         input.planOpensAt.getTime() > input.now.getTime() &&
-        registrationPlanRunEnabled() &&
+        registrationPlanRunEnabled(input.familyId) &&
         mode !== 'parent'
       ? input.planOpensAt
       : null;

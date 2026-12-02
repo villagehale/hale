@@ -6,7 +6,7 @@
  * env parsers only, matching POSTHOG_FLAGS_ENABLED off.
  */
 
-import { envEnabled, envVariant, getFlag } from './catalog.js';
+import { allowlistAdmits, envEnabled, envVariant, getFlag } from './catalog.js';
 
 export {
   FLAG_BY_ENV,
@@ -15,12 +15,14 @@ export {
   PAYMENT_ENV_ONLY,
   POSTHOG_FEATURE_FLAGS_KEY_ENV,
   POSTHOG_FLAGS_ENABLED_ENV,
+  allowlistAdmits,
   allowlistNamesEveryFamily,
   envEnabled,
   envVariant,
   getFlag,
   parseAllowlist,
   parseEnvBoolean,
+  paymentEnvEnabled,
   type AllowlistMode,
   type FlagKey,
   type FlagParser,
@@ -67,6 +69,14 @@ export function setFlagEvaluatorForTests(_fn: FlagEvaluator | null): void {}
 
 export function isEnabled(flagKey: string, familyId?: string, env: EnvBag = process.env): boolean {
   return envEnabled(getFlag(flagKey), familyId, env);
+}
+
+export function isEnabledOnList(
+  flagKey: string,
+  familyId: string | undefined,
+  env: EnvBag = process.env,
+): boolean {
+  return isEnabled(flagKey, undefined, env) && allowlistAdmits(getFlag(flagKey), familyId, env);
 }
 
 export function flagValue(flagKey: string, familyId?: string, env: EnvBag = process.env): string {

@@ -141,9 +141,9 @@ A flag change needs a redeploy, and a plan already running holds its lease for u
 
 **The flag guards `--apply` and nothing else.** `PLAN_OPS_STOP_ENABLED` must be exactly `true` in the shell that runs `--apply`, which refuses without it. It does not need to be set on hale-web: the sweep honours any stop row, and only `--apply` writes one. The dry run works either way.
 
-**It covers day-before plans only.** A one-shot signup is not a plan, so the stop does not touch it, and a one-shot run can pay when `BROWSER_USE_SIGNUP_PAYMENT_ENABLED` is on. To close that path, turn `BROWSER_USE_SIGNUP_PAYMENT_ENABLED` off with the redeploy steps above. A one-shot run already going keeps the wallet it started with until it ends.
+**It covers day-before plans only.** A one-shot signup is not a plan, so the stop does not touch it. A one-shot run cannot pay: since VIL-871 `BROWSER_USE_SIGNUP_PAYMENT_ENABLED` is on only with `BROWSER_USE_SIGNUP_HARDENING_ENABLED`, and hardening stops a one-shot run at checkout without asking the Link wallet.
 
-Run it before you turn the run flag off. With `REGISTRATION_PLAN_RUN_ENABLED` off the sweep returns at once, so a checkpointed run is never let go and keeps its browser.
+Run it before you turn the run flag off. With `REGISTRATION_PLAN_RUN_ENABLED` off the sweep returns at once, so a checkpointed run is never let go and keeps its browser. Taking a family off `REGISTRATION_PLAN_RUN_FAMILIES` stops its new claims, its release before the open and its prep texts. A plan of that family that already holds a run at the provider, or has an ops stop or a take-back on it, is still carried to its end by the sweep, so a payment under way is read and its parent told. A plan claimed for it before its run began waits, as with the run flag off, and `--apply` lets it go.
 
 1. `pnpm signup:stop-plans`. This is a dry run. It writes nothing and prints counts only: `wouldStop` is the running plans with no ops stop on them yet, and `stillRunning` is every running plan, by phase.
 2. With the run flag still on, run `PLAN_OPS_STOP_ENABLED=true pnpm signup:stop-plans -- --apply`.

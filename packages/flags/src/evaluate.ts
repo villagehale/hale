@@ -2,6 +2,7 @@ import {
   type FlagKey,
   type FlagSpec,
   POSTHOG_FLAGS_ENABLED_ENV,
+  allowlistAdmits,
   envEnabled,
   envVariant,
   getFlag,
@@ -120,6 +121,18 @@ export function isEnabled(
   if (spec.type === 'multivariate') return flagValue(flagKey, familyId, env) !== offVariantOf(spec);
   const evaluated = fromPosthog(spec, familyId, env);
   return evaluated === undefined || asBoolean(spec, evaluated);
+}
+
+/**
+ * {@link isEnabled} as the whole process reads it, then this family on the flag's `narrow` list.
+ * PostHog is asked with no family, as it is with no list, so a list only takes families away.
+ */
+export function isEnabledOnList(
+  flagKey: FlagKey | string,
+  familyId: string | undefined,
+  env: EnvBag = process.env,
+): boolean {
+  return isEnabled(flagKey, undefined, env) && allowlistAdmits(getFlag(flagKey), familyId, env);
 }
 
 /**

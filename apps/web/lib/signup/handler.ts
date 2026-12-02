@@ -37,7 +37,7 @@ export function authorizedSignupHandler(
     // Any live ask of theirs: which one a text answers is the consent model's to read, so
     // which ask is the newest does not matter here.
     async detects(database, ctx) {
-      if (!authorizedSignupEnabled()) return false;
+      if (!authorizedSignupEnabled(ctx.familyId)) return false;
       const asks = await loadLiveAsks(database, {
         familyId: ctx.familyId,
         parentUserId: ctx.parentUserId,
@@ -48,7 +48,7 @@ export function authorizedSignupHandler(
     },
     // Hale's last text about any of their asks, live or not, as `loadLiveAsks` ranks it.
     async offListAsks(database, ctx) {
-      if (!authorizedSignupEnabled()) return [];
+      if (!authorizedSignupEnabled(ctx.familyId)) return [];
       const last = await loadLastAsked(database, ctx);
       if (last.status === 'none') return [];
       return [{ askedAt: last.status === 'asked' ? last.askedAt : null }];

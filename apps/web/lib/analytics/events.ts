@@ -148,6 +148,9 @@ export type AnalyticsEvent =
   | 'portal_passport_viewed'
   // Stripe checkout.session.completed, hashed family id, UTMs/gclid/fbclid only.
   | 'purchase'
+  // VIL-871 · one per authorized-signup run, from the rows the run wrote (SIGNUP_RUN_RECORD_ENABLED,
+  // lib/signup/run-record.ts). Hashed family id; lane, host, city and closed codes only.
+  | 'signup_run_finished'
   // The web funnel's checkout steps (FUNNEL_ATTRIBUTION_ENABLED, lib/analytics/funnel.ts).
   // Hashed family id; plan, period and the first-touch attribution keys only.
   // checkout_completed is the same act as `purchase`; the funnel reads this one.

@@ -217,7 +217,7 @@ export async function runAuthorizedSignup(
   input: SignupRunInput,
   deps: SignupRunDeps = {},
 ): Promise<SignupRunResult> {
-  if (!authorizedSignupEnabled()) return { ...UNCLAIMED, outcome: 'flag_off' };
+  if (!authorizedSignupEnabled(input.familyId)) return { ...UNCLAIMED, outcome: 'flag_off' };
   const planDeps: PlanTurnDeps = {
     planReader: deps.planReader,
     takeBackReader: deps.takeBackReader,
@@ -1111,7 +1111,7 @@ async function runBrowserUseBranch(
   }
   const stored = sessionRead.session;
 
-  const paymentSkipped = signupPaymentSkipped();
+  const paymentSkipped = signupPaymentSkipped(input.familyId);
   if (paymentSkipped !== 'payment_flag_off') {
     console.warn(
       { familyId: input.familyId, offerId: ctx.offerId, paymentSkipped },
@@ -1245,8 +1245,8 @@ export function signupSpendingCap(approvedPriceCents: number) {
  * never carries one (an ask with terms is handed back before any run), so its run stops at
  * checkout whatever the payment switch says, and the parent pays in the live view.
  */
-function signupPaymentSkipped(): SignupPaymentSkipped {
-  return browserUseSignupPaymentEnabled() ? 'no_bound_approval' : 'payment_flag_off';
+function signupPaymentSkipped(familyId: string): SignupPaymentSkipped {
+  return browserUseSignupPaymentEnabled(familyId) ? 'no_bound_approval' : 'payment_flag_off';
 }
 
 async function resolveBrowser(deps: SignupRunDeps): Promise<SignupRuntimeAcquire> {

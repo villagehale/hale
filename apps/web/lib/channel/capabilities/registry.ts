@@ -19,7 +19,7 @@ export type DeferredCapability = (typeof DEFERRED_CAPABILITIES)[number];
 
 const LIT: Record<DeferredCapability, (familyId: string) => boolean> = {
   // The offer_signup verb and the consent flow behind it (signup/offer-tool.ts).
-  sign_up: () => authorizedSignupEnabled(),
+  sign_up: (familyId) => authorizedSignupEnabled(familyId),
   // The watch_for_opening dark gate, exactly (spots/tool.ts).
   spot_watch: (familyId) => watchedSpotsEnabled() && f14EnabledFor(familyId),
 };

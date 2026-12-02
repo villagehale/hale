@@ -4,15 +4,27 @@
  * `vercel env add`), `TRUE`, `1` and `on` stay off, so no paid run starts that
  * nobody armed. It is separate from AUTHORIZED_SIGNUP_ENABLED and
  * BROWSER_USE_SIGNUP_ENABLED: turning this lane off touches nothing else.
+ *
+ * VIL-871 · REGISTRATION_PLAN_RUN_FAMILIES, when set, narrows it to the family ids on it, and
+ * a family off it has the lane off. `undefined` asks for the whole process: the cron's gate.
  */
-import { isEnabled } from '@hale/flags';
+import { getFlag, isEnabled, isEnabledOnList, parseAllowlist } from '@hale/flags';
 
 export const REGISTRATION_PLAN_RUN_ENABLED_ENV = 'REGISTRATION_PLAN_RUN_ENABLED';
 
 export function registrationPlanRunEnabled(
+  familyId: string | undefined,
   env: Record<string, string | undefined> = process.env,
 ): boolean {
-  return isEnabled('registration-plan-run', undefined, env);
+  return isEnabledOnList('registration-plan-run', familyId, env);
+}
+
+/** The families the sweep may claim plans for, from the same list. Empty: every family. */
+export function registrationPlanRunFamilies(
+  env: Record<string, string | undefined> = process.env,
+): string[] {
+  const list = getFlag('registration-plan-run').allowlistEnv;
+  return list ? [...parseAllowlist(env, list)] : [];
 }
 
 /**

@@ -71,7 +71,9 @@ export async function loadLiveAsks(
   database: Database,
   input: { familyId: string; parentUserId: string; now: Date; openQuestions: readonly Asked[] },
 ): Promise<LiveAsk[]> {
-  const plans = registrationPlanRunEnabled() ? await loadConversablePlans(database, input) : [];
+  const plans = registrationPlanRunEnabled(input.familyId)
+    ? await loadConversablePlans(database, input)
+    : [];
   const planIds = new Set(plans.map((plan) => plan.offerId));
   const oneShots = (await loadPendingOffers(database, input.familyId)).filter(
     (offer) => !planIds.has(offer.id),

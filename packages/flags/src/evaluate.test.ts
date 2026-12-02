@@ -1,6 +1,18 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { FLAGS, FLAG_BY_KEY, PAYMENT_ENV_ONLY, parseEnvBoolean } from './catalog.js';
-import { flagValue, isEnabled, isFlagKilled, setFlagEvaluatorForTests } from './evaluate.js';
+import {
+  FLAGS,
+  FLAG_BY_KEY,
+  PAYMENT_ENV_ONLY,
+  parseEnvBoolean,
+  paymentEnvEnabled,
+} from './catalog.js';
+import {
+  flagValue,
+  isEnabled,
+  isEnabledOnList,
+  isFlagKilled,
+  setFlagEvaluatorForTests,
+} from './evaluate.js';
 import { hashFamilyIdForEvents, hashFamilyIdForFlags } from './hash.js';
 import { evaluateLoadedFlag, featureFlagHash } from './local.js';
 
@@ -390,6 +402,64 @@ describe('an env-only flag, read before any family is known', () => {
       isEnabled('group-loop-guard', undefined, { ...ON, GROUP_LOOP_GUARD_ENABLED: 'true' }),
     ).toBe(true);
     expect(FLAG_BY_KEY['group-loop-guard'].envOnly).toBe(true);
+  });
+
+  it('VIL-871: PostHog cannot light or darken the signup run record', () => {
+    setFlagEvaluatorForTests(() => true);
+    expect(isEnabled('signup-run-record', undefined, ON)).toBe(false);
+    expect(
+      isEnabled('signup-run-record', undefined, { ...ON, SIGNUP_RUN_RECORD_ENABLED: 'true\n' }),
+    ).toBe(false);
+    setFlagEvaluatorForTests(() => false);
+    expect(
+      isEnabled('signup-run-record', undefined, { ...ON, SIGNUP_RUN_RECORD_ENABLED: 'true' }),
+    ).toBe(true);
+  });
+});
+
+describe('VIL-871 · a signup family list narrows its flag and never lights it', () => {
+  const LISTED = 'fam-a';
+
+  it.each([
+    ['authorized-signup', 'AUTHORIZED_SIGNUP_ENABLED', 'on', 'AUTHORIZED_SIGNUP_FAMILIES'],
+    [
+      'registration-plan-run',
+      'REGISTRATION_PLAN_RUN_ENABLED',
+      'true',
+      'REGISTRATION_PLAN_RUN_FAMILIES',
+    ],
+  ])('%s', (key, env, on, list) => {
+    const lit = { [env]: on, [list]: `${LISTED}, fam-b` };
+    expect(isEnabledOnList(key, LISTED, lit)).toBe(true);
+    expect(isEnabledOnList(key, 'fam-z', lit)).toBe(false);
+    expect(isEnabled(key, 'fam-z', lit)).toBe(false);
+    expect(isEnabledOnList(key, LISTED, { [list]: LISTED })).toBe(false);
+    for (const empty of ['', ' , ']) {
+      expect(isEnabledOnList(key, 'fam-z', { [env]: on, [list]: empty })).toBe(true);
+    }
+    // PostHog answers for the whole process; the list still takes families away from a yes.
+    const asked: string[] = [];
+    setFlagEvaluatorForTests(({ distinctId }) => {
+      asked.push(distinctId);
+      return true;
+    });
+    expect(isEnabledOnList(key, LISTED, { ...ON, ...lit })).toBe(true);
+    expect(isEnabledOnList(key, 'fam-z', { ...ON, ...lit })).toBe(false);
+    expect(asked).toEqual(['hale-process', 'hale-process']);
+    setFlagEvaluatorForTests(() => false);
+    expect(isEnabledOnList(key, LISTED, { ...ON, ...lit })).toBe(false);
+  });
+
+  it('the payment list narrows the env-only payment flag and never lights it', () => {
+    const env = 'BROWSER_USE_SIGNUP_PAYMENT_ENABLED';
+    const lit = { [env]: 'true', BROWSER_USE_SIGNUP_PAYMENT_FAMILIES: LISTED };
+    expect(paymentEnvEnabled(env, LISTED, lit)).toBe(true);
+    expect(paymentEnvEnabled(env, 'fam-z', lit)).toBe(false);
+    expect(paymentEnvEnabled(env, LISTED, { BROWSER_USE_SIGNUP_PAYMENT_FAMILIES: LISTED })).toBe(
+      false,
+    );
+    expect(paymentEnvEnabled(env, 'fam-z', { [env]: 'true' })).toBe(true);
+    expect(paymentEnvEnabled(env, LISTED, { ...lit, [env]: 'true\n' })).toBe(false);
   });
 });
 

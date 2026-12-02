@@ -91,6 +91,16 @@ describe('onlyEnv', () => {
     expect(unset).toEqual(['ARMED', 'ARMED_FAMILIES']);
   });
 
+  it("removes a payment flag's family list too, named or not, so the shell cannot narrow it", () => {
+    const listed = [{ env: 'PAY_ENABLED', allowlistEnv: 'PAY_FAMILIES' }];
+    expect(onlyEnv(flags, listed, 'A_ENABLED').unset).toEqual(
+      expect.arrayContaining(['PAY_ENABLED', 'PAY_FAMILIES']),
+    );
+    const named = onlyEnv(flags, listed, 'PAY_ENABLED');
+    expect(named.env).toEqual({ PAY_ENABLED: 'true' });
+    expect(named.unset).toContain('PAY_FAMILIES');
+  });
+
   it('takes the instant a flag is armed from', () => {
     const since = 'BILLING_THREAD_NOTICES_SINCE=2026-11-01T00:00:00.000Z';
     expect(onlyEnv(flags, payment, `A_ENABLED,${since}`).env).toEqual({

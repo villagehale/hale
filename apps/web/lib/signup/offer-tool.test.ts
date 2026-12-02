@@ -13,6 +13,8 @@ import {
   urlSeenThisTurn,
 } from './offer-tool';
 
+const FAMILY = 'family-fixture';
+
 describe('offer_signup tool guards', () => {
   it('takes an open time only with its zone', () => {
     expect(planOpensAtFromModel('2026-12-01T19:00:00-05:00')?.toISOString()).toBe(
@@ -56,9 +58,16 @@ describe('offer_signup tool guards', () => {
   });
 
   it('stays off the coach allowlist until the signup flag is exactly on', () => {
-    expect(signupOfferToolEnabled({ AUTHORIZED_SIGNUP_ENABLED: 'on' })).toBe(true);
-    expect(signupOfferToolEnabled({ AUTHORIZED_SIGNUP_ENABLED: 'true' })).toBe(false);
-    expect(authorizedSignupEnabled({})).toBe(false);
+    expect(signupOfferToolEnabled(FAMILY, { AUTHORIZED_SIGNUP_ENABLED: 'on' })).toBe(true);
+    expect(signupOfferToolEnabled(FAMILY, { AUTHORIZED_SIGNUP_ENABLED: 'true' })).toBe(false);
+    expect(authorizedSignupEnabled(FAMILY, {})).toBe(false);
+    // VIL-871: a family the list leaves out is not offered the verb.
+    expect(
+      signupOfferToolEnabled(FAMILY, {
+        AUTHORIZED_SIGNUP_ENABLED: 'on',
+        AUTHORIZED_SIGNUP_FAMILIES: 'family-listed',
+      }),
+    ).toBe(false);
     const skill = {
       instructions: '',
       meta: { name: 'coach-channel-sms', whenToUse: 'x', task: 'converse' as const, tools: [] },
@@ -72,16 +81,27 @@ describe('offer_signup tool guards', () => {
 
   it('says Hale can register at the open only while the plan lane is lit', () => {
     expect(
-      signupAtOpenEnabled({
+      signupAtOpenEnabled(FAMILY, {
         AUTHORIZED_SIGNUP_ENABLED: 'on',
         REGISTRATION_PLAN_RUN_ENABLED: 'true',
       }),
     ).toBe(true);
-    expect(signupAtOpenEnabled({ AUTHORIZED_SIGNUP_ENABLED: 'on' })).toBe(false);
-    expect(signupAtOpenEnabled({ REGISTRATION_PLAN_RUN_ENABLED: 'true' })).toBe(false);
+    expect(signupAtOpenEnabled(FAMILY, { AUTHORIZED_SIGNUP_ENABLED: 'on' })).toBe(false);
+    expect(signupAtOpenEnabled(FAMILY, { REGISTRATION_PLAN_RUN_ENABLED: 'true' })).toBe(false);
     // The lane's own readers decide, so a value either one refuses is refused here too.
     expect(
-      signupAtOpenEnabled({ AUTHORIZED_SIGNUP_ENABLED: 'on', REGISTRATION_PLAN_RUN_ENABLED: 'on' }),
+      signupAtOpenEnabled(FAMILY, {
+        AUTHORIZED_SIGNUP_ENABLED: 'on',
+        REGISTRATION_PLAN_RUN_ENABLED: 'on',
+      }),
+    ).toBe(false);
+    // VIL-871: off the plan lane's list, the coach does not say Hale can register at the open.
+    expect(
+      signupAtOpenEnabled(FAMILY, {
+        AUTHORIZED_SIGNUP_ENABLED: 'on',
+        REGISTRATION_PLAN_RUN_ENABLED: 'true',
+        REGISTRATION_PLAN_RUN_FAMILIES: 'family-listed',
+      }),
     ).toBe(false);
 
     const skill = {

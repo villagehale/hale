@@ -215,7 +215,7 @@ export async function runDueSignupPlans(
   input: { now: Date },
   deps: PlanRunDeps,
 ): Promise<PlanSweepResult> {
-  if (!registrationPlanRunEnabled()) return { skipped: 'flag_off', plans: [] };
+  if (!registrationPlanRunEnabled(undefined)) return { skipped: 'flag_off', plans: [] };
   const runner = deps.runner;
   if (!runner) {
     console.warn({ skipped: 'not_configured' }, 'signup plans: browser use engine not configured');
@@ -984,7 +984,7 @@ async function runOnePlan(
       waiverAccepted: plan.waiverAccepted,
       // A card only on an approval bound to the terms read from the page; without one the
       // run stops at checkout as with the switch off, and the parent pays in the live view.
-      paymentEnabled: binding !== null && browserUseSignupPaymentEnabled(),
+      paymentEnabled: binding !== null && browserUseSignupPaymentEnabled(plan.familyId),
       binding,
       credentials,
       accountCreate: providerAccountCreateEnabled(),

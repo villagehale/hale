@@ -28,6 +28,7 @@ afterEach(() => {
 
 // Mocked Browser Use and Link responses only. No request leaves the process.
 const NOW = new Date('2026-10-21T15:00:00.000Z');
+const FAMILY = '44444444-4444-4444-8444-444444444444';
 const URL_ = 'https://register.example-rec.test/swim/123';
 const LIVE = 'https://live.browser-use.com/s/fixture-live-view-token';
 const LIVE_PAY = 'https://live.browser-use.com/s/fixture-pay-view-token';
@@ -486,15 +487,68 @@ describe('link oauth', () => {
   });
 
   it('keeps payment off unless the flag is exactly true', () => {
-    expect(browserUseSignupPaymentEnabled({})).toBe(false);
-    expect(browserUseSignupPaymentEnabled({ BROWSER_USE_SIGNUP_PAYMENT_ENABLED: 'TRUE' })).toBe(
-      false,
-    );
-    expect(browserUseSignupPaymentEnabled({ BROWSER_USE_SIGNUP_PAYMENT_ENABLED: 'true' })).toBe(
-      true,
-    );
+    const hardened = { BROWSER_USE_SIGNUP_HARDENING_ENABLED: 'true' };
+    expect(browserUseSignupPaymentEnabled(FAMILY, hardened)).toBe(false);
+    expect(
+      browserUseSignupPaymentEnabled(FAMILY, {
+        ...hardened,
+        BROWSER_USE_SIGNUP_PAYMENT_ENABLED: 'TRUE',
+      }),
+    ).toBe(false);
+    expect(
+      browserUseSignupPaymentEnabled(FAMILY, {
+        ...hardened,
+        BROWSER_USE_SIGNUP_PAYMENT_ENABLED: 'true',
+      }),
+    ).toBe(true);
     expect(linqAppClipPayEnabled({})).toBe(false);
     expect(linqAppClipPayEnabled({ LINQ_APP_CLIP_PAY_ENABLED: 'TRUE' })).toBe(false);
     expect(linqAppClipPayEnabled({ LINQ_APP_CLIP_PAY_ENABLED: 'true' })).toBe(true);
+  });
+
+  it('VIL-871: never resolves on without the hardening flag, whatever PostHog says', () => {
+    setFlagEvaluatorForTests(() => true);
+    const paying = {
+      BROWSER_USE_SIGNUP_PAYMENT_ENABLED: 'true',
+      POSTHOG_FLAGS_ENABLED: 'true',
+      POSTHOG_ID_SALT: 'salt-fixture',
+    };
+    for (const hardening of [undefined, '', 'true\n', 'TRUE', 'on']) {
+      const env = { ...paying, BROWSER_USE_SIGNUP_HARDENING_ENABLED: hardening };
+      expect(browserUseSignupPaymentEnabled(FAMILY, env), String(hardening)).toBe(false);
+    }
+    // Positive control: the same env with the hardening flag exact `true` pays.
+    expect(
+      browserUseSignupPaymentEnabled(FAMILY, {
+        ...paying,
+        BROWSER_USE_SIGNUP_HARDENING_ENABLED: 'true',
+      }),
+    ).toBe(true);
+  });
+
+  it('VIL-871: its family list narrows payment and never lights it', () => {
+    const on = {
+      BROWSER_USE_SIGNUP_PAYMENT_ENABLED: 'true',
+      BROWSER_USE_SIGNUP_HARDENING_ENABLED: 'true',
+    };
+    const other = '55555555-5555-4555-8555-555555555555';
+    const listed = { ...on, BROWSER_USE_SIGNUP_PAYMENT_FAMILIES: FAMILY };
+    expect(browserUseSignupPaymentEnabled(FAMILY, listed)).toBe(true);
+    expect(browserUseSignupPaymentEnabled(other, listed)).toBe(false);
+    expect(
+      browserUseSignupPaymentEnabled(FAMILY, {
+        BROWSER_USE_SIGNUP_HARDENING_ENABLED: 'true',
+        BROWSER_USE_SIGNUP_PAYMENT_FAMILIES: FAMILY,
+      }),
+    ).toBe(false);
+    expect(
+      browserUseSignupPaymentEnabled(other, { ...on, BROWSER_USE_SIGNUP_PAYMENT_FAMILIES: ' , ' }),
+    ).toBe(true);
+    expect(
+      browserUseSignupPaymentEnabled(FAMILY, {
+        ...on,
+        BROWSER_USE_SIGNUP_PAYMENT_FAMILIES: `${FAMILY} ${other}`,
+      }),
+    ).toBe(false);
   });
 });

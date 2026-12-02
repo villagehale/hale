@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
 import { cronRoute } from '~/lib/cron/auth';
 import { db } from '~/lib/db';
+import { signupRunRecordEnabled } from '~/lib/signup/flag';
 import { registrationPlanRunEnabled } from '~/lib/signup/plan/flag';
 import { signupPlanDepsFromEnv, signupPlanPrepDepsFromEnv } from '~/lib/signup/plan/notice';
 import { runDueSignupPlanPrep } from '~/lib/signup/plan/prep';
 import { runDueSignupPlans } from '~/lib/signup/plan/run';
+import { captureSignupRun, recordSignupRuns } from '~/lib/signup/run-record';
 
 // Node runtime: the sweep opens Postgres and drives Browser Use runs.
 export const runtime = 'nodejs';
@@ -16,14 +18,36 @@ export const maxDuration = 800;
  * is exactly `true`: with it off the route builds nothing, claims nothing and says
  * `skipped: 'flag_off'` (cronRoute still stamps its heartbeat). Without BROWSER_USE_API_KEY
  * the sweep names `not_configured` and claims no plan.
+ *
+ * VIL-871 · after the plans, while SIGNUP_RUN_RECORD_ENABLED is exactly `true`, each signup
+ * run of either lane that has ended is sent to PostHog once (`signup_run_finished`). A record
+ * that fails does not fail the plans: it is named in the response and the next minute retries.
  */
 export const GET = cronRoute('signup-plans', async () => {
-  if (!registrationPlanRunEnabled()) {
-    return NextResponse.json({ ok: true, skipped: 'flag_off' }, { status: 200 });
+  if (!registrationPlanRunEnabled(undefined)) {
+    return NextResponse.json(
+      { ok: true, skipped: 'flag_off', ...(await signupRuns()) },
+      { status: 200 },
+    );
   }
   const database = db();
   const now = new Date();
   const prep = await runDueSignupPlanPrep(database, { now }, signupPlanPrepDepsFromEnv(database));
   const result = await runDueSignupPlans(database, { now }, signupPlanDepsFromEnv(database));
-  return NextResponse.json({ ok: true, ...result, prep }, { status: 200 });
+  return NextResponse.json({ ok: true, ...result, prep, ...(await signupRuns()) }, { status: 200 });
 });
+
+async function signupRuns() {
+  if (!signupRunRecordEnabled()) return {};
+  try {
+    return {
+      runs: await recordSignupRuns(db(), { now: new Date() }, { capture: captureSignupRun }),
+    };
+  } catch (err) {
+    console.error(
+      { err: err instanceof Error ? err.name : 'unknown' },
+      'signup runs: the records could not be read',
+    );
+    return { runs: 'failed' as const };
+  }
+}
