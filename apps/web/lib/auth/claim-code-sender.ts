@@ -1,6 +1,5 @@
-import { linqPhoneOutboundConfigured } from '~/lib/channel/linq/config';
 import { createOutboundTransport } from '~/lib/channel/outbound-transport';
-import { type OtpSender, createOtpSender } from '~/lib/channels/otp-sender';
+import { type OtpSender, createOtpSender, isOtpSenderConfigured } from '~/lib/channels/otp-sender';
 
 /**
  * The sign-in code's way out of the building.
@@ -10,11 +9,12 @@ import { type OtpSender, createOtpSender } from '~/lib/channels/otp-sender';
  * copy.
  *
  * Rule #11: an absent transport is a NAMED outcome, not a silent nothing — no Linq
- * config yields a sender that reports `not_configured`, which the caller logs and
- * the UI never mistakes for a code being on its way.
+ * config (off a Preview fake-door deploy, see isOtpSenderConfigured) yields a sender
+ * that reports `not_configured`, which the caller logs and the UI never mistakes for a
+ * code being on its way.
  */
 export function createClaimCodeSender(): OtpSender {
-  if (!linqPhoneOutboundConfigured()) return createOtpSender(null);
+  if (!isOtpSenderConfigured()) return createOtpSender(null);
   const transport = createOutboundTransport();
   return createOtpSender({
     async sendSms(to, body) {

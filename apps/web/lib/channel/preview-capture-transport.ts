@@ -32,6 +32,23 @@ export function previewCaptureRequested(env: Env = process.env): boolean {
   return env.PREVIEW_CAPTURE_TRANSPORT?.trim() === 'on';
 }
 
+export type FakeInboundRefusal = 'not_preview' | 'capture_off' | 'linq_configured' | 'secret_unset';
+
+/**
+ * The fake door's gates (preview-fake-inbound.ts). Here, beside the capture switch it
+ * builds on, so a sign-in code and the connect leg can ask it without importing the door.
+ */
+export function previewFakeInboundRefusal(env: Env = process.env): FakeInboundRefusal | null {
+  if (env.VERCEL_ENV !== 'preview') return 'not_preview';
+  if (!previewCaptureRequested(env)) return 'capture_off';
+  const linqSet = (name: string) => (env[name] ?? '').trim().length > 0;
+  if (linqSet('LINQ_API_KEY') || linqSet('LINQ_FROM_E164') || linqSet('LINQ_WEBHOOK_SECRET')) {
+    return 'linq_configured';
+  }
+  if (!(env.PREVIEW_FAKE_INBOUND_SECRET ?? '').trim()) return 'secret_unset';
+  return null;
+}
+
 const captured: CapturedSend[] = [];
 
 /** Every send captured in this process, oldest first. */

@@ -24,17 +24,17 @@ import { googleAccountBlindIndex } from '~/lib/crypto/blind-index';
 import { db } from '~/lib/db';
 import { kickGmailBookedBackfill } from '~/lib/integrations/booked-backfill-kick';
 import type { ConnectState } from '~/lib/integrations/connect-state';
+import { type GoogleConsent, googleConsent } from '~/lib/integrations/google-consent';
 import { settleSupersededGoogleRevoke } from '~/lib/integrations/google-disconnect';
 import {
   CONNECTOR_SCOPES,
   type ConsentConnector,
   GOOGLE_PROFILE_SCOPE,
   connectorRedirectUri,
-  exchangeCodeForTokens,
   requestedConnectorScopes,
   splitBundleGrant,
 } from '~/lib/integrations/google-oauth';
-import { readGoogleAccountSub, readGoogleGivenName } from '~/lib/integrations/google-profile';
+import { readGoogleGivenName } from '~/lib/integrations/google-profile';
 import {
   ensurePushWatchAfterConnect,
   googleJsonClient,
@@ -136,6 +136,7 @@ export async function finishConnector<R>(
   database: Database,
   bound: ConnectState & { provider: ConsentConnector },
   leg: Leg<R> & { textProvider: TextConnectProvider | null; linkSpent: boolean },
+  google: GoogleConsent = googleConsent(),
 ): Promise<R> {
   const { code, back, textProvider } = leg;
   const surface = bound.surface;
@@ -148,10 +149,10 @@ export async function finishConnector<R>(
   let connectId: string;
   let grantedAccessToken = '';
   try {
-    const tokens = await exchangeCodeForTokens({
-      code,
-      redirectUri: connectorRedirectUri(),
-    });
+    const tokens = await google.exchange(
+      { code, redirectUri: connectorRedirectUri() },
+      { database, userId: bound.userId },
+    );
     grantedAccessToken = tokens.accessToken;
     // Granular consent lets the user deselect the scope, and a provider bug could
     // broaden it: the grant must contain EXACTLY what this connector needs and
@@ -197,7 +198,7 @@ export async function finishConnector<R>(
     }
     let googleAccountKey: string | undefined;
     if (scopes.includes(GOOGLE_PROFILE_SCOPE) && tokens.accessToken) {
-      const sub = await readGoogleAccountSub(tokens.accessToken);
+      const sub = await google.accountSub(tokens);
       if (!sub) {
         console.info({ familyId: bound.familyId }, 'google account: identity unread');
       } else {
@@ -499,6 +500,7 @@ export async function finishGoogleBundle<R>(
   database: Database,
   bound: ConnectState & { provider: 'google' },
   leg: Leg<R>,
+  google: GoogleConsent = googleConsent(),
 ): Promise<R> {
   const { back } = leg;
   const freshAfter = (status: 'denied' | 'partial' | 'error') =>
@@ -508,10 +510,10 @@ export async function finishGoogleBundle<R>(
   let granted: ConsentConnector[] = [];
   let grantedAccessToken = '';
   try {
-    const tokens = await exchangeCodeForTokens({
-      code: leg.code,
-      redirectUri: connectorRedirectUri(),
-    });
+    const tokens = await google.exchange(
+      { code: leg.code, redirectUri: connectorRedirectUri() },
+      { database, userId: bound.userId },
+    );
     grantedAccessToken = tokens.accessToken;
     const scopes = (tokens.scope ?? '').split(' ').filter(Boolean);
     const split = splitBundleGrant(scopes);
@@ -533,8 +535,7 @@ export async function finishGoogleBundle<R>(
     // Whose Google account this is decides whether it may land here at all, so a grant
     // that cannot say is stored nowhere: one parent's inbox never lands on the other's.
     const profileGranted = scopes.includes(GOOGLE_PROFILE_SCOPE);
-    const sub =
-      profileGranted && tokens.accessToken ? await readGoogleAccountSub(tokens.accessToken) : null;
+    const sub = profileGranted ? await google.accountSub(tokens) : null;
     if (!sub) {
       console.info(
         { familyId: bound.familyId, provider: 'google', profileGranted },

@@ -3,13 +3,13 @@ import { auth } from '~/auth';
 import { authConfigured } from '~/lib/auth-config';
 import { connectLinkFamilyEnabled } from '~/lib/auth/connect-link-family';
 import { threadOnboardingV2Enabled } from '~/lib/channel/intake/thread-onboarding-v2';
-import { appBaseUrl } from '~/lib/cron/email-compliance';
 import { db } from '~/lib/db';
 import { resolveFamilyForUser, resolveUserIdForUser } from '~/lib/family';
 import { adoptSigninToken, confirmedConnectLink } from '~/lib/integrations/adopt-signin-token';
 import { signConnectState } from '~/lib/integrations/connect-state';
+import { googleConsent } from '~/lib/integrations/google-consent';
 import {
-  buildGoogleBundleAuthUrl,
+  connectOrigin,
   connectorClientSource,
   connectorRedirectUri,
 } from '~/lib/integrations/google-oauth';
@@ -41,8 +41,8 @@ export async function GET(req: NextRequest) {
   }
   const url = new URL(req.url);
   // ONE host, named when it is the wrong one (rule #11): Google's registered
-  // redirect_uri is built from appBaseUrl(), as on the per-connector door.
-  if (url.host !== new URL(appBaseUrl()).host) {
+  // redirect_uri is built from connectOrigin(), the app host off a Preview fake-door deploy.
+  if (url.host !== new URL(connectOrigin()).host) {
     return NextResponse.json({ error: 'wrong_host' }, { status: 409 });
   }
   if (url.searchParams.get('from') !== 'text') {
@@ -76,7 +76,7 @@ export async function GET(req: NextRequest) {
       { familyId, provider: 'google', outcome: 'no_live_link' },
       'google bundle consent: no live texted link to bind - nothing started',
     );
-    return NextResponse.redirect(`${appBaseUrl()}/connected?provider=google&status=invalid`);
+    return NextResponse.redirect(`${connectOrigin()}/connected?provider=google&status=invalid`);
   }
   const state = signConnectState({
     familyId,
@@ -85,7 +85,7 @@ export async function GET(req: NextRequest) {
     surface: 'text',
     channelSigninTokenId,
   });
-  const authUrl = buildGoogleBundleAuthUrl({
+  const authUrl = googleConsent().bundleConsentUrl({
     state,
     redirectUri: connectorRedirectUri(),
   });

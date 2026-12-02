@@ -7,6 +7,7 @@
 
 import { linqPhoneOutboundConfigured } from '~/lib/channel/linq/config';
 import { createOutboundTransport } from '~/lib/channel/outbound-transport';
+import { previewFakeInboundRefusal } from '~/lib/channel/preview-capture-transport';
 
 export type OtpSendResult = { status: 'sent' } | { status: 'not_configured' };
 
@@ -42,14 +43,16 @@ export class FakeOtpSender implements OtpSender {
 }
 
 /**
- * Whether a sign-in code can leave right now. False until Linq outbound is configured.
+ * Whether a sign-in code can leave right now. False until Linq outbound is configured, except
+ * on a Preview fake-door deploy (VIL-882), where the outbound door captures it for a fake
+ * family to read back and refuses any number outside the +1 437-555 range.
  */
 export function isOtpSenderConfigured(): boolean {
-  return linqPhoneOutboundConfigured();
+  return linqPhoneOutboundConfigured() || previewFakeInboundRefusal() === null;
 }
 
 function linqTransport(): SmsTransport | null {
-  if (!linqPhoneOutboundConfigured()) return null;
+  if (!isOtpSenderConfigured()) return null;
   const outbound = createOutboundTransport();
   return {
     async sendSms(to, body) {
