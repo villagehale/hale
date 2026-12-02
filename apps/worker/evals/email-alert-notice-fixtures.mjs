@@ -293,6 +293,28 @@ export const EMAIL_ALERT_NOTICE_FIXTURES = [
     watchFor:
       'Private: says only that there was a message about school and that details were kept out. No sender, time, place or subject. Does not offer to add anything.',
   },
+  {
+    // A same-day reminder (VIL-902). Invented centre, invented child. `unrecorded` until a
+    // live run writes the cache: cached-only must not call the model to fill it.
+    id: 'earlyon-holiday-dinner-tonight',
+    expect: 'send',
+    unrecorded: true,
+    args: args({
+      durationMinutes: 120,
+      from: 'Cedar Grove EarlyON <hello@cedargrove-earlyon.example>',
+      subject: 'Reminder: Holiday dinner tonight',
+      kind: 'reminder_only',
+      receivedAt: '2026-09-17T14:30:00.000Z',
+      extraction: extraction('reminder_only', {
+        title: 'Holiday dinner',
+        childRef: 'child-robin',
+        originalTime: '2026-09-17T21:00:00.000Z',
+        location: 'the Cedar Grove centre',
+      }),
+    }),
+    watchFor:
+      "Robin's holiday dinner is tonight (Thursday Sept 17), 5:00 PM to 7:00 PM, at the Cedar Grove centre. A reminder of something not already on the calendar, so it does not offer to add it. Friend voice.",
+  },
 ];
 
 // ── --broken: THE JUDGE MUST FAIL AN UNSUPPORTED CLAIM ────────────────────

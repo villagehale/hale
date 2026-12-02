@@ -18,6 +18,7 @@ import {
   type ProactiveSendRequest,
   type ProactiveSendVerdict,
   holdStatus,
+  startsBeforeNextLocalMorning,
 } from '~/lib/channel/outbound-gate';
 import {
   failedSendPatch,
@@ -30,7 +31,11 @@ import {
   reserveEmailAlertOccasion,
 } from '~/lib/channel/proactive/after-send';
 import { proactiveCadence } from '~/lib/channel/proactive/flag';
-import { handOffProactive, isQueuedForDecider } from '~/lib/channel/proactive/queue';
+import {
+  type CadenceLane,
+  handOffProactive,
+  isQueuedForDecider,
+} from '~/lib/channel/proactive/queue';
 import { isPrintableGsm7Basic } from '~/lib/channel/sms-segments';
 import type { threadProactiveMessage } from '~/lib/channel/thread';
 import { emailAlertAnchorIndex } from '~/lib/crypto/blind-index';
@@ -1170,9 +1175,20 @@ export async function alertParentForEmail(
     now,
   });
 
-  // LIVE claims the occasion before the queue, the way the immediate path claims it
-  // before the send. A second message in this thread then reads already_sent and is
-  // not written. The reservation is not a text: it has no dedupe key.
+  // The soonest instant the email is about. A move carries both ends, so a change
+  // away from tonight is still tonight's news. No instant → it cannot be same-day,
+  // and the decider has no clock to drop it by.
+  const eventAt = soonestInstant(emailEventInstants(kind, extraction.event));
+  const lane: CadenceLane =
+    eventAt !== null && startsBeforeNextLocalMorning(eventAt, now, input.timeZone)
+      ? 'immediate'
+      : 'candidate';
+
+  // LIVE claims the occasion before a queued hand-off, so a second message in this
+  // thread reads already_sent and is not written. A same-day event takes the
+  // immediate lane: the hand-off does not queue, and the release below drops this
+  // reservation so the claim that follows can land. The reservation is not a text:
+  // it has no dedupe key.
   let reserved = false;
   if (proactiveCadence() === 'live') {
     reserved = await reserveEmailAlertOccasion(database, {
@@ -1199,7 +1215,7 @@ export async function alertParentForEmail(
           what: notice.text,
           why: 'email_alert',
           sourceUrl: null,
-          worthlessAfter: null,
+          worthlessAfter: eventAt,
           parentRequested: false,
           dedupeKey,
           payload: {
@@ -1235,7 +1251,7 @@ export async function alertParentForEmail(
           },
         },
       ],
-      'candidate',
+      lane,
     );
   } catch (err) {
     if (reserved) await releaseEmailAlertReservation(database, occasionKey);
@@ -2391,6 +2407,31 @@ function instant(iso: string | null): Date | null {
   if (iso === null) return null;
   const at = new Date(iso);
   return Number.isNaN(at.getTime()) ? null : at;
+}
+
+/** The instants this email is news about. A move carries the one it left and the one
+ * it landed on; a reminder or a cancellation carries the time it names. */
+function emailEventInstants(kind: ExtractionKind, event: ExtractedEvent): Date[] {
+  const raw =
+    kind === 'reschedule'
+      ? [event.originalTime, event.newTime]
+      : kind === 'reminder_only' || kind === 'cancellation'
+        ? [event.originalTime]
+        : [event.newTime];
+  const instants: Date[] = [];
+  for (const iso of raw) {
+    const at = instant(iso);
+    if (at !== null) instants.push(at);
+  }
+  return instants;
+}
+
+function soonestInstant(instants: readonly Date[]): Date | null {
+  let soonest: Date | null = null;
+  for (const at of instants) {
+    if (soonest === null || at.getTime() < soonest.getTime()) soonest = at;
+  }
+  return soonest;
 }
 
 /** The typographic characters a mail client emits that GSM-7 has no septet for. One
