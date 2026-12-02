@@ -1,7 +1,7 @@
 {
   "ack-eta-judge.md": {
     "file": "ack-eta-judge.md",
-    "sha256": "e9b9a506ea400a929cf4d7b3fbe6755683d5d4159b7972b2a5e9fec24c98f64a"
+    "sha256": "e299cfa3066b8e513f8eee410ab322df77f0a13e7d494c2a6608c88c39a09b84"
   },
   "ack-eta-miss.md": {
     "file": "ack-eta-miss.md",
@@ -13,7 +13,7 @@
   },
   "ack-eta.md": {
     "file": "ack-eta.md",
-    "sha256": "702674db6941985480a3763785d37a290f63abd7d486ff469369069346b7bcc7"
+    "sha256": "65b3945748ca3016f6e8ae59cbe59b4893906a0a57da10de87eabbef5ed37c48"
   },
   "activity-deep.md": {
     "file": "activity-deep.md",
@@ -145,7 +145,7 @@
   },
   "capability-table.md": {
     "file": "capability-table.md",
-    "sha256": "421d2044c11812d1bc97a7fe97612073ff43218855676297c3fbc7b7791e3902"
+    "sha256": "cd9ffa5f001f3511ec96ba2ac4c150fa27657600cc6cdbbdf5900befac57572a"
   },
   "caregiver-reminder.md": {
     "file": "caregiver-reminder.md",
@@ -169,7 +169,7 @@
   },
   "coach-bubbles.md": {
     "file": "coach-bubbles.md",
-    "sha256": "6f0e85dff178b5beda96fc3727e4265f52b8be008f91740a79ba56028d8f26e2"
+    "sha256": "2785e63b1db529406633bc3d2f648e65351ef579e3923b54060054e5ddeb79d1"
   },
   "coach-calendar-yes.md": {
     "file": "coach-calendar-yes.md",
@@ -213,11 +213,15 @@
   },
   "coach-home-place.md": {
     "file": "coach-home-place.md",
-    "sha256": "c31c5cd5e664c961ffdb9071aca18605ff48c450916742aa4cd97d6e74fb9ad1"
+    "sha256": "6dc5fa1a9972947faf0ad209e27576db429192308078caf4c78fd1b5acb482e5"
+  },
+  "coach-live-conditions.md": {
+    "file": "coach-live-conditions.md",
+    "sha256": "efc6ca9ccec85e2280b215e0bc8e23855ac761271df273b55c086c34e29ebd87"
   },
   "coach-local-day.md": {
     "file": "coach-local-day.md",
-    "sha256": "2623acdeda6865fb09415b2074c259774232016b10be4b8c014af31e48b9e9f4"
+    "sha256": "006ecb2d40fb7b5ed84479a66b384b4481cc09941fd661139af25c2327a90200"
   },
   "coach-nearby-find.md": {
     "file": "coach-nearby-find.md",
@@ -598,6 +602,10 @@
   "linq-sticker.md": {
     "file": "linq-sticker.md",
     "sha256": "058703a76f47c7021790ae4e2c8248b065c00937a439943af13f35df4121602d"
+  },
+  "live-conditions-search.md": {
+    "file": "live-conditions-search.md",
+    "sha256": "bdf856eb98fde64293ba5b5554a09c0aaddc4bd491385af084a58eca625611c8"
   },
   "match-team-schedule.md": {
     "file": "match-team-schedule.md",
