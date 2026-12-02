@@ -121,7 +121,8 @@ export const PREVIEW_CRON_POLICY: Readonly<Record<string, 'family_scoped' | 'own
     'connector-sync': 'skip',
     'inbound-canary': 'skip',
     'browser-use-watch': 'skip',
-    // Stops Browser Use browsers. Preview shares production's key, so never here.
+    // Stops Browser Use browsers. The key is shared and the database is not, and
+    // a run cannot be tagged with its environment, so only production reaps.
     'browser-use-reap': 'skip',
     // Day-before registration plans pay with a family's saved card: never on Preview.
     'signup-plans': 'skip',

@@ -2,7 +2,10 @@ import type { AuthorizedSignupPlanResume, Database } from '@hale/db';
 import { describe, expect, it, vi } from 'vitest';
 import { BrowserUseApiError } from './client';
 import {
+  PAYING_ACTIVITY_WINDOW_MS,
+  UNTRACKED_BROWSER_MIN_AGE_MS,
   browserIsOwned,
+  browserReapAction,
   browserUseReapApi,
   browserUseReapApiFromEnv,
   ownerFromResume,
@@ -39,6 +42,7 @@ describe('browser use reap client', () => {
     await expect(reapOrphanBrowsers(database, null, NOW)).resolves.toEqual({
       stopped: 0,
       kept: 0,
+      deferred: 0,
       stopFailed: 0,
       skipped: 'not_configured',
       list: 'ok',
@@ -71,8 +75,8 @@ describe('browser use reap client', () => {
     });
     const api = browserUseReapApi({ apiKey: 'test-key', fetch: fetchImpl });
     expect(await api.listActive()).toEqual([
-      { id: 'br-1', status: 'active', agentSessionId: 'sess-1' },
-      { id: 'br-2', status: 'active', agentSessionId: null },
+      { id: 'br-1', status: 'active', agentSessionId: 'sess-1', startedAt: null },
+      { id: 'br-2', status: 'active', agentSessionId: null, startedAt: null },
     ]);
     expect(calls[0]?.url).toBe(
       'https://api.browser-use.com/api/v4/browsers?filterBy=active&pageSize=100&pageNumber=1',
@@ -111,6 +115,7 @@ describe('browser use reap client', () => {
     await expect(reapOrphanBrowsers(database, api, NOW)).resolves.toEqual({
       stopped: 0,
       kept: 0,
+      deferred: 0,
       stopFailed: 0,
       skipped: null,
       list: 'failed',
@@ -120,10 +125,14 @@ describe('browser use reap client', () => {
 });
 
 describe('who owns a browser', () => {
-  const browser = { id: 'br-pay', status: 'active', agentSessionId: 'sess-pay' };
+  const browser = { id: 'br-pay', status: 'active', agentSessionId: 'sess-pay', startedAt: null };
 
   it('keeps a live submitting run and an unexpired hold, and drops the rest', () => {
-    expect(ownerFromResume('submitting', paying(PAST), NOW)?.kind).toBe('live');
+    const recentHold = ownerFromResume('submitting', paying(PAST), NOW);
+    expect(recentHold?.kind).toBe('hold');
+    expect(recentHold?.holdUntil?.toISOString()).toBe(
+      new Date(new Date(PAST).getTime() + PAYING_ACTIVITY_WINDOW_MS).toISOString(),
+    );
     expect(ownerFromResume('handed_back', paying(FUTURE), NOW)?.kind).toBe('hold');
     expect(ownerFromResume('handed_back', paying(PAST), NOW)).toBeNull();
     expect(ownerFromResume('handed_back', paying(null), NOW)).toBeNull();
@@ -158,14 +167,14 @@ describe('who owns a browser', () => {
     expect(browserIsOwned(browser, [], NOW)).toBe(false);
     expect(
       browserIsOwned(
-        { id: 'br-other', status: 'active', agentSessionId: 'sess-pay' },
+        { id: 'br-other', status: 'active', agentSessionId: 'sess-pay', startedAt: null },
         [{ browserId: null, sessionId: 'sess-pay', kind: 'live', holdUntil: null }],
         NOW,
       ),
     ).toBe(true);
     expect(
       browserIsOwned(
-        { id: 'br-other', status: 'active', agentSessionId: 'sess-else' },
+        { id: 'br-other', status: 'active', agentSessionId: 'sess-else', startedAt: null },
         [{ browserId: 'br-pay', sessionId: 'sess-pay', kind: 'live', holdUntil: null }],
         NOW,
       ),
@@ -192,5 +201,55 @@ describe('who owns a browser', () => {
     expect(
       ownerFromResume('submitting', { ...token, expiresAt: PAST, doneAt: FUTURE }, NOW)?.kind,
     ).toBe('live');
+  });
+
+  it('keeps a submitting payment only through its hold, or 30 minutes past the last activity', () => {
+    const within = new Date(NOW.getTime() - PAYING_ACTIVITY_WINDOW_MS + 60_000);
+    const beyond = new Date(NOW.getTime() - PAYING_ACTIVITY_WINDOW_MS - 60_000);
+    expect(ownerFromResume('submitting', paying(null), NOW, within)?.kind).toBe('hold');
+    expect(ownerFromResume('submitting', paying(null), NOW, beyond)).toBeNull();
+    expect(ownerFromResume('submitting', paying(null), NOW, null)).toBeNull();
+    expect(ownerFromResume('submitting', paying(beyond.toISOString()), NOW, beyond)).toBeNull();
+    expect(ownerFromResume('handed_back', paying(null), NOW, within)).toBeNull();
+  });
+});
+
+describe('which environment a browser belongs to', () => {
+  const young = new Date(NOW.getTime() - 60_000);
+  const old = new Date(NOW.getTime() - UNTRACKED_BROWSER_MIN_AGE_MS - 1);
+  const atCap = new Date(NOW.getTime() - UNTRACKED_BROWSER_MIN_AGE_MS);
+  const none = { browserIds: new Set<string>(), sessionIds: new Set<string>() };
+  const browser = (startedAt: Date | null, id = 'br-foreign') => ({
+    id,
+    status: 'active',
+    agentSessionId: 'sess-foreign',
+    startedAt,
+  });
+
+  it('leaves a young or undated browser this database has never stored', () => {
+    expect(browserReapAction(browser(young), [], none, NOW)).toBe('defer');
+    expect(browserReapAction(browser(null), [], none, NOW)).toBe('defer');
+    expect(browserReapAction(browser(atCap), [], none, NOW)).toBe('defer');
+  });
+
+  it('stops an untracked browser only once it is older than the 4-hour lifetime', () => {
+    expect(browserReapAction(browser(old), [], none, NOW)).toBe('stop');
+  });
+
+  it('stops a browser this database stored even when the browser is young', () => {
+    const known = { browserIds: new Set(['br-ours']), sessionIds: new Set<string>() };
+    expect(browserReapAction(browser(young, 'br-ours'), [], known, NOW)).toBe('stop');
+  });
+
+  it('keeps a live browser of any age', () => {
+    const known = { browserIds: new Set(['br-ours']), sessionIds: new Set<string>() };
+    expect(
+      browserReapAction(
+        browser(old, 'br-ours'),
+        [{ browserId: 'br-ours', sessionId: null, kind: 'live', holdUntil: null }],
+        known,
+        NOW,
+      ),
+    ).toBe('keep');
   });
 });
