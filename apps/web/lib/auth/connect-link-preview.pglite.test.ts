@@ -21,7 +21,11 @@ import { PREVIEW_FAKE_GOOGLE, googleConsent } from '~/lib/integrations/google-co
 import { createGoogleTokenRevoker } from '~/lib/integrations/google-disconnect';
 import { connectorRedirectUri, refreshAccessToken } from '~/lib/integrations/google-oauth';
 import { listActiveConnectorConnections, saveConnection } from '~/lib/integrations/store';
-import { decryptTokens, encryptRevokePending } from '~/lib/integrations/token-vault';
+import {
+  decryptTokens,
+  encryptRevokePending,
+  isPreviewFakeRefreshToken,
+} from '~/lib/integrations/token-vault';
 import { setRateLimiterForTesting } from '~/lib/rate-limit/apply';
 import { type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
 
@@ -686,7 +690,64 @@ describe('VIL-882 · the texted Google link on a Preview fake-door deploy', () =
     });
   });
 
+  // Found by review: the family-number check and the mixed-grant refusal, end to end.
+  describe('the fake refuses a family that holds anything real', () => {
+    it('another parent of the link family holds a real number, so the yes connects nothing', async () => {
+      const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const parent = await seedParent();
+      const other = await seedFamily(db.database);
+      await db.database.insert(schema.parentChannels).values({
+        familyId: parent.familyId,
+        userId: other.parentUserId,
+        kind: 'sms',
+        phoneE164Encrypted: encryptString('+14165550151'),
+        phoneE164Hash: phoneBlindIndex('+14165550151'),
+        verifiedAt: START,
+      });
+      const link = await mint(parent);
+      const consent = await consentFor(parent, link);
+      expect(location(await returnTo(consent)).searchParams.get('status')).toBe('confirm');
+      await say(parent, YES);
+      expect(await connections(parent.familyId)).toEqual([]);
+      expect(warned.mock.calls.map(([first]) => first)).toContainEqual({ refused: 'real_number' });
+    });
+
+    it('a fake grant beside a real grant of theirs is refused: nothing is granted', async () => {
+      const parent = await seedParent();
+      const ask = () =>
+        PREVIEW_FAKE_GOOGLE.exchange(
+          { code: 'preview-fake-consent', redirectUri: PREVIEW },
+          { database: db.database, familyId: parent.familyId, userId: parent.userId },
+        );
+      const fake = await ask();
+      await saveConnection(db.database, {
+        familyId: parent.familyId,
+        userId: parent.userId,
+        provider: 'gmail',
+        scopes: [GMAIL, PROFILE],
+        tokens: fake,
+        googleAccountKey: googleAccountBlindIndex('preview-fake-account-x'),
+      });
+      await saveConnection(db.database, {
+        familyId: parent.familyId,
+        userId: parent.userId,
+        provider: 'gcal',
+        scopes: [GCAL, PROFILE],
+        tokens: { accessToken: 'ya29.real', refreshToken: '1//real' },
+        googleAccountKey: googleAccountBlindIndex('real-account'),
+      });
+      await expect(ask()).rejects.toThrow('preview fake google refused: real_grant');
+    });
+  });
+
   describe('a stored fake grant is never used as a credential', () => {
+    it('is told apart by the start of the token only, never by a token that holds the words', () => {
+      expect(isPreviewFakeRefreshToken('preview-fake-refresh-abc')).toBe(true);
+      // Google's refresh tokens start `1//`; one holding the words further on is real.
+      expect(isPreviewFakeRefreshToken('1//x-preview-fake-refresh-')).toBe(false);
+      expect(isPreviewFakeRefreshToken(null)).toBe(false);
+    });
+
     it('is expired from the start, so any reader refreshes it first', async () => {
       const parent = await seedParent();
       const grant = await PREVIEW_FAKE_GOOGLE.exchange(
