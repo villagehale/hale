@@ -4,7 +4,7 @@ import type { CaptureResult } from 'posthog-js';
  * Errors that Instagram's and Facebook's in-app browsers throw from their OWN injected
  * scripts, never from this site's code.
  *
- * Dec 1 2026 ad-funnel read: 27 Meta Android visitors (19 Instagram, 8 Facebook) logged
+ * 2026-12-01 ad-funnel read: 27 Meta Android visitors (19 Instagram, 8 Facebook) logged
  * `Error invoking postMessage: Java object is gone`. Every frame of every one of them is in
  * `iabjs://navigation_performance_logger_android` (`sendJsBlockingTimeMessage` →
  * `sendDataToNative`). That is the in-app browser's performance logger posting to its

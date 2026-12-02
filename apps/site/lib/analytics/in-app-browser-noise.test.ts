@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { dropInAppBrowserNoise, isInAppBrowserNoise } from './in-app-browser-noise';
 import { POSTHOG_INIT_CONFIG } from './posthog-provider';
 
-/** The frames of the 27 Prod rows (Dec 1 2026), as posthog-js sends them. */
+/** The frames of the 27 Prod rows (to 2026-12-01), as posthog-js sends them. */
 const bridgeFrames = [
   {
     filename: 'iabjs://navigation_performance_logger_android',
