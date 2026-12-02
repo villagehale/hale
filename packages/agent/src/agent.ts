@@ -408,6 +408,46 @@ function toAnthropicTools(
   return layoutTools(listed);
 }
 
+/** VIL-893 · what the API says when a request's strict tools compile to too large a grammar. */
+const GRAMMAR_TOO_LARGE = 'compiled grammar is too large';
+
+function grammarTooLarge(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error as { status?: unknown }).status === 400 &&
+    error.message.includes(GRAMMAR_TOO_LARGE)
+  );
+}
+
+/**
+ * The run's wire tools, loosened at most once. A request whose strict tools compile to a
+ * grammar over the API's limit is refused with a 400 before the model runs (VIL-893: the
+ * coach's tool set outgrew it, and every 1:1 turn failed). `loosen` answers whether that was
+ * the error; if so the tools no longer carry `strict` and the step may be sent again. Nothing
+ * is lost but the grammar: `invokeTool` still parses every argument against its Zod schema.
+ */
+function runTools(args: Pick<RunAgentArgs, 'skill' | 'tools' | 'strictTools'>) {
+  let strict = args.strictTools ?? true;
+  let wire = toAnthropicTools(args.skill, args.tools, strict);
+  return {
+    wire: () => wire,
+    loosen(error: unknown, step: number): boolean {
+      if (!strict || !grammarTooLarge(error)) return false;
+      strict = false;
+      wire = toAnthropicTools(args.skill, args.tools, false);
+      console.warn(
+        JSON.stringify({
+          event: 'agent_tools_loosened',
+          task: args.skill.meta.task,
+          step,
+          tools: wire.length,
+        }),
+      );
+      return true;
+    },
+  };
+}
+
 /**
  * The lane's model + reasoning knobs, spread into a `messages.create` call.
  *
@@ -605,7 +645,7 @@ export async function runAgent(args: RunAgentArgs): Promise<RunAgentResult> {
   const lane = laneRequestFields(laneConfig) as WireLaneFields;
   const reaskLane = withoutThinking(laneConfig);
   const system = buildSystem(args.skill, args.systemExtras);
-  const tools = toAnthropicTools(args.skill, args.tools, args.strictTools ?? true);
+  const tools = runTools(args);
   const toolByName = new Map(args.tools.map((t) => [t.name, t]));
 
   const messages: Anthropic.MessageParam[] = [{ role: 'user', content: initialUserContent(args) }];
@@ -638,13 +678,18 @@ export async function runAgent(args: RunAgentArgs): Promise<RunAgentResult> {
 
   while (steps < args.maxSteps) {
     steps += 1;
-    const step = () =>
+    const send = () =>
       args.client.messages.create({
         ...lane,
         max_tokens: maxTokens,
         system,
-        ...(tools.length > 0 && { tools }),
+        ...(tools.wire().length > 0 && { tools: tools.wire() }),
         messages: withHistoryBreakpoint(messages),
+      });
+    const step = () =>
+      send().catch((error: unknown) => {
+        if (!tools.loosen(error, steps)) throw error;
+        return send();
       });
     let response = await step();
     meter(response.usage);
@@ -801,7 +846,7 @@ export async function runAgent(args: RunAgentArgs): Promise<RunAgentResult> {
 export async function runAgentStreaming(args: RunAgentStreamingArgs): Promise<RunAgentResult> {
   const lane = wireLane(args.skill.meta.task, args.lane);
   const system = buildSystem(args.skill, args.systemExtras);
-  const tools = toAnthropicTools(args.skill, args.tools, args.strictTools ?? true);
+  const tools = runTools(args);
   const toolByName = new Map(args.tools.map((t) => [t.name, t]));
 
   const messages: Anthropic.MessageParam[] = [{ role: 'user', content: initialUserContent(args) }];
@@ -823,21 +868,29 @@ export async function runAgentStreaming(args: RunAgentStreamingArgs): Promise<Ru
   while (steps < args.maxSteps) {
     steps += 1;
     args.onStep?.(steps);
-    const stream = args.client.messages.stream({
-      ...lane,
-      max_tokens: args.maxTokens ?? DEFAULT_MAX_TOKENS,
-      system,
-      ...(tools.length > 0 && { tools }),
-      messages: withHistoryBreakpoint(messages),
-    });
-
-    for await (const event of stream) {
-      if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
-        args.onTextDelta(event.delta.text);
+    let streamed = false;
+    const send = async () => {
+      const stream = args.client.messages.stream({
+        ...lane,
+        max_tokens: args.maxTokens ?? DEFAULT_MAX_TOKENS,
+        system,
+        ...(tools.wire().length > 0 && { tools: tools.wire() }),
+        messages: withHistoryBreakpoint(messages),
+      });
+      for await (const event of stream) {
+        if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
+          streamed = true;
+          args.onTextDelta(event.delta.text);
+        }
       }
-    }
-
-    const response = await stream.finalMessage();
+      return stream.finalMessage();
+    };
+    // The grammar is refused before a token streams; a step that already put text on the
+    // wire is never sent again, so the parent never sees two answers to one question.
+    const response = await send().catch((error: unknown) => {
+      if (streamed || !tools.loosen(error, steps)) throw error;
+      return send();
+    });
     promptTokens += response.usage.input_tokens + (response.usage.cache_creation_input_tokens ?? 0);
     completionTokens += response.usage.output_tokens;
     cacheReadTokens += response.usage.cache_read_input_tokens ?? 0;
