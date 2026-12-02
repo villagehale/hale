@@ -643,6 +643,16 @@ async function runOnePlan(
         ref: plan.offerId,
       });
     }
+    // VIL-825. Nobody told the parent how the run ended. After the last row, so paging never
+    // holds it.
+    if (notice === 'failed' && browserUseSignupHardeningEnabled()) {
+      const page = await pageOps(database, {
+        site: 'registration_notice_failed',
+        facts: { charged: typeof result.charged === 'string' ? result.charged : 'charged' },
+        ref: plan.offerId,
+      });
+      console.warn({ offerId: plan.offerId, page }, 'signup plans: the parent was told nothing');
+    }
     if (result.outcome === 'error') {
       noteRegistrationRunFailed({
         familyId: plan.familyId,

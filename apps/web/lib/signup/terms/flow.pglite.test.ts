@@ -421,6 +421,8 @@ describe('the ask', () => {
     await yes(f, YES);
     const row = await termsRow(offerId);
     const send = vi.fn();
+    // Hardened, the run pages this and the notifier does not.
+    vi.stubEnv(HARDENING, '');
     const notify = createPlanNotifier(db.database, {
       writer: { write: async () => null },
       transport: { send },
@@ -2278,6 +2280,8 @@ describe('a class whose page states no price', () => {
     });
 
     const written: PlanReplyFacts[] = [];
+    // Hardened, the run pages this and the notifier does not.
+    vi.stubEnv(HARDENING, '');
     const notify = createPlanNotifier(db.database, {
       writer: {
         write: async (facts) => {
@@ -2507,6 +2511,8 @@ describe('a class that needs something first', () => {
     });
 
     const written: PlanReplyFacts[] = [];
+    // Hardened, the run pages this and the notifier does not.
+    vi.stubEnv(HARDENING, '');
     const notify = createPlanNotifier(db.database, {
       writer: {
         write: async (facts) => {

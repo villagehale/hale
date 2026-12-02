@@ -14,6 +14,7 @@ import { threadProactiveMessage } from '~/lib/channel/thread';
 import { resolveSendablePhone } from '~/lib/channels/sms-consent-core';
 import { pageOps } from '~/lib/monitoring/failure-page';
 import { runBrowserUsePlanForMode } from '../browser-use/assisted-engine';
+import { browserUseSignupHardeningEnabled } from '../browser-use/flag';
 import { liveViewUrl } from '../browser-use/live-view';
 import { releasePlanRun, settleBrowserUsePlanPayment } from '../browser-use/plan-engine';
 import type { ReceiptResult } from '../browser-use/receipt';
@@ -160,7 +161,8 @@ export function createPlanNotifier(
     });
     if (text === null) {
       console.warn({ offerId: notice.offerId, code: 'unwritten' }, 'signup plans: notice failed');
-      if (terms) {
+      // Hardened (VIL-825), the run pages every text that failed, whatever it failed on.
+      if (terms && !browserUseSignupHardeningEnabled()) {
         await pageOps(database, {
           site: 'registration_text_unwritten',
           facts: { moment: 'run_notice' },
@@ -304,6 +306,26 @@ async function deliverReceipt(
   await auditDelivery({ outcome: 'accepted' });
 }
 
+/**
+ * VIL-825 · the row that holds this text's claim was never sent: its attempt was refused, or
+ * died before the transport answered. The text is not tried again, and it is not `sent`.
+ */
+async function claimNeverSent(database: Database, notice: PlanOutcomeNotice): Promise<boolean> {
+  if (!browserUseSignupHardeningEnabled()) return false;
+  const messages = schema.channelMessages;
+  const [row] = await database
+    .select({ sentAt: messages.sentAt })
+    .from(messages)
+    .where(
+      and(
+        eq(messages.familyId, notice.familyId),
+        eq(messages.dedupeKey, `${PLAN_NOTICE_TEMPLATE}:${notice.offerId}`),
+      ),
+    )
+    .limit(1);
+  return row?.sentAt === null;
+}
+
 async function deliverDirect(
   database: Database,
   deps: PlanNotifierDeps,
@@ -326,7 +348,7 @@ async function deliverDirect(
     })
     .onConflictDoNothing()
     .returning({ id: messages.id });
-  if (!row) return 'sent';
+  if (!row) return (await claimNeverSent(database, notice)) ? 'failed' : 'sent';
   const failed = async (code: string): Promise<PlanNotice> => {
     await database
       .update(messages)
