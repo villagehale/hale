@@ -325,7 +325,7 @@ describe('purchase conversions across the pending state', () => {
     await act(async () => root.unmount());
   });
 
-  it('fires each Purchase once, with the session id, across refreshes of the clean address', async () => {
+  it('fires each Purchase once, with the id the tags report, across refreshes of the clean address', async () => {
     document.documentElement.dataset.consentMode = 'opt-out';
     window.history.replaceState(null, '', `/checkout/success?checkout_ref=${'0'.repeat(32)}`);
     const sentToMeta: unknown[][] = [];
@@ -357,13 +357,13 @@ describe('purchase conversions across the pending state', () => {
       await act(async () => root.unmount());
     }
     expect(sentToMeta).toEqual([
-      ['track', 'Purchase', { value: 59, currency: 'CAD' }, { eventID: 'cs_test_refresh' }],
+      ['track', 'Purchase', { value: 59, currency: 'CAD' }, { eventID: checkoutEventId('cs_test_refresh') }],
     ]);
     expect(googleConversions()).toEqual([
       [
         'event',
         'conversion',
-        { send_to: 'AW-1/test', value: 59, currency: 'CAD', transaction_id: 'cs_test_refresh' },
+        { send_to: 'AW-1/test', value: 59, currency: 'CAD', transaction_id: checkoutEventId('cs_test_refresh') },
       ],
     ]);
     expect(window.location.href).not.toContain('cs_');

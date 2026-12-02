@@ -12,6 +12,7 @@ import {
   stripeError,
 } from '~/lib/testing/fake-stripe';
 import { type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
+import { BUYER_PROOF, BUYER_PROOF_HASH } from '~/lib/testing/checkout-buyer';
 import { POST as openRoute } from '../../app/api/billing/pricing-checkout/open/route';
 import { POST as verifyRoute } from '../../app/api/billing/pricing-checkout/verify/route';
 import { GET as deleteSweep } from '../../app/api/cron/delete-sweep/route';
@@ -174,6 +175,7 @@ async function buy(tier: 'plus' | 'family' = 'plus', phone = nextPhone()): Promi
       'metadata[source]': 'pricing_direct',
       'metadata[tier]': tier,
       'metadata[currency]': 'CAD',
+      'metadata[checkout_proof_sha256]': BUYER_PROOF_HASH,
     }).toString(),
   });
   const { id: sessionId } = (await created.json()) as { id: string };
@@ -204,14 +206,15 @@ async function post(route: (request: Request) => Promise<Response>, body: unknow
   return { http: res.status, ...((await res.json()) as { status: string }) };
 }
 
-const open = ({ sessionId }: Purchase) => post(openRoute, { sessionId });
+const open = ({ sessionId }: Purchase) => post(openRoute, { sessionId, proof: BUYER_PROOF });
 
 async function codeFor(purchase: Purchase): Promise<string> {
   expect(await open(purchase)).toMatchObject({ status: 'sent' });
   return texts.at(-1) ?? '';
 }
 
-const verify = ({ sessionId }: Purchase, code: string) => post(verifyRoute, { sessionId, code });
+const verify = ({ sessionId }: Purchase, code: string) =>
+  post(verifyRoute, { sessionId, code, proof: BUYER_PROOF });
 
 async function confirm(purchase: Purchase) {
   return verify(purchase, await codeFor(purchase));

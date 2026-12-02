@@ -14,17 +14,19 @@ import {
   stripeError,
 } from '~/lib/testing/fake-stripe';
 import { type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
+import {
+  BUYER_PROOF,
+  BUYER_PROOF_HASH,
+  sendAsBuyer,
+  verifyAsBuyer,
+} from '~/lib/testing/checkout-buyer';
 import { POST as planRoute } from '../../app/api/billing/checkout/route';
 import { POST as verifyRoute } from '../../app/api/billing/pricing-checkout/verify/route';
 import { POST as joinRoute } from '../../app/api/promo/join/checkout/route';
 import { createBillingCheckout } from './create-checkout';
 import { requestPromoJoinCode, smsExternalAuthId, verifyPromoJoinCode } from './new-visitor-join';
 import { type PurchaseGuard, createOneOpenCheckout, purchaseGuard } from './one-open-checkout';
-import {
-  recordPricingDirectCheckout,
-  sendPricingCheckoutCode,
-  verifyPricingCheckoutCode,
-} from './pricing-checkout';
+import { recordPricingDirectCheckout } from './pricing-checkout';
 import { retrievePricingCheckoutSnapshot } from './pricing-checkout-stripe';
 import { PROMO_JOIN_COOKIE, signPromoJoinBinding } from './promo-join-cookie';
 import {
@@ -1257,7 +1259,7 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, every session Hale closed is named by on
       const { parent, sessionId, row } = await bought();
       const code = await direct.code(sessionId);
       const verify = () =>
-        verifyPricingCheckoutCode(
+        verifyAsBuyer(
           test.database,
           { sessionId, code },
           { guard: directGuard(), onBound: async () => undefined },
@@ -1327,7 +1329,7 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, every session Hale closed is named by on
         }
       });
 
-      const verified = await verifyPricingCheckoutCode(
+      const verified = await verifyAsBuyer(
         test.database,
         { sessionId, code },
         { guard: directGuard(), onBound: async () => undefined },
@@ -1360,7 +1362,7 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, every session Hale closed is named by on
         () => stripeError(500),
       );
 
-      const verified = await verifyPricingCheckoutCode(
+      const verified = await verifyAsBuyer(
         test.database,
         { sessionId, code },
         { guard: directGuard(), onBound: async () => undefined },
@@ -1386,7 +1388,7 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, every session Hale closed is named by on
         () => stripeError(500),
       );
 
-      const verified = await verifyPricingCheckoutCode(
+      const verified = await verifyAsBuyer(
         test.database,
         { sessionId, code },
         { guard: directGuard(), onBound: async () => undefined },
@@ -1461,7 +1463,7 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, every session Hale closed is named by on
         return original(callback);
       });
 
-      const verified = await verifyPricingCheckoutCode(
+      const verified = await verifyAsBuyer(
         test.database,
         { sessionId, code },
         { guard: directGuard(), onBound: async () => undefined },
@@ -1571,6 +1573,7 @@ const direct = {
         'metadata[source]': 'pricing_direct',
         'metadata[tier]': tier,
         'metadata[currency]': 'CAD',
+        'metadata[checkout_proof_sha256]': BUYER_PROOF_HASH,
       }).toString(),
     });
     const { id } = (await created.json()) as { id: string };
@@ -1586,7 +1589,7 @@ const direct = {
   },
   async code(sessionId: string) {
     const sender = new FakeOtpSender();
-    const sent = await sendPricingCheckoutCode(test.database, {
+    const sent = await sendAsBuyer(test.database, {
       sessionId,
       sender,
       retrieve: (id) => retrievePricingCheckoutSnapshot(id, 'sk_test_fake', fake.fetch),
@@ -1596,7 +1599,7 @@ const direct = {
   },
   async confirm(sessionId: string, guard: PurchaseGuard | null = directGuard()) {
     const code = await direct.code(sessionId);
-    return verifyPricingCheckoutCode(
+    return verifyAsBuyer(
       test.database,
       { sessionId, code },
       { guard, onBound: async () => undefined },
@@ -1740,7 +1743,7 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, a direct /pricing purchase', () => {
     const res = await verifyRoute(
       new Request('https://app.example.test/api/billing/pricing-checkout/verify', {
         method: 'POST',
-        body: JSON.stringify({ sessionId: bought, code }),
+        body: JSON.stringify({ sessionId: bought, code, proof: BUYER_PROOF }),
       }),
     );
 
@@ -1765,7 +1768,7 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, a direct /pricing purchase', () => {
     const res = await verifyRoute(
       new Request('https://app.example.test/api/billing/pricing-checkout/verify', {
         method: 'POST',
-        body: JSON.stringify({ sessionId: bought, code }),
+        body: JSON.stringify({ sessionId: bought, code, proof: BUYER_PROOF }),
       }),
     );
 
@@ -1798,7 +1801,7 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, a direct /pricing purchase', () => {
       const limits = shortLimits();
       const guard = directGuard(ENV_ON, step === 'no Stripe key' ? null : client);
 
-      const verified = await verifyPricingCheckoutCode(
+      const verified = await verifyAsBuyer(
         test.database,
         { sessionId: bought, code },
         { guard, onBound: async () => undefined },
@@ -2001,7 +2004,7 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, a direct /pricing purchase', () => {
       const res = await verifyRoute(
         new Request('https://app.example.test/api/billing/pricing-checkout/verify', {
           method: 'POST',
-          body: JSON.stringify({ sessionId: bought, code }),
+          body: JSON.stringify({ sessionId: bought, code, proof: BUYER_PROOF }),
         }),
       );
 
@@ -2104,7 +2107,7 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, a direct /pricing purchase', () => {
     const bought = await direct.pay('sub_direct_9', parent.phone);
     const code = await direct.code(bought);
     const statements = await statementsOf(async () => {
-      await verifyPricingCheckoutCode(
+      await verifyAsBuyer(
         test.database,
         { sessionId: bought, code },
         { guard: directGuard(), onBound: async () => undefined },
@@ -2128,7 +2131,7 @@ describe('ONE_OPEN_CHECKOUT_ENABLED off, a direct /pricing purchase', () => {
     expect(guard).toBeNull();
 
     const statements = await statementsOf(async () => {
-      const verified = await verifyPricingCheckoutCode(
+      const verified = await verifyAsBuyer(
         test.database,
         { sessionId: bought, code },
         { guard, onBound: async () => undefined },

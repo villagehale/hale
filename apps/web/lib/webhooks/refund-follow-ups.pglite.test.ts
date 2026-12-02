@@ -4,7 +4,6 @@ import type { PlanTier } from '@hale/types';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { endBillingForFamilyErasure } from '~/lib/billing/erasure-billing';
-import { verifyPricingCheckoutCode } from '~/lib/billing/pricing-checkout';
 import {
   ERASURE_BILLING_PAGE_ROUTE,
   pageErasureBillingNotEnded,
@@ -13,6 +12,7 @@ import {
 import { runDeletionSweep } from '~/lib/rights/delete';
 import { type FakeStripe, createFakeStripe, stripeError } from '~/lib/testing/fake-stripe';
 import { type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
+import { BUYER_PROOF_HASH, verifyAsBuyer } from '~/lib/testing/checkout-buyer';
 import { billingRevokeUnresolvedSentence } from '~/lib/trail/verbs';
 import { verifyStripeBillingSignature } from './stripe-billing';
 import { type ApplyStripeBillingDeps, applyStripeBillingEvent } from './stripe-billing-apply.js';
@@ -463,6 +463,7 @@ describe('a refund of a direct /pricing checkout', () => {
       tier: 'plus',
       stripeCustomerId: `cus_${id}`,
       stripeSubscriptionId: `sub_${id}`,
+      checkoutProofHash: BUYER_PROOF_HASH,
       ...(boundFamilyId ? { boundFamilyId, boundAt: new Date(BOUGHT * 1000) } : {}),
     });
   }
@@ -529,7 +530,7 @@ describe('a refund of a direct /pricing checkout', () => {
     expect(await isClaimed(event.id)).toBe(true);
     expect(h.unresolved).toEqual([]);
 
-    const bind = await verifyPricingCheckoutCode(db.database, {
+    const bind = await verifyAsBuyer(db.database, {
       sessionId: `cs_test_${id}`,
       code: '000000',
       now: NOW,
@@ -544,7 +545,7 @@ describe('a refund of a direct /pricing checkout', () => {
     const id = `dctl${serial}`;
     await checkout(id);
     expect(
-      await verifyPricingCheckoutCode(db.database, {
+      await verifyAsBuyer(db.database, {
         sessionId: `cs_test_${id}`,
         code: '000000',
         now: NOW,
