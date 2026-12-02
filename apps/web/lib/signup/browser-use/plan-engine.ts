@@ -44,6 +44,7 @@ import {
   parseReviewOutput,
   sameProviderHttpsUrl,
 } from './outcome';
+import { witnessPage } from './page-witness';
 
 /**
  * VIL-558 · carries out a parent's day-before plan at the open. One run joins the open
@@ -118,6 +119,11 @@ export type PlanEngineDetail =
   | 'review_placed_order'
   /** VIL-715 · the cart differs from what the parent approved. Nothing was charged. */
   | 'cart_mismatch'
+  /**
+   * VIL-825 · hardened, code could not see the browser on one https tab of the registration
+   * link's own host before the review or the card. No browser is handed out.
+   */
+  | 'payee_mismatch'
   /** VIL-715 · the cart matched and the approval says stop here: the parent finishes. */
   | NonNullable<SignupTermsApproved['hold']>;
 
@@ -632,6 +638,8 @@ async function drivePlan(
       return { ...checkout, detail: 'payment_off' };
     }
     if (!ids.sessionId) return checkout;
+    const offPayee = await payeeStop(input, deps, tracker, checkout, output.checkout_url);
+    if (offPayee) return offPayee;
 
     await input.onCheckpoint({
       phase: 'signup',
@@ -722,6 +730,8 @@ async function drivePlan(
       return { ...reviewed, detail: 'prior_charge_unknown', cartTotalCents: final.totalCents };
     }
     const ready: BrowserUsePlanResult = { ...reviewed, cartTotalCents: final.totalCents };
+    const movedOff = await payeeStop(input, deps, tracker, ready, null);
+    if (movedOff) return movedOff;
     return await payWithSavedCard(input, deps, tracker, ready, {
       currency: output.cart_currency,
       free,
@@ -862,6 +872,38 @@ function finalTotal(
   }
   if (total > at.maxPriceCents) return { ok: false, detail: 'price_change' };
   return { ok: true, totalCents: total };
+}
+
+/**
+ * VIL-825 · hardened, code reads which site the browser is on before the review and again
+ * before the card. Off the payee, or not seen, the run stops with no browser handed out:
+ * `settleBrowser` stops it, and the notice sends the stored registration link. A hardened run
+ * with no bound approval never gets here: it ends `payment_off` first.
+ */
+async function payeeStop(
+  input: BrowserUsePlanInput,
+  deps: BrowserUseEngineDeps,
+  tracker: BrowserTracker,
+  at: BrowserUsePlanResult,
+  reported: string | null,
+): Promise<BrowserUsePlanResult | null> {
+  if (!browserUseSignupHardeningEnabled()) return null;
+  const seen = await witnessPage(
+    { getCdpUrl: async (id) => (await deps.api.getBrowser(id)).cdpUrl, connect: deps.connect },
+    { browserId: tracker.browserId, registrationUrl: input.registrationUrl, reported },
+  );
+  if (seen === 'payee_host') return null;
+  console.warn(
+    { correlationId: input.correlationId, seen },
+    'signup plans: the payee was not seen',
+  );
+  return {
+    ...at,
+    detail: 'payee_mismatch',
+    liveViewUrl: null,
+    checkoutUrl: null,
+    holdExpiresAt: null,
+  };
 }
 
 /**

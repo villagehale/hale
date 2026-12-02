@@ -109,6 +109,8 @@ export interface PlanReplyWriter {
 export const SIGNUP_PLAN_REPLY_SKILL = 'signup-plan-reply';
 /** VIL-715 · the addendum for a text that states terms. Loaded only when they are present. */
 export const SIGNUP_PLAN_TERMS_SKILL = 'signup-plan-terms';
+/** VIL-825 · the addendum for a run stopped off the payee's site. Loaded only on that detail. */
+export const SIGNUP_PLAN_HARDENING_SKILL = 'signup-plan-hardening';
 export const SIGNUP_PLAN_REPLY_TOOL = 'signup_plan_reply';
 export const SIGNUP_PLAN_REPLY_TOOL_DESCRIPTION =
   'Write the one text the parent sees about this registration plan.';
@@ -342,6 +344,11 @@ export function planReplyUsesTermsSkill(facts: PlanReplyFacts): boolean {
   );
 }
 
+/** Only a run stopped off the payee's site brings its addendum: every other request is unchanged. */
+export function planReplyUsesHardeningSkill(facts: PlanReplyFacts): boolean {
+  return facts.run?.detail === 'payee_mismatch';
+}
+
 /** Wall time in the parent's zone, for the writer to restate. */
 export function planOpensAtLocal(opensAt: Date, timeZone: string): PlanReplyFacts['opensAt'] {
   const local = new Intl.DateTimeFormat('en-CA', {
@@ -390,6 +397,9 @@ export function createPlanReplyWriter(
         system = planReplyUsesTermsSkill(facts)
           ? `${skill.instructions}\n\n${(await loadCronSkill(SIGNUP_PLAN_TERMS_SKILL)).instructions}`
           : skill.instructions;
+        if (planReplyUsesHardeningSkill(facts)) {
+          system = `${system}\n\n${(await loadCronSkill(SIGNUP_PLAN_HARDENING_SKILL)).instructions}`;
+        }
       } catch (err) {
         return unwritten('skill_unavailable', className(err));
       }
