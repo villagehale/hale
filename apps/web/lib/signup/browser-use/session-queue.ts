@@ -34,13 +34,22 @@ export async function queueSessionRun(
     interrupt: false,
   });
   tracker.turnTaken = true;
-  let queued = message;
+  // A held turn never dispatches until Hale authorizes the next charged run.
+  // The parent already tapped done, which is that authorization.
+  let queued = message.needsConfirmation
+    ? await deps.api.confirmQueuedMessage(input.sessionId, message.id)
+    : message;
+  console.info(
+    { status: queued.status, held: message.needsConfirmation },
+    'browser use: queued the next turn',
+  );
+  const messageId = queued.id;
   const deadline = deps.now().getTime() + QUEUE_DISPATCH_DEADLINE_MS;
   while (!queued.runId) {
     if (DEAD_QUEUE_STATUSES.has(queued.status)) return { ok: false, detail: 'run_cancelled' };
     if (deps.now().getTime() >= deadline) return { ok: false, detail: 'timeout' };
     await deps.sleep(POLL_INTERVAL_MS);
-    queued = await deps.api.getQueuedMessage(input.sessionId, message.id);
+    queued = await deps.api.getQueuedMessage(input.sessionId, messageId);
   }
   tracker.runId = queued.runId;
   await deps.api.setSessionCostCap(input.sessionId, input.maxCostUsd);

@@ -919,13 +919,15 @@ export async function readBrowserUseConfirmation(
       text: confirmationText(await deps.loadTask(CONFIRMATION_SKILL)),
       interrupt: false,
     });
-    let queued = message;
+    let queued = message.needsConfirmation
+      ? await deps.api.confirmQueuedMessage(input.sessionId, message.id)
+      : message;
     const deadline = deps.now().getTime() + QUEUE_DISPATCH_DEADLINE_MS;
     while (!queued.runId) {
       if (DEAD_QUEUE_STATUSES.has(queued.status)) return await error('run_cancelled');
       if (deps.now().getTime() >= deadline) return await error('timeout');
       await deps.sleep(POLL_INTERVAL_MS);
-      queued = await deps.api.getQueuedMessage(input.sessionId, message.id);
+      queued = await deps.api.getQueuedMessage(input.sessionId, queued.id);
     }
     await deps.api.setSessionCostCap(input.sessionId, CONFIRMATION_RUN_MAX_COST_USD);
     const waited = await waitForRun(deps, queued.runId, tracker);
