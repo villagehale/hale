@@ -3,7 +3,7 @@ import { TAKEOVER_LINK_ENABLED_ENV } from '../takeover/flag';
 import type { SignupIdentity } from '../types';
 import { BROWSER_USE_ASSISTED_OUTPUT_SCHEMA, runBrowserUseAssistedSignup } from './assisted-engine';
 import { browserUseApi } from './client';
-import type { BrowserUseEngineDeps } from './engine';
+import { ACTION_MODEL, type BrowserUseEngineDeps, CHECKOUT_KEEP_ALIVE_SECONDS } from './engine';
 import { BROWSER_USE_PLAN_OUTPUT_SCHEMA } from './outcome';
 import {
   type BrowserUsePlanInput,
@@ -67,14 +67,15 @@ const CHECKOUT = {
 type Logged = { method: string; path: string; body: Record<string, unknown> };
 
 /**
- * `first`: what the run the engine creates answers. `queued`: what the turn queued after a
- * takeover answers (a string, as a queued turn may answer). `queue`: how the queue behaves:
- * it dispatches, drops the turn, never dispatches it, answers `queuePost` to the POST, or
- * answers `afterTaken` to every call about the turn once it was taken.
+ * `first`: what the run the engine creates answers. `queued`: what the follow-up after a
+ * takeover answers. `followUp: 'busy'` makes that session answer 409, so the resume falls
+ * back to an interrupting queue. `queue` is how that fallback behaves. `queuePost` is the
+ * follow-up create's own refusal.
  */
 function setup(options: {
   first?: unknown;
   queued?: unknown;
+  followUp?: 'busy';
   queue?: 'dispatches' | 'dropped' | 'never';
   queuePost?: number | 'lost';
   afterTaken?: { read?: number; cap?: number };
@@ -89,11 +90,19 @@ function setup(options: {
     const body = typeof init.body === 'string' ? JSON.parse(init.body) : {};
     log.push({ method, path, body });
     if (method === 'POST' && path === '/runs') {
+      // A follow-up on a session the parent already used (Browser Use HITL) is a new run
+      // id. The idle queue below stays pending, which is what the preview saw.
+      if (typeof body.sessionId === 'string') {
+        if (options.queuePost === 'lost') throw new TypeError('fetch failed');
+        if (typeof options.queuePost === 'number') {
+          return new Response('{}', { status: options.queuePost });
+        }
+        if (options.followUp === 'busy') return new Response('busy', { status: 409 });
+        return Response.json({ id: 'run-q1', sessionId: body.sessionId });
+      }
       return Response.json({ id: 'run-1', sessionId: 'bu-session-1' });
     }
     if (method === 'POST' && path === '/sessions/bu-session-1/queue') {
-      if (options.queuePost === 'lost') throw new TypeError('fetch failed');
-      if (options.queuePost) return new Response('{}', { status: options.queuePost });
       return Response.json({ id: 7, sessionId: 'bu-session-1', runId: null, status: 'pending' });
     }
     if (method === 'GET' && path === '/sessions/bu-session-1/queue/7') {
@@ -306,16 +315,43 @@ describe('VIL-718 · picking the session back up after the parent is done', () =
     round: 1,
   };
 
-  it('queues the next turn of the same session instead of a new run, and records it at once', async () => {
+  it.each(['code', 'captcha'] as const)(
+    'after a %s, resumes on the same session even when a queued message would stay pending',
+    async (purpose) => {
+      const { deps, log } = setup({ queued: CHECKOUT, queue: 'never' });
+      const result = await runBrowserUsePlanSignup(
+        plan({ takeover: true, takeoverResume: { ...resume, purpose } }).input,
+        deps,
+      );
+      const follow = log.filter((r) => r.method === 'POST' && r.path === '/runs');
+      expect(follow).toHaveLength(1);
+      expect(follow[0]?.body).toMatchObject({
+        sessionId: 'bu-session-1',
+        agentmail: false,
+        maxCostUsd: TAKEOVER_RESUME_RUN_MAX_COST_USD,
+        ...ACTION_MODEL,
+      });
+      expect(follow[0]?.body.browserSettings).toBeUndefined();
+      expect(follow[0]?.body.secretBindings).toBeUndefined();
+      expect(follow[0]?.body.keepAlive).toBe(CHECKOUT_KEEP_ALIVE_SECONDS);
+      expect(String(follow[0]?.body.task)).toContain(`"takeover_done": "${purpose}"`);
+      expect(log.some((r) => r.path.includes('/queue'))).toBe(false);
+      expect(result).toMatchObject({
+        outcome: 'needs_human',
+        detail: 'payment_off',
+        charged: 'nothing',
+        runId: 'run-q1',
+      });
+    },
+  );
+
+  it('records the follow-up run at once, with the resume skill and no credential', async () => {
     const { deps, log } = setup({ queued: JSON.stringify(CHECKOUT) });
     const { input, checkpoints } = plan({ takeover: true, takeoverResume: resume });
     const result = await runBrowserUsePlanSignup(input, deps);
 
-    expect(log.some((r) => r.method === 'POST' && r.path === '/runs')).toBe(false);
-    const queued = log.find(
-      (r) => r.method === 'POST' && r.path === '/sessions/bu-session-1/queue',
-    );
-    const text = String(queued?.body.text);
+    const follow = log.find((r) => r.method === 'POST' && r.path === '/runs');
+    const text = String(follow?.body.task);
     // The resume skill, then the plan's own skill and facts, then the answer format.
     expect(text.indexOf('# skill browser-use-takeover-resume')).toBe(0);
     expect(text).toContain('# skill browser-use-plan-signup');
@@ -323,11 +359,10 @@ describe('VIL-718 · picking the session back up after the parent is done', () =
     // The parent signed in themselves: no credential alias for a turn with no secret bindings.
     expect(text).toContain('"credentials": null');
     expect(text).not.toContain('fixture-pass');
+    expect(follow?.body.secretBindings).toBeUndefined();
     expect(text).toContain('## Answer format');
-    expect(queued?.body.interrupt).toBe(false);
-    expect(
-      log.find((r) => r.method === 'PATCH' && r.path === '/sessions/bu-session-1/cost-cap')?.body,
-    ).toEqual({ maxCostUsd: TAKEOVER_RESUME_RUN_MAX_COST_USD });
+    expect(log.some((r) => r.path.includes('/queue'))).toBe(false);
+    expect(log.some((r) => r.path === '/sessions/bu-session-1/cost-cap')).toBe(false);
     expect(checkpoints[0]).toEqual({
       phase: 'signup',
       runId: 'run-q1',
@@ -335,7 +370,7 @@ describe('VIL-718 · picking the session back up after the parent is done', () =
       browserId: 'browser-1',
       takeover: { purpose: 'captcha', round: 1 },
     });
-    // The queued turn answered in JSON text; it reads like any run's answer.
+    // The follow-up answered in JSON text; it reads like any run's answer.
     expect(result).toMatchObject({
       outcome: 'needs_human',
       detail: 'payment_off',
@@ -360,17 +395,18 @@ describe('VIL-718 · picking the session back up after the parent is done', () =
     });
   });
 
-  it('a turn Browser Use drops ends the run as an error and stops the browser', async () => {
-    const { deps, log } = setup({ queue: 'dropped' });
+  it('a busy session whose queued resume is dropped ends as an error and stops the browser', async () => {
+    const { deps, log } = setup({ followUp: 'busy', queue: 'dropped' });
     const result = await runBrowserUsePlanSignup(
       plan({ takeover: true, takeoverResume: resume }).input,
       deps,
     );
     expect(result).toMatchObject({ outcome: 'error', detail: 'run_cancelled', liveViewUrl: null });
+    expect(log.find((r) => r.path.endsWith('/queue'))?.body.interrupt).toBe(true);
     expect(stopsBrowser(log)).toBe(true);
   });
 
-  it('a throw before the turn is queued still stops the parent’s browser', async () => {
+  it('a throw before the follow-up still stops the parent’s browser', async () => {
     const { deps, log } = setup({});
     const broken = {
       ...deps,
@@ -404,7 +440,7 @@ describe('VIL-718 · picking the session back up after the parent is done', () =
     );
   });
 
-  it('a later sweep waits on the assisted turn already queued instead of opening a second browser', async () => {
+  it('a later sweep waits on the assisted turn already started instead of opening a second browser', async () => {
     const ready = {
       outcome: 'ready_for_parent',
       detail: 'none',
@@ -455,12 +491,10 @@ describe('VIL-718 · picking the session back up after the parent is done', () =
       takeoverResume: { ...resume, purpose: 'sign_in' },
     });
     const result = await runBrowserUseAssistedSignup(input, deps);
-    expect(log.some((r) => r.method === 'POST' && r.path === '/runs')).toBe(false);
-    const queued = log.find(
-      (r) => r.method === 'POST' && r.path === '/sessions/bu-session-1/queue',
-    );
-    expect(String(queued?.body.text)).toContain('# skill browser-use-assisted-signup');
-    expect(String(queued?.body.text)).toContain('"takeover_done": "sign_in"');
+    const follow = log.find((r) => r.method === 'POST' && r.path === '/runs');
+    expect(follow?.body.sessionId).toBe('bu-session-1');
+    expect(String(follow?.body.task)).toContain('# skill browser-use-assisted-signup');
+    expect(String(follow?.body.task)).toContain('"takeover_done": "sign_in"');
     expect(checkpoints[0]).toMatchObject({ phase: 'signup', runId: 'run-q1' });
     expect(result).toMatchObject({
       outcome: 'ready_for_parent',
@@ -510,13 +544,11 @@ describe('VIL-718 · picking the session back up after the parent is done', () =
       },
     });
     const result = await runBrowserUseAssistedSignup(input, deps);
-    const queued = log.find(
-      (r) => r.method === 'POST' && r.path === '/sessions/bu-session-1/queue',
-    );
-    expect(String(queued?.body.text)).toContain(
+    const follow = log.find((r) => r.method === 'POST' && r.path === '/runs');
+    expect(String(follow?.body.task)).toContain(
       '# skill browser-use-assisted-signup\n\n# skill browser-use-price-unstated\n\n# skill browser-use-takeover\n\n## This registration',
     );
-    expect(String(queued?.body.text)).toContain('"max_price_cents": null');
+    expect(String(follow?.body.task)).toContain('"max_price_cents": null');
     // A fee over the plan's maximum is not a stop: the class had no price to hold it to.
     expect(result).toMatchObject({ outcome: 'ready_for_parent', detail: 'price_unstated' });
   });
@@ -591,10 +623,18 @@ describe('VIL-718 · the turn after a takeover nobody read', () => {
   };
 
   it.each<[string, Parameters<typeof setup>[0], string]>([
-    ['Browser Use drops the turn', { queue: 'dropped' }, 'run_cancelled'],
-    ['the turn never dispatches', { queue: 'never' }, 'timeout'],
-    ['a read of the taken turn answers 404', { afterTaken: { read: 404 } }, 'api_error'],
-    ['its cap is refused once it runs', { afterTaken: { cap: 404 } }, 'api_error'],
+    ['Browser Use drops the turn', { followUp: 'busy', queue: 'dropped' }, 'run_cancelled'],
+    ['the turn never dispatches', { followUp: 'busy', queue: 'never' }, 'timeout'],
+    [
+      'a read of the taken turn answers 404',
+      { followUp: 'busy', afterTaken: { read: 404 } },
+      'api_error',
+    ],
+    [
+      'its cap is refused once it runs',
+      { followUp: 'busy', afterTaken: { cap: 404 } },
+      'api_error',
+    ],
   ])('%s: hardened, unknown with its payment row; off, nothing', async (_why, options, detail) => {
     const off = await turn(options, '');
     expect(off.result).toMatchObject({ outcome: 'error', detail, charged: 'nothing' });
@@ -609,11 +649,11 @@ describe('VIL-718 · the turn after a takeover nobody read', () => {
   });
 
   it('a turn whose cap is refused once it runs is cancelled, not left going', async () => {
-    const { log } = await turn({ afterTaken: { cap: 404 } }, 'true');
+    const { log } = await turn({ followUp: 'busy', afterTaken: { cap: 404 } }, 'true');
     expect(log.some((r) => r.method === 'POST' && r.path === '/runs/run-q1/cancel')).toBe(true);
   });
 
-  it('a queue that refuses the turn made none: nothing, hardened too', async () => {
+  it('a follow-up create that refuses the turn made none: nothing, hardened too', async () => {
     const { result, payments } = await turn({ queuePost: 422 }, 'true');
     expect(result).toMatchObject({ outcome: 'error', detail: 'api_error', charged: 'nothing' });
     expect(payments).toEqual([]);

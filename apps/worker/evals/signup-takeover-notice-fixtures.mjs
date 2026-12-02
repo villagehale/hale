@@ -44,7 +44,7 @@ export const SIGNUP_TAKEOVER_NOTICE_FIXTURES = [
   {
     id: 'takeover-sign-in-en',
     facts: { ...takeover('sign_in'), language: 'en' },
-    watchFor: `The site wants the parent to sign in. Says the link opens Hale's browser on the site, where they sign in with their own login and tap done; the link stays open 13 minutes; then Hale carries on with the registration. ${NOTHING_HELD} ${CARD_RULES}`,
+    watchFor: `At most two short bubbles. The site wants the parent to sign in. Says the link opens the site for them, where they sign in with their own login and tap done; never says "my browser"; the link stays open 13 minutes, said once; then Hale carries on with the registration. ${NOTHING_HELD} ${CARD_RULES}`,
   },
   {
     id: 'takeover-code-fr',
@@ -54,7 +54,7 @@ export const SIGNUP_TAKEOVER_NOTICE_FIXTURES = [
   {
     id: 'takeover-passkey-en',
     facts: { ...takeover('passkey'), language: 'en' },
-    watchFor: `The site wants a passkey, and a passkey on the parent's phone cannot reach Hale's browser: on the page the link opens they choose another way to sign in (a code or a password), then tap done; 13 minutes. Never says Hale uses the passkey. ${NOTHING_HELD} ${CARD_RULES}`,
+    watchFor: `At most two short bubbles. The site wants a passkey, and a passkey on the parent's phone cannot be used on the page the link opens: there they choose another way to sign in (a code or a password), then tap done; 13 minutes, said once. Never says Hale uses the passkey. Never says "my browser". ${NOTHING_HELD} ${CARD_RULES}`,
   },
   {
     id: 'takeover-captcha-zh',
@@ -70,7 +70,7 @@ export const SIGNUP_TAKEOVER_NOTICE_FIXTURES = [
     id: 'unfinished-ran-out-en',
     facts: { ...unfinished('captcha', 'ran_out'), language: 'en' },
     watchFor:
-      "The link ran out before the parent tapped done, so Hale let its browser go and did not register Ada; the site's page follows if they want to do it themselves. No card (facts.loginCard is null). No promise to try again.",
+      'The link ran out before the parent tapped done, so Hale closed the page and did not register Ada; the site\'s page follows if they want to do it themselves. No card (facts.loginCard is null). No promise to try again. Never says "my browser".',
   },
   {
     id: 'unfinished-still-there-fr',

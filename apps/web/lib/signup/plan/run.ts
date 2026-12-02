@@ -1187,7 +1187,7 @@ async function runOnePlan(
   }
   // VIL-825. An earlier sweep claimed this plan and stored no run's id: a run that nobody can
   // read or cancel may exist. Hardened, no other is created beside it. So too for the turn after
-  // a takeover that an earlier sweep set out to queue and never stored (VIL-718).
+  // a takeover that an earlier sweep set out to start and never stored (VIL-718, VIL-897).
   if (
     plan.resume !== null &&
     (held === null || parked?.queuedAt !== undefined) &&
@@ -1250,7 +1250,7 @@ async function runOnePlan(
   // that became known: the approval's own hold is from the day of the yes.
   const waitlistHeld =
     pick === 'join_waitlist' && browserUseSignupHardeningEnabled() && (await priorCharge());
-  // VIL-718. Written before the turn after the parent's done is queued: a sweep that dies before
+  // VIL-718. Written before the follow-up run after the parent's done: a sweep that dies before
   // it stores that turn's run leaves this for the next one (above).
   if (parked?.doneAt) {
     await markTakeoverQueued(database, {
