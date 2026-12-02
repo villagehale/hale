@@ -2532,6 +2532,8 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
       | 'solver_on';
     /** Lands while the first run is going. */
     midRun?: () => Promise<unknown>;
+    /** The payment run's answer, when not a confirmed payment of the cart total. */
+    payment?: Record<string, unknown>;
   }) {
     const created: string[] = [];
     let landed = false;
@@ -2571,7 +2573,11 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
           status: 'completed',
           sessionId: 'bu-session-1',
           output:
-            skill === PLAN_SKILL ? answers.first : skill === REVIEW_SKILL ? REVIEWED : PAID_ANSWER,
+            skill === PLAN_SKILL
+              ? answers.first
+              : skill === REVIEW_SKILL
+                ? REVIEWED
+                : (answers.payment ?? PAID_ANSWER),
           error: null,
           totalCostUsd: '0.0400',
         });
@@ -2768,6 +2774,47 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
       expect(engine.created).toEqual([PLAN_SKILL]);
     },
   );
+
+  it('a payment with no confirmation: unknown with its cents, paged once, and the next yes on that class pays nothing', async () => {
+    const arm = async (flag: string) => {
+      vi.stubEnv(HARDENING, flag);
+      const posted = stubOpsSlack();
+      const family = await boundFamily();
+      const unconfirmed = { ...PAID_ANSWER, confirmation_number: null };
+      const first = realEngine({ first: AT_CHECKOUT, payment: unconfirmed });
+      await runDueSignupPlans(db.database, { now: NOW }, deps(first.runner).deps);
+      const paged = [...posted];
+      const next = await nextYes(family);
+      const second = realEngine({ first: AT_CHECKOUT });
+      const after = await runDueSignupPlans(db.database, { now: NOW }, deps(second.runner).deps);
+      return { family, paged, next, second, after };
+    };
+    const ENDING = { outcome: 'needs_human', detail: 'unconfirmed', amountChargedCents: 9800 };
+
+    const off = await arm('');
+    expect(await finished(off.family.offerId)).toMatchObject({
+      ...ENDING,
+      charged: { cents: 9800 },
+    });
+    expect(off.paged).toEqual([]);
+    expect(await mayHaveCharged(off.family)).toBe(false);
+    // Main: nothing holds the next yes, so the saved card pays again.
+    expect(summaryOf(off.after, off.next.offerId)).toMatchObject({ outcome: 'completed' });
+    expect(off.second.created).toEqual([PLAN_SKILL, REVIEW_SKILL, PAYMENT_SKILL]);
+
+    const on = await arm('true');
+    expect(await finished(on.family.offerId)).toMatchObject({ ...ENDING, charged: 'unknown' });
+    expect(on.paged).toEqual([page('registration_payment_unverified', on.family.offerId)]);
+    expect(await mayHaveCharged(on.family)).toBe(true);
+    expect(summaryOf(on.after, on.next.offerId)).toEqual({
+      offerId: on.next.offerId,
+      outcome: 'needs_human',
+      detail: 'prior_charge_unknown',
+      notice: 'sent',
+    });
+    expect(on.second.created).toEqual([PLAN_SKILL]);
+    expect((await steps(on.next.offerId)).map((s) => s.step)).not.toContain('plan_payment');
+  });
 
   // The offer leaves `submitting` before the parent's text, and `plan_finished` is written
   // after it. A sweep that dies in between leaves a run's id on a handed-back plan and no row
