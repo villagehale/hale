@@ -44,6 +44,10 @@ import {
 /**
  * VIL-877 · one family, one fake portal, the real plan lane.
  *
+ * A fixture, not production: it enrolls a test phone and loads the pglite helpers.
+ * `recipient-door.test.ts` scans every other file under apps/web for those.
+ *
+ *
  * The parent's turns are ledger rows. What those turns mean is a structured reading handed
  * to the plan lane the way every other signup pglite test does — the harness never matches
  * parent text. The offer and the yes are queued through the real stamp. Later texts go

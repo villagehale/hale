@@ -6,7 +6,7 @@ import { AUTHORIZED_SIGNUP_ENABLED_ENV } from '../flag';
 import { REGISTRATION_PLAN_RUN_ENABLED_ENV } from '../plan/flag';
 import { runDueSignupPlans } from '../plan/run';
 import type { PortalWall } from './fake-portal';
-import { Journey, PLAN_NOTICE, TAKEOVER_NOTICE, TAKEOVER_UNFINISHED } from './harness';
+import { Journey, PLAN_NOTICE, TAKEOVER_NOTICE, TAKEOVER_UNFINISHED } from './harness.fixture';
 
 /**
  * VIL-877 / VIL-825 PR 12 · the auto-registration journey against a fake portal.
