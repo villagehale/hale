@@ -272,7 +272,7 @@
   "judges/kat-reply": {
     "name": "judges/kat-reply",
     "version": null,
-    "sha256": "a7c482db306263a56912cf690b79b8e36e8c80f1bd9a65c638de1b98b384cb0f"
+    "sha256": "cf539feb3627dde8d3b1f59f106eeacd23652f0493d89dff3be2d44277428a4e"
   },
   "judges/kid-relevance": {
     "name": "judges/kid-relevance",
