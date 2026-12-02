@@ -8,6 +8,7 @@ import {
   type GroupCaptureSink,
   PREVIEW_CHAT_PREFIX,
   databaseGroupCaptureSink,
+  isFictionalAppleId,
   previewGroupCaptureOpen,
 } from '~/lib/channel/preview-linq-capture';
 import { httpsMediaUrl } from '~/lib/channel/public-url';
@@ -27,8 +28,10 @@ import { isSyntheticProbeNumber, normalizePhoneE164 } from '~/lib/channels/phone
  *   - no LINQ_API_KEY, LINQ_FROM_E164 or LINQ_WEBHOOK_SECRET is set, so this
  *     door can never sit beside a real phone door;
  *   - PREVIEW_FAKE_INBOUND_SECRET is set and the request carries it as a bearer.
- * The sender must be in the fictional +1 437-555 probe range, so no real
- * family can be created or reached through it.
+ * The sender must be in the fictional +1 437-555 probe range, or an Apple ID
+ * email on a domain RFC 2606 reserves (VIL-881), so no real family can be
+ * created or reached through it. An email sender always arrives as iMessage,
+ * the only way Linq delivers one.
  *
  * Outside Preview every route answers a plain, empty 404, so a production deploy
  * gives no sign the door exists. On Preview a refusal is the same empty 404,
@@ -70,6 +73,11 @@ export function fakeSender(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const phone = normalizePhoneE164(raw);
   return phone && isSyntheticProbeNumber(phone) ? phone : null;
+}
+
+/** VIL-881 · an Apple ID email sender, only on a reserved domain, as the handle Linq gives. */
+export function fakeEmailSender(raw: unknown): string | null {
+  return typeof raw === 'string' && isFictionalAppleId(raw) ? raw.trim() : null;
 }
 
 const MAX_MEDIA = 8;
@@ -129,7 +137,8 @@ export async function handlePreviewFakeInbound(
   } catch {
     return json({ error: 'malformed' }, 400);
   }
-  const from = fakeSender(payload.from);
+  const email = fakeEmailSender(payload.from);
+  const from = email ?? fakeSender(payload.from);
   if (!from) return json({ error: 'sender_not_fictional' }, 400);
   const text = typeof payload.text === 'string' ? payload.text : '';
   const media = readMedia(payload.media);
@@ -140,7 +149,7 @@ export async function handlePreviewFakeInbound(
   // sent), so iMessage-only replies (experience cards) can be proven. Needs group
   // capture open (same gates as the other fake-chat doors); otherwise refused.
   let imessageChatId: string | null = null;
-  if (payload.imessage === true) {
+  if (payload.imessage === true || email) {
     if (!previewGroupCaptureOpen(env)) return json({ error: 'imessage_capture_closed' }, 409);
     imessageChatId = `${PREVIEW_CHAT_PREFIX}direct-${createHash('sha256').update(from).digest('hex').slice(0, 16)}`;
   }
