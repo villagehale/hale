@@ -31,7 +31,6 @@ import {
   browserUseSignupEnabled,
   browserUseSignupHardeningEnabled,
   browserUseSignupPaymentEnabled,
-  registrationMonthlySpendCapEnabled,
 } from './browser-use/flag';
 import { browserUseProxyFor } from './browser-use/proxy';
 import { type BrowserUseSignupRunner, browserUseSignupRunnerFromEnv } from './browser-use/runner';
@@ -51,6 +50,7 @@ import {
   createSignupConsentReader,
 } from './consent-reader';
 import { type ReportDoor, chooseReportDoor } from './door';
+import { signupVerifiedConfirmationEnabled } from './flag';
 import { authorizedSignupEnabled } from './flag';
 import { type RushSignal, rushOpensAt } from './forms/rush';
 import { collapseSignupFact } from './handoff';
@@ -89,6 +89,7 @@ import {
 import { registrationPreflightEnabled } from './terms/flag';
 import { someOfferHasTerms } from './terms/store';
 import type { SignupBrowser, SignupIdentity, SignupPage, SignupStopReason } from './types';
+import { pageUnheardPlan, pageUnwrittenReply } from './unheard';
 import { registrationUrlAllowed } from './url';
 
 export interface SignupRunInput {
@@ -463,13 +464,6 @@ async function runOneShotAsk(
       prefilled: [],
       host,
     });
-    if (handedBack.unsent === 'reply_unwritten') {
-      await pageOps(database, {
-        site: 'registration_text_unwritten',
-        facts: { moment: 'reply' },
-        ref: offer.id,
-      });
-    }
     return handedBack;
   }
 
@@ -1062,7 +1056,20 @@ async function runBrowserUseBranch(
         'authorized signup: yes thread unresolved, details withheld',
       );
     }
-    const facts = browserUseReplyFacts(handoff, ctx, thread === 'private', rush);
+    const requirePage = signupVerifiedConfirmationEnabled();
+    const facts = browserUseReplyFacts(handoff, ctx, thread === 'private', rush, requirePage);
+    if (
+      requirePage &&
+      handoff.outcome === 'completed' &&
+      handoff.confirmationNumber !== null &&
+      !facts.confirmation
+    ) {
+      await pageOps(database, {
+        site: 'registration_receipt_unsent',
+        facts: { reason: 'no_browser' },
+        ref: ctx.offerId,
+      });
+    }
     // A live view or the pack goes back on the 1:1 thread the yes came from, never
     // into the family's claimed group.
     const door =
@@ -1070,18 +1077,6 @@ async function runBrowserUseBranch(
         ? chooseReportDoor({ groupChatId: null, existingThread: input.existingThread })
         : ctx.door;
     const reply = await replyFor(database, input, deps, door, facts);
-    // A parent turned away at the month's cap heard nothing: #ops is told whose ask it was.
-    if (
-      reply.unsent === 'reply_unwritten' &&
-      handoff.detail === 'spend_reserve_reached' &&
-      registrationMonthlySpendCapEnabled()
-    ) {
-      await pageOps(database, {
-        site: 'registration_text_unwritten',
-        facts: { moment: 'reply' },
-        ref: ctx.offerId,
-      });
-    }
     return { ...reply, browserUse: handoff, ...withheld };
   };
 
@@ -1458,8 +1453,12 @@ function browserUseReplyFacts(
   },
   privately: boolean,
   rush: RushHandoff | null,
+  requirePage = false,
 ): ReplyFacts {
-  const confirmed = handoff.outcome === 'completed' && handoff.confirmationNumber !== null;
+  // A confirmation number the run reported is not the page. Verified confirmation
+  // tells the parent they are in only after the page is read, which this lane does not do.
+  const confirmed =
+    handoff.outcome === 'completed' && handoff.confirmationNumber !== null && !requirePage;
   const { link, linkIs } = handoffLink(handoff, ctx.href, privately, confirmed);
   const holdMinutes =
     linkIs === 'live_browser' && handoff.holdExpiresAt
@@ -1560,11 +1559,13 @@ async function replyFor(
         offerIds: [facts.offerId],
       });
   if (door.kind === 'held') {
+    await pageUnheardPlan(database, facts.offerId, 'nothing');
     return { ...rush, claimed: true, outcome: facts.outcome, reply: null, deliverOnThread: false };
   }
   if (line === null) {
     // No reply model or no acceptable draft: nothing is sent, and there is no fixed fallback.
     console.warn({ outcome: facts.outcome }, 'authorized signup: outcome reply unwritten');
+    await pageUnwrittenReply(database, facts.offerId);
     return {
       ...rush,
       claimed: true,
@@ -1600,6 +1601,7 @@ async function replyFor(
       'authorized signup: group door failed, replying on the thread the parent opened',
     );
     if (!input.existingThread) {
+      await pageUnheardPlan(database, facts.offerId, 'nothing');
       return {
         ...rush,
         claimed: true,

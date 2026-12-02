@@ -1,6 +1,10 @@
 import { setFlagEvaluatorForTests } from '@hale/flags';
 import { afterEach, describe, expect, it } from 'vitest';
-import { authorizedSignupEnabled, signupRunRecordEnabled } from './flag';
+import {
+  authorizedSignupEnabled,
+  signupRunRecordEnabled,
+  signupVerifiedConfirmationEnabled,
+} from './flag';
 import { registrationPlanRunEnabled, registrationPlanRunFamilies } from './plan/flag';
 
 const LISTED = 'aaaaaaaa-1111-4111-8111-111111111111';
@@ -106,5 +110,27 @@ describe('signupRunRecordEnabled', () => {
       expect(signupRunRecordEnabled({ ...posthog, SIGNUP_RUN_RECORD_ENABLED: value })).toBe(false);
     }
     expect(signupRunRecordEnabled({ ...posthog, SIGNUP_RUN_RECORD_ENABLED: 'true' })).toBe(true);
+  });
+});
+
+describe('signupVerifiedConfirmationEnabled', () => {
+  it('is on only for exact true, and a PostHog yes does not light it', () => {
+    setFlagEvaluatorForTests(() => true);
+    const posthog = { POSTHOG_FLAGS_ENABLED: 'true', POSTHOG_ID_SALT: 'salt-fixture' };
+    expect(signupVerifiedConfirmationEnabled(posthog)).toBe(false);
+    for (const value of ['true\n', 'TRUE', 'on', '1', '']) {
+      expect(
+        signupVerifiedConfirmationEnabled({
+          ...posthog,
+          SIGNUP_VERIFIED_CONFIRMATION_ENABLED: value,
+        }),
+      ).toBe(false);
+    }
+    expect(
+      signupVerifiedConfirmationEnabled({
+        ...posthog,
+        SIGNUP_VERIFIED_CONFIRMATION_ENABLED: 'true',
+      }),
+    ).toBe(true);
   });
 });

@@ -49,6 +49,8 @@ import type {
 } from '~/lib/sentinel';
 import { falseBookingSignal } from '~/lib/sentinel/booking-guard';
 import { namesTeenChild } from '~/lib/sentinel/teen-named';
+import { signupVerifiedConfirmationEnabled } from '~/lib/signup/flag';
+import { attachSignupConfirmationEmail } from '~/lib/signup/verified-confirmation';
 import { bookedDetectionEnabledFor } from './booked';
 import {
   BOOKING_CONFIDENCE_FLOOR,
@@ -216,6 +218,8 @@ export const EMAIL_ALERT_OUTCOMES = [
   'occasion_send_failed',
   /** VIL-762 · this email is an appointment already told. Nothing sent. */
   'same_appointment',
+  /** VIL-873 · the city's confirmation of a registration Hale already told. No second text. */
+  'signup_already_told',
   /** VIL-762 · the appointment read could not be made. Nothing sent. */
   'appointment_unjudged',
   /** VIL-762 · a clash was found and the notice could not be written. Nothing sent. */
@@ -920,6 +924,25 @@ export async function alertParentForEmail(
   // handed, and the post-send write reuses the same draft: the row and the number the
   // parent is told cannot be read off two different keys.
   const draft = bookingDraftFor(extraction, input.envelope.from, booked, now);
+  // VIL-873. The registration already wrote this booking and told the parent. The email
+  // links to that row. A second text would say the same thing again.
+  if (
+    draft?.ok === true &&
+    extraction.kind === 'booking_confirmation' &&
+    signupVerifiedConfirmationEnabled()
+  ) {
+    const attached = await attachSignupConfirmationEmail(database, {
+      familyId,
+      integrationId,
+      messageId,
+      childId: extraction.event.childRef,
+      draft: draft.draft,
+      receivedAt,
+    });
+    if (attached === 'attached') {
+      return { alert: 'signup_already_told', booking: 'refreshed', going: null };
+    }
+  }
   // Gated on `draft.ok`, which is gated on `booked`: a dark-booked family's sweep never
   // reads other families' bookings.
   const counted = await readGoingFor(database, familyId, draft);
@@ -1358,6 +1381,7 @@ export async function alertParentForEmail(
     toldIn: { threadId, extraction },
     timeZone: input.timeZone,
     now,
+    childId: extraction.event.childRef,
   });
   await passport.afterSend();
 
@@ -1448,6 +1472,7 @@ async function recordQuietBooking(
     receivedAt: new Date(input.envelope.receivedAt),
     toldIn: { threadId: input.threadId, extraction },
     now: input.now,
+    childId: extraction.event.childRef,
   });
   const passport = await attachPassportToEmailAlert(database, {
     body: '',
@@ -1647,6 +1672,8 @@ async function recordBooking(
      * The backfill leaves it unset, because historical mail is not today's schedule. */
     timeZone?: string;
     now: Date;
+    /** The child the email named, when it named one. A signup row for someone else is left. */
+    childId?: string | null;
   },
 ): Promise<BookingOutcome> {
   const { draft } = input;
@@ -1677,6 +1704,7 @@ async function recordBooking(
       receivedAt: input.receivedAt,
       ...(cancelledAt === null ? {} : { cancelledAt }),
       timeZone: input.timeZone,
+      childId: input.childId,
     });
   } catch (err) {
     // The CLASS only — a rejection here can carry a title or an address in its message
@@ -1928,6 +1956,7 @@ async function recordBackfillEnvelope(
         ? null
         : { threadId: input.envelope.threadId, extraction },
     now: input.now,
+    childId: extraction.event.childRef,
   });
   const passport = await attachPassportToEmailAlert(database, {
     body: '',
