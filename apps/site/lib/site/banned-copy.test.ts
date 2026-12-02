@@ -48,6 +48,10 @@ const phrases = [
   '拿到空出来的' + '名额',
   '刚空出一个' + '名额',
   '抢到名额' + '了',
+  // No no-card promise on the Text tier or anywhere else (Barton, 2026-12-01).
+  'No card ' + 'needed',
+  'Aucune ' + 'carte',
+  '不需要银' + '行卡',
 ];
 
 const priceWordPattern = new RegExp(`\\b${priceWord}\\b`, 'i');

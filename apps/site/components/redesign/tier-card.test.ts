@@ -32,9 +32,9 @@ const PILLAR_TITLE: Record<Locale, Record<(typeof PILLARS)[number]['title'], str
 };
 
 const TEXT_CARD: Record<Locale, { name: string; price: string; meta: string }> = {
-  en: { name: 'Text', price: '$0/mo', meta: 'No card needed at all' },
-  fr: { name: 'Texto', price: '$0', meta: 'Aucune carte, vraiment.' },
-  zh: { name: 'iMessage', price: '$0', meta: '完全不需要银行卡。' },
+  en: { name: 'Text', price: '$0/mo', meta: 'In the thread you already have' },
+  fr: { name: 'Texto', price: '$0', meta: 'Dans le fil que tu as déjà.' },
+  zh: { name: 'iMessage', price: '$0', meta: '在你已有的对话里。' },
 };
 
 const locales = ['en', 'fr', 'zh'] as const;
