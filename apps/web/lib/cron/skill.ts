@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { type Skill, loadSkill } from '@hale/agent';
+import { type Skill, composeCoachChannelSkill, loadSkill } from '@hale/agent';
 import { resolveRepoFile } from '~/lib/coach/resolve-repo-file';
 
 /**
@@ -19,19 +19,15 @@ export async function loadCronSkill(name: string): Promise<Skill> {
     cache.set(name, skill);
     return skill;
   }
-  // The live-conditions addendum and its tool stay off the disk bytes of
-  // coach-channel-sms.md. Evals load that file directly; production loads it here.
-  const addendum = await loadCronSkill('coach-live-conditions');
-  const composed: Skill = {
-    ...skill,
-    meta: {
-      ...skill.meta,
-      tools: skill.meta.tools.includes('lookup_conditions')
-        ? skill.meta.tools
-        : [...skill.meta.tools, 'lookup_conditions'],
-    },
-    instructions: `${skill.instructions}\n\n${addendum.instructions}`,
-  };
+  // Live conditions and the place rules are the prefix, not extras. A degraded
+  // retry keeps `loadedSkill.instructions` and drops everything appended after
+  // it, so both have to be composed here. The cache is set after the recursive
+  // loads, which return the addenda under their own names.
+  const [liveConditions, homePlace] = await Promise.all([
+    loadCronSkill('coach-live-conditions'),
+    loadCronSkill('coach-home-place'),
+  ]);
+  const composed = composeCoachChannelSkill(skill, liveConditions, homePlace);
   cache.set(name, composed);
   return composed;
 }

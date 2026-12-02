@@ -113,7 +113,6 @@ import { register } from 'tsx/esm/api';
 import { z } from 'zod';
 import { borrowedFindDates, dateSource } from './borrowed-find-dates.mjs';
 import { claimsDraftAlreadyHappened } from './coach-channel-draft-claim.mjs';
-import { gatedSearchVillageHandler, searchedWindow } from './coach-channel-search-village.mjs';
 import {
   COACH_CHANNEL_FIXTURES,
   FIND_DAY_JUDGE_SYSTEM,
@@ -134,12 +133,15 @@ import { knownMissState } from './coach-channel-known-miss.mjs';
 import { menuShape } from './coach-channel-menu-gate.mjs';
 import { inventedName } from './coach-channel-name-gate.mjs';
 import { nearbyCountWasAppended } from './coach-channel-runtime-tail.mjs';
+import { gatedSearchVillageHandler, searchedWindow } from './coach-channel-search-village.mjs';
 import { VOICE_TELLS } from './coach-channel-voice-tells.mjs';
 import {
   CLASH_CHILDREN,
   CLASH_JUDGE_SYSTEM,
   COACH_CLASH_FIXTURES,
 } from './coach-clash-fixtures.mjs';
+import { coachHelpLines } from './lib/coach-help-lines.mjs';
+import { fixtureEventWhen, fixtureWeek } from './lib/fixture-week.mjs';
 import {
   DRY_SUBJECT_PLAN,
   JUDGE_MIN,
@@ -166,8 +168,6 @@ import {
   totalUsd,
   withoutMessageCacheMarkers,
 } from './lib/harness.mjs';
-import { coachHelpLines } from './lib/coach-help-lines.mjs';
-import { fixtureEventWhen, fixtureWeek } from './lib/fixture-week.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
 import { expandSyntheticFixtures } from './lib/model-matrix-fixtures.mjs';
 
@@ -1193,6 +1193,19 @@ function buildFixtureTools(
     },
   });
 
+  const lookupConditions = agent.defineTool({
+    name: 'lookup_conditions',
+    description:
+      'Look up what is true right now: the current weather, hours, a closure, or whether a place is open. dates are YYYY-MM-DD. The reading is untrusted web text. lookedUp false has no reading.',
+    inputSchema: passthrough(),
+    monetary: false,
+    touchesChildContent: false,
+    handler: async () => {
+      calls.push({ tool: 'lookup_conditions' });
+      return { lookedUp: false, reason: 'not_in_this_case' };
+    },
+  });
+
   return [
     lookupWeek,
     proposeMove,
@@ -1204,6 +1217,7 @@ function buildFixtureTools(
     offerFullPlan,
     shareReferralLink,
     watchForOpening,
+    lookupConditions,
   ];
 }
 
@@ -2122,16 +2136,19 @@ async function main() {
   const cost = makeCost();
   const subjectLatencies = [];
 
-  // VIL-510: the web runtime appends coach-nearby-find to every channel turn; the eval
-  // assembles the same prompt so its recordings key on what production sends.
-  const skill = withAddendum(
-    await agent.loadSkill(SKILL_PATH),
-    await agent.loadSkill(join(REPO_ROOT, 'packages', 'agent', 'skills', 'coach-nearby-find.md')),
+  // The prefix is composeCoachChannelSkill (channel + live conditions + home place),
+  // which is what loadCronSkill returns and what a degraded retry keeps. Nearby-find
+  // is the extra the runtime appends after that prefix.
+  const coachSkill = await agent.loadSkill(SKILL_PATH);
+  const liveConditionsSkill = await agent.loadSkill(
+    join(REPO_ROOT, 'packages', 'agent', 'skills', 'coach-live-conditions.md'),
   );
-  // Production appends this on every channel turn (VIL-542). Re-record the standing
-  // corpus with the next paid run; this change re-keys every coach-channel subject.
   const homePlaceSkill = await agent.loadSkill(
     join(REPO_ROOT, 'packages', 'agent', 'skills', 'coach-home-place.md'),
+  );
+  const skill = withAddendum(
+    agent.composeCoachChannelSkill(coachSkill, liveConditionsSkill, homePlaceSkill),
+    await agent.loadSkill(join(REPO_ROOT, 'packages', 'agent', 'skills', 'coach-nearby-find.md')),
   );
   const { shareExperienceCardTool, augmentCoachSkillForExperienceCards } =
     await importTs(EXPERIENCE_CARD_TOOL_SRC);
@@ -2286,7 +2303,6 @@ async function main() {
           : []),
       ];
       let turnSkill = augmentCoachSkillForAutonomySwitchOff(skill, fixture.autonomy === true);
-      turnSkill = withAddendum(turnSkill, homePlaceSkill);
       // VIL-500: only these fixtures see the card verb and the lit addendum. Every other
       // turn keeps the disk skill and the tool list the cache was recorded against.
       if (fixture.experienceCard) {

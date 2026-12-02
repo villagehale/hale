@@ -1907,8 +1907,10 @@ describe('the watch on a running turn', () => {
   });
 
   it('reads a text only once it has gone quiet, as a burst would', async () => {
-    // A second after it landed, the parent may still be typing the next one.
-    expect(await sideReads('Side Not Quiet', { deadlineMs: 120_000, sinceText: 1_000 })).toBe(0);
+    // Inside the quiet window, the parent may still be typing the next one.
+    expect(
+      await sideReads('Side Not Quiet', { deadlineMs: 120_000, sinceText: BURST_QUIET_MS - 1 }),
+    ).toBe(0);
     // Positive control: past the burst's quiet window.
     expect(
       await sideReads('Side Quiet', { deadlineMs: 120_000, sinceText: BURST_QUIET_MS + 500 }),

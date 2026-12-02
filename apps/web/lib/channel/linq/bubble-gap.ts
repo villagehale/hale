@@ -49,8 +49,8 @@ export const sentUnlessThrown = (): boolean => true;
  *   bubble goes at once and `deadline_near` is logged.
  * - Inside Linq's webhook (`answerBy`, intake), a gap is taken only when it and the
  *   bubble's own send (SEND_TIMEOUT_MS) both fit before the moment Linq stops waiting.
- *   Otherwise the bubble goes at once and `deadline_near` is logged. Linq's whole timeout
- *   (LINQ_WEBHOOK_TIMEOUT_MS) is no more than that, so no gap is taken inside it today.
+ *   Otherwise the bubble goes at once and `deadline_near` is logged. A fresh webhook has
+ *   the whole timeout left, and the short gap plus one send both fit in it.
  * - Elsewhere the set takes at most {@link OFF_TURN_GAPS} gaps; after that the bubble goes
  *   at once and `gap_budget_spent` is logged.
  * Outside a turn the pause is the gap itself: a typing call Linq has not answered by then

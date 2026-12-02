@@ -1972,8 +1972,9 @@ async function routeChannelMessageInner(
     // VIL-717, lit: a slow 1:1 ask (a registration, research, a find) can get a text
     // ack, on SMS and on iMessage alike. Production waits ACK_TEXT_AFTER_MS and
     // still sends the silent tapback at the holding clock. The minutes are what
-    // this search still needs, not the queue's retry window. A test that shortens
-    // the holding clock keeps the text ack there, unless it sets ackAfterMs.
+    // this search still needs, not the queue's retry window. A text ack goes out
+    // only when ackAfterMs is passed. Shortening the holding clock alone does not
+    // send one.
     const textAckAfterMs =
       deps.ackAfterMs !== undefined
         ? Math.max(0, deps.ackAfterMs - burst.waitedMs)
@@ -1983,9 +1984,7 @@ async function routeChannelMessageInner(
     const ackMinutes = ackWorkMinutes(burst.waitedMs + (textAckAfterMs ?? holdingAfterMs));
     holding = armAckEta({
       afterMs: holdingAfterMs,
-      ...(textAckAfterMs !== undefined && textAckAfterMs > holdingAfterMs
-        ? { ackAfterMs: textAckAfterMs }
-        : {}),
+      ...(textAckAfterMs !== undefined ? { ackAfterMs: textAckAfterMs } : {}),
       parentText: context.body,
       withinMinutes: ackMinutes,
       read: async () => {

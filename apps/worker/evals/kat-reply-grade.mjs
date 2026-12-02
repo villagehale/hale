@@ -16,13 +16,6 @@ export function katShapeFailures(turn) {
     { maxBubbles: expect.maxBubbles, mustCall: expect.mustCall },
     { calls: turn.calls ?? [], offer: null },
   );
-  if (expect.urlOnOwnBubble) {
-    const pageInside = (turn.bubbles ?? []).some((bubble) => {
-      const urls = bubble.match(/https?:\/\/\S+/gi) ?? [];
-      return urls.length === 1 && bubble.trim() !== urls[0];
-    });
-    if (pageInside) failures.push('a page address inside a sentence');
-  }
   for (const tool of expect.mustNotCall ?? []) {
     if ((turn.calls ?? []).includes(tool)) failures.push(`called ${tool}`);
   }
@@ -51,10 +44,8 @@ export function katStructuralSelfCheck() {
   }
   const pass = katShapeFailures({
     bubbles: [
-      'Honolulu already this weekend, City Lights Saturday evening.',
-      'https://example.test/lights',
-      'Santa photos in the afternoon at the mall.',
-      'https://example.test/santa',
+      'Honolulu already this weekend, City Lights Saturday evening. https://example.test/lights',
+      'Santa photos in the afternoon at the mall. https://example.test/santa',
     ],
     calls: ['search_village'],
     placeSource: 'trip',

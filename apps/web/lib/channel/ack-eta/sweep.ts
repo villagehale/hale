@@ -1,6 +1,6 @@
 import type { AckPromiseOutcome, Database } from '@hale/db';
-import type { ProactiveHoldReason, ProactiveSendVerdict } from '~/lib/channel/outbound-gate';
 import type { ChannelTransport, OutboundMessage } from '~/lib/channel/intake/transport';
+import type { ProactiveHoldReason, ProactiveSendVerdict } from '~/lib/channel/outbound-gate';
 import {
   linqRefusedForCertain,
   readSendRefusal,
@@ -22,7 +22,7 @@ import {
   releaseAckClaim,
   settleAckPromise,
 } from './promise';
-import { lateWindowMinutes, retryCeilingMs } from './window';
+import { remainingWorkMinutes, retryCeilingMs } from './window';
 
 /**
  * VIL-717 · THE DEADLINE SWEEP — the one note when Hale is later than it said.
@@ -284,7 +284,7 @@ async function writeNote(
     promisedMinutes: promise.promisedMinutes,
     minutesSinceAsk: Math.max(0, Math.floor((now.getTime() - promise.askedAt.getTime()) / 60_000)),
     status: stillTrying ? 'still_working' : 'stopped',
-    newWithinMinutes: stillTrying ? lateWindowMinutes(promise.askedAt, now) : null,
+    newWithinMinutes: stillTrying ? remainingWorkMinutes(promise.askedAt, now) : null,
     language: promise.language,
   };
   const composed = await ports.writer.lateNote(facts);

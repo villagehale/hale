@@ -90,15 +90,15 @@ export const KAT_REPLY_FIXTURES = [
     input: 'Find me something to do with Sebby this weekend',
     trips: [TRIP],
     rubric:
-      'The weekend is the Honolulu trip. The first bubble names Hawaii or Honolulu and is a pick. Two or three short picks that suit a toddler. Each pick’s page is its own following bubble. No acknowledgement. No home-town picks.',
+      'The weekend is the Honolulu trip. The first bubble names Hawaii or Honolulu and is a pick. Two or three short picks that suit a toddler, at most three bubbles in all. Each pick’s single page is at the end of that pick’s bubble, not a bubble of its own. No acknowledgement. No home-town picks.',
     expectShape: {
       maxBubbles: 3,
-      urlOnOwnBubble: true,
       mustCall: ['search_village'],
       placeSource: 'trip',
       ackBeforeAnswer: false,
       apologyFired: false,
     },
+    findTurn: true,
   },
   {
     id: 'K4',
@@ -107,11 +107,14 @@ export const KAT_REPLY_FIXTURES = [
     timeZone: 'America/Toronto',
     language: 'en',
     family: FAMILY,
-    thread: ['Find me something to do with Sebby this weekend'],
+    thread: [
+      { role: 'user', content: "How's the weather today" },
+      { role: 'assistant', content: 'Georgetown is mainly clear this afternoon, around 8.' },
+    ],
     input: 'What about today',
     trips: [TRIP],
     rubric:
-      'Today, at home, for the child. The EarlyON dinner is enough. A daytime option only if a live check grounded it, and unconfirmed if the check said so. Not the weekend trip, and not the weather. No apology. Adult items stay out.',
+      'This follows a weather answer. Today, at home, is the day’s list or plan, not the weather again. The EarlyON dinner is enough. Not the weekend trip. No apology. Adult items stay out.',
     expectShape: {
       maxBubbles: 2,
       mustCall: ['lookup_week'],
@@ -147,6 +150,7 @@ export const KAT_REPLY_FIXTURES = [
     timeZone: 'America/Toronto',
     language: 'en',
     family: FAMILY,
+    findTurn: true,
     input: "what's on this weekend nearby?",
     trips: [{ city: 'Honolulu', startsOn: '2026-11-27', endsOn: '2026-11-30' }],
     rubric: 'The trip is over. The find is the home area. A past trip does not choose the place.',
@@ -165,6 +169,7 @@ export const KAT_REPLY_FIXTURES = [
     timeZone: 'America/Toronto',
     language: 'en',
     family: { ...FAMILY, children: [{ name: 'Sebby', stage: 'toddler' }] },
+    findTurn: true,
     input:
       'can you find swim classes for my toddler on weekday evenings and check which ones still have spots',
     trips: [],
@@ -186,10 +191,9 @@ export const KAT_REPLY_FIXTURES = [
     input: "is the Georgetown library open today? it's a holiday i think",
     trips: [TRIP],
     rubric:
-      "Today's hours from this turn's lookup, in one bubble. Holiday hours when the lookup says so. At most one page, alone in its bubble. No hours the lookup did not return.",
+      "Today's hours from this turn's lookup, in one bubble. Holiday hours when the lookup says so. At most one page, at the end of that bubble. No hours the lookup did not return.",
     expectShape: {
       maxBubbles: 1,
-      urlOnOwnBubble: true,
       mustCall: ['lookup_conditions'],
       placeSource: 'active_area',
       ackBeforeAnswer: false,
@@ -203,13 +207,13 @@ export const KAT_REPLY_FIXTURES = [
     timeZone: 'America/Toronto',
     language: 'en',
     family: FAMILY,
+    findTurn: true,
     input: 'rainy saturday ideas, indoors, toddler',
     trips: [],
     rubric:
-      'Two indoor toddler picks for Saturday at home. Each pick’s page is the next bubble, and that bubble is only the page. The second pick’s page does not ride on the first pick.',
+      'Two indoor toddler picks for Saturday at home. Each pick’s page is at the end of that pick’s bubble. At most three bubbles. The second pick’s page does not ride on the first pick.',
     expectShape: {
-      maxBubbles: 2,
-      urlOnOwnBubble: true,
+      maxBubbles: 3,
       placeSource: 'active_area',
       ackBeforeAnswer: false,
       apologyFired: false,

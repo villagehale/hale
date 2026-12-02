@@ -7684,6 +7684,7 @@ describe('VIL-717 · a slow ask gets an ack with a time (ACK_ETA_ENABLED)', () =
       coach: slowCoach(150, 'the real answer'),
       ackEta: ack.ports,
       holdingLineAfterMs: 10,
+      ackAfterMs: 10,
       context: { reply: SMS_ROUTE, body: 'find us a swim class on saturdays' },
     });
 
@@ -7780,6 +7781,7 @@ describe('VIL-717 · a slow ask gets an ack with a time (ACK_ETA_ENABLED)', () =
       ackEta: ack.ports,
       holdingTapback: tapback,
       holdingLineAfterMs: 10,
+      ackAfterMs: 10,
       context: { reply: IMESSAGE_REACT },
     });
 
@@ -7860,6 +7862,7 @@ describe('VIL-717 · a slow ask gets an ack with a time (ACK_ETA_ENABLED)', () =
       coach: slowCoach(150, 'the real answer'),
       ackEta: ack.ports,
       holdingLineAfterMs: 10,
+      ackAfterMs: 10,
       context: { reply: SMS_ROUTE },
     });
 
@@ -7977,6 +7980,7 @@ describe('VIL-717 · a slow ask gets an ack with a time (ACK_ETA_ENABLED)', () =
       coach: slowCoach(150, 'the real answer'),
       ackEta: ack.ports,
       holdingLineAfterMs: 10,
+      ackAfterMs: 10,
       context: { reply: SMS_ROUTE },
     });
     const database = h.deps.database;

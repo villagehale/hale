@@ -41,16 +41,6 @@ function longestBackoffMs(n: number): number {
 }
 
 /**
- * The window an ack states, in whole minutes: the turn it was sent from, the first retry's
- * longest backoff, one drain pickup, and the retried turn. A reply inside it is on time.
- * With today's settings that is 90s + 30s + 60s + 90s = 4.5 min, so five minutes.
- */
-export function ackWindowMinutes(): number {
-  const ms = TURN_DEADLINE_MS + longestBackoffMs(1) + DRAIN_PICKUP_MS + TURN_DEADLINE_MS;
-  return Math.ceil(ms / 60_000);
-}
-
-/**
  * The latest an answer to a text can still come, counted from when the text arrived: every
  * retry's longest backoff, plus a turn and a pickup for each attempt. With today's settings
  * that is 7650s of backoff and nine attempts of 150s, so 150 minutes.
@@ -65,20 +55,12 @@ export function retryCeilingMs(): number {
 }
 
 /**
- * A remaining time, as minutes a person would say, always rounded UP so the stated window
- * is never shorter than the true one: five-minute steps up to an hour, whole hours above.
+ * Minutes of real work left before the retry ceiling, for a late note. Whole
+ * minutes, rounded up, and never stepped to five. Zero once the ceiling has
+ * passed: the note then says the work stopped, not a leftover five minutes.
  */
-export function sayableMinutes(ms: number): number {
-  const minutes = Math.max(1, Math.ceil(ms / 60_000));
-  if (minutes <= 60) return Math.ceil(minutes / 5) * 5;
-  return Math.ceil(minutes / 60) * 60;
-}
-
-/**
- * The new window a late note may state for a text that is still being retried: what is left
- * of the retry ceiling at `now`, said as a person would say it.
- */
-export function lateWindowMinutes(askedAt: Date, now: Date): number {
+export function remainingWorkMinutes(askedAt: Date, now: Date): number {
   const left = askedAt.getTime() + retryCeilingMs() - now.getTime();
-  return sayableMinutes(Math.max(left, 60_000));
+  if (left <= 0) return 0;
+  return Math.ceil(left / 60_000);
 }

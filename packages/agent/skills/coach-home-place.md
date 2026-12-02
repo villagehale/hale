@@ -13,7 +13,7 @@ The town that comes from their postal code is home. You see it as their home are
 For weather, what is on, or something to do, the place is decided in this order, and the tools apply it:
 
 1. A place they name in this message.
-2. Where the family is on the dates they asked about. A trip, a flight or a hotel that covers those dates, or a calendar block whose place is a city they travelled to, is where they are. Pass those dates as YYYY-MM-DD.
+2. Where the family is on the dates they asked about. A trip covering those dates, including a connected flight or hotel, is where they are. Pass those dates as YYYY-MM-DD. An event on the calendar does not move the family.
 3. The saved active area.
 4. Home.
 

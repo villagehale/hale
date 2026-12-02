@@ -4,7 +4,6 @@ import {
   chooseFamilyPlace,
   cityFromCalendarPlace,
   datesForAsk,
-  weekendDays,
 } from './place-for-dates';
 
 /**
@@ -29,20 +28,18 @@ function place(over: Partial<FamilyPlaceInput> = {}) {
 }
 
 describe('dates a tool argument is about', () => {
-  it('reads this weekend off Wednesday Dec 2 as Saturday and Sunday', () => {
-    expect(weekendDays('2026-12-02')).toEqual(WEEKEND);
-    expect(datesForAsk({ window: 'this weekend', today: '2026-12-02 (Wednesday)' })).toEqual(
-      WEEKEND,
-    );
+  it('reads YYYY-MM-DD the model passed, including inside window', () => {
+    expect(datesForAsk({ dates: WEEKEND, today: '2026-12-02 (Wednesday)' })).toEqual(WEEKEND);
+    expect(
+      datesForAsk({ window: '2026-12-05 to 2026-12-06', today: '2026-12-02 (Wednesday)' }),
+    ).toEqual(WEEKEND);
   });
 
-  it('keeps an explicit date ahead of a window word', () => {
+  it('keeps an explicit date and ignores a window that names no date', () => {
     expect(datesForAsk({ date: '2026-12-05', window: 'today', today: '2026-12-02' })).toEqual([
       '2026-12-05',
     ]);
-  });
-
-  it('does not invent a day from a window it cannot read', () => {
+    expect(datesForAsk({ window: 'this weekend', today: '2026-12-02' })).toEqual([]);
     expect(datesForAsk({ window: 'sometime soon', today: '2026-12-02' })).toEqual([]);
   });
 });
@@ -103,10 +100,8 @@ describe('where the family is on the dates asked', () => {
     expect(place({ dates: ['2026-12-05'] })).toEqual({ town: 'Honolulu', source: 'trip' });
   });
 
-  it('reads a saturday window as the Saturday of this week', () => {
-    expect(datesForAsk({ window: 'saturday', today: '2026-12-02 (Wednesday)' })).toEqual([
-      '2026-12-05',
-    ]);
-    expect(datesForAsk({ window: 'this weekend', today: '2026-12-02' })).toEqual(WEEKEND);
+  it('does not read Saturday out of the word saturday', () => {
+    expect(datesForAsk({ window: 'saturday', today: '2026-12-02 (Wednesday)' })).toEqual([]);
+    expect(datesForAsk({ dates: ['2026-12-05'], today: '2026-12-02' })).toEqual(['2026-12-05']);
   });
 });

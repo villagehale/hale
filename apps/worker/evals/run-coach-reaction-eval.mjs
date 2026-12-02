@@ -244,22 +244,24 @@ async function main() {
     stopWatchingTool,
   };
   const coach = await agent.loadSkill(join(SKILLS, 'coach-channel-sms.md'));
-  const nearby = await agent.loadSkill(join(SKILLS, 'coach-nearby-find.md'));
+  const live = await agent.loadSkill(join(SKILLS, 'coach-live-conditions.md'));
   const homePlace = await agent.loadSkill(join(SKILLS, 'coach-home-place.md'));
+  const nearby = await agent.loadSkill(join(SKILLS, 'coach-nearby-find.md'));
+  const prefix = agent.composeCoachChannelSkill(coach, live, homePlace);
   const reaction = await agent.loadSkill(join(SKILLS, 'coach-reaction.md'));
   const composed = reactionTool.augmentCoachSkillForReactions(
     {
-      ...coach,
-      instructions: `${coach.instructions}\n\n${nearby.instructions}\n\n${homePlace.instructions}`,
+      ...prefix,
+      instructions: `${prefix.instructions}\n\n${nearby.instructions}`,
     },
     reaction,
   );
-  // As runtime.ts sends it: the disk coach-channel-sms bytes are the cached prefix, and
-  // everything appended to them rides as one system extra.
-  const systemExtras = [composed.instructions.slice(coach.instructions.length + 2)];
+  // As runtime.ts sends it: the composed channel skill is the cached prefix, and
+  // everything appended after it (nearby, then this suite's addendum) is one extra.
+  const systemExtras = [composed.instructions.slice(prefix.instructions.length + 2)];
   const skillFor = (fixture) => ({
     ...augmentCoachSkillForStopWatching(composed, fixture.watching === true),
-    instructions: coach.instructions,
+    instructions: prefix.instructions,
   });
 
   const judgeModel = await readJudgeModel();

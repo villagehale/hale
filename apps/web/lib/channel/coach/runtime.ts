@@ -624,15 +624,15 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
       // VIL-510: nearby-find voice + link rules ride as an addendum so the disk
       // coach-channel-sms bytes (and every eval recording keyed on them) stay put.
       const nearbyFind = await loadCronSkill('coach-nearby-find');
-      // Postal town is home. A separate file so the standing coach-channel recordings,
-      // keyed on sms + nearby-find, stay put until they are re-recorded.
-      const homePlace = await loadCronSkill('coach-home-place');
+      // Home place and live conditions are already in groupedSkill: loadCronSkill
+      // composes them into the prefix a degraded retry keeps. Nearby-find stays an
+      // extra, appended here. Do not append coach-home-place again.
       // VIL-744: overrides the way out in "When they doubt you", on every turn. Dark, the
       // skill text and its recordings are unchanged.
       const baseSkill = appendNoStopKeywordSkill(
         {
           ...groupedSkill,
-          instructions: `${groupedSkill.instructions}\n\n${nearbyFind.instructions}\n\n${homePlace.instructions}`,
+          instructions: `${groupedSkill.instructions}\n\n${nearbyFind.instructions}`,
         },
         noStopKeywordCopyEnabled() ? await loadCronSkill('coach-no-stop-keyword') : null,
       );

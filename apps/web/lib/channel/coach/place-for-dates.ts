@@ -1,27 +1,27 @@
 import { type Database, schema } from '@hale/db';
-import { and, eq, gte, lte } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { readActivityPlace } from '~/lib/channel/activity/place';
-import { householdTimezone } from '~/lib/channel/household-timezone';
-import { addDaysToKey, dayKeyIn } from '~/lib/plan/spine';
 import { type KnownTravelHome, isAwayDestination, readTravelHome } from '~/lib/travel/away';
 
 /**
  * Where the family is on the dates a turn is answering (E5).
  *
  * A place the parent names, when it is not already home, wins. Otherwise a trip
- * or a calendar city that covers those dates, then the saved active area, then
- * home. A trip does not change home: once its dates have passed it does not apply.
- * Dates the caller could not determine do not pull a trip in.
+ * that covers those dates (a family_trips row, including a connected flight or
+ * hotel), then the saved active area, then home. A trip does not change home:
+ * once its dates have passed it does not apply. Dates the caller could not
+ * determine do not pull a trip in.
  *
- * A calendar location counts only when it is a city, not a venue or a street.
- * "Holy Cross" and "15 Wright Ave" are not where the family travelled.
+ * This loader does not read family_events. An adult or teen-private event must
+ * not set the family's place. `chooseFamilyPlace` still accepts calendar cities
+ * a caller has already filtered; production passes none.
+ *
+ * Dates come from the tool arguments: explicit YYYY-MM-DD, or a YYYY-MM-DD
+ * already inside `window`. There is no keyword table for today, tomorrow, or
+ * the weekend. The model passes the dates.
  */
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
-
-/** A venue word in a calendar location. A city name does not carry one. */
-const VENUE =
-  /\b(centre|center|church|school|library|mall|pool|park|hall|club|gym|arena|community|hotel|inn|resort|museum|theatre|theater)\b/i;
 
 export type PlaceSource = 'named' | 'trip' | 'calendar' | 'active_area' | 'home';
 
@@ -64,9 +64,9 @@ export function isoDay(value: string | null | undefined): string | null {
 /**
  * The dates a find or a weather lookup is about, from the tool arguments.
  *
- * Explicit `YYYY-MM-DD` wins. A window the tools already use (`today`,
- * `tomorrow`, `this weekend`) is the backstop when the model did not pass a
- * date. Anything else is unknown, and an unknown day does not move the family.
+ * Explicit `YYYY-MM-DD` in `dates` or `date`, or a `YYYY-MM-DD` already inside
+ * `window`. A window that is only words is unknown, and an unknown day does
+ * not move the family. The model passes the dates.
  */
 export function datesForAsk(input: {
   date?: string | null;
@@ -81,44 +81,13 @@ export function datesForAsk(input: {
   const window = (input.window ?? '').trim();
   const inWindow = window.match(/\d{4}-\d{2}-\d{2}/g) ?? [];
   if (inWindow.length > 0) return [...new Set(inWindow)].sort();
-  const today = isoDay(input.today);
-  if (today === null || window === '') return [];
-  const word = window.toLowerCase();
-  if (
-    word === 'today' ||
-    word === 'tonight' ||
-    word === 'this morning' ||
-    word === 'this afternoon' ||
-    word === 'this evening'
-  ) {
-    return [today];
-  }
-  if (word === 'tomorrow') return [addDaysToKey(today, 1)];
-  if (word.includes('weekend')) return weekendDays(today);
-  if (word === 'saturday' || word === 'this saturday') return [upcomingWeekday(today, 6)];
-  if (word === 'sunday' || word === 'this sunday') return [upcomingWeekday(today, 0)];
   return [];
 }
 
-/** The next `dow` on or after `today` (0 Sunday … 6 Saturday). */
-function upcomingWeekday(today: string, dow: number): string {
-  const current = new Date(`${today}T12:00:00Z`).getUTCDay();
-  return addDaysToKey(today, (dow - current + 7) % 7);
-}
-
-/** Saturday and Sunday of the week `today` sits in. Sunday is that day alone. */
-export function weekendDays(today: string): string[] {
-  const dow = new Date(`${today}T12:00:00Z`).getUTCDay();
-  if (dow === 0) return [today];
-  if (dow === 6) return [today, addDaysToKey(today, 1)];
-  const untilSaturday = 6 - dow;
-  return [addDaysToKey(today, untilSaturday), addDaysToKey(today, untilSaturday + 1)];
-}
-
 /**
- * A calendar location that is a city. A street (any digit), a venue, or two
- * words with no region ("Holy Cross") is not one. "Honolulu" and
- * "Honolulu, HI" are.
+ * A calendar location that is a city. A street (any digit), or more than one
+ * word with no region ("Holy Cross", "Georgetown Library"), is not one.
+ * "Honolulu" and "Honolulu, HI" are.
  */
 export function cityFromCalendarPlace(location: string): string | null {
   const trimmed = location.trim();
@@ -129,7 +98,6 @@ export function cityFromCalendarPlace(location: string): string | null {
   const words = head.split(/\s+/);
   if (comma === -1 && words.length !== 1) return null;
   if (words.length > 3) return null;
-  if (VENUE.test(head)) return null;
   return head;
 }
 
@@ -208,43 +176,10 @@ async function loadTrips(database: Database, familyId: string): Promise<TripSpan
   return rows;
 }
 
-async function loadCalendarPlaces(
-  database: Database,
-  familyId: string,
-  dates: readonly string[],
-): Promise<CalendarPlace[]> {
-  if (dates.length === 0) return [];
-  const zone = await householdTimezone(database, familyId);
-  const first = dates.reduce((a, b) => (a < b ? a : b));
-  const last = dates.reduce((a, b) => (a > b ? a : b));
-  const rows = await database
-    .select({
-      location: schema.familyEvents.location,
-      startsAt: schema.familyEvents.startsAt,
-    })
-    .from(schema.familyEvents)
-    .where(
-      and(
-        eq(schema.familyEvents.familyId, familyId),
-        gte(schema.familyEvents.startsAt, new Date(`${addDaysToKey(first, -1)}T00:00:00Z`)),
-        lte(schema.familyEvents.startsAt, new Date(`${addDaysToKey(last, 2)}T00:00:00Z`)),
-      ),
-    );
-  const wanted = new Set(dates);
-  const from = addDaysToKey(first, -1);
-  const to = addDaysToKey(last, 1);
-  return rows.flatMap((row) => {
-    if (!row.location) return [];
-    const date = dayKeyIn(row.startsAt, zone);
-    if (date < from || date > to || !wanted.has(date)) return [];
-    return [{ place: row.location, date }];
-  });
-}
-
 /**
- * The full place for a live lookup: named, then trip or calendar on the dates,
- * then the active area, then home. A home Hale cannot name returns the named
- * place when there is one, and does not guess a trip.
+ * The full place for a live lookup: named, then a trip on the dates, then the
+ * active area, then home. A home Hale cannot name returns the named place when
+ * there is one, and does not guess a trip. The calendar is not read.
  */
 export async function familyPlaceForDates(
   database: Database,
@@ -270,12 +205,11 @@ export async function familyPlaceForDates(
     if (homeTown) return { town: homeTown, source: 'home' };
     return null;
   }
-  const calendarPlaces = await loadCalendarPlaces(database, familyId, input.dates);
   return chooseFamilyPlace({
     named: input.named,
     dates: input.dates,
     trips,
-    calendarPlaces,
+    calendarPlaces: [],
     activeArea,
     home: travelHome,
     homeTown,

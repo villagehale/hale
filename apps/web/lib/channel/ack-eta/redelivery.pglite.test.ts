@@ -198,6 +198,7 @@ function routerDeps(ackEta: AckEtaRouterPorts): ChannelRouterDeps {
     holdingTapback: { compose: async () => ({ status: 'composed', reaction: { type: 'like' } }) },
     ackEta,
     holdingLineAfterMs: 5,
+    ackAfterMs: 5,
     sendParentReaction: async () => ({ status: 'sent' }),
     floodLine: { compose: async () => ({ status: 'composed', line: 'busy' }) },
     recordPlanOffer: async () => ({ status: 'recorded' }),

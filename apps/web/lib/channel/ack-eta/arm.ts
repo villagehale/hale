@@ -26,8 +26,8 @@ import type { AckTask, AckTaskReader, AckTaskUnread } from './read';
  *      iMessage when reactions are lit, and on SMS nothing.
  *
  * When `ackAfterMs` is later than `afterMs`, the tapback still goes at `afterMs` and the
- * text waits until `ackAfterMs`. A fast answer cancels the text. Callers that omit
- * `ackAfterMs` keep the text on the tapback's clock, in place of the tapback.
+ * text waits until `ackAfterMs`. A fast answer cancels the text. When `ackAfterMs` is
+ * omitted, only the tapback goes: a text ack is never sent on the tapback's clock.
  *
  * When the read or the writer cannot produce a sendable line, no ack is sent and #ops is
  * paged; there is no fixed line underneath. The tapback still goes where it would have gone
@@ -304,23 +304,15 @@ export function armAckEta(input: AckEtaArm): AckEtaLine {
     );
   }
 
-  const fire = async () => {
-    const kind = await decide();
-    if (settled || kind.kind === 'stop') return;
-    if (kind.kind === 'tapback') {
-      await holdingTapback(kind.why);
-      return;
-    }
-    await sendAck(kind.task, kind.language);
-  };
-
-  const split = input.ackAfterMs !== undefined && input.ackAfterMs > input.afterMs;
-  const timers = [
-    setTimeout(() => {
-      void (split ? earlyTapback() : fire());
-    }, input.afterMs),
-  ];
-  if (split && input.ackAfterMs !== undefined) {
+  const textOnly = input.ackAfterMs !== undefined && input.ackAfterMs <= input.afterMs;
+  const timers = textOnly
+    ? []
+    : [
+        setTimeout(() => {
+          void earlyTapback();
+        }, input.afterMs),
+      ];
+  if (input.ackAfterMs !== undefined) {
     const ackAfterMs = input.ackAfterMs;
     timers.push(
       setTimeout(() => {
