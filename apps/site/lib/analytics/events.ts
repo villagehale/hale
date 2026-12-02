@@ -73,7 +73,7 @@ export type AnalyticsEvent =
   | 'landing_scroll'
   // The same milestones on /pricing, any locale: 25/50/75/100, at most once per depth per
   // view (components/landing-scroll-analytics.tsx). Its own name so a pricing read never
-  // counts as landing engagement. Added Dec 1 2026 after the ad-funnel read.
+  // counts as landing engagement. Added 2026-12-01 after the ad-funnel read.
   | 'pricing_scroll'
   // Holiday promo: a tap on a Plus or Max sale button, which opens Stripe
   // Checkout on this site. Properties: cta_placement, promo_phase

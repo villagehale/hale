@@ -16,6 +16,10 @@ const PROPERTY = '$feature/exp-pricing-headline-holiday-2026';
 const KEPT = 'hale.pricing_headline';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/pricing' }));
+// pricing_scroll is tested in funnel-analytics.test.ts. Here happy-dom has no layout, so it
+// would report every depth on every open and spend posthog-js's shared client rate-limit
+// bucket that these exposure counts rely on.
+vi.mock('~/components/landing-scroll-analytics', () => ({ LandingScrollAnalytics: () => null }));
 
 // The real client. Each page load has a new one, as in a browser.
 const page = vi.hoisted(() => ({ client: null as unknown }));
