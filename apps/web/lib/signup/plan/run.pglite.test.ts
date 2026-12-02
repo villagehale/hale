@@ -1,6 +1,7 @@
 import { schema } from '@hale/db';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { loadClaimShadowContext } from '~/lib/channel/reconcile/candidate-rows';
 import { createClaimEnforcer } from '~/lib/channel/reconcile/claim-enforce';
 import type { ClaimShadow } from '~/lib/channel/reconcile/claim-shadow';
@@ -50,6 +51,7 @@ import {
   REGISTRATION_TAKE_BACK_UNVERIFIED_ENABLED_ENV,
 } from './flag';
 import { signupMismatchReadUserMessage } from './mismatch-reader';
+import { PLAN_NOTICE_TEMPLATE, createPlanNotifier } from './notice';
 import { providerNoticeUserMessage } from './notice-writer';
 import type { PlanPrepFacts } from './prep';
 import {
@@ -1742,6 +1744,260 @@ describe('what a take-back during a run lets Hale tell the parent', () => {
       charged: 'nothing',
     });
     expect(await claimGate(family.familyId)).toEqual([]);
+  });
+});
+
+/** VIL-825. Whatever the last text failed on, nobody told the parent how the run ended. */
+describe("a run's last text that was not written or not sent (BROWSER_USE_SIGNUP_HARDENING_ENABLED)", () => {
+  const HARDENING = 'BROWSER_USE_SIGNUP_HARDENING_ENABLED';
+  const page = (offerId: string, charged: string) =>
+    `Hale: ops page. site registration_notice_failed. charged ${charged}. ref ${offerId}.`;
+  const unwritten = (offerId: string) =>
+    `Hale: ops page. site registration_text_unwritten. moment run_notice. ref ${offerId}.`;
+  const NOT_PAID: BrowserUsePlanResult = {
+    ...PAID,
+    outcome: 'needs_human',
+    detail: 'spending_cap',
+    confirmationNumber: null,
+    amountChargedCents: null,
+    charged: 'nothing',
+  };
+
+  beforeEach(async () => {
+    await db.database.delete(schema.authorizedSignupOffers);
+  });
+
+  /** The real notifier: `text` is what the writer answers, `send` what the transport does. */
+  function notifier(text: string | null, send?: () => never) {
+    const sent: string[] = [];
+    const notify = createPlanNotifier(db.database, {
+      writer: { write: async () => text },
+      transport: {
+        send: async (input: { body: string }) => {
+          send?.();
+          sent.push(input.body);
+          return { providerMessageId: `prov-${sent.length}` };
+        },
+      } as unknown as ChannelTransport,
+      now: () => NOW,
+    });
+    return { notify, sent };
+  }
+
+  const ledger = (
+    family: Family,
+    row: { status: 'queued' | 'failed' | 'sent'; sentAt: Date | null },
+  ) =>
+    db.database.insert(schema.channelMessages).values({
+      familyId: family.familyId,
+      parentUserId: family.parentUserId,
+      channel: 'sms',
+      direction: 'out',
+      category: 'reply',
+      templateKey: PLAN_NOTICE_TEMPLATE,
+      dedupeKey: `${PLAN_NOTICE_TEMPLATE}:${family.offerId}`,
+      ...row,
+    });
+
+  type Family = Awaited<ReturnType<typeof plannedFamily>>;
+
+  async function ended(
+    flag: string,
+    arrange: (family: Family) => Promise<{ notify: PlanRunDeps['notifyParent']; sent: string[] }>,
+    result: BrowserUsePlanResult = NOT_PAID,
+  ) {
+    vi.stubEnv(HARDENING, flag);
+    const posted = stubOpsSlack();
+    const family = await plannedFamily();
+    const { notify, sent } = await arrange(family);
+    await runDueSignupPlans(
+      db.database,
+      { now: NOW },
+      { ...deps(engineLike(result).runner).deps, notifyParent: notify },
+    );
+    return {
+      family,
+      posted,
+      sent,
+      finished: (await steps(family.offerId)).at(-1),
+    };
+  }
+
+  const refuses = (): never => {
+    throw new TypeError('fetch failed');
+  };
+
+  it.each<
+    [
+      string,
+      (family: Family) => Promise<{ notify: PlanRunDeps['notifyParent']; sent: string[] }>,
+      (offerId: string) => string[],
+      'failed' | 'sent',
+    ]
+  >([
+    [
+      'the writer answers nothing, with no approval',
+      async () => notifier(null),
+      () => [],
+      'failed',
+    ],
+    [
+      'the writer answers nothing, on a bound approval',
+      async (family) => {
+        await bindTerms(family);
+        return notifier(null);
+      },
+      (offerId) => [unwritten(offerId)],
+      'failed',
+    ],
+    [
+      'the transport refuses it',
+      async () => notifier('Sunday is in.', refuses),
+      () => [],
+      'failed',
+    ],
+    [
+      'the notifier throws',
+      async () => ({
+        notify: async () => {
+          throw new Error('the notifier fell over');
+        },
+        sent: [],
+      }),
+      () => [],
+      'failed',
+    ],
+    [
+      'an earlier attempt claimed it and died',
+      async (family) => {
+        await ledger(family, { status: 'queued', sentAt: null });
+        return notifier('Sunday is in.');
+      },
+      () => [],
+      'sent',
+    ],
+    [
+      'an earlier attempt claimed it and was refused',
+      async (family) => {
+        await ledger(family, { status: 'failed', sentAt: null });
+        return notifier('Sunday is in.');
+      },
+      () => [],
+      'sent',
+    ],
+  ])(
+    '%s: one page, nothing sent, and the last row stands; off, as main',
+    async (_name, arrange, mainPages, mainNotice) => {
+      const off = await ended('', arrange);
+      expect(off.posted).toEqual(mainPages(off.family.offerId));
+      expect(off).toMatchObject({
+        sent: [],
+        finished: { step: 'plan_finished', notice: mainNotice },
+      });
+
+      const on = await ended('true', arrange);
+      expect(on.posted).toEqual([page(on.family.offerId, 'nothing')]);
+      expect(on).toMatchObject({
+        sent: [],
+        finished: { step: 'plan_finished', notice: 'failed', charged: 'nothing' },
+      });
+    },
+  );
+
+  it.each<[string, BrowserUsePlanResult]>([
+    ['nothing', NOT_PAID],
+    ['unknown', { ...NOT_PAID, detail: 'unconfirmed', charged: 'unknown' }],
+    ['charged', PAID],
+  ])('the page says what the run did: %s', async (charged, result) => {
+    vi.stubEnv(BROWSER_USE_SIGNUP_PAYMENT_ENABLED_ENV, 'true');
+    const on = await ended(
+      'true',
+      async (family) => {
+        await bindTerms(family);
+        return notifier(null);
+      },
+      result,
+    );
+    expect(on.posted.filter((text) => text.includes('registration_notice_failed'))).toEqual([
+      page(on.family.offerId, charged),
+    ]);
+  });
+
+  it.each([
+    ['a text that went', async () => notifier('Sunday is in.'), 'sent'],
+    [
+      'a text an earlier attempt sent',
+      async (family: Family) => {
+        // Another text of the same family's that never went.
+        await db.database.insert(schema.channelMessages).values({
+          familyId: family.familyId,
+          parentUserId: family.parentUserId,
+          channel: 'sms',
+          direction: 'out',
+          category: 'reply',
+          templateKey: PLAN_NOTICE_TEMPLATE,
+          dedupeKey: `${PLAN_NOTICE_TEMPLATE}:another-plan-${family.offerId}`,
+          status: 'failed',
+          sentAt: null,
+        });
+        await ledger(family, { status: 'sent', sentAt: NOW });
+        return notifier('Sunday is in.');
+      },
+      'sent',
+    ],
+    // Accepted by the SMS transport: the ledger's word for it is queued, with the time it went.
+    [
+      'a text message the transport accepted',
+      async (family: Family) => {
+        await ledger(family, { status: 'queued', sentAt: NOW });
+        return notifier('Sunday is in.');
+      },
+      'sent',
+    ],
+    [
+      'a text to a parent who opted out since',
+      async (family: Family) => {
+        await db.database
+          .update(schema.parentChannels)
+          .set({ revokedAt: NOW })
+          .where(eq(schema.parentChannels.userId, family.parentUserId));
+        return notifier('Sunday is in.');
+      },
+      'withheld',
+    ],
+  ])('%s pages nobody, hardened or not', async (_name, arrange, notice) => {
+    for (const flag of ['', 'true']) {
+      const result = await ended(flag, arrange);
+      expect(result.posted).toEqual([]);
+      expect(result.finished).toMatchObject({ step: 'plan_finished', notice });
+    }
+  });
+
+  it('pages after the last row is written', async () => {
+    let lastRowAtPage: unknown = null;
+    const on = await ended('true', async (family) => {
+      vi.stubGlobal('fetch', async () => {
+        lastRowAtPage = (await steps(family.offerId)).at(-1)?.step;
+        return new Response('ok', { status: 200 });
+      });
+      return notifier(null);
+    });
+    expect(lastRowAtPage).toBe('plan_finished');
+    expect(on.finished).toMatchObject({ notice: 'failed' });
+  });
+
+  it('pages two families in one hour, each once', async () => {
+    const first = await ended('true', async () => notifier(null));
+    const second = await ended('true', async () => notifier(null));
+    expect(first.posted).toEqual([page(first.family.offerId, 'nothing')]);
+    expect(second.posted).toEqual([page(second.family.offerId, 'nothing')]);
+    expect(
+      await pageOps(db.database, {
+        site: 'registration_notice_failed',
+        facts: { charged: 'nothing' },
+        ref: first.family.offerId,
+      }),
+    ).toBe('already_paged');
   });
 });
 

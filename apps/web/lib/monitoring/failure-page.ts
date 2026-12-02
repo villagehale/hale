@@ -312,6 +312,8 @@ export const OPS_PAGE_VOCABULARY = {
   registration_captcha_solver: {},
   /** VIL-825 · a plan's payment run may have charged, and nobody can say what. */
   registration_payment_unverified: {},
+  /** VIL-825 · a run's last text was not written or not sent. `charged` is what the run did. */
+  registration_notice_failed: { charged: ['nothing', 'unknown', 'charged'] },
   linq_effect_delivery_unknown: {},
   signup_ask_order_uncertain: {},
   signup_ask_order_unmarked: {},
@@ -471,6 +473,7 @@ const OPS_PAGE_PER_REF = [
   'registration_takeback_unverified',
   'registration_captcha_solver',
   'registration_payment_unverified',
+  'registration_notice_failed',
   'billing_notice_unsent',
   'approved_action_dead',
 ] as const;
