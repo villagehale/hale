@@ -138,7 +138,7 @@ import {
 } from '~/lib/signup/offer-tool';
 import { registrationPreflightEnabled } from '~/lib/signup/terms/flag';
 import { traceAgentRun } from '~/lib/telemetry/langfuse';
-import { linkRef } from './activity-links';
+import { attachLinks, linkRef } from './activity-links';
 import { augmentCoachSkillForAutonomySwitchOff } from './autonomy-switch-off-tool';
 import { augmentCoachSkillForBubbles } from './bubbles';
 import {
@@ -1230,7 +1230,16 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               // draft with teen names already redacted, as the parent would (rule #1).
               const handedOverFind =
                 offeredThisTurn.read().length > 0 || offeredThisTurn.findLinks().length > 0;
-              if (!noticeReady && (findTurn || handedOverFind)) {
+              // E7. The judge withholds a draft that names no find (the coach's own
+              // search talk). A draft that cites the page of a find this turn returned
+              // names one, by the same ref table the reply's links resolve against, so
+              // the 2s model read adds nothing and the first bubble goes without it.
+              const findPages = [
+                ...offeredThisTurn.read().flatMap((item) => (item.url ? [item.url] : [])),
+                ...offeredThisTurn.findLinks().map((link) => link.url),
+              ].map((url) => ({ ref: linkRef(url), url }));
+              const namesAFind = attachLinks(spoken, findPages).urls.length > 0;
+              if (!noticeReady && (findTurn || handedOverFind) && !namesAFind) {
                 const gate = await ports.judgeFindReply(redactTeenNames(spoken, children, now));
                 if (gate.verdict !== 'send') {
                   console.error(

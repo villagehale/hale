@@ -23,6 +23,7 @@ import { smsSegments } from '~/lib/channel/sms-segments';
 import { watchForOpeningTool } from '~/lib/channel/spots/tool';
 import type { TranscriptMessage } from '~/lib/coach/conversation';
 import { loadCronSkill } from '~/lib/cron/skill';
+import { linkRef } from './activity-links';
 import { findReplyNotJudged } from './find-reasoning-judge';
 import { OPTIONAL_CONTEXT_BUDGET_MS } from './optional-read';
 import { coachEmailReader } from './read-email-tool';
@@ -2227,6 +2228,42 @@ describe('find reasoning stays off the reply (VIL-524)', () => {
       );
     expect(judged).toBe(1);
     expect(failure).toBeInstanceOf(ChannelTurnFailed);
+    error.mockRestore();
+  });
+
+  it('skips the judge when the draft cites the page of a find this turn returned (E7)', async () => {
+    const url = 'https://example.org/storytime';
+    let judged = 0;
+    const p = ports({
+      readFindTurn: asFind,
+      buildTools: (_t, _d, _o, _s, _p, _w, offered) => {
+        offered.recordLinks([{ url, title: 'Storytime' }]);
+        return [];
+      },
+      judgeFindReply: async () => {
+        judged += 1;
+        return { verdict: 'withhold' };
+      },
+      runAgent: answering(`Storytime is Saturday at 10 at the library. [${linkRef(url)}]`),
+    });
+    const { reply } = await channelCoachRuntime(p).respond(turn("what's on this weekend"), []);
+    expect(judged).toBe(0);
+    expect(reply).toContain(url);
+  });
+
+  it('still judges a find draft that cites no page, and a cited ref this turn never returned', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let judged = 0;
+    const p = ports({
+      readFindTurn: asFind,
+      judgeFindReply: async () => {
+        judged += 1;
+        return { verdict: 'send' };
+      },
+      runAgent: answering('Nothing yet. [link-abcdef]'),
+    });
+    await channelCoachRuntime(p).respond(turn("what's on this weekend"), []);
+    expect(judged).toBe(1);
     error.mockRestore();
   });
 

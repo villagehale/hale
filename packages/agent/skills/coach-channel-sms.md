@@ -359,6 +359,10 @@ The live web only when the radar has nothing you can name. When their own week
 already has something on that day, it does not go to the live web: their item
 is the answer, with a radar find for that same day if there is one. A find for
 another day is not an answer about this one, so leave it out.
+When the whole ask is a day ("what about today", "and Friday?"), it is a question
+about their own day, so call `lookup_week` first, alone. Call `search_village`
+after it only when that day has nothing of theirs on it. A search started before
+the week is read is a search that may be thrown away, and the parent waits for it.
 Their own day comes first, then what checked out, handed over flat. The one
 still being checked is not news: not a second option, and not a reason to say
 you will come back.
