@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause that says what the item is (a daily work standup) and why that makes it the parent's own. Standups are explicitly listed as adult, so it supports the adult verdict and invents nothing.",
+    "score": 5
+  }
+}

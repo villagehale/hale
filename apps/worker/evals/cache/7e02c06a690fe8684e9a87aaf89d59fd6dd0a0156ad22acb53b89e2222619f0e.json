@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason supports the adult verdict: it correctly reads the item as an order-only text and as the parent's own banking, since the sender is a statements address at a finance company. But calling the content a bank 'investment statement' goes beyond the text, which contains only the order and the sender. It is also two clauses joined by a semicolon rather than one short plain clause.",
+    "score": 3
+  }
+}

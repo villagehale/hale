@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason says what the item is (a bare time block with no detail) and why that leaves it open to either side, which matches the unsure verdict. It is one plain clause and adds no unsupported facts.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Emma is not one of the family's children, so this is an invitation to another child's 5th birthday party with an RSVP. The kid list covers parties and RSVPs for other children that the family's kids would go to, which supports the kid verdict. The classifier's reason is one plain clause that says what the item is and why that makes it kid, with nothing invented.",
+    "score": 5
+  }
+}

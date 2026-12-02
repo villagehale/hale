@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The item is just the initial \"J.\" on the calendar. It matches neither child's name (Wren, Theo), and no activity titles or hints settle it. The rules list a bare initial as a case open both ways, so the classifier's one clause correctly says what the item is and why that makes it unsure.",
+    "score": 5
+  }
+}

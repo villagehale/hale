@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one short clause that names what the item is, a hotel booking, and gives the marks that make it the parent's own trip: a single guest and a corporate rate. Both are in the item, so 'work trip' is a fair reading and not an invented fact. It supports the adult verdict, and it could have mentioned the corporate travel desk sender, but it doesn't need to.",
+    "score": 5
+  }
+}

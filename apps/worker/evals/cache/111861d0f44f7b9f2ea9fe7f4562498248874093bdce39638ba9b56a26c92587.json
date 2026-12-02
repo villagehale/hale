@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly calls this Wren's booked checkup, which matches the kid verdict. It also rightly treats the title as a scheduled appointment rather than a due-prompt, as the rules direct. It is one plain clause with no invented facts.",
+    "score": 5
+  }
+}

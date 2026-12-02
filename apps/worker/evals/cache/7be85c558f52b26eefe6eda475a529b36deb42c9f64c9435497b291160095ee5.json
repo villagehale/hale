@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one short clause that says what the item is: a verification code from an interviews@ sender. It also says why that makes it adult: it belongs to the parent's job search. Both points are supported by the sender address and match the rules.",
+    "score": 5
+  }
+}

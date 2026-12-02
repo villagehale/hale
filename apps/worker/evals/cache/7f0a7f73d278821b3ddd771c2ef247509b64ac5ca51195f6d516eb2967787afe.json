@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason identifies the item as a flight check-in. It ties the unsure verdict to the trip rule: there is no guest count, no named child, and no work mark. It is one short, accurate clause and invents no facts.",
+    "score": 5
+  }
+}

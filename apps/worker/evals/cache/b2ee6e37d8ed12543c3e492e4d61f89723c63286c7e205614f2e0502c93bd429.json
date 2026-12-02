@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly reads 'Call' as a bare calendar entry with no name, activity or context, and that rightly leads to unsure, all in one plain clause with no invented facts.",
+    "score": 5
+  }
+}

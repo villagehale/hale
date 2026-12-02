@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason states plainly that this is a dental cleaning with no name on it, so it could belong to a child or to the parent. That supports the unsure verdict: the parent's own dentist visit is adult, a child's is kid, and nothing in the context settles which. It is one clause with no invented facts.",
+    "score": 5
+  }
+}

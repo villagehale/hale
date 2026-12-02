@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly identifies the item as a clinic appointment reminder with no child named and no detail. Such a reminder could honestly be for the 18-month-old's checkup or for the parent's own doctor, which supports the unsure verdict. It is one concise clause with no invented facts.",
+    "score": 5
+  }
+}

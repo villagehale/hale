@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason is one plain clause that matches the kid verdict: Mia is one of the children, aged 48 months, and a dentist appointment that names her is a booked dental visit for a child, which the kid rules cover. The text has no adult marks such as a surname or work title, so it rightly treats Mia as the child. Calling it 'booked' is a fair reading of a calendar entry, and nothing is invented.",
+    "score": 5
+  }
+}

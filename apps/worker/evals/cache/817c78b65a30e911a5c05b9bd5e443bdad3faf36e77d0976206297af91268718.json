@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause that matches the adult verdict. It names what the item is, a work 1:1, and it gives the right adult marks: a surname, plus a design-team label that no 18-month-old would carry. Both are supported by the item text.",
+    "score": 5
+  }
+}

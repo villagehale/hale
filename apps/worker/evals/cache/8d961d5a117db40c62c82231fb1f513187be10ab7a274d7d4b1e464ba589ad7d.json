@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause. It correctly says what the item is, a parent-and-tot swim class, and that it names the child Wren. That makes it a kid activity, which supports the kid verdict. It invents no facts.",
+    "score": 5
+  }
+}

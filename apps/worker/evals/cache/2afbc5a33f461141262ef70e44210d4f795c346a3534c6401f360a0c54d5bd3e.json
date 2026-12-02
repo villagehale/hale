@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason is one plain clause that says what the item is: a dental cleaning with no name attached. It then says why that leads to unsure: the rules make a booked dental visit kid for a child and adult for the parent's own dentist, and nothing in the item or context settles which. It supports the given verdict and invents no facts.",
+    "score": 5
+  }
+}

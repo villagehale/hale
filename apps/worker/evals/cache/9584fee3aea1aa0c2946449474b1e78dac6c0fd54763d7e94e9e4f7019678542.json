@@ -1,0 +1,58 @@
+{
+  "value": {
+    "verdicts": [
+      {
+        "ref": "i0",
+        "reason": "a swim class named for Lina, so a kid activity",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Lina"
+      },
+      {
+        "ref": "i1",
+        "reason": "a dentist appointment that names no one, so it could be a child's or the parent's own",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i2",
+        "reason": "a music class named for Lina, so a kid activity",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Lina"
+      },
+      {
+        "ref": "i3",
+        "reason": "a company quarterly meeting, the parent's own work",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i4",
+        "reason": "a birthday party for Lina, so a kid event",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Lina"
+      },
+      {
+        "ref": "i5",
+        "reason": "a dinner with work friends, the parent's own social plans",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i6",
+        "reason": "a bare meeting title with no detail, so it could be a child's or the parent's own",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      }
+    ]
+  },
+  "latencyMs": 3560,
+  "inputTokens": 267,
+  "outputTokens": 643
+}

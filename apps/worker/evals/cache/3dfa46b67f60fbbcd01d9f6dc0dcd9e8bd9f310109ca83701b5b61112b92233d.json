@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The verdict is adult, and the rules list the parent's own tax filing as adult. The reason names what the item is, a tax filing deadline, and says why it is adult: it is the parent's filing. The verdict matches, it is one short clause, and nothing is invented. It mostly echoes the title, but it does add the 'parent's own' rationale.",
+    "score": 5
+  }
+}

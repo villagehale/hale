@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause. It says what the item is (a swim activity) and why that makes it a kid item: it names Mia, who is one of the children. It agrees with the kid verdict and adds no unsupported facts.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause and is accurate: Mia is one of the children (6 years old) and the item is a swim activity for her. That supports the kid verdict, and the reason adds no invented facts.",
+    "score": 5
+  }
+}

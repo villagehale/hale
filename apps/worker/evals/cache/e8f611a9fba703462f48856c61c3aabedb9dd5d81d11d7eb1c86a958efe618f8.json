@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The calendar entry is a dentist appointment that names Mia, one of the children (48 months), and nothing marks an adult, so it is a booked child dental visit and `kid` follows. The classifier's reason says exactly this in one plain clause and adds no unsupported facts.",
+    "score": 5
+  }
+}

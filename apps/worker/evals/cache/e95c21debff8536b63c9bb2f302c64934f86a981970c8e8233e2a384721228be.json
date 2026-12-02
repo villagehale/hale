@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one short clause. It names what the item is, a family dinner, and ties it to the rule that a meal the whole family is part of counts as kid, which supports the verdict given. It adds no facts the item does not contain.",
+    "score": 5
+  }
+}

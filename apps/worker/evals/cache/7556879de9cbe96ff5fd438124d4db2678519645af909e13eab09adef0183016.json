@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly reads the message as a question about taking Wren, the 18-month-old, to swim. That is a child's activity naming one of the children, so it supports `kid`. It is one plain clause with no invented facts.",
+    "score": 5
+  }
+}

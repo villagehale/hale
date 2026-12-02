@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason says plainly what the item is, a work call, and why it is adult: it is the parent's own work. This matches the given verdict, adds no unsupported facts, and is one short clause.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one short clause. It names the item as a work standup, which the rules list as the parent's own, so it supports the adult verdict. It adds no unsupported facts.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause. It says what the item is (a return on an order of toddler rain boots) and why that makes it kid (the boots are a product for a child). Both points match the rule on returns of child items and support the given verdict. It adds no unsupported facts.",
+    "score": 5
+  }
+}

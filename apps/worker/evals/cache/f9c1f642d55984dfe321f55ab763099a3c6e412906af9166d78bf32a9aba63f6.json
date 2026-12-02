@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason supports the adult verdict, since car maintenance is the parent's own errand, but it calls the item a \"booking\" when the text is only a service-due reminder. That is a small unsupported characterization.",
+    "score": 4
+  }
+}

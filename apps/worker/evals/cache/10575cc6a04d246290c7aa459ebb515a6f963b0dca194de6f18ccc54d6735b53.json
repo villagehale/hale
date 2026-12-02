@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The item is a due-prompt asking the parent to book Léo's 18-month vaccines and checkup, which the rules make a kid item. The classifier's reason says what the item is, names the child, and notes the booking request, so it supports the kid verdict. It is one short, accurate clause with no invented facts.",
+    "score": 5
+  }
+}

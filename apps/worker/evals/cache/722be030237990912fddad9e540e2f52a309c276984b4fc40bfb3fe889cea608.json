@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause. It says the item is a flight check-in, notes that it gives no guest count and names no child, and concludes it could be a family trip or the parent's own. That matches the trip rule for unsure, adds no unsupported facts, and supports the given verdict.",
+    "score": 5
+  }
+}

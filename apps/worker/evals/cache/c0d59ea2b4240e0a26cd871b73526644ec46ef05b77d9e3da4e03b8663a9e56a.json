@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The item is a bare initial, \"J.\", on the calendar. It matches neither child (Wren, Theo), and no activityTitles or notMineHints settle it. The reason names what the item is (a bare initial with no activity) and why that makes it unsure, in one short clause, with no invented facts.",
+    "score": 5
+  }
+}

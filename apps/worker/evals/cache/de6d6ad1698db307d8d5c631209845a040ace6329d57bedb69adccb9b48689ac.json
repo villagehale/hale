@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly calls this a generic clinic appointment reminder and notes that it names no child or kind of visit, so it could be for either a child or the parent, which supports unsure in one short clause.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is a single short clause. It correctly identifies the item as a recruiter's note about a job application, which the rules count as the parent's own job search, so it supports the adult verdict with no invented facts.",
+    "score": 5
+  }
+}

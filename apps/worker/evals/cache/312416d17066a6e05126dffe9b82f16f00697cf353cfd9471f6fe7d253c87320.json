@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason is one plain clause that says what the item is: a clinic appointment reminder with no child named and no detail. It explains why that is open both ways, which supports the unsure verdict. It adds no unsupported facts.",
+    "score": 5
+  }
+}

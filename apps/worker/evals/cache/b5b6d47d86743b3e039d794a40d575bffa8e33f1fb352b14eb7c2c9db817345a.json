@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason correctly identifies the email as an interview invite for a job application at an AI lab. It ties that to the job-search rule, which supports the adult verdict. It is one short plain clause with no unsupported facts.",
+    "score": 5
+  }
+}

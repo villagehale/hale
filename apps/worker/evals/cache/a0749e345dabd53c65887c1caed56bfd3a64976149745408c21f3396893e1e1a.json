@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause that correctly identifies the item as a hotel booking. It notes that the item gives no guest count and names no child, and applies the trip rule to arrive at unsure. Every fact it relies on is in the item, and it supports the given verdict.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one short clause that correctly calls this a booked appointment naming Léo, one of the children, which supports the kid verdict, and it adds no unsupported facts; 'a child' is mildly redundant but harmless.",
+    "score": 5
+  }
+}

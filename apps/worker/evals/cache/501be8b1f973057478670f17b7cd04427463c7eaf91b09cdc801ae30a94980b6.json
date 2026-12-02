@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one short clause that names what the item is (library storytime, which is on the kid list as story time) and why that makes it a kid item even with no child named, so it supports the kid verdict with no invented facts.",
+    "score": 5
+  }
+}

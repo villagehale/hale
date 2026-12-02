@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason says what the item is, a physio visit for a shoulder, and ties it to the adult verdict as the parent's own health appointment. The rules list physio as the parent's own, and with children of 18 and 50 months nothing points to a child. It is one short clause, consistent with the verdict, and invents nothing.",
+    "score": 5
+  }
+}

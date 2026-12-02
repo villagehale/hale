@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause that says what the item is: a flight booked by a corporate travel desk for a regional sales conference. It then ties that to the rule that a work trip with a work-travel sender is the parent's own, which matches the adult verdict. It adds no facts the item does not support.",
+    "score": 5
+  }
+}

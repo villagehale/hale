@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause and is accurate. It says the item is a bare busy block with no activity and no name, and that this leaves it open to either the child or the parent. That is exactly why the verdict is unsure, and it adds no facts the item does not support.",
+    "score": 5
+  }
+}

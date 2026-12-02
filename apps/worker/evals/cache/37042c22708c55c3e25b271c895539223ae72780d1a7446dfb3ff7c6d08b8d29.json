@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "One short clause: it names the item as a flight check-in and says no guest count or child is given, so who is travelling is unknown. Under the trip rule that makes it unsure, which matches the verdict, and it adds no unsupported facts.",
+    "score": 5
+  }
+}

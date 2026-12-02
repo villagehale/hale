@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause. It says what the item is, a flight booked by a corporate travel desk for a sales conference. It ties that to the adult verdict through the work-trip rule, and it adds nothing the item does not support.",
+    "score": 5
+  }
+}

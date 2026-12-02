@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause that says what the item is (a flight booking) and names Léo and Mia, both children listed as passengers, which supports the kid verdict under the trip rule. It calls the email a booking when it is really a delay notice, but the passenger list is the booking's, so this is a small imprecision rather than an unsupported fact.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Says what the item is (a daily work standup) and why it is adult (the parent's own job), in one short clause. Standups are explicitly listed as the parent's own, and the reason matches the verdict with no unsupported facts.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The item text \"公司季度会议\" means \"company quarterly meeting\", so the classifier translated it accurately. The reason says what the item is (a work meeting) and why it is the parent's own work, which matches the adult verdict. It is one short clause with no invented facts.",
+    "score": 5
+  }
+}

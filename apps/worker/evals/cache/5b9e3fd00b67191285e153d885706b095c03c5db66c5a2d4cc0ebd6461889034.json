@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause. It says what the item is, a quarterly planning offsite, and why that makes it the parent's own: it is a work event. That matches the adult verdict, and it adds no facts the item does not support.",
+    "score": 5
+  }
+}

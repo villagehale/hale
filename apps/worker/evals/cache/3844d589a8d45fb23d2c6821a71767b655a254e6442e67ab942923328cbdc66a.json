@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly names a car service as the parent's own errand, which supports the adult verdict. But it calls the item a 'booking', while the text is only a reminder that service is due, so it slightly misstates what the item is.",
+    "score": 4
+  }
+}

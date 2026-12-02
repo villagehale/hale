@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause that names what the item is, a quarterly planning offsite, and why it is the parent's: it is their work. That matches the rules' explicit listing of offsites as the parent's own, adds no unsupported facts, and supports the given adult verdict.",
+    "score": 5
+  }
+}

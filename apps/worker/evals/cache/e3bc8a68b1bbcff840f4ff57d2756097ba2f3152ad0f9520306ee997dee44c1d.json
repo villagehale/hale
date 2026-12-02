@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason names what the item is, an Airbnb lodging for 4 guests, and gives the deciding rule: more than one guest and no work marker, which makes it kid. It is one plain clause and argues for the verdict given. Calling it a \"family\" booking is a slight stretch, since the text only gives a guest count, but the rest of the reason backs it up.",
+    "score": 5
+  }
+}

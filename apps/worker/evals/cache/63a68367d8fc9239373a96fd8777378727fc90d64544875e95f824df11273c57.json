@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause that names the item as a daycare's childcare receipt, which the rules list as money about the kids, and that supports the kid verdict. Calling it a tax receipt is a mild reading: the text only says childcare receipt. That reading is reasonable and adds no invented age, relationship or place.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Physio is listed among the parent's own items, and a shoulder physio session fits neither an 18-month-old nor a four-year-old, so adult is right. The classifier's reason is one plain clause that names what the item is and why it is the parent's own, and it adds no unsupported facts.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "\"Hold\" is a bare calendar block that names no child and no activity, so it could be either the parent's or a kid's, and unsure fits. The classifier's reason says this in one plain clause, adds no unsupported facts, and backs the verdict given.",
+    "score": 5
+  }
+}

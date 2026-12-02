@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason fits the item and backs the kid verdict: it names it as a grandparent arriving to see the family, which the rules list as a kid item. 'Visit the family' is a fair inference from 'Grandma's flight lands', though the text does not say it outright. It is one clause, though the second phrase repeats the first.",
+    "score": 4
+  }
+}

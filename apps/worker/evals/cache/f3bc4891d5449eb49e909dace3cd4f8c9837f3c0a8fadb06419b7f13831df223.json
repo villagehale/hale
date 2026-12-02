@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason says what the item is: an airline check-in for a flight. It gives the rule's own grounds for unsure, no guest count and no child named, so who is travelling cannot be told. It is one plain clause that supports the verdict and adds no facts.",
+    "score": 5
+  }
+}

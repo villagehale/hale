@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause. It says what the item is, a dentist appointment with no name on it, and draws the right link: a dentist visit can belong to a child or to the parent, and nothing in the context settles it. That supports unsure. It adds no fact the item doesn't support and does not argue for another verdict.",
+    "score": 5
+  }
+}
