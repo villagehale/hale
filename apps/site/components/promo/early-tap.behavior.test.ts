@@ -5,6 +5,7 @@ import { act, createElement } from 'react';
 import { type Root, hydrateRoot } from 'react-dom/client';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ATTRIBUTION_STORAGE_KEY } from '~/lib/analytics/attribution';
 import { SOURCE_CODE_STORAGE_KEY, readFirstTouchSourceCode } from '~/lib/analytics/source-code';
 import { TAP_READY_ATTRIBUTE } from '~/lib/billing/checkout-client';
 import { checkoutTapFromRequest } from '~/lib/billing/checkout-tap';
@@ -205,6 +206,34 @@ describe('a tap on a sale button React has not hydrated', () => {
       msclkid: 'Ms',
     });
     expect(posted[0]?.action).not.toContain('#');
+  });
+
+  it('carries the first-touch ad of a visitor who came to /pricing from the homepage', async () => {
+    // The homepage stored the ad; /pricing's own address has none of it.
+    sessionStorage.setItem(
+      ATTRIBUTION_STORAGE_KEY,
+      'utm_source=meta&utm_medium=paid&utm_campaign=cm-hol&utm_content=52587702881183&fbclid=Fb-1',
+    );
+    window.history.replaceState(null, '', '/pricing?utm_source=later&country=US');
+    runHeadScript();
+    const { container, button } = draw('max');
+    await tap(button);
+    window.dispatchEvent(new Event('pagehide'));
+    await hydrate(container, 'max');
+    await tap(button);
+    const [early, hydrated] = posted.map((sent) => new URL(sent.action, ORIGIN));
+    expect(attributionFromCheckoutUrl(early as URL)).toEqual({
+      utm_source: 'meta',
+      utm_medium: 'paid',
+      utm_campaign: 'cm-hol',
+      utm_content: '52587702881183',
+      fbclid: 'Fb-1',
+    });
+    expect(early?.searchParams.get('country')).toBe('US');
+    // The hydrated button credits the same first touch.
+    expect(attributionFromCheckoutUrl(hydrated as URL)).toEqual(
+      attributionFromCheckoutUrl(early as URL),
+    );
   });
 
   const JOIN_TAG = `join-${'a0'.repeat(16)}`;
