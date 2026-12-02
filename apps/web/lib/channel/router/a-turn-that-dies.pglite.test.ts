@@ -252,9 +252,10 @@ describe('a turn whose process ends at any of its writes is answered by the next
         answeredRows: await answeredRows(job),
         thread: await thread(job),
       };
-      // VIL-749: between Linq's yes and the row that records it a reply has no key of its
-      // own, so the next process says it again. Everywhere else it is said once.
-      const replies = unclaimed ? 2 : 1;
+      // VIL-898: the reply's key is the inbound's, so the next process's send is the
+      // one Linq already took. A gap with no ledger row (`unclaimed`) is still one text.
+      void unclaimed;
+      const replies = 1;
       const right = { second: 'agent_replied', replies, answeredRows: 1, thread: bodies };
       if (JSON.stringify({ ...result, ...right }) !== JSON.stringify(result)) wrong.push(result);
     }

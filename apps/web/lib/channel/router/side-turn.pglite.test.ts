@@ -1133,9 +1133,10 @@ describe('claimed before it is sent: a side reply is answered once, never twice,
     });
   });
 
-  it('the reply went and its answered row did not: nothing more inside the lease; past it, answered again', async () => {
-    // The one place a side reply can be answered twice, and the same place a turn's own
-    // send-then-claim can: a write lost after the send (turn-ledger.ts claimAhead).
+  it('the reply went and its answered row did not: nothing more inside the lease or past it', async () => {
+    // The side reply already reached Linq under this inbound's send key. The answered
+    // row was lost (turn-ledger.ts claimAhead), and past the lease the turn's own job
+    // runs. That job is the same inbound, so it does not text a second reply.
     const run = await quickBehind('Side Row Fails', {
       turns: (turns, quick) => failingFor(turns, /^recordAnswered/, quick),
       leaseLapses: true,
@@ -1146,7 +1147,7 @@ describe('claimed before it is sent: a side reply is answered once, never twice,
       before: 'held',
       own: 'deferred:side_claim_held',
       lapsed: 'agent_replied',
-      sent: [SIDE_ANSWER, RUNNING_ANSWER, OWN_ANSWER],
+      sent: [SIDE_ANSWER, RUNNING_ANSWER],
       threaded: 1,
     });
   });

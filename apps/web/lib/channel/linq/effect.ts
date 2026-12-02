@@ -288,6 +288,8 @@ export type LinqEffectOutcome =
       httpStatus?: number;
       /** Only a keyed effect send, lit for one key per message. */
       unclear?: LinqUnclearEffect;
+      /** Linq answered and did not take the effect. The words are a different send. */
+      certain?: boolean;
     };
 
 /**
@@ -402,6 +404,7 @@ export async function applyLinqEffect(input: {
       reason: 'refused',
       code: err.code,
       httpStatus: err.httpStatus,
+      certain: linqRefusedForCertain(err),
       ...unclearEffect(input.sendKey, err),
     };
   }
