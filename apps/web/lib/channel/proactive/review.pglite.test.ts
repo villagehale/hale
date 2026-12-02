@@ -2318,7 +2318,7 @@ describe('runProactiveReview', () => {
     expect(summary).toMatchObject({ sent: 1 });
     expect(h.snapshots[0]?.frequencyPreference).toEqual({ direction: 'less' });
     // VIL-393 · the family's stored language tag rides along; no pace words do.
-    expect(handed).toEqual([['client', 'items', 'language']]);
+    expect(handed).toEqual([['client', 'familyId', 'items', 'language']]);
     expect(languages).toEqual(['en']);
   });
 

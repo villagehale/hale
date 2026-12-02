@@ -49,6 +49,7 @@ import {
   BROWSER_USE_REGISTRATION_MONTH_CAP_USD,
   browserUseMonthSpendUsd,
 } from '~/lib/signup/store';
+import { type OpsErrorReport, composeOpsErrorsSection, readOpsErrors } from './ops-errors';
 
 /**
  * VIL-409 — one daily #ops post over every real family: reply latency from the turn
@@ -231,9 +232,15 @@ export interface OpsDailyReport {
   /** The inbound pg-boss queue at the moment of the post. Counts only. */
   queue: InboundQueueSnapshot;
   /**
+   * PostHog `$exception` issues new in the 24h, and issues that spiked against
+   * the previous 7 days. `not_configured` is a missing personal key;
+   * `unavailable` is a failed read. The post still goes out either way.
+   */
+  errors: OpsErrorReport;
+  /**
    * Max (`family`) families in the 24h real set, and how many of them have an
    * unanswered step. Absent while MAX_ENTITLEMENTS_ENABLED is off, so the daily
-   * post stays the same 18 lines. Counts only — never a family id.
+   * post stays the same base lines. Counts only — never a family id.
    */
   prioritySupport?: { maxFamilies: number; withUnanswered: number } | null;
   /**
@@ -673,6 +680,15 @@ export async function aggregateOpsDaily(database: Database, now: Date): Promise<
   const graded = w4Cohorts.filter((row) => row.weekN === RETENTION_GRADED_WEEK);
   const prioritySupport = await loadPrioritySupport(database, realIds, window);
   const browserUse = await loadBrowserUseSpend(database, now);
+  let errors: OpsErrorReport;
+  try {
+    errors = await readOpsErrors(window.end);
+  } catch (err) {
+    console.error('ops daily: error issues unreadable', {
+      err: err instanceof Error ? err.name : 'unknown',
+    });
+    errors = { status: 'unavailable' };
+  }
 
   return {
     window,
@@ -711,6 +727,7 @@ export async function aggregateOpsDaily(database: Database, now: Date): Promise<
     week,
     linqChatIds,
     queue,
+    errors,
     ...(prioritySupport ? { prioritySupport } : {}),
     ...(browserUse ? { browserUse } : {}),
   };
@@ -859,6 +876,7 @@ export function composeOpsDailyPost(report: OpsDailyReport): string {
     `Sends: ${report.sends.failed} failed of ${report.sends.attempted}${codes ? ` | codes: ${codes}` : ''}`,
     `Held: ${report.held.length > 0 ? tally(report.held) : 'none'}`,
     `Turns: failed ${failedTurns}${failedTurns > 0 ? ` (${tally(report.turns.failed)})` : ''} | deferred ${report.turns.deferred} (billing ${report.turns.providerDeferred.billing}, auth ${report.turns.providerDeferred.auth}) | dead-lettered ${report.turns.deadLettered} | first-hello failures ${report.turns.firstHelloFailures}`,
+    composeOpsErrorsSection(report.errors),
     `Cache: ${cache.length > 0 ? cache.join(' | ') : 'none'}`,
     spend.families > 0
       ? `Spend (recorded runs): ${usd(spend.totalUsd)} | ${spend.families} families | median ${usd(spend.medianUsd)} | p95 ${usd(spend.p95Usd)} | max ${usd(spend.maxUsd)}`

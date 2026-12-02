@@ -19,6 +19,7 @@ import {
   composeOpsDailyPost,
   runOpsDaily,
 } from './ops-daily';
+import { setOpsErrorReaderForTests } from './ops-errors';
 
 /**
  * The daily #ops post over the real tables (VIL-409). Every family is invented, its
@@ -838,6 +839,37 @@ describe('aggregateOpsDaily — what Browser Use spent against each cap (VIL-870
       });
     } finally {
       vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, '');
+    }
+  });
+});
+
+describe('aggregateOpsDaily — the Errors section', () => {
+  afterAll(() => {
+    setOpsErrorReaderForTests(null);
+  });
+
+  it('renders the stubbed PostHog issues on the daily post', async () => {
+    setOpsErrorReaderForTests(async () => ({
+      status: 'ok',
+      issues: [
+        {
+          kind: 'new',
+          name: 'AgentError_coach_apology_sent',
+          count: 4,
+          baseline: 0,
+          lane: 'coach',
+          parents: 'hit',
+          href: 'https://us.posthog.com/project/486181/error_tracking',
+        },
+      ],
+    }));
+    try {
+      const day = await aggregateOpsDaily(db.database, NOW);
+      expect(composeOpsDailyPost(day)).toContain(
+        'Errors (24h): 1 new, 0 spiked\nnew AgentError_coach_apology_sent x4 lane coach parents hit https://us.posthog.com/project/486181/error_tracking',
+      );
+    } finally {
+      setOpsErrorReaderForTests(null);
     }
   });
 });

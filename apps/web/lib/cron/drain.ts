@@ -15,6 +15,7 @@ import {
   runOrchestrator,
 } from '@hale/worker/orchestrator';
 import PgBoss from 'pg-boss';
+import { captureAgentError, thrownCause } from '~/lib/analytics/server-capture';
 import {
   DEEP_RESEARCH_BATCH_SIZE,
   DEEP_RESEARCH_BUDGET_MS,
@@ -621,6 +622,15 @@ function processDeadJobFor(queue: string) {
  * The same shape is the pg-boss failure payload, so a retrying job carries its diagnosis.
  * No family data: a stack is file paths and line numbers.
  */
+const JOB_FAMILY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function familyIdOfJob(data: unknown): string | null {
+  if (!data || typeof data !== 'object') return null;
+  const record = data as { family_id?: unknown; familyId?: unknown };
+  const raw = record.family_id ?? record.familyId;
+  return typeof raw === 'string' && JOB_FAMILY_ID.test(raw) ? raw : null;
+}
+
 function describeThrown(err: unknown): {
   name: string;
   message: string;
@@ -675,6 +685,16 @@ async function settleJob(
     summary.failed += 1;
     const failure = describeThrown(err);
     deps.log.error({ queue, jobId: job.id, err: failure }, 'drain: handler threw — failing job');
+    const cause = thrownCause(err);
+    await captureAgentError({
+      lane: 'drain',
+      reason: cause.reason,
+      familyId: familyIdOfJob(job.data),
+      incidentId: job.id,
+      stage: queue,
+      ...(cause.httpStatus !== undefined ? { httpStatus: cause.httpStatus } : {}),
+      ...(cause.pgCode ? { pgCode: cause.pgCode } : {}),
+    });
     await deps.boss.fail(queue, job.id, failure);
   }
 }

@@ -155,6 +155,10 @@ export function createSmsChannel(deps: SmsChannelDeps): Channel {
           code: error.code,
           retry: error.permanent ? 'permanent' : 'transient',
           familyId: null,
+          ...(sendKey ? { incidentId: sendKey } : {}),
+          ...(error.httpStatus >= 100 && error.httpStatus <= 599
+            ? { httpStatus: error.httpStatus }
+            : {}),
         });
         return {
           status: 'error',

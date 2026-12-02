@@ -1077,6 +1077,8 @@ export async function routeChannelMessage(
       lane: 'coach',
       reason: TURN_TIMEOUT,
       familyId: job.family_id,
+      incidentId: job.channel_message_id,
+      paged: true,
     });
     // The re-drive is how the parent gets an answer once the connections this
     // attempt was holding are free. Nothing is texted. #ops still hears it:
@@ -1273,6 +1275,12 @@ async function routeChannelMessageInner(
         { channelMessageId: job.channel_message_id, familyId: job.family_id },
         'channel router: answer already claimed by a concurrent attempt — this send was a duplicate reply',
       );
+      await captureAgentError({
+        lane: 'coach',
+        reason: 'double_send',
+        familyId: job.family_id,
+        incidentId: job.channel_message_id,
+      });
     }
   };
   // A handler or a deflected send throws out of this function. The coach's own catch
@@ -1301,7 +1309,13 @@ async function routeChannelMessageInner(
       },
       'channel router: the reply was handed to the transport and the turn failed',
     );
-    await captureAgentError({ lane: 'coach', reason, familyId: job.family_id });
+    await captureAgentError({
+      lane: 'coach',
+      reason,
+      familyId: job.family_id,
+      incidentId: job.channel_message_id,
+      paged: true,
+    });
     await (deps.reportFailures ?? reportTurnFailures)(deps.database);
     return done(deps, job, {
       status: 'agent_failed',
@@ -3473,6 +3487,7 @@ async function runAgentTurn(
         lane: 'coach',
         reason: disposition.reason,
         familyId: args.job.family_id,
+        incidentId: args.job.channel_message_id,
       });
       noteTurnFailed({
         familyId: args.job.family_id,
@@ -3549,6 +3564,8 @@ async function runAgentTurn(
       lane: 'coach',
       reason: disposition.reason,
       familyId: args.job.family_id,
+      incidentId: args.job.channel_message_id,
+      paged: true,
     });
     if (disposition.reply === null) {
       noteTurnFailed({
