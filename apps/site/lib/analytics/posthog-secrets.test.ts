@@ -90,6 +90,30 @@ describe('a secret in the URL never reaches PostHog on the marketing site', () =
     expect(requests.some((r) => r.includes('/flags') || r.includes('/config'))).toBe(true);
   });
 
+  it.each(['checkout_ref', 'checkout_proof'])(
+    'PostHog does not load on a page whose address carries %s',
+    async (param) => {
+      await bootAt(`/checkout/success?${param}=${'0'.repeat(32)}`);
+      expect(requests).toEqual([]);
+    },
+  );
+
+  it('redacts the clean address everywhere, and only a proof or an id stops the ad tags', async () => {
+    const { hasSecretQuery, redactSecretEvent } = await import('./url-secrets');
+    const referrer = (param: string) =>
+      redactSecretEvent({
+        uuid: 'u',
+        event: '$pageview',
+        properties: { $referrer: `https://villagehale.com/checkout/success?${param}=value` },
+      })?.properties.$referrer;
+    for (const param of ['checkout_ref', 'checkout_proof', 'session_id']) {
+      expect(referrer(param)).toBe(`https://villagehale.com/checkout/success?${param}=[redacted]`);
+    }
+    expect(hasSecretQuery('?checkout_ref=0')).toBe(false);
+    expect(hasSecretQuery('?checkout_proof=0')).toBe(true);
+    expect(hasSecretQuery('?session_id=0')).toBe(true);
+  });
+
   it('PostHog does not load on a co-parent join link, nor on the page reached from a key', async () => {
     const join = `/text?s=join-${'0a'.repeat(16)}`;
     await bootAt(join);
