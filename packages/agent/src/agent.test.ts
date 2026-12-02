@@ -1918,7 +1918,7 @@ describe('a grammar too large for strict tools (VIL-893)', () => {
     });
     return { client: { messages: { create } } as unknown as AgentClient, create };
   }
-  const loosened = (warn: Mock) =>
+  const loosened = (warn: { mock: { calls: unknown[][] } }) =>
     warn.mock.calls
       .map((c) => String(c[0]))
       .filter((line) => line.includes('agent_tools_loosened'));
