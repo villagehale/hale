@@ -9,6 +9,7 @@ import {
   resolveNamedArea,
   sharedNamedAreaReader,
 } from '~/lib/channel/named-area';
+import { currentTurnSignal } from '~/lib/channel/router/deadline';
 import { optionalArea } from '~/lib/coach/optional-area';
 import { EXAMPLE_CHILD_ID } from '~/lib/coach/tools';
 import type { ActivityPromise } from './commitment';
@@ -167,8 +168,10 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
         throw new Error(refusalSentence(deidentified.refusal));
       }
 
+      const signal = currentTurnSignal();
       const result = await args.finder.find(deidentified.query, {
         maxSearches: limits.activitySearchesPerCall,
+        ...(signal ? { signal } : {}),
       });
       if (!result.found) {
         // A SEARCH THAT RAN OUT OF THE CALLER'S TIME REGISTERS ITS OWN FOLLOW-UP.

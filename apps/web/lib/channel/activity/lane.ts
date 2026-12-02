@@ -226,6 +226,8 @@ export type ActivityFindResult =
 export interface ActivityFindOptions {
   /** Override {@link MAX_SEARCHES} for this call (Max entitlements). */
   maxSearches?: number;
+  /** The turn deadline. Aborts the search so it does not hold a connection into the re-drive. */
+  signal?: AbortSignal;
 }
 
 export interface ActivityFinder {
@@ -593,6 +595,7 @@ async function runActivityOnce(
   client: () => AgentClient,
   query: ActivityQuery,
   maxSearches: number,
+  signal?: AbortSignal,
 ): Promise<ActivityPick[]> {
   let resolved: AgentClient;
   try {
@@ -640,15 +643,17 @@ async function runActivityOnce(
       // came back `ground_failed`, which the ladder then read as an empty year.
       // Streaming makes the 50s bound time-to-headers. A throw is still retried once
       // by {@link createActivityFinder}; a second failure stays `ground_failed`.
-      research = await resolved.messages
-        .stream({
-          model: pickModel(skill.meta.task),
-          max_tokens: GROUND_MAX_TOKENS,
-          system: cachedSystemBlocks(bodies, '5m', undefined, extras),
-          tools: groundTools(query, readPages, maxSearches),
-          messages: [{ role: 'user', content: groundUserMessage(query) }],
-        })
-        .finalMessage();
+      const groundRequest = {
+        model: pickModel(skill.meta.task),
+        max_tokens: GROUND_MAX_TOKENS,
+        system: cachedSystemBlocks(bodies, '5m', undefined, extras),
+        tools: groundTools(query, readPages, maxSearches),
+        messages: [{ role: 'user' as const, content: groundUserMessage(query) }],
+      };
+      research = await (signal
+        ? resolved.messages.stream(groundRequest, { signal })
+        : resolved.messages.stream(groundRequest)
+      ).finalMessage();
     } catch (err) {
       throw new ActivityUnresolvable('ground_failed', message(err));
     }
@@ -690,6 +695,7 @@ async function runActivityOnce(
         inputJsonSchema: composeJsonSchema,
         schema: composeSchema,
         maxTokens: COMPOSE_MAX_TOKENS,
+        ...(signal ? { signal } : {}),
       }));
     } catch (err) {
       throw new ActivityUnresolvable('compose_failed', message(err));
@@ -770,8 +776,18 @@ export function createActivityFinder(client: () => AgentClient): ActivityFinder 
       const maxSearches = options?.maxSearches ?? MAX_SEARCHES;
       for (let attempt = 1; attempt <= 2; attempt += 1) {
         try {
-          return { found: true, picks: await runActivityOnce(client, query, maxSearches) };
+          return {
+            found: true,
+            picks: await runActivityOnce(client, query, maxSearches, options?.signal),
+          };
         } catch (err) {
+          if (
+            options?.signal?.aborted ||
+            (err instanceof Error &&
+              (err.name === 'AbortError' || err.name === 'APIUserAbortError'))
+          ) {
+            return { found: false, reason: 'ground_failed' };
+          }
           logActivityFailure(err, attempt);
           if (err instanceof ActivityUnresolvable && err.reason === 'no_picks') {
             return {

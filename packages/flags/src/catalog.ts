@@ -108,6 +108,10 @@ export const FLAGS = [
     parser: 'trimmed-not-false',
     default: true,
   }),
+  // The probe runs a real coach turn and reads the model's reply. Default off
+  // and env-only: the cadence and the spend wait on Barton. Off, the inbound
+  // canary still answers with reply: null. PostHog cannot light it.
+  exact('coach-path-canary', 'COACH_PATH_CANARY_ENABLED', { envOnly: true }),
   exact('cold-start-ladder', 'COLD_START_LADDER_ENABLED'),
   exact('coparent-duty-asks', 'COPARENT_DUTY_ASKS_ENABLED', {
     allowlistEnv: 'COPARENT_DUTY_ASKS_FAMILY_ALLOWLIST',

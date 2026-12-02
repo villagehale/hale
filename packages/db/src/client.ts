@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import * as schema from './schema/index.js';
@@ -45,11 +46,35 @@ interface CreateDbOptions {
   queryTimeoutMs?: number;
 }
 
-/** Client gave up waiting. The statement may still be open until cancel lands. */
+/** What a timed-out query was doing. `waiting` never reached a connection. */
+export interface QueryTimeoutDiagnostics {
+  phase: 'waiting' | 'running';
+  poolMax: number;
+  waiting: number;
+  running: number;
+  elapsedMs: number;
+}
+
+/**
+ * Client gave up waiting. The statement may still be open until cancel lands.
+ * `phase` says whether it was queued for a connection or already running.
+ * A no-arg construction is the running timeout the older callers throw.
+ */
 export class QueryTimeoutError extends Error {
-  constructor() {
+  readonly phase: 'waiting' | 'running';
+  readonly poolMax: number;
+  readonly waiting: number;
+  readonly running: number;
+  readonly elapsedMs: number;
+
+  constructor(diagnostics?: Partial<QueryTimeoutDiagnostics>) {
     super('query_timeout');
     this.name = 'QueryTimeoutError';
+    this.phase = diagnostics?.phase ?? 'running';
+    this.poolMax = diagnostics?.poolMax ?? 0;
+    this.waiting = diagnostics?.waiting ?? 0;
+    this.running = diagnostics?.running ?? 0;
+    this.elapsedMs = diagnostics?.elapsedMs ?? QUERY_TIMEOUT_MS;
   }
 }
 
@@ -73,6 +98,132 @@ interface CancellableQuery {
   then: (...args: any[]) => Promise<unknown>;
 }
 
+export interface QueryPoolSnapshot {
+  max: number;
+  running: number;
+  waiting: number;
+}
+
+export interface QueryHold {
+  release(): void;
+}
+
+/** The queue in front of the driver pool. A timeout here is `phase: 'waiting'`. */
+export interface QueryAdmission {
+  readonly max: number;
+  snapshot(): QueryPoolSnapshot;
+  acquire(signal: AbortSignal | null, timeoutMs: number, startedAt: number): Promise<QueryHold>;
+}
+
+const queryAbortScope = new AsyncLocalStorage<AbortSignal>();
+
+/** Queries started inside `fn` cancel when `signal` aborts. */
+export function withQueryAbort<T>(signal: AbortSignal, fn: () => T): T {
+  return queryAbortScope.run(signal, fn);
+}
+
+function abortError(): Error {
+  const err = new Error('query_aborted');
+  err.name = 'AbortError';
+  return err;
+}
+
+function logQueryTimeout(timeout: QueryTimeoutError): void {
+  console.error(
+    {
+      phase: timeout.phase,
+      poolMax: timeout.poolMax,
+      waiting: timeout.waiting,
+      running: timeout.running,
+      elapsedMs: timeout.elapsedMs,
+    },
+    'db: query timed out',
+  );
+}
+
+/**
+ * One process-wide gate the size of the pool. postgres.js would otherwise
+ * queue the extra statements on a connection that is already checked out,
+ * and the 8s timer — armed when the query is submitted — would fire while
+ * the statement was still waiting. Waiting happens here instead, where the
+ * timeout can say so.
+ */
+export function createQueryAdmission(max: number): QueryAdmission {
+  const limit = Math.max(1, Math.floor(max));
+  let running = 0;
+  let waiting = 0;
+  const queue: Array<() => void> = [];
+  const snapshot = (): QueryPoolSnapshot => ({ max: limit, running, waiting });
+
+  function hold(): QueryHold {
+    let released = false;
+    return {
+      release() {
+        if (released) return;
+        released = true;
+        running -= 1;
+        const next = queue.shift();
+        if (next) next();
+      },
+    };
+  }
+
+  return {
+    max: limit,
+    snapshot,
+    acquire(signal, timeoutMs, startedAt) {
+      if (signal?.aborted) return Promise.reject(abortError());
+      if (running < limit) {
+        running += 1;
+        return Promise.resolve(hold());
+      }
+      waiting += 1;
+      return new Promise((resolve, reject) => {
+        let settled = false;
+        const cleanup = () => {
+          clearTimeout(timer);
+          signal?.removeEventListener('abort', onAbort);
+        };
+        const grant = () => {
+          if (settled) return;
+          settled = true;
+          waiting -= 1;
+          running += 1;
+          cleanup();
+          resolve(hold());
+        };
+        const fail = (err: Error) => {
+          if (settled) return;
+          settled = true;
+          waiting -= 1;
+          const index = queue.indexOf(grant);
+          if (index >= 0) queue.splice(index, 1);
+          cleanup();
+          reject(err);
+        };
+        const onAbort = () => fail(abortError());
+        const left = Math.max(0, timeoutMs - (Date.now() - startedAt));
+        const timer = setTimeout(() => {
+          const shot = snapshot();
+          const timeout = new QueryTimeoutError({
+            phase: 'waiting',
+            poolMax: shot.max,
+            waiting: shot.waiting,
+            running: shot.running,
+            elapsedMs: Date.now() - startedAt,
+          });
+          logQueryTimeout(timeout);
+          fail(timeout);
+        }, left);
+        if (signal) signal.addEventListener('abort', onAbort, { once: true });
+        queue.push(grant);
+      });
+    },
+  };
+}
+
+const guardedQueries = new WeakSet<CancellableQuery>();
+
 /**
  * Race a postgres.js query against a client timer. `.values()` / `.raw()`
  * return the same query and do not start it; `then` does. The timer is armed
@@ -80,71 +231,137 @@ interface CancellableQuery {
  * before the query is sent. A timeout calls `.cancel()` and rejects with
  * {@link QueryTimeoutError}. The original promise is caught so a late cancel
  * rejection is not unhandled.
+ *
+ * With an admission gate, the query is not started until a slot is free. The
+ * 8s bound is from submit, so a slot that never arrives times out as
+ * `waiting` and a statement that was sent times out as `running`.
  */
-export function guardQuery<Q extends CancellableQuery>(query: Q, timeoutMs: number): Q {
+export function guardQuery<Q extends CancellableQuery>(
+  query: Q,
+  timeoutMs: number,
+  admission: QueryAdmission | null = null,
+): Q {
+  if (guardedQueries.has(query)) return query;
+  guardedQueries.add(query);
   const originalThen = query.then.bind(query);
   // postgres.js Query is a Promise. The timer has to wrap then, which is what
   // starts the query; .values() returns the same object and does not.
   // biome-ignore lint/suspicious/noThenProperty: wrapping the driver's own then
   query.then = ((onFulfilled, onRejected) => {
-    let settled = false;
-    const pending = originalThen(
-      (value: unknown) => value,
-      (err: unknown) => {
+    const signal = queryAbortScope.getStore() ?? null;
+    const started = Date.now();
+    const race = (left: number) =>
+      raceGuardedQuery(
+        query,
+        originalThen,
+        left,
+        onFulfilled,
+        onRejected,
+        signal,
+        admission
+          ? () => {
+              const shot = admission.snapshot();
+              return {
+                phase: 'running' as const,
+                poolMax: shot.max,
+                waiting: shot.waiting,
+                running: shot.running,
+                elapsedMs: Date.now() - started,
+              };
+            }
+          : null,
+        started,
+      );
+    if (!admission) return race(timeoutMs);
+    return admission.acquire(signal, timeoutMs, started).then(
+      (held) => {
+        const left = Math.max(1, timeoutMs - (Date.now() - started));
+        return race(left).finally(() => held.release());
+      },
+      (err) => {
+        if (onRejected) return onRejected(err);
         throw err;
       },
     );
-    const raced = new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        if (settled) return;
-        settled = true;
-        try {
-          query.cancel();
-        } catch {
-          // Cancel is best-effort. The caller stops waiting either way.
-        }
-        const timeout = new QueryTimeoutError();
+  }) as Q['then'];
+  return query;
+}
+
+function raceGuardedQuery(
+  query: CancellableQuery,
+  originalThen: CancellableQuery['then'],
+  timeoutMs: number,
+  onFulfilled: ((value: unknown) => unknown) | undefined,
+  onRejected: ((err: unknown) => unknown) | undefined,
+  signal: AbortSignal | null,
+  diagnostics: (() => QueryTimeoutDiagnostics) | null,
+  startedAt: number,
+): Promise<unknown> {
+  let settled = false;
+  const pending = originalThen(
+    (value: unknown) => value,
+    (err: unknown) => {
+      throw err;
+    },
+  );
+  const raced = new Promise((resolve, reject) => {
+    const finish = (run: () => void) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+      run();
+    };
+    const fail = (err: unknown) => {
+      finish(() => {
         if (onRejected) {
           try {
-            resolve(onRejected(timeout));
-          } catch (err) {
-            reject(err);
+            resolve(onRejected(err));
+          } catch (error) {
+            reject(error);
           }
         } else {
-          reject(timeout);
+          reject(err);
         }
-      }, timeoutMs);
-      pending.then(
-        (value) => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
+      });
+    };
+    const onAbort = () => {
+      try {
+        query.cancel();
+      } catch {
+        // Cancel is best-effort. The caller stops waiting either way.
+      }
+      fail(abortError());
+    };
+    const timer = setTimeout(() => {
+      try {
+        query.cancel();
+      } catch {
+        // Cancel is best-effort. The caller stops waiting either way.
+      }
+      const timeout = diagnostics
+        ? new QueryTimeoutError(diagnostics())
+        : new QueryTimeoutError({ elapsedMs: Date.now() - startedAt });
+      if (diagnostics) logQueryTimeout(timeout);
+      fail(timeout);
+    }, timeoutMs);
+    if (signal?.aborted) onAbort();
+    else if (signal) signal.addEventListener('abort', onAbort, { once: true });
+    pending.then(
+      (value) => {
+        finish(() => {
           try {
             resolve(onFulfilled ? onFulfilled(value) : value);
           } catch (err) {
             reject(err);
           }
-        },
-        (err: unknown) => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          if (onRejected) {
-            try {
-              resolve(onRejected(err));
-            } catch (error) {
-              reject(error);
-            }
-          } else {
-            reject(err);
-          }
-        },
-      );
-    });
-    void pending.catch(() => {});
-    return raced;
-  }) as Q['then'];
-  return query;
+        });
+      },
+      (err: unknown) => fail(err),
+    );
+  });
+  void pending.catch(() => {});
+  return raced;
 }
 
 interface GuardableSql {
@@ -152,30 +369,64 @@ interface GuardableSql {
   begin?: (...args: never[]) => Promise<unknown>;
 }
 
-function installQueryGuard(sql: GuardableSql, timeoutMs: number): void {
+function installQueryGuard(
+  sql: GuardableSql,
+  timeoutMs: number,
+  admission: QueryAdmission | null,
+): void {
   const originalUnsafe = sql.unsafe.bind(sql);
   sql.unsafe = ((...args: never[]) =>
-    guardQuery(originalUnsafe(...args), timeoutMs)) as GuardableSql['unsafe'];
+    guardQuery(originalUnsafe(...args), timeoutMs, admission)) as GuardableSql['unsafe'];
 
   const begin = sql.begin;
   if (typeof begin !== 'function') return;
   if ((begin as { __guarded?: boolean }).__guarded) return;
   const originalBegin = begin.bind(sql);
-  const wrapped = ((...args: never[]) => {
+  const wrapped = (async (...args: never[]) => {
     const list = args as unknown[];
     const last = list[list.length - 1];
     if (typeof last === 'function') {
       const fn = last as (tx: GuardableSql) => unknown;
       list[list.length - 1] = (tx: GuardableSql) => {
-        installQueryGuard(tx, timeoutMs);
+        // The transaction already holds its slot and its connection. Statements
+        // inside it only need the timer, or they would take a second slot.
+        installQueryGuard(tx, timeoutMs, null);
         return fn(tx);
       };
     }
-    return originalBegin(...(list as never[]));
+    const signal = queryAbortScope.getStore() ?? null;
+    const held = admission ? await admission.acquire(signal, timeoutMs, Date.now()) : null;
+    try {
+      return await originalBegin(...(list as never[]));
+    } finally {
+      held?.release();
+    }
   }) as GuardableSql['begin'] & { __guarded?: boolean };
   wrapped.__guarded = true;
   sql.begin = wrapped;
 }
+
+/**
+ * Connections one web instance may hold on the Supabase transaction pooler.
+ *
+ * That pooler's pool_size is 15, shared with the drain's session-mode clients
+ * (apps/web/lib/cron/load-probe/run.ts). This process used to take the driver
+ * default of 10. One coach turn opens about 8 reads at once, so two overlapping
+ * turns want 16 and the leftover lane from a 90s deadline holds a slot into the
+ * re-drive. The extras queued inside postgres.js while the 8s client timer,
+ * armed at submit, was already running. A session stuck in ClientRead never
+ * starts statement_timeout — the pooler strips that startup parameter — so
+ * Postgres recorded no statement timeout. The client timer was the failure.
+ *
+ * 4 leaves room for two instances (8) and the drain. A turn's reads then run
+ * in two batches. They are indexed lookups, so the second batch is one round
+ * trip, not seconds. Admission is the queue those batches wait in.
+ *
+ * Not a pooler setting and not a Vercel env change. The worker process still
+ * uses the driver default of 10; this cap is the web process, which runs the
+ * coach.
+ */
+export const WEB_POOL_MAX = 4;
 
 /** date, time, timestamp, timestamptz — the oids drizzle/postgres-js makes transparent. */
 const DATE_OIDS = [1082, 1083, 1114, 1184] as const;
@@ -199,8 +450,10 @@ export function createDb(options: CreateDbOptions) {
   // session the way the driver's default of 100 did. That pile-up is what
   // left Supavisor active/ClientRead with statement_timeout never started
   // (#732).
+  const poolMax = options.max ?? 10;
+  const admission = createQueryAdmission(poolMax);
   const driverOptions = {
-    max: options.max ?? 10,
+    max: poolMax,
     idle_timeout: options.idleTimeout ?? 20,
     prepare: false,
     connect_timeout: options.connectTimeoutSeconds ?? 5,
@@ -216,7 +469,11 @@ export function createDb(options: CreateDbOptions) {
     driverOptions as unknown as postgres.Options<Record<string, postgres.PostgresType>>,
   );
 
-  installQueryGuard(client as unknown as GuardableSql, options.queryTimeoutMs ?? QUERY_TIMEOUT_MS);
+  installQueryGuard(
+    client as unknown as GuardableSql,
+    options.queryTimeoutMs ?? QUERY_TIMEOUT_MS,
+    admission,
+  );
 
   const db = drizzle(client, { schema, casing: 'snake_case' });
 

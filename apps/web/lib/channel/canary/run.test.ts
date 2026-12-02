@@ -8,6 +8,7 @@ import { encryptString } from '~/lib/crypto/string-cipher';
 import { failurePageOpsPager } from '~/lib/monitoring/failure-page';
 import { type SeededFamily, type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
 import vercelConfig from '~/vercel.json';
+import { PROD_COACH_APOLOGIES } from './coach-path';
 import { CANARY_ANSWERED_ACTION, CANARY_PHONE_E164, canaryChannel } from './config';
 import { CANARY_SID_PREFIX, VERIFY_NOT_BEFORE_MS, runInboundCanary } from './run';
 
@@ -373,5 +374,50 @@ describe('runInboundCanary · a failed tick pages #ops within one canary period'
 
     await expect(run(door.fetch)).resolves.toBeUndefined();
     expect(posted).toEqual([]);
+  });
+});
+
+describe('runInboundCanary · coach path', () => {
+  beforeEach(() => {
+    vi.stubEnv('COACH_PATH_CANARY_ENABLED', 'true');
+  });
+
+  async function outbound(body: string, at: Date): Promise<void> {
+    await db.database.insert(schema.channelMessages).values({
+      familyId: canary.familyId,
+      parentUserId: canary.parentUserId,
+      channel: 'imessage',
+      direction: 'out',
+      category: 'reply',
+      status: 'sent',
+      body,
+      sentAt: at,
+      createdAt: at,
+    });
+  }
+
+  it('an audit row with no model reply is a failure', async () => {
+    const door = fakeDoor();
+    const prior = await seedPriorInjection(db.database, new Date(NOW.getTime() - 10 * 60_000));
+    await seedAnswer(db.database, prior, new Date(NOW.getTime() - 10 * 60_000 + 1_000));
+
+    await expect(run(door.fetch)).rejects.toThrow(/no model reply/);
+  });
+
+  it('a real reply passes without the audit row', async () => {
+    const door = fakeDoor();
+    await seedPriorInjection(db.database, new Date(NOW.getTime() - 10 * 60_000));
+    await outbound('EarlyON is 5 to 7 at Acton.', new Date(NOW.getTime() - 10 * 60_000 + 2_000));
+
+    await expect(run(door.fetch)).resolves.toBeUndefined();
+    expect(posted).toEqual([]);
+  });
+
+  it('either Prod apology fails the tick', async () => {
+    const door = fakeDoor();
+    await seedPriorInjection(db.database, new Date(NOW.getTime() - 10 * 60_000));
+    await outbound(PROD_COACH_APOLOGIES[0], new Date(NOW.getTime() - 10 * 60_000 + 2_000));
+
+    await expect(run(door.fetch)).rejects.toThrow(/failure apology/);
   });
 });

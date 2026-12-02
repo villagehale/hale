@@ -147,6 +147,21 @@ describe('inboundCanaryHandler', () => {
     expect(await db.database.select().from(schema.auditLog)).toHaveLength(0);
   });
 
+  it('with the coach-path flag on, does not claim and writes no audit row', async () => {
+    vi.stubEnv('COACH_PATH_CANARY_ENABLED', 'true');
+    await seedCanaryHousehold(db.database);
+    const openQuestions = vi.fn(async () => [] as never[]);
+
+    const verdict = await inboundCanaryHandler().handle(
+      db.database,
+      turn('CANARY', canary, openQuestions),
+    );
+
+    expect(verdict).toEqual({ claimed: false });
+    expect(openQuestions).toHaveBeenCalledTimes(1);
+    expect(await db.database.select().from(schema.auditLog)).toHaveLength(0);
+  });
+
   it('does NOT claim another word from the canary household — the body is the other half', async () => {
     await seedCanaryHousehold(db.database);
 

@@ -9,7 +9,7 @@ import {
   invokeTool,
   markUntrusted,
 } from '@hale/agent';
-import type { Database } from '@hale/db';
+import { QueryTimeoutError, type Database } from '@hale/db';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { type HealthPlace, healthNumbersIn } from '~/lib/channel/health-line';
@@ -2931,5 +2931,127 @@ describe('a reply written after read_email (VIL-628)', () => {
     const answer =
       'The trip is Friday. Your settings are at app.villagehale.com and villagehale.com.';
     expect((await respond({ read: true, answer })).reply).toBe(answer);
+  });
+});
+
+const PROD_APOLOGIES = [
+  "Something broke on my end and I couldn't finish that one, but nothing was changed, so everything is exactly as you left it.",
+  "Something on my end broke and I couldn't finish that, so nothing was changed.",
+];
+
+describe('a coach turn whose context or first request fails', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function timeout(): QueryTimeoutError {
+    return new QueryTimeoutError({
+      phase: 'waiting',
+      poolMax: 4,
+      waiting: 3,
+      running: 4,
+      elapsedMs: 8000,
+    });
+  }
+
+  it('still drafts when every context loader times out', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const p = ports({
+      loadSkill: async () => {
+        throw timeout();
+      },
+      loadTranscript: async () => {
+        throw timeout();
+      },
+      loadChildren: async () => {
+        throw timeout();
+      },
+      loadRegistrationWindows: async () => {
+        throw timeout();
+      },
+      loadHealthPlace: async () => {
+        throw timeout();
+      },
+      loadForecast: async () => {
+        throw timeout();
+      },
+      loadContext: async () => {
+        throw timeout();
+      },
+      emailReader: {
+        connected: async () => {
+          throw timeout();
+        },
+        read: async () => ({ read: false as const, reason: 'not_connected' as const }),
+      },
+    });
+
+    const { reply } = await channelCoachRuntime(p).respond(turn("What's on my list today"), []);
+
+    expect(reply).toBe('Move swim to Tue 4:30? YES to confirm.');
+    for (const line of PROD_APOLOGIES) expect(reply).not.toBe(line);
+    const faults = vi.mocked(console.error).mock.calls.map((call) => call.at(-1));
+    expect(faults).toContain('coach: context read failed');
+  });
+
+  it('retries once without the forecast, the memory brief, and the addenda', async () => {
+    const seen: RunAgentArgs[] = [];
+    const p = ports({
+      loadForecast: async () => [
+        {
+          date: '2026-12-02',
+          precipitationChancePct: 10,
+          highTempC: 8,
+          weekday: 'Wednesday',
+        },
+      ],
+      loadContext: async (input) => {
+        return {
+          question: input.question,
+          transcript: input.transcript,
+          memoryBrief: {
+            status: 'ok',
+            text: 'remembers the library',
+            asOf: null,
+            digestFreshness: 'fresh',
+          },
+          memoryFacts: [],
+          location: { city: null, province: null, country: 'Canada' },
+        } as never;
+      },
+      runAgent: async (args) => {
+        seen.push(args);
+        if (seen.length === 1) throw Object.assign(new Error('shape'), { status: 400 });
+        return answering('EarlyON is 5 to 7 at Acton.')(args);
+      },
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const { reply } = await channelCoachRuntime(p).respond(turn("What's on my list today"), []);
+
+    expect(reply).toBe('EarlyON is 5 to 7 at Acton.');
+    expect(seen).toHaveLength(2);
+    expect(seen[0]?.systemExtras?.length).toBeGreaterThan(0);
+    expect(seen[1]?.systemExtras).toBeUndefined();
+    expect(seen[0]?.context).toHaveProperty('forecast');
+    expect(seen[1]?.context).not.toHaveProperty('forecast');
+    expect((seen[1]?.context as { memoryBrief?: { status?: string } }).memoryBrief?.status).toBe(
+      'unavailable',
+    );
+    expect(error.mock.calls.map((call) => call.at(-1))).toContain('coach: degraded retry');
+    for (const line of PROD_APOLOGIES) expect(reply).not.toBe(line);
+  });
+
+  it('throws when the retry also fails, and never writes an apology', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const p = ports({
+      runAgent: async () => {
+        throw new Error('still down');
+      },
+    });
+
+    await expect(
+      channelCoachRuntime(p).respond(turn("What's on my list today"), []),
+    ).rejects.toBeInstanceOf(ChannelTurnFailed);
   });
 });

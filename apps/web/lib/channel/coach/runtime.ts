@@ -12,7 +12,7 @@ import {
   withoutMark,
 } from '@hale/agent';
 import type { Database } from '@hale/db';
-import { schema } from '@hale/db';
+import { QueryTimeoutError, schema } from '@hale/db';
 import { isEnabled } from '@hale/flags';
 import { type FamilyCountry, type PlanTier, familyCountryOf } from '@hale/types';
 import { type FactReader, factsForContext } from '@hale/worker/memory-context';
@@ -92,6 +92,7 @@ import {
   ChannelTurnFailed,
   type ChannelTurnResult,
 } from '~/lib/channel/router/coach-runtime';
+import { currentTurnSignal, turnSignalAborted } from '~/lib/channel/router/deadline';
 import { augmentCoachSkillForStopWatching } from '~/lib/channel/spots/stop-tool';
 import {
   type SpotWatchIntent,
@@ -103,6 +104,7 @@ import { countFamilyLiveWatches, familyHasLiveSpotWatch } from '~/lib/channel/wa
 import {
   type AgentContext,
   type LoadAgentContextInput,
+  agentContextUnread,
   loadAgentContext,
 } from '~/lib/coach/context';
 import { type TranscriptMessage, loadTranscript } from '~/lib/coach/conversation';
@@ -113,6 +115,7 @@ import { appBaseUrl } from '~/lib/cron/email-compliance';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { DEFAULT_TIMEZONE } from '~/lib/format/datetime';
 import { occasionAlreadyHeld } from '~/lib/integrations/email-alert-offer';
+import { unavailableMemoryBrief } from '~/lib/memory/brief';
 import { HOT_SMS_CLIENT_OPTIONS, activityClient, budgetedAnthropic } from '~/lib/pipeline/client';
 import { createLiveClassAvailabilityReader } from '~/lib/registration/class-availability';
 import { createFetchBody } from '~/lib/registration/verify-sweep';
@@ -501,6 +504,34 @@ async function calendarYesFactForTurn(
   return read.status === 'grounded' ? read.fact : null;
 }
 
+function contextReadAborted(err: unknown): boolean {
+  return err instanceof Error && (err.name === 'AbortError' || err.name === 'DeadlineError');
+}
+
+function contextFault(err: unknown): Record<string, unknown> {
+  if (err instanceof QueryTimeoutError) {
+    return {
+      fault: err.name,
+      phase: err.phase,
+      poolMax: err.poolMax,
+      waiting: err.waiting,
+      running: err.running,
+      elapsedMs: err.elapsedMs,
+    };
+  }
+  return { fault: err instanceof Error ? err.name : typeof err };
+}
+
+/** Forecast, the memory brief, and nothing else. Addenda are dropped at the call. */
+function dropOptionalCoachContext<T extends object>(context: T): T {
+  const { forecast: _dropped, ...rest } = context as T & { forecast?: unknown };
+  return { ...rest, memoryBrief: unavailableMemoryBrief() } as T;
+}
+
+function coachRetryRecoverable(): boolean {
+  return !turnSignalAborted();
+}
+
 export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRuntime {
   return {
     async respond(
@@ -566,47 +597,89 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         new ChannelTurnFailed(message, { cause, draftedActionIds });
 
       const now = ports.now();
-      const [
-        loadedSkill,
-        transcript,
-        children,
-        registrationWindows,
-        timeZone,
-        forecast,
-        healthPlace,
-      ] = await Promise.all([
-        ports.loadSkill(turn.parentUserId, turn.familyId),
-        ports.loadTranscript(turn.conversationId),
-        ports.loadChildren(turn.familyId),
-        ports.loadRegistrationWindows(turn.familyId, turn.parentUserId, now),
-        ports.loadTimeZone ? ports.loadTimeZone(turn.familyId) : null,
-        ports.loadForecast ? ports.loadForecast(turn.familyId) : [],
-        // A group reply goes to everyone in it, so the province a health line names is not
-        // said there: a group turn is told the lines for a family Hale cannot place.
-        turn.audience === 'group' ? null : ports.loadHealthPlace(turn.familyId),
-      ]);
+      const unread: string[] = [];
+      const readOr = async <T>(loader: string, read: () => Promise<T>, fallback: T): Promise<T> => {
+        try {
+          return await read();
+        } catch (err) {
+          if (contextReadAborted(err)) throw err;
+          unread.push(loader);
+          console.error({ loader, ...contextFault(err) }, 'coach: context read failed');
+          return fallback;
+        }
+      };
+      let loadedSkill: Awaited<ReturnType<ChannelCoachPorts['loadSkill']>>;
+      try {
+        loadedSkill = await ports.loadSkill(turn.parentUserId, turn.familyId);
+      } catch (err) {
+        if (contextReadAborted(err)) throw err;
+        unread.push('loadSkill');
+        console.error({ loader: 'loadSkill', ...contextFault(err) }, 'coach: context read failed');
+        loadedSkill = await loadCronSkill('coach-channel-sms');
+      }
+      const loadTimeZone = ports.loadTimeZone;
+      const loadForecast = ports.loadForecast;
+      const [transcript, children, registrationWindows, timeZone, forecast, healthPlace] =
+        await Promise.all([
+          readOr('loadTranscript', () => ports.loadTranscript(turn.conversationId), []),
+          readOr('loadChildren', () => ports.loadChildren(turn.familyId), []),
+          readOr(
+            'loadRegistrationWindows',
+            () => ports.loadRegistrationWindows(turn.familyId, turn.parentUserId, now),
+            [],
+          ),
+          loadTimeZone ? readOr('loadTimeZone', () => loadTimeZone(turn.familyId), null) : null,
+          loadForecast ? readOr('loadForecast', () => loadForecast(turn.familyId), []) : [],
+          // A group reply goes to everyone in it, so the province a health line names is not
+          // said there: a group turn is told the lines for a family Hale cannot place.
+          turn.audience === 'group'
+            ? null
+            : readOr('loadHealthPlace', () => ports.loadHealthPlace(turn.familyId), null),
+        ]);
       const localDay = localDayContext(timeZone ? familyLocalNow(now, timeZone) : null, forecast);
       const emailReader = turn.audience !== 'group' ? ports.emailReader : undefined;
       // VIL-524 / VIL-567. Only a nearby-find turn gets the find addenda. A model reads
       // the parent's words in any language; there is no word list, and a failed read is
       // not a find. The read is a model call on the SMS hot path, so it runs beside the
       // family context and the other reads rather than in front of them.
+      const loadProviderWatch = ports.loadProviderWatch;
       const [providerWatch, emailLit, { findTurn }, familyContext] = await Promise.all([
-        ports.loadProviderWatch ? ports.loadProviderWatch(turn.familyId, now) : [],
-        emailReader ? emailReader.connected(turn.familyId, turn.parentUserId) : false,
+        loadProviderWatch
+          ? readOr('loadProviderWatch', () => loadProviderWatch(turn.familyId, now), [])
+          : [],
+        emailReader
+          ? readOr(
+              'emailReader.connected',
+              () => emailReader.connected(turn.familyId, turn.parentUserId),
+              false,
+            )
+          : false,
         ports.readFindTurn({ text: turn.body, transcript }),
-        ports.loadContext({
-          familyId: turn.familyId,
-          question: turn.body,
-          intent: null,
-          // A text has no per-child chip to focus, so the turn is whole-family and the
-          // model resolves who is meant from the words and the schedule.
-          focusedChildId: null,
-          transcript,
-          sourceNote: null,
-          readerUserId: turn.parentUserId,
-          inGroup: turn.audience === 'group',
-        }),
+        readOr(
+          'loadContext',
+          () =>
+            ports.loadContext({
+              familyId: turn.familyId,
+              question: turn.body,
+              intent: null,
+              // A text has no per-child chip to focus, so the turn is whole-family and the
+              // model resolves who is meant from the words and the schedule.
+              focusedChildId: null,
+              transcript,
+              sourceNote: null,
+              readerUserId: turn.parentUserId,
+              inGroup: turn.audience === 'group',
+            }),
+          agentContextUnread(
+            {
+              question: turn.body,
+              intent: null,
+              transcript,
+              sourceNote: null,
+            },
+            ['family'],
+          ),
+        ),
       ]);
       // The 1:1 skill stays byte-identical. The group section is a second file,
       // loaded only when this turn is the family group.
@@ -703,10 +776,15 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
       // dark, and carries a correction while this parent is owed one. A group turn does
       // neither: the no and its correction belong to the parent who heard the no.
       const darkNow = turn.audience === 'group' ? [] : darkCapabilities(turn.familyId);
+      const loadOwedCorrections = ports.loadOwedCorrections;
       const owedCorrections =
-        turn.audience === 'group' || !ports.loadOwedCorrections
+        turn.audience === 'group' || !loadOwedCorrections
           ? []
-          : await ports.loadOwedCorrections(turn.familyId, turn.parentUserId);
+          : await readOr(
+              'loadOwedCorrections',
+              () => loadOwedCorrections(turn.familyId, turn.parentUserId),
+              [],
+            );
       const skill = augmentCoachSkillForCapabilities(dayedSkill, {
         declined: darkNow.length > 0,
         correction:
@@ -808,6 +886,11 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         // (router/burst.ts). Absent on a lone text, so its prompt bytes are untouched.
         ...(turn.burstSize !== undefined && turn.burstSize >= 2
           ? { arrivedTogether: turn.burstSize }
+          : {}),
+        // Named reads that threw. Absent when everything loaded, so a healthy
+        // turn's prompt bytes stay the same.
+        ...(unread.length > 0 || (familyContext.unread?.length ?? 0) > 0
+          ? { unread: [...unread, ...(familyContext.unread ?? [])] }
           : {}),
       };
       const media = await mediaForTurn(turn, ports);
@@ -1049,11 +1132,16 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   await ports.guardDeps.writeAudit(entry);
                 },
               };
-              const runCoach = (attachments: Anthropic.ContentBlockParam[], context: object) =>
+              const turnSignal = currentTurnSignal();
+              const runCoach = (
+                attachments: Anthropic.ContentBlockParam[],
+                coachContext: object,
+                degraded: boolean,
+              ) =>
                 ports.runAgent({
-                  skill: skillForAgent,
-                  ...(systemExtras ? { systemExtras } : {}),
-                  context,
+                  skill: degraded ? { ...skillForAgent, instructions: prefix } : skillForAgent,
+                  ...(!degraded && systemExtras ? { systemExtras } : {}),
+                  context: degraded ? dropOptionalCoachContext(coachContext) : coachContext,
                   tools,
                   client: ports.client(),
                   maxSteps: MAX_STEPS,
@@ -1065,35 +1153,93 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   toolContext: { familyId: turn.familyId, actor: turn.parentUserId },
                   guardDeps,
                   ...(attachments.length > 0 ? { attachments } : {}),
+                  ...(turnSignal ? { signal: turnSignal } : {}),
                 });
-              const result = await runCoach(media.blocks, turnContext)
-                .catch((err: unknown) => {
+              let coachBlocks = media.blocks;
+              let coachContext: object = turnContext;
+              let degraded = false;
+              const degrade = (err: unknown) => {
+                degraded = true;
+                console.error(
+                  { ...contextFault(err), dropped: ['forecast', 'memory_brief', 'addenda'] },
+                  'coach: degraded retry',
+                );
+                return runCoach(coachBlocks, coachContext, true);
+              };
+              let result: RunAgentResult;
+              try {
+                try {
+                  result = await runCoach(coachBlocks, coachContext, false);
+                } catch (err) {
                   // A file can open `%PDF-` and still be a PDF the API will not read
                   // (encrypted, damaged, past its page limit). It refuses the whole request,
                   // on the first call, since the document rides the first message. The turn
                   // goes on without it, and the coach is told a file came that it could not
                   // open.
-                  if (toolActed || !documentRefused(err, media.blocks)) throw err;
+                  if (
+                    toolActed ||
+                    draftedActionIds.length > 0 ||
+                    !documentRefused(err, media.blocks)
+                  )
+                    throw err;
                   const kept = media.blocks.filter((block) => block.type !== 'document');
                   const refused = media.blocks.length - kept.length;
                   console.info(
                     { reason: 'provider_refused', count: refused },
                     'channel coach: inbound document unread',
                   );
-                  return runCoach(kept, {
+                  coachBlocks = kept;
+                  coachContext = {
                     ...turnContext,
                     arrivedMedia: [
                       ...media.unwatched,
                       ...Array.from({ length: refused }, () => ({ kind: 'file' as const })),
                     ],
-                  });
-                })
-                .catch((err: unknown) => {
+                  };
+                  result = await runCoach(coachBlocks, coachContext, false);
+                }
+              } catch (err) {
+                if (
+                  toolActed ||
+                  draftedActionIds.length > 0 ||
+                  !coachRetryRecoverable() ||
+                  contextReadAborted(err)
+                ) {
                   throw failed(
                     err instanceof Error ? err.message : 'channel coach: agent loop failed',
                     err,
                   );
-                });
+                }
+                try {
+                  result = await degrade(err);
+                } catch (retryErr) {
+                  throw failed(
+                    retryErr instanceof Error
+                      ? retryErr.message
+                      : 'channel coach: agent loop failed',
+                    retryErr,
+                  );
+                }
+              }
+              if (
+                result.answer === null &&
+                gmailNotice?.status !== 'ready' &&
+                !degraded &&
+                !toolActed &&
+                draftedActionIds.length === 0 &&
+                coachRetryRecoverable()
+              ) {
+                try {
+                  result = await degrade(new Error('no_answer'));
+                } catch (retryErr) {
+                  throw failed(
+                    retryErr instanceof Error
+                      ? retryErr.message
+                      : 'channel coach: agent loop failed',
+                    retryErr,
+                  );
+                }
+              }
 
               const modelUsed = pickModel(skillForTurn.meta.task);
               trace.recordGeneration(`${CHANNEL_AGENT_NAME}-loop`, {
@@ -1170,11 +1316,16 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 emails.length > 0
                   ? [
                       ...trustedAfterEmail(turn, transcript),
-                      ...((await ports.loadParentStatedFacts?.(
-                        turn.familyId,
-                        turn.parentUserId,
-                        now,
-                      )) ?? []),
+                      ...((await ports
+                        .loadParentStatedFacts?.(turn.familyId, turn.parentUserId, now)
+                        .catch((err: unknown) => {
+                          if (contextReadAborted(err)) throw err;
+                          console.error(
+                            { loader: 'loadParentStatedFacts', ...contextFault(err) },
+                            'coach: context read failed',
+                          );
+                          return [];
+                        })) ?? []),
                     ]
                   : [];
               const asWritten = withoutMark(marked, drafted, parentWords);

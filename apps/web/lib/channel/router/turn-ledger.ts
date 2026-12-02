@@ -133,8 +133,13 @@ export type TurnFailureReason =
   | 'drafts_receipt'
   /** They plainly answered something, the coach could not run, and Hale asked which. */
   | 'unplaced_choice'
-  /** The composed apology went out. The 2026-08-22 shape. */
+  /** The composed apology went out. The 2026-08-22 shape. New turns do not
+   * emit this: a coach that still cannot answer sends nothing. */
   | 'apology_sent'
+  /** The coach was retried once without its optional context and still could
+   * not answer. Nothing was texted. The turn is claimed so a redelivery does
+   * not run it again, and #ops is paged. */
+  | 'model_unanswered'
   /** The provider was gone AND the text named an emergency, so the fixed safety line
    * went out with no model in the loop (smoke-alarm.ts). */
   | 'smoke_alarm'

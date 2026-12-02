@@ -4,6 +4,7 @@ import { linqInboundConfigured, linqWebhookSecret } from '~/lib/channel/linq/con
 import { LINQ_WEBHOOK_VERSION, signLinqWebhook } from '~/lib/channel/linq/signature';
 import { appBaseUrl } from '~/lib/cron/email-compliance';
 import type { OpsPager } from '~/lib/monitoring/failure-page';
+import { coachPathCanaryEnabled, coachPathReplyProblem } from './coach-path';
 import {
   CANARY_ANSWERED_ACTION,
   CANARY_BODY,
@@ -158,6 +159,35 @@ async function verifyPreviousTick(database: Database, familyId: string, now: Dat
       'not_landed',
       'inbound canary: no injection in the last 22 minutes landed as an inbound row — the door, the signature, or the canary channel is broken',
     );
+  }
+
+  if (coachPathCanaryEnabled()) {
+    const [reply] = await database
+      .select({ body: schema.channelMessages.body })
+      .from(schema.channelMessages)
+      .where(
+        and(
+          eq(schema.channelMessages.familyId, familyId),
+          eq(schema.channelMessages.direction, 'out'),
+          gte(schema.channelMessages.createdAt, prior.sentAt),
+        ),
+      )
+      .orderBy(desc(schema.channelMessages.createdAt))
+      .limit(1);
+    const problem = coachPathReplyProblem(reply?.body);
+    if (problem === 'apology') {
+      throw new InboundCanaryFailure(
+        'never_answered',
+        'inbound canary: the coach path sent the failure apology',
+      );
+    }
+    if (problem === 'empty') {
+      throw new InboundCanaryFailure(
+        'never_answered',
+        'inbound canary: the coach path produced no model reply',
+      );
+    }
+    return;
   }
 
   const [answered] = await database
