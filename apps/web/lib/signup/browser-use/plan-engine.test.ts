@@ -405,9 +405,10 @@ describe('day-before plan engine', () => {
     expect(made.map((r) => r.body.browserSettings)).toEqual([
       expect.objectContaining({ solveCaptchas: false, proxyCountryCode: null }),
     ]);
-    // Each of the plan's three runs announces its browser again.
+    // Asked once, when it came up: the review and the payment run in the same browser.
+    expect(runPosts(log)).toHaveLength(3);
     expect(log.filter((r) => r.method === 'GET' && r.path === '/browsers/browser-1')).toHaveLength(
-      runPosts(log).length,
+      1,
     );
   });
 
@@ -429,6 +430,76 @@ describe('day-before plan engine', () => {
       expect(runPosts(log)).toHaveLength(1);
       expect(log.some((r) => r.path.endsWith('/cancel'))).toBe(true);
       expect(log.some((r) => r.method === 'PATCH' && r.path === '/browsers/browser-1')).toBe(true);
+    },
+  );
+
+  it('an unanswered question about the solver is asked again, and a third miss ends the run', async () => {
+    let asked = 0;
+    const answer = (misses: number) => {
+      const { deps, log } = setup({ plan: CHECKOUT, payment: PAID });
+      const getBrowser = deps.api.getBrowser;
+      deps.api.getBrowser = async (id) => {
+        asked += 1;
+        if (asked <= misses) throw new BrowserUseApiError(503, '/browsers');
+        return getBrowser(id);
+      };
+      return { deps, log };
+    };
+    const twice = answer(2);
+    expect(await runBrowserUsePlanSignup(plan().input, twice.deps)).toMatchObject({
+      outcome: 'completed',
+    });
+    asked = 0;
+    const thrice = answer(3);
+    expect(await runBrowserUsePlanSignup(plan().input, thrice.deps)).toMatchObject({
+      outcome: 'error',
+      detail: 'api_error',
+    });
+    expect(runPosts(thrice.log)).toHaveLength(1);
+    asked = 0;
+    const refused = setup({ plan: CHECKOUT, payment: PAID });
+    refused.deps.api.getBrowser = async () => {
+      asked += 1;
+      throw new BrowserUseApiError(404, '/browsers');
+    };
+    expect(await runBrowserUsePlanSignup(plan().input, refused.deps)).toMatchObject({
+      detail: 'api_error',
+    });
+    expect(asked).toBe(1);
+  });
+
+  it.each([
+    ['review', 'run-2', 2],
+    ['payment', 'run-3', 3],
+  ])(
+    'a %s run in a new browser that is not shown to be off is not trusted',
+    async (_name, newRun, runs) => {
+      const { deps, log } = setup({ plan: CHECKOUT, payment: PAID });
+      const getBrowser = deps.api.getBrowser;
+      deps.api.getBrowser = async (id) => ({
+        ...(await getBrowser(id)),
+        solveCaptchas: id !== 'browser-1',
+      });
+      const getRunEvents = deps.api.getRunEvents;
+      deps.api.getRunEvents = async (runId, after) => {
+        const page = await getRunEvents(runId, after);
+        return runId === newRun
+          ? {
+              ...page,
+              events: page.events.map((event) => ({
+                ...event,
+                data: { ...event.data, browser_session_id: 'browser-2' },
+              })),
+            }
+          : page;
+      };
+      const result = await runBrowserUsePlanSignup(plan().input, deps);
+      expect(result).toMatchObject({
+        outcome: 'needs_human',
+        detail: 'captcha_solver',
+        charged: 'unknown',
+      });
+      expect(runPosts(log)).toHaveLength(runs);
     },
   );
 

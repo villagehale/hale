@@ -768,7 +768,7 @@ type CheckoutReview =
     }
   | {
       kind: 'unread';
-      detail: 'timeout' | 'run_failed' | 'unreadable_output' | 'api_error';
+      detail: 'timeout' | 'run_failed' | 'unreadable_output' | 'api_error' | 'captcha_solver';
       costUsd: string | null;
       liveViewUrl: string | null;
     };
@@ -824,7 +824,7 @@ async function reviewCheckout(
   } catch (error) {
     if (runId) await deps.api.cancelRun(runId).catch(() => undefined);
     if (error instanceof BrowserUseApiError) {
-      return { kind: 'unread', detail: 'api_error', costUsd: null, liveViewUrl: null };
+      return { kind: 'unread', detail: apiErrorDetail(error), costUsd: null, liveViewUrl: null };
     }
     throw error;
   }
@@ -910,7 +910,11 @@ async function payWithSavedCard(
     });
   } catch (error) {
     if (error instanceof BrowserUseApiError) {
-      return reportPayment(input, { ...checkout, outcome: 'needs_human', detail: 'api_error' });
+      return reportPayment(input, {
+        ...checkout,
+        outcome: 'needs_human',
+        detail: apiErrorDetail(error),
+      });
     }
     throw error;
   }
@@ -1067,7 +1071,7 @@ async function awaitPayment(
     });
   } catch (error) {
     await deps.api.cancelRun(runId).catch(() => undefined);
-    if (error instanceof BrowserUseApiError) return handsOn('api_error');
+    if (error instanceof BrowserUseApiError) return handsOn(apiErrorDetail(error));
     throw error;
   }
 }

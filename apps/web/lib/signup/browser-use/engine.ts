@@ -59,6 +59,8 @@ export const POLL_INTERVAL_MS = 2000;
 export const SIGNUP_RUN_MAX_COST_USD = 3;
 export const CONFIRMATION_RUN_MAX_COST_USD = 0.5;
 const SEED_BROWSER_TIMEOUT_MINUTES = 5;
+/** How often an unanswered question about a browser's captcha solver is asked. */
+const SOLVER_READ_TRIES = 3;
 /** How long a queued confirmation message may wait to dispatch. */
 export const QUEUE_DISPATCH_DEADLINE_MS = 60 * 1000;
 
@@ -364,8 +366,16 @@ export async function waitForRun(
  * does not say its captcha solver is off does not go on.
  */
 async function requireSolverOff(deps: BrowserUseEngineDeps, browserId: string): Promise<void> {
-  const browser = await deps.api.getBrowser(browserId);
-  if (browser.solveCaptchas === false) return;
+  for (let tries = 1; ; tries += 1) {
+    try {
+      if ((await deps.api.getBrowser(browserId)).solveCaptchas === false) return;
+      break;
+    } catch (error) {
+      const refused = error instanceof BrowserUseApiError && error.status < 500;
+      if (refused || tries >= SOLVER_READ_TRIES) throw error;
+      await deps.sleep(POLL_INTERVAL_MS);
+    }
+  }
   console.error({ browserId }, 'browser use: the captcha solver is not off');
   throw new CaptchaSolverNotOff(200, '/browsers');
 }
@@ -383,7 +393,6 @@ export async function waitForRunUntil(
 ): Promise<RunWait> {
   let cursor = 0;
   let live: string | null = null;
-  let solverOffOn: string | null = null;
   for (;;) {
     const status = await deps.api.getRunStatus(runId);
     for (let page = 0; page < 20; page += 1) {
@@ -399,9 +408,10 @@ export async function waitForRunUntil(
           live = pinned ?? live;
           const browserId = event.data.browser_session_id;
           if (typeof browserId === 'string' && browserId) {
+            const known = tracker.browserId;
             tracker.browserId = browserId;
-            if (solverOffOn !== browserId) await requireSolverOff(deps, browserId);
-            solverOffOn = browserId;
+            // A later run in the same browser (review, payment) was asked about when it came up.
+            if (browserId !== known) await requireSolverOff(deps, browserId);
           }
         }
       }
@@ -842,7 +852,7 @@ async function placeOrder(
     if (runId) await deps.api.cancelRun(runId).catch(() => undefined);
     if (error instanceof BrowserUseApiError) {
       await pay.cancel();
-      return handsOn('api_error');
+      return handsOn(apiErrorDetail(error));
     }
     throw error;
   }
@@ -918,7 +928,7 @@ export async function readBrowserUseConfirmation(
       sessionCostUsd,
     };
   } catch (err) {
-    if (err instanceof BrowserUseApiError) return await error('api_error');
+    if (err instanceof BrowserUseApiError) return await error(apiErrorDetail(err));
     throw err;
   }
 }
