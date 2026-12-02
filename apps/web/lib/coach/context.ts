@@ -1,4 +1,4 @@
-import { type Database, schema } from '@hale/db';
+import { type Database, QueryTimeoutError, schema } from '@hale/db';
 import {
   type CompanionView,
   FAMILY_STAGES,
@@ -22,7 +22,7 @@ import { withoutFallenSchoolBreak } from '../care/weekday';
 import type { HouseholdGroupFact } from '../channel/intake/household-group';
 import { readPlaceRow } from '../channel/off-domain/place';
 import { townFromStoredArea } from '../channel/town-from-area';
-import { type MemoryBrief, assembleMemoryBrief } from '../memory/brief';
+import { type MemoryBrief, assembleMemoryBrief, unavailableMemoryBrief } from '../memory/brief';
 import { activeWorkstreamBlock } from '../memory/workstreams';
 import type { TranscriptMessage } from './conversation';
 
@@ -240,6 +240,12 @@ export interface AgentContext {
    * (linq/coparent-invite.ts `coparentJoinForCoach`). Set with `householdGroup`.
    */
   coparentJoin?: { how: string } | null;
+  /**
+   * Loaders that threw. Absent when every read landed, so a healthy turn's
+   * prompt bytes stay the same. A name here is data for the model, not a
+   * sentence: the reply is still written by the model.
+   */
+  unread?: readonly string[];
 }
 
 function toChildContext(
@@ -311,10 +317,93 @@ function toFocusedChild(
   };
 }
 
+function readAborted(err: unknown): boolean {
+  return err instanceof Error && (err.name === 'AbortError' || err.name === 'DeadlineError');
+}
+
+function logContextReadFailed(loader: string, err: unknown): void {
+  const timeout = err instanceof QueryTimeoutError ? err : null;
+  console.error(
+    {
+      loader,
+      fault: err instanceof Error ? err.name : typeof err,
+      ...(timeout
+        ? {
+            phase: timeout.phase,
+            poolMax: timeout.poolMax,
+            waiting: timeout.waiting,
+            running: timeout.running,
+            elapsedMs: timeout.elapsedMs,
+          }
+        : {}),
+    },
+    'coach: context read failed',
+  );
+}
+
+async function readSlice<T>(
+  loader: string,
+  read: () => Promise<T>,
+  fallback: T,
+  unread: string[],
+): Promise<T> {
+  try {
+    return await read();
+  } catch (err) {
+    if (readAborted(err)) throw err;
+    unread.push(loader);
+    logContextReadFailed(loader, err);
+    return fallback;
+  }
+}
+
+const EMPTY_PLACE = {
+  country: null as string | null,
+  province: null as string | null,
+  city: null as string | null,
+  postalCode: null as string | null,
+  areaCoarse: null as string | null,
+};
+
+const EMPTY_CORRECTIONS: RecordCorrections = { place: null, age: new Map() };
+
+/**
+ * The family row did not load. `planTier` is a placeholder the model must not
+ * treat as the family's plan: `unread` is what says the read failed. The
+ * question and the transcript are still here, so the turn can draft.
+ */
+export function agentContextUnread(
+  input: Pick<LoadAgentContextInput, 'question' | 'intent' | 'transcript' | 'sourceNote'>,
+  unread: readonly string[],
+): AgentContext {
+  const thread = compactTranscript(input.transcript);
+  return {
+    parentName: null,
+    location: { city: null, province: null, country: null },
+    planTier: 'free',
+    children: [],
+    focusedChild: null,
+    stages: [],
+    memoryFacts: [],
+    memoryBrief: unavailableMemoryBrief(),
+    recentEpisodes: [],
+    transcript: thread.transcript,
+    transcriptSummary: thread.transcriptSummary,
+    question: input.question,
+    intent: input.intent,
+    sourceNote: input.sourceNote,
+    unread: [...unread],
+  };
+}
+
 /**
  * Assembles the agent context for a family in one place. Reads only the caller's
  * family (every query is keyed on familyId). Teen children are reduced to stage
  * at the mapper, so their raw detail never enters the assembled context.
+ *
+ * A thrown read is left out and named on `unread`. It does not fail the turn.
+ * A query that succeeds and finds no family row still throws: that is a missing
+ * row, not a timed-out read.
  */
 export async function loadAgentContext(
   input: LoadAgentContextInput,
@@ -324,38 +413,69 @@ export async function loadAgentContext(
   // Five independent reads, all keyed on familyId alone — issued together rather
   // than as sequential round trips. Only the fact select genuinely depends on
   // an earlier one (it narrows to the RESOLVED focused child), so it stays behind.
+  const unread: string[] = [];
   const [familyRows, place, corrections, parentRows, childRows, episodeRows] = await Promise.all([
-    database
-      .select({ planTier: schema.families.planTier, country: schema.families.country })
-      .from(schema.families)
-      .where(eq(schema.families.id, input.familyId))
-      .limit(1),
+    readSlice(
+      'family',
+      () =>
+        database
+          .select({ planTier: schema.families.planTier, country: schema.families.country })
+          .from(schema.families)
+          .where(eq(schema.families.id, input.familyId))
+          .limit(1),
+      null,
+      unread,
+    ),
     // The row the find searches from (activity/place.ts), so the coach names the town
     // the find looked in: the active saved area, else the home row.
-    readPlaceRow(database, input.familyId, now),
-    recordCorrections(database, input.familyId, now),
-    database
-      .select({ name: schema.users.name })
-      .from(schema.familyMembers)
-      .innerJoin(schema.users, eq(schema.familyMembers.userId, schema.users.id))
-      .where(
-        and(
-          eq(schema.familyMembers.familyId, input.familyId),
-          eq(schema.familyMembers.role, 'primary_parent'),
-        ),
-      )
-      .limit(1),
-    database
-      .select({
-        id: schema.children.id,
-        name: schema.children.name,
-        dateOfBirth: schema.children.dateOfBirth,
-      })
-      .from(schema.children)
-      .where(eq(schema.children.familyId, input.familyId)),
-    episodesForContext(database, input.familyId, { now, limit: RECENT_EPISODE_LIMIT }),
+    readSlice('place', () => readPlaceRow(database, input.familyId, now), EMPTY_PLACE, unread),
+    readSlice(
+      'corrections',
+      () => recordCorrections(database, input.familyId, now),
+      EMPTY_CORRECTIONS,
+      unread,
+    ),
+    readSlice(
+      'parent',
+      () =>
+        database
+          .select({ name: schema.users.name })
+          .from(schema.familyMembers)
+          .innerJoin(schema.users, eq(schema.familyMembers.userId, schema.users.id))
+          .where(
+            and(
+              eq(schema.familyMembers.familyId, input.familyId),
+              eq(schema.familyMembers.role, 'primary_parent'),
+            ),
+          )
+          .limit(1),
+      [],
+      unread,
+    ),
+    readSlice(
+      'children',
+      () =>
+        database
+          .select({
+            id: schema.children.id,
+            name: schema.children.name,
+            dateOfBirth: schema.children.dateOfBirth,
+          })
+          .from(schema.children)
+          .where(eq(schema.children.familyId, input.familyId)),
+      [],
+      unread,
+    ),
+    readSlice(
+      'episodes',
+      () => episodesForContext(database, input.familyId, { now, limit: RECENT_EPISODE_LIMIT }),
+      [],
+      unread,
+    ),
   ]);
 
+  // null is a thrown read. An empty array is a query that ran and found nothing.
+  if (familyRows === null) return agentContextUnread(input, unread);
   const family = familyRows[0];
   if (!family) {
     throw new Error(`loadAgentContext: no family row for ${input.familyId}`);
@@ -380,18 +500,32 @@ export async function loadAgentContext(
   const reader: FactReader =
     input.readerUserId && input.inGroup !== true ? { adult: input.readerUserId } : 'every_adult';
   const [factRows, readerZone] = await Promise.all([
-    factsForContext(database, input.familyId, {
-      now,
-      reader,
-      limit: RELEVANT_FACT_LIMIT,
-      scope: focusedChild ? { focusedChildId: focusedChild.id } : undefined,
-    }).then((rows) => withoutFallenSchoolBreak(database, rows)),
-    readerTimeZone(database, input.readerUserId),
+    readSlice(
+      'memory_facts',
+      () =>
+        factsForContext(database, input.familyId, {
+          now,
+          reader,
+          limit: RELEVANT_FACT_LIMIT,
+          scope: focusedChild ? { focusedChildId: focusedChild.id } : undefined,
+        }).then((rows) => withoutFallenSchoolBreak(database, rows)),
+      [],
+      unread,
+    ),
+    // A failed read uses the same zone as no reader. `unread` is what says it failed.
+    readSlice('reader_timezone', () => readerTimeZone(database, input.readerUserId), 'UTC', unread),
   ]);
 
-  const memoryBrief = briefWithActiveWorkstreams(
-    await assembleMemoryBrief(database, input.familyId, reader, now),
-    await activeWorkstreamBlock(database, input.familyId, now),
+  const memoryBrief = await readSlice(
+    'memory_brief',
+    () =>
+      assembleMemoryBrief(database, input.familyId, reader, now).then((brief) =>
+        activeWorkstreamBlock(database, input.familyId, now).then((block) =>
+          briefWithActiveWorkstreams(brief, block),
+        ),
+      ),
+    unavailableMemoryBrief(),
+    unread,
   );
 
   return {
@@ -442,6 +576,7 @@ export async function loadAgentContext(
     question: input.question,
     intent: input.intent,
     sourceNote: input.sourceNote,
+    ...(unread.length > 0 ? { unread } : {}),
   };
 }
 

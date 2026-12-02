@@ -377,10 +377,12 @@ async function processChannelSendJob(
  * row A3 wrote, so a re-run re-reads the same text rather than losing it.
  *
  * IT IS ALSO THE DEFER ARC'S ENGINE. The router deliberately throws when the model API
- * is unreachable (router/route.ts TurnDeferred) precisely so this fails rather than
- * completes: a retried turn is how a parent gets a real answer once the provider is
- * back, instead of a canned apology while it is down. The retry ceiling and the backoff
- * that shape that wait live with the queue definition (channel/config.ts).
+ * is unreachable, or when the turn deadline fires (router/route.ts TurnDeferred),
+ * precisely so this fails rather than completes: a retried turn is how a parent gets
+ * a real answer once the provider is back or the connections are free. A deadline
+ * abort cancels the in-flight queries before this throw, so the re-drive does not
+ * inherit them. The retry ceiling and the backoff that shape that wait live with
+ * the queue definition (channel/config.ts).
  *
  * The re-drive used to leave two visible artifacts — a duplicated `messages` row for the
  * parent's turn, and a re-sent reply. Both are closed by the router's turn ledger

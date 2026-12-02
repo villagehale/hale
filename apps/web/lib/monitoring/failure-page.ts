@@ -178,6 +178,10 @@ export const OPS_PAGE_ROUTE = 'ops:page';
  */
 export const OPS_PAGE_VOCABULARY = {
   group_plan_unwritten: { change: ['added', 'moved', 'cancelled'] },
+  /** A coach turn hit its 90s deadline. Nothing was texted. The job is deferred
+   * so the re-drive can answer once the connections it was holding are free.
+   * `ref` is the inbound channel message id. */
+  coach_turn_deadline: { reason: ['turn_timeout'] },
   group_conflict_unwritten: { stage: ['skill_load', 'after_retry'] },
   spoken_line_unwritten: { stage: ['skill_load', 'after_retry'] },
   /** VIL-721 · the one Google link's text: the model could not write it, so it did not go. */
@@ -485,6 +489,7 @@ const OPS_PAGE_PER_REF = [
   'registration_notice_failed',
   'billing_notice_unsent',
   'approved_action_dead',
+  'coach_turn_deadline',
 ] as const;
 type OpsPagePerRefSite = (typeof OPS_PAGE_PER_REF)[number];
 

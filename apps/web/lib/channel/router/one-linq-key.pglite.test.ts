@@ -784,7 +784,7 @@ describe('across deliveries a reply does what main does, flag on and flag off', 
     expect(told.thread).toEqual(told.bubbles);
   });
 
-  it('a line after a refused answer, unclear: thrown, and the next delivery answers on top of it', async () => {
+  it('a refused answer sends nothing in its place, and the next delivery answers', async () => {
     const refused = { status: 400, landed: false };
     const told = await bothWays(() => ({
       faults: [refused, refused, { status: 503, landed: true }],
@@ -792,7 +792,8 @@ describe('across deliveries a reply does what main does, flag on and flag off', 
       second: {},
     }));
 
-    expect(told.bubbles).toEqual([APOLOGY, ANSWER]);
+    expect(told.bubbles).toEqual([ANSWER]);
+    expect(told.bubbles).not.toContain(APOLOGY);
     expect(told.sharedKeys).toBe(0);
   });
 });

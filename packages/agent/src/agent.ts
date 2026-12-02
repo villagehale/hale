@@ -80,6 +80,11 @@ export interface RunAgentArgs {
    */
   systemExtras?: readonly string[];
   /**
+   * Aborts the loop's sends. It rides as the SDK request option, never in the
+   * body, so a recorded request does not move. Omitted, the call is unchanged.
+   */
+  signal?: AbortSignal;
+  /**
    * Ship `strict: true` with every tool whose schema compiles to a grammar. Default TRUE
    * — the saving it buys (#415) is real and every caller but one wants it.
    *
@@ -659,6 +664,21 @@ export async function runAgent(args: RunAgentArgs): Promise<RunAgentResult> {
   let truncatedRetries = 0;
 
   const maxTokens = args.maxTokens ?? DEFAULT_MAX_TOKENS;
+  const createMessage = (
+    body: Anthropic.MessageCreateParamsNonStreaming,
+  ): Promise<Anthropic.Message> => {
+    if (args.signal?.aborted) {
+      const abort = new Error('turn_aborted');
+      abort.name = 'AbortError';
+      throw abort;
+    }
+    // The non-streaming overload. The argument type is what selects it; the
+    // signal rides as a request option and is not part of the recorded body.
+    const sent = args.signal
+      ? args.client.messages.create(body, { signal: args.signal })
+      : args.client.messages.create(body);
+    return sent as Promise<Anthropic.Message>;
+  };
   const meter = (usage: Anthropic.Usage) => {
     promptTokens += usage.input_tokens + (usage.cache_creation_input_tokens ?? 0);
     completionTokens += usage.output_tokens;
@@ -679,7 +699,7 @@ export async function runAgent(args: RunAgentArgs): Promise<RunAgentResult> {
   while (steps < args.maxSteps) {
     steps += 1;
     const send = () =>
-      args.client.messages.create({
+      createMessage({
         ...lane,
         max_tokens: maxTokens,
         system,
@@ -748,7 +768,7 @@ export async function runAgent(args: RunAgentArgs): Promise<RunAgentResult> {
     if (isTruncatedBeforeSpeaking(response, toolByName)) {
       if (reaskLane !== null) {
         truncatedRetries += 1;
-        response = await args.client.messages.create({
+        response = await createMessage({
           ...(laneRequestFields(reaskLane) as WireLaneFields),
           max_tokens: maxTokens,
           system,

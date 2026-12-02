@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { type Database, type UnmetIntentLane, schema } from '@hale/db';
+import { type Database, type UnmetIntentLane, schema, withQueryAbort } from '@hale/db';
 import type { DeepResearchPayload } from '@hale/tools-contracts';
 import { waitUntil } from '@vercel/functions';
 import { eq } from 'drizzle-orm';
@@ -604,6 +604,9 @@ export interface ChannelRouterDeps {
    * for the same reason the off-domain composer is: a composer that cannot run says so
    * by name, and this router has no preset sentence to fall back on. */
   apology: TurnApology;
+  /** Pages #ops after a failed turn is recorded. Absent: reportTurnFailures.
+   * Tests pass a spy. Production leaves it unset. */
+  reportFailures?: (database: Database) => Promise<void>;
   /** The one line a parent gets while a slow answer is still being composed
    * (holding-line.ts). Non-nullable (rule #11): a composer that cannot write one says so
    * by name, and there is no preset line underneath it. Unused on 1:1 iMessage, which
@@ -1017,7 +1020,7 @@ export async function routeChannelMessage(
   try {
     const result = await runTurnThen(
       signal,
-      () => routeChannelMessageInner(turnDeps, job, wait),
+      () => withQueryAbort(signal, () => routeChannelMessageInner(turnDeps, job, wait)),
       [],
     );
     // The extract keeps running after the job returns. Holding the reference
@@ -1062,6 +1065,14 @@ export async function routeChannelMessage(
       lane: 'coach',
       reason: TURN_TIMEOUT,
       familyId: job.family_id,
+    });
+    // The re-drive is how the parent gets an answer once the connections this
+    // attempt was holding are free. Nothing is texted. #ops still hears it:
+    // a turn that ran to the deadline is the failure, not a quiet retry.
+    await pageOps(deps.database, {
+      site: 'coach_turn_deadline',
+      facts: { reason: 'turn_timeout' },
+      ref: job.channel_message_id,
     });
     throw new TurnDeferred('turn_timeout', err);
   } finally {
@@ -1194,6 +1205,10 @@ async function routeChannelMessageInner(
   // AFTER the transport accepted the answer cannot make this turn answer a second time
   // on its way out. The durable claim stops the next ATTEMPT; this stops this one.
   let answered = false;
+  // Set once a send has been handed to the transport. A crash after that must not
+  // claim the turn: the bookkeeping may not have landed, and the re-drive is how
+  // the parent gets the answer. A coach that never reached a send is different.
+  let outboundAttempted = false;
   const claimAnswer = async (reached: 'parent_reached' | 'nothing_sent' = 'parent_reached') => {
     answered = true;
     const claim = await deps.turns.recordAnswered({
@@ -1517,8 +1532,9 @@ async function routeChannelMessageInner(
     safetyReply = false,
     stamp?: SendStamp,
     reaction?: ReactionPlan,
-  ) =>
-    sendReply(deps, {
+  ) => {
+    outboundAttempted = true;
+    return sendReply(deps, {
       route,
       body: await withPassport(body),
       job,
@@ -1547,6 +1563,7 @@ async function routeChannelMessageInner(
       // A chat Linq did not say is 1:1 might be a group, so it is read as one.
       effectRead: { audience: inGroup || job.in_group === undefined ? 'group' : 'direct' },
     });
+  };
 
   const answerAsker = async (
     body: string,
@@ -1578,6 +1595,7 @@ async function routeChannelMessageInner(
     voiceMemo: boolean,
     stamps: readonly (SendStamp | undefined)[] | undefined,
   ) => {
+    outboundAttempted = true;
     const whole = bubbles.join(REPLY_BUBBLE_BREAK);
     const folded = await withPassport(whole);
     if (!folded.startsWith(whole)) {
@@ -2226,6 +2244,7 @@ async function routeChannelMessageInner(
               how?.reaction,
             ),
       hasAnswered: () => answered,
+      sendAttempted: () => outboundAttempted,
       claimSilent: claimAnswer,
       conversationId,
       // Every coach turn is told what Hale is waiting on; an UNPLACED answer additionally
@@ -2851,6 +2870,8 @@ async function runAgentTurn(
     ) => Promise<SentAnswer>;
     /** Whether the transport has already accepted this turn's answer. */
     hasAnswered: () => boolean;
+    /** A send was handed to the transport. A crash after that is not claimed. */
+    sendAttempted: () => boolean;
     /**
      * #973 · the durable terminal claim for a turn the coach chose to answer with
      * nothing. Without it the re-drive gate reads the turn as fresh and the coach runs
@@ -3361,7 +3382,7 @@ async function runAgentTurn(
         // The deferral row carries the class. Page #ops in this request; the
         // five-minute sweep posts it if this call never lands. Never throws,
         // and never sends the parent anything.
-        await reportTurnFailures(deps.database);
+        await (deps.reportFailures ?? reportTurnFailures)(deps.database);
       }
       throw new TurnDeferred(disposition.reason, err);
     }
@@ -3371,11 +3392,17 @@ async function runAgentTurn(
       // parent a question, and a question that is not written down is the defect VIL-304
       // exists to close.
       await disposition.afterSend?.(channelMessageId);
+    } else if (disposition.reason === 'model_unanswered' && args.sendAttempted()) {
+      // The coach had a reply and the send crashed. Claiming it would swallow
+      // the re-drive. Nothing stands in for the reply, and the error leaves so
+      // the queue can try the delivery again.
+      throw err;
     } else if (
       err instanceof ClaimReadFailed ||
       err instanceof AskOrderUnmarked ||
       disposition.reason === GARBLED_TEXT ||
-      disposition.reason === 'send_unconfirmed'
+      disposition.reason === 'send_unconfirmed' ||
+      disposition.reason === 'model_unanswered'
     ) {
       // Nothing was sent, and the coach's writes landed: claim the turn so a redelivery
       // reads `answered` and never reruns it (#973's rule).
@@ -3395,7 +3422,7 @@ async function runAgentTurn(
     });
     // The ledger row is the failure. Page #ops in this request; the five-minute
     // sweep posts it if this call never lands (failure-page.ts). Never throws.
-    await reportTurnFailures(deps.database);
+    await (deps.reportFailures ?? reportTurnFailures)(deps.database);
     // And a RATE, per household and per class, the same way a deferral is one. A log
     // line on a serverless function is something you read after a parent complains; the
     // whole point of the arc that added this reporter is that Hale's quiet failures get
@@ -3803,11 +3830,13 @@ async function composeReconciledReply(
  * parent hears nothing now and gets the real reply when the model returns, which is the
  * founder's stated trade against a punctual canned sentence.
  *
- * DEFECT. The provider was reachable the whole time — our own request shape, a tool, a
- * query, a bug. So the sentence is COMPOSED (apology.ts) rather than recited, and the
- * twelve-word constant that used to answer every one of these is gone from this path.
- * A composer that cannot produce a sendable sentence defers too: there is no preset left
- * underneath it, and the re-drive may not need an apology at all.
+ * DEFECT. The provider was reachable — our own request shape, a tool, a query, a bug.
+ * The coach has already retried once without forecast, the memory brief and the extra
+ * addenda. Nothing is composed for the parent: the two Prod apologies were this path
+ * speaking from a fixed situation and no family context. The turn is claimed and #ops
+ * is paged. A billing or auth failure is the account, not this request, so it defers
+ * and the answer lands when the account can pay. A crash after a send was attempted
+ * is not claimed, so the re-drive can still deliver the reply.
  *
  * The drafts receipt is written per send. It names the count. There is no keyword
  * sentence underneath it. A writer that cannot produce one sends nothing, and the
@@ -3931,9 +3960,10 @@ async function disposeOfFailedTurn(
 
   // VIL-581 · the claim reader failed AFTER the coach ran and its tool writes landed. A
   // deferral would re-drive the turn and repeat them, so this turn is never deferred:
-  // the drafts receipt, else the composed apology, else nothing — and the turn is
-  // claimed either way (the caller). The smoke alarm is not consulted: it answers only a
-  // coach that could not run, and this coach ran.
+  // the drafts receipt, else nothing — and the turn is claimed either way (the caller).
+  // No apology: the two Prod lines were this branch speaking with no family context.
+  // The smoke alarm is not consulted: it answers only a coach that could not run, and
+  // this coach ran.
   if (err instanceof ClaimReadFailed) {
     const log = { claimRead: err.reason };
     if (drafted.length > 0) {
@@ -3942,10 +3972,6 @@ async function disposeOfFailedTurn(
         draftCount: drafted.length,
       });
       return { outcome: 'agent_failed', reply: receipt, reason: 'drafts_receipt', log };
-    }
-    const apology = await deps.apology.compose();
-    if (apology.status === 'composed') {
-      return { outcome: 'agent_failed', reply: apology.reply, reason: 'apology_sent', log };
     }
     return { outcome: 'agent_failed', reply: null, reason: 'claim_read_failed', log };
   }
@@ -3994,28 +4020,30 @@ async function disposeOfFailedTurn(
     };
   }
 
-  // VIL-504 · no canned which-one skeleton: an unplaced choice gets the model's
-  // apology below, or the outage's deferral — never fixed copy.
-  const apology = await deps.apology.compose();
-  if (apology.status === 'composed') {
+  // Billing or auth is the account, not this turn's request. Nothing is texted.
+  // The job goes back so the answer lands once the account can pay. A malformed
+  // 400 is not this class.
+  const providerFailure = classifyChainedProviderFailure(err);
+  if (providerFailure) {
     return {
-      outcome: 'agent_failed',
-      reply: apology.reply,
-      reason: 'apology_sent',
-      log: { apology: 'composed' },
+      outcome: 'deferred',
+      reason: 'model_failed',
+      providerFailure,
+      log: { deferred: 'model_failed', providerFailure },
     };
   }
-  // The model went down BETWEEN the coach breaking on a bug and the apology being
-  // written. That is no longer a defect — it is an outage, and it takes the outage's
-  // route.
-  const reason: TurnDeferralReason =
-    apology.status === 'unreachable' ? 'model_unreachable' : apology.reason;
-  const providerFailure = apology.status === 'unavailable' ? apology.providerFailure : undefined;
+
+  // The coach already retried once without forecast, the memory brief, and the
+  // extra addenda. There is no further model call here, and no apology: the two
+  // Prod lines were this composer speaking from a fixed situation and no family
+  // context. Nothing is texted. The caller claims the turn and pages #ops,
+  // unless a send had already been attempted — that crash is rethrown so the
+  // re-drive can still deliver the reply.
   return {
-    outcome: 'deferred',
-    reason,
-    ...(providerFailure ? { providerFailure } : {}),
-    log: { deferred: reason, ...(providerFailure ? { providerFailure } : {}) },
+    outcome: 'agent_failed',
+    reply: null,
+    reason: 'model_unanswered',
+    log: { apology: 'not_sent' },
   };
 }
 

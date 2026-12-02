@@ -1,7 +1,15 @@
 import { sql } from 'drizzle-orm';
 import postgres from 'postgres';
 import { describe, expect, it, vi } from 'vitest';
-import { QUERY_TIMEOUT_MS, QueryTimeoutError, createDb, guardQuery } from './client.js';
+import {
+  QUERY_TIMEOUT_MS,
+  QueryTimeoutError,
+  WEB_POOL_MAX,
+  createDb,
+  createQueryAdmission,
+  guardQuery,
+  withQueryAbort,
+} from './client.js';
 
 /**
  * Timeout discipline at the ONE postgres() chokepoint (2026-09-03 SMS audit P1-9):
@@ -38,6 +46,7 @@ describe('createDb timeout discipline (audit P1-9)', () => {
     // db.transaction throws UNSAFE_TRANSACTION. The default of 100 is what
     // pipelined the open-question readers onto one session.
     expect((db.$client.options as { max_pipeline?: number }).max_pipeline).toBe(1);
+    expect(db.$client.options.max).toBe(10);
     expect(db.$client.options.max_lifetime).toBe(30 * 60);
     expect(db.$client.options.connection.idle_in_transaction_session_timeout).toBe(15_000);
   });
@@ -91,6 +100,113 @@ describe('guardQuery', () => {
     };
     await expect(guardQuery(query, QUERY_TIMEOUT_MS)).resolves.toBe('ok');
     expect(query.cancel).not.toHaveBeenCalled();
+  });
+
+  it('a statement that was sent times out as running and releases its slot', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const gate = createQueryAdmission(2);
+    const query = {
+      cancel: vi.fn(),
+      // biome-ignore lint/suspicious/noThenProperty: stand-in for a postgres.js Query
+      then() {
+        return new Promise(() => {});
+      },
+    };
+    const pending = Promise.resolve(guardQuery(query, QUERY_TIMEOUT_MS, gate)).then(
+      () => 'resolved',
+      (err: unknown) => err,
+    );
+    await vi.advanceTimersByTimeAsync(QUERY_TIMEOUT_MS);
+    const err = await pending;
+    expect(err).toBeInstanceOf(QueryTimeoutError);
+    expect(err).toMatchObject({ phase: 'running', poolMax: 2, running: 1 });
+    expect(query.cancel).toHaveBeenCalledOnce();
+    expect(gate.snapshot().running).toBe(0);
+    vi.useRealTimers();
+  });
+
+  it('aborts a running query when the turn signal fires', async () => {
+    const controller = new AbortController();
+    let started: () => void = () => undefined;
+    const running = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const query = {
+      cancel: vi.fn(),
+      // biome-ignore lint/suspicious/noThenProperty: stand-in for a postgres.js Query
+      then() {
+        started();
+        return new Promise(() => {});
+      },
+    };
+    const gate = createQueryAdmission(1);
+    const pending = withQueryAbort(controller.signal, async () => {
+      try {
+        await guardQuery(query, QUERY_TIMEOUT_MS, gate);
+        return 'resolved';
+      } catch (err) {
+        return err;
+      }
+    });
+    await running;
+    controller.abort();
+    await expect(pending).resolves.toMatchObject({ name: 'AbortError' });
+    expect(query.cancel).toHaveBeenCalledOnce();
+    expect(gate.snapshot().running).toBe(0);
+  });
+});
+
+describe('query admission', () => {
+  it('sizes the web pool under the transaction pooler', () => {
+    const db = createDb({
+      connectionString: 'postgres://user:pass@db.invalid:5432/hale',
+      max: WEB_POOL_MAX,
+    });
+    expect(WEB_POOL_MAX).toBe(4);
+    expect(db.$client.options.max).toBe(WEB_POOL_MAX);
+  });
+
+  it('a query that never gets a connection times out as waiting', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const gate = createQueryAdmission(1);
+    const started = Date.now();
+    const held = await gate.acquire(null, QUERY_TIMEOUT_MS, started);
+    const pending = gate.acquire(null, QUERY_TIMEOUT_MS, Date.now()).then(
+      () => 'acquired',
+      (err: unknown) => err,
+    );
+    await vi.advanceTimersByTimeAsync(QUERY_TIMEOUT_MS);
+    const err = await pending;
+    expect(err).toBeInstanceOf(QueryTimeoutError);
+    expect(err).toMatchObject({ phase: 'waiting', poolMax: 1, running: 1 });
+    expect((err as QueryTimeoutError).waiting).toBeGreaterThanOrEqual(1);
+    held.release();
+    vi.useRealTimers();
+  });
+
+  it('two turns plus a leftover lane never check out more than the pool', async () => {
+    const gate = createQueryAdmission(WEB_POOL_MAX);
+    let high = 0;
+    let release = () => {};
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const hold = async () => {
+      const slot = await gate.acquire(null, QUERY_TIMEOUT_MS, Date.now());
+      high = Math.max(high, gate.snapshot().running);
+      await blocked;
+      slot.release();
+    };
+    const turn = () => Promise.all([hold(), hold(), hold()]);
+    const pending = Promise.all([turn(), turn(), hold()]);
+    await vi.waitFor(() => expect(gate.snapshot().waiting).toBeGreaterThan(0));
+    expect(gate.snapshot().running).toBeLessThanOrEqual(WEB_POOL_MAX);
+    expect(high).toBeLessThanOrEqual(WEB_POOL_MAX);
+    release();
+    await pending;
+    expect(gate.snapshot()).toEqual({ max: WEB_POOL_MAX, running: 0, waiting: 0 });
   });
 });
 

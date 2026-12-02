@@ -115,6 +115,10 @@ export async function runTurnThen<T>(
  * even if `work` is still going. The rejection is {@link DeadlineError} with
  * {@link TURN_TIMEOUT}. `work` is still attached, so its later rejection is
  * not an unhandled rejection.
+ *
+ * The abort is what cancels in-flight queries (`withQueryAbort`) and the
+ * activity lane. This function does not wait for that work: the re-drive
+ * must not sit behind it.
  */
 export function runTurn<T>(signal: AbortSignal, work: () => Promise<T>): Promise<T> {
   return turnScope.run(signal, () => {

@@ -1,4 +1,4 @@
-import { type Database, createDb } from '@hale/db';
+import { type Database, WEB_POOL_MAX, createDb } from '@hale/db';
 
 let cached: Database | undefined;
 
@@ -15,7 +15,10 @@ export function db(): Database {
     // rather than to the roomiest cron. A cron path that ever legitimately needs a
     // longer statement passes statementTimeoutMs on its own pool — it does not
     // loosen this one.
-    cached = createDb({ connectionString: url });
+    // WEB_POOL_MAX, not the driver default of 10: two coach turns plus a leftover
+    // lane were exhausting the transaction pooler (pool_size 15) and the 8s
+    // client timer fired while the query was still waiting for a connection.
+    cached = createDb({ connectionString: url, max: WEB_POOL_MAX });
   }
   return cached;
 }
