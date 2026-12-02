@@ -220,8 +220,13 @@ export async function runConnectorSync(deps: RunConnectorSyncDeps): Promise<Conn
   };
 }
 
-/** Wire the real DB + queue into the sync deps. */
-export function connectorSyncDeps(database: Database, queue: PgBoss): RunConnectorSyncDeps {
+/** Wire the real DB + queue into the sync deps. `kidJudge` is the test's scripted
+ * client. Production omits it and uses the live client only when a key is set. */
+export function connectorSyncDeps(
+  database: Database,
+  queue: PgBoss,
+  kidJudge?: AgentClient,
+): RunConnectorSyncDeps {
   const enqueue = async (event: IngestedEventPayload): Promise<void> => {
     await queue.send('events.ingested', event, { expireInSeconds: HOT_QUEUE_EXPIRE_SECONDS });
   };
@@ -237,7 +242,7 @@ export function connectorSyncDeps(database: Database, queue: PgBoss): RunConnect
     refreshTokens: (refreshToken) => refreshAccessToken(refreshToken),
     saveTokens: (id, tokens) => saveConnectionTokensById(database, id, tokens),
     alertGmailEnvelopes: (batch) => alertGmailSweep(database, batch),
-    alertCalendarChanges: (batch) => alertCalendarSweep(database, batch),
+    alertCalendarChanges: (batch) => alertCalendarSweep(database, batch, kidJudge),
     detectTravelBookings: (batch) => detectTravelSweep(database, batch),
     mirrorCalendarWindow: (batch) =>
       mirrorCalendarWindow(database, batch, readNotes, kidJudgeDeadline),
@@ -333,30 +338,22 @@ function travelDetectPorts(
     // member — child or parent — whose name belongs there.
     householdNames: () => reader.householdNames(database, familyId),
     timeZone: (parentUserId) => buildOutboundGatePorts(database).parentTimeZone(parentUserId),
-    ...(process.env.ANTHROPIC_API_KEY
-      ? {
-          screenFamily: (envelope: {
-            messageId: string;
-            subject: string;
-            from: string;
-            snippet: string;
-          }) =>
-            connectorItemScope(
-              database,
-              {
-                familyId,
-                integrationId,
-                source: 'gmail',
-                itemKey: envelope.messageId,
-                title: [envelope.subject, envelope.snippet].filter(Boolean).join(' ').slice(0, 500),
-                sender: envelope.from,
-                now: new Date(),
-                deadline: new Date(Date.now() + 20_000),
-              },
-              kidJudgeClient(),
-            ),
-        }
-      : {}),
+    screenFamily: (envelope: {
+      messageId: string;
+      subject: string;
+      from: string;
+      snippet: string;
+    }) =>
+      scopeOrHold(database, {
+        familyId,
+        integrationId,
+        source: 'gmail',
+        itemKey: envelope.messageId,
+        title: [envelope.subject, envelope.snippet].filter(Boolean).join(' ').slice(0, 500),
+        sender: envelope.from,
+        now: new Date(),
+        deadline: new Date(Date.now() + 20_000),
+      }),
   };
 }
 
@@ -446,9 +443,36 @@ const KID_JUDGE_CLIENT_OPTIONS = { timeout: 20_000, maxRetries: 0 } as const;
 export const KID_JUDGE_SWEEP_BUDGET_MS = 90_000;
 let kidJudgeAnthropic: AgentClient | undefined;
 /** Lazy: built only once a key is known to be set (budgetedAnthropic throws without one). */
+function calendarKidJudge(injected?: AgentClient):
+  | {
+      kidJudge: { client: AgentClient; deadline: Date };
+    }
+  | Record<string, never> {
+  const client = injected ?? (process.env.ANTHROPIC_API_KEY ? kidJudgeClient() : undefined);
+  if (!client) return {};
+  return {
+    kidJudge: { client, deadline: new Date(Date.now() + KID_JUDGE_SWEEP_BUDGET_MS) },
+  };
+}
+
 function kidJudgeClient(): AgentClient {
   kidJudgeAnthropic ??= budgetedAnthropic(KID_JUDGE_CLIENT_OPTIONS, { stage: 'classify_event' });
   return kidJudgeAnthropic;
+}
+
+/** No key is not a keyword fallback. The item stays unjudged and the next sweep asks. */
+function scopeOrHold(
+  database: Database,
+  item: Parameters<typeof connectorItemScope>[1],
+): ReturnType<typeof connectorItemScope> {
+  if (!process.env.ANTHROPIC_API_KEY) {
+    console.info(
+      { familyId: item.familyId, source: item.source },
+      'connector scope: no kid judge, not surfaced',
+    );
+    return Promise.resolve('held');
+  }
+  return connectorItemScope(database, item, kidJudgeClient());
 }
 
 /** No SDK retry and a short wire timeout: the per-hash failure cap is the retry policy. */
@@ -487,7 +511,11 @@ export function kickGmailBackfillDeps(
 
 /** The sweep's half of the calendar alert: one connection's raw changes, the real
  * outbound chokepoint, no classifier (the calendar is the parent's own). */
-async function alertCalendarSweep(database: Database, batch: CalendarAlertBatch) {
+async function alertCalendarSweep(
+  database: Database,
+  batch: CalendarAlertBatch,
+  kidJudge?: AgentClient,
+) {
   const outcomes = await alertParentForCalendarChanges(
     database,
     {
@@ -508,14 +536,7 @@ async function alertCalendarSweep(database: Database, batch: CalendarAlertBatch)
       changes: batch.changes,
       seeding: batch.seeding,
       now: new Date(),
-      ...(process.env.ANTHROPIC_API_KEY
-        ? {
-            kidJudge: {
-              client: kidJudgeClient(),
-              deadline: new Date(Date.now() + KID_JUDGE_SWEEP_BUDGET_MS),
-            },
-          }
-        : {}),
+      ...calendarKidJudge(kidJudge),
     };
     if (laneEnabled('calendar_alert')) {
       await rememberAndNarrateCalendar(database, household);
@@ -607,30 +628,27 @@ export function emailAlertPorts(
     judgeAppointment: (facts, family) =>
       composeAppointmentJudgment(pipelineClient(), facts, family, facts.email.kind),
     rereadEnvelope: (messageId) => readGmailAlertEnvelope(googleGetFetch, accessToken, messageId),
-    ...(process.env.ANTHROPIC_API_KEY && integrationId
-      ? {
-          screenFamily: (envelope: {
-            subject: string;
-            from: string;
-            snippet: string;
-            messageId: string;
-          }) =>
-            connectorItemScope(
-              database,
-              {
-                familyId,
-                integrationId,
-                source: 'gmail',
-                itemKey: envelope.messageId,
-                title: [envelope.subject, envelope.snippet].filter(Boolean).join(' ').slice(0, 500),
-                sender: envelope.from,
-                now: new Date(),
-                deadline: new Date(Date.now() + 20_000),
-              },
-              kidJudgeClient(),
-            ),
-        }
-      : {}),
+    screenFamily: (envelope: {
+      subject: string;
+      from: string;
+      snippet: string;
+      messageId: string;
+    }) => {
+      if (!integrationId) {
+        console.info({ familyId }, 'email alert: no connection, not surfaced');
+        return Promise.resolve('held' as const);
+      }
+      return scopeOrHold(database, {
+        familyId,
+        integrationId,
+        source: 'gmail',
+        itemKey: envelope.messageId,
+        title: [envelope.subject, envelope.snippet].filter(Boolean).join(' ').slice(0, 500),
+        sender: envelope.from,
+        now: new Date(),
+        deadline: new Date(Date.now() + 20_000),
+      });
+    },
   };
 }
 

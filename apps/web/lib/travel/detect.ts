@@ -405,6 +405,10 @@ async function detectOne(
 
   let childEvidence: 'named_traveller' | 'child_fare' | 'household_fit' | 'none' =
     extraction.childEvidence;
+  if (childEvidence === 'none' && !ports.screenFamily) {
+    console.info({ familyId }, 'travel detect: no kid judge, not written');
+    return 'scope_unjudged';
+  }
   if (childEvidence === 'none' && ports.screenFamily) {
     let scope: 'kid' | 'adult' | 'unsure' | 'held';
     try {

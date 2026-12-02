@@ -54,3 +54,19 @@ export function scriptedKidClient(rules: Record<string, KidRule> | 'throw') {
 export function kidForAllClient(): AgentClient {
   return scriptedKidClient({ '': { verdict: 'kid' } }).client;
 }
+
+/** A calendar-sweep judge for tests. Named adult fixtures stay adult. Any other title
+ * is a kid event for Maya, which is the child those suites seed. The deadline is the
+ * wall clock: the judge compares it to Date.now(), not to the fixture's `now`. */
+export function stubbedCalendarJudge(
+  _now: Date,
+  adultNeedles: readonly string[] = ['Quarterly', 'Dentist'],
+): { client: AgentClient; deadline: Date } {
+  const rules: Record<string, KidRule> = {};
+  for (const needle of adultNeedles) rules[needle] = { verdict: 'adult' };
+  rules[''] = { verdict: 'kid', childName: 'Maya' };
+  return {
+    client: scriptedKidClient(rules).client,
+    deadline: new Date(Date.now() + 60_000),
+  };
+}

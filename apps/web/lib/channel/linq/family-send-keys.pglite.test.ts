@@ -11,6 +11,7 @@ import { fulfillCommitment } from '~/lib/commitments/ledger';
 import { POLICY_VERSION } from '~/lib/consent';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
+import { stubbedCalendarJudge } from '~/lib/testing/kid-judge-client';
 import { type TestDb, createTestDb } from '~/lib/testing/pglite';
 import { type OneToOneSend, noticeIfGroupQuiet } from './connect-link-1to1';
 import { setGroupConflictWriter } from './group-conflict-voice';
@@ -1062,6 +1063,7 @@ describe("one coach's invite, accepted by a parent in each family", () => {
       changes: [invite],
       seeding: false,
       now: DAY,
+      kidJudge: stubbedCalendarJudge(DAY),
       fetch: wire.fetch,
     });
   }

@@ -721,25 +721,27 @@ export async function alertParentForEmail(
   const threadId = input.threadId;
   if (threadId === undefined) return { alert: 'no_thread_id', booking: null, going: null };
 
-  if (ports.screenFamily) {
-    let scope: 'kid' | 'adult' | 'unsure' | 'held';
-    try {
-      scope = await ports.screenFamily({
-        subject: input.envelope.subject,
-        from: input.envelope.from,
-        snippet: input.envelope.snippet,
-        messageId,
-      });
-    } catch (err) {
-      console.error(
-        { familyId, err: err instanceof Error ? err.constructor.name : 'unknown' },
-        'email alert: the family scope could not be read - no text, and the key is unspent',
-      );
-      return { alert: 'classifier_failed', booking: null, going: null };
-    }
-    if (scope === 'held') return { alert: 'classifier_failed', booking: null, going: null };
-    if (scope !== 'kid') return { alert: 'not_about_the_kids', booking: null, going: null };
+  if (!ports.screenFamily) {
+    console.info({ familyId }, 'email alert: no kid judge, not surfaced');
+    return { alert: 'classifier_failed', booking: null, going: null };
   }
+  let scope: 'kid' | 'adult' | 'unsure' | 'held';
+  try {
+    scope = await ports.screenFamily({
+      subject: input.envelope.subject,
+      from: input.envelope.from,
+      snippet: input.envelope.snippet,
+      messageId,
+    });
+  } catch (err) {
+    console.error(
+      { familyId, err: err instanceof Error ? err.constructor.name : 'unknown' },
+      'email alert: the family scope could not be read - no text, and the key is unspent',
+    );
+    return { alert: 'classifier_failed', booking: null, going: null };
+  }
+  if (scope === 'held') return { alert: 'classifier_failed', booking: null, going: null };
+  if (scope !== 'kid') return { alert: 'not_about_the_kids', booking: null, going: null };
 
   let classification: SentinelClassification;
   try {

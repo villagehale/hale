@@ -349,6 +349,40 @@ describe('lookup_week reads the connected calendar and processed mail', () => {
     ]);
   });
 
+  it('a 1:1 pickup week names the kid plan and not the adult one', async () => {
+    await db.database.execute(
+      sql`alter table parent_calendar_blocks drop constraint parent_calendar_blocks_title_kid_only`,
+    );
+    await seedBlock({
+      eventId: 'soccer',
+      startAt: THU_430,
+      endAt: THU_530,
+      title: 'Soccer practice - Noor',
+      kidRelated: true,
+    });
+    await seedBlock({
+      eventId: 'dinner',
+      startAt: THU_430,
+      endAt: THU_530,
+      title: 'Client dinner',
+      kidRelated: false,
+    });
+    await seedBlock({
+      eventId: 'call',
+      startAt: TUE_9AM,
+      endAt: TUE_10AM,
+      title: 'Work call',
+      kidRelated: false,
+    });
+
+    const body = JSON.stringify(await harness().call('lookup_week', {}));
+
+    expect(body).toContain('Soccer practice - Noor');
+    expect(body).not.toContain('Client dinner');
+    expect(body).not.toContain('Work call');
+    expect(body).not.toContain('"kind":"busy"');
+  });
+
   it('never returns a title for a non-kid block, and withholds a teen name', async () => {
     await db.database.execute(
       sql`alter table parent_calendar_blocks drop constraint parent_calendar_blocks_title_kid_only`,
@@ -447,6 +481,15 @@ describe('lookup_week reads the connected calendar and processed mail', () => {
       .returning({ id: schema.channelMessages.id });
     if (!message) throw new Error('channel message insert returned no row');
 
+    await db.database.insert(schema.kidRelevanceVerdicts).values({
+      familyId,
+      source: 'gmail',
+      integrationId,
+      itemKey: 'msg-swim',
+      inputHash: 'swim',
+      verdict: 'kid',
+      decidedBy: 'model',
+    });
     await db.database.insert(schema.activityBookings).values([
       {
         familyId,
@@ -488,6 +531,16 @@ describe('lookup_week reads the connected calendar and processed mail', () => {
         title: 'Cancelled swim camp',
         firstSessionAt: THU_430,
         cancelledAt: NOW,
+        channelMessageId: message.id,
+      },
+      {
+        familyId,
+        parentUserId,
+        integrationId,
+        messageId: 'msg-dinner',
+        providerHost: 'northline-labs.example',
+        title: 'Client dinner',
+        firstSessionAt: THU_430,
         channelMessageId: message.id,
       },
     ]);
@@ -538,6 +591,7 @@ describe('lookup_week reads the connected calendar and processed mail', () => {
     expect(body).not.toContain('Nadia');
     expect(body).not.toContain('soccer');
     expect(body).not.toContain('Cancelled swim camp');
+    expect(body).not.toContain('Client dinner');
     expect(body).not.toContain(SECRET_SUBJECT);
     expect(body).not.toContain('pool.example.ca');
   });

@@ -27,6 +27,8 @@ import {
   dutyLopsidedNudgeText,
   dutyUndoText,
 } from './placeholders';
+import { resetDutyKidScope } from './scope';
+import { installStubbedDutyJudge } from './scope.fixture';
 import { readDutySyncDecision } from './sync-line';
 
 afterEach(() => {
@@ -97,6 +99,16 @@ describe('duty guardrails', () => {
     expect(burdenAnswerText().text).toBe(DUTY_BURDEN_ANSWER_TODO);
     expect(burdenMayLeave()).toBe(true);
     expect(lopsidedConsentCopy()).toBe(DUTY_LOPSIDED_CONSENT_TODO);
+  });
+
+  it('says nothing about a title no judge has read', () => {
+    resetDutyKidScope();
+    try {
+      expect(dutyTitleMayBeSpoken('swim')).toBe(false);
+      expect(dutyTitleMayBeSpoken('Quarterly board review')).toBe(false);
+    } finally {
+      installStubbedDutyJudge();
+    }
   });
 
   it('echoes only a locked kid-event owner line and ends on the locked next step', () => {

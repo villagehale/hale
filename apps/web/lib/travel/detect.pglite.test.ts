@@ -422,7 +422,9 @@ describe('a booking with no child evidence', () => {
    * otherwise carry — and the miss is countable for a month on an enum-only audit line.
    */
   it('writes NO trip, and exactly one enum-only audit row', async () => {
-    expect(await run(ports({ childEvidence: 'none' }))).toEqual(['no_child_evidence']);
+    const spy = ports({ childEvidence: 'none' });
+    spy.ports.screenFamily = async () => 'unsure';
+    expect(await run(spy)).toEqual(['no_child_evidence']);
     expect(await tripCount()).toBe(0);
 
     const rows = await auditRows('travel_booking_passed_over');
@@ -462,6 +464,14 @@ describe('a booking with no child evidence', () => {
       childEvidence: 'child_fare',
     });
     expect(await tripCount()).toBe(1);
+  });
+});
+
+describe('a booking with no judge', () => {
+  it('does not write a trip or count a decided miss', async () => {
+    expect(await run(ports({ childEvidence: 'none' }))).toEqual(['scope_unjudged']);
+    expect(await tripCount()).toBe(0);
+    expect(await auditRows('travel_booking_passed_over')).toEqual([]);
   });
 });
 

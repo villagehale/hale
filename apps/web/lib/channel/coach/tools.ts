@@ -1270,6 +1270,7 @@ async function readConnectedWeek(
       .where(and(eq(schema.events.familyId, familyId), eq(schema.events.source, 'gmail'))),
     database
       .select({
+        messageId: schema.activityBookings.messageId,
         title: schema.activityBookings.title,
         startsAt: schema.activityBookings.firstSessionAt,
         location: schema.activityBookings.location,
@@ -1307,6 +1308,17 @@ async function readConnectedWeek(
   const teenNames = children
     .filter((child) => isTeenChild({ dateOfBirth: child.dateOfBirth }, now))
     .flatMap((child) => (child.name ? [child.name] : []));
+  const kidMail = await database
+    .select({ itemKey: schema.kidRelevanceVerdicts.itemKey })
+    .from(schema.kidRelevanceVerdicts)
+    .where(
+      and(
+        eq(schema.kidRelevanceVerdicts.familyId, familyId),
+        eq(schema.kidRelevanceVerdicts.source, 'gmail'),
+        eq(schema.kidRelevanceVerdicts.verdict, 'kid'),
+      ),
+    );
+  const kidMailKeys = new Set(kidMail.map((row) => row.itemKey));
 
   const blocks: CalendarBlockView[] = [];
   for (const row of blockRows) {
@@ -1321,7 +1333,11 @@ async function readConnectedWeek(
     mailSync: connectorSync(connections.filter((row) => row.provider === 'gmail')),
     processedCount: Number(countRow?.n ?? 0),
     since: isoOf(countRow?.since),
-    activities: activityRows.filter((row) => !teenNameIn(row.title, teenNames)),
+    // A mail activity reaches the 1:1 only with a stored kid verdict. A trip row is
+    // written only after that same judge called it a family trip.
+    activities: activityRows
+      .filter((row) => kidMailKeys.has(row.messageId) && !teenNameIn(row.title, teenNames))
+      .map(({ title, startsAt, location, eventId }) => ({ title, startsAt, location, eventId })),
     trips: tripRows,
   };
 }

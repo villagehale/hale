@@ -440,9 +440,20 @@ describe('decideNudge — no health checkpoint', () => {
     expect(decideAll(health)).toEqual({ nudge: null, skips: {} });
   });
 
-  it('says nothing about the 18-month window either', () => {
+  it('sends nothing about an 18-month checkup, and the records can still answer when asked', () => {
     const toddler = [healthChild({ ageMonths: 18 })];
-    expect(inWindow(toddler, FIXTURE_FSA)).toContain('immunization_18_months');
+    const records = matchHealthCheckpoints({
+      children: toddler,
+      areaCoarse: FIXTURE_FSA,
+      suppressedRefs: new Set(),
+      now: FRIDAY,
+    });
+    expect(records.map((found) => found.checkpoint.id)).toEqual(
+      expect.arrayContaining(['immunization_18_months', 'well_baby_18_months']),
+    );
+    for (const found of records) {
+      expect(found.checkpoint.task).not.toMatch(/\b(MMR|DTaP|Pfizer|Moderna)\b/);
+    }
     expect(decide({ healthChildren: toddler, areaCoarse: FIXTURE_FSA })).toBeNull();
   });
 

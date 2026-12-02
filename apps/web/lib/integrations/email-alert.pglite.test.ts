@@ -181,7 +181,7 @@ function harness(
     /** The appointment read. Unset answers "not the same, no clash". */
     judgment?: (facts: AppointmentFacts) => Promise<AppointmentRead> | AppointmentRead;
     judgmentThrows?: boolean;
-    /** The kid-item classifier, in place of a model. Unset leaves the sentinel as the gate. */
+    /** The kid-item classifier, in place of a model. Unset is a stub that says kid. */
     scope?: 'kid' | 'adult' | 'unsure' | 'held';
   } = {},
 ): Harness {
@@ -219,9 +219,7 @@ function harness(
         if (over.classifyThrows) throw new Error('gmail messages.get 503');
         return over.classification ?? classified();
       },
-      ...(over.scope === undefined
-        ? {}
-        : { screenFamily: async () => over.scope as 'kid' | 'adult' | 'unsure' | 'held' }),
+      screenFamily: async () => over.scope ?? 'kid',
       gate: over.productionGate
         ? (request) => assertProactiveSendAllowed(request, buildOutboundGatePorts(db.database))
         : async () => over.verdict ?? { allowed: true, optOut: 'full' },

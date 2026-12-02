@@ -10,6 +10,7 @@ import { encryptString } from '~/lib/crypto/string-cipher';
 import type { CalendarChange } from '~/lib/integrations/calendar-alert';
 import { calendarStandingOf } from '~/lib/integrations/calendar-standing';
 import { listActiveConnectorConnections } from '~/lib/integrations/store';
+import { stubbedCalendarJudge } from '~/lib/testing/kid-judge-client';
 import { type TestDb, createTestDb } from '~/lib/testing/pglite';
 import { groupKidEventText } from './group-coparent-copy';
 import {
@@ -310,6 +311,7 @@ describe('household calendars', () => {
         })
         .from(schema.children),
       seeding: false,
+      kidJudge: stubbedCalendarJudge(DAY),
       bothCalendars: true,
       now: DAY,
     });
@@ -334,6 +336,34 @@ describe('household calendars', () => {
     ).rejects.toThrow();
   });
 
+  it('does not surface a kid-looking title when nothing has judged it', async () => {
+    const seeded = await seedPair();
+    await rememberCalendarChanges(db.database, {
+      integrationId: seeded.primaryIntegrationId,
+      familyId: seeded.familyId,
+      userId: seeded.primaryUserId,
+      changes: [change({ eventId: 'gym', title: 'Maya gymnastics' })],
+      children: await db.database
+        .select({
+          id: schema.children.id,
+          name: schema.children.name,
+          dateOfBirth: schema.children.dateOfBirth,
+        })
+        .from(schema.children),
+      seeding: false,
+      bothCalendars: true,
+      now: DAY,
+    });
+    const [row] = await db.database
+      .select({
+        title: schema.parentCalendarBlocks.title,
+        kidRelated: schema.parentCalendarBlocks.kidRelated,
+        announcedAt: schema.parentCalendarBlocks.announcedAt,
+      })
+      .from(schema.parentCalendarBlocks);
+    expect(row).toEqual({ title: null, kidRelated: false, announcedAt: null });
+  });
+
   it('a stored adult verdict keeps a child-named title off the block and out of the group', async () => {
     const seeded = await seedPair();
     await db.database.insert(schema.kidRelevanceVerdicts).values({
@@ -352,6 +382,7 @@ describe('household calendars', () => {
       userId: seeded.primaryUserId,
       changes: [change({ eventId: 'gym', title: 'Maya gymnastics' })],
       seeding: false,
+      kidJudge: stubbedCalendarJudge(DAY),
       now: DAY,
       fetch: wire.fetch,
     });
@@ -375,6 +406,7 @@ describe('household calendars', () => {
       userId: seeded.primaryUserId,
       changes: [change({ eventId: 'gym', title: 'Maya gymnastics' })],
       seeding: true,
+      kidJudge: stubbedCalendarJudge(DAY),
       now: DAY,
       fetch: wire.fetch,
     });
@@ -397,6 +429,7 @@ describe('household calendars', () => {
         change({ eventId: 'budget', title: 'Quarterly budget review' }),
       ],
       seeding: false,
+      kidJudge: stubbedCalendarJudge(DAY),
       now: DAY,
       fetch: wire.fetch,
     });
@@ -411,6 +444,7 @@ describe('household calendars', () => {
       userId: seeded.primaryUserId,
       changes: [change({ eventId: 'gym', title: 'Maya gymnastics' })],
       seeding: false,
+      kidJudge: stubbedCalendarJudge(DAY),
       now: DAY,
       fetch: wire.fetch,
     });
@@ -425,6 +459,7 @@ describe('household calendars', () => {
       userId: quietHouse.primaryUserId,
       changes: [change({ eventId: 'gym', title: 'Maya gymnastics' })],
       seeding: false,
+      kidJudge: stubbedCalendarJudge(DAY),
       now: QUIET,
       fetch: quietWire.fetch,
     });
@@ -440,6 +475,7 @@ describe('household calendars', () => {
       userId: quietHouse.primaryUserId,
       changes: [change({ eventId: 'gym', title: 'Maya gymnastics' })],
       seeding: false,
+      kidJudge: stubbedCalendarJudge(DAY),
       now: DAY,
       fetch: quietWire.fetch,
     });
@@ -489,6 +525,7 @@ describe('household calendars', () => {
       userId: seeded.primaryUserId,
       changes: [change({ eventId: 'gym', title: 'Maya gymnastics' })],
       seeding: false,
+      kidJudge: stubbedCalendarJudge(DAY),
       now: DAY,
       fetch: wire.fetch,
     });
@@ -518,6 +555,7 @@ describe('household calendars', () => {
       userId: kid.primaryUserId,
       changes: [change({ eventId: 'gym', title: 'Maya gymnastics' })],
       seeding: false,
+      kidJudge: stubbedCalendarJudge(DAY),
       now: DAY,
       fetch: kidWire.fetch,
     });
@@ -645,6 +683,7 @@ describe('household calendars', () => {
       userId: seeded.primaryUserId,
       changes: [change({ eventId: 'gym', title: 'Maya gymnastics' })],
       seeding: false,
+      kidJudge: stubbedCalendarJudge(DAY),
       now: DAY,
       fetch: wire.fetch,
     });
@@ -1092,6 +1131,7 @@ describe("someone else's event in the household group (VIL-651)", () => {
       userId: seeded.primaryUserId,
       changes,
       seeding: false,
+      kidJudge: stubbedCalendarJudge(DAY),
       now: DAY,
       fetch: wire.fetch,
     });
@@ -1282,7 +1322,11 @@ describe("the connector sweep's group notice under the calendar_alert lane", () 
   async function sweep(seeded: Awaited<ReturnType<typeof seedPair>>) {
     vi.useFakeTimers({ toFake: ['Date'], now: DAY });
     try {
-      const deps = connectorSyncDeps(db.database, {} as PgBoss).buildDeps();
+      const deps = connectorSyncDeps(
+        db.database,
+        {} as PgBoss,
+        stubbedCalendarJudge(DAY).client,
+      ).buildDeps();
       return await deps.alertCalendarChanges({
         connection: {
           id: seeded.primaryIntegrationId,
@@ -1386,6 +1430,7 @@ describe('the group notice on the send receipt', () => {
       userId: seeded.primaryUserId,
       changes: eventIds.map((eventId) => change({ eventId, title })),
       seeding: false,
+      kidJudge: stubbedCalendarJudge(DAY),
       now: DAY,
       fetch: wire.fetch,
     });
@@ -1596,6 +1641,7 @@ describe('the group notice on the send receipt', () => {
       userId: seeded.primaryUserId,
       changes: [],
       seeding: false,
+      kidJudge: stubbedCalendarJudge(DAY),
       now: QUIET,
       fetch: wire.fetch,
     });

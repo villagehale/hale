@@ -1,4 +1,4 @@
-import { classifyKidCalendarItem } from '~/lib/channel/linq/kid-event';
+import { dutyKidVerdict } from './scope';
 
 /**
  * Facts for duty lines (VIL-507, absolute zero fixed copy).
@@ -205,11 +205,11 @@ export function absorbDutyLine(weekly: string, line: string | null | undefined):
   return `${weekly.trimEnd()}\n${line.trim()}`;
 }
 
-/** Kid-word title only. A child's name alone does not make an adult title speakable. */
+/** True only when a kid verdict already says so. Unjudged is silence. */
 export function dutyTitleMayBeSpoken(title: string | null | undefined): boolean {
   const trimmed = title?.trim() ?? '';
   if (!trimmed) return false;
-  return classifyKidCalendarItem({ title: trimmed, childNames: [] });
+  return dutyKidVerdict(trimmed) === 'kid';
 }
 
 /**

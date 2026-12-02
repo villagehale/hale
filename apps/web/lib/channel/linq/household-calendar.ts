@@ -55,15 +55,9 @@ import {
 } from './group-pickup-claim';
 import { sharedGroupPickupClaimReader } from './group-pickup-claim-reader';
 import { groupTurnReadContext } from './group-turn-reader';
-import {
-  classifyKidCalendarItem,
-  splitKidEvent,
-  spokenBlockTitle,
-  titleForStorage,
-  withoutTeenTitles,
-} from './kid-event';
+import { splitKidEvent, spokenBlockTitle, titleForStorage, withoutTeenTitles } from './kid-event';
 
-export { classifyKidCalendarItem, splitKidEvent, titleForStorage };
+export { splitKidEvent, titleForStorage };
 import {
   createOutboundTransport,
   failedSendPatch,
@@ -606,25 +600,6 @@ function speakable(block: BusyBlock): boolean {
 }
 
 /** The title's kid and event when the group may hear the title; else its kid alone. */
-/** Whose event a kid-related title is, from the full roster. One child is that child.
- * Several children attach only when the title says a name that is on file. */
-function childIdForKidTitle(
-  title: string | null | undefined,
-  children: readonly { id: string; name: string | null }[],
-  kidRelated: boolean,
-): string | null {
-  if (!kidRelated) return null;
-  if (children.length === 1) return children[0]?.id ?? null;
-  if (!title) return null;
-  const names = children.flatMap((child) => {
-    const name = child.name?.trim() ?? '';
-    return name.length >= 2 ? [name] : [];
-  });
-  const kid = splitKidEvent(title, names, children.length)?.kid ?? null;
-  if (!kid) return null;
-  return children.find((child) => (child.name?.trim() ?? '') === kid)?.id ?? null;
-}
-
 function soleChildIsTeen(children: readonly { id: string }[], teens: ReadonlySet<string>): boolean {
   const only = children.length === 1 ? children[0] : undefined;
   return only !== undefined && teens.has(only.id);
@@ -879,9 +854,9 @@ function parseGoogleWhen(value: string | null, allDay: boolean): Date | null {
 type BlockRuling = { verdict: 'kid' | 'adult' | 'unsure'; childId: string | null };
 
 /**
- * A stored verdict wins over the keyword list. A parent's "that's mine" on the series
- * covers every instance. A model verdict is this event's own. With a judge wired, an
- * event that has neither is asked before it is stored; a held answer is silence.
+ * A stored verdict wins. A parent's "that's mine" on the series covers every instance.
+ * A model verdict is this event's own. With a judge wired, an event that has neither
+ * is asked before it is stored. No verdict, or a held answer, is silence.
  */
 async function blockRulings(
   database: Database,
@@ -979,7 +954,7 @@ async function blockRulings(
  * Remember one connection's calendar changes. Titles of non-kid events are not
  * written. Returns nothing the caller has to send; {@link narrateHouseholdCalendar}
  * does that for the whole family. A stored kid verdict, or one just judged, decides
- * `kidRelated`. The keyword list is only the fallback when no judge is wired.
+ * `kidRelated`. No verdict is not surfaced and not texted, so the next sweep can ask.
  */
 export async function rememberCalendarChanges(
   database: Database,
@@ -993,7 +968,7 @@ export async function rememberCalendarChanges(
     bothCalendars: boolean;
     now: Date;
     /** When set, a block with no stored verdict is judged before it is stored. Absent,
-     * the keyword check remains, which is what the group tests drive. */
+     * the block is unjudged: not surfaced, and not texted. */
     kidJudge?: { client: AgentClient; deadline: Date };
   },
 ): Promise<void> {
@@ -1008,13 +983,18 @@ export async function rememberCalendarChanges(
     // The teen check reads the arriving title, because someone else's title is dropped below
     // and a reader could no longer see that it named a teenager (rule #1).
     const ruling = rulingOf.get(change.eventId);
+    const unjudged = ruling === undefined;
+    if (unjudged) {
+      console.info(
+        { integrationId: input.integrationId },
+        'household calendar: unjudged, not surfaced',
+      );
+    }
     const [screened] = withoutTeenTitles(
       [
         {
           title: change.title ?? null,
-          kidRelated: ruling
-            ? ruling.verdict === 'kid'
-            : classifyKidCalendarItem({ title: change.title, childNames }),
+          kidRelated: ruling?.verdict === 'kid',
         },
       ],
       childNames,
@@ -1022,14 +1002,11 @@ export async function rememberCalendarChanges(
       soleChildIsTeen(input.children, teens),
     );
     const kidRelated = screened?.kidRelated === true;
-    // The arriving title is read here to find the kid and is stored only when it is the
-    // parent's own (VIL-651). An unanswered invite is kept, unannounced, so a later yes can be.
+    // The arriving title is stored only when it is the parent's own (VIL-651). An
+    // unanswered invite is kept, unannounced, so a later yes can be. The child is the
+    // one the judge named.
     const title = titleForStorage(kidRelated, spokenBlockTitle(change.standing, change.title));
-    const childId = ruling
-      ? kidRelated
-        ? ruling.childId
-        : null
-      : childIdForKidTitle(change.title, input.children, kidRelated);
+    const childId = kidRelated ? (ruling?.childId ?? null) : null;
     const [prev] = await database
       .select({
         startAt: schema.parentCalendarBlocks.startAt,
@@ -1048,14 +1025,16 @@ export async function rememberCalendarChanges(
     const startChanged =
       prev !== undefined && (prev.startAt?.getTime() ?? null) !== (stamp.start?.getTime() ?? null);
     const becameCancelled = change.status === 'cancelled' && prev?.status !== 'cancelled';
+    // A decided non-kid block is stamped so it is not retried as a group nudge. An
+    // unjudged block is not stamped: the next sweep can judge it and still announce it.
+    const decidedNotKid = !unjudged && !kidRelated;
     let announcedAt: Date | null;
     if (
       !prev &&
-      (input.seeding || !input.bothCalendars || !kidRelated || change.status === 'cancelled')
+      (input.seeding || !input.bothCalendars || decidedNotKid || change.status === 'cancelled')
     ) {
       announcedAt = input.now;
-    } else if (input.seeding || !input.bothCalendars || !kidRelated || becameCancelled) {
-      // A cancellation is not a group nudge. Stamp it so it is not retried.
+    } else if (input.seeding || !input.bothCalendars || decidedNotKid || becameCancelled) {
       announcedAt = prev?.announcedAt ?? input.now;
     } else if (startChanged) {
       announcedAt = null;
