@@ -239,8 +239,8 @@ export function parentSendReceiptEnabled(
  * VIL-749. Exactly `true`, with {@link parentSendReceiptEnabled} on. One text has one Linq
  * key in every form it goes in (threaded, plain, unmentioned, with an effect, as a card)
  * until Linq certainly refuses it, and a later try keeps it only where its words cannot
- * differ or nothing is bound to them. A router reply's later delivery writes new words, so
- * it never goes under an earlier delivery's key because of this flag.
+ * differ or nothing is bound to them. A router reply's key is the inbound turn's
+ * (`turn-reply:<id>:<bubble>`), so a re-run is the same send whether or not this flag is on.
  */
 export function oneLinqKeyPerMessage(): boolean {
   return isEnabled('one-linq-key-per-message') && parentSendReceiptEnabled();

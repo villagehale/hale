@@ -45,7 +45,7 @@ import {
 
 export type LinqMoment =
   /** The words go. `unclear`: their effect form was tried first, and Linq may have it. */
-  | { handled: false; unclear?: LinqUnclearEffect }
+  | { handled: false; unclear?: LinqUnclearEffect; ownKey?: true }
   /** A moment stood in for the words, which were not sent. `reactedAlone`: it was the
    * coach's tapback (VIL-680). */
   | {
@@ -347,7 +347,13 @@ export async function considerLinqReply(
   // A decline or a definite refusal did not land. An uncertain POST may have.
   if (sent.status === 'declined') return { handled: false };
   if (sent.status === 'not_sent') {
-    return { handled: false, ...(sent.unclear ? { unclear: sent.unclear } : {}) };
+    return {
+      handled: false,
+      ...(sent.unclear ? { unclear: sent.unclear } : {}),
+      // A certain refusal is not this bubble. The words that follow are their own send,
+      // or Linq repeats the refusal and the parent hears nothing.
+      ...(sent.certain ? { ownKey: true as const } : {}),
+    };
   }
   return sent.status === 'sent'
     ? { handled: 'effect', delivery: 'sent', providerMessageId: sent.providerMessageId }

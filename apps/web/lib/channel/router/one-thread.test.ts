@@ -215,7 +215,11 @@ describe('one parent, two doors, one conversation', () => {
 
     // Each answer left by the door its question came through.
     expect(transport.sent).toEqual([
-      { route: { channel: 'sms', to: PHONE }, body: 'Yes — from 10.' },
+      {
+        route: { channel: 'sms', to: PHONE },
+        body: 'Yes — from 10.',
+        sendKey: `turn-reply:${texted.channel_message_id}:0`,
+      },
       {
         route: {
           channel: 'imessage',
@@ -226,6 +230,7 @@ describe('one parent, two doors, one conversation', () => {
           service: null,
         },
         body: 'Sunday it opens at 11.',
+        sendKey: `turn-reply:${messaged.channel_message_id}:0`,
       },
     ]);
   });

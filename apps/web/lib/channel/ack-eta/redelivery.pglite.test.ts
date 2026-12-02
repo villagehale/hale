@@ -303,9 +303,10 @@ describe('VIL-717 · one inbound, delivered twice, one ack', () => {
 
     expect(ports.writes()).toBe(2);
     expect(linq.bubbles).toEqual([ACK, ANSWER]);
-    // The answer carries no caller key; both of the ack's attempts carry the same one.
+    // The ack keeps its own key and is not posted again: its receipt is that key.
+    // The answer keeps the inbound's key, so the two posts are two different sends.
     expect(linq.keys).toHaveLength(2);
-    expect(linq.keys[0]).toBe(linq.keys[1]);
+    expect(new Set(linq.keys).size).toBe(2);
   });
 
   it('a threaded ack Linq took but answered 409: no plain resend, one bubble', async () => {

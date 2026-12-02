@@ -420,7 +420,11 @@ describe("the founder's welcome note", () => {
     // Two sends: the note to the family, and the ack to the founder.
     expect(transport.sent).toEqual([
       { to: PARENT_PHONE, body: founderNote() },
-      { to: FOUNDER_PHONE, body: FOUNDER_NOTE_SENT_ACK },
+      {
+        to: FOUNDER_PHONE,
+        body: FOUNDER_NOTE_SENT_ACK,
+        sendKey: expect.stringMatching(/^turn-reply:[0-9a-f-]+:0$/),
+      },
     ]);
 
     const [note] = await messages(familyId, FOUNDER_NOTE_TEMPLATE_KEY);
@@ -546,7 +550,13 @@ describe("the founder's welcome note", () => {
       1,
     );
 
-    expect(transport.sent).toEqual([{ to: FOUNDER_PHONE, body: FOUNDER_NOTE_DECLINED_ACK }]);
+    expect(transport.sent).toEqual([
+      {
+        to: FOUNDER_PHONE,
+        body: FOUNDER_NOTE_DECLINED_ACK,
+        sendKey: expect.stringMatching(/^turn-reply:[0-9a-f-]+:0$/),
+      },
+    ]);
     expect(await messages(familyId, FOUNDER_NOTE_TEMPLATE_KEY)).toEqual([]);
     const [closed] = await offers();
     expect(closed?.fulfilledAt).toBeNull();

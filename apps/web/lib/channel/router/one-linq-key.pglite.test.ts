@@ -4,7 +4,7 @@ import { and, asc, eq, like } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChannelMessageReceivedJob } from '~/lib/channel/inbound-route';
 import { type LinqFault, fakeLinq, linqTimeout } from '~/lib/channel/linq/one-linq-key.fixture';
-import { createLinqPhoneTransport } from '~/lib/channel/linq/transport';
+import { LinqSendError, createLinqPhoneTransport } from '~/lib/channel/linq/transport';
 import type { PlanOffer } from '~/lib/channel/plan/offer';
 import { loadReconcileView } from '~/lib/channel/reconcile/view';
 import { createInboundBurst } from '~/lib/channel/router/burst';
@@ -542,23 +542,26 @@ describe('a reply sent with an effect, inside one delivery', () => {
     },
   );
 
-  it('with the flag off, as main: the words follow a 409 under a key of their own', async () => {
+  it('with the flag off, a 409 the effect may have landed is not a second bubble', async () => {
     vi.stubEnv(FLAG, 'false');
     const linq = linqWith([{ status: 409, landed: true }]);
     const job = await seedText();
 
-    await routeChannelMessage(routerDeps(linq, {}), delivery(job));
+    const result = await routeChannelMessage(routerDeps(linq, {}), delivery(job));
 
-    expect(new Set(linq.keys()).size).toBe(2);
-    expect(linq.bubbles).toEqual([ANSWER, ANSWER]);
+    // The reply's key is the inbound's whether or not the flag is on, so the words
+    // are the effect's send. Linq already took it: one bubble.
+    expect(result.status).toBe('agent_replied');
+    expect(new Set(linq.keys()).size).toBe(1);
+    expect(linq.bubbles).toEqual([ANSWER]);
   });
 });
 
 /**
- * A later delivery of a parent's text writes new words, with new offers and asks. They go
- * under no key an earlier delivery used, so what is recorded as said and asked is what went.
- * Each story is run with the flag on and off, and the two must be the same in everything that
- * is sent and everything that is written down.
+ * A later delivery of a parent's text does not write a second reply. The send key is the
+ * inbound's, so a retry is the same send, and a turn that already handed a bubble to Linq
+ * is claimed. Each story is run with the flag on and off, and the two must be the same in
+ * everything that is sent and everything that is written down.
  */
 describe('across deliveries a reply does what main does, flag on and flag off', () => {
   const OFFER = 'Want me to add Invented class?';
@@ -670,7 +673,7 @@ describe('across deliveries a reply does what main does, flag on and flag off', 
     ['a dropped connection', { drop: 'network', landed: true }],
     ['a 429 Linq took', { status: 429, landed: true }],
   ] as Array<[string, LinqFault]>)(
-    'a handler reply unclear (%s), then re-driven: two texts, two keys, and the second is the one recorded',
+    'a handler reply unclear (%s), then re-driven: the first text stands, and nothing new is sent',
     async (_n, fault) => {
       const told = await bothWays(() => ({
         faults: [fault],
@@ -678,15 +681,11 @@ describe('across deliveries a reply does what main does, flag on and flag off', 
         second: { handlers: [handlerSaying('new words')] },
       }));
 
-      expect(told.ended).toEqual([
-        expect.stringMatching(/^linq send failed/),
-        'handled',
-        'already_answered',
-      ]);
-      expect(told.bubbles).toEqual(['first words', 'new words']);
+      expect(told.ended).toEqual(['agent_failed', 'already_answered', 'already_answered']);
+      expect(told.bubbles).toEqual(['first words']);
       expect(told.sharedKeys).toBe(0);
-      expect(told.rows).toEqual([{ templateKey: null, status: 'sent', errorCode: null }]);
-      expect(told.thread).toEqual(['new words']);
+      expect(told.rows).toEqual([]);
+      expect(told.thread).toEqual([]);
       expect(told.handed).toEqual([]);
     },
   );
@@ -695,7 +694,7 @@ describe('across deliveries a reply does what main does, flag on and flag off', 
     ['unclear', [linqTimeout(true)], undefined],
     ['accepted, then the process dies', [], true],
   ] as Array<[string, LinqFault[], true | undefined]>)(
-    "a handler reply %s, then the coach's answer with an offer and a plan: they go, and are recorded",
+    "a handler reply %s is not followed by the coach's answer on the re-drive",
     async (_n, faults, dies) => {
       const told = await bothWays(() => ({
         faults,
@@ -704,12 +703,13 @@ describe('across deliveries a reply does what main does, flag on and flag off', 
         second: { coach: coachSaying(OFFER, { planOffer: PLAN }) },
       }));
 
-      expect(told.bubbles).toEqual(['first words', OFFER]);
+      expect(told.bubbles).toEqual(['first words']);
       expect(told.sharedKeys).toBe(0);
-      expect(told.offers).toEqual([{ title: 'Invented class', resolution: null }]);
-      expect(told.planned).toEqual([PLAN]);
-      expect(told.thread).toEqual([OFFER]);
-      expect(told.unconfirmed).toBe(false);
+      expect(told.offers).toEqual([]);
+      expect(told.planned).toEqual([]);
+      expect(told.thread).toEqual([]);
+      expect(told.ended[1]).toBe('already_answered');
+      expect(told.unconfirmed).toBe(!dies);
     },
   );
 
@@ -736,7 +736,7 @@ describe('across deliveries a reply does what main does, flag on and flag off', 
     },
   );
 
-  it("the coach's answer accepted, then the process dies: the next delivery says it again under its own key", async () => {
+  it("the coach's answer accepted, then the process dies: the next delivery sends nothing", async () => {
     const told = await bothWays(() => ({
       faults: [],
       dies: true,
@@ -744,13 +744,14 @@ describe('across deliveries a reply does what main does, flag on and flag off', 
       second: { coach: coachSaying(OFFER) },
     }));
 
-    expect(told.bubbles).toEqual(['first words', OFFER]);
+    expect(told.bubbles).toEqual(['first words']);
     expect(told.sharedKeys).toBe(0);
-    expect(told.offers).toEqual([{ title: 'Invented class', resolution: null }]);
-    expect(told.thread).toEqual([OFFER]);
+    expect(told.offers).toEqual([]);
+    expect(told.thread).toEqual([]);
+    expect(told.ended[1]).toBe('already_answered');
   });
 
-  it('several bubbles, then a crash: the keys by index are the ones main has shared since VIL-611', async () => {
+  it('several bubbles, then a crash: the bubble that went is not sent again', async () => {
     const told = await bothWays(() => ({
       faults: [],
       dies: true,
@@ -759,11 +760,12 @@ describe('across deliveries a reply does what main does, flag on and flag off', 
       second: { coach: coachSaying('one\ntwo') },
     }));
 
-    expect(told.bubbles).toEqual(['one', 'two']);
-    expect(told.sharedKeys).toBe(1);
+    expect(told.bubbles).toEqual(['one']);
+    expect(told.sharedKeys).toBe(0);
+    expect(told.ended[1]).toBe('already_answered');
   });
 
-  it('an effect reply accepted, then its claim lost: the next one goes under a key of its own', async () => {
+  it('an effect reply accepted, then its claim lost: the next delivery does not send another', async () => {
     vi.stubEnv('LINQ_EFFECTS_ENABLED', 'true');
     effect.chosen = CONFETTI;
     const told = await bothWays(() => ({
@@ -778,10 +780,10 @@ describe('across deliveries a reply does what main does, flag on and flag off', 
       second: { coach: coachSaying('new words') },
     }));
 
-    expect(told.posts.map((post) => post.effect)).toEqual(['confetti', 'confetti', 'confetti']);
-    expect(told.bubbles).toEqual(['first words', 'new words', 'new words']);
+    expect(told.posts.map((post) => post.effect)).toEqual(['confetti']);
+    expect(told.bubbles).toEqual(['first words']);
     expect(told.sharedKeys).toBe(0);
-    expect(told.thread).toEqual(told.bubbles);
+    expect(told.thread).toEqual(['first words']);
   });
 
   it('a refused answer sends nothing in its place, and the next delivery answers', async () => {
@@ -795,5 +797,130 @@ describe('across deliveries a reply does what main does, flag on and flag off', 
     expect(told.bubbles).toEqual([ANSWER]);
     expect(told.bubbles).not.toContain(APOLOGY);
     expect(told.sharedKeys).toBe(0);
+  });
+});
+
+describe('VIL-898 one inbound, one reply', () => {
+  it('a re-run after the send was accepted texts nothing new', async () => {
+    const linq = linqWith([]);
+    const job = await seedText();
+    const dying = routerDeps(linq, { coach: coachSaying('first words') });
+    const first = await routeChannelMessage(
+      { ...dying, transport: dyingAfterFirstSend(linq) },
+      delivery(job),
+    );
+    const second = await routeChannelMessage(
+      routerDeps(linq, { coach: coachSaying('other words') }),
+      delivery(job),
+    );
+
+    expect(first.status).toBe('agent_failed');
+    expect(second.status).toBe('already_answered');
+    expect(linq.bubbles).toEqual(['first words']);
+    expect(new Set(linq.keys())).toEqual(new Set([replyKey(job)]));
+  });
+
+  it('the same inbound processed twice produces one send key', async () => {
+    const linq = linqWith([]);
+    const job = await seedText();
+    const deps = routerDeps(linq, {
+      coach: coachSaying(ANSWER),
+      turns: {
+        ...auditTurnLedger(db.database),
+        recordAnswered: async () => Promise.reject(new Error('the function died')),
+      },
+    });
+
+    await routeChannelMessage(deps, delivery(job));
+    await routeChannelMessage(deps, delivery(job));
+
+    expect(new Set(linq.keys())).toEqual(new Set([replyKey(job)]));
+    expect(linq.bubbles).toEqual([ANSWER]);
+    const keys = await db.database
+      .select({ dedupeKey: schema.channelMessages.dedupeKey })
+      .from(schema.channelMessages)
+      .where(eq(schema.channelMessages.familyId, job.family_id));
+    expect(keys.flatMap((row) => (row.dedupeKey ? [row.dedupeKey] : []))).toEqual([
+      `turn-reply:${job.channel_message_id}:0`,
+    ]);
+  });
+
+  it('retries Linq once when the send was never accepted', async () => {
+    const linq = linqWith([]);
+    const real = createReplyTransport({ phone: createLinqPhoneTransport({ fetch: linq.fetch }) });
+    let calls = 0;
+    const transport: ChannelRouterDeps['transport'] = {
+      async send(input) {
+        calls += 1;
+        if (calls === 1) throw new LinqSendError('http_400', 400, true);
+        return real.send(input);
+      },
+    };
+    const job = await seedText();
+    const first = await routeChannelMessage(
+      routerDeps(linq, { coach: coachSaying(ANSWER), transport }),
+      delivery(job),
+    );
+    const second = await routeChannelMessage(
+      routerDeps(linq, { coach: coachSaying('other words'), transport }),
+      delivery(job),
+    );
+
+    expect(first.status).toBe('agent_replied');
+    expect(second.status).toBe('already_answered');
+    expect(calls).toBe(2);
+    expect(linq.bubbles).toEqual([ANSWER]);
+    expect(new Set(linq.keys())).toEqual(new Set([replyKey(job)]));
+  });
+
+  it('does not ask Linq a third time, and a later delivery sends nothing', async () => {
+    const linq = linqWith([]);
+    let calls = 0;
+    const transport: ChannelRouterDeps['transport'] = {
+      async send() {
+        calls += 1;
+        throw new LinqSendError('http_422', 422, true);
+      },
+    };
+    const job = await seedText();
+    const first = await routeChannelMessage(
+      routerDeps(linq, { coach: coachSaying(ANSWER), transport }),
+      delivery(job),
+    );
+    const second = await routeChannelMessage(
+      routerDeps(linq, { coach: coachSaying('other words'), transport }),
+      delivery(job),
+    );
+
+    expect(first.status).toBe('agent_failed');
+    expect(second.status).toBe('already_answered');
+    expect(calls).toBe(2);
+    expect(linq.bubbles).toEqual([]);
+    expect(vi.mocked(reportTurnFailures).mock.calls.length).toBeGreaterThan(0);
+  });
+
+  it('does not retry a send that may already have landed', async () => {
+    const linq = linqWith([]);
+    let calls = 0;
+    const transport: ChannelRouterDeps['transport'] = {
+      async send() {
+        calls += 1;
+        throw new LinqSendError('timeout', 0, false);
+      },
+    };
+    const job = await seedText();
+    const first = await routeChannelMessage(
+      routerDeps(linq, { coach: coachSaying(ANSWER), transport }),
+      delivery(job),
+    );
+    const second = await routeChannelMessage(
+      routerDeps(linq, { transport }),
+      delivery(job),
+    );
+
+    expect(first.status).toBe('agent_failed');
+    expect(second.status).toBe('already_answered');
+    expect(calls).toBe(1);
+    expect(linq.bubbles).toEqual([]);
   });
 });
