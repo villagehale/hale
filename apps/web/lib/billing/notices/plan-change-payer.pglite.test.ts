@@ -1,11 +1,7 @@
 import { type BillingNoticeEventFacts, schema } from '@hale/db';
 import { and, asc, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  recordPricingDirectCheckout,
-  sendPricingCheckoutCode,
-  verifyPricingCheckoutCode,
-} from '~/lib/billing/pricing-checkout';
+import { recordPricingDirectCheckout } from '~/lib/billing/pricing-checkout';
 import { dispatchLoopMessage } from '~/lib/channel/dispatch';
 import { loadClaimShadowContext } from '~/lib/channel/reconcile/candidate-rows';
 import {
@@ -21,6 +17,7 @@ import type { OpsPage } from '~/lib/monitoring/failure-page';
 import { assembleFamilyExport } from '~/lib/rights/export';
 import { scriptedClaimReader } from '~/lib/testing/claim-reader';
 import { type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
+import { BUYER_PROOF_HASH, sendAsBuyer, verifyAsBuyer } from '~/lib/testing/checkout-buyer';
 import type { BillingNoticeCompose, BillingNoticeFacts } from './compose';
 import { recordBillingNoticeIntent } from './record';
 import { stripAgedBillingNotices } from './retention';
@@ -1271,12 +1268,17 @@ async function boundByCode(userId: string, subscriptionId: string) {
         customer: `cus_${sessionId}`,
         subscription: subscriptionId,
         customer_details: { phone },
-        metadata: { source: 'pricing_direct', tier: 'plus', currency: 'CAD' },
+        metadata: {
+          source: 'pricing_direct',
+          tier: 'plus',
+          currency: 'CAD',
+          checkout_proof_sha256: BUYER_PROOF_HASH,
+        },
       },
     },
   });
   let code = '';
-  await sendPricingCheckoutCode(db.database, {
+  await sendAsBuyer(db.database, {
     sessionId,
     sender: {
       sendCode: async (input) => {
@@ -1285,7 +1287,7 @@ async function boundByCode(userId: string, subscriptionId: string) {
       },
     },
   });
-  const result = await verifyPricingCheckoutCode(
+  const result = await verifyAsBuyer(
     db.database,
     { sessionId, code },
     { onBound: async () => {} },

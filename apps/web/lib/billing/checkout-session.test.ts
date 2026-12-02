@@ -92,8 +92,9 @@ describe('paidCheckoutFactsFromStripeSession', () => {
 
 describe('checkoutSuccessUrl', () => {
   it('puts Stripe’s session placeholder on the marketing success page', () => {
-    expect(checkoutSuccessUrl('https://www.villagehale.com')).toBe(
-      `https://www.villagehale.com/checkout/success?session_id=${CHECKOUT_SESSION_ID_PLACEHOLDER}`,
+    const nonce = 'n'.repeat(43);
+    expect(checkoutSuccessUrl('https://www.villagehale.com', nonce)).toBe(
+      `https://www.villagehale.com/checkout/success?session_id=${CHECKOUT_SESSION_ID_PLACEHOLDER}&checkout_proof=${nonce}`,
     );
   });
 });

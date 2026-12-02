@@ -117,6 +117,19 @@ export const RATE_LIMITS = {
   // runaway loop behind a legitimate number from running up spend. Over the limit the
   // parent is answered gently and the turn is dropped, NOT silently swallowed.
   'sms-agent-turn': { limit: 20, windowSec: 3600 },
+  // The checkout success page state, per Stripe Checkout Session id, for the browser that
+  // proved it made the checkout or a signed-in parent of the family that paid. Each answer reads family rows and can make a Linq
+  // read of the payer's chat. The pending page polls every 4s for a minute, so a real
+  // payer sends about 16 in their busiest minute; 30 stays clear of that and a reload or
+  // two. Over it the route answers the Stripe facts alone, the same as a stranger gets.
+  'checkout-session-view': { limit: 30, windowSec: 60 },
+  // Naming the phone Stripe collected without the browser's proof, per Checkout Session,
+  // across the code and verify routes. A buyer in another browser names it once, enters a
+  // code in one to three tries and perhaps reloads; 10 an hour covers that, and nobody can
+  // search for the number. A window, not a lifetime count: a stranger who holds the
+  // id can stall a buyer without proof only while they keep naming numbers, and the buyer
+  // who holds the proof is never stalled. Fail-closed. A proven browser never spends one.
+  'checkout-unproven-phone': { limit: 10, windowSec: 3600 },
 } as const satisfies Record<string, RateLimitOptions>;
 
 export type RateLimitRoute = keyof typeof RATE_LIMITS;

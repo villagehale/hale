@@ -342,6 +342,34 @@ describe('checkoutViewFromSession on real billing rows', () => {
     expect(post.mock.calls[1]?.[0]).toContain(`ref ${two.familyId}.`);
   });
 
+  it('pages #ops once per session, however many hours the buyer keeps the page open', async () => {
+    const post = vi.fn().mockResolvedValue('sent');
+    const { familyId, parentUserId } = await familyThatAlreadyPaid();
+    const duplicate = purchase(familyId);
+    await startCheckout(familyId, parentUserId, duplicate.created);
+    await applyEvent(completedEvent(duplicate));
+    for (const minutes of [0, 61, 122]) {
+      const now = new Date((duplicate.created + 60 + minutes * 60) * 1000);
+      const page: CheckoutViewDeps['page'] = (database, ops) =>
+        pageOps(database, ops, { post, now });
+      expect(await view(duplicate, { page, now })).toEqual({ state: 'under_review' });
+    }
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['page_failed', 'page_not_configured'] as const)(
+    'tries again after %s, until one page has left',
+    async (outcome) => {
+      const { familyId, parentUserId } = await familyThatAlreadyPaid();
+      const duplicate = purchase(familyId);
+      await startCheckout(familyId, parentUserId, duplicate.created);
+      await applyEvent(completedEvent(duplicate));
+      const page = vi.fn().mockResolvedValue('paged').mockResolvedValueOnce(outcome);
+      for (let read = 0; read < 3; read += 1) await view(duplicate, { page });
+      expect(page).toHaveBeenCalledTimes(2);
+    },
+  );
+
   it('names a page that did not leave in the server log and keeps the review state', async () => {
     const { familyId, parentUserId } = await familyThatAlreadyPaid();
     const second = purchase(familyId);
@@ -732,6 +760,54 @@ describe('the check-in sentence', () => {
       checkInDue: true,
     });
     expect(findDirectChat).toHaveBeenCalledWith(PARENT_PHONE);
+  });
+
+  it('asks Linq once per session and keeps the same answer on every later read', async () => {
+    const due = await checkInFamily();
+    const env = armed(due.sinceBefore);
+    for (let read = 0; read < 3; read += 1) {
+      expect(await view(due.p, { env, findDirectChat: due.findDirectChat })).toEqual({
+        state: 'plan_active',
+        checkInDue: true,
+      });
+    }
+    expect(due.findDirectChat).toHaveBeenCalledTimes(1);
+
+    const other = await checkInFamily();
+    const elsewhere = vi.fn(async (): Promise<string | null> => 'chat_another');
+    for (let read = 0; read < 3; read += 1) {
+      expect(
+        await view(other.p, { env: armed(other.sinceBefore), findDirectChat: elsewhere }),
+      ).toEqual({ state: 'plan_active', checkInDue: false });
+    }
+    expect(elsewhere).toHaveBeenCalledTimes(1);
+  });
+
+  it('two tabs at once ask Linq once, and the one that cannot know the answer says so', async () => {
+    const { p, sinceBefore, findDirectChat, chat } = await checkInFamily();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let release: (chatId: string) => void = () => {};
+    const slow = vi.fn(
+      (): Promise<string | null> =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    );
+    const first = view(p, { env: armed(sinceBefore), findDirectChat: slow });
+    await vi.waitFor(() => expect(slow).toHaveBeenCalledTimes(1));
+    expect(await view(p, { env: armed(sinceBefore), findDirectChat })).toEqual({
+      state: 'plan_active',
+      checkInDue: false,
+    });
+    expect(warn).toHaveBeenCalledWith('checkout view: check-in read has no answer yet');
+    release(chat);
+    expect(await first).toEqual({ state: 'plan_active', checkInDue: true });
+    expect(await view(p, { env: armed(sinceBefore), findDirectChat })).toEqual({
+      state: 'plan_active',
+      checkInDue: true,
+    });
+    expect(findDirectChat).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it('is due for a parent whose only 1:1 text predates the group bit', async () => {

@@ -1,5 +1,6 @@
 'use client';
 
+import { CHECKOUT_PROOF_PARAM, CHECKOUT_REF_PARAM } from '@hale/types';
 import type { CaptureResult, PostHog } from 'posthog-js';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { type AnalyticsEvent, buildEvent } from './events';
@@ -52,7 +53,18 @@ export const POSTHOG_AUTOCAPTURE_URL_ALLOWLIST = [
 const LOGIN_LINK_CODE = /(\/|%2F)l(\/|%2F)[^/?#&\s"'\\]+/gi;
 const BEARER_PATH_TOKEN = /(\/|%2F)(rsvp|invite)(\/|%2F)[^/?#&\s"'\\]+/gi;
 const PREVIEW_QUERY = /([?&]|%3F|%26)preview(=|%3D)[^&#"'\\\s]*/gi;
-const SECRET_PARAMS = ['t', 'token', 'sig', 'u', 'code', 'state', 'session_id', 'email'];
+const SECRET_PARAMS = [
+  't',
+  'token',
+  'sig',
+  'u',
+  'code',
+  'state',
+  'session_id',
+  CHECKOUT_PROOF_PARAM,
+  CHECKOUT_REF_PARAM,
+  'email',
+];
 const SECRET_QUERY = new RegExp(
   `([?&#]|%3F|%26|%23)(${SECRET_PARAMS.join('|')})(=|%3D)[^&#"'\\\\\\s]*`,
   'gi',

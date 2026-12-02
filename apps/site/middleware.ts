@@ -10,6 +10,7 @@ import {
   pricingHeadlineOverrideActive,
 } from './lib/analytics/pricing-headline-flag';
 import { hasSecretQuery } from './lib/analytics/url-secrets';
+import { checkoutReturnRedirect } from './lib/billing/checkout-return';
 import { promoWindowOpen } from './lib/promo/holiday';
 import {
   CONSENT_GEO_HEADER,
@@ -55,7 +56,11 @@ function drawsPricingHeadline(pathname: string): boolean {
   return funnelViewForPath(pathname) === 'pricing_viewed' && promoWindowOpen(new Date(), {});
 }
 
-export default async function middleware(request: NextRequest) {
+export default async function middleware(request: NextRequest): Promise<Response> {
+  return (await checkoutReturnRedirect(request)) ?? pageMiddleware(request);
+}
+
+export async function pageMiddleware(request: NextRequest): Promise<Response> {
   const response = handleI18n(request);
   if (request.nextUrl.searchParams.has('promo_phase')) {
     stampShareSearch(response, request.nextUrl.search);

@@ -78,6 +78,8 @@ describe('RATE_LIMITS — generous enough to stay invisible', () => {
       'mcp-authorize',
       'rsvp',
       'teen-content-grant',
+      // Guessing which phone a buyer gave Stripe: a minute window would let a script search.
+      'checkout-unproven-phone',
     ]);
     for (const [route, opts] of Object.entries(RATE_LIMITS)) {
       if (hourWindow.has(route)) continue;

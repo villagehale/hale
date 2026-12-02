@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { type Database, schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -33,18 +34,48 @@ import {
   PRICING_ATTEMPT_CAP,
   PRICING_CODE_SEND_CAP,
   erasePricingCheckoutRows,
+  pricingSessionIdForRef,
   recordPricingDirectCheckout,
   recordPricingSubscriptionEnded,
-  sendPricingCheckoutCode,
-  verifyPricingCheckoutCode,
+  sendPricingCheckoutCode as sendCode,
+  snapshotFromStripeSession,
+  verifyPricingCheckoutCode as verifyCode,
 } from './pricing-checkout';
 
 const KEY = Buffer.alloc(32, 7).toString('base64');
 const NOW = new Date('2026-11-25T18:00:00.000Z');
 const NOON = new Date('2026-07-30T16:00:00.000Z');
 
+const PROOF = 'p'.repeat(43);
+const PROOF_HASH = createHash('sha256').update(PROOF).digest('hex');
+
 let db: TestDb;
 let serial = 0;
+
+/** The buyer's own browser. Requests without its proof are in the routes' test. */
+const buyer = {
+  proof: PROOF,
+  unprovenPhoneTryAllowed: async (): Promise<boolean> => {
+    throw new Error('a proven request named no phone');
+  },
+};
+
+type BuyerInput<T> = Omit<T, keyof typeof buyer>;
+
+function sendPricingCheckoutCode(
+  database: Database,
+  input: BuyerInput<Parameters<typeof sendCode>[1]>,
+) {
+  return sendCode(database, { ...buyer, ...input });
+}
+
+function verifyPricingCheckoutCode(
+  database: Database,
+  input: BuyerInput<Parameters<typeof verifyCode>[1]>,
+  deps?: Parameters<typeof verifyCode>[2],
+) {
+  return verifyCode(database, { ...buyer, ...input }, deps);
+}
 
 beforeAll(async () => {
   db = await createTestDb();
@@ -86,6 +117,7 @@ function paidEvent(id: string, phone: string, tier = 'plus', extra: Record<strin
           tier,
           sku: tier === 'plus' ? 'promo_plus_annual' : 'promo_max_annual',
           currency: 'CAD',
+          checkout_proof_sha256: PROOF_HASH,
           ...extra,
         },
       },
@@ -169,6 +201,51 @@ describe('pricing checkout payments', () => {
       .from(schema.pricingCheckoutPayments)
       .where(eq(schema.pricingCheckoutPayments.stripeSessionId, id));
     expect(rows).toHaveLength(1);
+  });
+
+  it('stores the proof hash, fills a row that has none, and never replaces one', async () => {
+    const id = sessionId();
+    const noProof = paidEvent(id, '+14165550103', 'plus', {
+      checkout_proof_sha256: 'A'.repeat(64),
+    });
+    await recordPricingDirectCheckout(db.database, noProof);
+    expect((await payment(id))?.checkoutProofHash).toBeNull();
+
+    await recordPricingDirectCheckout(db.database, paidEvent(id, '+14165550103'));
+    expect((await payment(id))?.checkoutProofHash).toBe(PROOF_HASH);
+
+    const other = createHash('sha256').update('another').digest('hex');
+    await recordPricingDirectCheckout(
+      db.database,
+      paidEvent(id, '+14165550103', 'plus', { checkout_proof_sha256: other }),
+    );
+    expect((await payment(id))?.checkoutProofHash).toBe(PROOF_HASH);
+  });
+
+  it('reads the proof hash from a retrieved session and stores null for a malformed one', () => {
+    const { object } = paidEvent('cs_test_snapshot', '+14165550103').data;
+    expect(snapshotFromStripeSession(object)?.proofHash).toBe(PROOF_HASH);
+    for (const value of ['', 'abc', PROOF_HASH.toUpperCase(), `${PROOF_HASH}0`]) {
+      const metadata = { ...object.metadata, checkout_proof_sha256: value };
+      expect(snapshotFromStripeSession({ ...object, metadata })?.proofHash).toBeNull();
+    }
+  });
+
+  it('applies its migration twice, and no two sessions can share a ref', async () => {
+    await db.applyMigration('0270_checkout_proof.sql');
+    await db.applyMigration('0270_checkout_proof.sql');
+    const id = sessionId();
+    await recordPricingDirectCheckout(db.database, paidEvent(id, '+14165550104'));
+    const ref = createHash('sha256').update(id).digest('hex').slice(0, 32);
+    await expect(pricingSessionIdForRef(db.database, ref)).resolves.toBe(id);
+    for (const bad of [ref.slice(1), ref.toUpperCase(), `${ref}0`, id, '', null, "' or 1=1"]) {
+      await expect(pricingSessionIdForRef(db.database, bad)).resolves.toBeNull();
+    }
+    const { rows } = await db.client.query<{ indexdef: string }>(
+      "select indexdef from pg_indexes where indexname = 'pricing_checkout_payments_ref_uniq'",
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.indexdef).toContain('UNIQUE');
   });
 
   it('stores a pricing checkout while billing notices are dark, and skips a normal checkout', async () => {
