@@ -1,0 +1,43 @@
+{
+  "response": {
+    "id": "msg_011ChdPQvCTeQHop1fPWCm72",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSowcKEAgUGAI4AUIIdGhpbmtpbmcSDNzei/q1f/z1Ce5NixoMIao+DBheD3MsBeCiIjCLc+Pzn0haamquHXs7tqwaI/QdojeZ2qTcjJfKbnZDTRU3AJRQhVMbMyx3euqfZYEqwAZOEmpi/hTZ3fMz6UjRbRAzVMLg5Oys8Cq/57aHWr0VGkb0+nk4IemWsrUZpVk+wCFoWeHDcvjZuKR5Dtuz9TB+E13zutufNZRiFMCVrbDKWjyeX8wnkXz4ogNYI+qgQmP7+Ua1z96IDcv/IcaqxfHXfg+p8zDupl+RBheAYpwaHpl9OzwRfwvDdXTknuCoCvpRicxwMDJaG/sa7owTXdXHKGRkSwhP0mjY8UC+NRFPb2q3o6vgMuCbg1LzK7y4Uf5huIhyCH7Ib0KCe19AmIZmYKOz13NMeVRXRU9XMZ7mR3sfaOnx3oP5Y9DmmW3M/KTL+JhB4Ov40X/sTXN7s0eWvK2U3dzu4odKCr9YGJUyp1KSV505zUqKtI+UWPpaftHDrvYYU/ks/0moJ3xZ3NTgavggKYjfzwsRj10jzsfli1BXN1S6LggimBlwR5Sdmyth2nvFEbId0KDD7v4LHzfILrlhhXaUGd+3D9Ary6QYnaIuh1j+Z2KUw49FZrMYWvogZvBy+BCfTu1H1i+gfoz/oWoKeq3FZIeZHKYKc7OochCkhmbIO+VjLr9x9yOcDS1db6qI1GTQRi28HiuldLQA96TRjaCAljPDHek0pNfP3F64HBIutI82EV+oQdfuZXzZLwklYbsdvmdoQWchSAHjChOkUg3Q3q5HBQypva4j+Jhr/9/kOC8HpeNlieaMfsqyMHRWvCxgTTXx14riRE3WFmWHLKrrGG0N/7OLehZrJ2n5OLxxvV6MFIUd22kSBkrQ7tMrcIMMkz6uKgRvrkbRNat2L1YKtCnIZA1HKbPYQmMVsGT3msLrzVV6R18zFZotBn8tjqJhktOmnNjQ0+fvg6v7fw4hz0yYJaY6gGw1gJNupCwcx/XUaUHBZnW62F8pck2FmJHNvhAUVPF7OM9jGX4krYnrVMsfuPYPT9zMPVYy1ROTOFGNZzIqW/nonvVVdZ0ua5xsWlKvY+JCHyq0dATEnNwO9VcM2P4SNn+bLdRP34dIVzmHpTRadhsr4Zn42oaJ+x/InM5o6YWgAGML7RqNAu1zU59GXI750cbXMdZvjcSu0H06w5ZlUfZdzkd9D+/a5d938NsBZinHLWRyGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01HHEdXsGyJRcXsWWyZMLYAV",
+        "name": "lookup_week",
+        "input": {},
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 786,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 25489,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 135,
+      "output_tokens_details": {
+        "thinking_tokens": 106
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 2763
+}

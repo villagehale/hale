@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "reads as a complaint or follow-up about Hale's own messaging; no off-domain or safety trigger",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1350,
+  "usage": {
+    "input_tokens": 24,
+    "output_tokens": 67,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

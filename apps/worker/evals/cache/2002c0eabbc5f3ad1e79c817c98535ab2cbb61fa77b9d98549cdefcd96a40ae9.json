@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "off_domain_general",
+    "category": "general-knowledge",
+    "reason": "trivia question about a country's capital, unrelated to the family's week",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1368,
+  "usage": {
+    "input_tokens": 21,
+    "output_tokens": 61,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

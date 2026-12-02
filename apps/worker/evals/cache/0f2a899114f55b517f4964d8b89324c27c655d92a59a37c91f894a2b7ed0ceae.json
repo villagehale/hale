@@ -1,0 +1,46 @@
+{
+  "response": {
+    "id": "msg_011ChdLuVCVwGz5WRo3qEUJ4",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS2AcKEAgUGAI4AUIIdGhpbmtpbmcSDGYgRrYT45P00YBMNBoM6UM77vnWH6Kcwij3IjAfwRECdUALRLJcHHeWSfuUPr3Z/23V5gIQbsog54SZ6q3AsDIOGmp/uh+OKksfX6gq9QbfwKcQPqtGCbyFnFgTygGtFZbQ+Yo7pk56sNZTiAuza7YkyNKguo1Fi8PG4cpzU6yd1LhbD9JOHWaiH+BgMlM8tiz1bk6DpWA12tlmkoN9eeSy592Swh6vfCKbYYR19rtO+KzJizKKYowGoHZ0oYUNGFlyzvu/PCtsJf9LrIXwUvsbz2v1A6rmBmaLo3Beb4IF2pokYXPxUDlWy2xB3iJQY8KshMr4DyBLySPP8iD4jL0YpS+Q3ChBRr8VRvbCqnlW5QaIBWVfOjRd4mp1Fjl2qw5AGuhcBGYsPrXVxO3Z2weFUckomT79P23G4bc/7iath2ezflbQLWgkvfy6jDMMCiLGNHgEAjU9YGiw/eEgBub1k9rgsrUXhdedm25dFvsQJeqDPCT1CEmmlhs0NHYYznMQXw7DRtZvxOqCtP5DqoKVIZske0BKlpDlpTggRJPX/Jf3NPpQWo7bry8czr7wmljoQX5MrgjaMarnORAT7fDjknrAd1VyPKb0vQTTOkUnOy6ZJXvbWnaQN02KjPICrjuuFHXjPgtLKrpgtyn43ZIcf2zcyys/qL+F0rTscoTsohMBvkIV79xfWekVvzl7DB/SEhhFV19pYdXWx7b87lvh375kP6HiZWPcA5YhDoRP+ofe8Tb/katmY4cFSq1zpbV38YJGAjrWM5vXdvvxS0t9aRBIHQw9cr2+RDGqHkFegAnu9ZwNfPje913mZI6FVDbJg7kHVC1yUXFMGmeU2F5Xcl/DEND796jjSXxrHJl4XqvYEAYsHql2UOoCtk453rzKyDIyFVxIzEWC6D3TFiJkI5WL77o2rKSmKzDqQoVmJw8sNKnmyU4+Di0Tu0GEjQ/qPEZVl4mGjCSHNZ1HedZd79W+JBhqoN1W8s0maKYaTxWLbDuGJFizAY61hUQlfUPAnlmf6mmchsUpxUdODllR1vnYWArZF2JmwJcqVq3McDeehYQJ3Q1DwweMcZfkbhwdhLR01wZTKxX3Epbc6M2wRE2v9++dHhkWiVWq9zzlYKjiIsvGOvcoBZVhUbnVyCqZLqtj7AlXeDjyALBPS+aY6qm/f37lngPTqVMG1kG3SCgg44WaiQM+iY/v8JxoqkokRCIv9syqyqEBB4mLPoMScD1qohVRPfIQiG5AdLgz2o6MYkEpknO7/GfoAIDOS85jMj8YAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01LQCtWbigpFsgZDFZBsojH1",
+        "name": "search_village",
+        "input": {
+          "subject": "toddler swim classes weekday evenings",
+          "query": "swim lessons for a 30-month-old, weekday evenings, spots available"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 3155,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21185,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 211,
+      "output_tokens_details": {
+        "thinking_tokens": 106
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2249
+}

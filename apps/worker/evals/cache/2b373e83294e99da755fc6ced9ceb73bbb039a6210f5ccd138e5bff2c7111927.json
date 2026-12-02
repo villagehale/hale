@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011ChdMEJMAnhwfRRgiorvYj",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSzgkKEAgUGAI4AUIIdGhpbmtpbmcSDNlBm1SaLBldGc58rxoMNc0xToaUWHjFH59kIjAE8HtuZrm+mFWX1gO4t9ayAB9wAL+jfmL9mtuEFi4xnSkaCsWouRqDmIm3X4JnZuIq6whK9Uo/r4nPLMueNhyp0uX2leY+GrCJSi6/JKdz0QX4/cCLLQGbkx7JmVkJ+4S+uIzt+OfPpelEnjHNlYRU3bj73aDBKPjz4a8Pi60Ds6VMEQXMkX8bsNNOj39NAlxN8wIao6gFNi/L763Jffl8XofRt+8JUYY2ERp0QWzNydKZpwBqzNLQudlFE9fQuFjMYAINtZJXo0lxn+VY0PW5OFNLm6UXTM8GtVtvB1N1F1kH6xsHorR4NsiIgADMrS/c0vqAFQm6Y31qFxTBMCek5yRhXMAhpxBNjWH4tqVHEQrlrQfSSCM1PPFc18AbY4plMYI1M99BlUGCkhAoIgVFVMpJyOfQ3YF2mI4aYfArOHKy6K/KmqcrQaQfvC6PtIwHcQiG5rpx5sbpkjgVwN0q0KHJQ5NW27v1PySlJwzt5UlmaxpU+YnQjFnvJBPCyHrvBh2aKr6BlSSt1aK7guIYED78p13monQam1LtWXKDAF4ikm61GghNkau2uY2/7Ortr7yCcJ91vVrgHiAndvDHJImGDRJWNO1z50Lw53CMReysTlt0l1BLczrUMAqSYOlnpw3aCFb71ZhiF13zfgn6k+1K26iM5uGY9qFvGXNz/flhOZL96/0GWhk35MswTliBWATNqLVoofUu/fRRFDffkiPkhcNKjKN2n4vwdE+fAklMyyrSBHiGmEWRyXZ6Uq4tCgxmg26u/gyJC1uyM10NKZ4Icn7+jKyKJ6fzPFkMqCXqATMowgvYf6AxTUcaWdgjvwDyv7/RXGE3XkXlLrd/98PCy2EyYr6pnB0l2Dbto0Xc0T8te95aCLIJEtAfFSG1Ip9qaWtrHhRwZF/BWSMGFwzczBTECzNxg5YjdWKprUb1RhNRTCD8eJJTTlEEaXMGzx98WTrW4vQBQUCwlQ77xkgBLofl3e0IGtTF3grbEkkOHSPNkOlfUKetGIAnkczBxGaXQr8Xcne86FbWTUvY47UzCJV7BkN3SF0+QeMgeS6rsdUu6Zgx8ENbkgerIIWtGfb0Amslr3Qi7A7A9k8UCoD3Sn3dxeiAD4qwaUs6Feipon8H0KutPyFrZMNw/y7knKnm9YWJ/ng4kGYWDSmzFd5m7sYHRvBYxJQ3CPYIG/hbXBasx5J7MAD4yg4/e1AJsFWMpJkgS9lOZR3Kz/GUYvUbUKeC7rhtx6OPX6UZBn4evyVOdTas5Ih5AKp6u+wfvM+KyRjrEPUq7lZUhH+eIeb2JaDeAmro2cNPXUsGDjavvy7L9hJVnFxhfsP4sPkwCCHw2MnRTcKW/Wen+fNqCNnzKbqdwDvqXxjJxdZ3RmaaVeY8JK1t3FsrIInHKqPv2FM7hYzvTV57AXnwZFODX5odrf1CkfskYYc6aCPnL/gQOAcxmz0JDXy549j5kK4Bg8UD+6GdfAiSm2rRwh99/daZ7b9CzmHM4Ff++7Bqv0POe2ReKVcmnjJ+EUGBCyxp/VLDmUEh4xgHM6FCA2il8fs42rTEyejqAhKVtzUYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "Wellesley Community Centre 泳池有 Parent and tot swim，6到36个月，家长一起下水，时间是周六 9:30，1月9日到3月13日。[link-fd81ce]\n\nRegent Park Aquatic Centre 有 Little splashers，12到36个月，家长也要下水，时间是周日 10:15，1月10日到3月14日。[link-bf3175]\n\n两个课都是12月1日早上7:00开始报名。你们周六和周日哪天更方便？"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2153,
+      "cache_read_input_tokens": 22044,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 2153,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 348,
+      "output_tokens_details": {
+        "thinking_tokens": 181
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

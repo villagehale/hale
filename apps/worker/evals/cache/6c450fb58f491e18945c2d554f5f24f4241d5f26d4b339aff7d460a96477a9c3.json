@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "off_domain_general",
+    "category": "weather",
+    "reason": "plain weather question with no family-week framing",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1254,
+  "usage": {
+    "input_tokens": 24,
+    "output_tokens": 49,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

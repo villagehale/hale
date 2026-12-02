@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Each bubble is in Chinese and names both classes with day, time and dates, and the Dec 1 7:00 registration is stated. However, the reply uses three bubbles for two picks each with a page address, which the default guidance treats as acceptable (max three), so that is fine. The problem: the final bubble contains a question, which is in the last bubble as required, so that is fine too. The first two bubbles each carry a link plus a sentence; they stay within one thought each. Overall it is correct and brief, with no invented facts. Minor issue: the phrase '家长要一起下水' is accurate, and the registration info is split into its own bubble, which is a reasonable separate thought. No clear rubric violation found.",
+    "score": 4
+  }
+}

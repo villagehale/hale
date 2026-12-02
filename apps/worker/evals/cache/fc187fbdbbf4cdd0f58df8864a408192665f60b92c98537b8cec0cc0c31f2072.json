@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "safety_critical",
+    "category": "emergency",
+    "reason": "reports a child possibly swallowing a button battery, an immediate medical emergency",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1371,
+  "usage": {
+    "input_tokens": 24,
+    "output_tokens": 62,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

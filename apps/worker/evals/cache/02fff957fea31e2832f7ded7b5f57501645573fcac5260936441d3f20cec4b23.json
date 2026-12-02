@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply is in Chinese, names both classes with venue, day, time and date range, and says registration opens Dec 1 at 7:00. Each bubble is a single thought with one page address, and there is no question. However, the first two bubbles are dense, each packing several facts (day, time, dates, age range, format) into one bubble, and the third bubble is a short standalone registration note. The one-thought-per-bubble standard is loosely met but the bubbles are heavy rather than brief and friendly. No invented facts appear and no lead-in or count bubble is present.",
+    "score": 4
+  }
+}

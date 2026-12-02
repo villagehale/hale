@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011ChdMFNs4RHz5RVavmF3AY",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQStQcKEAgUGAI4AUIIdGhpbmtpbmcSDENPOHYZWqyIYZ0+kxoMDlXR9No6NC88mboPIjBybhRW5zDMbbkTXSoXQL0KDF9kqIdOBEGpo/fLSYHiessdhdcYL13MqyzOCZmbr5wq0gbHClI35MLnS3qVDVteiMfh0sSQFAjo3L8CYVIezpdH+mkHoBKHS7c6QUMzyAE2Vzys/yuCtoVBy3vSp8fyQn0NVXxfn7YErcXWB/6HFsIIVD+N8w1WP+1R4dX6zQUm1ErLA6fq0oubvY1CSBN+G5ROLhO4465PCx3FbzdZ02piDxIKwW7xEfE3nmD0U6WeHuY8mqsk6ZydiaKj1upYA3GVPpRd0JUFSykstx9+hUGT8NPfM1xUySLyeCV6074V7zqR5DPt3MBNdrjoRptkVEJ/T8s1iwh8MckznOCsEWYN/TQmwBNsaBT49yOL+dHgmGQRW7UWX9iZeRhmLsXouT04srdhQDVx6hY631avnPFSFiC7ExFutLGCaXFz6VDicfMhO+2hU2WG+/58WzsoeiiMvyLckQKtDRlQt794g9MRyiiQ3zZ4LELvowHV4q1aAyl+n2LJjantSSuBdPdEQyRq9snL6Q+0vn+LkIPnBz1e4ob1scUsHXRNSk/C8AFy+rSCA0ZT/UWxGOjFpvI2to5Z0BPk25LB/WudrE9t1dhQSHlFR3CC0FCmDoePX6r84QyCeWFmFheVhn4X812PHqgrRJ59jvpPvU3UfLDSfJvxiMjJCL3iF+DNm7oDpGqCiMMABdL+Bkq4Ub2E6NkyCGWCJdmOeSWFLJPIwQ5kV6NGI8f16PYOLBxK6smObNuglDxmbXUXz3Nw3/K4DtvjYd0gXlU6/tP7OWoVxw4/81Fnajx0+JZPYHIbdZinEuEO+HblQXWd7DhFSGy4kjZEf80ev3+lrDzXibHIyzNDvhojLQSQk4e+PsviDARTZUsdRDkvILLC8+0teFaGPv38C0nKhj6et8LyB6jZfBGimjQxhWrxyzHBMS37Se3x6txu6v1kgI94K3yJhbtkfwOpQVKq0GK9oRWqS7sMY/bRz5ofZnEDgjAfso+LMYejiURlhxoOogvPlM2EOYdF+NbfCjznkWBfioKkK5Wr+CLcvH3h3AhnfqN59uqKttVkiI5UIFDxakynk+hj2O/r9qjC8CHjFGlh2JJjbXT7lZTHoUTOO5xyTlVLL9jFhvxnwg0cH6wXSyHIvXoXkLSd24Yd0kl6yVNhsA+t8CqoTe7TNeCS95CmGAE="
+      },
+      {
+        "type": "text",
+        "text": "Wellesley Community Centre 的 Parent and tot swim 很适合 20 个月的宝宝，6 到 36 个月，家长要一起下水。时间是周六 9:30，1 月 9 日到 3 月 13 日。[link-fd81ce]\n\nRegent Park Aquatic Centre 的 Little splashers 也合适，12 到 36 个月，家长同样下水。时间是周日 10:15，1 月 10 日到 3 月 14 日。[link-bf3175]\n\n两个班都是 12 月 1 日早上 7:00 开始报名。你更方便周六还是周日？我可以先帮你记到日历上。"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2128,
+      "cache_read_input_tokens": 22044,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 2128,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 329,
+      "output_tokens_details": {
+        "thinking_tokens": 110
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

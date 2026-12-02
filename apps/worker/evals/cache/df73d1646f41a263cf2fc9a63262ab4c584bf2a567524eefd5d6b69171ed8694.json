@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011ChdMjN3yVwDvLdEuCMbxY",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSqQcKEAgUGAI4AUIIdGhpbmtpbmcSDJnpltVD7eoOq8GWNhoMXCrZeyjAs38eq8XhIjDyKSLxaGJbzZU/OVu5v02MICFjklZAAELYw8Vzq3w0nr7tURMcBSbrxqGD39GaFEoqxgYkC0Kr1gTDwEMpYblYvhCAvuxjscheOPXMKkmaUO5wkvSyNeT+fFmCNkVo6B2DKcIv3qc9q38HF+c2WykxO5X9zfC2lRQm+SYjIiJXjS0TtlnKk7quFKQRgCRCyoKzgru51/BQJzBPJDXiUoZb9rtv7CghGoHjiF30VCOmJj3mTwT6OnUnWz6WN7t4LKuPD4XwC2WjOpFA14X1E3DMPoQ+Yy1V1pM2TZMxQGtxsIuQ6YApFMpdnp5cGiF31FgfLIuHriUe15Jiaa0TnSDvtd9hnqFJVwE5iKFR9CNMFpUTLWenBFsFkux2h1bUFDKtjeSBmFzgsN4UTfqQE5zC6wG7EJjo5xeS3yfv8kF0IzUhoHQu8Sr98IfyDarKBQdxrhSOaPZA2jtPag0Wc0p9FigRXCgKlwVMvLN00o78Q9NtQZyqYvCsGtciQv2oZAo95St8CBxi0kimNN81Ghb8q25lcSfcKYRSErsPTkrOL/BKiya46dcJJ2UPUBQZ7JuHb0GMegZIBJpktC6piSqlreqLVrSHlWAV4cumIYM0XDP5YDZ7PAcDXGbEQAECBTPgGMC/lLxzh0gRcAcX34NPLdMwyxgKP9TKK0J5g410Kyq/9dlsKuAIg2fLa1LC1UkZ5x64CCI+LOJcfT1/gKvntLn/x6iAHSw6BglzqzcJgO6Mx0SLuGobDJZ5xNIZRMzVPkYpFI0/GcsS682LPlcs9wNhySdZdfdogplSy92nfKe8F+5tA8yyCSiXKc/RRnj/YBERQQYlQIM1Cjj7SUXKTAu4M4nTwNlgGGQd2jQD3q7fz1F+5C8EZi2XFr92JMkwSIfMioQIbD6HpqZ2QNzdgA29xHAj/d2G50gKct3f2RCgj2oN8sTN731Yqlnjvn8fV466FH7VqylQycuJcXLvR/9cwoupLwcdP3KRdu3rRvLoIymqiDSecc3WrinD620Tj76Q+KaITwIesI/TrhjO62jy0JMgLJHMRcGB6vA0pd+V+SGMF9Jqnp3DevKsyF4Wu0jcGIiQ11q8u3OdAgpiV2dgPhOsQ8Har3HylU3z0vnJb78cjU5oA8iCFNwrmeGHumED7L5VO1er0KS9CvRc/SR+g/N2o/AhGAE="
+      },
+      {
+        "type": "text",
+        "text": "Nothing on your calendar today, and it's looking really wet (90% rain), so indoors is the move. Riverbend Community Centre has an indoor open play gym Saturdays 9 a.m. to noon, $6 per child, for ages 1 to 5, so it fits your toddler. That's per their program page, and I haven't confirmed it myself. [link-187000]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 296,
+      "cache_read_input_tokens": 23588,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 296,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 212,
+      "output_tokens_details": {
+        "thinking_tokens": 91
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

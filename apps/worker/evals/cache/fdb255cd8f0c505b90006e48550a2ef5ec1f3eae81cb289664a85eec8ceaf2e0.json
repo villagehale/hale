@@ -1,0 +1,45 @@
+{
+  "response": {
+    "id": "msg_011ChdMpeKQxB1u6Ak2ofmFV",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS+ggKEAgUGAI4AUIIdGhpbmtpbmcSDAzzRcRf7ihd2YvVhBoMvm7O+F+yTqWQYipdIjDb+zJl1QA2uQWdiPnhu97JxDxupqibDulPdq5+wzlOPwOvwewgWjUM/c70okau90sqlwiSgBbdYxSnAoRJDTXdxtKZq11WNXZiNLWGJcgUNIuSmjZeXYHC7qLKEIFfsMC2I2ayyI+EU1Y9mJc0fxq8fGHUWq6r/Gl6VX3TtfH/qK3mxeH5BdSwjokqcuYYI1KYaCwXdWyCHsmLglFzC2FKfL1MkQ8PVzP7GNIMHrN49XvdO4c9S1yJxB1MrR1iuzrUsKoQDxlO9YdwTgAzBnYR+7TkjRQStblBeDtLQKVBwHnxFF1PxkCqlsxA3cI5mzaOVo4Mx7uXFlgc3ZWTA0WqL/g+Q9IXCSznR/kvLeF1qwMI44CXIpm2KUXRJ31fBeReHsTnTVo6rmbrW6i16pnKs7Yzk4Y+1JRAegyxelewtqvPcN/lV4lUm/BoJgcVQ3qIUe9ZCmEe9EmympV+ujVnqBCW5Jy1Yuk/nRmErBHfNnlz+jHq8Gq4zpcTP18LF7C5BifLqiqoipxmriGRMxmVTthF8JhJUU/w24/jjaho/ejA0AfIEsbXDUE1no2L9+ZhEkKCQDus/ytzUz4GJH+14/ke0x4GEcQtv1MgaWU1ryOLVa2t9J34RIWZG+QE5/FR4BbkbXP9W5GLtz6TEIt3CMi/EhE8s8wGBl2nkAUAF8tNqZOYlNEkbvqZ846vYAxM4bRYBO0AR2xty/reqbzPmscokgZcqovNHPRzhoBQlh3PdrHKr/5/Gm0zTmeYGqfMRs/UwXdxcIFCzDX2JOSN8wIPbuKQW8jLXtb+RftTACIW0JKghi+mqs6gshkCaGehjVS8M6A/ZhJ5Ol+hDtxHZC70urmHsLuhJsKWT1SdnUdlJ+Gxli+Y11aVsBKfHzLf7Wwvdzj3CoKLbwfT9f3/YwNPcO5RMiuAgIbWzZlfp662nq+8A3RWHAgoVnc2b50mLJgv6JPIlJucX4eNFf7RXaYq6MZydvSjP/1Rt4tC5gcFtUC8dv4ilynTJe5oy4R2SuL6XmfcXvqXNBFKDLNRpE5mwIzSdPAE5AgYgQEVbW/9lE4Ij82ZBQ11xq9/5RMZybWm1c65l9g6web4wGTu0ItAM1deUoYvhalyL8nPTrRfgkqgBZUVZ1VhufV68zg2gtIBRbEE3vvA07LK1aa4xtWzw/uzXvf4FihiPeuLapT4ebR98jHHh6QpWuMbRCHgOTn3HE+epKLMBKPPCS1U5bnCSDUSA0xZXVp9JyJCa3CCyC4uhGfEXeju6DeFXqb5cnjRlmRNeqeZqfH57b+a9VWCaCWsTch+aylkPL4uiCedTIS56eCNA5LY6ggn+/GboONP1n00FRpdOa192Y4+8d7YeNjmgNgYce98MFh17Yei+QNdq4OUCD/56YGPCwDYVyX0fdl7xuCWzzUkI8g/hWXqHSZ8BSQ3IeS8ruTD6NFklZvKqSEgE4gYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01TjEYRsgeqNviXve7KszH7W",
+        "name": "react_to_parent_message",
+        "input": {
+          "reaction": "love",
+          "alone": false
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1391,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 19449,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 248,
+      "output_tokens_details": {
+        "thinking_tokens": 171
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

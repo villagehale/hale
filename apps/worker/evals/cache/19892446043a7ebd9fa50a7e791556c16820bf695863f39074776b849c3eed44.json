@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "parent asks to switch to English; no family-week, safety, or provider content",
+    "language": "es",
+    "language_request": "en"
+  },
+  "latencyMs": 1773,
+  "usage": {
+    "input_tokens": 34,
+    "output_tokens": 124,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

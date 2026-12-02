@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "routine health admin: checkup due date, family's own week",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1299,
+  "usage": {
+    "input_tokens": 24,
+    "output_tokens": 50,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

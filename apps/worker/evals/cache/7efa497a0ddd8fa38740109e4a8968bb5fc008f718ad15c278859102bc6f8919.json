@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "fragment reading as a reply to a question not visible; defaults to in_domain",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1391,
+  "usage": {
+    "input_tokens": 16,
+    "output_tokens": 58,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011ChdLzQvfvoVrciHvqooAP",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQStwkKEAgUGAI4AUIIdGhpbmtpbmcSDOuwxDNQJhkdZTDcdhoMiXsFOVaBC8OGuzriIjDtB+odsB0c6GoZUSEiA//eqR15Lvf0d5yyegxrinCmf/DT2bryJBSs3Ye+BwqDQdIq1Ajy8r1cfWxtwRkSOIlEoHKymBDGGJj3ZSMVvdVDG6uTROPIlNXv5ctWnh71gjyP56h5AZl9zafKfLYQ3a5oZqSPnN+yw76hBTW+EnSW3jlxF7nFAYaV/iEaXNnpzm49ndT02cbmHWn05WaHc/ZwvyGcWAZVnpiFFE9peN0TR/XK6maWe88gPpgceI8MPUErAF3mF//DXYwuegyweiW21NkDy0e62O1D40RKrQNgrsie8NWUKYgE17EKiI6fSocn+d4EyKawRYOcFxHMeshLl7lELbSlbSInQrcm4rBqbo2DO5VWPo3rnTsxWKySwyGqYyQ4KO/6epMWH8uVfMEcXmMT42ZS3HyCZLUvqS44p8ASaYYeUqNcgdcJfnfGb5tOVlIePZl5vKujjYW/LVhzkmX4/Jlkf+Vf9TDFW0kUYHKsG/FSgq6rE9JQlGhzC0YK8wgtE+mxJii1rMSYdNGw0L/73xWn8yudSz6+XOfgQNLYeQkwMWiOaybdx2cWiupg8Ah2/XwSrKrErcxXbfBFzM4eMoYB17vX7lBZs2cE7oSIRwV2MceQeAUJwKQvEFSImOWCbzjBbRHPX5voyTYVLGbv6Wz+C7KyqPxBqKnKP0CNNR1dTee7Of4RbvdVdUhtqCH8+GFwPW1oom6z8dvjh0X4sywivBXw44YrRNRhRIh9kO89UttJAIlgF0awSEp4I9+h6nYb93j0xE2DGgE0Y/CEZ7K6UMSUB9HaY9qoERmigPNDIx4XmgmttR4h2fn9z1bxwMOWn8Sx6FMRAJkRx+5utLOQAt48BiVVwCRnUtBShM5c2Xo9KgNchYuqMM5rrJxW8VndMQJb88q4tgP6O2CES4FKwSsM3pCucCIgTrXFx84aXy8bgQglVr3+MRJneh+827l1AlKyF9HUkIVc6Rru19tbffD3Oc55DkxfKdLJYGo548NeG9lrg4ldmpQyaETGR+JJKDt7pNgHBkLi/sClR2klO/19tMLf+QYXWjtnYful3J2gFa3weXzbnmdgE3exEUf4i2A4LsdG7FfSmVUmLlpZVAlPmxEshvfyLqpQxRVCgL5n8HdsrQkU14eWO05sJ58dBkY2tDRD8lZYQEY7horVPozV1kXLwCpSoMxbfaLFyQ/9jbjZmR6ZJbjBpJWpjps+vzMJVMmKblq3QTaM7lUlbE3ER9z32RxblnWr6ZCjV7ySTCwbRD682U5bfqqypEx9qjeLRtlODctK1/tTnyKeMM1xE3NJ40DyT+JRRWX0ef046qqw7HUJGs5DY1yJyYkVMdVFRAt8+p1b7grsDLb8L9bukx14uIbPcd9G8TrA+k1MrlGoprvty8Rtaa2r5143u01bwWz601nSSqeLgwp3qBYqq9FOETUWbEd6JD6LJE+26GzvTDmtRw18Prwi7cDv+PCP0sCoFmtmP2RsAfUYXss8TTTj7VM2ZOPlM0TPvrgd5h+eh1O4KMnjPqUDcs+PGAE="
+      },
+      {
+        "type": "text",
+        "text": "Parent and tot swim at Gellert Community Centre runs Tuesdays and Thursdays at 6pm, for 6 months to 3 years, and it has 3 spots left. Sebby fits. [link-a93d02]\n\nPreschool swim at Mold-Masters SportsPlex is Wednesdays at 5:30pm, for ages 2 to 4. It's full right now, but the waitlist is open. [link-f41e4b]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 3589,
+      "cache_read_input_tokens": 21185,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 3589,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 326,
+      "output_tokens_details": {
+        "thinking_tokens": 180
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3459
+}
