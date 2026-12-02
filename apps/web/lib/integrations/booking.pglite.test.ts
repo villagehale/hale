@@ -198,6 +198,8 @@ function harness(
       },
       timeZone: async () => 'America/Toronto',
       rereadEnvelope: async () => null,
+      // The kid judge, stubbed. These tests are about the booking write.
+      screenFamily: async () => 'kid',
     },
   };
 }

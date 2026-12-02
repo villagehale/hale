@@ -233,6 +233,8 @@ function alertPorts(
     threadMessage: threadProactiveMessage,
     timeZone: async () => FAMILY_TIMEZONE,
     rereadEnvelope: async () => null,
+    // The kid judge, stubbed. The sentinel below is the recorded model.
+    screenFamily: async () => 'kid',
   };
 }
 
