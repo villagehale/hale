@@ -44,6 +44,7 @@ describe('browser use watch api', () => {
       model: 'gpt-6-luna',
       modelParams: { reasoning: { effort: 'medium' } },
       maxCostUsd: 0.1,
+      keepAlive: 120,
       agentmail: false,
       browserSettings: { proxyCountryCode: null, record: false },
     });
@@ -55,10 +56,42 @@ describe('browser use watch api', () => {
       workspaceId: 'ws-1',
       model: 'gpt-6-luna',
       modelParams: { reasoning: { effort: 'medium' } },
-      browserSettings: { proxyCountryCode: null, record: false },
+      keepAlive: 120,
+      browserSettings: { proxyCountryCode: null, record: false, solveCaptchas: false },
       agentmail: false,
     });
     await expect(api.getRun('x')).rejects.toBeInstanceOf(BrowserUseApiError);
+  });
+
+  it('lists the session browser and stops it with PATCH action stop', async () => {
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    const fetchImpl = vi.fn(async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      if (url.includes('/browsers?')) {
+        return Response.json({
+          items: [{ id: 'br-1', status: 'active', agentSessionId: 's-1' }],
+          totalItems: 1,
+          pageNumber: 1,
+          pageSize: 10,
+        });
+      }
+      if (init.method === 'PATCH') return Response.json({ id: 'br-1', status: 'stopped' });
+      return new Response('nope', { status: 500 });
+    });
+    const api = browserUseWatchApi({ apiKey: 'test-key', fetch: fetchImpl });
+    expect(await api.browserForSession('s-1')).toBe('br-1');
+    await api.stopBrowser('br-1');
+    const list = calls[0];
+    expect(list?.url).toBe(
+      'https://api.browser-use.com/api/v4/browsers?agentSessionId=s-1&filterBy=active&pageSize=10&pageNumber=1',
+    );
+    expect((list?.init.headers as Record<string, string>)['X-Browser-Use-API-Key']).toBe(
+      'test-key',
+    );
+    const stop = calls[1];
+    expect(stop?.init.method).toBe('PATCH');
+    expect(stop?.url).toBe('https://api.browser-use.com/api/v4/browsers/br-1');
+    expect(JSON.parse(String(stop?.init.body))).toEqual({ action: 'stop' });
   });
 
   it('reads dollar strings and rejects junk', () => {

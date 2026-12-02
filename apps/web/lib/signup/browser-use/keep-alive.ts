@@ -1,7 +1,8 @@
 /**
- * Browser Use V4 `keepAlive` is integer seconds, 120–14400. Omitting it lets
- * the API default to 14400 (four hours). Hale always sends 900 (15 minutes)
- * and only leaves the browser running for a real login or parent hand-off.
+ * Browser Use V4 `keepAlive` is integer seconds, 120–14400. The default is
+ * 120 seconds. 14400 is the hard cap, not the default. Hale sends 900 (15
+ * minutes) and only leaves the browser running for a real login or parent
+ * hand-off.
  */
 export const CHECKOUT_KEEP_ALIVE_SECONDS = 900;
 
