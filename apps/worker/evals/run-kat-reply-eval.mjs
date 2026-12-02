@@ -6,9 +6,11 @@
  *
  *   node evals/run-kat-reply-eval.mjs --dry
  *   node evals/run-kat-reply-eval.mjs --cached-only
+ *   HALE_SPEND_LEDGER=... node evals/run-kat-reply-eval.mjs --live --max-usd N
  *
  * --cached-only exits 1 on a cache miss. It does not call a model. --dry prices
- * the worst case and exits 0. Do not pass --live from CI.
+ * the worst case and exits 0. --live records misses, then caches them. Do not
+ * pass --live from CI.
  */
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -22,6 +24,7 @@ import {
   JUDGE_MIN,
   cacheGet,
   cacheKey,
+  cachePut,
   dryReportLine,
   dryRequestPlanEntry,
   dryStandInText,
@@ -32,6 +35,7 @@ import {
   lazyAnthropic,
   makeCost,
   makeJudge,
+  noteUsage,
   readJudgeModel,
   totalUsd,
   withoutMessageCacheMarkers,
@@ -47,7 +51,7 @@ const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
 const unregister = register({ tsconfig: join(WEB_ROOT, 'tsconfig.json') });
 const importTs = (rel) => import(pathToFileURL(rel).href);
 
-function cachedAgentClient(tag, cachedOnly) {
+function cachedAgentClient(tag, cachedOnly, getClient, cost) {
   return {
     messages: {
       async create(params) {
@@ -85,7 +89,20 @@ function cachedAgentClient(tag, cachedOnly) {
           console.error(`agent cache miss in --cached-only mode (${tag}, key ${key}).`);
           process.exit(1);
         }
-        throw new Error('kat reply eval: refusing a live model call. Re-record on the DEV key.');
+        const response = await getClient().messages.create(request);
+        noteUsage(cost, request.model, response.usage);
+        const stored = {
+          id: response.id,
+          type: response.type,
+          role: response.role,
+          model: response.model,
+          stop_reason: response.stop_reason,
+          stop_sequence: response.stop_sequence,
+          content: response.content,
+          usage: response.usage,
+        };
+        await cachePut(key, { response: stored });
+        return stored;
       },
     },
   };
@@ -245,7 +262,16 @@ async function main() {
     console.error(`kat reply structural gate failed:\n${structural.join('\n')}`);
     process.exit(1);
   }
-  const cachedOnly = process.argv.includes('--cached-only') || !isDryRun();
+  const liveMode = process.argv.includes('--live');
+  const cachedOnly = process.argv.includes('--cached-only') || (!isDryRun() && !liveMode);
+  if (liveMode && process.argv.includes('--cached-only')) {
+    console.error('kat reply eval: pass only one of --live or --cached-only');
+    process.exit(2);
+  }
+  if (liveMode && isDryRun()) {
+    console.error('kat reply eval: pass only one of --live or --dry');
+    process.exit(2);
+  }
   installEvalSpendCap();
   const agent = await importTs(AGENT_SRC);
   const runtimeMod = await importTs(join(WEB_ROOT, 'lib', 'channel', 'coach', 'runtime.ts'));
@@ -309,7 +335,7 @@ async function main() {
           return { ok: true, reason: 'fixture' };
         },
       },
-      client: () => cachedAgentClient(`kat-reply:${fixture.id}`, cachedOnly),
+      client: () => cachedAgentClient(`kat-reply:${fixture.id}`, cachedOnly, getClient, cost),
       readFindTurn: async () =>
         fixture.findTurn === true ? { findTurn: true } : { findTurn: false, reason: 'not_find' },
       judgeFindReply: judgeMod.findReplyNotJudged,
