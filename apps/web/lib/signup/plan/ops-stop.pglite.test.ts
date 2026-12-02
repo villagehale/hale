@@ -13,6 +13,7 @@ import {
 } from '../browser-use/plan-engine';
 import { storeProviderSession } from '../browser-use/vault';
 import { recordSignupOffer } from '../store';
+import { TAKEOVER_LINK_ENABLED_ENV } from '../takeover/flag';
 import type { PlanNoticePart } from './bubbles';
 import {
   PLAN_OPS_STOP_ENABLED_ENV,
@@ -171,6 +172,7 @@ beforeEach(async () => {
   await db.database.delete(schema.authorizedSignupOffers);
   await db.database.delete(schema.browserUseSpend);
   vi.stubEnv(REGISTRATION_PLAN_RUN_ENABLED_ENV, 'true');
+  vi.stubEnv(TAKEOVER_LINK_ENABLED_ENV, '');
   vi.stubEnv('REGISTRATION_PREFLIGHT_ENABLED', '');
   // VIL-825. This file is the sweep with the engines' refusals off; run.pglite.test.ts lights them.
   vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', '');

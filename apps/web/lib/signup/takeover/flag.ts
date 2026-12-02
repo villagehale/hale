@@ -1,10 +1,14 @@
 /**
- * The takeover link (VIL-718). Off unless TAKEOVER_LINK_ENABLED is exactly `true`: `true\n`
+ * VIL-718 · one takeover link. Off unless TAKEOVER_LINK_ENABLED is exactly `true`: `true\n`
  * (a piped `echo` into `vercel env add`), `TRUE`, `1` and `on` stay off.
  *
- * On, a run that stops at a step only the parent can do keeps its browser for them. Off,
- * every one of those stops ends the run as before. It turns nothing else on. It is not lit
- * before VIL-718's link is on main: until then the parent gets the browser's own live view.
+ * On, a plan run that stops for a step only the parent can do (a sign-in wall, a code the
+ * site sent them, a passkey, a captcha) keeps its browser, and the parent gets one Hale link
+ * that opens it. When they tap done, the next sweep picks the same browser session back up.
+ * Off, every one of those stops ends the run exactly as before.
+ *
+ * It turns nothing else on: the plan lane keeps its own switch
+ * (REGISTRATION_PLAN_RUN_ENABLED), and the saved-login card keeps PROVIDER_CREDENTIALS_ENABLED.
  */
 import { isEnabled } from '@hale/flags';
 

@@ -34,6 +34,8 @@ export function parentTakesOverLiveView(
   if (outcome === 'needs_login' || outcome === 'ready_for_parent') return true;
   if (outcome === 'reached_checkout' || outcome === 'payment_not_approved') return true;
   if (outcome !== 'needs_human') return false;
+  // VIL-718 · a passkey too, which only a run the parent may take over names.
+  if (takeover && detail === 'passkey') return true;
   if (detail === 'session_not_found' || detail === 'captcha') return false;
   return PARENT_HANDOFF_DETAILS.has(detail);
 }

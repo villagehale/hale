@@ -2,6 +2,7 @@ import { presentUntrusted } from '@hale/agent';
 import type { AuthorizedSignupPlanResume } from '@hale/db';
 import { isEnabled } from '@hale/flags';
 import { takeoverLinkEnabled } from '../takeover/flag';
+import { type TakeoverPurpose, takeoverPurpose } from '../takeover/purpose';
 import { chargesNothing, compareCart, hasUnstatedPrice } from '../terms/cart';
 import type { CartDifference, CartRead, SignupTermsApproved } from '../terms/types';
 import { BrowserUseApiError } from './client';
@@ -26,9 +27,11 @@ import {
   settleBrowser,
   signupFacts,
   stopAndReadCost,
+  structuredOutput,
   sumCost,
   taskWithFacts,
   waitForRunUntil,
+  withAnswerFormat,
   withControl,
 } from './engine';
 import { browserUseSignupHardeningEnabled } from './flag';
@@ -38,13 +41,17 @@ import {
   BROWSER_USE_PAYMENT_OUTPUT_SCHEMA,
   BROWSER_USE_PLAN_OUTPUT_SCHEMA,
   BROWSER_USE_REVIEW_OUTPUT_SCHEMA,
+  type BrowserUsePlanDetail,
   type BrowserUseReviewOutput,
+  detailForLane,
   parsePaymentOutput,
   parsePlanOutput,
   parseReviewOutput,
   sameProviderHttpsUrl,
+  withPasskey,
 } from './outcome';
 import { witnessPage } from './page-witness';
+import { type QueuedTurnTracker, queueSessionRun } from './session-queue';
 
 /**
  * VIL-558 · carries out a parent's day-before plan at the open. One run joins the open
@@ -76,6 +83,24 @@ export const CHECKOUT_REVIEW_RUN_MAX_COST_USD = 1;
  * budget plus this stays inside the route's 800 s.
  */
 export const CHECKOUT_REVIEW_MIN_MS = 120_000;
+/** VIL-718 · the addendum of a run the parent may take over: the passkey stop, the page left for them. */
+export const TAKEOVER_SKILL = 'browser-use-takeover';
+/**
+ * VIL-718 · the skill for the turn after a takeover: the same plan, from the page the parent
+ * left, in the same browser.
+ */
+export const TAKEOVER_RESUME_SKILL = 'browser-use-takeover-resume';
+/** The resumed turn's cap. It may do most of the registration when the wall came early. */
+export const TAKEOVER_RESUME_RUN_MAX_COST_USD = 2;
+
+/** VIL-718 · the parent finished a takeover in this session's browser. */
+export interface PlanTakeoverResume {
+  sessionId: string;
+  browserId: string | null;
+  purpose: TakeoverPurpose;
+  /** Takeovers this plan has asked for so far, the finished one included. */
+  round: number;
+}
 
 export type PlanEngineOutcome =
   | BrowserUseEngineOutcome
@@ -99,6 +124,7 @@ export interface BrowserUsePlanCheckpoint {
 
 export type PlanEngineDetail =
   | BrowserUseEngineDetail
+  | BrowserUsePlanDetail
   | 'choice_unreadable'
   | 'no_saved_card'
   | 'security_code'
@@ -226,6 +252,18 @@ export interface BrowserUsePlanInput
    */
   onCheckpoint: (resume: PlanResumeToken) => Promise<boolean>;
   /**
+   * VIL-718 · whether the parent may be handed this run's browser by link. Then a stop for a
+   * step only they can do keeps the browser, a captcha included, and the run is told so. Not,
+   * and every stop and everything sent is what it was. The sweep says which for each run; a
+   * caller that does not has the flag's answer ({@link mayBeTakenOver}).
+   */
+  takeover?: boolean;
+  /**
+   * VIL-718 · set only on the sweep after the parent tapped done on a takeover: the run is
+   * the next turn of that session, in the browser the parent just used, not a new run.
+   */
+  takeoverResume?: PlanTakeoverResume | null;
+  /**
    * VIL-715 · called once on a confirmed registration, before the browser stops, to capture
    * the masked receipt, with no browser id when the run never reported one. Absent: no
    * receipt. A failure here never changes the outcome.
@@ -271,14 +309,9 @@ export interface BrowserUsePlanResult extends Omit<BrowserUseSignupResult, 'outc
   cartDifferences?: CartDifference[];
 }
 
-interface PlanTracker extends BrowserTracker {
+interface PlanTracker extends QueuedTurnTracker {
   /** Set before the checkout review run is created: from then on it may have placed the order. */
   reviewStarted: boolean;
-  /**
-   * VIL-825 · set just before the first run's create leaves the process: from then on a run
-   * may exist, even when no id comes back.
-   */
-  runAttempted: boolean;
 }
 
 /**
@@ -331,6 +364,75 @@ export function planFacts(input: BrowserUsePlanInput): Record<string, unknown> {
       ends_at: input.binding && choice.endsAt === choice.startsAt ? null : choice.endsAt,
     })),
   };
+}
+
+/** VIL-718 · the parent may be handed this run's browser by link. */
+export function mayBeTakenOver(input: Pick<BrowserUsePlanInput, 'takeover'>): boolean {
+  return input.takeover ?? takeoverLinkEnabled();
+}
+
+/** The task of a run the parent may take over carries the takeover addendum. Otherwise today's. */
+export async function withTakeover(
+  input: Pick<BrowserUsePlanInput, 'takeover'>,
+  deps: Pick<BrowserUseEngineDeps, 'loadTask'>,
+  task: string,
+): Promise<string> {
+  return mayBeTakenOver(input) ? `${task}\n\n${await deps.loadTask(TAKEOVER_SKILL)}` : task;
+}
+
+/** A run the parent may take over may answer `passkey`. Otherwise today's schema. */
+export function takeoverSchema(
+  input: Pick<BrowserUsePlanInput, 'takeover'>,
+  schema: Record<string, unknown>,
+): Record<string, unknown> {
+  return mayBeTakenOver(input) ? withPasskey(schema) : schema;
+}
+
+/**
+ * VIL-718 · the text of the turn after a takeover: the resume skill, then the run's own skill
+ * and facts as before, then the answer format (a queued turn takes no outputSchema). The
+ * parent signed in themselves, so the facts name no credential alias: this turn has no
+ * secret bindings to fill one.
+ */
+export function takeoverResumeText(input: {
+  resumeSkill: string;
+  runSkill: string;
+  facts: Record<string, unknown>;
+  purpose: TakeoverPurpose;
+  outputSchema: Record<string, unknown>;
+}): string {
+  const facts = { ...input.facts, credentials: null, takeover_done: input.purpose };
+  return withAnswerFormat(
+    `${input.resumeSkill.trim()}\n\n${taskWithFacts(input.runSkill, facts)}`,
+    input.outputSchema,
+  );
+}
+
+/**
+ * VIL-718 · queues the turn after a takeover on the session the parent used and records it
+ * at once, so a sweep that dies after this resumes the queued run instead of queueing another.
+ */
+export async function queueTakeoverTurn(
+  input: Pick<BrowserUsePlanInput, 'onCheckpoint'> & { takeoverResume: PlanTakeoverResume },
+  deps: BrowserUseEngineDeps,
+  tracker: QueuedTurnTracker,
+  text: string,
+): Promise<{ ok: true; runId: string } | { ok: false; detail: 'run_cancelled' | 'timeout' }> {
+  const resume = input.takeoverResume;
+  const queued = await queueSessionRun(deps, tracker, {
+    sessionId: resume.sessionId,
+    text,
+    maxCostUsd: TAKEOVER_RESUME_RUN_MAX_COST_USD,
+  });
+  if (!queued.ok) return queued;
+  await input.onCheckpoint({
+    phase: 'signup',
+    runId: queued.runId,
+    sessionId: resume.sessionId,
+    browserId: resume.browserId,
+    takeover: { purpose: resume.purpose, round: resume.round },
+  });
+  return queued;
 }
 
 /** The approval holds a session with no stated price, so this run has no limit to compare. */
@@ -423,6 +525,7 @@ async function tracked(
     sessionId: resume?.sessionId ?? null,
     reviewStarted: false,
     runAttempted: false,
+    turnTaken: false,
   };
   let result: BrowserUsePlanResult | BrowserUsePlanCheckpoint;
   try {
@@ -479,8 +582,56 @@ async function drivePlan(
   tracker: PlanTracker,
 ): Promise<BrowserUsePlanResult | BrowserUsePlanCheckpoint> {
   if (input.resume?.phase === 'paying') return resumePayment(input, deps, tracker, input.resume);
+  if (input.resume?.phase === 'takeover') {
+    // Its run is over: waiting on it again would read the same stop back.
+    throw new Error('a takeover is picked back up through takeoverResume');
+  }
+  // VIL-718 · the last takeover this plan asked for, kept on every checkpoint after it.
+  const lastTakeover = input.takeoverResume
+    ? { purpose: input.takeoverResume.purpose, round: input.takeoverResume.round }
+    : input.resume?.takeover;
+  const takeoverMark = lastTakeover ? { takeover: lastTakeover } : {};
+  const takeover = mayBeTakenOver(input);
+  // The same task and answer on a first turn and on one after a takeover: a bound plan's cart
+  // is read either way.
+  const runSkill = async () =>
+    withTakeover(input, deps, await boundSkill(input, deps, PLAN_SIGNUP_SKILL));
+  const outputSchema = takeoverSchema(
+    input,
+    input.binding ? BOUND_PLAN_OUTPUT_SCHEMA : BROWSER_USE_PLAN_OUTPUT_SCHEMA,
+  );
   let runId: string | null = input.resume?.runId ?? null;
   try {
+    if (!runId && input.takeoverResume) {
+      const resume = input.takeoverResume;
+      // Tracked before anything can throw, so a throw still stops the parent's browser.
+      tracker.sessionId = resume.sessionId;
+      tracker.browserId = resume.browserId;
+      const text = takeoverResumeText({
+        resumeSkill: await deps.loadTask(TAKEOVER_RESUME_SKILL),
+        runSkill: await runSkill(),
+        facts: planFacts(input),
+        purpose: resume.purpose,
+        outputSchema,
+      });
+      const queued = await queueTakeoverTurn(
+        { ...input, takeoverResume: resume },
+        deps,
+        tracker,
+        text,
+      );
+      if (!queued.ok) {
+        const unseen = planResult(
+          failure('error', queued.detail, { sessionId: resume.sessionId }),
+          'error',
+          queued.detail,
+          null,
+        );
+        // VIL-825. Browser Use took the turn and showed no run of it: hardened, one may exist.
+        return browserUseSignupHardeningEnabled() ? reportPayment(input, unseen) : unseen;
+      }
+      runId = queued.runId;
+    }
     if (!runId) {
       const profile = await ensureProfile(input, deps);
       if (!profile.ok)
@@ -491,14 +642,11 @@ async function drivePlan(
           null,
         );
 
-      const task = taskWithFacts(
-        await boundSkill(input, deps, PLAN_SIGNUP_SKILL),
-        planFacts(input),
-      );
+      const task = taskWithFacts(await runSkill(), planFacts(input));
       tracker.runAttempted = true;
       const run = await deps.api.createRun({
         task,
-        outputSchema: input.binding ? BOUND_PLAN_OUTPUT_SCHEMA : BROWSER_USE_PLAN_OUTPUT_SCHEMA,
+        outputSchema,
         ...ACTION_MODEL,
         browserSettings: {
           profileId: profile.profileId,
@@ -530,6 +678,7 @@ async function drivePlan(
           runId,
           sessionId: tracker.sessionId ?? null,
           browserId: tracker.browserId,
+          ...takeoverMark,
         },
       };
     }
@@ -555,17 +704,25 @@ async function drivePlan(
     if (waited.status === 'failed') return mayHavePaid('run_failed');
     if (waited.status === 'cancelled') return mayHavePaid('run_cancelled');
 
-    const output = parsePlanOutput(summary.output);
-    if (!output) return mayHavePaid('unreadable_output');
+    // A turn queued after a takeover has no outputSchema and may answer in JSON text.
+    const parsed = parsePlanOutput(
+      lastTakeover ? structuredOutput(summary.output) : summary.output,
+    );
+    if (!parsed) return mayHavePaid('unreadable_output');
+    const output = { ...parsed, detail: detailForLane(parsed.detail, takeover) };
     if (output.payment_details_entered) return mayHavePaid('payment_boundary');
     const live = waited.liveViewUrl;
 
     if (output.outcome !== 'reached_checkout') {
+      const kept = parentTakesOverLiveView(output.outcome, output.detail, takeover) ? live : null;
       return {
         ...stop(output.outcome, output.detail),
-        liveViewUrl: parentTakesOverLiveView(output.outcome, output.detail, takeoverLinkEnabled())
-          ? live
-          : null,
+        liveViewUrl: kept,
+        // VIL-718 · how long the browser stays open for a takeover: the run's keepAlive.
+        holdExpiresAt:
+          kept && takeover && takeoverPurpose(output.outcome, output.detail)
+            ? new Date(deps.now().getTime() + CHECKOUT_KEEP_ALIVE_SECONDS * 1000)
+            : null,
         cartTotalCents: output.cart_total_cents,
         passwordRejectionMessage: output.password_rejection_message,
         passwordRule: output.password_rule,
@@ -647,6 +804,7 @@ async function drivePlan(
       sessionId: ids.sessionId,
       browserId: tracker.browserId,
       reviewStarted: true,
+      ...takeoverMark,
     });
     tracker.reviewStarted = true;
     const review = await reviewCheckout(input, deps, tracker, ids.sessionId, free);
@@ -747,20 +905,23 @@ async function drivePlan(
       },
     });
   } catch (error) {
-    if (runId) await deps.api.cancelRun(runId).catch(() => undefined);
+    // A turn queued after a takeover that failed before it was handed back is on the tracker.
+    const going = runId ?? tracker.runId ?? null;
+    if (going) await deps.api.cancelRun(going).catch(() => undefined);
     if (error instanceof BrowserUseApiError) {
       const detail = apiErrorDetail(error);
       const failed = planResult(
-        failure('error', detail, { runId, sessionId: tracker.sessionId }),
+        failure('error', detail, { runId: going, sessionId: tracker.sessionId }),
         'error',
         detail,
         null,
       );
       // Once the review run exists it may have placed the order, as for a throw. Hardened
       // (VIL-825), so may the first run once it exists, or once its create left the process
-      // and got no answer: only a 4xx says no run was made.
-      const refused = error.status >= 400 && error.status < 500;
-      const firstRunMayExist = runId !== null || (tracker.runAttempted && !refused);
+      // and got no answer: only a 4xx says no run was made. Of a queued turn (VIL-718) only a
+      // 4xx to the queueing itself says so.
+      const refused = error.status >= 400 && error.status < 500 && !tracker.turnTaken;
+      const firstRunMayExist = going !== null || (tracker.runAttempted && !refused);
       return tracker.reviewStarted || (firstRunMayExist && browserUseSignupHardeningEnabled())
         ? reportPayment(input, failed)
         : failed;

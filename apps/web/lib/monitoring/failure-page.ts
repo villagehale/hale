@@ -306,6 +306,11 @@ export const OPS_PAGE_VOCABULARY = {
   registration_review_unread: {},
   /** VIL-825 · a first run nobody read, or one that says it entered payment details. No review ran. */
   registration_run_unread: {},
+  /** VIL-718 · a takeover text the model could not write: nothing went to the parent. */
+  takeover_unwritten: {
+    purpose: ['sign_in', 'code', 'passkey', 'captcha'],
+    moment: ['ask', 'unfinished'],
+  },
   /** An ops-stopped run whose ending cannot prove it left nothing at the provider. */
   registration_stop_unverified: {},
   /** VIL-756 · the same for a parent's own take-back. `notice` is what became of their text. */
@@ -475,6 +480,7 @@ const OPS_PAGE_PER_REF = [
   'registration_run_unread',
   // VIL-715: one family's registration each, so a second family's in the same hour pages too.
   'registration_text_unwritten',
+  'takeover_unwritten',
   'registration_terms_unreadable',
   'registration_receipt_unsent',
   'registration_receipt_unrecorded',
