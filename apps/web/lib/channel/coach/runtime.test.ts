@@ -163,21 +163,6 @@ describe('channelCoachRuntime', () => {
     expect(CHANNEL_COACH_MAX_TOKENS).toBe(2000);
   });
 
-  /** VIL-893: the coach's lit tools compile to a grammar over the API's limit when strict. */
-  it('runs the loop with its tools not strict', async () => {
-    let seen: boolean | undefined;
-    const p = ports({
-      runAgent: async (args) => {
-        seen = args.strictTools;
-        return answering('Move swim to Tue 4:30? YES to confirm.')(args);
-      },
-    });
-
-    await channelCoachRuntime(p).respond(turn(), []);
-
-    expect(seen).toBe(false);
-  });
-
   /**
    * The turn is grounded on the thread rather than on the job: C1 has already appended
    * the parent's message, so the runtime reads the conversation and never re-states the

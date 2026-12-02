@@ -1967,6 +1967,38 @@ describe('a grammar too large for strict tools (VIL-893)', () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['a 5xx', 500],
+    ['a stream error with no status', undefined],
+  ])('%s is not loosened, even when its text names the grammar', async (_name, status) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const create = vi.fn(async () => {
+      throw Object.assign(new Error('The compiled grammar is too large.'), { status });
+    });
+    await expect(run({ messages: { create } } as unknown as AgentClient)).rejects.toThrow(
+      'compiled grammar is too large',
+    );
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(loosened(warn)).toEqual([]);
+    warn.mockRestore();
+  });
+
+  it('loosens once per run: a grammar refusal after that is thrown, not resent', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let calls = 0;
+    const create = vi.fn(async (params: Sent) => {
+      calls += 1;
+      if (strictIn(params) || calls === 3) throw grammarRefusal();
+      return toolUseMessage('tu-1', 'get_child_profile', { childId: 'kid-1' }, usage(10, 5));
+    });
+    await expect(run({ messages: { create } } as unknown as AgentClient)).rejects.toThrow(
+      'compiled grammar is too large',
+    );
+    expect(create.mock.calls.map((c) => strictIn(c[0] as Sent))).toEqual([true, false, false]);
+    expect(loosened(warn)).toHaveLength(1);
+    warn.mockRestore();
+  });
+
   it('a run that already sent no strict tools does not send the same request twice', async () => {
     const create = vi.fn(async () => {
       throw grammarRefusal();
