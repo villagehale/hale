@@ -2522,7 +2522,14 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
      * The review's run fails; the first run's answer is lost in transit; or its create is, is
      * answered 503, or is refused.
      */
-    breaks?: 'review_fails' | 'first_read_drops' | 'create_drops' | 'create_5xx' | 'create_refused';
+    breaks?:
+      | 'review_fails'
+      | 'first_read_drops'
+      | 'create_drops'
+      | 'create_5xx'
+      | 'create_refused'
+      | 'create_unprocessable'
+      | 'solver_on';
     /** Lands while the first run is going. */
     midRun?: () => Promise<unknown>;
   }) {
@@ -2534,7 +2541,8 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
         created.push(String(JSON.parse(String(init.body)).task).split('\n')[0] ?? '');
         if (answers.breaks === 'create_drops') throw new TypeError('fetch failed');
         if (answers.breaks === 'create_5xx') return new Response('', { status: 503 });
-        if (answers.breaks === 'create_refused') return new Response('', { status: 422 });
+        if (answers.breaks === 'create_refused') return new Response('', { status: 402 });
+        if (answers.breaks === 'create_unprocessable') return new Response('', { status: 422 });
         return Response.json({ id: `run-${created.length}`, sessionId: 'bu-session-1' });
       }
       const index = /^\/runs\/run-(\d+)/.exec(path)?.[1];
@@ -2571,7 +2579,8 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
       if (path === '/sessions/bu-session-1/cost') {
         return Response.json({ sessionId: 'bu-session-1', totalCostUsd: '0.060000' });
       }
-      if (init.method === 'PATCH' && path.startsWith('/browsers/')) return Response.json({});
+      if (path.startsWith('/browsers/'))
+        return Response.json({ solveCaptchas: answers.breaks === 'solver_on' });
       throw new Error(`unexpected ${init.method} ${path}`);
     };
     const engine: BrowserUseEngineDeps = {
@@ -2729,6 +2738,36 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
     expect(on.second.created).toEqual([PLAN_SKILL]);
     expect((await steps(on.next.offerId)).map((s) => s.step)).not.toContain('plan_payment');
   });
+
+  // VIL-880. Hale never solves a captcha: a run that cannot be shown to have Browser Use's
+  // solver off is not let go on, and no one is asked to try again.
+  it.each<['solver_on' | 'create_unprocessable', string, string[]]>([
+    ['solver_on', '', ['registration_captcha_solver']],
+    ['solver_on', 'true', ['registration_run_unread', 'registration_captcha_solver']],
+    ['create_unprocessable', '', ['registration_captcha_solver']],
+    ['create_unprocessable', 'true', ['registration_captcha_solver']],
+  ])(
+    '%s, hardened %j: one run at most, the parent told, #ops paged',
+    async (breaks, flag, sites) => {
+      vi.stubEnv(HARDENING, flag);
+      const posted = stubOpsSlack();
+      const family = await boundFamily();
+      const engine = realEngine({ first: AT_CHECKOUT, breaks });
+      const { deps: d, notices } = deps(engine.runner);
+      const result = await runDueSignupPlans(db.database, { now: NOW }, d);
+      expect(summaryOf(result, family.offerId)).toEqual({
+        offerId: family.offerId,
+        outcome: 'error',
+        detail: 'captcha_solver',
+        notice: 'sent',
+      });
+      expect(engine.created).toEqual([PLAN_SKILL]);
+      expect(notices.map((n) => n.liveViewUrl)).toEqual([null]);
+      expect(posted).toEqual(sites.map((site) => page(site, family.offerId)));
+      await runDueSignupPlans(db.database, { now: new Date(NOW.getTime() + 5 * MIN) }, d);
+      expect(engine.created).toEqual([PLAN_SKILL]);
+    },
+  );
 
   // The offer leaves `submitting` before the parent's text, and `plan_finished` is written
   // after it. A sweep that dies in between leaves a run's id on a handed-back plan and no row

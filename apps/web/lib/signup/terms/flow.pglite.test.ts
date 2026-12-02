@@ -8,13 +8,13 @@ import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { withoutLinks } from '~/lib/format/link-shape';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
+import { runBrowserUsePlanForMode } from '../browser-use/assisted-engine';
+import { browserUseApi } from '../browser-use/client';
 import type {
   BrowserUsePlanCheckpoint,
   BrowserUsePlanInput,
   BrowserUsePlanResult,
 } from '../browser-use/plan-engine';
-import { runBrowserUsePlanForMode } from '../browser-use/assisted-engine';
-import { browserUseApi } from '../browser-use/client';
 import { storeProviderSession } from '../browser-use/vault';
 import type { SignupConsentReader } from '../consent-reader';
 import { AUTHORIZED_SIGNUP_ENABLED_ENV } from '../flag';
@@ -2166,6 +2166,9 @@ function realEngine(plan: Record<string, unknown>) {
         error: null,
         totalCostUsd: '0.0100',
       });
+    }
+    if (method === 'GET' && path.startsWith('/browsers/')) {
+      return Response.json({ solveCaptchas: false });
     }
     if (method === 'PATCH' && path.startsWith('/browsers/')) {
       stopped.push(path);

@@ -35,6 +35,9 @@ const IDENTITY: SignupIdentity = {
 
 type Route = { status?: number; body?: unknown };
 
+/** What Browser Use says of a browser it made as it was asked to. */
+const SOLVER_OFF: Route = { body: { solveCaptchas: false } };
+
 function fixtureFetch(routes: Record<string, Route | Route[]>) {
   const requests: { method: string; path: string; body: unknown; headers: Headers }[] = [];
   const fetchImpl = vi.fn(async (url: string, init: RequestInit) => {
@@ -47,7 +50,7 @@ function fixtureFetch(routes: Record<string, Route | Route[]>) {
       body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined,
       headers: new Headers(init.headers),
     });
-    const entry = routes[key];
+    const entry = routes[key] ?? (key.startsWith('GET /browsers/') ? SOLVER_OFF : undefined);
     const route = Array.isArray(entry) ? (entry.length > 1 ? entry.shift() : entry[0]) : entry;
     if (!route) throw new Error(`unexpected ${key}`);
     const status = route.status ?? 200;
@@ -276,7 +279,7 @@ describe('browser use signup engine', () => {
     expect(result.outcome).toBe('reached_checkout');
     expect(seeded).toEqual([]);
     expect(requests.some((r) => r.path.startsWith('/api/v4/profiles'))).toBe(false);
-    expect(requests.some((r) => r.path.startsWith('/api/v4/browsers'))).toBe(false);
+    expect(requests.some((r) => r.method === 'POST' && r.path === '/api/v4/browsers')).toBe(false);
   });
 
   it.each([
@@ -311,6 +314,7 @@ describe('browser use signup engine', () => {
     ['needs_human', 'captcha'],
     ['needs_human', 'session_not_found'],
   ] as const)('closes the browser on %s (%s)', async (outcome, detail) => {
+    vi.stubEnv('TAKEOVER_LINK_ENABLED', '');
     const summary = summaryWith({ outcome, detail, checkout_url: null, cart_total_cents: null });
     const { deps, requests } = setup({ ...happyRoutes(summary), ...costRoutes() });
     const result = await runBrowserUseSignup(input(), deps);
@@ -456,12 +460,118 @@ describe('browser use run settings, browser stop and session cost', () => {
     expect(seed?.body).toMatchObject({ proxyCountryCode: null });
   });
 
-  it('turns the CAPTCHA solver off on every browser Hale creates', async () => {
+  // VIL-880. Hale never solves a captcha, and Browser Use does unless each browser says not to.
+  it('turns the captcha solver off on every browser Hale creates, and on every run it makes', async () => {
     const { deps, requests } = setup({ ...happyRoutes(), ...costRoutes() });
     await runBrowserUseSignup(input(), deps);
-    const seed = requests.find((r) => r.method === 'POST' && r.path === '/api/v4/browsers');
-    expect(seed?.body).toMatchObject({ solveCaptchas: true });
+    const created = requests.filter(
+      (r) => r.method === 'POST' && ['/api/v4/browsers', '/api/v4/runs'].includes(r.path),
+    );
+    expect(created.map((r) => [r.path, r.body])).toEqual([
+      ['/api/v4/browsers', expect.objectContaining({ solveCaptchas: false })],
+      [
+        '/api/v4/runs',
+        expect.objectContaining({
+          browserSettings: expect.objectContaining({ solveCaptchas: false }),
+        }),
+      ],
+    ]);
   });
+
+  it('asks the browser itself, once, and goes on when it says the solver is off', async () => {
+    const { deps, requests } = setup({ ...happyRoutes(), ...costRoutes() });
+    const result = await runBrowserUseSignup(input(), deps);
+    expect(result.outcome).toBe('reached_checkout');
+    expect(
+      requests.filter((r) => r.method === 'GET' && r.path === `/api/v4/browsers/${AGENT_BROWSER}`),
+    ).toHaveLength(1);
+  });
+
+  it.each<[string, Route]>([
+    ['says its solver is on', { body: { id: AGENT_BROWSER, solveCaptchas: true } }],
+    ['does not say', { body: { id: AGENT_BROWSER } }],
+    ['says something else', { body: { id: AGENT_BROWSER, solveCaptchas: 'false' } }],
+  ])(
+    'a browser that %s: the run is cancelled, the browser stopped, nothing goes on',
+    async (_name, browser) => {
+      const { deps, requests } = setup({
+        ...happyRoutes(),
+        ...costRoutes(),
+        [`GET /browsers/${AGENT_BROWSER}`]: browser,
+        [`POST ${RUN}/cancel`]: { body: { id: runCreated.id, status: 'cancelled' } },
+      });
+      const result = await runBrowserUseSignup(input(), deps);
+      expect(result).toMatchObject({
+        outcome: 'error',
+        detail: 'captcha_solver',
+        liveViewUrl: null,
+        runId: runCreated.id,
+      });
+      const sent = requests.map((r) => `${r.method} ${r.path}`);
+      expect(sent).toContain(`POST /api/v4${RUN}/cancel`);
+      expect(sent).toContain(`PATCH /api/v4/browsers/${AGENT_BROWSER}`);
+      expect(sent).not.toContain(`GET /api/v4${RUN}`);
+      expect(sent.filter((line) => line === 'POST /api/v4/runs')).toHaveLength(1);
+    },
+  );
+
+  it('a browser that cannot be asked ends the run too', async () => {
+    const { deps, requests } = setup({
+      ...happyRoutes(),
+      ...costRoutes(),
+      [`GET /browsers/${AGENT_BROWSER}`]: { status: 503 },
+      [`POST ${RUN}/cancel`]: { body: { id: runCreated.id, status: 'cancelled' } },
+    });
+    const result = await runBrowserUseSignup(input(), deps);
+    expect(result).toMatchObject({ outcome: 'error', detail: 'api_error', liveViewUrl: null });
+    expect(requests.some((r) => r.path === `/api/v4${RUN}/cancel`)).toBe(true);
+  });
+
+  it('a project that may not turn it off (422) gets no run, and the ending says which', async () => {
+    const { deps, requests } = setup({
+      ...happyRoutes(),
+      ...costRoutes(),
+      'POST /runs': { status: 422, body: { detail: 'solveCaptchas is not available' } },
+    });
+    const result = await runBrowserUseSignup(input(), deps);
+    expect(result).toMatchObject({ outcome: 'error', detail: 'captcha_solver', runId: null });
+    expect(requests.filter((r) => r.method === 'POST' && r.path === '/api/v4/runs')).toHaveLength(
+      1,
+    );
+  });
+
+  it.each([
+    ['', null],
+    ['true', 'https://live.browser-use.com/s/fixture-live-view-token'],
+    ['TRUE', null],
+    ['true\n', null],
+  ])(
+    'a captcha, TAKEOVER_LINK_ENABLED %j: the parent gets the browser only when it is on, and nothing is tried again',
+    async (flag, live) => {
+      vi.stubEnv('TAKEOVER_LINK_ENABLED', flag);
+      const summary = summaryWith({
+        outcome: 'needs_human',
+        detail: 'captcha',
+        checkout_url: null,
+        cart_total_cents: null,
+      });
+      const { deps, requests } = setup({ ...happyRoutes(summary), ...costRoutes() });
+      const result = await runBrowserUseSignup(input(), deps);
+      expect(result).toMatchObject({
+        outcome: 'needs_human',
+        detail: 'captcha',
+        liveViewUrl: live,
+      });
+      expect(
+        requests.some(
+          (r) => r.method === 'PATCH' && r.path === `/api/v4/browsers/${AGENT_BROWSER}`,
+        ),
+      ).toBe(live === null);
+      expect(requests.filter((r) => r.method === 'POST' && r.path === '/api/v4/runs')).toHaveLength(
+        1,
+      );
+    },
+  );
 
   it('turns the proxy back on only for a provider that asks for it', async () => {
     const { deps, requests } = setup({ ...happyRoutes(), ...costRoutes() });
@@ -477,7 +587,9 @@ describe('browser use run settings, browser stop and session cost', () => {
     expect(result.liveViewUrl).not.toBeNull();
     expect(result.browserId).toBe(AGENT_BROWSER);
     expect(result.sessionCostUsd).toBeNull();
-    expect(requests.some((r) => r.path === `/api/v4/browsers/${AGENT_BROWSER}`)).toBe(false);
+    expect(
+      requests.some((r) => r.method === 'PATCH' && r.path === `/api/v4/browsers/${AGENT_BROWSER}`),
+    ).toBe(false);
     expect(requests.some((r) => r.path.endsWith('/cost'))).toBe(false);
   });
 

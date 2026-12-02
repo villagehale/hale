@@ -88,8 +88,12 @@ type Outputs = {
     | 'create_refused'
     | 'create_unanswered'
     | 'create_dropped'
+    /** Browser Use answered 422 to the create: it would not turn its captcha solver off. */
+    | 'create_unprocessable'
     /** Every question about the first run is answered with this status. */
     | number;
+  /** What the browser says of its captcha solver. Off when not given. */
+  solveCaptchas?: boolean | null;
 };
 
 /** `runningUntil`: a run reports `running` until the clock reaches that time (a long queue). */
@@ -111,7 +115,8 @@ function fakeFetch(
     const body = typeof init.body === 'string' ? JSON.parse(init.body) : {};
     log.push({ method, path, body });
     if (method === 'POST' && path === '/runs') {
-      if (outputs.planBreaks === 'create_refused') return new Response('{}', { status: 422 });
+      if (outputs.planBreaks === 'create_refused') return new Response('{}', { status: 402 });
+      if (outputs.planBreaks === 'create_unprocessable') return new Response('{}', { status: 422 });
       if (outputs.planBreaks === 'create_unanswered') return new Response('{}', { status: 500 });
       if (outputs.planBreaks === 'create_dropped') throw new TypeError('fetch failed');
       runs += 1;
@@ -168,7 +173,8 @@ function fakeFetch(
         totalCostUsd: run === 'run-1' ? '0.0400' : '0.0100',
       });
     }
-    if (method === 'PATCH' && path.startsWith('/browsers/')) return Response.json({});
+    if (path.startsWith('/browsers/'))
+      return Response.json({ solveCaptchas: outputs.solveCaptchas ?? false });
     if (path === '/sessions/bu-session-1/cost') {
       return Response.json({ sessionId: 'bu-session-1', totalCostUsd: '0.090000' });
     }
@@ -391,9 +397,149 @@ describe('day-before plan engine', () => {
     expect(result).toMatchObject({ outcome: 'sold_out', liveViewUrl: null, choiceIndex: null });
   });
 
+  // VIL-880. Hale never solves a captcha.
+  it('turns the captcha solver off on the one browser it makes, and asks that browser', async () => {
+    const { deps, log } = setup({ plan: CHECKOUT, payment: PAID });
+    await runBrowserUsePlanSignup(plan().input, deps);
+    const made = runPosts(log).filter((r) => r.body.browserSettings);
+    expect(made.map((r) => r.body.browserSettings)).toEqual([
+      expect.objectContaining({ solveCaptchas: false, proxyCountryCode: null }),
+    ]);
+    // Asked once, when it came up: the review and the payment run in the same browser.
+    expect(runPosts(log)).toHaveLength(3);
+    expect(log.filter((r) => r.method === 'GET' && r.path === '/browsers/browser-1')).toHaveLength(
+      1,
+    );
+  });
+
+  it.each(['', 'true'])(
+    'a browser whose captcha solver is on ends the first run, hardened %j: nothing is reviewed or paid',
+    async (hardening) => {
+      vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', hardening);
+      const { deps, log } = setup({ plan: CHECKOUT, payment: PAID, solveCaptchas: true });
+      const { input, steps } = plan();
+      const result = await runBrowserUsePlanSignup(input, deps);
+      expect(result).toMatchObject({
+        outcome: 'error',
+        detail: 'captcha_solver',
+        liveViewUrl: null,
+        // Hardened, a run that exists and nobody read may have charged (VIL-825).
+        charged: hardening ? 'unknown' : 'nothing',
+      });
+      expect(steps.filter((s) => s.step === 'payment')).toHaveLength(hardening ? 1 : 0);
+      expect(runPosts(log)).toHaveLength(1);
+      expect(log.some((r) => r.path.endsWith('/cancel'))).toBe(true);
+      expect(log.some((r) => r.method === 'PATCH' && r.path === '/browsers/browser-1')).toBe(true);
+    },
+  );
+
+  it('an unanswered question about the solver is asked again, and a third miss ends the run', async () => {
+    let asked = 0;
+    const answer = (misses: number) => {
+      const { deps, log } = setup({ plan: CHECKOUT, payment: PAID });
+      const getBrowser = deps.api.getBrowser;
+      deps.api.getBrowser = async (id) => {
+        asked += 1;
+        if (asked <= misses) throw new BrowserUseApiError(503, '/browsers');
+        return getBrowser(id);
+      };
+      return { deps, log };
+    };
+    const twice = answer(2);
+    expect(await runBrowserUsePlanSignup(plan().input, twice.deps)).toMatchObject({
+      outcome: 'completed',
+    });
+    asked = 0;
+    const thrice = answer(3);
+    expect(await runBrowserUsePlanSignup(plan().input, thrice.deps)).toMatchObject({
+      outcome: 'error',
+      detail: 'api_error',
+    });
+    expect(runPosts(thrice.log)).toHaveLength(1);
+    asked = 0;
+    const refused = setup({ plan: CHECKOUT, payment: PAID });
+    refused.deps.api.getBrowser = async () => {
+      asked += 1;
+      throw new BrowserUseApiError(404, '/browsers');
+    };
+    expect(await runBrowserUsePlanSignup(plan().input, refused.deps)).toMatchObject({
+      detail: 'api_error',
+    });
+    expect(asked).toBe(1);
+  });
+
+  it.each([
+    ['review', 'run-2', 2],
+    ['payment', 'run-3', 3],
+  ])(
+    'a %s run in a new browser that is not shown to be off is not trusted',
+    async (_name, newRun, runs) => {
+      const { deps, log } = setup({ plan: CHECKOUT, payment: PAID });
+      const getBrowser = deps.api.getBrowser;
+      deps.api.getBrowser = async (id) => ({
+        ...(await getBrowser(id)),
+        solveCaptchas: id !== 'browser-1',
+      });
+      const getRunEvents = deps.api.getRunEvents;
+      deps.api.getRunEvents = async (runId, after) => {
+        const page = await getRunEvents(runId, after);
+        return runId === newRun
+          ? {
+              ...page,
+              events: page.events.map((event) => ({
+                ...event,
+                data: { ...event.data, browser_session_id: 'browser-2' },
+              })),
+            }
+          : page;
+      };
+      const result = await runBrowserUsePlanSignup(plan().input, deps);
+      expect(result).toMatchObject({
+        outcome: 'needs_human',
+        detail: 'captcha_solver',
+        charged: 'unknown',
+      });
+      expect(runPosts(log)).toHaveLength(runs);
+    },
+  );
+
+  it('a project that may not turn it off (422) gets no run and charged nothing, hardened or not', async () => {
+    for (const hardening of ['', 'true']) {
+      vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', hardening);
+      const { deps, log } = setup({ plan: CHECKOUT, planBreaks: 'create_unprocessable' });
+      const result = await runBrowserUsePlanSignup(plan().input, deps);
+      expect(result).toMatchObject({
+        outcome: 'error',
+        detail: 'captcha_solver',
+        charged: 'nothing',
+        runId: null,
+      });
+      expect(runPosts(log)).toHaveLength(1);
+    }
+  });
+
+  it('a captcha, TAKEOVER_LINK_ENABLED on: the browser stays for the parent, and nothing is tried again', async () => {
+    vi.stubEnv('TAKEOVER_LINK_ENABLED', 'true');
+    const { deps, log } = setup({
+      plan: {
+        ...CHECKOUT,
+        outcome: 'needs_human',
+        detail: 'captcha',
+        choice_index: null,
+        cart_total_cents: null,
+      },
+    });
+    const result = await runBrowserUsePlanSignup(plan().input, deps);
+    expect(result).toMatchObject({ outcome: 'needs_human', detail: 'captcha' });
+    expect(result).toMatchObject({ liveViewUrl: LIVE, charged: 'nothing' });
+    expect(log.some((r) => r.method === 'PATCH')).toBe(false);
+    expect(runPosts(log)).toHaveLength(1);
+  });
+
   it.each(['session_not_found', 'captcha'] as const)(
     'closes the browser on needs_human %s',
     async (detail) => {
+      vi.stubEnv('TAKEOVER_LINK_ENABLED', '');
       const { deps, log } = setup({
         plan: {
           ...CHECKOUT,
