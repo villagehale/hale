@@ -141,6 +141,12 @@ import { traceAgentRun } from '~/lib/telemetry/langfuse';
 import { linkRef } from './activity-links';
 import { augmentCoachSkillForAutonomySwitchOff } from './autonomy-switch-off-tool';
 import { augmentCoachSkillForBubbles } from './bubbles';
+import {
+  type CalendarYesFact,
+  type CalendarYesRead,
+  augmentCoachSkillForCalendarYes,
+  loadCalendarYesGrounding,
+} from './calendar-yes-grounding';
 import { draftOriginForTurn, productionChannelDraftPort } from './draft';
 import { dropEmailOnlyTokens } from './email-only-tokens';
 import {
@@ -447,9 +453,52 @@ export interface ChannelCoachPorts {
    * no `photoFacts.keep`, no addendum, and propose_calendar_add is the one it was.
    */
   photoDatesEnabled?(): boolean;
+  /**
+   * VIL-889 · a calendar add that is still only drafted, and whether a Google
+   * Calendar is connected. Read only on a 1:1 turn while inbound photo dates are
+   * lit. Absent, or `{ status: 'none' }`, leaves the key and the addendum out.
+   * `{ status: 'unavailable' }` is a failed read, named by fault class — not
+   * "no draft is waiting".
+   */
+  loadCalendarYesGrounding?(familyId: string): Promise<CalendarYesRead>;
   runAgent(args: RunAgentArgs): Promise<RunAgentResult>;
   recordRun(run: ChannelRunRecord): Promise<void>;
   now(): Date;
+}
+
+/**
+ * The drafted-add fact for this turn, or null when the turn should not carry one.
+ *
+ * Dark, a group, and a family with no private draft all return null without a
+ * log: that is the ordinary turn. A reader that is not wired, or a read that
+ * fails, is logged by name and is not folded into "no draft" (rule #11). The
+ * claim gate still refuses a sentence about a row that was not written.
+ */
+async function calendarYesFactForTurn(
+  ports: ChannelCoachPorts,
+  turn: ChannelTurn,
+): Promise<CalendarYesFact | null> {
+  if (turn.audience !== 'direct' || !(ports.photoDatesEnabled?.() ?? false)) return null;
+  const load = ports.loadCalendarYesGrounding;
+  if (!load) {
+    console.info({ reason: 'not_configured' }, 'coach: calendar yes state unread');
+    return null;
+  }
+  let read: CalendarYesRead;
+  try {
+    read = await load(turn.familyId);
+  } catch (err) {
+    console.error(
+      { fault: err instanceof Error ? err.name : typeof err, reason: 'unavailable' },
+      'coach: calendar yes state unread',
+    );
+    return null;
+  }
+  if (read.status === 'unavailable') {
+    console.error({ fault: read.fault, reason: 'unavailable' }, 'coach: calendar yes state unread');
+    return null;
+  }
+  return read.status === 'grounded' ? read.fact : null;
 }
 
 export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRuntime {
@@ -699,6 +748,10 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
             instructions: `${withGroupLists.instructions}\n\n${askInPrivate.instructions}`,
           }
         : withGroupLists;
+      // VIL-889. Before the model writes: a calendar add that is still only a
+      // draft, and whether a calendar is connected. Absent on a dark turn, a
+      // group, and a family with no such draft, so those prompt bytes stay put.
+      const calendarYes = await calendarYesFactForTurn(ports, turn);
 
       // NO app link anywhere on this path, deliberately. The thread does the work and
       // the app is the receipts room a parent never needs, so a reply that sends them
@@ -729,6 +782,9 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         // so a turn that is plainly an answer to one of them can be treated as one, and a
         // turn that is not can stop claiming nothing is pending when something is.
         standingQuestions: turn.standingQuestions,
+        // VIL-889. Absent unless a drafted add is waiting on a lit 1:1 turn, so
+        // the ordinary turn's prompt bytes and cache prefix are untouched.
+        ...(calendarYes ? { calendarYes } : {}),
         // WHAT THE LAST ATTEMPT CLAIMED AND COULD NOT BACK (VIL-293). Absent on every
         // first attempt — the key does not appear at all rather than appearing empty, so
         // the ordinary turn's prompt bytes, and its cache prefix, are untouched.
@@ -792,20 +848,23 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
       const bubblesLit = turn.replyBubbles === true && turn.audience === 'direct';
       // VIL-680: the reaction verb and its addendum ride only a 1:1 turn the router lit.
       const reactLit = turn.reactions === true && turn.audience === 'direct';
-      const skillForTurn = augmentCoachSkillForBubbles(
-        augmentCoachSkillForReactions(
-          photoFacts
-            ? augmentCoachSkillForPhotoFacts(
-                augmentCoachSkillForPhotoFacts(
-                  coachSkill,
-                  await loadCronSkill('coach-photo-facts'),
-                ),
-                photoKeep ? await loadCronSkill('coach-photo-dates') : null,
-              )
-            : coachSkill,
-          reactLit ? await loadCronSkill('coach-reaction') : null,
+      const skillForTurn = augmentCoachSkillForCalendarYes(
+        augmentCoachSkillForBubbles(
+          augmentCoachSkillForReactions(
+            photoFacts
+              ? augmentCoachSkillForPhotoFacts(
+                  augmentCoachSkillForPhotoFacts(
+                    coachSkill,
+                    await loadCronSkill('coach-photo-facts'),
+                  ),
+                  photoKeep ? await loadCronSkill('coach-photo-dates') : null,
+                )
+              : coachSkill,
+            reactLit ? await loadCronSkill('coach-reaction') : null,
+          ),
+          bubblesLit ? await loadCronSkill('coach-bubbles') : null,
         ),
-        bubblesLit ? await loadCronSkill('coach-bubbles') : null,
+        calendarYes ? await loadCronSkill('coach-calendar-yes') : null,
       );
       if (photoFacts) {
         Object.assign(context, {
@@ -1330,6 +1389,7 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
     voiceMemosEnabled: linqVoiceMemosEnabled,
     photoFactsEnabled: inboundPhotoFactsEnabled,
     photoDatesEnabled: inboundPhotoDatesEnabled,
+    loadCalendarYesGrounding: (familyId) => loadCalendarYesGrounding(database, familyId),
     groupLeaveEnabled: linqGroupLeaveEnabled,
     groupLeaveCheck: (chatId) => groupLeaveEligibility({ chatId, explicitAsk: true }),
     emailReader: productionCoachEmailReader(database),
