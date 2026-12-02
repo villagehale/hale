@@ -999,6 +999,10 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   client: ports.client(),
                   maxSteps: MAX_STEPS,
                   maxTokens: MAX_TOKENS,
+                  // VIL-893. The coach's tools, all lit, compile to a grammar over the API's
+                  // limit, so a strict request is refused before the model runs. invokeTool
+                  // still parses every argument against its Zod schema.
+                  strictTools: false,
                   toolContext: { familyId: turn.familyId, actor: turn.parentUserId },
                   guardDeps,
                   ...(attachments.length > 0 ? { attachments } : {}),
