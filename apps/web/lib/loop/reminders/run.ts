@@ -252,6 +252,12 @@ export interface ReminderRunDeps {
     db: Database,
     args: { parentUserId: string; eventRef: string; offset: ReminderOffset; now: Date },
   ) => Promise<boolean>;
+  /**
+   * VIL-937. Opening instants of sequences this family already finished. A due
+   * reminder whose event starts at one of them is suppressed. Injected so the
+   * no-DB unit tests can stub it; production uses the shared query.
+   */
+  registeredOpeningInstants: (db: Database, familyId: string) => Promise<Set<number>>;
   /** Never writes the COMPOSE_HELD mark: only `holdForCompose` does, so no hold can be
    * written without the try count and the next-try time that bound it (VIL-625). */
   markStatus: (
@@ -611,6 +617,7 @@ export function defaultReminderRunDeps(): ReminderRunDeps {
     loadNameLevel: async (db, userId) => (await loadLoopPrefsView(userId, db)).childNameLevel,
     loadPrefs: (db, userId) => loadLoopPrefsView(userId, db),
     parentPhone: resolveSendablePhone,
+    registeredOpeningInstants,
   };
 }
 
@@ -886,7 +893,7 @@ async function fireDueReminders(
   ): Promise<{ kind: 'known'; instants: Set<number> } | { kind: 'lookup_failed' }> => {
     const cached = registeredOpens.get(familyId);
     if (cached) return cached;
-    const loaded = registeredOpeningInstants(db, familyId).then(
+    const loaded = deps.registeredOpeningInstants(db, familyId).then(
       (instants) => ({ kind: 'known' as const, instants }),
       (err: unknown) => {
         console.info(

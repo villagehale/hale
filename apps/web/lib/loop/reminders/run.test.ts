@@ -139,6 +139,7 @@ function makeDeps(over: Partial<ReminderRunDeps> = {}) {
     loadPrefs: async () => DEFAULT_LOOP_PREFS,
     parentPhone: async () => null,
     recordAgentRun: async () => {},
+    registeredOpeningInstants: async () => new Set(),
     ...over,
   };
   return { deps, enqueued, marked, held, reanchored, upserts, captured, audited };
@@ -231,6 +232,20 @@ describe('runReminderCron — Phase B fire (the check-at-send trust gate)', () =
     expect(result).toMatchObject({ due: 1, fired: 0, cancelled: 1 });
   });
 
+  it('VIL-937: suppresses a due reminder whose event starts at a finished registration', async () => {
+    vi.stubEnv('LOOP_SEND_ENABLED', 'true');
+    const { deps, enqueued, marked } = makeDeps({
+      loadDueReminders: async () => [dueRow()],
+      loadEvent: async () => liveEvent(),
+      registeredOpeningInstants: async () => new Set([SUMMER_START.getTime()]),
+    });
+    const result = await runReminderCron({} as never, deps, NOW_T1H);
+
+    expect(enqueued).toHaveLength(0);
+    expect(marked).toEqual([{ id: 'r1', status: 'suppressed', reason: 'already_registered' }]);
+    expect(result).toMatchObject({ due: 1, fired: 0, suppressed: 1 });
+  });
+
   it('NEVER enqueues a due reminder whose event no longer exists — marks it cancelled', async () => {
     vi.stubEnv('LOOP_SEND_ENABLED', 'true');
     const { deps, enqueued, marked } = makeDeps({
@@ -267,6 +282,9 @@ describe('runReminderCron — Phase B fire (the check-at-send trust gate)', () =
     const { deps, enqueued, marked } = makeDeps({
       loadDueReminders: async () => [dueRow()],
       loadEvent: async () => liveEvent(),
+      registeredOpeningInstants: async () => {
+        throw new Error('openings unread');
+      },
     });
     const result = await runReminderCron({} as never, deps, NOW_T1H);
 
@@ -274,7 +292,7 @@ describe('runReminderCron — Phase B fire (the check-at-send trust gate)', () =
     expect(marked).toEqual([{ id: 'r1', status: 'scheduled', reason: 'send_pending' }]);
     expect(result).toMatchObject({ fired: 1, suppressed: 0 });
     expect(info).toHaveBeenCalledWith(
-      { familyId: 'fam-1', fault: 'TypeError', skipped: 'lookup_failed' },
+      { familyId: 'fam-1', fault: 'Error', skipped: 'lookup_failed' },
       'reminder: registered-opening lookup failed, not suppressed',
     );
     info.mockRestore();
