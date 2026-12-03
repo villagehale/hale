@@ -154,14 +154,6 @@ export const FLAGS = [
   exact('going-count', 'GOING_COUNT_ENABLED'),
   exact('google-push-sync', 'GOOGLE_PUSH_SYNC_ENABLED'),
   exact('google-write-scopes', 'GOOGLE_WRITE_SCOPES_ENABLED'),
-  exact('holding-line', 'HOLDING_LINE_ENABLED', {
-    parser: 'trimmed-not-false',
-    default: true,
-  }),
-  // VIL-717. A slow 1:1 ask (a registration, research, a find) gets a model-written ack
-  // with a time from facts, and one honest note if that time passes with no answer.
-  // Exact `true`; anything else, `true\n` included, is off.
-  exact('ack-eta', 'ACK_ETA_ENABLED', { envOnly: true }),
   exact('inbound-burst', 'INBOUND_BURST_ENABLED', {
     parser: 'trimmed-not-false',
     default: true,

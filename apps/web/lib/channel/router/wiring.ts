@@ -10,7 +10,6 @@ import { UNDO_WINDOW_HOURS, reverseExecutedCalendarAction } from '~/lib/actions/
 import { recordSchoolBreak } from '~/lib/care/school-break/facts';
 import { createSchoolBreakReplyReader } from '~/lib/care/school-break/reply';
 import { recordWeekdayCare } from '~/lib/care/weekday';
-import { ackEtaRouterPorts } from '~/lib/channel/ack-eta/production';
 import {
   defaultActivityPromisePorts,
   loadOpenActivityPromise,
@@ -119,8 +118,6 @@ import {
   villageIntroHandler,
   weekdayCareHandler,
 } from './handlers';
-import { createHoldingLine } from './holding-line';
-import { createHoldingTapback } from './holding-tapback';
 import {
   type OpenQuestionReader,
   type OpenQuestionReaderOptions,
@@ -885,12 +882,6 @@ export function channelRouterDeps(database: Database): ChannelRouterDeps {
     // The words a broken turn gets, on the same lazy client the screen and the general
     // answer use — one key, one failure story, resolved only by the turn that needs one.
     apology: createTurnApology(screenClient),
-    // The one line a slow answer gets first, on the same lazy client.
-    holdingLine: createHoldingLine(screenClient),
-    holdingTapback: createHoldingTapback(screenClient),
-    // VIL-717 · the ack a slow 1:1 ask gets, and its promise. Dark unless ACK_ETA_ENABLED is
-    // exactly `true`; the same lazy client, built only when an ack is due.
-    ackEta: ackEtaRouterPorts(screenClient),
     sendParentReaction: reactToParentMessage,
     floodLine: createFloodLine(screenClient),
     // The C2 seam (VIL-221), now the real runtime. The stub it replaces is kept as the

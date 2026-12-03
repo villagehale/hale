@@ -172,7 +172,6 @@ const KNOWN_HOLES: ReadonlyArray<{ issue: 'VIL-859'; line: number; wire: string;
 const DOORS = [
   'app/api/cron/drain/route.ts#runTeamScheduleDriverLeg.portsFor createOutboundTransport',
   'lib/auth/claim-code-sender.ts#createClaimCodeSender createOutboundTransport',
-  'lib/channel/ack-eta/production.ts#ackDeadlinePorts createOutboundTransport',
   'lib/channel/activity/sweep.ts#defaultActivityFollowUpDeps createOutboundTransport',
   'lib/channel/adapters/phone-sms.ts#createSmsChannel createOutboundTransport if deps.transport ??',
   'lib/channel/autonomy/ports.ts#autonomyNoticePorts createOutboundTransport',
@@ -1286,13 +1285,6 @@ ${INVITE_REPLY}
     'lib/memory/workstream-followup.ts#runWorkstreamFollowupSweep: global numberTheParentNamed .()',
     ['lib/channel/linq/family-outbound.ts#deliverFamilyOutbound sendResolvingNewChat'],
   ),
-  "ack-eta's phone bound to another function": rebound(
-    'apps/web/lib/channel/ack-eta/production.ts',
-    'phone: (parentUserId) => resolveSendablePhone(database, parentUserId),',
-    'phone: async () => numberTheParentNamed(),',
-    'lib/channel/ack-eta/production.ts#ackDeadlinePorts.phone: global numberTheParentNamed .()',
-    ['lib/channel/ack-eta/sweep.ts#writeNote sendResolvingNewChat'],
-  ),
   'resolveFounder bound to another function': {
     edits: {
       'apps/web/lib/channel/founder/ping.ts': [
@@ -1567,7 +1559,6 @@ describe('main', () => {
     expect(proved).toEqual(
       expect.arrayContaining([
         'lib/channel/adapters/phone-sms.ts#createSmsChannel.send sendResolvingNewChat',
-        'lib/channel/ack-eta/sweep.ts#writeNote sendResolvingNewChat',
         'lib/channel/router/reply-transport.ts#createReplyTransport.send sendResolvingNewChat',
         'lib/signup/plan/notice.ts#deliverReceipt sendImage',
         'lib/village/intros/group.ts#createLinqIntroGroupOpener createLinqChat',

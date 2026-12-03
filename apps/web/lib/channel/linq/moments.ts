@@ -245,7 +245,7 @@ export async function considerLinqReply(
       console.info({ reason: 'reacted' }, 'linq sticker: not considered');
     } else if (args.templateKey) {
       // A reply with its own ledger key says something that must be read: a receipt, a
-      // holding line, a flood line. A sticker that stood in for it would lose both.
+      // flood line. A sticker that stood in for it would lose both.
       console.info({ reason: 'keyed_reply' }, 'linq sticker: not considered');
     } else if (!args.sticker || !inboundMessageId) {
       console.info(
@@ -306,8 +306,8 @@ export async function considerLinqReply(
   }
 
   if (!linqEffectsEnabled()) return { handled: false };
-  // A reply that already has its own ledger key (a holding line, a flood line,
-  // a handler receipt) keeps that key. An effect reply's row is keyed `linq:effect`,
+  // A reply that already has its own ledger key (a flood line, a handler receipt)
+  // keeps that key. An effect reply's row is keyed `linq:effect`,
   // and the cap or audit that reads the reply's own key would miss it.
   if (args.templateKey) {
     console.info({ reason: 'keyed_reply' }, 'linq effect: not considered');

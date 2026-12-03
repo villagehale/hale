@@ -209,8 +209,7 @@ export interface OffDomainPorts {
    * The question Hale's last word to this parent left open, when that word was said in
    * the thread this text arrived in. Read at most once a turn, after the screen, and only
    * while the general answer's search is lit. `asOf` is the turn's own clock: nothing this
-   * turn sends while it works (the holding line) may close the ask the turn is about to
-   * read.
+   * turn sends while it is still reading may close the ask it is about to read.
    */
   pendingAsk(input: {
     familyId: string;
@@ -248,10 +247,6 @@ export interface OffDomainLane {
     /** Where the text arrived. A question Hale left open was asked in one thread, and a
      * family's home city is said only in the parent's own. */
     thread: InboundThread;
-    /** Told what the screen read, the moment it has read it and before any lane runs: the
-     * router's holding line is written in this text's language and never in front of a
-     * safety lane. Absent, nothing is told, and a holding line stays withheld. */
-    onScreened?(reading: LaneReading): void;
   }): Promise<OffDomainVerdict>;
 }
 
@@ -271,7 +266,6 @@ export function offDomainLane(ports: OffDomainPorts): OffDomainLane {
       // screen: a reply that gives the city AND describes a symptom would be read as the
       // answer and composed as a general question, past the medical lane and both doors.
       const reading = await ports.screen.read(input.text);
-      input.onScreened?.(reading);
       const inDomain = reading.lane === 'in_domain' || reading.category === null;
 
       // A REPLY TO A QUESTION HALE LEFT OPEN is considered only for a text the screen
@@ -666,8 +660,7 @@ export function readPendingAsk(database: Database) {
 /**
  * What an answer Hale just sent a parent does to the questions it has left open for them,
  * which is the production write behind a pending ask (migration 0167). The router calls
- * it for a turn's ANSWER and for nothing else it sends: the holding line goes out while
- * the turn is still reading, and would close the question the turn is about to read
+ * it for a turn's ANSWER. A send that is not the answer leaves the question open
  * (router/route.ts `openAsks`).
  *
  * EVERY EARLIER QUESTION IS CLOSED, AND CLOSED MEANS DELETED. A question is open only
@@ -675,7 +668,7 @@ export function readPendingAsk(database: Database) {
  * reply is a newer one. So the answer to it, or anything else Hale answers with, takes
  * it out here. A newer word from a sender that is not the router (a reminder, a nudge)
  * closes it for the reader too, and the hourly retention sweep deletes those once the
- * word is older than the turn deadline, so a holding line this turn has not read yet
+ * word is older than the turn deadline, so a word this turn has not finished reading
  * is left for that read. A question a year old is deleted without waiting
  * (rights/message-retention.ts). Then the question THIS reply left
  * open, if it left one, is kept beside its row.

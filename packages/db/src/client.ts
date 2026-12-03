@@ -334,7 +334,7 @@ export function guardQuery<Q extends CancellableQuery>(
   query.then = ((onFulfilled, onRejected) => {
     const signal = queryAbortScope.getStore() ?? null;
     const started = Date.now();
-    const run = () =>
+    const run = (release: (() => void) | null) =>
       raceGuardedQuery(
         query,
         originalThen,
@@ -344,10 +344,17 @@ export function guardQuery<Q extends CancellableQuery>(
         signal,
         admission,
         started,
+        release,
       );
-    if (!admission) return run();
+    // The slot stands for a connection the driver still holds. Releasing it when the
+    // race settles (timeout, abort) lets the next query take a slot the pool does not
+    // have yet (VIL-928 / VIL-906). The slot goes back when the driver promise settles,
+    // including when that is later than the error the caller already received. A query
+    // that never reached the driver (aborted before submit, acquire failed) releases
+    // inside the race, because nothing is holding a connection.
+    if (!admission) return run(null);
     return admission.acquire(signal, clock.acquireMs, started).then(
-      (held) => run().finally(() => held.release()),
+      (held) => run(() => held.release()),
       (err) => {
         if (onRejected) return onRejected(err);
         throw err;
@@ -370,6 +377,7 @@ function raceGuardedQuery(
   signal: AbortSignal | null,
   admission: QueryAdmission | null,
   startedAt: number,
+  release: (() => void) | null,
 ): Promise<unknown> {
   let settled = false;
   const raced = new Promise((resolve, reject) => {
@@ -465,33 +473,54 @@ function raceGuardedQuery(
       // is treated as started when it is submitted.
       armQueryTimer();
     }
+    const releaseSlot = () => {
+      try {
+        release?.();
+      } catch {
+        // The hold's own release is idempotent. A second call is a no-op.
+      }
+    };
     // Already aborted: do not submit. Cancelling a query that was never sent
     // is a no-op, and submitting it first would put it on a connection the
-    // turn has already given up.
+    // turn has already given up. Nothing holds a connection, so the slot goes
+    // back now.
     if (signal?.aborted) {
+      releaseSlot();
       fail(abortError());
       return;
     }
     if (signal) signal.addEventListener('abort', onAbort, { once: true });
-    const pending = originalThen(
-      (value: unknown) => value,
-      (err: unknown) => {
-        throw err;
-      },
-    );
-    void pending.catch(() => {});
-    pending.then(
-      (value) => {
-        finish(() => {
-          try {
-            resolve(onFulfilled ? onFulfilled(value) : value);
-          } catch (err) {
-            reject(err);
-          }
-        });
-      },
-      (err: unknown) => fail(err),
-    );
+    let pending: Promise<unknown>;
+    try {
+      pending = originalThen(
+        (value: unknown) => value,
+        (err: unknown) => {
+          throw err;
+        },
+      );
+    } catch (err) {
+      releaseSlot();
+      fail(err);
+      return;
+    }
+    // The caller may already have been failed by the timeout. The slot stays
+    // until this promise settles, because cancel does not free the connection
+    // until the driver finishes. finally is on the handled chain: a rejection
+    // the timeout already reported must not surface again as unhandled.
+    void pending
+      .then(
+        (value) => {
+          finish(() => {
+            try {
+              resolve(onFulfilled ? onFulfilled(value) : value);
+            } catch (err) {
+              reject(err);
+            }
+          });
+        },
+        (err: unknown) => fail(err),
+      )
+      .finally(releaseSlot);
   });
   return raced;
 }

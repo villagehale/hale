@@ -239,11 +239,6 @@
     "version": null,
     "sha256": "06a5f02394e7653f8eeaa92dff0db0ec5c978743a5d00e27417aa854f0153ec3"
   },
-  "judges/holding-line": {
-    "name": "judges/holding-line",
-    "version": null,
-    "sha256": "6ffb5c2779c3d4b3f677cd2e609c1cb2809cf2800fc9db07d2c426da20d11b32"
-  },
   "judges/household-group": {
     "name": "judges/household-group",
     "version": null,
