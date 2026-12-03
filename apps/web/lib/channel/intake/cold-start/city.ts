@@ -1,4 +1,5 @@
-import { type NamedCity, cityInCountry } from '~/lib/channel/off-domain/place';
+import { type NamedCity, resolveNamedCity } from '~/lib/channel/off-domain/place';
+import { hasLinkShape, wordSpans } from '~/lib/format/link-shape';
 import type { PostalContext } from '../derive';
 import { parseIntakePostal } from '../derive';
 import type { ExtractedChild } from '../extract';
@@ -8,10 +9,11 @@ import { currencyForCountry, timezoneForAreas } from '../stated-place';
 /**
  * VIL-915 — a city or town the parent named, plus ages in any wording.
  *
- * A postal code or ZIP still places them. A city name does too, when the
- * postal-city table has exactly one match in Canada or the US. A name that is
- * shared, and no province or state to pick one, is not guessed. The phone
- * number is not an input.
+ * A postal code or ZIP still places them. A city name does too, when
+ * resolveNamedCity finds one place. An explicit province or state picks among
+ * shared names. A bare shared name is ambiguous and is not guessed. Ages are
+ * the numbers the text spells. A relationship such as twins is not an age; that
+ * count is the model's structured children. The phone number is not an input.
  */
 
 export interface ColdStartHint {
@@ -21,11 +23,15 @@ export interface ColdStartHint {
   children?: readonly ExtractedChild[];
 }
 
+export type ColdStartPlaceStatus = 'known' | 'ambiguous' | 'none';
+
 export interface ColdStartRead {
   place: FirstTouchPlace | null;
   children: ExtractedChild[];
   /** A code in the text, kept as precision even when the city is the place. */
   postalCode: string | null;
+  /** known is one place. ambiguous is more than one. none is no place named. */
+  placeStatus: ColdStartPlaceStatus;
 }
 
 const MAX_CITY_WORDS = 4;
@@ -245,16 +251,6 @@ export function readColdStartAges(text: string): { children: ExtractedChild[]; r
   );
   pushHits(
     text,
-    /\b(?:twins|jumeaux|jumelles)\b(?:\s+\S+){0,5}\s+(\d{1,2})\b/gi,
-    3,
-    (match) => {
-      const one = years(Number(match[1]));
-      return one ? [one, { ...one }] : null;
-    },
-    hits,
-  );
-  pushHits(
-    text,
     /(?<!\d)(\d{1,2})\s*(?:years?(?:-?\s*old)?|yrs?|yo|ans)\b/gi,
     2,
     (match) => {
@@ -330,9 +326,21 @@ export function readColdStartAges(text: string): { children: ExtractedChild[]; r
   return { children: ordered, rest };
 }
 
+/** Drop words a phone would link, without rewriting the rest of the text. */
+function withoutLinkedWords(text: string): string {
+  let kept = '';
+  let at = 0;
+  for (const span of wordSpans(text)) {
+    if (!hasLinkShape(span.word)) continue;
+    kept += text.slice(at, span.from);
+    at = span.to;
+  }
+  kept += text.slice(at);
+  return kept;
+}
+
 function scrubPlaceTokens(text: string): string {
-  return text
-    .replace(/https?:\/\/\S+/gi, ' ')
+  return withoutLinkedWords(text)
     .replace(/\+\d[\d\s().-]{8,}\d/g, ' ')
     .replace(/\b\d{5}(?:-\d{4})?\b/g, ' ')
     .replace(/\b[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z](?:[ -]?\d[ABCEGHJ-NPRSTV-Z]\d)?\b/gi, ' ');
@@ -345,18 +353,36 @@ function contentWords(text: string): string[] {
     .filter((word) => word.length > 0 && !/^\d+(?:\.\d+)?$/.test(word));
 }
 
+type CityLookup = { status: 'known'; hit: CityHit } | { status: 'ambiguous' } | { status: 'none' };
+
 async function lookupCity(
   name: string,
   region: string | null,
   only: CountryCode | null,
-): Promise<CityHit | null> {
-  const countries: CountryCode[] = only ? [only] : ['CA', 'US'];
-  const hits: CityHit[] = [];
-  for (const country of countries) {
-    const named = await cityInCountry(country, name, region);
-    if (named) hits.push({ country, named });
+): Promise<CityLookup> {
+  const resolved = await resolveNamedCity({ city: name, region, country: only });
+  if (resolved.status === 'known') {
+    return { status: 'known', hit: { country: resolved.country, named: resolved.named } };
   }
-  return hits.length === 1 ? (hits[0] ?? null) : null;
+  return resolved.reason === 'ambiguous' ? { status: 'ambiguous' } : { status: 'none' };
+}
+
+/** An explicit region that is itself ambiguous is kept. A miss falls through. */
+async function lookupWindow(
+  name: string,
+  regions: readonly (string | null)[],
+  only: CountryCode | null,
+): Promise<CityLookup> {
+  let bareAmbiguous = false;
+  for (const region of regions) {
+    const found = await lookupCity(name, region, only);
+    if (found.status === 'known') return found;
+    if (found.status === 'ambiguous') {
+      if (region !== null) return found;
+      bareAmbiguous = true;
+    }
+  }
+  return bareAmbiguous ? { status: 'ambiguous' } : { status: 'none' };
 }
 
 function placeFromHit(hit: CityHit, postal: PostalContext | null): FirstTouchPlace {
@@ -392,7 +418,7 @@ function placeFromPostal(postal: PostalContext): FirstTouchPlace | null {
 
 /**
  * A free-text city, or the city field the model already filled.
- * Exactly one table hit wins. A shared name with no region does not.
+ * resolveNamedCity: an explicit region wins, and a bare shared name does not.
  */
 export async function resolveColdStartPlace(input: {
   postalCode: string | null;
@@ -404,15 +430,16 @@ export async function resolveColdStartPlace(input: {
   const only = input.country === 'CA' || input.country === 'US' ? input.country : null;
   if (input.country === 'other' && !input.city) return postal ? placeFromPostal(postal) : null;
   if (input.city?.trim()) {
-    const hit = await lookupCity(input.city.trim(), input.region, only);
-    if (hit) return placeFromHit(hit, postal);
+    const found = await lookupCity(input.city.trim(), input.region, only);
+    if (found.status === 'known') return placeFromHit(found.hit, postal);
   }
   return postal ? placeFromPostal(postal) : null;
 }
 
-async function scanCity(text: string, only: CountryCode | null): Promise<CityHit | null> {
+async function scanCity(text: string, only: CountryCode | null): Promise<CityLookup> {
   const words = contentWords(text);
   const capped = Math.min(MAX_CITY_WORDS, words.length);
+  let sawAmbiguous = false;
   for (let len = capped; len >= 1; len--) {
     for (let index = 0; index + len <= words.length; index++) {
       const window = words.slice(index, index + len);
@@ -421,14 +448,16 @@ async function scanCity(text: string, only: CountryCode | null): Promise<CityHit
       const after = words.slice(index + len, index + len + 2);
       const region2 = after.length === 2 ? after.join(' ') : null;
       const region1 = after[0] ?? null;
-      const hit =
-        (region2 ? await lookupCity(name, region2, only) : null) ??
-        (region1 && region1 !== region2 ? await lookupCity(name, region1, only) : null) ??
-        (await lookupCity(name, null, only));
-      if (hit) return hit;
+      const regions: (string | null)[] = [];
+      if (region2) regions.push(region2);
+      if (region1 && region1 !== region2) regions.push(region1);
+      regions.push(null);
+      const found = await lookupWindow(name, regions, only);
+      if (found.status === 'known') return found;
+      if (found.status === 'ambiguous') sawAmbiguous = true;
     }
   }
-  return null;
+  return sawAmbiguous ? { status: 'ambiguous' } : { status: 'none' };
 }
 
 function hintChildren(hint: ColdStartHint | undefined): ExtractedChild[] {
@@ -459,11 +488,12 @@ export async function readColdStartMessage(
     : null;
   const only = hint?.country === 'CA' || hint?.country === 'US' ? hint.country : null;
   const fromText = await scanCity(ages.rest, only);
-  if (fromText) {
+  if (fromText.status === 'known') {
     return {
-      place: placeFromHit(fromText, postal),
+      place: placeFromHit(fromText.hit, postal),
       children,
       postalCode: postal?.postalCode ?? postal?.areaCoarse ?? null,
+      placeStatus: 'known',
     };
   }
   if (postal) {
@@ -471,15 +501,25 @@ export async function readColdStartMessage(
       place: placeFromPostal(postal),
       children,
       postalCode: postal.postalCode ?? postal.areaCoarse,
+      placeStatus: 'known',
     };
   }
-  const hinted = hint?.city?.trim()
-    ? await resolveColdStartPlace({
+  if (hint?.city?.trim()) {
+    const hinted = await lookupCity(hint.city.trim(), hint.region ?? null, only);
+    if (hinted.status === 'known') {
+      return {
+        place: placeFromHit(hinted.hit, null),
+        children,
         postalCode: null,
-        city: hint.city,
-        country: hint.country ?? null,
-        region: hint.region ?? null,
-      })
-    : null;
-  return { place: hinted, children, postalCode: null };
+        placeStatus: 'known',
+      };
+    }
+    if (hinted.status === 'ambiguous') {
+      return { place: null, children, postalCode: null, placeStatus: 'ambiguous' };
+    }
+  }
+  if (fromText.status === 'ambiguous') {
+    return { place: null, children, postalCode: null, placeStatus: 'ambiguous' };
+  }
+  return { place: null, children, postalCode: null, placeStatus: 'none' };
 }

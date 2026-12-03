@@ -1,6 +1,7 @@
 import { MAX_QUERY_FIELD_CHARS, deidentifyActivityQuery } from '~/lib/channel/activity/deidentify';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
 import { activityPlaceOf, activityPlaceOfPostal } from '~/lib/channel/activity/place';
+import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import type { FirstTouchPlace } from './first-touch-place';
 import { asciiCopy } from './radar-decide';
 
@@ -125,8 +126,8 @@ export interface WeekPick {
 
 function httpsUrl(pick: ActivityPick): string | null {
   for (const candidate of [pick.url, pick.sourceUrl]) {
-    const trimmed = candidate?.trim() ?? '';
-    if (/^https:\/\/\S+$/i.test(trimmed)) return trimmed;
+    const page = absoluteHttpsUrl(candidate);
+    if (page) return page;
   }
   return null;
 }

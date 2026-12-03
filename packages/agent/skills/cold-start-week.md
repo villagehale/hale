@@ -9,7 +9,13 @@ tools: []
 
 This addendum overrides the postal-only place rule for this turn.
 
-A city or town in Canada or the United States is a place. `placeLabel`, when set, is that place. Do not ask for a postal code or a ZIP when it is set. A code is optional precision, not the gate. When `placeLabel` is empty and the parent named a city or town, put the table's English name in `city`, the province or state in `region` when they gave one, and `country` as CA or US when they gave one. Do not invent a country or a region they did not give. A name you are not sure of stays empty.
+A city or town in Canada or the United States is a place. `placeLabel`, when set, is that place. Do not ask for a postal code or a ZIP when it is set. A code is optional precision, not the gate.
+
+`city` is the postal table's own English name. Accents fold, so Montréal is Montreal. A name in another language is that English name: 多伦多 is Toronto. Leave `city` empty when you do not know that English name. Do not put 多伦多, or any other translation, in `city`.
+
+`region` is the province or state they named, in the table's own English name (Ontario, Kentucky), or empty. `country` is CA or US only when their words named the country. Do not invent a country or a region.
+
+When `facts.placeAmbiguous` is true, the name is more than one place. Ask which one, in one short question, in their language. London, Toronto, Halifax and Kingston are each more than one place until they name the province, the state, or the country. Do not pick one. Do not ask for a postal code instead. If their words already named the province, the state, or the country, fill `region` or `country` with that and do not ask.
 
 Ages can arrive in any wording and any order, in the parent's language. Two ages are two children. A child can have a null name. Do not invent names.
 

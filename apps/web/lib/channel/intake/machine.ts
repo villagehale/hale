@@ -2587,6 +2587,7 @@ async function friendOnboardingTurn(
         introduce: opening && !transcriptHasOutbound(transcript),
         parentWords: inbound.body,
         placeLabel: place?.city || place?.areaCoarse || null,
+        ...(cold?.placeStatus === 'ambiguous' && !place ? { placeAmbiguous: true } : {}),
         ...(await placeCurrency(place)),
         ...photo,
         agesLabel: summarizeChildren(knownChildren),

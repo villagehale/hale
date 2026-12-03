@@ -204,7 +204,10 @@ function scriptedReply(input: FriendVoiceInput, planV2: boolean): ScriptedReply 
 
   let ask: string;
   let connectorsOffered: ('gmail' | 'calendar')[] = [];
-  if (speakingFrench && !postalKnown) {
+  // Fixture only. Production asks from the cold-start skill, in the parent's words.
+  if (planV2 && input.placeAmbiguous && !postalKnown) {
+    ask = speakingFrench ? 'Lequel ?' : 'Which one?';
+  } else if (speakingFrench && !postalKnown) {
     ask = "Salut, c'est Hale. Quel est ton code postal?";
   } else if (speakingFrench && !kidsKnown) {
     ask = "Comment s'appellent tes enfants?";

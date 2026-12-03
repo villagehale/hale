@@ -1843,7 +1843,73 @@ describe('friend voice onboarding', () => {
     expect(bodies.join('\n').match(/[?？]/g) ?? []).toHaveLength(1);
   });
 
-  it('places a Chinese city from the model field and ages from the text', async () => {
+  it('asks which place for a bare shared city and does not search', async () => {
+    setPlanV2EdgeReaderForTests(async () => true);
+    const seen: { town?: string }[] = [];
+    const { fake, transport, deps } = harness({
+      voice: true,
+      weekFinder: {
+        async find(query) {
+          seen.push(query);
+          return { found: false, reason: 'no_picks' };
+        },
+      },
+    });
+    const done = await handleInboundSms(fake.db, inbound(transport, 'London'), deps);
+    expect(done.status).toBe('first_touch');
+    expect(seen).toHaveLength(0);
+    const said = transport.bodies().join('\n');
+    expect(said).toMatch(/Which one\?/);
+    expect(said).not.toMatch(/postal code|Canada|Ontario|Kentucky|United States/i);
+    expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place).toBeNull();
+  });
+
+  it('places London once the state is named', async () => {
+    setPlanV2EdgeReaderForTests(async () => true);
+    const seen: { town?: string }[] = [];
+    const { fake, transport, deps } = harness({
+      voice: true,
+      weekFinder: {
+        async find(query) {
+          seen.push(query);
+          return {
+            found: true,
+            picks: [
+              {
+                name: 'London Rec Swim',
+                ageFit: 'ages 4-7',
+                when: 'Saturday',
+                price: null,
+                sourceName: 'London',
+                source: 'web',
+                url: 'https://www.londonky.gov/recreation/swim',
+              },
+            ],
+          };
+        },
+      },
+    });
+    deps.radar = {
+      async compose() {
+        throw new Error('radar catalog');
+      },
+    };
+    const done = await handleInboundSms(
+      fake.db,
+      inbound(transport, 'London, Kentucky, 4 and 7'),
+      deps,
+    );
+    expect(done.status).toBe('provisioned');
+    expect(seen[0]?.town).toMatch(/London/);
+    expect(transport.bodies()).toContain('https://www.londonky.gov/recreation/swim');
+    expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place).toMatchObject({
+      city: 'London',
+      province: 'Kentucky',
+      countryCode: 'US',
+    });
+  });
+
+  it('asks which city when the English name is shared, then places the named region', async () => {
     setPlanV2EdgeReaderForTests(async () => true);
     const seen: { town?: string }[] = [];
     const { fake, transport, deps } = harness({
@@ -1873,12 +1939,19 @@ describe('friend voice onboarding', () => {
         throw new Error('radar catalog');
       },
     };
+    let turn = 0;
     deps.friendVoice = {
       async compose(input) {
-        const turn = await scriptedTurn(input);
-        turn.capture.city = 'Toronto';
-        turn.capture.country = 'CA';
-        const { capture, ...rest } = turn;
+        const scripted = await scriptedTurn(input);
+        turn += 1;
+        scripted.capture.city = 'Toronto';
+        if (turn === 1) {
+          scripted.reply = '哪个多伦多？';
+          scripted.asks = true;
+        } else {
+          scripted.capture.region = 'Ontario';
+        }
+        const { capture, ...rest } = scripted;
         const { parentRole, ...fields } = capture;
         return {
           ...rest,
@@ -1890,14 +1963,20 @@ describe('friend voice onboarding', () => {
         };
       },
     };
-    const done = await handleInboundSms(
+    const asked = await handleInboundSms(
       fake.db,
       inbound(transport, '多伦多，一个4岁一个7岁'),
       deps,
     );
-    expect(done.status).toBe('provisioned');
+    expect(asked.status).toBe('first_touch');
+    expect(seen).toHaveLength(0);
+    expect(transport.bodies().join('\n')).toMatch(/哪个多伦多/);
+    expect(transport.bodies().join('\n')).not.toMatch(/postal code|https?:\/\//i);
+    expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place).toBeNull();
+
+    const placed = await handleInboundSms(fake.db, inbound(transport, 'Ontario'), deps);
+    expect(placed.status).toBe('provisioned');
     expect(seen[0]?.town).toMatch(/Toronto/);
-    expect(transport.bodies().join('\n')).not.toMatch(/postal code/i);
     expect(transport.bodies()).toContain('https://www.torontopubliclibrary.ca/storytime');
     expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place?.city).toBe('Toronto');
   });

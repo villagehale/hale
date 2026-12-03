@@ -5,7 +5,7 @@ import { type ColdStartHint, readColdStartMessage } from './city';
 import { katThread } from './week';
 
 /**
- * C1–C10. Recorded finder picks and recorded prose. No model call.
+ * C1–C12. Recorded finder picks and recorded prose. No model call.
  * Re-record the prose on the DEV key; these strings are the cached fixtures.
  */
 
@@ -26,8 +26,11 @@ interface ColdCase {
   picks: ActivityPick[];
   prose: string;
   ask: string | null;
-  city: string;
+  city: string | null;
   ages: number[];
+  ambiguous?: boolean;
+  province?: string;
+  countryCode?: 'CA' | 'US';
 }
 
 const CASES: ColdCase[] = [
@@ -61,6 +64,12 @@ const CASES: ColdCase[] = [
   {
     id: 'C4',
     text: 'Caledon (L0P), the twins are both 3',
+    hint: {
+      children: [
+        { name: null, ageMonths: 36, agePrecision: 'years' },
+        { name: null, ageMonths: 36, agePrecision: 'years' },
+      ],
+    },
     picks: [pick('Caledon Skate', 'https://www.caledon.ca/recreation/skate', 'ages 3-4')],
     prose: 'Caledon Skate is on Saturday, for the 3 year olds.',
     ask: 'What are their names?',
@@ -70,11 +79,12 @@ const CASES: ColdCase[] = [
   {
     id: 'C5',
     text: '4 and 7 in Toronto',
-    picks: [pick('Toronto Storytime', 'https://www.torontopubliclibrary.ca/storytime')],
-    prose: 'Toronto Storytime is Saturday at the library, for 4 and 7.',
-    ask: 'What are their names?',
-    city: 'Toronto',
+    picks: [],
+    prose: 'Which Toronto?',
+    ask: null,
+    city: null,
     ages: [48, 84],
+    ambiguous: true,
   },
   {
     id: 'C6',
@@ -89,11 +99,12 @@ const CASES: ColdCase[] = [
     id: 'C7',
     text: '多伦多，一个4岁一个7岁',
     hint: { city: 'Toronto' },
-    picks: [pick('Toronto Storytime', 'https://www.torontopubliclibrary.ca/storytime')],
-    prose: 'Toronto Storytime 这周六有故事时间，4岁和7岁可以去。',
-    ask: '孩子们叫什么？',
-    city: 'Toronto',
+    picks: [],
+    prose: '哪个多伦多？',
+    ask: null,
+    city: null,
     ages: [48, 84],
+    ambiguous: true,
   },
   {
     id: 'C8',
@@ -122,19 +133,47 @@ const CASES: ColdCase[] = [
     city: 'Kelowna',
     ages: [],
   },
+  {
+    id: 'C11',
+    text: 'London',
+    picks: [],
+    prose: 'Which London?',
+    ask: null,
+    city: null,
+    ages: [],
+    ambiguous: true,
+  },
+  {
+    id: 'C12',
+    text: 'London, Kentucky, 4 and 7',
+    picks: [pick('London Rec Swim', 'https://www.londonky.gov/recreation/swim')],
+    prose: 'London Rec Swim is on Saturday, for 4 and 7.',
+    ask: 'What are their names?',
+    city: 'London',
+    ages: [48, 84],
+    province: 'Kentucky',
+    countryCode: 'US',
+  },
 ];
 
 function rubric(bubbles: string[], sample: ColdCase, url: string | null): void {
   expect(bubbles.length).toBeGreaterThan(0);
   const joined = bubbles.join('\n');
   expect(joined.match(/[?？]/g) ?? []).toHaveLength(
-    sample.ask || sample.prose.includes('?') ? 1 : 0,
+    sample.ask || /[?？]/.test(sample.prose) ? 1 : 0,
   );
   expect(joined).not.toMatch(/I can help|what I can do|je peux vous|我可以/i);
   for (const bubble of bubbles) {
     expect(bubble).not.toMatch(/\n/);
     expect(bubble.length).toBeLessThan(180);
     if (!bubble.startsWith('https://')) expect(bubble).not.toMatch(/https?:\/\//);
+  }
+  if (sample.ambiguous) {
+    expect(url).toBeNull();
+    expect(bubbles.some((bubble) => bubble.startsWith('https://'))).toBe(false);
+    expect(joined).not.toMatch(/sorry|apolog|désolé|desole|抱歉|对不起|postal|zip code/i);
+    expect(joined).not.toMatch(/\b(Canada|Ontario|Kentucky|United States)\b/i);
+    return;
   }
   if (sample.picks.length === 0) {
     expect(url).toBeNull();
@@ -149,17 +188,50 @@ function rubric(bubbles: string[], sample: ColdCase, url: string | null): void {
   expect(bubbles.filter((bubble) => bubble === url)).toHaveLength(1);
 }
 
-describe('cold start C1-C10', () => {
+describe('cold start C1-C12', () => {
   it('does not invent a reply when the model wrote nothing', () => {
     expect(katThread({ prose: '  ', url: 'https://example.com/x', ask: 'How old?' })).toEqual([]);
   });
 
-  it.each(CASES)('$id $city', async (sample) => {
+  it('puts an https page on its own bubble and leaves http out of the prose', () => {
+    expect(
+      katThread({
+        prose: 'Saturday swim is on https://rec.example/swim.',
+        url: null,
+        ask: null,
+      }),
+    ).toEqual(['Saturday swim is on', 'https://rec.example/swim']);
+    expect(
+      katThread({
+        prose: 'See http://insecure.example/x tomorrow',
+        url: null,
+        ask: null,
+      }),
+    ).toEqual(['See tomorrow']);
+  });
+
+  it.each(CASES)('$id $text', async (sample) => {
     const read = await readColdStartMessage(sample.text, sample.hint);
+    expect(read.children.map((child) => child.ageMonths)).toEqual(sample.ages);
+    if (sample.ambiguous) {
+      expect(read.place).toBeNull();
+      expect(read.placeStatus).toBe('ambiguous');
+      const bubbles = katThread({ prose: sample.prose, url: null, ask: sample.ask });
+      rubric(bubbles, sample, null);
+      if (sample.id === 'C7') {
+        expect(bubbles.join('\n')).toMatch(/\p{Script=Han}/u);
+        const translated = await readColdStartMessage(sample.text, { city: '多伦多' });
+        expect(translated.place).toBeNull();
+        expect(translated.placeStatus).toBe('none');
+      }
+      return;
+    }
     const place = read.place;
     expect(place?.city).toBe(sample.city);
+    expect(read.placeStatus).toBe('known');
     if (!place) return;
-    expect(read.children.map((child) => child.ageMonths)).toEqual(sample.ages);
+    if (sample.province) expect(place.province).toBe(sample.province);
+    if (sample.countryCode) expect(place.countryCode).toBe(sample.countryCode);
     let town: string | null = null;
     const finder: ActivityFinder = {
       async find(query) {
@@ -173,12 +245,11 @@ describe('cold start C1-C10', () => {
       place,
       ageMonths: sample.ages,
     });
-    expect(town).toMatch(new RegExp(sample.city));
+    expect(town).toMatch(new RegExp(sample.city ?? ''));
     expect(week.outcome).toBe(sample.picks.length === 0 ? 'empty' : 'found');
     const bubbles = katThread({ prose: sample.prose, url: week.url, ask: sample.ask });
     rubric(bubbles, sample, week.url);
     if (sample.id === 'C6') expect(bubbles.join('\n')).toMatch(/samedi|pour|ans/);
-    if (sample.id === 'C7') expect(bubbles.join('\n')).toMatch(/\p{Script=Han}/u);
     if (sample.id === 'C4') expect(read.place?.postalCode).toMatch(/^L0P/);
     if (sample.id === 'C10') expect(bubbles.join('\n').match(/[?？]/g)).toHaveLength(1);
   });
