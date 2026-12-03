@@ -34,12 +34,24 @@ describe('Preview Harbor Rec test form', () => {
     expect(register).toContain('name="postal_code"');
     expect(register).toContain('name="session"');
     expect(register).toContain('SIGNUP_TEST_SESSIONS');
+    expect(register).toContain('data-seats-open');
     expect(SIGNUP_TEST_SESSIONS[0].id).toBe('tue-1630');
     expect(checkout).toContain('name="card_number"');
     expect(checkout).toContain('never charges');
     expect(login).toContain('name="password"');
     expect(SIGNUP_TEST_ACTIVITY).toBe('Parent & Tot Swim');
     expect(SIGNUP_TEST_FORM_PATH).toBe('/demo/signup-test');
+  });
+
+  it('lists dated sessions that are still ahead (VIL-897)', () => {
+    for (const session of SIGNUP_TEST_SESSIONS) {
+      expect(Date.parse(session.startsAt)).toBeGreaterThan(Date.parse('2027-01-01T00:00:00.000Z'));
+      expect(Date.parse(session.endsAt)).toBeGreaterThan(Date.parse(session.startsAt));
+      expect(session.spotsLeft).toBeGreaterThan(0);
+      expect(session.label).toMatch(
+        /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}\b/,
+      );
+    }
   });
 
   it('builds a storage state without a password-named cookie', () => {
