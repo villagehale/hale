@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Jacqueline, petit rappel : c'est le moment d'aller chercher Léo à la natation."
+  },
+  "latencyMs": 3094,
+  "usage": {
+    "input_tokens": 167,
+    "output_tokens": 415,
+    "cache_read_input_tokens": 5007,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The facts have one event, \"PD Day\", tomorrow (Mon Oct 26) 9:30 AM-12:00 PM at Northside community centre. The text says \"Jour de congé at 3:00\" — the wrong time (3:00 instead of 9:30 AM), no AM/PM, a mistranslated/changed title mixing French into an English text, and the short place (Northside community centre) is missing. It also says \"Tomorrow's a day off, so you've got a bit of breathing room,\" which implies the family has nothing to be at when a timed event exists. Wrong time, missing place, language mixing, and the free-day implication are all low-score failures. Bold is none, which is fine.",
+    "score": 1
+  }
+}

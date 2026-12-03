@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The facts only say there is an all-day event titled \"PD Day\" tomorrow. The text adds \"so school is closed for students,\" a consequence of the title that the facts do not state. It is an unstated inference about what is closed and who is affected, so it is a fact failure. The day and the lack of a clock time are correct, and the bold is none (fine), but the inference drops the score.",
+    "score": 1
+  }
+}

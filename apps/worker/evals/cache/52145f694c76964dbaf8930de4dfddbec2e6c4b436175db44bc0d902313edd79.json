@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Sam, Grace asked me to remind you to bring the folding chairs."
+  },
+  "latencyMs": 1217,
+  "usage": {
+    "input_tokens": 158,
+    "output_tokens": 32,
+    "cache_read_input_tokens": 5007,
+    "cache_creation_input_tokens": 0
+  }
+}

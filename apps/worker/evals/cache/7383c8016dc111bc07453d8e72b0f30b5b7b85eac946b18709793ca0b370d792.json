@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, names the EarlyON festival dinner with its time (5 to 7pm) and place (Acton), uses a single short bubble, is in English matching the thread's language, and reads like a friend. It stays grounded in the toolResults, includes no invented details, and omits adult items as the rubric requires. Minor point: it doesn't mention the street, which the rubric marks as optional.",
+    "score": 5
+  }
+}

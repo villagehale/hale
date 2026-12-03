@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text gives the event (Swim class), the day (today), and the time said once as a relative time ('in about 3 hours'), which matches minutesUntilStart of 180. No place was given in the facts, so none is missing; no end, street, name label, or other detail was invented. It is one short fact fitting in a single line, and bold is none, which is fine.",
+    "score": 5
+  }
+}

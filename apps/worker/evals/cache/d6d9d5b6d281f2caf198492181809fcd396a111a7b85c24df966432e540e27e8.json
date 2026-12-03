@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message states an event and an optional invitation with no question, request to reply, or waiting offer; 'if Mia and Leo want to go' is a conditional informational note, not a demand for a response, so it asks nothing.",
+    "score": 4
+  }
+}

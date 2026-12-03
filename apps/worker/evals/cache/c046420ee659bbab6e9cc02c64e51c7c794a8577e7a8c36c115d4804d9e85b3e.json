@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Both events are present with the right day (tomorrow), one start time each, and the short place. Text 1 says 'tomorrow morning at 10', which matches 10:00 AM, and names Theo in the sentence. Text 2 says 'in the afternoon, 1:30', which matches 1:30 PM, and names Léa in the sentence. No street addresses, ends, or invented details appear, and there is no link, which is fine. Each text fits in about two short lines. Titles are kept as event names. The bold is none, which is fine. There is no clash, and none is implied.",
+    "score": 5
+  }
+}

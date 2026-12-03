@@ -309,9 +309,7 @@ export const CAREGIVER_REMINDER_FIXTURES = [
 
 /** Caregiver voice keys moved with caregiver-reminder. Cached-only skips these on a miss
  * and fails if one is still cached. Door and consent cases stay on their caches. */
-export const CAREGIVER_REMINDER_NEEDS_RERECORD = Object.freeze(
-  CAREGIVER_REMINDER_FIXTURES.map((fixture) => fixture.id),
-);
+export const CAREGIVER_REMINDER_NEEDS_RERECORD = Object.freeze([]);
 
 export const CONSENT_KEYWORDLESS_FIXTURES = [
   {

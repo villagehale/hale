@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, gives two indoor toddler picks for Saturday in Georgetown (the active area), and grounds times and ages in toolResults. Sebby is 30 months, which fits the 18-months-to-3 story time. Each page URL follows its pick as its own bubble, and the second pick's page does not ride on the first. Words run to two bubbles, under the three-bubble limit. The English matches the thread (empty, so English by default). The register is friendly. Minor flaw: the EarlyON line leans on a claim ('good for burning off energy') that is not in the tool results, and the lookup_week result about the Acton festival was ignored, which is fine since it is not Saturday at home.",
+    "score": 4
+  }
+}

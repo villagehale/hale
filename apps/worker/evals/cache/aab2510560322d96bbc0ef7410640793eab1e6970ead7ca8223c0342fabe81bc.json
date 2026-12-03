@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text does not match the facts at all. The only event is a Piano lesson today at 7:00 PM at Ms. Chen studio, but the text talks about 'Jour de congé at 3:00', an event that does not exist in the facts. It drops the piano lesson, its time, and its place, and invents an event, a time, and a day off tomorrow. It also implies breathing room while a timed event exists, and it is in English rather than the requested Chinese. Bold is none, which is fine.",
+    "score": 1
+  }
+}

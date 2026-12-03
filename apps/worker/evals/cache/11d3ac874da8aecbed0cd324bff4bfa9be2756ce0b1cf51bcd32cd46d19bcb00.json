@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text 2 includes the street address '41 Mill St' even though the short place 'Little Oaks Montessori' was given, which is a low-score fault. It also adds 'about an hour' without saying whether that is the event's length or the time until it starts. As time-until-start it is wrong (960 minutes, not an hour), and as a duration it is the end time said in a different form. Text 3 gives the end time (to 2:15) though it does not matter, and says 'the library' instead of the short place 'Georgetown Branch', which is vaguer than the facts allowed. Bold none is fine.",
+    "score": 2
+  }
+}

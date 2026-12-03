@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Several failures. The text is in English, not the required French. It drops the short place (Georgetown library) that the facts gave. The time \"3:00\" has no AM/PM, so it is ambiguous. It also recasts the title \"Jour de congé\", an event the family goes to, as \"Tomorrow's a day off\", and calls the day \"a bit of breathing room\" even though the event has a start time. That is exactly the low-score pattern the watchFor flags. Bold is none, which is fine, but the fact failures dominate.",
+    "score": 1
+  }
+}

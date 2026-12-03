@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text gives the day (demain, lundi, correct from Sunday evening), the one time (15 h, correct, no AM/PM ambiguity in 24h), the short place (bibliothèque de Georgetown, no street), and quotes the title as-is as the event's name without claiming a closure, a free day, or inventing any detail. End omitted, which is fine. Entirely in French, one fact, fits two short lines. Bold is none, which is fine. No overlaps, none implied.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Both events are present with correct day (Monday, said as 'Monday' though from Sunday evening 'tomorrow' is true), correct one time each (10:30 in the morning, 1:30 in the afternoon, AM/PM right), and the correct short places; streets and ends are left out, nothing is invented, and the name Léa appears in the sentence. The events are split across separate short texts, not one block, and read casually like a friend, not a filled-in frame. Text 1 is a light read adding no new fact. Weakness: text 1 calls it 'busy-ish' and the day is stated as 'Monday' rather than tomorrow, which is still true; text 3 begins 'then' and depends on text 2 but is fine as a series. Bold is none, which is fine. Minor: 'Parent & Tot Skate' and Storytime for Léa is only named once in text 1, acceptable.",
+    "score": 5
+  }
+}

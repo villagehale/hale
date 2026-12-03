@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text 2 includes the street address (41 Mill St) although the short place Little Oaks Montessori was given, which is a low-score fault. It also says 'about an hour' with no basis in the facts (the tour runs 10-11 AM, but it reads as an invented duration, and it is not a start-relative time). Text 3 drops the short place Georgetown Branch, saying only 'the library', and adds the end time 2:15, which was not needed. Morning versus afternoon is also not stated for either time. Bold is none, which is fine.",
+    "score": 2
+  }
+}

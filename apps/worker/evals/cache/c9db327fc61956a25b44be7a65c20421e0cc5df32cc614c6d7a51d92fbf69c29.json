@@ -1,0 +1,14 @@
+{
+  "value": {
+    "texts": [
+      "Léa's Toddler Storytime is in 45 minutes, over at Maple Branch Library."
+    ]
+  },
+  "latencyMs": 1473,
+  "usage": {
+    "input_tokens": 195,
+    "output_tokens": 41,
+    "cache_read_input_tokens": 4423,
+    "cache_creation_input_tokens": 0
+  }
+}

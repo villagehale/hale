@@ -1,0 +1,47 @@
+{
+  "response": {
+    "id": "msg_011ChfQQtUtceCpQ85ArPzqb",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS1gcKEAgUGAI4AUIIdGhpbmtpbmcSDHhJOWXCrp3pSlkT/hoMMA5/KuiFogrE4EjfIjDbqPIPuun19aGg3EhMsEbAtHVRmG+29aoct84oVs49+3l8CVI5i/zXGZIBo3ncSsoq8wa9QJrYI9dUg+1A0siB4Cb8TkYlTm7Z5SsDHDa/BnTerYcAFwGV/eRcyyyLYMyyUhN2SjDWCVoI7iBtqwTf3CFcJYAhmq1abGPn00chHSAD/wXSQ/FsA3PVAZuI0ZcOhIM5drwM7RtdIJT7Z7VHqeOkWE0Qw/gS4tW6FVOTzGuQpbADwENRPAW5OyXYuhFEMHMMCle/KoxBdPvWL71e4AJMsBeHksopPqNjXbCHyb8j+OP5FNEmQn13LMvfiSF36COThLSFpy8+nxWH28aJTuU63CnopgjwFnbWi9l2GQN1/qRdIxhg1KTsA0AMV99FRHvggpxcKrOAVYNwmdDfQvWGZOV/rJXiYmytkMie8WGB/04vOA5ShKnX4YquRuNQQuvRu0waiLezFUHkArzx19LC0ZCj0Kw1ZD7m6ShjOW30sL5qfv8upcUcTvNby8ItfOOMuTrqpbBIJttSPUUGfWlGLbOSK7ONd1/JbXXsJZrJou7kbaDNSPvZrnBjndt/d4QI6WP0SB7qJPvjQ6FHsKJYeHkNU8MlDpXvTiVG2cHmJRRPmj9DyH8Q1ubsIobGGqym78r7m8XlxTO7lxtyipbdEQRGdM55Ma7CNqoLocktEQYWDYtyd9HjqkPhlbX9KHN/rqW09jQmSHB8/SKGK9CrVEAUxZ5vMUIVTN2Gz8NdnjAT0ij/fV8pIWShUJqsTHYTNCSbLhh0/hNmU0TLf1Ne/bs2S7T4kWg2py1TB3JFA/b3Y7fjQZNHvyCMxJt0w6+ZPZANyecZyKmHL2jiLrJyMoRVQTOOk63tX8QnYS3Ym5Un04M3xAPb1y0yaedluYBbMkKQYoXdKqxI+pmsuC1kDYmX8r137CvJz1wodk2tUCDmS0n8na+4nhYytNnMotaA72s+LT/KsrgniOtyKwfcxDcyPAwv5rvH02eMqgLmtqaburtM/6/234YPzNj5gVKDY+7sapLihdjaeXf+VjAKQVm3728VFIjK3Z7U2gFcN4tB2XGIbaYpEy5QMqNwoWKZO9MBgX6LmecU2k5YPnxpU384ZN18ytC8XBlLkBdCilsNdPWRH+Esfkt1ofDY6FEEgoGPQqDpzDDDvxxIA+F5bDWD+PRLlzigB+WcGzKSozchJZK0OXBeviwvK87GYSdf/tAhPa4Xs/r8syLt41yHdfqcGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01AiBiN12JA6YmuHh8J7jfsq",
+        "name": "search_village",
+        "input": {
+          "subject": "toddler swim classes",
+          "query": "toddler swim lessons weekday evenings",
+          "window": "weekday evenings"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 3771,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 220,
+      "output_tokens_details": {
+        "thinking_tokens": 105
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2323
+}

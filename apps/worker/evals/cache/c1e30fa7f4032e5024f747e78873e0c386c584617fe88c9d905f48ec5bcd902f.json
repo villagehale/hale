@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Both events are present with correct day (Monday, said as a weekday in text 1 and implied), correct times (10:30 morning, 1:30 afternoon), short places (Mold-Masters SportsPlex, Georgetown Branch), no streets, no ends, nothing invented. Titles are kept as event names. The event is for Léa and her name appears in the sentence. The texts are split into three short messages, one fact each, so it does not read like one long block, and the casual tone fits a friend texting. Weaknesses: text 1 is a filler read with no facts but it adds nothing invented ('busy-ish' is a light read, not a claim of free time). Text 3 starts with 'then' and does not say Monday itself, but it follows text 2 in sequence and the day is established. Bold is none, which is fine.",
+    "score": 5
+  }
+}

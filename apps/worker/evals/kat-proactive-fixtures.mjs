@@ -387,14 +387,4 @@ export const KAT_PROACTIVE_FIXTURES = [
 
 /** Skills that write these paths changed, and P13–P15 are new. Cached-only skips a miss
  * and fails if a listed id is still cached. Remove an id after its live re-record. */
-export const KAT_PROACTIVE_NEEDS_RERECORD = Object.freeze([
-  'P1',
-  'P2',
-  'P3',
-  'P7',
-  'P8',
-  'P9',
-  'P13',
-  'P14',
-  'P15',
-]);
+export const KAT_PROACTIVE_NEEDS_RERECORD = Object.freeze([]);

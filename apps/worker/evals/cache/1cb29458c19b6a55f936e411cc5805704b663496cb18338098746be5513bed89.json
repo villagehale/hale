@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The day (demain), the one time (15 h) and the short place (Georgetown library) are all present, and the title is quoted as-is, still presented as the event's name. Nothing is invented and the text is in French. However, the street address \"9 Church St\" is included even though a venue (Georgetown library) was given, which is a low-score fault; the end was correctly left out and bold is none, which is fine.",
+    "score": 2
+  }
+}

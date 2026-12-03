@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Got it, Ruth. I'll remind you tomorrow at 10:00 a.m. to call the pharmacy about the refill."
+  },
+  "latencyMs": 1273,
+  "usage": {
+    "input_tokens": 212,
+    "output_tokens": 51,
+    "cache_read_input_tokens": 5007,
+    "cache_creation_input_tokens": 0
+  }
+}

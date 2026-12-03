@@ -1,0 +1,15 @@
+{
+  "value": {
+    "you": [
+      "vous"
+    ],
+    "address": "plural_or_formal"
+  },
+  "latencyMs": 2516,
+  "usage": {
+    "input_tokens": 65,
+    "output_tokens": 23,
+    "cache_read_input_tokens": 542,
+    "cache_creation_input_tokens": 0
+  }
+}

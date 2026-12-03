@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The only event in the facts is Léa's Toddler Storytime today at 1:30 PM at Maple Branch Library. The text never mentions it. It instead invents an event ('Jour de congé at 3:00', a time and event not in the facts) and claims 'Tomorrow's a day off, so you've got a bit of breathing room', an unstated inference that also implies the day is free. It drops the real event, its time, its place and Léa's name, so every required fact is missing or wrong. Bold of none is fine, but the text fails on facts entirely.",
+    "score": 1
+  }
+}

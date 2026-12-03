@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text keeps the event generic as 'an appointment', gives the correct day (tomorrow, matching Monday from Sunday 6 PM), and states the start time once with correct PM ('4:45 in the afternoon'). No place was given, so none is needed; nothing invented, no end, no travel/leave-time claims, no guessing what the appointment is. One short fact fits two short lines. Bold is none, which is fine.",
+    "score": 5
+  }
+}

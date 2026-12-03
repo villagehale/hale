@@ -555,6 +555,4 @@ export const REMINDER_FIXTURES = [
 /** Compose and judge keys moved with the skill, the facts and the judge. Cached-only
  * skips these and fails if one is still cached. Remove an id after its live re-record
  * is committed. */
-export const REMINDER_NEEDS_RERECORD = Object.freeze(
-  REMINDER_FIXTURES.map((fixture) => fixture.id),
-);
+export const REMINDER_NEEDS_RERECORD = Object.freeze([]);

@@ -1,0 +1,62 @@
+{
+  "response": {
+    "id": "msg_011ChfQ8ZSxRg9XE7vq42owQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS9QkKEAgUGAI4AUIIdGhpbmtpbmcSDBQCYaC5y5V6qcC0VRoM7Vf9jsFG+m2BgBLOIjABiAepTwtn+u+XH3IglWDg48GzTKJVKIJQOk0wXa4teA7EXHSuZRF0lM0IVHh8MNUqkgnnW6aFpCyAxFo3pf+clXJQM3HlOxLWlGutEOklkVBU6sQBBRIE40R/q+B5cpw36mv7sciQIu7eaA/v7ZcuuPIeew6b1mKfJrP+jrzIl/1jGbhOa1cqpt1vffPtS9K9vqzsmVZAwlZI9RpIcZyAcquBBsM0qZ1qbOA9WE74b5ywD2BC4pGMD0ZwP1nNoYnepYpldc8owxgW7XIKiiNvrz5ukST3uzlAEWoeuXotlTdtUNetuRoTD/oEHLAKUrwFtPCEQ5n4C+RdSNRPGVoals2xlwTm21HYlVF9WCqSM7O2M8fHdllecaYAqjUzM92JvIE62iSCzaYax0H9rGdZmGsgQmHG0KwjWmg39WUXI8AlXW00qd6cs0/S3Wy1qQVOiE6WBB18BfXHHuBoDznhs1j55hD3EUIkEzCue6tg6njs+q5wiAsP/xx09e7MNBmg0b6uriOEoNvSBEd+/DlKJQn5IRZuyUyvm+ThGLzgaRO+Ada0j9m2Dho0XHXT/lZO6TL0uneOjj2tKvFpjpePSxfKVxGQ0BiIcDKFjU3eS6ZdMe9vaIw5z9VPSWPumo1gPDgHIB2RbmORfHIhAytOj42v1dxHlTtglOEnKjoz39BB+QMEjOcy1xV0aXH4bcIoYWWUM2PcNWvbgVTxqNY7JzY6rQJYH8Bq1S262yLR5mpOV62bfyY7Xq5cURj55lXRSFSNS156+t1eFC188MbJxnYy2pS1MWf9AD1ywsbB4UUUOdv+L6P9P8Vets5JfjhHdh/uGr2Pm/iMAlUVpaFF01sGtYaH8YdEjx1MRDzvfNzuPuEQLbqAGgY7qmK+JTVDz2uQM0dDQvAgO6dpvx4/HtiuKbpSsQ752JGaCLf7PtFoOHxSa6PpjrxCFyzrfoeH2E3yBt9cdEvDpNWD+IrKXyEUhVIKqoz7nvJISxJCF63LFg2MpqFZeIlSQHP64x85+OypRop9+n1oG8sgW/QGA6hOC+NnjG5psYLLWYQ8+MIoQOsfCC6M6LeMRTSUX4dVMLKYFYyOgNQhjsmxD2XTm6Ypix7Xk+8jgcJLPn192tpk70oXVWJIIaADssTERZYM93lbxeFEWMmSasbuNMy/aJzFyRG7HlaT8o8CPDT3RRjDS5PxmBbeKdNpOqjv8Rg6qIN29Uc6XTsDt95WjOJNp7fO6TowKQC5QxLmVF/5aMZAQvpj0okzyP/ezalVL5M1aWuEk2dfJ4FWSYS5coA5YbPtDnvazvT0sRAaDjm1Y0qq0kyx6xJ1xWpo5T0c7pR22N8FkD7eJ5Fce0CrmKAVLSlEeT2AtjPsECt67hpk7X7F51FS/J7ybGfQ2yIwMtNFPgcOuH2PxI/7gy3BGvEV8ehGwfnfyMt9DAdlpKtVnVcGIg8qwEhMNtMP8D1ia+7Nb9ZJHZdglV7lF7j7IDk8lFM3cEWmhjMOH8xBe4n217gI9c5zqCOjft5cRs1oRCbNAshHLs5b4wz5hT5gx6TNLCMJ9FeOv7j/MPwxh/v1nclgAUMc1iWYceajwhLsmffr8JSKm0u6EBqUa8Ihk4Tk1xaMfyQYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01E5SGLxRJ5Y4h8JmxV358EA",
+        "name": "search_village",
+        "input": {
+          "query": "toddler activities",
+          "window": "this weekend",
+          "date": "2026-12-05"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01KFNy6iv9NaPtqn3fcm6fNm",
+        "name": "lookup_week",
+        "input": {
+          "window": "this weekend",
+          "dates": [
+            "2026-12-05",
+            "2026-12-06"
+          ]
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 3758,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 412,
+      "output_tokens_details": {
+        "thinking_tokens": 224
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3349
+}

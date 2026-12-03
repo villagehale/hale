@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text gives the day (tomorrow, true from Sunday 6 PM), the one time (9:30, said as morning so AM is correct), and the short place (Northside community centre). The end is left out, which is fine, and nothing is invented: no leave time, no street, no extra detail. PD Day stays as the event's name and the text presents it as something to be at, not a free day. It is one short fact that fits two lines. Bold is none, which is fine.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "All facts check out: Léa's swim at 9:30 at Cedar Park Pool and Theo's music class at 10 at Brightside Music, both tomorrow morning, with times said once, short places given, no streets or invented ends. The names are in the sentence, with no parenthetical labels. The overlap is stated plainly (\"the two run into each other\"), and exactly one next step is asked (\"Who's taking which one?\"), which fits the different-children case. Bold is none, which is fine. Each text is a single short fact that fits in two short lines. Nothing invented.",
+    "score": 5
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Got it, Ruth. I'll post this one here in the chat tomorrow at 9 a.m. instead: time to call the dentist about Maya."
+  },
+  "latencyMs": 2886,
+  "usage": {
+    "input_tokens": 227,
+    "output_tokens": 412,
+    "cache_read_input_tokens": 5007,
+    "cache_creation_input_tokens": 0
+  }
+}

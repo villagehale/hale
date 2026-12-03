@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011ChfQSFBNNhjJZ7T3E5aCS",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSmQkKEAgUGAI4AUIIdGhpbmtpbmcSDDFOJr9VlwDCp5Fy/BoMTdmtRY2f2MNlsU33IjBmXj7CnvAMzsLuMWPn8vfvH39eT6edvr2MGGaoUvqszOkmWOHpTdT8+nh4p5nVk98qtghxhQUbhuXT4l9N/qVU3O1fYK3MotsRdmWI5L8VcDK9ppglkZ97pO79FXlkOKE6R4xK6/Sz3DmUJCNsyZub/D9SwMPaTJo/qBOWzgDTVz9Sna9rSdUH5BNPhuxvHT0TpW7fpqmY+DZh+0h0+vf3wDn2/RKV8SyIl7hhzWSxCyohcjVRW881DR+pf0IBS1ibQncNjVzJw7f05xPSiplq3+An+SBRx7QPgZIEgo6WkAunl2mqaWO4V99LR2AYr4v5npBgxdXPFHBbQUmxsbG/zSDMFnsj9enqvxpPhrdQ1a8iB3ck3LEzRsGk6ewKwNhCU06BjjEqE5MmR4pvcXEwK5M7ishJtQJ8LGEABP5YKKlta0s+o9eswXPQslmwJZtgzqdUf7JWxROiJv4jaXDXzbqZV9rKzmWfPHCa4rtEwJMGK55alRz/Pt3pQ4zNn+3MlsxWmIXuzz/YfSdYMKV4OD/X7n3srdRS5J0RkFg1DpV1XzNdCm5wBI2ja90twsjNmMeLnXMPdNkGKUdGUeWVYaACLCvjVNpYf6yrweXHDGQ6AUuOAxzdc97LvX7JmJVmWckeg13szNLbh9LOl8z6XHRzsoOT0nOCX2T8KeiSjAn+59msdMalZr6UBCCmcVRvdzA2c2dtlSJqJqqqhaM08UiDQnVoRHavdYV3/YYDOwSRgKi6s0UOKFoONaE9dV9OLgYj+jhAjNyLym/i9FjkE05Y02FjtkFBHJ/QGMk3g+hzvByd7vSPTkdYImSlihssdMNhteYC5RwlOxsE27teTUEb67MYGZtNMxPoHsEpPGMylMyru+OxS6YAk6Py3YTCpog3oemzxY5krGI/JJQkgr7pVj9G55bYwy6MOw/ptSPGKEgzOS6cbO/zs/c3wnIPYhS0ya77hC/UoB5c7gs08CmoweNavvvMRd9QJxPde30LqLlPKJHQLUan+y0fVXIpmaAh1ZPPY/NCkLpGjt1AAfUs4V1Rz0fHgSRBsQNrq6VZxCKiRTQXbbum0RaAsJ2/La19osk5gQpqtL7cy6ukWk9lYDNlKjMT+1s6y7HqGgdiKp7wTQvCQ9Z0mpjzAclU5UsO7+PsY22rxQz9Uo2XYKLtoMghOCFf6XbpzMoFR78hf+u5MYBPJ3YbwwRIhkcRPnfsf8aLiqe9CpeCYFh0Xj+YV/acrF9tq0AC2VRB+dAakZiKz/eaHeOOMhtyoqD2VS7BiAixQ/i8jK2tjaWnPgbL4xYygvmuRtDCy8FtIh8GIaukSea5SeXQ0CYWykkN+RGmR0A3YWXEobQKxGWUJ9lRwwQUAhgmtDr1uTn9v3WF7YOd7Fhw5LMCXOisEDbNfcxhd6vj7PTUbet4PH2Qq2Csi7tYNDtjh4+FT8uHA6cihhaPIIjTqutBKF2tu0cxvuvPoTRuQsLbxiHEGUCU/axwIB4geeGyGAE="
+      },
+      {
+        "type": "text",
+        "text": "Gellert Community Centre has Parent and tot swim Tuesdays and Thursdays at 6pm, for 6 months to 3, and it shows 3 spots left. [link-a93d02]\n\nMold-Masters SportsPlex has Preschool swim on Wednesdays at 5:30pm, for ages 2 to 4. It's full right now, but the waitlist is open. [link-f41e4b]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 4178,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 4178,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 316,
+      "output_tokens_details": {
+        "thinking_tokens": 180
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3492
+}

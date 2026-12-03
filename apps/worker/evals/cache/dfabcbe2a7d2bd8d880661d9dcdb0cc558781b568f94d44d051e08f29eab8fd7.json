@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "All three events are present with correct day (tomorrow), one time each, correct AM/PM (9 in the morning, 11 in the morning, 5 in the afternoon), short places, and names in the sentence with no parenthetical labels. No streets, no invented ends, no invented logistics. The intro \"full one\" is a light read adding no new fact. Each text is one fact and fits in two short lines; no overlaps exist and none are implied. Bold is none, which is fine.",
+    "score": 5
+  }
+}

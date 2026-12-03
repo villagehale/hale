@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Hey Priya, I can't set that one. I can only remind people who are in this chat, and Jordan isn't here, so the car seat drop-off reminder didn't go through."
+  },
+  "latencyMs": 1813,
+  "usage": {
+    "input_tokens": 161,
+    "output_tokens": 63,
+    "cache_read_input_tokens": 5007,
+    "cache_creation_input_tokens": 0
+  }
+}

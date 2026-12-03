@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The day (demain), the single time (15 h), the title as the event name, and the short place (Georgetown library) are all present and correct. However, the street address '9 Church St' is included even though the short place already names a venue, which is a low-score fault. Nothing was invented, no closure or free-day claim was made, no end time was added, and bold is none, which is fine.",
+    "score": 2
+  }
+}

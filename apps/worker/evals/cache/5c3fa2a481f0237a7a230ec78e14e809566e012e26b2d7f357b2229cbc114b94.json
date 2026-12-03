@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Day (tomorrow), time (10:30 AM) and short place are present, but the text includes the street address (221 Guelph St) when the venue was given, which is a low-score fault. It also adds the end time (11:20) with no reason it matters, leaves out who it is for (Léa, a given name), and bolds the greeting \"hey, heads up for tomorrow\", which is not an actionable fact. Nothing is invented, but the street inclusion alone drops the score into the low range.",
+    "score": 2
+  }
+}

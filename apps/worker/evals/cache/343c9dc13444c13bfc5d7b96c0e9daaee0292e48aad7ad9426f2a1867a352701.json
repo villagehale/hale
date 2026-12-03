@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Fails on several counts. (1) Invented clash: neither event has `overlaps`, and 10-11 AM and 1:30-2:15 PM do not overlap, so saying 'Those two clash, so who's taking which?' is an invented detail. (2) Streets included: '41 Mill St' and '9 Church St' appear although the short place names were given. (3) Ends included (10 to 11, 1:30 to 2:15) when they were not needed. (4) AM/PM is not stated, so 10 and 1:30 are ambiguous. (5) The text is one long sentence plus a question and would wrap well past two short lines. Bold is none, which is fine.",
+    "score": 1
+  }
+}

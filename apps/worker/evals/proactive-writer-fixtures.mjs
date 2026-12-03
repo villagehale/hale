@@ -161,6 +161,4 @@ export const PROACTIVE_WRITER_FIXTURES = [
 
 /** Writer keys moved with proactive-writer. Cached-only skips these on a miss and fails
  * if one is still cached. Remove an id after its live re-record is committed. */
-export const PROACTIVE_WRITER_NEEDS_RERECORD = Object.freeze(
-  PROACTIVE_WRITER_FIXTURES.map((fixture) => fixture.id),
-);
+export const PROACTIVE_WRITER_NEEDS_RERECORD = Object.freeze([]);

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text fails the CLASH CHECK: the facts mark the swim lesson and music class as overlapping, but the text only says both are on Thursday morning and to 'plan around them', which merely hints at the overlap and gives no next step (such as who takes which). It also includes both street addresses (40 Lake Rd, 7 Oak Ave) although short places were given, and it states both end times, which is unnecessary since the clash is the only reason to mention them. Day, start times, names and places are otherwise correct, but the dropped overlap fact and the street addresses are low-score faults.",
+    "score": 1
+  }
+}

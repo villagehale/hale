@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011ChfQVtF9idwKXE1YSvcmD",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS0gkKEAgUGAI4AUIIdGhpbmtpbmcSDKjaogCr08kv/XRWGxoMfV5ywUwnlnElLAVjIjA09a9NGlw4ntG7Nls99toEdn47IaSxeZhQZYaDmG56d43XRWoRA27poWVeOutO+HAq7wjJU6A1K7CwW5dTrS0P0ITm2IIPIdEQ1TsbDPE46jWbJRJ6YpW6oUIUkqn89xlwtV3MZJ2xk24J3yHiF2O+BA+PuUP2KiFLn78aXlEutia1bPNeHC6Ujy0dIpTNQjBtQWq2iVy7+HfRo52327Tsnkl61F9K9354aNaNwHBNU5x5RZFzs6SwPkuxxK/tjGw28XRM7HQ7KlKjUx1FzJqdjzAotSiLOKsBDqKPxtU/8GmvStEfD5P8p9ap3u6GSN81NJvudyl9bROYEtFZpO4JUxDMJCgKUdHUBQdLGPaMYGeH1MyAuL0W/16HXiwb3jRJNvFz3HYXBB7qQ9U74vhyRFL1WPFs6jMcCENkNvQGqmeFAv4M5v5cenI7cBpIl1EqBIBBNCzu3YBm5ESsyBeyLyyOX16FP4irRdfxDKA/22uADXaSDueSqwrOT3FzK6+5i7+yRYt63bI5XwHBjcaybhlsCaBRjgThuv4h/LakbQp7EjchGuDZsCciUsNiF/9SpXM8HwmaabhxhZPcQD9tzKzSTPp3kjb9beFKScNjoT15wh137ZqhbIAuUWdu2T+AMk76o9Z45jfXTumCo39xrTyBWW4xsBC8kfsoeCHx+wueEFfXlMIkCE8d7+JH8VCNzhG38QT0ZO/MENHDuEKdkRpPPyPXYdJTVyJ6EY548hXRe6EDKvxnIUx1ppV0seuKQILpz/FQrn+QEEE2XMvhXJuGVs9ycdf9lQIj90GpT307dokNSwAtcolDxZfmcAMME2UBUuNkl7pYc1WBNvgT1T6TZGV3GZ8vIxFud9JSd5qi0wEYcGffpqIqP3raymj24tugB6GDoGsGbZ9ZKze646nGmT5S4DWPO/XazR0vurjI9HdtlasPWeq4+jEXjg2e769TMoP3/rqO7DaFFJQXU/khEo4hrvrU/T0mg4norL0SKVnrjmbOuEl3LOHZI3m5y9pO2vVYbcVyfOXfZqaL4Z6PoLXZ6jWbncQ6kHtx0tJ+3vvpxj5OXMvr3hRKvBamLyxbXd1t3doUIlsmGoHeR8AStnEZbHcNBTcB3wv4eRnhdXR3BrElq5DmdoQRW56cMo8uPo+gvk+1fr4997RHEij2mxFGpMlBkuqr0zAre+nM1friHwH7ctnNFgGjVrmWDGgaSZOD5qvGlcjhvNXinOxjV2UzSIR2bQtH2RnaqzRQbuLilyg6uOWp7qNU2uk3g3Ql18P7xV+TYlsiHu88vzAFHrHBUvDSIdjIXkt1+UEmxJu2PNl6ehpqZsZRMNXqg6qB6zlwfrKj49bB3IxL7xhIcOQ5fLzE6O1nl+qfUuMfyv1z5sXFHi5ca3X5EvRUDFAJhfJjob08jF0y16F3bUJJ8qD7BHlY013HHgAzvquXM41Y4CRBm4TFyUP+sVqLgi0obuqbi8TdbAkGl4cTBuSIOUeOyY9s35QipKYQ5p1hLdLR9ScAGTFAEm8cpQUY7VzBiXN1v4bP5zCfRENCzZKyVjRRiIZBmqF6weL8iTjsGAE="
+      },
+      {
+        "type": "text",
+        "text": "Parent and tot swim at Gellert Community Centre runs Tuesdays and Thursdays at 6pm, for 6 months to 3 years, and it has 3 spots left. [link-a93d02]\n\nPreschool swim at Mold-Masters SportsPlex is Wednesdays at 5:30pm, for ages 2 to 4. It's full right now, but the waitlist is open. [link-f41e4b]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 4190,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 4190,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 323,
+      "output_tokens_details": {
+        "thinking_tokens": 184
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3383
+}

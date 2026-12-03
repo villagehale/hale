@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message is short, plain, and states only facts given: Saturday, the skating drop-in, Maya, and the dry forecast. It is a weekend suggestion so leading with the forecast and naming the event is appropriate with no invented urgency. It omits the 'free' and 'outdoor' details but that is not a fault, and 'where' is null so none is invented. Minor deduction because it doesn't say why it's worth Maya going beyond the forecast.",
+    "score": 4
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text ignores the actual event in the facts: Natation (swim) today at 5:00 PM at Mold-Masters SportsPlex, 60 minutes away. It instead mentions 'Jour de congé at 3:00' and a day off tomorrow, which are not in the facts (invented detail). It is in English rather than French, drops the event, time, and short place, and implies breathing room despite a timed event existing.",
+    "score": 1
+  }
+}

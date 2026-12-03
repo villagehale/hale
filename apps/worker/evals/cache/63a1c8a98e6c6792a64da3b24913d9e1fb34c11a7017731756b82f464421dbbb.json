@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text names the event (Toddler gym), the short place (Birchwood Rec Centre, no street), and the start said once as 'in about 18 minutes', which matches minutesUntilStart of 18. 'Today' is implicit from the relative time, which is true from now. No end, no street, no invented details, no name label (for is null), and entirely in English. Bold is none, which is fine. It fits in one short line.",
+    "score": 5
+  }
+}

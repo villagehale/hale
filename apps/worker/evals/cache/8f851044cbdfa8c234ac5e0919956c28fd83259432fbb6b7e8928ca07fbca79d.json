@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "All facts are correct and present: tomorrow morning, swim at 9:30 at Cedar Park Pool, dentist at 10:00 at Northgate Dental, Léa named in the sentence, no streets, no invented end for the dentist, and no AM/PM error (\"morning\" fits). The clash is stated plainly (\"Those two run into each other\", same kid on both) and a single next step is given (\"Which one is she going to?\"). Each time is said once. Each text is one short fact that fits in two short lines. No bold, which is fine. The one-fact-per-text rule holds for text 1 despite two events, since the two lines are short and clearly fit.",
+    "score": 5
+  }
+}

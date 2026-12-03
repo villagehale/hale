@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Both events are present with the right day, time and short place. Story time is 明天上午11点 at Georgetown library (11:00 AM is correct); soccer is 下午5:30 at Riverside Field (5:30 PM is correct), and 'tomorrow' carries over from text 1. Streets and ends are left out as they should be, nothing is invented, there is no link, and no overlap is implied (the events do not overlap). The title 'Library story time' is rendered as 图书馆的故事时间 and still names the event; 足球 matches Soccer. Each text is one fact and short enough for two lines. Bold is none, which is fine. The only small note is the use of 还有 to connect the two texts, which is not a fact issue.",
+    "score": 5
+  }
+}

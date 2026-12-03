@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text does not mention the actual event at all. The facts give one event, Toddler gym today at 10:30 AM (in 18 minutes) at Birchwood Rec Centre, but the text talks about \"Jour de congé at 3:00\", an event that does not exist in the facts, with a wrong time and no place. It also invents that tomorrow is a day off and adds \"breathing room\" for a family who has a timed event today. The language is mixed (French title in an English text), and the real event's day, time, and short place are all missing.",
+    "score": 1
+  }
+}

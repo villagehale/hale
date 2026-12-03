@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text says the swim is in an hour (matches minutesUntilStart of 60), names the short place Mold-Masters SportsPlex, and says the time once only. The title 'Natation' is kept as the event's name, no street, no end, nothing invented, entirely in French. No nickname or name was given, and no bold was used, which fits a routine reminder. It is one short line.",
+    "score": 5
+  }
+}

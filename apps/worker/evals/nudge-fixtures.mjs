@@ -210,8 +210,4 @@ export const NUDGE_FIXTURES = [
 /** Compose keys moved with nudge-voice. Only fixtures that reach the model. Cached-only
  * skips these on a miss and fails if one is still cached. Remove an id after its live
  * re-record is committed. */
-export const NUDGE_NEEDS_RERECORD = Object.freeze(
-  NUDGE_FIXTURES.filter((fixture) => fixture.gateAllowed === true && fixture.nudge !== null).map(
-    (fixture) => fixture.id,
-  ),
-);
+export const NUDGE_NEEDS_RERECORD = Object.freeze([]);

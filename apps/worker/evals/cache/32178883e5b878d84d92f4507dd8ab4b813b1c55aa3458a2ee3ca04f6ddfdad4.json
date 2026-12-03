@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, gives today's hours (9:30am to 8:30pm) exactly as the lookup returned them, notes no holiday closure is listed, and cites one page. The place (Georgetown, the active area) and the day (Wednesday Dec 2) match the case. It is in English, matching the thread, and the tone is friendly. Minor issue: the page link is on the same line as the answer rather than arriving as its own bubble as the rubric asks, though code handles bubble shape, so this is a small flaw.",
+    "score": 4
+  }
+}

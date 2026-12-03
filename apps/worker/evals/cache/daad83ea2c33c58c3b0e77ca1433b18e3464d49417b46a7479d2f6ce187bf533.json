@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text gives the day (tomorrow morning, correct from 6:00 PM Sunday), the one clock time (9:30, morning matches AM), and the short place (Northside community centre). The end is rightly left out, the title is kept as the event's name, it is framed as something to be at (not a free day), nothing is invented, no street or link, and bold is none. It fits in two short lines.",
+    "score": 5
+  }
+}

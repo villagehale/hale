@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text never mentions Léa's swim at all. The only event in the facts is Swim, tomorrow at 4:30 PM at Mold-Masters SportsPlex, moved from 5:00 PM. Instead the text invents a \"Jour de congé\" event at 3:00 (wrong event, wrong time, no AM/PM), claims tomorrow is a day off, and says there is \"breathing room\", which implies the family has nothing to be at when a timed event exists. It also drops the new time, the short place, the name Léa, and the fact that the time changed, and it is not in the requested language consistently. Bold is none, but the changed-fact rule caps that at 3 anyway, and the fact failures dominate.",
+    "score": 1
+  }
+}

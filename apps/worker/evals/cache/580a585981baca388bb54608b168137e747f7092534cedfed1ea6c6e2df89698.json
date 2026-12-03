@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "All needed facts are present and correct: the event (EarlyON节日晚餐 for holiday dinner), the day (今天), the time said once as relative (一个小时后, matching minutesUntilStart 60; 傍晚 is consistent with 5 PM), the short place Acton Arena with no street, and the nickname Sebby used in the sentence with no parenthetical. The end was rightly left out, nothing was invented, it is entirely in Chinese, and it is one short fact that fits in two short lines. Bold is none, which is fine.",
+    "score": 5
+  }
+}

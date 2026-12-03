@@ -218,9 +218,7 @@ export const COACH_BUBBLES_FIXTURES = [
  */
 /** Agent keys moved with coach-bubbles. Cached-only skips these on a miss and fails if
  * one is still cached. Remove an id after its live re-record is committed. */
-export const COACH_BUBBLES_NEEDS_RERECORD = Object.freeze(
-  COACH_BUBBLES_FIXTURES.map((fixture) => fixture.id),
-);
+export const COACH_BUBBLES_NEEDS_RERECORD = Object.freeze([]);
 
 export const COACH_BUBBLES_JUDGE_CALIBRATION = [
   {
