@@ -115,6 +115,7 @@ import {
   parentCallNameHandler,
   planReplyHandler,
   recMorningHandler,
+  registrationRemindHandler,
   sequenceReplyHandler,
   villageIntroHandler,
   weekdayCareHandler,
@@ -535,6 +536,7 @@ export function defaultHandlers(ports: DefaultHandlerPorts = {}): DeterministicH
     // FAMILY_MEMORY_KINDS_ENABLED is exactly true. Flag off claims nothing.
     familyMemoryKindsHandler(),
     sequenceReplyHandler(defaultSequenceReplyDeps(), defaultPrepareReplyDeps()),
+    registrationRemindHandler(),
     recMorningHandler(),
     parentCallNameHandler(parentCallNameVoice(defaultCallNameComposer())),
     nameCaptureHandler(defaultNameCaptureDeps()),

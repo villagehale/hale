@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * The registration ladder's lane switch lives in this route (VIL-226): unless
- * REGISTRATION_LADDER_ENABLED is exactly `true` the ladder runs nothing and the route
- * names why. The group-decision flush sends group bubbles, so the same lane holds it.
+ * REGISTRATION_LADDER_ENABLED is exactly `true` the unsolicited ladder does not
+ * run. A parent who asked to be reminded still does (VIL-917). The group-decision
+ * flush sends group bubbles, so the same lane holds it.
  */
 
 const runRegistrationSequenceCronMock = vi.fn();
@@ -39,7 +40,7 @@ describe('GET /api/cron/registration-sequence — the registration_ladder lane',
     vi.restoreAllMocks();
   });
 
-  it('runs no ladder while REGISTRATION_LADDER_ENABLED is unset, and names lane_off', async () => {
+  it('runs only parent-asked reminders while REGISTRATION_LADDER_ENABLED is unset', async () => {
     vi.stubEnv('REGISTRATION_LADDER_ENABLED', undefined);
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
     const { GET } = await import('./route');
@@ -49,26 +50,36 @@ describe('GET /api/cron/registration-sequence — the registration_ladder lane',
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       ok: true,
+      evaluated: 0,
+      sent: 0,
       lane: 'registration_ladder',
-      outcome: 'lane_off',
+      outcome: 'parent_asked_only',
       groupSync: 'lane_off',
     });
-    expect(runRegistrationSequenceCronMock).not.toHaveBeenCalled();
+    expect(runRegistrationSequenceCronMock).toHaveBeenCalledTimes(1);
+    expect(runRegistrationSequenceCronMock.mock.calls[0]?.[3]).toEqual({ parentAskedOnly: true });
     expect(flushGroupDecisionSyncsMock).not.toHaveBeenCalled();
     expect(info).toHaveBeenCalledWith(
-      { lane: 'registration_ladder', env: 'REGISTRATION_LADDER_ENABLED', outcome: 'lane_off' },
-      'registration ladder: lane off, nothing run',
+      {
+        lane: 'registration_ladder',
+        env: 'REGISTRATION_LADDER_ENABLED',
+        outcome: 'parent_asked_only',
+        evaluated: 0,
+        sent: 0,
+      },
+      'registration ladder: lane off, parent-asked reminders only',
     );
   });
 
-  it('fails closed on a value that only prints as true', async () => {
+  it('fails closed on a value that only prints as true, and still runs parent-asked reminders', async () => {
     vi.stubEnv('REGISTRATION_LADDER_ENABLED', 'true\n');
     vi.spyOn(console, 'info').mockImplementation(() => {});
     const { GET } = await import('./route');
 
     await GET(request());
 
-    expect(runRegistrationSequenceCronMock).not.toHaveBeenCalled();
+    expect(runRegistrationSequenceCronMock).toHaveBeenCalledTimes(1);
+    expect(runRegistrationSequenceCronMock.mock.calls[0]?.[3]).toEqual({ parentAskedOnly: true });
   });
 
   it('runs the ladder once when the lane is exactly true', async () => {

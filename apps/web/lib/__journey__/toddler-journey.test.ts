@@ -725,6 +725,7 @@ async function runToddlerJourney(): Promise<Journey> {
           lastReading: null,
           nextCheckAt: null,
           pendingChange: null,
+          parentAsked: false,
         };
       });
     },
