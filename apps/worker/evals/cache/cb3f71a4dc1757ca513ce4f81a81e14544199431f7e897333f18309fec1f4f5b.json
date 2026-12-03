@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "routine health admin: whether a dental form was returned, answerable from the family's own week",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1494,
+  "usage": {
+    "input_tokens": 23,
+    "output_tokens": 59,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

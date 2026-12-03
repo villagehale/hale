@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Preschool Swim Sun 10:00 for Ada is filled in and ready, $98 total, but it's not registered yet. Check it in the open browser, tick the waiver, then submit and pay; it stays open for about 15 minutes."
+  },
+  "latencyMs": 1998,
+  "usage": {
+    "input_tokens": 397,
+    "output_tokens": 84,
+    "cache_read_input_tokens": 2982,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011ChdP3RPX7pJapyGCZqtuY",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSpQYKEAgUGAI4AUIIdGhpbmtpbmcSDKbVDDq9fofoH/98EBoMqnZDVOzZKIFIbNAHIjDl15GBlYqzTTbVDgUzxme0wDkKm3n3SEhxD3OigaeZLRa8T8cXGnVgoAeJpz/soZUqwgWP1yRIiCKDSS+PRrFzNCu51VhfMuatR3MDIHOxM5TgA7Yk9KR5cPXsYcK6OvKErrFtj1Mj607acV2qp4hWTGrzYRSuO1+3LGa5UCzXqbf1+skZJq3fUil41roNyfmvAkCCnTZKtKsiEFnmnCc4+l3fVIzQ43kWWOnGJoaOdhQJC/QHf0VoZOkNcuM/hgWFfULUcdZejjUDG6HZjamE/RTZhLqqZXJwW/qCYgxHgCbnru16C9ZR76xNKKmLVAdWpQ6uvdygrc0RWXNtOkijoXs/UfPOOOJXBBstuTkhH9UqDGZKjHEM7FhPxcm7tNu8kZRifPH2SX5nRtCIJQgB9k73KdUKlavas0J/5Vr7AUKJ3xlAyd2s3gqH07IsUJWrrw6fgW7gNUxrBei2oFDwFZKBz3AV8B1rE8JLam0s7nCTUp6875W/a88p5t1qXGClkq2d9MKsenqYqcBFgu88DNW6u33+R/Y9M9ExZOdTZf9aEfWRGplFKL37I/iSJNhmRHfDbKYW1yyudjVGbWmTUiI2Xx+u52nnPIjWaMmesSZUIF6b1vS7w40nmUw+MHbAXrOe91jQgheFnCaqQwSbEudKAwA+AAhlpUX7qn9xmEx/82arB37XCcA8Qd3m6jbIITwX2rASaPTyQSX4ejE7U9L6+DxSYbBqMk/bwlGojNK7/RFUC6R+AyAH+ww0MULG+3oaJNZJQiKMYGJtV3Wf9DHz04cor3UJZX6xOiLiEnyV5GCdflGl9wcjYpszK8dCoFhXTkxJX0WjYrIfvMYSNw5pPLJtC92a5rOawrsHfSolHs3BOunfJ/hFBJ5Xf6n8hbutHttu25Nq7mltlL9iC+f76c88pcrRIYgl+Sudy/vOCnPuV8t0OlGdRJVdwR9U7qYPJ7kc+c1mR18IeVZ4yPNggyQPqMEj1/NJtweK7vX4sJx8GAE="
+      },
+      {
+        "type": "text",
+        "text": "Halton Hills fall registration opens Sep 1, 7:00 a.m. for residents, and I'm on it. I'll text you before it opens.\n\nFor something to do now, there's Tiny Tumblers parent & tot, Saturday mornings this fall, per the venue's own program page. It's for walking to 3 years, so it fits Remy but not Milo or Ada. The page doesn't list a price. [link-7ad114]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 179,
+      "cache_read_input_tokens": 25963,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 179,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 186,
+      "output_tokens_details": {
+        "thinking_tokens": 46
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 2664
+}

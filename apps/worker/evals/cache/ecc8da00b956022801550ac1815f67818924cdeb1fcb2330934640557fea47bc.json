@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply is all in Chinese, names both classes with day, time, dates and age ranges, and states the Dec 1 7:00 registration opening. Each pick is followed by its page address in its own bubble, as the rules allow. However, the first bubble combines the class details with the page link and the third bubble is a separate fact, which is acceptable. The main weakness is that the third bubble bundles the registration timing for both classes into a short closing line rather than tying it to each pick, so the structure is slightly uneven, but no rule is clearly broken. No question is asked and nothing is invented.",
+    "score": 4
+  }
+}

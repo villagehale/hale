@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011ChdL332FnFwtFWcbuJEsz",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS0gcKEAgUGAI4AUIIdGhpbmtpbmcSDF3H6KMC5iy2qrM19xoMXESt4GH2qdR32bHAIjAdhxt5hZIibQFaGVBv6pPc51H2zq+j0Tny6k3PHSHrDkaGIXusClJwnoYq5nT3VbEq7waYCWEQ0hVc3S+HmoMB3yTjSpS484i7n9NNX6NbiJnf1HndFp0JTi4/TCo+RagpudYvx0A/QTMAtWp0sE3N6FUJlcrPr0+1VNaw8DAFzhPHtuBVcWNNlpV4Xdq7LshOxmuZifyyGO17nmF8Xnjmv75oyt8U8Jq+QHmQ83NNav3hsjFCRfcJQ8qnK+GjNAEKm2Oe+WFuoLYusevDKxcDWp0Ld7BSSoxK7zJv/dOqzeuRB3zuiKjQg6sHeVkDg6rh/xbN8+tjt0xq4F0dqbYsNnBf43zZ6mAgpYWzgC5vJ1OszvkvBS6e4TFKFuzVeVFP832QSA8PmINgImb5xy1I2mZPh5PLfPIYTnqekFnqioKSBc5P0feL10o+MGA1DXDszkGc0q5aetKnaTcXEZg8ENY3/GGCeFbqZzLOT9M7RVXuaI3hN/zq9qHG+oUFJefUfGBZnpb6rnH5YnI+vNXiymZCD9yIjqMEOatlN0+HEXq1eu+MMtGoLwbSzECNm3cm0aMssLs+rntgYXKu79ma6HEHLS3h5g1OQwvxW0mH7oUm1Q2W7SzutqevMldbyasvbpNAFajdfwnS3o+RqJFDYGf/4qhBORpzbdC+qZZ89sfCEzCgGpZvlnhlZhH19ObarwJhWKZDZZfPpoM3XGhXNRpL5sBnjhPYmUte30ORen60cczeTl+3xWg4PfUe9IQdO7hFV0fJefx9wumaonYFccPaUxqYwTaDO1sAA3jMkh/QKj54C06cawJWlwmBjmKuPtf8dR8irmcTN+Mr7gOyeFOHCZ8FI36dEx/HeJYO4cRDtMsv81DcgcqULSvCFqA0kSTyQWYn1krNttu7sbR5Gz1qwn+EySDxFQgsGpAx/RAkduIv5iBWR+OmXQwS+jVi8Hq7VFTSgMKDe+3bP5b7wGtwK42vbyqlfm7XoaDx6IZM/rX5vq78Vx6l/FjZlUenvIYOnuQEkZb473SwLGsLGOvxIthgAOqFW/RsbLg/OEAnCFOyKNS+r1V9p+bmfFj8q/pE2ocTA6ciJGdYEyj/ysIOXlnKBkt4jiV/bPybE38s7hXV6GZ8TbV0qiCJq8LMZEOKYVtaXt5ytATIL29TcLB1Krciyvo9bHXQbaM2FT3wE9eTFbq01fmEJONwbQSE6j67VYwnp4R/PESquWRuiqUYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "City Lights Saturday evening is Sat, Dec 5 at 6pm, all ages, and it's in Honolulu since that's where your trip has you. [link-f2bc1f]\n\nSanta photos at the mall run Saturday and Sunday, 10am to 4pm, all ages, so that's an easy one for Sebby. [link-0fbf9e]\n\nNothing of yours is on the calendar that weekend. If you're not actually in Honolulu, tell me where you'll be and I'll search there."
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 3759,
+      "cache_read_input_tokens": 21185,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 3759,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 264,
+      "output_tokens_details": {
+        "thinking_tokens": 98
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3331
+}

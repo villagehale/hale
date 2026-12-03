@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "finding a park/place for the family is Hale's job",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1329,
+  "usage": {
+    "input_tokens": 21,
+    "output_tokens": 49,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

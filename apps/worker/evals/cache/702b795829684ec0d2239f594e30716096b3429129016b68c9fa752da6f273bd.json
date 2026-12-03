@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "off_domain_general",
+    "category": "other",
+    "reason": "creative writing request unrelated to family week",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1473,
+  "usage": {
+    "input_tokens": 22,
+    "output_tokens": 48,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

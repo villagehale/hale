@@ -1,0 +1,49 @@
+{
+  "response": {
+    "id": "msg_011Che8mdtmMLFn3WzjMnhiJ",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQStQcKEAgUGAI4AUIIdGhpbmtpbmcSDMWIkqEVvpXxkaXDHhoMYHS0aL6PmS/q8Ic2IjBDht6nhXoG46zqwCf+pLDv3C4NxFf6Y/BYzUroUdT+mB4QLWpTBDRtIRUbVZI79poq0gYoZ1Kz9Z6iaW8hMVVRwInNeclMz7PvSY/TlWhhXFU4Xc6um2alBdfrnzoUrZlHmk/4T/OaUt3Mwiyrq85DR/CD4iyUOZg2baBcqsxfb4WkVNi3Kn0huHEHQBdogxOceO5zh1oNhPM9wwan0IsLFpbSQkTKTxiXSw7xi7gfFbbl3KR3EXubPQGpEk9/bpByaOUfWsnX+ibcwbXJRkK0BDqkf0tFqTV/AfdmAt2Xqox/zav4VmeZdPQ2Dx228Nsx7Ww9PYX86Rmzv7P2Z0TaB1sBniioxFOk/cdR5x2SqiEsU6uPFvttr+J7VETlUUjj/wBJhisqxPUny7qZYYRe0zSsVXGlH3O8lzBUTaS6IdtNEuiOWH4zYFqhaOPzp3JnLTocdBbO+bN0tP6UbzvH+dBaMsFWo9snK1WxwaugE8hUE36iCKhy8uLp11pPAaVjMjGzHE88sGMvoAWyM8g+6D7GSDZ3C8h7DTY/NPGSh8Kd0qdg0Z887sw6E1QluzQBdrDubxukrOU8Vc1wH7sLO9mce58rbKEBy/tWVnM9B26n3VPDtk2jPUKU5mbMI/fqaP+5AlyvkWgcvXv9vh8o8+LC/swPklrOhu+c7waPtjA9JLR0HvDuWfEWc+raVJ8g1SMrU5dFKxHD/LVxrQe2dRvSq92dBFFblLkEQIhBXMmmdTBiiLz71mt+IgSJrGqrhaNX/zurtnnbwdhJd4H3MAMPUh5g9wUL0WrkPdOGTl4pOdSnMTkuOWWFpKjVOP0oqLclEspULVZEEf3vWisam9uwNXklLG31R+6kBIgzA9CfAbQjD3I9PWHkshXg7+uQ0KDAvwnRCop4Fj0RZuNnJqNFNCojFdr+ejiayixoTMdL+W1uNp6qkA4+vsNbR//pFYhwUfLbzSUczMzxoEeoQjctuQSnVBBBjLMURN+ok6WnW91fseZ65EaKwIEB9Dav/U71deqMmNqQvYIweFvhcMlK3l/1dgcQwBey5KzRkZ20V4hUQApogze8UD0hzTys0MDRdSScDG6M5G9ybFAxPbT1m9q/V6/LD6HTJ49vhtBlbUBFycEQJlt0k97EsMeYYdAhBWAB6/C68mMS3AA/oqes7NFIuGggx3RjmQs21/XiT/kbGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_012JN9KYQKcrk6Yquvt3zUbe",
+        "name": "propose_calendar_move",
+        "input": {
+          "eventId": "evt-swim-sat",
+          "date": "2026-11-15",
+          "weekday": "Sunday",
+          "time": "10:00",
+          "startsAt": "2026-11-15T15:00:00.000Z",
+          "endsAt": "2026-11-15T15:45:00.000Z"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 24531,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 381,
+      "output_tokens_details": {
+        "thinking_tokens": 166
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

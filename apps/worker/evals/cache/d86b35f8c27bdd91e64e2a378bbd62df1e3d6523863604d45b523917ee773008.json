@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011ChdH6JZdaVBh3qWRWbzPh",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSmwgKEAgUGAI4AUIIdGhpbmtpbmcSDFaZ2ehcBTEOLDdg5hoM8SsJlUwhzXJSK/XAIjAJBDuA6/pxQ438l7LomLH/xn65Q72k1ytTZlYYaTXKy08A2JlhSTNA6J/edaOf7MgquAcGTDKaCm6qY5xor+lOZM/fhv8R/ApWv3c3XA45PzV/0cYK7IpU/tweZu9WJTmCpF26sp3TxIEbkhugz15ZuEcfRtSDpLcLOudl8zQvpLFOI9Q1wMIWa1jB2NwL/tNb1LHFjxEF3GtkxtxBUt5c7ucE17epIsZotGsmiVIDwVXdZh0SWIQPE/Ppf3HYYVoe/GhXvxKj0J38CR32+/Aif7H96N+2aNpBykMhjgQY3Vh1DN9XVmY12Ukw+EDVAdo7EOUiCLCfJhu62SpaiJEJqMVLzwfmGqYDIvH45VjU60BuN8a71yKU5Dv97wnQbgaVZWX0FtmOYksUEoDqvqO7+r9z4sUv/ZmOihK1yeYehu4zpmjbRzo1wVJx7NGQ8MupONssSW8gI4UXK5rVisafBQJo9FIIrLGl3R0gSMseBZdF1yGu6r2S4Bg8d4/RTDkic6raXBAQVCvTtm4U6bQSE8JNwuc1PE4VeLD1fYc4D8iVjTW2q2xLsjWjnMycG9c7TT5riLAaKs7AwV8/Yy038vJbBwwnxj/5tr/aJDAq75e0zbhw//SsrSWLaHHpQjbMacq5J+2n03WnT+4/SRE8QCI2CaR49WCjz/8T1J7D2EfM/eQX7XQ11JyWgThHbhqtO/OGRbli56KwGFTdt5IJVAkZl9GCUjUJ+jxrgG0Q+DlTL6PCGlByXb6hTd+K0DUBJHzqVjs0JjtBt6v+mthAPo3DKLTBhQiIakpd5gZUkw0sWADksyktXfQDaxmAF7YRiF1vXufnJPb1qLCypg1fCzlN+SjqFsYukmJp40dHevt3dh4slJgPsYT4ta3YlGeCd5+cOqKPkYt0q/TETst0aJG/wa2IuLrlvtjR204Rom9n7jJRqOvv2peDXzs9h3II9bXQXhqpXdRm5J/GCCFImtUz0PVUHxuzUFeGaLEFSEYzG6NyibPfEqhzLweoO33RjuOv27BzL3UWM+KjcbfvDMiFo4LVIuqe9gnd6TLaAd5YhulwxTkkGEUjK1remQUgPgLQbA8BU0dOpYR1G0j+jrA1+UNNusRsJRr0oy3O0pjfK0fqtriLzmbf+4wOkL3Td0TcZDWvb7Q8imzqYEXfC77VpWIwZNfGx9yUBfxABxNfG1/D6WnDsbLhCmcEF45dWbOL+HccOFvHEziY7hy0iHHz8VuIucVsnmrDUOUJSBqzTYSQAFgN/SvU1GUrYo+UC2q9IVPIlP7MRU/VVziyF73tzqej70tJ2o+gvgZVF0Gug6Nc0wXx8kkSGAE="
+      },
+      {
+        "type": "text",
+        "text": "Parent and tot swim at Gellert Community Centre is Tuesdays and Thursdays at 6pm, for 6 months to 3, and it shows 3 spots left. [link-a93d02]\n\nPreschool swim at Mold-Masters SportsPlex is Wednesdays at 5:30pm, for ages 2 to 4, but it's full with the waitlist open. [link-f41e4b]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 3624,
+      "cache_read_input_tokens": 21083,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 3624,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 257,
+      "output_tokens_details": {
+        "thinking_tokens": 123
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2759
+}

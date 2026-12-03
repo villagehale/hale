@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "asks Hale to find a toddler storytime near the family this week, which is finding something for the family to do",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1549,
+  "usage": {
+    "input_tokens": 24,
+    "output_tokens": 64,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

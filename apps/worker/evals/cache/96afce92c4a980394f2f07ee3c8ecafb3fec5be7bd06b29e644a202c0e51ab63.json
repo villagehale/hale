@@ -1,0 +1,46 @@
+{
+  "response": {
+    "id": "msg_011CheAnBaFPNADcHQfVy9SR",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS1AgKEAgUGAI4AUIIdGhpbmtpbmcSDNlnqopjqnEvPpmbQRoMs6cGMgynSG0xg55IIjCxA04E0gOuBkZHo3X9UHAYTwpOqRlRUPS6LXoXXkPaWdO8Ni1P1heFvqnwdTjNO5sq8QdjI1PgLGrzioPGEYhNySHX2sWwRfAC2ebvQDYc2UHNJl0p5P3KgxTQ/iZFN08JmIOR+rPbZLhKjfkGbEgv6L1EeTMrlLCrfkUNo0QbvJG9t+bTV3kVKKBMBVsgrTPh3CqFvz2zPAL+x9rpaizlomkNHkC5x40eH1nvatnJn+D5dYNufrzYEdBkKB0C1AxRm0lDU1RScn5XIdPNEy/oOE+91KLmjqVV9XDQQsZcRPHch46JpKUAZ/ZvS/nCk1NUalzBrun52+lNUvcZ6oT0NggEzSbtX/NhB77Kpk3XCaP1PeTc8j5q8JAPYewC/hwd+fhTo2slSWlYhEnqxIpAQef3HpEKwBZqeCoxB9t1xvyTSMZhuNwvCYaZXhDjDTc+1CmuUW+BCGl2jQKkcQxKsiLh91Y1go8VvSchrDII4PeBAC7fLW9HhZTdoLzVFh8Al0EYst6NOLk3thfGTXjhVHUmRLXvqCL7fSbz4hsyu4ma7nNuVOlJ/mmboHmMtXOSU4sMaTR96HjFaMQqiFHm7MDwn1p4OpXLD24pudgqHB/Uo7r7pepKtFngfj02T/gDEcvRExL80e/pUS20ltKYCksQEjAP15X16SHUULgeoFRf0WtsEL0SNkRJIH1lIP/TIsH9H4WdzPmWgkZNaYB1s90PImYTNRB5z0HuoXI7SRSIu6rud8e22TvKeepQqEGRJRB3JrxObjd5Q0GSFHQgL+y99DxkSJ0D0iLz7AQtSTrryNQ453vpxqJZpx2quI1eSzFq7HLmeSaxKVCRx+j23zsqhpL71wY1t1wv1v19uIXlDGyyI80pinWaAAszVuixUg//tRHLl/V4qZfk5MH/q5jZAihbODDDL1OxpinRh8eszFchE+t0023BA91Ak+vp1d/KEUas9NSDocJfhjhp28vzsVA+URCGwlPrera/Ommhlcce/L/Qom1q6FJAB0nFEFQr5VcOwA2sWc8loKcBltXOUGmWxBvUbTGCd89AJ8bnVRvS0dm7SPqVADwdDUat5YC/GxLEKs76A+p8WY7hsUhVq9kIbQRhjZTN3uO20h6JJv5Ju4xliY0xraXI8lur3MBJmgG2Y83tVWruZIPx+BxwLkH6/b0Wx5b+ARv84jYgzwS80xvBtxy1JFiriCCSdbDrugbUqw1pkA07kSuNmQ53Wp1IZhQxU+RvAJuVhie0urkaZ03YMdvwPWdA0rA9Vt2XcDOy2aUEFrJIuK5Y9Uho+8z3QlntwvnjzuRvAmbIOvSon+dXhczgj8VaEGAqZkdBAjMZkA+Ru+xjfr5snfa+00r3t3JHb8MQ8PsAUjDe9m4vxh0SNYEF54pIyXdfHxGjGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01J9fKspRnioaj8KyN3ovbUc",
+        "name": "search_village",
+        "input": {
+          "what": "toddler swim classes weekday evenings",
+          "query": "toddler swim lessons weekday evening"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 3347,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 239,
+      "output_tokens_details": {
+        "thinking_tokens": 146
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2626
+}

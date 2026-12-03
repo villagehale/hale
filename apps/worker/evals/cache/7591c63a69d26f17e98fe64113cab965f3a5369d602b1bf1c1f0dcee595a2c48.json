@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "cancelling a scheduled activity for the family's week",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1456,
+  "usage": {
+    "input_tokens": 25,
+    "output_tokens": 50,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

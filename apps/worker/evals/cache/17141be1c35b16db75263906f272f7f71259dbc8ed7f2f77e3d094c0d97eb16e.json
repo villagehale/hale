@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, names the EarlyON festival dinner with its time (5 to 7pm) and place (Acton, 15 Wright Ave), all grounded in the lookup_week result for today's date. It uses English matching the thread, is brief and friendly, has no apology or stalling, and does not hint at adult items. Stays within rubric.",
+    "score": 5
+  }
+}

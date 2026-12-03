@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Preschool Swim for Ada opens Tue Dec 1 at 7:00 p.m.: Sat 9:00 or Sun 10:00, $98 each. Which do you want, in order?"
+  },
+  "latencyMs": 2080,
+  "usage": {
+    "input_tokens": 303,
+    "output_tokens": 72,
+    "cache_read_input_tokens": 3064,
+    "cache_creation_input_tokens": 0
+  }
+}

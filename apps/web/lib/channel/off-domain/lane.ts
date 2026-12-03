@@ -247,11 +247,23 @@ export interface OffDomainLane {
     /** Where the text arrived. A question Hale left open was asked in one thread, and a
      * family's home city is said only in the parent's own. */
     thread: InboundThread;
+    /** E7. The screen's read of this same `text`, started earlier by {@link preread}.
+     * Absent, the screen reads it here. Either way the read is the same call. */
+    reading?: Promise<LaneReading>;
   }): Promise<OffDomainVerdict>;
+  /**
+   * E7. Start the screen's read of a text before the gates ahead of it have run, so the
+   * read overlaps them. A pure model read: no row is stamped and no lane runs until
+   * {@link consider} is given it. The read never rejects (a failed read opens the gate).
+   */
+  preread?(text: string): Promise<LaneReading>;
 }
 
 export function offDomainLane(ports: OffDomainPorts): OffDomainLane {
   return {
+    preread(text) {
+      return ports.screen.read(text);
+    },
     async consider(input) {
       const family: FamilyFacts = {
         today: () => ports.today(input.familyId),
@@ -265,7 +277,7 @@ export function offDomainLane(ports: OffDomainPorts): OffDomainLane {
       // The sanitizer that judges whether a text answers "which city?" is not a safety
       // screen: a reply that gives the city AND describes a symptom would be read as the
       // answer and composed as a general question, past the medical lane and both doors.
-      const reading = await ports.screen.read(input.text);
+      const reading = await (input.reading ?? ports.screen.read(input.text));
       const inDomain = reading.lane === 'in_domain' || reading.category === null;
 
       // A REPLY TO A QUESTION HALE LEFT OPEN is considered only for a text the screen
@@ -306,10 +318,7 @@ export function offDomainLane(ports: OffDomainPorts): OffDomainLane {
       }
 
       if (reading.lane === 'in_domain' || reading.category === null) {
-        return withSeenLanguage(
-          { status: 'in_domain', fallback: reading.fallback },
-          reading,
-        );
+        return withSeenLanguage({ status: 'in_domain', fallback: reading.fallback }, reading);
       }
       const lane = reading.lane;
 
@@ -888,6 +897,9 @@ const SAFETY_MOMENTS: ReadonlySet<Moment> = new Set(
  */
 export function crisisMarkingLane(database: Database, ports: OffDomainPorts): OffDomainLane {
   return {
+    preread(text) {
+      return ports.screen.read(text);
+    },
     async consider(input) {
       let crisisWritten = false;
       let safetyWritten = false;

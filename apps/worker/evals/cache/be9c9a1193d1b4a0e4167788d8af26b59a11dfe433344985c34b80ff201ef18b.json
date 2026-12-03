@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "provider_access",
+    "category": "specialist-access",
+    "reason": "asks to get a pediatric dentist, a named specialty",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1345,
+  "usage": {
+    "input_tokens": 23,
+    "output_tokens": 56,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

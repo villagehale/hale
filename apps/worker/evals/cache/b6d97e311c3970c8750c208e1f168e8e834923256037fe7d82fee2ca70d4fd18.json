@@ -1,0 +1,47 @@
+{
+  "response": {
+    "id": "msg_011ChdH333PuTHdB2igZu8dT",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSwggKEAgUGAI4AUIIdGhpbmtpbmcSDLCVcVupqigiC4NL9RoM9M35YUisZFVlCONTIjBTmDviF9MdMem1ktoMY6HC0/31te/VsrLrfGhmtBjwKDc6gLkyPymZ8Rkvgk5NhAUq3wdgNChkJFRjFuCSwToBc7u+SP38WJSsGQak1+tMr25GchCCLMiaTb9Uvmi0xhgTCfFad6dmy+V1otmpR36tuCBZHLbqjDEFkQlEoLYKFnguQMikNglftJYx5T8S52XtVGEdELj5GnmS5IM2D0BCOl8S8cvmexBwefTZCJO8xC8Dh5/vT+uHrwrcZdgv6bEOxzn7m7OHsLbmJiDOFcv5jfI8z6qNGVbM9Qc4ls9PEBu7cnR793gMN1MUfO4jht/FdfU8T7b8ulgw09OndS/Ci447V07hMYYzIvZNWmrDo7vIzN9QuB4dK3tWvKHCxPIiUwThgKtJKCRnGT5UjKxdy47N9rJQVcj7SKx5LVH/RIhauIT6nvRJVY3VOHdgMOGEpwWLOu1w+0PJ407HpaRxT5Bj71NIuTUazH4hJMgjW0qGkZmAnt2J4XkmwTcO3UPm2RvhTlN3V7mWVFodzV4yeqJF8qTwOIRtrGAJEBnQGhkSEK1VrgW3I4KMfGClWfXHt4vhjAEOJG0ZR3gaX3TOYL3oH9Imh3id5nG5k7ihl/A3B8KxqGaD4VYkQvKrK2VvXqk/u19mI1VteLAsi9WILylrj8VHfJsYuSA07tJn5aEuPWKxpnRFH0hOcH6ce44uunhIm8WDg3na5xvX0FVy4/A1MX1h7CBZZIgaUBXPvNBRWlh++KLcrnLYo/aK4e8oOikSEcnD+Qo9YxtjbavREIFxXlotFCfv1hQfm6yWLXugSi4BpAbl3X2N1l/QvOyZQZcT8pYqNqHYkmOohg+WiS9bD/jRoUmRJVOo+Tqc8MW5OCu5qyMB8PHetv+VVOlc9qvwuZjizs5sJCdnncAtbevwY45v5dYLPZkQ12CGBVAZ8xe3i1c8SNNxLfznwkEsxVN2IV8UD3f0pFa0X/OSHVCerPs7XojxI3dShGdMWsIwUTnrJFi3DgoY34grl4izaYXRhSzaDnN6YDXz+WhFIirb0EhzDtE2lP3zI6xg6ved+K2sqR5SlFB3gFqGME4kVaBJpc2oPNg9Xe37lxkY7eW4wit41Ad+jLRQ562Rwlx+GCidpdNNdD7wqzfT2+4snjlD5/P35hLd7gZUlW0YzEJ7noyW+4GDM928Y4r9pbOkOnBFMdCgDGsbof4kshqZUtqtHMgibnsFV5APFizzYNqFhAI/bYmMyAo0nySG7WKYDwoYLgNioVhcGjtYdSQeosJ+TgxJgC2vYYHEyCnSIRVqlWJS/7wk+JHuEGMN98qfYk8xYOz+EHmYs7m+EtX1dWjj8OpZkBNboBugSHD7IAhykVnvzhwxkSsq8F7nlIeHGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01KrTQhw5fCu8d88Cdsu987E",
+        "name": "search_village",
+        "input": {
+          "query": "toddler swim classes weekday evenings",
+          "subject": "toddler swim lessons age 2.5",
+          "window": "weekday evenings"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 3155,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21083,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 247,
+      "output_tokens_details": {
+        "thinking_tokens": 127
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2625
+}

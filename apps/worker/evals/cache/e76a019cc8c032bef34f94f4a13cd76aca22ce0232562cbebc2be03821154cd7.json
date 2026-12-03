@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011ChdN8DgqZ8GQXePVK4BBB",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS/ggKEAgUGAI4AUIIdGhpbmtpbmcSDKLJgFkXxWllfbXN/RoMHtIufSA/JofZwNmYIjBfWDQQL6svk97mMGwDrFslkJi/dhEfVTuP0/4KuoSRq7ocX1KazN3iQVZsgNSeb5UqmwhDuv+5hjB/39CxZpPQplHEJNXp1CFYuxD4UaeA5dyGKxrob3vD7UY7RUBrBDbTgEF+TqcN//I3SA8aLMfBiHgtnz+uKQ+UkfaIi55vTxhkagqK7OR3lZJoStkp65Sd1CQltPGYr01P0/bRZESheVBd+sTksXqp4J25ho5f9Dw8Z2RQ1+m4/ZNSu9rVkP1DmKFfej8wc0YQWjM1/o/nbKS8LuDOn296DoDqhA57tD/JNzx8SP2r8pGBR7AkqjLqD16mmKBkRID6hDlRAbVHepqMzI8uosI8Es9ILC3Yxw0bcqu9Azad4b44iEyK1SXzEsTsA46Xmo9gk6faZUM0nsQXh8VjYEAmhJBeS3kxysAp4RsovNwZePPLplz0t/AzAjGM0jshw5DSaQNSSVxwJetmJ7cXbYhghh7bT9uXGdHJWLKp8bkADE7N6EnKHGpb+iPYb8UpiuNvPyKwHpGEmv/xGpqICY3D76OP0SRxL9iVWld6xBOONzgGxQw/osdLHo2aUJQVD34s44dWNe4QXXhaYYYLcXXiu4nG0dDohLsIvcFzqCuRc6fajAv54zL2LOAw6QY2RoIQZtd7Sd+ubtqkp7Y8tiE5Hy6U6Jv/mbEH6RnsatJPrabkSX6X+EfGBucAQzvYy9bor5eB+nuY0XcAhiJUcWFHKeN3IhHS9DxWT4vy71q6TbnRyDRUddnDFwZngtL5+YRHnLvmiSwv4jdSadio1kD6zEkI6pGmIXyTbGcNbd9fMDVxudIdMNjLoSHiq4WB3Zb53+9k7NhCb/yFVob5C4LOkDLY48XdvVVBy5YcChAJHDDzc109eruONuiPZ1pXHfsn5KrQKGmjDVYl9bTJva7E4GCvaqY9Uerx8PE4Oy7QzWoK/wtTbXtU2gkaQFzrRLe8N79/hHDwVvH/Dne91I4EtsDrcYNdmRyC9LyXbe3O3lA/ZXpGvIVuGA0dWi7uW3CDuZI2mw/IRJOM55LSSUP8UxsuGynMQigxrtTfWS3idkp6AAOvfRVkFbYOrZ5S0FF5LU4E5nJL2yYcf3ScUgmmPhB0BvkV3rRdIIY+FVi22wa7OQK+swHcX/xVLhW9w0AJHdYQ2iEujIucO3R1g0hQRipiCwJZ0Cs2H0bO3pXCcCvq6W+IJ4bRwykVJDJalOHMYAqZqIZ/XRvgVdg2Rv6QzE6ydpMrQVU7jEqcyXTfpVrIgdCslRvgnfWEG0LxoJNrosE4UQ5C/8qS8zo1yoH2aS+LmyOfQQnacEMxwmzbfcgtG/8sMQRGu9fLuNbDngaWUOaDmHZ4P5K6DA0kCofWaKWJ7de281IjbZwKss/y9BiiZXTHwkjZzSiWo0TC+Pby4I/tC4YBr+HbkpjE0S0zulzFBsGsuW812o7gYOlaMgwKvpBfGAE="
+      },
+      {
+        "type": "text",
+        "text": "周六 10:00am，Leo 有足球课，在社区中心。"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1033,
+      "cache_read_input_tokens": 19399,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1033,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 198,
+      "output_tokens_details": {
+        "thinking_tokens": 173
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

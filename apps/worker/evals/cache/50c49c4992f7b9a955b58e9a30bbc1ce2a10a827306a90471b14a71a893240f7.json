@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "waitlist for a class is registration work, Hale's job",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1372,
+  "usage": {
+    "input_tokens": 27,
+    "output_tokens": 51,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

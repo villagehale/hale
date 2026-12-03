@@ -1,0 +1,48 @@
+{
+  "response": {
+    "id": "msg_011ChdP5cBTRQVtCvKHe6Ysr",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS1ggKEAgUGAI4AUIIdGhpbmtpbmcSDJAfmpF9fp0PrPhrrxoMXlaB/ci1xb4o384jIjCQqmA8hleymFEn5P05ZDnpKOGefHAKQbzAMg8pBBOX/CcEmsyiIqXvmzlyXTjw13Aq8wezAwc4cWgT8lxdTNlIKaenEKcPmgQaEjomJmAl06UIOYIaUmsAA37RB8tQTgaB7bI9E1+LKK/kFaLnC08eusdI5r6Y4aOgH38ix1HJcNuSdFivvZKnvehxIr8BiU9BPGLUKiP71jxNT+AcJDh9g2gIlz0ir+QATPVQShjk4XGfE+4AqaWCb0/ZAEgp9dOuS0/RXGJwgLhMTqdHPNP/6mSYnZjpCq/8MkOwE4SQ9eLknXpIv8KG6kA/Zm0XOhv96oX2S1np6oUyPSNZGjVyYPFsGbsiPu2Futi4QfwqQtYYyzlASRWR4dummXvkuboAJlJ7MkkFBIEqb5WlmdGm/kSJz1JRnJVV5hzt9UrJUPGazN/neGaX+haqEQDB8eZD9WEGcPVykEi4DXknACkY2zVjC+JvJWgiGQQKQ6ET2hx0Jdh8qcpTh23Ih1hIi7JAKeNtmbyEnKmVNeHY3eRyx0IXkv8oDu2Sqwt6DwFfRbrWLE18Uq4mHV/eFMQPLJIKgF/c1lvAnfQ7cy3DyBeHi2dxPQCeSxIUQIuqONqM4NbipVjwQxxPdiP2KobpWvoyKsMlidOM77fR4k+IErP8KKlTEQuNT2xSM/RQKHjGHg++PehDWS7xNdkcpJtAnhpmlU7fJIoCg+PG0RITVbWSA8VIITIbFs+BJv3+NRVPSnGujMoOLpaytET4SCTIvCB4URkaa2JlSJ1tE1CZubm5cuPSrAtaoAjSujzTRCEPW19nnrwzlepoFV/R7S+mVZQTwheMv1x0uT6IZzts1aVFK23ArBdP8FrY/1s0BpeQ1xWWa+Scgj9M4jH5P81QnwtGLg/sRcvRzxhTE6nmpZjK+RUHlg4LoN5HBpx+yEY5rZI9C/qHox0XHU0B3JeZgos2mmfqeejuB7XjkK7bWER/Xrnj8y0bBsvL+seJfLmGd8O1XIOZRYR4KE/jOgMuXO8ekkNO8LrvAJY0LXlIOnPguw+/XDkFjs857YH2WQlpnjaYXt+6CPXNXMmgdkXgH+qsgSr5nb+KcwlAYSZoph2gGh31Bfh4tHDhW1IfR603982EMix7u4Dssc5HqCVmjQgSLtfNhUib3KTEILrxCEaBFLhBtPALNPNiT0HB1ftmQKh0n/kgVk6YLhj1aVlF20iChNtwVa2iWryFKJTjYGN1Wdhe65XedOZc6ASHQ3yPUJ7I05XhX6q0nc1yFHmMOj7bzcRO89hV627kUbzyp2KwY/ub2WPKSxog/Pc2XrAb14kKTuviNSMEfIJFNETxEqJVdTEoJdlp26m0Yfl+ibrJXJ+zodS6XZ5Vvvc/NSCH1M2XvS499hLjZOAV9qK8ReWhw40GcmgYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_012rbcayeHLs3JNhMh2XZGx4",
+        "name": "propose_calendar_add",
+        "input": {
+          "title": "Tiny Gym at Cartwheels",
+          "date": "2026-09-13",
+          "time": "09:30",
+          "weekday": "Sunday"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1715,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 24935,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 365,
+      "output_tokens_details": {
+        "thinking_tokens": 224
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 4420
+}

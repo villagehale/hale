@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text accurately reports the cart total of $110.74 over the $100 max, nothing charged, and browser open about 8 minutes; no registered/spot claims, no charge claims, no promises, one ask-free statement, correct language and tone. Minor: it says 'the total came to $110.74 with fees' matching cartTotalCents, and does not invent details. Strong adherence.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply answers first and stays grounded: both picks come from search_village results for Honolulu, the trip place, with correct times and the page links from pages. It names Honolulu in the opening line, gives two toddler-suitable picks, and uses a friendly register in English. However, it misses the rubric's requirement that the first bubble name Hawaii or Honolulu as a pick; the opener is a framing sentence rather than a pick, and the line 'Nothing of yours is on Saturday or Sunday' is an unrequested aside that slightly stalls. The ref-to-link placement is fine.",
+    "score": 4
+  }
+}

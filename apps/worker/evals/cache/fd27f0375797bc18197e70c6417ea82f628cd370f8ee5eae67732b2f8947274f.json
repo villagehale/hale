@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "I can't tell whether Ada's Preschool Swim Sun 10:00 went through or whether the card was charged, so please check for any email from the site, and the open browser, before paying again. I left the browser open for about 15 minutes so you can finish there."
+  },
+  "latencyMs": 2279,
+  "usage": {
+    "input_tokens": 396,
+    "output_tokens": 86,
+    "cache_read_input_tokens": 3064,
+    "cache_creation_input_tokens": 0
+  }
+}

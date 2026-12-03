@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, uses Georgetown (the active area, correctly not the past Honolulu trip), matches the toddler ages to Sebby at 30 months, and sticks to the times and places in toolResults. Pages are cited with their URLs. The lookup_week result (EarlyON festival dinner, 2026-12-02, Acton) is a Wednesday-era/out-of-area event and was not used, which is fine since it isn't weekend-local to Georgetown. Language is English matching the thread and tone is friendly and direct. The only minor flaw is that it says 'Saturdays' without naming the upcoming date, and the proposed 'before or after story time' pairing is a slight stretch of the data (the times do overlap-check: 9:30-12 contains 10:30), so it is reasonable. Overall a strong reply.",
+    "score": 5
+  }
+}

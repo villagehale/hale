@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "reads as a follow-up or complaint about Hale's own messaging; no family-week, safety, or provider signal",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1461,
+  "usage": {
+    "input_tokens": 24,
+    "output_tokens": 69,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

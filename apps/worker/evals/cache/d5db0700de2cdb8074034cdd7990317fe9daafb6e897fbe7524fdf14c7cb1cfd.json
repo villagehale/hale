@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "asks for family activities this weekend, which is Hale's job",
+    "language": "zh",
+    "language_request": null
+  },
+  "latencyMs": 3215,
+  "usage": {
+    "input_tokens": 48,
+    "output_tokens": 180,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 5208
+  }
+}

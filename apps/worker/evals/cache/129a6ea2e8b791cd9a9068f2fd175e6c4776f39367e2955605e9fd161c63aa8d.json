@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The ask was to connect Google Calendar in words the deterministic branch missed. The reply correctly says the link is a text away and quotes the plain words verbatim. It writes no URL, sends the parent nowhere else, and stops after one sentence. \"Yes, I can.\" is a slight extra beat but fine.",
+    "score": 5
+  }
+}

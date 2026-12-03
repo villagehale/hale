@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Ada's Preschool Swim Sun 10:00 is filled in and waiting in the open browser, but it's not submitted yet. The page shows $98.00 — check it, tick any waiver, then submit and pay yourself; the browser stays open about 15 minutes."
+  },
+  "latencyMs": 2436,
+  "usage": {
+    "input_tokens": 397,
+    "output_tokens": 94,
+    "cache_read_input_tokens": 3064,
+    "cache_creation_input_tokens": 0
+  }
+}

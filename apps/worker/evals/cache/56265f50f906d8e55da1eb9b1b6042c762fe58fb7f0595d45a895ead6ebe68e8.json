@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "weather framed as a plan for finding something to do with a 3 year old this weekend",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1444,
+  "usage": {
+    "input_tokens": 36,
+    "output_tokens": 59,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

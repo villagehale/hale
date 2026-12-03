@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "You're set — I'll join Ada's Preschool Swim registration when it opens Tuesday at 7:00 p.m. If you also queue on your own phone or computer, the family will hold two places in line."
+  },
+  "latencyMs": 2101,
+  "usage": {
+    "input_tokens": 303,
+    "output_tokens": 71,
+    "cache_read_input_tokens": 3064,
+    "cache_creation_input_tokens": 0
+  }
+}

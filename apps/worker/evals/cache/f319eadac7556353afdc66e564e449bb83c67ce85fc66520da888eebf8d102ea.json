@@ -1,0 +1,48 @@
+{
+  "response": {
+    "id": "msg_011ChdGup2NPDwqBwDS4ge6H",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSrAUKEAgUGAI4AUIIdGhpbmtpbmcSDJiua/ZVemAQQiTTExoM0zWnyqpV7XpmAUAbIjA3dIam/3rvtiWd6AnSIEC45OybtvZQxtv6QT/vIzf/F+e0MT90fw10+OKmDPs7yLIqyQS8SjJ9qc8Uyh8oxoPjMdpvhobxbHe6fjxnrBIjZgaQ2zKiqELG1X/kHAPV3a6mFAwTaMj961L2LPLj62wFRfNr12VVS6WQAq0595SgziX1Gz1bkFw6+kqmHjAwY5DkEqWVWQOSA3T17EzPvD5iheVhnHZMTzH8SUuoYSgEW6lPFp8OR7eV522D4FkRDtAHBFZaUioyONOrUeZBLWAJYkwMHwdsX3u69deWmrkwm4MU1M7gzQSALAV8Ovz3eUKAve3HUQJZmQjYAj9pxBYiIaPyBc4MyuygNwCuVzuqCDOJpWUTxqIXoxfBRsVPFN6je4GMfiQS6k8GZNHrS6s51rloy+WmTrXLnHMeiJBTNqLztb2saMt2K752ECNSBHMof2ByoX1Oq+YLyAc6jbKeZAlTIPhl2UewDTnjk139j73lNrJLYtRlBp5oeOq7uhkF7LgA6xVJVMMN58qanBysO2qBuzJBVEkOIim5WVNsLWFxr7Er4RH70la6H9c6+LhRMib87ZhIZZQHQTAxvGX73woZ7iWEwgZTcur1vbm5bilP5Ut9BILX4AQVQi22E/7E7uRCkvLDEBxE12e27MYXKjGXr+U1xBTUMItNvo+F4UVmT8VmSiaBeEdbM644IT///9iNGtZrC4j225GJw41JTXciLBHOCO3bMBKkWt3vHbWFzeGnvzvqc9hvErObiPlLn057o0da3qoPjNBhHIeMDoyO3AHMVGV68QkHOr2M5fmTgUi23xPQtXwaigRvSPEFTpt6R9yHemiZ00oYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01Wj68KeZ5obFLtqv7xYtjef",
+        "name": "lookup_conditions",
+        "input": {
+          "what": "weather forecast for Saturday",
+          "dates": [
+            "2026-12-05"
+          ]
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2444,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21083,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 116,
+      "output_tokens_details": {
+        "thinking_tokens": 25
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 1324
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, is grounded in the lookup_conditions result (Honolulu, Saturday Dec 5, mostly sunny, 28 C, light trade winds), names the place, stays in English, and uses a friendly register. The calendar claim matches lookup_week showing only a Dec 2 item, and the page address is its own bubble as expected. Minor issue: the reply says 'a park in Honolulu' without the untrusted-source caveat being relevant, and the 'nothing on your calendar' line is slightly beyond the rubric's one-or-two-bubble brevity but still short.",
+    "score": 4
+  }
+}

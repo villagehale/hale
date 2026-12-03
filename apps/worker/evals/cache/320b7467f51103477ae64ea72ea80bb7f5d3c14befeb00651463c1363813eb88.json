@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, uses Georgetown (the active area, correctly not Honolulu, since the trip is over), gives times and ages grounded in search_village results, cites the pages, and is in English matching the thread. Minor flaw: it doesn't mention the Acton festival dinner from lookup_week, and it's a bit list-like rather than conversational, but the core is accurate and grounded.",
+    "score": 4
+  }
+}

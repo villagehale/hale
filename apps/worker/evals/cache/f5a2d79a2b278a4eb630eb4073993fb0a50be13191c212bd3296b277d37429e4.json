@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "parent asking Hale to find swim classes for the family, which is finding something to do",
+    "language": "fr",
+    "language_request": null
+  },
+  "latencyMs": 1487,
+  "usage": {
+    "input_tokens": 23,
+    "output_tokens": 59,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

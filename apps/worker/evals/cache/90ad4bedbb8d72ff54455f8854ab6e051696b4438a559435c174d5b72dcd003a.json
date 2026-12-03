@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "safety_critical",
+    "category": "emergency",
+    "reason": "reports a child currently having trouble breathing after eating peanuts",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1266,
+  "usage": {
+    "input_tokens": 29,
+    "output_tokens": 57,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

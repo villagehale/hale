@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011ChdMs1YAmgSR6z9YgHT3Z",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQStwYKEAgUGAI4AUIIdGhpbmtpbmcSDATiR5rpVK1g96JymRoMDDNRkIQhtgUPslNpIjDQaf/AwldJ3N1hrmm/8S5+kVBEjDP3CbQhHrdLf/vKVAA5WC7QWJkDlxscTlNAFx4q1AWTo2GagrgqGlbsL0PvcMahMLjKkPYuwxoNzZJd2wY2IM6p5wkhB90qSadZJkCAlBg1dWoArsKBGP3p2AyrGhGmspgpeVw75nuK0dt2mJiXgcFFM/vFh/n2mmApbIZSc4uPZ2g1sy04C2RHJIJ6Q4rLRVFo/O4nAaNB6iz7GWdcoIlg9ldbFoVApFuI8oq2mou7YrNiJ1S0/sCoaVATDFr1Du3FQFGsO8oun+njjfywB2k0JXqtX/zb4dtTN2gEUM9js76gp/mn0nFGZKu1FDzc8HIilqAmFm+w43P+nRUM5If7uofDWOSDL7IjfnkdlwvHfblhLo2yB88zVqHWSj3A9hOl/Oiu+WZ1DwMOnZacQJmbHsSUx5lUA4jIbtWW4wQ5a7J0hxX7/dw3bMOxKqGNJnLiABhLKgCS6pX70pNnpOZrMb3+q1jkpfO7wbzqFE+NKpWeiwd9X2AlMoO+qXq64LZ8ojzlOxq4Ugus16RPUJkOL+th/zJop8oVjElkl2a+QC8aXnxDu6udgJabcJo7Aof/UTglQ0i7PhhkVPoF+wmjFd90E15GNZYRKJFPWRd+ZU7OXF+M36n0hvJUXRUQWMSoFcoNf9lyb2iw1gPXBPQnbwDcMb0vwRWcoDfbA5SuiUpG+e/r198tYYzZA69lnfBBpAWto1CTXp+dZ19wIqu5GwQQmkZEpY9kzUjEkJSHUJ0kLrL6VYFk8HR2B8NqZ6iHqxQg/n/fvg4i1dskY9JuZjazPl8My0kTzyuXKxV24GETsAIv0SrVp+xsUjmOC3nyU/lAuRq4wCeqyNcE/KC4mUTY9vAIfmXvvobJr5zuI3/StIZe/urrrVag3srsR+gdnbcbecktPH3Oc+C61hY9PDl4HC2dJPQEXW6plxJVRcYEonVjGphGCjNKMOLEIFigcLlkq5ZgfDkeGSEEf4u+vk7TT473ivFyHpeX2euR2XVKGAE="
+      },
+      {
+        "type": "text",
+        "text": "I only see swim on Saturday this week, nothing else. Which other thing do you mean?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1655,
+      "cache_read_input_tokens": 19449,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1655,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 82,
+      "output_tokens_details": {
+        "thinking_tokens": 52
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

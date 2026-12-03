@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "asks hours for a venue the family uses (pool), which the table lists as Hale's work",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1410,
+  "usage": {
+    "input_tokens": 25,
+    "output_tokens": 61,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

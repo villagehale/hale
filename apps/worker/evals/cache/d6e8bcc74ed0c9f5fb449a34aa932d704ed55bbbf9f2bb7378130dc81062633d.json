@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011CheLC49Eh43ebEEdKZBnk",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS+goKEAgUGAI4AUIIdGhpbmtpbmcSDEhUUda21NxK/tR0aRoM2mf0074tFCGaUjWnIjAHKL2NnoHNLQqCDD0Wt8rn9dj9qTuPu99/m0xvpxgA1O0Qd3VQ+Xyy1VKAkMxBgE0qlwrQn5vsywtliwch7B8XUlml8bEWGzhYXPgOJiW/YsK2/i0CSbz5Jf37wGlfkKsPIBo3LdlKHNPHo2HFnSJbck9m5i3rzTGpORdwJTPsgd1GtGE5X4XfHchClkuJS6k7MfOrnHVa993J94lWKoUfGAfy6oeX4HwvXZH/ugvWuGRmdvTmR3X8orXuh9XowsRwnFxoSTJgAJUieJTj0UXR7N+qCPl45dIGdcEhuUm6CdHE+AwpfSuoHxktA0EHp/O2VWbFW5CQ4RvHuauLhTXBJsIASiV5DOmklao6DdCMNlLvkluX1ZSDw4U9jz0nstEYmZlUUx+rMjmg8Z1LDEfr22ChA8kIAJuElU2+dI9sLBWmXenovRPVBO+qHY5l5tanXwNHF2AIlQWjBWD6sFj0DzZfP00XFrCNkwTL72SLuwrzK46dzcdf07DR4tX7C2GosOZERd64i2XEHclhYxpjM/0Wu/2UP2wcpCvqaALhTThMYB79pxq4deOqSL/qoz24ZO78aAOTz4OUnMRRH1OQ/9NZU61Xqi5yx++bx3A4iLttWb+Io3EHfC8g+/c3Ze6brRjn62aQ6BGSPFIx4/8UGQH8jWT29ZgfcVStqtWD8LCGUaWksSSpFVqEruT5kCvRITsMArOmPj4K4w0Xg5A7yhDsxrbwX7IWpvLkVVSORH+aDaDjJDWwYuneUR2PWbqdXwJ2w8sQvKmV1mjXp2WnutcpLR+us029uiAoonl5fscPZjcTtRsi/5WEi4jFEKN9XdmGCNso3AuXIYYEfL7KLuyxf6I0aS3l9ReYsrqZPDnTvmzSia2/wLT1bm5utfVZnl7ymNvxdRxdcOvqknUUmgWBWG5gp0ZceNEH69qvUrgJxo15cUALm3lZTbDP18hv56yUCQNI9oHQzPtp/QGPlTuPmJeAC8VFjKqplQ5fHVmVTDIxaSOwxkm2uWfgfZbAh44xwkf+iRIw2HlDl/ECs65R8sKEmxavG9vLbYKCdjVc0e2WG2xNRNz9nFs/jF/AhlHq5ihOZcnJy14zxuLim34S7K2kCmA29Pi/1PceQ7NTY2kALu3ViKITN115Jmygw/dip9xQ8RHK5okglRVb9km1HDPXiMnRLn07XnF+VvH9GTh2JUXRGotkv7gj814gAT9/sK+6CXJDEjzrkOLq90rpaJnhfrIW33c6RwAFjhivyGp2SheusqAXen5WJFM/SYCN3NLRkzatn9gJ8NQDPYAjWA5jNl0s3TmqhcMGokemdVBI38C2zWw8i8uZ7MqcAPy5ULhUmV9YW9bgTbVYx2YQtTWo8qeFIAS8wigFrYO+1siT/CuTyuORki76blvmi1GmmU+JLK/UmLtUq9WmGt8grYN0EaoTOSmX3e68Io1GplifzBhX/Ud2A246LcPLqZ0FslkVAFvL4//rpBoqq61NjNLvnE9IrhyUCnqXOR0w4pZ+cpO+TvQZpvnrxEt7rdYR6I2PsgMgDasJh826SnxZOqIzjkFm+dbYjhw1fqVEnBrrEglw06Rq1rmEm7UK5T7mP5e10jp+bfczmPW0+cDnQGFnZtpvVuBPYsP45EH74HSNJDPJP8knVAoTe2GIVT7l5VH44ask4GpZnIpzNHZMSKr7/9YpDf0e9N54qNZzOVG0bsvSTSEp4dVJ1pxXuCFECHPz4F1MG1tE33/J3ZMUT7dzpZEbDx5joMf2/SNkt93552AIdgftA1zPVCJU9H8cg54gLmCVGAE="
+      },
+      {
+        "type": "text",
+        "text": "Gymnastics Tots 那个先取消了。Ada 的 Little Kickers 周六 9:30 那个班，12月1日（周二）早上 7:00 开放报名。你想报哪些场次？请按优先顺序告诉我。如果你自己也在手机或电脑上排队，家里就会占两个排队位置。"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1565,
+      "cache_read_input_tokens": 22503,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1565,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 350,
+      "output_tokens_details": {
+        "thinking_tokens": 237
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

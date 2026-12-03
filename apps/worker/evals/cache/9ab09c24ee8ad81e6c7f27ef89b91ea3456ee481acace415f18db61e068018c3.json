@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply is a single bubble in French, matching the parent's text. It gives one answer to the one request, the move to Sunday, with the drafted time and place from the tool facts. It contains exactly one question, placed in the only and last bubble. Nothing beyond the given facts is invented, and the time is the same as the original Saturday slot (15:00 UTC is 10:00 Toronto time, which matches the 10:00 draft). This meets every point and the rubric.",
+    "score": 5
+  }
+}

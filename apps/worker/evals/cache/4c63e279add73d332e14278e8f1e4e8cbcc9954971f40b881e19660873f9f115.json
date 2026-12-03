@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011ChdP4b5hqkTNNeKXjPDgL",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSoQcKEAgUGAI4AUIIdGhpbmtpbmcSDFeymOVduwSIJNDh3hoMIHMdK2uxFwdbrPyeIjAYvQp/nNWMetKAkoQ69bJ53/+TXbIvBsedjvHzp1cBunxKfKxPtLsKU3DmiijWWyUqvgaxXkke1ZqXhmda8zYILaHaFMsofFfo3+SWL5xzZS73cnrVZxW3m6RJM4CT7tq1340bivvlbwz+TteO1cRN4lXchIx1MFazY+Z/cQ8O8K/ge3McRSqjrFJdYbIA80z/x21jNIDUf720iImF9PiZCxwq/nzbzXapzIhYJsCJYcD24yBif77xrt/rrahSl7o7xpOO57qqKFm3TpJF5uEpr4wtNYtumSUjO59wHGllXsulNuzUx5nSDiULRJxLOOe66LWWT4d2f+dO38L53yeet3+EDE208cYuiVmk6Wh+C6A5V/TJ4Tnc1+NAiNQLNif3IOYLB6TDNT5xJfTy31Zlbz4SKh2XA2B5p9CDNFbE1S3ip8vVFl1j6fBocK83o/fATlJuwYOEEXPb+0hsyEJnAR9C7Hr4nW4qvgxAa1yFpo9KIFbS+kLb2Hten3jky3ne3eI47aXq+pbdZ44scHdZDtwAK0buF7jYE3RWO19JyMk4p+55AXEIABEXADVtQtUlj/cm/EvIoepmJSOl5ApLAfJDfMb1Md5bwuHP4T0TwpssFPnYIreDK35pHTQHepQ4X+RiJHmeaqo/z8EIRZRUY+PVj60aDd8ADjt2SPut30Qru/0kjQKZRsMvyJctMT5EAjPgnj1wogE8++qww1t3lgewEC16nwcMfqUtzDFpY3qE/eazj0fsiQw08DhJfL66x/34tMTAbfdtjyLosMSQuh6YyXgJfCfIadPdmqic27UmNAdj/+UHUOYQMyyRZkvwOOXkEGfkPpyuXxUjEsKny87BWwuEnS2O60liaDTwP2iomrpWb3w31jNqxQ0+NHcXEmS/mkCuqAvnqqffVtgiqtx5euwu4muukq8MnbmzfjNwn+kIyKvQQriVHo1ilWxKBEMW1Z0vu6vA+RQGQqo5eczP7+2mITKD+Rmg1oLjixJELsLF22x7mUMbUDj950FlF1ij8qhOmLXvpTpZx9Ivy6pvegDgYc46Un7fbNntkBDqp9XwNIkfNPJ1AIF0+98m24X+ujsTzLHASn0eimg2E+orsyoLDWJkzey5dwcNux/tXgogpE/6pbwJcd0d8PUI3M8vfWW0t5omottFyvczIhgB"
+      },
+      {
+        "type": "text",
+        "text": "Remy would be in Tiny Gym. It's the one for under 3.5s, and a parent stays with them. Mini Gym is for once they're 3.5 and going solo."
+      }
+    ],
+    "usage": {
+      "input_tokens": 1736,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 24935,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 190,
+      "output_tokens_details": {
+        "thinking_tokens": 132
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 2912
+}

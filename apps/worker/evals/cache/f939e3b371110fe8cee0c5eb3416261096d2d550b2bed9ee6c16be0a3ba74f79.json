@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The switch was actually turned off this turn for send_email and reply_to_email, so \"Done\" is true. The reply confirms in plain words that Hale will now show each email and wait for approval, then stops. No greeting, no machinery talk, nothing invented.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Offers a verified find whole, using its exact title (Family skate), with place, its own date and time, and its page link. It fits all the children's ages. It matches `today` (Sunday Aug 9), though `localNow` gives Aug 3, which would make 'today' wrong. The helmet detail is traceable to the find, and there is no greeting or extra question.",
+    "score": 5
+  }
+}

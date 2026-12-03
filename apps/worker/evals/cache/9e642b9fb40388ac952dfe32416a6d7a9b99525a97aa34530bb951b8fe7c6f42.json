@@ -1,0 +1,46 @@
+{
+  "response": {
+    "id": "msg_011ChdPJt5HvDanEwYKVkvB7",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS+wUKEAgUGAI4AUIIdGhpbmtpbmcSDHRFJQvH1UoTHiKq6RoMc+cvELfRA0tvoj0iIjAUWPNEgEr/LfmfyXYqPp+AwLIWMdwipTfcnyZC21g7vlf6h5DQFoBNU29FlI0TR08qmAUFrwqwalKofxitRU1NZmVdSQJdTnlzy7BwXVWKquGtZQ81fosMY3amuySuZI+I4dgp16Zm79K+hEsAVfkH09jqNdIqjE1bNc+Rt9qg6+cmRnrQiqHkWL4co1jlLovLiGPOlDnsO06BqNIiFXKXq0k3II3nzy41dyoPCnnnAuo+x1qorj/qz4Ac/IU5/jZf8MI4Z3/sL22Awz/F8zG39LXoGOrRhouSTHnGuwnhKEoPk3/4Csvp71nIeyHWabshkLlejSVKLtWlj31waEAeOyz1yey0VvAo5PceJPygjINEsa/JCxKsVkgZXz/QKsGhDOlv7HKNM5PUrr2QcTvzAYvkQGxlnURXFh7lw1JFEjGW+uyVnsfPpwhuT0WMZ9GQiNwH4v5p6fLVymBjZz8GRCJOJrR0bhIZfIcEVfoHKZO5Ppde8QGk9Lg0yS8asRsTsIblkWAgWFnTtgCJaSmglrhR6FHrMs+4Cy6gfBoUrxjor01uGwVQt09SQa+UmyyxW6oOz4+u1CEe6VY4+kLKIDtJpLPb1OidR0CmW2a/vFG6DFNnqlD8Urw68Khl91AONiiAP3aRasx3N0ZOyAKUJADErbEj8XD7QGyn4zSfLvY/vVEM4o/m08+u7zao4RK9xbJ9fthvh3Mb54fH662zq/mcL0G9QRIrp//0UeRtUSgdYoo0Wzg/86w0c0EcJEafaXHisN6aEqqJNXJ50s7FwsucGpAXRx89kAIfKwxaVyoBFoW02RCB6hLAlsGrbov3T2nD66CmtY3xdIx2QBa+5JoI3NdWysr4JoiEjSwzuxvvKy3Prnh4RC2sjEtfFNr05AM1/MUeEampM7ilw6jV1m+4X+C/FBTzP1vRbKXUnJJ1/LsyHbSJXAebGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01UbYF5tgrFMXEVX6LcnZprc",
+        "name": "find_activities",
+        "input": {
+          "subject": "family activities for kids",
+          "window": "this weekend"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1484,
+      "cache_read_input_tokens": 24935,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1484,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 101,
+      "output_tokens_details": {
+        "thinking_tokens": 22
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 1167
+}

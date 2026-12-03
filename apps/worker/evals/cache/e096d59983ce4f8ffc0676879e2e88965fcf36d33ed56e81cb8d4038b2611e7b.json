@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011ChdMiEG9RW7EKHzj4Ahba",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQStwYKEAgUGAI4AUIIdGhpbmtpbmcSDFVejfOF7MgM4KuQRhoMH9uoFCwMNUe/c82zIjD3QB8cKL1cYYzI6A2KFTbZo6LlHmivgJyL+MmKvZUHA4lW1ySaQA3TpGtluERTIXsq1AV1oJX3e2ptjWCLCwgwtK87JuncA/47Cr7cpdbfK5TbqZ6blsTLAcMmik00ZdPTqg8+nu69ck/2Pg+u9rQ5hRttGJf0AYZ4TgVhijXfR4R8pN11PIseLDDn3CDcRQR0xDEo0qIF7f/yzit6v9S7nYbPmGSpB7sDkfmy0mLnYuNDqlb+7ApUSHtkcziD+v8xmJPBlWep0jzzYA/Lnt5U5t4Timb/xx5rz8lI/1D2rTjPv9CpzNlKcXAM6obeVwowUJ6zYWNeBH+cX+dJGQj95m+P1oTq19D2Dw61HtRWNs1iYgaNE+2atGMtB4aR+YPBhqfnJSFLcRLB8YwWBibeGaSmGiuOnN0jLBghEp9Y0mbrj+K6Qcba/7JK0xnNRu4I7uyve1xvZsQfovvAT391E47VPxGTTA6J2j51RgDXCBwfFdnwB9K5jOa5ETnfQPLh/UIEDHOFtNj7bSTD1JsukTcAXcUD8wxxIiU0VzLyUnnEZAgMp1ipErbIznph4dLfPwyZg7yrWL6t35YBPtnW4XfpbVx3H/OzlBneEiP9mScDGj4zZ1mYynLcasVJ9mhpCteiOkMvOGOaSz8Y1TQMWP5maXJbd3P8cA4auIpUIY5AMaVOusRTFPvAYkjyBwFYTgywZIF4aT+Q4McM86WD5SNFoj/HoLLaKOYD3lTnuxZPEqqAmKZUveEQRblGnbqzyJHxURPxVltYCq9nzSmp6gBsMOAmkISYRVVMgQVb6KFug+niCfqJFv9vjcWGHKdDPaHdfvXheXM2s6055NSJmnjML07TPQmveNTFW0Lfg9FFupVSIrEb2Jlfvu30NRgJRL6vJ3INWaBaauL0ah9E6vZi82iXgfL5z8F3gWhC3k8zBcjqsfJWPZSpsmx27ileBUwOz8cXptBT795OxkqUukJ7V1Xi8FcuX33lWMXeToANCfBFRIzmMsmiGVreKl45cinhq/iAGAE="
+      },
+      {
+        "type": "text",
+        "text": "Two Monday options, both free and a fit for a 26-month-old. Toddler story time is at 10:30 a.m. at Willow Branch Library, per their events page. [link-ce743d] Little Movers drop-in runs 9:30 to 11:30 a.m. at Riverbend Community Centre, per their program page. [link-c6988f] Those times come from their own sites, so it's worth a quick check before you head out."
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 273,
+      "cache_read_input_tokens": 23273,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 273,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 212,
+      "output_tokens_details": {
+        "thinking_tokens": 73
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

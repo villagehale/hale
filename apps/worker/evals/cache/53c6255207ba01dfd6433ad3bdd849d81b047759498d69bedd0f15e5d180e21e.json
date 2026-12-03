@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011ChdP9xZAeHQYzJKc8mJ5C",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS1AcKEAgUGAI4AUIIdGhpbmtpbmcSDGjJSvnVqZ3oVQFHbhoM+vE3UwIxQLnsx5YzIjBpwYJtF1pzAHox6AlFEfQ7Rk81gGu/C2i1APO69JN0k38Ll0jQNmDu//WlN694lA0q8QZbkL2YtJm/YYG3ShzJZVhftodaMnLQ1O8cDDH18UzKBOR/dOkdJNimafonIS7Bih/oplAL7DE77QewKuIo0USNSz+SR5pTdyYAc9eP9MsjfN5DeZVFA+cCJtf7xp8vyKGC96mKnP10uIAJndD7VhGM2d8w2GcBzz3apDFmjonjxFH2jmplOMYZ99Zcx+yXZal4OSSyEgGyLjIs//ahbYJTI6aVFtiGar67Z7fCBFWLMabKLptj4IvmiuULlzoI2acn2dMpW5bXypVmNGG/n/cdZcOpFQjdYJGwvKIq3yLPtkmBoOrLN5Mp3szDf/H0+04Us7aT2iYpQJEufr/J58CQEVvTY0d04q5Yx5dQUNvSNyl6CUipwJwG2/u4XvU3iVWkSediXpgmQcpFJa1ARnF0Q8LKNVSwgyt9j/uGCzBp4B55VtOTfvio2rhC+r+e9eIWaxGKUbVQFtplPRUpgOkYDnFe9CskP/X6aDd3phNxZa8puFsDw5J/nLOas86gILCSQHzCao9Hd2kt+QzPSS5FECLX8bPRYiE+xd7+kfoBMq1U0NwD/hx2mwc06+LX4QdSDeymPzq9yHjpl4n0CGUNbBRkG9UnYKn0js6qn/IvdNqjUOeWXk23d+ObEXDrF5RchfzGCdZDwy+W5f0zcQwy5UBewsjJVLewj8eZJh3hqwDpC1Dy2BkJ734fhEf7eeUucJgdNUAwhVxNYbmLrwKNynyWAmOkxyIUxJERycuNvVCyss7pnELVaQ22naetPeMZiKY+72nuGYO+ahJeN9pGmQAwpot/VKgicCcqLf0qQLQf3wAsv1Gdjz9nDNM/WsbtQJ7yeFSWm/zZjibBMAOQvgKF9fbF1HnahJ2uvbKsSXfW9UGV3CHPvi/Uta+xPjuLebL1fJnDPsvkOXmSTq7GHgauWlTtsmr6kRj9ajzPxEi7rpZPexNbUTANlW0n53ZfJ1ra2X5aqtB0YgeEFUBJVJOVBakeDr3SrG8rUlvJepVWzeccgBHM8CCw8Srfytq2uNvwsNzMXTlywdx1LoQafvz8xFcS/2l8iN0bFg73vxhKrZJF2n4Hk47ITwnp9t34ZoDbfZmploasVnWiG25x80ijLFvIhCU8GsbFFA1a07qtL4p0l3fe7/1AQFgsewiEdb+ZdQPvDBI5Rdts67cwqhgB"
+      },
+      {
+        "type": "text",
+        "text": "Cedarvale Park is already on your week for Milo and Ada's Saturday 10am soccer practice, and Saturday looks dry and warm. I don't have a playground I've checked for today. For something outdoors that isn't a park, Riverdale Farm is free and open Sun, Aug 9. [link-b8b9f6]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 305,
+      "cache_read_input_tokens": 26512,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 305,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 230,
+      "output_tokens_details": {
+        "thinking_tokens": 121
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 2220
+}

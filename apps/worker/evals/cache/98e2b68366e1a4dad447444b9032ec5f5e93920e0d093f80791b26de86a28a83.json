@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011Che8wRNEnJojUNUBRmYae",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS2AYKEAgUGAI4AUIIdGhpbmtpbmcSDEsVJx+AIyM0Q5hAcBoM8XNudJhmkrKorWsbIjAkaGmZNxsihrgQ3SO4GNzfgm4uYKORSFlOFuC/GW74Czcc7L+E2RAcwupnU1tVOA0q9QVBxf9i3hzbmp3BCA0rAsT6aEqXIC7r2aYKOPmURclXf1Mehi98ABYZK8LlR35PNQ+E4E6WlDRXTEFWDX25QR3aRg304UX4lsUomaCQzgtOZLA6mxM9ncVBALOxuD+DH4jmaT6qoddiSJNn+nyE2Riz2Ik1tf4YCVR4CmKBNbdvxB0JkUp2BauEfT04BsOAaJp8Go1kIALjkB0C2im2YI3Mw+Tx8Y2yWsXCoYnm9r3E2MyC49bE2DIlFvoH76/QabUn6TarzeEdFuBCqJW11spNTUwaqYEvinwyxCRDWFIFuY2lvGRUSvkG/msuilFxl75auJGO4n7UzWWxu8Av4VH3qeXiv/iQJGX7Qfmt2vrknGklgGr76Yc2d0dJH9conKfzMPAbEQhAkLkJzirTJV/Rte+/ifFsLONWnaNfpa0OKmw9OtvyPkt0zEV1qW2LoZAuNMjVReuSyBn6eiD0s1xJpuuUVJvUixgL2lZGCqDpEd/MI75SKil0Mm1UU9WxgYhlzQt7TkCdoulYTygzrpV12BTW60ey6DJaxeJoDDgxEgxR1vjabpOpRxMpnNzZWs/1Pf5FqHUNLr+Fii+eqvKQHS8fXsDafiOFxO1hKcZLaQDMpwFme3BDMEjr+UxvVE4qyfpKl56P5QIR5vXvMXtC14tu1ukrrDistx7bU+AOrh+M8CDxztckq6gukljOOaFwvN9/6zJvYJ6HMhorNFYuEM89gpq6mw49ryfuhZcnqbMVuNVWj66AS3sbLx98fl09+VFBv7w8YYw/mdEOOcph2o3KyV2lrHkp2bsqU3GMvAdS/XCdyfkM1Pz/IBu0dIqAzlA7fAH3zNw1Eul+0StDfffQEmCwTkcOlFLdZkOOaQ9ujUujI3HwEUtafIT7rvYy4eomwbaPxodWAvnfIPzre2oStLYEUnv7MK31ViWPhBKEMG1arzDDn1Df+QVw8n3nvJ+8169suHY5NnHyKnTGQiKTGNgFCBfqHfp0W1wt6SEEoFn6GAE="
+      },
+      {
+        "type": "text",
+        "text": "Watching a full class for an opening is past me."
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 88,
+      "cache_read_input_tokens": 21893,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 88,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 84,
+      "output_tokens_details": {
+        "thinking_tokens": 68
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply answers first with concrete Saturday picks grounded in search_village results: Georgetown story time (10:30am, 18 months to 3, fits Sebby who is 30 months) and the EarlyON drop-in (9:30am to 12pm, ages 0 to 6). It correctly uses the active area Georgetown rather than the past Honolulu trip, and the page addresses match the pages list. It is in English matching the thread, and reads like a friend. Minor flaw: the 'Nothing else is on your calendar this weekend' line is a bit of an inference from lookup_week, which shows a Dec 2 festival dinner in Acton that it omits (the weekend is Dec 12-13 relative to today, so that dinner is not this weekend anyway, making the line acceptable). Overall meets the rubric with at most a small stylistic issue.",
+    "score": 4
+  }
+}

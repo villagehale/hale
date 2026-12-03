@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text accurately reports cart total $110.74 over $100 max, nothing charged, browser open about 8 minutes, and does not claim registration or a held spot. Single message, one implicit action, plain tone. Minor issue: it says 'over your $100 maximum' which matches facts; no invented details or promises found.",
+    "score": 5
+  }
+}

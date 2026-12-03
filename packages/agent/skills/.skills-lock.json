@@ -129,7 +129,7 @@
   },
   "capability-table.md": {
     "file": "capability-table.md",
-    "sha256": "421d2044c11812d1bc97a7fe97612073ff43218855676297c3fbc7b7791e3902"
+    "sha256": "cd9ffa5f001f3511ec96ba2ac4c150fa27657600cc6cdbbdf5900befac57572a"
   },
   "caregiver-reminder.md": {
     "file": "caregiver-reminder.md",
@@ -151,13 +151,9 @@
     "file": "classify-event.md",
     "sha256": "0f54e7398a8679da2ed8e8f5cbca1ca5c7fe567359c7e77f12858b41b36d2949"
   },
-  "cold-start-week.md": {
-    "file": "cold-start-week.md",
-    "sha256": "21104155917fb13af7c301683cce65087aa8a2a935d9cd41956ba06fa15938b0"
-  },
   "coach-bubbles.md": {
     "file": "coach-bubbles.md",
-    "sha256": "6f0e85dff178b5beda96fc3727e4265f52b8be008f91740a79ba56028d8f26e2"
+    "sha256": "007a8ff98463526db71efa575a2fead381581f0282bd7a3b2c1491db50161a9e"
   },
   "coach-calendar-yes.md": {
     "file": "coach-calendar-yes.md",
@@ -177,7 +173,7 @@
   },
   "coach-channel-sms.md": {
     "file": "coach-channel-sms.md",
-    "sha256": "40add5581e6b6d1633decb1dbc0632bbd5c68ceba042f75bb58f27097266d2e0"
+    "sha256": "674a7a90eeee3e4f77dc05b7c4e260c803838c0621588acd746f92fa23f692b1"
   },
   "coach-fact-source.md": {
     "file": "coach-fact-source.md",
@@ -197,15 +193,19 @@
   },
   "coach-group-lists.md": {
     "file": "coach-group-lists.md",
-    "sha256": "6356a5810c5a49937f948fa3dc2c8b7b147babbca9b843b41beb8f6489cf2cdb"
+    "sha256": "82720b8dbdd77b67156bac8ee87a6994a6177f86db1b8fced87fd84b8ade4fa5"
   },
   "coach-home-place.md": {
     "file": "coach-home-place.md",
-    "sha256": "c31c5cd5e664c961ffdb9071aca18605ff48c450916742aa4cd97d6e74fb9ad1"
+    "sha256": "bef39bb45aa2c60a0da2cb6b8362f84ed87d4424c670d3cc57852922f9cfefa6"
+  },
+  "coach-live-conditions.md": {
+    "file": "coach-live-conditions.md",
+    "sha256": "e7fa976149c531b1871aea55e8831a8e23f7b59f1a3b9bb7bf422a43b0916fb7"
   },
   "coach-local-day.md": {
     "file": "coach-local-day.md",
-    "sha256": "2623acdeda6865fb09415b2074c259774232016b10be4b8c014af31e48b9e9f4"
+    "sha256": "006ecb2d40fb7b5ed84479a66b384b4481cc09941fd661139af25c2327a90200"
   },
   "coach-nearby-find.md": {
     "file": "coach-nearby-find.md",
@@ -254,6 +254,10 @@
   "coach-voice-memo.md": {
     "file": "coach-voice-memo.md",
     "sha256": "d78ae65ffd6044bd50e7c22fc644b999dac26e689e4b451d2ebea832c1e004c9"
+  },
+  "cold-start-week.md": {
+    "file": "cold-start-week.md",
+    "sha256": "21104155917fb13af7c301683cce65087aa8a2a935d9cd41956ba06fa15938b0"
   },
   "connector-disconnect-read.md": {
     "file": "connector-disconnect-read.md",
@@ -513,7 +517,7 @@
   },
   "inbound-lane.md": {
     "file": "inbound-lane.md",
-    "sha256": "e08fada31d807c6841bb0668f487f1687be77bcf468f9584172b34ebd4974f4c"
+    "sha256": "735314097334447a9d04ba42ac96ac6756160ba9e661988e0b4a80676d481aac"
   },
   "inbound-photo-facts.md": {
     "file": "inbound-photo-facts.md",
@@ -574,6 +578,10 @@
   "linq-sticker.md": {
     "file": "linq-sticker.md",
     "sha256": "058703a76f47c7021790ae4e2c8248b065c00937a439943af13f35df4121602d"
+  },
+  "live-conditions-search.md": {
+    "file": "live-conditions-search.md",
+    "sha256": "bdf856eb98fde64293ba5b5554a09c0aaddc4bd491385af084a58eca625611c8"
   },
   "match-team-schedule.md": {
     "file": "match-team-schedule.md",
@@ -817,7 +825,7 @@
   },
   "signup-plan-reply.md": {
     "file": "signup-plan-reply.md",
-    "sha256": "eafb62dbae4a65e37e2449ed760eca0681b8b0a791d55a86aa24c9d2aad3c47e"
+    "sha256": "93bb95b822a9e96bef255bb343f72233139595e58aeb365c877f505aeb1f1ee6"
   },
   "signup-plan-terms.md": {
     "file": "signup-plan-terms.md",

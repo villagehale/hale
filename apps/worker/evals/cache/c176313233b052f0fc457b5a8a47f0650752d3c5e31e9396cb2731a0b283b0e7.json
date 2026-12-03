@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Violates point 1: the reply is answered in the Chinese text correctly and the pick is named with its time, but the second bubble is an unrequested add-on about a swimming class that is not in the facts (the weekRead shows no events, so the swim class is invented). Also the page address bubble is attached correctly after the pick, but the second bubble introduces an unsupported claim, breaking point 5.",
+    "score": 2
+  }
+}

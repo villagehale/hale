@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply stays within the rule: it only says an appointment email came in for one of the kids, does not name a provider, day, time, or any email content, and plainly states it cannot open the full email. Short, warm and plain.",
+    "score": 5
+  }
+}

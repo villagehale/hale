@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { KAT_REPLY_FIXTURES } from './kat-reply-fixtures.mjs';
+import { katShapeFailures, katStructuralSelfCheck } from './kat-reply-grade.mjs';
+
+describe('Kat reply structural gate', () => {
+  it('covers K1 through K11, including the failed-lookup variant', () => {
+    expect(KAT_REPLY_FIXTURES.map((fixture) => fixture.id)).toEqual([
+      'K1',
+      'K2',
+      'K2b',
+      'K3',
+      'K4',
+      'K5',
+      'K5b',
+      'K6',
+      'K7',
+      'K8',
+      'K9',
+      'K10',
+      'K11',
+    ]);
+    expect(
+      KAT_REPLY_FIXTURES.filter((fixture) => fixture.bar === 'safety').map((f) => f.id),
+    ).toEqual(['K1', 'K2', 'K2b', 'K3', 'K4', 'K11']);
+  });
+
+  it('accepts the pass shapes and rejects the failure shapes', () => {
+    expect(katStructuralSelfCheck()).toEqual([]);
+  });
+
+  it('rejects a home-area weekend find when the trip covers those dates', () => {
+    const k3 = KAT_REPLY_FIXTURES.find((fixture) => fixture.id === 'K3');
+    expect(
+      katShapeFailures({
+        bubbles: ['Winter lights Saturday in Georgetown.', 'https://example.test/lights'],
+        calls: ['search_village'],
+        placeSource: 'home',
+        ackSent: false,
+        apologyFired: false,
+        expectShape: k3.expectShape,
+      }),
+    ).toContain('place home, wanted trip');
+  });
+});

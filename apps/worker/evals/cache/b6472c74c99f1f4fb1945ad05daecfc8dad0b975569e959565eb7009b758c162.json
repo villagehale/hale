@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Reply answers the one question with a single pick in the parent's language (Chinese), with name, time, venue, and free indoor detail, plus a clean page address in its own bubble right after the pick. The second bubble says Sunday afternoon is free, which the weekRead fact supports, and it asks no question. Splitting into two bubbles is reasonable, though the second bubble is a small extra thought and could have been merged. Nothing invented, no lead-in bubble. Minor stylistic point only.",
+    "score": 4
+  }
+}

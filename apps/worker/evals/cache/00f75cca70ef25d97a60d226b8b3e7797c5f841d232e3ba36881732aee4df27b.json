@@ -1,0 +1,46 @@
+{
+  "response": {
+    "id": "msg_011ChdNo5hhoxmtUzmnpUU57",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSlQoKEAgUGAI4AUIIdGhpbmtpbmcSDAZaP5Bx8BbmXMdxkhoMj/PZ9YsmNSaS8rVcIjBNyFqLn1n5onU+Uddq1QPdazV1nU/FrSXyrF+uj60E82ZLuKp86fYIdpy2QZAOLZIqsgn5Tt3tUItiCogCKbxTtv+YSVBa6+8l8c49ukFIZrxWD3vYZaYa3ZHJdqpSw01UUOQPotcfszA4AZ+uTrfwv8DmSYZlDnQdKGLEGR625fvTy+8NM6XRtswpLrK3XRaPMQ4fl+fKjNw3In/ejukbpiov0g3ts2fhxYUK15U/2tAMr6/dMlcbNd2IwzOywJzX+AYK/6RfZRI/lPO7f265LWbW3NN7hB2G/wrehHY8mVHj2SjwijRgVb6L1AHwpAuKednYmzFF6uvxa9kgNYcLzmJdOBZR3WgPitX5tdghk6/2zqoTFNpaaxW6jXnJKjtlWZQQ322L/kJFwziURQahEp7L9k4YwW92v2bs9r9yx0bwXFi9jLEEYfjIebu0+T3JRU8q8vJiosPpTHpSRJbad4cP0mFEv1TbcEZ6myN9Y7JalvHBglT35FkLIlfZBX25U2i9YhTf5JcbGOuhBS6Ow++9Vj7rmHH1+fcDwv6ga+zc4qvO/ekGbjxiSk+1KUgCL/y/8Wu9mKlgsNbvZMMGiPPYgKt0AQyI6rAcwu2D1vdmr0B4lDBpMoaQ0AZ0rUklvG3es05XYjrBJR3GXLhIx184rUeW49MSszoTKKScgc2h5awQQNUbut0z73jFSHMzA7WPwIyZwEd6U6WxiFJG1taTVeQLugBgt9F58U10IZ328hrdc2wjxqPVcbpubeiTQB+TFRsRZezoRA7NGdRqwuqM+KwDN3bx8jZA7WN1iJSj6eCq7SfVdcTv0liptQZ6VXE1hD8C53whEdw1v1eiqGwxA3f45MwOVIdNpIm1Yb92U8DZ0uS8JfFp+KJQRytW4uKAtymQuKCyIld7zjmxA1ihYN0AeYzVhYi77PGxmv/WR6TiNntjo6H1fAvDBD6TBCsdXWsp6hWMEz+e1xRUgbLovFg3lWHs5eb9zvNKgnF2c6BSXBqmWY6+RshcV+rNeZwbcK/4PgBkFY3qX10E0S0jiedp0fB5LOFX4v2sBA0e7OWmdPDdRybTlqg3Bfy2BlfCBcGkCYE7HPFnxLpvalcfxgF/8FCkaweU8Yx2zI03xllHVSa04BUmkwbOctHuBWorfiotaMaVD2GDDl3PZjVb1AXsDhyXRrE8AIu+fb7MZUc0vfUgaID+Jo1tT4Tsls5g6mDatUDRGhx5UO/mmOvOkyAOPqQwxQ19ah1eOz++jGJpAt6Bd3GKrprpdj9AakcjVlGfyapW1HcBmQBf4iVnVZgHuNBLTU1g+JdpueaHJNeK3AmVTDcpSvsDLfxbAzkUamq+fMTgKIOTL5yg9mIyu65hFAhCzKWH3q9rG0cFXgwDtQRZI8bEOF6Gh5N0KbP/yL5OiopXXfb0diXGWgo995HKReXRqP57ScxDEuGZvKs6H6NY3Ps+HHsZPqwXjTKVQapo0RH4kw+s1pJHGt981SUFDCt1i4T6SeOCpfBOPHFGq3k1qirBDIO+DCvibeVbR8BzbPVa9Eg31teVq+3ifJYEW22xhDfBer/ItklCYwYogI0dEgLRd1hzwmpJfL5tM+GEBaRk0Q9/49vhXVDeU2lfWc54G3yR6ulE3dOvrg8p6kwAL8u7Tw6n4918Dw/V2xgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01EtTAXUnGy8iUB6qXB6QQXJ",
+        "name": "get_framework_guidance",
+        "input": {
+          "stage": "child",
+          "ageMonths": 63
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 780,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 24935,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 357,
+      "output_tokens_details": {
+        "thinking_tokens": 278
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 3407
+}

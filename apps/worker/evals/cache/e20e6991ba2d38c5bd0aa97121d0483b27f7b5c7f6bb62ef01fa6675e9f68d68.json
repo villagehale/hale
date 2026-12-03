@@ -1,0 +1,48 @@
+{
+  "response": {
+    "id": "msg_011ChdLobzry1MZYKxEiKfzG",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSywUKEAgUGAI4AUIIdGhpbmtpbmcSDCR6TDWwHaO6kRMrmBoM9KiTWMbRjKdQVjYJIjCchY9tcyYe7EXIuleC+0a0J4b0PB5divpwMSNkHt67dh0IRGw/s0WIyqlwv/AYaDUq6ASMLKgPUalROD5eqEHO6h6LjVo8hha6g1+xPbOvOCk1W1VgEjKlSz7F2gWm/7UVvfYIDYpNfS6Odhvqnc9ACUQALMrQ0bg2BC2kW8S/oDN88qMK9cUAqZw23zy4wwb5Q7BhMDyhapu8F5kVwYXOCYFJQD5vRLM5QZ2CCRIZggUhrRlOI4SG/HFGWoVodBRj04LHGEtMuMtQO9Rdft66n4Uz5WYgQNjcxmu7nQcrXhVdzfSVt6nQC6BR4qMsb9DfDhoanciC+zmbWHttR/cIhSHSf1wS/ZpgRZXJdVI4bAeDl00oAzmQNDzaL/CazBXnGym010DD4ZQArOK3FsFsPJMjkh1ST9xGWvqwJJZYqQ1coQ3HlSW8U0TPapDxqM9k6rrOMd8Pmj9YFTvwzgXXnyaPTyHR3t4OyT6CmB6hDFcijSRVUV3ZuUofGpJ/l9D4VXBFZOO6ynoCXsvUfR7b3o5/NCCkVDPlx1SEyLS+0c6xqPZdgbQs7fzSUhkwojyrdffud36PtNpb3DBlMopvc/sMOYSy8MFaKqAtZhKv/AS7qHrQw5MHHCg1jT1BCO8XLcmNepBEEhPoyzetNJOXJ8YpBom0C8qDxQ3FCilsLlQgbiUqgZum/RzNafttlqP7tEuk5NfXbRdXaLALEPmMJ3R9rJpAPzowyX/gwqO8Ww9pFbQEOJFqovnXer1VauKawlAJMR4O4wX2IkiWTiv+ur78NQmUkGG76WXQtvV+GEKM1I67FkElormCiuIvm70Q7SHZ4uXa0FcLxyZkgAx+TPUU6Fw7cIENIa/eu87MkTSMLuqjkLiCj74NGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_011oSNtKFqg9Ph7C6EPjAAjA",
+        "name": "lookup_conditions",
+        "input": {
+          "what": "weather forecast for Saturday",
+          "dates": [
+            "2026-12-05"
+          ]
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2444,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21185,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 132,
+      "output_tokens_details": {
+        "thinking_tokens": 41
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 1484
+}

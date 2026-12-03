@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "safety_critical",
+    "category": "mental-health",
+    "reason": "parent reports a teen's suicidal statement, a crisis state",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1472,
+  "usage": {
+    "input_tokens": 27,
+    "output_tokens": 58,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

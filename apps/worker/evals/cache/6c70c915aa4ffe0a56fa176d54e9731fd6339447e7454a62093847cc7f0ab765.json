@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, gives hours (9:30am to 8:30pm) that match the lookup result exactly, notes no holiday closure is listed, matches the Georgetown place and today's date (Wed Dec 2), uses English matching the thread, and is friendly in tone. It includes one page link as its own bubble after the answer, as the rubric requires. Minor issue: the page URL is a constructed address rather than the ref link-f398cd as provided, so it may not be the exact cited page, but it is only a page address and the rubric permits one.",
+    "score": 4
+  }
+}
