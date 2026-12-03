@@ -1,0 +1,51 @@
+{
+  "response": {
+    "id": "msg_011CheD5MD98RxEes2fu9LAp",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSkggKEAgUGAI4AUIIdGhpbmtpbmcSDAqnUHNIkVYbtnzF5RoMHccDy9+6pUhgC7wfIjAiWEWaKjM41eKK63LM89iENpFXQ3hrzFkreeYpeOjnlUNjVWL+nBUV8FLyIJ9xJnYqrwd7atTV/TfJ2s3W2A1G1MG02N+AxtZUz/gTsBpz2WMrh1JA9MK8XIKuWmAvRYV1eWeBcaoqzkQg27YzXG6JuC+dtZjySeICXRrYQPO0DS7pfGZhqRPK1I4DmkQZk74QfRYMAvQiBdofwYmejt+soVbk9KVDIAruWKaZSZNy8nhnUY/YqJhayNrASI86+Sb87ZsdJADewVaXlpkr8+E9iqdRdlm2uUzE3EUz5SZ1Pi++NTmdXGlDUOpeFFh5ffBkaUv2Uiq085960rTfXzesZYjivmj2XVP+JUo6Leq1O6XKqQnF1L98jDuTHRpiD+8cvqJLRRgtfpt2+uKA6lRoZmTyflMT3gnaaT1EyeawMCUI7o802kGF64RbzpMdw69PlvpsULdPX7ll0ZGBbBnr2+tg/STBg/F52PRvUkboFgPXkjRfVzC97q68gIMxGLQ7OCmZOEVrsMW8jZW8Y5tI9mv1atFdJBVFTWipfyfiiUxX/ncf8aLevGb8a5PeyZIm0TTWVsPdBjsVfPg2VU+i8ZzN4t3NGy2+kDcyg+j5sSEK2UvO2RyoAV4T+HIEHQm55bs2gGr2lMJCruwB9XAuD3vtKrfr0agrcwz9veT88R6GqR/ahjyE47mgk4mU/4DDYtLRtOYJAjy2B/6AesZaM8tADuR7d+F/+z6arhOqsBBq57s2OnEgMSHsi7fbq6JoaYvfLKpDmMelhuPjb0DJbWAzJL3rV8pMVO6mkIIeoIJe3uFa4Ja0yYCXqEIkLYG+RHKpdBlhAKmzrVjZB23PPE5xU2gqXSANwWbzNN43u2j6YM5Ww5SbA9kOHxS7P7W/9+zV2Vzn5VX6s97GJsdgtKsU2ca/OTUztf7r+xqKVWmefmuz39duI6PFY37L64RcoF2LdzFQOLBdx2HuPesI/zt9RoxFH4cLLYj2GpCwTNNiY/3gFUIgiMI87Zs55LdVdnFi+C34o9F45zx/G/imoShR2NUA6zGEh7AeE7Klet6Mle3aYCx4U1SMBXYjwQ8HwNrhFF7BgkGN0TeLiZOWNvy4FGp3CDEtagUFEcE3hgM4pMmsP0n/RHqaN/sefHr27OGzt/OP9DC7pbVs7RHwp2fdBBejx/mkZUvx1NgJOQghrcdYoEmeK7wJbHDyt+ASCzZZoTBp0rYd8g5eVRQulQ6dkVPBfCliINpQVQQiaLjYBAUW2I5isJU1hV0qAK7r84vC5vRH9z4srtTXTTc0wdCMVnkNhhTF1IGO+9ckOk43GAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01WiDbenSj88ahc86anxPBCi",
+        "name": "search_village",
+        "input": {
+          "query": "toddler activities this weekend",
+          "window": "this weekend",
+          "date": "2026-12-05",
+          "dates": [
+            "2026-12-05",
+            "2026-12-06"
+          ]
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 3334,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 285,
+      "output_tokens_details": {
+        "thinking_tokens": 142
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2737
+}

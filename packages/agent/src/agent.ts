@@ -578,11 +578,10 @@ async function handleToolUses(
 ): Promise<{ allOk: boolean }> {
   messages.push({ role: 'assistant', content });
 
-  let allOk = true;
-  const toolResults: Anthropic.ToolResultBlockParam[] = [];
-  for (const block of toolUses) {
-    // Unknown / not-allowlisted tool = a skill-config bug that can't happen in
-    // correct operation (the model is only offered allowlisted tools) — fail loud.
+  // Unknown / not-allowlisted tool = a skill-config bug that can't happen in
+  // correct operation (the model is only offered allowlisted tools) — fail loud,
+  // before any call in this step runs.
+  const tools = toolUses.map((block) => {
     const tool = toolByName.get(block.name);
     if (!tool) {
       throw new Error(`runAgent: model called unknown tool '${block.name}'`);
@@ -592,50 +591,84 @@ async function handleToolUses(
         `runAgent: model called tool '${block.name}' not in skill '${args.skill.meta.name}' allowlist`,
       );
     }
+    return tool;
+  });
+
+  // E7: a step whose calls are all reads runs them at once. Results keep the
+  // model's order either way.
+  if (tools.length > 1 && tools.every((tool) => tool.readOnly === true)) {
+    for (const block of toolUses) hooks?.onToolCall?.({ name: block.name });
+    const settled = await Promise.all(
+      toolUses.map((block, i) => runOneTool(args, tools[i] as RegisteredTool, block, hooks)),
+    );
+    messages.push({ role: 'user', content: settled.map((one) => one.result) });
+    return { allOk: settled.every((one) => one.ok) };
+  }
+
+  let allOk = true;
+  const toolResults: Anthropic.ToolResultBlockParam[] = [];
+  for (const [i, block] of toolUses.entries()) {
     // Surface the call by NAME only, BEFORE the guarded invoker runs — never the
     // args, which can carry a childId or teen-quoting free text (rule #1).
     hooks?.onToolCall?.({ name: block.name });
-    // But a bad tool ARGUMENT (e.g. an out-of-enum value the model invented) or a
-    // guardrail rejection must NOT crash the turn — feed the error back so the
-    // model self-corrects (retries with valid args) or adapts (answers without
-    // the blocked tool). The rails still enforce: a GuardrailError means the
-    // handler never ran (rule #1/#7), and only authorized calls were audited.
-    try {
-      const result = await invokeTool(tool, block.input, args.toolContext, args.guardDeps);
-      // POST-guard: the result may contain a child's profile / memory / teen
-      // episodes, so ONLY the outcome + a content-free preview leaves the loop —
-      // the raw result goes back to the model, never to the client (rule #1). The
-      // sole exception is a whitelisted `card` the tool explicitly attached, drawn
-      // only from fields it declared display-safe (see cardFromResult / ToolCard).
-      const card = cardFromResult(result);
-      hooks?.onToolResult?.({
-        name: block.name,
-        ok: true,
-        preview: toolResultPreview(block.name, true),
-        ...(card ? { card } : {}),
-      });
-      toolResults.push({
+    const one = await runOneTool(args, tools[i] as RegisteredTool, block, hooks);
+    if (!one.ok) allOk = false;
+    toolResults.push(one.result);
+  }
+  messages.push({ role: 'user', content: toolResults });
+  return { allOk };
+}
+
+/** One guarded call and its tool_result. Hooks see the name and outcome only. */
+async function runOneTool(
+  args: RunAgentArgs,
+  tool: RegisteredTool,
+  block: Anthropic.ToolUseBlock,
+  hooks?: StreamingToolHooks,
+): Promise<{ ok: boolean; result: Anthropic.ToolResultBlockParam }> {
+  // But a bad tool ARGUMENT (e.g. an out-of-enum value the model invented) or a
+  // guardrail rejection must NOT crash the turn — feed the error back so the
+  // model self-corrects (retries with valid args) or adapts (answers without
+  // the blocked tool). The rails still enforce: a GuardrailError means the
+  // handler never ran (rule #1/#7), and only authorized calls were audited.
+  try {
+    const result = await invokeTool(tool, block.input, args.toolContext, args.guardDeps);
+    // POST-guard: the result may contain a child's profile / memory / teen
+    // episodes, so ONLY the outcome + a content-free preview leaves the loop —
+    // the raw result goes back to the model, never to the client (rule #1). The
+    // sole exception is a whitelisted `card` the tool explicitly attached, drawn
+    // only from fields it declared display-safe (see cardFromResult / ToolCard).
+    const card = cardFromResult(result);
+    hooks?.onToolResult?.({
+      name: block.name,
+      ok: true,
+      preview: toolResultPreview(block.name, true),
+      ...(card ? { card } : {}),
+    });
+    return {
+      ok: true,
+      result: {
         type: 'tool_result',
         tool_use_id: block.id,
         content: boundedToolResult(block.name, result),
-      });
-    } catch (err) {
-      allOk = false;
-      hooks?.onToolResult?.({
-        name: block.name,
-        ok: false,
-        preview: toolResultPreview(block.name, false),
-      });
-      toolResults.push({
+      },
+    };
+  } catch (err) {
+    hooks?.onToolResult?.({
+      name: block.name,
+      ok: false,
+      preview: toolResultPreview(block.name, false),
+    });
+    return {
+      ok: false,
+      result: {
         type: 'tool_result',
         tool_use_id: block.id,
         is_error: true,
         content: toolErrorMessage(err),
-      });
-    }
+      },
+    };
   }
-  messages.push({ role: 'user', content: toolResults });
-  return { allOk };
 }
 
 /** A final answer (no tool call) whose text is garbled. */

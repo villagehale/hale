@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "registration sign-up date for a kids' swim program, family week",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1425,
+  "usage": {
+    "input_tokens": 20,
+    "output_tokens": 52,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

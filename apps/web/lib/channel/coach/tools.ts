@@ -7,6 +7,7 @@ import type { ActivityPromise } from '~/lib/channel/activity/commitment';
 import type { ActivityFinder } from '~/lib/channel/activity/lane';
 import type { BoundActivityReader } from '~/lib/channel/activity/reader';
 import { findActivitiesTool, promiseActivityFollowUpTool } from '~/lib/channel/activity/tools';
+import { zonesForStatedCity } from '~/lib/channel/family-tz';
 import {
   type PhotoDateOffer,
   type PhotoKeep,
@@ -34,11 +35,13 @@ import { type WatchToolPorts, providerWatchTools } from '~/lib/signup/browser-us
 import { type SignupOfferToolPorts, offerSignupTool } from '~/lib/signup/offer-tool';
 import { type AutonomySwitchOffPorts, turnOffAutonomyTool } from './autonomy-switch-off-tool';
 import type { ChannelDraftInput, ChannelDraftPort, GroupApprovalPlace } from './draft';
+import { clockForInstant, withZoneIfAway } from './event-clock';
 import {
   type GmailDraftNoticeBox,
   type GmailDraftToolPorts,
   prepareGmailDraftTool,
 } from './gmail-draft-tool';
+import { lookupConditionsTool } from './live-conditions';
 import { WEEKDAYS, weekdayOf, weekdayViolation } from './weekday';
 
 /**
@@ -156,6 +159,8 @@ export interface ExtractedTrip {
   city: string;
   startsOn: string;
   endsOn: string;
+  /** IANA zone at the destination, when it could be resolved. */
+  timeZone?: string | null;
 }
 
 /** The connected-account read for one week. No email body, no attendees. */
@@ -238,6 +243,8 @@ export interface ChannelCoachToolArgs {
   offeredThisTurn?: () => readonly OfferedCandidate[];
   /** Live-web pages this turn found, appended when the reply names the pick. */
   recordActivityLinks?: (links: readonly { title: string; url: string }[]) => void;
+  /** A live reading's source page: linked, but not a find (the find gate does not read it). */
+  recordReadingLinks?: (links: readonly { title: string; url: string }[]) => void;
   /**
    * The live web-search lane and the family facts phase 0 needs, or null in a test that
    * is not exercising them. The two travel together on purpose: a finder with no reader
@@ -433,12 +440,17 @@ export interface TurnOfferLedger {
   record(offers: readonly OfferedCandidate[]): void;
   read(): readonly OfferedCandidate[];
   recordLinks(links: readonly NamedLink[]): void;
+  /** A page a live reading cited (weather, hours). It is linked like any page, but it is not a find. */
+  recordReadingLinks(links: readonly NamedLink[]): void;
   links(): readonly NamedLink[];
+  /** The pages a find handed over: every link except a reading's source. */
+  findLinks(): readonly NamedLink[];
 }
 
 export function createTurnOfferLedger(): TurnOfferLedger {
   const offered: OfferedCandidate[] = [];
   const linked: NamedLink[] = [];
+  const readings = new Set<NamedLink>();
   return {
     record(offers) {
       offered.push(...offers);
@@ -449,8 +461,15 @@ export function createTurnOfferLedger(): TurnOfferLedger {
     recordLinks(links) {
       linked.push(...links);
     },
+    recordReadingLinks(links) {
+      for (const link of links) readings.add(link);
+      linked.push(...links);
+    },
     links() {
       return linked;
+    },
+    findLinks() {
+      return linked.filter((link) => !readings.has(link));
     },
   };
 }
@@ -548,6 +567,8 @@ export function buildChannelCoachTools(args: ChannelCoachToolArgs): RegisteredTo
       "THIS family's week: the composed plan summary, `days` (the seven dates of that week with the weekday each one is — read your date and weekday off this, never work them out), and the week's items merged from Hale's calendar and the connected Google Calendar, de-duplicated and sorted. A family event has an `eventId` — the ONLY handle the propose_* tools accept. A kid-related Google block has a title and no `eventId` (you cannot move or cancel it). Any other Google block is `kind: \"busy\"` with no title: never invent a name, and never mention attendees or notes. `calendarSync` and `mail.sync` are `connected`, `paused`, or `not_connected`. When one is `connected`, you HAVE that access — an empty list is an empty week, not a missing connection, and you must not say you cannot see the calendar or email. When `mail.sync` is `paused`, say that mail sync is currently paused (`mail.note`). `mail.items` are activities and trips already extracted from mail; `mail.processedCount` and `mail.since` are how many Gmail messages have been processed. Name only what this result contains. weekOffset 0 is the current week, 1 is next week, and so on up to 8: for a date further out than next week, read the week that holds it, and check `days` to see you have.",
     inputSchema: z.object({ weekOffset }),
     inputExamples: [{}, { weekOffset: 1 }],
+    // E7: a pure read; beside other reads in one step it runs at once.
+    readOnly: true,
     monetary: false,
     touchesChildContent: false,
     handler: async (input) => {
@@ -578,7 +599,7 @@ export function buildChannelCoachTools(args: ChannelCoachToolArgs): RegisteredTo
         // No redaction here: the reader already projected a private row (VIL-270) and
         // stripped non-kid calendar titles, so this renders whatever the channel may hold.
         events: mergeWeekSchedule(events, connected.blocks).map((entry) =>
-          renderScheduleEntry(entry, timeZone),
+          renderScheduleEntry(entry, timeZone, connected.trips),
         ),
         mail: {
           sync: connected.mailSync,
@@ -589,7 +610,7 @@ export function buildChannelCoachTools(args: ChannelCoachToolArgs): RegisteredTo
             ...visibleActivities(connected.activities, events).map((activity) => ({
               kind: 'activity' as const,
               what: activity.title,
-              when: localWhen(activity.startsAt, timeZone),
+              when: labeledWhen(activity.startsAt, timeZone, connected.trips),
               where: activity.location,
             })),
             ...connected.trips.map((trip) => ({
@@ -894,6 +915,22 @@ export function buildChannelCoachTools(args: ChannelCoachToolArgs): RegisteredTo
   if (args.groupLists) tools.push(...groupListTools(args.groupLists));
   if (args.activitySignup) tools.push(noteActivitySignupTool(args.activitySignup));
   if (args.signupOffer) tools.push(offerSignupTool(args.signupOffer));
+  // Always offered. A turn with no activity reader gets `not_configured` from the
+  // handler rather than a tool the skill names and the runtime never registered.
+  tools.push(
+    lookupConditionsTool({
+      familyId: args.familyId,
+      now: args.now,
+      whereOn: args.activity?.reader.whereOn,
+      householdNames: (familyId) =>
+        args.activity ? args.activity.reader.householdNames(familyId) : Promise.resolve([]),
+      today: () =>
+        args.activity?.reader.today
+          ? args.activity.reader.today(args.familyId)
+          : Promise.resolve(null),
+      onLinks: args.recordReadingLinks ?? args.recordActivityLinks,
+    }),
+  );
   return tools;
 }
 
@@ -1162,28 +1199,46 @@ function allDayLabels(block: CalendarBlockView): { when: string; until: string |
   };
 }
 
-function renderScheduleEntry(entry: WeekScheduleEntry, timeZone: string) {
+function labeledWhen(at: Date, homeTimeZone: string, trips: readonly ExtractedTrip[]) {
+  const timeZone = clockForInstant(at, homeTimeZone, trips);
+  return withZoneIfAway(localWhen(at, timeZone), at, timeZone, homeTimeZone);
+}
+
+function labeledLongWhen(at: Date, homeTimeZone: string, trips: readonly ExtractedTrip[]) {
+  const timeZone = clockForInstant(at, homeTimeZone, trips);
+  return withZoneIfAway(longWhen(at, timeZone), at, timeZone, homeTimeZone);
+}
+
+function renderScheduleEntry(
+  entry: WeekScheduleEntry,
+  homeTimeZone: string,
+  trips: readonly ExtractedTrip[],
+) {
   if (entry.kind === 'event') {
     const { startsAt, endsAt } = entry.event;
-    const spans = spansDays(startsAt, endsAt, timeZone);
+    const zone = clockForInstant(startsAt, homeTimeZone, trips);
+    const spans = spansDays(startsAt, endsAt, zone);
     return {
       kind: 'event' as const,
       eventId: entry.event.eventId,
       what: entry.event.title,
-      when: spans ? longWhen(startsAt, timeZone) : localWhen(startsAt, timeZone),
-      ...(spans ? { until: longWhen(endsAt, timeZone) } : {}),
+      when: spans
+        ? labeledLongWhen(startsAt, homeTimeZone, trips)
+        : labeledWhen(startsAt, homeTimeZone, trips),
+      ...(spans && endsAt ? { until: labeledLongWhen(endsAt, homeTimeZone, trips) } : {}),
       where: entry.event.location,
       source: entry.event.source,
     };
   }
-  const label = spansDays(entry.block.startsAt, entry.block.endsAt, timeZone)
-    ? longWhen
-    : localWhen;
+  const zone = clockForInstant(entry.block.startsAt, homeTimeZone, trips);
+  const label = spansDays(entry.block.startsAt, entry.block.endsAt, zone)
+    ? labeledLongWhen
+    : labeledWhen;
   const { when, until } = entry.block.allDay
     ? allDayLabels(entry.block)
     : {
-        when: label(entry.block.startsAt, timeZone),
-        until: entry.block.endsAt ? label(entry.block.endsAt, timeZone) : null,
+        when: label(entry.block.startsAt, homeTimeZone, trips),
+        until: entry.block.endsAt ? label(entry.block.endsAt, homeTimeZone, trips) : null,
       };
   if (entry.block.title === null) {
     return { kind: 'busy' as const, when, until, allDay: entry.block.allDay };
@@ -1290,6 +1345,7 @@ async function readConnectedWeek(
       ? database
           .select({
             city: schema.familyTrips.destinationCity,
+            region: schema.familyTrips.destinationRegion,
             startsOn: schema.familyTrips.startsOn,
             endsOn: schema.familyTrips.endsOn,
           })
@@ -1338,6 +1394,22 @@ async function readConnectedWeek(
     activities: activityRows
       .filter((row) => kidMailKeys.has(row.messageId) && !teenNameIn(row.title, teenNames))
       .map(({ title, startsAt, location, eventId }) => ({ title, startsAt, location, eventId })),
-    trips: tripRows,
+    trips: await Promise.all(
+      tripRows.map(async (row) => ({
+        city: row.city,
+        startsOn: String(row.startsOn).slice(0, 10),
+        endsOn: String(row.endsOn).slice(0, 10),
+        timeZone: await timeZoneForTripCity(row.city, row.region ?? null),
+      })),
+    ),
   };
+}
+
+/** The one IANA zone for a trip city, when the place tables name exactly one. */
+async function timeZoneForTripCity(city: string, region: string | null): Promise<string | null> {
+  for (const country of ['US', 'CA'] as const) {
+    const zones = await zonesForStatedCity(country, city, region);
+    if (zones.length === 1) return zones[0] ?? null;
+  }
+  return null;
 }

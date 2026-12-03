@@ -1,0 +1,46 @@
+{
+  "response": {
+    "id": "msg_011CheDEfHaDp8GBBRCjm9cb",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSyQUKEAgUGAI4AUIIdGhpbmtpbmcSDKHODKXa93eRt4t3LRoM23E2QeUGPB6OJ/xGIjBwuC6IbgUDqAaoQzORn2r9jLWejsir4hRzf91NTqvBqn3pisObc+TBTAFycnw5+6sq5gSRsHaXLptarB0Jo4BiDO9sJaxgw67z4vyT48mf7PKVzUe9drH56nKaMFH/TG3F/WiGypD0e559x8lEXJrCnfcsvUGDIldy26L1B+gzBNcQMlHHuctgHtGjaNhe1FgkrArSI058l4ZptTjZEsSDCv/n2SiD6RDv7svro22pqpEMbatkAjyJyChW5T1FeltZ1dXKIcRV9POMduRC3n1mDtbXuNJd948Hodn8i6WrnBxkNSDHgmhLecRwOWrayNP4bUfmMOMi0tDNie2s7hXlDA2c/hQLxW3cOfIt9mC2RuvINM6ODVC1GRCZUI1e6TF8ikJlqjIWjyIkxN1lVdtkwH3Nt6GTCofyKlNgz1lZkWZQO7e/IF8GwYZgTxv8TnZbZNPYb49gG1I8oz7rePZo1ftv4zT1MYQCKHWaVcg8QApjPgOoATCZPMMpvMkR7TKjMYOis8vv5z2JZ4VlklrBMHO8u9zIvwVaATZwR+ChZQDpyOhORnclpeq6+yn+TfI3FpgHQ4eqDQpedWuhFZtcfLF41de1QS9A4ZhTPDPtpGKc+jP+kgElTbh7dUmYX2weJo1CaDpQ/zOFdHI0LnhTFBCwI5m/D6ZTlt2EiYi9LfHCh/UjdaOAMMIsWHwAGbzDDv8M0xTLaOFNCwCdZwnBkqBpx/LZW8ZH/TOD8ech2ut0B4o/M2LksLkNJh+vpgIk71gx4cixaQX2mOwvLFnBAulYpyAm+EshatRxa/+yf+yFZWsWBr3K1eeR9lWASP2n9TMptzPUZuR3q0/mbWKHHFQSpvRWsuBMPNnVabMbFbWcBpQ2vNUFFRgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01MTFi6aSiUbBQU3tH7frgGu",
+        "name": "find_activities",
+        "input": {
+          "subject": "family activities for kids this weekend",
+          "window": "this weekend, Aug 8-9"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1378,
+      "cache_read_input_tokens": 25277,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1378,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 131,
+      "output_tokens_details": {
+        "thinking_tokens": 40
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 1482
+}

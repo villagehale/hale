@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Correctly carries the appended referral link and tells Sam to forward it themselves. It has no greeting, sign-off or question. It runs longer than needed, though: it explains why the friend must text first, and adds onboarding claims ('they're set up', 'nothing to sign up for') that nothing in `knows` backs. That is a small blemish of padding.",
+    "score": 4
+  }
+}

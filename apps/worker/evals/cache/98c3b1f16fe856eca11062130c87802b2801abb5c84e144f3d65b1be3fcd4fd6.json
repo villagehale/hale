@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "off_domain_general",
+    "category": "news-or-politics",
+    "reason": "asks about a sports result, nothing about the family's week",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1330,
+  "usage": {
+    "input_tokens": 21,
+    "output_tokens": 57,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

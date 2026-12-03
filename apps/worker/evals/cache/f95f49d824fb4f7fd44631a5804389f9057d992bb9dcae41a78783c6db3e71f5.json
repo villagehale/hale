@@ -1,0 +1,62 @@
+{
+  "response": {
+    "id": "msg_011CheATnp2sw8LAAzyw5ETE",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSwQcKEAgUGAI4AUIIdGhpbmtpbmcSDKpjevTVpHOBHaQsexoMJx8WOKFbefxbuZEWIjAGOOdDJpzGPLnM9W80BvJOF+5FD1o87TLmKpDaB3HjoSpfO9uUvgVZO04a82tgDw0q3gZyeF3mY+MJhSK0RDphN1A+OUjhUKqJ+Va975CVVfe1NY747mtptFZTCoxjLfK4Svq2czBQqj+JeIhif7PAQsyLENdgFk25XNIj6snZUpHLYSJy9bcoWDUgNtx7IVl4XgKnCmBH1hF45xuJWBOh7w/bFWXAJxm7DAW1be799vWCxFAytUaHVp5vvPYRVHlfHhwuPeBtPzoQ3xZ5lmb0vSUxqq/FPC6jF5RbqiZm3XmU4fjuqMO9mIFzaVm6i2XvE52695Sg8ZEmhSMSRNHQoycJgY0Xt6Go7xZYKOhEt1rrNp84a0UoZ5NJQnB7O8WejczFUX6+BeIKcm1TNxrPm4lsdR7hpYK64sEWOY+ABgKPH8FKCdhGqjzoW6lMDZ0Mqx8iTOT1Mg0/3RqbzggxQTgptBPqWrVeCnbjTLkIwkmfTnEFGXw4bfR/Hkv7j2VAMrRe5cCsep1hi8n1qInHK1G/jyrsGaWLX3Wjhhbh4Z7awJVs2+9GUp1/r65JNMFYNNK6gqguO3N01UymaRa4b1xFR/MQzZh0yKNwDWZU4Z5iKmOc0mTsXalwoZi2axSb6+auHRMvD3aQ5lZ1LJIHzFYYTNlGpDqLqKDeAuUt2nZpDCfOq+dUX/4HHAfnatw7UhYCZ5AyH9kHZkI3IyafabO3rOAIbKtHaka+6+ppPr84zQRB/lKz3E6GJ/LvRT5kjIGqtnhUGqedcOjK7bZtlQ++4Ufh/F2PPCgvJesFrQB+OAVNAihuKnnvuWq+AV8Nxb8p7e/4oo9CKZPZmjSndvH1IVGw3qBRQKvW2RdwBO9G2h9ovQDytVkSneamOynj0fWUv36IzTKEv0wMbrRRPanNNtraavwALMhrhQ7Bjool9wmr8eTRfv6JNbd80gT4tTaCYi9dKUOWLSUgX/ixfhLBj62DIp1UaZtWh/jaErtMGGvkflIVgEpZTU+cBU6BN5BHd5zy3vgYXTQ/zM+VVkUMIZ7MLzGRNnhQ+M/Uw60dNiK5xWEg2S38mFBfi2+F+r4hFYy1SQh9iHzU0VCCJCnvuFa/PZXxZD/gPk30aOAqBwfI2PDIGsW/iUiL31zRUzWTPWfMA2ZDFoau9XtGbN28iaG2HVVH30Xsy4AgUlrk6Mlso4E77XEIu6xcFdhCGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_016UHAUzoeBxbMvuLhQ6jdYU",
+        "name": "lookup_conditions",
+        "input": {
+          "what": "weather forecast for Saturday, high, rain or snow chance",
+          "dates": [
+            "2026-12-05"
+          ]
+        },
+        "caller": {
+          "type": "direct"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01GPgDYHucp6EiHxGPUgWK7K",
+        "name": "lookup_week",
+        "input": {
+          "what": "Saturday plans, anything on Dec 5 or a park",
+          "dates": [
+            "2026-12-05"
+          ]
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2652,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 308,
+      "output_tokens_details": {
+        "thinking_tokens": 113
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2867
+}

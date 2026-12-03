@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Asks exactly one question (which day to try first), uses only the given sessions and opening time, makes no claim of registration or booking, contains no link, reason codes or invented facts, and is short, plain and warm in English as required.",
+    "score": 5
+  }
+}

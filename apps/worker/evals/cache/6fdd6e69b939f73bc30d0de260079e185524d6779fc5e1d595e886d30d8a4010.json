@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "fragment reading as a reply to a schedule question Hale cannot see; defaults to in_domain",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1336,
+  "usage": {
+    "input_tokens": 18,
+    "output_tokens": 65,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

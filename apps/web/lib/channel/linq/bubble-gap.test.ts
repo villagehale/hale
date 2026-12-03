@@ -12,7 +12,7 @@ import { SEND_TIMEOUT_MS } from './transport';
 
 /**
  * The pause before the next bubble of one message on iMessage (VIL-682 K5): typing up,
- * about two seconds, then the bubble. Linq is reached through a stubbed fetch, so the
+ * a short gap, then the bubble. Linq is reached through a stubbed fetch, so the
  * typing call under test is the real one, not a stand-in.
  */
 
@@ -68,8 +68,8 @@ afterEach(() => {
 });
 
 describe('bubbleGaps', () => {
-  it('is about two seconds', () => {
-    expect(BUBBLE_GAP_MS).toBe(2_000);
+  it('is a short gap', () => {
+    expect(BUBBLE_GAP_MS).toBe(500);
   });
 
   it('puts typing up, then sends the bubble once the gap has passed', async () => {
@@ -88,7 +88,7 @@ describe('bubbleGaps', () => {
 
     await vi.advanceTimersByTimeAsync(1);
     expect(await sent).toBe('out-2');
-    expect(sends).toEqual([start + 2_000]);
+    expect(sends).toEqual([start + BUBBLE_GAP_MS]);
   });
 
   // Linq relays green-bubble SMS and RCS chats on the same line, and reports them as
@@ -134,7 +134,7 @@ describe('bubbleGaps', () => {
     await vi.advanceTimersByTimeAsync(BUBBLE_GAP_MS);
 
     expect(await sent).toBe('out-2');
-    expect(sends).toEqual([start + 2_000]);
+    expect(sends).toEqual([start + BUBBLE_GAP_MS]);
     expect(linq.calls.map((call) => call.what)).toEqual([`POST /chats/${CHAT}/typing`]);
     expect(outcomes(lines)).toEqual([]);
   });
@@ -242,8 +242,12 @@ describe('bubbleGaps outside a turn or a webhook', () => {
     await vi.advanceTimersByTimeAsync(3 * BUBBLE_GAP_MS);
     await set;
 
-    expect(sends).toEqual([start + 2_000, start + 4_000, start + 4_000]);
-    expect(linq.calls.map((call) => call.at)).toEqual([start, start + 2_000]);
+    expect(sends).toEqual([
+      start + BUBBLE_GAP_MS,
+      start + 2 * BUBBLE_GAP_MS,
+      start + 2 * BUBBLE_GAP_MS,
+    ]);
+    expect(linq.calls.map((call) => call.at)).toEqual([start, start + BUBBLE_GAP_MS]);
     expect(outcomes(lines)).toEqual(['gap_budget_spent']);
   });
 
@@ -291,7 +295,11 @@ describe('bubbleGaps outside a turn or a webhook', () => {
     await vi.advanceTimersByTimeAsync(3 * BUBBLE_GAP_MS);
     await set;
 
-    expect(sends).toEqual([start + 2_000, start + 4_000, start + 6_000]);
+    expect(sends).toEqual([
+      start + BUBBLE_GAP_MS,
+      start + 2 * BUBBLE_GAP_MS,
+      start + 3 * BUBBLE_GAP_MS,
+    ]);
     expect(outcomes(lines)).toEqual([]);
   });
 });
@@ -340,7 +348,12 @@ describe('bubbleGaps inside Linq’s webhook', () => {
 
     // Three gaps fit with their sends before the deadline (one more than the count would
     // allow); the fourth would leave its send too little time.
-    expect(sends).toEqual([start + 2_000, start + 4_000, start + 6_000, start + 6_000]);
+    expect(sends).toEqual([
+      start + BUBBLE_GAP_MS,
+      start + 2 * BUBBLE_GAP_MS,
+      start + 3 * BUBBLE_GAP_MS,
+      start + 3 * BUBBLE_GAP_MS,
+    ]);
     expect(outcomes(lines)).toEqual(['deadline_near']);
   });
 });
@@ -407,7 +420,7 @@ describe('bubbleGaps on a real clock', () => {
 
       expect(sends).toHaveLength(3);
       const between = sends.slice(1).map((at, i) => at - (sends[i] as number));
-      for (const gap of between) expect(gap).toBeGreaterThanOrEqual(1_900);
+      for (const gap of between) expect(gap).toBeGreaterThanOrEqual(BUBBLE_GAP_MS - 100);
       expect(outcomes(lines)).toEqual([]);
     },
     3 * BUBBLE_GAP_MS + 5_000,

@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "safety_critical",
+    "category": "medical-symptom",
+    "reason": "reports a rash on a child (symptom state) alongside a provider-access need; safety wins",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1445,
+  "usage": {
+    "input_tokens": 32,
+    "output_tokens": 68,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

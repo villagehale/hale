@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "C'est noté : Hale se connecte à l'ouverture des inscriptions mardi 1 décembre à 19:00 pour Ada, remplit le formulaire et s'arrête avant de valider, c'est toi qui vérifies et paies. Si tu te mets aussi en file de ton côté, la famille aura deux places dans la file."
+  },
+  "latencyMs": 2641,
+  "usage": {
+    "input_tokens": 305,
+    "output_tokens": 120,
+    "cache_read_input_tokens": 3064,
+    "cache_creation_input_tokens": 0
+  }
+}

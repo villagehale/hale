@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "While I was checking the final total for Ada's Preschool Swim Sun 10:00, the site placed the order, so I can't tell whether the card was charged or she's registered. Check for an email from the site and look at the open browser before paying again; it stays open for about 15 minutes."
+  },
+  "latencyMs": 1881,
+  "usage": {
+    "input_tokens": 398,
+    "output_tokens": 94,
+    "cache_read_input_tokens": 3064,
+    "cache_creation_input_tokens": 0
+  }
+}

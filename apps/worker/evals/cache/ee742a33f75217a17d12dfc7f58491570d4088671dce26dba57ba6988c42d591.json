@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text matches facts: French with tu, states nothing was charged (run.charged nothing), says cart and open browser without claiming registration or a held spot, no link written, one clear next step. Amount 98 $ matches cartTotalCents 9800 and the session label; mentions the 8-minute hold accurately. Minor: says the currency was unclear, consistent with detail currency_unknown; no invented facts found.",
+    "score": 5
+  }
+}

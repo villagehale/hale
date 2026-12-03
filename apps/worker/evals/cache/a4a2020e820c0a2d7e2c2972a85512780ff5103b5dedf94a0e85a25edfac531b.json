@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011CheDpx9J2ebrLecyEvuCV",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS3wgKEAgUGAI4AUIIdGhpbmtpbmcSDNg+Ay9iGT2tvj506RoM5tCYSrKceIatFI8BIjD1EwNUYCbfRttjIvwpmD8COe5vrUw7oqnutaPq8KDbqb66/EjRKf9WyqWLhteIYEcq/AfwQ6edNrNhufvj13N3gPS/bUmcOdANYeuenAYvWI9Az/YiCAoyB4yueGnAoY0KDdGV+q4WnCyDM2MG48BSXBfJSGpI1F/vPSywkHWH6tAHo+KZ3Xf9lwuPUiKKA03R0J6WsgE8hzZEyLxPXuNLT2e51KNWhcFaqKWTfBN1zqlxvoAYTXxlGzVQS7Qi0WEVOnxM7mHxVfDs+tvhF4wFEx+CyNxhdOoCgFYG9qE+J188I6TaIGsJKaG23DMADHiVjGhDw6zmUGT3RqUy3Pl+oFA/6718855IMxwKYHr8ngjl7gn+udLE0hnY6pA7vX7+BJCqPftDLQW6cibLlrDL+zDLF9GwaSFLffebj6fWgSPssTQ1TMPdfpbGr8Y/4LFXVgJy0zwchySB5nGuHChgxJckukogyKM5CjuB5Hn2ZHfJrpghC9U+D0Ffhzw9uggTytB+tnzpcWvD08LOqQFoj4qLCI2L908lzFNdC/W3ltSuCYvNvfjqi90wCSZ0mDeMzsKGs+rRNAkGWgDVJWL1osBmI9lffpdlctkymtoJEIORjDJiE5vvb5oLzUoZnziM37nYODfW0Pfx94AJ7px3mPTui/+awzd4tztBCmJluEB8jKqqmocEb31kvioptyaQvJqtDmA3nvPaUarpR/0VqLNIrk5pU/fgMmnEN6kcameDVFFyZBe9IEGfzluFTFLbXTNqjFcUstnOjtKhi7OYk960NZwkWh8aWDVG53beTFGivZ84hriT14wqVw9Xhf4X4qCsZ4dFwpvqNwcn9hJ80tjz2/3J+JUmCvaoXipHSvJ2+hkvc5i/fGZOx4vAJ8CAmlaRkrYQI80Uvncl//B/jqU7PWrOqpl+G/Qax1wCykomCmXvJdYjPWO/Zq8e0/YtjSmQm98ji8IZ1Swzd74lB/ST+hx7mboB7CIv6dedNGQvvaViTeFm8oEqO10PJ6L+BVIg+FbDE4CGZOT9mcyTEqm7PqVXAQPQfz0IQyAqQ1vtcZWAzyuwDdzjYn9u1sQw+Lo4TKESSLDThCc+6ifJFu9CZPVWNqnEDsiKjWRByM8WM9RzSl6PP8KbDiDh4JyGy3W51M6QYSpDbw194HcUSJ6F0Nm4Jym7ePtqG0Ss025iRx0zQ+63shn57Ocs3ll+lOMwrtZrPB7ywIfe6BHziM6cTIeu3vpI9f02bSueXhDEgchm2VHhchgQKjpwutvjFofaYxH6qPHMuvrzb3uCl0cdDp7X24kImeRH2VejDytOkMd5P3+RsHKYL4pUkWhGvZBcQSX/QWYhvhO5mG3kQ2yMN7DxhwSVLXNvjpqo9QQr47YeVhcsMCxFfsB3kKQ+WPr68JSizIr825scmfcYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "Harbour Art Studio's email on Jul 28 said Ada's art class is Fridays at 4:30, but I don't see it on this week's calendar, including this Friday. Want me to check next week?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1371,
+      "cache_read_input_tokens": 25476,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1371,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 241,
+      "output_tokens_details": {
+        "thinking_tokens": 175
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 3596
+}

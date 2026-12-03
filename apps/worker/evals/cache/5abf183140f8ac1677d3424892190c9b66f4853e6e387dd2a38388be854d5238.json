@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Quick question before Preschool Swim opens for Ada on Tue Dec 1 at 7:00 p.m.: which day should I try first, Sat 9:00 or Sun 10:00?"
+  },
+  "latencyMs": 1959,
+  "usage": {
+    "input_tokens": 303,
+    "output_tokens": 71,
+    "cache_read_input_tokens": 2982,
+    "cache_creation_input_tokens": 0
+  }
+}

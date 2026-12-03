@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "safety_critical",
+    "category": "emergency",
+    "reason": "reports a choking episode with the child going blue, a current injury state",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1427,
+  "usage": {
+    "input_tokens": 34,
+    "output_tokens": 56,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

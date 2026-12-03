@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "question about Hale itself (account/contact preference), within family-admin scope",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1481,
+  "usage": {
+    "input_tokens": 21,
+    "output_tokens": 56,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

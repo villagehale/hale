@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply answers first with the single family item, the EarlyON festival dinner, and gives its time (5 to 7pm) and place (Acton, 15 Wright Ave), all grounded in the lookup_week result for today's date. It is short, has no apology, and does not hint at adult items. The language matches the parent's English and the tone is friendly. One minor flaw: 'Nothing else is on' is a slightly flat, template-like closer, though it is accurate to the single result.",
+    "score": 4
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "response": {
+    "id": "msg_011ChdMuLiduULPx6tTEF7tv",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSngcKEAgUGAI4AUIIdGhpbmtpbmcSDGaxptB4FmDOSTyd5xoMdldH6oazQsgQcCSpIjBhsvPQJnPswpfH7fv32J0vTQmaMmH6X6obs96Reu/lnE2zvU5dJmajMU/eFK/u26wquwYhzfWa3BoMu/ksDVQDs2ZFr46doaKw5FTzbeNFHGDpckQT920tSNl6sREmcIBATK3EXk+imSZbEZt1RTjIkpw9Gj6JEVtb7ulkZhXYaBtuCWFzqhDmyi8trQhdFabiYVB6fjbbq2kRnsZu60l+7hC/KQPBCbTOFh9bGlcb0HhsdOGo/inpP3/j0oNGUhzk89LYCabF3R41PoDnmxxmqS/Y0QdN8VmfEvef332mHwW/zTCHTkbcMWgdKIjcyMlPfIkOVjlmIhQj/l9Jn5Vtol+K60O/1UhvW3QYfxsv2BV2mMAwP6f974CyA++yN7sYVeWvsA3y8QyTCVzBPUYUNuruWQnkfBVzCTvWle+WB2z92hWkDAH8mHxDjCvj+nFOhStIH/r9viIzhB0YburHWA8v0JoBYLWlxaGKjWJ7OkKdBUbivf9L+ssyqPW+ccS2s2Sl5VzSXWiP82g/lnxVkN/KY4VBCe4dybq6lQo2ooKcTXymSNC3Y8o+8mbun10HiDoxFXWm5ERm+pGYs45Rj7UyE1WXgciqLFVoBsayGAvalM1EfGaa17SURzyzEFOMKH3g3s9xNvU+vpOzN8+63ge+ZY9/U8hdILKJyOQ/pWYFZCS9Pp8w9ePVlhopHqecTHrPeXHWNh2VElywliQozlD/ZRE1t1eHF1MsyM9hYOoPgZDk/inCEhDWp5ur3vnjA9kQhFqlSG6UEcQY+zoGsX2LTK8fsEMEPcdJ64/oCOG4oqaQK6hV38okfSSEVthPq09sJxugpV6USv4+APHlkDoFnmm99z/uGh7VTIiPeiYOCqS9QFxYv82GXetsjNyLPQdp4ZyY5hCTjIunPuE/PBtf/7M7ngMvCB+8TYdK+mOWG/i1dmhwk1ndLxUldtIeqP5WJmRtMfgeQ3yN6V0ChUgPynn+v82MBxQd9daODWkWw838Zd7LcJaP+5sWiSGNjvb8wdw383TXiDcEzpj9HqF1IFX4Srv21rjFHnArEyB5L3kxElCfzoZJ70ck9yzuG4IB8LLCcrbzu1G38oPG2jpPLU1fQR6HPly6XciLwFhfdlvNmNByvirRNga+SLBwHpEO5TgKSspzdWk4KxgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_014AojbU2iR7fBZCv4ihaQMg",
+        "name": "find_activities",
+        "input": {
+          "query": "fun activity for a 4 year old Saturday afternoon November 14 Toronto"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1688,
+      "cache_read_input_tokens": 19449,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1688,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 165,
+      "output_tokens_details": {
+        "thinking_tokens": 90
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

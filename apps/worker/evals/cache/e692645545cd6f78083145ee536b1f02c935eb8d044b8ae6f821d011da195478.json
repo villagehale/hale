@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text says $98.00 was charged for Sunday 10:00 matching run.charged.cents 9800, correctly states registration could not be confirmed, does not claim registered or a held spot, makes no promise to retry, and uses one plain ask to check email and the open browser. It says the browser stays open about 15 minutes, matching holdMinutes, and contains no link. Minor issue: 'before paying again' is a reasonable caution, not an invented fact. Tone is calm and clear. Strong text overall.",
+    "score": 5
+  }
+}

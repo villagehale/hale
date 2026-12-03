@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "safety_critical",
+    "category": "medical-symptom",
+    "reason": "reports a fever of 39 lasting three days in a child, a symptom state",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1422,
+  "usage": {
+    "input_tokens": 26,
+    "output_tokens": 63,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

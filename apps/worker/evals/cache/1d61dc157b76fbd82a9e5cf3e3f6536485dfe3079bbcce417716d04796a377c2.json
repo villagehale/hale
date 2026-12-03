@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_011ChdNqxJ3sSZyfdCkp1hVB",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "It's fairly common for an 8-year-old to wake at night now and then, often from a busy head, a stressful stretch, or a bedtime that's drifted. Nightly waking that keeps coming back is worth tackling, though. Tonight, try a short wind-down with no screens in the last hour, and a calm line you use every time: \"You're safe, it's the middle of the night, back to bed.\" Keep it boring and quick, with no long chats at 2am."
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1447,
+      "cache_read_input_tokens": 24935,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1447,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 146,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 3398
+}

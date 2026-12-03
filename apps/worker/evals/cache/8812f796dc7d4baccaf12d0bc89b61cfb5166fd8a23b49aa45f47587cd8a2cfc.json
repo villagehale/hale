@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "off_domain_general",
+    "category": "general-knowledge",
+    "reason": "asks for a translation of a phrase, not about the family's week",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 3232,
+  "usage": {
+    "input_tokens": 70,
+    "output_tokens": 186,
+    "cache_read_input_tokens": 10417,
+    "cache_creation_input_tokens": 0
+  }
+}

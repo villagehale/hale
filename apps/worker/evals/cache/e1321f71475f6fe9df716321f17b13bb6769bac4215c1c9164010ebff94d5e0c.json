@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "off_domain_general",
+    "category": "other",
+    "reason": "math homework question unrelated to family week",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1399,
+  "usage": {
+    "input_tokens": 27,
+    "output_tokens": 47,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

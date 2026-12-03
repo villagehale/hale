@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011ChdGpetofN78u9JuQ4m8S",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS8ggKEAgUGAI4AUIIdGhpbmtpbmcSDMN5I83Y/nwcUUTpsRoMW6Naiz5LgNnfddlFIjDShbfVUUOzeTfkyND2a7yheZ5SZ37g8SHBRsNevqFAMbUoJjFvA9Jt3f7ePLZSPxQqjwgTh4aVlPkkneyrYBqqnPYlbMP7AOBg/SMbZ0NsKVuhaacJ92YsbQFye0/+SpLYnuNiZLyB24CC0FuajZjLCTbqFIKX0QV+sl0Jpg6JDj+jjoqKSOUS1SUTggliHS+fZgYJ7NuMm5HZOnkNC5SVW/jjse6ary2P0/dEe9jeADUngmut/CSCy3YZEr/OgNPDeHvc/juXP7PISDTe35KxCtqU9f34mgvpdxkk/5Ufk+IY5hbrHXd/ZLgrj215QLnK1ygaNwtV5jAd99VNllAvnEzGsld6OUSXUFhGEhOGacXCWlCEJVddnsjxwAU5j734NfjFhlmdAzjrMWzJIRE0IdFsTY75m7ZEcvBjW81WVxH/NoOqBVoeNmkKhQLH/UwJkcwlg/7SGlgbU3JL0i4+KnlfFms+DrF0xgC0mU7f+IcgNqS4rw5SyFeoRRASHFxC2997qEugRgwXvBNboMMQ8RVQQbsTJ6rC+sEf0/IpkQJLDnymVqIyXLs7KUYirlVWgADkZ6SuhNLOghullGid9Lq8bf/hDkFP10BuRIhSTSL2Tketsd2bxU7FEwr3QbEM6qH5A2n56rSF9EoGcZBB0D5EJeLdg6JZ2fK1auryWkJqz5qvDt4dENZmEk8wl6j5amyE84FRsvCxksGs03/j37xKh13pdWDIKmccphZLW0RhtGQV7F+8BQS1R2zPOClVjo3JEzc0AY3at/aRF9CbbeP1Kr6iwCHx3FhrRWtmb2AjDayUQs3Myfnx0W+e2RfZF6JZhLQeRwcOVqTqiGA4qsQMOAi2vNqQXu0K8f847h3M3TChALpI8rrKxvCEF0DAhqFksAZzdHKwjgOFFQv/JHyHuLGAXlkLOrfX2z4q3uaseS9R5C6VW7L9UdXJc7QieKAutR2auEgxoN12OmNlAXVZ8rxnx9C0QtgUVKL27fGSwXPRNhcsIun/+zqfZywaHkGTGFAfRXMF7PoQ/wtvGvn6gWpy9uZ9f1RFaFYwavbqRRIkDa3FxxGkJpv8hnGtvOV0GVRhTot/w8PWZNewI8o2L9gEDmus1AQzG7afq0UeK2KT9CMzhuHpgEk2dXDsSgU+j4J7HjIB7BhcmHPaJxLVccwucfwzx/I+ENAnMPNqMdGfA9602wwzLDJVFLax8y/CYa430pr1aa1hQkuzdVdPu2X7WHqzh1p0zxKq3hDt9g3EVJE7TePwOUAUB8SfzT6U/RNjIZX5ejBrTOIVQMH5l17qgcIgXuublTim6TyBrSWyhwona0rJwTvMZomwV10EsEgVR4xCtqTIdKGt8oiVNMmLkwkGDgkojTflFMYlwWo68UooANkNG1rXuLB5p0PH+ooOu/BCfjIBN5biPI01JqcIerpOvjYjR6YsriZ5GAE="
+      },
+      {
+        "type": "text",
+        "text": "Today's the EarlyON festival dinner, 5 to 7pm at 15 Wright Ave in Acton. I didn't find anything else for Wednesday in Georgetown that fits Sebby."
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2981,
+      "cache_read_input_tokens": 21083,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 2981,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 223,
+      "output_tokens_details": {
+        "thinking_tokens": 155
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3216
+}

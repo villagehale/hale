@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011ChdGkpoWTvKtuBmLCvdrQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSrggKEAgUGAI4AUIIdGhpbmtpbmcSDOWIZhTR19YiqEB/rRoMoRO9PciDu0/lDM3/IjAAr9qFIfywvvOq5adOeb/Qypw3tAqOmyAWJ5fUK220tvgwkdzMJNvzd0wQpL5yr+UqywdEbTQP7zLq5CRSibJxLKA0OiH8YLI+gjXZWsUNvwLA3mzZvUxi+BaxdHR8+fBknfUcC56h+X8nc63md5w+BWp2CbgMHQeiuy8aXpdBvCdKzq7lN9YQS4ZZzPgRgFiTk9UDIWIcd6zbhZ16rdw8lYU79xeKspFZ3c6UKw7VK3G9mTD9Ar/1cP6p3ekCoOBSZkyn7iR//+5AyknzYrLpDrhgK/a90rz5WSVc2JFlvvebdUmmc3SD6b4PzEgyS4xjLkHouXJzz92ENxYbSUKpFiAdluLgaRj1+gHLnAe/mG912tYZMhdF+g0CrMppfEHm19mptgW91MVxOsjuCYmykJ3R3qUJWglWH5koqUoXUYTA0IHX0Vd3Ucb1yKJwo5xM26vp95GpFeqgwzHov2N+bHXPO1Vb7uQsfygDoUl0SUikWkVrQbI48wiH9N193QQhdRhEJcDBoezsk8MY0fs7lAL3IbJs61hj8Zillp+9CVDf041qqP4wU4BuXqthtAMHpxq35dT8turEWmvPbadXP/oYxcHY212BnIX9CKiJRtz45/ZXoRe46aOdUgWYgjnDtnrDLerjmj3LLj4sJ1ag+sc+GxfmDG3JDwEKveIQ/NJ2B3J8WQ9Nc04st4TWGdZ4Gxjlvp7FifiRPJBiIj2v68/DMlpqFwpfYbA6MbK5RZul8dW2LHl7FecieFG3oDEw2c7dLCbh0KdnrQ9fixMN/JJWOE5+koaKUMGSpdEUj8Irsb+nijPaeELQzDi6qoAmBgKG/mOHjc83c1U5k45i/W4usINnS/rj2tJQnv8BmwOH0M23SO17bRnm+BIjpqavt5x/5m6lCB81Scj0gTJ9mmJTX7YkNUfTOB9qjIaUq+us7XOFJBaWR3WqEgEuPzmSlybJnOgVyfIMbONQaa4JXGgI3oBrPAQVjQv37gIiuEH+hWtJXkh3ajDoMrQ+Jdk8TIPC/5skcrhVvx1q7WAmRU9PLNMbcs1qMN5W/X70vKtxba2REphuoPsoz0zgNA5es6tEZ4IZSAckfeqy8d3XoJ71talf8CRH4YANy7YPnlxmSGarkznVp6IbNV7SQD00wLnlAPmSGeptd9JL6cXVZIvMBoycIG8wJk8gXEAxEqcRW76KejKGuAAYo49eDApxlSCap8L3EsjKl7TbzbAjfahIy4qGQkKveEjH1U2NBgN4tM4mVUhOIDcaxD6BsRdgBHfLHUnpC5wdXXtmfFC0PaMIiIzF96bsweG6/qfCtdDSqFgvTNYK+xmR0gZyD72msXrHuGDCNVb8yH41ERgB"
+      },
+      {
+        "type": "text",
+        "text": "Since you're in Honolulu that weekend, City Lights is Saturday Dec 5 at 6pm, and it's all ages. [link-f2bc1f]\n\nSanta photos at the mall run Saturday and Sunday, 10am to 4pm, an easy daytime one for Sebby. [link-0fbf9e]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 3771,
+      "cache_read_input_tokens": 21083,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 3771,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 246,
+      "output_tokens_details": {
+        "thinking_tokens": 138
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2358
+}

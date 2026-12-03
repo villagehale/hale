@@ -52,6 +52,7 @@ import {
   offDomainLane,
   productionOffDomainLane,
 } from '~/lib/channel/off-domain/lane';
+import type { LaneReading } from '~/lib/channel/off-domain/screen';
 import { type ClaimEnforcer, createClaimEnforcer } from '~/lib/channel/reconcile/claim-enforce';
 import { claimRowLabel } from '~/lib/channel/reconcile/claim-label';
 import type { ClaimReader } from '~/lib/channel/reconcile/claim-reader';
@@ -283,7 +284,22 @@ function fakeLane(verdict: OffDomainVerdict): OffDomainLane & {
 /** The lane's answer for everything Hale actually does — the overwhelmingly common one. */
 const IN_DOMAIN: OffDomainVerdict = { status: 'in_domain', fallback: null };
 
-/** A timer that never fires — the fast-turn case. */
+function screenedAs(verdict: OffDomainVerdict): LaneReading {
+  if (verdict.status === 'in_domain') {
+    return {
+      lane: 'in_domain',
+      category: null,
+      fallback: verdict.fallback,
+      language: verdict.language ?? null,
+    };
+  }
+  return {
+    lane: verdict.lane,
+    category: verdict.category,
+    fallback: null,
+    language: verdict.status === 'deflected' ? (verdict.language ?? null) : null,
+  };
+}
 
 /**
  * The outage alarm's memory, in memory. Injected rather than read from the fake db
@@ -868,6 +884,69 @@ describe('routing order', () => {
 
     expect(first.calls).toBe(1);
     expect(result.handler).toBe('health');
+  });
+
+  it('starts the screen read before the handlers and hands GATE 4 that same read (E7)', async () => {
+    const order: string[] = [];
+    const reading = screenedAs(IN_DOMAIN);
+    let given: Promise<LaneReading> | undefined;
+    const started: Promise<LaneReading>[] = [];
+    const lane: OffDomainLane = {
+      preread(text) {
+        order.push(`preread:${text}`);
+        const read = Promise.resolve(reading);
+        started.push(read);
+        return read;
+      },
+      async consider(input) {
+        order.push('consider');
+        given = input.reading;
+        return IN_DOMAIN;
+      },
+    };
+    const handler = passingHandler('approval');
+    const watched: DeterministicHandler = {
+      ...handler,
+      async handle(db, ctx) {
+        order.push('handler');
+        return handler.handle(db, ctx);
+      },
+    };
+    const h = harness({
+      context: { body: 'anything on saturday' },
+      handlers: [watched],
+      offDomain: lane,
+    });
+
+    const result = await routeChannelMessage(h.deps, job());
+
+    expect(result.status).toBe('agent_replied');
+    expect(order).toEqual(['preread:anything on saturday', 'handler', 'consider']);
+    expect(started).toHaveLength(1);
+    expect(given).toBe(started[0]);
+  });
+
+  it('a turn a handler claims runs the read but never GATE 4 (E7)', async () => {
+    let prereads = 0;
+    const lane = fakeLane(IN_DOMAIN);
+    const withRead: OffDomainLane = {
+      consider: (input) => lane.consider(input),
+      preread: async () => {
+        prereads += 1;
+        return screenedAs(IN_DOMAIN);
+      },
+    };
+    const h = harness({
+      context: { body: 'done' },
+      handlers: [claimingHandler('health', 'Ok.')],
+      offDomain: withRead,
+    });
+
+    const result = await routeChannelMessage(h.deps, job());
+
+    expect(result.status).toBe('handled');
+    expect(prereads).toBe(1);
+    expect(lane.calls).toBe(0);
   });
 
   it('reaches the coach only when every handler declines', async () => {
@@ -2972,7 +3051,6 @@ describe('back-to-back texts read as one turn', () => {
     expect(typeof line?.[0].pickupMs).toBe('number');
     expect(JSON.stringify(h.logs)).not.toContain('$900');
   });
-
 });
 
 describe('a text behind a running turn (INBOUND_MIDTURN, side-turn.ts)', () => {
@@ -7211,7 +7289,6 @@ describe('a reply the model chose to say as a voice memo (VIL-495)', () => {
   });
 });
 
-
 /**
  * The reply's ledger row through the REAL send path, against the real DDL. The fake
  * database above records whatever it is handed, so it cannot fail on a column or a table
@@ -9726,7 +9803,7 @@ describe('a tapback the model chose, on a 1:1 iMessage chat', () => {
   ])(
     'lit, alone: when %s fails after the tapback landed, nothing more is sent',
     async (_label, fail, outcome) => {
-        const reactions = linq();
+      const reactions = linq();
       const { h } = reactionTurn({ reply: 'Anytime!', reaction: LOVE_ALONE });
       fail(h);
 

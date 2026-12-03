@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply answers the single parent question with the calendar fact that the week is empty, which matches weekRead having no events. It is one bubble in English, the parent's language, with one thought and at most one question placed in the final and only bubble. It invents nothing beyond the facts given and avoids any heading or count lead-in, so every rubric point is met.",
+    "score": 5
+  }
+}

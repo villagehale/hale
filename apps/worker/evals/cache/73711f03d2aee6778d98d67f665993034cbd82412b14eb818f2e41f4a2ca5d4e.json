@@ -1,0 +1,56 @@
+{
+  "response": {
+    "id": "msg_011ChdMXVFzLEcj6uPtTDzY7",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSxggKEAgUGAI4AUIIdGhpbmtpbmcSDN+EaQZLsliYgZTuuRoMUd4Zb6LKtsVRYvD3IjDCkL6H8I4xlcMVuDIsZ1pIL6ZRLfGsizYzjG1Ze+iz7JLR09Lu9xSGK1jZWNs2kOcq4wcq7hnFq4fLCaRw1MM+cikMUJgsIsirC58hc2jLfTysUs4cOA7/N0Min8dv1KOAN7gcQnfXVVZ56lnx6Bjp+sQ5+rNp49e0gKaKB0zUvjdNYfYlYnBuXA7zwdRa52alh+ENG9gWH9eFgVTmZwbkl1hzJbtd9tevTLCQ4FBHMgCzcZf7pTX26qkggYpzDWAuMPTNDxaVLhs4bEsZixnvO+VvjU0KCNL4uzNdXTB4ct7+v+nRKAQHeEeDoJLOhAFhIYw4f77Ods0sSmq85HkcKEc1TmYdHxUNGbwrSHwmJwdDp/dQa/5rEtQEGKWskmXlqIFxTuH+kcra0jk2YV7sHZyPkNxrTMveH5nbRGO0mmdIG5FAKscXa7VADISnaR6h5+yYDGFG1i9FBluiPegwC6Bfk0vODfwwk35Hf7qAEp06dThbwbHeZB3H2WJ+8sbpAerZHb8Ut+YoKyJzUNt/JRsIm+0G4hbksEKMHVB8P71spJm8HocrUHWLLdntTrDbk6xhOu9Oq4xm0GVbNE8EAr5XERirge+TqxyohfFyPqCn4Uv8rdvECga4it64jX4PkHBVbA/hypZi2sT5JOlvsBW9Hr5FsyOMDxbYwiQb3dnLoTDgWYcLo82kkFQDvDxIVFpFGiEO9axsh0mfOksvA7yOAwtQ7xzKyZXsQI6cSgVet9QTMrN6fqTJ6CwuldylF5HQZ8mj7dQal5sMOXHgKgzRZvbA+YP7MyKlOkVikes9jzZlQeF1m2nTwH9rW7jc32Z7KTesWY12CjkdocNZcJBBgWvL8Ys7irQSz8CPK54a7uAwC8PeVMwJGVVPiuwHIspF3kPUx+Bi2T8TlEHCH/ygHZMmmPR8YJ4KUpQ87G/dQAQoa/Z/mRoIV8wmU/rhd+tRWMODc8rdfP33ZSLGLlzJMeGuIM9LdXD0/UYh5zDSr/WI7ZKD/laHb1l3zbI+5wD2IpfMF8Cr/NdEqywTtk0REdyAbZIeXFcAf0Cx69DGVAHK7+cHlkFKSPX7QOcMx9rMoRoe4/jtjudoxN6yKDxZ1U56xPgp8873iXJHaW/VkBNqyb7NZ1SrTcaA9mOdIJr6fJnF8+fQsGSfOEfEb5rS4vYvIz+vil5C+gB9kyeswYjgTDMObdg2UYuwnlnu+YN2H377Bj5dJjK+wz2A7AJN1VkHmBQviNvsjShN1ujG260SR4wyslJ++QcyDtx6dujIURKzI1K3wxKtU9vUPs57WWRrSBjezvYGo75bxGKdcZ2sXDjJKYDegwX2Om1yTqnl3hZHxgcHTNHPXstRRL1wzrzvoqPcC8zBalQ550Nbl0xotBgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01A3xJfSwPjQDXhnKbwTQ3ij",
+        "name": "get_framework_guidance",
+        "input": {
+          "stage": "toddler",
+          "ageMonths": 28
+        },
+        "caller": {
+          "type": "direct"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01XXJpA9PhnqyKerwjcPqvcr",
+        "name": "note_capability_correction",
+        "input": {
+          "capability": "sign_up"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 771,
+      "cache_creation_input_tokens": 20694,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 20694
+      },
+      "output_tokens": 281,
+      "output_tokens_details": {
+        "thinking_tokens": 148
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

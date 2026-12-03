@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011CheDuXQPz4g5XMmnaBjKD",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSkAcKEAgUGAI4AUIIdGhpbmtpbmcSDFsh5e3TB/qztToiXhoMAJyaMFTT0ymmu0ZzIjDD5aUIBkl3YBJ+YAWFZpq2ozd8Well9c1cybAhILcxXebl+lbMXNcnBKqnwtDviREqrQZ6dC6hUXQ3vcnat12aom9kxC3Y1kvCg9alNtDI3HRZ1m9rkY86KZ95DESsWTYbIPfYlXGCRBb/Kt91FmvfFRDYRgC26poVMDtrZPUFsDgVWmaIg1j86kTGLj5t6WAehJKzmz6UsKdtgzJqEJAzPDrrDeQtCS2A2LbxYppb/ZJucE62CnLYlYTnGL51yT1Rj78+O5/+tHcG4G9z8mpomx1Oxw7xPOAVKKM4cAf7MuD3ZO5yAuAnJ4GXcQ3RmkzGjsWdj26pljAdoEuV/DwfQUn8r1GeNkuzL7Ft+old3WelglL2DsKykmkjM7xxrSPgyGopddi9wUoC40SYkcPavXVfZ/JPTNg1nGUmF5luLAqEHhbGNoywjemtcFw6ENP5i9kHkddwxBSh5ganFmw5RfeZoz4Ya4QRo0r8jYlGHysWnaW8JkLcK7b4YeZQcnWAMELN0vGr5AoCP4yj+rMDTxhhoSsIsxCrQLnAwQToG2SKC1SyJPDTYSvLi7oA8++L/OS1tonIUFquZM8bzF/eMIIgDd7oZTwDz8hLlFlWMSmfdL6O/TWzdq2H1KtMthLQlCNYA8v10GVQ8/61FPqo/tbP0Gwd2CeUSvTfIL3mMNTwfKGVd1ddk63Ws8vwOme8zYU8sGPkDNGSlvf9koeODWnApOjnyHx9J3LrZGEc2MkhIvfrfc/1CUrqx8OW8vwfKbEk4wNTL1e1qDk72fYkYPU95yxu5+9DUEHkDZH1nKGkSknM5H7Wz1I2gBDGDb8DO7RtowFdBm7Geh3Rn4JfLxNAadWwoZgnd1SUP97O/FYqaHtLnd9m+Egavg3N51+VcT8PuIyVLezFAKJnYjiVBHLdZxFz7bLOPrud6m5dUZYHYe+XOSVdXiD8rRg09kFR2mepcFus8OG8fL35ok/YbvtOCIYsR7HWn4mAEyRoyARfic2fdubhYLdSnKLLOmBtLeEZFpzlYbJy1NAzIoz6lDBPWeLeAIlN94Dm/D6DV02kp4b0woeWTCzbrWsQlJFV6TJ4QSEhw/OP+vGVbBL7HXHDk2tzl+drAD6yBaSDcOeJF3Ofz0FkojfY9VIJelQYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "Both fit Ada. Each lists kids classes for ages 6 to 12, and Ada's 8. Neither page gave a price or specific times, so I can't call a winner on those yet. Here are both pages, going by what their own sites say.\n\nHarbour Art Studio: [link-7ca715]\n\nLakeshore Art Studio: [link-d61337]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 567,
+      "cache_read_input_tokens": 27129,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 567,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 186,
+      "output_tokens_details": {
+        "thinking_tokens": 69
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 2938
+}

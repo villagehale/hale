@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text accurately says the registration is filled in but not registered, parent submits and pays, $98 matches cartTotalCents, no spot claimed, no promise to retry. Tone is plain and warm, one ask. Minor issue: 'it stays open for about 15 minutes' is fine since holdMinutes is 15, and no invented facts appear.",
+    "score": 5
+  }
+}

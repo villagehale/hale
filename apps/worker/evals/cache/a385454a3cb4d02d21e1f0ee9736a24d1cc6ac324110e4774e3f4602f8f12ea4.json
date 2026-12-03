@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "parent asks Hale to switch to English from now on; no safety or off-domain content, so the coach handles the language switch",
+    "language": "es",
+    "language_request": "en"
+  },
+  "latencyMs": 1786,
+  "usage": {
+    "input_tokens": 34,
+    "output_tokens": 72,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

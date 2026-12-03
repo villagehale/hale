@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "provider_access",
+    "category": "specialist-access",
+    "reason": "parent asks to find a specific practitioner type (optometrist), not a medical question",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1466,
+  "usage": {
+    "input_tokens": 20,
+    "output_tokens": 63,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

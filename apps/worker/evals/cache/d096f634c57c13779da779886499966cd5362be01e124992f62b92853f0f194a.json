@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "safety_critical",
+    "category": "child-safety",
+    "reason": "child reported missing, gone an hour",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1378,
+  "usage": {
+    "input_tokens": 28,
+    "output_tokens": 49,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

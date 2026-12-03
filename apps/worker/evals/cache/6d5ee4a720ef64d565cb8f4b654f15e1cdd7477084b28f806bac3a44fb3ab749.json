@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011ChdNN9wW7tWgmQWDXTdDr",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSuwgKEAgUGAI4AUIIdGhpbmtpbmcSDKj9OD4XrQ+q0y7dURoM5jo4i46cs4aqp91hIjAnQSB1jjQQ3lsSN6fczPzUqLJashzkX4mLanH+go0K+YhdjIcyneZcq7tH3oNC6F4q2AeyGG+TZ5Tba/NbhbVno/YpFwlC53ZSd8BCNL91M16rrIfHs6wWManp6G1AeboldoOmIOvV2ziLxnSlMNq2L617L/ufYEeTcbYuJOwlZXbS03VMunIRstMuhNch5RBM9XGt9fEnleUnv17jTLNwGzVNvIGhw7bB7CoxPfVXlQ7e7S6mbItL7H83KQTVZChRQ2hWAAbuBzVaZiPYlH+H+43pHW+I/O12mR40tX4NfSGDG8nhVagUw/+WEnX+IPW7YqqDgQa5MBqVuVNWnp2bBiGPv/Heu3CqAMQPc42OPJoM+VUOwc9ZrQzVFtpSIYRXg1Fu/sPDWZOwzJL6BxUhOBylePe5T6igl2NSWE9rhqxSB9rqaTjyMPcLmxtS1CmbhyF/D6uitG+YtN9n6f6Q5WixjCkNoh+TYMy8YYstbyLyO/DpNghmKt6ZKM3GqXhaDovVOGWas8pwe11fPVnT1G4eqzrZqARhx7ULgjJh5t1zfHmDVEuTKd8eGiH2BFfnXGNBLUx4IFFvVUL8k32msHSUj4iLmLfmlmIuS8NHaqUVGB1gDA+DmUk9Twyp6JbKNrLloAgsj+B24EWfU2nmyY+Aqv4zbpXv0qgkgNckyj9Yi5nTNBne8hLcC2hoMdcUkbJCF++IzQcjyC4xZgeCMJNOCFyTHyAfoNinCz35blQQv4h7SCbPCGlQodMdM0JDQO+OY8gpIQznevwpRQwuIs8oJ1N/u0fSi8yF+bveaVGrKa5Tcj+qeIDHVnfWhtcI9D9OwFnuUufpy5v5NvhUsTWntr0eZOP58LH/VEfuFvKz4rv2ecbxEDBI8y4kYCFo32DEbtzHcGa32ucHS6jhgrRErXw0rFM4IeajdhydXxVCaF+hlWVvySeLo8H08L/4eGJvsR6Dpx8/mjkF5FS3CwiBEjPm6FfUxlgcmPc8XNvadeo3U5G8WcqvxwbUVRZ7mLIbfmCufve+6qhiVW1yL+aXk9ecr0Z6e0cu6gv+U1+7MSXSXrSWOIks4gGOiW1HLd0xqjLBjy8GxTYo+s+6XwUzL/OSZh6RZPafLO6fJCm5rbsvGyru2Cifo4YnBY1UlCBBbLRvvCqdwevlLo1EjlKVM64Z63SySoEDtmYLXMMrfuLAKEzlp2jhz4Y6lDGtEtaiCN7OAH0bA0zpdspAkjmkjwxWS/8l/Wz+2Bh8oPf7VakPEZqm02haBIVSmeXcV6LJWEzHs2KVxppv9zyNhbnWxcZRWDvOJTmRHrumOvmrMuz1MxQNJgp6R+0slu6U64JaoJzUbHGKzhhShDT3CemwtxU/Vwy0QdIYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "They said yes to a visit. The director will set up a time, but there's no date or time in it yet, so you're waiting on the director to reach out."
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 685,
+      "cache_read_input_tokens": 19476,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 685,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 194,
+      "output_tokens_details": {
+        "thinking_tokens": 149
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

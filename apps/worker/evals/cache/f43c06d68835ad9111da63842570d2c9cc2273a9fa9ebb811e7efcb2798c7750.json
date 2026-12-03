@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011Che9H6ZwSWJi8XWZ6TZjU",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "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"
+      },
+      {
+        "type": "text",
+        "text": "Appeler la piscine, je ne peux pas, ni tenir une place. Par contre, je peux suivre le matin des inscriptions et t'écrire dès que ça ouvre."
+      }
+    ],
+    "usage": {
+      "input_tokens": 1497,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 19791,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 420,
+      "output_tokens_details": {
+        "thinking_tokens": 357
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

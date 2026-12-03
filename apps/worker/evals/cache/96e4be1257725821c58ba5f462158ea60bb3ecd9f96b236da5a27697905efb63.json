@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "报名已经开放了,但 Hale 没能登录你的市政账户,所以没有给 Ada 报上 Preschool Swim Sun 10:00,也没有扣任何费用。"
+  },
+  "latencyMs": 2202,
+  "usage": {
+    "input_tokens": 309,
+    "output_tokens": 71,
+    "cache_read_input_tokens": 2982,
+    "cache_creation_input_tokens": 0
+  }
+}

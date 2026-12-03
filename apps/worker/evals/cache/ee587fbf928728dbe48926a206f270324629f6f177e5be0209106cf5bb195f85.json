@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "off_domain_general",
+    "category": "news-or-politics",
+    "reason": "question about current political office holder, nothing about the family's week",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1441,
+  "usage": {
+    "input_tokens": 20,
+    "output_tokens": 57,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

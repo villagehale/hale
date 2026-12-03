@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, is grounded in the search_village picks (Georgetown, Saturdays, times and ages match the toolResults), correctly uses the active area Georgetown rather than the past Honolulu trip, and the page addresses match the pages list. It is in English, matching the thread, and reads like a friend's text. The lookup_week result for Acton (Dec 2) is not used, which is acceptable since the parent asked about nearby weekend options and the Georgetown picks are the relevant ones. No invented figures.",
+    "score": 5
+  }
+}

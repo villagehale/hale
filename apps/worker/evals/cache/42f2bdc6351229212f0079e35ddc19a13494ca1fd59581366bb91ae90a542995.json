@@ -1,0 +1,59 @@
+{
+  "response": {
+    "id": "msg_011ChdH6pceLmdU4YG8SxqmG",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS7QYKEAgUGAI4AUIIdGhpbmtpbmcSDFCYz4xd4nLT4LEdNBoMkmiB/0KGhqEg1e0PIjA1xRXfLKm6tVFN65k9BBh9JVYwe4IjqupvIovaqVCJ0I5ECwh7kVnLFqG737NLCeYqigZLVvCy7PC1JDVcKjqxxMPKy0CY1F9h3aJxLGq70ZRKbJJsYIyatpfQ3oVzSLOi5BMaWRJMpRQ4Vj/s/0KfIHEzvPVyvF9Yt8xRCuxXI1R6268Kuz3QxVvE1tZ5P2dW0C5qXNoyWeQDgLqGXO8Mn4OGi0VDd6QpgfNdglQiN5by1oz0WjAfzJjmPHKaHaX9uuh98hVHwcd6SPz4jwxYKK6QYKON7AEQtUwNZemGCJkFe0c+eLLp6pnpu1/slOy1YxiuePqSJSnwhDyt3pMibdmdLk2m4Z+lC70TgrIWHj9ceX5gaR/vUuMu5slr8ixUR83BZy7N1ybJkAG4jGSIkZACUCZTywaiktRTlOz4M0bull4uYOiA6HLCeRFDj34oZBvGme/vIWPSF0Rd42b2Wob5TEoEcNPf7Uml2tcqatJ0GqHo/UEJv/9qoq5X0XZZKV2fzpniHEHsWpo51So79Nrz4GItJpYvzy8m/DYWT/9fhejgS+EJ0QNBsRWERIj8ZnTt/jmm8Dx2+E/W/HxXoimwPFnUzBCfeUM0f5i9DASBtBPwNvnk4RRancARACw1BQldyPPGPTeG/H3jKiB6JrTYvp6d3rMMt7hUuF5yHTTYen642vL8BknfU/l4h+81txZa0rfMGMEVXUilZVasmG4qPvBTRPoNxM7kTYziEtliknFQpQ0QpNYBGmSkIPQEabYJcpquauEyOmCDkwvueQsCEqbj//v/qUOqYxJyHfrZqNp5q//mZeHB74y2Z5yzZPyNw1Pq4awy6Jcf/4rRPuGZ8rajgIwGwKAoQnkNnu4h8o4WzZJSJwDZxbDC9zeqcZyY2px2W+fp/ZGPECE2oD+5cyfPo3Prgahdk8XoNWi5YP1lcsLF/vjyoKWtAAFRyMGELvQX+xeBGHdxNLYHnEQK6kaoLAIWn1xMwwBNRPskTFFa4d2exwShKsvrk/I1H6JcipFXcE2hrgbFihFSnJGkkyepfvSg6Rsu7sIFPo6/V9pMzZg7ARw8ZrTsZVAyRim93kHU3PSdOhLgGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01QEAsRpWcYMNDh4Fuh5o9Rn",
+        "name": "search_village",
+        "input": {
+          "what": "toddler swim classes weekday evenings",
+          "query": "toddler swim lessons weekday evening",
+          "window": "weekday evenings"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01XnRMoJ6V8orZfvrXmRAqNB",
+        "name": "find_activities",
+        "input": {
+          "subject": "swim classes for a 30-month-old toddler, weekday evenings",
+          "query": "toddler swim lessons weekday evening Georgetown Ontario availability"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 3155,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21083,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 300,
+      "output_tokens_details": {
+        "thinking_tokens": 70
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2565
+}

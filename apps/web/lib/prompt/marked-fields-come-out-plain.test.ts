@@ -570,6 +570,7 @@ describe('every place that marks a field has an edge that undoes it', () => {
 
   /** Where each marked prompt's answer is undone. */
   const EDGES: Record<string, string> = {
+    'apps/web/lib/channel/coach/live-conditions.ts': 'apps/web/lib/channel/coach/runtime.ts',
     'apps/web/lib/channel/coach/read-email-tool.ts': 'apps/web/lib/channel/coach/runtime.ts',
     'apps/web/lib/cron/inference-tools.ts': 'apps/web/lib/cron/inference-tools.ts',
     'apps/web/lib/integrations/email-alert-notice.ts':

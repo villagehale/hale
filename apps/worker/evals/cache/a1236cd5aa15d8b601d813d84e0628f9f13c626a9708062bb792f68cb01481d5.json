@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011ChdNdZ5wsryhsMyKi6YMm",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSwAYKEAgUGAI4AUIIdGhpbmtpbmcSDHyUw0numq2LCVYW4xoMpK42PMKmEv7HaQz3IjDacAHU7G8bZYnBGJPamP1fAWm/21khV1o1WBBkweCnlSiCFdpyJDgLvsHqC/Z73ukq3QWZhlRszlR8qPFwU/wCfY/quCGu+1j2eq/GxmmHpPziHv3e1Z8V1HhLt+nFoEJtG/lsKHBcm2jSnNXsP1uPPz8fNlgxe39W2fDB+oL4aucy8pp+X46a1Hm8kv6kVM599Yr0Lbraj8iZ1LcrBZ88N6FJel3dn4NVXtYxwfqg6dQ0EqZLwQUjziCH9kQA3Ceo5L+mKldCuu+oP2WO6ErvGzDeYHnw2l4765PUi8ypsQDN84sqIndfC171AoXPxYrFGMnmckjKnDIG7r9cgQWsV3yqZwTj10NTrETf9D/rdRpaZ965hrzNmjcX+IayEBekHyZQCN3lb1xwbYYUlD1cgX3C+XBxVeaE6TCPkJyv6dlkxcdU3sx84uI4xvj1bgzFCSjcEoroqroRWkJCU8HKzqRW7VYogAIoleGSqPNgMI7On/Ta78SHnUHa48YmQD4u2sTjEKy9LQeRdWci3dCFxwEHpNsxWJGs6XwK3Fg/DAhQpyZuCN5LyWRpVDMvjP7QjqiacHnbkArg+Qgvpi/18eVG/UlGx0d6qL6GF55FbDcEgEzIEcUAORztZds2rnLwMdPTsiXti8LG0zP49aTNSfBQ6rkvktdsZHF9ocy9FX5F2Rzx2Hy7akrZG4swvVlK0SJEygXrqw5aQ6BH62z40udcUvJKiuAORe654ePj2FfyCn4efcxd5GPz9sFaPEeEYk/uUmaM3YTBWUDtAG5Ce10d1rwAwGHvG2MHTYg94MCQSJZa9DjHw27VeJjtRaiBrdAk+pWB8tl7SamyOLNa+L3KI5W23Y2sUT6jT9loq0Ao+GkfWroD5Ua9/PsZHrJBihgTQat3i7zAYEldAqs9FMjhxjkvtcdpBPoZ4gcdlg3PuAjIzsLbXiBEpSgIzSr6wQ9vDe908vko/DLsD/nUWHFaDOfLdAdFgPVQiQYXkMg8oUH9mD/U5O/v2mqk3dAAxLFwMBayfZ54Zf9kdP/mGAE="
+      },
+      {
+        "type": "text",
+        "text": "Family skate is today at 1pm at Lakeside Arena. It's a public skate for all ages, with helmets for the under-sixes, so Milo and Ada can both go. [link-f51d1e]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 784,
+      "cache_read_input_tokens": 25791,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 784,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 168,
+      "output_tokens_details": {
+        "thinking_tokens": 101
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 1932
+}

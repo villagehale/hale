@@ -1,0 +1,44 @@
+{
+  "response": {
+    "id": "msg_011Che9Kra9mT62jJPLcWSdP",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS9QUKEAgUGAI4AUIIdGhpbmtpbmcSDAY5v4ePjTTqARKY9hoM8iZmD6TOyL30oHqgIjBYhgbfT8SQXRA/0vlO1YM/+vrADqB1LOlGwk8NerWEs6zIIlWxGUPzNPeqFqWgZ2oqkgWz9oF8loiRurvIMAAM0ecrPzHBNhBDlrqmTcduNXy6t+UfdV+//H+0051NNnw+uQYcp1hcWqyXlSnREy/3CZ7kp1SU88s12r5IgKbEj79OpVmDM9k8eWi26pDbbDGW12qEfwxkIHjQ3S7OWJiJ9so9GO8U0XAKjP3PTO7owoJtGZnnqwpBVQMw2SWFvRp9S0dVfIEswp51ovDiVt2W/fmCGot2qCwWo4zC5txsF4CEpkwy0o78qHuLJOCpnIEhUQpu/4uqAQRe+ElCWUCi1iTq7UR+8ijJrJO9maRZqcN+s4GwvfaSAgomAQOVSguP+q5xSX+tC7Y8M/H1MkV/Nb7V+yK/sBEPKfwgsiQZ/zZc78UivMsIuKp3HTywVBl/UcRaDehj+9cdlzpSq07ai3oNkVTE56kFEnuzIg+YALHNn8315N0bjfeRgi7r6/e9xKt5apzGeYLsIqrAQKYgmrEYjrnNSOzbJWtY9RmDTz/K7fvh1qjiRKFcNM70qRLcJQ8HXzLdXQsQ9vY7wjedCjhZoCxQZFn8sfcXR8xXc3JAa6hsG4dGDoeeQ1EHOTg+PWCCuTz9iRMUUIrJdiIzGlX0sdmfA306qWWwnJxwutNK/Y3eRhlyjjzQlKhG5dwti0mjbYh5mamOdaH+PBQvY8Cg4VbjPCVX17nSP2xEE3E3h2fHTHA1EQ2BNEyiqDjFlpGadZ9keJqpNu8PHM8O1oWNONz0HPnPjPnDmDpJrNszPkUGJZQsQ9HRE6xttEfBYo3Lt0y586qoSvd19iHwtcJGjl3Y+Ze7/0MUTilMUiLM1uBlZVEt52YNbbVQiGxQLmO40ulzkrIaf29VXrvL8agHlAXIqC9bD9d+K+YY8aio84gYGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_0156FJjGdvubPmBV1F975Uxr",
+        "name": "promise_activity_followup",
+        "input": {
+          "topic": "Saturday afternoon activity for a 4 year old in Toronto"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 178,
+      "cache_read_input_tokens": 21560,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 178,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 88,
+      "output_tokens_details": {
+        "thinking_tokens": 13
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

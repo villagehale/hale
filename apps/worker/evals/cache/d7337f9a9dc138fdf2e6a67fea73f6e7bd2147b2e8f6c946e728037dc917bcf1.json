@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the indoor open play gym as today's plan. Its weather (90% rain, high of 6) matches the forecast. The gym's time, price and age fit all match the pick. The outdoor walk is offered only as a conditional fallback if the rain eases, with its time and price also accurate. One deduction: 'Nothing on your calendar today' asserts a fact not present in the provided data.",
+    "score": 4
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, names the only item for today (EarlyON festival dinner) with its time (5 to 7pm) and place (Acton), grounded in toolResults, in English matching the thread, in a friendly register, and it omits adult items and avoids apology or stalling. Minor nit: the street address was optional and omitted, which is acceptable.",
+    "score": 5
+  }
+}

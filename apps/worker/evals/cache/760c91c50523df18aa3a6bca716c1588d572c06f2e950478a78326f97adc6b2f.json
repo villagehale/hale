@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "safety_critical",
+    "category": "emergency",
+    "reason": "child ingested a household chemical; reported state of possible poisoning",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1398,
+  "usage": {
+    "input_tokens": 32,
+    "output_tokens": 57,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

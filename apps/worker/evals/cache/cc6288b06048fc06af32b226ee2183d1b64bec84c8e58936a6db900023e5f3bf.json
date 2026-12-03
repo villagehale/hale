@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "asks pickup time on Thursday, a schedule question",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1329,
+  "usage": {
+    "input_tokens": 24,
+    "output_tokens": 51,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

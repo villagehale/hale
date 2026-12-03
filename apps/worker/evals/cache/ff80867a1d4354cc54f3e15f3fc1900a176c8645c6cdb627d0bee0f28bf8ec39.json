@@ -1,0 +1,62 @@
+{
+  "response": {
+    "id": "msg_011ChdKyiFph2nmc7w2aq7t1",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSiAgKEAgUGAI4AUIIdGhpbmtpbmcSDBoHi1r1H8KPjxLrpRoMs2uPBnQtkYBI52sgIjBmQ9mEtXzZZ9lGU2QC9FL8QW0weXrzvZoP+2KcEppf0EXKnvFBG4rDN+XdjoCe428qpQf8vzCZupTApW9WfIxhJEgxDVlO6e5K+jVwf5cYnt2jI3JKbdIj7XVof6KgbWKvas6cc6CLnKP6S+AdUd/huEQTHRsc1IUJkr3XN9mydruUPpRaa81BCJT5r4JxE4w+HHW2s/hqG3pSVE6+9wDSWKep19QI0r6gZgZ72Op1G8X18kQwsp1c1Sq1Se2j3fXqkG5btnlOes6XPjLNVsbW389h47g9OlsXRyp1Gm7fnHivJPgVauIqu55oGC0sBhDTj0AV5RKuOq371xZz40v8FRlrl6X5tl1RQlDN5Dopb2LZP2IA1QT6ZrQbFpDkNIyXhfWvWmG1FtEgXyInaWVNil8lq5ElTwe8tAzdTWnnmFeYNixuUMxWArhfpz60vNj4qk3RwCD9Hx2/XEZXICWYcifkqWTXJZcikZ/8c508ZpyN43PeI5rjLSADtVd/SrUYewiaP385RRKB1JqN0f2eLmOHCy8VxtjO1200Rmj5RFkjORP4hsl+oldhpDcdFsldvuHRzC9IKh3IZ767PicWg+p/nlFMlqaEec/tgHz7MOXqo7hPHBF66m/znqDeh+9ZSmxxCEaOEROTd+P79UlJ54HUApXpvgVm98AHpFqd9cNd18/ukulHbXRT/uQLDsq8aD5w1tppb/5mi5ZJJu3VmsmNyk7dekuWtmZjGWPl56IhgmX8wQP4URr1uf5MIYefTzBQNrEPmddK4m9nBwpJ5HXURZZDF3ohNlD69WYlFdlixnUFzeS8T4uBecbsk00HOyBqpPkLpe+1Bjd7oaDwIXcEsBO3EJ6E4M+R7t2pfzq1waXxqkLf6UaBsD6MYFiHPUFjJHkv2BaWd5xy+JZ5yh5dVteMePofgkKiS4Vdb8CZ6K/2mZE5x0s93ttMfBvVYBEZnYey4xb4iPcLHhAlUlJHlFk0Q5bYtam3JFEWFaI1noGu3YyDemFrD7bJ/BJPJ7/dMeeLbXIvS+Kk+xz7dNUgCOrY0k5ud/liQa0fkVl88bC232TUURfByxwU71ldm8o4iGHjHxBP5+pyPDxOrS4rGSp4B8PMiq1ASf/RW6S7UQ3RkuShIo47TcnMMJRnXoh+TRNpzD711NKggxotvK1x7ZKUli99VM0mn+qQZpvIPDmB0+GnQ1HWlf0xc/9PHR9FKSDzFEDtfggdoOUycSng8hzyAJMLmU47kT9V5SdVQ3jdBlrAsuOW8iwghb+3+/6Pw/BhRTiSp7Mimx12mc4BJsb8HG4YAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_015uT5ZdtPReMSiMrB532FVq",
+        "name": "search_village",
+        "input": {
+          "window": "this weekend",
+          "date": "2026-12-05",
+          "what": "activities for a 30-month-old toddler"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01LYcsL3ze5jGdjonvXFY6MK",
+        "name": "lookup_week",
+        "input": {
+          "window": "this weekend",
+          "dates": [
+            "2026-12-05",
+            "2026-12-06"
+          ]
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 3142,
+      "cache_creation_input_tokens": 21185,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 21185
+      },
+      "output_tokens": 340,
+      "output_tokens_details": {
+        "thinking_tokens": 143
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3768
+}

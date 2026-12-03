@@ -1,0 +1,48 @@
+{
+  "response": {
+    "id": "msg_011ChdL6B43hUGTTgKgbphHZ",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSxwUKEAgUGAI4AUIIdGhpbmtpbmcSDG54/Z9MP4BUZsnWuhoM90OMRMWVELZpAJ1YIjD9fOIzBMdkLcwTLNHd5EishVIwMjefi2y+qrLSGbEWkDFfB7CjDcRkWsYJ5vn5OwUq5AQP9Dmvi96HyvBlRPPi84e3phr6CnQ3hntrdya4bohY97MEnpKllqnEPVHWZCknPbg0BO1mHZF4UV+i6/CnjvG1wXELwCbgdOPbqLO6jDa6ju6lo7zZg9tI6wsYQN6T4AUKBgUESgRtFAsRB5G+R/GCGF7cH5mjZJNzW0Xteo0y88RnsfVt/oFQbb3UD2AfvlfYIJmorkc6wENwg+nwBCISCUBWbJxOb3IZWSt8dXIBzq0vUEiuQQVA0jRs4ITdZIbNNZ9D34SXnsk/u7DAZe5uHKXA7eWAp6ixc+i6KrQgtQBgsZFLh11xdihEtSiXSQ8HI4TWjnWnKNADpi8pJO2tiSBplNsbQaam6PV1JYKO/VvdmSxzmVro8SWqCqA5lKE8nCltzc34cLymYtkQ/FN73SE1gPAZzsF6OwnlK26Vbffvl60DbMW2b7ZjB7clTQUtrsby0dBfcNswUHrzeX/KUzlo65tpfb3JyWnKnCE4VWOlTB+mzjjlhjXXPzzxdVYap7ashh7X70mRkS8u6f7HZA3+i+UVks6qKURJN0FBw0gwpxJInWRgL470g8eiCJXf6k/M4ywqJkeSAqGPS6JYfyxdoyJkr7tk3M/oVH0uXaIfnMNCNl5dJl5VwGj9NzzbAE1FH80ZrqFohGDrhXga0uNBW/hjygrVFR+ciUStcEROx5suq5l6fKEH7CGtU1UUycIHLjbrQFFVS77l/Ia0DQaR1V+ou1dKi4IWbE51e+aht8vamhyOrF1WK6mSb7j96fNr1rYa/9xoRxsco1lTXrlt9T7qYXuk9VQvq1H1EKZfy6oYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01LN15ebUzquLbzZbLYhDAxe",
+        "name": "lookup_week",
+        "input": {
+          "dates": [
+            "2026-12-02"
+          ],
+          "what": "what's on today"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2441,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21185,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 111,
+      "output_tokens_details": {
+        "thinking_tokens": 28
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 1447
+}

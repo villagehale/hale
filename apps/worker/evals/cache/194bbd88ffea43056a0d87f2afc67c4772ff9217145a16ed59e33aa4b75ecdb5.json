@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "asks for kids' activities this week, which is finding something for the family to do",
+    "language": "ar",
+    "language_request": null
+  },
+  "latencyMs": 1407,
+  "usage": {
+    "input_tokens": 37,
+    "output_tokens": 56,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

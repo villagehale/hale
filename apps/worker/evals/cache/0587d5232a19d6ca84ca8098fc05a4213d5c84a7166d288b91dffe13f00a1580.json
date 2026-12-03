@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The switch was actually turned off this turn for send_email and reply_to_email, so saying it is done is true. The reply confirms the change plainly, says what happens next (Hale shows each email first and waits for an okay), and stops. It has no invented detail, no keyword consent, no greeting or sign-off, and no extra question.",
+    "score": 5
+  }
+}

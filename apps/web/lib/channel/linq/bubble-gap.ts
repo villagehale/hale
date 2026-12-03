@@ -4,11 +4,11 @@ import { signalImessageTyping } from './presence';
 import { type LinqChatService, SEND_TIMEOUT_MS } from './transport';
 
 /**
- * The pause before the next bubble of one message on iMessage (VIL-682 K5): about as long
- * as a person takes to type a short line, so several bubbles arrive one by one instead of
- * all at once.
+ * The pause before the next bubble of one message on iMessage. Long enough that the
+ * bubbles arrive separately and a page can preview, short enough that a two-bubble
+ * reply does not sit in silence. A two-second gap made the wait longer than the text.
  */
-export const BUBBLE_GAP_MS = 2_000;
+export const BUBBLE_GAP_MS = 500;
 
 /**
  * The most gaps one set of bubbles may add outside a router turn and outside Linq's
@@ -49,8 +49,8 @@ export const sentUnlessThrown = (): boolean => true;
  *   bubble goes at once and `deadline_near` is logged.
  * - Inside Linq's webhook (`answerBy`, intake), a gap is taken only when it and the
  *   bubble's own send (SEND_TIMEOUT_MS) both fit before the moment Linq stops waiting.
- *   Otherwise the bubble goes at once and `deadline_near` is logged. Linq's whole timeout
- *   (LINQ_WEBHOOK_TIMEOUT_MS) is no more than that, so no gap is taken inside it today.
+ *   Otherwise the bubble goes at once and `deadline_near` is logged. A fresh webhook has
+ *   the whole timeout left, and the short gap plus one send both fit in it.
  * - Elsewhere the set takes at most {@link OFF_TURN_GAPS} gaps; after that the bubble goes
  *   at once and `gap_budget_spent` is logged.
  * Outside a turn the pause is the gap itself: a typing call Linq has not answered by then

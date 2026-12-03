@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "sleep/nap coaching question is raising-kids guidance, not a symptom report",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1318,
+  "usage": {
+    "input_tokens": 21,
+    "output_tokens": 60,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

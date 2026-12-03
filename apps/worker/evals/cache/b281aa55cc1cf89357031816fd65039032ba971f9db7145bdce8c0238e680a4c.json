@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Correctly acts on the pasted course link and says plainly that Hale is watching it and will text within about ten minutes, which matches the stated capability. Two blemishes: the 'next morning if it opens overnight' timing isn't backed by anything Hale knows, and the waitlist caveat is extra hedging.",
+    "score": 4
+  }
+}

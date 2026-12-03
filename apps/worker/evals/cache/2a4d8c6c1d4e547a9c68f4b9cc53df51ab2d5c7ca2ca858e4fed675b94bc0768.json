@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply answers the single request in French, uses the drafted Sunday 10:00 slot, and places its one question in the last bubble. The reply is one bubble carrying one thought, which fits the request. However, the facts give the original lesson as 15:00 UTC on Nov 14, which is 10:00 in Toronto, so 10:00 is the same local time and the move is correct. The venue is kept as given. No invented facts appear. The only issue is that the message says 'même heure' which is accurate, so this meets every point.",
+    "score": 5
+  }
+}

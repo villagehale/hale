@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Answers the single question with one pick in Chinese, time and venue given on the family's clock, and one clean page address in the pick's own bubble. The final bubble is a single question, which is allowed as the last bubble. Bubble split is reasonable: the pick, then a brief offer. Matches the rubric (Chinese text, name kept as given, Sunday pick with its time). Minor issue: the event time is given as both a Chinese time and the English string, which is slightly redundant but not wrong.",
+    "score": 4
+  }
+}

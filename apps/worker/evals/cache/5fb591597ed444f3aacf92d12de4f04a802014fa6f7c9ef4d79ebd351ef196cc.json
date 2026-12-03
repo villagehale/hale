@@ -1,0 +1,56 @@
+{
+  "response": {
+    "id": "msg_011ChdNb1LSXqmhLeXTkgXdv",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS9gYKEAgUGAI4AUIIdGhpbmtpbmcSDGwR1LenrwfccJvbPRoM/nrs/8yuJjqDIY/EIjACtV8MnNajzxUuswsMM8ClrtS+BKOZh8+Vj7+7OkczSnp4SbpdBRbnDGAXyPEMIT8qkwZdijTnbrE4d0YJIJb6C4H3zRfprB697vM563pBZNFhTYh/ThqnVqkB8S11Q8rmOHghzCqS/zwoce666ulFCQdpf6200jjYaBx7ZMlJcaXcgmJGKpz8QNG5Wq6DsKD9DA2xfKfi2+u8Oi9NFgkkG7lfkOD/jXLacdUd2qcKWjV/Y+2zsD5Hd8F2Ei0O6uddxOcTYONqPY4pAqixI2dmTsHJzsz6bsIsdUk0ETVs7e60vrXIlthUZ6rzgPRMZRe4lduyGVcD4YoG/ERIkfTjr/i4VPYIZfzp63L2Z7lOCOtvoySK6CNZB0br1b4TtHN+Td1eAhWVP8Xjh2cCu1LhkH7NiALGL/sGpqQbbTibZQKaOE5rXU2/fwxtJSZrihJAIEmoajplT1rmCczqsQAQrnpLqYlz3SqpPJNRRe5eRI9eGAQR7rs81V+x9Nw8edpwPx3TvQGp810Vm4qNwjqOAFMOJkeJekhoYiRyGzcCXql6aYpAZvNeFONy9LO6R6XcLIWsKorrGHKizz+XNUQl7Ah3Cm8oXBzagc+2HhwLhQ/xVg7hSV8H2Tr9WLAuYq4+jdHbcaOXopkbgXk2k+INIg70V8rqmXLv+bwXaM4hatfc3v8jLBrCLBJrP6Iwzm8XSJX1vFfsXqrLz8wHj+hd68zWktc4dwuR7bVfkzLdjXZw2BtcJWilY1O1ULrNbzK6fwB/HQV5j1jAx9DxTnM91+hLbaQgmfQGanFxK/0JbWFSJ/rfTIUTuTJy5TUGPd8DcQEKMI6/mz/oBZPNI/jNQH0MWnDzYJa5AmJbFaBpvrZA5XExXsONTt9JjzJWF9OVnqDYkFVfCZwZPI0f4Lfier6I8SgvsCEAzs7/B8F/TV+Gtk/2jFPl5Xd801hL+nPNESaFf/4lh8nCrx7cs5XpwX9Idzg7Ti41cw4VKFViiJuJrseVDDxtb2B8Ksa2No/ILJEPNf5SGcT2HzahnhMFvgmG4HEZs/lpX7rfocQnoTBJalYFPXX8ES+Ddt1aWebePnYzjdVxxf4Mye4nfOoSXfhLYih1GAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01Q4V1bqQkcfFDN3J4DY2pEo",
+        "name": "search_village",
+        "input": {
+          "query": "Saturday"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01ULMBQk7UfB3gHRSFQhDfdd",
+        "name": "lookup_week",
+        "input": {
+          "weekOffset": 0
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 774,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 24935,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 186,
+      "output_tokens_details": {
+        "thinking_tokens": 85
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 2257
+}

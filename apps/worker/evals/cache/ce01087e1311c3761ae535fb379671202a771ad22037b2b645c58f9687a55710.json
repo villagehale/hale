@@ -1,0 +1,48 @@
+{
+  "response": {
+    "id": "msg_011CheARdoV8WqmsBu7xSnmt",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS2wUKEAgUGAI4AUIIdGhpbmtpbmcSDLO8ajTwgPtJOgCBQxoMeJtdlnl9TjEdTMffIjBv4Ut29vCer/UVZ8AMepjjhTgo2D7VeO5/NrMuN5M8uwzY52AXITyveZZ7ClhFKZ0q+AS2YsKNe8mYRPsGzx5PHXbaH6k1UkNZICQfZdGbY9vVpwU2VufeL38jUig5m7FXJLhEnhKKH7mFIEpfEZMaFxkJSBnp0ZoKjzSDWfyCnuRj+ZTU8S+EzXYeo/DQYhNOg9D/qTeWI2zPt8jZW13SDYZ6VQ91ak1NiQqgKedU3/bdNChDS7yMeleirCMycTc9Y1yLPzyrjpwyTS7uOFsPFzpkMhGAfuTR2l1NxoRvPwnN2Y/SXCHp0dyaEbWtWHgv6dyzLEshHYw9OAFPEnLp+QntEUoMFx4k+I02TpktOpBs+F795mZNewHJLtCij0StH+8kVO7xbn/Tmxlfu9MlrG5+BF/Gcp6pDLtRnm9qEQ2MRabBE3PrdcDOQZtMHbc9oOMW+Ns/bX8bq/WfOox3rZxl8liiEZCuCDY65SO/g5sLqwlRhtd/AAgBbIeAaTacimnJ/DdBNxQmHHagZY0XW0NjnCA1/k2kcCqfttJWCgA9t6VHwWL3m/AH7sVTMuKx5yUPfYfS4DJ0fhLka5KpaQlBIqptKfEWc3deRl/2epE9YpZd3M5/kvutCZ23xrIj1z5E5+03Lo0jq0JV8soUnofgDzoEDzqliaWBK4oHcNMRIatMa5ESsiQxWfSSjxM78ztSQ7NdZp5p1EV9/TQqh7ZE8/oAETGU1A8JWTtlwGWY+zfRnI+4ntHSpO41Fm8+K4YZ6Idz7YofooS4zOlN3iT+dmi2a0dLnmCJOewDfy1Sy5d/wPcY2c6xka4nzYXiANX0wVOuDyk3WTiwYclrlc6SzjymLy1H0YFeJJAieBGKwNK/p0jM6BSYQSG36HJwqCON2v7K2i6ikBgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01TFwGzCgYVVbNHQehma3feK",
+        "name": "lookup_week",
+        "input": {
+          "what": "today",
+          "dates": [
+            "2026-12-02"
+          ]
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2633,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 111,
+      "output_tokens_details": {
+        "thinking_tokens": 31
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2030
+}

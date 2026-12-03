@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The parent asked in Spanish for Hale to stop sending emails without asking first. Autonomy was turned off this turn for send_email and reply_to_email, so the confirmation is true. Replying in Spanish matches the parent. Using the parent's name is recall. It is short and exact, and nothing is drafted or invented.",
+    "score": 5
+  }
+}

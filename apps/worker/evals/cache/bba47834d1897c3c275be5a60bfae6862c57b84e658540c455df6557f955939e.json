@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "how/when-should guidance about normal raising-kids transition (bottle weaning), not a reported symptom",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1457,
+  "usage": {
+    "input_tokens": 26,
+    "output_tokens": 67,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, names the only item for today (EarlyON festival dinner) with its time (5 to 7pm) and place (Acton), grounded in the lookup_week result for 2026-12-02. It is short, no apology, in English matching the thread, and hints at no other adult items. Minor point: it does not give the street, which the rubric makes optional. Friendly register, though slightly terse.",
+    "score": 5
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Ada's in! Registered for Preschool Swim Sun 10:00, and $98.00 was charged to the saved card."
+  },
+  "latencyMs": 2315,
+  "usage": {
+    "input_tokens": 396,
+    "output_tokens": 47,
+    "cache_read_input_tokens": 2982,
+    "cache_creation_input_tokens": 0
+  }
+}

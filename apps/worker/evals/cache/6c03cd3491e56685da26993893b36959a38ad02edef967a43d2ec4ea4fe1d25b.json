@@ -1,0 +1,58 @@
+{
+  "response": {
+    "id": "msg_011CheBNeuFNLtoeJqr8ziRe",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQShQsKEAgUGAI4AUIIdGhpbmtpbmcSDDBFvhkxx4mN74paGBoMmqLCFDTcKcQPTWAKIjCmqACk/LdzyzLI/qjeogZwMSngtaFzkS+oQjYUoMOExFCdpkuYX9A7ogtotgiswCgqogrTUoKOynU/zmLh/dcNRzWDhF7PXGYEEZEnnrHWOmI6oSiXiEd1yMp56WiWhxPDdJq31onNfXs7QZn8hB4YvQvmkBLz1kp1ee6rUJuJxuPQJjxenuWDgXBR+PEII0kQBUj9QDM8/N0C8DCoMuQRpaG3Ky8ip42XMtg9M61wOjvUEehHh2eVtRKwIk5BdGUa0XgvgCgJvNBW//JudXFiKVB+Woem6XxvEyd2yku7bkuBwOc8vQUk9qLcKrwoTqeUBO0yippLc5qq9hl1q1hGt7Z7aaW9jdiHthSQR3HaVBaHDaiJ80rIxLihTojwfUti42PFrogAGRApY67XWvMxDoXcVm7tCFuD6HH4AJLhXg3U6jxNvUyeGJRKepDEVTavFsd2X6k9Yon3enUTV3oMIaPAEefZ40dRyIoL+POfQjAlM2dYPDBf7z0YetYTtv5ywtiabBQHY/yDSP+/tP106cBIGyQFQ5Q3ZSLgpJ09YulAcZSvWX+FFPZsIVJeTorwrx3KxB2un2HnZB3WyWAcX8/+/OZvmMr8kiEXUhJ35VOrYETDanwYXcvB8GPsMMo2tpRikW+hS4MmQs+JEisPLOMfZlZqHCjT8gT9hUIt9q9ZGrWCAssAyRPkjJxuYWxtCwvHm5geGnhtCETT2C7fh+uuIKQsWLciWXWY2JbTMS0F6Dg+XWNmXQVurjgx2t5U+vbajcJb/iD8tatKs/7YnDB6scvG3dEZanSA+MtD7dfrB7lFMhb4SABtdtgwhFJdxG3P62aI46gqBSIcIZfQzE5PtMGysryqvkj1vZUa+PKf7qQ6hh5scZW7JhB3F8jgZchrp+QWBmqrvKFCwuKcF3qy2drM0IPEFaBiHM7BlZNG7GgY2hIVEw+Ks8VrWg1JUT4nwzUGZh0BSAsFuhVjSfjpRtCX0JJR2o8GTOiDuVUMINVkjtqYpFYXO8RM7qG1yJWzt3skvRg9NRar58H880mcoK7p84ij9f+n84/BIUWaMLYSvdzHKGcQ3GrYtyt7TcQ3fboZwxSey0iOgm2I5Purvlo6wgQgOZpkE8al0XmWCu68KwGdwE5DoRG1EGJg4ZUVmUOK2xmGw7YCVx4glhIXz/72GS0YX1e/eBTK8bMS/tWraPA2d6X0ykubCiaYq1Mu12gaR6fJNLm1IW+LC1gqPy2Bwsn9DoPiA1XoNjvp9fijD1acGhmmFIewPWvBkLfqqBUgI2Bb0VMhdfrrB2KATPC8DTRxpylqaY0ET7P0NV0MUJXG5W7ceEhbUKEbPEJSQdEJdW+DXpyvkXxIEJiIXoS06S/VDAyQPQ20kdz7c7096PVHZuaZAr8y60zqA/GOLjrS6ug0lNqzpMJK6D0AeSoWwzZiVh/Ik09LGtJ5892z6I80byYyVX3TWrPSMBjICy9nbaysW74lb3nPiFSZkqkHsiy5rnnQGFFocU87BeYxTUvJY7Rgr5+y2oLBnFVhe4I17lDcCmspHCA2R2LRSPwHFWmN4fFWvCOyX8oJVxIEX8ftu6BoNL1jAS7wAb4A8YvIewD47wfU3Bqn3AOMjFsKtnAss7+tZxQ3/mb0URH+ViQ98wsEa6GNm40drsfEr9UCeRQFjPTJh+z4TLxJ55UCPjacSWC0Ec2ZFVcTehn/Wbz/ExZ9VLNRpvsXKWl3wcRHtjz9AqPUzzF5+pJtWmH3Z3drD/EfA+i3AyyKuByidkcX7WHtxwRdAT7toOPJ9xfwJeSVNj6MKrfQef95/RAYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01A5qkGHVHW8KKctywnnHiyP",
+        "name": "get_framework_guidance",
+        "input": {
+          "stage": "child",
+          "ageMonths": 63
+        },
+        "caller": {
+          "type": "direct"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01LjkDc4nAPM3tm2V8su5WSS",
+        "name": "offer_full_plan",
+        "input": {
+          "topic": "sleep",
+          "offer": "Want me to send the full plan for moving him to his own bed?"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 780,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 25277,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 500,
+      "output_tokens_details": {
+        "thinking_tokens": 330
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 6721
+}

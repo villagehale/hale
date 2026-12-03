@@ -1,0 +1,44 @@
+{
+  "response": {
+    "id": "msg_011Che9HmRnh8tFSTC5T2uee",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSnAoKEAgUGAI4AUIIdGhpbmtpbmcSDOJQwmJ291BG1pfV9BoMlJR8qbD6wUDIbGJDIjCuOAHvoLpj7m5VQUjj2f/3wClBGdmoBZTpuC3iZHC08SmY5Qek3HxGXjyJ0V5CZG8quQmXCbqAb+PowsW3ssGjpKpRHb+c6Krt+0RaoG94YmKPbVbXXdqrkmceFMe7ZdxBymj8WtGWg/nExRMPP7hOOX/n4NfJ6EN24jkn635WRSTvqSgIADm44vNTxuWywJ7izcas6nr3Oop0x10d7jyi+NCpvYzvPNVNGQbBcGiz7ROsZp5xX4/MugmiBcdQv9Db7M0t1YyUuwEz+CrTRnZiew2WiTUGFXxlt4903WylX3TgCYEnWVCtWWFLL61GsY7AHe2qqo1ujloxehxwadgUpxsSAb+whrvDgf+m/hvRII0Gp0hxJvQWWmdwpRDWLgyV956wldiVxstrzdcMU+jo7UvPp8Tlp8x6dBbfdinac1TbC50XO0JAOl/9/RZ5QB2Bhkj5a577nrdsKCqd5xIHyXUwLSnzppXzq540bV+JATccW/qw337qe8FTCpxGzth+mm9AOEuwMH4YFx7GCoQmjISI8+mFxDgqCY9jSzbrvp/1sc3kjsYTtkcCcF3yLoKhHsqXWdF+h97m/yVemvRhH1lWehFYNQ2VubH4LQNPlUNPtUEk7lnNCd/97nLlxXwFF9Qp2rY7/BT8I196wwJSdWufwy6Wau6uo1YZ9zmbNVapPYYXV+TQQwhCVerXyKHTmQdwfZfpk0uGHGju4GUq2kNEFB155ZhsZBEx9ZIeGrOkSE5xTo9muDe2DBulRLFwEimnbBo3H8KPfdofPnBzvRT4zusLLYigsGx+/7yWxJVlk86ST9TwRxGTXe5VK+o3CX13iUVkjmSu11wE4405oLQRug8JS4ZXHSK9hy9c+CYeGYUSjMz31e1u5eGC7N8BeWKuEscb84a8GaPupN9XYvP2qOH2w9BP8wbRWeiGP6l9LgnDk8wFWIpVeKqdtj/0ZfaqGRARa4MKsxvZmx5KezegHnMJ0dHLDIUhCNaOAyJNmcMYa2HNePxNO1Av+PZnwoWyXFcO5OQKnv25VX7WebsAfF3IDa+6PRKAO/WM75112IKNnGJ2yB53043wYE3QLdRlfRaU7obD1zVEz236bol5MWWg3IzhFQ/sON4cWIrjnW3zCckeEYRBGUZyhDwYmoAuEQQlS1N/bK/FUmU/zFlfwbid78s3Y0lhmABuu6fUtSCGvEFf7zwqWO+Wa8Iigz2L3zImfPQTcR9f6uQVdo4IdJC1IoTC+Xh2czfrTkBn7+pv2+g6ojoCZ4m8mDZah1OUEq1iHSvKnFMiDlAKd/omDdUe6xtiBKGc4OpwBglbrZYP9SodUrY8id+FuLUvYxTcfZxrLtPryN5fQRnkYht7rU5s6x2GjHaOyxdqVZDckJWrSnUAsXUKG1zQJC2R4hnNSoNp26bMbPk2t44lFclQCrP7Y+gK5q/1Ck6RBzlqe4uUyI5v40XfqLc8bs6/fcgeEReGxsA3VXuoHGLGC304bgKBlfVSxGxez5d7CVSOVm2tKfvLcuSsgOvgWe3VSP7KS7lfYbsZnhwc5DeDBhNIL9JRNJtp/v2SMc3ZXG9Km8FZNrkkBWAv4hrU11rFWlO1KfVfIje2u7s15kQ9VCAT5DH3WCqPSFRGhlrm3OH5sZbQGON/K29UwFuLyGcOUjGpTVpNRrlNa7YYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01V6SWJgEP66b3rqBGNNsS65",
+        "name": "get_framework_guidance",
+        "input": {
+          "topic": "eating before swim"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1445,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 19791,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 300,
+      "output_tokens_details": {
+        "thinking_tokens": 242
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

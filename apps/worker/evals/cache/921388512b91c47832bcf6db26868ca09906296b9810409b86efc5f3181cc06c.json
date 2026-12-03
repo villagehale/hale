@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "\"Cancel swim\" matches two swim lessons on the week, so asking which one and drafting nothing is the correct handling. The reply names both with day, time and pool, all traceable to the week, then asks one short question. It does not touch the private items, has no greeting or sign-off, and stops.",
+    "score": 5
+  }
+}

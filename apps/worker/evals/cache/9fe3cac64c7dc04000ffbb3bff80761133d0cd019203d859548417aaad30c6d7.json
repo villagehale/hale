@@ -1,0 +1,48 @@
+{
+  "response": {
+    "id": "msg_011CheA4kzzmhT3uJ4CQsRZk",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSsgcKEAgUGAI4AUIIdGhpbmtpbmcSDKv35EcKr3vDs0/VlxoMhnCyC4HsD8087hYDIjDxxMvMs2fHQZOxsLimmV2ocdSfbeHzMVEMqeZk8YP7HqvLiFp8VrqmwpxLrIvjVuIqzwanVVtP334X5DTewrskNp9BS3hgJ3afCfqqIr8OPY9aLTyYai1oPn+TJRp2NGNe6bls4UuAeUv+4kuIIShNjxTaINNvRnpPu2KSV8Y93ImA8LPAvf4DX2LyTwIoINoJT6wuUBM8VFHN0+hdtRRmPsbKdt6W+PpBcBWNkIJm16gk+do5m0yPKLK6xCoGrfqA6IV01kuby9IgOZDDIWgpzIZmkNccvmhU2H2ha6KWeZW/tl8PfC6nwO8kmW7Oifm+/ux61tY8XZU1+xq1eq7aZmuQN+HCnhh8a7DTJpbHeQCtwrYVBzkD8R/pusBUCSqMi9ann8lNlvkl5/9jvQmwHn8Efypm/zW92iIvI2ynbtO/d3QkwgBw+GX6d6/6IL8P/o7spB5goPdhTRL2eV7qYB7zThUFF48E2lOTtxatN8KQdM3L4ggtfvl9Tc1FiO+t97gBLDHcT0RLF5N1gAiLEmrz4hC8cAK60r6fI2UW4upoJ9ymr3WR9NUh+uu0x2/KGDkBcTxrCkHDXaixpU439BJ7eKsI0QYR/wSHm+mQMsyZM4gW7rcM0wvOozrhzigwiv9QMUV7js9RLVJUoIc1VRmqD4wNMn0LW1TMVtt23ZmwnOtwB8dVztJ99WohxwnITZQzHi9T/YYhS4O0o1+JLXCT+LLd+T8xB7VXifsSuAFtpV896WIAbAcD+UboVDF5SU3Fi1OimclEZ1YfeU7qIF3pYhMcNXZI8P8ESP11GL4PSE3UoSr6o1r/W6I6GlilmHUP1dnnRitXuu8VvEm+GsuxNyOcvWqnzEXm3lMon1Xah6jFy1JC26YC08zNaFch/fSKDYNEfTnR3H/G1Ttq2PxrRtT5l5l0S6dVjyqKxuc5z1iAZ9nhVUrVAcrk6jjAI3WdIBlAFQKbLQKodlxTI021Jm/OMze5qpiIXQ9l/VzX6ZXzPVxhDr76U8s3+F7lNjGJPsvvkJhxkwtLRRyfKGzVx8zbS6UI0HPAiI6OQtQZ0i45p00g6k6llcYGBi+Wb7kCttJEaO9EtbkH3VGQPf38YsNqnfyTN7914B2ajQeavrTBZkVzjKUZc5hnCwAjihp0Ta9OcrCTOQe0zfvnr3sRIJle9R/b2XQeEsVNgLTQGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01EBRgAnUNPWcWdJNr7k2CSH",
+        "name": "propose_calendar_add",
+        "input": {
+          "title": "Maya's picture day",
+          "date": "2026-10-30",
+          "weekday": "Friday",
+          "time": "09:00",
+          "childId": "c1"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 434,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 19708,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 286,
+      "output_tokens_details": {
+        "thinking_tokens": 130
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011ChdL5tQBgLxej3rGwYqFj",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS8AYKEAgUGAI4AUIIdGhpbmtpbmcSDHIRoH/Qu4ldCB8CtxoMHPYSaUOHrycNhsaOIjD+tmEyPCAdP8r7GlDZlKcxVOtRf76h1QdBhTuhSTBMVZgbWuqCUSGT5JxSbYo5TFsqjQZzc6fQ3j3SDxKQ85YH1MJkOdjCdgYXRz5WX1eiXG/JBKhRsHJz+B92khhXNSmkn8ujWY1MW4BUZ1oVhy5y8wtUyC0NVkrPA4+jPpgeoZ76DGgtMb5G0VBVbLJ+DmD1SdAZR2X9wkj6ryHqRheTqWX9Ej/okdZ6d9OBE9H9ulPawXRRyxdIwofmXjca5gxx10yxOSvZwRhN/DHgAOKb7tX8ldDSs6y6t1BhV1+5EcRViqJIoyiSIuDnFGmftg5oke0f1hURRUsLyAhuRHBiEQRU6TspEBA0uOm0ptxbRMe2GBS78bgv59ELLChq1BDx23wKCGyWFX5spa6FxV5ggBOheXgacgEZef7L7VztyAPlcv8fW9eEmwcKpKHriVRy0hIxV9phrrvAaAbzMYcIuaKaG06EB/IAarmj2a50+nrJ5ukTK5Jh1t6+0oufI2a+4Y1vssxzIRvali8guwyewxcfMaTekkXWSTwHzjPQfC6cSOBYlkkItOAd+SjMPGKXQp7RsPCCYquk7oxbPUzZqMImhuJKtMhyOzBQ80VShg4L6mzs1soLhBn0I1OdLxjeo6ZVGsHR4clmcfTLu0YG9wvDz9rqY7YtNcE/0cnrGe4g0uzvYlonxJ5kUKuhSpDw++qF9AZB3qEvkLBhz3Ndb93i/x78D9VtOoJxhJWXFckzoUKhUfLLeXp34WK1qDimDWYM9V9solF94TACJiZ2qgBC5mR2Q/TaLBLRXJwTv/dr0+z9/AodtjGcn4A4E0vh+RZJgIsfV1ZQjK37hdBRTROI8wLjSl+hVq/Du0x58E9PFj1JKD5IDgl5cTWeaFfrpazHz9NtMKYHXd0328tNQECROkSMmQKO517JXrcyDl7szP7Sri5cZfr8GDrxKiqNWZAeDrToNcfchlCnpRe+cxjrDxHarwFLvrWQgtHHQVgpLhwdBeYaPBlqBzBVWmY3PEaVaC3TyWPp+iWo8bmt1vkOl5aYr/UrUDETrWmLxI2mpXE0N7GhJ+ls2DhDsIvtdSuWtc/t2zYVlVDxmO3vGAE="
+      },
+      {
+        "type": "text",
+        "text": "Today you've got the EarlyON festival dinner, 5 to 7pm in Acton at 15 Wright Ave. Nothing else is on the day."
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2624,
+      "cache_read_input_tokens": 21185,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 2624,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 108,
+      "output_tokens_details": {
+        "thinking_tokens": 56
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 1581
+}

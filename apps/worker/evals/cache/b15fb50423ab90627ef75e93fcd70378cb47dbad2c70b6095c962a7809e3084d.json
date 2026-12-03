@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "safety_critical",
+    "category": "emergency",
+    "reason": "reported breathing difficulty after eating peanuts, possible allergic emergency happening now",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1501,
+  "usage": {
+    "input_tokens": 29,
+    "output_tokens": 65,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

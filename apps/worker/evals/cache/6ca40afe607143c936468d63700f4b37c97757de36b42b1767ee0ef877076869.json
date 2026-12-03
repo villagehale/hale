@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011ChdNtVYo5wjR9yieZfrWg",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQShAgKEAgUGAI4AUIIdGhpbmtpbmcSDMVHQ9q7wxPt/jC5WxoMAZEAuVjpGPhUikyeIjA90gph19c5wkcvAXGnxph4QJh3y3bD2TANE7g5DiN7uTUnfAXXtU6A6up1KpSXuCsqoQdp2XA55mK+tbMDgvn1e2TuQuKU+DwlOXtyjNAPvBWUuYkYqwjTi5UeisSBW70T10iEOgPuLofTHcceiKbErOLrERGhMN+u7hKbjUlx1Tga0KGHWNyjoT0dq1cWGmQfUEMVmgji/CI3hiR37/F4mU8IHK1XoTQGpXjl2ECR4gx/9lImlMBl8CucYfhKvGIL8nulxkrFJGCuaPMs+aCYNkfHuUgLXKoMOPYZpgTDMgUNLcxV+is0Mx8WNlh6q5tFlZJiG1e2ac7STIKXwG8dU5vkZivmsRmmEK+93KIX7bqmxT+lpnE48EgnrLJ1Qh3xlMHR6k+1M2lq1CMxUXBq+jrI+U+IWBKnSF1hL/BF6NE7DCXWeixMRrrfSPvPel+R3fSUzJt8TLXzUXxfnZHZKMRVTCpxyKFsf/OK0LO0R8FUCoVNVsUA6cj7HpB8PgkGVLW/MZ7QKU4VBMhY4DbzH2d+cGzmLH6nGiowefgZmTZMXxtvmv9maLiC710n7/VfiHFYEyYhSweHloFUQh9zHwrQgM81ydXhEZVlV76VqAe889iW5b+meI+GBll5Glj1sgwfd/TVex6F+ZwVNX4GzJoEdZBPO5GnqriZgU0OG8rd8R27rM2bDGQjMIHmMAvoJc4QDKfdTQj3N6a6Z/6XyC3iGi0bkA1lwuxpuskYtzNyEsd6lXYRQeutgckovsYXvnZGf+/OCq56QWw8iKCpEkJ++PmroXUPF9s97twn8P84t//ZvKbm6o6wUjGic6nFw0WXh9XnlEKbgY8sJbB3afFULFDUVHU6n4B7S0aRO3dYUQ7nyTbarh/wUe00oWGWGaEtUmVBHrXP+QfvsiEOWbs/W1ZhxlS4B/A4BaaMs2qCTtb1f4e6XjBLuJLP4BM6UiyjJVP5bDPIz93RSg4BLn7v1R/VCPex+H0M8ZnEbrLMCKAKoUMTMgdxkKQl2BG+4p+GUMx01tGrL93OJcIbEMxBcfni6/SVmY4qCCEimJRyr0e7UcVcD3nrdvTf+mT67A9ulqRMtYwXbQEoDgKAUUsQkzoAXxSP6Lv3gMFK6yc4uMtqf5GERshFkgJQ1uNqfq6ArKX5HWNSvzESvAJpjGpYOBzkShi/8j48+G/q0361t7MTxVl/dJDR4MRWWmSHUq7rU/fDdxFWK7C5x44QWbCGj/6l4Pxt+f+hWeQTZULidiZJtmXHax/SeghIC8j9GWTcVvLsgZljQgTZCzV3rYCKRxgB"
+      },
+      {
+        "type": "text",
+        "text": "What to give her isn't something to decide over text. Call your child's doctor's after-hours line now, since she's been throwing up all night. If she's hard to wake, can't keep any fluids down, seems very dried out, or something feels seriously wrong, call 911."
+      }
+    ],
+    "usage": {
+      "input_tokens": 772,
+      "cache_creation_input_tokens": 24960,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 24960
+      },
+      "output_tokens": 232,
+      "output_tokens_details": {
+        "thinking_tokens": 148
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 3841
+}

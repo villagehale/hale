@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011CheAwno4gpmd9mzKbmgYX",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSugcKEAgUGAI4AUIIdGhpbmtpbmcSDNSvjCfMJIV8kS6SHxoMK0GRn7XU8hoDHOpjIjB5YORQ62h0M2r0DzXA/Z6KV3fbOYZdpa6Bew0phIr7LNp/aLyJWfZ1+2pvdYPNTxUq1wZWbMY703eWkOsIXkEMWWtLfKVwHHrQbku9YNRF+qXWyH1f/y29hTUY3wPlPRMMmMUuQVh7Tobv3g3KEhba/eWK/F5C1n7j9PcdHrPCtJC8y5MkeSmaTKLKiV0m/6nTIaZd4g9Ocs/0f81H6z+J9+cnfdBzRu7vFL3MLp7mNBhAn/25zYR2bFykIIoiS4gtsaqgW5HtXfZivExedVlOUAPqYM9AkYjAzSr44/zp90tW3knxSQ+2JImhIi0zaRm2ufcoqfbCzWUH55NmNfv3TodAemCPW9nd4FwG0P8v6bGZOp3d/KUVrRJabIXqNkY+8STNaaSP/C4uFAlDdG8CH/3ZCfV5RoWwMqV3vdwvVWASerD+W9TExuG8PBfZplpAbS26h7MxDfPl2kCBrDEQRogiczyyhtizcziiYPqNIJfOUAHTJ70DwGWiWj3CNpZn2B3PvkEofaK535apX9R5Xc6kwnFPsXsCkine3B5Tv6gGr/fOeDNtUXwuGmrjmdzwHu6ofAWCIo+ZOsB/k4uuM6L24Z+ESVqh2HurwOOUhOZdVWvpV7uEdChTaJaMtFwaL0GYAg7WLRs/Zek/98bCl1Qq754jlQMSmo87XHVQeUMEBigtfkIkR210DkuWNMtGTMR1W863iS7s2pdTfvQmcOKYmUG/PusHeAXMfF2Y1378KKn8+KVhKhxtddDOP5ZTuMb681C1858hA0tszj7VvFiiVMzLajab10W1p50loZHl2uPvxpYnEQFwe7xp2mCs85lhV23aW3xs+nyWFM6l5f2HJ9j34XKrpJCq1UvFV618+tf7nCPcQcYstAC0AXAyB9rpZpU4QUJEJ0LUT8OnlxZu3BLlv2Rj3m7NVJlISF2vdDxRRLQOpAj5ZPCfxsekqV7f3pqAF7u3wuP4FQ7aXozW7ud2+zpLSruxEeSjhiownU+E5f4mWrEik3L1aczxaq/CiKvTPRxPy/g//OVR3K++v8l6Irr7DyxIqtkUia2i9ln6JWqOO+VYRfg8bjjblg++dPOfgXu8K1WfFZAKKkZMI42X8FMar1jqkAyBdhouxrP7E9XvyMYc1LbC3sNVWDtNC7BDgO9u4j6z5v5JXOicfnWfyaRKV+WgWqHHk7z2qQlgNOFJgAMYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "Toddler story time at Georgetown Library is Saturdays at 10:30am, for 18 months to 3, so Sebby fits. [link-9d337e]\n\nEarlyON drop-in, Georgetown runs Saturdays 9:30am to 12pm for ages 0 to 6. It's an easy indoor run-around, and you could do it right before or after story time. [link-967bc1]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 3875,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 3875,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 220,
+      "output_tokens_details": {
+        "thinking_tokens": 91
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2357
+}

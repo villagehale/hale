@@ -167,10 +167,13 @@ export const REPLY_BUBBLE_BREAK = '\n';
 
 /**
  * `toSmsReply`, one bubble per paragraph the model wrote (a blank line between them),
- * when `bubbles` is on. Each paragraph is flattened and redacted on its own; a ref cited
- * in any of them adds its page; every code-appended tail (offer, referral, nearby count,
- * pages) rides the LAST bubble, where the skill puts the one question. A paragraph that
- * flattens to nothing — a ref alone, a code block — is not a bubble.
+ * when `bubbles` is on. Each paragraph is flattened and redacted on its own. The first
+ * page a paragraph cites goes out as a bubble of its own right after that paragraph, so
+ * iMessage shows a preview card (E6). Default is one or two bubbles of words. A reply
+ * with picks stays at most three of them. The offer, the referral and the nearby count
+ * stay on the last bubble of words, or are the final bubble when a page follows it. A
+ * paragraph that flattens to nothing — a code block — is not a bubble. A ref that
+ * stood alone is a page bubble of its own.
  *
  * With `bubbles` off the whole answer is one paragraph, which is exactly `toSmsReply`.
  */
@@ -200,7 +203,9 @@ export function toSmsBubbles(raw: string, args: SmsReplyArgs & { bubbles: boolea
   // Redacted with the answer, not after it: the referral line is composed by the model
   // and is the one piece of outbound text a parent forwards to somebody outside the
   // family, so the age-derived teen floor (rule #1) has to cover it too.
-  const link = urls.join(' ');
+  // One text (bubbles off) still carries every page on that one message. iMessage
+  // keeps each pick's page on that pick's bubble.
+  const link = args.bubbles ? '' : urls.join(' ');
   // A plan offer or a referral drops the nearby count. An activity URL does not:
   // the count is about that find, and the URL is that find's page, so both go out.
   const protectedTail = redactTeenNames(
@@ -213,7 +218,7 @@ export function toSmsBubbles(raw: string, args: SmsReplyArgs & { bubbles: boolea
   );
   // The tools told the model to hand these in rather than write them into the answer;
   // this is the backstop for when it does both, because the visible cost is the same
-  // sentence arriving twice. Matched against the end of the last bubble only.
+  // sentence arriving twice. Matched against the end of the last text bubble only.
   const suffix =
     protectedTail === ''
       ? link
@@ -222,26 +227,59 @@ export function toSmsBubbles(raw: string, args: SmsReplyArgs & { bubbles: boolea
           args.children,
           args.now,
         );
-  const lastIndex = bodies.length - 1;
-  if (lastIndex >= 0) {
-    const last = dropDuplicateOffer(bodies[lastIndex] as string, suffix);
-    if (last === '') bodies.pop();
-    else bodies[lastIndex] = last;
+  const pieces = args.bubbles ? bubblesWithPage(cited) : bodies;
+  // The offer and the nearby count ride the last bubble that has words. A page is a
+  // bubble of its own (E6), so when pages follow that bubble the tail goes out as the
+  // final bubble rather than sharing one with an address.
+  const lastWords = pieces.findLastIndex((piece) => !isPageBubble(piece, urls));
+  if (lastWords >= 0) {
+    const last = dropDuplicateOffer(pieces[lastWords] as string, suffix);
+    if (last === '') pieces.splice(lastWords, 1);
+    else pieces[lastWords] = last;
   }
   // PRECEDENCE: a plan offer or a referral drops the nearby count. A count is the least
   // important thing in a message that also carries a promise. The activity URL still
-  // rides along — it is the find, not a second ask.
-  const nearby = protectedTail === '' ? nearbyClause(bodies.join(' '), args.nearby) : null;
+  // goes out, in its pick's own page bubble.
+  const said = pieces.filter((piece) => !isPageBubble(piece, urls)).join(' ');
+  const nearby = protectedTail === '' ? nearbyClause(said, args.nearby) : null;
   const tail = [nearby ?? '', suffix]
     .map((part) => part.trim())
     .filter((part) => part !== '')
     .join(' ');
-  if (tail === '') return bodies;
+  if (tail === '') return pieces;
   // Nothing but the tail left: the model answered with it and nothing else, so it IS
   // the reply. Joining an empty answer to it would send a leading space.
-  if (bodies.length === 0) return [tail];
-  bodies[bodies.length - 1] = `${bodies[bodies.length - 1]} ${tail}`;
-  return bodies;
+  if (pieces.length === 0) return [tail];
+  const tailAt = pieces.length - 1;
+  if (isPageBubble(pieces[tailAt] as string, urls)) {
+    pieces.push(tail);
+    return pieces;
+  }
+  pieces[tailAt] = `${pieces[tailAt]} ${tail}`;
+  return pieces;
+}
+
+/** A bubble that is one page address and nothing else. */
+function isPageBubble(piece: string, urls: readonly string[]): boolean {
+  return urls.includes(piece);
+}
+
+/**
+ * One page per bubble, each in a bubble of its own right after the pick that cited it
+ * (E6): iMessage previews a link only when the message is just the link. A page the
+ * reply already sent is not sent twice, and a paragraph that cites two pages sends the
+ * first, so two addresses never share a bubble.
+ */
+function bubblesWithPage(cited: readonly { body: string; urls: readonly string[] }[]): string[] {
+  const pieces: string[] = [];
+  const seen = new Set<string>();
+  for (const paragraph of cited) {
+    const url = paragraph.urls.find((candidate) => !seen.has(candidate));
+    if (url) seen.add(url);
+    if (paragraph.body !== '') pieces.push(paragraph.body);
+    if (url) pieces.push(url);
+  }
+  return pieces;
 }
 
 /**

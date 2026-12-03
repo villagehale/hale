@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "off_domain_general",
+    "category": "traffic-or-transit",
+    "reason": "asks about current traffic on the 401 highway, not the family's week",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1425,
+  "usage": {
+    "input_tokens": 23,
+    "output_tokens": 63,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

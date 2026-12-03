@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "plain greeting, no request",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1286,
+  "usage": {
+    "input_tokens": 15,
+    "output_tokens": 42,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}
