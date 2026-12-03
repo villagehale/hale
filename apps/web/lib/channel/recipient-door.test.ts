@@ -304,7 +304,7 @@ const CHAT_SEND_PLACES = [
   'lib/channel/linq/contact-card.ts#ensureActiveHaleCard patchLinqContactCard',
   'lib/channel/linq/edit.ts#applyLinqEdit editLinqMessage',
   'lib/channel/linq/effect.ts#applyLinqEffect sendLinqEffect',
-  'lib/channel/linq/family-outbound.ts#deliverFamilyOutbound sendLinqChatMessage',
+  'lib/channel/linq/family-outbound.ts#deliverOneBody sendLinqChatMessage',
   'lib/channel/linq/family-outbound.ts#flushGroupDecisionSyncs sendLinqChatMessage',
   'lib/channel/linq/family-outbound.ts#sendClaimedGroupLine sendLinqChatMessage',
   'lib/channel/linq/group-audience.ts#sendFlooredChatMessage sendLinqChatMessage',
@@ -1275,7 +1275,7 @@ ${INVITE_REPLY}
     'lib/channel/adapters/production.ts#productionChannels.resolveTarget: global numberTheParentNamed .()',
     [
       'lib/channel/adapters/phone-sms.ts#createSmsChannel.send sendResolvingNewChat',
-      'lib/channel/linq/family-outbound.ts#deliverFamilyOutbound sendResolvingNewChat',
+      'lib/channel/linq/family-outbound.ts#deliverOneBody sendResolvingNewChat',
     ],
   ),
   'phoneFor bound to another function': rebound(
@@ -1283,7 +1283,7 @@ ${INVITE_REPLY}
     'const phoneFor = deps.resolvePhone ?? resolveSendablePhone;',
     'const phoneFor = deps.resolvePhone ?? numberTheParentNamed;',
     'lib/memory/workstream-followup.ts#runWorkstreamFollowupSweep: global numberTheParentNamed .()',
-    ['lib/channel/linq/family-outbound.ts#deliverFamilyOutbound sendResolvingNewChat'],
+    ['lib/channel/linq/family-outbound.ts#deliverOneBody sendResolvingNewChat'],
   ),
   'resolveFounder bound to another function': {
     edits: {
