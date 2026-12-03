@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { type Database, schema } from '@hale/db';
-import { and, eq, inArray, isNotNull, isNull, notInArray, or } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, ne, notInArray, or } from 'drizzle-orm';
 import { resolveSendablePhone } from '~/lib/channels/sms-consent-core';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { type OpsPagerOutcome, pageOps } from '~/lib/monitoring/failure-page';
@@ -46,40 +46,18 @@ export const operatorOnlyHold = notInArray(schema.optOutHeldMessages.kind, [
   STOP_RAN_HOLD,
 ]);
 
-/**
- * #868 · the hold after an opt-out read fails twice. No keyword list stands behind the
- * reader, so a text it could not read may be a stop. VIL-553: the hold names that text by
- * its provider message id, and the number stays held until THAT text has been read
- * (opt-out-recovery.ts re-reads it once the model is back). Nothing proactive or queued
- * goes to a held number (the outbound gate reads {@link isParentHeld}); replies to their
- * own texts still go out.
- */
-export async function holdSender(
-  database: Database,
-  input: { phoneHash: string; providerMessageId: string; now: Date },
-): Promise<HoldOutcome> {
-  console.warn(
-    { hold: 'opt_out_unread' },
-    'opt-out read failed twice - sender held from proactive sends until the text is re-read; the opt-out hold sweep pages it',
-  );
-  return placeHold(database, {
-    phoneHash: input.phoneHash,
-    providerMessageId: input.providerMessageId,
-    heldAt: input.now,
-    nextReadAt: input.now,
-  });
-}
-
 export type HoldOutcome = 'held' | 'already_held' | 'held_id_collision';
 
 /**
- * Holds one text of one number: every writer of a hold row comes through here (the live
- * hold above, and the legacy re-point in opt-out-recovery.ts). The provider id is the key
- * across every transport, so an id another number's text already holds never holds this
- * number by nothing. Fail closed: this number gets a collision hold of its own, under a key
- * no store can place, which only an operator clears. The key names no number. A second
- * delivery of the same pair writes that same key and returns already_held, so it cannot
- * leave a second row.
+ * Queues one text of one number for a later opt-out read, and is the only writer of these
+ * rows (the live turn, and the legacy re-point in opt-out-recovery.ts). VIL-931: a
+ * `message` row is that queue. It does not hold sends. A failed read may be a stop, so
+ * the sweep re-reads the text; until the model actually reads one, nothing is opted out.
+ * The provider id is the key across every transport, so an id another number's text
+ * already holds never holds this number by nothing. Fail closed: this number gets a
+ * collision hold of its own, under a key no store can place, which only an operator
+ * clears. The key names no number. A second delivery of the same pair writes that same
+ * key and returns already_held, so it cannot leave a second row.
  */
 export async function placeHold(
   database: Database,
@@ -553,20 +531,25 @@ export async function releaseErasedHolds(
   return { sessions: erased.undecodableSessions.length, page };
 }
 
-/** Held while any unread text of this number stands, or a pre-VIL-553 row does. */
+/**
+ * Held while a stop on this number is not yet recorded, or an operator hold stands
+ * (`stop_pending`, `stop_ran`, `id_collision`, or a kind this code does not know).
+ * VIL-931: a `message` row is only the retry queue for a read that failed, and a
+ * pre-VIL-553 `opt_out_read_holds` row is the same. Neither opts the family out and
+ * neither blocks a send.
+ */
 export async function isSenderHeld(database: Database, phoneHash: string): Promise<boolean> {
-  const [message] = await database
+  const [holding] = await database
     .select({ id: schema.optOutHeldMessages.providerMessageId })
     .from(schema.optOutHeldMessages)
-    .where(eq(schema.optOutHeldMessages.phoneHash, phoneHash))
+    .where(
+      and(
+        eq(schema.optOutHeldMessages.phoneHash, phoneHash),
+        ne(schema.optOutHeldMessages.kind, MESSAGE_HOLD),
+      ),
+    )
     .limit(1);
-  if (message) return true;
-  const [legacy] = await database
-    .select({ phoneHash: schema.optOutReadHolds.phoneHash })
-    .from(schema.optOutReadHolds)
-    .where(eq(schema.optOutReadHolds.phoneHash, phoneHash))
-    .limit(1);
-  return Boolean(legacy);
+  return holding !== undefined;
 }
 
 /** The parent's sendable number is on hold. No number: nothing to hold. */

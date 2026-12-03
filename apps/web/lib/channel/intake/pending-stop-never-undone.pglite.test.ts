@@ -21,17 +21,14 @@ import {
   fakeSilentAnswerComposer,
 } from './fakes';
 import type { IntakeDeps } from './machine';
-import { holdSender, isSenderHeld, markStopPending } from './opt-out-hold';
+import { isSenderHeld, markStopPending, placeHold } from './opt-out-hold';
 import type { OptOutReader, OptOutReading } from './opt-out-reader';
 import {
   type OptOutRecoveryDeps,
   heldReadBackoff,
   recoverHeldOptOutReads,
 } from './opt-out-recovery';
-import {
-  OPT_OUT_HOLD_UNTIL_STOP_COMMITS_ENV,
-  OPT_OUT_UNREAD_HOLD_TURN_ENV,
-} from './opt-out-turn-flags';
+import { OPT_OUT_HOLD_UNTIL_STOP_COMMITS_ENV } from './opt-out-turn-flags';
 import { FakeTransport } from './transport';
 
 /**
@@ -97,7 +94,6 @@ beforeEach(() => {
   vi.stubEnv('LINQ_FROM_E164', HALE_LINE);
   vi.stubEnv('OPS_SLACK_WEBHOOK_URL', '');
   vi.stubEnv(OPT_OUT_HOLD_UNTIL_STOP_COMMITS_ENV, 'true');
-  vi.stubEnv(OPT_OUT_UNREAD_HOLD_TURN_ENV, 'true');
   vi.stubGlobal('fetch', async () => {
     throw new Error('no network in this test');
   });
@@ -246,9 +242,7 @@ describe('a pending stop redelivered and read as a start', () => {
   async function stopThenStart(linq: LinqScript): Promise<number> {
     // The first read fails: the text is held unread.
     const text = ownText();
-    expect(await routeInboundText(door(linq, () => null).deps, delivery(text))).toBe(
-      'opt_out_held',
-    );
+    expect(await routeInboundText(door(linq, () => null).deps, delivery(text))).toBe('handed_off');
     // The redelivery reads stop. The revocation commits; Linq is down for the confirmation.
     pastReadCache();
     linq.up = false;
@@ -301,9 +295,7 @@ describe('a pending stop redelivered and read as a start', () => {
     const text = ownText();
     const linq = new LinqScript();
 
-    expect(await routeInboundText(door(linq, () => null).deps, delivery(text))).toBe(
-      'opt_out_held',
-    );
+    expect(await routeInboundText(door(linq, () => null).deps, delivery(text))).toBe('handed_off');
     pastReadCache();
     await routeInboundText(door(linq, () => STOP).deps, delivery(text));
 
@@ -324,9 +316,7 @@ describe('a sweep tick that read the row before a stop was marked on it', () => 
    * text, the live turn reads stop and marks it pending, and the revocation fails. */
   async function markedMidTick(linq: LinqScript): Promise<void> {
     const text = ownText();
-    expect(await routeInboundText(door(linq, () => null).deps, delivery(text))).toBe(
-      'opt_out_held',
-    );
+    expect(await routeInboundText(door(linq, () => null).deps, delivery(text))).toBe('handed_off');
     pastReadCache();
     const midTick: OptOutReader = {
       read: async () => {
@@ -372,16 +362,14 @@ describe('a sweep tick that read the row before a stop was marked on it', () => 
 
     await markedMidTick(new LinqScript());
 
-    expect(await owedToCoach(HELD_ID)).toBe(true);
+    expect(await owedToCoach(HELD_ID)).toBe(false);
   }, 30_000);
 
-  it('positive control: an ordinary held text still goes to the coach once its hold clears', async () => {
+  it('positive control: a failed read is already with the coach, and the re-read releases the row', async () => {
     await enrolledParent();
     const text = ownText();
     const linq = new LinqScript();
-    expect(await routeInboundText(door(linq, () => null).deps, delivery(text))).toBe(
-      'opt_out_held',
-    );
+    expect(await routeInboundText(door(linq, () => null).deps, delivery(text))).toBe('handed_off');
 
     const swept = await recoverHeldOptOutReads(
       db.database,
@@ -389,7 +377,7 @@ describe('a sweep tick that read the row before a stop was marked on it', () => 
     );
 
     expect(swept.outcomes.read_not_stop).toBe(1);
-    expect(await owedToCoach(HELD_ID)).toBe(true);
+    expect(await owedToCoach(HELD_ID)).toBe(false);
     expect(await isSenderHeld(db.database, HASH())).toBe(false);
     expect(linq.requests).toEqual([]);
   }, 30_000);
@@ -417,7 +405,12 @@ describe('a pending stop whose text is in no store, on a number with invites', (
   }
 
   async function pendingStopWithNoText(): Promise<void> {
-    await holdSender(db.database, { phoneHash: HASH(), providerMessageId: HELD_ID, now: SENT_AT });
+    await placeHold(db.database, {
+      phoneHash: HASH(),
+      providerMessageId: HELD_ID,
+      heldAt: SENT_AT,
+      nextReadAt: SENT_AT,
+    });
     await markStopPending(db.database, { phoneHash: HASH(), providerMessageId: HELD_ID });
   }
 

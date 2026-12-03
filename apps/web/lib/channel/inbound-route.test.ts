@@ -331,29 +331,21 @@ describe('routing', () => {
     expect(h.transport.sent).toHaveLength(0);
   });
 
-  // A photo has no words to read for a stop, so the unread-hold flag must not turn it
-  // into an unread opt-out.
-  it.each([
-    ['off', ''],
-    ['on', 'true'],
-  ])(
-    'stays silent when a photo is over the inbound limit (unread-hold flag %s)',
-    async (_state, value) => {
-      vi.stubEnv('OPT_OUT_UNREAD_HOLD_TURN_ENABLED', value);
-      const h = harness();
-      const limiter = h.deps.intake('sms').limiter as FakeRateLimiter;
-      vi.spyOn(limiter, 'check').mockResolvedValue({
-        allowed: false,
-        retryAfterSec: 60,
-        firstDenied: true,
-      });
+  // A photo has no words to read for a stop.
+  it('stays silent when a photo is over the inbound limit', async () => {
+    const h = harness();
+    const limiter = h.deps.intake('sms').limiter as FakeRateLimiter;
+    vi.spyOn(limiter, 'check').mockResolvedValue({
+      allowed: false,
+      retryAfterSec: 60,
+      firstDenied: true,
+    });
 
-      const outcome = await routeInboundText(h.deps, inbound({ body: '', media: [PHOTO] }));
+    const outcome = await routeInboundText(h.deps, inbound({ body: '', media: [PHOTO] }));
 
-      expect(outcome).toBe('rate_limited');
-      expect(h.transport.sent).toHaveLength(0);
-    },
-  );
+    expect(outcome).toBe('rate_limited');
+    expect(h.transport.sent).toHaveLength(0);
+  });
 
   it('does not spend the sender budget on a group photo the door already charged', async () => {
     const h = harness();

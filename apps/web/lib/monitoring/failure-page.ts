@@ -11,6 +11,7 @@ import {
   inArray,
   like,
   lt,
+  ne,
   notInArray,
   or,
   sql,
@@ -219,9 +220,7 @@ export const OPS_PAGE_VOCABULARY = {
       'stop_known_chat',
     ],
   },
-  opt_out_hold_unwritten: {},
   opt_out_hold_id_collision: {},
-  opt_out_unread: {},
   /** VIL-745 · a party guest's text the model could not write: nothing was sent. */
   party_guest_unwritten: {
     why: ['asked_for_reminder', 'host_cancelled'],
@@ -1809,8 +1808,10 @@ async function pageErasureBilling(
 }
 
 /**
- * VIL-553 · what stands in the two hold tables, by count. A hold row carries no family,
- * so canary traffic cannot be told apart here and nothing is excluded.
+ * VIL-553 · operator holds and stops not yet recorded, by count. VIL-931: a `message`
+ * row is a failed read waiting to be read again, and a legacy `opt_out_read_holds` row
+ * is the same. Neither is a family on opt-out hold, so neither is paged here. A hold
+ * row carries no family, so canary traffic cannot be told apart and nothing is excluded.
  */
 async function pageOptOutHolds(
   database: Database,
@@ -1831,15 +1832,10 @@ async function pageOptOutHolds(
         eq(schema.channelMessages.providerMessageId, schema.optOutHeldMessages.providerMessageId),
         eq(schema.channelMessages.direction, 'in'),
       ),
-    );
-  const legacy = await database
-    .select({
-      phoneHash: schema.optOutReadHolds.phoneHash,
-      heldAt: schema.optOutReadHolds.heldAt,
-    })
-    .from(schema.optOutReadHolds);
-  const holds = [...messages, ...legacy];
-  if (holds.length === 0) return;
+    )
+    .where(ne(schema.optOutHeldMessages.kind, 'message'));
+  if (messages.length === 0) return;
+  const holds = messages;
 
   const oldest = Math.min(...holds.map((row) => row.heldAt.getTime()));
   const fresh = holds.some((row) => now.getTime() - row.heldAt.getTime() < HOUR_MS);
@@ -1856,7 +1852,7 @@ async function pageOptOutHolds(
     messages: messages.length,
     numbers: new Set(holds.map((row) => row.phoneHash)).size,
     notInLedger: messages.filter((row) => row.ledgerId === null).length,
-    legacy: legacy.length,
+    legacy: 0,
     oldestHours: Math.floor((now.getTime() - oldest) / HOUR_MS),
   });
   await deliver(

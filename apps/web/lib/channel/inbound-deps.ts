@@ -41,7 +41,7 @@ import type { MessageTransport } from '~/lib/channel/transport-address';
 import { createSaidLineWriter } from '~/lib/channel/voice/said-line';
 import { channelSmsNoteKey } from '~/lib/coach/note-key';
 import { db } from '~/lib/db';
-import { failurePageCrisisPager, failurePageOpsPager } from '~/lib/monitoring/failure-page';
+import { failurePageCrisisPager } from '~/lib/monitoring/failure-page';
 import { providerPreflight } from '~/lib/monitoring/provider-health';
 import {
   HOT_SMS_CLIENT_OPTIONS,
@@ -292,10 +292,7 @@ export function optOutRecoveryPorts(database: Database, now: Date): OptOutRecove
     stage: 'inbound_screen',
   });
   return {
-    reader: createOptOutReader(
-      client,
-      failurePageOpsPager(() => database),
-    ),
+    reader: createOptOutReader(client),
     transport: createOutboundTransport(),
     saidLine: createSaidLineWriter(() =>
       budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, { stage: 'spoken_line' }),

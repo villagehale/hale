@@ -27,9 +27,9 @@ import {
   MESSAGE_HOLD,
   STOP_PENDING_HOLD,
   clearCollisionHold,
-  holdSender,
   isSenderHeld,
   markStopPending,
+  placeHold,
   recordStopRan,
 } from './opt-out-hold';
 import type { OptOutReader, OptOutReading } from './opt-out-reader';
@@ -118,8 +118,13 @@ async function heldParent(text: string): Promise<{ familyId: string; parentUserI
     body: text,
     sentAt: SENT_AT,
   });
-  await holdSender(db.database, { phoneHash: HASH(), providerMessageId: HELD_ID, now: SENT_AT });
-  expect(await isSenderHeld(db.database, HASH())).toBe(true);
+  await placeHold(db.database, {
+    phoneHash: HASH(),
+    providerMessageId: HELD_ID,
+    heldAt: SENT_AT,
+    nextReadAt: SENT_AT,
+  });
+  expect(await isSenderHeld(db.database, HASH())).toBe(false);
   return family;
 }
 
@@ -130,9 +135,14 @@ async function heldIntake(): Promise<void> {
     state: 'awaiting_details',
     sourceCode: null,
   });
-  await holdSender(db.database, { phoneHash: HASH(), providerMessageId: HELD_ID, now: SENT_AT });
+  await placeHold(db.database, {
+    phoneHash: HASH(),
+    providerMessageId: HELD_ID,
+    heldAt: SENT_AT,
+    nextReadAt: SENT_AT,
+  });
   expect((await loadOpenSession(db.database, PHONE))?.state).toBe('awaiting_details');
-  expect(await isSenderHeld(db.database, HASH())).toBe(true);
+  expect(await isSenderHeld(db.database, HASH())).toBe(false);
 }
 
 function intakeDeps(
@@ -602,7 +612,7 @@ describe('a stop read live that could not be recorded', () => {
 
     expect(outcome).toEqual({ status: 'stopped', ack: 'sent' });
     expect(transport.sent.map((sent) => sent.to)).toEqual([otherNumber]);
-    expect(await isSenderHeld(db.database, HASH())).toBe(true);
+    expect(await isSenderHeld(db.database, HASH())).toBe(false);
     const [row] = await db.database
       .select({ kind: schema.optOutHeldMessages.kind })
       .from(schema.optOutHeldMessages)
@@ -840,7 +850,7 @@ describe('a stop is written down before anything else happens', () => {
 
     expect(swept.outcomes.recovery_failed).toBe(1);
     expect(await heldKind()).toBe(MESSAGE_HOLD);
-    expect(await isSenderHeld(db.database, HASH())).toBe(true);
+    expect(await isSenderHeld(db.database, HASH())).toBe(false);
     expect(await channelRevoked(family.parentUserId)).toBe(false);
     expect(await withdrawals(family.parentUserId)).toBe(0);
   }, 30_000);
@@ -934,7 +944,12 @@ describe('a pending stop whose text is in no store', () => {
   }
 
   async function heldNoText(kind: 'pending' | 'message'): Promise<void> {
-    await holdSender(db.database, { phoneHash: HASH(), providerMessageId: HELD_ID, now: SENT_AT });
+    await placeHold(db.database, {
+      phoneHash: HASH(),
+      providerMessageId: HELD_ID,
+      heldAt: SENT_AT,
+      nextReadAt: SENT_AT,
+    });
     if (kind === 'pending') {
       await markStopPending(db.database, { phoneHash: HASH(), providerMessageId: HELD_ID });
     }
