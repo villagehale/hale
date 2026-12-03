@@ -41,21 +41,29 @@ export const SIGNUP_TEST_PROVIDER = 'Harbor Rec';
 export const SIGNUP_TEST_ACTIVITY = 'Parent & Tot Swim';
 export const SIGNUP_TEST_PRICE_CENTS = 4000;
 
+/**
+ * Dated, and in the future, so a run can match the parent's session on the page. A past
+ * date, or a label with no date, sends Browser Use to `session_not_found` (VIL-897).
+ * Times are Toronto (EST): 16:30 and 10:00. The page shows the spots left, which the signup
+ * skill reads before it adds a session to the cart; with no count it stops at the form.
+ */
 export const SIGNUP_TEST_SESSIONS = [
   {
     id: 'tue-1630',
-    label: 'Tue 4:30',
-    startsAt: '2026-11-03T20:30:00.000Z',
-    endsAt: '2026-11-03T21:15:00.000Z',
+    label: 'Tue Mar 2, 4:30 PM',
+    startsAt: '2027-03-02T21:30:00.000Z',
+    endsAt: '2027-03-02T22:15:00.000Z',
     full: false,
+    spotsLeft: 6,
     priceCents: SIGNUP_TEST_PRICE_CENTS,
   },
   {
     id: 'sat-1000',
-    label: 'Sat 10:00',
-    startsAt: '2026-11-07T14:00:00.000Z',
-    endsAt: '2026-11-07T14:45:00.000Z',
+    label: 'Sat Mar 6, 10:00 AM',
+    startsAt: '2027-03-06T15:00:00.000Z',
+    endsAt: '2027-03-06T15:45:00.000Z',
     full: false,
+    spotsLeft: 4,
     priceCents: SIGNUP_TEST_PRICE_CENTS,
   },
 ] as const;
