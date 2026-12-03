@@ -1,10 +1,11 @@
 import type { Database } from '@hale/db';
 import { speak } from '~/lib/channel/spoken-line';
 import { CRON_SWEEP_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
+import { cityOpeningFacts } from '~/lib/registration/city/context';
 import { winterCycleLabel } from '~/lib/registration/city/cycle';
 import { ownCityAskLookupKilled } from '~/lib/registration/city/flag';
 import { type CityLookup, lookupCityRegistration } from '~/lib/registration/city/lookup';
-import { type CityPlace, readOwnCity } from '~/lib/registration/city/place';
+import { type CityPlace, type OwnCity, readOwnCity } from '~/lib/registration/city/place';
 import {
   latestCityReading,
   recordCityReading,
@@ -44,6 +45,25 @@ export type LiveCityLookup = (
   cycleLabel: string,
   now: Date,
 ) => Promise<CityLookup | null>;
+
+/** A page that stated an opening, plus the morning this family may register on
+ * when that morning is still ahead. */
+export interface VerifiedLiveRegistration {
+  status: 'verified';
+  sentence: string;
+  place: OwnCity;
+  cycle: string;
+  sourceUrl: string;
+  opensFor: string | null;
+  opensAt: Date | null;
+}
+
+export interface UnstatedLiveRegistration {
+  status: 'not_found';
+  sentence: string;
+}
+
+export type LiveRegistration = VerifiedLiveRegistration | UnstatedLiveRegistration;
 
 const URL_IN_FACTS = /\bhttps?:\/\/[^\s]+/gi;
 
@@ -89,11 +109,14 @@ async function productionLookup(
   );
 }
 
-export async function answerLiveRegistration(
+/** The live page for this family's winter registration, stored as last-known
+ * state when it states a date. Null when the ask-path kill is on, the city is
+ * unknown, or the lookup did not finish. */
+export async function resolveLiveRegistration(
   database: Database,
   input: LiveAnswerInput,
   ports: { lookup?: LiveCityLookup } = {},
-): Promise<string | null> {
+): Promise<LiveRegistration | null> {
   if (ownCityAskLookupKilled()) {
     console.info({ outcome: 'registration_ask_lookup_killed' }, 'registration ask lookup killed');
     return null;
@@ -135,10 +158,29 @@ export async function answerLiveRegistration(
         'registration window from the live page was not stored',
       );
     }
-    return speakAnswer(input.body, sentence, input.language);
+    const opening = cityOpeningFacts(place, cycle, stored.reading, input.now);
+    return {
+      status: 'verified',
+      sentence,
+      place,
+      cycle,
+      sourceUrl: stored.reading.sourceUrl,
+      opensFor: opening?.opensFor ?? null,
+      opensAt: opening?.opensAt ?? null,
+    };
   }
   if (stored?.status === 'not_found') {
-    return speakAnswer(input.body, livePageStatesNoDate(place.city, cycle), input.language);
+    return { status: 'not_found', sentence: livePageStatesNoDate(place.city, cycle) };
   }
   return null;
+}
+
+export async function answerLiveRegistration(
+  database: Database,
+  input: LiveAnswerInput,
+  ports: { lookup?: LiveCityLookup } = {},
+): Promise<string | null> {
+  const resolved = await resolveLiveRegistration(database, input, ports);
+  if (resolved === null) return null;
+  return speakAnswer(input.body, resolved.sentence, input.language);
 }

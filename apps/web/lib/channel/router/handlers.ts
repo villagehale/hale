@@ -83,6 +83,8 @@ import { type OpsPager, failurePageOpsPager } from '~/lib/monitoring/failure-pag
 import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
 import { ownCityRegistrationContext } from '~/lib/registration/city/context';
 import { answerLiveRegistration } from '~/lib/registration/live-answer';
+import type { LiveCityLookup } from '~/lib/registration/live-answer';
+import { asksRegistrationReminder, registrationReminderReply } from '~/lib/registration/remind';
 import {
   type PrepareReplyDeps,
   handleCourseBind,
@@ -1346,6 +1348,41 @@ async function ownTownReadingAnswers(
 ): Promise<boolean> {
   if (!recMorningAsksOwnTown(ctx.body, where)) return false;
   return (await ownCity(database, ctx.familyId, ctx.parentUserId, ctx.now)).length > 0;
+}
+
+/**
+ * VIL-917 · "remind me when it opens" / "text me that morning".
+ *
+ * Ahead of the coach, and beside the date answer. The phrase is the consent:
+ * a watch is armed and the morning text is the go leg, not a calendar file.
+ * A clock reminder that is not about registration falls through.
+ */
+export function registrationRemindHandler(
+  ports: { lookup?: LiveCityLookup } = {},
+): DeterministicHandler {
+  return {
+    name: 'registration_remind',
+    async detects(_database, ctx) {
+      return asksRegistrationReminder(ctx.body);
+    },
+    async handle(database: Database, ctx: HandlerContext): Promise<HandlerVerdict> {
+      if (!asksRegistrationReminder(ctx.body)) return { claimed: false };
+      const language = await familySpeechLanguage(database, ctx.familyId);
+      const result = await registrationReminderReply(
+        database,
+        {
+          familyId: ctx.familyId,
+          parentUserId: ctx.parentUserId,
+          body: ctx.body,
+          now: ctx.now,
+          language,
+        },
+        ports,
+      );
+      if (!result.claimed) return { claimed: false };
+      return { claimed: true, outcome: 'registration_remind', reply: result.reply };
+    },
+  };
 }
 
 export function recMorningHandler(
