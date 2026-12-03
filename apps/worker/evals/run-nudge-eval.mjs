@@ -53,7 +53,7 @@ const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
 const NUDGE_SKILL_PATH = join(REPO_ROOT, 'packages', 'agent', 'skills', 'nudge-voice.md');
 
 const MAX_TOKENS = 300;
-/** Mirrors MAX_NUDGE_SEGMENTS in apps/web/lib/channel/nudge/nudge-voice.ts. */
+/** The skill's own length bar: two SMS segments. The send path does not replace a draft for length. */
 const MAX_PAYLOAD_SEGMENTS = 2;
 /** The copy contract's hard ceiling. Tighter than the radar's three: this message
  * interrupted someone. */

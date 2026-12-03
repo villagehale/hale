@@ -1,7 +1,7 @@
 // VIL-360 · weekday-care ask eval (hard rule #8: no LLM mocking).
 //
 // SUBJECT: packages/agent/skills/weekday-care-ask.md, called the way the runtime calls it
-// (apps/web/lib/channel/nudge/nudge-voice.ts): the `weekday_ask` tool forced on the
+// (apps/web/lib/channel/nudge/model-only.ts): the `weekday_ask` tool forced on the
 // skill's lane, then the runtime's own check (readWeekdayAsk). The grade is the text a
 // parent would read.
 //

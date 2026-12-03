@@ -706,8 +706,7 @@ describe('readPendingAsk', () => {
     expect(await read(parent)).toEqual(NONE);
   });
 
-  /** A text the turn itself sends while it works (the holding line) is newer than the
-   * turn's clock, and must not close the ask the turn is about to read. */
+  /** A text sent after the turn's clock must not close the ask the turn is about to read. */
   it('ignores what was sent after the turn began', async () => {
     const parent = await seedFamily(NO_PLACE);
     await sentReply({ ...parent, createdAt: minutesBefore(2), pending: ASKED });

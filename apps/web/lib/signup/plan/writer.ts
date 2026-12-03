@@ -1,7 +1,7 @@
 import { type AgentClient, hasGarbledText, pickLane } from '@hale/agent';
 import { z } from 'zod';
 import { loadCronSkill } from '~/lib/cron/skill';
-import { hasLinkShape, withoutLinks, noteLinkGate } from '~/lib/format/link-shape';
+import { hasLinkShape, noteLinkGate, withoutLinks } from '~/lib/format/link-shape';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import type { PlanCharged } from '~/lib/signup/browser-use/plan-engine';
 import { SITE_CHOICE_LABEL_MAX_CHARS } from '~/lib/signup/site-choices';
@@ -100,6 +100,20 @@ export interface PlanReplyFacts {
   siteOptions?: readonly string[];
   /** VIL-715 · this offer has a terms row, so a page wrote its session labels. */
   labelsFromPage?: boolean;
+  /**
+   * The class or program name, when Hale has one (the offer's activity label).
+   * Session labels are sometimes only a day and time; this is the name a reply can use.
+   */
+  activityLabel?: string | null;
+}
+
+/** Include the class name when one was stored, so the writer can say it. */
+export function withActivityLabel<T extends object>(
+  facts: T,
+  activityLabel: string | null | undefined,
+): T {
+  const name = activityLabel?.trim();
+  return name ? { ...facts, activityLabel: name } : facts;
 }
 
 export interface PlanReplyWriter {
@@ -280,6 +294,9 @@ function linkFree(facts: PlanReplyFacts): PlanReplyFacts {
             sessionLabel:
               facts.run.sessionLabel === null ? null : withoutLinks(facts.run.sessionLabel),
           },
+    ...(facts.activityLabel != null && facts.activityLabel !== ''
+      ? { activityLabel: withoutLinks(facts.activityLabel) }
+      : {}),
   };
 }
 

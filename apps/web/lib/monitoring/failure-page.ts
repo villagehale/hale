@@ -286,6 +286,13 @@ export const OPS_PAGE_VOCABULARY = {
   erasure_intake_undecodable: { number: ['released', 'still_held'] },
   /** VIL-715 · a registration text the model could not write: nothing was sent. */
   registration_text_unwritten: { moment: ['offer', 'reply', 'run_notice'] },
+  /**
+   * VIL-845. The email to a provider could not be written, or the address was not the one
+   * the parent was shown. Nothing was sent. The facts name no address and no body.
+   */
+  provider_email_unwritten: {
+    reason: ['no_client', 'skill_unavailable', 'model_failed', 'unusable', 'address_unbound'],
+  },
   /** VIL-715 · a plan with no readable approval: it was handed back, nothing was charged. */
   registration_terms_unreadable: {},
   /** VIL-715 · a registration went through and its masked receipt did not reach the parent. */
@@ -337,25 +344,6 @@ export const OPS_PAGE_VOCABULARY = {
   signup_ask_order_unmarked: {},
   side_turn_claim_unreleased: {},
   parent_text_unanswered: {},
-  // VIL-717. No ack or late note reached the parent: the model could not write one, or an
-  // owed late note was finally dropped (Linq refused it, its send never confirmed, the line
-  // stayed held, it went stale) or its claim could not be given back.
-  ack_eta_unwritten: {
-    stage: ['read', 'ack', 'late_note'],
-    reason: [
-      'client_unavailable',
-      'skill_unavailable',
-      'model_failed',
-      'judge_unavailable',
-      'judge_failed',
-      'gate_exhausted',
-      'send_refused',
-      'send_unconfirmed',
-      'line_held',
-      'note_dropped',
-      'claim_stuck',
-    ],
-  },
   // VIL-728. A group chat went quiet: Hale reached the loop guard's cap with no seated
   // person speaking. `count` is how many Hale replies did it. No chat id, no family id.
   group_loop_guard_tripped: {},
@@ -444,6 +432,9 @@ export const OPS_PAGE_VOCABULARY = {
   /** VIL-820 · people whose household was erased and whose account is still not closed after
    * STRANDED_WAIT_PAGE_MS (rights/stranded-people.ts). `count` is how many. */
   erased_person_waiting: {},
+  /** VIL-844 · a portal login at Browser Use could not be deleted, so the family or the
+   * person stays. `count` is how many. No email. */
+  erasure_portal_login: { reason: ['unanswered', 'not_configured'] },
   // VIL-905 / VIL-907. A parent got no real answer. `ref` is the incident or the family.
   agent_no_answer: {
     lane: ['coach', 'claim_read'],
@@ -505,6 +496,7 @@ const OPS_PAGE_PER_REF = [
   'registration_run_unread',
   // VIL-715: one family's registration each, so a second family's in the same hour pages too.
   'registration_text_unwritten',
+  'provider_email_unwritten',
   'takeover_unwritten',
   'registration_terms_unreadable',
   'registration_receipt_unsent',
@@ -526,7 +518,11 @@ type OpsPagePerRefSite = (typeof OPS_PAGE_PER_REF)[number];
 
 /** Sites paged once a UTC day rather than once an hour: a silent loop stays silent, and a
  * person waiting stays waiting, until someone acts. */
-const OPS_PAGE_DAILY: readonly OpsPageSite[] = ['loop_silent', 'erased_person_waiting'];
+const OPS_PAGE_DAILY: readonly OpsPageSite[] = [
+  'loop_silent',
+  'erased_person_waiting',
+  'erasure_portal_login',
+];
 
 /** Sites paged once a Toronto calendar month: the cap they are about resets with it. */
 const OPS_PAGE_MONTHLY: readonly OpsPageSite[] = [

@@ -1,3 +1,4 @@
+import { planV2Enabled } from '@hale/flags';
 import type { Metadata } from 'next';
 import { ClaimByPhoneForm } from '~/components/hale/claim-by-phone-form';
 import { ConnectStage } from '~/components/hale/connect/connect-stage';
@@ -59,6 +60,7 @@ export default async function SignInPage({ searchParams }: PageProps) {
         callbackUrl={redirectTo}
         smsNumber={haleTextsNumber()}
         source={parsePortalSourceCode(s)}
+        textStart={await planV2Enabled()}
         noStopKeyword={noStopKeywordCopyEnabled()}
       />
     </ConnectStage>

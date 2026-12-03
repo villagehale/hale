@@ -1,0 +1,6 @@
+{
+  "value": {
+    "message": "Hey, just the one thing this time: Sunday craft hour at the library.\nhttps://library.example.test/craft"
+  },
+  "stopReason": "tool_use"
+}

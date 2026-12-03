@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "question about Hale itself (account/phone number preference), default in-domain",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1391,
+  "usage": {
+    "input_tokens": 21,
+    "output_tokens": 55,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

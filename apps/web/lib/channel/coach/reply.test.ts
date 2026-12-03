@@ -3,6 +3,7 @@ import { smsSegments } from '~/lib/channel/sms-segments';
 import { linkRef } from './activity-links';
 import {
   joinReplyBubbles,
+  pageBubbles,
   plainText,
   redactTeenNames,
   splitReplyBubbles,
@@ -598,9 +599,9 @@ describe('activity links', () => {
 
 /**
  * Several short bubbles on a 1:1 iMessage turn. The model leaves a blank line between
- * bubbles; everything else `toSmsReply` does still happens, once per bubble, and every
- * code-appended tail (offer, referral, nearby count, pages) rides the LAST bubble, which
- * is where the skill puts the one question. Expected values are written out by hand.
+ * bubbles; everything else `toSmsReply` does still happens, once per bubble. A cited
+ * page is a bubble of its own right after the pick that cited it. The offer, referral and
+ * nearby count ride the last bubble of words, which is where the skill puts the one question.
  */
 describe('toSmsBubbles', () => {
   const PAGE = { ref: linkRef('https://tpl.example/lantern'), url: 'https://tpl.example/lantern' };
@@ -626,23 +627,67 @@ describe('toSmsBubbles', () => {
     ]);
   });
 
-  it('puts the page for a ref cited in the first bubble at the end of the last', () => {
+  it('puts each cited page in its own bubble right after its pick', () => {
     const raw = `Fanous lantern craft is Saturday at North York. [${PAGE.ref}]\n\nWant me to hold a spot?`;
 
     expect(
       toSmsBubbles(raw, { children: [], now: NOW, activityLinks: [PAGE], bubbles: true }),
     ).toEqual([
       'Fanous lantern craft is Saturday at North York.',
-      'Want me to hold a spot? https://tpl.example/lantern',
+      'https://tpl.example/lantern',
+      'Want me to hold a spot?',
     ]);
   });
 
-  it('never sends a ref as a bubble of its own', () => {
+  it('sends a ref that stood alone as a page bubble after the previous bubble', () => {
     const raw = `Lantern craft is Saturday.\n\n[${PAGE.ref}]`;
 
     expect(
       toSmsBubbles(raw, { children: [], now: NOW, activityLinks: [PAGE], bubbles: true }),
-    ).toEqual(['Lantern craft is Saturday. https://tpl.example/lantern']);
+    ).toEqual(['Lantern craft is Saturday.', 'https://tpl.example/lantern']);
+  });
+
+  it('gives two picks their own pages, each page alone in its bubble', () => {
+    const second = {
+      ref: linkRef('https://tpl.example/market'),
+      url: 'https://tpl.example/market',
+    };
+    const raw = `Winter lights Saturday evening. [${PAGE.ref}]\n\nSanta photos in the afternoon. [${second.ref}]`;
+
+    expect(
+      toSmsBubbles(raw, { children: [], now: NOW, activityLinks: [PAGE, second], bubbles: true }),
+    ).toEqual([
+      'Winter lights Saturday evening.',
+      PAGE.url,
+      'Santa photos in the afternoon.',
+      second.url,
+    ]);
+  });
+
+  it('sends the offer as the final bubble when a page follows the last pick', () => {
+    const raw = `Lantern craft is Saturday. [${PAGE.ref}]`;
+
+    expect(
+      toSmsBubbles(raw, {
+        children: [],
+        now: NOW,
+        activityLinks: [PAGE],
+        planOffer: OFFER_LINE,
+        bubbles: true,
+      }),
+    ).toEqual(['Lantern craft is Saturday.', PAGE.url, OFFER_LINE]);
+  });
+
+  it('never puts two addresses in one bubble when a paragraph cites two pages', () => {
+    const second = {
+      ref: linkRef('https://tpl.example/market'),
+      url: 'https://tpl.example/market',
+    };
+    const raw = `Lights and a market. [${PAGE.ref}] [${second.ref}]`;
+
+    expect(
+      toSmsBubbles(raw, { children: [], now: NOW, activityLinks: [PAGE, second], bubbles: true }),
+    ).toEqual(['Lights and a market.', PAGE.url]);
   });
 
   it('appends the plan offer to the last bubble', () => {
@@ -734,5 +779,56 @@ describe('the bubble break inside one reply string', () => {
   it('round-trips a set', () => {
     const set = ['Swim is Saturday.', 'Bring a towel.'];
     expect(splitReplyBubbles(joinReplyBubbles(set))).toEqual(set);
+  });
+});
+
+describe("pageBubbles (Kat style on Hale's own texts)", () => {
+  const SWIM = 'https://www.toronto.ca/fixture/parent-and-tot-swim';
+  const GYM = 'https://www.toronto.ca/fixture/tiny-gym';
+
+  it('takes each page out of its words into a bubble of its own, right after them', () => {
+    expect(pageBubbles(`Swim at Wellesley has room Saturday: ${SWIM}`, [SWIM])).toEqual([
+      'Swim at Wellesley has room Saturday',
+      SWIM,
+    ]);
+  });
+
+  it('keeps every page of a paragraph, in the order the words carried them', () => {
+    expect(pageBubbles(`Swim Saturday ${SWIM} and Tiny Gym Sunday ${GYM}.`, [GYM, SWIM])).toEqual([
+      'Swim Saturday and Tiny Gym Sunday.',
+      SWIM,
+      GYM,
+    ]);
+  });
+
+  it('one bubble per paragraph, and a page goes after the paragraph that carried it', () => {
+    expect(
+      pageBubbles(`Swim has room Saturday ${SWIM}\n\nWant the Sunday one too?`, [SWIM]),
+    ).toEqual(['Swim has room Saturday', SWIM, 'Want the Sunday one too?']);
+  });
+
+  it('adds no page the words did not carry, and guesses none from the words', () => {
+    expect(pageBubbles('Swim has room Saturday. https://elsewhere.example/x', [SWIM])).toEqual([
+      'Swim has room Saturday. https://elsewhere.example/x',
+    ]);
+  });
+
+  it('takes the longer of two pages that share a start whole', () => {
+    const deep = `${SWIM}?session=sat`;
+    expect(pageBubbles(`Book it here ${deep}`, [SWIM, deep])).toEqual(['Book it here', deep]);
+  });
+
+  it('a page on its own line is its own bubble with nothing lost', () => {
+    expect(pageBubbles(`Swim has room Saturday.\n${SWIM}`, [SWIM])).toEqual([
+      'Swim has room Saturday.',
+      SWIM,
+    ]);
+  });
+
+  it('keeps a CJK sentence whole around the page', () => {
+    expect(pageBubbles(`周六游泳课有位置了 ${SWIM} 。`, [SWIM])).toEqual([
+      '周六游泳课有位置了。',
+      SWIM,
+    ]);
   });
 });

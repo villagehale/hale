@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "asks for indoor family activities for a 3-year-old over the weekend, which is finding something for the family to do",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 3317,
+  "usage": {
+    "input_tokens": 72,
+    "output_tokens": 194,
+    "cache_read_input_tokens": 10417,
+    "cache_creation_input_tokens": 0
+  }
+}

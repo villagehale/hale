@@ -1,0 +1,46 @@
+{
+  "response": {
+    "id": "msg_011CheBKDdt1XeXkU7N99kYe",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSxwoKEAgUGAI4AUIIdGhpbmtpbmcSDEKehunYGHNXenr1JBoMWrVmVsI7KAmifFyYIjBM0Up9Gb7Y1rBUvndvIwYcEAyhrB9n3Bq3Rp0FkZmIzJ0+ha+QD13AiJ1fVYD553sq5Ak6iSnXM/39nqw0Rg7cDRV2xNTxRymhizPAaizE75xrVsCxQEzZhScJFBdfi9Yi1OE4dY//Ma4c0V0Tau2iqLNuVzjNhJco8gzy9yk38UNgzmBH6DqfebcaAFPnsu+c4KjuHMdes9DIKq5K8TYQOqC8/C4HhjIjkbex6Um4OPUMjiYeVc2ESHrsYCH2svAwWRz6MwdvStGHjfBsZ9hhCns7swxY6sMNwjiYuChQw8IZr2YLFKMDt+exz07hHhprxtiaMqfE7QKriBSWjT/DrXJ0sZM09SSH/UxKIFXuZOArOb8tc5zgmbtuzUwV+nH/kXbCkQ8BJrQeh5cqagUD/nx9AqR0LoxntLH9H7JLpqgUGklXBYI1nffuYixcQMTOVUWgSyT8n47Kvo6QQwtXchW+QA+jpbHuCms3WmeiEBTBNd+NtFbBUycZzBG6EoPyu9Y9pVcA1tqXks7c57iyMfFdm+AYvXiUn3zL7qWHN+6Pxpx5u1VRTVZdY7sGK3qNuGm/vF3nFNMt0WOz5+V6Y794nJwnSDkGEOrtvoB0/oYVv1k8mbA7tYgZcdPqDqQ8S4q5gremkC7GQdfFhGuRUtuKAUXHiHy+tafdtqqa4WwkqEEgsjotQ8z6HvSeOn5gAnU7Rhifw5/tWnkT7zTQ58J2nCFk+4rl+UKtDaZovEuhLdC01E5j0JcBM6zIaGXE/QGOtO14legpyErNdCHTwPBd++7YISXCX6GgOj5bHoJhG5u3lwJNbQKTsiTZnVDLA9ME8NNdIIK3v84eDe5aYJq0HEkm+o/29k5DMeQvBXS53MckIHbSfLvLqZirFgP+S7Ek07FkztXFE4TFYsr4rgzf7HHX4seJIdPJo3g9HpNV5A31NWIRRMo/cQC+n0qFmtcAKtk2GI+4w1HcN6wdu7qYml6q6Npx8vIOm5gqqILxRJi2YTUAfNb5ZT49EFTgphHiSvwynGrfs0sspiMXYF5M3BzTtkl50Bl5fkTFFsSGM6iUnX0PHepdS8L7H/rno1QIe5QbUJFE/9pC13i5b9fHq+f+Y0MM/MSEtRNIjT+0g5R4Nc71gXStH/Ka93YNN1VGZvdFWZLAGhu8efav3RfsjjhxYohHJ32rQUxQmZRnAtsWF3roOzNtTIzgeVdpunXUWpEwQFE0MY38FWuTBQtAVpoIuBtujucIaWKrhNyTW/jZKEY/Awcbzd4Nt38YTZEJsoQiEfPtjvXkZmb4Ghv1u8YlLOBr/8n9g1L91BcqlmKD1D/bu2CQPd1uesSD/DO7sGleeVZYBkL9vaQ41y7Wd0o2lbiMililhonqW3R3czWf+j64DCrK5KPh0hZhsba35BTocP7INCiBvjiPCC3jtRf9sv2Jz+6/BSVFEKbIYUCve7qfiRgfhwPaDKbyn+tUBEbNxcMtDIBqwsynC9FPKXlP/DtaMRPNslE4R+btaIo44o+brSL5ihsCHuXNPYjA7rD5JS1hjGm/8ZhRyvRteobG6t+2gzbqzIZ61eUjICEsrSgzi9Gd6WTZq+IdaYvmX93bjijN46UtOQRVoxx2g3OjsLgus4/CiyLWZnkzppwe2pl0/nESymA3sIrKt57Ebli5aZqBiTaAIwivAbG2r+ueWyAsnxIp5hpmEfg79IR8bMnuDejkMbN0OJFRbT/mQsRAGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_013zLacemCaYTwtgi7fiSR3N",
+        "name": "promise_activity_followup",
+        "input": {
+          "subject": "Cartwheels Tiny Gym toddler classes this fall",
+          "childId": "kid-remy"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 933,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 25277,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 351,
+      "output_tokens_details": {
+        "thinking_tokens": 251
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 8639
+}

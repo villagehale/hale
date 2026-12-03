@@ -372,6 +372,20 @@ describe('priceTierMapFromEnv', () => {
     ).toEqual({});
   });
 
+  it('maps every configured plan_v2 price to family', () => {
+    expect(
+      priceTierMapFromEnv({
+        STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD: 'price_v2_mo',
+        STRIPE_PRICE_V2_FOUNDING_FAMILY_ANNUAL_USD: 'price_v2_founding',
+        STRIPE_PRICE_V2_FAMILY_PLUS_ANNUAL_CAD: 'price_v2_plus',
+      }),
+    ).toEqual({
+      price_v2_mo: 'family',
+      price_v2_founding: 'family',
+      price_v2_plus: 'family',
+    });
+  });
+
   it('maps the four Black Friday yearly ids to Plus and Max', () => {
     expect(
       priceTierMapFromEnv({

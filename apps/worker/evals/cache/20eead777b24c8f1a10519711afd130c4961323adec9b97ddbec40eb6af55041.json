@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011Che9CC7gYFME6C2MbdNL9",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSuQkKEAgUGAI4AUIIdGhpbmtpbmcSDJgAcy9/TLsy2YCPUhoMTNlhpWO2paoDpT0EIjCDXykHxo4rE1xtZDwnn2kq6WXiWOseGD/mvxlE2rBFT9DI1tjOGj66keYv+Y/pB9Yq1giKKD5pU7zk/9VqClkdYJesY5fA/OWOspoXnydLS95QvQNnv5UB2dpHR8mqaK+FgJ+xTJYtCVp4o6jc2vbTDKad3H17u0m9BBmwOGw0iUK6hGWmqHY8r9ibl28dehWGoh/Xi3ZoZohKxILXRqV6XYyq7a/OYGGl1eaxpCFXcorRAYcspFqYzdRYMdGbntZRJj3iEm0S4CbeucSRf2Q8X7KQgUsK6RLQ+cYaGC0wJY8lB6xox2PU9w02oSPVxxEhiylXZ6wylDqQbWQpSG73v5FgYQolTO9vko0mvXhXDkQyDikg6Ua/gWwu6x+78DmPqGHcsnOCLEwRn9B9MUHSNHgqCme5KGD5JNvDT/0nn5napQP85JfL0ZK+2Tf+n9HoQA8gVGGadnpXlWIWO8IxDyo8xx9YCw9DQXW5+jAMLQswnE1q11/Mfe5gC8gnlvY7bGnhKFMRFPZR0BoK38bGowAzJWYFdYXL+Pf5oROEhth0itY8luRFZCOuzrr5rIhXbggduw5pfAvSuJpk0FcqbUcizkOa2e2wKo7DZ2DbqCMmvM/pAsuvDHragbE81dYJTe5PUY5wwgcktoAVRjahq5YXt+hxmdNnzG25X5+tLktyiMv6T8/QHqlz0wu2t16wiECnnZqHHWt6V1VF1XPLbVRt2Z5oSuFjDwl45S7UI0yXBJbqLh31AYtVfNQ0GYjV0S1/sjM9cOwAEcztGhOIWXvN6t64J1rFIYC8p/Gctw51wocqtt9rPe27u2wMCZln1c9yZ9DZ3JjmgIlG88vmS/kEaPDNNR5wsflrKnRbvZpN8/d6jh88tNa5G9VSuSBH1CpzTOMcjr/mKauxoYBiXyztJ1enlThdevrm3OZQv4pgZJA+PORJhNKADg8gVKwQQJ28lOeFilrdzPv7D7MFm0ZZuNgwsoYR5jZzgvc+wUAv2z9WArC4nHEnJ+IGttRTheqa1yFVfkMQ8yiSc8ppH1wuBY0zjidl5yycI5KPBlosbRTOjrWtZhMqQq5jrw57AeYBMxdkOwl940BIf/j0FAwJIVRH8eI2k0YCt4tiavn2/Inm4CtSkLZxGZpe57AN390fHXWkaMD01+8AvKwl2/KGUM6crJJ7rZ3iJglI49xl58ORtGTtA5ML2Hp4QgygFi2v6nmO0ubOj+Ak+QF/mkmq9ysc+dfXQgZrUpX+30IX6XUIGRA8aP1SEZsNpZZhnYIlETbp2AnK5klIQLnb5nnoz5dVc3lH6a6SB+Ng/p61IdGElAPbFgx2uPkGFMsRMheGtiZzVi7yjoUKCczccZwyRpJkeR/hTVfdm7Q7eqRd2Y9nyu2ZrNqUXvqQqw+74RarpR1dYv44yRCLA9YT2ioIUPIKVD1Gvis9Q4qTfoKI7EX1L6gQhtjF0PKr+sS0PTZKr+mWZCw+2cKfwQumDKih9Kc4TVfgs8Sxqln5bUpUSTpP8Zo75WsCSY1GLKs2szTb8P2xmMUYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "Nothing's on your calendar today, and it's a dry 22 out. Riverbend Community Centre's Indoor open play gym runs Saturdays 9 to noon for ages 1 to 5, $6 per child, so there's still time if you head over soon. [link-187000] Cedar Park Conservancy's Toddler nature walk (outdoor trail) is free for ages 2 to 5, but their page has it starting at 10 a.m., so it's already underway. [link-0b6114] Both come from their own sites, and I haven't confirmed either."
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 297,
+      "cache_read_input_tokens": 23898,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 297,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 349,
+      "output_tokens_details": {
+        "thinking_tokens": 168
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

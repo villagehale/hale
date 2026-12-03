@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, uses only figures present in toolResults (times, age ranges, spots left, waitlist), correctly cites both pages from the pages list, stays in Georgetown per placeSource, and matches the English thread with a friendly register. It omits the Wednesday-evening caveat that only one pick is an actual weekday evening class at Mold-Masters, but it still reports both accurately and flags the full status. Minor stylistic nit: it lists the full/waitlist option without noting the Tuesday/Thursday options are the only ones with open spots on weekday evenings.",
+    "score": 4
+  }
+}

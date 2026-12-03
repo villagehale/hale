@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Preschool Swim Sun 10:00 pour Ada est dans le panier (98 $), mais le site n'indique pas clairement la devise du total, alors je n'ai pas payé : rien n'a été débité. Le navigateur reste ouvert environ 8 minutes pour que tu vérifies et que tu paies toi-même."
+  },
+  "latencyMs": 2468,
+  "usage": {
+    "input_tokens": 399,
+    "output_tokens": 118,
+    "cache_read_input_tokens": 2982,
+    "cache_creation_input_tokens": 0
+  }
+}

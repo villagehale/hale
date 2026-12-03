@@ -1,6 +1,5 @@
 import type { AgentClient } from '@hale/agent';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SIGNUP_OFFER_SENTENCE_TODO } from './offer-copy';
 import {
   type SignupOfferFacts,
   createSignupOfferWriter,
@@ -62,7 +61,9 @@ describe('signup offer writer', () => {
     expect(text).toBe(sample);
     expect(requests[0]).toContain('\\"source\\":\\"email\\"');
     expect(requests[0]).toContain('Fall parent and tot swim');
-    expect(requests[0]).not.toContain(SIGNUP_OFFER_SENTENCE_TODO);
+    expect(requests[0]).not.toContain(
+      "It's {price}. Want me to try signing you up? I'll stop and hand it back if it asks for payment or a login.",
+    );
   });
 
   it('refuses a draft that drops the page or every session Hale saw', () => {

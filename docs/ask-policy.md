@@ -136,7 +136,7 @@ These run outside the executor. The flag changes two of them: the provider email
 | one-shot sign-up (connector, Playwright, Browser Use) | `register_or_book`, `other_persons_info` | `ask_first` | the parent's reply, read as consent and bound to the ask, then an `authorized_signup_consents` row before the run |
 | sign-up payment | `spend_money` | `ask_first` | the parent approves the exact total in Link, capped at the approved price |
 | day-before plan run | `register_or_book`, `spend_money` | `ask_first` | the plan approval (consent row and `plan_approved` audit), re-checked before review and before payment |
-| email to a provider after a plan's options did not match | `contact_third_party` | `ask_first` | the parent's model-read reply, bound to the ask. With the flag on, a `provider_email_yes` audit row naming the parent and their message is written first, and no email leaves without it |
+| email to a provider after a plan's options did not match | `contact_third_party` | `ask_first` | the parent's reply to a message that named the exact address. Off unless `SIGNUP_PROVIDER_EMAIL_ENABLED` is exact `true`. On, a `provider_email_yes` row stores a hash of that address and the message ids, written first, and the send goes only to that address |
 | village introduction | `contact_third_party`, `other_persons_info` | `ask_first` | both families' `village_intro` consent rows |
 | caregiver invite | `contact_third_party` | `ask_first` | a `caregiver_access_grant` consent row from the parent's reply, before the send |
 | co-parent invite | `contact_third_party` | `ask_first` | a `co_parent_access_grant` consent row. This change leaves the path as it is on main, including the order of the text and that row on the SMS door. Its gaps are tracked in VIL-759 |
@@ -175,7 +175,7 @@ With the flag on, these lanes have a real trigger:
 
 - **The ask-first hold**, on what the classifier produces: its prompt names `reply_to_email`, `place_supply_order` and `share_photos_with_family` for an autonomous action.
 - **The tell-after texts**, after a parent's yes on a coach calendar draft, and after a team-schedule change applied under a grant.
-- **The provider-email yes**, when a parent answers a plan's options mismatch by asking Hale to email the provider.
+- **The provider-email yes**, when `SIGNUP_PROVIDER_EMAIL_ENABLED` is exact `true` and a parent answers the message that named the address.
 
 These have no production trigger today, so they are ready but will not fire:
 
@@ -187,7 +187,7 @@ Ask-first orchestrator drafts use today's surfaces: the thread's standing questi
 ## Known gaps (already on main, not changed by this flag)
 
 - A parent's yes on a move or cancel rewrites the event on the Google calendar that holds it, including the other parent's own, and that parent is not asked (`selectGcalConnection`). It needs Google writes armed for the approving parent. The alternatives are asking the calendar's owner, or skipping the Google write and leaving the old time on their calendar. Barton has not ruled on this.
-- The email to a provider after a plan options mismatch has no reviewer, its body is assembled in code, and with the flag off it has no recorded yes.
+- The email to a provider after a plan options mismatch has no reviewer. It is off unless `SIGNUP_PROVIDER_EMAIL_ENABLED` is exact `true`. On, the message the parent answers names the address, the subject and body are model-written, and a draft that cannot be written sends nothing.
 - Team-schedule applies a calendar change through `executeApprovedAction` with the grant holder standing in as approver. With the flag on, that lane refuses any ask-first kind and any change that would text a driver outside the family's own parents. It binds no Google port, so it never writes to anyone's Google calendar.
 - Across the flag flip, a parent's tap can land on an autonomous checkpoint of an ask-first kind. That tap writes no `action.approved_by_human` row, so the door hands the action back as a draft. The tap's job id is the action id, so a second tap is ignored until pg-boss archives the finished job. An approval that lands outside the action window has the same limit today.
 - A parent whose `send_email` grant predates the flag, and who was told Hale would email on its own, is not told it will ask again. Autonomous email cannot run today: the Gmail sender needs an actor.

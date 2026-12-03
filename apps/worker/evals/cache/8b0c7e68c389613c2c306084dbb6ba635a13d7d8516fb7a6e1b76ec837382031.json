@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The parent asked Hale to stop sending email on its own, and autonomy for sending and replying to email was turned off this turn. The reply confirms that accurately in the parent's language, is one short line, and stops, with no greeting or padding. It does not mention replies separately, but 'send email' covers what the parent asked for.",
+    "score": 5
+  }
+}

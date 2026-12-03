@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, names two indoor toddler picks in Georgetown (the active area) for Saturday, and its times, ages, and page links match the search_village toolResults exactly. The ages fit Sebby at 30 months, the language is English matching the thread, and the tone is friendly. It ignores the lookup_week result, which was for a different place/event and correctly not used. Minor issue: the first pick's link ends its bubble while the second pick's link ends the second bubble, which is correct, but the reply does not clearly separate the two picks into distinct bubbles as the rubric implies; otherwise it is strong.",
+    "score": 4
+  }
+}

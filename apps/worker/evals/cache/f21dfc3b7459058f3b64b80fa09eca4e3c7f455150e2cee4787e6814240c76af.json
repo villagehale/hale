@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Bubble 1 is a lead-in that announces two options and is partly in English-free Spanish but says 'Este sábado... hay dos opciones' which is a count introducing items, breaking point 3. Bubble 2 leaves the English title 'Story time and songs' which is an allowed name, and gives its own time, fine. Bubble 3 fine. The first bubble should have been the first item itself, so the lead-in breaks the rule.",
+    "score": 2
+  }
+}

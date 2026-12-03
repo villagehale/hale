@@ -217,6 +217,7 @@ function purchasePlan(
   if (tier === 'family') return 'max';
   if (tier === 'plus') return 'plus';
   if (!sku) return null;
+  if (sku.startsWith('family_') || sku.startsWith('founding_family')) return 'max';
   if (sku.includes('_max') || sku.startsWith('max_')) return 'max';
   if (sku.includes('plus')) return 'plus';
   return null;

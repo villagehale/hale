@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "guidance question about routine development/screening for a young child, not a reported symptom or a request to find a provider",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 3305,
+  "usage": {
+    "input_tokens": 52,
+    "output_tokens": 192,
+    "cache_read_input_tokens": 11017,
+    "cache_creation_input_tokens": 0
+  }
+}

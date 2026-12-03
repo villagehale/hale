@@ -1,0 +1,60 @@
+{
+  "response": {
+    "id": "msg_011ChdMaRiVJykA4tTaL3n94",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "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"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01WAgkzT6wM3pwGjR2jfXcvC",
+        "name": "offer_signup",
+        "input": {
+          "child": "Ada",
+          "activity": "Gymnastics Tots",
+          "source": "chat",
+          "registrationUrl": "https://gym.example-rec.test/register/gymnastics-tots-sat-1015",
+          "evidence": "can you get Ada into Gymnastics Tots, the Saturday 10:15 class? registration opens Dec 1 at 7am",
+          "sessions": [
+            {
+              "id": "gymnastics-tots-sat-1015",
+              "label": "Gymnastics Tots, Saturday 10:15",
+              "startsAt": "2026-12-05T10:15:00-05:00",
+              "endsAt": "2026-12-05T10:15:00-05:00",
+              "full": false,
+              "priceCents": null
+            }
+          ],
+          "approvedPriceCents": null,
+          "opensAt": "2026-12-01T07:00:00-05:00"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 477,
+      "cache_creation_input_tokens": 22194,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 22194
+      },
+      "output_tokens": 814,
+      "output_tokens_details": {
+        "thinking_tokens": 401
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

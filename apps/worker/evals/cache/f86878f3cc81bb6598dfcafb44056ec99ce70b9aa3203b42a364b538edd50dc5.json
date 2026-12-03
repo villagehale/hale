@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text correctly states uncertainty about charge and registration (run.charged unknown, confirmed false), does not claim registered or a held spot, asks parent to check email and browser before paying again, uses Chinese, no link in text, no promise to retry. Minor issue: it says the site 'submitted the order' while checking the total, which is consistent with the review_placed_order run detail, and the 15-minute hold mention matches holdMinutes. Single clear ask, tone warm and plain.",
+    "score": 5
+  }
+}

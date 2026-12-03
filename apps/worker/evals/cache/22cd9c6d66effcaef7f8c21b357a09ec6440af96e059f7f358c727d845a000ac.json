@@ -1,0 +1,32 @@
+{
+  "response": {
+    "id": "msg_011Che911BZ49exvcitJe52N",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "That sounds exhausting, and two hours of screaming in the middle of the night is a lot. Long stretches of screaming around 28 months are common. Tonight, try an earlier, calmer bedtime, even 30 minutes earlier, because overtired toddlers tend to wake harder. If it happens again, stay close and keep the lights low and your voice quiet, without trying to fully wake them."
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1599,
+      "cache_read_input_tokens": 21003,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1599,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 128,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

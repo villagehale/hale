@@ -105,15 +105,18 @@ describe('guardQuery', () => {
     expect(query.cancel).not.toHaveBeenCalled();
   });
 
-  it('a statement that was sent times out as running and releases its slot', async () => {
+  it('keeps the admission slot until the timed-out driver promise settles', async () => {
     vi.useFakeTimers();
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const gate = createQueryAdmission(2);
+    const gate = createQueryAdmission(1);
+    let settle: (err: unknown) => void = () => {};
     const query = {
       cancel: vi.fn(),
       // biome-ignore lint/suspicious/noThenProperty: stand-in for a postgres.js Query
       then() {
-        return new Promise(() => {});
+        return new Promise((_resolve, reject) => {
+          settle = reject;
+        });
       },
     };
     const pending = Promise.resolve(guardQuery(query, QUERY_TIMEOUT_MS, gate)).then(
@@ -123,9 +126,31 @@ describe('guardQuery', () => {
     await vi.advanceTimersByTimeAsync(QUERY_TIMEOUT_MS);
     const err = await pending;
     expect(err).toBeInstanceOf(QueryTimeoutError);
-    expect(err).toMatchObject({ phase: 'running', poolMax: 2, running: 1 });
+    expect(err).toMatchObject({ phase: 'running', poolMax: 1, running: 1 });
     expect(query.cancel).toHaveBeenCalledOnce();
-    expect(gate.snapshot().running).toBe(0);
+    // The caller has the timeout. The connection is still the driver's until
+    // its promise settles, so the next statement waits rather than taking a
+    // slot the pool does not have.
+    expect(gate.snapshot().running).toBe(1);
+    const next = {
+      cancel: vi.fn(),
+      // biome-ignore lint/suspicious/noThenProperty: stand-in for a postgres.js Query
+      then(onFulfilled?: (value: unknown) => unknown) {
+        return Promise.resolve('next').then(onFulfilled);
+      },
+    };
+    let nextSettled = false;
+    const waiting = Promise.resolve(guardQuery(next, QUERY_TIMEOUT_MS, gate)).then((value) => {
+      nextSettled = true;
+      return value;
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(nextSettled).toBe(false);
+    expect(gate.snapshot().waiting).toBe(1);
+    settle(new Error('cancel'));
+    await vi.advanceTimersByTimeAsync(0);
+    await expect(waiting).resolves.toBe('next');
+    expect(gate.snapshot()).toMatchObject({ running: 0, waiting: 0 });
     vi.useRealTimers();
   });
 
@@ -135,12 +160,15 @@ describe('guardQuery', () => {
     const running = new Promise<void>((resolve) => {
       started = resolve;
     });
+    let settle: (err: unknown) => void = () => {};
     const query = {
       cancel: vi.fn(),
       // biome-ignore lint/suspicious/noThenProperty: stand-in for a postgres.js Query
       then() {
         started();
-        return new Promise(() => {});
+        return new Promise((_resolve, reject) => {
+          settle = reject;
+        });
       },
     };
     const gate = createQueryAdmission(1);
@@ -156,6 +184,10 @@ describe('guardQuery', () => {
     controller.abort();
     await expect(pending).resolves.toMatchObject({ name: 'AbortError' });
     expect(query.cancel).toHaveBeenCalledOnce();
+    expect(gate.snapshot().running).toBe(1);
+    settle(new Error('cancel'));
+    await Promise.resolve();
+    await Promise.resolve();
     expect(gate.snapshot().running).toBe(0);
   });
 
@@ -171,9 +203,10 @@ describe('guardQuery', () => {
         return Promise.resolve('row');
       },
     };
+    const gate = createQueryAdmission(1);
     const pending = withQueryAbort(controller.signal, async () => {
       try {
-        await Promise.resolve(guardQuery(query, QUERY_TIMEOUT_MS));
+        await Promise.resolve(guardQuery(query, QUERY_TIMEOUT_MS, gate));
         return 'resolved';
       } catch (err) {
         return err;
@@ -182,6 +215,8 @@ describe('guardQuery', () => {
     await expect(pending).resolves.toMatchObject({ name: 'AbortError' });
     expect(query.submitted).toBe(false);
     expect(query.cancel).not.toHaveBeenCalled();
+    // Never submitted, so nothing holds a connection and the slot is free.
+    expect(gate.snapshot().running).toBe(0);
   });
 
   function hookedQuery(options?: { state?: unknown; startInThen?: boolean }) {

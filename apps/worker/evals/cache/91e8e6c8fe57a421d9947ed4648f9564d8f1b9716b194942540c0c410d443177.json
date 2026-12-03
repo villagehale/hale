@@ -1,0 +1,54 @@
+{
+  "response": {
+    "id": "msg_011ChdPBTXyc9uc3VJbe2RN8",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSpwYKEAgUGAI4AUIIdGhpbmtpbmcSDLa6sa5Unn8GhUqJ8hoMXZoBxrYZnmYXm/yiIjBMlHBWuv7UJtjUiLhScccl0Zqdky49RWQKg/XkTfkby8FQL4w/vVDOQI4HXUPUbGAqxAVgfQ9OWyJAXyyZHxa14G0g5UjHipiiwi4fbggI0mKpBQlA9CiOrxYew6cMuhIMq8m22MEwR3gMinUTMnkWyJivk1og6lS61jUJ5sOhD7CQ5wG/LC3nt2MZLk+7r1lPCCMaxqNsy9ErOe6IZdzfQg//XW0dOHfHWZNaz9apGZJ6sHI0rhjzZ2sjGpVnhTjAkJ7L1fzzowxlWbDkGtRA7PqnTtZbSu46SHIN/j17659Ny6QmGSFMrgH+sWEj85jjoby74ooy+4Hl+Mc0VXTfPDckbeIAeQAiEE+oq627+kkTweJTgjMCR9v6KEtN7jvlax+RlmCgGIGOXAQuq9zYvQXwlR16FoE+uFnBjAl2JTn/HCB6jiSoUH/IYeblYFST5eGfICDLJoLyYx/dYtTU+jO9EHMfBw8r17jQmy8c7kKNF6X5StzABLQ6Y2ZFjZL+cndzV1VZSpQQRvrNNZKvSuKYcc1E/FHwHFyP2RN+XVMSxNJeB7hHn8egWaOGGlsUIYj1WlbYFVHH9jr9Li4rP6M4iIccZb2D0hWQ7BbEXcMVx3XNlORHGfeLcJM+TBaUD6/SSJY8h905Bp5uFYFzHKEySi6NVxJ2x8do0wVjrl41me9WpUJhri0p/8MEx54xUUjdMoGq3/UtTft+DXBLCNLr2TdN7JqpEic+mRdih2hxevLZYukkkWUesKg/9G6kUl8jmZ5wlioURXY8qvdJ+MpM9iw3kmIAV4qBNzVD05Oa9SLvyo86xXqC0Z20TbDO3QDTW14O3iDxrr4YzW9he3G1jRs8bv+vuZ/6w5mNL5Sf7BBfD2HArPNaabEjJgRR38HLrOX1IlAmEVf4BiiLoGY8N7aiojTLfOTN1VUEuqzptUUWgqNJzOLVLlhcaPfGD9TFHWOuFgK2xArelFCzRFgVcSqIPGvepKJdzp0uEKi/JZtXi8YYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01HzWVJKcC5cpbYHpmSm9B5A",
+        "name": "lookup_week",
+        "input": {},
+        "caller": {
+          "type": "direct"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01GLS4T2WSt4BiqSfNUqdbYh",
+        "name": "search_village",
+        "input": {
+          "query": "park"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 768,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 24935,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 131,
+      "output_tokens_details": {
+        "thinking_tokens": 58
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 2498
+}

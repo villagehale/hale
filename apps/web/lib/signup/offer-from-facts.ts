@@ -19,6 +19,7 @@ import {
   createPlanReplyWriter,
   planOpensAtLocal,
   planReplyBody,
+  withActivityLabel,
 } from './plan/writer';
 import { type ReplacedSignupOffer, recordSignupOffer } from './store';
 import { childFor, prepareTermsAsk } from './terms/ask';
@@ -312,25 +313,33 @@ async function writePlanOffer(
   },
 ): Promise<string | null> {
   const writer = deps.planWriter ?? createPlanReplyWriter(() => resolveReplyClient(undefined));
-  const text = await writer.write({
-    moment: 'offer',
-    mode: known.mode,
-    childFirstName: known.childName,
-    opensAt: planOpensAtLocal(known.opensAt, await parentTimeZone(database, input.parentUserId)),
-    sessions: replySessions(input.facts.sessions),
-    maxPriceCents: input.facts.approvedPriceCents,
-    waiverAccepted: null,
-    question: null,
-    refusal: null,
-    run: null,
-    language:
-      input.facts.language ??
-      (await readParentLanguage(database, {
-        familyId: input.familyId,
-        parentUserId: input.parentUserId,
-      })),
-    ...(known.terms ? { terms: known.terms } : {}),
-  });
+  const text = await writer.write(
+    withActivityLabel(
+      {
+        moment: 'offer',
+        mode: known.mode,
+        childFirstName: known.childName,
+        opensAt: planOpensAtLocal(
+          known.opensAt,
+          await parentTimeZone(database, input.parentUserId),
+        ),
+        sessions: replySessions(input.facts.sessions),
+        maxPriceCents: input.facts.approvedPriceCents,
+        waiverAccepted: null,
+        question: null,
+        refusal: null,
+        run: null,
+        language:
+          input.facts.language ??
+          (await readParentLanguage(database, {
+            familyId: input.familyId,
+            parentUserId: input.parentUserId,
+          })),
+        ...(known.terms ? { terms: known.terms } : {}),
+      },
+      input.activityLabel,
+    ),
+  );
   return text ? planReplyBody(text, known.registrationUrl) : null;
 }
 

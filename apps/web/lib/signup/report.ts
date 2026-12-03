@@ -2,6 +2,7 @@ import { type Database, schema } from '@hale/db';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { deliverFamilyOutbound } from '~/lib/channel/linq/family-outbound';
+import { sendLinqLinkPreview } from '~/lib/channel/linq/link-preview';
 import type { SendStamp } from './store';
 
 export interface GroupSignupDelivery {
@@ -9,6 +10,8 @@ export interface GroupSignupDelivery {
   parentUserId: string;
   chatId: string;
   body: string;
+  /** A page the parent opens themselves, sent as its own preview bubble. */
+  link?: string;
   dedupeKey: string;
   now: Date;
   /** The ask this result is about: brackets the send (`askStamp`). A row that already
@@ -86,6 +89,25 @@ export async function sendSignupToGroup(
       );
     // After the row recorded the send: its recorded time is the text's (VIL-302).
     await keep?.(row.id);
+    if (input.link) {
+      try {
+        await sendLinqLinkPreview({
+          channel: 'imessage',
+          chatId: input.chatId,
+          url: input.link,
+          database,
+          familyId: input.familyId,
+          parentUserId: input.parentUserId,
+          now: input.now,
+          sendKey: `${input.dedupeKey}:link`,
+        });
+      } catch (err) {
+        console.info(
+          { reason: 'signup_link_unsent', detail: err instanceof Error ? err.name : 'unknown' },
+          'signup reply: the page stayed with the words',
+        );
+      }
+    }
     return 'sent';
   } catch (err) {
     // The transport may have accepted this. Same key, no second call (VIL-749).

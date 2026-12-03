@@ -63,7 +63,7 @@ function twoGroupRadar() {
 function scripted(): FriendVoiceComposer {
   return {
     async compose(input: FriendVoiceInput) {
-      const { capture, ...rest } = scriptedTurn(input);
+      const { capture, ...rest } = await scriptedTurn(input);
       const { parentRole, ...fields } = capture;
       return {
         ...rest,
@@ -429,10 +429,10 @@ describe('VIL-682 K5: the map bubbles on an iMessage chat arrive paced', () => {
     expect(await mapGap('true', 'iMessage', BUBBLE_GAP_MS - 1)).toBe(0);
   });
 
-  // Linq's whole response timeout is no more than one gap and one send's timeout, so even a
-  // webhook that has just arrived has no room for a gap.
-  it('lit, with all of Linq’s webhook timeout left: back to back', async () => {
-    expect(await mapGap('true', 'iMessage', LINQ_WEBHOOK_TIMEOUT_MS)).toBe(0);
+  // A fresh webhook has the whole timeout left. The short gap and one send both fit in it,
+  // so the second map bubble waits. A gap that does not fit is the case above.
+  it('lit, with all of Linq’s webhook timeout left: the short gap is taken', async () => {
+    expect(await mapGap('true', 'iMessage', LINQ_WEBHOOK_TIMEOUT_MS)).toBe(BUBBLE_GAP_MS);
   });
 
   it('positive control: lit, with the webhook deadline far off: the gap is taken', async () => {

@@ -1485,6 +1485,9 @@ describe.each(['/api/billing/checkout', '/api/promo/join/checkout'])('the real %
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-02T18:00:00.000Z') });
     vi.stubGlobal('fetch', fake.fetch);
     for (const [name, value] of Object.entries({
+      PLAN_V2_ENABLED: undefined,
+      GLOBAL_CONFIG: undefined,
+      EDGE_CONFIG: undefined,
       HOLIDAY_PROMO_ENABLED: 'true',
       PROMO_NEW_VISITOR_CHECKOUT_ENABLED: 'true',
       STRIPE_BILLING_REVOKE_ENABLED: undefined,

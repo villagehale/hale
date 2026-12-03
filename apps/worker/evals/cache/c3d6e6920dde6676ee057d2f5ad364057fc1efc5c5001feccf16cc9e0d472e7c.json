@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011ChdPSi7EnonGDJrtPszTD",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS6gYKEAgUGAI4AUIIdGhpbmtpbmcSDKCIvmrnzCxD51hIuhoMk7lcUZDjterc5yIKIjDczcUTqYKe+F0Pg0V41thvLYHUC0Ir104Sld2SgKc3z3TiBKcYP46X9Rv59OQd4MsqhwaA5UaAkHhkGFabFZqShpZ4DhEPFltzFsNJaorNKcwMHJQx19KPGWCd4X0RPN1yk4ifgwRG6ViR7q65JRmZrdNNTGYHISCr2YhTE8jT9m4yYKnLU8z8bz3b9AtxGHl4z/krRaaz8PqbW6h5wZMXfXqZunpOpvIXdp1c8jvRzwcBjUU44ToEjQqoDcOakjIVUObxFXr8szW0aGrhCyZEAXkCxg/ByWLZ1FU7BRuc6V0b5nOGa0eQjCAHMdM+URHkUZjXi24V/iFXd/oG6ELkD0+aYiVRscSmREVYlqE8tX+0TYmAQ7k+Plg0nlQ3nxmIk4byI2NL/nnws6ZML2vYw0IsfU8REkjRcdql4tdqbxXh1i2izuzVXYPSbOFCtyphdXoDxSN8h1JFERwfoLiW8rRvewsn9XhQBtK3OmBfrcFpJ9mdx69OsMGSvNBc04rph+bNBRiMTExXf7ivCUBjhtdjFVS0KAiVraJUi2cWjaIL61ajB7Lm9LIamjJA7iKzChPFUEnhdWLCwhee1zxHh8nvPmvWYMUMvxtLVxRAaP8OIVALEdzhyywoOGbONavQ4FiFjWrLqwH+lGbamduHfdEmV9PlKpQARW/+EvqjhyOJpa8kSdFQYEH3dOmhg5cAz8FMAaYyWG5AqAoDwGBzaV7KTfi+4d+fnAiSm4RhLQwnP1nJIYi5dafasUdhfDNmvB0Q/iJ70cX48ZJNaxOzbnNFYIZUPGeSKsjcYcNsc1q0deOBH1qYVol/H6io+Frh8qIrge+ol8HOYsgsiNDuph7WykG0BS/hepAI4RuZmRj1kVSWnIg7jMgvJWN0cxKXSaXGe3qTBI945kxV3ina1iTGWwCjD254W4/r7p4fxhCSvLYNe5EtldHW4VHDd1+qdkDoDIy4QJl4CTV1GLmWqI6l9Ngi7iA2avVvfVXhKQIRtW/UwS47DJKajx50hFdyCCNCd2f131dO1Uf/PdlspCJnkr8nIXna4/zbitetUI0078FNVO0G0XViJbNnhimMCbaYqmKVo7wmGAE="
+      },
+      {
+        "type": "text",
+        "text": "Nothing on your calendar Sunday, and it looks nice out, 27 and dry. Markham Museum has a Sunday drop-in for ages 6 to 12, listed as Sunday afternoon, which fits Lin. Their site doesn't give a price or an exact time, so check that before you go. [link-e88d48]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 235,
+      "cache_read_input_tokens": 26544,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 235,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 169,
+      "output_tokens_details": {
+        "thinking_tokens": 62
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 2799
+}

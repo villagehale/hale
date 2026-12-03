@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The off-switch was actually flipped this turn, for both send_email and reply_to_email, so \"C'est fait\" is true and not an overclaim. It answers in the parent's own language and register (tu), and the one plain line is exactly what this message needed. One small blemish: \"je ne enverrai\" should be elided to \"je n'enverrai\", a visible grammar slip in a one-line text.",
+    "score": 4
+  }
+}

@@ -163,6 +163,8 @@ export const AUDIT_VERBS = [
   // row the trail cannot describe, and an unnamed verb renders as "recorded an
   // update" for every row that carries it.
   'sms_canary_answered',
+  // The coach-path probe's composed reply. Recorded on the inbound, never sent.
+  'sms_canary_coach_reply',
   'sms_intake_inbound',
   'sms_intake_outbound',
   'first_touch_location_requested',
@@ -619,8 +621,7 @@ export const AUDIT_VERBS = [
   'activity_followup_sent',
   // VIL-682 · whether a promise went on the deep queue at question time.
   'activity_deep_dispatched',
-  // VIL-717 · a slow ask's ack stated a time (the promise), how that promise was settled
-  // when its time came, and the one late note when the answer did not come in time.
+  // Historical. Hale no longer writes these. The verbs stay so old audit rows still read.
   'ack_eta_promised',
   'ack_eta_deadline',
   'ack_eta_late_note_sent',
@@ -879,6 +880,10 @@ const VERBS: Record<AuditVerb, Verb> = {
   sms_reply_received: { sentence: 'you texted Hale', family: 'note' },
   sms_reply_sent: { sentence: 'Hale texted you back', family: 'note' },
   sms_canary_answered: { sentence: 'Hale answered its own service check', family: 'note' },
+  sms_canary_coach_reply: {
+    sentence: 'Hale kept the reply it composed for its own service check',
+    family: 'note',
+  },
   sms_intake_inbound: { sentence: 'you texted Hale while getting set up', family: 'note' },
   sms_intake_outbound: { sentence: 'Hale texted you while getting set up', family: 'note' },
   first_touch_location_requested: {
@@ -2320,9 +2325,9 @@ const VERBS: Record<AuditVerb, Verb> = {
     sentence: 'Hale started a closer look at an activity question',
     family: 'note',
   },
-  // VIL-717. Hidden from the trail via INTERNAL_TRAIL_VERBS and kept out of the family-wide
-  // export: all three are about one adult's own ask, and carry that adult as their audience.
-  // The ack itself is the reply row History already shows.
+  // Historical. Hale no longer writes these. Hidden from the trail via INTERNAL_TRAIL_VERBS
+  // and kept out of the family-wide export: all three are about one adult's own ask, and
+  // carry that adult as their audience. Old rows still read.
   ack_eta_promised: {
     sentence: 'Hale told you when to expect an answer',
     family: 'note',

@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011CheA5KgmZKcTVondy2FZv",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS/AkKEAgUGAI4AUIIdGhpbmtpbmcSDGWloyTJN3s61OmDDxoM4gmfvHqp0+H1RH/EIjDNJJR5FKDhnUi6Hs+FD0FS2ZbfOrwTO9s+y2u0t4Seqk0Hdqd4BMadBK+HCQEgWlIqmQmOOR1PcaGY6LrZSAuMQu1543yAJiq0RNZjwN9oLYfQqbCviLhjiCBE0taOLeyykS6Gx/fsAeo79KSohTb43TYgfcs4h7kpSVj958o5/fHd6HyiYgBBf7NkGLkhp/clLtc5r8Q53BzMOdNSq8SKzgZNn0pV/HZB1EQHlK7VaUnspZ16yJhrGmcsCjtV8Wc/Bo7ZNtu3YSiZQqfrH720xpimRlVDhngT2ryk8xBTisSxQO8tD6QeruShEZeAVc5yjGTI5BB4ydS2nJKi8MoUcBfEHv1vAUmgcGvijHjkWwGdRFp75CtswIK44VT6o5ONBoSdCg9DwLk+EbeR8RYFAUM4bYaJ/+ZF+gJ9USkMOgIkOAEGv6aTLm6TQAPYJIBOofUNLb7cq50v4U5DZa88dHMxrVtrgM+SWTVyQ4WSdMm268JXIN4Cbca+3WC5EA67wm3ZTpiNGxi7PwXDGurXZSRs0gffMLpzUzOQrSZF36Brfn/4Vzo77c2co5mAiGa4XSRh6s4MjskyMdKrr5EqjoZ1CR8v/oKGaSGs9lE7c6z/eLkFUpxh5hj/kA3HVuYl31UqUVdxJnxCbplENQ9jSA5UG0Q8OPYCg/QhAOS8Skg9+GMHQkFMG+cE5h5f/1SwxfPww0H6gOGUwdN6KrQKeR7r2vaktoBIO29L/cJaC0vvpQc24TTfNgnJ6oLMo+4hT0YiodDdMwO1SSh8uzJCn7JY1A3ZFdShFRovu2Ep+NYqNHpcfG7JC6rN6j583W+gkaAFzAlaE5MLGs86Y6cKNApB7luQQc0kMmt1Km/X9LKbc47IgqhvMwSoQKVG3/Gcl0wdRvaOnOh8/S11emRgYDaq/n9PdP3xEwb7m4g8P8yqYXAx16nf98TAWqzWbbNe3hq585F8cHG4bImYUZQ/UjC5DTE71E4QwTzhRn+r/sQvstIlawmZY0M8G/21xyqEG0uiqvR+0hQuYtbUBUX8A34lvHfGhRAR7fOjpQnFXuKo1z24Aw9BrnY9zdp2yiobHo9YxEiSoOege29fqMFcrz6kEjGPyKWuKRlyr8YxYJ1NsI2PPyYspoK8OwjqIt6JKl103krjmQb1ZXDs3AUG3RFQOoh62o+WJRPZ7FwkttaC5WvPgZYOZwE5giwC5PP/aBEA3yq1B7KmcYUH2j29nnXhme70kF8+sCg/CMSj67TQuT744Zbv2qohe7yBqzanQyvWWOEbhevcuCq3XV19urEZdGd96rQu19wwz+PdIX8hdaFKoHbemJhVFtxR+PVFkuU/W5u5HVMh961IzWK4WGIlKiLCnoNlhIUAupyopSkgvjxLpplHA+cPKvGPAcPYjB4YeeLNVtMJm6LVE3dZwivIgetK4JG6X0m7hsY/J6puD/0stGaFPGA1Zrj8YScAI8zP6kexqssDZnK3wJwSE2vN4n+rcQHAeo4jO4tLoR3EhmZKoIX/xk0nR+yP7w2Vzb3QznA19wumIfdiUmJq+/0ZrjdDvICcCyJv3ox8VoOV1coC/UDyFl+CmRDAfWKEJsjY5kPZcn5R8iMFSKmmLZI8nhmILimeducaGAE="
+      },
+      {
+        "type": "text",
+        "text": "Jordan, Maya's swim is Saturday at 11:00am at Y on Main, and Dana can't make the pickup. Can you take it?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 696,
+      "cache_read_input_tokens": 19708,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 696,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 263,
+      "output_tokens_details": {
+        "thinking_tokens": 214
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

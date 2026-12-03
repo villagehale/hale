@@ -3,6 +3,8 @@ import { type Database, schema } from '@hale/db';
 import { type SQL, and, eq, inArray, isNull } from 'drizzle-orm';
 import { groupLineLabels, noteMessage, noteSendFailed } from '~/lib/analytics/product-hooks';
 import { captureAgentError } from '~/lib/analytics/server-capture';
+import { katProactiveBubblesEnabled } from '~/lib/channel/coach/bubbles';
+import { pageBubbles } from '~/lib/channel/coach/reply';
 import { dutySyncLine, dutyTitleMayBeSpoken } from '~/lib/channel/coparent/duty/sync-line';
 import { isGarbledRefusal, recordGarbledRefusal } from '~/lib/channel/garbled-refusal';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
@@ -210,6 +212,15 @@ function isCoparentAsk(body: string): boolean {
  *
  * `replyIn` is a later answer to an ask made in a 1:1 chat: it goes back into that
  * chat on the legacy transport, threaded, and never to the household group.
+ *
+ * `pages` are the addresses code put on `body`. With `kat-proactive-bubbles` lit the body
+ * goes out the way a friend texts it ({@link pageBubbles}): each page a bubble of its own
+ * right after its words, one bubble per paragraph. Each bubble is its own send, in order,
+ * keyed `<sendKey>:<i>` so a retry is answered by Linq without a second bubble. Media and
+ * the thread go on the first. The result is the first bubble's. A later bubble that is
+ * held or skipped stops the set, logged, and the first still counts as sent; one that
+ * throws is rethrown when the set is keyed (a retry sends only what did not go) and
+ * otherwise stops the set the same way.
  */
 export async function deliverFamilyOutbound(
   database: Database,
@@ -227,7 +238,66 @@ export async function deliverFamilyOutbound(
     now?: Date;
     /** This send's identity at Linq, for a caller that may retry it. */
     sendKey?: string;
+    /** The addresses code put on `body`, each sent as its own bubble when lit. */
+    pages?: readonly string[];
   },
+): Promise<FamilyOutboundDelivery> {
+  const bubbles =
+    input.pages && input.pages.length > 0 && katProactiveBubblesEnabled(input.familyId)
+      ? pageBubbles(input.body, input.pages)
+      : [];
+  if (bubbles.length < 2) return deliverOneBody(database, input);
+  // One door for the whole set, read once: every bubble goes where the first one went.
+  const target: FamilyOutboundTarget = input.replyIn
+    ? { channel: 'legacy' }
+    : (input.target ?? (await familyOutboundTarget(database, input.familyId)));
+  const first = await deliverOneBody(database, {
+    ...input,
+    target,
+    body: bubbles[0] as string,
+    ...(input.sendKey ? { sendKey: `${input.sendKey}:0` } : {}),
+  });
+  if (first.status !== 'sent') return first;
+  for (let index = 1; index < bubbles.length; index += 1) {
+    // Media and the thread ride the first bubble only.
+    const { mediaUrls: _media, replyIn: _thread, ...rest } = input;
+    try {
+      const next = await deliverOneBody(database, {
+        ...rest,
+        target,
+        body: bubbles[index] as string,
+        // Past the quiet-hours check the first bubble already passed: one set, one door.
+        bubbleKind: 'uncapped',
+        ...(input.sendKey ? { sendKey: `${input.sendKey}:${index}` } : {}),
+      });
+      if (next.status !== 'sent') {
+        console.warn(
+          { familyId: input.familyId, bubble: index, status: next.status },
+          'family outbound: a later bubble did not go - the set stops here',
+        );
+        break;
+      }
+    } catch (err) {
+      // Keyed, a retry of the whole set is safe: Linq answers the bubbles that went without
+      // sending them again. Unkeyed, a retry would send the first bubble twice.
+      if (input.sendKey) throw err;
+      console.warn(
+        {
+          familyId: input.familyId,
+          bubble: index,
+          err: err instanceof Error ? err.name : 'unknown',
+        },
+        'family outbound: a later bubble failed - the set stops here',
+      );
+      break;
+    }
+  }
+  return first;
+}
+
+async function deliverOneBody(
+  database: Database,
+  input: Parameters<typeof deliverFamilyOutbound>[1],
 ): Promise<FamilyOutboundDelivery> {
   const target: FamilyOutboundTarget = input.replyIn
     ? { channel: 'legacy' }

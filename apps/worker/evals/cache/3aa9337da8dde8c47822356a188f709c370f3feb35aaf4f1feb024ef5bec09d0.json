@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "routine development/health question about whether an eye exam is due at 18 months, guidance not a reported symptom",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 3248,
+  "usage": {
+    "input_tokens": 52,
+    "output_tokens": 193,
+    "cache_read_input_tokens": 10417,
+    "cache_creation_input_tokens": 0
+  }
+}

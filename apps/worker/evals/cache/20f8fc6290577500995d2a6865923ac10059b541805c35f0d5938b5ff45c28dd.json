@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text matches two swim lessons, so asking which one and drafting nothing is the correct handling. Both details come from the week, the reply asks one question and then stops. A short, exact answer.",
+    "score": 5
+  }
+}

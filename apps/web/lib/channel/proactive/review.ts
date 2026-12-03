@@ -1705,6 +1705,7 @@ async function sendChosen(
       target: copy.target,
       fetch: deps.fetch,
       now,
+      pages: copy.items.flatMap((item) => (item.sourceUrl ? [item.sourceUrl] : [])),
     });
     if (delivered.status !== 'sent') {
       if (delivered.status === 'skipped') {

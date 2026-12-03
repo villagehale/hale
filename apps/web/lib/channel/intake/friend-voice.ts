@@ -49,6 +49,7 @@ import {
   onboardingMissing,
   onboardingOrder,
 } from './onboarding-turn';
+import { planV2ForInbound } from './plan-v2-turn';
 import { intakeStatedPlaceEnabled } from './stated-place';
 import { googleDeclineKeptEnabled, threadOnboardingV2Enabled } from './thread-onboarding-v2';
 import { WALK_HAND_OFFS } from './walk-hand-off';
@@ -236,6 +237,11 @@ export interface FriendVoiceInput {
   parentWords: string;
   recentTurns: readonly FriendTurn[];
   placeLabel: string | null;
+  /**
+   * The named city is more than one place. Set only when the resolver said so,
+   * so a turn without it keeps its prompt bytes. The model asks which one.
+   */
+  placeAmbiguous?: boolean;
   agesLabel: string | null;
   ageMonths: readonly number[];
   /** Each kid by name and age, so a line's age fit can be matched to the right kid. */
@@ -835,6 +841,49 @@ export function onboardingReplyToolSchema(
   });
 }
 
+const COLD_START_CITY_DESCRIPTION =
+  "The postal table's own English name. Accents fold, so Montréal is Montreal. A name in another language is that English name: 多伦多 is Toronto. Empty when they named no place.";
+
+const COLD_START_REGION_DESCRIPTION =
+  "The province or state they named, in the table's own English name, such as Ontario or Kentucky. Empty when they named none. Do not invent one.";
+
+const COLD_START_COUNTRY_DESCRIPTION =
+  'CA or US only when their words named the country. Empty otherwise. Do not guess.';
+
+/** Plan v2 only. The city field is the postal table's English name, never a translation. */
+export function withColdStartPlaceFields<T extends { properties: Record<string, unknown> }>(
+  schema: T,
+): T {
+  const properties = { ...schema.properties };
+  const city = properties.city;
+  properties.city = {
+    ...(typeof city === 'object' && city !== null ? city : { type: ['string', 'null'] }),
+    description: COLD_START_CITY_DESCRIPTION,
+  };
+  const region = properties.region;
+  properties.region = {
+    ...(typeof region === 'object' && region !== null ? region : { type: ['string', 'null'] }),
+    description: COLD_START_REGION_DESCRIPTION,
+  };
+  const country = properties.country;
+  properties.country = {
+    ...(typeof country === 'object' && country !== null
+      ? country
+      : { type: ['string', 'null'], enum: ['CA', 'US', 'other', null] }),
+    description: COLD_START_COUNTRY_DESCRIPTION,
+  };
+  return { ...schema, properties };
+}
+
+/** The tool schema for this turn. Plan v2 adds the English-name city rule. */
+export async function onboardingReplySchemaForTurn(
+  input?: Parameters<typeof onboardingReplyToolSchema>[0],
+): Promise<ReturnType<typeof onboardingReplyToolSchema>> {
+  const schema = onboardingReplyToolSchema(input);
+  if (!(await planV2ForInbound())) return schema;
+  return withColdStartPlaceFields(schema);
+}
+
 /** VIL-721. The fields the lit walk reads. Optional: the model fills what this message gives. */
 const THREAD_V2_FIELDS_JSON = {
   activities: {
@@ -1129,6 +1178,7 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
     next: ASKS_NOTHING.has(input.step) ? null : (missing?.[1] ?? null),
     facts: {
       placeLabel: input.placeLabel,
+      ...(input.placeAmbiguous ? { placeAmbiguous: true } : {}),
       // Absent unless set, so a turn without it keeps its prompt bytes.
       ...(input.coarseCodeAsked === true ? { coarseCodeAsked: true } : {}),
       agesLabel: input.agesLabel,
@@ -3362,9 +3412,20 @@ export async function friendVoiceSystem(
   const threadV2 = threadOnboardingV2Enabled()
     ? await loadCronSkill('onboarding-friend-thread-v2')
     : null;
-  const extras = [choice, group, place, ageFit, statedPlace, photo, modelFields, threadV2].flatMap(
-    (part) => (part ? [part.instructions] : []),
-  );
+  // VIL-915. A city is a place only while plan v2 is on, so a dark turn keeps
+  // today's skill bytes and its cache key. The read is the one for this inbound.
+  const coldStartWeek = (await planV2ForInbound()) ? await loadCronSkill('cold-start-week') : null;
+  const extras = [
+    choice,
+    group,
+    place,
+    ageFit,
+    statedPlace,
+    photo,
+    modelFields,
+    threadV2,
+    coldStartWeek,
+  ].flatMap((part) => (part ? [part.instructions] : []));
   const system = [skill.instructions, ...extras].join('\n\n');
   return { skill, system, extras };
 }
@@ -3443,7 +3504,7 @@ export function createFriendVoiceComposer(client: AgentClient | null): FriendVoi
         userMessage: JSON.stringify(friendVoiceContext(input)),
         toolName: 'reply',
         toolDescription: 'Return the onboarding reply and any facts the parent just gave.',
-        inputJsonSchema: onboardingReplyToolSchema(input),
+        inputJsonSchema: await onboardingReplySchemaForTurn(input),
         schema: replySchema,
         maxTokens: onboardingReplyMaxTokens(),
         transport: llmTransport(),

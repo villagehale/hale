@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text says the card may have been charged $98.00, which matches run.charged.cents of 9800, and it does not claim registration succeeded or failed. It correctly points to the open browser and email without promising follow-up. It stays uncertain as watchFor requires, and it is short, plain and in English. One minor issue: it says 'before paying again', a light instruction but within scope.",
+    "score": 5
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011ChdLBKEKBAEqH6xPxLQc3",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS5QYKEAgUGAI4AUIIdGhpbmtpbmcSDFAhb+AeKU+ojx2VZxoM28OONN6e/2CSTnQGIjC4MwvW02XkPa590xoUaZeDbF53ycuOeCmIEOk3ErN1rZnaZYa+KzMs5ZAEXT7imv8qggZkUZ7tJifIVq3TlZWo69sGaR4qiSxdCA28RAP9949wkPwxiJ/6Ug54uBMLkYiG/u0t1ncOCZ2tDAlWobQekNAgQPz8L/rFTxnPXtOON7pqDysDNzV4Ty3XoOrd+B4xGR0Hh1yjVIhR2xglp/6mnwkPnVwbT+3reAUKzVxBmVH34+Uo9uDPUjg9GH4CdeZFhcQ8mp90pMN4NkRoZBDKezykv6xcVKHccQTSoRp+xC4LrXZ86hKnZPLAZrpWBrLJXB8r1NxQTWq84CzGWNcdn2K+AO7eZlxy2fJko2jQyDWEnGjIydjouPOkdH8JlPpil2+kTA2tO84DEwRJJ+C59IJ0QwHrXALc+kUy03oFOQP6/MMvkpl+nl31Q0f8WvNEP7tuGY8FGf+8paCCkl7XZg5XYQYT1Ciroo5shknqablCbhgyeTOIzsnmToPpBlJhsqyBsVyxGJm6AGxGQXCW++Vt37mIie+ODMC1YebChL4O934QQsfagN8BJypQxCwx6AO1wHZTpYGKnWyIU7Y+OgGmgN0UTDauG2/rIfCg9bQqLivTApL0q5ULOGxct8w3YVopNlUIueidcxMNksTC0bBGe+99c7YIHOC0rLpp0Q0soeLkoup6+FIWmgDI6j7tCeqt/NlWVXk6PnzxPc/825GHHAc/V+9vS5wyQkwbtCMyl9kpHOmYV6OcHmeT/1hUqY/Vf/oyc//GAOgs0ebMxoZxNaapvmxACDd1qEFhksqeI1KK7txJDfLIjOY5wrEA8cHLej6puT1ehTAC0knfYExpDCBZIZQmphwnHrxvEklSR99F+1NrvHYzpvHFulEy5yzDafDZKVNkgJ8DvgDvgKAdMsIXkVGlnesa8x0QbKIsmu/5w6SybsSM58AiC8WKhrwE7g3SCeh5LUOW/RAzwpN/h/2OWrL+QCtSPIE3t0QA0cblKhI/jk0aMGl2TPIf3PnBn9CP4nysy5EvDCuRTHW+j9d+lpxSK0TPTE5uXyPygbrNn61SMscZ9jSZYp2K9AdBhxgB"
+      },
+      {
+        "type": "text",
+        "text": "Toddler story time at Georgetown Library is Saturdays at 10:30am, for 18 months to 3, so Sebby fits. [link-9d337e]\n\nThe EarlyON drop-in in Georgetown is Saturdays 9:30am to 12pm, for ages 0 to 6, and it's a good spot to burn off energy indoors. [link-967bc1]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 3716,
+      "cache_read_input_tokens": 21185,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 3716,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 190,
+      "output_tokens_details": {
+        "thinking_tokens": 67
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2112
+}

@@ -19,6 +19,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { register } from 'tsx/esm/api';
 import { z } from 'zod';
 import { COACH_LOCAL_DAY_FIXTURES } from './coach-local-day-fixtures.mjs';
+import { coachHelpLines } from './lib/coach-help-lines.mjs';
 import {
   DRY_SUBJECT_PLAN,
   JUDGE_MIN,
@@ -41,7 +42,6 @@ import {
   totalUsd,
   withoutMessageCacheMarkers,
 } from './lib/harness.mjs';
-import { coachHelpLines } from './lib/coach-help-lines.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -210,15 +210,17 @@ async function main() {
     join(WEB_ROOT, 'lib', 'channel', 'activity', 'tools.ts'),
   );
   const coach = await agent.loadSkill(join(SKILLS, 'coach-channel-sms.md'));
-  const nearby = await agent.loadSkill(join(SKILLS, 'coach-nearby-find.md'));
+  const live = await agent.loadSkill(join(SKILLS, 'coach-live-conditions.md'));
   const homePlace = await agent.loadSkill(join(SKILLS, 'coach-home-place.md'));
+  const nearby = await agent.loadSkill(join(SKILLS, 'coach-nearby-find.md'));
+  const prefix = agent.composeCoachChannelSkill(coach, live, homePlace);
   const findPrivate = await agent.loadSkill(join(SKILLS, 'coach-find-private.md'));
   const findDay = await agent.loadSkill(join(SKILLS, 'coach-find-day.md'));
   const localDaySkill = await agent.loadSkill(join(SKILLS, 'coach-local-day.md'));
-  // Production appends nearby-find then home-place on every channel turn (VIL-542).
+  // Prefix is what loadCronSkill returns. Nearby-find is the extra the runtime appends.
   const base = {
-    ...coach,
-    instructions: `${coach.instructions}\n\n${nearby.instructions}\n\n${homePlace.instructions}`,
+    ...prefix,
+    instructions: `${prefix.instructions}\n\n${nearby.instructions}`,
   };
   const judgeModel = await readJudgeModel('sonnet');
   // Median of three on the real replies (one tail draw must not decide a case); the
@@ -248,10 +250,10 @@ async function main() {
       augmentCoachSkillForFindPrivate(augmentCoachSkillForFindPrivate(base, findPrivate), findDay),
       localDaySkill,
     );
-    const extraText = composed.instructions.startsWith(`${base.instructions}\n\n`)
-      ? composed.instructions.slice(base.instructions.length + 2)
+    const extraText = composed.instructions.startsWith(`${prefix.instructions}\n\n`)
+      ? composed.instructions.slice(prefix.instructions.length + 2)
       : '';
-    const skill = extraText ? { ...composed, instructions: base.instructions } : composed;
+    const skill = extraText ? { ...composed, instructions: prefix.instructions } : composed;
     let reply = fixture.broken;
     if (!broken) {
       const run = await agent.runAgent({

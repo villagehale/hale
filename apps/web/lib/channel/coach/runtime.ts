@@ -7,6 +7,7 @@ import {
   type RunAgentResult,
   type Skill,
   agentRunCostUsd,
+  pickLane,
   pickModel,
   runAgent,
   withoutMark,
@@ -141,7 +142,7 @@ import {
 } from '~/lib/signup/offer-tool';
 import { registrationPreflightEnabled } from '~/lib/signup/terms/flag';
 import { traceAgentRun } from '~/lib/telemetry/langfuse';
-import { linkRef } from './activity-links';
+import { attachLinks, linkRef } from './activity-links';
 import { augmentCoachSkillForAutonomySwitchOff } from './autonomy-switch-off-tool';
 import { augmentCoachSkillForBubbles } from './bubbles';
 import {
@@ -184,6 +185,7 @@ import {
 } from './local-day';
 import { familyLocalNow } from './local-now';
 import { appendNoGroupRelaySkill, group1to1NoGroupRelayEnabled } from './no-group-relay';
+import { withinBudget } from './optional-read';
 import {
   type ReactionChoice,
   augmentCoachSkillForReactions,
@@ -245,6 +247,11 @@ import { augmentCoachSkillForVoiceMemos, replyAsVoiceMemoTool } from './voice-me
 /** The whole turn's model budget. Six steps is enough for lookup_week → resolve → two
  * drafts → answer, and a hard stop short of a loop that would outrun the ack. */
 const MAX_STEPS = 6;
+
+/** A last answer on the cheap lane, after the coach lane has already failed twice.
+ * Short on purpose: the parent is waiting, and a later redelivery still answers
+ * if this call does not. */
+const CHEAP_ANSWER_TIMEOUT_MS = 12_000;
 /**
  * The whole COMPLETION budget for one step — thinking, tool calls, and text share it.
  *
@@ -593,8 +600,8 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
           );
         }
       };
-      const failed = (message: string, cause?: unknown): ChannelTurnFailed =>
-        new ChannelTurnFailed(message, { cause, draftedActionIds });
+      const failed = (message: string, cause?: unknown, untouched = false): ChannelTurnFailed =>
+        new ChannelTurnFailed(message, { cause, draftedActionIds, untouched });
 
       const now = ports.now();
       const unread: string[] = [];
@@ -608,6 +615,34 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
           return fallback;
         }
       };
+      // E7: optional reads that need nothing from the transcript or the find read
+      // start now, beside the loaders below, and each has a short budget. A slow
+      // one is left out of this turn rather than holding the first bubble.
+      const loadOwedCorrections = ports.loadOwedCorrections;
+      const privateSignupAskWaiting = ports.privateSignupAskWaiting;
+      const owedCorrectionsRead = withinBudget(
+        'owed_corrections',
+        turn.audience === 'group' || !loadOwedCorrections
+          ? []
+          : readOr(
+              'loadOwedCorrections',
+              () => loadOwedCorrections(turn.familyId, turn.parentUserId),
+              [],
+            ),
+        [] as OwedCorrection[],
+      );
+      const signupWaitingRead = withinBudget(
+        'signup_waiting',
+        turn.audience === 'group' && privateSignupAskWaiting
+          ? readOr('privateSignupAskWaiting', () => privateSignupAskWaiting(turn), false)
+          : false,
+        false,
+      );
+      const calendarYesRead = withinBudget(
+        'calendar_yes',
+        calendarYesFactForTurn(ports, turn),
+        null as CalendarYesFact | null,
+      );
       let loadedSkill: Awaited<ReturnType<ChannelCoachPorts['loadSkill']>>;
       try {
         loadedSkill = await ports.loadSkill(turn.parentUserId, turn.familyId);
@@ -629,7 +664,11 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
             [],
           ),
           loadTimeZone ? readOr('loadTimeZone', () => loadTimeZone(turn.familyId), null) : null,
-          loadForecast ? readOr('loadForecast', () => loadForecast(turn.familyId), []) : [],
+          withinBudget(
+            'forecast',
+            loadForecast ? readOr('loadForecast', () => loadForecast(turn.familyId), []) : [],
+            [] as ForecastDay[],
+          ),
           // A group reply goes to everyone in it, so the province a health line names is not
           // said there: a group turn is told the lines for a family Hale cannot place.
           turn.audience === 'group'
@@ -644,16 +683,24 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
       // family context and the other reads rather than in front of them.
       const loadProviderWatch = ports.loadProviderWatch;
       const [providerWatch, emailLit, { findTurn }, familyContext] = await Promise.all([
-        loadProviderWatch
-          ? readOr('loadProviderWatch', () => loadProviderWatch(turn.familyId, now), [])
-          : [],
-        emailReader
-          ? readOr(
-              'emailReader.connected',
-              () => emailReader.connected(turn.familyId, turn.parentUserId),
-              false,
-            )
-          : false,
+        withinBudget(
+          'provider_watch',
+          loadProviderWatch
+            ? readOr('loadProviderWatch', () => loadProviderWatch(turn.familyId, now), [])
+            : [],
+          [] as ProviderWatchContext[],
+        ),
+        withinBudget(
+          'email_connected',
+          emailReader
+            ? readOr(
+                'emailReader.connected',
+                () => emailReader.connected(turn.familyId, turn.parentUserId),
+                false,
+              )
+            : false,
+          false,
+        ),
         ports.readFindTurn({ text: turn.body, transcript }),
         readOr(
           'loadContext',
@@ -696,44 +743,67 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
           : loadedSkill;
       // VIL-510: nearby-find voice + link rules ride as an addendum so the disk
       // coach-channel-sms bytes (and every eval recording keyed on them) stay put.
-      const nearbyFind = await loadCronSkill('coach-nearby-find');
-      // Postal town is home. A separate file so the standing coach-channel recordings,
-      // keyed on sms + nearby-find, stay put until they are re-recorded.
-      const homePlace = await loadCronSkill('coach-home-place');
-      // VIL-744: overrides the way out in "When they doubt you", on every turn. Dark, the
-      // skill text and its recordings are unchanged.
+      // Home place and live conditions are already in groupedSkill. These addenda
+      // stay extras. Load them together: they are independent disk reads on the
+      // first-bubble path (E7).
+      const [
+        nearbyFind,
+        noStopSkill,
+        findPrivate,
+        findDay,
+        contactCard,
+        experienceCardSkill,
+        voiceMemoSkill,
+        emailSkill,
+        localDaySkill,
+        ageFitSkill,
+        noRelaySkill,
+        owedCorrections,
+        signupWaiting,
+        calendarYes,
+      ] = await Promise.all([
+        loadCronSkill('coach-nearby-find'),
+        noStopKeywordCopyEnabled() ? loadCronSkill('coach-no-stop-keyword') : null,
+        findTurn ? loadCronSkill('coach-find-private') : null,
+        findTurn ? loadCronSkill('coach-find-day') : null,
+        turn.inboundMedia?.some((part) => part.kind === 'contact')
+          ? loadCronSkill('contact-card-read')
+          : null,
+        cardsLit ? loadCronSkill('experience-card-coach') : null,
+        voiceLit ? loadCronSkill('coach-voice-memo') : null,
+        emailLit ? loadCronSkill(READ_EMAIL_SKILL) : null,
+        Object.keys(localDay).length > 0 ? loadCronSkill('coach-local-day') : null,
+        turn.audience !== 'group' && ageFitCorrectionEnabled()
+          ? loadCronSkill('age-fit-correction')
+          : null,
+        turn.audience !== 'group' && group1to1NoGroupRelayEnabled()
+          ? loadCronSkill('coach-no-group-relay')
+          : null,
+        owedCorrectionsRead,
+        signupWaitingRead,
+        calendarYesRead,
+      ]);
+      const correctionSkill =
+        owedCorrections.length > 0 ? await loadCronSkill('coach-capability-correction') : null;
+      const askInPrivate =
+        signupWaiting === true ? await loadCronSkill('coach-signup-group') : null;
+      // Do not append coach-home-place again. Append order below is unchanged
+      // so system bytes, and the recordings keyed on them, stay put.
       const baseSkill = appendNoStopKeywordSkill(
         {
           ...groupedSkill,
-          instructions: `${groupedSkill.instructions}\n\n${nearbyFind.instructions}\n\n${homePlace.instructions}`,
+          instructions: `${groupedSkill.instructions}\n\n${nearbyFind.instructions}`,
         },
-        noStopKeywordCopyEnabled() ? await loadCronSkill('coach-no-stop-keyword') : null,
+        noStopSkill,
       );
-      // coach-nearby-find itself stays byte-identical, so coach-channel and
-      // group-privacy recordings stay keyed on the prompt they already have.
-      const findPrivate = findTurn ? await loadCronSkill('coach-find-private') : null;
-      // VIL-567: the same gate, so a bare find reads its day from the thread.
-      const findDay = findTurn ? await loadCronSkill('coach-find-day') : null;
-      // Dark and group turns pass null: the disk skill object is unchanged (VIL-497).
-      // Lit 1:1 appends experience-card-coach so citing a ref is not a substitute for
-      // the card when the answer is one venue's page (VIL-500).
-      // VIL-482. Only a turn that carried a .vcf gets this addendum. Anything else
-      // keeps the same skill object, so coach-channel and group-privacy recordings
-      // stay keyed on the bytes they already have.
-      const contactCard = turn.inboundMedia?.some((part) => part.kind === 'contact')
-        ? await loadCronSkill('contact-card-read')
-        : null;
       const composedSkill = augmentCoachSkillForContactCard(
         augmentCoachSkillForReadEmail(
           augmentCoachSkillForFindPrivate(
             augmentCoachSkillForFindPrivate(
               augmentCoachSkillForGroupLeave(
                 augmentCoachSkillForVoiceMemos(
-                  augmentCoachSkillForExperienceCards(
-                    baseSkill,
-                    cardsLit ? await loadCronSkill('experience-card-coach') : null,
-                  ),
-                  voiceLit ? await loadCronSkill('coach-voice-memo') : null,
+                  augmentCoachSkillForExperienceCards(baseSkill, experienceCardSkill),
+                  voiceMemoSkill,
                 ),
                 leaveLit,
               ),
@@ -741,7 +811,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
             ),
             findDay,
           ),
-          emailLit ? await loadCronSkill(READ_EMAIL_SKILL) : null,
+          emailSkill,
         ),
         contactCard,
       );
@@ -767,69 +837,26 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         turn.audience !== 'group' && familyContext.memoryFacts.some((fact) => fact.seenIn)
           ? await appendFactSourceSkill(coparentSkill)
           : coparentSkill;
-      // VIL-435: the local-day addendum rides only when a day fact does.
-      const dayedSkill = augmentCoachSkillForLocalDay(
-        sourcedSkill,
-        Object.keys(localDay).length > 0 ? await loadCronSkill('coach-local-day') : null,
-      );
-      // VIL-303: a 1:1 turn may say a deferred capability is not real yet while one is
-      // dark, and carries a correction while this parent is owed one. A group turn does
-      // neither: the no and its correction belong to the parent who heard the no.
+      const dayedSkill = augmentCoachSkillForLocalDay(sourcedSkill, localDaySkill);
       const darkNow = turn.audience === 'group' ? [] : darkCapabilities(turn.familyId);
-      const loadOwedCorrections = ports.loadOwedCorrections;
-      const owedCorrections =
-        turn.audience === 'group' || !loadOwedCorrections
-          ? []
-          : await readOr(
-              'loadOwedCorrections',
-              () => loadOwedCorrections(turn.familyId, turn.parentUserId),
-              [],
-            );
       const skill = augmentCoachSkillForCapabilities(dayedSkill, {
         declined: darkNow.length > 0,
-        correction:
-          owedCorrections.length > 0 ? await loadCronSkill('coach-capability-correction') : null,
+        correction: correctionSkill,
       });
       const declined: DeferredCapability[] = [];
       const corrected: DeferredCapability[] = [];
-      // VIL-568: age-fit correction rides only on a 1:1 turn with the flag on.
-      // Dark and group turns keep the skill bytes they already had.
-      const withAgeFit = appendAgeFitCorrectionSkill(
-        skill,
-        turn.audience !== 'group' && ageFitCorrectionEnabled()
-          ? await loadCronSkill('age-fit-correction')
-          : null,
-      );
-      // VIL-577: a 1:1 yes or ask to tell the group rides only with the flag on.
-      // Dark and group turns keep the skill bytes they already had. The aside
-      // already never offers; this is the later coach turn.
-      const withNoRelay = appendNoGroupRelaySkill(
-        withAgeFit,
-        turn.audience !== 'group' && group1to1NoGroupRelayEnabled()
-          ? await loadCronSkill('coach-no-group-relay')
-          : null,
-      );
-      // VIL-447: list reply tone rides last, and only on a group turn with the flag on.
-      // Dark and 1:1 turns keep the skill bytes they already had.
+      const withAgeFit = appendAgeFitCorrectionSkill(skill, ageFitSkill);
+      const withNoRelay = appendNoGroupRelaySkill(withAgeFit, noRelaySkill);
       const withGroupLists =
         turn.audience === 'group' && groupSharedListsEnabled()
           ? await appendGroupListsReply(withNoRelay)
           : withNoRelay;
-      // VIL-715: a registration is answered in the asker's own thread, never in a group.
-      const askInPrivate =
-        turn.audience === 'group' && (await ports.privateSignupAskWaiting?.(turn)) === true
-          ? await loadCronSkill('coach-signup-group')
-          : null;
       const coachSkill = askInPrivate
         ? {
             ...withGroupLists,
             instructions: `${withGroupLists.instructions}\n\n${askInPrivate.instructions}`,
           }
         : withGroupLists;
-      // VIL-889. Before the model writes: a calendar add that is still only a
-      // draft, and whether a calendar is connected. Absent on a dark turn, a
-      // group, and a family with no such draft, so those prompt bytes stay put.
-      const calendarYes = await calendarYesFactForTurn(ports, turn);
 
       // NO app link anywhere on this path, deliberately. The thread does the work and
       // the app is the receipts room a parent never needs, so a reply that sends them
@@ -1166,6 +1193,76 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 );
                 return runCoach(coachBlocks, coachContext, true);
               };
+              const nothingWritten = () => !toolActed && draftedActionIds.length === 0;
+              let answeredOnCheapLane = false;
+              const answerOnCheapLane = async (why: unknown): Promise<RunAgentResult> => {
+                const lane = pickLane('answer');
+                let last: unknown = why;
+                for (let attempt = 0; attempt < 2; attempt++) {
+                  console.error(
+                    { ...contextFault(last), lane: 'answer', attempt },
+                    'coach: cheap retry',
+                  );
+                  const cap = AbortSignal.timeout(CHEAP_ANSWER_TIMEOUT_MS);
+                  const parentSignal = currentTurnSignal();
+                  const signal = parentSignal ? AbortSignal.any([parentSignal, cap]) : cap;
+                  try {
+                    const next = await ports.runAgent({
+                      skill: { ...skillForAgent, instructions: prefix },
+                      context: dropOptionalCoachContext(coachContext),
+                      tools,
+                      client: ports.client(),
+                      maxSteps: MAX_STEPS,
+                      maxTokens: MAX_TOKENS,
+                      strictTools: false,
+                      lane,
+                      toolContext: { familyId: turn.familyId, actor: turn.parentUserId },
+                      guardDeps,
+                      ...(coachBlocks.length > 0 ? { attachments: coachBlocks } : {}),
+                      signal,
+                    });
+                    answeredOnCheapLane = true;
+                    if (next.answer !== null || attempt === 1) return next;
+                    last = new Error('no_answer');
+                  } catch (err) {
+                    if (
+                      !nothingWritten() ||
+                      !coachRetryRecoverable() ||
+                      contextReadAborted(err) ||
+                      turnSignalAborted()
+                    ) {
+                      throw err;
+                    }
+                    if (attempt === 1) throw err;
+                    last = err;
+                  }
+                }
+                throw last instanceof Error ? last : new Error('channel coach: cheap retry failed');
+              };
+              const cheapAfter = async (err: unknown): Promise<RunAgentResult> => {
+                if (
+                  !nothingWritten() ||
+                  !coachRetryRecoverable() ||
+                  contextReadAborted(err) ||
+                  turnSignalAborted()
+                ) {
+                  throw failed(
+                    err instanceof Error ? err.message : 'channel coach: agent loop failed',
+                    err,
+                  );
+                }
+                try {
+                  return await answerOnCheapLane(err);
+                } catch (cheapErr) {
+                  throw failed(
+                    cheapErr instanceof Error
+                      ? cheapErr.message
+                      : 'channel coach: agent loop failed',
+                    cheapErr,
+                    nothingWritten(),
+                  );
+                }
+              };
               let result: RunAgentResult;
               try {
                 try {
@@ -1213,35 +1310,36 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 try {
                   result = await degrade(err);
                 } catch (retryErr) {
-                  throw failed(
-                    retryErr instanceof Error
-                      ? retryErr.message
-                      : 'channel coach: agent loop failed',
-                    retryErr,
-                  );
+                  result = await cheapAfter(retryErr);
                 }
               }
               if (
                 result.answer === null &&
                 gmailNotice?.status !== 'ready' &&
                 !degraded &&
-                !toolActed &&
-                draftedActionIds.length === 0 &&
+                nothingWritten() &&
                 coachRetryRecoverable()
               ) {
                 try {
                   result = await degrade(new Error('no_answer'));
                 } catch (retryErr) {
-                  throw failed(
-                    retryErr instanceof Error
-                      ? retryErr.message
-                      : 'channel coach: agent loop failed',
-                    retryErr,
-                  );
+                  result = await cheapAfter(retryErr);
                 }
               }
+              if (
+                result.answer === null &&
+                gmailNotice?.status !== 'ready' &&
+                nothingWritten() &&
+                coachRetryRecoverable() &&
+                !turnSignalAborted() &&
+                !answeredOnCheapLane
+              ) {
+                result = await cheapAfter(new Error('no_answer'));
+              }
 
-              const modelUsed = pickModel(skillForTurn.meta.task);
+              const modelUsed = answeredOnCheapLane
+                ? pickLane('answer').model
+                : pickModel(skillForTurn.meta.task);
               trace.recordGeneration(`${CHANNEL_AGENT_NAME}-loop`, {
                 model: modelUsed,
                 usage: result.usage,
@@ -1280,6 +1378,8 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                         // only one of the three a lane-config change can fix (rule #11).
                         `channel coach: agent truncated before speaking (${result.truncatedRetries} re-ask)`
                       : 'channel coach: agent returned no answer',
+                  undefined,
+                  answeredOnCheapLane && nothingWritten(),
                 );
               }
 
@@ -1288,10 +1388,13 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               // PRECEDENCE: a promise or a link wins, and the count is not even looked up.
               // A count is the least important thing in any message that also carries one of
               // those — and a turn that offered nothing has nothing to count about.
-              const nearby =
+              // E7: the nearby count is read beside the find judge below, not before it.
+              const nearbyRead: Promise<Awaited<ReturnType<ChannelCoachPorts['nearbySaid']>>> =
                 offer === null && share === null
-                  ? await ports.nearbySaid(turn.familyId, offeredThisTurn.read())
-                  : null;
+                  ? ports.nearbySaid(turn.familyId, offeredThisTurn.read())
+                  : Promise.resolve(null);
+              // Awaited below; a failure still fails the turn there, not as an unhandled rejection.
+              nearbyRead.catch(() => {});
               const noticeReady = gmailNotice !== null && gmailNotice.status === 'ready';
               const drafted =
                 gmailNotice !== null && gmailNotice.status === 'ready'
@@ -1311,7 +1414,12 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               // `48&lt;29`, and the email may have written it with a look-alike of `<`. The
               // gate compares in one spelling; the parent gets the model's own characters
               // with only the mark undone. An escape the parent typed is theirs and stays.
-              const marked = emails.length > 0 && isEnabled('untrusted-field-marking');
+              const emailMarked = emails.length > 0 && isEnabled('untrusted-field-marking');
+              // lookup_conditions always marks its reading, flag or not. A reply that
+              // copied that mark is undone here, the same edge read_email uses.
+              const copiedMark =
+                typeof drafted === 'string' && /(?:<|&lt;)\s*\/?\s*untrusted/i.test(drafted);
+              const marked = emailMarked || copiedMark;
               const parentWords =
                 emails.length > 0
                   ? [
@@ -1331,7 +1439,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               const asWritten = withoutMark(marked, drafted, parentWords);
               const { text: spoken, dropped } = dropEmailOnlyTokens(asWritten, {
                 emails,
-                readThroughMark: marked,
+                readThroughMark: emailMarked,
                 trusted:
                   emails.length > 0
                     ? [...parentWords, JSON.stringify(healthLineFacts(healthPlace).facts)]
@@ -1352,8 +1460,17 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               // draft. withhold, or a judge that failed, sends nothing. It reads the
               // draft with teen names already redacted, as the parent would (rule #1).
               const handedOverFind =
-                offeredThisTurn.read().length > 0 || offeredThisTurn.links().length > 0;
-              if (!noticeReady && (findTurn || handedOverFind)) {
+                offeredThisTurn.read().length > 0 || offeredThisTurn.findLinks().length > 0;
+              // E7. The judge withholds a draft that names no find (the coach's own
+              // search talk). A draft that cites the page of a find this turn returned
+              // names one, by the same ref table the reply's links resolve against, so
+              // the 2s model read adds nothing and the first bubble goes without it.
+              const findPages = [
+                ...offeredThisTurn.read().flatMap((item) => (item.url ? [item.url] : [])),
+                ...offeredThisTurn.findLinks().map((link) => link.url),
+              ].map((url) => ({ ref: linkRef(url), url }));
+              const namesAFind = attachLinks(spoken, findPages).urls.length > 0;
+              if (!noticeReady && (findTurn || handedOverFind) && !namesAFind) {
                 const gate = await ports.judgeFindReply(redactTeenNames(spoken, children, now));
                 if (gate.verdict !== 'send') {
                   console.error(
@@ -1373,6 +1490,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   );
                 }
               }
+              const nearby = await nearbyRead;
               // VIL-434: the model's answer goes out whole. Length is the model's judgment
               // (the skill, or a rewrite the model chooses). Code does not cut it, and it
               // does not call a shorten pass because a sentence ran past two segments.
@@ -1686,6 +1804,7 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
         // Never shown to the model, which is the whole point.
         villageTool: searchVillageTool(database, offered.record),
         recordActivityLinks: offered.recordLinks,
+        recordReadingLinks: offered.recordReadingLinks,
         offeredThisTurn: offered.read,
         // The second activity source. Same key, same fail-closed resolver shape as the
         // loop's — a turn that could reach Anthropic for the loop and not for the search

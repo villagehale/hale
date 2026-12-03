@@ -345,15 +345,21 @@ async function boundPlan(url = PLAN_URL, cents = 9800) {
     }),
   ).toEqual({ ok: true });
   const host = new URL(url).hostname;
+  const capturedAt = new Date(NOW.getTime() - 60 * MIN);
   const session = await storeProviderSession(db.database, {
     familyId: f.familyId,
     parentUserId: f.parentUserId,
     providerHost: host,
     storageState: { cookies: [{ name: 'SID', value: 'c', domain: `.${host}` }] },
-    capturedAt: new Date(NOW.getTime() - 60 * MIN),
+    capturedAt,
   });
   if (!session.ok) throw new Error(session.reason);
-  await recordBrowserUseProfile(db.database, { sessionRowId: session.id, profileId: 'profile-1' });
+  await recordBrowserUseProfile(db.database, {
+    sessionRowId: session.id,
+    profileId: 'profile-1',
+    parentUserId: f.parentUserId,
+    capturedAt,
+  });
   await db.database.insert(schema.authorizedSignupTerms).values({
     offerId: stored.id,
     familyId: f.familyId,

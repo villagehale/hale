@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
 import {
+  HAIKU_MODEL,
   type RegisteredTool,
   type RunAgentArgs,
   type Skill,
@@ -23,7 +24,9 @@ import { smsSegments } from '~/lib/channel/sms-segments';
 import { watchForOpeningTool } from '~/lib/channel/spots/tool';
 import type { TranscriptMessage } from '~/lib/coach/conversation';
 import { loadCronSkill } from '~/lib/cron/skill';
+import { linkRef } from './activity-links';
 import { findReplyNotJudged } from './find-reasoning-judge';
+import { OPTIONAL_CONTEXT_BUDGET_MS } from './optional-read';
 import { coachEmailReader } from './read-email-tool';
 import {
   CHANNEL_COACH_MAX_TOKENS,
@@ -144,6 +147,34 @@ describe('channelCoachRuntime', () => {
     const { reply } = await channelCoachRuntime(ports()).respond(turn(), []);
 
     expect(reply).toBe('Move swim to Tue 4:30? YES to confirm.');
+  });
+
+  /** E7: Preview's owed-corrections read hit the 8s pool timeout on every turn. */
+  it('does not hold the model on a slow optional read', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      let modelAt: number | null = null;
+      const started = Date.now();
+      const p = ports({
+        loadOwedCorrections: () => new Promise((resolve) => setTimeout(() => resolve([]), 8_000)),
+        loadForecast: () => new Promise((resolve) => setTimeout(() => resolve([]), 8_000)),
+        runAgent: async (args) => {
+          modelAt = Date.now() - started;
+          return answering('Move swim to Tue 4:30? YES to confirm.')(args);
+        },
+      });
+      const reply = channelCoachRuntime(p).respond(turn(), []);
+      await vi.advanceTimersByTimeAsync(OPTIONAL_CONTEXT_BUDGET_MS);
+      await vi.advanceTimersByTimeAsync(10);
+      const { reply: text } = await reply;
+      expect(text).toBe('Move swim to Tue 4:30? YES to confirm.');
+      expect(modelAt).not.toBeNull();
+      expect(modelAt ?? Number.POSITIVE_INFINITY).toBeLessThan(8_000);
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
   });
 
   /** VIL-536: thinking and tool calls share this ceiling with the reply. 400 was spent
@@ -2201,6 +2232,62 @@ describe('find reasoning stays off the reply (VIL-524)', () => {
     error.mockRestore();
   });
 
+  it('skips the judge when the draft cites the page of a find this turn returned (E7)', async () => {
+    const url = 'https://example.org/storytime';
+    let judged = 0;
+    const p = ports({
+      readFindTurn: asFind,
+      buildTools: (_t, _d, _o, _s, _p, _w, offered) => {
+        offered.recordLinks([{ url, title: 'Storytime' }]);
+        return [];
+      },
+      judgeFindReply: async () => {
+        judged += 1;
+        return { verdict: 'withhold' };
+      },
+      runAgent: answering(`Storytime is Saturday at 10 at the library. [${linkRef(url)}]`),
+    });
+    const { reply } = await channelCoachRuntime(p).respond(turn("what's on this weekend"), []);
+    expect(judged).toBe(0);
+    expect(reply).toContain(url);
+  });
+
+  it('still judges a find draft that cites no page, and a cited ref this turn never returned', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let judged = 0;
+    const p = ports({
+      readFindTurn: asFind,
+      judgeFindReply: async () => {
+        judged += 1;
+        return { verdict: 'send' };
+      },
+      runAgent: answering('Nothing yet. [link-abcdef]'),
+    });
+    await channelCoachRuntime(p).respond(turn("what's on this weekend"), []);
+    expect(judged).toBe(1);
+    error.mockRestore();
+  });
+
+  it('does not run the find gate on a weather reading that cited its page (E7)', async () => {
+    let judged = 0;
+    const p = ports({
+      buildTools: (_t, _d, _o, _s, _p, _w, offered) => {
+        offered.recordReadingLinks([
+          { url: 'https://weather.example/georgetown', title: 'Georgetown' },
+        ]);
+        return [];
+      },
+      judgeFindReply: async () => {
+        judged += 1;
+        return { verdict: 'withhold' };
+      },
+      runAgent: answering('Georgetown is mainly clear and 8 C right now.'),
+    });
+    const { reply } = await channelCoachRuntime(p).respond(turn("how's the weather today"), []);
+    expect(judged).toBe(0);
+    expect(reply).toContain('Georgetown is mainly clear');
+  });
+
   it("the judge reads the draft with a teen's name already redacted", async () => {
     const drafts: string[] = [];
     const p = ports({
@@ -3042,16 +3129,39 @@ describe('a coach turn whose context or first request fails', () => {
     for (const line of PROD_APOLOGIES) expect(reply).not.toBe(line);
   });
 
-  it('throws when the retry also fails, and never writes an apology', async () => {
+  it('throws untouched when the cheap lane fails too, and never writes an apology', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
+    let calls = 0;
     const p = ports({
       runAgent: async () => {
+        calls += 1;
         throw new Error('still down');
       },
     });
 
     await expect(
       channelCoachRuntime(p).respond(turn("What's on my list today"), []),
-    ).rejects.toBeInstanceOf(ChannelTurnFailed);
+    ).rejects.toMatchObject({ name: 'ChannelTurnFailed', untouched: true });
+    // Full coach, degraded coach, then the cheap lane twice.
+    expect(calls).toBe(4);
+  });
+
+  it('sends the cheap lane’s answer when the coach lane fails twice', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const seen: RunAgentArgs[] = [];
+    const p = ports({
+      runAgent: async (args) => {
+        seen.push(args);
+        if (seen.length < 3) throw new Error('still down');
+        return answering('It was fun, glad you went.')(args);
+      },
+    });
+
+    const { reply } = await channelCoachRuntime(p).respond(turn('It was fun'), []);
+
+    expect(reply).toBe('It was fun, glad you went.');
+    expect(seen).toHaveLength(3);
+    expect(seen[2]?.lane?.model).toBe(HAIKU_MODEL);
+    for (const line of PROD_APOLOGIES) expect(reply).not.toBe(line);
   });
 });

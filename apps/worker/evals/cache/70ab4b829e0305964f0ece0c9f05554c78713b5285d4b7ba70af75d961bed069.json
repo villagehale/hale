@@ -1,0 +1,60 @@
+{
+  "response": {
+    "id": "msg_011ChdMcChDTVzT6iDhCNiLi",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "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"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01ATghDMKPGFaAMhwdsBNWUE",
+        "name": "offer_signup",
+        "input": {
+          "child": "Ada",
+          "activity": "Little Kickers",
+          "source": "chat",
+          "registrationUrl": "https://kickers.example-sport.test/register/little-kickers-sat-0930",
+          "evidence": "Gymnastics Tots 那个不要了，换 Little Kickers 吧，周六9:30那个班，12月1号早上7点开放报名",
+          "sessions": [
+            {
+              "id": "little-kickers-sat-0930",
+              "label": "Little Kickers Saturday 9:30",
+              "startsAt": "2026-12-05T09:30:00-05:00",
+              "endsAt": "2026-12-05T10:15:00-05:00",
+              "full": false,
+              "priceCents": null
+            }
+          ],
+          "approvedPriceCents": null,
+          "opensAt": "2026-12-01T07:00:00-05:00"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 548,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 22194,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 911,
+      "output_tokens_details": {
+        "thinking_tokens": 504
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

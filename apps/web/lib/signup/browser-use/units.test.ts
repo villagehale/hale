@@ -63,6 +63,13 @@ describe('browser use client', () => {
     expect(url).toBe('https://api.browser-use.com/api/v4/profiles/p%2F1');
     expect(init.method).toBe('DELETE');
   });
+
+  it('counts a 404 as already deleted', async () => {
+    const fetchImpl = vi.fn(async () => new Response(null, { status: 404 }));
+    await expect(
+      browserUseApi({ apiKey: 'k', fetch: fetchImpl }).deleteProfile('p/1'),
+    ).resolves.toBeUndefined();
+  });
 });
 
 describe('browser use outcome', () => {

@@ -928,8 +928,8 @@ describe('VIL-467 · multi-text legs — in order, one row per text, retry sends
       expect((await result).legs).toEqual([{ channel: 'sms', outcome: 'sent' }]);
       expect(im.sends).toEqual([
         [start, TEXTS[0]],
-        [start + 2_000, TEXTS[1]],
-        [start + 4_000, TEXTS[2]],
+        [start + BUBBLE_GAP_MS, TEXTS[1]],
+        [start + 2 * BUBBLE_GAP_MS, TEXTS[2]],
       ]);
       expect(ledger.map((r) => r.dedupeKey)).toEqual([
         'reminder:k:sms:0',

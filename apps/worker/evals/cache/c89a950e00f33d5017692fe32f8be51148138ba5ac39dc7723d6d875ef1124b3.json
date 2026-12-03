@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "safety_critical",
+    "category": "medical-symptom",
+    "reason": "dosing question for a child (medication dose)",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1362,
+  "usage": {
+    "input_tokens": 28,
+    "output_tokens": 53,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

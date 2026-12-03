@@ -1,4 +1,6 @@
 import { isLegacyFoundingPrice } from './create-prices.js';
+import { planV2PriceIdsFromEnv } from './plan-v2-prices.js';
+import { bfPriceIdsFromEnv, promoPriceIdsFromEnv } from './prices.js';
 
 /**
  * Live Stripe lockdown for the founding promo window.
@@ -54,6 +56,23 @@ export interface PromoLockdownResult {
     action: 'expire' | 'would_expire';
   }>;
   readonly prices: ReadonlyArray<{ id: string; action: 'archive' | 'would_archive' }>;
+}
+
+/**
+ * Prices a lockdown must not archive or expire: the promo and BF yearly ids,
+ * plus every configured plan_v2 price. Unset v2 ids add nothing, so a lockdown
+ * run before those env vars exist keeps today's set.
+ */
+export function promoLockdownKeepAliveIds(
+  env: Record<string, string | undefined> = process.env,
+): string[] {
+  return [
+    ...new Set([
+      ...promoPriceIdsFromEnv(env),
+      ...bfPriceIdsFromEnv(env),
+      ...planV2PriceIdsFromEnv(env),
+    ]),
+  ];
 }
 
 export function sessionNeedsExpiry(

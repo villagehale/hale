@@ -1,0 +1,47 @@
+{
+  "response": {
+    "id": "msg_011CheBRoupdq7cgE3v71hYL",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSwQcKEAgUGAI4AUIIdGhpbmtpbmcSDFo059PZrqyODOGA8xoMlwQrLw55oTLwnW9uIjBlKGwKLslYoQ+W2xSZzW6gSszddq/w74awfNmLLZIQ49yy+1zjQ4wCnEsRwn8GKOgq3gZrpMx9/p1TAw16HcbG4zOKlperRKlNBZ/ZZYP7i7BDsexkzvsnlHfCBfoOH0C/Rr8w/qB8oBapFwtFen2Pk2n4DjAtGGaboFo0sB4RQbBpriNzeB3GY7sqsfFMaU+nqyLqobQLTfMuA3WSxqunA539KPBNwaJjFShCd33hH7TUGG1RQc7bjeQkBHLv+ATNH2c+IIO0vo6IgxSCjKIT7CgLOxJKiIsw8lZdWcop6wAudDFFc6w5unkkDlBU3uQISEUxCiWLVru89qUHM33cbJ8hjpvaTHk336wTdD5u25WfZasvn6yu5F3sG11+UZ0eGqerWRkXByYvw3t0Bio8RqVJbi5n3C5HYUY4aolNkOT9FwZzUMfamC6bj2g6BO49F4lx3/yaFYMYUrA0cjO7oixZEToaP6TsBg9TpqwaxNjmgdQXk2D6BWHJbBG1dvkiqj7jiLmCTkJW/iP/ZVh1XxRch0mJo5cWrm0zDbgM3pk4RUhi9cJr52n3Q7tRP6YaMTF+z/9gGjOVFpEHLop8NZZ4oPcSPc5oza0B1GWwQXbkG6uiGuK2yJBtR3YO5ZKohdUUsKdsHui1fXEPe7Ck4k0q/ZC3ZkkJuDRLHd0sbeAOtvg+gexW6IDbVwcxomOqig9o78SypuDGEktrb8Rx6O504P7zKUYhrbdHPIgNj1pBlaHhaQqb8V6gQTXV5/xJHz5DqSijCtrAovln/PtEEKeW65S5CdsoD+Z1FlZvy8915UGZDT8JvQfPu71NDlI4sqEsfV42FOVwWx/OtfBtgiJG+SWD3dxBxAH2U6hKEAsWYsP1vCQAH3seTh6JtcTF+ispHONEyDUuKnv/7+Eyr13ffoyJbBFgrjZ1xcddKJ+VMBWF4qI/xny7GsQUP1Xwc4KgOx7Zwm164t4lyJYnyiqvaSWWrvU3YMnwjtOa2/HDh0p0oYmps0/Sw9hvnUsBvEU73gfBcM0tH+eWq9xgkz1vZk1F6rGU6pjoQ6+hjTXk44JtXODEwrw5hhN5BJBmxTeDa5bSRxqydLM2CVA28WQFSXV/TnFYVJwRyswdPAkz6ydVjPudF2yEUuWu3GaTx5tApEY2ji7ISjK4Dk/jUvxFeBuBuPGxym6n7L+ztrrfK/QoSxqYPFhC4em2zSElGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_011PedfC9z7x7ij5NWL2DEnP",
+        "name": "offer_full_plan",
+        "input": {
+          "topic": "sleep",
+          "childId": "kid-ada",
+          "offer": "Want me to send the full plan for getting Ada sleeping through again?"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1249,
+      "cache_read_input_tokens": 25277,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1249,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 242,
+      "output_tokens_details": {
+        "thinking_tokens": 118
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 2800
+}

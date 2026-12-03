@@ -483,8 +483,7 @@ describe('handleLinqInboundRequest', () => {
 
   /**
    * Linq did not say whether the chat is a group. The text is still routed as a 1:1 text
-   * and handed off, and the job says nothing about a group rather than `false`, so the
-   * router's holding line treats it as a chat that might be one (`group_unknown`).
+   * and handed off, and the job says nothing about a group rather than `false`.
    */
   it('hands off a text whose payload has no is_group, and queues no group bit for it', async () => {
     const h = harness();

@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { type Database, schema } from '@hale/db';
-import { and, desc, eq, gte } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { INBOUND_TURN_QUEUES } from '~/lib/channel/config';
 import { linqInboundConfigured, linqWebhookSecret } from '~/lib/channel/linq/config';
 import { LINQ_WEBHOOK_VERSION, signLinqWebhook } from '~/lib/channel/linq/signature';
 import { deploymentOrigin } from '~/lib/cron/kick-drain';
 import { coachPathCanaryEnabled, coachPathReplyProblem } from './coach-path';
+import { readCanaryCoachReply } from './coach-reply';
 import {
   CANARY_ANSWERED_ACTION,
   CANARY_BODY,
@@ -13,6 +14,7 @@ import {
   CANARY_PHONE_E164,
   canaryChannel,
 } from './config';
+import { PROD_GATE_SID_PREFIX } from './probe';
 import { seedCanaryHousehold } from './seed';
 
 /**
@@ -29,7 +31,7 @@ import { seedCanaryHousehold } from './seed';
  * more turn and then fails closed.
  */
 
-export const PROD_GATE_SID_PREFIX = 'hale-prod-gate-';
+export { PROD_GATE_SID_PREFIX };
 
 export const PROD_GATE_ATTEMPTS = 2;
 export const PROD_GATE_INJECTION_TIMEOUT_MS = 15_000;
@@ -100,7 +102,6 @@ export async function readProdGateTurn(
     .select({
       id: schema.channelMessages.id,
       familyId: schema.channelMessages.familyId,
-      createdAt: schema.channelMessages.createdAt,
       handedOffAt: schema.channelMessages.handedOffAt,
     })
     .from(schema.channelMessages)
@@ -109,24 +110,16 @@ export async function readProdGateTurn(
   if (!message) return EMPTY_TURN;
 
   if (coachPathCanaryEnabled()) {
-    const [reply] = await database
-      .select({ body: schema.channelMessages.body })
-      .from(schema.channelMessages)
-      .where(
-        and(
-          eq(schema.channelMessages.familyId, message.familyId),
-          eq(schema.channelMessages.direction, 'out'),
-          gte(schema.channelMessages.createdAt, message.createdAt),
-        ),
-      )
-      .orderBy(desc(schema.channelMessages.createdAt))
-      .limit(1);
-    const ok = coachPathReplyProblem(reply?.body) === null;
+    const reply = await readCanaryCoachReply(database, {
+      familyId: message.familyId,
+      inboundChannelMessageId: message.id,
+    });
+    const ok = coachPathReplyProblem(reply.body) === null;
     return {
       landed: true,
       enqueued: message.handedOffAt !== null,
       answered: ok,
-      deploymentId: ok ? process.env.VERCEL_DEPLOYMENT_ID?.trim() || null : null,
+      deploymentId: ok ? reply.deploymentId : null,
     };
   }
 

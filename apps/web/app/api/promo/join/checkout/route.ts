@@ -1,3 +1,4 @@
+import { readPlanV2 } from '@hale/flags';
 import { resolveBlackFridayNow } from '@hale/types';
 import { NextResponse } from 'next/server';
 import { founderFamilyIdOrNull } from '~/lib/analytics/founder-family';
@@ -9,6 +10,7 @@ import { alreadyPaidParentHasThread } from '~/lib/billing/checkout-payer';
 import { decideCheckoutCurrency, decideCheckoutTier } from '~/lib/billing/checkout-request';
 import { checkoutMarketingOrigin } from '~/lib/billing/checkout-session';
 import { createBillingCheckout } from '~/lib/billing/create-checkout';
+import { completePlanV2Checkout } from '~/lib/billing/plan-v2-checkout';
 import { isPromoAnnualSku, paidTierFromSku, resolveCheckoutPrice } from '~/lib/billing/prices';
 import { newVisitorFoundingAllowedFromRequest } from '~/lib/billing/promo-access';
 import { PROMO_JOIN_COOKIE, readPromoJoinBinding } from '~/lib/billing/promo-join-cookie';
@@ -29,6 +31,7 @@ export const runtime = 'nodejs';
  * by the join cookie. No Auth.js session: the parent has not texted Hale yet.
  */
 export async function POST(req: Request): Promise<Response> {
+  if ((await readPlanV2()).enabled) return postPlanV2(req);
   const url = new URL(req.url);
   const token = promoPreviewTokenFromSearch(url.searchParams);
   const now = resolveBlackFridayNow({
@@ -149,6 +152,39 @@ export async function POST(req: Request): Promise<Response> {
   } catch {
     return NextResponse.json({ error: 'stripe_checkout_failed' }, { status: 502 });
   }
+}
+
+async function postPlanV2(req: Request): Promise<Response> {
+  const cookieHeader = req.headers.get('cookie');
+  const binding = readPromoJoinBinding(cookieValue(cookieHeader, PROMO_JOIN_COOKIE) ?? undefined);
+  if (!binding) {
+    return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+  }
+  const origin = process.env.APP_URL;
+  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const tierRaw = body?.tier ?? body?.plan;
+  return completePlanV2Checkout({
+    req,
+    familyId: binding.familyId,
+    externalAuthId: binding.externalAuthId,
+    customerEmail: null,
+    tierRaw: tierRaw === undefined || tierRaw === null ? 'family' : tierRaw,
+    periodRaw: 'annual',
+    expectedCurrency: body?.expectedCurrency,
+    body,
+    cancelUrl: origin ? `${origin}/join?checkout=cancelled` : undefined,
+    alreadyPaid: async () => {
+      const hasThread = await alreadyPaidParentHasThread(
+        defaultDb(),
+        binding.familyId,
+        binding.userId,
+      );
+      return NextResponse.json(
+        { error: 'already_paid', ...(hasThread === false ? {} : { hasThread }) },
+        { status: 409 },
+      );
+    },
+  });
 }
 
 function cookieValue(header: string | null, name: string): string | null {

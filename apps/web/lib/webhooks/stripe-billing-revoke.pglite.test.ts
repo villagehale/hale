@@ -19,8 +19,19 @@ type ApplyArgs = Parameters<typeof applyEvent>;
 const applyStripeBillingEvent = (...[event, database, map, options, deps]: ApplyArgs) =>
   applyEvent(event, database, map, options, {
     ...deps,
-    env: deps?.env ?? { ...process.env, STRIPE_REFUND_ENDS_SUBSCRIPTION_ENABLED: 'false' },
+    env: deps?.env ?? pinnedApplyEnv(),
   });
+
+/** The all-flags job sets PLAN_V2_ENABLED. These cases are the off path. */
+function pinnedApplyEnv(): NodeJS.ProcessEnv {
+  return {
+    ...process.env,
+    STRIPE_REFUND_ENDS_SUBSCRIPTION_ENABLED: 'false',
+    PLAN_V2_ENABLED: undefined,
+    GLOBAL_CONFIG: undefined,
+    EDGE_CONFIG: undefined,
+  };
+}
 
 let db: TestDb;
 

@@ -1,0 +1,62 @@
+{
+  "response": {
+    "id": "msg_011ChdGqEbbdyYSmN83X5FRQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS3gcKEAgUGAI4AUIIdGhpbmtpbmcSDJpCH7XN5MMr0sHjQRoMomFikqSKaTKzv2rAIjA5z/9MAEjJdhkUiaUL1k6cxaGUJeRK5KIiDMhYQkcYcH3xOFHpK1xYf90N2SR1Zikq+wYgAy+YvZo5jHdJgHVd0GUIuUAAj71myzPvFEz/xVbndXLhvS/TV0hpv82X18F+CM0N092rMj/UfcglyAxwqZ0tPUOw7GCIKA+MYcjZr8gRHUPlfHn2gE09GsYioiTV6WfoJKT35MAsmU4aSk/S3XhhxWv1nT3duFMOBaktdEGexb82419bm6fS1kgSXTlRcKZQSs4s/cUmFCTQZHlkO1FTeDlLQ4HBaDMmPyRgrnfqAGt5jvbQLutE4L1VpXtkf6yx+2/5vflsw4rqE8cU80+eaIDCU7H8tS51HCh6Ov081FyBaMSCmZJrSlaUKq6U/aa1RL8X76ynGF8RZokkjiTUq+8ZW625angs/sdh39MnHG9wyFmLz7lR6kw8vxYNKBRI42QIn0SCPATJ88ZIYTY93LXqrqx714wa9L8xOXinqfyF25aEmC4xbooj0E4MpeHi686oBeXHMVmsqs1ds0Dj4tilmTBfyqZo/TQzx5bG9ycUkk+K6Ar81aEzVtSHz/VLAyZ28PwGNdIG1OviOtzdN8Oa0uY1EL1DF3QX8yzADahWoKXTMRcLsPaXZdkGrqm9nKhVOFx2Ovt7gavFcUXHJwuoxREPTVHE2Qa1xVPYN9utVDoLVndnAGmWTP/UzXNIYf1n2neWFS0+T4VUiKyESaThE4KxkcbQ0YGlCJysb33f7AAKNElUVv45tABAkAOsNuw+tRRQO0t4u4oDgogc6eJiyRhqyi4XIywa4h3nUSkSkMJs24TYALykyIya842l/v1E9lDRpyW0pH9W+oBk1NRgrGH51/oni5Lysq4rS09bkN+vwZRDXCfDDEW9Um2tjbR/gppSbmBy1RVKUcwDs+ejyVmqX2IaphSezGwp9NZg64AglFBgeLIJIF9mLjpjVjtdKPh9ua/TLCwsUJ6cMCSg0EOcathYKlt8S/17NFmEp0OMiv7z0BzHSrxmy7T6CJXWkV9Wl4mki+yuusYLccICpBU5hN3SqvwnBWgan6hhrAsSZLnx90+y8ZbYoFVz718qMkiTae4RVRJJfjauhNzzZIzvtV/Qg6kjMQo+28DmEj9sOSVmT5BFPXDrJUfLwEV4XNS+z1wjoLyvzP0XKpdo6dQfFebEM9JTyI1yVHS42r4r7KSPQRKqUMNNNcojl9vMjiyfBHLNfY0tWeW4S1TtRMgflbVm3uwYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01Na9PQzJvtTpC2djkw8dwgG",
+        "name": "lookup_week",
+        "input": {
+          "what": "what's on today",
+          "dates": [
+            "2026-12-02"
+          ]
+        },
+        "caller": {
+          "type": "direct"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01D9Spx2ugVW9akZFbjhYKHz",
+        "name": "search_village",
+        "input": {
+          "what": "something to do today with a toddler",
+          "dates": [
+            "2026-12-02"
+          ]
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2441,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21083,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 280,
+      "output_tokens_details": {
+        "thinking_tokens": 115
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2417
+}

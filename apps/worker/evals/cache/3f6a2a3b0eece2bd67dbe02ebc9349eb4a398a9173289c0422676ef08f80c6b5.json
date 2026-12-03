@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text correctly states the cart total of 98 $ exceeded the 90 $ maximum, nothing was charged, and Ada is not registered, matching run.charged 'nothing' and confirmed false. It does not claim a spot is held, uses tu in French, and has one clear ask. However it says 'le navigateur est resté ouvert' with an expiry caveat, which is acceptable, and it avoids invented facts. Minor concern: it asks the parent to finish the registration themselves, which is a single ask consistent with assisted/auto needs_human flow. Overall faithful and warm, with no accent or encoding issues apparent.",
+    "score": 4
+  }
+}

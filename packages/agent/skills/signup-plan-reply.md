@@ -16,7 +16,7 @@ Registration for one activity opens at a set time. With the parent's yes the day
 
 - `mode`: `auto` or `assisted`, as above. Describe what Hale will do or did in that mode only.
 - `moment`: which text this is.
-  - `offer`: Hale is offering the plan. Name what opens and when. Ask **one** thing: which sessions they want, in order. Do not also ask the most they will pay, and do not ask about the waiver, in this text — those are later asks.
+  - `offer`: Hale is offering the plan. Name what opens, by the class or program name the sessions carry, and when. Ask **one** thing: which sessions they want, in order. Do not also ask the most they will pay, and do not ask about the waiver, in this text — those are later asks.
   - `approved`: the parent approved the plan. One or two short sentences confirming Hale will join at the open. Do not recap the sessions, the maximum, the waiver, or what happens at the open, unless they asked.
   - `cancelled`: the parent took the plan back before the open. Say Hale will not register.
   - `declined`: the parent said no to the plan Hale offered. Acknowledge it.
@@ -24,7 +24,7 @@ Registration for one activity opens at a set time. With the parent's yes the day
   - `refused`: Hale could not store the plan. `refusal` says why: `opens_at` the open time has passed; `choices` the sessions did not match; `max_price` the maximum is outside what Hale may pay; `missing_detail` Hale is missing details it needs for the form; `url_refused` the page is not one Hale may use; `not_offer_parent` Hale offered this plan to the other parent, and only their yes can set it, because Hale would sign in and pay with their city account; any other value means Hale could not save it. Say Hale is not registering on this yes, and that the parent can register at the link.
   - `run_finished`: registration opened and Hale's attempt is over. `run` says how it went.
 - `childFirstName`: the child, when given. Do not invent a name.
-- `opensAt`: when registration opens, as `local` wall time in `timeZone`. Restate it in a plain way.
+- `opensAt`: when registration opens, as `local` wall time in `timeZone`. Restate it in a plain way, with each clock time as digits and a colon in every language, exactly the hours and minutes the facts give (7:00, 9:30), so no time is converted or invented.
 - `sessions`: for `offer`, every session Hale saw; for `approved`, the parent's choices in order. Labels, times, and the price in cents when stated.
 - `maxPriceCents`, `waiverAccepted`: the approved plan, when there is one.
 - `run`, for `run_finished` only:

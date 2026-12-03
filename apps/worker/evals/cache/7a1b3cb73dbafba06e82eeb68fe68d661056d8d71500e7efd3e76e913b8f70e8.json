@@ -1,0 +1,47 @@
+{
+  "response": {
+    "id": "msg_011CheDrCZjxBNXcHsTQRaAg",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS7QUKEAgUGAI4AUIIdGhpbmtpbmcSDP1H+xDPseWKb02QgBoMYbUM5cX3lXIobPJcIjBL92kBkeu90zumDNLD5Fz68x42PESVOI58PAQW/yibgGob7mM4OsYr8Vn24U++u3IqigV+nF5zJsufpeGhBn699WJiGT7i8pW7HL+a0YoKnhr8DqPdBYpM0wY2S+wQorT25MyifXIi+1EMlOjnfsyScCDJ7yYWaGluRfm9fg9AQdpOZ10W3r4ZTIQQcbdUpfbu7vQuUNTnFbywOt6BAaV3qRJzPPZa0MQyy2azJBClunt1c18hbayW6eoZbeKuUe5ajnQngZTZejtkfcTeYSNJKm5YrQ0hXGX36IqvfTOvvjzlKU6gmE6CUU3n+xxnvIEqqAiQbn1aJX38yDIHqGq74fAsVYDMUuCp7gKLV8UVVRhrAsK0wKIpWgWvuaIKJGeRQvV4Mh9azOMu5iLgiJU8biAEwpzOcd8YAaqrRo9LzhlqzGIvvM9RDtGM/56BALzvoqJnilyhhVQTqbCcsaDcAZMBt/1XOxRZHG8usDNEYILA5M/4T1d/lAQ/bVsfy0ifVzcZkvaa13dSxUvePmBJDk2XdVKAaZxjvcaakv6XgPRvk0+/NVBaiTMx0EkTvy5+2JChri4FJFAhMIapD7xvHksd1n5duqpofhXU0CU5jS1k/EAg8rgFyIMatlxxUuRdXbzdnrKcnAbXLUPv1gV3/QKmLz2De08yE4Z79VZSlWd4Ty/U5Rsdv8ku6IxwtEY8fur8XbZVP2UP3LeoxJ/4ncXtYkLFkmVylcfQD7KTE9n5r0eKUqGmfMwMEdgm48T2WGRwzeJKxkxN5eqM6xb2JF1tfroSfGbqYauRqQi5spw0a2ITkTqkbxhzmoZzOJrdeMco5S93rZao8HkQ/2Q0f2Vlxtil1GE7S2bX0Yw7chmLeQoryftF1EbFDZhVanyGp2Miy+aeIw9JzjWHIVLgck9vOGCMCUaBcTfpGBgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01QtcGSv1rXkXUxiNRrwyQVB",
+        "name": "find_activities",
+        "input": {
+          "subject": "fall classes and programs for 8 year old",
+          "childId": "kid-ada",
+          "area": "Toronto"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1163,
+      "cache_read_input_tokens": 25277,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1163,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 129,
+      "output_tokens_details": {
+        "thinking_tokens": 16
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 2435
+}

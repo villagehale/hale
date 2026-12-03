@@ -1,5 +1,6 @@
 import { isJoinCode } from '~/lib/channel/join/code';
 import { isReferralCode } from '~/lib/channel/referral/code';
+import { parseViaTag } from '~/lib/text-start/grammar';
 
 /**
  * VIL-237 · M2 — every word Hale texts during intake, in one file.
@@ -372,7 +373,10 @@ export const SOURCE_VENUES: Record<string, SourceVenue> = {
  *   1. `HALE <CODE>` — the whole body is the tag (original QR cards).
  *   2. `Hi (via <code>)` — the /text entry page's convention (VIL-240): a human first
  *      message with the tag as a trailing, visibly-disclosed suffix. Suffix-anchored so
- *      an ordinary sentence containing "(via …)" mid-message never matches.
+ *      an ordinary sentence containing "(via …)" mid-message never matches. A text-start
+ *      token (VIL-918) may sit in that same suffix as a second word, `t_` plus ten
+ *      letters. It is not a source code. A second word that does not start with `t_`
+ *      is not the tag, so the source is not claimed from an ordinary sentence.
  *
  * A `<code>` is either a QR VENUE (the registry below) or a per-family REFERRAL tag
  * (`friend-…`, lib/channel/referral/code.ts) forwarded by a parent. Both ride the same
@@ -380,7 +384,6 @@ export const SOURCE_VENUES: Record<string, SourceVenue> = {
  * `resolveCode`'s job.
  */
 const SOURCE_TAG = /^hale[\s:-]+([a-z0-9-]{2,48})$/i;
-const SOURCE_TAG_SUFFIX = /\(via\s+([a-z0-9]+(?:-[a-z0-9]+)*)\)$/i;
 
 /**
  * The canonical registry key for a raw tag, matched case-insensitively.
@@ -416,8 +419,8 @@ export function sourceCodeFromBody(body: string): string | null {
   const trimmed = body.trim();
   const full = SOURCE_TAG.exec(trimmed);
   if (full) return resolveCode(full[1] as string);
-  const suffix = SOURCE_TAG_SUFFIX.exec(trimmed);
-  if (suffix) return resolveCode(suffix[1] as string);
+  const suffix = parseViaTag(trimmed);
+  if (suffix.source) return resolveCode(suffix.source);
   return null;
 }
 

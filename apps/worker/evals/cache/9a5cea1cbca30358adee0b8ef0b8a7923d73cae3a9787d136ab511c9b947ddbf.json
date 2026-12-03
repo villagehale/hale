@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "weather tied to a family plan for Saturday, asking for indoor activities",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1457,
+  "usage": {
+    "input_tokens": 31,
+    "output_tokens": 57,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

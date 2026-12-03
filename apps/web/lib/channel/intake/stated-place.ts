@@ -142,7 +142,7 @@ export function intakeLocationFromPlace(
   };
 }
 
-/** CAD or USD for a stored place, when the flag is on and the place says. */
+/** CAD or USD for a stored place, when a place flag is on and the place says. */
 export function currencyOfPlace(
   place:
     | {
@@ -153,8 +153,9 @@ export function currencyOfPlace(
       }
     | null
     | undefined,
+  planV2 = false,
 ): 'CAD' | 'USD' | undefined {
-  if (!intakeStatedPlaceEnabled() || !place) return undefined;
+  if ((!intakeStatedPlaceEnabled() && !planV2) || !place) return undefined;
   if (place.currency === 'CAD' || place.currency === 'USD') return place.currency;
   const parsed = parseIntakePostal(
     place.postalCode ?? (place.kind === 'postal' ? (place.areaCoarse ?? null) : null),

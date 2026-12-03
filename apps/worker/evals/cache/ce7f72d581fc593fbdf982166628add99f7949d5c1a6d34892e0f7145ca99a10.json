@@ -1,0 +1,6 @@
+{
+  "value": {
+    "message": "hey, saturday afternoon looks open and there's a Paper Lantern Craft at the Elm Street library. could be a fun little thing to do with the kiddo\nhttps://library.example.test/programs"
+  },
+  "stopReason": "tool_use"
+}

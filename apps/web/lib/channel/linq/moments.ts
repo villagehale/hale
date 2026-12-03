@@ -1,6 +1,7 @@
 import type { Database } from '@hale/db';
 import { schema } from '@hale/db';
 import { and, eq } from 'drizzle-orm';
+import { canaryProbeHoldsSend } from '~/lib/channel/canary/probe';
 import type { InboundMediaKind } from '~/lib/channel/inbound-media';
 import { acceptedStatus } from '~/lib/channel/ledger';
 import { REACTED_ALONE, type ReactionPlan } from '~/lib/channel/router/reaction-plan';
@@ -144,6 +145,10 @@ export async function considerLinqReply(
   },
 ): Promise<LinqMoment> {
   if (args.route.channel !== 'imessage') return { handled: false };
+  // A probe chat is not a Linq chat. A moment here would be a partner call and,
+  // once that call is answered locally, a direction=out row for a parent who
+  // does not exist. The words go out plain and are recorded for the canary.
+  if (canaryProbeHoldsSend(args.route)) return { handled: false };
   if (args.withheld) {
     console.info({ reason: args.withheld }, 'linq moment: not considered');
     return { handled: false };
@@ -245,7 +250,7 @@ export async function considerLinqReply(
       console.info({ reason: 'reacted' }, 'linq sticker: not considered');
     } else if (args.templateKey) {
       // A reply with its own ledger key says something that must be read: a receipt, a
-      // holding line, a flood line. A sticker that stood in for it would lose both.
+      // flood line. A sticker that stood in for it would lose both.
       console.info({ reason: 'keyed_reply' }, 'linq sticker: not considered');
     } else if (!args.sticker || !inboundMessageId) {
       console.info(
@@ -306,8 +311,8 @@ export async function considerLinqReply(
   }
 
   if (!linqEffectsEnabled()) return { handled: false };
-  // A reply that already has its own ledger key (a holding line, a flood line,
-  // a handler receipt) keeps that key. An effect reply's row is keyed `linq:effect`,
+  // A reply that already has its own ledger key (a flood line, a handler receipt)
+  // keeps that key. An effect reply's row is keyed `linq:effect`,
   // and the cap or audit that reads the reply's own key would miss it.
   if (args.templateKey) {
     console.info({ reason: 'keyed_reply' }, 'linq effect: not considered');

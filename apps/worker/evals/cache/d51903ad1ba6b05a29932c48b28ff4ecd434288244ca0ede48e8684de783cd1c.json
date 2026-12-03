@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_011Chedth6pjD63fAZCMV3h5",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"text\":\"Registration for Oakville Fall 2026 programs opens at 10:30 a.m. today, which is what you had from Hale. Since you told Hale your portal is set up, you can go straight to sign-in when it opens:\\nhttps://townofoakville.example/signin?return=course\"}"
+      }
+    ],
+    "usage": {
+      "input_tokens": 145,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 3155,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 98,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 1566
+}

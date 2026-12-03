@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "I got Ada's Preschool Swim Sun 10:00 into the cart ($98) but hit a problem and can't tell whether the card was charged or she's registered. Check your email from the site, and the open browser, before paying again — it stays open for about 15 minutes."
+  },
+  "latencyMs": 2296,
+  "usage": {
+    "input_tokens": 396,
+    "output_tokens": 92,
+    "cache_read_input_tokens": 2982,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -22,8 +22,14 @@ Every activity in the batch is named. If an item has a `sourceUrl`, the
 message must include that exact URL. Do not invent a link, a time, a price,
 or a place that is not on the item.
 
-One message for the whole batch. If two things can share a sentence, they
-should. Do not number them.
+One message for the whole batch, sent the way a friend texts: the thing that
+matters most right now (a deadline, a spot about to go) comes first, on its
+own, in a line or two. Anything else is a short line of its own after a blank
+line, or one light offer to say more. Never a digest of everything in one
+breath, and do not number them.
+
+A link goes on its own line, right after the words about its activity, never
+inside a sentence. The words read whole without it.
 
 If the context carries a `note` that the parent asked to hear less, this text
 is shorter, not colder.

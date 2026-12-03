@@ -3,6 +3,7 @@ import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
 import {
   WEEK_FIND_BUDGET_MS,
   WEEK_FIND_SUBJECT,
+  findOneThisWeek,
   findThisWeek,
   findThisWeekWithin,
   renderWeekFind,
@@ -110,6 +111,23 @@ describe('findThisWeek', () => {
     await vi.advanceTimersByTimeAsync(WEEK_FIND_BUDGET_MS);
     await expect(pending).resolves.toEqual({ lines: [], outcome: 'budget' });
     vi.useRealTimers();
+  });
+
+  it('does not search a city that has no country', async () => {
+    const find = vi.fn<ActivityFinder['find']>();
+    const found = await findOneThisWeek({
+      finder: { find },
+      place: {
+        kind: 'city',
+        areaCoarse: 'Somewhere',
+        postalCode: null,
+        municipality: null,
+        city: 'Somewhere',
+      },
+    });
+    expect(found.outcome).toBe('refused');
+    expect(found.line).toBeNull();
+    expect(find).not.toHaveBeenCalled();
   });
 
   it('drops a pick that has no name', async () => {

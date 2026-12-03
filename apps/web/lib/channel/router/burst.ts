@@ -36,8 +36,8 @@ import {
  *
  *   SETTLE. Poll this text plus every newer, untouched text from the same parent in the
  *   same 1:1 chat until the newest is {@link BURST_QUIET_MS} old, or
- *   {@link BURST_MAX_HOLD_MS} has passed. These are reading-latency settings, the same
- *   kind as the holding line's wait, never a send rule.
+ *   {@link BURST_MAX_HOLD_MS} has passed. These are reading-latency settings, never a
+ *   send rule.
  *   READ. Two or more texts: the model groups them by ask (burst-reader.ts).
  *   FOLD. Each other text in THIS text's group is claimed (the answer-claims table is the
  *   arbiter) and gets an `sms_turn_folded` row naming this turn. Its own job then reads
@@ -48,7 +48,7 @@ import {
  * the group.
  */
 
-export const BURST_QUIET_MS = 2_500;
+export const BURST_QUIET_MS = 1_000;
 export const BURST_MAX_HOLD_MS = 8_000;
 export const BURST_POLL_MS = 400;
 export const BURST_MAX_MEMBERS = 6;

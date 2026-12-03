@@ -19,11 +19,6 @@ vi.mock('~/lib/channel/linq/effect', async (importOriginal) => ({
   sharedLinqEffectDecider: () => ({ decide: effectDecide }),
 }));
 import { SCHOOL_BREAK_ENABLED_ENV } from '~/lib/care/school-break/flag';
-import type { AckEtaRouterPorts } from '~/lib/channel/ack-eta/arm';
-import { ACK_ETA_ENABLED_ENV } from '~/lib/channel/ack-eta/flag';
-import { ACK_ETA_TEMPLATE_KEY, type AckPromiseInput } from '~/lib/channel/ack-eta/promise';
-import type { AckTask } from '~/lib/channel/ack-eta/read';
-import { ackWindowMinutes } from '~/lib/channel/ack-eta/window';
 import type { ActivityPromise } from '~/lib/channel/activity/commitment';
 import type { FindReplyGate } from '~/lib/channel/coach/find-reasoning-judge';
 import { channelCoachRuntime } from '~/lib/channel/coach/runtime';
@@ -67,7 +62,7 @@ import { smsEncoding, smsSegments } from '~/lib/channel/sms-segments';
 import { setSharedSpokenLineWriter, speak } from '~/lib/channel/spoken-line';
 import type { SpotWatchIntent } from '~/lib/channel/spots/store';
 import type { CrisisPager, CrisisUnanswered } from '~/lib/channel/voice/said-line';
-import { channelGroupNoteKey, channelSmsNoteKey } from '~/lib/coach/note-key';
+import { channelSmsNoteKey } from '~/lib/coach/note-key';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { calendarOffersIdle } from '~/lib/integrations/calendar-offer-read';
@@ -81,7 +76,6 @@ import type { IncidentFailure } from '~/lib/monitoring/provider-health';
 import { FakeRateLimiter } from '~/lib/rate-limit/fake';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
 import { recordSignupOffer } from '~/lib/signup/store';
-import { quietAckEtaPorts } from '~/lib/testing/ack-eta-ports';
 import { scriptedClaimReader } from '~/lib/testing/claim-reader';
 import { askWriter, writtenAsk } from '~/lib/testing/consent-double';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
@@ -109,8 +103,6 @@ import {
   healthReplyHandler,
   sequenceReplyHandler,
 } from './handlers';
-import { HOLDING_LINE_ENABLED_ENV, type HoldingLineComposer } from './holding-line';
-import type { HoldingTapbackComposer } from './holding-tapback';
 import {
   type OpenQuestion,
   type OpenQuestionReader,
@@ -244,35 +236,6 @@ function fakeCoach(
   return coach;
 }
 
-/** A holding-line composer that always has a line, counting how often it was asked. */
-function fakeHoldingLine(
-  line = "I'm on it.",
-): HoldingLineComposer & { calls: number; languages: Array<string | null> } {
-  const holding = {
-    calls: 0,
-    languages: [] as Array<string | null>,
-    async compose(language: string | null) {
-      holding.calls += 1;
-      holding.languages.push(language);
-      return { status: 'composed' as const, line };
-    },
-  };
-  return holding;
-}
-
-function fakeHoldingTapback(
-  reaction: ParentReaction = { type: 'like' },
-): HoldingTapbackComposer & { calls: number } {
-  const tapback = {
-    calls: 0,
-    async compose() {
-      tapback.calls += 1;
-      return { status: 'composed' as const, reaction };
-    },
-  };
-  return tapback;
-}
-
 /** VIL-463: an over-limit composer that writes from facts, or fails like a dead model. */
 function fakeFloodLine(
   result: FloodLineCompose = { status: 'composed', line: 'A lot came in at once.' },
@@ -309,22 +272,18 @@ function fakeLane(verdict: OffDomainVerdict): OffDomainLane & {
   const lane = {
     calls: 0,
     seen: [] as Array<{ text: string; channelMessageId: string }>,
-    async consider(input: {
-      familyId: string;
-      channelMessageId: string;
-      text: string;
-      onScreened?: (reading: LaneReading) => void;
-    }) {
+    async consider(input: { familyId: string; channelMessageId: string; text: string }) {
       lane.calls += 1;
       lane.seen.push({ text: input.text, channelMessageId: input.channelMessageId });
-      input.onScreened?.(screenedAs(verdict));
       return verdict;
     },
   };
   return lane;
 }
 
-/** What the screen read for a scripted verdict: its lane, and its tag when it has one. */
+/** The lane's answer for everything Hale actually does — the overwhelmingly common one. */
+const IN_DOMAIN: OffDomainVerdict = { status: 'in_domain', fallback: null };
+
 function screenedAs(verdict: OffDomainVerdict): LaneReading {
   if (verdict.status === 'in_domain') {
     return {
@@ -341,11 +300,6 @@ function screenedAs(verdict: OffDomainVerdict): LaneReading {
     language: verdict.status === 'deflected' ? (verdict.language ?? null) : null,
   };
 }
-
-/** The lane's answer for everything Hale actually does — the overwhelmingly common one. */
-const IN_DOMAIN: OffDomainVerdict = { status: 'in_domain', fallback: null };
-
-/** A timer that never fires — the fast-turn case. */
 
 /**
  * The outage alarm's memory, in memory. Injected rather than read from the fake db
@@ -639,11 +593,7 @@ function harness(
     dispatchDeepResearch?: ChannelRouterDeps['dispatchDeepResearch'];
     turnDeadlineMs?: number;
     callTimeoutMs?: number;
-    holdingLine?: HoldingLineComposer;
-    holdingTapback?: HoldingTapbackComposer;
-    ackEta?: AckEtaRouterPorts;
     sendParentReaction?: ChannelRouterDeps['sendParentReaction'];
-    holdingLineAfterMs?: number;
     bubbleGapMs?: number;
     floodLine?: FloodLineComposer;
     consentAsk?: ChannelRouterDeps['consentAsk'];
@@ -737,9 +687,6 @@ function harness(
       sideTurn: options.sideTurn ?? darkSideTurn(),
       apology: options.apology ?? fakeApology(),
       ...(options.reportFailures ? { reportFailures: options.reportFailures } : {}),
-      holdingLine: options.holdingLine ?? fakeHoldingLine(),
-      holdingTapback: options.holdingTapback ?? fakeHoldingTapback(),
-      ackEta: options.ackEta ?? quietAckEtaPorts(),
       sendParentReaction:
         options.sendParentReaction ??
         (async ({ reaction }) => {
@@ -748,7 +695,6 @@ function harness(
         }),
       floodLine: options.floodLine ?? fakeFloodLine(),
       crisisPager: options.crisisPager ?? recordingCrisisPager().pager,
-      holdingLineAfterMs: options.holdingLineAfterMs,
       // A test that is not about the pause between bubbles does not wait for it.
       bubbleGapMs: options.bubbleGapMs ?? 0,
       limiter: options.limiter ?? new FakeRateLimiter(() => NOW.getTime()),
@@ -938,6 +884,69 @@ describe('routing order', () => {
 
     expect(first.calls).toBe(1);
     expect(result.handler).toBe('health');
+  });
+
+  it('starts the screen read before the handlers and hands GATE 4 that same read (E7)', async () => {
+    const order: string[] = [];
+    const reading = screenedAs(IN_DOMAIN);
+    let given: Promise<LaneReading> | undefined;
+    const started: Promise<LaneReading>[] = [];
+    const lane: OffDomainLane = {
+      preread(text) {
+        order.push(`preread:${text}`);
+        const read = Promise.resolve(reading);
+        started.push(read);
+        return read;
+      },
+      async consider(input) {
+        order.push('consider');
+        given = input.reading;
+        return IN_DOMAIN;
+      },
+    };
+    const handler = passingHandler('approval');
+    const watched: DeterministicHandler = {
+      ...handler,
+      async handle(db, ctx) {
+        order.push('handler');
+        return handler.handle(db, ctx);
+      },
+    };
+    const h = harness({
+      context: { body: 'anything on saturday' },
+      handlers: [watched],
+      offDomain: lane,
+    });
+
+    const result = await routeChannelMessage(h.deps, job());
+
+    expect(result.status).toBe('agent_replied');
+    expect(order).toEqual(['preread:anything on saturday', 'handler', 'consider']);
+    expect(started).toHaveLength(1);
+    expect(given).toBe(started[0]);
+  });
+
+  it('a turn a handler claims runs the read but never GATE 4 (E7)', async () => {
+    let prereads = 0;
+    const lane = fakeLane(IN_DOMAIN);
+    const withRead: OffDomainLane = {
+      consider: (input) => lane.consider(input),
+      preread: async () => {
+        prereads += 1;
+        return screenedAs(IN_DOMAIN);
+      },
+    };
+    const h = harness({
+      context: { body: 'done' },
+      handlers: [claimingHandler('health', 'Ok.')],
+      offDomain: withRead,
+    });
+
+    const result = await routeChannelMessage(h.deps, job());
+
+    expect(result.status).toBe('handled');
+    expect(prereads).toBe(1);
+    expect(lane.calls).toBe(0);
   });
 
   it('reaches the coach only when every handler declines', async () => {
@@ -1555,7 +1564,6 @@ describe('the off-domain lane', () => {
         text: 'Toronto',
         now: NOW,
         thread: { channel: 'sms', providerChatId: null, inGroup: false },
-        onScreened: expect.any(Function),
       },
     ]);
   });
@@ -2104,6 +2112,31 @@ describe('slow turns', () => {
     expect((await run).status).toBe('agent_replied');
     expect(h.transport.bodies()).toEqual(['Saturday is dry — the splash pad is open.']);
   });
+
+  it('a slow iMessage turn sends the answer and no placeholder', async () => {
+    const coach = deferredCoach();
+    const h = harness({
+      coach,
+      context: {
+        reply: {
+          channel: 'imessage',
+          to: PHONE,
+          chatId: 'chat-1',
+          replyToMessageId: 'in-1',
+          service: 'iMessage',
+        },
+      },
+    });
+
+    const run = routeChannelMessage(h.deps, job());
+    expect(h.transport.bodies()).toEqual([]);
+    expect(h.reactions).toEqual([]);
+    coach.release('It was fun, glad you went.');
+
+    expect((await run).status).toBe('agent_replied');
+    expect(h.transport.bodies()).toEqual(['It was fun, glad you went.']);
+    expect(h.reactions).toEqual([]);
+  });
 });
 
 /**
@@ -2264,6 +2297,56 @@ describe('failure honesty', () => {
     expect(reportFailures).toHaveBeenCalledTimes(1);
   });
 
+  it('a failure that wrote nothing stays deferred, and the next run answers once', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const turns = fakeTurnLedger();
+    let calls = 0;
+    const coach: ChannelCoachRuntime = {
+      async respond() {
+        calls += 1;
+        if (calls === 1) {
+          throw new ChannelTurnFailed('channel coach: agent loop failed', {
+            draftedActionIds: [],
+            untouched: true,
+          });
+        }
+        return {
+          reply: 'It was fun, glad you went.',
+          planOffer: null,
+          activityPromise: null,
+          spotWatch: null,
+        };
+      },
+    };
+    const h = harness({ coach, turns });
+
+    await expect(routeChannelMessage(h.deps, job())).rejects.toMatchObject({
+      name: 'TurnDeferred',
+      reason: 'model_unanswered',
+    });
+    expect(h.transport.bodies()).toEqual([]);
+    expect(turns.answered).toEqual([]);
+    expect(turns.deferredReasons).toEqual([
+      expect.objectContaining({ reason: 'model_unanswered' }),
+    ]);
+    expect(error.mock.calls.map((call) => call[0])).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          page: 'agent_no_answer',
+          lane: 'coach',
+          reason: 'model_unanswered',
+        }),
+      ]),
+    );
+
+    expect((await routeChannelMessage(h.deps, job())).status).toBe('agent_replied');
+    expect(h.transport.bodies()).toEqual(['It was fun, glad you went.']);
+
+    expect((await routeChannelMessage(h.deps, job())).status).toBe('already_answered');
+    expect(h.transport.bodies()).toEqual(['It was fun, glad you went.']);
+    expect(calls).toBe(2);
+  });
+
   /** The line this replaced. Its own module still exports it for the approvals conflict
    * path, so the guarantee has to be about the FAILED TURN, not about the function. */
   it('never recites the old preset on a failed turn', async () => {
@@ -2286,7 +2369,7 @@ describe('failure honesty', () => {
     expect(h.turns.failed[0]?.reason).toBe('model_unanswered');
   });
 
-  it('a coach that throws after the holding window still sends nothing', async () => {
+  it('a coach that throws still sends nothing', async () => {
     const h = harness({
       coach: throwingCoach,
     });
@@ -2967,45 +3050,6 @@ describe('back-to-back texts read as one turn', () => {
     });
     expect(typeof line?.[0].pickupMs).toBe('number');
     expect(JSON.stringify(h.logs)).not.toContain('$900');
-  });
-
-  describe('the holding line waits the same from the parent’s side', () => {
-    function slowCoach(ms: number): ChannelCoachRuntime {
-      return {
-        async respond() {
-          await new Promise((resolve) => setTimeout(resolve, ms));
-          return { reply: 'the answer', planOffer: null, activityPromise: null, spotWatch: null };
-        },
-      };
-    }
-
-    beforeEach(() => {
-      vi.stubEnv(HOLDING_LINE_ENABLED_ENV, 'true');
-    });
-
-    it.each([
-      // base 300ms: a turn that settled 260ms owes the tapback 40ms in, before a 150ms coach.
-      ['a settled turn arms it for what is left of the wait', 260, 1],
-      // nothing settled: 300ms is past the 150ms coach, so the answer comes first.
-      ['a turn that settled nothing keeps the whole wait', 0, 0],
-      // past the base: floored at 0, never negative.
-      ['a settle longer than the wait floors it at 0', 5_000, 1],
-    ])('%s', async (_name, waitedMs, tapbacks) => {
-      const tapback = fakeHoldingTapback();
-      const h = harness({
-        burst: fakeBurst({ kind: 'lone', waitedMs, why: 'alone' }),
-        coach: slowCoach(150),
-        holdingTapback: tapback,
-        holdingLineAfterMs: 300,
-        context: { reply: { ...IMESSAGE, service: 'iMessage' } },
-      });
-
-      await routeChannelMessage(h.deps, job());
-
-      expect(h.transport.bodies()).toEqual(['the answer']);
-      expect(h.reactions).toHaveLength(tapbacks);
-      expect(tapback.calls).toBe(tapbacks);
-    });
   });
 });
 
@@ -7115,7 +7159,7 @@ describe('an iMessage effect does not send the reply twice', () => {
   });
 });
 
-// ── a slow answer: the typing bubble stays up and one holding line goes first ──
+// ── a slow answer: the typing bubble stays up, and only the answer goes out ──
 
 // ── VIL-495 · the model chose voice: the same reply goes as a memo, or as text ──
 
@@ -7242,943 +7286,6 @@ describe('a reply the model chose to say as a voice memo (VIL-495)', () => {
 
     expect(calls).toEqual([]);
     expect(h.transport.bodies()).toEqual([SPOKEN]);
-  });
-});
-
-describe('a slow answer gets one holding line first', () => {
-  const IMESSAGE_ROUTE: ReplyRoute = {
-    channel: 'imessage',
-    to: PHONE,
-    chatId: 'chat-1',
-    replyToMessageId: null,
-  };
-  const IMESSAGE_REACT_ROUTE: ReplyRoute = {
-    channel: 'imessage',
-    to: PHONE,
-    chatId: 'chat-1',
-    replyToMessageId: 'parent-msg-1',
-    service: 'iMessage',
-  };
-
-  function slowCoach(ms: number, reply: string): ChannelCoachRuntime {
-    const inner = fakeCoach(reply);
-    return {
-      async respond(turn, rejected) {
-        await new Promise((resolve) => setTimeout(resolve, ms));
-        return inner.respond(turn, rejected);
-      },
-    };
-  }
-
-  const typingStarts = (logs: unknown[]) =>
-    logs.filter((entry) => (entry as [{ phase?: string }])[0]?.phase === 'start').length;
-
-  /** A limiter that takes `ms` to decide: the slow-DB shape a webhook outage produces. */
-  function slowLimiter(ms: number, allowed: boolean): RateLimiter {
-    return {
-      async check() {
-        await new Promise((resolve) => setTimeout(resolve, ms));
-        return { allowed, retryAfterSec: 0, firstDenied: !allowed };
-      },
-    };
-  }
-
-  beforeEach(() => {
-    vi.stubEnv(HOLDING_LINE_ENABLED_ENV, 'true');
-    // The holding line on its own: the all-flags-on job lights VIL-717's ack, whose block
-    // below covers that turn shape.
-    vi.stubEnv(ACK_ETA_ENABLED_ENV, '');
-  });
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  it('a slow turn: one tapback lands, and the answer follows it', async () => {
-    const tapback = fakeHoldingTapback();
-    const h = harness({
-      coach: slowCoach(120, 'the real answer'),
-      holdingTapback: tapback,
-      holdingLineAfterMs: 10,
-      context: { reply: IMESSAGE_REACT_ROUTE },
-    });
-
-    const result = await routeChannelMessage(h.deps, job());
-
-    expect(result.status).toBe('agent_replied');
-    expect(h.transport.bodies()).toEqual(['the real answer']);
-    expect(h.reactions).toEqual([{ type: 'like' }]);
-    expect(tapback.calls).toBe(1);
-    expect(typingStarts(h.logs)).toBeGreaterThanOrEqual(1);
-  });
-
-  it('a slow deterministic reply (the plan a "yes" composes) never arms it', async () => {
-    const holding = fakeHoldingLine("I'm on it.");
-    const slowPlan: DeterministicHandler = {
-      name: 'plan',
-      detects: async () => true,
-      handle: async (_db, turn) => {
-        await new Promise((resolve) => setTimeout(resolve, 120));
-        await turn.send('the plan, part one');
-        return { claimed: true, outcome: 'plan_sent', reply: null };
-      },
-    };
-    const h = harness({
-      handlers: [slowPlan],
-      holdingLine: holding,
-      holdingLineAfterMs: 10,
-      context: { reply: IMESSAGE_ROUTE },
-    });
-
-    await routeChannelMessage(h.deps, job());
-
-    expect(h.transport.bodies()).toEqual(['the plan, part one']);
-    expect(holding.calls).toBe(0);
-  });
-
-  it('an opt-out the handlers claim never arms it, however slow the turn', async () => {
-    const holding = fakeHoldingLine("I'm on it.");
-    const slowOptOut: DeterministicHandler = {
-      name: 'sms_opt_out',
-      detects: async () => true,
-      handle: async () => {
-        await new Promise((resolve) => setTimeout(resolve, 120));
-        return { claimed: true, outcome: 'opted_out', reply: 'opted out' };
-      },
-    };
-    const h = harness({
-      context: { body: 'STOP', reply: IMESSAGE_ROUTE },
-      handlers: [slowOptOut],
-      holdingLine: holding,
-      holdingLineAfterMs: 10,
-    });
-
-    const result = await routeChannelMessage(h.deps, job());
-
-    expect(result).toEqual(expect.objectContaining({ status: 'handled', handler: 'sms_opt_out' }));
-    expect(h.transport.bodies()).toEqual(['opted out']);
-    expect(holding.calls).toBe(0);
-  });
-
-  it('a flood-held turn never arms it, however slow the limiter', async () => {
-    const holding = fakeHoldingLine("I'm on it.");
-    const h = harness({
-      limiter: slowLimiter(120, false),
-      holdingLine: holding,
-      holdingLineAfterMs: 10,
-      context: { reply: IMESSAGE_ROUTE },
-    });
-
-    const result = await routeChannelMessage(h.deps, job());
-
-    expect(result.status).toBe('flood_held');
-    expect(h.transport.bodies()).toEqual(['A lot came in at once.']);
-    expect(holding.calls).toBe(0);
-  });
-
-  it('the wait is counted from the gates: a slow gate and a fast answer send no line', async () => {
-    const holding = fakeHoldingLine("I'm on it.");
-    const h = harness({
-      limiter: slowLimiter(200, true),
-      holdingLine: holding,
-      holdingLineAfterMs: 50,
-      context: { reply: IMESSAGE_ROUTE },
-    });
-
-    const result = await routeChannelMessage(h.deps, job());
-
-    expect(result.status).toBe('agent_replied');
-    expect(h.transport.bodies()).toEqual(['coach says hi']);
-    expect(holding.calls).toBe(0);
-  });
-
-  it.each([
-    ['false', 'false'],
-    ['false with a trailing newline', 'false\n'],
-    ['padded false', ' false'],
-  ])(
-    'dark when HOLDING_LINE_ENABLED is %s: no line, and lane_off is named',
-    async (_label, value) => {
-      vi.stubEnv(HOLDING_LINE_ENABLED_ENV, value);
-      const tapback = fakeHoldingTapback();
-      const h = harness({
-        coach: slowCoach(120, 'the real answer'),
-        holdingTapback: tapback,
-        holdingLineAfterMs: 10,
-        context: { reply: IMESSAGE_REACT_ROUTE },
-      });
-
-      const result = await routeChannelMessage(h.deps, job());
-
-      expect(result.status).toBe('agent_replied');
-      expect(h.transport.bodies()).toEqual(['the real answer']);
-      expect(h.reactions).toEqual([]);
-      expect(tapback.calls).toBe(0);
-      expect(h.logs).toContainEqual([{ outcome: 'lane_off' }, expect.any(String)]);
-    },
-  );
-
-  it('a fast turn: no holding line is composed or sent', async () => {
-    const holding = fakeHoldingLine();
-    const h = harness({
-      holdingLine: holding,
-      holdingLineAfterMs: 200,
-      context: { reply: IMESSAGE_ROUTE },
-    });
-
-    await routeChannelMessage(h.deps, job());
-
-    expect(h.transport.bodies()).toEqual(['coach says hi']);
-    expect(holding.calls).toBe(0);
-  });
-
-  it('a re-driven turn already had its chance: no second holding line', async () => {
-    const holding = fakeHoldingLine();
-    const turns = fakeTurnLedger();
-    turns.deferred.push(job().channel_message_id);
-    const h = harness({
-      coach: slowCoach(120, 'the real answer'),
-      holdingLine: holding,
-      holdingLineAfterMs: 10,
-      turns,
-    });
-
-    await routeChannelMessage(h.deps, job());
-
-    expect(h.transport.bodies()).toEqual(['the real answer']);
-    expect(holding.calls).toBe(0);
-    expect(h.logs).toContainEqual([{ outcome: 're_driven' }, expect.any(String)]);
-  });
-
-  it("a group thread never gets one: it is not one parent's wait to cover in front of others", async () => {
-    const groupRoute: ReplyRoute = { ...IMESSAGE_ROUTE, chatId: 'chat-family-group' };
-    const turnIn = async (inGroup: boolean) => {
-      const holding = fakeHoldingLine("I'm on it.");
-      const h = harness({
-        coach: slowCoach(120, 'the real answer'),
-        holdingLine: holding,
-        holdingLineAfterMs: 10,
-        context: { reply: groupRoute, inGroup },
-      });
-      const result = await routeChannelMessage(h.deps, job({ in_group: inGroup }));
-      return { result, holding, h };
-    };
-
-    const group = await turnIn(true);
-    expect(group.result.status).toBe('agent_replied');
-    expect(group.h.transport.bodies()).toEqual(['the real answer']);
-    expect(group.holding.calls).toBe(0);
-    expect(group.h.logs).toContainEqual([{ outcome: 'group_thread' }, expect.any(String)]);
-
-    // Positive control: the same slow turn in the parent's own chat still gets its tapback.
-    const tapback = fakeHoldingTapback();
-    const direct = harness({
-      coach: slowCoach(120, 'the real answer'),
-      holdingTapback: tapback,
-      holdingLineAfterMs: 10,
-      context: { reply: IMESSAGE_REACT_ROUTE, inGroup: false },
-    });
-    await routeChannelMessage(direct.deps, job({ in_group: false }));
-    expect(direct.transport.bodies()).toEqual(['the real answer']);
-    expect(direct.reactions).toEqual([{ type: 'like' }]);
-    expect(tapback.calls).toBe(1);
-    expect(direct.logs).toContainEqual([{ outcome: 'sent' }, expect.any(String)]);
-  });
-
-  it("keys the group skip on the inbound's own group bit, so a dark group onboarding v2 cannot arm it", async () => {
-    // With v2 dark, wiring.ts derives `inGroup` as false for every message, a group one
-    // included. The door still knew the chat was a group, and that is the bit that counts.
-    const turnIn = async (in_group: boolean) => {
-      const holding = fakeHoldingLine("I'm on it.");
-      const h = harness({
-        coach: slowCoach(120, 'the real answer'),
-        holdingLine: holding,
-        holdingLineAfterMs: 10,
-        context: { reply: { ...IMESSAGE_ROUTE, chatId: 'chat-some-group' }, inGroup: false },
-      });
-      const result = await routeChannelMessage(h.deps, job({ in_group }));
-      return { result, holding, h };
-    };
-
-    const group = await turnIn(true);
-    expect(group.result.status).toBe('agent_replied');
-    expect(group.h.transport.bodies()).toEqual(['the real answer']);
-    expect(group.holding.calls).toBe(0);
-    expect(group.h.logs).toContainEqual([{ outcome: 'group_thread' }, expect.any(String)]);
-
-    // Positive control: the door said 1:1, and the same slow turn still gets its tapback.
-    const tapback = fakeHoldingTapback();
-    const direct = harness({
-      coach: slowCoach(120, 'the real answer'),
-      holdingTapback: tapback,
-      holdingLineAfterMs: 10,
-      context: { reply: IMESSAGE_REACT_ROUTE, inGroup: false },
-    });
-    await routeChannelMessage(direct.deps, job({ in_group: false }));
-    expect(direct.transport.bodies()).toEqual(['the real answer']);
-    expect(direct.reactions).toEqual([{ type: 'like' }]);
-    expect(tapback.calls).toBe(1);
-  });
-
-  it('VIL-439: every group flag off, a group message still runs as a scoped group turn on the group thread', async () => {
-    // With v2 dark, wiring.ts says `inGroup: false` for a coparent-claimed group message.
-    // The door's own bit must still give it the group audience (group-scoped tools and
-    // context in the runtime) and the group's thread, never the sender's 1:1 thread.
-    for (const flag of [
-      'GROUP_PRIVACY_SCOPE_ENABLED',
-      'LINQ_GROUP_ONBOARDING_V2_ENABLED',
-      'LINQ_GROUP_TURN_AI_ENABLED',
-    ]) {
-      vi.stubEnv(flag, '');
-    }
-    const turnIn = async (in_group: boolean) => {
-      const audiences: Array<ChannelTurn['audience']> = [];
-      const coach = fakeCoach('the real answer');
-      const respond = coach.respond;
-      coach.respond = async (turn, rejected) => {
-        audiences.push(turn.audience);
-        return respond(turn, rejected);
-      };
-      const h = harness({
-        coach,
-        context: { reply: { ...IMESSAGE_ROUTE, chatId: 'chat-claimed-group' }, inGroup: false },
-      });
-      const result = await routeChannelMessage(h.deps, job({ in_group }));
-      return { result, audiences, h };
-    };
-
-    const group = await turnIn(true);
-    expect(group.result.status).toBe('agent_replied');
-    expect(group.audiences).toEqual(['group']);
-    expect(conversationRows(group.h.fake).map((r) => r.noteKey)).toEqual([
-      channelGroupNoteKey('chat-claimed-group'),
-    ]);
-
-    // Positive control: the door said 1:1, so it stays the parent's own thread.
-    const direct = await turnIn(false);
-    expect(direct.audiences).toEqual(['direct']);
-    expect(conversationRows(direct.h.fake).map((r) => r.noteKey)).toEqual([
-      channelSmsNoteKey(PARENT),
-    ]);
-    vi.unstubAllEnvs();
-  });
-
-  it('a job that does not say whether it came from a group is not armed, and says so', async () => {
-    // A job queued before the door carried the bit, or re-driven by the reconciler, which
-    // reads the row and cannot know.
-    const holding = fakeHoldingLine("I'm on it.");
-    const h = harness({
-      coach: slowCoach(120, 'the real answer'),
-      holdingLine: holding,
-      holdingLineAfterMs: 10,
-    });
-    const unsaid = job({ in_group: undefined });
-
-    const result = await routeChannelMessage(h.deps, unsaid);
-
-    expect(result.status).toBe('agent_replied');
-    expect(h.transport.bodies()).toEqual(['the real answer']);
-    expect(holding.calls).toBe(0);
-    expect(h.logs).toContainEqual([{ outcome: 'group_unknown' }, expect.any(String)]);
-  });
-
-  it('an answer that beats the wait is recorded as answered_first', async () => {
-    const tapback = fakeHoldingTapback();
-    const h = harness({
-      holdingTapback: tapback,
-      holdingLineAfterMs: 200,
-      context: { reply: IMESSAGE_REACT_ROUTE },
-    });
-
-    await routeChannelMessage(h.deps, job());
-
-    expect(tapback.calls).toBe(0);
-    expect(h.logs).toContainEqual([{ outcome: 'answered_first' }, expect.any(String)]);
-  });
-
-  it('an SMS turn never gets one: the line is a 1:1 iMessage thing', async () => {
-    const turnOn = async (reply: ReplyRoute) => {
-      const holding = fakeHoldingLine("I'm on it.");
-      const h = harness({
-        coach: slowCoach(120, 'the real answer'),
-        holdingLine: holding,
-        holdingLineAfterMs: 10,
-        context: { reply },
-      });
-      const result = await routeChannelMessage(h.deps, job({ in_group: false }));
-      return { result, holding, h };
-    };
-
-    const sms = await turnOn(SMS_ROUTE);
-    expect(sms.result.status).toBe('agent_replied');
-    expect(sms.h.transport.bodies()).toEqual(['the real answer']);
-    expect(sms.holding.calls).toBe(0);
-    expect(sms.h.logs).toContainEqual([{ outcome: 'sms' }, expect.any(String)]);
-
-    // Positive control: the same slow turn on iMessage with reactions lit gets a tapback.
-    const tapback = fakeHoldingTapback();
-    const imessage = harness({
-      coach: slowCoach(120, 'the real answer'),
-      holdingTapback: tapback,
-      holdingLineAfterMs: 10,
-      context: { reply: IMESSAGE_REACT_ROUTE },
-    });
-    await routeChannelMessage(imessage.deps, job({ in_group: false }));
-    expect(imessage.transport.bodies()).toEqual(['the real answer']);
-    expect(imessage.reactions).toEqual([{ type: 'like' }]);
-    expect(tapback.calls).toBe(1);
-  });
-
-  it('1:1 iMessage without a tapback target sends no canned holding line', async () => {
-    const holding = fakeHoldingLine("I'm on it.");
-    const tapback = fakeHoldingTapback();
-    const h = harness({
-      coach: slowCoach(120, 'the real answer'),
-      holdingLine: holding,
-      holdingTapback: tapback,
-      holdingLineAfterMs: 10,
-      context: { reply: IMESSAGE_ROUTE },
-    });
-
-    await routeChannelMessage(h.deps, job({ in_group: false }));
-
-    expect(h.transport.bodies()).toEqual(['the real answer']);
-    expect(holding.calls).toBe(0);
-    expect(tapback.calls).toBe(0);
-    expect(h.logs).toContainEqual([{ outcome: 'no_tapback' }, expect.any(String)]);
-  });
-
-  /** The lane's answer arrives `ms` after the screen has read the text: a slow lane. */
-  function slowLane(verdict: OffDomainVerdict, ms: number, screenFirst = true): OffDomainLane {
-    return {
-      async consider(input) {
-        if (screenFirst) input.onScreened?.(screenedAs(verdict));
-        await new Promise((resolve) => setTimeout(resolve, ms));
-        if (!screenFirst) input.onScreened?.(screenedAs(verdict));
-        return verdict;
-      },
-    };
-  }
-
-  const MEDICAL: OffDomainVerdict = {
-    status: 'deflected',
-    lane: 'safety_critical',
-    category: 'medical-symptom',
-    reply: 'the medical answer',
-    replySource: 'web_grounded',
-    medicalSource: 'web_grounded',
-    signal: 'not_applicable',
-    pendingAsk: null,
-  };
-
-  it('never goes out in front of a crisis or medical answer, however slow that answer is', async () => {
-    const tapback = fakeHoldingTapback();
-    const medical = harness({
-      holdingTapback: tapback,
-      holdingLineAfterMs: 10,
-      context: { reply: IMESSAGE_REACT_ROUTE },
-      offDomain: slowLane(MEDICAL, 120),
-    });
-    const result = await routeChannelMessage(medical.deps, job({ in_group: false }));
-    expect(result.status).toBe('deflected');
-    expect(medical.transport.bodies()).toEqual(['the medical answer']);
-    expect(medical.reactions).toEqual([]);
-    expect(tapback.calls).toBe(0);
-    expect(medical.logs).toContainEqual([{ outcome: 'safety_lane' }, expect.any(String)]);
-
-    // Positive control: the same slow lane on a search answer still gets a tapback.
-    const searchTapback = fakeHoldingTapback();
-    const search = harness({
-      holdingTapback: searchTapback,
-      holdingLineAfterMs: 10,
-      context: { reply: IMESSAGE_REACT_ROUTE },
-      offDomain: slowLane(
-        {
-          ...MEDICAL,
-          lane: 'off_domain_general',
-          category: 'weather',
-          reply: 'Rain later.',
-          replySource: 'web_grounded',
-          medicalSource: null,
-          signal: 'recorded',
-        },
-        120,
-      ),
-    });
-    await routeChannelMessage(search.deps, job({ in_group: false }));
-    expect(search.transport.bodies()).toEqual(['Rain later.']);
-    expect(search.reactions).toEqual([{ type: 'like' }]);
-    expect(searchTapback.calls).toBe(1);
-  });
-
-  it('withholds the line while the screen has not read the text, and names it', async () => {
-    const tapback = fakeHoldingTapback();
-    const h = harness({
-      holdingTapback: tapback,
-      holdingLineAfterMs: 10,
-      context: { reply: IMESSAGE_REACT_ROUTE },
-      // The screen itself is the slow call: nothing has read the text when the line is due.
-      offDomain: slowLane({ status: 'in_domain', fallback: null }, 120, false),
-      coach: slowCoach(120, 'the real answer'),
-    });
-
-    await routeChannelMessage(h.deps, job({ in_group: false }));
-
-    expect(h.transport.bodies()).toEqual(['the real answer']);
-    expect(h.reactions).toEqual([]);
-    expect(tapback.calls).toBe(0);
-    expect(h.logs).toContainEqual([{ outcome: 'unscreened' }, expect.any(String)]);
-  });
-
-  it('records the holding tapback on the ledger after it lands', async () => {
-    const tapback = fakeHoldingTapback();
-    const h = harness({
-      coach: slowCoach(120, 'the real answer'),
-      holdingTapback: tapback,
-      holdingLineAfterMs: 10,
-      context: { reply: IMESSAGE_REACT_ROUTE },
-    });
-
-    await routeChannelMessage(h.deps, job({ in_group: false }));
-
-    expect(h.reactions).toEqual([{ type: 'like' }]);
-    expect(ledgerRows(h.fake).some((row) => row.templateKey === 'holding_line')).toBe(true);
-    expect(auditRows(h.fake).some((row) => row.actionTaken === 'linq_tapback')).toBe(true);
-  });
-
-  it('names coachMs on the routed log after the coach finishes', async () => {
-    const h = harness();
-    await routeChannelMessage(h.deps, job());
-    expect(h.logs).toContainEqual([
-      expect.objectContaining({ coachMs: expect.any(Number) }),
-      'channel router: routed',
-    ]);
-  });
-});
-
-/**
- * VIL-717 · a slow 1:1 ask gets an ack with a time, written from facts.
- *
- * The read, the writer and the promise ledger are ports here: what the model reads and
- * writes is the cached eval's job (rule #8), and the gate's own mechanics are driven in
- * channel/ack-eta/*.test.ts. These pin what the ROUTER does with their answers: when the
- * ack is armed, where it goes, that it never lands after the answer, and that a turn the
- * ack does not cover is exactly the holding line's.
- */
-describe('VIL-717 · a slow ask gets an ack with a time (ACK_ETA_ENABLED)', () => {
-  const IMESSAGE_REACT: ReplyRoute = {
-    channel: 'imessage',
-    to: PHONE,
-    chatId: 'chat-1',
-    replyToMessageId: 'parent-msg-1',
-    service: 'iMessage',
-  };
-
-  function slowCoach(ms: number, reply: string): ChannelCoachRuntime {
-    const inner = fakeCoach(reply);
-    return {
-      async respond(turn, rejected) {
-        await new Promise((resolve) => setTimeout(resolve, ms));
-        return inner.respond(turn, rejected);
-      },
-    };
-  }
-
-  /** Ack ports answering as scripted. `task` is what the read reports; `write` what the
-   * writer returns. Request mechanics only. */
-  function ackPorts(
-    options: {
-      task?: AckTask | 'none' | 'unread';
-      write?:
-        | { status: 'composed'; line: string }
-        | { status: 'unavailable'; reason: 'gate_exhausted' };
-    } = {},
-  ) {
-    const reads: string[] = [];
-    const writes: unknown[] = [];
-    const records: AckPromiseInput[] = [];
-    const pages: unknown[] = [];
-    const ports: AckEtaRouterPorts = {
-      reader: {
-        async read(parentText) {
-          reads.push(parentText);
-          const task = options.task ?? 'find';
-          return task === 'unread'
-            ? { status: 'unread', reason: 'model_failed' }
-            : { status: 'read', task };
-        },
-      },
-      writer: {
-        async ack(input) {
-          writes.push(input);
-          return options.write ?? { status: 'composed', line: 'the ack, from facts' };
-        },
-        lateNote: async () => ({ status: 'unavailable', reason: 'client_unavailable' }),
-      },
-      async record(_database, input) {
-        records.push(input);
-        return { status: 'recorded', promiseId: 'promise-1' };
-      },
-      promiseFor: async () => false,
-      async page(_database, page) {
-        pages.push(page);
-        return 'paged';
-      },
-    };
-    return { ports, reads, writes, records, pages };
-  }
-
-  beforeEach(() => {
-    vi.stubEnv(HOLDING_LINE_ENABLED_ENV, 'true');
-    vi.stubEnv(ACK_ETA_ENABLED_ENV, 'true');
-  });
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  it('an SMS slow ask: the ack goes first, from facts, and its promise is written', async () => {
-    const ack = ackPorts({ task: 'find' });
-    const h = harness({
-      coach: slowCoach(150, 'the real answer'),
-      ackEta: ack.ports,
-      holdingLineAfterMs: 10,
-      context: { reply: SMS_ROUTE, body: 'find us a swim class on saturdays' },
-    });
-
-    const result = await routeChannelMessage(h.deps, job({ in_group: false }));
-
-    expect(result.status).toBe('agent_replied');
-    expect(h.transport.bodies()).toEqual(['the ack, from facts', 'the real answer']);
-    // The read is the only step that sees the parent's words; the writer gets facts.
-    expect(ack.reads).toEqual(['find us a swim class on saturdays']);
-    expect(ack.writes).toEqual([
-      { task: 'find', withinMinutes: ackWindowMinutes(), language: null },
-    ]);
-    expect(ack.records).toEqual([
-      expect.objectContaining({
-        familyId: FAMILY,
-        parentUserId: PARENT,
-        inboundChannelMessageId: job().channel_message_id,
-        task: 'find',
-        channel: 'sms',
-        providerChatId: null,
-        replyToMessageId: null,
-        promisedMinutes: ackWindowMinutes(),
-        askedAt: NOW,
-      }),
-    ]);
-    const ackRow = ledgerRows(h.fake).find((row) => row.templateKey === ACK_ETA_TEMPLATE_KEY);
-    expect(ackRow).toBeDefined();
-    expect(ack.records[0]?.ackChannelMessageId).toBe(ackRow?.id);
-    // The ack is not the answer: only the real answer claims the turn.
-    expect(h.turns.answered).toEqual([job().channel_message_id]);
-    expect(h.logs).toContainEqual([
-      expect.objectContaining({ outcome: 'ack_sent', task: 'find', promise: 'recorded' }),
-      expect.any(String),
-    ]);
-  });
-
-  it('an iMessage slow ask: the ack text stands in for the tapback, never both', async () => {
-    const ack = ackPorts({ task: 'registration' });
-    const tapback = fakeHoldingTapback();
-    const h = harness({
-      coach: slowCoach(150, 'the real answer'),
-      ackEta: ack.ports,
-      holdingTapback: tapback,
-      holdingLineAfterMs: 10,
-      context: { reply: IMESSAGE_REACT },
-    });
-
-    await routeChannelMessage(h.deps, job({ in_group: false }));
-
-    expect(h.transport.bodies()).toEqual(['the ack, from facts', 'the real answer']);
-    expect(h.reactions).toEqual([]);
-    expect(tapback.calls).toBe(0);
-    expect(ack.records).toEqual([
-      expect.objectContaining({
-        task: 'registration',
-        channel: 'imessage',
-        providerChatId: 'chat-1',
-        replyToMessageId: 'parent-msg-1',
-      }),
-    ]);
-  });
-
-  it('not a slow ask on iMessage: the holding tapback goes exactly as with the flag off', async () => {
-    const ack = ackPorts({ task: 'none' });
-    const tapback = fakeHoldingTapback();
-    const h = harness({
-      coach: slowCoach(150, 'the real answer'),
-      ackEta: ack.ports,
-      holdingTapback: tapback,
-      holdingLineAfterMs: 10,
-      context: { reply: IMESSAGE_REACT },
-    });
-
-    await routeChannelMessage(h.deps, job({ in_group: false }));
-
-    expect(h.transport.bodies()).toEqual(['the real answer']);
-    expect(h.reactions).toEqual([{ type: 'like' }]);
-    expect(tapback.calls).toBe(1);
-    expect(ack.writes).toEqual([]);
-    expect(ack.records).toEqual([]);
-  });
-
-  it('not a slow ask on SMS: nothing goes before the answer, as today', async () => {
-    const ack = ackPorts({ task: 'none' });
-    const h = harness({
-      coach: slowCoach(150, 'the real answer'),
-      ackEta: ack.ports,
-      holdingLineAfterMs: 10,
-      context: { reply: SMS_ROUTE },
-    });
-
-    await routeChannelMessage(h.deps, job({ in_group: false }));
-
-    expect(h.transport.bodies()).toEqual(['the real answer']);
-    expect(ack.reads).toHaveLength(1);
-    expect(ack.writes).toEqual([]);
-    expect(h.logs).toContainEqual([{ outcome: 'not_a_slow_ask' }, expect.any(String)]);
-  });
-
-  it('a quick answer gets no ack: nothing is read, written or sent', async () => {
-    const ack = ackPorts({ task: 'find' });
-    const h = harness({
-      ackEta: ack.ports,
-      holdingLineAfterMs: 200,
-      context: { reply: SMS_ROUTE },
-    });
-
-    await routeChannelMessage(h.deps, job({ in_group: false }));
-
-    expect(h.transport.bodies()).toEqual(['coach says hi']);
-    expect(ack.reads).toEqual([]);
-    expect(ack.writes).toEqual([]);
-    expect(ack.records).toEqual([]);
-  });
-
-  it('an ack the model cannot write: nothing is sent, #ops is paged, the answer still comes', async () => {
-    const ack = ackPorts({
-      task: 'research',
-      write: { status: 'unavailable', reason: 'gate_exhausted' },
-    });
-    const h = harness({
-      coach: slowCoach(150, 'the real answer'),
-      ackEta: ack.ports,
-      holdingLineAfterMs: 10,
-      context: { reply: SMS_ROUTE },
-    });
-
-    await routeChannelMessage(h.deps, job({ in_group: false }));
-
-    expect(h.transport.bodies()).toEqual(['the real answer']);
-    expect(ack.pages).toEqual([{ stage: 'ack', reason: 'gate_exhausted' }]);
-    expect(ack.records).toEqual([]);
-    expect(ledgerRows(h.fake).some((row) => row.templateKey === ACK_ETA_TEMPLATE_KEY)).toBe(false);
-  });
-
-  it('a read that cannot answer: no ack, #ops is paged, and the tapback still goes on iMessage', async () => {
-    const ack = ackPorts({ task: 'unread' });
-    const tapback = fakeHoldingTapback();
-    const h = harness({
-      coach: slowCoach(150, 'the real answer'),
-      ackEta: ack.ports,
-      holdingTapback: tapback,
-      holdingLineAfterMs: 10,
-      context: { reply: IMESSAGE_REACT },
-    });
-
-    await routeChannelMessage(h.deps, job({ in_group: false }));
-
-    expect(h.transport.bodies()).toEqual(['the real answer']);
-    expect(ack.pages).toEqual([{ stage: 'read', reason: 'model_failed' }]);
-    expect(ack.writes).toEqual([]);
-    expect(h.reactions).toEqual([{ type: 'like' }]);
-  });
-
-  it('never in front of a crisis or medical answer: nothing is read or sent', async () => {
-    const ack = ackPorts({ task: 'find' });
-    const medicalLane: OffDomainLane = {
-      async consider(input) {
-        const verdict: OffDomainVerdict = {
-          status: 'deflected',
-          lane: 'safety_critical',
-          category: 'medical-symptom',
-          reply: 'the medical answer',
-          replySource: 'web_grounded',
-          medicalSource: 'web_grounded',
-          signal: 'not_applicable',
-          pendingAsk: null,
-        };
-        input.onScreened?.(screenedAs(verdict));
-        await new Promise((resolve) => setTimeout(resolve, 150));
-        return verdict;
-      },
-    };
-    const h = harness({
-      ackEta: ack.ports,
-      holdingLineAfterMs: 10,
-      offDomain: medicalLane,
-      context: { reply: SMS_ROUTE },
-    });
-
-    const result = await routeChannelMessage(h.deps, job({ in_group: false }));
-
-    expect(result.status).toBe('deflected');
-    expect(h.transport.bodies()).toEqual(['the medical answer']);
-    expect(ack.reads).toEqual([]);
-    expect(h.logs).toContainEqual([{ outcome: 'safety_lane' }, expect.any(String)]);
-  });
-
-  it('a burst that used up the wait still gets the ack, once the screen has read the text', async () => {
-    const ack = ackPorts({ task: 'find' });
-    const slowScreen: OffDomainLane = {
-      async consider(input) {
-        await new Promise((resolve) => setTimeout(resolve, 40));
-        input.onScreened?.(screenedAs(IN_DOMAIN));
-        return IN_DOMAIN;
-      },
-    };
-    const h = harness({
-      coach: slowCoach(150, 'the real answer'),
-      ackEta: ack.ports,
-      offDomain: slowScreen,
-      burst: fakeBurst({ kind: 'lone', waitedMs: 8_000, why: 'alone' }),
-      context: { reply: SMS_ROUTE, body: 'find us a swim class on saturdays' },
-    });
-
-    await routeChannelMessage(h.deps, job({ in_group: false }));
-
-    expect(h.transport.bodies()).toEqual(['the ack, from facts', 'the real answer']);
-    expect(ack.reads).toEqual(['find us a swim class on saturdays']);
-    expect(ack.records).toHaveLength(1);
-  });
-
-  it('a screen that ends without a reading is still no ack: the wait never stands in for it', async () => {
-    const ack = ackPorts({ task: 'find' });
-    const blindScreen: OffDomainLane = {
-      async consider() {
-        await new Promise((resolve) => setTimeout(resolve, 40));
-        return IN_DOMAIN;
-      },
-    };
-    const h = harness({
-      coach: slowCoach(150, 'the real answer'),
-      ackEta: ack.ports,
-      offDomain: blindScreen,
-      burst: fakeBurst({ kind: 'lone', waitedMs: 8_000, why: 'alone' }),
-      context: { reply: SMS_ROUTE },
-    });
-
-    await routeChannelMessage(h.deps, job({ in_group: false }));
-
-    expect(h.transport.bodies()).toEqual(['the real answer']);
-    expect(ack.reads).toEqual([]);
-    expect(h.logs).toContainEqual([{ outcome: 'unscreened' }, expect.any(String)]);
-  });
-
-  it('an ack Linq took whose ledger row failed is named as sent, never as not sent', async () => {
-    const ack = ackPorts({ task: 'find' });
-    const h = harness({
-      coach: slowCoach(150, 'the real answer'),
-      ackEta: ack.ports,
-      holdingLineAfterMs: 10,
-      context: { reply: SMS_ROUTE },
-    });
-    const database = h.deps.database;
-    h.deps.database = new Proxy(database, {
-      get(target, key, receiver) {
-        if (key !== 'insert') return Reflect.get(target, key, receiver);
-        return (table: never) => {
-          const builder = target.insert(table);
-          if (table !== schema.channelMessages) return builder;
-          return {
-            values: (row: { templateKey?: string | null }) =>
-              row.templateKey === ACK_ETA_TEMPLATE_KEY
-                ? { returning: () => Promise.reject(new Error('ledger down')) }
-                : builder.values(row as never),
-          };
-        };
-      },
-    });
-
-    const result = await routeChannelMessage(h.deps, job({ in_group: false }));
-
-    expect(result.status).toBe('agent_replied');
-    // Linq took it, and the answer still follows it.
-    expect(h.transport.bodies()).toEqual(['the ack, from facts', 'the real answer']);
-    // No ledger row to write the promise against, so no late note can follow this ack.
-    expect(ack.records).toEqual([]);
-    expect(h.logs).toContainEqual([
-      expect.objectContaining({ outcome: 'ack_sent_unrecorded', task: 'find' }),
-      expect.any(String),
-    ]);
-    expect(JSON.stringify(h.logs)).not.toContain('ack_send_failed');
-  });
-
-  it('never in a group thread, and never on a re-drive', async () => {
-    const group = ackPorts({ task: 'find' });
-    const inGroup = harness({
-      coach: slowCoach(150, 'the real answer'),
-      ackEta: group.ports,
-      holdingLineAfterMs: 10,
-      context: { reply: { ...IMESSAGE_REACT, chatId: 'chat-family-group' }, inGroup: true },
-    });
-    await routeChannelMessage(inGroup.deps, job({ in_group: true }));
-    expect(group.reads).toEqual([]);
-    expect(inGroup.logs).toContainEqual([{ outcome: 'group_thread' }, expect.any(String)]);
-
-    const redrive = ackPorts({ task: 'find' });
-    const turns = fakeTurnLedger();
-    turns.deferred.push(job().channel_message_id);
-    const again = harness({
-      coach: slowCoach(150, 'the real answer'),
-      ackEta: redrive.ports,
-      holdingLineAfterMs: 10,
-      turns,
-      context: { reply: SMS_ROUTE },
-    });
-    await routeChannelMessage(again.deps, job());
-    expect(again.transport.bodies()).toEqual(['the real answer']);
-    expect(redrive.reads).toEqual([]);
-    expect(again.logs).toContainEqual([{ outcome: 're_driven' }, expect.any(String)]);
-  });
-
-  it.each([
-    ['lit', 'true', [job().channel_message_id]],
-    ['off', 'false', []],
-  ])(
-    '%s: a turn that closes with nothing sent is marked only for the sweep',
-    async (_label, value, marked) => {
-      vi.stubEnv(ACK_ETA_ENABLED_ENV, value);
-      const h = harness({ coach: fakeCoach(''), context: { reply: SMS_ROUTE } });
-
-      const result = await routeChannelMessage(h.deps, job({ in_group: false }));
-
-      expect(result.status).toBe('agent_silent');
-      expect(h.turns.answered).toEqual([job().channel_message_id]);
-      expect(h.turns.nothingSent).toEqual(marked);
-    },
-  );
-
-  it.each([
-    ['unset', undefined],
-    ['true with a trailing newline', 'true\n'],
-    ['TRUE', 'TRUE'],
-  ])('dark when ACK_ETA_ENABLED is %s: an SMS slow ask is today’s turn', async (_label, value) => {
-    vi.stubEnv(ACK_ETA_ENABLED_ENV, value);
-    const ack = ackPorts({ task: 'find' });
-    const h = harness({
-      coach: slowCoach(150, 'the real answer'),
-      ackEta: ack.ports,
-      holdingLineAfterMs: 10,
-      context: { reply: SMS_ROUTE },
-    });
-
-    await routeChannelMessage(h.deps, job({ in_group: false }));
-
-    expect(h.transport.bodies()).toEqual(['the real answer']);
-    expect(ack.reads).toEqual([]);
-    expect(h.logs).toContainEqual([{ outcome: 'sms' }, expect.any(String)]);
   });
 });
 
@@ -8320,17 +7427,10 @@ describe('the reply row, written to a real database', () => {
     const ASKED = { question: 'hows the weather tomorrow', missing: 'which city' };
     const COMBINED = 'hows the weather tomorrow in Maplewood';
 
-    /** How long a slow stage takes: well past the holding line's shortened wait. */
-    const SLOW_MS = 150;
-    const HOLDING_AFTER_MS = 10;
-
     /** The lane's one client: the screen files the text as off-topic, the sanitizer reads
-     * a text beside a pending ask as its answer, and the search finds something. `slow`
-     * is the one call that takes {@link SLOW_MS}: the screen's, or the compose's. */
-    function scripted(slow: 'screen' | 'compose' | null = null) {
+     * a text beside a pending ask as its answer, and the search finds something. */
+    function scripted() {
       const seen = { sanitize: [] as unknown[], search: [] as unknown[] };
-      const takesAWhile = (stage: 'screen' | 'compose') =>
-        slow === stage ? new Promise((resolve) => setTimeout(resolve, SLOW_MS)) : null;
       const structured = (payload: unknown) => ({
         content: [{ type: 'text', text: JSON.stringify(payload) }],
         usage: { input_tokens: 10, output_tokens: 5 },
@@ -8345,7 +7445,6 @@ describe('the reply row, written to a real database', () => {
               const system = request.system.map((block) => block.text).join('');
               const payload = JSON.parse(request.messages[0]?.content ?? '{}');
               if (system.includes('Which lane does this text belong in')) {
-                await takesAWhile('screen');
                 return structured({ lane: 'off_domain_general', category: 'weather', reason: 'x' });
               }
               if (system.includes('Take the family out, keep the question')) {
@@ -8372,7 +7471,6 @@ describe('the reply row, written to a real database', () => {
                       },
                 );
               }
-              await takesAWhile('compose');
               return structured({
                 answer:
                   payload.live === 'missing_detail'
@@ -8405,22 +7503,14 @@ describe('the reply row, written to a real database', () => {
     }
 
     /** One text from this parent, in one chat, through the router and the production lane.
-     * `options` are the harness's own, for a turn that is not an ordinary one, and `slow`
-     * the lane call that outlasts the holding line's wait. */
+     * `options` are the harness's own, for a turn that is not an ordinary one. */
     async function text(
       parent: { familyId: string; parentUserId: string },
       body: string,
       route: ReplyRoute,
-      {
-        slow = null,
-        now,
-        ...options
-      }: Parameters<typeof harness>[0] & {
-        slow?: 'screen' | 'compose' | null;
-        now?: Date;
-      } = {},
+      { now, ...options }: Parameters<typeof harness>[0] & { now?: Date } = {},
     ) {
-      const turn = scripted(slow);
+      const turn = scripted();
       const h = harness({
         offDomain: productionOffDomainLane(db.database, turn.client),
         ...options,
@@ -8517,51 +7607,6 @@ describe('the reply row, written to a real database', () => {
     });
 
     /**
-     * ONLY THE TURN'S ANSWER SETTLES. The holding line goes out through the same send as
-     * the answer does, while the turn is still reading, and it used to close the parent's
-     * open questions like any reply: when it went out before the screen had finished, the
-     * question was deleted before the lane read it, and "Maplewood" after "Which city are
-     * you in?" got the question asked again. Both flags lit, the production lane, a real
-     * database.
-     */
-    describe('the holding line is not an answer', () => {
-      beforeEach(() => {
-        vi.stubEnv(HOLDING_LINE_ENABLED_ENV, 'true');
-      });
-
-      it.each([
-        // Withheld: nothing has read the text yet, so nobody knows it is not a crisis.
-        ['is due while the screen is still reading', 'screen', ['Sunny, high of 14.']],
-        // Controls. The wait-ack is a tapback (or nothing), never a line that could
-        // settle the open question. The compose-slow case used to send a holding line.
-        ['goes out while the answer is composed', 'compose', ['Sunny, high of 14.']],
-        ['never goes out', null, ['Sunny, high of 14.']],
-      ] as const)(
-        'still reads the reply beside its question when the holding line %s',
-        async (_label, slow, said) => {
-          lit();
-          const parent = await seedFamily(db.database);
-          const asked = await text(parent, 'hows the weather tomorrow', OWN_CHAT);
-          expect(asked.said).toEqual(['Which city are you in?']);
-          expect(await keptAsks(parent.familyId)).toHaveLength(1);
-
-          const answered = await text(parent, 'Maplewood', OWN_CHAT, {
-            slow,
-            holdingLine: fakeHoldingLine("I'm on it."),
-            // With no slow call, a deadline no real turn reaches: the control must not
-            // depend on how fast this machine runs the turn.
-            holdingLineAfterMs: slow === null ? 60_000 : HOLDING_AFTER_MS,
-          });
-
-          expect(answered.said).toEqual(said);
-          expect(answered.seen.sanitize).toEqual([{ text: 'Maplewood', pending: ASKED }]);
-          expect(answered.seen.search).toMatchObject([{ question: COMBINED }]);
-          // The answer closed it: the holding line's own row is in the ledger, and the
-          // question is gone.
-          expect(await keptAsks(parent.familyId)).toEqual([]);
-        },
-      );
-    });
 
     /**
      * WHICH SENDS ARE AN ANSWER, each through the router. A question is open only while
@@ -10535,7 +9580,6 @@ describe('one answer as several bubbles on a 1:1 iMessage chat', () => {
    * words nothing goes, and the turn ends on a named outcome rather than a crash.
    */
   it('an empty reply with a card sends nothing and names the card it withheld', async () => {
-    vi.stubEnv(ACK_ETA_ENABLED_ENV, 'true');
     const cards: unknown[] = [];
     const { h } = bubbleTurn({
       reply: '',
@@ -10759,7 +9803,6 @@ describe('a tapback the model chose, on a 1:1 iMessage chat', () => {
   ])(
     'lit, alone: when %s fails after the tapback landed, nothing more is sent',
     async (_label, fail, outcome) => {
-      vi.stubEnv(ACK_ETA_ENABLED_ENV, 'true');
       const reactions = linq();
       const { h } = reactionTurn({ reply: 'Anytime!', reaction: LOVE_ALONE });
       fail(h);
@@ -10792,7 +9835,6 @@ describe('a tapback the model chose, on a 1:1 iMessage chat', () => {
   });
 
   it('lit, alone, refused: nothing is sent at all, and the turn is claimed under its own name', async () => {
-    vi.stubEnv(ACK_ETA_ENABLED_ENV, 'true');
     const reactions = linq(409);
     const { h } = reactionTurn({ reply: 'Anytime!', reaction: LOVE_ALONE });
 
@@ -11481,7 +10523,6 @@ describe('a garbled coach reply sends nothing', () => {
   afterEach(() => vi.unstubAllEnvs());
 
   it('no apology, no deferral, the failure recorded by name, and a redelivery never reruns the coach', async () => {
-    vi.stubEnv(ACK_ETA_ENABLED_ENV, 'true');
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const turns = fakeTurnLedger();

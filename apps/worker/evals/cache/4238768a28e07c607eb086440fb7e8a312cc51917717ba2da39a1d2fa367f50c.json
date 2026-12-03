@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011Che995HLVyMz9S7E6hiVW",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQShAcKEAgUGAI4AUIIdGhpbmtpbmcSDL9gIs3HKfPBq1yb4RoMmAimo+wsAIXgOnwfIjDvXmWl/jogFIvTz8D0txgB9QuJBoIR/klF99CFbkJtDEukX3ZrvHAlzunKwSUXRJAqoQbcUFfSCI1bSxKJPLPh55cuUcHnqWgTHBwoCymoX0kYEtAPwIvcQPHRgg+XCVPzXLaU/gzpnNS1AnyXKvbjNXMgK1n+5CPoNU6UGFGKWLgSq2Z8tftWREuRPkmzp1Zy1tuhKysS1SHl9U+cJMxVIs8BI0hadOoFzA3CXR4m2B+WolvNwpB83NJgEoBclBqyHQfeBJzjiAX0ybAekLk+Lyapr9lr7/LVG408qP62YrKpgc2wvetgGFtxejLL95EfxCxkvmIVLfutePXfQgib3tZgAtuUG0ySoc5HMK93vn3TM/HcGE4iu0hA5hSPU7wi1yDutMntl59QdbCO9w+qE73xBP3jaDsVkmFDxhwQCfu3BfVYJs6r8sNzgdPnxnJb1WIemmZlL7RBSmUCveGiZy2OZ2irriilQyHMSTgnWfAK0Yl8og6d0tRqVAw+JsJzQOlmjKbdDNJ44KNTVJjmgTijrOZd/Y5J5h9tlrZxiPn89wIYSr/3/inCrwb0ZOZqNjTTvJ7ThRrFg7w7DSpQlQ+95GqzVxrGe0VT7S8TNo6XEgVSTqHea9lwmui7mB+91AxhZ+kRON1JZTKKa7w96ywVLmDL2VVB/HjZY0HBA4JlB3HAores/FAoqYDBD8fFL75if0AqWoNYZq6sHzQe4bSLhDkqr46xl251U7eLa9N8dAWmTDCmLEgKijgLHIDcEANFsRicnK2dcaCloY0pcNIpEEhBHq/Ka5Uz3Tu5FN45eT0RKeo8Dz+UK6whr2T4gpdOSsQBct5E9SqlrhFq1ku2+xOj9KsOJLyzxLYg9C4Wy5zIlYV4m2HkCihWc8SvV3DZMGy7JKKawW9e1zP46npPK3KtM6XShXAi6Bp8YAqNAK3f1pg9Uy1r34OLvQVN9PCS3xaKgzQmVH0Z2NoDKVIO3OppqAJf3TNSh2L+9ImmuUk4MyHHNA1+A5ogPvsJO2qxk3MmqZuV7oxMWdnSHnzx3F3SOlvE0WvuIrP0TkI2ebXMNw5g66dGmL0piFlg+xmT0P+UbvWlRP1Tp7fjSaNZCn8dTFbyXZQd23aGTSwDte4YAQ=="
+      },
+      {
+        "type": "text",
+        "text": "Today's Thanksgiving, so a lot of places are closed or on odd hours. Weekly Thursday programs may not be running, so it's worth checking first. Toddler story time is Thursdays at 10:30 a.m., free, for 18 months to 3 years, per Willow Branch Library's events page. [link-ce743d] There's also Little Movers drop-in, Thursdays 9:30 to 11:30 a.m., free, ages 1 to 4, per Riverbend Community Centre's program page. [link-c6988f] Those are what their sites say, and I haven't confirmed either is running today."
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 275,
+      "cache_read_input_tokens": 23656,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 275,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 271,
+      "output_tokens_details": {
+        "thinking_tokens": 72
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

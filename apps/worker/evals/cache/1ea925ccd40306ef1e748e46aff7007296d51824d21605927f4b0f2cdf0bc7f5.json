@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply answers the single parent text with one thing to try and gives the offer as the only question, in the final bubble. However, the first bubble carries two separate thoughts (commonness, then a list of causes), and the second bubble is a long run of several ideas (the tip, the instructions, and the time frame) that should be split. The content is in the parent's language, makes no diagnosis, and invents nothing beyond the guidance, but the bubble split is uneven: the first is slightly over-stacked and the second under-split.",
+    "score": 3
+  }
+}

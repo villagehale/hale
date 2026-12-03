@@ -1,0 +1,47 @@
+{
+  "response": {
+    "id": "msg_011ChdLwHU7oHdM2jYNKkAd5",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSqAgKEAgUGAI4AUIIdGhpbmtpbmcSDHcHaH5Ejeb25ugenhoM0d2vDO19xZPi/TxdIjDGuRRLydCG+xVZvmepfm42p6dD8VEwKBS1lfELXMeKjlkaV33iTtFcA2B0rr0DLDwqxQdmiv6cFNltHW2V4N5jONYKKLdE43t/o1woHRwS5jNekumqsscYXOYw+ruI42+xAIrHpRyxvx187KEHSiEIAq5t/OoXXYKtYEVk2gfyDArQA0Va2CWGISjUrx27slhBlOaqlCRV4ny/+fRqNFfMqDCJKz+GXR9IAhaG34ZexwwUUnoZyFhIxzM/ah0h6r2stsH+4vU0DgCEBHZFYcW0GckeoWDaMnvsnk2RoIZ/weycw5S+RXqNVgGzPayzbWYOcEdX3DubjzJ/H86KJnkjUTkj0qF9VplfEKtLNzi81/Fe0DYHYFOS36Rf8sdKAfF5UJ2MYYK3pWawvtLdvuqqt0rZvnAprEkjNXkVmIH9mZldT76BER8+VO5JwGqnPAjjnOW4fwe3+4sMDR9F97DZ4VDvHdk22tuGGi0tvqHrxF83rbLQLnPGWQIGLO37T4BJ0ssAEGZoYK21H46TmeLUHqrSrtnH54gEV8Bcbylb/xbtRg/FYY7XpBf4M0TciZfKVZIVrITyfGy2j/3+y36O1vmyN7hrooEIRFcCNbr5jjtW36hEVnL5fo1qQBueg7k9EULKsKFXnHRBHs+Zr7Bgxdppc9K1srHjTI1MeHiN3Nz4mk84pRTH4XO6FV7TelY2M9vK8pt3T7/s8flOfff/hlH6rCYcLo+wE7I42xoAMgOWRf2oJcBO27jK5A7tPkjgrX5gsJWFDy2MrcGjbiYOaPI57ZuqcBPVOwL1C+rCmYaLdqChUgOCwx9ebR7XRzx15vm23nS0xivNPV9JDbtykPraon556MhXFWpBkA+5KCyBlYEkAWDnOFNPjf33SR1sR3NnjoDKZQZcQWYBhuUFVVQs27dOMFj3nSuumKv4I9Tk7hB9cSv8BMegH9oSBNS6JDaZmHDD5zJFc7Vx7TtXTXT9voQuCUXZtSQ0ZLAKhaEPIfjN8u7WNp9K9Qk3uVppQc/An6cO1g/UqUFVVndUIZ1bRikZ0CRGV8dn1eCugX8Lbm7dxpyNdgrkFB3tR6ef3uy+X7XNi9GumoTaw/ZhAVKj32Zm4GWELDmwAiMVzdQLnglBdA0uEJosW8xvMqZH9Up8ysrjqwVRIIe5xGdQkKpF4HcGW7Qo6yfrX78sqNLnnDZ6VquNjCmUdMaXKse+W6VPPpFq5gixCp9cVXJYbckA3Z782QS/I+G32rXyeKGt5BjtbVIajJXYtv01nK8+f9C+9xWJjTlMnN54KgW736Ax7YcHhvt72IzaXKxH6VDS9wFLMIY4fhiCkSw3Sg1gfqUB0XqKSBgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01TMaNCgaegfywft9iZhDkQd",
+        "name": "search_village",
+        "input": {
+          "query": "toddler swim classes weekday evenings",
+          "subject": "swim lessons toddler age 2-3",
+          "window": "weekday evenings"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 3155,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21185,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 246,
+      "output_tokens_details": {
+        "thinking_tokens": 126
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2337
+}

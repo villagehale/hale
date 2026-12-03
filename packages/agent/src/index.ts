@@ -1,6 +1,7 @@
 export * from './model.js';
 export * from './tool.js';
 export * from './skill.js';
+export * from './compose-coach-channel.js';
 export * from './agent.js';
 export * from './cost.js';
 export * from './json-schema.js';

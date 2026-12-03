@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "asks when a scheduled activity (swim) occurs, which is the family schedule",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1361,
+  "usage": {
+    "input_tokens": 18,
+    "output_tokens": 59,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

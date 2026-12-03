@@ -20,7 +20,8 @@ import { municipalitiesForFsa } from '~/lib/registration/fsa-municipalities';
  *
  * A place of fewer than 10,000 people is searched as the nearest larger one, or as its
  * province or state ({@link coarsenPlace}): a search is told a city and a country, and a
- * village names a family. A covered GTA municipality is never that small.
+ * village names a family. A GTA municipality the hint names is never that small. An FSA
+ * the hint does not list, and every US ZIP, is still the postal table's city.
  *
  * No place is a named reason. A find with no place does not run (deidentify.ts refuses
  * it as `no_place`), so "search the general area" is never a search of nowhere.

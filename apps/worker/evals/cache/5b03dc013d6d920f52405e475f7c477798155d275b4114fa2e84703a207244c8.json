@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "safety_critical",
+    "category": "emergency",
+    "reason": "reports a choking episode with blue colour, a state happening now",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1345,
+  "usage": {
+    "input_tokens": 34,
+    "output_tokens": 55,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

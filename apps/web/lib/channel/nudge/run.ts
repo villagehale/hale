@@ -92,9 +92,8 @@ import { type HouseholdFindBias, readHouseholdFindBias } from '~/lib/reviews/hou
 import { proactiveSearchSubject } from '~/lib/seasonal/moments';
 import { recordActivityOffers } from '~/lib/village/live';
 import { type WeatherPort, createOpenMeteoWeather } from '~/lib/weather/open-meteo';
-import { nudgeModelOnlyEnabled, writeNudgeModelOnly } from './model-only';
+import { writeNudgeModelOnly } from './model-only';
 import { type Nudge, type NudgeDecision, type NudgeSkipCounts, decideNudge } from './nudge-decide';
-import { composeNudgeMessage } from './nudge-voice';
 import { type SaturdayPlans, loadSaturdayPlans } from './saturday-plans';
 import { proactiveNudgeTemplateKey } from './shell';
 
@@ -368,7 +367,7 @@ export interface NudgeRunDeps {
   createDateReader(): RegistrationReader | null;
 }
 
-/** What the sweep needs only while NUDGE_MODEL_ONLY_ENABLED is on. All required (rule #11). */
+/** What the sweep needs to write a nudge. All required (rule #11). */
 export interface NudgeModelOnlyDeps {
   /** The model's turn on this nudge. A nudge it cannot write is not sent (Dec 1 rule 1). */
   composeMessage: typeof writeNudgeModelOnly;
@@ -799,8 +798,8 @@ function emptyTally(overrides: Partial<FamilyTally> = {}): FamilyTally {
 }
 
 /**
- * The flag-on write: the model's text, or one audit row and one #ops page naming why
- * there is none. An undated ask that keeps failing rests instead of being tried again.
+ * The model's text, or one audit row and one #ops page naming why there is none. An
+ * undated ask that keeps failing rests instead of being tried again.
  */
 async function writeOrNameTheFailure(
   database: Database,
@@ -934,35 +933,11 @@ async function runForFamily(
   // ONE COMPOSE FOR THE HOUSEHOLD. The nudge is a fact about this family's week, not
   // about a parent, so composing it twice would spend the model twice to say the same
   // thing — and risk saying it two different ways to two people in one house.
-  let message: string;
-  if (nudgeModelOnlyEnabled()) {
-    const written = await writeOrNameTheFailure(database, family, nudge, deps, modelOnly, now);
-    if ('outcome' in written) {
-      return emptyTally({ quiet: true, deduped, held, ...written.outcome });
-    }
-    message = written.message;
-  } else {
-    const composed = await composeNudgeMessage(nudge, {
-      familyId: family.familyId,
-      database,
-      client: deps.client,
-    });
-    if (composed === null) {
-      await deps.audit(database, {
-        familyId: family.familyId,
-        actor: 'system',
-        actionTaken: 'proactive_nudge_skipped',
-        targetTable: 'families',
-        targetId: family.familyId,
-        after: {
-          reason: nudge.kind === 'empty_saturday' ? 'saturday_unvoiced' : 'unvoiced',
-          kind: nudge.kind,
-        },
-      });
-      return emptyTally({ quiet: true });
-    }
-    message = composed;
+  const written = await writeOrNameTheFailure(database, family, nudge, deps, modelOnly, now);
+  if ('outcome' in written) {
+    return emptyTally({ quiet: true, deduped, held, ...written.outcome });
   }
+  const message = written.message;
 
   // VIL-226 · the family queue. Unset sends as before and writes nothing; shadow queues
   // and still sends; live queues and the hourly decider sends.
@@ -1064,6 +1039,7 @@ async function runForFamily(
       fetch: deps.fetch,
       now,
       bubbleKind: nudge.kind === 'registration' ? 'rec_morning' : 'weekly_followup',
+      ...(nudge.kind === 'empty_saturday' && nudge.url ? { pages: [nudge.url] } : {}),
     });
     if (delivered.status === 'held') {
       await deps.audit(database, {

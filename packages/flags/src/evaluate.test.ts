@@ -62,7 +62,6 @@ describe('POSTHOG_FLAGS_ENABLED off (default)', () => {
 
   it.each([
     ['deep-followup-now', 'DEEP_FOLLOWUP_NOW_ENABLED', 'DEEP_FOLLOWUP_NOW_FAMILY_ALLOWLIST'],
-    ['holding-line', 'HOLDING_LINE_ENABLED', 'HOLDING_LINE_FAMILY_ALLOWLIST'],
     ['inbound-burst', 'INBOUND_BURST_ENABLED', 'INBOUND_BURST_FAMILY_ALLOWLIST'],
     ['next-day-checkback', 'NEXT_DAY_CHECKBACK_ENABLED', 'NEXT_DAY_CHECKBACK_FAMILY_ALLOWLIST'],
     ['coach-bubbles', 'COACH_BUBBLES_ENABLED', 'COACH_BUBBLES_FAMILY_ALLOWLIST'],
@@ -402,6 +401,25 @@ describe('an env-only flag, read before any family is known', () => {
       isEnabled('group-loop-guard', undefined, { ...ON, GROUP_LOOP_GUARD_ENABLED: 'true' }),
     ).toBe(true);
     expect(FLAG_BY_KEY['group-loop-guard'].envOnly).toBe(true);
+  });
+
+  it('VIL-845: PostHog cannot light or darken the provider email', () => {
+    setFlagEvaluatorForTests(() => true);
+    expect(isEnabled('signup-provider-email', undefined, ON)).toBe(false);
+    expect(
+      isEnabled('signup-provider-email', undefined, {
+        ...ON,
+        SIGNUP_PROVIDER_EMAIL_ENABLED: 'true\n',
+      }),
+    ).toBe(false);
+    setFlagEvaluatorForTests(() => false);
+    expect(
+      isEnabled('signup-provider-email', undefined, {
+        ...ON,
+        SIGNUP_PROVIDER_EMAIL_ENABLED: 'true',
+      }),
+    ).toBe(true);
+    expect(FLAG_BY_KEY['signup-provider-email'].envOnly).toBe(true);
   });
 
   it('VIL-873: PostHog cannot light or darken verified signup confirmation', () => {

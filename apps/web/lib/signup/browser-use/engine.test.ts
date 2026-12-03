@@ -54,6 +54,9 @@ function fixtureFetch(routes: Record<string, Route | Route[]>) {
     });
     const entry = routes[key] ?? (key.startsWith('GET /browsers/') ? SOLVER_OFF : undefined);
     const route = Array.isArray(entry) ? (entry.length > 1 ? entry.shift() : entry[0]) : entry;
+    if (!route && method === 'DELETE' && parsed.pathname.includes('/profiles/')) {
+      return new Response(null, { status: 204 });
+    }
     if (!route) throw new Error(`unexpected ${key}`);
     const status = route.status ?? 200;
     if (status === 204) return new Response(null, { status });
@@ -422,6 +425,81 @@ describe('browser use signup engine', () => {
     expect(result).toMatchObject({ outcome: 'error', detail: 'seed_failed' });
     expect(requests.some((r) => r.method === 'PATCH')).toBe(true);
     expect(requests.some((r) => r.path === '/api/v4/runs')).toBe(false);
+  });
+
+  it('stores the profile id only after the login is loaded, and deletes it when seeding fails', async () => {
+    const marks: string[] = [];
+    const { deps, requests } = setup(happyRoutes(), {
+      seeder: {
+        async seed() {
+          marks.push('seeded');
+        },
+      },
+    });
+    const onProfileCreated = vi.fn(async () => {
+      marks.push('recorded');
+      const paths = requests.map((request) => `${request.method} ${request.path}`);
+      expect(paths.some((path) => path.startsWith('PATCH /api/v4/browsers/'))).toBe(true);
+      expect(paths).not.toContain('POST /api/v4/runs');
+      return true;
+    });
+    const result = await runBrowserUseSignup(input({ onProfileCreated }), deps);
+    expect(result.outcome).toBe('reached_checkout');
+    expect(marks).toEqual(['seeded', 'recorded']);
+    expect(onProfileCreated).toHaveBeenCalledWith(profileCreated.id);
+
+    const failed = setup(happyRoutes(), {
+      seeder: {
+        async seed() {
+          throw new Error('cdp closed');
+        },
+      },
+    });
+    const notRecorded = vi.fn(async () => true);
+    const seededFail = await runBrowserUseSignup(
+      input({ onProfileCreated: notRecorded }),
+      failed.deps,
+    );
+    expect(seededFail).toMatchObject({ outcome: 'error', detail: 'seed_failed' });
+    expect(notRecorded).not.toHaveBeenCalled();
+    expect(
+      failed.requests.some(
+        (request) =>
+          request.method === 'DELETE' && request.path === `/api/v4/profiles/${profileCreated.id}`,
+      ),
+    ).toBe(true);
+    expect(failed.requests.some((request) => request.path === '/api/v4/runs')).toBe(false);
+  });
+
+  it('deletes the empty profile and does not load the login when the capture was replaced', async () => {
+    const { deps, requests, seeded } = setup(happyRoutes());
+    const result = await runBrowserUseSignup(
+      input({ confirmCapture: async () => false, onProfileCreated: async () => true }),
+      deps,
+    );
+    expect(result).toMatchObject({ outcome: 'error', detail: 'capture_replaced' });
+    expect(seeded).toEqual([]);
+    expect(requests.map((request) => `${request.method} ${request.path}`)).toEqual([
+      'POST /api/v4/profiles',
+      `DELETE /api/v4/profiles/${profileCreated.id}`,
+    ]);
+  });
+
+  it('deletes the profile that holds the login when the capture changed during the load', async () => {
+    const { deps, requests, seeded } = setup(happyRoutes());
+    const result = await runBrowserUseSignup(
+      input({ confirmCapture: async () => true, onProfileCreated: async () => false }),
+      deps,
+    );
+    expect(result).toMatchObject({ outcome: 'error', detail: 'capture_replaced' });
+    expect(seeded).toEqual([browserCreated.cdpUrl]);
+    expect(requests.some((request) => request.path === '/api/v4/runs')).toBe(false);
+    expect(
+      requests.some(
+        (request) =>
+          request.method === 'DELETE' && request.path === `/api/v4/profiles/${profileCreated.id}`,
+      ),
+    ).toBe(true);
   });
 
   it('exports BrowserUseApiError for callers', () => {

@@ -1,0 +1,32 @@
+{
+  "response": {
+    "id": "msg_011ChdMSQLRgP4Ta2wwwH9DH",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Yes, a sudden run of 2am wakings is really common around 18 to 24 months. Sleep regressions, teething, and big leaps in language and independence often cause them.\n\nTonight, keep it boring. Go in when they wake, say a short calm line like \"it's sleep time, I'm here,\" and give a quick pat. Keep the lights off and skip the snacks and play. Then leave while they're still drowsy, so they learn to settle without a new routine you'd have to undo later."
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 112,
+      "cache_read_input_tokens": 24409,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 112,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 156,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

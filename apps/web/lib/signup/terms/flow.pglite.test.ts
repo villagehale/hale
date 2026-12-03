@@ -20,6 +20,7 @@ import type { SignupConsentReader } from '../consent-reader';
 import { AUTHORIZED_SIGNUP_ENABLED_ENV } from '../flag';
 import { activityKeyFor, offerSignupFromFacts } from '../offer-from-facts';
 import { offerSignupTool } from '../offer-tool';
+import type { PlanTurnDeps } from '../plan/conversation';
 import {
   REGISTRATION_PLAN_RUN_ENABLED_ENV,
   REGISTRATION_TAKE_BACK_UNVERIFIED_ENABLED_ENV,
@@ -256,7 +257,7 @@ async function yes(
     declineSeat?: () => Promise<boolean>;
     dobReader?: DobReader;
     mismatchReader?: MismatchReader;
-    sendProviderEmail?: (input: { to: string; subject: string; body: string }) => Promise<void>;
+    sendProviderEmail?: PlanTurnDeps['sendProviderEmail'];
   } = {},
 ) {
   const planReader: PlanReader = options.reader ?? { read: vi.fn(async () => reading) };

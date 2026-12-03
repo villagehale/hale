@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "off_domain_general",
+    "category": "shopping-or-deals",
+    "reason": "asks for the best TV deal, a shopping question unrelated to the family's week",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1499,
+  "usage": {
+    "input_tokens": 25,
+    "output_tokens": 67,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

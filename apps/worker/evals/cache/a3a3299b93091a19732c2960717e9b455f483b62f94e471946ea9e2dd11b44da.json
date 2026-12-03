@@ -1,0 +1,55 @@
+{
+  "response": {
+    "id": "msg_011ChdN848MoTCeduxV8Qck1",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSlwgKEAgUGAI4AUIIdGhpbmtpbmcSDNCGJHjSdzOmuf2BphoMVYo6D/PFhL/iij9UIjBbT2oSwq0thzGA0LVLFRB/Oy2xiZ9cgfKu93RNpa+a12LaWfeYOI2fuUNFwSrpF/UqtAdaLwzN16HqEdFw5RePQoEq0HhU4o2koFeR/qEAAad71jgqdxp3H7YguDMaiDcJBGUGYgsLYvih3uEPhB2Hm2TRkW7LH99xKvTF8GVl3qfhzwz0/VgYB246rmV6R8Mv596AcWi/OPv4X+Jmx38bP74EdaQR0GOPKPybvlCPRTUHcfBtYGI4KxA7ZVzm2Y3tU0ssyjF/QjPM4vLWSccox98FHjLqiSQ8nFNxhd4FgotCm82i8plsRSGcLiTYK85fvRzewblYXJNloX6hTycZcII6PJ6OmCZmyBF/d0i0zwvJH/J8ku2p6nPB3EP7sfmd2BAqYPMTj3pX63RLlvjkkOTpo6S7Yh8tSuFPBParJz+l9jTzDz5HEfApuzqH5ccRBN31k9m8EnSgT9dVXjVbSOvnM5MxOxe0PtbcXKRUOtmABrLFH4uzbRzZnQad+OtdXdc8lwjXHmdcHXvJygyspk7b05rccWyi2BIie8E+0705AygtWMrtQQZK0FmHfm2Ps5dAfeM61tlMIoA3O5mNssjRS/4ZNz91bSivAkcMDjDLoc7xbC7GchxyHQ3jNJ4WpVBKbeJW2azG2CsCkdhB2ov1fOHptfAODgROZK91pmePYwPz/glWY/2LDiBnXbXesG8MPBDgHUD4aLwRPzV4aZTlqLliQeaSPBNSnUrJomHK67MjZ0UwWyxhJHUsJXZPsbqC+/Ff4ChwvZBgmjkG5wP3G66YSUoxeyRKOPptzETKZ5eWJ/7Bf4MeNyV7DiCDaP780ACud7WL/IYcLBVL+vURotViB4wC0OLdItSgP1vhZToqObi6rjoeoICC8RZpeW/kVXilTeikghTSGffqKuPoo9E9laRVGfbf3LVqJN19CM+0Swaa3UAFbvwMyvLhmD1+BjQG63hDYo5Ofc2FNxCaui9wIIkV8IQSTIahDgVRCFCLzP7WxHr360qWvDu2aT+eByzPx4mI9f+agurVU3wedgrePPRHgdZDN8Uv+YCETRR+nmClQI4ZjYOxjN/XD7Y5pbzLwsp1E0xS6+Cp14lU4f/ufEhrQQXB4HGOQQx9B5kA6dAPB1kX+UC+ToImD+S4Ld/cdT3UnXVtJgEHmCuOHQmygMOFI8OjIPRQgFHAsZVnCG8lXNE+NUOWb5LlFax8+xXaFNvK1CZmnFdoyCut8ms9Vvt/CJvXiEd8G9VOJdEWJ8bbHjES2Ga23DKNGZZ3krISAWaJTtTmpMXFxU8KgxV0SpNQo+n1vm5yhJNuGvs+OWwYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01VjZezphgLk1NM1zK2fV3qq",
+        "name": "lookup_week",
+        "input": {
+          "weekOffset": 0
+        },
+        "caller": {
+          "type": "direct"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01G5MPaaXkFFFWEd3416Xcn4",
+        "name": "lookup_week",
+        "input": {
+          "weekOffset": 1
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 409,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 19399,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 280,
+      "output_tokens_details": {
+        "thinking_tokens": 176
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

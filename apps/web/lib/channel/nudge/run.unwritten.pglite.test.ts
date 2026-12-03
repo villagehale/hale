@@ -20,7 +20,7 @@ import {
 } from './run';
 
 /**
- * Dec 1 rule 1 (NUDGE_MODEL_ONLY_ENABLED on) over real Postgres, with the REAL composer, audit writer, #ops pager and
+ * Dec 1 rule 1 over real Postgres, with the REAL composer, audit writer, #ops pager and
  * draft count. Only the world is faked: the phone, the Slack post, and the model's
  * transport, which answers with a stated draft so the check is what decides.
  */
@@ -177,7 +177,6 @@ beforeEach(async () => {
   await db.exec('truncate table families, users, rate_limits cascade');
   vi.unstubAllEnvs();
   vi.stubEnv('F14_ENABLED', 'true');
-  vi.stubEnv('NUDGE_MODEL_ONLY_ENABLED', 'true');
   // With every default-off flag on (CI's advisory job), these stop or reroute a send
   // before the writer runs. Off here, so the writer's failure is what the test sees.
   vi.stubEnv('PROACTIVE_SENDS_PAUSED', 'false');
@@ -362,19 +361,6 @@ describe('a nudge the model could not write, over real Postgres', () => {
       now: NOW,
     });
     expect(copy.trail.map((row) => row.summary)).toContain(FAILED_WRITE);
-  }, 30_000);
-
-  it('flag off: the same family gets the fixed sentence, no failure row and no page', async () => {
-    vi.stubEnv('NUDGE_MODEL_ONLY_ENABLED', '');
-    const transport = new FakeTransport();
-    const result = await sweep(deps(transport, null), NOW);
-
-    expect(result).toMatchObject({ sent: 1, unwritten: 0, resting: 0, failed: 0 });
-    expect(transport.bodies()).toEqual([
-      'Richmond Hill Fall 2026 registration opens Aug 5, 10:30 a.m. for Maya.',
-    ]);
-    expect(await unwrittenRows()).toEqual([]);
-    expect(posted).toEqual([]);
   }, 30_000);
 
   it('positive control: the good draft goes out word for word and pages nobody', async () => {

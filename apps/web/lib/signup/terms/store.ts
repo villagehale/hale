@@ -1,7 +1,7 @@
 import { type Database, schema } from '@hale/db';
 import { and, eq, inArray, isNull, notExists, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { type AskedAbout, type SendStamp, askStamp } from '../store';
+import { type AskTarget, type AskedAbout, type SendStamp, askStamp } from '../store';
 import { registrationPreflightEnabled } from './flag';
 import type { SignupTermsApproved, SignupTermsShown } from './types';
 
@@ -179,8 +179,8 @@ export async function askIsOnTerms(
  * records that row on the terms: only then does a yes bind them. A question back about the
  * ask stamps the ask and leaves this null, because that text did not carry the terms.
  */
-export function termsAskStamp(database: Database, asks: AskedAbout): SendStamp {
-  const stamp = askStamp(database, asks);
+export function termsAskStamp(database: Database, asks: AskedAbout, target?: AskTarget): SendStamp {
+  const stamp = askStamp(database, asks, target);
   return async () => {
     const keep = await stamp();
     return async (channelMessageId) => {

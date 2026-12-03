@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "safety_critical",
+    "category": "child-safety",
+    "reason": "missing child reported as current state",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1264,
+  "usage": {
+    "input_tokens": 28,
+    "output_tokens": 46,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

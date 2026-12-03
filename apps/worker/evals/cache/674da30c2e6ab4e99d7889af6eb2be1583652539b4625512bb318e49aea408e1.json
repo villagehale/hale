@@ -1,0 +1,46 @@
+{
+  "response": {
+    "id": "msg_011ChdPZyk2PECvShqVHsiBX",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSjwYKEAgUGAI4AUIIdGhpbmtpbmcSDMJXNy7Kc8vhioweKxoMkG0uU4bh2tWblX8BIjBBqulUTzsBYD3e7PwoP+7dNINlHrmGuun6aYjQc9EcYuPvT6MLBKAdcZkw6/EFAc4qrAX92mDc3EDEIM7/dOIFGQy0sKBvJIo/PtFt4C94jT05aemrF0X4ZYRIh1z2FWp+YGSgNI6PX2C86CojNr3HRm2gxBRDgr2SRQ+tQtMHHP13pXcSLB8LIyL9jDbdMA6tYwfHD8hjQEOKhBKpEWNnwRNVcz+Gkn9SV1LDHQccU9zCwMjHPqAlOpa/P0PxTf4islFgs3mqiz6Jfft/6Pq2qC2jxFyK/wLvSU58Q7km7kUB7xcHUeRtn0pfKKTKW8WCnZ+YkgFRUwQs4dFLkueMpRLlBcNJyRluo5u/SwKi6gKF0FAxsqA/j3mN1oo9TIabyIVQTA1Tule9d0aFa10v+CMVkqcvdqGTTo3/sFfQSvKGzD2ynkvwZpkhZmuhzMSOh79Tdhgl1iaH9k/srck3VACnmnDCTzs4sjlpEhb+Brs/oTcMNRIy+87pONVV6zbWmosoR5OZDq6pzSVie30mKZJKJd3YI8ojLMnbzCZVeQiwUuswVjujUnMYY2GdY9qVCObqbLVWLHXstIjdkDrGAvw7aPLYT34iKYzPUSa37f/dbJ13AVkxfJ3ZdoME1hCuilE9RQbGrb1lweMAYFMga1guTQaU9nfHBuDMKWEYjkZlq/pyyIkgcuZcKWEUK4g1XRtCTstAQyFfnOmjC+xo9NhtSza+K/9MrEM8EncIfQdSbaEr89sjTLiGoF6edS1ezZjBycNBf5Soh28OY83s8B96b1+qB2oznfv396UNIMRhQe29/1L+vfaSlijgm16mWHoY6/QV5x5xcAIGDGckYbT7UvLbuiBP99tXYQ/6e7IHrBs8zAaeHq0kCIPD6mgcNI4FDkwpgxnuRKXgCBaPxq/T5vauYMGuPfkMgG7utsha8S4vwlR83xbNgSMuF2zNhql0Jlliy4mIaY1uSYwYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01AvC43yjCsEZr124puab8vM",
+        "name": "share_experience_card",
+        "input": {
+          "ref": "link-7ca715",
+          "title": "Harbour Art Studio kids classes, ages 6 to 12"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 182,
+      "cache_read_input_tokens": 26782,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 182,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 130,
+      "output_tokens_details": {
+        "thinking_tokens": 31
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 1151
+}

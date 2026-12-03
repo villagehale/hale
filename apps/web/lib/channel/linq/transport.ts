@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { hasGarbledText } from '@hale/agent';
+import { linqRequestTargetsCanaryProbe } from '~/lib/channel/canary/probe';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { previewCaptureRequested } from '~/lib/channel/preview-capture-transport';
 import {
@@ -261,6 +262,29 @@ function groupCaptureSink(): GroupCaptureSink {
   return groupSinkOverride ?? databaseGroupCaptureSink();
 }
 
+/**
+ * A 2xx in Linq's shape for a probe chat that does not exist there. `chats` is
+ * empty, so a lookup says there is no chat. `message.id` and `chat.message.id`
+ * are what the send and create readers require. Nothing is fetched.
+ */
+function heldCanaryProbeResult(): LinqHttpResult {
+  const messageId = 'canary-held';
+  return {
+    ok: true,
+    status: 200,
+    code: 'ok',
+    permanent: false,
+    retryAfterMs: null,
+    payload: {
+      id: messageId,
+      success: true,
+      message: { id: messageId },
+      chat: { id: 'canary-held', is_group: false, message: { id: messageId } },
+      chats: [],
+    },
+  };
+}
+
 async function linqRequest(input: {
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   path: string;
@@ -286,6 +310,11 @@ async function linqRequest(input: {
     }
     return { ok: true, code: 'ok', permanent: false, retryAfterMs: null, ...captured };
   }
+  // A coach-path probe addresses a chat Linq does not have. Sending, typing,
+  // marking read, or reacting there returns 1005, and the turn then has no
+  // reply to judge. Answer in Linq's shape and do not fetch. The flag off, and
+  // any other chat, fetch as before.
+  if (linqRequestTargetsCanaryProbe(input)) return heldCanaryProbeResult();
   const apiKey = linqApiKey();
   if (!apiKey) throw new LinqSendError('not_configured', 0, true);
 

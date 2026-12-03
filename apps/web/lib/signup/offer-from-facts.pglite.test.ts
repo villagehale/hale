@@ -5,7 +5,6 @@ import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sentSignupText } from '~/lib/signup/sent-text.fixture';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
-import { SIGNUP_OFFER_SENTENCE_TODO } from './offer-copy';
 import { activityKeyFor, offerSignupFromFacts } from './offer-from-facts';
 import type { PlanReplyFacts } from './plan/writer';
 import { runAuthorizedSignup } from './run';
@@ -64,6 +63,7 @@ describe('offerSignupFromFacts (production caller)', () => {
           childId: seeded.childId,
           now: NOW,
           planOpensAt,
+          activityLabel: 'Winter Swim',
           facts: {
             source: 'chat',
             evidence: 'Winter swim registration opens tomorrow at 7',
@@ -92,6 +92,7 @@ describe('offerSignupFromFacts (production caller)', () => {
     expect(planFacts[0]?.moment).toBe('offer');
     expect(planFacts[0]?.mode).toBe('auto');
     expect(planFacts[0]?.sessions.map((s) => s.label)).toEqual(['Tue 4:30']);
+    expect(planFacts[0]?.activityLabel).toBe('Winter Swim');
     expect(writer.facts).toHaveLength(0);
     const [row] = await db.database
       .select()
@@ -201,7 +202,9 @@ describe('offerSignupFromFacts (production caller)', () => {
     if (!result.ok) throw new Error('expected recorded offer');
     expect(result.text).toContain('Tue 4:30');
     expect(result.text).toContain(HREF);
-    expect(result.text).not.toContain(SIGNUP_OFFER_SENTENCE_TODO);
+    expect(result.text).not.toContain(
+      "It's {price}. Want me to try signing you up? I'll stop and hand it back if it asks for payment or a login.",
+    );
     expect(writer.facts[0]?.source).toBe('email');
     expect(writer.facts[0]?.evidence).toContain('Fall parent and tot swim');
 
@@ -221,7 +224,9 @@ describe('offerSignupFromFacts (production caller)', () => {
     expect(blob).toContain('"step":"offer"');
     expect(blob).toContain('harbor-rec.example');
     expect(blob).not.toContain('Ada');
-    expect(blob).not.toContain(SIGNUP_OFFER_SENTENCE_TODO);
+    expect(blob).not.toContain(
+      "It's {price}. Want me to try signing you up? I'll stop and hand it back if it asks for payment or a login.",
+    );
   });
 
   it('does not store an offer when the writer cannot write', async () => {
@@ -453,6 +458,8 @@ describe('offerSignupFromFacts (production caller)', () => {
     expect(source).toContain('recordSignupOffer');
     expect(source).not.toContain('offer-copy');
     expect(source).not.toContain('signupTryOffer');
-    expect(source).not.toContain(SIGNUP_OFFER_SENTENCE_TODO);
+    expect(source).not.toContain(
+      "It's {price}. Want me to try signing you up? I'll stop and hand it back if it asks for payment or a login.",
+    );
   });
 });

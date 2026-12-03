@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_011CheR2rjECQhjKSbNBJLwX",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"text\":\"Bonne nouvelle : les inscriptions aux programmes de loisirs de Richmond Hill pour l'automne 2026 ouvrent demain, mardi 15 septembre, à 6 h 30. Pour Léa, garde la page ouverte d'avance : https://www.richmondhill.example/programs\"}"
+      }
+    ],
+    "usage": {
+      "input_tokens": 176,
+      "cache_creation_input_tokens": 3241,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 3241,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 112,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 1329
+}

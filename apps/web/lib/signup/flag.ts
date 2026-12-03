@@ -17,6 +17,16 @@ export function authorizedSignupEnabled(
 }
 
 /**
+ * The global switch, before any family allowlist. A cron reads it with no family.
+ * Off unless AUTHORIZED_SIGNUP_ENABLED is exactly `on`.
+ */
+export function authorizedSignupSwitchOn(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return isEnabled('authorized-signup', undefined, env);
+}
+
+/**
  * VIL-871 · one PostHog `signup_run_finished` per finished run and the weekly #ops line. Off
  * unless SIGNUP_RUN_RECORD_ENABLED is exactly `true`. Env-only: crons read it with no family.
  */
@@ -39,4 +49,17 @@ export function signupVerifiedConfirmationEnabled(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
   return isEnabled('signup-verified-confirmation', undefined, env);
+}
+
+/**
+ * VIL-845. An email to a provider after a plan's options did not match. Off unless
+ * SIGNUP_PROVIDER_EMAIL_ENABLED is exactly `true`. Env-only: nothing in PostHog may send
+ * from a parent's Gmail. Off, Hale does not offer the address and does not send.
+ */
+export const SIGNUP_PROVIDER_EMAIL_ENABLED_ENV = 'SIGNUP_PROVIDER_EMAIL_ENABLED';
+
+export function signupProviderEmailEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return isEnabled('signup-provider-email', undefined, env);
 }

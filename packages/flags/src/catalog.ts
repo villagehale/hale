@@ -154,14 +154,6 @@ export const FLAGS = [
   exact('going-count', 'GOING_COUNT_ENABLED'),
   exact('google-push-sync', 'GOOGLE_PUSH_SYNC_ENABLED'),
   exact('google-write-scopes', 'GOOGLE_WRITE_SCOPES_ENABLED'),
-  exact('holding-line', 'HOLDING_LINE_ENABLED', {
-    parser: 'trimmed-not-false',
-    default: true,
-  }),
-  // VIL-717. A slow 1:1 ask (a registration, research, a find) gets a model-written ack
-  // with a time from facts, and one honest note if that time passes with no answer.
-  // Exact `true`; anything else, `true\n` included, is off.
-  exact('ack-eta', 'ACK_ETA_ENABLED', { envOnly: true }),
   exact('inbound-burst', 'INBOUND_BURST_ENABLED', {
     parser: 'trimmed-not-false',
     default: true,
@@ -178,10 +170,20 @@ export const FLAGS = [
   exact('intake-photo-read', 'INTAKE_PHOTO_READ_ENABLED'),
   exact('interest-passport', 'INTEREST_PASSPORT_ENABLED'),
   exact('join-door-model-copy', 'JOIN_DOOR_MODEL_COPY_ENABLED'),
+  // Kat style on Hale's own texts: each page a parent is sent goes out as a bubble of its
+  // own, right after the words about it, and a text the model wrote as two short
+  // paragraphs goes out as two bubbles. Default off.
+  exact('kat-proactive-bubbles', 'KAT_PROACTIVE_BUBBLES_ENABLED'),
   exact('loop-send', 'LOOP_SEND_ENABLED'),
   // The search, watch and sign-up help each plan gets. Exact `true`. Env-only, like the
   // payment rows: nothing in PostHog may change what a paying family is entitled to.
   exact('max-entitlements', 'MAX_ENTITLEMENTS_ENABLED', { envOnly: true }),
+  // VIL-912. The one public plan_v2 switch. Exact `true`, default off. Env-only: it
+  // chooses the price and the checkout SKUs, so a PostHog click must not light it and
+  // sync must not create it. `isEnabled('plan-v2')` is that env fallback only. The value
+  // both apps read at request time is `readPlanV2`: the Global Config item `plan-v2`
+  // (Edge Config). A trimmed `false`, any case, kills that item.
+  exact('plan-v2', 'PLAN_V2_ENABLED', { envOnly: true }),
   exact('memory-digest-apply', 'MEMORY_DIGEST_APPLY', {
     allowlistEnv: 'MEMORY_DIGEST_FAMILY_ALLOWLIST',
     allowlistMode: 'both',
@@ -221,6 +223,9 @@ export const FLAGS = [
     envOnly: true,
   }),
   exact('same-activity-meet', 'SAME_ACTIVITY_MEET_ENABLED'),
+  // VIL-845. An email to a provider after a plan's options did not match. Exact `true`.
+  // Env-only: a PostHog answer must not send from a parent's Gmail.
+  exact('signup-provider-email', 'SIGNUP_PROVIDER_EMAIL_ENABLED', { envOnly: true }),
   // VIL-871. One PostHog event per finished signup run and the weekly #ops line. Exact
   // `true`. Env-only: both are read by crons with no family.
   exact('signup-run-record', 'SIGNUP_RUN_RECORD_ENABLED', { envOnly: true }),
@@ -419,7 +424,6 @@ export const FLAGS = [
   exact('queued-line-content-class', 'QUEUED_LINE_CONTENT_CLASS_ENABLED', { envOnly: true }),
   exact('proactive-review-guards', 'PROACTIVE_REVIEW_GUARDS_ENABLED'),
   exact('proactive-sends-paused', 'PROACTIVE_SENDS_PAUSED', { envOnly: true }),
-  exact('nudge-model-only', 'NUDGE_MODEL_ONLY_ENABLED', { envOnly: true }),
   exact('ingest-body-max', 'INGEST_BODY_MAX_ENABLED', { envOnly: true }),
   {
     key: 'proactive-cadence',
@@ -544,6 +548,12 @@ export const PAYMENT_ENV_ONLY = [
     posthogKey: null,
     type: 'boolean' as const,
     note: 'env-only; exact `true`; customer.subscription.deleted that sets the plan to free clears families.stripe_subscription_id when it is that subscription; a different stored id is left as it is; nothing in PostHog may turn this on',
+  },
+  {
+    env: 'FAMILY_PLUS_ENABLED',
+    posthogKey: null,
+    type: 'boolean' as const,
+    note: 'env-only; exact `true`; plan_v2 sells Family+ only while this is on; off in Prod until Gate 1; nothing in PostHog may turn this on',
   },
   {
     env: 'BILLING_THREAD_NOTICES_ENABLED',

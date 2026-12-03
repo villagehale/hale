@@ -7,7 +7,11 @@ import {
   googleWriteScopesEnabledFor,
   grantIncludesScope,
 } from '~/lib/integrations/google-write-flag';
-import { type RemoteProfileDeleter, deleteProviderSession } from './browser-use/vault';
+import {
+  type RemoteProfileDeleter,
+  deleteProviderSession,
+  portalLoginStillNeeded,
+} from './browser-use/vault';
 import { signupProviderHost } from './consent';
 import { signupVerifiedConfirmationEnabled } from './flag';
 import type { SignupSession } from './types';
@@ -38,7 +42,7 @@ export type VerifiedRegistrationResult =
       bookingId: string;
       eventId: string | null;
       calendar: 'written' | 'not_connected';
-      session: 'deleted' | 'not_found' | 'remote_pending' | 'remote_failed';
+      session: 'deleted' | 'not_found' | 'remote_pending' | 'remote_failed' | 'kept';
     };
 
 function chosenSession(
@@ -72,7 +76,8 @@ async function calendarWriteAllowed(database: Database, parentUserId: string): P
 
 /**
  * VIL-873. The page showed the confirmation. Write the one booking, the calendar row when
- * the parent has allowed calendar writes, and delete the provider session. No parent text:
+ * the parent has allowed calendar writes, and delete the provider session once no
+ * other offer for that host still needs the login. No parent text:
  * the caller sends that, in the model's words, only after this returns recorded.
  */
 export async function recordVerifiedRegistration(
@@ -150,11 +155,12 @@ export async function recordVerifiedRegistration(
     calendar = 'written';
   }
 
-  const sessionResult = await deleteProviderSession(
-    database,
-    { familyId: input.familyId, providerHost },
-    remote,
-  );
+  const sessionResult = (await portalLoginStillNeeded(database, {
+    familyId: input.familyId,
+    providerHost,
+  }))
+    ? 'kept'
+    : await deleteProviderSession(database, { familyId: input.familyId, providerHost }, remote);
   console.info(
     { offerId: input.offerId, calendar, session: sessionResult },
     'signup: verified registration recorded',

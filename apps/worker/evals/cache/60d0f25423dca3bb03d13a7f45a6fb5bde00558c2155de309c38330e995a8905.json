@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "raising-kids sleep guidance question, how-to framing, no symptom or access need",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1550,
+  "usage": {
+    "input_tokens": 21,
+    "output_tokens": 60,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

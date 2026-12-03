@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "asks what activities exist for kids this week, which is family activity search",
+    "language": "ar",
+    "language_request": null
+  },
+  "latencyMs": 1423,
+  "usage": {
+    "input_tokens": 37,
+    "output_tokens": 54,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

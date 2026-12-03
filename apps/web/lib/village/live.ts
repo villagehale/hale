@@ -8,6 +8,7 @@ import {
   createActivityFinder,
 } from '~/lib/channel/activity/lane';
 import { readActivityPlace } from '~/lib/channel/activity/place';
+import { datesForAsk, familyPlaceForDates } from '~/lib/channel/coach/place-for-dates';
 import {
   type NamedAreaReader,
   resolveNamedArea,
@@ -166,6 +167,8 @@ export async function findFamilyActivities(
 ): Promise<{
   picks: ActivityPick[];
   reason: string | null;
+  /** Set when the search ran somewhere other than home, because a trip or a calendar city covers the dates. */
+  place?: { town: string; source: 'trip' | 'calendar' };
 }> {
   const now = options.now ?? new Date();
   const [children, place, parents] = await Promise.all([
@@ -198,6 +201,24 @@ export async function findFamilyActivities(
     });
     if (!named.ok) return { picks: [], reason: named.refusal };
     town = named.label;
+  }
+  // Trip, then a calendar city, for the dates asked. Home and a named home-town
+  // do not win over a trip that covers those dates.
+  let searchedPlace: { town: string; source: 'trip' | 'calendar' } | null = null;
+  try {
+    const placed = await familyPlaceForDates(database, familyId, {
+      named: options.area ?? null,
+      dates: datesForAsk({ date: options.date, window: options.window, today: options.today }),
+    });
+    if (placed && (placed.source === 'trip' || placed.source === 'calendar')) {
+      town = placed.town;
+      searchedPlace = { town: placed.town, source: placed.source };
+    }
+  } catch (err) {
+    console.warn(
+      { err: err instanceof Error ? err.name : 'unknown' },
+      'village find: place for the dates unavailable',
+    );
   }
   const query = deidentifyActivityQuery({
     subject: options.subject ?? 'local activities for kids',
@@ -249,10 +270,12 @@ export async function findFamilyActivities(
           ? await unofferedActivityPicks(database, familyId, found.picks)
           : found.picks,
         reason: null,
+        ...(searchedPlace ? { place: searchedPlace } : {}),
       }
     : {
         picks: [],
         reason: found.reason,
+        ...(searchedPlace ? { place: searchedPlace } : {}),
       };
 }
 

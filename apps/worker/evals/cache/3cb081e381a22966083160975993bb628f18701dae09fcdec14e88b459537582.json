@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011CheduGRJGN2ZQLzvahpCH",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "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"
+      },
+      {
+        "type": "text",
+        "text": "{\"supported\":false,\"unsupported\":[\"says the parent is set to sign in and register, presenting their portal setup as a confirmed account state rather than something they told Hale\"]}"
+      }
+    ],
+    "usage": {
+      "input_tokens": 252,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 815,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 465,
+      "output_tokens_details": {
+        "thinking_tokens": 408
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3488
+}

@@ -7,8 +7,8 @@ import type { SignupIdentity, SignupSession } from './types';
  * Slots a signup may share. Phone, medical, and allergy notes are absent.
  * The SQL check on authorized_signup_consents.fields_allowed repeats this list.
  *
- * The parent-facing sentence that would name these slots is offer-copy.ts.
- * That placeholder is never sent.
+ * What the parent is asked is written by the offer model from these slots.
+ * There is no locked sentence.
  */
 export const SHAREABLE_SIGNUP_FIELDS = [
   'child_first_name',

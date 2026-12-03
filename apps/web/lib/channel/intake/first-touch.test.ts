@@ -1,4 +1,5 @@
 import { schema } from '@hale/db';
+import { resetPlanV2ForTests, setPlanV2EdgeReaderForTests } from '@hale/flags';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActivityFinder } from '~/lib/channel/activity/lane';
 import { crisisFactsForRegion } from '~/lib/channel/crisis-resources';
@@ -106,7 +107,7 @@ function harness(
             async compose(input: FriendVoiceInput) {
               // The composer hands back the model's wire fields; the role is two
               // flat strings there, not the typed guess the capture carries.
-              const { capture, ...rest } = scriptedTurn(input);
+              const { capture, ...rest } = await scriptedTurn(input);
               const { parentRole, ...fields } = capture;
               return {
                 ...rest,
@@ -180,6 +181,7 @@ beforeEach(() => {
 afterEach(() => {
   process.env.APP_ENCRYPTION_KEY = '';
   vi.unstubAllEnvs();
+  resetPlanV2ForTests();
 });
 
 describe('first touch ladder', () => {
@@ -1365,7 +1367,7 @@ describe('friend voice onboarding', () => {
       friendVoice: {
         async compose(input) {
           if (!modelUp) throw new Error('model down');
-          return withModelFields(input, { reply: scriptedTurn(input).reply });
+          return withModelFields(input, { reply: (await scriptedTurn(input)).reply });
         },
       },
     };
@@ -1508,7 +1510,7 @@ describe('friend voice onboarding', () => {
       friendVoice: {
         async compose(input) {
           if (!modelUp) throw new Error('model down');
-          return withModelFields(input, { reply: scriptedTurn(input).reply });
+          return withModelFields(input, { reply: (await scriptedTurn(input)).reply });
         },
       },
     };
@@ -1547,7 +1549,7 @@ describe('friend voice onboarding', () => {
     const voice: FriendVoiceComposer = {
       async compose(input) {
         if (!modelUp) throw new Error('model down');
-        return withModelFields(input, { reply: scriptedTurn(input).reply });
+        return withModelFields(input, { reply: (await scriptedTurn(input)).reply });
       },
     };
     await handleInboundSms(fake.db, inbound(transport, 'hi'), { ...deps, friendVoice: voice });
@@ -1709,6 +1711,274 @@ describe('friend voice onboarding', () => {
       expect(transport.bodies()).toHaveLength(before);
       expect(row.sittingReminderSentAt).toBeNull();
     });
+  });
+
+  it('keeps asking for a postal code when plan v2 is off', async () => {
+    resetPlanV2ForTests();
+    const { fake, transport, deps } = harness({ voice: true });
+    await handleInboundSms(fake.db, inbound(transport, 'Toronto, 4 and 7'), deps);
+    expect(transport.bodies().at(-1)).toMatch(/postal code/i);
+    expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place).toBeNull();
+  });
+
+  it('stays on the postal ask when the env kill beats an on edge item', async () => {
+    setPlanV2EdgeReaderForTests(async () => true);
+    vi.stubEnv('PLAN_V2_ENABLED', 'false');
+    const { fake, transport, deps } = harness({ voice: true });
+    await handleInboundSms(fake.db, inbound(transport, 'Toronto, 4 and 7'), deps);
+    expect(transport.bodies().at(-1)).toMatch(/postal code/i);
+    expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place).toBeNull();
+  });
+
+  it('provisions a city and ages into one live pick, link in its own bubble', async () => {
+    let reads = 0;
+    setPlanV2EdgeReaderForTests(async () => {
+      reads += 1;
+      return true;
+    });
+    const seen: { town?: string }[] = [];
+    const { fake, transport, deps } = harness({
+      voice: true,
+      weekFinder: {
+        async find(query) {
+          seen.push(query);
+          return {
+            found: true,
+            picks: [
+              {
+                name: 'Boise Rec Swim',
+                ageFit: 'ages 4-7',
+                when: 'Saturday 9:00am',
+                price: null,
+                sourceName: 'City of Boise',
+                source: 'web',
+                url: 'https://www.cityofboise.org/recreation/swim',
+              },
+            ],
+          };
+        },
+      },
+    });
+    deps.radar = {
+      async compose() {
+        throw new Error('radar catalog');
+      },
+    };
+    const done = await handleInboundSms(fake.db, inbound(transport, 'Boise ID, 4 and 7'), deps);
+    expect(done.status).toBe('provisioned');
+    expect(seen[0]?.town).toMatch(/Boise/);
+    const bodies = transport.bodies();
+    expect(bodies.join('\n')).not.toMatch(/postal code/i);
+    expect(bodies).toContain('https://www.cityofboise.org/recreation/swim');
+    expect(bodies.find((body) => body.startsWith('https://'))).toBe(
+      'https://www.cityofboise.org/recreation/swim',
+    );
+    expect(bodies.join('\n').match(/[?？]/g) ?? []).toHaveLength(1);
+    expect((await loadOpenSession(fake.db, PHONE))?.state).toBe('awaiting_cold_start');
+    expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place?.city).toBe('Boise');
+    expect(reads).toBe(1);
+  });
+
+  it('answers a bare city with one pick and one ages question', async () => {
+    setPlanV2EdgeReaderForTests(async () => true);
+    const { fake, transport, deps } = harness({
+      voice: true,
+      weekFinder: {
+        async find() {
+          return {
+            found: true,
+            picks: [
+              {
+                name: 'Kelowna Drop-in',
+                ageFit: 'all ages',
+                when: 'Saturday',
+                price: null,
+                sourceName: 'City of Kelowna',
+                source: 'web',
+                url: 'https://www.kelowna.ca/parks/drop-in',
+              },
+            ],
+          };
+        },
+      },
+    });
+    deps.radar = {
+      async compose() {
+        throw new Error('radar catalog');
+      },
+    };
+    const opened = await handleInboundSms(fake.db, inbound(transport, 'Kelowna'), deps);
+    expect(opened.status).toBe('first_touch');
+    const bodies = transport.bodies();
+    expect(bodies.join('\n')).not.toMatch(/postal code/i);
+    expect(bodies).toContain('https://www.kelowna.ca/parks/drop-in');
+    expect(bodies.join('\n').match(/[?？]/g) ?? []).toHaveLength(1);
+    expect((await loadOpenSession(fake.db, PHONE))?.state).toBe('awaiting_ages');
+
+    const followed = await handleInboundSms(fake.db, inbound(transport, '4 and 7'), deps);
+    expect(followed.status).toBe('provisioned');
+    expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place?.city).toBe('Kelowna');
+  });
+
+  it('says the week is empty without a catalog line or a postal ask', async () => {
+    setPlanV2EdgeReaderForTests(async () => true);
+    const { fake, transport, deps } = harness({
+      voice: true,
+      weekFinder: {
+        async find() {
+          return { found: false, reason: 'no_picks' };
+        },
+      },
+    });
+    deps.radar = {
+      async compose() {
+        throw new Error('radar catalog');
+      },
+    };
+    const done = await handleInboundSms(fake.db, inbound(transport, 'Boise ID, 6 and 9'), deps);
+    expect(done.status).toBe('provisioned');
+    const bodies = transport.bodies();
+    expect(bodies.join('\n')).toMatch(/Nothing posted for this week/);
+    expect(bodies.join('\n')).not.toMatch(/postal code|RADAR|https?:\/\//i);
+    expect(bodies.join('\n').match(/[?？]/g) ?? []).toHaveLength(1);
+  });
+
+  it('asks which place for a bare shared city and does not search', async () => {
+    setPlanV2EdgeReaderForTests(async () => true);
+    const seen: { town?: string }[] = [];
+    const { fake, transport, deps } = harness({
+      voice: true,
+      weekFinder: {
+        async find(query) {
+          seen.push(query);
+          return { found: false, reason: 'no_picks' };
+        },
+      },
+    });
+    const done = await handleInboundSms(fake.db, inbound(transport, 'London'), deps);
+    expect(done.status).toBe('first_touch');
+    expect(seen).toHaveLength(0);
+    const said = transport.bodies().join('\n');
+    expect(said).toMatch(/Which one\?/);
+    expect(said).not.toMatch(/postal code|Canada|Ontario|Kentucky|United States/i);
+    expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place).toBeNull();
+  });
+
+  it('places London once the state is named', async () => {
+    setPlanV2EdgeReaderForTests(async () => true);
+    const seen: { town?: string }[] = [];
+    const { fake, transport, deps } = harness({
+      voice: true,
+      weekFinder: {
+        async find(query) {
+          seen.push(query);
+          return {
+            found: true,
+            picks: [
+              {
+                name: 'London Rec Swim',
+                ageFit: 'ages 4-7',
+                when: 'Saturday',
+                price: null,
+                sourceName: 'London',
+                source: 'web',
+                url: 'https://www.londonky.gov/recreation/swim',
+              },
+            ],
+          };
+        },
+      },
+    });
+    deps.radar = {
+      async compose() {
+        throw new Error('radar catalog');
+      },
+    };
+    const done = await handleInboundSms(
+      fake.db,
+      inbound(transport, 'London, Kentucky, 4 and 7'),
+      deps,
+    );
+    expect(done.status).toBe('provisioned');
+    expect(seen[0]?.town).toMatch(/London/);
+    expect(transport.bodies()).toContain('https://www.londonky.gov/recreation/swim');
+    expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place).toMatchObject({
+      city: 'London',
+      province: 'Kentucky',
+      countryCode: 'US',
+    });
+  });
+
+  it('asks which city when the English name is shared, then places the named region', async () => {
+    setPlanV2EdgeReaderForTests(async () => true);
+    const seen: { town?: string }[] = [];
+    const { fake, transport, deps } = harness({
+      voice: true,
+      weekFinder: {
+        async find(query) {
+          seen.push(query);
+          return {
+            found: true,
+            picks: [
+              {
+                name: 'Toronto Storytime',
+                ageFit: 'ages 4-7',
+                when: 'Saturday',
+                price: null,
+                sourceName: 'Toronto Public Library',
+                source: 'web',
+                url: 'https://www.torontopubliclibrary.ca/storytime',
+              },
+            ],
+          };
+        },
+      },
+    });
+    deps.radar = {
+      async compose() {
+        throw new Error('radar catalog');
+      },
+    };
+    let turn = 0;
+    deps.friendVoice = {
+      async compose(input) {
+        const scripted = await scriptedTurn(input);
+        turn += 1;
+        scripted.capture.city = 'Toronto';
+        if (turn === 1) {
+          scripted.reply = '哪个多伦多？';
+          scripted.asks = true;
+        } else {
+          scripted.capture.region = 'Ontario';
+        }
+        const { capture, ...rest } = scripted;
+        const { parentRole, ...fields } = capture;
+        return {
+          ...rest,
+          capture: {
+            ...fields,
+            parentRole: parentRole?.role ?? null,
+            parentRoleBasis: parentRole?.basis ?? null,
+          },
+        };
+      },
+    };
+    const asked = await handleInboundSms(
+      fake.db,
+      inbound(transport, '多伦多，一个4岁一个7岁'),
+      deps,
+    );
+    expect(asked.status).toBe('first_touch');
+    expect(seen).toHaveLength(0);
+    expect(transport.bodies().join('\n')).toMatch(/哪个多伦多/);
+    expect(transport.bodies().join('\n')).not.toMatch(/postal code|https?:\/\//i);
+    expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place).toBeNull();
+
+    const placed = await handleInboundSms(fake.db, inbound(transport, 'Ontario'), deps);
+    expect(placed.status).toBe('provisioned');
+    expect(seen[0]?.town).toMatch(/Toronto/);
+    expect(transport.bodies()).toContain('https://www.torontopubliclibrary.ca/storytime');
+    expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place?.city).toBe('Toronto');
   });
 });
 

@@ -184,12 +184,18 @@ async function dueFamily(): Promise<Plan> {
   });
   if (!stored.ok) throw new Error('the city login was not stored');
   const [session] = await db.database
-    .select({ id: schema.providerSignupSessions.id })
+    .select({
+      id: schema.providerSignupSessions.id,
+      parentUserId: schema.providerSignupSessions.parentUserId,
+      capturedAt: schema.providerSignupSessions.capturedAt,
+    })
     .from(schema.providerSignupSessions)
     .where(eq(schema.providerSignupSessions.familyId, seeded.familyId));
   await recordBrowserUseProfile(db.database, {
     sessionRowId: session?.id as string,
     profileId: 'profile-seeded',
+    parentUserId: session?.parentUserId as string,
+    capturedAt: session?.capturedAt as Date,
   });
   return { ...seeded, offerId: offer.id, childId, phone };
 }

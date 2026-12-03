@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Top item is first and brief, all facts (2 spots, Monday 5:00 PM, Riverton portal, chess class) are grounded in the input, language is English, and the page address follows alone. However, it adds 'Book now before they're gone,' which is slightly urgent-sounding filler and the rubric asked for a plain statement only; no claim that Hale booked or held anything. Minor stylistic flaw.",
+    "score": 4
+  }
+}

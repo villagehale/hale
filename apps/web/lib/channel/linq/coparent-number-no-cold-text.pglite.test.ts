@@ -25,7 +25,6 @@ import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { calendarOffersIdle } from '~/lib/integrations/calendar-offer-read';
 import { FakeRateLimiter } from '~/lib/rate-limit/fake';
-import { quietAckEtaPorts } from '~/lib/testing/ack-eta-ports';
 import { askWriter, yesNoReader } from '~/lib/testing/consent-double';
 import { type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
 import { scriptedSpokenLineWriter } from '~/lib/testing/spoken-line.fixture';
@@ -153,9 +152,6 @@ function deps(): ChannelRouterDeps {
     burst: { plan: async () => ({ kind: 'lone', waitedMs: 0, why: 'flag_off' }) },
     sideTurn: darkSideTurn(),
     apology: { compose: async () => ({ status: 'composed', reply: 'sorry' }) },
-    holdingLine: { compose: async () => ({ status: 'composed', line: 'on it' }) },
-    holdingTapback: { compose: async () => ({ status: 'composed', reaction: { type: 'like' } }) },
-    ackEta: quietAckEtaPorts(),
     sendParentReaction: async () => ({ status: 'sent' }),
     floodLine: { compose: async () => ({ status: 'composed', line: 'busy' }) },
     recordPlanOffer: async () => ({ status: 'recorded' }),

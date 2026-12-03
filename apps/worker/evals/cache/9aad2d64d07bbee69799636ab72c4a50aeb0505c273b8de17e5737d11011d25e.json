@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Ada's Preschool Swim Sun 10:00 is in the cart at $98, but Hale isn't paying for registrations right now, so nothing's been charged and she isn't registered yet. The browser stays open for about 8 minutes if you want to finish and pay yourself."
+  },
+  "latencyMs": 1400,
+  "usage": {
+    "input_tokens": 396,
+    "output_tokens": 96,
+    "cache_read_input_tokens": 2982,
+    "cache_creation_input_tokens": 0
+  }
+}

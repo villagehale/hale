@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "how/when-should development guidance question, not a reported symptom",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1386,
+  "usage": {
+    "input_tokens": 20,
+    "output_tokens": 52,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

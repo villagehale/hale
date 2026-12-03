@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011Che99yScpJgyqAkhXVUni",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSywYKEAgUGAI4AUIIdGhpbmtpbmcSDEZ373HePV96pTqEQxoM72PVCSAvkWW7styfIjDOYxiuZUviU3+3r2u3gQH6ndpw6/eVVT9g44zbY/P14F+cpvKXralhLkzRbwrCpIwq6AV4sleqCSuDThOYviyiG4S36BjrHxnt+VHTcU+Mvhc5L5CpkRFIhEnwRB1s3S0RGQnDzo6d8DouXN7/lV1vYoBa9bFPzzXPYuIQppYM+tn+KZ6T9n/LZLakqAHBGrGFcMgZNa6j2L3HRoMUlVbi9FTWKlE6xwmcBBZuwgltR70WbuFOPUvgrR+CY+ifObTQ3+Cm38d5yLpvcAj0fIWO5H27LujXi/V3NfDQgFkrhqtY+ikJJ09S054lu1/LjBhTOn7mqqRDgVBj29IaQDAedzymlqu9DMWsXP1uLxFiY7XMkllnCRsulYK+5lw6v+0Q8HBe5MnquOP8JNun7OakgbywSc9tTlmHlUKHoJjAaMcPcRzXr4qbzWYTi6dcmvCznOcRSQBkC/eUkb/EVJ/D/f7SKndJ1zQmGYfDiomqeFas8VrAtxmSGxbDZNvdUYgkrtapigNe1CCrN+oXnaGZMM1Jd1/KPGuA5DU2wiStWmgmIRKqnfnks9+5k+FoWobnkMW3d9L5VlZXcRm4xFrllpgAdAVrSPkzFzE4usTcjD6Hy56ab0xxbJYKjPRWg+fB6laxtFXJa3XXXtjZkk2iq2cQ2bNtWHvAsGk6BzInuhxeZGt5YMQCpiv57YsHdFReAaKmwi01xNluEM9257LVbDiI2ntlo8cpnaoQ0B/VSQSihtwHgk/OOuE+OzD9jmv8iFrbFYVZRai2wrsWn/+6xVoYDaJhdDb0dJIrWsoJ+4giNW12zGtUPg0J9PKgr2fJnm/Cme9HDwAqGR6ewMHLfE2QnHZmyRU9ue/hoccZgjgL7Hqk+yCS08yzBUghw77jQmvhqGoWO/iGZAgRofYokHhHEMOETmWVjvkVoi4J1kNbSOt9oSFnMmWWkiBDgvCxrhPITkPX60MEssjtnkiOz84FTnaKwFH2QOtqQXup1FgzdohFN3r+Bsf6NKQZmwBzqwaiU74WPsrVUQwepwot/I8U4WDO3pBe2SgYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "Toddler story time at Willow Branch Library is Mondays at 10:30 a.m., free, for 18 months to 3 years, so it fits your 26-month-old. That's per their events page, and I haven't confirmed it. [link-ce743d]\n\nLittle Movers drop-in at Riverbend Community Centre is also free and runs Mondays 9:30 to 11:30 a.m., for ages 1 to 4, per their program page. [link-c6988f]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 276,
+      "cache_read_input_tokens": 23615,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 276,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 233,
+      "output_tokens_details": {
+        "thinking_tokens": 81
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

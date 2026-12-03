@@ -2077,3 +2077,75 @@ describe('a grammar too large for strict tools (VIL-893)', () => {
     });
   });
 });
+
+describe('runAgent read-only steps (E7)', () => {
+  const twoSkill: Skill = {
+    meta: { name: 'two-reads', whenToUse: 'x', task: 'converse', tools: ['read_a', 'read_b'] },
+    instructions: 'x',
+  };
+
+  function twoCalls(): Anthropic.Message {
+    return {
+      id: 'msg-two',
+      type: 'message',
+      role: 'assistant',
+      model: 'claude-sonnet-4-6',
+      stop_reason: 'tool_use',
+      stop_sequence: null,
+      content: [
+        { type: 'tool_use', id: 'tu-a', name: 'read_a', input: {} } as Anthropic.ToolUseBlock,
+        { type: 'tool_use', id: 'tu-b', name: 'read_b', input: {} } as Anthropic.ToolUseBlock,
+      ],
+      usage: usage(100, 20),
+    };
+  }
+
+  function slowRead(name: string, ms: number, log: string[], readOnly: boolean) {
+    return defineTool({
+      name,
+      description: name,
+      monetary: false,
+      touchesChildContent: false,
+      ...(readOnly ? { readOnly: true } : {}),
+      inputSchema: z.object({}),
+      handler: async () => {
+        log.push(`start ${name}`);
+        await new Promise((resolve) => setTimeout(resolve, ms));
+        log.push(`end ${name}`);
+        return { name };
+      },
+    });
+  }
+
+  async function run(readOnly: boolean) {
+    const log: string[] = [];
+    const client = fakeClient([twoCalls(), textMessage('done', usage(120, 5))]);
+    const result = await runAgent({
+      skill: twoSkill,
+      context: {},
+      tools: [slowRead('read_a', 30, log, readOnly), slowRead('read_b', 5, log, readOnly)],
+      client,
+      maxSteps: 3,
+      toolContext: { familyId: 'fam-1', actor: 'agent-run-1' },
+      guardDeps: guardDeps().deps,
+    });
+    const second = vi.mocked(client.messages.create).mock.calls[1]?.[0] as {
+      messages: Anthropic.MessageParam[];
+    };
+    const results = second.messages.at(-1)?.content as Anthropic.ToolResultBlockParam[];
+    return { log, result, ids: results.map((r) => r.tool_use_id) };
+  }
+
+  it('runs a step of read-only calls at once, results in the model order', async () => {
+    const { log, result, ids } = await run(true);
+    expect(log.slice(0, 2)).toEqual(['start read_a', 'start read_b']);
+    expect(ids).toEqual(['tu-a', 'tu-b']);
+    expect(result.answer).toBe('done');
+  });
+
+  it('keeps calls in order when a tool does not declare readOnly', async () => {
+    const { log, ids } = await run(false);
+    expect(log).toEqual(['start read_a', 'end read_a', 'start read_b', 'end read_b']);
+    expect(ids).toEqual(['tu-a', 'tu-b']);
+  });
+});

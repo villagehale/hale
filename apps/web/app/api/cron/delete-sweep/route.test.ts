@@ -42,7 +42,8 @@ vi.mock('~/lib/channel/linq/secret-santa', () => ({
   sweepSecretSantaRetention: async () => ({ cancelled: 0, deleted: 0 }),
 }));
 vi.mock('~/lib/signup/browser-use/runner', () => ({ remoteProfileDeleterFromEnv: () => null }));
-vi.mock('~/lib/signup/browser-use/vault', () => ({
+vi.mock('~/lib/signup/browser-use/vault', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/lib/signup/browser-use/vault')>()),
   sweepExpiredProviderSessions: (...args: unknown[]) => sweepExpiredProviderSessionsMock(...args),
 }));
 vi.mock('~/lib/signup/credentials/store', () => ({
@@ -66,6 +67,7 @@ function summaryWithGoogleRow(): DeletionSweepSummary {
       unboundLeft: 0,
       page: 'nothing_to_page',
     },
+    portalLogins: { unanswered: 0, notConfigured: 0, page: 'nothing_to_page' },
   };
 }
 

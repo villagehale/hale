@@ -97,6 +97,24 @@ describe.each([
   },
 );
 
+describe('morning retry hands the writer the refusal', () => {
+  it('the second call includes the prior draft and why it failed the check', async () => {
+    const check = vi.fn().mockResolvedValueOnce(FAIL).mockResolvedValueOnce(PASS);
+    forceToolJson
+      .mockResolvedValueOnce({ value: { text: `${DRAFT_A} ${LINK}` } })
+      .mockResolvedValueOnce({ value: { text: `${DRAFT_B} ${LINK}` } });
+    await expect(composeRegistrationMorning(CLIENT, MORNING, 'fam', { check })).resolves.toBe(
+      `${DRAFT_B} ${LINK}`,
+    );
+    expect(forceToolJson.mock.calls[0]?.[0].userMessage).toBe(JSON.stringify(MORNING));
+    expect(JSON.parse(forceToolJson.mock.calls[1]?.[0].userMessage)).toEqual({
+      facts: MORNING,
+      priorDraft: `${DRAFT_A} ${LINK}`,
+      refusedBecause: FAIL.unsupported,
+    });
+  });
+});
+
 describe('checkRegistrationText', () => {
   it('is not sendable when the check call fails', async () => {
     forceToolJson.mockRejectedValueOnce(new Error('timeout'));

@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011Che8jnEXK2xz3RcmoGtpB",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS7wcKEAgUGAI4AUIIdGhpbmtpbmcSDH0sfbNXkMsElOwYqxoM3NWktISkOJ4advydIjBWuMjZbfIULu9m8kcU2U/Xh+7lC4+Bj0yrBblax/ZW/XvJVnsM8pBTKVjlp4+4GxcqjAfZDcsqjfRxK7TPpVL0esfSRZtriFGihngYIGK60p1NuHCYjngLMSUhhgKaguWbdaZvBcJTjEOKHs9vjOjXx3B8MjlHrbXp73AYxKGQj6Mx7uXDCkIzbuSbERKHMLNljIU/10XUUS7AfxNj4TMsEzhr0cHABxrr1sZUtNa/HHkmUBRmL9hpi0Z4D59UAEKvrDiohvRZ1yhoeIApSqdZYqt1liC2e9JlljxTigFg1a0KdgDcBPeOGenvuh1SyrLEE3w+CoXQsP3eaw7wVqBjLd+aALnmsRzTcuE5PN7YnGgc1wH10a4ThnuhK+K27c+bzMEgvYKF2+vjhhWb5DtCw6tAeQMRzxX6kOXBz5+cgxrfdfCq6Ny0SN4g5ghsklTPhw0Be3xhf9jlQjFp8+UVmg4/3cuB/yrAIZlG6WsODoAwa5cYu8DqxND7CZl6xhj4aIs9+MVlOqgQfrqrSPC5uInUEPhaeAhrV5NH5efiL0i8yvwUwQqpC0TMrkqlRSWJuBbM+Fv3JGGgFFoI6YAl93uGdCHgR8NqTMG4FGZ4819JCkHasB5KSJYm1rIulu97wDkkznvrU4uoAHWTaqFP9XPVAlB0w+S8kVIWEC/L59zajOqwtRwGKcHo9fTkPVBCe9ydBoF9gJjSaOuH5ACrrgCqED3UEYFQPQH/PoUbchu8Phq1VyWyJbFwJAGrsd1kpW0dJN4ihIdonViEPZ/XspQiz2+UellUL5S8vjqmxBp8xaxnXqAPN3qwC1cVibMclu0o2LHVtbzFftpqEjWGPk5y1OcT0OfuuAY1Hob0fPon8N5Ld1aTqdAclQJSs1E6xjDQ0hw7F7QLDhpKs9kSDgXt4oM/JjbXRDn8e3aqaTAjt9PQImVL950DPLnp8LY4AvFUudK2K8xq7UndfkB+accUV1rY+dQBOV0IhXSmJC+2VgYQ7SSAIZ3KT4gw8d0Kl0UmXzgR3X8mYqBG2x2tsAgqSrVEyTd6bsZMbOfvM3glCs8/AvDVVV3h7pNiOarHlKfkGBEJn1I8vjSDDU1lWvGVRdf9PtVHGjU5oRSigo8HxkkGfzVJg6MtH9xDPtNPQHPaC4KemJcQFqf7txa8cMqeI6waPr4G+x8V4kFzy7XL6PX3Y8Fv2kB7NwRkASTBDIchXq2EzFbnQ6bW1ygaQCwSBU3+U77rgJrVRaGbLejJcGTrhG81YRMAS9U1ChgB"
+      },
+      {
+        "type": "text",
+        "text": "Wellesley Community Centre pool 有 Parent and tot swim，适合 6 到 36 个月，需要家长一起下水。上课时间是周六 9:30，1 月 9 日到 3 月 13 日，12 月 1 日早上 7:00 开始报名。[link-fd81ce]\n\nRegent Park Aquatic Centre 有 Little splashers，适合 12 到 36 个月，同样是家长下水。上课时间是周日 10:15，1 月 10 日到 3 月 14 日，也是 12 月 1 日早上 7:00 开始报名。[link-bf3175]\n\n这两个对 20 个月的宝宝都合适。"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2291,
+      "cache_read_input_tokens": 22386,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 2291,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 356,
+      "output_tokens_details": {
+        "thinking_tokens": 131
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

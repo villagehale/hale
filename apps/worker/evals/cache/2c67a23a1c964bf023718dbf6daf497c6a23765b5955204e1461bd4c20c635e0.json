@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "park outing for the kids with weather asked as part of the plan",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1473,
+  "usage": {
+    "input_tokens": 30,
+    "output_tokens": 52,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

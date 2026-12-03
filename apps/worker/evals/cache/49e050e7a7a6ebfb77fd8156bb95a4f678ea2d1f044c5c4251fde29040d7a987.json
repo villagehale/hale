@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011ChdMqQDNy7sdq8GTgZdLv",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSjAgKEAgUGAI4AUIIdGhpbmtpbmcSDC559KZwW4/2zonyEhoMNlC/a/6jWPrNUNsXIjA5tWUJsdVFC5M4S636C63MJubwmxLFzTd4ZDbwGqRhc1c9BSKplKvMYSE9A/ojulcqqQfWWbD3Jg9opDDRMsq+53YEcY4gq1OdFZUmHIFWx98v9muc1fL5IXigqyaKiY74Me3s5kyHje0U7oAiqLyLLN3U5MhaHo1uQarvCEOQaeLH192UGhz2iBJYL3XREwZL/KfmOKI2BMMtyBJMuHkMsGpsro4KJlVmc99cMR9gtRjYWmcR7agoHbpIi6QyCkFphRZRVkNExqfOxJBNYGeZIzzR0OZ1kXzMTqt6rgD/foMr4x1cfyVxCUSuPQS5ex56CKasXRwJvEwd53zTJLrn7awpq6dS0ToCoHynJngE9iixRZT7gCJItNUQGifuxIoXs2SG+zg7NXJIPzhOUaoM+DCWbJdDrxstg678NbWSq9bTCQEU5OYKmJ9dxmz3sXyT4wStf3QNKtsOTltlJ92AsPIQ5O+zln5fem+SymufYicW2oD20lG5uOJLwSbonAJJs/lq1PTDxr708NYqfLn9b8HwDlwysZqwTXhPXowxDg5YjOe7xIk3jaUcvCXh0kEFHUpSGIbHHJ19VMIEkjBBlRedzmezaJN3t23RmBk0ppN2+gh+vvmS/OUCxiLpLUeNHcnbwsXN8H4Iskz+eLoMVWI6UIjtyNc3DbjLf/QboElHJslTtcTLnd7qV0gC+/FM0iffv1xNL7uEZTZ54uhmDdreEWORa0Ci0BGTdiR8dz/eUELumGLmk/m/NgJVslv4Ib4odNp8dW0Ggcm0uaLwsEBqMoho3fjNGoCqOfov8bdjak3P+vgpKfXO4RwapaNjH2/uNzxlRf3ktPqojTP0pKpV1mjF5DTt19/sliPcUZ1m4hOiQsPNbjf28V2KZtUTHfdDRl8choE1HvU+Z/9HvshN0NmWcCcCuPvgARMEkZw4MZihSq+OhoLPvS24VN++uWxGboM3uuJ6Otz8TXDOYdwUu3xhulC69RVvlfY8HTSTa1GgTvEILxPSY5epbuw+4J4q5b+AOXsoANOIbPdtdtjV0L9vXRvZ9yIosi3AycRZx3uxgPS5wZtebg0Zm2hcWKolOyBlrIPL7/rBkLHW8/KBsWKwRhuhE2GdBqqeXqIFPqA4vddo3vVVBaN8frfqL0ITt1n8/nQdyUA/vMiVCgY8K4IAFMdU57ZaO+USDUb0i+3nAGPRVLyy2V6ZsYs7G8CLjakt1V6+H/TDWswXN0+rpChU/f/6GWahsQUnmCCfvYHAW2Ft1vrY5bzo9cPaUkUk7ntETg3jYtC9//gv7ort0n4AwQzgnZE3GAE="
+      },
+      {
+        "type": "text",
+        "text": "Nothing on the swim entry says either way, and I can't see what the Community pool provides. Most pools don't hand out towels, so I'd pack one for each of you to be safe."
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1676,
+      "cache_read_input_tokens": 19449,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1676,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 174,
+      "output_tokens_details": {
+        "thinking_tokens": 116
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

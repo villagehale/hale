@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011ChdMhKHEXvuerV3B26XX3",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSnAcKEAgUGAI4AUIIdGhpbmtpbmcSDDS7H7k5TckkX7GsghoMn1QAdED9NSeOY03kIjBfBNw4wPigg8X5rVjR5ZNo2mYNE3RQ2w4wqsxqp2yFI1tR5Zc73tZZqwxLaEgRMH0quQbxX73kgwSno7qkdlUvhDyUBBLHkmf1zUzsF0+o1DsOHsdtKJ6NrxkMQ17bPOQjeWlmkmzVLSlQGDkhWiURvjmWKkmNSe3dkwA4guVuTwBqSu8aqhsH4VzN2T2qgkXYF+O2uFW0MHAZSoVco0z4OSQQI+Izzzkz2nFfTBm0RDzheVGm5HamW5lLYcpL5qLViv8bij7K93i5ggHkj1nFLo00B1PB9SAdFV56yRGKpb+AqlGkrHYk3zpJMutV26r3FqdxeKn1X8CBJMSCeEEPYzLHJHufHfX3wBq5KOV2ehtGV0QJpxcXfeFsOOAdM8qZtPmT2qFtfW9asRe5kJe/sLXGh42Q6CGUTGj80yRdr2PBxpCCeI3mcLXsITdjX79sif4xUF9vpXIAipEpIeS1JhcpCFweUPr0JOu+bbfvGkFmcPlwfWP79MxybRwoK4LnkQHsHxBXih0TKuZkyMr8YRFdSvkdA7b+3rdAshsKcMwAjxxrMVsZS7naC5rCPS+I0CB8LjJxAqZd5hEyYc/8hc2RLLr0yQjp6D7zum7Pp71bVNAneBNE04UAooQ8KJFPfQcIQsyLKUZEVaWU0tPMULEysD9YjZBOvhFTI/QWJ5PfNmDvazI1a7rOSjcCcuw1VgtoFBaTCIAo26jg9gYmpgHGktp643ouCRvl4RKcLUCMPpq18T4nto8DMsn7SuBFj2KB7eymwth59DZcs+210iBt5D7ZIvmCJeGtiEzsH3bfdd4tdKsEdgwbw4kEYCfofoIRkqKOiG3KLtALSINCo19L9Zt7Vi3aOGF+spYtWyTJiA2t37w8roGQCGauYHmr5ul/USnCRjmKOyfQISJIQDpucUYOfK7i2Rz6vxuH+NUeiWT6XE6oNVguq9UYHc7RQ2C7zgnzdwKGGvPxgUQAhfdxXQD0Rne1I/6LmZ8UaI06sJ31qDrSjRNTVi9i7OE7UgQuMmDYUDSnwggN/MbSOJhrixqW8bY5o3K/xa5OW+8IcBGxSGdPsQYQIJ7oCFymlR8JPlBTBrKN3+7mNKlqjEbg4WS+5LIyNTuE09zGFRWbUXVNvGF+QiqcI2dFMPFH0Zmwaq2n1Hz/5q8YAQ=="
+      },
+      {
+        "type": "text",
+        "text": "Today's Thanksgiving, so a lot of places may be closed or on odd hours. Riverbend Community Centre's page lists Little Movers drop-in on Thursdays 9:30 to 11:30 a.m., free, for ages 1 to 4. [link-c6988f] Willow Branch Library's events page lists Toddler story time on Thursdays 10:30 a.m., free, for 18 months to 3 years. [link-ce743d] Both are weekly listings, so I'd confirm they're running today before you head out."
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 276,
+      "cache_read_input_tokens": 23341,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 276,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 245,
+      "output_tokens_details": {
+        "thinking_tokens": 71
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

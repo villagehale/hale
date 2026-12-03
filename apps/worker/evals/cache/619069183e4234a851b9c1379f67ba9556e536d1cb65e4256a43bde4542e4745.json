@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Hale 没能登录你的市政账户,所以没有帮 Ada 报上 Preschool Swim(周日 10:00),也没有扣款。浏览器还开着,大约 15 分钟内可以用,请你自己登录后完成报名。"
+  },
+  "latencyMs": 2330,
+  "usage": {
+    "input_tokens": 310,
+    "output_tokens": 92,
+    "cache_read_input_tokens": 2982,
+    "cache_creation_input_tokens": 0
+  }
+}

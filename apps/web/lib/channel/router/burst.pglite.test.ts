@@ -17,6 +17,7 @@ import { type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
 import {
   BURST_MAX_HOLD_MS,
   BURST_MAX_MEMBERS,
+  BURST_QUIET_MS,
   type BurstPlan,
   type BurstPorts,
   TURN_FOLDED_ACTION,
@@ -188,10 +189,10 @@ function anchorOf(plan: BurstPlan): Extract<BurstPlan, { kind: 'anchor' }> {
 }
 
 describe('the settle', () => {
-  it('a lone text picked up 2.5s after it arrived costs no sleep and no reader', async () => {
+  it('a lone text picked up once the quiet window has passed costs no sleep and no reader', async () => {
     const fam = await seedFamily(db.database, 'Lone Late');
     const m1 = await text(fam, 'is swim on thursday', T0);
-    clock = T0 + 2_500;
+    clock = T0 + BURST_QUIET_MS;
     const reader = scriptedReader(foldAll);
     const p = ports(reader);
 
@@ -228,28 +229,48 @@ describe('the settle', () => {
     expect(reader.calls).toHaveLength(0);
   });
 
-  it('a stream that never goes quiet is cut at the hold ceiling, measured from the settle start', async () => {
+  it('a stream that never goes quiet fills the burst and stops, before the hold ceiling', async () => {
     const fam = await seedFamily(db.database, 'Stream');
-    // Two texts already in: a lone pickup does not wait, so the hold ceiling is
-    // only a wait that has already started collecting a burst.
+    // Two texts already in: a lone pickup does not wait, so a cap is only a wait
+    // that has already started collecting a burst. Each next text lands inside
+    // the quiet window, so the window never ends the wait. The burst fills first.
     const m1 = await text(fam, 'ok so', T0);
     const m2 = await text(fam, 'and then', T0 + 100);
     const late: string[] = [];
-    const arrivals = [2_000, 4_000, 6_000, 8_000, 10_000].map((offset) => ({
-      at: T0 + offset,
+    const step = BURST_QUIET_MS - 200;
+    const arrivals = [1, 2, 3, 4, 5].map((n) => ({
+      at: T0 + n * step,
       insert: async () => {
-        late.push(await text(fam, `part ${offset}`, T0 + offset));
+        late.push(await text(fam, `part ${n}`, T0 + n * step));
       },
     }));
     const p = ports(scriptedReader(foldAll), { arrivals });
 
     const plan = anchorOf(await planBurst(db.database, p, jobFor(fam, m1), 'fresh'));
 
+    expect(plan.members).toHaveLength(BURST_MAX_MEMBERS);
+    expect(plan.waitedMs).toBeLessThan(BURST_MAX_HOLD_MS);
+    expect(plan.members.map((m) => m.channelMessageId)).toEqual([
+      m1,
+      m2,
+      ...late.slice(0, BURST_MAX_MEMBERS - 2),
+    ]);
+    // The text after the burst was full never joined this turn.
+    expect(late).toHaveLength(BURST_MAX_MEMBERS - 2);
+  });
+
+  it('a wait that never goes quiet and never fills is cut at the hold ceiling', async () => {
+    const fam = await seedFamily(db.database, 'Hold');
+    // The newer text is dated at the ceiling, so on this clock it is not quiet
+    // yet when the ceiling arrives. The ceiling is measured from the start.
+    const m1 = await text(fam, 'ok so', T0);
+    const m2 = await text(fam, 'and then', T0 + BURST_MAX_HOLD_MS);
+    const p = ports(scriptedReader(foldAll));
+
+    const plan = anchorOf(await planBurst(db.database, p, jobFor(fam, m1), 'fresh'));
+
     expect(plan.waitedMs).toBe(BURST_MAX_HOLD_MS);
-    // Inside the hold: the two that started it, and the texts at 2, 4, 6 and 8 seconds.
-    expect(plan.members.map((m) => m.channelMessageId)).toEqual([m1, m2, ...late.slice(0, 4)]);
-    // Arrived after the hold: never seen by this turn, still its own.
-    expect(late).toHaveLength(4);
+    expect(plan.members.map((m) => m.channelMessageId)).toEqual([m1, m2]);
   });
 });
 

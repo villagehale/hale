@@ -1,0 +1,60 @@
+{
+  "response": {
+    "id": "msg_011Che96QqzHgvpU3B83UxXq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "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"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_017BcryYjEJjskdACYk8kbj1",
+        "name": "offer_signup",
+        "input": {
+          "child": "Ada",
+          "activity": "Little Kickers",
+          "source": "chat",
+          "registrationUrl": "https://kickers.example-sport.test/register/little-kickers-sat-0930",
+          "evidence": "can you also get Ada into Little Kickers, the Saturday 9:30 class? registration opens Dec 1 at 7am too",
+          "sessions": [
+            {
+              "id": "little-kickers-sat-0930",
+              "label": "Saturday 9:30 class",
+              "startsAt": "2026-12-01T07:00:00-05:00",
+              "endsAt": "2026-12-01T07:00:00-05:00",
+              "full": false,
+              "priceCents": null
+            }
+          ],
+          "approvedPriceCents": null,
+          "opensAt": "2026-12-01T07:00:00-05:00"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 533,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 22503,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 827,
+      "output_tokens_details": {
+        "thinking_tokens": 429
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011CheASzdQKj5ieqLMksS14",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS/QcKEAgUGAI4AUIIdGhpbmtpbmcSDMZkMR9yjddfRplZTxoMwFGAQkUgjmosXOxnIjDR8uRp9xYSG76x7MJSvUI09xBKh38rMVKEtVfVjfaTMI4Jsac3GHzP4FcShX5/XZUqmgcg1B32pxML8al7aDy8xUI+Rh1VyiRsiTz26DyiXsQQ1IXSCWk340Iwi9c5rvdQ/Jj9+PFpTLWX58em+f20dX2SK3SgAhQh2ofkTxyoHf4pS1DHmIWX9mRLt4Wbu7sg3CwLP7pYCBov0OgQzcCj/7nOFCHMGJ0bxv7GkgJe2oPsweNzNqBtF5O6wEUkxeZdzIjddbB9u/ho4Ujp5QEoUws8ynLf852DZWjZdPhibvMjDXTH27WhNbKaePI7vJ/1a8dw32mA9HdZSlcGFewZscXeMfJLsi2IfFOlHDNpe6vATqpkuGHTm2ezLbNDPEvmLCweFiTPVbwSbv7Te3iwOjizacsNnuml+qlkHPLcnmN8Bf+boggHc6isbviQjJXfKPWe+3tQhOY8Ha9z0PePjMwIR2agm8a1B7lx0Xx4ETamN3BcbKGHgblIPo8MdbsdaGtCE3TWTPPSc5566jL7hpwxjJh8jFIAUJ1hCQ2dAqb1WpzMXPfYUeWF9gFMYKm7bwuQtGPOoScQk06MaWFQqVolxde55W6N8gW09PKEgsf3W0FpyTdsitsAP29NvwfxKzJzoJIYqA+wVB62MuwxhwO6L7VIZBmp6CzNClVWRNZnvY8sJKBOJ0rVD4g59aE8nb5+jldMqT6V2X2jYX3pI6vs2wTUeLDrXn8m3KtPgQQVpYIyW2NlWR0Dm1j5km7ITory2Ras9DUiZIAwZ43Dux3p42fpAwSH7nFObNZ/jAUx2nRW3Teh5zAQezsB5sdpcux59ydjiV26z9UI7nG/5n1d/0Z3rxjwmFhNOhQ8ULf0rl+sWuHkQwqI9f0HPvX2hL2Q9aIiPRYJFdsSsO2fThdawdB4j+liWR6F1EPPnn8x6ed5l3w04G3WvDg27meCS81gFpLPPV9CxplB695yHo0z8Bar4o1aNDYxlgbv+QHUys4ZaoweyDaDpjqSt4HfEJ2Nb9ZE+KsVHfnZli/MVT/yRbzGd5j8iV2yMSVnS4BXkiYHFsvnCL8mVRolpUfaClyn3V1kp7Efv4fx9lksJHLKuZ74SMM81p+7yZ0Ag4Q4DYlrtUqUHZkSazM+2YegBfwyW1k1yyIGKERbxE4YVkMt2NOECfMUxmhBUDJDKWrI7LMfVTdJFpG2/81tYpcmigeI/4sJO9zp1xzunFiixLyh/wIBzwj4l0enye7nWduYZ77ahjNVMXX2zRd9ujLTwzZ8KdHkcF910/X6GAE="
+      },
+      {
+        "type": "text",
+        "text": "Today's got the EarlyON festival dinner, 5 to 7pm in Acton at 15 Wright Ave. Nothing else is on the family's day."
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2811,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 2811,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 160,
+      "output_tokens_details": {
+        "thinking_tokens": 107
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2903
+}

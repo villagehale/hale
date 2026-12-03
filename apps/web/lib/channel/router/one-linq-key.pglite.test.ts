@@ -83,7 +83,6 @@ beforeEach(() => {
     'VERCEL_ENV',
     'PREVIEW_CAPTURE_TRANSPORT',
     'PROACTIVE_CADENCE',
-    'ACK_ETA_ENABLED',
     'LINQ_EFFECTS_ENABLED',
     'LINQ_STICKERS_ENABLED',
     'LINQ_MESSAGE_EDIT_ENABLED',
@@ -181,10 +180,7 @@ function routerDeps(
     transport: createReplyTransport({ phone: createLinqPhoneTransport({ fetch: linq.fetch }) }),
     handlers: [],
     offDomain: {
-      consider: async (input) => {
-        input.onScreened?.({ lane: 'in_domain', category: null, fallback: null, language: null });
-        return { status: 'in_domain', fallback: null };
-      },
+      consider: async () => ({ status: 'in_domain', fallback: null }),
     },
     coach: coachSaying(ANSWER),
     smokeAlarm: auditSmokeAlarmClaim(database),
@@ -199,18 +195,6 @@ function routerDeps(
     sideTurn: darkSideTurn(),
     // The function dies in the failure path, before any ledger row: the next delivery is fresh.
     apology: { compose: async () => Promise.reject(new Error('the function died')) },
-    holdingLine: { compose: async () => ({ status: 'composed', line: 'on it' }) },
-    holdingTapback: { compose: async () => ({ status: 'composed', reaction: { type: 'like' } }) },
-    ackEta: {
-      reader: { read: async () => ({ status: 'read', task: 'none' }) },
-      writer: {
-        ack: async () => ({ status: 'unavailable', reason: 'client_unavailable' }),
-        lateNote: async () => ({ status: 'unavailable', reason: 'client_unavailable' }),
-      },
-      record: async () => ({ status: 'not_recorded', reason: 'write_failed' }),
-      promiseFor: async () => false,
-      page: async () => 'paged',
-    },
     bubbleGapMs: 0,
     sendParentReaction: async () => ({ status: 'sent' }),
     floodLine: { compose: async () => ({ status: 'composed', line: 'busy' }) },
