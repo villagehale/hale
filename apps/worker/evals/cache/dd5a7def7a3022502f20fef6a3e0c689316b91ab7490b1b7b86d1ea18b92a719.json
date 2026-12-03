@@ -1,0 +1,17 @@
+{
+  "value": {
+    "bubbles": [
+      "我找到了 Maya 的「周六游泳」,时段是 Sat 9am,现在还有名额。",
+      "费用是 $85,由你直接付给机构,Hale 不会代付。",
+      "要我现在帮 Maya 填写报名表吗?"
+    ],
+    "attachLink": true
+  },
+  "latencyMs": 1913,
+  "usage": {
+    "input_tokens": 162,
+    "output_tokens": 101,
+    "cache_read_input_tokens": 1339,
+    "cache_creation_input_tokens": 0
+  }
+}

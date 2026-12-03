@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "I can't complete sign-ups on this site yet.\n\nI didn't try to log in, so nothing was attempted on your account.\n\nThis is the Sat 9:30 AM session. You'll need to sign up on their page yourselves:\n\nhttps://register.example-rec.test/activity/42"
+  },
+  "latencyMs": 1146,
+  "usage": {
+    "input_tokens": 138,
+    "output_tokens": 106,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

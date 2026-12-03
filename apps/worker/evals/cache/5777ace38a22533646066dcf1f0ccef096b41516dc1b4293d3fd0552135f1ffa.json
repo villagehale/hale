@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "周六上午9:30这一场还没开放报名。\n\n他们定在1月12日(周一)早上7:00开放。\n\n到时候需要你自己在他们的报名页面上操作,我没法替你提前报。\n\n报名页面在这里:\n\nhttps://register.example-rec.test/activity/42\n\n表格里可能会用到这些信息,你提前备好:\n\n孩子名字:Lena\n\n孩子姓氏:Ferreira\n\n家长名字:Sam\n\n家长邮箱:sam@example.test"
+  },
+  "latencyMs": 3237,
+  "usage": {
+    "input_tokens": 313,
+    "output_tokens": 197,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

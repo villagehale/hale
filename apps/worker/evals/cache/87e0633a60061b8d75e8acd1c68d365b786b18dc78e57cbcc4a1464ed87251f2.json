@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Je suis allĂ© jusqu'au bout de l'inscription pour la sĂ©ance du sam. 9 h 30.\n\nMais je n'ai pas pu confirmer qu'elle est bien passĂ©e.\n\nTu peux vĂ©rifier sur la page de l'activitĂ© :\n\nhttps://register.example-rec.test/activity/42"
+  },
+  "latencyMs": 3019,
+  "usage": {
+    "input_tokens": 278,
+    "output_tokens": 272,
+    "cache_read_input_tokens": 4062,
+    "cache_creation_input_tokens": 0
+  }
+}

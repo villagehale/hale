@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "我已经填到付款这一步了,周六上午9:30这个班。\n\n付款要你自己来,我这边没有付。\n\n这个页面我先开着,但它没有给你留位,大约12分钟内可以接着用。\n\nhttps://live.browser-use.com/s/fixture-live-view-token"
+  },
+  "latencyMs": 2091,
+  "usage": {
+    "input_tokens": 141,
+    "output_tokens": 113,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

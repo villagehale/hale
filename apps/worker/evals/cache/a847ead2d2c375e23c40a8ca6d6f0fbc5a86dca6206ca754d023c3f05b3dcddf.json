@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Registration for Sat 9:30 AM doesn't open until Monday, January 12 at 7:00 AM.\n\nSo nobody is signed up yet. You'd do it right at 7:00.\n\nHere's the registration page:\n\nhttps://register.example-rec.test/activity/42\n\nHave these ready for the form:\n\nChild first name: Lena\n\nChild last name: Ferreira\n\nParent first name: Sam\n\nParent email: sam@example.test"
+  },
+  "latencyMs": 2326,
+  "usage": {
+    "input_tokens": 292,
+    "output_tokens": 171,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "I can't complete sign-ups on this site yet.\n\nI didn't try to log in, so nothing was attempted on your account.\n\nHere's the registration page for Sat 9:30 AM:\n\nhttps://register.example-rec.test/activity/42\n\nHere's what the form will ask for:\n\nChild first name: Lena\n\nChild last name: Ferreira\n\nParent first name: Sam\n\nParent email: sam@example.test"
+  },
+  "latencyMs": 1733,
+  "usage": {
+    "input_tokens": 230,
+    "output_tokens": 160,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 2031
+  }
+}

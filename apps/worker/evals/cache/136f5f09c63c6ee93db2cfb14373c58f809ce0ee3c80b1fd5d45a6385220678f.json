@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "The Sat 9:30 AM session is sold out.\n\nNo spot was left, so I couldn't sign anyone up.\n\nhttps://register.example-rec.test/activity/42"
+  },
+  "latencyMs": 911,
+  "usage": {
+    "input_tokens": 134,
+    "output_tokens": 70,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

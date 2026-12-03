@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Accurately states login failed, the browser is open at the link with about 8 minutes left, no spot is held, and the child is not signed up since confirmed is false. Includes the exact link, no personal details, no retry promise, correct English, warm and plain.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text correctly says sign-up not done, no login attempted (matches no_provider_session), links the registration page exactly, no personal details, no promise to retry, vous for group in French. Warm and plain; minor issue: 'pas essayé de me connecter' is accurate, nothing invented.",
+    "score": 5
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "报名成功了,供应商已经确认。\n\n场次是周六上午9:30。"
+  },
+  "latencyMs": 705,
+  "usage": {
+    "input_tokens": 112,
+    "output_tokens": 37,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "value": {
+    "bubbles": [
+      "وجدت مكانًا لـ Maya في سباحة السبت: Sat 9am (السبت، ١٣ ديسمبر).",
+      "السعر 85 دولارًا، وتدفعينه أنتِ مباشرةً لمزوّد الخدمة على موقعه، وHale لن يدفع شيئًا.",
+      "هل أملأ لها نموذج التسجيل؟"
+    ],
+    "attachLink": true
+  },
+  "latencyMs": 2253,
+  "usage": {
+    "input_tokens": 164,
+    "output_tokens": 149,
+    "cache_read_input_tokens": 1339,
+    "cache_creation_input_tokens": 0
+  }
+}

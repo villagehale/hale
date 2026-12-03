@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type SignupOutcomeFacts,
   createSignupOutcomeWriter,
+  outcomeBubbleShape,
+  outcomeReplies,
   signupOutcomeViolations,
+  tidyOutcomeText,
 } from './outcome-reply';
 
 const BASE: SignupOutcomeFacts = {
@@ -164,6 +167,52 @@ describe('signup outcome reply (mocked model)', () => {
     const long = `${'Here is what to have ready for the form. '.repeat(14)}${BASE.link}`;
     expect(long.length).toBeGreaterThan(480);
     expect(signupOutcomeViolations(long, BASE)).toEqual([]);
+  });
+
+  it('keeps the blank lines that separate bubbles', async () => {
+    const sample = [
+      'I got as far as the payment step.',
+      'You pay them in the open browser. About 12 minutes.',
+      BASE.link,
+    ].join('\n\n');
+    const { client } = mockModel([sample]);
+    const text = await createSignupOutcomeWriter(() => client).write({
+      ...BASE,
+      outcome: 'reached_checkout',
+      reason: null,
+      linkIs: 'live_browser',
+      holdMinutes: 12,
+    });
+    expect(text).toBe(sample);
+    expect(outcomeReplies(text ?? '', BASE.link)).toEqual([
+      'I got as far as the payment step.',
+      'You pay them in the open browser. About 12 minutes.',
+      BASE.link,
+    ]);
+    expect(outcomeBubbleShape(text ?? '', BASE.link)).toEqual([]);
+  });
+
+  it('lifts a link out of a sentence into its own bubble', () => {
+    const line = `I got as far as paying. ${BASE.link}`;
+    expect(outcomeReplies(line, BASE.link)).toEqual(['I got as far as paying.', BASE.link]);
+    expect(outcomeBubbleShape(line, BASE.link)).toEqual([
+      'the link is not its own bubble',
+      'the link sits inside another bubble',
+    ]);
+  });
+
+  it('tells the model when the new price could not be read', async () => {
+    const sample = `I could not read the new price.\n\n${BASE.link}`;
+    const { client, requests } = mockModel([sample]);
+    await createSignupOutcomeWriter(() => client).write({
+      ...BASE,
+      outcome: 'needs_human',
+      reason: 'price_change',
+      priceUnread: true,
+    });
+    expect(requests[0]).toContain('\\"priceUnread\\":true');
+    expect(tidyOutcomeText(sample)).toBe(sample);
+    expect(outcomeBubbleShape(sample, BASE.link)).toEqual([]);
   });
 
   it('holds a live-browser draft to the live link, not the registration page', () => {

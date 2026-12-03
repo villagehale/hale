@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text correctly says sign-up can't be completed, does not claim a login was tried or failed, does not claim signed up, carries the registration link exactly, lists no personal details, makes no retry promise, and is in English for a group audience. Minor: 'I didn't try to log in' is slightly more system-ish than needed but accurate to the no_provider_session reason.",
+    "score": 5
+  }
+}
