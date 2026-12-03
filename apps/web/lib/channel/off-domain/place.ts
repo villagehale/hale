@@ -3,6 +3,7 @@ import { postalCountryOf } from '@hale/types';
 import { recordCorrections } from '@hale/worker/memory-context';
 import { and, eq } from 'drizzle-orm';
 import type { HealthPlace } from '../health-line';
+import { timezoneForIntakePostal } from '../intake/postal-zone';
 import type { FamilyPlace, PlaceUnknown } from './answer';
 
 /**
@@ -167,9 +168,99 @@ function stored(value: string | null): string | null {
   return trimmed ? trimmed : null;
 }
 
-/** A name as it is compared: without case, accents or doubled spaces. */
+/** A name as it is compared: without case, accents or doubled spaces. Apostrophes
+ * are the ASCII one, so a curly apostrophe matches the table. */
 function folded(name: string): string {
-  return name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  return name
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[’‘]/g, "'")
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Periods are not part of the name. "St John's" and "St. John's" are one place. */
+function nameKey(name: string): string {
+  return folded(name).replace(/\./g, '').replace(/\s+/g, ' ').trim();
+}
+
+/** St./Ste./Mt./Ft. beside the spelled-out form. Apostrophes stay, so "St. John's"
+ * does not become "Saint Johns". */
+function expandedKey(name: string): string {
+  return nameKey(name)
+    .replace(/\bst\b/g, 'saint')
+    .replace(/\bste\b/g, 'sainte')
+    .replace(/\bmt\b/g, 'mount')
+    .replace(/\bft\b/g, 'fort')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * The table's row for a name. An exact fold wins, then a match with the periods
+ * removed, then St/Saint (and Ste, Mt, Ft) when that spelling is only one city.
+ * Two different cities that share an expanded spelling are not collapsed.
+ */
+function cityIndex(table: PostalTable, name: string): number {
+  const exact = folded(name);
+  const periods = nameKey(name);
+  const expanded = expandedKey(name);
+  let periodAt = -1;
+  let periodCount = 0;
+  let expandedAt = -1;
+  let expandedCount = 0;
+  for (let index = 0; index < table.cities.length; index++) {
+    const entry = table.cities[index];
+    if (entry === undefined) continue;
+    if (folded(entry) === exact) return index;
+    if (nameKey(entry) === periods) {
+      periodAt = index;
+      periodCount += 1;
+    }
+    if (expandedKey(entry) === expanded) {
+      expandedAt = index;
+      expandedCount += 1;
+    }
+  }
+  if (periodCount === 1) return periodAt;
+  if (expandedCount === 1) return expandedAt;
+  return -1;
+}
+
+/**
+ * Names the postal-city table does not have, each one municipality the table does
+ * have. L0P is `cityOf: -1` (more than one town), so the code alone stays
+ * ambiguous. The hamlet name is what resolves, and only when it is not already a
+ * city in the table.
+ */
+const HAMLETS: readonly { name: string; city: string; region: string }[] = [
+  { name: 'Palgrave', city: 'Caledon', region: 'Ontario' },
+  { name: 'Alton', city: 'Caledon', region: 'Ontario' },
+  { name: 'Belfountain', city: 'Caledon', region: 'Ontario' },
+  { name: 'Terra Cotta', city: 'Caledon', region: 'Ontario' },
+  { name: 'Cheltenham', city: 'Caledon', region: 'Ontario' },
+  { name: 'Inglewood', city: 'Caledon', region: 'Ontario' },
+  { name: 'Cataract', city: 'Caledon', region: 'Ontario' },
+  { name: 'Caledon East', city: 'Caledon', region: 'Ontario' },
+  { name: 'Caledon Village', city: 'Caledon', region: 'Ontario' },
+  { name: 'Campbellville', city: 'Milton', region: 'Ontario' },
+  { name: 'Brookville', city: 'Milton', region: 'Ontario' },
+  { name: 'Moffat', city: 'Milton', region: 'Ontario' },
+  { name: 'Kilbride', city: 'Burlington', region: 'Ontario' },
+  { name: 'Norval', city: 'Halton Hills', region: 'Ontario' },
+  { name: 'Limehouse', city: 'Halton Hills', region: 'Ontario' },
+  { name: 'Glen Williams', city: 'Halton Hills', region: 'Ontario' },
+  { name: 'Ballinafad', city: 'Halton Hills', region: 'Ontario' },
+];
+
+function hamletOf(
+  country: PostalCountry,
+  name: string,
+): { city: string; region: string } | undefined {
+  if (country !== 'CA') return undefined;
+  const key = nameKey(name);
+  return HAMLETS.find((hamlet) => nameKey(hamlet.name) === key);
 }
 
 const unknown = (reason: PlaceUnknown): FamilyPlace => ({ status: 'unknown', reason });
@@ -205,14 +296,26 @@ export async function placeOf(family: {
 
   const storedCity = stored(family.city);
   if (storedCity !== null) {
-    const asStored = folded(storedCity);
     const table = await TABLES[postalCountry]();
-    const cityAt = table.cities.findIndex((city) => folded(city) === asStored);
+    let cityAt = cityIndex(table, storedCity);
+    let regionHint = stored(family.province);
+    if (cityAt === -1) {
+      const hamlet = hamletOf(postalCountry, storedCity);
+      if (hamlet) {
+        const hinted = stored(family.province);
+        const given = regionNamed(table, hinted);
+        const home = regionNamed(table, hamlet.region);
+        if (hinted === null || given === home) {
+          cityAt = cityIndex(table, hamlet.city);
+          regionHint = hamlet.region;
+        }
+      }
+    }
     const named = table.cities[cityAt];
     if (named !== undefined) {
       const among = sharedAmong(table, cityAt);
       if (among === undefined) return { status: 'known', city: named, country };
-      const regionAt = regionNamed(table, stored(family.province));
+      const regionAt = regionNamed(table, regionHint);
       const provinceOrState = among.includes(regionAt) ? table.regions[regionAt] : undefined;
       if (provinceOrState !== undefined) {
         return { status: 'known', city: named, provinceOrState, country };
@@ -244,15 +347,104 @@ export async function placeOf(family: {
 export interface NamedCity {
   city: string;
   provinceOrState: string | null;
-  /** Areas (FSA or ZIP5) the table assigns to this city, in this region when one was named. */
+  /**
+   * Areas (FSA or ZIP5) in this city and region. When those areas span more than
+   * one time zone, only the city centre's zone is kept: the zone most of the
+   * areas are in. A tie keeps every area and {@link NamedCity.timeZone} is null.
+   */
   areaKeys: string[];
+  /** The zone of the city centre, or null when the areas do not agree and none leads. */
+  timeZone: string | null;
+}
+
+/**
+ * The zone most of a city's areas are in, and the areas in that zone. One zone is
+ * the centre. A tie is not guessed: every area is kept and the zone is null.
+ * UTC is a table miss, not a zone of the city.
+ */
+function centreOf(
+  country: PostalCountry,
+  areaKeys: string[],
+): { zone: string | null; keys: string[] } {
+  const byZone = new Map<string, string[]>();
+  for (const key of areaKeys) {
+    const zone = timezoneForIntakePostal(country, key);
+    if (zone === 'UTC') continue;
+    const list = byZone.get(zone);
+    if (list === undefined) byZone.set(zone, [key]);
+    else list.push(key);
+  }
+  if (byZone.size === 0) return { zone: null, keys: areaKeys };
+  if (byZone.size === 1) {
+    const only = [...byZone.entries()][0];
+    if (only === undefined) return { zone: null, keys: areaKeys };
+    return { zone: only[0], keys: only[1] };
+  }
+  let bestZone: string | null = null;
+  let bestCount = -1;
+  let tie = false;
+  for (const [zone, keys] of byZone) {
+    if (keys.length > bestCount) {
+      bestZone = zone;
+      bestCount = keys.length;
+      tie = false;
+    } else if (keys.length === bestCount) {
+      tie = true;
+    }
+  }
+  if (tie || bestZone === null) return { zone: null, keys: areaKeys };
+  return { zone: bestZone, keys: byZone.get(bestZone) ?? areaKeys };
+}
+
+function namedAt(
+  table: PostalTable,
+  country: PostalCountry,
+  cityAt: number,
+  region: string | null,
+): NamedCity | null {
+  const named = table.cities[cityAt];
+  if (named === undefined) return null;
+  const hinted = stored(region);
+  const givenRegion = regionNamed(table, hinted);
+  if (hinted !== null && givenRegion === -1) return null;
+  const among = sharedAmong(table, cityAt);
+  if (among !== undefined && !among.includes(givenRegion)) return null;
+  const areaKeys: string[] = [];
+  const regions = new Set<number>();
+  for (let index = 0; index < table.codes.length; index++) {
+    if (table.cityOf[index] !== cityAt) continue;
+    const areaRegion = table.regionOf[index] ?? -1;
+    if (givenRegion !== -1 && areaRegion !== givenRegion) continue;
+    const code = table.codes[index];
+    if (code !== undefined) areaKeys.push(code);
+    if (areaRegion >= 0) regions.add(areaRegion);
+  }
+  // A unique city whose areas are not in the named region is not that region.
+  // A shared name can be in the province with no area pointing at it yet
+  // (Brighton, Ontario): the shared-region index is what says so.
+  if (among === undefined && hinted !== null && areaKeys.length === 0) return null;
+  const centre = centreOf(country, areaKeys);
+  const onlyRegion = regions.size === 1 ? [...regions][0] : undefined;
+  const provinceOrState =
+    givenRegion >= 0
+      ? (table.regions[givenRegion] ?? null)
+      : (table.regions[onlyRegion ?? -1] ?? null);
+  return { city: named, provinceOrState, areaKeys: centre.keys, timeZone: centre.zone };
 }
 
 /**
  * The table's city for a name the parent already gave as its own field, in the
  * country they named. A name more than one province or state has is returned only
- * when `region` picks one of them. Null when the table has no such place: nothing
- * is guessed, and the other country's table is not consulted.
+ * when `region` picks one of them. A region that is not this city's region does
+ * not match, even when the name is unique here: the hint wins, and this country
+ * is not a guess. Null when the table has no such place.
+ *
+ * The other country's table is not consulted. A caller that does not know the
+ * country uses {@link resolveNamedCity}, which asks when the name exists in both.
+ *
+ * `city` must be the table's own name. Accents fold, so Montréal and Montreal
+ * are one place. A translation is not mapped: `多伦多` and `Londres` resolve to
+ * nothing. The model that fills `city` sends the English table name.
  */
 export async function cityInCountry(
   country: PostalCountry,
@@ -262,26 +454,74 @@ export async function cityInCountry(
   const name = stored(city);
   if (name === null) return null;
   const table = await TABLES[country]();
-  const cityAt = table.cities.findIndex((entry) => folded(entry) === folded(name));
-  const named = table.cities[cityAt];
-  if (named === undefined) return null;
-  const among = sharedAmong(table, cityAt);
-  const regionAt = among === undefined ? -1 : regionNamed(table, stored(region));
-  if (among !== undefined && !among.includes(regionAt)) return null;
-  const areaKeys: string[] = [];
-  const regions = new Set<number>();
-  for (let index = 0; index < table.codes.length; index++) {
-    if (table.cityOf[index] !== cityAt) continue;
-    const areaRegion = table.regionOf[index] ?? -1;
-    if (regionAt !== -1 && areaRegion !== regionAt) continue;
-    const code = table.codes[index];
-    if (code !== undefined) areaKeys.push(code);
-    if (areaRegion >= 0) regions.add(areaRegion);
+  const direct = cityIndex(table, name);
+  if (direct !== -1) return namedAt(table, country, direct, region);
+  const hamlet = hamletOf(country, name);
+  if (!hamlet) return null;
+  const hinted = stored(region);
+  if (hinted !== null) {
+    const given = regionNamed(table, hinted);
+    const home = regionNamed(table, hamlet.region);
+    if (given === -1 || given !== home) return null;
   }
-  const onlyRegion = regions.size === 1 ? [...regions][0] : undefined;
-  const provinceOrState =
-    regionAt >= 0 ? (table.regions[regionAt] ?? null) : (table.regions[onlyRegion ?? -1] ?? null);
-  return { city: named, provinceOrState, areaKeys };
+  const cityAt = cityIndex(table, hamlet.city);
+  if (cityAt === -1) return null;
+  return namedAt(table, country, cityAt, hamlet.region);
+}
+
+export type NamedCityResolution =
+  | { status: 'known'; country: PostalCountry; named: NamedCity }
+  | { status: 'unknown'; reason: 'ambiguous' | 'unmapped' };
+
+/** Whether this country's table has the name, ignoring which region. */
+async function nameInCountry(
+  country: PostalCountry,
+  city: string,
+): Promise<'unique' | 'shared' | 'absent'> {
+  const table = await TABLES[country]();
+  const cityAt = cityIndex(table, city);
+  if (cityAt === -1) return hamletOf(country, city) ? 'unique' : 'absent';
+  return sharedAmong(table, cityAt) === undefined ? 'unique' : 'shared';
+}
+
+/**
+ * A city named without a postal code, in Canada or the US or both.
+ *
+ * An explicit region wins: London plus Kentucky is London, Kentucky, and London
+ * plus Ontario is London, Ontario. A name that exists in both countries, with no
+ * region, is `ambiguous` — London, Toronto and Halifax are not guessed as Canada
+ * because the US name is shared. A name shared inside the only country that has
+ * it, with no region, is `ambiguous` too (Kingston). A name unique in one country
+ * and absent from the other is that city (Boise). Nothing is translated.
+ */
+export async function resolveNamedCity(input: {
+  city: string;
+  region: string | null;
+  country: PostalCountry | null;
+}): Promise<NamedCityResolution> {
+  const countries: PostalCountry[] = input.country === null ? ['CA', 'US'] : [input.country];
+  if (stored(input.region) !== null) {
+    const hits: { country: PostalCountry; named: NamedCity }[] = [];
+    for (const country of countries) {
+      const named = await cityInCountry(country, input.city, input.region);
+      if (named) hits.push({ country, named });
+    }
+    const only = hits[0];
+    if (hits.length === 1 && only !== undefined) return { status: 'known', ...only };
+    return { status: 'unknown', reason: hits.length === 0 ? 'unmapped' : 'ambiguous' };
+  }
+  const present: { country: PostalCountry; kind: 'unique' | 'shared' }[] = [];
+  for (const country of countries) {
+    const kind = await nameInCountry(country, input.city);
+    if (kind !== 'absent') present.push({ country, kind });
+  }
+  const only = present[0];
+  if (present.length !== 1 || only === undefined || only.kind === 'shared') {
+    return { status: 'unknown', reason: present.length === 0 ? 'unmapped' : 'ambiguous' };
+  }
+  const named = await cityInCountry(only.country, input.city, null);
+  if (!named) return { status: 'unknown', reason: 'ambiguous' };
+  return { status: 'known', country: only.country, named };
 }
 
 /**

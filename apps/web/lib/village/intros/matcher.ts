@@ -1,23 +1,26 @@
 import type { Municipality } from '@hale/db';
 import { FAMILY_STAGES, type FamilyStage, deriveStage } from '@hale/types';
-import { fsasForMunicipality, municipalitiesForFsa } from '~/lib/registration/fsa-municipalities';
+import { municipalitiesForFsa } from '~/lib/registration/fsa-municipalities';
+import { type LatLng, coarseAreaKey, pointForCoarseArea, withinIntroRadius } from './distance';
 
 /**
  * Village intros v1 — WHO gets paired with whom. Pure: no database, no clock of its
  * own, no sends. Everything this decides is decided from its arguments, so every rule
  * below is a test rather than an integration.
  *
- * MATCH QUALITY v1 IS TWO FACTS: the same locality — see {@link matchAreaKey} for how
- * wide that is — and an overlapping child stage band. That is deliberately thin. A richer
+ * MATCH QUALITY IS TWO FACTS: within the intro radius of each other (a coarse
+ * centroid, not an FSA list — see distance.ts) and an overlapping child stage band.
+ * {@link matchAreaKey} remains the review-count bucket; it does not decide a pair.
+ * That is deliberately thin. A richer
  * score (interests, schedules, how chatty a parent is) needs data Hale would have to
  * infer about families who never asked to be scored, and the first version of a
  * cross-household disclosure is the wrong place to start inferring. Two families in the
  * same town with children the same age is a good enough reason for two parents to meet;
  * anything more is Hale's opinion.
  *
- * VIL-340 ADDED A RANK, NOT A THIRD FACT. Inside that bucket the walk now prefers a
+ * VIL-340 ADDED A RANK, NOT A THIRD FACT. Inside that radius the walk now prefers a
  * partner waiting on the same course (see {@link IntroCandidateFamily.classKeys}) over
- * the first eligible neighbour. It cannot widen who is eligible — the area bucket and the
+ * the first eligible neighbour. It cannot widen who is eligible — the distance and the
  * shared band are both still required, and `pairedBefore` is still absolute — and nothing
  * either household is sent varies by it, which is what keeps a ranking signal from
  * becoming a disclosure. With no keys anywhere the pairing is the one this file made
@@ -74,14 +77,11 @@ function confidentMunicipality(fsa: string): Municipality | null {
 }
 
 /**
- * The locality two families must SHARE to be paired: their municipality where the FSA
- * resolves to exactly one, otherwise the FSA itself.
- *
- * FSA-exact was too narrow in the 905, where one small town is several FSAs — Halton
- * Hills is Georgetown (L7G) and Acton (L7J), Richmond Hill is four, Markham eight — and
- * two families in one town with children the same age are neighbours in every sense a
- * parent cares about. Unmapped FSAs fall back to today's exact behaviour rather than to a
- * neighbouring town: an unknown postal code is not evidence of anything.
+ * The review-count bucket for an FSA: the municipality where the hint names exactly one,
+ * otherwise the FSA itself. Village intros do not pair on this (they pair by distance).
+ * Review counts still pool a town's families under one key, which is why Toronto stays
+ * FSA-exact here and a straddling code stays its own FSA: a guessed town would pool the
+ * wrong households.
  *
  * The returned key is compared, never parsed. A municipality slug (`halton_hills`) cannot
  * collide with an FSA (`L7G`) — different alphabet, different shape.
@@ -90,19 +90,6 @@ function confidentMunicipality(fsa: string): Municipality | null {
  */
 export function matchAreaKey(fsa: string): string {
   return confidentMunicipality(fsa) ?? fsa;
-}
-
-/**
- * Every FSA inside a pair's match area — the radius an activity anchor may sit in, which
- * widens exactly as pairing does. A Halton Hills pair can be anchored on a storytime in
- * either Georgetown or Acton; a Toronto pair only on one in its own FSA.
- *
- * Always contains `fsa` itself: the reverse index is built from the same table that
- * attributed it, so a mapped FSA is always in its own municipality's list.
- */
-export function matchAreaFsas(fsa: string): readonly string[] {
-  const municipality = confidentMunicipality(fsa);
-  return municipality === null ? [fsa] : fsasForMunicipality(municipality);
 }
 
 export interface IntroCandidateChild {
@@ -114,8 +101,11 @@ export interface IntroCandidateFamily {
   familyId: string;
   parentUserId: string;
   /** As stored — `families.area_coarse` or the postal code. Normalized here, not by the
-   * caller, so no caller can pass a city in by mistake. */
+   * caller, so no caller can pass a city in by mistake. An FSA or a ZIP5. */
   fsa: string | null;
+  /** A coarse centroid the caller already has. Absent: the checked-in table. Null: no
+   * point, and the family is skipped rather than placed by the FSA list. */
+  point?: LatLng | null;
   children: readonly IntroCandidateChild[];
   /** The live courses this family is waiting on, as opaque `host:courseId` keys the
    * caller derived. COMPARED, NEVER PARSED — the same discipline {@link matchAreaKey}
@@ -163,7 +153,7 @@ export function eligibleAnchorChildren(
  * talking to both parents anyway, so it can just ASK (run.ts, requestIdentity). Checking
  * at the point where a question is possible is what turns a dead end into a conversation.
  */
-export type IntroSkipReason = 'no_fsa' | 'no_matchable_child';
+export type IntroSkipReason = 'no_fsa' | 'no_point' | 'no_matchable_child';
 
 /**
  * WHY this pair was preferred over the next eligible one. Provenance, not a disclosure:
@@ -177,10 +167,12 @@ export interface IntroPairing {
   familyBId: string;
   familyAChildId: string;
   familyBChildId: string;
-  /** Family A's own FSA — where the pair is anchored, NOT a claim that both households
-   * are in it. Across a municipality the two sides sit in different FSAs, and the wider
-   * area is recoverable from this one through {@link matchAreaKey}. */
+  /** Family A's own coarse area — where the pair is anchored, NOT a claim that both
+   * households are in it. The two codes are {@link IntroPairing.nearKeys}. */
   fsa: string;
+  /** Both households' coarse keys, sorted. The anchor search uses these, not a
+   * municipality's FSA list. */
+  nearKeys: readonly string[];
   stage: FamilyStage;
   signal: IntroMatchSignal;
 }
@@ -217,9 +209,9 @@ export function pairKey(familyIdA: string, familyIdB: string): string {
 
 interface Ready {
   familyId: string;
-  /** This family's OWN FSA, kept alongside the area it was bucketed into: the pair
-   * records that code, and across a municipality the two sides differ. */
+  /** This family's OWN coarse area. Across a town the two sides differ. */
   fsa: string;
+  point: LatLng;
   /** Anchor children grouped by band, each already in oldest-first order. */
   byStage: Map<FamilyStage, AnchorChild[]>;
   classKeys: ReadonlySet<string>;
@@ -244,12 +236,17 @@ function sharesClassKey(left: ReadonlySet<string>, right: ReadonlySet<string>): 
  */
 export function matchIntroPairs(input: MatchIntroPairsInput): MatchIntroPairsResult {
   const skipped: IntroSkip[] = [];
-  const byArea = new Map<string, Ready[]>();
+  const ready: Ready[] = [];
 
   for (const family of [...input.families].sort((a, b) => a.familyId.localeCompare(b.familyId))) {
-    const fsa = normalizeFsa(family.fsa);
+    const fsa = coarseAreaKey(family.fsa);
     if (fsa === null) {
       skipped.push({ familyId: family.familyId, reason: 'no_fsa' });
+      continue;
+    }
+    const point = family.point === undefined ? pointForCoarseArea(fsa) : family.point;
+    if (point === null) {
+      skipped.push({ familyId: family.familyId, reason: 'no_point' });
       continue;
     }
     const anchors = eligibleAnchorChildren(family.children, input.now);
@@ -278,63 +275,60 @@ export function matchIntroPairs(input: MatchIntroPairsInput): MatchIntroPairsRes
       });
     }
 
-    const area = matchAreaKey(fsa);
-    const ready: Ready = {
+    ready.push({
       familyId: family.familyId,
       fsa,
+      point,
       byStage,
       classKeys: family.classKeys,
-    };
-    const bucket = byArea.get(area);
-    if (bucket) bucket.push(ready);
-    else byArea.set(area, [ready]);
+    });
   }
 
   const pairings: IntroPairing[] = [];
   const taken = new Set<string>();
 
-  for (const area of [...byArea.keys()].sort()) {
-    const pool = byArea.get(area) as Ready[];
-    for (let i = 0; i < pool.length; i += 1) {
-      const left = pool[i] as Ready;
-      if (taken.has(left.familyId)) continue;
-      // CHOOSE, don't first-fit. Every eligibility test above is unchanged and still
-      // decides WHO may be paired; the walk below only decides which of the eligible
-      // partners is taken first, and it prefers one waiting on the same course.
-      let chosen: { right: Ready; stage: FamilyStage; signal: IntroMatchSignal } | null = null;
-      for (let j = i + 1; j < pool.length; j += 1) {
-        const right = pool[j] as Ready;
-        if (taken.has(right.familyId)) continue;
-        if (input.pairedBefore.has(pairKey(left.familyId, right.familyId))) continue;
+  for (let i = 0; i < ready.length; i += 1) {
+    const left = ready[i] as Ready;
+    if (taken.has(left.familyId)) continue;
+    // CHOOSE, don't first-fit. Distance and the shared band decide WHO may be paired;
+    // the walk below only decides which eligible partner is taken first, and it prefers
+    // one waiting on the same course.
+    let chosen: { right: Ready; stage: FamilyStage; signal: IntroMatchSignal } | null = null;
+    for (let j = i + 1; j < ready.length; j += 1) {
+      const right = ready[j] as Ready;
+      if (taken.has(right.familyId)) continue;
+      if (!withinIntroRadius(left.point, right.point)) continue;
+      if (input.pairedBefore.has(pairKey(left.familyId, right.familyId))) continue;
 
-        const stage = FAMILY_STAGES.find((s) => left.byStage.has(s) && right.byStage.has(s));
-        if (!stage) continue;
+      const stage = FAMILY_STAGES.find((s) => left.byStage.has(s) && right.byStage.has(s));
+      if (!stage) continue;
 
-        if (sharesClassKey(left.classKeys, right.classKeys)) {
-          chosen = { right, stage, signal: 'same_class' };
-          break;
-        }
-        // The first eligible partner in id order — today's choice, kept as the fallback so
-        // a pool with no keys in it pairs exactly as it did before this signal existed.
-        chosen ??= { right, stage, signal: 'same_area' };
+      if (sharesClassKey(left.classKeys, right.classKeys)) {
+        chosen = { right, stage, signal: 'same_class' };
+        break;
       }
-      if (chosen === null) continue;
-
-      const { right, stage, signal } = chosen;
-      const [a, b] =
-        left.familyId < right.familyId ? ([left, right] as const) : ([right, left] as const);
-      pairings.push({
-        familyAId: a.familyId,
-        familyBId: b.familyId,
-        familyAChildId: (a.byStage.get(stage) as AnchorChild[])[0]?.id as string,
-        familyBChildId: (b.byStage.get(stage) as AnchorChild[])[0]?.id as string,
-        fsa: a.fsa,
-        stage,
-        signal,
-      });
-      taken.add(left.familyId);
-      taken.add(right.familyId);
+      // The first eligible partner in id order — today's choice, kept as the fallback so
+      // a pool with no keys in it pairs exactly as it did before this signal existed.
+      chosen ??= { right, stage, signal: 'same_area' };
     }
+    if (chosen === null) continue;
+
+    const { right, stage, signal } = chosen;
+    const [a, b] =
+      left.familyId < right.familyId ? ([left, right] as const) : ([right, left] as const);
+    const nearKeys = [a.fsa, b.fsa].filter((key, index, all) => all.indexOf(key) === index).sort();
+    pairings.push({
+      familyAId: a.familyId,
+      familyBId: b.familyId,
+      familyAChildId: (a.byStage.get(stage) as AnchorChild[])[0]?.id as string,
+      familyBChildId: (b.byStage.get(stage) as AnchorChild[])[0]?.id as string,
+      fsa: a.fsa,
+      nearKeys,
+      stage,
+      signal,
+    });
+    taken.add(left.familyId);
+    taken.add(right.familyId);
   }
 
   return { pairings, skipped };

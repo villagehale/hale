@@ -436,9 +436,8 @@ describe('phase 1 - the discoverability ask', () => {
     expect(h.transport.sent).toEqual([]);
   });
 
-  it('asks two families in one municipality who are alone in their own FSAs', async () => {
-    // Georgetown and Acton are both Halton Hills. Under FSA-exact neither would ever be
-    // asked, because each is the only Hale family in its own three characters.
+  it('asks two families within the radius who are alone in their own FSAs', async () => {
+    // Georgetown and Acton are about 10 km apart. Distance is why both are asked.
     const h = harness({
       families: [
         family({ familyId: A, areaCoarse: 'L7G 1A1' }),
@@ -460,11 +459,21 @@ describe('phase 1 - the discoverability ask', () => {
     expect((await runVillageIntroSweep(DB, h.deps, NOW)).asked).toBe(0);
   });
 
-  it('never asks two Toronto families in different FSAs', async () => {
+  it('asks two Toronto families within the radius', async () => {
     const h = harness({
       families: [
         family({ familyId: A, areaCoarse: 'M4K' }),
         family({ familyId: B, areaCoarse: 'M4J' }),
+      ],
+    });
+    expect((await runVillageIntroSweep(DB, h.deps, NOW)).asked).toBe(2);
+  });
+
+  it('never asks two Toronto families on opposite sides of the city', async () => {
+    const h = harness({
+      families: [
+        family({ familyId: A, areaCoarse: 'M4K' }),
+        family({ familyId: B, areaCoarse: 'M1B' }),
       ],
     });
     expect((await runVillageIntroSweep(DB, h.deps, NOW)).asked).toBe(0);
@@ -689,7 +698,7 @@ describe('phase 2 - matching and the coarse card', () => {
     });
     const result = await runVillageIntroSweep(DB, h.deps, NOW);
     expect(result.proposed).toBe(1);
-    expect(result.skipped).toEqual({ no_fsa: 0, no_matchable_child: 0 });
+    expect(result.skipped).toEqual({ no_fsa: 0, no_point: 0, no_matchable_child: 0 });
   });
 });
 

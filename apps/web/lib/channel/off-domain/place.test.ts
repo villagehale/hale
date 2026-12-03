@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { timezoneForIntakePostal } from '~/lib/channel/intake/postal-zone';
 import { isOnboardingRegionSupported } from '~/lib/family/location-input';
-import { coarsenPlace, healthPlaceOf, placeOf, provinceOfPostal, regionOfPostal } from './place';
+import {
+  cityInCountry,
+  coarsenPlace,
+  healthPlaceOf,
+  placeOf,
+  provinceOfPostal,
+  regionOfPostal,
+  resolveNamedCity,
+} from './place';
 import ca from './postal-cities/ca.json';
 import coarsen from './postal-cities/coarsen.json';
 import us from './postal-cities/us.json';
@@ -714,5 +723,121 @@ describe('healthPlaceOf', () => {
     ).toEqual({ country: 'US', provinceOrState: null });
     expect(await healthPlaceOf({ ...HEALTH_ROW, country: 'France', postalCode: 'P3A' })).toBeNull();
     expect(await healthPlaceOf({ ...HEALTH_ROW, postalCode: 'P3A' })).toBeNull();
+  });
+});
+
+/**
+ * What cold start asks the resolver (VIL-915). The city field must be the table's
+ * own name. Accents fold. A translation, in another script or in French, does not.
+ */
+describe('a named city, for a parent who did not give a postal code', () => {
+  it('places Boise as the city plus Idaho', async () => {
+    const boise = await cityInCountry('US', 'Boise', null);
+    expect(boise).toMatchObject({
+      city: 'Boise',
+      provinceOrState: 'Idaho',
+      timeZone: 'America/Denver',
+    });
+    expect(boise?.areaKeys).toContain('83702');
+  });
+
+  it('places an L0P hamlet the table does not list as its municipality', async () => {
+    expect(await cityInCountry('CA', 'Palgrave', null)).toMatchObject({
+      city: 'Caledon',
+      provinceOrState: 'Ontario',
+    });
+    expect(await cityInCountry('CA', 'Alton', null)).toMatchObject({
+      city: 'Caledon',
+      provinceOrState: 'Ontario',
+    });
+    expect(await cityInCountry('CA', 'Belfountain', 'Ontario')).toMatchObject({
+      city: 'Caledon',
+      provinceOrState: 'Ontario',
+    });
+    expect(await cityInCountry('CA', 'Palgrave', 'Quebec')).toBeNull();
+    expect(await placeOf({ ...ROW, country: 'Canada', postalCode: 'L0P' })).toEqual({
+      status: 'unknown',
+      reason: 'ambiguous',
+    });
+  });
+
+  it('does not translate a city name, and still folds a French one', async () => {
+    expect(await cityInCountry('CA', '多伦多', null)).toBeNull();
+    expect(await cityInCountry('US', '多伦多', null)).toBeNull();
+    expect(await cityInCountry('CA', 'Londres', null)).toBeNull();
+    expect(await resolveNamedCity({ city: '多伦多', region: null, country: null })).toEqual({
+      status: 'unknown',
+      reason: 'unmapped',
+    });
+    expect(await cityInCountry('CA', 'Toronto', null)).toMatchObject({
+      city: 'Toronto',
+      provinceOrState: 'Ontario',
+    });
+    expect(await cityInCountry('CA', 'Montréal', null)).toMatchObject({ city: 'Montréal' });
+    expect(await cityInCountry('CA', 'Montreal', null)).toMatchObject({ city: 'Montréal' });
+  });
+
+  it('lets an explicit region win, and asks when the name exists in both countries', async () => {
+    expect(
+      await resolveNamedCity({ city: 'London', region: 'Kentucky', country: null }),
+    ).toMatchObject({
+      status: 'known',
+      country: 'US',
+      named: { city: 'London', provinceOrState: 'Kentucky' },
+    });
+    expect(
+      await resolveNamedCity({ city: 'London', region: 'Ontario', country: null }),
+    ).toMatchObject({
+      status: 'known',
+      country: 'CA',
+      named: { city: 'London', provinceOrState: 'Ontario' },
+    });
+    expect(await cityInCountry('CA', 'London', 'Kentucky')).toBeNull();
+    expect(await cityInCountry('CA', 'London', null)).toMatchObject({
+      city: 'London',
+      provinceOrState: 'Ontario',
+    });
+    for (const city of ['London', 'Toronto', 'Halifax', 'Kingston']) {
+      expect(await resolveNamedCity({ city, region: null, country: null })).toEqual({
+        status: 'unknown',
+        reason: 'ambiguous',
+      });
+    }
+    expect(await resolveNamedCity({ city: 'Boise', region: null, country: null })).toMatchObject({
+      status: 'known',
+      country: 'US',
+      named: { city: 'Boise', provinceOrState: 'Idaho' },
+    });
+  });
+
+  it("uses the city centre's zone when the areas span two", async () => {
+    const washington = await cityInCountry('US', 'Washington', 'District of Columbia');
+    expect(washington?.timeZone).toBe('America/New_York');
+    expect(washington?.areaKeys).toContain('20001');
+    expect(washington?.areaKeys).not.toContain('56901');
+    expect(
+      washington?.areaKeys.every(
+        (key) => timezoneForIntakePostal('US', key) === 'America/New_York',
+      ),
+    ).toBe(true);
+  });
+
+  it("matches Saint John and St. John's when the period or the abbreviation was split off", async () => {
+    expect(await cityInCountry('CA', "St John's", null)).toMatchObject({
+      city: "St. John's",
+      provinceOrState: 'Newfoundland and Labrador',
+    });
+    expect(await cityInCountry('CA', 'St. John’s', null)).toMatchObject({ city: "St. John's" });
+    expect(await cityInCountry('CA', 'St. John', null)).toMatchObject({
+      city: 'Saint John',
+      provinceOrState: 'New Brunswick',
+    });
+    expect(await cityInCountry('CA', 'Saint John', null)).toMatchObject({ city: 'Saint John' });
+    expect(await placeOf({ ...ROW, country: 'Canada', city: "St John's" })).toEqual({
+      status: 'known',
+      city: "St. John's",
+      country: 'Canada',
+    });
+    expect(await cityInCountry('US', 'St. John', null)).toMatchObject({ city: 'St John' });
   });
 });

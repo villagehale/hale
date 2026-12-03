@@ -170,6 +170,8 @@ export async function travelHomeOf(family: {
   // The home is the city on this family's own row: the place they named, or the
   // one city their code belongs to. Not the GTA list, and not a district of it.
   if (familyHomeMetroEnabled()) return homeCityOf(family);
+  // While that flag is off, a code the GTA hint names collapses to the metro. An
+  // empty hint is not a refusal: the postal table names the city below.
   const code = family.postalCode ?? family.areaCoarse;
   const postal = code === null ? null : matchPostalToken(code);
   const country = family.country?.trim() || null;

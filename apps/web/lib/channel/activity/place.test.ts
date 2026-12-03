@@ -77,6 +77,44 @@ describe('activityPlaceOf — the town a find searches, for US and Canadian fami
     });
   });
 
+  it('places Boise, Moncton and Kelowna from the postal tables', async () => {
+    expect(await activityPlaceOf(row({ country: 'United States', postalCode: '83702' }))).toEqual({
+      status: 'known',
+      town: 'Boise, Idaho, United States',
+    });
+    expect(await activityPlaceOf(row({ country: 'Canada', postalCode: 'E1C' }))).toEqual({
+      status: 'known',
+      town: 'Moncton, New Brunswick, Canada',
+    });
+    expect(await activityPlaceOf(row({ country: 'Canada', postalCode: 'V1Y' }))).toEqual({
+      status: 'known',
+      town: 'Kelowna, British Columbia, Canada',
+    });
+  });
+
+  it('places an L0P hamlet the postal table does not list as its municipality', async () => {
+    expect(await activityPlaceOf(row({ country: 'Canada', city: 'Palgrave' }))).toEqual({
+      status: 'known',
+      town: 'Caledon, Canada',
+    });
+    expect(
+      await activityPlaceOf(row({ country: 'Canada', city: 'Belfountain', postalCode: 'L0P' })),
+    ).toEqual({
+      status: 'known',
+      town: 'Caledon, Canada',
+    });
+  });
+
+  it('places a rural L0P town the parent named, and names L0P alone as ambiguous', async () => {
+    expect(
+      await activityPlaceOf(row({ country: 'Canada', city: 'Halton Hills', postalCode: 'L0P' })),
+    ).toEqual({ status: 'known', town: 'Halton Hills, Canada' });
+    expect(await activityPlaceOf(row({ country: 'Canada', postalCode: 'L0P' }))).toEqual({
+      status: 'unknown',
+      reason: 'ambiguous',
+    });
+  });
+
   it('a postal token is placed by its own country', async () => {
     expect(await activityPlaceOfPostal('98101-1234')).toEqual({
       status: 'known',

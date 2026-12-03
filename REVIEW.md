@@ -69,5 +69,5 @@ Treat as severe any change that weakens one of them, and any new path that bypas
 - `pnpm-lock.yaml`.
 
 Not ignored, even though it looks like data:
-- `apps/web/lib/channel/off-domain/postal-cities/coarsen.json` is the privacy allowlist of place names that may go to third-party search on a sensitive question. A small town moved onto it would reveal where a family lives.
+- `apps/web/lib/channel/off-domain/postal-cities/coarsen.json` is the privacy allowlist of place names that may go to third-party search on a sensitive question. A small town moved onto it would reveal where a family lives. Boise, Idaho is on it because the census place is Boise City and the postal table spells it Boise; that is a large city the join missed, not a hamlet.
 - `apps/web/lib/channel/intake/postal-zone.ts` is hand-written logic.

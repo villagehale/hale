@@ -11,8 +11,8 @@ import {
  * them about.
  *
  * Three deliberate conservatisms, because the failure modes are not symmetric:
- *   1. An unknown FSA yields NOTHING. Guessing a neighbouring town's dates is worse
- *      than saying nothing.
+ *   1. An FSA with no hint row yields no curated window. Guessing a neighbouring
+ *      town's dates is worse than leaving the hint empty; the live lookup answers.
  *   2. A resident head start is claimed only when the FSA resolves to exactly one
  *      municipality. Telling a parent they can register two weeks early when they
  *      can't is the expensive mistake; the reverse just means they see the safe date.
@@ -56,8 +56,9 @@ export interface RegistrationMatch {
 /**
  * The municipalities a postal code could belong to, via its FSA (first three
  * characters). Returns every candidate: some FSAs straddle a municipal boundary
- * (Thornhill's L4J spans Vaughan and Markham), and an empty list means "outside the
- * covered set" — never a guess. See fsa-municipalities.ts for coverage limits.
+ * (Thornhill's L4J spans Vaughan and Markham). An empty list means the hint table has
+ * no row for this code. It is not a decision that the family is unserved. See
+ * fsa-municipalities.ts for what the hint refuses to guess.
  */
 export function resolveMunicipalities(postal: string): Municipality[] {
   const fsa = postal.replace(/\s+/g, '').toUpperCase().slice(0, 3);
@@ -154,10 +155,9 @@ export interface PastRegistrationCycle {
 /**
  * The most recent cycle the family's municipalities have already opened, or null.
  *
- * The matcher above answers "what can this family still act on"; this answers the
- * question its empty result cannot — whether the silence means a town Hale has never
- * had dates for, or a town whose season has simply gone and whose next dates are not
- * posted yet. Two different sentences, and a parent can tell them apart.
+ * The matcher above answers "which curated hint is still ahead". An empty result is
+ * no hint: the live lookup is what a parent hears. This answers a different question
+ * about the hint rows themselves — whether a season they record has already opened.
  *
  * Deliberately NOT age-banded, unlike a match: the claim is about the TOWN's calendar
  * ("Halton Hills' Fall registration already opened"), not about a program for this
@@ -169,7 +169,6 @@ export function latestPastCycle(input: {
   now: Date;
 }): PastRegistrationCycle | null {
   const covered = new Set<Municipality>(resolveMunicipalities(input.postal));
-  if (covered.size === 0) return null;
 
   const applicable = windowsForPostal(input.windows, input.postal);
   const past: Omit<PastRegistrationCycle, 'knownCycleLabels'>[] = [];
@@ -298,9 +297,7 @@ export function matchRegistrationWindows(input: {
   const { postal, childrenAgesMonths, now } = input;
   if (childrenAgesMonths.length === 0) return [];
 
-  const municipalities = resolveMunicipalities(postal);
-  if (municipalities.length === 0) return [];
-  const covered = new Set<Municipality>(municipalities);
+  const covered = new Set<Municipality>(resolveMunicipalities(postal));
   const windows = windowsForPostal(input.windows, postal);
 
   const matches: RegistrationMatch[] = [];
