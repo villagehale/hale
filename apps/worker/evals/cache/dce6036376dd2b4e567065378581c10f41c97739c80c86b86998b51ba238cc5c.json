@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The day (demain), one time (15 h) and the short place are present, but the text includes the street address (9 Church St) when the venue was given, and adds the end time (jusqu'Ă  16 h) with no reason it matters. More importantly, \"il y a un jour de congé\" recasts the event title as a plain description of the day rather than presenting it as the name of an event the family attends, which changes the title's meaning. The facts and watchFor say it is an event they go to, not a day off.",
+    "score": 2
+  }
+}

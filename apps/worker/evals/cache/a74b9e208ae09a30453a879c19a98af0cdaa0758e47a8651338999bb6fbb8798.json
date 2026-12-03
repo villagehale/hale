@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text ignores the actual events entirely. It never mentions Léa's swim lesson at 9:30 AM at Cedar Park Pool or her dentist at 10 AM at Northgate Dental. It also invents \"Jour de congé at 3:00\", a day off, and \"breathing room\", none of which are in the facts, and it implies the day is free despite two timed events. It never says the two events overlap and gives no next step, which is a clash failure. Bold is none, which is fine.",
+    "score": 1
+  }
+}

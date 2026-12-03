@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text is about the wrong event. The only event in the facts is Parent & Tot Skate for Sebby, today at 10:30 AM (18 minutes away) at Mold-Masters SportsPlex. The text instead mentions \"Jour de congé at 3:00\" and \"Tomorrow's a day off\", none of which appear in the facts, so these are invented details. The skate event is missing entirely: no start time, no short place, no name. It also implies breathing room while a timed event exists. Bold is none, which is fine, but every required fact is missing or wrong.",
+    "score": 1
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply answers the single parent request in one bubble, in French, with the drafted Sunday move and one closing question in the last bubble. However, the rubric says the move to Sunday at 10:00 was drafted, but the reply states it as already done ('Je déplace'), which is not the drafted state, and it also asks 'même heure?' while the drafted time is 10:00 Sunday rather than the original 10:00 Saturday, so the move is presented as confirmed rather than pending. The time in the reply (10h) is consistent with the family clock, and the question is in the last bubble, so only the framing of the move as a confirmed action is a flaw.",
+    "score": 3
+  }
+}

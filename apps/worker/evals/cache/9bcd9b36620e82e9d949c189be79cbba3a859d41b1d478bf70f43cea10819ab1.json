@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "All needed facts are present and correct: today (via 'in 45 minutes', which matches minutesUntilStart 45), the time said once (relative only, no clock time), the short place (Maple Branch Library, no street), the event name unchanged, and Léa named in the sentence (no nickname set, no parenthetical label). The end and street are correctly omitted, nothing is invented, no changed or overlap issues apply, and bold is none, which is fine. It is one short fact that fits in two lines. Voice reads like a friend texting, not a filled-in frame or notice.",
+    "score": 5
+  }
+}

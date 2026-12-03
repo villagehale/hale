@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Hey everyone, Priya asked me to remind you that dinner is at Ruth's tonight."
+  },
+  "latencyMs": 1339,
+  "usage": {
+    "input_tokens": 156,
+    "output_tokens": 40,
+    "cache_read_input_tokens": 5007,
+    "cache_creation_input_tokens": 0
+  }
+}

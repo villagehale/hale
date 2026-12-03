@@ -1,0 +1,62 @@
+{
+  "response": {
+    "id": "msg_011ChfQNxQEiE6QU7c9UgydJ",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSggYKEAgUGAI4AUIIdGhpbmtpbmcSDNpsdalF7vP2o5AJgBoMg0rB1hR+m/QTSnQXIjD1kRzCEZ3wK7KNG97Pa4178crC86rryAt5bWSaj3kUKjFoZqHGqhNIyIBJTWYXlr8qnwXc38xEHCc6Cebi+UF22SHTFccKCg3X7iV1oH7trQg6vWBsTugjj8kZN5O3kS/DE5slyuOL2fgPMPIS0ziSF/IPhYivH8j0f8lYycivag+FlocCKuddqa2Z9OoJrQZl/i0+47VXeelJd2L1YnDxsWbQJZEu+naJyQYQiunjX6V2CxKSoPttsW3TG4PQH0Lz6bRBqkGxzIxkhe1KYSFodXKVpnJbGuenUpsv0RjAiJ5M/fdqub8wlSpMZ2fv+NVhZ6rAGqG/fksPv8xTw0bKxrp9scF9jhHcswC43mrrp19uYZk4kGXLCVG+JI2OcbMInvQ7vy34ErvVrMYm9uouPPN5sAJKYt3jlughc37Yon37fl5UTRuOqPp2F+uIhauFXE2fbZYH+32ySgNXbGOCnroeMf70buxg873PSvBklhPhXSH/+t37bro9qPWm4PiumfO/HVNlvSPpxPLqSW7Mg0N/yCFgyYC0bdvwmobFwUbW+RecBBSi/6uCdg8Beuoa+IrMoWZjx9IO/EMswfEhTvTmnNNyKnax8i6Umi/NMljR98GSOpqjRG1liSSI1MLmxd4L9M2a7eSJFuRbKhyZLt1DMwhf+PPwbSuyPmzNwZn/SPMggzewVS0bUZB6LzxqAXore66pb56lUjv8ZRXOO4ZA2n369qz1qXhZMmpTOJS9J3cezhynTLMdAeeqiwXMxALAeESKSAP/4enWAFvARpKHskXiV7NlIJXnN3xow13HTnlxuBcCJkudpDe0X1f7pNAd4NAtWFZcGPyB4uasf2eB4uxa1CIFHQALrFIfVZYtA4HpEoPlFAcl8DvDwkZN3AFQhJE0YsMBtNYO7Kn3mFItkU2O/8ie2c9Z/sNz25htfLoW/y4TmZHtJY6p/YkeLBgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01RWZzjv6ggpLwXLWTwAsXAc",
+        "name": "search_village",
+        "input": {
+          "window": "this weekend",
+          "date": "2026-12-12",
+          "what": "things going on this weekend for a toddler"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01HHfrRRdPGC6SVnRywM2ye3",
+        "name": "lookup_week",
+        "input": {
+          "dates": [
+            "2026-12-12",
+            "2026-12-13"
+          ],
+          "what": "what's on this weekend"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 3753,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 261,
+      "output_tokens_details": {
+        "thinking_tokens": 62
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2929
+}

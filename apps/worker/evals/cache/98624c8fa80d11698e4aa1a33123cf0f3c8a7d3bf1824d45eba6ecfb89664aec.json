@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text does not match the facts at all. The only event is 'Swim class' today at 10:00 AM, but the text mentions 'Jour de congé at 3:00', an event and time that are not in the facts, so the real event, its correct start, and the correct day are missing and invented details are present. It also claims 'Tomorrow's a day off' and 'a bit of breathing room' when there is a timed event today, which is both an unsupported inference and implies the family has nothing to be at. The 3:00 has no AM/PM and is wrong. Bold is none, which is fine.",
+    "score": 1
+  }
+}

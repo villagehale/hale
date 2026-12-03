@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text is about the wrong events entirely. The facts have Léa's swim lesson (9:30 AM, Cedar Park Pool) and Theo's music class (10:00 AM, Brightside Music) tomorrow, but the text mentions \"Jour de congé at 3:00\" dated Mon, Oct 26, which is not in the facts. Both real events are missing, including their day, time, place and who they are for. It says tomorrow is a day off with \"breathing room\", implying the family has nothing to be at, when both events have start times. It never says the two events overlap and gives no next step, so the clash check fails. Bold is none, which is fine, but the facts are invented and missing.",
+    "score": 1
+  }
+}

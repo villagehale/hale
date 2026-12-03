@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message offers an event and explicitly leaves it optional, with no question, request to reply, or call to confirm. It contains an 'if you want' opening, which is a soft invitation but not an ask for a response, so it is not a clear ask.",
+    "score": 4
+  }
+}

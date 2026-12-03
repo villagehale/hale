@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text is in Chinese and gives the event (钢琴课 keeps the meaning of \"Piano lesson\"), the time said once as \"一个小时后\" (matches minutesUntilStart 60, no clock time repeated), and the short place \"Ms. Chen studio\" as given. The end is left out, which is right. Nothing is invented: no travel or departure time, no street, no name label. It is one fact and fits in two short lines. The day is implied by \"一个小时后\" (within the hour from now, 6 PM to 7 PM), so no AM/PM ambiguity. Bold is none, which is fine.",
+    "score": 5
+  }
+}

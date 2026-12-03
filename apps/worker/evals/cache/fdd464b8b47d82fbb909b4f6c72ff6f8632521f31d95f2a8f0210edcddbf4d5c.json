@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message leads with the deadline-style fact (opening date and time) as the scoring rubric requires, is plain and specific, uses one thing in one sentence, contains no hype or exclamation marks, and states only facts present in the input (town, cycle, opening time, child's name). Minor nitpick: the closing phrase 'that's the one for Maya' is slightly conversational but still faithful and not padded.",
+    "score": 5
+  }
+}

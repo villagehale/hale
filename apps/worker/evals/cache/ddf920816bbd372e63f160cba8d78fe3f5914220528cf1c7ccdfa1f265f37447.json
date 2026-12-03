@@ -1,0 +1,46 @@
+{
+  "response": {
+    "id": "msg_011ChfQE78MM5Mq6mi7meTww",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS0gUKEAgUGAI4AUIIdGhpbmtpbmcSDJJ4Ywde7WVFtbod1BoMaGuGy+IH8xoGVUV2IjA0mw4PymRY7J4fB31maE8nCvbrhMmZ2Y8ucOkGLJZHSDqrcJIUnk0cqqkUg8Od3mIq7wRkFm0tX1DASsTPij9GPwxQ2Zz1DwIb7oDgQNWcUv46epq7Oq38PPtBSAlUgs+v6nTWKSE5Fhht91gEAHgPt13uMNhrH4U77AbHyv7kN0l9b7cCaJ2tN1nRfhok4RMM7H4KlT1A5cUcjLXcvxGEQcUCXoPKAyQeG7q5Ew0+36LIDWp4v47grUKtzHxKVsfHhpvqnp0g6NyccQV8j5YWR5aT0xf2StamIuCy11iOr/Ji6iU/bvDStXw5j9w8r13E8qfJ2mNL4CUnX2Xrxa66Khfv400NFTeHUVm5WY8kUbjnU1b7w3/uACiXAVw/s8EFUWPych3X18Q2XBE+VVeihfPl2wChoikoNBlCSdqzSbpk4X1wnszzQbWIn8AVvCGI7wDye4B1WAuZzPH83D91+bBbuJlqhJ2m/tWYWbc9yYNBZRCALi8vkmtFKK33YorW+xLDo9yA05YF0gRqIQzblFDDIArcdxfvBjdiF/PMmCp4lSJZMU89eHoN2BwpMTC6BB4ScQbr4s3U0oRmOtFDdQaQ1+ffNCAMKfmvkMDY87qfovQbPKcv0EUkk8AxGyW4zEcxyTpnAGj7U+/AJ257tT200Wg3OM5PfaQzf089iY89xRStGJSGOyryYHGsW/9pbmgLDB0GG8c2eV26zol2gak9n3wA65vRqt2wtA1mpcMOHJPF1eakY1wR93Z5CV9RtM5y9eLIx08GVr+1fqTd0qXQvvxBG7Yy5LWipyh9HzTPjGuKW6gfxqyuXUvT4L+EJFo+wzkDnfaCjO2OotjA7/q+3X9/RSJYByk7ClOpqYuzKJeW8tjh28Lyxw9aGzMQ7RgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01HBybGBbou6huPLB4TVEmeP",
+        "name": "lookup_week",
+        "input": {
+          "date": "2026-12-02",
+          "what": "what's on today"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 3057,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 106,
+      "output_tokens_details": {
+        "thinking_tokens": 27
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 1267
+}

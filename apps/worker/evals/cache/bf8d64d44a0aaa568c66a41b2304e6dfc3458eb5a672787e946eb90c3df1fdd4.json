@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Leads with the weather fact and names the suggested Saturday activity as a fit, which matches the weekend-suggestion shape and the given facts (wet forecast, free, indoor). Plain and specific, one thought, two sentences at most. It omits the 'free' and 'indoor' reasons but invents nothing, and the kids' names are used appropriately. Minor deduction for not mentioning why it works, but it is faithful and quiet.",
+    "score": 4
+  }
+}

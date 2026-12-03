@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "All facts are correct: tomorrow is the all-day Jour de congé (no clock time given, none invented), and Léa has natation tomorrow at 10 h (morning, correct AM) at the Piscine Main, with the name in the sentence, no street, no end, no invented details. The day is not called free or empty; both events are clearly present. The title is presented as the event's name, not recast. Each text is one short fact fitting two short lines. Bold is none, which is fine. The only quibble is that the first text's \"c'est dans le calendrier\" is a slightly odd filler, but it adds no new time, place or trip.",
+    "score": 5
+  }
+}

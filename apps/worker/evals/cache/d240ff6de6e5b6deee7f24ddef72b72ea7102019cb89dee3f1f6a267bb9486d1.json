@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Streets are included for both events (41 Mill St, 9 Church St) although a short place was given, which is a low-score fault. The text also adds an end time for each event, which is allowed but not needed. Most seriously, it says the two events clash, yet the facts show no overlaps (10-11 AM and 1:30-2:15 PM do not overlap), so that is an invented detail. It also places both events in one text rather than one fact per text, and the times lack AM/PM. Bold is none, which is fine.",
+    "score": 1
+  }
+}

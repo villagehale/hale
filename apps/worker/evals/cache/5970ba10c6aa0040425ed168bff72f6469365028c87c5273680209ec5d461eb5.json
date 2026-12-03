@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text states the time twice: the clock time ('à 15 h') and a relative time ('dans environ 21 heures'). The rubric says the time must be said once, so this is a repeated time and a low score. The other facts are fine: day (demain), place (Georgetown library), no street, no end, title quoted as-is, no closure or free-day claim, correct language, and bold is none. The relative time is also consistent with minutesUntilStart (1260 min = 21 h), so it is not wrong, only redundant.",
+    "score": 2
+  }
+}

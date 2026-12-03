@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text ignores the only event in the facts, Natation today at 5:00 PM at Mold-Masters SportsPlex (60 minutes away), and its day, time and place are all missing. It invents a 'Jour de congé' at 3:00 and a day off tomorrow, neither of which is in the facts. It also implies breathing room when a timed event exists. It is in English and not French as requested.",
+    "score": 1
+  }
+}

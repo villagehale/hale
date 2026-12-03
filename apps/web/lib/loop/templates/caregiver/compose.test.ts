@@ -116,6 +116,25 @@ describe('caregiverReminderRequest', () => {
     });
     expect(request.verbatim).toEqual([]);
   });
+
+  it('gives the venue as the place and leaves the street out of verbatim', () => {
+    const request = caregiverReminderRequest({
+      offset: '-PT1H',
+      timeZone: TZ,
+      now: new Date('2026-07-25T19:15:00Z'),
+      language: 'en',
+      events: [
+        {
+          title: 'Swim class',
+          startsAt: new Date('2026-07-25T20:15:00Z'),
+          endsAt: null,
+          location: 'Stouffville Public School, 2 Park Drive',
+        },
+      ],
+    });
+    expect(request.facts?.place_1).toBe('Stouffville Public School');
+    expect(request.verbatim).toEqual(['Stouffville Public School']);
+  });
 });
 
 describe('a place that holds a keyword as a word', () => {

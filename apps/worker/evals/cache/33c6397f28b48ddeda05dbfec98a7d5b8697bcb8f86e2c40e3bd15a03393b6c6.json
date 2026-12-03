@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The only event in the facts is Swim class today at 10:00 AM. The text names a different event ('Jour de congé'), gives a wrong time ('3:00', with no AM/PM), and omits the Swim class entirely. It also invents that tomorrow is a day off and implies breathing room, none of which is in the facts, and it is not about today at all. Bold is none, which is fine, but every key fact is wrong or missing.",
+    "score": 1
+  }
+}

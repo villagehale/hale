@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Sure thing, Ruth. When should I remind you to bring the orange slices?"
+  },
+  "latencyMs": 1288,
+  "usage": {
+    "input_tokens": 156,
+    "output_tokens": 35,
+    "cache_read_input_tokens": 5007,
+    "cache_creation_input_tokens": 0
+  }
+}

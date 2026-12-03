@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text does not match the facts. It mentions 'Jour de congé at 3:00', an event that does not exist in the facts, and omits both real events (Library story time at 11:00 AM at Georgetown library, Soccer at 5:30 PM at Riverside Field). It is in English, not the requested Chinese. It also says 'a day off' and 'breathing room' when timed events exist, implying the family has nothing to be at. Wrong event, wrong time, missing places, wrong language, invented inference.",
+    "score": 1
+  }
+}

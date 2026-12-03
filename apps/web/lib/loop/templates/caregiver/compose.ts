@@ -1,7 +1,13 @@
 import { type EnvBag, isEnabled } from '@hale/flags';
 import type { ReplyLanguage } from '~/lib/channel/language';
 import type { SpokenLineRequest } from '~/lib/channel/spoken-line';
-import { isAllDay, localClockFact, localDateFact, relativeDay } from '~/lib/loop/reminders/compose';
+import {
+  isAllDay,
+  localClockFact,
+  localDateFact,
+  relativeDay,
+  shortPlace,
+} from '~/lib/loop/reminders/compose';
 import type { CaregiverReminderPayload } from './payload';
 
 /**
@@ -31,8 +37,9 @@ export interface CaregiverReminderFactEvent {
 /**
  * The request for one caregiver batch. Facts only, every one of them already cleared for
  * this caregiver upstream: the event's name as the calendar has it, its day and time in
- * the recipient's zone, and where to be. No child, no roster, no note, no link. Each place
- * rides as verbatim, so an address arrives exactly as written or the line is refused. Each
+ * the recipient's zone, and where to be. No child, no roster, no note, no link. Each short
+ * place rides as verbatim, so the venue arrives as written or the line is refused. A street
+ * after a venue is not part of that place. Each
  * title rides as `mayRepeat`, so a "BUS STOP pickup" the model repeats is not refused as a
  * keyword it was taught, while a title that is itself a reply instruction still is.
  */
@@ -66,7 +73,7 @@ export function caregiverReminderRequest(args: {
         facts[`minutes_until_${n}`] = String(minutes);
       }
     }
-    const place = event.location?.trim();
+    const place = shortPlace(event.location);
     if (place) {
       facts[`place_${n}`] = place;
       if (!places.includes(place)) places.push(place);

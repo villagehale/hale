@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011ChfP3A8Vx5G26JMcHN5gs",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSsQkKEAgUGAI4AUIIdGhpbmtpbmcSDCMLFqet9+o+IWHv3RoMfPdRLhff0A9zbV7PIjCg4vtP5EnkuJZ5WC2kRKN2j8Vz0GhVrNzdc3Gaow8K8ugPFoPLBqqDHcVZhmNdfgUqzggkCH+5vnu+uHKlVVAudcT+BTJ6KvCGFU3n6ml9BC9G2Z6WZqZ6bSRQO01EZrjlzJJgcK6UepM+3cIlcZIvPNr8q2xCOUcRngnwQV6+ZyLbkcTGMIY94M9/c+fvT5hFwA3BNiY9BOlLNKnQnH8YqrwnMxjw0qZg8woxwFLexLcdpGhtJO2qXuRTPr/MrEwZLl9gEZR6mdxb+wEHRUErCysByqfxAoAtksAOpv39tRPOe1LTcSI8txAIytqRo4jTDNqtd1TdXEQEUJylQS7JjXkTMfgyDz7e7/pWlMrJhd7niX1mgC6NYoIhl50vrFrm4/HkY8LoWK6FCi4HKUSzCZg5ZnkLweHgb6Vu0DfqzOTaM2LcEnzqIzmlj4lhneSr3ec7nvfIgictKsmR945M1BELsXa/1pd9nkBxFwcJse3teMJpKYNX2L35y8rZ7K+GbIE6n0WGAcVlxNCyhK1P36GwQRv1In5NHTJWWh7Eagz85PNEkR/X0cl1QPzHvaMTMdn+Zj0eo2XqvEBfcTg4b/HOtzgjNn5nbnDkVrfLMAUJesL4GXi6Dx+rYcnMlveZPPi35EW44hJxsM0HjyYtozStQROU7mgeavqB7eoF5WGataeMBGBsaL5eJmLbo00FqXH9/bci8Q6xX3CaLWAiWhES0oTC/Quy3n0enigNNvBNvEqOyPr/VZ1nzl4thR+Yb+LP0CQAr7hwwMbW75ANlYJ6Qqmem1i5UslRQo9WDzSY/5JLz36czbDwIfjRWiygEy78wppVgg5nim5hZtnxFqnYoB0Ce2892dMqwyVo90+CMB5RWNPpb+Sz+jI4YshUdnm/xFF2BLHFcanhgwZdz7GwwTa7mEHWTejRPLPBC4qqHbieJuJqcdd+FV+B72UH73iypzZW8C1e8ccrGi1n4xNY1l3UYkHCCncN06ByvXsTcjqJVeRpuh3VnQWxSA1zMkO8YNEqBIyFYrC6QOZqpYhD9BnEIf5khW7pFChEhr4mdcEVVnMimXWUmy671gY6lfwniONWBfTPePkGToQoH+hpdpi+ApAHwDZcsA9uWz2HK3LsP/805rvylnuE4RB7Crqg/qTsYawbylwUsbK6qoClV9NVzmW8927+xF2x9ydNd7W/3UBuEtnq9CuTxfXRT/7Buvi4ZrBPsxXrC9PyKPmT6PZo8n0IIxtgiPM+mtEXbE6m6SB24IspGhK4F3gK6hcjrLTqB1jwG33M1MXeI1ulwkutatALpQkFT509DA4V5ySLDFNg3bigz9g4qCO1izb1cesXEWDmveCfGJ7ImwOO8UFo+yRiuzCgnqHtxSnguSQE1OZ5pkp0QUQjlApUdh2bDSMHFUgqju14V/udEg8YecqG5LoAXUFX+AtjaRvrkVSKaCUfsrp9GIN7s7rm3WXUpJ/l6sqE0qm+ynJdb5nlDV2gJae5fttImi/t/OBuPtUJOoEGoFzJ3xjmHiWfGAE="
+      },
+      {
+        "type": "text",
+        "text": "Wellesley Community Centre 泳池有 Parent and tot swim，周六 9:30，1月9日到3月13日，适合 6 到 36 个月，家长要一起下水。[link-fd81ce]\n\nRegent Park Aquatic Centre 有 Little splashers，周日 10:15，1月10日到3月14日，适合 12 到 36 个月，也是家长一起下水。两个班都是 12月1日早上 7:00 开始报名。[link-bf3175]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 25101,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 363,
+      "output_tokens_details": {
+        "thinking_tokens": 199
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

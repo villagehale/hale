@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text keeps every needed fact: the event (Toddler gym), the short place (Birchwood Rec Centre, no street), and the time said once as 'in about 18 minutes', which matches minutesUntilStart of 18. The day is implicit but true since 'in 18 minutes' is clearly today. Nothing invented: no end, no street, no leaving time. One short line, bold is none, which is fine.",
+    "score": 5
+  }
+}

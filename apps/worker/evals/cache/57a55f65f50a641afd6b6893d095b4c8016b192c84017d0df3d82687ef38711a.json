@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011ChfP2B622Gp1BnWkWxPL7",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS3ggKEAgUGAI4AUIIdGhpbmtpbmcSDDgdTzLMAdZn1UvBhBoMl8W0tuwMOlldrziUIjDRBv5FmUkJeiqjJyU/EQ9SP0ELSEwMV7D9S2BFiDX8YL0OaEHpp89WpT3AKNZMMk0q+weQzmTAaZ01pTqPO3MfB/XV/JLvq8cLOFRmlNoowECBJzOpsqFfF4m0HtvsMOczhPwBOUOuJeM0H3/Br94ix7qSZHjKL2QIN+8zMK/RBXWSqGDsEAIkBB+GisROhPspiwbBAwgLdxwnX4dl+ozvnaRDfPmXtY3P1JmWkpHcn1H2rRjRdVlu7LfzBwBOVEps0Tg/3zbuWX4G24QvTrm4gmnqwf7o2Ld4CMvSt/rxrIEuwWemtAHdCXLTaCeNehZxi5ih3pr1dISJna+31TjjEG4qyMhwpiu/unV+JTsq+D9drQ+5UV+ZkaZGLgF1+xH2y6EJUpR7G3LU6BfNRmw94/IuEgnfNdihTFZ7d9b5CzqTrI7H7gVlHgyJ7Ytthh1SCapmzsSGbmz63kJkqrxG53es6fgKmYdho8FmssrbxLUzy2ywUIPLHTsgkeGmBPkZ4MHWPKUIEP/rax0y8p32NuJ6z7j+LJX4z3dhyjs+ZvrAGFJ5kekhJerem5aJMJUSKIkmQCwp/B5OCgyGvQQCj74bU7rcwYhnW8nXOFwoFeIDy4g/qNtmNeEBfnuV5tijE3GPmpFBNokFT2ySkNiozU1siDBl+giApIPJTHPCc4qMyp5/0mTo2NpANiXotVziCJQF1m4mLV1UQBKViMLILV0yUnpjKYm0mdWcGGz1XGhvvstn4TZbUNtFBkFwRKhqdkoa2iklalg2PHTbdiGi+yePMssm6HZdZhTX52FBRlirUbJrqb/gtExl54Qoax9Osom5X6OVx/5Mi8Ewc3mVI/9YqDqm9NAIqFMN0ZacYkBSF2JP6i/jBGS93evxmm4NaCnpE/X3SY+Ro1MSaK6HPZnL4VygXxxgSFh8d5OZ427QakoTLEMI47374fBVBj3Yr71rIHLvkIfYYGR22slnl8OlFW0QVv7JRjvmeIOcxa//0OtYdxT391io3jVQpOaj0KxNoUvEjp5610Tt4mb7Guwak/GbZ2eaAaJ71SoCXXP+RsgurMeY2+TQ0fxSaRTw5IA7grsOPWfxWb9UP6WIDWB4DkDO/gMYvYCMhBa1VD3wo9C7pwNYKCEX6li+JJiBo4gr4V6cEKaxGVzK3RP9lIdTJMEMW6C5m60kF57YCdrn4R1GLx89a0wisgcaFY5N821vQngeKHK7fu+hPdwdql8MvhPIf/59tylYZ+NjOgYbNssiXHWwEGFD2L238wSSOB45d0KdMkU2GOzXYj3oKqFj13FMnKznKtJ2sY14w2lCOftS2uUwwQ1NmsQZpemDw4BMIc9DZDkDy+oBhohQ9wANCS4RGi01wHYXNwB0i8HyIxdra/ZAlHPDRWLTlB//kJA/O1tYdXC0ohhq8hgB"
+      },
+      {
+        "type": "text",
+        "text": "多伦多有两个适合20个月的：Wellesley Community Centre 泳池的 Parent and tot swim，每周六 9:30，1月9日到3月13日，家长要一起下水，适合6到36个月。[link-fd81ce]\n\n另一个是 Regent Park Aquatic Centre 的 Little splashers，每周日 10:15，1月10日到3月14日，同样家长下水，适合12到36个月。[link-bf3175]\n\n两个都是12月1日早上7:00开放报名。"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2715,
+      "cache_read_input_tokens": 22386,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 2715,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 352,
+      "output_tokens_details": {
+        "thinking_tokens": 180
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

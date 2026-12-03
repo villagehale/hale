@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "All facts are right: Léa, tomorrow, new time 4:30 in the afternoon (PM correct), the short place Mold-Masters SportsPlex with no street, and no invented end or travel detail. It states clearly that the time moved and gives the old time 5:00 as the previous value, not the current one. The clock time is said once, since minutesUntilStart is not repeated as a relative time. Bold is on the new time, which is the one changed fact the parent must act on. Each text is one short fact that fits in two short lines.",
+    "score": 5
+  }
+}

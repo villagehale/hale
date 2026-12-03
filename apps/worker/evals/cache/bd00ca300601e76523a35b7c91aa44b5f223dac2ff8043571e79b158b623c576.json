@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Sam's name is on two people in this chat, so I didn't guess. Which Sam should get the folding chairs reminder? Tell me and I'll set it."
+  },
+  "latencyMs": 1225,
+  "usage": {
+    "input_tokens": 163,
+    "output_tokens": 58,
+    "cache_read_input_tokens": 5007,
+    "cache_creation_input_tokens": 0
+  }
+}

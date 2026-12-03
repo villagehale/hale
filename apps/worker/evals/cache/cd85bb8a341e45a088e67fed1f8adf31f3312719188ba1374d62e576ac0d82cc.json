@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Got it, Ruth. I'll remind you tomorrow at 4:00 PM to grab Maya from swim."
+  },
+  "latencyMs": 1914,
+  "usage": {
+    "input_tokens": 225,
+    "output_tokens": 46,
+    "cache_read_input_tokens": 5007,
+    "cache_creation_input_tokens": 0
+  }
+}

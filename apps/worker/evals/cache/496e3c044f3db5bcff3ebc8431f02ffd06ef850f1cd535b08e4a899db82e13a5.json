@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text does not match the facts at all. The events are Library story time (11:00 AM, Georgetown library) and Soccer (5:30 PM, Riverside Field), but the text mentions an event 'Jour de congé' at 3:00 that is not in the facts (invented event and time). Both real events are missing, with no times or places. It implies the day is a day off with breathing room even though two timed events exist. It is also in English instead of the requested Chinese.",
+    "score": 1
+  }
+}

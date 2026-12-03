@@ -1,0 +1,14 @@
+{
+  "value": {
+    "texts": [
+      "Heads up, PD Day is tomorrow morning, 9:30 at the Northside community centre."
+    ]
+  },
+  "latencyMs": 1480,
+  "usage": {
+    "input_tokens": 170,
+    "output_tokens": 41,
+    "cache_read_input_tokens": 4423,
+    "cache_creation_input_tokens": 0
+  }
+}

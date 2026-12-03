@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Several problems. (1) Both streets are included ('41 Mill St', '9 Church St') even though short places were given; streets should stay out. (2) The ends are included ('10 to 11', '1:30 to 2:15') though they do not matter here. (3) It says 'Those two clash' but neither event has `overlaps`, and the times (10-11 AM vs 1:30-2:15 PM) do not overlap, so this is an invented clash. (4) Times lack AM/PM ('10 to 11', '1:30'), leaving morning vs afternoon ambiguous. (5) One text holds two facts and likely wraps past two short lines on a phone. Day, names and short places are present, and bold is none (fine).",
+    "score": 1
+  }
+}

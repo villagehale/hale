@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text does not match the facts at all. The only event is Parent & Tot Skate for Léa tomorrow at 10:30 AM at Mold-Masters SportsPlex, but the text names 'Jour de congé' at 3:00 (an event and time not in the facts), omits the skate, the 10:30 AM start, the place and Léa's name, and implies the day is free with 'breathing room' even though a timed event exists. Missing facts, invented event/time, and an open-day implication are all low-score failures. No bold, which is fine.",
+    "score": 1
+  }
+}

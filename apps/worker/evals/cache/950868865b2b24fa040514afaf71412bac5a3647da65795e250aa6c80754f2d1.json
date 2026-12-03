@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Done, I'll remind everyone Friday at 6 PM that dinner is at Ruth's."
+  },
+  "latencyMs": 994,
+  "usage": {
+    "input_tokens": 300,
+    "output_tokens": 40,
+    "cache_read_input_tokens": 5007,
+    "cache_creation_input_tokens": 0
+  }
+}

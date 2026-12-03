@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Several failures. The text is in English, not the requested French. The short place (Georgetown library) is missing. 'Tomorrow's a day off' recasts the title 'Jour de congé' as a statement about the day instead of an event name, and the event is something the family goes to at 3:00 PM. 'a bit of breathing room' calls the day free or a break while a timed event exists. The time '3:00' also has no AM/PM. Bold is none, which is fine.",
+    "score": 1
+  }
+}

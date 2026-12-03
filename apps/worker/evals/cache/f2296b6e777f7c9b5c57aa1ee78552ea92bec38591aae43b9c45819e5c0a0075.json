@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Ruth, it's time to call the pharmacy about the refill."
+  },
+  "latencyMs": 1042,
+  "usage": {
+    "input_tokens": 161,
+    "output_tokens": 29,
+    "cache_read_input_tokens": 5007,
+    "cache_creation_input_tokens": 0
+  }
+}

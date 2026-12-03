@@ -1,0 +1,16 @@
+{
+  "value": {
+    "you": [
+      "you",
+      "you"
+    ],
+    "address": "one_form"
+  },
+  "latencyMs": 1043,
+  "usage": {
+    "input_tokens": 72,
+    "output_tokens": 20,
+    "cache_read_input_tokens": 542,
+    "cache_creation_input_tokens": 0
+  }
+}

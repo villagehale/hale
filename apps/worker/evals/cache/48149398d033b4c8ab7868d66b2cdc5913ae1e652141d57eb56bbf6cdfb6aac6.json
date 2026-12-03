@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Day (demain), time (15 h) and short place (Georgetown library) are all correct and present, and nothing is invented. However, the text includes the street address '9 Church St' even though the short place already names a venue, and it includes the end time 'jusqu'à 16 h' when nothing made the end matter. It also recasts the title 'Jour de congé' (the name of an event the family attends) as a plain description of the day ('il y a un jour de congé'), which changes what the title means. No bold used, which is fine.",
+    "score": 2
+  }
+}

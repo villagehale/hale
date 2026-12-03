@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply answers the single text with one clear point per bubble, stays in English, and keeps the only question in the last bubble. However, the second bubble bundles several separate instructions (keep it short, use low lights, pat or hug, leave while drowsy, skip play and snacks) into one long bubble, which is under-splitting under point 4. Otherwise no facts are invented and nothing is diagnosed or promised.",
+    "score": 4
+  }
+}

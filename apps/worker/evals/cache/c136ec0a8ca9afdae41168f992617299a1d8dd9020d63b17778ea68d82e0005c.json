@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The only event is an all-day PD Day with no start time, but the text invents a clock time ('at 3:00'), which is forbidden for an all-day event. It also renames the event 'Jour de congé' (a French title not in the facts, changing the name) in an English reminder, and calls the day 'a day off', which is an unstated inference beyond the title. Telling the parent they have 'breathing room' implies the day is open, which the facts do not support. The result is a wrong time, a changed title and an unstated inference.",
+    "score": 1
+  }
+}
