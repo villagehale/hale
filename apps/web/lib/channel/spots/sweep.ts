@@ -1042,6 +1042,7 @@ async function sendSpotOpen(
     to,
     legacy: deps.transport,
     shareGroupCap: false,
+    pages: [source.url],
   });
   if (delivered.status === 'held') return { kind: 'held', reason: delivered.reason };
   if (delivered.status === 'skipped') {

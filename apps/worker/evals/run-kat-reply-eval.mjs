@@ -18,27 +18,18 @@ import { register } from 'tsx/esm/api';
 import { z } from 'zod';
 import { KAT_REPLY_FIXTURES } from './kat-reply-fixtures.mjs';
 import { katShapeFailures, katStructuralSelfCheck } from './kat-reply-grade.mjs';
+import { cachedAgentClient as sharedCachedAgentClient } from './lib/cached-agent-client.mjs';
 import { coachHelpLines } from './lib/coach-help-lines.mjs';
 import {
-  DRY_SUBJECT_PLAN,
   JUDGE_MIN,
-  cacheGet,
-  cacheKey,
-  cachePut,
   dryReportLine,
-  dryRequestPlanEntry,
-  dryStandInText,
-  evalRunTag,
-  evalSubjectRequest,
   installEvalSpendCap,
   isDryRun,
   lazyAnthropic,
   makeCost,
   makeJudge,
-  noteUsage,
   readJudgeModel,
   totalUsd,
-  withoutMessageCacheMarkers,
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
 
@@ -92,69 +83,10 @@ const MODEL_MS = new Map();
 const noteModelMs = (tag, ms) => MODEL_MS.set(tag, [...(MODEL_MS.get(tag) ?? []), ms]);
 
 function cachedAgentClient(tag, cachedOnly, getClient, cost) {
-  return {
-    messages: {
-      async create(params) {
-        const request = evalSubjectRequest(params);
-        const canonical = JSON.stringify({
-          model: request.model,
-          system: request.system,
-          tools: request.tools,
-          messages: withoutMessageCacheMarkers(request.messages),
-          max_tokens: request.max_tokens,
-          thinking: request.thinking,
-          output_config: request.output_config,
-        });
-        const key = cacheKey(evalRunTag(`${tag}:agent`), canonical);
-        const cached = await cacheGet(key);
-        if (isDryRun()) {
-          DRY_SUBJECT_PLAN.push({
-            ...dryRequestPlanEntry(`${tag}:agent`, request),
-            cached: Boolean(cached),
-          });
-          if (!cached) {
-            return {
-              id: 'dry',
-              type: 'message',
-              role: 'assistant',
-              model: request.model,
-              content: [{ type: 'text', text: dryStandInText(request.max_tokens ?? 1024) }],
-              stop_reason: 'end_turn',
-              usage: { input_tokens: 0, output_tokens: 0 },
-            };
-          }
-        }
-        // A live run re-records an entry from before timings were kept, so every
-        // recorded call can replay its own duration.
-        if (cached && (cached.elapsedMs !== undefined || cachedOnly || isDryRun())) {
-          noteModelMs(tag, cached.elapsedMs ?? 0);
-          await sleep(cached.elapsedMs ?? 0);
-          return cached.response;
-        }
-        if (cachedOnly) {
-          console.error(`agent cache miss in --cached-only mode (${tag}, key ${key}).`);
-          process.exit(1);
-        }
-        const callStarted = Date.now();
-        const response = await getClient().messages.create(request);
-        const elapsedMs = Date.now() - callStarted;
-        noteModelMs(tag, elapsedMs);
-        noteUsage(cost, request.model, response.usage);
-        const stored = {
-          id: response.id,
-          type: response.type,
-          role: response.role,
-          model: response.model,
-          stop_reason: response.stop_reason,
-          stop_sequence: response.stop_sequence,
-          content: response.content,
-          usage: response.usage,
-        };
-        await cachePut(key, { response: stored, elapsedMs });
-        return stored;
-      },
-    },
-  };
+  return sharedCachedAgentClient(tag, cachedOnly, getClient, cost, {
+    onElapsed: (ms) => noteModelMs(tag, ms),
+    replayTiming: true,
+  });
 }
 
 function contextFor(fixture, now, helpLines) {

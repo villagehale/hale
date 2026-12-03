@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The first bubble states the single key item (Robin's holiday dinner tonight, 5 PM at Cedar Grove centre) without a lead-in, uses only facts given (the sender, time, place, ~2 hours), is in English, and reads like a friend's heads-up. It doesn't offer to add to calendar. Minor flaw: the opening 'Heads up' and sentence length are a bit wordy for a glance-level notification, and it mentions the email source, which is slightly extra.",
+    "score": 4
+  }
+}

@@ -63,6 +63,7 @@ import {
   headsUpFacts,
   headsUpPromisesPlan,
   legNoteFacts,
+  legPages,
   morningFacts,
   windowPhrase,
 } from './copy.js';
@@ -1184,6 +1185,7 @@ async function runLegForSequence(
     sequenceId: sequence.sequenceId,
     templateKey: `registration_sequence:${leg}`,
     body,
+    pages: legPages(legInput),
     allowed,
     now,
     auditVerb: 'registration_sequence_leg_sent',
@@ -1253,6 +1255,8 @@ async function deliverHouseholdText(
     sequenceId: string;
     templateKey: string;
     body: string;
+    /** The pages code put on `body`: each its own bubble when Kat bubbles are lit. */
+    pages?: readonly string[];
     allowed: ReadonlyArray<{
       recipient: FamilyTextRecipient;
       dedupeKey: string;
@@ -1313,6 +1317,7 @@ async function deliverHouseholdText(
       legacy: deps.transport,
       target,
       bubbleKind: 'rec_morning',
+      ...(input.pages ? { pages: input.pages } : {}),
     });
     if (delivered.status === 'held') {
       refused += 1;
@@ -1533,6 +1538,7 @@ async function sendDateMovedNote(
     sequenceId: sequence.sequenceId,
     templateKey: 'registration_sequence:date_moved',
     body: dateMovedBody(written, sequence.window.sourceUrl),
+    pages: [sequence.window.sourceUrl],
     allowed,
     now,
     auditVerb: 'registration_date_moved_sent',

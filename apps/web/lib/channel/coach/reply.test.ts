@@ -3,6 +3,7 @@ import { smsSegments } from '~/lib/channel/sms-segments';
 import { linkRef } from './activity-links';
 import {
   joinReplyBubbles,
+  pageBubbles,
   plainText,
   redactTeenNames,
   splitReplyBubbles,
@@ -778,5 +779,56 @@ describe('the bubble break inside one reply string', () => {
   it('round-trips a set', () => {
     const set = ['Swim is Saturday.', 'Bring a towel.'];
     expect(splitReplyBubbles(joinReplyBubbles(set))).toEqual(set);
+  });
+});
+
+describe("pageBubbles (Kat style on Hale's own texts)", () => {
+  const SWIM = 'https://www.toronto.ca/fixture/parent-and-tot-swim';
+  const GYM = 'https://www.toronto.ca/fixture/tiny-gym';
+
+  it('takes each page out of its words into a bubble of its own, right after them', () => {
+    expect(pageBubbles(`Swim at Wellesley has room Saturday: ${SWIM}`, [SWIM])).toEqual([
+      'Swim at Wellesley has room Saturday',
+      SWIM,
+    ]);
+  });
+
+  it('keeps every page of a paragraph, in the order the words carried them', () => {
+    expect(pageBubbles(`Swim Saturday ${SWIM} and Tiny Gym Sunday ${GYM}.`, [GYM, SWIM])).toEqual([
+      'Swim Saturday and Tiny Gym Sunday.',
+      SWIM,
+      GYM,
+    ]);
+  });
+
+  it('one bubble per paragraph, and a page goes after the paragraph that carried it', () => {
+    expect(
+      pageBubbles(`Swim has room Saturday ${SWIM}\n\nWant the Sunday one too?`, [SWIM]),
+    ).toEqual(['Swim has room Saturday', SWIM, 'Want the Sunday one too?']);
+  });
+
+  it('adds no page the words did not carry, and guesses none from the words', () => {
+    expect(pageBubbles('Swim has room Saturday. https://elsewhere.example/x', [SWIM])).toEqual([
+      'Swim has room Saturday. https://elsewhere.example/x',
+    ]);
+  });
+
+  it('takes the longer of two pages that share a start whole', () => {
+    const deep = `${SWIM}?session=sat`;
+    expect(pageBubbles(`Book it here ${deep}`, [SWIM, deep])).toEqual(['Book it here', deep]);
+  });
+
+  it('a page on its own line is its own bubble with nothing lost', () => {
+    expect(pageBubbles(`Swim has room Saturday.\n${SWIM}`, [SWIM])).toEqual([
+      'Swim has room Saturday.',
+      SWIM,
+    ]);
+  });
+
+  it('keeps a CJK sentence whole around the page', () => {
+    expect(pageBubbles(`周六游泳课有位置了 ${SWIM} 。`, [SWIM])).toEqual([
+      '周六游泳课有位置了。',
+      SWIM,
+    ]);
   });
 });

@@ -1064,6 +1064,7 @@ async function runForFamily(
       fetch: deps.fetch,
       now,
       bubbleKind: nudge.kind === 'registration' ? 'rec_morning' : 'weekly_followup',
+      ...(nudge.kind === 'empty_saturday' && nudge.url ? { pages: [nudge.url] } : {}),
     });
     if (delivered.status === 'held') {
       await deps.audit(database, {

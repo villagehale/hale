@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011CheR6J8XsVLVv2A2niU63",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSkQsKEAgUGAI4AUIIdGhpbmtpbmcSDJ55hVjLo0hJjS3uoBoMS3KhvhGI7fjeEZ2AIjDiXiU8bKtcbnXoqaiE6X9Fv34wj7eoq3zxOyfTWlndLVoZabmzbOA+c7bUilrcQaUqrgqHZuHZTUfEKZLOar9PNj92r9qDB4PT61TKiL8Sp3SHssHThI+j+O5PK0Uhg9pGGKV6O5Xs+0ugInxoATH41IXtcoUcI0mSdqr4rxT1hTkWj7zBs58R/ZCdnsa2JSNhx6oSGyODwVuHt0pEWivs8P6ryVvi/O/EZQAXHj6VPxhq0G+kIFMPOQd+lI/f+LL4Jm5nUQX7wrPFn9+cElQ+8EM8XmcEZUAHjyCUH5fLHk9uvIMv5e5KiCu+z6NBpCD5ckaeBHFsq2HRFrj2uigj1iIXROU3IuPecPbB4eZe5k9UV8guXOykwsJiscZVG3muRDHgYtmHI7ZB4gvnY2Zd/2WMRCEUdB66Yef5DP2c4sK9VI4ped1A5+kEmh6Vxx5HMWKzXZlJApPD3u3CunKqCGKERgJYYSJ21rCXNW5j78dUMo78Lpj+aKI0Ybo1fxeHB3wpM36Pa7E4iGY+lb9bEvlnoQS0gNmboWSq5SCMiXkOnq0WbZiY/h5vNynVcOmeV3JT8VcN4qS5SIHuyqdFxnoQ9IhluxS709y8viEAblNuBw9RkA5W6Yr+zL5M5oH3UVfMM0bQLpo6P42Ik2W/ZYsAbtGRKXFJA7E0IXJnO3CYKx5aAptQ51wJ2bl76UULe4zEjfYh4j6G2C++tVqZbr0zsuBLWvf5uohwnbOM07RZmaEuNFQZ6tA2B29K5MM2YCrbzJHAOesFnvxJfvbPMHDS1gja+B0XYCkAZ17oeHqy6lit5JFvOEwPUHTWN8DZDrekqoxyn7lymvfNbbiyf73YLVc2F8tG570Q0E1C5Lv4V4DoKOC9DV68suwrDlQjjESSr3uVVG3GTG+fyY5piujJz1HF/v6GIMbKoZNsPRO6IOPo+wBkV/Ib+oK0O2TPcvgNIixWrrAsOtXEpoVKeigsdTTQZBDMN/6/MWgVVcUx0kWLqpeKPWD/4sDZu6vp8nbJp814SzM4ACsMEVgA3qSTr1rMq7dlX2t5pqZOtjJgYN5leypRx3S4axD00Mjj+pHKaXMihJsDIMaJccMfWKB8UWF/u5L37XODoQFT0Y9QdY2JlBsPcKj3XDIcoWEU6NfbyMBH5KU68Ong3uOwwwblqJFiwZWfU3H+oR9l30ozwgC7VScOVEbWZCAyV8l9GdXRHoB2cKHPlt5tUNYvkVFIiC3e7s0HlaLJKy7qg1EnAW1Qq3WTTOajJxJdL2bodLXXYf1WkQg2FWz93O0zmAPQ75wJqZVoUqzTvmxTQTjXHJv2zsg7dL7ff5gu8e2fJ/UygtvrNcluApcsYit4mb6z2CHOWMc6ZJo0vyYNnW0ioPcfvMgndQQTJa6qH4P93X8Ci2ckAswAgd4pHic5sn4b2lYJyyu88maG3TkW2s8b8Qt3uku/erk6ZTONQGdaSHstY18iDNj/pBwl27fxNMwSm8sFvTpbJLuLIUOMood7fqrdrt5As3mjKROjctj5KSWhOaNxILKfSv1FEATNT80rcsGptYlwF9SmBp7L2+r9Ra37BcjpuOe+tnVZGZk3WN9iRHVhu9umORFuerKUPKX0iYqHxsJviwRgLZ0TzwqUbg5sqy5Zoin8tVALOu2xd+/auqFZXaUcEUPwETzwv1OYCy+7lgHlRBOYJB/ssZsLWscdfDP890bO9SLbdJ/2nvnF2Iiy1q5JXT5YErHVrXORMaA6/UbXlK+m02VN0/izZ05PPyG58iPLfi+HqNiNLUU2jY9TLNdYAe9dWTfS8HMUneGqaA7xeeFQ1vXY62sYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "{\"text\":\"يا جماعة، تذكير من منى: لا تنسوا إحضار الأزياء لعرض الهالوين في المدرسة.\"}"
+      }
+    ],
+    "usage": {
+      "input_tokens": 142,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 4645,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 361,
+      "output_tokens_details": {
+        "thinking_tokens": 306
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2624
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text covers the single item: it states the winter break dates from the school email (Dec 21 to Jan 1), matching the item's what. It adds nothing beyond the item, and the only ask is one question about whether the dates match the parent's kids' schedule, so there is exactly one ask. It reads like a casual parent-to-parent text ('hey', 'trying to get ahead of planning'), not a notification. No link, time, price or place is introduced, and there is no reply keyword, list, or template. It does not mention a sourceUrl, which is null, so nothing is invented. This is close to ideal, with a slight deduction only because the 'does that match what your kids have' phrasing is a mild check-in rather than fully specific about what the sender is planning.",
+    "score": 5
+  }
+}

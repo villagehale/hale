@@ -431,6 +431,19 @@ export interface MorningFacts {
   pageShows: { date: string; time: string } | null;
 }
 
+/**
+ * Every page a leg's facts can hand the writer: the shortlist's page, the course page,
+ * and its sign-in link. The send takes each out of the words into a bubble of its own
+ * when Kat bubbles are lit (coach/reply.ts pageBubbles); a page the text does not carry
+ * is never added.
+ */
+export function legPages(input: LegCopyInput): string[] {
+  const course = input.prep?.courseUrl ?? null;
+  return [input.shortlist.sourceUrl, course, course ? courseSignInUrl(course) : null].filter(
+    (page): page is string => typeof page === 'string' && page !== '',
+  );
+}
+
 export function morningFacts(input: LegCopyInput): MorningFacts {
   const portal = input.portal ?? null;
   const prep = input.prep;
