@@ -40,3 +40,16 @@ export function signupVerifiedConfirmationEnabled(
 ): boolean {
   return isEnabled('signup-verified-confirmation', undefined, env);
 }
+
+/**
+ * VIL-845. An email to a provider after a plan's options did not match. Off unless
+ * SIGNUP_PROVIDER_EMAIL_ENABLED is exactly `true`. Env-only: nothing in PostHog may send
+ * from a parent's Gmail. Off, Hale does not offer the address and does not send.
+ */
+export const SIGNUP_PROVIDER_EMAIL_ENABLED_ENV = 'SIGNUP_PROVIDER_EMAIL_ENABLED';
+
+export function signupProviderEmailEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return isEnabled('signup-provider-email', undefined, env);
+}
