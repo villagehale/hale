@@ -38,6 +38,7 @@ export function ClaimByPhoneForm({
   callbackUrl = '',
   smsNumber = '',
   source = null,
+  textStart = false,
   noStopKeyword,
 }: {
   callbackUrl?: string;
@@ -45,6 +46,8 @@ export function ClaimByPhoneForm({
   smsNumber?: string;
   /** A validated `?s=` from this page. The no-JS link carries it. */
   source?: string | null;
+  /** plan v2, read on the server. Off, the text-start link does not mint. */
+  textStart?: boolean;
   /** NO_STOP_KEYWORD_COPY_ENABLED, read on the server. */
   noStopKeyword: boolean;
 }) {
@@ -214,6 +217,7 @@ export function ClaimByPhoneForm({
                   smsNumber={smsNumber}
                   prefill={PORTAL_INTAKE_PREFILL}
                   source={source}
+                  textStart={textStart}
                   onClick={() => capture('signup_started', { surface: 'sign_in' })}
                 >
                   Text Hale to start

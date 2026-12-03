@@ -334,9 +334,10 @@ export interface FakeDb {
  *
  * It does NOT evaluate `where` clauses — it returns the whole table and lets the code
  * under test apply its own post-checks (which the real lookups already do as defense in
- * depth). Four tables are the exception, because their predicate is the bound:
+ * depth). These tables are the exception, because their predicate is the bound:
  * sms_intake_sessions (the open session on this number), parent_channels, users
- * (an intake user is keyed on its number), audit_log, and children. Those SELECTs honor where, orderBy, and limit. Returning another
+ * (an intake user is keyed on its number), audit_log, children, and
+ * text_start_tokens (a token hash is the whole lookup). Those SELECTs honor where, orderBy, and limit. Returning another
  * family's rows would hide an unbounded read. A session reader has no post-check:
  * the question is which row, and the where clause is the only thing that answers it.
  */
@@ -369,6 +370,9 @@ export function makeFakeDb(): FakeDb {
     // The column default. A household with no language stored is English, the
     // same default the real table applies. A French test sets the column.
     if (table === schema.families) return { primaryLanguage: 'en' };
+    if (table === schema.textStartTokens) {
+      return { sourceCode: null, resolvedAt: null, sessionId: null, phoneHash: null };
+    }
     return {};
   };
 
@@ -463,7 +467,8 @@ export function makeFakeDb(): FakeDb {
     table === schema.children ||
     table === schema.familyMembers ||
     table === schema.smsIntakeTurnClaims ||
-    table === schema.consentRecords;
+    table === schema.consentRecords ||
+    table === schema.textStartTokens;
 
   /** A SELECT's rows. See the module note for which predicates are evaluated. */
   const selectFrom = (table: unknown) => {
@@ -501,6 +506,13 @@ export function makeFakeDb(): FakeDb {
    */
   const conflictingIndex = (table: unknown, value: Record<string, unknown>): string | null => {
     const existing = store.get(table) ?? [];
+    if (
+      table === schema.textStartTokens &&
+      typeof value.tokenHash === 'string' &&
+      existing.some((row) => row.tokenHash === value.tokenHash)
+    ) {
+      return 'text_start_tokens_token_hash_unique';
+    }
     if (
       table === schema.channelMessages &&
       value.direction === 'in' &&

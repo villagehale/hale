@@ -80,6 +80,9 @@ describe('RATE_LIMITS — generous enough to stay invisible', () => {
       'teen-content-grant',
       // Guessing which phone a buyer gave Stripe: a minute window would let a script search.
       'checkout-unproven-phone',
+      // One browser minting text-start tokens. The IP cap stays a minute flood
+      // guard, because the marketing site's server shares an address.
+      'text-start-id',
     ]);
     for (const [route, opts] of Object.entries(RATE_LIMITS)) {
       if (hourWindow.has(route)) continue;
