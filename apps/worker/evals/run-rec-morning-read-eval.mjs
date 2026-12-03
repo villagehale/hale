@@ -78,7 +78,12 @@ async function main() {
     const facts =
       fixture.facts ??
       copy.recMorningReply(fixture.text, new Date(REC_MORNING_READ_NOW), REC_MORNING_READ_WHERE);
-    if (facts === null) throw new Error(`${fixture.id}: the word test offers no facts`);
+    // A passed catalog season is not a reader turn. The live page answers an opening
+    // question; this suite does not invent a fact for the reader to judge.
+    if (facts === null) {
+      console.info(`SKIP  ${fixture.path}  ${fixture.id}  no catalog facts, reader not called`);
+      continue;
+    }
     const call = await cachedToolCall({
       tag: `rec-morning-read:${reader.REC_MORNING_READ_MAX_TOKENS}:${fixture.id}`,
       lane,

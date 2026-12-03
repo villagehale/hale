@@ -39,6 +39,7 @@ export {
   type RecMorningTopic,
   type RecMorningWhere,
   matchRecMorning,
+  recMorningAsksOpeningDate,
   recMorningAsksOwnTown,
   resolveHelloCity,
   resolveRecMorningWhere,

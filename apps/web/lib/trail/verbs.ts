@@ -589,6 +589,7 @@ export const AUDIT_VERBS = [
   'registration_course_bound',
   'registration_readiness_stated',
   'registration_bind_read_throttled',
+  'registration_window_remembered',
   'authorized_signup_step',
   // ── watched spots (VIL-337) ─────────────────────────────────────────────
   'watched_spot_armed',
@@ -2209,6 +2210,9 @@ const VERBS: Record<AuditVerb, Verb> = {
     sentence: 'you told Hale whether your portal setup was done',
     family: 'done',
   },
+  // VIL-684. A date a city's page stated, stored as last-known state for change detection.
+  // Hidden from the trail via INTERNAL_TRAIL_VERBS; the neutral token below is never rendered.
+  registration_window_remembered: { sentence: 'recorded an update', family: 'neutral' },
   // A 'note' and not a 'problem': nothing broke, and the next step is already in the
   // sentence the parent was texted back.
   registration_bind_read_throttled: {
@@ -2619,6 +2623,7 @@ export const INTERNAL_TRAIL_VERBS = [
   'group_plan.drafted',
   'group_plan.report_released',
   'calendar_alert_debt_retired',
+  'registration_window_remembered',
   'crisis_unanswered',
   // VIL-553. About the one parent who texted: another adult in the home never sees it.
   'opt_out_hold_read',

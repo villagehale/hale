@@ -1,10 +1,10 @@
 /**
- * VIL-684 — the own-city registration lane: per-city lookups, the coach's view of the
- * family's own city's opening, and the daytime tell queued for the proactive decider.
+ * VIL-684 — the own-city registration lane: the hourly sweep, the coach's view of a
+ * cached opening, and the daytime tell queued for the proactive decider.
  *
- * Default off: trimmed `true` lights it; unset sends nothing. There is no allowlist.
- * Off stops the lookups, the queueing, the review of tells already queued or held, and
- * the coach's own-city context.
+ * Trimmed `true` lights that sweep. Unset leaves it dark. A parent who asks when
+ * registration opens is a different door: that ask reads the live page unless this
+ * value is exactly trimmed `false`, which is the kill. There is no allowlist.
  */
 import { isEnabled } from '@hale/flags';
 
@@ -14,4 +14,12 @@ export function ownCityRegistrationEnabled(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
   return isEnabled('own-city-registration', undefined, env);
+}
+
+/** The ask-path kill. Only an explicit trimmed `false` stops a parent who asked
+ * from being answered off the live page. Unset does not. */
+export function ownCityAskLookupKilled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return (env[OWN_CITY_REGISTRATION_ENABLED_ENV] ?? '').trim() === 'false';
 }
