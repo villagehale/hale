@@ -4,11 +4,13 @@ import {
   SIGNUP_TEST_ACTIVITY,
   SIGNUP_TEST_CART_COOKIE,
   SIGNUP_TEST_FORM_PATH,
-  SIGNUP_TEST_PRICE_CENTS,
   SIGNUP_TEST_SESSION_COOKIE,
+  SIGNUP_TEST_VARIANT_COOKIE,
   parseSignupTestCart,
   signupTestFormEnabled,
+  signupTestPriceCents,
   signupTestSession,
+  signupTestVariant,
 } from '~/lib/signup/test-form';
 import { HarborButton, HarborField, HarborShell } from '../harbor';
 
@@ -27,13 +29,14 @@ export default async function SignupTestCheckoutPage() {
   const cart = parseSignupTestCart(jar.get(SIGNUP_TEST_CART_COOKIE)?.value);
   if (!cart) redirect(`${SIGNUP_TEST_FORM_PATH}/register`);
   const session = signupTestSession(cart.sessionId);
-  const dollars = (SIGNUP_TEST_PRICE_CENTS / 100).toFixed(2);
+  const cents = signupTestPriceCents(signupTestVariant(jar.get(SIGNUP_TEST_VARIANT_COOKIE)?.value));
+  const dollars = (cents / 100).toFixed(2);
   return (
     <HarborShell title="Checkout">
       <p>
         {SIGNUP_TEST_ACTIVITY} · {session?.label} · {dollars} CAD
       </p>
-      <p data-price-cents={String(SIGNUP_TEST_PRICE_CENTS)} data-currency="cad">
+      <p data-price-cents={String(cents)} data-currency="cad">
         Cart total {dollars} CAD
       </p>
       <form method="post" action="/api/demo/signup-test/pay">

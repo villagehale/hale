@@ -1,21 +1,31 @@
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { type Database, schema } from '@hale/db';
 import { and, eq } from 'drizzle-orm';
+import { parseLinqWebhook } from '~/lib/channel/linq/payload';
 import { readCapturedSends } from '~/lib/channel/preview-capture-store';
 import { previewFakeInboundRefusal } from '~/lib/channel/preview-fake-inbound';
+import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { isSyntheticProbeNumber, normalizePhoneE164 } from '~/lib/channels/phone';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { decryptString, encryptString } from '~/lib/crypto/string-cipher';
 import { db } from '~/lib/db';
+import { createSignupApprovalAskWriter } from '../approval-ask';
 import { storeProviderSession } from '../browser-use/vault';
+import { createSignupOutcomeWriter } from '../outcome-reply';
+import { considerSignupReaction } from '../signal';
 import { recordSignupOffer } from '../store';
 import {
   SIGNUP_TEST_FORM_PATH,
   SIGNUP_TEST_SESSIONS,
   type SignupTestChallenge,
+  type SignupTestVariant,
   signupTestStorageState,
 } from '../test-form';
-import { signupPlanDepsFromEnv } from './notice';
+import {
+  deliverSignupApprovalNote,
+  signupPlanDepsFromEnv,
+  signupPlanPrepDepsFromEnv,
+} from './notice';
 import { runDueSignupPlans } from './run';
 import { approveSignupPlan } from './store';
 
@@ -50,7 +60,11 @@ function authorized(req: Request, env: Record<string, string | undefined>): bool
  * The deployment-protection cookie, when the proof caller passes one. It lets the
  * cloud browser open this Preview. Never a password, never returned, never logged.
  */
-export function proofStorageState(host: string, kind: TakeoverProofCase, protectionCookie: string | null) {
+export function proofStorageState(
+  host: string,
+  kind: TakeoverProofCase,
+  protectionCookie: string | null,
+) {
   const state = signupTestStorageState(
     host,
     kind === 'signin' ? 'expired' : 'signed-in',
@@ -346,6 +360,278 @@ async function expireCard(database: Database, familyId: string) {
   return { ok: true as const, offerId: offer.id };
 }
 
+// ---------------------------------------------------------------------------------------
+// PROOF-ONLY (VIL-927 E2E, 2026-12-03). The one-shot ask, a Linq tapback, and the run.
+// ---------------------------------------------------------------------------------------
+
+type AskVariant = 'plain' | SignupTestVariant;
+
+function askVariant(raw: unknown): AskVariant | null {
+  return raw === 'plain' || raw === 'full' || raw === 'price' ? raw : null;
+}
+
+function askStorageState(host: string, variant: AskVariant, protectionCookie: string | null) {
+  const state = signupTestStorageState(
+    host,
+    'signed-in',
+    null,
+    variant === 'plain' ? null : variant,
+  ) as { cookies: Array<Record<string, unknown>>; origins: unknown[] };
+  const token = (protectionCookie ?? '').trim();
+  if (!token || token.length > 2000 || /\s/.test(token)) return state;
+  return {
+    ...state,
+    cookies: [
+      ...state.cookies,
+      {
+        name: '_vercel_jwt',
+        value: token,
+        domain: host,
+        path: '/',
+        expires: -1,
+        httpOnly: true,
+        secure: true,
+        sameSite: 'Lax' as const,
+      },
+    ],
+  };
+}
+
+async function seedAskFamily(
+  database: Database,
+  input: {
+    phone: string;
+    variant: AskVariant;
+    origin: string;
+    now: Date;
+    protectionCookie: string | null;
+  },
+) {
+  const host = new URL(input.origin).hostname;
+  const registrationUrl = `${input.origin}${SIGNUP_TEST_FORM_PATH}/register`;
+  const session = SIGNUP_TEST_SESSIONS[1];
+  const [family] = await database
+    .insert(schema.families)
+    .values({
+      displayName: `${MARK} ask-${input.variant} ${input.phone}`,
+      provinceOrState: 'ON',
+      city: 'Toronto',
+      postalCode: 'M5V 2T6',
+    })
+    .returning({ id: schema.families.id });
+  if (!family) throw new Error('family not stored');
+  const [parent] = await database
+    .insert(schema.users)
+    .values({
+      email: `preview-ask-${input.phone.slice(1)}-${Date.now()}@example.test`,
+      name: 'Preview Parent',
+    })
+    .returning({ id: schema.users.id });
+  if (!parent) throw new Error('parent not stored');
+  await database.insert(schema.familyMembers).values({
+    familyId: family.id,
+    userId: parent.id,
+    role: 'primary_parent',
+  });
+  await database.insert(schema.parentChannels).values({
+    userId: parent.id,
+    familyId: family.id,
+    kind: 'sms',
+    phoneE164Encrypted: encryptString(input.phone),
+    phoneE164Hash: phoneBlindIndex(input.phone),
+    verifiedAt: input.now,
+  });
+  const dob = new Date(input.now);
+  dob.setMonth(dob.getMonth() - 40);
+  const [child] = await database
+    .insert(schema.children)
+    .values({
+      familyId: family.id,
+      name: 'Pip',
+      dateOfBirth: dob.toISOString().slice(0, 10),
+      dobPrecision: 'derived',
+    })
+    .returning({ id: schema.children.id });
+  if (!child) throw new Error('child not stored');
+  const offer = await recordSignupOffer(database, {
+    familyId: family.id,
+    childId: child.id,
+    parentUserId: parent.id,
+    activityKey: `harbor-rec-swim-${input.variant}`,
+    activityLabel: 'Parent and Tot Swim',
+    registrationUrl,
+    sessions: [
+      {
+        id: session.id,
+        label: session.label,
+        startsAt: session.startsAt,
+        endsAt: session.endsAt,
+        full: false,
+        priceCents: session.priceCents,
+      },
+    ],
+    approvedPriceCents: null,
+    now: input.now,
+  });
+  if (!offer.ok) return { ok: false as const, reason: offer.reason };
+  const stored = await storeProviderSession(database, {
+    familyId: family.id,
+    parentUserId: parent.id,
+    providerHost: host,
+    storageState: askStorageState(host, input.variant, input.protectionCookie),
+    capturedAt: input.now,
+  });
+  if (!stored.ok) return { ok: false as const, reason: stored.reason };
+  const sent = await sendAsk(database, {
+    familyId: family.id,
+    parentUserId: parent.id,
+    offerId: offer.id,
+    moment: 'ask',
+    now: input.now,
+  });
+  return {
+    ok: true as const,
+    familyId: family.id,
+    offerId: offer.id,
+    host,
+    registrationUrl,
+    ask: sent,
+    offer: await offerState(database, family.id),
+  };
+}
+
+async function sendAsk(
+  database: Database,
+  input: {
+    familyId: string;
+    parentUserId: string;
+    offerId: string;
+    moment: 'ask';
+    now: Date;
+  },
+) {
+  const [row] = await database
+    .select()
+    .from(schema.authorizedSignupOffers)
+    .where(eq(schema.authorizedSignupOffers.id, input.offerId))
+    .limit(1);
+  if (!row) return { sent: 'absent' as const, bubbles: [] };
+  const writer = createSignupApprovalAskWriter(() => resolveReplyClient(undefined));
+  const draft = await writer.write({
+    moment: input.moment,
+    childFirstName: 'Pip',
+    activityLabel: row.activityLabel,
+    sessions: row.sessions.map((session) => ({
+      label: session.label,
+      startsAt: session.startsAt,
+      endsAt: session.endsAt,
+      priceCents: session.priceCents,
+      full: session.full,
+    })),
+    shownPriceCents: row.sessions[0]?.priceCents ?? null,
+    registrationUrl: row.registrationUrl,
+    language: null,
+    waitlist: false,
+  });
+  if (!draft) return { sent: 'unwritten' as const, bubbles: [] };
+  const { transport } = signupPlanPrepDepsFromEnv(database);
+  const sent = await deliverSignupApprovalNote(database, transport, {
+    familyId: input.familyId,
+    parentUserId: input.parentUserId,
+    bubbles: draft.bubbles,
+    link: draft.attachLink ? row.registrationUrl : null,
+    dedupeKey: `proof-ask:${input.offerId}:${input.now.getTime()}`,
+    now: input.now,
+    offerIds: [input.offerId],
+    ask: true,
+  });
+  return { sent, bubbles: draft.bubbles, attachLink: draft.attachLink };
+}
+
+async function offerState(database: Database, familyId: string) {
+  const offers = schema.authorizedSignupOffers;
+  const rows = await database
+    .select({
+      id: offers.id,
+      status: offers.status,
+      sessions: offers.sessions,
+      askProviderMessageIds: offers.askProviderMessageIds,
+      proposedSessionId: offers.proposedSessionId,
+      shownPriceCents: offers.shownPriceCents,
+      approvedPriceCents: offers.approvedPriceCents,
+      authorizingMessageId: offers.authorizingMessageId,
+      replyBy: offers.replyBy,
+    })
+    .from(offers)
+    .where(eq(offers.familyId, familyId));
+  const audits = await database
+    .select({
+      action: schema.auditLog.actionTaken,
+      after: schema.auditLog.after,
+      at: schema.auditLog.occurredAt,
+    })
+    .from(schema.auditLog)
+    .where(eq(schema.auditLog.familyId, familyId));
+  return {
+    offers: rows,
+    audits: audits
+      .filter((row) => row.action === 'authorized_signup_step')
+      .sort((a, b) => a.at.getTime() - b.at.getTime())
+      .map((row) => row.after),
+    spend: await costs(database, familyId),
+  };
+}
+
+async function reactOnce(
+  database: Database,
+  input: {
+    familyId: string;
+    phone: string;
+    messageId: string;
+    reactionType: string;
+    event: string;
+  },
+) {
+  const parsed = parseLinqWebhook(
+    {
+      event_type: input.event,
+      data: {
+        chat_id: `preview-chat-direct-${input.phone.slice(-4)}`,
+        message_id: input.messageId,
+        reaction_type: input.reactionType,
+        from: input.phone,
+        is_from_me: false,
+      },
+    },
+    new Date(),
+  );
+  if (parsed.kind !== 'signal') return { ok: false as const, reason: 'unparsed', parsed };
+  const written: Array<{ outcome: string; linkIs: unknown; text: string | null }> = [];
+  const inner = createSignupOutcomeWriter(() => resolveReplyClient(undefined));
+  const started = Date.now();
+  const response = await considerSignupReaction(database, parsed.signal, new Date(), {
+    log: console,
+    countOutcome: async () => undefined,
+    // The Linq door arms typing (true). There is no Linq on this Preview, so it stays off.
+    typing: false,
+    outcomeWriter: {
+      async write(facts) {
+        const text = await inner.write(facts);
+        written.push({ outcome: facts.outcome, linkIs: facts.linkIs, text });
+        return text;
+      },
+    },
+  });
+  return {
+    ok: true as const,
+    ms: Date.now() - started,
+    handled: response !== null,
+    response: response ? await response.json() : null,
+    written,
+    offer: await offerState(database, input.familyId),
+  };
+}
+
 function json(body: unknown, status = 200): Response {
   return Response.json(redactLiveViews(body), { status });
 }
@@ -383,6 +669,23 @@ export async function handlePreviewTakeoverProof(
     });
     return json(seeded, seeded.ok ? 200 : 409);
   }
+  if (action === 'askSeed') {
+    const phone = proofPhone('phone' in body ? body.phone : null);
+    const variant = askVariant('variant' in body ? body.variant : null);
+    if (!phone || !variant) return json({ ok: false, reason: 'phone_or_variant' }, 400);
+    const protectionCookie =
+      'protectionCookie' in body && typeof body.protectionCookie === 'string'
+        ? body.protectionCookie
+        : null;
+    const seeded = await seedAskFamily(database, {
+      phone,
+      variant,
+      origin: new URL(req.url).origin,
+      protectionCookie,
+      now: new Date(),
+    });
+    return json(seeded, seeded.ok ? 200 : 409);
+  }
   const familyId = 'familyId' in body && typeof body.familyId === 'string' ? body.familyId : '';
   if (action === 'read') {
     const phone = proofPhone('phone' in body ? body.phone : null);
@@ -403,5 +706,17 @@ export async function handlePreviewTakeoverProof(
   }
   if (action === 'sweep') return json({ ok: true, ...(await sweepOne(database, familyId)) });
   if (action === 'expire') return json(await expireCard(database, familyId));
+  if (action === 'state') return json({ ok: true, ...(await offerState(database, familyId)) });
+  if (action === 'react') {
+    const phone = proofPhone('phone' in body ? body.phone : null);
+    const messageId =
+      'messageId' in body && typeof body.messageId === 'string' ? body.messageId : '';
+    const reactionType =
+      'reactionType' in body && typeof body.reactionType === 'string' ? body.reactionType : 'like';
+    const event =
+      'event' in body && body.event === 'reaction.removed' ? 'reaction.removed' : 'reaction.added';
+    if (!phone || !messageId) return json({ ok: false, reason: 'phone_or_message' }, 400);
+    return json(await reactOnce(database, { familyId, phone, messageId, reactionType, event }));
+  }
   return json({ ok: false, reason: 'action' }, 400);
 }

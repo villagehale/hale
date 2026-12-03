@@ -37,6 +37,23 @@ export function signupTestChallengePassed(kind: SignupTestChallenge, answer: str
   return false;
 }
 
+/**
+ * PROOF-ONLY (VIL-927 E2E, noah/vil-897-preview-proof). A cookie that makes the page differ
+ * from what Hale asked about: `full` lists the session as full with a waitlist only, `price`
+ * shows a higher price. No cookie: the page as Hale saw it.
+ */
+export const SIGNUP_TEST_VARIANT_COOKIE = 'hale_signup_test_variant';
+export type SignupTestVariant = 'full' | 'price';
+export function signupTestVariant(raw: string | undefined): SignupTestVariant | null {
+  return raw === 'full' || raw === 'price' ? raw : null;
+}
+export const SIGNUP_TEST_RAISED_PRICE_CENTS = 5500;
+export function signupTestPriceCents(variant: SignupTestVariant | null): number {
+  return variant === 'price' ? SIGNUP_TEST_RAISED_PRICE_CENTS : SIGNUP_TEST_PRICE_CENTS;
+}
+/** The session the `full` variant marks full. */
+export const SIGNUP_TEST_FULL_SESSION_ID = 'sat-1000';
+
 export const SIGNUP_TEST_PROVIDER = 'Harbor Rec';
 export const SIGNUP_TEST_ACTIVITY = 'Parent & Tot Swim';
 export const SIGNUP_TEST_PRICE_CENTS = 4000;
@@ -118,6 +135,7 @@ export function signupTestStorageState(
   host: string,
   sessionValue = 'signed-in',
   challenge: SignupTestChallenge | null = null,
+  variant: SignupTestVariant | null = null,
 ): unknown {
   const cookie = (name: string, value: string) => ({
     name,
@@ -133,6 +151,7 @@ export function signupTestStorageState(
     cookies: [
       cookie(SIGNUP_TEST_SESSION_COOKIE, sessionValue),
       ...(challenge ? [cookie(SIGNUP_TEST_CHALLENGE_COOKIE, challenge)] : []),
+      ...(variant ? [cookie(SIGNUP_TEST_VARIANT_COOKIE, variant)] : []),
     ],
     origins: [],
   };
