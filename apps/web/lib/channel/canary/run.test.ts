@@ -382,17 +382,15 @@ describe('runInboundCanary · coach path', () => {
     vi.stubEnv('COACH_PATH_CANARY_ENABLED', 'true');
   });
 
-  async function outbound(body: string, at: Date): Promise<void> {
-    await db.database.insert(schema.channelMessages).values({
+  async function coachReply(inboundId: string, body: string, at: Date, part = 0): Promise<void> {
+    await db.database.insert(schema.auditLog).values({
       familyId: canary.familyId,
-      parentUserId: canary.parentUserId,
-      channel: 'imessage',
-      direction: 'out',
-      category: 'reply',
-      status: 'sent',
-      body,
-      sentAt: at,
-      createdAt: at,
+      actor: canary.parentUserId,
+      actionTaken: 'sms_canary_coach_reply',
+      targetTable: 'channel_messages',
+      targetId: inboundId,
+      occurredAt: at,
+      after: { body, part, deploymentId: 'dpl_test' },
     });
   }
 
@@ -404,20 +402,59 @@ describe('runInboundCanary · coach path', () => {
     await expect(run(door.fetch)).rejects.toThrow(/no model reply/);
   });
 
-  it('a real reply passes without the audit row', async () => {
+  it('a recorded model reply passes', async () => {
     const door = fakeDoor();
-    await seedPriorInjection(db.database, new Date(NOW.getTime() - 10 * 60_000));
-    await outbound('EarlyON is 5 to 7 at Acton.', new Date(NOW.getTime() - 10 * 60_000 + 2_000));
+    const prior = await seedPriorInjection(db.database, new Date(NOW.getTime() - 10 * 60_000));
+    await coachReply(
+      prior,
+      'EarlyON is 5 to 7 at Acton.',
+      new Date(NOW.getTime() - 10 * 60_000 + 2_000),
+    );
 
     await expect(run(door.fetch)).resolves.toBeUndefined();
     expect(posted).toEqual([]);
   });
 
-  it('either Prod apology fails the tick', async () => {
+  it('joins bubbles, so one bubble that is the Prod apology is not the whole reply', async () => {
+    const door = fakeDoor();
+    const at = new Date(NOW.getTime() - 10 * 60_000);
+    const prior = await seedPriorInjection(db.database, at);
+    await coachReply(prior, 'Bring a towel.', new Date(at.getTime() + 2_000), 1);
+    await coachReply(prior, PROD_COACH_APOLOGIES[0], new Date(at.getTime() + 3_000), 0);
+
+    await expect(run(door.fetch)).resolves.toBeUndefined();
+  });
+
+  it('a direction=out row is not the model reply', async () => {
     const door = fakeDoor();
     await seedPriorInjection(db.database, new Date(NOW.getTime() - 10 * 60_000));
-    await outbound(PROD_COACH_APOLOGIES[0], new Date(NOW.getTime() - 10 * 60_000 + 2_000));
+    await db.database.insert(schema.channelMessages).values({
+      familyId: canary.familyId,
+      parentUserId: canary.parentUserId,
+      channel: 'imessage',
+      direction: 'out',
+      category: 'reply',
+      status: 'sent',
+      body: 'EarlyON is 5 to 7 at Acton.',
+      sentAt: new Date(NOW.getTime() - 10 * 60_000 + 2_000),
+    });
+
+    await expect(run(door.fetch)).rejects.toThrow(/no model reply/);
+  });
+
+  it('either Prod apology fails the tick', async () => {
+    const door = fakeDoor();
+    const prior = await seedPriorInjection(db.database, new Date(NOW.getTime() - 10 * 60_000));
+    await coachReply(prior, PROD_COACH_APOLOGIES[0], new Date(NOW.getTime() - 10 * 60_000 + 2_000));
 
     await expect(run(door.fetch)).rejects.toThrow(/failure apology/);
+  });
+
+  it('a blank recorded reply is no model reply', async () => {
+    const door = fakeDoor();
+    const prior = await seedPriorInjection(db.database, new Date(NOW.getTime() - 10 * 60_000));
+    await coachReply(prior, '   ', new Date(NOW.getTime() - 10 * 60_000 + 2_000));
+
+    await expect(run(door.fetch)).rejects.toThrow(/no model reply/);
   });
 });
