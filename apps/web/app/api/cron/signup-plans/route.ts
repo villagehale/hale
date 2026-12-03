@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { cronRoute } from '~/lib/cron/auth';
 import { db } from '~/lib/db';
 import { runProductionSignupApprovalClock } from '~/lib/signup/approval-clock';
-import { signupRunRecordEnabled } from '~/lib/signup/flag';
+import { authorizedSignupSwitchOn, signupRunRecordEnabled } from '~/lib/signup/flag';
 import { registrationPlanRunEnabled } from '~/lib/signup/plan/flag';
 import { signupPlanDepsFromEnv, signupPlanPrepDepsFromEnv } from '~/lib/signup/plan/notice';
 import { runDueSignupPlanPrep } from '~/lib/signup/plan/prep';
@@ -44,7 +44,7 @@ export const GET = cronRoute('signup-plans', async () => {
 
 /** The approval clock runs only while authorized signup is exactly `on`. Off: no key, no read. */
 async function approvalClockIfOn() {
-  if (process.env.AUTHORIZED_SIGNUP_ENABLED?.trim() !== 'on') return null;
+  if (!authorizedSignupSwitchOn()) return null;
   return runProductionSignupApprovalClock(db(), new Date());
 }
 

@@ -1764,7 +1764,11 @@ function parentFillsForm(handoff: BrowserUseHandoff): boolean {
   );
 }
 
-/** The live view only after a 1:1 yes; nothing after a confirmed booking; else the public page. */
+/**
+ * The live view only after a 1:1 yes, so the parent can finish the filled page.
+ * Nothing after a confirmed booking. A payment stop with no live view uses the
+ * provider checkout page. Every other stop uses the public registration page.
+ */
 function handoffLink(
   handoff: BrowserUseHandoff,
   registrationUrl: string,
@@ -1772,13 +1776,13 @@ function handoffLink(
   confirmed: boolean,
 ): { link: string; linkIs: SignupOutcomeFacts['linkIs'] } {
   if (confirmed) return { link: '', linkIs: null };
-  const checkout = handoff.checkoutUrl;
+  if (privately && handoff.liveViewUrl !== null) {
+    return { link: handoff.liveViewUrl, linkIs: 'live_browser' };
+  }
+  const checkout = handoff.outcome === 'reached_checkout' ? handoff.checkoutUrl : null;
   if (checkout) {
     const allowed = registrationUrlAllowed(checkout);
     if (allowed.ok) return { link: allowed.href, linkIs: 'registration_page' };
-  }
-  if (privately && handoff.liveViewUrl !== null) {
-    return { link: handoff.liveViewUrl, linkIs: 'live_browser' };
   }
   return { link: registrationUrl, linkIs: 'registration_page' };
 }
