@@ -39,6 +39,9 @@ importers:
 
   apps/site:
     dependencies:
+      '@hale/flags':
+        specifier: workspace:*
+        version: link:../../packages/flags
       '@hale/types':
         specifier: workspace:*
         version: link:../../packages/types

@@ -99,5 +99,28 @@ export async function syncFlags(): Promise<never> {
   throw new Error('@hale/flags: sync is server-only');
 }
 
+export {
+  PLAN_V2_CONNECTION_ENVS,
+  PLAN_V2_EDGE_KEY,
+  PLAN_V2_FETCH_CACHE,
+  PLAN_V2_SURFACES,
+  classifyPlanV2Edge,
+  isPlanV2Marker,
+  planV2ConnectionString,
+  planV2Enabled,
+  planV2Surface,
+  readPlanV2,
+  resetPlanV2ForTests,
+  resolvePlanV2,
+  setPlanV2EdgeReaderForTests,
+  type PlanV2Edge,
+  type PlanV2EdgeReader,
+  type PlanV2EdgeState,
+  type PlanV2Marker,
+  type PlanV2Read,
+  type PlanV2Source,
+  type PlanV2Surface,
+} from './plan-v2-browser.js';
+
 export type SyncOptions = Record<string, never>;
 export type SyncResult = { dry: boolean; flags: never[] };

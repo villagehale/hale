@@ -182,6 +182,12 @@ export const FLAGS = [
   // The search, watch and sign-up help each plan gets. Exact `true`. Env-only, like the
   // payment rows: nothing in PostHog may change what a paying family is entitled to.
   exact('max-entitlements', 'MAX_ENTITLEMENTS_ENABLED', { envOnly: true }),
+  // VIL-912. The one public plan_v2 switch. Exact `true`, default off. Env-only: it
+  // chooses the price and the checkout SKUs, so a PostHog click must not light it and
+  // sync must not create it. `isEnabled('plan-v2')` is that env fallback only. The value
+  // both apps read at request time is `readPlanV2`: the Global Config item `plan-v2`
+  // (Edge Config). A trimmed `false`, any case, kills that item.
+  exact('plan-v2', 'PLAN_V2_ENABLED', { envOnly: true }),
   exact('memory-digest-apply', 'MEMORY_DIGEST_APPLY', {
     allowlistEnv: 'MEMORY_DIGEST_FAMILY_ALLOWLIST',
     allowlistMode: 'both',
