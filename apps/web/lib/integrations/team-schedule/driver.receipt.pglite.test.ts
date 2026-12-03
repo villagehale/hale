@@ -5,7 +5,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { departCoParent } from '~/lib/channel/coparent/depart';
 import { applyDeliveryStatus } from '~/lib/channel/delivery-status';
-import { holdSender, releaseHeldMessage } from '~/lib/channel/intake/opt-out-hold';
+import { placeHold } from '~/lib/channel/intake/opt-out-hold';
 import { FakeTransport, type OutboundMessage } from '~/lib/channel/intake/transport';
 import { recordWatchConsent } from '~/lib/channel/intake/watch-consent';
 import { unseatParticipantRemoved } from '~/lib/channel/linq/group-members';
@@ -309,10 +309,11 @@ const realGate: DriverNotifyPorts['gate'] = (request) =>
   );
 
 const holdTheirText = () =>
-  holdSender(db.database, {
+  placeHold(db.database, {
     phoneHash: phoneBlindIndex(HELD_PHONE),
     providerMessageId: HELD_TEXT,
-    now: at(1),
+    heldAt: at(1),
+    nextReadAt: at(1),
   });
 
 const legKey = (changeId: string, attempt: number) =>
@@ -913,7 +914,7 @@ describe('the driver text, flag on', () => {
     });
   });
 
-  it('waits out an unread opt-out hold, then sends the retry once the text is read', async () => {
+  it('sends the retry while a failed opt-out read is still queued', async () => {
     await enrolDriver();
     const { changeId } = await seedChange();
     const h = harness({ script: [refused(), 'accept'] });
@@ -921,15 +922,7 @@ describe('the driver text, flag on', () => {
     await firstTry(changeId, ports);
     await holdTheirText();
 
-    expect(await tick(ports, at(5))).toMatchObject({ waiting: 1, closed: 0 });
-    expect(h.compose.calls).toBe(1);
-    expect(h.transport.tried).toBe(1);
-    expect(h.pages).toEqual([]);
-    expect((await ledger())[0]?.errorCode).toBe('http_400');
-
-    expect(await releaseHeldMessage(db.database, HELD_TEXT)).toBe('released');
-    expect(await tick(ports, at(6))).toMatchObject({ sent: 1, closed: 0 });
-
+    expect(await tick(ports, at(5))).toMatchObject({ sent: 1, closed: 0 });
     expect(h.compose.calls).toBe(2);
     expect(h.transport.bodies()).toEqual(['Pickup moved, draft 2']);
     expect(h.pages).toEqual([]);
@@ -939,20 +932,17 @@ describe('the driver text, flag on', () => {
     ]);
   });
 
-  it('closes the retry, unpaged, when the held text turns out to be a real stop', async () => {
+  it('closes the retry, unpaged, when the parent has stopped', async () => {
     await enrolDriver();
     const { changeId } = await seedChange();
     const h = harness({ script: [refused()] });
     const ports: DriverNotifyPorts = { ...h.ports, gate: realGate };
     await firstTry(changeId, ports);
-    await holdTheirText();
-    expect(await tick(ports, at(5))).toMatchObject({ waiting: 1, closed: 0 });
 
     await db.database
       .update(schema.parentChannels)
       .set({ revokedAt: at(6) })
       .where(eq(schema.parentChannels.userId, family.parentUserId));
-    await releaseHeldMessage(db.database, HELD_TEXT);
 
     expect(await tick(ports, at(7))).toMatchObject({ sent: 0, closed: 1 });
     expect(h.compose.calls).toBe(1);
@@ -981,7 +971,13 @@ describe('the driver text, flag on', () => {
       const h = harness({ script: [refused()] });
       const ports: DriverNotifyPorts = { ...h.ports, gate: realGate };
       await firstTry(changeId, ports);
-      await holdTheirText();
+      await db.database.insert(schema.optOutHeldMessages).values({
+        providerMessageId: HELD_TEXT,
+        phoneHash: phoneBlindIndex(HELD_PHONE),
+        heldAt: at(1),
+        nextReadAt: at(1),
+        kind: 'id_collision',
+      });
 
       await tick(ports, at(22 * 60));
       expect(h.pages).toEqual([]);

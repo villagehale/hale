@@ -7,8 +7,8 @@ import { encryptString } from '~/lib/crypto/string-cipher';
 import { createTestDb, seedFamily } from '~/lib/testing/pglite';
 import {
   clearCollisionHold,
-  holdSender,
   isSenderHeld,
+  placeHold,
   releaseErasedHolds,
   releaseHeldMessage,
 } from './opt-out-hold';
@@ -34,35 +34,55 @@ afterEach(() => {
 
 describe('#868 failed-read hold', () => {
   // PGlite's first boot under the full CI suite has crossed the 5s test timeout.
-  it('VIL-553: holds a number while any of its unread messages stands', async () => {
+  it('VIL-931: a failed read queues its text and does not hold the number', async () => {
     const db = (await createTestDb()).database;
     const now = new Date('2026-10-14T20:00:00Z');
     expect(await isSenderHeld(db, 'hash-a')).toBe(false);
-    expect(await holdSender(db, { phoneHash: 'hash-a', providerMessageId: 'pm-1', now })).toBe(
-      'held',
-    );
-    expect(await holdSender(db, { phoneHash: 'hash-a', providerMessageId: 'pm-1', now })).toBe(
-      'already_held',
-    );
-    await holdSender(db, { phoneHash: 'hash-a', providerMessageId: 'pm-2', now });
-    expect(await isSenderHeld(db, 'hash-a')).toBe(true);
+    expect(
+      await placeHold(db, {
+        phoneHash: 'hash-a',
+        providerMessageId: 'pm-1',
+        heldAt: now,
+        nextReadAt: now,
+      }),
+    ).toBe('held');
+    expect(
+      await placeHold(db, {
+        phoneHash: 'hash-a',
+        providerMessageId: 'pm-1',
+        heldAt: now,
+        nextReadAt: now,
+      }),
+    ).toBe('already_held');
+    await placeHold(db, {
+      phoneHash: 'hash-a',
+      providerMessageId: 'pm-2',
+      heldAt: now,
+      nextReadAt: now,
+    });
+    expect(await isSenderHeld(db, 'hash-a')).toBe(false);
     expect(await isSenderHeld(db, 'hash-b')).toBe(false);
 
     expect(await releaseHeldMessage(db, 'pm-1')).toBe('released');
-    expect(await isSenderHeld(db, 'hash-a')).toBe(true);
+    expect(await isSenderHeld(db, 'hash-a')).toBe(false);
     expect(await releaseHeldMessage(db, 'pm-x')).toBe('not_held');
     expect(await releaseHeldMessage(db, 'pm-2')).toBe('released');
     expect(await isSenderHeld(db, 'hash-a')).toBe(false);
     expect(await isSenderHeld(db, 'hash-b')).toBe(false);
   }, 30_000);
 
-  it('a row written before VIL-553 still holds its number', async () => {
+  it('a row written before VIL-553 does not hold its number', async () => {
     const db = (await createTestDb()).database;
     const now = new Date('2026-10-14T20:00:00Z');
     await db.insert(schema.optOutReadHolds).values({ phoneHash: 'hash-c', heldAt: now });
-    await holdSender(db, { phoneHash: 'hash-c', providerMessageId: 'pm-3', now });
+    await placeHold(db, {
+      phoneHash: 'hash-c',
+      providerMessageId: 'pm-3',
+      heldAt: now,
+      nextReadAt: now,
+    });
     await releaseHeldMessage(db, 'pm-3');
-    expect(await isSenderHeld(db, 'hash-c')).toBe(true);
+    expect(await isSenderHeld(db, 'hash-c')).toBe(false);
     expect(await isSenderHeld(db, 'hash-d')).toBe(false);
   }, 30_000);
 
@@ -71,19 +91,34 @@ describe('#868 failed-read hold', () => {
     const now = new Date('2026-10-14T20:00:00Z');
     const posted = stubWebhook();
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    await holdSender(db, { phoneHash: 'hash-one', providerMessageId: 'pm-shared', now });
+    await placeHold(db, {
+      phoneHash: 'hash-one',
+      providerMessageId: 'pm-shared',
+      heldAt: now,
+      nextReadAt: now,
+    });
 
     // Positive control: the same number replaying its own id is a replay, and pages nobody.
     expect(
-      await holdSender(db, { phoneHash: 'hash-one', providerMessageId: 'pm-shared', now }),
+      await placeHold(db, {
+        phoneHash: 'hash-one',
+        providerMessageId: 'pm-shared',
+        heldAt: now,
+        nextReadAt: now,
+      }),
     ).toBe('already_held');
     expect(await db.select().from(schema.optOutReadHolds)).toEqual([]);
     expect(posted).toEqual([]);
 
     expect(
-      await holdSender(db, { phoneHash: 'hash-two', providerMessageId: 'pm-shared', now }),
+      await placeHold(db, {
+        phoneHash: 'hash-two',
+        providerMessageId: 'pm-shared',
+        heldAt: now,
+        nextReadAt: now,
+      }),
     ).toBe('held_id_collision');
-    expect(await isSenderHeld(db, 'hash-one')).toBe(true);
+    expect(await isSenderHeld(db, 'hash-one')).toBe(false);
     expect(await isSenderHeld(db, 'hash-two')).toBe(true);
     // The second number is held by a row of its own that no store can place, never by a
     // legacy per-number row a later text of that number would retire.
@@ -113,7 +148,12 @@ describe('#868 failed-read hold', () => {
     expect(await db.select().from(schema.optOutReadHolds)).toEqual([]);
     // Replaying the second number's text holds nothing new and pages nobody again.
     expect(
-      await holdSender(db, { phoneHash: 'hash-two', providerMessageId: 'pm-shared', now }),
+      await placeHold(db, {
+        phoneHash: 'hash-two',
+        providerMessageId: 'pm-shared',
+        heldAt: now,
+        nextReadAt: now,
+      }),
     ).toBe('already_held');
     expect(posted).toHaveLength(1);
     expect(posted[0]).toContain('opt_out_hold_id_collision');
@@ -122,7 +162,12 @@ describe('#868 failed-read hold', () => {
     // A third number on the same id is not the second number's replay: it is held by its own row.
     expect(await isSenderHeld(db, 'hash-three')).toBe(false);
     expect(
-      await holdSender(db, { phoneHash: 'hash-three', providerMessageId: 'pm-shared', now }),
+      await placeHold(db, {
+        phoneHash: 'hash-three',
+        providerMessageId: 'pm-shared',
+        heldAt: now,
+        nextReadAt: now,
+      }),
     ).toBe('held_id_collision');
     expect(await isSenderHeld(db, 'hash-three')).toBe(true);
     const third = await db
@@ -150,11 +195,26 @@ describe('#868 failed-read hold', () => {
     const now = new Date('2026-10-14T20:00:00Z');
     const posted = stubWebhook();
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    await holdSender(db, { phoneHash: 'hash-one', providerMessageId: 'pm-shared', now });
+    await placeHold(db, {
+      phoneHash: 'hash-one',
+      providerMessageId: 'pm-shared',
+      heldAt: now,
+      nextReadAt: now,
+    });
 
     const outcomes = await Promise.all([
-      holdSender(db, { phoneHash: 'hash-two', providerMessageId: 'pm-shared', now }),
-      holdSender(db, { phoneHash: 'hash-two', providerMessageId: 'pm-shared', now }),
+      placeHold(db, {
+        phoneHash: 'hash-two',
+        providerMessageId: 'pm-shared',
+        heldAt: now,
+        nextReadAt: now,
+      }),
+      placeHold(db, {
+        phoneHash: 'hash-two',
+        providerMessageId: 'pm-shared',
+        heldAt: now,
+        nextReadAt: now,
+      }),
     ]);
     expect(outcomes.sort()).toEqual(['already_held', 'held_id_collision']);
     const two = await db
@@ -183,11 +243,17 @@ describe('#868 failed-read hold', () => {
       phoneE164Hash: phoneBlindIndex(phone),
       verifiedAt: now,
     });
-    await holdSender(db, { phoneHash: 'hash-one', providerMessageId: 'pm-shared', now });
-    await holdSender(db, {
+    await placeHold(db, {
+      phoneHash: 'hash-one',
+      providerMessageId: 'pm-shared',
+      heldAt: now,
+      nextReadAt: now,
+    });
+    await placeHold(db, {
       phoneHash: phoneBlindIndex(phone),
       providerMessageId: 'pm-shared',
-      now,
+      heldAt: now,
+      nextReadAt: now,
     });
     const [collision] = await db
       .select({ id: schema.optOutHeldMessages.providerMessageId })
@@ -208,7 +274,7 @@ describe('#868 failed-read hold', () => {
     expect(await isSenderHeld(db, phoneBlindIndex(phone))).toBe(true);
     // The operator path never takes a message hold: those go only when their text is read.
     expect(await clearCollisionHold(db, 'pm-shared')).toBe('not_a_collision_hold');
-    expect(await isSenderHeld(db, 'hash-one')).toBe(true);
+    expect(await isSenderHeld(db, 'hash-one')).toBe(false);
 
     expect(await clearCollisionHold(db, key)).toBe('cleared');
     expect(await isSenderHeld(db, phoneBlindIndex(phone))).toBe(false);

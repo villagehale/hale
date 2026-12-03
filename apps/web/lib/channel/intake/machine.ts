@@ -201,9 +201,9 @@ import {
   threadV2Checklist,
 } from './onboarding-turn';
 import {
-  holdSender,
   isHeldStop,
   markStopPending,
+  placeHold,
   recordStopRan,
   releaseHeldMessage,
   releaseStoppedMessage,
@@ -217,11 +217,7 @@ import {
   readTurnOnce,
   sharedOptOutReader,
 } from './opt-out-reader';
-import {
-  optOutHoldUntilStopCommitsEnabled,
-  optOutHoldWriteStopsTurnEnabled,
-  optOutUnreadHoldTurnEnabled,
-} from './opt-out-turn-flags';
+import { optOutHoldUntilStopCommitsEnabled } from './opt-out-turn-flags';
 import { bindPlanV2Inbound, planV2ForInbound } from './plan-v2-turn';
 import { type ProvisionChild, provisionFromIntake } from './provision';
 import { INTAKE_RADAR_WEEKEND_PICK_TEMPLATE_KEY, type RadarComposer } from './radar';
@@ -516,18 +512,6 @@ export type IntakeOutcome =
         | 'no_open_conversation'
         | 'group_turn_during_intake'
         | 'opted_out'
-        /**
-         * VIL-707. The opt-out read failed. With `OPT_OUT_UNREAD_HOLD_TURN_ENABLED`
-         * exactly `true`, the turn ends here: nothing is sent and the text is not
-         * claimed for the coach. The hold row is what the recovery sweep re-reads.
-         */
-        | 'opt_out_unread'
-        /**
-         * VIL-707. The hold write threw. With `OPT_OUT_HOLD_WRITE_STOPS_TURN_ENABLED`
-         * exactly `true`, the turn ends here after one `opt_out_hold_unwritten` page.
-         * The text stays unclaimed so a later delivery can try the hold again.
-         */
-        | 'opt_out_hold_unwritten'
       >;
       /**
        * On the hand-off (`no_open_conversation`) only, set by {@link handleInboundSms}: this
@@ -679,8 +663,6 @@ async function runIntakeTurn(
       );
       // A turn with no words (a photo) has nothing to read, so a null reading is not an
       // unread stop. Step 5 makes the same check before it reads.
-      const held = inbound.body.trim().length > 0 ? heldUnreadOutcome(settled, reading) : null;
-      if (held) return held;
       if (reading?.intent === 'stop' || settled === 'kept_for_stop') {
         return stopThenReleaseHold(
           database,
@@ -738,8 +720,6 @@ async function runIntakeTurn(
       now,
       deps.optOutHold,
     );
-    const held = heldUnreadOutcome(settled, reading);
-    if (held) return held;
     if (reading?.intent === 'stop' || settled === 'kept_for_stop') {
       return stopThenReleaseHold(
         database,
@@ -4894,31 +4874,12 @@ export interface OptOutHoldPort {
 }
 
 /**
- * #868 · after the turn's read: a failed read (null after the reader's retry) holds this
- * message, and so its sender, from proactive and queued sends. VIL-553: a successful
- * read settles only the message it read; another unread text of the same number stays
- * held until it is read (opt-out-recovery.ts).
+ * #868 · after the turn's read. VIL-931: a failed read (null after the reader's retry)
+ * queues this text for a later real read. It does not hold the sender and it does not
+ * end the turn: the parent still gets a reply. A successful read settles only the
+ * message it read. A stop that is not recorded yet stays `stop_pending`.
  */
-type HoldSettle = 'ok' | 'hold_unwritten' | 'kept_for_stop';
-
-/**
- * VIL-707. A failed read, or a hold that did not land, ends the turn when its flag is
- * exactly `true`. Off, the turn continues as before.
- */
-function heldUnreadOutcome(
-  settled: HoldSettle,
-  reading: OptOutReading | null,
-): Extract<IntakeOutcome, { status: 'ignored' }> | null {
-  // A stop already read on this text runs, whatever this turn's read was.
-  if (settled === 'kept_for_stop') return null;
-  if (settled === 'hold_unwritten') {
-    return { status: 'ignored', reason: 'opt_out_hold_unwritten' };
-  }
-  if (reading === null && optOutUnreadHoldTurnEnabled()) {
-    return { status: 'ignored', reason: 'opt_out_unread' };
-  }
-  return null;
-}
+type HoldSettle = 'ok' | 'kept_for_stop';
 
 async function settleOptOutHold(
   database: Database,
@@ -4951,7 +4912,12 @@ async function settleOptOutHold(
   }
   const port: OptOutHoldPort = hold ?? {
     hold: async (hash, providerMessageId, at) => {
-      await holdSender(database, { phoneHash: hash, providerMessageId, now: at });
+      await placeHold(database, {
+        phoneHash: hash,
+        providerMessageId,
+        heldAt: at,
+        nextReadAt: at,
+      });
     },
     settled: async (providerMessageId) => {
       await releaseHeldMessage(database, providerMessageId);
@@ -4962,14 +4928,12 @@ async function settleOptOutHold(
     else await port.settled(inbound.providerId);
     return 'ok';
   } catch (err) {
-    // A hold that did not land leaves a possibly unread stop with no row for the sweep,
-    // so it pages. With the flag exactly `true`, that is also the end of the turn.
-    // Off, the turn goes on, which is the path this flag exists to close.
+    // The queue write missed. Named, and not a page: a model outage is one health
+    // signal, not one page per family. The turn still replies. The provider's
+    // redelivery, or the next text, reads again.
     const name = err instanceof Error ? err.name : 'unknown';
     if (reading === null) {
-      console.error({ err: name }, 'opt-out hold: write failed');
-      await pageOps(database, { site: 'opt_out_hold_unwritten', facts: {} });
-      if (optOutHoldWriteStopsTurnEnabled()) return 'hold_unwritten';
+      console.error({ err: name, outcome: 'opt_out_reread_unqueued' }, 'opt-out reread unqueued');
     } else {
       console.warn({ err: name }, 'opt-out hold: release failed - the row is read again');
     }

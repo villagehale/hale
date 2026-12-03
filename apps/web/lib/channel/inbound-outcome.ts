@@ -14,7 +14,6 @@ export const NAMED_DROPS = [
   'rate_limited',
   'duplicate',
   'not_a_parent',
-  'opt_out_held',
   'email_handle_unsent',
   'email_handle_running',
   'location_stopped',
@@ -36,8 +35,8 @@ export const IGNORE_REASONS = [
   'no_open_conversation',
   'group_turn_during_intake',
   'opted_out',
+  // The quiet-group guard only. A failed 1:1 read is handed to the coach (VIL-931).
   'opt_out_unread',
-  'opt_out_hold_unwritten',
   'group_trigger_unwritten',
   'calendar_reply_unsent',
   // Hale's own outgoing copies, and what Linq sends that is not a text

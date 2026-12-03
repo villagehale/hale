@@ -373,6 +373,7 @@ export function makeFakeDb(): FakeDb {
     if (table === schema.textStartTokens) {
       return { sourceCode: null, resolvedAt: null, sessionId: null, phoneHash: null };
     }
+    if (table === schema.optOutHeldMessages) return { kind: 'message', readAttempts: 0 };
     return {};
   };
 
@@ -468,7 +469,8 @@ export function makeFakeDb(): FakeDb {
     table === schema.familyMembers ||
     table === schema.smsIntakeTurnClaims ||
     table === schema.consentRecords ||
-    table === schema.textStartTokens;
+    table === schema.textStartTokens ||
+    table === schema.optOutHeldMessages;
 
   /** A SELECT's rows. See the module note for which predicates are evaluated. */
   const selectFrom = (table: unknown) => {

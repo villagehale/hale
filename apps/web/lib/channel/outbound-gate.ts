@@ -528,7 +528,10 @@ export interface OutboundGatePorts {
    * 21:00 floor.
    */
   parentPhone?(parentUserId: string): Promise<string | null>;
-  /** #868 · their last opt-out read failed twice: held until a read succeeds. */
+  /**
+   * A stop on their number is not recorded yet, or an operator hold stands.
+   * VIL-931: a failed opt-out read is not this. The name is the gate reason.
+   */
   optOutUnread?(parentUserId: string): Promise<boolean>;
 }
 
@@ -567,8 +570,8 @@ export async function assertProactiveSendAllowed(
     return { allowed: false, reason: 'not_enrolled' };
   }
 
-  // #868 · a text of theirs could not be read and may have been a stop. Nothing
-  // proactive goes out until a read succeeds; no urgency bypasses this.
+  // A recorded stop that has not finished, or an operator hold. No urgency bypasses
+  // it. A failed opt-out read does not (VIL-931): that text is queued and re-read.
   if (await ports.optOutUnread?.(request.parentUserId)) {
     return { allowed: false, reason: 'opt_out_unread' };
   }

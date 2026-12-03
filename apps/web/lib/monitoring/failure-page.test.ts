@@ -1011,7 +1011,7 @@ describe('VIL-553 · held opt-out reads page #ops by count', () => {
   async function held(providerMessageId: string, phoneHash: string, heldAt: Date) {
     await db.database
       .insert(schema.optOutHeldMessages)
-      .values({ providerMessageId, phoneHash, heldAt, nextReadAt: heldAt });
+      .values({ providerMessageId, phoneHash, heldAt, nextReadAt: heldAt, kind: 'id_collision' });
   }
 
   async function seedThree(): Promise<void> {
@@ -1061,7 +1061,7 @@ describe('VIL-553 · held opt-out reads page #ops by count', () => {
     expect(first.optOutHolds).toEqual({ posted: 1, deduped: 0, failed: 0 });
     expect(again.optOutHolds).toEqual({ posted: 0, deduped: 1, failed: 0 });
     expect(texts).toEqual([
-      'Hale: opt-out reads held. messages 2. numbers 3. not in ledger 1. legacy 1. oldest 5h.',
+      'Hale: opt-out reads held. messages 2. numbers 2. not in ledger 1. legacy 0. oldest 3h.',
     ]);
     for (const secret of ['hash-x', 'hash-y', 'hash-z', 'pm-ledger', 'pm-lost']) {
       expect(texts[0]).not.toContain(secret);
@@ -1072,6 +1072,23 @@ describe('VIL-553 · held opt-out reads page #ops by count', () => {
       .select({ phoneHash: schema.optOutHeldMessages.phoneHash })
       .from(schema.optOutHeldMessages);
     expect(rows.map((row) => row.phoneHash)).toContain('hash-x');
+  });
+
+  it('a failed read and a legacy row page nothing', async () => {
+    await db.database.insert(schema.optOutHeldMessages).values({
+      providerMessageId: 'pm-retry',
+      phoneHash: 'hash-m',
+      heldAt: ago(HOUR),
+      nextReadAt: ago(HOUR),
+      kind: 'message',
+    });
+    await db.database
+      .insert(schema.optOutReadHolds)
+      .values({ phoneHash: 'hash-z', heldAt: ago(HOUR) });
+    const { texts, post } = recorder();
+    const result = await pageFailureAlerts(db.database, { post, now: NOW });
+    expect(result.optOutHolds).toEqual({ posted: 0, deduped: 0, failed: 0 });
+    expect(texts).toEqual([]);
   });
 
   it('a standing hold pages once a UTC day, not every hour', async () => {

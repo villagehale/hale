@@ -1,7 +1,6 @@
 import { schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setSharedOptOutReader } from '~/lib/channel/intake/opt-out-reader';
 import { FakeIntentReader } from '~/lib/channel/intake/fakes';
 import {
   FakeExtractor,
@@ -11,12 +10,13 @@ import {
   fakeSilentAnswerComposer,
 } from '~/lib/channel/intake/fakes';
 import { type IntakeDeps, handleInboundSms } from '~/lib/channel/intake/machine';
+import { setSharedOptOutReader } from '~/lib/channel/intake/opt-out-reader';
 import { FakeTransport } from '~/lib/channel/intake/transport';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { FakeRateLimiter } from '~/lib/rate-limit/fake';
-import { assembleFamilyExport } from '~/lib/rights/export';
 import { runDeletionSweep } from '~/lib/rights/delete';
+import { assembleFamilyExport } from '~/lib/rights/export';
 import { type TestDb, createTestDb } from '~/lib/testing/pglite';
 import type { OneToOneSend } from './connect-link-1to1';
 import { handleLinqGroupMessage } from './inbound';
@@ -56,7 +56,13 @@ const ADA = '+16415550121';
 const GUS = '+16415550131';
 const GIA = '+16415550132';
 const ALL = [MEI, KEN, ADA, GUS, GIA];
-const NAMES: Record<string, string> = { [MEI]: 'Mei', [KEN]: 'Ken', [ADA]: 'Ada', [GUS]: 'Gus', [GIA]: 'Gia' };
+const NAMES: Record<string, string> = {
+  [MEI]: 'Mei',
+  [KEN]: 'Ken',
+  [ADA]: 'Ada',
+  [GUS]: 'Gus',
+  [GIA]: 'Gia',
+};
 /** Midday in UTC, which is every seeded user's zone unless a test sets one. */
 const NOON = new Date('2026-11-20T17:00:00.000Z');
 
@@ -350,7 +356,10 @@ async function truePairing(): Promise<Map<string, string>> {
   const rows = await participants();
   const out = new Map<string, string>();
   for (const row of rows) {
-    const r = await receiverForGiver(db.database, { drawId: row.drawId, giverParticipantId: row.id });
+    const r = await receiverForGiver(db.database, {
+      drawId: row.drawId,
+      giverParticipantId: row.id,
+    });
     if (r !== 'unresolvable') out.set(row.called as string, r.called);
   }
   return out;
@@ -359,8 +368,10 @@ async function truePairing(): Promise<Map<string, string>> {
 const sweepPorts = (w: Wire, writer: SecretSantaLineWriter | null) => ({
   writer,
   oneToOne: w.oneToOne,
-  deliverGroup: (database: Parameters<typeof deliverShared>[0], input: Parameters<typeof deliverShared>[1]) =>
-    deliverShared(database, { ...input, send: w.sendGroupText }),
+  deliverGroup: (
+    database: Parameters<typeof deliverShared>[0],
+    input: Parameters<typeof deliverShared>[1],
+  ) => deliverShared(database, { ...input, send: w.sendGroupText }),
 });
 
 // ---------------------------------------------------------------------------------------
@@ -406,7 +417,9 @@ describe('starting and joining, through the group door', () => {
     await say(d, ADA, 'new santa please, Ada');
     const rows = await draws();
     expect(rows.map((r) => r.status).sort()).toEqual(['cancelled', 'collecting']);
-    expect(rows.find((r) => r.status === 'collecting')?.organizerPersonId).toBe(await personId(ADA));
+    expect(rows.find((r) => r.status === 'collecting')?.organizerPersonId).toBe(
+      await personId(ADA),
+    );
   });
 
   it("a non-organizer's start after the draw, with the organizer gone, leaves the drawn draw standing", async () => {
@@ -435,7 +448,13 @@ describe('starting and joining, through the group door', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ id: before?.id, status: 'drawn', cancelledAt: null });
     expect(await truePairing()).toEqual(pairing);
-    expect((await participants()).map((p) => p.called).sort()).toEqual(['Ada', 'Gia', 'Gus', 'Ken', 'Mei']);
+    expect((await participants()).map((p) => p.called).sort()).toEqual([
+      'Ada',
+      'Gia',
+      'Gus',
+      'Ken',
+      'Mei',
+    ]);
     expect(w.direct.length).toBe(directBefore);
     for (const g of w.group.slice(groupBefore)) {
       for (const name of Object.values(NAMES)) expect(g.text).not.toContain(name);
@@ -524,7 +543,11 @@ describe('names', () => {
     await seedChat();
     const w = wire();
     const l = lines();
-    const s = santaScript({ ...SCRIPT, "Ana here, I'm in": join('Ana'), 'me too, Ana': join('Ana') });
+    const s = santaScript({
+      ...SCRIPT,
+      "Ana here, I'm in": join('Ana'),
+      'me too, Ana': join('Ana'),
+    });
     const d = deps(w, s.model, l.writer);
     await say(d, MEI, "let's do Secret Santa! I'm Mei");
     await say(d, ADA, "Ana here, I'm in");
@@ -673,7 +696,7 @@ describe('the draw with five', () => {
 });
 
 describe('delivery', () => {
-  it("each customer giver gets only their own draw, at their own number; nothing about the pairing is kept", async () => {
+  it('each customer giver gets only their own draw, at their own number; nothing about the pairing is kept', async () => {
     await seedChat();
     const w = wire();
     await fiveDrawn(w);
@@ -754,12 +777,10 @@ describe('the wrong-adult blocker', () => {
     await fiveDrawn(w);
     const l = lines();
     await runSecretSantaSweep(db.database, clock, sweepPorts(w, l.writer));
-    const gusReceiver = (
-      await receiverForGiver(db.database, {
-        drawId: (await participantOf(GUS))?.drawId as string,
-        giverParticipantId: (await participantOf(GUS))?.id as string,
-      })
-    ) as { called: string };
+    const gusReceiver = (await receiverForGiver(db.database, {
+      drawId: (await participantOf(GUS))?.drawId as string,
+      giverParticipantId: (await participantOf(GUS))?.id as string,
+    })) as { called: string };
     // Before Gus texts: nothing anywhere carries Gus's draw.
     expect(l.requests.filter((r) => r.facts.giver === 'Gus')).toEqual([]);
     expect(w.direct.filter((m) => m.to !== MEI && m.to !== KEN && m.to !== ADA)).toEqual([]);
@@ -823,15 +844,21 @@ describe('holds', () => {
     // Ken's zone is the UTC default (never set), so Mei's household zone applies.
     const sixAmVancouver = new Date('2026-11-21T14:00:00.000Z');
     const tenAmVancouver = new Date('2026-11-21T18:00:00.000Z');
-    expect(await santaQuietNow(db.database, { userId: ken, familyId: a }, sixAmVancouver)).toBe(true);
-    expect(await santaQuietNow(db.database, { userId: ken, familyId: a }, tenAmVancouver)).toBe(false);
+    expect(await santaQuietNow(db.database, { userId: ken, familyId: a }, sixAmVancouver)).toBe(
+      true,
+    );
+    expect(await santaQuietNow(db.database, { userId: ken, familyId: a }, tenAmVancouver)).toBe(
+      false,
+    );
   });
 
   it('holds on a paused line, an opted-out guest is never named, a held opt-out read waits', async () => {
     await seedChat();
     const w = wire();
     await fiveDrawn(w);
-    await db.database.insert(schema.linqLineHealth).values({ phoneNumber: FROM, status: 'flagged', paused: true });
+    await db.database
+      .insert(schema.linqLineHealth)
+      .values({ phoneNumber: FROM, status: 'flagged', paused: true });
     const l = lines();
     await runSecretSantaSweep(db.database, clock, sweepPorts(w, l.writer));
     expect((await participantOf(MEI))?.heldReason).toBe('line_held');
@@ -853,12 +880,13 @@ describe('holds', () => {
       verifiedAt: NOON,
       revokedAt: NOON,
     });
-    // Ken's last text could not be read for a stop.
+    // Ken is on an operator hold. A failed read's retry row is not one of these.
     await db.database.insert(schema.optOutHeldMessages).values({
       providerMessageId: 'held-1',
       phoneHash: phoneBlindIndex(KEN),
       heldAt: NOON,
       nextReadAt: NOON,
+      kind: 'id_collision',
     });
     await runSecretSantaSweep(db.database, clock, sweepPorts(w, l.writer));
     expect((await participantOf(GUS))?.heldReason).toBe('opted_out');
@@ -900,7 +928,14 @@ describe("a guest's own first text", () => {
     const transport = new FakeTransport();
     const out = await handleInboundSms(
       db.database,
-      { from: GUS, body: 'hi', providerId: 'dm-in-gus', receivedAt: clock, transport: 'imessage', chatId: 'dm-gus' },
+      {
+        from: GUS,
+        body: 'hi',
+        providerId: 'dm-in-gus',
+        receivedAt: clock,
+        transport: 'imessage',
+        chatId: 'dm-gus',
+      },
       intakeDeps(transport),
     );
     expect(out).toEqual({ status: 'secret_santa_draw', delivered: 1 });
@@ -914,7 +949,9 @@ describe("a guest's own first text", () => {
       .select()
       .from(schema.channelMessages)
       .where(eq(schema.channelMessages.direction, 'out'));
-    expect(ledger.some((r) => r.templateKey === 'linq:secret_santa_draw' && r.familyId === null)).toBe(false);
+    expect(
+      ledger.some((r) => r.templateKey === 'linq:secret_santa_draw' && r.familyId === null),
+    ).toBe(false);
     const counted = await db.database
       .select()
       .from(schema.auditLog)
@@ -923,7 +960,14 @@ describe("a guest's own first text", () => {
     // Redelivery of the same text sends nothing more.
     await handleInboundSms(
       db.database,
-      { from: GUS, body: 'hi', providerId: 'dm-in-gus', receivedAt: clock, transport: 'imessage', chatId: 'dm-gus' },
+      {
+        from: GUS,
+        body: 'hi',
+        providerId: 'dm-in-gus',
+        receivedAt: clock,
+        transport: 'imessage',
+        chatId: 'dm-gus',
+      },
       intakeDeps(transport),
     );
     expect(transport.sent).toHaveLength(1);
@@ -938,12 +982,26 @@ describe("a guest's own first text", () => {
     const transport = new FakeTransport();
     await handleInboundSms(
       db.database,
-      { from: GIA, body: 'stop', providerId: 'dm-gia-1', receivedAt: clock, transport: 'imessage', chatId: 'dm-gia' },
+      {
+        from: GIA,
+        body: 'stop',
+        providerId: 'dm-gia-1',
+        receivedAt: clock,
+        transport: 'imessage',
+        chatId: 'dm-gia',
+      },
       intakeDeps(transport),
     );
     await handleInboundSms(
       db.database,
-      { from: GIA, body: 'hello?', providerId: 'dm-gia-2', receivedAt: clock, transport: 'imessage', chatId: 'dm-gia' },
+      {
+        from: GIA,
+        body: 'hello?',
+        providerId: 'dm-gia-2',
+        receivedAt: clock,
+        transport: 'imessage',
+        chatId: 'dm-gia',
+      },
       intakeDeps(transport),
     );
     expect(transport.sent.some((m) => m.body.includes('Secret Santa'))).toBe(false);
@@ -1113,7 +1171,9 @@ describe('leaving after the draw', () => {
     expect(w.direct.filter((m) => m.body.startsWith('Someone left'))).toEqual([
       { to: MEI, body: 'Someone left after the draw. Want to start over?' },
     ]);
-    expect(l.requests.find((r) => r.purpose === 'organizer_note')?.facts).toEqual({ kind: 'stale' });
+    expect(l.requests.find((r) => r.purpose === 'organizer_note')?.facts).toEqual({
+      kind: 'stale',
+    });
   }
 
   it("a participant's family is erased", async () => {
@@ -1169,7 +1229,9 @@ describe('stuck draws and retention, with the flag off', () => {
     const d = deps(wire(), s.model, lines().writer);
     await say(d, MEI, "let's do Secret Santa! I'm Mei");
     vi.stubEnv('SECRET_SANTA', 'false');
-    expect(await sweepSecretSantaRetention(db.database, new Date(NOON.getTime() + 86_400_000))).toEqual({
+    expect(
+      await sweepSecretSantaRetention(db.database, new Date(NOON.getTime() + 86_400_000)),
+    ).toEqual({
       cancelled: 0,
       deleted: 0,
     });
@@ -1237,7 +1299,8 @@ describe('leak suite', () => {
         'status',
         'youAreOrganizer',
       ]);
-      for (const p of input.santa.participants) expect(Object.keys(p).sort()).toEqual(['called', 'ref']);
+      for (const p of input.santa.participants)
+        expect(Object.keys(p).sort()).toEqual(['called', 'ref']);
     }
     // Audit rows: no name, no participant id, outcome tokens and counts only.
     const participantIds = (await participants()).map((p) => p.id);
@@ -1276,7 +1339,7 @@ describe('leak suite', () => {
     const l = lines();
     await fiveDrawn(w, l.writer);
     w.oneToOne.fail = () => {
-      throw Object.assign(new Error("duplicate key value violates unique constraint (Mei, Ken)"), {
+      throw Object.assign(new Error('duplicate key value violates unique constraint (Mei, Ken)'), {
         code: '23505',
       });
     };
