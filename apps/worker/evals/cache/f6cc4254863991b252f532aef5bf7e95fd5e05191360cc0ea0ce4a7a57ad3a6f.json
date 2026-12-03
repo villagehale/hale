@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Je ne peux pas encore finir les inscriptions sur ce site.\n\nJe n'ai pas essayé de me connecter, donc rien n'a été fait pour la séance du sam. 9 h 30.\n\nVoici le lien de la page d'inscription, c'est à vous de la faire là-bas :\n\nhttps://register.example-rec.test/activity/42"
+  },
+  "latencyMs": 1901,
+  "usage": {
+    "input_tokens": 138,
+    "output_tokens": 134,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

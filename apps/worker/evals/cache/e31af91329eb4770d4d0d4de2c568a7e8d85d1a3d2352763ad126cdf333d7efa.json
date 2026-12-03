@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "我这边没能确认周六上午9:30这一场报名是不是成功了。\n\n所以我不能说孩子已经报上了,也不能说没报上。\n\n请你在这个页面看一下报名情况:\n\nhttps://register.example-rec.test/activity/42"
+  },
+  "latencyMs": 1292,
+  "usage": {
+    "input_tokens": 137,
+    "output_tokens": 101,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

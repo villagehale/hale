@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "我进不去你在这个网站的账号。\n\n周六上午9:30这一场,我还没报上。\n\n我把浏览器窗口开在他们的网站上了,你可以直接在里面登录:\n\nhttps://live.browser-use.com/s/fixture-live-view-token\n\n这个窗口不会占位,大约会保持开着8分钟。"
+  },
+  "latencyMs": 2296,
+  "usage": {
+    "input_tokens": 142,
+    "output_tokens": 131,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "I couldn't finish the Sat 9:30 AM sign-up.\n\nNothing is booked yet. You can do it on their registration page.\n\nhttps://register.example-rec.test/activity/42\n\nHere's what the form will ask for.\n\nchild_first_name: Lena\n\nchild_last_name: Ferreira\n\nparent_first_name: Sam\n\nparent_email: sam@example.test"
+  },
+  "latencyMs": 2222,
+  "usage": {
+    "input_tokens": 226,
+    "output_tokens": 149,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

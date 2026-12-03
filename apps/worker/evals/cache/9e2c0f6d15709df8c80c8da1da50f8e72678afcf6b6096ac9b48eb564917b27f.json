@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Je n'ai pas réussi à entrer dans ton compte sur le site.\n\nJ'ai laissé une fenêtre ouverte sur leur page, pour la séance du sam. 9 h 30.\n\nElle ne réserve aucune place. Tu y termines la connexion et l'inscription toi-même.\n\nElle reste ouverte environ 8 minutes.\n\nhttps://live.browser-use.com/s/fixture-live-view-token"
+  },
+  "latencyMs": 3281,
+  "usage": {
+    "input_tokens": 288,
+    "output_tokens": 344,
+    "cache_read_input_tokens": 4062,
+    "cache_creation_input_tokens": 0
+  }
+}

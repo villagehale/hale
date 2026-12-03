@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text correctly says the sign-up was not finished, nothing is booked, the link is given exactly, and only pack values (child and parent name, email) are listed. No retry promise, no invented details, no technical jargon. Minor issue: the phrase 'Here's what the form will ask for' followed by field labels with raw slot-style names (child_first_name) is slightly technical, but it is acceptable.",
+    "score": 4
+  }
+}

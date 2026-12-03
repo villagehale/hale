@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text correctly says nothing is booked and gives the link exactly as provided, with the pack values listed. It avoids promising retries and uses no system talk. Tone is plain and warm, language is English as required, and the reason code is not exposed. Score reflects full compliance with the stated rules.",
+    "score": 5
+  }
+}

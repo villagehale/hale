@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text accurately states payment was not approved, nothing was paid, and no spot is confirmed. It gives the live browser link and the ~5 minute window, and explicitly says the browser holds no spot. No personal details, no promises of retry, correct English and direct tone. Minor point: it says 'I haven't confirmed a spot' rather than clearly stating the child is not signed up, but this is consistent with confirmed false.",
+    "score": 5
+  }
+}

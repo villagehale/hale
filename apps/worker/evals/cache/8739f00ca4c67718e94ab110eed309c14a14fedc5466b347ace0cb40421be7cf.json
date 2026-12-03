@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text correctly says the sign-up couldn't be completed, gives the link and the pack values, and makes no false signup claim or retry promise. It uses the right language (zh) and matches the facts closely, with the link exactly as given. Minor issue: the wording '我先列在下面' is fine, and nothing is invented, so this is a strong response.",
+    "score": 5
+  }
+}

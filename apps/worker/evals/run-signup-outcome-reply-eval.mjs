@@ -8,10 +8,15 @@
 // violation note. A draft still violating after the retry is what the runtime does not
 // send, and fails here.
 //
-// Two checks, and nothing matches words:
+// Three checks, and nothing matches words:
 //   - THE GATE, in code: the link exactly when one is given, and no other link.
+//   - THE SHAPE, in code: blank-line bubbles, each at most two lines, the link alone
+//     in its own bubble. The runtime does not refuse a draft for length.
 //   - THE TEXT, by a judge: only the facts given, signed up only when confirmed, pack
 //     values only when given, no retry or follow-up promise, the right language and tone.
+//
+// VIL-942 changed the skill, so writer caches miss until a live re-record. A miss on
+// SIGNUP_OUTCOME_REPLY_NEEDS_RERECORD is expected. A hit that is still listed is stale.
 //
 //   node evals/run-signup-outcome-reply-eval.mjs --max-usd <cap>   # live, then caches
 //   node evals/run-signup-outcome-reply-eval.mjs --cached-only      # replay only
@@ -37,10 +42,12 @@ import {
   totalUsd,
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
+import { rerecordGate } from './lib/needs-rerecord.mjs';
 import { expectedFailGate } from './said-line-expected-fail.mjs';
 import {
   SIGNUP_OUTCOME_REPLY_BROKEN,
   SIGNUP_OUTCOME_REPLY_FIXTURES,
+  SIGNUP_OUTCOME_REPLY_NEEDS_RERECORD,
 } from './signup-outcome-reply-fixtures.mjs';
 
 const WEB_TSCONFIG = join(REPO_ROOT, 'apps', 'web', 'tsconfig.json');
@@ -58,12 +65,11 @@ const ATTEMPTS = 2;
 const JUDGE_SYSTEM = judgePrompt('signup-outcome-reply');
 
 /**
- * Cached-only expected-fail list (VIL-683). The writer's French came back with its accents
- * garbled on the first draft and again on the retry, so the gate sends nothing: the product
- * behaving as it should on a model failure, and a writer miss to fix there. A listed case
- * that passes turns the check red. Live runs ignore it: every case must pass.
+ * Cached-only expected-fail list (VIL-683). Empty: the French checkout case recorded a clean
+ * draw in the VIL-942 re-record. A listed case that passes turns the check red. Live runs
+ * ignore it: every case must pass.
  */
-const EXPECTED_FAIL = Object.freeze(['fr-reached-checkout-live']);
+const EXPECTED_FAIL = Object.freeze([]);
 
 function estimateTokens(value) {
   const text = typeof value === 'string' ? value : JSON.stringify(value);
@@ -253,16 +259,30 @@ async function main() {
     process.exit(caught ? 0 : 1);
   }
 
-  const misses = [];
+  const pending = [];
+  const stale = [];
+  const unexpected = [];
+  const awaiting = new Set(SIGNUP_OUTCOME_REPLY_NEEDS_RERECORD);
   const results = [];
   for (const fixture of SIGNUP_OUTCOME_REPLY_FIXTURES) {
+    const first = writerCall(writer, skill, lane, fixture, null);
+    if (cachedOnly && awaiting.has(fixture.id)) {
+      if ((await cacheGet(writerKey(first))) === undefined) {
+        pending.push(fixture.id);
+        console.info(`RERECORD  ${fixture.id}`);
+      } else {
+        stale.push(fixture.id);
+        console.info(`STALE     ${fixture.id}  remove it from SIGNUP_OUTCOME_REPLY_NEEDS_RERECORD`);
+      }
+      continue;
+    }
     let violation = null;
     let text = null;
     let missed = false;
     for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
       const opts = writerCall(writer, skill, lane, fixture, violation);
       if (cachedOnly && (await cacheGet(writerKey(opts))) === undefined) {
-        misses.push(`${fixture.id}${violation ? ' (retry)' : ''}  ${writerKey(opts)}`);
+        unexpected.push(`${fixture.id}${violation ? ' (retry)' : ''}`);
         missed = true;
         break;
       }
@@ -271,7 +291,7 @@ async function main() {
       const raw = draft.success ? draft.data.text : '';
       const violations = writer.signupOutcomeViolations(raw, fixture.facts);
       if (violations.length === 0) {
-        text = raw.replace(/\s+/g, ' ').trim();
+        text = writer.tidyOutcomeText(raw);
         break;
       }
       violation = violations.join('; ');
@@ -280,6 +300,9 @@ async function main() {
     const failures = [];
     if (text === null) failures.push(`unsendable after retry: ${violation}`);
     else {
+      for (const problem of writer.outcomeBubbleShape(text, fixture.facts.link ?? '')) {
+        failures.push(`shape: ${problem}`);
+      }
       const verdict = await judge(fixture.id, {
         facts: fixture.facts,
         text,
@@ -299,12 +322,16 @@ async function main() {
   console.info(
     `live API calls this run: ${cost.liveCalls} | estimated cost: $${totalUsd(cost).toFixed(4)} USD`,
   );
-  if (misses.length > 0) {
-    console.error(
-      `cache miss in --cached-only mode for ${misses.length} writer call(s). Record live with --max-usd, then commit the cache:\n  ${misses.join('\n  ')}`,
-    );
-    process.exit(1);
-  }
+  const recorded = cachedOnly
+    ? rerecordGate({
+        pending,
+        stale,
+        unexpected,
+        listed: SIGNUP_OUTCOME_REPLY_NEEDS_RERECORD,
+        knownIds: SIGNUP_OUTCOME_REPLY_FIXTURES.map((fixture) => fixture.id),
+      })
+    : { ok: true, lines: [] };
+  for (const line of recorded.lines) console.info(line);
   const gate = expectedFailGate(
     results.map((r) => ({ id: r.fixture.id, failed: r.failures.length > 0 })),
     cachedOnly ? EXPECTED_FAIL : [],
@@ -312,7 +339,7 @@ async function main() {
     'VIL-683',
   );
   for (const line of gate.lines) console.info(line);
-  process.exit(gate.ok ? 0 : 1);
+  process.exit(recorded.ok && gate.ok ? 0 : 1);
 }
 
 main().catch((err) => {

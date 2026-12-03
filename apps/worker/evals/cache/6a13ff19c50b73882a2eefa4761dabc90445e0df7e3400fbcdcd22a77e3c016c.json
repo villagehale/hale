@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Le paiement n'a pas été approuvé, donc rien n'a été payé.\n\nJ'ai laissé une fenêtre ouverte sur le site du fournisseur, pour la séance du sam. 9 h 30. Elle ne réserve aucune place.\n\nTu peux payer toi-même depuis cette fenêtre, elle reste ouverte 5 minutes :\n\nhttps://live.browser-use.com/s/fixture-live-view-token"
+  },
+  "latencyMs": 4879,
+  "usage": {
+    "input_tokens": 288,
+    "output_tokens": 362,
+    "cache_read_input_tokens": 4062,
+    "cache_creation_input_tokens": 0
+  }
+}

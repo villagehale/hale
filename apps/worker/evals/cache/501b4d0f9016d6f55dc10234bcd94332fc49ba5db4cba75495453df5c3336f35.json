@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "I got stuck on the Sat 9:30 AM sign-up.\n\nThe price changed on their site, and I couldn't read the new one.\n\nI didn't go any further, so nothing is booked yet.\n\nCheck the new price here and sign up if it works for you:\n\nhttps://register.example-rec.test/activity/42"
+  },
+  "latencyMs": 1197,
+  "usage": {
+    "input_tokens": 143,
+    "output_tokens": 118,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

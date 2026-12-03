@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Je suis passé voir la séance du samedi 9 h 30.\n\nElle est complète, il ne reste aucune place.\n\nVoici la page d'inscription du site :\n\nhttps://register.example-rec.test/activity/42"
+  },
+  "latencyMs": 1130,
+  "usage": {
+    "input_tokens": 134,
+    "output_tokens": 88,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

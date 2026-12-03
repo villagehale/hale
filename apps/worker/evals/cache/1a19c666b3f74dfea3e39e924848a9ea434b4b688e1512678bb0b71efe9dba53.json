@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "I got through to the end of the Sat 9:30 AM sign-up.\n\nBut I couldn't confirm it went through.\n\nCan you check on their page?\n\nhttps://register.example-rec.test/activity/42"
+  },
+  "latencyMs": 1118,
+  "usage": {
+    "input_tokens": 139,
+    "output_tokens": 82,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

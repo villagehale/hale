@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "I got to the payment step for Sat 9:30 AM, but the payment wasn't approved.\n\nNothing was paid, and I haven't confirmed a spot.\n\nI left a browser open on their site. It holds no spot, and it stays open about 5 minutes. You can pay there:\n\nhttps://live.browser-use.com/s/fixture-live-view-token"
+  },
+  "latencyMs": 2253,
+  "usage": {
+    "input_tokens": 144,
+    "output_tokens": 130,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

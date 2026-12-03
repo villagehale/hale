@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Je suis arrivé jusqu'au paiement pour la séance du sam. 9 h 30.\n\nLe paiement, c'est ton étape : je n'ai rien payé.\n\nJ'ai laissé une fenêtre ouverte sur le site du fournisseur, à la page du panier. Elle ne réserve aucune place et reste ouverte environ 12 minutes.\n\nhttps://live.browser-use.com/s/fixture-live-view-token"
+  },
+  "latencyMs": 2158,
+  "usage": {
+    "input_tokens": 164,
+    "output_tokens": 165,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

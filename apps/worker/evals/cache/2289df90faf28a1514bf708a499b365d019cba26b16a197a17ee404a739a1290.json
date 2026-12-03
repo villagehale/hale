@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "J'ai ouvert la page d'inscription pour le cours de samedi 9 h 30.\n\nLe site me demande de passer un captcha, et ça, seul toi peux le faire.\n\nJe n'ai pas pris de place pour l'instant.\n\nVoilà le lien pour reprendre là où j'en suis :\n\nhttps://live.browser-use.com/s/fixture-live-view-token"
+  },
+  "latencyMs": 1912,
+  "usage": {
+    "input_tokens": 143,
+    "output_tokens": 147,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

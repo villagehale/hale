@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Je suis arrivĂ© jusqu'au paiement pour le crĂ©neau de sam. 9 h 30.\n\nJe n'ai rien payĂ© : le paiement, c'est Ă  toi de le faire.\n\nJ'ai laissĂ© une fenĂȘtre ouverte sur le site, sur la page du panier. Elle ne garde aucune place.\n\nElle reste ouverte environ 12 minutes, tu peux finir lĂ -dedans :\n\nhttps://live.browser-use.com/s/fixture-live-view-token"
+  },
+  "latencyMs": 5127,
+  "usage": {
+    "input_tokens": 286,
+    "output_tokens": 392,
+    "cache_read_input_tokens": 4062,
+    "cache_creation_input_tokens": 0
+  }
+}
