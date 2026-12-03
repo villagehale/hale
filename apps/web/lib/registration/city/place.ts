@@ -6,6 +6,7 @@ import {
   DISTRICT_REGISTRATION_CITY,
   type TorontoDistrict,
   districtForFsa,
+  lookupTorontoDistrict,
   municipalitiesForFsa,
 } from '../fsa-municipalities';
 
@@ -28,7 +29,9 @@ import {
  *
  * A family placed in the city that registers by district (Toronto) with no district of
  * its own (no postal code, or a parent who texted the city's name) is `no_district`: any
- * one morning on that page is another district's.
+ * one morning on that page is another district's. A postal code whose delivery units
+ * fall on two mornings is `district_ambiguous`: the city is known, and neither morning
+ * is theirs until they say which part.
  */
 export interface OwnCity {
   city: string;
@@ -44,6 +47,7 @@ export type CityPlace = Omit<OwnCity, 'residencyKnown'>;
 
 export type OwnCityRead =
   | { status: 'known'; place: OwnCity }
+  | { status: 'unknown'; reason: 'district_ambiguous'; place: CityPlace }
   | { status: 'unknown'; reason: PlaceUnknown | 'no_district' };
 
 type PlaceRow = Parameters<typeof searchPlaceOf>[0];
@@ -88,6 +92,25 @@ export async function ownCityOfRow(row: PlaceRow): Promise<OwnCityRead> {
   if (place.city === undefined) return { status: 'unknown', reason: 'unmapped' };
   const country = postalCountryOf(place.country);
   const refined = refinements(row, country, place.city);
+  const postal = row.postalCode?.trim() || row.areaCoarse?.trim();
+  const token = postal ? matchPostalToken(postal) : null;
+  if (
+    country === 'CA' &&
+    token?.country === 'CA' &&
+    lookupTorontoDistrict(token.areaKey).status === 'ambiguous' &&
+    folded(place.city) === folded(DISTRICT_REGISTRATION_CITY)
+  ) {
+    return {
+      status: 'unknown',
+      reason: 'district_ambiguous',
+      place: {
+        city: place.city,
+        provinceOrState: place.provinceOrState ?? null,
+        country: place.country,
+        district: null,
+      },
+    };
+  }
   if (
     country === 'CA' &&
     refined.district === null &&

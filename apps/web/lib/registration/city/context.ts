@@ -2,6 +2,7 @@ import { type Database, schema } from '@hale/db';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { RegistrationWindowContext } from '~/lib/channel/coach/registration-context';
 import { matchPostalToken } from '~/lib/channel/off-domain/place';
+import { torontoDistrictName } from '../fsa-municipalities';
 import type { VerifiedRegistrationReading } from '../live-reading';
 import { winterCycleLabel } from './cycle';
 import { ownCityRegistrationEnabled } from './flag';
@@ -172,7 +173,7 @@ export async function ownCityRegistrationContext(
   if (facts === null) return [];
   return [
     {
-      town: facts.town,
+      town: torontoDistrictName(own.place.district) ?? facts.town,
       programs: facts.programs,
       opensFor: facts.opensFor,
       residentsFirst: facts.generalOpens !== null,

@@ -213,6 +213,7 @@ import {
   channelScheduleReader,
   createTurnOfferLedger,
 } from './tools';
+import { type CoachRegistrationDistrict, loadCoachRegistrationDistrict } from './toronto-district';
 import { augmentCoachSkillForVoiceMemos, replyAsVoiceMemoTool } from './voice-memo-tool';
 
 /**
@@ -312,6 +313,12 @@ export interface ChannelCoachPorts {
     parentUserId: string,
     now: Date,
   ): Promise<RegistrationWindowContext[]>;
+  /**
+   * The Toronto district the family's postal area names. Optional, and absent
+   * from the prompt when the area is not a Toronto FSA, so other turns keep
+   * their prompt bytes. A group turn never receives it.
+   */
+  loadRegistrationDistrict?(familyId: string): Promise<CoachRegistrationDistrict | null>;
   /** Where the family is for the health line (VIL-589): a 1:1 turn's `helpLines` are
    * `healthLineFacts` of it, so 811 reaches only a family placed where 811 is a health
    * line. Required: a coach that cannot place a family must say so with null. */
@@ -654,27 +661,38 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
       }
       const loadTimeZone = ports.loadTimeZone;
       const loadForecast = ports.loadForecast;
-      const [transcript, children, registrationWindows, timeZone, forecast, healthPlace] =
-        await Promise.all([
-          readOr('loadTranscript', () => ports.loadTranscript(turn.conversationId), []),
-          readOr('loadChildren', () => ports.loadChildren(turn.familyId), []),
-          readOr(
-            'loadRegistrationWindows',
-            () => ports.loadRegistrationWindows(turn.familyId, turn.parentUserId, now),
-            [],
-          ),
-          loadTimeZone ? readOr('loadTimeZone', () => loadTimeZone(turn.familyId), null) : null,
-          withinBudget(
-            'forecast',
-            loadForecast ? readOr('loadForecast', () => loadForecast(turn.familyId), []) : [],
-            [] as ForecastDay[],
-          ),
-          // A group reply goes to everyone in it, so the province a health line names is not
-          // said there: a group turn is told the lines for a family Hale cannot place.
-          turn.audience === 'group'
-            ? null
-            : readOr('loadHealthPlace', () => ports.loadHealthPlace(turn.familyId), null),
-        ]);
+      const loadRegistrationDistrict = ports.loadRegistrationDistrict;
+      const [
+        transcript,
+        children,
+        registrationWindows,
+        timeZone,
+        forecast,
+        healthPlace,
+        registrationDistrict,
+      ] = await Promise.all([
+        readOr('loadTranscript', () => ports.loadTranscript(turn.conversationId), []),
+        readOr('loadChildren', () => ports.loadChildren(turn.familyId), []),
+        readOr(
+          'loadRegistrationWindows',
+          () => ports.loadRegistrationWindows(turn.familyId, turn.parentUserId, now),
+          [],
+        ),
+        loadTimeZone ? readOr('loadTimeZone', () => loadTimeZone(turn.familyId), null) : null,
+        withinBudget(
+          'forecast',
+          loadForecast ? readOr('loadForecast', () => loadForecast(turn.familyId), []) : [],
+          [] as ForecastDay[],
+        ),
+        // A group reply goes to everyone in it, so the province a health line names is not
+        // said there: a group turn is told the lines for a family Hale cannot place.
+        turn.audience === 'group'
+          ? null
+          : readOr('loadHealthPlace', () => ports.loadHealthPlace(turn.familyId), null),
+        turn.audience === 'group' || !loadRegistrationDistrict
+          ? null
+          : readOr('loadRegistrationDistrict', () => loadRegistrationDistrict(turn.familyId), null),
+      ]);
       const localDay = localDayContext(timeZone ? familyLocalNow(now, timeZone) : null, forecast);
       const emailReader = turn.audience !== 'group' ? ports.emailReader : undefined;
       // VIL-524 / VIL-567. Only a nearby-find turn gets the find addenda. A model reads
@@ -901,6 +919,9 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         // first, each saying whether Hale's ladder is already on it. Empty for a family
         // outside the covered set — and then the skill has nothing to claim.
         registrationWindows,
+        // The postal area's Toronto district. Absent unless the area names one, or
+        // spans two mornings, so a non-Toronto turn's prompt bytes stay the same.
+        ...(registrationDistrict ? { registrationDistrict } : {}),
         // The only help lines the reply may name (VIL-589), chosen for where the family is.
         // 811 is Ontario's nurse line and the call-before-you-dig line in the US.
         helpLines: healthLineFacts(healthPlace).facts,
@@ -1743,6 +1764,14 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
         DEFAULT_TIMEZONE,
         now,
       ),
+    loadRegistrationDistrict: (familyId) =>
+      loadCoachRegistrationDistrict(database, familyId).catch((err: unknown) => {
+        console.error(
+          { fault: err instanceof Error ? err.name : typeof err },
+          'coach: registration district unavailable',
+        );
+        return null;
+      }),
     buildTools: (
       turn,
       onDraft,

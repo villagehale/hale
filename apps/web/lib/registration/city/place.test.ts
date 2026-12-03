@@ -59,6 +59,19 @@ describe('ownCityOfRow', () => {
     expect(own).toMatchObject({ status: 'known', place: { residencyKnown: true } });
   });
 
+  it('does not place an FSA that spans both mornings in either one', async () => {
+    expect(await ownCityOfRow(row({ postalCode: 'M4N 1B2' }))).toEqual({
+      status: 'unknown',
+      reason: 'district_ambiguous',
+      place: {
+        city: 'Toronto',
+        provinceOrState: 'Ontario',
+        country: 'Canada',
+        district: null,
+      },
+    });
+  });
+
   it('places a family in the district city with no district nowhere, so no district morning is theirs', async () => {
     expect(await ownCityOfRow(row({ city: 'Toronto' }))).toEqual({
       status: 'unknown',

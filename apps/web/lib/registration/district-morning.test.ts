@@ -97,4 +97,11 @@ describe('a Toronto district morning on the first radar reply (VIL-360)', () => 
     expect(firstReply('M8V 1A1').district).toBe('etobicoke_york');
     expect(firstReply('M5V 3A8').district).toBe('toronto_east_york');
   });
+
+  it('claims neither morning for an FSA that spans both', () => {
+    const reply = firstReply('M4N 1B2');
+    expect(reply.district).toBeNull();
+    expect(reply.text).not.toContain('Dec 8');
+    expect(reply.text).not.toContain('Dec 9');
+  });
 });

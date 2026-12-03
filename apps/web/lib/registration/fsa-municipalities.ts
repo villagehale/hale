@@ -214,18 +214,42 @@ const NON_TORONTO_M_FSAS = new Set(['M0R', 'M7R']);
  */
 export type TorontoDistrict = 'etobicoke_york' | 'north_york' | 'scarborough' | 'toronto_east_york';
 
+/** The name the city page uses for a district. Former York registers with Etobicoke. */
+export const TORONTO_DISTRICT_NAME: Record<TorontoDistrict, string> = {
+  toronto_east_york: 'Toronto and East York',
+  etobicoke_york: 'Etobicoke York',
+  north_york: 'North York',
+  scarborough: 'Scarborough',
+};
+
 /** The national postal table's name (off-domain/postal-cities) for the city every Toronto
  * FSA is in. It registers by district, on different mornings, so a family placed there
  * with no district of its own has no morning Hale can call theirs. */
 export const DISTRICT_REGISTRATION_CITY = 'Toronto';
 
 /**
- * FSA → district, transcribed from the neighbourhood names on
- * https://en.wikipedia.org/wiki/List_of_postal_codes_of_Canada:_M (read 2026-09-23).
+ * FSA → district.
+ *
+ * Neighbourhood: https://en.wikipedia.org/wiki/List_of_postal_codes_of_Canada:_M
+ * (read 2026-09-23, and again 2026-12-03). Former municipality, per delivery
+ * code: the Service Canada postal-code file
+ * (https://srv129.services.gc.ca/rbin/eng/postalcode.aspx, sampled 2026-12-03).
+ * Which former city registers on which morning: the City of Toronto registration
+ * page (https://www.toronto.ca/explore-enjoy/parks-recreation/program-activities/register-for-recreation-activities/,
+ * read 2026-12-03). Winter recreation opens Tuesday December 8 at 7 a.m. for
+ * Toronto, East York and Etobicoke, and Wednesday December 9 at 7 a.m. for
+ * North York and Scarborough. The December 8 in-person list includes York
+ * Recreation Centre, so former York is the December 8 morning (`etobicoke_york`).
+ *
+ * A Service Canada row that pairs a specific former city with TORONTO on the
+ * same code is the amalgamation twin. The specific name decides that code.
+ * TORONTO alone, EAST YORK, ETOBICOKE and YORK are December 8. NORTH YORK and
+ * SCARBOROUGH are December 9. An FSA whose codes then fall on both mornings is
+ * not given either one.
  *
  * The second letter is NOT a district. M4 is East York and old Toronto except
- * M4A (Victoria Village, North York). M6 is west Toronto and York except M6A,
- * M6B and M6L (North York). M9 is Etobicoke and York except M9L and M9M (North
+ * M4A (Victoria Village, North York). M6 is west Toronto and York except M6A
+ * and M6L (North York). M9 is Etobicoke and York except M9L and M9M (North
  * York). An unassigned code (M1A, and the rest of the gaps in that table) is
  * absent here and resolves to no district — the matcher then keeps the
  * city-wide row rather than guessing a morning.
@@ -270,11 +294,8 @@ const TORONTO_DISTRICT_FSAS: Readonly<Record<TorontoDistrict, readonly string[]>
     'M3N',
     // Victoria Village. M4 otherwise is East York and old Toronto.
     'M4A',
-    // Bedford Park / Lawrence Manor East.
-    'M5M',
-    // Lawrence Manor, Glencairn, Maple Leaf. M6 otherwise is west Toronto and York.
+    // Lawrence Manor and Maple Leaf. Glencairn (M6B) is split across mornings.
     'M6A',
-    'M6B',
     'M6L',
     // Humber Summit and Emery. M9 otherwise is Etobicoke and York.
     'M9L',
@@ -293,18 +314,16 @@ const TORONTO_DISTRICT_FSAS: Readonly<Record<TorontoDistrict, readonly string[]>
     'M9R',
     'M9V',
     'M9W',
-    // Former City of York, which sits in Etobicoke York community council.
+    // Former City of York. York and old Toronto are the same registration morning.
+    // Caledonia-Fairbanks (M6E), Del Ray (M6M) and Weston (M9N) also contain
+    // North York codes, so they are not in this list.
     'M6C',
-    'M6E',
-    'M6M',
     'M6N',
-    'M9N',
   ],
   toronto_east_york: [
-    // East York
+    // East York. Leaside (M4G) also has North York codes, so it is not here.
     'M4B',
     'M4C',
-    'M4G',
     'M4H',
     'M4J',
     // East Toronto, including the Eastern Avenue business-reply enclave.
@@ -313,14 +332,12 @@ const TORONTO_DISTRICT_FSAS: Readonly<Record<TorontoDistrict, readonly string[]>
     'M4L',
     'M4M',
     'M7Y',
-    // Central Toronto — old Toronto, not North York. Lawrence Park (M4N) is here.
-    'M4N',
+    // Central Toronto. Lawrence Park (M4N) and Roselawn (M5N) also have North York codes.
     'M4P',
     'M4R',
     'M4S',
     'M4T',
     'M4V',
-    'M5N',
     'M5P',
     'M5R',
     // Downtown, Queen's Park, and the Stn A post-office enclave.
@@ -353,6 +370,24 @@ const TORONTO_DISTRICT_FSAS: Readonly<Record<TorontoDistrict, readonly string[]>
   ],
 };
 
+/**
+ * FSAs whose Service Canada codes fall on both registration mornings (sampled
+ * 2026-12-03). A code that lists only TORONTO and a code that lists only NORTH
+ * YORK are different mornings. One or two codes on the other morning is enough:
+ * the FSA is what Hale has on file, and assigning the majority morning would
+ * still hand the other codes the wrong day.
+ *
+ *   M4G Leaside — East York, except M4G 1H1 and M4G 1J1 which also name North York
+ *   M4N Lawrence Park — Toronto-only codes and North York-only codes
+ *   M5M Bedford Park — Toronto-only codes and North York-only codes
+ *   M5N Roselawn — Toronto-only codes and North York-only codes
+ *   M6B Glencairn — Toronto-only codes and North York-only codes
+ *   M6E Caledonia-Fairbanks — York/Toronto, except M6E 3B2 which names North York
+ *   M6M Del Ray / Mount Dennis — York/Toronto codes and North York-only codes
+ *   M9N Weston — York codes and North York-only codes
+ */
+const AMBIGUOUS_TORONTO_FSAS = new Set(['M4G', 'M4N', 'M5M', 'M5N', 'M6B', 'M6E', 'M6M', 'M9N']);
+
 const FSA_TORONTO_DISTRICT: ReadonlyMap<string, TorontoDistrict> = (() => {
   const map = new Map<string, TorontoDistrict>();
   for (const [district, fsas] of Object.entries(TORONTO_DISTRICT_FSAS) as [
@@ -369,13 +404,53 @@ const FSA_TORONTO_DISTRICT: ReadonlyMap<string, TorontoDistrict> = (() => {
   return map;
 })();
 
+export type TorontoDistrictLookup =
+  | { status: 'resolved'; district: TorontoDistrict }
+  | { status: 'ambiguous' }
+  | { status: 'none' };
+
+function fsaKey(fsa: string): string {
+  return fsa.replace(/\s+/g, '').toUpperCase().slice(0, 3);
+}
+
+/**
+ * The Toronto registration district a postal area names.
+ *
+ * `resolved` is one district. `ambiguous` is an FSA whose delivery codes fall on
+ * both registration mornings, so neither morning is this family's. `none` is
+ * not a Toronto neighbourhood code (including an unassigned M code). A full
+ * postal code uses its FSA: the district is the area, not one retired delivery
+ * unit.
+ */
+export function lookupTorontoDistrict(fsa: string): TorontoDistrictLookup {
+  const key = fsaKey(fsa);
+  if (!/^[A-Z]\d[A-Z]$/.test(key)) return { status: 'none' };
+  if (AMBIGUOUS_TORONTO_FSAS.has(key)) return { status: 'ambiguous' };
+  const district = FSA_TORONTO_DISTRICT.get(key);
+  return district ? { status: 'resolved', district } : { status: 'none' };
+}
+
+/** The public name of a district slug, or null when the slug is not one. */
+export function torontoDistrictName(district: string | null): string | null {
+  if (
+    district === 'toronto_east_york' ||
+    district === 'etobicoke_york' ||
+    district === 'north_york' ||
+    district === 'scarborough'
+  ) {
+    return TORONTO_DISTRICT_NAME[district];
+  }
+  return null;
+}
+
 /**
  * The Toronto registration district a validated FSA belongs to, or null when it
- * is not a Toronto neighbourhood code. A null here is "no district morning" —
- * the matcher keeps the city-wide row — never a guess at the nearer one.
+ * does not name exactly one. Null covers an unassigned code and an FSA that
+ * straddles two mornings. Callers that have to ask use `lookupTorontoDistrict`.
  */
 export function districtForFsa(fsa: string): TorontoDistrict | null {
-  return FSA_TORONTO_DISTRICT.get(fsa) ?? null;
+  const looked = lookupTorontoDistrict(fsa);
+  return looked.status === 'resolved' ? looked.district : null;
 }
 
 /**

@@ -6,6 +6,7 @@ import { readWindows } from '~/lib/channel/intake/radar';
 import { townLabel } from '~/lib/channel/intake/radar-voice';
 import { formatWhenPhrase } from '~/lib/format/datetime';
 import { ownCityRegistrationContext } from '~/lib/registration/city/context';
+import { torontoDistrictName } from '~/lib/registration/fsa-municipalities';
 import {
   type RegistrationMatch,
   matchRegistrationWindows,
@@ -119,7 +120,7 @@ export async function loadRegistrationWindows(
         ? null
         : formatWhenPhrase(match.generalOpenAt, timeZone, now);
     return {
-      town: townLabel(match.window.municipality),
+      town: torontoDistrictName(match.window.district) ?? townLabel(match.window.municipality),
       programs: [
         ...new Set(
           match.cycleWindows.map((w) => `${w.cycleLabel} ${PROGRAM_DOMAIN_LABEL[w.programDomain]}`),

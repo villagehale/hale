@@ -1248,7 +1248,7 @@ describe('one transient failure never cancels a known date or a waiting tell', (
       {
         name: 'known page unconfirmed + a residents-only page for a district family',
         postal: 'M2N 0A1',
-        town: 'Toronto',
+        town: 'North York',
         lookup: () =>
           scripted({
             search: () => ({
