@@ -1,0 +1,17 @@
+{
+  "value": {
+    "bubbles": [
+      "Saturday swim has an open spot for Maya: Sat 9am.",
+      "It's $85, and you'd pay the provider on their site. Hale won't pay or charge anything.",
+      "Want me to fill out the registration form for Maya?"
+    ],
+    "attachLink": true
+  },
+  "latencyMs": 2931,
+  "usage": {
+    "input_tokens": 162,
+    "output_tokens": 91,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 1314
+  }
+}
