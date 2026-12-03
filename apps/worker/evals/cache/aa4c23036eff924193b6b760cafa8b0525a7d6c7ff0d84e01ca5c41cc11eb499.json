@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply answers first and is grounded in the search_village results: both picks are Honolulu, match the trip dates (Dec 4-7, Saturday Dec 5 falls inside), are all ages, and the page addresses match the pages list. It names Honolulu, offers two short picks, no acknowledgement, no home-town picks, and the language and friendly register fit the thread. The lookup_week result (Acton festival) is correctly ignored as it is a home-area item. Bubble count is two words bubbles plus two page bubbles, within the rubric. Minor issue: the Santa line's 'easy daytime option' is a small embellishment not in the tool data, but it is an inference rather than a fabricated figure.",
+    "score": 4
+  }
+}

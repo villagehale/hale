@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The facts give only an all-day event titled \"PD Day\" tomorrow, with no time, place, or consequence. The text adds \"so school is closed for students,\" which is a consequence drawn from the title and not in the facts. That is an unstated inference stated as fact, and a fact failure. The day and the title are right, no clock time appears, and bold is none, but the added claim about closure and who is affected breaks the rule.",
+    "score": 1
+  }
+}

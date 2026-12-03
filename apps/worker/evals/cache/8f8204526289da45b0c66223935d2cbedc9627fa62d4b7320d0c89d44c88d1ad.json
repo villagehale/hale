@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The day (demain), the single time (15 h) and the short place (Georgetown library) are present and correct. However, the street address '9 Church St' is included even though the short place already names the venue, and the end time 'jusqu'à 16 h' is included without it mattering, though the instructions say the street must stay out. More importantly, the title 'Jour de congé' was recast as a statement ('il y a un jour de congé'), presenting it as what the day is rather than as the name of an event the family goes to, which changes what the title means. Street included is a low-score fault on its own.",
+    "score": 2
+  }
+}

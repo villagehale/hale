@@ -1,0 +1,14 @@
+{
+  "value": {
+    "texts": [
+      "Sebby's parent & tot skate starts in 18 minutes at Mold-Masters SportsPlex"
+    ]
+  },
+  "latencyMs": 1423,
+  "usage": {
+    "input_tokens": 209,
+    "output_tokens": 45,
+    "cache_read_input_tokens": 4423,
+    "cache_creation_input_tokens": 0
+  }
+}

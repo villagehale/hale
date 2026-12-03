@@ -1,0 +1,15 @@
+{
+  "value": {
+    "texts": [
+      "Tomorrow morning at 10 Theo's got the Montessori tour at Little Oaks Montessori.",
+      "And Léa has Storytime in the afternoon, 1:30 over at the Georgetown Branch."
+    ]
+  },
+  "latencyMs": 1734,
+  "usage": {
+    "input_tokens": 307,
+    "output_tokens": 79,
+    "cache_read_input_tokens": 4423,
+    "cache_creation_input_tokens": 0
+  }
+}

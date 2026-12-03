@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The facts have one event: Toddler Storytime for Léa, today at 1:30 PM (45 minutes away) at Maple Branch Library. The text never mentions it. It instead describes \"Jour de congé at 3:00\" and says tomorrow is a day off with breathing room, none of which is in the facts. That is an invented event, an invented time and an invented day off, and it implies the family has free time when a timed event is coming. The real event's day, time, short place and who it is for are all missing. It reads like a notice, not a friend texting. Bold is none, which is fine.",
+    "score": 1
+  }
+}

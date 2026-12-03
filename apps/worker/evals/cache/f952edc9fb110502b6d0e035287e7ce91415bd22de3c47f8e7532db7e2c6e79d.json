@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text states the event (PD Day) and its day (tomorrow, which is correct from Sunday). It is all-day, so there is no clock time, correctly. No place or end was given and none was invented. The title is kept as the event's name, and no consequence is inferred (no claim about school being closed or who is affected). It is one short fact that fits in two lines. [bold] is none, which is fine.",
+    "score": 5
+  }
+}

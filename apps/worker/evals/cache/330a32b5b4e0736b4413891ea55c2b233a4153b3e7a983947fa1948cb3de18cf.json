@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply answers first, is grounded in the toolResults (Gellert Tuesdays/Thursdays 6pm, 3 spots left; SportsPlex Wednesdays 5:30pm, full with waitlist), uses the correct place Georgetown, and matches the English thread in a friendly register. One weakness: the user asked for weekday evening classes, and the reply does not note that Gellert's Tuesday/Thursday slots and SportsPlex's Wednesday slot are the only results, nor explicitly confirm they fit the child's age (Sebby is 30 months, within both ranges). The page addresses sit as bare links, which is acceptable given code handles bubbles. Overall solid with a minor gap in framing.",
+    "score": 4
+  }
+}

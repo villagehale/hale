@@ -1,0 +1,14 @@
+{
+  "value": {
+    "texts": [
+      "Sebby今天傍晚的EarlyON节日晚餐,一个小时后就开始啦,在Acton Arena。"
+    ]
+  },
+  "latencyMs": 1612,
+  "usage": {
+    "input_tokens": 196,
+    "output_tokens": 52,
+    "cache_read_input_tokens": 4423,
+    "cache_creation_input_tokens": 0
+  }
+}

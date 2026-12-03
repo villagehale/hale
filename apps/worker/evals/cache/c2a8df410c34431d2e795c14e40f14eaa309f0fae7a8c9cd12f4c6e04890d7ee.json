@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text does not describe the actual event at all. The facts have one event, Parent & Tot Skate for Léa tomorrow at 10:30 AM at Mold-Masters SportsPlex, but the text talks about 'Jour de congé at 3:00', an event and time that do not exist in the facts. The real event, its 10:30 AM start, the short place and Léa's name are all missing. It also invents a day off and says there is 'a bit of breathing room' although the day has a timed event, which implies a free day. Bold is none, which is fine, but the facts are badly wrong.",
+    "score": 1
+  }
+}

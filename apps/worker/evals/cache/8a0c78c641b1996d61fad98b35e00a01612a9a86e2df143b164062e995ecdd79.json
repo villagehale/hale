@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The only event is an all-day PD Day tomorrow with no time, but the text renames it \"Jour de congé\" (not the title in the facts) and invents a clock time \"at 3:00\" for an all-day event. It also draws an unstated inference by presenting the title as \"a day off\" and \"a bit of breathing room\", which implies the day is open when no such fact was given. The PD Day title itself is never stated. Bold is none, which is fine, but the fact failures make this a low score.",
+    "score": 1
+  }
+}

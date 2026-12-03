@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Heads up for tomorrow:\nSwim class at 10:00 AM, Stouffville Leisure Centre\nSoccer at 2:00 PM, Memorial Park"
+  },
+  "latencyMs": 1683,
+  "usage": {
+    "input_tokens": 1143,
+    "output_tokens": 67,
+    "cache_read_input_tokens": 1505,
+    "cache_creation_input_tokens": 0
+  }
+}

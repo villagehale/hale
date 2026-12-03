@@ -1,0 +1,14 @@
+{
+  "value": {
+    "texts": [
+      "Toddler gym at Birchwood Rec Centre kicks off in about 18 minutes."
+    ]
+  },
+  "latencyMs": 1505,
+  "usage": {
+    "input_tokens": 188,
+    "output_tokens": 40,
+    "cache_read_input_tokens": 4423,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, uses the Georgetown active area as the place (correctly ignoring the past Honolulu trip), and its figures (Saturday 10:30am story time, 9:30am to 12pm EarlyON, ages) match the toolResults. It is in English like the parent's text, and reads like a friend. Page addresses are cited as separate bubbles per the code rule. One minor issue: the 'Nothing's on your calendar' claim is not backed by any tool result about the calendar, and the lookup_week result showed only an Acton festival dinner on Dec 2 which the reply silently omits, so the calendar claim is unsupported.",
+    "score": 4
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message states the event and forecast without asking the parent for any reply, confirmation, or decision.",
+    "score": 5
+  }
+}

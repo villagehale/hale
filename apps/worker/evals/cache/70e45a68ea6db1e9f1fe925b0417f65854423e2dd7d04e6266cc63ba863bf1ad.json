@@ -1,0 +1,15 @@
+{
+  "value": {
+    "texts": [
+      "明天上午11点有图书馆的故事时间,在Georgetown library。",
+      "下午5:30还有足球,在Riverside Field。"
+    ]
+  },
+  "latencyMs": 1534,
+  "usage": {
+    "input_tokens": 304,
+    "output_tokens": 54,
+    "cache_read_input_tokens": 4423,
+    "cache_creation_input_tokens": 0
+  }
+}

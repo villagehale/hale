@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011ChfP7MUErLKHvTXVtiupU",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSrQYKEAgUGAI4AUIIdGhpbmtpbmcSDP9vBzmSb4kih79fchoMHVDPYn146sWysdJDIjC+QiM8dfWaQ77lcSyuaD/0rTkeePV1IZsnfTFeS7sFSCyxtiLkFjs6qhyN5dpL1p0qygWhIVCbWKEHwZMZEa/DjDKq/Cr0g70nWOQgLUiaQSjJ/jZBSbqeUDMDncUuWyL1OS0xAxpukdFb59+sFkUata7xfr0Hc571Pnpv4vudp+FoZNkGOrhJYVMJMsysNqPgnaJpNACnGthdmlFS06omprfPpsiV/o44tgOiEfWQKRxToShggxU6MprJKyfn5Xze0YGpvEmyZwsgY3V1qkQVSZYozZHsGWKg4NAIOx84dokMUjlt0HI2w62bTTXdV5OBu7/EifMeTsNfPYSPOXKoA382dfzmWXEj9fZpXeemJNcFacmgqxWWiWMtw+6QsJm8xTGUViu9PKDH8/f9CpkackgZPjwCe3DV7ZFXxpTMKhjxilSAPa/T1+eMWhu9mkmJfqSC2hvNjnXsPg9QBKGWQbXxTkDIEIlQYh25+c0UBGThBrhyLj/EFA/MjHcVybptpk0GPIlV6WYMzoup2fY3+YD6Wa0d2DEzufFT2AcIKH/RqPxg3QrxugRIfOGu5LUQDoY7ATfn2FVjjyhlw4/eaTB9MUfPiFl0Wa1xBg8lrxQtM8pWzDLqX6+C/xta+rDdCvfhKbisxcLw51rqGpNaFv5FBi1YED3Z0bQ3Nc6JQOqAqie/+fU2xvzUtYlsQBLJDKiaLiGH897T8T9W6y+RYFlaRBFL6Z9P54EC3TaHSieB7qOqzWuLyCRRX9VIXjC7u5gMlhphXA7eScJMWqJ/h/Gas39d0j/utVw6dlzd+QYxRQ+wqYCQ73aDVRQvKajf5gXNWbXqqEUOhaACA3qq09UkvfPO46RQI8zpwn5283QYuhdFs+uFya6rCLoo8XzXV+fnsjDmrnuYMZ5s+dtHNtwnadSsKtVwToVsoP1RtVhdFLMP7cLpMGUnvFCLwTMCLsEfZDs/eaukzzT89NThg1ayXlnVvwG88whNQT/DPQC1JSvWa4o3pV6MgIAYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "周日下午 2:00 Danforth Library 有 Toddler music circle，室内、免费，适合 1 到 3 岁，正好适合你家 20 个月的宝宝。[link-60f088]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 3000,
+      "cache_read_input_tokens": 22386,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 3000,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 107,
+      "output_tokens_details": {
+        "thinking_tokens": 37
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

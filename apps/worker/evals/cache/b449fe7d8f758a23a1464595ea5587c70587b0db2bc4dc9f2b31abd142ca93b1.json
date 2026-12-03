@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Both events are present with correct day (Monday/tomorrow), one time each, correct AM/PM (10:30 in the morning, 1:30 in the afternoon), and the short place; no street, no end, nothing invented. Name Léa is given in the sentence, not as a parenthetical. Titles are kept as event names. They are split into separate short texts rather than one long block, and each fits within two short lines. Bold is none, which is fine. The opener \"busy-ish Monday\" is a light read adding no new fact. Voice reads casual, like a friend texting.",
+    "score": 5
+  }
+}

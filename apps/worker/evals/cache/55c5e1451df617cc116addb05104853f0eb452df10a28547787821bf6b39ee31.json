@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Heads up, pickup is in about an hour, at BUS STOP 14, King St."
+  },
+  "latencyMs": 1325,
+  "usage": {
+    "input_tokens": 1078,
+    "output_tokens": 35,
+    "cache_read_input_tokens": 1505,
+    "cache_creation_input_tokens": 0
+  }
+}

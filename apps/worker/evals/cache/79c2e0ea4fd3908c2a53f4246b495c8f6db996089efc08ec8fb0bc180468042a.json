@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Both events are present with the correct day (tomorrow), one start time each, and the short place; no street or end is included. Text 1 says 'tomorrow morning at 10' (10 AM is correctly morning) for Theo at Little Oaks Montessori. Text 2 says 'in the afternoon, 1:30' (1:30 PM is correctly afternoon) for Léa at the Georgetown Branch. Names appear in the sentence, not as parenthetical labels; no nickname was set. The title 'Montessori tour' is kept as the event's name, and 'Storytime' likewise. Nothing invented, no overlap claimed (none in facts, and the times don't clash), no link, no bold. Each text is one fact and fits in two short lines.",
+    "score": 5
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "value": {
+    "you": [],
+    "address": "none"
+  },
+  "latencyMs": 1299,
+  "usage": {
+    "input_tokens": 65,
+    "output_tokens": 14,
+    "cache_read_input_tokens": 542,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text gives the day (today) and the time as a relative \"in about 3 hours\", which matches minutesUntilStart of 180. The time is said once, with no clock time repeated. No place was given in the facts, so none is missing or invented; no end, street, name label, or invented logistics. Bold is none, which is fine. It is one fact that fits in a single short line. The wording \"starts in about 3 hours\" is correct and not a repeated time.",
+    "score": 5
+  }
+}

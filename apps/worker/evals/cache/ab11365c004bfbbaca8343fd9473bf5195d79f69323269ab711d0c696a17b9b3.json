@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "All facts check out: today is implied by 'in 45 minutes', which matches minutesUntilStart (45); the time is said once (relative only, no clock time repeated); the short place Maple Branch Library is there with no street; Léa is named in the sentence; the end is correctly left out; nothing invented; no overlaps so no clash claim; bold is none, which is fine. Voice reads like a friend texting, one short casual line, not a notice or a filled-in frame. Fits well within two short lines.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text says the event starts 'in about an hour' but minutesUntilStart is 18, so the relative time is wrong. It also states both the relative time and the clock time (10:30 AM), repeating the start. It includes the street address (14 Alder Ave) even though the venue Birchwood Rec Centre was given, and adds the end time (11:15 AM) when it doesn't matter. Bold is none, which is fine.",
+    "score": 1
+  }
+}

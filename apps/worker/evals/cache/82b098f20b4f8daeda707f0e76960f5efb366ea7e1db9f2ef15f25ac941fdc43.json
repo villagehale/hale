@@ -1,0 +1,6 @@
+{
+  "value": {
+    "message": "heads up, Elm Falls winter rec registration opens Dec 1 at 6:30 a.m. for the first group, and everyone else gets in Dec 2 at 6:30 a.m.\nhttps://rec.example.test/winter-registration"
+  },
+  "stopReason": "tool_use"
+}

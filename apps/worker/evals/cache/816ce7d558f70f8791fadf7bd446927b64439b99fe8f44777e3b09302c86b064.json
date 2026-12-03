@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "All facts are right: day (tomorrow morning), one clock time per event, short places, children named in the sentence, no streets or ends, no invented details, no AM/PM errors. The clash CHECK is met: text 2 says the two 'run into each other' (they overlap, not just share a morning) and text 3 gives one next step (who takes which, fitting different children). Each text is one fact and fits two short lines. Bold is none, which is fine.",
+    "score": 5
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "value": {
+    "texts": [
+      "Tomorrow's looking like a full one for Theo and Lu00e9a.",
+      "Theo's got swim at the Mold-Masters SportsPlex, 9 in the morning.",
+      "Lu00e9a has the dentist at 11 in the morning, over at Bright Smiles Dental.",
+      "Then piano for her at Halton Music, 5 in the afternoon."
+    ]
+  },
+  "latencyMs": 1621,
+  "usage": {
+    "input_tokens": 421,
+    "output_tokens": 126,
+    "cache_read_input_tokens": 4423,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "All needed facts are present and correct: the day (tomorrow, Monday), a single clock time (15 h, said once, no relative duplicate), the short place (translated naturally as the Georgetown library), and the title quoted as-is as the event's name. The street and end time are correctly left out, nothing is invented, no closure or free-day inference is drawn, and the text is in French and short enough for two lines. Bold is none, which is fine.",
+    "score": 5
+  }
+}

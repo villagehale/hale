@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, saying the Georgetown weather could not be checked, and gives no invented figure, consistent with the failed lookup_conditions result. It stays in English, the thread's language, and uses a friendly register. The rubric asks for one short bubble, but the reply uses two bubbles, and the second adds the EarlyON dinner detail, which is grounded in lookup_week and relevant to timing the park trip. The 'worth a quick look out the window' advice is reasonable without being a figure. Minor deviation from the single-bubble rubric keeps it from a top score.",
+    "score": 4
+  }
+}

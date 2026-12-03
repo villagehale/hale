@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply answers 'what about today' with today's plan, the EarlyON festival dinner 5 to 7pm at Acton, 15 Wright Ave, which matches the lookup_week result for 2026-12-02. It is grounded, leads with the answer, uses the thread's English, and avoids the weekend trip and apologies. Minor issue: it names Acton rather than the active area Georgetown, but the event's place in the tool result is Acton, so this is accurate.",
+    "score": 5
+  }
+}

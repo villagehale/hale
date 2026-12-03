@@ -1,0 +1,16 @@
+{
+  "value": {
+    "texts": [
+      "Léa's got a busy-ish Monday, heads up",
+      "Parent & Tot Skate is at 10:30 in the morning over at Mold-Masters SportsPlex",
+      "then Toddler Storytime at 1:30 in the afternoon at the Georgetown Branch"
+    ]
+  },
+  "latencyMs": 1725,
+  "usage": {
+    "input_tokens": 322,
+    "output_tokens": 97,
+    "cache_read_input_tokens": 4423,
+    "cache_creation_input_tokens": 0
+  }
+}

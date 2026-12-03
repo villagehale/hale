@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Hey Priya, reminder to book Maya's dentist."
+  },
+  "latencyMs": 1454,
+  "usage": {
+    "input_tokens": 157,
+    "output_tokens": 28,
+    "cache_read_input_tokens": 5007,
+    "cache_creation_input_tokens": 0
+  }
+}
