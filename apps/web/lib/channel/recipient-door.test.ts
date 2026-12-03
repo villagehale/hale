@@ -214,6 +214,8 @@ const DOORS = [
   'lib/signup/plan/notice.ts#signupPlanDepsFromEnv createOutboundTransport',
   'lib/signup/plan/notice.ts#signupPlanPrepDepsFromEnv createOutboundTransport',
   'lib/signup/plan/takeover.ts#takeoverDepsFromEnv createOutboundTransport',
+  'lib/signup/run.ts#sendPriceReask createOutboundTransport if deps.transport ??',
+  'lib/signup/signal.ts#deliverRunOnThread createOutboundTransport if ports.transport ??',
   'lib/travel/sweep.ts#defaultTravelBriefDeps createOutboundTransport',
   'lib/village/intros/run.ts#defaultIntroSweepDeps createOutboundTransport',
   'lib/village/intros/group.ts#createLinqIntroGroupOpener createLinqChat',

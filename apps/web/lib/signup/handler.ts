@@ -29,6 +29,8 @@ export interface AuthorizedSignupHandlerDeps
     | 'approvalAsk'
     | 'announce'
     | 'quiet'
+    | 'browserUseSignup'
+    | 'transport'
   > {
   browser?: SignupBrowser | null;
   deliverGroup?: (input: GroupSignupDelivery) => Promise<'sent' | 'failed' | 'already_sent'>;
@@ -46,6 +48,7 @@ export interface SignupSignalApproval {
   offerId: string;
   approvedByFirstName?: string | null;
   existingThread?: boolean;
+  replyTo?: SignupRunInput['replyTo'];
 }
 
 /**
@@ -133,6 +136,7 @@ export function authorizedSignupHandler(
           askSurface: input.askSurface,
           offerId: input.offerId,
           ...(input.approvedByFirstName ? { approvedByFirstName: input.approvedByFirstName } : {}),
+          ...(input.replyTo ? { replyTo: input.replyTo } : {}),
         },
         {
           ...deps,

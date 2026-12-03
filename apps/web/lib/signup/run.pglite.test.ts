@@ -12,6 +12,8 @@ import {
   it,
   vi,
 } from 'vitest';
+import { phoneBlindIndex } from '~/lib/crypto/blind-index';
+import { encryptString } from '~/lib/crypto/string-cipher';
 import { sentSignupText } from '~/lib/signup/sent-text.fixture';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
 import { browserUseApi } from './browser-use/client';
@@ -832,6 +834,209 @@ describe('authorized signup runner', () => {
     expect(calls.opened).toBe(1);
     expect(calls.submitted).toBe(0);
     expect(await audits(seeded.familyId)).not.toContain('Ada');
+  });
+
+  it('does not say it is filling the form when the class is full', async () => {
+    const seeded = await familyWithOffer({ ageMonths: 36 });
+    const order: string[] = [];
+    const moments: string[] = [];
+    const full: PageSnapshot = {
+      ...SAFE,
+      controls: SAFE.controls.map((control) =>
+        control.name === 'session'
+          ? {
+              ...control,
+              options: [{ value: 'tue-1630', label: 'Tue 4:30', disabled: true }],
+            }
+          : control,
+      ),
+    };
+    const browser: SignupBrowser = {
+      async open() {
+        return {
+          async snapshot() {
+            order.push('snapshot');
+            return full;
+          },
+          async fill() {
+            order.push('fill');
+          },
+          async select() {
+            order.push('select');
+          },
+          async continue() {},
+          async submit() {
+            order.push('submit');
+          },
+          async close() {},
+        };
+      },
+    };
+    const result = await runAuthorizedSignup(
+      db.database,
+      {
+        familyId: seeded.familyId,
+        parentUserId: seeded.parentUserId,
+        body: 'Yes, sign us up',
+        inboundChannelMessageId: await oneToOne(seeded),
+        existingThread: true,
+        now: NOW,
+      },
+      {
+        browser,
+        approvalAsk: {
+          write: async (facts) => {
+            moments.push(facts.moment);
+            order.push('announce');
+            return { bubbles: ["I'm filling in the form for Ada now."], attachLink: false };
+          },
+        },
+        announce: async () => {
+          order.push('sent-start');
+        },
+      },
+    );
+    expect(result.outcome).toBe('session_full');
+    expect(order).toEqual(['snapshot']);
+    expect(moments).not.toContain('starting');
+  });
+
+  it('says it is filling the form only after the seat check passes', async () => {
+    const seeded = await familyWithOffer({ ageMonths: 36 });
+    const order: string[] = [];
+    let submitted = false;
+    const browser: SignupBrowser = {
+      async open() {
+        return {
+          async snapshot() {
+            order.push('snapshot');
+            return submitted ? { ...SAFE, confirmed: true } : SAFE;
+          },
+          async fill() {
+            order.push('fill');
+          },
+          async select() {
+            order.push('select');
+          },
+          async continue() {},
+          async submit() {
+            order.push('submit');
+            submitted = true;
+          },
+          async close() {},
+        };
+      },
+    };
+    const result = await runAuthorizedSignup(
+      db.database,
+      {
+        familyId: seeded.familyId,
+        parentUserId: seeded.parentUserId,
+        body: 'Yes, sign us up',
+        inboundChannelMessageId: await oneToOne(seeded),
+        existingThread: true,
+        now: NOW,
+      },
+      {
+        browser,
+        approvalAsk: {
+          write: async () => {
+            order.push('write-start');
+            return { bubbles: ["I'm filling in the form for Ada now."], attachLink: false };
+          },
+        },
+        announce: async () => {
+          order.push('announce');
+        },
+      },
+    );
+    expect(result.outcome).toBe('completed');
+    expect(order.indexOf('snapshot')).toBeLessThan(order.indexOf('announce'));
+    expect(order.indexOf('announce')).toBeLessThan(order.indexOf('select'));
+    expect(order.indexOf('announce')).toBeLessThan(order.indexOf('fill'));
+  });
+
+  it('re-asks at the new page price and anchors that ask', async () => {
+    vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
+    const seeded = await familyWithOffer({
+      ageMonths: 36,
+      approvedPriceCents: 4000,
+      sessions: [
+        {
+          id: 'tue-1630',
+          label: 'Tue 4:30',
+          startsAt: '2026-10-06T20:30:00.000Z',
+          endsAt: '2026-10-06T21:15:00.000Z',
+          full: false,
+          priceCents: 4000,
+        },
+      ],
+    });
+    const phone = '+14375550199';
+    await db.database.insert(schema.parentChannels).values({
+      userId: seeded.parentUserId,
+      familyId: seeded.familyId,
+      kind: 'sms',
+      phoneE164Encrypted: encryptString(phone),
+      phoneE164Hash: phoneBlindIndex(phone),
+      verifiedAt: new Date(NOW.getTime() - 86_400_000),
+    });
+    const facts: { moment: string; shownPriceCents: number | null }[] = [];
+    const sent: { body: string; providerMessageId: string }[] = [];
+    let n = 0;
+    const { browser, calls } = browserFor({ ...SAFE, priceCents: [5500] });
+    const result = await runAuthorizedSignup(
+      db.database,
+      {
+        familyId: seeded.familyId,
+        parentUserId: seeded.parentUserId,
+        body: 'Yes, sign us up',
+        inboundChannelMessageId: await oneToOne(seeded),
+        existingThread: true,
+        now: NOW,
+      },
+      {
+        browser,
+        approvalAsk: {
+          write: async (input) => {
+            facts.push({ moment: input.moment, shownPriceCents: input.shownPriceCents });
+            if (input.moment !== 'price_change') return null;
+            return {
+              bubbles: ['Tue 4:30 is $55.00 now.', 'Want me to fill it out for Ada?'],
+              attachLink: true,
+            };
+          },
+        },
+        announce: async () => {
+          facts.push({ moment: 'announced', shownPriceCents: null });
+        },
+        transport: {
+          async send(input) {
+            n += 1;
+            const providerMessageId = `reask-${n}`;
+            sent.push({ body: input.body, providerMessageId });
+            return { providerMessageId, transport: 'imessage' as const, chatId: 'chat-reask' };
+          },
+        },
+      },
+    );
+    expect(result).toMatchObject({ outcome: 'price_change', reply: null, deliverOnThread: false });
+    expect(result.unsent).toBeUndefined();
+    expect(calls).toMatchObject({ opened: 1, submitted: 0 });
+    expect(facts).toEqual([{ moment: 'price_change', shownPriceCents: 5500 }]);
+    expect(sent.map((item) => item.body)).toEqual([
+      'Tue 4:30 is $55.00 now.',
+      'Want me to fill it out for Ada?',
+      'http://127.0.0.1/register',
+    ]);
+    const [offer] = await db.database
+      .select()
+      .from(schema.authorizedSignupOffers)
+      .where(eq(schema.authorizedSignupOffers.familyId, seeded.familyId));
+    expect(offer?.status).toBe('pending');
+    expect(offer?.shownPriceCents).toBe(5500);
+    expect(offer?.proposedSessionId).toBe('tue-1630');
+    expect(offer?.askProviderMessageIds).toEqual(['reask-1', 'reask-2']);
   });
 
   it('stops a booking form that asks for a waiver and does not submit', async () => {
@@ -3027,6 +3232,63 @@ describe('authorized signup runner', () => {
             settledAt: null,
           },
         ]);
+      });
+
+      it('does not say it is filling the form when Browser Use finds the class full', async () => {
+        const seeded = await familyWithOffer({ ageMonths: 36, url: ACTIVENET });
+        await withProviderSession(seeded);
+        const order: string[] = [];
+        const run = vi.fn(async () => {
+          order.push('run');
+          return {
+            ...CHECKOUT,
+            outcome: 'sold_out' as const,
+            liveViewUrl: null,
+            checkoutUrl: null,
+            seatsOpen: 0,
+            cartTotalCents: null,
+            holdExpiresAt: null,
+          };
+        });
+        const result = await runAuthorizedSignup(db.database, await yes(seeded), {
+          browserUseSignup: { run },
+          approvalAsk: {
+            write: async (facts) => {
+              order.push(facts.moment);
+              return { bubbles: ["I'm filling in the form for Ada now."], attachLink: false };
+            },
+          },
+          announce: async () => {
+            order.push('announce');
+          },
+        });
+        expect(run).toHaveBeenCalledTimes(1);
+        expect(result.outcome).toBe('sold_out');
+        expect(order).toEqual(['run']);
+      });
+
+      it('says it is filling the form only after Browser Use finds an open seat', async () => {
+        const seeded = await familyWithOffer({ ageMonths: 36, url: ACTIVENET });
+        await withProviderSession(seeded);
+        const order: string[] = [];
+        const run = vi.fn(async () => {
+          order.push('run');
+          return CHECKOUT;
+        });
+        const result = await runAuthorizedSignup(db.database, await yes(seeded), {
+          browserUseSignup: { run },
+          approvalAsk: {
+            write: async (facts) => {
+              order.push(facts.moment);
+              return { bubbles: ["I'm filling in the form for Ada now."], attachLink: false };
+            },
+          },
+          announce: async () => {
+            order.push('announce');
+          },
+        });
+        expect(result.outcome).toBe('reached_checkout');
+        expect(order).toEqual(['run', 'starting', 'announce']);
       });
     });
   });

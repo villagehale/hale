@@ -837,6 +837,9 @@ export async function reopenSignupForPrice(
     now: Date;
   },
 ): Promise<boolean> {
+  // A price the run did not read is not a new ask. Reopening onto a blank price
+  // would leave a pending yes with nothing to approve.
+  if (input.priceCents == null || input.priceCents <= 0) return false;
   const offers = schema.authorizedSignupOffers;
   const [row] = await database
     .select({ sessions: offers.sessions, status: offers.status })

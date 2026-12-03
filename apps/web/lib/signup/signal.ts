@@ -1,18 +1,23 @@
 import { type Database, schema } from '@hale/db';
 import { and, eq, sql } from 'drizzle-orm';
 import type { CountedInbound } from '~/lib/channel/inbound-outcome';
+import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { mapGroupHandlesToFamily } from '~/lib/channel/linq/group';
 import type { LinqSignal } from '~/lib/channel/linq/payload';
 import { lookupLinqPollOption } from '~/lib/channel/linq/poll';
 import { armDelayedImessageTyping } from '~/lib/channel/linq/presence';
+import { createOutboundTransport } from '~/lib/channel/outbound-transport';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { signupReactionDecision } from './approval';
 import { type SignupApprovalAskWriter, createSignupApprovalAskWriter } from './approval-ask';
+import type { BrowserUseSignupRunner } from './browser-use/runner';
+import { deliverSignupBubbles } from './deliver-bubbles';
 import { authorizedSignupEnabled } from './flag';
 import { authorizedSignupHandler } from './handler';
 import type { SignupOutcomeWriter } from './outcome-reply';
 import { deliverSignupApprovalNote, signupPlanPrepDepsFromEnv } from './plan/notice';
+import type { SignupRunResult } from './run';
 import { loadOfferByAskProviderMessage, voidSignupApproval } from './store';
 import type { SignupBrowser } from './types';
 
@@ -30,6 +35,10 @@ export interface SignupSignalPorts {
   /** True arms a typing indicator and stops it before the browser. Tests leave it off. */
   typing?: boolean;
   announce?: (bubbles: readonly string[]) => Promise<void>;
+  /** Browser Use runner. Absent builds it from env when the flag is on. */
+  browserUseSignup?: BrowserUseSignupRunner | null;
+  /** Where the outcome and a price re-ask are sent. Absent uses the env transport. */
+  transport?: ChannelTransport;
   log?: { info: (obj: object, msg?: string) => void; warn?: (obj: object, msg?: string) => void };
   countOutcome?: (...counted: CountedInbound) => Promise<void>;
 }
@@ -75,11 +84,15 @@ export async function considerSignupReaction(
     await count('ignored', 'reaction');
     return json({ outcome: 'signup_reaction_unmapped' });
   }
+  // A reaction payload often does not say whether the chat is a group. The ask
+  // was sent on one thread, and a tapback on it is that thread.
+  const isGroup = signal.isGroup ?? offer.askedInGroup;
   const recorded = await recordSignupSignal(database, {
     familyId: offer.familyId,
     parentUserId: mapped.userId,
     providerMessageId: `signup-reaction:${signal.messageId}:${phoneBlindIndex(handle)}:${signal.reactionType ?? 'none'}:${signal.event}`,
     chatId: signal.chatId,
+    isGroup,
     now,
   });
   if (!recorded) {
@@ -119,18 +132,24 @@ export async function considerSignupReaction(
     const result = await authorizedSignupHandler({
       ...(ports.outcomeWriter ? { outcomeWriter: ports.outcomeWriter } : {}),
       ...(ports.browser !== undefined ? { browser: ports.browser } : {}),
+      ...(ports.browserUseSignup !== undefined ? { browserUseSignup: ports.browserUseSignup } : {}),
+      ...(ports.transport ? { transport: ports.transport } : {}),
       approvalAsk:
         ports.approvalAsk ?? createSignupApprovalAskWriter(() => resolveReplyClient(undefined)),
       announce:
         ports.announce ??
         (async (bubbles) => {
           const { transport } = signupPlanPrepDepsFromEnv(database);
-          const sent = await deliverSignupApprovalNote(database, transport, {
+          const sent = await deliverSignupApprovalNote(database, ports.transport ?? transport, {
             familyId: offer.familyId,
             parentUserId: mapped.userId,
             bubbles,
             dedupeKey: `signup-starting:${recorded}`,
             now,
+            ...(signal.chatId && signal.messageId && !isGroup
+              ? { replyIn: { chatId: signal.chatId, messageId: signal.messageId }, inGroup: false }
+              : {}),
+            ...(isGroup && signal.chatId ? { groupChatId: signal.chatId, inGroup: true } : {}),
           });
           if (sent !== 'sent') {
             log.info(
@@ -151,6 +170,25 @@ export async function considerSignupReaction(
       offerId: offer.id,
       ...(name ? { approvedByFirstName: name } : {}),
       existingThread: true,
+      ...(signal.chatId && signal.messageId
+        ? {
+            replyTo: {
+              chatId: signal.chatId,
+              messageId: signal.messageId,
+              isGroup,
+            },
+          }
+        : {}),
+    });
+    await deliverRunOnThread(database, ports, {
+      familyId: offer.familyId,
+      parentUserId: mapped.userId,
+      result,
+      now,
+      chatId: signal.chatId,
+      messageId: signal.messageId,
+      isGroup,
+      dedupeKey: `signup-outcome:${recorded}`,
     });
     await count('intake');
     return json({ outcome: 'signup_reaction', result: result.outcome });
@@ -192,11 +230,13 @@ export async function considerSignupPoll(
   }
   const offer = matching[0];
   if (!offer) return null;
+  const isGroup = signal.isGroup ?? offer.askedInGroup;
   const recorded = await recordSignupSignal(database, {
     familyId: offer.familyId,
     parentUserId: mapped.userId,
     providerMessageId: `signup-poll:${signal.optionId}:${phoneBlindIndex(signal.senderHandle)}`,
     chatId: signal.chatId,
+    isGroup,
     now,
   });
   if (!recorded) {
@@ -207,6 +247,8 @@ export async function considerSignupPoll(
   const result = await authorizedSignupHandler({
     ...(ports.outcomeWriter ? { outcomeWriter: ports.outcomeWriter } : {}),
     ...(ports.browser !== undefined ? { browser: ports.browser } : {}),
+    ...(ports.browserUseSignup !== undefined ? { browserUseSignup: ports.browserUseSignup } : {}),
+    ...(ports.transport ? { transport: ports.transport } : {}),
     approvalAsk:
       ports.approvalAsk ?? createSignupApprovalAskWriter(() => resolveReplyClient(undefined)),
     ...(ports.announce ? { announce: ports.announce } : {}),
@@ -220,9 +262,81 @@ export async function considerSignupPoll(
     askSurface: 'poll',
     offerId: offer.id,
     ...(name ? { approvedByFirstName: name } : {}),
+    ...(signal.chatId && signal.messageId
+      ? {
+          replyTo: { chatId: signal.chatId, messageId: signal.messageId, isGroup },
+        }
+      : {}),
+  });
+  await deliverRunOnThread(database, ports, {
+    familyId: offer.familyId,
+    parentUserId: mapped.userId,
+    result,
+    now,
+    chatId: signal.chatId,
+    messageId: signal.messageId,
+    isGroup,
+    dedupeKey: `signup-outcome:${recorded}`,
   });
   await count('intake');
   return json({ outcome: 'signup_poll', result: result.outcome });
+}
+
+async function deliverRunOnThread(
+  database: Database,
+  ports: SignupSignalPorts,
+  input: {
+    familyId: string;
+    parentUserId: string;
+    result: SignupRunResult;
+    now: Date;
+    chatId: string | null;
+    messageId: string | null;
+    isGroup: boolean;
+    dedupeKey: string;
+  },
+): Promise<void> {
+  if (!input.result.deliverOnThread) return;
+  const bubbles =
+    input.result.replies && input.result.replies.length > 0
+      ? input.result.replies
+      : input.result.reply
+        ? [input.result.reply]
+        : [];
+  if (bubbles.length === 0) {
+    console.info(
+      { reason: 'outcome_unsent', absent: 'reply' },
+      'signup approval: the outcome was not sent',
+    );
+    return;
+  }
+  try {
+    const transport = ports.transport ?? createOutboundTransport();
+    const sent = await deliverSignupBubbles(database, transport, {
+      familyId: input.familyId,
+      parentUserId: input.parentUserId,
+      bubbles,
+      dedupeKey: input.dedupeKey,
+      now: input.now,
+      stamp: input.result.stamp,
+      inGroup: input.isGroup,
+      ...(input.isGroup && input.chatId ? { groupChatId: input.chatId } : {}),
+      ...(!input.isGroup && input.chatId && input.messageId
+        ? { replyIn: { chatId: input.chatId, messageId: input.messageId } }
+        : {}),
+    });
+    if (sent !== 'sent') {
+      console.info(
+        { reason: 'outcome_unsent', absent: sent === 'withheld' ? 'phone' : 'send' },
+        'signup approval: the outcome was not sent',
+      );
+    }
+  } catch (err) {
+    console.info(
+      { reason: 'outcome_unsent', detail: err instanceof Error ? err.name : 'unknown' },
+      'signup approval: the outcome was not sent',
+    );
+  }
 }
 
 async function approvingName(
@@ -249,6 +363,7 @@ async function recordSignupSignal(
     parentUserId: string;
     providerMessageId: string;
     chatId: string | null;
+    isGroup: boolean;
     now: Date;
   },
 ): Promise<string | null> {
@@ -262,6 +377,7 @@ async function recordSignupSignal(
       category: 'reply',
       providerMessageId: input.providerMessageId,
       providerChatId: input.chatId,
+      inGroup: input.isGroup,
       status: 'delivered',
       body: '',
       sentAt: input.now,
