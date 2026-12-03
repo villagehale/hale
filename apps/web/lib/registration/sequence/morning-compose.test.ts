@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type MorningComposeInput, morningRefusals } from './morning-compose';
+import { type MorningComposeInput, morningRefusals, morningUserMessage } from './morning-compose';
 
 const FACTS: MorningComposeInput = {
   language: 'en',
@@ -23,5 +23,26 @@ describe('VIL-484 · morningRefusals', () => {
   });
   it('passes a text carrying the one link', () => {
     expect(morningRefusals(`Moved to 7:30. ${FACTS.link}`, FACTS)).toEqual([]);
+  });
+});
+
+describe('morningUserMessage', () => {
+  it('is just the facts on the first try', () => {
+    expect(morningUserMessage(FACTS)).toBe(JSON.stringify(FACTS));
+  });
+
+  it('on a retry, includes the last draft and why it was refused', () => {
+    expect(
+      JSON.parse(
+        morningUserMessage(FACTS, {
+          priorDraft: 'Ready to go. https://example.test',
+          refusedBecause: ['ready to go is not a fact about their account'],
+        }),
+      ),
+    ).toEqual({
+      facts: FACTS,
+      priorDraft: 'Ready to go. https://example.test',
+      refusedBecause: ['ready to go is not a fact about their account'],
+    });
   });
 });

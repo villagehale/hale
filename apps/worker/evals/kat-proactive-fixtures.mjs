@@ -94,7 +94,7 @@ export const KAT_PROACTIVE_FIXTURES = [
       portal: "Oakville's portal",
       link: OAKVILLE_SIGNIN,
       had: '10:30 a.m.',
-      setup: null,
+      setup: 'told_done',
       ageBand: null,
       children: 1,
       pageShows: null,

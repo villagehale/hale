@@ -166,6 +166,15 @@ describe('the plan reply gate', () => {
     expect(finished.facts.alsoQueueing).toBeUndefined();
   });
 
+  it('hands the writer the class name when one was stored, and omits it when none was', () => {
+    const without = JSON.parse(planReplyUserMessage(FACTS, null));
+    expect(without.facts.activityLabel).toBeUndefined();
+    const withName = JSON.parse(
+      planReplyUserMessage({ ...FACTS, activityLabel: 'Little Kickers' }, null),
+    );
+    expect(withName.facts.activityLabel).toBe('Little Kickers');
+  });
+
   it("restates the open in the parent's own zone", () => {
     const at = new Date('2026-12-01T12:00:00.000Z');
     expect(planOpensAtLocal(at, 'America/Chicago').local).toContain('6:00');

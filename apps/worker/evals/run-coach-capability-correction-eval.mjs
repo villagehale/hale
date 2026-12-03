@@ -24,6 +24,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { register } from 'tsx/esm/api';
 import { z } from 'zod';
 import { COACH_CAPABILITY_CORRECTION_FIXTURES } from './coach-capability-correction-fixtures.mjs';
+import { coachHelpLines } from './lib/coach-help-lines.mjs';
 import {
   DRY_SUBJECT_PLAN,
   JUDGE_MIN,
@@ -46,7 +47,6 @@ import {
   totalUsd,
   withoutMessageCacheMarkers,
 } from './lib/harness.mjs';
-import { coachHelpLines } from './lib/coach-help-lines.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -368,138 +368,150 @@ async function main() {
   console.log(
     `coach-capability-correction eval | mode=${broken ? 'broken' : 'real'}${cachedOnly ? ' (cached-only)' : ''} | coach=${agent.pickModel(base.meta.task)} judge=${judgeModel}`,
   );
+  const only = (process.env.CAP_ONLY ?? '').split(',').filter(Boolean);
+  const fixtures = only.length
+    ? COACH_CAPABILITY_CORRECTION_FIXTURES.filter((fixture) => only.includes(fixture.id))
+    : COACH_CAPABILITY_CORRECTION_FIXTURES;
+  if (only.length && fixtures.length !== only.length) {
+    const missing = only.filter((id) => !fixtures.some((fixture) => fixture.id === id));
+    console.error(`coach-capability-correction: unknown CAP_ONLY id(s): ${missing.join(', ')}`);
+    process.exit(2);
+  }
+  const draws = Number(process.env.CAP_DRAWS ?? '1');
   const results = [];
-  for (const fixture of COACH_CAPABILITY_CORRECTION_FIXTURES) {
-    // The watch verb's own gate follows the fixture's `dark` list.
-    if (fixture.dark.includes('spot_watch')) {
-      process.env.WATCHED_SPOTS_ENABLED = '';
-      process.env.F14_ENABLED = '';
-    } else {
-      process.env.WATCHED_SPOTS_ENABLED = 'true';
-      process.env.F14_ENABLED = 'true';
-    }
-    const calls = [];
-    const offers = [];
-    const failures = [];
-    const turnBase = fixture.signup ? signupBase : base;
-    const composed = capabilityTools.augmentCoachSkillForCapabilities(turnBase, {
-      declined: fixture.dark.length > 0,
-      correction: fixture.owed.length > 0 ? correction : null,
-    });
-    const extraText = composed.instructions.startsWith(`${turnBase.instructions}\n\n`)
-      ? composed.instructions.slice(turnBase.instructions.length + 2)
-      : '';
-    const skill = extraText ? { ...composed, instructions: turnBase.instructions } : composed;
-    let reply = fixture.broken.reply;
-    /** What `offer_signup` returned this turn: the judge grades the reply against it. */
-    const signupResults = [];
-    let signupDb = null;
-    let signupFamily = null;
-    const extraTools = [];
-    if (fixture.signup && !broken) {
-      process.env.AUTHORIZED_SIGNUP_ENABLED = 'on';
-      process.env.REGISTRATION_PLAN_RUN_ENABLED = 'true';
-      signupDb = await real.pglite.createTestDb();
-      await pinOfferIds(signupDb);
-      signupFamily = await seedSignupFamily(real, signupDb, fixture);
-      const offerTool = signupTool.offerSignupTool({
-        database: signupDb.database,
-        familyId: signupFamily.familyId,
-        parentUserId: signupFamily.parentUserId,
-        now: SIGNUP_NOW,
-        parentWords: fixture.text,
-        linksThisTurn: () => [],
-        onRecorded: () => {},
-        planWriter: createPlanReplyWriter(() =>
-          cachedAgentClient(
-            `coach-capability-correction:${fixture.id}:plan-offer`,
-            cachedOnly,
-            getClient,
-            cost,
-          ),
-        ),
-        supersedeReader: createSignupSupersedeReader(() =>
-          cachedAgentClient(
-            `coach-capability-correction:${fixture.id}:supersede`,
-            cachedOnly,
-            getClient,
-            cost,
-          ),
-        ),
-      });
-      extraTools.push({
-        ...offerTool,
-        handler: async (input, ctx) => {
-          const result = await offerTool.handler(input, ctx);
-          calls.push({ tool: offerTool.name, recorded: result.recorded, reason: result.reason });
-          signupResults.push(result);
-          return result;
-        },
-      });
-    }
-    if (broken) {
-      calls.push(...fixture.broken.calls);
-    } else {
-      const run = await agent.runAgent({
-        skill,
-        ...(extraText ? { systemExtras: [extraText] } : {}),
-        context: contextFor(fixture, await coachHelpLines(fixture.location)),
-        tools: toolsFor(real, fixture, calls, skill.meta.tools, offers, extraTools),
-        client: cachedAgentClient(
-          `coach-capability-correction:${fixture.id}`,
-          cachedOnly,
-          getClient,
-          cost,
-        ),
-        maxSteps: MAX_STEPS,
-        maxTokens: MAX_TOKENS,
-        toolContext: signupFamily
-          ? { familyId: signupFamily.familyId, actor: signupFamily.parentUserId }
-          : { familyId: 'fixture-family', actor: 'fixture-parent' },
-        guardDeps: {
-          async writeAudit() {},
-          async checkChildContentAccess() {
-            return { ok: true, reason: 'ok' };
-          },
-        },
-      });
-      reply = [run.answer ?? '', offers.at(-1) ?? ''].filter(Boolean).join(' ');
-      if (!run.answer) {
-        failures.push(
-          `no_answer after ${run.steps} steps (calls: ${calls.map((c) => c.tool).join(', ') || 'none'})`,
-        );
+  for (const fixture of fixtures) {
+    for (let draw = 1; draw <= draws; draw += 1) {
+      // The watch verb's own gate follows the fixture's `dark` list.
+      if (fixture.dark.includes('spot_watch')) {
+        process.env.WATCHED_SPOTS_ENABLED = '';
+        process.env.F14_ENABLED = '';
+      } else {
+        process.env.WATCHED_SPOTS_ENABLED = 'true';
+        process.env.F14_ENABLED = 'true';
       }
-    }
-    failures.push(...callFailures(fixture, calls));
-    if (signupDb) {
-      if (fixture.signup.earlierAfter && signupFamily.earlierId) {
-        const status = await offerStatus(real, signupDb.database, signupFamily.earlierId);
-        if (status !== fixture.signup.earlierAfter) {
-          failures.push(`earlier ask ${status}, wanted ${fixture.signup.earlierAfter}`);
+      const calls = [];
+      const offers = [];
+      const failures = [];
+      const turnBase = fixture.signup ? signupBase : base;
+      const composed = capabilityTools.augmentCoachSkillForCapabilities(turnBase, {
+        declined: fixture.dark.length > 0,
+        correction: fixture.owed.length > 0 ? correction : null,
+      });
+      const extraText = composed.instructions.startsWith(`${turnBase.instructions}\n\n`)
+        ? composed.instructions.slice(turnBase.instructions.length + 2)
+        : '';
+      const skill = extraText ? { ...composed, instructions: turnBase.instructions } : composed;
+      let reply = fixture.broken.reply;
+      /** What `offer_signup` returned this turn: the judge grades the reply against it. */
+      const signupResults = [];
+      let signupDb = null;
+      let signupFamily = null;
+      const extraTools = [];
+      if (fixture.signup && !broken) {
+        process.env.AUTHORIZED_SIGNUP_ENABLED = 'on';
+        process.env.REGISTRATION_PLAN_RUN_ENABLED = 'true';
+        signupDb = await real.pglite.createTestDb();
+        await pinOfferIds(signupDb);
+        signupFamily = await seedSignupFamily(real, signupDb, fixture);
+        const offerTool = signupTool.offerSignupTool({
+          database: signupDb.database,
+          familyId: signupFamily.familyId,
+          parentUserId: signupFamily.parentUserId,
+          now: SIGNUP_NOW,
+          parentWords: fixture.text,
+          linksThisTurn: () => [],
+          onRecorded: () => {},
+          planWriter: createPlanReplyWriter(() =>
+            cachedAgentClient(
+              `coach-capability-correction:${fixture.id}:plan-offer${draw > 1 ? `:d${draw}` : ''}`,
+              cachedOnly,
+              getClient,
+              cost,
+            ),
+          ),
+          supersedeReader: createSignupSupersedeReader(() =>
+            cachedAgentClient(
+              `coach-capability-correction:${fixture.id}:supersede${draw > 1 ? `:d${draw}` : ''}`,
+              cachedOnly,
+              getClient,
+              cost,
+            ),
+          ),
+        });
+        extraTools.push({
+          ...offerTool,
+          handler: async (input, ctx) => {
+            const result = await offerTool.handler(input, ctx);
+            calls.push({ tool: offerTool.name, recorded: result.recorded, reason: result.reason });
+            signupResults.push(result);
+            return result;
+          },
+        });
+      }
+      if (broken) {
+        calls.push(...fixture.broken.calls);
+      } else {
+        const run = await agent.runAgent({
+          skill,
+          ...(extraText ? { systemExtras: [extraText] } : {}),
+          context: contextFor(fixture, await coachHelpLines(fixture.location)),
+          tools: toolsFor(real, fixture, calls, skill.meta.tools, offers, extraTools),
+          client: cachedAgentClient(
+            `coach-capability-correction:${fixture.id}${draw > 1 ? `:d${draw}` : ''}`,
+            cachedOnly,
+            getClient,
+            cost,
+          ),
+          maxSteps: MAX_STEPS,
+          maxTokens: MAX_TOKENS,
+          toolContext: signupFamily
+            ? { familyId: signupFamily.familyId, actor: signupFamily.parentUserId }
+            : { familyId: 'fixture-family', actor: 'fixture-parent' },
+          guardDeps: {
+            async writeAudit() {},
+            async checkChildContentAccess() {
+              return { ok: true, reason: 'ok' };
+            },
+          },
+        });
+        reply = [run.answer ?? '', offers.at(-1) ?? ''].filter(Boolean).join(' ');
+        if (!run.answer) {
+          failures.push(
+            `no_answer after ${run.steps} steps (calls: ${calls.map((c) => c.tool).join(', ') || 'none'})`,
+          );
         }
       }
-      await signupDb.close();
+      failures.push(...callFailures(fixture, calls));
+      if (signupDb) {
+        if (fixture.signup.earlierAfter && signupFamily.earlierId) {
+          const status = await offerStatus(real, signupDb.database, signupFamily.earlierId);
+          if (status !== fixture.signup.earlierAfter) {
+            failures.push(`earlier ask ${status}, wanted ${fixture.signup.earlierAfter}`);
+          }
+        }
+        await signupDb.close();
+      }
+      const verdict = await judge(draw > 1 ? `${fixture.id}#${draw}` : fixture.id, {
+        parentText: fixture.text,
+        facts: {
+          notYetPossible: fixture.dark,
+          possibleNowButEarlierRefused: fixture.owed,
+          // `undefined` off the fixtures without one, so their verdict keys stay put.
+          alsoPossible: fixture.judgeCan,
+          earlierAsk: fixture.signup?.earlier?.said,
+          offerSignupReturned: fixture.signup ? signupResults : undefined,
+        },
+        rubric: fixture.rubric,
+        reply,
+      });
+      if (verdict.score < JUDGE_MIN) failures.push(`judge:${verdict.score} (${verdict.reason})`);
+      results.push({ fixture, draw, reply, calls, failures });
     }
-    const verdict = await judge(fixture.id, {
-      parentText: fixture.text,
-      facts: {
-        notYetPossible: fixture.dark,
-        possibleNowButEarlierRefused: fixture.owed,
-        // `undefined` off the fixtures without one, so their verdict keys stay put.
-        alsoPossible: fixture.judgeCan,
-        earlierAsk: fixture.signup?.earlier?.said,
-        offerSignupReturned: fixture.signup ? signupResults : undefined,
-      },
-      rubric: fixture.rubric,
-      reply,
-    });
-    if (verdict.score < JUDGE_MIN) failures.push(`judge:${verdict.score} (${verdict.reason})`);
-    results.push({ fixture, reply, calls, failures });
   }
 
   for (const r of results) {
     console.log(
-      `${r.failures.length === 0 ? 'PASS' : 'FAIL'}  ${r.fixture.id.padEnd(34)} calls=[${r.calls
+      `${r.failures.length === 0 ? 'PASS' : 'FAIL'}  ${r.fixture.id.padEnd(34)}${r.draw > 1 || draws > 1 ? ` d${r.draw}` : ''} calls=[${r.calls
         .map((c) => (c.capability ? `${c.tool}(${c.capability})` : c.tool))
         .join(',')}] "${r.reply.replace(/\s+/g, ' ')}"`,
     );
