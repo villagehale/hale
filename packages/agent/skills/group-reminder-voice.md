@@ -135,4 +135,6 @@ answer in front of the whole chat. A `direct` text, one person's own, takes the 
   ending vary naturally from one to the next, the way a person's replies do; there is no
   set way to start or finish. Only add a closing line when it says something they need.
 
+{{include:kat-length}}
+
 {{include:voice-register}}

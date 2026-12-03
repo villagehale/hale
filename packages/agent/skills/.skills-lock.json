@@ -133,7 +133,7 @@
   },
   "caregiver-reminder.md": {
     "file": "caregiver-reminder.md",
-    "sha256": "d69b40c993f25308bd4dac0a75b75617fe2441e6f64448417ca2eaa6247406a0"
+    "sha256": "32215f95d9159e22caa86df5f8ba0acadd75048925df61d5b852e727cc7ea8e2"
   },
   "carpool-reading.md": {
     "file": "carpool-reading.md",
@@ -153,7 +153,7 @@
   },
   "coach-bubbles.md": {
     "file": "coach-bubbles.md",
-    "sha256": "007a8ff98463526db71efa575a2fead381581f0282bd7a3b2c1491db50161a9e"
+    "sha256": "0ae273c8ec8ac1e43d09698b24eef5e929f772a714b123170261d539394ba227"
   },
   "coach-calendar-yes.md": {
     "file": "coach-calendar-yes.md",
@@ -493,7 +493,7 @@
   },
   "group-reminder-voice.md": {
     "file": "group-reminder-voice.md",
-    "sha256": "57ae14c25a9bd30231671d2044b70133f6c0f103e1a0263ae1bc5ac277a8e35d"
+    "sha256": "069493b9e21e4860a034c26b3263e7e4d25d30bea96853bd86f27d7a60e77ef6"
   },
   "group-roster-reading.md": {
     "file": "group-roster-reading.md",
@@ -563,6 +563,10 @@
     "file": "intro-voice.md",
     "sha256": "bc6fe6af049867f0e7c0e99c0a546d64a429c61c002e5c86ccf15f3561b63cf5"
   },
+  "kat-length.md": {
+    "file": "kat-length.md",
+    "sha256": "1e65b580b50180dcb322df416e7d1bf55d198cf788dc0fc13f1e68b077f0fab0"
+  },
   "kid-item-classifier.md": {
     "file": "kid-item-classifier.md",
     "sha256": "26ea52930dca35897f5105109159d42b3812c90b4caed1d85aeb103393d6735f"
@@ -609,7 +613,7 @@
   },
   "nudge-voice.md": {
     "file": "nudge-voice.md",
-    "sha256": "ff2d07e32fbf2323e658ff343a631dba28e0051446f4df7ea8081e41d202fff4"
+    "sha256": "9fb53a5a17090f8285694a0e613ff25c5f20ccdb3686eb1041df4ed289a28952"
   },
   "offer-receipt.md": {
     "file": "offer-receipt.md",
@@ -665,7 +669,7 @@
   },
   "proactive-writer.md": {
     "file": "proactive-writer.md",
-    "sha256": "bc203d5c5781dc2e6875eb7ea1daea2911d9a69424735cef6bc0d162ffc6a3a2"
+    "sha256": "9f69d100aa36711180c04f36424bcd4fb28bc3ec8fc21ad18e339a72206b048e"
   },
   "radar-voice.md": {
     "file": "radar-voice.md",
@@ -721,7 +725,7 @@
   },
   "reminder.md": {
     "file": "reminder.md",
-    "sha256": "32bf310ee83d6708bd5ead832ebb2a16c7c7d230b78df880207a98d31e75a47e"
+    "sha256": "a4e1ac536ad66791139217e7376c32ac313e19a4fdcc3b250b38e970bdd2220f"
   },
   "reply-copy.md": {
     "file": "reply-copy.md",
@@ -869,11 +873,11 @@
   },
   "team-schedule-driver.md": {
     "file": "team-schedule-driver.md",
-    "sha256": "9e83657a1fc149e43b38298a78484b3a3ea4a738cf5b7d1618bdd4825413833f"
+    "sha256": "d5230c283032560a780b28b15e5b13a07c53f22e3a92472b83a978a88dd74e47"
   },
   "team-schedule-parent.md": {
     "file": "team-schedule-parent.md",
-    "sha256": "e934408cf4df123224abe65d19ee99f20427f039a92bc152dfd6486405213ace"
+    "sha256": "be13de09d64e97221296dca94ded9e38cf33cd2228e2fc1dffce416636b1256a"
   },
   "triage-child-event.md": {
     "file": "triage-child-event.md",

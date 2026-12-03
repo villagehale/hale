@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * P1-P12 · Kat style on what Hale sends a parent on its own. Each case runs its sender's
+ * P1-P15 · Kat style on what Hale sends a parent on its own. Each case runs its sender's
  * real composer (the proactive writer, the registration morning and evening alerts, the
  * spot-open text, the empty-Saturday nudge, the reminder, the group reminder, the
  * check-back, the email notice, the thread follow-up) with the real skill, through a
@@ -12,20 +12,23 @@
  *   node evals/run-kat-proactive-eval.mjs --cached-only
  *   HALE_SPEND_LEDGER=... node evals/run-kat-proactive-eval.mjs --live
  *
- * --cached-only exits 1 on a cache miss and calls no model. --live records misses.
+ * --cached-only calls no model. A miss on a case in KAT_PROACTIVE_NEEDS_RERECORD is
+ * expected until that case is re-recorded; any other miss exits 1, and a listed case
+ * that still hits the cache exits 1. --live records misses.
  * Do not pass --live from CI. KAT_ONLY=P2,P4 narrows a round; KAT_DRAWS sets the draws.
  */
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { register } from 'tsx/esm/api';
 import { EMAIL_ALERT_NOTICE_FIXTURES } from './email-alert-notice-fixtures.mjs';
-import { KAT_PROACTIVE_FIXTURES } from './kat-proactive-fixtures.mjs';
+import { KAT_PROACTIVE_FIXTURES, KAT_PROACTIVE_NEEDS_RERECORD } from './kat-proactive-fixtures.mjs';
 import {
   katProactiveFailures,
   katProactiveSelfCheck,
   modelStrings,
 } from './kat-proactive-grade.mjs';
 import { cachedAgentClient } from './lib/cached-agent-client.mjs';
+import { EvalCacheMiss, rerecordGate } from './lib/needs-rerecord.mjs';
 import {
   JUDGE_MIN,
   dryReportLine,
@@ -206,13 +209,24 @@ async function main() {
   const runCase = async (fixture, draw) => {
     const tag = `kat-proactive:${fixture.id}${draw > 1 ? `:d${draw}` : ''}`;
     const responses = [];
-    const inner = cachedAgentClient(tag, cachedOnly, getClient, cost);
+    const inner = cachedAgentClient(tag, cachedOnly, getClient, cost, { onMiss: 'throw' });
+    // The composers catch a model error and return a fallback or nothing. The miss
+    // still has to count: a swallowed cache miss is not a cached answer.
+    let missed = false;
+    const noteMiss = (err) => {
+      if (err instanceof EvalCacheMiss || err?.name === 'EvalCacheMiss') missed = true;
+    };
     const client = {
       messages: {
         async create(params) {
-          const response = await inner.messages.create(params);
-          responses.push(response);
-          return response;
+          try {
+            const response = await inner.messages.create(params);
+            responses.push(response);
+            return response;
+          } catch (err) {
+            noteMiss(err);
+            throw err;
+          }
         },
       },
     };
@@ -221,8 +235,12 @@ async function main() {
     try {
       composed = await compose(mods, fixture, client);
     } catch (err) {
-      failures.push(`composer threw ${err?.name ?? 'error'}: ${err?.message ?? err}`);
+      noteMiss(err);
+      if (!missed) {
+        failures.push(`composer threw ${err?.name ?? 'error'}: ${err?.message ?? err}`);
+      }
     }
+    if (missed) return { fixture, draw, bubbles: [], failures: [], miss: true };
     const bubbles = (composed?.texts ?? []).flatMap((text) =>
       mods.reply.pageBubbles(text, fixture.pages),
     );
@@ -259,9 +277,32 @@ async function main() {
     for (let draw = 1; draw <= draws; draw += 1) rows.push(await runCase(fixture, draw));
   }
 
+  const listed = new Set(KAT_PROACTIVE_NEEDS_RERECORD);
+  const pending = [];
+  const stale = [];
+  const unexpected = [];
   const results = [];
   for (const fixture of fixtures) {
     const mine = rows.filter((row) => row.fixture === fixture);
+    const missed = mine.filter((row) => row.miss);
+    if (missed.length === mine.length && listed.has(fixture.id)) {
+      pending.push(fixture.id);
+      results.push(true);
+      console.info(`RERECORD  ${fixture.id.padEnd(4)} ${fixture.path}`);
+      continue;
+    }
+    if (cachedOnly && listed.has(fixture.id) && mine.some((row) => !row.miss)) {
+      stale.push(fixture.id);
+      results.push(false);
+      console.info(`STALE     ${fixture.id}  remove it from KAT_PROACTIVE_NEEDS_RERECORD`);
+      continue;
+    }
+    if (missed.length > 0) {
+      unexpected.push(fixture.id);
+      results.push(false);
+      console.info(`MISS      ${fixture.id}  not on the re-record list`);
+      continue;
+    }
     const passed = mine.filter((row) => row.failures.length === 0).length;
     const need = fixture.bar === 'safety' ? mine.length : Math.min(mine.length, 2);
     const ok = passed >= need;
@@ -284,7 +325,17 @@ async function main() {
     console.info(dryReportLine('kat-proactive', [judge.plan]));
     process.exit(0);
   }
-  process.exit(results.every(Boolean) ? 0 : 1);
+  const recorded = cachedOnly
+    ? rerecordGate({
+        pending,
+        stale,
+        unexpected,
+        listed: KAT_PROACTIVE_NEEDS_RERECORD,
+        knownIds: KAT_PROACTIVE_FIXTURES.map((fixture) => fixture.id),
+      })
+    : { ok: true, lines: [] };
+  for (const line of recorded.lines) console.info(line);
+  process.exit(recorded.ok && results.every(Boolean) ? 0 : 1);
 }
 
 main().catch((err) => {

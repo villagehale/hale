@@ -449,6 +449,12 @@ export const GROUP_REMINDER_FIXTURES = [
   },
 ];
 
+/** Voice keys moved with group-reminder-voice. Cached-only skips these on a miss and
+ * fails if one is still cached. Remove an id after its live re-record is committed. */
+export const GROUP_REMINDER_NEEDS_RERECORD = Object.freeze(
+  GROUP_REMINDER_FIXTURES.map((fixture) => fixture.id),
+);
+
 /**
  * Texts whose address is known, read on every recording to show whether the address check
  * reads who-is-reading right (VIL-493). Each is a French reminder to pick Léo up from

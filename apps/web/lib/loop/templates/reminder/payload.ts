@@ -13,6 +13,8 @@ export interface ReminderChild {
   name: string | null;
   dateOfBirth: string;
   gender: string | null;
+  /** The name this family uses, when it differs from `name`. Absent when unknown. */
+  nickname?: string | null;
 }
 
 export interface ReminderEventView {

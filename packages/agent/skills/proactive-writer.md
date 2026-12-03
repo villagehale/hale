@@ -48,3 +48,5 @@ kids' winter break from school starts and what day they are back. When its `what
 gives days from the school email, it gives those days as written there and asks
 whether they are right for the kids. It names no school, and no date its `what`
 does not give.
+
+{{include:kat-length}}

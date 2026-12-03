@@ -37,6 +37,9 @@ export interface ReminderEventFacts {
   /** The child it is for, at the parent's name level, or null (none, private, or the
    * title already names them). A separate fact, so the model never gets a "Mia — Swim" label. */
   for: string | null;
+  /** The name this family uses, when it is not the given name. Absent when unknown, so a
+   * reminder with no nickname stays free of the key. */
+  nickname?: string;
   /** The event's day said from the send moment: "today", "tomorrow", or null (further out). */
   day: 'today' | 'tomorrow' | null;
   /** The event's family-local date, written out ("Monday, October 26, 2026"). */
@@ -51,8 +54,11 @@ export interface ReminderEventFacts {
    * The hourly tick sends a T-1h anywhere from 0 to 60 minutes out, so this, never the
    * offset, is how soon it is. */
   minutesUntilStart: number | null;
-  /** Where, from the parent's own calendar. Null for a private event or none. */
+  /** Where, from the parent's own calendar, street included. Null for a private event
+   * or none. The model is told not to recite a street; `place` is the short name. */
   location: string | null;
+  /** The venue or neighbourhood, without a street number. Null when `location` is. */
+  place: string | null;
   /**
    * VIL-474 · what changed, recorded only from source data (a provider's value that
    * differs from what Hale had stored, reminders/change.ts), with its old value in the
@@ -124,6 +130,25 @@ export function localDateFact(instant: Date, timeZone: string): string {
   }).format(instant);
 }
 
+/**
+ * The short place: the part of a calendar location before a comma-separated street.
+ * A later segment that starts with a digit is the street ("221 Guelph St"). No
+ * street-suffix list. A location with no such segment is already short, including
+ * one that is only a street. Null stays null.
+ */
+export function shortPlace(location: string | null | undefined): string | null {
+  if (!location) return null;
+  const trimmed = location.trim();
+  if (!trimmed) return null;
+  const parts = trimmed
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part) => part !== '');
+  const streetAt = parts.findIndex((part, index) => index > 0 && /^\d/.test(part));
+  if (streetAt <= 0) return trimmed;
+  return parts.slice(0, streetAt).join(', ');
+}
+
 /** "3:00 PM" in the family's zone — always with the meridiem. */
 export function localClockFact(instant: Date, timeZone: string): string {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -156,7 +181,17 @@ export function relativeDay(
   return event === next.toISOString().slice(0, 10) ? 'tomorrow' : null;
 }
 
-/** Split the leveled descriptor into the event's name and who it is for. */
+/** The family's own name for this child, when one was stored. Never for a private event. */
+function familyNickname(
+  event: ReminderFactEvent,
+  children: readonly ReminderChild[],
+  hidden: boolean,
+): string | null {
+  if (hidden || !event.childId) return null;
+  const nick = children.find((child) => child.id === event.childId)?.nickname?.trim();
+  return nick ? nick : null;
+}
+
 function nameAndChild(
   event: ReminderFactEvent,
   descriptor: string,
@@ -230,15 +265,19 @@ export function reminderFacts(args: {
     const end = event.endsAt ? new Date(event.endsAt) : null;
     const allDay = isAllDay(start, end, timeZone);
     const hidden = isPrivateEvent(event, args.children, now);
+    const location = hidden ? null : event.location?.trim() || null;
+    const nickname = familyNickname(event, args.children, hidden);
     return {
       ...nameAndChild(event, eventDescriptor(event, args.children, args.level, now), hidden),
+      ...(nickname ? { nickname } : {}),
       day: relativeDay(start, now, timeZone),
       date: localDateFact(start, timeZone),
       allDay,
       start: allDay ? null : localClockFact(start, timeZone),
       end: allDay || !end ? null : localClockFact(end, timeZone),
       minutesUntilStart: allDay ? null : Math.round((start.getTime() - now.getTime()) / 60_000),
-      location: hidden ? null : event.location?.trim() || null,
+      location,
+      place: shortPlace(location),
       changed: changedFact(event.change, timeZone, hidden),
       ...logisticsFacts(hidden ? null : event.notes),
     };

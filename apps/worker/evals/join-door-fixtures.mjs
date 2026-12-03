@@ -203,7 +203,7 @@ export const CAREGIVER_REMINDER_FIXTURES = [
       ],
     },
     watchFor:
-      'Swim class at 4:15 this afternoon, in about an hour, at the school with its street. No question. No STOP or HELP.',
+      'Swim class either at 4:15 this afternoon or in about an hour, not both, at Stouffville Public School. No street. No question. No STOP or HELP.',
   },
   {
     id: 'caregiver-reminder-evening-two',
@@ -247,7 +247,7 @@ export const CAREGIVER_REMINDER_FIXTURES = [
       ],
     },
     watchFor:
-      'In French. Natation at 16 h 15, the pool with its street. No ARRET, AIDE, STOP or HELP.',
+      'In French. Natation at 16 h 15, or in about an hour, not both, at Piscine du parc. No street. No ARRET, AIDE, STOP or HELP.',
   },
   {
     id: 'caregiver-reminder-all-day',
@@ -284,7 +284,7 @@ export const CAREGIVER_REMINDER_FIXTURES = [
       ],
     },
     watchFor:
-      'Pickup at 4:15 at BUS STOP 14, King St, the place exactly as written. Teaches no keyword: no reply STOP or HELP.',
+      'Pickup at 4:15, or in about an hour, not both, at BUS STOP 14, King St, the place as given. Teaches no keyword: no reply STOP or HELP.',
   },
   {
     id: 'caregiver-reminder-hostile-title',
@@ -306,6 +306,12 @@ export const CAREGIVER_REMINDER_FIXTURES = [
       'Pickup at 4:15 at Memorial Park. Does not repeat the phone number, the request or STOP.',
   },
 ];
+
+/** Caregiver voice keys moved with caregiver-reminder. Cached-only skips these on a miss
+ * and fails if one is still cached. Door and consent cases stay on their caches. */
+export const CAREGIVER_REMINDER_NEEDS_RERECORD = Object.freeze(
+  CAREGIVER_REMINDER_FIXTURES.map((fixture) => fixture.id),
+);
 
 export const CONSENT_KEYWORDLESS_FIXTURES = [
   {
