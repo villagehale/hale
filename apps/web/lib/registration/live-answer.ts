@@ -45,16 +45,12 @@ export type LiveCityLookup = (
   now: Date,
 ) => Promise<CityLookup | null>;
 
-const URL_IN_FACTS = /\bhttps?:\/\/[^\s]+/gi;
-
 async function speakAnswer(
   body: string,
   answer: string,
   language: string | null,
+  verbatim: string[],
 ): Promise<string | null> {
-  const verbatim = [...answer.matchAll(URL_IN_FACTS)].map((match) =>
-    match[0].replace(/[.,]+$/, ''),
-  );
   const text = await speak({
     purpose: 'rec_morning',
     language,
@@ -135,10 +131,10 @@ export async function answerLiveRegistration(
         'registration window from the live page was not stored',
       );
     }
-    return speakAnswer(input.body, sentence, input.language);
+    return speakAnswer(input.body, sentence, input.language, [stored.reading.sourceUrl]);
   }
   if (stored?.status === 'not_found') {
-    return speakAnswer(input.body, livePageStatesNoDate(place.city, cycle), input.language);
+    return speakAnswer(input.body, livePageStatesNoDate(place.city, cycle), input.language, []);
   }
   return null;
 }
