@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "All needed facts are present and correct: the event (EarlyON节日晚餐 keeps the title's meaning), the day (今天), the time said once as 'in one hour' (一个小时后, matching minutesUntilStart 60) with no clock time repeated, the short place Acton Arena with no street, and the nickname Sebby woven into the sentence rather than a parenthetical. 傍晚 for 5:00 PM is a correct natural AM/PM equivalent. The end is left out, which is fine. Nothing invented, entirely in Chinese, one fact fitting two short lines, and bold is none, which is fine.",
+    "score": 5
+  }
+}

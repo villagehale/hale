@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text names the event (PD Day) and its day (tomorrow, Monday, which matches now being Sunday). No clock time is given for the all-day event, there is no place in the facts and none was invented, and there is no end, address, consequence or inferred closure. The title is used as the event's name, not recast into a claim about school being closed. It is a single short line in English, and bold is none, which is fine. All the required facts are present and nothing is invented.",
+    "score": 5
+  }
+}

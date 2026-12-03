@@ -19,11 +19,11 @@ export type OptOutReadHold = typeof optOutReadHolds.$inferSelect;
 
 /**
  * VIL-553 · one row per text whose opt-out read failed, keyed by the provider's message
- * id. A number is held from proactive and queued sends while any row for its phone hash
- * stands. A message hold is deleted only when that exact text has been read, or when
- * nothing can text the number any more; a collision hold only by an operator.
- * `next_read_at` is both the recovery claim and its back-off. The text itself is never
- * stored here.
+ * id. VIL-931: a `message` row is the retry queue for that text. It does not hold sends.
+ * A `stop_pending`, `stop_ran`, `id_collision`, or unknown kind does. A message row is
+ * deleted only when that exact text has been read, or when nothing can text the number
+ * any more; a collision hold only by an operator. `next_read_at` is both the recovery
+ * claim and its back-off. The text itself is never stored here.
  */
 export const optOutHeldMessages = pgTable(
   'opt_out_held_messages',

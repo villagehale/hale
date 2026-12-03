@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The only event in the facts is Toddler gym today at 10:30 AM (in 18 minutes) at Birchwood Rec Centre. The text never mentions it. Instead it talks about 'Jour de congé at 3:00', which is not an event in the facts, so the event, time, and place are invented. It also says 'Tomorrow's a day off' and 'breathing room', which are unsupported inferences, and it implies the day is open when a timed event exists. The toddler gym event, its start, and its short place are all missing.",
+    "score": 1
+  }
+}

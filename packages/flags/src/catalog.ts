@@ -244,10 +244,6 @@ export const FLAGS = [
   exact('weekday-care', 'WEEKDAY_CARE_ENABLED'),
   exact('workstreams', 'WORKSTREAMS_ENABLED'),
   exact('group-shared-lists', 'GROUP_SHARED_LISTS_ENABLED'),
-  // VIL-707. A failed opt-out read does not reach the coach. Exact `true`.
-  exact('opt-out-unread-hold-turn', 'OPT_OUT_UNREAD_HOLD_TURN_ENABLED'),
-  // VIL-707. A hold write that throws ends the turn. Exact `true`.
-  exact('opt-out-hold-write-stops-turn', 'OPT_OUT_HOLD_WRITE_STOPS_TURN_ENABLED'),
   // A stop reading keeps its text's hold until the stop is recorded. Exact `true`.
   exact('opt-out-hold-until-stop-commits', 'OPT_OUT_HOLD_UNTIL_STOP_COMMITS_ENABLED'),
   // VIL-777. A 1:1 iMessage text from an Apple ID email gets a reply. Exact `true`.

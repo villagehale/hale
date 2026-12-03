@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Day (tomorrow), 10:30 AM and short place are present, nothing invented. But text 2 includes the street address \"221 Guelph St\" when the venue was given, and states the end time (11:20) with no reason it matters. Léa, who the event is for, is missing from the text. The bold is on a greeting, which is not an actionable fact and caps the score at 3. The street address alone is a low-score fault.",
+    "score": 2
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "response": {
+    "id": "msg_011ChfQAQD9gf9CySfU9LQJx",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSwAgKEAgUGAI4AUIIdGhpbmtpbmcSDHlLnCuDMQrWaJ523hoM8QmHrjgFItTMjusUIjB0eryWTsDASJ9mXD+vKhYTMUoAHL4S8QVTkI4Lz4+k/QvjWMep875jkWSVKwM5BOQq3QfIYglk9OymQv3II+HldtvWzfnhH++LA14el3EoxxZ5QnI9o6azPLOIOFBWlEO+LIlnuS2/qNer5tZyB8K4XRkssq+wUiRdtqP/Ml425jWizFN6ICmUKHG5cm21U0xcSk/dBkwfJSi8943Vc6aCorERJ27PlabNWt/R3Ny8+w/rwoJWTqksIeCDSxmKOI1J7TBadecGFpYNagCJ5D/zzJtyTZtCR0dgNNGuvFc2rRHZgFUFWEDW+r+nbJsbzBzIk9H4JiALtqVrLwumxP5w+w53fZhSG3HGRB9YHfLJNg69WUigdr6qG3hIbMpnMOp0CAdt7nOoMKn23+u2ZgB6BLsGQXy99/8ve/S3mteloSPelUIp4CS/eh5qJb4IoTRbEA5qOIfLtpn5oWo/aSB3A+IHEQ7XdR97aolpzSi+ix8TaDcwOBljhoWw8DdJQzLk+XTHcugIUvhEJ34iqmFTl4jc17eSsysgDZ9IbajVfh2qfr30+fX5KBo8WY8W6GIhyJuxSlfx9lHAHkSHrm9wdWX1U15noGxjROT1dubbeKv0QWM6jns4fSYJq2yDIjrM55VHgdnjVpl8IHf8L95PZUQjCNAu9saJgtPGtOKiJ1Aj2quDlwFG2IE7QkBpC8WzcS+jjBfn92Ge9uaREod//8W7zUTeMlwHeDGugXGJbEQG1cnvdoL0NmEIoiaQ83Ret1wPyFuZZKO1j9ynPzK3OZxt7vaulgJKMzUDaVw33j8+eR3JO/8ifaZekKP2vJcUQ40th0Xzs1m0NzhbFjCnFiPoK2Zal247gumGenCbHtrPjYVUnO6jFZyvWGnyMlZ12Rf4NTmTenb4CjZ0M1dxlGjDXg7gB3Y+dfw7RR/XO+4WrOT8VnZPqJ+y8gjBSmKor7U7FKUXL28ixAjli09xEYiW8QIH+1+k+LlEeYFNnaKWpo0so1K3EAAtD9VXRbbpEjPq8OyHN/eEDvIBEMpJqQdTyiAGTscPqz1nUL26W6o2yEgY0+xxIh4gPhbut14zqU8uzKvVGP1D25JFIFQ1PUyKdTIumYWc2FiXFdhNy6KpoKdC4xYYG4DMk6D1BRFz4Iu/BdltIJJYxCQKoC1Za1Jt8TbjOWD9Z13usvPXM35Ioy+cfZXviMr0KdrOaUMyySaAVqaEEFhjzuQwjc5kDnkoGubijP0DC8jhmFXVmyQFcXH0xKv+HJcQA3kNsJ5jADQDMopKZSn0Foy/eu82ZJPD7KaDqq3y/uxYiBa5p4gB/dlPeZnN6h4yK7i9grlwC7r1bqlenk9gvogM4esiHfaNW5V+o/8ZXkqJZdSoLRgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01ApL6tJiR4Ak3K9VEPdAXqe",
+        "name": "search_village",
+        "input": {
+          "window": "this weekend",
+          "date": "2026-12-05",
+          "what": "activities for a 2.5 year old"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01Q7ATUPPztf1KeA31ptgq3P",
+        "name": "lookup_week",
+        "input": {
+          "dates": [
+            "2026-12-05",
+            "2026-12-06"
+          ]
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 3758,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 340,
+      "output_tokens_details": {
+        "thinking_tokens": 170
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3029
+}

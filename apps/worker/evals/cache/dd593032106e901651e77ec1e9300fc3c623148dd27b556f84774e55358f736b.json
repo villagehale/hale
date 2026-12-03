@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The relative time is wrong: the event is 18 minutes away, but the text says 'in about an hour', a wrong time. It also gives the time twice ('in about an hour' and '10:30 AM'), includes the street address '14 Alder Ave' although the short place Birchwood Rec Centre was enough, and adds the end '(until 11:15 AM)' with no reason to. Day and place are present and nothing is invented, but the wrong relative time, the repeated time and the street are low-score failures.",
+    "score": 1
+  }
+}

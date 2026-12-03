@@ -1,0 +1,16 @@
+{
+  "value": {
+    "texts": [
+      "Tomorrow morning Léa has swim at 9:30 at Cedar Park Pool, and the dentist at 10:00 at Northgate Dental.",
+      "Those two run into each other, and it's the same kid on both.",
+      "Which one is she going to?"
+    ]
+  },
+  "latencyMs": 3177,
+  "usage": {
+    "input_tokens": 660,
+    "output_tokens": 198,
+    "cache_read_input_tokens": 8846,
+    "cache_creation_input_tokens": 0
+  }
+}

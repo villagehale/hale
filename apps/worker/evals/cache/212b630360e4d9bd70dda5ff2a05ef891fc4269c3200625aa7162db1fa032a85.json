@@ -1,0 +1,16 @@
+{
+  "value": {
+    "texts": [
+      "Tomorrow morning Léa has swim at Cedar Park Pool at 9:30.",
+      "Theo has music class at Brightside Music at 10, so the two run into each other.",
+      "Who's taking which one?"
+    ]
+  },
+  "latencyMs": 1686,
+  "usage": {
+    "input_tokens": 336,
+    "output_tokens": 75,
+    "cache_read_input_tokens": 4423,
+    "cache_creation_input_tokens": 0
+  }
+}

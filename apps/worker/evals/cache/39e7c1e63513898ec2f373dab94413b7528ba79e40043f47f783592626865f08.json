@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text says the piano lesson starts in one hour (60 minutes matches minutesUntilStart), gives the place as given (Ms. Chen studio), says the time only once (relative, no clock time), leaves the end out, invents nothing, and is entirely in Chinese. The day is implied by 'in an hour' from now, which is true. One short line fits on a phone, and bold is none, which is fine.",
+    "score": 5
+  }
+}

@@ -382,7 +382,7 @@
   "judges/reminder": {
     "name": "judges/reminder",
     "version": null,
-    "sha256": "22035465abc6157abae02123f0ff06d482501e7dd99d676a3b48c636855b4745"
+    "sha256": "39b022541b8d1894fa4d25408bde232d5c78410a16ca100cdcbe2e51d5747c0f"
   },
   "judges/said-line": {
     "name": "judges/said-line",

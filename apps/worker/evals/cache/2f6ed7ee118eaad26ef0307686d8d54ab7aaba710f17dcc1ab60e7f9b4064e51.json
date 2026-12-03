@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text is a single item-covering message: it asks about the first parent and tot swim session, which is the one item given (mid_activity_ask). It adds no unsupported links, times, prices or places, and asks the parent only one question. Tone is casual and friend-like, specific to the activity (koala clinging). It doesn't use a reply keyword, numbered list, or template. It reads like a parent texting a friend, so it earns top marks.",
+    "score": 5
+  }
+}

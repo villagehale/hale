@@ -169,10 +169,10 @@ describe('runFirstReplyRecoveryCron', () => {
     vi.unstubAllEnvs();
   });
 
-  it('VIL-553: skips a number held for an unread opt-out read, before any claim', async () => {
+  it('VIL-931: a failed opt-out read does not skip the first-reply recovery', async () => {
     const fake = makeFakeDb();
     const transport = new FakeTransport();
-    const id = seedSession(fake);
+    seedSession(fake, { areaCoarse: EASTERN_FSA });
     fake.db.insert(schema.optOutHeldMessages).values({
       providerMessageId: INBOUND_SID,
       phoneHash: phoneBlindIndex(PHONE),
@@ -181,24 +181,7 @@ describe('runFirstReplyRecoveryCron', () => {
     });
 
     const held = await runFirstReplyRecoveryCron(fake.db, deps(transport), SAME_DAY_NOON_ET);
-    expect(held).toEqual({
-      evaluated: 0,
-      sent: 0,
-      skipped: 0,
-      failed: 0,
-      deferred: 0,
-      optOutHeld: 1,
-    });
-    expect(transport.bodies()).toEqual([]);
-    expect(fake.rows(schema.smsIntakeSessions).find((row) => row.id === id)).toMatchObject({
-      firstReplyRecoveredAt: null,
-    });
-
-    // Positive control: the same row with no hold standing is owed and sent its reply.
-    const unheld = makeFakeDb();
-    seedSession(unheld, { areaCoarse: EASTERN_FSA });
-    const owed = await runFirstReplyRecoveryCron(unheld.db, deps(transport), SAME_DAY_NOON_ET);
-    expect(owed).toEqual({ evaluated: 1, sent: 1, skipped: 0, failed: 0, deferred: 0 });
+    expect(held).toEqual({ evaluated: 1, sent: 1, skipped: 0, failed: 0, deferred: 0 });
     expect(transport.sent[0]?.to).toBe(PHONE);
   });
 

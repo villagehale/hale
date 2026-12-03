@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text drops the short place for both events: Georgetown library and Riverside Field are missing, which the facts gave and the parent needs. It also includes the end time for soccer (5:30-6:30) with no reason it matters, though that is minor next to the missing places. The day is given only as a date (10月26日), which is acceptable, and AM/PM is correct (上午11:00, 下午5:30). Titles are kept as names. Bold is none, which is fine. Length is fine. But missing short place for both events is a fact failure.",
+    "score": 2
+  }
+}

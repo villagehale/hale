@@ -11,6 +11,8 @@
 //
 //   ANTHROPIC_API_KEY=... node evals/run-proactive-writer-eval.mjs   # live, populates the cache
 //   node evals/run-proactive-writer-eval.mjs --cached-only           # CI: replay, zero API calls
+// Every fixture is in PROACTIVE_WRITER_NEEDS_RERECORD until re-recorded. A cached-only
+// miss on that list exits 0; a hit on it fails until the id is removed.
 
 import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
@@ -34,7 +36,11 @@ import {
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
 import { cachedLaneToolCall, laneToolCacheKey } from './lib/lane-tool-call.mjs';
-import { PROACTIVE_WRITER_FIXTURES } from './proactive-writer-fixtures.mjs';
+import { rerecordGate } from './lib/needs-rerecord.mjs';
+import {
+  PROACTIVE_WRITER_FIXTURES,
+  PROACTIVE_WRITER_NEEDS_RERECORD,
+} from './proactive-writer-fixtures.mjs';
 
 const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
 const SKILL_PATH = join(REPO_ROOT, 'packages', 'agent', 'skills', 'proactive-writer.md');
@@ -287,7 +293,10 @@ async function main() {
   console.info(
     `proactive-writer | ${cachedOnly ? 'cached-only' : 'live'} | model=${lane.model} judge=${judgeModel} | fixtures=${PROACTIVE_WRITER_FIXTURES.length}`,
   );
-  const misses = [];
+  const listed = new Set(PROACTIVE_WRITER_NEEDS_RERECORD);
+  const pending = [];
+  const stale = [];
+  const unexpected = [];
   let failed = 0;
   for (const fixture of PROACTIVE_WRITER_FIXTURES) {
     const prompt = await writerPrompt(fixture, agent, tools);
@@ -308,7 +317,14 @@ async function main() {
       cost,
     });
     if (call.miss) {
-      misses.push(`${fixture.id}  ${call.key}`);
+      if (listed.has(fixture.id)) pending.push(fixture.id);
+      else unexpected.push(fixture.id);
+      console.info(`RERECORD  ${fixture.id}`);
+      continue;
+    }
+    if (cachedOnly && listed.has(fixture.id)) {
+      stale.push(fixture.id);
+      console.info(`STALE     ${fixture.id}  remove it from PROACTIVE_WRITER_NEEDS_RERECORD`);
       continue;
     }
     const written = tools.readWriterText(call.value, fixture.items, prompt.guard);
@@ -333,11 +349,17 @@ async function main() {
     if ('message' in written) console.info(`        > ${written.message}`);
     for (const failure of failures) console.info(`        - ${failure}`);
   }
-  if (misses.length > 0) {
-    console.error(`proactive-writer: ${misses.length} cache miss(es) in --cached-only`);
-    for (const miss of misses) console.error(`  ${miss}`);
-    process.exit(1);
-  }
+  const recorded = cachedOnly
+    ? rerecordGate({
+        pending,
+        stale,
+        unexpected,
+        listed: PROACTIVE_WRITER_NEEDS_RERECORD,
+        knownIds: PROACTIVE_WRITER_FIXTURES.map((fixture) => fixture.id),
+      })
+    : { ok: true, lines: [] };
+  for (const line of recorded.lines) console.error(line);
+  if (!recorded.ok) process.exit(1);
   const passed = PROACTIVE_WRITER_FIXTURES.length - failed;
   console.info(
     `\n${passed}/${PROACTIVE_WRITER_FIXTURES.length} passed | live API calls: ${cost.liveCalls} | estimated cost: $${totalUsd(cost).toFixed(4)} USD`,

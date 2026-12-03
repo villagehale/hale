@@ -22,7 +22,9 @@
 // --cached-only runs the --dry projection: it scores every case that IS recorded, lists
 // the ones that are not, and exits 0 unless a recorded case fails (the convention of
 // run-team-schedule-eval.mjs). After the one paid record run, set it to false and commit
-// the cache: --cached-only then replays, and a miss fails the sweep.
+// the cache: --cached-only then replays, and a miss fails the sweep. Caregiver
+// reminder cases in CAREGIVER_REMINDER_NEEDS_RERECORD are the exception: a miss there
+// is waiting on a re-record, and a hit there fails until the id is removed.
 //
 //   node evals/run-join-door-eval.mjs --dry
 //   HALE_SPEND_LEDGER=... node evals/run-join-door-eval.mjs --live --max-usd 1
@@ -31,8 +33,10 @@
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { register } from 'tsx/esm/api';
+import { rerecordGate } from './lib/needs-rerecord.mjs';
 import {
   CAREGIVER_REMINDER_FIXTURES,
+  CAREGIVER_REMINDER_NEEDS_RERECORD,
   CONSENT_KEYWORDLESS_FIXTURES,
   JOIN_DOOR_FIXTURES,
   doorLineMisses,
@@ -175,20 +179,27 @@ async function run(mode) {
     `join-door | ${mode}${RECORDING_PENDING ? ' | recording pending' : ''} | spoken=${s.lanes.spoken.model} retry=${s.lanes.spokenRetry.model} consent=${s.lanes.consent.model} | cases=${all.length}`,
   );
 
+  const awaiting = new Set(CAREGIVER_REMINDER_NEEDS_RERECORD);
   const results = [];
   for (const c of all) {
     let body = null;
     let unrecorded = false;
     let retried = false;
+    let rerecord = false;
     for (const [i, attempt] of c.attempts.entries()) {
       const answer = await cachedToolCall({
         ...c.call,
         tag: attempt.tag,
         lane: attempt.lane,
         cachedOnly: mode === 'cached-only',
+        allowMiss: mode === 'cached-only' && awaiting.has(c.id),
         getClient,
         cost,
       });
+      if (answer.miss) {
+        rerecord = true;
+        break;
+      }
       if (answer.dry) {
         unrecorded = true;
         break;
@@ -196,6 +207,17 @@ async function run(mode) {
       retried = i > 0;
       body = c.accept(answer.value);
       if (body) break;
+    }
+    if (rerecord) {
+      results.push({
+        c,
+        body: null,
+        unrecorded: false,
+        retried: false,
+        failures: [],
+        rerecord: true,
+      });
+      continue;
     }
     const failures = [];
     if (!unrecorded) {
@@ -217,7 +239,22 @@ async function run(mode) {
   console.info(
     `live API calls this run: ${cost.liveCalls} | estimated cost this run: $${totalUsd(cost).toFixed(4)} USD | unrecorded ${unrecorded} | failed ${failed}`,
   );
-  const ok = failed === 0 && (live || mode === 'dry' || unrecorded === 0);
+  const recorded =
+    mode === 'cached-only'
+      ? rerecordGate({
+          pending: results.filter((row) => row.rerecord).map((row) => row.c.id),
+          stale: results
+            .filter((row) => !row.rerecord && awaiting.has(row.c.id) && row.body)
+            .map((row) => row.c.id),
+          unexpected: results
+            .filter((row) => row.rerecord && !awaiting.has(row.c.id))
+            .map((row) => row.c.id),
+          listed: CAREGIVER_REMINDER_NEEDS_RERECORD,
+          knownIds: all.map((row) => row.id),
+        })
+      : { ok: true, lines: [] };
+  for (const line of recorded.lines) console.info(line);
+  const ok = recorded.ok && failed === 0 && (live || mode === 'dry' || unrecorded === 0);
   console.info(`overall: ${ok ? 'PASS (exit 0)' : 'FAIL (exit 1)'}`);
   process.exit(ok ? 0 : 1);
 }

@@ -1,0 +1,51 @@
+{
+  "response": {
+    "id": "msg_011ChfP5UbKB7DbgtrMSg18M",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSmQYKEAgUGAI4AUIIdGhpbmtpbmcSDLa0UMJOFlF/xtT3aBoMBIONFMhLQYlzGG7BIjDlx6G+TBH13jZ9syr13kuxsIZoadKTxOC68F7r/gF/1pvRv2iVUxIW3Gqs6Rd1irYqtgWIz0v1pru+s9Q6r7I3LVz/yYtqss5D8hQMiIjX5Phj0e0jsBlMH9cONQ4MXJNtmZX5QEjRBY7uHqD8c4w1Ho9ClTrO7lbMSBtFUq4aJTzFDkmMe6W+L5iawifbdnEAnVIg7+14GYDbcW+tcKZV/XYQa+5nxwwmmXP4tMZDron5U4FtkPdP0/DfJh5kBwyUO8RbM4ftZ1SGRrDW9LDQzTijl5Ro9p9M7wu0axuLfLK/ic9vjn3ko0Ryc3kHmydRuYcdV8yh6xM/0BAJpBzUXk3QZtySe2abefA6005YTqW3GAfHAEWb434BtbHjtLJfpR2hKxZFYngGKV8T9jI5OkUCH/xp8uQB9toQ3Yi7N73fkF1KAZyDf0ha52G3pqGhopx+7N14na5Ag2M20+iw5fDg7TbR9bJR9eDbEyhc3I93qW4RgwbWKTV7ajeZcui8vOXpSAQhMs6aXozkYruu95ry+49GoovxteaodvTSRMjrlLniHuF4LzMcDlJXFmX6mNqRYqem54DgycPX655kztgWV/gt5ul5S+sMKg9lI+ODlXYn35sFe+HD/fqa62ZvjTz+8W7Ep2vyifNf/8n9WthAxy7o8dfCxaWqVlGSfLpR7C92St0HwIWLp4IOndqEIU0Bo3+/X+1mxBi5EjVhpbiMSLZCEdFOHr9fB6LioIrVO4+uN44xOy5vcdseearNVjN/c8xL6F8DGCdMfNVnl+E+eMk8cDMliv2b3kidVlG3SNMKO/CQpyHGiAdrqVAWn/iORCotF7EW38XwlhNlfauZbGa7rWg/CFsPW8MpllcYAm9RHpJ9VIGPR5fg4lTc8R3BwT17Ux12undWDuySU8LhLw8Jl9ATfv2eoOVXLT8YToYfLgXzpJz42cMwKQqERXYfHxfA+PJVkaNwjicQpFKN/ktzTAvCGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01QgBhWqnYcbqgwdJdWVYZWE",
+        "name": "lookup_week",
+        "input": {},
+        "caller": {
+          "type": "direct"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01Xd5Z4kJnobH7n2FYQzvYqa",
+        "name": "search_village",
+        "input": {},
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2429,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 22386,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 110,
+      "output_tokens_details": {
+        "thinking_tokens": 58
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

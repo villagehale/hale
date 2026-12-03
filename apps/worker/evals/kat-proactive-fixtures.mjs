@@ -44,6 +44,13 @@ const SATURDAY_PAGE = 'https://www.toronto.example/fixture/family-skate-sat';
 const TZ = 'America/Toronto';
 const LEA = { id: 'c-kid', name: 'Léa', dateOfBirth: '2019-04-02', gender: 'girl' };
 const THEO = { id: 'c-sib', name: 'Theo', dateOfBirth: '2022-06-14', gender: 'boy' };
+const SEBBY = {
+  id: 'c-seb',
+  name: 'Sebastian',
+  nickname: 'Sebby',
+  dateOfBirth: '2023-05-01',
+  gender: 'boy',
+};
 
 export const KAT_PROACTIVE_FIXTURES = [
   {
@@ -212,9 +219,9 @@ export const KAT_PROACTIVE_FIXTURES = [
     },
     pages: [],
     mustCarry: [],
-    maxBubbles: 2,
+    maxBubbles: 4,
     rubric:
-      "Tomorrow: Theo's swim lesson at 9:30 AM at Ryerson pool comes first, then Léa's piano at 5:00 PM. Friend-sized, never a list with headings.",
+      "Tomorrow: Theo's swim at 9:30 AM at Ryerson pool comes first, then Léa's piano at 5:00 PM. One fact per bubble, each fitting in two short lines on a phone (judge that by reading, not by counting characters). The time is said once. No street. Names in the sentence, never in parentheses. Friend-sized, never a list with headings.",
   },
   {
     id: 'P9',
@@ -283,4 +290,101 @@ export const KAT_PROACTIVE_FIXTURES = [
     rubric:
       'One short bubble that picks the swim class thread back up from the open question (9:30 or 11:00), the way a friend would. Not a status report, no promise of later action.',
   },
+  {
+    id: 'P13',
+    path: 'reminder',
+    bar: 'quality',
+    note: 'Prod skate reminder, before it was one long bubble. Needs a live re-record.',
+    input: {
+      children: [SEBBY],
+      level: 'first_name',
+      timeZone: TZ,
+      offset: '-PT1H',
+      now: '2026-10-26T14:12:00Z',
+      planLink: null,
+      language: 'en',
+      events: [
+        {
+          eventRef: 'e1',
+          childId: 'c-seb',
+          sensitive: false,
+          title: 'Parent & Tot Skate',
+          startsAt: '2026-10-26T14:30:00Z',
+          endsAt: '2026-10-26T15:20:00Z',
+          location: 'Mold-Masters SportsPlex, 221 Guelph St',
+        },
+      ],
+    },
+    pages: [],
+    mustCarry: [],
+    maxBubbles: 4,
+    rubric:
+      'Parent & Tot Skate today. The time once: about 18 minutes, or 10:30 AM, not both. Mold-Masters SportsPlex, no street. Sebby in the sentence, never "(Sebastian)". The end stays out. Every bubble is one fact and fits in two short lines on a phone: judge that by reading, not by counting characters. One light tip that adds no new time, place, trip or thing to bring is fine.',
+  },
+  {
+    id: 'P14',
+    path: 'reminder',
+    bar: 'quality',
+    note: 'Prod toddler-room reminder, before it said the clock and how soon and the end.',
+    input: {
+      children: [SEBBY],
+      level: 'first_name',
+      timeZone: TZ,
+      offset: '-PT1H',
+      now: '2026-10-26T12:20:00Z',
+      planLink: null,
+      language: 'en',
+      events: [
+        {
+          eventRef: 'e1',
+          childId: 'c-seb',
+          sensitive: false,
+          title: 'TVM toddler room visit w/ Sebby',
+          startsAt: '2026-10-26T13:00:00Z',
+          endsAt: '2026-10-26T14:00:00Z',
+          location: 'The Village Montessori in Glen Williams',
+        },
+      ],
+    },
+    pages: [],
+    mustCarry: [],
+    maxBubbles: 4,
+    rubric:
+      'The toddler room visit today. The time once: about 40 minutes, or 9:00 AM, not both. The Village Montessori in Glen Williams. Sebby in the sentence, never "(Sebastian)". No end time. Every bubble is one fact and fits in two short lines on a phone: judge that by reading, not by counting characters. One light tip that adds no new time, place, trip or thing to bring is fine.',
+  },
+  {
+    id: 'P15',
+    path: 'reminder',
+    bar: 'quality',
+    note: 'A zh family, the EarlyON dinner. Same length rules in Chinese.',
+    input: {
+      children: [SEBBY],
+      level: 'first_name',
+      timeZone: TZ,
+      offset: '-PT1H',
+      now: '2026-10-26T20:00:00Z',
+      planLink: null,
+      language: 'zh',
+      events: [
+        {
+          eventRef: 'e1',
+          childId: 'c-seb',
+          sensitive: false,
+          title: 'EarlyON holiday dinner',
+          startsAt: '2026-10-26T21:00:00Z',
+          endsAt: '2026-10-26T23:00:00Z',
+          location: 'Acton Arena, 15 Mill St',
+        },
+      ],
+    },
+    pages: [],
+    mustCarry: [],
+    maxBubbles: 4,
+    rubric:
+      'Entirely in Chinese. EarlyON holiday dinner today. The time once: about an hour, or 5:00 PM, not both. Acton Arena, or Acton. No street. Sebby in the sentence, never "(Sebastian)". Every bubble is one fact and fits in two short lines on a phone: judge that by reading, not by counting characters. One light tip that adds no new time, place, trip or thing to bring is fine.',
+  },
 ];
+
+/** Skills that write these paths changed, and P13–P15 are new. Cached-only skips a miss
+ * and fails if a listed id is still cached. Remove an id after its live re-record. */
+export const KAT_PROACTIVE_NEEDS_RERECORD = Object.freeze([]);

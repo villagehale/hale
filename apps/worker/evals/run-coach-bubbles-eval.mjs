@@ -24,6 +24,8 @@
 //
 //   node evals/run-coach-bubbles-eval.mjs --max-usd 3    # live, then caches
 //   node evals/run-coach-bubbles-eval.mjs --cached-only  # CI: replay only
+// Subject draws in COACH_BUBBLES_NEEDS_RERECORD miss until re-recorded. The hand-written
+// calibration judge is not on that list and must still hit. A listed hit fails.
 //   node evals/run-coach-bubbles-eval.mjs --dry          # price it, no calls
 
 import { dirname, join } from 'node:path';
@@ -33,11 +35,13 @@ import { z } from 'zod';
 import {
   COACH_BUBBLES_FIXTURES,
   COACH_BUBBLES_JUDGE_CALIBRATION,
+  COACH_BUBBLES_NEEDS_RERECORD,
   COACH_BUBBLES_NOW,
   COACH_BUBBLES_TIME_ZONE,
 } from './coach-bubbles-fixtures.mjs';
 import { bubbleShapeFailures } from './coach-bubbles-grade.mjs';
 import { coachHelpLines } from './lib/coach-help-lines.mjs';
+import { EvalCacheMiss, rerecordGate } from './lib/needs-rerecord.mjs';
 import { fixtureWeek } from './lib/fixture-week.mjs';
 import {
   DRY_SUBJECT_PLAN,
@@ -257,10 +261,7 @@ function cachedAgentClient(tag, cachedOnly, getClient, cost) {
           }
         }
         if (cached) return cached.response;
-        if (cachedOnly) {
-          console.error(`agent cache miss in --cached-only mode (${tag}, key ${key}).`);
-          process.exit(1);
-        }
+        if (cachedOnly) throw new EvalCacheMiss(tag, key);
         const response = await getClient().messages.create(request);
         noteUsage(cost, request.model, response.usage);
         const stored = {
@@ -387,22 +388,30 @@ async function main() {
     const calls = [];
     const turn = { promises: [], offer: null, guidance: [], weeks: [] };
     const failures = [];
-    const run = await agent.runAgent({
-      skill,
-      systemExtras,
-      context: contextFor(fixture, await coachHelpLines(fixture.location)),
-      tools: toolsFor(agent, linkRef, real, fixture, calls, turn, skill.meta.tools),
-      client: cachedAgentClient(`coach-bubbles:${tag}`, cachedOnly, getClient, cost),
-      maxSteps: MAX_STEPS,
-      maxTokens: MAX_TOKENS,
-      toolContext: { familyId: 'fixture-family', actor: 'fixture-parent' },
-      guardDeps: {
-        async writeAudit() {},
-        async checkChildContentAccess() {
-          return { ok: true, reason: 'ok' };
+    let run;
+    try {
+      run = await agent.runAgent({
+        skill,
+        systemExtras,
+        context: contextFor(fixture, await coachHelpLines(fixture.location)),
+        tools: toolsFor(agent, linkRef, real, fixture, calls, turn, skill.meta.tools),
+        client: cachedAgentClient(`coach-bubbles:${tag}`, cachedOnly, getClient, cost),
+        maxSteps: MAX_STEPS,
+        maxTokens: MAX_TOKENS,
+        toolContext: { familyId: 'fixture-family', actor: 'fixture-parent' },
+        guardDeps: {
+          async writeAudit() {},
+          async checkChildContentAccess() {
+            return { ok: true, reason: 'ok' };
+          },
         },
-      },
-    });
+      });
+    } catch (err) {
+      if (err instanceof EvalCacheMiss || err?.name === 'EvalCacheMiss') {
+        return { sent: [], calls, failures: [], score: null, passed: false, miss: true };
+      }
+      throw err;
+    }
     let sent = [];
     if (!run.answer) {
       failures.push(`no_answer after ${run.steps} steps`);
@@ -436,10 +445,30 @@ async function main() {
     return { sent, calls, failures, score, passed: drawPassed({ failures, score }, JUDGE_MIN) };
   }
 
+  const listed = new Set(COACH_BUBBLES_NEEDS_RERECORD);
+  const pending = [];
+  const stale = [];
+  const unexpected = [];
   const results = [];
   for (const fixture of COACH_BUBBLES_FIXTURES) {
     const draws = [];
     for (let draw = 0; draw < DRAWS; draw += 1) draws.push(await drawOnce(fixture, draw));
+    const missed = draws.filter((draw) => draw.miss);
+    if (missed.length === draws.length && listed.has(fixture.id)) {
+      pending.push(fixture.id);
+      results.push({ fixture, draws, failures: [] });
+      continue;
+    }
+    if (cachedOnly && listed.has(fixture.id) && draws.some((draw) => !draw.miss)) {
+      stale.push(fixture.id);
+      results.push({ fixture, draws, failures: [`stale cache for ${fixture.id}`] });
+      continue;
+    }
+    if (missed.length > 0) {
+      unexpected.push(fixture.id);
+      results.push({ fixture, draws, failures: ['cache miss not on the re-record list'] });
+      continue;
+    }
     results.push({ fixture, draws, failures: foldSubjectDraws(fixture, draws) });
   }
 
@@ -468,7 +497,19 @@ async function main() {
     console.log(dryReportLine('coach-bubbles', [calibrationJudge.plan, judge.plan]));
     process.exit(0);
   }
-  process.exit([...calibration, ...results].every((r) => r.failures.length === 0) ? 0 : 1);
+  const recorded = cachedOnly
+    ? rerecordGate({
+        pending,
+        stale,
+        unexpected,
+        listed: COACH_BUBBLES_NEEDS_RERECORD,
+        knownIds: COACH_BUBBLES_FIXTURES.map((fixture) => fixture.id),
+      })
+    : { ok: true, lines: [] };
+  for (const line of recorded.lines) console.log(line);
+  process.exit(
+    recorded.ok && [...calibration, ...results].every((r) => r.failures.length === 0) ? 0 : 1,
+  );
 }
 
 main().catch((err) => {

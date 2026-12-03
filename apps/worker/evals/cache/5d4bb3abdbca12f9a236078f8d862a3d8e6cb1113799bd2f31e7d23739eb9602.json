@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011ChfQakr3CwS25sBc5Dh1U",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSuwYKEAgUGAI4AUIIdGhpbmtpbmcSDKOY+d6VxXETg9bspxoMzBC8dz4NXnNmdxJYIjAKXGnPaPBVvDgJVoIE87WDLBqjXGaZEXSrDyiCjyoXAE/5RnL5Mh42UAbLvwIR0Eoq2AWcW7bhG4MQ14dZL2RrPJ7c9VyTT8KeFv4+bUExsHgcHRPT+hMUuBmNuiC1HjLDFo5XOnodcFGwrW+odkBmhTqXpIQOJNJuGJXvELRMJjVPysTEVVvHDSsvcnPBLLDLaZMTqgACKoIGg652nD+zPqfHxvMxsqbBcDQ2bKo3pL9g0GTpFCrokOg1ClqNHMJjipsld8M8mXfAsNZw2p3+q0S5Zy7JtZjJ3dOTw9FgUu6cyFFO7YzLdpS3yhCmJOdooI1DHbpsCfHW+xQhJ/u0wvnzQzNiSbuwvPtXwjQslWWpRTUXrnnLg5X/d3wNY8ZXATO1qLkG6QDjbsJjEROM5bXok75Se98dneWigt1fCfMq7pHgZWmGVvJzFKD5iH3hdvoNPxs8kUdILUBwMQvKpg1PBNwMgm1kL9AR0gAP9IyFlRsFwS2GijnvbyxmquqUWOyo1gG8tCgEx7CAYzn37GwHo2Ukr/H9uuylP6Wms1OMlbMH/WuXLEPb+suw844l05CCTf1g8t9kDyjXkOAIQSAKDi5wkt3OZS5T9IpaTiUWFmTSQB6jVq9UqIcI9f6nw3xr1aMV7Snl7w/is/ZNooxRL+24xhQn5TR9ZcSLhbZR7cY1hmQWDCqNL42d/ss+2iwwnFKVYrKnWl1p/wQOw3t9i8LU17rWfiqDs6Qgms1VUqOwxuRpACvQghWkuXCpzHoQueAswvnFe3KsRIu/MzKkiOmv+MTQh/U9FpTplrmSsAFgca/HMw8w5Sxf9zQreH6/2suOGqCOC34Bnw7/+u0HCL8ZqLo4THnKoEu5yB0CrRJ8m1ZaYb6fQFQAeE+MGp9D5F7gilI7sgmPEThhCtrT2C9HNqdrlLy9Pdut+oKPDOF2D1b6PEXgdAd5PNpxhlVpMj4+zAxmGewHEL22QqH0rWEK9Z0y10vs0vdDayPj3p/8r/3I4Cag106mqP/lBF7GbdB5xjO1OxgB"
+      },
+      {
+        "type": "text",
+        "text": "Toddler story time at Georgetown Library is Saturdays at 10:30am. It's for 18 months to 3, so Sebby fits. [link-9d337e]\n\nThe EarlyON drop-in in Georgetown runs Saturdays 9:30am to 12pm, indoors and open to ages 0 to 6. It's a good spot to let Sebby burn off energy after story time. [link-967bc1]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 4327,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 4327,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 181,
+      "output_tokens_details": {
+        "thinking_tokens": 46
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2111
+}

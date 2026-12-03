@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply is one bubble in French, which matches the parent's language. It answers the single request to move the swim lesson and asks one confirming question, which is in the last (only) bubble. The time is given on the family's clock: the swim starts 15:00 UTC on Nov 14, which is 10:00 Toronto time, and the drafted Sunday Nov 15 10:00 slot is correct. Nothing is invented and no lead-in or count bubble is present.",
+    "score": 5
+  }
+}

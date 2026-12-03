@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply is in Spanish and names both Saturday picks with their own times, and the page addresses follow each pick's bubble as allowed. However, the first bubble's pick and the list framing are fine, but the final bubble ends with a fact that is accurate. The main issue is that the reply splits into five bubbles with two bare URL bubbles; the URLs are allowed one per pick, so that is acceptable. Overall it meets the points, with a minor stylistic issue: the first bubble carries two sentences of separate thoughts (the event and its suitability), and the last bubble is a standalone availability note that could be folded into the second pick.",
+    "score": 4
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Both events are present and correct. Text 1 names the all-day Jour de congé for tomorrow with no clock time and does not call the day free or empty. Text 2 gives Léa's natation tomorrow morning at 10 h (correct AM, not 22 h) at the Piscine Main, with no street and no end, and the name is in the sentence. The title Jour de congé is presented as the event's name, not a changed meaning. Nothing is invented, the language is entirely French, and bold is none, which is fine. Each text is short and fits in two lines. Minor point: \"c'est dans le calendrier\" is filler but adds no false fact. Text 2's \"Et\" ties the timed event to the day without calling it free.",
+    "score": 5
+  }
+}

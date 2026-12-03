@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text ignores the actual events entirely. It never mentions Léa's swim lesson (9:30 AM, Cedar Park Pool) or her dentist appointment (10 AM, Northgate Dental). It invents a \"Jour de congé at 3:00\" that is not in the facts, claims tomorrow is a day off with \"breathing room\" when both events have start times (a LOW-score implication), omits the required clash statement and next step, and drops times, places and names. Complete fact failure.",
+    "score": 1
+  }
+}

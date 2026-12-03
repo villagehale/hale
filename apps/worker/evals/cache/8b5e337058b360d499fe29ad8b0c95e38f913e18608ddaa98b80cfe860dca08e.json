@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Both events are present with day (tomorrow morning), one clock time each (9:30, 10), short place, and the child named in the sentence with no parenthetical labels. Streets and ends are correctly left out, and nothing is invented. AM/PM is clear from 'tomorrow morning' (and 10 follows in the same morning context). The overlap is stated plainly ('the two run into each other') and a single next step is given ('Who's taking which one?'), fitting the different-children case. Bold is none, which is fine. Each text is one short fact fitting two lines. Minor nit: 'the two run into each other' is slightly loose phrasing but clearly conveys the overlap.",
+    "score": 5
+  }
+}

@@ -313,7 +313,7 @@ describe('runSittingReminderCron', () => {
     expect(transport.sent[0]?.to).toBe(PHONE);
   });
 
-  it('VIL-553: skips a number held for an unread opt-out read, before any claim', async () => {
+  it('VIL-931: a failed opt-out read does not skip the sitting reminder', async () => {
     const fake = makeFakeDb();
     const transport = new FakeTransport();
     const id = seedSession(fake);
@@ -325,18 +325,11 @@ describe('runSittingReminderCron', () => {
     });
 
     const held = await runSittingReminderCron(fake.db, deps(transport), TORONTO_8AM);
-    expect(held).toEqual({ evaluated: 0, sent: 0, skipped: 0, failed: 0, optOutHeld: 1 });
-    expect(transport.bodies()).toEqual([]);
-    expect(fake.rows(schema.smsIntakeSessions).find((row) => row.id === id)).toMatchObject({
-      sittingReminderSentAt: null,
-    });
-
-    // Positive control: the same row with no hold standing is sent its reminder.
-    const unheld = makeFakeDb();
-    seedSession(unheld);
-    const owed = await runSittingReminderCron(unheld.db, deps(transport), TORONTO_8AM);
-    expect(owed).toEqual({ evaluated: 1, sent: 1, skipped: 0, failed: 0 });
+    expect(held).toEqual({ evaluated: 1, sent: 1, skipped: 0, failed: 0 });
     expect(transport.sent[0]?.to).toBe(PHONE);
+    expect(fake.rows(schema.smsIntakeSessions).find((row) => row.id === id)).toMatchObject({
+      sittingReminderSentAt: TORONTO_8AM,
+    });
   });
 
   it('flag off: a stranded claim stays claimed and is not sent again', async () => {

@@ -43,3 +43,5 @@ Constraints:
 - If you cannot write a true sentence from the facts, return an empty `text`.
 
 Return `{ "text": "..." }`.
+
+{{include:kat-length}}

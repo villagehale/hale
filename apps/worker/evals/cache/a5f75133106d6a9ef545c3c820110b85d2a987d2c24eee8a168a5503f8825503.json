@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Day (tomorrow), time (10:30 AM), event and short place are present and correct, nothing invented. But the street address '221 Guelph St' is included even though the venue was given, which is a low-score fault; the end time 11:20 is also stated though it does not matter here; Léa's name is missing even though 'for' was given. The bold on the greeting 'hey, heads up for tomorrow' is not an actionable fact and caps the score as well.",
+    "score": 2
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Both events are present with the correct day (tomorrow), one time each, and the short place. Story time at 11 AM is 上午 and soccer at 5:30 PM is 下午, which is right. The ends and streets are left out, no end or travel detail is invented, and there are no overlaps. Titles keep their meaning (图书馆的故事时间 for Library story time, 足球 for Soccer). It is entirely in Chinese, and each text is one short fact that fits in two lines. The plan link is omitted, which is allowed. Bold is none, which is fine.",
+    "score": 5
+  }
+}

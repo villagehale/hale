@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "All needed facts are present: the event (toddler room visit, matching the title's meaning), the day (today, implied by 'in 40 minutes' from 8:20 AM start 9:00 AM, which matches minutesUntilStart 40), the time said once as a relative time, the short place (The Village Montessori in Glen Williams), and Sebby by nickname in the sentence, not a parenthetical. No end time, no street, nothing invented, correct language. One fact in about two short lines. Bold is none, which is fine.",
+    "score": 5
+  }
+}

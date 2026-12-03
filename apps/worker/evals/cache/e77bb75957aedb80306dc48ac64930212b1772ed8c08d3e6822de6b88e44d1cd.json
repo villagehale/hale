@@ -1,0 +1,16 @@
+{
+  "value": {
+    "texts": [
+      "Heads up, Léa's swim tomorrow moved to 4:30 in the afternoon, it was 5:00 before.",
+      "It's at Mold-Masters SportsPlex."
+    ],
+    "bold": "4:30 in the afternoon"
+  },
+  "latencyMs": 1451,
+  "usage": {
+    "input_tokens": 212,
+    "output_tokens": 83,
+    "cache_read_input_tokens": 4423,
+    "cache_creation_input_tokens": 0
+  }
+}

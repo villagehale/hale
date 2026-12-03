@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The facts give a single event, \"PD Day\", tomorrow (Monday, Oct 26) at 9:30 AM until 12:00 PM at Northside community centre. The text says \"Jour de congé at 3:00\" - wrong title (not the event's name, and a French rewrite in an English reminder, mixed languages), wrong time (3:00 instead of 9:30, with no AM/PM), and the place (Northside community centre) is missing. It also states \"Tomorrow's a day off, so you've got a bit of breathing room,\" which implies the family has nothing to be at when a timed event exists, and draws an unstated inference from the title. Bold is none, which is fine, but every key fact fails.",
+    "score": 1
+  }
+}

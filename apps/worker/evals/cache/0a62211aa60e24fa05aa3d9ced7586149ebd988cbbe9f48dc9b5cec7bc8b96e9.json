@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message is entirely in Chinese, leads with the event, uses the nickname Sebby, states the time once as about an hour (matching the facts), and names Acton Arena without the street. It is a single short bubble. It is well grounded in the facts and meets the rubric; the only minor issue is that 'EarlyON' and 'Acton Arena' are left in English within the Chinese sentence, which is acceptable as proper names.",
+    "score": 5
+  }
+}

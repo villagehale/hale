@@ -961,7 +961,7 @@ describe('a person who waits too long', () => {
   });
 
   it('another site still pages once an hour', async () => {
-    const page = { site: 'opt_out_hold_unwritten' as const, facts: {} };
+    const page = { site: 'opt_out_hold_id_collision' as const, facts: {} };
     const post = async () => 'sent' as const;
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(await pageOps(db.database, page, { post, now: NOW })).toBe('paged');

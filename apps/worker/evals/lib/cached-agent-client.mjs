@@ -19,6 +19,7 @@ import {
   noteUsage,
   withoutMessageCacheMarkers,
 } from './harness.mjs';
+import { EvalCacheMiss } from './needs-rerecord.mjs';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -71,6 +72,7 @@ export function cachedAgentClient(tag, cachedOnly, getClient, cost, options = {}
           return cached.response;
         }
         if (cachedOnly) {
+          if (options.onMiss === 'throw') throw new EvalCacheMiss(tag, key);
           console.error(`agent cache miss in --cached-only mode (${tag}, key ${key}).`);
           process.exit(1);
         }

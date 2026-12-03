@@ -40,10 +40,7 @@ import {
   releaseStoppedMessage,
 } from './opt-out-hold';
 import type { OptOutReader, OptOutReading } from './opt-out-reader';
-import {
-  optOutHoldUntilStopCommitsEnabled,
-  optOutUnreadHoldTurnEnabled,
-} from './opt-out-turn-flags';
+import { optOutHoldUntilStopCommitsEnabled } from './opt-out-turn-flags';
 import {
   type IntakeSession,
   type TranscriptEntry,
@@ -55,10 +52,10 @@ import {
 import type { ChannelTransport } from './transport';
 
 /**
- * VIL-553 · a text whose opt-out read failed is held by its provider message id
- * (opt-out-hold.ts), and this pass reads it again once the model is back. A number stays
- * held while any of its texts may be an unread stop, so a stop sent during an outage is
- * never lost to a later "hello" that read fine.
+ * VIL-553 · a text whose opt-out read failed is queued by its provider message id
+ * (opt-out-hold.ts), and this pass reads it again once the model is back. VIL-931: that
+ * queue does not hold sends. A stop sent during an outage is still read from its own
+ * row, so it is never lost to a later "hello" that read fine.
  *
  * Per tick (the scheduled drain, before the queues):
  *   0. Pre-VIL-553 per-number rows are re-pointed at every inbound of that number since
@@ -413,16 +410,16 @@ function releaseRow(
 }
 
 /**
- * VIL-707. The held inbound was stored as `intake` so the coach could not answer it
- * while the read was unknown. Once the read is ordinary, it is a reply with the unread
- * bit cleared and `handed_off_at` still null, which is what the reconciler re-drives.
- * Off unless the hold-turn flag is exactly `true`. A stop is never passed here.
+ * VIL-707. An older build stored a failed read as `intake` so the coach could not
+ * answer it. Once this pass reads it as ordinary, it is a reply with the unread bit
+ * cleared and `handed_off_at` still null, which is what the reconciler re-drives.
+ * A turn since VIL-931 is already a reply, so this update matches nothing. A stop is
+ * never passed here.
  */
 async function releaseUnreadHoldToCoach(
   database: Database | Tx,
   providerMessageId: string,
 ): Promise<void> {
-  if (!optOutUnreadHoldTurnEnabled()) return;
   await database
     .update(schema.channelMessages)
     .set({ category: 'reply', optOutUnread: false })
@@ -482,7 +479,7 @@ async function lateStop(
   if (verdict === 'unresolved') {
     console.error(
       { outcome: 'timeline_unresolved' },
-      'opt-out recovery: a stop read late, but the number timeline cannot say whose it is - kept held, nobody stopped; the opt-out hold sweep pages it',
+      'opt-out recovery: a stop read late, but the number timeline cannot say whose it is - kept for another read, nobody stopped',
     );
     return 'timeline_unresolved';
   }
