@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, names the EarlyON festival dinner with its 5 to 7pm time and Acton place, matches the grounding in toolResults, uses the thread's English, stays friendly, and adds no adult items or hints. Minor deduction: it omits the street, which is optional, and is a single bubble, which is acceptable.",
+    "score": 5
+  }
+}

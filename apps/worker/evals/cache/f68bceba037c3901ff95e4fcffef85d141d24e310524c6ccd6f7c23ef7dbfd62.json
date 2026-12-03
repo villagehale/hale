@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply answers the single question in Chinese, names the pick with venue, time and key facts, and adds only the page address in its own bubble right after the pick, as allowed. No question or lead-in appears. The first bubble is the answer itself. The date and time convert correctly from the Toronto clock. It is one clear pick with no invented details, so it meets every point.",
+    "score": 5
+  }
+}

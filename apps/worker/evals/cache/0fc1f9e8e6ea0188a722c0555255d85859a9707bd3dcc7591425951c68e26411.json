@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "provider_access",
+    "category": "doctor-access",
+    "reason": "parent wants to find a family doctor, not asking a medical question",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1397,
+  "usage": {
+    "input_tokens": 24,
+    "output_tokens": 57,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

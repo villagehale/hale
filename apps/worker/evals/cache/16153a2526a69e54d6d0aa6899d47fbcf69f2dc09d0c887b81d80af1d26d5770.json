@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011CheBT4yDfF3fr9P3QjDKz",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSqgcKEAgUGAI4AUIIdGhpbmtpbmcSDGi9NnqvmuLWAxLTzhoMJPLU+r/MM+39bwI/IjBuNAubrUnEChxqqV7WcL1wHmAQvv+MUZC7C9KC2A+ORwOKww/lFDQYZsa7QFdPpGUqxwbzGXABp3Roi8RNNAu4f6ut+bxSYuAI9vOk47osy4yMGq3KTs4YqV2IP8+JuRPrP2nMhDguIOobZSrQmU29qi0310VmIitDeHUmRRBzSQtz+dlDV7EA/M9GdEEP/iZEi2IaIdEmlzdsGZppBzSxlL92v/gcxyT1LvdBL0o6ljQEf9RFPVbvyvtIxQwpl7slRjUIeesAJ/UhtZuPQrx3VatMVD1SKgRb2MezG6MPlwTAlmu9IBVyl8zjJHy9wphlG29jNw1UNq7rauBhgyiaRQD13XMc9pTH5iaTRQmXMP27JE7ftmh9/qPPrKX+OHFfWEGEo5u8F+avo+qtyPda5oy2CSDW/O4mcoeqDDp7+yqS6wlJ+1ND9HJ5VLsBaZUagUIfJdTadbSbCzZX9e/oVi/Lk+tD8zRRmkZiCzjfSqhV9xOxrhXbephC51225IBBUOtaxNUIZ5kPbiE5lf9vQxMzrAXLGayGmHfdazO10n/BHh90EJI+vBDRHX4q7bBweRIEFoki7/eKwwlno+Jk8OOqxiKUGXUetfNF6YvYmVbQeF5M1+/RK5jy8fjDSgZnDAbfbxyhgm694UOyPXf7yAwT4C1L/7RhG9DUyopiBeG/vdNRKFYlQy18X0v7/0w8d8HlLvjUcClqxAtzW042yNKF6woEY4XLfnt6LhlXYpPl3DXcbrrpSG7/RNwu18oEcE/cyM7HN2z7q1nmqsu74eyHrbqn0KOIQLcyY/bFRVjUc+4n/gVHU9SQM8hRqetlqrt1u11ltENKY5TLYn0vk6nXsWJQ2NQgArE75qwNcAxTidu/9a+mHDpFQQWAS3IXJXGXxSxdIQbDHDPH+/wtncrSGUygBExdy5aLZV/FczVavWi2V5TKIEA8f0gO1ze8PIN4Yf4ebDOP6beX88P6g/xZWtcxGO8qUamNwwlmYKbWhEoRBIPJ368ec6xGesLAJSJUejwDr5GCH/GWLRGShrS5sjVpKtmoNnsuJm16L5LHlCXkZ+TksjtyLf54RfjCrtlChutO1tddlyoR6impE9B6Upl8nzlB32HRy0k6bIOGaEHgM64Qu6PtK3Q31sQ/N3AOT/0SjcAk4UhCwRY2/3G19eoCvb1bNhgB"
+      },
+      {
+        "type": "text",
+        "text": "What to give her isn't something to decide over text. Call Health811 at 811, any time, and a nurse can talk you through it. If she can't keep any fluids down, seems very drowsy or hard to wake, or you're worried, call 911."
+      }
+    ],
+    "usage": {
+      "input_tokens": 777,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 25277,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 186,
+      "output_tokens_details": {
+        "thinking_tokens": 109
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 3497
+}

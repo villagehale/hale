@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Preschool Swim Sat 9:00 pour Ada est dans le panier, mais le total est de 98 $, au-dessus de ton maximum de 90 $, alors je n'ai rien payé et Ada n'est pas inscrite. Le navigateur est resté ouvert, mais il a peut-être expiré : si tu veux la place, termine vite l'inscription toi-même."
+  },
+  "latencyMs": 2251,
+  "usage": {
+    "input_tokens": 324,
+    "output_tokens": 135,
+    "cache_read_input_tokens": 3064,
+    "cache_creation_input_tokens": 0
+  }
+}

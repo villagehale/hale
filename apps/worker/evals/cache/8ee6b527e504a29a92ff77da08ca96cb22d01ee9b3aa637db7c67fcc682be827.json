@@ -1,0 +1,59 @@
+{
+  "response": {
+    "id": "msg_011ChdL6Yf4p94B2ef75AxUo",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSsAcKEAgUGAI4AUIIdGhpbmtpbmcSDEFyxuA9ykyxqyVQ6RoMi5sdX//OnNE/5oA9IjBYJ6rCqfWVVnUGZoxqF0nyhOcEQu/wj+a3MUA4XJ5oBqn6qGpXN9TNw84VsC2InQAqzQbMA2OPFVdA6BQQfD9gC+2mjc/6uLmIdqFM3h1rGdrvGMntHaV1roJwi1ZQkcygD21i9F0smdlkZDVVqStjEO6Ww85o67tx3q98CJX9NU+5B4LpiclNkGh1hVVzMsgPhMA662KFiociKugfKUN6AWE4h8MaBs9ElWGCCyaUaHWRderUFKaQcqtuFuCCVrO3bBiXcPQodc8TGvhmm2Md80rJrUiIudypjGUMEV7wHfxyDmdXeIRu8DWLYAKmKtJtWY/eYKJ9V7bQ3fExLFIKlnm6dhT7TSj7a5Jo0rjHTcMBdGgF84Vr52c39xDVDbK3bSdHJuvrokRrvu4dj+qXn/Ed1vVuFjJDHwJs0iaTm2bwLJh9Wm2w7c9ckbAZ8v89oWzVnzK8cvB75AEcasL14MO3/8QTzgUAOPY5touEPcTQ90kfI/jjRErBqRAP61phaTBufHxoXeLNcPXRaIKh/W5FNi7Jal5fOCPW1sJPtow15+vqB80lIV0x2vslvX0iVuc/IDrYLkT+C60KUXZlvnbk15ERC5jFJouxOM3YHadrwSqX2i2ipd64nPB/k/alLkWtQWvueBc8K9/d9v4S34PQDYnQ8vMk901wGaACTwe28WYSzB9jZm/taTyePo2Jw7ybqnkH1R8b6qP+t+CZPCR1i/zh2Qt+kugNQM1LszbCoamTOOsE16lZ1PioMwJZIYfjxk7AgWqa5BWi+8G++cZpK70DohvJqykY5csNmuDbe7PXa0hpgem/HDSEDlk4+mnCUCoFxJFi2C4JJlOqcJDk5VoHT8hiug6Y+2wg4/3T5l131sc8fZsDKwhv8TRt5k8lv2ThtxGChLW4zjiVmOGuN0T+k4qs0vyimV5+0TOyz9TNcAvcOIQfyVk9E1iB7UwM++JnqQtDAExWWOmcI2BeHBtgQzgRES06tYqrpLTZVgzluSw7Tqw21F41umt19pHZBTPQpotGvRTlT+yP3fY57xrTCiKIuO/8932ib6bWBRisbaCUOJWLk7177jkVTEQuGTjjmWH25Y2Kbpwj1eW1ACByQdpZzuVwWim+9WD0292Rfye0c3b2auEX6R26dYjC6nga49okVNJhdMvuxA1uxXKCjdJCDTgMBaoA7hgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01572msJLYNYu92hu5xctSki",
+        "name": "search_village",
+        "input": {
+          "query": "indoor toddler activities",
+          "window": "Saturday",
+          "date": "2026-12-05"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01HKdYPLhxk4h8d6NXxUxLq1",
+        "name": "lookup_week",
+        "input": {
+          "date": "2026-12-05",
+          "what": "Saturday"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 3144,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21185,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 298,
+      "output_tokens_details": {
+        "thinking_tokens": 118
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2436
+}

@@ -1,0 +1,45 @@
+{
+  "response": {
+    "id": "msg_011ChdP38YkG3SmkmmYbnwbE",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS2AUKEAgUGAI4AUIIdGhpbmtpbmcSDOyF95auZZFSuEWBkxoMW+qqL+XH1Nx35MiNIjDsLw4wuw8H7ATSNAI7e3BgDOUjSWFX6WtLWbkK1LDXzz7IqRwyNqTwz+YVpF58IEoq9QSuBStswLXgYykTItqruWiBhnnXLehUypZWGeWfTPTGVYL27Ol+fXFVf3GZRl9+K9FyiLff5ZDi+U1dAtb5d+A7GVGFjoogmeuPnfihuv0Wx/3myC0pj+m3+jQ67jJAbJUspV672fdUIg1JsyacotEaAn/bPokgGjUPI8AJbRXdCoeqybROcORqRf6PvTu7H9j38uV2C6Zyxig7of0tioCpGULWKoE/EuM5BUoRi3gUNQSeLjq3A7gH3C9ALGZTK8/l0iI4Rvl92IeFeAas0DNQtD/FiCcagp/u+wFuRpoUAF3ZQ+Y/WGfya6D9UtWBoU0aTUfqGDj2BZwpoZYqgLCXxdYeofwc7Z8xwvVxpX8bmFiwwjvM4eGYUNxNq/WDUtlt+OoKXDUmde3Rly7LU1FUKkS8ORbZaaow9qlt+vT857YysxZA73D56hkD9+wFrrE0IRrYxiH6O58/fimpRDAmNaacYL9VyHmkxuqbn73JZpvfS8pGD8YlYfKdOULrx5CtIGTkR13+pFPSa7dVXmoXkJqrpBxMkhcOdXnwl7I0H7SncCk6LNVzkXDtBCfhOKwzIQyUjdRu0MeWWkP9j7hdINSLbg1dfdV9MPxmgD96VYJBYs/2uCG5fCpINl7yfrIc5uoRCwbhGw/9+C38Py3XrOyA6oZkW4NthWsuLFfUVAbTwx4cFkKjWqZwt8YGpcDMfqMpnXlKWaV+Y4c3eFXJCp4vPpzScVc00rD28hsV07EY52cvDkSQikJUhnZ3uMveK1lCCe3/d60teJwmjYZX+YKYS26QyQybgLKYU2OMvWcxQUDZXwWdwn9cRdyPsRUUYBkaThgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01PZsagwVEptj4uPyZo8wHQ6",
+        "name": "search_village",
+        "input": {
+          "query": "fall"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 922,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 24935,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 79,
+      "output_tokens_details": {
+        "thinking_tokens": 30
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 2013
+}

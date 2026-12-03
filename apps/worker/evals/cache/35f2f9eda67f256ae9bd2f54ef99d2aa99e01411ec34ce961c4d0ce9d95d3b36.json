@@ -1,0 +1,45 @@
+{
+  "response": {
+    "id": "msg_011CheBYBLbQWvVuNH63vEBZ",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS/wUKEAgUGAI4AUIIdGhpbmtpbmcSDHvTAqZfukgRxaFhExoMH6Bf2f9CORyJcO9aIjC8tYnPdam+BVFUhmFKVnvMUi83mOODgj6m5chRri4I4Nt5gxvUddn0T4gHMFlpAloqnAWXpiZsoe5rMn5/WcXmDySCZf/ScPOS2Hi3VLm/B1GCKeQ0bqY60WpKGC4WgJO32JpQ0BxlKS2yYgSUwais56GHM1o0NrKQYRK2I8JJFOgyzxH7RyvBHe+NmkAwdlt4hTu/m2afCfwQPlUZeGhDELfDslqXiLALDKCQTelaTMeyzslVc0GNw1lrTEO9dZNDRHQum1VTc0aGokhZ/JuSoyby1DARNjBEqxDvx3Lku25LOnohs42bvdS5oRN74BWZvuwFU+25R3H6TCk+nuoIMnbTFz1QIRO0bX1FVpIbLcQQSKn2/nSjkrJPkC9hAMjhSFzQ8G9uWRtkSjApKv03COdHJOB2hdBVCiqG42p0hyUMUlwNekB73JFi3DbvlVrT7hSCeNTZ1UWbQ8L35wG3WWQatDcbMPPA54vMVtwcj1gKIZu/kYNATP2NXYgs/KXF56eri7Ujk/iXaRA0t6CXSadXsOJ89Q/y+v3QszkzYYQmEKt6v1EXCaoHxOQujFgPfAGk9ZfIdKFoib1sucMzDcn2j4Ns7MeE2fbO0E0FHVFMhsRavkQerv45YkaG6SOgqEcGGEbH9Q7kTs+zmHPis1O197bL3aC034XEhHoU8vbjY0Zil9660EigTPC0bYHIrliuIqhscuMj4PLHibmtwmyvX1LZ+cX7DArebJl4rASxtaz9JrZ9p6GyfyDUZgkn8sNrclmzkeVNH0k2GxilXsQgb0CRmd4D1ReZMChk344Klxos15GEUn6ECYJD0UDieofyVpTAMdCtiI5+jwwHoaFJtuMLxNuw8yztCePjrta/7Rs5o0WD+KlcNCAQoYVXkLIxzxzYY8LsmxrBrsFDQmcdAIVIKaZzsRCa1AnRw9YTtZwOH/Y5FUjhnfFzuhgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_017hyKtoPvvAEeE66zsFwftQ",
+        "name": "lookup_week",
+        "input": {
+          "weekOffset": 6
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 777,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 25277,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 136,
+      "output_tokens_details": {
+        "thinking_tokens": 82
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 2020
+}

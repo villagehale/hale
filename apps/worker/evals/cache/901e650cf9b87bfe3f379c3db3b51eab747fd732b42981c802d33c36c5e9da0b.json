@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011CheABtNCdMbiNQ4u5kRQw",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSwAgKEAgUGAI4AUIIdGhpbmtpbmcSDFq33BNDsCdXLs19DxoMRL4Il2JaA9pkjS8+IjDW6+sH+cbJB9frZ8/kRMywU592W5gYdPe3EtB16kusU/dPEXxOmvVsN/kGbgjzvAsq3QfWCNn1u1bkFfFMUQqbxYXLmjq+hr4s9eCgEIMFRA3PU9++PTSJc9nPX0x8yarxy+QsVxGWW7bHsCo/fJKTus3ttIdaOlNmSBhXgV5ZeHV6/XTcgNuGfxjH3huPKUyNfZVvOKkAtdigmzlKbPnyBYAwJ+m2lfqW7yEIMKmiYoRhVYD+p6D0qhezH5scT8n1m1hZu8SydCi1gFQNu6LzUopdmiup1tFHzzyJQKZhC9k+gjV1AlI9N14ObQRzn5QI+MGyzMyOKj+tR2zWFOsn3szRIXMaFwoRIdIzF7BdXbpi4tZnReGtZuhshXxoGDjSbhOq0y8e1ortVaRRH5UQHInFMaj/W6IbJ/vwlORnEtmfI9M2QL/UAk7UKaoRH9Z1M5vSw5VyIAFVI6GcwPdAjEJU+3ueif6Dk2FzbSTe8V+I+29W+kqsKiJutgIEMs5fe8AGbPDhBvlMhiSEZIZmSXlSjBtEvfPM244G2FQrJHDfzvZAzormrGUmiZgTO0wrwaRyKN73kYHTyVJX3Wb92TjuhJKNZzXKSh1tfCZW2rDBjiFv9Exu1zmc6fYX8l11rhWzLYY6MByJgwLlgkqHfBFiuSC/RwnMkc1CrL/aj/skIuP9kPXVzAqjRul+SbvTLH4OTGVbvz67/mrypiSj+lXJ1eAbyZ/H0b5ezPvgMVKt2L80HWg2uCYDNpyFZnZYsg0lzqwIHA5pXyTW6SGsLDMMi2lORJcbiOn+zS94zFLucKUP0JJQg5M2MBDGbngd/TK9rKjoKldrVMNnjcEa8RVuKYJqiKrmGiWT//13QwC4WOFbXFGgTb+9U+syWAFr2usPH1ncZq0BPkrXpby6iHS7bC2vKzd9OY++BcT5eKICQ+40P/W0Fl3ooK3aLyTWfOnvp+APQseH7JgnPgUjew9QSxM5R+gJpHCv9uWdS93UNSRYk29Rupr/UhHkT1hRXR/CCOyzKS4sI0cEeUwrk2wkONUcSjypW5uVCFyo1BSKliR1pjgSu+vjiMsQHFaNu9UmfuEpcPJ/WMpW2Q1ZtTN1HrhYPaBTCzVfI967ZwDOjvngy38rZkDkthIs0/vhjdyBEyloCkuua1akuHbWnCrUyUXfhUG/zHXcOn8iDHgOvz4YSJhF4dMsNBghR9PYr9Ht1/cWFQsZdaAj5IoFXXKfpIan3x32V2p0CRHrsHWU9pioouuJ/HuPX/lOXjY2tf4588a4LTFqslo7LX1ffXtDymy+fiFERKE277Ph8N1kW0HKGoP9iozgPuqxBPx2tE5kyrBVQlbUKaxIxlNd7RqUWqTlgsenefkHtBlN8xgB"
+      },
+      {
+        "type": "text",
+        "text": "All I told you was that an appointment email came in for one of the kids. I can't open the full email from here."
+      }
+    ],
+    "usage": {
+      "input_tokens": 480,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 19785,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 168,
+      "output_tokens_details": {
+        "thinking_tokens": 136
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

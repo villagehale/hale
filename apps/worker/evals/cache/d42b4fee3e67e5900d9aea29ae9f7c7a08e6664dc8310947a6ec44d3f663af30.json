@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011CheDDLUhrzAKjW9eKYCTT",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSywYKEAgUGAI4AUIIdGhpbmtpbmcSDL1XCbKaB492Hi5uaRoMOlMasIs9LH3D+Wn9IjBQsrBvZ16uG4Cq65FO49RUq++cVVcp1yYMbD3XlOwEVa6V/N10lrnyM1d5tARgRm0q6AURla3N3GVcjn8x7vxklB5CToum1bdL3vHPGzXyabdKVurnLA+iWJcEl5yq0BeV/mFRpX1er1GY+hwDQ+uOBk6r4YO/ZcTYCEF1IxSbKqisf6Gq5WK4p3b+XS3/N+qExZEzerbqbqXu6Bm62Mx1E5FobZQ3FvQEcCSvyiinumMphDSnIVdWHtW+ZlbUhkzR0kWU9oNaaY6N9cVqDKlY2vwMehB6N4osqnH0fsnjh+gcU+kvUyHTcJS+ZWStK+RwXB/Z2YOLnQ8l0Ah3uiFcv93GxOYbkAnUSVgQaye7eu17XAIHaq8C1Qv0/52zR5RE8y05ZWrUH/UExkvuohs5LU+Fl05BY5SZAFFnXofsa+n38+XMiCzmAaOxKF8As8m+DZS0f4rrmxYwe5DhLMKB3VmYxyUtRZLH4+Fpa+uoiIrWsf4ufK/ig1SFgtkR7UIfkVBSagJ9Md6+wtIbUEBQnbegUpNrTgRuLUt1mgBl+IluVDPHMzmEc+kijK1gjOzn1zDLD3CbiHezz3fyY/zPhVFNN7AGZkZWx+m/UzxrSvcWSdg/TSg0bdEpMfMGxSB2T5C6MiqYcb7Ciw+/L8GzQa3jKqishK7A5Nvk5r0usxaryNbuGXLuY/xnLEx8F6hgnl6mQAIkASNYYuQJC/uCRkiEjr4fjbK53cbyPM5dbINrlZ9ZC4NPJ+TfD2ZAX8GLplG49phqxO1xB4mD+c4hZb2QTBkYO7SkIeJgVRvkwzv5U8D27lotIR64ioWyD9XRRKJxFMtooo/5fZxuW+JZIihyl8628WygbRXyLmqnapGbiCec7q9WULOmva1WWxJ4Mrsp8rla6YOLPXJa7Sgz8kAL2k0f/3RrIhPY7DGHgcyjO/pHV7D/jhA7+6KTWRaBUZr/taAkM3GuQ5HqLSP4wJxJD7ZLnpfnl9tPa9VIag2jF8uo45NdPTz+183ut1iVGvoHJkVNATYu6tPoDF/gdRqrhPBjMj19EwMYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "Saturday you've got soccer practice at 10:00am at Cedarvale Park, and Sunday's open. Saturday afternoon there's Fanous lantern craft at North York Central Library, Sat, Aug 8, 2:00 p.m. It's a free drop-in for ages 6-12, so it suits Ada but not Milo. [link-c9bfa2]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1514,
+      "cache_read_input_tokens": 25277,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1514,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 192,
+      "output_tokens_details": {
+        "thinking_tokens": 69
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 2226
+}

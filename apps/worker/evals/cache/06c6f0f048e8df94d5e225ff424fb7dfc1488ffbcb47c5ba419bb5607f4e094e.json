@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011CheB8vS1chda6AFtr6kRq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS3gcKEAgUGAI4AUIIdGhpbmtpbmcSDKMwaGiGyPEss4iiLRoM3/TcqFxwvUN0JzO6IjBn+fm7yO8xhh6sEmL0E8uY0FJzRFYdkYisk6rBVKNAfObrg/DbgmVcSQixxWtgslsq+wbfh4SCaOVmySn0+s9SWh6wVWXKGCcKZm4QllLTqWgnHKz70Ay+0Ox6MMrpu/Cshvt7aRwoitTiogxOTbUMwu8XnfyPpM95u25wLbQs/XWT+asb1insmfLyvqS4fCohok25glWWI6Klr5ZPelzUpOnB3EbLFPHa124KqotEnxvMrnTP6I4D9KsLiebt7LtNIrCxB1AItbSnze+rnsKxSjP5ORFBehkZp4GLicXl6RCOfQjhHbh1Fso/6nfdtsxVLSn9634auMzIUzbT3Wjt6h+tu5E5MQOA1HSUf/nUVM5aQAhBRxoJWObU7Ffr/sBXMOpPumBiFlpnjAhAIALdwysPy98nbUGSCgsyRjKXURTpcf11s9vaqqJKI+AmxlENoUT62+6g5NnkQQnvzPPv+ASx3BYYexd1hkEKjPv4hSlC/B2EVQ7o5qJAGzhpZPQb6bLwR0SEwM9sLnwVPrUWtSFEIWh3qqdnQnUwqlOjrSdtRglkEp5uUA5k3kyBU1bxQeXZrSJd8ulXbhyMmYXLx2o7uF3cBj+e1Mkls1OBoe+Jgr/fr/pHkNS9P8tecdT8YawUdqCN1ya2AEW9cH/IdN6HHcr17xhIu1gBQMHt/mcdVWWp3UuUcftOuN/PCPVjNtIGi9yPKPRhIZ8aOyop0ltqluvCwy2Z05dXUTmT2nqC2wy3ed/rpiOLz03f96z6hHzLSLrP4Y7ustFj/7KsoZ7QsPTkDIC7DnsrR9Jo5rcQOg+rCwEOmn3gccXCkA/JpreQoceBZrOWaGUPvQbAq2BPgpsZQETmUj0gU2WHWCA+IWHIEhBtZ4u1Qr78MX8pyQzHB/5i+LgtWGXx3/OApw/VZBZ1UYP8zvYx0ePeIDETSfjVz3s33EmjYvCaO86ri07BYaWeoBYOZe/7FIEs2hy2/TGCdlUkfPKFeULykTXHjNsLMyPJcVcfSwdHpMLAlHTuVxEeIstQQNBMGX9/KvVsPo/+dTMucCIdNjZ+UuGKG5fCuVcZMxCBsg1NEVCR2DxNnfvAdfpizy+oTLmOW1loyw7SEWwO3p0CB4qioze1gDy9L3xJ0TyIFnSrG4dvUEtTtGH4PnFnUkB5xyV3M01S7ht9P6j5/TKWWStUcon49Dnbo5NOrSd+gmqjQWbaKuMO4YbuQpAjVClDOrxghvUvncK1Nw5+Iy7iOykYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "Tuesday has one private item at 3:45pm, and what it is isn't mine to share. Nothing else is on that day."
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1276,
+      "cache_read_input_tokens": 25277,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1276,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 177,
+      "output_tokens_details": {
+        "thinking_tokens": 136
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 2134
+}

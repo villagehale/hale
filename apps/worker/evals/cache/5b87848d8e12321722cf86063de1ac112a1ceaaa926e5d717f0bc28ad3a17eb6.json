@@ -1,0 +1,61 @@
+{
+  "response": {
+    "id": "msg_011CheAxGDKwtzNjALxKaYD9",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSuAYKEAgUGAI4AUIIdGhpbmtpbmcSDHkknMDbDTzhxHwIuRoMVLeJfi9nfaaXKnwvIjBfwN2iYGOQ+qLKXGedlbEIzf8v+iPczmSWZnhk6bz7I2azhYePiZSvkeRkK+AdDUgq1QUHSFFtiUEnfUjFm2VVs12XD9tJMwpXpjN3Wib2dxqo7Le1vFgxVvTHiAynTPqc1mAgVBACuG2L0ScORSGSyMAhrIZkNw3zAA7NtiPrJKDiMmCKflVkCOqWNOTIdf9ELmk8/LJsainXOX4uc7uVXL7WWJMPZqkm8F1jhJ8fxPPtCNsyzq9hF5lgvtQs0fCEciaSGygVZ9tziZvZVm1+SY6gSKj5k+0JeWKeiTubNVb8F+sqVdGJbu9J8ReQGKxgUdhGSJTO8uImzZ4v0kYSuBZ82o0xXAqyxv0osiEm6kpBfVqWnTykdLJtKe4wiAn/T0vEByEzLIAwt2My1RDZ5vgNSVGxZxK1aKq1OKA/p0JMCq6Zr+2/YN7Z9o0Uvfh7J7FKMQSBMjfCHpb8bGIbE9H8897TKcL4QzwgkYZgy3RYKKZJguy2m12AuSs91izN+kL4rRcgx9gVGw1K7frez+PtS6371OdYxf5jLG6EOMN6IaX+LIM1+n/W2+gAw2xtZ41q/9+AGh0a7jhJKUpuJU2CdfmgLAPH+iJL8rHUt8ebMvL0HBF6UPLj2j3YjVhpPs5f3kfVaUKdIVIHU/5O1ouL3vlcW7H1a+OfdHUly4LYJTwky53LyJq4jsmUhca7UxU3an949Joa2GLxSB2Ekazl9NI1Uo1ymes7voW+LTl2IngW04dRcVMvx0PgLwI8vfle2tzU5vmrq77qSCCjesqmJzsKaGNTBt2qnla8zlt8ueWbCM/FtkakHale0vrFQd0FqJVFataAVNdKWbW84bWsy3SzM7YtdvdCv5x9JmBrks7MVsK2z5iJM+6C9VMyqRRGB1lVh7Qs7hX6CHiWRCSn620aAVBrajWlu8dIRr9cKQdY8r/IQmJQG+G2u1JBi8TuuFdP+Sw/Yl9XhLvwA8BJMnGTUjT0B6koDoprZ+UhDzLiMsn0ejVCZGyGEQc7/pnNttiOPxgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_018LeyY1inbAexcQJhCswhk5",
+        "name": "lookup_week",
+        "input": {
+          "what": "Saturday plans",
+          "dates": [
+            "2026-12-05"
+          ]
+        },
+        "caller": {
+          "type": "direct"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01UUZ6SXCnFad1NrKVbrKzZU",
+        "name": "search_village",
+        "input": {
+          "query": "indoor activities for toddler",
+          "window": "Saturday",
+          "date": "2026-12-05"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 3336,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 266,
+      "output_tokens_details": {
+        "thinking_tokens": 79
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2241
+}

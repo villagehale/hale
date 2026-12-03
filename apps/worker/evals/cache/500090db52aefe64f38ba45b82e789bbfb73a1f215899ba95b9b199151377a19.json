@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text correctly says the registration is filled in but not submitted, parent must check, tick waiver, submit and pay, with ~15 minute window and no claim of registration or held spot. Amount $98.00 matches cartTotalCents 9800. Mentions link following implicitly via 'open browser', acceptable. Single ask, plain tone. Minor: 'at the link that follows' is not in text, but it says open browser, fine.",
+    "score": 5
+  }
+}

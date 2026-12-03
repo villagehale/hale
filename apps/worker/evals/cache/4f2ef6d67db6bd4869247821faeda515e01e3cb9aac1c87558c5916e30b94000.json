@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer and uses the Georgetown active area, correctly ignoring the past Honolulu trip per the rubric. Its figures (Saturdays 10:30am story time for 18 months to 3, EarlyON 9:30am to 12pm, indoor) match the search_village result, and page addresses match the pages list. It is in English like the parent's text and reads like a friend. A weakness: the Saturday weekend items are clear, but the lookup_week result (EarlyON festival dinner in Acton, Dec 2) was not mentioned, which is acceptable since it is a different place and date range issue, though the reply does not explicitly tie 'this weekend' to today's date (Thursday Dec 10, weekend Dec 12-13), which is a minor gap.",
+    "score": 4
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Ada 的游泳课报名已经开始了,但我进不去你的市政账号,登录被拦住了,所以没有报上名,也没有扣款。浏览器还开着,大约 15 分钟,你可以登录后自己完成报名。"
+  },
+  "latencyMs": 2529,
+  "usage": {
+    "input_tokens": 310,
+    "output_tokens": 90,
+    "cache_read_input_tokens": 3064,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Reply is in Chinese as required, names the pick with its time, and gives one clean page address. However the second bubble adds an unrequested fact about a swim class that is not in the facts (facts contain no swim class, and the weekRead events list is empty), so it invents content and conflicts with the free-Sunday reading. The first bubble alone would have been a correct single-thought answer.",
+    "score": 2
+  }
+}

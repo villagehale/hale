@@ -9,6 +9,7 @@ import {
 } from '@hale/worker/memory-context';
 import { eq } from 'drizzle-orm';
 import { familyLocalNow } from '~/lib/channel/coach/local-now';
+import { type DatedPlace, familyPlaceForDates } from '~/lib/channel/coach/place-for-dates';
 import { knownHouseholdTimezone } from '~/lib/channel/household-timezone';
 import { recordFieldOf } from '~/lib/memory/record-field';
 import { type ActivityPlace, readActivityPlace } from './place';
@@ -106,6 +107,11 @@ export interface BoundActivityReader {
   householdNames(familyId: string): Promise<string[]>;
   familyFit?(familyId: string): Promise<FamilyFit>;
   today?(familyId: string): Promise<string | null>;
+  /** Where the family is on the dates a find or a lookup is about (E5). */
+  whereOn?(
+    familyId: string,
+    input: { named?: string | null; dates: readonly string[] },
+  ): Promise<DatedPlace | null>;
 }
 
 /** `factReader`: who the turn is for, so a pick is never ranked on another adult's 1:1. */
@@ -122,6 +128,7 @@ export function bindActivityReader(
       ? { familyFit: (familyId: string) => reader.familyFit!(database, familyId, factReader) }
       : {}),
     ...(reader.today ? { today: (familyId: string) => reader.today!(database, familyId) } : {}),
+    whereOn: (familyId, input) => familyPlaceForDates(database, familyId, input),
   };
 }
 

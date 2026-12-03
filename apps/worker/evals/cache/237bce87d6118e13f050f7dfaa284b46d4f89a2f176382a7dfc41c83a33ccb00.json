@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_011CheAWrmEnspLfWR6kDCFr",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"asks what activities are on nearby this weekend, which is finding something for the family to do\",\"language\":\"en\",\"language_request\":null}"
+      }
+    ],
+    "usage": {
+      "input_tokens": 24,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 5509,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 59,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 1450
+}

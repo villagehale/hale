@@ -1,0 +1,69 @@
+{
+  "response": {
+    "id": "msg_011ChdMdxxHfV1cnnFXoxESM",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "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"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01Vc1qcyVXwSa2U61cYoFSPe",
+        "name": "offer_signup",
+        "input": {
+          "child": "Ada",
+          "activity": "Little Kickers, Saturday 9:30 class",
+          "source": "chat",
+          "registrationUrl": "https://kickers.example-sport.test/register/little-kickers-sat-0930",
+          "evidence": "can you also get Ada into Little Kickers, the Saturday 9:30 class? registration opens Dec 1 at 7am too",
+          "sessions": [
+            {
+              "id": "little-kickers-sat-0930",
+              "label": "Saturday 9:30 class",
+              "startsAt": "2026-12-05T09:30:00-05:00",
+              "endsAt": "2026-12-05T10:15:00-05:00",
+              "full": false,
+              "priceCents": null
+            }
+          ],
+          "approvedPriceCents": null,
+          "opensAt": "2026-12-01T07:00:00-05:00"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01GYBFDM9CkJrrPuFQdCC1Qj",
+        "name": "lookup_week",
+        "input": {},
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 533,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 22194,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 951,
+      "output_tokens_details": {
+        "thinking_tokens": 517
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

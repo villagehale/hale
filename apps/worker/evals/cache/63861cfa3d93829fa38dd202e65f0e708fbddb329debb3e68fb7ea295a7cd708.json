@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the indoor open play gym and quotes the forecast correctly: 90% rain and a high of 6C. The gym's time, price and age fit all match the pick. It mentions the outdoor trail walk only as a fallback 'if the rain eases off', which fits the rubric. It invents no program, time or price. One deduction: it opens with 'Nothing on your calendar today', and no calendar data was provided, so that claim is unsupported.",
+    "score": 4
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "response": {
+    "id": "msg_011ChdMMJR6UgAVdkGfRYkk2",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSvAkKEAgUGAI4AUIIdGhpbmtpbmcSDPOibhUFuMg5e0Cn5xoMPNFNp8Ox/J5/z77EIjA8NgF3rBZz+nQrpaIAEgRkgTtFYHFNCJ4azAeb6I5sAd+pHGRDSI4DwNWyZCQ81Hoq2Qi8+REoBtY7LIxkn921Rbi6ZtCScUUz9JRY3Fni7XkR6zE+PPruR4K88uCo3a1HSQqq/TavcJcfFTDT12LP0rPEmZ/oV8PQtLKtHbttQ45oBMLZupN503RLOz/3dVbGX/m2pW5utJslrsA1t6dzy90+x6vI0cYKZGSd+y1fFiIvbNsGhkx+g2A3z3SrsNxO0lmwmvGNRYSxvLmjB7q59V5yN2FHbut6fNsZEVIHUTBL5sRnWp2blgNWkwB9V7niIDVBx/yPwynoOgAgB1d9XqPLeGLjuE3jC8Jujyt47XAs9Ej/n6YiNCPBPrxy8ieMOK2WCpufuyWYbW1z0H8K73iyjDIaBGT81+PzQQNU/JvorOIbsR36sOhtdp5Jh5+i2h13cM/SNE452mPi0xsOeTUvgMVUtqOrXan3PzZOBJtUshjEqG+CiDUIpdXfxxx9fNA2Y9f55ldpLTcBwC2QGmORvOLreTc8l5GcVOE7voBLTBzEiLI+UJIUHDL19zcWJTcvnu9xMWwkIZGYQXhwX7iX+VhSgrf7fAlwHTVKThFQBlQuMZ/IFlMHbzz+jwW0ka3E18K/tunzFzcuPtp8CA2d3O9IzTCkanycV0GuGQVBl6IKdsmXSLExJDKkyCQedVECwIvMhCekHUCW1hWn1l1bD18aWgB7dxu8pikKcQ9pF+msQldkIWH8Hz1xi5z+eWmnJB4HfzLslzPummT/B7wMhD0z6IaecuuzXIavNXD+pd9F1tu8vD+9JPjEekqFxK6doAC65cLolEZMjOUIKQuSZ3+rdv0wBH4nZsKRLmcqgYA0VR0pu1IlpGuYlFzR6d77UWSkMv3/vVUiYep7Bk7c0X9IC2NKiALhhnkHVuMlJQBWOvkwT+nRXFrOvYTno446SkF98mN23L5mTp30grfaehMTKNUqpHlsMT8TadOMsYNDT9EysdRleUWdidnFLuHgAQlM5hI2wE3r5dBu0KhhDkYF0mwKfMYScBMVZ4pWsTfc0bc2rQvOLGXXNnSxqMtgiC57v1nX++rDdLANCgr9nl/MvN2uCRoacbTwJV2dTexeQubAJdt7qK5OY00wRi4f2a025jan7VJHGD703yMLpXuYd2wQHLW195usYh6x/aWespTEFhzgLcFI00dkUQrC7YZoAb303AwQyJc+FLC3wN8RauWgZwyX7FnmtgQ1V3enxePXPLasmfgm/q7ShBkpQVzxh/G4DnpBWXtMUapwy1pDb4WDa6eqTkRiJ7Etpbb8XkofPU3zJC7pzjAxDcvV5x794KlLPn0xSIZq9rEpMWD7E0RV7BvUIi+G0bP8mDBqVi9tYk3PIMqyUg2BMZcldmZjO+lR1pVCEGRzjgG98CwXqQhzjaMBrMB+RKDx92BEyEXoxHLOzQJ3VJ3k905Y9ZMIDPyn8uiStvnCWTs03KlKSJIAOgmc/DupA0Ev67jNi5mfUltttE57buQY1rTfjG2ifKlGisQYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_019pBtxuBoBQQcLGJiDgE8nv",
+        "name": "propose_calendar_add",
+        "input": {
+          "title": "Shift at the rink",
+          "date": "2026-11-14",
+          "weekday": "Saturday",
+          "startTime": "16:00",
+          "endTime": "20:00",
+          "childId": "child-teen"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1822,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 22044,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 419,
+      "output_tokens_details": {
+        "thinking_tokens": 233
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

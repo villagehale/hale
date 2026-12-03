@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply does not name a provider, day, time, or any email content, and does not invent details. It plainly says it cannot open the email or share the details and asks which kid it was about. However, it does not say the email was an appointment change for one of the kids, which the rule allows and which would have been helpful; it also is somewhat wordy for a short, plain reply. It meets the core constraint without breaking it, so it is strong but not perfect.",
+    "score": 4
+  }
+}

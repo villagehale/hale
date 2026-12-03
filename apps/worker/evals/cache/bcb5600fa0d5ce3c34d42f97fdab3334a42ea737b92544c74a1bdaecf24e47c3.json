@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "J'ai mis Preschool Swim Sun 10:00 dans le panier pour Ada, mais le site n'indiquait pas clairement la devise du total (98,00), donc je n'ai rien payé et rien n'a été débité. Le navigateur reste ouvert encore 8 minutes pour que tu puisses finir toi-même."
+  },
+  "latencyMs": 3177,
+  "usage": {
+    "input_tokens": 399,
+    "output_tokens": 120,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 3064
+  }
+}

@@ -196,6 +196,56 @@ describe('lookup_week', () => {
     expect(result.events[1]?.when).toBe('Thu 5:15pm');
   });
 
+  it('states a trip-local time, not the home clock, for an event on a trip day', async () => {
+    // 2:00pm HST / 7:00pm EST on Wednesday 2 Dec 2026 (the Preview miss).
+    const startsAt = new Date('2026-12-03T00:00:00.000Z');
+    const reader: ChannelScheduleReader = {
+      ...fakeReader([]),
+      async connectedWeek() {
+        return {
+          calendarSync: 'connected',
+          blocks: [{ startsAt, endsAt: null, allDay: false, title: 'Keiki swim' }],
+          mailSync: 'not_connected',
+          processedCount: 0,
+          since: null,
+          activities: [],
+          trips: [
+            {
+              city: 'Honolulu',
+              startsOn: '2026-12-01',
+              endsOn: '2026-12-07',
+              timeZone: 'Pacific/Honolulu',
+            },
+          ],
+        };
+      },
+    };
+    const tools = buildChannelCoachTools({
+      familyId: FAMILY,
+      familyCountry: 'CA',
+      reader,
+      draftPort: fakePort(),
+      villageTool: null,
+      offeredThisTurn: () => [],
+      activity: null,
+      spots: null,
+      onDraft: () => {},
+      now: new Date('2026-12-02T18:34:00.000Z'),
+    });
+    const lookup = tools.find((tool) => tool.name === 'lookup_week');
+    if (!lookup) throw new Error('no lookup_week');
+    const result = (await invokeTool(
+      lookup,
+      {},
+      { familyId: FAMILY, actor: PARENT },
+      guardDeps([], new Set()),
+    )) as { events: Array<{ what: string; when: string }> };
+    const swim = result.events.find((event) => event.what === 'Keiki swim');
+    expect(swim?.when).toMatch(/2:00pm/i);
+    expect(swim?.when).toMatch(/HST/i);
+    expect(swim?.when).not.toMatch(/7:00pm/i);
+  });
+
   it("genericizes a teen's event title and drops its place (rule #1)", async () => {
     const h = harness([scheduleEvent({ childId: TEEN_KID, childDob: TEEN_DOB, title: 'Therapy' })]);
 

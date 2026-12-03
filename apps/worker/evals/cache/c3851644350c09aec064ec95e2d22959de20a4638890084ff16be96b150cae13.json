@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011ChdMEtYyL6wMxadHzq5Tr",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSywgKEAgUGAI4AUIIdGhpbmtpbmcSDMlLCDQMw5yZtgw2ixoMEO0eRrGELqHreXKyIjBaDPQzkKrBLVXTRE59rOmr39ViZ0RbmtRNocspo+q8GC+VNQZo81tsxTd7vYF1z4Yq6AchAGRRdcyDsoK4x8UB+pADHEVt2FQsnqP3AeLC4Ttpd4n9wWGrujs+m4wF+YxiLbwrWqEmbpuWA9V9BxL+Bl5meVoqanvIU5mIWzgINJ93D7pQje0Oqxk4mZWO7CyqWb8QgeIDWVgatwcjLribEQPPD4iijqQtjep+s+o//giKaYsaMIWkryDGhQD1GwQydCltL30+sK/RX9h8yzaTsuI/jRxwpiyeXlUss9nILQMyrr/kvn23RQvDtXXgKnnHtnMLx7XOA87ztbhURkI2gwnfk1xuz2kCFZDarNv5aptC24xICsBF5wD57DMeH972noSBUlzNDdCe9pyxGJiyrzgUBoDqd8x4V0pHVCR4/U4rPYJaFX1Na0b7dbHNoryUuS+0sbUQn1vJad939WzTIST/IF1mdMuRd5lVwEoEvcok2nZ3g14fs4YUkbO+g6LhTGQSKrhkxl+zUBsVengVmdR9kevjhREuaB4yzqoh0VmqFVy0Mc/cqHKF3B2DGlcW63vsSw7ntxbhkzS9Vv5KOf0plwdStwIs5/IRUHb6dcme+Qo0wWKkUS5TQJ7iS+Qa9sS4jAc8vTLeUIbS1fw9WqR/Ycn+Im3uWzZGTJF3mKha164vlVFDYAskFuZ4Gtt+sD9UsdzmMuu4pxVtIjDS/0kCTyknRnbMUPeBz7aGLpOrFrCFO6lEeHoO/J5IPYvi3w2ngSSblDTZfURH2C+KEu3MlkJyjJvIC3Z0jVH3Ce9jezqR56U6KyWzne7kvzJJfavZB4SaHH3AqO56WW08eaCPqLHIaoPlRJNQqQscq++ST5+ZbQ6DvNqtR24zq1+rhEEzR/Vv2b1085iohcmAJ9Rf8xXYxIdIJ/tsgeNRQoljTMrSsctg8AyqY0UdEplDE8AW8CbmQcMOV51aqTLla8kt8z1I0VwdX7pEGjOFPeGjKepcixL//TpJTrCc3OCRU3oZ1r3ae6n+aE+uPcnTuRiO/nRnea41fVQ7GTmAaMSCwR+qMGR45nRxH7OAq/rkrcg0t3NURtn7cU5+K20vtMFCPsnI1lZSuOkvTbF8RZ6sP6Mi6Ug3o5qzuwkfxmJv7MBbdc7moy3HfLkAKd61R/IYFHLLA7FUDcVkJX/ya2s8pV64TpEhtG75DLlV2MrTeVsKdoTdJX3nvORYUY+3VnFZenA9K5u4mCgfI5XGfPOZOn2MZt6h4NwPqAwDJJGRBWRMSyIhi1yLUsxJ8uJNn2I37+6RAgWYFXtkwm6d+cSfdGjN24Whr3TjzYpe1SdTXdiW8H2eOImNIrn9DqOaChBo6IzNcOBSEQ/Fkvs4I9uaXFHlXkenwub1GAE="
+      },
+      {
+        "type": "text",
+        "text": "多伦多这边有两个适合20个月宝宝的，都是家长一起下水的班。\n\nParent and tot swim 在 Wellesley Community Centre pool，周六9:30，1月9日到3月13日，招收6到36个月。[link-fd81ce]\n\nLittle splashers 在 Regent Park Aquatic Centre，周日10:15，1月10日到3月14日，招收12到36个月。[link-bf3175]\n\n两个班都是12月1日早上7点开始报名。"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2151,
+      "cache_read_input_tokens": 22044,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 2151,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 312,
+      "output_tokens_details": {
+        "thinking_tokens": 147
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

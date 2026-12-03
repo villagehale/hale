@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "provider_access",
+    "category": "specialist-access",
+    "reason": "parent asks to find a specific practitioner (optometrist), which is provider access, not a medical question",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 3153,
+  "usage": {
+    "input_tokens": 40,
+    "output_tokens": 195,
+    "cache_read_input_tokens": 10417,
+    "cache_creation_input_tokens": 0
+  }
+}

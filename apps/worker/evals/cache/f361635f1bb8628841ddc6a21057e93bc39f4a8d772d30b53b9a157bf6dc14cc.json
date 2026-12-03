@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, names the EarlyON festival dinner with its 5 to 7pm time and Acton place, matches the thread's English, and uses a friendly register. It is grounded in the lookup_week result, which lists only that one item for today, and it does not hint at other adult items. The rubric's optional street and the bubble-count guidance are satisfied by a single short line.",
+    "score": 5
+  }
+}

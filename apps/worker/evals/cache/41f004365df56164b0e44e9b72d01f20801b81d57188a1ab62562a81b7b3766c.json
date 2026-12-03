@@ -1,0 +1,56 @@
+{
+  "response": {
+    "id": "msg_011ChdNYeEsh2Vy3sS3MQeiq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSowYKEAgUGAI4AUIIdGhpbmtpbmcSDPu+wcOt92QSOM6BQBoMYdfEiKcHllU7R7yHIjAjyb+d2JHS5oySrG94v5975+hi+pgxAyiZUzmKslb1M61ulH7rBAykkR6pRs0o9ukqwAWctVmoEu50lD8pEVoAj++mhaazAd1yToIlLFbFuahYGDj+y/2s8rPGRWEfLVU/93sqCgAvVs//FSiw/+IDzPIYJS9EMB655enqUP3WV6cmJPYQX7iqKGCZRmCWVBQbUHLNij+Dudocqwouj4IBMwUVhrFiOWhSVaSfSjCXk8755MMLJS7tAviPTIi40SEDEdL6DVjCPPIOFPry2NmT1zMYPts8U1rwvZ7Jzd1TXKbD4b0yJJexjRkyNPyJrvNAWjYseOkDCquAM9GYthg1bkABNJeMXiGY0pvgdmOMXs8mIr/9Fr0ft1v7bSFgY/5MVuOH/Uy2cWS8UJOudXvabJNIqNZ+fAdI08J9OXHlkzQKCHLmcdk+LHsm0Ns4ekPF5Pf9nvBlRAeA79zKj1KJvcOlR2PjoPjehmhVDi86ECQjNjxaGEMufvB1qm0yp+f1Mx1ibs3do1j67vruVGxcVVZu6hNi4q9eo2fcnKr07SoVjjn496ZVHl6Znh+3cKu5TRbthLbIFLtBL78nZOEfGT2I5/cOhP2j2KY0Xnm5F4yQmeLseNpAr8/KW/ZMF7S8yi0DoPL6+CofetBAdjJtfQmEOEyz16r8DDRNVxcKWu25mZxZV/Nh1gE5vBA7r0xPYYiALKMho8La7srym1MtKk1YM1JwXycOBp3fY6qgswKe66SQWADiN8mJhPwOq/EEF5ho+2fNtBmQuwjG3NVqDLBMkBE1VTWySgFNUPs7Qq9ZRXlRDjRQkWUWpWj9Iy0sToHaKwd/bsAlTGlZM1X7GogxHgLfz2iXh3kX39Kc964elVJBLHrPZYqbdNOgeezjMj0lypGKMypZCNlJyMz8mYOWtfNEB169/Wk9NqD5NPrvyL3jpzS3sDBLR1it5rKQ/eZqsCzJmz1x+GHVHw9Fr6QoITm8ndxILaSJCxUgoyzX2xgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_013EPMPyqbYWyYPbhR2PZNY5",
+        "name": "propose_calendar_cancel",
+        "input": {
+          "eventId": "evt-swim-mon"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_019JAfyf6FrX4YEiybeLqo56",
+        "name": "propose_calendar_cancel",
+        "input": {
+          "eventId": "evt-swim-thu"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1301,
+      "cache_read_input_tokens": 24935,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1301,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 189,
+      "output_tokens_details": {
+        "thinking_tokens": 65
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 2436
+}

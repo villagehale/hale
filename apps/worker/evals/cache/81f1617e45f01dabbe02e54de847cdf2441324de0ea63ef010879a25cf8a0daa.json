@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Autonomy was turned off this turn for send_email and reply_to_email, so saying \"Done\" is true. The reply states plainly what changes: Hale shows each email first and sends only on the parent's say-so. It is short, exact and stops, with no greeting or machinery talk.",
+    "score": 5
+  }
+}

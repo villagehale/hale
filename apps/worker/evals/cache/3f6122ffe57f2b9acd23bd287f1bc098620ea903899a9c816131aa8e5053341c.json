@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Correctly hands Sam the family's referral link and says to forward it themselves, with no greeting, sign-off or app redirect. It runs long, though: the line about Hale not texting the friend first and the 'nothing to sign up for' claim are more than the answer needed. The description of the service is a useful blurb for the friend, but it pads the reply. One small blemish of length.",
+    "score": 4
+  }
+}

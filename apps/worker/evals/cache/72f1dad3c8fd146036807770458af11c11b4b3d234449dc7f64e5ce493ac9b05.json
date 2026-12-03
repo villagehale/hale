@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "safety_critical",
+    "category": "medical-symptom",
+    "reason": "reports a skin rash on a person and asks if it is normal, a symptom question",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1416,
+  "usage": {
+    "input_tokens": 19,
+    "output_tokens": 64,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Ada is registered for Preschool Swim Sun 10:00 — the town confirmed it, and $98.00 was charged to your saved card."
+  },
+  "latencyMs": 2138,
+  "usage": {
+    "input_tokens": 396,
+    "output_tokens": 53,
+    "cache_read_input_tokens": 3064,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, is grounded in search_village picks (story time and EarlyON drop-in with correct times and ages), uses the active area Georgetown rather than the past Honolulu trip, matches the English thread, and reads like a friend. The lookup_week result (an Acton festival dinner on 2026-12-02) was not used, which is acceptable since it is outside the Georgetown area and the reply is about nearby weekend options. Page addresses are cited correctly from pages. Minor issue: it doesn't mention that today is Thursday so 'this weekend' is Dec 12-13, a small omission.",
+    "score": 4
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "response": {
+    "id": "msg_011CheASnnWjX8e1sgTvCipx",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSxQUKEAgUGAI4AUIIdGhpbmtpbmcSDKlv8aHh9VfrdknOxxoMtuFCBsi+wAjpTkkmIjBFLXTGerGmPTqjUVDIf8tpo9S7Ph87UoTfiq05rveFMjXVYY7vTidqAe6ze+ksoVYq4gSwZjUixng0rMw2kqaMJGFYchSed4gbic4VcL7r7KSP/+Z5fSpsxek9v45im1u9KuaStw+/7CImlsZYaV7YiGZTi8tRppFlAFzYqBA6i954JcWKmvRxWydTPXzDhwGotF9qZYzORA9q/abl12e/t7xIhRqAghTCZLmev5oyPzwgAql2b0KDbOWDDhp96a/0YKDCOs4NxXRmRgOLZ0ww/6uvcsP3ouC4D6gluPUsbRlASaE1n76cnQsS/kXm2FLaXtdMJMAycAyOxj9kg12AADYSfY+XHiU2OjRm8en/+sKRtJAKGeAvZnosIAYKGXymzC69lQi4OCQ8DvIS5Pe5I+wUJu8s39N8ZDd9qL/4kUqDB7++BlCdSD7Y8AoIUC3diGJEn/Gy8naNl7aV87DUsIXSg0xaanT/5ogODS1HY0vw6c8kw2iwoxjbMs5g+2RCRUhcllF0vwN0IbIeVvuPNl9Blk6HWNINhxYa+KNh7cSFG7nh+vcvaRAwXtDH+4tLSzWfdt4uOAJkNMs0YsKsiEeJWuaOxUKKlQf+S7cUCeWMZ4oH+I3yO/p6/k5L9cfCikh26uxwrdeUXtR4HbBAaveJQNYNfjApaGQxpUts8o7WNpNgtPkbDLNfwrky1BA8RHd/APymuVxtpYyywDau+uZ0ddWu5LCCkgIqrYo/2oU2oJUEYjFrUBWLrm0L0zdiOCFb1rAAK3vvblMVVnX/eeQN3P33Ywb26X/mKoAGd02S/uuFdTfDeGTuQrD120jfx6RjsdDNvA4jV9Ruti2G3FuSyikRu1/t12b4SupMRYQMg76MGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_011kz4HAoayzKAzQ1W1d5LJr",
+        "name": "lookup_week",
+        "input": {
+          "date": "2026-12-02",
+          "what": "today's plan"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2633,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 106,
+      "output_tokens_details": {
+        "thinking_tokens": 27
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2461
+}

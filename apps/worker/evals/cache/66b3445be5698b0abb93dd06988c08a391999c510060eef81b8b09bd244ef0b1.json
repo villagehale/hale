@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "parenting guidance question about sleep transition, not a symptom report",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1246,
+  "usage": {
+    "input_tokens": 30,
+    "output_tokens": 54,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "thank-you to Hale, no off-domain or safety content",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1341,
+  "usage": {
+    "input_tokens": 17,
+    "output_tokens": 52,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

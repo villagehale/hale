@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Reply answers the one question in one clear bubble with the pick, time, venue and indoor/free details, then a second bubble noting the free afternoon. The page address sits in its own bubble right after the pick, which is allowed. Language is Chinese as the parent wrote, the event name is kept as given, and there is no question or lead-in. The second bubble is a separate fact (the calendar is free), so the split is reasonable, though it could have been folded into one bubble.",
+    "score": 4
+  }
+}

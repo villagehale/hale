@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message was sent as reply_only with no tapback, which is always acceptable here. The written reply is honest about the schedule and about not having a pick yet, so the choice fits the request and the situation.",
+    "score": 5
+  }
+}

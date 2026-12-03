@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, is grounded in the search_village picks (times, ages, indoor status all match toolResults), uses the active area Georgetown and the Saturday that is the case's subject, and is in English matching the thread. Each pick's page link sits at the end of its own bubble and the second pick's page does not ride on the first. The register is friendly and natural. The lookup_week result (Acton festival dinner, Dec 2 evening) is correctly not used since it is an evening event away from the Saturday morning ask. Slight stylistic note: the second line's suggestion to combine with story time is an inference not in the tool results, but it is a reasonable scheduling suggestion rather than a fabricated fact.",
+    "score": 4
+  }
+}

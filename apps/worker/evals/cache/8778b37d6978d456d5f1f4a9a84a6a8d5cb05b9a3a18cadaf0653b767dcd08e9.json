@@ -1,0 +1,42 @@
+{
+  "response": {
+    "id": "msg_011ChdMDk6SpPST51K8vbgff",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSkQYKEAgUGAI4AUIIdGhpbmtpbmcSDNpbOPIQ1FKHcPM9xRoMQmkX65ugCeUrFNuwIjAIxBXMGf6q6/aSssamilwHbBLw4Qv9XI9NqJZI630YmvuRf0C2TJxrg9yDjCoAUNcqrgVlkEZko2vqsD0azqtZrmWwWaR9decCaJpsToTHJ8nKUMN5XVMBd+/Jduq4UpyGgWenNBc82/AZo01Esp3Y4N/6fOk6TMpb/uIMY15fCGNXmMPbP4rzxAuq5cv9/riwKBQ99+SyGou/nxCwf2S9n18Ekheq911ofiUrNPf2APLbrWtCfu3NM3hqBkS8VlXW+qeTqhzADDXwdR6A8RrxhoJ8b+zNR2p05f9Nw24a6wuzcf0JR0AI4a3EGnIUcOe1ysqtxR8kU3jH5Iurr1UYmYykvf9w58uuJ/hOOZR29FLQXMWLjZZzv7WiZDqpqYHKM3MB6tI23hiE1ApduBZ7itx0L2QL6AWjwRqR9oWLqzkQEn3CcUnfLAVrwM2tpVinVoHKOdOPSYkI5U02QRpbiNe0BvcpOjlEqxaui6d3DbGpWk1Ar4IZ5KnVv6squyf2AD5QtOqeloZb2FWDuauy5YdeB/hHlJhYRQpWcXTMrXuJUo9fRZVxdN5mGTpJFa1JrcLIE7/IT+kxhruvZrhVQsVrZQgXq6iZRtzysjqEBbz6pofj6SWx57sPyCJItS6dSC9MdR68GOZedS/afYWBA02MWqg8stMg7qbF4hJ3XxBQTxnkJ9ea7nMxVoMnHqYFsZ+t3WbTdFQftkTOUMv02sb5UonvaqGqa5D7w/KGYdFPV9/C0abUp5hn0wzhKMs1da5lTpwAcg6xgQuCRyiWRl7sJEpJXu7AyIhkAb8TXHDjFbvAIKXYFprFzx1Lx5+R+RvNsIujNpod4jlcc2rSO8OXDsmv2GyVqTnexIod7togh6jnJnsF/8s7j/YtpI1acWmu7SeZGDXa9JflBYpTZXEQv8y8wLwpDmaPah8Htjjnwy+7jQZ0uJjY1VnwDPDdB8XV2xFLTHANLBF9tHu9XRgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01LRs9mGigTuXcjNF6gK1LcT",
+        "name": "search_village",
+        "input": {},
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1817,
+      "cache_creation_input_tokens": 22044,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 22044
+      },
+      "output_tokens": 80,
+      "output_tokens_details": {
+        "thinking_tokens": 53
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

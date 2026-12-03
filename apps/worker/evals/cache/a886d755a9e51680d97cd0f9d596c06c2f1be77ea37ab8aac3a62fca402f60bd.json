@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011CheBwBX9UaLw6he9WqZ6o",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS8gkKEAgUGAI4AUIIdGhpbmtpbmcSDMzAvX1Ew5FFuCB0lxoM52m/EmAOi6Q6b4nuIjAzY7sXWa5tmvBAkhJrSmgJxWDz6H40AbEeOEtKSzRMoYBYktNXpVGW0L+gjqzKdyEqjwnVvEol01c91lisKcDecxQP5U8nC4W/TenoPD2UD4XHMqFRVCO+RC9BtmndTYRuzRa6+NNgohq8Ps7aeLUaQAVkvKRt/4JuDwsdXobkrjYDFwHbx4+k9aY19lQppaIF93hV+TSjqMJj7ui2IEHV2hjwJBs5xoBQKeC+O0UeQtFTs/ovzWMDO+VC6nWBoIT2RINhT1q1P6ljsJZf917jVyl8pxLzhSWHz4jAB09IZd6G5EzDi/RzOveRVrb0flfdgkymMFDGkYEsVCq2g/gbSx0FK+BD9KFuNWNSx27zJdkWIF69wT9ZpqbmWtCy4CAx64KfmULpYkgfjdsXXWq0EHykz1N0Avos9CKBewNHQp4VNooYsJYXIUo8syTqJsP8d1jh4P0aISEQT6QvvPbRwSOQ790NivVuaBECjHNfDdi/3nM56jOjjhaM1BVGZQFjpY/m+HTOBdl6Um4wFAu6A/XGoKoEZwVsZAx9gazp0LnHmJop6VFW09RNtgYUul8tvUUTtJEJLAurO90wna+KJtxFqBGni03Ew/59gmJuNHRE9UW3Q7CPIQkaDVZfjgH+az+m2FkgU12AmPUpl4k/z8iJngJZZPOYLJ5usYLhnuKu9BH/91PIXqqIADtjJlVqN478V734QMbShqRQ+aWCooga80XkAAXSvhzPi50nnSWHs+lajAfwUt4q7Uryz66c5rdmQpkTqAwi3/wyeA/b/+R8IG/qiL4kFjItaeBFyy4rlHB4IY9H+6Q1qJM+iZTBn3YlnU950Aafd93v9aqXmWX1ewoltG96Vbs1PtI8lhUpGjwzxQ6y/bvgAmiD1gFsBS4W6OIJE6uAfMHGbhnythmPgIzuyKQsU1Oz1bZ8WIrBAIfqx9kyUr0T3JswETF/bw0t//F4KmIhCh6KO7Whvi3CpM/8PwW1dszz7NZViRgvXE7/9lHwsY9aNHtqypBw7XBLMHLvqHD9F4RwyRK+L81S4CYcDvmgypK0yIVURqg6Tv84bBeQ+LkgSHJqCJ7mpVJz2U6JgrW8smWrDL5kCru7IFUqn80QITw6MQJMPU5hQ3gOqjdR6mriDCQRbb87yk2O5hMIdNsny1kP3G/PXQk+0DY2yk4J53Orkg6+18LrQ7/G8Jbn4g8KsrFMm3sFUqTUA8AS4XUpD+PR1rq3CLCahDqKL+jkefuLnC+DIVL7BATHfCu2uCTqlbTS7oWJWxCY/ay4M1TxnmAwGqpMIdL4HwyWOFrlwsV7IvjMs/C1iLDTRHUShP6/64hUdOp8Jetig+KgnBuRNaH9Sfmhw2cIDZ8unz8X7mJCA7DL2dO7L2bgUtO2hr4Owji/JToZetG2kGuKC/pD6Rk6dNksp3BYvwD0Px7NcAmD+cjXH/K6NVFXupZ0ITqj9xdSVdRxu0cjp51DxOEhctoOPkzp/gxNvCjncYdsvcFQEHfelsLWAJmNMvLWB0Ey/wwbEXxv+QJFIOpHjuiQayqSk422bIVxAiXr8KYZ/LNaAfYkU5SLp94QNOroNR+jLEE+ItNNi1JvOVGyLjMR6rBcPlUFHmAYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "Cedarvale Park is already on your week, since Saturday's 10:00am soccer practice is there. Riverdale Farm isn't a park, but it's a free outdoor spot, open daily, and the radar has it for Sun, Aug 9. [link-b8b9f6]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1559,
+      "cache_read_input_tokens": 25277,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1559,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 318,
+      "output_tokens_details": {
+        "thinking_tokens": 226
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 3620
+}

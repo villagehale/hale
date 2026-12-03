@@ -1,0 +1,51 @@
+{
+  "response": {
+    "id": "msg_011ChdMLt58FDU8yekpFhAZJ",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSnwgKEAgUGAI4AUIIdGhpbmtpbmcSDNT+JcTYeBQVivt8mBoMOSLmX1eMTpqBzpEcIjDPCWufhc8YXFh03/ZFk5Ygq+M0wfkTqS9Ua0nE52Lss92jD87sDqX1DQaAft3Iu0UqvAeHkBVvtjK40OO9v7KClZbwz8lRFwNJ/3kl7ms3DhD8PNEzEQ7xYiVHatXesSt5GWuhRLFiU2JJMCjXfmw6IEuZTBqwBH1jVwWijQ0QaAvWULIr3L6kCYGN+j3ZOwc3GdpHRvxdWXezTtVbBXj/OgRKO6+HFNeqLhqmuFiyESpFsxGll5HBdqkMLJSFtKQGF+3Lhq94AOjv/m0u9JCnV08Fg1koZ92bavHbITfeja3vq1F1QfRUxMlqZeG7I1DVovkjHdnXtZxnHZMCgHH4jeKyugmnu6jBN62p1YEcZB7F/gugsP7e2sKlYg2xI9oQhYF+XNlbT+hfyQv1nHuq3aq4f4KTrVhoKLABvglZRjG4vSlyJtTWClGNoW2NiwXGOx4Mxv50nLGn0ERL1bGD/6LWNFcPr9tb6MgiaXijWpyqBObqfngqzSfcAFrRjJZD7k9U6EEkX+x9J7jpmyLp2k+qz1nRHVRmEDC45rg0JNTTB0/uaR0xbPQKj4fuaSzy1v6DDosx0Rgap8lifLjv4c7K+RvTqbnojsn2l5yk4Ni1qlQwBccWsjUndVRjz7LGC0N+8EjCUqUKIS+yvETv62RDkKT5IOTSj/orK/sbDsICq7HsJUAX4FqSmg68qoZj4Zlb9iFUMKbL4XCJtByWGZJDpNtqtxy1sgiOSvNEbNmURj+8NBbruQb/QjkB5UAPk8LmYCS8ex+9usvm6nHEsT+XAIMEIjP3ZlXLzkxh7zxnDOj22Gv3P2/tRqmqGnefhi+DghgtaA8vT4uJygUlGhd2hYqQewsvNBw4gmmlVsCx0cSmozC9q2cpK+ywAGNXlyBxx8vnW+7MOz+eGdB4qz2bZWGb/uwk9qNcFQDuuZpd/chk1FWz3oBUhEJng7pbZdGXnS9EfLuXHBCFo8lUbaAc/E2S84pdYp6XtRDA099tlq7yYYsE2IYPAi4JiX3L3umZ+9iogYLsS7KEIcWKc/2NTZnYpu6GzAwRoXzgIgbg0w2W0UaTOpdjoHRP+pTjtuoNTRWrTX5faKb4lDHMEOspdcgbcDD7u4c+zXf7xsUStDpj4onVHkFFxL7So3G6nPvH0PLrvIfp1V4d6g1T9/EFXy/49YE2t5kiMax3blN/b0YaN/KfBwc1AGbGbXuyEAfVg1I+CkCHu5EkqqXvgUHRbDVXxLpeGEL03F774dpJotef1LcZ1Bt6AE/HbJ9y3d2STol3p+PS+15y3M6/if2awro/OeJFnMV9r9lBgBHBuyeY28LZKUJiggGZURgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01VbEjvtzhA4MLfsrcP5DQVd",
+        "name": "lookup_week",
+        "input": {},
+        "caller": {
+          "type": "direct"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01CB3bxWKBkuJK4XHhFNNBcb",
+        "name": "search_village",
+        "input": {},
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1848,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 22044,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 213,
+      "output_tokens_details": {
+        "thinking_tokens": 161
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

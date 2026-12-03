@@ -1,0 +1,62 @@
+{
+  "response": {
+    "id": "msg_011ChdGjRdCqi2AHxERoDuSJ",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSzwgKEAgUGAI4AUIIdGhpbmtpbmcSDMNn3f7hAHC0VPlSVxoMa7BESpPp02LYe4CBIjDo+wsgFAOhDhwgdP/J6oZyNhCo1jxbMcVPSkp8R0hYkD5fqmp2fq7l7Mz/OGQCJswq7AcDAqYH2Ik58mSU89oZbW0FsWlcl3NxARO9HcEzKyVoVMonC/52nN2JAd4I/hNFngm8uA4bQV/28s37H/6ZVURH+A8xOQyGjOZEsghY6HOeopkmbnrzYy/g5emkR4y28VQl3jhB48lfYUMQyMdBtdcuoNyr4C5Sy9hUSZmAyuIsffekwlPbQKqnvL+196xcdpOTcn6TG8GEYPkbtgQAJDGsW1XK/OyDPs9xd4+MBF3+rdQ5WuuyOscb2q0/34ErXHRxNoCrW44q94jWzFOd5jz868OpVyejdlcaHqcsPqpxXJcJYy301opBAAnRI8BxH4aO2DJSCOmput6HS6AOvS4n2kDuv3kjSXRsBON4TUbka71gmT3U/SM3ng2NYPxJMjGWEMA88PgYxDgK27r/yCSddg0KS6Zl5eJ2udRMNeiKtb2FaeaQqvHQpSX52+Uqk/RPcRLpYv/E3uQxRoGXXsuyjpt6FQyRvdwEgIP/l2UOQuRIotEQ4O6d2odO+S4Dh2jFo3aotjbSeGeY69VkQ6GcZwRy+QwiQ4d4LKmewS94Le8WB7UKTnDj66Nl8b4gTfP3jnUNUehHiLDKWlgjbKqwCerp2LPKCuyGmcjZfY3hgBWg+t+e2w7mYj5bpiNB1oZkYzJIulKWEBOoZ/8qNHU5u26zJbaC1pEKCYhtIvFSg3MTciweCwbwkn9N7Za+5fUzu9sJDOm2vuPTBjaHPZOKkiW4WDrXoGMO5ep35Y4bUMz6SXdkk+0zi9cuDQC72DOc4YG0iN0FISgnm4cqei0U/Tifc1MEPzMNzTJFBkF6hwwz89k/FyGYGHyvy/ujKGVl7uRXE66Xea7ioBIbv58GGXGj/0mEw4rU0X+YR01Kbj0jdkzYlTsu6htuMmLyFk5FcTsE0W/JEsHJ/CxLBNheU7zUbKdZ51m+6XLzeXncaZv7Hw9BcUAfPQJC/MhU9t1imLaIpiWgjT5XJVMfCS2hGD9QzUCdDa27npf0ixpULuQH8dsXQNdYbrZGvFzKthpoxbuqEXGqQutzv5LAixvKqyQco5/Tmd/YevUHLIZkXqBYFkrKxPvOODu/oQBFoEhoVpOWHoTrqU5LO63BP90KizBVb1Ezo+vQxrYNoRcfD79vmAtI1AmmgL7JqW+uZDw+qishhAd7VufvKHB93CHU6uJKCvKf1C1RL7gtGatI2gG5GH6Pg1xfC8swp0d5gtdNKRxYNT/kgdYjr2NRwyTEQ7jpkOL8iJCk+ad4D9kdnmKMLym04UWobYO3mIEpgKp/5ZrFssbOVMzocvB2CTiEyJKqLeuGst5KYrf/RuA3McBzQysM0rYQfC4SJBgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_015mkgbTZEyaPs1DncjXPaUv",
+        "name": "search_village",
+        "input": {
+          "query": "toddler activities this weekend",
+          "window": "this weekend",
+          "date": "2026-12-05"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_014zRovXSzmMcCRSseUWqGpo",
+        "name": "lookup_week",
+        "input": {
+          "window": "this weekend",
+          "dates": [
+            "2026-12-05",
+            "2026-12-06"
+          ]
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 3142,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21083,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 359,
+      "output_tokens_details": {
+        "thinking_tokens": 167
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2913
+}

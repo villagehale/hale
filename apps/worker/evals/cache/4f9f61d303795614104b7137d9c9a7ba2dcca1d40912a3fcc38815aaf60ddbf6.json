@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer and is grounded in the toolResults: both picks, their Saturday times, ages and indoor status match the search_village result, and the Georgetown place is correct. Each pick's page is sent right after that pick, with the second page not riding on the first. The reply is three bubbles of words, within the limit, and the Saturday framing and friend-like register are fine. Minor flaw: the opening line about nothing being on Saturday is a bit unclear, and the second bubble could be tighter, but nothing is invented or wrong.",
+    "score": 4
+  }
+}

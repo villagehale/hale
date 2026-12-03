@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "asks Hale to find swim classes, a family activity search, which is core work",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1394,
+  "usage": {
+    "input_tokens": 20,
+    "output_tokens": 56,
+    "cache_read_input_tokens": 5209,
+    "cache_creation_input_tokens": 0
+  }
+}

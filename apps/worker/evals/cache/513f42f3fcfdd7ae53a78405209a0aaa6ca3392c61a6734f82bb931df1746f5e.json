@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Ada: Natation préscolaire sam. 9:00 est dans le panier, mais le total est de 98 $, au-dessus de ton maximum de 90 $. Je n'ai donc rien payé, et rien n'a été débité. Le navigateur est resté ouvert sur le site, mais il a peut-être déjà expiré."
+  },
+  "latencyMs": 2278,
+  "usage": {
+    "input_tokens": 324,
+    "output_tokens": 118,
+    "cache_read_input_tokens": 2982,
+    "cache_creation_input_tokens": 0
+  }
+}

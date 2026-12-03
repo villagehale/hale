@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011ChdNNoRVVcNhZHCGVm3ud",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS4ggKEAgUGAI4AUIIdGhpbmtpbmcSDCMOOrWoRcJB53twRRoMDvEBrHcQQmdlojBRIjCu0dQGjwO4OrBJjBS/bcPMv3Kem4ft0B9Enupu1GryS3kau/duopOJ2vfMqY61c0Eq/wcSOdfmut7hYdybzNWAWCCBQCJIh04q53pKqsI4kEm1t/QVw6iNJIYBrBZXgtpZFSDCzNrsVQdfRXMBifKL60giMlO3LtzNC+gHEnvi7jJq7bqPtsKDI3DRZz+7nSydY/97PIbSzAOhH3uCcMHE3scqCfbAe50r0OntA/k79hT/AnhoCfon9UoxGsdt/TCUfHlEjwktcR972dH2mzdq8pECy0ccpwc0zpVl/nKmJ5mGRYQz/mAvHzNEY3eiL04lGPEc5mJVneMZnMqiQZQ8ov1c5t3qUbOintNSdxJotkUrUz9CAKIA4TKWVZlMgpUkFXb71yX3mu6mf2AHlsM8SGBShgTfCt3qdGB40A5jAD6mo7ihWI76CGZBFqXS60c1OAD1vrTDh6sZiZtTgBJk1r3eqwNRILRY63OBXgjIzcz8GwRGHhZs6oNqJqZau1NCRanqg3CPu8H9ttuT+GLJCCVuUsA0DhdN+GE0iemhx+3wrugc+g+k85xU+YhlTRvSTJCmbcNWCHmGqw68M1osoc0RsFBmYGqsHWhURklMrX3oslsZSUDC+l4JidWCwZGHFwra3eNk7Oqq3K2gvH8xPyud+SLnYQXHZRYlSPvWiMBwJRr2XEuW6lH6ZSvb/7JPeN54b354rHjja7tnYk6BW17/PGAXgtir5w2EFsU+rQf9Px751sYVCIVndbf8HkBva2rfUZgjh1v7x76fsM9vYXMGj1Z8aBnCmEgUjT9XgIroXiwHQ/Is+CTb1R88c5igh3wj+/VqKAS0qkUXth0aZc22CQSKjnR3p0jYEW/6wcOUIPh2FB6dIMXFK2ZpFoRdHb5Uhe6AP6wADQ2J33wQ60MWBQexkBM7KXGmoi4hvbg088voB0gE+KxG0msJMjzmAkB04vXdrWiJWsJ0RTN0fGXNXG0/CSEtqFc+ttucmrZmZHKfeCD+mMzFKfqrGD1sN2UU8ALJSpHvNjpTV7O+XttxENj+bADGXqCx2vFQXvqB58XCZOptD1Ho9XZL5Sq6R/3EcNCvHWuA8hkHkbMHdkAEAbYBXEzChzwf0VKqFWFY5B1VkoePVIjuXmc8V1cA4IdkIAzDROlxp3Ahi2DlsYGoQXIeQQwYnEgChQgGHniY+aDM70kMB/SFv1D7qnNg2jCsC8dTCGjR0XQtm52BnSehJPo2vjepRZ8dGhb2PbqFRScsUW0JWxjFfndCMcB+mRJ8cwfB6PvChFZP7PbYb+Fku63gh0cTl/bOBqh7v4RGLTC/R5a6asrrbreX8GYXQ3bWrwp8K60OPRE4RIC3l6DLBSInUzJ2KkctMkfCvWO36/GYApO8iYmXnd+UuuruPS6ZHgUbBPuDmk2CDT3SdiYYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "Lakeview says picture day moved to Friday, Nov 13, with retakes on Wednesday, Dec 2. Order forms go home in backpacks this week. Want me to put Nov 13 on the calendar?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 741,
+      "cache_read_input_tokens": 19476,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 741,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 273,
+      "output_tokens_details": {
+        "thinking_tokens": 201
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

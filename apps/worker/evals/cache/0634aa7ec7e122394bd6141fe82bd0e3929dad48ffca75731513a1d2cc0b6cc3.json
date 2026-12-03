@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011ChdPR83M9WCLWGbHMMqLs",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS5wgKEAgUGAI4AUIIdGhpbmtpbmcSDK8uH6nAN5BM6TNPgBoMLSliAejXO7TOT0DJIjBcn3lFKWSpMyIkCOijMIjyNPnzA9WZrxvfK5d6Jwc8AUGJ/hXEMrH2db/pEq1j03cqhAg7UV0OQXbaOIMilAMpULfZR62wjOqOSecaLsUeHg2hBMMC5kBHp7E8JhI4EhDzZ7xfCK6fWxXHwY6/lPJgmnql8I1wIb1ZDecITzpoeZw7sE/LNxNJS+d7WTzWShgj6EAW139pk2TmwmrkQSg8YCt5M9ZXoFpwWN9mUbztstDAjcFVwBQKWuZtFBz8rjzGGS3b25p1T/cQwud3z1F095zSoPqilnDonulJ2tL7JRWmpNAifDmnViAPvDgLK9xQLQ+3pMe2xGP4bdymgxIxGBYoeiwqmgpdiUFapFR1rOPF+2LopGYdThULl0NcjpFh2EY0N5l02jEsr5zbUofm+U7Xg+JHc0oCyVk3OEfo/Gu7hXcDZ1kXKNkXdk/acUFa8su/fUOBzisnmOAm+zsPu8sJTOGnigQChtG3a+I2hvRycLieun/w9unEJEGEFvSW4UxfcVJpsIe2Xmmczke4L2npV9r7il51FGqxpRmG+hmJJNWCqUBYShybMiepHGtsXBJGFQUEG07OofRUG6Hol0q7MU62PMmfWBGomfn+hZ+dkZii/lJUactfIth+VDDRiyIIQ681HQ+WNB0bAAUiWgCIjsnKSLcka+pXOs1RDUWjMrrVMXuz0GCiYWKtclaXy48ZO+8wCsXln+DKuWws69sHlwKZI9tWTQAnOeC9bHkjtKllFyPkyKwzEoedKHU/9u0nPcyzKbIM1bUgxyPftLuqy3KPFenIuzfEJq9KUHCMjseL0JvkxdhBCsckNSPaS/Gstzr6xIDhWSN/PkXVYvmuxcm4ygfSSCAM8iB4Kr/v/QxUYyfbvdwHY1Igac7LRwbtSGaa/Gc/S7fAAD2JeGbWYhDx57uDIGNsuUUZNmv2kCGM8v6EOJXUmx88y/uN624XLE4XbjDeTg+a03isReo4EiZajrWzZvV6+kyMJDDVlQXv96owp2wbnj0dI9YuK84qRJO0d2LAHcDd0Uat2Eg9pvArk1GXPON1K3SDwTbQ9s8W/aGwHz+pQNRC1K1h0eiBiZ62L+YsCAQcWDpw7xtjjWKJgpXwrEC8Pm9nSaLYoJkl+hJqg6vaTTn8OSEyyiJuhWIaUP+TYth+MDqlEBoQMffCbAnHMp6uvSmiA2Q27tJnt1TJ1HMgxJLjdQTfFb7eGGHwhtW360x+uAkt/tvLZYxSQPaxEb5kLhUTRKg72Hg9dDq/svwSL8wjurHpQG1fYTs3Pb3tYtc4D/2g4Q8xX+WZNJ/OMFKXhU2jvS9s3xvOfci43WsRm+kfJg8EY8Oxo56XYdpF2+jC8Dbw4udAWi5dqrz5xIeHO74T36dkEmrkSNgu9+O+lY2XH8Qfez61qJHzKPDzl2bGrKwMuXaRldCsZhgB"
+      },
+      {
+        "type": "text",
+        "text": "That one's on me, I sent it. I can send the swim school a short correction. Your calendar has swim Mon 4:30 at West pool and Thu 5:15 at East pool. Which day should the email have said?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1370,
+      "cache_read_input_tokens": 25489,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1370,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 213,
+      "output_tokens_details": {
+        "thinking_tokens": 145
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 2794
+}

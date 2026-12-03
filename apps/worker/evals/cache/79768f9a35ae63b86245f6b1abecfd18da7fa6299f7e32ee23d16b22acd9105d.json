@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011CheA3g2KQcRtiKxWkf1EA",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSyAsKEAgUGAI4AUIIdGhpbmtpbmcSDJlGmxh8PtM56EKr1xoMmMHazW0oFLw7ZxtdIjAL9gqcGt7/+DEw12DVWYNXdpkZfAlDgfGUnBPvVBOJuBYZ/xvzLlYbvXeH+4xZ/Twq5Qqy93jeoorsEZRBEgmUrrvgymXBR/N0iJBArIdUQUOAHPMR4/c3DOxPqGXmJ3l4kvqgtdyY85YZ8gptPoGhN8ER7dVzyQ2FHl2Jtp4YE8B28db76geoLHI/8PEi0/amkBtLaf+TlS+oVGZJpm4syHpMUAgmBoolnpKKdpoQLfdL8sUp2o2h8Mzm73PMEwv2i78aaeihzb7HQGjzQeUJb5lpGlYY3qhtunUSiRF42nkXMDglQOaDDNLIXSxngPdmGVUUU4UALQHkpHxCx4gyJOz5Xbvm38aYk3UvlJT65zO2CiUdlbRhuD0JlD13n/CLJsj/uj+Hga+ey+8Vvfi7ltQdqzMjSPwSzlhzgDot5HU2pT8fmaNnDbsRIyR+BjZnc8bQkg6k+t67HbQyavMZv+Q+FF2to/z+Y7Gb/S3N6v1iTI7+nNun+uG+jvIB5fakeublF9+wVHyOGVshQ95eyAx5OKyFytC8rJwUhEKzFhF/tBvi2+j6H2hcTezPnKaZqh24inPKM/B4gf3oGspSISw4VkgU1B3E6aJ8jQ3VGtBKjUuKemB4TTmsgGaQUN7Gbmwt5GQb5JBF3ggvBWVr6BicPISM9pmQ0CNZfhWNs/5mtwHQfBkZq32a1nDy9cIiCv/cAOcsoqLjAR7ORR5Xoqdn4RhjcttwHeWorLM0r5YzEoQBOuuoplGt3+m4bM/g7ljF6e+z3CspvYomNt4iqfE3a2J1EGoGA1uq9Pq5ZlTrKd0caHzMW3Ek5wtpe1Kj8NwQeaqk3Ip3FTGFziG65X9E05pdk9FyYQqMtWm3wMCK2OYUwUea5jJ6xdUfuei78N8DG/nI+k9yiI7HKLEjIwX8ZwqkdZRDBVPwcmvSyQYtkQnPJ0kWE4ZUslMkqcuI9i45zsdYBVLgaD79nPqsk+v6dZtdUPca9RJuevvDXnPhWLLQ6ioDQX4nJzuznKM/W8ZLz0RLLsUeiqMb6ts2sGJ+66zvxei+ztTAolUFSdw91TZk3mJlynz3/e4jGgGn5PV95+KONIRiw9Sc4E2n6mSVwJVaPRTWQDNYz9aW2bL671wK6aoDHVyQz35Kf1x1kUc9CcBRBALF/VQNHZ1F8XbviNoH1MRcQs3Bx8DqAjYvJoqp0sGV75ayf/R+y0JCbY4YjA2waCrGbH+7JMb7WqwyeE2zsTpQV1nbPjjSxDRidx133Ah4mvmYM7FmlG82fzx6oZluRAElz9Y9aRagJtbq54+GWpLaDP4Fg00mR9T1KaHVEefrKPyecdZTf3W8s9Epx0cbdAWrpNL8Ftqf5GhTC9NjiRz9cjcrLofiI+D+uf1pKD1Wh8anyoG591RfrkwEPqN7W2O6CQhOoiBXjdEEXZZCHUGOqxm8qnZqHPhZoY9Jz2ByEbJtx4kXdyzhkpWTW2YAurzyO2PCgRC03yhS6rAQ6+Ksu9CQ45wMYuGj2XR3bX+HKPJZ5NQnIFfG1cKUeE0XzwjGy45iJxR16iRXM5MRM7AIXtZJ0x92rqKzSr9q0y7LeYvNkqkNJJQMpa+Zr01NiU38xB0lZnAypNPxdRaJJP9NjJTVWvJ6mFotAWAA3Neg+mNuOBOfBk7ssbzByHDZrotHo7xM/LdqJckHveaOv7eN04rmb6EL87KKhkPUaK8etOutcS0pL29u45n0f7PxSyBXZh44TH1020OdNmvNnQOhsY8SXzyAZkhCyDVwvwU5eO5jTI/s7ioune+EihjQ6Mv2fwcX6lqakLvcPv2/Yc9RRLgrzlMeqeiyfbWAwuvhOlTQJBrSvqNsz79plaFqIC/IofypvRj8SzX2mZSJRmcdAFbFI4btIR5OhE5ZHBWeGAE="
+      },
+      {
+        "type": "text",
+        "text": "That one I'll sort out in a private text. Want me to start one with you now?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 434,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 19708,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 302,
+      "output_tokens_details": {
+        "thinking_tokens": 277
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

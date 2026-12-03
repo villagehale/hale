@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "asks whether a family program (french immersion playgroup) is still open for fall — hours/openings/registration for a kids' activity",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1592,
+  "usage": {
+    "input_tokens": 28,
+    "output_tokens": 73,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

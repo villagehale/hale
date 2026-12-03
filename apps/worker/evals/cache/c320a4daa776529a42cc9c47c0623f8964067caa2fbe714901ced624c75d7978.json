@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011CheAGXu2n4okTx9DHT6Rv",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSxwgKEAgUGAI4AUIIdGhpbmtpbmcSDJ0O4hE7r7AxEH9IJxoMU9732Ad5YSBCjyd8IjAZPZ96fVF4Q86bzEElcEQ58ToH54ezYtdsACRgV3SsXSnbpOrVf1ZVQUpW7OK46Ecq5Aee7rIJNcHurtRNuOwR+ADMDI6WqkGklmVS++3mRLaeKFrpmjpT7IsO1XIUSaO+ks5ZmM0CODI9cK1VXuby8I/fvFBOROmf0kf7yGCdGSeNmUq58bDlv12aVKlyMEp7c9KH4+noXXfP7QT1memsdFim1a5HYZ4yqgKuj5foykjYL2wB0pPmpG9DxtPl3Q8Kggjle25glnkFyhfliay8SgQuGhjjsMCRB//X4lWPE1peAAJm+PoG1/CWVkUcZgV3hUxtF6PA1QggCwhJHSX2mVym9j63Cl5oChp3qi53xCazYyMhA2EeGBj9M/fNMpS8fvajFCmc8D7VWLVDjXfARkRbbk3OQCWf9pT33u9Gl4tdt9gQWtXFa3u+pOp5Jfs+TtGpghHxVysiue3rnRFFSyh9G8LGEjnpf48XRcUdrsfghOjpQUpQz4yobwXvgQ9DejkNlvhUR+2BIgiQPr84NZENGMU/yDzfgHJA3qDHlmZYU//a8w++BYWeM8/vUJvG2zuc9TTmh13c6GuWckokUpbjzt1excTxOwQd3xl/sznwYLckKRjE7uXTLWeVY6zdmmYl7MeM4/O8Sn7tPnUvtw+kDwYRm5sCfTCwH4hbI/2Art51XO1g0tahw/4U87d6hL5kR9QaA7U1Zy72PSTpG23EPKSzl+SsHM6WhjlTz0OvnEtbwxwTGDyhC5fQo1P/4G6YCmX6TmKL6iOQRLeflGEZR2Goca0+G3g3qcjpTqmi3CValX84kZZC5ds5g6YOsVeepc/Kyu+OzqFiXZMaU1JPY6DE9m6t0/bip2EOX+IexQjABGrVnSuybe2sE7kR+hKUOJMrsDcI3tJZ+7FhMEQl6kPWdmskMIwLTht6a8/lgXPmrCDJWAb3diL2ErWhe0Qgei7fg558jpguaN5tKCv5PCMIr8V/uWYjN3KE5NmeBkKfZs98nXJS0uwdis0PdTnRmQYpDzk0W5rjb2hhN6AqhlE7I1HkAB0zIsag7zJgSW+pxDSyd/zc9vf5oAWaBip/0prG1sWLA8m1Lr7NMnV2idk7/ukJutWFEuXtq3PozU1Cm3V3wpZe9DGYR+82PaR4YNL/tK2JLEPJW3h7hnDo9t0B2LJWNT1BRaVDmFe8EGLZ0SN65G6lQJf9XhAtYVrZ8BzTcY/2MA9BhJ6N0z83lNPQTnEfq9o4pCI5NrbkZLtd2LWNWQZOenS9vxeWJi4YD3tvNeEHJm2Rp2nZh8lGWMDwgNAJxK1ljf3H5yMvL2d7/y8DDOB4o4vLVYrTIufywFkbvy7TNANdT7O+fenG1qdJ84YFRJISbLNP6lBVofWgfDYYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "I couldn't get a weather reading for Georgetown just now, so I can't say how it looks out there. A quick look out the window will tell you more than I can.\n\nIf you do go, the family has the EarlyON festival dinner in Acton, 5 to 7pm, so you'd want to be back before then."
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2990,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 2990,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 254,
+      "output_tokens_details": {
+        "thinking_tokens": 159
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3218
+}

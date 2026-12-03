@@ -1,0 +1,45 @@
+{
+  "response": {
+    "id": "msg_011ChdMsHJhtTZzS4HpQyyRL",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSvQcKEAgUGAI4AUIIdGhpbmtpbmcSDBz/ez6iE2DTeEQrdRoMXegZ/ZALB/B0QMJlIjA0LtKmNH5zq2cl4FR/u9xV3/zgcB2h2YVd1qjO9gI0Vlens6t+jlKYugvWW5ZhMzkq2gZwq9CUa23J0TJFtQcdzsxPR+TE79BkLkqFhPfKZ3Mc8KPnEYRm2yvRP6UpTqS8CG2+dbkYQufJl7bbiK36PxL/CBhPWNhWJGshjPS74HPc4GPHfS0IzdSkIBfvRchsQveBV/v1Oqz8AD0W9r7IRvsFE+rkdmxCJKTzvm9onQ6G2PzRwGmoYcgBaXOnR83Nm1x4gsw2IpSvwhg7ItetyrY2V+9QUF7g9ncFbbnSkTLRMAGBy3BDcvKeSU6a+YXZDska5cJnvpUFHYl5FsbeDHxli1QtXA6LE+YMWUi3aQcvmZ+5XaDE6rqsN9aYdZulZWmmD2LhIzOZ/lBi7trJfhOLvTcPnxN9Rs8kQlb9c3E8MER7jSjQf/Ct1PaAEI4Su5mGCXriQJt7aviARNai50OXBohlvI5o9pR2ko3hzipOso9Ip4YNIBFrN4lLfwOB+pQDCrhLzhZM3Hl6g2Z8TC1E7HGbSLv/uHsnMd9q3t/DvG2agokaHz7AXz7h5iGmIZQUD3uEEuDtkpPf2p7X3ewd+JNhknnn/lZgCMV3wrToh+PTqdiomgU8UHSNNWwAHD95HouwGWp1w7P/DRjji9M+frUwQzcdd+StmzA5fS18sJ6leJAhC+KTanTFk9X/JsUkhrKeo29epmv934fDmMGFIiVTCR8CW5GiN4YaUWsalzicDwcNKmmv/3Huq9FgAgj/NHBtoqCL7//Nr3CxBZFIpIKPBDXs3kP7JKV+lsRZIJ4FUG8x+a7/lvmfgJ76FBPtVw7lwk4HeRtt1PJC8saK3x25mmJtJ8cHanscOWyWo3AsX+EJzlDQHUDdwJRLOjiPQV5VYGwuhxFqKQHQGRK5QZ4XO7RvKO4J9y/yzBooWkB5Hsz1sjCo7ZPfRHfKNfy0Cr29alxUkloO/TppXLY+E7bbcsqr5UMJpPiq6KcYhybMFtTx/Fu5rumKrheCkhouy7CKGXVXjjNCFwwFAl7Pt+v7Sln5Wl9anxlxNfAZmJYzjFt0hSyudtb19mdyqtTeI4Hk/t6xNLbHzk4kgqKy9tQJ2iXSSmxyOmKIYk08Ss+zcZn7l009Dg4Y7PpO1gdfkTTL5Lce1dlQ3E5SXThTipTAmXjJQe8oYmYuxAa8MzJ8kfQWi0CKAAkYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_012m9UXnVehLcYARcMRpzVR7",
+        "name": "get_framework_guidance",
+        "input": {
+          "topic": "eating before swim",
+          "childId": "child-preschool"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1445,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 19449,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 200,
+      "output_tokens_details": {
+        "thinking_tokens": 116
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

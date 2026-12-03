@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "parent asks Hale to switch to Chinese for future messages; a preference about Hale itself, not an off-domain or safety ask",
+    "language": "zh",
+    "language_request": "zh"
+  },
+  "latencyMs": 3435,
+  "usage": {
+    "input_tokens": 48,
+    "output_tokens": 206,
+    "cache_read_input_tokens": 10417,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "picky eating is a raising-kids coaching question (guidance, not a symptom report)",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1396,
+  "usage": {
+    "input_tokens": 24,
+    "output_tokens": 61,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

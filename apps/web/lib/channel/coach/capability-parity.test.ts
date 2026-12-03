@@ -74,6 +74,10 @@ const COACH_PATHS: ReadonlyArray<{ row: string; paths: readonly CoachPath[] }> =
     ],
   },
   {
+    row: 'the weather right now',
+    paths: [{ tool: 'lookup_conditions' }],
+  },
+  {
     row: 'raising kids:',
     paths: [{ tool: 'get_framework_guidance' }, { tool: 'offer_full_plan' }],
   },
@@ -86,7 +90,7 @@ const COACH_PATHS: ReadonlyArray<{ row: string; paths: readonly CoachPath[] }> =
 
   // Below the line: every row the table says is past Hale. An empty path list is the
   // assertion — see the CANNOT test, which fails the moment one of these acquires a verb.
-  { row: 'the forecast', paths: [] },
+  { row: 'a forecast remembered', paths: [] },
   { row: 'holding a spot', paths: [] },
   { row: 'a dose', paths: [] },
   { row: 'diagnosis', paths: [] },

@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011Che9K7q9dPF4K6Qp2YLeq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS+gkKEAgUGAI4AUIIdGhpbmtpbmcSDCydreHdIzj1n7mWkxoM/jWyh0xMUS7ZGcjRIjANJWjgSDHgUL8vFoFNFBQo3yHxep8GRqP2G/RFlslXN3FQC06u3FmVQmf4lz4+LNcqlwlOaOTKQdii8Kml+WoDLtbee2YGazfopx6Ko24WUp3lZrzpytbxix7FpkCbfHnn5eD9cvsidr3WaNfF06IvMSxooNnkiHXM2ORZWgl4xjb/9tlAndgrFSylinb/ybFdjjFB30irFSp++VbN18fIGdSmXs1IF2Rin2zzg8pfrsEHH/CIkz/DxB7JkHqgmkaLVv8/hOBFB8BJ8BlXWrXXPJ79Izj+3RJRaOA7gByi/nCthY0oGkMB+SrnZYC2iXLMEoUM11dcKFVL57bzHn4GMpQoMTIjM0k9B5LeZRtgLCUnn2gKAOeECe9cARynSrqZezd4VtpUx7lju1QUFx7lK8vBjKIOakivMOYsTi83hyQ1JAlxP6MIzJIweGKDfKbm69e6ehS8HeVk3xTmIK8p7ZO+67xz+Ikx4imjDvH8+aIoVYYHJU08WhPgsgP6ya1anQ/IAtKmXfN+P8CRUxrFTyWmcvhKoq6Rfjqz+eOR9jXuot8nxDZREbHNGH4qCmNsa8oftRL9dY0PmPuA+Ylpn44lDJ09rJQPK6w5mHqQjACPL/mPLK5O2gybBg+YNqwA0Q2nxjly1kwxAVrSzQZle7B+nHmmJPgU6bGJwb3hV9rIixlZBrnliMDKDTjG3kuOha227CrYG+ecl6jWpJcfWSRJK/vGDJt57+s3dTbk80XrfK/W4nHvd0/49Vxj9nKZBUoOy6Dv5w2pKKCEuZqibrbYGx8FAbCs84/JwvE6dmRmaBaB3EBR1MsEhi27Rfxzru0BlJBENHoqW4hGqmjT+WC5viA6OAGrcH+o/z98hvu+x03gi8u6LoHrwXtp3AGMe/zrwwmoahtaGWY/qD0x6DCABcYSJ+Q20kGOMeplatIH0G9mishE7fFmCZhhjQ5KRPHYL/hcDpTVGhYLoZO9Fg+YA8BgVZjV2VyuUZJ6O+DSprztdyjtlfyXj0ANwLR04GbG2pLPyF70hbBB73rNKz3BvVIMZsvQumWUT1nhxxTcGn27xq0T6+XYJ0Ersg8pP0OeLf8x3xHxln/ANql8HZa7i1hginKIiWN1ac1E9U4DCxLaEQdIrHVoevlSiO5dB5rOS6eT3FZUOitVFZShrXE9FBEG9t6uaM1diY4IGTK8FYPArAwGZiMH3GBMrBogHA72KCR0lpdejZMd75vjKp1Loqbk3LKmEuO+sEjZ4s39Map76/TifChHcGX69pzC9cz++uTAmcz4RIEK7X4kxVj+LK251M9VZlrpA74pO9uSRORo88Px8RQmq4s3kNyiujgXp6iuCehonbfZicnQL8WjwyleBUmERQgpq1ZDK/pqUKQ/JZ0Knng/DAWRML7akLRdwhHQ8pzeggrkJ/9fNm+fQDsEV1Qfm1Zb/WWEImprJPuL0IXqdW5DGEJSTq/70C9IBRydFfZflB/dVez1H+x1u5EgEuKBC69TVQgtIaVvuEArAyoFxTLDiuMQCuti2MgxGkwE++LEcAUEm2d/rVi3eNhxDaYCey+PGTLG+dYMv7lrtyGg3w99bylG1ggfqKy2Tjdhq+KP3/h7uUKmXtDVUmgIal3cBRgB"
+      },
+      {
+        "type": "text",
+        "text": "That's on me. I told you 9, and the calendar has swim lesson at the Community pool on Saturday, Nov 14 at 10:00 to 10:45. Sorry about the hour of sitting there."
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1626,
+      "cache_read_input_tokens": 19791,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1626,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 319,
+      "output_tokens_details": {
+        "thinking_tokens": 251
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

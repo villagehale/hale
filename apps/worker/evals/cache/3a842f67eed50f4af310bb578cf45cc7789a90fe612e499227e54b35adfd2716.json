@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "\"Cancel swim\" matches two events in the week, so asking which one and drafting nothing is correct. The reply names both swims with times and pools, all taken from the week. It asks one question, has no greeting or sign-off, and stops.",
+    "score": 5
+  }
+}

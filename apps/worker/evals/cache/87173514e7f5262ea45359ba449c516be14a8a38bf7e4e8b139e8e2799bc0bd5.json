@@ -1,0 +1,47 @@
+{
+  "response": {
+    "id": "msg_011ChdLy3yp5ZRtXntDqUji5",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSkAgKEAgUGAI4AUIIdGhpbmtpbmcSDPjYo0ynOlvXO4BICRoMPQTIOltR71XMiB3WIjDZO3RLy6Btkbixv+HtnhLCSncAS0DPW3zZRoM+Y7j0REO1NiDK97ZnQJpmm2HUCaAqrQfvL/SdivLLXG8hFhmmskfd2pIHRs6K0g639xfpG7YRPCX5CcjdvqjPECALOpBxpphU12Y+P2hmFXVOeDQnHEkdGOjTBReBd3JwXOOpgRMSmjr6KqDPSiiY6M3nJdvJLH9X3B2b9Hz/AI/MOsxKxBj1zUh57n3rKZtpmMeg74FrsqQKDVyDDTvQ8Dh1VU+BRqHrZ9MVBqh6XGFyMDyEyRELJBVCuG83FSczgvVDjfut7oVvdTummJFcrU1L4PO+XDPRCJqQTKy7/a6FWYvox2ufFd5vKsUG3r4PGiUL6lk+UWm798ZQn92rdQZzcp05mImVS42ts0e5Ho+wBDyOwqoZR9AxKf+CrhUJdV/S/tVaXzhVXUC4Gezo6IONOwYDCu7UDVyBtFNGAH/64KvCVa7LU07iOaF9gDcjNQjYnL/MsEMThaJiyZD5TlGRi2UTdHUFN2LsWe1EwdfoYiJAP1q5Y8jIP2QlkjCX2qibKGcwBIgQfHrfgzKqkKOxsHU62b85ben6kaoJxlmwZkvIZmZnTIz3OG4XWs0aIdmcOMqOQDWdxG8i6dzdZtgQ5BEXIYDzi/wq/jXeA79nrDKNncJXAdE1FNz32sRiQWzo6zZ00pG4gT4ZpGhiWULBI2SMDV6mpH9SGR2gmca/QhTvBTIVu5tnl30fpgCVTtVB6QtGNxKeqfeRDHvo9UvZiexAZRyFYsRSXEFNdSIu6vLsgm0M513d/GIaX2wiDbTmvpXTsNzaNfXUpE1jC+dk9tpyZ3S+J1nmgtP2h5pcHa0TvshXZvGFMfH2AipcqVoumL4Y1/XOBjzVQUxASgfOCAr4ZmbYNAqlU8eC29xDR2wH7WM8R5GZDFI73X40FwcN1QexZgG3MKcXnm9kdQjOKH5c/Z0lZ3f6MO/Tjpibg83HwZQBVhzVNg0ZVbJBLUSOAFgX75DIUQEbgu/9UgUkbEFbeL1DDqbr714oX1RrUgaPsAixHkLJJNUCwFKfehuRhWtVVbLo6j8DvpQoOp79mxDh5ACrHRSygIdU+jDf51Aa5zJy3tFJRMdLHZO+BV95H57Orfles46D7hRUlhBvnIPinArGGemyEGpSGh0MEYNs+nXr0dJnTxpYi913oqIfVL/PQMx3Z4EZ2ltjscT8VL+ABPqjJkwpTY+Z0V4R5r0tF4ts4f8Hs1fwta2ZEJ+qYcu5fND+wV+PUsNvzpqqmDGy5nvpFVjtTaV4w3Quf1BQz+ziQvT6COqBdljcpM9aVRgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_011kpa52oKQXEkBVJ9ZbPCfh",
+        "name": "search_village",
+        "input": {
+          "query": "toddler swim classes weekday evenings",
+          "subject": "swim classes for a 30-month-old toddler",
+          "window": "weekday evenings"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 3155,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21185,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 247,
+      "output_tokens_details": {
+        "thinking_tokens": 125
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2405
+}

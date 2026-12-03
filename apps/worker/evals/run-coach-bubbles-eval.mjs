@@ -37,6 +37,7 @@ import {
   COACH_BUBBLES_TIME_ZONE,
 } from './coach-bubbles-fixtures.mjs';
 import { bubbleShapeFailures } from './coach-bubbles-grade.mjs';
+import { coachHelpLines } from './lib/coach-help-lines.mjs';
 import { fixtureWeek } from './lib/fixture-week.mjs';
 import {
   DRY_SUBJECT_PLAN,
@@ -60,7 +61,6 @@ import {
   totalUsd,
   withoutMessageCacheMarkers,
 } from './lib/harness.mjs';
-import { coachHelpLines } from './lib/coach-help-lines.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
 import {
   DRAWS,
@@ -307,20 +307,22 @@ async function main() {
     frameworkGuidanceTool,
   };
   const coach = await agent.loadSkill(join(SKILLS, 'coach-channel-sms.md'));
-  const nearby = await agent.loadSkill(join(SKILLS, 'coach-nearby-find.md'));
+  const live = await agent.loadSkill(join(SKILLS, 'coach-live-conditions.md'));
   const homePlace = await agent.loadSkill(join(SKILLS, 'coach-home-place.md'));
+  const nearby = await agent.loadSkill(join(SKILLS, 'coach-nearby-find.md'));
+  const prefix = agent.composeCoachChannelSkill(coach, live, homePlace);
   const bubbles = await agent.loadSkill(join(SKILLS, 'coach-bubbles.md'));
   const composed = augmentCoachSkillForBubbles(
     {
-      ...coach,
-      instructions: `${coach.instructions}\n\n${nearby.instructions}\n\n${homePlace.instructions}`,
+      ...prefix,
+      instructions: `${prefix.instructions}\n\n${nearby.instructions}`,
     },
     bubbles,
   );
-  // As runtime.ts sends it: the disk coach-channel-sms bytes are the cached prefix, and
-  // everything appended to them rides as one system extra.
-  const skill = { ...composed, instructions: coach.instructions };
-  const systemExtras = [composed.instructions.slice(coach.instructions.length + 2)];
+  // As runtime.ts sends it: the composed channel skill is the cached prefix, and
+  // everything appended after it (nearby, then bubbles) is one extra.
+  const skill = { ...composed, instructions: prefix.instructions };
+  const systemExtras = [composed.instructions.slice(prefix.instructions.length + 2)];
 
   const judgeModel = await readJudgeModel();
   const calibrationJudge = makeJudge(

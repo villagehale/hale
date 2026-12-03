@@ -48,7 +48,7 @@ import {
  * the group.
  */
 
-export const BURST_QUIET_MS = 2_500;
+export const BURST_QUIET_MS = 1_000;
 export const BURST_MAX_HOLD_MS = 8_000;
 export const BURST_POLL_MS = 400;
 export const BURST_MAX_MEMBERS = 6;

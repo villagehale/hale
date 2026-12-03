@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Okay, I've taken the plan back, so I won't register Ada for Preschool Swim when it opens."
+  },
+  "latencyMs": 2383,
+  "usage": {
+    "input_tokens": 296,
+    "output_tokens": 41,
+    "cache_read_input_tokens": 3064,
+    "cache_creation_input_tokens": 0
+  }
+}

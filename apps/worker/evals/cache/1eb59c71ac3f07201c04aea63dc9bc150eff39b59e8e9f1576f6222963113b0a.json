@@ -1,0 +1,32 @@
+{
+  "response": {
+    "id": "msg_011ChdMSz8fHM9VEPYwkqGLN",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Very common at this age. New night waking around 18 to 24 months often shows up with language and separation jumps, teething, or a nap or bedtime that's drifted.\n\nTonight, keep the 2am visit short and boring. Go in, use a low voice, give a quick pat or a few words, and leave before they're asleep, with no lights, no play and no feeding. Doing it the same way every time is what makes it fade."
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 24524,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 133,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

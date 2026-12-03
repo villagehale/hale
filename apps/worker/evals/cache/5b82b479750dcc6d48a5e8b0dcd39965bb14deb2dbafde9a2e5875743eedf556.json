@@ -1,0 +1,59 @@
+{
+  "response": {
+    "id": "msg_011ChdHF1jrpkLYCnEjb54vK",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSrwYKEAgUGAI4AUIIdGhpbmtpbmcSDK77NiWiTLAiVqLHaRoMEkcXFD1VAGzkwpNQIjDo5Lcyi5Yin1ShkD2AVNdtwYdzfRe0acpsu5l3tuIhwR1+fyH1JQQpZ8/LKJ2LZOAqzAVdCjF2fBHuNjOYOeXRDAHxZ4slDcgGIe+Xlpo3wyDwG+RMQs24bbzxGf7x5h40dOZn6s2HZcaEPMuaj3tFAMOwUxP+H3JXJtyhKOPzsvAR7jVTCEq6HWDd24nE3pQ3GULVSSM8XX+LBJssT+inFDC2DT6/NL4tGmvBTLGPa/L/kdz+aGOmY0fayt4sqcQEqiMaRb8fJtY418vhN41Lqcz59Sek6S0bDSpNcao3i0PtTbIztcVoB/KhFAlhxthnjO61U8hL3qENXN4vEPQpk3LxnBzsK1f8gKDoKltn35R0IHloPrru0GQNsGAVjx5sJd1bISvIXltvWl+yOWhLvKAb3n/BX+wUmimhqp+EHw2BtQRf3zu0CM1Y+8p9djDR4AnKOw2k+IuAlQzRxLseMcHqV+dm5J/Vb6pfWQMlJE27454ci3jCGZMgdSxqRsL0UcLPFgDb8oD1pZ6b7xMLLr55sUfSXGkNv7eJHe7/wbIGWfWdJHcmfzgpyXGTVGjIE9dWN9JtROvHah/MdQ4H3OGiTsmxPyeut9z92b9srbleg8nCfNeNcxOGvcizjPQqbWhCrtorrN9Nb0aI0ZtOngQCuSR1MOhdtal4++ZI550VXAjkFG+B1p0hLtIYRLVotNiA4X9WhcACzf+zChAJTx8jGxFVaQXX5Vwalxhbelnv3uO3f6+ao+3wlB1T2FvXDlz5VYN7+WPHALX/nvkH3iJQ2D47Pu4YGrutKm4Xs4p2zIhKqDpAE2xkkIBnXzz8Nkl+ejtAVQF5oDa+2ecQA0VbKxXNeE/OSWayL0bNE27IrodbYJSfGSQDJSm5zy3nAkhUr3lxPDMPbfUVr+1cvAW2TmfelkoDZP64FH4+FYt5Kbgo00AUpRorafOHd1xiXatCjfnBQWF8bgTMzOW3PjkIZUPLGlCws5+kvcWt/Y9ULmvnF9d8A1gCqsV6FhgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01TUnu5revEfJZnjVnRKy76Z",
+        "name": "search_village",
+        "input": {
+          "query": "indoor activities for toddler",
+          "window": "Saturday",
+          "date": "2026-12-05"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01GbQrfyqvXNcsQXE3TZCNjF",
+        "name": "lookup_week",
+        "input": {
+          "date": "2026-12-05",
+          "query": "Saturday"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 3144,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21083,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 251,
+      "output_tokens_details": {
+        "thinking_tokens": 70
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3750
+}

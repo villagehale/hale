@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, grounded in the lookup_week result: the EarlyON festival dinner, 5 to 7pm, in Acton. It is in English matching the thread, has a friendly register, and does not apologize or stall. The place matches the calendar entry rather than the active area, which is correct since the event itself has its own location. Minor stylistic note: it could have mentioned Wright Ave, but that is not required.",
+    "score": 5
+  }
+}

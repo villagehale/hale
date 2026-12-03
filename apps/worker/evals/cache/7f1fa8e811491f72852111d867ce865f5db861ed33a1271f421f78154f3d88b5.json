@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Ada 的 Preschool Swim Sun 10:00:我在核对最后的总额时,网站自己把订单提交了,所以我没法确认有没有扣款、Ada 有没有报上名。请先看网站发来的邮件,再看打开的浏览器(大约还会保留 15 分钟),确认之前先别再付款。"
+  },
+  "latencyMs": 2166,
+  "usage": {
+    "input_tokens": 325,
+    "output_tokens": 121,
+    "cache_read_input_tokens": 2982,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Correctly says piano is not on the schedule, drafts nothing, and does not guess at the private rows. The follow-up question is padding past the complete answer, though. It also offers to \"look further out\", which Hale cannot do, since it can only read this week and next.",
+    "score": 3
+  }
+}

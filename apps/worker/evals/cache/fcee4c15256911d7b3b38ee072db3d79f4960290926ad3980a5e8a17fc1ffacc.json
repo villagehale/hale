@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_011CheBMEaVsHA2wjo16EULe",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Theo's 5 months, so the usual window is about a month away. Most families start around 6 months, when the baby sits with support, holds their head steady and shows real interest in your food. Until then, milk is still all they need. For now, let Theo watch you eat and keep up the tummy time, because that builds the sitting strength."
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 139,
+      "cache_read_input_tokens": 27012,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 139,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 102,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 2034
+}
