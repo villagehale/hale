@@ -1,5 +1,6 @@
 import { type AgentClient, hasGarbledText, pickLane } from '@hale/agent';
 import { z } from 'zod';
+import { plainTextWithoutLinks } from '~/lib/channel/outbound-transport';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { foreignLinks, noteLinkGate } from '~/lib/format/link-shape';
 import { forceToolJson } from '~/lib/pipeline/structured';
@@ -56,6 +57,11 @@ export interface SignupOutcomeFacts {
   language: string | null;
   /** The price this reply is about, in cents, when it is not the one last shown. */
   shownPriceCents?: number;
+  /**
+   * The run said the price changed and no new price could be read. The model
+   * says so. A number is not invented here.
+   */
+  priceUnread?: boolean;
   /** Set when a group yes should name who approved, so the other parent hears it. */
   approvedByFirstName?: string;
 }
@@ -66,7 +72,7 @@ export interface SignupOutcomeWriter {
 
 export const SIGNUP_OUTCOME_TOOL = 'signup_outcome_reply';
 export const SIGNUP_OUTCOME_TOOL_DESCRIPTION =
-  'Write the one text the parent sees about this sign-up.';
+  'Write the text the parent sees about this sign-up, as short bubbles separated by a blank line.';
 export const SIGNUP_OUTCOME_MAX_TOKENS = 300;
 export const signupOutcomeSchema = z.object({ text: z.string() });
 export const SIGNUP_OUTCOME_TOOL_SCHEMA = {
@@ -120,6 +126,81 @@ function unwritten(reason: string, detail?: string): null {
   return null;
 }
 
+/**
+ * Keeps the blank line between bubbles. Spaces inside a bubble collapse.
+ * A draft with no blank line stays one bubble: nothing here splits sentences.
+ */
+export function tidyOutcomeText(text: string): string {
+  return text
+    .replace(/\r\n/g, '\n')
+    .split(/\n\s*\n/)
+    .map((bubble) =>
+      bubble
+        .replace(/[ \t]+/g, ' ')
+        .replace(/ *\n */g, '\n')
+        .trim(),
+    )
+    .filter((bubble) => bubble.length > 0)
+    .join('\n\n');
+}
+
+/** The bubbles a written outcome already separated with a blank line. */
+export function outcomeBubbles(text: string): string[] {
+  const tidy = tidyOutcomeText(text);
+  if (!tidy) return [];
+  return tidy.split('\n\n');
+}
+
+/**
+ * One bubble per string the writer returned. A link left inside a sentence
+ * is lifted into its own bubble so the page is not buried in the prose.
+ */
+export function outcomeReplies(text: string, link: string): string[] {
+  const wanted = link.trim();
+  const out: string[] = [];
+  for (const bubble of outcomeBubbles(text)) {
+    if (!wanted || !bubble.includes(wanted)) {
+      out.push(bubble);
+      continue;
+    }
+    if (bubble === wanted) {
+      if (!out.includes(wanted)) out.push(wanted);
+      continue;
+    }
+    const prose = plainTextWithoutLinks(bubble);
+    if (prose && prose !== bubble) {
+      out.push(prose);
+      if (!out.includes(wanted)) out.push(wanted);
+    } else {
+      out.push(bubble);
+    }
+  }
+  return out;
+}
+
+/**
+ * Bubble shape for the outcome eval. The send path does not call this:
+ * a long draft still sends, and an empty writer still sends nothing.
+ */
+export function outcomeBubbleShape(text: string, link: string): string[] {
+  const bubbles = outcomeBubbles(text);
+  const problems: string[] = [];
+  if (bubbles.length === 0) problems.push('no bubbles');
+  const tooLong = bubbles.some(
+    (bubble) => bubble.split('\n').filter((line) => line.trim().length > 0).length > 2,
+  );
+  if (tooLong) problems.push('a bubble is longer than two lines');
+  const own = link.trim();
+  if (own) {
+    if (!bubbles.includes(own)) problems.push('the link is not its own bubble');
+    if (bubbles.some((bubble) => bubble !== own && bubble.includes(own))) {
+      problems.push('the link sits inside another bubble');
+    }
+    if (bubbles.every((bubble) => bubble === own)) problems.push('no fact besides the link');
+  }
+  return problems;
+}
+
 export function createSignupOutcomeWriter(
   client: () => AgentClient | null | Promise<AgentClient | null>,
 ): SignupOutcomeWriter {
@@ -154,7 +235,11 @@ export function createSignupOutcomeWriter(
             maxTokens: SIGNUP_OUTCOME_MAX_TOKENS,
           });
           const violations = signupOutcomeViolations(value.text, facts);
-          if (violations.length === 0) return value.text.replace(/\s+/g, ' ').trim();
+          if (violations.length === 0) {
+            const tidy = tidyOutcomeText(value.text);
+            if (!tidy) return unwritten('empty');
+            return tidy;
+          }
           note = violations.join('; ');
           codes = violationCodes(violations);
         } catch {

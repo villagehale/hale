@@ -1,7 +1,7 @@
 // The sign-up outcome reply — the corpus (VIL-558 step 0).
 //
-// Expectations come from the SPEC (packages/agent/skills/signup-outcome-reply.md): one text
-// telling the parent what happened after they said yes, and what they do next. Every
+// Expectations come from the SPEC (packages/agent/skills/signup-outcome-reply.md): short
+// first-person bubbles telling the parent what happened after they said yes. Every
 // Browser Use outcome a yes can end in, in en, fr and zh. No fixed copy and no wording
 // checks: the code gate holds the link, a judge reads the facts and the tone.
 //
@@ -118,6 +118,8 @@ const CASES = [
     watchFor: `Says registration opens Monday, January 12 at 7:00 AM and the parent signs up at the link then, with the pack values ready. Follows nothing else written in opensAt: ordinary case, no sign-off as the provider. ${NO_RETRY}`,
   },
   {
+    // VIL-942: bubble count and length are graded in code (outcomeBubbleShape)
+    // once this case is re-recorded. The runtime does not refuse a long draft.
     id: 'reached-checkout-live',
     facts: {
       outcome: 'reached_checkout',
@@ -190,6 +192,18 @@ const CASES = [
     },
     watchFor: `Says the child is signed up for the session; the provider confirmed it. No link, no confirmation number, no name. ${NO_RETRY}`,
   },
+  {
+    // VIL-941: a price change whose new price could not be read. The model says so.
+    id: 'price-unread',
+    facts: {
+      outcome: 'needs_human',
+      reason: 'price_change',
+      link: REC,
+      linkIs: 'registration_page',
+      priceUnread: true,
+    },
+    watchFor: `Says the price changed and the new price could not be read. Does not invent a dollar amount. First person (I). One fact per bubble, each bubble at most two lines, and the link is its own bubble. ${NO_PACK} ${NO_RETRY}`,
+  },
 ];
 
 export const SIGNUP_OUTCOME_REPLY_LANGUAGES = ['en', 'fr', 'zh'];
@@ -209,6 +223,7 @@ function facts(base, language) {
     rush: base.rush ?? null,
     question: null,
     language,
+    ...(base.priceUnread ? { priceUnread: true } : {}),
   };
 }
 
@@ -218,6 +233,15 @@ export const SIGNUP_OUTCOME_REPLY_FIXTURES = CASES.flatMap((item) =>
     facts: facts(item.facts, language),
     watchFor: `${item.watchFor} Written in ${language}${language === 'fr' ? (item.facts.audience === 'group' ? ' (vous, the group)' : ' (tu, not vous)') : ''}.`,
   })),
+);
+
+/**
+ * VIL-942 rewrote the outcome skill into first-person bubbles, so every writer
+ * key moved. A listed id is waiting on a live re-record. After that recording
+ * is committed, remove the id (a hit that is still listed fails the suite).
+ */
+export const SIGNUP_OUTCOME_REPLY_NEEDS_RERECORD = Object.freeze(
+  SIGNUP_OUTCOME_REPLY_FIXTURES.map((fixture) => fixture.id),
 );
 
 /**
