@@ -30,7 +30,9 @@ describe('readColdStartAges', () => {
   });
 });
 
-describe('readColdStartMessage', () => {
+// Each candidate walks both postal tables. A busy CI shard crossed Vitest's
+// 5s default on the two heaviest cases (5.8s and 5.9s).
+describe('readColdStartMessage', { timeout: 20_000 }, () => {
   it('still leaves a bare city to the postal reader when that reader is used alone', () => {
     expect(placeFromMessage('Toronto')).toBeNull();
     expect(placeFromMessage('the Danforth')).toBeNull();
