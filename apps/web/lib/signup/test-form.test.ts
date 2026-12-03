@@ -46,7 +46,9 @@ describe('Preview Harbor Rec test form', () => {
     for (const session of SIGNUP_TEST_SESSIONS) {
       expect(Date.parse(session.startsAt)).toBeGreaterThan(Date.parse('2027-01-01T00:00:00.000Z'));
       expect(Date.parse(session.endsAt)).toBeGreaterThan(Date.parse(session.startsAt));
-      expect(session.label).toMatch(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}\b/);
+      expect(session.label).toMatch(
+        /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}\b/,
+      );
     }
   });
 
