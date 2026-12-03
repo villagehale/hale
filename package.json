@@ -28,6 +28,7 @@
     "db:studio": "pnpm --filter @hale/db studio",
     "posthog:sync-flags": "pnpm --filter @hale/flags sync",
     "stripe:create-founding-prices": "pnpm --filter @hale/web exec tsx scripts/stripe-create-founding-prices.ts",
+    "stripe:create-plan-v2-prices": "pnpm --filter @hale/web exec tsx scripts/stripe-create-plan-v2-prices.ts",
     "stripe:promo-lockdown": "pnpm --filter @hale/web exec tsx scripts/stripe-promo-lockdown.ts",
     "stripe:refund-family": "pnpm --filter @hale/web exec tsx scripts/stripe-refund-family.ts",
     "stripe:first-year-schedules": "pnpm --filter @hale/web exec tsx scripts/stripe-first-year-schedules.ts",

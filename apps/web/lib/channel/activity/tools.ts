@@ -112,7 +112,7 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
     // on a parent's behalf (rule #1/#5). A household-wide search names nobody and passes.
     touchesChildContent: true,
     handler: async (input, ctx) => {
-      const limits = entitlementsForFamily(args.planTier ?? 'plus');
+      const limits = entitlementsForFamily(args.planTier ?? 'plus', undefined, ctx.familyId);
       // The per-turn ceiling, refused as a sentence the model reads mid-turn rather than
       // as a silent empty result: a model that has looked twice and wants a third go is
       // told to answer with what it has (rule #11 — never a no-op dressed as an outcome).

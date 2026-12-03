@@ -153,7 +153,7 @@ async function refuseNewWatchIfCapped(
   familyId: string,
   sourceUrl: string,
 ): Promise<void> {
-  const watchCap = entitlementsForFamily(args.planTier ?? 'plus').liveWatches;
+  const watchCap = entitlementsForFamily(args.planTier ?? 'plus', undefined, familyId).liveWatches;
   if (watchCap === null) return;
   const alreadyWatching = args.hasLiveSpotWatch
     ? await args.hasLiveSpotWatch(familyId, sourceUrl)

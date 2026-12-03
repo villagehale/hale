@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PROMO_JOIN_COOKIE, signPromoJoinBinding } from '~/lib/billing/promo-join-cookie';
 import { PROMO_PREVIEW_COOKIE, signPromoPreviewCookie } from '~/lib/billing/promo-preview';
 
@@ -38,6 +38,12 @@ async function post(
 }
 
 describe('POST /api/promo/join/checkout', () => {
+  beforeEach(() => {
+    vi.stubEnv('PLAN_V2_ENABLED', undefined);
+    vi.stubEnv('GLOBAL_CONFIG', undefined);
+    vi.stubEnv('EDGE_CONFIG', undefined);
+  });
+
   afterEach(() => {
     vi.resetModules();
     vi.unstubAllEnvs();
@@ -273,21 +279,18 @@ describe('POST /api/promo/join/checkout', () => {
       expect(createMock.mock.calls[0]?.[0]).toMatchObject({ currency: 'CAD' });
     });
 
-    it(
-      flagOn
-        ? 'refuses another country with no Stripe session'
-        : 'still charges CAD for another country (flag off, unchanged)',
-      async () => {
-        const res = await post(setup(), 'GB');
-        if (flagOn) {
-          expect(res.status).toBe(403);
-          expect(await res.json()).toEqual({ error: 'region_unsupported' });
-          expect(createMock).not.toHaveBeenCalled();
-        } else {
-          expect(res.status).toBe(200);
-          expect(createMock.mock.calls[0]?.[0]).toMatchObject({ currency: 'CAD' });
-        }
-      },
-    );
+    it(flagOn
+      ? 'refuses another country with no Stripe session'
+      : 'still charges CAD for another country (flag off, unchanged)', async () => {
+      const res = await post(setup(), 'GB');
+      if (flagOn) {
+        expect(res.status).toBe(403);
+        expect(await res.json()).toEqual({ error: 'region_unsupported' });
+        expect(createMock).not.toHaveBeenCalled();
+      } else {
+        expect(res.status).toBe(200);
+        expect(createMock.mock.calls[0]?.[0]).toMatchObject({ currency: 'CAD' });
+      }
+    });
   });
 });

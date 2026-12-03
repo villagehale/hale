@@ -51,7 +51,12 @@ export type CheckoutSku =
   | 'bf_max_annual'
   | 'plus_monthly'
   | 'plus_annual'
-  | 'max_annual';
+  | 'max_annual'
+  | 'family_monthly'
+  | 'family_annual'
+  | 'family_plus_monthly'
+  | 'family_plus_annual'
+  | 'founding_family_annual';
 
 export const CHECKOUT_SKU_PERIOD: Readonly<Record<CheckoutSku, BillingPeriod>> = {
   promo_plus_annual: 'annual',
@@ -61,6 +66,11 @@ export const CHECKOUT_SKU_PERIOD: Readonly<Record<CheckoutSku, BillingPeriod>> =
   plus_monthly: 'monthly',
   plus_annual: 'annual',
   max_annual: 'annual',
+  family_monthly: 'monthly',
+  family_annual: 'annual',
+  family_plus_monthly: 'monthly',
+  family_plus_annual: 'annual',
+  founding_family_annual: 'annual',
 };
 
 export interface CheckoutPrice {
@@ -141,9 +151,22 @@ export function isPromoAnnualSku(sku: CheckoutSku): boolean {
 }
 
 export function paidTierFromSku(sku: CheckoutSku): PaidTier {
-  return sku === 'promo_max_annual' || sku === 'max_annual' || sku === 'bf_max_annual'
-    ? 'family'
-    : 'plus';
+  switch (sku) {
+    case 'promo_max_annual':
+    case 'max_annual':
+    case 'bf_max_annual':
+    case 'family_monthly':
+    case 'family_annual':
+    case 'family_plus_monthly':
+    case 'family_plus_annual':
+    case 'founding_family_annual':
+      return 'family';
+    case 'promo_plus_annual':
+    case 'bf_plus_annual':
+    case 'plus_monthly':
+    case 'plus_annual':
+      return 'plus';
+  }
 }
 
 export function promoPlusAnnualPriceId(

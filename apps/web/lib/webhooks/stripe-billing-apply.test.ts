@@ -1,6 +1,7 @@
 import type { Database } from '@hale/db';
 import type { PlanTier } from '@hale/types';
 import { describe, expect, it } from 'vitest';
+import { PERMANENT_COMP_FAMILY_ID } from '~/lib/billing/comp-entitlement';
 import { applyStripeBillingEvent as applyEvent } from './stripe-billing-apply.js';
 import type { PriceTierMap } from './stripe-billing.js';
 
@@ -17,8 +18,19 @@ type ApplyArgs = Parameters<typeof applyEvent>;
 const applyStripeBillingEvent = (...[event, database, map, options, deps]: ApplyArgs) =>
   applyEvent(event, database, map, options, {
     ...deps,
-    env: deps?.env ?? { ...process.env, STRIPE_REFUND_ENDS_SUBSCRIPTION_ENABLED: 'false' },
+    env: deps?.env ?? pinnedApplyEnv(),
   });
+
+/** The all-flags job sets PLAN_V2_ENABLED. These cases are the off path. */
+function pinnedApplyEnv(): NodeJS.ProcessEnv {
+  return {
+    ...process.env,
+    STRIPE_REFUND_ENDS_SUBSCRIPTION_ENABLED: 'false',
+    PLAN_V2_ENABLED: undefined,
+    GLOBAL_CONFIG: undefined,
+    EDGE_CONFIG: undefined,
+  };
+}
 
 const PRICE_PLUS = 'price_plus';
 const PRICE_FAMILY = 'price_family';
@@ -637,5 +649,109 @@ describe('applyStripeBillingEvent', () => {
 
     expect(result).toEqual({ status: 'applied', tier: 'family' });
     expect(rec.planWrites).toEqual([{ tier: 'family' }]);
+  });
+
+  it('a permanent comp stays on family through a Plus checkout and a deletion', async () => {
+    const { db, rec } = fakeDb({ existingTier: 'plus' });
+    const checkoutResult = await applyStripeBillingEvent(
+      checkout('evt_comp_buy', 'plus', PERMANENT_COMP_FAMILY_ID),
+      db,
+      MAP,
+    );
+    expect(checkoutResult).toEqual({ status: 'applied', tier: 'family' });
+
+    const deleted = await applyStripeBillingEvent(
+      {
+        id: 'evt_comp_del',
+        type: 'customer.subscription.deleted',
+        data: { object: { metadata: { familyId: PERMANENT_COMP_FAMILY_ID } } },
+      },
+      db,
+      MAP,
+    );
+    expect(deleted).toEqual({ status: 'applied', tier: 'family' });
+    expect(rec.planWrites.map((write) => write.tier)).toEqual(['family', 'family']);
+  });
+
+  it('a refund does not move a permanent comp off family', async () => {
+    const { db, rec } = fakeDb({ existingTier: 'family' });
+    const result = await applyStripeBillingEvent(
+      {
+        id: 'evt_comp_refund',
+        type: 'charge.refunded',
+        data: {
+          object: {
+            id: 'ch_comp',
+            refunded: true,
+            amount: 5900,
+            amount_refunded: 5900,
+            metadata: { familyId: PERMANENT_COMP_FAMILY_ID },
+            invoice: { subscription: { id: 'sub_comp', status: 'canceled' } },
+          },
+        },
+      },
+      db,
+      MAP,
+      {},
+      {
+        env: {
+          STRIPE_BILLING_REVOKE_ENABLED: 'true',
+          STRIPE_REFUND_ENDS_SUBSCRIPTION_ENABLED: 'false',
+        },
+      },
+    );
+    expect(result).toEqual({ status: 'kept', reason: 'plan_unchanged' });
+    expect(rec.planWrites).toEqual([]);
+    expect(rec.audits[0]).toMatchObject({
+      actionTaken: 'billing_refunded',
+      after: { planTier: 'family', tierChanged: false },
+    });
+  });
+
+  it('pages a non-v2 price when plan_v2 is on and still grants a renewal of an old price', async () => {
+    const alerts: Array<Record<string, unknown>> = [];
+    const { db, rec } = fakeDb({ existingTier: 'plus' });
+    const refused = await applyStripeBillingEvent(
+      checkout('evt_old', 'plus'),
+      db,
+      MAP,
+      {},
+      {
+        planV2: true,
+        env: { STRIPE_PRICE_V2_FAMILY_ANNUAL_CAD: 'price_v2' },
+        onDisallowedPrice: async (info) => {
+          alerts.push(info);
+          return 'sent';
+        },
+      },
+    );
+    expect(refused.status).toBe('refund_ready');
+    expect(alerts[0]).toMatchObject({ reason: 'not_v2' });
+    expect(rec.planWrites).toEqual([]);
+
+    const renewal = await applyStripeBillingEvent(
+      {
+        id: 'evt_renew',
+        type: 'invoice.paid',
+        data: {
+          object: {
+            billing_reason: 'subscription_cycle',
+            customer: 'cus_old',
+            lines: { data: [{ price: { id: PRICE_PLUS } }] },
+            parent: {
+              subscription_details: {
+                subscription: 'sub_old',
+                metadata: { familyId: FAMILY_ID },
+              },
+            },
+          },
+        },
+      },
+      db,
+      MAP,
+      {},
+      { planV2: true, env: { STRIPE_PRICE_V2_FAMILY_ANNUAL_CAD: 'price_v2' } },
+    );
+    expect(renewal).toEqual({ status: 'applied', tier: 'plus' });
   });
 });

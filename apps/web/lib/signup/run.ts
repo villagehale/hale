@@ -585,7 +585,7 @@ async function runOneShotAsk(
       .where(eq(schema.families.id, input.familyId))
       .limit(1);
     const planTier: PlanTier = family?.planTier ?? 'free';
-    const cap = entitlementsForFamily(planTier).signupHelpPerSeason;
+    const cap = entitlementsForFamily(planTier, undefined, input.familyId).signupHelpPerSeason;
     const seasonClock = await parentSeasonClock(database, input.parentUserId, input.now);
     const season = seasonClock.outcome === 'season' ? seasonClock : null;
     let atSeasonCap = false;

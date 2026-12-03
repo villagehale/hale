@@ -7,7 +7,13 @@
  * unlocks exactly what Plus does.
  */
 import { isEnabled } from '@hale/flags';
-import { type FamilyEntitlements, type PlanTier, entitlementsFor } from '@hale/types';
+import {
+  type FamilyEntitlements,
+  MAX_ENTITLEMENTS,
+  type PlanTier,
+  entitlementsFor,
+} from '@hale/types';
+import { isPermanentCompFamily } from './comp-entitlement.js';
 
 export function maxEntitlementsEnabled(
   env: Record<string, string | undefined> = process.env,
@@ -18,6 +24,8 @@ export function maxEntitlementsEnabled(
 export function entitlementsForFamily(
   tier: PlanTier,
   env: Record<string, string | undefined> = process.env,
+  familyId?: string | null,
 ): FamilyEntitlements {
+  if (isPermanentCompFamily(familyId)) return MAX_ENTITLEMENTS;
   return entitlementsFor(tier, maxEntitlementsEnabled(env));
 }

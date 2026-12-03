@@ -32,6 +32,8 @@ Off returns the value the caller already had. On returns `{ plan: 'v2', surface 
 
 This flag does not read `FAMILY_PLUS_ENABLED`, `MAX_ENTITLEMENTS_ENABLED`, the holiday promo, the Black Friday window, or any auto-registration flag. Those stay whatever they already are. Family+ and auto-registration stay off at the flip.
 
+`POST /api/billing/checkout` and `POST /api/promo/join/checkout` call this reader (VIL-920). On, a new checkout sells Family, founding Family for `families.founding_number` 1–100, and Family+ only while `FAMILY_PLUS_ENABLED` is exact `true`. Plus, Max, promo, and BF return `sku_retired`. Off, both routes stay on the holiday path. The price ids are `STRIPE_PRICE_V2_*`, created in Stripe test mode with `pnpm stripe:create-plan-v2-prices`. A v2 price has no first-year renewal. Existing subscriptions keep granting.
+
 `HOLIDAY_PROMO_ENABLED`, `PROMO_FOUNDING_ENDS_AT`, the Black Friday window, and `MAX_ENTITLEMENTS_ENABLED` are the old pricing switches. This flag does not turn them off. The pricing tickets retire them on the path this flag selects.
 
 ### Precedence

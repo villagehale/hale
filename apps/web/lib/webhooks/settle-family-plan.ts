@@ -1,6 +1,7 @@
 import { type Database, schema } from '@hale/db';
 import type { PlanTier } from '@hale/types';
 import { and, eq, isNull, sql } from 'drizzle-orm';
+import { familyIsComped } from '~/lib/billing/comp-entitlement';
 import { stripeClearDeletedSubscriptionEnabled } from '~/lib/billing/flags';
 import {
   type RefundPendingReason,
@@ -404,7 +405,7 @@ async function readFamily(database: Database, familyId: string): Promise<FamilyR
     planTier: row.planTier,
     storedCustomerId: row.storedCustomerId,
     storedSubscriptionId: row.storedSubscriptionId,
-    comped: row.comped,
+    comped: familyIsComped(familyId, Boolean(row.comped)),
     refundReadyIds: JSON.parse(row.refundReady) as string[],
     customerIds: [
       ...(JSON.parse(row.customers) as string[]),
