@@ -145,8 +145,9 @@ export type TurnFailureReason =
   | 'smoke_alarm'
   /** A Gmail draft notice could not be composed. Nothing was texted. #ops is paged. */
   | 'notice_unsent'
-  /** VIL-581 · the claim reader could not read the composed reply, and neither a drafts
-   * receipt nor an apology could be written. Nothing was texted; the turn is claimed. */
+  /** VIL-581 · the claim reader could not read the composed reply, and a drafts
+   * receipt could not stand in. Historical claimed-silent rows keep this reason;
+   * a new no-drafts failure is deferred instead (VIL-936). */
   | 'claim_read_failed'
   /** A text about a sign-up ask could not be marked before its send, so nothing was sent
    * (signup/store.ts askStamp). The turn is claimed: the coach's writes landed. */

@@ -8688,20 +8688,25 @@ describe('VIL-581 PR 3 · enforce: every claim a sentence makes must cite a row'
     expect(calls).toEqual([]);
   });
 
-  describe('a read that fails after the coach ran claims the turn and never re-drives it', () => {
+  describe('a read that fails after the coach ran', () => {
     const failing = () => scriptedClaimReader(() => 'unreachable');
 
-    it('sends nothing, records the failure, defers nothing', async () => {
+    it('sends nothing and defers a turn that drafted nothing', async () => {
       const coach = scriptedCoach([{ reply: INTRO }]);
       const apology = fakeApology();
       const h = harness({ coach, apology, claimEnforcer: enforcer(failing()) });
-      const result = await routeChannelMessage(h.deps, job());
 
-      expect(result.status).toBe('agent_failed');
+      await expect(routeChannelMessage(h.deps, job())).rejects.toMatchObject({
+        name: 'TurnDeferred',
+        reason: 'claim_read_failed',
+      });
       expect(h.transport.bodies()).toEqual([]);
       expect(apology.calls).toBe(0);
-      expect(h.turns.failed.map((f) => f.reason)).toEqual(['claim_read_failed']);
-      expect(h.turns.deferred).toEqual([]);
+      expect(h.turns.failed).toEqual([]);
+      expect(h.turns.answered).toEqual([]);
+      expect(h.turns.deferredReasons).toEqual([
+        expect.objectContaining({ reason: 'claim_read_failed' }),
+      ]);
       expect(coach.calls).toBe(1);
     });
 
@@ -8716,24 +8721,61 @@ describe('VIL-581 PR 3 · enforce: every claim a sentence makes must cite a row'
       expect(apology.calls).toBe(0);
     });
 
-    it('with no apology either: nothing is sent, the turn is claimed, and a redelivery never reruns the coach', async () => {
+    it('defers rather than claiming silent, then a later attempt sends the coach reply once', async () => {
       const turns = fakeTurnLedger();
-      const coach = scriptedCoach([{ reply: INTRO }]);
+      let reads = 0;
+      const reader: ClaimReader = {
+        async read(input) {
+          reads += 1;
+          if (reads <= 2) {
+            return {
+              status: 'failed',
+              reason: 'no_budget',
+              attempts: 0,
+              latencyMs: 0,
+              deadline: false,
+            };
+          }
+          return {
+            status: 'read',
+            segments: segmentSentences(input.body, 'en'),
+            claims: [],
+            usage: { input: 0, output: 0 },
+            latencyMs: 0,
+            attempts: 1,
+          };
+        },
+      };
+      const coach = scriptedCoach([{ reply: INTRO }, { reply: INTRO }]);
       const h = harness({
         coach,
         turns,
         apology: fakeApology({ status: 'unreachable' }),
-        claimEnforcer: enforcer(failing()),
+        claimEnforcer: enforcer(reader),
       });
-      expect((await routeChannelMessage(h.deps, job())).status).toBe('agent_failed');
-      expect(h.transport.sent).toEqual([]);
-      expect(turns.failed.map((f) => f.reason)).toEqual(['claim_read_failed']);
-      expect(turns.deferred).toEqual([]);
 
-      const rerun = scriptedCoach([{ reply: 'should never run' }]);
-      const again = harness({ coach: rerun, turns, claimEnforcer: enforcer(failing()) });
-      expect((await routeChannelMessage(again.deps, job())).status).toBe('already_answered');
-      expect(rerun.calls).toBe(0);
+      await expect(routeChannelMessage(h.deps, job())).rejects.toMatchObject({
+        name: 'TurnDeferred',
+        reason: 'claim_read_failed',
+      });
+      expect(h.transport.bodies()).toEqual([]);
+      expect(turns.failed).toEqual([]);
+      expect(turns.answered).toEqual([]);
+      expect(turns.deferredReasons).toEqual([
+        expect.objectContaining({ reason: 'claim_read_failed' }),
+      ]);
+      expect(reads).toBe(2);
+      expect(coach.calls).toBe(1);
+
+      expect((await routeChannelMessage(h.deps, job())).status).toBe('agent_replied');
+      expect(h.transport.bodies()).toEqual([INTRO]);
+      expect(coach.calls).toBe(2);
+      expect(reads).toBe(3);
+
+      expect((await routeChannelMessage(h.deps, job())).status).toBe('already_answered');
+      expect(h.transport.bodies()).toEqual([INTRO]);
+      expect(coach.calls).toBe(2);
+      expect(reads).toBe(3);
     });
   });
 
@@ -8854,7 +8896,7 @@ describe('VIL-581 PR 3 · enforce: every claim a sentence makes must cite a row'
       });
     });
 
-    it('does not keep retrying a read that still has no budget, and sends nothing', async () => {
+    it('does not keep retrying a read that still has no budget; the turn is deferred, not claimed', async () => {
       let calls = 0;
       const reader: ClaimReader = {
         async read() {
@@ -8873,13 +8915,17 @@ describe('VIL-581 PR 3 · enforce: every claim a sentence makes must cite a row'
         claimEnforcer: enforcer(reader),
       });
 
-      const result = await routeChannelMessage(h.deps, job());
-
-      expect(result.status).toBe('agent_failed');
+      await expect(routeChannelMessage(h.deps, job())).rejects.toMatchObject({
+        name: 'TurnDeferred',
+        reason: 'claim_read_failed',
+      });
       expect(h.transport.bodies()).toEqual([]);
       expect(calls).toBe(2);
-      expect(h.turns.failed.map((f) => f.reason)).toEqual(['claim_read_failed']);
-      expect(h.turns.deferred).toEqual([]);
+      expect(h.turns.failed).toEqual([]);
+      expect(h.turns.answered).toEqual([]);
+      expect(h.turns.deferredReasons).toEqual([
+        expect.objectContaining({ reason: 'claim_read_failed' }),
+      ]);
     });
   });
 });

@@ -873,6 +873,9 @@ export type TurnDeferralReason =
   | 'moment_unwritten'
   /** A side reply's claim holds the text, inside its lease (turn-ledger.ts `held`). */
   | 'side_claim_held'
+  /** Both claim reads failed after the coach wrote a reply and no drafts. The
+   * job goes back so a later attempt can still send that reply (VIL-936). */
+  | 'claim_read_failed'
   | ApologyFallback;
 
 /**
@@ -3443,8 +3446,9 @@ const MAX_RECONCILE_ATTEMPTS = 2;
 
 /**
  * VIL-581 PR 3 · the claim reader could not read a composed reply. It is thrown AFTER
- * the coach ran, so its tool writes have landed: the turn is claimed and the coach is
- * never re-driven (disposeOfFailedTurn). The message is constant, because the failed-
+ * the coach ran. When the coach already drafted, the turn is claimed so those writes
+ * are not repeated. When it drafted nothing, the turn is deferred so a later attempt
+ * can still send the reply (VIL-936). The message is constant, because the failed-
  * turn log prints it.
  */
 export class ClaimReadFailed extends Error {
@@ -3466,8 +3470,9 @@ type EnforcedAttempt = {
 
 /** Read every model-written string this attempt can send, inside what is left of the
  * turn. A turn that cannot fund the read runs it once more on a fresh short budget
- * with thinking off (VIL-936). That second failure is still a claimed turn: nothing
- * is sent, and the coach is not re-driven. */
+ * with thinking off (VIL-936). A second failure with no drafts defers the turn:
+ * nothing is sent on this attempt, no fixed text is used, and a later attempt can
+ * still send the coach's reply. */
 async function readCoachAttempt(
   deps: ChannelRouterDeps,
   turn: HandlerContext,
@@ -3950,12 +3955,14 @@ async function disposeOfFailedTurn(
     };
   }
 
-  // VIL-581 · the claim reader failed AFTER the coach ran and its tool writes landed. A
-  // deferral would re-drive the turn and repeat them, so this turn is never deferred:
-  // the drafts receipt, else nothing — and the turn is claimed either way (the caller).
-  // No apology: the two Prod lines were this branch speaking with no family context.
-  // The smoke alarm is not consulted: it answers only a coach that could not run, and
-  // this coach ran.
+  // VIL-581 / VIL-936 · the claim reader failed AFTER the coach ran. Drafts the coach
+  // already wrote must not be repeated, so a turn that drafted is claimed: the drafts
+  // receipt, else nothing. A turn that drafted nothing is deferred instead of claimed
+  // silent: claiming would leave the parent with no reply, and a re-drive can still
+  // send the coach's own words. pg-boss bounds the retries (CHANNEL_MESSAGE_RECEIVED_RETRY);
+  // a successful send claims the turn, so a later re-drive cannot double-send. No
+  // apology and no fixed text. The smoke alarm is not consulted: it answers only a
+  // coach that could not run, and this coach ran.
   if (err instanceof ClaimReadFailed) {
     const log = { claimRead: err.reason };
     if (drafted.length > 0) {
@@ -3965,7 +3972,11 @@ async function disposeOfFailedTurn(
       });
       return { outcome: 'agent_failed', reply: receipt, reason: 'drafts_receipt', log };
     }
-    return { outcome: 'agent_failed', reply: null, reason: 'claim_read_failed', log };
+    return {
+      outcome: 'deferred',
+      reason: 'claim_read_failed',
+      log: { ...log, deferred: 'claim_read_failed', apology: 'not_sent' },
+    };
   }
 
   if (classifyTurnFailure(err) === 'model_unreachable') {
