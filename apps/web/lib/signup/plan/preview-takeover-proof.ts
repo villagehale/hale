@@ -2,6 +2,7 @@ import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { type Database, schema } from '@hale/db';
 import { and, eq } from 'drizzle-orm';
 import { parseLinqWebhook } from '~/lib/channel/linq/payload';
+import { LINQ_WEBHOOK_VERSION } from '~/lib/channel/linq/signature';
 import { readCapturedSends } from '~/lib/channel/preview-capture-store';
 import { previewFakeInboundRefusal } from '~/lib/channel/preview-fake-inbound';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
@@ -594,6 +595,7 @@ async function reactOnce(
 ) {
   const parsed = parseLinqWebhook(
     {
+      webhook_version: LINQ_WEBHOOK_VERSION,
       event_type: input.event,
       data: {
         chat_id: `preview-chat-direct-${input.phone.slice(-4)}`,
