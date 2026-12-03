@@ -223,6 +223,9 @@ export const FLAGS = [
     envOnly: true,
   }),
   exact('same-activity-meet', 'SAME_ACTIVITY_MEET_ENABLED'),
+  // VIL-845. An email to a provider after a plan's options did not match. Exact `true`.
+  // Env-only: a PostHog answer must not send from a parent's Gmail.
+  exact('signup-provider-email', 'SIGNUP_PROVIDER_EMAIL_ENABLED', { envOnly: true }),
   // VIL-871. One PostHog event per finished signup run and the weekly #ops line. Exact
   // `true`. Env-only: both are read by crons with no family.
   exact('signup-run-record', 'SIGNUP_RUN_RECORD_ENABLED', { envOnly: true }),

@@ -22,7 +22,9 @@ import {
   pairedDraftsForCalendarNo,
   questionsForCalendarReader,
 } from '~/lib/channel/calendar-ask';
+import { recordCanaryCoachReply } from '~/lib/channel/canary/coach-reply';
 import { isCanaryTurn } from '~/lib/channel/canary/config';
+import { canaryProbeHoldsSend } from '~/lib/channel/canary/probe';
 import type { CapabilityNotes, CapabilityNotesOutcome } from '~/lib/channel/capabilities/ledger';
 import { coachBubblesEnabled } from '~/lib/channel/coach/bubbles';
 import { isGmailDraftNoticeUnsent } from '~/lib/channel/coach/gmail-draft-notice';
@@ -4434,6 +4436,32 @@ async function writeReplyReceipts(
     firstOfAnswer: boolean;
   },
 ): Promise<string> {
+  // A probe chat is not a Linq chat. The send above was answered locally, so the
+  // composed words are recorded on the inbound for the next tick. A direction=out
+  // row would say a parent was sent a message, and this probe has no parent.
+  if (canaryProbeHoldsSend(args.route)) {
+    const part = Number(how.dedupeKey?.match(/:(\d+)$/)?.[1]);
+    await recordCanaryCoachReply(deps.database, {
+      familyId: args.job.family_id,
+      actor: args.job.parent_user_id,
+      inboundChannelMessageId: args.job.channel_message_id,
+      body: how.body,
+      part: Number.isSafeInteger(part) ? part : 0,
+      deploymentId: process.env.VERCEL_DEPLOYMENT_ID?.trim() || null,
+    });
+    if (args.conversationId) {
+      await appendMessage(args.conversationId, 'assistant', how.body, deps.database, {
+        childId: null,
+        topic: null,
+        source: args.threadSource ?? null,
+      });
+    }
+    deps.log.info(
+      { outcome: 'canary_probe_held' },
+      'channel router: canary probe reply recorded without a Linq send',
+    );
+    return args.job.channel_message_id;
+  }
   // The channel the send reported. The ledger records that door, which is what a
   // PIPEDA export renders.
   const carriedBy = sent.channel;

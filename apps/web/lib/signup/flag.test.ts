@@ -2,6 +2,7 @@ import { setFlagEvaluatorForTests } from '@hale/flags';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   authorizedSignupEnabled,
+  signupProviderEmailEnabled,
   signupRunRecordEnabled,
   signupVerifiedConfirmationEnabled,
 } from './flag';
@@ -110,6 +111,26 @@ describe('signupRunRecordEnabled', () => {
       expect(signupRunRecordEnabled({ ...posthog, SIGNUP_RUN_RECORD_ENABLED: value })).toBe(false);
     }
     expect(signupRunRecordEnabled({ ...posthog, SIGNUP_RUN_RECORD_ENABLED: 'true' })).toBe(true);
+  });
+});
+
+describe('signupProviderEmailEnabled', () => {
+  it('is on only for exact true, and a PostHog yes does not light it', () => {
+    setFlagEvaluatorForTests(() => true);
+    const posthog = { POSTHOG_FLAGS_ENABLED: 'true', POSTHOG_ID_SALT: 'salt-fixture' };
+    expect(signupProviderEmailEnabled(posthog)).toBe(false);
+    for (const value of ['true\n', 'TRUE', 'on', '1', '']) {
+      expect(signupProviderEmailEnabled({ ...posthog, SIGNUP_PROVIDER_EMAIL_ENABLED: value })).toBe(
+        false,
+      );
+    }
+    expect(signupProviderEmailEnabled({ ...posthog, SIGNUP_PROVIDER_EMAIL_ENABLED: 'true' })).toBe(
+      true,
+    );
+    setFlagEvaluatorForTests(() => false);
+    expect(signupProviderEmailEnabled({ ...posthog, SIGNUP_PROVIDER_EMAIL_ENABLED: 'true' })).toBe(
+      true,
+    );
   });
 });
 

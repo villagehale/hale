@@ -1,4 +1,5 @@
 import { type Database, schema } from '@hale/db';
+import { canaryProbeHoldsSend } from '~/lib/channel/canary/probe';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { acceptedStatus } from '~/lib/channel/ledger';
 import {
@@ -142,29 +143,31 @@ export async function sendLinkOnce(input: {
     };
   }
   const channel = sent.transport === 'imessage' ? 'imessage' : 'sms';
-  const [row] = await input.database
-    .insert(schema.channelMessages)
-    .values({
-      familyId: input.familyId,
-      parentUserId: input.parentUserId,
-      channel,
-      direction: 'out',
-      category: 'reply',
-      templateKey: 'linq:link_text',
-      providerMessageId: sent.providerMessageId,
-      providerChatId: channel === 'imessage' ? (sent.chatId ?? input.chatId) : null,
-      status: acceptedStatus(channel),
-      sentAt: input.now,
-    })
-    .returning({ id: schema.channelMessages.id });
-  if (row?.id) {
-    await input.database.insert(schema.auditLog).values({
-      familyId: input.familyId,
-      actor: input.parentUserId,
-      actionTaken: 'sms_reply_sent',
-      targetTable: 'channel_messages',
-      targetId: row.id,
-    });
+  if (!canaryProbeHoldsSend({ to: input.to, chatId: input.chatId })) {
+    const [row] = await input.database
+      .insert(schema.channelMessages)
+      .values({
+        familyId: input.familyId,
+        parentUserId: input.parentUserId,
+        channel,
+        direction: 'out',
+        category: 'reply',
+        templateKey: 'linq:link_text',
+        providerMessageId: sent.providerMessageId,
+        providerChatId: channel === 'imessage' ? (sent.chatId ?? input.chatId) : null,
+        status: acceptedStatus(channel),
+        sentAt: input.now,
+      })
+      .returning({ id: schema.channelMessages.id });
+    if (row?.id) {
+      await input.database.insert(schema.auditLog).values({
+        familyId: input.familyId,
+        actor: input.parentUserId,
+        actionTaken: 'sms_reply_sent',
+        targetTable: 'channel_messages',
+        targetId: row.id,
+      });
+    }
   }
   if (why !== 'not_imessage') {
     console.warn({ why }, 'link once: no preview; the link went as its own text');
@@ -207,7 +210,12 @@ export async function sendLinqLinkPreview(input: {
       fetch: input.fetch,
       ...(input.sendKey ? { sendKey: input.sendKey } : {}),
     });
-    if (input.database && input.familyId && input.parentUserId) {
+    if (
+      input.database &&
+      input.familyId &&
+      input.parentUserId &&
+      !canaryProbeHoldsSend({ chatId: input.chatId })
+    ) {
       const [row] = await input.database
         .insert(schema.channelMessages)
         .values({

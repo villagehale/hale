@@ -1,5 +1,4 @@
 import { type Database, schema } from '@hale/db';
-import { askPolicyTiersEnabled } from '@hale/worker/autonomy-gate';
 import { and, eq, ne } from 'drizzle-orm';
 import { entitlementsForFamily } from '~/lib/billing/max-entitlements';
 import { parentSeasonClock } from '~/lib/channel/family-tz';
@@ -14,6 +13,7 @@ import {
 } from '../asks';
 import { browserUseSignupHardeningEnabled } from '../browser-use/flag';
 import { signupProviderHost } from '../consent';
+import { signupProviderEmailEnabled } from '../flag';
 import { namesFacts } from '../parent-quote';
 import type { SignupRunInput, SignupRunResult } from '../run';
 import { claimSignupHelpAttempt, releaseSignupHelpAttempt } from '../signup-help-season';
@@ -45,6 +45,20 @@ import type { SignupTermsShown } from '../terms/types';
 import type { SignupSession } from '../types';
 import { type MismatchReader, createMismatchReader } from './mismatch-reader';
 import { hasPlanNotice, recordPlanNotice } from './prep';
+import {
+  type ProviderEmailFacts,
+  type ProviderEmailWriter,
+  anchoredAskMessageId,
+  createProviderEmailWriter,
+  oneAllowedProviderEmail,
+  pageWrittenOn,
+  providerEmailAskBody,
+  providerEmailAskStamp,
+  providerEmailHash,
+  providerEmailKnownHosts,
+  providerEmailViolations,
+  readProviderEmailAsk,
+} from './provider-email';
 import {
   type PlanNaming,
   type PlanReadOffer,
@@ -81,14 +95,20 @@ export interface PlanTurnDeps {
   planWriter?: PlanReplyWriter;
   /** Reads a pick after the site's options did not match. Undefined uses the reply model. */
   mismatchReader?: MismatchReader;
-  /** Sends the provider email from the parent's Gmail after they say yes. */
+  /** Writes the provider email. Undefined uses the reply model. */
+  providerEmailWriter?: ProviderEmailWriter;
+  /**
+   * Sends the provider email from the parent's Gmail, only to the address the parent
+   * was shown. `unbound` means it was not sent. A missing sender is `not_configured`.
+   */
   sendProviderEmail?: (input: {
     familyId: string;
     actorUserId: string;
+    offerId: string;
     to: string;
     subject: string;
     body: string;
-  }) => Promise<void>;
+  }) => Promise<'sent' | 'unbound' | undefined>;
   /** True when this sender holds a group seat that may not authorize a sign-up. */
   declineSeat?: () => Promise<boolean>;
   /** VIL-715 · reads a date of birth from a reply to Hale's ask for it. */
@@ -361,6 +381,16 @@ const SITE_OPTIONS_QUESTION =
 
 const SITE_OPTIONS_ON_HOLD_QUESTION =
   'Hale cannot email the provider. Which of the options the site currently offers do they want?';
+
+/** Facts for the model. The address, when there is one, is appended after its text. */
+const PROVIDER_EMAIL_OFF_QUESTION =
+  'Hale is not emailing the provider. Ask which option they want instead.';
+const PROVIDER_EMAIL_NONE_QUESTION =
+  "Hale has no address on this provider's own domain. Ask which option they want instead.";
+const PROVIDER_EMAIL_ASK_QUESTION = [
+  'Ask whether Hale should email the provider from their own Gmail about the start they asked for.',
+  'The address is added after your text. Do not write an address or a link.',
+].join(' ');
 
 async function childAgeRow(database: Database, familyId: string, childId: string) {
   const [child] = await database
@@ -847,47 +877,101 @@ async function runMismatchTurn(
     });
     return reply(database, input, deps, plan, 'approved', { boundBy });
   }
-  const to = parsed
-    .map((item) => item.provider_email)
-    .find((email): email is string => Boolean(email));
-  if (!to || !deps.sendProviderEmail) {
+  return emailProvider(database, input, deps, plan, parsed, askedStart, boundBy);
+}
+
+/**
+ * VIL-845. The first yes offers the one address on the provider's own domain, in the same
+ * message. A later yes sends only to that address, and only when it is the message they
+ * answered. The subject and body come from the model. A draft that cannot be written sends
+ * nothing and pages #ops.
+ */
+async function emailProvider(
+  database: Database,
+  input: SignupRunInput,
+  deps: PlanTurnDeps,
+  plan: ConversablePlan,
+  parsed: readonly SiteChoice[],
+  askedStart: string | null,
+  boundBy: PlanBinding,
+): Promise<SignupRunResult> {
+  if (!signupProviderEmailEnabled()) {
     return reply(database, input, deps, plan, 'clarify', {
-      question: 'Hale does not have an email address for this provider on the page.',
+      question: PROVIDER_EMAIL_OFF_QUESTION,
       boundBy,
     });
   }
-  // VIL-719 · this email reaches someone outside the family from the parent's own Gmail, so
-  // under the ask policy it runs on a recorded yes, anchored to the message that gave it.
-  // Written before the send: a yes that cannot be recorded sends nothing.
-  if (askPolicyTiersEnabled(input.familyId)) {
-    if (!input.inboundChannelMessageId) {
-      return reply(database, input, deps, plan, 'refused', { refusal: 'not_stored', boundBy });
-    }
-    await writePlanAudit(database, {
-      familyId: input.familyId,
-      actor: input.parentUserId,
-      offerId: plan.offerId,
-      after: {
-        step: 'provider_email_yes',
-        messageId: input.inboundChannelMessageId,
-        host: plan.providerHost,
-        boundBy,
-      },
+  if (!deps.sendProviderEmail) {
+    console.info({ outcome: 'not_configured' }, 'provider email: sender absent');
+    return reply(database, input, deps, plan, 'clarify', {
+      question: PROVIDER_EMAIL_OFF_QUESTION,
+      boundBy,
     });
   }
-  await deps.sendProviderEmail({
+  const address = oneAllowedProviderEmail(parsed, providerEmailKnownHosts(plan));
+  if (!address) {
+    return reply(database, input, deps, plan, 'clarify', {
+      question: PROVIDER_EMAIL_NONE_QUESTION,
+      boundBy,
+    });
+  }
+  const ask = readProviderEmailAsk(plan.availability);
+  const anchored = await anchoredAskMessageId(database, {
+    offerId: plan.offerId,
+    familyId: input.familyId,
+  });
+  if (!ask || ask.address !== address || ask.messageId !== anchored) {
+    return reply(database, input, deps, plan, 'clarify', {
+      question: PROVIDER_EMAIL_ASK_QUESTION,
+      boundBy,
+      providerEmail: address,
+    });
+  }
+  if (!input.inboundChannelMessageId) {
+    return reply(database, input, deps, plan, 'refused', { refusal: 'not_stored', boundBy });
+  }
+  await writePlanAudit(database, {
+    familyId: input.familyId,
+    actor: input.parentUserId,
+    offerId: plan.offerId,
+    after: {
+      step: 'provider_email_yes',
+      messageId: input.inboundChannelMessageId,
+      askMessageId: ask.messageId,
+      recipientHash: providerEmailHash(address),
+      host: plan.providerHost,
+      boundBy,
+    },
+  });
+  const facts: ProviderEmailFacts = {
+    askedStart,
+    shown: ask.shown,
+    language: await readParentLanguage(database, {
+      familyId: input.familyId,
+      parentUserId: input.parentUserId,
+    }),
+    pageWritten: pageWrittenOn(parsed),
+  };
+  const writer =
+    deps.providerEmailWriter ?? createProviderEmailWriter(() => resolveReplyClient(undefined));
+  const draft = await writer.write(facts);
+  if (!draft.ok || providerEmailViolations(draft, facts).length > 0) {
+    await pageOps(database, {
+      site: 'provider_email_unwritten',
+      facts: { reason: draft.ok ? 'unusable' : draft.reason },
+      ref: plan.offerId,
+    });
+    return providerEmailUnsent(database, input, plan, boundBy);
+  }
+  const outcome = await deps.sendProviderEmail({
     familyId: input.familyId,
     actorUserId: input.parentUserId,
-    to,
-    subject: askedStart ? `Start date ${askedStart}` : 'Start date',
-    body: [
-      askedStart
-        ? `The parent asked for a ${askedStart} start.`
-        : 'The parent asked for a later start.',
-      `The site currently offers: ${parsed.map((item) => item.label).join('; ')}.`,
-      'Could you add the start they asked for?',
-    ].join(' '),
+    offerId: plan.offerId,
+    to: address,
+    subject: draft.subject,
+    body: draft.body,
   });
+  if (outcome === 'unbound') return providerEmailUnsent(database, input, plan, boundBy);
   await parkSignupPlan(database, {
     offerId: plan.offerId,
     familyId: input.familyId,
@@ -895,6 +979,28 @@ async function runMismatchTurn(
     now: input.now,
   });
   return reply(database, input, deps, plan, 'approved', { boundBy });
+}
+
+async function providerEmailUnsent(
+  database: Database,
+  input: SignupRunInput,
+  plan: ConversablePlan,
+  boundBy: PlanBinding,
+): Promise<SignupRunResult> {
+  await writePlanAudit(database, {
+    familyId: input.familyId,
+    actor: input.parentUserId,
+    offerId: plan.offerId,
+    after: { step: 'plan_reply', moment: 'approved', refusal: null, replied: false, boundBy },
+  });
+  console.warn({ outcome: 'provider_email_unsent' }, 'signup plans: provider email unwritten');
+  return {
+    claimed: true,
+    outcome: 'provider_email_unsent',
+    reply: null,
+    deliverOnThread: false,
+    unsent: 'reply_unwritten',
+  };
 }
 
 /**
@@ -1030,6 +1136,11 @@ async function reply(
     siteOptions?: readonly string[];
     /** A refusal that sends the parent nowhere: the class does not fit this child. */
     noLink?: boolean;
+    /**
+     * VIL-845. The address this ask names. Code appends it after the model's text, and the
+     * stamp records it against the outbound message.
+     */
+    providerEmail?: string;
     /** Others may read this text: its facts hold no child, class, time or price. */
     namesNothing?: boolean;
   },
@@ -1082,7 +1193,13 @@ async function reply(
   });
   if (text === null) {
     console.warn({ outcome }, 'signup plans: reply unwritten');
-    if (await askIsOnTerms(database, input.familyId, plan.offerId)) {
+    if (extra.providerEmail) {
+      await pageOps(database, {
+        site: 'provider_email_unwritten',
+        facts: { reason: 'unusable' },
+        ref: plan.offerId,
+      });
+    } else if (await askIsOnTerms(database, input.familyId, plan.offerId)) {
       await pageOps(database, {
         site: 'registration_text_unwritten',
         facts: { moment: moment === 'offer' ? 'offer' : 'reply' },
@@ -1104,17 +1221,29 @@ async function reply(
     parentUserId: input.parentUserId,
     offerIds: [plan.offerId],
   };
+  const body = extra.providerEmail
+    ? providerEmailAskBody(text, extra.providerEmail)
+    : planReplyBody(text, link);
+  const base = moment === 'offer' ? termsAskStamp(database, asked) : askStamp(database, asked);
   return {
     claimed: true,
     outcome,
-    reply: planReplyBody(text, link),
+    reply: body,
     deliverOnThread: true,
     // Only the text that carries the terms records them as received. A text others may read
     // is no ask to this parent, so their next bare yes is not read against it.
     ...(extra.namesNothing
       ? {}
       : {
-          stamp: moment === 'offer' ? termsAskStamp(database, asked) : askStamp(database, asked),
+          stamp: extra.providerEmail
+            ? providerEmailAskStamp(database, {
+                base,
+                offerId: plan.offerId,
+                familyId: input.familyId,
+                address: extra.providerEmail,
+                shown: body,
+              })
+            : base,
         }),
   };
 }

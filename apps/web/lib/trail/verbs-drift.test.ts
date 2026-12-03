@@ -288,6 +288,10 @@ const INDIRECT_WRITE_SITES: Record<string, readonly string[]> = {
   // can never be filed under each other's sentence (VIL-354).
   'apps/web/lib/memory/synthesis.ts': ['memory_fact_retired', 'memory_facts_merged'],
   'apps/web/lib/channel/canary/handler.ts': ['sms_canary_answered'],
+  // CANARY_COACH_REPLY_ACTION — a constant because the next tick and the prod
+  // gate read the same value back. A literal at the insert would let the two
+  // halves drift apart.
+  'apps/web/lib/channel/canary/coach-reply.ts': ['sms_canary_coach_reply'],
   // CLOSE_ACTION[status] — one verb per way a claimed group reminder can close, written
   // in the same transaction as the guarded update (VIL-448).
   'apps/web/lib/loop/reminders/group/store.ts': [

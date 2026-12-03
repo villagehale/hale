@@ -75,6 +75,7 @@ import {
 import { type InfoPackSlot, signupInfoPack } from './pack';
 import { namesFacts } from './parent-quote';
 import { type PlanTurnDeps, runPlanAsk, runPlanTakeBack } from './plan/conversation';
+import { bindProviderEmailSender } from './plan/provider-email';
 import { untrustedActivityLabel } from './plan/reader';
 import { type BookingConnector, bookingRoute } from './providers';
 import { type GroupSignupDelivery, sendSignupToGroup } from './report';
@@ -131,6 +132,7 @@ export interface SignupRunDeps {
   planWriter?: PlanTurnDeps['planWriter'];
   mismatchReader?: PlanTurnDeps['mismatchReader'];
   dobReader?: PlanTurnDeps['dobReader'];
+  providerEmailWriter?: PlanTurnDeps['providerEmailWriter'];
   sendProviderEmail?: PlanTurnDeps['sendProviderEmail'];
   /** True when this sender holds a group seat that may not authorize a sign-up. */
   declineSeat?: () => Promise<boolean>;
@@ -236,14 +238,12 @@ export async function runAuthorizedSignup(
     mismatchReader: deps.mismatchReader,
     dobReader: deps.dobReader,
     declineSeat: deps.declineSeat,
+    providerEmailWriter: deps.providerEmailWriter,
     sendProviderEmail:
       deps.sendProviderEmail ??
-      (async (payload) => {
+      bindProviderEmailSender(database, async (email, who) => {
         const { createGmailEmailSender } = await import('~/lib/integrations/gmail-send-service');
-        await createGmailEmailSender(database)(
-          { to: payload.to, subject: payload.subject, body: payload.body },
-          { familyId: payload.familyId, actorUserId: payload.actorUserId },
-        );
+        await createGmailEmailSender(database)(email, who);
       }),
   };
   // This parent's asks, newest first, plan and one-shot alike: each is read by its own lane,

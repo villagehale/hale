@@ -1,6 +1,6 @@
 import { type Database, schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { verifyLinqWebhookSignature } from '~/lib/channel/linq/signature';
 import { type TestDb, createTestDb } from '~/lib/testing/pglite';
 import { CANARY_BODY, CANARY_PHONE_E164 } from './config';
@@ -344,5 +344,137 @@ describe('runProdTextGate', () => {
     } finally {
       await db.database.update(schema.parentChannels).set({ revokedAt: null });
     }
+  });
+});
+
+describe('readProdGateTurn · coach path', () => {
+  beforeEach(() => {
+    vi.stubEnv('COACH_PATH_CANARY_ENABLED', 'true');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  async function household(): Promise<{ familyId: string; userId: string }> {
+    const [row] = await db.database
+      .select({
+        familyId: schema.parentChannels.familyId,
+        userId: schema.parentChannels.userId,
+      })
+      .from(schema.parentChannels)
+      .limit(1);
+    if (!row) throw new Error('canary household missing');
+    return row;
+  }
+
+  async function coachReply(
+    inboundId: string,
+    body: string,
+    options: { part?: number; deploymentId?: string | null } = {},
+  ): Promise<void> {
+    const who = await household();
+    await db.database.insert(schema.auditLog).values({
+      familyId: who.familyId,
+      actor: who.userId,
+      actionTaken: 'sms_canary_coach_reply',
+      targetTable: 'channel_messages',
+      targetId: inboundId,
+      after: {
+        body,
+        part: options.part ?? 0,
+        deploymentId: options.deploymentId === undefined ? DEPLOYMENT_ID : options.deploymentId,
+      },
+    });
+  }
+
+  it('a recorded model reply is this deployment answering', async () => {
+    const inboundId = await insertInbound(db.database, 'hale-prod-gate-reply', true);
+    await coachReply(inboundId, 'EarlyON is 5 to 7 at Acton.');
+
+    const turn = await readProdGateTurn(db.database, 'hale-prod-gate-reply');
+
+    expect(turn).toEqual({
+      landed: true,
+      enqueued: true,
+      answered: true,
+      deploymentId: DEPLOYMENT_ID,
+    });
+  });
+
+  it('an empty recorded reply is never answered', async () => {
+    const inboundId = await insertInbound(db.database, 'hale-prod-gate-empty', true);
+    await coachReply(inboundId, '   ');
+
+    const turn = await readProdGateTurn(db.database, 'hale-prod-gate-empty');
+
+    expect(turn.answered).toBe(false);
+    expect(turn.deploymentId).toBeNull();
+  });
+
+  it('either Prod apology is never answered', async () => {
+    const inboundId = await insertInbound(db.database, 'hale-prod-gate-apology', true);
+    await coachReply(
+      inboundId,
+      "Something broke on my end and I couldn't finish that one, but nothing was changed, so everything is exactly as you left it.",
+    );
+
+    const turn = await readProdGateTurn(db.database, 'hale-prod-gate-apology');
+
+    expect(turn.answered).toBe(false);
+    expect(turn.deploymentId).toBeNull();
+  });
+
+  it('a direction=out row is not the reply', async () => {
+    const who = await household();
+    await insertInbound(db.database, 'hale-prod-gate-outbound', true);
+    await db.database.insert(schema.channelMessages).values({
+      familyId: who.familyId,
+      parentUserId: who.userId,
+      channel: 'imessage',
+      direction: 'out',
+      category: 'reply',
+      status: 'sent',
+      body: 'EarlyON is 5 to 7 at Acton.',
+    });
+
+    const turn = await readProdGateTurn(db.database, 'hale-prod-gate-outbound');
+
+    expect(turn.answered).toBe(false);
+  });
+
+  it('the self-answer audit is not a model reply', async () => {
+    const inboundId = await insertInbound(db.database, 'hale-prod-gate-self', true);
+    await answerAsThisDeployment(inboundId);
+
+    const turn = await readProdGateTurn(db.database, 'hale-prod-gate-self');
+
+    expect(turn.answered).toBe(false);
+  });
+
+  it('joins bubbles, so one bubble that is the Prod apology is not the whole reply', async () => {
+    const inboundId = await insertInbound(db.database, 'hale-prod-gate-bubbles', true);
+    await coachReply(inboundId, 'Bring a towel.', { part: 1 });
+    await coachReply(
+      inboundId,
+      "Something broke on my end and I couldn't finish that one, but nothing was changed, so everything is exactly as you left it.",
+      { part: 0 },
+    );
+
+    const turn = await readProdGateTurn(db.database, 'hale-prod-gate-bubbles');
+
+    expect(turn.answered).toBe(true);
+    expect(turn.deploymentId).toBe(DEPLOYMENT_ID);
+  });
+
+  it('two deployment ids on one reply are not this build', async () => {
+    const inboundId = await insertInbound(db.database, 'hale-prod-gate-split', true);
+    await coachReply(inboundId, 'EarlyON is 5 to 7 at Acton.', { part: 0 });
+    await coachReply(inboundId, 'Bring a towel.', { part: 1, deploymentId: 'dpl_other' });
+
+    const turn = await readProdGateTurn(db.database, 'hale-prod-gate-split');
+
+    expect(turn.answered).toBe(true);
+    expect(turn.deploymentId).toBeNull();
   });
 });

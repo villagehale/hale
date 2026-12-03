@@ -286,6 +286,13 @@ export const OPS_PAGE_VOCABULARY = {
   erasure_intake_undecodable: { number: ['released', 'still_held'] },
   /** VIL-715 · a registration text the model could not write: nothing was sent. */
   registration_text_unwritten: { moment: ['offer', 'reply', 'run_notice'] },
+  /**
+   * VIL-845. The email to a provider could not be written, or the address was not the one
+   * the parent was shown. Nothing was sent. The facts name no address and no body.
+   */
+  provider_email_unwritten: {
+    reason: ['no_client', 'skill_unavailable', 'model_failed', 'unusable', 'address_unbound'],
+  },
   /** VIL-715 · a plan with no readable approval: it was handed back, nothing was charged. */
   registration_terms_unreadable: {},
   /** VIL-715 · a registration went through and its masked receipt did not reach the parent. */
@@ -489,6 +496,7 @@ const OPS_PAGE_PER_REF = [
   'registration_run_unread',
   // VIL-715: one family's registration each, so a second family's in the same hour pages too.
   'registration_text_unwritten',
+  'provider_email_unwritten',
   'takeover_unwritten',
   'registration_terms_unreadable',
   'registration_receipt_unsent',

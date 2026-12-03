@@ -5,8 +5,10 @@ import { type EnvBag, isEnabled } from '@hale/flags';
  *
  * The inbound canary answers itself with `reply: null` and an audit row, so it
  * stays green when the coach is failing. This one does not claim: the coach
- * runs, and the next tick reads the model's reply. It spends a model call on
- * every probe, which is why it stays off until Barton says the cadence is ok.
+ * runs, Linq is not called for the probe chat or the probe number, and the
+ * next tick reads the model's reply (`sms_canary_coach_reply` on the inbound
+ * message — not a direction=out row). It spends a model call on every probe,
+ * which is why it stays off until Barton says the cadence is ok.
  */
 export const COACH_PATH_CANARY_ENV = 'COACH_PATH_CANARY_ENABLED';
 
