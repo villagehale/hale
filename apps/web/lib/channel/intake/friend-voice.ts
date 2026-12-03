@@ -27,6 +27,7 @@ import { StructuredOutputError, forceToolJson, llmTransport } from '~/lib/pipeli
 import { addDaysToKey, dayKeyIn } from '~/lib/plan/spine';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
 import { ageFitCorrectionEnabled } from './age-fit-correction';
+import { planV2Enabled } from './cold-start/flags';
 import { coparentStepOffersLink } from './coparent-step-flag';
 import { coparentJoinFact } from './coparent-ways';
 import { friendVoiceModelFieldsEnabled } from './friend-voice-model-fields';
@@ -3362,9 +3363,20 @@ export async function friendVoiceSystem(
   const threadV2 = threadOnboardingV2Enabled()
     ? await loadCronSkill('onboarding-friend-thread-v2')
     : null;
-  const extras = [choice, group, place, ageFit, statedPlace, photo, modelFields, threadV2].flatMap(
-    (part) => (part ? [part.instructions] : []),
-  );
+  // VIL-915. A city is a place only while plan v2 is exactly on, so a dark turn
+  // keeps today's skill bytes and its cache key.
+  const coldStartWeek = planV2Enabled() ? await loadCronSkill('cold-start-week') : null;
+  const extras = [
+    choice,
+    group,
+    place,
+    ageFit,
+    statedPlace,
+    photo,
+    modelFields,
+    threadV2,
+    coldStartWeek,
+  ].flatMap((part) => (part ? [part.instructions] : []));
   const system = [skill.instructions, ...extras].join('\n\n');
   return { skill, system, extras };
 }

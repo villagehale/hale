@@ -232,6 +232,16 @@ function scriptedReply(input: FriendVoiceInput): ScriptedReply {
   } else {
     return { reply: offScriptAside(words) ?? 'All set.', capture };
   }
+  // Fixture only, and only on the plan v2 path. Production writes this line
+  // from the cold-start skill. Flag off, this step stays the next ask.
+  if (input.step === 'find_empty' && process.env.PLAN_V2_ENABLED === 'true') {
+    return {
+      reply: `Nothing posted for this week.\n${ask}`,
+      capture,
+      asks: true,
+      asksName: postalKnown && kidsKnown && agesKnown && !nameKnown,
+    };
+  }
   const aside = offScriptAside(words);
   const reply = aside ? `${aside} ${ask}` : ask;
   return {

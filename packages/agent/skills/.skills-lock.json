@@ -167,6 +167,10 @@
     "file": "classify-event.md",
     "sha256": "0f54e7398a8679da2ed8e8f5cbca1ca5c7fe567359c7e77f12858b41b36d2949"
   },
+  "cold-start-week.md": {
+    "file": "cold-start-week.md",
+    "sha256": "a6014fffed63cca0cc007060900ee4af1bf85d920fd45b20dd8bf5768bec7185"
+  },
   "coach-bubbles.md": {
     "file": "coach-bubbles.md",
     "sha256": "6f0e85dff178b5beda96fc3727e4265f52b8be008f91740a79ba56028d8f26e2"

@@ -1710,6 +1710,181 @@ describe('friend voice onboarding', () => {
       expect(row.sittingReminderSentAt).toBeNull();
     });
   });
+
+  it('keeps asking for a postal code when plan v2 is off', async () => {
+    vi.stubEnv('PLAN_V2_ENABLED', '');
+    const { fake, transport, deps } = harness({ voice: true });
+    await handleInboundSms(fake.db, inbound(transport, 'Toronto, 4 and 7'), deps);
+    expect(transport.bodies().at(-1)).toMatch(/postal code/i);
+    expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place).toBeNull();
+  });
+
+  it('provisions a city and ages into one live pick, link in its own bubble', async () => {
+    vi.stubEnv('PLAN_V2_ENABLED', 'true');
+    const seen: { town?: string }[] = [];
+    const { fake, transport, deps } = harness({
+      voice: true,
+      weekFinder: {
+        async find(query) {
+          seen.push(query);
+          return {
+            found: true,
+            picks: [
+              {
+                name: 'Boise Rec Swim',
+                ageFit: 'ages 4-7',
+                when: 'Saturday 9:00am',
+                price: null,
+                sourceName: 'City of Boise',
+                source: 'web',
+                url: 'https://www.cityofboise.org/recreation/swim',
+              },
+            ],
+          };
+        },
+      },
+    });
+    deps.radar = {
+      async compose() {
+        throw new Error('radar catalog');
+      },
+    };
+    const done = await handleInboundSms(fake.db, inbound(transport, 'Boise ID, 4 and 7'), deps);
+    expect(done.status).toBe('provisioned');
+    expect(seen[0]?.town).toMatch(/Boise/);
+    const bodies = transport.bodies();
+    expect(bodies.join('\n')).not.toMatch(/postal code/i);
+    expect(bodies).toContain('https://www.cityofboise.org/recreation/swim');
+    expect(bodies.find((body) => body.startsWith('https://'))).toBe(
+      'https://www.cityofboise.org/recreation/swim',
+    );
+    expect(bodies.join('\n').match(/[?？]/g) ?? []).toHaveLength(1);
+    expect((await loadOpenSession(fake.db, PHONE))?.state).toBe('awaiting_cold_start');
+    expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place?.city).toBe('Boise');
+  });
+
+  it('answers a bare city with one pick and one ages question', async () => {
+    vi.stubEnv('PLAN_V2_ENABLED', 'true');
+    const { fake, transport, deps } = harness({
+      voice: true,
+      weekFinder: {
+        async find() {
+          return {
+            found: true,
+            picks: [
+              {
+                name: 'Kelowna Drop-in',
+                ageFit: 'all ages',
+                when: 'Saturday',
+                price: null,
+                sourceName: 'City of Kelowna',
+                source: 'web',
+                url: 'https://www.kelowna.ca/parks/drop-in',
+              },
+            ],
+          };
+        },
+      },
+    });
+    deps.radar = {
+      async compose() {
+        throw new Error('radar catalog');
+      },
+    };
+    const opened = await handleInboundSms(fake.db, inbound(transport, 'Kelowna'), deps);
+    expect(opened.status).toBe('first_touch');
+    const bodies = transport.bodies();
+    expect(bodies.join('\n')).not.toMatch(/postal code/i);
+    expect(bodies).toContain('https://www.kelowna.ca/parks/drop-in');
+    expect(bodies.join('\n').match(/[?？]/g) ?? []).toHaveLength(1);
+    expect((await loadOpenSession(fake.db, PHONE))?.state).toBe('awaiting_ages');
+
+    const followed = await handleInboundSms(fake.db, inbound(transport, '4 and 7'), deps);
+    expect(followed.status).toBe('provisioned');
+    expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place?.city).toBe('Kelowna');
+  });
+
+  it('says the week is empty without a catalog line or a postal ask', async () => {
+    vi.stubEnv('PLAN_V2_ENABLED', 'true');
+    const { fake, transport, deps } = harness({
+      voice: true,
+      weekFinder: {
+        async find() {
+          return { found: false, reason: 'no_picks' };
+        },
+      },
+    });
+    deps.radar = {
+      async compose() {
+        throw new Error('radar catalog');
+      },
+    };
+    const done = await handleInboundSms(fake.db, inbound(transport, 'Boise ID, 6 and 9'), deps);
+    expect(done.status).toBe('provisioned');
+    const bodies = transport.bodies();
+    expect(bodies.join('\n')).toMatch(/Nothing posted for this week/);
+    expect(bodies.join('\n')).not.toMatch(/postal code|RADAR|https?:\/\//i);
+    expect(bodies.join('\n').match(/[?？]/g) ?? []).toHaveLength(1);
+  });
+
+  it('places a Chinese city from the model field and ages from the text', async () => {
+    vi.stubEnv('PLAN_V2_ENABLED', 'true');
+    const seen: { town?: string }[] = [];
+    const { fake, transport, deps } = harness({
+      voice: true,
+      weekFinder: {
+        async find(query) {
+          seen.push(query);
+          return {
+            found: true,
+            picks: [
+              {
+                name: 'Toronto Storytime',
+                ageFit: 'ages 4-7',
+                when: 'Saturday',
+                price: null,
+                sourceName: 'Toronto Public Library',
+                source: 'web',
+                url: 'https://www.torontopubliclibrary.ca/storytime',
+              },
+            ],
+          };
+        },
+      },
+    });
+    deps.radar = {
+      async compose() {
+        throw new Error('radar catalog');
+      },
+    };
+    deps.friendVoice = {
+      async compose(input) {
+        const turn = scriptedTurn(input);
+        turn.capture.city = 'Toronto';
+        turn.capture.country = 'CA';
+        const { capture, ...rest } = turn;
+        const { parentRole, ...fields } = capture;
+        return {
+          ...rest,
+          capture: {
+            ...fields,
+            parentRole: parentRole?.role ?? null,
+            parentRoleBasis: parentRole?.basis ?? null,
+          },
+        };
+      },
+    };
+    const done = await handleInboundSms(
+      fake.db,
+      inbound(transport, '多伦多，一个4岁一个7岁'),
+      deps,
+    );
+    expect(done.status).toBe('provisioned');
+    expect(seen[0]?.town).toMatch(/Toronto/);
+    expect(transport.bodies().join('\n')).not.toMatch(/postal code/i);
+    expect(transport.bodies()).toContain('https://www.torontopubliclibrary.ca/storytime');
+    expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place?.city).toBe('Toronto');
+  });
 });
 
 describe('#868 opt-out reader decides every turn, and a failed read holds the sender', () => {

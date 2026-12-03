@@ -3,9 +3,10 @@ import { resolveMunicipalities } from '~/lib/registration/match-registration-win
 import { type PostalContext, parseIntakePostal } from './derive';
 
 /**
- * A place the parent actually gave: a Canadian postal code or a US ZIP.
- * A city name is not enough — country and timezone come from the code.
- * The phone number is not an input: an area code is not a place.
+ * A place the parent actually gave, read synchronously.
+ * A Canadian postal code or a US ZIP is enough here.
+ * A city or town is placed by readColdStartMessage when PLAN_V2_ENABLED is
+ * exactly true (the tables are async). The phone number is not an input.
  */
 
 export interface FirstTouchPlace {
@@ -45,8 +46,7 @@ export function placeFromGivenFields(input: {
     const postal = parseIntakePostal(input.postalCode.trim());
     if (postal) return fromPostal(postal);
   }
-  // A city name is not a place we can put a family in. Country and timezone come
-  // from a Canadian postal code or a US ZIP, and the model asks for one.
+  // Synchronous on purpose: a city name is resolved by resolveColdStartPlace.
   void input.city;
   return null;
 }

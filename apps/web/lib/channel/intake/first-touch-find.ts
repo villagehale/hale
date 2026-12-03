@@ -1,6 +1,6 @@
-import { deidentifyActivityQuery } from '~/lib/channel/activity/deidentify';
+import { MAX_QUERY_FIELD_CHARS, deidentifyActivityQuery } from '~/lib/channel/activity/deidentify';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
-import { activityPlaceOfPostal } from '~/lib/channel/activity/place';
+import { activityPlaceOf, activityPlaceOfPostal } from '~/lib/channel/activity/place';
 import type { FirstTouchPlace } from './first-touch-place';
 import { asciiCopy } from './radar-decide';
 
@@ -113,4 +113,139 @@ function pickLine(pick: ActivityPick): string {
   const when = pick.when ? ` - ${pick.when}` : '';
   const price = pick.price ? ` - ${pick.price}` : '';
   return asciiCopy(`${pick.name} (${pick.ageFit})${when}${price}`);
+}
+
+export interface WeekPick {
+  line: string | null;
+  url: string | null;
+  outcome: WeekFindOutcome;
+  town: string | null;
+  pick: ActivityPick | null;
+}
+
+function httpsUrl(pick: ActivityPick): string | null {
+  for (const candidate of [pick.url, pick.sourceUrl]) {
+    const trimmed = candidate?.trim() ?? '';
+    if (/^https:\/\/\S+$/i.test(trimmed)) return trimmed;
+  }
+  return null;
+}
+
+function weekSubject(ageMonths: readonly number[]): string {
+  if (ageMonths.length === 0) return WEEK_FIND_SUBJECT;
+  const aged = `${WEEK_FIND_SUBJECT} ages ${ageMonths.join(' ')}`;
+  return aged.length <= MAX_QUERY_FIELD_CHARS ? aged : WEEK_FIND_SUBJECT;
+}
+
+/**
+ * The town a live search can be told. A city the parent named is searched as
+ * that city, not as an ambiguous postal area sitting beside it. A code with
+ * no city stays on the postal resolver.
+ */
+function foldTown(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '')
+    .toLowerCase();
+}
+
+async function townForWeek(place: FirstTouchPlace): Promise<string | null> {
+  if (place.country && place.city) {
+    const read = await activityPlaceOf({
+      country: place.country,
+      province: place.province ?? null,
+      city: place.city,
+      postalCode: null,
+      areaCoarse: null,
+    });
+    if (read.status !== 'known') return null;
+    // coarsenPlace can drop a real city (Boise comes back as the state). The
+    // city on the place is the table's own name. Keep it on the search until
+    // the resolver returns it. VIL-916 owns that resolver.
+    const city = place.city.trim();
+    if (city.length > 0 && !foldTown(read.town).includes(foldTown(city))) {
+      console.info(
+        { outcome: 'coarsened', town: read.town, city },
+        'first-touch week find: resolver dropped the city',
+      );
+      return [city, place.province, place.country]
+        .filter((part) => part && part.length > 0)
+        .join(', ');
+    }
+    return read.town;
+  }
+  const code = place.postalCode ?? (place.kind === 'postal' ? place.areaCoarse : null);
+  if (!code) return null;
+  const read = await activityPlaceOfPostal(code);
+  return read.status === 'known' ? read.town : null;
+}
+
+/**
+ * One live pick for this week. The first pick that names a program and who it
+ * is for, preferring one whose page is an https URL. A missing finder is
+ * `not_configured`. An empty search is `empty`. Nothing here writes a sentence.
+ */
+export async function findOneThisWeek(input: {
+  finder: ActivityFinder | null;
+  place: FirstTouchPlace;
+  ageMonths?: readonly number[];
+}): Promise<WeekPick> {
+  const none = (outcome: WeekFindOutcome, town: string | null): WeekPick => ({
+    line: null,
+    url: null,
+    outcome,
+    town,
+    pick: null,
+  });
+  if (!input.finder) {
+    console.info(
+      { outcome: 'not_configured', municipality: input.place.municipality },
+      'first-touch week find: skipped: not_configured',
+    );
+    return none('not_configured', null);
+  }
+  const town = await townForWeek(input.place);
+  if (!town) {
+    console.info(
+      { outcome: 'refused', reason: 'no_place', municipality: input.place.municipality },
+      'first-touch week find: query refused',
+    );
+    return none('refused', null);
+  }
+  const query = deidentifyActivityQuery({
+    subject: weekSubject(input.ageMonths ?? []),
+    window: 'this week',
+    town,
+    stage: null,
+    householdNames: [],
+  });
+  if (!query.ok) {
+    console.info(
+      { outcome: 'refused', reason: query.refusal, municipality: input.place.municipality },
+      'first-touch week find: query refused',
+    );
+    return none('refused', town);
+  }
+  try {
+    const found = await input.finder.find(query.query);
+    if (!found.found) {
+      console.info(
+        { outcome: found.reason, municipality: input.place.municipality, town },
+        'first-touch week find: no picks',
+      );
+      return none('empty', town);
+    }
+    const usable = found.picks.filter((pick) => pick.name.trim() && pick.ageFit.trim());
+    const pick = usable.find((one) => httpsUrl(one)) ?? usable[0] ?? null;
+    if (!pick) return none('empty', town);
+    const line = pickLine(pick);
+    if (!line) return none('empty', town);
+    return { line, url: httpsUrl(pick), outcome: 'found', town, pick };
+  } catch (err) {
+    console.error(
+      { outcome: 'failed', err: err instanceof Error ? err.name : 'unknown' },
+      'first-touch week find: search failed',
+    );
+    return none('failed', town);
+  }
 }
