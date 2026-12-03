@@ -54,6 +54,10 @@ export interface SignupOutcomeFacts {
   /** Clarifying question from the consent read, when the parent was unclear. */
   question: string | null;
   language: string | null;
+  /** The price this reply is about, in cents, when it is not the one last shown. */
+  shownPriceCents?: number;
+  /** Set when a group yes should name who approved, so the other parent hears it. */
+  approvedByFirstName?: string;
 }
 
 export interface SignupOutcomeWriter {

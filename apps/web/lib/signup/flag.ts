@@ -17,6 +17,16 @@ export function authorizedSignupEnabled(
 }
 
 /**
+ * The global switch, before any family allowlist. A cron reads it with no family.
+ * Off unless AUTHORIZED_SIGNUP_ENABLED is exactly `on`.
+ */
+export function authorizedSignupSwitchOn(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return isEnabled('authorized-signup', undefined, env);
+}
+
+/**
  * VIL-871 · one PostHog `signup_run_finished` per finished run and the weekly #ops line. Off
  * unless SIGNUP_RUN_RECORD_ENABLED is exactly `true`. Env-only: crons read it with no family.
  */

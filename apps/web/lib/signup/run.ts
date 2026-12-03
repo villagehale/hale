@@ -7,10 +7,13 @@ import { parentSeasonClock } from '~/lib/channel/family-tz';
 import { isParentHeld } from '~/lib/channel/intake/opt-out-hold';
 import { familyOutboundTarget } from '~/lib/channel/linq/family-outbound';
 import { isUuid } from '~/lib/channel/mid-activity/claim';
+import { plainTextWithoutLinks } from '~/lib/channel/outbound-transport';
 import { readParentLanguage } from '~/lib/channel/parent-language';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import type { Asked } from '~/lib/channel/router/open-questions';
 import { pageOps } from '~/lib/monitoring/failure-page';
+import { shownPriceDecision, soleOpenSessionIndex } from './approval';
+import type { SignupApprovalAskWriter } from './approval-ask';
 import {
   type AskPlace,
   type LiveAsk,
@@ -90,16 +93,26 @@ import {
 import {
   type PendingSignupOffer,
   type SendStamp,
+  armSignupAuthorization,
   askStamp,
   loadBusy,
+  loadPendingOfferForFamily,
   loadSignupIdentity,
   markOffer,
   recordBrowserUseCost,
+  reopenSignupForPrice,
   reserveBrowserUseAllowance,
+  retargetPendingPrice,
 } from './store';
 import { registrationPreflightEnabled } from './terms/flag';
 import { someOfferHasTerms } from './terms/store';
-import type { SignupBrowser, SignupIdentity, SignupPage, SignupStopReason } from './types';
+import type {
+  SignupBrowser,
+  SignupIdentity,
+  SignupPage,
+  SignupSession,
+  SignupStopReason,
+} from './types';
 import { pageUnheardPlan, pageUnwrittenReply } from './unheard';
 import { registrationUrlAllowed } from './url';
 
@@ -119,6 +132,17 @@ export interface SignupRunInput {
    * (VIL-302, `loadLiveAsks`). Absent: no list was read for this turn, and none is ranked.
    */
   openQuestions?: readonly Asked[];
+  /**
+   * A like, a love, a numbered pick, or a signup poll already resolved the
+   * reading. The consent model is not asked again. A tapback or a poll is bound
+   * to one offer, including in the group the ask was sent to.
+   */
+  structuredReading?: SignupConsentReading;
+  askSurface?: 'tapback' | 'poll';
+  /** Set with `askSurface`: only this offer is read. */
+  offerId?: string;
+  /** The parent who said yes, when the reply should name them for the other parent. */
+  approvedByFirstName?: string | null;
 }
 
 export interface SignupRunDeps {
@@ -144,6 +168,12 @@ export interface SignupRunDeps {
    */
   connectors?: readonly BookingConnector[];
   deliverGroup?: (input: GroupSignupDelivery) => Promise<'sent' | 'failed' | 'already_sent'>;
+  /** The short "I'm filling it in" bubbles. Absent: nothing is said before the browser. */
+  approvalAsk?: SignupApprovalAskWriter;
+  /** Sends those bubbles on the thread the parent already opened. */
+  announce?: (bubbles: readonly string[]) => Promise<void>;
+  /** Clears a typing indicator before the browser run. A miss is logged, never thrown. */
+  quiet?: () => Promise<void>;
   /**
    * Browser Use engine (T8), used only when BROWSER_USE_SIGNUP_ENABLED is
    * exactly `true`. Undefined builds it from env; null means it is absent, and
@@ -276,11 +306,52 @@ export async function runAuthorizedSignup(
   // VIL-715: a registration's terms are the asker's alone, so a yes counts only in their own
   // thread. Elsewhere only a take-back moves an ask (VIL-760); the coach takes any other turn.
   // That holds for every ask, whatever the pre-flight flag says (VIL-682).
-  if (asks.length > 0) {
+  // A tapback or a poll is already tied to one ask message, so it is not held. A typed yes
+  // in the group counts only when that ask was sent in the group.
+  const structured = input.askSurface === 'tapback' || input.askSurface === 'poll';
+  if (asks.length > 0 && !structured) {
     const thread = await yesThread(database, input);
-    if (thread !== 'private') return runTakeBackOnly(database, input, deps, planDeps, asks, thread);
+    if (thread !== 'private') {
+      const inGroup =
+        thread === 'group'
+          ? asks.filter(
+              (ask): ask is Extract<LiveAsk, { lane: 'one_shot' }> =>
+                ask.lane === 'one_shot' && ask.offer.askedInGroup,
+            )
+          : [];
+      if (inGroup.length === 0) {
+        return runTakeBackOnly(database, input, deps, planDeps, asks, thread);
+      }
+      for (const ask of inGroup) {
+        const turn = await runOneShotAsk(
+          database,
+          input,
+          deps,
+          ask.offer,
+          { newest: true, laneNewest: true },
+          false,
+        );
+        if (turn !== 'unrelated') return turn;
+      }
+      return runTakeBackOnly(database, input, deps, planDeps, asks, thread);
+    }
   }
-  for (const ask of asks) {
+  if (structured && input.offerId && !asks.some((ask) => ask.offerId === input.offerId)) {
+    const offer = await loadPendingOfferForFamily(database, input.familyId, input.offerId);
+    if (offer && offer.familyId === input.familyId) {
+      const turn = await runOneShotAsk(
+        database,
+        input,
+        deps,
+        offer,
+        { newest: true, laneNewest: true },
+        false,
+      );
+      if (turn !== 'unrelated') return turn;
+    }
+  }
+  const scoped = input.offerId ? asks.filter((ask) => ask.offerId === input.offerId) : asks;
+  for (const ask of scoped) {
     const turn =
       ask.lane === 'plan'
         ? await runPlanAsk(database, input, planDeps, ask.plan, ask.place)
@@ -375,17 +446,140 @@ async function declineOneShot(
  * turn. A question back comes only from the ask Hale asked last or one their words name;
  * any other passes the message on.
  */
+async function bindShownPrice(
+  database: Database,
+  input: SignupRunInput,
+  offer: PendingSignupOffer,
+  reading: SignupConsentReading,
+): Promise<
+  | { kind: 'same' }
+  | { kind: 'bound'; offer: PendingSignupOffer }
+  | { kind: 'reask'; shownPriceCents: number | null; sessionLabel: string }
+> {
+  if (reading.verdict !== 'consent') return { kind: 'same' };
+  const open = offer.sessions.filter((session) => !session.full);
+  const session =
+    (reading.sessionId ? offer.sessions.find((item) => item.id === reading.sessionId) : null) ??
+    (offer.proposedSessionId
+      ? offer.sessions.find((item) => item.id === offer.proposedSessionId)
+      : null) ??
+    (open.length === 1 ? open[0] : null);
+  if (!session) return { kind: 'same' };
+  const decision = shownPriceDecision({
+    askRecorded: offer.askProviderMessageIds.length > 0,
+    shownPriceCents: offer.shownPriceCents,
+    approvedPriceCents: offer.approvedPriceCents,
+    sessionPriceCents: session.priceCents,
+  });
+  if (decision.kind === 'keep') return { kind: 'same' };
+  if (decision.kind === 'drift') {
+    if (decision.shownPriceCents == null) return { kind: 'same' };
+    await retargetPendingPrice(database, {
+      offerId: offer.id,
+      familyId: input.familyId,
+      sessionId: session.id,
+      priceCents: decision.shownPriceCents,
+      now: input.now,
+    });
+    return {
+      kind: 'reask',
+      shownPriceCents: decision.shownPriceCents,
+      sessionLabel: session.label,
+    };
+  }
+  if (decision.approvedPriceCents === offer.approvedPriceCents) return { kind: 'same' };
+  await database
+    .update(schema.authorizedSignupOffers)
+    .set({ approvedPriceCents: decision.approvedPriceCents, updatedAt: input.now })
+    .where(
+      and(
+        eq(schema.authorizedSignupOffers.id, offer.id),
+        eq(schema.authorizedSignupOffers.familyId, input.familyId),
+        eq(schema.authorizedSignupOffers.status, 'pending'),
+      ),
+    );
+  return { kind: 'bound', offer: { ...offer, approvedPriceCents: decision.approvedPriceCents } };
+}
+
+async function sayStarting(
+  deps: SignupRunDeps,
+  facts: {
+    childFirstName: string | null;
+    activityLabel: string | null;
+    session: SignupSession;
+  },
+): Promise<void> {
+  const writer = deps.approvalAsk;
+  if (!writer) return;
+  if (deps.quiet) {
+    try {
+      await deps.quiet();
+    } catch (err) {
+      console.info(
+        { reason: 'typing_stop_failed', detail: err instanceof Error ? err.name : 'unknown' },
+        'signup approval: typing did not stop',
+      );
+    }
+  }
+  const draft = await writer.write({
+    moment: 'starting',
+    childFirstName: facts.childFirstName,
+    activityLabel: facts.activityLabel,
+    sessions: [
+      {
+        label: facts.session.label,
+        startsAt: facts.session.startsAt,
+        endsAt: facts.session.endsAt,
+        priceCents: facts.session.priceCents,
+        full: facts.session.full,
+      },
+    ],
+    shownPriceCents: facts.session.priceCents,
+    registrationUrl: null,
+    language: null,
+    waitlist: false,
+  });
+  if (!draft) {
+    console.info(
+      { reason: 'starting_unwritten' },
+      'signup approval: the start line was not written',
+    );
+    return;
+  }
+  if (!deps.announce) {
+    console.info(
+      { reason: 'starting_unsent', absent: 'announce' },
+      'signup approval: start line had nowhere to go',
+    );
+    return;
+  }
+  try {
+    await deps.announce(draft.bubbles);
+  } catch (err) {
+    console.info(
+      { reason: 'starting_unsent', detail: err instanceof Error ? err.name : 'unknown' },
+      'signup approval: the start line was not sent',
+    );
+  }
+}
+
 async function runOneShotAsk(
   database: Database,
   input: SignupRunInput,
   deps: SignupRunDeps,
-  offer: PendingSignupOffer,
+  offerArg: PendingSignupOffer,
   place: AskPlace,
   namesAnother: boolean,
 ): Promise<SignupRunResult | 'unrelated'> {
+  let offer = offerArg;
   let reportDeps = deps;
   const reader = deps.consentReader ?? defaultConsentReader();
-  const reading: SignupConsentReading | null = await reader.read({ text: input.body, offer });
+  const picked = input.structuredReading ? null : soleOpenSessionIndex(input.body, offer.sessions);
+  const reading: SignupConsentReading | null =
+    input.structuredReading ??
+    (picked
+      ? { verdict: 'consent', sessionId: picked.id }
+      : await reader.read({ text: input.body, offer }));
   // Unreadable (no model, model failure) is not consent and does not claim the message.
   if (!reading) return stoppedTurn('signup_unread', { offerId: offer.id, status: 'pending' });
   if (reading.verdict === 'unrelated') return 'unrelated';
@@ -393,7 +587,7 @@ async function runOneShotAsk(
     activity: untrustedActivityLabel(offer.activityLabel),
     host: offer.providerHost,
   });
-  if (namesAnother && !named) {
+  if (namesAnother && !named && !input.structuredReading && !picked) {
     console.info(
       { offerId: offer.id, verdict: reading.verdict },
       'signup asks: words name another ask',
@@ -401,11 +595,13 @@ async function runOneShotAsk(
     if (reading.verdict === 'unclear') return 'unrelated';
     return stoppedTurn('signup_unnamed', { offerId: offer.id, status: 'pending' });
   }
-  if (reading.verdict === 'unclear' && !place.newest && !named) return 'unrelated';
+  const structured =
+    input.askSurface === 'tapback' || input.askSurface === 'poll' || picked !== null;
+  if (reading.verdict === 'unclear' && !place.newest && !named && !structured) return 'unrelated';
   // Named in whole words while only an open question outranks it: the words bind it.
-  const binds = place.newest || (place.laneNewest && named);
+  const binds = structured || place.newest || (place.laneNewest && named);
   if (reading.verdict === 'consent' || reading.verdict === 'decline') {
-    if (!place.newest && !named) {
+    if (!place.newest && !named && !structured) {
       return stoppedTurn('signup_unnamed', { offerId: offer.id, status: 'pending' });
     }
     if (deps.declineSeat && (await deps.declineSeat())) {
@@ -443,6 +639,7 @@ async function runOneShotAsk(
       link: '',
       prefilled: [],
       host,
+      askAgain: true,
       question: reading.verdict === 'unclear' ? reading.question : SIGNUP_ASK_BACK_QUESTION,
     });
   }
@@ -477,6 +674,21 @@ async function runOneShotAsk(
     return handedBack;
   }
 
+  const price = await bindShownPrice(database, input, offer, reading);
+  if (price.kind === 'reask') {
+    return replyFor(database, input, reportDeps, door, {
+      offerId: offer.id,
+      outcome: 'price_change',
+      reason: 'price_change',
+      link: offer.registrationUrl,
+      prefilled: [],
+      host,
+      askAgain: true,
+      shownPriceCents: price.shownPriceCents,
+      sessionLabel: price.sessionLabel,
+    });
+  }
+  if (price.kind === 'bound') offer = price.offer;
   const decision = authorizeSignup({
     reading,
     offer,
@@ -558,6 +770,26 @@ async function runOneShotAsk(
       host,
     });
   }
+  if (input.inboundChannelMessageId) {
+    const armed = await armSignupAuthorization(database, {
+      offerId: offer.id,
+      familyId: input.familyId,
+      messageId: input.inboundChannelMessageId,
+      parentUserId: input.parentUserId,
+      now: input.now,
+    });
+    if (!armed) {
+      return replyFor(database, input, reportDeps, door, {
+        offerId: offer.id,
+        outcome: 'already_in_progress',
+        reason: 'already_in_progress',
+        link: offer.registrationUrl,
+        prefilled: [],
+        host,
+        leavesAskOrder: true,
+      });
+    }
+  }
   const claimed = await markOffer(database, {
     offerId: offer.id,
     familyId: input.familyId,
@@ -565,9 +797,28 @@ async function runOneShotAsk(
     status: 'submitting',
     sessionId: decision.sessionId,
     messageId: input.inboundChannelMessageId,
+    matchAuthorizingMessage: input.inboundChannelMessageId != null,
     now: input.now,
   });
   if (!claimed) {
+    const [still] = await database
+      .select({ status: schema.authorizedSignupOffers.status })
+      .from(schema.authorizedSignupOffers)
+      .where(
+        and(
+          eq(schema.authorizedSignupOffers.id, offer.id),
+          eq(schema.authorizedSignupOffers.familyId, input.familyId),
+        ),
+      )
+      .limit(1);
+    if (still?.status === 'pending') {
+      return {
+        claimed: true,
+        outcome: 'approval_voided',
+        reply: null,
+        deliverOnThread: false,
+      };
+    }
     return replyFor(database, input, reportDeps, door, {
       offerId: offer.id,
       outcome: 'already_in_progress',
@@ -582,9 +833,17 @@ async function runOneShotAsk(
     step: 'authorized',
     activityKey: decision.activityKey,
     sessionId: decision.sessionId,
+    shownPriceCents: offer.shownPriceCents,
+    authorizingParentUserId: input.parentUserId,
+    surface: input.askSurface ?? 'text',
     route: route.kind,
     connector: route.kind === 'connector' ? route.connector.id : null,
     host,
+  });
+  await sayStarting(deps, {
+    childFirstName: identity.childFirstName,
+    activityLabel: offer.activityLabel,
+    session,
   });
 
   const hardened = browserUseSignupHardeningEnabled();
@@ -630,6 +889,7 @@ async function runOneShotAsk(
         host,
         identity,
         session,
+        sessionId: decision.sessionId,
         fieldsAllowed: consent.fieldsAllowed,
         approvedPriceCents: offer.approvedPriceCents,
         seasonCap: season ? cap : null,
@@ -777,7 +1037,18 @@ async function runOneShotAsk(
         sessionSelected,
       });
       if (inspection.action === 'stop') {
-        await finish(database, input, offer.id, 'handed_back');
+        const seenPrice = snapshot.priceCents.find((cents) => cents > 0) ?? null;
+        const reasked =
+          inspection.reason === 'price_change'
+            ? await reopenSignupForPrice(database, {
+                offerId: offer.id,
+                familyId: input.familyId,
+                sessionId: decision.sessionId,
+                priceCents: seenPrice,
+                now: input.now,
+              })
+            : false;
+        if (!reasked) await finish(database, input, offer.id, 'handed_back');
         return replyFor(database, input, reportDeps, door, {
           offerId: offer.id,
           outcome: inspection.reason,
@@ -785,6 +1056,8 @@ async function runOneShotAsk(
           link: offer.registrationUrl,
           prefilled: filled,
           host,
+          askAgain: reasked,
+          ...(reasked && seenPrice != null ? { shownPriceCents: seenPrice } : {}),
           rush: rushHandoff(inspection.reason, snapshot.formText, offer.registrationUrl, identity),
         });
       }
@@ -981,6 +1254,7 @@ async function runBrowserUseBranch(
       partySize?: number | null;
       seatingNote?: string | null;
     };
+    sessionId: string;
     fieldsAllowed: readonly ShareableSignupField[];
     approvedPriceCents: number | null;
     seasonCap: number | null;
@@ -1003,8 +1277,18 @@ async function runBrowserUseBranch(
       raw.outcome === 'completed' && raw.confirmationNumber === null
         ? { ...raw, outcome: 'needs_human', detail: 'unconfirmed' }
         : raw;
+    const reasked =
+      handoff.outcome === 'needs_human' && handoff.detail === 'price_change'
+        ? await reopenSignupForPrice(database, {
+            offerId: ctx.offerId,
+            familyId: input.familyId,
+            sessionId: ctx.sessionId,
+            priceCents: handoff.cartTotalCents,
+            now: input.now,
+          })
+        : false;
     const paid = handoff.outcome === 'completed';
-    await finish(database, input, ctx.offerId, paid ? 'completed' : 'handed_back');
+    if (!reasked) await finish(database, input, ctx.offerId, paid ? 'completed' : 'handed_back');
     if (handoff.outcome === 'error') {
       noteRegistrationRunFailed({
         familyId: input.familyId,
@@ -1091,6 +1375,10 @@ async function runBrowserUseBranch(
       }
     }
     const facts = browserUseReplyFacts(handoff, ctx, thread === 'private', rush, requirePage);
+    if (reasked) {
+      facts.askAgain = true;
+      if (handoff.cartTotalCents != null) facts.shownPriceCents = handoff.cartTotalCents;
+    }
     if (
       requirePage &&
       handoff.outcome === 'completed' &&
@@ -1371,6 +1659,10 @@ interface ReplyFacts {
   question?: string;
   /** Not a text about an open ask: the parent's next bare yes still answers the one before. */
   leavesAskOrder?: boolean;
+  /** This reply is the new ask. A tapback on the previous bubble is not a yes. */
+  askAgain?: boolean;
+  /** The price this reply is about, when it changed. */
+  shownPriceCents?: number | null;
 }
 
 /**
@@ -1472,17 +1764,26 @@ function parentFillsForm(handoff: BrowserUseHandoff): boolean {
   );
 }
 
-/** The live view only after a 1:1 yes; nothing after a confirmed booking; else the public page. */
+/**
+ * The live view only after a 1:1 yes, so the parent can finish the filled page.
+ * Nothing after a confirmed booking. A payment stop with no live view uses the
+ * provider checkout page. Every other stop uses the public registration page.
+ */
 function handoffLink(
   handoff: BrowserUseHandoff,
   registrationUrl: string,
   privately: boolean,
   confirmed: boolean,
 ): { link: string; linkIs: SignupOutcomeFacts['linkIs'] } {
+  if (confirmed) return { link: '', linkIs: null };
   if (privately && handoff.liveViewUrl !== null) {
     return { link: handoff.liveViewUrl, linkIs: 'live_browser' };
   }
-  if (confirmed) return { link: '', linkIs: null };
+  const checkout = handoff.outcome === 'reached_checkout' ? handoff.checkoutUrl : null;
+  if (checkout) {
+    const allowed = registrationUrlAllowed(checkout);
+    if (allowed.ok) return { link: allowed.href, linkIs: 'registration_page' };
+  }
   return { link: registrationUrl, linkIs: 'registration_page' };
 }
 
@@ -1582,6 +1883,8 @@ async function replyFor(
             parentUserId: input.parentUserId,
           }),
           ...(signupHelpSeason ? { signupHelpSeason } : {}),
+          ...(facts.shownPriceCents != null ? { shownPriceCents: facts.shownPriceCents } : {}),
+          ...(input.approvedByFirstName ? { approvedByFirstName: input.approvedByFirstName } : {}),
         });
   await writeAudit(database, input, facts.offerId, {
     step: 'report',
@@ -1597,11 +1900,15 @@ async function replyFor(
   const rush = facts.rush ? { rush: facts.rush } : {};
   const stamp = facts.leavesAskOrder
     ? undefined
-    : askStamp(database, {
-        familyId: input.familyId,
-        parentUserId: input.parentUserId,
-        offerIds: [facts.offerId],
-      });
+    : askStamp(
+        database,
+        {
+          familyId: input.familyId,
+          parentUserId: input.parentUserId,
+          offerIds: [facts.offerId],
+        },
+        facts.askAgain ? { mode: 'replace' } : undefined,
+      );
   if (door.kind === 'held') {
     await pageUnheardPlan(database, facts.offerId, 'nothing');
     return { ...rush, claimed: true, outcome: facts.outcome, reply: null, deliverOnThread: false };
@@ -1619,6 +1926,7 @@ async function replyFor(
       unsent: 'reply_unwritten',
     };
   }
+  const apart = linkApart(line, facts.link);
   if (door.kind === 'group') {
     const send =
       deps.deliverGroup ?? ((item: GroupSignupDelivery) => sendSignupToGroup(database, item));
@@ -1626,7 +1934,8 @@ async function replyFor(
       familyId: input.familyId,
       parentUserId: input.parentUserId,
       chatId: door.chatId,
-      body: line,
+      body: apart ? apart[0] : line,
+      ...(apart ? { link: apart[1] } : {}),
       dedupeKey: `authorized_signup:${facts.offerId}:${facts.outcome}`,
       now: input.now,
       stamp,
@@ -1660,9 +1969,18 @@ async function replyFor(
     claimed: true,
     outcome: facts.outcome,
     reply: line,
+    ...(apart ? { replies: [apart[0], apart[1]] } : {}),
     deliverOnThread: true,
     ...(stamp ? { stamp } : {}),
   };
+}
+
+/** The page goes in its own bubble. The stored reply stays the whole line. */
+function linkApart(line: string, link: string): [string, string] | null {
+  if (!link || !line.includes(link)) return null;
+  const prose = plainTextWithoutLinks(line);
+  if (!prose || prose === line) return null;
+  return [prose, link];
 }
 
 async function writeAudit(

@@ -1821,6 +1821,13 @@
       "when": 1796274976067,
       "tag": "0282_text_start_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 268,
+      "version": "7",
+      "when": 1796301064932,
+      "tag": "0283_signup_approval_ask",
+      "breakpoints": true
     }
   ]
 }

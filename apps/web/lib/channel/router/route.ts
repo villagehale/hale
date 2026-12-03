@@ -2758,8 +2758,8 @@ function signupStamps(
     // VIL-715: this bubble carries the offer's own text, so it is what records the terms as
     // received. Flag off, the terms table is never touched from a turn.
     return registrationPreflightEnabled(turn.familyId)
-      ? termsAskStamp(deps.database, asked)
-      : askStamp(deps.database, asked);
+      ? termsAskStamp(deps.database, asked, { mode: 'replace' })
+      : askStamp(deps.database, asked, { mode: 'replace' });
   });
 }
 

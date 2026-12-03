@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { cronRoute } from '~/lib/cron/auth';
 import { db } from '~/lib/db';
-import { signupRunRecordEnabled } from '~/lib/signup/flag';
+import { runProductionSignupApprovalClock } from '~/lib/signup/approval-clock';
+import { authorizedSignupSwitchOn, signupRunRecordEnabled } from '~/lib/signup/flag';
 import { registrationPlanRunEnabled } from '~/lib/signup/plan/flag';
 import { signupPlanDepsFromEnv, signupPlanPrepDepsFromEnv } from '~/lib/signup/plan/notice';
 import { runDueSignupPlanPrep } from '~/lib/signup/plan/prep';
@@ -24,9 +25,10 @@ export const maxDuration = 800;
  * that fails does not fail the plans: it is named in the response and the next minute retries.
  */
 export const GET = cronRoute('signup-plans', async () => {
+  const approval = await approvalClockIfOn();
   if (!registrationPlanRunEnabled(undefined)) {
     return NextResponse.json(
-      { ok: true, skipped: 'flag_off', ...(await signupRuns()) },
+      { ok: true, skipped: 'flag_off', ...(approval ? { approval } : {}), ...(await signupRuns()) },
       { status: 200 },
     );
   }
@@ -34,8 +36,17 @@ export const GET = cronRoute('signup-plans', async () => {
   const now = new Date();
   const prep = await runDueSignupPlanPrep(database, { now }, signupPlanPrepDepsFromEnv(database));
   const result = await runDueSignupPlans(database, { now }, signupPlanDepsFromEnv(database));
-  return NextResponse.json({ ok: true, ...result, prep, ...(await signupRuns()) }, { status: 200 });
+  return NextResponse.json(
+    { ok: true, ...result, prep, ...(approval ? { approval } : {}), ...(await signupRuns()) },
+    { status: 200 },
+  );
 });
+
+/** The approval clock runs only while authorized signup is exactly `on`. Off: no key, no read. */
+async function approvalClockIfOn() {
+  if (!authorizedSignupSwitchOn()) return null;
+  return runProductionSignupApprovalClock(db(), new Date());
+}
 
 async function signupRuns() {
   if (!signupRunRecordEnabled()) return {};

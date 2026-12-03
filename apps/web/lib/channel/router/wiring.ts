@@ -87,6 +87,7 @@ import {
 } from '~/lib/registration/sequence/prepare-reply';
 import { defaultSequenceReplyDeps } from '~/lib/registration/sequence/reply';
 import { recordRegistrationWatch } from '~/lib/registration/watch';
+import { createSignupApprovalAskWriter } from '~/lib/signup/approval-ask';
 import { withoutLiveViewLinks } from '~/lib/signup/browser-use/live-view';
 import { authorizedSignupHandler } from '~/lib/signup/handler';
 import { discoverabilityAsked } from '~/lib/village/intros/consent';
@@ -527,7 +528,9 @@ export function defaultHandlers(ports: DefaultHandlerPorts = {}): DeterministicH
     planReplyHandler(defaultPlanReplyDeps()),
     // A reply to a pending sign-up offer, read by the consent model (no word list). Placed before the
     // registration reader, which also claims messages it cannot read.
-    authorizedSignupHandler(),
+    authorizedSignupHandler({
+      approvalAsk: createSignupApprovalAskWriter(screenClient),
+    }),
     // Exact "what do you know" / "forget …" / "correct …" only, and only when
     // FAMILY_MEMORY_KINDS_ENABLED is exactly true. Flag off claims nothing.
     familyMemoryKindsHandler(),
