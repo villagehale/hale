@@ -138,6 +138,61 @@ describe('the coach registration context', () => {
     expect(asked).toEqual(['fam-1/parent-1', 'fam-2/parent-1']);
   });
 
+  it('names the Toronto district on the window the postal code resolves to', async () => {
+    const eastYork = REGISTRATION_WINDOWS.find(
+      (window) => window.municipality === 'toronto' && window.district === 'toronto_east_york',
+    );
+    const northYork = REGISTRATION_WINDOWS.find(
+      (window) => window.municipality === 'toronto' && window.district === 'north_york',
+    );
+    if (!eastYork || !northYork) throw new Error('Toronto fall mornings are the fixture');
+    const windows = [eastYork, northYork].map(
+      (seed, index) =>
+        ({ id: `toronto-${index}`, ...toRegistrationWindowRow(seed) }) as RegistrationWindow,
+    );
+    const before = new Date('2026-08-21T12:00:00Z');
+
+    const [christie] = await loadRegistrationWindows(
+      ports({
+        areaCoarse: async () => 'M6G',
+        windows: async () => windows,
+      }),
+      'fam-m6g',
+      'parent-1',
+      TZ,
+      before,
+    );
+    expect(christie).toMatchObject({
+      town: 'Toronto and East York',
+      opensFor: 'Sep 15, 7:00 a.m.',
+    });
+    expect(christie?.opensFor).not.toContain('Sep 16');
+
+    const [willowdale] = await loadRegistrationWindows(
+      ports({
+        areaCoarse: async () => 'M2N',
+        windows: async () => windows,
+      }),
+      'fam-m2n',
+      'parent-1',
+      TZ,
+      before,
+    );
+    expect(willowdale).toMatchObject({ town: 'North York', opensFor: 'Sep 16, 7:00 a.m.' });
+
+    const split = await loadRegistrationWindows(
+      ports({
+        areaCoarse: async () => 'M4N',
+        windows: async () => windows,
+      }),
+      'fam-m4n',
+      'parent-1',
+      TZ,
+      before,
+    );
+    expect(split).toEqual([]);
+  });
+
   it('never asks the own city for a family the hand radar already covers', async () => {
     let asked = false;
     const windows = await loadRegistrationWindows(

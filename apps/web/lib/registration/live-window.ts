@@ -5,7 +5,7 @@ import { winterCycleLabel } from '~/lib/registration/city/cycle';
 import { namesDistrict, openingInstant, openingPhrase } from '~/lib/registration/city/opening';
 import { type OwnCity, readOwnCity } from '~/lib/registration/city/place';
 import { latestCityReading } from '~/lib/registration/city/store';
-import type { TorontoDistrict } from '~/lib/registration/fsa-municipalities';
+import { TORONTO_DISTRICT_NAME, type TorontoDistrict } from '~/lib/registration/fsa-municipalities';
 import type {
   LiveRegistrationDate,
   VerifiedRegistrationReading,
@@ -27,13 +27,6 @@ const TORONTO_DISTRICTS = [
   'north_york',
   'scarborough',
 ] as const satisfies readonly TorontoDistrict[];
-
-const DISTRICT_WHO: Record<TorontoDistrict, string> = {
-  toronto_east_york: 'Toronto and East York',
-  etobicoke_york: 'Etobicoke York',
-  north_york: 'North York',
-  scarborough: 'Scarborough',
-};
 
 export interface LiveWindowDraft {
   municipality: string;
@@ -236,8 +229,10 @@ function groupOpenings(items: readonly SpokenOpening[]): SpokenOpening[][] {
 
 /**
  * The facts a rec-morning line is written from, once the page has been read.
- * Every dated opening still on the page is named, the family's own morning
- * first. Null when the page states no opening at all.
+ * A family whose postal code names one district hears that morning only. A
+ * postal code that names none, on a page that splits by district, hears every
+ * morning and is asked which part is theirs. Null when the page states no
+ * opening at all, or states none for the family's district.
  */
 export function liveOpeningSentence(
   place: Pick<OwnCity, 'city' | 'district'>,
@@ -252,19 +247,23 @@ export function liveOpeningSentence(
     districtOpenings.push({
       at: instant(reading, chosen),
       phrase: openingPhrase(reading, chosen, now),
-      who: DISTRICT_WHO[district],
+      who: TORONTO_DISTRICT_NAME[district],
       family: place.district === district,
     });
   }
 
   if (districtOpenings.length > 0) {
-    const clauses = groupOpenings(districtOpenings).map((group) => {
+    const openings =
+      place.district === null ? districtOpenings : districtOpenings.filter((item) => item.family);
+    if (openings.length === 0) return null;
+    const clauses = groupOpenings(openings).map((group) => {
       const head = group[0];
       if (!head) return '';
       const verb = head.at.getTime() > now.getTime() ? 'opens' : 'opened';
       return `${verb} ${head.phrase} for ${group.map((item) => item.who).join(' and ')}`;
     });
-    return `${place.city} ${cycleLabel} registration ${clauses.join(', and ')}.\n${reading.sourceUrl}`;
+    const ask = place.district === null ? '\nWhich part of the city is yours?' : '';
+    return `${place.city} ${cycleLabel} registration ${clauses.join(', and ')}.${ask}\n${reading.sourceUrl}`;
   }
 
   const resident = reading.dates.find((date) => date.kind === 'resident_open');

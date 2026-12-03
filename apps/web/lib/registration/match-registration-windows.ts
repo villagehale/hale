@@ -2,6 +2,7 @@ import type { Municipality, RegistrationWindow } from '@hale/db';
 import {
   type TorontoDistrict,
   districtForFsa,
+  lookupTorontoDistrict,
   municipalitiesForFsa,
 } from './fsa-municipalities.js';
 
@@ -92,25 +93,42 @@ export function preferDistrictRows<
   },
 >(rows: readonly T[], district: string): T[] {
   const scoped = new Set(
-    rows
-      .filter((row) => row.district === district)
-      .map((row) => `${row.municipality}|${row.programDomain}|${row.cycleLabel}`),
+    rows.filter((row) => row.district === district).map((row) => cycleKey(row)),
   );
   return rows.filter((row) => {
     if (row.district === district) return true;
     if (row.district != null) return false;
-    return !scoped.has(`${row.municipality}|${row.programDomain}|${row.cycleLabel}`);
+    return !scoped.has(cycleKey(row));
   });
 }
 
-/** District-scoped rows are not for a family whose FSA did not resolve to one. */
+function cycleKey(window: {
+  municipality: string;
+  programDomain: string;
+  cycleLabel: string;
+}): string {
+  return `${window.municipality}|${window.programDomain}|${window.cycleLabel}`;
+}
+
+/**
+ * District-scoped rows are not for a family whose FSA did not resolve to one.
+ * An FSA that spans two mornings gets neither of them, and not the city-wide
+ * row of a cycle that already splits: that row is the soonest morning, which
+ * is the other district's.
+ */
 function windowsForPostal(
   windows: readonly RegistrationWindow[],
   postal: string,
 ): RegistrationWindow[] {
   const district = resolveDistrict(postal);
-  if (district === null) return windows.filter((window) => window.district == null);
-  return preferDistrictRows(windows, district);
+  if (district !== null) return preferDistrictRows(windows, district);
+  const cityWide = windows.filter((window) => window.district == null);
+  const fsa = postal.replace(/\s+/g, '').toUpperCase().slice(0, 3);
+  if (lookupTorontoDistrict(fsa).status !== 'ambiguous') return cityWide;
+  const split = new Set(
+    windows.filter((window) => window.district != null).map((window) => cycleKey(window)),
+  );
+  return cityWide.filter((window) => !split.has(cycleKey(window)));
 }
 
 /**
