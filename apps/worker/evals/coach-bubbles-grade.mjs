@@ -6,14 +6,20 @@ function urlsIn(bubble) {
   return bubble.match(/https?:\/\/\S+/gi) ?? [];
 }
 
+function isPageBubble(bubble) {
+  return /^https?:\/\/\S+$/i.test(bubble.trim());
+}
+
 /**
  * What is wrong with the bubbles a case would send, as named failures. `bubbles` is the
  * router's split of the reply the real post-processor produced. `turn` is what the turn's
  * tools saw: the tools it called, and the offer sentence `offer_full_plan` registered,
  * which code appends to the last bubble.
  *
- * Every bubble counts. One page address at the end of the pick that cited it is correct.
- * Two page addresses in one bubble are not. A page is not given a bubble of its own.
+ * A page address is a bubble of its own (E6): iMessage previews a link only when the
+ * message is just the link. A bubble that mixes words and an address fails, and so does
+ * one with two addresses. The count limit is on bubbles of words; a page bubble is not
+ * one of them.
  */
 export function bubbleShapeFailures(bubbles, fixture, turn = { calls: [], offer: null }) {
   const failures = [];
@@ -21,9 +27,13 @@ export function bubbleShapeFailures(bubbles, fixture, turn = { calls: [], offer:
   if (bubbles.some((bubble) => bubble.trim() === '')) failures.push('an empty bubble');
   for (const bubble of bubbles) {
     if (urlsIn(bubble).length > 1) failures.push('two page addresses in one bubble');
+    else if (urlsIn(bubble).length === 1 && !isPageBubble(bubble)) {
+      failures.push('a page address shares a bubble with words');
+    }
   }
-  if (fixture.maxBubbles !== undefined && bubbles.length > fixture.maxBubbles) {
-    failures.push(`bubbles: ${bubbles.length}, at most ${fixture.maxBubbles}`);
+  const wordBubbles = bubbles.filter((bubble) => !isPageBubble(bubble)).length;
+  if (fixture.maxBubbles !== undefined && wordBubbles > fixture.maxBubbles) {
+    failures.push(`bubbles: ${wordBubbles}, at most ${fixture.maxBubbles}`);
   }
   for (const name of fixture.neverSays ?? []) {
     const lower = name.toLowerCase();

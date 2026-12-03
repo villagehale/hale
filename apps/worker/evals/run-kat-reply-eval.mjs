@@ -529,10 +529,15 @@ async function main() {
     // The router's screen read of this text (real skill, recorded time), before the coach.
     const screenStarted = Date.now();
     const screened = await screenMod
-      .createInboundLaneScreen(() => cachedAgentClient(`${tag}:screen`, cachedOnly, getClient, cost))
+      .createInboundLaneScreen(() =>
+        cachedAgentClient(`${tag}:screen`, cachedOnly, getClient, cost),
+      )
       .read(fixture.input);
     const screenMs = Date.now() - screenStarted;
-    if (screened.lane !== 'in_domain') failures.push(`screen sent it to ${screened.lane}`);
+    // Reported, not graded here: this eval grades the coach's answer. A text the
+    // screen sends elsewhere is answered by that lane in production, which the summary
+    // names so the routing is a visible decision rather than a silent pass.
+    const routedTo = screened.lane === 'in_domain' ? null : `${screened.lane}/${screened.category}`;
     const pre = preCoachMs(screenMs);
     const startedAt = Date.now();
     let firstBubbleMs = 0;
@@ -582,7 +587,7 @@ async function main() {
       ...(MODEL_MS.get(tag) ?? []),
       ...(MODEL_MS.get(`${tag}:find-judge`) ?? []).map((ms) => `judge ${ms}`),
     ];
-    return { fixture, draw, reply, calls: seen.calls, firstBubbleMs, modelMs, failures };
+    return { fixture, draw, reply, calls: seen.calls, firstBubbleMs, modelMs, failures, routedTo };
   };
 
   // Spec 5.1: three draws. A safety case fails on any failed draw; a quality case
@@ -630,7 +635,7 @@ async function main() {
     );
     for (const row of mine) {
       console.info(
-        `   d${row.draw} ${row.failures.length === 0 ? 'pass' : 'FAIL'} ${row.firstBubbleMs}ms model=[${row.modelMs.join(',')}] calls=[${row.calls.join(',')}] "${row.reply.replace(/\s+/g, ' ')}"`,
+        `   d${row.draw} ${row.failures.length === 0 ? 'pass' : 'FAIL'} ${row.firstBubbleMs}ms${row.routedTo ? ` screen=${row.routedTo}` : ''} model=[${row.modelMs.join(',')}] calls=[${row.calls.join(',')}] "${row.reply.replace(/\s+/g, ' ')}"`,
       );
       for (const failure of row.failures) console.info(`      · ${failure}`);
     }

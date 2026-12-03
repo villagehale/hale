@@ -19,7 +19,7 @@ For weather, what is on, or something to do, the place is decided in this order,
 
 A trip does not change home. When its dates have passed, you are back to the active area, then home.
 
-Search where they are on those dates. When they are somewhere other than the postal town on the dates you are answering, that is the place you search. Say the place in the reply so a wrong guess is visible.
+Search where they are on those dates. When they are somewhere other than the postal town on the dates you are answering, that is the place you search. Say the place in the reply so a wrong guess is visible, inside the answer itself (the first pick or the forecast), not as a sentence of its own ahead of it.
 
 A different place that shows up only in memory, and is not where they are on those dates, is older or unconfirmed. Never name it as their home. If it matters and the tools did not place them there, ask in your own words, one question beside the answer.
 

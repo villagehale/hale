@@ -168,11 +168,12 @@ export const REPLY_BUBBLE_BREAK = '\n';
 /**
  * `toSmsReply`, one bubble per paragraph the model wrote (a blank line between them),
  * when `bubbles` is on. Each paragraph is flattened and redacted on its own. The first
- * page a paragraph cites is appended to that paragraph, so a pick and its page are one
- * bubble. Default is one or two bubbles. A reply with picks stays at most three. The
- * offer, the referral and the nearby count stay on the last bubble. A paragraph that
- * flattens to nothing — a code block — is not a bubble. A ref that stood alone attaches
- * to the previous bubble when that bubble has no page yet.
+ * page a paragraph cites goes out as a bubble of its own right after that paragraph, so
+ * iMessage shows a preview card (E6). Default is one or two bubbles of words. A reply
+ * with picks stays at most three of them. The offer, the referral and the nearby count
+ * stay on the last bubble of words, or are the final bubble when a page follows it. A
+ * paragraph that flattens to nothing — a code block — is not a bubble. A ref that
+ * stood alone is a page bubble of its own.
  *
  * With `bubbles` off the whole answer is one paragraph, which is exactly `toSmsReply`.
  */
@@ -227,16 +228,19 @@ export function toSmsBubbles(raw: string, args: SmsReplyArgs & { bubbles: boolea
           args.now,
         );
   const pieces = args.bubbles ? bubblesWithPage(cited) : bodies;
-  const lastIndex = pieces.length - 1;
-  if (lastIndex >= 0) {
-    const last = dropDuplicateOffer(pieces[lastIndex] as string, suffix);
-    if (last === '') pieces.splice(lastIndex, 1);
-    else pieces[lastIndex] = last;
+  // The offer and the nearby count ride the last bubble that has words. A page is a
+  // bubble of its own (E6), so when pages follow that bubble the tail goes out as the
+  // final bubble rather than sharing one with an address.
+  const lastWords = pieces.findLastIndex((piece) => !isPageBubble(piece, urls));
+  if (lastWords >= 0) {
+    const last = dropDuplicateOffer(pieces[lastWords] as string, suffix);
+    if (last === '') pieces.splice(lastWords, 1);
+    else pieces[lastWords] = last;
   }
   // PRECEDENCE: a plan offer or a referral drops the nearby count. A count is the least
   // important thing in a message that also carries a promise. The activity URL still
-  // goes out, on the pick's own bubble.
-  const said = pieces.join(' ');
+  // goes out, in its pick's own page bubble.
+  const said = pieces.filter((piece) => !isPageBubble(piece, urls)).join(' ');
   const nearby = protectedTail === '' ? nearbyClause(said, args.nearby) : null;
   const tail = [nearby ?? '', suffix]
     .map((part) => part.trim())
@@ -245,39 +249,35 @@ export function toSmsBubbles(raw: string, args: SmsReplyArgs & { bubbles: boolea
   if (tail === '') return pieces;
   // Nothing but the tail left: the model answered with it and nothing else, so it IS
   // the reply. Joining an empty answer to it would send a leading space.
+  if (pieces.length === 0) return [tail];
   const tailAt = pieces.length - 1;
-  if (tailAt < 0) return [tail];
+  if (isPageBubble(pieces[tailAt] as string, urls)) {
+    pieces.push(tail);
+    return pieces;
+  }
   pieces[tailAt] = `${pieces[tailAt]} ${tail}`;
   return pieces;
 }
 
+/** A bubble that is one page address and nothing else. */
+function isPageBubble(piece: string, urls: readonly string[]): boolean {
+  return urls.includes(piece);
+}
+
 /**
- * One page per bubble, on the pick that cited it. A paragraph with no words
- * attaches its page to the previous bubble when that bubble has none yet.
- * Later pages in the same paragraph are dropped so two addresses never share
- * a bubble and a page never becomes a bubble of its own.
+ * One page per bubble, each in a bubble of its own right after the pick that cited it
+ * (E6): iMessage previews a link only when the message is just the link. A page the
+ * reply already sent is not sent twice, and a paragraph that cites two pages sends the
+ * first, so two addresses never share a bubble.
  */
 function bubblesWithPage(cited: readonly { body: string; urls: readonly string[] }[]): string[] {
   const pieces: string[] = [];
   const seen = new Set<string>();
-  let lastTookPage = false;
   for (const paragraph of cited) {
     const url = paragraph.urls.find((candidate) => !seen.has(candidate));
     if (url) seen.add(url);
-    if (paragraph.body !== '') {
-      pieces.push(url ? `${paragraph.body} ${url}` : paragraph.body);
-      lastTookPage = Boolean(url);
-      continue;
-    }
-    if (!url) continue;
-    const previous = pieces.at(-1);
-    if (previous !== undefined && !lastTookPage) {
-      pieces[pieces.length - 1] = `${previous} ${url}`;
-      lastTookPage = true;
-      continue;
-    }
-    pieces.push(url);
-    lastTookPage = true;
+    if (paragraph.body !== '') pieces.push(paragraph.body);
+    if (url) pieces.push(url);
   }
   return pieces;
 }

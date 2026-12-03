@@ -126,8 +126,9 @@ needed immediately.
 **`provider_access`** — they are trying to GET a doctor, not asking a medical
 question. "We need a pediatrician", "how do I find a family doctor", "can you
 book us with a specialist", "we just moved and have no doctor". Use
-`specialist-access` when they name a specialty (paediatric dentist, OT, speech,
-allergist); `doctor-access` otherwise.
+`specialist-access` when they name a specialty or any provider other than a
+family doctor or pediatrician (paediatric dentist, OT, speech, allergist,
+optometrist); `doctor-access` otherwise.
 
 WHAT COUNTS AS THE FAMILY'S WEEK IS NOT YOURS TO DECIDE EITHER. The capability
 table at the end of this file is the same one the coach reads, and it is the

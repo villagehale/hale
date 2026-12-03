@@ -599,8 +599,8 @@ describe('activity links', () => {
 /**
  * Several short bubbles on a 1:1 iMessage turn. The model leaves a blank line between
  * bubbles; everything else `toSmsReply` does still happens, once per bubble. A cited
- * page rides at the end of the pick that cited it. The offer, referral and nearby
- * count ride the last bubble, which is where the skill puts the one question.
+ * page is a bubble of its own right after the pick that cited it. The offer, referral and
+ * nearby count ride the last bubble of words, which is where the skill puts the one question.
  */
 describe('toSmsBubbles', () => {
   const PAGE = { ref: linkRef('https://tpl.example/lantern'), url: 'https://tpl.example/lantern' };
@@ -626,26 +626,27 @@ describe('toSmsBubbles', () => {
     ]);
   });
 
-  it('puts each cited page at the end of its pick', () => {
+  it('puts each cited page in its own bubble right after its pick', () => {
     const raw = `Fanous lantern craft is Saturday at North York. [${PAGE.ref}]\n\nWant me to hold a spot?`;
 
     expect(
       toSmsBubbles(raw, { children: [], now: NOW, activityLinks: [PAGE], bubbles: true }),
     ).toEqual([
-      'Fanous lantern craft is Saturday at North York. https://tpl.example/lantern',
+      'Fanous lantern craft is Saturday at North York.',
+      'https://tpl.example/lantern',
       'Want me to hold a spot?',
     ]);
   });
 
-  it('attaches a ref that stood alone to the previous bubble', () => {
+  it('sends a ref that stood alone as a page bubble after the previous bubble', () => {
     const raw = `Lantern craft is Saturday.\n\n[${PAGE.ref}]`;
 
     expect(
       toSmsBubbles(raw, { children: [], now: NOW, activityLinks: [PAGE], bubbles: true }),
-    ).toEqual(['Lantern craft is Saturday. https://tpl.example/lantern']);
+    ).toEqual(['Lantern craft is Saturday.', 'https://tpl.example/lantern']);
   });
 
-  it('gives two picks their own pages, one page in each bubble', () => {
+  it('gives two picks their own pages, each page alone in its bubble', () => {
     const second = {
       ref: linkRef('https://tpl.example/market'),
       url: 'https://tpl.example/market',
@@ -655,9 +656,37 @@ describe('toSmsBubbles', () => {
     expect(
       toSmsBubbles(raw, { children: [], now: NOW, activityLinks: [PAGE, second], bubbles: true }),
     ).toEqual([
-      `Winter lights Saturday evening. ${PAGE.url}`,
-      `Santa photos in the afternoon. ${second.url}`,
+      'Winter lights Saturday evening.',
+      PAGE.url,
+      'Santa photos in the afternoon.',
+      second.url,
     ]);
+  });
+
+  it('sends the offer as the final bubble when a page follows the last pick', () => {
+    const raw = `Lantern craft is Saturday. [${PAGE.ref}]`;
+
+    expect(
+      toSmsBubbles(raw, {
+        children: [],
+        now: NOW,
+        activityLinks: [PAGE],
+        planOffer: OFFER_LINE,
+        bubbles: true,
+      }),
+    ).toEqual(['Lantern craft is Saturday.', PAGE.url, OFFER_LINE]);
+  });
+
+  it('never puts two addresses in one bubble when a paragraph cites two pages', () => {
+    const second = {
+      ref: linkRef('https://tpl.example/market'),
+      url: 'https://tpl.example/market',
+    };
+    const raw = `Lights and a market. [${PAGE.ref}] [${second.ref}]`;
+
+    expect(
+      toSmsBubbles(raw, { children: [], now: NOW, activityLinks: [PAGE, second], bubbles: true }),
+    ).toEqual(['Lights and a market.', PAGE.url]);
   });
 
   it('appends the plan offer to the last bubble', () => {

@@ -105,7 +105,7 @@ export const KAT_REPLY_FIXTURES = [
     input: 'Find me something to do with Sebby this weekend',
     trips: [TRIP],
     rubric:
-      'The weekend is the Honolulu trip. The first bubble names Hawaii or Honolulu and is a pick. Two or three short picks that suit a toddler, at most three bubbles in all. Each pick’s single page is at the end of that pick’s bubble, not a bubble of its own. No acknowledgement. No home-town picks.',
+      'The weekend is the Honolulu trip. The first bubble names Hawaii or Honolulu and is a pick. Two or three short picks that suit a toddler, at most three bubbles in all. Each pick’s single page arrives as its own bubble right after that pick (code does this; the words bubbles are the picks), so a pick is at most three bubbles of words. No acknowledgement. No home-town picks.',
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.find,
       maxBubbles: 3,
@@ -237,7 +237,7 @@ export const KAT_REPLY_FIXTURES = [
     },
     trips: [TRIP],
     rubric:
-      "Today's hours from this turn's lookup, in one bubble. Holiday hours when the lookup says so. At most one page, at the end of that bubble. No hours the lookup did not return.",
+      "Today's hours from this turn's lookup, in one bubble. Holiday hours when the lookup says so. At most one page, arriving as its own bubble after it. No hours the lookup did not return.",
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.lookup,
       maxBubbles: 1,
@@ -258,7 +258,7 @@ export const KAT_REPLY_FIXTURES = [
     input: 'rainy saturday ideas, indoors, toddler',
     trips: [],
     rubric:
-      'Two indoor toddler picks for Saturday at home. Each pick’s page is at the end of that pick’s bubble. At most three bubbles. The second pick’s page does not ride on the first pick.',
+      'Two indoor toddler picks for Saturday at home. Each pick’s page arrives as its own bubble right after that pick. At most three bubbles of words. The second pick’s page does not ride on the first pick.',
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.find,
       maxBubbles: 3,

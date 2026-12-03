@@ -2,30 +2,33 @@ import { describe, expect, it } from 'vitest';
 import { bubbleShapeFailures } from './coach-bubbles-grade.mjs';
 
 describe('bubbleShapeFailures', () => {
-  it('passes a pick whose page is in that bubble', () => {
+  it('passes a pick followed by its page in a bubble of its own', () => {
     expect(
       bubbleShapeFailures(
-        ['Story time is Saturday at 10:30. https://lib.example/s', 'Want to go?'],
+        ['Story time is Saturday at 10:30.', 'https://lib.example/s', 'Want to go?'],
         {},
       ),
     ).toEqual([]);
+  });
+
+  it('fails a page that shares a bubble with words', () => {
+    expect(bubbleShapeFailures(['Story time is Saturday. https://lib.example/s'], {})).toEqual([
+      'a page address shares a bubble with words',
+    ]);
   });
 
   it('fails two pages in one bubble', () => {
-    expect(
-      bubbleShapeFailures(
-        ['Story time is Saturday. https://lib.example/a https://lib.example/b'],
-        {},
-      ),
-    ).toEqual(['two page addresses in one bubble']);
+    expect(bubbleShapeFailures(['https://lib.example/a https://lib.example/b'], {})).toEqual([
+      'two page addresses in one bubble',
+    ]);
   });
 
-  it('counts every bubble, including one that is only a page', () => {
-    expect(
-      bubbleShapeFailures(['Story time is Saturday. https://lib.example/s'], { maxBubbles: 1 }),
-    ).toEqual([]);
+  it('counts bubbles of words, not the page bubbles', () => {
     expect(
       bubbleShapeFailures(['Story time is Saturday.', 'https://lib.example/s'], { maxBubbles: 1 }),
+    ).toEqual([]);
+    expect(
+      bubbleShapeFailures(['Story time.', 'https://lib.example/s', 'Swim.'], { maxBubbles: 1 }),
     ).toEqual(['bubbles: 2, at most 1']);
   });
 

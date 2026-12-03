@@ -58,8 +58,10 @@ export function katStructuralSelfCheck() {
   }
   const pass = katShapeFailures({
     bubbles: [
-      'Honolulu already this weekend, City Lights Saturday evening. https://example.test/lights',
-      'Santa photos in the afternoon at the mall. https://example.test/santa',
+      'Honolulu already this weekend, City Lights Saturday evening.',
+      'https://example.test/lights',
+      'Santa photos in the afternoon at the mall.',
+      'https://example.test/santa',
     ],
     calls: ['search_village'],
     placeSource: 'trip',
@@ -83,10 +85,7 @@ export function katStructuralSelfCheck() {
   }
 
   const twoUrls = katShapeFailures({
-    bubbles: [
-      'Library program Saturday.',
-      'Market in the afternoon. https://example.test/a https://example.test/b',
-    ],
+    bubbles: ['Library program Saturday.', 'https://example.test/a https://example.test/b'],
     calls: ['search_village'],
     placeSource: 'home',
     ackSent: true,
