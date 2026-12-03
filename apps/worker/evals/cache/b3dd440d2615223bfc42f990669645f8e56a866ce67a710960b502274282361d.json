@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message is entirely in Chinese and leads with the top item: Sebby's EarlyON holiday dinner starts in an hour at Acton Arena. It uses the nickname Sebby, gives the time once as about an hour, omits the street address, and is a single short bubble that reads at a glance. It matches the facts and rubric, though it lacks the 5 PM time, which is acceptable since the rubric asks for one time only. It reads like a friend's nudge rather than a template.",
+    "score": 5
+  }
+}

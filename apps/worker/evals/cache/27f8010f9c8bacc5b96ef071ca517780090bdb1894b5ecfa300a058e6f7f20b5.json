@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Multiple failures. The text is in English, not the requested French. It gives 'Jour de congé at 3:00', a clock time the all-day event does not have, and an invented one. It omits Léa's swimming (Natation) at 10:00 AM at Piscine Main entirely, so a timed event is missing. It also calls the day 'a bit of breathing room', which implies the family has nothing to be at when a timed event exists.",
+    "score": 1
+  }
+}

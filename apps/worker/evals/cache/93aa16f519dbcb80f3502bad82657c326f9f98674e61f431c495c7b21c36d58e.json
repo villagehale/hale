@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011ChfQeMjbpBkHSVmuqrVnN",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS9QYKEAgUGAI4AUIIdGhpbmtpbmcSDJguSP3VF9bA2si8SRoMZTTUmVC1hzgwVz76IjCTqvGOkbgeoB8+0m5PjbXEH8KpheI5hRfTnxd2NzcbKlAsovTOWbrhZRPBaIz8pckqkgbj6qHKU1msYratnP+SoxsmrRW6whuoQCyCjkwka+WU/SarEbayrNsyEo3Esfh0A0LmHZXt55vp4rtiQVqLQCQv5zi82ECYlYQPU1O8iqBTLPIVVk94c+OKGQ5drLBGSt0RsABM1vv8TM8LkFAgZMf6nlZgn/iejmTgVrhitcqXoGnTnTlW6/nfRhzDrJLQxSW4TqwEFLICjp2PfKKsP7ATS2GXdKd1yM/JznIWiJxTE3grhJi4rsdexr0Po1koO2n8t+j+TXdx3K0tVYWrqK6NAdj9jJ3qV/cs4dzj2ufs35TghngCF5wbfkl83cQBD10jBBxX4AShPuhxz8ryMZfscwJyrvLfgt2OabF6683JYqWkrBzUhYIVF/DlNxAuaKzLsR+7ZpqnzUqkHP5GVldouYFoqnADr4c2YMMl/zmNJcUwh8ijM9nkKfzKujHjLFX8TYzEGW4sLX/8r6LhNRpmjqb8O9vFLf+gvYkYZJtCqRvoFTnebaEH1wALVfvi8MOtZSEYEB0k2+idjXyMtb9uChsKgwUtroYEmJSkYpBS6hMkO37KwUxwrJ0TdemrR4jK7wQuopYyhj+9p4S+eki7gax4IBKhkDmPYoo7Eyk8U5jrSgD0wcbhDnhkRg44eVS7hcPlBrRo5nC+NFm6NbDU6sV/W1rtssbCJya78tylQ5+lr1OGf7Lv8eo5mqiDbQEcvMh1qdqPNY0QXdzvrtLW74hqrotp7H5a0EqKr8yxlDkAAgK4lvFd7QUPuyqmYEAlYfsP5nBJa4IO7c6kimoRQ6gFU+FQF0/FXh/u9eieNL9a6e/MBAZkVqgyM4fKfDMTFaMtF5DuN487HPW/w5vyDVakNeHf9roWZHduXrg+kgg7mE/MrGR+uBEiRa0K5Z9t0kl1hz2XN+Rkf82rZ7KJ6PZXXvhzCJp0PrcSmJFBi6znuAXXz063GrJeoD9qToymO1EY50SuDSklS7MS1k7iRq4hLiYg6Es2rnLLHoTENdbsYFNU0PoK1Bd/3rHmsdsEPZAlpyJNLQFWsJAHlJywQJcYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "Georgetown Library has toddler story time Saturdays at 10:30am, for 18 months to 3, so Sebby fits. [link-9d337e]\n\nThe Georgetown EarlyON drop-in runs Saturdays 9:30am to 12pm, and it's an easy burn-off-energy option after story time. [link-967bc1]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 4333,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 4333,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 179,
+      "output_tokens_details": {
+        "thinking_tokens": 67
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2244
+}

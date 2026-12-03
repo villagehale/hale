@@ -1,0 +1,16 @@
+{
+  "value": {
+    "texts": [
+      "Tomorrow's got three things. Theo's Montessori tour is first, 10 in the morning at Little Oaks Montessori.",
+      "Then Léa has Toddler Storytime over at the Georgetown Branch, 1:30 in the afternoon.",
+      "And swim for her at 5 in the evening, Mold-Masters SportsPlex."
+    ]
+  },
+  "latencyMs": 1954,
+  "usage": {
+    "input_tokens": 439,
+    "output_tokens": 120,
+    "cache_read_input_tokens": 4423,
+    "cache_creation_input_tokens": 0
+  }
+}

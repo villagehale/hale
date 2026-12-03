@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "All facts check out: the event name \"Toddler Storytime\", who it is for (Léa, in the sentence, no parenthetical), the day (today, implied by \"in 45 minutes\"), the one time said as relative (45 minutes matches minutesUntilStart 45, clock time not repeated), and the short place (Maple Branch Library, no street). No end, no street, nothing invented, no travel or leaving-time claim. One short line fits easily on a phone. Bold is none, which is fine. Voice check: it reads like a friend texting, casual and natural, not a filled-in frame or a notice.",
+    "score": 5
+  }
+}

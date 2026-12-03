@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Multiple failures. The text is in English, not the requested French. It omits Léa's swimming (Natation at 10:00 AM at Piscine Main) entirely. It invents a 3:00 time for Jour de congé, which is all-day with no start time. It also calls the day 'a bit of breathing room' even though a timed event exists. Bold is none, which is fine, but the facts and language failures make this a 1.",
+    "score": 1
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Facts are accurate (day, times, places, names), but the text fails the CLASH CHECK: it never says the two events overlap, only that both are Thursday morning and to 'plan around them', which is merely a hint. It also gives no concrete next step (who takes which). It includes both street addresses even though short venue names were given, and states the end times, which isn't needed. Bold is none, which is fine.",
+    "score": 1
+  }
+}

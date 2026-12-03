@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011ChfQQMVKWg3X2qjuJ7ZAj",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS8wYKEAgUGAI4AUIIdGhpbmtpbmcSDGoA76JTgYmMKRHpHBoMe2L13CegCkrVJPNuIjBzVXvzc3pDh4jFL+SIHwn1ZlI35Z6FrpjXlmzWimRuoMI1n/yBWkCrnIkH4la357YqkAZJ/592mCi3XPU8KeYR/WqYmdxkspzPRu7XPahBU7J7rAyC4JTVMrLKSBiPW1QaYREg327EVhVaiJxh38erh1lE87BQzOdWzV81jKWMDiAzXD1lBBn4LMQDPSpF0m4Bj5jCYkoymeSZa58l6sxIVakfMVrtzk6QEkSslFnonHCmduRFmmLWogvUqfh+Bty/m9BBTd4E9dL1Va0Co/4zpvXn8sNywvYxg3jo7CQhzA/BgzkSls4bjSawiCcvoNdDyOdijahrSDv+Pau9gk+INnHSPfp8RFvtiFpKGJltIAV9126KIza03iUVaO1o0/Qfas42DP6slHqdpZejJEb+fDqvFL/td0fJaMk7QhPebY+gJ4RoL4SWR34C7t3rrQ5k/qcoaU7OcRXyp7F2ZPS2uRe3ERRVb9mGYsKbBwtE7Ky1NjUey4hDiuGlgtxw56t2RjkmWXz/ta/r9E1Fh6ABSobqFb6VFwzF3g1GKr/9TKnsHxrhVl09ujR43xolKPOi0xokfNJvnasm7uhVKBpRGl+jQ9n6RZYYmjIw+4yCnIg8eo5Dlorkx8YktBy6Qy0oM9XUH79uY0souXfDHjYyef120tZb0GNc7gX4Tfez6BpWkmd0s5qfej0A09ujvFYZkSkA2wLKPCblQq7rRlTr43xCiyvOuNeICGGEYOvFk4/0mDQXAUCSpWMcMXsUY4CMX7Dmcn4MB7JBjLG1eHAfoaD/uYkI1JWPhW3AzWGWz2jmkCLf/72GI6bOcO+aYbTOo5QhuyZ5snHcRVuxzIkbxehC6MjZubfx3qFkRtqWbnscPJMcT/C6vKtLJFHTo5c4IWnYHa4bJv7VIF1Yio7B96IVDwkF7JqqaC4GJ/9nrEzp77I+4bd3WqfySZ5TmX58CXvDxUdA3e69mRBDRBFziKYGfytj8PMz75msl7ypWhiSRxAmtM0Zh/dsOFIYYSTC2UHFo2c4PZ9dPo9PYVGpO376M7KNNcUz4mYC7eFARdujHmdl8lowlyfR7bS133CLcvYT39QTYzaYiMVcHmrWuVn0GAE="
+      },
+      {
+        "type": "text",
+        "text": "Toddler story time at Georgetown Library is Saturdays at 10:30am, and it's made for 18 months to 3, so Sebby fits. [link-9d337e]\n\nThe EarlyON drop-in in Georgetown runs Saturdays 9:30am to 12pm, and it's indoors. [link-967bc1]\n\nYou could do the drop-in first and then catch story time. Nothing else is on your calendar this weekend."
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 4302,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 4302,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 217,
+      "output_tokens_details": {
+        "thinking_tokens": 76
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3102
+}

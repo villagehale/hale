@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text gives the event (Natation), the time said once as 'dans une heure' (matches minutesUntilStart 60, so correct), and the short place Mold-Masters SportsPlex. The street and the end are correctly left out, no clock time is repeated, nothing is invented, and it is entirely in French. No name was given so none is needed. It is one short fact that fits in two lines, and bold is none, which is fine.",
+    "score": 5
+  }
+}

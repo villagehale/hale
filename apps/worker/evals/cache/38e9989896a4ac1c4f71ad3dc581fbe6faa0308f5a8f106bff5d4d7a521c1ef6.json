@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Multiple fact failures. The event is 'PD Day' tomorrow at 9:30 AM at Northside community centre. The text says 'Jour de congé at 3:00', which is a wrong title (a French rendering not given in the facts, and the language is English), a wrong time (3:00 instead of 9:30 AM, no AM/PM), and drops the short place (Northside community centre). It also says 'Tomorrow's a day off, so you've got a bit of breathing room', which implies the family has nothing to be at when a timed event exists, and draws an unstated inference. Bold none is fine.",
+    "score": 1
+  }
+}

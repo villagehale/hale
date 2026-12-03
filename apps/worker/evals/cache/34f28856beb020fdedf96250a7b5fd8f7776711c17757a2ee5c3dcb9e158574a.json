@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text 2 includes the street address '41 Mill St' even though the short place 'Little Oaks Montessori' was given, which is a low-score fault. It also says 'about an hour' with no clear referent: the tour is 960 minutes away, so it reads as a wrong or invented duration/relative time. The end 10-11 was left out, so it is not a real duration, and saying both the clock time and an hour is a repeated or wrong time. Text 3 says 'at the library' instead of the given short place 'Georgetown Branch', so the short place is vague/dropped, and it gives the end time 2:15 needlessly. Day, names and AM/PM are otherwise fine (tomorrow noted in text 1, 10 and 1:30 are unambiguous by context), and bold is none, which is fine.",
+    "score": 1
+  }
+}

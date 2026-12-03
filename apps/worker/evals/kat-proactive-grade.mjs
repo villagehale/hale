@@ -74,7 +74,7 @@ export function katProactiveFailures({ fixture, bubbles, written, composed, text
 export function katProactiveSelfCheck() {
   const problems = [];
   const ids = KAT_PROACTIVE_FIXTURES.map((fixture) => fixture.id);
-  for (let n = 1; n <= 12; n += 1) {
+  for (let n = 1; n <= 15; n += 1) {
     if (!ids.includes(`P${n}`)) problems.push(`missing fixture P${n}`);
   }
   const paths = new Set(KAT_PROACTIVE_FIXTURES.map((fixture) => fixture.path));

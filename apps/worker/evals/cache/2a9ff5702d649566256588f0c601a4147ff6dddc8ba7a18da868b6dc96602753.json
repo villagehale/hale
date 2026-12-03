@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Replies in Chinese, answers the one question, names the pick with its time, and the page address sits in its own bubble right after the pick. However, the Toronto clock time is given as 'Sun, Nov 15, 2:00' in the source rather than converted, and the last bubble states the afternoon is free without any question, so the structure holds. The first bubble also bundles the pick with the child-fit and venue details in a way that is acceptable as one thought. No lead-in or count bubble, no invented facts, no question mid-reply. Meets all points with only a minor stylistic concern about the untranslated date format inside Chinese text.",
+    "score": 4
+  }
+}

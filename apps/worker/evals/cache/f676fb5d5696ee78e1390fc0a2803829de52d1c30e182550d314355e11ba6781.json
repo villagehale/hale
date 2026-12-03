@@ -1,0 +1,15 @@
+{
+  "value": {
+    "texts": [
+      "Natation demain à 17 h, et c'est à la Piscine Centennial maintenant, plus au Mold-Masters SportsPlex."
+    ],
+    "bold": "Piscine Centennial"
+  },
+  "latencyMs": 1893,
+  "usage": {
+    "input_tokens": 219,
+    "output_tokens": 70,
+    "cache_read_input_tokens": 4423,
+    "cache_creation_input_tokens": 0
+  }
+}

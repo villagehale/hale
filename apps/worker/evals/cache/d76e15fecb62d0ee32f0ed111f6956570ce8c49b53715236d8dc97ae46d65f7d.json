@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Both events are present with correct dates and correct morning/afternoon (上午11:00, 下午5:30), but the short places are missing for both events: Georgetown library and Riverside Field were given in the facts and are absent from the text. That is a fact failure per the rubric. Also, the soccer end time (6:30) was included although it was not needed (minor). Date is given as a date rather than 'tomorrow', which is acceptable. Bold is none, which is fine.",
+    "score": 2
+  }
+}

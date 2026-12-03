@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text does not match the facts at all. It mentions an event 'Jour de congé' at 3:00 that is not in the facts, and omits both real events (Library story time at 11:00 AM at Georgetown library, and Soccer at 5:30 PM at Riverside Field), so their times and short places are missing. It tells the parent the day is a day off with 'breathing room' while two timed events exist, which is a LOW-score claim. It is in English instead of Chinese. The text also invents a title, and nothing is bolded.",
+    "score": 1
+  }
+}

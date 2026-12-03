@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The only event is 'an appointment' tomorrow at 4:45 PM, with no place and no name. The text instead says 'Jour de congé at 3:00', which is a wrong time, a wrong time of day, and an invented event title that is not in the facts. It also says tomorrow is a day off with 'breathing room', which is both invented and wrongly implies the family has nothing to be at when a timed event exists. It never states the appointment or 4:45 PM. Bold is none, which is fine.",
+    "score": 1
+  }
+}

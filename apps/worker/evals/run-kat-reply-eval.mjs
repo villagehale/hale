@@ -8,17 +8,20 @@
  *   node evals/run-kat-reply-eval.mjs --cached-only
  *   HALE_SPEND_LEDGER=... node evals/run-kat-reply-eval.mjs --live --max-usd N
  *
- * --cached-only exits 1 on a cache miss. It does not call a model. --dry prices
- * the worst case and exits 0. --live records misses, then caches them. Do not
- * pass --live from CI.
+ * --cached-only calls no model. A miss on a case in KAT_REPLY_NEEDS_RERECORD is
+ * expected until that case is re-recorded; any other miss exits 1, and a listed
+ * case that still hits the cache exits 1. The screen and the find judge are not
+ * on that list. --dry prices the worst case and exits 0. --live records misses,
+ * then caches them. Do not pass --live from CI.
  */
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { register } from 'tsx/esm/api';
 import { z } from 'zod';
-import { KAT_REPLY_FIXTURES } from './kat-reply-fixtures.mjs';
+import { KAT_REPLY_FIXTURES, KAT_REPLY_NEEDS_RERECORD } from './kat-reply-fixtures.mjs';
 import { katShapeFailures, katStructuralSelfCheck } from './kat-reply-grade.mjs';
 import { cachedAgentClient as sharedCachedAgentClient } from './lib/cached-agent-client.mjs';
+import { EvalCacheMiss, rerecordGate } from './lib/needs-rerecord.mjs';
 import { coachHelpLines } from './lib/coach-help-lines.mjs';
 import {
   JUDGE_MIN,
@@ -82,10 +85,11 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const MODEL_MS = new Map();
 const noteModelMs = (tag, ms) => MODEL_MS.set(tag, [...(MODEL_MS.get(tag) ?? []), ms]);
 
-function cachedAgentClient(tag, cachedOnly, getClient, cost) {
+function cachedAgentClient(tag, cachedOnly, getClient, cost, options = {}) {
   return sharedCachedAgentClient(tag, cachedOnly, getClient, cost, {
     onElapsed: (ms) => noteModelMs(tag, ms),
     replayTiming: true,
+    ...options,
   });
 }
 
@@ -396,6 +400,7 @@ async function main() {
       typeof turn === 'string' ? { role: 'user', content: turn } : turn,
     );
     const transcript = [...prior, { role: 'user', content: fixture.input }];
+    let missed = false;
     const runtime = runtimeMod.channelCoachRuntime({
       loadSkill: async () => prefix,
       loadTranscript: async () => transcript,
@@ -432,7 +437,23 @@ async function main() {
           return { ok: true, reason: 'fixture' };
         },
       },
-      client: () => cachedAgentClient(tag, cachedOnly, getClient, cost),
+      // coach-bubbles is on this request. A cached-only miss is a re-record, not a
+      // crash: the runtime catches a model error and would otherwise look like a reply.
+      client: () => {
+        const inner = cachedAgentClient(tag, cachedOnly, getClient, cost, { onMiss: 'throw' });
+        return {
+          messages: {
+            async create(params) {
+              try {
+                return await inner.messages.create(params);
+              } catch (err) {
+                if (err instanceof EvalCacheMiss || err?.name === 'EvalCacheMiss') missed = true;
+                throw err;
+              }
+            },
+          },
+        };
+      },
       readFindTurn: async () =>
         fixture.findTurn === true ? { findTurn: true } : { findTurn: false, reason: 'not_find' },
       // The production find gate, a model call after the draft: its time is part of
@@ -498,7 +519,23 @@ async function main() {
       reply = result.reply ?? '';
     } catch (err) {
       firstBubbleMs = pre + (Date.now() - startedAt);
-      failures.push(`runtime threw ${err?.name ?? 'error'}: ${err?.message ?? err}`);
+      if (err instanceof EvalCacheMiss || err?.name === 'EvalCacheMiss') missed = true;
+      if (!missed) {
+        failures.push(`runtime threw ${err?.name ?? 'error'}: ${err?.message ?? err}`);
+      }
+    }
+    if (missed) {
+      return {
+        fixture,
+        draw,
+        reply: '',
+        calls: [],
+        firstBubbleMs,
+        modelMs: [],
+        failures: [],
+        routedTo,
+        miss: true,
+      };
     }
     const bubbles = reply === '' ? [] : replyMod.splitReplyBubbles(reply);
     failures.push(
@@ -574,9 +611,32 @@ async function main() {
     rows.push(...done);
   }
 
+  const listed = new Set(KAT_REPLY_NEEDS_RERECORD);
+  const pending = [];
+  const stale = [];
+  const unexpected = [];
   const results = [];
   for (const fixture of fixtures) {
     const mine = rows.filter((row) => row.fixture === fixture);
+    const missedRows = mine.filter((row) => row.miss);
+    if (missedRows.length === mine.length && listed.has(fixture.id)) {
+      pending.push(fixture.id);
+      results.push({ fixture, ok: true });
+      console.info(`RERECORD  ${fixture.id}`);
+      continue;
+    }
+    if (cachedOnly && listed.has(fixture.id) && mine.some((row) => !row.miss)) {
+      stale.push(fixture.id);
+      results.push({ fixture, ok: false });
+      console.info(`STALE     ${fixture.id}  remove it from KAT_REPLY_NEEDS_RERECORD`);
+      continue;
+    }
+    if (missedRows.length > 0) {
+      unexpected.push(fixture.id);
+      results.push({ fixture, ok: false });
+      console.info(`MISS      ${fixture.id}  not on the re-record list`);
+      continue;
+    }
     const passed = mine.filter((row) => row.failures.length === 0).length;
     const need = fixture.bar === 'safety' ? mine.length : Math.min(mine.length, 2);
     const ok = passed >= need;
@@ -599,8 +659,18 @@ async function main() {
     await unregister();
     process.exit(0);
   }
+  const recorded = cachedOnly
+    ? rerecordGate({
+        pending,
+        stale,
+        unexpected,
+        listed: KAT_REPLY_NEEDS_RERECORD,
+        knownIds: KAT_REPLY_FIXTURES.map((fixture) => fixture.id),
+      })
+    : { ok: true, lines: [] };
+  for (const line of recorded.lines) console.info(line);
   await unregister();
-  process.exit(results.every((row) => row.ok) ? 0 : 1);
+  process.exit(recorded.ok && results.every((row) => row.ok) ? 0 : 1);
 }
 
 main().catch((err) => {

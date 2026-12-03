@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply is a single short bubble, answers the parent's confirmation directly, asks no new question, summarizes nothing, and uses no figures or places that would need tool grounding. It matches the rubric and the thread's English register.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "All three events are present with the day (tomorrow, set up in text 1), one time each with correct AM/PM (9 in the morning, 11 in the morning, 5 in the afternoon), the short place, and the right child. No streets, no invented ends or logistics, and no relative time repeated with the clock time. The opener \"full one\" is a light read adding no new fact. Each numbered text is one fact and fits in two short lines. Bold is none, which is fine. The \"Lu00e9a\" rendering is an encoding artifact of the name and does not change the facts.",
+    "score": 5
+  }
+}

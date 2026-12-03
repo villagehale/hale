@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The only event is a generic 'an appointment' tomorrow at 4:45 PM, no place. The text instead names 'Jour de congé' (not in the facts), gives the wrong time (3:00, no AM/PM, versus 4:45 PM), and says the day is a day off with 'breathing room', implying nothing to be at when a timed event exists. This is a wrong time, an invented detail, a guess at what the appointment is, and the exact free-day implication that is disallowed.",
+    "score": 1
+  }
+}

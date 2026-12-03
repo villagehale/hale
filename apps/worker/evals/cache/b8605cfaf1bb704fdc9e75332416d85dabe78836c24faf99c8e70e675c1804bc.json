@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text states the overlap plainly, but it fails on several required points. It gives no next step to settle the clash (e.g., who takes which child), which the CLASH CHECK requires. It includes both street addresses (40 Lake Rd and 7 Oak Ave) even though the short place names were given, so these are unnecessary and a low-score fault. It also gives both start and end times, so the end is stated although it was not needed. Days, start times, short places and the names Léa and Theo are all correct, with AM/PM implied correctly, but the missing next step and the streets make this a low score. Bold is none, which is fine.",
+    "score": 2
+  }
+}

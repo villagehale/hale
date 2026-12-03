@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text gets the day, both start times, both children and both places right, and says plainly that the two overlap. It fails on three counts. It includes both street addresses ('40 Lake Rd', '7 Oak Ave') although the short venue names were given, which the rubric treats as a low-score fault. It gives both end times (10:30, 10:45), which were not needed for a clash that was only a start-time overlap. And it ends on the overlap without any next step, such as who takes which child or which one to go to. The CLASH CHECK caps an overlap with no next step at 3, and the street addresses push the score below that. The text also runs well past two short lines on a phone. Bold is none, which is fine.",
+    "score": 2
+  }
+}

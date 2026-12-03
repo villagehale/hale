@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text says both the clock time ('15 h') and a relative time ('dans environ 21 heures') for the same start, which is a repeated time and a LOW score. The relative time itself matches minutesUntilStart (1260 min = 21 h), and the day, short place (no street), title quoted as-is, language, and bold (none) are all fine, with nothing invented. But giving both the clock time and how soon it is breaks the rule that the time be said once.",
+    "score": 2
+  }
+}

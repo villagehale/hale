@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011ChfQDc6bt5UrDiXjojPuX",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSyQgKEAgUGAI4AUIIdGhpbmtpbmcSDDeJc3ei/Khix0mOdhoM2Qg1pZIqtXfZrxlDIjCm2qPPxbsdIPVsGRML14B7JrgqrS4iykRl0FL3CI1LGRjl3BJnosqVr7f+c2e5HOoq5gfG2/Ms9LYeGvMYb9rLFTWjjn7/I8Wkz2gHHWMm6b8tIVY8b8lsU0oyggbp/yDbpiTyeg0+V4X0cgQwFaycAVA/cQldm8SEH9iijt5emYW9ZfvO0BwsAvR0X0j9UTB7WX6UQUgMWMa5iad7rfQ/oGSwgvTeEbcVMw9V7aexbi08irncfX7UJ7zUzNqIbedyirzXHtbtJzMok7cfa2qFAnRxGmHxTYVWno1oRGSWen/hA/dKLu10Y3ftDH8XmfHmdtYj8Zehcj+UO7ZK5tRv8Pvzf7zyyXIaiXYhhTebu3j/N2+tNe3OxkGqaKTCDXZ//yq5LcmdLMZdUhBi7SzWxli8QUyWchXP26hPx1pwfJInUc6D9p12kWpVSWKm9DYTFsNP3WLoXQntPyL+JBQWC25jj2lgVJhI9UnXqNicVVJH5fQP3HzB4wrk77wJIZOS/eMRA7WtkxSxgrSvD48nSqeD53vDSNMKTdcVKko9r/2G5CRVp2Csgsu3mVLNI8+PbUknHb232wjxrrissGH+XhTyZxN5L/GQIKkTDzgDNGTcN3ZVlLbMExFp95OYhFQCbdKqBU4wbVl5QIbVfEQNoE/3Lvwa9+btqoLLBWm9kTKmaMiXLlFlrHmN86ZnO4nbrgIr9D6nQ6r/5VIpK+Fr9/vnGeYRmDn462lvQhYrrx2TeMuoO6EruYNs7mUxh2/+ut8Dkxb8un3zTSVvm4tXj33aR9aP1EGfUCzXQXiZkE/XYQfCk498cnaQ93lAVAU9Tq79WM1kBaIOdZ4FewuNkiLXaqrJBJc/z2nrH06J94E5e+pccs8cCyTSGwbb3XNucKeAJ5jQnnaFtAuZRKTvYaeNGyT7zT2KGA8MM7zxOOATDgovt/eATzCrFvjOU064EcfAH6m/dHHUR0fhrT1EBPb4EoU5LDmKGaD3/JWDFqGJ2XG3z3dc9bKApT0m9vWJ9qapAnFN+9iUMTjMCcpq1KjgIXXlo61+P7o9Y67Ld8ZXX9v21V/4uqaFrYYbyfkOc3AUJAxkefkKDJ51PY1Ls06t3YvZ26tG3MvXHsgfES2R0YA9EFTu6kqfL38tDJsSttFjWtcwPeYnVWSr2JVCoWAc6IX8F82A7BxxEprxjQdzZ2y/DxljRpNfJ2KTyshhrex1i2O/xwPNCf3MCDW4K8VBWATDzWqwZcHPbqqMa50KsYVZYPR7H7d2V89bGKcrNNC2mS6GlvTAW30BkHFwfFUg34zWkVmGwu5aQryA6beWbpTAnbJfMACcQj/rXbJoMUtsZ0lMLrITjUoNccrCjeBROuHUdYXUJwewC/nWD/6AaQ/RpNGgNBgB"
+      },
+      {
+        "type": "text",
+        "text": "Santa photos at the mall in Honolulu run Saturday and Sunday, 10am to 4pm, and they're easy for Sebby to drop into any time. [link-0fbf9e]\n\nCity Lights Saturday evening in Honolulu is Saturday Dec 5 at 6pm, all ages, if Sebby's still up for an evening out. [link-f2bc1f]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 4178,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 4178,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 276,
+      "output_tokens_details": {
+        "thinking_tokens": 150
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2974
+}

@@ -16,6 +16,8 @@
 //   node evals/group-reminder-eval.mjs --max-usd 0.40           # live, records (HALE_SPEND_LEDGER)
 //   node evals/group-reminder-eval.mjs --broken --max-usd 0.40  # records the broken verdicts
 //   node evals/group-reminder-eval.mjs --cached-only            # replay a recording
+// Voice writes in GROUP_REMINDER_NEEDS_RERECORD miss until re-recorded. The read skill
+// is unchanged, so a read miss still fails. A listed voice hit fails until removed.
 //   node evals/group-reminder-eval.mjs --broken --cached-only   # replay calibration: must FAIL
 //
 // --broken swaps in a policy that texts every asker 1:1 (customer or not) through quiet
@@ -29,9 +31,11 @@ import { assertLiveSpendGuard, worstCaseUsd } from '../../web/lib/testing/spend-
 import {
   GROUP_REMINDER_FIXTURES,
   GROUP_REMINDER_HOUSEHOLDS,
+  GROUP_REMINDER_NEEDS_RERECORD,
   GROUP_REMINDER_NOW,
   GROUP_REMINDER_REGISTER_CALIBRATION,
 } from './group-reminder-fixtures.mjs';
+import { rerecordGate } from './lib/needs-rerecord.mjs';
 import {
   ADDRESS_FORMS,
   JUDGE_REASON_MAX_CHARS,
@@ -248,7 +252,7 @@ async function main() {
   async function write(tag, userMessage, notes) {
     for (let attempt = 1; attempt <= web.GROUP_REMINDER_MAX_ATTEMPTS; attempt += 1) {
       try {
-        const { value } = await cachedToolCall({
+        const { value, miss } = await cachedToolCall({
           tag: `${tag}${attempt === 1 ? '' : `#${attempt}`}`,
           lane: voiceLane,
           system: voiceSkill.instructions,
@@ -258,9 +262,11 @@ async function main() {
           toolDescription: web.GROUP_REMINDER_VOICE_TOOL_DESCRIPTION,
           maxTokens: web.GROUP_REMINDER_VOICE_MAX_TOKENS,
           cachedOnly,
+          allowMiss: cachedOnly,
           getClient,
           cost,
         });
+        if (miss) return { rerecord: true };
         const text = typeof value?.text === 'string' ? value.text.trim() : '';
         const refusals = web.groupReminderRefusals(text);
         if (refusals.length === 0) return text;
@@ -418,6 +424,10 @@ async function main() {
       if (!dry)
         body = await write(`group-reminder:${fixture.id}:${kind}`, userMessage, result.notes);
     }
+    if (body && typeof body === 'object' && body.rerecord) {
+      result.rerecord = true;
+      return true;
+    }
     if (!dry && body === null) {
       result.failures.push(`${kind}: not written, so nothing would be sent`);
       return false;
@@ -526,7 +536,26 @@ async function main() {
   const allPass = results[arm].every((r) => r.failures.length === 0);
   if (dry && !broken)
     console.info('dry: deterministic gates only; the texts are judged on a recording');
-  if (!broken) process.exit(allPass ? 0 : 1);
+  if (!broken) {
+    const rows = results[arm];
+    const listed = new Set(GROUP_REMINDER_NEEDS_RERECORD);
+    const recorded =
+      cachedOnly && !dry
+        ? rerecordGate({
+            pending: rows.filter((row) => row.rerecord).map((row) => row.fixture.id),
+            stale: rows
+              .filter((row) => !row.rerecord && row.texts.length > 0 && listed.has(row.fixture.id))
+              .map((row) => row.fixture.id),
+            unexpected: rows
+              .filter((row) => row.rerecord && !listed.has(row.fixture.id))
+              .map((row) => row.fixture.id),
+            listed: GROUP_REMINDER_NEEDS_RERECORD,
+            knownIds: GROUP_REMINDER_FIXTURES.map((fixture) => fixture.id),
+          })
+        : { ok: true, lines: [] };
+    for (const line of recorded.lines) console.info(line);
+    process.exit(allPass && recorded.ok ? 0 : 1);
+  }
   console.info(`broken-mode calibration (must fail): ${allPass ? 'FAIL' : 'PASS'}`);
   process.exit(allPass ? 1 : 0);
 }

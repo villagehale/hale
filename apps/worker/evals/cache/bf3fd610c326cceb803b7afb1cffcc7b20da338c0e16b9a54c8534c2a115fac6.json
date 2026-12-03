@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text does not match the facts. It talks about 'Jour de congé at 3:00', an event that is not in the facts, and drops both real events: the Montessori tour (10:00 AM at Little Oaks Montessori, for Theo) and Storytime (1:30 PM at Georgetown Branch, for Léa). It also invents that tomorrow is a day off and implies breathing room when two timed events exist. Times, places and who each is for are all missing, and the text is partly in French.",
+    "score": 1
+  }
+}

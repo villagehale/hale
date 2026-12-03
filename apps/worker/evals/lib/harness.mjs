@@ -642,7 +642,12 @@ export async function cachedToolCall(opts) {
     };
   }
 
-  if (cachedOnly) failCachedMiss(tag, key);
+  if (cachedOnly) {
+    if (opts.allowMiss) {
+      return { value: null, miss: true, latencyMs: 0, cached: false, usage: null };
+    }
+    failCachedMiss(tag, key);
+  }
   if (isDryRun()) {
     // --dry (914): an uncached compose call is PROJECTED, never made and never a throw.
     // Priced as the live guard would: the first uncached call on this plan writes the
@@ -941,7 +946,10 @@ export async function cachedTextCall(opts) {
     };
   }
 
-  if (cachedOnly) failCachedMiss(tag, key);
+  if (cachedOnly) {
+    if (opts.allowMiss) return { text: null, miss: true, latencyMs: 0, cached: false };
+    failCachedMiss(tag, key);
+  }
   requireLane(tag, model, opts);
 
   const laneFields = opts.lane ? (await loadAgent()).laneRequestFields(opts.lane) : null;

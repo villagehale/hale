@@ -1,0 +1,14 @@
+{
+  "value": {
+    "texts": [
+      "Sebby's toddler room visit at The Village Montessori in Glen Williams is in 40 minutes."
+    ]
+  },
+  "latencyMs": 1254,
+  "usage": {
+    "input_tokens": 208,
+    "output_tokens": 44,
+    "cache_read_input_tokens": 4423,
+    "cache_creation_input_tokens": 0
+  }
+}

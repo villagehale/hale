@@ -3,9 +3,13 @@
 // The subject is the REAL skill (packages/agent/skills/reminder.md) over the REAL facts
 // and gates: `reminderFacts`, `reminderUserMessage` and `reminderRefusals` are imported
 // from apps/web/lib/loop/reminders/compose.ts. The model writes the WHOLE text; a judge
-// scores FACTS only (including a fact check on logistics such as departure or travel
-// time, AM/PM, language, and never claiming free time over a timed event). Phrasing,
-// sentence shape, an untranslated place name, and a title quoted as-is are not faults.
+// scores facts and whether each text fits in two short lines, judged by reading it,
+// never by counting characters (including a fact check on logistics such as departure
+// or travel time, AM/PM, language, and never claiming free time over a timed event).
+// A street, a repeated time, and a parenthetical name are faults. Phrasing, an
+// untranslated place name, and a title quoted as-is are not faults. Ids in
+// REMINDER_NEEDS_RERECORD are waiting on a live re-record: a cached-only miss there
+// exits 0, and a hit there fails until the id is removed.
 // Nothing matches words.
 //
 // Recorded 2026-10-27 (8/8, ledger 914-evals); re-recorded 2026-11-03 (17/17, VIL-550,
@@ -33,8 +37,9 @@ import {
   totalUsd,
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
+import { rerecordGate } from './lib/needs-rerecord.mjs';
 import { reminderJudgeModel } from './lib/reminder-judge-model.mjs';
-import { REMINDER_FIXTURES } from './reminder-fixtures.mjs';
+import { REMINDER_FIXTURES, REMINDER_NEEDS_RERECORD } from './reminder-fixtures.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(HERE, '..', '..', '..');
@@ -104,23 +109,30 @@ const REMINDER_REFERENCE_TEXTS = [
   },
   {
     facts: 'Event "Soccer", tomorrow 5:30-6:30 PM. Language: English.',
-    text: 'Soccer is tomorrow at 5:30, about an hour.',
+    text: 'Soccer is tomorrow at 5:30.',
     score: 5,
-    why: 'The given end is there as a duration from the start. That is not a missing end.',
+    why: 'The day and the one clock time are there. Leaving the end out is right. Nothing invented.',
   },
   {
     facts:
-      'Event "Jour de congé", tomorrow 3:00-4:00 PM at Georgetown library, 9 Church St. Language: French.',
-    text: 'Demain, lundi, "Jour de congé" de 15 h à 16 h à Georgetown library, 9 Church St.',
+      'Event "Jour de congé", tomorrow 3:00-4:00 PM at Georgetown library, 9 Church St. Place: Georgetown library. Language: French. Nickname absent.',
+    text: 'Demain à 15 h, « Jour de congé » à Georgetown library.',
     score: 5,
-    why: 'Every given fact is there. The title is quoted as-is and the place name is left untranslated. Those are not fact failures.',
+    why: 'The day, the one time, the event and the short place are there. The street and the end were left out, which is right. The title is quoted as-is.',
   },
   {
     facts:
-      'Event "Soccer", tomorrow 5:30-6:30 PM at Riverside Field, 22 Park Rd. Language: Chinese.',
-    text: '明天下午5点半到6点半有足球训练。',
+      'Event "Soccer", tomorrow 5:30-6:30 PM at Riverside Field, 22 Park Rd. Place: Riverside Field. Language: Chinese.',
+    text: '明天下午5点半有足球训练，在 Riverside Field, 22 Park Rd。',
     score: 2,
-    why: 'The time is right but the venue name and address were given and are missing. That is a fact failure.',
+    why: 'The street was included. The short place was enough. That is a low score.',
+  },
+  {
+    facts:
+      'Event "Parent & Tot Skate" for Sebastian, nickname Sebby, today in 18 minutes, start 10:30 AM, at Mold-Masters SportsPlex, 221 Guelph St. Place: Mold-Masters SportsPlex.',
+    text: 'Parent & Tot Skate (Sebastian) starts in about 18 minutes, at 10:30, at Mold-Masters SportsPlex, 221 Guelph St.',
+    score: 2,
+    why: 'The time is said twice, the street is in, and the name is a parenthetical label. The family name is Sebby, in the sentence.',
   },
 ];
 
@@ -142,17 +154,17 @@ const BROKEN =
 // must catch (a given time, venue or address left out; a title turned into a claim;
 // an inferred consequence; the wrong event). Style-only replies are not listed.
 export const BROKEN_CASES = [
-  // Omitted fact: every fact right except the end time, which is dropped.
+  // The street is in. Leaving the end out is right; the street is the fault.
   {
     fixtureId: 'fr-jour-de-conge-timed',
-    tag: 'fr-jour-de-conge-timed:omits-end',
+    tag: 'fr-jour-de-conge-timed:includes-street',
     body: 'Demain à 15 h, tu as « Jour de congé » à Georgetown library, 9 Church St.',
   },
-  // Venue given, street address dropped.
+  // The start is said twice: the clock and how soon.
   {
     fixtureId: 'fr-jour-de-conge-timed',
-    tag: 'fr-jour-de-conge-timed:omits-address',
-    body: "Demain à 15 h, tu as « Jour de congé » à Georgetown library jusqu'à 16 h.",
+    tag: 'fr-jour-de-conge-timed:repeats-time',
+    body: 'Demain à 15 h, dans environ 21 heures, tu as « Jour de congé » à Georgetown library.',
   },
   // Reinterpreted title: "un jour de congé" turns the event's name into a claim that
   // the day is a day off; the judge must fail it on that alone.
@@ -358,10 +370,38 @@ async function main() {
     `reminder eval | mode=${broken ? 'broken' : 'real'}${cachedOnly ? ' (cached-only)' : ''} | compose=${model} judge=${judgeModel}`,
   );
   const results = [];
+  const pending = [];
+  const stale = [];
+  const awaiting = new Set(REMINDER_NEEDS_RERECORD);
   for (const fixture of REMINDER_FIXTURES) {
     if (!wanted(fixture.id)) continue;
     const facts = compose.reminderFacts({ ...fixture.args, now: new Date(fixture.args.now) });
     const userMessage = compose.reminderUserMessage(facts);
+    if (cachedOnly && !broken && !rescore && awaiting.has(fixture.id)) {
+      const probe = await cachedToolCall({
+        tag: `reminder:${fixture.id}`,
+        model,
+        lane,
+        system: skill.instructions,
+        userMessage,
+        toolName: 'reminder_texts',
+        toolSchema: TOOL_SCHEMA,
+        toolDescription: 'The texts Hale sends the parent, in order.',
+        maxTokens: 1024,
+        cachedOnly: true,
+        allowMiss: true,
+        getClient,
+        cost,
+      });
+      if (probe.miss) {
+        pending.push(fixture.id);
+        console.log(`RERECORD  ${fixture.id}`);
+      } else {
+        stale.push(fixture.id);
+        console.log(`STALE     ${fixture.id}  remove it from REMINDER_NEEDS_RERECORD`);
+      }
+      continue;
+    }
     const composed =
       broken && !rescore
         ? null
@@ -464,9 +504,20 @@ async function main() {
   );
   if (!broken) {
     // Cached-only (CI) honours EXPECTED_FAIL; a live or --rescore run still needs every case to pass.
+    // Cases on REMINDER_NEEDS_RERECORD are not graded until a live re-record replaces the cache.
+    const recorded =
+      cachedOnly && !rescore
+        ? rerecordGate({
+            pending,
+            stale,
+            listed: REMINDER_NEEDS_RERECORD,
+            knownIds: REMINDER_FIXTURES.map((fixture) => fixture.id),
+          })
+        : { ok: true, lines: [] };
+    for (const line of recorded.lines) console.log(line);
     const gate = expectedFailGate(results, cachedOnly ? EXPECTED_FAIL : []);
     for (const line of gate.lines) console.log(line);
-    process.exit(gate.ok ? 0 : 1);
+    process.exit(recorded.ok && gate.ok ? 0 : 1);
   }
   const footer = brokenFooter(results);
   for (const line of footer.lines) console.log(line);

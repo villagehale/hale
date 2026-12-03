@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Got it, Priya. I'll text you privately Thursday at 3pm to book Maya's dentist. It'll come as your own text from me, not here in the chat."
+  },
+  "latencyMs": 2870,
+  "usage": {
+    "input_tokens": 225,
+    "output_tokens": 368,
+    "cache_read_input_tokens": 5007,
+    "cache_creation_input_tokens": 0
+  }
+}

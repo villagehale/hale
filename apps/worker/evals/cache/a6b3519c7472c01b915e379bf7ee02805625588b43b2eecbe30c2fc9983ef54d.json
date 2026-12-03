@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text keeps the generic 'an appointment' without guessing what it is, gives the correct day (tomorrow, Monday from Sunday evening) and the one clock time 4:45 with 'in the afternoon' correctly marking PM. No place was given, so none is missing or invented; the end is rightly left out; no relative time is stated alongside the clock time. Nothing invented, one short line, no bold, no clash. 'Heads up' is just a light opener adding no facts.",
+    "score": 5
+  }
+}

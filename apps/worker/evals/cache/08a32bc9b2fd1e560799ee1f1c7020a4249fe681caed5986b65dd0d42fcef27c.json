@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The only event is an all-day PD Day tomorrow with no start time. The text invents a clock time ('at 3:00') for it, and also changes the event's name to 'Jour de congé' (no such name in the facts, and the language is English). It also presents the title as a consequence ('a day off') and adds 'breathing room', implying the family has nothing on, which is an unstated inference. Fact failures: invented clock time, changed title, unsupported inference.",
+    "score": 1
+  }
+}

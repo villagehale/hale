@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Got it, I'll remind Sam to bring the folding chairs tomorrow at 6:00 PM."
+  },
+  "latencyMs": 1168,
+  "usage": {
+    "input_tokens": 207,
+    "output_tokens": 43,
+    "cache_read_input_tokens": 5007,
+    "cache_creation_input_tokens": 0
+  }
+}
