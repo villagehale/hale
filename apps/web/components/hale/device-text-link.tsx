@@ -1,7 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { parsePortalSourceCode, platformFromUa, selectTextHaleHref } from '~/lib/text-hale-target';
+import { type MouseEvent, useEffect, useState } from 'react';
+import {
+  parsePortalSourceCode,
+  platformFromUa,
+  selectTextHaleHref,
+  textStartOpensComposer,
+} from '~/lib/text-hale-target';
+import { mintedTextStartHref } from '~/lib/text-start/browser';
 
 /**
  * A "Text Hale" anchor in the portal.
@@ -15,6 +21,7 @@ export function DeviceTextLink({
   smsNumber,
   prefill,
   source = null,
+  textStart = false,
   className,
   onClick,
   children,
@@ -24,6 +31,11 @@ export function DeviceTextLink({
   /** null opens the existing thread with no body. A string is the composer hello. */
   prefill: string | null;
   source?: string | null;
+  /**
+   * plan v2, read on the server. On, a composer tap mints a text-start token
+   * before it navigates. The painted href stays token-less, so no-JS is unchanged.
+   */
+  textStart?: boolean;
   className?: string;
   onClick?: () => void;
   children: React.ReactNode;
@@ -52,8 +64,40 @@ export function DeviceTextLink({
     );
   }, [smsNumber, prefill, source]);
 
+  async function openWithToken(event: MouseEvent<HTMLAnchorElement>) {
+    onClick?.();
+    const ua = typeof navigator === 'undefined' ? null : (navigator.userAgent ?? null);
+    if (prefill === null || !textStartOpensComposer(ua, smsNumber)) return;
+    event.preventDefault();
+    const fromUrl =
+      typeof window === 'undefined'
+        ? null
+        : parsePortalSourceCode(new URLSearchParams(window.location.search).get('s') ?? undefined);
+    let distinctId: string | null = null;
+    try {
+      const { default: posthog } = await import('posthog-js');
+      distinctId = posthog.get_distinct_id();
+    } catch {
+      distinctId = null;
+    }
+    const next = await mintedTextStartHref({
+      ua,
+      smsNumber,
+      prefill,
+      source: fromUrl ?? source,
+      distinctId,
+    });
+    window.location.assign(next);
+  }
+
+  const minting = textStart && prefill !== null;
+
   return (
-    <a href={href} className={className} onClick={onClick}>
+    <a
+      href={href}
+      className={className}
+      onClick={minting ? (event) => void openWithToken(event) : onClick}
+    >
       {children}
     </a>
   );

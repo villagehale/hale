@@ -337,25 +337,6 @@ export const OPS_PAGE_VOCABULARY = {
   signup_ask_order_unmarked: {},
   side_turn_claim_unreleased: {},
   parent_text_unanswered: {},
-  // VIL-717. No ack or late note reached the parent: the model could not write one, or an
-  // owed late note was finally dropped (Linq refused it, its send never confirmed, the line
-  // stayed held, it went stale) or its claim could not be given back.
-  ack_eta_unwritten: {
-    stage: ['read', 'ack', 'late_note'],
-    reason: [
-      'client_unavailable',
-      'skill_unavailable',
-      'model_failed',
-      'judge_unavailable',
-      'judge_failed',
-      'gate_exhausted',
-      'send_refused',
-      'send_unconfirmed',
-      'line_held',
-      'note_dropped',
-      'claim_stuck',
-    ],
-  },
   // VIL-728. A group chat went quiet: Hale reached the loop guard's cap with no seated
   // person speaking. `count` is how many Hale replies did it. No chat id, no family id.
   group_loop_guard_tripped: {},

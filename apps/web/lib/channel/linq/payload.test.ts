@@ -87,8 +87,8 @@ describe('parseLinqWebhook', () => {
 
   /**
    * A payload with no `is_group` is routed as a 1:1 text, as it always was. It is not
-   * RECORDED as one: Linq did not say, and "did not say" must reach the router as that
-   * (the holding line's `group_unknown` skip), not as a no.
+   * RECORDED as one: Linq did not say, and "did not say" must reach the router as that,
+   * not as a no.
    */
   it('keeps what Linq said about the group, and says nothing when Linq did not', () => {
     const unsaid = received();

@@ -236,11 +236,21 @@ export interface ChannelCoachRuntime {
  */
 export class ChannelTurnFailed extends Error {
   readonly draftedActionIds: readonly string[];
+  /**
+   * The turn wrote nothing: no tool call, no draft. The router leaves the job
+   * deferred so a later run can still answer. A turn that wrote is not this,
+   * because a re-drive would repeat the write.
+   */
+  readonly untouched: boolean;
 
-  constructor(message: string, options: { cause?: unknown; draftedActionIds: readonly string[] }) {
+  constructor(
+    message: string,
+    options: { cause?: unknown; draftedActionIds: readonly string[]; untouched?: boolean },
+  ) {
     super(message, { cause: options.cause });
     this.name = 'ChannelTurnFailed';
     this.draftedActionIds = options.draftedActionIds;
+    this.untouched = options.untouched ?? false;
   }
 }
 

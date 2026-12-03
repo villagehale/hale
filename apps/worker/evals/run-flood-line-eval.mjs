@@ -2,7 +2,7 @@
 //
 // The subject is the REAL skill (packages/agent/skills/flood-line.md) run through the REAL
 // forced-tool-JSON request shape apps/web/lib/channel/router/flood-line.ts builds,
-// REPLICATED here as run-holding-line-eval.mjs replicates holding-line.ts. The skill body
+// REPLICATED here, because that module sits behind the web app's `~/` alias. The skill body
 // and model routing are imported live, so a skill edit re-keys the cache.
 //
 // Usage (from apps/worker):

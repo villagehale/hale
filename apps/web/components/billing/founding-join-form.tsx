@@ -30,11 +30,14 @@ export function FoundingJoinForm({
   maxLabel,
   smsNumber = '',
   cancelled = false,
+  textStart = false,
 }: {
   plusLabel: string;
   maxLabel: string;
   smsNumber?: string;
   cancelled?: boolean;
+  /** plan v2, read on the server. Off, a new parent's text-start link does not mint. */
+  textStart?: boolean;
 }) {
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
@@ -214,6 +217,7 @@ export function FoundingJoinForm({
                 smsNumber={smsNumber}
                 prefill={hasThread === false ? PORTAL_INTAKE_PREFILL : null}
                 source={null}
+                textStart={textStart && hasThread === false}
               >
                 Text Hale
               </DeviceTextLink>

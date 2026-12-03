@@ -60,7 +60,7 @@ const lineJsonSchema = {
   required: ['line'],
 } as const;
 
-/** The production composer, on a lazily resolved client like the holding line's. */
+/** The production composer, on a lazily resolved client. */
 export function createFloodLine(client: () => AgentClient): FloodLineComposer {
   return {
     async compose(facts) {
