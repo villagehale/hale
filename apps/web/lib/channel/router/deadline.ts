@@ -61,6 +61,36 @@ export function withTimeout<T>(work: Promise<T>, ms: number, reason: string): Pr
 
 const turnScope = new AsyncLocalStorage<AbortSignal>();
 const deadlineAt = new WeakMap<AbortSignal, number>();
+const tailHoldMs = new WeakMap<AbortSignal, number>();
+
+/**
+ * How long a claim read and its send may keep going after the turn deadline.
+ * A fresh read is 12s and a send is 8s; two bubbles need the rest. The queue
+ * still expires the job at 180s, so a tail that itself hangs is still a timeout.
+ */
+export const TURN_TAIL_MS = 35_000;
+
+/** Let the claim read and the send finish after the deadline. Call it inside the
+ * turn, before the await that might cross the deadline. A later call can only
+ * lengthen the hold. */
+export function holdTurnForTail(ms = TURN_TAIL_MS): void {
+  const signal = turnScope.getStore();
+  if (!signal || ms <= 0) return;
+  const prev = tailHoldMs.get(signal) ?? 0;
+  if (ms > prev) tailHoldMs.set(signal, ms);
+}
+
+function tailDeadline(signal: AbortSignal): number | undefined {
+  const held = tailHoldMs.get(signal);
+  const at = deadlineAt.get(signal);
+  if (held === undefined || at === undefined) return undefined;
+  return at + held;
+}
+
+function tailCovers(signal: AbortSignal): boolean {
+  const until = tailDeadline(signal);
+  return until !== undefined && Date.now() < until;
+}
 
 /** The turn's deadline signal, remembering when it fires so a step can ask how much of
  * the turn is left before it starts (VIL-581: a claim read the turn cannot finish is
@@ -84,14 +114,39 @@ export function currentTurnSignal(): AbortSignal | undefined {
 }
 
 /** Throw when this turn's deadline has already fired, so a late path cannot
- * send after the drain has moved on. */
+ * send after the drain has moved on. A held tail is still live: the claim
+ * read and the send it pays for are allowed to finish. */
 export function assertTurnLive(): void {
   const signal = turnScope.getStore();
-  if (signal?.aborted) throw new DeadlineError(TURN_TIMEOUT);
+  if (signal?.aborted && !tailCovers(signal)) throw new DeadlineError(TURN_TIMEOUT);
 }
 
 export function turnSignalAborted(): boolean {
-  return turnScope.getStore()?.aborted === true;
+  const signal = turnScope.getStore();
+  return signal?.aborted === true && !tailCovers(signal);
+}
+
+/**
+ * The signal database queries should watch. It aborts with the turn, unless a
+ * tail is held, in which case it stays open until that tail runs out. Queries
+ * started under the turn signal itself would die at the deadline and the
+ * reply would never be recorded.
+ */
+export function turnQuerySignal(turn: AbortSignal): AbortSignal {
+  const child = new AbortController();
+  const arm = () => {
+    const until = tailDeadline(turn);
+    const wait = until === undefined ? 0 : until - Date.now();
+    if (wait > 0) {
+      const timer = setTimeout(() => child.abort(), wait);
+      if (typeof timer.unref === 'function') timer.unref();
+      return;
+    }
+    child.abort();
+  };
+  if (turn.aborted) arm();
+  else turn.addEventListener('abort', arm, { once: true });
+  return child.signal;
 }
 
 /**
@@ -127,23 +182,35 @@ export async function runTurnThen<T>(
 export function runTurn<T>(signal: AbortSignal, work: () => Promise<T>): Promise<T> {
   return turnScope.run(signal, () => {
     const pending = work();
-    if (signal.aborted) {
+    const giveUp = () => {
       void pending.catch(() => {});
-      return Promise.reject(new DeadlineError(TURN_TIMEOUT));
-    }
+      return new DeadlineError(TURN_TIMEOUT);
+    };
+    if (signal.aborted && !tailCovers(signal)) return Promise.reject(giveUp());
     return new Promise((resolve, reject) => {
-      const onAbort = () => {
-        void pending.catch(() => {});
-        reject(new DeadlineError(TURN_TIMEOUT));
+      let tailTimer: ReturnType<typeof setTimeout> | undefined;
+      const stop = () => {
+        if (tailTimer) clearTimeout(tailTimer);
+        signal.removeEventListener('abort', onAbort);
       };
-      signal.addEventListener('abort', onAbort, { once: true });
+      const onAbort = () => {
+        const until = tailDeadline(signal);
+        const wait = until === undefined ? 0 : until - Date.now();
+        if (wait > 0) {
+          tailTimer = setTimeout(() => reject(giveUp()), wait);
+          return;
+        }
+        reject(giveUp());
+      };
+      if (signal.aborted) onAbort();
+      else signal.addEventListener('abort', onAbort, { once: true });
       pending.then(
         (value) => {
-          signal.removeEventListener('abort', onAbort);
+          stop();
           resolve(value);
         },
         (err) => {
-          signal.removeEventListener('abort', onAbort);
+          stop();
           reject(err);
         },
       );

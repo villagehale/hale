@@ -129,8 +129,17 @@ import {
 } from '~/lib/channel/outbound-transport';
 import { observeParentLanguage } from '~/lib/channel/parent-language';
 import type { PlanOffer } from '~/lib/channel/plan/offer';
-import type { ClaimEnforceFailure, ClaimEnforcer } from '~/lib/channel/reconcile/claim-enforce';
-import { CLAIM_READ_MAX_BUDGET_MS } from '~/lib/channel/reconcile/claim-reader';
+import type {
+  ClaimEnforceFailure,
+  ClaimEnforceInput,
+  ClaimEnforcer,
+} from '~/lib/channel/reconcile/claim-enforce';
+import {
+  CLAIM_READ_FRESH_BUDGET_MS,
+  CLAIM_READ_MAX_BUDGET_MS,
+  CLAIM_READ_MIN_BUDGET_MS,
+  CLAIM_READ_SEND_RESERVE_MS,
+} from '~/lib/channel/reconcile/claim-reader';
 import type { ClaimShadow, CoachShadowAttempt } from '~/lib/channel/reconcile/claim-shadow';
 import { extractStateClaims } from '~/lib/channel/reconcile/claims';
 import {
@@ -193,10 +202,12 @@ import {
 import {
   assertTurnLive,
   currentTurnSignal,
+  holdTurnForTail,
   isCallTimeout,
   isTurnTimeout,
   runTurnThen,
   turnDeadlineSignal,
+  turnQuerySignal,
   turnRemainingMs,
   turnSignalAborted,
   withTimeout,
@@ -991,6 +1002,7 @@ export async function routeChannelMessage(
 ): Promise<RouterResult> {
   const deadlineMs = deps.turnDeadlineMs ?? TURN_DEADLINE_MS;
   const signal = turnDeadlineSignal(deadlineMs);
+  const queries = turnQuerySignal(signal);
   const trailed: Promise<unknown>[] = [];
   const turnDeps = detachWorkstream(deps, trailed);
   const wait: TurnWait = { end: async () => undefined, side: null };
@@ -1000,7 +1012,7 @@ export async function routeChannelMessage(
   try {
     const result = await runTurnThen(
       signal,
-      () => withQueryAbort(signal, () => routeChannelMessageInner(turnDeps, job, wait, handoff)),
+      () => withQueryAbort(queries, () => routeChannelMessageInner(turnDeps, job, wait, handoff)),
       [],
     );
     // The extract keeps running after the job returns. Holding the reference
@@ -3429,9 +3441,6 @@ async function runAgentTurn(
  */
 const MAX_RECONCILE_ATTEMPTS = 2;
 
-/** Time kept back from a claim read for the send that follows it. */
-const CLAIM_READ_SEND_RESERVE_MS = 10_000;
-
 /**
  * VIL-581 PR 3 · the claim reader could not read a composed reply. It is thrown AFTER
  * the coach ran, so its tool writes have landed: the turn is claimed and the coach is
@@ -3456,7 +3465,9 @@ type EnforcedAttempt = {
 };
 
 /** Read every model-written string this attempt can send, inside what is left of the
- * turn. A read the turn cannot finish is not started (the reader's `no_budget`). */
+ * turn. A turn that cannot fund the read runs it once more on a fresh short budget
+ * with thinking off (VIL-936). That second failure is still a claimed turn: nothing
+ * is sent, and the coach is not re-driven. */
 async function readCoachAttempt(
   deps: ChannelRouterDeps,
   turn: HandlerContext,
@@ -3470,7 +3481,13 @@ async function readCoachAttempt(
   );
   if (layout.body.trim() === '') return null;
   const remaining = turnRemainingMs();
-  const read = await deps.claimEnforcer.read(deps.database, {
+  const turnSignal = currentTurnSignal();
+  const funded =
+    remaining === undefined
+      ? CLAIM_READ_MAX_BUDGET_MS
+      : Math.min(CLAIM_READ_MAX_BUDGET_MS, remaining - CLAIM_READ_SEND_RESERVE_MS);
+  const fundable = funded >= CLAIM_READ_MIN_BUDGET_MS && turnSignal?.aborted !== true;
+  const request = {
     familyId: turn.familyId,
     parentUserId: turn.parentUserId,
     now: turn.now,
@@ -3481,16 +3498,44 @@ async function readCoachAttempt(
       activityFollowup: result.activityPromise?.subject ?? null,
       spotWatch: result.spotWatch?.label ?? null,
     },
-    signal: currentTurnSignal() ?? new AbortController().signal,
-    budgetMs:
-      remaining === undefined
-        ? CLAIM_READ_MAX_BUDGET_MS
-        : Math.min(CLAIM_READ_MAX_BUDGET_MS, remaining - CLAIM_READ_SEND_RESERVE_MS),
-  });
-  if (read.status === 'failed') {
-    throw new ClaimReadFailed(read.reason, result.draftedActionIds ?? []);
+  };
+  const read = fundable
+    ? await deps.claimEnforcer.read(deps.database, {
+        ...request,
+        signal: turnSignal ?? new AbortController().signal,
+        budgetMs: funded,
+      })
+    : await readClaimOnFreshBudget(deps, request);
+  const settled =
+    read.status === 'failed' && read.reason === 'no_budget' && fundable
+      ? await readClaimOnFreshBudget(deps, request)
+      : read;
+  if (settled.status === 'failed') {
+    throw new ClaimReadFailed(settled.reason, result.draftedActionIds ?? []);
   }
-  return { read, judged: judgeCoachRead(read, layout) };
+  return { read: settled, judged: judgeCoachRead(settled, layout) };
+}
+
+/** One fresh read, on its own signal, so the turn deadline cannot starve it. Holding
+ * the tail is synchronous and comes first: the deadline may fire during the await,
+ * and a hold taken after that abort cannot un-reject the turn. A deadline that has
+ * already won is left won. */
+async function readClaimOnFreshBudget(
+  deps: ChannelRouterDeps,
+  input: Omit<ClaimEnforceInput, 'signal' | 'budgetMs' | 'pace'>,
+): Promise<Awaited<ReturnType<ClaimEnforcer['read']>>> {
+  if (turnSignalAborted()) return { status: 'failed', reason: 'no_budget' };
+  holdTurnForTail();
+  deps.log.info(
+    { claimRead: 'fresh_budget', budgetMs: CLAIM_READ_FRESH_BUDGET_MS, pace: 'fast' },
+    'channel router: claim read on a fresh budget',
+  );
+  return deps.claimEnforcer.read(deps.database, {
+    ...input,
+    signal: AbortSignal.timeout(CLAIM_READ_FRESH_BUDGET_MS),
+    budgetMs: CLAIM_READ_FRESH_BUDGET_MS,
+    pace: 'fast',
+  });
 }
 
 /** A refused card title sends no card; a refused leave line is never sent. Named and

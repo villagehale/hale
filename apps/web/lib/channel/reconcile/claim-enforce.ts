@@ -11,11 +11,7 @@ import {
   billingClaimRows,
   loadClaimShadowContext,
 } from './candidate-rows';
-import {
-  type ClaimCandidateRow,
-  type ClaimCandidateSet,
-  buildClaimCandidates,
-} from './candidates';
+import { type ClaimCandidateRow, type ClaimCandidateSet, buildClaimCandidates } from './candidates';
 import {
   CLAIM_READ_MAX_BUDGET_MS,
   type ClaimReadFailure,
@@ -80,6 +76,8 @@ export interface ClaimEnforceInput {
   oneToOne?: true;
   signal: AbortSignal;
   budgetMs: number;
+  /** Forwarded to the reader. Absent on every call that is not a fresh retry. */
+  pace?: 'fast';
 }
 
 export interface ClaimEnforcer {
@@ -131,6 +129,7 @@ export function createClaimEnforcer(ports: ClaimEnforcerPorts): ClaimEnforcer {
         candidates,
         signal: input.signal,
         budgetMs: input.budgetMs,
+        ...(input.pace ? { pace: input.pace } : {}),
       });
       if (outcome.status === 'failed') {
         await reportClaimReadFailed(input.familyId, outcome.reason);

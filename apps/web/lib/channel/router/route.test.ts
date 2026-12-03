@@ -55,9 +55,14 @@ import {
 import type { LaneReading } from '~/lib/channel/off-domain/screen';
 import { type ClaimEnforcer, createClaimEnforcer } from '~/lib/channel/reconcile/claim-enforce';
 import { claimRowLabel } from '~/lib/channel/reconcile/claim-label';
-import type { ClaimReader } from '~/lib/channel/reconcile/claim-reader';
+import {
+  CLAIM_READ_FRESH_BUDGET_MS,
+  CLAIM_READ_MIN_BUDGET_MS,
+  type ClaimReader,
+} from '~/lib/channel/reconcile/claim-reader';
 import type { ClaimShadow } from '~/lib/channel/reconcile/claim-shadow';
 import type { ReconcileView } from '~/lib/channel/reconcile/reconcile';
+import { segmentSentences } from '~/lib/channel/reconcile/sentences';
 import { smsEncoding, smsSegments } from '~/lib/channel/sms-segments';
 import { setSharedSpokenLineWriter, speak } from '~/lib/channel/spoken-line';
 import type { SpotWatchIntent } from '~/lib/channel/spots/store';
@@ -8729,6 +8734,152 @@ describe('VIL-581 PR 3 · enforce: every claim a sentence makes must cite a row'
       const again = harness({ coach: rerun, turns, claimEnforcer: enforcer(failing()) });
       expect((await routeChannelMessage(again.deps, job())).status).toBe('already_answered');
       expect(rerun.calls).toBe(0);
+    });
+  });
+
+  describe('VIL-936 · a starved claim read still sends the reply the coach wrote', () => {
+    interface SeenRead {
+      budgetMs: number;
+      aborted: boolean;
+      pace?: 'fast';
+    }
+
+    function starvedReader(seen: SeenRead[]) {
+      return {
+        async read(input: Parameters<ClaimReader['read']>[0]) {
+          seen.push({
+            budgetMs: input.budgetMs,
+            aborted: input.signal.aborted,
+            ...(input.pace ? { pace: input.pace } : {}),
+          });
+          if (input.budgetMs < CLAIM_READ_MIN_BUDGET_MS || input.signal.aborted) {
+            return {
+              status: 'failed' as const,
+              reason: 'no_budget' as const,
+              attempts: 0 as const,
+              latencyMs: 0,
+              deadline: false,
+            };
+          }
+          // Longer than what is left of this turn. A retry that cannot outlive
+          // the deadline still sends nothing.
+          await new Promise((resolve) => setTimeout(resolve, 1_200));
+          const segments = segmentSentences(input.body, 'en');
+          return {
+            status: 'read' as const,
+            segments,
+            claims: [],
+            usage: { input: 0, output: 0 },
+            latencyMs: 1_200,
+            attempts: 1 as const,
+          };
+        },
+      };
+    }
+
+    it('sends the coach reply when the turn cannot fund the read', async () => {
+      const seen: SeenRead[] = [];
+      const coach: ChannelCoachRuntime = {
+        async respond() {
+          await new Promise((resolve) => setTimeout(resolve, 40));
+          return { reply: INTRO, planOffer: null, activityPromise: null, spotWatch: null };
+        },
+      };
+      const h = harness({
+        coach,
+        claimEnforcer: enforcer(starvedReader(seen)),
+        turnDeadlineMs: 800,
+      });
+
+      const result = await routeChannelMessage(h.deps, job());
+
+      expect(result.status).toBe('agent_replied');
+      expect(h.transport.bodies()).toEqual([INTRO]);
+      expect(h.turns.failed).toEqual([]);
+      expect(h.turns.deferred).toEqual([]);
+      expect(seen).toEqual([
+        {
+          budgetMs: CLAIM_READ_FRESH_BUDGET_MS,
+          aborted: false,
+          pace: 'fast',
+        },
+      ]);
+    });
+
+    it('retries one no_budget read on a fresh budget and sends the reply', async () => {
+      const seen: SeenRead[] = [];
+      let calls = 0;
+      const reader: ClaimReader = {
+        async read(input) {
+          calls += 1;
+          seen.push({
+            budgetMs: input.budgetMs,
+            aborted: input.signal.aborted,
+            ...(input.pace ? { pace: input.pace } : {}),
+          });
+          if (calls === 1) {
+            return {
+              status: 'failed',
+              reason: 'no_budget',
+              attempts: 0,
+              latencyMs: 0,
+              deadline: false,
+            };
+          }
+          return {
+            status: 'read',
+            segments: segmentSentences(input.body, 'en'),
+            claims: [],
+            usage: { input: 0, output: 0 },
+            latencyMs: 0,
+            attempts: 1,
+          };
+        },
+      };
+      const h = harness({
+        coach: scriptedCoach([{ reply: INTRO }]),
+        claimEnforcer: enforcer(reader),
+      });
+
+      const result = await routeChannelMessage(h.deps, job());
+
+      expect(result.status).toBe('agent_replied');
+      expect(h.transport.bodies()).toEqual([INTRO]);
+      expect(seen).toHaveLength(2);
+      expect(seen[0]?.budgetMs).toBeGreaterThanOrEqual(CLAIM_READ_MIN_BUDGET_MS);
+      expect(seen[1]).toEqual({
+        budgetMs: CLAIM_READ_FRESH_BUDGET_MS,
+        aborted: false,
+        pace: 'fast',
+      });
+    });
+
+    it('does not keep retrying a read that still has no budget, and sends nothing', async () => {
+      let calls = 0;
+      const reader: ClaimReader = {
+        async read() {
+          calls += 1;
+          return {
+            status: 'failed',
+            reason: 'no_budget',
+            attempts: 0,
+            latencyMs: 0,
+            deadline: false,
+          };
+        },
+      };
+      const h = harness({
+        coach: scriptedCoach([{ reply: INTRO }]),
+        claimEnforcer: enforcer(reader),
+      });
+
+      const result = await routeChannelMessage(h.deps, job());
+
+      expect(result.status).toBe('agent_failed');
+      expect(h.transport.bodies()).toEqual([]);
+      expect(calls).toBe(2);
+      expect(h.turns.failed.map((f) => f.reason)).toEqual(['claim_read_failed']);
+      expect(h.turns.deferred).toEqual([]);
     });
   });
 });

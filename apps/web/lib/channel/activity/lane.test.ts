@@ -850,3 +850,79 @@ describe('VIL-510 preferVenuePage', () => {
     ).toBe('https://blackcreek.ca/a');
   });
 });
+
+describe('a turn budget caps the live search (VIL-936)', () => {
+  it('asks for one search and one page when the budget fits one search', async () => {
+    const seen: Seen[] = [];
+    await createActivityFinder(
+      makeClient(
+        { ground: groundResult(2), compose: composeResult({ picks: [WHOLE_PICK] }) },
+        seen,
+      ),
+    ).find({ ...QUERY, subject: 'Cartwheels Gym Centre' }, { budgetMs: 30_000 });
+    expect(JSON.stringify(seen[0]?.tools)).toBe(
+      '[{"name":"web_search","type":"web_search_20250305","max_uses":1},{"name":"web_fetch","type":"web_fetch_20260209","max_uses":1}]',
+    );
+  });
+
+  it('skips the page pass when the budget cannot fund a second ground', async () => {
+    quiet();
+    let grounds = 0;
+    const finder = createActivityFinder(
+      makeClient({
+        ground: () => {
+          grounds += 1;
+          return groundResult(1);
+        },
+        compose: composeResult({ picks: [] }),
+      }),
+    );
+    expect(await finder.find(QUERY, { budgetMs: 30_000 })).toMatchObject({
+      found: false,
+      reason: 'no_picks',
+    });
+    expect(grounds).toBe(1);
+  });
+
+  it('returns over_budget when the budget aborts the search, and does not retry', async () => {
+    quiet();
+    let streams = 0;
+    const finder = createActivityFinder(
+      () =>
+        ({
+          messages: {
+            stream(_req: unknown, opts?: { signal?: AbortSignal }) {
+              streams += 1;
+              return {
+                finalMessage: () =>
+                  new Promise((_resolve, reject) => {
+                    const signal = opts?.signal;
+                    const abort = () => {
+                      const err = new Error('aborted');
+                      err.name = 'APIUserAbortError';
+                      reject(err);
+                    };
+                    if (!signal) {
+                      reject(new Error('no signal'));
+                      return;
+                    }
+                    if (signal.aborted) abort();
+                    else signal.addEventListener('abort', abort, { once: true });
+                  }),
+              };
+            },
+            async create() {
+              throw new Error('compose should not run');
+            },
+          },
+        }) as unknown as AgentClient,
+    );
+    const turn = new AbortController();
+    expect(await finder.find(QUERY, { budgetMs: 40, signal: turn.signal })).toEqual({
+      found: false,
+      reason: 'over_budget',
+    });
+    expect(streams).toBe(1);
+    expect(turn.signal.aborted).toBe(false);
+  });
+});

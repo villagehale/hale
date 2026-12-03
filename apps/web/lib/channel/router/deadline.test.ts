@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { DeadlineError, runTurn, runTurnThen, withTimeout } from './deadline';
+import {
+  DeadlineError,
+  assertTurnLive,
+  holdTurnForTail,
+  runTurn,
+  runTurnThen,
+  turnDeadlineSignal,
+  turnQuerySignal,
+  withTimeout,
+} from './deadline';
 
 describe('withTimeout', () => {
   it('rejects with the named reason when the work does not settle', async () => {
@@ -19,6 +28,45 @@ describe('runTurn', () => {
     const signal = AbortSignal.timeout(20);
     const pending = runTurn(signal, () => new Promise(() => {}));
     await expect(pending).rejects.toBeInstanceOf(DeadlineError);
+  });
+
+  it('a held tail lets the turn finish after the deadline and still send', async () => {
+    const signal = turnDeadlineSignal(30);
+    const pending = runTurn(signal, async () => {
+      holdTurnForTail(200);
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      assertTurnLive();
+      return 'sent';
+    });
+    await expect(pending).resolves.toBe('sent');
+    expect(signal.aborted).toBe(true);
+  });
+
+  it('a held tail still ends when the tail itself runs out', async () => {
+    const signal = turnDeadlineSignal(20);
+    const pending = runTurn(signal, () => {
+      holdTurnForTail(40);
+      return new Promise(() => {});
+    });
+    await expect(pending).rejects.toBeInstanceOf(DeadlineError);
+  });
+
+  it('the query signal stays open through a held tail and aborts when nothing is held', async () => {
+    const held = turnDeadlineSignal(30);
+    const queries = turnQuerySignal(held);
+    await runTurn(held, async () => {
+      holdTurnForTail(200);
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      expect(queries.aborted).toBe(false);
+      return 'ok';
+    });
+    expect(held.aborted).toBe(true);
+    expect(queries.aborted).toBe(false);
+
+    const bare = turnDeadlineSignal(20);
+    const bareQueries = turnQuerySignal(bare);
+    await expect(runTurn(bare, () => new Promise(() => {}))).rejects.toBeInstanceOf(DeadlineError);
+    expect(bareQueries.aborted).toBe(true);
   });
 });
 
