@@ -1,6 +1,6 @@
 import type { AgentClient } from '@hale/agent';
 import { pickLane } from '@hale/agent';
-import { type Database, type ProgramDomain, schema } from '@hale/db';
+import { type Database, type ProgramDomain, householdFamilyEvent, schema } from '@hale/db';
 import { and, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
 import { z } from 'zod';
 import { noteTaskCompleted } from '~/lib/analytics/product-hooks';
@@ -304,7 +304,7 @@ export async function cancelReminderHooksForRegistered(
     .where(
       and(
         eq(schema.familyEvents.familyId, familyId),
-        isNull(schema.familyEvents.deletedAt),
+        householdFamilyEvent(),
         gte(schema.familyEvents.startsAt, earliest),
         lte(schema.familyEvents.startsAt, latest),
       ),

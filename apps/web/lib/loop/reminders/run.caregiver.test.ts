@@ -129,6 +129,7 @@ function makeDeps(over: Partial<ReminderRunDeps> = {}) {
     loadNameLevel: async () => 'first_name',
     loadPrefs: async () => DEFAULT_LOOP_PREFS,
     parentPhone: async () => null,
+    registeredOpeningInstants: async () => new Set(),
     ...over,
   };
   return { deps, enqueued, marked, upserts, captures, audited };

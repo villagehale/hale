@@ -77,6 +77,8 @@ const DOORS: Record<string, Door> = {
   'apps/web/lib/party/reply.ts': 'scoped',
   'apps/web/lib/party/store.ts': 'scoped',
   'apps/web/lib/party/reminders.ts': 'scoped',
+  // VIL-937: finds household registration-open events to suppress their reminders.
+  'apps/web/lib/registration/already-in.ts': 'household',
   // source = 'placement'
   'apps/web/lib/channel/followup/run.ts': 'scoped',
   // joined through activity_bookings.event_id, reads `source` only
