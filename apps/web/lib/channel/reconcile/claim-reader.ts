@@ -53,6 +53,14 @@ export const CLAIM_READ_MAX_TOKENS = 2048;
 export const CLAIM_READ_MAX_BUDGET_MS = 15_000;
 /** Provisional: the recorded p95 sets it before anything enforces (PR 3). */
 export const CLAIM_READ_MIN_BUDGET_MS = 5_000;
+/** Time the router keeps back so the send after a read can finish. */
+export const CLAIM_READ_SEND_RESERVE_MS = 10_000;
+/**
+ * A read the turn can no longer fund (VIL-936). Short, and run with thinking
+ * off, so it finishes inside the tail the deadline still allows. Above the
+ * floor, and equal to the claim-read client's own timeout.
+ */
+export const CLAIM_READ_FRESH_BUDGET_MS = 12_000;
 /** Code points. A longer body is not read at all: a cut body would fail open. */
 export const CLAIM_READ_MAX_BODY_CHARS = 8_000;
 /** Code points. Inbound is context only, so a longer one is cut. */
@@ -108,6 +116,8 @@ export interface ClaimReadInput {
   signal: AbortSignal;
   /** The time the caller can give this read. */
   budgetMs: number;
+  /** 'fast' turns thinking off for this call. Absent, the lane's own thinking stands. */
+  pace?: 'fast';
 }
 
 export interface ReadClaim {
@@ -341,7 +351,11 @@ export function createClaimReader(deps: ClaimReaderDeps): ClaimReader {
       const skill = await loadCronSkill(CLAIM_READ_SKILL);
       const skillLane = pickLane(skill.meta.task);
       const lane: LaneConfig | null =
-        deps.thinking === 'off' ? withoutThinking(skillLane) : skillLane;
+        input.pace === 'fast'
+          ? (withoutThinking(skillLane) ?? skillLane)
+          : deps.thinking === 'off'
+            ? withoutThinking(skillLane)
+            : skillLane;
       if (!lane) return failed({ reason: 'lane_unavailable', err: 'none' }, 0);
 
       const locale = claimReadLocale(input.language);

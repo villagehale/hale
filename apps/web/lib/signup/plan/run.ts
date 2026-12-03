@@ -46,7 +46,13 @@ import { loginLinkExpiresAt } from '../login-link/code';
 import { mintFreshLoginLink } from '../login-link/store';
 import { BROWSER_USE_REGISTRATION_RESERVE_USD, signupSpendingCap } from '../run';
 import { releaseSignupHelpAttempt, signupHelpSlotReleaseEnabled } from '../signup-help-season';
-import { loadSignupIdentity, recordBrowserUseCost, reserveBrowserUseAllowance } from '../store';
+import {
+  type BrowserUseSessionCostRead,
+  browserUseSessionCostReader,
+  loadSignupIdentity,
+  recordBrowserUseCost,
+  reserveBrowserUseAllowance,
+} from '../store';
 import { takeoverLinkEnabled } from '../takeover/flag';
 import { TAKEOVER_MAX_ROUNDS, type TakeoverPurpose, takeoverPurpose } from '../takeover/purpose';
 import { lapseTakeover, letGoOfTakeover, markTakeoverQueued } from '../takeover/store';
@@ -227,6 +233,11 @@ export interface PlanRunDeps {
   prep?: PlanPrepDeps;
   /** VIL-718 · the takeover texts, their 1:1 door and clock. Undefined uses env wiring. */
   takeover?: TakeoverDeps;
+  /**
+   * Reads a session's real cost when a terminal run did not report one.
+   * Undefined uses the configured Browser Use API. Null never asks.
+   */
+  readSessionCost?: BrowserUseSessionCostRead | null;
 }
 
 export type PlanRunSummary =
@@ -679,6 +690,7 @@ async function runOnePlan(
   // run reached the provider; the row is what the notice states the terms from.
   let bound: Pick<SignupTermsRow, 'shown' | 'approved'> | null = null;
   let receipt: ReceiptResult | null = null;
+  const readCost = browserUseSessionCostReader(deps.readSessionCost);
   const end = async (
     requested: Omit<PlanOutcomeNotice, 'offerId' | 'familyId' | 'parentUserId'> & {
       costUsd?: string | null;
@@ -803,8 +815,8 @@ async function runOnePlan(
       });
     }
     if (runLetGoUnread) await pageRunUnread(ending.detail);
-    // An allowance whose run never started is released; a started one keeps its
-    // hold until the session's real cost replaces it.
+    // An allowance whose run never started is released. A started one settles to
+    // the session's real cost; a cost that cannot be read keeps the hold.
     const started = result.started ?? (held !== null || unreadMayHavePaid);
     const settled = result.sessionCostUsd ?? released ?? (allowanceHeld && !started ? '0' : null);
     await recordBrowserUseCost(database, {
@@ -813,6 +825,7 @@ async function runOnePlan(
       sessionCostUsd: settled,
       sessionId: runSessionId,
       now,
+      readCost,
     });
     // VIL-825. Hardened, a sign-up that may have charged is not given back as one never used.
     const mayHaveCharged = result.charged === 'unknown' && browserUseSignupHardeningEnabled();
@@ -1653,6 +1666,7 @@ async function parkAndTell(
     sessionCostUsd: result.sessionCostUsd,
     sessionId: result.sessionId,
     now,
+    readCost: browserUseSessionCostReader(deps.readSessionCost),
   });
   const kind: PlanNoticeKind = passwordRejected ? 'password_rejected' : 'options_mismatch';
   const facts = {

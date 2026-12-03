@@ -5,7 +5,7 @@ import { spendMonth } from '~/lib/memory/period';
 import { pageOps } from '~/lib/monitoring/failure-page';
 import { approvalWindow } from './approval';
 import { redactSignupAudit } from './audit';
-import type { BrowserUseApi } from './browser-use/client';
+import { type BrowserUseApi, browserUseApiFromEnv } from './browser-use/client';
 import { registrationMonthlySpendCapEnabled } from './browser-use/flag';
 import { signupProviderHost } from './consent';
 import { normalizeSession } from './forms/details';
@@ -1003,13 +1003,70 @@ export async function loadBusy(database: Database, familyId: string): Promise<Bu
 /** A cost as Browser Use writes it. Anything else is a cost that was not read. */
 const COST_USD = /^\d+(\.\d+)?$/;
 
+/** How many times a terminal run asks for its session cost before the hold stays. */
+export const BROWSER_USE_COST_READ_ATTEMPTS = 3;
+/** One read sits on the way to the parent's reply. Three of them must not stall it. */
+const BROWSER_USE_COST_READ_TIMEOUT_MS = 3_000;
+
+/** Reads GET /sessions/{id}/cost. A throw, or a cost that was not a cost, is unread. */
+export type BrowserUseSessionCostRead = (sessionId: string) => Promise<string | null>;
+
 /**
- * The Browser Use session's full cost (model, search, browser time, proxy),
- * read from GET /sessions/{id}/cost after its browser stopped. A run's own
- * totalCostUsd covers the model only. With the monthly cap on (VIL-870) it also
- * settles the offer's last reservation. A cost that was not read leaves that
- * reservation at its allowance, with the ended run's session kept for
- * {@link reconcileBrowserUseSpend}.
+ * The reader a terminal run uses when it did not report a session cost. An explicit reader
+ * wins, so a test never calls Browser Use. Otherwise the configured API, or null when the
+ * key is unset: nothing is asked, and the hold stays.
+ */
+export function browserUseSessionCostReader(
+  explicit?: BrowserUseSessionCostRead | null,
+): BrowserUseSessionCostRead | null {
+  if (explicit !== undefined) return explicit;
+  const configured = browserUseApiFromEnv(process.env, (url, init) =>
+    fetch(url, { ...init, signal: AbortSignal.timeout(BROWSER_USE_COST_READ_TIMEOUT_MS) }),
+  );
+  if (!configured.api) return null;
+  const api = configured.api;
+  return async (sessionId) => (await api.getSessionCost(sessionId)).totalCostUsd;
+}
+
+function reportedCost(sessionCostUsd: string | null): string | null {
+  return sessionCostUsd !== null && COST_USD.test(sessionCostUsd) ? sessionCostUsd : null;
+}
+
+/** The offer's newest reservation is already a real cost. A later settle must not add another. */
+async function latestReservationSettled(database: Database, offerId: string): Promise<boolean> {
+  const spend = schema.browserUseSpend;
+  const [row] = await database
+    .select({ settledAt: spend.settledAt })
+    .from(spend)
+    .where(eq(spend.offerId, offerId))
+    .orderBy(desc(spend.id))
+    .limit(1);
+  return row?.settledAt != null;
+}
+
+async function readCostWithRetries(
+  read: BrowserUseSessionCostRead,
+  sessionId: string,
+): Promise<string | null> {
+  for (let attempt = 0; attempt < BROWSER_USE_COST_READ_ATTEMPTS; attempt += 1) {
+    try {
+      const cost = reportedCost(await read(sessionId));
+      if (cost !== null) return cost;
+    } catch {
+      // A failed read is a cost that was not read. The next attempt asks again.
+    }
+  }
+  return null;
+}
+
+/**
+ * Replaces a run's held allowance with the session's real cost (model, search, browser time,
+ * proxy). The cost the run reported wins. When it reported none and a session exists, the cost
+ * is read from Browser Use, {@link BROWSER_USE_COST_READ_ATTEMPTS} times, and only then does
+ * the allowance stay. A cost of `0` releases a run that never started. With the monthly cap on
+ * (VIL-870) the offer's last open reservation is settled the same way; a cost still unread
+ * keeps that session for {@link reconcileBrowserUseSpend}. Settling a reservation that is
+ * already settled does nothing, so a second ending cannot count the cost twice.
  */
 export async function recordBrowserUseCost(
   database: Database,
@@ -1020,12 +1077,23 @@ export async function recordBrowserUseCost(
     /** The session of the run that ended, when one is known. */
     sessionId: string | null;
     now: Date;
+    /** Reads the session cost when the run did not report one. Null: do not ask. */
+    readCost?: BrowserUseSessionCostRead | null;
   },
 ): Promise<void> {
-  const costUsd =
-    input.sessionCostUsd !== null && COST_USD.test(input.sessionCostUsd)
-      ? input.sessionCostUsd
-      : null;
+  const monthly = registrationMonthlySpendCapEnabled();
+  if (monthly && (await latestReservationSettled(database, input.offerId))) return;
+
+  let costUsd = reportedCost(input.sessionCostUsd);
+  if (costUsd === null && input.sessionId && input.readCost) {
+    costUsd = await readCostWithRetries(input.readCost, input.sessionId);
+    if (costUsd === null) {
+      console.warn(
+        { offerId: input.offerId, attempts: BROWSER_USE_COST_READ_ATTEMPTS, kept: 'allowance' },
+        'browser use spend: session cost unread, hold kept',
+      );
+    }
+  }
   if (costUsd !== null) {
     await database
       .update(schema.authorizedSignupOffers)
@@ -1037,7 +1105,7 @@ export async function recordBrowserUseCost(
         ),
       );
   }
-  if (!registrationMonthlySpendCapEnabled() || (costUsd === null && input.sessionId === null)) {
+  if (!monthly || (costUsd === null && input.sessionId === null)) {
     return;
   }
   const spend = schema.browserUseSpend;
@@ -1070,9 +1138,9 @@ function spendUsd(row: { total: string | null } | undefined): number {
 
 /**
  * Everything Browser Use registrations have cost or hold reserved, across every
- * family: the sum of `browser_use_cost_usd` (migration 0175). A run in flight
- * or handed to a parent with a live browser counts at its reserved allowance
- * until its real session cost replaces it.
+ * family: the sum of `browser_use_cost_usd` (migration 0175). A run still in
+ * flight counts at its reserved allowance until it ends and its real session
+ * cost replaces it.
  */
 export async function browserUseRegistrationSpendUsd(database: Database): Promise<number> {
   const [row] = await database
@@ -1233,7 +1301,7 @@ export async function reconcileBrowserUseSpend(
       ),
     );
   const due = await database
-    .select({ id: spend.id, sessionId: spend.sessionId })
+    .select({ id: spend.id, sessionId: spend.sessionId, offerId: spend.offerId })
     .from(spend)
     .where(
       and(
@@ -1243,7 +1311,11 @@ export async function reconcileBrowserUseSpend(
       ),
     );
   const read = await Promise.all(
-    due.map(async (row) => ({ id: row.id, costUsd: await readSessionCost(api, row.sessionId) })),
+    due.map(async (row) => ({
+      id: row.id,
+      offerId: row.offerId,
+      costUsd: await readSessionCost(api, row.sessionId),
+    })),
   );
   let settled = 0;
   for (const row of read) {
@@ -1254,6 +1326,21 @@ export async function reconcileBrowserUseSpend(
       .where(and(eq(spend.id, row.id), unsettled))
       .returning({ id: spend.id });
     settled += written.length;
+    // A later flag-off reserve sums the offer column. Only this offer's newest row may
+    // write it: an older session settling late must not replace a newer hold.
+    if (written.length > 0 && row.offerId !== null) {
+      const [newer] = await database
+        .select({ id: spend.id })
+        .from(spend)
+        .where(and(eq(spend.offerId, row.offerId), sql`${spend.id} > ${row.id}`))
+        .limit(1);
+      if (!newer) {
+        await database
+          .update(schema.authorizedSignupOffers)
+          .set({ browserUseCostUsd: row.costUsd, updatedAt: input.now })
+          .where(eq(schema.authorizedSignupOffers.id, row.offerId));
+      }
+    }
   }
   const unread = read.filter((row) => row.costUsd === null).length;
   console.info({ settled, unread }, 'browser use spend: ended runs reconciled');

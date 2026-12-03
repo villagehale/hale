@@ -15,9 +15,11 @@ import {
   AskOrderUnmarked,
   BROWSER_USE_COST_FINAL_AFTER_MS,
   BROWSER_USE_COST_GIVE_UP_MS,
+  BROWSER_USE_COST_READ_ATTEMPTS,
   askStamp,
   browserUseMonthSpendUsd,
   browserUseRegistrationSpendUsd,
+  browserUseSessionCostReader,
   loadLastAsked,
   loadPendingOffer,
   loadPendingOffers,
@@ -756,6 +758,12 @@ describe('the month cap on Browser Use registrations (VIL-870)', () => {
     expect(await ledger()).toEqual([
       { offerId: offer.offerId, costUsd: '0.412000', sessionId: null, settled: true },
     ]);
+    // The all-time reserve sums the offer column. A cron settle writes it there too.
+    const [stored] = await db.database
+      .select({ costUsd: schema.authorizedSignupOffers.browserUseCostUsd })
+      .from(schema.authorizedSignupOffers)
+      .where(eq(schema.authorizedSignupOffers.id, offer.offerId));
+    expect(stored?.costUsd).toBe('0.412000');
     // Read once: a later answer changes nothing.
     await reconcileBrowserUseSpend(db.database, { api, now: final });
     expect(asked).toHaveLength(4);
@@ -779,6 +787,11 @@ describe('the month cap on Browser Use registrations (VIL-870)', () => {
     expect(await ledger()).toEqual([
       { offerId: offer.offerId, costUsd: '0.050000', sessionId: null, settled: true },
     ]);
+    const [stored] = await db.database
+      .select({ costUsd: schema.authorizedSignupOffers.browserUseCostUsd })
+      .from(schema.authorizedSignupOffers)
+      .where(eq(schema.authorizedSignupOffers.id, offer.offerId));
+    expect(stored?.costUsd).toBe('0.050000');
   });
 
   it('a cost still unread after a week is not asked for again and keeps the allowance', async () => {
@@ -920,5 +933,138 @@ describe('the month cap on Browser Use registrations (VIL-870)', () => {
       await db.exec('alter table browser_use_spend_absent rename to browser_use_spend');
     }
     expect(posted).toEqual([]);
+  });
+
+  it('reads a missing session cost, and keeps the hold only after the reads fail', async () => {
+    vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, '');
+    const offer = await anOffer();
+    await reserve(offer, AT, 5);
+    const answers = [null, 'nope', '0.015000'];
+    const readCost = vi.fn(async () => answers.shift() ?? null);
+    await recordBrowserUseCost(db.database, {
+      ...offer,
+      sessionCostUsd: null,
+      sessionId: 's-1',
+      now: AT,
+      readCost,
+    });
+    expect(readCost).toHaveBeenCalledTimes(3);
+    expect(await browserUseRegistrationSpendUsd(db.database)).toBeCloseTo(0.015);
+
+    const again = await anOffer();
+    await reserve(again, AT, 5);
+    const fail = vi.fn(async () => {
+      throw new Error('upstream');
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await recordBrowserUseCost(db.database, {
+      ...again,
+      sessionCostUsd: null,
+      sessionId: 's-2',
+      now: AT,
+      readCost: fail,
+    });
+    expect(fail).toHaveBeenCalledTimes(BROWSER_USE_COST_READ_ATTEMPTS);
+    expect(await browserUseRegistrationSpendUsd(db.database)).toBeCloseTo(5.015);
+    expect(warn).toHaveBeenCalledWith(
+      { offerId: again.offerId, attempts: BROWSER_USE_COST_READ_ATTEMPTS, kept: 'allowance' },
+      'browser use spend: session cost unread, hold kept',
+    );
+  });
+
+  it('settling the same offer twice replaces the cost and does not add it', async () => {
+    vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, '');
+    const offer = await anOffer();
+    await reserve(offer, AT, 5);
+    await settle(offer, '0.020000', AT);
+    await settle(offer, '0.020000', AT);
+    expect(await browserUseRegistrationSpendUsd(db.database)).toBeCloseTo(0.02);
+    await settle(offer, '0.030000', AT);
+    expect(await browserUseRegistrationSpendUsd(db.database)).toBeCloseTo(0.03);
+  });
+
+  it('settling a month row twice does not count the cost twice', async () => {
+    const offer = await anOffer();
+    await reserve(offer, AT, 5);
+    const readCost = vi.fn(async () => '0.020000');
+    await recordBrowserUseCost(db.database, {
+      ...offer,
+      sessionCostUsd: null,
+      sessionId: 'bu-session-1',
+      now: AT,
+      readCost,
+    });
+    await recordBrowserUseCost(db.database, {
+      ...offer,
+      sessionCostUsd: '0.050000',
+      sessionId: 'bu-session-1',
+      now: AT,
+      readCost,
+    });
+    expect(readCost).toHaveBeenCalledTimes(1);
+    expect(await monthUsd(AT)).toBeCloseTo(0.02);
+    expect(await ledger()).toEqual([
+      { offerId: offer.offerId, costUsd: '0.020000', sessionId: null, settled: true },
+    ]);
+    const [stored] = await db.database
+      .select({ costUsd: schema.authorizedSignupOffers.browserUseCostUsd })
+      .from(schema.authorizedSignupOffers)
+      .where(eq(schema.authorizedSignupOffers.id, offer.offerId));
+    expect(stored?.costUsd).toBe('0.020000');
+  });
+
+  it('a cost of zero releases a run that never started', async () => {
+    const offer = await anOffer();
+    await reserve(offer, AT, 5);
+    await recordBrowserUseCost(db.database, {
+      ...offer,
+      sessionCostUsd: '0',
+      sessionId: null,
+      now: AT,
+    });
+    expect(await monthUsd(AT)).toBe(0);
+    const rows = await ledger();
+    expect(rows).toHaveLength(1);
+    expect(Number(rows[0]?.costUsd)).toBe(0);
+    expect(rows[0]?.settled).toBe(true);
+  });
+
+  it('an older session settling late does not replace a newer hold', async () => {
+    const offer = await anOffer();
+    await reserve(offer, AT, 5);
+    await settle(offer, null, AT, 'old-session');
+    await reserve(offer, AT, 5);
+    const final = new Date(AT.getTime() + BROWSER_USE_COST_FINAL_AFTER_MS);
+    const { api } = costApi(() => cost('0.010000'));
+    expect(await reconcileBrowserUseSpend(db.database, { api, now: final })).toEqual({
+      skipped: null,
+      settled: 1,
+      unread: 0,
+    });
+    const [stored] = await db.database
+      .select({ costUsd: schema.authorizedSignupOffers.browserUseCostUsd })
+      .from(schema.authorizedSignupOffers)
+      .where(eq(schema.authorizedSignupOffers.id, offer.offerId));
+    expect(stored?.costUsd).toBe('5.000000');
+    expect(await monthUsd(AT)).toBeCloseTo(5.01);
+  });
+
+  it('asks Browser Use for the session cost only when a key is configured', async () => {
+    vi.stubEnv('BROWSER_USE_API_KEY', '');
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    expect(browserUseSessionCostReader()).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    vi.stubEnv('BROWSER_USE_API_KEY', 'test-key');
+    expect(browserUseSessionCostReader(null)).toBeNull();
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      asked.push(String(url));
+      return Response.json({ totalCostUsd: '0.020000' });
+    });
+    const read = browserUseSessionCostReader();
+    expect(await read?.('bu-session-1')).toBe('0.020000');
+    expect(asked).toEqual(['https://api.browser-use.com/api/v4/sessions/bu-session-1/cost']);
   });
 });
