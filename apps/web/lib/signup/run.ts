@@ -91,10 +91,12 @@ import {
   signupHelpSlotReleaseEnabled,
 } from './signup-help-season';
 import {
+  type BrowserUseSessionCostRead,
   type PendingSignupOffer,
   type SendStamp,
   armSignupAuthorization,
   askStamp,
+  browserUseSessionCostReader,
   loadBusy,
   loadPendingOfferForFamily,
   loadSignupIdentity,
@@ -180,6 +182,11 @@ export interface SignupRunDeps {
    * that absence is returned as `not_configured`.
    */
   browserUseSignup?: BrowserUseSignupRunner | null;
+  /**
+   * Reads a session's real cost when a terminal run did not report one.
+   * Undefined uses the configured Browser Use API. Null never asks.
+   */
+  readSessionCost?: BrowserUseSessionCostRead | null;
   /**
    * When Browser Use was skipped because the seasonal allowance is spent, the
    * numbers the reply model restates. Production sets this internally.
@@ -1262,6 +1269,7 @@ async function runBrowserUseBranch(
     resetsOn: string;
   },
 ): Promise<BrowserUseBranchResult> {
+  const readCost = browserUseSessionCostReader(deps.readSessionCost);
   let allowanceHeld = false;
   // A throw that does not say which session it had created may have started one:
   // its hold stays until a real cost replaces it.
@@ -1298,8 +1306,9 @@ async function runBrowserUseBranch(
       });
     }
     // No Browser Use session ever started (setup failed or the engine threw
-    // before a run): release the held allowance. A started session keeps its
-    // hold until its real cost replaces it.
+    // before a run): release the held allowance. A started session settles to
+    // the cost it reported, or to the cost read from its session. A cost that
+    // cannot be read keeps the hold.
     const settledCostUsd =
       handoff.sessionCostUsd ??
       (allowanceHeld && !sessionMayExist && handoff.sessionId === null && handoff.runId === null
@@ -1311,6 +1320,7 @@ async function runBrowserUseBranch(
       sessionCostUsd: settledCostUsd,
       sessionId: handoff.sessionId,
       now: input.now,
+      readCost,
     });
     const seasonSlot = await releaseUnusedSeasonSlot(database, input, ctx, handoff, {
       claimed: seasonClaimed,
@@ -1437,8 +1447,9 @@ async function runBrowserUseBranch(
 
   // Production reserve for Browser Use registrations. The run's worst-case
   // allowance is held on this offer before it starts, under a lock, and
-  // replaced by the real session cost when the browser stops. A live-view
-  // handoff keeps the allowance, so total spend never passes the reserve.
+  // replaced by the real session cost when the run ends. A cost the run did
+  // not report is read from Browser Use; only a cost that cannot be read
+  // keeps the allowance, so total spend never passes the reserve.
   const reserved = await reserveBrowserUseAllowance(database, {
     offerId: ctx.offerId,
     familyId: input.familyId,
@@ -1469,6 +1480,7 @@ async function runBrowserUseBranch(
         sessionCostUsd: '0',
         sessionId: null,
         now: input.now,
+        readCost,
       });
       return {
         skipped: 'season_cap',
