@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011Che8pyU5kGpLt6XN3Tgjw",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSkwcKEAgUGAI4AUIIdGhpbmtpbmcSDJRgkIzCJBZa6VInKxoMl16ZTbD+HyyQwCXTIjAkPv1t+tKIj8+LRVFvFJmU8INLHOGJgsDwfBVShD0U7zDFuDgE8y5BfdYoZmqxkxYqsAbMs/YjiUMBe2BDZRVeCSuz/lnFuWiTTwzECPcy0mSW1LtdspGZQOW4Nqw9TOH14VGi/L8ddDjkcRT5TjgEUTHida13W73sk7szvW59vbIDzV48L0Jl/6GZ8FxS9S17/R23RL+UZFbH1j+GHeskdF9UR7oXwaDy3sMtqxlH9smQTQNy8NwM4GxJZbOFQmhEdWadmUY917gPGN7Qqwrs/JmDqnSX5akFIlJ42asrglVX/FfqEN6eXJ1LNLEhO2Osk8IsUFJqH3y5zSFFij2L/0pkK5Tvkd5HZe4RU7MrqHFNGTGB0HaABtabzz1ofarqAp9uyJKCOK9qrpsLmc6tqc5TSok1yMwvKZGKgGqRmGv8yiFgyI8bhxpY7UWLjFizAknP1AV67xQuXPkXvCube9RlAF706bGvWU6WvuU8wzDq2EURN9sA3xl+wNu+oehiQrAz8Uc/T3EWFaxzyAUJLGLJp+xADr99Zn5DpkE+uHGI/qTtk0egxX+/jDSSSpJrQfwGA6jVWuxfUAx6tYUz3nv2BFWy507FfX2KKopsgMc74LCcKDbybQlrBfywHWOme+R35OfYFoFAPCPUqTkHQrpcJs8gEtqqR2muncHrQTM3vOhXfd+OqlGt+4Ty60zsJR5/Zq1yoDmlrrDYZZaVjpKTZIc8Fw4SeWc5i3A2B/i1LlQsMQcgcRRvm6WbN2+HFCEOUp+OIytyVapDTQb2S0gT/TMtWAJx0exNSbVax3ZN/b1vvELTI4ahysidXEOq6chJSAEsKQ235EqOMPHyLoAFeVRFPAul8xtRrFhFdHemW39DpvWFxrWdZ+74sR6HfbSNxcrBSFdMJ4CccGUfyAZCb6RSkR8eH/6Xy1ZgpdnofQpE2eNMtq5uwNL/LuaFJuMclEkzif7//QW2WdWmk4x+S78vggDnp2O6ZixwI2XN8yGgt85Gy3I4xTHNaataWrRBnPMfiEExvaZIpatPyx46gQjjmThWOZxDUstFuWlWphwzLm3HBvEQSYolmBh6aPOd1EpATGzr5Sy3bQyl/BUIBN9S8lTQXiehmscUXcNSDYwwHBk1HNcqS1DH6lIoa9IYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "周日下午有 Danforth Library 的 Toddler music circle，11月15日（周日）2:00，室内、免费，适合1到3岁，正好适合你家宝宝。[link-60f088]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2385,
+      "cache_read_input_tokens": 22386,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 2385,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 160,
+      "output_tokens_details": {
+        "thinking_tokens": 91
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

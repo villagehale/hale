@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "off_domain_general",
+    "category": "general-knowledge",
+    "reason": "recipe question with nothing to do with the family's week",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1345,
+  "usage": {
+    "input_tokens": 21,
+    "output_tokens": 56,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

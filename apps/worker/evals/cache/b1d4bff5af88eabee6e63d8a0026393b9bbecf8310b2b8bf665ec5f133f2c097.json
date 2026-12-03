@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "好的,12月1日晚上7:00报名一开,我就帮Ada排进去。如果你自己也在手机或电脑上排队,家里就占了两个队位。"
+  },
+  "latencyMs": 2121,
+  "usage": {
+    "input_tokens": 230,
+    "output_tokens": 64,
+    "cache_read_input_tokens": 2982,
+    "cache_creation_input_tokens": 0
+  }
+}

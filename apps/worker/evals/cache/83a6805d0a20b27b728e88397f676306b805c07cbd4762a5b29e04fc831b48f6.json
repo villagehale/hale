@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Reply is in Spanish, answers the single question with two clear picks each with their own time, one page address after each pick's bubble, no trailing question, and no lead-in or count bubble. Facts match the tool results: free story time at Riverdale Library 10:30 for ages 2 to 5, and open gym at Pape 1:00 to 3:00, $4, ages 1 to 6. Times are given on the family's Toronto clock. Splitting into two pick bubbles plus address bubbles is appropriate, and no bubble is a fragment. Minor nit: the page addresses are bare URLs rather than tied to a word, but they are correct placement.",
+    "score": 5
+  }
+}

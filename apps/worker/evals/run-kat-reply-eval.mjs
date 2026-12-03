@@ -534,10 +534,29 @@ async function main() {
       )
       .read(fixture.input);
     const screenMs = Date.now() - screenStarted;
-    // Reported, not graded here: this eval grades the coach's answer. A text the
-    // screen sends elsewhere is answered by that lane in production, which the summary
-    // names so the routing is a visible decision rather than a silent pass.
+    // Barton's routing rule (2026-10-12): a question about a kid's activity, venue or
+    // registration (hours included) reaches the coach; a pure weather or other non-kid
+    // question may go to the general answer, which the model writes. A case either
+    // expects the coach (the screen must say in_domain) or names the lane it expects
+    // (`expectRoute`), and then only the screen's reading is graded here: that lane's own
+    // answer is graded by its own evals.
     const routedTo = screened.lane === 'in_domain' ? null : `${screened.lane}/${screened.category}`;
+    if (fixture.expectRoute) {
+      if (screened.lane !== fixture.expectRoute) {
+        failures.push(`screen sent it to ${screened.lane}, wanted ${fixture.expectRoute}`);
+      }
+      return {
+        fixture,
+        draw,
+        reply: `(answered by the ${screened.lane} lane)`,
+        calls: [],
+        firstBubbleMs: screenMs,
+        modelMs: [screenMs],
+        failures,
+        routedTo,
+      };
+    }
+    if (screened.lane !== 'in_domain') failures.push(`screen sent it to ${screened.lane}`);
     const pre = preCoachMs(screenMs);
     const startedAt = Date.now();
     let firstBubbleMs = 0;

@@ -11,6 +11,7 @@ describe('Kat reply structural gate', () => {
       'K3',
       'K4',
       'K5',
+      'K5b',
       'K6',
       'K7',
       'K8',

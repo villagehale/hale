@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Answers the question directly. It gives Saturday's soccer practice with the correct time and place, then offers the verified find whole: the exact title, venue, matching date, and the URL from offerable, which is an all-ages fit. The weather aside is grounded in the forecast (0% rain, 29°C), but 'sunny' slightly overreads a precipitation figure and the clause is a bit of padding. That is one small blemish.",
+    "score": 4
+  }
+}

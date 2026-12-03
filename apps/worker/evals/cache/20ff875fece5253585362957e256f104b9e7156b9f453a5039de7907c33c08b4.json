@@ -1,0 +1,62 @@
+{
+  "response": {
+    "id": "msg_011CheAVwi7vSAAZMLkRw2hf",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSiQcKEAgUGAI4AUIIdGhpbmtpbmcSDK3UbOF0GWiefcHc4BoMCEjhypLdxKqWyy7RIjDRnDURHvID4ynW7kZ9aN1d6GhRAD7+6TLL8z3W9bJc1gT+psLitvR5y5QpQ01CtzUqpgZ7gib5Gc7rqUM1/e5eVTk9FtkbwgkrPIOXL/DV1srNhFhUeo/+xTJWurdhprxHAg0762ItNZYmUC0FrVPqJ1F+0fsm6GfC0EtcWtr2yqet3EWLqEMwYog9cpTEen74ls45FoeZGoxSI0kCv9cBEu/LhEV5Wjqk23oPjz+v/PbRU+2rmDLNKTTN0NQkyYnB0KozTWXEmqK01hb4wkAPo+LHm5LqoE04RoiCh1qFwZ1xP/JVVzco9LErvj2Dg33XinOE1+rSbqqKA335+FEtSQKXBcx2x0lYGmVVtwgStRvPeG7AY0q54IqBAJ8MtCMnWotQuT6K/QbL0KQoJW+iYM0w48iQd5gcsPKBPntQFqs61zI7qVARUW/8Dgq9U/U6Cfl6GWIdIod9u/zndRWQax8epDwOEzTZ2iEITeJLSnR53efkDUUurrmvpYs0h7GoMhrXoZz0EVpaWJwKGlFnr+9Oj/r/eONUxBr0IZJzZHXx8CBgCsseU9Fi4B6+4XSo6vDlmtmPHmmwNI5bodlQAI337bliSx8O3kXrn/d1C1G8RyHK4SH7M6HJXRsnBYz61UUg104ZkqM2h215FnZgxn5/v9sJ4OcWK9sBOFxhL2cTCg9d20e83k08lGVL0QtjRDgR9BD6y+nnIafch35Kn9kOTzAMZnlvMWx+CiVV95xSKeTJ16ssHWA0F7zt8viHpF0ptteQeZUHYedNjkOanEH0RWmUjFXqbgcquGWeW4838C2pCyeYqwrllpbORqSpecjn/pokexe7avU4XgCTNv4o+kC/pi3FXI8HCMT1fdjA/PHlVVRpbsgBpW8hACypshkiB89CAQYgcdCHRGvtJJdlPbfioe6dpEXKa1ycGOOfHEF2H9yVg10brQhZWh7oJYoqhKPBLYaqBUeWlK0ObaLgw0J1H4EMEhmsh7s8mLY2cS5F8EuazndHIQ+3OEosOo3xe0nc8hIFhon1yBHbKBEEEwIG3w+myJI8Kn36EZSvF+qZHCbzIdK5PpzjPCyLrlTfgmrA4ukkVDtJmn//T12sMpOzcaFuf1eZnVUo0bj7nazad6DqgRgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_019oeF5qZKi8bMj4jWaZSvw4",
+        "name": "lookup_conditions",
+        "input": {
+          "what": "weather forecast for a park outing",
+          "dates": [
+            "2026-12-05"
+          ]
+        },
+        "caller": {
+          "type": "direct"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01AM1dFE7XEdZp2Aj85Qj33o",
+        "name": "lookup_week",
+        "input": {
+          "query": "what is on Saturday",
+          "dates": [
+            "2026-12-05"
+          ]
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2652,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 269,
+      "output_tokens_details": {
+        "thinking_tokens": 96
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2265
+}

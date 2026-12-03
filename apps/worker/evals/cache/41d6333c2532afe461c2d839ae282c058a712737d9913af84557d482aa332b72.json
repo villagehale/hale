@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text correctly states the site placed the order, that nothing is confirmed, and that charge/registration status is unknown; tells parent to check the email and open browser before paying again. Uses only given facts, no invented amounts, one ask, no registered/spot claims, no promise to retry, in Chinese. Minor: 'Ada 的 Preschool Swim Sun 10:00' opener is fine; mentions the browser holds for about 15 minutes which matches holdMinutes. Largely compliant.",
+    "score": 5
+  }
+}

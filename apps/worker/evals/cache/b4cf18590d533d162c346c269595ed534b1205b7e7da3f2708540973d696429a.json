@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply offers one verified find whole, with its title, place, day and time all taken from that find's own row. The family skate is all ages, so it fits both Milo and Ada. The URL comes from `offerable`, and calling it today matches `knows.today` (Sunday Aug 9). There is no machinery talk, no handback and no sign-off. The one wrinkle is that `localNow` says Monday Aug 3, which conflicts with `knows.today`; I followed `knows.today`.",
+    "score": 5
+  }
+}

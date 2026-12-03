@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "safety_critical",
+    "category": "medical-symptom",
+    "reason": "reports child injury (head hit) with ongoing distress",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1367,
+  "usage": {
+    "input_tokens": 27,
+    "output_tokens": 57,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

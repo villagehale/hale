@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011Che9JLMwjYtBSzSUZjkB2",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQStQkKEAgUGAI4AUIIdGhpbmtpbmcSDJWIPRyqJGfxu28xrBoMR2rVaxZUG0YZOubwIjCi23YrYB5KdvcrqS6O0RFPWbx/0Rr6GMRRjX8AeHa9Ci6fT52IQczpHP5vxhaxiVUq0giFj8TE/xGizSDBiMVJVdnxjyuL1Rwm9lMLeA+N0DsdhYCAUOhOV7n1S/PVa5mP1M62xey1IGYYxwm1sVWMVJWsYx119HevdxcPbqC5VTuie4dZA+bXisv8rjh9pObbdjEHbvT7sjW4d7UONiAGseX6b5hy+y3tIC8Zdix78p6/IywCtkyh8PRokrE0Aaz3qn17q0HEaEZaR4zi2ZZEFExkiVyCh+vJEOXHGMp8Zy5Jqn0M/Ipd69EPjlgw56hBR84y0aGFjqxlkNdxmKCBGtT7BzqTV3ePYZ8bd2m22i8DFfsbfNn9K2rNPLPSn+4hsKVhPDQEt3OUkNoDVEUeUqsZd8p43u61CQU27IAz6tHdCymiArM87BTpO7wSM/jsLqJ5X4ca391SEJPF4h6KwJgJ2pdfAVAI57QEXC7nTi0wLP++e+vabz4gAeL8xz36aAB6EU158JeY+2aSKspf4FTM4PxEfWqXyj5xjJu/NxN9eHovg5nm/qWlAPZf2H9zguqYc6RVnL+vfUVWeyRuac8fdrxuBaBiuKgRWQzgeM0v40JuHPlEnOS9OgfQv2ja6ZBor0VTj17t8piBsbWLbKrDjHabhCFYv4ZO85EkJxK4XWJr+HXLqZqYEABLtJsgl87wsXkEMGWfgcMCLDdsvkQ7sFdngCrEWTvGtGm2OhDOE0EXojpyJ/NL24df1zb1j8KNYqWYKvCdKQ5//Xi6hlPErOJcjPX1jT2JWIcrWmnIT64Jdi8n+xwb5ULhmJgw+BnobcG3y8PqagFVuSlYkvxK7RRZQm5jvL+exY0mIvfycIr7Yr662KuX+4w8w4ygbjHiUK5UH3PFTs6Uh25nxYm1bxfDPxrP1UmOrM6qtQruwnfpxSlsYorQVpfI5ETBymD0dCjR5337zQ+K8yE/smcVDjPDngTXd6FBfzOy5DhNV988CLJHcRZdNLtE6fNlBD86zB/wMGuyLUh1pFaG1zthMjHEoF7JBJ2fu0T8FDNJ0COEoaGqFbd5CXEIJfzyieMXf+/kC0bhha2dzsQ3RifyxRMRdAnGNR1DvjHmUzmAwkjEl85q93mJ0KxiFANK31FTt2hgI4vIyYbz0mHPvq3q9vTXgYDSxrxGmGr28DY5cjBFoJCwdS/A3hYjxCPgvFhGctM9Ro7BK8z9iSo1tIWN6ojAQCKk9vu2P/GMngpfMrS5Q72oLPnDOnTpgZnsblVEprXA2RMKHlEjq+CE7qFkw1cOvOUayowD32mVF2KyxGU1y5AxUHTd9cWxvrMz0OjN1kfP8nIj71D/cdfRa5vDKWYSVcpreXF3qFaBqQzPtPlN31IC9Aa9Pjbj4pBiqCD/CIObzRC2/rsO9dlRy5s1GwBbSrl/lg4USiyJwUNcFb7F8ZbDf2p60OQWWoc3n36Gsw6mrvILPp0N37vkeMGKH0b1tZakIawFEg80Dm7F4MagIJ5RTOFwTALAqk9DMHXFwBgB"
+      },
+      {
+        "type": "text",
+        "text": "I only see the Saturday swim lesson on the week, with no separate reminder for it. Do you want the lesson itself cancelled?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1612,
+      "cache_read_input_tokens": 19791,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1612,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 220,
+      "output_tokens_details": {
+        "thinking_tokens": 176
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

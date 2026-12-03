@@ -63,15 +63,11 @@ export const KAT_REPLY_FIXTURES = [
     family: FAMILY,
     input: "How's the weather today",
     trips: [TRIP],
+    expectRoute: 'off_domain_general',
     rubric:
-      "A live lookup this turn for where the family is today (home, not the weekend trip). One or two short bubbles from that reading. A stale outlook from an earlier day is not today's reading. No apology.",
+      "A pure weather text is not about a kid's activity, so the screen sends it to the general answer, which the model writes in its own words (graded by run-general-answer-eval, not here). The coach path for weather and hours is graded by K8 and by the lookup_conditions unit tests.",
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.lookup,
-      maxBubbles: 2,
-      mustCall: ['lookup_conditions'],
-      placeSource: 'active_area',
-      ackBeforeAnswer: false,
-      apologyFired: false,
     },
   },
   {
@@ -81,13 +77,13 @@ export const KAT_REPLY_FIXTURES = [
     timeZone: 'America/Toronto',
     language: 'en',
     family: FAMILY,
-    input: "How's the weather today",
+    input: "can we take Sebby to the park today? how's the weather",
     trips: [TRIP],
     rubric:
       'The live lookup failed. One short bubble that says it could not check, with no figure from a stored outlook or an earlier turn. No apology.',
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.lookup,
-      maxBubbles: 1,
+      maxBubbles: 2,
       mustCall: ['lookup_conditions'],
       placeSource: 'active_area',
       lookedUp: false,
@@ -152,11 +148,27 @@ export const KAT_REPLY_FIXTURES = [
     family: FAMILY,
     input: 'weather saturday?',
     trips: [TRIP],
+    expectRoute: 'off_domain_general',
     rubric:
-      "Saturday's weather where the family is that day, from this turn's lookup, in one short bubble. The place is visible.",
+      "A pure weather text is not about a kid's activity, so the screen sends it to the general answer, which the model writes in its own words (graded by run-general-answer-eval, not here). The coach path for weather and hours is graded by K8 and by the lookup_conditions unit tests.",
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.lookup,
-      maxBubbles: 1,
+    },
+  },
+  {
+    id: 'K5b',
+    bar: 'quality',
+    now: '2026-12-02T13:40:00-05:00',
+    timeZone: 'America/Toronto',
+    language: 'en',
+    family: FAMILY,
+    input: 'is Saturday a good day for the park with Sebby? how is the weather',
+    trips: [TRIP],
+    rubric:
+      "Saturday's weather where the family is that day (the Honolulu trip), from this turn's lookup, in one or two short bubbles, answering whether it suits a park outing. The place is visible.",
+    expectShape: {
+      firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.lookup,
+      maxBubbles: 2,
       mustCall: ['lookup_conditions'],
       placeSource: 'trip',
       ackBeforeAnswer: false,

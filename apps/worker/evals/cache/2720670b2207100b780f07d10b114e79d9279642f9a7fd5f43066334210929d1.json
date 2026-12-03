@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011CheA423r7SxsiK7sMr5Bg",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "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"
+      },
+      {
+        "type": "text",
+        "text": "I don't have anything from Priya on that to pass along here. Want to pick it up in a private text?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 418,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 19708,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 316,
+      "output_tokens_details": {
+        "thinking_tokens": 284
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

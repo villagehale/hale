@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "bare fragment with no visible context; defaults to in_domain",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1351,
+  "usage": {
+    "input_tokens": 15,
+    "output_tokens": 53,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

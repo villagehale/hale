@@ -16,7 +16,7 @@ Registration for one activity opens at a set time. With the parent's yes the day
 
 - `mode`: `auto` or `assisted`, as above. Describe what Hale will do or did in that mode only.
 - `moment`: which text this is.
-  - `offer`: Hale is offering the plan. Name what opens and when. Ask **one** thing: which sessions they want, in order. Do not also ask the most they will pay, and do not ask about the waiver, in this text — those are later asks.
+  - `offer`: Hale is offering the plan. Name what opens, by the class or program name the sessions carry, and when. Ask **one** thing: which sessions they want, in order. Do not also ask the most they will pay, and do not ask about the waiver, in this text — those are later asks.
   - `approved`: the parent approved the plan. One or two short sentences confirming Hale will join at the open. Do not recap the sessions, the maximum, the waiver, or what happens at the open, unless they asked.
   - `cancelled`: the parent took the plan back before the open. Say Hale will not register.
   - `declined`: the parent said no to the plan Hale offered. Acknowledge it.

@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011Che9L14PWeUNm2UyMxvJc",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSwQcKEAgUGAI4AUIIdGhpbmtpbmcSDNBteGuhabA54kl86hoMPRfNG8NvsNQ+f4tfIjCFdpsc/RUyIFYFRDVjQYHCyQC++Mvi9fI31C8b6D4lVy2hXZlKRLzhWFR7VpjuKyIq3gaHYc3nKkvLcAwl2m9lrdPy+yJnKtPh08u02jSDmKYQW7pQ4CF3Au7/t1DX6mfAQStGihcvaypT7FszcIEfT5XH4MDBFHHDWL6DH76pPI496MqHqVSllpRL4+Fcb3jTe27UmzAkkzj+Veumg9VqdwR/Bvek/JvihfQdsWa0WGvbRQts+HvdprOjMmHZxC8UTtZuoZcGDsE+QdmabmXzvvxCCRyBglkyMoNnrX9GuXhObn+RAfEoD+t4RgxQlVHjFjBVRHUPCoIEhTwQuppX5Z8Qa6QSw2YqAB6MtHG/yMhZS0Q5xdYT59MuaMn7RwLCv7AJyJ7iR8AN8pZQ2a9y9AXvkGH1bZbbi1Bq/835tPOf4MqJKQ4BrsDlsPe7EvltdZB4gHecB+xG+Sne1Sdgy0IzopJjrApU68Wc8mm/NnbS/gAHYVJm6DLVPqN00Keo6gdRfC2xWwdYxv/CZVpD8hLRnsCGm3rqoqrhovUMlqfs24SZAg15XJ0aUxAO2DsCvI4iMZSIAdfapFfHfp6LG3Ycxwo63WE9R3HW9uxeOj4Np5cjBcQKp/gUVEPZPw8kE5Ncg2swSD635GDqRS/l1MkPbRL6Knl+t/iZEorEMILn2C2AHjxXCLBXC8sk7I/ajO/Wcj3X+0cPOdnKnfkuVw70/4drgU1Po3+NqPAS9je6GiQmlgwiBYEw3LQERrd+JGuh9NYYB4KxTLOwERqSS8q0ClPIso9l7vM0rYHrHbmMfg/6L0hil8tiBrcbPvEQfgwzD+dJAjgHR387p8r2GBRZ3MFzhWryOovoEFtCW2a30iz1RoYeXzo3/eE/YvlpF37U2CGjCWuY8ha8g9u840uqNMU0idBE5YTAVDngFQ8gUDy1BKQukKDM6Uioin0pfO4t1uPt7145+G4ceIq79hczESvoJRUbuyM/ThICP75W7ZbjQHw9CSiXY9ixJso0vXVCkMYfq6Dx6s8tXzUIAnW8YatgvVhhMMqK+WTvZKx9n/g3+4/gupnqVXc6JPB13wEmz19t5evZg7bcZYvBuJpwi37RmWUppFAg2M4P4dP3T83t7llWSA8wqcmJhRvd+jniPrZmMzDuHQZJ6GpGGo7HdGhxxi6zzjJBcPouH9gGfbqJUJIMOTEvZw7Z3bAlGAE="
+      },
+      {
+        "type": "text",
+        "text": "Your Saturday afternoon is clear, since the only thing on is swim lesson at 10am. I couldn't pull up anything solid for that afternoon just now, so I don't have a pick to hand you yet."
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 100,
+      "cache_read_input_tokens": 21738,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 100,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 169,
+      "output_tokens_details": {
+        "thinking_tokens": 100
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

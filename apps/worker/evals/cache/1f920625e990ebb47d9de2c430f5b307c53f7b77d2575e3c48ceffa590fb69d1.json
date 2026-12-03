@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Hale got Ada's Preschool Swim Sun 10:00 as far as the final step, but couldn't confirm it went through. The card may have been charged $98.00, so check your email from the site and the open browser (it stays open about 15 minutes) before paying again."
+  },
+  "latencyMs": 1513,
+  "usage": {
+    "input_tokens": 403,
+    "output_tokens": 91,
+    "cache_read_input_tokens": 2982,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "response": {
+    "id": "msg_011Che9EeYxtCwoH9N914HSE",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSmwcKEAgUGAI4AUIIdGhpbmtpbmcSDEVTFzIM1/p5fdoyxhoMoYNMF81GZ++y8Jv/IjAptEqxAnOTTHFgF7alTvb52/ESSm+qL6fpfCNCS1S10Z3zJcMpahMQ6z6PU4pSa6QquAaWFGGGEIU+xisAuAPMX4P2ILoLKPix4fzg05cWMXZLBwaDkpBFkdgApxvUZwgTixCqcPWh3emhLbu2FMc6AEu6OGkqPq5wDBjAR2s7yc5Eyf8RzyZRij30p0AK1eXtvxP7gGrTyRdgk5bvH9Ryt9CSGALLY8TFUlS/pWTqWZmzB7PGXQoWuXvFrYVopZUMPiFkHHHjk0wnc12ZLKBU3Rhu+nbKwr+3GgOZN9jl3zLQno3+bv5m/3Awr296nV2jJI+6Ov9jOJF1ACqZhimMYJsUTXxcKYvVUi8tWV1rKDhKOSdQcvHVpddof3lXm4zSINAXXWsW77E2ri3IhpYKDjX9REfT1uExMmg7TATLd23GDxRboe8Q0/i3Z7iMjVudceoY+UbsyykmnQEfSKnysQt0N2V3TqaVC7Ro1eGNhpvn3Xx0sMPIQKrdyFmB1l/JlpCDEJraVkkik3jDhxIR91uyGOhupT2hTfyS9Q4DSnwo2dqe9aeJpzfz3usIoVcdcbwldHb2B5+L4mN4vqpd/7OysrwQp6caqyfNUGxh+89scaxQ+nt/6/LA+fF+/YQcXcupDPeI0HOpFzlgFWoqwK5BYXps3QcG++Jl3ZeT8ijd2RwPZBetj1JBFLB3oBtyW2SOPP+KBBM+AZeZWxKi8nsCW65k9o1TqxED66d4OgxmOO2iBmXRYjzMlBf3M82bHpNE6T9ITGqow30LL8JKeI/V05jNn2gDo1ZoqepORutsvV4Vultm/iHUe+rhu1UG3g4n59EzHgGWdyyTNnm9YRMA0yGECdug798NfxOFM1s+SI2i9I01vp/gtfPyjW+subywNco9j8X7eu74t1J9VMyvf0Mh5T1Zwkzrm3BAr5oiIFmODV+zydYmpl+XIxQw3XWXyGihaN0Z85x6Ag680KVdPwVd3JmFv0rMIVwMF62NqXoAdDCn0/TV9Im0qgEfj3Kzelk4CyQ2yRukoYuksM2Rs4yZksFmRPXCZMVCh7OIPzbrZmxLxJ2i6YCemXQjDqRlGPdq57DQRpr90Cfc1FePfUCO8PrA9HpgjpsepZk/QBkL6bIerZSFCEqSDu7at757j4UtiXK3bRgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01AR3gdWZWwasjuPPTMRCmLj",
+        "name": "react_to_parent_message",
+        "input": {
+          "reaction": "like",
+          "alone": true
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1458,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 19791,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 176,
+      "output_tokens_details": {
+        "thinking_tokens": 99
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

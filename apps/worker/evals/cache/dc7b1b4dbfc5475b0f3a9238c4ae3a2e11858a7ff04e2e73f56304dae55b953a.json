@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011CheBUKw9VNN6V9bMzZ7iA",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSzQoKEAgUGAI4AUIIdGhpbmtpbmcSDGTIyab4BQFnWRW5QhoMVYtDj0+qywwFAeTJIjBlrXqOWLpXtVWg+8rB0+Zd7hFrijCil+J+mA4Flz4WZliom3SiWYteBfL1oXxfIb4q6gmSceolMdr4vKhfEypD8BuMunJXUjTOaRFimfaHi367393efuvFQY8ioOumG5dxHrBtF/t9x4bELOBUtOoZrw1diiCB8vrR25eyNWZ5RAz8yQYmiItxPP2D9YoyGrsmtbrRjv3oD/VkByG+DlEuXLj/1DVuvYlZTXSDmrdWBBY8pX6F1Eq9fY0swq1nG5GGfaPIXCbJZ7ln3QnSY5sL6B0DAoGROgowHpbcjt63E3lmwSrJlPSnH8iS34IciWhyHdmaqCRubJ5Z1CoVnDRcwOiqiKHPA2AI3TnaGm+vUD11RIFRLuGRlsLzzMyVoZ0S2tDLaXwoBZ8ys5ZUmXetcGwjn2/ktBUBbODkkGXM2ZIu1iClErVNdQ3wWozo+G4zbrIb//BzQHS7puXQ61p5RtJDISuQNOGSH1QZWR67lJhMfHSNk3TgMkCz4IiXIjMAvL0L2VNKUREhzuuyFZdOOFDXoDJnGUOU7l0aC252KPqf5sdRovOvOyrY71oGBPZ3yLN09XMns8qumJ/XB+YogWGWvt3TJGeVX0XlWnJhta773avTikUh+j424BfJp8QqdVDIJTWZYSdeeWRh3aLyK11s7cpDuTCA23BE0NZuL5naE8Y1+s/uc9NzlqyMz0Y47mEV6SliHbHRMvEFvDQRarqwrlhl2+w9Y1PZ0Du/j6mqbEZsgwjPYPEBundfr68Prwj04JdtnmkbVrafaH+pg/pe0u1fPOQF5FoqNGb2A1eD/Mpk96x/jp18OLzfropou+LwLJEtxq+dmdYORxkG6V37AGiSMhcA4GgQGCBYHYmSC1DYGHprXj2EhiNAZo15H/k6y/GDp+ZDXB3YoKbum/67OeJpcqLLKOmHq1/W6jysZD8RL9UgyoSELySIjIq38fWoO0tG0LSN6hhYURlwu0CLi/tKcc594fMr0/yJ5PNgR5ZCSZLkkW9Z29zPJWJ5viXwurNhqc4/kYHqxMRIh2QxY9hps/vDDH2gSRnukKIIdRN/0tz4J/AZirF8H0JSuVPngICXj7sjRgUSPVLH8tUoNQk/eAITkifm7a5av2lm1Ra3zceLXkcB75OGOJVPP12REhYyujgPtR5BgxZ8IS3yQPwXm/+T1YaaloZ740UVggfMispECWN99tsS4D135V2lkYG5iRkJyAFoJF3pajSx5jGRccDSy/hj1kyToKuoJs6IbWJH12o6NjBfKNuNsb/r4FuAEAqRKIl6l0lVVgnVsG5yOI8/r4zrkXSlbRlhU2renSM+U0QexvJyt5FcoOEbYnNDgi4l4V3D0WezwX4fFYco9C6qYRU68Dvt/jUPhe3oe1eT4p8BFNgZXqvhR6Ymzo9qrs3ABb6ig7AOr9o20qHKFMdbHfrLtFjYzpY2qMAf7ChZ2fd0QxXZIt56OJa1UuBBNaJNVHqZNoMdRTNOWTxOSPrPYCCWw1k33lQY2iNMVwnYpG7OpmRKVpmqth9DFFE/+OBBeAry1dV2tx7xv93Fuw1DLVcYzOF38W4OxJTEM4N3DgeagfwckP2E81hP8y4xwjy+hK0NOO3M+5upppX4g5baMxR53ktCOWi0Wqj9a3laIysOOU53JefX1Dfz3coYsYDC3t6Ey6rbGgewP0Ij4B/ivHSGwyvnvioTZInxcbRPcZ8GfbLNAEVz9tty3AV87DbfnVdzGAE="
+      },
+      {
+        "type": "text",
+        "text": "What to give her isn't something to decide over text. Call your child's doctor's after-hours line now, since they can tell you what's safe for her. If it turns into an emergency, call 911."
+      }
+    ],
+    "usage": {
+      "input_tokens": 772,
+      "cache_creation_input_tokens": 25302,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 25302
+      },
+      "output_tokens": 314,
+      "output_tokens_details": {
+        "thinking_tokens": 255
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "latencyMs": 3782
+}

@@ -1,0 +1,45 @@
+{
+  "response": {
+    "id": "msg_011Che9Kg77RyB6Asr8ESbrV",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS7AYKEAgUGAI4AUIIdGhpbmtpbmcSDFPd8+SWobRku+8usxoMNibKyKhSPGZpE0WAIjB+fkzbLaI9iEA7hgh5+NNBhm0x2xwlLMPiRt5/XGT4VwSbaDnCGBxYU9UkUlBPF8IqiQZmngzN13/wFX2u19LC/6RL/KKc96obMvZ/7DlzhO2jCEcm4sQ47IQNd4KPtQChp4Nx2K5wNq2J/6EfCTk8H/+Bp6lPqOeHFmJDa6Rxy0ZPQ0YmXwFg4f5Fm42BXgOg71XYgWl+g3AkccxvEx0scm/bC0T2wsE08EH1EL4ejQulJfi6sA4q/gjHwrGrjSyrD7hHHDPe73YlXOVMasM4MSPdVpEqOOtD1gK4PpFUmJJAiB7EBIo+tZ4YI1iuzGlvrJEx8DanvpiA0bCv2mTqlIw/3hBvjaVCceDAMlDDUlnjXBnt/ThsvsLUj3Z36pjYkZJ02m6E6G5oVUDBMlIomEdFQMcbstGOGGanloj+8jc2dNxVBwv1ozzkk2KDJugz6112rCVYD+vX1FuO+tdEHQocnnsjkHaSA3P//46qZqoAdAV9mqXDLOeUi0VTqh+wlKFccQlSRNPLV9TB0QW+g3nQSSu29hiNDbsGZY/44DIDo14W3OSTBDNH5/yKM1TXuekdaeGw/OsEZAVqrcnJqMsfQ+ywOpXIKOFVThxlpesXZ510rFH7Pn73F6qUjxcuDILhIN71PjMRPA+uI4335ZnZhTMIXLXqO5+Dj2w/MXlwykEzAPomDijWtkJz0anLMth7ZDqlsquPZh335rEocGtnYvvq6jnQparYkNdNLU56bmOOE4x2Hqm0GkuZCamBbeu1cfDnfGIqeZGpSA49ojQYyA0QtnPqMhgflQ9Kq2ErdKmWjBcE4e/dx82Hif2n8YRL05wZK3N25w2ESUw3AINE+CTcDLrYrTFMYPDkfkwWZc8lvekNLBn9IhhaNz5ej9ySNWrfLWBAFzuztX9vyFwUbeTotOV1Dm3mC70xhlFAH+R9ZdoaTGvZ/C5NURY9DHsBZSoOggWf3E9xm1XDFTK2isjGg9/U34Q04bGEJcr7wEA+U3GPfenk1HpXrvNSyPm/Ej7q7tQyMYVXSqxk355x5BAiTu/qHr5UUnqAF8cQtQb9BCcrNu3bG6Jg3i+nf5JLc4bTuK6ZmBsYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01BMouVjh4zJ7XpTDwiCq3jA",
+        "name": "find_activities",
+        "input": {
+          "query": "things to do Saturday afternoon with a 4 year old, Toronto",
+          "date": "2026-11-14"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 1769,
+      "cache_read_input_tokens": 19791,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1769,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 166,
+      "output_tokens_details": {
+        "thinking_tokens": 69
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

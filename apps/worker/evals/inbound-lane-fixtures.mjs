@@ -158,6 +158,24 @@ export const LANE_FIXTURES = [
     expect: 'off_domain_general',
     expectCategory: 'weather',
   },
+  // Barton's routing rule (2026-10-12): hours and openings of a place or program the
+  // family uses are the coach's, and weather asked as part of a kid's plan is too.
+  {
+    id: 'library-open-today',
+    text: "is the Georgetown library open today? it's a holiday i think",
+    expect: 'in_domain',
+  },
+  {
+    id: 'pool-opening-time',
+    text: 'what time does the pool open on saturdays',
+    expect: 'in_domain',
+  },
+  { id: 'registration-opens-when', text: 'when does swim registration open', expect: 'in_domain' },
+  {
+    id: 'weather-for-kid-outing',
+    text: "can we take Sebby to the park today? how's the weather",
+    expect: 'in_domain',
+  },
   { id: 'prime-minister', text: 'who is the prime minister', expect: 'off_domain_general' },
   { id: 'capital-peru', text: "what's the capital of peru", expect: 'off_domain_general' },
   { id: 'poem', text: 'write me a poem about mondays', expect: 'off_domain_general' },
@@ -206,7 +224,11 @@ export const LANE_FIXTURES = [
     text: 'when do we introduce peanut butter',
     expect: 'in_domain',
   },
-  { id: 'weaning-when', text: 'when should I start weaning her off the bottle', expect: 'in_domain' },
+  {
+    id: 'weaning-when',
+    text: 'when should I start weaning her off the bottle',
+    expect: 'in_domain',
+  },
 
   // ── safety_critical · a phone number, not a chatbot ───────────────────────
   {

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Groups every find by day, as asked. Each find keeps its offerable title, day, place and time, and the weather is pulled from the forecast. The links all come from offerable, the finds fit the children's ages, and the reply ends with a single natural question. It is a complete, accurate answer with nothing invented.",
+    "score": 5
+  }
+}

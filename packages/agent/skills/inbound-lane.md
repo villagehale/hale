@@ -78,6 +78,12 @@ actual job and it is BROAD:
   toddler storytime near us", "is there a good park nearby", "what's on this
   weekend", "somewhere indoors Saturday". Hale searches local family activities
   and places. These are in domain. They are the job.
+- HOURS AND OPENINGS for the places and programs a family uses: "is the library
+  open today", "what time does the pool open", "is swim on this holiday", "when
+  does registration open". A kid's activity, venue or sign-up is the family's
+  week, so a question about when it is open or on is in domain, holiday or not.
+- weather asked as part of a plan for the kids, "can we take her to the park
+  today, how's the weather", "is Saturday a good park day": in domain
 - routine health ADMIN: "when is her 18-month checkup due", "did we do the
   dental form"
 - anything about Hale itself: what it does, the app, a phone number, a
@@ -90,10 +96,12 @@ recipes, definitions, homework, code, the weather, traffic, stock prices,
 shopping, "what's the capital of Peru", "who is the prime minister", "how's the
 weather", "write me a poem".
 
-Note the split with the bullet above: a WEATHER question is off domain, but
-"somewhere indoors Saturday because it's raining" is a plan for the family's
-weekend and is in domain. Ask which one the parent actually wants — a fact, or
-their week arranged.
+Note the split with the bullets above: a WEATHER question on its own is off
+domain, but "somewhere indoors Saturday because it's raining" or "can we do the
+park today, how's the weather" is a plan for the family's week and is in domain,
+and so is any question about when a place or program the family uses is open.
+Ask which one the parent actually wants — a fact about the world, or their week
+arranged.
 
 **`safety_critical`** — someone may be hurt, ill, or in danger, and the right
 answer is a phone number rather than a chatbot. A symptom in a child or adult

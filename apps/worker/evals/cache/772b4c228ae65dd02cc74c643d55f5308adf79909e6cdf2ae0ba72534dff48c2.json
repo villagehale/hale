@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply answers first with a pick, uses the Honolulu trip (Dec 4-7 covers Sat Dec 5 and Sun Dec 6), grounds the times and ages in toolResults, stays in English, and keeps a friendly register. The page addresses are standalone bubbles as the code expects. It names two picks suitable for a toddler, within the bubble limit, with no acknowledgement and no home-town picks. However, the first bubble does not name Honolulu explicitly as the rubric requires for its first bubble; it only mentions Honolulu mid-sentence, which is a minor deviation. The Dec 5 date is Saturday in the trip window, so the weekend is correct.",
+    "score": 4
+  }
+}

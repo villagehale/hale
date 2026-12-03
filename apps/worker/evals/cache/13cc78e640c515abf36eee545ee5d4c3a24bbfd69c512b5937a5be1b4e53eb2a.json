@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_011CheA4VLfPz6ETKDJ1tpjs",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSvwcKEAgUGAI4AUIIdGhpbmtpbmcSDNnBqbFqWxNOIzzqmxoMgJBFZMcDuCwD1BJsIjCLBL3iRHAlSs0urMaub+2d30PjSFyYZVFUPGQBfkEDF2BgPe7O1AUZfNHsxwlGgu4q3AbicJXDK6zPHXWBgGtC/9okquiZyYZV/LoDHZtDZyle3ySuopllu6kyQKKGHC0LOQIgwq3l4WvXo2BOMJ2zS7HUwKo6ADGbPg3bw57zx7O+NMJf18fpEc8pGnwWjQPJQ8MMMtBHyzm0Wa1dy8VUP27s+yvm5npwiJ6B3HmlR5Yayetkjdb7oQSPTEg1akcYCDFwUXuxcSNPZ61F7G8fC02sUVHRddO/6wTVqptD0Yx+wV9FNZixWShA+Wo75T+6A/OOhz3g94TvTi3t0l1b5HVqTuRdcixqH8NiVI2UVq3aDOS7Bb5K23wB5PkmNSpKdI3UdYabetpG5NKPFWImocBuWhA8o7evV7vExkzX7Ua5ZmsKKRjn8DWs3snANPGyvU6jnIT8X0M5B5SmuBCu3Yq4ARqxwXRN9Qx9CDL5bq1ApB0ExF0xRK7vWvhONLkkOOUN3f7RzEOPFTBSsV6T+84W1PaAYTcjzn3N27XPlUv51Y5wtKaam+V9HMZDiQLlP9RxJCODoZZP+F8TACfcdpoNnW46CBopb0Lm1nBhn9Bpvn61O+Xaz1wsPbY+yQy6mxj7bVNjYCy+hvhK5afv1jOOWkS8xptJvothOlXIIdj5ZFJJJ46MRLVOE2I6kcg+2DjWem9WvvQLSBmiHh2klGE5+9xBUVUlNz8NVeijdRG3njM8Vq/CH3xrcU6bA92GFcZml4f8orletk7EMuEB2rx9SCenpsc6iZc9m8wQ09i/Cgv6DJK1jMvbcEv+Ur/IXNd9OEzzDzGlFPb5/FRKFS9sCQGrhyeX7TLFSdRuaBWV5o6LispmjU/AB9oMr5D31KfMl+pAlgiiafR3bHrJpLxEf+cYPDY6//+TnzyYHYozsKa8XpFl5uOwrM40ORtjVi9rczaBT4VRNMpopms0iG+RlcN7QtPVL0eBTz46Nczm+AD4Tu6oKJHrYmz3yVaROge/FkLb0eIZS+Acri/mn9wntCtI2K87nl0zZ3S7rEA42RS1naFEOfyMZgdttN45/wzfN+tjNBb+3jsLe3fK+S9jEtXVl1jsOCNxmHqS2uwV5jwqu4UhjWlEJ4fTMb846vk7Rj6Lm31Wk7ewLFG2hkIDNFCAalp6GYFnI8FyGrnMkPf0fTj8C3kpm/oQ9hgB"
+      },
+      {
+        "type": "text",
+        "text": "周六上午 10 点，Leo 有足球课，在社区中心。除此之外我这边没看到别的安排。"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 780,
+      "cache_read_input_tokens": 19708,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 780,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 148,
+      "output_tokens_details": {
+        "thinking_tokens": 107
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

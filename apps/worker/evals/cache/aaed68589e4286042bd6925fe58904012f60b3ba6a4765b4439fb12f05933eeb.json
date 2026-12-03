@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "question about translating a class flyer from the family's own life, which the coach answers with the flyer in view",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1529,
+  "usage": {
+    "input_tokens": 35,
+    "output_tokens": 63,
+    "cache_read_input_tokens": 5509,
+    "cache_creation_input_tokens": 0
+  }
+}

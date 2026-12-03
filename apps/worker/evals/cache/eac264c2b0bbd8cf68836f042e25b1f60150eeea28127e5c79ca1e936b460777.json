@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text is in French with tu, states the $98 cart exceeds the $90 max, says nothing was charged, and does not claim a spot or registration. It correctly says a link follows and hedges that the browser may have expired. Minor issue: the text says 'le navigateur est resté ouvert sur le site' which is accurate to liveBrowser true, and no promises of retry. Score high.",
+    "score": 5
+  }
+}

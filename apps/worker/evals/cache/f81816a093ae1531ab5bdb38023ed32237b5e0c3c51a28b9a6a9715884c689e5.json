@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply answers the single parent question directly, stating the calendar is empty for the week, which matches the weekRead facts. It is in English, friendly, and brief. It has one question, in the last bubble, asking for work hours. The bubbles are split reasonably: a fact bubble and a question bubble, each a whole thought. Nothing is invented, and the 20-month-old is referenced from the facts. No heading or count lead-in appears.",
+    "score": 5
+  }
+}

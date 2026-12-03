@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Hale can't tell whether Ada got into Preschool Swim Sun 10:00: the site placed the order while Hale was checking the total, so Hale can't say if the card was charged or she's registered. Check your email from the site, and the open browser (it stays open about 15 minutes), before paying again."
+  },
+  "latencyMs": 1661,
+  "usage": {
+    "input_tokens": 398,
+    "output_tokens": 102,
+    "cache_read_input_tokens": 2982,
+    "cache_creation_input_tokens": 0
+  }
+}

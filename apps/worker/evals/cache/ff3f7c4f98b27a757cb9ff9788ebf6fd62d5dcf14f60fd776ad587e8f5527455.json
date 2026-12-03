@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "reschedule of a family activity",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1771,
+  "usage": {
+    "input_tokens": 22,
+    "output_tokens": 43,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 5509
+  }
+}
