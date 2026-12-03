@@ -27,7 +27,6 @@ import { StructuredOutputError, forceToolJson, llmTransport } from '~/lib/pipeli
 import { addDaysToKey, dayKeyIn } from '~/lib/plan/spine';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
 import { ageFitCorrectionEnabled } from './age-fit-correction';
-import { planV2Enabled } from './cold-start/flags';
 import { coparentStepOffersLink } from './coparent-step-flag';
 import { coparentJoinFact } from './coparent-ways';
 import { friendVoiceModelFieldsEnabled } from './friend-voice-model-fields';
@@ -50,6 +49,7 @@ import {
   onboardingMissing,
   onboardingOrder,
 } from './onboarding-turn';
+import { planV2ForInbound } from './plan-v2-turn';
 import { intakeStatedPlaceEnabled } from './stated-place';
 import { googleDeclineKeptEnabled, threadOnboardingV2Enabled } from './thread-onboarding-v2';
 import { WALK_HAND_OFFS } from './walk-hand-off';
@@ -3363,9 +3363,9 @@ export async function friendVoiceSystem(
   const threadV2 = threadOnboardingV2Enabled()
     ? await loadCronSkill('onboarding-friend-thread-v2')
     : null;
-  // VIL-915. A city is a place only while plan v2 is exactly on, so a dark turn
-  // keeps today's skill bytes and its cache key.
-  const coldStartWeek = planV2Enabled() ? await loadCronSkill('cold-start-week') : null;
+  // VIL-915. A city is a place only while plan v2 is on, so a dark turn keeps
+  // today's skill bytes and its cache key. The read is the one for this inbound.
+  const coldStartWeek = (await planV2ForInbound()) ? await loadCronSkill('cold-start-week') : null;
   const extras = [
     choice,
     group,

@@ -159,9 +159,8 @@ async function townForWeek(place: FirstTouchPlace): Promise<string | null> {
       areaCoarse: null,
     });
     if (read.status !== 'known') return null;
-    // coarsenPlace can drop a real city (Boise comes back as the state). The
-    // city on the place is the table's own name. Keep it on the search until
-    // the resolver returns it. VIL-916 owns that resolver.
+    // The resolver can return only the state. The city on the place is the
+    // table's own name, so the search keeps it.
     const city = place.city.trim();
     if (city.length > 0 && !foldTown(read.town).includes(foldTown(city))) {
       console.info(

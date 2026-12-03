@@ -5,8 +5,9 @@ import { type PostalContext, parseIntakePostal } from './derive';
 /**
  * A place the parent actually gave, read synchronously.
  * A Canadian postal code or a US ZIP is enough here.
- * A city or town is placed by readColdStartMessage when PLAN_V2_ENABLED is
- * exactly true (the tables are async). The phone number is not an input.
+ * A city or town is placed by readColdStartMessage when plan v2 is on
+ * (`planV2Enabled` in `@hale/flags`; the tables are async). The phone number
+ * is not an input.
  */
 
 export interface FirstTouchPlace {

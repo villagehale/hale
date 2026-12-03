@@ -6,6 +6,7 @@
  */
 import type { FriendVoiceComposer, FriendVoiceInput } from './friend-voice';
 import { EMPTY_ONBOARDING_CAPTURE, type OnboardingCapture } from './onboarding-turn';
+import { planV2ForInbound } from './plan-v2-turn';
 function offScriptAside(words: string): string | null {
   if (/who is this/i.test(words)) {
     return "I'm Hale, from Village Hale Technologies (villagehale.com). The site has the details, price included.";
@@ -27,8 +28,8 @@ function offScriptAside(words: string): string | null {
  * capture say is known: postal, kids, ages, the map (no question), the name,
  * Gmail, calendar, schedule, co-parent.
  */
-export function scriptedTurn(input: FriendVoiceInput): ScriptedReply & ModelFields {
-  const turn = scriptedReply(input);
+export async function scriptedTurn(input: FriendVoiceInput): Promise<ScriptedReply & ModelFields> {
+  const turn = scriptedReply(input, await planV2ForInbound());
   return { ...turn, ...modelFields(input, turn) };
 }
 
@@ -42,7 +43,7 @@ type ScriptedReply = {
   joinPointer?: 'below' | 'wrong_owner' | 'placeholder' | 'hale_starts' | 'missing' | null;
 };
 
-function scriptedReply(input: FriendVoiceInput): ScriptedReply {
+function scriptedReply(input: FriendVoiceInput, planV2: boolean): ScriptedReply {
   const words = input.parentWords.trim();
   const capture: OnboardingCapture = {
     ...EMPTY_ONBOARDING_CAPTURE,
@@ -232,9 +233,9 @@ function scriptedReply(input: FriendVoiceInput): ScriptedReply {
   } else {
     return { reply: offScriptAside(words) ?? 'All set.', capture };
   }
-  // Fixture only, and only on the plan v2 path. Production writes this line
-  // from the cold-start skill. Flag off, this step stays the next ask.
-  if (input.step === 'find_empty' && process.env.PLAN_V2_ENABLED === 'true') {
+  // Fixture only, and only while plan v2 is on. Production writes this line
+  // from the cold-start skill. Off, this step stays the next ask.
+  if (input.step === 'find_empty' && planV2) {
     return {
       reply: `Nothing posted for this week.\n${ask}`,
       capture,
@@ -300,7 +301,7 @@ export function withModelFields<T extends { reply: string; asksName?: boolean }>
 /** The scripted turn on the composer's wire shape (role as two flat strings). */
 export const scriptedFriendVoice: FriendVoiceComposer = {
   async compose(input: FriendVoiceInput) {
-    const { capture, ...rest } = scriptedTurn(input);
+    const { capture, ...rest } = await scriptedTurn(input);
     const { parentRole, ...fields } = capture;
     return {
       ...rest,

@@ -1,6 +1,6 @@
 ---
 name: cold-start-week
-whenToUse: PLAN_V2_ENABLED is on and a new parent is texting Hale for the first time. A city or town is a place. The first useful reply is one live pick for this week.
+whenToUse: Plan v2 is on and a new parent is texting Hale for the first time. A city or town is a place. The first useful reply is one live pick for this week.
 task: speak
 tools: []
 ---

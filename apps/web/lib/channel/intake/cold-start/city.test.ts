@@ -1,20 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { placeFromMessage } from '../first-touch-place';
 import { readColdStartAges, readColdStartMessage } from './city';
-import { planV2Enabled } from './flags';
-
-afterEach(() => {
-  process.env.PLAN_V2_ENABLED = undefined;
-});
-
-describe('plan v2 flag', () => {
-  it('is on only for the exact string true', () => {
-    expect(planV2Enabled({})).toBe(false);
-    expect(planV2Enabled({ PLAN_V2_ENABLED: 'TRUE' })).toBe(false);
-    expect(planV2Enabled({ PLAN_V2_ENABLED: 'true\n' })).toBe(false);
-    expect(planV2Enabled({ PLAN_V2_ENABLED: 'true' })).toBe(true);
-  });
-});
 
 describe('readColdStartAges', () => {
   it('reads two ages in either order and odd wordings', () => {

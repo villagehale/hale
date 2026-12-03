@@ -1,4 +1,5 @@
 import { schema } from '@hale/db';
+import { resetPlanV2ForTests, setPlanV2EdgeReaderForTests } from '@hale/flags';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActivityFinder } from '~/lib/channel/activity/lane';
 import { crisisFactsForRegion } from '~/lib/channel/crisis-resources';
@@ -106,7 +107,7 @@ function harness(
             async compose(input: FriendVoiceInput) {
               // The composer hands back the model's wire fields; the role is two
               // flat strings there, not the typed guess the capture carries.
-              const { capture, ...rest } = scriptedTurn(input);
+              const { capture, ...rest } = await scriptedTurn(input);
               const { parentRole, ...fields } = capture;
               return {
                 ...rest,
@@ -180,6 +181,7 @@ beforeEach(() => {
 afterEach(() => {
   process.env.APP_ENCRYPTION_KEY = '';
   vi.unstubAllEnvs();
+  resetPlanV2ForTests();
 });
 
 describe('first touch ladder', () => {
@@ -1365,7 +1367,7 @@ describe('friend voice onboarding', () => {
       friendVoice: {
         async compose(input) {
           if (!modelUp) throw new Error('model down');
-          return withModelFields(input, { reply: scriptedTurn(input).reply });
+          return withModelFields(input, { reply: (await scriptedTurn(input)).reply });
         },
       },
     };
@@ -1508,7 +1510,7 @@ describe('friend voice onboarding', () => {
       friendVoice: {
         async compose(input) {
           if (!modelUp) throw new Error('model down');
-          return withModelFields(input, { reply: scriptedTurn(input).reply });
+          return withModelFields(input, { reply: (await scriptedTurn(input)).reply });
         },
       },
     };
@@ -1547,7 +1549,7 @@ describe('friend voice onboarding', () => {
     const voice: FriendVoiceComposer = {
       async compose(input) {
         if (!modelUp) throw new Error('model down');
-        return withModelFields(input, { reply: scriptedTurn(input).reply });
+        return withModelFields(input, { reply: (await scriptedTurn(input)).reply });
       },
     };
     await handleInboundSms(fake.db, inbound(transport, 'hi'), { ...deps, friendVoice: voice });
@@ -1712,7 +1714,16 @@ describe('friend voice onboarding', () => {
   });
 
   it('keeps asking for a postal code when plan v2 is off', async () => {
-    vi.stubEnv('PLAN_V2_ENABLED', '');
+    resetPlanV2ForTests();
+    const { fake, transport, deps } = harness({ voice: true });
+    await handleInboundSms(fake.db, inbound(transport, 'Toronto, 4 and 7'), deps);
+    expect(transport.bodies().at(-1)).toMatch(/postal code/i);
+    expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place).toBeNull();
+  });
+
+  it('stays on the postal ask when the env kill beats an on edge item', async () => {
+    setPlanV2EdgeReaderForTests(async () => true);
+    vi.stubEnv('PLAN_V2_ENABLED', 'false');
     const { fake, transport, deps } = harness({ voice: true });
     await handleInboundSms(fake.db, inbound(transport, 'Toronto, 4 and 7'), deps);
     expect(transport.bodies().at(-1)).toMatch(/postal code/i);
@@ -1720,7 +1731,11 @@ describe('friend voice onboarding', () => {
   });
 
   it('provisions a city and ages into one live pick, link in its own bubble', async () => {
-    vi.stubEnv('PLAN_V2_ENABLED', 'true');
+    let reads = 0;
+    setPlanV2EdgeReaderForTests(async () => {
+      reads += 1;
+      return true;
+    });
     const seen: { town?: string }[] = [];
     const { fake, transport, deps } = harness({
       voice: true,
@@ -1761,10 +1776,11 @@ describe('friend voice onboarding', () => {
     expect(bodies.join('\n').match(/[?？]/g) ?? []).toHaveLength(1);
     expect((await loadOpenSession(fake.db, PHONE))?.state).toBe('awaiting_cold_start');
     expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place?.city).toBe('Boise');
+    expect(reads).toBe(1);
   });
 
   it('answers a bare city with one pick and one ages question', async () => {
-    vi.stubEnv('PLAN_V2_ENABLED', 'true');
+    setPlanV2EdgeReaderForTests(async () => true);
     const { fake, transport, deps } = harness({
       voice: true,
       weekFinder: {
@@ -1805,7 +1821,7 @@ describe('friend voice onboarding', () => {
   });
 
   it('says the week is empty without a catalog line or a postal ask', async () => {
-    vi.stubEnv('PLAN_V2_ENABLED', 'true');
+    setPlanV2EdgeReaderForTests(async () => true);
     const { fake, transport, deps } = harness({
       voice: true,
       weekFinder: {
@@ -1828,7 +1844,7 @@ describe('friend voice onboarding', () => {
   });
 
   it('places a Chinese city from the model field and ages from the text', async () => {
-    vi.stubEnv('PLAN_V2_ENABLED', 'true');
+    setPlanV2EdgeReaderForTests(async () => true);
     const seen: { town?: string }[] = [];
     const { fake, transport, deps } = harness({
       voice: true,
@@ -1859,7 +1875,7 @@ describe('friend voice onboarding', () => {
     };
     deps.friendVoice = {
       async compose(input) {
-        const turn = scriptedTurn(input);
+        const turn = await scriptedTurn(input);
         turn.capture.city = 'Toronto';
         turn.capture.country = 'CA';
         const { capture, ...rest } = turn;

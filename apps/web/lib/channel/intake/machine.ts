@@ -123,7 +123,7 @@ import {
   reenrolOnStart,
 } from './channel-state';
 import { readColdStartMessage, resolveColdStartPlace } from './cold-start/city';
-import { coldStartLadderEnabled, planV2Enabled } from './cold-start/flags';
+import { coldStartLadderEnabled } from './cold-start/flags';
 import { ageCorrectionFact, kidFirstName } from './cold-start/ladder';
 import { declineOptionalAsk, gateOptionalAsk, recordOptionalAsk } from './cold-start/ledger';
 import { katThread } from './cold-start/week';
@@ -219,6 +219,7 @@ import {
   optOutHoldWriteStopsTurnEnabled,
   optOutUnreadHoldTurnEnabled,
 } from './opt-out-turn-flags';
+import { bindPlanV2Inbound, planV2ForInbound } from './plan-v2-turn';
 import { type ProvisionChild, provisionFromIntake } from './provision';
 import { INTAKE_RADAR_WEEKEND_PICK_TEMPLATE_KEY, type RadarComposer } from './radar';
 import { FIRST_FIND_BEAT, FIRST_FIND_DUE_HOURS } from './radar-voice';
@@ -590,6 +591,14 @@ function caregiverPorts(deps: IntakeDeps): CaregiverDeps {
 }
 
 export async function handleInboundSms(
+  database: Database,
+  inbound: Inbound,
+  deps: IntakeDeps,
+): Promise<IntakeOutcome> {
+  return bindPlanV2Inbound(() => handleBoundInbound(database, inbound, deps));
+}
+
+async function handleBoundInbound(
   database: Database,
   inbound: Inbound,
   deps: IntakeDeps,
@@ -1868,10 +1877,10 @@ async function intakePhotoExtra(
   };
 }
 
-function placeCurrency(
+async function placeCurrency(
   place: Parameters<typeof currencyOfPlace>[0],
-): { currency: 'CAD' | 'USD' } | Record<string, never> {
-  const currency = currencyOfPlace(place);
+): Promise<{ currency: 'CAD' | 'USD' } | Record<string, never>> {
+  const currency = currencyOfPlace(place, await planV2ForInbound());
   return currency ? { currency } : {};
 }
 
@@ -2401,7 +2410,7 @@ async function deliverColdStartWeek(
   const common = {
     parentWords: args.inbound.body,
     placeLabel: args.place.city || args.place.areaCoarse,
-    ...placeCurrency(args.place),
+    ...(await placeCurrency(args.place)),
     agesLabel: summarizeChildren(args.collected.children),
     ageMonths: args.collected.children.flatMap((child) =>
       child.ageMonths == null ? [] : [child.ageMonths],
@@ -2466,9 +2475,9 @@ async function deliverColdStartWeek(
 /**
  * One model turn for the pre-family ladder. The model returns the reply and
  * every fact the message contained. Code stores those facts and, once a place
- * and ages are both stored, provisions. With PLAN_V2_ENABLED exactly true, a
- * city or town in the text is a place too. Otherwise code does not read the
- * message to decide which fact arrived.
+ * and ages are both stored, provisions. While plan v2 is on, a city or town
+ * in the text is a place too. Otherwise code does not read the message to
+ * decide which fact arrived.
  */
 async function friendOnboardingTurn(
   database: Database,
@@ -2515,7 +2524,7 @@ async function friendOnboardingTurn(
     const venuePlace = venue ? placeFromVenue(venue) : null;
     if (venuePlace) place = persistPlace(venuePlace);
   }
-  const planV2 = planV2Enabled();
+  const planV2 = await planV2ForInbound();
   const cold = planV2 ? await readColdStartMessage(inbound.body) : null;
   if (!place && cold?.place) place = persistPlace(cold.place);
   const knownChildren =
@@ -2578,7 +2587,7 @@ async function friendOnboardingTurn(
         introduce: opening && !transcriptHasOutbound(transcript),
         parentWords: inbound.body,
         placeLabel: place?.city || place?.areaCoarse || null,
-        ...placeCurrency(place),
+        ...(await placeCurrency(place)),
         ...photo,
         agesLabel: summarizeChildren(knownChildren),
         ageMonths: knownChildren.flatMap((child) =>
@@ -3085,7 +3094,7 @@ async function friendColdTurn(
         parentWords: inbound.body,
         placeLabel:
           session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
-        ...placeCurrency(session.firstTouch?.place),
+        ...(await placeCurrency(session.firstTouch?.place)),
         ...photo,
         agesLabel: summarizeChildren(session.collected.children),
         ageMonths: session.collected.children.flatMap((child) =>
@@ -3160,7 +3169,7 @@ async function friendColdTurn(
     friendFields(step, language, friendAddress(ctx), {
       parentWords: inbound.body,
       placeLabel: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
-      ...placeCurrency(session.firstTouch?.place),
+      ...(await placeCurrency(session.firstTouch?.place)),
       ...photo,
       agesLabel: summarizeChildren(session.collected.children),
       ageMonths: session.collected.children.flatMap((child) =>
@@ -3637,6 +3646,7 @@ async function withStatedPlace(
   capture: OnboardingCapture,
   place: FirstTouchPlace | null,
 ): Promise<FirstTouchPlace | null> {
+  const planV2 = await planV2ForInbound();
   if (intakeStatedPlaceEnabled()) {
     const stated = await resolveStatedPlace({
       postalCode: capture.postalCode,
@@ -3645,9 +3655,9 @@ async function withStatedPlace(
       region: capture.region ?? null,
     });
     if (stated) return stated;
-    if (!planV2Enabled()) return place;
+    if (!planV2) return place;
   }
-  if (!planV2Enabled()) return place;
+  if (!planV2) return place;
   const cold = await resolveColdStartPlace({
     postalCode: capture.postalCode,
     city: capture.city,
@@ -3935,7 +3945,7 @@ async function provision(
   const firstInbound = gathered.transcript.find((e) => e.direction === 'in');
 
   const language = session.ladderLanguage ?? null;
-  const planV2 = planV2Enabled();
+  const planV2 = await planV2ForInbound();
   const discoveryOn = coldStartLadderEnabled() && session.firstTouch != null;
   const children = discoveryOn
     ? gathered.children.map((child) => ({ ...child, name: kidFirstName(child.name) }))
@@ -4843,7 +4853,7 @@ async function helpBody(
       parentWords,
       placeLabel:
         session?.firstTouch?.place?.city || session?.firstTouch?.place?.areaCoarse || null,
-      ...placeCurrency(session?.firstTouch?.place),
+      ...(await placeCurrency(session?.firstTouch?.place)),
       agesLabel: summarizeChildren(children),
       parentName: given?.parentName ?? null,
       checklist,

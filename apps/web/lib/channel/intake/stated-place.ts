@@ -1,6 +1,5 @@
 import { isEnabled } from '@hale/flags';
 import { cityInCountry } from '~/lib/channel/off-domain/place';
-import { planV2Enabled } from './cold-start/flags';
 import { type PostalContext, parseIntakePostal } from './derive';
 import { type FirstTouchPlace, placeFromGivenFields } from './first-touch-place';
 import { timezoneForIntakePostal } from './postal-zone';
@@ -143,7 +142,7 @@ export function intakeLocationFromPlace(
   };
 }
 
-/** CAD or USD for a stored place, when the flag is on and the place says. */
+/** CAD or USD for a stored place, when a place flag is on and the place says. */
 export function currencyOfPlace(
   place:
     | {
@@ -154,8 +153,9 @@ export function currencyOfPlace(
       }
     | null
     | undefined,
+  planV2 = false,
 ): 'CAD' | 'USD' | undefined {
-  if ((!intakeStatedPlaceEnabled() && !planV2Enabled()) || !place) return undefined;
+  if ((!intakeStatedPlaceEnabled() && !planV2) || !place) return undefined;
   if (place.currency === 'CAD' || place.currency === 'USD') return place.currency;
   const parsed = parseIntakePostal(
     place.postalCode ?? (place.kind === 'postal' ? (place.areaCoarse ?? null) : null),
