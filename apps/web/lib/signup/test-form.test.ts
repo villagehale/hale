@@ -42,6 +42,14 @@ describe('Preview Harbor Rec test form', () => {
     expect(SIGNUP_TEST_FORM_PATH).toBe('/demo/signup-test');
   });
 
+  it('lists dated sessions that are still ahead (VIL-897)', () => {
+    for (const session of SIGNUP_TEST_SESSIONS) {
+      expect(Date.parse(session.startsAt)).toBeGreaterThan(Date.parse('2027-01-01T00:00:00.000Z'));
+      expect(Date.parse(session.endsAt)).toBeGreaterThan(Date.parse(session.startsAt));
+      expect(session.label).toMatch(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}\b/);
+    }
+  });
+
   it('builds a storage state without a password-named cookie', () => {
     const state = signupTestStorageState('hale-preview.vercel.app') as {
       cookies: { name: string }[];
