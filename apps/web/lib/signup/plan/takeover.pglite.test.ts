@@ -22,7 +22,7 @@ import { PROVIDER_CREDENTIALS_MASTER_KEY_ENV } from '../credentials/kms';
 import { deleteProviderCredentials, saveProviderCredentials } from '../credentials/store';
 import { hashLoginCode } from '../login-link/code';
 import { lookupLoginLink, mintFreshLoginLink } from '../login-link/store';
-import { recordSignupOffer } from '../store';
+import { browserUseRegistrationSpendUsd, recordSignupOffer } from '../store';
 import { TAKEOVER_LINK_ENABLED_ENV } from '../takeover/flag';
 import {
   type TakeoverToken,
@@ -269,6 +269,7 @@ function takeoverDoor(
 function sweepDeps(
   runner: ReturnType<typeof runnerReturning>['runner'],
   takeover = takeoverDoor(),
+  readSessionCost?: PlanRunDeps['readSessionCost'],
 ) {
   const notices: PlanOutcomeNotice[] = [];
   const deps: PlanRunDeps = {
@@ -279,6 +280,7 @@ function sweepDeps(
       return 'sent';
     },
     takeover: takeover.deps,
+    ...(readSessionCost !== undefined ? { readSessionCost } : {}),
   };
   return { deps, notices, takeover };
 }
@@ -523,6 +525,37 @@ describe('VIL-718 · a stop only the parent can do, on the plan lane', () => {
     expect(trail.at(-1)).toMatchObject({ detail: 'takeover_unfinished', notice: 'sent' });
     // A done after the end resumes nothing.
     expect((await finishTakeover(db.database, { code, now: late })).ok).toBe(false);
+  });
+
+  it('a takeover that times out settles its hold to the session cost', async () => {
+    vi.stubEnv('REGISTRATION_MONTHLY_SPEND_CAP_ENABLED', '');
+    const { family } = await parkedCaptcha();
+    expect((await offerRow(family.offerId))?.browserUseCostUsd).toBe(
+      (PLAN_RUN_ALLOWANCE_USD + 3 * 2).toFixed(6),
+    );
+    const { runner, released } = runnerReturning();
+    runner.release = vi.fn(async (resume: PlanResumeToken) => {
+      released.push(resume);
+      return null;
+    });
+    const readSessionCost = vi.fn(async (sessionId: string) =>
+      sessionId === 'bu-session-1' ? '0.040000' : null,
+    );
+    const late = new Date(NOW.getTime() + 14 * 60_000);
+    const result = await runDueSignupPlans(
+      db.database,
+      { now: late },
+      sweepDeps(runner, takeoverDoor(), readSessionCost).deps,
+    );
+    expect(result.plans.find((p) => p.offerId === family.offerId)).toMatchObject({
+      outcome: 'needs_human',
+      detail: 'takeover_unfinished',
+    });
+    expect(released).toHaveLength(1);
+    expect(readSessionCost).toHaveBeenCalledTimes(1);
+    expect(readSessionCost).toHaveBeenCalledWith('bu-session-1');
+    expect((await offerRow(family.offerId))?.browserUseCostUsd).toBe('0.040000');
+    expect(await browserUseRegistrationSpendUsd(db.database)).toBeCloseTo(0.04);
   });
 
   it('a done that lands first wins over the lapse', async () => {
