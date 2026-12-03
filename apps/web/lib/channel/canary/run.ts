@@ -5,6 +5,7 @@ import { LINQ_WEBHOOK_VERSION, signLinqWebhook } from '~/lib/channel/linq/signat
 import { appBaseUrl } from '~/lib/cron/email-compliance';
 import type { OpsPager } from '~/lib/monitoring/failure-page';
 import { coachPathCanaryEnabled, coachPathReplyProblem } from './coach-path';
+import { readCanaryCoachReply } from './coach-reply';
 import {
   CANARY_ANSWERED_ACTION,
   CANARY_BODY,
@@ -12,6 +13,7 @@ import {
   CANARY_PHONE_E164,
   canaryChannel,
 } from './config';
+import { CANARY_SID_PREFIX } from './probe';
 import { seedCanaryHousehold } from './seed';
 
 /**
@@ -64,7 +66,7 @@ export class InboundCanaryFailure extends Error {
 }
 
 /** Marks a `channel_messages` row as this cron's own, for the verify read. */
-export const CANARY_SID_PREFIX = 'hale-canary-';
+export { CANARY_SID_PREFIX };
 
 /** Bounded well inside the route's maxDuration, so a hung door still throws. */
 const INJECTION_TIMEOUT_MS = 10_000;
@@ -162,19 +164,11 @@ async function verifyPreviousTick(database: Database, familyId: string, now: Dat
   }
 
   if (coachPathCanaryEnabled()) {
-    const [reply] = await database
-      .select({ body: schema.channelMessages.body })
-      .from(schema.channelMessages)
-      .where(
-        and(
-          eq(schema.channelMessages.familyId, familyId),
-          eq(schema.channelMessages.direction, 'out'),
-          gte(schema.channelMessages.createdAt, prior.sentAt),
-        ),
-      )
-      .orderBy(desc(schema.channelMessages.createdAt))
-      .limit(1);
-    const problem = coachPathReplyProblem(reply?.body);
+    const reply = await readCanaryCoachReply(database, {
+      familyId,
+      inboundChannelMessageId: prior.id,
+    });
+    const problem = coachPathReplyProblem(reply.body);
     if (problem === 'apology') {
       throw new InboundCanaryFailure(
         'never_answered',

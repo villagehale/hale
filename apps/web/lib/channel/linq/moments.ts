@@ -1,6 +1,7 @@
 import type { Database } from '@hale/db';
 import { schema } from '@hale/db';
 import { and, eq } from 'drizzle-orm';
+import { canaryProbeHoldsSend } from '~/lib/channel/canary/probe';
 import type { InboundMediaKind } from '~/lib/channel/inbound-media';
 import { acceptedStatus } from '~/lib/channel/ledger';
 import { REACTED_ALONE, type ReactionPlan } from '~/lib/channel/router/reaction-plan';
@@ -144,6 +145,10 @@ export async function considerLinqReply(
   },
 ): Promise<LinqMoment> {
   if (args.route.channel !== 'imessage') return { handled: false };
+  // A probe chat is not a Linq chat. A moment here would be a partner call and,
+  // once that call is answered locally, a direction=out row for a parent who
+  // does not exist. The words go out plain and are recorded for the canary.
+  if (canaryProbeHoldsSend(args.route)) return { handled: false };
   if (args.withheld) {
     console.info({ reason: args.withheld }, 'linq moment: not considered');
     return { handled: false };

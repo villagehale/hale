@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { type Database, schema } from '@hale/db';
+import { canaryProbeHoldsSend } from '~/lib/channel/canary/probe';
 import { acceptedStatus } from '~/lib/channel/ledger';
 import {
   checkLinqIMessageCapability,
@@ -187,7 +188,12 @@ export async function sendLinqAppCard(input: {
       ...(sendKey ? { sendKey } : {}),
       fetch: input.fetch,
     });
-    if (input.database && input.familyId && input.parentUserId) {
+    if (
+      input.database &&
+      input.familyId &&
+      input.parentUserId &&
+      !canaryProbeHoldsSend({ chatId: input.chatId, to: input.recipientAddress })
+    ) {
       await input.database.insert(schema.channelMessages).values({
         familyId: input.familyId,
         parentUserId: input.parentUserId,
