@@ -8,10 +8,6 @@ import type { SchoolBreakWrite } from '~/lib/care/school-break/facts';
 import { schoolBreakEnabled } from '~/lib/care/school-break/flag';
 import type { SchoolBreakReplyReader } from '~/lib/care/school-break/reply';
 import type { WeekdayCare, WeekdayCareWriteOutcome } from '~/lib/care/weekday';
-import { type AckEtaRouterPorts, armAckEta } from '~/lib/channel/ack-eta/arm';
-import { ackEtaEnabled } from '~/lib/channel/ack-eta/flag';
-import { ACK_ETA_TEMPLATE_KEY } from '~/lib/channel/ack-eta/promise';
-import { ACK_TEXT_AFTER_MS, ackWorkMinutes } from '~/lib/channel/ack-eta/window';
 import type {
   ActivityPromise,
   ActivityPromiseRecordOutcome,
@@ -122,7 +118,6 @@ import {
   settlePendingAsks,
 } from '~/lib/channel/off-domain/lane';
 import type { MedicalReplySource } from '~/lib/channel/off-domain/medical';
-import type { LaneReading } from '~/lib/channel/off-domain/screen';
 import {
   HELD_CONSENT_UNENDED,
   linqRefusedForCertain,
@@ -189,6 +184,7 @@ import { type InboundBurst, mergeBurstContext } from './burst';
 import {
   type ChannelCoachRuntime,
   type ChannelTurn,
+  ChannelTurnFailed,
   type ChannelTurnResult,
   draftsFromFailure,
 } from './coach-runtime';
@@ -206,16 +202,6 @@ import {
 import type { DisambiguationOption, DisambiguationStore } from './disambiguation';
 import { AGENT_TURN_LIMIT, AGENT_TURN_ROUTE } from './flood';
 import { FLOOD_LINE_TEMPLATE_KEY, type FloodLineComposer } from './flood-line';
-import {
-  HOLDING_LINE_AFTER_MS,
-  type HoldingLineComposer,
-  armHoldingTapback,
-  holdingLineEnabled,
-  holdingLineNotArmed,
-  holdingLineRead,
-  recordHoldingTapback,
-} from './holding-line';
-import type { HoldingTapbackComposer } from './holding-tapback';
 import {
   type Asked,
   type OpenQuestion,
@@ -612,21 +598,6 @@ export interface ChannelRouterDeps {
   /** Pages #ops after a failed turn is recorded. Absent: reportTurnFailures.
    * Tests pass a spy. Production leaves it unset. */
   reportFailures?: (database: Database) => Promise<void>;
-  /** The one line a parent gets while a slow answer is still being composed
-   * (holding-line.ts). Non-nullable (rule #11): a composer that cannot write one says so
-   * by name, and there is no preset line underneath it. Unused on 1:1 iMessage, which
-   * sends a tapback or nothing. */
-  holdingLine: HoldingLineComposer;
-  /** The tapback a slow 1:1 iMessage turn gets first (holding-tapback.ts). Non-nullable
-   * (rule #11): a composer that cannot pick one says so by name, and nothing is sent. */
-  holdingTapback: HoldingTapbackComposer;
-  /**
-   * VIL-717 · the ack a slow 1:1 ask gets: what Hale is doing and when the parent will hear
-   * back, written from facts, and the promise it makes written down for the deadline sweep
-   * (channel/ack-eta). Non-nullable (rule #11): dark is ACK_ETA_ENABLED's own answer, and a
-   * reader or writer that cannot answer says so by name. Nothing preset sits underneath.
-   */
-  ackEta: AckEtaRouterPorts;
   /** The one sender of a parent-message tapback. Non-nullable (rule #11): every way it
    * did not land is named, never a silent skip. */
   sendParentReaction(input: {
@@ -859,14 +830,6 @@ export interface ChannelRouterDeps {
   turnDeadlineMs?: number;
   /** Test seam for GATE 2c / 2c-bis. Production uses {@link CALL_TIMEOUT_MS}. */
   callTimeoutMs?: number;
-  /** How long a turn waits before its holding line. Tests shorten it. */
-  holdingLineAfterMs?: number;
-  /**
-   * When the text ack may go. Production leaves this unset and waits
-   * {@link ACK_TEXT_AFTER_MS}. A test that sets {@link holdingLineAfterMs} keeps
-   * the text ack on that clock unless it sets this too.
-   */
-  ackAfterMs?: number;
   /** Test seam. Production uses BUBBLE_GAP_MS (linq/bubble-gap.ts). */
   bubbleGapMs?: number;
   /**
@@ -893,6 +856,7 @@ export interface ChannelRouterDeps {
 export type TurnDeferralReason =
   | 'model_unreachable'
   | 'turn_timeout'
+  | 'model_unanswered'
   | 'moment_unwritten'
   /** A side reply's claim holds the text, inside its lease (turn-ledger.ts `held`). */
   | 'side_claim_held'
@@ -1096,8 +1060,7 @@ export async function routeChannelMessage(
     });
     throw new TurnDeferred('turn_timeout', err);
   } finally {
-    // Every exit, the deadline's included: no bubble left up and no holding line sent
-    // after the turn is over.
+    // Every exit, the deadline's included: no typing bubble left up after the turn is over.
     await wait.end();
     // A side turn still in flight ends before this job frees the parent's key, so its text
     // cannot start its own turn meanwhile.
@@ -1261,8 +1224,8 @@ async function routeChannelMessageInner(
       familyId: job.family_id,
       parentUserId: job.parent_user_id,
       channelMessageId: job.channel_message_id,
-      // Read only by the ack's deadline sweep, so flag off leaves the row as it was.
-      ...(reached === 'nothing_sent' && ackEtaEnabled(job.family_id) ? { nothingSent: true } : {}),
+      // The parent was not texted. The claim still closes the turn; the marker says so.
+      ...(reached === 'nothing_sent' ? { nothingSent: true } : {}),
       folded:
         burst.kind === 'anchor'
           ? burst.members
@@ -1509,9 +1472,6 @@ async function routeChannelMessageInner(
   let typingTimer: ReturnType<typeof setInterval> | null = null;
   let typingDelay: ReturnType<typeof setTimeout> | null = null;
   let typingStarting: Promise<void> | null = null;
-  // The holding tapback's, or (VIL-717, lit) the ack's: either way the one thing that may
-  // go out before the answer, settled before every send.
-  let holding: { settle(): Promise<unknown> } | null = null;
   const startTyping = async () => {
     if (typingDelay) {
       clearTimeout(typingDelay);
@@ -1527,8 +1487,6 @@ async function routeChannelMessageInner(
     await typingStarting;
   };
   const stopTyping = async () => {
-    // A holding line already on its way lands BEFORE whatever is sent next, never after.
-    if (holding) await holding.settle();
     if (typingDelay) {
       clearTimeout(typingDelay);
       typingDelay = null;
@@ -1599,9 +1557,7 @@ async function routeChannelMessageInner(
           sendKey,
           onHandoff: noteHandoff,
           onAbandon: abandonHandoff,
-        }).then(
-          (stamped) => stamped.sent,
-        );
+        }).then((stamped) => stamped.sent);
       const sent =
         handlerSent && handlerGaps ? await handlerGaps(go, sentUnlessThrown) : await go();
       handlerSent = true;
@@ -2053,173 +2009,6 @@ async function routeChannelMessageInner(
     }
   }
 
-  // Past the wait a text normally takes, ONE tapback lands on the parent's message. Armed
-  // only HERE, past every gate above: a deterministic reply, an opt-out or a flood-held
-  // turn never has one, however slow its database. Once per text: a re-driven turn already
-  // had its chance. Not in a group thread, which other families read. The group bit is
-  // the door's own, not `context.inGroup`, which stays false while group onboarding v2 is
-  // dark however many people are in the chat. 1:1 iMessage only, and only when a tapback
-  // can land. A composer that cannot pick one, or a send that does not land, sends nothing.
-  // The screen has usually read the text by then; `screened` is filled at GATE 4 and
-  // read when the tapback is due, so a crisis never gets a like while Hale is still
-  // composing 911.
-  let screened: LaneReading | null = null;
-  // VIL-717: when GATE 4 has read the text or given up. A burst's wait can put the ack's clock
-  // before the screen runs, so the ack waits on this instead of sampling `screened` once.
-  let screenFinished: () => void = () => {};
-  const screenDone = new Promise<void>((resolve) => {
-    screenFinished = resolve;
-  });
-  // Not in a group thread, never on a re-drive: neither the tapback nor the ack covers one.
-  const turnSkip = redriven
-    ? 're_driven'
-    : job.in_group === undefined
-      ? 'group_unknown'
-      : job.in_group
-        ? 'group_thread'
-        : null;
-  const holdingSkip =
-    turnSkip ??
-    (route.channel !== 'imessage' ? 'sms' : !reactionsLitFor(route, job) ? 'no_tapback' : null);
-  const holdingAfterMs = Math.max(
-    0,
-    (deps.holdingLineAfterMs ?? HOLDING_LINE_AFTER_MS) - burst.waitedMs,
-  );
-  const holdingRead = () =>
-    holdingLineRead(screened, () => familySpeechLanguage(deps.database, job.family_id));
-  const sendHoldingTapback = async (
-    tapbackRoute: Extract<ReplyRoute, { channel: 'imessage' }>,
-    reaction: ParentReaction,
-  ) => {
-    const sent = await deps.sendParentReaction({ route: tapbackRoute, reaction });
-    if (sent.status !== 'sent') {
-      throw new Error(sent.reason);
-    }
-    // The reaction already landed. A ledger miss is named, never retried (rule #6
-    // and #11): asking Linq again would double-tap the parent's bubble.
-    try {
-      await recordHoldingTapback(deps.database, {
-        familyId: job.family_id,
-        parentUserId: job.parent_user_id,
-        chatId: tapbackRoute.chatId,
-        providerMessageId: tapbackRoute.replyToMessageId,
-        now: deps.now(),
-        reaction,
-      });
-    } catch (err) {
-      deps.log.error(
-        { err: err instanceof Error ? err.name : 'unknown' },
-        'holding line: tapback sent, the ledger row did not land',
-      );
-    }
-  };
-  if (!turnSkip && ackEtaEnabled(job.family_id)) {
-    // VIL-717, lit: a slow 1:1 ask (a registration, research, a find) can get a text
-    // ack, on SMS and on iMessage alike. Production waits ACK_TEXT_AFTER_MS and
-    // still sends the silent tapback at the holding clock. The minutes are what
-    // this search still needs, not the queue's retry window. A text ack goes out
-    // only when ackAfterMs is passed. Shortening the holding clock alone does not
-    // send one.
-    const textAckAfterMs =
-      deps.ackAfterMs !== undefined
-        ? Math.max(0, deps.ackAfterMs - burst.waitedMs)
-        : deps.holdingLineAfterMs !== undefined
-          ? undefined
-          : Math.max(0, ACK_TEXT_AFTER_MS - burst.waitedMs);
-    const ackMinutes = ackWorkMinutes(burst.waitedMs + (textAckAfterMs ?? holdingAfterMs));
-    holding = armAckEta({
-      afterMs: holdingAfterMs,
-      ...(textAckAfterMs !== undefined ? { ackAfterMs: textAckAfterMs } : {}),
-      parentText: context.body,
-      withinMinutes: ackMinutes,
-      read: async () => {
-        await screenDone;
-        return holdingRead();
-      },
-      reader: deps.ackEta.reader,
-      writer: deps.ackEta.writer,
-      alreadyPromised: () => deps.ackEta.promiseFor(deps.database, job.channel_message_id),
-      sendLine: async (line) => {
-        if (typingLive) {
-          if (typingStarting) await typingStarting;
-          await signalImessageTyping(route, 'stop', deps.log);
-          typingLive = false;
-        }
-        if (typingTimer) {
-          clearInterval(typingTimer);
-          typingTimer = null;
-        }
-        // Not the answer: no claim, and the question this turn is about to read stays open.
-        let accepted = false as boolean;
-        let channelMessageId: string | null = null;
-        try {
-          const sent = await sendReply(deps, {
-            route,
-            body: line,
-            job,
-            conversationId: null,
-            templateKey: ACK_ETA_TEMPLATE_KEY,
-            // One key per text: a death between this send and the promise cannot text twice.
-            sendKey: `${ACK_ETA_TEMPLATE_KEY}:${job.channel_message_id}`,
-            plainResendOnlyIfRefused: true,
-            openAsks: 'untouched',
-            onSent: async () => {
-              accepted = true;
-            },
-          });
-          channelMessageId = sent.channelMessageId;
-        } catch (err) {
-          if (!accepted) throw err;
-          // Linq has it. A receipt that failed must not read as an ack that did not go.
-          deps.log.error(
-            { err: err instanceof Error ? err.name : 'unknown' },
-            'ack eta: the ack went, its ledger row did not land',
-          );
-        }
-        // The send cleared the bubble; the answer is still being written.
-        await startTyping();
-        return { channelMessageId };
-      },
-      recordPromise: (input) =>
-        deps.ackEta.record(deps.database, {
-          familyId: job.family_id,
-          parentUserId: job.parent_user_id,
-          inboundChannelMessageId: job.channel_message_id,
-          ackChannelMessageId: input.ackChannelMessageId,
-          task: input.task,
-          channel: route.channel,
-          providerChatId: route.channel === 'imessage' ? route.chatId : null,
-          replyToMessageId: route.channel === 'imessage' ? route.replyToMessageId : null,
-          language: input.language,
-          askedAt: new Date(job.received_at),
-          promisedMinutes: ackMinutes,
-          now: deps.now(),
-        }),
-      page: (page) => deps.ackEta.page(deps.database, page),
-      tapback:
-        route.channel === 'imessage' && holdingSkip === null && holdingLineEnabled(job.family_id)
-          ? {
-              composer: deps.holdingTapback,
-              send: (reaction) => sendHoldingTapback(route, reaction),
-            }
-          : null,
-      log: deps.log,
-    });
-  } else if (holdingSkip) {
-    holding = holdingLineNotArmed(holdingSkip, deps.log);
-  } else if (route.channel === 'imessage') {
-    holding = armHoldingTapback({
-      afterMs: holdingAfterMs,
-      familyId: job.family_id,
-      composer: deps.holdingTapback,
-      log: deps.log,
-      read: holdingRead,
-      send: (reaction) => sendHoldingTapback(route, reaction),
-    });
-  } else {
-    holding = holdingLineNotArmed('sms', deps.log);
-  }
-
   // Search, the off-domain screen, and the coach are the waits a person would show: the
   // bubble goes up now rather than after the show delay.
   await startTyping();
@@ -2266,16 +2055,12 @@ async function routeChannelMessageInner(
           text: context.body,
           now,
           // The route is this text's own ledger row (wiring.ts): its channel, and the chat
-          // on the one channel that has chats. The group bit is the door's own, as for the
-          // holding line, and absent when the job does not say.
+          // on the one channel that has chats. The group bit is the door's own, and absent
+          // when the job does not say.
           thread: {
             channel: route.channel,
             providerChatId: route.channel === 'imessage' ? route.chatId : null,
             inGroup: job.in_group,
-          },
-          onScreened: (reading) => {
-            screened = reading;
-            screenFinished();
           },
         }),
         OFF_DOMAIN_BUDGET_MS,
@@ -2290,8 +2075,6 @@ async function routeChannelMessageInner(
       );
       await noteUnanswered(deps, job, OFF_DOMAIN_TIMEOUT);
       verdict = { status: 'in_domain', fallback: null };
-    } finally {
-      screenFinished();
     }
     // The screen already read the parent's words. This turn is answered in the language
     // it came in; the tags only feed the one language Hale writes to this parent in
@@ -2407,8 +2190,6 @@ async function routeChannelMessageInner(
     return coachResult;
   } finally {
     await stopTyping();
-    // A turn that ended before the screen ran leaves no ack waiting on it.
-    screenFinished();
   }
 }
 
@@ -2881,15 +2662,9 @@ function isOutsiderWeMayAnswer(role: FamilyRole | null): boolean {
  * the way a friend texts it and each bubble is its own message (sendReplySet). Still one
  * answer: one claim, one question, and every post-send write rides the last bubble.
  *
- * There used to be an "On it - one sec." raced against a five-second timer. It is gone
- * (founder decision, 2026-08-13), and bubbles do not bring it back: there is still no
- * deterministic waiting text. The coach itself had started promising parents it would
- * stop sending the thing, which deterministic code then went on sending. An agent must
- * not be wired to break its own promises, so the wiring is what was removed. The real fix
- * for a slow turn is upstream anyway: the pickup delay (cron/kick-drain.ts) and the
- * unbounded model call, not a message about waiting. The one thing that may come first is
- * a tapback on the parent's message (holding-line.ts armHoldingTapback), dark unless lit,
- * and only on a 1:1 iMessage turn still unanswered past HOLDING_LINE_AFTER_MS.
+ * A slow turn keeps the typing indicator and sends the answer when it is ready. Nothing
+ * else goes out first. A tapback is an answer the model chose, never a placeholder for
+ * one that has not been written yet.
  */
 /**
  * After the coach's sentence has gone out, ask the model whether it offered to add
@@ -3498,8 +3273,16 @@ async function runAgentTurn(
         familyId: args.job.family_id,
         parentUserId: args.job.parent_user_id,
         channelMessageId: args.job.channel_message_id,
+        reason: disposition.reason,
         ...(pageThisFailure ? { providerFailure: pageThisFailure } : {}),
       });
+      if (disposition.page) {
+        await pageOps(deps.database, {
+          site: 'agent_no_answer',
+          facts: { lane: 'coach', reason: 'model_unanswered' },
+          ref: args.job.channel_message_id,
+        });
+      }
       // A deferral is the quietest failure Hale has: the parent is told nothing and the
       // job goes back on the queue, so past the retry ceiling a question is simply never
       // answered. The log line above says it happened; this makes it a RATE, per reason
@@ -3510,6 +3293,7 @@ async function runAgentTurn(
         reason: disposition.reason,
         familyId: args.job.family_id,
         incidentId: args.job.channel_message_id,
+        ...(disposition.page ? { paged: true } : {}),
       });
       noteTurnFailed({
         familyId: args.job.family_id,
@@ -3988,12 +3772,14 @@ async function composeReconciledReply(
  * founder's stated trade against a punctual canned sentence.
  *
  * DEFECT. The provider was reachable — our own request shape, a tool, a query, a bug.
- * The coach has already retried once without forecast, the memory brief and the extra
- * addenda. Nothing is composed for the parent: the two Prod apologies were this path
- * speaking from a fixed situation and no family context. The turn is claimed and #ops
- * is paged. A billing or auth failure is the account, not this request, so it defers
- * and the answer lands when the account can pay. A crash after a send was attempted
- * is not claimed, so the re-drive can still deliver the reply.
+ * The coach has already retried on its own lane, then once more on the cheaper lane.
+ * Nothing is composed here: a fixed sentence is not an answer to what the parent
+ * asked. When that retry wrote nothing, the job stays deferred and #ops is paged,
+ * so a later run can still answer. A turn that wrote a tool or a draft is claimed,
+ * because a re-drive would repeat the write. A billing or auth failure is the
+ * account, not this request, so it defers and the answer lands when the account
+ * can pay. A crash after a send was attempted is claimed, so the re-drive cannot
+ * become a second text.
  *
  * The drafts receipt is written per send. It names the count. There is no keyword
  * sentence underneath it. A writer that cannot produce one sends nothing, and the
@@ -4026,6 +3812,8 @@ type FailedTurnDisposition =
       reason: TurnDeferralReason;
       /** The incident class (INCIDENT_FAILURES) of the provider call that deferred the turn. */
       providerFailure?: IncidentFailure;
+      /** Page #ops for this deferral. The parent still gets nothing on this attempt. */
+      page?: boolean;
       log: object;
     };
 
@@ -4190,12 +3978,20 @@ async function disposeOfFailedTurn(
     };
   }
 
-  // The coach already retried once without forecast, the memory brief, and the
-  // extra addenda. There is no further model call here, and no apology: the two
-  // Prod lines were this composer speaking from a fixed situation and no family
-  // context. Nothing is texted. The caller claims the turn and pages #ops. A send
-  // that was already handed to Linq is claimed the same way: its key is this
-  // inbound's, so a re-drive would text the parent again.
+  // The coach already retried on its own lane and on the cheaper one. There is
+  // no further model call here, and no fixed sentence: that would not be an
+  // answer to what the parent asked. A turn that wrote nothing stays on the
+  // queue, and #ops still hears it. A turn that wrote, or a send already handed
+  // to Linq, is claimed: its key is this inbound's, so a re-drive would text
+  // the parent again or repeat the write.
+  if (err instanceof ChannelTurnFailed && err.untouched && drafted.length === 0) {
+    return {
+      outcome: 'deferred',
+      reason: 'model_unanswered',
+      page: true,
+      log: { deferred: 'model_unanswered', apology: 'not_sent' },
+    };
+  }
   return {
     outcome: 'agent_failed',
     reply: null,
@@ -4266,13 +4062,11 @@ type SendReplyArgs = {
    * ever (rule #1). The parent's next text is read beside it (off-domain/lane.ts
    * readPendingAsk).
    *
-   * `'untouched'` is a line that is not an answer (the holding line). It goes out while
-   * the turn is still reading, and the question the turn is about to read is one it
-   * must not close.
+   * `'untouched'` is a side reply that left no question of its own (side-turn.ts). It
+   * closes none.
    *
    * `{ keeps }` is an answer sent while another turn is still running (side-turn.ts):
-   * the question it left open is kept beside its row, and it closes none, for the
-   * holding line's reason.
+   * the question it left open is kept beside its row, and it closes none.
    */
   openAsks: { leaves: PendingAsk | null } | { keeps: PendingAsk } | 'untouched';
   /** The lane's own name for this receipt, or null for a reply nothing reads back
@@ -4387,8 +4181,7 @@ async function acceptedTurnReply(
 
 async function sendReply(deps: ChannelRouterDeps, args: SendReplyArgs): Promise<SentAnswer> {
   assertTurnLive();
-  const sendKey =
-    args.sendKey ?? turnReplySendKey(args.job.channel_message_id, 0);
+  const sendKey = args.sendKey ?? turnReplySendKey(args.job.channel_message_id, 0);
   const prior = await acceptedTurnReply(deps, sendKey, args.job.family_id);
   if (prior) {
     await claimAnswerQuietly(deps, args);

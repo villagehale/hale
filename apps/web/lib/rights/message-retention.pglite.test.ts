@@ -663,12 +663,12 @@ describe('sweepMessageRetention', () => {
   });
 
   /**
-   * A holding line is not an answer, so the router leaves the question open when it
-   * sends one. It is still a later word to that parent, and the reader no longer treats
-   * the question as the last thing Hale sent once the turn that sent it is over. Ten
-   * minutes is past the turn deadline, so the hourly sweep deletes the row.
+   * A later word is not always the turn's answer. It is still a later word to that
+   * parent, and the reader no longer treats the question as the last thing Hale sent
+   * once the turn that sent it is over. Ten minutes is past the turn deadline, so the
+   * hourly sweep deletes the row.
    */
-  it('deletes a question once a holding line is the later word to that parent', async () => {
+  it('deletes a question once a later word is Hale’s last word to that parent', async () => {
     const MINUTE_MS = 60 * 1000;
     const minutesAgo = (minutes: number) => new Date(NOW.getTime() - minutes * MINUTE_MS);
     const asked = async () => {
@@ -701,7 +701,7 @@ describe('sweepMessageRetention', () => {
       direction: 'out',
       category: 'reply',
       status: 'sent',
-      templateKey: 'holding_line',
+      templateKey: 'coach_reply',
       createdAt: minutesAgo(10),
     });
     const stillOpen = await asked();
@@ -719,8 +719,8 @@ describe('sweepMessageRetention', () => {
   });
 
   /**
-   * The sweep can land while a turn is still working. The holding line goes out before
-   * the turn reads the question, and a word inside the turn deadline is that line.
+   * The sweep can land while a turn is still working. A word inside the turn deadline
+   * can belong to a turn that has not finished reading the question.
    */
   it('keeps a question whose later word is still inside the turn deadline', async () => {
     const secondsAgo = (seconds: number) => new Date(NOW.getTime() - seconds * 1000);
@@ -748,7 +748,7 @@ describe('sweepMessageRetention', () => {
       direction: 'out',
       category: 'reply',
       status: 'sent',
-      templateKey: 'holding_line',
+      templateKey: 'coach_reply',
       createdAt: secondsAgo(10),
     });
 
@@ -789,7 +789,7 @@ describe('sweepMessageRetention', () => {
       direction: 'out',
       category: 'reply',
       status: 'sent',
-      templateKey: 'holding_line',
+      templateKey: 'coach_reply',
       createdAt: new Date(NOW.getTime() - PENDING_ASK_READ_LEASE_MS - 1),
     });
 
@@ -805,9 +805,9 @@ describe('sweepMessageRetention', () => {
     ).toEqual([]);
   });
 
-  /** A year-old reply is the retention promise. A holding line sent a second ago does
-   * not keep the question. */
-  it('deletes a year-old question even when a holding line went out a second ago', async () => {
+  /** A year-old reply is the retention promise. A word sent a second ago does not keep
+   * the question. */
+  it('deletes a year-old question even when another word went out a second ago', async () => {
     const to = await seedFamily();
     const [row] = await db.database
       .insert(schema.channelMessages)
@@ -833,7 +833,7 @@ describe('sweepMessageRetention', () => {
       direction: 'out',
       category: 'reply',
       status: 'sent',
-      templateKey: 'holding_line',
+      templateKey: 'coach_reply',
       createdAt: new Date(NOW.getTime() - 1000),
     });
 

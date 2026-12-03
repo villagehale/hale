@@ -110,7 +110,7 @@ function unavailable(reason: BurstReaderFallback): BurstReading {
   return { status: 'unavailable', reason };
 }
 
-/** The production reader, on a lazily resolved client like the holding line's. */
+/** The production reader, on a lazily resolved client. */
 export function createBurstReader(client: () => AgentClient): InboundBurstReader {
   return {
     async read(input) {

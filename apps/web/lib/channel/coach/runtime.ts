@@ -7,6 +7,7 @@ import {
   type RunAgentResult,
   type Skill,
   agentRunCostUsd,
+  pickLane,
   pickModel,
   runAgent,
   withoutMark,
@@ -246,6 +247,11 @@ import { augmentCoachSkillForVoiceMemos, replyAsVoiceMemoTool } from './voice-me
 /** The whole turn's model budget. Six steps is enough for lookup_week → resolve → two
  * drafts → answer, and a hard stop short of a loop that would outrun the ack. */
 const MAX_STEPS = 6;
+
+/** A last answer on the cheap lane, after the coach lane has already failed twice.
+ * Short on purpose: the parent is waiting, and a later redelivery still answers
+ * if this call does not. */
+const CHEAP_ANSWER_TIMEOUT_MS = 12_000;
 /**
  * The whole COMPLETION budget for one step — thinking, tool calls, and text share it.
  *
@@ -594,8 +600,8 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
           );
         }
       };
-      const failed = (message: string, cause?: unknown): ChannelTurnFailed =>
-        new ChannelTurnFailed(message, { cause, draftedActionIds });
+      const failed = (message: string, cause?: unknown, untouched = false): ChannelTurnFailed =>
+        new ChannelTurnFailed(message, { cause, draftedActionIds, untouched });
 
       const now = ports.now();
       const unread: string[] = [];
@@ -1187,6 +1193,76 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 );
                 return runCoach(coachBlocks, coachContext, true);
               };
+              const nothingWritten = () => !toolActed && draftedActionIds.length === 0;
+              let answeredOnCheapLane = false;
+              const answerOnCheapLane = async (why: unknown): Promise<RunAgentResult> => {
+                const lane = pickLane('answer');
+                let last: unknown = why;
+                for (let attempt = 0; attempt < 2; attempt++) {
+                  console.error(
+                    { ...contextFault(last), lane: 'answer', attempt },
+                    'coach: cheap retry',
+                  );
+                  const cap = AbortSignal.timeout(CHEAP_ANSWER_TIMEOUT_MS);
+                  const parentSignal = currentTurnSignal();
+                  const signal = parentSignal ? AbortSignal.any([parentSignal, cap]) : cap;
+                  try {
+                    const next = await ports.runAgent({
+                      skill: { ...skillForAgent, instructions: prefix },
+                      context: dropOptionalCoachContext(coachContext),
+                      tools,
+                      client: ports.client(),
+                      maxSteps: MAX_STEPS,
+                      maxTokens: MAX_TOKENS,
+                      strictTools: false,
+                      lane,
+                      toolContext: { familyId: turn.familyId, actor: turn.parentUserId },
+                      guardDeps,
+                      ...(coachBlocks.length > 0 ? { attachments: coachBlocks } : {}),
+                      signal,
+                    });
+                    answeredOnCheapLane = true;
+                    if (next.answer !== null || attempt === 1) return next;
+                    last = new Error('no_answer');
+                  } catch (err) {
+                    if (
+                      !nothingWritten() ||
+                      !coachRetryRecoverable() ||
+                      contextReadAborted(err) ||
+                      turnSignalAborted()
+                    ) {
+                      throw err;
+                    }
+                    if (attempt === 1) throw err;
+                    last = err;
+                  }
+                }
+                throw last instanceof Error ? last : new Error('channel coach: cheap retry failed');
+              };
+              const cheapAfter = async (err: unknown): Promise<RunAgentResult> => {
+                if (
+                  !nothingWritten() ||
+                  !coachRetryRecoverable() ||
+                  contextReadAborted(err) ||
+                  turnSignalAborted()
+                ) {
+                  throw failed(
+                    err instanceof Error ? err.message : 'channel coach: agent loop failed',
+                    err,
+                  );
+                }
+                try {
+                  return await answerOnCheapLane(err);
+                } catch (cheapErr) {
+                  throw failed(
+                    cheapErr instanceof Error
+                      ? cheapErr.message
+                      : 'channel coach: agent loop failed',
+                    cheapErr,
+                    nothingWritten(),
+                  );
+                }
+              };
               let result: RunAgentResult;
               try {
                 try {
@@ -1234,35 +1310,36 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 try {
                   result = await degrade(err);
                 } catch (retryErr) {
-                  throw failed(
-                    retryErr instanceof Error
-                      ? retryErr.message
-                      : 'channel coach: agent loop failed',
-                    retryErr,
-                  );
+                  result = await cheapAfter(retryErr);
                 }
               }
               if (
                 result.answer === null &&
                 gmailNotice?.status !== 'ready' &&
                 !degraded &&
-                !toolActed &&
-                draftedActionIds.length === 0 &&
+                nothingWritten() &&
                 coachRetryRecoverable()
               ) {
                 try {
                   result = await degrade(new Error('no_answer'));
                 } catch (retryErr) {
-                  throw failed(
-                    retryErr instanceof Error
-                      ? retryErr.message
-                      : 'channel coach: agent loop failed',
-                    retryErr,
-                  );
+                  result = await cheapAfter(retryErr);
                 }
               }
+              if (
+                result.answer === null &&
+                gmailNotice?.status !== 'ready' &&
+                nothingWritten() &&
+                coachRetryRecoverable() &&
+                !turnSignalAborted() &&
+                !answeredOnCheapLane
+              ) {
+                result = await cheapAfter(new Error('no_answer'));
+              }
 
-              const modelUsed = pickModel(skillForTurn.meta.task);
+              const modelUsed = answeredOnCheapLane
+                ? pickLane('answer').model
+                : pickModel(skillForTurn.meta.task);
               trace.recordGeneration(`${CHANNEL_AGENT_NAME}-loop`, {
                 model: modelUsed,
                 usage: result.usage,
@@ -1301,6 +1378,8 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                         // only one of the three a lane-config change can fix (rule #11).
                         `channel coach: agent truncated before speaking (${result.truncatedRetries} re-ask)`
                       : 'channel coach: agent returned no answer',
+                  undefined,
+                  answeredOnCheapLane && nothingWritten(),
                 );
               }
 

@@ -2,8 +2,8 @@
 //
 // The subject is the REAL skill (packages/agent/skills/inbound-burst-read.md) run through
 // the REAL forced-tool-JSON request shape apps/web/lib/channel/router/burst-reader.ts
-// builds - REPLICATED here, as the holding-line eval replicates holding-line.ts, because
-// that module sits behind the web app's `~/` alias. The SKILL body and the model routing
+// builds - REPLICATED here, because that module sits behind the web app's `~/` alias.
+// The SKILL body and the model routing
 // ARE imported live, so a skill edit or a re-tiering re-keys the cache and shows up as a
 // miss.
 //

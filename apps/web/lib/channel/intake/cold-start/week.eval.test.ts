@@ -188,7 +188,9 @@ function rubric(bubbles: string[], sample: ColdCase, url: string | null): void {
   expect(bubbles.filter((bubble) => bubble === url)).toHaveLength(1);
 }
 
-describe('cold start C1-C12', () => {
+// C6 walks every window of a French sentence against both postal tables.
+// On web shard 2/8 that crossed Vitest's 5s default (5.8s).
+describe('cold start C1-C12', { timeout: 20_000 }, () => {
   it('does not invent a reply when the model wrote nothing', () => {
     expect(katThread({ prose: '  ', url: 'https://example.com/x', ask: 'How old?' })).toEqual([]);
   });

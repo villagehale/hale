@@ -38,7 +38,6 @@ import { FakeRateLimiter } from '~/lib/rate-limit/fake';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
 import { defaultPrepareReplyDeps } from '~/lib/registration/sequence/prepare-reply';
 import { defaultSequenceReplyDeps } from '~/lib/registration/sequence/reply';
-import { quietAckEtaPorts } from '~/lib/testing/ack-eta-ports';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
 import { defaultVillageIntroReplyDeps } from '~/lib/village/intros/reply';
 import { BURST_QUIET_MS, type BurstPlan, createInboundBurst } from './burst';
@@ -304,9 +303,6 @@ function routerDeps(
       ...options.sideTurn,
     },
     apology: { compose: async () => ({ status: 'composed', reply: 'sorry' }) },
-    holdingLine: { compose: async () => ({ status: 'composed', line: 'on it' }) },
-    holdingTapback: { compose: async () => ({ status: 'composed', reaction: { type: 'like' } }) },
-    ackEta: quietAckEtaPorts(),
     sendParentReaction: async () => ({ status: 'sent' }),
     floodLine: options.floodLine ?? {
       compose: async () => ({ status: 'composed', line: 'A lot at once, give me an hour.' }),

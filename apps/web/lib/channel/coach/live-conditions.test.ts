@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { ACK_TEXT_AFTER_MS } from '~/lib/channel/ack-eta/window';
 import {
   LIVE_CONDITIONS_MAX_USES,
   WEATHER_NAMED_AREA_STUB_MS,
@@ -242,6 +241,5 @@ describe('lookup_conditions', () => {
     expect(home).toBe(6_000);
     expect(trip).toBe(8_000);
     expect(trip).toBeLessThan(12_000);
-    expect(trip).toBeLessThan(ACK_TEXT_AFTER_MS);
   });
 });
