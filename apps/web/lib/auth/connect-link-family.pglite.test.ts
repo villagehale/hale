@@ -1141,12 +1141,16 @@ describe('a texted connect link belongs to the family it was minted for', () => 
             .where(eq(schema.families.id, parent.familyId)),
       ],
       [
-        'a text of theirs that may be a stop is unread',
+        'an operator hold is standing on their number',
         'held',
         (parent: Parent) =>
-          db.database
-            .insert(schema.optOutReadHolds)
-            .values({ phoneHash: phoneBlindIndex(parent.phone), heldAt: new Date() }),
+          db.database.insert(schema.optOutHeldMessages).values({
+            phoneHash: phoneBlindIndex(parent.phone),
+            providerMessageId: `held-${parent.userId}`,
+            heldAt: new Date(),
+            nextReadAt: new Date(),
+            kind: 'id_collision',
+          }),
       ],
     ])('a yes after %s connects nothing', async (_what, reason, change) => {
       const { parent } = await heldConsent();

@@ -133,6 +133,28 @@ export const MAX_ACTIVITY_CALLS_PER_TURN = 2;
  */
 export const MAX_INLINE_FETCHES = 3;
 
+/**
+ * One streamed search-plus-notes. The searches that finished were measured at 16s,
+ * 21s and 23s; an unbudgeted three-search stream was measured at ~89s, which is the
+ * whole turn (VIL-936). A call that passes a budget asks for only as many searches
+ * as fit inside it, and aborts when the budget runs out. A call that passes none
+ * keeps {@link MAX_SEARCHES} and {@link MAX_INLINE_FETCHES}: that request is what
+ * the eval corpus replays.
+ */
+export const INLINE_SEARCH_MS = 25_000;
+
+export function inlineSearchUses(budgetMs: number | undefined, requested: number): number {
+  if (budgetMs === undefined) return requested;
+  return Math.min(requested, Math.max(1, Math.floor(budgetMs / INLINE_SEARCH_MS)));
+}
+
+export function inlineFetchUses(budgetMs: number | undefined): number {
+  if (budgetMs === undefined) return MAX_INLINE_FETCHES;
+  if (budgetMs < INLINE_SEARCH_MS) return 0;
+  if (budgetMs < INLINE_SEARCH_MS * 2) return 1;
+  return MAX_INLINE_FETCHES;
+}
+
 const GROUND_MAX_TOKENS = 4096;
 /** Generous on purpose: `forceToolJson` throws on a max_tokens cutoff, and a pick cut in
  * half is a venue name a parent cannot search for. */
@@ -198,10 +220,9 @@ export type ActivityFailure =
   | 'compose_failed'
   | 'no_picks'
   /**
-   * The wall closed before the search came back. The call door that produced this
-   * outcome is retired. The member stays its own value rather than a `ground_failed`,
-   * because the two license different sentences (rule #11): a failed search means Hale
-   * could not look, and this one means the search is still running.
+   * The wall closed before the search came back. The search is still owed, so this
+   * stays its own value rather than a `ground_failed` (rule #11): a failed search
+   * means Hale could not look, and this one means the search is still running.
    */
   | 'over_budget';
 
@@ -228,6 +249,8 @@ export interface ActivityFindOptions {
   maxSearches?: number;
   /** The turn deadline. Aborts the search so it does not hold a connection into the re-drive. */
   signal?: AbortSignal;
+  /** Wall for this search. Absent, the call is the unbudgeted corpus request. */
+  budgetMs?: number;
 }
 
 export interface ActivityFinder {
@@ -393,18 +416,32 @@ function groundTools(
   query: ActivityQuery,
   readPages = false,
   maxSearches = MAX_SEARCHES,
+  maxFetches = MAX_INLINE_FETCHES,
 ): Anthropic.ToolUnion[] {
   const tools: Anthropic.ToolUnion[] = [
     { name: 'web_search', type: 'web_search_20250305', max_uses: maxSearches },
   ];
-  if (readPages || namesAVenue(query.subject)) {
+  const fetches = readPages ? Math.max(maxFetches, 1) : maxFetches;
+  if ((readPages || namesAVenue(query.subject)) && fetches > 0) {
     tools.push({
       name: 'web_fetch',
       type: 'web_fetch_20260209',
-      max_uses: MAX_INLINE_FETCHES,
+      max_uses: fetches,
     } as unknown as Anthropic.ToolUnion);
   }
   return layoutTools(tools);
+}
+
+function combineSignals(...signals: Array<AbortSignal | undefined>): AbortSignal | undefined {
+  const live = signals.filter((signal): signal is AbortSignal => signal !== undefined);
+  if (live.length === 0) return undefined;
+  if (live.length === 1) return live[0];
+  return AbortSignal.any(live);
+}
+
+/** The search's own wall fired and the turn is still alive. */
+function stoppedForBudget(budget?: AbortSignal, turn?: AbortSignal): boolean {
+  return budget?.aborted === true && turn?.aborted !== true;
 }
 
 /**
@@ -594,9 +631,16 @@ export function toPicks(
 async function runActivityOnce(
   client: () => AgentClient,
   query: ActivityQuery,
-  maxSearches: number,
-  signal?: AbortSignal,
+  attempt: {
+    maxSearches: number;
+    maxFetches: number;
+    allowReadPass: boolean;
+    signal?: AbortSignal;
+    budgetSignal?: AbortSignal;
+    turnSignal?: AbortSignal;
+  },
 ): Promise<ActivityPick[]> {
+  const { maxSearches, maxFetches, allowReadPass, signal, budgetSignal, turnSignal } = attempt;
   let resolved: AgentClient;
   try {
     resolved = client();
@@ -647,7 +691,7 @@ async function runActivityOnce(
         model: pickModel(skill.meta.task),
         max_tokens: GROUND_MAX_TOKENS,
         system: cachedSystemBlocks(bodies, '5m', undefined, extras),
-        tools: groundTools(query, readPages, maxSearches),
+        tools: groundTools(query, readPages, maxSearches, maxFetches),
         messages: [{ role: 'user' as const, content: groundUserMessage(query) }],
       };
       research = await (signal
@@ -655,6 +699,9 @@ async function runActivityOnce(
         : resolved.messages.stream(groundRequest)
       ).finalMessage();
     } catch (err) {
+      if (stoppedForBudget(budgetSignal, turnSignal)) {
+        throw new ActivityUnresolvable('over_budget');
+      }
       throw new ActivityUnresolvable('ground_failed', message(err));
     }
     // `new Date()` here rather than a threaded clock: the only thing freshness feeds in
@@ -698,6 +745,9 @@ async function runActivityOnce(
         ...(signal ? { signal } : {}),
       }));
     } catch (err) {
+      if (stoppedForBudget(budgetSignal, turnSignal)) {
+        throw new ActivityUnresolvable('over_budget');
+      }
       throw new ActivityUnresolvable('compose_failed', message(err));
     }
     const picks = toPicks(composed.picks, evidence.pages, evidence.searchHits ?? []);
@@ -727,7 +777,7 @@ async function runActivityOnce(
   };
 
   let { picks, searchResults, notes } = await groundAndCompose(false);
-  if (needsReadPass(query, { searchResults }, picks)) {
+  if (allowReadPass && needsReadPass(query, { searchResults }, picks)) {
     console.error({ searchResults }, 'activity lane: no picks off snippets - reading pages once');
     ({ picks, notes } = await groundAndCompose(true));
   }
@@ -773,14 +823,34 @@ function logActivityFailure(err: unknown, attempt: number): void {
 export function createActivityFinder(client: () => AgentClient): ActivityFinder {
   return {
     async find(query, options) {
-      const maxSearches = options?.maxSearches ?? MAX_SEARCHES;
+      const requested = options?.maxSearches ?? MAX_SEARCHES;
+      const budgetMs = options?.budgetMs;
+      const maxSearches = inlineSearchUses(budgetMs, requested);
+      const maxFetches = inlineFetchUses(budgetMs);
+      const allowReadPass = budgetMs === undefined || budgetMs >= INLINE_SEARCH_MS * 2;
+      const budgetSignal = budgetMs === undefined ? undefined : AbortSignal.timeout(budgetMs);
+      const signal = combineSignals(options?.signal, budgetSignal);
       for (let attempt = 1; attempt <= 2; attempt += 1) {
         try {
           return {
             found: true,
-            picks: await runActivityOnce(client, query, maxSearches, options?.signal),
+            picks: await runActivityOnce(client, query, {
+              maxSearches,
+              maxFetches,
+              allowReadPass,
+              signal,
+              budgetSignal,
+              turnSignal: options?.signal,
+            }),
           };
         } catch (err) {
+          if (err instanceof ActivityUnresolvable && err.reason === 'over_budget') {
+            console.error(
+              { reason: 'over_budget' },
+              'activity lane: search stopped so the turn can still answer',
+            );
+            return { found: false, reason: 'over_budget' };
+          }
           if (
             options?.signal?.aborted ||
             (err instanceof Error &&

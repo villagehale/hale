@@ -416,6 +416,24 @@ describe('every failure is named', () => {
     });
   });
 
+  it('pace fast on the screen lane sends thinking disabled', async () => {
+    const { client, create } = fakeClient(CLEAN);
+    const out = await reader(client).read(input({ pace: 'fast' }));
+    expect(out.status).toBe('read');
+    expect((create.mock.calls[0]?.[0] as { thinking: unknown }).thinking).toEqual({
+      type: 'disabled',
+    });
+  });
+
+  it('a read with no pace keeps adaptive thinking (control)', async () => {
+    const { client, create } = fakeClient(CLEAN);
+    const out = await reader(client).read(input());
+    expect(out.status).toBe('read');
+    expect((create.mock.calls[0]?.[0] as { thinking: unknown }).thinking).toEqual({
+      type: 'adaptive',
+    });
+  });
+
   it('a clean answer is a read on the first attempt (control)', async () => {
     const out = await reader(fakeClient(CLEAN).client).read(input());
     expect(out).toMatchObject({
