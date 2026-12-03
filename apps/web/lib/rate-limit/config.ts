@@ -132,6 +132,15 @@ export const RATE_LIMITS = {
   // id can stall a buyer without proof only while they keep naming numbers, and the buyer
   // who holds the proof is never stalled. Fail-closed. A proven browser never spends one.
   'checkout-unproven-phone': { limit: 10, windowSec: 3600 },
+  // VIL-918 · one opaque text-start token per click. The marketing site may call
+  // this from its own server, so the IP is a flood cap, not a per-parent cap.
+  // 600 a minute stops a script filling the table and still leaves a busy minute
+  // of real taps clear. Fail-closed. The per-id cap below is the parent's own.
+  'text-start': { limit: 600, windowSec: 60 },
+  // The same mint, per browser distinct id (hashed before it is stored as the
+  // limiter key). A double-tap is two. Twenty an hour is a stuck button, not a
+  // person. Fail-closed.
+  'text-start-id': { limit: 20, windowSec: 3600 },
 } as const satisfies Record<string, RateLimitOptions>;
 
 export type RateLimitRoute = keyof typeof RATE_LIMITS;

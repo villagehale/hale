@@ -48,7 +48,7 @@ import { removeDocument } from '../docs/storage.js';
  * | `channel_pending_asks` | DELETE the row | The question a general answer left open, de-identified, beside its reply's row (migration 0167). The next reply the router sends that parent already deletes it. This sweep deletes one that any newer word from Hale has closed (a holding line included), one whose reply is a year old, and one whose own row is a year old. |
  * | `messages` | DELETE the row | The Ask Hale transcript. Soft-delete leaves `content` in place; the retention promise removes it. Audit rows store the id as text, not a foreign key. |
  * | `chat_attachments` | DELETE the bytes, then the row | The file, its path, and `original_name`. Bytes are purged before the row so a cascade cannot drop the path first. Unlinked uploads are included. |
- * | `sms_intake_sessions` | REDACT `data_encrypted` and `phone_encrypted` | The pre-account transcript, including a group-chat sender who never became a user. The row stays: it is how the funnel counts an arrival, and both columns are NOT NULL. `phone_hash` stays so the same number is still recognised. An open session is closed so a later text starts clean rather than decrypting a tombstone. |
+ * | `sms_intake_sessions` | REDACT `data_encrypted` and `phone_encrypted` | The pre-account transcript, including a group-chat sender who never became a user. The row stays: it is how the funnel counts an arrival, and both columns are NOT NULL. `phone_hash` stays so the same number is still recognised. An open session is closed so a later text starts clean rather than decrypting a tombstone. A text-start token that resolved to this session is deleted in the same call: it holds the phone's blind index and the browser id. |
  * | `email_forwards_pending` | DELETE the row | The raw forwarded document (`raw_body`, `original_from`, `subject`). The 72-hour sweep should already have removed it; this is the backstop. |
  * | `family_forward_senders` | REDACT `ask_body` to null | The row is the allow or block decision. The ask text is the message. |
  * | `consent_records` | REDACT message keys inside `evidence` | The row is the legal consent (granted, type, time). `verbatim`, `verbatimReply`, `question`, and `ask` are the words. A group member's seating reply lives here. |
@@ -434,6 +434,14 @@ export async function redactIntakeSessionsById(
   now: Date,
 ): Promise<number> {
   if (ids.length === 0) return 0;
+  try {
+    await database
+      .delete(schema.textStartTokens)
+      .where(inArray(schema.textStartTokens.sessionId, [...ids]));
+  } catch (err) {
+    if (!isUndefinedTable(err)) throw err;
+    console.warn({ outcome: 'not_migrated' }, 'text-start: token table missing during erasure');
+  }
   const updated = await database
     .update(schema.smsIntakeSessions)
     .set({

@@ -111,6 +111,9 @@ import {
 import { optOutGuestRemindersOnStop } from '~/lib/party/store';
 import { RATE_LIMITS } from '~/lib/rate-limit/config';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
+import { bodyWithoutTextStartToken } from '~/lib/text-start/grammar';
+import type { TextStartJoinOutcome } from '~/lib/text-start/join';
+import { rememberTextStart } from '~/lib/text-start/store';
 import { recordActivityOffers, withSourceUrl } from '~/lib/village/live';
 import { groupsFromFindBody } from './activity-map';
 import { type IntakeAnswerComposer, OWED_LINES } from './answer';
@@ -392,6 +395,13 @@ export interface IntakeDeps {
    * `captureServerEvent`, which already names its own absence on a dead PostHog key
    * (rule #11) — so this is a test seam, never a way to withhold the send. */
   capture?: typeof captureServerEvent;
+  /**
+   * Joins the browser distinct id on a text-start token to this intake session.
+   * Optional because the DEFAULT IS THE REAL EFFECT (`aliasTextStartPerson`),
+   * which names `not_configured` when the product key is unset. A test seam,
+   * never a way to withhold the join. The token row is written either way.
+   */
+  textStartJoin?: (distinctId: string, sessionId: string) => Promise<TextStartJoinOutcome>;
   now?: Date;
 }
 
@@ -1749,8 +1759,20 @@ async function deliverFirstHelloReporting(
   deps: IntakeDeps,
   sourceCode: string | null,
 ): Promise<IntakeOutcome> {
+  const heard = bodyWithoutTextStartToken(args.inbound.body);
+  const inbound = heard === args.inbound.body ? args.inbound : { ...args.inbound, body: heard };
   try {
-    return await deliverFirstHello(database, args, deps, sourceCode);
+    const outcome = await deliverFirstHello(database, { ...args, inbound }, deps, sourceCode);
+    if (outcome.status === 'first_touch' || outcome.status === 'provisioned') {
+      await rememberTextStart(database, {
+        body: args.inbound.body,
+        sessionId: args.session.id,
+        phoneE164: args.phoneE164,
+        now: args.now,
+        join: deps.textStartJoin,
+      });
+    }
+    return outcome;
   } catch (err) {
     await reportFirstHelloFailure(database, {
       sessionId: args.session.id,

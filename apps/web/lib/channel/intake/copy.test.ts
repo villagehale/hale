@@ -79,6 +79,16 @@ describe('sourceCodeFromBody / venueForCode', () => {
   it('refuses an unknown suffix code and ignores a mid-message "(via …)"', () => {
     expect(sourceCodeFromBody('Hi (via atlantis-nowhere)')).toBeNull();
     expect(sourceCodeFromBody('we went (via the highway) to the park')).toBeNull();
+    expect(sourceCodeFromBody('Hi (via earlyon-richmondhill hello)')).toBeNull();
+  });
+
+  it('keeps the venue when a text-start token sits in the same tag (VIL-918)', () => {
+    expect(
+      sourceCodeFromBody("Hey Hale, what's going on? (via earlyon-richmondhill t_k7m2p9qx4n)"),
+    ).toBe('earlyon-richmondhill');
+    expect(sourceCodeFromBody('Hi (via earlyon-richmondhill t_not-valid)')).toBe(
+      'earlyon-richmondhill',
+    );
   });
 
   it('reads a REFERRAL tag by its shape — a parent forwarded the link, there is no venue', () => {
