@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Day, times, and children are right, and the text does say the two overlap. But it includes both street addresses (40 Lake Rd, 7 Oak Ave) when venues were given, which is a low-score fault. It also gives both end times without need, makes no next step (who takes which) for the overlap, and the single text runs well past two short lines on a phone.",
+    "score": 2
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text says \"dans une heure\" (matches minutesUntilStart 60), uses the short place Mold-Masters SportsPlex, leaves out the street and end, and gives the time only once. The day is implied by \"in an hour\" (today), which is true from now. Title \"Natation\" is kept as the event name. No invented details, French throughout, one short line, and [bold] none is fine for a routine reminder.",
+    "score": 5
+  }
+}

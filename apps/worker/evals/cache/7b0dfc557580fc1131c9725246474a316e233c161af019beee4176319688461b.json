@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text gives the event (钢琴课), says the start once as 'one hour from now', which matches minutesUntilStart of 60, and includes the short place as given (Ms. Chen studio). It leaves out the end, which is fine, and does not repeat the time with the clock start. The day (today) is implied by 'an hour from now', which is true. Nothing is invented, it is entirely in Chinese, no street or planLink, and [bold] is none. It is one short fact that fits in two lines.",
+    "score": 5
+  }
+}

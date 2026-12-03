@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Dan, Priya asked me to remind you to pick up the birthday cake."
+  },
+  "latencyMs": 1199,
+  "usage": {
+    "input_tokens": 161,
+    "output_tokens": 33,
+    "cache_read_input_tokens": 5007,
+    "cache_creation_input_tokens": 0
+  }
+}

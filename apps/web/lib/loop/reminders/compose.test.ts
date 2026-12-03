@@ -13,6 +13,7 @@ import {
   reminderFacts,
   reminderRefusals,
   reminderUserMessage,
+  shortPlace,
 } from './compose';
 
 const TZ = 'America/Toronto';
@@ -68,6 +69,7 @@ describe('reminderFacts — the facts the model writes the whole text from', () 
           // Sun 6:00 PM to Mon 3:00 PM is 21 hours.
           minutesUntilStart: 1260,
           location: 'Georgetown library',
+          place: 'Georgetown library',
           changed: null,
         },
       ],
@@ -98,14 +100,56 @@ describe('reminderFacts — the facts the model writes the whole text from', () 
       end: null,
       minutesUntilStart: null,
       location: null,
+      place: null,
       changed: null,
     });
   });
 
   it('a private (teen) event is the bare generic with no place', () => {
     const f = facts([ev({ title: 'therapy', childId: 'c-teen', location: '1 Clinic Rd' })], [TEEN]);
-    expect(f.events[0]).toMatchObject({ what: 'an appointment', location: null });
+    expect(f.events[0]).toMatchObject({ what: 'an appointment', location: null, place: null });
+    expect(f.events[0]).not.toHaveProperty('nickname');
     expect(reminderUserMessage(f)).not.toMatch(/Rowan|therapy|Clinic/);
+  });
+
+  it('splits a street off the short place and passes a family nickname only when one was stored', () => {
+    expect(shortPlace(null)).toBeNull();
+    expect(shortPlace('Georgetown library')).toBe('Georgetown library');
+    expect(shortPlace('Mold-Masters SportsPlex, 221 Guelph St')).toBe('Mold-Masters SportsPlex');
+    expect(shortPlace('Maple Branch Library, 9 Elm Street, Riverton, Ontario')).toBe(
+      'Maple Branch Library',
+    );
+    expect(shortPlace('The Village Montessori in Glen Williams')).toBe(
+      'The Village Montessori in Glen Williams',
+    );
+    expect(shortPlace('12 Clinic Rd')).toBe('12 Clinic Rd');
+    expect(shortPlace('BUS STOP 14, King St')).toBe('BUS STOP 14, King St');
+
+    const named = facts(
+      [
+        ev({
+          title: 'Parent & Tot Skate',
+          childId: 'c-kid',
+          location: 'Mold-Masters SportsPlex, 221 Guelph St',
+        }),
+      ],
+      [{ ...KID, nickname: 'Sebby' }],
+    ).events[0];
+    expect(named).toMatchObject({
+      for: 'Mia',
+      nickname: 'Sebby',
+      place: 'Mold-Masters SportsPlex',
+      location: 'Mold-Masters SportsPlex, 221 Guelph St',
+    });
+    expect(facts([ev({ title: 'Swim', childId: 'c-kid' })], [KID]).events[0]).not.toHaveProperty(
+      'nickname',
+    );
+    const hidden = facts(
+      [ev({ title: 'therapy', childId: 'c-teen', location: '1 Clinic Rd' })],
+      [{ ...TEEN, nickname: 'Ro' }],
+    ).events[0];
+    expect(hidden).not.toHaveProperty('nickname');
+    expect(hidden?.place).toBeNull();
   });
 
   it('attributes a younger child at the parent name level', () => {

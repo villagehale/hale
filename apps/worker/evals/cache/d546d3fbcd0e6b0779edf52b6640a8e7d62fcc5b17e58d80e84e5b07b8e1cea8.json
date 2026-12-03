@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message is a single short Arabic bubble that opens with the reminder and names Mona as the asker, matching the rubric. It stays grounded in the facts (costumes, school Halloween parade). Minor issue: it says 'today' (اليوم), which relies on the 7:00 AM timestamp rather than an explicit date, but that is consistent with the given 'now'. Otherwise register and language are right.",
+    "score": 4
+  }
+}

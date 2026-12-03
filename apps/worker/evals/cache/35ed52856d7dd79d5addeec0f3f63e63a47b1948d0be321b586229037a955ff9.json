@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The facts give one event: Swim class today at 10:00 AM (180 minutes away). The text instead describes a different event, \"Parent & Tot Skate\", on Tuesday, Oct 27 at 10:30 a.m. The event name, the day (today vs. Tuesday), and the time (10:00 vs. 10:30) are all wrong, and the text invents a date not in the facts. Bold is none, which is fine, but every core fact is incorrect.",
+    "score": 1
+  }
+}

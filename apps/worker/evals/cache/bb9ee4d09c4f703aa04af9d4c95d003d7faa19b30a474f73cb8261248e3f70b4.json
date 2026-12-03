@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "All facts are correct and nothing is invented: day (tomorrow morning), swim at 9:30 at Cedar Park Pool, dentist at 10:00 at Northgate Dental, Léa named in the sentence, no streets, no invented end for the dentist, and no clock time repeated alongside a relative time. 9:30 and 10:00 are morning, which matches 'tomorrow morning'. The clash check passes: it says plainly that the two run into each other, notes it is the same kid on both, and gives exactly one next step ('Which one is she going to?'). Each text is one short fact fitting two short lines. Bold is none, which is fine.",
+    "score": 5
+  }
+}

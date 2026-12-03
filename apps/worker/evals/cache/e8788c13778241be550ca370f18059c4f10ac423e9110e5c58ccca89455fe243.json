@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text keeps the generic 'an appointment' without guessing what it is, gives the correct day (tomorrow, Monday from Sunday evening), says the time once as 4:45 in the afternoon (correct PM), omits the end and invents no place, travel, or leaving time. No place was given, so none is missing. It is one short fact fitting two short lines. Bold is none, which is fine. No overlaps claimed.",
+    "score": 5
+  }
+}

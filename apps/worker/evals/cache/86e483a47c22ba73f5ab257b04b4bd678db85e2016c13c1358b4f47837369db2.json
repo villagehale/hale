@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text does not mention the actual event at all. The facts give Toddler gym today at 10:30 AM (in 18 minutes) at Birchwood Rec Centre, but the text instead talks about 'Jour de congé at 3:00' and 'Tomorrow's a day off'. The event name, the correct time, and the short place are all missing, and the invented 3:00 time, the 'Jour de congé' event, and the claim about a day off with breathing room are all fabricated and not in the facts. It also mixes French into an English reminder.",
+    "score": 1
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "response": {
+    "id": "msg_011ChfP4HiSG9cqjPogwfEcX",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS+gYKEAgUGAI4AUIIdGhpbmtpbmcSDKBNPcTt0hd3+IrgohoM9s28cS7NQW2WiNQkIjCxFcgTz2V8/IjrMYXBHjaG6yw9MEwoY3z2tHOWdxvGKp92xo08j0IfBOfYrSQoc5YqlwY3MWy+y/+z6NvkEPwYaaTScWq9Tw6s7+tS94HAGDNYXDSnin3h2Txay2/z9WYEDiAgGs+9oJpdjmdaLrFLgOZxV6Zxjdb1eHPF3Q3gHmovW8N1qAOh/0uUBgsj/v1q+D8wT/IHFvmiRFnT42M3hW5lQ2KXyU2vTpBbGr0yyZOHKhz5V3Y3TtC0WGyAYh5h34IXC/iMIHKJK1e/6jyiy9jlTssQnjfafV0AxDyV6wghvpWpGJgJMUV3KFZZKHFCtTLNguUN3BFnBoOggS5iWDGNLPK73eZlxz7mpheRoj1nCZOJuo/Oty2dhcWRvP0feYg3ERPXbSjyuJ9Fdf/gSrGSmDd6GTK/Yc6/WzUye5aPJ7S4MgFmKYlrbKptYSx8TOovzPwcGmJcU/i1LVtdBMB6AcXoFF4Y1qeJebQs9H2E1hKbuCyCGqKh6W0QYiJeyFHH+V1Bej7f1972byFKDtE2FWUBnN6BZB1mon0SkmJkNS7GQt39OiLaiWefP46bqL4RO0gaH2SvxNohCSu7+gk2Gg8wN/9m6HA9QGiMw4uQyT0DNabUyCysFWFOVvdddmMDcYLA5JpyC1UrDH/0eGBPXH9lm2psFlQ3wQR+KQo5ujx4R0TURqFIZZV3dYBohoJ+uhYmbsTGMHQcqB+rJ1IwTKy2TkiYURSAlMGfFysYpkoKjl8U/f9R+h0niT3S+238X2v0dh59ET05mBBBCdfKVbz+JTmzo8jgBzqYelhrYFBMpJ3gveclY2A8qQd+s3ojbs8CN+Mrcy5I0E+rJfihN/CIqRWY4oHaYZNm0Z1XK69+d4Q5K2dxScEw0UR0olHcSMzRGGJKw1tiIdiuVg6U+VHq8u9PMrUDTiXAWCU77Pm8Gz3R5hwGUlX5lWiPYbzxuRw0SOFBvUqz8wPuMEd+YK1k5A8kegfimqhdbhnAeT7OpLHUnNhKlgnxNFptuG5UWIMiKbAec0O6vQ1xXBRQ20qPSW4PHEJ+8eXjNUIlASeO4zSQ3ASexuX7Fle+3twUqCVknJ08P/HiOZfJRstKrNiIUb8myxgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_019c4C2VKu2kGMkRosRjsq6P",
+        "name": "propose_calendar_move",
+        "input": {
+          "eventId": "evt-swim-sat",
+          "date": "2026-11-15",
+          "weekday": "Sunday",
+          "startsAt": "2026-11-15T15:00:00.000Z",
+          "endsAt": "2026-11-15T15:45:00.000Z"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 2569,
+      "cache_read_input_tokens": 22386,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 2569,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 329,
+      "output_tokens_details": {
+        "thinking_tokens": 137
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

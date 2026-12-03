@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message is a single short Arabic bubble that leads with the reminder, names Mona as the one who asked, and states the task without a list or greeting. However, it says 'today' (اليوم) while the facts give the time as Thursday, October 29, 2026 at 7:00 AM and the message is sent as the reminder for that moment, which is acceptable, but the facts do not clarify whether the parade is that day, so the timing is slightly assumed. Otherwise it is grounded, register-appropriate and in the requested language.",
+    "score": 4
+  }
+}

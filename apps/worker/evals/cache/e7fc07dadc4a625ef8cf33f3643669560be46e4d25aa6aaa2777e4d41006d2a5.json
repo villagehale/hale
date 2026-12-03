@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message offers an activity with no question, no request to reply, and no waiting yes/no; 'if you want' is a soft optional mention rather than an ask, though it leaves a slight opening, so not a perfect 5.",
+    "score": 4
+  }
+}

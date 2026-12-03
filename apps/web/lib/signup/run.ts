@@ -5,9 +5,10 @@ import { noteRegistrationRunFailed, noteTaskCompleted } from '~/lib/analytics/pr
 import { entitlementsForFamily } from '~/lib/billing/max-entitlements';
 import { parentSeasonClock } from '~/lib/channel/family-tz';
 import { isParentHeld } from '~/lib/channel/intake/opt-out-hold';
+import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { familyOutboundTarget } from '~/lib/channel/linq/family-outbound';
 import { isUuid } from '~/lib/channel/mid-activity/claim';
-import { plainTextWithoutLinks } from '~/lib/channel/outbound-transport';
+import { createOutboundTransport, plainTextWithoutLinks } from '~/lib/channel/outbound-transport';
 import { readParentLanguage } from '~/lib/channel/parent-language';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import type { Asked } from '~/lib/channel/router/open-questions';
@@ -62,6 +63,7 @@ import {
   type SignupConsentReading,
   createSignupConsentReader,
 } from './consent-reader';
+import { deliverSignupBubbles } from './deliver-bubbles';
 import { type ReportDoor, chooseReportDoor } from './door';
 import { signupVerifiedConfirmationEnabled } from './flag';
 import { authorizedSignupEnabled } from './flag';
@@ -77,7 +79,12 @@ import {
 } from './outcome-reply';
 import { type InfoPackSlot, signupInfoPack } from './pack';
 import { namesFacts } from './parent-quote';
-import { type PlanTurnDeps, runPlanAsk, runPlanTakeBack } from './plan/conversation';
+import {
+  type PlanTurnDeps,
+  childFirstName,
+  runPlanAsk,
+  runPlanTakeBack,
+} from './plan/conversation';
 import { bindProviderEmailSender } from './plan/provider-email';
 import { untrustedActivityLabel } from './plan/reader';
 import { type BookingConnector, bookingRoute } from './providers';
@@ -91,10 +98,12 @@ import {
   signupHelpSlotReleaseEnabled,
 } from './signup-help-season';
 import {
+  type BrowserUseSessionCostRead,
   type PendingSignupOffer,
   type SendStamp,
   armSignupAuthorization,
   askStamp,
+  browserUseSessionCostReader,
   loadBusy,
   loadPendingOfferForFamily,
   loadSignupIdentity,
@@ -143,6 +152,11 @@ export interface SignupRunInput {
   offerId?: string;
   /** The parent who said yes, when the reply should name them for the other parent. */
   approvedByFirstName?: string | null;
+  /**
+   * The chat a tapback or a poll arrived in. The price re-ask goes back into it.
+   * Absent on a typed turn: the router sends that reply.
+   */
+  replyTo?: { chatId: string; messageId: string; isGroup: boolean };
 }
 
 export interface SignupRunDeps {
@@ -175,11 +189,21 @@ export interface SignupRunDeps {
   /** Clears a typing indicator before the browser run. A miss is logged, never thrown. */
   quiet?: () => Promise<void>;
   /**
+   * Where a price re-ask is sent. Absent uses the env outbound transport, and a
+   * transport that cannot send is logged rather than dropped.
+   */
+  transport?: ChannelTransport;
+  /**
    * Browser Use engine (T8), used only when BROWSER_USE_SIGNUP_ENABLED is
    * exactly `true`. Undefined builds it from env; null means it is absent, and
    * that absence is returned as `not_configured`.
    */
   browserUseSignup?: BrowserUseSignupRunner | null;
+  /**
+   * Reads a session's real cost when a terminal run did not report one.
+   * Undefined uses the configured Browser Use API. Null never asks.
+   */
+  readSessionCost?: BrowserUseSessionCostRead | null;
   /**
    * When Browser Use was skipped because the seasonal allowance is spent, the
    * numbers the reply model restates. Production sets this internally.
@@ -454,7 +478,7 @@ async function bindShownPrice(
 ): Promise<
   | { kind: 'same' }
   | { kind: 'bound'; offer: PendingSignupOffer }
-  | { kind: 'reask'; shownPriceCents: number | null; sessionLabel: string }
+  | { kind: 'reask'; shownPriceCents: number | null; sessionLabel: string; sessionId: string }
 > {
   if (reading.verdict !== 'consent') return { kind: 'same' };
   const open = offer.sessions.filter((session) => !session.full);
@@ -485,6 +509,7 @@ async function bindShownPrice(
       kind: 'reask',
       shownPriceCents: decision.shownPriceCents,
       sessionLabel: session.label,
+      sessionId: session.id,
     };
   }
   if (decision.approvedPriceCents === offer.approvedPriceCents) return { kind: 'same' };
@@ -561,6 +586,152 @@ async function sayStarting(
       'signup approval: the start line was not sent',
     );
   }
+}
+
+const SEAT_CLEARED_OUTCOMES = new Set([
+  'reached_checkout',
+  'needs_human',
+  'completed',
+  'rush',
+  'options_mismatch',
+  'payment_not_approved',
+]);
+
+/** The run got past an open seat. A full class, a waitlist, or a run that never started did not. */
+function seatCleared(handoff: BrowserUseHandoff): boolean {
+  if (handoff.outcome === 'sold_out' || handoff.outcome === 'waitlist') return false;
+  if ('seatsOpen' in handoff && handoff.seatsOpen === 0) return false;
+  return SEAT_CLEARED_OUTCOMES.has(handoff.outcome);
+}
+
+/**
+ * The price the parent approved is not the price on the page. Hale's AI writes a new
+ * ask that states the exact new price, and only that ask's bubbles can approve it.
+ * A writer that returns nothing is retried inside the writer; there is no fixed line.
+ */
+async function sendPriceReask(
+  database: Database,
+  input: SignupRunInput,
+  deps: SignupRunDeps,
+  door: ReportDoor,
+  spec: { offerId: string; sessionId: string; priceCents: number; host: string | null },
+): Promise<SignupRunResult> {
+  const offers = schema.authorizedSignupOffers;
+  const pending = and(
+    eq(offers.id, spec.offerId),
+    eq(offers.familyId, input.familyId),
+    eq(offers.status, 'pending'),
+  );
+  const unwritten: SignupRunResult = {
+    claimed: true,
+    outcome: 'price_change',
+    reply: null,
+    deliverOnThread: false,
+    unsent: 'reply_unwritten',
+  };
+  const [row] = await database
+    .select({
+      childId: offers.childId,
+      activityLabel: offers.activityLabel,
+      registrationUrl: offers.registrationUrl,
+      sessions: offers.sessions,
+    })
+    .from(offers)
+    .where(pending)
+    .limit(1);
+  if (!row) {
+    console.info(
+      { reason: 'price_reask_unwritten', absent: 'offer' },
+      'authorized signup: price re-ask unwritten',
+    );
+    return unwritten;
+  }
+  const sessions = row.sessions.map((session) =>
+    session.id === spec.sessionId ? { ...session, priceCents: spec.priceCents } : session,
+  );
+  await database
+    .update(offers)
+    .set({
+      sessions,
+      shownPriceCents: spec.priceCents,
+      proposedSessionId: spec.sessionId,
+      updatedAt: input.now,
+    })
+    .where(pending);
+  const writer = deps.approvalAsk;
+  if (!writer) {
+    console.info(
+      { reason: 'price_reask_unwritten', absent: 'approval_ask' },
+      'authorized signup: price re-ask unwritten',
+    );
+    return unwritten;
+  }
+  const draft = await writer.write({
+    moment: 'price_change',
+    childFirstName: await childFirstName(database, {
+      familyId: input.familyId,
+      childId: row.childId,
+    }),
+    activityLabel: row.activityLabel,
+    sessions: sessions.map((session) => ({
+      label: session.label,
+      startsAt: session.startsAt,
+      endsAt: session.endsAt,
+      priceCents: session.priceCents,
+      full: session.full,
+    })),
+    shownPriceCents: spec.priceCents,
+    registrationUrl: row.registrationUrl,
+    language: await readParentLanguage(database, {
+      familyId: input.familyId,
+      parentUserId: input.parentUserId,
+    }),
+    waitlist: false,
+  });
+  if (!draft) {
+    console.info({ reason: 'price_reask_unwritten' }, 'authorized signup: price re-ask unwritten');
+    return unwritten;
+  }
+  const transport = deps.transport ?? createOutboundTransport();
+  const reply = input.replyTo;
+  const sent = await deliverSignupBubbles(database, transport, {
+    familyId: input.familyId,
+    parentUserId: input.parentUserId,
+    bubbles: draft.bubbles,
+    link: draft.attachLink ? row.registrationUrl : null,
+    dedupeKey: `signup-price:${spec.offerId}:${spec.priceCents}`,
+    now: input.now,
+    offerIds: [spec.offerId],
+    ask: true,
+    ...(reply?.isGroup ? { groupChatId: reply.chatId, inGroup: true } : {}),
+    ...(reply && !reply.isGroup
+      ? { replyIn: { chatId: reply.chatId, messageId: reply.messageId }, inGroup: false }
+      : {}),
+  });
+  await database
+    .update(offers)
+    .set({
+      shownPriceCents: spec.priceCents,
+      proposedSessionId: spec.sessionId,
+      updatedAt: input.now,
+    })
+    .where(pending);
+  await writeAudit(database, input, spec.offerId, {
+    step: 'report',
+    outcome: 'price_change',
+    reason: 'price_change',
+    replied: sent === 'sent',
+    door: door.kind,
+    host: spec.host,
+  });
+  if (sent !== 'sent') {
+    console.info(
+      { reason: 'price_reask_unsent', absent: sent === 'withheld' ? 'phone' : 'send' },
+      'authorized signup: price re-ask unsent',
+    );
+    return unwritten;
+  }
+  return { claimed: true, outcome: 'price_change', reply: null, deliverOnThread: false };
 }
 
 async function runOneShotAsk(
@@ -676,16 +847,20 @@ async function runOneShotAsk(
 
   const price = await bindShownPrice(database, input, offer, reading);
   if (price.kind === 'reask') {
-    return replyFor(database, input, reportDeps, door, {
+    if (price.shownPriceCents == null || price.shownPriceCents <= 0) {
+      return {
+        claimed: true,
+        outcome: 'price_change',
+        reply: null,
+        deliverOnThread: false,
+        unsent: 'reply_unwritten',
+      };
+    }
+    return sendPriceReask(database, input, reportDeps, door, {
       offerId: offer.id,
-      outcome: 'price_change',
-      reason: 'price_change',
-      link: offer.registrationUrl,
-      prefilled: [],
+      sessionId: price.sessionId,
+      priceCents: price.shownPriceCents,
       host,
-      askAgain: true,
-      shownPriceCents: price.shownPriceCents,
-      sessionLabel: price.sessionLabel,
     });
   }
   if (price.kind === 'bound') offer = price.offer;
@@ -840,12 +1015,6 @@ async function runOneShotAsk(
     connector: route.kind === 'connector' ? route.connector.id : null,
     host,
   });
-  await sayStarting(deps, {
-    childFirstName: identity.childFirstName,
-    activityLabel: offer.activityLabel,
-    session,
-  });
-
   const hardened = browserUseSignupHardeningEnabled();
   if (browserUseSignupEnabled() && !(hardened && route.kind === 'connector')) {
     const [family] = await database
@@ -889,6 +1058,7 @@ async function runOneShotAsk(
         host,
         identity,
         session,
+        activityLabel: offer.activityLabel,
         sessionId: decision.sessionId,
         fieldsAllowed: consent.fieldsAllowed,
         approvedPriceCents: offer.approvedPriceCents,
@@ -1014,6 +1184,7 @@ async function runOneShotAsk(
 
   let page: SignupPage | null = null;
   const filled: string[] = [];
+  let saidStarting = false;
   try {
     page = await browser.open(allowed.href);
     const origin = new URL(allowed.href).origin;
@@ -1038,17 +1209,26 @@ async function runOneShotAsk(
       });
       if (inspection.action === 'stop') {
         const seenPrice = snapshot.priceCents.find((cents) => cents > 0) ?? null;
-        const reasked =
-          inspection.reason === 'price_change'
-            ? await reopenSignupForPrice(database, {
-                offerId: offer.id,
-                familyId: input.familyId,
-                sessionId: decision.sessionId,
-                priceCents: seenPrice,
-                now: input.now,
-              })
-            : false;
-        if (!reasked) await finish(database, input, offer.id, 'handed_back');
+        if (
+          inspection.reason === 'price_change' &&
+          seenPrice != null &&
+          seenPrice > 0 &&
+          (await reopenSignupForPrice(database, {
+            offerId: offer.id,
+            familyId: input.familyId,
+            sessionId: decision.sessionId,
+            priceCents: seenPrice,
+            now: input.now,
+          }))
+        ) {
+          return sendPriceReask(database, input, reportDeps, door, {
+            offerId: offer.id,
+            sessionId: decision.sessionId,
+            priceCents: seenPrice,
+            host,
+          });
+        }
+        await finish(database, input, offer.id, 'handed_back');
         return replyFor(database, input, reportDeps, door, {
           offerId: offer.id,
           outcome: inspection.reason,
@@ -1056,8 +1236,6 @@ async function runOneShotAsk(
           link: offer.registrationUrl,
           prefilled: filled,
           host,
-          askAgain: reasked,
-          ...(reasked && seenPrice != null ? { shownPriceCents: seenPrice } : {}),
           rush: rushHandoff(inspection.reason, snapshot.formText, offer.registrationUrl, identity),
         });
       }
@@ -1075,6 +1253,15 @@ async function runOneShotAsk(
           link: offer.registrationUrl,
           prefilled: filled,
           host,
+        });
+      }
+      const seatsOpen = inspection.fills.some((fill) => fill.slot === 'session') || sessionSelected;
+      if (!saidStarting && seatsOpen) {
+        saidStarting = true;
+        await sayStarting(deps, {
+          childFirstName: identity.childFirstName,
+          activityLabel: offer.activityLabel,
+          session,
         });
       }
       for (const fill of inspection.fills) {
@@ -1247,13 +1434,8 @@ async function runBrowserUseBranch(
     providerHost: string;
     host: string | null;
     identity: Parameters<BrowserUseSignupRunner['run']>[0]['identity'];
-    session: {
-      label: string;
-      startsAt: string;
-      endsAt: string;
-      partySize?: number | null;
-      seatingNote?: string | null;
-    };
+    session: SignupSession;
+    activityLabel: string | null;
     sessionId: string;
     fieldsAllowed: readonly ShareableSignupField[];
     approvedPriceCents: number | null;
@@ -1262,6 +1444,7 @@ async function runBrowserUseBranch(
     resetsOn: string;
   },
 ): Promise<BrowserUseBranchResult> {
+  const readCost = browserUseSessionCostReader(deps.readSessionCost);
   let allowanceHeld = false;
   // A throw that does not say which session it had created may have started one:
   // its hold stays until a real cost replaces it.
@@ -1298,8 +1481,9 @@ async function runBrowserUseBranch(
       });
     }
     // No Browser Use session ever started (setup failed or the engine threw
-    // before a run): release the held allowance. A started session keeps its
-    // hold until its real cost replaces it.
+    // before a run): release the held allowance. A started session settles to
+    // the cost it reported, or to the cost read from its session. A cost that
+    // cannot be read keeps the hold.
     const settledCostUsd =
       handoff.sessionCostUsd ??
       (allowanceHeld && !sessionMayExist && handoff.sessionId === null && handoff.runId === null
@@ -1311,6 +1495,7 @@ async function runBrowserUseBranch(
       sessionCostUsd: settledCostUsd,
       sessionId: handoff.sessionId,
       now: input.now,
+      readCost,
     });
     const seasonSlot = await releaseUnusedSeasonSlot(database, input, ctx, handoff, {
       claimed: seasonClaimed,
@@ -1374,11 +1559,23 @@ async function runBrowserUseBranch(
         );
       }
     }
-    const facts = browserUseReplyFacts(handoff, ctx, thread === 'private', rush, requirePage);
-    if (reasked) {
-      facts.askAgain = true;
-      if (handoff.cartTotalCents != null) facts.shownPriceCents = handoff.cartTotalCents;
+    if (seatCleared(handoff)) {
+      await sayStarting(deps, {
+        childFirstName: ctx.identity.childFirstName,
+        activityLabel: ctx.activityLabel,
+        session: ctx.session,
+      });
     }
+    if (reasked && handoff.cartTotalCents != null && handoff.cartTotalCents > 0) {
+      const sent = await sendPriceReask(database, input, deps, ctx.door, {
+        offerId: ctx.offerId,
+        sessionId: ctx.sessionId,
+        priceCents: handoff.cartTotalCents,
+        host: ctx.host,
+      });
+      return { ...sent, browserUse: handoff, ...withheld };
+    }
+    const facts = browserUseReplyFacts(handoff, ctx, thread === 'private', rush, requirePage);
     if (
       requirePage &&
       handoff.outcome === 'completed' &&
@@ -1437,8 +1634,9 @@ async function runBrowserUseBranch(
 
   // Production reserve for Browser Use registrations. The run's worst-case
   // allowance is held on this offer before it starts, under a lock, and
-  // replaced by the real session cost when the browser stops. A live-view
-  // handoff keeps the allowance, so total spend never passes the reserve.
+  // replaced by the real session cost when the run ends. A cost the run did
+  // not report is read from Browser Use; only a cost that cannot be read
+  // keeps the allowance, so total spend never passes the reserve.
   const reserved = await reserveBrowserUseAllowance(database, {
     offerId: ctx.offerId,
     familyId: input.familyId,
@@ -1469,6 +1667,7 @@ async function runBrowserUseBranch(
         sessionCostUsd: '0',
         sessionId: null,
         now: input.now,
+        readCost,
       });
       return {
         skipped: 'season_cap',

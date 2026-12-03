@@ -1,0 +1,14 @@
+{
+  "value": {
+    "texts": [
+      "Léa has Parent & Tot Skate tomorrow morning, 10:30 at Mold-Masters SportsPlex."
+    ]
+  },
+  "latencyMs": 1274,
+  "usage": {
+    "input_tokens": 201,
+    "output_tokens": 51,
+    "cache_read_input_tokens": 4423,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Both events are present and correct. Text 1 says tomorrow is jour de congé (an all-day item named as what the day is, which is allowed), with no clock time and not called free or empty. Text 2 gives Léa's Natation tomorrow morning at 10 h (correct AM, not 22 h), the short place Piscine Main, with the end and street left out and nothing invented. Each text is one fact and fits in two short lines. The day-before offset matches 'tomorrow', and 'demain matin' is true for 10:00 AM. Bold is none, which is fine. Minor: 'c'est dans le calendrier' is a light filler that adds no new fact.",
+    "score": 5
+  }
+}

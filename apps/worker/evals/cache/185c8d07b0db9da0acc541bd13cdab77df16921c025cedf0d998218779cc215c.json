@@ -1,0 +1,15 @@
+{
+  "value": {
+    "texts": [
+      "Demain, c'est jour de congé, c'est dans le calendrier.",
+      "Et Léa a natation demain matin à 10 h, à la Piscine Main."
+    ]
+  },
+  "latencyMs": 2075,
+  "usage": {
+    "input_tokens": 264,
+    "output_tokens": 61,
+    "cache_read_input_tokens": 4423,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text does not match the facts. The facts have two events tomorrow (Parent & Tot Skate at 10:30 AM at Mold-Masters SportsPlex, and Toddler Storytime at 1:30 PM at Georgetown Branch, both for Léa). The text instead mentions 'Jour de congé at 3:00', an event that does not exist in the facts, so it is an invented event and a wrong time. Both real events are missing, with no start, short place, or name. It also implies the day is free ('breathing room') when two timed events exist, and it is not in the requested English only (mixed language with 'Jour de congé'). The bold is none, which is fine.",
+    "score": 1
+  }
+}

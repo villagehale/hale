@@ -1,0 +1,14 @@
+{
+  "value": {
+    "texts": [
+      "Heads up, you've got an appointment tomorrow at 4:45 in the afternoon."
+    ]
+  },
+  "latencyMs": 1778,
+  "usage": {
+    "input_tokens": 161,
+    "output_tokens": 39,
+    "cache_read_input_tokens": 4423,
+    "cache_creation_input_tokens": 0
+  }
+}

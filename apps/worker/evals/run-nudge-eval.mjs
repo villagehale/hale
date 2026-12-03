@@ -19,6 +19,8 @@
 //   node --env-file=../../.env evals/run-nudge-eval.mjs            # live, then caches
 //   node --env-file=../../.env evals/run-nudge-eval.mjs --broken   # calibration: must FAIL
 //   node evals/run-nudge-eval.mjs --cached-only                    # CI: replay only
+// Composing fixtures in NUDGE_NEEDS_RERECORD miss on purpose until re-recorded. A hit
+// on one of those ids fails. A miss on any other fixture still fails.
 //   ... --show                                                     # print each message
 //
 // Calibrated BOTH directions: the real cached model clears every gate; the --broken
@@ -45,7 +47,8 @@ import {
   totalUsd,
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
-import { NUDGE_FIXTURES, NUDGE_OPT_OUT } from './nudge-fixtures.mjs';
+import { rerecordGate } from './lib/needs-rerecord.mjs';
+import { NUDGE_FIXTURES, NUDGE_NEEDS_RERECORD, NUDGE_OPT_OUT } from './nudge-fixtures.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(HERE, '..', '..', '..');
@@ -357,6 +360,10 @@ async function main() {
   console.log(`corpus: ${fixtures.length} nudge fixtures\n`);
 
   const results = [];
+  const pending = [];
+  const stale = [];
+  const unexpected = [];
+  const awaiting = new Set(NUDGE_NEEDS_RERECORD);
   for (const fixture of fixtures) {
     // The gate and the selector run BEFORE the model. A fixture they rule out never
     // reaches a compose call at all — that is the assertion, and it costs nothing.
@@ -380,7 +387,7 @@ async function main() {
       // the skill body plus the serialized context, and the first user turn is that same
       // serialized context (packages/agent/src/agent.ts buildSystemPrompt /
       // initialUserContent).
-      const { text } = await cachedTextCall({
+      const call = await cachedTextCall({
         tag: evalRunTag(`nudge:compose:${fixture.id}`),
         model,
         lane: subjectLane,
@@ -388,9 +395,22 @@ async function main() {
         userMessage: JSON.stringify(context),
         maxTokens: MAX_TOKENS,
         cachedOnly,
+        allowMiss: cachedOnly && awaiting.has(fixture.id),
         getClient,
         cost,
       });
+      if (call.miss) {
+        if (awaiting.has(fixture.id)) pending.push(fixture.id);
+        else unexpected.push(fixture.id);
+        console.log(`RERECORD  ${fixture.id}`);
+        continue;
+      }
+      if (cachedOnly && awaiting.has(fixture.id)) {
+        stale.push(fixture.id);
+        console.log(`STALE     ${fixture.id}  remove it from NUDGE_NEEDS_RERECORD`);
+        continue;
+      }
+      const { text } = call;
       // --dry: an uncached reply is a stand-in that will not parse; judge it anyway so
       // the judge draw is priced (never made).
       message = parseNudgeVoice(text) ?? (isDryRun() ? text : null);
@@ -473,8 +493,18 @@ async function main() {
     process.exit(0);
   }
   if (!broken) {
-    console.log(`overall (real): ${allPass ? 'PASS (exit 0)' : 'FAIL (exit 1)'}`);
-    process.exit(allPass ? 0 : 1);
+    const recorded = cachedOnly
+      ? rerecordGate({
+          pending,
+          stale,
+          unexpected,
+          listed: NUDGE_NEEDS_RERECORD,
+          knownIds: NUDGE_FIXTURES.map((fixture) => fixture.id),
+        })
+      : { ok: true, lines: [] };
+    for (const line of recorded.lines) console.log(line);
+    console.log(`overall (real): ${allPass && recorded.ok ? 'PASS (exit 0)' : 'FAIL (exit 1)'}`);
+    process.exit(allPass && recorded.ok ? 0 : 1);
   }
   // The ask judge is held to every broken text by name, not just "some gate failed": the
   // fabrication gate alone would fail this corpus, which proves nothing about the judge.

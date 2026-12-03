@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text does not match the facts. It mentions \"Jour de congé at 3:00\", an event that does not exist in the facts, so that time, title and event are invented. It omits all three real events (Theo's swim at 9 AM at Mold-Masters SportsPlex, Léa's dentist at 11 AM at Bright Smiles Dental, Léa's piano at 5 PM at Halton Music), dropping their times, places and who each is for. It also tells the parent the day is a day off with \"a bit of breathing room\", which falsely implies there is nothing to be at when three timed events exist. Bold is none, which is fine, but the facts are wrong.",
+    "score": 1
+  }
+}

@@ -1,10 +1,11 @@
 import { type GuardDeps, invokeTool } from '@hale/agent';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NamedArea, NamedAreaReader } from '~/lib/channel/named-area';
+import { runTurn, turnDeadlineSignal } from '~/lib/channel/router/deadline';
 import type { ActivityPromise } from './commitment';
 import type { ActivityFinder, ActivityPick } from './lane';
 import type { BoundActivityReader } from './reader';
-import { findActivitiesTool, promiseActivityFollowUpTool } from './tools';
+import { LIVE_SEARCH_TAIL_MS, findActivitiesTool, promiseActivityFollowUpTool } from './tools';
 
 /**
  * THE TWO VERBS AT THEIR BOUNDARY — what the model may make happen, and what it may not.
@@ -633,5 +634,45 @@ describe('find_activities description: record over thread history (VIL-519, Desi
     expect(description).toContain('no set sentence');
     expect(description).not.toContain('if it would change this pick');
     expect(description).not.toContain('loves_swimming');
+  });
+});
+
+describe('a live search leaves a tail for the reply (VIL-936)', () => {
+  it('does not search when the turn cannot fund one, and still owes the follow-up', async () => {
+    const seen: unknown[] = [];
+    const promised: unknown[] = [];
+    const tool = findActivitiesTool({
+      reader: reader(),
+      finder: fakeFinder(seen),
+      onPromise: (promise) => {
+        promised.push(promise);
+      },
+    });
+    const result = await runTurn(turnDeadlineSignal(1_000), () =>
+      call(tool, { subject: 'toddler gymnastics' }),
+    );
+    expect(result).toEqual({ found: false, reason: 'over_budget' });
+    expect(seen).toEqual([]);
+    expect(promised).toEqual([{ subject: 'toddler gymnastics', childId: null }]);
+  });
+
+  it('passes the search the time left after the reply tail', async () => {
+    const options: unknown[] = [];
+    const tool = findActivitiesTool({
+      reader: reader(),
+      finder: {
+        async find(_query, findOptions) {
+          options.push(findOptions);
+          return { found: true, picks: [PICK] };
+        },
+      },
+      onPromise: () => {},
+    });
+    await runTurn(turnDeadlineSignal(90_000), () => call(tool, { subject: 'toddler gymnastics' }));
+    const passed = options[0] as { maxSearches: number; budgetMs: number; signal?: AbortSignal };
+    expect(passed.maxSearches).toBe(3);
+    expect(passed.budgetMs).toBeGreaterThan(90_000 - LIVE_SEARCH_TAIL_MS - 5_000);
+    expect(passed.budgetMs).toBeLessThanOrEqual(90_000 - LIVE_SEARCH_TAIL_MS);
+    expect(passed.signal).toBeDefined();
   });
 });

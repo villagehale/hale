@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Facts are right: today, 1:30 PM once (not also '45 minutes'), event name kept, Léa named in the sentence, no nickname set. But the street address '9 Elm Street, Riverton, Ontario' is included when the short place 'Maple Branch Library' was given, which is a low-score fault. The end time ('runs until 2:00 PM') is added though it does not matter here. Voice: it reads like a notice/report ('starts at ... It runs until ...'), not a friend texting. Bold is none, which is fine.",
+    "score": 2
+  }
+}

@@ -965,9 +965,9 @@ async function withGroupLoopGuard(
     return answer(deps);
   }
   if (!optOut) {
-    // Held like the rest, because a sender can write a text the reader cannot read, and
-    // letting those through would end the quiet. It may have been a stop, so it has its own
-    // name: the reader has tried twice and paged #ops by now.
+    // Quiet, like any other unread group text: letting it through would end the quiet.
+    // It is not a family opt-out hold and it does not page (VIL-931). A 1:1 read of the
+    // same words is queued and read again.
     deps.log.warn(
       { outcome: 'group_loop_guard_opt_out_unread', cap: guard.cap, providerMessageId },
       'linq inbound: a text nobody could read was held in a quiet group',

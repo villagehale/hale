@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text does not match the facts at all. The only event is \"Swim class\" today at 10:00 AM, but the text names a different event, \"Jour de congé\", at 3:00 with no AM/PM, which is a wrong event name and a wrong, ambiguous time. It drops the real event (swim class) and its 10:00 AM start, and invents a \"day off tomorrow\" with \"breathing room\" even though a timed event is on today's calendar. The date framing (Mon, Oct 26) is fine, but the content is wrong and invented. Bold is none, which is fine.",
+    "score": 1
+  }
+}

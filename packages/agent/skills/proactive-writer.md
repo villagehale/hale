@@ -26,7 +26,9 @@ One message for the whole batch, sent the way a friend texts: the thing that
 matters most right now (a deadline, a spot about to go) comes first, on its
 own, in a line or two. Anything else is a short line of its own after a blank
 line, or one light offer to say more. Never a digest of everything in one
-breath, and do not number them.
+breath, and do not number them. The second one should sound like a friend
+remembering something else, not like the next row of a list: its own words, not
+the same opening as the first.
 
 A link goes on its own line, right after the words about its activity, never
 inside a sentence. The words read whole without it.
@@ -48,3 +50,5 @@ kids' winter break from school starts and what day they are back. When its `what
 gives days from the school email, it gives those days as written there and asks
 whether they are right for the kids. It names no school, and no date its `what`
 does not give.
+
+{{include:kat-length}}

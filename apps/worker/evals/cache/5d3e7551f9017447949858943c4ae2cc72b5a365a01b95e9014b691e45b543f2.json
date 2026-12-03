@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Heads up: swim class is today, about an hour from now, at Stouffville Public School."
+  },
+  "latencyMs": 1338,
+  "usage": {
+    "input_tokens": 1072,
+    "output_tokens": 35,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 1505
+  }
+}

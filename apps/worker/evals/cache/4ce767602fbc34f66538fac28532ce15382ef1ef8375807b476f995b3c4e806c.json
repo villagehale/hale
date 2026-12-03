@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text correctly places the PD Day tomorrow with no clock time. But it adds \"so school is closed for students,\" a consequence the facts do not state: the facts only say there is an all-day event titled \"PD Day,\" with no mention of closures or who is affected. That is an unstated inference presented as fact, so it scores low. Bold is none, which is fine.",
+    "score": 2
+  }
+}

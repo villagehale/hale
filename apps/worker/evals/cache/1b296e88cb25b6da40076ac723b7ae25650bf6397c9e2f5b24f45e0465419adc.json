@@ -1,0 +1,15 @@
+{
+  "value": {
+    "you": [
+      "Jacqueline"
+    ],
+    "address": "none"
+  },
+  "latencyMs": 1053,
+  "usage": {
+    "input_tokens": 52,
+    "output_tokens": 21,
+    "cache_read_input_tokens": 542,
+    "cache_creation_input_tokens": 0
+  }
+}

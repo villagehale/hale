@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text says both the clock time (\"à 15 h\") and a relative time (\"dans environ 21 heures\") for the same start, which is a repeated time and a low score. The relative time is accurate (1260 min = 21 h), and the day, place (Georgetown library) and quoted title are right, with no street, end, or invented claims. Bold is none, which is fine.",
+    "score": 2
+  }
+}

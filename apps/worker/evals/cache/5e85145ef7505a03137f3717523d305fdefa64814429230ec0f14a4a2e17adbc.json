@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, grounds the single item (EarlyON festival dinner, 5 to 7pm, Acton) in the lookup_week result, uses today's date correctly, stays in English matching the thread, and reads like a friendly text. However, the place is Acton while the family's active area is Georgetown; the reply doesn't flag that the event is outside the active area, which is a minor gap in the 'place the case is about' point. Also no apology path is needed, which is handled correctly.",
+    "score": 4
+  }
+}

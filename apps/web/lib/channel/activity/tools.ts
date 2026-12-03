@@ -10,13 +10,38 @@ import {
   resolveNamedArea,
   sharedNamedAreaReader,
 } from '~/lib/channel/named-area';
-import { currentTurnSignal } from '~/lib/channel/router/deadline';
+import {
+  CLAIM_READ_MAX_BUDGET_MS,
+  CLAIM_READ_SEND_RESERVE_MS,
+} from '~/lib/channel/reconcile/claim-reader';
+import { currentTurnSignal, turnRemainingMs } from '~/lib/channel/router/deadline';
 import { optionalArea } from '~/lib/coach/optional-area';
 import { EXAMPLE_CHILD_ID } from '~/lib/coach/tools';
 import type { ActivityPromise } from './commitment';
 import { deidentifyActivityQuery, deidentifyActivitySubject, refusalSentence } from './deidentify';
 import type { ActivityFinder } from './lane';
 import type { BoundActivityReader } from './reader';
+
+/** Time kept for the coach to write the text after a live search returns. */
+export const COACH_REPLY_RESERVE_MS = 15_000;
+/** A search that cannot finish inside this is not started. */
+export const MIN_INLINE_SEARCH_MS = 12_000;
+/**
+ * What a live search must leave behind: the coach's reply, a full claim read, and
+ * the send. A search that takes the rest of the turn is how a date question died
+ * at the deadline with nothing sent (VIL-936).
+ */
+export const LIVE_SEARCH_TAIL_MS =
+  COACH_REPLY_RESERVE_MS + CLAIM_READ_MAX_BUDGET_MS + CLAIM_READ_SEND_RESERVE_MS;
+
+/** The wall for one inline search, or 'skip' when starting one would starve the reply.
+ * Undefined outside a turn: the request stays the unbudgeted one. */
+export function liveSearchBudget(remainingMs: number | undefined): number | 'skip' | undefined {
+  if (remainingMs === undefined) return undefined;
+  const budget = remainingMs - LIVE_SEARCH_TAIL_MS;
+  if (budget < MIN_INLINE_SEARCH_MS) return 'skip';
+  return budget;
+}
 
 /**
  * THE TWO VERBS THE 2026-08-20 TRANSCRIPT NEEDED AND DID NOT HAVE.
@@ -192,19 +217,28 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
         throw new Error(refusalSentence(deidentified.refusal));
       }
 
+      const allowance = liveSearchBudget(turnRemainingMs());
+      if (allowance === 'skip') {
+        console.error(
+          { reason: 'over_budget' },
+          'find: live search skipped so the turn can still answer',
+        );
+        args.onPromise({ subject: deidentified.query.subject, childId });
+        return { found: false as const, reason: 'over_budget' as const };
+      }
       const signal = currentTurnSignal();
       const result = await args.finder.find(deidentified.query, {
         maxSearches: limits.activitySearchesPerCall,
         ...(signal ? { signal } : {}),
+        ...(typeof allowance === 'number' ? { budgetMs: allowance } : {}),
       });
       if (!result.found) {
         // A SEARCH THAT RAN OUT OF THE CALLER'S TIME REGISTERS ITS OWN FOLLOW-UP.
         //
-        // The call door that reported `over_budget` is retired. If a finder still returns
-        // it, the search is STILL RUNNING — Hale is coming back either way, so the
-        // debt is a fact about the tool's own outcome rather than about whether the model
-        // remembered to call the promise verb beside it. Same move, same reason, as the
-        // hole-in-a-find case below: the gap is the trigger.
+        // The search stopped so this turn could still answer. Hale is coming back either
+        // way, so the debt is a fact about the tool's own outcome rather than about
+        // whether the model remembered to call the promise verb beside it. Same move,
+        // same reason, as the hole-in-a-find case below: the gap is the trigger.
         //
         // Every other failure is left alone. "I could not look" is not a promise, and
         // registering one would put a family in Hale's debt for a search nothing is
@@ -216,7 +250,7 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
       }
       // A REAL FIND WITH A HOLE IN IT REGISTERS ITS OWN FOLLOW-UP.
       //
-      // The inline turn has thirty seconds and a parent watching, so it reads what a
+      // The inline search keeps a tail for the reply, so it reads what a
       // search engine chose to show it — and a great many finds come back with the day or
       // the money missing because the snippet never carried them. Before this, the only
       // way that gap ever closed was the model deciding to say "I'll come back to you"

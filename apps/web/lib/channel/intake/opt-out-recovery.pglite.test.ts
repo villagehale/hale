@@ -38,7 +38,7 @@ import { NO_TEEN_UNLOCKS } from '~/lib/teen-access';
 import { type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
 import { recordedModel } from '~/lib/testing/recorded-model';
 import { reenrolOnStart } from './channel-state';
-import { holdSender, isSenderHeld } from './opt-out-hold';
+import { isSenderHeld, placeHold } from './opt-out-hold';
 import type { OptOutReadInput, OptOutReader, OptOutReading } from './opt-out-reader';
 import {
   HELD_READ_BATCH,
@@ -540,7 +540,7 @@ describe('recoverHeldOptOutReads', () => {
     expect(first.outcomes.read_not_stop).toBe(1);
     expect(r.texts).toEqual(['see you at the park']);
     expect(await heldRow('pm-1')).toBeNull();
-    expect(await isSenderHeld(db.database, phoneBlindIndex(PHONE_A))).toBe(true);
+    expect(await isSenderHeld(db.database, phoneBlindIndex(PHONE_A))).toBe(false);
 
     const later = new Date(NOW.getTime() + 6 * MINUTE);
     const second = await recoverHeldOptOutReads(
@@ -1174,7 +1174,7 @@ describe('recoverHeldOptOutReads', () => {
     expect(await heldRow('pm-j')).toBeNull();
   }, 30_000);
 
-  it('j: the sitting reminder skips a held mid-intake number, and owes it once read', async () => {
+  it('j: the sitting reminder still goes out while a failed read waits to be read again', async () => {
     /** Wednesday 21 Oct 2026, 8:00 a.m. EDT, the morning of the session's Eastern postal place. */
     const morning = new Date('2026-10-21T12:00:00.000Z');
     const session = await createSession(db.database, {
@@ -1222,28 +1222,22 @@ describe('recoverHeldOptOutReads', () => {
       { transport: sitting, friendVoice },
       morning,
     );
-    expect(held.optOutHeld).toBe(1);
-    expect(sitting.sent).toEqual([]);
+    expect(held.optOutHeld).toBeUndefined();
+    expect(held.sent).toBe(1);
+    expect(sitting.sent).toHaveLength(1);
     expect((await loadOpenSession(db.database, PHONE_B))?.id).toBe(session.id);
     const [claim] = await db.database
       .select({ at: schema.smsIntakeSessions.sittingReminderSentAt })
       .from(schema.smsIntakeSessions)
       .where(eq(schema.smsIntakeSessions.id, session.id));
-    expect(claim?.at).toBeNull();
+    expect(claim?.at).toEqual(morning);
 
     const read = await recoverHeldOptOutReads(
       db.database,
       deps(reader().reader, new FakeTransport()),
     );
     expect(read.outcomes.read_not_stop).toBe(1);
-
-    const owed = await runSittingReminderCron(
-      db.database,
-      { transport: sitting, friendVoice },
-      morning,
-    );
-    expect(owed.optOutHeld).toBeUndefined();
-    expect(owed.sent).toBe(1);
+    expect(await isSenderHeld(db.database, phoneBlindIndex(PHONE_B))).toBe(false);
   }, 30_000);
 
   it('k: a row found in no store is released only when nothing can text the number', async () => {
@@ -1270,7 +1264,7 @@ describe('recoverHeldOptOutReads', () => {
 
     expect(result.outcomes.unrecorded).toBe(1);
     expect((await heldRow('pm-unrecorded'))?.readAttempts).toBe(1);
-    expect(await isSenderHeld(db.database, phoneBlindIndex(PHONE_A))).toBe(true);
+    expect(await isSenderHeld(db.database, phoneBlindIndex(PHONE_A))).toBe(false);
   }, 30_000);
 
   it('k: a provider id two numbers share keeps the second held through later texts and passes', async () => {
@@ -1279,17 +1273,19 @@ describe('recoverHeldOptOutReads', () => {
     const b = await parent(PHONE_B);
     await inboundRow(a, 'pm-shared', 'see you soon', ago(60));
     expect(
-      await holdSender(db.database, {
+      await placeHold(db.database, {
         phoneHash: phoneBlindIndex(PHONE_A),
         providerMessageId: 'pm-shared',
-        now: ago(60),
+        heldAt: ago(60),
+        nextReadAt: ago(60),
       }),
     ).toBe('held');
     expect(
-      await holdSender(db.database, {
+      await placeHold(db.database, {
         phoneHash: phoneBlindIndex(PHONE_B),
         providerMessageId: 'pm-shared',
-        now: ago(60),
+        heldAt: ago(60),
+        nextReadAt: ago(60),
       }),
     ).toBe('held_id_collision');
     await inboundRow(b, 'pm-b-later', 'thanks, all good', ago(30));
@@ -1313,16 +1309,18 @@ describe('recoverHeldOptOutReads', () => {
 
   it('k: a collision hold, or one of a kind this code does not know, outlives every pass for an operator', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    await holdSender(db.database, {
+    await placeHold(db.database, {
       phoneHash: phoneBlindIndex(PHONE_A),
       providerMessageId: 'pm-shared',
-      now: ago(60),
+      heldAt: ago(60),
+      nextReadAt: ago(60),
     });
     expect(
-      await holdSender(db.database, {
+      await placeHold(db.database, {
         phoneHash: phoneBlindIndex(PHONE_B),
         providerMessageId: 'pm-shared',
-        now: ago(60),
+        heldAt: ago(60),
+        nextReadAt: ago(60),
       }),
     ).toBe('held_id_collision');
     await db.database.insert(schema.optOutHeldMessages).values({
@@ -1357,10 +1355,11 @@ describe('recoverHeldOptOutReads', () => {
     await parent(PHONE_A);
     const b = await parent(PHONE_B);
     const heldAt = ago(60);
-    await holdSender(db.database, {
+    await placeHold(db.database, {
       phoneHash: phoneBlindIndex(PHONE_A),
       providerMessageId: 'pm-shared',
-      now: heldAt,
+      heldAt: heldAt,
+      nextReadAt: heldAt,
     });
     await db.database
       .insert(schema.optOutReadHolds)
@@ -1381,8 +1380,8 @@ describe('recoverHeldOptOutReads', () => {
       .where(eq(schema.optOutHeldMessages.phoneHash, phoneBlindIndex(PHONE_B)));
     expect(own).toEqual([{ kind: 'id_collision' }]);
     expect(result.outcomes.held_for_operator).toBe(1);
-    // Positive control: the first number's own hold is untouched by the second's re-point.
-    expect(await isSenderHeld(db.database, phoneBlindIndex(PHONE_A))).toBe(true);
+    // The first number's retry row is untouched, and a retry row does not hold sends.
+    expect(await isSenderHeld(db.database, phoneBlindIndex(PHONE_A))).toBe(false);
   }, 30_000);
 
   it('l: a legacy hold is re-pointed at every inbound since it was written', async () => {
@@ -1409,7 +1408,7 @@ describe('recoverHeldOptOutReads', () => {
     const legacy = await db.database.select().from(schema.optOutReadHolds);
     expect(legacy.map((row) => row.phoneHash)).toEqual([phoneBlindIndex(PHONE_B)]);
     expect(await heldRow('pm-before')).toBeNull();
-    expect(await isSenderHeld(db.database, phoneBlindIndex(PHONE_B))).toBe(true);
+    expect(await isSenderHeld(db.database, phoneBlindIndex(PHONE_B))).toBe(false);
   }, 30_000);
 
   it('l: legacy holds that stay unpointed cannot starve a newer one from its re-point', async () => {
@@ -1538,7 +1537,7 @@ describe('recoverHeldOptOutReads', () => {
     expect(r.texts).toEqual([]);
     expect(await heldRow('pm-which-number')).toBeNull();
     expect(await db.database.select().from(schema.optOutReadHolds)).toHaveLength(1);
-    expect(await isSenderHeld(db.database, phoneBlindIndex(PHONE_A))).toBe(true);
+    expect(await isSenderHeld(db.database, phoneBlindIndex(PHONE_A))).toBe(false);
   }, 30_000);
 
   it('l: a stop this number placed is read beside a text that cannot be placed, and only once', async () => {
@@ -1574,7 +1573,7 @@ describe('recoverHeldOptOutReads', () => {
     expect(transport.sent).toEqual([]);
     expect(await heldRow('pm-either-number')).toBeNull();
     expect(await db.database.select().from(schema.optOutReadHolds)).toHaveLength(1);
-    expect(await isSenderHeld(db.database, phoneBlindIndex(PHONE_A))).toBe(true);
+    expect(await isSenderHeld(db.database, phoneBlindIndex(PHONE_A))).toBe(false);
 
     // The row still stands for the text it could not place, so the next tick must not
     // re-point (and re-read) the stop it already read.
@@ -2560,7 +2559,7 @@ describe('a late stop belongs to the holder of its number at the time (latest ro
     expect(await isSenderHeld(db.database, phoneBlindIndex(PHONE_A))).toBe(false);
   }, 30_000);
 
-  it('(7) a timeline that cannot say whose stop it is keeps the hold and pages', async () => {
+  it('(7) a timeline that cannot say whose stop it is keeps the text and opts nobody out', async () => {
     const u = await seedFamily(db.database, 'Ledger Family');
     await channel(u, PHONE_A, { verifiedAt: ago(7 * DAY), revokedAt: ago(60) });
     const v = await parent(PHONE_A, { verifiedAt: ago(60) });
@@ -2574,7 +2573,7 @@ describe('a late stop belongs to the holder of its number at the time (latest ro
 
     expect(result.outcomes.timeline_unresolved).toBe(1);
     expect((await heldRow('pm-t7'))?.readAttempts).toBe(1);
-    expect(await isSenderHeld(db.database, phoneBlindIndex(PHONE_A))).toBe(true);
+    expect(await isSenderHeld(db.database, phoneBlindIndex(PHONE_A))).toBe(false);
     expect(await channelRevoked(v.parentUserId)).toBe(false);
     expect(await withdrawals()).toEqual([]);
     expect(transport.sent).toEqual([]);
@@ -2591,9 +2590,7 @@ describe('a late stop belongs to the holder of its number at the time (latest ro
         return 'sent';
       },
     });
-    expect(texts.find((text) => text.startsWith('Hale: opt-out reads held.'))).toContain(
-      'messages 1.',
-    );
+    expect(texts.find((text) => text.startsWith('Hale: opt-out reads held.'))).toBeUndefined();
   }, 30_000);
 
   it('l: a legacy stop replayed into the ledger at provisioning is re-pointed and read', async () => {
@@ -2884,7 +2881,7 @@ describe('a late stop belongs to the holder of its number at the time (latest ro
     expect(summary.erased).toBe(2);
     expect(await activeChannelOn(both.parentUserId, PHONE_A)).toBe(true);
     expect(await heldRow('pm-two-families')).not.toBeNull();
-    expect(await isSenderHeld(db.database, phoneBlindIndex(PHONE_A))).toBe(true);
+    expect(await isSenderHeld(db.database, phoneBlindIndex(PHONE_A))).toBe(false);
     expect(await heldRow('pm-nobody-left')).toBeNull();
     expect(await isSenderHeld(db.database, phoneBlindIndex(PHONE_B))).toBe(false);
   }, 30_000);

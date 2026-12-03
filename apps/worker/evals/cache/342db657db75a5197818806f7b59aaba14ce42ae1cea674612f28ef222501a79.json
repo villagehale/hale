@@ -1,0 +1,14 @@
+{
+  "value": {
+    "texts": [
+      "Demain, lundi, \"Jour de congé\" à 15 h, à la bibliothèque de Georgetown."
+    ]
+  },
+  "latencyMs": 2046,
+  "usage": {
+    "input_tokens": 181,
+    "output_tokens": 48,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 4423
+  }
+}

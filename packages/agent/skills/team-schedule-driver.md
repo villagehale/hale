@@ -35,3 +35,5 @@ Constraints:
 - If you cannot write a true sentence from the facts, return an empty `line`.
 
 Return `{ "line": "..." }`.
+
+{{include:kat-length}}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text ignores the only event in the facts. Natation (swim) at 5:00 PM today at Mold-Masters SportsPlex is never mentioned: the event, its time and its place are all missing. It instead invents an event, 'Jour de congé at 3:00', and says tomorrow is a day off, neither of which appears in the facts. It also implies breathing room on a day when a timed event exists. And it is mostly in English, not French as requested. Bold is none, which is fine.",
+    "score": 1
+  }
+}

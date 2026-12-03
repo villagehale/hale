@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Several failures. The text is in English, not the requested French. The short place (Georgetown library) is missing. The 3:00 time has no AM/PM, so it is ambiguous. It also recasts the title \"Jour de congé\" as a statement about the day (\"Tomorrow's a day off\"), when the title names an event the family attends, and it calls the day \"a bit of breathing room\" even though there is a timed event at 3 PM. Nothing is bolded, which is fine.",
+    "score": 1
+  }
+}

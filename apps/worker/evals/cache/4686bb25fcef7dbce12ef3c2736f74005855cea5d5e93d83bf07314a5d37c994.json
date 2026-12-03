@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Ruth, reminder to grab Maya from swim."
+  },
+  "latencyMs": 1190,
+  "usage": {
+    "input_tokens": 158,
+    "output_tokens": 26,
+    "cache_read_input_tokens": 5007,
+    "cache_creation_input_tokens": 0
+  }
+}

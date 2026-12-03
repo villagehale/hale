@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011ChfQ5rcFXYHmK7upgDHmJ",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSuAkKEAgUGAI4AUIIdGhpbmtpbmcSDC4IKrd+brkV7Y458BoMzdcmFp2r91QhkuoHIjAzDKpIM3dHUkA7t+2m/hO4syYHL4GMZbx5wa8sgMsnnGBFIgRRAsmbkP+8M65qwhkq1QgyGzOUMewxXPgOvGKL6KU2QG/J/VAIKL21jvJY0nwXcH1RTIBq/laGyd/WAjEvu0bc0WKT3YIn5l3A+BPOmjxe1KRzHSRxQpuGptswbfwV55tqhAogwdGMgsU39q/0Kjn8/5dvKiANbmF+xXmukbkuwUlx8SiKwd1mxUE8+hPA/55I0WiVjTubXA3RvtpPfRTEKJXFN6teHOCGwWrLnXwled6JzpUNE8VQOXKfcQiVMjY/y+Vn2ZR75+wc964MlNhjE7CGf1lN+NPwXFMKwH/kuzFJt4vhrBsUFY9kPz+Mipy4Z/m6kd0aObvavq2O5Ct8pDEB9WGvVbAWSLpVxMzcO0MU8A4syfPVfXd/DLPsdG6cg2kjitFWmEln27c1hrHWteM/1RfU8+ETLqQy0xkLxOxxo5Phk4i438CsE/4nVOm6etCP5XsHwRyZuKyYEcKKFaihK+8lnc++lyWvrtDrNnpiW+uKSyt6XNsGUW8y+NRlbVkGc3JIPKz/32J5a9PcM/9Cqhbw/T9aDFMsTE2AEbI48TpJiiVpicsjhV04IT4YDxJb+B1dRc2AaxFKjeZXpKQRybv8u0VDwxkUh3c2RgXMDMmyQG9HtLRbXrU7vutH6DV1bgg0+diiJFqP5O80OtkyJIvrzIOMMo4FTFljRch/YF4qGbf88cgx+NN2bXjLDiT7Po0jcM23nUvea7XaHKYQByuuez9ATcmeEs5r3QVpyKyeK/pQtsSbuwdG2Xazrnom9Bb0Oe4q3lKbmszbMqv9E/oSZiMuFBbGU8mZT9QDaUCuVcxhJ1S4TKyIoVX7XHJ0hdCKrolQ5TRJ/qvQVv4JbyzPQjxWPL2k7bE6sIS982Y0+6un7a9SjCsEJx1BTXSik7dP1kWcuu3psv8B44fEIigCMgC7J4RikAyVfcP+KIx64X4EqDKx9ZPZei5saUVkSaVs+PmWFG3nDbrygB+FG4PT4dgWrnnifd9bgQtNPJFSn/2SCqC5PbwFLRG4i2vjWGC8VX++RhjDMgC5xNXTCJ+E7vtxo00sIm9jBcgnDRCAxBfmt9M0CmzhsAEuhg6wqPN/F2YcFtTGldB//ZsQK6wBO0RuCBBwzxirSDSG6yygT4Ecx6eMRUP+fgaJMxlTpI03Gn5wM878nyW6M6oM9u2AbvvzQ+RDrOFuJ8xI6h7VI+bcm2crjDlI72RhkUqZ3GdWwQAn9XHMsuSF+RiP1NI3P+OGYykaOXlWxAbKBSPImgXI9EOxldQbQQ7cs2jXw1lQqFbS0aj6tN+GcsZaunotwzfK7sQK+Hsv5E5yOkkIwjOH7mYyjjBkUcatpn9qmMnRUtIizizqsBgZHq690rSvGwSgeOVfuw4VPsi0qk+98VbLiW4IcWJk9s7oabzb+BYzHol3pQlo4A7+dBBzzOyohY3qvfcCRCjVPaBFGQNszUBabzCLKGpIrNh4Z068AdTLB5DzCiO1OXHNrExXdhgB"
+      },
+      {
+        "type": "text",
+        "text": "I couldn't get a live weather reading for Georgetown just now, so I can't say how it looks out there. A quick look out the window will tell you more than I can. It's December, so if you go, dress Sebby warm.\n\nThe family's EarlyON festival dinner in Acton is 5 to 7pm, so a park trip would need to fit before that."
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 3412,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 3412,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 302,
+      "output_tokens_details": {
+        "thinking_tokens": 192
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3536
+}

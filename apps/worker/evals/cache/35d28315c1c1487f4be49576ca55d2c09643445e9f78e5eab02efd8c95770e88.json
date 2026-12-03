@@ -1,0 +1,44 @@
+{
+  "response": {
+    "id": "msg_011ChfPAvzD1WYutWaKNUphC",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS0gUKEAgUGAI4AUIIdGhpbmtpbmcSDE8zYqpvNtiAYtGH0hoMsdshHunBWyfwq1C1IjDVzEg5EhKPr21ZAZFNUD4y4FworaHm+cmvARKVb7sSRb0tpyC00O/3xvvWk9gzsF4q7wQX0ylKxgiB1HWTEqY33sXOUHdOWpfzBUIUbGK/a42/7ny9+HwkRWC6Iz8Z88Dag9kAHnDkgmJVcHFZom7BA/1rVM6KTyEygGZvIWHzKvuYdAtLNy8pyN1b18pz45VA/j8JnMq0C6RFao/EQtJBMgAWgN9Y1CH7eyQVz7V2HaBqOftRbkbxbIRV1yAcsZex1BTYgsueaLYCcrUdS/whd78zvLPAxh6vVadcmCc/S2inuJ7mqfXUnQnEOCP3Y1cnBAV5DG95C6rhxw23fWf09aHvrsNJDS3R6WpacTMB1ED9V7Zwe8nz/Xu0Xz8uPMLej5/zaZTrYy2dvwWVeQf4h7JVor3CLwPNpI87qUkH0Kns8mOVj+lcHlFwRmDPxWCeo1zk+ZsWZe5zYsqLxR7RLpqloU21oV7J/4ZSSrmseIynCQuRpZ8DGhga9Yxs/dpHjUIM7fvmEVbo5JDmDS0DE6LtTIaPkeh7h5i/PhteB4KzkoCWNnLzsxcfQr4bS4hIfi/OnmUEtoFsRYZGNXxPJj7YwXT7KgIGKRm9Bl7zM7bi+dbCaYjR57ihOnziXw3c22kQJcx8PBP60KvwJGarGbajsuBDPkN5vDX2ZHpqEm0Jqb59NZazU1vAIg7X/irUx57QjiwVU0b8IwhHWwD50Di7Siw2qk1SCIR4f2CLLbOvfvdH/Jd7MSNyRZV2e2hli9ljek8vA5Jb0C1N/raRGa/DRYYG4ztk46+y/u9vWwTRSRq59K736Tf7zykbJwwWF/obJQOu5/aKdAeqUzYVlU55sGWwhifa5g45tpAjCTrkm83jVunDuzBvyCARzZjbShgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_011GuA5W6d6nayTsdv19LPgU",
+        "name": "find_activities",
+        "input": {
+          "subject": "parent and tot gymnastics for 18 month to 2 year olds"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 127,
+      "cache_read_input_tokens": 24850,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 127,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 88,
+      "output_tokens_details": {
+        "thinking_tokens": 17
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  }
+}

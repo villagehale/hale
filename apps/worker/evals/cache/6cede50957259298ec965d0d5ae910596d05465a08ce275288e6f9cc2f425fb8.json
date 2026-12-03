@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Both events are present with the correct day (tomorrow), one time each, and the right short place. Story time is 上午11点 (11:00 AM) at Georgetown library; soccer is 下午5:30 (5:30 PM) at Riverside Field. Morning/afternoon is correct. Streets and ends are left out, nothing is invented, there is no link, and the language is Chinese. Titles keep their meaning (图书馆的故事时间, 足球). Each numbered text holds one fact and fits in two short lines. Bold is none, which is fine.",
+    "score": 5
+  }
+}

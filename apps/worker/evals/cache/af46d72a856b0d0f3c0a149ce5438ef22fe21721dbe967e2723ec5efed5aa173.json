@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The only event is a generic 'an appointment' tomorrow at 4:45 PM (an hour long, no place). The text instead says 'Jour de congé at 3:00', which is a wrong time (3:00 rather than 4:45 PM, with no AM/PM) and a title that appears nowhere in the facts, so it is invented. It also says 'Tomorrow's a day off' and 'breathing room', implying the family has nothing to be at when the appointment has a start time. The appointment itself is never mentioned and 4:45 PM is missing. Bold is none, which is fine.",
+    "score": 1
+  }
+}

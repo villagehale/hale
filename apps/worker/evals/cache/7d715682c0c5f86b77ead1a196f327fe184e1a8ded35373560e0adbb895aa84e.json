@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Got it, I've cancelled the reminder to grab Maya from swim on Thursday at 4:00 PM, Priya's covering it."
+  },
+  "latencyMs": 2843,
+  "usage": {
+    "input_tokens": 167,
+    "output_tokens": 53,
+    "cache_read_input_tokens": 5007,
+    "cache_creation_input_tokens": 0
+  }
+}

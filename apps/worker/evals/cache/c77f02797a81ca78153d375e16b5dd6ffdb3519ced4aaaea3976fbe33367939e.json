@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The facts are right: Léa, today, 1:30 PM, Maple Branch Library, nothing invented, and the PM is correct. But the text includes the full street address (9 Elm Street, Riverton, Ontario) even though the short place already names the venue, which is a low-score fault. It also adds the end time (until 2:00 PM) with no reason for it, when the end should be left out. The two sentences recite the facts in a stiff, report-like way, so the VOICE CHECK fails and the score is capped regardless. Bold is none, which is fine.",
+    "score": 2
+  }
+}

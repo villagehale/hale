@@ -129,8 +129,17 @@ import {
 } from '~/lib/channel/outbound-transport';
 import { observeParentLanguage } from '~/lib/channel/parent-language';
 import type { PlanOffer } from '~/lib/channel/plan/offer';
-import type { ClaimEnforceFailure, ClaimEnforcer } from '~/lib/channel/reconcile/claim-enforce';
-import { CLAIM_READ_MAX_BUDGET_MS } from '~/lib/channel/reconcile/claim-reader';
+import type {
+  ClaimEnforceFailure,
+  ClaimEnforceInput,
+  ClaimEnforcer,
+} from '~/lib/channel/reconcile/claim-enforce';
+import {
+  CLAIM_READ_FRESH_BUDGET_MS,
+  CLAIM_READ_MAX_BUDGET_MS,
+  CLAIM_READ_MIN_BUDGET_MS,
+  CLAIM_READ_SEND_RESERVE_MS,
+} from '~/lib/channel/reconcile/claim-reader';
 import type { ClaimShadow, CoachShadowAttempt } from '~/lib/channel/reconcile/claim-shadow';
 import { extractStateClaims } from '~/lib/channel/reconcile/claims';
 import {
@@ -177,6 +186,7 @@ import {
 import { interestPassportEnabled } from '~/lib/passport/flag';
 import { foldPassportIntoOutbound } from '~/lib/passport/fold';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
+import { signupAskBubbleAnchors } from '~/lib/signup/ask-anchors';
 import type { RecordedSignupOffer } from '~/lib/signup/offer-tool';
 import { AskOrderUnmarked, type SendStamp, askStamp } from '~/lib/signup/store';
 import { registrationPreflightEnabled } from '~/lib/signup/terms/flag';
@@ -193,10 +203,12 @@ import {
 import {
   assertTurnLive,
   currentTurnSignal,
+  holdTurnForTail,
   isCallTimeout,
   isTurnTimeout,
   runTurnThen,
   turnDeadlineSignal,
+  turnQuerySignal,
   turnRemainingMs,
   turnSignalAborted,
   withTimeout,
@@ -862,6 +874,9 @@ export type TurnDeferralReason =
   | 'moment_unwritten'
   /** A side reply's claim holds the text, inside its lease (turn-ledger.ts `held`). */
   | 'side_claim_held'
+  /** Both claim reads failed after the coach wrote a reply and no drafts. The
+   * job goes back so a later attempt can still send that reply (VIL-936). */
+  | 'claim_read_failed'
   | ApologyFallback;
 
 /**
@@ -991,6 +1006,7 @@ export async function routeChannelMessage(
 ): Promise<RouterResult> {
   const deadlineMs = deps.turnDeadlineMs ?? TURN_DEADLINE_MS;
   const signal = turnDeadlineSignal(deadlineMs);
+  const queries = turnQuerySignal(signal);
   const trailed: Promise<unknown>[] = [];
   const turnDeps = detachWorkstream(deps, trailed);
   const wait: TurnWait = { end: async () => undefined, side: null };
@@ -1000,7 +1016,7 @@ export async function routeChannelMessage(
   try {
     const result = await runTurnThen(
       signal,
-      () => withQueryAbort(signal, () => routeChannelMessageInner(turnDeps, job, wait, handoff)),
+      () => withQueryAbort(queries, () => routeChannelMessageInner(turnDeps, job, wait, handoff)),
       [],
     );
     // The extract keeps running after the job returns. Holding the reference
@@ -2736,10 +2752,10 @@ async function recordCoachOfferFromReply(
 }
 
 /**
- * Each bubble's sign-up stamp: an offer is stamped by the bubble that completes its text, so
- * its number is drawn right before that bubble's transport call and kept once it was
- * accepted. A set that stops before that bubble leaves the offer unstamped, and an offer
- * whose text none of the bubbles carries is never stamped.
+ * Each bubble's sign-up stamp. The bubble that completes an offer's text replaces that
+ * offer's anchors. Every later bubble that is not only a link appends, so a tapback on
+ * any line of the ask counts. A set that stops before the completing bubble leaves the
+ * offer unstamped, and an offer whose text none of the bubbles carries is never stamped.
  */
 function signupStamps(
   deps: ChannelRouterDeps,
@@ -2747,19 +2763,25 @@ function signupStamps(
   offers: readonly RecordedSignupOffer[],
   bubbles: readonly string[],
 ): (SendStamp | undefined)[] {
-  return bubbles.map((_bubble, index) => {
-    const through = bubbles.slice(0, index + 1).join(REPLY_BUBBLE_BREAK);
-    const before = bubbles.slice(0, index).join(REPLY_BUBBLE_BREAK);
-    const offerIds = offers
-      .filter((offer) => through.includes(offer.text.trim()) && !before.includes(offer.text.trim()))
-      .map((offer) => offer.offerId);
-    if (offerIds.length === 0) return undefined;
-    const asked = { familyId: turn.familyId, parentUserId: turn.parentUserId, offerIds };
-    // VIL-715: this bubble carries the offer's own text, so it is what records the terms as
-    // received. Flag off, the terms table is never touched from a turn.
-    return registrationPreflightEnabled(turn.familyId)
-      ? termsAskStamp(deps.database, asked, { mode: 'replace' })
-      : askStamp(deps.database, asked, { mode: 'replace' });
+  const anchors = signupAskBubbleAnchors(
+    bubbles,
+    offers.map((offer) => ({ offerId: offer.offerId, text: offer.text })),
+    REPLY_BUBBLE_BREAK,
+  );
+  return anchors.map((anchor) => {
+    if (!anchor) return undefined;
+    const asked = {
+      familyId: turn.familyId,
+      parentUserId: turn.parentUserId,
+      offerIds: [...anchor.offerIds],
+    };
+    // VIL-715: the bubble that completes the offer's own text records the terms as
+    // received. Later bubbles stay anchors and do not move that receipt. Flag off, the
+    // terms table is never touched from a turn.
+    if (anchor.mode === 'replace' && registrationPreflightEnabled(turn.familyId)) {
+      return termsAskStamp(deps.database, asked, { mode: 'replace' });
+    }
+    return askStamp(deps.database, asked, { mode: anchor.mode });
   });
 }
 
@@ -3429,13 +3451,11 @@ async function runAgentTurn(
  */
 const MAX_RECONCILE_ATTEMPTS = 2;
 
-/** Time kept back from a claim read for the send that follows it. */
-const CLAIM_READ_SEND_RESERVE_MS = 10_000;
-
 /**
  * VIL-581 PR 3 · the claim reader could not read a composed reply. It is thrown AFTER
- * the coach ran, so its tool writes have landed: the turn is claimed and the coach is
- * never re-driven (disposeOfFailedTurn). The message is constant, because the failed-
+ * the coach ran. When the coach already drafted, the turn is claimed so those writes
+ * are not repeated. When it drafted nothing, the turn is deferred so a later attempt
+ * can still send the reply (VIL-936). The message is constant, because the failed-
  * turn log prints it.
  */
 export class ClaimReadFailed extends Error {
@@ -3456,7 +3476,10 @@ type EnforcedAttempt = {
 };
 
 /** Read every model-written string this attempt can send, inside what is left of the
- * turn. A read the turn cannot finish is not started (the reader's `no_budget`). */
+ * turn. A turn that cannot fund the read runs it once more on a fresh short budget
+ * with thinking off (VIL-936). A second failure with no drafts defers the turn:
+ * nothing is sent on this attempt, no fixed text is used, and a later attempt can
+ * still send the coach's reply. */
 async function readCoachAttempt(
   deps: ChannelRouterDeps,
   turn: HandlerContext,
@@ -3470,7 +3493,13 @@ async function readCoachAttempt(
   );
   if (layout.body.trim() === '') return null;
   const remaining = turnRemainingMs();
-  const read = await deps.claimEnforcer.read(deps.database, {
+  const turnSignal = currentTurnSignal();
+  const funded =
+    remaining === undefined
+      ? CLAIM_READ_MAX_BUDGET_MS
+      : Math.min(CLAIM_READ_MAX_BUDGET_MS, remaining - CLAIM_READ_SEND_RESERVE_MS);
+  const fundable = funded >= CLAIM_READ_MIN_BUDGET_MS && turnSignal?.aborted !== true;
+  const request = {
     familyId: turn.familyId,
     parentUserId: turn.parentUserId,
     now: turn.now,
@@ -3481,16 +3510,44 @@ async function readCoachAttempt(
       activityFollowup: result.activityPromise?.subject ?? null,
       spotWatch: result.spotWatch?.label ?? null,
     },
-    signal: currentTurnSignal() ?? new AbortController().signal,
-    budgetMs:
-      remaining === undefined
-        ? CLAIM_READ_MAX_BUDGET_MS
-        : Math.min(CLAIM_READ_MAX_BUDGET_MS, remaining - CLAIM_READ_SEND_RESERVE_MS),
-  });
-  if (read.status === 'failed') {
-    throw new ClaimReadFailed(read.reason, result.draftedActionIds ?? []);
+  };
+  const read = fundable
+    ? await deps.claimEnforcer.read(deps.database, {
+        ...request,
+        signal: turnSignal ?? new AbortController().signal,
+        budgetMs: funded,
+      })
+    : await readClaimOnFreshBudget(deps, request);
+  const settled =
+    read.status === 'failed' && read.reason === 'no_budget' && fundable
+      ? await readClaimOnFreshBudget(deps, request)
+      : read;
+  if (settled.status === 'failed') {
+    throw new ClaimReadFailed(settled.reason, result.draftedActionIds ?? []);
   }
-  return { read, judged: judgeCoachRead(read, layout) };
+  return { read: settled, judged: judgeCoachRead(settled, layout) };
+}
+
+/** One fresh read, on its own signal, so the turn deadline cannot starve it. Holding
+ * the tail is synchronous and comes first: the deadline may fire during the await,
+ * and a hold taken after that abort cannot un-reject the turn. A deadline that has
+ * already won is left won. */
+async function readClaimOnFreshBudget(
+  deps: ChannelRouterDeps,
+  input: Omit<ClaimEnforceInput, 'signal' | 'budgetMs' | 'pace'>,
+): Promise<Awaited<ReturnType<ClaimEnforcer['read']>>> {
+  if (turnSignalAborted()) return { status: 'failed', reason: 'no_budget' };
+  holdTurnForTail();
+  deps.log.info(
+    { claimRead: 'fresh_budget', budgetMs: CLAIM_READ_FRESH_BUDGET_MS, pace: 'fast' },
+    'channel router: claim read on a fresh budget',
+  );
+  return deps.claimEnforcer.read(deps.database, {
+    ...input,
+    signal: AbortSignal.timeout(CLAIM_READ_FRESH_BUDGET_MS),
+    budgetMs: CLAIM_READ_FRESH_BUDGET_MS,
+    pace: 'fast',
+  });
 }
 
 /** A refused card title sends no card; a refused leave line is never sent. Named and
@@ -3905,12 +3962,14 @@ async function disposeOfFailedTurn(
     };
   }
 
-  // VIL-581 · the claim reader failed AFTER the coach ran and its tool writes landed. A
-  // deferral would re-drive the turn and repeat them, so this turn is never deferred:
-  // the drafts receipt, else nothing — and the turn is claimed either way (the caller).
-  // No apology: the two Prod lines were this branch speaking with no family context.
-  // The smoke alarm is not consulted: it answers only a coach that could not run, and
-  // this coach ran.
+  // VIL-581 / VIL-936 · the claim reader failed AFTER the coach ran. Drafts the coach
+  // already wrote must not be repeated, so a turn that drafted is claimed: the drafts
+  // receipt, else nothing. A turn that drafted nothing is deferred instead of claimed
+  // silent: claiming would leave the parent with no reply, and a re-drive can still
+  // send the coach's own words. pg-boss bounds the retries (CHANNEL_MESSAGE_RECEIVED_RETRY);
+  // a successful send claims the turn, so a later re-drive cannot double-send. No
+  // apology and no fixed text. The smoke alarm is not consulted: it answers only a
+  // coach that could not run, and this coach ran.
   if (err instanceof ClaimReadFailed) {
     const log = { claimRead: err.reason };
     if (drafted.length > 0) {
@@ -3920,7 +3979,11 @@ async function disposeOfFailedTurn(
       });
       return { outcome: 'agent_failed', reply: receipt, reason: 'drafts_receipt', log };
     }
-    return { outcome: 'agent_failed', reply: null, reason: 'claim_read_failed', log };
+    return {
+      outcome: 'deferred',
+      reason: 'claim_read_failed',
+      log: { ...log, deferred: 'claim_read_failed', apology: 'not_sent' },
+    };
   }
 
   if (classifyTurnFailure(err) === 'model_unreachable') {

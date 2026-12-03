@@ -1,0 +1,6 @@
+{
+  "value": {
+    "message": "hey, quick one for planning the holidays: when does the kids' winter break start, and what day are they back?"
+  },
+  "stopReason": "tool_use"
+}

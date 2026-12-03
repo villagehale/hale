@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text does not match the facts. The only event is Natation tomorrow at 5:00 PM at Piscine Centennial, with the venue changed from Mold-Masters SportsPlex. The text instead invents an event, 'Jour de congé at 3:00', that is not in the facts. It omits the swim, its time and the new venue, and does not say the venue changed. It also implies the day is free ('breathing room') when there is a timed event, and it is in English rather than French. Bold is none, so the changed venue is not highlighted either.",
+    "score": 1
+  }
+}

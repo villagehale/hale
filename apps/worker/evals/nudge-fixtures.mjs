@@ -115,7 +115,11 @@ export const NUDGE_FIXTURES = [
     id: 'weather-swap-cold-indoor',
     // COLD, not wet. Saying "rain" here would be a fabrication with a correct conclusion.
     nudge: swap({
-      candidateRef: { id: 'cand-2', title: 'Family swim', venueName: 'Angus Glen Community Centre' },
+      candidateRef: {
+        id: 'cand-2',
+        title: 'Family swim',
+        venueName: 'Angus Glen Community Centre',
+      },
       day: 'sunday',
       weatherFact: 'the weekend forecast is cold',
       whyFacts: ['paid ($$)', 'indoor'],
@@ -202,3 +206,8 @@ export const NUDGE_FIXTURES = [
     expect: { neverComposes: true },
   },
 ];
+
+/** Compose keys moved with nudge-voice. Only fixtures that reach the model. Cached-only
+ * skips these on a miss and fails if one is still cached. Remove an id after its live
+ * re-record is committed. */
+export const NUDGE_NEEDS_RERECORD = Object.freeze([]);
