@@ -4,7 +4,6 @@ import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sendGoogleConnectorCard } from '~/lib/channel/intake/connector-offer';
 import type { FriendVoiceComposer } from '~/lib/channel/intake/friend-voice';
-import { placeHold } from '~/lib/channel/intake/opt-out-hold';
 import {
   type FirstTouchPersisted,
   createSession,
@@ -260,11 +259,12 @@ describe('the texts the one Google link adds', () => {
             .where(eq(schema.families.id, familyId));
         }
         if (gate === 'held') {
-          await placeHold(db.database, {
+          await db.database.insert(schema.optOutHeldMessages).values({
             phoneHash: phoneBlindIndex(PHONE),
             providerMessageId: 'held-text',
             heldAt: NOW,
             nextReadAt: NOW,
+            kind: 'id_collision',
           });
         }
         const transport = new FakeTransport();

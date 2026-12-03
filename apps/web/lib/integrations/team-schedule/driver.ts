@@ -14,9 +14,9 @@ import { GARBLED_TEXT } from '~/lib/channel/linq/transport';
 import { resolveMessagingDoor } from '~/lib/channel/messaging-door';
 import { withOptOut } from '~/lib/channel/opt-out';
 import {
+  PROACTIVE_CATEGORY,
   type ProactiveHoldReason,
   type ProactiveSendVerdict,
-  PROACTIVE_CATEGORY,
   assertProactiveSendAllowed,
   buildOutboundGatePorts,
 } from '~/lib/channel/outbound-gate';
@@ -757,8 +757,9 @@ async function holdDriverLeg(
 
 /**
  * What a gate hold does to an open retry. A hold that clears by itself waits: the sweep offers
- * the leg again until it would leave the sweep's window, which closes it and pages. An unread
- * opt-out is one of those, because a real stop shows up on a later tick as `not_enrolled`.
+ * the leg again until it would leave the sweep's window, which closes it and pages. A stop
+ * that is not recorded yet, or an operator hold, is one of those. A failed opt-out read never
+ * reaches this reason (VIL-931). A real stop shows up on a later tick as `not_enrolled`.
  * `ownStanding` is about this one adult, so the row that closes the leg is theirs alone. A
  * `Record`, so a new hold reason has to say which it is.
  */

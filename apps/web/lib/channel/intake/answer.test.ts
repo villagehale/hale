@@ -53,10 +53,14 @@ const LONG_ANSWER = [
  * so the rec-morning specs below pin the clock rather than the sentence. */
 const REC_MORNING_NOW = new Date('2026-09-17T14:00:00.000Z');
 
-function atRecMorningNow(): void {
+function atRecMorningNow(now: Date = REC_MORNING_NOW): void {
   vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(REC_MORNING_NOW);
+  vi.setSystemTime(now);
 }
+
+/** A day Markham still has a registration morning ahead. Once every morning has gone
+ * the town's rec line is null (VIL-684): the next dates are the live page's to state. */
+const MARKHAM_MORNING_NOW = new Date('2026-08-01T14:00:00.000Z');
 
 function problems(answer: string, returnLine = RETURN, input = INPUT) {
   return refusals(answer, returnLine, input);
@@ -206,7 +210,7 @@ describe('intake answer · the emergency tripwire', () => {
       },
     } as never;
     const composer = createIntakeAnswerComposer(exploding, noOwnTown);
-    atRecMorningNow();
+    atRecMorningNow(MARKHAM_MORNING_NOW);
     const outcome = await composer.compose({
       ...INPUT,
       parentWords: 'Markham fall rec dates?',
@@ -215,7 +219,9 @@ describe('intake answer · the emergency tripwire', () => {
     });
     expect(outcome.status).toBe('answered');
     if (outcome.status !== 'answered') return;
-    expect(outcome.body.startsWith(cityRecLine('markham', REC_MORNING_NOW) as string)).toBe(true);
+    expect(outcome.body.startsWith(cityRecLine('markham', MARKHAM_MORNING_NOW) as string)).toBe(
+      true,
+    );
     expect(outcome.body).toContain('Markham');
     expect(outcome.body).not.toContain('7:00');
     expect(outcome.body).not.toMatch(/Sept?\s*15/i);
@@ -232,7 +238,7 @@ describe('intake answer · the emergency tripwire', () => {
       },
     } as never;
     const composer = createIntakeAnswerComposer(exploding, noOwnTown);
-    atRecMorningNow();
+    atRecMorningNow(MARKHAM_MORNING_NOW);
     const outcome = await composer.compose({
       ...INPUT,
       parentWords: 'when is fall rec?',
@@ -240,7 +246,9 @@ describe('intake answer · the emergency tripwire', () => {
     });
     expect(outcome.status).toBe('answered');
     if (outcome.status !== 'answered') return;
-    expect(outcome.body.startsWith(cityRecLine('markham', REC_MORNING_NOW) as string)).toBe(true);
+    expect(outcome.body.startsWith(cityRecLine('markham', MARKHAM_MORNING_NOW) as string)).toBe(
+      true,
+    );
   });
 
   it("leaves a town's date question to the read once that town's own page has a date", async () => {
@@ -256,13 +264,13 @@ describe('intake answer · the emergency tripwire', () => {
       asked.push(postal);
       return MARKHAM_OPENING;
     };
-    atRecMorningNow();
+    atRecMorningNow(MARKHAM_MORNING_NOW);
     const outcome = await createIntakeAnswerComposer(exploding, markhamRead).compose({
       ...INPUT,
       parentWords: 'when does winter rec registration open?',
       postalCode: 'L3R',
     });
-    // Not the hand dataset's "not posted yet": the turn goes on to the grounded answer
+    // Not the hand dataset's line: the turn goes on to the grounded answer
     // (here a model that throws, so nothing at all).
     expect(outcome).toMatchObject({ status: 'unavailable' });
     expect(asked).toEqual(['L3R']);

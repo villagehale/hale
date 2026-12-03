@@ -11,8 +11,6 @@ import {
   ignoredFor,
 } from '~/lib/channel/inbound-outcome';
 import { type IntakeDeps, type KeywordAck, handleInboundSms } from '~/lib/channel/intake/machine';
-import { optOutUnreadHoldTurnEnabled } from '~/lib/channel/intake/opt-out-turn-flags';
-import { loadOpenSession } from '~/lib/channel/intake/session';
 import type { InboundMessage } from '~/lib/channel/intake/transport';
 import type { WalkHandOff } from '~/lib/channel/intake/walk-hand-off';
 import { liveMemberMayTalk } from '~/lib/channel/linq/group-members';
@@ -169,13 +167,6 @@ export type NamedInboundOutcome =
    * not land, or was held because the group may no longer hear it. Nothing was set and
    * nothing was sent. Never folded into `intake`, which says Hale replied. */
   | 'group_reminder_unsent'
-  /**
-   * VIL-707. The opt-out read failed, or the hold write threw. Nothing was sent and
-   * the text was not handed to the coach. A failed read from a parent whose intake is
-   * finished is stored for the recovery sweep; a hold write that threw leaves the
-   * provider id unclaimed so the next delivery can try again.
-   */
-  | 'opt_out_held'
   /** VIL-777. A 1:1 text from an Apple ID email was owed a reply and nothing went out.
    * Linq is asked to deliver it again. */
   | 'email_handle_unsent'
@@ -225,24 +216,6 @@ export async function routeInboundText(
 
     const outcome = await handleInboundSms(deps.database, inbound, intake);
     if (outcome.status === 'rate_limited') return 'rate_limited';
-    if (outcome.status === 'ignored' && outcome.reason === 'opt_out_hold_unwritten') {
-      await typing.stop();
-      deps.log.error(
-        { providerMessageId: inbound.providerId, outcome: 'opt_out_held' },
-        'inbound: opt-out hold did not land, nothing sent',
-      );
-      return 'opt_out_held';
-    }
-    if (
-      outcome.status === 'ignored' &&
-      (outcome.reason === 'opt_out_unread' ||
-        (outcome.reason === 'no_open_conversation' &&
-          outcome.optOutUnread === true &&
-          optOutUnreadHoldTurnEnabled()))
-    ) {
-      await typing.stop();
-      return holdUnreadTurn(deps, inbound);
-    }
     if (outcome.status === 'ignored' && outcome.reason === 'no_open_conversation') {
       await typing.stop();
       return handOffToConversation(
@@ -467,7 +440,10 @@ async function handOffToConversation(
   // succeeded, so that row becomes the hand-off instead of a duplicate.
   const channelMessageId = row?.id;
   if (!channelMessageId) {
-    if (!optOutUnread && optOutUnreadHoldTurnEnabled()) {
+    // A row stored while an older build held an unread read (category intake) becomes
+    // the hand-off once a later delivery's read succeeds. A failed read no longer
+    // stores that shape: it is handed off on the turn it arrived (VIL-931).
+    if (!optOutUnread) {
       const resumed = await resumeUnreadHold(deps, inbound, owner, phoneE164);
       if (resumed) return resumed;
     }
@@ -477,87 +453,7 @@ async function handOffToConversation(
   return queueRecordedInbound(deps, inbound, owner, channelMessageId, phoneE164, optOutUnread);
 }
 
-/**
- * VIL-707. The opt-out read failed. Do not hand the text to the coach. A parent whose
- * intake is finished gets a ledger row the recovery sweep can re-read (`category`
- * `intake`, so the unhanded reconciler, which only re-drives `reply`, leaves it
- * alone). Anyone else stays unclaimed: the next delivery of this provider id runs the
- * read again. Nothing is sent.
- */
-async function holdUnreadTurn(
-  deps: InboundRouteDeps,
-  inbound: InboundMessage,
-): Promise<InboundRouteOutcome> {
-  const phoneE164 = normalizePhoneE164(inbound.from);
-  if (!phoneE164) return 'opt_out_held';
-  const owner = await resolveVerifiedChannelByPhone(deps.database, phoneE164);
-  const open = await loadOpenSession(deps.database, phoneE164);
-  if (!owner || open) {
-    deps.log.info(
-      { providerMessageId: inbound.providerId, outcome: 'opt_out_held' },
-      'inbound: opt-out read failed, nothing sent',
-    );
-    return 'opt_out_held';
-  }
-  const members = await deps.database
-    .select({
-      familyId: schema.familyMembers.familyId,
-      userId: schema.familyMembers.userId,
-      role: schema.familyMembers.role,
-    })
-    .from(schema.familyMembers)
-    .where(eq(schema.familyMembers.userId, owner.userId));
-  const member = members.find(
-    (row) => row.userId === owner.userId && row.familyId === owner.familyId,
-  );
-  const groupTalk =
-    inbound.isGroup === true &&
-    Boolean(inbound.chatId) &&
-    (await liveMemberMayTalk(deps.database, owner.familyId, owner.userId, inbound.chatId ?? ''));
-  if ((!member || !isParentRole(member.role)) && !groupTalk) return 'opt_out_held';
-
-  const [row] = await deps.database
-    .insert(schema.channelMessages)
-    .values({
-      familyId: owner.familyId,
-      parentUserId: owner.userId,
-      channel: inbound.transport ?? 'sms',
-      direction: 'in',
-      // Not `reply`: the unhanded reconciler re-drives that category to the coach.
-      category: 'intake',
-      providerMessageId: inbound.providerId,
-      providerChatId: inbound.chatId ?? null,
-      status: 'delivered',
-      body: inbound.body,
-      inboundMedia: persistableMedia(inbound.media),
-      inGroup: inbound.isGroup ?? null,
-      providerService: inbound.service ?? null,
-      optOutUnread: true,
-      sentAt: inbound.receivedAt,
-    })
-    .onConflictDoNothing({
-      target: schema.channelMessages.providerMessageId,
-      where: sql`${schema.channelMessages.direction} = 'in' AND ${schema.channelMessages.providerMessageId} IS NOT NULL`,
-    })
-    .returning({ id: schema.channelMessages.id });
-  if (row) {
-    await deps.database.insert(schema.auditLog).values({
-      familyId: owner.familyId,
-      actor: 'system',
-      actionTaken: 'opt_out_unread_held',
-      audience: owner.userId,
-      targetTable: 'users',
-      targetId: owner.userId,
-    });
-  }
-  deps.log.info(
-    { providerMessageId: inbound.providerId, outcome: 'opt_out_held' },
-    'inbound: opt-out read failed, nothing sent',
-  );
-  return 'opt_out_held';
-}
-
-/** The read succeeded on a later delivery of a text this door had held unread. */
+/** The read succeeded on a later delivery of a text an older build had stored unread. */
 async function resumeUnreadHold(
   deps: InboundRouteDeps,
   inbound: InboundMessage,

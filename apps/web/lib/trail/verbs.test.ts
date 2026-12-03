@@ -63,7 +63,10 @@ describe('trailVerb — every verb the app writes maps to a human sentence', () 
       verb === 'linq_group_loop_guard_quiet' ||
       verb === 'billing_checkout_expire_started' ||
       verb === 'billing_refund_started' ||
-      verb === 'billing_subscription_ended'
+      verb === 'billing_subscription_ended' ||
+      // VIL-684 · a stored last-known opening date is internal state, never a parent sentence.
+      verb === 'registration_window_remembered' ||
+      verb === 'registration_reminder_armed'
     ) {
       expect(isInternalTrailVerb(verb)).toBe(true);
       return;

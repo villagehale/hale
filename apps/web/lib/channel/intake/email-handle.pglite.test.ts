@@ -566,14 +566,12 @@ describe('nothing fixed ever goes out', () => {
     },
   );
 
-  it('a text the opt-out reader could not read is not answered, claimed or recorded', async () => {
+  it('a text the opt-out reader could not read is still answered', async () => {
     const door = new Door();
     door.reading = () => null;
-    expect(await door.text('Hi')).toEqual({ status: 503, outcome: 'email_handle_unsent' });
-    expect(door.linq.sent).toEqual([]);
-    expect(await claims()).toEqual([]);
-    expect(await rows()).toEqual([]);
-    expect(logged.join()).toContain('"reason":"opt_out_unread"');
+    expect(await door.text('Hi')).toEqual({ status: 200, outcome: 'intake' });
+    expect(door.linq.sent).toHaveLength(1);
+    expect(posted.join('')).not.toContain('opt_out_unread');
   });
 
   it('a reply Linq refused goes back for another delivery under the same key', async () => {
@@ -988,7 +986,7 @@ describe('stop and start', () => {
     const door = new Door();
     await say(door, NONE, 'Hi', 'msg-1');
     door.reading = () => null;
-    expect((await door.text('laisse-moi', { id: 'stop-1' })).status).toBe(503);
+    expect((await door.text('laisse-moi', { id: 'stop-1' })).status).toBe(200);
     await say(door, start, 'start', 'start-1');
     await say(door, stop, 'laisse-moi', 'stop-1');
     expect((await rows())[0]).toMatchObject({ state: 'stopped', stateSaidAt: at(1) });
@@ -1253,10 +1251,11 @@ describe('what a stop from an email handle covers', () => {
     door.reading = () => null;
     for (const chat of [CHAT, 'a-new-chat']) {
       const said = await door.text('laisse-moi', { id: `unread-${chat}`, chat: { id: chat } });
-      expect(said).toEqual({ status: 503, outcome: 'email_handle_unsent' });
+      expect(said.status).toBe(200);
+      expect(said.outcome).not.toBe('email_handle_unsent');
     }
-    expect(door.linq.sent).toEqual([]);
-    expect(await rows()).toEqual([]);
+    expect(posted.join('')).not.toContain('opt_out_unread');
+    expect((await rows()).some((row) => row.state === 'stopped')).toBe(false);
     expect(await everything()).toEqual(before);
     door.reading = () => stop;
     await door.text('laisse-moi', { id: `unread-${CHAT}` });

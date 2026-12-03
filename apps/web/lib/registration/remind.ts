@@ -19,8 +19,6 @@ import { municipalitySlug } from '~/lib/registration/live-window';
  * event. A pickup reminder ("Thursday at 4") is not this.
  */
 
-const URL_IN_FACTS = /\bhttps?:\/\/[^\s]+/gi;
-
 export function asksRegistrationReminder(body: string): boolean {
   const text = body.toLowerCase().replace(/\s+/g, ' ').trim();
   if (!/\b(remind me|text me|ping me)\b/.test(text)) return false;
@@ -204,14 +202,11 @@ export async function registrationReminderReply(
   });
   if (sequenceId === null) return { claimed: false };
   const answer = reminderFacts(resolved.place.city, resolved.opensFor, resolved.sourceUrl);
-  const verbatim = [...answer.matchAll(URL_IN_FACTS)].map((match) =>
-    match[0].replace(/[.,]+$/, ''),
-  );
   const reply = await speak({
     purpose: 'rec_morning',
     language: input.language,
     facts: { answer, parentWords: input.body },
-    verbatim,
+    verbatim: [resolved.sourceUrl],
   });
   if (!reply) {
     console.error(

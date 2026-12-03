@@ -1295,6 +1295,9 @@ describe('authorized signup runner', () => {
 
     afterEach(() => {
       vi.unstubAllGlobals();
+      // A test that sets BROWSER_USE_API_KEY would otherwise leave it set, and a later
+      // terminal run with no reported cost would ask Browser Use through the stubbed fetch.
+      vi.unstubAllEnvs();
     });
 
     async function withProviderSession(
@@ -1680,6 +1683,9 @@ describe('authorized signup runner', () => {
         liveViewUrl: null,
         confirmationNumber: 'R-100',
         amountChargedCents: 9800,
+        // The browser stopped, so the run already has its cost. The profile delete
+        // is the only call this test's fetch stub allows.
+        sessionCostUsd: '0.020000',
       }));
       const result = await runAuthorizedSignup(db.database, await yes(seeded), {
         browserUseSignup: { run },
@@ -1813,6 +1819,93 @@ describe('authorized signup runner', () => {
       });
       expect(result.browserUse?.detail).toBe('engine_threw');
       expect(await browserUseRegistrationSpendUsd(db.database)).toBe(0);
+    });
+
+    it('settles ten cheap checkouts to their session costs, under the reserve', async () => {
+      vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, '');
+      const cheap = [0.005, 0.02, 0.05, 0.012, 0.008, 0.031, 0.019, 0.044, 0.007, 0.025];
+      let n = 0;
+      const readSessionCost = vi.fn(async (sessionId: string) => {
+        expect(sessionId).toBe(CHECKOUT.sessionId);
+        const cost = cheap[n];
+        n += 1;
+        return cost === undefined ? null : cost.toFixed(6);
+      });
+      for (const _cost of cheap) {
+        const seeded = await familyWithOffer({ ageMonths: 36, url: ACTIVENET });
+        await withProviderSession(seeded);
+        const run = vi.fn(async () => CHECKOUT);
+        const result = await runAuthorizedSignup(db.database, await yes(seeded), {
+          browserUseSignup: { run },
+          readSessionCost,
+        });
+        expect(result.outcome).toBe('reached_checkout');
+        expect(run).toHaveBeenCalledTimes(1);
+      }
+      expect(readSessionCost).toHaveBeenCalledTimes(cheap.length);
+      const sum = cheap.reduce((total, cost) => total + cost, 0);
+      expect(await browserUseRegistrationSpendUsd(db.database)).toBeCloseTo(sum);
+      // Five held allowances of $5 would already fill the $25 reserve. These did not.
+      expect(sum).toBeLessThan(1);
+    });
+
+    it('blocks the next run when the settled cost leaves no room for another allowance', async () => {
+      vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, '');
+      const seeded = await familyWithOffer({ ageMonths: 36, url: ACTIVENET });
+      await withProviderSession(seeded);
+      const readSessionCost = vi.fn(async () => '21.000000');
+      const run = vi.fn(async () => CHECKOUT);
+      const first = await runAuthorizedSignup(db.database, await yes(seeded), {
+        browserUseSignup: { run },
+        readSessionCost,
+      });
+      expect(first.outcome).toBe('reached_checkout');
+      expect(await browserUseRegistrationSpendUsd(db.database)).toBeCloseTo(21);
+
+      const next = await familyWithOffer({ ageMonths: 36, url: ACTIVENET });
+      await withProviderSession(next);
+      const blocked = vi.fn(async () => CHECKOUT);
+      const second = await runAuthorizedSignup(db.database, await yes(next), {
+        browserUseSignup: { run: blocked },
+        readSessionCost,
+      });
+      expect(second.browserUse?.detail).toBe('spend_reserve_reached');
+      expect(blocked).not.toHaveBeenCalled();
+      expect(await browserUseRegistrationSpendUsd(db.database)).toBeCloseTo(21);
+    });
+
+    it('releases a run that never started, and a later cheap run still starts', async () => {
+      vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, '');
+      const seeded = await familyWithOffer({ ageMonths: 36, url: ACTIVENET });
+      await withProviderSession(seeded);
+      const readSessionCost = vi.fn(async () => '9.000000');
+      const run = vi.fn(async () => {
+        throw new BrowserUseEngineThrew(new Error('browser setup failed'), {
+          runId: null,
+          sessionId: null,
+          browserId: null,
+          sessionCostUsd: null,
+        });
+      });
+      const missed = await runAuthorizedSignup(db.database, await yes(seeded), {
+        browserUseSignup: { run },
+        readSessionCost,
+      });
+      expect(missed.browserUse?.detail).toBe('engine_threw');
+      expect(readSessionCost).not.toHaveBeenCalled();
+      expect(await browserUseRegistrationSpendUsd(db.database)).toBe(0);
+
+      const next = await familyWithOffer({ ageMonths: 36, url: ACTIVENET });
+      await withProviderSession(next);
+      readSessionCost.mockResolvedValue('0.020000');
+      const again = vi.fn(async () => CHECKOUT);
+      const second = await runAuthorizedSignup(db.database, await yes(next), {
+        browserUseSignup: { run: again },
+        readSessionCost,
+      });
+      expect(second.outcome).toBe('reached_checkout');
+      expect(again).toHaveBeenCalledTimes(1);
+      expect(await browserUseRegistrationSpendUsd(db.database)).toBeCloseTo(0.02);
     });
 
     it('keeps the held allowance when the engine throws after a session started', async () => {

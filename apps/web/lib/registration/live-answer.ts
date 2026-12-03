@@ -65,16 +65,12 @@ export interface UnstatedLiveRegistration {
 
 export type LiveRegistration = VerifiedLiveRegistration | UnstatedLiveRegistration;
 
-const URL_IN_FACTS = /\bhttps?:\/\/[^\s]+/gi;
-
 async function speakAnswer(
   body: string,
   answer: string,
   language: string | null,
+  verbatim: string[],
 ): Promise<string | null> {
-  const verbatim = [...answer.matchAll(URL_IN_FACTS)].map((match) =>
-    match[0].replace(/[.,]+$/, ''),
-  );
   const text = await speak({
     purpose: 'rec_morning',
     language,
@@ -182,5 +178,10 @@ export async function answerLiveRegistration(
 ): Promise<string | null> {
   const resolved = await resolveLiveRegistration(database, input, ports);
   if (resolved === null) return null;
-  return speakAnswer(input.body, resolved.sentence, input.language);
+  return speakAnswer(
+    input.body,
+    resolved.sentence,
+    input.language,
+    resolved.status === 'verified' ? [resolved.sourceUrl] : [],
+  );
 }
