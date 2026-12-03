@@ -97,6 +97,11 @@ export async function createBillingCheckout(input: {
   analyticsCity?: string | null;
   /** The founder's family, resolved by the route. Matching this family is internal. */
   founderFamilyId?: string | null;
+  /**
+   * Plan v2 already chose a Family, Family+, or founding Price. The promo
+   * window does not rewrite it, and there is no first-year schedule on it.
+   */
+  planV2?: boolean;
 }): Promise<CreateBillingCheckoutResult> {
   const {
     tier,
@@ -146,7 +151,7 @@ export async function createBillingCheckout(input: {
   const promoActive =
     foundingWindowOpen(now, env) &&
     (holidayPromoEnabled(env) || isPromoPreviewFamily(familyId, env));
-  if (promoActive && (!isPromoPriceId(priceId, env) || period !== 'annual')) {
+  if (!input.planV2 && promoActive && (!isPromoPriceId(priceId, env) || period !== 'annual')) {
     return refused({ status: 'founding_only' });
   }
 

@@ -5,6 +5,7 @@ import {
   MAX_LIST_LOOKUP,
   MAX_LIST_USD_CENTS,
   MAX_LIST_USD_METADATA,
+  PLAN_V2_PRICE_SPECS,
   PLUS_USD_ANNUAL_CENTS,
   PLUS_USD_LIST_METADATA,
   PLUS_USD_MONTHLY_CENTS,
@@ -16,9 +17,12 @@ import {
   type StripeCatalogApi,
   type StripePriceRecord,
   type StripeProductRecord,
+  ensurePlanV2Prices,
   ensurePromoPrices,
   formatCreatedPriceIds,
+  formatPlanV2PriceIds,
   promoPriceMetadata,
+  stripeSecretIsTestMode,
 } from './create-prices.js';
 
 function fakeApi(seed: {
@@ -286,5 +290,42 @@ describe('ensurePromoPrices', () => {
       'STRIPE_PRICE_MAX_ANNUAL_CAD',
       'STRIPE_PRICE_MAX_ANNUAL_USD',
     ]);
+  });
+});
+
+describe('ensurePlanV2Prices', () => {
+  it('creates ten test prices and prints every env name', async () => {
+    const { api, createdPrices, createdProducts } = fakeApi({});
+    const result = await ensurePlanV2Prices(api, { apply: true });
+    expect(createdPrices).toHaveLength(10);
+    expect(createdProducts).toHaveLength(2);
+    const productOf = (lookup: string) =>
+      createdPrices.find((price) => price.lookupKey === lookup)?.productId;
+    expect(productOf('hale_v2_founding_family_annual_cad')).toBe(
+      productOf('hale_v2_family_annual_cad'),
+    );
+    expect(productOf('hale_v2_family_plus_annual_cad')).not.toBe(
+      productOf('hale_v2_family_annual_cad'),
+    );
+    expect(PLAN_V2_PRICE_SPECS.map((spec) => spec.cents)).toEqual([
+      1500, 1200, 12900, 9900, 2900, 2400, 24900, 19900, 5900, 3900,
+    ]);
+    const founding = createdPrices.filter((price) => price.lookupKey?.includes('founding'));
+    expect(founding.map((price) => price.unitAmount).sort()).toEqual([3900, 5900]);
+    expect(founding.every((price) => price.metadata.sku === 'founding_family_annual')).toBe(true);
+    const lines = formatPlanV2PriceIds(result).split('\n');
+    expect(lines).toHaveLength(10);
+    expect(lines[0]).toMatch(/^STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD=price_/);
+    const again = await ensurePlanV2Prices(api, { apply: true });
+    expect(again.created).toEqual([]);
+    expect(again.prices).toHaveLength(10);
+  });
+
+  it('refuses a live key and accepts a test key', () => {
+    expect(stripeSecretIsTestMode('sk_live_abc')).toBe(false);
+    expect(stripeSecretIsTestMode('rk_live_abc')).toBe(false);
+    expect(stripeSecretIsTestMode('sk_test')).toBe(false);
+    expect(stripeSecretIsTestMode('sk_test_abc')).toBe(true);
+    expect(stripeSecretIsTestMode('rk_test_abc')).toBe(true);
   });
 });

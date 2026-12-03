@@ -493,7 +493,11 @@ async function claimSeasonSlot(
     .from(schema.families)
     .where(eq(schema.families.id, input.familyId))
     .limit(1);
-  const cap = entitlementsForFamily(family?.planTier ?? 'free').signupHelpPerSeason;
+  const cap = entitlementsForFamily(
+    family?.planTier ?? 'free',
+    undefined,
+    input.familyId,
+  ).signupHelpPerSeason;
   if (cap === null) return { ok: true, seasonKey: null };
   const clock = await parentSeasonClock(database, input.parentUserId, input.now);
   if (clock.outcome !== 'season') {

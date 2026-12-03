@@ -4,6 +4,7 @@ import {
   checkoutServerCurrencyEnabled,
   checkoutSuccessStatesEnabled,
   conversionsApiEnabled,
+  familyPlusEnabled,
   holidayPromoEnabled,
   metaCapiEnabled,
   promoNewVisitorCheckoutEnabled,
@@ -11,6 +12,15 @@ import {
   stripeClearDeletedSubscriptionEnabled,
   stripeRefundEndsSubscriptionEnabled,
 } from './flags.js';
+
+describe('familyPlusEnabled', () => {
+  it('is on only for exact true', () => {
+    expect(familyPlusEnabled({})).toBe(false);
+    expect(familyPlusEnabled({ FAMILY_PLUS_ENABLED: 'true\n' })).toBe(false);
+    expect(familyPlusEnabled({ FAMILY_PLUS_ENABLED: 'TRUE' })).toBe(false);
+    expect(familyPlusEnabled({ FAMILY_PLUS_ENABLED: 'true' })).toBe(true);
+  });
+});
 
 describe('holiday/conversion flags', () => {
   it('are off unless the value is exactly true', () => {

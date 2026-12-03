@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const createMock = vi.fn();
 const resolveFamilyMock = vi.fn();
@@ -42,6 +42,12 @@ async function post(body: unknown, headers: Record<string, string> = {}) {
 }
 
 describe('POST /api/billing/checkout', () => {
+  beforeEach(() => {
+    vi.stubEnv('PLAN_V2_ENABLED', undefined);
+    vi.stubEnv('GLOBAL_CONFIG', undefined);
+    vi.stubEnv('EDGE_CONFIG', undefined);
+  });
+
   afterEach(() => {
     vi.resetModules();
     vi.unstubAllEnvs();
@@ -289,7 +295,10 @@ describe('POST /api/billing/checkout', () => {
 
     const missing = await post({ period: 'annual', tier: 'plus', expectedCurrency: 'CAD' });
     expect(missing.status).toBe(200);
-    expect(createMock.mock.calls[0]?.[0]).toMatchObject({ priceId: 'price_plus_cad', currency: 'CAD' });
+    expect(createMock.mock.calls[0]?.[0]).toMatchObject({
+      priceId: 'price_plus_cad',
+      currency: 'CAD',
+    });
     createMock.mockClear();
 
     const mexico = await post(
@@ -433,22 +442,19 @@ describe('POST /api/billing/checkout', () => {
       expect(createMock.mock.calls[0]?.[0]).toMatchObject({ currency: 'CAD' });
     });
 
-    it(
-      flagOn
-        ? 'refuses another country with no Stripe session'
-        : 'still charges CAD for another country (flag off, unchanged)',
-      async () => {
-        setup();
-        const res = await post({ period: 'annual' }, { 'x-vercel-ip-country': 'GB' });
-        if (flagOn) {
-          expect(res.status).toBe(403);
-          expect(await res.json()).toEqual({ error: 'region_unsupported' });
-          expect(createMock).not.toHaveBeenCalled();
-        } else {
-          expect(res.status).toBe(200);
-          expect(createMock.mock.calls[0]?.[0]).toMatchObject({ currency: 'CAD' });
-        }
-      },
-    );
+    it(flagOn
+      ? 'refuses another country with no Stripe session'
+      : 'still charges CAD for another country (flag off, unchanged)', async () => {
+      setup();
+      const res = await post({ period: 'annual' }, { 'x-vercel-ip-country': 'GB' });
+      if (flagOn) {
+        expect(res.status).toBe(403);
+        expect(await res.json()).toEqual({ error: 'region_unsupported' });
+        expect(createMock).not.toHaveBeenCalled();
+      } else {
+        expect(res.status).toBe(200);
+        expect(createMock.mock.calls[0]?.[0]).toMatchObject({ currency: 'CAD' });
+      }
+    });
   });
 });

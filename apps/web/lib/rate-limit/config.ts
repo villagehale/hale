@@ -8,6 +8,8 @@ import type { RateLimitOptions } from './limiter';
  * These are deliberately GENEROUS — a silent guard against bots and runaway
  * loops, NEVER a wall a real family hits. Each is set well above the realistic
  * peak so a 99th-percentile human stays clear; only a script trips it.
+ * They are not the free-tier fair-use line. That proposal lives in
+ * `lib/billing/free-tier.ts` and is not enforced here.
  *
  * - ingest (120/min/source): a real per-family forwarder (email/calendar)
  *   delivers a handful of signals a minute even on a busy day; a flood is

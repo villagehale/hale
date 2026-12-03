@@ -552,6 +552,12 @@ export const PAYMENT_ENV_ONLY = [
     note: 'env-only; exact `true`; customer.subscription.deleted that sets the plan to free clears families.stripe_subscription_id when it is that subscription; a different stored id is left as it is; nothing in PostHog may turn this on',
   },
   {
+    env: 'FAMILY_PLUS_ENABLED',
+    posthogKey: null,
+    type: 'boolean' as const,
+    note: 'env-only; exact `true`; plan_v2 sells Family+ only while this is on; off in Prod until Gate 1; nothing in PostHog may turn this on',
+  },
+  {
     env: 'BILLING_THREAD_NOTICES_ENABLED',
     posthogKey: null,
     type: 'boolean' as const,

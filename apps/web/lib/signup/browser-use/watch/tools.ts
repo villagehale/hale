@@ -224,7 +224,11 @@ export function providerWatchTools(ports: WatchToolPorts): RegisteredTool[] {
           };
         }
       }
-      const watchCap = entitlementsForFamily(ports.planTier ?? 'plus').liveWatches;
+      const watchCap = entitlementsForFamily(
+        ports.planTier ?? 'plus',
+        undefined,
+        ports.familyId,
+      ).liveWatches;
       const liveCount = await countFamilyLiveWatches(ports.database, ports.familyId);
       const capRefusal = liveWatchCapRefusal(liveCount, watchCap);
       if (capRefusal) throw new Error(capRefusal);

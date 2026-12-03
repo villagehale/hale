@@ -374,4 +374,33 @@ describe('createBillingCheckout', () => {
     expect(calls).toEqual([]);
     expect(audits).toEqual([]);
   });
+
+  it('sells a plan_v2 price during the promo window', async () => {
+    resolveFamilyMock.mockResolvedValue('fam-9');
+    ensureUserMock.mockResolvedValue('user-9');
+    const url = 'https://checkout.stripe.com/c/pay/cs_test_v2?s=internal&utm_source=internal';
+    const { client, calls } = fakeClient(url);
+    const { db } = fakeDb();
+
+    const result = await createBillingCheckout({
+      tier: 'family',
+      period: 'annual',
+      priceId: 'price_v2_family_cad_yr',
+      sku: 'family_annual',
+      planV2: true,
+      ...CALLER,
+      database: db,
+      client,
+      origin: 'https://app.example.com',
+      marketingOrigin: 'https://www.villagehale.com',
+      now: new Date('2026-11-16T12:00:00-05:00'),
+      env: {
+        HOLIDAY_PROMO_ENABLED: 'true',
+        STRIPE_PRICE_PROMO_PLUS_ANNUAL_CAD: 'price_founding_cad',
+      },
+    });
+
+    expect(result).toEqual({ status: 'created', url });
+    expect(calls[0]?.priceId).toBe('price_v2_family_cad_yr');
+  });
 });
