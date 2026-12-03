@@ -190,7 +190,11 @@ describe('pageOps: the one primitive', () => {
 
     // Positive controls: the dedupe is per site and per hour, not "once ever".
     expect(
-      await pageOps(db.database, { site: 'opt_out_unread', facts: {} }, { post, now: BASE }),
+      await pageOps(
+        db.database,
+        { site: 'opt_out_hold_id_collision', facts: {} },
+        { post, now: BASE },
+      ),
     ).toBe('paged');
     expect(posted).toHaveLength(2);
     expect(await pageOps(db.database, page, { post, now: new Date(BASE.getTime() + HOUR) })).toBe(
@@ -249,7 +253,7 @@ describe('pageOps: the one primitive', () => {
     expect(
       await pageOps(
         db.database,
-        { site: 'opt_out_unread', facts: {} },
+        { site: 'opt_out_hold_id_collision', facts: {} },
         { post: unconfigured, now: BASE },
       ),
     ).toBe('page_not_configured');
@@ -338,27 +342,27 @@ describe('pageOps: the one primitive', () => {
     await pageOps(
       db.database,
       offList({
-        site: 'opt_out_hold_unwritten',
+        site: 'opt_out_hold_id_collision',
         facts: { err: 'PostgresError', phone: '555-555-0199', area: 'm5v' },
       }),
       { post, now: new Date(BASE.getTime() + 80 * HOUR) },
     );
     const urgent = vi
       .mocked(console.error)
-      .mock.calls.find((call) => call[1] === 'URGENT: opt_out_hold_unwritten - paging #ops');
+      .mock.calls.find((call) => call[1] === 'URGENT: opt_out_hold_id_collision - paging #ops');
     for (const leak of ['postgres', 'phone', '555', '0199', 'area', 'm5v']) {
       expect(posted[0]?.toLowerCase()).not.toContain(leak);
       expect(JSON.stringify(urgent?.[0]).toLowerCase()).not.toContain(leak);
     }
     expect(posted[0]).toContain('redacted 3.');
-    expect(urgent?.[0]).toMatchObject({ page: 'opt_out_hold_unwritten', redacted: '3' });
+    expect(urgent?.[0]).toMatchObject({ page: 'opt_out_hold_id_collision', redacted: '3' });
   });
 
   it('a claim that throws is deduped in this process, per site and hour', async () => {
     const failing = claimsThrow(db.database);
     // An hour no other test uses: the in-process memo outlives one test.
     const at = new Date(BASE.getTime() + 50 * HOUR);
-    const page = { site: 'opt_out_hold_unwritten' as const, facts: {} };
+    const page = { site: 'opt_out_hold_id_collision' as const, facts: {} };
     const outcomes = [];
     for (let i = 0; i < 3; i += 1) outcomes.push(await pageOps(failing, page, { post, now: at }));
     expect(outcomes).toEqual(['paged', 'already_paged', 'already_paged']);
@@ -379,10 +383,10 @@ describe('pageOps: the one primitive', () => {
       },
       { post, now: at },
     );
-    const page = { site: 'opt_out_unread' as const, facts: {} };
+    const page = { site: 'opt_out_hold_id_collision' as const, facts: {} };
     expect([await pager.page(page), await pager.page(page)]).toEqual(['paged', 'already_paged']);
     expect(posted).toHaveLength(1);
-    expect(posted[0]).toContain('site opt_out_unread.');
+    expect(posted[0]).toContain('site opt_out_hold_id_collision.');
   });
 });
 
@@ -458,16 +462,11 @@ describe('each site family pages through the primitive', () => {
     expect(posted).toEqual([]);
   }, 30_000);
 
-  it('an opt-out read that fails twice pages opt_out_unread', async () => {
-    const reader = createOptOutReader(
-      downClient,
-      failurePageOpsPager(() => db.database, { post, now: BASE }),
-    );
+  it('an opt-out read that fails twice pages nobody', async () => {
+    const reader = createOptOutReader(downClient);
     expect(await reader.read({ text: 'please stop', language: null })).toBeNull();
     expect(await reader.read({ text: 'something else', language: null })).toBeNull();
-    expect(posted).toHaveLength(1);
-    expect(posted[0]).toBe('Hale: ops page. site opt_out_unread.');
-    expect(posted[0]).not.toContain('please stop');
+    expect(posted).toEqual([]);
   }, 30_000);
 
   it('a shared-group line no model could write pages shared_group_unwritten and audits', async () => {
@@ -607,8 +606,9 @@ describe('the opt-out hold', () => {
     };
   }
 
-  it('a failed read whose hold did not land pages opt_out_hold_unwritten', async () => {
+  it('a failed read whose queue did not land still ends the over-limit turn, and pages nobody', async () => {
     stubWebhook();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     const turn = overLimitTurn(null, 'hold');
 
     const result = await handleInboundSms(
@@ -618,9 +618,11 @@ describe('the opt-out hold', () => {
     );
 
     expect(result.status).toBe('rate_limited');
-    expect(posted).toHaveLength(1);
-    expect(posted[0]).toContain('site opt_out_hold_unwritten.');
-    expect(posted[0]).not.toContain('5555550178');
+    expect(posted).toEqual([]);
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).toContain(
+      'opt_out_reread_unqueued',
+    );
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain('5555550178');
   }, 30_000);
 
   it('a read whose release did not land pages nobody: the row is read again', async () => {

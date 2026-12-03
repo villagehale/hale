@@ -95,7 +95,7 @@ export interface SittingReminderResult {
   sent: number;
   skipped: number;
   failed: number;
-  /** VIL-553 · rows not claimed because the number has an unread opt-out read. Still owed. */
+  /** Rows not claimed because a real opt-out hold is standing. A failed read is not one. */
   optOutHeld?: number;
   /** VIL-562 · owed rows with no postal place, so no zone to find their morning in. Not
    * claimed, still owed. */
