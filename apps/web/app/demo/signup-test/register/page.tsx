@@ -55,6 +55,13 @@ export default async function SignupTestRegisterPage() {
             ))}
           </select>
         </HarborField>
+        <ul>
+          {SIGNUP_TEST_SESSIONS.map((session) => (
+            <li key={session.id} data-session={session.id} data-seats-open={session.spotsLeft}>
+              {session.label}: {session.spotsLeft} spots left
+            </li>
+          ))}
+        </ul>
         <HarborButton>Continue to checkout</HarborButton>
       </form>
     </HarborShell>
