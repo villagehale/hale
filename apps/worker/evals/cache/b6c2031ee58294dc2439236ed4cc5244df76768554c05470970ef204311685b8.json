@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text correctly says payment was not approved and nothing was charged, states the browser holds no spot (not claiming booked or reserved), carries the exact link, gives the ~5 minute window, names no personal details (no pack), makes no retry promise, and is in Chinese as required. Tone is plain and warm.",
+    "score": 5
+  }
+}

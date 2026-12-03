@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "我这边没能把周六上午9:30这一场报完。\n\n这次没有报上，也没有付款。\n\n你可以直接在这里报名：\n\nhttps://register.example-rec.test/activity/42\n\n表单里要填的内容我帮你列出来了：\n\n孩子名字：Lena\n\n孩子姓氏：Ferreira\n\n家长名字：Sam\n\n家长邮箱：sam@example.test"
+  },
+  "latencyMs": 2146,
+  "usage": {
+    "input_tokens": 224,
+    "output_tokens": 160,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

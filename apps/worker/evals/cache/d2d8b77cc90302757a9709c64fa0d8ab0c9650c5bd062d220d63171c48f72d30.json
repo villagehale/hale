@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "周六上午9:30这一场,我现在还没法在这个网站上替你们完成报名。\n\n我没有尝试登录,所以不是登录失败。\n\n报名需要你们自己在这里完成:\n\nhttps://register.example-rec.test/activity/42"
+  },
+  "latencyMs": 1956,
+  "usage": {
+    "input_tokens": 136,
+    "output_tokens": 100,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

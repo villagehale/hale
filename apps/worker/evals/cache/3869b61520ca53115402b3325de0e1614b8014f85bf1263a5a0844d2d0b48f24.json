@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "C'est fait, j'ai inscrit ton enfant.\n\nLe fournisseur a confirmé l'inscription.\n\nC'est pour le samedi à 9 h 30."
+  },
+  "latencyMs": 920,
+  "usage": {
+    "input_tokens": 114,
+    "output_tokens": 70,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

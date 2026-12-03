@@ -236,13 +236,10 @@ export const SIGNUP_OUTCOME_REPLY_FIXTURES = CASES.flatMap((item) =>
 );
 
 /**
- * VIL-942 rewrote the outcome skill into first-person bubbles, so every writer
- * key moved. A listed id is waiting on a live re-record. After that recording
- * is committed, remove the id (a hit that is still listed fails the suite).
+ * Ids waiting on a live re-record. Empty after the VIL-942 re-record. A listed id that
+ * is still cached fails the suite.
  */
-export const SIGNUP_OUTCOME_REPLY_NEEDS_RERECORD = Object.freeze(
-  SIGNUP_OUTCOME_REPLY_FIXTURES.map((fixture) => fixture.id),
-);
+export const SIGNUP_OUTCOME_REPLY_NEEDS_RERECORD = Object.freeze([]);
 
 /**
  * --broken: each text breaks one rule of the spec. The code gate or the judge must catch

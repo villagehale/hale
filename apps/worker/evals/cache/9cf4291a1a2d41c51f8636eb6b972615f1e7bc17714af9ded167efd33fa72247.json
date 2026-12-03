@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Pour le samedi 9 h 30, il n'y a plus de place.\n\nIls n'ont ouvert qu'une liste d'attente, et moi je n'en rejoins pas.\n\nSi tu veux t'y inscrire toi-même, voici la page :\n\nhttps://register.example-rec.test/activity/42"
+  },
+  "latencyMs": 2682,
+  "usage": {
+    "input_tokens": 268,
+    "output_tokens": 252,
+    "cache_read_input_tokens": 4062,
+    "cache_creation_input_tokens": 0
+  }
+}

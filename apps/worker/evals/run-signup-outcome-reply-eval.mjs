@@ -65,12 +65,11 @@ const ATTEMPTS = 2;
 const JUDGE_SYSTEM = judgePrompt('signup-outcome-reply');
 
 /**
- * Cached-only expected-fail list (VIL-683). The writer's French came back with its accents
- * garbled on the first draft and again on the retry, so the gate sends nothing: the product
- * behaving as it should on a model failure, and a writer miss to fix there. A listed case
- * that passes turns the check red. Live runs ignore it: every case must pass.
+ * Cached-only expected-fail list (VIL-683). Empty: the French checkout case recorded a clean
+ * draw in the VIL-942 re-record. A listed case that passes turns the check red. Live runs
+ * ignore it: every case must pass.
  */
-const EXPECTED_FAIL = Object.freeze(['fr-reached-checkout-live']);
+const EXPECTED_FAIL = Object.freeze([]);
 
 function estimateTokens(value) {
   const text = typeof value === 'string' ? value : JSON.stringify(value);

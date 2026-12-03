@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "周六上午9:30这一场现在只开放候补名单。\n\n我不会替你加入候补,所以没有报名。\n\nhttps://register.example-rec.test/activity/42"
+  },
+  "latencyMs": 1738,
+  "usage": {
+    "input_tokens": 132,
+    "output_tokens": 70,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

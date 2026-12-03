@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text accurately states Hale could not complete sign-up, did not attempt login, gives the registration link and pack values; confirmed is false and text does not claim signed up or held; no retry promise; language en; tone plain and warm. Minor: says 'what the form will ask for' rather than framing as a pack, acceptable.",
+    "score": 5
+  }
+}

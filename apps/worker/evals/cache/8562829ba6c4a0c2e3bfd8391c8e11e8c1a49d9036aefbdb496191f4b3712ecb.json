@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "周六上午9:30这节,我这边没能完成报名。\n\n页面上的价格变了,但我没能读出新的价格。\n\n我没有报名,也没有付款,价格你得自己在页面上确认。\n\n报名页在这里,你看一下再决定:\n\nhttps://register.example-rec.test/activity/42"
+  },
+  "latencyMs": 2051,
+  "usage": {
+    "input_tokens": 141,
+    "output_tokens": 121,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

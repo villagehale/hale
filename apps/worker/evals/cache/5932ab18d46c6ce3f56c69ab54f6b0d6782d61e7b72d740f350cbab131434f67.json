@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "这一个我没能帮你完成。\n\n周六上午9:30的这个时段,你可以直接在报名页面自己填。\n\nhttps://register.example-rec.test/activity/42\n\n表格里要填的信息,我先列在下面。\n\n孩子名字:Lena\n\n孩子姓氏:Ferreira\n\n家长名字:Sam\n\n家长邮箱:sam@example.test"
+  },
+  "latencyMs": 2492,
+  "usage": {
+    "input_tokens": 223,
+    "output_tokens": 151,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

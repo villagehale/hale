@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Sat 9:30 AM only has a waitlist open.\n\nI don't join waitlists, so I haven't signed anyone up.\n\nHere's their registration page if you want to look:\n\nhttps://register.example-rec.test/activity/42"
+  },
+  "latencyMs": 991,
+  "usage": {
+    "input_tokens": 134,
+    "output_tokens": 90,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

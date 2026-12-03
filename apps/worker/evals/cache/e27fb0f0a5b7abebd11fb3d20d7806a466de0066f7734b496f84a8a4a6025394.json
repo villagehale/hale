@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text correctly says checkout was reached, payment is up to the parent, the browser is open for about 12 minutes, and it explicitly denies holding a spot. Link matches, language is Chinese, audience direct uses 你, no personal details, no promises of follow-up. Minor: '大约12分钟内可以接着用' is accurate to holdMinutes and not a reservation claim.",
+    "score": 5
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "周六上午9:30的课,我已经走到注册页面了。\n\n卡在一个验证码上,这一步只有你能过。\n\n我把浏览器开着停在他们网站上,这个窗口不会替你占位。\n\nhttps://live.browser-use.com/s/fixture-live-view-token\n\n验证码过了之后,你在那里接着完成就行。\n\n现在还没有报上名,我没有拿到确认。"
+  },
+  "latencyMs": 2380,
+  "usage": {
+    "input_tokens": 141,
+    "output_tokens": 157,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}
