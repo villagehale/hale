@@ -424,7 +424,6 @@ export const FLAGS = [
   exact('queued-line-content-class', 'QUEUED_LINE_CONTENT_CLASS_ENABLED', { envOnly: true }),
   exact('proactive-review-guards', 'PROACTIVE_REVIEW_GUARDS_ENABLED'),
   exact('proactive-sends-paused', 'PROACTIVE_SENDS_PAUSED', { envOnly: true }),
-  exact('nudge-model-only', 'NUDGE_MODEL_ONLY_ENABLED', { envOnly: true }),
   exact('ingest-body-max', 'INGEST_BODY_MAX_ENABLED', { envOnly: true }),
   {
     key: 'proactive-cadence',

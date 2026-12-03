@@ -19,7 +19,13 @@ import {
 import { INTAKE_RADAR_WEEKEND_PICK_TEMPLATE_KEY } from '~/lib/channel/intake/radar';
 import { readCandidates } from '~/lib/channel/intake/radar';
 import { FakeTransport } from '~/lib/channel/intake/transport';
-import { type NudgeRunDeps, defaultNudgeRunDeps, runNudgeCron } from '~/lib/channel/nudge/run';
+import { nudgeFactSlots } from '~/lib/channel/nudge/nudge-voice';
+import {
+  type NudgeModelOnlyDeps,
+  type NudgeRunDeps,
+  defaultNudgeRunDeps,
+  runNudgeCron,
+} from '~/lib/channel/nudge/run';
 import type { OutboundGatePorts } from '~/lib/channel/outbound-gate';
 import { channelRouterDeps } from '~/lib/channel/router/wiring';
 import { createWeekdayCareReader } from '~/lib/channel/weekday-care/reply';
@@ -170,6 +176,18 @@ const openGate = (): OutboundGatePorts => ({
  * `selectFamilies` and `loadRecipients` are overridden because both join
  * `parent_channels`, which needs an encryption key this journey has no use for.
  */
+/** The decide's facts, joined, standing in for the model on the weekday find. */
+const factsAsWords: NudgeModelOnlyDeps = {
+  composeMessage: async (nudge) => {
+    if (nudge.kind === 'weekday_care' || nudge.kind === 'empty_saturday') {
+      return { unwritten: 'no_client' };
+    }
+    return { message: nudgeFactSlots(nudge).join(' ') };
+  },
+  page: async () => 'paged',
+  countAskFailures: async () => 0,
+};
+
 function nudgeDeps(transport: FakeTransport, client: AgentClient | null = null): NudgeRunDeps {
   return {
     ...defaultNudgeRunDeps(),
@@ -360,11 +378,16 @@ describe('the weekday-care arc', () => {
     // the whole time and the weekend rule was discarding it.
     const theMondayAfter = new Date('2026-08-10T14:00:00.000Z');
     const findTransport = new FakeTransport();
-    const found = await runNudgeCron(db.database, nudgeDeps(findTransport), theMondayAfter);
+    const found = await runNudgeCron(
+      db.database,
+      nudgeDeps(findTransport),
+      theMondayAfter,
+      factsAsWords,
+    );
 
     expect(found.sent).toBe(1);
     const findBody = findTransport.sent[0]?.body ?? '';
-    expect(findBody).toContain('Tuesday');
+    expect(findBody).toContain('tuesday');
     expect(findBody).toContain('EarlyON drop-in');
     expect(findBody).toContain('Armour Heights');
     expect(findBody).not.toContain('Ava');

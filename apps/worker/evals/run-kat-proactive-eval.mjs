@@ -117,12 +117,12 @@ async function compose(mods, fixture, client) {
       return text ? { texts: [mods.spotCopy.spotOpenBody(text, input.url)], facts: input } : null;
     }
     case 'nudge_saturday': {
-      const text = await mods.nudge.composeNudgeMessage(input, {
+      const written = await mods.nudge.writeNudgeModelOnly(input, {
         familyId: FAMILY,
         database: standInDatabase(),
         client,
       });
-      return text ? { texts: [text], facts: input } : null;
+      return 'message' in written ? { texts: [written.message], facts: input } : null;
     }
     case 'reminder': {
       const facts = mods.reminder.reminderFacts({ ...input, now: new Date(input.now) });
@@ -184,7 +184,7 @@ async function main() {
     evening: await importTs('registration', 'sequence', 'evening-compose.ts'),
     spotCompose: await importTs('channel', 'spots', 'compose.ts'),
     spotCopy: await importTs('channel', 'spots', 'copy.ts'),
-    nudge: await importTs('channel', 'nudge', 'nudge-voice.ts'),
+    nudge: await importTs('channel', 'nudge', 'model-only.ts'),
     reminder: await importTs('loop', 'reminders', 'compose.ts'),
     group: await importTs('loop', 'reminders', 'group', 'voice.ts'),
     followup: await importTs('channel', 'followup', 'voice.ts'),

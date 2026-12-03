@@ -11,12 +11,7 @@ import { OPT_OUT_LINE as NUDGE_OPT_OUT } from '~/lib/channel/opt-out';
 import { type OpsPage, pageOps } from '~/lib/monitoring/failure-page';
 import { emptyHouseholdFindBias } from '~/lib/reviews/household-bias';
 import type { DailyOutlook } from '~/lib/weather/open-meteo';
-import {
-  type NudgeUnwrittenReason,
-  type NudgeWrite,
-  nudgeModelOnlyEnabled,
-  writeNudgeModelOnly,
-} from './model-only';
+import { type NudgeUnwrittenReason, type NudgeWrite, writeNudgeModelOnly } from './model-only';
 import { nudgeFactSlots } from './nudge-voice';
 import {
   MAX_UNDATED_ASK_FAILURES,
@@ -51,10 +46,8 @@ vi.mock('~/lib/cron/skill', async (importOriginal) => {
 });
 
 /**
- * NUDGE_MODEL_ONLY_ENABLED at the sweep: with the flag on, a nudge the model cannot write
- * sends nothing, is named, pages #ops once and is tried again at the next slot. With it
- * off, every kind does what main does, fixed sentence included. run.test.ts is main's
- * suite, unmodified, and is the rest of the flag-off proof.
+ * A nudge the model cannot write sends nothing, is named, pages #ops once and is tried
+ * again at the next slot. run.test.ts is the sweep around the words.
  */
 
 /** The model's turn, for a sweep test about everything AROUND the words: it answers with
@@ -378,7 +371,6 @@ async function expectTriedEverySlot(h: Harness, composeMessage: ReturnType<typeo
 }
 
 beforeEach(() => {
-  vi.stubEnv('NUDGE_MODEL_ONLY_ENABLED', 'true');
   keepTheDirectSendPath();
 });
 
@@ -390,7 +382,7 @@ afterEach(() => {
 /**
  * Dec 1 rule 1: if the model cannot write it, send nothing and page #ops. The failure
  * reasons are stipulated here because this block is about the sweep's reaction; that
- * the real composer returns each of them is pinned in nudge-voice.test.ts.
+ * the real composer returns each of them is pinned in model-only.test.ts.
  */
 describe('runNudgeCron — a nudge the model could not write', () => {
   const REASONS = ['no_client', 'skill_load', 'model_failed', 'unusable'] as const;
@@ -823,8 +815,6 @@ interface KindCase {
   kind: 'registration' | 'weather_swap' | 'weekday_dropin' | 'weekday_care' | 'empty_saturday';
   arm(): void;
   options: Parameters<typeof harness>[0];
-  /** What main sends when the model fails: its fixed sentence, or nothing. */
-  fixedText: string | null;
   goodDraft: string;
   /** The good draft as it reaches the parent. */
   sentText: string;
@@ -836,7 +826,6 @@ const KIND_CASES: KindCase[] = [
     kind: 'registration',
     arm: () => {},
     options: { windows: [win()] },
-    fixedText: 'Richmond Hill Fall 2026 registration opens Aug 4, 10:30 a.m. for Maya.',
     goodDraft: 'Richmond Hill Fall 2026 registration opens Aug 4, 10:30 a.m. for Maya.',
     sentText: 'Richmond Hill Fall 2026 registration opens Aug 4, 10:30 a.m. for Maya.',
     skipReason: 'unvoiced',
@@ -845,8 +834,6 @@ const KIND_CASES: KindCase[] = [
     kind: 'weather_swap',
     arm: () => {},
     options: { candidates: [candidate({ id: 'swap-a' })], weather: WET },
-    fixedText:
-      'The weekend forecast is wet, so Saturday: Library story time at Richmond Hill Library for Maya (free, indoor).',
     goodDraft: 'Library story time at Richmond Hill Library could suit Maya on Saturday.',
     sentText: 'Library story time at Richmond Hill Library could suit Maya on Saturday.',
     skipReason: 'unvoiced',
@@ -872,7 +859,6 @@ const KIND_CASES: KindCase[] = [
         weekendFindSent: true,
       },
     },
-    fixedText: 'Tuesday weekday drop-in: EarlyON drop-in at Armour Heights for Maya.',
     goodDraft: 'EarlyON drop-in at Armour Heights could suit Maya on Tuesday.',
     sentText: 'EarlyON drop-in at Armour Heights could suit Maya on Tuesday.',
     skipReason: 'unvoiced',
@@ -888,7 +874,6 @@ const KIND_CASES: KindCase[] = [
       candidates: [CIVIC_SESSION],
       weekdayCare: { stated: [], askedBefore: false, weekendFindSent: true },
     },
-    fixedText: null,
     goodDraft:
       "Hey, I just noticed everything I've sent you so far has been for the weekend. Want me to look at weekday stuff too?",
     sentText:
@@ -910,7 +895,6 @@ const KIND_CASES: KindCase[] = [
         }),
       ],
     },
-    fixedText: null,
     goodDraft: 'EarlyON Saturday at Richmond Hill Library could suit Maya.',
     sentText: `EarlyON Saturday at Richmond Hill Library could suit Maya. ${SATURDAY_URL}`,
     skipReason: 'saturday_unvoiced',
@@ -956,74 +940,7 @@ function actions(h: Harness, verb: string) {
   );
 }
 
-describe('the flag reads exact true only', () => {
-  it.each([
-    ['true', true],
-    ['TRUE', false],
-    ['true\n', false],
-    ['1', false],
-    ['', false],
-  ])('%j -> %s', (value, on) => {
-    vi.stubEnv('NUDGE_MODEL_ONLY_ENABLED', value);
-    expect(nudgeModelOnlyEnabled()).toBe(on);
-  });
-});
-
-describe('flag OFF: every kind behaves as main', () => {
-  beforeEach(() => {
-    vi.stubEnv('NUDGE_MODEL_ONLY_ENABLED', '');
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-  });
-
-  it.each(CASES)('$label', async ({ kindCase, failure }) => {
-    skillLoad.fail = failure.skillFails === true;
-    const h = armedHarness(kindCase, failure.client());
-
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM, h.modelOnly);
-
-    expect(h.pages).toEqual([]);
-    expect(actions(h, 'proactive_nudge_unwritten')).toEqual([]);
-    expect(result).toMatchObject({ unwritten: 0, resting: 0 });
-    if (kindCase.fixedText !== null) {
-      expect(result).toMatchObject({ sent: 1, failed: 0 });
-      expect(h.transport.bodies()).toEqual([kindCase.fixedText]);
-      return;
-    }
-    expect(h.transport.bodies()).toEqual([]);
-    // main does not catch a weekday-ask skill failure: the family counts as failed.
-    if (kindCase.kind === 'weekday_care' && failure.reason === 'skill_load') {
-      expect(result).toMatchObject({ sent: 0, failed: 1 });
-      expect(actions(h, 'proactive_nudge_skipped')).toEqual([]);
-      return;
-    }
-    expect(result).toMatchObject({ sent: 0, quiet: 1, failed: 0 });
-    const skipped = actions(h, 'proactive_nudge_skipped');
-    expect(skipped).toHaveLength(1);
-    expect(skipped[0]?.payload.after).toEqual({
-      reason: kindCase.skipReason,
-      kind: kindCase.kind,
-    });
-  });
-
-  it.each(KIND_CASES)('$kind: positive control, a good draft is sent unchanged', async (c) => {
-    const h = armedHarness(c, answering(c.goodDraft));
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM, h.modelOnly);
-    expect(result).toMatchObject({ sent: 1, failed: 0 });
-    expect(h.transport.bodies()).toEqual([c.sentText]);
-    expect(h.pages).toEqual([]);
-  });
-
-  it('a draft writing the opt-out line gets the fixed sentence, as on main', async () => {
-    const registration = KIND_CASES[0] as KindCase;
-    const h = armedHarness(registration, answering(OPT_OUT_DRAFT));
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM, h.modelOnly);
-    expect(result).toMatchObject({ sent: 1 });
-    expect(h.transport.bodies()).toEqual([registration.fixedText]);
-    expect(h.pages).toEqual([]);
-  });
-});
-
-describe('flag ON: nothing is sent, one page, a named outcome, a retry', () => {
+describe('nothing is sent, one page, a named outcome, a retry', () => {
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});

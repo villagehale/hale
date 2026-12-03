@@ -14,9 +14,11 @@ import type { LiveRegistrationReading } from '~/lib/registration/live-reading';
 import type { RegistrationReader } from '~/lib/registration/read';
 import { emptyHouseholdFindBias } from '~/lib/reviews/household-bias';
 import type { DailyOutlook } from '~/lib/weather/open-meteo';
+import { nudgeFactSlots } from './nudge-voice.js';
 import {
   type NudgeChildRow,
   type NudgeFamily,
+  type NudgeModelOnlyDeps,
   type NudgeRunDeps,
   defaultNudgeRunDeps,
   f14EnabledFor,
@@ -290,6 +292,30 @@ function harness(
   return { deps, transport, writes, dedupeKeys, closed, offers, threaded };
 }
 
+/**
+ * The sweep's other jobs, with the words standing in for the model: the decision's own
+ * facts, joined. Weekday and Saturday asks have no such stand-in, so a missing model
+ * names the failure the way the real writer does.
+ */
+const sweepModelOnly: NudgeModelOnlyDeps = {
+  composeMessage: async (nudge) => {
+    if (nudge.kind === 'weekday_care' || nudge.kind === 'empty_saturday') {
+      return { unwritten: 'no_client' };
+    }
+    return { message: nudgeFactSlots(nudge).join(' ') };
+  },
+  page: async () => 'paged',
+  countAskFailures: async () => 0,
+};
+
+function runSweep(
+  database: Parameters<typeof runNudgeCron>[0],
+  deps: Parameters<typeof runNudgeCron>[1],
+  now: Parameters<typeof runNudgeCron>[2],
+) {
+  return runNudgeCron(database, deps, now, sweepModelOnly);
+}
+
 /** The ledger rows of one text are written in one transaction; the fake runs it inline. */
 function db() {
   const fake = {
@@ -333,7 +359,7 @@ describe('the D21 dark-launch flag', () => {
   it('does no work at all when neither the flag nor the allowlist is set', async () => {
     const h = harness({ windows: [win()] });
     const selectFamilies = vi.fn(async () => [family()]);
-    const result = await runNudgeCron(db(), { ...h.deps, selectFamilies }, FRIDAY_10AM);
+    const result = await runSweep(db(), { ...h.deps, selectFamilies }, FRIDAY_10AM);
     expect(result).toMatchObject({ enabled: false, evaluated: 0, sent: 0 });
     expect(selectFamilies).not.toHaveBeenCalled();
     expect(h.transport.sent).toHaveLength(0);
@@ -342,7 +368,7 @@ describe('the D21 dark-launch flag', () => {
   it('skips a family that is not in the allowlist while the flag is off', async () => {
     vi.stubEnv('F14_FAMILY_ALLOWLIST', 'fam-other');
     const h = harness({ windows: [win()] });
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    const result = await runSweep(db(), h.deps, FRIDAY_10AM);
     expect(result.evaluated).toBe(0);
     expect(h.transport.sent).toHaveLength(0);
   });
@@ -365,7 +391,7 @@ describe('the local send slot', () => {
   it('leaves a family outside their slot alone', async () => {
     vi.stubEnv('F14_ENABLED', 'true');
     const h = harness({ windows: [win()] });
-    const result = await runNudgeCron(db(), h.deps, new Date('2026-07-31T18:00:00.000Z'));
+    const result = await runSweep(db(), h.deps, new Date('2026-07-31T18:00:00.000Z'));
     expect(result.evaluated).toBe(0);
     expect(h.transport.sent).toHaveLength(0);
   });
@@ -388,7 +414,7 @@ describe('runNudgeCron — sending', () => {
         { parentUserId: 'user-2', timeZone: TZ, role: 'co_parent' },
       ],
     });
-    const result = await runNudgeCron(
+    const result = await runSweep(
       db(),
       {
         ...h.deps,
@@ -421,7 +447,7 @@ describe('runNudgeCron — sending', () => {
       return new Response(JSON.stringify({ message: { id: 'nudge-group-1' } }), { status: 201 });
     });
     const h = harness({ candidates: [candidate()], weather: WET });
-    const result = await runNudgeCron(
+    const result = await runSweep(
       db(),
       {
         ...h.deps,
@@ -459,7 +485,7 @@ describe('runNudgeCron — sending', () => {
       windows: [win()],
       parentCallName: { needsName: true, alreadyAsked: false, googleGivenName: null },
     });
-    const result = await runNudgeCron(
+    const result = await runSweep(
       db(),
       {
         ...h.deps,
@@ -480,7 +506,7 @@ describe('runNudgeCron — sending', () => {
   it('sends one text carrying the nudge and no opt-out line', async () => {
     vi.stubEnv('F14_ENABLED', 'true');
     const h = harness({ windows: [win()] });
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    const result = await runSweep(db(), h.deps, FRIDAY_10AM);
 
     expect(result).toMatchObject({ enabled: true, evaluated: 1, sent: 1, quiet: 0 });
     expect(h.transport.sent).toHaveLength(1);
@@ -495,7 +521,7 @@ describe('runNudgeCron — sending', () => {
   it('writes ONE channel_messages row and its audit row (rule #6)', async () => {
     vi.stubEnv('F14_ENABLED', 'true');
     const h = harness({ windows: [win()] });
-    await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    await runSweep(db(), h.deps, FRIDAY_10AM);
 
     const ledger = h.writes.filter((w) => w.table === schema.channelMessages);
     expect(ledger).toHaveLength(1);
@@ -512,7 +538,7 @@ describe('runNudgeCron — sending', () => {
   it('stores no rendered body on the outbound row (rule #1)', async () => {
     vi.stubEnv('F14_ENABLED', 'true');
     const h = harness({ windows: [win()] });
-    await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    await runSweep(db(), h.deps, FRIDAY_10AM);
     const ledger = h.writes.find((w) => w.table === schema.channelMessages);
     expect(ledger?.payload.body).toBeUndefined();
   });
@@ -520,7 +546,7 @@ describe('runNudgeCron — sending', () => {
   it('sends a weather swap when there is no registration date', async () => {
     vi.stubEnv('F14_ENABLED', 'true');
     const h = harness({ candidates: [candidate()], weather: WET });
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    const result = await runSweep(db(), h.deps, FRIDAY_10AM);
     expect(result.sent).toBe(1);
     expect(h.transport.bodies()[0]).toContain('Library story time');
   });
@@ -528,7 +554,7 @@ describe('runNudgeCron — sending', () => {
   it('records the cohort so a first nudge is tellable from the weekly rhythm', async () => {
     vi.stubEnv('F14_ENABLED', 'true');
     const fresh = harness({ windows: [win()] });
-    await runNudgeCron(db(), fresh.deps, FRIDAY_10AM);
+    await runSweep(db(), fresh.deps, FRIDAY_10AM);
     const freshAudit = fresh.writes.find((w) => w.table === schema.auditLog);
     expect(freshAudit?.payload.after).toMatchObject({ cohort: 'onboarding_48h' });
 
@@ -536,7 +562,7 @@ describe('runNudgeCron — sending', () => {
       windows: [win()],
       families: [family({ provisionedAt: new Date('2026-06-01T14:00:00.000Z') })],
     });
-    await runNudgeCron(db(), settled.deps, FRIDAY_10AM);
+    await runSweep(db(), settled.deps, FRIDAY_10AM);
     const settledAudit = settled.writes.find((w) => w.table === schema.auditLog);
     expect(settledAudit?.payload.after).toMatchObject({ cohort: 'weekly_rhythm' });
   });
@@ -552,7 +578,7 @@ describe('runNudgeCron — deferring to an M7 sequence', () => {
   it('sends nothing about a window an M7 sequence has claimed', async () => {
     vi.stubEnv('F14_ENABLED', 'true');
     const h = harness({ windows: [win()], claimedWindowIds: new Set(['w-1']) });
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    const result = await runSweep(db(), h.deps, FRIDAY_10AM);
     expect(result).toMatchObject({ sent: 0, quiet: 1 });
     expect(h.transport.sent).toHaveLength(0);
   });
@@ -565,7 +591,7 @@ describe('runNudgeCron — deferring to an M7 sequence', () => {
       candidates: [candidate()],
       weather: WET,
     });
-    await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    await runSweep(db(), h.deps, FRIDAY_10AM);
     expect(h.transport.bodies()[0]).toContain('Library story time');
   });
 });
@@ -574,7 +600,7 @@ describe('runNudgeCron — the outbound gate', () => {
   it('sends nothing to a family that pressed STOP', async () => {
     vi.stubEnv('F14_ENABLED', 'true');
     const h = harness({ windows: [win()], enrolled: false });
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    const result = await runSweep(db(), h.deps, FRIDAY_10AM);
     expect(result.sent).toBe(0);
     expect(result.held.not_enrolled).toBe(1);
     expect(h.transport.sent).toHaveLength(0);
@@ -584,7 +610,7 @@ describe('runNudgeCron — the outbound gate', () => {
   it('sends nothing to a family that never agreed to be watched', async () => {
     vi.stubEnv('F14_ENABLED', 'true');
     const h = harness({ windows: [win()], consented: false });
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    const result = await runSweep(db(), h.deps, FRIDAY_10AM);
     expect(result.held.no_watch_consent).toBe(1);
     expect(h.transport.sent).toHaveLength(0);
   });
@@ -592,7 +618,7 @@ describe('runNudgeCron — the outbound gate', () => {
   it('sends even when a count says the family was already nudged this week', async () => {
     vi.stubEnv('F14_ENABLED', 'true');
     const h = harness({ windows: [win()], recentSends: 1 });
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    const result = await runSweep(db(), h.deps, FRIDAY_10AM);
     expect(result.sent).toBe(1);
     expect(h.transport.sent).toHaveLength(1);
   });
@@ -601,7 +627,7 @@ describe('runNudgeCron — the outbound gate', () => {
     vi.stubEnv('F14_ENABLED', 'true');
     const h = harness({ windows: [win()], enrolled: false });
     const loadCandidates = vi.fn(async () => []);
-    await runNudgeCron(db(), { ...h.deps, loadCandidates }, FRIDAY_10AM);
+    await runSweep(db(), { ...h.deps, loadCandidates }, FRIDAY_10AM);
     expect(loadCandidates).not.toHaveBeenCalled();
   });
 
@@ -609,7 +635,7 @@ describe('runNudgeCron — the outbound gate', () => {
     vi.stubEnv('F14_ENABLED', 'true');
     const h = harness({ families: [family({ language: 'zh' })] });
     const loadCandidates = vi.fn(async () => []);
-    await runNudgeCron(db(), { ...h.deps, loadCandidates }, FRIDAY_10AM);
+    await runSweep(db(), { ...h.deps, loadCandidates }, FRIDAY_10AM);
     expect(loadCandidates).toHaveBeenCalledWith(expect.anything(), 'fam-1', FRIDAY_10AM, TZ, 'zh');
   });
 });
@@ -618,8 +644,8 @@ describe('runNudgeCron — idempotency', () => {
   it('sends once across two cron fires in the same slot', async () => {
     vi.stubEnv('F14_ENABLED', 'true');
     const h = harness({ windows: [win()] });
-    const first = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
-    const second = await runNudgeCron(db(), h.deps, new Date('2026-07-31T14:30:00.000Z'));
+    const first = await runSweep(db(), h.deps, FRIDAY_10AM);
+    const second = await runSweep(db(), h.deps, new Date('2026-07-31T14:30:00.000Z'));
 
     expect(first.sent).toBe(1);
     expect(second.sent).toBe(0);
@@ -630,11 +656,11 @@ describe('runNudgeCron — idempotency', () => {
   it('keys a registration nudge to the window, and a swap to the week', async () => {
     vi.stubEnv('F14_ENABLED', 'true');
     const registration = harness({ windows: [win()] });
-    await runNudgeCron(db(), registration.deps, FRIDAY_10AM);
+    await runSweep(db(), registration.deps, FRIDAY_10AM);
     expect([...registration.dedupeKeys][0]).toBe('nudge:fam-1:registration:w-1:user-1');
 
     const swap = harness({ candidates: [candidate()], weather: WET });
-    await runNudgeCron(db(), swap.deps, FRIDAY_10AM);
+    await runSweep(db(), swap.deps, FRIDAY_10AM);
     expect([...swap.dedupeKeys][0]).toBe('nudge:fam-1:weather_swap:2026-07-27:user-1');
   });
 
@@ -647,7 +673,7 @@ describe('runNudgeCron — idempotency', () => {
     vi.stubEnv('F14_ENABLED', 'true');
     const h = harness({ windows: [win()] });
 
-    await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    await runSweep(db(), h.deps, FRIDAY_10AM);
 
     expect(h.closed).toEqual([
       { familyId: 'fam-1', kind: 'first_find', channelMessageId: 'msg-1' },
@@ -658,7 +684,7 @@ describe('runNudgeCron — idempotency', () => {
     vi.stubEnv('F14_ENABLED', 'true');
     const h = harness();
 
-    await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    await runSweep(db(), h.deps, FRIDAY_10AM);
 
     // A quiet family's promise stays open on purpose: the debt is real until a message
     // actually lands, and closing it here is exactly the lie the ledger exists to stop.
@@ -670,7 +696,7 @@ describe('runNudgeCron — silence', () => {
   it('says nothing and records that it looked', async () => {
     vi.stubEnv('F14_ENABLED', 'true');
     const h = harness();
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    const result = await runSweep(db(), h.deps, FRIDAY_10AM);
 
     expect(result).toMatchObject({ evaluated: 1, sent: 0, quiet: 1 });
     expect(h.transport.sent).toHaveLength(0);
@@ -690,7 +716,7 @@ describe('runNudgeCron — silence', () => {
       children: TEEN_ONLY,
       doneCheckpoints: new Set(['immunization_14_to_16_years:teen-1:0']),
     });
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    const result = await runSweep(db(), h.deps, FRIDAY_10AM);
 
     expect(result).toMatchObject({ sent: 0, quiet: 1 });
     expect(h.transport.sent).toHaveLength(0);
@@ -717,7 +743,7 @@ describe('runNudgeCron — the prod send path (VIL-260)', () => {
   it('writes the ledger row and the audit row for the nudge it sent', async () => {
     vi.stubEnv('F14_ENABLED', 'true');
     const h = harness({ windows: [win()] });
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    const result = await runSweep(db(), h.deps, FRIDAY_10AM);
 
     expect(result.sent).toBe(1);
     expect(h.transport.sent).toHaveLength(1);
@@ -736,7 +762,7 @@ describe('runNudgeCron — the prod send path (VIL-260)', () => {
   it("puts the nudge in the parent's own text thread, so their reply has an antecedent", async () => {
     vi.stubEnv('F14_ENABLED', 'true');
     const h = harness({ windows: [win()] });
-    await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    await runSweep(db(), h.deps, FRIDAY_10AM);
 
     // A nudge the coach cannot see is a nudge the parent answers into silence: prod on
     // 2026-08-22 had two of these, and the parent's "yes" landed on whatever else was
@@ -750,7 +776,7 @@ describe('runNudgeCron — the prod send path (VIL-260)', () => {
   it('threads the composed sentence, and the wire does not add an opt-out line', async () => {
     vi.stubEnv('F14_ENABLED', 'true');
     const h = harness({ windows: [win()] });
-    await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    await runSweep(db(), h.deps, FRIDAY_10AM);
 
     const wire = h.transport.bodies()[0] ?? '';
     expect(wire).not.toContain(NUDGE_OPT_OUT);
@@ -794,7 +820,7 @@ describe('runNudgeCron — the send-side reader (VIL-262)', () => {
     const h = harness({ windows: [win()], enrolled: true, consented: true });
     const { resolveSendablePhone } = defaultNudgeRunDeps();
 
-    const result = await runNudgeCron(
+    const result = await runSweep(
       channelDb({ phoneE164Encrypted: encryptString('+14165550100'), ...state }),
       { ...h.deps, resolveSendablePhone },
       FRIDAY_10AM,
@@ -821,7 +847,7 @@ describe('runNudgeCron — failure isolation', () => {
       if (call === 1) throw new Error('boom');
       return h.deps.loadChildren(database, familyId);
     };
-    const result = await runNudgeCron(db(), { ...h.deps, loadChildren }, FRIDAY_10AM);
+    const result = await runSweep(db(), { ...h.deps, loadChildren }, FRIDAY_10AM);
 
     expect(result.evaluated).toBe(2);
     expect(result.failed).toBe(1);
@@ -839,7 +865,7 @@ describe('runNudgeCron — failure isolation', () => {
     };
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    const result = await runNudgeCron(db(), { ...h.deps, loadChildren }, FRIDAY_10AM);
+    const result = await runSweep(db(), { ...h.deps, loadChildren }, FRIDAY_10AM);
 
     expect(result.failed).toBe(1);
     expect(thrown[0]?.stack).toContain("reading 'Maya'");
@@ -865,7 +891,7 @@ describe('runNudgeCron — no health checkpoint', () => {
   it('says nothing to a family whose only news is a checkpoint window', async () => {
     vi.stubEnv('F14_ENABLED', 'true');
     const h = harness({ children: SIX_MONTH_OLD });
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    const result = await runSweep(db(), h.deps, FRIDAY_10AM);
 
     expect(result).toMatchObject({ sent: 0, quiet: 1 });
     expect(h.transport.sent).toHaveLength(0);
@@ -878,7 +904,7 @@ describe('runNudgeCron — no health checkpoint', () => {
   it('says nothing to a household whose only child is 13 or older', async () => {
     vi.stubEnv('F14_ENABLED', 'true');
     const h = harness({ children: TEEN_ONLY });
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    const result = await runSweep(db(), h.deps, FRIDAY_10AM);
 
     expect(result).toMatchObject({ sent: 0, quiet: 1 });
     expect(h.transport.sent).toHaveLength(0);
@@ -887,12 +913,12 @@ describe('runNudgeCron — no health checkpoint', () => {
   it('leaves the week to the registration window or the weekend suggestion', async () => {
     vi.stubEnv('F14_ENABLED', 'true');
     const dated = harness({ children: SIX_MONTH_OLD, windows: [win({ ageMinMonths: 0 })] });
-    await runNudgeCron(db(), dated.deps, FRIDAY_10AM);
+    await runSweep(db(), dated.deps, FRIDAY_10AM);
     expect(dated.transport.bodies()).toHaveLength(1);
     expect(dated.transport.bodies()[0]).toContain('Fall 2026');
 
     const wet = harness({ children: SIX_MONTH_OLD, candidates: [candidate()], weather: WET });
-    await runNudgeCron(db(), wet.deps, FRIDAY_10AM);
+    await runSweep(db(), wet.deps, FRIDAY_10AM);
     expect(wet.transport.bodies()).toHaveLength(1);
     expect(wet.transport.bodies()[0]).toContain('Library story time');
     expect(wet.transport.bodies()[0]).not.toContain('a visit at 6 months');
@@ -913,11 +939,11 @@ describe('runNudgeCron — no health checkpoint', () => {
     const banded = { candidates: [candidate({ ageRange: '4-6 years' })], weather: WET };
 
     const derived = harness({ ...banded, children: [{ ...child, dobPrecision: 'derived' }] });
-    expect(await runNudgeCron(db(), derived.deps, FRIDAY_10AM)).toMatchObject({ sent: 1 });
+    expect(await runSweep(db(), derived.deps, FRIDAY_10AM)).toMatchObject({ sent: 1 });
     expect(derived.transport.bodies()[0]).toContain('Library story time');
 
     const exact = harness({ ...banded, children: [{ ...child, dobPrecision: 'exact' }] });
-    expect(await runNudgeCron(db(), exact.deps, FRIDAY_10AM)).toMatchObject({ sent: 0, quiet: 1 });
+    expect(await runSweep(db(), exact.deps, FRIDAY_10AM)).toMatchObject({ sent: 0, quiet: 1 });
     expect(exact.transport.sent).toHaveLength(0);
   });
 });
@@ -945,7 +971,7 @@ describe('the nudge reaches both parents, on their own numbers', () => {
       familyCapCountsLedger: true,
     });
 
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    const result = await runSweep(db(), h.deps, FRIDAY_10AM);
 
     expect(result.sent).toBe(2);
     expect(h.transport.sent.map((sent) => sent.to)).toEqual(['+14165550100', '+16475550199']);
@@ -973,10 +999,10 @@ describe('the nudge reaches both parents, on their own numbers', () => {
       familyCapCountsLedger: true,
     });
 
-    const first = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    const first = await runSweep(db(), h.deps, FRIDAY_10AM);
     expect(first.sent).toBe(2);
 
-    const second = await runNudgeCron(db(), h.deps, new Date('2026-07-31T14:30:00.000Z'));
+    const second = await runSweep(db(), h.deps, new Date('2026-07-31T14:30:00.000Z'));
     expect(second.sent).toBe(0);
     expect(second.deduped).toBe(2);
     expect(h.transport.sent).toHaveLength(2);
@@ -987,7 +1013,7 @@ describe('the nudge reaches both parents, on their own numbers', () => {
     vi.stubEnv('F14_ENABLED', 'true');
     const h = harness({ windows: [win()], familyCapCountsLedger: true });
 
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    const result = await runSweep(db(), h.deps, FRIDAY_10AM);
 
     expect(result.sent).toBe(1);
     expect([...h.dedupeKeys]).toEqual(['nudge:fam-1:registration:w-1:user-1']);
@@ -998,7 +1024,7 @@ describe('the nudge reaches both parents, on their own numbers', () => {
     vi.stubEnv('F14_ENABLED', 'true');
     const h = harness({ windows: [win()], recipients: [] });
 
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    const result = await runSweep(db(), h.deps, FRIDAY_10AM);
 
     expect(result).toMatchObject({ sent: 0, quiet: 0 });
     expect(result.held.not_enrolled).toBe(1);
@@ -1070,7 +1096,7 @@ describe('runNudgeCron — the weekday drop-in', () => {
       weekdayCare: AT_HOME,
     });
 
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    const result = await runSweep(db(), h.deps, FRIDAY_10AM);
 
     expect(result.sent).toBe(1);
     const write = h.writes.find((w) => w.table === schema.channelMessages);
@@ -1100,7 +1126,7 @@ describe('runNudgeCron — the weekday drop-in', () => {
         throw new Error('delivery failed');
       },
     };
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    const result = await runSweep(db(), h.deps, FRIDAY_10AM);
     expect(result.sent).toBe(0);
     expect(h.writes.filter((w) => w.table === schema.familyActivityHistory)).toHaveLength(0);
   });
@@ -1114,8 +1140,8 @@ describe('runNudgeCron — the weekday drop-in', () => {
       weekdayCare: AT_HOME,
     });
 
-    await runNudgeCron(db(), h.deps, FRIDAY_10AM);
-    const again = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    await runSweep(db(), h.deps, FRIDAY_10AM);
+    const again = await runSweep(db(), h.deps, FRIDAY_10AM);
 
     expect(again).toMatchObject({ sent: 0, deduped: 1 });
   });
@@ -1125,7 +1151,7 @@ describe('runNudgeCron — the weekday drop-in', () => {
     // Armed, and the household has never answered: the find refuses, by name.
     const h = harness({ families: NO_REGION, children: SIX_MONTH_OLD, candidates: CIVIC });
 
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    const result = await runSweep(db(), h.deps, FRIDAY_10AM);
 
     // BOTH weekday legs report, and they report different things: the find has no fact
     // to act on, and the ask has no weekend find of Hale's own to anchor on (D23).
@@ -1146,7 +1172,7 @@ describe('runNudgeCron — the weekday drop-in', () => {
       weekdayCare: AT_HOME,
     });
 
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    const result = await runSweep(db(), h.deps, FRIDAY_10AM);
 
     expect(result.sent).toBe(0);
     expect(result.skips).toEqual({});
@@ -1221,7 +1247,7 @@ describe('runNudgeCron — the weekday-care ask', () => {
     expect(h.writes.some((w) => w.table === schema.channelMessages)).toBe(false);
     const audit = h.writes.find((w) => w.table === schema.auditLog);
     expect(audit?.payload).toMatchObject({
-      actionTaken: 'proactive_nudge_skipped',
+      actionTaken: 'proactive_nudge_unwritten',
       after: { reason: 'unvoiced', kind: 'weekday_care' },
     });
     const text = JSON.stringify(audit?.payload);
@@ -1232,25 +1258,25 @@ describe('runNudgeCron — the weekday-care ask', () => {
 
   it('with no model, sends no template for the fallback ask', async () => {
     const h = ask([TODDLER]);
-    expectUnvoiced(h, await runNudgeCron(db(), h.deps, FRIDAY_10AM));
+    expectUnvoiced(h, await runSweep(db(), h.deps, FRIDAY_10AM));
   });
 
   it('with no model, stays quiet on a re-fire, because nothing was sent to dedupe', async () => {
     const h = ask([TODDLER]);
-    await runNudgeCron(db(), h.deps, FRIDAY_10AM);
-    const again = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    await runSweep(db(), h.deps, FRIDAY_10AM);
+    const again = await runSweep(db(), h.deps, FRIDAY_10AM);
     expect(again).toMatchObject({ sent: 0, deduped: 0 });
     expect(h.transport.bodies()).toEqual([]);
   });
 
   it('with no model, sends nothing when a toddler and a teenager share the house', async () => {
     const h = ask([TEEN, TODDLER]);
-    expectUnvoiced(h, await runNudgeCron(db(), h.deps, FRIDAY_10AM));
+    expectUnvoiced(h, await runSweep(db(), h.deps, FRIDAY_10AM));
   });
 
   it('with no model, sends nothing to a teen-only household, and does not name them', async () => {
     const h = ask([TEEN]);
-    expectUnvoiced(h, await runNudgeCron(db(), h.deps, FRIDAY_10AM));
+    expectUnvoiced(h, await runSweep(db(), h.deps, FRIDAY_10AM));
   });
 
   describe('VIL-685 · the winter-break question while weekday care itself is off', () => {
@@ -1276,7 +1302,7 @@ describe('runNudgeCron — the weekday-care ask', () => {
         weekdayCare: BREAK_KNOWN,
       });
       // No model in this harness: reaching the ask shows up as the unvoiced weekday ask.
-      expectUnvoiced(h, await runNudgeCron(db(), h.deps, FRIDAY_10AM));
+      expectUnvoiced(h, await runSweep(db(), h.deps, FRIDAY_10AM));
     });
 
     it('is silent when SCHOOL_BREAK_ENABLED=false', async () => {
@@ -1288,7 +1314,7 @@ describe('runNudgeCron — the weekday-care ask', () => {
         candidates: CIVIC,
         weekdayCare: BREAK_KNOWN,
       });
-      const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+      const result = await runSweep(db(), h.deps, FRIDAY_10AM);
       expect(result.sent).toBe(0);
       expect(result.skips).toEqual({});
       const audits = h.writes.filter((w) => w.table === schema.auditLog).map((w) => w.payload);
@@ -1330,7 +1356,7 @@ describe('runNudgeCron — the weekday-care ask', () => {
         dobPrecision: 'exact',
       },
     ]);
-    expectUnvoiced(h, await runNudgeCron(db(), h.deps, FRIDAY_10AM));
+    expectUnvoiced(h, await runSweep(db(), h.deps, FRIDAY_10AM));
   });
 });
 
@@ -1376,7 +1402,7 @@ describe('the call-name line after a find', () => {
         }),
       }),
     };
-    await runNudgeCron(store as never, open.deps, FRIDAY_10AM);
+    await runSweep(store as never, open.deps, FRIDAY_10AM);
     expect(seen).toEqual(['fr']);
   });
 
@@ -1389,7 +1415,7 @@ describe('the call-name line after a find', () => {
       parentCallName: { needsName: true, alreadyAsked: false, googleGivenName: null },
     });
     const store = recordingDb();
-    await runNudgeCron(store.db, open.deps, FRIDAY_10AM);
+    await runSweep(store.db, open.deps, FRIDAY_10AM);
     expect(open.transport.bodies().at(-1)).toBe('NAME ASK');
     expect(open.transport.bodies()[0]).not.toBe('NAME ASK');
     expect(store.rows.some((row) => row.actionTaken === 'parent_name_asked')).toBe(true);
@@ -1401,14 +1427,14 @@ describe('the call-name line after a find', () => {
       windows: [win()],
       parentCallName: { needsName: true, alreadyAsked: false, googleGivenName: 'Bea' },
     });
-    await runNudgeCron(recordingDb().db, confirm.deps, FRIDAY_10AM);
+    await runSweep(recordingDb().db, confirm.deps, FRIDAY_10AM);
     expect(confirm.transport.bodies().at(-1)).toBe('NAME CONFIRM Bea');
 
     const again = harness({
       windows: [win()],
       parentCallName: { needsName: true, alreadyAsked: true, googleGivenName: 'Bea' },
     });
-    await runNudgeCron(db(), again.deps, FRIDAY_10AM);
+    await runSweep(db(), again.deps, FRIDAY_10AM);
     expect(again.transport.bodies().some((body) => body.startsWith('NAME '))).toBe(false);
   });
 
@@ -1420,7 +1446,7 @@ describe('the call-name line after a find', () => {
       nameAskUnwritten: true,
     });
     const store = recordingDb();
-    await runNudgeCron(store.db, open.deps, FRIDAY_10AM);
+    await runSweep(store.db, open.deps, FRIDAY_10AM);
     expect(open.transport.bodies()).toHaveLength(1);
     expect(open.transport.bodies().some((body) => body.startsWith('NAME '))).toBe(false);
     expect(store.rows.some((row) => row.actionTaken === 'parent_name_asked')).toBe(false);
@@ -1431,7 +1457,7 @@ describe('the call-name line after a find', () => {
     const quiet = harness({
       parentCallName: { needsName: true, alreadyAsked: false, googleGivenName: null },
     });
-    await runNudgeCron(db(), quiet.deps, FRIDAY_10AM);
+    await runSweep(db(), quiet.deps, FRIDAY_10AM);
     expect(quiet.transport.sent).toHaveLength(0);
 
     vi.stubEnv('WEEKDAY_CARE_ENABLED', 'true');
@@ -1462,11 +1488,7 @@ describe('the call-name line after a find', () => {
       parentCallName: { needsName: true, alreadyAsked: false, googleGivenName: null },
     });
     const load = vi.fn(care.deps.loadParentCallName);
-    const result = await runNudgeCron(
-      db(),
-      { ...care.deps, loadParentCallName: load },
-      FRIDAY_10AM,
-    );
+    const result = await runSweep(db(), { ...care.deps, loadParentCallName: load }, FRIDAY_10AM);
     expect(result).toMatchObject({ sent: 0, quiet: 1 });
     expect(care.transport.bodies()).toEqual([]);
     expect(load).not.toHaveBeenCalled();
@@ -1488,14 +1510,14 @@ describe('runNudgeCron — empty Saturday', () => {
         }),
       ],
     });
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    const result = await runSweep(db(), h.deps, FRIDAY_10AM);
 
     expect(result).toMatchObject({ sent: 0, quiet: 1 });
     expect(h.transport.bodies()).toEqual([]);
     expect(h.transport.bodies().join(' ')).not.toContain('looks open');
     const audit = h.writes.find((w) => w.table === schema.auditLog);
     expect(audit?.payload).toMatchObject({
-      actionTaken: 'proactive_nudge_skipped',
+      actionTaken: 'proactive_nudge_unwritten',
       after: { reason: 'saturday_unvoiced', kind: 'empty_saturday' },
     });
     expect(JSON.stringify(audit?.payload)).not.toContain('sat-1');
@@ -1508,7 +1530,7 @@ describe('runNudgeCron — empty Saturday', () => {
       saturdayPlans: { householdBusy: false, busyChildIds: new Set() },
       candidates: [candidate({ source: 'web', eventDate: SATURDAY, title: 'EarlyON Saturday' })],
     });
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    const result = await runSweep(db(), h.deps, FRIDAY_10AM);
     expect(result.sent).toBe(0);
     expect(result.held.not_enrolled).toBe(1);
     expect(h.transport.bodies()).toEqual([]);
@@ -1549,7 +1571,7 @@ describe('VIL-423 · the send-time date check on a registration nudge', () => {
     const page = pageSays(reading('verified', { date: '2026-08-06', time: '10:30' }));
     const h = harness({ windows: [window()], createDateReader: page.createDateReader });
 
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    const result = await runSweep(db(), h.deps, FRIDAY_10AM);
 
     expect(page.asked).toEqual([SOURCE]);
     expect(result.sent).toBe(1);
@@ -1565,7 +1587,7 @@ describe('VIL-423 · the send-time date check on a registration nudge', () => {
       windows: [window()],
       createDateReader: pageSays(reading('verified')).createDateReader,
     });
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    const result = await runSweep(db(), h.deps, FRIDAY_10AM);
     expect(result.sent).toBe(1);
     expect([...h.dedupeKeys]).toEqual(['nudge:fam-1:registration:w-1:user-1']);
     expect(result.dateCheck.agree).toBe(1);
@@ -1585,7 +1607,7 @@ describe('VIL-423 · the send-time date check on a registration nudge', () => {
         weather: WET,
         createDateReader: pageSays(answer).createDateReader,
       });
-      const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+      const result = await runSweep(db(), h.deps, FRIDAY_10AM);
       expect(result.sent).toBe(1);
       expect([...h.dedupeKeys].some((key) => key.includes(':registration:'))).toBe(false);
       expect(h.transport.bodies()[0]).toContain('Library story time');
@@ -1600,7 +1622,7 @@ describe('VIL-423 · the send-time date check on a registration nudge', () => {
       windows: [window()],
       createDateReader: pageSays(reading('unverified')).createDateReader,
     });
-    const result = await runNudgeCron(db(), h.deps, FRIDAY_10AM);
+    const result = await runSweep(db(), h.deps, FRIDAY_10AM);
     expect(result).toMatchObject({ sent: 0, quiet: 1 });
     expect(h.transport.sent).toEqual([]);
     expect(result.dateCheck.unread).toBe(1);

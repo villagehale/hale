@@ -1,6 +1,5 @@
 import { type AgentClient, pickLane } from '@hale/agent';
 import type { Database } from '@hale/db';
-import { isEnabled } from '@hale/flags';
 import { z } from 'zod';
 import { familySpeechLanguage } from '~/lib/channel/linq/family-outbound';
 import { carriesExactOptOutLine } from '~/lib/channel/opt-out';
@@ -29,14 +28,9 @@ import {
 } from './weekday-ask-tools';
 
 /**
- * Dec 1 rule 1 for nudges, dark behind NUDGE_MODEL_ONLY_ENABLED: the model writes the
- * nudge or nothing goes out. With the flag off the sweep calls `composeNudgeMessage`
- * (nudge-voice.ts), whose fixed sentence and segment budget are what parents get today;
- * that path and this flag are removed together once this one is lit.
+ * The model writes the nudge, or nothing goes out. A failure is retried or left unsent.
+ * There is no fixed sentence and no segment budget behind it.
  */
-export function nudgeModelOnlyEnabled(): boolean {
-  return isEnabled('nudge-model-only');
-}
 
 /**
  * Why a nudge has no text: four problems with four different fixes. A missing key or the

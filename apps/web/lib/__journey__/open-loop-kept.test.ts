@@ -15,7 +15,13 @@ import { createRadarComposer, readCandidates } from '~/lib/channel/intake/radar'
 import { FIRST_FIND_DUE_HOURS } from '~/lib/channel/intake/radar-voice';
 import { scriptedFriendVoice } from '~/lib/channel/intake/scripted-friend-voice.fixture';
 import { FakeTransport } from '~/lib/channel/intake/transport';
-import { type NudgeRunDeps, type NudgeRunResult, runNudgeCron } from '~/lib/channel/nudge/run';
+import { nudgeFactSlots } from '~/lib/channel/nudge/nudge-voice';
+import {
+  type NudgeModelOnlyDeps,
+  type NudgeRunDeps,
+  type NudgeRunResult,
+  runNudgeCron,
+} from '~/lib/channel/nudge/run';
 import type { OutboundGatePorts } from '~/lib/channel/outbound-gate';
 import { threadProactiveMessage } from '~/lib/channel/thread';
 import {
@@ -267,6 +273,18 @@ interface Journey {
   sweepBodies: string[];
 }
 
+/** The decision's facts, joined, standing in for the model so a find still goes out. */
+const factsAsWords: NudgeModelOnlyDeps = {
+  composeMessage: async (nudge) => {
+    if (nudge.kind === 'weekday_care' || nudge.kind === 'empty_saturday') {
+      return { unwritten: 'no_client' };
+    }
+    return { message: nudgeFactSlots(nudge).join(' ') };
+  },
+  page: async () => 'paged',
+  countAskFailures: async () => 0,
+};
+
 let journey: Journey;
 
 beforeAll(async () => {
@@ -284,6 +302,7 @@ beforeAll(async () => {
     intake.fake.db,
     nudgeDeps(intake.fake, intake.transport, intake.familyId),
     NUDGE_AT,
+    factsAsWords,
   );
 
   journey = {

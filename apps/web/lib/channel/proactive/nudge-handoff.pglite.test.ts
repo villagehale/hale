@@ -6,7 +6,9 @@ import { WEEKDAY_CARE_ENABLED_ENV, recordWeekdayCare } from '~/lib/care/weekday'
 import type { ActivityPick } from '~/lib/channel/activity/lane';
 import { INTAKE_RADAR_WEEKEND_PICK_TEMPLATE_KEY, readCandidates } from '~/lib/channel/intake/radar';
 import { FakeTransport } from '~/lib/channel/intake/transport';
+import { nudgeFactSlots } from '~/lib/channel/nudge/nudge-voice';
 import {
+  type NudgeModelOnlyDeps,
   type NudgeRunDeps,
   defaultNudgeRunDeps,
   nudgeLane,
@@ -40,9 +42,9 @@ vi.mock('~/lib/channel/proactive/flag', async (importOriginal) => {
 
 /**
  * VIL-226 · the nudge sweep's hand-off to the family queue, over real Postgres and the
- * real decide. A weekday drop-in find is the subject because it needs no model: the
- * deterministic render IS its text, so the three modes differ only in what the flag
- * does. Unset is the positive control — the find goes out and nothing is queued.
+ * real decide. A weekday drop-in find is the subject. The sweep test supplies the words
+ * from the decide's facts, so the three modes differ only in what the cadence does.
+ * Unset is the positive control — the find goes out and nothing is queued.
  */
 
 const TZ = 'America/New_York';
@@ -140,6 +142,22 @@ const openGate = (): OutboundGatePorts => ({
   proactiveSentSince: async () => false,
   parentTimeZone: async () => TZ,
 });
+
+/** The decision's facts, joined, standing in for the model so the hand-off is what is under test. */
+const factsAsWords: NudgeModelOnlyDeps = {
+  composeMessage: async (nudge) => {
+    if (nudge.kind === 'weekday_care' || nudge.kind === 'empty_saturday') {
+      return { unwritten: 'no_client' };
+    }
+    return { message: nudgeFactSlots(nudge).join(' ') };
+  },
+  page: async () => 'paged',
+  countAskFailures: async () => 0,
+};
+
+function runSweep(database: Parameters<typeof runNudgeCron>[0], deps: NudgeRunDeps, now: Date) {
+  return runNudgeCron(database, deps, now, factsAsWords);
+}
 
 function deps(transport: FakeTransport): NudgeRunDeps {
   return {
@@ -241,7 +259,7 @@ function expectFindSent(trail: Awaited<ReturnType<typeof sendTrail>>, body: stri
 describe('the nudge hand-off', () => {
   it('sends the find and queues nothing while the flag is unset', async () => {
     const transport = new FakeTransport();
-    const result = await runNudgeCron(db.database, deps(transport), MONDAY);
+    const result = await runSweep(db.database, deps(transport), MONDAY);
     expect(result).toMatchObject({ sent: 1, queued: 0 });
     expect(transport.bodies()[0]).toContain('Toddler drop-in');
     expectFindSent(await sendTrail(), transport.bodies()[0]);
@@ -251,7 +269,7 @@ describe('the nudge hand-off', () => {
   it('when live, the decider’s send leaves the same rows the sweep’s send leaves', async () => {
     vi.stubEnv('PROACTIVE_CADENCE', 'live');
     const transport = new FakeTransport();
-    await runNudgeCron(db.database, deps(transport), MONDAY);
+    await runSweep(db.database, deps(transport), MONDAY);
     expect(transport.sent).toEqual([]);
     const [queued] = await candidates();
 
@@ -288,7 +306,7 @@ describe('the nudge hand-off', () => {
   it('in shadow, sends the find and also queues it for the decider', async () => {
     vi.stubEnv('PROACTIVE_CADENCE', 'shadow');
     const transport = new FakeTransport();
-    const result = await runNudgeCron(db.database, deps(transport), MONDAY);
+    const result = await runSweep(db.database, deps(transport), MONDAY);
     expect(result).toMatchObject({ sent: 1, queued: 0 });
     const [row] = await ledger();
     const stored = await candidates();
@@ -310,7 +328,7 @@ describe('the nudge hand-off', () => {
   it('when live, queues the find instead of sending it, and does not queue it twice', async () => {
     vi.stubEnv('PROACTIVE_CADENCE', 'live');
     const transport = new FakeTransport();
-    const result = await runNudgeCron(db.database, deps(transport), MONDAY);
+    const result = await runSweep(db.database, deps(transport), MONDAY);
     expect(result).toMatchObject({ sent: 0, queued: 1 });
     expect(transport.sent).toEqual([]);
     expect(await ledger()).toEqual([]);
@@ -329,7 +347,7 @@ describe('the nudge hand-off', () => {
 
     // A re-fired cron on the same tick decides the same find. The queued row is what
     // stops it, before the compose, so the re-fire costs nothing.
-    const again = await runNudgeCron(db.database, deps(transport), MONDAY);
+    const again = await runSweep(db.database, deps(transport), MONDAY);
     expect(again).toMatchObject({ sent: 0, queued: 0, deduped: 1 });
     expect(transport.sent).toEqual([]);
     expect(await candidates()).toHaveLength(1);
@@ -341,7 +359,7 @@ describe('the nudge hand-off', () => {
       "alter table proactive_candidates add constraint refuse_nudges check (kind <> 'nudge')",
     );
     try {
-      return await runNudgeCron(db.database, deps(transport), MONDAY);
+      return await runSweep(db.database, deps(transport), MONDAY);
     } finally {
       await db.exec('alter table proactive_candidates drop constraint refuse_nudges');
     }
@@ -384,7 +402,7 @@ describe('the nudge hand-off', () => {
     routing.complete = false;
     vi.stubEnv('PROACTIVE_CADENCE', 'live');
     const transport = new FakeTransport();
-    const result = await runNudgeCron(db.database, deps(transport), MONDAY);
+    const result = await runSweep(db.database, deps(transport), MONDAY);
     expect(result).toMatchObject({ sent: 1, queued: 0 });
     expect(await ledger()).toHaveLength(1);
     expect(await candidates()).toHaveLength(1);
@@ -493,7 +511,7 @@ describe('no health checkpoint from the sweep', () => {
     expect(await insideSixMonthWindow()).toEqual(['immunization_6_months']);
     const transport = new FakeTransport();
 
-    const result = await runNudgeCron(db.database, areaDeps(transport), MONDAY);
+    const result = await runSweep(db.database, areaDeps(transport), MONDAY);
 
     expect(result).toMatchObject({ sent: 1, queued: 0, failed: 0 });
     expect(await healthRows()).toEqual([]);
@@ -506,7 +524,7 @@ describe('no health checkpoint from the sweep', () => {
     expect(await insideSixMonthWindow()).toEqual(['immunization_6_months']);
     const transport = new FakeTransport();
 
-    const result = await runNudgeCron(db.database, areaDeps(transport), MONDAY);
+    const result = await runSweep(db.database, areaDeps(transport), MONDAY);
 
     expect(result).toMatchObject({ sent: 0, queued: 1, failed: 0 });
     expect(transport.sent).toEqual([]);
@@ -520,7 +538,7 @@ describe('no health checkpoint from the sweep', () => {
     vi.stubEnv(WEEKDAY_CARE_ENABLED_ENV, 'false');
     const transport = new FakeTransport();
 
-    const result = await runNudgeCron(db.database, areaDeps(transport), MONDAY);
+    const result = await runSweep(db.database, areaDeps(transport), MONDAY);
 
     expect(result).toMatchObject({ quiet: 1, sent: 0, queued: 0, failed: 0 });
     expect(transport.sent).toEqual([]);
