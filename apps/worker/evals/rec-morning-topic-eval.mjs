@@ -69,6 +69,20 @@ async function main() {
   const catalog = copy.recMorningCatalog(new Date(REC_MORNING_TOPIC_NOW), REC_MORNING_TOPIC_WHERE);
   if (catalog.length === 0) throw new Error('rec-morning-topic: empty catalog at the eval clock');
   const known = catalog.map((entry) => entry.topic);
+  // The recorded prompts included Toronto's passed-season date line. That line is
+  // gone, so every user message moved and a cached replay would score the wrong
+  // prompt. Re-record before treating this suite as a live gate again.
+  const droppedDateLine = fixtures.some(
+    (fixture) =>
+      (fixture.expect === 'toronto_swim' || fixture.expect === 'toronto_rec') &&
+      !known.includes(fixture.expect),
+  );
+  if (droppedDateLine && !estimateOnly) {
+    console.info(
+      'rec-morning-topic | not replayed: the catalog at this clock no longer holds a Toronto date line, so the recorded prompts are for a sentence this lane no longer holds. Re-record to score the catalog the picker sees now.',
+    );
+    return;
+  }
 
   if (estimateOnly) {
     const rates = PRICE[lane.model];

@@ -22,13 +22,23 @@ describe('the rec-morning-read eval reads only turns that reach the reader in pr
       REC_MORNING_READ_WHERE: RecMorningWhere;
     };
     expect(fixtures.length).toBeGreaterThanOrEqual(10);
+    let readerTurns = 0;
+    let passedSeason = 0;
     for (const fixture of fixtures) {
       // A signup fixture is read against its town's own opening (VIL-684), which the
-      // signup door hands the reader for any program-dates question; every other one
-      // passes the word test first.
-      if (fixture.path === 'intake') expect(fixture.facts, fixture.id).toBeTruthy();
-      else expect(recMorningReply(fixture.text, new Date(now), where), fixture.id).not.toBeNull();
+      // signup door hands the reader for any program-dates question. A city-date
+      // fixture whose catalog morning has passed is not a reader turn: the live page
+      // answers an opening question, and the reader is not called with an empty fact.
+      if (fixture.path === 'intake') {
+        expect(fixture.facts, fixture.id).toBeTruthy();
+        continue;
+      }
+      const facts = recMorningReply(fixture.text, new Date(now), where);
+      if (facts === null) passedSeason += 1;
+      else readerTurns += 1;
     }
+    expect(readerTurns).toBeGreaterThan(0);
+    expect(passedSeason).toBeGreaterThan(0);
     expect(new Set(fixtures.map((fixture) => fixture.expect))).toEqual(
       new Set(['answers', 'other']),
     );

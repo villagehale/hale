@@ -29,8 +29,6 @@ import { revokeConnectorByText } from '~/lib/channel/connect/revoke';
 import { asGoogleBundleLink, asTextConnectProvider } from '~/lib/channel/connect/text-connect';
 import { writeConsentAsk } from '~/lib/channel/consent-ask';
 import { f14EnabledFor } from '~/lib/channel/f14';
-import { threadOnboardingV2Enabled } from '~/lib/channel/intake/thread-onboarding-v2';
-import { walkDisconnectProviders, walkHandOffOf } from '~/lib/channel/intake/walk-hand-off';
 import {
   type FounderReplyDeps,
   handleFounderWelcomeReply,
@@ -42,6 +40,8 @@ import {
   handleParentCallNameReply,
   parentNameConfirmPending,
 } from '~/lib/channel/identity/parent-call-name';
+import { threadOnboardingV2Enabled } from '~/lib/channel/intake/thread-onboarding-v2';
+import { walkDisconnectProviders, walkHandOffOf } from '~/lib/channel/intake/walk-hand-off';
 import {
   type CoParentNumberDeps,
   deliverCoParentNumberInvite,
@@ -52,6 +52,7 @@ import { declinePrivilegedGroupSeat } from '~/lib/channel/linq/group-members';
 import { type PlanReplyDeps, handlePlanYes } from '~/lib/channel/plan/reply';
 import {
   type RecMorningPlace,
+  recMorningAsksOpeningDate,
   recMorningAsksOwnTown,
   recMorningReply,
   resolveRecMorningWhere,
@@ -81,6 +82,7 @@ import type { OfferReceiptWriter } from '~/lib/integrations/offer-receipt';
 import { type OpsPager, failurePageOpsPager } from '~/lib/monitoring/failure-page';
 import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
 import { ownCityRegistrationContext } from '~/lib/registration/city/context';
+import { answerLiveRegistration } from '~/lib/registration/live-answer';
 import {
   type PrepareReplyDeps,
   handleCourseBind,
@@ -1333,8 +1335,8 @@ export type OwnCityOpeningRead = typeof ownCityRegistrationContext;
 
 /**
  * VIL-684: a date question about the family's own town, once that town's own page has
- * been read, is the coach's: it answers from that reading, and this lane's hand dataset
- * (an older season, or "not posted yet") must never contradict it.
+ * been read and the coach can see it, is the coach's. This lane's hand dataset must
+ * not contradict that reading.
  */
 async function ownTownReadingAnswers(
   database: Database,
@@ -1348,13 +1350,17 @@ async function ownTownReadingAnswers(
 
 export function recMorningHandler(
   ownCity: OwnCityOpeningRead = ownCityRegistrationContext,
+  live: typeof answerLiveRegistration = answerLiveRegistration,
 ): DeterministicHandler {
   return {
     name: 'rec_morning',
     async detects(database, ctx) {
       const where = resolveRecMorningWhere(await loadFamilyRecWhere(database, ctx.familyId));
       if (await ownTownReadingAnswers(database, ctx, where, ownCity)) return false;
-      return recMorningReply(ctx.body, ctx.now, where) !== null;
+      if (recMorningReply(ctx.body, ctx.now, where) !== null) return true;
+      // The catalog has nothing still ahead. An opening-date question still belongs
+      // on this turn so the live page is read. A pickup that only mentions swim does not.
+      return recMorningAsksOpeningDate(ctx.body, where);
     },
     async handle(database: Database, ctx: HandlerContext): Promise<HandlerVerdict> {
       // VIL-508: the facts are reviewed; the words are the model's. A miss leaves the
@@ -1366,9 +1372,22 @@ export function recMorningHandler(
       // words of the text - decides whether this lane answers. No GTA place: unclaimed.
       const where = resolveRecMorningWhere(await loadFamilyRecWhere(database, ctx.familyId));
       if (await ownTownReadingAnswers(database, ctx, where, ownCity)) return { claimed: false };
-      const reply = await writeRecMorningReply(ctx.body, ctx.now, where, language);
-      if (reply === null) return { claimed: false };
-      return { claimed: true, outcome: 'rec_morning', reply };
+      const catalog = recMorningReply(ctx.body, ctx.now, where);
+      if (catalog !== null) {
+        const reply = await writeRecMorningReply(ctx.body, ctx.now, where, language);
+        if (reply === null) return { claimed: false };
+        return { claimed: true, outcome: 'rec_morning', reply };
+      }
+      if (!recMorningAsksOpeningDate(ctx.body, where)) return { claimed: false };
+      const liveReply = await live(database, {
+        familyId: ctx.familyId,
+        parentUserId: ctx.parentUserId,
+        body: ctx.body,
+        now: ctx.now,
+        language,
+      });
+      if (liveReply === null) return { claimed: false };
+      return { claimed: true, outcome: 'rec_morning', reply: liveReply };
     },
   };
 }

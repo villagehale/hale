@@ -13,6 +13,7 @@ import {
   YMCA_PORTAL,
   cityRecLine,
   matchRecMorning,
+  recMorningAsksOpeningDate,
   recMorningIntakeReply,
   recMorningReply,
   resolveHelloCity,
@@ -105,48 +106,39 @@ const TORONTO_LINE =
   'Toronto Fall 2026 registration: residents opened Sep 15, non-residents Friday Sep 25 at 7 a.m. I can watch leftovers and the waitlist. Sign in at toronto.ca/OnlineReg.';
 
 /** Brampton is the one town that runs aquatics on its own calendar, so a rec ask and a
- * swim ask are two different mornings and two different lines. */
-const BRAMPTON_REC_LINE =
-  'Brampton Fall 2026 registration already opened Aug 24 - the next dates are not posted yet. I can watch leftovers and the waitlist.';
-
+ * swim ask are two different mornings. On Sep 17 the rec morning has passed and the
+ * swim morning has not. */
 const BRAMPTON_SWIM_LINE =
   'Brampton Fall 2026 (Learn to Swim and Learn to Skate) registration: residents opened Sep 9, non-residents Monday Sep 21 at 7 a.m. I can watch leftovers and the waitlist.';
 
+/** Towns whose published mornings are all in the past on THIS_MORNING. The catalog
+ * says nothing about them. It does not claim the next dates are not posted. */
+const QUIET_ON_THIS_MORNING = [
+  'halton_hills',
+  'whitchurch_stouffville',
+  'vaughan',
+  'markham',
+  'mississauga',
+  'pickering',
+  'oakville',
+  'burlington',
+  'caledon',
+  'ajax',
+  'whitby',
+  'oshawa',
+  'newmarket',
+  'east_gwillimbury',
+  'georgina',
+] as const satisfies readonly RecHelloCity[];
+
 const CITY_LINES = {
-  brampton: BRAMPTON_REC_LINE,
   richmond_hill:
     'Richmond Hill Winter 2026-2027 registration: residents Tuesday Nov 24, non-residents Tuesday Dec 1.',
-  halton_hills:
-    'Halton Hills Fall 2026 registration already opened Sep 1 - Winter 2027 dates are not posted yet. I can watch leftovers and the waitlist.',
-  whitchurch_stouffville:
-    'Stouffville Fall 2026 registration already opened Aug 25 - Winter 2027 dates are not posted yet. I can watch leftovers and the waitlist.',
-  vaughan:
-    'Vaughan Fall Session 2026 registration already opened Aug 18 - the next dates are not posted yet. I can watch leftovers and the waitlist.',
-  markham:
-    'Markham 2026 Fall Programs, Swim Lessons and Winter Break Camps registration already opened Aug 11 - the next dates are not posted yet. I can watch leftovers and the waitlist.',
-  mississauga:
-    'Mississauga Fall 2026 Programs and Winter Camps registration already opened Aug 11 - the next dates are not posted yet. I can watch leftovers and the waitlist.',
-  pickering:
-    'Pickering Fall 2026 registration already opened Aug 20 - the next dates are not posted yet. I can watch leftovers and the waitlist.',
-  oakville:
-    'Oakville Fall 2026 registration already opened Aug 11 - the next dates are not posted yet. I can watch leftovers and the waitlist.',
-  burlington:
-    'Burlington Fall 2026 and Winter 2027 youth programs registration already opened Aug 22 - the next dates are not posted yet. I can watch leftovers and the waitlist.',
-  caledon:
-    'Caledon Fall 2026 registration already opened Aug 19 - the next dates are not posted yet. I can watch leftovers and the waitlist.',
-  ajax: 'Ajax Fall 2026 registration already opened Aug 18 - the next dates are not posted yet. I can watch leftovers and the waitlist.',
-  whitby:
-    'Whitby Fall 2026 registration already opened Aug 18 - the next dates are not posted yet. I can watch leftovers and the waitlist.',
-  oshawa:
-    'Oshawa Fall 2026 registration already opened Aug 18 - the next dates are not posted yet. I can watch leftovers and the waitlist.',
-  newmarket:
-    'Newmarket Fall 2026 registration already opened Aug 19 - Winter 2027 dates are not posted yet. I can watch leftovers and the waitlist.',
-  east_gwillimbury:
-    'East Gwillimbury Fall 2026 registration already opened Aug 20 - Winter 2027 dates are not posted yet. I can watch leftovers and the waitlist.',
-  georgina:
-    'Georgina Fall 2026 registration already opened Aug 18 - Winter 2027 dates are not posted yet. I can watch leftovers and the waitlist.',
   uxbridge: 'Uxbridge Winter 2027 registration: Tuesday Nov 10 at 9 a.m.',
 } as const satisfies Partial<Record<RecHelloCity, string>>;
+
+/** Aug 1: every fall morning in the dataset is still ahead, so a town line exists. */
+const STILL_AHEAD = new Date('2026-08-01T14:00:00.000Z');
 
 /**
  * King is out of CITY_LINES because the loop below asks "when does <town> rec open?"
@@ -306,6 +298,15 @@ describe('rec-morning matcher', () => {
     expect(matchRecMorning('when does Toronto swim registration open?', AT_TORONTO_HOME)).toBe(
       'toronto_swim',
     );
+    expect(
+      recMorningAsksOpeningDate('when does Toronto swim registration open?', AT_TORONTO_HOME),
+    ).toBe(true);
+    expect(
+      recMorningAsksOpeningDate(
+        "Hale, can you loop in Sam about Saturday's swim pickup? I can't make it.",
+        AT_TORONTO_HOME,
+      ),
+    ).toBe(false);
     expect(matchRecMorning('Toronto fall rec registration dates?', AT_TORONTO_HOME)).toBe(
       'toronto_rec',
     );
@@ -477,36 +478,46 @@ describe('rec-morning SMS · a city line is derived, never locked', () => {
     }
   });
 
-  it('routes Markham by name, by stored city, and by FSA, to the one derived line', () => {
-    expect(reply('Markham swim registration?')).toBe(CITY_LINES.markham);
-    expect(reply('Markham winter-break camps?')).toBe(CITY_LINES.markham);
-    expect(reply('when is fall rec?', THIS_MORNING, { postal: 'L3R' })).toBe(CITY_LINES.markham);
-    expect(reply('when is fall rec?', THIS_MORNING, { city: 'Markham' })).toBe(CITY_LINES.markham);
-    expect(reply('L3R rec dates?')).toBe(CITY_LINES.markham);
-    expect(String(intake('Markham fall rec dates?')).startsWith(CITY_LINES.markham)).toBe(true);
+  it('says nothing once a town morning has passed, and never that the next dates are not posted', () => {
+    for (const city of QUIET_ON_THIS_MORNING) {
+      const line = cityRecLine(city, THIS_MORNING);
+      expect(line, city).toBeNull();
+      expect(cityRecLine(city, THIS_MORNING) ?? '', city).not.toMatch(/not posted/i);
+    }
+    expect(cityRecLine('toronto', new Date('2026-12-03T15:00:00.000Z'))).toBeNull();
   });
 
-  it('names the cycle Hale is waiting on where there is one, and "the next" where there is not', () => {
-    // discovery-targets watches Halton Hills and Stouffville for Winter 2027; nobody
-    // is watching a Vaughan or Markham winter, so no season is named for them.
-    expect(CITY_LINES.halton_hills).toContain('Winter 2027 dates are not posted yet');
-    expect(CITY_LINES.whitchurch_stouffville).toContain('Winter 2027 dates are not posted yet');
-    expect(CITY_LINES.vaughan).toContain('the next dates are not posted yet');
-    expect(CITY_LINES.markham).toContain('the next dates are not posted yet');
+  it('routes Markham by name, by stored city, and by FSA, while its morning is still ahead', () => {
+    const markham = cityRecLine('markham', STILL_AHEAD);
+    expect(markham).toContain('Markham');
+    expect(reply('Markham swim registration?', STILL_AHEAD)).toBe(markham);
+    expect(reply('Markham winter-break camps?', STILL_AHEAD)).toBe(markham);
+    expect(reply('when is fall rec?', STILL_AHEAD, { postal: 'L3R' })).toBe(markham);
+    expect(reply('when is fall rec?', STILL_AHEAD, { city: 'Markham' })).toBe(markham);
+    expect(reply('L3R rec dates?', STILL_AHEAD)).toBe(markham);
+    expect(
+      recMorningIntakeReply({
+        parentWords: 'Markham fall rec dates?',
+        pendingAsk: WATCH_OFFER_ASK,
+        now: STILL_AHEAD,
+        postal: 'M5V',
+      }),
+    ).toContain('Markham');
   });
 
   it('drops the Vaughan November dates that were in no row at all', () => {
-    // The locked line claimed "winter swim Nov 17 residents / Nov 24 non-residents";
-    // Vaughan has only a Fall Session 2026, opened Aug 18 and Aug 20.
-    const body = reply('Vaughan winter swim?');
-    expect(body).toBe(CITY_LINES.vaughan);
-    expect(body).not.toMatch(/Nov/);
-    expect(body).toContain('already opened Aug 18');
+    // The locked line claimed "winter swim Nov 17 residents / Nov 24 non-residents".
+    // Vaughan has only a Fall Session 2026. On Sep 17 that morning has passed, so the
+    // catalog says nothing — and it does not invent a November.
+    expect(recMorningReply('Vaughan winter swim?', THIS_MORNING, AT_TORONTO_HOME)).toBeNull();
+    const ahead = cityRecLine('vaughan', STILL_AHEAD);
+    expect(ahead).not.toMatch(/Nov/);
+    expect(ahead).toContain('Vaughan');
   });
 
   it('calls Whitchurch-Stouffville what the town calls itself', () => {
-    const body = reply('Stouffville swim?');
-    expect(body).toBe(CITY_LINES.whitchurch_stouffville);
+    const body = cityRecLine('whitchurch_stouffville', STILL_AHEAD);
+    expect(reply('Stouffville swim?', STILL_AHEAD)).toBe(body);
     expect(body).toContain('Stouffville');
     expect(body).not.toContain('Whitchurch');
   });
@@ -534,18 +545,26 @@ describe('rec-morning SMS · a city line is derived, never locked', () => {
     expect(resolveHelloCity('can Sutton take him to swim?', null)).toBeNull();
     expect(resolveHelloCity('Sharon is doing swim pickup, when is rec?', null)).toBeNull();
     // The positive control: the qualified village names DO answer.
-    expect(reply('Sutton West rec?')).toBe(CITY_LINES.georgina);
-    expect(reply('East Gwillimbury rec?')).toBe(CITY_LINES.east_gwillimbury);
+    expect(reply('Sutton West rec?', STILL_AHEAD)).toBe(cityRecLine('georgina', STILL_AHEAD));
+    expect(reply('East Gwillimbury rec?', STILL_AHEAD)).toBe(
+      cityRecLine('east_gwillimbury', STILL_AHEAD),
+    );
   });
 
   it('routes each new town by its own FSA, and the rural codes to nothing', () => {
-    expect(reply('when is fall rec?', THIS_MORNING, { postal: 'L3X' })).toBe(CITY_LINES.newmarket);
-    expect(reply('when is fall rec?', THIS_MORNING, { postal: 'L3Y' })).toBe(CITY_LINES.newmarket);
-    expect(reply('when is fall rec?', THIS_MORNING, { postal: 'L7B' })).toBe(KING_LINE);
-    expect(reply('when is fall rec?', THIS_MORNING, { postal: 'L9N' })).toBe(
-      CITY_LINES.east_gwillimbury,
+    expect(reply('when is fall rec?', STILL_AHEAD, { postal: 'L3X' })).toBe(
+      cityRecLine('newmarket', STILL_AHEAD),
     );
-    expect(reply('when is fall rec?', THIS_MORNING, { postal: 'L4P' })).toBe(CITY_LINES.georgina);
+    expect(reply('when is fall rec?', STILL_AHEAD, { postal: 'L3Y' })).toBe(
+      cityRecLine('newmarket', STILL_AHEAD),
+    );
+    expect(reply('when is fall rec?', THIS_MORNING, { postal: 'L7B' })).toBe(KING_LINE);
+    expect(reply('when is fall rec?', STILL_AHEAD, { postal: 'L9N' })).toBe(
+      cityRecLine('east_gwillimbury', STILL_AHEAD),
+    );
+    expect(reply('when is fall rec?', STILL_AHEAD, { postal: 'L4P' })).toBe(
+      cityRecLine('georgina', STILL_AHEAD),
+    );
     expect(reply('when is fall rec?', THIS_MORNING, { postal: 'L9P' })).toBe(CITY_LINES.uxbridge);
     // A Nobleton, Sharon or Sutton postal code spans several towns, so the hint has
     // no row and this lane does not claim one.
@@ -554,11 +573,9 @@ describe('rec-morning SMS · a city line is derived, never locked', () => {
     }
   });
 
-  it('flips a town to between-cycles the moment its last morning goes by', () => {
-    expect(reply('Brampton skate lessons?', NEXT_WEEK)).toBe(
-      'Brampton Fall 2026 (Learn to Swim and Learn to Skate) registration already opened Sep 9 - the next dates are not posted yet. I can watch leftovers and the waitlist.',
-    );
-    expect(reply('Brampton skate lessons?', NEXT_WEEK)).not.toContain('Sep 21');
+  it('goes quiet the moment a town last morning goes by', () => {
+    expect(recMorningReply('Brampton skate lessons?', NEXT_WEEK, AT_TORONTO_HOME)).toBeNull();
+    expect(cityRecLine('brampton', NEXT_WEEK, 'swim') ?? '').not.toMatch(/not posted/i);
     // Right up to the morning itself it is still the date to act on.
     expect(reply('Brampton skate lessons?', new Date('2026-09-21T10:59:00.000Z'))).toBe(
       BRAMPTON_SWIM_LINE,
@@ -566,10 +583,15 @@ describe('rec-morning SMS · a city line is derived, never locked', () => {
   });
 
   it('splits exactly what Brampton splits, by name and by FSA alike', () => {
-    expect(reply('when does Brampton rec open?')).toBe(BRAMPTON_REC_LINE);
+    expect(
+      recMorningReply('when does Brampton rec open?', THIS_MORNING, AT_TORONTO_HOME),
+    ).toBeNull();
     expect(reply('Brampton skate lessons?')).toBe(BRAMPTON_SWIM_LINE);
-    expect(reply('when is rec?', THIS_MORNING, { postal: 'L6T' })).toBe(BRAMPTON_REC_LINE);
+    expect(recMorningReply('when is rec?', THIS_MORNING, at({ postal: 'L6T' }))).toBeNull();
     expect(reply('when is swim?', THIS_MORNING, { postal: 'L6T' })).toBe(BRAMPTON_SWIM_LINE);
+    const ahead = new Date('2026-08-10T14:00:00.000Z');
+    expect(reply('when does Brampton rec open?', ahead)).not.toContain('Learn to Swim');
+    expect(reply('Brampton skate lessons?', ahead)).toContain('Learn to Swim');
     // Toronto registers swim inside the seasonal cycle, so there is nothing to split.
     expect(reply('when is Toronto rec?')).toBe(reply('When does Toronto swim registration open?'));
   });
@@ -607,8 +629,12 @@ describe('rec-morning SMS · a city line is derived, never locked', () => {
     const northYork = cityRecLine('toronto', dayBefore, 'rec_program', undefined, 'M2N');
     expect(northYork).toContain('Wednesday Sep 16');
     expect(northYork).not.toContain('Sep 15');
-    expect(reply('Halton Hills rec registration?')).toBe(CITY_LINES.halton_hills);
-    expect(reply('when does Brampton rec open?')).toBe(CITY_LINES.brampton);
+    expect(recMorningReply('Halton Hills rec registration?', THIS_MORNING, AT_TORONTO_HOME)).toBe(
+      null,
+    );
+    expect(recMorningReply('when does Brampton rec open?', THIS_MORNING, AT_TORONTO_HOME)).toBe(
+      null,
+    );
   });
 
   it('does not invent a clock when the city is unknown', () => {
@@ -626,14 +652,20 @@ describe('rec-morning SMS · a city line is derived, never locked', () => {
     expect(matchRecMorning('when does Milton rec open?', AT_TORONTO_HOME)).toBe('milton');
     expect(cityRecLine('milton', THIS_MORNING)).toBeNull();
     expect(recMorningReply('when does Milton rec open?', THIS_MORNING, AT_TORONTO_HOME)).toBeNull();
-    // The positive control: the same ask for a town that IS in the dataset answers.
+    // Oakville's fall morning has also passed by this morning, so the catalog is quiet
+    // there too. Richmond Hill's winter morning is still ahead.
     expect(recMorningReply('when does Oakville rec open?', THIS_MORNING, AT_TORONTO_HOME)).toBe(
-      CITY_LINES.oakville,
+      null,
     );
+    expect(
+      recMorningReply('when does Richmond Hill rec open?', THIS_MORNING, AT_TORONTO_HOME),
+    ).toBe(CITY_LINES.richmond_hill);
   });
 
   it('lets a named city win over a stored postal', () => {
-    expect(reply('Markham rec?', THIS_MORNING, { postal: 'M5V' })).toBe(CITY_LINES.markham);
+    expect(reply('Markham rec?', STILL_AHEAD, { postal: 'M5V' })).toBe(
+      cityRecLine('markham', STILL_AHEAD),
+    );
     expect(reply('Toronto rec?', THIS_MORNING, { postal: 'L3R' })).toBe(TORONTO_LINE);
   });
 });
@@ -644,10 +676,12 @@ describe('rec-morning SMS · the program the parent actually named', () => {
     // rec. Answering "when does Brampton rec open?" with the Learn to Swim morning
     // answers a question nobody asked, and leaves the rec parent - whose cycle is
     // over - with no offer at all.
-    const body = reply('when does Brampton rec open?');
-    expect(body).toBe(BRAMPTON_REC_LINE);
-    expect(body).not.toContain('Learn to Swim');
-    expect(body).not.toContain('Sep 21');
+    expect(
+      recMorningReply('when does Brampton rec open?', THIS_MORNING, AT_TORONTO_HOME),
+    ).toBeNull();
+    const ahead = reply('when does Brampton rec open?', new Date('2026-08-10T14:00:00.000Z'));
+    expect(ahead).not.toContain('Learn to Swim');
+    expect(ahead).not.toContain('Sep 21');
     expect(reply('Brampton skate lessons?')).toBe(BRAMPTON_SWIM_LINE);
   });
 
@@ -672,7 +706,10 @@ describe('rec-morning SMS · the program the parent actually named', () => {
     const swimless = REGISTRATION_WINDOWS.filter(
       (seed) => !(seed.municipality === 'brampton' && seed.programDomain === 'swim'),
     );
-    expect(cityRecLine('brampton', THIS_MORNING, 'swim', swimless)).toBe(BRAMPTON_REC_LINE);
+    expect(cityRecLine('brampton', THIS_MORNING, 'swim', swimless)).toBeNull();
+    expect(cityRecLine('brampton', STILL_AHEAD, 'swim', swimless)).toBe(
+      cityRecLine('brampton', STILL_AHEAD, 'rec_program', swimless),
+    );
   });
 
   it('offers leftovers to the parent whose own morning has already gone', () => {
@@ -774,10 +811,8 @@ describe('rec-morning SMS · what a derived line may never do', () => {
       const allowed = publishedDays(city);
       for (const now of instants) {
         for (const line of linesFor(city, now)) {
-          if (line === null) {
-            expect(allowed.size, city).toBe(0);
-            continue;
-          }
+          if (line === null) continue;
+          expect(line, city).not.toMatch(/not posted/i);
           const named = line.match(MONTH_DAY_TOKEN) ?? [];
           expect(named.length, `${city} @ ${now.toISOString()}: ${line}`).toBeGreaterThan(0);
           for (const day of named) {
@@ -819,8 +854,6 @@ describe('rec-morning SMS · budgets and the intake return', () => {
       'do I log into eFun for Toronto rec?',
       'YMCA otter or Ultra?',
       'is Brampton swim Aug 24?',
-      'when does Brampton rec open?',
-      'Markham fall rec dates?',
       'can both parents use one login?',
       'Jack of Sports if city swim is gone?',
     ];
@@ -844,8 +877,6 @@ describe('rec-morning SMS · budgets and the intake return', () => {
       'do I log into eFun for Toronto rec?',
       'YMCA otter or Ultra?',
       'is Brampton swim Aug 24?',
-      'when does Brampton rec open?',
-      'Markham fall rec dates?',
       'can both parents use one login?',
       'Jack of Sports if city swim is gone?',
     ];

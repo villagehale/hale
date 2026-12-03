@@ -1,7 +1,6 @@
 import { asciiCopy, asciiSpaces } from '~/lib/channel/intake/radar-decide';
 import { townLabel } from '~/lib/channel/town-label';
 import { DEFAULT_TIMEZONE } from '~/lib/format/datetime';
-import { nextWatchedCycle } from '~/lib/registration/discovery-targets';
 import { districtForFsa, municipalitiesForFsa } from '~/lib/registration/fsa-municipalities';
 import { preferDistrictRows } from '~/lib/registration/match-registration-windows';
 import {
@@ -19,13 +18,12 @@ import type { RecHelloCity } from './match';
  * registration the parent had already missed: Toronto's went that way on Sept 16
  * (VIL-334) and, a cycle later, so had Halton Hills', Pickering's, Brampton's and
  * Richmond Hill's — and Vaughan's named November dates that appear nowhere in the
- * dataset at all. Twice is a shape, so the dates are gone from the copy: the only
- * dates a parent can be told are the ones a municipality published and a human
- * verified into registration-windows-data.ts.
+ * dataset at all. Twice is a shape, so the dates are gone from the copy.
  *
- * A town with NO row gets no line (null), and the caller says nothing rather than
- * asserting a season Hale has no record of — the same rule the dataset itself keeps,
- * where an unpublished cycle gets no placeholder row.
+ * A line exists only while one of those rows is still ahead. Once every morning has
+ * passed, this returns null. It does not say the next dates are not posted: that
+ * claim is the live page's to make, after it has been read (VIL-684). A town with
+ * no row is the same null.
  */
 
 /** The domains a parent asks a rec morning about, in the order a line names them.
@@ -161,10 +159,6 @@ function nextDateOf(event: CycleEvent, now: Date): Date {
     : event.openAt;
 }
 
-function openedAtOf(event: CycleEvent): Date {
-  return event.residentOpenAt ?? event.openAt;
-}
-
 /**
  * The label says which cycle this is on its own, unless the town hangs two cycles off
  * the same one — Vaughan runs a "Fall Session 2026" for rec and another for swim.
@@ -203,42 +197,6 @@ function upcomingLine(
   // The resident head start has gone: the date still to come is not this parent's, and
   // leftovers and the waitlist are the only thing left that Hale can do for them.
   return residentGone ? `${line} ${LEFTOVER_OFFER}` : line;
-}
-
-/** The cycle a town opened most recently, with the general rec cycle winning a tie
- * against a swim or camp one so the same representative is picked run to run. */
-function laterCycle(a: CycleEvent, b: CycleEvent): CycleEvent {
-  const order =
-    b.openAt.getTime() - a.openAt.getTime() ||
-    domainRank(a) - domainRank(b) ||
-    a.cycleLabel.localeCompare(b.cycleLabel);
-  return order <= 0 ? a : b;
-}
-
-/**
- * The season has gone and the next one is not posted — two facts and no promise
- * beyond the one Hale can keep. The date named is when the cycle OPENED, not the
- * last of its halves to go by: the claim is about the town's calendar, so a resident
- * head start is the morning the town's registration started.
- */
-function betweenCyclesLine(
-  city: RecHelloCity,
-  events: readonly CycleEvent[],
-  rows: readonly RecRow[],
-): string {
-  const latest = events.reduce(laterCycle);
-  const openedAt = events
-    .filter((event) => event.cycleLabel === latest.cycleLabel)
-    .map(openedAtOf)
-    .reduce((earliest, date) => (date.getTime() < earliest.getTime() ? date : earliest));
-
-  const domain = latest.domains[0];
-  const known = new Set(
-    rows.filter((row) => row.programDomain === domain).map((row) => row.cycleLabel),
-  );
-  const next = nextWatchedCycle(city, domain, known);
-  const nextLabel = next === null ? 'the next' : asciiCopy(next);
-  return `${townLabel(city)} ${asciiCopy(latest.cycleLabel)} registration already opened ${pastPhrase(openedAt)} - ${nextLabel} dates are not posted yet. ${LEFTOVER_OFFER}`;
 }
 
 /** The FSA of `postal` when it is one of `city`'s; null for any other town or no code. */
@@ -283,7 +241,8 @@ function rowsForAsk(
 
 /**
  * This town's rec-morning answer as of `now`, or null when the dataset holds no
- * window for it (Milton, today) and there is nothing true to say.
+ * window still ahead. A past season is not "not posted": the caller reads the live
+ * page for that.
  *
  * `domain` is the program the parent named, where they named one: Brampton runs
  * aquatics sixteen days behind general rec, so a rec ask and a swim ask are two
@@ -317,9 +276,8 @@ export function cityRecLine(
         a.cycleLabel.localeCompare(b.cycleLabel),
     );
 
-  const line = soonest
-    ? upcomingLine(city, soonest, now, groupIntoEvents(townRows))
-    : betweenCyclesLine(city, events, rows);
+  if (!soonest) return null;
+  const line = upcomingLine(city, soonest, now, groupIntoEvents(townRows));
 
   // Toronto is the one city whose login Hale names: the portal outlives every cycle,
   // and it is what a parent chasing leftovers needs either way.

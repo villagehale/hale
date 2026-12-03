@@ -30,9 +30,14 @@ describe('the rec-morning-topic eval reads the family catalog, not the word test
     const catalog = recMorningCatalog(new Date(now), where);
     expect(catalog.length).toBeGreaterThan(0);
     const known = new Set(['none', ...catalog.map((entry) => entry.topic)]);
+    // Toronto's fall morning has passed at this clock, so the date lines are gone.
+    // Fixtures that expected them are live-page asks, not picker turns.
+    const dropped = new Set(['toronto_swim', 'toronto_rec']);
     for (const fixture of fixtures) {
-      expect(known.has(fixture.expect), fixture.id).toBe(true);
+      if (known.has(fixture.expect)) continue;
+      expect(dropped.has(fixture.expect), fixture.id).toBe(true);
     }
+    expect(fixtures.some((fixture) => dropped.has(fixture.expect))).toBe(true);
     expect(new Set(fixtures.map((fixture) => fixture.path))).toEqual(new Set(['group', 'direct']));
     expect(fixtures.some((fixture) => fixture.expect === 'none')).toBe(true);
     expect(fixtures.some((fixture) => fixture.expect !== 'none')).toBe(true);
@@ -69,8 +74,6 @@ describe('recMorningCatalog', () => {
     const ids = recMorningCatalog(afterYmca, TORONTO).map((entry) => entry.topic);
     expect(ids).toEqual(
       expect.arrayContaining([
-        'toronto_swim',
-        'toronto_rec',
         'toronto_waitlist',
         'toronto_wishlist',
         'toronto_efun',
@@ -79,6 +82,8 @@ describe('recMorningCatalog', () => {
         'jack_of_sports',
       ]),
     );
+    expect(ids).not.toContain('toronto_swim');
+    expect(ids).not.toContain('toronto_rec');
     expect(ids).not.toContain('markham');
     expect(ids).not.toContain('ymca_gta_swim');
   });
