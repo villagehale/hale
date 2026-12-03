@@ -2,36 +2,37 @@ import type { Municipality } from '@hale/db';
 
 /**
  * VIL-236 · M1 — Forward Sortation Area (the first three characters of a postal code)
- * to municipality, for the GTA towns the registration radar covers. Also the radius the
- * village intros matcher pairs families inside, which is why the confidence bar below is
- * the bar it is: a wrong entry here both misdates a registration and widens who a family
- * can be introduced to.
+ * to municipality, for the GTA towns whose registration dates were read by hand.
  *
- * COVERAGE LIMITS, deliberately chosen and worth reading before extending this:
+ * THIS TABLE IS A HINT (VIL-916). It never decides who is served. An empty result is
+ * "no hint row": the registration answer looks the city up live, and village intros
+ * pair by distance rather than by this list. A wrong entry would still misdate a
+ * curated reminder, which is why the confidence bar below stays where it is.
+ *
+ * WHAT THE HINT REFUSES TO GUESS, deliberately, before extending this:
  *
  * 1. Toronto is a RULE, not a list. Canada Post assigns the entire M range to the City
  *    of Toronto with two non-residential exceptions (M7R and M0R are Canada Post
  *    facilities in Mississauga). An enumerated M list is easy to get subtly wrong —
  *    ours was missing four real Toronto FSAs on the first pass — so the rule is safer.
  *
- * 2. Rural L0* FSAs are EXCLUDED entirely. Each one spans four to six municipalities
+ * 2. Rural L0* FSAs are UNLISTED. Each one spans four to six municipalities
  *    (L0P covers Halton Hills, Milton, Burlington, Caledon and Brampton; L0G covers
- *    Richmond Hill plus five York/Simcoe towns), most of them outside our coverage.
- *    Serving a Milton family Halton Hills dates is worse than serving them nothing, so
- *    they resolve to nothing. This is the main known coverage hole, and the York
- *    expansion widened it rather than closing it — each covered town below keeps only
- *    its urban FSA, and its rural communities resolve to nothing:
+ *    Richmond Hill plus five York/Simcoe towns). A hint that picked one of them would
+ *    hand a Milton family Halton Hills dates. The postal tables place a town the
+ *    parent named; this list does not guess one. Each town below keeps only its urban
+ *    FSA, and its rural communities have no hint row:
  *      L0G "Ontario Centre"  — Kettleby, King City, Nobleton, Schomberg (King);
  *          Holland Landing, Mount Albert, Queensville, River Drive Park, Sharon (East
  *          Gwillimbury); Oak Ridges, Lake Wilcox (Richmond Hill); plus Bradford, Beeton,
- *          Bond Head, Tottenham and Loretto, which are three uncovered towns.
+ *          Bond Head, Tottenham and Loretto, three towns this hint does not list.
  *      L0E "Lake Simcoe Southeast Shore" — Baldwin, Jackson's Point, Keswick, Pefferlaw,
  *          Roches Point, Sutton West, Willow Beach (Georgina); Zephyr (Uxbridge);
- *          Cannington (Brock, uncovered).
+ *          Cannington (Brock, unlisted here).
  *      L0C "West Durham Region" — Goodwood, Leaskdale, Sandford, Udora, Uxbridge
  *          (Uxbridge); Greenbank, Seagrave (Scugog); Sunderland (Brock).
- *    So Nobleton, Sharon, Sutton West and Goodwood are on the radar by NAME (the
- *    rec-morning matcher reads the town out of the text) and off it by postal code.
+ *    So Nobleton, Sharon, Sutton West and Goodwood are heard by name (the rec-morning
+ *    lane reads the town out of the text). Their rural code has no hint row.
  *
  * 3. Two Thornhill FSAs genuinely straddle a municipal boundary and are recorded as
  *    spanning both towns. Yonge Street is the line, but postal walks are not published
@@ -378,9 +379,9 @@ export function districtForFsa(fsa: string): TorontoDistrict | null {
 }
 
 /**
- * Every municipality a validated FSA could belong to — empty when it is outside the
- * covered set. More than one entry means the FSA straddles a boundary, which the
- * matcher treats as "residency unconfirmed".
+ * Every municipality the hint records for a validated FSA. Empty means no hint row,
+ * never that the family is unserved. More than one entry means the FSA straddles a
+ * boundary, and residency stays unconfirmed.
  */
 export function municipalitiesForFsa(fsa: string): readonly Municipality[] {
   if (fsa.startsWith('M')) return NON_TORONTO_M_FSAS.has(fsa) ? [] : ['toronto'];

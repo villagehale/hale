@@ -76,8 +76,8 @@ describe('resolveMunicipalities', () => {
     expect(resolveMunicipalities('  L3R 0B4  ')).toEqual(['markham']);
   });
 
-  it('returns nothing for a postal code outside the covered municipalities', () => {
-    // K1A is Ottawa — outside the GTA coverage set entirely.
+  it('returns no hint row for a postal code the GTA table does not list', () => {
+    // K1A is Ottawa. The hint has no row; the live lookup is what answers.
     expect(resolveMunicipalities('K1A 0B1')).toEqual([]);
   });
 
@@ -209,7 +209,7 @@ describe('matchRegistrationWindows — municipality resolution', () => {
     expect(out.map((m) => m.window.id)).toEqual(['mk']);
   });
 
-  it('returns nothing when the postal code is outside the covered municipalities', () => {
+  it('returns no curated window when the hint table has no row for the code', () => {
     const out = matchRegistrationWindows({
       windows: [win()],
       postal: 'K1A 0B1',
@@ -584,7 +584,7 @@ describe('latestPastCycle', () => {
     expect([...(past?.knownCycleLabels ?? [])].sort()).toEqual(['Fall 2026', 'Winter 2027']);
   });
 
-  it('is null outside the covered municipalities', () => {
+  it('is null when the hint table has no row', () => {
     expect(latestPastCycle({ windows: [win()], postal: 'X9X 9X9', now: AFTER_FALL })).toBeNull();
   });
 });
@@ -729,7 +729,7 @@ describe('stillOpenCycle', () => {
     expect(at(72 + AGE_TOLERANCE_MONTHS + 1)).toBeNull();
   });
 
-  it('claims nothing for an FSA outside the covered set', () => {
+  it('claims no curated window for an FSA the hint table does not list', () => {
     expect(
       stillOpenCycle({
         windows: torontoRows(),

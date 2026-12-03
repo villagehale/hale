@@ -157,7 +157,9 @@ https://open.canada.ca/en/open-government-licence-canada. Contains information l
 under the Open Government Licence - Canada.
 
 SHA-256 of `coarsen.json`:
-`b21bd419afe57aa30a2e53ef4d1bac1bd0d53dec0f8d12dd1a3b484db4801395`.
+`b31b7e56354db70c1984e83207f17ea2dcba0672954f6d9ec44f0a6b721d9f06`.
+
+`Boise, Idaho` is on `large` by hand. The 2020 census spells that place Boise City, so the join left the postal name Boise on the small list with no nearer city. Boise City, Idaho is far over 10,000 people, and a sensitive search is told Boise, not the state alone. The small row was removed in the same edit. A rebuild from the census files needs the same spelling alias (`coarsen.mjs`).
 
 ## Rebuilding
 

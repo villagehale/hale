@@ -144,8 +144,8 @@ const NAMED_CITIES: readonly { pattern: RegExp; city: RecHelloCity }[] = [
   // Hale holds no dates for it.
   { pattern: /\beast\s+gwillimbury\b/, city: 'east_gwillimbury' },
   // Never a bare \bking\b - it would eat "King West", "King St" and "the king". The
-  // villages are here because their L0G postal code resolves to nothing (see
-  // fsa-municipalities limit 2), so naming the village is the only way in.
+  // villages are named here because their L0G code has no hint row (see
+  // fsa-municipalities limit 2), so naming the village is how this lane hears them.
   {
     pattern: /\bking\s+(?:city|township|twp)\b|\bnobleton\b|\bschomberg\b|\bkettleby\b/,
     city: 'king',
