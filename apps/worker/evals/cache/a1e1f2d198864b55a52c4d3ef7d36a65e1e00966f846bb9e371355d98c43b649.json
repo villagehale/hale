@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text is in French with tu, states the correct open time, both sessions and prices, asks one question about order, and does not claim a spot. Minor issue: it asks for preference and order and also mentions the queue note, but the queue note is permitted by watchFor. The second sentence does add a second clause of ask-like content, but it is not a separate ask. Fully consistent with facts.",
+    "score": 5
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "I got as far as paying $98.00 for Ada's Preschool Swim Sun 10:00, but I can't confirm the registration went through, so I can't say it did or didn't. Check your email for anything from the site, and the open browser, which stays open for about 15 minutes, before paying again."
+  },
+  "latencyMs": 2610,
+  "usage": {
+    "input_tokens": 403,
+    "output_tokens": 99,
+    "cache_read_input_tokens": 3064,
+    "cache_creation_input_tokens": 0
+  }
+}

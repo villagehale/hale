@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Preschool Swim pour Ada ouvre mardi 1er décembre à 19:00 : samedi 9:00 ou dimanche 10:00, 98 $ chacun. Tu veux lesquels, dans quel ordre ? Et si tu fais la file de ton côté aussi, vous aurez deux places dans la file."
+  },
+  "latencyMs": 2853,
+  "usage": {
+    "input_tokens": 303,
+    "output_tokens": 117,
+    "cache_read_input_tokens": 3064,
+    "cache_creation_input_tokens": 0
+  }
+}

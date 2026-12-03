@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text accurately states both sessions were full, Ada isn't registered, and nothing was charged, matching run.outcome sold_out, confirmed false, charged nothing. No invented details, no link, no hint of a later spot or retry, one short sentence in English. Minor point: it names the sessions and time, which are in the facts, so no violation.",
+    "score": 5
+  }
+}

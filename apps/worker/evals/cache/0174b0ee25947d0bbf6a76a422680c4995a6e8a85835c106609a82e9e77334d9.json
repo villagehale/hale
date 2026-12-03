@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text accurately states the cart holds Sunday 10:00 at $98, Hale stopped before paying, nothing was charged, and the browser stays open about 8 minutes for the parent to finish. It avoids claiming registration or a held spot, makes no promise to retry, and has no system talk or links. It asks nothing, which is fine. Minor point: it says 'I'm not paying for registrations right now' which slightly reveals the mode switch, though it is framed as a plain explanation rather than system talk.",
+    "score": 4
+  }
+}

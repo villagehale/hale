@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Registration opened at 7:00 p.m. and both Preschool Swim sessions (Sun 10:00 and Sat 9:00) were full, so Ada isn't registered and nothing was charged."
+  },
+  "latencyMs": 2537,
+  "usage": {
+    "input_tokens": 379,
+    "output_tokens": 72,
+    "cache_read_input_tokens": 3064,
+    "cache_creation_input_tokens": 0
+  }
+}
