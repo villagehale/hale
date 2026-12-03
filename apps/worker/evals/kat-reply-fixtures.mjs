@@ -317,3 +317,10 @@ export const KAT_REPLY_FIXTURES = [
     },
   },
 ];
+
+/** Coach replies include coach-bubbles, which moved. Cached-only skips a miss on these
+ * and fails if one is still cached. K2 and K5 never reach the coach. Remove an id
+ * after its live re-record is committed. */
+export const KAT_REPLY_NEEDS_RERECORD = Object.freeze(
+  KAT_REPLY_FIXTURES.filter((fixture) => !fixture.expectRoute).map((fixture) => fixture.id),
+);
