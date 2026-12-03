@@ -79,7 +79,6 @@ export interface EmailHandlePorts {
 /** Why a text that is owed a reply got none. Closed words: never the sender or the text. */
 export type EmailHandleUnsent =
   | EmailHandleDraftReason
-  | 'opt_out_unread'
   | 'answer_failed'
   | 'crisis_unwritten'
   | 'stop_known_chat'
@@ -160,8 +159,6 @@ async function runEmailTurn(turn: EmailTurn): Promise<EmailHandleOutcome | Ignor
     language: null,
     region: null,
   });
-  const hasWords = inbound.body.trim().length > 0;
-  if (hasWords && reading === null) return unsent(turn, 'opt_out_unread');
   if (reading?.intent === 'stop') return stop(turn, reading, allowed);
   if (!allowed) return { status: 'rate_limited' };
   if (await chatIsOnRecord(database, turn.chatId)) {
@@ -300,7 +297,11 @@ async function reply(
   await database.transaction(async (rawTx) => {
     const tx = rawTx as unknown as Database;
     await settleAsk(tx, { handleHash, providerId: inbound.providerId, now });
-    await completeOwnedTurn(tx, token, now);
+    // A failed opt-out read still gets this reply. The claim is given back, so a later
+    // delivery of the same text is read again: the send key is this text's, so that
+    // delivery does not send a second reply. A real read is what opts out (VIL-931).
+    if (reading === null) await releaseOwnedTurn(tx, token);
+    else await completeOwnedTurn(tx, token, now);
   });
   return { status: 'email_handle_replied', asked: plan.ask };
 }
@@ -448,12 +449,12 @@ async function trySend(
   }
 }
 
-/** Names the silence and pages #ops. The opt-out reader and the crisis writer page their own. */
+/** Names the silence and pages #ops. The crisis writer pages its own. */
 async function unsent(
   turn: EmailTurn,
   reason: Exclude<EmailHandleUnsent, 'stop_known_chat'>,
 ): Promise<EmailHandleOutcome> {
-  if (reason !== 'opt_out_unread' && reason !== 'crisis_unwritten') {
+  if (reason !== 'crisis_unwritten') {
     await pageOps(turn.database, { site: 'email_handle_unsent', facts: { reason } });
   }
   return { status: 'email_handle_unsent', reason };

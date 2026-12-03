@@ -1132,7 +1132,7 @@ describe('a send Linq may have taken', () => {
   );
 
   it.each(['opt_out_held', 'facts_moved', 'left_sending', 'recipient_gone', 'erasure_scheduled'])(
-    'a Linq 502 carrying the code %s is a try that may have landed, not this lane\'s hold',
+    "a Linq 502 carrying the code %s is a try that may have landed, not this lane's hold",
     async (code) => {
       const linq = realLinq([() => Response.json({ error: { code } }, { status: 502 }), accepted]);
       const notice = await insertNotice({});
@@ -1947,42 +1947,58 @@ describe('when it may go', () => {
     });
   });
 
-  it.each([
-    ['sends paused', 'sends_paused', minutes(15)],
-    ['an unread opt-out', 'opt_out_unread', minutes(60)],
-  ])('%s waits with no attempt used', async (_label, cause, wait) => {
-    const notice = await insertNotice({});
-    if (cause === 'sends_paused') {
-      vi.stubEnv('PROACTIVE_SENDS_PAUSED', 'true');
-    } else {
-      const { parentUserId: _unused } = { parentUserId };
-      const { readSendablePhoneForTest } = await holdSender();
-      expect(readSendablePhoneForTest).toBeTruthy();
-    }
-    await tick();
-    const row = await noticeRow(notice.id);
-    expect(row.status).toBe('open');
-    expect(row.attempts).toBe(0);
-    expect(row.nextTryAt).toEqual(new Date(AFTERNOON.getTime() + wait));
-    expect(linqCalls).toHaveLength(0);
-  });
+  it.each([['sends paused', 'sends_paused', minutes(15)]])(
+    '%s waits with no attempt used',
+    async (_label, cause, wait) => {
+      const notice = await insertNotice({});
+      if (cause === 'sends_paused') {
+        vi.stubEnv('PROACTIVE_SENDS_PAUSED', 'true');
+      } else {
+        await operatorHold();
+      }
+      await tick();
+      const row = await noticeRow(notice.id);
+      expect(row.status).toBe('open');
+      expect(row.attempts).toBe(0);
+      expect(row.nextTryAt).toEqual(new Date(AFTERNOON.getTime() + wait));
+      expect(linqCalls).toHaveLength(0);
+    },
+  );
 
-  async function holdSender() {
+  async function legacyUnreadRow() {
     const { resolveSendablePhone } = await import('~/lib/channels/sms-consent-core');
     const phone = await resolveSendablePhone(db.database, parentUserId);
     await db.database.insert(schema.optOutReadHolds).values({
       phoneHash: phoneBlindIndex(phone as string),
       heldAt: AFTERNOON,
     });
-    return { readSendablePhoneForTest: phone };
   }
 
-  it('an opt-out hold set during compose: zero Linq calls, back to open', async () => {
+  async function operatorHold() {
+    const { resolveSendablePhone } = await import('~/lib/channels/sms-consent-core');
+    const phone = await resolveSendablePhone(db.database, parentUserId);
+    await db.database.insert(schema.optOutHeldMessages).values({
+      phoneHash: phoneBlindIndex(phone as string),
+      providerMessageId: `held-${parentUserId}`,
+      heldAt: AFTERNOON,
+      nextReadAt: AFTERNOON,
+      kind: 'id_collision',
+    });
+  }
+
+  it('a legacy unread row does not wait the notice', async () => {
+    await insertNotice({});
+    await legacyUnreadRow();
+    await tick();
+    expect(linqCalls).toHaveLength(1);
+  });
+
+  it('an operator hold set during compose: zero Linq calls, back to open', async () => {
     const notice = await insertNotice({});
     await tick({
       answers: [
         async () => {
-          await holdSender();
+          await operatorHold();
           return { status: 'written', text: "You're on Plus now." };
         },
       ],
@@ -2392,14 +2408,18 @@ describe('what changed while the text was being written', () => {
     expect(composed.at(-1)?.plan).toBe('Max');
   });
 
-  it('an opt-out hold during the claim read: zero Linq calls, back to open, no attempt used', async () => {
+  it('an operator hold during the claim read: zero Linq calls, back to open, no attempt used', async () => {
     const notice = await insertNotice({});
     await tick({
       duringClaimRead: async () => {
         const phone = await resolveSendablePhone(db.database, parentUserId);
-        await db.database
-          .insert(schema.optOutReadHolds)
-          .values({ phoneHash: phoneBlindIndex(phone as string), heldAt: AFTERNOON });
+        await db.database.insert(schema.optOutHeldMessages).values({
+          phoneHash: phoneBlindIndex(phone as string),
+          providerMessageId: `held-claim-${parentUserId}`,
+          heldAt: AFTERNOON,
+          nextReadAt: AFTERNOON,
+          kind: 'id_collision',
+        });
       },
     });
     expect(linqCalls).toHaveLength(0);

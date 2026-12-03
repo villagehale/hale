@@ -2,7 +2,7 @@ import { invokeTool } from '@hale/agent';
 import { schema } from '@hale/db';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { holdSender, releaseHeldMessage } from '~/lib/channel/intake/opt-out-hold';
+import { placeHold, releaseHeldMessage } from '~/lib/channel/intake/opt-out-hold';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
@@ -329,7 +329,7 @@ describe('offer_signup coach verb', () => {
     );
   });
 
-  it('records and closes nothing while an earlier text of the parent is held unread', async () => {
+  it('records the new ask while an earlier text is still waiting to be read', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
     const phone = '+14165550188';
@@ -344,25 +344,25 @@ describe('offer_signup coach verb', () => {
       verifiedAt: NOW,
     });
     await ask(seeded, GYM_URL, 'Gymnastics Tots', 'Sat 10:15', NOW, supersedeReader(null));
-    await holdSender(db.database, {
+    await placeHold(db.database, {
       phoneHash: phoneBlindIndex(phone),
       providerMessageId: `held-${seeded.familyId}`,
-      now: NOW,
+      heldAt: NOW,
+      nextReadAt: NOW,
     });
     const reader = supersedeReader('Gymnastics Tots');
     const later = new Date(NOW.getTime() + 60_000);
 
     const held = await ask(seeded, KICKERS_URL, 'Little Kickers', 'Sat 9:30', later, reader);
 
-    expect(held).toEqual({ recorded: false, reason: 'opt_out_unread' });
-    expect(await asks(seeded.familyId)).toEqual([{ label: 'Gymnastics Tots', status: 'pending' }]);
-    // Once that text is read, the hold goes and the same words switch the ask.
+    expect(held).toMatchObject({ recorded: true });
+    expect(await asks(seeded.familyId)).toEqual(
+      expect.arrayContaining([
+        { label: 'Gymnastics Tots', status: 'handed_back' },
+        { label: 'Little Kickers', status: 'pending' },
+      ]),
+    );
     await releaseHeldMessage(db.database, `held-${seeded.familyId}`);
-    expect(
-      await ask(seeded, KICKERS_URL, 'Little Kickers', 'Sat 9:30', later, reader),
-    ).toMatchObject({
-      recorded: true,
-    });
     vi.unstubAllEnvs();
   });
 

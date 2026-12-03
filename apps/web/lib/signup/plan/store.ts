@@ -526,8 +526,10 @@ export type PlanLapse = 'not_member' | 'erasure_scheduled' | 'channel_not_enroll
  * Rule #4 at the moment it matters: the yes was given a day before, so before a plan
  * starts and again just before it pays, the parent must still be a member of the
  * family, the family must not be scheduled for erasure, the parent's live channel must
- * still be enrolled (an opt-out revokes it), and no unread text of theirs may be held as
- * a possible stop. Null when the yes still stands.
+ * still be enrolled (an opt-out revokes it), and a real hold must not stand
+ * (`stop_pending`, `stop_ran`, `id_collision`, or a kind this code does not know).
+ * A failed opt-out read is a re-read queue, not a hold (VIL-931). Null when the yes
+ * still stands.
  */
 export async function planLapse(
   database: Database,
