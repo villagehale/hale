@@ -57,8 +57,15 @@ export default async function SignupTestRegisterPage() {
         </HarborField>
         <ul>
           {SIGNUP_TEST_SESSIONS.map((session) => (
-            <li key={session.id} data-session={session.id} data-seats-open={session.spotsLeft}>
-              {session.label}: {session.spotsLeft} spots left
+            <li
+              key={session.id}
+              data-session={session.id}
+              data-seats-open={session.id === full ? 0 : session.spotsLeft}
+            >
+              {session.label}:{' '}
+              {session.id === full
+                ? '0 spots left (full, waitlist only)'
+                : `${session.spotsLeft} spots left`}
             </li>
           ))}
         </ul>
