@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text accurately states the captcha blocked progress, gives the live browser link, tells parent to finish there, and clearly says not signed up and no confirmation received. Language is zh, direct audience uses 你, no personal details, no hold claim, no retry promise, no invented time limit (holdMinutes null so none given). Minor: it says the browser stays open without a time, which is acceptable.",
+    "score": 5
+  }
+}

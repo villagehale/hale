@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Le prix a changé sur la page d'inscription, et je n'ai pas réussi à lire le nouveau.\n\nJe n'ai donc pas terminé l'inscription pour le créneau de samedi à 9 h 30.\n\nC'est à toi de la finir sur la page de l'activité :\n\nhttps://register.example-rec.test/activity/42"
+  },
+  "latencyMs": 1369,
+  "usage": {
+    "input_tokens": 143,
+    "output_tokens": 130,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

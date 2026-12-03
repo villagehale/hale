@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Accurately states the captcha outcome, that the child is not confirmed and no spot is held, gives the live browser link exactly, omits any hold time since holdMinutes is null, lists no personal details, makes no retry promise, and is in English as required for a direct audience.",
+    "score": 5
+  }
+}

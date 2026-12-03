@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "L'inscription pour le samedi 9 h 30 n'est pas encore ouverte.\n\nElle ouvre le lundi 12 janvier à 7 h 00.\n\nC'est toi qui t'en occupes à ce moment-là, sur la page d'inscription :\n\nhttps://register.example-rec.test/activity/42\n\nVoici de quoi remplir le formulaire :\n\nPrénom de l'enfant : Lena\n\nNom de l'enfant : Ferreira\n\nTon prénom : Sam\n\nTon e-mail : sam@example.test"
+  },
+  "latencyMs": 1816,
+  "usage": {
+    "input_tokens": 315,
+    "output_tokens": 208,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

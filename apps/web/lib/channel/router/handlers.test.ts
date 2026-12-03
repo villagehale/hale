@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Database, schema } from '@hale/db';
+import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type CanaryHousehold, canaryChannel } from '~/lib/channel/canary/config';
 import { seedCanaryHousehold } from '~/lib/channel/canary/seed';
@@ -13,6 +14,8 @@ import { checkpointById, parseCheckpointRef } from '~/lib/health/checkpoints';
 import type { OpenCheckupOffer } from '~/lib/health/offer';
 import type { HealthReplyDeps } from '~/lib/health/reply';
 import { OWN_CITY_REGISTRATION_ENABLED_ENV } from '~/lib/registration/city/flag';
+import type { CityLookup } from '~/lib/registration/city/lookup';
+import { answerLiveRegistration } from '~/lib/registration/live-answer';
 import type { RegistrationNoteFacts } from '~/lib/registration/sequence/note-compose';
 import type {
   BindReadClaimResult,
@@ -29,6 +32,7 @@ import {
   approvalHandler,
   healthReplyHandler,
   recMorningHandler,
+  registrationRemindHandler,
   sequenceReplyHandler,
   villageIntroHandler,
 } from './handlers';
@@ -612,7 +616,8 @@ describe('the village intro lane and the lanes behind it', () => {
       },
     };
     expect(
-      (await villageIntroHandler(deps).handle(DB, turn('no intros', { open: [introOptIn] }))).claimed,
+      (await villageIntroHandler(deps).handle(DB, turn('no intros', { open: [introOptIn] })))
+        .claimed,
     ).toBe(true);
     expect(recorded).toEqual([{ granted: false }]);
   });
@@ -764,7 +769,7 @@ describe('recMorningHandler · only a family whose place is in the GTA', () => {
     return recMorningHandler().handle(placeDb.database, { ...turn(body), familyId, now });
   }
 
-  async function primaryParentIn(familyId: string, timezone: string): Promise<void> {
+  async function primaryParentIn(familyId: string, timezone: string): Promise<string> {
     const [user] = await placeDb.database
       .insert(schema.users)
       .values({ name: 'Sam', timezone })
@@ -773,6 +778,7 @@ describe('recMorningHandler · only a family whose place is in the GTA', () => {
     await placeDb.database
       .insert(schema.familyMembers)
       .values({ familyId, userId: user.id, role: 'primary_parent' });
+    return user.id;
   }
 
   /** Hand-derived: the Y opened fall swim Thursday Aug 27 2026 at 9:00 a.m. */
@@ -941,6 +947,239 @@ describe('recMorningHandler · only a family whose place is in the GTA', () => {
     expect((await handleFor(markham, 'Vaughan swim registration?')).claimed).toBe(true);
   });
 
+  it('VIL-684: a Toronto winter ask states the live Dec 8 and Dec 9 mornings', async () => {
+    const now = new Date('2026-12-03T15:00:00.000Z');
+    const page = 'https://www.toronto.ca/explore-enjoy/recreation/registration/';
+    const toronto = await familyAt({
+      countryCode: 'CA',
+      country: 'Canada',
+      city: 'Toronto',
+      postalCode: 'M6G 1A1',
+      areaCoarse: 'M6G',
+    });
+    const parent = await primaryParentIn(toronto, 'America/Toronto');
+    const lookup = vi.fn(
+      async (): Promise<CityLookup> => ({
+        status: 'verified',
+        municipality: 'Toronto',
+        sourceUrl: page,
+        reading: {
+          sourceUrl: page,
+          checkedAt: now,
+          reader: 'ai',
+          status: 'verified',
+          timeZone: 'America/Toronto',
+          partialDates: [],
+          dates: [
+            {
+              kind: 'general_open',
+              date: '2026-12-08',
+              time: '07:00',
+              evidence: ['Tuesday, December 8, 7 a.m. for Toronto and East York'],
+            },
+            {
+              kind: 'general_open',
+              date: '2026-12-08',
+              time: '07:00',
+              evidence: ['Tuesday, December 8, 7 a.m. for Etobicoke York'],
+            },
+            {
+              kind: 'general_open',
+              date: '2026-12-09',
+              time: '07:00',
+              evidence: ['Wednesday, December 9, 7 a.m. for North York'],
+            },
+            {
+              kind: 'general_open',
+              date: '2026-12-09',
+              time: '07:00',
+              evidence: ['Wednesday, December 9, 7 a.m. for Scarborough'],
+            },
+          ],
+        },
+      }),
+    );
+    const ask = 'when does city winter swim registration open?';
+    const verdict = await recMorningHandler(
+      async () => [],
+      (database, input) => answerLiveRegistration(database, input, { lookup }),
+    ).handle(placeDb.database, { ...turn(ask), familyId: toronto, parentUserId: parent, now });
+    expect(lookup).toHaveBeenCalledOnce();
+    expect(verdict.claimed).toBe(true);
+    if (!verdict.claimed || verdict.reply === null) return;
+    expect(verdict.reply).toContain('Dec 8, 7:00 a.m.');
+    expect(verdict.reply).toContain('Dec 9, 7:00 a.m.');
+    expect(verdict.reply).toContain(page);
+    expect(verdict.reply).not.toMatch(/not posted/i);
+    const windows = await placeDb.database
+      .select({
+        district: schema.registrationWindows.district,
+        openAt: schema.registrationWindows.openAt,
+      })
+      .from(schema.registrationWindows)
+      .where(eq(schema.registrationWindows.cycleLabel, 'Winter 2027'));
+    expect(windows).toEqual(
+      expect.arrayContaining([
+        { district: 'toronto_east_york', openAt: new Date('2026-12-08T12:00:00.000Z') },
+        { district: 'north_york', openAt: new Date('2026-12-09T12:00:00.000Z') },
+      ]),
+    );
+  });
+
+  it('VIL-684: a swim pickup is not answered with a registration date', async () => {
+    const now = new Date('2026-12-03T15:00:00.000Z');
+    const toronto = await familyAt({
+      countryCode: 'CA',
+      country: 'Canada',
+      city: 'Toronto',
+      postalCode: 'M6G 3C3',
+      areaCoarse: 'M6G',
+    });
+    const parent = await primaryParentIn(toronto, 'America/Toronto');
+    const lookup = vi.fn(async (): Promise<CityLookup> => {
+      throw new Error('lookup must not run');
+    });
+    const verdict = await recMorningHandler(
+      async () => [],
+      (database, input) => answerLiveRegistration(database, input, { lookup }),
+    ).handle(placeDb.database, {
+      ...turn("Hale, can you loop in Sam about Saturday's swim pickup? I can't make it."),
+      familyId: toronto,
+      parentUserId: parent,
+      now,
+    });
+    expect(verdict.claimed).toBe(false);
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it('VIL-917: remind me before it opens arms a watch and does not add a calendar file', async () => {
+    const now = new Date('2026-12-03T15:00:00.000Z');
+    const page = 'https://www.toronto.ca/explore-enjoy/recreation/registration/';
+    const toronto = await familyAt({
+      countryCode: 'CA',
+      country: 'Canada',
+      city: 'Toronto',
+      postalCode: 'M6G 3C3',
+      areaCoarse: 'M6G',
+    });
+    const parent = await primaryParentIn(toronto, 'America/Toronto');
+    const lookup = vi.fn(
+      async (): Promise<CityLookup> => ({
+        status: 'verified',
+        municipality: 'Toronto',
+        sourceUrl: page,
+        reading: {
+          sourceUrl: page,
+          checkedAt: now,
+          reader: 'ai',
+          status: 'verified',
+          timeZone: 'America/Toronto',
+          partialDates: [],
+          dates: [
+            {
+              kind: 'general_open',
+              date: '2026-12-08',
+              time: '07:00',
+              evidence: ['Tuesday, December 8, 7 a.m. for Toronto and East York'],
+            },
+          ],
+        },
+      }),
+    );
+    const handler = registrationRemindHandler({ lookup });
+    const missed = await handler.handle(placeDb.database, {
+      ...turn('remind me Thursday at 4 to grab Maya'),
+      familyId: toronto,
+      parentUserId: parent,
+      now,
+    });
+    expect(missed.claimed).toBe(false);
+
+    const verdict = await handler.handle(placeDb.database, {
+      ...turn('can you remind me before it opens?'),
+      familyId: toronto,
+      parentUserId: parent,
+      now,
+    });
+    expect(verdict.claimed).toBe(true);
+    if (!verdict.claimed || verdict.reply === null) return;
+    expect(verdict.reply).toContain('Dec 8, 7:00 a.m.');
+    expect(verdict.reply).toContain(page);
+    expect(verdict.reply).not.toMatch(/not watching/i);
+    expect(verdict.reply).not.toMatch(/\.ics|\/api\/ics/i);
+    const events = await placeDb.database
+      .select({ id: schema.familyEvents.id })
+      .from(schema.familyEvents)
+      .where(eq(schema.familyEvents.familyId, toronto));
+    expect(events).toEqual([]);
+    const watches = await placeDb.database
+      .select({ payload: schema.actions.payload })
+      .from(schema.registrationSequences)
+      .innerJoin(schema.actions, eq(schema.actions.id, schema.registrationSequences.actionId))
+      .where(eq(schema.registrationSequences.familyId, toronto));
+    expect(watches).toEqual([{ payload: expect.objectContaining({ parentAsked: true }) }]);
+  });
+
+  it('VIL-684: a finished read that states no date does not say the dates are not posted', async () => {
+    const now = new Date('2026-12-03T15:00:00.000Z');
+    const markham = await familyAt({
+      countryCode: 'CA',
+      country: 'Canada',
+      city: 'Markham',
+      postalCode: 'L3R 9Z9',
+      areaCoarse: 'L3R',
+    });
+    const parent = await primaryParentIn(markham, 'America/Toronto');
+    const lookup = vi.fn(
+      async (): Promise<CityLookup> => ({
+        status: 'not_found',
+        reason: 'not_published',
+        municipality: 'Markham',
+        tried: [],
+      }),
+    );
+    const verdict = await recMorningHandler(
+      async () => [],
+      (database, input) => answerLiveRegistration(database, input, { lookup }),
+    ).handle(placeDb.database, {
+      ...turn('when does winter swim registration open?'),
+      familyId: markham,
+      parentUserId: parent,
+      now,
+    });
+    expect(verdict.claimed).toBe(true);
+    if (!verdict.claimed || verdict.reply === null) return;
+    expect(verdict.reply).toMatch(/official page/i);
+    expect(verdict.reply).not.toMatch(/not posted/i);
+  });
+
+  it('VIL-684: an explicit false flag does not look the page up', async () => {
+    vi.stubEnv(OWN_CITY_REGISTRATION_ENABLED_ENV, 'false');
+    const now = new Date('2026-12-03T15:00:00.000Z');
+    const toronto = await familyAt({
+      countryCode: 'CA',
+      country: 'Canada',
+      city: 'Toronto',
+      postalCode: 'M6G 3C3',
+      areaCoarse: 'M6G',
+    });
+    const parent = await primaryParentIn(toronto, 'America/Toronto');
+    const lookup = vi.fn(async (): Promise<CityLookup> => {
+      throw new Error('lookup must not run');
+    });
+    const verdict = await recMorningHandler(
+      async () => [],
+      (database, input) => answerLiveRegistration(database, input, { lookup }),
+    ).handle(placeDb.database, {
+      ...turn('when does winter swim registration open?'),
+      familyId: toronto,
+      parentUserId: parent,
+      now,
+    });
+    expect(verdict).toEqual({ claimed: false });
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
   it('still answers a family with a Toronto FSA texting "waitlist" (positive control)', async () => {
     const toronto = await familyAt({ countryCode: 'CA', city: null, postalCode: 'M5V' });
     const verdict = await handleFor(toronto, 'waitlist');
@@ -976,7 +1215,7 @@ describe('the shipped order', () => {
     expect(offList).toEqual(['authorized_signup']);
   });
 
-  it('is village_intro, approval, connector_link, connector_disconnect, founder_welcome, co_parent_assent, co_parent_number, weekday_care, empty_saturday, daycare_followup, health, email_alert_add, coach_plan, authorized_signup, family_memory_kinds, registration, rec_morning, parent_call_name, name_capture, evening_check_in, inbound_canary', () => {
+  it('is village_intro, approval, connector_link, connector_disconnect, founder_welcome, co_parent_assent, co_parent_number, weekday_care, empty_saturday, daycare_followup, health, email_alert_add, coach_plan, authorized_signup, family_memory_kinds, registration, registration_remind, rec_morning, parent_call_name, name_capture, evening_check_in, inbound_canary', () => {
     expect(names).toEqual([
       'village_intro',
       'approval',
@@ -1033,6 +1272,7 @@ describe('the shipped order', () => {
       // claims nothing, so a bare yes never lands here.
       'family_memory_kinds',
       'registration',
+      'registration_remind',
       'rec_morning',
       // Immediately before the bare-word capture, so "yes" to "Can I call you Bea?"
       // is the confirm and not a name, while "Bea" answering the open ask still

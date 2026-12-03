@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Je n'ai pas réussi à finir cette inscription, le samedi 9 h 30.\n\nTu peux la faire toi-même ici :\n\nhttps://register.example-rec.test/activity/42\n\nVoilà ce que tu auras besoin de remplir :\n\nPrénom de l'enfant : Lena\n\nNom de l'enfant : Ferreira\n\nPrénom du parent : Sam\n\nCourriel du parent : sam@example.test"
+  },
+  "latencyMs": 1469,
+  "usage": {
+    "input_tokens": 226,
+    "output_tokens": 170,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text correctly states the captcha blocks progress, the parent must finish in the open browser at the link, and no spot is held (confirmed false). Uses tu for direct audience in French, no personal details, no promises of follow-up, and no invented time limit (holdMinutes null). Link carried exactly. Minor: 'samedi 9 h 30' matches sessionLabel. Fully aligned with facts.",
+    "score": 5
+  }
+}

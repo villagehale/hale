@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Je n'ai pas pu confirmer que l'inscription est passée pour la séance de sam. 9 h 30.\n\nJe ne peux donc pas te dire qu'elle est faite, ni qu'elle a échoué.\n\nTu peux vérifier sur la page de l'activité :\n\nhttps://register.example-rec.test/activity/42"
+  },
+  "latencyMs": 1635,
+  "usage": {
+    "input_tokens": 160,
+    "output_tokens": 128,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

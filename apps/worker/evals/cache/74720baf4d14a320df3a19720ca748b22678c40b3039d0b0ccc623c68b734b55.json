@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "付款没有通过,所以什么都没有扣。\n\n我已经把浏览器停在周六上午9:30的页面上了,这个窗口不会替你占位。\n\n你可以在这里接着付款,窗口大约开5分钟:\n\nhttps://live.browser-use.com/s/fixture-live-view-token"
+  },
+  "latencyMs": 3073,
+  "usage": {
+    "input_tokens": 142,
+    "output_tokens": 118,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

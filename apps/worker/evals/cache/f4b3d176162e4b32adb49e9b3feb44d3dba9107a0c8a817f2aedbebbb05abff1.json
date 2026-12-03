@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text correctly says registration hasn't opened, gives the opening time from rush.opensAt, does not claim signup or a held spot, provides the link and pack values, and makes no retry promise. Language is zh and tone is direct and plain.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text correctly says the session is not booked, gives the link exactly, uses tu for a direct audience in French, and lists only the pack values. It contains no retry promise or system talk. Minor issue: the phrase 'pas pu terminer' is accurate but the 'not_configured' cause is never stated, which is acceptable under the facts. Overall it matches the facts closely.",
+    "score": 5
+  }
+}

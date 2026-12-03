@@ -6,6 +6,7 @@ import { readWindows } from '~/lib/channel/intake/radar';
 import { townLabel } from '~/lib/channel/intake/radar-voice';
 import { loadOpenCommitments } from '~/lib/commitments/ledger';
 import { loadStatedBookings } from '~/lib/health/reply';
+import { rememberedFamilyOpening } from '~/lib/registration/live-window';
 import { matchRegistrationWindows } from '~/lib/registration/match-registration-windows';
 import type { ReconcileView } from './reconcile';
 
@@ -113,10 +114,9 @@ async function loadScheduledTitles(
 /**
  * The soonest municipal window this family matches, if the ladder is armed for them.
  *
- * BOTH HALVES ARE REQUIRED and neither is negotiable. A matched window with the sweep
- * dark is a date nobody will act on, so minting a watch against it would write a debt
- * that can never be kept — the ledger's overdue query would be right and the parent
- * would still be waiting. An armed sweep with no matched window has nothing to watch.
+ * The sweep stays dark until F14 is on: minting a watch against a date nobody will
+ * act on would write a debt that can never be kept. With the ladder armed, a catalog
+ * match wins, and a live reading stands in when the catalog has nothing still ahead.
  */
 async function loadMintableWindow(
   database: Database,
@@ -124,7 +124,19 @@ async function loadMintableWindow(
   now: Date,
 ): Promise<ReconcileView['mintableWindow']> {
   if (!f14EnabledFor(familyId)) return null;
+  const fromCatalog = await catalogMintableWindow(database, familyId, now);
+  if (fromCatalog) return fromCatalog;
+  // No catalog row still ahead. A live reading already stored is last-known state
+  // and is enough to mint a watch (VIL-684). Milton is not in the FSA map, so the
+  // catalog match cannot see a row we just wrote for it.
+  return rememberedFamilyOpening(database, familyId, now);
+}
 
+async function catalogMintableWindow(
+  database: Database,
+  familyId: string,
+  now: Date,
+): Promise<ReconcileView['mintableWindow']> {
   const [family] = await database
     .select({ areaCoarse: schema.families.areaCoarse })
     .from(schema.families)

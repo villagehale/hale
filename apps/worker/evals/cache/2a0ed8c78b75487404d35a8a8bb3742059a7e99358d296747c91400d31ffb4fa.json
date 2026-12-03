@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text correctly says the price changed, the new price could not be read, nothing is booked, and gives the exact registration link. No invented details, no false booking claim, no retry promise, language is en and the audience is direct. Minor format deviation (not one fact per bubble) but facts and tone are accurate.",
+    "score": 5
+  }
+}

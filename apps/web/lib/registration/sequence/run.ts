@@ -213,6 +213,9 @@ export interface LiveSequence {
   nextCheckAt: Date | null;
   /** VIL-423 · a moved opening the household is owed a note about. */
   pendingChange: Record<string, unknown> | null;
+  /** VIL-917 · the parent asked to be texted. The go leg runs for these even
+   * when the unsolicited ladder is dark. */
+  parentAsked: boolean;
 }
 
 /** A ladder with a catalog row: the only kind a leg is composed and sent for. */
@@ -1855,25 +1858,39 @@ function linkWatchFate(sequence: LiveSequence, now: Date): LinkWatchFate {
   return leg === null ? { kind: 'quiet' } : { kind: 'unread', leg };
 }
 
+export interface SequenceRunOptions {
+  /** Skip the unsolicited propose and every sequence the parent did not ask
+   * for. The registration ladder lane uses this while it is off, so a parent
+   * who asked to be reminded is still texted on the morning (VIL-917). */
+  parentAskedOnly?: boolean;
+}
+
 export async function runRegistrationSequenceCron(
   database: Database,
   deps: SequenceRunDeps = defaultSequenceRunDeps(),
   now: Date = new Date(),
+  options: SequenceRunOptions = {},
 ): Promise<SequenceRunResult> {
   const allFamilies = f14Enabled();
   const allowlist = f14Allowlist();
-  if (!allFamilies && allowlist.size === 0) return emptyResult(false);
-
-  const result = emptyResult(true);
+  const f14On = allFamilies || allowlist.size > 0;
+  const parentAskedOnly = options.parentAskedOnly === true;
+  const result = emptyResult(f14On && !parentAskedOnly);
   // On Preview, only allowlisted test families (no-op elsewhere).
-  const armed = (family: { familyId: string }) =>
-    familyInPreviewScope(family.familyId) && (allFamilies || allowlist.has(family.familyId));
+  const inScope = (familyId: string) => familyInPreviewScope(familyId);
+  const f14Family = (familyId: string) =>
+    inScope(familyId) && (allFamilies || allowlist.has(familyId));
 
   // ── Phase A: propose ────────────────────────────────────────────────────────
-  const families = (await deps.selectFamilies(database, now))
-    .filter(armed)
-    .filter((family) => isShortlistSlot(now, family.timeZone))
-    .slice(0, MAX_SEQUENCE_FAMILIES_PER_RUN);
+  // Unsolicited shortlists stay behind F14. A parent who asked is not proposed
+  // to; their watch was armed when they asked.
+  const families =
+    parentAskedOnly || !f14On
+      ? []
+      : (await deps.selectFamilies(database, now))
+          .filter((family) => f14Family(family.familyId))
+          .filter((family) => isShortlistSlot(now, family.timeZone))
+          .slice(0, MAX_SEQUENCE_FAMILIES_PER_RUN);
 
   for (const family of families) {
     try {
@@ -1885,7 +1902,11 @@ export async function runRegistrationSequenceCron(
   }
 
   // ── Phase B: run the legs ───────────────────────────────────────────────────
-  const live = (await deps.loadLiveSequences(database, now)).filter(armed);
+  const live = (await deps.loadLiveSequences(database, now)).filter((sequence) => {
+    if (!inScope(sequence.familyId)) return false;
+    if (parentAskedOnly) return sequence.parentAsked;
+    return sequence.parentAsked || f14Family(sequence.familyId);
+  });
   // Split BEFORE the cap: a link watch costs no I/O, so it must not take a slot a dated
   // catalog ladder needs.
   // Copies: the date re-read below updates this tick's view of a ladder it rescheduled.
@@ -2033,6 +2054,7 @@ async function loadLiveSequences(database: Database): Promise<LiveSequence[]> {
       actionId: schema.registrationSequences.actionId,
       executedAt: schema.actions.executedAt,
       revertedAt: schema.actions.revertedAt,
+      actionPayload: schema.actions.payload,
       window: schema.registrationWindows,
       timeZone: schema.users.timezone,
       areaCoarse: schema.families.areaCoarse,
@@ -2071,6 +2093,7 @@ async function loadLiveSequences(database: Database): Promise<LiveSequence[]> {
     lastReading: row.lastReading,
     nextCheckAt: row.nextCheckAt,
     pendingChange: row.pendingChange,
+    parentAsked: row.actionPayload?.parentAsked === true,
   }));
 }
 

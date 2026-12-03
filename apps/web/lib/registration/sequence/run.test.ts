@@ -113,6 +113,7 @@ function live(overrides: Partial<LiveSequence> = {}): LiveSequence {
     // its own. date-recheck.pglite.test.ts drives the re-read.
     nextCheckAt: new Date('2099-01-01T00:00:00.000Z'),
     pendingChange: null,
+    parentAsked: false,
     ...overrides,
   };
 }

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "I got as far as checkout for the Sat 9:30 AM session.\n\nPaying is your step, so I stopped there. Nothing has been paid and no spot is held yet.\n\nI left a browser window open on their site, on the cart. It stays open for about 12 minutes.\n\nhttps://live.browser-use.com/s/fixture-live-view-token"
+  },
+  "latencyMs": 1981,
+  "usage": {
+    "input_tokens": 143,
+    "output_tokens": 126,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

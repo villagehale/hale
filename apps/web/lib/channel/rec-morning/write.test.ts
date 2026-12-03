@@ -102,16 +102,18 @@ describe('VIL-508 · rec-morning text is the model, or nothing', () => {
 describe('VIL-545 · the lane speaks only when the model reads that its facts answer the text', () => {
   const PICKUP = "Hale, can you loop in Sam about Saturday's swim pickup? I can't make it.";
   const reading = (value: 'answers' | 'other' | null) => vi.fn(async () => value);
+  // Fall 2026 is still ahead, so the catalog holds a swim line and the reader is the gate.
+  const whileFallIsAhead = new Date('2026-08-01T14:00:00.000Z');
 
   it('the pickup text passes the word test, so only the read can keep it out', () => {
-    expect(recMorningReply(PICKUP, new Date(), AT_TORONTO_FSA)).not.toBeNull();
+    expect(recMorningReply(PICKUP, whileFallIsAhead, AT_TORONTO_FSA)).not.toBeNull();
   });
 
   it('a text the facts do not answer is left to the coach, and no line is written', async () => {
     const write = vi.fn(async () => 'model words');
     const read = reading('other');
     expect(
-      await writeRecMorningReply(PICKUP, new Date(), AT_TORONTO_FSA, null, write, read),
+      await writeRecMorningReply(PICKUP, whileFallIsAhead, AT_TORONTO_FSA, null, write, read),
     ).toBeNull();
     expect(read).toHaveBeenCalledWith(
       expect.objectContaining({ text: PICKUP, facts: expect.stringContaining(TORONTO_REC_PORTAL) }),
@@ -123,7 +125,14 @@ describe('VIL-545 · the lane speaks only when the model reads that its facts an
     const write = vi.fn(async () => 'model words');
     const ask = 'when does swim registration open?';
     expect(
-      await writeRecMorningReply(ask, new Date(), AT_TORONTO_FSA, null, write, reading('answers')),
+      await writeRecMorningReply(
+        ask,
+        whileFallIsAhead,
+        AT_TORONTO_FSA,
+        null,
+        write,
+        reading('answers'),
+      ),
     ).toBe('model words');
     expect(write).toHaveBeenCalledTimes(1);
   });
@@ -132,7 +141,14 @@ describe('VIL-545 · the lane speaks only when the model reads that its facts an
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const write = vi.fn(async () => 'model words');
     expect(
-      await writeRecMorningReply(PICKUP, new Date(), AT_TORONTO_FSA, null, write, reading(null)),
+      await writeRecMorningReply(
+        PICKUP,
+        whileFallIsAhead,
+        AT_TORONTO_FSA,
+        null,
+        write,
+        reading(null),
+      ),
     ).toBeNull();
     expect(write).not.toHaveBeenCalled();
     expect(error).toHaveBeenCalledWith(
@@ -146,7 +162,7 @@ describe('VIL-545 · the lane speaks only when the model reads that its facts an
     const write = vi.fn(async () => 'model words');
     expect(
       await writeRecMorningIntakeReply(
-        { parentWords: PICKUP, pendingAsk: '', postal: TORONTO_FSA },
+        { parentWords: PICKUP, pendingAsk: '', postal: TORONTO_FSA, now: whileFallIsAhead },
         write,
         reading('other'),
       ),
@@ -195,8 +211,9 @@ describe('VIL-545 · flag on, the model picks the topic and the word test is not
     const write = vi.fn(async () => 'model words');
     const pick = picking('none');
     const read = unusedRead();
+    const whileFallIsAhead = new Date('2026-08-01T14:00:00.000Z');
     expect(
-      await writeRecMorningReply(PICKUP, new Date(), AT_TORONTO_FSA, null, write, read, pick),
+      await writeRecMorningReply(PICKUP, whileFallIsAhead, AT_TORONTO_FSA, null, write, read, pick),
     ).toBeNull();
     expect(read).not.toHaveBeenCalled();
     expect(pick).toHaveBeenCalledWith(
@@ -232,7 +249,7 @@ describe('VIL-545 · flag on, the model picks the topic and the word test is not
     const write = vi.fn(async () => 'model words');
     const pick = picking('toronto_swim');
     const read = unusedRead();
-    const now = new Date('2026-11-08T14:00:00.000Z');
+    const now = new Date('2026-08-01T14:00:00.000Z');
     expect(await writeRecMorningReply(ASK, now, AT_TORONTO_FSA, null, write, read, pick)).toBe(
       'model words',
     );

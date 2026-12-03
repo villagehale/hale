@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Je n'ai pas pu terminer cette inscription.\n\nLa séance du sam. 9 h 30 n'est donc pas réservée.\n\nTu peux la faire toi-même sur la page d'inscription :\n\nhttps://register.example-rec.test/activity/42\n\nPour le formulaire, prénom de l'enfant : Lena\n\nNom de l'enfant : Ferreira\n\nPrénom du parent : Sam\n\nCourriel du parent : sam@example.test"
+  },
+  "latencyMs": 1984,
+  "usage": {
+    "input_tokens": 225,
+    "output_tokens": 179,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

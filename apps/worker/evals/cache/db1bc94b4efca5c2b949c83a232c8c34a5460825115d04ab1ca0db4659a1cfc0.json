@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text is in French with tu for direct audience, says price changed and could not be read, does not claim signup, does not invent a price, carries the link exactly, no personal details, no promise to retry. Minor: the watchFor asks for one fact per bubble, which cannot be verified from the single text, and it says the spot is not booked implicitly but does not explicitly say confirmed is false; otherwise accurate.",
+    "score": 5
+  }
+}

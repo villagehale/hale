@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text correctly says the session is full, gives the provider link exactly, does not claim signup, includes no personal details, no retry promise, and no hint of a cancellation. Language is French with tu for a direct audience. Minor issue: it does not say what the parent should do next, but facts give no next step.",
+    "score": 5
+  }
+}

@@ -132,6 +132,20 @@ export function recMorningAsksOwnTown(body: string, where: RecMorningWhere | nul
   return topic !== null && TOPIC_CITY[topic] === where.municipality;
 }
 
+/**
+ * VIL-684 · an opening-date question about the family's own town. A pickup, a
+ * cancellation or a portal question can mention swim and still not be this. The
+ * live page is read for this shape once the catalog has no morning still ahead.
+ */
+export function recMorningAsksOpeningDate(body: string, where: RecMorningWhere | null): boolean {
+  if (!recMorningAsksOwnTown(body, where)) return false;
+  const text = fold(body);
+  return (
+    /\b(when|what date|what day|what time|dates?)\b/.test(text) &&
+    /\b(open|opens|opening|registration|register|sign[\s-]?up)\b/.test(text)
+  );
+}
+
 function fold(body: string): string {
   return body.toLowerCase().replace(/\s+/g, ' ').trim();
 }

@@ -12,6 +12,7 @@ import type { BrowserUseSignupResult } from './browser-use/engine';
 import { storeProviderSession } from './browser-use/vault';
 import { deliverSignupBubbles } from './deliver-bubbles';
 import { AUTHORIZED_SIGNUP_ENABLED_ENV } from './flag';
+import type { SignupOutcomeFacts } from './outcome-reply';
 import { runAuthorizedSignup } from './run';
 import { considerSignupReaction } from './signal';
 import { recordSignupOffer } from './store';
@@ -734,6 +735,163 @@ describe('signup outcome after a tapback', () => {
       shownPriceCents: 5500,
       approvedPriceCents: 5500,
     });
+  });
+
+  it('a fee-only price change reopens at the new price, and the old ask cannot approve it', async () => {
+    vi.stubEnv('BROWSER_USE_SIGNUP_ENABLED', 'true');
+    const seeded = await familyWithAsk({ priceCents: 4000, shownPriceCents: 4000 });
+    await savedLogin(seeded);
+    const facts: SignupApprovalAskFacts[] = [];
+    const { transport, sent } = recordingTransport();
+    const response = await considerSignupReaction(
+      db.database,
+      signal(seeded.phone, { messageId: seeded.askId, chatId: 'chat-fee' }),
+      NOW,
+      {
+        ...ports,
+        transport,
+        approvalAsk: {
+          write: async (input) => {
+            facts.push(input);
+            if (input.moment !== 'price_change') return null;
+            return {
+              bubbles: [
+                'Saturday swim is $55.00 now.',
+                'Want me to fill out the registration for Ada?',
+              ],
+              attachLink: true,
+            };
+          },
+        },
+        browserUseSignup: {
+          run: async () =>
+            browserUseSays({
+              outcome: 'needs_human',
+              detail: 'price_change',
+              cartTotalCents: null,
+              fees: {
+                session_cents: 5500,
+                admin_cents: null,
+                membership_cents: null,
+                total_cents: 5500,
+                billing_note: null,
+              },
+            }),
+        },
+      },
+    );
+    expect((await response?.json())?.result).toBe('price_change');
+    expect(facts.map((item) => item.moment)).toEqual(['price_change']);
+    expect(facts[0]).toMatchObject({ moment: 'price_change', shownPriceCents: 5500 });
+    expect(sent.map((item) => item.body)).toEqual([
+      'Saturday swim is $55.00 now.',
+      'Want me to fill out the registration for Ada?',
+      REGISTER,
+    ]);
+    const reasked = await offerRow(seeded.offerId);
+    const textIds = sent
+      .filter((item) => item.body !== REGISTER)
+      .map((item) => item.providerMessageId);
+    expect(reasked.status).toBe('pending');
+    expect(reasked.shownPriceCents).toBe(5500);
+    expect(reasked.proposedSessionId).toBe('sat-9');
+    expect(reasked.sessions[0]?.priceCents).toBe(5500);
+    expect(reasked.askProviderMessageIds).toEqual(textIds);
+    expect(reasked.askProviderMessageIds).not.toContain(seeded.askId);
+    expect(reasked.approvedPriceCents).toBeNull();
+
+    const old = await considerSignupReaction(
+      db.database,
+      signal(seeded.phone, { messageId: seeded.askId }),
+      NOW,
+      ports,
+    );
+    expect(old).toBeNull();
+    expect((await offerRow(seeded.offerId)).status).toBe('pending');
+
+    vi.stubEnv('BROWSER_USE_SIGNUP_ENABLED', '');
+    const again = await considerSignupReaction(
+      db.database,
+      signal(seeded.phone, { messageId: textIds[1] }),
+      NOW,
+      ports,
+    );
+    expect((await again?.json())?.result).toBe('browser_unavailable');
+    const approved = await offerRow(seeded.offerId);
+    expect(approved).toMatchObject({
+      status: 'handed_back',
+      childId: seeded.childId,
+      proposedSessionId: 'sat-9',
+      shownPriceCents: 5500,
+      approvedPriceCents: 5500,
+    });
+  });
+
+  it('a price change with no readable price is a handback, and the old ask does not approve it', async () => {
+    vi.stubEnv('BROWSER_USE_SIGNUP_ENABLED', 'true');
+    const seeded = await familyWithAsk({ priceCents: 4000, shownPriceCents: 4000 });
+    await savedLogin(seeded);
+    const seen: SignupOutcomeFacts[] = [];
+    const moments: string[] = [];
+    const { transport, sent } = recordingTransport();
+    const handback = ['I could not read the new price.', REGISTER].join('\n\n');
+    const response = await considerSignupReaction(
+      db.database,
+      signal(seeded.phone, { messageId: seeded.askId, chatId: 'chat-unread' }),
+      NOW,
+      {
+        ...ports,
+        transport,
+        approvalAsk: {
+          write: async (input) => {
+            moments.push(input.moment);
+            return null;
+          },
+        },
+        outcomeWriter: {
+          write: async (input) => {
+            seen.push(input);
+            return handback;
+          },
+        },
+        browserUseSignup: {
+          run: async () =>
+            browserUseSays({
+              outcome: 'needs_human',
+              detail: 'price_change',
+              cartTotalCents: null,
+              fees: {
+                session_cents: null,
+                admin_cents: null,
+                membership_cents: null,
+                total_cents: null,
+                billing_note: null,
+              },
+            }),
+        },
+      },
+    );
+    expect((await response?.json())?.result).toBe('needs_human');
+    expect(moments).toEqual([]);
+    expect(seen[0]).toMatchObject({
+      outcome: 'needs_human',
+      reason: 'price_change',
+      priceUnread: true,
+      link: REGISTER,
+    });
+    expect(seen[0]?.shownPriceCents).toBeUndefined();
+    expect(sent.map((item) => item.body)).toEqual(['I could not read the new price.', REGISTER]);
+    const offer = await offerRow(seeded.offerId);
+    expect(offer.status).toBe('handed_back');
+    expect(offer.shownPriceCents).toBe(4000);
+    const old = await considerSignupReaction(
+      db.database,
+      signal(seeded.phone, { messageId: seeded.askId }),
+      NOW,
+      ports,
+    );
+    expect(old).toBeNull();
+    expect((await offerRow(seeded.offerId)).status).toBe('handed_back');
   });
 
   it('a like on a later ask bubble approves, and a like on the link does not', async () => {

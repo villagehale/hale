@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text correctly says the sign-up is not confirmed, states Hale did not try to log in (so no login failure claimed), gives the registration link exactly, uses no personal details, makes no retry promise, and is in Chinese as required for a group audience.",
+    "score": 5
+  }
+}

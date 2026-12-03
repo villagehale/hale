@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text correctly says the sign-up was not completed and nothing was paid, gives the link exactly, and lists only the pack values (child and parent name and email, all present in pack). Language is Chinese as required, audience is direct, and there is no promise to retry or follow up. Minor issue: the phrase '这次没有报上' is fine, and no invented facts appear. Tone is plain and warm.",
+    "score": 5
+  }
+}

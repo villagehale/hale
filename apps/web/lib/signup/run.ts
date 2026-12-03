@@ -8,7 +8,7 @@ import { isParentHeld } from '~/lib/channel/intake/opt-out-hold';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { familyOutboundTarget } from '~/lib/channel/linq/family-outbound';
 import { isUuid } from '~/lib/channel/mid-activity/claim';
-import { createOutboundTransport, plainTextWithoutLinks } from '~/lib/channel/outbound-transport';
+import { createOutboundTransport } from '~/lib/channel/outbound-transport';
 import { readParentLanguage } from '~/lib/channel/parent-language';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import type { Asked } from '~/lib/channel/router/open-questions';
@@ -76,6 +76,7 @@ import {
   type SignupOutcomeFacts,
   type SignupOutcomeWriter,
   createSignupOutcomeWriter,
+  outcomeReplies,
 } from './outcome-reply';
 import { type InfoPackSlot, signupInfoPack } from './pack';
 import { namesFacts } from './parent-quote';
@@ -89,6 +90,7 @@ import { bindProviderEmailSender } from './plan/provider-email';
 import { untrustedActivityLabel } from './plan/reader';
 import { type BookingConnector, bookingRoute } from './providers';
 import { type GroupSignupDelivery, sendSignupToGroup } from './report';
+import { reportedSignupPriceCents } from './reported-price';
 import type { SignupRuntimeAcquire, SignupRuntimeSkipped } from './runtime/types';
 import {
   claimSignupHelpAttempt,
@@ -1460,13 +1462,21 @@ async function runBrowserUseBranch(
       raw.outcome === 'completed' && raw.confirmationNumber === null
         ? { ...raw, outcome: 'needs_human', detail: 'unconfirmed' }
         : raw;
-    const reasked =
+    const reportedPrice =
       handoff.outcome === 'needs_human' && handoff.detail === 'price_change'
+        ? reportedSignupPriceCents({
+            cartTotalCents: handoff.cartTotalCents,
+            fees: 'fees' in handoff ? handoff.fees : null,
+            siteChoices: 'siteChoices' in handoff ? handoff.siteChoices : null,
+          })
+        : null;
+    const reasked =
+      reportedPrice != null
         ? await reopenSignupForPrice(database, {
             offerId: ctx.offerId,
             familyId: input.familyId,
             sessionId: ctx.sessionId,
-            priceCents: handoff.cartTotalCents,
+            priceCents: reportedPrice,
             now: input.now,
           })
         : false;
@@ -1510,6 +1520,7 @@ async function runBrowserUseBranch(
       runId: handoff.runId,
       holdExpiresAt: handoff.holdExpiresAt?.toISOString() ?? null,
       cartTotalCents: handoff.cartTotalCents,
+      ...(handoff.detail === 'price_change' ? { reportedPriceCents: reportedPrice } : {}),
       amountChargedCents: handoff.amountChargedCents,
       confirmed: handoff.confirmationNumber !== null,
       paymentSkipped,
@@ -1559,23 +1570,27 @@ async function runBrowserUseBranch(
         );
       }
     }
-    if (seatCleared(handoff)) {
+    if (seatCleared(handoff) && handoff.detail !== 'price_change') {
       await sayStarting(deps, {
         childFirstName: ctx.identity.childFirstName,
         activityLabel: ctx.activityLabel,
         session: ctx.session,
       });
     }
-    if (reasked && handoff.cartTotalCents != null && handoff.cartTotalCents > 0) {
+    if (reasked && reportedPrice != null) {
       const sent = await sendPriceReask(database, input, deps, ctx.door, {
         offerId: ctx.offerId,
         sessionId: ctx.sessionId,
-        priceCents: handoff.cartTotalCents,
+        priceCents: reportedPrice,
         host: ctx.host,
       });
       return { ...sent, browserUse: handoff, ...withheld };
     }
     const facts = browserUseReplyFacts(handoff, ctx, thread === 'private', rush, requirePage);
+    if (handoff.outcome === 'needs_human' && handoff.detail === 'price_change') {
+      if (reportedPrice != null) facts.shownPriceCents = reportedPrice;
+      else facts.priceUnread = true;
+    }
     if (
       requirePage &&
       handoff.outcome === 'completed' &&
@@ -1862,6 +1877,8 @@ interface ReplyFacts {
   askAgain?: boolean;
   /** The price this reply is about, when it changed. */
   shownPriceCents?: number | null;
+  /** The run said the price changed and no new price could be read. */
+  priceUnread?: boolean;
 }
 
 /**
@@ -2083,6 +2100,7 @@ async function replyFor(
           }),
           ...(signupHelpSeason ? { signupHelpSeason } : {}),
           ...(facts.shownPriceCents != null ? { shownPriceCents: facts.shownPriceCents } : {}),
+          ...(facts.priceUnread ? { priceUnread: true } : {}),
           ...(input.approvedByFirstName ? { approvedByFirstName: input.approvedByFirstName } : {}),
         });
   await writeAudit(database, input, facts.offerId, {
@@ -2125,7 +2143,9 @@ async function replyFor(
       unsent: 'reply_unwritten',
     };
   }
-  const apart = linkApart(line, facts.link);
+  const delivered = outcomeReplies(line, facts.link);
+  const ownLink = facts.link && delivered.includes(facts.link) ? facts.link : null;
+  const prose = delivered.filter((bubble) => bubble !== ownLink).join('\n\n');
   if (door.kind === 'group') {
     const send =
       deps.deliverGroup ?? ((item: GroupSignupDelivery) => sendSignupToGroup(database, item));
@@ -2133,8 +2153,8 @@ async function replyFor(
       familyId: input.familyId,
       parentUserId: input.parentUserId,
       chatId: door.chatId,
-      body: apart ? apart[0] : line,
-      ...(apart ? { link: apart[1] } : {}),
+      body: prose.length > 0 ? prose : line,
+      ...(prose.length > 0 && ownLink ? { link: ownLink } : {}),
       dedupeKey: `authorized_signup:${facts.offerId}:${facts.outcome}`,
       now: input.now,
       stamp,
@@ -2168,18 +2188,10 @@ async function replyFor(
     claimed: true,
     outcome: facts.outcome,
     reply: line,
-    ...(apart ? { replies: [apart[0], apart[1]] } : {}),
+    ...(delivered.length > 1 ? { replies: delivered } : {}),
     deliverOnThread: true,
     ...(stamp ? { stamp } : {}),
   };
-}
-
-/** The page goes in its own bubble. The stored reply stays the whole line. */
-function linkApart(line: string, link: string): [string, string] | null {
-  if (!link || !line.includes(link)) return null;
-  const prose = plainTextWithoutLinks(line);
-  if (!prose || prose === line) return null;
-  return [prose, link];
 }
 
 async function writeAudit(
