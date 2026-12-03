@@ -170,6 +170,10 @@ export const FLAGS = [
   exact('intake-photo-read', 'INTAKE_PHOTO_READ_ENABLED'),
   exact('interest-passport', 'INTEREST_PASSPORT_ENABLED'),
   exact('join-door-model-copy', 'JOIN_DOOR_MODEL_COPY_ENABLED'),
+  // Kat style on Hale's own texts: each page a parent is sent goes out as a bubble of its
+  // own, right after the words about it, and a text the model wrote as two short
+  // paragraphs goes out as two bubbles. Default off.
+  exact('kat-proactive-bubbles', 'KAT_PROACTIVE_BUBBLES_ENABLED'),
   exact('loop-send', 'LOOP_SEND_ENABLED'),
   // The search, watch and sign-up help each plan gets. Exact `true`. Env-only, like the
   // payment rows: nothing in PostHog may change what a paying family is entitled to.

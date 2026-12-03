@@ -259,6 +259,59 @@ export function toSmsBubbles(raw: string, args: SmsReplyArgs & { bubbles: boolea
   return pieces;
 }
 
+/**
+ * Kat style for a text Hale sends on its own (a reminder, a nudge, an alert): the same
+ * bubble shape a coach answer gets. One bubble per paragraph the writer left (a blank
+ * line between them), and each page in `pages` pulled out of the words into a bubble of
+ * its own right after the paragraph that carried it (E6), so iMessage shows its preview
+ * card. `pages` are the addresses code put on this text, matched exactly: no link is
+ * guessed from the words. A page the words did not carry is not added.
+ *
+ * Whitespace is folded and nothing is cut: every word the writer wrote goes out.
+ */
+export function pageBubbles(body: string, pages: readonly string[]): string[] {
+  const known = [...new Set(pages.map((page) => page.trim()).filter((page) => page !== ''))]
+    // The longer address first, so a page that extends another is taken whole.
+    .sort((a, b) => b.length - a.length);
+  const cited = body
+    .split(/\n[^\S\n]*\n\s*/)
+    .map((paragraph) => paragraph.replace(/\s+/g, ' ').trim())
+    .filter((paragraph) => paragraph !== '')
+    .map((paragraph) => withoutPages(paragraph, known));
+  // Every page Hale put on the text goes out: none is dropped for sharing a paragraph.
+  return bubblesWithPage(cited, true);
+}
+
+/** A paragraph's words with each known page taken out, and the pages in the order read. */
+function withoutPages(
+  paragraph: string,
+  pages: readonly string[],
+): { body: string; urls: string[] } {
+  const found: { at: number; url: string }[] = [];
+  let words = paragraph;
+  for (const page of pages) {
+    const at = words.indexOf(page);
+    if (at < 0) continue;
+    found.push({ at, url: page });
+    words = words.split(page).join(' ');
+  }
+  return {
+    body: tidyAfterCut(words),
+    urls: found.sort((a, b) => a.at - b.at).map((entry) => entry.url),
+  };
+}
+
+/** Spaces folded, and no space left before a mark or an empty pair of brackets. */
+function tidyAfterCut(words: string): string {
+  return words
+    .replace(/[(<[]\s*[)>\]]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/\s+([.,;:!?。，！？])/g, '$1')
+    .replace(/:([.!?。！？])/g, '$1')
+    .trim()
+    .replace(/:$/, '');
+}
+
 /** A bubble that is one page address and nothing else. */
 function isPageBubble(piece: string, urls: readonly string[]): boolean {
   return urls.includes(piece);
@@ -268,16 +321,21 @@ function isPageBubble(piece: string, urls: readonly string[]): boolean {
  * One page per bubble, each in a bubble of its own right after the pick that cited it
  * (E6): iMessage previews a link only when the message is just the link. A page the
  * reply already sent is not sent twice, and a paragraph that cites two pages sends the
- * first, so two addresses never share a bubble.
+ * first, so two addresses never share a bubble. `everyPage` sends each of a paragraph's
+ * pages instead, one bubble each, for a text whose pages code put there (pageBubbles).
  */
-function bubblesWithPage(cited: readonly { body: string; urls: readonly string[] }[]): string[] {
+function bubblesWithPage(
+  cited: readonly { body: string; urls: readonly string[] }[],
+  everyPage = false,
+): string[] {
   const pieces: string[] = [];
   const seen = new Set<string>();
   for (const paragraph of cited) {
-    const url = paragraph.urls.find((candidate) => !seen.has(candidate));
-    if (url) seen.add(url);
+    const fresh = paragraph.urls.filter((candidate) => !seen.has(candidate));
+    const urls = everyPage ? [...new Set(fresh)] : fresh.slice(0, 1);
+    for (const url of urls) seen.add(url);
     if (paragraph.body !== '') pieces.push(paragraph.body);
-    if (url) pieces.push(url);
+    pieces.push(...urls);
   }
   return pieces;
 }

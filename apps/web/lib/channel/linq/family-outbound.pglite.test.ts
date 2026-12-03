@@ -169,6 +169,88 @@ describe('familyOutboundTarget', () => {
   });
 });
 
+describe('deliverFamilyOutbound with Kat bubbles', () => {
+  const PAGE = 'https://www.toronto.ca/fixture/parent-and-tot-swim';
+  const BODY = `Parent and tot swim at Wellesley has room Saturday 9:30. ${PAGE}\n\nWant the Sunday one too?`;
+
+  it('lit, sends the page as a bubble of its own right after its words, keyed per bubble', async () => {
+    vi.stubEnv('KAT_PROACTIVE_BUBBLES_ENABLED', 'true');
+    const seeded = await seed(null);
+    const legacy = new FakeTransport();
+    const delivered = await deliverFamilyOutbound(db.database, {
+      familyId: seeded.familyId,
+      body: BODY,
+      to: '+14165550100',
+      legacy,
+      sendKey: 'nudge-1',
+      pages: [PAGE],
+    });
+    expect(delivered.status).toBe('sent');
+    expect(legacy.bodies()).toEqual([
+      'Parent and tot swim at Wellesley has room Saturday 9:30.',
+      PAGE,
+      'Want the Sunday one too?',
+    ]);
+    expect(legacy.sent.map((sent) => sent.sendKey)).toEqual([
+      'nudge-1:0',
+      'nudge-1:1',
+      'nudge-1:2',
+    ]);
+  });
+
+  it('lit, threads and carries media on the first bubble only', async () => {
+    vi.stubEnv('KAT_PROACTIVE_BUBBLES_ENABLED', 'true');
+    const seeded = await seed(null);
+    const legacy = new FakeTransport();
+    await deliverFamilyOutbound(db.database, {
+      familyId: seeded.familyId,
+      body: `Swim has room Saturday. ${PAGE}`,
+      to: '+14165550100',
+      legacy,
+      replyIn: { chatId: PERSONAL, messageId: 'msg-ask' },
+      pages: [PAGE],
+    });
+    expect(legacy.sent).toHaveLength(2);
+    expect(legacy.sent[0]).toMatchObject({
+      body: 'Swim has room Saturday.',
+      replyIn: { chatId: PERSONAL },
+    });
+    expect(legacy.sent[1]?.body).toBe(PAGE);
+    expect(legacy.sent[1]?.replyIn).toBeUndefined();
+  });
+
+  it('dark, sends the body whole as one text, as before', async () => {
+    const seeded = await seed(null);
+    const legacy = new FakeTransport();
+    await deliverFamilyOutbound(db.database, {
+      familyId: seeded.familyId,
+      body: BODY,
+      to: '+14165550100',
+      legacy,
+      sendKey: 'nudge-1',
+      pages: [PAGE],
+    });
+    expect(legacy.bodies()).toEqual([BODY]);
+    expect(legacy.sent[0]?.sendKey).toBe('nudge-1');
+  });
+
+  it('lit, a body carrying none of its pages goes out as one text', async () => {
+    vi.stubEnv('KAT_PROACTIVE_BUBBLES_ENABLED', 'true');
+    const seeded = await seed(null);
+    const legacy = new FakeTransport();
+    await deliverFamilyOutbound(db.database, {
+      familyId: seeded.familyId,
+      body: 'Swim has room Saturday.',
+      to: '+14165550100',
+      legacy,
+      sendKey: 'nudge-2',
+      pages: [PAGE],
+    });
+    expect(legacy.bodies()).toEqual(['Swim has room Saturday.']);
+    expect(legacy.sent[0]?.sendKey).toBe('nudge-2');
+  });
+});
+
 describe('deliverFamilyOutbound', () => {
   it('sends a scheduled-style body to the group and not to SMS', async () => {
     const seeded = await seedHousehold(GROUP);

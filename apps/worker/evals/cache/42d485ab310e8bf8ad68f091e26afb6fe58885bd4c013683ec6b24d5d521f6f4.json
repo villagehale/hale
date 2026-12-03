@@ -1,0 +1,6 @@
+{
+  "value": {
+    "message": "hey! how'd the first parent and tot swim go? did your little one get in the water or cling to you the whole time?"
+  },
+  "stopReason": "tool_use"
+}
