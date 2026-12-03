@@ -32,6 +32,7 @@ import {
   approvalHandler,
   healthReplyHandler,
   recMorningHandler,
+  registrationRemindHandler,
   sequenceReplyHandler,
   villageIntroHandler,
 } from './handlers';
@@ -1051,6 +1052,74 @@ describe('recMorningHandler · only a family whose place is in the GTA', () => {
     expect(lookup).not.toHaveBeenCalled();
   });
 
+  it('VIL-917: remind me before it opens arms a watch and does not add a calendar file', async () => {
+    const now = new Date('2026-12-03T15:00:00.000Z');
+    const page = 'https://www.toronto.ca/explore-enjoy/recreation/registration/';
+    const toronto = await familyAt({
+      countryCode: 'CA',
+      country: 'Canada',
+      city: 'Toronto',
+      postalCode: 'M6G 3C3',
+      areaCoarse: 'M6G',
+    });
+    const parent = await primaryParentIn(toronto, 'America/Toronto');
+    const lookup = vi.fn(
+      async (): Promise<CityLookup> => ({
+        status: 'verified',
+        municipality: 'Toronto',
+        sourceUrl: page,
+        reading: {
+          sourceUrl: page,
+          checkedAt: now,
+          reader: 'ai',
+          status: 'verified',
+          timeZone: 'America/Toronto',
+          partialDates: [],
+          dates: [
+            {
+              kind: 'general_open',
+              date: '2026-12-08',
+              time: '07:00',
+              evidence: ['Tuesday, December 8, 7 a.m. for Toronto and East York'],
+            },
+          ],
+        },
+      }),
+    );
+    const handler = registrationRemindHandler({ lookup });
+    const missed = await handler.handle(placeDb.database, {
+      ...turn('remind me Thursday at 4 to grab Maya'),
+      familyId: toronto,
+      parentUserId: parent,
+      now,
+    });
+    expect(missed.claimed).toBe(false);
+
+    const verdict = await handler.handle(placeDb.database, {
+      ...turn('can you remind me before it opens?'),
+      familyId: toronto,
+      parentUserId: parent,
+      now,
+    });
+    expect(verdict.claimed).toBe(true);
+    if (!verdict.claimed || verdict.reply === null) return;
+    expect(verdict.reply).toContain('Dec 8, 7:00 a.m.');
+    expect(verdict.reply).toContain(page);
+    expect(verdict.reply).not.toMatch(/not watching/i);
+    expect(verdict.reply).not.toMatch(/\.ics|\/api\/ics/i);
+    const events = await placeDb.database
+      .select({ id: schema.familyEvents.id })
+      .from(schema.familyEvents)
+      .where(eq(schema.familyEvents.familyId, toronto));
+    expect(events).toEqual([]);
+    const watches = await placeDb.database
+      .select({ payload: schema.actions.payload })
+      .from(schema.registrationSequences)
+      .innerJoin(schema.actions, eq(schema.actions.id, schema.registrationSequences.actionId))
+      .where(eq(schema.registrationSequences.familyId, toronto));
+    expect(watches).toEqual([{ payload: expect.objectContaining({ parentAsked: true }) }]);
+  });
+
   it('VIL-684: a finished read that states no date does not say the dates are not posted', async () => {
     const now = new Date('2026-12-03T15:00:00.000Z');
     const markham = await familyAt({
@@ -1146,7 +1215,7 @@ describe('the shipped order', () => {
     expect(offList).toEqual(['authorized_signup']);
   });
 
-  it('is village_intro, approval, connector_link, connector_disconnect, founder_welcome, co_parent_assent, co_parent_number, weekday_care, empty_saturday, daycare_followup, health, email_alert_add, coach_plan, authorized_signup, family_memory_kinds, registration, rec_morning, parent_call_name, name_capture, evening_check_in, inbound_canary', () => {
+  it('is village_intro, approval, connector_link, connector_disconnect, founder_welcome, co_parent_assent, co_parent_number, weekday_care, empty_saturday, daycare_followup, health, email_alert_add, coach_plan, authorized_signup, family_memory_kinds, registration, registration_remind, rec_morning, parent_call_name, name_capture, evening_check_in, inbound_canary', () => {
     expect(names).toEqual([
       'village_intro',
       'approval',
@@ -1203,6 +1272,7 @@ describe('the shipped order', () => {
       // claims nothing, so a bare yes never lands here.
       'family_memory_kinds',
       'registration',
+      'registration_remind',
       'rec_morning',
       // Immediately before the bare-word capture, so "yes" to "Can I call you Bea?"
       // is the confirm and not a name, while "Bea" answering the open ask still

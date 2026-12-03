@@ -29,23 +29,42 @@ export const maxDuration = 300;
  *
  * Three gates, all fail-closed. Cron auth is the spend gate: a request without
  * `Authorization: Bearer <CRON_SECRET>` gets 401 and NOTHING runs. The
- * `registration_ladder` lane (VIL-226) is the kill switch: unless
- * REGISTRATION_LADDER_ENABLED is exactly `true` the ladder runs nothing and the sequence
- * rows are left as they are, so a leg whose window is still open goes out once it is
- * back on. F14_ENABLED / F14_FAMILY_ALLOWLIST is the D21 dark-launch gate: unarmed, the
- * sweep does not even select a family. The group-decision flush sends group bubbles, so
- * the same lane holds it: the response names `groupSync: 'lane_off'` and nothing is flushed.
+ * `registration_ladder` lane (VIL-226) is the kill switch for the unsolicited
+ * ladder and the group-decision flush. While it is off, a parent who already asked
+ * to be reminded is still texted (VIL-917): the cron runs in parent-asked-only
+ * mode and the response names `outcome: 'parent_asked_only'`. F14_ENABLED /
+ * F14_FAMILY_ALLOWLIST is the D21 dark-launch gate for proposing a shortlist.
+ * A parent-asked watch does not wait on it. The group-decision flush sends group
+ * bubbles, so the lane holds it: the response names `groupSync: 'lane_off'` and
+ * nothing is flushed.
  */
 export const GET = cronRoute('registration-sequence', async () => {
   try {
     if (!laneEnabled('registration_ladder')) {
-      const off = { lane: 'registration_ladder', outcome: 'lane_off' } as const;
+      const summary = await runRegistrationSequenceCron(db(), undefined, new Date(), {
+        parentAskedOnly: true,
+      });
       console.info(
-        { ...off, env: LANE_ENV.registration_ladder },
-        'registration ladder: lane off, nothing run',
+        {
+          lane: 'registration_ladder',
+          env: LANE_ENV.registration_ladder,
+          outcome: 'parent_asked_only',
+          evaluated: summary.evaluated,
+          sent: summary.sent,
+        },
+        'registration ladder: lane off, parent-asked reminders only',
       );
-      // The group decision syncs send bubbles too, so the lane holds them as well.
-      return NextResponse.json({ ok: true, ...off, groupSync: 'lane_off' }, { status: 200 });
+      // The group decision syncs send bubbles too, so the lane holds them.
+      return NextResponse.json(
+        {
+          ok: true,
+          ...summary,
+          lane: 'registration_ladder',
+          outcome: 'parent_asked_only',
+          groupSync: 'lane_off',
+        },
+        { status: 200 },
+      );
     }
     const summary = await runRegistrationSequenceCron(db());
     const sync = await flushGroupDecisionSyncs(db(), { now: new Date() });
