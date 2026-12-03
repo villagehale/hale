@@ -129,6 +129,27 @@ describe("classifyReminder — the don't-send matrix (the trust test)", () => {
       reason: 'interacted',
     });
   });
+
+  it('suppresses (already_registered) a reminder that would otherwise fire', () => {
+    expect(classifyReminder(reminder(), event(), DUE, TZ, { alreadyRegistered: true })).toEqual({
+      action: 'suppress',
+      reason: 'already_registered',
+    });
+  });
+
+  it('suppresses (already_registered) a moved event instead of re-anchoring it to fire later', () => {
+    const moved = event({ startsAt: new Date('2026-07-26T14:00:00Z') });
+    expect(classifyReminder(reminder(), moved, DUE, TZ, { alreadyRegistered: true })).toEqual({
+      action: 'suppress',
+      reason: 'already_registered',
+    });
+  });
+
+  it('still cancels a gone event when the family is already registered', () => {
+    expect(classifyReminder(reminder(), null, DUE, TZ, { alreadyRegistered: true })).toEqual({
+      action: 'cancel',
+    });
+  });
 });
 
 describe('expectedReminders — what a live event should have', () => {

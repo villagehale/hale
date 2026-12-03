@@ -55,6 +55,7 @@ import {
 } from '~/lib/monitoring/provider-health';
 import { scopeFamilies } from '~/lib/preview/family-scope';
 import { getQueue } from '~/lib/queue';
+import { registeredOpeningInstants } from '~/lib/registration/already-in';
 import type { SourceChange } from './change';
 import { changeFromColumns } from './change';
 import { composeReminderTexts, reminderFacts } from './compose';
@@ -876,6 +877,14 @@ async function fireDueReminders(
   let cancelled = 0;
   let heldLaneOff = 0;
   let heldNoKidVerdict = 0;
+  const registeredOpens = new Map<string, Promise<Set<number>>>();
+  const alreadyRegisteredFor = (familyId: string): Promise<Set<number>> => {
+    const cached = registeredOpens.get(familyId);
+    if (cached) return cached;
+    const loaded = registeredOpeningInstants(db, familyId);
+    registeredOpens.set(familyId, loaded);
+    return loaded;
+  };
 
   const drop = async (
     row: Pick<DueReminder, 'id' | 'familyId' | 'offset'>,
@@ -900,12 +909,14 @@ async function fireDueReminders(
       offset: row.offset,
       now,
     });
+    const alreadyRegistered =
+      event !== null && (await alreadyRegisteredFor(row.familyId)).has(event.startsAt.getTime());
     const decision = classifyReminder(
       { eventRef: row.eventRef, offset: row.offset, fireAt: row.fireAt },
       event,
       now,
       row.timezone,
-      { recentInteraction: interacted },
+      { recentInteraction: interacted, alreadyRegistered },
     );
 
     switch (decision.action) {

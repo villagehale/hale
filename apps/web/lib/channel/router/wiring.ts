@@ -115,6 +115,7 @@ import {
   parentCallNameHandler,
   planReplyHandler,
   recMorningHandler,
+  registrationAlreadyInHandler,
   registrationRemindHandler,
   sequenceReplyHandler,
   villageIntroHandler,
@@ -536,6 +537,9 @@ export function defaultHandlers(ports: DefaultHandlerPorts = {}): DeterministicH
     // FAMILY_MEMORY_KINDS_ENABLED is exactly true. Flag off claims nothing.
     familyMemoryKindsHandler(),
     sequenceReplyHandler(defaultSequenceReplyDeps(), defaultPrepareReplyDeps()),
+    // Any wording that they are already in. After the exact check-in words, and
+    // before "remind me", so a stop is not re-armed as a new watch.
+    registrationAlreadyInHandler(),
     registrationRemindHandler(),
     recMorningHandler(),
     parentCallNameHandler(parentCallNameVoice(defaultCallNameComposer())),

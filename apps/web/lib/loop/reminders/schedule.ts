@@ -149,7 +149,13 @@ export type SuppressReason =
   /** VIL-730. The dispatch found the parent's reminder category off at send time. */
   | 'send_suppressed_pref'
   /** VIL-730. The dispatch found no live SMS consent at send time. */
-  | 'send_suppressed_consent';
+  | 'send_suppressed_consent'
+  /**
+   * VIL-937. This event starts when a registration the family already finished
+   * opens. Not 'cancelled': the event is still there, and the reminder is the
+   * part that no longer applies.
+   */
+  | 'already_registered';
 
 export const COMPOSE_HELD = 'compose_unavailable';
 export const SEND_PENDING = 'send_pending';
@@ -203,14 +209,21 @@ export interface ClassifyOptions {
   /** The parent already engaged this event in-channel within the offset window (e.g.
    * rescheduled it an hour ago) — suppress the now-redundant reminder (rule #3). */
   recentInteraction?: boolean;
+  /**
+   * VIL-937. The event starts at an instant this family already registered for.
+   * Checked before a move is re-anchored, so a shifted row cannot fire later.
+   */
+  alreadyRegistered?: boolean;
 }
 
 /**
  * The don't-send gate. Ordered so the strongest "never send" wins: a gone/cancelled
- * event beats everything; a moved event is stale; an event that already started is
- * suppressed; a fresh in-channel interaction suppresses; a future fire waits; otherwise
- * fire. `event` is the CURRENT live row (null when it no longer exists), re-read at send
- * time — so this holds regardless of whether any recompute hook ran.
+ * event beats everything; an event the family already registered for is suppressed
+ * before a move can re-anchor it; a moved event is stale; an event that already
+ * started is suppressed; a fresh in-channel interaction suppresses; a future fire
+ * waits; otherwise fire. `event` is the CURRENT live row (null when it no longer
+ * exists), re-read at send time — so this holds regardless of whether any recompute
+ * hook ran.
  *
  * HOW LATE a due reminder is decides nothing. One held while its lane was off, or caught
  * up after a cron gap, is still useful while its event has not started, so it fires —
@@ -227,6 +240,7 @@ export function classifyReminder(
   opts: ClassifyOptions = {},
 ): ReminderDecision {
   if (event === null || event.deletedAt !== null) return { action: 'cancel' };
+  if (opts.alreadyRegistered) return { action: 'suppress', reason: 'already_registered' };
 
   const expected = reminderFireAt(event.startsAt, reminder.offset, timeZone);
   if (expected.getTime() !== reminder.fireAt.getTime()) return { action: 'stale' };
