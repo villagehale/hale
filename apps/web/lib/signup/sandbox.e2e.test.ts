@@ -436,7 +436,16 @@ describe('authorized signup sandbox', () => {
     const result = await book(seeded);
     expect(result.outcome).toBe('price_change');
     expect(posts).toHaveLength(0);
-    expect(result.reply).toContain('outcome=price_change');
+    expect(result.reply).toBeNull();
+    expect(result.unsent).toBe('reply_unwritten');
+    const [repriced] = await db.database
+      .select({
+        status: schema.authorizedSignupOffers.status,
+        shownPriceCents: schema.authorizedSignupOffers.shownPriceCents,
+      })
+      .from(schema.authorizedSignupOffers)
+      .where(eq(schema.authorizedSignupOffers.familyId, seeded.familyId));
+    expect(repriced).toMatchObject({ status: 'pending', shownPriceCents: 2400 });
   }, 60_000);
 
   it('reserves a restaurant table on the local mock without child details', async () => {

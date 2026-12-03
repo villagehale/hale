@@ -186,6 +186,7 @@ import {
 import { interestPassportEnabled } from '~/lib/passport/flag';
 import { foldPassportIntoOutbound } from '~/lib/passport/fold';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
+import { signupAskBubbleAnchors } from '~/lib/signup/ask-anchors';
 import type { RecordedSignupOffer } from '~/lib/signup/offer-tool';
 import { AskOrderUnmarked, type SendStamp, askStamp } from '~/lib/signup/store';
 import { registrationPreflightEnabled } from '~/lib/signup/terms/flag';
@@ -2751,10 +2752,10 @@ async function recordCoachOfferFromReply(
 }
 
 /**
- * Each bubble's sign-up stamp: an offer is stamped by the bubble that completes its text, so
- * its number is drawn right before that bubble's transport call and kept once it was
- * accepted. A set that stops before that bubble leaves the offer unstamped, and an offer
- * whose text none of the bubbles carries is never stamped.
+ * Each bubble's sign-up stamp. The bubble that completes an offer's text replaces that
+ * offer's anchors. Every later bubble that is not only a link appends, so a tapback on
+ * any line of the ask counts. A set that stops before the completing bubble leaves the
+ * offer unstamped, and an offer whose text none of the bubbles carries is never stamped.
  */
 function signupStamps(
   deps: ChannelRouterDeps,
@@ -2762,19 +2763,25 @@ function signupStamps(
   offers: readonly RecordedSignupOffer[],
   bubbles: readonly string[],
 ): (SendStamp | undefined)[] {
-  return bubbles.map((_bubble, index) => {
-    const through = bubbles.slice(0, index + 1).join(REPLY_BUBBLE_BREAK);
-    const before = bubbles.slice(0, index).join(REPLY_BUBBLE_BREAK);
-    const offerIds = offers
-      .filter((offer) => through.includes(offer.text.trim()) && !before.includes(offer.text.trim()))
-      .map((offer) => offer.offerId);
-    if (offerIds.length === 0) return undefined;
-    const asked = { familyId: turn.familyId, parentUserId: turn.parentUserId, offerIds };
-    // VIL-715: this bubble carries the offer's own text, so it is what records the terms as
-    // received. Flag off, the terms table is never touched from a turn.
-    return registrationPreflightEnabled(turn.familyId)
-      ? termsAskStamp(deps.database, asked, { mode: 'replace' })
-      : askStamp(deps.database, asked, { mode: 'replace' });
+  const anchors = signupAskBubbleAnchors(
+    bubbles,
+    offers.map((offer) => ({ offerId: offer.offerId, text: offer.text })),
+    REPLY_BUBBLE_BREAK,
+  );
+  return anchors.map((anchor) => {
+    if (!anchor) return undefined;
+    const asked = {
+      familyId: turn.familyId,
+      parentUserId: turn.parentUserId,
+      offerIds: [...anchor.offerIds],
+    };
+    // VIL-715: the bubble that completes the offer's own text records the terms as
+    // received. Later bubbles stay anchors and do not move that receipt. Flag off, the
+    // terms table is never touched from a turn.
+    if (anchor.mode === 'replace' && registrationPreflightEnabled(turn.familyId)) {
+      return termsAskStamp(deps.database, asked, { mode: 'replace' });
+    }
+    return askStamp(deps.database, asked, { mode: anchor.mode });
   });
 }
 
