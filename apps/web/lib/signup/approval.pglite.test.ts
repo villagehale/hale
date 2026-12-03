@@ -26,6 +26,11 @@ function nextAsk(): string {
   return `linq-ask-${askN}`;
 }
 
+function auditStep(after: unknown): string | undefined {
+  if (typeof after !== 'object' || after === null || !('step' in after)) return undefined;
+  return typeof after.step === 'string' ? after.step : undefined;
+}
+
 let db: TestDb;
 
 beforeAll(async () => {
@@ -124,7 +129,7 @@ async function familyWithAsk(input?: {
 
 const ports = {
   outcomeWriter: echoOutcomeWriter(),
-  browser: null as const,
+  browser: null,
   approvalAsk: { write: async () => null },
   typing: false as const,
   announce: async () => undefined,
@@ -157,7 +162,9 @@ describe('signup tapback approval', () => {
           eq(schema.auditLog.actionTaken, 'authorized_signup_step'),
         ),
       );
-    const authorized = audits.map((row) => row.after).find((after) => after?.step === 'authorized');
+    const authorized = audits
+      .map((row) => row.after)
+      .find((after) => auditStep(after) === 'authorized');
     expect(authorized).toMatchObject({
       sessionId: 'sat-9',
       shownPriceCents: 8500,
@@ -319,7 +326,9 @@ describe('signup tapback approval', () => {
       .select({ after: schema.auditLog.after })
       .from(schema.auditLog)
       .where(eq(schema.auditLog.familyId, seeded.familyId));
-    const authorized = audits.map((row) => row.after).find((after) => after?.step === 'authorized');
+    const authorized = audits
+      .map((row) => row.after)
+      .find((after) => auditStep(after) === 'authorized');
     expect(authorized).toMatchObject({ sessionId: 'thu', surface: 'text' });
   });
 

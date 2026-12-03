@@ -314,7 +314,10 @@ export async function runAuthorizedSignup(
     if (thread !== 'private') {
       const inGroup =
         thread === 'group'
-          ? asks.filter((ask) => ask.lane === 'one_shot' && ask.offer.askedInGroup)
+          ? asks.filter(
+              (ask): ask is Extract<LiveAsk, { lane: 'one_shot' }> =>
+                ask.lane === 'one_shot' && ask.offer.askedInGroup,
+            )
           : [];
       if (inGroup.length === 0) {
         return runTakeBackOnly(database, input, deps, planDeps, asks, thread);
@@ -1971,7 +1974,7 @@ async function replyFor(
 /** The page goes in its own bubble. The stored reply stays the whole line. */
 function linkApart(line: string, link: string): [string, string] | null {
   if (!link || !line.includes(link)) return null;
-  const prose = plainTextWithoutLinks(line, [link]);
+  const prose = plainTextWithoutLinks(line);
   if (!prose || prose === line) return null;
   return [prose, link];
 }

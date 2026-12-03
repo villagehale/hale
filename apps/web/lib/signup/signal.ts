@@ -107,7 +107,11 @@ export async function considerSignupReaction(
       ? armDelayedImessageTyping({
           channel: 'imessage',
           chatId: signal.chatId,
-          log: { warn: (obj) => log.info(obj, 'signup approval: typing') },
+          log: {
+            warn: (message?: unknown, ...rest: unknown[]) => {
+              log.info({ message, rest }, 'signup approval: typing');
+            },
+          },
           delayMs: 0,
         })
       : null;
