@@ -163,6 +163,8 @@ export const AUDIT_VERBS = [
   // row the trail cannot describe, and an unnamed verb renders as "recorded an
   // update" for every row that carries it.
   'sms_canary_answered',
+  // The coach-path probe's composed reply. Recorded on the inbound, never sent.
+  'sms_canary_coach_reply',
   'sms_intake_inbound',
   'sms_intake_outbound',
   'first_touch_location_requested',
@@ -878,6 +880,10 @@ const VERBS: Record<AuditVerb, Verb> = {
   sms_reply_received: { sentence: 'you texted Hale', family: 'note' },
   sms_reply_sent: { sentence: 'Hale texted you back', family: 'note' },
   sms_canary_answered: { sentence: 'Hale answered its own service check', family: 'note' },
+  sms_canary_coach_reply: {
+    sentence: 'Hale kept the reply it composed for its own service check',
+    family: 'note',
+  },
   sms_intake_inbound: { sentence: 'you texted Hale while getting set up', family: 'note' },
   sms_intake_outbound: { sentence: 'Hale texted you while getting set up', family: 'note' },
   first_touch_location_requested: {
