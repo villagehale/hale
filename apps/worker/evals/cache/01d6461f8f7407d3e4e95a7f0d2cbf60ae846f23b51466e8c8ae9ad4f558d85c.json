@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_011ChedtJL7URFgm2s7dDbYZ",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-haiku-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"text\":\"Heads up: Oakville Fall 2026 registration opens at 10:30 a.m. today, which is about 15 minutes from now. You said your sign-in is already set up, so you should be ready to go. Here's the link:\\nhttps://townofoakville.example/signin?return=course\"}"
+      }
+    ],
+    "usage": {
+      "input_tokens": 145,
+      "cache_creation_input_tokens": 3155,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 3155,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 99,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 1781
+}

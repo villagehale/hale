@@ -40,6 +40,28 @@ const outputJsonSchema = {
 export const MORNING_MAX_ATTEMPTS = 2;
 export const MORNING_MAX_TOKENS = 512;
 
+/** Why a prior draft could not leave, so the next attempt can write it again. */
+export type MorningRewriteNote = {
+  priorDraft: string;
+  refusedBecause: readonly string[];
+};
+
+/**
+ * The writer's user turn: the facts alone on the first try, and on a retry the last
+ * draft plus why it was refused. The first shape is unchanged so existing recordings stay.
+ */
+export function morningUserMessage(
+  facts: MorningComposeInput,
+  note: MorningRewriteNote | null = null,
+): string {
+  if (!note) return JSON.stringify(facts);
+  return JSON.stringify({
+    facts,
+    priorDraft: note.priorDraft,
+    refusedBecause: note.refusedBecause,
+  });
+}
+
 /** The whole morning text, or null after refused or failed attempts. Null sends nothing. */
 export async function composeRegistrationMorning(
   client: AgentClient,
@@ -57,26 +79,28 @@ export async function composeRegistrationMorning(
     );
     return null;
   }
+  let note: MorningRewriteNote | null = null;
   for (let attempt = 1; attempt <= MORNING_MAX_ATTEMPTS; attempt += 1) {
     try {
-      const { value } = await forceToolJson({
+      const { value }: { value: { text: string } } = await forceToolJson({
         client,
         lane: pickLane(skill.meta.task),
         system: skill.instructions,
-        userMessage: JSON.stringify(facts),
+        userMessage: morningUserMessage(facts, note),
         toolName: 'registration_morning_text',
         toolDescription: 'The one text Hale sends the parent just before registration opens.',
         inputJsonSchema: outputJsonSchema,
         schema: outputSchema,
         maxTokens: MORNING_MAX_TOKENS,
       });
-      const text = value.text.trim();
+      const text: string = value.text.trim();
       const refusals = morningRefusals(text, facts);
       if (refusals.length > 0) {
         if (refusals.includes('other_link')) {
           noteLinkGate('morning-compose', linkAttemptKind(attempt, MORNING_MAX_ATTEMPTS));
         }
         console.warn({ familyId, attempt, refusals }, 'registration morning: draft refused');
+        note = { priorDraft: text, refusedBecause: refusals };
         continue;
       }
       // Every structurally clean draft is fact-checked before it can send (VIL-488).
@@ -93,6 +117,7 @@ export async function composeRegistrationMorning(
         { familyId, attempt, unsupported: check.unsupported.length },
         'registration morning: draft failed the fact check',
       );
+      note = { priorDraft: text, refusedBecause: check.unsupported };
     } catch (err) {
       console.warn(
         { familyId, attempt, err: err instanceof Error ? err.name : 'unknown' },

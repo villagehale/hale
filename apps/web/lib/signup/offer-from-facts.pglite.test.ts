@@ -64,6 +64,7 @@ describe('offerSignupFromFacts (production caller)', () => {
           childId: seeded.childId,
           now: NOW,
           planOpensAt,
+          activityLabel: 'Winter Swim',
           facts: {
             source: 'chat',
             evidence: 'Winter swim registration opens tomorrow at 7',
@@ -92,6 +93,7 @@ describe('offerSignupFromFacts (production caller)', () => {
     expect(planFacts[0]?.moment).toBe('offer');
     expect(planFacts[0]?.mode).toBe('auto');
     expect(planFacts[0]?.sessions.map((s) => s.label)).toEqual(['Tue 4:30']);
+    expect(planFacts[0]?.activityLabel).toBe('Winter Swim');
     expect(writer.facts).toHaveLength(0);
     const [row] = await db.database
       .select()

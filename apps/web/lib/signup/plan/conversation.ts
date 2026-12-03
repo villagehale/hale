@@ -84,6 +84,7 @@ import {
   createPlanReplyWriter,
   planOpensAtLocal,
   planReplyBody,
+  withActivityLabel,
 } from './writer';
 
 export interface PlanTurnDeps {
@@ -1148,34 +1149,37 @@ async function reply(
   const choices = extra.choiceIds
     ? extra.choiceIds.flatMap((id) => plan.sessions.filter((s) => s.id === id))
     : plan.sessions;
-  const facts: PlanReplyFacts = {
-    moment,
-    mode: planReplyMode(plan.registrationUrl),
-    childFirstName: await childFirstName(database, {
-      familyId: input.familyId,
-      childId: plan.childId,
-    }),
-    opensAt: planOpensAtLocal(plan.opensAt, await parentTimeZone(database, input.parentUserId)),
-    sessions: replySessions(choices),
-    // A stored $0 is no figure to say: a free class states none, and an unstated price has none.
-    maxPriceCents:
-      extra.maxPriceCents !== undefined
-        ? extra.maxPriceCents
-        : plan.plan && plan.plan.maxPriceCents > 0
-          ? plan.plan.maxPriceCents
-          : null,
-    waiverAccepted: extra.waiverAccepted ?? plan.plan?.waiverAccepted ?? null,
-    question: extra.question ?? null,
-    refusal: extra.refusal ?? null,
-    run: null,
-    language: await readParentLanguage(database, {
-      familyId: input.familyId,
-      parentUserId: input.parentUserId,
-    }),
-    ...(extra.terms ? { terms: extra.terms } : {}),
-    ...(extra.siteOptions ? { siteOptions: extra.siteOptions } : {}),
-    ...((await offerHasTerms(database, input, plan)) ? { labelsFromPage: true } : {}),
-  };
+  const facts: PlanReplyFacts = withActivityLabel(
+    {
+      moment,
+      mode: planReplyMode(plan.registrationUrl),
+      childFirstName: await childFirstName(database, {
+        familyId: input.familyId,
+        childId: plan.childId,
+      }),
+      opensAt: planOpensAtLocal(plan.opensAt, await parentTimeZone(database, input.parentUserId)),
+      sessions: replySessions(choices),
+      // A stored $0 is no figure to say: a free class states none, and an unstated price has none.
+      maxPriceCents:
+        extra.maxPriceCents !== undefined
+          ? extra.maxPriceCents
+          : plan.plan && plan.plan.maxPriceCents > 0
+            ? plan.plan.maxPriceCents
+            : null,
+      waiverAccepted: extra.waiverAccepted ?? plan.plan?.waiverAccepted ?? null,
+      question: extra.question ?? null,
+      refusal: extra.refusal ?? null,
+      run: null,
+      language: await readParentLanguage(database, {
+        familyId: input.familyId,
+        parentUserId: input.parentUserId,
+      }),
+      ...(extra.terms ? { terms: extra.terms } : {}),
+      ...(extra.siteOptions ? { siteOptions: extra.siteOptions } : {}),
+      ...((await offerHasTerms(database, input, plan)) ? { labelsFromPage: true } : {}),
+    },
+    plan.activityLabel,
+  );
   const writer = deps.planWriter ?? createPlanReplyWriter(() => resolveReplyClient(undefined));
   const text = await writer.write(extra.namesNothing ? factsNamingNothing(facts) : facts);
   const outcome = OUTCOME[moment];

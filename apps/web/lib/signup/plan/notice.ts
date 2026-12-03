@@ -40,6 +40,7 @@ import {
   createPlanReplyWriter,
   planOpensAtLocal,
   planReplyBody,
+  withActivityLabel,
 } from './writer';
 
 /** No readable approval: the writer still needs the addendum that explains that detail. */
@@ -119,51 +120,56 @@ export function createPlanNotifier(
       : notice.detail === 'terms_unreadable'
         ? TERMS_UNREADABLE_FACTS
         : undefined;
-    const text = await deps.writer.write({
-      moment: 'run_finished',
-      mode: planReplyMode(offer.registrationUrl),
-      childFirstName: await childFirstName(database, {
-        familyId: notice.familyId,
-        childId: offer.childId,
-      }),
-      opensAt: planOpensAtLocal(
-        offer.planOpensAt,
-        await parentTimeZone(database, notice.parentUserId),
+    const text = await deps.writer.write(
+      withActivityLabel(
+        {
+          moment: 'run_finished',
+          mode: planReplyMode(offer.registrationUrl),
+          childFirstName: await childFirstName(database, {
+            familyId: notice.familyId,
+            childId: offer.childId,
+          }),
+          opensAt: planOpensAtLocal(
+            offer.planOpensAt,
+            await parentTimeZone(database, notice.parentUserId),
+          ),
+          sessions: replySessions(choices),
+          // With terms the bound price is the figure to say: the stored maximum carries a tax
+          // allowance that was never quoted.
+          maxPriceCents: approved ? boundPriceCents(approved) : offer.planMaxPriceCents,
+          waiverAccepted: offer.planWaiverAccepted,
+          question: null,
+          refusal: null,
+          run: {
+            outcome: notice.outcome,
+            detail: notice.detail,
+            confirmed,
+            sessionLabel:
+              notice.choiceIndex === null ? null : (choices[notice.choiceIndex]?.label ?? null),
+            cartTotalCents: notice.cartTotalCents,
+            amountChargedCents: notice.amountChargedCents,
+            charged: notice.charged,
+            liveBrowser: live !== null,
+            holdMinutes,
+            ...(notice.cartDifferences ? { cartDifferences: notice.cartDifferences } : {}),
+          },
+          language: await readParentLanguage(database, {
+            familyId: notice.familyId,
+            parentUserId: notice.parentUserId,
+          }),
+          ...(terms ? { terms } : {}),
+          // A run can end before it read the row: the labels are still a page's.
+          ...(!terms &&
+          (await someOfferHasTerms(database, {
+            familyId: notice.familyId,
+            offerIds: [notice.offerId],
+          }))
+            ? { labelsFromPage: true }
+            : {}),
+        },
+        offer.activityLabel,
       ),
-      sessions: replySessions(choices),
-      // With terms the bound price is the figure to say: the stored maximum carries a tax
-      // allowance that was never quoted.
-      maxPriceCents: approved ? boundPriceCents(approved) : offer.planMaxPriceCents,
-      waiverAccepted: offer.planWaiverAccepted,
-      question: null,
-      refusal: null,
-      run: {
-        outcome: notice.outcome,
-        detail: notice.detail,
-        confirmed,
-        sessionLabel:
-          notice.choiceIndex === null ? null : (choices[notice.choiceIndex]?.label ?? null),
-        cartTotalCents: notice.cartTotalCents,
-        amountChargedCents: notice.amountChargedCents,
-        charged: notice.charged,
-        liveBrowser: live !== null,
-        holdMinutes,
-        ...(notice.cartDifferences ? { cartDifferences: notice.cartDifferences } : {}),
-      },
-      language: await readParentLanguage(database, {
-        familyId: notice.familyId,
-        parentUserId: notice.parentUserId,
-      }),
-      ...(terms ? { terms } : {}),
-      // A run can end before it read the row: the labels are still a page's.
-      ...(!terms &&
-      (await someOfferHasTerms(database, {
-        familyId: notice.familyId,
-        offerIds: [notice.offerId],
-      }))
-        ? { labelsFromPage: true }
-        : {}),
-    });
+    );
     if (text === null) {
       console.warn({ offerId: notice.offerId, code: 'unwritten' }, 'signup plans: notice failed');
       // The run pages. A page from here would land before plan_finished, and a second
