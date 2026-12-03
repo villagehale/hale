@@ -17,6 +17,17 @@ export function safeHttpUrl(raw: string | null | undefined): string | null {
   return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? trimmed : null;
 }
 
+/** Absolute https only. http and every other scheme are not a page we text. */
+export function absoluteHttpsUrl(raw: string | null | undefined): string | null {
+  const url = safeHttpUrl(raw);
+  if (url === null) return null;
+  try {
+    return new URL(url).protocol === 'https:' ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * VIL-510 · A parent-facing activity/venue page URL, or null.
  *

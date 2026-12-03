@@ -63,7 +63,7 @@ function twoGroupRadar() {
 function scripted(): FriendVoiceComposer {
   return {
     async compose(input: FriendVoiceInput) {
-      const { capture, ...rest } = scriptedTurn(input);
+      const { capture, ...rest } = await scriptedTurn(input);
       const { parentRole, ...fields } = capture;
       return {
         ...rest,
