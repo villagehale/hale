@@ -12,7 +12,7 @@ let loaded;
  * The product's hasLinkShape, loaded once per process. A grader that keeps its own
  * regex drifts, and a bare domain walks through the old http/www copy.
  *
- * An eval that already registered tsx (holding-line, so its `~/` imports resolve)
+ * An eval that already registered tsx (so its `~/` imports resolve)
  * is left alone: another tsImport stacks a loader and those imports stop resolving.
  * An eval with no loader yet gets one, with the web tsconfig.
  */

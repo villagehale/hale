@@ -164,12 +164,6 @@ export type ProactiveSendKind =
    */
   | 'autonomy_acted'
   /**
-   * VIL-717 · Hale told a parent when to expect an answer and that time passed. A cron
-   * writes this one, so it is an unprompted text however much it is about their own ask.
-   * The bound is the promise: one claim per text, and no count.
-   */
-  | 'ack_late_note'
-  /**
    * VIL-735 · the text that answers a payment the parent just made. The bound is the
    * payment, held by the notice row. It may claim urgency only while the payment is
    * minutes old (run.ts): an older one waits for daytime like anything else.
@@ -319,9 +313,6 @@ const URGENCY_ALLOWED: Record<ProactiveSendKind, boolean> = {
   // of what the text is for, and execution waits until the text has gone out.
   autonomy_armed: false,
   autonomy_acted: false,
-  // "Still on it" is worth as much at 08:00, and a parent who texted at 23:00 is not woken
-  // to hear it. The ack's sweep waits the night out rather than being refused.
-  ack_late_note: false,
   // It answers what the parent did a moment ago. Silence after a payment reads as a failed
   // payment, and they are holding the phone.
   billing_receipt: true,
@@ -496,8 +487,6 @@ export const PROACTIVE_CATEGORY: Record<
   duty_ask: 'duty_ask',
   autonomy_armed: 'autonomy_armed',
   autonomy_acted: 'autonomy_acted',
-  // Hale following up on a thread it is in the middle of, as the next-day check-back does.
-  ack_late_note: 'followup',
   // The parent's Alerts switch governs these. No other writer sends `alert` rows.
   billing_receipt: 'alert',
   billing_change: 'alert',

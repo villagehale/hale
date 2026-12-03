@@ -170,8 +170,8 @@ describe('link gate log', () => {
 
   it('records the gate and the kind, and never the draft', () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
-    noteLinkGate('holding-line', 'redraft');
-    expect(info).toHaveBeenCalledWith({ kind: 'redraft', gate: 'holding-line' }, 'link gate');
+    noteLinkGate('flood-line', 'redraft');
+    expect(info).toHaveBeenCalledWith({ kind: 'redraft', gate: 'flood-line' }, 'link gate');
     const payload = JSON.stringify(info.mock.calls);
     expect(payload).not.toMatch(/http|evil|bit\.ly/i);
   });
