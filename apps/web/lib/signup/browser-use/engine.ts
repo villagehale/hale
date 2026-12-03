@@ -90,6 +90,8 @@ export type BrowserUseEngineDetail =
   | BrowserUseSignupDetail
   | 'seed_unavailable'
   | 'seed_failed'
+  /** The capture this run loaded was replaced before the login could be kept. */
+  | 'capture_replaced'
   /** The saved session holds nothing for this portal, and the run has no login of its own. */
   | 'no_provider_session'
   | 'browser_unavailable'
@@ -134,8 +136,17 @@ export interface BrowserUseSignupInput {
   /** The parent's own Link wallet. Null keeps the run at checkout: the parent pays. */
   payment: SignupPaymentWallet | null;
   providerSession: { storageState: ProviderStorageState; browserUseProfileId: string | null };
-  /** Persists a newly created profile id so the 48h sweep can delete it. */
-  onProfileCreated: (profileId: string) => Promise<void>;
+  /**
+   * The loaded capture is still this parent's. Called after the empty profile
+   * exists and before the login is put in it. False: the profile is deleted
+   * and the run stops.
+   */
+  confirmCapture?: () => Promise<boolean>;
+  /**
+   * Stores the profile id once the login is in it. False, or a throw: the
+   * profile is deleted and the run stops. A missing return counts as stored.
+   */
+  onProfileCreated: (profileId: string) => Promise<boolean | undefined>;
   /**
    * Residential proxy country for this provider, or null (the default) to run
    * without one. See `browserUseProxyFor`.
@@ -516,6 +527,7 @@ export async function ensureProfile(
     BrowserUseSignupInput,
     | 'providerSession'
     | 'correlationId'
+    | 'confirmCapture'
     | 'onProfileCreated'
     | 'proxyCountryCode'
     | 'registrationUrl'
@@ -545,7 +557,21 @@ export async function ensureProfile(
     name: 'hale-signup',
     userId: input.correlationId,
   });
-  await input.onProfileCreated(profile.id);
+  if (input.confirmCapture) {
+    let stillOurs = false;
+    try {
+      stillOurs = await input.confirmCapture();
+    } catch (error) {
+      console.error(
+        { err: error instanceof Error ? error.name : 'unknown' },
+        'browser use: capture check failed',
+      );
+    }
+    if (!stillOurs) {
+      await forgetRemoteProfile(deps.api, profile.id);
+      return { ok: false, outcome: 'error', detail: 'capture_replaced' };
+    }
+  }
   const browser = await deps.api.createBrowser({
     profileId: profile.id,
     timeoutMinutes: SEED_BROWSER_TIMEOUT_MINUTES,
@@ -573,8 +599,39 @@ export async function ensureProfile(
     const stopped = await stopOwnedBrowser(deps, browser.id);
     if (seeded && !stopped) failed = { ok: false, outcome: 'error', detail: 'seed_failed' };
   }
-  if (failed) return failed;
+  if (failed) {
+    await forgetRemoteProfile(deps.api, profile.id);
+    return failed;
+  }
+  let recorded: boolean | undefined = false;
+  try {
+    recorded = await input.onProfileCreated(profile.id);
+  } catch (error) {
+    console.error(
+      { err: error instanceof Error ? error.name : 'unknown' },
+      'browser use: profile id was not stored',
+    );
+  }
+  if (recorded === false) {
+    await forgetRemoteProfile(deps.api, profile.id);
+    return { ok: false, outcome: 'error', detail: 'capture_replaced' };
+  }
   return { ok: true, profileId: profile.id };
+}
+
+/** Deletes a profile that must not stay usable. The id is not logged. */
+async function forgetRemoteProfile(
+  api: { deleteProfile(profileId: string): Promise<void> },
+  profileId: string,
+): Promise<void> {
+  try {
+    await api.deleteProfile(profileId);
+  } catch (error) {
+    console.error(
+      { err: error instanceof Error ? error.name : 'unknown' },
+      'browser use: profile delete failed',
+    );
+  }
 }
 
 /**

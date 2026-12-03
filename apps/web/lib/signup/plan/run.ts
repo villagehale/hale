@@ -31,7 +31,13 @@ import {
 import { browserUseProxyFor } from '../browser-use/proxy';
 import { type ReceiptResult, captureMaskedReceipt } from '../browser-use/receipt';
 import { remoteProfileDeleterFromEnv } from '../browser-use/runner';
-import { loadProviderSession, recordBrowserUseProfile } from '../browser-use/vault';
+import {
+  deleteProviderSession,
+  loadProviderSession,
+  portalLoginStillNeeded,
+  providerSessionStill,
+  recordBrowserUseProfile,
+} from '../browser-use/vault';
 import { signupProviderHost, typedOutsideGrant } from '../consent';
 import { providerAccountCreateEnabled, providerCredentialsEnabled } from '../credentials/flag';
 import { markCredentialsStale, readCredentialsForRun } from '../credentials/store';
@@ -472,6 +478,7 @@ const LEFT_NOTHING_DETAILS: ReadonlySet<PlanRunDetail> = new Set<PlanRunDetail>(
   'spend_reserve_reached',
   'seed_unavailable',
   'seed_failed',
+  'capture_replaced',
   'browser_unavailable',
   'no_saved_card',
   'security_code',
@@ -850,6 +857,28 @@ async function runOnePlan(
         },
         remoteProfileDeleterFromEnv(),
       );
+    } else if (
+      result.outcome === 'completed' &&
+      result.confirmationNumber &&
+      !(await portalLoginStillNeeded(database, {
+        familyId: plan.familyId,
+        providerHost: host ? signupProviderHost(host) : '',
+      }))
+    ) {
+      const released = await deleteProviderSession(
+        database,
+        {
+          familyId: plan.familyId,
+          providerHost: host ? signupProviderHost(host) : '',
+        },
+        remoteProfileDeleterFromEnv(),
+      );
+      if (released === 'remote_pending' || released === 'remote_failed') {
+        console.error(
+          { offerId: plan.offerId, portalLogin: released },
+          'signup plans: portal login still held',
+        );
+      }
     }
     await replacePlanPendingNotice(database, {
       offerId: plan.offerId,
@@ -1489,10 +1518,23 @@ async function runOnePlan(
             browserUseProfileId: stored.browserUseProfileId,
           }
         : { storageState: { cookies: [], origins: [] }, browserUseProfileId: null },
+      confirmCapture: () =>
+        stored
+          ? providerSessionStill(database, {
+              sessionRowId: stored.id,
+              parentUserId: stored.parentUserId,
+              capturedAt: stored.capturedAt,
+            })
+          : Promise.resolve(true),
       onProfileCreated: (profileId) =>
         stored
-          ? recordBrowserUseProfile(database, { sessionRowId: stored.id, profileId })
-          : Promise.resolve(),
+          ? recordBrowserUseProfile(database, {
+              sessionRowId: stored.id,
+              profileId,
+              parentUserId: stored.parentUserId,
+              capturedAt: stored.capturedAt,
+            })
+          : Promise.resolve(true),
       proxyCountryCode: browserUseProxyFor(providerHost),
       checkSpendingCap: (amountCents) =>
         cap(plan.familyId, { amountUsd: amountCents / 100, category: 'registration' }),

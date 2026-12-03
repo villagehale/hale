@@ -207,6 +207,7 @@ export interface BrowserUsePlanInput
     | 'identity'
     | 'fieldsAllowed'
     | 'providerSession'
+    | 'confirmCapture'
     | 'onProfileCreated'
     | 'proxyCountryCode'
     | 'credentials'

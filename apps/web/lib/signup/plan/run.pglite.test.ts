@@ -2998,12 +2998,18 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
     const family = await plannedFamily();
     await bindTerms(family);
     const [session] = await db.database
-      .select({ id: schema.providerSignupSessions.id })
+      .select({
+        id: schema.providerSignupSessions.id,
+        parentUserId: schema.providerSignupSessions.parentUserId,
+        capturedAt: schema.providerSignupSessions.capturedAt,
+      })
       .from(schema.providerSignupSessions)
       .where(eq(schema.providerSignupSessions.familyId, family.familyId));
     await recordBrowserUseProfile(db.database, {
       sessionRowId: session?.id as string,
       profileId: 'profile-seeded',
+      parentUserId: session?.parentUserId as string,
+      capturedAt: session?.capturedAt as Date,
     });
     return family;
   }

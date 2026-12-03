@@ -33,8 +33,18 @@ import {
   browserUseSignupPaymentEnabled,
 } from './browser-use/flag';
 import { browserUseProxyFor } from './browser-use/proxy';
-import { type BrowserUseSignupRunner, browserUseSignupRunnerFromEnv } from './browser-use/runner';
-import { loadProviderSession, recordBrowserUseProfile } from './browser-use/vault';
+import {
+  type BrowserUseSignupRunner,
+  browserUseSignupRunnerFromEnv,
+  remoteProfileDeleterFromEnv,
+} from './browser-use/runner';
+import {
+  deleteProviderSession,
+  loadProviderSession,
+  portalLoginStillNeeded,
+  providerSessionStill,
+  recordBrowserUseProfile,
+} from './browser-use/vault';
 import { bookingConnectors } from './connectors/registry';
 import { connectorBookingSlots } from './connectors/slots';
 import {
@@ -1057,6 +1067,29 @@ async function runBrowserUseBranch(
       );
     }
     const requirePage = signupVerifiedConfirmationEnabled();
+    // The parent is in when this lane says so. The verified-confirmation flag
+    // keeps the login until a page read deletes it on the plan lane.
+    if (
+      handoff.outcome === 'completed' &&
+      handoff.confirmationNumber !== null &&
+      !requirePage &&
+      !(await portalLoginStillNeeded(database, {
+        familyId: input.familyId,
+        providerHost: ctx.providerHost,
+      }))
+    ) {
+      const released = await deleteProviderSession(
+        database,
+        { familyId: input.familyId, providerHost: ctx.providerHost },
+        remoteProfileDeleterFromEnv(),
+      );
+      if (released === 'remote_pending' || released === 'remote_failed') {
+        console.error(
+          { offerId: ctx.offerId, portalLogin: released },
+          'authorized signup: portal login still held',
+        );
+      }
+    }
     const facts = browserUseReplyFacts(handoff, ctx, thread === 'private', rush, requirePage);
     if (
       requirePage &&
@@ -1175,8 +1208,19 @@ async function runBrowserUseBranch(
         storageState: stored.storageState,
         browserUseProfileId: stored.browserUseProfileId,
       },
+      confirmCapture: () =>
+        providerSessionStill(database, {
+          sessionRowId: stored.id,
+          parentUserId: stored.parentUserId,
+          capturedAt: stored.capturedAt,
+        }),
       onProfileCreated: (profileId) =>
-        recordBrowserUseProfile(database, { sessionRowId: stored.id, profileId }),
+        recordBrowserUseProfile(database, {
+          sessionRowId: stored.id,
+          profileId,
+          parentUserId: stored.parentUserId,
+          capturedAt: stored.capturedAt,
+        }),
       proxyCountryCode: browserUseProxyFor(ctx.providerHost),
     });
   } catch (err) {

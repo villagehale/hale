@@ -1,16 +1,20 @@
 import { type Database, schema } from '@hale/db';
-import { and, eq, lte } from 'drizzle-orm';
+import { and, eq, inArray, lte } from 'drizzle-orm';
 import { z } from 'zod';
 import { decryptString, encryptString } from '~/lib/crypto/string-cipher';
+import { type OpsPagerOutcome, pageOps } from '~/lib/monitoring/failure-page';
 import { signupProviderHost } from '../consent';
+import { type FetchLike, browserUseApiFromEnv } from './client';
 
 /**
  * Encrypted store for a parent's logged-in provider session (T8).
  *
  * Holds cookies and local storage captured the day before a registration.
  * Never a password: a storage key or cookie named like one is refused at
- * capture. Rows live at most 48 hours, and are deleted sooner when the parent
- * confirms they are in.
+ * capture. Rows live at most 48 hours. A recapture deletes the remote profile
+ * first, or leaves the row so the sweep still owns it. Erasure deletes the
+ * remote profile before the row goes. The row is also deleted once the parent
+ * is in.
  */
 export const PROVIDER_SESSION_TTL_MS = 48 * 60 * 60 * 1000;
 
@@ -61,7 +65,7 @@ export function parseProviderStorageState(raw: unknown): ProviderStorageState | 
 
 export type StoreProviderSessionResult =
   | { ok: true; id: string; expiresAt: Date }
-  | { ok: false; reason: 'invalid_state' | 'invalid_host' };
+  | { ok: false; reason: 'invalid_state' | 'invalid_host' | 'remote_pending' };
 
 export async function storeProviderSession(
   database: Database,
@@ -72,6 +76,7 @@ export async function storeProviderSession(
     storageState: unknown;
     capturedAt: Date;
   },
+  remote: RemoteProfileDeleter = remoteProfileDeleterFromEnv(),
 ): Promise<StoreProviderSessionResult> {
   const providerHost = signupProviderHost(input.providerHost);
   if (!providerHost || providerHost.length > 253) return { ok: false, reason: 'invalid_host' };
@@ -79,6 +84,30 @@ export async function storeProviderSession(
   if (!state) return { ok: false, reason: 'invalid_state' };
   const expiresAt = new Date(input.capturedAt.getTime() + PROVIDER_SESSION_TTL_MS);
   const ciphertext = encryptString(JSON.stringify(state));
+  const [existing] = await database
+    .select({
+      browserUseProfileId: schema.providerSignupSessions.browserUseProfileId,
+    })
+    .from(schema.providerSignupSessions)
+    .where(
+      and(
+        eq(schema.providerSignupSessions.familyId, input.familyId),
+        eq(schema.providerSignupSessions.providerHost, providerHost),
+      ),
+    )
+    .limit(1);
+  if (existing?.browserUseProfileId) {
+    const gone = await remoteProfileGone(remote, existing.browserUseProfileId);
+    if (gone !== 'gone') {
+      // The old login stays on the row the sweep already owns. The new cookies
+      // are not written onto a row that still names that profile.
+      console.info(
+        { reason: 'remote_pending' },
+        'provider session: recapture left the saved login for the sweep',
+      );
+      return { ok: false, reason: 'remote_pending' };
+    }
+  }
   const [row] = await database
     .insert(schema.providerSignupSessions)
     .values({
@@ -106,6 +135,8 @@ export async function storeProviderSession(
 
 export interface LoadedProviderSession {
   id: string;
+  parentUserId: string;
+  capturedAt: Date;
   storageState: ProviderStorageState;
   browserUseProfileId: string | null;
   expiresAt: Date;
@@ -142,6 +173,8 @@ export async function loadProviderSession(
     status: 'ready',
     session: {
       id: row.id,
+      parentUserId: row.parentUserId,
+      capturedAt: row.capturedAt,
       storageState: state,
       browserUseProfileId: row.browserUseProfileId,
       expiresAt: row.expiresAt,
@@ -149,14 +182,41 @@ export async function loadProviderSession(
   };
 }
 
+/** The capture this run loaded is still the row. A recapture changes both the parent and the time. */
+export async function providerSessionStill(
+  database: Database,
+  input: { sessionRowId: string; parentUserId: string; capturedAt: Date },
+): Promise<boolean> {
+  const [row] = await database
+    .select({ id: schema.providerSignupSessions.id })
+    .from(schema.providerSignupSessions)
+    .where(captureWhere(input))
+    .limit(1);
+  return row !== undefined;
+}
+
+/**
+ * Writes the profile id only onto the capture that was loaded. Returns false
+ * when that parent and time are no longer the row, and writes nothing.
+ */
 export async function recordBrowserUseProfile(
   database: Database,
-  input: { sessionRowId: string; profileId: string },
-): Promise<void> {
-  await database
+  input: { sessionRowId: string; profileId: string; parentUserId: string; capturedAt: Date },
+): Promise<boolean> {
+  const updated = await database
     .update(schema.providerSignupSessions)
     .set({ browserUseProfileId: input.profileId })
-    .where(eq(schema.providerSignupSessions.id, input.sessionRowId));
+    .where(captureWhere(input))
+    .returning({ id: schema.providerSignupSessions.id });
+  return updated.length > 0;
+}
+
+function captureWhere(input: { sessionRowId: string; parentUserId: string; capturedAt: Date }) {
+  return and(
+    eq(schema.providerSignupSessions.id, input.sessionRowId),
+    eq(schema.providerSignupSessions.parentUserId, input.parentUserId),
+    eq(schema.providerSignupSessions.capturedAt, input.capturedAt),
+  );
 }
 
 /**
@@ -167,6 +227,112 @@ export async function recordBrowserUseProfile(
 export type RemoteProfileDeleter =
   | { kind: 'api'; deleteProfile: (profileId: string) => Promise<void> }
   | { kind: 'not_configured' };
+
+/** For the delete sweep and a recapture: delete remote profiles when configured, else say so. */
+export function remoteProfileDeleterFromEnv(
+  env: Record<string, string | undefined> = process.env,
+  fetchImpl?: FetchLike,
+): RemoteProfileDeleter {
+  const configured = browserUseApiFromEnv(env, fetchImpl);
+  if (!configured.api) return { kind: 'not_configured' };
+  const api = configured.api;
+  return { kind: 'api', deleteProfile: (profileId) => api.deleteProfile(profileId) };
+}
+
+async function remoteProfileGone(
+  remote: RemoteProfileDeleter,
+  profileId: string,
+): Promise<'gone' | 'unanswered' | 'not_configured'> {
+  if (remote.kind === 'not_configured') return 'not_configured';
+  try {
+    await remote.deleteProfile(profileId);
+    return 'gone';
+  } catch {
+    return 'unanswered';
+  }
+}
+
+export type PortalLoginScope = { familyId: string } | { parentUserId: string };
+
+export type PortalLoginRelease =
+  | { status: 'clear' }
+  | { status: 'waiting'; reason: 'unanswered' | 'not_configured' };
+
+/** Families or people an erasure could not free of a Browser Use profile. Named, never folded into erased. */
+export interface PortalLoginWait {
+  unanswered: number;
+  notConfigured: number;
+  page: OpsPagerOutcome | 'nothing_to_page' | 'page_failed';
+}
+
+export function emptyPortalLoginWait(): PortalLoginWait {
+  return { unanswered: 0, notConfigured: 0, page: 'nothing_to_page' };
+}
+
+export function notePortalLoginWait(
+  wait: PortalLoginWait,
+  release: Extract<PortalLoginRelease, { status: 'waiting' }>,
+): void {
+  if (release.reason === 'unanswered') wait.unanswered += 1;
+  else wait.notConfigured += 1;
+}
+
+/**
+ * Deletes every remote profile in the scope. A family row is left for the
+ * cascade. A person's rows go only after every profile is gone, because
+ * nothing else deletes them. No profile id does not wait.
+ */
+export async function releasePortalLogins(
+  database: Database,
+  scope: PortalLoginScope,
+  remote: RemoteProfileDeleter,
+): Promise<PortalLoginRelease> {
+  const person = 'parentUserId' in scope && !('familyId' in scope);
+  const where =
+    'familyId' in scope
+      ? eq(schema.providerSignupSessions.familyId, scope.familyId)
+      : eq(schema.providerSignupSessions.parentUserId, scope.parentUserId);
+  const rows = await database
+    .select({
+      browserUseProfileId: schema.providerSignupSessions.browserUseProfileId,
+    })
+    .from(schema.providerSignupSessions)
+    .where(where);
+  const profiles = rows.flatMap((row) =>
+    row.browserUseProfileId ? [row.browserUseProfileId] : [],
+  );
+  if (profiles.length > 0) {
+    if (remote.kind === 'not_configured') return { status: 'waiting', reason: 'not_configured' };
+    for (const profileId of profiles) {
+      if ((await remoteProfileGone(remote, profileId)) !== 'gone') {
+        return { status: 'waiting', reason: 'unanswered' };
+      }
+    }
+  }
+  if (person && rows.length > 0) {
+    await database.delete(schema.providerSignupSessions).where(where);
+  }
+  return { status: 'clear' };
+}
+
+/** One #ops page, no email. `unanswered` wins when both reasons are waiting. */
+export async function pagePortalLogins(database: Database, wait: PortalLoginWait): Promise<void> {
+  const waiting = wait.unanswered + wait.notConfigured;
+  if (waiting === 0) return;
+  try {
+    wait.page = await pageOps(database, {
+      site: 'erasure_portal_login',
+      facts: { reason: wait.unanswered > 0 ? 'unanswered' : 'not_configured' },
+      count: waiting,
+    });
+  } catch (error) {
+    wait.page = 'page_failed';
+    console.error(
+      { err: error instanceof Error ? error.name : 'unknown' },
+      'portal login: ops page threw',
+    );
+  }
+}
 
 async function dropRow(
   database: Database,
@@ -187,7 +353,35 @@ async function dropRow(
   return 'deleted';
 }
 
-/** Called once the parent says they are in (or a confirmation number was read). */
+/**
+ * Another offer for this family and host still has to use the saved login.
+ * A confirmed signup leaves the row until the last of those is done. The
+ * offer that just finished is already completed or handed back, so it does
+ * not count, and the sweep still owns the row while a sibling does.
+ */
+export async function portalLoginStillNeeded(
+  database: Database,
+  input: { familyId: string; providerHost: string },
+): Promise<boolean> {
+  const [row] = await database
+    .select({ id: schema.authorizedSignupOffers.id })
+    .from(schema.authorizedSignupOffers)
+    .where(
+      and(
+        eq(schema.authorizedSignupOffers.familyId, input.familyId),
+        eq(schema.authorizedSignupOffers.providerHost, signupProviderHost(input.providerHost)),
+        inArray(schema.authorizedSignupOffers.status, ['pending', 'planned', 'submitting']),
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
+}
+
+/**
+ * Deletes the remote profile, then the row. Called when a signup is confirmed
+ * and by the verified-confirmation path once the provider page was read.
+ * A 404 counts as already gone. Callers skip it while {@link portalLoginStillNeeded}.
+ */
 export async function deleteProviderSession(
   database: Database,
   input: { familyId: string; providerHost: string },

@@ -7,6 +7,14 @@ import { POLICY_VERSION } from '../consent.js';
 import { type OpsPagerOutcome, pageOps } from '../monitoring/failure-page.js';
 import type { RateLimitRoute } from '../rate-limit/config.js';
 import {
+  type PortalLoginWait,
+  emptyPortalLoginWait,
+  notePortalLoginWait,
+  pagePortalLogins,
+  releasePortalLogins,
+  remoteProfileDeleterFromEnv,
+} from '../signup/browser-use/vault.js';
+import {
   IDENTITY_COLUMNS,
   NO_IDENTITY,
   countStranded,
@@ -174,6 +182,9 @@ export interface OrphanSweepSummary {
    * about them did. `sweep_off`: nobody is closed while the flag is off, so nobody is late. */
   strandedOverdue: number;
   strandedPage: OpsPagerOutcome | 'nothing_to_page' | 'sweep_off';
+  /** People kept because a portal login at Browser Use could not be deleted. The remote
+   * profile goes before their session row, and they are not closed while it is still there. */
+  portalLogins: PortalLoginWait;
 }
 
 function nobodyKept(): Record<OrphanKeepReason, number> {
@@ -205,6 +216,7 @@ export function emptyOrphanSweepSummary(): OrphanSweepSummary {
     strandedWaiting: 0,
     strandedOverdue: 0,
     strandedPage: 'nothing_to_page',
+    portalLogins: emptyPortalLoginWait(),
   };
 }
 
@@ -760,7 +772,17 @@ export async function runOrphanUserSweep(
     return total;
   }
 
+  const portalRemote = remoteProfileDeleterFromEnv();
   for (const orphan of candidates) {
+    const released = await releasePortalLogins(
+      database,
+      { parentUserId: orphan.userId },
+      portalRemote,
+    );
+    if (released.status === 'waiting') {
+      notePortalLoginWait(total.portalLogins, released);
+      continue;
+    }
     let one: OrphanSweepSummary;
     try {
       one = await sweepOne(database, orphan, now);
@@ -787,6 +809,7 @@ export async function runOrphanUserSweep(
       'orphan sweep: accounts closed with no surviving household to hold their audit row',
     );
   }
+  await pagePortalLogins(database, total.portalLogins);
   await settleWaiting(database, total, now, armed);
   return total;
 }
