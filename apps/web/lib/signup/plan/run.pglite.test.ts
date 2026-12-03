@@ -934,13 +934,14 @@ describe("a plan runs only while the parent's yes still stands", () => {
       },
     ],
     [
-      'a text the parent sent may be a stop nobody has read yet',
+      'a stop the model already read is not recorded yet',
       async (family) => {
         await db.database.insert(schema.optOutHeldMessages).values({
           providerMessageId: `held-${family.offerId}`,
           phoneHash: phoneBlindIndex(family.phone),
           heldAt: NOW,
           nextReadAt: NOW,
+          kind: 'stop_pending',
         });
       },
     ],
@@ -970,6 +971,30 @@ describe("a plan runs only while the parent's yes still stands", () => {
       expect(audit.at(-1)).toMatchObject({ detail: 'authorization_lapsed', notice: 'withheld' });
     },
   );
+
+  it('still runs when a failed opt-out read is only queued, not held', async () => {
+    const family = await plannedFamily();
+    await db.database.insert(schema.optOutHeldMessages).values({
+      providerMessageId: `queued-${family.offerId}`,
+      phoneHash: phoneBlindIndex(family.phone),
+      heldAt: NOW,
+      nextReadAt: NOW,
+      kind: 'message',
+    });
+    const { runner, inputs } = engineLike(PAID);
+    const { deps: d, notices } = deps(runner);
+    const result = await runDueSignupPlans(db.database, { now: NOW }, d);
+
+    expect(result.plans.find((p) => p.offerId === family.offerId)).toMatchObject({
+      offerId: family.offerId,
+      outcome: 'completed',
+      detail: 'none',
+      notice: 'sent',
+    });
+    expect(inputs.some((i) => i.correlationId === family.offerId)).toBe(true);
+    expect(notices.some((n) => n.offerId === family.offerId)).toBe(true);
+    expect((await offerRow(family.offerId))?.status).toBe('completed');
+  });
 
   it('re-checks just before paying: an opt-out during the run leaves the card unused', async () => {
     const family = await plannedFamily();
