@@ -14,33 +14,18 @@ import { families } from './families.js';
 import { users } from './users.js';
 
 /**
- * VIL-717 · the time Hale told a parent to expect an answer, as a row.
- *
- * A slow 1:1 ask (a registration, research, a find) gets an ack that says what Hale is
- * doing and when the parent will hear back. That sentence is a promise with a clock on
- * it, so it is written down against the outbound row that carried it (send-time only:
- * a compose that never reached a transport promised nobody anything). A sweep on the
- * scheduled drain reads the rows that came due and, when the reply to that text never
- * landed, sends ONE short note saying so.
+ * Historical. Hale no longer writes these rows. The table stays so a migration does
+ * not drop it, and so rows already written can age out.
  *
  * WHAT IS DELIBERATELY NOT HERE: the parent's words, the ack's words, the note's words, a
- * phone number. The task is a closed category and the times are times. The note's words
- * land in the parent's thread (`messages`). The ack's do not: like the holding line it goes
- * mid-turn with no thread row, so the coach cannot see the time it stated, and this row is
- * the only record of it. The number is read from the parent's live channel at send time, so
- * a revoked channel cannot be texted from a stale copy.
+ * phone number. The task is a closed category and the times are times.
  *
- * ONCE PER TEXT, by construction: the unique index on the inbound row means one text
- * carries at most one promise, and `claimed_at` is the sweep's claim, taken with a
- * conditional update before anything is composed, so two sweeps cannot both send a note.
- *
- * Rows are kept seven days after they settle, or after they came due if no sweep ever
- * claimed them, and then deleted by the hourly delete sweep whatever the flag says
- * (rights/record-retention.ts). Erasure cascades from the family, the parent, and either
- * message row.
+ * Rows are kept seven days after they settle, or after they came due if never claimed,
+ * and then deleted by the hourly delete sweep (rights/record-retention.ts). Erasure
+ * cascades from the family, the parent, and either message row.
  */
 
-/** What the ack said Hale was doing. Mirrors `AckTask` in apps/web/lib/channel/ack-eta. */
+/** What an old ack said Hale was doing. The closed set the column still checks. */
 export const ACK_PROMISE_TASKS = ['registration', 'research', 'find'] as const;
 export type AckPromiseTask = (typeof ACK_PROMISE_TASKS)[number];
 
@@ -48,7 +33,7 @@ export type AckPromiseTask = (typeof ACK_PROMISE_TASKS)[number];
  * How a promise that came due was settled (rule #11: every ending is named).
  *
  * `answered`: the reply to that text landed, so nothing was owed. `sent`: the late note
- * went. `lane_off`: ACK_ETA_ENABLED or F14 was off when it came due. `stale`: the sweep reached it too
+ * went. `lane_off`: the feature was off when it came due. `stale`: the sweep reached it too
  * long after it came due (or after the night it was held through) for a note to mean
  * anything. `held`: the outbound gate refused the note for good (no live channel, no watch
  * consent) or at the moment of sending. `unwritten`: the model could not

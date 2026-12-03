@@ -45,7 +45,7 @@ import { removeDocument } from '../docs/storage.js';
  * | Table | Approach | Why |
  * | --- | --- | --- |
  * | `channel_messages` | REDACT `body` to null | Bookings, reviews, offers, and check-in notes reference the row, some NOT NULL, and the cap index counts rows. Migration 0121 forbids deleting one. Most outbound rows store no body. One that keeps its sent text (a reminder's model-written words, via `recordBody`, for one) is redacted here like any other. A calendar invite stores a sha256 of its event id on the part that carries the link, never the signed ICS URL; a row written before that change can still hold the URL until this sweep clears it. |
- * | `channel_pending_asks` | DELETE the row | The question a general answer left open, de-identified, beside its reply's row (migration 0167). The next reply the router sends that parent already deletes it. This sweep deletes one that any newer word from Hale has closed (a holding line included), one whose reply is a year old, and one whose own row is a year old. |
+ * | `channel_pending_asks` | DELETE the row | The question a general answer left open, de-identified, beside its reply's row (migration 0167). The next reply the router sends that parent already deletes it. This sweep deletes one that any newer word from Hale has closed, one whose reply is a year old, and one whose own row is a year old. |
  * | `messages` | DELETE the row | The Ask Hale transcript. Soft-delete leaves `content` in place; the retention promise removes it. Audit rows store the id as text, not a foreign key. |
  * | `chat_attachments` | DELETE the bytes, then the row | The file, its path, and `original_name`. Bytes are purged before the row so a cascade cannot drop the path first. Unlinked uploads are included. |
  * | `sms_intake_sessions` | REDACT `data_encrypted` and `phone_encrypted` | The pre-account transcript, including a group-chat sender who never became a user. The row stays: it is how the funnel counts an arrival, and both columns are NOT NULL. `phone_hash` stays so the same number is still recognised. An open session is closed so a later text starts clean rather than decrypting a tombstone. A text-start token that resolved to this session is deleted in the same call: it holds the phone's blind index and the browser id. |
@@ -231,7 +231,7 @@ async function redactChannelMessages(
 /**
  * How long a newer outbound word, on its own, does not delete a pending ask.
  *
- * A turn can send a holding line before it reads the question the line is about, and
+ * A turn can send a word before it has finished reading the question it is about, and
  * the hourly sweep can land in that window. The word counts once it is older than one
  * inbound turn may run: the turn that sent it is finished, and the reader would no
  * longer treat the question as open. A year-old reply and a reply that never left do
@@ -244,10 +244,10 @@ export const PENDING_ASK_READ_LEASE_MS = TURN_DEADLINE_MS;
  * that left it is no longer the last thing Hale sent that parent. That is the reader's
  * own rule (off-domain/lane.ts readPendingAsk), restated here as a join on the ledger
  * with no state of its own. The router already deletes a question when it next replies
- * to the parent; a newer word from any other sender (a reminder, a nudge, a holding
- * line) closes the question for the reader all the same and would otherwise leave the
- * row until the year was up. A word still inside {@link PENDING_ASK_READ_LEASE_MS} does
- * not: it can be the holding line of a turn that has not read the question yet. A reply
+ * to the parent; a newer word from any other sender (a reminder, a nudge) closes the
+ * question for the reader all the same and would otherwise leave the row until the year
+ * was up. A word still inside {@link PENDING_ASK_READ_LEASE_MS} does not: it can belong
+ * to a turn that has not finished reading the question yet. A reply
  * that never reached a phone is nobody's last word, so its question is closed too, and
  * that does not wait on the lease. The clock is the reply's, not only this row's: a
  * question kept beside a reply that is already a year old goes even when this row was

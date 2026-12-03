@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
 import {
+  HAIKU_MODEL,
   type RegisteredTool,
   type RunAgentArgs,
   type Skill,
@@ -3042,16 +3043,39 @@ describe('a coach turn whose context or first request fails', () => {
     for (const line of PROD_APOLOGIES) expect(reply).not.toBe(line);
   });
 
-  it('throws when the retry also fails, and never writes an apology', async () => {
+  it('throws untouched when the cheap lane fails too, and never writes an apology', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
+    let calls = 0;
     const p = ports({
       runAgent: async () => {
+        calls += 1;
         throw new Error('still down');
       },
     });
 
     await expect(
       channelCoachRuntime(p).respond(turn("What's on my list today"), []),
-    ).rejects.toBeInstanceOf(ChannelTurnFailed);
+    ).rejects.toMatchObject({ name: 'ChannelTurnFailed', untouched: true });
+    // Full coach, degraded coach, then the cheap lane twice.
+    expect(calls).toBe(4);
+  });
+
+  it('sends the cheap lane’s answer when the coach lane fails twice', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const seen: RunAgentArgs[] = [];
+    const p = ports({
+      runAgent: async (args) => {
+        seen.push(args);
+        if (seen.length < 3) throw new Error('still down');
+        return answering('It was fun, glad you went.')(args);
+      },
+    });
+
+    const { reply } = await channelCoachRuntime(p).respond(turn('It was fun'), []);
+
+    expect(reply).toBe('It was fun, glad you went.');
+    expect(seen).toHaveLength(3);
+    expect(seen[2]?.lane?.model).toBe(HAIKU_MODEL);
+    for (const line of PROD_APOLOGIES) expect(reply).not.toBe(line);
   });
 });
