@@ -10,7 +10,9 @@ import {
   runBrowserUseSignup,
 } from './engine';
 import { playwrightSessionSeeder } from './seed';
-import type { RemoteProfileDeleter } from './vault';
+import { remoteProfileDeleterFromEnv } from './vault';
+
+export { remoteProfileDeleterFromEnv };
 
 export interface BrowserUseSignupRunner {
   run(input: BrowserUseSignupInput): Promise<BrowserUseSignupResult>;
@@ -68,15 +70,4 @@ export function browserUseSignupRunnerFromEnv(
     skipped: null,
     missing: [],
   };
-}
-
-/** For the delete sweep: delete remote profiles when configured, else say so. */
-export function remoteProfileDeleterFromEnv(
-  env: Record<string, string | undefined> = process.env,
-  fetchImpl?: FetchLike,
-): RemoteProfileDeleter {
-  const configured = browserUseApiFromEnv(env, fetchImpl);
-  if (!configured.api) return { kind: 'not_configured' };
-  const api = configured.api;
-  return { kind: 'api', deleteProfile: (profileId) => api.deleteProfile(profileId) };
 }

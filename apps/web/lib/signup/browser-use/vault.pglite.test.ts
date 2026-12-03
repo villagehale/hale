@@ -9,6 +9,7 @@ import {
   deleteProviderSession,
   loadProviderSession,
   recordBrowserUseProfile,
+  remoteProfileDeleterFromEnv,
   storeProviderSession,
   sweepExpiredProviderSessions,
 } from './vault';
@@ -124,7 +125,12 @@ describe('provider session vault', () => {
 
   it("deletes the row and its remote profile once the parent says they're in", async () => {
     const { family, result } = await stored();
-    await recordBrowserUseProfile(db.database, { sessionRowId: result.id, profileId: 'bu-p1' });
+    await recordBrowserUseProfile(db.database, {
+      sessionRowId: result.id,
+      profileId: 'bu-p1',
+      parentUserId: family.parentUserId,
+      capturedAt: CAPTURED,
+    });
     const deleted: string[] = [];
     const remote: RemoteProfileDeleter = {
       kind: 'api',
@@ -154,10 +160,14 @@ describe('provider session vault', () => {
     await recordBrowserUseProfile(db.database, {
       sessionRowId: seeded.result.id,
       profileId: 'bu-seeded',
+      parentUserId: seeded.family.parentUserId,
+      capturedAt: CAPTURED,
     });
     await recordBrowserUseProfile(db.database, {
       sessionRowId: failing.result.id,
       profileId: 'bu-failing',
+      parentUserId: failing.family.parentUserId,
+      capturedAt: CAPTURED,
     });
     const fresh = await storeProviderSession(db.database, {
       familyId: plain.family.familyId,
@@ -188,5 +198,149 @@ describe('provider session vault', () => {
       'failing.example.test',
       'fresh.example.test',
     ]);
+  });
+
+  function fakeDelete(status: number) {
+    const calls: { method: string; url: string }[] = [];
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ method: init?.method ?? 'GET', url: String(url) });
+      if (String(url).startsWith('https://api.browser-use.com/') && init?.method === 'DELETE') {
+        return new Response(null, { status });
+      }
+      throw new Error(`unexpected ${init?.method ?? 'GET'}`);
+    });
+    return {
+      calls,
+      remote: remoteProfileDeleterFromEnv({ BROWSER_USE_API_KEY: 'test-key' }, fetchImpl),
+    };
+  }
+
+  it('a recapture deletes the old remote profile before it replaces the row', async () => {
+    const { family, result } = await stored('recapture.example-rec.test');
+    await recordBrowserUseProfile(db.database, {
+      sessionRowId: result.id,
+      profileId: 'profile-old',
+      parentUserId: family.parentUserId,
+      capturedAt: CAPTURED,
+    });
+    const other = await seedFamily(db.database);
+    await db.database.insert(schema.familyMembers).values({
+      familyId: family.familyId,
+      userId: other.parentUserId,
+      role: 'co_parent',
+    });
+    const { calls, remote } = fakeDelete(204);
+    const again = await storeProviderSession(
+      db.database,
+      {
+        familyId: family.familyId,
+        parentUserId: other.parentUserId,
+        providerHost: 'recapture.example-rec.test',
+        storageState: {
+          cookies: [{ name: 'SID', value: 'new-cookie', domain: '.example-rec.test' }],
+        },
+        capturedAt: new Date(CAPTURED.getTime() + 60_000),
+      },
+      remote,
+    );
+    expect(again.ok).toBe(true);
+    expect(calls).toEqual([
+      {
+        method: 'DELETE',
+        url: 'https://api.browser-use.com/api/v4/profiles/profile-old',
+      },
+    ]);
+    const [row] = await db.database
+      .select({
+        parentUserId: schema.providerSignupSessions.parentUserId,
+        browserUseProfileId: schema.providerSignupSessions.browserUseProfileId,
+      })
+      .from(schema.providerSignupSessions)
+      .where(eq(schema.providerSignupSessions.id, result.id));
+    expect(row).toEqual({ parentUserId: other.parentUserId, browserUseProfileId: null });
+    const late = await recordBrowserUseProfile(db.database, {
+      sessionRowId: result.id,
+      profileId: 'profile-loaded-for-the-first-parent',
+      parentUserId: family.parentUserId,
+      capturedAt: CAPTURED,
+    });
+    expect(late).toBe(false);
+    const [after] = await db.database
+      .select({ browserUseProfileId: schema.providerSignupSessions.browserUseProfileId })
+      .from(schema.providerSignupSessions)
+      .where(eq(schema.providerSignupSessions.id, result.id));
+    expect(after?.browserUseProfileId).toBeNull();
+  });
+
+  it('a recapture that Browser Use does not answer leaves the row the sweep owns', async () => {
+    const { family, result } = await stored('pending.example-rec.test');
+    await recordBrowserUseProfile(db.database, {
+      sessionRowId: result.id,
+      profileId: 'profile-kept',
+      parentUserId: family.parentUserId,
+      capturedAt: CAPTURED,
+    });
+    const refused = fakeDelete(503);
+    const again = await storeProviderSession(
+      db.database,
+      {
+        familyId: family.familyId,
+        parentUserId: family.parentUserId,
+        providerHost: 'pending.example-rec.test',
+        storageState: {
+          cookies: [{ name: 'SID', value: 'replacement', domain: '.example-rec.test' }],
+        },
+        capturedAt: new Date(CAPTURED.getTime() + 60_000),
+      },
+      refused.remote,
+    );
+    expect(again).toEqual({ ok: false, reason: 'remote_pending' });
+    const [row] = await db.database
+      .select({
+        browserUseProfileId: schema.providerSignupSessions.browserUseProfileId,
+        capturedAt: schema.providerSignupSessions.capturedAt,
+      })
+      .from(schema.providerSignupSessions)
+      .where(eq(schema.providerSignupSessions.id, result.id));
+    expect(row?.browserUseProfileId).toBe('profile-kept');
+    expect(row?.capturedAt).toEqual(CAPTURED);
+
+    const swept = fakeDelete(204);
+    const summary = await sweepExpiredProviderSessions(
+      db.database,
+      new Date(CAPTURED.getTime() + PROVIDER_SESSION_TTL_MS + 1),
+      swept.remote,
+    );
+    expect(summary.deleted).toBeGreaterThanOrEqual(1);
+    expect(swept.calls.some((call) => call.url.endsWith('/profiles/profile-kept'))).toBe(true);
+    const left = await db.database
+      .select({ id: schema.providerSignupSessions.id })
+      .from(schema.providerSignupSessions)
+      .where(eq(schema.providerSignupSessions.id, result.id));
+    expect(left).toEqual([]);
+  });
+
+  it('a 404 from Browser Use counts as deleted and the row goes', async () => {
+    const { family, result } = await stored('missing.example-rec.test');
+    await recordBrowserUseProfile(db.database, {
+      sessionRowId: result.id,
+      profileId: 'profile-gone',
+      parentUserId: family.parentUserId,
+      capturedAt: CAPTURED,
+    });
+    const { calls, remote } = fakeDelete(404);
+    const outcome = await deleteProviderSession(
+      db.database,
+      { familyId: family.familyId, providerHost: 'missing.example-rec.test' },
+      remote,
+    );
+    expect(outcome).toBe('deleted');
+    expect(calls[0]?.method).toBe('DELETE');
+    expect(calls[0]?.url).toBe('https://api.browser-use.com/api/v4/profiles/profile-gone');
+    const rows = await db.database
+      .select({ id: schema.providerSignupSessions.id })
+      .from(schema.providerSignupSessions)
+      .where(eq(schema.providerSignupSessions.id, result.id));
+    expect(rows).toEqual([]);
   });
 });

@@ -6,6 +6,7 @@ import { POLICY_VERSION } from '~/lib/consent';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { type TestDb, createTestDb } from '~/lib/testing/pglite';
+import { recordBrowserUseProfile, storeProviderSession } from '../signup/browser-use/vault';
 import { runDeletionSweep } from './delete';
 import {
   ORPHAN_CHECKOUT_WINDOW_MS,
@@ -57,6 +58,7 @@ beforeEach(() => {
 afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   await db.exec(
     'truncate table families, users, sms_intake_sessions, pricing_checkout_payments, rate_limits, opt_out_held_messages, opt_out_read_holds, stranded_people cascade',
   );
@@ -816,5 +818,104 @@ describe('who the orphan sweep never touches', () => {
       revokedAt: YOUNG,
     });
     expect(await erase()).toMatchObject({ swept: 0, kept: { too_new: 1 }, strandedWaiting: 1 });
+  });
+
+  async function orphanWithPortalLogin(profileId: string) {
+    const familyId = await seedFamily();
+    const orphan = await seedUser(familyId);
+    const stored = await storeProviderSession(db.database, {
+      familyId,
+      parentUserId: orphan.userId,
+      providerHost: 'portal.example-rec.test',
+      storageState: {
+        cookies: [{ name: 'SID', value: 'c', domain: '.example-rec.test' }],
+      },
+      capturedAt: NOW,
+    });
+    if (!stored.ok) throw new Error(stored.reason);
+    const [session] = await db.database
+      .select({
+        id: schema.providerSignupSessions.id,
+        capturedAt: schema.providerSignupSessions.capturedAt,
+      })
+      .from(schema.providerSignupSessions)
+      .where(eq(schema.providerSignupSessions.id, stored.id));
+    await recordBrowserUseProfile(db.database, {
+      sessionRowId: stored.id,
+      profileId,
+      parentUserId: orphan.userId,
+      capturedAt: session?.capturedAt as Date,
+    });
+    return { ...orphan, familyId };
+  }
+
+  function stubPortalFetch(status: number) {
+    const calls: { method: string; url: string; body: string }[] = [];
+    vi.stubEnv('BROWSER_USE_API_KEY', 'test-key');
+    vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.test/ops-fixture');
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      const target = String(url);
+      calls.push({ method: init?.method ?? 'GET', url: target, body: String(init?.body ?? '') });
+      if (target.startsWith('https://api.browser-use.com/') && init?.method === 'DELETE') {
+        return new Response(null, { status });
+      }
+      if (target === 'https://hooks.slack.test/ops-fixture') {
+        return new Response('ok', { status: 200 });
+      }
+      throw new Error('unexpected fetch');
+    });
+    return calls;
+  }
+
+  it('closes a person only after Browser Use deletes their portal login', async () => {
+    const orphan = await orphanWithPortalLogin('profile-person');
+    const calls = stubPortalFetch(204);
+    const summary = await runOrphanUserSweep(db.database, NOW);
+    expect(summary.portalLogins).toEqual({
+      unanswered: 0,
+      notConfigured: 0,
+      page: 'nothing_to_page',
+    });
+    expect(summary.swept).toBe(1);
+    expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
+      'DELETE https://api.browser-use.com/api/v4/profiles/profile-person',
+    ]);
+    expect(
+      calls.some((call) => /resend|sendgrid|postmark|mailgun|ses\.amazonaws/i.test(call.url)),
+    ).toBe(false);
+    const sessions = await db.database
+      .select({ id: schema.providerSignupSessions.id })
+      .from(schema.providerSignupSessions)
+      .where(eq(schema.providerSignupSessions.parentUserId, orphan.userId));
+    expect(sessions).toEqual([]);
+    expect(await identity(orphan.userId)).toEqual({
+      email: null,
+      name: null,
+      externalAuthId: null,
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps the person and the login, and pages #ops, when Browser Use will not answer', async () => {
+    const orphan = await orphanWithPortalLogin('profile-waiting');
+    const calls = stubPortalFetch(503);
+    const summary = await runOrphanUserSweep(db.database, NOW);
+    expect(summary.swept).toBe(0);
+    expect(summary.portalLogins).toMatchObject({ unanswered: 1, page: 'paged' });
+    const posted = calls.find((call) => call.url === 'https://hooks.slack.test/ops-fixture');
+    expect(posted?.body).toContain('erasure_portal_login');
+    expect(posted?.body).toContain('unanswered');
+    expect(posted?.body).not.toContain('profile-waiting');
+    expect(posted?.body).not.toContain(orphan.userId);
+    expect(
+      calls.some((call) => /resend|sendgrid|postmark|mailgun|ses\.amazonaws/i.test(call.url)),
+    ).toBe(false);
+    const [session] = await db.database
+      .select({ profile: schema.providerSignupSessions.browserUseProfileId })
+      .from(schema.providerSignupSessions)
+      .where(eq(schema.providerSignupSessions.parentUserId, orphan.userId));
+    expect(session?.profile).toBe('profile-waiting');
+    expect(await identity(orphan.userId)).toMatchObject({ email: expect.stringContaining('@') });
+    vi.unstubAllGlobals();
   });
 });

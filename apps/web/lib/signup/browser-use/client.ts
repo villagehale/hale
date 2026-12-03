@@ -206,7 +206,14 @@ export function browserUseApi(options: {
       return { id: profile.id };
     },
     async deleteProfile(profileId) {
-      await call('DELETE', `/profiles/${id(profileId)}`);
+      try {
+        await call('DELETE', `/profiles/${id(profileId)}`);
+      } catch (error) {
+        // Already gone. Callers that treat every throw as "still there" would
+        // keep the sealed login forever.
+        if (error instanceof BrowserUseApiError && error.status === 404) return;
+        throw error;
+      }
     },
     async createBrowser(input) {
       const browser = await call<{ id: string; cdpUrl?: string | null }>('POST', '/browsers', {

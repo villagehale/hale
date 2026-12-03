@@ -8,10 +8,12 @@ import { users } from './users.js';
  *
  * One row per family and provider host. `storage_state_ciphertext` is an
  * AES-256-GCM blob (APP_ENCRYPTION_KEY) of cookies and local storage only. It
- * is never a password. The row is deleted when the parent confirms they are in,
- * or by the hourly delete sweep once `expires_at` (plan-scoped, hard max 45 days)
- * passes. The
- * Browser Use profile seeded from it is deleted with it.
+ * is never a password. The row is deleted once the parent is in and no other
+ * offer for that host still needs the login, or by the hourly delete sweep
+ * once `expires_at` passes. The Browser Use profile is deleted on recapture,
+ * before an erasure drops the row, and with that row. A profile id is stored
+ * only after the login is loaded into it. A 404 from Browser Use counts as
+ * already gone.
  */
 export const providerSignupSessions = pgTable(
   'provider_signup_sessions',
@@ -26,7 +28,7 @@ export const providerSignupSessions = pgTable(
     /** Provider host the cookies belong to, normalized by `signupProviderHost`. */
     providerHost: text('provider_host').notNull(),
     storageStateCiphertext: text('storage_state_ciphertext').notNull(),
-    /** Browser Use profile seeded from this state. Deleted with the row. */
+    /** Browser Use profile the login was loaded into. Null until that load succeeds. */
     browserUseProfileId: text('browser_use_profile_id'),
     capturedAt: timestamp('captured_at', { withTimezone: true }).notNull(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),

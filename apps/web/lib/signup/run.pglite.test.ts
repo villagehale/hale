@@ -21,7 +21,7 @@ import {
   runBrowserUseSignup,
 } from './browser-use/engine';
 import { REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV } from './browser-use/flag';
-import { storeProviderSession } from './browser-use/vault';
+import { recordBrowserUseProfile, storeProviderSession } from './browser-use/vault';
 import { SHAREABLE_SIGNUP_FIELDS, signupProviderHost } from './consent';
 import { authorizedSignupHandler } from './handler';
 import {
@@ -1293,6 +1293,10 @@ describe('authorized signup runner', () => {
       vi.stubEnv('MAX_ENTITLEMENTS_ENABLED', '');
     });
 
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
     async function withProviderSession(
       seeded: { familyId: string; parentUserId: string },
       providerHost = 'anc.ca.apm.activecommunities.com',
@@ -1636,6 +1640,60 @@ describe('authorized signup runner', () => {
         .from(schema.authorizedSignupOffers)
         .where(eq(schema.authorizedSignupOffers.familyId, seeded.familyId));
       expect(offer?.status).toBe('handed_back');
+    });
+
+    it('deletes the remote profile once a confirmation number says the parent is in', async () => {
+      const seeded = await familyWithOffer({
+        ageMonths: 36,
+        url: ACTIVENET,
+        approvedPriceCents: 9800,
+      });
+      await withProviderSession(seeded);
+      const [session] = await db.database
+        .select({
+          id: schema.providerSignupSessions.id,
+          parentUserId: schema.providerSignupSessions.parentUserId,
+          capturedAt: schema.providerSignupSessions.capturedAt,
+        })
+        .from(schema.providerSignupSessions)
+        .where(eq(schema.providerSignupSessions.familyId, seeded.familyId));
+      await recordBrowserUseProfile(db.database, {
+        sessionRowId: session?.id as string,
+        profileId: 'profile-confirmed',
+        parentUserId: session?.parentUserId as string,
+        capturedAt: session?.capturedAt as Date,
+      });
+      const calls: string[] = [];
+      vi.stubEnv('BROWSER_USE_API_KEY', 'test-key');
+      vi.stubEnv('SIGNUP_VERIFIED_CONFIRMATION_ENABLED', '');
+      vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+        const target = String(url);
+        calls.push(`${init?.method ?? 'GET'} ${target}`);
+        if (target.startsWith('https://api.browser-use.com/') && init?.method === 'DELETE') {
+          return new Response(null, { status: 204 });
+        }
+        throw new Error('unexpected fetch');
+      });
+      const run = vi.fn(async () => ({
+        ...CHECKOUT,
+        outcome: 'completed' as const,
+        liveViewUrl: null,
+        confirmationNumber: 'R-100',
+        amountChargedCents: 9800,
+      }));
+      const result = await runAuthorizedSignup(db.database, await yes(seeded), {
+        browserUseSignup: { run },
+      });
+      expect(result.outcome).toBe('completed');
+      expect(calls).toEqual([
+        'DELETE https://api.browser-use.com/api/v4/profiles/profile-confirmed',
+      ]);
+      const left = await db.database
+        .select({ id: schema.providerSignupSessions.id })
+        .from(schema.providerSignupSessions)
+        .where(eq(schema.providerSignupSessions.familyId, seeded.familyId));
+      expect(left).toEqual([]);
+      vi.unstubAllGlobals();
     });
 
     it('returns needs_login without calling Browser Use when no session was captured', async () => {

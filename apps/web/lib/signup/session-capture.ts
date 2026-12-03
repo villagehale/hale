@@ -14,7 +14,7 @@ import { signupProviderHost } from './consent';
 
 export type CaptureProviderSessionResult =
   | { ok: true; id: string; expiresAt: Date; providerHost: string }
-  | { ok: false; reason: 'invalid_state' | 'invalid_host' };
+  | { ok: false; reason: 'invalid_state' | 'invalid_host' | 'remote_pending' };
 
 export async function captureProviderSession(
   database: Database,

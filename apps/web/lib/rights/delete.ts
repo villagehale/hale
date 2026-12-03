@@ -33,6 +33,14 @@ import {
   recordErasureGoogleUnconfirmed,
   releaseErasedCrisisMarks,
 } from '../monitoring/failure-page.js';
+import {
+  type PortalLoginWait,
+  emptyPortalLoginWait,
+  notePortalLoginWait,
+  pagePortalLogins,
+  releasePortalLogins,
+  remoteProfileDeleterFromEnv,
+} from '../signup/browser-use/vault.js';
 import { type OrphanSweepSummary, runOrphanUserSweep } from './orphan-users.js';
 import { recordStrandedPeople } from './stranded-people.js';
 
@@ -253,6 +261,9 @@ export interface DeletionSweepSummary {
     unboundLeft: number;
     page: FailurePageCounts | 'nothing_to_page' | 'page_failed';
   };
+  /** Families kept because a portal login at Browser Use could not be deleted. The remote
+   * profile goes before the row. Named, never folded into `erased`. */
+  portalLogins: PortalLoginWait;
 }
 
 /** A Google row of a due family. Past the wait, `google_unconfirmed` is a revoke Google
@@ -436,6 +447,14 @@ export async function runDeletionSweep(
   // Everything below runs on `familyIds`, the families this run deletes, and never on one
   // it keeps.
   const familyIds: string[] = [];
+  const portalLogins = emptyPortalLoginWait();
+  const portalRemote = remoteProfileDeleterFromEnv();
+  const portalBlocksErase = async (familyId: string): Promise<boolean> => {
+    const released = await releasePortalLogins(database, { familyId }, portalRemote);
+    if (released.status === 'clear') return false;
+    notePortalLoginWait(portalLogins, released);
+    return true;
+  };
   const google: ErasureGoogleRow[] = [];
   let googleRevokePending = 0;
   let googleEndFailed = 0;
@@ -476,6 +495,7 @@ export async function runDeletionSweep(
     const waiting = settled === null || settled.some((row) => row.google === 'pending_retry');
     if (!waiting) {
       google.push(...(settled ?? []).map(({ push: _push, ...row }) => row));
+      if (await portalBlocksErase(familyId)) continue;
       familyIds.push(familyId);
       continue;
     }
@@ -485,6 +505,7 @@ export async function runDeletionSweep(
       google.push(...(settled ?? []).map(({ push: _push, ...row }) => row));
       continue;
     }
+    if (await portalBlocksErase(familyId)) continue;
     erasedPastWait.set(familyId, {
       unconfirmed: settled === null ? 0 : 1,
       endFailed: settled === null ? 1 : 0,
@@ -594,6 +615,7 @@ export async function runDeletionSweep(
       );
     }
   }
+  await pagePortalLogins(database, portalLogins);
   return {
     erased: familyIds.length,
     purgedObjects,
@@ -604,5 +626,6 @@ export async function runDeletionSweep(
     orphans,
     undecodableIntake,
     erasureBilling,
+    portalLogins,
   };
 }

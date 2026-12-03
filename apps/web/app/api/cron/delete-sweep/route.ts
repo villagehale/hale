@@ -163,6 +163,10 @@ export const GET = cronRoute('delete-sweep', async () => {
     // wait, the page that went to #ops, and each Google row's outcome.
     console.info(google, 'cron/delete-sweep: google grants of families due for erasure');
   }
+  if (summary && (summary.portalLogins.unanswered > 0 || summary.portalLogins.notConfigured > 0)) {
+    // Counts only (rule #1): never a host, a family, or a profile id.
+    console.info(summary.portalLogins, 'cron/delete-sweep: portal logins still at browser use');
+  }
   if (summary && summary.orphans.swept > 0) {
     // Counts only, never an id of the person the row is about (rule #1). Logged on its
     // own line because it is a different erasure with a different subject: the family
@@ -236,6 +240,7 @@ export const GET = cronRoute('delete-sweep', async () => {
             erased: summary.erased,
             purgedObjects: summary.purgedObjects,
             orphans: summary.orphans,
+            portalLogins: summary.portalLogins,
             google,
           }
         : { deletionSweep: sweep }),

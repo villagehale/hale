@@ -444,6 +444,9 @@ export const OPS_PAGE_VOCABULARY = {
   /** VIL-820 · people whose household was erased and whose account is still not closed after
    * STRANDED_WAIT_PAGE_MS (rights/stranded-people.ts). `count` is how many. */
   erased_person_waiting: {},
+  /** VIL-844 · a portal login at Browser Use could not be deleted, so the family or the
+   * person stays. `count` is how many. No email. */
+  erasure_portal_login: { reason: ['unanswered', 'not_configured'] },
   // VIL-905 / VIL-907. A parent got no real answer. `ref` is the incident or the family.
   agent_no_answer: {
     lane: ['coach', 'claim_read'],
@@ -526,7 +529,11 @@ type OpsPagePerRefSite = (typeof OPS_PAGE_PER_REF)[number];
 
 /** Sites paged once a UTC day rather than once an hour: a silent loop stays silent, and a
  * person waiting stays waiting, until someone acts. */
-const OPS_PAGE_DAILY: readonly OpsPageSite[] = ['loop_silent', 'erased_person_waiting'];
+const OPS_PAGE_DAILY: readonly OpsPageSite[] = [
+  'loop_silent',
+  'erased_person_waiting',
+  'erasure_portal_login',
+];
 
 /** Sites paged once a Toronto calendar month: the cap they are about resets with it. */
 const OPS_PAGE_MONTHLY: readonly OpsPageSite[] = [

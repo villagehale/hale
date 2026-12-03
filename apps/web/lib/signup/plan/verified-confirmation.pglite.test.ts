@@ -12,7 +12,7 @@ import {
 } from '~/lib/loop/reminders/run';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
 import type { BrowserUsePlanInput, BrowserUsePlanResult } from '../browser-use/plan-engine';
-import { storeProviderSession } from '../browser-use/vault';
+import { recordBrowserUseProfile, storeProviderSession } from '../browser-use/vault';
 import { SIGNUP_VERIFIED_CONFIRMATION_ENABLED_ENV } from '../flag';
 import { recordSignupOffer } from '../store';
 import { REGISTRATION_PLAN_RUN_ENABLED_ENV } from './flag';
@@ -214,6 +214,53 @@ describe('a registration is confirmed from the provider page (VIL-873)', () => {
       .from(schema.activityBookings)
       .where(eq(schema.activityBookings.familyId, family.familyId));
     expect(bookings).toEqual([]);
+  });
+
+  it('flag off: a confirmed plan deletes the portal login and sends no email', async () => {
+    vi.stubEnv(SIGNUP_VERIFIED_CONFIRMATION_ENABLED_ENV, '');
+    const family = await familyWithPlan();
+    const [session] = await db.database
+      .select({
+        id: schema.providerSignupSessions.id,
+        parentUserId: schema.providerSignupSessions.parentUserId,
+        capturedAt: schema.providerSignupSessions.capturedAt,
+      })
+      .from(schema.providerSignupSessions)
+      .where(eq(schema.providerSignupSessions.familyId, family.familyId));
+    await recordBrowserUseProfile(db.database, {
+      sessionRowId: session?.id as string,
+      profileId: 'profile-plan',
+      parentUserId: session?.parentUserId as string,
+      capturedAt: session?.capturedAt as Date,
+    });
+    const calls: { method: string; url: string }[] = [];
+    vi.stubEnv('BROWSER_USE_API_KEY', 'test-key');
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      const target = String(url);
+      calls.push({ method: init?.method ?? 'GET', url: target });
+      if (target.startsWith('https://api.browser-use.com/') && init?.method === 'DELETE') {
+        return new Response(null, { status: 204 });
+      }
+      throw new Error('unexpected fetch');
+    });
+    const { runner } = runnerCallingPage(PAID);
+    const wired = deps(runner);
+    await runDueSignupPlans(db.database, { now: NOW }, wired.deps);
+    expect(wired.notices[0]).toMatchObject({
+      outcome: 'completed',
+      confirmationNumber: 'R-55120',
+    });
+    expect(calls).toEqual([
+      {
+        method: 'DELETE',
+        url: 'https://api.browser-use.com/api/v4/profiles/profile-plan',
+      },
+    ]);
+    const sessions = await db.database
+      .select({ id: schema.providerSignupSessions.id })
+      .from(schema.providerSignupSessions)
+      .where(eq(schema.providerSignupSessions.familyId, family.familyId));
+    expect(sessions).toEqual([]);
   });
 
   it('flag on, no page: the parent is not told they are registered', async () => {
