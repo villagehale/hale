@@ -261,6 +261,25 @@ describe('runReminderCron — Phase B fire (the check-at-send trust gate)', () =
     expect(result).toMatchObject({ fired: 0 });
   });
 
+  it('still sends when the registered-opening lookup cannot run', async () => {
+    vi.stubEnv('LOOP_SEND_ENABLED', 'true');
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const { deps, enqueued, marked } = makeDeps({
+      loadDueReminders: async () => [dueRow()],
+      loadEvent: async () => liveEvent(),
+    });
+    const result = await runReminderCron({} as never, deps, NOW_T1H);
+
+    expect(enqueued).toHaveLength(1);
+    expect(marked).toEqual([{ id: 'r1', status: 'scheduled', reason: 'send_pending' }]);
+    expect(result).toMatchObject({ fired: 1, suppressed: 0 });
+    expect(info).toHaveBeenCalledWith(
+      { familyId: 'fam-1', fault: 'TypeError', skipped: 'lookup_failed' },
+      'reminder: registered-opening lookup failed, not suppressed',
+    );
+    info.mockRestore();
+  });
+
   it('routes a suppress decision to suppressed status (started)', async () => {
     vi.stubEnv('LOOP_SEND_ENABLED', 'true');
     // started: the event has already begun (startsAt ≤ now).

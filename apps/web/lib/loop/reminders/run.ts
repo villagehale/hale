@@ -877,11 +877,29 @@ async function fireDueReminders(
   let cancelled = 0;
   let heldLaneOff = 0;
   let heldNoKidVerdict = 0;
-  const registeredOpens = new Map<string, Promise<Set<number>>>();
-  const alreadyRegisteredFor = (familyId: string): Promise<Set<number>> => {
+  const registeredOpens = new Map<
+    string,
+    Promise<{ kind: 'known'; instants: Set<number> } | { kind: 'lookup_failed' }>
+  >();
+  const alreadyRegisteredFor = (
+    familyId: string,
+  ): Promise<{ kind: 'known'; instants: Set<number> } | { kind: 'lookup_failed' }> => {
     const cached = registeredOpens.get(familyId);
     if (cached) return cached;
-    const loaded = registeredOpeningInstants(db, familyId);
+    const loaded = registeredOpeningInstants(db, familyId).then(
+      (instants) => ({ kind: 'known' as const, instants }),
+      (err: unknown) => {
+        console.info(
+          {
+            familyId,
+            fault: err instanceof Error ? err.name : 'unknown',
+            skipped: 'lookup_failed',
+          },
+          'reminder: registered-opening lookup failed, not suppressed',
+        );
+        return { kind: 'lookup_failed' as const };
+      },
+    );
     registeredOpens.set(familyId, loaded);
     return loaded;
   };
@@ -909,8 +927,9 @@ async function fireDueReminders(
       offset: row.offset,
       now,
     });
+    const opens = event !== null ? await alreadyRegisteredFor(row.familyId) : null;
     const alreadyRegistered =
-      event !== null && (await alreadyRegisteredFor(row.familyId)).has(event.startsAt.getTime());
+      event !== null && opens?.kind === 'known' && opens.instants.has(event.startsAt.getTime());
     const decision = classifyReminder(
       { eventRef: row.eventRef, offset: row.offset, fireAt: row.fireAt },
       event,
