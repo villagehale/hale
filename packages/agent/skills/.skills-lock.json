@@ -783,6 +783,10 @@
     "file": "shared-group-voice.md",
     "sha256": "eb4a41467bc4b1315806d27d2ddf110533fa0c5cba8a3e536eab02dc249e1ae4"
   },
+  "signup-approval-ask.md": {
+    "file": "signup-approval-ask.md",
+    "sha256": "ac27f08d37b9fdaae288fe71913d90a14ec25e95f43e325465a0a14896277ff3"
+  },
   "signup-consent.md": {
     "file": "signup-consent.md",
     "sha256": "76678bac92e640e4df07fdf1b6b526573c83a89c5a0e1d7e299ec690c50079a7"

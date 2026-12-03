@@ -1,43 +1,40 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { SIGNUP_OFFER_SENTENCE_FR, SIGNUP_OFFER_SENTENCE_TODO, signupTryOffer } from './offer-copy';
+
+/**
+ * The locked offer sentences are gone (VIL-927). What a parent is asked is written
+ * by the model. These strings stay here so the deletion is something a test can see.
+ */
+const SIGNUP_OFFER_SENTENCE_TODO =
+  "It's {price}. Want me to try signing you up? I'll stop and hand it back if it asks for payment or a login.";
+const SIGNUP_OFFER_SENTENCE_FR =
+  "C'est {price}. Tu veux que j'essaie de t'inscrire? Je m'arrete et je te le remets si on demande un paiement ou une connexion.";
 
 const DIR = fileURLToPath(new URL('.', import.meta.url));
 
-describe('signup offer sentence', () => {
-  it('is the locked offer and leaves only with a parent-approved price', () => {
-    expect(SIGNUP_OFFER_SENTENCE_TODO).toBe(
-      "It's {price}. Want me to try signing you up? I'll stop and hand it back if it asks for payment or a login.",
-    );
-    expect(SIGNUP_OFFER_SENTENCE_FR).toBe(
-      "C'est {price}. Tu veux que j'essaie de t'inscrire? Je m'arrete et je te le remets si on demande un paiement ou une connexion.",
-    );
-    expect(SIGNUP_OFFER_SENTENCE_TODO).toMatch(/^[\x20-\x7E]+$/);
-    expect(SIGNUP_OFFER_SENTENCE_FR).toMatch(/^[\x20-\x7E]+$/);
-    expect(signupTryOffer({ language: 'en', price: '$40', priceApproved: false })).toEqual({
-      body: "It's $40. Want me to try signing you up? I'll stop and hand it back if it asks for payment or a login.",
-      mayLeave: false,
-    });
-    expect(signupTryOffer({ language: 'en', price: '$40', priceApproved: true }).mayLeave).toBe(
-      true,
-    );
-    expect(signupTryOffer({ language: 'zh', price: '$40', priceApproved: true })).toEqual({
-      body: '',
-      mayLeave: false,
-    });
-    expect(signupTryOffer({ language: 'fr', price: '40 $', priceApproved: true }).body).toBe(
-      "C'est 40 $. Tu veux que j'essaie de t'inscrire? Je m'arrete et je te le remets si on demande un paiement ou une connexion.",
-    );
-    const files = readdirSync(DIR).filter(
-      (name) => name.endsWith('.ts') && !name.endsWith('.test.ts') && name !== 'offer-copy.ts',
-    );
-    expect(files).toContain('run.ts');
-    expect(files).toContain('copy.ts');
-    for (const name of files) {
-      const source = readFileSync(`${DIR}${name}`, 'utf8');
-      expect(source, name).not.toContain('TODO-Design');
-      expect(source, name).not.toContain(SIGNUP_OFFER_SENTENCE_TODO);
+function sources(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const path = `${dir}${name}`;
+    if (statSync(path).isDirectory()) sources(`${path}/`, out);
+    else if (name.endsWith('.ts') && !name.endsWith('.test.ts')) out.push(path);
+  }
+  return out;
+}
+
+describe('the locked signup offer sentence is gone', () => {
+  it('is not in any production signup source', () => {
+    const files = sources(DIR);
+    expect(files.some((path) => path.endsWith('/run.ts'))).toBe(true);
+    expect(files.some((path) => path.endsWith('/copy.ts'))).toBe(true);
+    expect(files.some((path) => path.endsWith('/offer-copy.ts'))).toBe(false);
+    for (const path of files) {
+      const source = readFileSync(path, 'utf8');
+      expect(source, path).not.toContain('TODO-Design');
+      expect(source, path).not.toContain(SIGNUP_OFFER_SENTENCE_TODO);
+      expect(source, path).not.toContain(SIGNUP_OFFER_SENTENCE_FR);
+      expect(source, path).not.toContain('signupTryOffer');
+      expect(source, path).not.toContain('offer-copy');
     }
   });
 });

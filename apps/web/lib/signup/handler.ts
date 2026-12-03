@@ -9,17 +9,43 @@ import { loadLiveAsks } from './asks';
 import { AUTHORIZED_SIGNUP_TEMPLATE_KEY } from './copy';
 import { authorizedSignupEnabled } from './flag';
 import type { GroupSignupDelivery } from './report';
-import { type SignupRunDeps, runAuthorizedSignup } from './run';
+import {
+  type SignupRunDeps,
+  type SignupRunInput,
+  type SignupRunResult,
+  runAuthorizedSignup,
+} from './run';
 import { loadLastAsked } from './store';
 import type { SignupBrowser } from './types';
 
 export interface AuthorizedSignupHandlerDeps
   extends Pick<
     SignupRunDeps,
-    'consentReader' | 'outcomeWriter' | 'planReader' | 'planWriter' | 'takeBackReader'
+    | 'consentReader'
+    | 'outcomeWriter'
+    | 'planReader'
+    | 'planWriter'
+    | 'takeBackReader'
+    | 'approvalAsk'
+    | 'announce'
+    | 'quiet'
   > {
   browser?: SignupBrowser | null;
   deliverGroup?: (input: GroupSignupDelivery) => Promise<'sent' | 'failed' | 'already_sent'>;
+}
+
+export interface SignupSignalApproval {
+  familyId: string;
+  parentUserId: string;
+  /** Empty. A tapback stores no fake "yes" in the ledger. */
+  body: string;
+  inboundChannelMessageId: string | null;
+  now: Date;
+  structuredReading: NonNullable<SignupRunInput['structuredReading']>;
+  askSurface: 'tapback' | 'poll';
+  offerId: string;
+  approvedByFirstName?: string | null;
+  existingThread?: boolean;
 }
 
 /**
@@ -31,7 +57,9 @@ export interface AuthorizedSignupHandlerDeps
  */
 export function authorizedSignupHandler(
   deps: AuthorizedSignupHandlerDeps = {},
-): DeterministicHandler {
+): DeterministicHandler & {
+  approveSignal(database: Database, input: SignupSignalApproval): Promise<SignupRunResult>;
+} {
   return {
     name: 'authorized_signup',
     // Any live ask of theirs: which one a text answers is the consent model's to read, so
@@ -68,6 +96,11 @@ export function authorizedSignupHandler(
         },
         {
           ...deps,
+          announce:
+            deps.announce ??
+            (async (bubbles) => {
+              for (const bubble of bubbles) await ctx.send(bubble);
+            }),
           declineSeat: () =>
             declinePrivilegedGroupSeat(database, {
               familyId: ctx.familyId,
@@ -85,6 +118,32 @@ export function authorizedSignupHandler(
         stamp: result.deliverOnThread ? result.stamp : undefined,
         templateKey: AUTHORIZED_SIGNUP_TEMPLATE_KEY,
       };
+    },
+    async approveSignal(database, input) {
+      return runAuthorizedSignup(
+        database,
+        {
+          familyId: input.familyId,
+          parentUserId: input.parentUserId,
+          body: input.body,
+          inboundChannelMessageId: input.inboundChannelMessageId,
+          existingThread: input.existingThread ?? true,
+          now: input.now,
+          structuredReading: input.structuredReading,
+          askSurface: input.askSurface,
+          offerId: input.offerId,
+          ...(input.approvedByFirstName ? { approvedByFirstName: input.approvedByFirstName } : {}),
+        },
+        {
+          ...deps,
+          declineSeat: () =>
+            declinePrivilegedGroupSeat(database, {
+              familyId: input.familyId,
+              userId: input.parentUserId,
+              capability: 'signup',
+            }),
+        },
+      );
     },
   };
 }

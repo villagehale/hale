@@ -17,6 +17,7 @@ vi.mock('~/lib/signup/plan/prep', () => ({
 vi.mock('~/lib/signup/plan/notice', () => ({
   signupPlanDepsFromEnv: (...a: unknown[]) => depsMock(...a),
   signupPlanPrepDepsFromEnv: (...a: unknown[]) => prepDepsMock(...a),
+  deliverSignupApprovalNote: vi.fn(),
 }));
 vi.mock('~/lib/signup/run-record', () => ({
   recordSignupRuns: (...a: unknown[]) => recordMock(...a),

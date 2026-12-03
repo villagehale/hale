@@ -150,6 +150,34 @@ export const authorizedSignupOffers = pgTable(
     authorizedSessionId: text('authorized_session_id'),
     /** The inbound channel_messages id, never the body. */
     authorizingMessageId: text('authorizing_message_id'),
+    /**
+     * VIL-927 · who said yes. In a group that can be either seated parent, so it is not
+     * always `parent_user_id` (the parent Hale asked). Null until a yes is recorded.
+     */
+    authorizingParentUserId: uuid('authorizing_parent_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    /**
+     * Outbound Linq ids a like or love tapback may answer. The link-preview bubble is
+     * not one of them. Empty: this ask has no tapback target (a row from before the column).
+     */
+    askProviderMessageIds: text('ask_provider_message_ids').array().notNull().default([]),
+    /** The one session the ask proposed, when there was exactly one open. */
+    proposedSessionId: text('proposed_session_id'),
+    /**
+     * The price the ask showed, in cents. Null on a row from before the column, and on
+     * an ask whose open sessions do not share one price: a yes then binds the session's
+     * own listed price. A mismatch with that session re-asks.
+     */
+    shownPriceCents: integer('shown_price_cents'),
+    /** When a pending ask with no yes is handed back. Silence is not a yes. */
+    replyBy: timestamp('reply_by', { withTimezone: true }),
+    /** When the one reminder may go. Null: no reminder. */
+    reminderAt: timestamp('reminder_at', { withTimezone: true }),
+    /** Set once the reminder was attempted. A second reminder is not sent. */
+    remindedAt: timestamp('reminded_at', { withTimezone: true }),
+    /** The ask went to the household group, so a yes in that group can bind it. */
+    askedInGroup: boolean('asked_in_group').notNull().default(false),
     /** Browser Use session cost in USD (model, search, browser, proxy), once its browser stopped. */
     browserUseCostUsd: numeric('browser_use_cost_usd', { precision: 12, scale: 6 }),
     /**
@@ -222,6 +250,10 @@ export const authorizedSignupOffers = pgTable(
     plannedIdx: index('authorized_signup_offers_planned_idx')
       .on(table.planOpensAt)
       .where(sql`${table.status} = 'planned'`),
+    askMessagesIdx: index('authorized_signup_offers_ask_messages_idx').using(
+      'gin',
+      table.askProviderMessageIds,
+    ),
   }),
 );
 

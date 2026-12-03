@@ -3,6 +3,7 @@ import { deriveStage } from '@hale/types';
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { spendMonth } from '~/lib/memory/period';
 import { pageOps } from '~/lib/monitoring/failure-page';
+import { approvalWindow } from './approval';
 import { redactSignupAudit } from './audit';
 import type { BrowserUseApi } from './browser-use/client';
 import { registrationMonthlySpendCapEnabled } from './browser-use/flag';
@@ -236,6 +237,15 @@ export class AskOrderUnmarked extends Error {
 export type SendStamp = () => Promise<(channelMessageId: string) => Promise<AskStampOutcome>>;
 
 /**
+ * Whether this bubble is the ask a tapback may answer.
+ * `replace` drops the previous ask-message ids. `append` adds one (a numbered
+ * option bubble). The link preview is not stamped, so a tapback on it is not a yes.
+ */
+export interface AskTarget {
+  mode: 'replace' | 'append';
+}
+
+/**
  * The stamp for a text about these asks (the offer, a question back, a notice, a receipt).
  *
  * Before the transport call, in one transaction, it draws the next number from
@@ -257,10 +267,10 @@ export type SendStamp = () => Promise<(channelMessageId: string) => Promise<AskS
  * started first, though the carrier may deliver the other first. The window is one carrier
  * call, and both texts are Hale's about the parent's own asks.
  */
-export function askStamp(database: Database, asks: AskedAbout): SendStamp {
+export function askStamp(database: Database, asks: AskedAbout, target?: AskTarget): SendStamp {
   return async () => {
     const seq = await markAskInFlight(database, asks);
-    return (channelMessageId) => keepAskNumber(database, asks, seq, channelMessageId);
+    return (channelMessageId) => keepAskNumber(database, asks, seq, channelMessageId, target);
   };
 }
 
@@ -330,6 +340,7 @@ async function keepAskNumber(
   asks: AskedAbout,
   seq: number,
   channelMessageId: string,
+  target?: AskTarget,
 ): Promise<AskStampOutcome> {
   let failure: unknown = null;
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -354,6 +365,7 @@ async function keepAskNumber(
               or(isNull(offers.lastAskedSeq), lt(offers.lastAskedSeq, seq)),
             ),
           );
+        if (target) await rememberAskTarget(tx, asks, channelMessageId, target);
         await tx
           .delete(uncertain)
           .where(
@@ -370,6 +382,83 @@ async function keepAskNumber(
     }
   }
   return keepMissed(database, asks, failure);
+}
+
+/**
+ * The bubble that just went is the ask a tapback may answer, and the price and
+ * session it showed are what a yes has to match. Pending rows only: a plan that
+ * has already left `pending` is not a tapback target.
+ */
+async function rememberAskTarget(
+  database: Database,
+  asks: AskedAbout,
+  channelMessageId: string,
+  target: AskTarget,
+): Promise<void> {
+  const messages = schema.channelMessages;
+  const offers = schema.authorizedSignupOffers;
+  const [message] = await database
+    .select({
+      providerMessageId: messages.providerMessageId,
+      inGroup: messages.inGroup,
+    })
+    .from(messages)
+    .where(and(eq(messages.id, channelMessageId), eq(messages.familyId, asks.familyId)))
+    .limit(1);
+  const rows = await database
+    .select({
+      id: offers.id,
+      sessions: offers.sessions,
+      askProviderMessageIds: offers.askProviderMessageIds,
+    })
+    .from(offers)
+    .where(
+      and(
+        inArray(offers.id, [...asks.offerIds]),
+        eq(offers.familyId, asks.familyId),
+        eq(offers.status, 'pending'),
+      ),
+    );
+  const now = new Date();
+  const providerId = message?.providerMessageId ?? null;
+  for (const row of rows) {
+    const open = row.sessions.filter((session) => !session.full);
+    const proposed = open.length === 1 ? open[0] : null;
+    const prices = [
+      ...new Set(
+        open.map((session) => session.priceCents).filter((cents): cents is number => cents != null),
+      ),
+    ];
+    const shown = proposed ? proposed.priceCents : prices.length === 1 ? (prices[0] ?? null) : null;
+    const window =
+      target.mode === 'replace' ? approvalWindow({ now, sessions: row.sessions }) : null;
+    const askProviderMessageIds =
+      target.mode === 'replace'
+        ? providerId
+          ? [providerId]
+          : []
+        : providerId && !row.askProviderMessageIds.includes(providerId)
+          ? [...row.askProviderMessageIds, providerId]
+          : row.askProviderMessageIds;
+    await database
+      .update(offers)
+      .set({
+        askProviderMessageIds,
+        proposedSessionId: proposed?.id ?? null,
+        shownPriceCents: shown,
+        askedInGroup: message?.inGroup === true,
+        ...(window
+          ? { replyBy: window.replyBy, reminderAt: window.reminderAt, remindedAt: null }
+          : {}),
+      })
+      .where(
+        and(
+          eq(offers.id, row.id),
+          eq(offers.familyId, asks.familyId),
+          eq(offers.status, 'pending'),
+        ),
+      );
+  }
 }
 
 /**
@@ -475,6 +564,12 @@ export async function loadLastAsked(
 export interface PendingSignupOffer extends SignupOffer, AskOrder {
   activityLabel: string | null;
   providerHost: string;
+  /** Linq ids a like or love on this ask may answer. Empty on a row from before VIL-927. */
+  askProviderMessageIds: string[];
+  proposedSessionId: string | null;
+  shownPriceCents: number | null;
+  askedInGroup: boolean;
+  replyBy: Date | null;
 }
 
 /** Every pending ask of the family, in {@link AskOrder}. Several can be open at once. */
@@ -503,6 +598,11 @@ export async function loadPendingOffers(
             approvedPriceCents: row.approvedPriceCents,
             activityLabel: row.activityLabel,
             providerHost: row.providerHost,
+            askProviderMessageIds: row.askProviderMessageIds,
+            proposedSessionId: row.proposedSessionId,
+            shownPriceCents: row.shownPriceCents,
+            askedInGroup: row.askedInGroup,
+            replyBy: row.replyBy,
             lastAskedSeq: row.lastAskedSeq,
             createdAt: row.createdAt,
           },
@@ -561,6 +661,12 @@ export async function markOffer(
     status: 'submitting' | 'completed' | 'handed_back';
     sessionId?: string | null;
     messageId?: string | null;
+    /**
+     * The yes already wrote `authorizing_message_id` while the row was pending.
+     * The move to `submitting` lands only if that id is still this yes, so a
+     * removed tapback in between keeps the browser closed.
+     */
+    matchAuthorizingMessage?: boolean;
     now: Date;
   },
 ): Promise<boolean> {
@@ -581,6 +687,9 @@ export async function markOffer(
           eq(schema.authorizedSignupOffers.id, input.offerId),
           eq(schema.authorizedSignupOffers.familyId, input.familyId),
           eq(schema.authorizedSignupOffers.status, input.from),
+          input.matchAuthorizingMessage && input.messageId
+            ? eq(schema.authorizedSignupOffers.authorizingMessageId, input.messageId)
+            : undefined,
         ),
       )
       .returning({ id: schema.authorizedSignupOffers.id });
@@ -590,6 +699,222 @@ export async function markOffer(
     if (isOneSubmittingViolation(err)) return false;
     throw err;
   }
+}
+
+function pendingOfferFrom(
+  row: typeof schema.authorizedSignupOffers.$inferSelect,
+): PendingSignupOffer {
+  return {
+    id: row.id,
+    familyId: row.familyId,
+    childId: row.childId,
+    parentUserId: row.parentUserId,
+    activityKey: row.activityKey,
+    registrationUrl: row.registrationUrl,
+    sessions: row.sessions,
+    approvedPriceCents: row.approvedPriceCents,
+    activityLabel: row.activityLabel,
+    providerHost: row.providerHost,
+    askProviderMessageIds: row.askProviderMessageIds,
+    proposedSessionId: row.proposedSessionId,
+    shownPriceCents: row.shownPriceCents,
+    askedInGroup: row.askedInGroup,
+    replyBy: row.replyBy,
+    lastAskedSeq: row.lastAskedSeq,
+    createdAt: row.createdAt,
+  };
+}
+
+/** The pending ask with this id, whoever Hale asked. A co-parent's tapback uses this. */
+export async function loadPendingOfferForFamily(
+  database: Database,
+  familyId: string,
+  offerId: string,
+): Promise<PendingSignupOffer | null> {
+  const offers = schema.authorizedSignupOffers;
+  const [row] = await database
+    .select()
+    .from(offers)
+    .where(and(eq(offers.familyId, familyId), eq(offers.id, offerId), eq(offers.status, 'pending')))
+    .limit(1);
+  if (!row || row.familyId !== familyId || row.id !== offerId || row.status !== 'pending')
+    return null;
+  return pendingOfferFrom(row);
+}
+
+/**
+ * The one pending or in-flight offer whose ask bubbles include this Linq id.
+ * Two rows would be ambiguous, so neither is approved.
+ */
+export async function loadOfferByAskProviderMessage(
+  database: Database,
+  providerMessageId: string,
+): Promise<(PendingSignupOffer & { status: string }) | null> {
+  if (!providerMessageId) return null;
+  const offers = schema.authorizedSignupOffers;
+  const rows = await database
+    .select()
+    .from(offers)
+    .where(sql`${offers.askProviderMessageIds} @> ARRAY[${providerMessageId}]::text[]`);
+  const row = rows.length === 1 ? rows[0] : null;
+  if (!row) return null;
+  return { ...pendingOfferFrom(row), status: row.status };
+}
+
+/** Records the yes while the offer is still pending. False when it is no longer pending. */
+export async function armSignupAuthorization(
+  database: Database,
+  input: {
+    offerId: string;
+    familyId: string;
+    messageId: string;
+    parentUserId: string;
+    now: Date;
+  },
+): Promise<boolean> {
+  const offers = schema.authorizedSignupOffers;
+  const rows = await database
+    .update(offers)
+    .set({
+      authorizingMessageId: input.messageId,
+      authorizingParentUserId: input.parentUserId,
+      updatedAt: input.now,
+    })
+    .where(
+      and(
+        eq(offers.id, input.offerId),
+        eq(offers.familyId, input.familyId),
+        eq(offers.status, 'pending'),
+      ),
+    )
+    .returning({ id: offers.id });
+  return rows.length > 0;
+}
+
+/**
+ * A like taken back before the browser opens. The offer stays pending. Once it
+ * is submitting, this does not roll the form back.
+ */
+export async function voidSignupApproval(
+  database: Database,
+  input: { offerId: string; familyId: string; now: Date },
+): Promise<'voided' | 'busy' | 'absent'> {
+  const offers = schema.authorizedSignupOffers;
+  const [row] = await database
+    .select({ status: offers.status })
+    .from(offers)
+    .where(and(eq(offers.id, input.offerId), eq(offers.familyId, input.familyId)))
+    .limit(1);
+  if (!row) return 'absent';
+  if (row.status !== 'pending') return 'busy';
+  const updated = await database
+    .update(offers)
+    .set({
+      authorizingMessageId: null,
+      authorizingParentUserId: null,
+      approvedPriceCents: null,
+      updatedAt: input.now,
+    })
+    .where(
+      and(
+        eq(offers.id, input.offerId),
+        eq(offers.familyId, input.familyId),
+        eq(offers.status, 'pending'),
+      ),
+    )
+    .returning({ id: offers.id });
+  return updated.length > 0 ? 'voided' : 'busy';
+}
+
+/** The page price changed after the yes. The old yes dies and the ask is pending again. */
+export async function reopenSignupForPrice(
+  database: Database,
+  input: {
+    offerId: string;
+    familyId: string;
+    sessionId: string;
+    priceCents: number | null;
+    now: Date;
+  },
+): Promise<boolean> {
+  const offers = schema.authorizedSignupOffers;
+  const [row] = await database
+    .select({ sessions: offers.sessions, status: offers.status })
+    .from(offers)
+    .where(
+      and(
+        eq(offers.id, input.offerId),
+        eq(offers.familyId, input.familyId),
+        eq(offers.status, 'submitting'),
+      ),
+    )
+    .limit(1);
+  if (!row || row.status !== 'submitting') return false;
+  const sessions = row.sessions.map((session) =>
+    session.id === input.sessionId && input.priceCents != null
+      ? { ...session, priceCents: input.priceCents }
+      : session,
+  );
+  const updated = await database
+    .update(offers)
+    .set({
+      status: 'pending',
+      sessions,
+      authorizingMessageId: null,
+      authorizingParentUserId: null,
+      approvedPriceCents: null,
+      shownPriceCents: input.priceCents,
+      proposedSessionId: input.sessionId,
+      askProviderMessageIds: [],
+      updatedAt: input.now,
+    })
+    .where(
+      and(
+        eq(offers.id, input.offerId),
+        eq(offers.familyId, input.familyId),
+        eq(offers.status, 'submitting'),
+      ),
+    )
+    .returning({ id: offers.id });
+  return updated.length > 0;
+}
+
+/**
+ * The session's listed price no longer matches the price the ask showed, and the
+ * browser has not opened. Clears the old ask ids so a tapback on the old bubble
+ * is not a yes for the new price.
+ */
+export async function retargetPendingPrice(
+  database: Database,
+  input: {
+    offerId: string;
+    familyId: string;
+    sessionId: string;
+    priceCents: number;
+    now: Date;
+  },
+): Promise<boolean> {
+  const offers = schema.authorizedSignupOffers;
+  const updated = await database
+    .update(offers)
+    .set({
+      shownPriceCents: input.priceCents,
+      proposedSessionId: input.sessionId,
+      approvedPriceCents: null,
+      authorizingMessageId: null,
+      authorizingParentUserId: null,
+      askProviderMessageIds: [],
+      updatedAt: input.now,
+    })
+    .where(
+      and(
+        eq(offers.id, input.offerId),
+        eq(offers.familyId, input.familyId),
+        eq(offers.status, 'pending'),
+      ),
+    )
+    .returning({ id: offers.id });
+  return updated.length > 0;
 }
 
 const ONE_SUBMITTING_INDEX = 'authorized_signup_offers_one_submitting';

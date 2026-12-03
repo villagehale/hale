@@ -53,6 +53,7 @@ import { postOpsSlack } from '~/lib/monitoring/ops-slack';
 import { RATE_LIMITS } from '~/lib/rate-limit/config';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
 import { PostgresRateLimiter } from '~/lib/rate-limit/postgres';
+import { considerSignupPoll, considerSignupReaction } from '~/lib/signup/signal';
 import { socialWatchlistEnabled } from '~/lib/social/flag';
 import { considerSocialForward } from '~/lib/social/forward';
 import { considerCarpoolTapback, considerCarpoolTurn } from './carpool';
@@ -1897,6 +1898,26 @@ const DRAWS_A_GROUP_LINE: ReadonlySet<LinqSignal['event']> = new Set([
 ]);
 
 async function answerLinqSignal(deps: LinqDoorDeps, signal: LinqSignal): Promise<Response> {
+  if (signal.event === 'reaction.added' || signal.event === 'reaction.removed') {
+    const handled = await considerSignupReaction(
+      deps.database,
+      signal,
+      deps.now?.() ?? new Date(),
+      {
+        log: deps.log,
+        countOutcome: (...counted) => deps.countOutcome(...counted),
+        typing: true,
+      },
+    );
+    if (handled) return handled;
+  }
+  if (signal.event === 'poll.vote.added') {
+    const handled = await considerSignupPoll(deps.database, signal, deps.now?.() ?? new Date(), {
+      log: deps.log,
+      countOutcome: (...counted) => deps.countOutcome(...counted),
+    });
+    if (handled) return handled;
+  }
   if (
     (signal.event === 'poll.vote.added' || signal.event === 'poll.vote.removed') &&
     signal.optionId &&
