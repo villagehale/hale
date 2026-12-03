@@ -26,9 +26,8 @@ import type { Nudge } from './nudge-decide.js';
 import type { VoicedNudge } from './nudge-voice.js';
 
 /**
- * The flag-on writer (NUDGE_MODEL_ONLY_ENABLED): when the model cannot write the nudge,
- * nothing is written and the reason is named. The fixed sentence and segment budget of
- * the flag-off path are pinned, unmodified, in nudge-voice.test.ts.
+ * The nudge writer: when the model cannot write the nudge, nothing is written and the
+ * reason is named. A good draft is what goes out, word for word.
  */
 
 const REGISTRATION: Nudge = {

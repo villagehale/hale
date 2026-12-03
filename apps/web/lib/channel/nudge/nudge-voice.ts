@@ -1,43 +1,23 @@
-import { type AgentClient, pickLane } from '@hale/agent';
-import type { Database } from '@hale/db';
 import { z } from 'zod';
 import { townLabel } from '~/lib/channel/intake/radar-voice';
-import { familySpeechLanguage } from '~/lib/channel/linq/family-outbound';
-import { loadCronSkill, loadNudgeVoiceSkill } from '~/lib/cron/skill';
-import { composeVoice, firstJsonObject } from '~/lib/loop/voice/compose';
-import { findInventedFacts } from '~/lib/loop/voice/facts-lint';
-import { forceToolJson } from '~/lib/pipeline/structured';
-import { carriesExactOptOutLine, segmentsWithOptOutReserved } from '../opt-out';
-import type { EmptySaturdayNudge, Nudge, WeekdayCareAsk } from './nudge-decide';
-import { MAX_NUDGE_SEGMENTS } from './shell';
-import {
-  WEEKDAY_ASK_MAX_TOKENS,
-  WEEKDAY_ASK_TOOL,
-  WEEKDAY_ASK_TOOL_SCHEMA,
-  readWeekdayAsk,
-  weekdayAskContext,
-} from './weekday-ask-tools';
+import { firstJsonObject } from '~/lib/loop/voice/compose';
+import type { Nudge, WeekdayCareAsk } from './nudge-decide';
 
 /**
- * VIL-239 · M4 — COMPOSE: the decision object, said out loud in Hale's voice.
+ * VIL-239 · M4 — the facts and the parse the nudge writer uses.
  *
- * ONE model call, and it writes only WORDS. Every fact — the town, the open time, the
- * venue, the day, the kids' names, the weather claim — is injected by DECIDE, and the
- * composed message is checked back against those facts before it is allowed near a
- * parent. The model cannot invent a venue Hale never found, because a message carrying
- * one is discarded and the DETERMINISTIC render goes out in its place.
+ * The model writes only WORDS. Every fact — the town, the open time, the venue, the
+ * day, the kids' names, the weather claim — is injected by DECIDE, and the composed
+ * message is checked back against those facts before it is allowed near a parent. A
+ * message that invents a venue Hale never found is discarded, and nothing is sent.
  *
- * The one addition over M3's shape, and it is the reason this file is not just a copy:
- * this message is UNSOLICITED. The opt-out line (lib/channel/opt-out.ts) is not the
+ * This message is UNSOLICITED. The opt-out line (lib/channel/opt-out.ts) is not the
  * model's to write — a composed message that includes it is rejected. The sender no
- * longer appends it (founder decision, 2026-10-01).
+ * longer appends it (founder decision, 2026-10-01). The writer that calls the model
+ * lives in model-only.ts.
  */
 
 export const VOICE_MAX_TOKENS = 300;
-
-// Re-exported so every existing importer keeps its import path: these moved to ./shell
-// only to break the cycle between this file and the static health renderer.
-export { MAX_NUDGE_SEGMENTS };
 
 export interface NudgeVoice {
   message: string;
@@ -57,8 +37,8 @@ export interface NudgeVoice {
  */
 export type VoicedNudge = Exclude<Nudge, WeekdayCareAsk>;
 
-/** Voice fields ONLY, strict: an unknown/extra top-level key fails the parse and the
- * caller falls back to the deterministic render. */
+/** Voice fields ONLY, strict: an unknown or extra top-level key fails the parse and
+ * the writer sends nothing. */
 const nudgeVoiceSchema = z.object({ message: z.string() }).strict();
 
 /**
@@ -167,215 +147,14 @@ export function parseNudgeVoiceAnswer(answer: string | null): NudgeVoice | null 
   return parsed.data;
 }
 
-/** Whether a composed message may be sent as-is: grounded, free of the opt-out line,
- * and inside the segment budget. The budget still reserves the old line so a message
- * that used to fit still fits; the line itself is not appended. */
-export function usableNudgeMessage(message: string, nudge: VoicedNudge): boolean {
-  if (findInventedFacts(message, nudgeFactSlots(nudge)).length > 0) return false;
-  if (carriesExactOptOutLine(message)) return false;
-  return segmentsWithOptOutReserved(message) <= MAX_NUDGE_SEGMENTS;
-}
-
-function joinNames(names: readonly string[]): string {
-  if (names.length === 0) return '';
-  if (names.length === 1) return names[0] as string;
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-}
-
-function dayLabel(day: string): string {
-  return sentenceCase(day);
-}
-
-/** Capitalize a phrase authored to sit mid-sentence, at the point it becomes the start
- * of one. `weatherFact` is written as a clause ("the weekend forecast is wet") because
- * the composer weaves it into its own sentence; the deterministic render leads with it. */
-function sentenceCase(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-/**
- * The grounded render: every fact from the decision, no model involved. It is what
- * goes out whenever the composed voice is unusable or unavailable — so an outage, a
- * bad answer, or a fabricated venue costs a parent WARMTH, never accuracy.
- *
- * DELIBERATELY a grounded terminal substitute, not a deferral: unlike the intro and
- * follow-up composers, which send nothing when they cannot compose, a nudge is
- * time-sensitive (a registration window, a dated swap), so an on-time plain render
- * beats silence. This divergence from the followup-defers doctrine is intended.
- *
- * Plain ASCII on purpose: one typographic dash would flip the whole SMS to UCS-2 and
- * halve the character budget (see sms-segments.ts).
- */
-export function renderNudgeDeterministically(nudge: Nudge): string {
-  // Weekday care and empty Saturday have no canned sentence. The writer speaks,
-  // or the send does not happen.
-  if (nudge.kind === 'weekday_care' || nudge.kind === 'empty_saturday') {
-    throw new Error(`renderNudgeDeterministically: ${nudge.kind} has no template`);
-  }
-
-  if (nudge.kind === 'registration') {
-    const who = nudge.kidNames.length > 0 ? ` for ${joinNames(nudge.kidNames)}` : '';
-    const resident = nudge.residentNote ? ` - ${nudge.residentNote}` : '';
-    // The hedge is the whole point of ageApproximate: the match rests on a ±6-month
-    // tolerance around an age the parent gave in words, so asserting the band would be
-    // asserting something Hale does not know.
-    const hedge = nudge.ageApproximate ? ' Worth a look if they are still in that band.' : '';
-    return `${townLabel(nudge.windowRef.municipality)} ${nudge.windowRef.cycleLabel} registration opens ${nudge.opensAtLocal}${who}${resident}.${hedge}`;
-  }
-
-  if (nudge.kind === 'weekday_dropin') {
-    const venue = nudge.candidateRef.venueName ? ` at ${nudge.candidateRef.venueName}` : '';
-    const kids = nudge.kidNames.length > 0 ? ` for ${joinNames(nudge.kidNames)}` : '';
-    return `${dayLabel(nudge.weekday)} weekday drop-in: ${nudge.candidateRef.title}${venue}${kids}.`;
-  }
-
-  const where = nudge.candidateRef.venueName ? ` at ${nudge.candidateRef.venueName}` : '';
-  const who = nudge.kidNames.length > 0 ? ` for ${joinNames(nudge.kidNames)}` : '';
-  const why = nudge.whyFacts.length > 0 ? ` (${nudge.whyFacts.join(', ')})` : '';
-  return `${sentenceCase(nudge.weatherFact)}, so ${dayLabel(nudge.day)}: ${nudge.candidateRef.title}${where}${who}${why}.`;
-}
-
-/**
- * The nudge message for one decision. The model composes; the checks decide whether
- * its words ship. A null client (no API key, or the voice kill switch) skips the call
- * entirely — the deterministic render is a first-class outcome, not an error path.
- */
+/** Append the session URL when the draft does not already carry it. */
 export function withActivityLink(message: string, url: string | null): string {
   if (url === null || message.includes(url)) return message;
   return `${message} ${url}`;
 }
 
 /**
- * The Saturday line is model-written and names the session. There is no canned
- * sentence behind it: a missing client or a voice that fails the grounding check
- * is silence, named by the caller.
+ * The weekday-care ask skill. The writer in model-only.ts loads it; this file only
+ * names it, so the skill and the voice contract stay one place.
  */
-async function composeEmptySaturday(
-  nudge: EmptySaturdayNudge,
-  deps: { familyId: string; database: Database; client: AgentClient | null },
-): Promise<string | null> {
-  if (!deps.client) return null;
-  let skill: Awaited<ReturnType<typeof loadNudgeVoiceSkill>>;
-  try {
-    skill = await loadNudgeVoiceSkill();
-  } catch (err) {
-    console.error({ err, familyId: deps.familyId }, 'nudge: skill load failed - saturday unvoiced');
-    return null;
-  }
-  const { voice } = await composeVoice<NudgeVoice>({
-    skill,
-    context: nudgeVoiceContext(nudge),
-    factSlots: nudgeFactSlots(nudge),
-    parse: parseNudgeVoiceAnswer,
-    voiceStrings: nudgeVoiceStrings,
-    client: deps.client,
-    database: deps.database,
-    familyId: deps.familyId,
-    agentName: 'nudge-voice',
-    traceName: 'nudge-voice',
-    maxTokens: VOICE_MAX_TOKENS,
-  });
-  if (!voice || !usableNudgeMessage(voice.message, nudge)) return null;
-  const linked = withActivityLink(voice.message, nudge.url);
-  if (segmentsWithOptOutReserved(linked) > MAX_NUDGE_SEGMENTS) return null;
-  if (!linked.toLowerCase().includes(nudge.title.toLowerCase())) return null;
-  return linked;
-}
-
 export const WEEKDAY_ASK_SKILL = 'weekday-care-ask';
-
-/**
- * The weekday-care offer, written by the model in the family's language and checked
- * against the offer that was chosen (weekday-ask-tools.ts). No canned sentence: a missing
- * client, a failed call or a text that fails the check is silence, named `unvoiced` by
- * the caller.
- */
-async function composeWeekdayCareAsk(
-  nudge: WeekdayCareAsk,
-  deps: { familyId: string; database: Database; client: AgentClient | null },
-): Promise<string | null> {
-  if (!deps.client) return null;
-  const language = await familySpeechLanguage(deps.database, deps.familyId);
-  const skill = await loadCronSkill(WEEKDAY_ASK_SKILL);
-  let value: unknown;
-  try {
-    const result = await forceToolJson({
-      client: deps.client,
-      lane: pickLane(skill.meta.task),
-      system: skill.instructions,
-      userMessage: weekdayAskContext(nudge.ask, language),
-      toolName: WEEKDAY_ASK_TOOL,
-      toolDescription: 'The one text Hale sends.',
-      inputJsonSchema: WEEKDAY_ASK_TOOL_SCHEMA,
-      schema: z.unknown(),
-      maxTokens: WEEKDAY_ASK_MAX_TOKENS,
-    });
-    value = result.value;
-  } catch (err) {
-    // Never the message: a provider 400 can quote the request, parent words and all.
-    console.error(
-      { err: err instanceof Error ? err.constructor.name : 'unknown', familyId: deps.familyId },
-      'nudge: weekday ask model call failed - unvoiced',
-    );
-    return null;
-  }
-  const read = readWeekdayAsk(value, nudge.ask);
-  if ('skipped' in read) {
-    console.error(
-      { familyId: deps.familyId, reason: read.skipped, prompt: nudge.ask.prompt },
-      'nudge: weekday ask refused - unvoiced',
-    );
-    return null;
-  }
-  return read.message;
-}
-
-export async function composeNudgeMessage(
-  nudge: Nudge,
-  deps: { familyId: string; database: Database; client: AgentClient | null },
-): Promise<string | null> {
-  if (nudge.kind === 'empty_saturday') return composeEmptySaturday(nudge, deps);
-  if (nudge.kind === 'weekday_care') return composeWeekdayCareAsk(nudge, deps);
-  const deterministic = renderNudgeDeterministically(nudge);
-  if (!deps.client) {
-    return deterministic;
-  }
-
-  // Inside the fallback boundary, like M3's: a proactive send that is otherwise ready
-  // should still go out in Hale's plainest words rather than not go out at all.
-  let skill: Awaited<ReturnType<typeof loadNudgeVoiceSkill>>;
-  try {
-    skill = await loadNudgeVoiceSkill();
-  } catch (err) {
-    console.error(
-      { err, familyId: deps.familyId },
-      'nudge: skill load failed - deterministic render',
-    );
-    return deterministic;
-  }
-
-  const { voice } = await composeVoice<NudgeVoice>({
-    skill,
-    context: nudgeVoiceContext(nudge),
-    factSlots: nudgeFactSlots(nudge),
-    parse: parseNudgeVoiceAnswer,
-    voiceStrings: nudgeVoiceStrings,
-    client: deps.client,
-    database: deps.database,
-    familyId: deps.familyId,
-    agentName: 'nudge-voice',
-    traceName: 'nudge-voice',
-    maxTokens: VOICE_MAX_TOKENS,
-  });
-
-  if (!voice || !usableNudgeMessage(voice.message, nudge)) {
-    if (voice) {
-      console.error(
-        { familyId: deps.familyId },
-        'nudge: composed message failed the grounding/budget check - deterministic render',
-      );
-    }
-    return deterministic;
-  }
-  return voice.message;
-}

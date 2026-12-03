@@ -4,7 +4,13 @@ import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeTransport } from '~/lib/channel/intake/transport';
 import { recordWatchConsent } from '~/lib/channel/intake/watch-consent';
-import { type NudgeRunDeps, defaultNudgeRunDeps, runNudgeCron } from '~/lib/channel/nudge/run';
+import { nudgeFactSlots } from '~/lib/channel/nudge/nudge-voice';
+import {
+  type NudgeModelOnlyDeps,
+  type NudgeRunDeps,
+  defaultNudgeRunDeps,
+  runNudgeCron,
+} from '~/lib/channel/nudge/run';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { type TestDb, createTestDb } from '~/lib/testing/pglite';
@@ -58,7 +64,6 @@ beforeEach(async () => {
   vi.stubEnv('FOLLOWUP_ASKS_ENABLED', 'true');
   // With every default-off flag on (CI's advisory job) these stop or reroute the send before
   // the group bubble is built. Off here, so what the bubble holds is what the test sees.
-  vi.stubEnv('NUDGE_MODEL_ONLY_ENABLED', 'false');
   vi.stubEnv('PROACTIVE_SENDS_PAUSED', 'false');
   vi.stubEnv('PROACTIVE_CADENCE', 'off');
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -266,9 +271,21 @@ function nudgeDeps(transport: FakeTransport): NudgeRunDeps {
   };
 }
 
+/** The decision's facts, joined, standing in for the model so the bubble is what is under test. */
+const factsAsWords: NudgeModelOnlyDeps = {
+  composeMessage: async (nudge) => {
+    if (nudge.kind === 'weekday_care' || nudge.kind === 'empty_saturday') {
+      return { unwritten: 'no_client' };
+    }
+    return { message: nudgeFactSlots(nudge).join(' ') };
+  },
+  page: async () => 'paged',
+  countAskFailures: async () => 0,
+};
+
 async function weeklyBubble(): Promise<string> {
   const transport = new FakeTransport();
-  const result = await runNudgeCron(db.database, nudgeDeps(transport), NOW);
+  const result = await runNudgeCron(db.database, nudgeDeps(transport), NOW, factsAsWords);
   expect(result).toMatchObject({ sent: 1, failed: 0 });
   expect(transport.sent).toEqual([]);
   expect(groupTexts).toHaveLength(1);
