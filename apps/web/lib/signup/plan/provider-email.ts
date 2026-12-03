@@ -4,6 +4,7 @@ import { type Database, schema } from '@hale/db';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { loadCronSkill } from '~/lib/cron/skill';
+import { contactsOutside } from '~/lib/format/contact-shape';
 import { hasLinkShape } from '~/lib/format/link-shape';
 import { pageOps } from '~/lib/monitoring/failure-page';
 import { ownRegistrableDomain } from '~/lib/official-host';
@@ -29,8 +30,6 @@ const SUBJECT_MAX = 120;
 const BODY_MAX = 800;
 const SHOWN_MAX = 2000;
 
-const ADDRESS = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/;
-const EMAIL_IN_TEXT = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
 const WORD = /[\p{L}\p{N}]+/gu;
 
 /** Facts for the model. The address is not one of them: it is already on the send. */
@@ -68,11 +67,30 @@ export interface ProviderEmailAsk {
   shown: string;
 }
 
-/** The address as it is stored and hashed: trimmed, lower case, and nothing else. */
+/**
+ * The address as it is stored and hashed: trimmed, lower case, one plain address, and
+ * nothing else. A draft is not read here. Whether text carries an address is
+ * {@link contactsOutside}.
+ */
 export function normalizeProviderEmail(raw: string): string | null {
   const address = raw.trim().toLowerCase();
-  if (address.length === 0 || address.length > 200) return null;
-  if (!ADDRESS.test(address)) return null;
+  if (address.length === 0 || address.length > 200 || /\s/u.test(address)) return null;
+  const at = address.indexOf('@');
+  if (at <= 0 || address.indexOf('@', at + 1) !== -1) return null;
+  const local = address.slice(0, at);
+  const domain = address.slice(at + 1);
+  if (!/^[a-z0-9._%+-]+$/.test(local) || !/^[a-z0-9.-]+$/.test(domain)) return null;
+  const labels = domain.split('.');
+  const tld = labels.at(-1) ?? '';
+  if (
+    labels.length < 2 ||
+    labels.some((label) => label.length === 0 || label.startsWith('-') || label.endsWith('-')) ||
+    tld.length < 2 ||
+    !/^[a-z]+$/.test(tld)
+  ) {
+    return null;
+  }
+  if (!contactsOutside(address, []).includes('email')) return null;
   return address;
 }
 
@@ -197,7 +215,7 @@ export function providerEmailViolations(
   if (body.length > BODY_MAX) out.push('body too long');
   if (hasGarbledText(subject) || hasGarbledText(body)) out.push('garbled');
   if (hasLinkShape(subject) || hasLinkShape(body)) out.push('a link');
-  if (EMAIL_IN_TEXT.test(`${subject}\n${body}`)) out.push('an address');
+  if (contactsOutside(`${subject}\n${body}`, []).includes('email')) out.push('an address');
   const draftText = `${subject}\n${body}`;
   const asked = facts.askedStart ? foldWords(facts.askedStart) : null;
   let pageWords = false;
