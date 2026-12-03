@@ -1,0 +1,17 @@
+{
+  "value": {
+    "bubbles": [
+      "لقيت مكان لـ Maya في سباحة السبت: Sat 9am.",
+      "السعر 85.00، وأنتِ تدفعين للمزوّد مباشرة على موقعه، وHale ما راح يدفع شي.",
+      "تحبين أعبّي لها نموذج التسجيل؟"
+    ],
+    "attachLink": true
+  },
+  "latencyMs": 1899,
+  "usage": {
+    "input_tokens": 164,
+    "output_tokens": 122,
+    "cache_read_input_tokens": 1314,
+    "cache_creation_input_tokens": 0
+  }
+}

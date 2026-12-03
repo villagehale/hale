@@ -1,0 +1,17 @@
+{
+  "value": {
+    "bubbles": [
+      "Heads up: the price for Maya's Saturday swim (Sat 9am) changed. It's now $135.",
+      "Earlier yes no longer counts, so I'm asking again.",
+      "You'd pay the provider directly on their site, I won't charge or pay anything. Want me to go ahead and fill in the registration?"
+    ],
+    "attachLink": true
+  },
+  "latencyMs": 2576,
+  "usage": {
+    "input_tokens": 163,
+    "output_tokens": 117,
+    "cache_read_input_tokens": 1314,
+    "cache_creation_input_tokens": 0
+  }
+}
