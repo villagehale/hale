@@ -16,9 +16,10 @@ import {
   type signupConsentSchema,
   toSignupConsentReading,
 } from '../consent-reader';
-import { AUTHORIZED_SIGNUP_ENABLED_ENV } from '../flag';
+import { AUTHORIZED_SIGNUP_ENABLED_ENV, SIGNUP_PROVIDER_EMAIL_ENABLED_ENV } from '../flag';
 import { authorizedSignupHandler } from '../handler';
 import { runAuthorizedSignup } from '../run';
+import type { SiteChoice } from '../site-choices';
 import {
   type SendStamp,
   askStamp,
@@ -36,8 +37,14 @@ import {
 } from './mismatch-reader';
 import { createPlanPrepDeliver } from './notice';
 import { recordPlanNotice, runDueSignupPlanPrep } from './prep';
+import {
+  type ProviderEmailWriter,
+  bindProviderEmailSender,
+  deliverProviderEmail,
+  providerEmailHash,
+} from './provider-email';
 import { type PlanReader, type PlanReading, toPlanReading } from './reader';
-import { approveSignupPlan, parkSignupPlan } from './store';
+import { approveSignupPlan, parkSignupPlan, writePlanAudit } from './store';
 import type { PlanReplyFacts, PlanReplyWriter } from './writer';
 
 // Invented hosts and details only. The read and the reply are model calls with their own
@@ -2376,7 +2383,7 @@ describe('a plan ask and a one-shot ask, both live', () => {
 });
 
 describe('when the site options do not match', () => {
-  const CHOICES = [
+  const CHOICES: SiteChoice[] = [
     {
       id: 'nov-21',
       label: 'Nov 21',
@@ -2397,7 +2404,23 @@ describe('when the site options do not match', () => {
     },
   ];
 
-  async function mismatched() {
+  const ON_DOMAIN = 'desk@example-rec.test';
+  const OFF_DOMAIN = 'other@evil.test';
+
+  function withEmails(first: string, second: string): SiteChoice[] {
+    const [nov, january] = CHOICES;
+    if (!nov || !january) throw new Error('choices');
+    return [
+      { ...nov, provider_email: first },
+      { ...january, provider_email: second },
+    ];
+  }
+
+  function emailDraft(subject: string, body: string): ProviderEmailWriter {
+    return { write: async () => ({ ok: true, subject, body }) };
+  }
+
+  async function mismatched(choices: SiteChoice[] = CHOICES) {
     const f = await family();
     await approveSignupPlan(db.database, {
       offerId: f.offerId,
@@ -2413,7 +2436,7 @@ describe('when the site options do not match', () => {
     await parkSignupPlan(db.database, {
       offerId: f.offerId,
       familyId: f.familyId,
-      availability: { kind: 'options_mismatch', askedStart: 'January', choices: CHOICES },
+      availability: { kind: 'options_mismatch', askedStart: 'January', choices },
       now: NOW,
     });
     return f;
@@ -2498,26 +2521,21 @@ describe('when the site options do not match', () => {
     expect((await offer(f.offerId)).planAvailability).toMatchObject({ kind: 'options_mismatch' });
   });
 
-  it('emails the provider from Gmail only after they say yes', async () => {
-    const f = await mismatched();
+  it('does not email the provider while the flag is off', async () => {
+    const f = await mismatched(withEmails(OFF_DOMAIN, ON_DOMAIN));
     const sendProviderEmail = vi.fn(async () => undefined);
     const mismatchReader: MismatchReader = {
       read: vi.fn(async () => ({ verdict: 'email' as const })),
     };
     const { planWriter } = fakes(APPROVE);
-    await runAuthorizedSignup(db.database, await turn(f, 'email them'), {
+    const result = await runAuthorizedSignup(db.database, await turn(f, 'email them'), {
       planWriter,
       mismatchReader,
       sendProviderEmail,
     });
-    expect(sendProviderEmail).toHaveBeenCalledWith(
-      expect.objectContaining({
-        to: 'rec@example.test',
-        familyId: f.familyId,
-        actorUserId: f.parentUserId,
-      }),
-    );
-    expect((await offer(f.offerId)).planAvailability).toMatchObject({ kind: 'emailed' });
+    expect(sendProviderEmail).not.toHaveBeenCalled();
+    expect(result.reply ?? '').not.toContain('@');
+    expect((await offer(f.offerId)).planAvailability).toMatchObject({ kind: 'options_mismatch' });
   });
 
   describe('with the ask policy on, an email to the provider needs a recorded yes', () => {
@@ -2538,21 +2556,57 @@ describe('when the site options do not match', () => {
 
     const emailPick: MismatchReader = { read: vi.fn(async () => ({ verdict: 'email' as const })) };
 
-    it('writes the yes, naming the parent and their message, before the email leaves', async () => {
-      vi.stubEnv('ASK_POLICY_TIERS_ENABLED', 'true');
-      const f = await mismatched();
+    const SUBJECT = 'A later start';
+    const BODY = 'Could the January start be added?';
+
+    async function offered(f: { familyId: string; parentUserId: string; offerId: string }) {
+      vi.stubEnv(SIGNUP_PROVIDER_EMAIL_ENABLED_ENV, 'true');
+      const { planWriter } = fakes(APPROVE);
+      const result = await runAuthorizedSignup(db.database, await turn(f, 'email them'), {
+        planWriter,
+        mismatchReader: emailPick,
+        sendProviderEmail: vi.fn(async () => undefined),
+        providerEmailWriter: emailDraft(SUBJECT, BODY),
+      });
+      await replySent(result, f);
+      return result;
+    }
+
+    it('writes the yes, naming the parent and the address hash, before the email leaves', async () => {
+      const f = await mismatched(withEmails(OFF_DOMAIN, ON_DOMAIN));
+      const ask = await offered(f);
+      expect(ask.reply).toContain(ON_DOMAIN);
+      expect(ask.reply).not.toContain(OFF_DOMAIN);
+      const stored = await offer(f.offerId);
+      const recorded = (
+        stored.planAvailability as { providerEmailAsk?: { address?: string; messageId?: string } }
+      ).providerEmailAsk;
+      expect(recorded).toMatchObject({
+        address: ON_DOMAIN,
+        messageId: stored.lastAskedMessageId,
+      });
       const atSend: Awaited<ReturnType<typeof yesRows>>[] = [];
       const sendProviderEmail = vi.fn(async () => {
         atSend.push(await yesRows(f.offerId));
+        return 'sent' as const;
       });
       const { planWriter } = fakes(APPROVE);
-      const parentTurn = await turn(f, 'email them');
+      const parentTurn = await turn(f, 'yes, email them');
       await runAuthorizedSignup(db.database, parentTurn, {
         planWriter,
         mismatchReader: emailPick,
         sendProviderEmail,
+        providerEmailWriter: emailDraft(SUBJECT, BODY),
       });
       expect(sendProviderEmail).toHaveBeenCalledTimes(1);
+      expect(sendProviderEmail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: ON_DOMAIN,
+          subject: SUBJECT,
+          body: BODY,
+          offerId: f.offerId,
+        }),
+      );
       expect(atSend).toEqual([
         [
           {
@@ -2560,18 +2614,21 @@ describe('when the site options do not match', () => {
             after: {
               step: YES_STEP,
               messageId: parentTurn.inboundChannelMessageId,
+              askMessageId: stored.lastAskedMessageId,
+              recipientHash: providerEmailHash(ON_DOMAIN),
               host: 'register.example-rec.test',
               boundBy: 'newest',
             },
           },
         ],
       ]);
+      expect(JSON.stringify(atSend)).not.toContain('@');
       expect((await offer(f.offerId)).planAvailability).toMatchObject({ kind: 'emailed' });
     });
 
     it('sends nothing when the yes cannot be written', async () => {
-      vi.stubEnv('ASK_POLICY_TIERS_ENABLED', 'true');
-      const f = await mismatched();
+      const f = await mismatched(withEmails(OFF_DOMAIN, ON_DOMAIN));
+      await offered(f);
       await db.database.execute(sql`
         CREATE FUNCTION refuse_provider_yes() RETURNS trigger AS $$
         BEGIN
@@ -2589,10 +2646,11 @@ describe('when the site options do not match', () => {
       const { planWriter } = fakes(APPROVE);
       try {
         await expect(
-          runAuthorizedSignup(db.database, await turn(f, 'email them'), {
+          runAuthorizedSignup(db.database, await turn(f, 'yes, email them'), {
             planWriter,
             mismatchReader: emailPick,
             sendProviderEmail,
+            providerEmailWriter: emailDraft(SUBJECT, BODY),
           }),
         ).rejects.toThrow();
       } finally {
@@ -2625,9 +2683,9 @@ describe('when the site options do not match', () => {
       });
     });
 
-    it('positive control, policy off: the email goes as it does today, with no new row', async () => {
+    it('positive control, both flags off: nothing is sent and no yes row is written', async () => {
       vi.stubEnv('ASK_POLICY_TIERS_ENABLED', 'false');
-      const f = await mismatched();
+      const f = await mismatched(withEmails(OFF_DOMAIN, ON_DOMAIN));
       const sendProviderEmail = vi.fn(async () => undefined);
       const { planWriter } = fakes(APPROVE);
       await runAuthorizedSignup(db.database, await turn(f, 'email them'), {
@@ -2635,7 +2693,7 @@ describe('when the site options do not match', () => {
         mismatchReader: emailPick,
         sendProviderEmail,
       });
-      expect(sendProviderEmail).toHaveBeenCalledTimes(1);
+      expect(sendProviderEmail).not.toHaveBeenCalled();
       expect(await yesRows(f.offerId)).toEqual([]);
     });
   });
@@ -2768,9 +2826,10 @@ describe('when the site options do not match', () => {
       await turn(f, 'email them'),
       deps({ verdict: 'email' }),
     );
-    expect(emailed.outcome).toBe('plan_approved');
-    expect(sendProviderEmail).toHaveBeenCalledTimes(1);
-    expect((await offer(f.offerId)).planAvailability).toMatchObject({ kind: 'emailed' });
+    expect(emailed.outcome).toBe('plan_clarify');
+    expect(sendProviderEmail).not.toHaveBeenCalled();
+    expect(emailed.reply ?? '').not.toContain('@');
+    expect((await offer(f.offerId)).planAvailability).toMatchObject({ kind: 'options_mismatch' });
     expect((await offer(kickers.id)).status).toBe('pending');
   });
 
@@ -2850,5 +2909,230 @@ describe('when the site options do not match', () => {
     expect((await offer(f.offerId)).planAvailability).toMatchObject({ kind: 'join_waitlist' });
     expect((await offer(kickers.id)).status).toBe('pending');
     expect(sendProviderEmail).not.toHaveBeenCalled();
+  });
+
+  describe('VIL-845 the provider email names the address and sends only there', () => {
+    const SUBJECT = 'A later start';
+    const BODY = 'Could the January start be added?';
+    const emailPick: MismatchReader = { read: async () => ({ verdict: 'email' }) };
+
+    function stubOps(): string[] {
+      const posted: string[] = [];
+      vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.test/ops-fixture');
+      vi.stubGlobal('fetch', async (_url: string, init?: { body?: string }) => {
+        posted.push(JSON.parse(init?.body ?? '{}').text ?? '');
+        return new Response('ok', { status: 200 });
+      });
+      return posted;
+    }
+
+    it.each(['', 'true\n', 'TRUE'])('flag %j offers no address and sends nothing', async (flag) => {
+      vi.stubEnv(SIGNUP_PROVIDER_EMAIL_ENABLED_ENV, flag);
+      const f = await mismatched(withEmails(OFF_DOMAIN, ON_DOMAIN));
+      const send = vi.fn(async () => undefined);
+      const { planWriter } = fakes(APPROVE);
+      const result = await runAuthorizedSignup(db.database, await turn(f, 'email them'), {
+        planWriter,
+        mismatchReader: emailPick,
+        sendProviderEmail: send,
+      });
+      expect(send).not.toHaveBeenCalled();
+      expect(result.reply ?? '').not.toContain(ON_DOMAIN);
+      expect(result.reply ?? '').not.toContain(OFF_DOMAIN);
+      expect((await offer(f.offerId)).planAvailability).toMatchObject({ kind: 'options_mismatch' });
+    });
+
+    it('a page offering two addresses, one on another domain, offers and sends only its own', async () => {
+      vi.stubEnv(SIGNUP_PROVIDER_EMAIL_ENABLED_ENV, 'true');
+      const f = await mismatched(withEmails(OFF_DOMAIN, ON_DOMAIN));
+      const send = vi.fn(async () => 'sent' as const);
+      const { planWriter, written } = fakes(APPROVE);
+      const asked = await runAuthorizedSignup(db.database, await turn(f, 'email them'), {
+        planWriter,
+        mismatchReader: emailPick,
+        sendProviderEmail: send,
+        providerEmailWriter: emailDraft(SUBJECT, BODY),
+      });
+      expect(send).not.toHaveBeenCalled();
+      expect(asked.reply).toContain(ON_DOMAIN);
+      expect(asked.reply).not.toContain(OFF_DOMAIN);
+      expect(written.at(-1)?.question ?? '').not.toContain('@');
+      expect((await offer(f.offerId)).planAvailability).toMatchObject({ kind: 'options_mismatch' });
+      await replySent(asked, f);
+      const yes = await runAuthorizedSignup(db.database, await turn(f, 'yes'), {
+        planWriter,
+        mismatchReader: emailPick,
+        sendProviderEmail: send,
+        providerEmailWriter: emailDraft(SUBJECT, BODY),
+      });
+      expect(yes.outcome).toBe('plan_approved');
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send).toHaveBeenCalledWith(expect.objectContaining({ to: ON_DOMAIN }));
+      expect(JSON.stringify(send.mock.calls)).not.toContain(OFF_DOMAIN);
+      expect((await offer(f.offerId)).planAvailability).toMatchObject({ kind: 'emailed' });
+    });
+
+    it('an approval whose ask never named the address sends nothing', async () => {
+      vi.stubEnv(SIGNUP_PROVIDER_EMAIL_ENABLED_ENV, 'true');
+      const f = await mismatched(withEmails(OFF_DOMAIN, ON_DOMAIN));
+      const send = vi.fn(async () => 'sent' as const);
+      const { planWriter } = fakes(APPROVE);
+      const asked = await runAuthorizedSignup(db.database, await turn(f, 'what are the options?'), {
+        planWriter,
+        mismatchReader: { read: async () => ({ verdict: 'unclear', question: 'Which start?' }) },
+        sendProviderEmail: send,
+      });
+      expect(asked.reply ?? '').not.toContain('@');
+      await replySent(asked, f);
+      const yes = await runAuthorizedSignup(db.database, await turn(f, 'yes, email them'), {
+        planWriter,
+        mismatchReader: emailPick,
+        sendProviderEmail: send,
+        providerEmailWriter: emailDraft(SUBJECT, BODY),
+      });
+      expect(send).not.toHaveBeenCalled();
+      expect(yes.reply).toContain(ON_DOMAIN);
+      expect(yes.reply).not.toContain(OFF_DOMAIN);
+      expect((await offer(f.offerId)).planAvailability).toMatchObject({ kind: 'options_mismatch' });
+    });
+
+    it('a send to an address other than the approved one does not go out', async () => {
+      vi.stubEnv(SIGNUP_PROVIDER_EMAIL_ENABLED_ENV, 'true');
+      const posted = stubOps();
+      try {
+        const f = await mismatched(withEmails(OFF_DOMAIN, ON_DOMAIN));
+        const { planWriter } = fakes(APPROVE);
+        const asked = await runAuthorizedSignup(db.database, await turn(f, 'email them'), {
+          planWriter,
+          mismatchReader: emailPick,
+          sendProviderEmail: vi.fn(async () => undefined),
+        });
+        await replySent(asked, f);
+        const stored = await offer(f.offerId);
+        const askMessageId = stored.lastAskedMessageId;
+        if (!askMessageId) throw new Error('ask was not stamped');
+        await writePlanAudit(db.database, {
+          familyId: f.familyId,
+          actor: f.parentUserId,
+          offerId: f.offerId,
+          after: {
+            step: 'provider_email_yes',
+            messageId: 'yes-message',
+            askMessageId,
+            recipientHash: providerEmailHash(ON_DOMAIN),
+            host: 'register.example-rec.test',
+            boundBy: 'newest',
+          },
+        });
+        const gmail = vi.fn(
+          async (_email: { to: string; subject: string; body: string }) => undefined,
+        );
+        const payload = {
+          familyId: f.familyId,
+          actorUserId: f.parentUserId,
+          offerId: f.offerId,
+          subject: SUBJECT,
+          body: BODY,
+        };
+        expect(await deliverProviderEmail(db.database, { ...payload, to: OFF_DOMAIN }, gmail)).toBe(
+          'unbound',
+        );
+        expect(gmail).not.toHaveBeenCalled();
+        expect(
+          await bindProviderEmailSender(db.database, async (email) => {
+            await gmail(email);
+          })({ ...payload, to: ON_DOMAIN }),
+        ).toBe('sent');
+        expect(gmail).toHaveBeenCalledTimes(1);
+        expect(gmail).toHaveBeenCalledWith({ to: ON_DOMAIN, subject: SUBJECT, body: BODY });
+        expect(posted.join('\n')).toContain('address_unbound');
+        expect(posted.join('\n')).not.toContain('@');
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('sends nothing when the draft repeats what the page wrote', async () => {
+      vi.stubEnv(SIGNUP_PROVIDER_EMAIL_ENABLED_ENV, 'true');
+      const posted = stubOps();
+      try {
+        const f = await mismatched(withEmails(OFF_DOMAIN, ON_DOMAIN));
+        const { planWriter } = fakes(APPROVE);
+        const asked = await runAuthorizedSignup(db.database, await turn(f, 'email them'), {
+          planWriter,
+          mismatchReader: emailPick,
+          sendProviderEmail: vi.fn(async () => undefined),
+        });
+        await replySent(asked, f);
+        const send = vi.fn(async () => 'sent' as const);
+        const result = await runAuthorizedSignup(db.database, await turn(f, 'yes'), {
+          planWriter,
+          mismatchReader: emailPick,
+          sendProviderEmail: send,
+          providerEmailWriter: {
+            write: async () => ({
+              ok: true,
+              subject: 'Start',
+              body: 'The site currently offers: Nov 21; January waitlist.',
+            }),
+          },
+        });
+        expect(send).not.toHaveBeenCalled();
+        expect(result).toMatchObject({ reply: null, unsent: 'reply_unwritten' });
+        expect((await offer(f.offerId)).planAvailability).toMatchObject({
+          kind: 'options_mismatch',
+        });
+        expect(posted.join('\n')).toContain('unusable');
+        expect(posted.join('\n')).not.toContain('Nov 21');
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('pages #ops and sends nothing when the model cannot write the email', async () => {
+      vi.stubEnv(SIGNUP_PROVIDER_EMAIL_ENABLED_ENV, 'true');
+      const posted = stubOps();
+      try {
+        const f = await mismatched(withEmails(OFF_DOMAIN, ON_DOMAIN));
+        const { planWriter } = fakes(APPROVE);
+        const asked = await runAuthorizedSignup(db.database, await turn(f, 'email them'), {
+          planWriter,
+          mismatchReader: emailPick,
+          sendProviderEmail: vi.fn(async () => undefined),
+        });
+        await replySent(asked, f);
+        const send = vi.fn(async () => 'sent' as const);
+        const result = await runAuthorizedSignup(db.database, await turn(f, 'yes'), {
+          planWriter,
+          mismatchReader: emailPick,
+          sendProviderEmail: send,
+          providerEmailWriter: { write: async () => ({ ok: false, reason: 'model_failed' }) },
+        });
+        expect(send).not.toHaveBeenCalled();
+        expect(result).toMatchObject({ reply: null, unsent: 'reply_unwritten' });
+        expect((await offer(f.offerId)).planAvailability).toMatchObject({
+          kind: 'options_mismatch',
+        });
+        expect(posted.join('\n')).toContain('provider_email_unwritten');
+        expect(posted.join('\n')).toContain('model_failed');
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('offers no address when the page gives two on the provider domain', async () => {
+      vi.stubEnv(SIGNUP_PROVIDER_EMAIL_ENABLED_ENV, 'true');
+      const f = await mismatched(withEmails(ON_DOMAIN, 'hello@example-rec.test'));
+      const send = vi.fn(async () => 'sent' as const);
+      const { planWriter } = fakes(APPROVE);
+      const result = await runAuthorizedSignup(db.database, await turn(f, 'email them'), {
+        planWriter,
+        mismatchReader: emailPick,
+        sendProviderEmail: send,
+      });
+      expect(send).not.toHaveBeenCalled();
+      expect(result.reply ?? '').not.toContain('@');
+      expect((await offer(f.offerId)).planAvailability).toMatchObject({ kind: 'options_mismatch' });
+    });
   });
 });

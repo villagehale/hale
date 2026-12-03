@@ -403,6 +403,25 @@ describe('an env-only flag, read before any family is known', () => {
     expect(FLAG_BY_KEY['group-loop-guard'].envOnly).toBe(true);
   });
 
+  it('VIL-845: PostHog cannot light or darken the provider email', () => {
+    setFlagEvaluatorForTests(() => true);
+    expect(isEnabled('signup-provider-email', undefined, ON)).toBe(false);
+    expect(
+      isEnabled('signup-provider-email', undefined, {
+        ...ON,
+        SIGNUP_PROVIDER_EMAIL_ENABLED: 'true\n',
+      }),
+    ).toBe(false);
+    setFlagEvaluatorForTests(() => false);
+    expect(
+      isEnabled('signup-provider-email', undefined, {
+        ...ON,
+        SIGNUP_PROVIDER_EMAIL_ENABLED: 'true',
+      }),
+    ).toBe(true);
+    expect(FLAG_BY_KEY['signup-provider-email'].envOnly).toBe(true);
+  });
+
   it('VIL-873: PostHog cannot light or darken verified signup confirmation', () => {
     setFlagEvaluatorForTests(() => true);
     expect(isEnabled('signup-verified-confirmation', undefined, ON)).toBe(false);

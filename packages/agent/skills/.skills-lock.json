@@ -827,6 +827,10 @@
     "file": "signup-preflight-read.md",
     "sha256": "b8d34caece5c02eda0cd42c306179a9fca0f31030863ee9358c4d5d788c96449"
   },
+  "signup-provider-email.md": {
+    "file": "signup-provider-email.md",
+    "sha256": "a8d6a02ce1c7f9fc619ae9de7e06c1a1f4c729165afcfac6135093d35a890f00"
+  },
   "signup-provider-notice.md": {
     "file": "signup-provider-notice.md",
     "sha256": "ff091f41a0035007b77b3b5a758edada219b10afeaf6fbd578a7c78c888b2406"
