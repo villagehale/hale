@@ -110,7 +110,7 @@ describe('windowsFromReading', () => {
 });
 
 describe('liveOpeningSentence', () => {
-  it('states both Toronto district mornings and the page, and never that the dates are not posted', () => {
+  it('states only the December 8 morning for Toronto and East York, and does not ask', () => {
     const sentence = liveOpeningSentence(
       { city: 'Toronto', district: 'toronto_east_york' },
       'Winter 2027',
@@ -119,12 +119,55 @@ describe('liveOpeningSentence', () => {
     );
     expect(sentence).toContain('Dec 8, 7:00 a.m.');
     expect(sentence).toContain('Toronto and East York');
-    expect(sentence).toContain('Etobicoke York');
-    expect(sentence).toContain('Dec 9, 7:00 a.m.');
-    expect(sentence).toContain('North York');
-    expect(sentence).toContain('Scarborough');
+    expect(sentence).not.toContain('Dec 9');
+    expect(sentence).not.toContain('North York');
+    expect(sentence).not.toContain('Scarborough');
+    expect(sentence).not.toMatch(/which part/i);
     expect(sentence).toContain(TORONTO_PAGE);
     expect(sentence).not.toMatch(/not posted/i);
+  });
+
+  it('states only the December 9 morning for North York and for Scarborough', () => {
+    for (const district of ['north_york', 'scarborough'] as const) {
+      const sentence = liveOpeningSentence(
+        { city: 'Toronto', district },
+        'Winter 2027',
+        torontoReading(),
+        NOW,
+      );
+      expect(sentence, district).toContain('Dec 9, 7:00 a.m.');
+      expect(sentence, district).not.toContain('Dec 8');
+      expect(sentence, district).not.toMatch(/which part/i);
+    }
+    expect(
+      liveOpeningSentence(
+        { city: 'Toronto', district: 'north_york' },
+        'Winter 2027',
+        torontoReading(),
+        NOW,
+      ),
+    ).toContain('North York');
+    expect(
+      liveOpeningSentence(
+        { city: 'Toronto', district: 'scarborough' },
+        'Winter 2027',
+        torontoReading(),
+        NOW,
+      ),
+    ).toContain('Scarborough');
+  });
+
+  it('states both mornings and asks when the postal code names no district', () => {
+    const sentence = liveOpeningSentence(
+      { city: 'Toronto', district: null },
+      'Winter 2027',
+      torontoReading(),
+      NOW,
+    );
+    expect(sentence).toContain('Dec 8, 7:00 a.m.');
+    expect(sentence).toContain('Dec 9, 7:00 a.m.');
+    expect(sentence).toContain('Which part of the city is yours?');
+    expect(sentence).toContain(TORONTO_PAGE);
     expect(sentence?.indexOf('Dec 8')).toBeLessThan(sentence?.indexOf('Dec 9') ?? 0);
   });
 

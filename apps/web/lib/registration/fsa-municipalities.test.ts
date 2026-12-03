@@ -4,6 +4,7 @@ import {
   FSA_MUNICIPALITIES,
   districtForFsa,
   fsasForMunicipality,
+  lookupTorontoDistrict,
   municipalitiesForFsa,
 } from './fsa-municipalities';
 import { REGISTRATION_WINDOWS } from './registration-windows-data';
@@ -90,15 +91,17 @@ describe('districtForFsa', () => {
     // Exceptions to the second-letter guess: North York islands in M4/M5/M6/M9,
     // and York sitting with Etobicoke.
     expect(districtForFsa('M4A')).toBe('north_york');
-    expect(districtForFsa('M5M')).toBe('north_york');
     expect(districtForFsa('M6A')).toBe('north_york');
-    expect(districtForFsa('M6B')).toBe('north_york');
     expect(districtForFsa('M6L')).toBe('north_york');
     expect(districtForFsa('M9L')).toBe('north_york');
     expect(districtForFsa('M9M')).toBe('north_york');
     expect(districtForFsa('M6C')).toBe('etobicoke_york');
-    expect(districtForFsa('M9N')).toBe('etobicoke_york');
+    expect(districtForFsa('M6G')).toBe('toronto_east_york');
     expect(districtForFsa('M4B')).toBe('toronto_east_york');
+    // Both mornings inside the FSA. Neither district is assigned.
+    expect(districtForFsa('M5M')).toBeNull();
+    expect(districtForFsa('M6B')).toBeNull();
+    expect(districtForFsa('M9N')).toBeNull();
     // Not a Toronto neighbourhood, a facility, or an unassigned code.
     expect(districtForFsa('L3R')).toBeNull();
     expect(districtForFsa('M7R')).toBeNull();
@@ -106,10 +109,41 @@ describe('districtForFsa', () => {
   });
 
   it('only names a district for an FSA the municipality rule already calls Toronto', () => {
-    for (const fsa of ['M2N', 'M1B', 'M8V', 'M5V', 'M4A', 'M6A', 'M9L', 'M9N', 'M4B', 'M6S']) {
+    for (const fsa of ['M2N', 'M1B', 'M8V', 'M5V', 'M4A', 'M6A', 'M9L', 'M6C', 'M4B', 'M6S']) {
       expect(municipalitiesForFsa(fsa), fsa).toEqual(['toronto']);
       expect(districtForFsa(fsa), fsa).not.toBeNull();
     }
+  });
+});
+
+describe('lookupTorontoDistrict', () => {
+  it('resolves M6G to Toronto and East York, including a full postal code', () => {
+    expect(lookupTorontoDistrict('M6G')).toEqual({
+      status: 'resolved',
+      district: 'toronto_east_york',
+    });
+    expect(lookupTorontoDistrict('M6G 2L7')).toEqual({
+      status: 'resolved',
+      district: 'toronto_east_york',
+    });
+  });
+
+  it('resolves a North York FSA and a Scarborough FSA', () => {
+    expect(lookupTorontoDistrict('M2N')).toEqual({ status: 'resolved', district: 'north_york' });
+    expect(lookupTorontoDistrict('M1B')).toEqual({ status: 'resolved', district: 'scarborough' });
+    expect(lookupTorontoDistrict('M8V')).toEqual({
+      status: 'resolved',
+      district: 'etobicoke_york',
+    });
+  });
+
+  it('asks by leaving an FSA that spans both mornings unresolved', () => {
+    for (const fsa of ['M4G', 'M4N', 'M5M', 'M5N', 'M6B', 'M6E', 'M6M', 'M9N']) {
+      expect(lookupTorontoDistrict(fsa), fsa).toEqual({ status: 'ambiguous' });
+      expect(districtForFsa(fsa), fsa).toBeNull();
+    }
+    expect(lookupTorontoDistrict('M1A')).toEqual({ status: 'none' });
+    expect(lookupTorontoDistrict('L3R')).toEqual({ status: 'none' });
   });
 });
 

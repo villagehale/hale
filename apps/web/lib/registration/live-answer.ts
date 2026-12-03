@@ -118,9 +118,18 @@ export async function resolveLiveRegistration(
     return null;
   }
   const own = await readOwnCity(database, input.familyId);
-  if (own.status !== 'known') return null;
+  // A postal code that spans two mornings is still this city. The sentence asks
+  // which part, and no single opening is stored as theirs.
+  let place: OwnCity | null = null;
+  let districtUnresolved = false;
+  if (own.status === 'known') {
+    place = own.place;
+  } else if (own.reason === 'district_ambiguous') {
+    districtUnresolved = true;
+    place = { ...own.place, residencyKnown: false };
+  }
+  if (place === null) return null;
   const cycle = winterCycleLabel(input.now);
-  const place = own.place;
   let stored = await latestCityReading(database, place, cycle);
   const fresh = stored !== null && stored.reverifyAt.getTime() > input.now.getTime();
   if (!fresh) {
@@ -154,7 +163,9 @@ export async function resolveLiveRegistration(
         'registration window from the live page was not stored',
       );
     }
-    const opening = cityOpeningFacts(place, cycle, stored.reading, input.now);
+    const opening = districtUnresolved
+      ? null
+      : cityOpeningFacts(place, cycle, stored.reading, input.now);
     return {
       status: 'verified',
       sentence,

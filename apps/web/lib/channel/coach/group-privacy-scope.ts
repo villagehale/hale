@@ -23,10 +23,15 @@ export const GROUP_WITHHELD = [
   'sourceNote',
   'providerWatch',
   'registrationWindows',
+  'registrationDistrict',
 ] as const;
 
 export function groupScopedContext<T extends AgentContext>(context: T): T {
-  const { providerWatch: _withheld, ...rest } = context as T & { providerWatch?: unknown };
+  const {
+    providerWatch: _withheld,
+    registrationDistrict: _district,
+    ...rest
+  } = context as T & { providerWatch?: unknown; registrationDistrict?: unknown };
   // VIL-482 (Devin SEC_0002): a .vcf on a group turn gives the model the card's name
   // only. Phones, emails, org, title, and place are one person's private details and
   // a group line is read by everyone, so they never reach a group prompt. The card is

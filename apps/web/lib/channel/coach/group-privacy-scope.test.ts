@@ -42,11 +42,14 @@ describe('VIL-439 group privacy scope', () => {
     const scoped = groupScopedContext({
       ...PRIVATE_CONTEXT,
       providerWatch: [{ provider: 'x' }],
+      registrationDistrict: { district: 'Toronto and East York' },
     } as never) as Record<string, unknown>;
     const text = JSON.stringify(scoped);
     expect(text).not.toContain(SECRET_FACT);
     expect(text).not.toContain(INBOX_LINE);
     expect(scoped).not.toHaveProperty('providerWatch');
+    expect(scoped).not.toHaveProperty('registrationDistrict');
+    expect(text).not.toContain('Toronto and East York');
     expect(scoped.sourceNote).toBeNull();
     // What the group already shares stays: this chat and the kids it talks about.
     expect(text).toContain('hale when is swim this week?');

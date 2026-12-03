@@ -947,7 +947,7 @@ describe('recMorningHandler · only a family whose place is in the GTA', () => {
     expect((await handleFor(markham, 'Vaughan swim registration?')).claimed).toBe(true);
   });
 
-  it('VIL-684: a Toronto winter ask states the live Dec 8 and Dec 9 mornings', async () => {
+  it('VIL-939: an M6G winter ask states Dec 8 only and does not ask which part', async () => {
     const now = new Date('2026-12-03T15:00:00.000Z');
     const page = 'https://www.toronto.ca/explore-enjoy/recreation/registration/';
     const toronto = await familyAt({
@@ -1008,7 +1008,9 @@ describe('recMorningHandler · only a family whose place is in the GTA', () => {
     expect(verdict.claimed).toBe(true);
     if (!verdict.claimed || verdict.reply === null) return;
     expect(verdict.reply).toContain('Dec 8, 7:00 a.m.');
-    expect(verdict.reply).toContain('Dec 9, 7:00 a.m.');
+    expect(verdict.reply).toContain('Toronto and East York');
+    expect(verdict.reply).not.toContain('Dec 9');
+    expect(verdict.reply).not.toMatch(/which part/i);
     expect(verdict.reply).toContain(page);
     expect(verdict.reply).not.toMatch(/not posted/i);
     const windows = await placeDb.database
@@ -1024,6 +1026,108 @@ describe('recMorningHandler · only a family whose place is in the GTA', () => {
         { district: 'north_york', openAt: new Date('2026-12-09T12:00:00.000Z') },
       ]),
     );
+  });
+
+  it('VIL-939: North York and Scarborough hear Dec 9, and an ambiguous FSA is asked', async () => {
+    const now = new Date('2026-12-03T15:00:00.000Z');
+    const page = 'https://www.toronto.ca/explore-enjoy/recreation/registration/';
+    const reading = {
+      sourceUrl: page,
+      checkedAt: now,
+      reader: 'ai' as const,
+      status: 'verified' as const,
+      timeZone: 'America/Toronto',
+      partialDates: [],
+      dates: [
+        {
+          kind: 'general_open' as const,
+          date: '2026-12-08',
+          time: '07:00',
+          evidence: ['Tuesday, December 8, 7 a.m. for Toronto and East York'],
+        },
+        {
+          kind: 'general_open' as const,
+          date: '2026-12-08',
+          time: '07:00',
+          evidence: ['Tuesday, December 8, 7 a.m. for Etobicoke York'],
+        },
+        {
+          kind: 'general_open' as const,
+          date: '2026-12-09',
+          time: '07:00',
+          evidence: ['Wednesday, December 9, 7 a.m. for North York'],
+        },
+        {
+          kind: 'general_open' as const,
+          date: '2026-12-09',
+          time: '07:00',
+          evidence: ['Wednesday, December 9, 7 a.m. for Scarborough'],
+        },
+      ],
+    };
+    const cases = [
+      {
+        postal: 'M2N 1A1',
+        area: 'M2N',
+        has: 'North York',
+        morning: 'Dec 9',
+        other: 'Dec 8',
+        ask: false,
+      },
+      {
+        postal: 'M1B 1A1',
+        area: 'M1B',
+        has: 'Scarborough',
+        morning: 'Dec 9',
+        other: 'Dec 8',
+        ask: false,
+      },
+      {
+        postal: 'M4N 1B2',
+        area: 'M4N',
+        has: 'Which part of the city is yours?',
+        morning: 'Dec 8',
+        other: 'Dec 9',
+        ask: true,
+      },
+    ];
+    for (const item of cases) {
+      const familyId = await familyAt({
+        countryCode: 'CA',
+        country: 'Canada',
+        city: 'Toronto',
+        postalCode: item.postal,
+        areaCoarse: item.area,
+      });
+      const parent = await primaryParentIn(familyId, 'America/Toronto');
+      const lookup = vi.fn(
+        async (): Promise<CityLookup> => ({
+          status: 'verified',
+          municipality: 'Toronto',
+          sourceUrl: page,
+          reading,
+        }),
+      );
+      const verdict = await recMorningHandler(
+        async () => [],
+        (database, input) => answerLiveRegistration(database, input, { lookup }),
+      ).handle(placeDb.database, {
+        ...turn('when does city winter swim registration open?'),
+        familyId,
+        parentUserId: parent,
+        now,
+      });
+      expect(verdict.claimed, item.area).toBe(true);
+      if (!verdict.claimed || verdict.reply === null) continue;
+      expect(verdict.reply, item.area).toContain(item.has);
+      expect(verdict.reply, item.area).toContain(item.morning);
+      if (item.ask) {
+        expect(verdict.reply, item.area).toContain(item.other);
+      } else {
+        expect(verdict.reply, item.area).not.toContain(item.other);
+        expect(verdict.reply, item.area).not.toMatch(/which part/i);
+      }
+    }
   });
 
   it('VIL-684: a swim pickup is not answered with a registration date', async () => {
