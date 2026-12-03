@@ -24,6 +24,7 @@ import { liveViewUrl } from '../browser-use/live-view';
 import { releasePlanRun, settleBrowserUsePlanPayment } from '../browser-use/plan-engine';
 import type { ReceiptResult } from '../browser-use/receipt';
 import { browserUseSignupRunnerFromEnv } from '../browser-use/runner';
+import { type SignupBubbleInput, deliverSignupBubbles } from '../deliver-bubbles';
 import { markLoginLinkSent } from '../login-link/store';
 import { AskOrderUnmarked, type AskedAbout, type SendStamp, askStamp } from '../store';
 import { boundPriceCents, writerTerms } from '../terms/ask';
@@ -791,102 +792,15 @@ async function deliverStamped(
 /**
  * A reminder or a close about an ask the parent already has. The number is the
  * verified channel of that parent. No number: withheld, and the log names it.
- * The page, when there is one, is its own bubble.
+ * Each bubble is its own send, and each text bubble of an ask is an anchor.
+ * The page, when there is one, is its own bubble and is not an anchor.
  */
 export async function deliverSignupApprovalNote(
   database: Database,
   transport: ChannelTransport,
-  input: {
-    familyId: string;
-    parentUserId: string;
-    bubbles: readonly string[];
-    link?: string | null;
-    dedupeKey: string;
-    now: Date;
-    offerIds?: readonly string[];
-    ask?: boolean;
-  },
+  input: SignupBubbleInput,
 ): Promise<'sent' | 'failed' | 'withheld'> {
-  const to = await resolveSendablePhone(database, input.parentUserId);
-  if (!to) {
-    console.info(
-      { absent: 'phone', reason: 'signup_approval_withheld' },
-      'signup approval: not sent',
-    );
-    return 'withheld';
-  }
-  if (input.bubbles.length === 0) return 'withheld';
-  let keep: Awaited<ReturnType<SendStamp>> | null = null;
-  if (input.ask && input.offerIds && input.offerIds.length > 0) {
-    try {
-      keep = await askStamp(
-        database,
-        {
-          familyId: input.familyId,
-          parentUserId: input.parentUserId,
-          offerIds: [...input.offerIds],
-        },
-        { mode: 'replace' },
-      )();
-    } catch (err) {
-      if (err instanceof AskOrderUnmarked) return 'failed';
-      throw err;
-    }
-  }
-  const delivered = await deliverFamilyOutbound(database, {
-    familyId: input.familyId,
-    body: input.bubbles.join('\n'),
-    pages: [...input.bubbles],
-    to,
-    legacy: transport,
-    shareGroupCap: false,
-    bubbleKind: 'uncapped',
-    now: input.now,
-    sendKey: input.dedupeKey,
-  });
-  if (delivered.status !== 'sent') {
-    console.info(
-      {
-        reason: delivered.status === 'skipped' ? delivered.reason : delivered.reason,
-        absent: 'send',
-      },
-      'signup approval: not sent',
-    );
-    return delivered.status === 'skipped' ? 'failed' : 'withheld';
-  }
-  const [row] = await database
-    .insert(schema.channelMessages)
-    .values({
-      familyId: input.familyId,
-      parentUserId: input.parentUserId,
-      channel: delivered.channel,
-      direction: 'out',
-      category: 'reply',
-      templateKey: 'authorized_signup',
-      dedupeKey: input.dedupeKey,
-      providerMessageId: delivered.providerMessageId,
-      providerChatId: delivered.chatId,
-      status: 'sent',
-      sentAt: input.now,
-    })
-    .onConflictDoNothing()
-    .returning({ id: schema.channelMessages.id });
-  if (row && keep) await keep(row.id);
-  if (input.link) {
-    await sendLinkOnce({
-      transport,
-      to,
-      channel: delivered.channel,
-      chatId: delivered.chatId,
-      url: input.link,
-      database,
-      familyId: input.familyId,
-      parentUserId: input.parentUserId,
-      now: input.now,
-      sendKey: `${input.dedupeKey}:link`,
-    });
-  }
-  return 'sent';
+  return deliverSignupBubbles(database, transport, input);
 }
 
 /** Login-ask, account-prep and 30-minute reminder on the same minute cron. */

@@ -1,16 +1,22 @@
 import { schema } from '@hale/db';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import type { LinqSignal } from '~/lib/channel/linq/payload';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
+import type { SignupApprovalAskFacts } from './approval-ask';
 import { runSignupApprovalClock } from './approval-clock';
+import type { BrowserUseSignupResult } from './browser-use/engine';
+import { storeProviderSession } from './browser-use/vault';
+import { deliverSignupBubbles } from './deliver-bubbles';
 import { AUTHORIZED_SIGNUP_ENABLED_ENV } from './flag';
 import { runAuthorizedSignup } from './run';
 import { considerSignupReaction } from './signal';
 import { recordSignupOffer } from './store';
 import { echoOutcomeWriter } from './test-models';
+import type { SignupBrowser } from './types';
 
 const NOW = new Date('2026-12-01T15:00:00.000Z');
 let phoneN = 200;
@@ -127,12 +133,43 @@ async function familyWithAsk(input?: {
   return { ...seeded, childId, offerId: stored.id, phone, askId };
 }
 
+let outboundN = 0;
+
+function recordingTransport(): {
+  transport: ChannelTransport;
+  sent: { body: string; providerMessageId: string; chatId: string | null }[];
+} {
+  const sent: { body: string; providerMessageId: string; chatId: string | null }[] = [];
+  return {
+    sent,
+    transport: {
+      async send(input) {
+        outboundN += 1;
+        const providerMessageId = `out-${outboundN}`;
+        sent.push({
+          body: input.body,
+          providerMessageId,
+          chatId: input.replyIn?.chatId ?? null,
+        });
+        return {
+          providerMessageId,
+          transport: 'imessage',
+          chatId: input.replyIn?.chatId ?? 'chat-1',
+        };
+      },
+    },
+  };
+}
+
+const quiet = recordingTransport();
+
 const ports = {
   outcomeWriter: echoOutcomeWriter(),
   browser: null,
   approvalAsk: { write: async () => null },
   typing: false as const,
   announce: async () => undefined,
+  transport: quiet.transport,
 };
 
 describe('signup tapback approval', () => {
@@ -422,5 +459,332 @@ describe('signup approval clock', () => {
     await runSignupApprovalClock(db.database, deps);
     await runSignupApprovalClock(db.database, deps);
     expect(sent.filter((key) => key.includes(seeded.offerId))).toHaveLength(1);
+  });
+});
+
+describe('signup outcome after a tapback', () => {
+  const REGISTER = 'http://127.0.0.1/register';
+  const CHECKOUT = 'https://anc.ca.apm.activecommunities.com/exampleville/checkout';
+  const LIVE = 'https://live.browser-use.com/s/fixture-live-view-token';
+
+  function browserUseSays(overrides: Partial<BrowserUseSignupResult>): BrowserUseSignupResult {
+    return {
+      outcome: 'reached_checkout',
+      detail: 'none',
+      liveViewUrl: null,
+      checkoutUrl: null,
+      holdExpiresAt: null,
+      cartTotalCents: null,
+      confirmationNumber: null,
+      opensAt: null,
+      amountChargedCents: null,
+      runId: 'run-fixture',
+      sessionId: 'bu-session-fixture',
+      costUsd: '0.0243',
+      sessionCostUsd: null,
+      browserId: null,
+      seatsOpen: null,
+      ...overrides,
+    };
+  }
+
+  async function resetBrowserUseSpend(): Promise<void> {
+    await db.database.update(schema.authorizedSignupOffers).set({ browserUseCostUsd: null });
+    await db.database.delete(schema.browserUseSpend);
+  }
+
+  async function savedLogin(seeded: { familyId: string; parentUserId: string }): Promise<void> {
+    await resetBrowserUseSpend();
+    const stored = await storeProviderSession(db.database, {
+      familyId: seeded.familyId,
+      parentUserId: seeded.parentUserId,
+      providerHost: '127.0.0.1',
+      storageState: {
+        cookies: [{ name: 'JSESSIONID', value: 'c', domain: '127.0.0.1' }],
+      },
+      capturedAt: new Date(NOW.getTime() - 60 * 60 * 1000),
+    });
+    expect(stored.ok).toBe(true);
+  }
+
+  async function offerRow(offerId: string) {
+    const [offer] = await db.database
+      .select()
+      .from(schema.authorizedSignupOffers)
+      .where(eq(schema.authorizedSignupOffers.id, offerId));
+    if (!offer) throw new Error('offer missing');
+    return offer;
+  }
+
+  it('sends the checkout link after a tapback, as its own bubble', async () => {
+    vi.stubEnv('BROWSER_USE_SIGNUP_ENABLED', 'true');
+    const seeded = await familyWithAsk();
+    await savedLogin(seeded);
+    const { transport, sent } = recordingTransport();
+    const response = await considerSignupReaction(
+      db.database,
+      signal(seeded.phone, { messageId: seeded.askId, chatId: 'chat-checkout' }),
+      NOW,
+      {
+        ...ports,
+        transport,
+        browserUseSignup: { run: async () => browserUseSays({ checkoutUrl: CHECKOUT }) },
+      },
+    );
+    expect((await response?.json())?.result).toBe('reached_checkout');
+    expect(sent.map((item) => item.body)).toContain(CHECKOUT);
+    expect(sent.filter((item) => item.body === CHECKOUT)).toHaveLength(1);
+    expect(sent.find((item) => item.body === CHECKOUT)?.chatId).toBe('chat-checkout');
+    expect((await offerRow(seeded.offerId)).status).toBe('handed_back');
+  });
+
+  it('sends the full-class handback after a tapback and does not say it is filling the form', async () => {
+    const seeded = await familyWithAsk();
+    const moments: string[] = [];
+    const announced: string[][] = [];
+    const { transport, sent } = recordingTransport();
+    const browser: SignupBrowser = {
+      async open() {
+        return {
+          async snapshot() {
+            return {
+              href: REGISTER,
+              captcha: false,
+              confirmed: false,
+              priceCents: [],
+              formText: '',
+              waitingRoom: false,
+              controls: [
+                {
+                  name: 'session',
+                  type: 'select',
+                  required: true,
+                  label: 'Session',
+                  autocomplete: null,
+                  options: [{ value: 'sat-9', label: 'Sat 9am', disabled: true }],
+                },
+              ],
+            };
+          },
+          async fill() {},
+          async select() {},
+          async continue() {},
+          async submit() {},
+          async close() {},
+        };
+      },
+    };
+    const response = await considerSignupReaction(
+      db.database,
+      signal(seeded.phone, { messageId: seeded.askId }),
+      NOW,
+      {
+        ...ports,
+        transport,
+        browser,
+        approvalAsk: {
+          write: async (facts) => {
+            moments.push(facts.moment);
+            return {
+              bubbles: ["I'm filling in the form for Ada now."],
+              attachLink: false,
+            };
+          },
+        },
+        announce: async (bubbles) => {
+          announced.push([...bubbles]);
+        },
+      },
+    );
+    expect((await response?.json())?.result).toBe('session_full');
+    expect(moments).not.toContain('starting');
+    expect(announced).toEqual([]);
+    expect(sent.map((item) => item.body)).toContain(REGISTER);
+    expect(sent.some((item) => item.body.includes('filling'))).toBe(false);
+  });
+
+  it('offers the live browser on a private tapback and the checkout page on a group tapback', async () => {
+    vi.stubEnv('BROWSER_USE_SIGNUP_ENABLED', 'true');
+    const seeded = await familyWithAsk();
+    await savedLogin(seeded);
+    const { transport, sent } = recordingTransport();
+    const outcomeWriter = echoOutcomeWriter();
+    const response = await considerSignupReaction(
+      db.database,
+      signal(seeded.phone, { messageId: seeded.askId, chatId: 'chat-live', isGroup: null }),
+      NOW,
+      {
+        ...ports,
+        transport,
+        outcomeWriter,
+        browserUseSignup: {
+          run: async () => browserUseSays({ liveViewUrl: LIVE, checkoutUrl: CHECKOUT }),
+        },
+      },
+    );
+    expect((await response?.json())?.result).toBe('reached_checkout');
+    expect(outcomeWriter.facts[0]).toMatchObject({ link: LIVE, linkIs: 'live_browser' });
+    expect(sent.map((item) => item.body)).toContain(LIVE);
+    expect(sent.map((item) => item.body)).not.toContain(CHECKOUT);
+    const inbound = await db.database
+      .select({ inGroup: schema.channelMessages.inGroup })
+      .from(schema.channelMessages)
+      .where(
+        and(
+          eq(schema.channelMessages.familyId, seeded.familyId),
+          eq(schema.channelMessages.direction, 'in'),
+        ),
+      );
+    expect(inbound).toEqual([{ inGroup: false }]);
+
+    const grouped = await familyWithAsk();
+    await savedLogin(grouped);
+    const groupWriter = echoOutcomeWriter();
+    const group = await considerSignupReaction(
+      db.database,
+      signal(grouped.phone, { messageId: grouped.askId, chatId: 'chat-group', isGroup: true }),
+      NOW,
+      {
+        ...ports,
+        outcomeWriter: groupWriter,
+        browserUseSignup: {
+          run: async () => browserUseSays({ liveViewUrl: LIVE, checkoutUrl: CHECKOUT }),
+        },
+      },
+    );
+    expect((await group?.json())?.result).toBe('reached_checkout');
+    expect(groupWriter.facts[0]).toMatchObject({ link: CHECKOUT, linkIs: 'registration_page' });
+    const groupInbound = await db.database
+      .select({ inGroup: schema.channelMessages.inGroup })
+      .from(schema.channelMessages)
+      .where(
+        and(
+          eq(schema.channelMessages.familyId, grouped.familyId),
+          eq(schema.channelMessages.direction, 'in'),
+        ),
+      );
+    expect(groupInbound).toEqual([{ inGroup: true }]);
+  });
+
+  it('a price change from $40 to $55 re-asks at $55, and a tapback on the old ask does not approve it', async () => {
+    const seeded = await familyWithAsk({ priceCents: 5500, shownPriceCents: 4000 });
+    const facts: SignupApprovalAskFacts[] = [];
+    const { transport, sent } = recordingTransport();
+    const response = await considerSignupReaction(
+      db.database,
+      signal(seeded.phone, { messageId: seeded.askId, chatId: 'chat-price' }),
+      NOW,
+      {
+        ...ports,
+        transport,
+        approvalAsk: {
+          write: async (input) => {
+            facts.push(input);
+            if (input.moment !== 'price_change') return null;
+            return {
+              bubbles: [
+                'Saturday swim is $55.00 now.',
+                'Want me to fill out the registration for Ada?',
+              ],
+              attachLink: true,
+            };
+          },
+        },
+      },
+    );
+    expect((await response?.json())?.result).toBe('price_change');
+    expect(facts[0]).toMatchObject({ moment: 'price_change', shownPriceCents: 5500 });
+    expect(sent.map((item) => item.body)).toEqual([
+      'Saturday swim is $55.00 now.',
+      'Want me to fill out the registration for Ada?',
+      REGISTER,
+    ]);
+    const reasked = await offerRow(seeded.offerId);
+    const textIds = sent
+      .filter((item) => item.body !== REGISTER)
+      .map((item) => item.providerMessageId);
+    expect(reasked.status).toBe('pending');
+    expect(reasked.shownPriceCents).toBe(5500);
+    expect(reasked.proposedSessionId).toBe('sat-9');
+    expect(reasked.askProviderMessageIds).toEqual(textIds);
+    expect(reasked.askProviderMessageIds).not.toContain(seeded.askId);
+    expect(reasked.approvedPriceCents).toBeNull();
+
+    const old = await considerSignupReaction(
+      db.database,
+      signal(seeded.phone, { messageId: seeded.askId }),
+      NOW,
+      ports,
+    );
+    expect(old).toBeNull();
+    expect((await offerRow(seeded.offerId)).status).toBe('pending');
+
+    const again = await considerSignupReaction(
+      db.database,
+      signal(seeded.phone, { messageId: textIds[1] }),
+      NOW,
+      ports,
+    );
+    expect((await again?.json())?.result).toBe('browser_unavailable');
+    const approved = await offerRow(seeded.offerId);
+    expect(approved).toMatchObject({
+      status: 'handed_back',
+      childId: seeded.childId,
+      proposedSessionId: 'sat-9',
+      shownPriceCents: 5500,
+      approvedPriceCents: 5500,
+    });
+  });
+
+  it('a like on a later ask bubble approves, and a like on the link does not', async () => {
+    const seeded = await familyWithAsk();
+    const { transport, sent } = recordingTransport();
+    const status = await deliverSignupBubbles(db.database, transport, {
+      familyId: seeded.familyId,
+      parentUserId: seeded.parentUserId,
+      bubbles: [
+        'Saturday swim for Ada is $85.',
+        'Sat at 9.',
+        'Want me to fill out the registration for Pip?',
+      ],
+      link: REGISTER,
+      dedupeKey: `ask-${seeded.offerId}`,
+      now: NOW,
+      offerIds: [seeded.offerId],
+      ask: true,
+      replyIn: { chatId: 'chat-1', messageId: seeded.askId },
+      inGroup: false,
+    });
+    expect(status).toBe('sent');
+    const question = sent.find((item) => item.body.includes('Pip'));
+    const link = sent.find((item) => item.body === REGISTER);
+    if (!question || !link) throw new Error('ask bubbles missing');
+    const offer = await offerRow(seeded.offerId);
+    expect(offer.askProviderMessageIds).toEqual(
+      sent.filter((item) => item.body !== REGISTER).map((item) => item.providerMessageId),
+    );
+    expect(offer.askProviderMessageIds).not.toContain(link.providerMessageId);
+
+    const onLink = await considerSignupReaction(
+      db.database,
+      signal(seeded.phone, { messageId: link.providerMessageId }),
+      NOW,
+      ports,
+    );
+    expect(onLink).toBeNull();
+    expect((await offerRow(seeded.offerId)).status).toBe('pending');
+
+    const onQuestion = await considerSignupReaction(
+      db.database,
+      signal(seeded.phone, { messageId: question.providerMessageId }),
+      NOW,
+      ports,
+    );
+    expect((await onQuestion?.json())?.result).toBe('browser_unavailable');
+    const approved = await offerRow(seeded.offerId);
+    expect(approved.status).toBe('handed_back');
+    expect(approved.childId).toBe(seeded.childId);
+    expect(approved.proposedSessionId).toBe('sat-9');
+    expect(approved.approvedPriceCents).toBe(8500);
   });
 });
