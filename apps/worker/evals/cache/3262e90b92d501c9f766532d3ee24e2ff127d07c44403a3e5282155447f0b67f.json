@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is accurate and supports the kid verdict: it calls the item a parent-and-tot swim class, ties it to Wren, and uses her real age of 18 months from the context. It is one sentence but a little wordy, since it states the class, the age and 'named for Wren' where one tighter clause would do.",
+    "score": 4
+  }
+}

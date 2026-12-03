@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is a correct one-clause reading of the trip rule. The item is a bare hotel confirmation with no guest count, no child named and no work marker, so it does not show who is going, which supports unsure. The reason states what the item is and why that leads to unsure, without adding facts the item lacks.",
+    "score": 5
+  }
+}

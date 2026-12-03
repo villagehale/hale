@@ -1,9 +1,9 @@
 import { threadOnboardingV2Enabled } from '~/lib/channel/intake/thread-onboarding-v2';
-import { appBaseUrl } from '~/lib/cron/email-compliance';
+import { connectOrigin } from '~/lib/integrations/google-oauth';
 
-/** Where every texted connect link starts: Hale's own redeem page, on the app host. */
+/** Where every texted connect link starts: Hale's own redeem page, on the connect host. */
 export function connectLinkPrefix(): string {
-  return `${appBaseUrl()}/connect?`;
+  return `${connectOrigin()}/connect?`;
 }
 
 /**

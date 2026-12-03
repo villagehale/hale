@@ -1,12 +1,9 @@
 import { createHash } from 'node:crypto';
 import { type Database, schema } from '@hale/db';
 import { and, eq, isNull } from 'drizzle-orm';
-import {
-  classifyKidCalendarItem,
-  splitKidEvent,
-  titleForStorage,
-} from '~/lib/channel/linq/kid-event';
+import { splitKidEvent, titleForStorage } from '~/lib/channel/linq/kid-event';
 import { CONFIDENCE_FLOOR, writeFact } from '~/lib/memory/facts';
+import { dutyTitleMayBeSpoken } from './copy';
 import { rememberDutyEffects } from './memory';
 
 /**
@@ -113,14 +110,13 @@ export function needsWhichKid(
   return splitKidEvent(trimmed, names) === null;
 }
 
-/** Null unless the title is a kid event. Non-kid titles are dropped. */
+/** Null unless a kid verdict already says this title may be stored. */
 export function kidTitleForDuty(
   title: string | null | undefined,
-  childNames: readonly string[],
+  _childNames: readonly string[],
 ): string | null {
   const trimmed = title?.trim() ?? '';
-  if (!trimmed) return null;
-  if (!classifyKidCalendarItem({ title: trimmed, childNames })) return null;
+  if (!trimmed || !dutyTitleMayBeSpoken(trimmed)) return null;
   return titleForStorage(true, trimmed);
 }
 

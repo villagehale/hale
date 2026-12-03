@@ -3,8 +3,12 @@ import {
   BROWSER_USE_API_KEY_ENV,
   BrowserUseApiError,
   type BrowserUseRunStatus,
+  CaptchaSolverNotOff,
   type FetchLike,
 } from '../client';
+
+/** Same merge as client.ts: Hale never turns the captcha solver on. */
+const NO_CAPTCHA_SOLVER = { solveCaptchas: false } as const;
 
 /**
  * The V4 calls the watch job needs and the signup client does not: workspaces, runs
@@ -19,6 +23,8 @@ export interface WatchRunRequest {
   model: string;
   modelParams: Record<string, unknown>;
   maxCostUsd: number;
+  /** V4 seconds, 120–14400. The API default is 120; Hale sends it explicitly. */
+  keepAlive: number;
   agentmail: false;
   browserSettings: { proxyCountryCode: string | null; record: false };
 }
@@ -38,6 +44,10 @@ export interface BrowserUseWatchApi {
   cancelRun(runId: string): Promise<void>;
   /** Null when the endpoint does not answer with a number. */
   getSessionCostUsd(sessionId: string): Promise<number | null>;
+  /** Active browser created for this agent session, if one exists yet. */
+  browserForSession(sessionId: string): Promise<string | null>;
+  /** PATCH /browsers/{id} {"action":"stop"}. This is what ends billing. */
+  stopBrowser(browserId: string): Promise<void>;
 }
 
 export function browserUseWatchApi(options: {
@@ -67,8 +77,18 @@ export function browserUseWatchApi(options: {
       return { id: workspace.id };
     },
     async createRun(input) {
-      const run = await call<{ id: string; sessionId: string }>('POST', '/runs', input);
-      return { id: run.id, sessionId: run.sessionId };
+      try {
+        const run = await call<{ id: string; sessionId: string }>('POST', '/runs', {
+          ...input,
+          browserSettings: { ...input.browserSettings, ...NO_CAPTCHA_SOLVER },
+        });
+        return { id: run.id, sessionId: run.sessionId };
+      } catch (error) {
+        if (error instanceof BrowserUseApiError && error.status === 422) {
+          throw new CaptchaSolverNotOff(error.status, error.path);
+        }
+        throw error;
+      }
     },
     async getRunStatus(runId) {
       const status = await call<{ status: BrowserUseRunStatus }>(
@@ -92,6 +112,25 @@ export function browserUseWatchApi(options: {
     async getSessionCostUsd(sessionId) {
       const cost = await call<{ totalCostUsd?: unknown }>('GET', `/sessions/${id(sessionId)}/cost`);
       return usd(cost?.totalCostUsd);
+    },
+    async browserForSession(sessionId) {
+      const query = new URLSearchParams({
+        agentSessionId: sessionId,
+        filterBy: 'active',
+        pageSize: '10',
+        pageNumber: '1',
+      });
+      const page = await call<{ items?: Array<{ id?: unknown; status?: unknown }> }>(
+        'GET',
+        `/browsers?${query.toString()}`,
+      );
+      const match = (page.items ?? []).find(
+        (item) => item.status === 'active' && typeof item.id === 'string' && item.id.length > 0,
+      );
+      return typeof match?.id === 'string' ? match.id : null;
+    },
+    async stopBrowser(browserId) {
+      await call('PATCH', `/browsers/${id(browserId)}`, { action: 'stop' });
     },
   };
 }

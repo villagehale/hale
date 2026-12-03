@@ -139,11 +139,11 @@ describe('the analytics ids a sale tap carries to the checkout', () => {
     },
   );
 
-  it('are none on a tap that is a link, because a link is an address', async () => {
+  it('are in the body, never the address, even when the env flag is unset', async () => {
     vi.stubEnv('CHECKOUT_NEEDS_TAP_ENABLED', '');
     window.history.replaceState(null, '', '/pricing?utm_source=meta');
     const anchor = await visit();
-    expect(await tap(anchor)).toEqual({});
+    expect(await tap(anchor)).toEqual(IDS);
     window.history.replaceState(null, '', '/pricing');
   });
 

@@ -100,6 +100,7 @@ describe('matchIntroPairs', () => {
         familyAChildId: `child-${AAA}`,
         familyBChildId: `child-${BBB}`,
         fsa: 'M4K',
+        nearKeys: ['M4K'],
         stage: 'toddler',
         signal: 'same_area',
       },
@@ -129,7 +130,7 @@ describe('matchIntroPairs', () => {
     expect(result.pairings).toEqual([]);
   });
 
-  it('never crosses an FSA boundary', () => {
+  it('never pairs across the intro radius', () => {
     const result = matchIntroPairs({
       families: [family({ familyId: AAA, fsa: 'M4K' }), family({ familyId: BBB, fsa: 'L6H' })],
       familiesWithOpenProposal: new Set(),
@@ -272,10 +273,11 @@ describe('matchIntroPairs', () => {
 });
 
 /**
- * The match radius (2026-08-12). FSA-exact was too narrow outside Toronto: Halton Hills
- * is L7G (Georgetown) plus L7J (Acton), two FSAs of one small town whose families share
- * one recreation department and one set of school-holiday camps. Toronto is the opposite
- * case — one municipality of three million — so it stays FSA-exact.
+ * The match radius (VIL-916). Two households pair when their coarse centroids are within
+ * fifteen kilometres: Georgetown with Acton, Riverdale with East York, and a Boise ZIP
+ * with the next Boise ZIP. A whole city is not a bucket — east Scarborough and Oakville
+ * stay outside — and a code with no centroid is skipped by name rather than placed by
+ * the GTA list.
  *
  * WHAT DID NOT CHANGE: the coarse card. This decides who may be PAIRED, never what is
  * disclosed; no card, email or audit row names an area either way.
@@ -303,9 +305,10 @@ describe('matchIntroPairs across a municipality', () => {
     expect(pairOf('L7J', 'L7G')[0]?.fsa).toBe('L7J');
   });
 
-  it('keeps Toronto FSA-exact - one M bucket would be a city of three million', () => {
-    expect(pairOf('M4K', 'M4J')).toEqual([]);
+  it('pairs nearby Toronto FSAs and leaves the far side of the city out', () => {
+    expect(pairOf('M4K', 'M4J')).toHaveLength(1);
     expect(pairOf('M4K', 'M4K')).toHaveLength(1);
+    expect(pairOf('M4K', 'M1B')).toEqual([]);
   });
 
   it('does not pair across two municipalities that merely border each other', () => {
@@ -313,24 +316,43 @@ describe('matchIntroPairs across a municipality', () => {
     expect(pairOf('L7G', 'L6H')).toEqual([]);
   });
 
-  it('fails closed on an unmapped FSA: exact-FSA only, never a guessed town', () => {
-    // K1A is Ottawa - outside the covered set entirely. It may still match itself, which
-    // is exactly today's behaviour; what it may never do is widen to a municipality.
+  it('pairs nearby Ottawa FSAs by distance, with no municipality to widen to', () => {
     expect(pairOf('K1A', 'K1A')).toHaveLength(1);
-    expect(pairOf('K1A', 'K1B')).toEqual([]);
+    expect(pairOf('K1A', 'K1B')).toHaveLength(1);
   });
 
-  it('fails closed when only one side of the pair is mapped', () => {
+  it('does not pair Halton Hills with Ottawa, however the hint table reads either', () => {
     expect(pairOf('L7G', 'K1A')).toEqual([]);
   });
 
-  it('fails closed on an FSA that straddles two municipalities', () => {
-    // L3T is Thornhill, split down Yonge Street between Markham and Vaughan and recorded
-    // as both. "Probably Markham" is a guess, and a guess is not a radius: L3T matches
-    // only L3T. L3R is Markham proper.
-    expect(pairOf('L3T', 'L3R')).toEqual([]);
-    expect(pairOf('L3T', 'L4J')).toEqual([]);
+  it('pairs Thornhill with the Markham code next to it, without picking a town', () => {
+    // L3T is recorded as both Markham and Vaughan. The pair is the distance between
+    // the centroids, not a guess at which town the code belongs to.
+    expect(pairOf('L3T', 'L3R')).toHaveLength(1);
+    expect(pairOf('L3T', 'L4J')).toHaveLength(1);
     expect(pairOf('L3T', 'L3T')).toHaveLength(1);
+  });
+
+  it('pairs the places a GTA list cannot name, and not across the continent', () => {
+    expect(pairOf('E1C', 'E1E')).toHaveLength(1);
+    expect(pairOf('V1Y', 'V1W')).toHaveLength(1);
+    expect(pairOf('83702', '83706')).toHaveLength(1);
+    expect(pairOf('83702', 'V1Y')).toEqual([]);
+    expect(pairOf('L0P', 'L9T')).toHaveLength(1);
+  });
+
+  it('skips a code with no centroid by name, and does not fall back to an FSA list', () => {
+    const result = matchIntroPairs({
+      families: [family({ familyId: AAA, fsa: '98101' }), family({ familyId: BBB, fsa: '98101' })],
+      familiesWithOpenProposal: new Set(),
+      pairedBefore: new Set(),
+      now: NOW,
+    });
+    expect(result.pairings).toEqual([]);
+    expect(result.skipped).toEqual([
+      { familyId: AAA, reason: 'no_point' },
+      { familyId: BBB, reason: 'no_point' },
+    ]);
   });
 
   it('still refuses a city-fallback area by name, whatever the radius', () => {
@@ -416,14 +438,14 @@ describe('matchIntroPairs and the same-class signal', () => {
     ]);
   });
 
-  /** Catches a rank hoisted out of the per-area bucket — the one mutation that would turn
-   * "a Hale family near you" into a family two hours away who happens to want the same
-   * class. M4K and M5V are both Toronto and both FSA-exact by design. */
-  it('never pairs across match areas on a shared class key', () => {
+  /** Catches a rank that ignores the radius — the one mutation that would turn "a Hale
+   * family near you" into a family across the city who happens to want the same class.
+   * M4K and M1B are both Toronto and about 19 km apart. */
+  it('never pairs outside the radius on a shared class key', () => {
     expect(
       pairs([
         family({ familyId: AAA, fsa: 'M4K', classKeys: new Set([COURSE]) }),
-        family({ familyId: BBB, fsa: 'M5V', classKeys: new Set([COURSE]) }),
+        family({ familyId: BBB, fsa: 'M1B', classKeys: new Set([COURSE]) }),
       ]),
     ).toEqual([]);
   });
@@ -507,6 +529,7 @@ describe('matchIntroPairs and the same-class signal', () => {
         familyAChildId: `child-${AAA}`,
         familyBChildId: `child-${BBB}`,
         fsa: 'M4K',
+        nearKeys: ['M4K'],
         stage: 'toddler',
         signal: 'same_area',
       },

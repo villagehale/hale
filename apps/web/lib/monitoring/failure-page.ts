@@ -178,6 +178,10 @@ export const OPS_PAGE_ROUTE = 'ops:page';
  */
 export const OPS_PAGE_VOCABULARY = {
   group_plan_unwritten: { change: ['added', 'moved', 'cancelled'] },
+  /** A coach turn hit its 90s deadline. Nothing was texted. The job is deferred
+   * so the re-drive can answer once the connections it was holding are free.
+   * `ref` is the inbound channel message id. */
+  coach_turn_deadline: { reason: ['turn_timeout'] },
   group_conflict_unwritten: { stage: ['skill_load', 'after_retry'] },
   spoken_line_unwritten: { stage: ['skill_load', 'after_retry'] },
   /** VIL-721 · the one Google link's text: the model could not write it, so it did not go. */
@@ -440,6 +444,27 @@ export const OPS_PAGE_VOCABULARY = {
   /** VIL-820 · people whose household was erased and whose account is still not closed after
    * STRANDED_WAIT_PAGE_MS (rights/stranded-people.ts). `count` is how many. */
   erased_person_waiting: {},
+  // VIL-905 / VIL-907. A parent got no real answer. `ref` is the incident or the family.
+  agent_no_answer: {
+    lane: ['coach', 'claim_read'],
+    reason: [
+      'apology_sent',
+      'model_unanswered',
+      'notice_unsent',
+      'claim_read_failed',
+      'garbled_text',
+      'ask_order_unmarked',
+      'send_unconfirmed',
+      'reply_set_incomplete',
+      'turn_timeout',
+    ],
+  },
+  // A proactive text failed, or the window closed before it could leave.
+  proactive_send_failed: { reason: ['send_failed', 'send_late'] },
+  // The same inbound was answered twice, or a send job died on a duplicate key.
+  double_send: { reason: ['pg_23505', 'double_send'] },
+  // Linq refused a family send. `ref` is the incident or the family.
+  linq_send_failed: { retry: ['permanent', 'transient'] },
   retention_step_failed: {
     step: [
       'deletion_sweep',
@@ -491,6 +516,11 @@ const OPS_PAGE_PER_REF = [
   'registration_notice_failed',
   'billing_notice_unsent',
   'approved_action_dead',
+  'coach_turn_deadline',
+  'agent_no_answer',
+  'proactive_send_failed',
+  'double_send',
+  'linq_send_failed',
 ] as const;
 type OpsPagePerRefSite = (typeof OPS_PAGE_PER_REF)[number];
 

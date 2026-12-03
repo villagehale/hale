@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause that correctly calls the item a dentist appointment. It argues for the given unsure verdict: no one is named, and a dental visit fits both a 30-month-old and the parent equally. It adds no unsupported facts.",
+    "score": 5
+  }
+}

@@ -235,3 +235,92 @@ describe('decidePaidSessionGrant', () => {
     ).toEqual({ status: 'allow' });
   });
 });
+
+describe('decidePaidSessionGrant with plan_v2 on', () => {
+  const env = {
+    STRIPE_PRICE_V2_FAMILY_ANNUAL_CAD: 'price_v2_family',
+    STRIPE_PRICE_PROMO_PLUS_ANNUAL_CAD: 'price_old_promo',
+    STRIPE_PRICE_PLUS_MONTHLY: 'price_old_list',
+  };
+
+  it('allows a v2 price and refuses an old SKU on a new checkout', () => {
+    expect(
+      decidePaidSessionGrant(
+        checkout({
+          id: 'cs_v2',
+          metadata: { priceId: 'price_v2_family' },
+          line_items: { data: [{ price: { id: 'price_v2_family' } }] },
+        }),
+        BEFORE,
+        env,
+        { planV2: true },
+      ),
+    ).toEqual({ status: 'allow' });
+    expect(
+      decidePaidSessionGrant(
+        checkout({
+          id: 'cs_old',
+          metadata: { priceId: 'price_old_promo' },
+          line_items: { data: [{ price: { id: 'price_old_promo' } }] },
+        }),
+        BEFORE,
+        env,
+        { planV2: true },
+      ),
+    ).toEqual({
+      status: 'disallowed',
+      priceIds: ['price_old_promo'],
+      reason: 'not_v2',
+      sessionId: 'cs_old',
+    });
+  });
+
+  it('refuses a new subscription on an old price and allows a renewal of one', () => {
+    expect(
+      decidePaidSessionGrant(
+        {
+          id: 'evt_created',
+          type: 'customer.subscription.created',
+          data: { object: { items: { data: [{ price: { id: 'price_old_list' } }] } } },
+        },
+        BEFORE,
+        env,
+        { planV2: true },
+      ),
+    ).toMatchObject({ status: 'disallowed', reason: 'not_v2' });
+    expect(
+      decidePaidSessionGrant(
+        {
+          id: 'evt_cycle',
+          type: 'invoice.paid',
+          data: {
+            object: {
+              billing_reason: 'subscription_cycle',
+              lines: { data: [{ price: { id: 'price_old_list' } }] },
+            },
+          },
+        },
+        BEFORE,
+        env,
+        { planV2: true },
+      ),
+    ).toEqual({ status: 'allow' });
+    expect(
+      decidePaidSessionGrant(
+        {
+          id: 'evt_create_inv',
+          type: 'invoice.paid',
+          data: {
+            object: {
+              billing_reason: 'subscription_create',
+              lines: { data: [{ price: { id: 'price_old_list' } }] },
+            },
+          },
+        },
+        BEFORE,
+        env,
+        { planV2: true },
+      ),
+    ).toMatchObject({ status: 'disallowed', reason: 'not_v2' });
+  });
+});

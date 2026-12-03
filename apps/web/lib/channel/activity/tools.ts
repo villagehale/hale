@@ -10,6 +10,7 @@ import {
   resolveNamedArea,
   sharedNamedAreaReader,
 } from '~/lib/channel/named-area';
+import { currentTurnSignal } from '~/lib/channel/router/deadline';
 import { optionalArea } from '~/lib/coach/optional-area';
 import { EXAMPLE_CHILD_ID } from '~/lib/coach/tools';
 import type { ActivityPromise } from './commitment';
@@ -114,7 +115,7 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
     // on a parent's behalf (rule #1/#5). A household-wide search names nobody and passes.
     touchesChildContent: true,
     handler: async (input, ctx) => {
-      const limits = entitlementsForFamily(args.planTier ?? 'plus');
+      const limits = entitlementsForFamily(args.planTier ?? 'plus', undefined, ctx.familyId);
       // The per-turn ceiling, refused as a sentence the model reads mid-turn rather than
       // as a silent empty result: a model that has looked twice and wants a third go is
       // told to answer with what it has (rule #11 — never a no-op dressed as an outcome).
@@ -191,8 +192,10 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
         throw new Error(refusalSentence(deidentified.refusal));
       }
 
+      const signal = currentTurnSignal();
       const result = await args.finder.find(deidentified.query, {
         maxSearches: limits.activitySearchesPerCall,
+        ...(signal ? { signal } : {}),
       });
       if (!result.found) {
         // A SEARCH THAT RAN OUT OF THE CALLER'S TIME REGISTERS ITS OWN FOLLOW-UP.

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Registration opened, but both swim sessions for Ada (Sun 10:00 and Sat 9:00) were already full, so she isn't registered and nothing was charged."
+  },
+  "latencyMs": 1810,
+  "usage": {
+    "input_tokens": 379,
+    "output_tokens": 61,
+    "cache_read_input_tokens": 3000,
+    "cache_creation_input_tokens": 0
+  }
+}

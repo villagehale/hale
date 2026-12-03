@@ -1,4 +1,4 @@
-import { schema } from '@hale/db';
+import { type Database, schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChannelMessageReceivedJob } from '~/lib/channel/inbound-route';
@@ -163,6 +163,23 @@ function failingOnceCoach(): ChannelRouterDeps['coach'] {
   };
 }
 
+/** The function dies in the failure path, before any ledger row lands: the first
+ * claim throws, so the next delivery is fresh. */
+function dyingOnceTurnLedger(database: Database): ChannelRouterDeps['turns'] {
+  const ledger = auditTurnLedger(database);
+  let died = false;
+  return {
+    ...ledger,
+    recordAnswered: async (input) => {
+      if (!died) {
+        died = true;
+        throw new Error('the function died');
+      }
+      return ledger.recordAnswered(input);
+    },
+  };
+}
+
 function routerDeps(ackEta: AckEtaRouterPorts): ChannelRouterDeps {
   const database = db.database;
   const now = () => new Date();
@@ -179,7 +196,7 @@ function routerDeps(ackEta: AckEtaRouterPorts): ChannelRouterDeps {
     },
     coach: failingOnceCoach(),
     smokeAlarm: auditSmokeAlarmClaim(database),
-    turns: auditTurnLedger(database),
+    turns: dyingOnceTurnLedger(database),
     burst: createInboundBurst(database, {
       enabled: () => false,
       reader: { read: async () => ({ status: 'unavailable', reason: 'model_failed' }) },
@@ -188,10 +205,9 @@ function routerDeps(ackEta: AckEtaRouterPorts): ChannelRouterDeps {
       log: { info: () => {}, warn: () => {}, error: () => {} },
     }),
     sideTurn: darkSideTurn(),
-    // The function dies in the failure path, before any ledger row: the next delivery is fresh.
     apology: {
       compose: async () => {
-        throw new Error('the function died');
+        throw new Error('the apology is never composed on a failed turn');
       },
     },
     holdingLine: { compose: async () => ({ status: 'composed', line: 'on it' }) },
@@ -288,9 +304,10 @@ describe('VIL-717 · one inbound, delivered twice, one ack', () => {
 
     expect(ports.writes()).toBe(2);
     expect(linq.bubbles).toEqual([ACK, ANSWER]);
-    // The answer carries no caller key; both of the ack's attempts carry the same one.
+    // The ack keeps its own key and is not posted again: its receipt is that key.
+    // The answer keeps the inbound's key, so the two posts are two different sends.
     expect(linq.keys).toHaveLength(2);
-    expect(linq.keys[0]).toBe(linq.keys[1]);
+    expect(new Set(linq.keys).size).toBe(2);
   });
 
   it('a threaded ack Linq took but answered 409: no plain resend, one bubble', async () => {

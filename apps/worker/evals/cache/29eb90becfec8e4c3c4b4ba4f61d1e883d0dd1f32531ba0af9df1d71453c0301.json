@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The French title translates to \"Lina's swimming lesson\". Lina is the family's 30-month-old child, so this is her own lesson and plainly a kid item. The classifier's reason correctly reads it as a swim class named for Lina and draws the kid conclusion in one short clause, adding no unsupported facts.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text correctly says Hale could not finish, that charge/registration status is unknown, and asks parent to check email and browser before paying again; no claim of registration or charge, no promise to retry, no link in text, in English, plain and warm. Minor issue: it says 'the browser stays open about 15 minutes' which matches holdMinutes but is framed as a browser fact, acceptable. Overall faithful to facts and watchFor.",
+    "score": 5
+  }
+}

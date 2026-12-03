@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text correctly states both sessions were full, Ada is not registered, and nothing was charged, matching run.charged 'nothing' and confirmed false. It does not hint a spot may open or promise to retry. Minor issue: it says both sessions 'for Ada' with day/time details that are accurate, and it mentions a registration page follows via no explicit link, which is fine. Tone is plain and warm enough, though slightly clinical; no invented facts or extra asks.",
+    "score": 4
+  }
+}

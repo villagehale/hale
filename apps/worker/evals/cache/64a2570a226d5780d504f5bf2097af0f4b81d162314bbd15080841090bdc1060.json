@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause, and it is accurate. It says the item is a safety recall of an infant carrier, a product for a baby. That fits the rule that a recall of something for a child or a baby is a kid item, so it supports the kid verdict. It invents no unsupported facts.",
+    "score": 5
+  }
+}

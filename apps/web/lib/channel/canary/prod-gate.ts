@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { type Database, schema } from '@hale/db';
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq, gte } from 'drizzle-orm';
 import { INBOUND_TURN_QUEUES } from '~/lib/channel/config';
 import { linqInboundConfigured, linqWebhookSecret } from '~/lib/channel/linq/config';
 import { LINQ_WEBHOOK_VERSION, signLinqWebhook } from '~/lib/channel/linq/signature';
 import { deploymentOrigin } from '~/lib/cron/kick-drain';
+import { coachPathCanaryEnabled, coachPathReplyProblem } from './coach-path';
 import {
   CANARY_ANSWERED_ACTION,
   CANARY_BODY,
@@ -98,12 +99,36 @@ export async function readProdGateTurn(
   const [message] = await database
     .select({
       id: schema.channelMessages.id,
+      familyId: schema.channelMessages.familyId,
+      createdAt: schema.channelMessages.createdAt,
       handedOffAt: schema.channelMessages.handedOffAt,
     })
     .from(schema.channelMessages)
     .where(eq(schema.channelMessages.providerMessageId, providerMessageId))
     .limit(1);
   if (!message) return EMPTY_TURN;
+
+  if (coachPathCanaryEnabled()) {
+    const [reply] = await database
+      .select({ body: schema.channelMessages.body })
+      .from(schema.channelMessages)
+      .where(
+        and(
+          eq(schema.channelMessages.familyId, message.familyId),
+          eq(schema.channelMessages.direction, 'out'),
+          gte(schema.channelMessages.createdAt, message.createdAt),
+        ),
+      )
+      .orderBy(desc(schema.channelMessages.createdAt))
+      .limit(1);
+    const ok = coachPathReplyProblem(reply?.body) === null;
+    return {
+      landed: true,
+      enqueued: message.handedOffAt !== null,
+      answered: ok,
+      deploymentId: ok ? process.env.VERCEL_DEPLOYMENT_ID?.trim() || null : null,
+    };
+  }
 
   const [answered] = await database
     .select({ after: schema.auditLog.after })

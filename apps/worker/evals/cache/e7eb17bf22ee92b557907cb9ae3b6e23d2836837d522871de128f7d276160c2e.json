@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is accurate: the item is a lodging booking that names both children and is a family room, so it is a kid trip under the trip rule. It is one plain clause saying what the item is and why that gives the kid verdict. It adds no unsupported facts.",
+    "score": 5
+  }
+}

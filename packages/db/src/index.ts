@@ -1,4 +1,5 @@
 export * from './client.js';
+export * from './connection-error.js';
 export * as schema from './schema/index.js';
 export type {
   WeekPlan,
@@ -71,6 +72,7 @@ export type { CandidateAccess } from './schema/village.js';
 export type {
   AuthorizedSignupPlanResume,
   AuthorizedSignupTakeoverPurpose,
+  SignupPlanPendingNotice,
 } from './schema/authorized-signup-offers.js';
 export type {
   SignupTermsAgeRule,

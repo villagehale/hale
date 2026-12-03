@@ -134,6 +134,11 @@ export interface BrowserUseApi {
     cdpUrl: string | null;
     solveCaptchas: boolean | null;
   }>;
+  /**
+   * The active browser for this agent session, or null when the list has none.
+   * `cdpUrl` and `liveUrl` on the list are credentials and are not returned.
+   */
+  browserForSession(sessionId: string): Promise<string | null>;
   stopBrowser(browserId: string): Promise<void>;
   createRun(input: BrowserUseRunRequest): Promise<{ id: string; sessionId: string }>;
   getRunStatus(runId: string): Promise<BrowserUseRunStatus>;
@@ -225,6 +230,22 @@ export function browserUseApi(options: {
         solveCaptchas: browser.solveCaptchas ?? null,
       };
     },
+    async browserForSession(sessionId) {
+      const query = new URLSearchParams({
+        agentSessionId: sessionId,
+        filterBy: 'active',
+        pageSize: '10',
+        pageNumber: '1',
+      });
+      const page = await call<{ items?: Array<{ id?: unknown; status?: unknown }> }>(
+        'GET',
+        `/browsers?${query.toString()}`,
+      );
+      const match = (page.items ?? []).find(
+        (item) => item.status === 'active' && typeof item.id === 'string' && item.id.length > 0,
+      );
+      return typeof match?.id === 'string' ? match.id : null;
+    },
     async stopBrowser(browserId) {
       await call('PATCH', `/browsers/${id(browserId)}`, { action: 'stop' });
     },
@@ -239,7 +260,14 @@ export function browserUseApi(options: {
         });
         return { id: run.id, sessionId: run.sessionId };
       } catch (error) {
-        if (error instanceof BrowserUseApiError && error.status === UNPROCESSABLE) {
+        // A 422 is the captcha-solver refusal only when this run asked for a browser.
+        // A follow-up on an existing session sends no browserSettings, so its 422 is a
+        // plain refusal of the turn.
+        if (
+          browserSettings &&
+          error instanceof BrowserUseApiError &&
+          error.status === UNPROCESSABLE
+        ) {
           throw new CaptchaSolverNotOff(error.status, error.path);
         }
         throw error;

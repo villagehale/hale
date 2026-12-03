@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "I couldn't confirm Ada's Sun 10:00 swim went through, so I can't say whether it did. $98 was charged, so check your email from the site and the open browser before paying again. The browser stays open for about 15 minutes."
+  },
+  "latencyMs": 1975,
+  "usage": {
+    "input_tokens": 403,
+    "output_tokens": 81,
+    "cache_read_input_tokens": 3000,
+    "cache_creation_input_tokens": 0
+  }
+}

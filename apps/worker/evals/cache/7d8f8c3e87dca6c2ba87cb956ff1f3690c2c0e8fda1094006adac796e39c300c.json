@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason correctly reads the item as a restaurant booking for two, which the rules list as the parent's own. That supports the adult verdict in one short plain clause, adds no invented facts, and goes beyond copying the title.",
+    "score": 5
+  }
+}

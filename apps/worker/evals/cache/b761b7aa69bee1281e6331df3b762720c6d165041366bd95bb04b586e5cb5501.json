@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly names the item as a daycare pickup for Wren, one of the children. It ties that to the care-arrangement rule, which supports the kid verdict. It is one short clause and adds no unsupported facts.",
+    "score": 5
+  }
+}

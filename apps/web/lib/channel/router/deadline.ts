@@ -24,10 +24,14 @@ export class DeadlineError extends Error {
 const TURN_REASONS = new Set([READER_TIMEOUT, GATE_TIMEOUT, OFF_DOMAIN_TIMEOUT]);
 
 /** A reader, gate, or screen that gave up, or a postgres.js query the client
- * abandoned. A real database error is not one of these. */
+ * abandoned — including a connection it never acquired. A real database error
+ * is not one of these. */
 export function isCallTimeout(err: unknown): boolean {
   if (err instanceof DeadlineError) return TURN_REASONS.has(err.reason);
-  return err instanceof Error && err.name === 'QueryTimeoutError';
+  return (
+    err instanceof Error &&
+    (err.name === 'QueryTimeoutError' || err.name === 'ConnectionAcquireTimeoutError')
+  );
 }
 
 export function isTurnTimeout(err: unknown): boolean {
@@ -115,6 +119,10 @@ export async function runTurnThen<T>(
  * even if `work` is still going. The rejection is {@link DeadlineError} with
  * {@link TURN_TIMEOUT}. `work` is still attached, so its later rejection is
  * not an unhandled rejection.
+ *
+ * The abort is what cancels in-flight queries (`withQueryAbort`) and the
+ * activity lane. This function does not wait for that work: the re-drive
+ * must not sit behind it.
  */
 export function runTurn<T>(signal: AbortSignal, work: () => Promise<T>): Promise<T> {
   return turnScope.run(signal, () => {

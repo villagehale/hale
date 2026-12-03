@@ -2907,13 +2907,13 @@ describe('authorized signup runner', () => {
           expect(result).toMatchObject({ reply: null, unsent: 'reply_unwritten' });
           expect(result.browserUse?.detail).toBe('spend_reserve_reached');
           const unwritten = `Hale: ops page. site registration_text_unwritten. moment reply. ref ${await offerOf(seeded.familyId)}.`;
-          expect(posted.filter((text) => text.includes('registration_text_unwritten'))).toEqual(
-            flag ? [unwritten] : [],
-          );
+          expect(posted.filter((text) => text.includes('registration_text_unwritten'))).toEqual([
+            unwritten,
+          ]);
         },
       );
 
-      it('positive control: lit, another reply the model could not write pages nothing', async () => {
+      it('positive control: an unwritten reply pages #ops, cap flag or not', async () => {
         const seeded = await familyWithOffer({ ageMonths: 36, url: ACTIVENET });
         await withProviderSession(seeded);
         const result = await runAuthorizedSignup(db.database, await yes(seeded), {
@@ -2922,7 +2922,26 @@ describe('authorized signup runner', () => {
         });
         expect(result).toMatchObject({ reply: null, unsent: 'reply_unwritten' });
         expect(result.browserUse?.detail).toBe('not_configured');
-        expect(posted).toEqual([]);
+        expect(posted).toEqual([
+          `Hale: ops page. site registration_text_unwritten. moment reply. ref ${await offerOf(seeded.familyId)}.`,
+        ]);
+      });
+
+      it('an unwritten ending sends nothing and tells #ops, with no fixed apology', async () => {
+        const seeded = await familyWithOffer({ ageMonths: 36, url: ACTIVENET });
+        await withProviderSession(seeded);
+        const result = await runAuthorizedSignup(db.database, await yes(seeded), {
+          browserUseSignup: null,
+          outcomeWriter: { write: async () => null },
+        });
+        expect(result).toMatchObject({
+          reply: null,
+          unsent: 'reply_unwritten',
+          deliverOnThread: false,
+        });
+        expect(posted).toEqual([
+          `Hale: ops page. site registration_text_unwritten. moment reply. ref ${await offerOf(seeded.familyId)}.`,
+        ]);
       });
 
       it('a live view handed to the parent holds its allowance with its session, read later', async () => {

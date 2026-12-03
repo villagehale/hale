@@ -512,3 +512,36 @@ describe('composeEmailAlertNotice', () => {
     expect(create).toHaveBeenCalledTimes(EMAIL_ALERT_NOTICE_MAX_ATTEMPTS);
   });
 });
+
+describe('a tonight reminder', () => {
+  const tonight = extraction({
+    kind: 'reminder_only',
+    event: {
+      title: 'Holiday dinner',
+      childRef: 'child-robin',
+      originalTime: '2026-09-17T21:00:00.000Z',
+      location: 'the Cedar Grove centre',
+    },
+  });
+
+  it('is the writer’s to send, with tonight on the facts and no offer', () => {
+    expect(quietBeforeWriting(tonight)).toBeNull();
+    const told = facts({
+      from: 'Cedar Grove EarlyON <hello@cedargrove-earlyon.example>',
+      subject: 'Reminder: Holiday dinner tonight',
+      kind: 'reminder_only',
+      offer: null,
+      durationMinutes: 120,
+      extraction: tonight,
+      receivedAt: new Date('2026-09-17T14:30:00.000Z'),
+    });
+    expect(told.email.kind).toBe('reminder_only');
+    expect(told.email.title).toBe('Holiday dinner');
+    expect(told.email.namedChild).toBe('Robin');
+    expect(told.email.was).toMatchObject({ time: '5:00 PM' });
+    expect(told.email.durationMinutes).toBe(120);
+    expect(told.email.location).toBe('the Cedar Grove centre');
+    expect(told.offer).toBeNull();
+    expect(told.alreadyOnCalendar).toBe(false);
+  });
+});

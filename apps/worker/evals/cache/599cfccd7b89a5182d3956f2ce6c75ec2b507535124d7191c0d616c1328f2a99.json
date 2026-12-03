@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly reads the item as Sebastian's checkup and maps the nickname Seb to the 15-month-old, which leads to kid. Under the rules, a short title naming a child's checkup counts as a booked appointment, so calling it booked is supported, not invented. It is one plain clause. It does not spell out the why explicitly, but a child's booked checkup plainly implies kid.",
+    "score": 5
+  }
+}

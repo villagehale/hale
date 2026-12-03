@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one short, accurate clause. It says what the item is, a playdate invitation, and why that makes it kid: it names Wren. Both facts are supported by the item text, and the reason backs the kid verdict without adding anything unsupported.",
+    "score": 5
+  }
+}

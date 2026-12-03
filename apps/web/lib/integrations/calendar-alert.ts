@@ -12,6 +12,7 @@ import {
   type ProactiveSendRequest,
   type ProactiveSendVerdict,
   holdStatus,
+  startsBeforeNextLocalMorning,
 } from '~/lib/channel/outbound-gate';
 import {
   failedSendPatch,
@@ -19,7 +20,11 @@ import {
   sendResolvingNewChat,
 } from '~/lib/channel/outbound-transport';
 import { readParentLanguage } from '~/lib/channel/parent-language';
-import { handOffProactive, isQueuedForDecider } from '~/lib/channel/proactive/queue';
+import {
+  type CadenceLane,
+  handOffProactive,
+  isQueuedForDecider,
+} from '~/lib/channel/proactive/queue';
 import { isPrintableGsm7Basic } from '~/lib/channel/sms-segments';
 import { speak } from '~/lib/channel/spoken-line';
 import type { threadProactiveMessage } from '~/lib/channel/thread';
@@ -330,6 +335,10 @@ interface Offer {
   /** What the memory has to keep if this one is held — the whole of the re-offer. */
   heldTitle: string;
   heldLocation: string | null;
+  /** When the news stops being worth a text: the soonest start it is about. */
+  worthlessAfter: Date | null;
+  /** Same-day (before the next local morning) sends now. Later news waits for the decider. */
+  lane: CadenceLane;
 }
 
 /**
@@ -507,10 +516,10 @@ async function kidNoticeSweep(
     return language;
   };
   const offers = [
-    ...kidOffersOf(owed, integrationId, timeZone, languageOnce).sort(
+    ...kidOffersOf(owed, integrationId, timeZone, languageOnce, now).sort(
       (a, b) => (a.pendingSince?.getTime() ?? 0) - (b.pendingSince?.getTime() ?? 0),
     ),
-    ...kidOffersOf(cleared, integrationId, timeZone, languageOnce).sort(
+    ...kidOffersOf(cleared, integrationId, timeZone, languageOnce, now).sort(
       (a, b) => a.startMs - b.startMs,
     ),
   ];
@@ -609,6 +618,7 @@ function kidOffersOf(
   integrationId: string,
   timeZone: string,
   language: () => Promise<string>,
+  now: Date,
 ): Offer[] {
   const groups = new Map<string, KidPlaced[]>();
   for (const one of placed) {
@@ -624,7 +634,8 @@ function kidOffersOf(
     members.sort((a, b) => a.span.startMs - b.span.startMs);
     const asSeries = key.startsWith('series:') && members.length >= SERIES_MIN_INSTANCES;
     const sets = asSeries ? [members] : members.map((one) => [one]);
-    for (const group of sets) offers.push(kidOfferOf(group, integrationId, timeZone, language));
+    for (const group of sets)
+      offers.push(kidOfferOf(group, integrationId, timeZone, language, now));
   }
   return offers;
 }
@@ -634,6 +645,7 @@ function kidOfferOf(
   integrationId: string,
   timeZone: string,
   language: () => Promise<string>,
+  now: Date,
 ): Offer {
   const lead = group[0];
   if (lead === undefined) throw new Error('kidOfferOf: an empty group');
@@ -672,6 +684,7 @@ function kidOfferOf(
     // The memory's CHECK needs a held name; an unnamed event is held as the empty string.
     heldTitle: title,
     heldLocation: null,
+    ...offerCadence(group, now, timeZone),
   };
 }
 
@@ -1031,13 +1044,13 @@ async function sendOffer(
         what: message,
         why: 'calendar_alert',
         sourceUrl: null,
-        worthlessAfter: null,
+        worthlessAfter: offer.worthlessAfter,
         parentRequested: false,
         dedupeKey: offer.dedupeKey,
         payload: { auditVerb: 'calendar_alert_sent' },
       },
     ],
-    'candidate',
+    offer.lane,
   );
   if (handedOff === 'queued') {
     await database.insert(schema.auditLog).values({
@@ -1273,6 +1286,7 @@ function offerOf(
       write: async () => renderCalendarAlert(lead.change, lead.span, timeZone, now, lead.previous),
       heldTitle: eventTitle(lead.change),
       heldLocation: vettedLocation(lead.change),
+      ...offerCadence(group, now, timeZone),
     };
   }
   // The LATEST stamp in the group, so the same set of instances always reduces to the same
@@ -1292,6 +1306,30 @@ function offerOf(
     // Deliberately none: one sentence about six sessions cannot honestly carry the
     // location of one of them.
     heldLocation: null,
+    ...offerCadence(group, now, timeZone),
+  };
+}
+
+/** The soonest start this text is about — the event as it stands, or the start it
+ * moved from — and whether that news is still this parent-day. */
+function offerCadence(
+  group: readonly Placed[],
+  now: Date,
+  timeZone: string,
+): { worthlessAfter: Date | null; lane: CadenceLane } {
+  let earliest: number | null = null;
+  for (const member of group) {
+    const starts = [member.span.startMs];
+    if (member.previous !== null) starts.push(member.previous.startMs);
+    for (const start of starts) {
+      if (earliest === null || start < earliest) earliest = start;
+    }
+  }
+  if (earliest === null) return { worthlessAfter: null, lane: 'candidate' };
+  const worthlessAfter = new Date(earliest);
+  return {
+    worthlessAfter,
+    lane: startsBeforeNextLocalMorning(worthlessAfter, now, timeZone) ? 'immediate' : 'candidate',
   };
 }
 

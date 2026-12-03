@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text is in Chinese, says Ada is not registered and nothing was charged, matching run.charged nothing and confirmed false, and asks the parent to sign in in the open browser within about 15 minutes, consistent with assisted mode. It accurately reports the login wall without promising retries or a held spot. Minor issue: it does not explicitly say the sign-in was requested by the site, but it says Hale could not sign in, which is close enough.",
+    "score": 5
+  }
+}

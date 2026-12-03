@@ -88,6 +88,7 @@ const SAMPLE: OpsDailyReport = {
   },
   linqChatIds: 47,
   queue: { readable: true, expiredActive: 1, unfinished: 4, oldestSeconds: 2520 },
+  errors: { status: 'ok', issues: [] },
 };
 
 const ZERO: OpsDailyReport = {
@@ -141,6 +142,7 @@ const ZERO: OpsDailyReport = {
   },
   linqChatIds: 0,
   queue: { readable: true, expiredActive: 0, unfinished: 0, oldestSeconds: null },
+  errors: { status: 'ok', issues: [] },
 };
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
@@ -148,7 +150,7 @@ const LONG_DIGITS = /\d{7,}/;
 const NON_ASCII = /[^ -~\n]/;
 
 describe('composeOpsDailyPost', () => {
-  it('renders a day of traffic as eighteen ASCII lines of counts', () => {
+  it('renders a day of traffic as nineteen ASCII lines of counts', () => {
     expect(composeOpsDailyPost(SAMPLE)).toBe(
       [
         'Hale daily | 24h to 2026-10-12 13:00 UTC | real families 7 | excluded 3',
@@ -157,6 +159,7 @@ describe('composeOpsDailyPost', () => {
         'Sends: 3 failed of 160 | codes: carrier_rejected x2',
         'Held: suppressed_quiet_hours 4',
         'Turns: failed 1 (apology_sent 1) | deferred 4 (billing 0, auth 0) | dead-lettered 0 | first-hello failures 0',
+        'Errors (24h): none',
         'Cache: coach-channel-sms 34/40 runs, tokens 71% (40 runs), p95 6.2s',
         'Spend (recorded runs): $4.12 | 6 families | median $0.51 | p95 $1.30 | max $1.42',
         'W4: 3 of 8 texted back in week 4 (pooled)',
@@ -210,6 +213,7 @@ describe('composeOpsDailyPost', () => {
         'Sends: 0 failed of 0',
         'Held: none',
         'Turns: failed 0 | deferred 0 (billing 0, auth 0) | dead-lettered 0 | first-hello failures 0',
+        'Errors (24h): none',
         'Cache: none',
         'Spend (recorded runs): $0.00 | 0 families',
         'W4: no cohort has finished week 4',
@@ -290,6 +294,51 @@ describe('composeOpsDailyPost', () => {
     });
     expect(unread).toContain('Inbound queue: unreadable');
     expect(unread).not.toContain('Inbound queue: clear');
+  });
+
+  it('names new PostHog issues and spikes, and a failed or missing read', () => {
+    const href =
+      'https://us.posthog.com/project/486181/error_tracking/0b7c9a52-3f1e-4d8a-9c2b-5e6f7a8b9c0d';
+    const text = composeOpsDailyPost({
+      ...ZERO,
+      errors: {
+        status: 'ok',
+        issues: [
+          {
+            kind: 'new',
+            name: 'AgentError_coach_apology_sent',
+            count: 4,
+            baseline: 0,
+            lane: 'coach',
+            parents: 'hit',
+            href,
+          },
+          {
+            kind: 'spike',
+            name: 'AgentError_drain_pg_23505',
+            count: 12,
+            baseline: 14,
+            lane: 'drain',
+            parents: 'hit',
+            href,
+          },
+        ],
+      },
+    });
+    expect(text).toContain(
+      [
+        'Errors (24h): 1 new, 1 spiked',
+        `new AgentError_coach_apology_sent x4 lane coach parents hit ${href}`,
+        `spike AgentError_drain_pg_23505 x12 vs 14/7d lane drain parents hit ${href}`,
+      ].join('\n'),
+    );
+    expect(text.replaceAll(href, '')).not.toMatch(UUID);
+    expect(composeOpsDailyPost({ ...ZERO, errors: { status: 'unavailable' } })).toContain(
+      'Errors: unavailable',
+    );
+    expect(composeOpsDailyPost({ ...ZERO, errors: { status: 'not_configured' } })).toContain(
+      'Errors: not_configured',
+    );
   });
 
   it('redacts a reason or a code that carries a phone-length digit run', () => {

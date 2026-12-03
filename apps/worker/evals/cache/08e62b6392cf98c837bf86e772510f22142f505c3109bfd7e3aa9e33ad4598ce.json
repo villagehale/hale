@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause and it supports the unsure verdict. It says what the item is (a dental cleaning) and why it is open both ways: the item names nobody, and the rules list both a parent's own dentist and a child's booked dental appointment. Nothing in the children, activityTitles or notMineHints settles which it is, and the reason adds no facts beyond the item.",
+    "score": 5
+  }
+}

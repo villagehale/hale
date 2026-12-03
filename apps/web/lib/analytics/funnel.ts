@@ -1,4 +1,4 @@
-import { type Attribution, parseAttribution } from '@hale/types';
+import { type Attribution, parseAttribution, splitAnalyticsTransport } from '@hale/types';
 import { hasLinkShape } from '~/lib/format/link-shape';
 import { type AnalyticsEvent, type EventProperties, buildEvent } from './events';
 import { funnelAttributionEnabled } from './funnel-flag';
@@ -10,7 +10,7 @@ import { type CaptureOutcome, captureServerEvent, hashFamilyId } from './server-
  * `true` (env-only in @hale/flags).
  *
  * A family event is keyed on the hashed family id IdentifyUser uses. A checkout
- * that has no family yet passes `distinctId` (`cs:` plus a hash of the session id)
+ * that has no family yet passes `distinctId` (the browser id, or an `fb_` fallback)
  * and no family id. An event with an identifying property is refused whole,
  * not trimmed: a primitive key the privacy gate drops refuses the event.
  *
@@ -77,7 +77,7 @@ export async function captureFunnelEvent(
   input: {
     event: FunnelEvent;
     familyId?: string;
-    /** Checkout person (`cs:` + session id) when there is no family yet. Ignored when familyId is set. */
+    /** Browser or fallback id when there is no family yet. Ignored when familyId is set. */
     distinctId?: string;
     attribution: Attribution;
     properties?: Record<string, unknown>;
@@ -92,10 +92,11 @@ export async function captureFunnelEvent(
     console.warn('analytics: funnel event refused a distinct id', { event: input.event });
     return 'refused_identifying';
   }
-  const main = gated(input.event, {
+  const lifted = splitAnalyticsTransport({
     ...input.properties,
     ...parseAttribution(input.attribution),
   });
+  const main = gated(input.event, lifted.properties);
   const set = input.set ? gated(input.event, input.set) : null;
   const setOnce = input.setOnce ? gated(input.event, input.setOnce) : null;
   const refused = [main, set, setOnce].flatMap((part) =>
@@ -111,7 +112,7 @@ export async function captureFunnelEvent(
   const capture: FunnelCapture = {
     event: input.event,
     distinctId,
-    properties: main.properties,
+    properties: { ...main.properties, ...lifted.transport },
     ...(set && 'properties' in set ? { set: set.properties } : {}),
     ...(setOnce && 'properties' in setOnce ? { setOnce: setOnce.properties } : {}),
   };

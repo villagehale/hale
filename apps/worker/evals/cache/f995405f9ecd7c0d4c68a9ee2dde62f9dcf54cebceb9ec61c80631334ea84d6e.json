@@ -1,0 +1,72 @@
+{
+  "value": {
+    "verdicts": [
+      {
+        "ref": "i0",
+        "reason": "a hotel reservation with no guest count and no child named, so it could be a family trip or the parent's own",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i1",
+        "reason": "a restaurant table for two, the parent's own dinner plans",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i2",
+        "reason": "a registration for a preschool swim class, a kid activity for a toddler-aged child",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Wren"
+      },
+      {
+        "ref": "i3",
+        "reason": "a men's Bible study, a faith group for adults",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i4",
+        "reason": "a baby rhyme time class at the library, a kid activity for a child of Wren's age",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Wren"
+      },
+      {
+        "ref": "i5",
+        "reason": "a flight check-in with no guest count and no child named, so it could be a family flight or the parent's own",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i6",
+        "reason": "a car service reminder, the parent's own vehicle",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i7",
+        "reason": "a playdate invitation that names Wren",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Wren"
+      },
+      {
+        "ref": "i8",
+        "reason": "a clinic appointment reminder that names no child and gives no detail, so it could be a child's or the parent's",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      }
+    ]
+  },
+  "latencyMs": 5142,
+  "inputTokens": 423,
+  "outputTokens": 1010
+}

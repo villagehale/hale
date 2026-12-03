@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "报名已经开始了,但我没能登录你的市政账户,所以Ada的幼儿游泳(周日10:00)还没有报上名,也没有扣任何费用。浏览器还开着,大约15分钟内你可以自己登录、检查、提交并付款。"
+  },
+  "latencyMs": 3138,
+  "usage": {
+    "input_tokens": 310,
+    "output_tokens": 98,
+    "cache_read_input_tokens": 3000,
+    "cache_creation_input_tokens": 0
+  }
+}

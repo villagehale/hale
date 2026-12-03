@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason correctly reads this as a trip booking that gives no guest count and names no child. Under the trip rule, that is exactly what makes it unsure. It is one plain clause, but slightly long with an 'or' tail.",
+    "score": 5
+  }
+}

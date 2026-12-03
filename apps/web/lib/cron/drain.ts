@@ -1,3 +1,4 @@
+import { retryOnceOnConnectionError } from '@hale/db';
 import {
   type DeepResearchPayload,
   type QueueCreateOptions,
@@ -15,6 +16,7 @@ import {
   runOrchestrator,
 } from '@hale/worker/orchestrator';
 import PgBoss from 'pg-boss';
+import { captureAgentError, thrownCause } from '~/lib/analytics/server-capture';
 import {
   DEEP_RESEARCH_BATCH_SIZE,
   DEEP_RESEARCH_BUDGET_MS,
@@ -377,10 +379,12 @@ async function processChannelSendJob(
  * row A3 wrote, so a re-run re-reads the same text rather than losing it.
  *
  * IT IS ALSO THE DEFER ARC'S ENGINE. The router deliberately throws when the model API
- * is unreachable (router/route.ts TurnDeferred) precisely so this fails rather than
- * completes: a retried turn is how a parent gets a real answer once the provider is
- * back, instead of a canned apology while it is down. The retry ceiling and the backoff
- * that shape that wait live with the queue definition (channel/config.ts).
+ * is unreachable, or when the turn deadline fires (router/route.ts TurnDeferred),
+ * precisely so this fails rather than completes: a retried turn is how a parent gets
+ * a real answer once the provider is back or the connections are free. A deadline
+ * abort cancels the in-flight queries before this throw, so the re-drive does not
+ * inherit them. The retry ceiling and the backoff that shape that wait live with
+ * the queue definition (channel/config.ts).
  *
  * The re-drive used to leave two visible artifacts — a duplicated `messages` row for the
  * parent's turn, and a re-sent reply. Both are closed by the router's turn ledger
@@ -619,6 +623,15 @@ function processDeadJobFor(queue: string) {
  * The same shape is the pg-boss failure payload, so a retrying job carries its diagnosis.
  * No family data: a stack is file paths and line numbers.
  */
+const JOB_FAMILY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function familyIdOfJob(data: unknown): string | null {
+  if (!data || typeof data !== 'object') return null;
+  const record = data as { family_id?: unknown; familyId?: unknown };
+  const raw = record.family_id ?? record.familyId;
+  return typeof raw === 'string' && JOB_FAMILY_ID.test(raw) ? raw : null;
+}
+
 function describeThrown(err: unknown): {
   name: string;
   message: string;
@@ -635,6 +648,17 @@ function describeThrown(err: unknown): {
   };
 }
 
+/**
+ * One more try for a queue declaration, an expiry sweep, or a fetch. Each of
+ * those either commits or it does not: a dropped connection or a cancelled
+ * statement left no parent message sent. {@link settleJob} is not wrapped —
+ * a handler that already texted must not run again in this tick. Outbound
+ * dedupe keys still cover a later pg-boss redelivery.
+ */
+function retryIdempotentDb<T>(run: () => Promise<T>): Promise<T> {
+  return retryOnceOnConnectionError(run, { includeStatementCancel: true });
+}
+
 async function drainQueue(
   deps: DrainDeps,
   queue: string,
@@ -647,7 +671,7 @@ async function drainQueue(
   batchSize: number = BATCH_SIZE,
 ): Promise<void> {
   while (deps.now() < deadlineMs) {
-    const jobs = await deps.boss.fetch<unknown>(queue, { batchSize });
+    const jobs = await retryIdempotentDb(() => deps.boss.fetch<unknown>(queue, { batchSize }));
     if (jobs.length === 0) return;
 
     for (const job of jobs) await settleJob(deps, queue, process, job, summary);
@@ -673,6 +697,16 @@ async function settleJob(
     summary.failed += 1;
     const failure = describeThrown(err);
     deps.log.error({ queue, jobId: job.id, err: failure }, 'drain: handler threw — failing job');
+    const cause = thrownCause(err);
+    await captureAgentError({
+      lane: 'drain',
+      reason: cause.reason,
+      familyId: familyIdOfJob(job.data),
+      incidentId: job.id,
+      stage: queue,
+      ...(cause.httpStatus !== undefined ? { httpStatus: cause.httpStatus } : {}),
+      ...(cause.pgCode ? { pgCode: cause.pgCode } : {}),
+    });
     await deps.boss.fail(queue, job.id, failure);
   }
 }
@@ -763,17 +797,19 @@ export async function drainHotQueues(
   deps: DrainDeps,
   options: DrainOptions = {},
 ): Promise<DrainSummary> {
-  await createQueueWithPolicy(deps.boss, EVENTS_QUEUE, {
+  const declareQueue: typeof createQueueWithPolicy = (boss, name, spec) =>
+    retryIdempotentDb(() => createQueueWithPolicy(boss, name, spec));
+  await declareQueue(deps.boss, EVENTS_QUEUE, {
     expireInSeconds: HOT_QUEUE_EXPIRE_SECONDS,
     retry: HOT_QUEUE_RETRY,
     deadLetter: EVENTS_DLQ,
   });
-  await createQueueWithPolicy(deps.boss, ACTIONS_QUEUE, {
+  await declareQueue(deps.boss, ACTIONS_QUEUE, {
     expireInSeconds: HOT_QUEUE_EXPIRE_SECONDS,
     retry: HOT_QUEUE_RETRY,
     deadLetter: ACTIONS_DLQ,
   });
-  await createQueueWithPolicy(deps.boss, RERANK_QUEUE, {
+  await declareQueue(deps.boss, RERANK_QUEUE, {
     expireInSeconds: HOT_QUEUE_EXPIRE_SECONDS,
     retry: HOT_QUEUE_RETRY,
     deadLetter: RERANK_DLQ,
@@ -781,7 +817,7 @@ export async function drainHotQueues(
   // The audit's P0-3 queue itself: the inbound cure's retry arc, because a transient
   // provider blip must never again out-live two zero-second retries and kill a composed
   // brief — and a dead letter whose consumer writes the failed ledger row.
-  await createQueueWithPolicy(deps.boss, CHANNEL_SEND_QUEUE, {
+  await declareQueue(deps.boss, CHANNEL_SEND_QUEUE, {
     expireInSeconds: HOT_QUEUE_EXPIRE_SECONDS,
     retry: CHANNEL_SEND_RETRY,
     deadLetter: CHANNEL_SEND_DLQ,
@@ -790,7 +826,7 @@ export async function drainHotQueues(
   // expiry to the same platform-wall ceiling that already priced this one — but a deep
   // pass's number answers to its own minutes-long budget (deep-queue.ts) and must not
   // silently follow future hot-lane tuning.
-  await createQueueWithPolicy(deps.boss, DEEP_RESEARCH_QUEUE, {
+  await declareQueue(deps.boss, DEEP_RESEARCH_QUEUE, {
     expireInSeconds: DEEP_RESEARCH_EXPIRE_SECONDS,
     retry: DEEP_RESEARCH_RETRY,
     deadLetter: DEEP_RESEARCH_DLQ,
@@ -799,7 +835,7 @@ export async function drainHotQueues(
   // loop: pg-boss only enforces a singleton key where the policy says to. Declared here
   // as well as by the producer (inbound-deps.ts) so a cold start in either order
   // lands the same queue.
-  await createQueueWithPolicy(deps.boss, CHANNEL_MESSAGE_RECEIVED_QUEUE, {
+  await declareQueue(deps.boss, CHANNEL_MESSAGE_RECEIVED_QUEUE, {
     expireInSeconds: CHANNEL_MESSAGE_RECEIVED_EXPIRE_SECONDS,
     policy: CHANNEL_MESSAGE_RECEIVED_POLICY,
     retry: CHANNEL_MESSAGE_RECEIVED_RETRY,
@@ -808,7 +844,7 @@ export async function drainHotQueues(
 
   // Before any fetch. An expired active singleton key otherwise makes pg-boss's
   // own fetch return an empty batch for every family (VIL-535).
-  const expiredActive = await deps.boss.expire();
+  const expiredActive = await retryIdempotentDb(() => deps.boss.expire());
   const startedMs = deps.now();
   const deadlineMs = startedMs + WALL_CLOCK_BUDGET_MS;
   const summary: DrainSummary = { processed: 0, failed: 0, dropped: 0, expiredActive };

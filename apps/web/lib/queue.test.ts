@@ -89,6 +89,29 @@ describe('getQueue', () => {
       await expect(getQueue()).rejects.toMatchObject({ code: '57P01' });
       expect(start).toHaveBeenCalledTimes(2);
     });
+
+    it.each(['08006', '08003', 'ECONNRESET'])(
+      'starts once more on %s, the same class of dropped connection',
+      async (code) => {
+        const getQueue = await freshGetQueue();
+        start
+          .mockRejectedValueOnce(Object.assign(new Error('connection failed'), { code }))
+          .mockResolvedValueOnce(undefined);
+
+        await expect(getQueue()).resolves.toBeDefined();
+        expect(start).toHaveBeenCalledTimes(2);
+      },
+    );
+
+    it('does not retry pool exhaustion inside the same start', async () => {
+      const getQueue = await freshGetQueue();
+      start.mockRejectedValueOnce(
+        Object.assign(new Error('sorry, too many clients already'), { code: '53300' }),
+      );
+
+      await expect(getQueue()).rejects.toMatchObject({ code: '53300' });
+      expect(start).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('still memoizes a successful start — one connection per instance, not one per enqueue', async () => {

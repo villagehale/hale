@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { checkoutEventId, checkoutPersonId } from '@hale/types';
+import { checkoutEventId } from '@hale/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as route from '../../app/api/checkout/route';
 import { openDirectCheckout } from './checkout-client';
@@ -219,7 +219,8 @@ describe.each(['plus', 'max'])('the line above the pay button, %s', (tier) => {
         `${FIRST_YEAR[tier as 'plus' | 'max'][locale]}${LINE[locale]}`,
       ],
     ];
-    expect(lines).toEqual([line, line]);
+    expect(providers.sessions).toHaveLength(1);
+    expect(lines).toEqual([line]);
   });
 
   it('is the same for a retry of one tap, so Stripe answers it with the same session', async () => {
@@ -256,7 +257,11 @@ describe('GET /api/checkout with the flag on', () => {
       const providers = fakeProviders();
       const res = await get('/api/checkout?tier=max', headers);
       expect(providers.fetchImpl).not.toHaveBeenCalled();
-      expect(res.headers.get('location')).toBe(`${ORIGIN}/pricing`);
+      const purpose = `${headers.purpose ?? ''} ${headers['sec-purpose'] ?? ''}`;
+      const next = headers['next-router-prefetch'] ?? headers['x-middleware-prefetch'];
+      const prefetch = purpose.toLowerCase().includes('prefetch') || next === '1';
+      if (prefetch) expect(res.status).toBe(204);
+      else expect(res.headers.get('location')).toBe(`${ORIGIN}/pricing`);
     },
   );
 
@@ -315,18 +320,31 @@ describe('GET /api/checkout with the flag on', () => {
     expect(res.headers.get('location')).toBe(`${ORIGIN}/pricing?gclid=Click`);
   });
 
-  it('still opens Stripe, once, for the consented fetch of a tab that was already open', async () => {
+  it('opens Stripe, once, for a click fetch that sends both PostHog ids', async () => {
     const providers = fakeProviders();
     const res = await get('/api/checkout?tier=plus', {
       'x-hale-checkout': 'json',
       'sec-fetch-site': 'same-origin',
+      'x-hale-checkout-ids': new URLSearchParams(IDS).toString(),
     });
     expect(await res.json()).toMatchObject({
       url: 'https://checkout.stripe.com/c/pay/cs_test_1',
       sessionId: 'cs_test_1',
     });
     expect(providers.sessions).toHaveLength(1);
-    expect(providers.started()).toHaveLength(1);
+    expect(providers.started()[0]?.distinct_id).toBe(IDS.ph_distinct_id);
+    expect(providers.aliases()).toEqual([]);
+  });
+
+  it('does not open Stripe for a click fetch that has no browser session', async () => {
+    const providers = fakeProviders();
+    const res = await get('/api/checkout?tier=plus', {
+      'x-hale-checkout': 'json',
+      'sec-fetch-site': 'same-origin',
+    });
+    expect(providers.fetchImpl).not.toHaveBeenCalled();
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe(`${ORIGIN}/pricing`);
   });
 
   it.each<Record<string, string>>([
@@ -515,7 +533,7 @@ describe('POST /api/checkout with the flag on', () => {
     });
     expect(form?.has('metadata[tap]')).toBe(false);
     expect(providers.started()[0]).toMatchObject({
-      distinct_id: checkoutPersonId('cs_test_1'),
+      distinct_id: IDS.ph_distinct_id,
       properties: {
         plan: 'plus',
         utm_source: 'meta',
@@ -523,12 +541,15 @@ describe('POST /api/checkout with the flag on', () => {
         amount: 59,
         $session_id: IDS.ph_session_id,
         checkout_ref: form?.get('metadata[checkout_ref]'),
+        $ip: '203.0.113.9',
+        $raw_user_agent: BROWSER_UA,
       },
     });
+    expect(providers.started()[0]?.properties).not.toHaveProperty('identity_fallback');
     expect(JSON.stringify([[...(form ?? [])], providers.started()])).not.toMatch(
       /pricing_headline|exp-pricing-headline/,
     );
-    expect(providers.aliases()[0]?.distinct_id).toBe(IDS.ph_distinct_id);
+    expect(providers.aliases()).toEqual([]);
   });
 
   it.each(['control', 'mental_load'])(
@@ -680,28 +701,56 @@ describe('POST /api/checkout with the flag on', () => {
 
 describe('CHECKOUT_NEEDS_TAP_ENABLED', () => {
   it.each([undefined, '', 'false', 'TRUE', 'true\n', ' true', '1', 'on'])(
-    'leaves today’s GET, and no POST, for the value %j',
+    'never opens Stripe for a plain GET when the flag is %j',
     async (value) => {
       vi.stubEnv(FLAG, value);
       const providers = fakeProviders();
       const res = await get('/api/checkout?tier=plus', { 'user-agent': 'Googlebot' });
-      expect(res.headers.get('location')).toBe('https://checkout.stripe.com/c/pay/cs_test_1');
-      expect(
-        new Headers(providers.fetchImpl.mock.calls[0]?.[1]?.headers).has('idempotency-key'),
-      ).toBe(false);
+      expect(res.headers.get('location')).toBe(`${ORIGIN}/pricing`);
       expect((await get('/api/checkout?tier=plus', { purpose: 'prefetch' })).status).toBe(204);
-      expect((await post('/api/checkout?tier=plus')).status).toBe(405);
+      const posted = await post('/api/checkout?tier=plus', { tap: TAP });
+      expect(posted.headers.get('location')).toBe('https://checkout.stripe.com/c/pay/cs_test_1');
       expect(providers.sessions).toHaveLength(1);
       expect(providers.started()).toHaveLength(1);
+      expect(providers.started()[0]?.properties).toMatchObject({
+        identity_fallback: true,
+        is_internal: true,
+      });
     },
   );
 
-  it('sends a tap from a page drawn while the flag was on back to pricing once it is off', async () => {
-    vi.stubEnv(FLAG, undefined);
+  it('skips checkout_started for a bot and a datacenter city, and still creates the session', async () => {
+    const bot = fakeProviders();
+    await post('/api/checkout?tier=plus', {
+      tap: TAP,
+      headers: { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1)' },
+    });
+    expect(bot.sessions).toHaveLength(1);
+    expect(bot.started()).toHaveLength(0);
+
+    const dc = fakeProviders();
+    await post('/api/checkout?tier=plus', {
+      tap: OTHER_TAP,
+      headers: { 'user-agent': BROWSER_UA, 'x-vercel-ip-city': 'Ashburn' },
+    });
+    expect(dc.sessions).toHaveLength(1);
+    expect(dc.started()).toHaveLength(0);
+  });
+
+  it('tags an internal query on the event and the person', async () => {
     const providers = fakeProviders();
-    const res = await post('/api/checkout?tier=plus', { tap: TAP });
-    expect(res.headers.get('location')).toBe(`${ORIGIN}/pricing`);
-    expect(providers.fetchImpl).not.toHaveBeenCalled();
+    await post('/api/checkout?tier=plus&utm_source=internal&s=internal', {
+      tap: TAP,
+      ids: IDS,
+      headers: { 'user-agent': 'curl/8.7.1' },
+    });
+    expect(providers.started()[0]?.distinct_id).toBe(IDS.ph_distinct_id);
+    expect(providers.started()[0]?.properties).toMatchObject({
+      is_internal: true,
+      utm_source: 'internal',
+    });
+    expect(providers.started()[0]?.properties).not.toHaveProperty('identity_fallback');
+    expect(providers.started()[0]?.properties.$set).toEqual({ is_internal: true });
   });
 
   it('is declared in the flag catalog, env-only', () => {

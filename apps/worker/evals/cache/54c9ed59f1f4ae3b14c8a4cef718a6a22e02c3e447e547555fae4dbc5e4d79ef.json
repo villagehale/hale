@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason says what the item is: a checkup for Wren, who is 18 months old, at a named clinic. It also says why it fits the kid verdict, and it rightly separates a scheduled appointment from a due-prompt. The rules call a titled checkup naming the child a booked appointment, so calling it booked is supported. It is one short clause with no invented facts.",
+    "score": 5
+  }
+}

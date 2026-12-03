@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason correctly reads the item as another child's birthday party that the kids would attend, which fits the kid list and supports the kid verdict, in one plain clause. It does not tie in the age match (Mila turning 4, Theo about 4) and is a little generic, but it states no unsupported fact.",
+    "score": 4
+  }
+}

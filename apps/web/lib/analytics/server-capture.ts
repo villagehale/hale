@@ -1,10 +1,14 @@
+import { createHash } from 'node:crypto';
+import Anthropic from '@anthropic-ai/sdk';
 import { canaryCaptureExtras } from '@hale/agent/canary-analytics';
 import { hashFamilyIdForEvents } from '@hale/flags';
+import { splitAnalyticsTransport } from '@hale/types';
 import { after } from 'next/server';
 import { type CountedInbound, dropReason } from '~/lib/channel/inbound-outcome';
+import type { OpsPage } from '~/lib/monitoring/failure-page';
 import { familyIsCanary } from './canary-tag';
 import { type AnalyticsEvent, buildEvent } from './events';
-import { captureSafeException } from './exceptions';
+import { type ExceptionContext, captureSafeException } from './exceptions';
 import { errorTrackingEnabled, posthogWebEnabled } from './flags';
 import { productClient, projectTracingEnabled } from './posthog-node';
 
@@ -67,11 +71,13 @@ export async function captureServerEvent(
   }
   const client = productClient();
   if (!client) return 'not_configured';
-  const { event: name, properties: safe } = buildEvent(event, properties);
+  // `$ip` contains the forbidden fragment `ip`. Lift it, gate the rest, stamp it after.
+  const lifted = splitAnalyticsTransport(properties);
+  const { event: name, properties: safe } = buildEvent(event, lifted.properties);
   // `$set` and `$set_once` go through the SAME gate: a person property is still a property.
   const setOnce = options.setOnce ? buildEvent(event, options.setOnce).properties : null;
   const set = options.set ? buildEvent(event, options.set).properties : null;
-  const stamped: Record<string, unknown> = { ...safe };
+  const stamped: Record<string, unknown> = { ...safe, ...lifted.transport };
   if (setOnce && Object.keys(setOnce).length > 0) stamped.$set_once = setOnce;
   if (set && Object.keys(set).length > 0) stamped.$set = set;
   client.capture({
@@ -128,23 +134,37 @@ export type AgentErrorLane =
   | 'reply_budget'
   | 'commitments'
   | 'reconcile'
-  | 'claim_read';
+  | 'claim_read'
+  | 'drain'
+  | 'proactive';
 
-export type AgentError =
-  /** A coach turn that answered nobody; `reason` is a TurnDeferralReason. */
+/** Facts every lane may carry. None of them is a message, a phone, or a body. */
+type AgentErrorFacts = {
+  /** Job id or channel-message id. One failure, including its retries, is one exception. */
+  incidentId?: string;
+  httpStatus?: number;
+  /** Postgres SQLSTATE, five characters (`23505`). */
+  pgCode?: string;
+  /** Queue or step. Dots are allowed (`channel.send`); this is not the reason. */
+  stage?: string;
+  /** This request already paged #ops for the incident. */
+  paged?: boolean;
+};
+
+export type AgentError = (
   | { lane: 'coach'; reason: string; familyId: string }
-  /** A provider refusal, already classified permanent-vs-transient by the typed error. */
   | { lane: 'transport'; code: string; retry: 'permanent' | 'transient'; familyId: string | null }
-  /** A relay socket refused before it proved whose call it was — usually no family yet. */
   | { lane: 'relay'; reason: string; familyId: string | null }
-  /** The model's answer ran past the SMS segment budget and lost its tail. */
   | { lane: 'reply_budget'; overBy: number; familyId: string | null }
-  /** A due promise the sweep could not keep this tick. */
   | { lane: 'commitments'; kind: string; familyId: string }
-  /** A claim Hale wrote that no row backed; `reason` is a reconcile RefusalReason. */
   | { lane: 'reconcile'; reason: string; familyId: string }
-  /** The claim reader could not finish; `reason` is a ClaimEnforceFailure. */
-  | { lane: 'claim_read'; reason: string; familyId: string };
+  | { lane: 'claim_read'; reason: string; familyId: string }
+  /** A drain handler threw. `reason` is {@link thrownCause}. */
+  | { lane: 'drain'; reason: string; familyId: string | null }
+  /** A proactive send or decision failed. `reason` is a token or {@link thrownCause}. */
+  | { lane: 'proactive'; reason: string; familyId: string | null }
+) &
+  AgentErrorFacts;
 
 const EVENT_BY_LANE: Record<AgentErrorLane, AnalyticsEvent> = {
   coach: 'agent_turn_failed',
@@ -154,6 +174,8 @@ const EVENT_BY_LANE: Record<AgentErrorLane, AnalyticsEvent> = {
   commitments: 'agent_commitment_failed',
   reconcile: 'agent_claim_refused',
   claim_read: 'agent_claim_read_failed',
+  drain: 'agent_drain_failed',
+  proactive: 'agent_proactive_failed',
 };
 
 /**
@@ -169,15 +191,28 @@ const ENUM_TOKEN = /^[a-z][a-z0-9_]{0,39}$/;
  * carried none. Nothing else: a provider `message` field can echo the recipient's
  * number and the body, and neither leaves the transport.
  */
-const PROVIDER_ERROR_CODE = /^(\d{1,6}|unknown)$/;
+/**
+ * A provider code: digits, or a short enum (`timeout`, `not_configured`, `unknown`).
+ * A provider `message` can echo the recipient and the body, and neither leaves.
+ */
+const PROVIDER_ERROR_CODE = /^(\d{1,6}|[a-z][a-z0-9_]{0,39})$/;
+const SQLSTATE = /^[0-9A-Z]{5}$/;
+const STAGE_TOKEN = /^[A-Za-z0-9_\-./]{1,80}$/;
+const INCIDENT_TOKEN = /^[A-Za-z0-9_.:-]{1,80}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** One page an hour when the incident has no row id, so a storm is not a page per retry. */
+const UNSCOPED_PAGE_REF = '00000000-0000-4000-8000-000000000000';
+const GRAMMAR_TOO_LARGE = 'compiled grammar is too large';
+const DEDUPE_CAP = 2000;
 
 function classOf(error: AgentError): string {
   switch (error.lane) {
     case 'coach':
     case 'reconcile':
     case 'claim_read':
-      return ENUM_TOKEN.test(error.reason) ? error.reason : 'unclassified';
     case 'relay':
+    case 'drain':
+    case 'proactive':
       return ENUM_TOKEN.test(error.reason) ? error.reason : 'unclassified';
     case 'commitments':
       return ENUM_TOKEN.test(error.kind) ? error.kind : 'unclassified';
@@ -186,6 +221,78 @@ function classOf(error: AgentError): string {
     case 'reply_budget':
       return 'budget_overflow';
   }
+}
+
+export interface ThrownCause {
+  reason: string;
+  httpStatus?: number;
+  pgCode?: string;
+}
+
+function httpStatusOf(err: object): number | undefined {
+  const record = err as { status?: unknown; httpStatus?: unknown };
+  const raw = typeof record.status === 'number' ? record.status : record.httpStatus;
+  return typeof raw === 'number' && raw >= 100 && raw <= 599 ? raw : undefined;
+}
+
+function pgCodeOf(err: object): string | undefined {
+  const code = (err as { code?: unknown }).code;
+  return typeof code === 'string' && SQLSTATE.test(code) ? code : undefined;
+}
+
+function snakeErrorName(name: string): string | null {
+  if (!/^[A-Z][A-Za-z0-9]*Error$/.test(name) || name === 'Error') return null;
+  const snake = name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
+  return ENUM_TOKEN.test(snake) ? snake : null;
+}
+
+/** One frame of a thrown error, as tokens. The message is never copied out. */
+function classifyThrown(err: unknown): ThrownCause | null {
+  if (!(err instanceof Error) && (err === null || typeof err !== 'object')) return null;
+  if (err instanceof Error && err.name === 'QueryTimeoutError') return { reason: 'query_timeout' };
+  if (err instanceof Anthropic.APIConnectionTimeoutError) return { reason: 'anthropic_timeout' };
+  const frame = err as object;
+  const httpStatus = httpStatusOf(frame);
+  const message = err instanceof Error ? err.message.toLowerCase() : '';
+  if (httpStatus === 400 && message.includes(GRAMMAR_TOO_LARGE)) {
+    return { reason: 'anthropic_400_grammar', httpStatus: 400 };
+  }
+  const pgCode = pgCodeOf(frame);
+  if (pgCode) {
+    return { reason: `pg_${pgCode.toLowerCase()}`, pgCode, ...(httpStatus ? { httpStatus } : {}) };
+  }
+  if (err instanceof Anthropic.APIError && httpStatus !== undefined) {
+    const reason = `anthropic_${httpStatus}`;
+    return ENUM_TOKEN.test(reason)
+      ? { reason, httpStatus }
+      : { reason: 'anthropic_http', httpStatus };
+  }
+  if (err instanceof Anthropic.APIConnectionError) return { reason: 'anthropic_connection' };
+  if (err instanceof Error) {
+    const snake = snakeErrorName(err.name);
+    if (snake) return { reason: snake, ...(httpStatus ? { httpStatus } : {}) };
+  }
+  return null;
+}
+
+/**
+ * The cause a parent-path catch should report: `query_timeout`, `pg_23505`,
+ * `anthropic_400_grammar`. Walks `cause` a few steps. Never returns the message.
+ */
+export function thrownCause(err: unknown): ThrownCause {
+  const seen = new Set<unknown>();
+  let current: unknown = err;
+  for (
+    let depth = 0;
+    depth < 5 && current && typeof current === 'object' && !seen.has(current);
+    depth++
+  ) {
+    seen.add(current);
+    const found = classifyThrown(current);
+    if (found) return found;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return { reason: 'unclassified' };
 }
 
 /**
@@ -226,6 +333,122 @@ export function buildAgentErrorPayload(error: AgentError): {
       ...(familyHash ? { family_hash: familyHash } : {}),
       ...(error.lane === 'transport' ? { retry: error.retry } : {}),
       ...(error.lane === 'reply_budget' ? { over_by: error.overBy } : {}),
+      ...safeFacts(error),
+    },
+  };
+}
+
+function safeFacts(error: AgentError): Record<string, string | number> {
+  const facts: Record<string, string | number> = {};
+  if (error.stage && STAGE_TOKEN.test(error.stage)) facts.stage = error.stage;
+  if (error.pgCode && SQLSTATE.test(error.pgCode)) facts.pg_code = error.pgCode;
+  if (error.httpStatus !== undefined && error.httpStatus >= 100 && error.httpStatus <= 599) {
+    facts.http_status = error.httpStatus;
+  }
+  return facts;
+}
+
+const NO_ANSWER = new Set([
+  'apology_sent',
+  'model_unanswered',
+  'notice_unsent',
+  'claim_read_failed',
+  'garbled_text',
+  'ask_order_unmarked',
+  'send_unconfirmed',
+  'reply_set_incomplete',
+  'turn_timeout',
+]);
+
+type NoAnswerReason =
+  | 'apology_sent'
+  | 'model_unanswered'
+  | 'notice_unsent'
+  | 'claim_read_failed'
+  | 'garbled_text'
+  | 'ask_order_unmarked'
+  | 'send_unconfirmed'
+  | 'reply_set_incomplete'
+  | 'turn_timeout';
+
+function isNoAnswer(reason: string): reason is NoAnswerReason {
+  return NO_ANSWER.has(reason);
+}
+
+function parentsHit(error: AgentError): boolean {
+  if (error.lane !== 'drain') return true;
+  return (error.stage ?? '').startsWith('channel.') || classOf(error) === 'double_send';
+}
+
+function pageRef(error: AgentError): string {
+  if (error.incidentId && UUID_RE.test(error.incidentId)) return error.incidentId;
+  if (error.familyId && UUID_RE.test(error.familyId)) return error.familyId;
+  return UNSCOPED_PAGE_REF;
+}
+
+/**
+ * The #ops page for a parent-facing agent error, or null when this failure is not
+ * one of the three: no real answer, a failed or late proactive send, a double send.
+ * A caller that already paged passes `paged: true`.
+ */
+export function parentFacingOpsPage(error: AgentError): OpsPage | null {
+  if (error.paged) return null;
+  const reason = classOf(error);
+  const ref = pageRef(error);
+  if (error.lane === 'coach' && isNoAnswer(reason)) {
+    return { site: 'agent_no_answer', facts: { lane: 'coach', reason }, ref };
+  }
+  if (error.lane === 'proactive' && (reason === 'send_failed' || reason === 'send_late')) {
+    return { site: 'proactive_send_failed', facts: { reason }, ref };
+  }
+  if (error.lane === 'coach' && reason === 'double_send') {
+    return { site: 'double_send', facts: { reason: 'double_send' }, ref };
+  }
+  if (
+    error.lane === 'drain' &&
+    reason === 'pg_23505' &&
+    (error.stage ?? '').startsWith('channel.')
+  ) {
+    return { site: 'double_send', facts: { reason: 'pg_23505' }, ref };
+  }
+  if (
+    error.lane === 'transport' &&
+    error.familyId &&
+    UUID_RE.test(error.familyId) &&
+    reason !== 'not_configured'
+  ) {
+    return { site: 'linq_send_failed', facts: { retry: error.retry }, ref };
+  }
+  return null;
+}
+
+/** Name, fingerprint and value PostHog groups the issue under. Exported for tests. */
+export function agentExceptionIdentity(error: AgentError): {
+  name: string;
+  fingerprint: string;
+  value: string;
+  context: ExceptionContext;
+} {
+  const reason = classOf(error);
+  const name = `AgentError_${error.lane}_${reason}`;
+  const familyHash = error.familyId ? hashFamilyId(error.familyId) : null;
+  const stage = error.stage && STAGE_TOKEN.test(error.stage) ? error.stage : error.lane;
+  return {
+    name,
+    fingerprint: name,
+    value: `${error.lane}/${reason}`,
+    context: {
+      hale_surface: 'agent',
+      stage,
+      code: reason,
+      lane: error.lane,
+      reason,
+      parents: parentsHit(error) ? 'hit' : 'clear',
+      ...(familyHash ? { family_hash: familyHash } : {}),
+      ...(error.httpStatus !== undefined && error.httpStatus >= 100 && error.httpStatus <= 599
+        ? { http_status: String(error.httpStatus) }
+        : {}),
+      ...(error.pgCode && SQLSTATE.test(error.pgCode) ? { pg_code: error.pgCode } : {}),
     },
   };
 }
@@ -321,33 +544,127 @@ function agentReportWillSend(): boolean {
  * outcome is returned rather than swallowed, so a caller (and a test) can see which of
  * the three things happened.
  */
+type AgentErrorPager = (page: OpsPage) => Promise<unknown>;
+
+let pagerOverride: AgentErrorPager | null = null;
+const sentExceptions: string[] = [];
+const sentExceptionKeys = new Set<string>();
+const pagedIncidents: string[] = [];
+const pagedIncidentKeys = new Set<string>();
+
+function remember(list: string[], keys: Set<string>, key: string): void {
+  if (keys.has(key)) return;
+  keys.add(key);
+  list.push(key);
+  if (list.length <= DEDUPE_CAP) return;
+  const oldest = list.shift();
+  if (oldest) keys.delete(oldest);
+}
+
+function forget(list: string[], keys: Set<string>, key: string): void {
+  if (!keys.delete(key)) return;
+  const at = list.indexOf(key);
+  if (at >= 0) list.splice(at, 1);
+}
+
+/** Test seam. Production pages through {@link pageOps} unless this is set. */
+export function setAgentErrorPagerForTests(pager: AgentErrorPager | null): void {
+  pagerOverride = pager;
+}
+
+/** Test seam: one process otherwise remembers incidents across cases. */
+export function resetAgentErrorDedupeForTests(): void {
+  sentExceptions.length = 0;
+  sentExceptionKeys.clear();
+  pagedIncidents.length = 0;
+  pagedIncidentKeys.clear();
+  pagerOverride = null;
+}
+
+function incidentKey(name: string, incidentId: string | undefined): string | null {
+  if (!incidentId) return null;
+  const token = INCIDENT_TOKEN.test(incidentId) ? incidentId : hashFamilyId(incidentId);
+  return `${name}:${token}`;
+}
+
+function exceptionUuid(key: string): string {
+  const hex = createHash('sha256').update(`hale-agent-exception:${key}`).digest('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+async function reportAgentException(
+  error: AgentError,
+  distinctId: string,
+  isCanary: boolean,
+): Promise<void> {
+  const identity = agentExceptionIdentity(error);
+  const key = incidentKey(identity.name, error.incidentId);
+  if (key && sentExceptionKeys.has(key)) return;
+  if (key) remember(sentExceptions, sentExceptionKeys, key);
+  const synthetic = new Error('redacted');
+  synthetic.name = identity.name;
+  try {
+    const outcome = await captureSafeException(synthetic, distinctId, identity.context, {
+      canary: isCanary,
+      value: identity.value,
+      fingerprint: identity.fingerprint,
+      ...(key ? { uuid: exceptionUuid(key) } : {}),
+    });
+    if (outcome !== 'sent' && key) forget(sentExceptions, sentExceptionKeys, key);
+  } catch (err) {
+    if (key) forget(sentExceptions, sentExceptionKeys, key);
+    console.warn('analytics: agent exception report failed', {
+      lane: error.lane,
+      err: err instanceof Error ? err.name : 'unknown',
+    });
+  }
+}
+
+async function pageParentFacing(error: AgentError): Promise<void> {
+  const opsPage = parentFacingOpsPage(error);
+  if (!opsPage) return;
+  const key = `${opsPage.site}:${opsPage.ref ?? ''}`;
+  if (pagedIncidentKeys.has(key)) return;
+  try {
+    let outcome: unknown;
+    if (pagerOverride) {
+      outcome = await pagerOverride(opsPage);
+    } else if (process.env.VITEST) {
+      return;
+    } else {
+      const { pageOps } = await import('~/lib/monitoring/failure-page');
+      const { db } = await import('~/lib/db');
+      outcome = await pageOps(db(), opsPage);
+    }
+    if (outcome === 'page_failed') return;
+    remember(pagedIncidents, pagedIncidentKeys, key);
+  } catch (err) {
+    console.warn('analytics: parent-facing ops page failed', {
+      site: opsPage.site,
+      err: err instanceof Error ? err.name : 'unknown',
+    });
+  }
+}
+
 export async function captureAgentError(error: AgentError): Promise<CaptureOutcome> {
   const { event, distinctId, properties } = buildAgentErrorPayload(error);
   const isCanary =
     error.familyId && agentReportWillSend() ? await familyIsCanary(error.familyId) : false;
   const extras = canaryCaptureExtras(isCanary, distinctId);
-  // The same failure, also as an $exception in error tracking (dark until
-  // POSTHOG_PROJECT_API_KEY is set). Class + lane only — a synthetic error named for the
-  // failure class, so the stack is this reporter's, never the parent's message.
-  const synthetic = new Error('redacted');
-  synthetic.name = `AgentError_${error.lane}`;
-  void captureSafeException(
-    synthetic,
-    distinctId,
-    {
-      hale_surface: 'agent',
-      stage: error.lane,
-      code: String(properties.error_class),
-    },
-    { canary: isCanary },
-  );
+  // The same failure, also as an $exception. The name and fingerprint carry the
+  // cause (`AgentError_coach_apology_sent`), and the value is `coach/apology_sent`.
+  // A synthetic error, so the stack is this reporter's and the message stays `redacted`.
+  const reported = reportAgentException(error, distinctId, isCanary);
+  const paged = pageParentFacing(error);
   try {
-    return await captureServerEvent(
+    const outcome = await captureServerEvent(
       event,
       distinctId,
       { ...properties, ...extras.event },
       extras.set ? { set: extras.set } : {},
     );
+    await Promise.all([reported, paged]);
+    return outcome;
   } catch (err) {
     // The ONE place this module swallows, and the reason it is safe only here: an error
     // REPORTER that throws turns every quiet failure into a loud one, and every call
@@ -356,6 +673,7 @@ export async function captureAgentError(error: AgentError): Promise<CaptureOutco
       lane: error.lane,
       err: err instanceof Error ? err.name : 'unknown',
     });
+    await Promise.allSettled([reported, paged]);
     return 'provider_error';
   }
 }

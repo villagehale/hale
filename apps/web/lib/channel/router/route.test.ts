@@ -2,7 +2,7 @@ import { createHash, createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import Anthropic from '@anthropic-ai/sdk';
 import type { AgentClient, RegisteredTool, Skill } from '@hale/agent';
-import { schema } from '@hale/db';
+import { type Database, schema } from '@hale/db';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -160,6 +160,9 @@ const PHONE = '+14165551234';
  * so the default stays SMS and the email cases below name themselves. */
 const SMS_ROUTE: ReplyRoute = { channel: 'sms', to: PHONE };
 const NOW = new Date('2026-07-30T12:00:00.000Z');
+
+/** One inbound's first reply. A re-run of this job sends under the same key. */
+const REPLY_KEY = 'turn-reply:33333333-3333-4333-8333-333333333333:0';
 
 function job(overrides: Partial<ChannelMessageReceivedJob> = {}): ChannelMessageReceivedJob {
   return {
@@ -613,6 +616,7 @@ function harness(
     smokeAlarm?: SmokeAlarmClaim;
     turns?: ReturnType<typeof fakeTurnLedger>;
     apology?: TurnApology;
+    reportFailures?: (database: Database) => Promise<void>;
     questions?: OpenQuestionReader;
     replyResolver?: ReplyResolver;
     calendarOffers?: ChannelRouterDeps['calendarOffers'];
@@ -733,6 +737,7 @@ function harness(
       burst: options.burst ?? fakeBurst(),
       sideTurn: options.sideTurn ?? darkSideTurn(),
       apology: options.apology ?? fakeApology(),
+      ...(options.reportFailures ? { reportFailures: options.reportFailures } : {}),
       holdingLine: options.holdingLine ?? fakeHoldingLine(),
       holdingTapback: options.holdingTapback ?? fakeHoldingTapback(),
       ackEta: options.ackEta ?? quietAckEtaPorts(),
@@ -1993,13 +1998,15 @@ describe('flood control', () => {
     const group = await spent(true);
     expect(group.result.status).toBe('flood_held');
     expect(group.coach.calls).toBe(0);
-    expect(group.h.transport.sent).toEqual([{ route: SMS_ROUTE, body: 'A lot came in at once.' }]);
+    expect(group.h.transport.sent).toEqual([
+      { route: SMS_ROUTE, body: 'A lot came in at once.', sendKey: REPLY_KEY },
+    ]);
 
     // Positive control: the same over-budget turn outside the group answers where it came from.
     const direct = await spent(false);
     expect(direct.result.status).toBe('flood_held');
     expect(direct.h.transport.sent).toEqual([
-      { route: groupRoute, body: 'A lot came in at once.' },
+      { route: groupRoute, body: 'A lot came in at once.', sendKey: REPLY_KEY },
     ]);
   });
 
@@ -2168,11 +2175,122 @@ describe('slow turns', () => {
 /**
  * A turn that broke on a BUG, with the provider up the whole time — the `defect` branch.
  *
- * The twelve-word constant that used to answer every one of these is gone from this path
- * (founder doctrine, 2026-08-12: no preset bodies). What goes out is composed by a model
- * that is demonstrably reachable, because that is exactly what `defect` means: the coach
- * broke on something that was not the provider being absent.
+ * The coach already retried once. Nothing is texted: the two Prod apologies were this
+ * path speaking from a fixed situation. The turn is claimed and #ops is paged.
  */
+describe('VIL-898 one inbound is one reply', () => {
+  const KEY = `turn-reply:${job().channel_message_id}:0`;
+
+  it('a re-run after the send was attempted texts nothing new', async () => {
+    const h = harness();
+    const real = h.transport.send.bind(h.transport);
+    let calls = 0;
+    h.transport.send = async (input) => {
+      calls += 1;
+      const sent = await real(input);
+      if (calls === 1) throw new Error('died after accept');
+      return sent;
+    };
+
+    const first = await routeChannelMessage(h.deps, job());
+    const second = await routeChannelMessage(h.deps, job());
+
+    expect(first.status).toBe('agent_failed');
+    expect(second.status).toBe('already_answered');
+    expect(calls).toBe(1);
+    expect(h.transport.sent.map((row) => row.sendKey)).toEqual([KEY]);
+    expect(h.transport.bodies()).toEqual(['coach says hi']);
+    expect(h.turns.answered).toEqual([job().channel_message_id]);
+  });
+
+  it('the same inbound processed twice produces one send key', async () => {
+    const turns = fakeTurnLedger();
+    const record = turns.recordAnswered.bind(turns);
+    let claims = 0;
+    turns.recordAnswered = async (input) => {
+      claims += 1;
+      if (claims === 1) throw new Error('claim lost');
+      return record(input);
+    };
+    const h = harness({ turns });
+
+    const first = await routeChannelMessage(h.deps, job());
+    const second = await routeChannelMessage(h.deps, job());
+
+    expect(first.status).toBe('agent_replied');
+    expect(second.status).toBe('agent_replied');
+    expect(h.transport.sent.map((row) => row.sendKey)).toEqual([KEY]);
+    expect(
+      ledgerRows(h.fake)
+        .filter((row) => row.direction === 'out')
+        .map((row) => row.dedupeKey),
+    ).toEqual([KEY]);
+  });
+
+  it('retries a send Linq never accepted, once, and a later delivery does not', async () => {
+    const h = harness();
+    const real = h.transport.send.bind(h.transport);
+    const keys: Array<string | undefined> = [];
+    h.transport.send = async (input) => {
+      keys.push(input.sendKey);
+      if (keys.length === 1) throw new LinqSendError('http_400', 400, true);
+      return real(input);
+    };
+
+    const first = await routeChannelMessage(h.deps, job());
+    const second = await routeChannelMessage(h.deps, job());
+
+    expect(first.status).toBe('agent_replied');
+    expect(second.status).toBe('already_answered');
+    expect(keys).toEqual([KEY, KEY]);
+    expect(h.transport.bodies()).toEqual(['coach says hi']);
+  });
+
+  it('does not ask Linq a third time when it keeps refusing', async () => {
+    const reportFailures = vi.fn(async () => undefined);
+    const apology = fakeApology();
+    const h = harness({ reportFailures, apology });
+    let calls = 0;
+    h.transport.send = async () => {
+      calls += 1;
+      throw new LinqSendError('http_422', 422, true);
+    };
+
+    const first = await routeChannelMessage(h.deps, job());
+    const second = await routeChannelMessage(h.deps, job());
+
+    expect(first.status).toBe('agent_failed');
+    expect(second.status).toBe('already_answered');
+    expect(calls).toBe(2);
+    expect(apology.calls).toBe(0);
+    expect(reportFailures).toHaveBeenCalledTimes(1);
+    expect(h.transport.bodies()).toEqual([]);
+    expect(h.turns.failed).toEqual([
+      { channelMessageId: job().channel_message_id, reason: 'model_unanswered' },
+    ]);
+  });
+
+  it('does not retry a timeout, which may already have landed', async () => {
+    vi.stubEnv('PARENT_SEND_RECEIPT_ENABLED', 'true');
+    const h = harness();
+    let calls = 0;
+    h.transport.send = async () => {
+      calls += 1;
+      throw new LinqSendError('timeout', 0, false);
+    };
+
+    const first = await routeChannelMessage(h.deps, job());
+    const second = await routeChannelMessage(h.deps, job());
+
+    expect(first.status).toBe('agent_failed');
+    expect(second.status).toBe('already_answered');
+    expect(calls).toBe(1);
+    expect(h.turns.failed).toEqual([
+      { channelMessageId: job().channel_message_id, reason: 'send_unconfirmed' },
+    ]);
+  });
+});
+
 describe('failure honesty', () => {
   const throwingCoach: ChannelCoachRuntime = {
     respond: async () => {
@@ -2196,14 +2314,20 @@ describe('failure honesty', () => {
     expect(h.transport.bodies()).toEqual([]);
   });
 
-  it('sends the composed apology, not a stock sentence', async () => {
+  it('sends nothing when the coach cannot answer', async () => {
     const apology = fakeApology();
-    const h = harness({ coach: throwingCoach, apology });
+    const reportFailures = vi.fn(async () => undefined);
+    const h = harness({ coach: throwingCoach, apology, reportFailures });
     const result = await routeChannelMessage(h.deps, job());
 
     expect(result.status).toBe('agent_failed');
-    expect(apology.calls).toBe(1);
-    expect(h.transport.bodies()).toEqual([APOLOGY]);
+    expect(apology.calls).toBe(0);
+    expect(h.transport.bodies()).toEqual([]);
+    expect(h.turns.answered).toEqual([job().channel_message_id]);
+    expect(h.turns.failed).toEqual([
+      { channelMessageId: job().channel_message_id, reason: 'model_unanswered' },
+    ]);
+    expect(reportFailures).toHaveBeenCalledTimes(1);
   });
 
   /** The line this replaced. Its own module still exports it for the approvals conflict
@@ -2217,47 +2341,48 @@ describe('failure honesty', () => {
     );
   });
 
-  it('never leaves the parent with silence OR a fabricated success', async () => {
+  it('sends nothing, and does not invent a success', async () => {
     const h = harness({ coach: throwingCoach });
     await routeChannelMessage(h.deps, job());
 
     const assistantTurns = messageRows(h.fake).filter((r) => r.role === 'assistant');
-    expect(assistantTurns).toHaveLength(1);
-    expect(assistantTurns[0]?.content).toBe(APOLOGY);
+    expect(assistantTurns).toHaveLength(0);
+    const outbound = h.fake.rows(schema.channelMessages).filter((r) => r.direction === 'out');
+    expect(outbound).toHaveLength(0);
+    expect(h.turns.failed[0]?.reason).toBe('model_unanswered');
   });
 
-  it('still answers after an ack has already gone out', async () => {
+  it('a coach that throws after the holding window still sends nothing', async () => {
     const h = harness({
       coach: throwingCoach,
     });
     await routeChannelMessage(h.deps, job());
 
-    expect(h.transport.bodies().at(-1)).toBe(APOLOGY);
+    expect(h.transport.bodies()).toEqual([]);
   });
 
   /**
-   * The composer is the LAST thing that can speak, so a composer that cannot speak must
-   * not leave the parent with a stock sentence — there isn't one any more. The turn goes
-   * back to the queue instead, and the re-drive may well not need an apology at all.
+   * The composer is not consulted. A generic defect is claimed and paged, even when
+   * the composer would have said it could not speak. A real provider outage still
+   * defers, and that is a different test.
    */
   it.each([
-    ['the model went down mid-apology', { status: 'unreachable' } as const, 'model_unreachable'],
+    ['the model went down mid-apology', { status: 'unreachable' } as const],
     [
       'the gates refused every attempt',
       { status: 'unavailable', reason: 'gate_exhausted' } as const,
-      'gate_exhausted',
     ],
-    [
-      'no client to compose with',
-      { status: 'unavailable', reason: 'client_unavailable' } as const,
-      'client_unavailable',
-    ],
-  ])('defers the turn when %s', async (_name, outcome, reason) => {
-    const h = harness({ coach: throwingCoach, apology: fakeApology(outcome) });
+    ['no client to compose with', { status: 'unavailable', reason: 'client_unavailable' } as const],
+  ])('does not defer a coach bug when %s', async (_name, outcome) => {
+    const apology = fakeApology(outcome);
+    const h = harness({ coach: throwingCoach, apology });
 
-    await expect(routeChannelMessage(h.deps, job())).rejects.toBeInstanceOf(TurnDeferred);
+    const result = await routeChannelMessage(h.deps, job());
+
+    expect(result.status).toBe('agent_failed');
     expect(h.transport.bodies()).toEqual([]);
-    expect(JSON.stringify(h.logs)).toContain(reason);
+    expect(apology.calls).toBe(0);
+    expect(h.turns.failed[0]?.reason).toBe('model_unanswered');
   });
 
   /**
@@ -2310,13 +2435,14 @@ describe('failure honesty', () => {
       expect(smsSegments(body)).toBe(1);
     });
 
-    it('composes the apology when the turn drafted nothing', async () => {
+    it('sends nothing when the turn drafted nothing', async () => {
       const apology = fakeApology();
       const h = harness({ coach: draftingThenFailingCoach(0), apology });
       await routeChannelMessage(h.deps, job());
 
-      expect(h.transport.bodies()).toEqual([APOLOGY]);
-      expect(apology.calls).toBe(1);
+      expect(h.transport.bodies()).toEqual([]);
+      expect(apology.calls).toBe(0);
+      expect(h.turns.failed[0]?.reason).toBe('model_unanswered');
     });
   });
 });
@@ -2442,30 +2568,34 @@ describe('a withheld find on the failed-turn path (VIL-524)', () => {
     { verdict: 'unjudged', reason: 'judge_failed' },
   ];
 
-  it.each(gates)('apology writer input is only the situation (%j)', async (gate) => {
-    quiet();
-    const seen: Captured[] = [];
-    const asks: unknown[] = [];
-    const h = harness({
-      context: { body: parentBody },
-      coach: findCoach({ gate }),
-      apology: createTurnApology(recordingClient({ apology: APOLOGY_BODY }, seen)),
-      consentAsk: {
-        write: async (ask) => {
-          asks.push(ask);
-          return RECEIPT_BODY;
+  it.each(gates)(
+    'a withheld find sends nothing and does not call the apology writer (%j)',
+    async (gate) => {
+      quiet();
+      const seen: Captured[] = [];
+      const asks: unknown[] = [];
+      const h = harness({
+        context: { body: parentBody },
+        coach: findCoach({ gate }),
+        apology: createTurnApology(recordingClient({ apology: APOLOGY_BODY }, seen)),
+        consentAsk: {
+          write: async (ask) => {
+            asks.push(ask);
+            return RECEIPT_BODY;
+          },
         },
-      },
-    });
+      });
 
-    const result = await routeChannelMessage(h.deps, job());
+      const result = await routeChannelMessage(h.deps, job());
 
-    expect(result.status).toBe('agent_failed');
-    expect(h.transport.bodies()).toEqual([APOLOGY_BODY]);
-    expect(asks).toEqual([]);
-    expect(userFacts(seen)).toEqual([{ situation: 'turn_failed_nothing_changed' }]);
-    assertNoFindFacts(seen);
-  });
+      expect(result.status).toBe('agent_failed');
+      expect(h.transport.bodies()).toEqual([]);
+      expect(asks).toEqual([]);
+      expect(seen).toEqual([]);
+      assertNoFindFacts(seen);
+      expect(h.turns.failed[0]?.reason).toBe('model_unanswered');
+    },
+  );
 
   it.each(gates)('drafts receipt writer input is only the count (%j)', async (gate) => {
     quiet();
@@ -2490,7 +2620,7 @@ describe('a withheld find on the failed-turn path (VIL-524)', () => {
     assertNoFindFacts(seen);
   });
 
-  it('sends nothing when the apology writer fails', async () => {
+  it('sends nothing when the apology writer would have failed', async () => {
     quiet();
     const h = harness({
       context: { body: parentBody },
@@ -2498,9 +2628,12 @@ describe('a withheld find on the failed-turn path (VIL-524)', () => {
       apology: createTurnApology(failingClient()),
     });
 
-    await expect(routeChannelMessage(h.deps, job())).rejects.toBeInstanceOf(TurnDeferred);
+    const result = await routeChannelMessage(h.deps, job());
+
+    expect(result.status).toBe('agent_failed');
     expect(h.transport.bodies()).toEqual([]);
     expect(messageRows(h.fake).filter((row) => row.role === 'assistant')).toEqual([]);
+    expect(h.turns.failed[0]?.reason).toBe('model_unanswered');
   });
 
   it('sends nothing when the drafts receipt writer fails', async () => {
@@ -3305,8 +3438,9 @@ describe('the outage smoke alarm', () => {
     const result = await routeChannelMessage(h.deps, job());
 
     expect(result.status).toBe('agent_failed');
-    expect(h.transport.bodies()).toEqual([APOLOGY]);
+    expect(h.transport.bodies()).toEqual([]);
     expect(claim.fired).toEqual([]);
+    expect(h.turns.failed[0]?.reason).toBe('model_unanswered');
   });
 
   /** The lane that deflects a screened symptom is upstream of the coach and untouched:
@@ -3525,7 +3659,9 @@ describe('logs carry no bodies', () => {
 
     await routeChannelMessage(h.deps, job());
 
+    expect(seen).toEqual([]);
     expect(JSON.stringify(seen)).not.toContain('Mia');
+    expect(h.transport.bodies()).toEqual([]);
   });
 });
 
@@ -4346,9 +4482,8 @@ describe('natural reply resolution', () => {
     const result = await routeChannelMessage(h.deps, job());
 
     expect(result.status).toBe('agent_failed');
-    // VIL-504 · no canned which-one skeleton: the model's apology, never fixed copy.
-    expect(h.transport.bodies()).toHaveLength(1);
-    expect(h.transport.bodies()[0]).not.toMatch(/Which one -/);
+    // VIL-504 · no canned which-one skeleton, and no apology in its place.
+    expect(h.transport.bodies()).toEqual([]);
   });
 
   it('does not offer numbers when no menu was written down', async () => {
@@ -4367,11 +4502,8 @@ describe('natural reply resolution', () => {
 
     expect(result.status).toBe('agent_failed');
     expect((h.deps.disambiguation as unknown as { minted: number }).minted).toBe(0);
-    const sent = h.transport.bodies()[0] as string;
-    // VIL-504 · no canned which-one skeleton on a coach-down turn.
-    expect(sent).not.toMatch(/Which one -/);
-    expect(sent).not.toContain('1)');
-    expect(sent).not.toMatch(/Reply 1/);
+    // VIL-504 · no canned which-one skeleton on a coach-down turn, and no apology.
+    expect(h.transport.bodies()).toEqual([]);
   });
 
   it('does not send the choice sentence for an ordinary broken turn', async () => {
@@ -4386,7 +4518,7 @@ describe('natural reply resolution', () => {
 
     await routeChannelMessage(h.deps, job());
 
-    expect(h.transport.bodies()[0]).not.toMatch(/Which one/i);
+    expect(h.transport.bodies()).toEqual([]);
   });
 
   it('does not ask when only one thing is open - it just hands the turn to the coach', async () => {
@@ -4639,8 +4771,9 @@ describe('a failed turn is recorded as a failure', () => {
     // turn did not work.
     expect(h.turns.answered).toEqual([job().channel_message_id]);
     expect(h.turns.failed).toEqual([
-      { channelMessageId: job().channel_message_id, reason: 'apology_sent' },
+      { channelMessageId: job().channel_message_id, reason: 'model_unanswered' },
     ]);
+    expect(h.transport.bodies()).toEqual([]);
   });
 
   it('names the drafts-receipt branch as its own failure class', async () => {
@@ -4961,9 +5094,10 @@ describe('audit replay: a claim reaches the wire only when a row backs it', () =
     const h = harness({ coach, apology: fakeApology({ status: 'composed', reply: 'sorry' }) });
     const result = await routeChannelMessage(h.deps, job());
 
-    // Never "Here's where things stand:" on its own: the turn's failure path answers.
-    expect(h.transport.sent.map((m) => m.body)).toEqual(['sorry']);
+    // Never "Here's where things stand:" on its own, and no apology in its place.
+    expect(h.transport.sent.map((m) => m.body)).toEqual([]);
     expect(result.status).toBe('agent_failed');
+    expect(h.turns.failed[0]?.reason).toBe('model_unanswered');
     expect(JSON.stringify(h.logs)).toContain('"reason":"cut_fragment"');
   });
 
@@ -4975,10 +5109,10 @@ describe('audit replay: a claim reaches the wire only when a row backs it', () =
     const h = harness({ coach, apology: fakeApology({ status: 'composed', reply: 'sorry' }) });
     const result = await routeChannelMessage(h.deps, job());
 
-    // Nothing survived the cut, so the turn is a FAILURE with an apology — not a blank
-    // text, and not the claim.
-    expect(h.transport.sent.map((m) => m.body)).toEqual(['sorry']);
+    // Nothing survived the cut. Nothing is texted, including an apology.
+    expect(h.transport.sent.map((m) => m.body)).toEqual([]);
     expect(result.status).toBe('agent_failed');
+    expect(h.turns.failed[0]?.reason).toBe('model_unanswered');
   });
 
   it('(d1) a booking claim ending "Sat." is not hidden by the question after it (VIL-575)', async () => {
@@ -4987,8 +5121,9 @@ describe('audit replay: a claim reaches the wire only when a row backs it', () =
     const h = harness({ coach, apology: fakeApology({ status: 'composed', reply: 'sorry' }) });
     const result = await routeChannelMessage(h.deps, job());
 
-    expect(h.transport.sent.map((m) => m.body)).toEqual(['sorry']);
+    expect(h.transport.sent.map((m) => m.body)).toEqual([]);
     expect(result.status).toBe('agent_failed');
+    expect(h.turns.failed[0]?.reason).toBe('model_unanswered');
   });
 
   it('(d2) the same claim is sent when the calendar actually holds it', async () => {
@@ -6444,6 +6579,30 @@ describe('turn deadline (VIL-400)', () => {
     });
     expect(h.transport.sent).toEqual([]);
     expect(h.turns.deferredReasons).toEqual([expect.objectContaining({ reason: 'turn_timeout' })]);
+  });
+
+  it('pages #ops when the deadline fires and still sends nothing', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const h = harness({
+      turnDeadlineMs: 40,
+      coach: {
+        async respond() {
+          await new Promise(() => {});
+          return { reply: 'late', planOffer: null, activityPromise: null, spotWatch: null };
+        },
+      },
+    });
+
+    await expect(routeChannelMessage(h.deps, job())).rejects.toMatchObject({
+      name: 'TurnDeferred',
+      reason: 'turn_timeout',
+    });
+    expect(h.transport.sent).toEqual([]);
+    expect(error.mock.calls.map((call) => call[0])).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ page: 'coach_turn_deadline', reason: 'turn_timeout' }),
+      ]),
+    );
   });
 
   it('returns the reply without waiting for the workstream extract', async () => {
@@ -8226,7 +8385,12 @@ describe('the reply row, written to a real database', () => {
         coach: fakeCoach('Saturday is dry.'),
       });
 
-      const result = await routeChannelMessage(h.deps, turn());
+      // A second reply in this database. The inbound id is this turn's send key, and the
+      // sibling test above already wrote one under the shared job id.
+      const result = await routeChannelMessage(
+        h.deps,
+        turn({ channel_message_id: '44444444-4444-4444-8444-444444444444' }),
+      );
       vi.unstubAllEnvs();
 
       expect(result.status).toBe('agent_replied');
@@ -9102,7 +9266,9 @@ describe('VIL-463 group scope', () => {
 
     expect(result.status).toBe('flood_held');
     expect(flood.calls).toBe(1);
-    expect(h.transport.sent).toEqual([{ route: SMS_ROUTE, body: 'Swamped for a second.' }]);
+    expect(h.transport.sent).toEqual([
+      { route: SMS_ROUTE, body: 'Swamped for a second.', sendKey: REPLY_KEY },
+    ]);
     expect(h.transport.sent.some((s) => s.route.channel === 'imessage')).toBe(false);
     const out = ledgerRows(h.fake).filter((r) => r.direction === 'out');
     expect(out).toHaveLength(1);
@@ -9153,7 +9319,7 @@ describe('VIL-463 group scope', () => {
 
     expect(result.status).toBe('handled');
     expect(h.transport.sent).toEqual([
-      { route: SMS_ROUTE, body: 'Your Gmail and Calendar are off.' },
+      { route: SMS_ROUTE, body: 'Your Gmail and Calendar are off.', sendKey: REPLY_KEY },
     ]);
     const out = ledgerRows(h.fake).filter((r) => r.direction === 'out');
     expect(out).toHaveLength(1);
@@ -9239,7 +9405,9 @@ describe('VIL-463 group scope', () => {
     const result = await routeChannelMessage(h.deps, job({ in_group: true }));
 
     expect(result.status).toBe('resolved');
-    expect(h.transport.sent).toEqual([{ route: SMS_ROUTE, body: 'Done, just for you.' }]);
+    expect(h.transport.sent).toEqual([
+      { route: SMS_ROUTE, body: 'Done, just for you.', sendKey: REPLY_KEY },
+    ]);
   });
 
   it('positive control: the same receipt without the mark answers in the group', async () => {
@@ -9251,7 +9419,7 @@ describe('VIL-463 group scope', () => {
     await routeChannelMessage(h.deps, job({ in_group: true }));
 
     expect(h.transport.sent).toEqual([
-      { route: GROUP_ROUTE, body: 'Your Gmail and Calendar are off.' },
+      { route: GROUP_ROUTE, body: 'Your Gmail and Calendar are off.', sendKey: REPLY_KEY },
     ]);
   });
 
@@ -9261,7 +9429,7 @@ describe('VIL-463 group scope', () => {
     await routeChannelMessage(h.deps, job());
 
     expect(h.transport.sent).toEqual([
-      { route: SMS_ROUTE, body: 'Your Gmail and Calendar are off.' },
+      { route: SMS_ROUTE, body: 'Your Gmail and Calendar are off.', sendKey: REPLY_KEY },
     ]);
     const out = ledgerRows(h.fake).filter((r) => r.direction === 'out');
     expect(out[0]?.relatedConversationId).not.toBeNull();
@@ -9302,7 +9470,9 @@ describe('VIL-463 group scope', () => {
 
     expect(result.status).toBe('flood_held');
     expect(seen).toEqual([{ language: null, inGroup: false }]);
-    expect(h.transport.sent).toEqual([{ route: SMS_ROUTE, body: 'Swamped for a second.' }]);
+    expect(h.transport.sent).toEqual([
+      { route: SMS_ROUTE, body: 'Swamped for a second.', sendKey: REPLY_KEY },
+    ]);
   });
 
   it('records the 1:1 over-limit answer under the flood line template key', async () => {
@@ -9593,15 +9763,16 @@ describe('VIL-581 PR 3 · enforce: every claim a sentence makes must cite a row'
   describe('a read that fails after the coach ran claims the turn and never re-drives it', () => {
     const failing = () => scriptedClaimReader(() => 'unreachable');
 
-    it('sends the composed apology, records the failure, defers nothing', async () => {
+    it('sends nothing, records the failure, defers nothing', async () => {
       const coach = scriptedCoach([{ reply: INTRO }]);
       const apology = fakeApology();
       const h = harness({ coach, apology, claimEnforcer: enforcer(failing()) });
       const result = await routeChannelMessage(h.deps, job());
 
       expect(result.status).toBe('agent_failed');
-      expect(h.transport.bodies()).toEqual([APOLOGY]);
-      expect(h.turns.failed.map((f) => f.reason)).toEqual(['apology_sent']);
+      expect(h.transport.bodies()).toEqual([]);
+      expect(apology.calls).toBe(0);
+      expect(h.turns.failed.map((f) => f.reason)).toEqual(['claim_read_failed']);
       expect(h.turns.deferred).toEqual([]);
       expect(coach.calls).toBe(1);
     });
@@ -9760,7 +9931,7 @@ describe('a live crisis reply is marked answered only once it is sent', () => {
       },
     });
 
-    expect(outcome).toBe('threw');
+    expect(outcome).toBe('routed');
     expect(await marks('pm-route-refused')).toEqual([0]);
   });
 
@@ -9772,7 +9943,7 @@ describe('a live crisis reply is marked answered only once it is sent', () => {
       { turnDeadlineMs: 200 },
     );
 
-    expect(outcome).toBe('threw');
+    expect(outcome).toBe('routed');
     expect(await marks('pm-route-hung')).toEqual([0]);
   });
 
@@ -9822,8 +9993,9 @@ describe('a live crisis reply is marked answered only once it is sent', () => {
       () => 'threw',
     );
 
-    // Positive control: the fault fired after the parent had the reply.
-    expect(outcome).toBe('threw');
+    // The fault fired after the parent had the reply. The turn is claimed, so it is
+    // not handed back to the queue as a second text.
+    expect(outcome).toBe('routed');
     expect(h.transport.bodies()).toEqual(['a written crisis reply']);
     expect(await marks('pm-route-receiptless')).toEqual([1]);
   });
@@ -10148,9 +10320,13 @@ describe('one answer as several bubbles on a 1:1 iMessage chat', () => {
 
     expect(coach.turns[0]).not.toHaveProperty('replyBubbles');
     expect(h.transport.sent).toEqual([
-      { route: IMESSAGE, body: 'Swim is Saturday at 10.\nhttps://pool.example/swim' },
+      {
+        route: IMESSAGE,
+        body: 'Swim is Saturday at 10.\nhttps://pool.example/swim',
+        sendKey: `turn-reply:${ID}:0`,
+      },
     ]);
-    expect(outRows(h.fake)[0]?.dedupeKey).toBeUndefined();
+    expect(outRows(h.fake)[0]?.dedupeKey).toBe(`turn-reply:${ID}:0`);
   });
 
   it('lit, an SMS route is not lit for bubbles and sends one text', async () => {
@@ -10186,7 +10362,9 @@ describe('one answer as several bubbles on a 1:1 iMessage chat', () => {
       await routeChannelMessage(h.deps, job());
 
       expect(coach.turns[0]).not.toHaveProperty('replyBubbles');
-      expect(h.transport.sent).toEqual([{ route, body: 'Swim is Saturday at 10.' }]);
+      expect(h.transport.sent).toEqual([
+        { route, body: 'Swim is Saturday at 10.', sendKey: `turn-reply:${ID}:0` },
+      ]);
     },
   );
 
@@ -10375,21 +10553,24 @@ describe('one answer as several bubbles on a 1:1 iMessage chat', () => {
     expect(JSON.stringify(h.logs)).not.toContain('brokeAfterAnswering');
   });
 
-  it('a first bubble that fails is the failure it always was: nothing claimed by it', async () => {
+  it('a first bubble handed to Linq is not sent again when that send throws', async () => {
     const { h } = bubbleTurn();
-    const send = h.transport.send.bind(h.transport);
     let calls = 0;
-    h.transport.send = async (input) => {
+    h.transport.send = async () => {
       calls += 1;
-      if (calls === 1) throw new Error('linq refused');
-      return send(input);
+      throw new Error('linq refused');
     };
 
-    await routeChannelMessage(h.deps, job());
+    const result = await routeChannelMessage(h.deps, job());
+    const again = await routeChannelMessage(h.deps, job());
 
-    // The composed apology went in its place, as for any send that failed.
-    expect(h.transport.bodies()).toEqual([APOLOGY]);
-    expect(h.turns.failed).toEqual([{ channelMessageId: ID, reason: 'apology_sent' }]);
+    // The handoff is the transport call. The turn is claimed, so the re-run does not
+    // compose the bubbles again, and nothing stands in for the one that failed.
+    expect(result.status).toBe('agent_failed');
+    expect(again.status).toBe('already_answered');
+    expect(calls).toBe(1);
+    expect(h.transport.bodies()).toEqual([]);
+    expect(h.turns.answered).toEqual([ID]);
     expect(JSON.stringify(h.logs)).not.toContain('reply_set_incomplete');
   });
 

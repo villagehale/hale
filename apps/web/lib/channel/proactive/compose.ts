@@ -1,5 +1,6 @@
 import { type AgentClient, pickLane } from '@hale/agent';
 import { z } from 'zod';
+import { captureAgentError, thrownCause } from '~/lib/analytics/server-capture';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import { proactiveNoRepeatEnabled } from './flag';
@@ -35,6 +36,7 @@ export async function composeProactiveBatch(input: {
   language?: string | null;
   /** Texts Hale already sent this parent. Ignored unless the repeat flag is exactly `true`. */
   recentTexts?: readonly string[];
+  familyId?: string;
 }): Promise<WriterResult> {
   if (!input.client) return { skipped: 'no_client' };
   const recent = proactiveNoRepeatEnabled() ? (input.recentTexts ?? []) : [];
@@ -66,6 +68,15 @@ export async function composeProactiveBatch(input: {
       { err: err instanceof Error ? err.constructor.name : 'unknown' },
       'proactive writer: model call failed',
     );
+    const cause = thrownCause(err);
+    await captureAgentError({
+      lane: 'proactive',
+      reason: cause.reason,
+      familyId: input.familyId ?? null,
+      stage: 'writer',
+      ...(cause.httpStatus !== undefined ? { httpStatus: cause.httpStatus } : {}),
+      ...(cause.pgCode ? { pgCode: cause.pgCode } : {}),
+    });
     return { skipped: 'model_failed' };
   }
   return readWriterText(value, input.items, guard);

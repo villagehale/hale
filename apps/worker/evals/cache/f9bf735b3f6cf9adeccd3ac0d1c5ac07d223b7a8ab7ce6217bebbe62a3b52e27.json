@@ -1,0 +1,19 @@
+{
+  "value": {
+    "bubbles": [
+      "The site needs you to sign in, so here's a link that opens it for you to do that. Sign in with your own login, then tap done. It stays open for 13 minutes.",
+      "Once you tap done, I'll carry on with the registration. Nothing is registered yet."
+    ],
+    "card": {
+      "title": "Sign in to register.example-rec.test",
+      "description": "Preschool Swim Sat 9:00"
+    }
+  },
+  "latencyMs": 2497,
+  "usage": {
+    "input_tokens": 210,
+    "output_tokens": 132,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 2014
+  }
+}

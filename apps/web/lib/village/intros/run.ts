@@ -31,6 +31,7 @@ import {
 import { type ChildNameLevel, loadLoopPrefsView, loopChildName } from '~/lib/loop/prefs';
 import { discoverableUserIds } from './consent';
 import { stageWord } from './copy';
+import { coarseAreaKey, pointForCoarseArea, withinIntroRadius } from './distance';
 import {
   INTRO_GROUP_TEMPLATE_KEY,
   type OpenIntroGroup,
@@ -40,15 +41,7 @@ import {
   villageIntroGroupsEnabled,
 } from './group';
 import { type IntroGroupVoice, productionIntroGroupVoice } from './group-voice';
-import {
-  type IntroMatchSignal,
-  type IntroSkipReason,
-  matchAreaFsas,
-  matchAreaKey,
-  matchIntroPairs,
-  normalizeFsa,
-  pairKey,
-} from './matcher';
+import { type IntroMatchSignal, type IntroSkipReason, matchIntroPairs, pairKey } from './matcher';
 import { writeIntroReply } from './reply';
 import {
   type IntroAskRequest,
@@ -244,9 +237,8 @@ export interface IntroSweepDeps {
   loadPairedBefore(database: Database): Promise<Set<string>>;
   loadAnchorSession(
     database: Database,
-    /** Every FSA the pair's match area covers — one for a Toronto or unmapped pair, the
-     * whole municipality for the rest. Never empty. */
-    fsas: readonly string[],
+    /** The two households' own coarse keys. Never a municipality's FSA list. */
+    areas: readonly string[],
     now: Date,
   ): Promise<{ id: string; title: string; startsAt: Date } | null>;
   createProposal(
@@ -401,7 +393,7 @@ function emptyResult(enabled: boolean): IntroSweepResult {
       sends_paused: 0,
       coparent_ask: 0,
     },
-    skipped: { no_fsa: 0, no_matchable_child: 0 },
+    skipped: { no_fsa: 0, no_point: 0, no_matchable_child: 0 },
     skippedSynthetic: 0,
     failed: 0,
   };
@@ -590,27 +582,26 @@ async function runAskPhase(
   result: IntroSweepResult,
   now: Date,
 ): Promise<void> {
-  const byArea = new Map<string, number>();
-  for (const family of families) {
-    const fsa = normalizeFsa(family.areaCoarse);
-    if (fsa) {
-      const area = matchAreaKey(fsa);
-      byArea.set(area, (byArea.get(area) ?? 0) + 1);
-    }
-  }
-
   const asked = await deps.askedUserIds(
     database,
     families.map((f) => f.parentUserId),
   );
 
   for (const family of families) {
-    const fsa = normalizeFsa(family.areaCoarse);
-    // Alone in their locality: there is nobody to introduce them to, so the question
+    const fsa = coarseAreaKey(family.areaCoarse);
+    const point = pointForCoarseArea(family.areaCoarse);
+    // Alone within the radius: there is nobody to introduce them to, so the question
     // would be an unprompted text about a thing that cannot happen. The count has to
-    // read the SAME radius the matcher pairs on, or a Georgetown family with an Acton
-    // neighbour is never asked and the widening is dead where it was needed.
-    if (!fsa || (byArea.get(matchAreaKey(fsa)) ?? 0) < 2) continue;
+    // read the SAME radius the matcher pairs on.
+    const neighbours =
+      point === null
+        ? 0
+        : families.filter((other) => {
+            if (other.familyId === family.familyId) return false;
+            const theirs = pointForCoarseArea(other.areaCoarse);
+            return theirs !== null && withinIntroRadius(point, theirs);
+          }).length;
+    if (!fsa || neighbours < 1) continue;
     if (asked.has(family.parentUserId)) continue;
 
     try {
@@ -703,9 +694,9 @@ async function runMatchPhase(
     // handed before VIL-340. `insertProposal` destructures by name, so an extra field
     // would ride through the port unnoticed today and be a column somebody adds tomorrow —
     // and a proposal row that knows the signal is a row the card and email read back.
-    const { signal, ...pairing } = matched;
+    const { signal, nearKeys, ...pairing } = matched;
     try {
-      const anchor = await deps.loadAnchorSession(database, matchAreaFsas(pairing.fsa), now);
+      const anchor = await deps.loadAnchorSession(database, nearKeys, now);
       const proposalId = await deps.createProposal(database, {
         ...pairing,
         expiresAt,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parentFacingActivityUrl, safeHttpUrl } from './http-url';
+import { absoluteHttpsUrl, parentFacingActivityUrl, safeHttpUrl } from './http-url';
 
 describe('safeHttpUrl', () => {
   it('keeps absolute http(s)', () => {
@@ -8,6 +8,14 @@ describe('safeHttpUrl', () => {
 
   it('drops non-http schemes', () => {
     expect(safeHttpUrl('javascript:alert(1)')).toBeNull();
+  });
+});
+
+describe('absoluteHttpsUrl', () => {
+  it('keeps https and drops http', () => {
+    expect(absoluteHttpsUrl(' https://rec.example/swim ')).toBe('https://rec.example/swim');
+    expect(absoluteHttpsUrl('http://rec.example/swim')).toBeNull();
+    expect(absoluteHttpsUrl('not a url')).toBeNull();
   });
 });
 

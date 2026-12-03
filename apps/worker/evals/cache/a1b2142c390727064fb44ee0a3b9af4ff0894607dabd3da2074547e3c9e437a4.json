@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason says what the item is, a dividend notice from an investment account. It then ties that to the rule that personal investing is the parent's own, which supports the adult verdict. It adds no facts the item does not give, and it is one plain clause.",
+    "score": 5
+  }
+}

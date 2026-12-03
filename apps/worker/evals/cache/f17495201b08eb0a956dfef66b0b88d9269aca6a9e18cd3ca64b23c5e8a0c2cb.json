@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason identifies the item as a shoulder physio appointment and correctly ties it to the rule that the parent's own physio is adult, consistent with the verdict and with no unsupported facts; one clear clause.",
+    "score": 5
+  }
+}

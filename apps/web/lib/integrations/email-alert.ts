@@ -18,6 +18,7 @@ import {
   type ProactiveSendRequest,
   type ProactiveSendVerdict,
   holdStatus,
+  startsBeforeNextLocalMorning,
 } from '~/lib/channel/outbound-gate';
 import {
   failedSendPatch,
@@ -30,7 +31,11 @@ import {
   reserveEmailAlertOccasion,
 } from '~/lib/channel/proactive/after-send';
 import { proactiveCadence } from '~/lib/channel/proactive/flag';
-import { handOffProactive, isQueuedForDecider } from '~/lib/channel/proactive/queue';
+import {
+  type CadenceLane,
+  handOffProactive,
+  isQueuedForDecider,
+} from '~/lib/channel/proactive/queue';
 import { isPrintableGsm7Basic } from '~/lib/channel/sms-segments';
 import type { threadProactiveMessage } from '~/lib/channel/thread';
 import { emailAlertAnchorIndex } from '~/lib/crypto/blind-index';
@@ -49,6 +54,8 @@ import type {
 } from '~/lib/sentinel';
 import { falseBookingSignal } from '~/lib/sentinel/booking-guard';
 import { namesTeenChild } from '~/lib/sentinel/teen-named';
+import { signupVerifiedConfirmationEnabled } from '~/lib/signup/flag';
+import { attachSignupConfirmationEmail } from '~/lib/signup/verified-confirmation';
 import { bookedDetectionEnabledFor } from './booked';
 import {
   BOOKING_CONFIDENCE_FLOOR,
@@ -216,6 +223,8 @@ export const EMAIL_ALERT_OUTCOMES = [
   'occasion_send_failed',
   /** VIL-762 · this email is an appointment already told. Nothing sent. */
   'same_appointment',
+  /** VIL-873 · the city's confirmation of a registration Hale already told. No second text. */
+  'signup_already_told',
   /** VIL-762 · the appointment read could not be made. Nothing sent. */
   'appointment_unjudged',
   /** VIL-762 · a clash was found and the notice could not be written. Nothing sent. */
@@ -639,6 +648,17 @@ export interface EmailAlertPorts {
    * a stand-in for Claude standing in for the classifier's judgment (rule #8 — quality is
    * the eval suite's job, and the pipeline has its own tests over a scripted client). */
   classify(envelope: InboxEnvelope, familyTimezone: string): Promise<SentinelClassification>;
+  /**
+   * The one kid-item classifier, before the sentinel. `kid` continues. Anything else
+   * is silence (`not_about_the_kids`). `held` retries next sweep (`classifier_failed`).
+   * Unset keeps the sentinel as the only gate, which is the path with no model key.
+   */
+  screenFamily?(envelope: {
+    subject: string;
+    from: string;
+    snippet: string;
+    messageId: string;
+  }): Promise<'kid' | 'adult' | 'unsure' | 'held'>;
   /** This family's children, the notice writer's context for "is this about them". */
   familyChildren(): Promise<readonly FamilyChildRef[]>;
   /** The parent's one proactive language (`readParentLanguage`): the notice is written in it. */
@@ -709,6 +729,28 @@ export async function alertParentForEmail(
   if (side !== null) return { alert: side, booking: null, going: null };
   const threadId = input.threadId;
   if (threadId === undefined) return { alert: 'no_thread_id', booking: null, going: null };
+
+  if (!ports.screenFamily) {
+    console.info({ familyId }, 'email alert: no kid judge, not surfaced');
+    return { alert: 'classifier_failed', booking: null, going: null };
+  }
+  let scope: 'kid' | 'adult' | 'unsure' | 'held';
+  try {
+    scope = await ports.screenFamily({
+      subject: input.envelope.subject,
+      from: input.envelope.from,
+      snippet: input.envelope.snippet,
+      messageId,
+    });
+  } catch (err) {
+    console.error(
+      { familyId, err: err instanceof Error ? err.constructor.name : 'unknown' },
+      'email alert: the family scope could not be read - no text, and the key is unspent',
+    );
+    return { alert: 'classifier_failed', booking: null, going: null };
+  }
+  if (scope === 'held') return { alert: 'classifier_failed', booking: null, going: null };
+  if (scope !== 'kid') return { alert: 'not_about_the_kids', booking: null, going: null };
 
   let classification: SentinelClassification;
   try {
@@ -887,6 +929,25 @@ export async function alertParentForEmail(
   // handed, and the post-send write reuses the same draft: the row and the number the
   // parent is told cannot be read off two different keys.
   const draft = bookingDraftFor(extraction, input.envelope.from, booked, now);
+  // VIL-873. The registration already wrote this booking and told the parent. The email
+  // links to that row. A second text would say the same thing again.
+  if (
+    draft?.ok === true &&
+    extraction.kind === 'booking_confirmation' &&
+    signupVerifiedConfirmationEnabled()
+  ) {
+    const attached = await attachSignupConfirmationEmail(database, {
+      familyId,
+      integrationId,
+      messageId,
+      childId: extraction.event.childRef,
+      draft: draft.draft,
+      receivedAt,
+    });
+    if (attached === 'attached') {
+      return { alert: 'signup_already_told', booking: 'refreshed', going: null };
+    }
+  }
   // Gated on `draft.ok`, which is gated on `booked`: a dark-booked family's sweep never
   // reads other families' bookings.
   const counted = await readGoingFor(database, familyId, draft);
@@ -1114,9 +1175,20 @@ export async function alertParentForEmail(
     now,
   });
 
-  // LIVE claims the occasion before the queue, the way the immediate path claims it
-  // before the send. A second message in this thread then reads already_sent and is
-  // not written. The reservation is not a text: it has no dedupe key.
+  // The soonest instant the email is about. A move carries both ends, so a change
+  // away from tonight is still tonight's news. No instant → it cannot be same-day,
+  // and the decider has no clock to drop it by.
+  const eventAt = soonestInstant(emailEventInstants(kind, extraction.event));
+  const lane: CadenceLane =
+    eventAt !== null && startsBeforeNextLocalMorning(eventAt, now, input.timeZone)
+      ? 'immediate'
+      : 'candidate';
+
+  // LIVE claims the occasion before a queued hand-off, so a second message in this
+  // thread reads already_sent and is not written. A same-day event takes the
+  // immediate lane: the hand-off does not queue, and the release below drops this
+  // reservation so the claim that follows can land. The reservation is not a text:
+  // it has no dedupe key.
   let reserved = false;
   if (proactiveCadence() === 'live') {
     reserved = await reserveEmailAlertOccasion(database, {
@@ -1143,7 +1215,7 @@ export async function alertParentForEmail(
           what: notice.text,
           why: 'email_alert',
           sourceUrl: null,
-          worthlessAfter: null,
+          worthlessAfter: eventAt,
           parentRequested: false,
           dedupeKey,
           payload: {
@@ -1179,7 +1251,7 @@ export async function alertParentForEmail(
           },
         },
       ],
-      'candidate',
+      lane,
     );
   } catch (err) {
     if (reserved) await releaseEmailAlertReservation(database, occasionKey);
@@ -1325,6 +1397,7 @@ export async function alertParentForEmail(
     toldIn: { threadId, extraction },
     timeZone: input.timeZone,
     now,
+    childId: extraction.event.childRef,
   });
   await passport.afterSend();
 
@@ -1415,6 +1488,7 @@ async function recordQuietBooking(
     receivedAt: new Date(input.envelope.receivedAt),
     toldIn: { threadId: input.threadId, extraction },
     now: input.now,
+    childId: extraction.event.childRef,
   });
   const passport = await attachPassportToEmailAlert(database, {
     body: '',
@@ -1614,6 +1688,8 @@ async function recordBooking(
      * The backfill leaves it unset, because historical mail is not today's schedule. */
     timeZone?: string;
     now: Date;
+    /** The child the email named, when it named one. A signup row for someone else is left. */
+    childId?: string | null;
   },
 ): Promise<BookingOutcome> {
   const { draft } = input;
@@ -1644,6 +1720,7 @@ async function recordBooking(
       receivedAt: input.receivedAt,
       ...(cancelledAt === null ? {} : { cancelledAt }),
       timeZone: input.timeZone,
+      childId: input.childId,
     });
   } catch (err) {
     // The CLASS only — a rejection here can carry a title or an address in its message
@@ -1895,6 +1972,7 @@ async function recordBackfillEnvelope(
         ? null
         : { threadId: input.envelope.threadId, extraction },
     now: input.now,
+    childId: extraction.event.childRef,
   });
   const passport = await attachPassportToEmailAlert(database, {
     body: '',
@@ -2329,6 +2407,31 @@ function instant(iso: string | null): Date | null {
   if (iso === null) return null;
   const at = new Date(iso);
   return Number.isNaN(at.getTime()) ? null : at;
+}
+
+/** The instants this email is news about. A move carries the one it left and the one
+ * it landed on; a reminder or a cancellation carries the time it names. */
+function emailEventInstants(kind: ExtractionKind, event: ExtractedEvent): Date[] {
+  const raw =
+    kind === 'reschedule'
+      ? [event.originalTime, event.newTime]
+      : kind === 'reminder_only' || kind === 'cancellation'
+        ? [event.originalTime]
+        : [event.newTime];
+  const instants: Date[] = [];
+  for (const iso of raw) {
+    const at = instant(iso);
+    if (at !== null) instants.push(at);
+  }
+  return instants;
+}
+
+function soonestInstant(instants: readonly Date[]): Date | null {
+  let soonest: Date | null = null;
+  for (const at of instants) {
+    if (soonest === null || at.getTime() < soonest.getTime()) soonest = at;
+  }
+  return soonest;
 }
 
 /** The typographic characters a mail client emits that GSM-7 has no septet for. One

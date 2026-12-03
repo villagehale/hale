@@ -50,7 +50,7 @@ import type { ProviderStorageState } from './vault';
  * `CHECKOUT_KEEP_ALIVE_SECONDS` after the run stops, which is the parent's
  * window to pay; provider cart holds are usually shorter, so the hold the page
  * states wins when it is shorter. That 15-minute timeout is always passed on
- * the run; omitting it would default to four hours.
+ * the run; omitting it would default to 120 seconds, and 14400 is the cap.
  */
 export { CHECKOUT_KEEP_ALIVE_SECONDS, parentTakesOverLiveView } from './keep-alive';
 export const DEFAULT_CART_HOLD_MINUTES = 10;
@@ -313,12 +313,14 @@ type RunWait =
   | { kind: 'terminal'; status: BrowserUseRunStatus; liveViewUrl: string | null }
   | { kind: 'timeout'; liveViewUrl: string | null };
 
-/** The run's browser id, read from browser.ready / browser.reattached events. */
+/** The run's browser id, from a browser event or the session's browser list. */
 export interface BrowserTracker {
   browserId: string | null;
   /** Set as soon as Browser Use creates a run or session, so a throw can carry it. */
   runId?: string | null;
   sessionId?: string | null;
+  /** `deps.now()` when this engine call started. A hold already behind it is not a hand-off. */
+  openedAt?: Date;
 }
 
 /**
@@ -387,6 +389,82 @@ export function apiErrorDetail(error: BrowserUseApiError): 'captcha_solver' | 'a
   return error instanceof CaptchaSolverNotOff ? 'captcha_solver' : 'api_error';
 }
 
+/** How many times a stop is tried. The second failure is left for the reaper. */
+const STOP_ATTEMPTS = 2;
+
+function browserIdOf(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+/** Name and status only. A message or a response body can carry a URL or a key. */
+function recordedStopError(error: unknown): { error: string; status: number | null } {
+  if (error instanceof BrowserUseApiError) return { error: error.name, status: error.status };
+  return { error: error instanceof Error ? error.name : 'unknown', status: null };
+}
+
+/**
+ * The browser id is not on the run. The reaper stops a browser this database has
+ * never stored once it is older than the 4-hour lifetime.
+ */
+function noteUnknownBrowser(ids: { sessionId: string | null; runId?: string | null }): void {
+  console.warn(
+    { browserId: 'unknown', sessionId: ids.sessionId, runId: ids.runId ?? null, reaper: 'age' },
+    'browser use: browser id unknown; the reaper age rule covers it',
+  );
+}
+
+/** The list's active browser for this session, or null. A thrown list is not an id. */
+async function lookupSessionBrowser(
+  deps: BrowserUseEngineDeps,
+  sessionId: string,
+  noted: { current: boolean },
+): Promise<string | null> {
+  try {
+    return await deps.api.browserForSession(sessionId);
+  } catch (error) {
+    if (!noted.current) {
+      noted.current = true;
+      console.warn(recordedStopError(error), 'browser use: session browser list failed');
+    }
+    return null;
+  }
+}
+
+/** Remember the id before any await, then ask the browser that its solver is off. */
+async function adoptBrowser(
+  deps: BrowserUseEngineDeps,
+  tracker: BrowserTracker,
+  browserId: string,
+): Promise<void> {
+  const known = tracker.browserId;
+  tracker.browserId = browserId;
+  if (browserId !== known) await requireSolverOff(deps, browserId);
+}
+
+/**
+ * PATCH /browsers/{id} {"action":"stop"}. A failure is logged and tried once
+ * more. Still failing, the browser is left for the reaper and a warning names that.
+ * A 404 is already not billing.
+ */
+async function stopOwnedBrowser(deps: BrowserUseEngineDeps, browserId: string): Promise<boolean> {
+  let recorded = { error: 'unknown', status: null as number | null };
+  for (let attempt = 1; attempt <= STOP_ATTEMPTS; attempt += 1) {
+    try {
+      await deps.api.stopBrowser(browserId);
+      return true;
+    } catch (error) {
+      if (error instanceof BrowserUseApiError && error.status === 404) return true;
+      recorded = recordedStopError(error);
+      console.warn({ browserId, attempt, ...recorded }, 'browser use: stop failed');
+    }
+  }
+  console.warn(
+    { browserId, attempts: STOP_ATTEMPTS, ...recorded, reaper: 'left' },
+    'browser use: stop failed; left for the reaper',
+  );
+  return false;
+}
+
 /** Polls until the run ends or `deadline` (epoch ms) passes. Leaves a run still going running. */
 export async function waitForRunUntil(
   deps: BrowserUseEngineDeps,
@@ -396,6 +474,7 @@ export async function waitForRunUntil(
 ): Promise<RunWait> {
   let cursor = 0;
   let live: string | null = null;
+  const lookupNoted = { current: false };
   for (;;) {
     const status = await deps.api.getRunStatus(runId);
     for (let page = 0; page < 20; page += 1) {
@@ -409,13 +488,8 @@ export async function waitForRunUntil(
             console.warn({ refused: 'live_view_host' }, 'browser use: live view refused');
           }
           live = pinned ?? live;
-          const browserId = event.data.browser_session_id;
-          if (typeof browserId === 'string' && browserId) {
-            const known = tracker.browserId;
-            tracker.browserId = browserId;
-            // A later run in the same browser (review, payment) was asked about when it came up.
-            if (browserId !== known) await requireSolverOff(deps, browserId);
-          }
+          const browserId = browserIdOf(event.data.browser_session_id);
+          if (browserId) await adoptBrowser(deps, tracker, browserId);
         }
       }
       if (events.nextAfter === null || events.nextAfter <= cursor) {
@@ -423,6 +497,11 @@ export async function waitForRunUntil(
         break;
       }
       cursor = events.nextAfter;
+    }
+    // The id is on the browser, not the run. Ask for it the moment the events omit it.
+    if (!tracker.browserId && tracker.sessionId) {
+      const found = await lookupSessionBrowser(deps, tracker.sessionId, lookupNoted);
+      if (found) await adoptBrowser(deps, tracker, found);
     }
     if (TERMINAL_RUN_STATUSES.includes(status)) {
       return { kind: 'terminal', status, liveViewUrl: live };
@@ -472,43 +551,93 @@ export async function ensureProfile(
     timeoutMinutes: SEED_BROWSER_TIMEOUT_MINUTES,
     proxyCountryCode: input.proxyCountryCode ?? null,
   });
+  let seeded = false;
+  let failed: {
+    ok: false;
+    outcome: 'error';
+    detail: 'browser_unavailable' | 'seed_failed';
+  } | null = null;
   try {
-    if (!browser.cdpUrl) return { ok: false, outcome: 'error', detail: 'browser_unavailable' };
-    try {
-      await deps.seeder.seed(browser.cdpUrl, session);
-    } catch {
-      return { ok: false, outcome: 'error', detail: 'seed_failed' };
+    if (!browser.cdpUrl) {
+      failed = { ok: false, outcome: 'error', detail: 'browser_unavailable' };
+    } else {
+      try {
+        await deps.seeder.seed(browser.cdpUrl, session);
+        seeded = true;
+      } catch {
+        failed = { ok: false, outcome: 'error', detail: 'seed_failed' };
+      }
     }
   } finally {
-    // Stopping saves the seeded cookies into the profile.
-    await deps.api.stopBrowser(browser.id);
+    // Stopping saves the seeded cookies into the profile. A failed stop is not a seeded profile.
+    const stopped = await stopOwnedBrowser(deps, browser.id);
+    if (seeded && !stopped) failed = { ok: false, outcome: 'error', detail: 'seed_failed' };
   }
+  if (failed) return failed;
   return { ok: true, profileId: profile.id };
 }
 
 /**
- * Stops the run's browser once the outcome is known, unless a parent is taking
- * over on its live view, then reads the session's true cost. The 900s
- * keepAlive only matters for that takeover.
+ * A live view keeps the browser while its window was still open when this call started.
+ * No window means open. A hold this call itself set can fall behind the clock while a
+ * later step runs; that browser is the one about to be handed over, so it stays.
+ */
+function handoffStillOpen(
+  result: { liveViewUrl: string | null; holdExpiresAt?: Date | null },
+  openedAt: Date,
+): boolean {
+  if (result.liveViewUrl === null) return false;
+  if (result.holdExpiresAt == null) return true;
+  return result.holdExpiresAt.getTime() > openedAt.getTime();
+}
+
+/**
+ * Stops the run's browser once the outcome is known, unless a parent is still
+ * inside the takeover window, then reads the session's true cost. An expired
+ * window stops the browser. The 900s keepAlive is that window.
  */
 export async function settleBrowser<T extends BrowserUseSignupResult | BrowserUsePlanResult>(
   deps: BrowserUseEngineDeps,
   result: T,
   tracker: BrowserTracker,
 ): Promise<T> {
+  if (!handoffStillOpen(result, tracker.openedAt ?? deps.now())) {
+    const expired = result.liveViewUrl !== null;
+    const sessionCostUsd = await stopAndReadCost(deps, result, tracker);
+    return {
+      ...result,
+      browserId: tracker.browserId,
+      ...(expired ? { liveViewUrl: null } : {}),
+      sessionCostUsd,
+    };
+  }
+  if (!tracker.browserId && tracker.sessionId) {
+    const found = await lookupSessionBrowser(deps, tracker.sessionId, { current: false });
+    if (found) tracker.browserId = found;
+  }
   const settled = { ...result, browserId: tracker.browserId };
-  if (settled.liveViewUrl !== null) return settled;
-  return { ...settled, sessionCostUsd: await stopAndReadCost(deps, settled) };
+  if (!settled.browserId && settled.sessionId) noteUnknownBrowser(settled);
+  return settled;
 }
 
 export async function stopAndReadCost(
   deps: BrowserUseEngineDeps,
-  ids: { browserId: string | null; sessionId: string | null },
+  ids: { browserId: string | null; sessionId: string | null; runId?: string | null },
+  tracker?: BrowserTracker,
 ): Promise<string | null> {
-  if (ids.browserId) await deps.api.stopBrowser(ids.browserId).catch(() => undefined);
-  if (!ids.sessionId) return null;
+  let browserId = browserIdOf(ids.browserId) ?? tracker?.browserId ?? null;
+  const sessionId = ids.sessionId ?? tracker?.sessionId ?? null;
+  if (!browserId && sessionId) {
+    browserId = await lookupSessionBrowser(deps, sessionId, { current: false });
+    if (browserId && tracker) tracker.browserId = browserId;
+  }
+  if (browserId) await stopOwnedBrowser(deps, browserId);
+  else if (sessionId) {
+    noteUnknownBrowser({ sessionId, runId: ids.runId ?? tracker?.runId ?? null });
+  }
+  if (!sessionId) return null;
   try {
-    return (await deps.api.getSessionCost(ids.sessionId)).totalCostUsd;
+    return (await deps.api.getSessionCost(sessionId)).totalCostUsd;
   } catch {
     return null;
   }
@@ -518,16 +647,22 @@ export async function runBrowserUseSignup(
   input: BrowserUseSignupInput,
   deps: BrowserUseEngineDeps,
 ): Promise<BrowserUseSignupResult> {
-  const tracker: BrowserTracker = { browserId: null, runId: null, sessionId: null };
+  const tracker: BrowserTracker = {
+    browserId: null,
+    runId: null,
+    sessionId: null,
+    openedAt: deps.now(),
+  };
   let result: BrowserUseSignupResult;
   try {
     result = await driveSignup(input, deps, tracker);
   } catch (error) {
     const sessionId = tracker.sessionId ?? null;
-    const sessionCostUsd = await stopAndReadCost(deps, {
-      browserId: tracker.browserId,
-      sessionId,
-    }).catch(() => null);
+    const sessionCostUsd = await stopAndReadCost(
+      deps,
+      { browserId: tracker.browserId, sessionId, runId: tracker.runId },
+      tracker,
+    ).catch(() => null);
     throw new BrowserUseEngineThrew(error, {
       runId: tracker.runId ?? null,
       sessionId,
@@ -907,8 +1042,12 @@ export async function readBrowserUseConfirmation(
   input: { sessionId: string; browserId?: string | null },
   deps: BrowserUseEngineDeps,
 ): Promise<BrowserUseConfirmationResult> {
-  const tracker: BrowserTracker = { browserId: input.browserId ?? null };
-  const settle = () => stopAndReadCost(deps, { ...tracker, sessionId: input.sessionId });
+  const tracker: BrowserTracker = {
+    browserId: input.browserId ?? null,
+    sessionId: input.sessionId,
+  };
+  const settle = () =>
+    stopAndReadCost(deps, { browserId: tracker.browserId, sessionId: input.sessionId }, tracker);
   const error = async (detail: BrowserUseEngineDetail): Promise<BrowserUseConfirmationResult> => ({
     outcome: 'error',
     detail,

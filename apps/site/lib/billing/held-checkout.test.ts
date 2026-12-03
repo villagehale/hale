@@ -66,7 +66,8 @@ function newTap(): string {
 }
 
 type Door = 'link' | 'tap';
-const DOORS: Door[] = ['link', 'tap'];
+/** A plain link GET no longer opens Checkout. The hold is covered by the tap. */
+const DOORS: Door[] = ['tap'];
 
 function useDoor(door: Door): void {
   vi.stubEnv('CHECKOUT_NEEDS_TAP_ENABLED', door === 'tap' ? 'true' : undefined);
@@ -441,6 +442,24 @@ describe('ONE_OPEN_CHECKOUT_ENABLED with CHECKOUT_NEEDS_TAP_ENABLED', () => {
     ]);
     expect(payable()).toHaveLength(1);
     expect(started).toBe(1);
+  });
+});
+
+describe('a link GET creates no session', () => {
+  it('redirects to pricing and records nothing', async () => {
+    useDoor('tap');
+    const res = await route.GET(
+      new Request(`${ORIGIN}${PLUS}`, {
+        headers: {
+          'x-vercel-ip-country': 'CA',
+          'user-agent': 'facebookexternalhit/1.1',
+        },
+      }),
+    );
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe(`${ORIGIN}/pricing`);
+    expect(payable()).toHaveLength(0);
+    expect(started).toBe(0);
   });
 });
 

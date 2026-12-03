@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "A daily standup is a recurring work meeting. The classifier's reason correctly calls it the parent's own job, which supports the adult verdict, in one short plain clause with no unsupported facts.",
+    "score": 5
+  }
+}

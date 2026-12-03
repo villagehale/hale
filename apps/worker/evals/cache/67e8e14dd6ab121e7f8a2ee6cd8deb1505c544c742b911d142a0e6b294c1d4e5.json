@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one short clause that says what the item is, a booked doctor's appointment, and why it is kid: it names Léo, one of the children. It supports the given kid verdict and adds no unsupported facts. It is a little thin, since it mostly restates the item, but it does give the 'what' and the 'why'.",
+    "score": 5
+  }
+}

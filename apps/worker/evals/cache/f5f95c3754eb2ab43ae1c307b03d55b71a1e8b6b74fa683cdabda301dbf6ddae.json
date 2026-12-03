@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The item text is Chinese for \"Lina's music class\", so the classifier's reason matches it accurately. It names the child and the kind of item (a class, which is a kid activity), and that supports the kid verdict. It is one short, plain clause with no invented facts.",
+    "score": 5
+  }
+}

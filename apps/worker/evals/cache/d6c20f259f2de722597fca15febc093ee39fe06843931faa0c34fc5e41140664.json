@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The item is a physio appointment for a shoulder, and the rules list physio as the parent's own, so the reason fits the adult verdict. It is one short clause saying what the item is and why, and it adds no unsupported facts.",
+    "score": 5
+  }
+}

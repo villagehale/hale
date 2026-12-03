@@ -1,8 +1,10 @@
 import { type Database, schema } from '@hale/db';
 import {
+  ANALYTICS_FALLBACK_ID_KEY,
   type Attribution,
   CHECKOUT_REF_PATTERN,
   analyticsDistinctId,
+  analyticsFallbackId,
   attributionIsEmpty,
   parseAttribution,
   serializeAttribution,
@@ -32,8 +34,8 @@ import type { OtpSender } from '~/lib/channels/otp-sender';
 import { maskPhoneE164, normalizePhoneE164 } from '~/lib/channels/phone';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { decryptString, encryptString } from '~/lib/crypto/string-cipher';
-import { checkoutProofHashFromMetadata, checkoutProofMatches } from './checkout-proof';
 import { familyIdFromStripeEvent } from '~/lib/webhooks/stripe-billing';
+import { checkoutProofHashFromMetadata, checkoutProofMatches } from './checkout-proof';
 
 /**
  * Paid /pricing checkout, before a family exists.
@@ -174,7 +176,9 @@ export function snapshotFromStripeSession(payload: unknown): DirectCheckoutSnaps
     customerId: stripeId(payload.customer),
     subscriptionId: stripeId(payload.subscription),
     attribution: parseAttribution(metadata),
-    analyticsDistinctId: analyticsDistinctId(metadata.ph_distinct_id),
+    analyticsDistinctId:
+      analyticsDistinctId(metadata.ph_distinct_id) ??
+      analyticsFallbackId(metadata[ANALYTICS_FALLBACK_ID_KEY]),
     proofHash: checkoutProofHashFromMetadata(metadata),
   };
 }

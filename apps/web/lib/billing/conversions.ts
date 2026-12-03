@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto';
 import { type Database, schema } from '@hale/db';
 import {
-  ANALYTICS_DISTINCT_ID_KEY,
   type Attribution,
   type BillingCurrency,
-  analyticsDistinctId,
+  analyticsRequestSkipped,
+  checkoutAnalyticsIdentity,
   checkoutEventId,
   checkoutJoin,
-  checkoutPersonId,
+  isInternalTraffic,
 } from '@hale/types';
 import { PROMO_PRICE_DISPLAY } from '@hale/types';
 import {
@@ -57,7 +57,8 @@ export type ConversionSkipReason =
   | 'not_a_purchase'
   | 'provider_error'
   | 'preview'
-  | 'duplicate';
+  | 'duplicate'
+  | 'bot';
 
 export type ConversionSendResult =
   | { status: 'sent' }
@@ -216,6 +217,7 @@ function purchasePlan(
   if (tier === 'family') return 'max';
   if (tier === 'plus') return 'plus';
   if (!sku) return null;
+  if (sku.startsWith('family_') || sku.startsWith('founding_family')) return 'max';
   if (sku.includes('_max') || sku.startsWith('max_')) return 'max';
   if (sku.includes('plus')) return 'plus';
   return null;
@@ -405,18 +407,38 @@ export async function sendMetaTestPurchase(
 
 export async function sendPosthogPurchase(
   purchase: PurchaseConversion,
+  options: { internal?: boolean; metadata?: Record<string, unknown> | null } = {},
 ): Promise<ConversionSendResult> {
   if (!purchase.familyId) {
     return { status: 'skipped', reason: 'not_a_purchase' };
   }
-  const properties = purchaseAnalyticsProperties(purchase, { skuFallback: 'plus' });
+  if (purchaseTrafficSkipped(purchase)) {
+    console.info('billing conversions: posthog skipped', { reason: 'bot' });
+    return { status: 'skipped', reason: 'bot' };
+  }
+  const familyId = hashFamilyId(purchase.familyId);
+  const anon = checkoutAnalyticsIdentity(options.metadata, null);
+  if (anon && !anon.identityFallback && anon.distinctId !== familyId) {
+    try {
+      await aliasCheckoutPerson(anon.distinctId, familyId);
+    } catch (err) {
+      console.warn('billing conversions: purchase alias failed', {
+        err: err instanceof Error ? err.name : 'unknown',
+      });
+    }
+  }
+  const internal = options.internal === true || anon?.identityFallback === true;
+  const properties = {
+    ...purchaseAnalyticsProperties(purchase, { skuFallback: 'plus' }),
+    ...checkoutJoin(options.metadata ?? null),
+    ...purchaseTransport(purchase),
+    ...(internal ? { is_internal: true } : {}),
+  };
   try {
-    const outcome = await captureServerEvent(
-      'purchase',
-      hashFamilyId(purchase.familyId),
-      properties,
-      { setOnce: { ...purchase.attribution } },
-    );
+    const outcome = await captureServerEvent('purchase', familyId, properties, {
+      setOnce: { ...purchase.attribution },
+      ...(internal ? { set: { is_internal: true } } : {}),
+    });
     if (outcome === 'not_configured') return { status: 'skipped', reason: 'not_configured' };
     if (outcome === 'provider_error') return { status: 'skipped', reason: 'provider_error' };
     return { status: 'sent' };
@@ -428,7 +450,7 @@ export async function sendPosthogPurchase(
 export interface PurchaseConversionReport {
   meta: ConversionSendResult;
   posthog: ConversionSendResult;
-  funnel: FunnelOutcome | 'no_family';
+  funnel: FunnelOutcome | 'no_family' | 'bot';
 }
 
 function isCheckoutSku(value: string | null): value is CheckoutSku {
@@ -444,19 +466,34 @@ async function sendFunnelCheckoutCompleted(
   payload: unknown,
   env: Record<string, string | undefined>,
   sender: FunnelSender,
-): Promise<FunnelOutcome | 'no_family'> {
+  internal = false,
+): Promise<FunnelOutcome | 'no_family' | 'bot'> {
   if (!purchase.familyId) return 'no_family';
+  if (purchaseTrafficSkipped(purchase)) {
+    console.info('analytics: checkout_completed skipped', { reason: 'bot' });
+    return 'bot';
+  }
   const object = isRecord(payload) && isRecord(payload.data) ? payload.data.object : undefined;
   const metadata = isRecord(object) && isRecord(object.metadata) ? object.metadata : null;
   const plan = metadata ? readString(metadata.tier) : null;
   const period = isCheckoutSku(purchase.sku) ? CHECKOUT_SKU_PERIOD[purchase.sku] : null;
+  const tagged = internal || checkoutAnalyticsIdentity(metadata, null)?.identityFallback === true;
+  const set = {
+    ...(plan ? { plan } : {}),
+    ...(tagged ? { is_internal: true } : {}),
+  };
   return captureFunnelEvent(
     {
       event: 'checkout_completed',
       familyId: purchase.familyId,
       attribution: purchase.attribution,
-      properties: { ...(plan ? { plan } : {}), ...(period ? { period } : {}) },
-      ...(plan ? { set: { plan } } : {}),
+      properties: {
+        ...(plan ? { plan } : {}),
+        ...(period ? { period } : {}),
+        ...purchaseTransport(purchase),
+        ...(tagged ? { is_internal: true } : {}),
+      },
+      ...(Object.keys(set).length > 0 ? { set } : {}),
     },
     { sender, env },
   );
@@ -467,15 +504,18 @@ export async function reportBillingPurchase(
   env: Record<string, string | undefined> = process.env,
   fetchImpl: typeof fetch = fetch,
   funnel: FunnelSender = posthogFunnelSender,
+  founderFamilyId: string | null = null,
 ): Promise<PurchaseConversionReport | { status: 'skipped'; reason: 'not_a_purchase' }> {
   const purchase = purchaseFromStripeEvent(payload);
   if (!purchase) {
     return { status: 'skipped', reason: 'not_a_purchase' };
   }
+  const metadata = stripeEventMetadata(payload);
+  const internal = purchaseIsInternal(purchase, founderFamilyId);
   const [meta, posthog, funnelOutcome] = await Promise.all([
     sendMetaPurchase(purchase, env, fetchImpl),
-    sendPosthogPurchase(purchase),
-    sendFunnelCheckoutCompleted(purchase, payload, env, funnel),
+    sendPosthogPurchase(purchase, { internal, metadata }),
+    sendFunnelCheckoutCompleted(purchase, payload, env, funnel, internal),
   ]);
   return { meta, posthog, funnel: funnelOutcome };
 }
@@ -492,24 +532,25 @@ export type UnboundPurchaseCapture = (
   event: 'purchase',
   distinctId: string,
   properties: Record<string, unknown>,
+  options?: { set?: Record<string, unknown> },
 ) => Promise<CheckoutCaptureOutcome>;
 
 export type UnboundPurchaseAlias = (distinctId: string, alias: string) => Promise<void>;
 
 /**
- * Paid checkout.session.completed with no family. PostHog distinct id is
- * `cs:` plus a hash of the session id. Properties are region, currency, plan,
- * tier, interval, amount, and attribution — never phone or email. A consented
- * browser id in metadata.ph_distinct_id is aliased onto that person, and the visit's
- * session and the site's name for the checkout, beside it, are on both events. Meta
- * event_id is the hash of the session id, so a browser Purchase with the same eventID
- * dedupes. The Stripe event id and
- * `purchase:<session id>` are claimed together; a retry or a second event for
- * the same session does not send again. Dark until FUNNEL_ATTRIBUTION_ENABLED,
- * and that includes Meta, so the claim is not written while the flag is off.
- * A claim that throws propagates (the route answers 500 and Stripe retries).
- * A send that throws is caught here: the claim already landed, so a retry
- * must not send a second Purchase.
+ * Paid checkout.session.completed with no family. PostHog distinct id is the
+ * browser id when the session stored one, otherwise an `fb_` fallback marked
+ * `identity_fallback` and `is_internal`. A fallback is not aliased onto a
+ * family later: that would hide the family. Properties are region, currency,
+ * plan, tier, interval, amount, and attribution — never phone or email. The
+ * visit's session and the site's name for the checkout are on both events
+ * when a browser id was stored. Meta event_id is the hash of the session id.
+ * The Stripe event id and `purchase:<session id>` are claimed together; a
+ * retry or a second event for the same session does not send again. Dark
+ * until FUNNEL_ATTRIBUTION_ENABLED, and that includes Meta, so the claim is
+ * not written while the flag is off. A claim that throws propagates (the
+ * route answers 500 and Stripe retries). A send that throws is caught here:
+ * the claim already landed, so a retry must not send a second Purchase.
  */
 export async function deliverUnboundCheckoutPurchase(
   database: Database,
@@ -519,13 +560,15 @@ export async function deliverUnboundCheckoutPurchase(
   funnel: FunnelSender = unboundFunnelSender,
   capture: UnboundPurchaseCapture = captureCheckoutEvent,
   alias: UnboundPurchaseAlias = aliasCheckoutPerson,
+  founderFamilyId: string | null = null,
 ): Promise<PurchaseConversionReport | { status: 'skipped'; reason: ConversionSkipReason }> {
   if (!funnelAttributionEnabled(env)) {
     return { status: 'skipped', reason: 'flag_off' };
   }
   const purchase = purchaseFromStripeEvent(payload);
-  const person = purchase ? checkoutPersonId(purchase.eventId) : null;
-  if (!purchase || purchase.familyId || !person) {
+  const metadata = stripeEventMetadata(payload);
+  const identity = purchase ? checkoutAnalyticsIdentity(metadata, purchase.eventId) : null;
+  if (!purchase || purchase.familyId || !identity) {
     return { status: 'skipped', reason: 'not_a_purchase' };
   }
   const eventId = eventIdFromStripeEvent(payload);
@@ -534,23 +577,29 @@ export async function deliverUnboundCheckoutPurchase(
   }
   const claimed = await claimUnboundPurchase(database, eventId, purchase.eventId);
   if (!claimed) return { status: 'skipped', reason: 'duplicate' };
+  if (purchaseTrafficSkipped(purchase)) {
+    console.info('analytics: purchase skipped', { reason: 'bot' });
+    return {
+      meta: await sendMetaPurchase(purchase, env, fetchImpl),
+      posthog: { status: 'skipped', reason: 'bot' },
+      funnel: 'bot',
+    };
+  }
   try {
-    const metadata = stripeEventMetadata(payload);
-    const join = checkoutJoin(metadata);
-    const browser = analyticsDistinctId(metadata?.[ANALYTICS_DISTINCT_ID_KEY]);
-    if (browser && browser !== person) {
-      try {
-        await alias(browser, person);
-      } catch (err) {
-        console.warn('billing conversions: unbound alias failed', {
-          err: err instanceof Error ? err.name : 'unknown',
-        });
-      }
-    }
+    const join = identity.identityFallback ? {} : checkoutJoin(metadata);
+    const internal = identity.identityFallback || purchaseIsInternal(purchase, founderFamilyId);
+    // No family yet, so the browser id stays the distinct id. Bind aliases it later.
+    void alias;
     const [meta, posthog, funnelOutcome] = await Promise.all([
       sendMetaPurchase(purchase, env, fetchImpl),
-      sendUnboundPosthogPurchase(purchase, person, join, capture),
-      sendUnboundFunnelCheckoutCompleted(purchase, person, join, env, funnel),
+      sendUnboundPosthogPurchase(purchase, identity.distinctId, join, capture, {
+        internal,
+        identityFallback: identity.identityFallback,
+      }),
+      sendUnboundFunnelCheckoutCompleted(purchase, identity.distinctId, join, env, funnel, {
+        internal,
+        identityFallback: identity.identityFallback,
+      }),
     ]);
     return { meta, posthog, funnel: funnelOutcome };
   } catch (err) {
@@ -600,10 +649,22 @@ async function sendUnboundPosthogPurchase(
   distinctId: string,
   join: Record<string, string>,
   capture: UnboundPurchaseCapture,
+  marks: { internal: boolean; identityFallback: boolean },
 ): Promise<ConversionSendResult> {
-  const properties = { ...purchaseAnalyticsProperties(purchase), ...join };
+  const properties = {
+    ...purchaseAnalyticsProperties(purchase),
+    ...join,
+    ...purchaseTransport(purchase),
+    ...(marks.identityFallback ? { identity_fallback: true } : {}),
+    ...(marks.internal ? { is_internal: true } : {}),
+  };
   try {
-    const outcome = await capture('purchase', distinctId, properties);
+    const outcome = await capture(
+      'purchase',
+      distinctId,
+      properties,
+      marks.internal ? { set: { is_internal: true } } : undefined,
+    );
     if (outcome === 'not_configured') return { status: 'skipped', reason: 'not_configured' };
     if (outcome === 'provider_error') return { status: 'skipped', reason: 'provider_error' };
     return { status: 'sent' };
@@ -618,14 +679,46 @@ async function sendUnboundFunnelCheckoutCompleted(
   join: Record<string, string>,
   env: Record<string, string | undefined>,
   sender: FunnelSender,
+  marks: { internal: boolean; identityFallback: boolean },
 ): Promise<FunnelOutcome> {
   return captureFunnelEvent(
     {
       event: 'checkout_completed',
       distinctId,
       attribution: purchase.attribution,
-      properties: { ...purchaseAnalyticsProperties(purchase), ...join },
+      properties: {
+        ...purchaseAnalyticsProperties(purchase),
+        ...join,
+        ...purchaseTransport(purchase),
+        ...(marks.identityFallback ? { identity_fallback: true } : {}),
+        ...(marks.internal ? { is_internal: true } : {}),
+      },
+      ...(marks.internal ? { set: { is_internal: true } } : {}),
     },
     { sender, env },
   );
+}
+
+function purchaseTrafficSkipped(purchase: PurchaseConversion): boolean {
+  return (
+    analyticsRequestSkipped({
+      userAgent: purchase.ads.clientUserAgent,
+      ip: purchase.ads.clientIp,
+    }) === 'bot'
+  );
+}
+
+function purchaseTransport(purchase: PurchaseConversion): Record<string, string> {
+  return {
+    ...(purchase.ads.clientIp ? { $ip: purchase.ads.clientIp } : {}),
+    ...(purchase.ads.clientUserAgent ? { $raw_user_agent: purchase.ads.clientUserAgent } : {}),
+  };
+}
+
+function purchaseIsInternal(purchase: PurchaseConversion, founderFamilyId: string | null): boolean {
+  return isInternalTraffic({
+    attribution: purchase.attribution,
+    userAgent: purchase.ads.clientUserAgent,
+    founderFamily: Boolean(founderFamilyId && founderFamilyId === purchase.familyId),
+  });
 }

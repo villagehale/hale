@@ -513,7 +513,7 @@ describe('rec-morning SMS · a city line is derived, never locked', () => {
 
   it('answers King by village, never by the bare word "king"', () => {
     // "King" alone is King Street, King West and the king. The villages are the way in
-    // precisely because their L0G postal code resolves to nothing.
+    // precisely because their L0G code has no hint row.
     expect(reply('King City rec registration?')).toBe(KING_LINE);
     expect(reply('Nobleton swim lessons?')).toBe(KING_LINE);
     expect(reply('Schomberg rec dates?')).toBe(KING_LINE);
@@ -547,8 +547,8 @@ describe('rec-morning SMS · a city line is derived, never locked', () => {
     );
     expect(reply('when is fall rec?', THIS_MORNING, { postal: 'L4P' })).toBe(CITY_LINES.georgina);
     expect(reply('when is fall rec?', THIS_MORNING, { postal: 'L9P' })).toBe(CITY_LINES.uxbridge);
-    // The coverage hole, named out loud: a Nobleton, Sharon or Sutton postal code is a
-    // rural aggregate spanning uncovered towns, so it resolves to nothing.
+    // A Nobleton, Sharon or Sutton postal code spans several towns, so the hint has
+    // no row and this lane does not claim one.
     for (const rural of ['L0G', 'L0E', 'L0C']) {
       expect(at({ postal: rural })).toBeNull();
     }

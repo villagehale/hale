@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The item is a hotel booking. A hotel stay is listed in notMineHints, and the text names no child, so the rule makes it adult. The classifier's reason states exactly that in one plain clause, says what the item is and why it is adult, and supports the given verdict without inventing anything.",
+    "score": 5
+  }
+}

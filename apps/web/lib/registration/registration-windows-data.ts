@@ -9,6 +9,11 @@ import type { TorontoDistrict } from './fsa-municipalities';
  * rather than being filled with a plausible guess. A wrong date is worse than a missing
  * one — a parent who trusts it misses the registration entirely.
  *
+ * THESE ROWS ARE A HINT (VIL-916). A reminder may still arm from the last date a page
+ * was read to show. They are not a gate, and they are not the date a parent is told:
+ * that date comes off the live page, and a town with no row here is looked up the same
+ * way.
+ *
  * THE STALE-YEAR TRAP. Web search returns last year's registration dates for this year's
  * query, confidently and unqualified — Toronto's Fall 2025 dates came back three times
  * for an explicit "Fall 2026" search. Where a source prints a weekday next to a date,

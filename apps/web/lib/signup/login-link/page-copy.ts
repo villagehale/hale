@@ -1,6 +1,9 @@
 import { haleTextsHref } from '~/lib/channel/connect/hale-texts-href';
 import type { LoginLinkPurpose } from './store';
 
+/** The one fixed line on a spent or expired /l/<code> page. */
+export const SPENT_LINK_LINE = 'This link has expired. Text Hale for a fresh one.';
+
 /**
  * Static web UI copy for /l/<code>. Model-written SMS is a different surface, and so is the
  * card's preview in the thread: its words come from the notice writer (page.tsx).
@@ -8,8 +11,6 @@ import type { LoginLinkPurpose } from './store';
  * in for the parent, so it never claims the login stays on the device.
  */
 export const LOGIN_PAGE_COPY = {
-  goneTitle: "this link isn't here anymore",
-  goneBody: 'Ask Hale for a fresh one.',
   heading: (host: string) => `Hale needs your login for ${host}`,
   opens: (local: string) => `opens ${local}`,
   finishing: (session: string | null) =>

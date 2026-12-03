@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason says what the item is, a hotel booking confirmation. It ties that directly to the 'a hotel stay' notMineHints entry, which makes it the parent's own unless a child is named. It also notes that no child is named, so it fully supports the adult verdict. It is one clear clause and adds no invented facts.",
+    "score": 5
+  }
+}

@@ -131,6 +131,27 @@ describe('loadSkill partials', () => {
   });
 });
 
+describe('takeover parent copy', () => {
+  it('keeps the takeover text to two bubbles and off "my browser"', async () => {
+    const skill = await loadSkill('signup-takeover-notice');
+    const voiceAt = skill.instructions.indexOf('Several bubbles in a row is right');
+    const capAt = skill.instructions.lastIndexOf('At most two short bubbles');
+    expect(voiceAt).toBeGreaterThan(-1);
+    expect(capAt).toBeGreaterThan(voiceAt);
+    expect(skill.instructions).toContain('Never say "my browser"');
+    expect(skill.instructions).toContain('facts.takeover.minutes');
+    expect(skill.instructions).not.toContain('12 minutes');
+    expect(skill.instructions).not.toContain("opens Hale's browser");
+  });
+
+  it('tells a timeout in the first person', async () => {
+    const skill = await loadSkill('signup-plan-reply');
+    expect(skill.instructions).toContain('I ran out of time');
+    expect(skill.instructions).not.toContain('Hale ran out of time before it finished');
+    expect(skill.instructions).toContain('Never write that Hale ran out of time');
+  });
+});
+
 describe('said-line writer tier', () => {
   it('runs on Sonnet 5.5 with thinking off (Barton, 2026-10-27)', async () => {
     const skill = await loadSkill('said-line');

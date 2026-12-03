@@ -1793,6 +1793,27 @@
       "when": 1796169637785,
       "tag": "0277_browser_use_spend",
       "breakpoints": true
+    },
+    {
+      "idx": 264,
+      "version": "7",
+      "when": 1796172800000,
+      "tag": "0278_family_trips_household_fit",
+      "breakpoints": true
+    },
+    {
+      "idx": 265,
+      "version": "7",
+      "when": 1796232208756,
+      "tag": "0280_browser_use_watch_live",
+      "breakpoints": true
+    },
+    {
+      "idx": 266,
+      "version": "7",
+      "when": 1796233024155,
+      "tag": "0281_signup_verified_confirmation",
+      "breakpoints": true
     }
   ]
 }

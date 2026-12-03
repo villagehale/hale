@@ -1,3 +1,4 @@
+import { analyticsRequestSkipped } from '@hale/types';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import type { Metadata, Viewport } from 'next';
 import { hasLocale } from 'next-intl';
@@ -12,6 +13,7 @@ import { type Locale, routing } from '~/i18n/routing';
 import { getTranslator } from '~/i18n/server';
 import { metaPixelIdsWhenConversionsEnabled } from '~/lib/analytics/meta-pixel';
 import { PostHogProvider } from '~/lib/analytics/posthog-provider';
+import { clientIpFromHeaders } from '~/lib/billing/ads-context';
 import { MESSAGES_NO_FLASH_SCRIPT } from '~/lib/chooser';
 import { CONSENT_NO_FLASH_SCRIPT } from '~/lib/site/consent';
 import { consentDecisionFromHeaders } from '~/lib/site/consent-region';
@@ -125,7 +127,14 @@ export default async function RootLayout({
   const consent = getTranslator(locale, 'Consent');
   const footer = getTranslator(locale, 'Footer');
   const metaPixelIds = metaPixelIdsWhenConversionsEnabled();
-  const decision = consentDecisionFromHeaders(await headers());
+  const requestHeaders = await headers();
+  const decision = consentDecisionFromHeaders(requestHeaders);
+  const suppressAnalytics =
+    analyticsRequestSkipped({
+      userAgent: requestHeaders.get('user-agent'),
+      ip: clientIpFromHeaders(requestHeaders),
+      city: requestHeaders.get('x-vercel-ip-city'),
+    }) !== null;
 
   return (
     <html
@@ -166,7 +175,9 @@ export default async function RootLayout({
           pixelId={metaPixelIds.length > 0 ? metaPixelIds.join(',') : null}
         />
         <AttributionCapture />
-        <PostHogProvider locale={locale}>{children}</PostHogProvider>
+        <PostHogProvider locale={locale} suppress={suppressAnalytics}>
+          {children}
+        </PostHogProvider>
         <SpeedInsights />
       </body>
     </html>

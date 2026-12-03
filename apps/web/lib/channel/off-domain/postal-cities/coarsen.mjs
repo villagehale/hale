@@ -58,7 +58,12 @@ const CA_PR = {
 const fold = (text) =>
   text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
-/** The same place under either spelling. Applied to the census and to the postal table. */
+/**
+ * The same place under either spelling. Applied to the census and to the postal table.
+ * This does not strip a trailing "city". The census place "Boise City" (Idaho) is the
+ * postal name "Boise", so a rebuild puts Boise back on the small list. After a rebuild,
+ * move ["Boise","Idaho"] onto large and drop that small row. See the README.
+ */
 function canon(text) {
   return fold(text)
     .replace(/\./g, '')

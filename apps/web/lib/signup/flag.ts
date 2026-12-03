@@ -27,3 +27,16 @@ export function signupRunRecordEnabled(
 ): boolean {
   return isEnabled('signup-run-record', undefined, env);
 }
+
+/**
+ * VIL-873. A parent is told they are registered only after the provider's page shows the
+ * confirmation. Off unless SIGNUP_VERIFIED_CONFIRMATION_ENABLED is exactly `true`.
+ * Env-only. Off, a confirmation number the run reported is still what it was.
+ */
+export const SIGNUP_VERIFIED_CONFIRMATION_ENABLED_ENV = 'SIGNUP_VERIFIED_CONFIRMATION_ENABLED';
+
+export function signupVerifiedConfirmationEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return isEnabled('signup-verified-confirmation', undefined, env);
+}

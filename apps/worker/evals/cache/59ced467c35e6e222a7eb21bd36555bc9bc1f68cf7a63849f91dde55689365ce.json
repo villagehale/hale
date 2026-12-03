@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The item names Theo, a 50-month-old child in the family, on a class, which is a kid activity, so it is his. The classifier's reason gives both what the item is and why, in one short clause that matches the kid verdict, and adds no unsupported facts. It mostly restates the title but does connect it to the rule.",
+    "score": 5
+  }
+}

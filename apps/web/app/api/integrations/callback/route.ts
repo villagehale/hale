@@ -7,7 +7,6 @@ import {
   type TextConnectProvider,
   asTextConnectProvider,
 } from '~/lib/channel/connect/text-connect';
-import { appBaseUrl } from '~/lib/cron/email-compliance';
 import { db } from '~/lib/db';
 import { resolveFamilyForUser, resolveUserIdForUser } from '~/lib/family';
 import { spendConfirmedConnectLink } from '~/lib/integrations/adopt-signin-token';
@@ -19,6 +18,7 @@ import {
   finishGoogleBundle,
   textConnectFailed,
 } from '~/lib/integrations/finish-connect';
+import { connectOrigin } from '~/lib/integrations/google-oauth';
 import { type HeldConsent, holdConnect } from '~/lib/integrations/held-connect';
 
 // Node runtime: node:crypto (state verify), fetch (token exchange), Drizzle.
@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
   // never the request's origin: Google returns to the registered redirect_uri, so the
   // only host that can legitimately be here is this one, and reading it from the request
   // would only let a proxy or an alias decide where the parent lands next.
-  const origin = appBaseUrl();
+  const origin = connectOrigin();
   // Before the state is verified we can't know the surface — web is the safe
   // default (an unverifiable state never reached another flow anyway).
   const back = (

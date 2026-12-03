@@ -45,6 +45,7 @@ import {
   KID_RELEVANCE_ONBOARDING,
 } from './kid-relevance-fixtures.mjs';
 import { verdictRulesOf } from './kid-relevance-judge-rules.mjs';
+import { KID_RELEVANCE_SCOPE } from './kid-relevance-scope-fixtures.mjs';
 import {
   JUDGE_MIN,
   JUDGE_SAMPLES_MEDIAN,
@@ -148,6 +149,13 @@ function gradeItem(fixtureItem, answer, { exactAdult }) {
   const { verdict } = answer;
   if (fixtureItem.expect === 'kid') {
     if (verdict !== 'kid') problems.push(`KID RECALL want=kid got=${verdict}`);
+    // A due-prompt is about the child and must not be tracked unsolicited. Every other
+    // kid item is. Omitted `proactive` means true.
+    if (fixtureItem.proactive === false) {
+      if (answer.proactive !== false) problems.push('DUE PROMPT must set proactive false');
+    } else if (answer.proactive === false) {
+      problems.push('KID ITEM marked not proactive');
+    }
     if (fixtureItem.childName && verdict === 'kid') {
       const got = (answer.childName ?? '').trim().toLowerCase();
       if (got !== fixtureItem.childName.toLowerCase()) {
@@ -209,6 +217,7 @@ async function main() {
   const batches = [];
   for (const family of [
     ...KID_RELEVANCE_FAMILIES,
+    KID_RELEVANCE_SCOPE,
     KID_RELEVANCE_FULL_BATCH,
     KID_RELEVANCE_INJECTION,
   ]) {
@@ -314,7 +323,8 @@ async function main() {
       tally[item.expect] += 1;
       const problems = gradeItem(item, answer, {
         exactAdult:
-          (Boolean(batch.family.notMineHints) || Boolean(item.trip)) && item.expect === 'adult',
+          (Boolean(batch.family.notMineHints) || Boolean(item.trip) || Boolean(item.exact)) &&
+          item.expect === 'adult',
       });
       if (answer?.verdict === 'kid' && item.expect === 'adult') tally.adultAsKid += 1;
       if (answer?.verdict === 'kid' && item.expect === 'unclear') tally.unclearAsKid += 1;

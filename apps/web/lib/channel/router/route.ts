@@ -1,8 +1,7 @@
-import { randomUUID } from 'node:crypto';
-import { type Database, type UnmetIntentLane, schema } from '@hale/db';
+import { type Database, type UnmetIntentLane, schema, withQueryAbort } from '@hale/db';
 import type { DeepResearchPayload } from '@hale/tools-contracts';
 import { waitUntil } from '@vercel/functions';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { noteMessage, noteSendFailed, noteTurnFailed } from '~/lib/analytics/product-hooks';
 import { captureAgentError } from '~/lib/analytics/server-capture';
 import type { SchoolBreakWrite } from '~/lib/care/school-break/facts';
@@ -62,7 +61,7 @@ import { acceptedStatus } from '~/lib/channel/ledger';
 import { queueActivityDecisionFromReply } from '~/lib/channel/linq/activity-decision';
 import { sendLinqAppCard } from '~/lib/channel/linq/app-card';
 import { bubbleGaps, sentUnlessThrown } from '~/lib/channel/linq/bubble-gap';
-import { linqFromE164, oneLinqKeyPerMessage } from '~/lib/channel/linq/config';
+import { linqFromE164 } from '~/lib/channel/linq/config';
 import { parseCoParentNumberReply } from '~/lib/channel/linq/coparent-invite';
 import {
   linqMessageEditEnabled,
@@ -124,7 +123,13 @@ import {
 } from '~/lib/channel/off-domain/lane';
 import type { MedicalReplySource } from '~/lib/channel/off-domain/medical';
 import type { LaneReading } from '~/lib/channel/off-domain/screen';
-import { linqSendMayHaveLanded, sendTexts, textDedupeKey } from '~/lib/channel/outbound-transport';
+import {
+  HELD_CONSENT_UNENDED,
+  linqRefusedForCertain,
+  linqSendMayHaveLanded,
+  sendTexts,
+  textDedupeKey,
+} from '~/lib/channel/outbound-transport';
 import { observeParentLanguage } from '~/lib/channel/parent-language';
 import type { PlanOffer } from '~/lib/channel/plan/offer';
 import type { ClaimEnforceFailure, ClaimEnforcer } from '~/lib/channel/reconcile/claim-enforce';
@@ -604,6 +609,9 @@ export interface ChannelRouterDeps {
    * for the same reason the off-domain composer is: a composer that cannot run says so
    * by name, and this router has no preset sentence to fall back on. */
   apology: TurnApology;
+  /** Pages #ops after a failed turn is recorded. Absent: reportTurnFailures.
+   * Tests pass a spy. Production leaves it unset. */
+  reportFailures?: (database: Database) => Promise<void>;
   /** The one line a parent gets while a slow answer is still being composed
    * (holding-line.ts). Non-nullable (rule #11): a composer that cannot write one says so
    * by name, and there is no preset line underneath it. Unused on 1:1 iMessage, which
@@ -1020,10 +1028,13 @@ export async function routeChannelMessage(
   const trailed: Promise<unknown>[] = [];
   const turnDeps = detachWorkstream(deps, trailed);
   const wait: TurnWait = { end: async () => undefined, side: null };
+  // Flipped at the transport call, not when the reply is composed. A failure before
+  // that call has not texted anyone. A failure after it must not run the coach again.
+  const handoff: TurnHandoff = { happened: false, settle: null };
   try {
     const result = await runTurnThen(
       signal,
-      () => routeChannelMessageInner(turnDeps, job, wait),
+      () => withQueryAbort(signal, () => routeChannelMessageInner(turnDeps, job, wait, handoff)),
       [],
     );
     // The extract keeps running after the job returns. Holding the reference
@@ -1040,6 +1051,10 @@ export async function routeChannelMessage(
         lane: null,
       });
     }
+    // The transport was already called. Claiming closes the turn: the send key is this
+    // inbound's, so a re-drive would be the same text again, and the coach must not
+    // compose a different one. A deadline after the handoff is the same fact.
+    if (handoff.happened && handoff.settle) return await handoff.settle(err);
     if (!isTurnTimeout(err) && !signal.aborted) throw err;
     // Nothing goes out. The job fails so the per-parent key is free for the
     // next text; the ledger is what makes a re-drive answer at most once.
@@ -1068,6 +1083,16 @@ export async function routeChannelMessage(
       lane: 'coach',
       reason: TURN_TIMEOUT,
       familyId: job.family_id,
+      incidentId: job.channel_message_id,
+      paged: true,
+    });
+    // The re-drive is how the parent gets an answer once the connections this
+    // attempt was holding are free. Nothing is texted. #ops still hears it:
+    // a turn that ran to the deadline is the failure, not a quiet retry.
+    await pageOps(deps.database, {
+      site: 'coach_turn_deadline',
+      facts: { reason: 'turn_timeout' },
+      ref: job.channel_message_id,
     });
     throw new TurnDeferred('turn_timeout', err);
   } finally {
@@ -1088,6 +1113,12 @@ interface TurnWait {
   side: SideTurnWatch | null;
 }
 
+/** A reply this attempt has handed to the transport, and how the outer catch closes it. */
+interface TurnHandoff {
+  happened: boolean;
+  settle: ((err: unknown) => Promise<RouterResult>) | null;
+}
+
 type RouteStageMs = {
   t0: number;
   burstMs?: number;
@@ -1102,6 +1133,7 @@ async function routeChannelMessageInner(
   deps: ChannelRouterDeps,
   job: ChannelMessageReceivedJob,
   wait: TurnWait,
+  handoff: TurnHandoff,
 ): Promise<RouterResult> {
   const now = deps.now();
   const stages: RouteStageMs = { t0: now.getTime() };
@@ -1200,6 +1232,29 @@ async function routeChannelMessageInner(
   // AFTER the transport accepted the answer cannot make this turn answer a second time
   // on its way out. The durable claim stops the next ATTEMPT; this stops this one.
   let answered = false;
+  // Set at the transport call itself (noteHandoff), not when the reply is chosen.
+  // A crash after the handoff claims the turn: the send key is this inbound's, so
+  // the re-drive cannot become a second text. A crash before the call leaves this
+  // false, and the turn is closed without a send.
+  let outboundAttempted = false;
+  let failureConversationId: string | null = null;
+  let replyIndex = 0;
+  const nextReplyKey = () => turnReplySendKey(job.channel_message_id, replyIndex++);
+  // A bubble that never left (consent still held) gives its handoff back. A later
+  // bubble in the same turn keeps the flag if an earlier one already went.
+  let handoffs = 0;
+  const noteHandoff = () => {
+    handoffs += 1;
+    outboundAttempted = true;
+    handoff.happened = true;
+  };
+  const abandonHandoff = () => {
+    handoffs -= 1;
+    if (handoffs > 0) return;
+    handoffs = 0;
+    outboundAttempted = false;
+    handoff.happened = false;
+  };
   const claimAnswer = async (reached: 'parent_reached' | 'nothing_sent' = 'parent_reached') => {
     answered = true;
     const claim = await deps.turns.recordAnswered({
@@ -1226,7 +1281,54 @@ async function routeChannelMessageInner(
         { channelMessageId: job.channel_message_id, familyId: job.family_id },
         'channel router: answer already claimed by a concurrent attempt — this send was a duplicate reply',
       );
+      await captureAgentError({
+        lane: 'coach',
+        reason: 'double_send',
+        familyId: job.family_id,
+        incidentId: job.channel_message_id,
+      });
     }
+  };
+  // A handler or a deflected send throws out of this function. The coach's own catch
+  // claims before it returns. Either way a handed-off turn is not given back to the queue.
+  handoff.settle = async (err: unknown) => {
+    const neverAccepted = linqHttpNeverAccepted(err);
+    const reason = linqSendMayHaveLanded(err)
+      ? 'send_unconfirmed'
+      : neverAccepted
+        ? 'model_unanswered'
+        : 'broke_after_answering';
+    await claimAnswer(
+      neverAccepted || reason === 'send_unconfirmed' ? 'nothing_sent' : 'parent_reached',
+    );
+    await deps.turns.recordFailed({
+      familyId: job.family_id,
+      parentUserId: job.parent_user_id,
+      channelMessageId: job.channel_message_id,
+      reason,
+    });
+    deps.log.error(
+      {
+        channelMessageId: job.channel_message_id,
+        err: err instanceof Error ? err.name : 'unknown',
+        reason,
+      },
+      'channel router: the reply was handed to the transport and the turn failed',
+    );
+    await captureAgentError({
+      lane: 'coach',
+      reason,
+      familyId: job.family_id,
+      incidentId: job.channel_message_id,
+      paged: true,
+    });
+    await (deps.reportFailures ?? reportTurnFailures)(deps.database);
+    return done(deps, job, {
+      status: 'agent_failed',
+      handler: null,
+      conversationId: failureConversationId,
+      lane: null,
+    });
   };
 
   // GATE 1 — who is talking. Before the thread is opened, so a non-parent's message can
@@ -1252,6 +1354,9 @@ async function routeChannelMessageInner(
           conversationId: null,
           claim: claimAnswer,
           openAsks: { leaves: null },
+          sendKey: nextReplyKey(),
+          onHandoff: noteHandoff,
+          onAbandon: abandonHandoff,
         });
       } else {
         // Nothing goes out, and the composer logged why. The answer is still claimed,
@@ -1323,6 +1428,7 @@ async function routeChannelMessageInner(
     noteKey,
     deps.database,
   );
+  failureConversationId = conversationId;
   // Once per TEXT, not once per attempt. A deferred turn already put these words in the
   // thread, and the coach re-reads that thread on the attempt that finally works.
   if (!redriven) {
@@ -1475,7 +1581,27 @@ async function routeChannelMessageInner(
     send: async (body: string) => {
       await stopTyping();
       const folded = await withPassport(body);
-      const go = () => deps.transport.send({ route, body: folded });
+      const sendKey = nextReplyKey();
+      const prior = await acceptedTurnReply(deps, sendKey, job.family_id);
+      if (prior) {
+        noteHandoff();
+        return {
+          providerMessageId: prior.providerMessageId ?? prior.id,
+          channel: route.channel,
+          ...(route.channel === 'imessage' ? { chatId: route.chatId } : {}),
+        };
+      }
+      // The same one retry as a coach reply: only a certain HTTP refusal, the same key.
+      const go = () =>
+        sendStamped(deps, {
+          route,
+          body: folded,
+          sendKey,
+          onHandoff: noteHandoff,
+          onAbandon: abandonHandoff,
+        }).then(
+          (stamped) => stamped.sent,
+        );
       const sent =
         handlerSent && handlerGaps ? await handlerGaps(go, sentUnlessThrown) : await go();
       handlerSent = true;
@@ -1523,10 +1649,14 @@ async function routeChannelMessageInner(
     safetyReply = false,
     stamp?: SendStamp,
     reaction?: ReactionPlan,
-  ) =>
-    sendReply(deps, {
+  ) => {
+    const folded = await withPassport(body);
+    return sendReply(deps, {
       route,
-      body: await withPassport(body),
+      body: folded,
+      sendKey: nextReplyKey(),
+      onHandoff: noteHandoff,
+      onAbandon: abandonHandoff,
       job,
       conversationId,
       claim: claimAnswer,
@@ -1553,6 +1683,7 @@ async function routeChannelMessageInner(
       // A chat Linq did not say is 1:1 might be a group, so it is read as one.
       effectRead: { audience: inGroup || job.in_group === undefined ? 'group' : 'direct' },
     });
+  };
 
   const answerAsker = async (
     body: string,
@@ -1571,6 +1702,9 @@ async function routeChannelMessageInner(
       claim: claimAnswer,
       openAsks: { leaves: null },
       beforeSend: stopTyping,
+      sendKey: nextReplyKey(),
+      onHandoff: noteHandoff,
+      onAbandon: abandonHandoff,
     });
 
   /**
@@ -1608,6 +1742,8 @@ async function routeChannelMessageInner(
         parentAttachments: (context.media ?? []).map((part) => part.kind),
       },
       effectRead: { audience: inGroup || job.in_group === undefined ? 'group' : 'direct' },
+      onHandoff: noteHandoff,
+      onAbandon: abandonHandoff,
     });
   };
 
@@ -1906,6 +2042,9 @@ async function routeChannelMessageInner(
           templateKey: FLOOD_LINE_TEMPLATE_KEY,
           claim: claimAnswer,
           openAsks: { leaves: null },
+          sendKey: nextReplyKey(),
+          onHandoff: noteHandoff,
+          onAbandon: abandonHandoff,
         });
       } else {
         await answer(composed.line, null, null, FLOOD_LINE_TEMPLATE_KEY);
@@ -2248,6 +2387,7 @@ async function routeChannelMessageInner(
               how?.reaction,
             ),
       hasAnswered: () => answered,
+      sendAttempted: () => outboundAttempted,
       claimSilent: claimAnswer,
       conversationId,
       // Every coach turn is told what Hale is waiting on; an UNPLACED answer additionally
@@ -2873,6 +3013,8 @@ async function runAgentTurn(
     ) => Promise<SentAnswer>;
     /** Whether the transport has already accepted this turn's answer. */
     hasAnswered: () => boolean;
+    /** A send was handed to the transport. A crash after that is not claimed. */
+    sendAttempted: () => boolean;
     /**
      * #973 · the durable terminal claim for a turn the coach chose to answer with
      * nothing. Without it the re-drive gate reads the turn as fresh and the coach runs
@@ -3310,6 +3452,9 @@ async function runAgentTurn(
     if (isTurnTimeout(err) || turnSignalAborted()) throw err;
     // VIL-477: Hale left this chat mid-turn. No apology: there is no one to tell.
     if (err instanceof ChatLeftError) throw err;
+    // Consent is still held: the fetch never ran. The queue must run this turn
+    // again once the hold ends. Claiming it would leave the reply unsent.
+    if (consentStillHeld(err)) throw err;
     // A turn can break AFTER its drafts landed, and those are real rows the parent can
     // approve. Saying "nothing was changed" would be false AND would orphan them — see
     // coach-runtime.ts (VIL-260).
@@ -3364,6 +3509,7 @@ async function runAgentTurn(
         lane: 'coach',
         reason: disposition.reason,
         familyId: args.job.family_id,
+        incidentId: args.job.channel_message_id,
       });
       noteTurnFailed({
         familyId: args.job.family_id,
@@ -3383,25 +3529,39 @@ async function runAgentTurn(
         // The deferral row carries the class. Page #ops in this request; the
         // five-minute sweep posts it if this call never lands. Never throws,
         // and never sends the parent anything.
-        await reportTurnFailures(deps.database);
+        await (deps.reportFailures ?? reportTurnFailures)(deps.database);
       }
       throw new TurnDeferred(disposition.reason, err);
     }
-    if (disposition.reply !== null) {
+    if (disposition.reply !== null && !args.sendAttempted()) {
       const { channelMessageId } = await args.answer([disposition.reply], null);
       // Only the choice sentence has one: it is the only reply on this path that asks the
       // parent a question, and a question that is not written down is the defect VIL-304
       // exists to close.
       await disposition.afterSend?.(channelMessageId);
     } else if (
-      err instanceof ClaimReadFailed ||
-      err instanceof AskOrderUnmarked ||
-      disposition.reason === GARBLED_TEXT ||
-      disposition.reason === 'send_unconfirmed'
+      // reply_set_incomplete and broke_after_answering already wrote the claim
+      // before they threw. A second one would say the parent was reached twice.
+      disposition.reason !== 'reply_set_incomplete' &&
+      disposition.reason !== 'broke_after_answering' &&
+      (args.sendAttempted() ||
+        err instanceof ClaimReadFailed ||
+        err instanceof AskOrderUnmarked ||
+        disposition.reason === GARBLED_TEXT ||
+        disposition.reason === 'send_unconfirmed' ||
+        disposition.reason === 'model_unanswered')
     ) {
-      // Nothing was sent, and the coach's writes landed: claim the turn so a redelivery
-      // reads `answered` and never reruns it (#973's rule).
-      await args.claimSilent?.('nothing_sent');
+      // A handed-off send is claimed even when the disposition wanted a follow-up
+      // sentence: that sentence is a second text. A certain HTTP refusal was retried
+      // once and never accepted. Anything else that reached the transport may be the
+      // text they have. Claiming either way stops the queue from composing again.
+      const reached =
+        args.sendAttempted() &&
+        disposition.reason === 'model_unanswered' &&
+        !linqHttpNeverAccepted(err)
+          ? 'parent_reached'
+          : 'nothing_sent';
+      await args.claimSilent?.(reached);
     }
     // AN APOLOGY IS NOT AN ANSWER. The reply above claims the turn (turn-ledger.ts), so
     // `sms_turn_answered` is written and the re-drive stays quiet — correctly: the parent
@@ -3417,7 +3577,7 @@ async function runAgentTurn(
     });
     // The ledger row is the failure. Page #ops in this request; the five-minute
     // sweep posts it if this call never lands (failure-page.ts). Never throws.
-    await reportTurnFailures(deps.database);
+    await (deps.reportFailures ?? reportTurnFailures)(deps.database);
     // And a RATE, per household and per class, the same way a deferral is one. A log
     // line on a serverless function is something you read after a parent complains; the
     // whole point of the arc that added this reporter is that Hale's quiet failures get
@@ -3426,6 +3586,8 @@ async function runAgentTurn(
       lane: 'coach',
       reason: disposition.reason,
       familyId: args.job.family_id,
+      incidentId: args.job.channel_message_id,
+      paged: true,
     });
     if (disposition.reply === null) {
       noteTurnFailed({
@@ -3825,11 +3987,13 @@ async function composeReconciledReply(
  * parent hears nothing now and gets the real reply when the model returns, which is the
  * founder's stated trade against a punctual canned sentence.
  *
- * DEFECT. The provider was reachable the whole time — our own request shape, a tool, a
- * query, a bug. So the sentence is COMPOSED (apology.ts) rather than recited, and the
- * twelve-word constant that used to answer every one of these is gone from this path.
- * A composer that cannot produce a sendable sentence defers too: there is no preset left
- * underneath it, and the re-drive may not need an apology at all.
+ * DEFECT. The provider was reachable — our own request shape, a tool, a query, a bug.
+ * The coach has already retried once without forecast, the memory brief and the extra
+ * addenda. Nothing is composed for the parent: the two Prod apologies were this path
+ * speaking from a fixed situation and no family context. The turn is claimed and #ops
+ * is paged. A billing or auth failure is the account, not this request, so it defers
+ * and the answer lands when the account can pay. A crash after a send was attempted
+ * is not claimed, so the re-drive can still deliver the reply.
  *
  * The drafts receipt is written per send. It names the count. There is no keyword
  * sentence underneath it. A writer that cannot produce one sends nothing, and the
@@ -3953,9 +4117,10 @@ async function disposeOfFailedTurn(
 
   // VIL-581 · the claim reader failed AFTER the coach ran and its tool writes landed. A
   // deferral would re-drive the turn and repeat them, so this turn is never deferred:
-  // the drafts receipt, else the composed apology, else nothing — and the turn is
-  // claimed either way (the caller). The smoke alarm is not consulted: it answers only a
-  // coach that could not run, and this coach ran.
+  // the drafts receipt, else nothing — and the turn is claimed either way (the caller).
+  // No apology: the two Prod lines were this branch speaking with no family context.
+  // The smoke alarm is not consulted: it answers only a coach that could not run, and
+  // this coach ran.
   if (err instanceof ClaimReadFailed) {
     const log = { claimRead: err.reason };
     if (drafted.length > 0) {
@@ -3964,10 +4129,6 @@ async function disposeOfFailedTurn(
         draftCount: drafted.length,
       });
       return { outcome: 'agent_failed', reply: receipt, reason: 'drafts_receipt', log };
-    }
-    const apology = await deps.apology.compose();
-    if (apology.status === 'composed') {
-      return { outcome: 'agent_failed', reply: apology.reply, reason: 'apology_sent', log };
     }
     return { outcome: 'agent_failed', reply: null, reason: 'claim_read_failed', log };
   }
@@ -4016,28 +4177,30 @@ async function disposeOfFailedTurn(
     };
   }
 
-  // VIL-504 · no canned which-one skeleton: an unplaced choice gets the model's
-  // apology below, or the outage's deferral — never fixed copy.
-  const apology = await deps.apology.compose();
-  if (apology.status === 'composed') {
+  // Billing or auth is the account, not this turn's request. Nothing is texted.
+  // The job goes back so the answer lands once the account can pay. A malformed
+  // 400 is not this class.
+  const providerFailure = classifyChainedProviderFailure(err);
+  if (providerFailure) {
     return {
-      outcome: 'agent_failed',
-      reply: apology.reply,
-      reason: 'apology_sent',
-      log: { apology: 'composed' },
+      outcome: 'deferred',
+      reason: 'model_failed',
+      providerFailure,
+      log: { deferred: 'model_failed', providerFailure },
     };
   }
-  // The model went down BETWEEN the coach breaking on a bug and the apology being
-  // written. That is no longer a defect — it is an outage, and it takes the outage's
-  // route.
-  const reason: TurnDeferralReason =
-    apology.status === 'unreachable' ? 'model_unreachable' : apology.reason;
-  const providerFailure = apology.status === 'unavailable' ? apology.providerFailure : undefined;
+
+  // The coach already retried once without forecast, the memory brief, and the
+  // extra addenda. There is no further model call here, and no apology: the two
+  // Prod lines were this composer speaking from a fixed situation and no family
+  // context. Nothing is texted. The caller claims the turn and pages #ops. A send
+  // that was already handed to Linq is claimed the same way: its key is this
+  // inbound's, so a re-drive would text the parent again.
   return {
-    outcome: 'deferred',
-    reason,
-    ...(providerFailure ? { providerFailure } : {}),
-    log: { deferred: reason, ...(providerFailure ? { providerFailure } : {}) },
+    outcome: 'agent_failed',
+    reply: null,
+    reason: 'model_unanswered',
+    log: { apology: 'not_sent' },
   };
 }
 
@@ -4062,9 +4225,10 @@ async function disposeOfFailedTurn(
  *
  * `claim` is the ANSWER claim (turn-ledger.ts) and runs FIRST of the four records, which
  * is the tightest the ordering rule allows. Send-then-claim, because a claim written
- * before the send would suppress a text the parent never got; but every write between
- * the transport accepting and the claim landing is a window in which a crash makes the
- * re-drive answer a second time, so there are none. The ack passes no claim at all.
+ * before the send would suppress a text the parent never got. The send key is this
+ * inbound and this bubble, and it is also the ledger row's dedupe key, so a crash in
+ * the window re-drives the same send: Linq drops it, and a row already accepted is not
+ * sent again. The ack passes no claim at all, and passes its own key.
  * Returns the ledger row's id, because a promise is minted against the message that
  * CARRIED it (the MEM-10 send-time discipline) and this is the only place that knows
  * which row that was.
@@ -4145,8 +4309,13 @@ type SendReplyArgs = {
   /** The text is about sign-up asks ({@link HandlerVerdict.stamp}): it goes plain, and the
    * stamp brackets its transport call. */
   stamp?: SendStamp;
-  /** Linq's idempotency key for this one send, when the caller owns its identity. */
+  /** Linq's idempotency key for this one send, when the caller owns its identity.
+   * Absent: `turn-reply:<inbound id>:0`, the same key a re-run of this bubble uses. */
   sendKey?: string;
+  /** Called as the transport is invoked. A consent hold that never fetched gives it back. */
+  onHandoff?: () => void;
+  /** Undoes {@link onHandoff} when this call never left the process. */
+  onAbandon?: () => void;
   /** See `sendLinqChatMessage`: an unclear answer to the threaded try is not resent plain. */
   plainResendOnlyIfRefused?: boolean;
 };
@@ -4159,8 +4328,72 @@ type SendReplyArgs = {
  */
 type SentAnswer = { channelMessageId: string; carried: 'words' | 'reaction' | 'moment' };
 
+/** One bubble of this inbound's reply. Index 0 is the single text; a set uses 0..n-1. */
+function turnReplySendKey(channelMessageId: string, index: number): string {
+  return textDedupeKey(`turn-reply:${channelMessageId}`, index);
+}
+
+/**
+ * Linq answered this HTTP status and did not take the text. Status 0 is a refusal
+ * raised here (garbled, not configured) or a timeout, and is not this: a timeout may
+ * have landed, and a local refusal is not worth a second parent-facing try.
+ */
+function linqHttpNeverAccepted(err: unknown): err is LinqSendError {
+  return err instanceof LinqSendError && linqRefusedForCertain(err) && err.httpStatus !== 0;
+}
+
+/** The connect-link hold: the fetch never ran, so the same turn must be allowed to send later. */
+function consentStillHeld(err: unknown): err is LinqSendError {
+  return err instanceof LinqSendError && err.code === HELD_CONSENT_UNENDED;
+}
+
+/** A row that already records this bubble as accepted. A re-run must not send it again. */
+async function acceptedTurnReply(
+  deps: ChannelRouterDeps,
+  sendKey: string,
+  familyId: string,
+): Promise<{ id: string; providerMessageId: string | null } | null> {
+  // `:words` is the same bubble after Linq certainly refused its effect form.
+  const keys = [sendKey, `${sendKey}:words`];
+  const rows = await deps.database
+    .select({
+      id: schema.channelMessages.id,
+      familyId: schema.channelMessages.familyId,
+      dedupeKey: schema.channelMessages.dedupeKey,
+      direction: schema.channelMessages.direction,
+      status: schema.channelMessages.status,
+      providerMessageId: schema.channelMessages.providerMessageId,
+    })
+    .from(schema.channelMessages)
+    .where(
+      and(
+        eq(schema.channelMessages.familyId, familyId),
+        inArray(schema.channelMessages.dedupeKey, keys),
+      ),
+    )
+    .limit(4);
+  const row = rows.find(
+    (candidate) =>
+      candidate.familyId === familyId &&
+      (candidate.dedupeKey === sendKey || candidate.dedupeKey === `${sendKey}:words`) &&
+      candidate.direction === 'out' &&
+      (candidate.providerMessageId !== null ||
+        candidate.status === 'queued' ||
+        candidate.status === 'sent' ||
+        candidate.status === 'delivered'),
+  );
+  return row ? { id: row.id, providerMessageId: row.providerMessageId } : null;
+}
+
 async function sendReply(deps: ChannelRouterDeps, args: SendReplyArgs): Promise<SentAnswer> {
   assertTurnLive();
+  const sendKey =
+    args.sendKey ?? turnReplySendKey(args.job.channel_message_id, 0);
+  const prior = await acceptedTurnReply(deps, sendKey, args.job.family_id);
+  if (prior) {
+    await claimAnswerQuietly(deps, args);
+    return { channelMessageId: prior.id, carried: 'words' };
+  }
   const settleOpenAsks = (channelMessageId: string) =>
     settleAnswerAsks(deps, args, channelMessageId);
   if (args.beforeSend) await args.beforeSend();
@@ -4197,6 +4430,7 @@ async function sendReply(deps: ChannelRouterDeps, args: SendReplyArgs): Promise<
     chatId: string;
   } | null = null;
   let unclear: LinqUnclearEffect | undefined;
+  let wordsOwnKey = false;
   if (!plain && !voiced && args.route.channel === 'imessage' && args.inboundBody !== undefined) {
     let edit:
       | {
@@ -4243,7 +4477,7 @@ async function sendReply(deps: ChannelRouterDeps, args: SendReplyArgs): Promise<
           ? { sticker: { decider: sharedLinqStickerDecider(), ...args.stickerRead } }
           : {}),
         ...(args.withheld ? { withheld: args.withheld } : {}),
-        ...(oneLinqKeyPerMessage() ? { sendKey: randomUUID() } : {}),
+        sendKey,
         ...(args.effectRead
           ? { effect: { decider: sharedLinqEffectDecider(), ...args.effectRead } }
           : {}),
@@ -4265,6 +4499,7 @@ async function sendReply(deps: ChannelRouterDeps, args: SendReplyArgs): Promise<
       );
     }
     if (moment.handled === 'effect') {
+      args.onHandoff?.();
       effected = {
         providerMessageId: moment.providerMessageId,
         delivery: moment.delivery,
@@ -4274,6 +4509,7 @@ async function sendReply(deps: ChannelRouterDeps, args: SendReplyArgs): Promise<
     } else if (moment.handled) {
       // It landed in place of the words, so nothing from here falls through to them: a
       // write that fails now fails as one after a text does.
+      args.onHandoff?.();
       await claimAnswerQuietly(deps, args);
       if (args.conversationId && moment.threadBody) {
         await appendMessage(args.conversationId, 'assistant', moment.threadBody, deps.database);
@@ -4289,13 +4525,20 @@ async function sendReply(deps: ChannelRouterDeps, args: SendReplyArgs): Promise<
     // An effect reply already went out: the deadline cannot unsend it, and it must not
     // throw away the claim either.
     if (!effected) assertTurnLive();
-    if (moment.handled === false) unclear = moment.unclear;
+    if (moment.handled === false) {
+      unclear = moment.unclear;
+      wordsOwnKey = moment.ownKey === true;
+    }
   }
+  if (voiced) args.onHandoff?.();
+  // A certain refusal of the effect is not this bubble. The words are the same reply
+  // under a stable suffix, so a re-run is still one send and Linq does not repeat the refusal.
+  const wordKey = wordsOwnKey ? `${sendKey}:words` : sendKey;
   const { sent, keep } = voiced
     ? { sent: voiced, keep: null }
     : effected
       ? { sent: effected, keep: null }
-      : await sendStamped(deps, { ...args, unclear });
+      : await sendStamped(deps, { ...args, sendKey: wordKey, unclear });
   await claimAnswerQuietly(deps, args);
   if (args.onSent) await args.onSent();
   await mirrorActivityDecision(deps, args);
@@ -4304,7 +4547,7 @@ async function sendReply(deps: ChannelRouterDeps, args: SendReplyArgs): Promise<
     body: args.body,
     voiced: voiced !== null,
     effected,
-    dedupeKey: null,
+    dedupeKey: wordKey,
     firstOfAnswer: true,
   });
   if (keep) await keep(channelMessageId);
@@ -4334,6 +4577,8 @@ async function sendStamped(
     sendKey?: string;
     plainResendOnlyIfRefused?: boolean;
     stamp?: SendStamp;
+    onHandoff?: () => void;
+    onAbandon?: () => void;
     /** These words' effect form, which Linq may have. */
     unclear?: LinqUnclearEffect;
   },
@@ -4341,18 +4586,42 @@ async function sendStamped(
   const { unclear } = args;
   const sendKey = unclear?.sendKey ?? args.sendKey;
   const keep = args.stamp ? await args.stamp() : null;
-  const sent = await deps.transport
-    .send({
+  const once = () =>
+    deps.transport.send({
       route: args.route,
       body: args.body,
       ...(sendKey ? { sendKey } : {}),
       ...(args.plainResendOnlyIfRefused ? { plainResendOnlyIfRefused: true } : {}),
       ...(unclear ? { keyMayBeTaken: true } : {}),
-    })
-    .catch((err: unknown) => {
-      throw unclear && !isTurnTimeout(err) ? unclear.error : err;
     });
-  return { sent, keep };
+  // The handoff is this call, not the reply having been chosen. A stamp that threw
+  // above never reached Linq. A consent hold never fetched, so it is not a handoff.
+  args.onHandoff?.();
+  try {
+    return { sent: await once(), keep };
+  } catch (err) {
+    if (consentStillHeld(err)) {
+      args.onAbandon?.();
+      throw err;
+    }
+    if (isTurnTimeout(err)) throw err;
+    // One more try, the same key, only when Linq's own answer says it did not take
+    // the text. An effect that may already have landed is not asked again, and neither
+    // is a timeout, a 5xx, or a 408/409/425.
+    if (!unclear && linqHttpNeverAccepted(err)) {
+      try {
+        return { sent: await once(), keep };
+      } catch (retryErr) {
+        if (consentStillHeld(retryErr)) {
+          args.onAbandon?.();
+          throw retryErr;
+        }
+        if (isTurnTimeout(retryErr)) throw retryErr;
+        throw retryErr;
+      }
+    }
+    throw unclear ? unclear.error : err;
+  }
 }
 
 /**
@@ -4583,8 +4852,9 @@ export class ReplySetIncomplete extends Error {
  * Each bubble after the first waits the bubble gap with typing up, out of what is left of
  * the turn (linq/bubble-gap.ts). Only a lit turn reaches here, so the gap is dark with it.
  *
- * A failure before any bubble went is today's failure: rethrown, nothing claimed. A
- * failure after one went, whether a send, a receipt write or a ledger read, claims the
+ * A failure before any bubble was handed to the transport is rethrown and nothing is
+ * claimed. Once a bubble has been handed off, the caller's handoff flag claims the turn
+ * so the set is not composed again. A failure after one bubble is on record claims the
  * turn and throws {@link ReplySetIncomplete}. Returns the last bubble's ledger id, which
  * every post-send write rides.
  */
@@ -4622,6 +4892,7 @@ async function sendReplySet(
   const spoken = args.bodies.join(' ');
   const voiced = plain ? null : await voiceMemoFor(deps, { ...args, body: spoken });
   if (voiced) {
+    args.onHandoff?.();
     await claimAnswerQuietly(deps, args);
     if (args.onSent) await args.onSent();
     await mirrorActivityDecision(deps, args);
@@ -4670,6 +4941,7 @@ async function sendReplySet(
           : {}),
       });
       if (moment.handled === 'effect') {
+        args.onHandoff?.();
         effected = {
           providerMessageId: moment.providerMessageId,
           delivery: moment.delivery,
@@ -4730,6 +5002,8 @@ async function sendReplySet(
         body: text,
         sendKey: keys[index] as string,
         stamp: args.stamps?.[index],
+        onHandoff: args.onHandoff,
+        onAbandon: args.onAbandon,
         ...(index === 0 && unclear ? { unclear } : {}),
       });
       keeps[index] = stamped.keep;

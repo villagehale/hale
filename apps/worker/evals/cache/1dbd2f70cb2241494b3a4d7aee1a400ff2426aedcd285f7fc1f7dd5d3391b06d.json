@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason calls this what it is, a generic clinic appointment reminder, and correctly notes it names no child and no kind of visit, so it could be either a child's or the parent's. That fits the unsure verdict, in one plain clause, with no invented facts.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause that says what the item is (a flight check-in) and why that makes it unsure. It correctly notes that no guest count or child appears, which under the trip rule leaves the booking open either way. It invents no facts and supports the given verdict.",
+    "score": 5
+  }
+}

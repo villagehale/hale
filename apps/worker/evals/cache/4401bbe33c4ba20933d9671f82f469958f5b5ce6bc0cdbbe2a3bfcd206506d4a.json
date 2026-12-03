@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one short clause. It says what the item is (a music class), gives the supporting fact that it names Theo, and names the kid-activity rule, which matches the kid verdict. Theo is a 50-month-old child in the family and nothing marks an adult, so the reason invents nothing.",
+    "score": 5
+  }
+}

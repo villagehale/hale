@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one short clause. It says what the item is (a standup meeting) and why that makes it the parent's (it is their own work), which supports the adult verdict. It invents nothing.",
+    "score": 5
+  }
+}

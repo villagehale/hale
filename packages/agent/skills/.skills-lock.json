@@ -271,6 +271,10 @@
     "file": "coach-voice-memo.md",
     "sha256": "d78ae65ffd6044bd50e7c22fc644b999dac26e689e4b451d2ebea832c1e004c9"
   },
+  "cold-start-week.md": {
+    "file": "cold-start-week.md",
+    "sha256": "21104155917fb13af7c301683cce65087aa8a2a935d9cd41956ba06fa15938b0"
+  },
   "connector-disconnect-read.md": {
     "file": "connector-disconnect-read.md",
     "sha256": "7b351171cf1c93807d6267ebfcb1909e52965e8e7cf1a2b3b1fe6d747cac2d2f"
@@ -589,7 +593,7 @@
   },
   "kid-item-classifier.md": {
     "file": "kid-item-classifier.md",
-    "sha256": "db282b366f5d1d5ba3066a425d1782eb93417af74d863b7b3f92233bb9f4211b"
+    "sha256": "26ea52930dca35897f5105109159d42b3812c90b4caed1d85aeb103393d6735f"
   },
   "linq-edit.md": {
     "file": "linq-edit.md",
@@ -849,7 +853,7 @@
   },
   "signup-plan-reply.md": {
     "file": "signup-plan-reply.md",
-    "sha256": "769678dbe8f706a595c1ffdfa54748521fc1d3fbc34aab818ebc20df502e0044"
+    "sha256": "93bb95b822a9e96bef255bb343f72233139595e58aeb365c877f505aeb1f1ee6"
   },
   "signup-plan-terms.md": {
     "file": "signup-plan-terms.md",
@@ -873,7 +877,7 @@
   },
   "signup-takeover-notice.md": {
     "file": "signup-takeover-notice.md",
-    "sha256": "dbe7f53f03ba3dbb952bc4152a9cef37965cb23ab5bb72fa20c4b260684faaaf"
+    "sha256": "74564fc04eace05d906408dc5abfe1efc62e440153055dd23d7128243cf4e546"
   },
   "spoken-line.md": {
     "file": "spoken-line.md",

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Hale can't register Ada for Preschool Swim when it opens Tuesday, December 1 at 7:00 p.m. — the maximum you set is outside what Hale may pay, so I'm not registering on this yes. You can register yourself at the link."
+  },
+  "latencyMs": 1843,
+  "usage": {
+    "input_tokens": 295,
+    "output_tokens": 88,
+    "cache_read_input_tokens": 3000,
+    "cache_creation_input_tokens": 0
+  }
+}

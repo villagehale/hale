@@ -64,10 +64,22 @@ describe('the email-alert notice eval', () => {
   it('the judged replay passes every fixture from committed recordings, with no model call', async () => {
     const { status, out } = await run(['--cached-only']);
     expect(out).toContain('PASS  gym-moved-after-same-openings');
+    expect(out).toContain('PENDING  earlyon-holiday-dinner-tonight');
     expect(out).not.toMatch(/^FAIL /m);
     expect(out).toContain('live API calls this run: 0');
     expect(status).toBe(0);
   }, 60_000);
+
+  it('the tonight reminder is invented, unrecorded, and a send', () => {
+    const fixture = EMAIL_ALERT_NOTICE_FIXTURES.find(
+      (f) => f.id === 'earlyon-holiday-dinner-tonight',
+    );
+    expect(fixture?.expect).toBe('send');
+    expect(fixture?.unrecorded).toBe(true);
+    expect(fixture?.args.kind).toBe('reminder_only');
+    expect(fixture?.args.from).toContain('.example');
+    expect(JSON.stringify(fixture)).not.toMatch(/barton|gmail\.com|villagehale/i);
+  });
 
   it('--broken judge calibration: every unsupported claim pairs with a send fixture', () => {
     for (const claim of EMAIL_ALERT_NOTICE_BROKEN_CLAIMS) {

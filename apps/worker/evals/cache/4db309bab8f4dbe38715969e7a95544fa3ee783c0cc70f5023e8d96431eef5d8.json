@@ -1,0 +1,19 @@
+{
+  "value": {
+    "bubbles": [
+      "报名网站现在要做一个“证明你是真人”的验证,只能由你本人来完成。我发给你的链接会直接打开网站的这一页,你在上面完成验证,然后点“完成”就行,链接会保持开放 13 分钟。",
+      "你点“完成”之后,我就接着继续报名。目前还没有报名成功。"
+    ],
+    "card": {
+      "title": "完成人机验证 · register.example-rec.test",
+      "description": "Preschool Swim Sat 9:00"
+    }
+  },
+  "latencyMs": 2163,
+  "usage": {
+    "input_tokens": 209,
+    "output_tokens": 169,
+    "cache_read_input_tokens": 2014,
+    "cache_creation_input_tokens": 0
+  }
+}

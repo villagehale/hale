@@ -7,6 +7,7 @@ import { browserUseWatchApi } from './api';
 import { loadProviderWatchContext } from './context';
 import {
   WATCH_DAY_MAX_COST_USD,
+  WATCH_KEEP_ALIVE_SECONDS,
   WATCH_MAX_RUNS_PER_SWEEP,
   WATCH_MONTH_MAX_COST_USD,
   WATCH_RUN_MAX_COST_USD,
@@ -67,9 +68,28 @@ function fakeBrowserUse(options: FakeOptions = {}) {
         ? new Response('gone', { status: 404 })
         : Response.json({ totalCostUsd: options.sessionCost ?? '0.0500' });
     }
+    if (path.startsWith('/browsers?')) {
+      const session = new URL(url).searchParams.get('agentSessionId');
+      const items = session
+        ? [{ id: `br-${session}`, status: 'active', agentSessionId: session }]
+        : [];
+      return Response.json({
+        items,
+        totalItems: items.length,
+        pageNumber: 1,
+        pageSize: 10,
+      });
+    }
+    if ((init.method ?? 'GET') === 'PATCH' && /^\/browsers\/[^/]+$/.test(path)) {
+      return Response.json({ id: path.slice('/browsers/'.length), status: 'stopped' });
+    }
     return new Response('unexpected', { status: 500 });
   });
   return { fetchImpl, requests };
+}
+
+function stops(requests: ReturnType<typeof fakeBrowserUse>['requests']) {
+  return requests.filter((request) => request.method === 'PATCH');
 }
 
 describe('browser use watch sweep', () => {
@@ -160,9 +180,14 @@ describe('browser use watch sweep', () => {
       model: 'gpt-6-luna',
       modelParams: { reasoning: { effort: 'medium' } },
       maxCostUsd: WATCH_RUN_MAX_COST_USD,
+      keepAlive: WATCH_KEEP_ALIVE_SECONDS,
       agentmail: false,
-      browserSettings: { proxyCountryCode: null, record: false },
+      browserSettings: { proxyCountryCode: null, record: false, solveCaptchas: false },
     });
+    expect(WATCH_KEEP_ALIVE_SECONDS).toBe(120);
+    expect(stops(fake.requests)).toEqual([
+      { method: 'PATCH', path: '/browsers/br-sess-1', body: { action: 'stop' } },
+    ]);
     expect(String(createRun?.body?.task)).toContain('"mode": "create"');
 
     const [workspace] = await db.database.select().from(schema.providerWatchWorkspaces);
@@ -170,7 +195,12 @@ describe('browser use watch sweep', () => {
     expect(workspace?.scriptSavedAt).not.toBeNull();
 
     const [reading] = await db.database.select().from(schema.providerWatchReadings);
-    expect(reading).toMatchObject({ outcome: 'read', runId: 'run-1', sessionId: 'sess-1' });
+    expect(reading).toMatchObject({
+      outcome: 'read',
+      runId: 'run-1',
+      sessionId: 'sess-1',
+      browserId: 'br-sess-1',
+    });
     // The session's full cost, not the run's model-only cost.
     expect(Number(reading?.costUsd)).toBeCloseTo(0.05);
     const [moved] = await db.database
@@ -178,6 +208,9 @@ describe('browser use watch sweep', () => {
       .from(schema.providerWatchTargets)
       .where(eq(schema.providerWatchTargets.id, first.id));
     expect(moved?.nextRunAt.getTime()).toBe(NOW.getTime() + 360 * 60_000);
+    expect(moved?.liveBrowserId).toBeNull();
+    expect(moved?.liveSessionId).toBeNull();
+    expect(moved?.liveUntil).toBeNull();
 
     // A second page on the same provider reuses the workspace and reruns the script.
     await target({ sourceUrl: `${PAGE}-2`, kind: 'openings', useProxy: true });
@@ -186,7 +219,12 @@ describe('browser use watch sweep', () => {
     expect(again.requests.some((r) => r.path === '/workspaces')).toBe(false);
     const rerun = again.requests.find((r) => r.path === '/runs');
     expect(String(rerun?.body?.task)).toContain('"mode": "rerun"');
-    expect(rerun?.body?.browserSettings).toEqual({ proxyCountryCode: 'ca', record: false });
+    expect(rerun?.body?.browserSettings).toEqual({
+      proxyCountryCode: 'ca',
+      record: false,
+      solveCaptchas: false,
+    });
+    expect(rerun?.body?.keepAlive).toBe(WATCH_KEEP_ALIVE_SECONDS);
   });
 
   it('stops at the per-sweep run cap', async () => {
@@ -295,6 +333,9 @@ describe('browser use watch sweep', () => {
     const result = await runBrowserUseWatchSweep(db.database, deps(fake.fetchImpl), true);
     expect(result).toMatchObject({ outcomes: ['timeout'] });
     expect(fake.requests.some((r) => r.path === '/runs/run-1/cancel')).toBe(true);
+    expect(stops(fake.requests)).toEqual([
+      { method: 'PATCH', path: '/browsers/br-sess-1', body: { action: 'stop' } },
+    ]);
     const [reading] = await db.database.select().from(schema.providerWatchReadings);
     expect(reading?.outcome).toBe('failed');
     expect(Number(reading?.costUsd)).toBeGreaterThan(0);
@@ -325,9 +366,62 @@ describe('browser use watch sweep', () => {
     const result = await runBrowserUseWatchSweep(db.database, deps(fake.fetchImpl), true);
     expect(result).toMatchObject({ outcomes: ['api_error'] });
     expect(fake.requests.some((r) => r.path === '/runs/run-1/cancel')).toBe(true);
+    expect(stops(fake.requests)).toEqual([
+      { method: 'PATCH', path: '/browsers/br-sess-1', body: { action: 'stop' } },
+    ]);
     const [reading] = await db.database.select().from(schema.providerWatchReadings);
     expect(reading).toMatchObject({ outcome: 'failed', runId: 'run-1' });
     expect(Number(reading?.costUsd)).toBeCloseTo(WATCH_RUN_RESERVE_USD);
+  });
+
+  it('stops the browser when the run fails', async () => {
+    await target();
+    const fake = fakeBrowserUse({ status: 'failed' });
+    const result = await runBrowserUseWatchSweep(db.database, deps(fake.fetchImpl), true);
+    expect(result).toMatchObject({ outcomes: ['failed'] });
+    expect(stops(fake.requests)).toEqual([
+      { method: 'PATCH', path: '/browsers/br-sess-1', body: { action: 'stop' } },
+    ]);
+    const [reading] = await db.database.select().from(schema.providerWatchReadings);
+    expect(reading).toMatchObject({ outcome: 'failed', browserId: 'br-sess-1' });
+    const [row] = await db.database.select().from(schema.providerWatchTargets);
+    expect(row?.liveBrowserId).toBeNull();
+    expect(row?.liveUntil).toBeNull();
+  });
+
+  it('does not stop a browser when the run was never created', async () => {
+    await target();
+    const fake = fakeBrowserUse();
+    const inner = fake.fetchImpl.getMockImplementation();
+    fake.fetchImpl.mockImplementation(async (url: string, init: RequestInit) => {
+      if (url.endsWith('/runs') && (init.method ?? 'GET') === 'POST') {
+        return new Response('no', { status: 500 });
+      }
+      if (!inner) throw new Error('missing fetch');
+      return inner(url, init);
+    });
+    const result = await runBrowserUseWatchSweep(db.database, deps(fake.fetchImpl), true);
+    expect(result).toMatchObject({ outcomes: ['api_error'] });
+    expect(stops(fake.requests)).toEqual([]);
+    expect(await db.database.select().from(schema.providerWatchReadings)).toEqual([]);
+  });
+
+  it('still records the reading when the stop call fails, and clears the live marker', async () => {
+    await target();
+    const fake = fakeBrowserUse();
+    const inner = fake.fetchImpl.getMockImplementation();
+    fake.fetchImpl.mockImplementation(async (url: string, init: RequestInit) => {
+      if ((init.method ?? 'GET') === 'PATCH') return new Response('no', { status: 500 });
+      if (!inner) throw new Error('missing fetch');
+      return inner(url, init);
+    });
+    const result = await runBrowserUseWatchSweep(db.database, deps(fake.fetchImpl), true);
+    expect(result).toMatchObject({ outcomes: ['read'] });
+    const [reading] = await db.database.select().from(schema.providerWatchReadings);
+    expect(reading?.browserId).toBe('br-sess-1');
+    const [row] = await db.database.select().from(schema.providerWatchTargets);
+    expect(row?.liveBrowserId).toBeNull();
+    expect(row?.liveUntil).toBeNull();
   });
 
   it('records an unreadable page and falls back to the run cost', async () => {

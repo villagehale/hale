@@ -115,6 +115,12 @@ export type AnalyticsEvent =
   // from that body. Class is the named failure (unreachable, no_time_zone, …);
   // hashed family only (lib/analytics/server-capture.ts, lane `claim_read`).
   | 'agent_claim_read_failed'
+  // A drain handler threw (lib/cron/drain.ts). Class is the cause token
+  // (`pg_23505`, `query_timeout`). Hashed family when the job carried one.
+  | 'agent_drain_failed'
+  // A proactive decision or send failed (lib/channel/proactive). Class is the
+  // cause token or `send_failed` / `send_late`. Hashed family when one is known.
+  | 'agent_proactive_failed'
   // An inbound webhook that threw before it could answer — a parent experiences that
   // as silence (VIL-331). Carries the route and the error class only, and is fired
   // from a leg that never touches the database, because the failure it exists to

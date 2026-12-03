@@ -202,17 +202,13 @@ describe('a plan handed back at the month cap (VIL-870)', () => {
   it.each([
     ['lit', 'true'],
     ['off', ''],
-  ])('a notice the model could not write sends nothing; %s, #ops hears whose', async (_n, flag) => {
+  ])('a notice the model could not write sends nothing; %s, the run pages', async (_n, flag) => {
     vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, flag);
     const f = await plannedFamily();
     const { notify, sent } = rig(null);
     expect(await notify(notice(f, atCap))).toBe('failed');
     expect(sent).toEqual([]);
-    expect(posted).toEqual(
-      flag
-        ? [`Hale: ops page. site registration_text_unwritten. moment run_notice. ref ${f.offerId}.`]
-        : [],
-    );
+    expect(posted).toEqual([]);
   });
 
   it('hardened, the notifier leaves that page to the run, so #ops hears once', async () => {

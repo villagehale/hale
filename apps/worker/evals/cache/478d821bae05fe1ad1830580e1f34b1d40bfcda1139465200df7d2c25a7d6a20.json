@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause. It says the item is a restaurant table booking and that this makes it the parent's own dinner, which matches the adult verdict and the rule that restaurant bookings are the parent's own. It adds no unsupported facts.",
+    "score": 5
+  }
+}

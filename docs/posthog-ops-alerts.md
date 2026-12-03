@@ -11,6 +11,9 @@ The listing script is `scripts/posthog-ops-alerts.sh`. Create the alerts in Post
 | `NEXT_PUBLIC_POSTHOG_KEY` | Product-events project (same key as the browser) | unset → no product events |
 | `POSTHOG_PROJECT_API_KEY` | `$exception` + `$ai_generation` project (may be the same project) | unset → no error tracking / LLM trace |
 | `POSTHOG_HOST` / `NEXT_PUBLIC_POSTHOG_HOST` | Region host | `https://us.i.posthog.com` |
+| `POSTHOG_PERSONAL_API_KEY` | Daily #ops Errors section (HogQL over `$exception`). Same key flag sync uses | unset → the line reads `Errors: not_configured` |
+| `POSTHOG_PROJECT_ID` | PostHog project for that query and the issue links | `486181` |
+| `POSTHOG_API_HOST` | API origin for the Errors query, when it differs from the ingest host | derived from `POSTHOG_HOST` |
 | `POSTHOG_ID_SALT` | HMAC key for family / group-chat ids | unset → launch events skipped |
 | `POSTHOG_PRODUCT_EVENTS_ENABLED` | Launch product events | off (must be exactly `true`) |
 | `POSTHOG_ERROR_TRACKING_ENABLED` | `$exception` + `send_failed` / `message_unanswered` / `turn_failed` / `registration_run_failed` | off (must be exactly `true`) |
@@ -100,7 +103,7 @@ A value that is not a code arrives as `unclassified`. The same flag posts a week
 
 ## Error events
 
-Gated by `POSTHOG_ERROR_TRACKING_ENABLED`. Each also records a redacted `$exception` (class + frames, no message).
+Gated by `POSTHOG_ERROR_TRACKING_ENABLED`. Each also records a redacted `$exception` (class + frames, no message). An agent failure's type and fingerprint are `AgentError_<lane>_<reason>` and its value is `<lane>/<reason>` (`coach/apology_sent`), so a Slack issue title names the cause. Generic exceptions stay `type: redacted`.
 
 | Event | When | Properties |
 | --- | --- | --- |

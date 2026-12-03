@@ -2,7 +2,7 @@
 
 import { type CSSProperties, useState } from 'react';
 import { POSTHOG_MASK_INPUT_SELECTOR } from '~/lib/analytics/posthog-provider';
-import { LOGIN_PAGE_COPY } from '~/lib/signup/login-link/page-copy';
+import { LOGIN_PAGE_COPY, SPENT_LINK_LINE } from '~/lib/signup/login-link/page-copy';
 
 interface VaultProps {
   code: string;
@@ -228,8 +228,7 @@ export function SavedScreen({ host, smsHref }: { host: string; smsHref: string |
 export function GoneScreen() {
   return (
     <main style={page}>
-      <h1 style={{ ...heading, fontSize: 28 }}>{LOGIN_PAGE_COPY.goneTitle}</h1>
-      <p style={{ margin: 0, opacity: 0.75 }}>{LOGIN_PAGE_COPY.goneBody}</p>
+      <h1 style={{ ...heading, fontSize: 28 }}>{SPENT_LINK_LINE}</h1>
     </main>
   );
 }

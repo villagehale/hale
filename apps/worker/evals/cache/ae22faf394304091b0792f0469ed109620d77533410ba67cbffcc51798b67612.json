@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The item is a clinic prompt saying Léo's 18-month vaccines and checkup are due and asking the parent to book them, which makes it a child's due-prompt and so kid. The classifier's reason says exactly this in one short clause and adds nothing the item does not support.",
+    "score": 5
+  }
+}

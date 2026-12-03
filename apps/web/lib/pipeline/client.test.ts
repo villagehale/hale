@@ -22,7 +22,7 @@ import {
  */
 describe('the anthropic client budgets', () => {
   beforeAll(() => {
-    process.env.ANTHROPIC_API_KEY ??= 'test-key-not-used-no-request-is-made';
+    process.env.ANTHROPIC_API_KEY = 'test-key-not-used-no-request-is-made';
   });
 
   const asClient = (c: unknown) => c as Anthropic;

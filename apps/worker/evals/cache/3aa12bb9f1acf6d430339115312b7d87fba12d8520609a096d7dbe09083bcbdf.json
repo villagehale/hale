@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is a single plain clause. It names what the item is, a baby shower for another adult, and that is exactly the rule's case of a shower for another adult being the parent's own. It supports the adult verdict without inventing any facts.",
+    "score": 5
+  }
+}

@@ -414,14 +414,14 @@ describe('the ask', () => {
     expect(posted.join(' ')).toContain('moment reply');
   });
 
-  it('a run notice the writer cannot write sends nothing and pages #ops', async () => {
+  it('a run notice the writer cannot write sends nothing; the sweep owns the page', async () => {
     const posted = stubOps();
     const f = await household();
     const offerId = await askedAndSent(f);
     await yes(f, YES);
     const row = await termsRow(offerId);
     const send = vi.fn();
-    // Hardened, the run pages this and the notifier does not.
+    // The notifier does not page. The sweep pages registration_notice_failed after plan_finished.
     vi.stubEnv(HARDENING, '');
     const notify = createPlanNotifier(db.database, {
       writer: { write: async () => null },
@@ -446,8 +446,7 @@ describe('the ask', () => {
     });
     expect(outcome).toBe('failed');
     expect(send).not.toHaveBeenCalled();
-    expect(posted.join(' ')).toContain('registration_text_unwritten');
-    expect(posted.join(' ')).toContain('moment run_notice');
+    expect(posted.join(' ')).not.toContain('registration_text_unwritten');
   });
 
   it('a one-shot hand-back the writer cannot write sends nothing and pages #ops', async () => {
@@ -2280,7 +2279,7 @@ describe('a class whose page states no price', () => {
     });
 
     const written: PlanReplyFacts[] = [];
-    // Hardened, the run pages this and the notifier does not.
+    // The notifier does not page. The sweep pages registration_notice_failed after plan_finished.
     vi.stubEnv(HARDENING, '');
     const notify = createPlanNotifier(db.database, {
       writer: {
@@ -2298,7 +2297,7 @@ describe('a class whose page states no price', () => {
     expect(written[0]?.maxPriceCents).toBeNull();
     expect(written[0]?.terms?.unread).toContain('price');
     expect(written[0]?.terms?.free).toBe(false);
-    expect(posted.join(' ')).toContain('registration_text_unwritten');
+    expect(posted.join(' ')).not.toContain('registration_text_unwritten');
   });
 
   it('a later text about a held plan states no maximum', async () => {
@@ -2511,7 +2510,7 @@ describe('a class that needs something first', () => {
     });
 
     const written: PlanReplyFacts[] = [];
-    // Hardened, the run pages this and the notifier does not.
+    // The notifier does not page. The sweep pages registration_notice_failed after plan_finished.
     vi.stubEnv(HARDENING, '');
     const notify = createPlanNotifier(db.database, {
       writer: {
@@ -2531,7 +2530,7 @@ describe('a class that needs something first', () => {
       liveBrowser: true,
     });
     expect(written[0]?.terms?.prerequisite.required).toBe('yes');
-    expect(posted.join(' ')).toContain('registration_text_unwritten');
+    expect(posted.join(' ')).not.toContain('registration_text_unwritten');
   });
 
   describe('stated only in the words of a course page', () => {

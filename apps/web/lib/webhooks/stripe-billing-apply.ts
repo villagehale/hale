@@ -1,6 +1,8 @@
 import { type Database, schema } from '@hale/db';
+import { planV2Enabled } from '@hale/flags';
 import type { PlanTier } from '@hale/types';
 import { and, eq } from 'drizzle-orm';
+import { grantedPlanTier } from '~/lib/billing/comp-entitlement';
 import {
   stripeBillingRevokeEnabled,
   stripeClearDeletedSubscriptionEnabled,
@@ -154,6 +156,8 @@ export interface ApplyStripeBillingDeps {
   }) => Promise<OpsPageOutcome | undefined>;
   /** Test seam for the refused-Stripe and refund-pending pages. */
   pageDeps?: FailurePageDeps;
+  /** Overrides the plan_v2 read. Omitted reads `planV2Enabled`. */
+  planV2?: boolean;
 }
 
 export async function applyStripeBillingEvent(
@@ -169,7 +173,8 @@ export async function applyStripeBillingEvent(
   }
   const now = paidEventOccurredAt(event, deps.now ?? new Date());
   const env = deps.env ?? process.env;
-  const priceDecision = decidePaidSessionGrant(event, now, env);
+  const planV2 = deps.planV2 ?? (await planV2Enabled(env));
+  const priceDecision = decidePaidSessionGrant(event, now, env, { planV2 });
   if (priceDecision.status === 'disallowed') {
     return markRefundReady(event, eventId, priceDecision, database, priceTierMap, deps);
   }
@@ -191,14 +196,15 @@ export async function applyStripeBillingEvent(
       return applyChargeRevoke(event, eventId, revoke, database, deps);
     }
   }
-  const tier = planTierFromStripeEvent(event, priceTierMap, tierOptions);
-  if (tier === null) {
+  const eventTier = planTierFromStripeEvent(event, priceTierMap, tierOptions);
+  if (eventTier === null) {
     return { status: 'no_tier' };
   }
   const familyId = familyIdFromStripeEvent(event);
   if (!familyId) {
     return { status: 'unbound' };
   }
+  const tier = grantedPlanTier(familyId, eventTier);
 
   const refs = stripeRefsFromStripeEvent(event);
   const clearDeletedSubscription =
@@ -665,9 +671,27 @@ async function applyChargeRevoke(
 
       const claimed = await claimEvent(tx, eventId);
       if (!claimed) return { status: 'duplicate' };
+      const nextTier = grantedPlanTier(familyId, 'free');
+      if (nextTier === current.planTier) {
+        await tx.insert(schema.auditLog).values({
+          familyId,
+          actor: 'system',
+          actionTaken: 'billing_refunded',
+          targetTable: 'families',
+          targetId: familyId,
+          after: {
+            planTier: current.planTier,
+            source: 'stripe',
+            stripeEventId: eventId,
+            reason: 'comp_held',
+            tierChanged: false,
+          },
+        });
+        return { status: 'kept', reason: 'plan_unchanged' };
+      }
       await tx
         .update(schema.families)
-        .set({ planTier: 'free', updatedAt: new Date() })
+        .set({ planTier: nextTier, updatedAt: new Date() })
         .where(eq(schema.families.id, familyId));
       await tx.insert(schema.auditLog).values({
         familyId,
@@ -677,13 +701,13 @@ async function applyChargeRevoke(
         targetId: familyId,
         before: { planTier: current.planTier },
         after: {
-          planTier: 'free',
+          planTier: nextTier,
           source: 'stripe',
           stripeEventId: eventId,
           reason: decision.kind,
         },
       });
-      return { status: 'applied', tier: 'free' };
+      return { status: 'applied', tier: nextTier };
     })
     .then(async (result): Promise<ApplyStripeBillingResult> => {
       if (result.status === 'leave_unresolved') {

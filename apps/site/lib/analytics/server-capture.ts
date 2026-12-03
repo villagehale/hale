@@ -6,9 +6,10 @@ import {
   PRICING_HEADLINE_KEY,
   type PricingHeadline,
   analyticsDistinctId,
+  analyticsFallbackId,
   checkoutJoin,
-  checkoutPersonId,
   parseAttribution,
+  splitAnalyticsTransport,
 } from '@hale/types';
 import type { ConsentChoice } from '~/lib/site/consent';
 import { siteCheckoutAnalyticsEnabled } from './checkout-analytics';
@@ -85,6 +86,7 @@ async function deliverSiteEvent(input: {
   event: CapturedEvent;
   distinctId: string;
   properties?: Record<string, unknown>;
+  set?: Record<string, unknown>;
   personProfile?: boolean;
   env?: Env;
   fetchImpl?: typeof fetch;
@@ -99,8 +101,15 @@ async function deliverSiteEvent(input: {
     return 'not_configured';
   }
   if (!isCaptureDistinctId(input.distinctId)) return 'refused';
-  const safe = buildEvent(input.event, input.properties ?? {}).properties;
-  const properties: Record<string, unknown> = { ...safe, $geoip_disable: true };
+  const lifted = splitAnalyticsTransport(input.properties ?? {});
+  const safe = buildEvent(input.event, lifted.properties).properties;
+  const set = input.set ? buildEvent(input.event, input.set).properties : null;
+  const properties: Record<string, unknown> = {
+    ...safe,
+    ...lifted.transport,
+    $geoip_disable: true,
+  };
+  if (set && Object.keys(set).length > 0) properties.$set = set;
   if (input.personProfile === false) properties.$process_person_profile = false;
   return postCapture(
     {
@@ -180,6 +189,14 @@ export async function captureSiteCheckoutStarted(input: {
   pricingHeadline?: PricingHeadline | null;
   /** Put on the event and on the Stripe session, so the paid events join this one. */
   checkoutRef?: string | null;
+  /** Person key when the click had no browser id. Not a `cs:` hash. */
+  analyticsFallbackId?: string | null;
+  /** True when the click had no browser distinct id and session id. */
+  identityFallback?: boolean;
+  /** Internal or test traffic, including a click with no browser session. */
+  internal?: boolean;
+  ip?: string | null;
+  userAgent?: string | null;
   env?: Env;
   fetchImpl?: typeof fetch;
 }): Promise<SiteCaptureOutcome> {
@@ -191,22 +208,15 @@ export async function captureSiteCheckoutStarted(input: {
     }
     return 'flag_off';
   }
-  const person = checkoutPersonId(input.sessionId);
-  if (!person) {
-    console.info('analytics: checkout_started skipped', { reason: 'invalid_session' });
+  const browser = input.identityFallback ? null : analyticsDistinctId(input.analyticsDistinctId);
+  const fallback = browser ? null : analyticsFallbackId(input.analyticsFallbackId);
+  const distinctId = browser ?? fallback;
+  if (!distinctId) {
+    console.info('analytics: checkout_started skipped', { reason: 'no_identity' });
     return 'refused';
   }
-  const fetchImpl = input.fetchImpl ?? fetch;
-  const browser = analyticsDistinctId(input.analyticsDistinctId);
-  if (browser) {
-    await aliasSitePerson({
-      distinctId: browser,
-      alias: person,
-      purpose: 'checkout',
-      env,
-      fetchImpl,
-    });
-  }
+  const identityFallback = !browser;
+  const internal = input.internal === true || identityFallback;
   const properties: Record<string, unknown> = {
     plan: input.plan,
     tier: input.tier,
@@ -215,12 +225,18 @@ export async function captureSiteCheckoutStarted(input: {
     currency: input.currency,
     region: input.region,
     ...parseAttribution(input.attribution),
-    ...checkoutJoin({
-      [ANALYTICS_DISTINCT_ID_KEY]: input.analyticsDistinctId,
-      [ANALYTICS_SESSION_ID_KEY]: input.analyticsSessionId,
-      [CHECKOUT_REF_KEY]: input.checkoutRef,
-      [PRICING_HEADLINE_KEY]: input.pricingHeadline,
-    }),
+    ...(browser
+      ? checkoutJoin({
+          [ANALYTICS_DISTINCT_ID_KEY]: input.analyticsDistinctId,
+          [ANALYTICS_SESSION_ID_KEY]: input.analyticsSessionId,
+          [CHECKOUT_REF_KEY]: input.checkoutRef,
+          [PRICING_HEADLINE_KEY]: input.pricingHeadline,
+        })
+      : {}),
+    ...(identityFallback ? { identity_fallback: true } : {}),
+    ...(internal ? { is_internal: true } : {}),
+    ...(input.ip ? { $ip: input.ip } : {}),
+    ...(input.userAgent ? { $raw_user_agent: input.userAgent } : {}),
   };
   if (typeof input.amount === 'number' && Number.isFinite(input.amount) && input.amount >= 0) {
     properties.amount = input.amount;
@@ -228,10 +244,11 @@ export async function captureSiteCheckoutStarted(input: {
   }
   return deliverSiteEvent({
     event: 'checkout_started',
-    distinctId: person,
+    distinctId,
     properties,
+    ...(internal ? { set: { is_internal: true } } : {}),
     env,
-    fetchImpl,
+    fetchImpl: input.fetchImpl ?? fetch,
   });
 }
 

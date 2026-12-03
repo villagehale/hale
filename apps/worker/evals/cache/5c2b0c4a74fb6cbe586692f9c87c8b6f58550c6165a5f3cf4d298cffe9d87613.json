@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause. It says the item is a book club meeting, which is a fair reading, and that this is the parent's own social plan, which supports the adult verdict. Calling it the parent's own is reasonable since a book club is not an activity for an 18-month-old, though the reason does not mention the age.",
+    "score": 5
+  }
+}

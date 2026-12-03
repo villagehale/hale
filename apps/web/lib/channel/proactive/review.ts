@@ -16,6 +16,7 @@ import {
   or,
   sql,
 } from 'drizzle-orm';
+import { captureAgentError, thrownCause } from '~/lib/analytics/server-capture';
 import { schoolBreakEnabled } from '~/lib/care/school-break/flag';
 import {
   WEEKDAY_AFTER_SCHOOL_TEMPLATE_KEY,
@@ -40,7 +41,7 @@ import {
   householdCopies,
 } from '~/lib/channel/linq/family-outbound';
 import type { ListChatHandles } from '~/lib/channel/linq/roster';
-import { listLinqParticipantHandles } from '~/lib/channel/linq/transport';
+import { LinqSendError, listLinqParticipantHandles } from '~/lib/channel/linq/transport';
 import { onCheckbackClock } from '~/lib/channel/next-day-checkback/clock';
 import {
   type OpenAskClosedReason,
@@ -191,12 +192,17 @@ export interface ProactiveReviewSummary {
 export interface ProactiveReviewDeps {
   client: AgentClient | null;
   transport: ChannelTransport;
-  decide(input: { snapshot: FamilySnapshot; client: AgentClient | null }): Promise<DecideResult>;
+  decide(input: {
+    snapshot: FamilySnapshot;
+    client: AgentClient | null;
+    familyId?: string;
+  }): Promise<DecideResult>;
   compose(input: {
     items: readonly ToolCandidate[];
     client: AgentClient | null;
     language?: string | null;
     recentTexts?: readonly string[];
+    familyId?: string;
   }): Promise<WriterResult>;
   buildGate(database: Database): OutboundGatePorts;
   resolveSendablePhone(database: Database, parentUserId: string): Promise<string | null>;
@@ -525,6 +531,15 @@ export async function runProactiveReview(
       summary.failed += 1;
       // Never the message: a postgres-js message can carry a constraint's key values.
       console.error({ err: errorLabel(err), familyId }, 'proactive review: family failed');
+      const cause = thrownCause(err);
+      await captureAgentError({
+        lane: 'proactive',
+        reason: err instanceof LinqSendError ? 'send_failed' : cause.reason,
+        familyId,
+        stage: 'review',
+        ...(cause.httpStatus !== undefined ? { httpStatus: cause.httpStatus } : {}),
+        ...(cause.pgCode ? { pgCode: cause.pgCode } : {}),
+      });
     }
   }
   if (guards) await pageDeciderFailures(database, deps, budget.failures);
@@ -1207,7 +1222,11 @@ async function reviewFamily(
     mode,
     now,
   });
-  const { decision, skipped, failure } = await deps.decide({ snapshot, client: deps.client });
+  const { decision, skipped, failure } = await deps.decide({
+    snapshot,
+    client: deps.client,
+    familyId,
+  });
   if (!decision) {
     summary.skipped += 1;
     // A call that failed or did not parse still handed the snapshot to the model. In
@@ -1334,6 +1353,13 @@ async function reviewFamily(
       decision: 'hold',
       holdUntil: null,
       now,
+    });
+    await captureAgentError({
+      lane: 'proactive',
+      reason: 'send_late',
+      familyId,
+      ...(ids[0] ? { incidentId: ids[0] } : {}),
+      stage: 'hold_past_last_send',
     });
     await audit(database, familyId, 'proactive_cadence_skipped', {
       reason: 'hold_past_last_send',
@@ -1510,8 +1536,9 @@ async function sendChosen(
   );
   const chosen = await holdSecondQuestions(database, familyId, ready, now, summary);
   if (chosen.length === 0) return;
-  // Nothing in the queue is time-critical (those send immediately), so a flagged line
-  // holds the whole batch.
+  // Same-day email and calendar alerts — an event that starts before the next local
+  // morning — send on their own path and never sit in this queue. What remains can
+  // wait, so a flagged line holds the whole batch.
   const lineHold = await deps.lineHold(database);
   if (lineHold !== null) {
     await holdByName(database, familyId, chosen, lineHold, now);
@@ -1627,6 +1654,7 @@ async function sendChosen(
         items: [...distinct.values()],
         client: deps.client,
         language,
+        familyId,
         ...(recentTexts.length > 0 ? { recentTexts } : {}),
       });
       writtenFor.set(setKey, written);
@@ -1679,6 +1707,18 @@ async function sendChosen(
       now,
     });
     if (delivered.status !== 'sent') {
+      if (delivered.status === 'skipped') {
+        await captureAgentError({
+          lane: 'proactive',
+          reason: 'send_failed',
+          familyId,
+          ...(copy.items[0] ? { incidentId: copy.items[0].id } : {}),
+          stage: 'send',
+          // The transport capture already paged this refusal. not_configured
+          // does not page, and must not page once per family from here either.
+          paged: true,
+        });
+      }
       await holdByName(database, familyId, copy.items, deliveryHold(delivered.reason), now);
       summary.held += 1;
       continue;

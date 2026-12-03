@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason says what the item is (a hotel booking) and correctly notes that it gives no guest count and names no child, which under the trip rule leaves it unsure; it is one plain clause, supported by the text, and matches the verdict.",
+    "score": 5
+  }
+}

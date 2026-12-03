@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason correctly reads this as a booked pediatric checkup naming Wren, the 18-month-old, which supports the kid verdict. It is one plain clause and adds no unsupported facts. It stays close to the title and does not spell out why a child's checkup makes the item kid, so it falls slightly short of a 5.",
+    "score": 4
+  }
+}

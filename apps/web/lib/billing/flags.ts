@@ -3,7 +3,7 @@
  * Nothing in PostHog may turn a payment or an ads conversion on (PAYMENT_ENV_ONLY).
  */
 
-import { isEnabled } from '@hale/flags';
+import { isEnabled, paymentEnvEnabled } from '@hale/flags';
 
 export const HOLIDAY_PROMO_ENABLED_ENV = 'HOLIDAY_PROMO_ENABLED';
 export const PROMO_NEW_VISITOR_CHECKOUT_ENABLED_ENV = 'PROMO_NEW_VISITOR_CHECKOUT_ENABLED';
@@ -116,6 +116,14 @@ export function duplicatePurchaseRecancelEnabled(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
   return isEnabled('duplicate-purchase-recancel', undefined, env);
+}
+
+/**
+ * Family+ is sold only while this is exactly `true`. Env-only, so nothing in
+ * PostHog can turn it on. Off in production until Gate 1. `true\n` stays off.
+ */
+export function familyPlusEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return paymentEnvEnabled('FAMILY_PLUS_ENABLED', undefined, env);
 }
 
 export function stripeClearDeletedSubscriptionEnabled(

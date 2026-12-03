@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause that correctly identifies the item as a childcare receipt from a daycare. It ties that to the rule on money about the kids, which supports the kid verdict, and it adds no facts the item does not support.",
+    "score": 5
+  }
+}

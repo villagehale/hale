@@ -14,6 +14,7 @@ import { POLICY_VERSION } from '~/lib/consent';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import type { CalendarChange } from '~/lib/integrations/calendar-alert';
+import { stubbedCalendarJudge } from '~/lib/testing/kid-judge-client';
 import { type TestDb, createTestDb } from '~/lib/testing/pglite';
 import { recordSeatGrant } from '~/lib/testing/seat-grant';
 
@@ -428,6 +429,7 @@ describe('group onboarding v2 — Hale joins a family group', () => {
       changes: [calendarChange('swim', 'Maya swim lessons', '2026-10-08T22:00:00.000Z')],
       seeding: false,
       now: NOW,
+      kidJudge: stubbedCalendarJudge(NOW),
     });
     expect(wire.group).toHaveLength(3);
     await expect(
@@ -473,6 +475,7 @@ describe('group onboarding v2 — Hale joins a family group', () => {
       changes: [calendarChange('dentist', 'Dentist', '2026-10-09T15:00:00.000Z')],
       seeding: false,
       now: NOW,
+      kidJudge: stubbedCalendarJudge(NOW),
     });
     expect(wire.group).toHaveLength(4);
     const kidLine = wire.groupText()[3] ?? '';
@@ -502,6 +505,7 @@ describe('group onboarding v2 — Hale joins a family group', () => {
       changes: [calendarChange('piano', 'Maya piano', '2026-10-10T19:00:00.000Z')],
       seeding: false,
       now: NEXT_DAY,
+      kidJudge: stubbedCalendarJudge(NEXT_DAY),
     });
     expect(wire.group).toHaveLength(5);
 
@@ -555,6 +559,7 @@ describe('group onboarding v2 — Hale joins a family group', () => {
       ],
       seeding: false,
       now: NOW,
+      kidJudge: stubbedCalendarJudge(NOW),
     });
 
     // Positive control: the same narration did reach the group, with the younger child's event.

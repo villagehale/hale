@@ -16,7 +16,6 @@ import {
 } from './group-coparent-copy';
 import {
   type BusyBlock,
-  classifyKidCalendarItem,
   formatDay,
   formatTime,
   kidMailboxSubject,
@@ -74,22 +73,6 @@ async function notices(blocks: BusyBlock[], now = NOW) {
 function when(date: Date): { day: string; time: string } {
   return { day: formatDay(date, ZONE, 'en'), time: formatTime(date, ZONE, 'en') };
 }
-
-describe('classifyKidCalendarItem', () => {
-  it('shares a class, a child name, and a gymnastics session', () => {
-    expect(classifyKidCalendarItem({ title: 'Maya gymnastics', childNames: ['Maya'] })).toBe(true);
-    expect(classifyKidCalendarItem({ title: 'swim class', childNames: [] })).toBe(true);
-    expect(classifyKidCalendarItem({ title: 'school pickup', childNames: [] })).toBe(true);
-  });
-
-  it('does not treat a parent meeting or the word classic as a class', () => {
-    expect(
-      classifyKidCalendarItem({ title: 'Quarterly budget review', childNames: ['Maya'] }),
-    ).toBe(false);
-    expect(classifyKidCalendarItem({ title: 'classic rock night', childNames: [] })).toBe(false);
-    expect(classifyKidCalendarItem({ title: '', childNames: ['Maya'] })).toBe(false);
-  });
-});
 
 describe('kidMailboxSubject', () => {
   it('returns nothing from a subject, a sender, or a body', () => {

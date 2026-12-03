@@ -1,3 +1,5 @@
+import { PLAN_V2_PRICE_ENV } from './plan-v2-prices.js';
+
 /**
  * Idempotent Stripe price bootstrap for the 2026 holiday promo.
  *
@@ -595,4 +597,174 @@ export function stripeCatalogApiFromSecret(
       };
     },
   };
+}
+
+/** A Stripe test secret. A live key (`sk_live_` / `rk_live_`) is refused. */
+export function stripeSecretIsTestMode(secret: string): boolean {
+  const key = secret.trim();
+  return (
+    (key.startsWith('sk_test_') || key.startsWith('rk_test_')) && key.length > 'sk_test_'.length
+  );
+}
+
+export const FAMILY_V2_PRODUCT_NAME = 'Hale Family';
+export const FAMILY_PLUS_V2_PRODUCT_NAME = 'Hale Family+';
+
+const FAMILY_V2_PRODUCT = { plan: 'v2', tier: 'family' } as const;
+const FAMILY_PLUS_V2_PRODUCT = { plan: 'v2', tier: 'family_plus' } as const;
+
+interface PlanV2PriceSpec {
+  envName: string;
+  cents: number;
+  currency: 'cad' | 'usd';
+  interval: 'month' | 'year';
+  lookupKey: string;
+  product: 'family' | 'familyPlus';
+  sku: string;
+}
+
+/**
+ * The ten plan_v2 Prices. Founding is a Price on Hale Family, not a coupon
+ * and not a separate product. Amounts are cents. Checkout never reads them.
+ */
+export const PLAN_V2_PRICE_SPECS: readonly PlanV2PriceSpec[] = [
+  {
+    envName: PLAN_V2_PRICE_ENV.family_monthly.CAD,
+    cents: 1500,
+    currency: 'cad',
+    interval: 'month',
+    lookupKey: 'hale_v2_family_monthly_cad',
+    product: 'family',
+    sku: 'family_monthly',
+  },
+  {
+    envName: PLAN_V2_PRICE_ENV.family_monthly.USD,
+    cents: 1200,
+    currency: 'usd',
+    interval: 'month',
+    lookupKey: 'hale_v2_family_monthly_usd',
+    product: 'family',
+    sku: 'family_monthly',
+  },
+  {
+    envName: PLAN_V2_PRICE_ENV.family_annual.CAD,
+    cents: 12900,
+    currency: 'cad',
+    interval: 'year',
+    lookupKey: 'hale_v2_family_annual_cad',
+    product: 'family',
+    sku: 'family_annual',
+  },
+  {
+    envName: PLAN_V2_PRICE_ENV.family_annual.USD,
+    cents: 9900,
+    currency: 'usd',
+    interval: 'year',
+    lookupKey: 'hale_v2_family_annual_usd',
+    product: 'family',
+    sku: 'family_annual',
+  },
+  {
+    envName: PLAN_V2_PRICE_ENV.family_plus_monthly.CAD,
+    cents: 2900,
+    currency: 'cad',
+    interval: 'month',
+    lookupKey: 'hale_v2_family_plus_monthly_cad',
+    product: 'familyPlus',
+    sku: 'family_plus_monthly',
+  },
+  {
+    envName: PLAN_V2_PRICE_ENV.family_plus_monthly.USD,
+    cents: 2400,
+    currency: 'usd',
+    interval: 'month',
+    lookupKey: 'hale_v2_family_plus_monthly_usd',
+    product: 'familyPlus',
+    sku: 'family_plus_monthly',
+  },
+  {
+    envName: PLAN_V2_PRICE_ENV.family_plus_annual.CAD,
+    cents: 24900,
+    currency: 'cad',
+    interval: 'year',
+    lookupKey: 'hale_v2_family_plus_annual_cad',
+    product: 'familyPlus',
+    sku: 'family_plus_annual',
+  },
+  {
+    envName: PLAN_V2_PRICE_ENV.family_plus_annual.USD,
+    cents: 19900,
+    currency: 'usd',
+    interval: 'year',
+    lookupKey: 'hale_v2_family_plus_annual_usd',
+    product: 'familyPlus',
+    sku: 'family_plus_annual',
+  },
+  {
+    envName: PLAN_V2_PRICE_ENV.founding_family_annual.CAD,
+    cents: 5900,
+    currency: 'cad',
+    interval: 'year',
+    lookupKey: 'hale_v2_founding_family_annual_cad',
+    product: 'family',
+    sku: 'founding_family_annual',
+  },
+  {
+    envName: PLAN_V2_PRICE_ENV.founding_family_annual.USD,
+    cents: 3900,
+    currency: 'usd',
+    interval: 'year',
+    lookupKey: 'hale_v2_founding_family_annual_usd',
+    product: 'family',
+    sku: 'founding_family_annual',
+  },
+];
+
+export interface PlanV2PriceSet {
+  prices: Array<{ envName: string; priceId: string }>;
+  created: string[];
+  wouldCreate: string[];
+}
+
+export async function ensurePlanV2Prices(
+  api: StripeCatalogApi,
+  options: { apply?: boolean } = {},
+): Promise<PlanV2PriceSet> {
+  const apply = options.apply !== false;
+  const prices = await api.listPrices();
+  const products = await api.listProducts();
+  const created: string[] = [];
+  const wouldCreate: string[] = [];
+  const familyProductId = await ensureProduct(
+    api,
+    products,
+    FAMILY_V2_PRODUCT_NAME,
+    { ...FAMILY_V2_PRODUCT },
+    apply,
+  );
+  const plusProductId = await ensureProduct(
+    api,
+    products,
+    FAMILY_PLUS_V2_PRODUCT_NAME,
+    { ...FAMILY_PLUS_V2_PRODUCT },
+    apply,
+  );
+  const resolved: Array<{ envName: string; priceId: string }> = [];
+  for (const spec of PLAN_V2_PRICE_SPECS) {
+    const priceId = await ensurePrice(api, prices, created, wouldCreate, apply, spec.envName, {
+      productId: spec.product === 'family' ? familyProductId : plusProductId,
+      currency: spec.currency,
+      unitAmount: spec.cents,
+      interval: spec.interval,
+      lookupKey: spec.lookupKey,
+      metadata: { plan: 'v2', sku: spec.sku, currency: spec.currency },
+    });
+    if (priceId) resolved.push({ envName: spec.envName, priceId });
+  }
+  return { prices: resolved, created, wouldCreate };
+}
+
+/** ENV=price_… for every id this run resolved. Empty ids (a dry-run create) are omitted. */
+export function formatPlanV2PriceIds(result: PlanV2PriceSet): string {
+  return result.prices.map((row) => `${row.envName}=${row.priceId}`).join('\n');
 }

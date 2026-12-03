@@ -1,5 +1,5 @@
 import { type Database, schema } from '@hale/db';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { coachBubblesEnabled } from '~/lib/channel/coach/bubbles';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { acceptedStatus } from '~/lib/channel/ledger';
@@ -20,10 +20,6 @@ import { threadProactiveMessage } from '~/lib/channel/thread';
 import { resolveSendablePhone } from '~/lib/channels/sms-consent-core';
 import { pageOps } from '~/lib/monitoring/failure-page';
 import { runBrowserUsePlanForMode } from '../browser-use/assisted-engine';
-import {
-  browserUseSignupHardeningEnabled,
-  registrationMonthlySpendCapEnabled,
-} from '../browser-use/flag';
 import { liveViewUrl } from '../browser-use/live-view';
 import { releasePlanRun, settleBrowserUsePlanPayment } from '../browser-use/plan-engine';
 import type { ReceiptResult } from '../browser-use/receipt';
@@ -170,18 +166,8 @@ export function createPlanNotifier(
     });
     if (text === null) {
       console.warn({ offerId: notice.offerId, code: 'unwritten' }, 'signup plans: notice failed');
-      // Hardened (VIL-825), the run pages every text that failed, whatever it failed on.
-      if (
-        !browserUseSignupHardeningEnabled() &&
-        (terms ||
-          (notice.detail === 'spend_reserve_reached' && registrationMonthlySpendCapEnabled()))
-      ) {
-        await pageOps(database, {
-          site: 'registration_text_unwritten',
-          facts: { moment: 'run_notice' },
-          ref: notice.offerId,
-        });
-      }
+      // The run pages. A page from here would land before plan_finished, and a second
+      // site would tell #ops twice.
       return 'failed';
     }
     const body = planReplyBody(text, live ?? (confirmed ? null : offer.registrationUrl));
@@ -320,23 +306,64 @@ async function deliverReceipt(
 }
 
 /**
- * VIL-825 · the row that holds this text's claim was never sent: its attempt was refused, or
- * died before the transport answered. The text is not tried again, and it is not `sent`.
+ * VIL-749 / VIL-874. One ledger row per plan notice.
+ * A provider id or a send time means Linq accepted it: never send again.
+ * `unconfirmed:` or `retried` means this process will not try a third time.
+ * Anything else never reached an acceptance, so it may be sent once.
  */
-async function claimNeverSent(database: Database, notice: PlanOutcomeNotice): Promise<boolean> {
-  if (!browserUseSignupHardeningEnabled()) return false;
+async function claimPlanNotice(
+  database: Database,
+  notice: PlanOutcomeNotice,
+): Promise<{ action: 'send'; id: string } | { action: 'accepted' } | { action: 'stop' }> {
   const messages = schema.channelMessages;
-  const [row] = await database
-    .select({ sentAt: messages.sentAt })
+  const dedupeKey = `${PLAN_NOTICE_TEMPLATE}:${notice.offerId}`;
+  const [inserted] = await database
+    .insert(messages)
+    .values({
+      familyId: notice.familyId,
+      parentUserId: notice.parentUserId,
+      channel: 'sms',
+      direction: 'out',
+      category: 'reply',
+      templateKey: PLAN_NOTICE_TEMPLATE,
+      dedupeKey,
+      status: 'queued',
+      sentAt: null,
+    })
+    .onConflictDoNothing()
+    .returning({ id: messages.id });
+  if (inserted) return { action: 'send', id: inserted.id };
+  const [prior] = await database
+    .select({
+      id: messages.id,
+      sentAt: messages.sentAt,
+      providerMessageId: messages.providerMessageId,
+      errorCode: messages.errorCode,
+    })
     .from(messages)
+    .where(and(eq(messages.familyId, notice.familyId), eq(messages.dedupeKey, dedupeKey)))
+    .limit(1);
+  if (!prior) return { action: 'stop' };
+  if (prior.providerMessageId || prior.sentAt) return { action: 'accepted' };
+  const code = prior.errorCode ?? '';
+  if (code.startsWith('unconfirmed:') || code === 'retried') return { action: 'stop' };
+  const [taken] = await database
+    .update(messages)
+    .set({ errorCode: 'retried' })
     .where(
       and(
+        eq(messages.id, prior.id),
         eq(messages.familyId, notice.familyId),
-        eq(messages.dedupeKey, `${PLAN_NOTICE_TEMPLATE}:${notice.offerId}`),
+        isNull(messages.sentAt),
+        isNull(messages.providerMessageId),
+        prior.errorCode === null
+          ? isNull(messages.errorCode)
+          : eq(messages.errorCode, prior.errorCode),
       ),
     )
-    .limit(1);
-  return row?.sentAt === null;
+    .returning({ id: messages.id });
+  if (!taken) return { action: 'stop' };
+  return { action: 'send', id: taken.id };
 }
 
 async function deliverDirect(
@@ -346,22 +373,10 @@ async function deliverDirect(
   input: { body: string; to: string; now: Date },
 ): Promise<PlanNotice> {
   const messages = schema.channelMessages;
-  const [row] = await database
-    .insert(messages)
-    .values({
-      familyId: notice.familyId,
-      parentUserId: notice.parentUserId,
-      channel: 'sms',
-      direction: 'out',
-      category: 'reply',
-      templateKey: PLAN_NOTICE_TEMPLATE,
-      dedupeKey: `${PLAN_NOTICE_TEMPLATE}:${notice.offerId}`,
-      status: 'queued',
-      sentAt: null,
-    })
-    .onConflictDoNothing()
-    .returning({ id: messages.id });
-  if (!row) return (await claimNeverSent(database, notice)) ? 'failed' : 'sent';
+  const claimed = await claimPlanNotice(database, notice);
+  if (claimed.action === 'accepted') return 'sent';
+  if (claimed.action === 'stop') return 'failed';
+  const row = { id: claimed.id };
   const failed = async (code: string): Promise<PlanNotice> => {
     await database
       .update(messages)
@@ -390,7 +405,8 @@ async function deliverDirect(
       },
     );
   } catch (err) {
-    return failed(err instanceof Error ? err.constructor.name : 'send_threw');
+    // The transport may have accepted this. Same key, no second call (VIL-749).
+    return failed(`unconfirmed:${err instanceof Error ? err.constructor.name : 'send_threw'}`);
   }
   if (delivered instanceof AskOrderUnmarked) {
     // The transport was never called. A failed row under this key would make every later

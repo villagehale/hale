@@ -1,6 +1,8 @@
+import { readPlanV2 } from '@hale/flags';
 import { type BillingPeriod, resolveBlackFridayNow } from '@hale/types';
 import { NextResponse } from 'next/server';
 import { auth } from '~/auth';
+import { founderFamilyIdOrNull } from '~/lib/analytics/founder-family';
 import { cookieHeaderHasAnalyticsOptOut } from '~/lib/analytics/opt-out';
 import { adsContextFromRequest } from '~/lib/billing/ads-context';
 import { attributionFromRequest } from '~/lib/billing/attribution';
@@ -9,6 +11,7 @@ import { decideCheckoutCurrency, decideCheckoutTier } from '~/lib/billing/checko
 import { checkoutMarketingOrigin } from '~/lib/billing/checkout-session';
 import { createBillingCheckout } from '~/lib/billing/create-checkout';
 import { holidayPromoEnabled } from '~/lib/billing/flags';
+import { completePlanV2Checkout } from '~/lib/billing/plan-v2-checkout';
 import {
   foundingWindowOpen,
   isPromoAnnualSku,
@@ -28,8 +31,12 @@ const PERIODS: ReadonlySet<string> = new Set<BillingPeriod>(['monthly', 'annual'
 /**
  * POST /api/billing/checkout — founding / Plus Stripe Checkout for a signed-in family.
  *
+ * With plan_v2 on, this sells Family, founding Family, and Family+ (only while
+ * FAMILY_PLUS_ENABLED is exactly `true`). Plus, Max, promo, and BF are refused.
+ * With plan_v2 off the holiday path below is unchanged.
+ *
  * Dark unless HOLIDAY_PROMO_ENABLED is exactly `true` (404, same as the deleted
- * route). Currency comes from `x-vercel-ip-country`. With
+ * route) while plan_v2 is off. Currency comes from `x-vercel-ip-country`. With
  * CHECKOUT_SERVER_CURRENCY_ENABLED exactly `true`, only US → USD and CA → CAD
  * are charged, and a client currency never picks the price. The promo window
  * is enforced here, not in Stripe. Attribution from the hale_attr cookie,
@@ -38,6 +45,7 @@ const PERIODS: ReadonlySet<string> = new Set<BillingPeriod>(['monthly', 'annual'
  * STRIPE_WEBHOOK_SECRET is set and a signed event has been applied.
  */
 export async function POST(req: Request): Promise<Response> {
+  if ((await readPlanV2()).enabled) return postPlanV2(req);
   const session = await auth();
   const externalAuthId = session?.user?.id;
   const url = new URL(req.url);
@@ -155,6 +163,8 @@ export async function POST(req: Request): Promise<Response> {
       currency: selected.price.currency,
       attribution,
       adsContext,
+      analyticsCity: req.headers.get('x-vercel-ip-city'),
+      founderFamilyId: await founderFamilyIdOrNull(defaultDb()),
       externalAuthId,
       customerEmail: session.user?.email ?? null,
       database: defaultDb(),
@@ -176,4 +186,28 @@ export async function POST(req: Request): Promise<Response> {
   } catch {
     return NextResponse.json({ error: 'stripe_checkout_failed' }, { status: 502 });
   }
+}
+
+async function postPlanV2(req: Request): Promise<Response> {
+  const session = await auth();
+  const externalAuthId = session?.user?.id;
+  if (!externalAuthId) {
+    return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+  }
+  const familyId = await resolveFamilyForUser(externalAuthId, defaultDb());
+  if (!familyId) {
+    return NextResponse.json({ error: 'no_family' }, { status: 404 });
+  }
+  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  return completePlanV2Checkout({
+    req,
+    familyId,
+    externalAuthId,
+    customerEmail: session?.user?.email ?? null,
+    tierRaw: body?.tier,
+    periodRaw: body?.period,
+    expectedCurrency: body?.expectedCurrency,
+    body,
+    alreadyPaid: async () => NextResponse.json({ error: 'already_paid' }, { status: 409 }),
+  });
 }

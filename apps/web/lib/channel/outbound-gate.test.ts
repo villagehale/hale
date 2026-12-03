@@ -11,10 +11,12 @@ import {
   type ProactiveSendKind,
   assertProactiveSendAllowed,
   holdStatus,
+  nextLocalMorning,
   proactiveFloorClosedUntil,
   proactiveFloorOpensAt,
   proactiveQuietNow,
   quietAcrossZones,
+  startsBeforeNextLocalMorning,
 } from './outbound-gate.js';
 import { PROACTIVE_ROUTING } from './proactive/flag.js';
 
@@ -349,6 +351,42 @@ describe('proactiveFloorOpensAt — when the floor next opens', () => {
     expect(
       proactiveFloorOpensAt(new Date('2026-11-01T04:30:00Z'), 'America/Chicago').toISOString(),
     ).toBe('2026-11-01T14:00:00.000Z');
+  });
+});
+
+describe('nextLocalMorning — the morning an event is still "today" before', () => {
+  const TORONTO = 'America/Toronto';
+
+  it('is 08:00 tomorrow from the afternoon, and tomorrow again at 08:00 exactly', () => {
+    // 12:25 ET on Dec 2 2026. Tonight is still before the next morning.
+    expect(nextLocalMorning(new Date('2026-12-02T17:25:00.000Z'), TORONTO).toISOString()).toBe(
+      '2026-12-03T13:00:00.000Z',
+    );
+    expect(
+      startsBeforeNextLocalMorning(
+        new Date('2026-12-02T22:00:00.000Z'),
+        new Date('2026-12-02T17:25:00.000Z'),
+        TORONTO,
+      ),
+    ).toBe(true);
+    // 08:00 ET exactly: this morning has opened, so the next one is tomorrow.
+    expect(nextLocalMorning(new Date('2026-12-03T13:00:00.000Z'), TORONTO).toISOString()).toBe(
+      '2026-12-04T13:00:00.000Z',
+    );
+  });
+
+  it('is 08:00 this morning from before dawn, so a 5 p.m. event is not before it', () => {
+    // 07:59 ET. Quiet hours still hold; the next morning is in a minute.
+    expect(nextLocalMorning(new Date('2026-12-02T12:59:00.000Z'), TORONTO).toISOString()).toBe(
+      '2026-12-02T13:00:00.000Z',
+    );
+    expect(
+      startsBeforeNextLocalMorning(
+        new Date('2026-12-02T22:00:00.000Z'),
+        new Date('2026-12-02T12:59:00.000Z'),
+        TORONTO,
+      ),
+    ).toBe(false);
   });
 });
 

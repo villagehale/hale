@@ -1,5 +1,6 @@
 import { type Database, schema } from '@hale/db';
 import type { DeterministicHandler, HandlerContext, HandlerVerdict } from '../router/route';
+import { coachPathCanaryEnabled } from './coach-path';
 import { CANARY_ANSWERED_ACTION, isCanaryTurn } from './config';
 
 /**
@@ -33,6 +34,11 @@ export function inboundCanaryHandler(): DeterministicHandler {
       // probe that skipped it would stop covering the one stage between the
       // handlers and the coach.
       await ctx.openQuestions();
+
+      // On: this probe is a real coach turn. Claiming here would record reply: null
+      // and the cron would never see whether the coach answered. The flag is off
+      // unless COACH_PATH_CANARY_ENABLED is exactly true.
+      if (coachPathCanaryEnabled()) return { claimed: false };
 
       // The production text gate reads this id back. The build still serving
       // the domain does not write it, so a cron on that build cannot pass for

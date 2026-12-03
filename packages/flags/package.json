@@ -11,6 +11,11 @@
       "types": "./dist/index.d.ts",
       "browser": "./dist/browser.js",
       "default": "./dist/index.js"
+    },
+    "./plan-v2": {
+      "types": "./dist/plan-v2-read.d.ts",
+      "browser": "./dist/plan-v2-browser.js",
+      "default": "./dist/plan-v2-read.js"
     }
   },
   "scripts": {

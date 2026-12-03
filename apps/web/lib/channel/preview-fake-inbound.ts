@@ -3,7 +3,7 @@ import { type InboundMediaPart, classifyInboundMedia } from '~/lib/channel/inbou
 import { countedInbound, inboundOutcomeName } from '~/lib/channel/inbound-outcome';
 import { type InboundRouteDeps, routeInboundText } from '~/lib/channel/inbound-route';
 import { countUncapturedLedgerRows, readCapturedSends } from '~/lib/channel/preview-capture-store';
-import { previewCaptureRequested } from '~/lib/channel/preview-capture-transport';
+import { previewFakeInboundRefusal } from '~/lib/channel/preview-capture-transport';
 import {
   type GroupCaptureSink,
   PREVIEW_CHAT_PREFIX,
@@ -40,18 +40,7 @@ import { isSyntheticProbeNumber, normalizePhoneE164 } from '~/lib/channels/phone
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-export type FakeInboundRefusal = 'not_preview' | 'capture_off' | 'linq_configured' | 'secret_unset';
-
-export function previewFakeInboundRefusal(env: Env = process.env): FakeInboundRefusal | null {
-  if (env.VERCEL_ENV !== 'preview') return 'not_preview';
-  if (!previewCaptureRequested(env)) return 'capture_off';
-  const linqSet = (name: string) => (env[name] ?? '').trim().length > 0;
-  if (linqSet('LINQ_API_KEY') || linqSet('LINQ_FROM_E164') || linqSet('LINQ_WEBHOOK_SECRET')) {
-    return 'linq_configured';
-  }
-  if (!(env.PREVIEW_FAKE_INBOUND_SECRET ?? '').trim()) return 'secret_unset';
-  return null;
-}
+export { previewFakeInboundRefusal };
 
 function digest(value: string): Buffer {
   return createHash('sha256').update(value).digest();

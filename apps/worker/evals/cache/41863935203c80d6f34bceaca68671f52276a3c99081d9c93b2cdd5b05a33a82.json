@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause that names what the item is: a 4th birthday party for another child, Mila. It ties that to the kid verdict by saying the family's kids would attend. That matches the party-for-another-child rule, and Theo, who is about four, makes it fit. The reason invents nothing and does not just copy the title back.",
+    "score": 5
+  }
+}

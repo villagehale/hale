@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The item is a hotel booking confirmation. notMineHints lists 'a hotel stay', and the rules say an item of the same kind as a hint is adult unless it plainly names a child, which this one does not. The classifier's reason states exactly that and supports the adult verdict with no invented facts. It is one plain clause, if slightly long.",
+    "score": 5
+  }
+}

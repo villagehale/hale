@@ -1,27 +1,32 @@
 import { describe, expect, it, vi } from 'vitest';
+import { androidSmsIntentHref } from '~/lib/in-app-text';
 
 /**
  * The primary door's client upgrade. Server markup is /text (pinned in
  * site-chrome and landing tests). This file is the hydration: a phone's user
  * agent retargets the anchor at the composer, a desktop leaves it on /text.
  *
- * useState is a one-slot store and useEffect runs inline, then the component
- * is called again so the second render reads what the effect stored. That is
- * the hydration this suite can see without a DOM.
+ * Each useState call gets its own box. useEffect runs inline, the cursor
+ * resets, and the component is called again so the second render reads what
+ * the effect stored. That is the hydration this suite can see without a DOM.
  */
 
-let slot: unknown;
+let boxes: unknown[] = [];
+let cursor = 0;
 
 vi.mock('react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react')>();
   return {
     ...actual,
     useState: (initial: unknown) => {
-      if (slot === undefined) slot = initial;
+      const index = cursor++;
+      if (index >= boxes.length) boxes[index] = initial;
       return [
-        slot,
+        boxes[index],
         (next: unknown) => {
-          slot = typeof next === 'function' ? (next as (prev: unknown) => unknown)(slot) : next;
+          const current = boxes[index];
+          boxes[index] =
+            typeof next === 'function' ? (next as (prev: unknown) => unknown)(current) : next;
         },
       ];
     },
@@ -46,13 +51,16 @@ const MAC =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
 const WINDOWS =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
+const ANDROID_IG = `${ANDROID} Instagram 330.0.0.0`;
+const IPHONE_IG = `${IPHONE} Instagram 330.0.0.0`;
 
 function renderPair(
   ua: string,
   search = '',
   source: string | null = null,
 ): { serverHref: string; href: string; cta: string } {
-  slot = undefined;
+  boxes = [];
+  cursor = 0;
   vi.stubGlobal('navigator', { userAgent: ua });
   vi.stubGlobal('window', {
     location: { search },
@@ -67,6 +75,7 @@ function renderPair(
     children: 'Text Hale',
   };
   const server = ChooserLink(props);
+  cursor = 0;
   const element = ChooserLink(props);
   vi.unstubAllGlobals();
   return {
@@ -121,5 +130,23 @@ describe('ChooserLink hydrates the primary door', () => {
     expect(link.serverHref).toBe('/text');
     expect(link.href).toBe('sms:+16475551234&body=Hey%20Hale%2C%20what%27s%20going%20on%3F');
     expect(link.href).not.toContain('via');
+  });
+
+  it('points an Android in-app browser at the SMS intent, and keeps first paint on /text', () => {
+    const link = renderPair(ANDROID_IG, '?s=internal');
+    expect(link.serverHref).toBe('/text');
+    expect(link.cta).toBe('cta_text_click');
+    expect(link.href).toBe(
+      androidSmsIntentHref('+16475551234', "Hey Hale, what's going on? (via internal)"),
+    );
+  });
+
+  it('keeps an iPhone in-app browser on the iOS sms: link', () => {
+    const link = renderPair(IPHONE_IG, '?s=internal');
+    expect(link.serverHref).toBe('/text');
+    expect(link.cta).toBe('cta_text_click');
+    expect(link.href).toBe(
+      'sms:+16475551234&body=Hey%20Hale%2C%20what%27s%20going%20on%3F%20(via%20internal)',
+    );
   });
 });

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Parfait, je serai sur le site pour Ada à l'ouverture, mardi 1er décembre à 19h. Si tu files aussi la queue sur ton téléphone ou ton ordi, la famille aura deux places dans la file."
+  },
+  "latencyMs": 2256,
+  "usage": {
+    "input_tokens": 305,
+    "output_tokens": 86,
+    "cache_read_input_tokens": 3000,
+    "cache_creation_input_tokens": 0
+  }
+}

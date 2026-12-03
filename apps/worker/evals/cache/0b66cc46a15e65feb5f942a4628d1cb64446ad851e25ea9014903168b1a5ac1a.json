@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text correctly reports the spending cap, no payment, and that the cart is open in the browser, with no claim of registration or a held spot. However, it says the cart 'may have already expired' which is fine, but the 'vérifie vite' is a single ask and acceptable. Minor issue: it says 'Les inscriptions ont ouvert' which is factual. Facts match: $98 cart vs $90 max, charged nothing. The text uses tu, French accents are correct, no link in text, no promises. Tone is plain and warm. Slight ding: 'ton maximum' and 'vérifie vite si tu veux finir toi-même' implies a next step the parent must take, which matches the assisted-style handoff reasonably. Overall strong.",
+    "score": 5
+  }
+}

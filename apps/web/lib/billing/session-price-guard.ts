@@ -1,3 +1,4 @@
+import { planV2PriceIdsFromEnv } from './plan-v2-prices.js';
 import {
   bfPriceIdsFromEnv,
   familyPriceIdsFromEnv,
@@ -16,7 +17,7 @@ import {
  * list prices are allowed again; in-flight promo ids still grant.
  */
 
-export type DisallowedPriceReason = 'list_price' | 'unknown_price' | 'payment_link';
+export type DisallowedPriceReason = 'list_price' | 'unknown_price' | 'payment_link' | 'not_v2';
 
 export type SessionPriceDecision =
   | { status: 'allow' }
@@ -108,9 +109,11 @@ export function decidePaidSessionGrant(
   payload: unknown,
   now: Date,
   env: Record<string, string | undefined> = process.env,
+  options?: { planV2?: boolean },
 ): SessionPriceDecision {
   const event = eventObject(payload);
   if (!event) return { status: 'allow' };
+  if (options?.planV2) return decidePlanV2PaidGrant(event, env);
 
   const promo = new Set([...promoPriceIdsFromEnv(env), ...bfPriceIdsFromEnv(env)]);
   const list = new Set([...listPriceIdsFromEnv(env), ...familyPriceIdsFromEnv(env)]);
@@ -162,4 +165,44 @@ export function decidePaidSessionGrant(
   }
 
   return { status: 'allow' };
+}
+
+/**
+ * While plan_v2 is on, a new checkout, a new subscription, or the invoice that
+ * creates one must be a v2 price. A renewal (`subscription_cycle`) and a
+ * subscription update stay allowed so a subscription bought before the switch
+ * keeps granting. Anything else on those three events is `not_v2`, which the
+ * webhook marks refund-ready and pages #ops.
+ */
+function decidePlanV2PaidGrant(
+  event: { type: string; object: Record<string, unknown> },
+  env: Record<string, string | undefined>,
+): SessionPriceDecision {
+  const creating =
+    event.type === 'checkout.session.completed' ||
+    event.type === 'customer.subscription.created' ||
+    (event.type === 'invoice.paid' &&
+      readString(event.object.billing_reason) === 'subscription_create');
+  if (!creating) return { status: 'allow' };
+
+  const allowed = new Set(planV2PriceIdsFromEnv(env));
+  const priceIds =
+    event.type === 'checkout.session.completed'
+      ? paidSessionPriceIds(event.object)
+      : event.type === 'customer.subscription.created'
+        ? compact(subscriptionPriceId(event.object))
+        : compact(invoiceLinePriceId(event.object));
+  if (priceIds.length === 0 || priceIds.some((id) => !allowed.has(id))) {
+    return {
+      status: 'disallowed',
+      priceIds,
+      reason: 'not_v2',
+      sessionId: event.type === 'checkout.session.completed' ? readString(event.object.id) : null,
+    };
+  }
+  return { status: 'allow' };
+}
+
+function compact(id: string | null): string[] {
+  return id ? [id] : [];
 }

@@ -1,0 +1,15 @@
+{
+  "value": {
+    "bubbles": [
+      "The link ran out before you tapped done, so I closed the page. I didn't register Ada, and I won't try again on my own.",
+      "I'll send the registration page next, in case you want to do it yourself."
+    ]
+  },
+  "latencyMs": 2556,
+  "usage": {
+    "input_tokens": 177,
+    "output_tokens": 71,
+    "cache_read_input_tokens": 2014,
+    "cache_creation_input_tokens": 0
+  }
+}

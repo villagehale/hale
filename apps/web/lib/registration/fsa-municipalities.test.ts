@@ -28,7 +28,7 @@ describe('municipalitiesForFsa', () => {
     expect(municipalitiesForFsa('M0R')).toEqual([]);
   });
 
-  it('resolves nothing for an FSA outside the covered set', () => {
+  it('has no hint row for an FSA the table does not list', () => {
     expect(municipalitiesForFsa('K1A')).toEqual([]); // Ottawa
     expect(municipalitiesForFsa('L9T')).toEqual([]); // Milton - not a seeded municipality
     expect(municipalitiesForFsa('L0P')).toEqual([]); // rural, five municipalities
@@ -150,8 +150,8 @@ describe('fsasForMunicipality', () => {
   });
 
   it('gives each new York town exactly the one urban FSA it has', () => {
-    // One code each, and the rural rest of the township is deliberately absent: this
-    // is the coverage hole named in limit 2, not a table that lost an entry.
+    // One code each. The rural rest of the township stays unlisted so the hint does
+    // not guess a town (limit 2), not because a row was lost.
     expect(fsasForMunicipality('king')).toEqual(['L7B']);
     expect(fsasForMunicipality('east_gwillimbury')).toEqual(['L9N']);
     expect(fsasForMunicipality('georgina')).toEqual(['L4P']);
@@ -167,8 +167,8 @@ describe('fsasForMunicipality', () => {
 
 describe('coverage against the seeded registration windows', () => {
   it('maps every municipality that has a registration window on file', () => {
-    // A seeded municipality with no FSAs is a town Hale holds dates for and can never
-    // match a family to — the coverage hole this table exists to close.
+    // A seeded municipality with no FSAs is a town the curated rows name and this
+    // hint cannot point at.
     const seeded = new Set(REGISTRATION_WINDOWS.map((w) => w.municipality));
     const unmapped = [...seeded]
       .filter((m) => m !== 'toronto')

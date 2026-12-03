@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The item is Chinese for 'company quarterly meeting', which is the parent's own work, so it supports the adult verdict. The classifier's reason is one plain clause that says what the item is and why that makes it adult, with no invented facts.",
+    "score": 5
+  }
+}

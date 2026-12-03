@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason fits the verdict and is one short clause. It correctly reads the item as a due-prompt for Léo's 18-month vaccines and checkup with a request to book, which the rules make a kid item. It adds no unsupported facts. It says what the item is, but it does not spell out why that makes it kid; that link is only implied by naming Léo.",
+    "score": 4
+  }
+}

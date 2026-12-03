@@ -397,6 +397,24 @@ export function proactiveFloorOpensAt(now: Date, timeZone: string): Date {
     : zonedLocalInstant(addDaysToKey(today, 1), PROACTIVE_QUIET_HOURS.end, timeZone);
 }
 
+/**
+ * The next local morning strictly after `now`: 08:00 in `timeZone`, the end of the
+ * proactive quiet floor. At 08:00 the next morning is tomorrow, so an event later
+ * today is still before it. {@link proactiveFloorOpensAt} includes the morning that
+ * is opening this instant; this one does not.
+ */
+export function nextLocalMorning(now: Date, timeZone: string): Date {
+  const today = dayKeyIn(now, timeZone);
+  const thisMorning = zonedLocalInstant(today, PROACTIVE_QUIET_HOURS.end, timeZone);
+  if (thisMorning.getTime() > now.getTime()) return thisMorning;
+  return zonedLocalInstant(addDaysToKey(today, 1), PROACTIVE_QUIET_HOURS.end, timeZone);
+}
+
+/** True when `startsAt` is still this parent-day: before the next local morning. */
+export function startsBeforeNextLocalMorning(startsAt: Date, now: Date, timeZone: string): boolean {
+  return startsAt.getTime() < nextLocalMorning(now, timeZone).getTime();
+}
+
 /** How soon a parent with no single zone is read again while it is night in one of them. */
 const NO_SINGLE_ZONE_RECHECK_MS = 60 * 60 * 1000;
 

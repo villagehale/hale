@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is accurate and well grounded: it identifies the item as a choir rehearsal and ties it to the notMineHints entry for the parent's own choir. Under that rule the item is adult unless it plainly names a child, and the reason covers that by noting no child is named. It is one short clause, it supports the given verdict and it adds no invented facts.",
+    "score": 5
+  }
+}

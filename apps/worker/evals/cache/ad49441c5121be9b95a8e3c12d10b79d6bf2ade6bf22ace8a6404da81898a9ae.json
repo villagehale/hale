@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text accurately states $98 was charged (matches run.charged.cents 9800), does not claim registration succeeded or failed, does not claim a held spot, and makes no promise to retry. It says the browser stays open for about 15 minutes, matching holdMinutes. It asks the parent to check the email and browser, which is a single instruction. Minor: the 15-minute claim is about the open browser rather than a spot, so it is acceptable. Warm and plain, in English as required.",
+    "score": 5
+  }
+}

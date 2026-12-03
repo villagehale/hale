@@ -108,6 +108,10 @@ export const FLAGS = [
     parser: 'trimmed-not-false',
     default: true,
   }),
+  // The probe runs a real coach turn and reads the model's reply. Default off
+  // and env-only: the cadence and the spend wait on Barton. Off, the inbound
+  // canary still answers with reply: null. PostHog cannot light it.
+  exact('coach-path-canary', 'COACH_PATH_CANARY_ENABLED', { envOnly: true }),
   exact('cold-start-ladder', 'COLD_START_LADDER_ENABLED'),
   exact('coparent-duty-asks', 'COPARENT_DUTY_ASKS_ENABLED', {
     allowlistEnv: 'COPARENT_DUTY_ASKS_FAMILY_ALLOWLIST',
@@ -178,6 +182,12 @@ export const FLAGS = [
   // The search, watch and sign-up help each plan gets. Exact `true`. Env-only, like the
   // payment rows: nothing in PostHog may change what a paying family is entitled to.
   exact('max-entitlements', 'MAX_ENTITLEMENTS_ENABLED', { envOnly: true }),
+  // VIL-912. The one public plan_v2 switch. Exact `true`, default off. Env-only: it
+  // chooses the price and the checkout SKUs, so a PostHog click must not light it and
+  // sync must not create it. `isEnabled('plan-v2')` is that env fallback only. The value
+  // both apps read at request time is `readPlanV2`: the Global Config item `plan-v2`
+  // (Edge Config). A trimmed `false`, any case, kills that item.
+  exact('plan-v2', 'PLAN_V2_ENABLED', { envOnly: true }),
   exact('memory-digest-apply', 'MEMORY_DIGEST_APPLY', {
     allowlistEnv: 'MEMORY_DIGEST_FAMILY_ALLOWLIST',
     allowlistMode: 'both',
@@ -220,6 +230,11 @@ export const FLAGS = [
   // VIL-871. One PostHog event per finished signup run and the weekly #ops line. Exact
   // `true`. Env-only: both are read by crons with no family.
   exact('signup-run-record', 'SIGNUP_RUN_RECORD_ENABLED', { envOnly: true }),
+  // VIL-873. A registration is confirmed only from the provider's page. Exact `true`.
+  // Env-only: a PostHog answer must not tell a parent they are registered.
+  exact('signup-verified-confirmation', 'SIGNUP_VERIFIED_CONFIRMATION_ENABLED', {
+    envOnly: true,
+  }),
   exact('signup-sandbox-runtime', 'SIGNUP_SANDBOX_RUNTIME_ENABLED'),
   exact('travel-brief', 'TRAVEL_BRIEF_ENABLED', {
     allowlistEnv: 'TRAVEL_BRIEF_FAMILY_ALLOWLIST',
@@ -510,7 +525,7 @@ export const PAYMENT_ENV_ONLY = [
     env: 'CHECKOUT_NEEDS_TAP_ENABLED',
     posthogKey: null,
     type: 'boolean' as const,
-    note: 'env-only; exact `true`; on the marketing site only a tap (a POST from the sale button) creates a Checkout Session, and a GET of the button link goes to /pricing. Read by apps/site only; nothing in PostHog may turn this on',
+    note: 'env-only; the key remains, and the env no longer reopens GET session creation (VIL-782 / VIL-903). A tap POST creates a Checkout Session. A GET creates one only for a same-origin click that sends the browser distinct id and session id. Read by apps/site only; nothing in PostHog may turn a link-preview checkout back on',
   },
   {
     env: 'HOMEPAGE_PRICING_CLICK_EVENT_ENABLED',
@@ -535,6 +550,12 @@ export const PAYMENT_ENV_ONLY = [
     posthogKey: null,
     type: 'boolean' as const,
     note: 'env-only; exact `true`; customer.subscription.deleted that sets the plan to free clears families.stripe_subscription_id when it is that subscription; a different stored id is left as it is; nothing in PostHog may turn this on',
+  },
+  {
+    env: 'FAMILY_PLUS_ENABLED',
+    posthogKey: null,
+    type: 'boolean' as const,
+    note: 'env-only; exact `true`; plan_v2 sells Family+ only while this is on; off in Prod until Gate 1; nothing in PostHog may turn this on',
   },
   {
     env: 'BILLING_THREAD_NOTICES_ENABLED',

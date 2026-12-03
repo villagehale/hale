@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   analyticsDistinctId,
   attributionIsEmpty,
-  checkoutJoin,
   checkoutEventId,
-  checkoutPersonId,
+  checkoutJoin,
   mergeFirstTouch,
   parseAttribution,
   serializeAttribution,
@@ -115,19 +114,9 @@ describe('checkoutJoin', () => {
 });
 
 describe('checkoutEventId', () => {
-  it('is the hash inside the PostHog person, and fits Google', () => {
+  it('is 64 hex characters and fits Google', () => {
     const id = checkoutEventId('cs_test_abc');
     expect(id).toBe('5de34a3d92b2fa97543cd2d091ea4b39502ec92253d8659be67e67cadb1e9b67');
-    expect(checkoutPersonId('cs_test_abc')).toBe(`cs:${id}`);
-  });
-});
-
-describe('checkoutPersonId', () => {
-  it('hashes a Checkout Session id and refuses anything else', () => {
-    const person = checkoutPersonId('cs_test_abc');
-    expect(person).toBe('cs:5de34a3d92b2fa97543cd2d091ea4b39502ec92253d8659be67e67cadb1e9b67');
-    expect(person).not.toContain('cs_test_abc');
-    expect(checkoutPersonId('evt_1')).toBeNull();
-    expect(checkoutPersonId('cs_test_abc parent@example.com')).toBeNull();
+    expect(id).not.toContain('cs_test_abc');
   });
 });

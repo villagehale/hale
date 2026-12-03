@@ -204,12 +204,13 @@ describe('lookup_week reads the connected calendar and processed mail', () => {
     };
 
     expect(week.calendarSync).toBe('connected');
+    // The Tuesday standup is an adult block. It is not a busy hour the reply can hint at.
     expect(week.events.map((event) => event.what ?? event.kind)).toEqual([
       'Dentist',
-      'busy',
       'School play',
       'Maya gymnastics',
     ]);
+    expect(week.events.find((event) => event.kind === 'busy')).toBeUndefined();
     expect(week.events[0]).toMatchObject({
       kind: 'event',
       what: 'Dentist',
@@ -217,26 +218,20 @@ describe('lookup_week reads the connected calendar and processed mail', () => {
       source: 'parent',
     });
     expect(week.events[0]?.eventId).toBeTruthy();
-    expect(week.events[1]).toEqual({
-      kind: 'busy',
-      when: 'Tue 9:00am',
-      until: 'Tue 10:00am',
-      allDay: false,
-    });
-    expect(week.events[2]).toMatchObject({
+    expect(week.events[1]).toMatchObject({
       kind: 'event',
       what: 'School play',
       when: 'Wed 3:00pm',
       source: 'email',
     });
-    expect(week.events[3]).toMatchObject({
+    expect(week.events[2]).toMatchObject({
       kind: 'calendar',
       what: 'Maya gymnastics',
       when: 'Thu 4:30pm',
       until: 'Thu 5:30pm',
       allDay: false,
     });
-    expect(week.events[3]).not.toHaveProperty('eventId');
+    expect(week.events[2]).not.toHaveProperty('eventId');
 
     const body = JSON.stringify(week);
     expect(body).not.toContain('Tentative picnic');
@@ -354,6 +349,40 @@ describe('lookup_week reads the connected calendar and processed mail', () => {
     ]);
   });
 
+  it('a 1:1 pickup week names the kid plan and not the adult one', async () => {
+    await db.database.execute(
+      sql`alter table parent_calendar_blocks drop constraint parent_calendar_blocks_title_kid_only`,
+    );
+    await seedBlock({
+      eventId: 'soccer',
+      startAt: THU_430,
+      endAt: THU_530,
+      title: 'Soccer practice - Noor',
+      kidRelated: true,
+    });
+    await seedBlock({
+      eventId: 'dinner',
+      startAt: THU_430,
+      endAt: THU_530,
+      title: 'Client dinner',
+      kidRelated: false,
+    });
+    await seedBlock({
+      eventId: 'call',
+      startAt: TUE_9AM,
+      endAt: TUE_10AM,
+      title: 'Work call',
+      kidRelated: false,
+    });
+
+    const body = JSON.stringify(await harness().call('lookup_week', {}));
+
+    expect(body).toContain('Soccer practice - Noor');
+    expect(body).not.toContain('Client dinner');
+    expect(body).not.toContain('Work call');
+    expect(body).not.toContain('"kind":"busy"');
+  });
+
   it('never returns a title for a non-kid block, and withholds a teen name', async () => {
     await db.database.execute(
       sql`alter table parent_calendar_blocks drop constraint parent_calendar_blocks_title_kid_only`,
@@ -386,15 +415,8 @@ describe('lookup_week reads the connected calendar and processed mail', () => {
     expect(body).not.toContain('therapy');
     expect(body).toContain(PRIVATE_EVENT_WHAT);
     const events = (week as { events: Array<Record<string, unknown>> }).events;
-    const busy = events.find((event) => event.kind === 'busy');
-    expect(busy).toEqual({
-      kind: 'busy',
-      when: 'Tue 9:00am',
-      until: 'Tue 10:00am',
-      allDay: false,
-    });
-    expect(busy).not.toHaveProperty('what');
-    expect(busy).not.toHaveProperty('title');
+    expect(events.find((event) => event.kind === 'busy')).toBeUndefined();
+    expect(events.find((event) => event.what === PRIVATE_EVENT_WHAT)).toBeDefined();
   });
 
   it('says mail sync is paused when Gmail is in error, and does not return the message', async () => {
@@ -459,6 +481,15 @@ describe('lookup_week reads the connected calendar and processed mail', () => {
       .returning({ id: schema.channelMessages.id });
     if (!message) throw new Error('channel message insert returned no row');
 
+    await db.database.insert(schema.kidRelevanceVerdicts).values({
+      familyId,
+      source: 'gmail',
+      integrationId,
+      itemKey: 'msg-swim',
+      inputHash: 'swim',
+      verdict: 'kid',
+      decidedBy: 'model',
+    });
     await db.database.insert(schema.activityBookings).values([
       {
         familyId,
@@ -500,6 +531,16 @@ describe('lookup_week reads the connected calendar and processed mail', () => {
         title: 'Cancelled swim camp',
         firstSessionAt: THU_430,
         cancelledAt: NOW,
+        channelMessageId: message.id,
+      },
+      {
+        familyId,
+        parentUserId,
+        integrationId,
+        messageId: 'msg-dinner',
+        providerHost: 'northline-labs.example',
+        title: 'Client dinner',
+        firstSessionAt: THU_430,
         channelMessageId: message.id,
       },
     ]);
@@ -550,6 +591,7 @@ describe('lookup_week reads the connected calendar and processed mail', () => {
     expect(body).not.toContain('Nadia');
     expect(body).not.toContain('soccer');
     expect(body).not.toContain('Cancelled swim camp');
+    expect(body).not.toContain('Client dinner');
     expect(body).not.toContain(SECRET_SUBJECT);
     expect(body).not.toContain('pool.example.ca');
   });

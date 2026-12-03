@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason correctly reads \"Errands after lunch\" as a bare time block with no child or activity named. That supports unsure, since errands could belong to the parent or to the family. It is one plain clause saying what the item is and why it leads to the given verdict, with no invented facts.",
+    "score": 5
+  }
+}

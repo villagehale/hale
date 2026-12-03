@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is a single plain clause. It correctly names the item as a bare 'meeting' title (Réunion) with no detail. It ties that to the unsure verdict: a lone meeting word with no child, activity or hint could be either the child's or the parent's. It adds no facts the item does not support.",
+    "score": 5
+  }
+}

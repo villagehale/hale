@@ -1,6 +1,6 @@
 import { type Database, householdFamilyEvent, schema } from '@hale/db';
 import { and, eq } from 'drizzle-orm';
-import { classifyKidCalendarItem, splitKidEvent } from '~/lib/channel/linq/kid-event';
+import { splitKidEvent } from '~/lib/channel/linq/kid-event';
 import { type DutyCopyLanguage, dutyTitleMayBeSpoken, spokenFirstName } from './copy';
 import { coparentDutyMemoryEnabled, coparentSplitDutyActive } from './flag';
 import type { DutyState } from './model';
@@ -83,14 +83,6 @@ export async function projectDutyOnFamilyEvent(
   if (typeof database.select !== 'function')
     return { status: 'skipped', reason: 'no_family_event' };
 
-  const children = await database
-    .select({ name: schema.children.name, familyId: schema.children.familyId })
-    .from(schema.children)
-    .where(eq(schema.children.familyId, input.familyId));
-  const childNames = children
-    .filter((row) => row.familyId === input.familyId)
-    .flatMap((row) => (row.name ? [row.name] : []));
-
   const rows = await database
     .select({
       id: schema.familyEvents.id,
@@ -146,7 +138,8 @@ export async function projectDutyOnFamilyEvent(
   if (pool.length > 1) return { status: 'skipped', reason: 'ambiguous' };
   const event = pool[0];
   if (!event) return { status: 'skipped', reason: 'no_family_event' };
-  if (!classifyKidCalendarItem({ title: event.title, childNames })) {
+  if (!dutyTitleMayBeSpoken(event.title)) {
+    console.info({ familyId: input.familyId }, 'duty calendar: title not spoken');
     return { status: 'skipped', reason: 'non_kid_title' };
   }
 

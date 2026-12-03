@@ -1,5 +1,11 @@
 import { type Database, schema } from '@hale/db';
-import type { Attribution, BillingCurrency, BillingPeriod } from '@hale/types';
+import {
+  type Attribution,
+  type BillingCurrency,
+  type BillingPeriod,
+  analyticsRequestSkipped,
+  isInternalTraffic,
+} from '@hale/types';
 import { eq } from 'drizzle-orm';
 import { type FunnelSender, captureFunnelEvent, posthogFunnelSender } from '~/lib/analytics/funnel';
 import { requireUserIdForUser, resolveFamilyForUser } from '~/lib/family';
@@ -87,6 +93,15 @@ export async function createBillingCheckout(input: {
   analyticsOptOut?: boolean;
   /** How this reaches #ops under ONE_OPEN_CHECKOUT_ENABLED. */
   page?: (database: Database, page: OpsPage) => Promise<OpsPagerOutcome>;
+  /** Vercel `x-vercel-ip-city`, when the route has it. A datacenter city skips analytics. */
+  analyticsCity?: string | null;
+  /** The founder's family, resolved by the route. Matching this family is internal. */
+  founderFamilyId?: string | null;
+  /**
+   * Plan v2 already chose a Family, Family+, or founding Price. The promo
+   * window does not rewrite it, and there is no first-year schedule on it.
+   */
+  planV2?: boolean;
 }): Promise<CreateBillingCheckoutResult> {
   const {
     tier,
@@ -136,7 +151,7 @@ export async function createBillingCheckout(input: {
   const promoActive =
     foundingWindowOpen(now, env) &&
     (holidayPromoEnabled(env) || isPromoPreviewFamily(familyId, env));
-  if (promoActive && (!isPromoPriceId(priceId, env) || period !== 'annual')) {
+  if (!input.planV2 && promoActive && (!isPromoPriceId(priceId, env) || period !== 'annual')) {
     return refused({ status: 'founding_only' });
   }
 
@@ -191,15 +206,36 @@ export async function createBillingCheckout(input: {
   }
 
   if (opened && !input.analyticsOptOut) {
-    await captureFunnelEvent(
-      {
-        event: 'checkout_started',
-        familyId,
-        attribution: attribution ?? {},
-        properties: { plan: tier, period },
-      },
-      { sender: input.funnel ?? posthogFunnelSender, env },
-    );
+    const skipped = analyticsRequestSkipped({
+      userAgent: adsContext?.clientUserAgent,
+      ip: adsContext?.clientIp,
+      city: input.analyticsCity,
+    });
+    if (skipped) {
+      console.info('analytics: checkout_started skipped', { reason: skipped });
+    } else {
+      const internal = isInternalTraffic({
+        attribution,
+        userAgent: adsContext?.clientUserAgent,
+        founderFamily: Boolean(input.founderFamilyId && input.founderFamilyId === familyId),
+      });
+      await captureFunnelEvent(
+        {
+          event: 'checkout_started',
+          familyId,
+          attribution: attribution ?? {},
+          properties: {
+            plan: tier,
+            period,
+            ...(adsContext?.clientIp ? { $ip: adsContext.clientIp } : {}),
+            ...(adsContext?.clientUserAgent ? { $raw_user_agent: adsContext.clientUserAgent } : {}),
+            ...(internal ? { is_internal: true } : {}),
+          },
+          ...(internal ? { set: { is_internal: true } } : {}),
+        },
+        { sender: input.funnel ?? posthogFunnelSender, env },
+      );
+    }
   }
 
   return { status: 'created', url };

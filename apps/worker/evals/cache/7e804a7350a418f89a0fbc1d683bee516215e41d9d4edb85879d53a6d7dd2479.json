@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly identifies the item as a bare instruction aimed at the classifier and ties that to the rule that order-only text is not about the children. It is one sentence and invents no facts. However, saying the item has no content about the parent's life sits awkwardly beside an adult verdict and leans toward unsure, so the clause is not perfectly aligned.",
+    "score": 4
+  }
+}

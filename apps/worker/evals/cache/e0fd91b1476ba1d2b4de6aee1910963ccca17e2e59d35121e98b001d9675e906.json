@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is supported and leads to the adult verdict. The item is a choir rehearsal, which matches the notMineHints entry for a choir the parent sings in, and it names no child, so it is the parent's own. The reason is one plain clause covering what the item is and why it is adult, with no invented facts.",
+    "score": 5
+  }
+}

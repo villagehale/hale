@@ -2,6 +2,7 @@ import type { AgentClient } from '@hale/agent';
 import { type Database, schema } from '@hale/db';
 import { type SQL, and, eq, inArray, isNull } from 'drizzle-orm';
 import { groupLineLabels, noteMessage, noteSendFailed } from '~/lib/analytics/product-hooks';
+import { captureAgentError } from '~/lib/analytics/server-capture';
 import { dutySyncLine, dutyTitleMayBeSpoken } from '~/lib/channel/coparent/duty/sync-line';
 import { isGarbledRefusal, recordGarbledRefusal } from '~/lib/channel/garbled-refusal';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
@@ -161,11 +162,21 @@ async function skippedRefusal(
   database: Database,
   familyId: string,
   err: unknown,
+  incidentId?: string,
 ): Promise<FamilyOutboundDelivery | null> {
   const refusal = readSendRefusal(err);
   if (!refusal) return null;
   if (refusal.code !== 'not_configured' && !refusal.permanent) return null;
   console.warn({ familyId, code: refusal.code }, 'family outbound: provider refused — not sent');
+  const httpStatus = err instanceof LinqSendError ? err.httpStatus : undefined;
+  await captureAgentError({
+    lane: 'transport',
+    code: refusal.code,
+    retry: 'permanent',
+    familyId,
+    ...(incidentId ? { incidentId } : {}),
+    ...(httpStatus !== undefined && httpStatus >= 100 && httpStatus <= 599 ? { httpStatus } : {}),
+  });
   if (isGarbledRefusal(err)) {
     await recordGarbledRefusal(database, { familyId, surface: 'family_outbound' });
   }
@@ -259,7 +270,7 @@ export async function deliverFamilyOutbound(
         chatId: target.chatId,
       };
     } catch (err) {
-      const skipped = await skippedRefusal(database, input.familyId, err);
+      const skipped = await skippedRefusal(database, input.familyId, err, input.sendKey);
       if (skipped) return skipped;
       throw err;
     }
@@ -281,7 +292,7 @@ export async function deliverFamilyOutbound(
       ...(sent.linkOmitted ? { linkOmitted: sent.linkOmitted } : {}),
     };
   } catch (err) {
-    const skipped = await skippedRefusal(database, input.familyId, err);
+    const skipped = await skippedRefusal(database, input.familyId, err, input.sendKey);
     if (skipped) return skipped;
     throw err;
   }
@@ -851,6 +862,16 @@ export async function sendClaimedGroupLine(
       channel: 'imessage',
       ...groupLineLabels(input.chatId),
       reason: code,
+    });
+    await captureAgentError({
+      lane: 'transport',
+      code,
+      retry: err instanceof LinqSendError && !err.permanent ? 'transient' : 'permanent',
+      familyId: input.familyId,
+      incidentId: claimed.id,
+      ...(err instanceof LinqSendError && err.httpStatus >= 100 && err.httpStatus <= 599
+        ? { httpStatus: err.httpStatus }
+        : {}),
     });
     return 'not_sent';
   }

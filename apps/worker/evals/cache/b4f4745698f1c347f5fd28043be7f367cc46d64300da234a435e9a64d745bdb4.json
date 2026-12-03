@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is one plain clause that names the item as a mortgage call and ties it to the parent's own finances. That matches the adult verdict, since personal banking and finances belong to the parent. It adds no unsupported facts.",
+    "score": 5
+  }
+}

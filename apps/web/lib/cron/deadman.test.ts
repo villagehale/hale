@@ -67,6 +67,8 @@ describe('schedulePeriodSeconds', () => {
     expect(schedulePeriodSeconds('*/10 * * * *')).toBe(600); // queue-maintenance
     expect(schedulePeriodSeconds('4-59/10 * * * *')).toBe(600); // stepped range
     expect(schedulePeriodSeconds('*/15 * * * *')).toBe(900); // connector-sync
+    // secret-santa: every fifth minute except :25. The worst gap is 10 minutes.
+    expect(schedulePeriodSeconds('0,5,10,15,20,30,35,40,45,50,55 * * * *')).toBe(600);
     expect(schedulePeriodSeconds('12 * * * *')).toBe(3_600); // reminders (hourly)
     expect(schedulePeriodSeconds('42 6 * * *')).toBe(86_400); // inference (daily)
     expect(schedulePeriodSeconds('47 13 * * 1')).toBe(604_800); // discovery (weekly)

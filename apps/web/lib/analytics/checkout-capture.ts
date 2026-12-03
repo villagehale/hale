@@ -1,3 +1,4 @@
+import { splitAnalyticsTransport } from '@hale/types';
 import type { PostHog } from 'posthog-node';
 import { hasLinkShape } from '~/lib/format/link-shape';
 import { type AnalyticsEvent, buildEvent } from './events';
@@ -51,10 +52,15 @@ export async function captureCheckoutEvent(
 ): Promise<CheckoutCaptureOutcome> {
   const client = checkoutAnalyticsClient();
   if (!client) return 'not_configured';
-  const safe = buildEvent(event, properties).properties;
+  const lifted = splitAnalyticsTransport(properties);
+  const safe = buildEvent(event, lifted.properties).properties;
   const set = options.set ? buildEvent(event, options.set).properties : null;
   const setOnce = options.setOnce ? buildEvent(event, options.setOnce).properties : null;
-  const stamped: Record<string, unknown> = { ...safe, $geoip_disable: true };
+  const stamped: Record<string, unknown> = {
+    ...safe,
+    ...lifted.transport,
+    $geoip_disable: true,
+  };
   if (set && Object.keys(set).length > 0) stamped.$set = set;
   if (setOnce && Object.keys(setOnce).length > 0) stamped.$set_once = setOnce;
   try {

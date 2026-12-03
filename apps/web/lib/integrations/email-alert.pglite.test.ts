@@ -34,6 +34,12 @@ import type {
   FamilyChildRef,
   SentinelClassification,
 } from '~/lib/sentinel';
+import { SIGNUP_VERIFIED_CONFIRMATION_ENABLED_ENV } from '~/lib/signup/flag';
+import { recordSignupOffer } from '~/lib/signup/store';
+import {
+  SIGNUP_BOOKING_INTEGRATION_ID,
+  recordVerifiedRegistration,
+} from '~/lib/signup/verified-confirmation';
 import { type ScriptedNoticeWriter, scriptedNoticeWriter } from '~/lib/testing/email-alert-notice';
 import {
   type TestDb,
@@ -181,6 +187,8 @@ function harness(
     /** The appointment read. Unset answers "not the same, no clash". */
     judgment?: (facts: AppointmentFacts) => Promise<AppointmentRead> | AppointmentRead;
     judgmentThrows?: boolean;
+    /** The kid-item classifier, in place of a model. Unset is a stub that says kid. */
+    scope?: 'kid' | 'adult' | 'unsure' | 'held';
   } = {},
 ): Harness {
   const transport = new FakeTransport();
@@ -217,6 +225,7 @@ function harness(
         if (over.classifyThrows) throw new Error('gmail messages.get 503');
         return over.classification ?? classified();
       },
+      screenFamily: async () => over.scope ?? 'kid',
       gate: over.productionGate
         ? (request) => assertProactiveSendAllowed(request, buildOutboundGatePorts(db.database))
         : async () => over.verdict ?? { allowed: true, optOut: 'full' },
@@ -309,6 +318,35 @@ beforeEach(async () => {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
+});
+
+describe('the family-scope gate', () => {
+  it('does not text, book, or call the sentinel for an adult email', async () => {
+    const h = harness({ scope: 'adult' });
+    await expect(alert(h)).resolves.toBe('not_about_the_kids');
+    expect(h.classifyCalls).toBe(0);
+    expect(h.writer.seen).toEqual([]);
+    expect(h.transport.sent).toEqual([]);
+  });
+
+  it('stays quiet on a due-prompt the classifier will not track', async () => {
+    const h = harness({ scope: 'unsure' });
+    await expect(alert(h)).resolves.toBe('not_about_the_kids');
+    expect(h.classifyCalls).toBe(0);
+  });
+
+  it('retries next sweep when the scope judge does not answer', async () => {
+    const h = harness({ scope: 'held' });
+    await expect(alert(h)).resolves.toBe('classifier_failed');
+    expect(h.classifyCalls).toBe(0);
+    expect(h.transport.sent).toEqual([]);
+  });
+
+  it('lets a kid email through to the sentinel', async () => {
+    const h = harness({ scope: 'kid' });
+    await expect(alert(h)).resolves.toBe('sent');
+    expect(h.classifyCalls).toBe(1);
+  });
 });
 
 describe('alertParentForEmail', () => {
@@ -1520,6 +1558,143 @@ describe('the going count in the alert path', () => {
       othersGoing: h.writer.seen[0]?.otherHaleFamiliesGoing ?? null,
     };
   }
+
+  async function signupForThisClass(childId: string) {
+    const offer = await recordSignupOffer(db.database, {
+      familyId: family.familyId,
+      childId,
+      parentUserId: family.parentUserId,
+      activityKey: 'swim-level-2',
+      registrationUrl: 'https://recreation.brookfield.example.ca/register',
+      sessions: [
+        {
+          id: 'sat',
+          label: 'Swim Level 2',
+          startsAt: FIRST_SESSION,
+          endsAt: FIRST_SESSION,
+          full: false,
+          priceCents: 1000,
+        },
+      ],
+      approvedPriceCents: null,
+      now: NOW,
+    });
+    if (!offer.ok) throw new Error(offer.reason);
+    return offer.id;
+  }
+
+  it('a confirmation email for a registration already told sends no second text', async () => {
+    const childId = await seedChild(db.database, family.familyId, 'Ada', 40);
+    const offerId = await signupForThisClass(childId);
+    vi.stubEnv(SIGNUP_VERIFIED_CONFIRMATION_ENABLED_ENV, 'true');
+    const recorded = await recordVerifiedRegistration(
+      db.database,
+      {
+        offerId,
+        familyId: family.familyId,
+        parentUserId: family.parentUserId,
+        childId,
+        registrationUrl: 'https://recreation.brookfield.example.ca/register',
+        sessions: [
+          {
+            id: 'sat',
+            label: 'Swim Level 2',
+            startsAt: FIRST_SESSION,
+            endsAt: FIRST_SESSION,
+            full: false,
+            priceCents: 1000,
+          },
+        ],
+        choiceIds: ['sat'],
+        choiceIndex: 0,
+        now: NOW,
+      },
+      { kind: 'not_configured' },
+    );
+    expect(recorded.recorded).toBe(true);
+    const h = harness({ classification: receipt() });
+    await expect(alertPair(h, 'm-city', { envelope: RECEIPT })).resolves.toMatchObject({
+      alert: 'signup_already_told',
+      booking: 'refreshed',
+    });
+    expect(h.writer.seen).toEqual([]);
+    const rows = await db.database
+      .select()
+      .from(schema.activityBookings)
+      .where(eq(schema.activityBookings.familyId, family.familyId));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.signupOfferId).toBe(offerId);
+    expect(rows[0]?.integrationId).not.toBe(SIGNUP_BOOKING_INTEGRATION_ID);
+  });
+
+  it('with the flag off, the same email still tells the parent', async () => {
+    const childId = await seedChild(db.database, family.familyId, 'Ada', 40);
+    const offerId = await signupForThisClass(childId);
+    await db.database.insert(schema.activityBookings).values({
+      familyId: family.familyId,
+      parentUserId: family.parentUserId,
+      integrationId: SIGNUP_BOOKING_INTEGRATION_ID,
+      messageId: `signup:${offerId}`,
+      providerHost: 'recreation.brookfield.example.ca',
+      title: 'Swim Level 2',
+      firstSessionAt: new Date(FIRST_SESSION),
+      signupOfferId: offerId,
+      dedupeKey: 'recreation.brookfield.example.ca|swim level 2|2026-09-26',
+    });
+    vi.stubEnv(SIGNUP_VERIFIED_CONFIRMATION_ENABLED_ENV, '');
+    const h = harness({ classification: receipt() });
+    const result = await alertPair(h, 'm-city-off', { envelope: RECEIPT });
+    expect(result.alert).not.toBe('signup_already_told');
+    expect(h.writer.seen.length).toBeGreaterThan(0);
+  });
+
+  it('a confirmation email for a different child does not attach', async () => {
+    const childId = await seedChild(db.database, family.familyId, 'Ada', 40);
+    const offerId = await signupForThisClass(childId);
+    vi.stubEnv(SIGNUP_VERIFIED_CONFIRMATION_ENABLED_ENV, 'true');
+    await recordVerifiedRegistration(
+      db.database,
+      {
+        offerId,
+        familyId: family.familyId,
+        parentUserId: family.parentUserId,
+        childId,
+        registrationUrl: 'https://recreation.brookfield.example.ca/register',
+        sessions: [
+          {
+            id: 'sat',
+            label: 'Swim Level 2',
+            startsAt: FIRST_SESSION,
+            endsAt: FIRST_SESSION,
+            full: false,
+            priceCents: 1000,
+          },
+        ],
+        choiceIds: ['sat'],
+        choiceIndex: 0,
+        now: NOW,
+      },
+      { kind: 'not_configured' },
+    );
+    const h = harness({
+      classification: classified({
+        kind: 'booking_confirmation',
+        title: 'Swim Level 2',
+        originalTime: null,
+        newTime: FIRST_SESSION,
+        location: 'the Leisure Centre',
+        childRef: '00000000-0000-4000-8000-000000000099',
+      }),
+    });
+    const result = await alertPair(h, 'm-other-child', { envelope: RECEIPT });
+    expect(result.alert).not.toBe('signup_already_told');
+    expect(h.writer.seen.length).toBeGreaterThan(0);
+    const [signupRow] = await db.database
+      .select({ integrationId: schema.activityBookings.integrationId })
+      .from(schema.activityBookings)
+      .where(eq(schema.activityBookings.signupOfferId, offerId));
+    expect(signupRow?.integrationId).toBe(SIGNUP_BOOKING_INTEGRATION_ID);
+  });
 });
 
 describe('the notice is the whole text, and the thread keeps the email for the coach', () => {
@@ -3094,5 +3269,236 @@ describe('one alert per real appointment (VIL-762)', () => {
         'Heads up about KidsCut with Anyone. It overlaps Own booking. Want me to add it?',
       );
     });
+  });
+});
+
+describe('VIL-902 — a same-day kid email under live cadence sends now', () => {
+  // 12:25 p.m. ET, Dec 2 2026. Next local morning is 8:00 a.m. ET Dec 3.
+  const AT = new Date('2026-12-02T17:25:00.000Z');
+  const TONIGHT = '2026-12-02T22:00:00.000Z';
+  const NEXT_WEEK = '2026-12-09T22:00:00.000Z';
+  const NOTICE = 'Holiday dinner is tonight, 5 to 7.';
+  const RECEIVED = '2026-12-02T17:25:48.000Z';
+  // 11:30 p.m. ET Dec 2, inside quiet hours, with tonight still before the next morning.
+  const NIGHT = new Date('2026-12-03T04:30:00.000Z');
+  const MORNING = new Date('2026-12-03T13:00:00.000Z');
+
+  const ENVELOPE_TONIGHT: GmailAlertEnvelope = {
+    messageId: 'm-dinner',
+    threadId: 't-dinner',
+    labelIds: ['INBOX'],
+    subject: 'Reminder: Holiday dinner tonight',
+    from: 'Cedar Grove EarlyON <hello@cedargrove-earlyon.example>',
+    snippet: 'Holiday dinner tonight from 5 to 7.',
+    receivedAt: RECEIVED,
+  };
+
+  beforeEach(() => {
+    vi.stubEnv('PROACTIVE_CADENCE', 'live');
+  });
+
+  function reminder(when: string): SentinelClassification {
+    return classified({
+      kind: 'reminder_only',
+      title: 'Holiday dinner',
+      originalTime: when,
+      newTime: null,
+    });
+  }
+
+  function candidates() {
+    return db.database
+      .select({
+        dedupeKey: schema.proactiveCandidates.dedupeKey,
+        worthlessAfter: schema.proactiveCandidates.worthlessAfter,
+        what: schema.proactiveCandidates.what,
+      })
+      .from(schema.proactiveCandidates)
+      .where(eq(schema.proactiveCandidates.familyId, family.familyId));
+  }
+
+  function holds() {
+    return db.database
+      .select()
+      .from(schema.emailAlertHolds)
+      .where(eq(schema.emailAlertHolds.integrationId, INTEGRATION));
+  }
+
+  function sweepAt(h: Harness, now: Date, envelopes: GmailAlertEnvelope[] = []) {
+    return alertParentForGmailSweep(
+      db.database,
+      {
+        familyId: family.familyId,
+        parentUserId: family.parentUserId,
+        integrationId: INTEGRATION,
+        seeding: false,
+        envelopes,
+        now,
+      },
+      h.ports,
+    ).then((results) => results.map((result) => result.alert));
+  }
+
+  it('sends a tonight reminder immediately: no candidate, one channel message', async () => {
+    const h = harness({
+      classification: reminder(TONIGHT),
+      notice: { send: true, text: NOTICE },
+    });
+    await expect(
+      alertPair(h, 'm-dinner', {
+        now: AT,
+        threadId: 't-dinner',
+        envelope: {
+          subject: ENVELOPE_TONIGHT.subject,
+          from: ENVELOPE_TONIGHT.from,
+          snippet: ENVELOPE_TONIGHT.snippet,
+          receivedAt: RECEIVED,
+        },
+      }),
+    ).resolves.toMatchObject({ alert: 'sent' });
+
+    expect(h.transport.sent).toEqual([{ to: PHONE, body: NOTICE }]);
+    expect(await candidates()).toEqual([]);
+    const rows = await ledgerRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      category: 'email_alert',
+      dedupeKey: emailAlertDedupeKey(INTEGRATION, 'm-dinner'),
+      providerMessageId: 'fake-out-1',
+      errorCode: null,
+    });
+  });
+
+  it('queues next week, with worthlessAfter at the event start, and does not send', async () => {
+    const h = harness({
+      classification: reminder(NEXT_WEEK),
+      notice: { send: true, text: 'Holiday dinner is next Wednesday, 5 to 7.' },
+    });
+    await expect(
+      alertPair(h, 'm-later', {
+        now: AT,
+        threadId: 't-later',
+        envelope: {
+          subject: 'Reminder: Holiday dinner next Wednesday',
+          from: ENVELOPE_TONIGHT.from,
+          snippet: 'Holiday dinner next Wednesday from 5 to 7.',
+          receivedAt: RECEIVED,
+        },
+      }),
+    ).resolves.toMatchObject({ alert: 'queued' });
+
+    expect(h.transport.sent).toEqual([]);
+    const queued = await candidates();
+    expect(queued).toHaveLength(1);
+    expect(queued[0]?.what).toBe('Holiday dinner is next Wednesday, 5 to 7.');
+    expect(queued[0]?.worthlessAfter?.toISOString()).toBe(NEXT_WEEK);
+    const rows = await ledgerRows();
+    expect(rows.filter((row) => row.dedupeKey !== null)).toEqual([]);
+  });
+
+  it('holds a same-day reminder during quiet hours, then sends it when the morning opens', async () => {
+    const night = harness({
+      classification: reminder(TONIGHT),
+      verdict: { allowed: false, reason: 'quiet_hours' },
+      notice: { send: true, text: NOTICE },
+    });
+    await expect(sweepAt(night, NIGHT, [ENVELOPE_TONIGHT])).resolves.toEqual([
+      'gate_refused:quiet_hours',
+    ]);
+    expect(night.transport.sent).toEqual([]);
+    expect(await candidates()).toEqual([]);
+    await expect(holds()).resolves.toMatchObject([
+      { messageId: 'm-dinner', closedAt: null, outcome: null },
+    ]);
+
+    const morning = harness({
+      classification: reminder(TONIGHT),
+      notice: { send: true, text: NOTICE },
+      reread: ENVELOPE_TONIGHT,
+    });
+    await expect(sweepAt(morning, MORNING)).resolves.toEqual(['sent']);
+    expect(morning.transport.sent).toEqual([{ to: PHONE, body: NOTICE }]);
+    expect(await candidates()).toEqual([]);
+    const sent = (await ledgerRows()).filter((row) => row.dedupeKey !== null);
+    expect(sent).toHaveLength(1);
+    await expect(holds()).resolves.toMatchObject([{ closedAt: MORNING, outcome: 'sent' }]);
+  });
+
+  it('a replay of the same message does not send again', async () => {
+    const first = harness({
+      classification: reminder(TONIGHT),
+      notice: { send: true, text: NOTICE },
+    });
+    await expect(
+      alertPair(first, 'm-dinner', {
+        now: AT,
+        threadId: 't-dinner',
+        envelope: {
+          subject: ENVELOPE_TONIGHT.subject,
+          from: ENVELOPE_TONIGHT.from,
+          snippet: ENVELOPE_TONIGHT.snippet,
+          receivedAt: RECEIVED,
+        },
+      }),
+    ).resolves.toMatchObject({ alert: 'sent' });
+
+    const replay = harness({
+      classification: reminder(TONIGHT),
+      notice: { send: true, text: NOTICE },
+    });
+    await expect(
+      alertPair(replay, 'm-dinner', {
+        now: new Date(AT.getTime() + 60_000),
+        threadId: 't-dinner',
+        envelope: {
+          subject: ENVELOPE_TONIGHT.subject,
+          from: ENVELOPE_TONIGHT.from,
+          snippet: ENVELOPE_TONIGHT.snippet,
+          receivedAt: RECEIVED,
+        },
+      }),
+    ).resolves.toMatchObject({ alert: 'already_sent' });
+    expect(replay.transport.sent).toEqual([]);
+    expect(replay.classifyCalls).toBe(0);
+    expect(await ledgerRows()).toHaveLength(1);
+    expect(await candidates()).toEqual([]);
+  });
+
+  it('a second email about the same occasion does not send again', async () => {
+    const first = harness({
+      classification: reminder(TONIGHT),
+      notice: { send: true, text: NOTICE },
+    });
+    await expect(
+      alertPair(first, 'm-dinner', {
+        now: AT,
+        threadId: 't-dinner',
+        envelope: {
+          subject: ENVELOPE_TONIGHT.subject,
+          from: ENVELOPE_TONIGHT.from,
+          snippet: ENVELOPE_TONIGHT.snippet,
+          receivedAt: RECEIVED,
+        },
+      }),
+    ).resolves.toMatchObject({ alert: 'sent' });
+
+    const again = harness({
+      classification: reminder(TONIGHT),
+      notice: { send: true, text: 'Holiday dinner is still tonight.' },
+    });
+    await expect(
+      alertPair(again, 'm-dinner-2', {
+        now: new Date(AT.getTime() + 60_000),
+        threadId: 't-dinner',
+        envelope: {
+          subject: 'Re: Holiday dinner tonight',
+          from: ENVELOPE_TONIGHT.from,
+          snippet: 'Still on for 5 to 7.',
+          receivedAt: '2026-12-02T17:26:48.000Z',
+        },
+      }),
+    ).resolves.toMatchObject({ alert: 'already_sent' });
+    expect(again.transport.sent).toEqual([]);
+    expect(await ledgerRows()).toHaveLength(1);
   });
 });

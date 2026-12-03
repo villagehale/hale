@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason fits the unsure verdict. \"Busy\" is a bare calendar block that names no child and no activity, and nothing in the context settles who it is for, so it could belong to either a child or the parent. The reason says what the item is and why it is open both ways in one plain clause, and it adds no invented facts.",
+    "score": 5
+  }
+}

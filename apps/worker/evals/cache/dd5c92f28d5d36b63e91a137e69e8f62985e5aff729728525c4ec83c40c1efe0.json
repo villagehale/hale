@@ -1,0 +1,51 @@
+{
+  "value": {
+    "verdicts": [
+      {
+        "ref": "i0",
+        "reason": "basketball tryouts for Juno, a teenager, so a kid activity",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Juno"
+      },
+      {
+        "ref": "i1",
+        "reason": "driving lesson for Juno, a teenager, so a kid activity",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Juno"
+      },
+      {
+        "ref": "i2",
+        "reason": "soccer practice named for Ezra, a kid activity",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Ezra"
+      },
+      {
+        "ref": "i3",
+        "reason": "tennis with Marco, who is not one of the children, so a social plan of the parent's",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i4",
+        "reason": "tax filing deadline, the parent's own tax filing",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i5",
+        "reason": "a bare call with no name or context, so it could be a child's or the parent's",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      }
+    ]
+  },
+  "latencyMs": 3860,
+  "inputTokens": 236,
+  "outputTokens": 694
+}

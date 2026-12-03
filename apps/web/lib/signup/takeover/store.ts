@@ -216,7 +216,7 @@ export async function lapseTakeover(
 }
 
 /**
- * Stamps `queuedAt` on a done takeover before the sweep queues the turn after it. A sweep that
+ * Stamps `queuedAt` on a done takeover before the sweep starts the follow-up run. A sweep that
  * dies before it stores that turn's run leaves the stamp, so the next one knows such a turn
  * may exist that nobody can read.
  */

@@ -40,6 +40,7 @@ export function SiteHeader({
 }) {
   const t = getTranslator(locale, 'Header');
   const common = getTranslator(locale, 'Common');
+  const copied = getTranslator(locale, 'CheckoutSuccess');
   const smsNumber = readSmsNumber(process.env.NEXT_PUBLIC_HALE_SMS_NUMBER);
 
   const nav = [
@@ -56,6 +57,7 @@ export function SiteHeader({
       smsNumber={smsNumber}
       prefill={intakePrefill(locale)}
       source={source}
+      copiedLabel={copied('copied')}
     >
       {common('textHale')}
     </ChooserLink>

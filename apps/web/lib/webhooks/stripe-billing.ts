@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { BillingPeriod, PlanTier } from '@hale/types';
+import { planV2GrantMapFromEnv } from '~/lib/billing/plan-v2-prices';
 import {
   bfMaxPriceIdsFromEnv,
   familyPriceIdsFromEnv,
@@ -186,6 +187,11 @@ export function priceTierMapFromEnv(
   }
   for (const priceId of familyPriceIdsFromEnv(env)) {
     if (!(priceId in map)) map[priceId] = 'family';
+  }
+  // A paid v2 price grants family even while the sell switch is off, so a
+  // payment that landed before a kill is not dropped. Unset ids add nothing.
+  for (const [priceId, tier] of Object.entries(planV2GrantMapFromEnv(env))) {
+    map[priceId] = tier;
   }
   return map;
 }

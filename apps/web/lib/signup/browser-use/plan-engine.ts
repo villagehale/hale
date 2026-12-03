@@ -51,7 +51,7 @@ import {
   withPasskey,
 } from './outcome';
 import { witnessPage } from './page-witness';
-import { type QueuedTurnTracker, queueSessionRun } from './session-queue';
+import { type ResumeTurnTracker, resumeSessionRun } from './session-resume';
 
 /**
  * VIL-558 · carries out a parent's day-before plan at the open. One run joins the open
@@ -309,7 +309,7 @@ export interface BrowserUsePlanResult extends Omit<BrowserUseSignupResult, 'outc
   cartDifferences?: CartDifference[];
 }
 
-interface PlanTracker extends QueuedTurnTracker {
+interface PlanTracker extends ResumeTurnTracker {
   /** Set before the checkout review run is created: from then on it may have placed the order. */
   reviewStarted: boolean;
 }
@@ -390,8 +390,8 @@ export function takeoverSchema(
 
 /**
  * VIL-718 · the text of the turn after a takeover: the resume skill, then the run's own skill
- * and facts as before, then the answer format (a queued turn takes no outputSchema). The
- * parent signed in themselves, so the facts name no credential alias: this turn has no
+ * and facts as before, then the answer format. The follow-up run takes the same schema.
+ * The parent signed in themselves, so the facts name no credential alias: this turn has no
  * secret bindings to fill one.
  */
 export function takeoverResumeText(input: {
@@ -409,20 +409,22 @@ export function takeoverResumeText(input: {
 }
 
 /**
- * VIL-718 · queues the turn after a takeover on the session the parent used and records it
- * at once, so a sweep that dies after this resumes the queued run instead of queueing another.
+ * VIL-718 · starts the turn after a takeover on the session the parent used and records it
+ * at once, so a sweep that dies after this resumes that run instead of starting another.
  */
 export async function queueTakeoverTurn(
   input: Pick<BrowserUsePlanInput, 'onCheckpoint'> & { takeoverResume: PlanTakeoverResume },
   deps: BrowserUseEngineDeps,
-  tracker: QueuedTurnTracker,
+  tracker: ResumeTurnTracker,
   text: string,
+  outputSchema: Record<string, unknown>,
 ): Promise<{ ok: true; runId: string } | { ok: false; detail: 'run_cancelled' | 'timeout' }> {
   const resume = input.takeoverResume;
-  const queued = await queueSessionRun(deps, tracker, {
+  const queued = await resumeSessionRun(deps, tracker, {
     sessionId: resume.sessionId,
     text,
     maxCostUsd: TAKEOVER_RESUME_RUN_MAX_COST_USD,
+    outputSchema,
   });
   if (!queued.ok) return queued;
   await input.onCheckpoint({
@@ -523,6 +525,7 @@ async function tracked(
     browserId: resume?.browserId ?? null,
     runId: resume?.runId ?? null,
     sessionId: resume?.sessionId ?? null,
+    openedAt: deps.now(),
     reviewStarted: false,
     runAttempted: false,
     turnTaken: false,
@@ -532,10 +535,11 @@ async function tracked(
     result = await drive(tracker);
   } catch (error) {
     const sessionId = tracker.sessionId ?? null;
-    const sessionCostUsd = await stopAndReadCost(deps, {
-      browserId: tracker.browserId,
-      sessionId,
-    }).catch(() => null);
+    const sessionCostUsd = await stopAndReadCost(
+      deps,
+      { browserId: tracker.browserId, sessionId, runId: tracker.runId },
+      tracker,
+    ).catch(() => null);
     throw new PlanEngineThrew(error, {
       runId: tracker.runId ?? null,
       sessionId,
@@ -619,6 +623,7 @@ async function drivePlan(
         deps,
         tracker,
         text,
+        outputSchema,
       );
       if (!queued.ok) {
         const unseen = planResult(
@@ -704,7 +709,7 @@ async function drivePlan(
     if (waited.status === 'failed') return mayHavePaid('run_failed');
     if (waited.status === 'cancelled') return mayHavePaid('run_cancelled');
 
-    // A turn queued after a takeover has no outputSchema and may answer in JSON text.
+    // A follow-up after a takeover may still answer in JSON text.
     const parsed = parsePlanOutput(
       lastTakeover ? structuredOutput(summary.output) : summary.output,
     );
@@ -918,8 +923,8 @@ async function drivePlan(
       );
       // Once the review run exists it may have placed the order, as for a throw. Hardened
       // (VIL-825), so may the first run once it exists, or once its create left the process
-      // and got no answer: only a 4xx says no run was made. Of a queued turn (VIL-718) only a
-      // 4xx to the queueing itself says so.
+      // and got no answer: only a 4xx says no run was made. Of a takeover resume (VIL-897) only a
+      // 4xx to the follow-up itself, before Browser Use took it, says so.
       const refused = error.status >= 400 && error.status < 500 && !tracker.turnTaken;
       const firstRunMayExist = going !== null || (tracker.runAttempted && !refused);
       return tracker.reviewStarted || (firstRunMayExist && browserUseSignupHardeningEnabled())
