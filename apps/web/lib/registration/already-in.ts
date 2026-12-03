@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { noteTaskCompleted } from '~/lib/analytics/product-hooks';
 import { isParentRole } from '~/lib/channel/role-scope';
 import { loadCronSkill } from '~/lib/cron/skill';
+import { hasLinkShape, noteLinkGate } from '~/lib/format/link-shape';
 import {
   REMINDER_OFFSETS,
   type ReminderOffset,
@@ -101,7 +102,10 @@ export function acceptStopReply(reply: string): string | null {
   if (lines.length === 0 || lines.length > 2) return null;
   const text = lines.join('\n');
   if (/[?？]/.test(text)) return null;
-  if (/https?:\/\//i.test(text)) return null;
+  if (hasLinkShape(text)) {
+    noteLinkGate('registration-already-in', 'refused');
+    return null;
+  }
   return text;
 }
 

@@ -42,6 +42,7 @@ describe('acceptStopReply', () => {
   it('drops a question, a link, and an empty line', () => {
     expect(acceptStopReply('Want me to cancel the reminder?')).toBeNull();
     expect(acceptStopReply('Stopped.\nhttps://example.com/register')).toBeNull();
+    expect(acceptStopReply('Stopped.\nmilton.ca/register')).toBeNull();
     expect(acceptStopReply('  ')).toBeNull();
   });
 });
