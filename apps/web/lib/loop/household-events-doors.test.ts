@@ -55,6 +55,9 @@ const DOORS: Record<string, Door> = {
   'apps/web/lib/cron/inference-tools.ts': 'household',
   'apps/worker/src/tools/registry.ts': 'household',
   'apps/web/lib/loop/reminders/run.ts': 'owner',
+  // VIL-937: suppresses reminders on household events that start when a finished
+  // registration opens. A parent's mirrored calendar row is not that hook.
+  'apps/web/lib/registration/already-in.ts': 'household',
   // household rows plus the mirror of the one parent the activity watch is owed to;
   // the model's answer only closes that parent's watch, nothing is sent (VIL-564)
   'apps/web/lib/channel/activity/calendar-check.ts': 'owner',

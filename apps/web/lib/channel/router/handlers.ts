@@ -81,6 +81,11 @@ import {
 import type { OfferReceiptWriter } from '~/lib/integrations/offer-receipt';
 import { type OpsPager, failurePageOpsPager } from '~/lib/monitoring/failure-page';
 import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
+import {
+  type AlreadyInReader,
+  handleAlreadyIn,
+  sharedAlreadyInReader,
+} from '~/lib/registration/already-in';
 import { ownCityRegistrationContext } from '~/lib/registration/city/context';
 import { answerLiveRegistration } from '~/lib/registration/live-answer';
 import type { LiveCityLookup } from '~/lib/registration/live-answer';
@@ -1031,6 +1036,46 @@ export function sequenceReplyHandler(
         };
       }
       return (await alreadyApprovedReply(database, ctx, prepare)) ?? { claimed: false };
+    },
+  };
+}
+
+/**
+ * VIL-937. "We already registered" or "we got in", in any wording, before or after
+ * the check-in window.
+ *
+ * The registration handler above only files an exact word once the morning has
+ * opened. This one asks the model, stops that watch, and sends the model's own
+ * line. `detects` stays false on purpose: a side turn that merely looks like a
+ * question must not be taken off the real turn, and this read is not free.
+ * A failed read claims nothing, so the coach answers.
+ */
+export function registrationAlreadyInHandler(
+  reader: AlreadyInReader = sharedAlreadyInReader(),
+): DeterministicHandler {
+  return {
+    name: 'registration_already_in',
+    async detects() {
+      return false;
+    },
+    async handle(database: Database, ctx: HandlerContext): Promise<HandlerVerdict> {
+      const verdict = await handleAlreadyIn(
+        database,
+        {
+          familyId: ctx.familyId,
+          parentUserId: ctx.parentUserId,
+          body: ctx.body,
+          now: ctx.now,
+        },
+        reader,
+      );
+      if (!verdict.claimed) return { claimed: false };
+      return {
+        claimed: true,
+        outcome: 'registration_already_in',
+        reply: verdict.reply,
+        ...(verdict.replies ? { replies: verdict.replies } : {}),
+      };
     },
   };
 }

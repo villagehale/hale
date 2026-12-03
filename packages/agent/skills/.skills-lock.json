@@ -691,6 +691,10 @@
     "file": "rec-morning-topic.md",
     "sha256": "563b373fec0c047fbdba10f8eab1f025dcb94545bc0e2956d05747c6aa221bcf"
   },
+  "registration-already-in.md": {
+    "file": "registration-already-in.md",
+    "sha256": "12d571974b2baf3227acaf24e869472bdce7b56a350edd22a7a441e7d1519a96"
+  },
   "registration-date-moved.md": {
     "file": "registration-date-moved.md",
     "sha256": "a342dc7a85379a9a0718ddef6f08f27286281a4c8093d359e41b2a47a5f62510"

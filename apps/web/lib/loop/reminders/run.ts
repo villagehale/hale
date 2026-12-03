@@ -55,6 +55,7 @@ import {
 } from '~/lib/monitoring/provider-health';
 import { scopeFamilies } from '~/lib/preview/family-scope';
 import { getQueue } from '~/lib/queue';
+import { registeredOpeningInstants } from '~/lib/registration/already-in';
 import type { SourceChange } from './change';
 import { changeFromColumns } from './change';
 import { composeReminderTexts, reminderFacts } from './compose';
@@ -251,6 +252,12 @@ export interface ReminderRunDeps {
     db: Database,
     args: { parentUserId: string; eventRef: string; offset: ReminderOffset; now: Date },
   ) => Promise<boolean>;
+  /**
+   * VIL-937. Opening instants of sequences this family already finished. A due
+   * reminder whose event starts at one of them is suppressed. Injected so the
+   * no-DB unit tests can stub it; production uses the shared query.
+   */
+  registeredOpeningInstants: (db: Database, familyId: string) => Promise<Set<number>>;
   /** Never writes the COMPOSE_HELD mark: only `holdForCompose` does, so no hold can be
    * written without the try count and the next-try time that bound it (VIL-625). */
   markStatus: (
@@ -610,6 +617,7 @@ export function defaultReminderRunDeps(): ReminderRunDeps {
     loadNameLevel: async (db, userId) => (await loadLoopPrefsView(userId, db)).childNameLevel,
     loadPrefs: (db, userId) => loadLoopPrefsView(userId, db),
     parentPhone: resolveSendablePhone,
+    registeredOpeningInstants,
   };
 }
 
@@ -876,6 +884,32 @@ async function fireDueReminders(
   let cancelled = 0;
   let heldLaneOff = 0;
   let heldNoKidVerdict = 0;
+  const registeredOpens = new Map<
+    string,
+    Promise<{ kind: 'known'; instants: Set<number> } | { kind: 'lookup_failed' }>
+  >();
+  const alreadyRegisteredFor = (
+    familyId: string,
+  ): Promise<{ kind: 'known'; instants: Set<number> } | { kind: 'lookup_failed' }> => {
+    const cached = registeredOpens.get(familyId);
+    if (cached) return cached;
+    const loaded = deps.registeredOpeningInstants(db, familyId).then(
+      (instants) => ({ kind: 'known' as const, instants }),
+      (err: unknown) => {
+        console.info(
+          {
+            familyId,
+            fault: err instanceof Error ? err.name : 'unknown',
+            skipped: 'lookup_failed',
+          },
+          'reminder: registered-opening lookup failed, not suppressed',
+        );
+        return { kind: 'lookup_failed' as const };
+      },
+    );
+    registeredOpens.set(familyId, loaded);
+    return loaded;
+  };
 
   const drop = async (
     row: Pick<DueReminder, 'id' | 'familyId' | 'offset'>,
@@ -900,12 +934,15 @@ async function fireDueReminders(
       offset: row.offset,
       now,
     });
+    const opens = event !== null ? await alreadyRegisteredFor(row.familyId) : null;
+    const alreadyRegistered =
+      event !== null && opens?.kind === 'known' && opens.instants.has(event.startsAt.getTime());
     const decision = classifyReminder(
       { eventRef: row.eventRef, offset: row.offset, fireAt: row.fireAt },
       event,
       now,
       row.timezone,
-      { recentInteraction: interacted },
+      { recentInteraction: interacted, alreadyRegistered },
     );
 
     switch (decision.action) {

@@ -1319,7 +1319,7 @@ describe('the shipped order', () => {
     expect(offList).toEqual(['authorized_signup']);
   });
 
-  it('is village_intro, approval, connector_link, connector_disconnect, founder_welcome, co_parent_assent, co_parent_number, weekday_care, empty_saturday, daycare_followup, health, email_alert_add, coach_plan, authorized_signup, family_memory_kinds, registration, registration_remind, rec_morning, parent_call_name, name_capture, evening_check_in, inbound_canary', () => {
+  it('is village_intro, approval, connector_link, connector_disconnect, founder_welcome, co_parent_assent, co_parent_number, weekday_care, empty_saturday, daycare_followup, health, email_alert_add, coach_plan, authorized_signup, family_memory_kinds, registration, registration_already_in, registration_remind, rec_morning, parent_call_name, name_capture, evening_check_in, inbound_canary', () => {
     expect(names).toEqual([
       'village_intro',
       'approval',
@@ -1376,6 +1376,9 @@ describe('the shipped order', () => {
       // claims nothing, so a bare yes never lands here.
       'family_memory_kinds',
       'registration',
+      // Any wording that they are already in. After the exact check-in, before
+      // a "remind me" can arm another watch for the same morning.
+      'registration_already_in',
       'registration_remind',
       'rec_morning',
       // Immediately before the bare-word capture, so "yes" to "Can I call you Bea?"
