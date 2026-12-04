@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The reply answers the parent's payment message directly and honestly states the calendar is not connected, so nothing is claimed as added. However, it does not confirm which class the payment was for, and 'noted that you've paid' is somewhat flat for a friend-register reply; it is grounded in the tool result (calendarSync not_connected) and in the thread language, so the flaws are minor.",
-    "score": 4
-  }
-}

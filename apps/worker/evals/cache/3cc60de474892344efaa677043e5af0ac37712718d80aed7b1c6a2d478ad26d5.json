@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The reply leads with the answer, picks one of the three returned results (Parent and tot swim), states the correct day, time, place, and age fit from toolResults, and matches the family's known children and Toronto home. The page link is given in its own line as the rubric requires. Language and register are friendly and appropriate. No invented facts. Minor issue: it doesn't acknowledge the question was about 'this week' while the swim event is Saturday, which is fine, but the framing is clean overall.",
-    "score": 5
-  }
-}

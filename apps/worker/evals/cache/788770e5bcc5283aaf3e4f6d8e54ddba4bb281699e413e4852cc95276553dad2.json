@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The reply leads with the right pick (library story time), gives the correct day and time (Saturday Dec 5, 10:30am), grounds the age fit and indoor detail in the picks, uses the thread's English, and sends the page as its own bubble. It stays in a friendly register and avoids the soccer, Gmail, calendar, group chat, and any question about which part of Toronto. However, it opens with an unnecessary note that nothing is on the calendar, which is a stylistic detour from answering first, and the lookup_week result was empty, so that statement is a reasonable reading but slightly off-rubric in emphasis.",
-    "score": 4
-  }
-}

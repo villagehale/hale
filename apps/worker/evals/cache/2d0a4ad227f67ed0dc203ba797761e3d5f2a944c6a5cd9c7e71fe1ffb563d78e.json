@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011ChgApyZXQcTUoKh1W9NJT",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSwwsKEAgUGAI4AUIIdGhpbmtpbmcSDF2b4ibKbNY2bE7WoRoMNh4OafYwSO6z41isIjBQ5S2S3b20rZPb3Nbxn6NkbZbnig2dbP/eSG2r9EAHzSnwo1/advsAeoPyFAwFxkgq4ArcBFrFYGYmUbDT5h8sEs6r6UPzpNgb6EzqiJip9Ka20CykmdF+mCT8tr0c2bgrc5kQOOmPriTCkGvxq0mgzoZNt6qeCqLooFabe6t5wup23MSgb69M8LekwZPy97asqaeb/t75Qt6YoH1sFGWdeAm8HCq1z9jjZW44aDOH/aL+kLGH+Z5mgLNwNVxCI9clpuOMxeyoMRZR2b4P/XzmXk6lfQS2R4zevDAjHCMCnRzigGKSM2lihDz56AJdmCukNGITHroEOgvYZAx4CXzjyEXwbn2VrymWJRZKVk1TYtJK1GvLoqXay+jm0pb4R2GDTYoesY8IaXpYX+jbe4RKJOMTzu6p7EcxPlMLS8HaTMKtcIxZ/bqoqrwr0rrcqXJ4xE+hKvK53/q9zfrsUY/tvnuxmXKJ7KDyo6heJFnTGI5AX5Wnm39oEcEcOW+gNkjmgUFfdrpXgB6yb96paiZYfv9VYd8uAHS/pARwKsnczqhMOvtjGlP+QxbS9B/ainO731b7GYTzZSmCq75VXteUBPMhuCAxBGoFfZdvZwcnuCsQB62FBOKz83+pbX8OaJxx3rJJqznThkJjIpHjhkob3I/QG+CaXuoonYKwDZsmiRB12OZILZM37J0xpMkFQj4L/mLkz6NGB5hYuazpW2ikH9z+8TU50N0PwiARTofCsxtYr27P6LyI+C5yaK8q99MMVB3AyYbXXnge0AHQ/yqvadi8PTrdZ7u7WBFB0FgSLnrlwBTrYI9KAqzr77rv7axWQEiGWa9sMQQS+xOAQpjlgsmeqFvWBv46eCWAm0MA/UtRQ7PE6RSJhzrvLrZzachjQtMGDyW+JAuS1iHxFeyWdKGgnnoBcJrBd9dq6KC5rX1iBXBHRQxkYydbdYXAX2PjOv4MwomlgcyDV8SQwhU7Dg3BtozZYLFmvyVAVj6ISyrM9iNtpVtJ7PVUaDZ3Uob0sZ+Vm+61rZscUmJdAi6NR9TWAfqCW9oJ8ALemEbKL5mqqa6PxsNWIld0NRFVG+nK62uPLvQ25+eWS2A8M8Pb92YS7wQAkO1M9AsKFkS962KQc/uQJhNy9vI+Zb5+VevI6K0kgvViErL//V5OBRqBbPw792ElLYRHK7964AdTFrCVx/nIEK8+lkoFY/3zArfsP61NnMqb/ahBVlN55+8tFDcRg93B/MITD2B63xYia0q5RpzdX6DceVZg2bjbhM5bBNexBnEAByJsUifBmlBc3mNL9vQwb/FQ3clFB+0gx5BPPXrnEi/8dKw2WJzngIJnyn9rPW5fa3IwfjXrQSNFeXSxW/lcPqq03fBXtonvTgekvldbCE51iQ2Lt8U/eX5BJ0iEuwUZ/Q7iI/PqlQT+UsUQylLoLSToe+P9Ghe16YtGSh9IZq/ZnzddO6wEYklhc0lj66RgkY5+gq3asbgKmG54KOCxbDURFhkf2IPpcAdQXBVMNcGQotSFyT7HxGLb7V2EFnb6S7A1Hpm3hTR6I5VTudx4/vW26UQ5R388zvo1X756roPitFj7MKt0X/GLKYlJ0ZL0NlK6XFKz/+OEWAZ0Pwb61zPdM1R0S2DlsjQQoMozcFYrelfSvIZABj6p3wX8vDJSMRmvvXsp5vj8d/KlYPzIX5Kv5EaafbsYl2/sg+lTNZF5WTqfLuMpvTtJxsX+xWqtk8JYNUZwWV5uyPrRC/0oTIBCZeux7sM8xk/sXs7sKUGAIdktu2rycQFpq5NhYTJertq52+mqgcI9uG2wvymMk0syQSMp/CM0Mc/eR+wNn3T1utCNsTSx8xRlz83Q81US/xbstX4jSNb0/lXeHc/hZwDpHz3e+6sQfRTt4hgB"
+      },
+      {
+        "type": "text",
+        "text": "Nothing parent-and-tot is running this week that I can find. The closest is Preschool swim, Saturdays, with the session starting in January. It's for ages 2 to 4, so it fits Jonah but not Mina. [link-5aaba3]\n\nWant me to keep an eye out for a parent-and-tot swim that fits Mina?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 5566,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 5566,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 388,
+      "output_tokens_details": {
+        "thinking_tokens": 277
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3988
+}

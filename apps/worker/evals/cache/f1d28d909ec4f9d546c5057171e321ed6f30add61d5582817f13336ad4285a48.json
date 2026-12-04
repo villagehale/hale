@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The reply answers first and is grounded in the tool results: it correctly reports no parent-and-tot swim this week in Toronto, names the only pick (Preschool swim, Saturdays, starting January, ages 2 to 4), and states plainly that it fits the 3-year-old but not the 1-year-old. It cites the page address as a standalone bubble, which code handles. It ends with a concrete offer to look for a swim Mina can join or other indoor options, giving a real next step. The register is friendly and English matches the thread. Minor issue: it does not explicitly mention the day is Wednesday, so 'this week' has no stated date context, and the offer could be slightly more specific about a drop-in or later opening.",
-    "score": 4
-  }
-}

@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The reply leads with the right pick (Toronto Public Library story time, Saturday Dec 5, 10:30am, ages 1 to 3), grounded in search_village results, with the page URL in its own bubble. It does not add the soccer, does not ask which part of Toronto, and does not offer Gmail, calendar, or group chat. The opening line about the week being empty reflects the empty lookup_week result accurately. Minor flaw: the reply does not explicitly note the weekday/date relation to today (Wednesday Dec 2), and the 'nothing's on your week yet' line slightly reads as a template opener rather than a friend's voice, but it is grounded and English matches the thread.",
-    "score": 4
-  }
-}

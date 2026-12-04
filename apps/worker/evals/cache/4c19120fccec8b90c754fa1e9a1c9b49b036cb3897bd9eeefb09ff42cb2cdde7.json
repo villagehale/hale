@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The reply leads with the answer, grounds the story time in toolResults (Saturday Dec 5, 10:30am, ages 1 to 3, indoor, correct library title), uses the correct Toronto place, gives the page address as its own bubble, and matches the friendly register and English thread. However, it says nothing is on the calendar, which is a claim not supported by the tool results since the user declined calendar access and lookup_week returned no days; that is a mild invention. It also ends with an offer to add it to a Saturday, which is an offer to use a calendar the user declined, a small flaw against the rubric's spirit. Overall it meets the core rubric points with a couple of minor issues.",
-    "score": 4
-  }
-}

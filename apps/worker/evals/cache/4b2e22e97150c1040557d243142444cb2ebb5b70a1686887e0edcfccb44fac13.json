@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, picks Parent and tot swim as the single best find, matches the Toronto place and Saturday Dec 5 date from toolResults, correctly states the 9:30am time, indoor setting and 6 months to 4 age range, and cites the matching page address as its own bubble. It fits both children's ages and is in English like the parent's text. The only minor flaw is the closing offer, which is slightly template-like but still friendly.",
+    "score": 5
+  }
+}

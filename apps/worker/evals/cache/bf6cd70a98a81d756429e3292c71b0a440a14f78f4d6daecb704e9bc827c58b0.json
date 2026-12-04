@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The reply opens with a friendly acknowledgement, makes no false claim that a class was added to the calendar, and correctly states the calendar is not connected in its own words. It is grounded in toolResults (calendarSync not_connected) and matches the thread's English register. Minor stylistic issue: it doesn't clarify what the payment confirmed (the Jan 9 class or the Dec 10 drop-in), so it is slightly less useful than a friend would be.",
-    "score": 4
-  }
-}

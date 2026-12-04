@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, grounds the story time pick (day, time, ages, indoor) in the search_village result, correctly notes the empty week from lookup_week, uses the right place (Toronto), and in English matching the thread. It gives one pick with its page on its own line, does not add the soccer, does not offer Gmail, calendar or group chat, and is not a list. Minor flaw: it ends with an offer to add the event to the week, which is a small extra step not asked for and the parent already declined calendar tools, so it slightly mismatches the thread's context.",
+    "score": 4
+  }
+}

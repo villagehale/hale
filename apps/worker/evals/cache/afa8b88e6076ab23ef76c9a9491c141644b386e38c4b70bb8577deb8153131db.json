@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The reply is grounded in the toolResults, which show calendarSync not_connected, and it correctly avoids claiming any class was added to a calendar. It states the calendar isn't connected in plain words. However, it fails to answer what a friend would say after 'Just paid': it doesn't confirm which class (Saturday Jan 9 2027 3:30 PM parent and tot) the payment is for, and it adds no next step, so it reads as a flat status note rather than a friend's natural reply.",
-    "score": 3
-  }
-}

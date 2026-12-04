@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The reply leads with a real find grounded in toolResults (soccer, Saturday Dec 5 at 9:00am, ages 3-5), correctly excludes the 1-year-old, and places the soccer page address as its own bubble. It avoids re-offering story time as the plan and doesn't offer Gmail, calendar, or group chat. Minor flaws: it says 'ahead of nap' without the nap time being stated in the thread, and the closing question about a Saturday thing for Mina is a little generic, but the content is grounded and the register is friend-like.",
-    "score": 4
-  }
-}

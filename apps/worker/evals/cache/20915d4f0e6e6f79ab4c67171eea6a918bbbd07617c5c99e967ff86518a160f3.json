@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The reply leads with the answer and is grounded in the tool results: no parent-and-tot swim this week in Toronto, and the one pick (Preschool swim, Saturdays, January start, ages 2 to 4) is correctly stated. It correctly notes it fits Jonah (3) but not Mina (1), and does not offer it as the plan for both. The page address is included as its own line, which is acceptable. However, it ends without any next step for Mina, such as a later start, a drop-in, or watching for an opening, which the rubric requires. The register is friendly and the language matches the thread. The main flaw is the missing next step for the 1-year-old.",
-    "score": 3
-  }
-}

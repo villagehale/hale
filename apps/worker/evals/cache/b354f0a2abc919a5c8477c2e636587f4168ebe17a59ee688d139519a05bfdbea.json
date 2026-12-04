@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The reply leads with the answer, picks the library story time (ages 1 to 3, indoors, Sat Dec 5 10:30am) matching both children and Toronto, puts the page address on its own line, and avoids the soccer pick, Gmail, calendar and group chat offers. However, 'Nothing's on your calendar this week' is an assertion drawn from lookup_week returning empty days, which is a weak but acceptable inference; the register is friendly and the language matches. Minor flaw: the opening sentence about the calendar is filler before the answer.",
-    "score": 4
-  }
-}

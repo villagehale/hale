@@ -1,0 +1,50 @@
+{
+  "response": {
+    "id": "msg_011ChgAnxoLYtdR341Fg9i54",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSyQgKEAgUGAI4AUIIdGhpbmtpbmcSDNKjpy1wv6QXPfBwoBoMuMqEPQs9LrTOSgEdIjB1pQYje87SGyukgeu7HPMh73ZvuKFB30ZoeaLscznnZsmRK7/IiLfcYcpHB0O/2VIq5gddDw5t44sino8pXXlgaY+eFuMP2EtAOrRcyFQfRmctUryKzJAfWROGvdS84EwkYrVEfomu7mDL8QBohBOZG2ToLlDzAGumHbH5gOBC/NcRiGO32aKUuXKZV+Xl1LYiPr6OBnrxAEYWyp2bb0+M/t95PXgTFgIofBzxtG0b/dibt4NvZiTphPjmhmWgxyUyogFtld8xjKE+WkIwauEadHgdf/f1km5Q4QyQDx3OaGGPhcwBT4fzDNle/Pl8JYR5wSBXN38m7j2DKp4r3s651wlTSk/oOqA2SNWC5XLL3OHWzCzy+kPZS9j2DZooTWqUTtQENSK+fkmBtTiTq+OCuJ14KIYopbIOsXvgZrFyj3xW00MXAbXnDh7Rnc8km5RJNcya+fCxNYWAYYMjh8UR1ol9TM8ypwOeqGEUwFLVuqf5IxOOkMmJb8QXVXBwlx16JHXEY5E89zzcPeJROtNxMlLEMJGZjZK1vGngouOIpCSkbQYsURaA+iknp2YlRhsjcIh+ByQOAKGH30Q6/N/JqoT1XQz3FwSzGDEUFw3g2BkvVc0RVuX3Zwicj4YqnV+NNKUJsHJvYkvVu1tvakgO7lDeOXKcwot/vxH33mElSinKeiuyujxqdzJW1JeIi8nTPPwWUKm5DBdh7nwLrXSVXUagcw6HXvhHXq66yGL7+/BMWUTYT7ZYIk7OTU2Nz3IbMJsxNgOn9uXcBz8l12IkmGRoA3qzBlnUTlNK52kl/YTewYOga5R2r3yhCeDcLjs+GXDAP9raXUmfIDxc+OCfrFSyVcGL0ONJmllpi0G+YmRRwG0RltC+IeUaPN8fQ1WvPbn6RR0DDVjkBrIvrCp/+EMNeGAo/IxbH2Kbhht8UW24mDecUYDk77IcJetxFIfiTHlZLOzrlhVdbK384XvSE4gsLqvKkF5ff98a41t2C3lL7F3vcAS+mTeuOuqS0A441GsuRElF3wJBWG3nzbV9t0skRztq/ZLIF6cud2VbXl8ErhPcsvpyE5ll7LaCPqpW0iG460PBdQT2L8l7dVUroCTItAEQTj4prFsvqQgE774eLnybEAW0xyS+Dq6kxBJv0UPnJIRABQUP5EnfGMWrTmbGTcCORx/5zsmmWUX1fdD8+pa9M4qYZi3M4lKB2dIQm8yRT7hLxYBHhrFNfLsHUC9Vt6R2Ifycqae1Yz8MdY1v2gQvqpHOX6mgLf4f5OMSoihzPaeQzF+CF870TY6SOyH2HevUrVyk5FkIYhovDdFQaxowqgQHBh+kwnI7Y1emvnMKGGdNMfNQHLoykvgXDBhoQmmgjZZqD7pgSRFapim9WL1NVYAeqBgB"
+      },
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQStAcKEQgUGAI4AUIJbmFycmF0aW9uEgyHqmX86xdAQ8aUJ0saDAGAwyaON6etwme3+yIwDABpnU5bSfXHEdxdY/iGG+P8g27LBkw7Iu9eve4UZwTRlCjdSmIfrMNj4dOF57kFKtAGrCdCgGIjNk2WWTvOPV3hcZ/XY7pg6WIkM5HF6Qrmx25uQYcgCjtyujlAt88/UVtTWbJTEIPGfWOGsSJObdI1PF0q/kS1+N4cxITCFPLhSLwHG0Orc+8qd+DY2W9jChOSVTNp9SkYy+OufmbP7MV2YsXkWu1cIu9qaYE2wGDeq7LcCp9vHYsU7Mw+H+E5eGmcoNjiHuLZnRUooKjYNDpy7n8QVcYHJsv0m4Kzg6kyRUTwuxYaFRwA6nj+noyMfvgfPNFGdJHIzIAp0QB3fwOuLO4V7yQB+Dmis3qv9AcA0gZZnw1D5F+5UpR+0EtgCIX8kvyL9Y5QagJKRX1V1bW95Ayp6J4nOSeruGhdL08EotbH8eUvSq+Uw5hL7imE9iKzLFtkrIG3b0y50g+qvOJoCKDJDnwhQEXR4pn6ZLGzNXQGS6pfIaPKRBswf/VXCAqYR3S/GOeGFHGkPLBYD6gTZ4AC8F4xgI/Y+zZ2Cx96ewuqZBeao3urTBspKEiUcO5kZPOniL5IR1SjqSYGN5bYpVX93s894sjZBBXmJh4LR07Jy/5vX6fv3urwrAgd0jGwry0PfSF7VI3hvzGpp+z83pXNbmhXjGluT5XhZC0Z/ajSLBz1QvE5XNK4wAeh9frGCGz4sT4HEjZJP2wRZaLrxMPoxg7yCrNyM48cY1CL+ODfXPvNLsDIDPybvKQbxaC+VBC4GDFGyO8iZ5yPU8Mf0YNB0yKVsEbByYI3h8MDY5f7ZpguMjd4MCjughbqjzL67GHs90iJvdnOq6HraV5e3Ilt4mD25uQucR27S9TROSraI3JIvAq3JKW5AhYiWB7DyUlaBcVrkjc4RhAGppkyuqTUwhRkA99hlsG1k6CMKfRixPT0Y1oGmuV8iVAgXT2u/F7uL5juZyiu0MyfPVz6RGdoAAitbKniMYn2ppMwOTqTgd1rQcXDXKH0hDy/jKelFxJksNO0RS5+5orcGTqlAAHEsJ8NI3ntd47KzK3ePRD/90LIewNUqfQ5/VbukVDlq+YYwfXdupI8g94qsb0bQL3hMi0pPcrvXJiLWZpxKjnsW6SKW2C7nbu+H9CL37VmjIPcznTbCEnvK7d9a9lbe60wNB8kOgpaHnfOzJ5dq94YAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_017dUXyxxddnL88QUWDHB7jT",
+        "name": "promise_activity_followup",
+        "input": {
+          "subject": "Saturday Dec 5 activity for a 12-month-old outside nap time"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 5691,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 5691,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 317,
+      "output_tokens_details": {
+        "thinking_tokens": 148
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3826
+}

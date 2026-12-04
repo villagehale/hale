@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Reply opens with the answer (soccer on Sat Dec 5 at 9am, ages 3-5, suits Jonah not Mina), grounded in search_village picks and the place is Toronto; the page address is its own bubble as required. However it does not acknowledge the nap or swim context, and it closes with an offer to keep looking, which is not a Gmail/calendar/group-chat offer and is acceptable, but it misses the rubric's point to react to nap and swim. Language and register are friendly. One rubric point missed, so not a top score.",
-    "score": 3
-  }
-}

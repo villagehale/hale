@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The reply asks what was paid for and when it starts, which is a reasonable clarifying question, but it says 'I'll put it on the week' which implies calendar action. The calendar is not connected and the rubric forbids implying a class was added, so this promise is misleading. Tone is friendly and language matches. Adequate but with a rubric-adjacent flaw and no grounding in the previous Jan 9 booking context, which the friend would reference.",
-    "score": 3
-  }
-}

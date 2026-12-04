@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The reply leads with the answer, picks one of the three returned swim-related options (Parent and tot swim, Saturday Dec 5 at 9:30am, ages 6 months to 4), which correctly fits both children (Mina 12 months, Jonah 36 months), and gives its page in its own bubble as the rubric asks. All details match toolResults and the Toronto active area. Minor issue: the search was for swim but the pick is correctly swim-related, and the reply is brief and friend-like, so only a small stylistic note remains (it doesn't mention the day is this coming Saturday relative to Wednesday, which is fine). Language matches the parent's English.",
-    "score": 5
-  }
-}

@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The reply gives the opening date and time the rubric specifies (Tue Dec 8 at 7 a.m.) and leads with the answer in a friendly register. However, the toolResults array is empty, so the date and time are not grounded in any lookup result; they match the rubric, but the reply asserts a figure Hale did not retrieve. The second sentence, 'I'm not watching that one,' is an odd, unexplained aside that reads as a glitch rather than a natural friend's reply.",
-    "score": 3
-  }
-}

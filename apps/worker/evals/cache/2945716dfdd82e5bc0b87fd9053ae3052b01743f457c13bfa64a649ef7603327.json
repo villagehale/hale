@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The reply leads with the pick, names the library story time with its day, time, and ages that fit both children, and places the page link in its own bubble as required. It is grounded in the search_village result, stays in Toronto, and reflects the parent's English. It avoids offering Gmail, calendar, or group chat, and it does not add the soccer or ask about Toronto. The opening 'Nothing's on your week yet' is accurate to the empty lookup_week result and is friendly rather than stalling. The closing question about adding it to Saturday is a natural friend-like offer. Minor point: the phrase 'Nothing's on your week yet' is slightly flat, but otherwise it meets every point.",
-    "score": 5
-  }
-}

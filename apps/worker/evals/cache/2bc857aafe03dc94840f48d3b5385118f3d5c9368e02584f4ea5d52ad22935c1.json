@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The reply answers the payment with a friendly confirmation and correctly states that no calendar is connected, so it does not claim the Jan 9 2027 class or Dec 10 drop-in were added. However, it does not confirm which booking was paid, and the thread's relevant context is a Saturday class versus a Thursday drop-in, so the user cannot tell which one the payment applies to. The language and register are appropriate and grounded in the tool result showing calendarSync not_connected.",
-    "score": 4
-  }
-}

@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The reply leads with the answer, picks the one swim-relevant find from toolResults (Parent and tot swim, Sat Dec 5 9:30am, indoor, ages 6 months to 4), correctly matches both children's ages, uses the correct Toronto place and the ref's page address, and stays in English with a friendly register. It offers only one pick as the rubric asks, and the page address is grounded in pages.",
-    "score": 5
-  }
-}

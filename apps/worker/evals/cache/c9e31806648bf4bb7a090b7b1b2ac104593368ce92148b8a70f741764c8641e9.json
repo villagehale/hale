@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Answer comes first and is grounded: story time, Sat Dec 5 10:30am, Toronto, fits ages 1 and 3, matching the search result. The page link is sent as its own bubble after the pick, as required. It does not add the soccer, does not ask which part of Toronto, and does not re-offer Gmail, calendar, or group chat. English matches the thread and the tone is friendly. One minor issue: the opening line about the calendar is slightly unnecessary, since the lookup_week result was empty and the user already declined calendar access, so it reads a bit like an odd aside rather than a clean answer.",
-    "score": 4
-  }
-}

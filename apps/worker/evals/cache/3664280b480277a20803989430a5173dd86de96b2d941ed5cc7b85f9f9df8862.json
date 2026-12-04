@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011ChgAxXb4a1UT9o7yAuRWE",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQStQYKEAgUGAI4AUIIdGhpbmtpbmcSDLcIOBId7eUZqUqBLRoMxavds7+unpilQY0jIjAvd0etx9BPuHjUxLzSfmqTvJmiw1DBJzEu33bw5mecbHoN8VR5QTKstfmr2FOHYhYq0gUnTMkXSPwp7oxFNiEVjM8VHGIy8xjsxHjTDlmcksxi0WH7tfPdkoV+FSLehCsBnopO6e+Vba7jtGt8fTaNKXVK0CSCYkpybh7t6KEe1lLNBjjRPQy8+JOGDS16uzViVlhm3jzub1ZH6zvqWWtohxWxeWc7mYSZMYutQkwHVRIl5NvL7F/yx5/tttoQ8Axoh9NJtMpcJYew4+UBSXV3Bjvbq1kfQFL897iiDT+2lyqohNEr820WAw9IOn4pb6c+Mz7O5F4umHpBG6Dtn4So5dlo6ftcy1kEKrAAQf7f6ZtOcxfHDvQaUxLabV352UgqbYERjq+cvnnRpKJhgYX1xDqGHQJENsnbPey8rqqVRzindwFqaGX6MNLhB7ssn7R4ixQkoK5e/DgjXjnSvvoNt9pExJvMvS1Pnws7jPCDbp8zYoPcClLEpI2ymhpJBg2ejGMkyz4mK1ZFmDUoJqns6/k67q02Ji9rx5DUm3fF2Z6ZQYjxdizqfxho2CsSgACHYAi+sCSVHwiHJzsOQ5TT5TZYKasRHoHboGtSkUU9HKd054c1d8ZWCT/Io12z7K+z+MC5XKcMGp0vKPVI9tP2uo/bNsGuAApFbuduq+Kcipfxg6V381B4vADlNEysSHcaMfJPxki7xSNdBmGqm4ZOm8NiPmlE4Uo/96Lb3RwlMlPqM6LBboWwUZmX4zonjoZm/LozWJRyztYHbWz5S+hRMP2yPrfoMsJ9lnNtehu/CzHs0sfMxKhXQMci0bQqi2UD6HeXylVRarWInef370RQFz1P7fow9ICzEGInKqZVqu/QwEKvwMxg90e8S2+O/lpi6etqeytKYtsvjTTDhMfu3zOBIyOE7qkwfvZnOKOzACjrCXg7gqaIxLdl8unoMqH24a3i3aMk/5YzzKbtKS/lOt8KQttrIOCB3WLCJSCV/PVBtwRGEUTCji05PTbSWhucLxCmwRgB"
+      },
+      {
+        "type": "text",
+        "text": "Parent and tot swim is Saturday Dec 5 at 9:30am in Toronto, and it's indoors. It's for ages 6 months to 4, so both Mina and Jonah fit. [link-c08a9e]\n\nWant me to add it to your Saturday?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 5666,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 5666,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 137,
+      "output_tokens_details": {
+        "thinking_tokens": 48
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2661
+}

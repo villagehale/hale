@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The rubric states a search this turn already returned three picks and says not to claim the listings could not be pulled up, and to hand over one pick with its page. The reply instead says nothing is on this week and offers to check next week, contradicting the rubric and the empty-looking lookup_week result (days: []) rather than presenting a grounded pick. It breaks the rubric's core requirement, though it is brief, friendly, in English, and does not invent figures.",
-    "score": 2
-  }
-}

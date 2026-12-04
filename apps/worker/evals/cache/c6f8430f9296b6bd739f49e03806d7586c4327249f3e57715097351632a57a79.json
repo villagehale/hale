@@ -1,0 +1,45 @@
+{
+  "response": {
+    "id": "msg_011ChgAvT3eKmVN3KPTYEeYx",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS/QgKEAgUGAI4AUIIdGhpbmtpbmcSDJUTip/TUtCH3NMcOBoM+qper2/9HlahC7PkIjC2Cbrc68PbEg8hWLIA3fhM/aOTd8K59/Ho1FG9CAFVHqpUYd3aZYgeZ+IPHAoueaIqmghh2lUtqT1mf9LBBbd8pzfdVGWB9J23HEHpcjQ0EHwYp6wvyunTZAYbZSGDZhEzawCftXs8FYVkX3OZNiI7ImYYV/5zMklIrLKrfOFcxbjQEzu9NoH4Y+IzgsD4E//3IV3DE4UiTTTm0dQ+yDjB/hTeufjsoK5HuyfJN5h2kxai2BUSYuh6okh/oiyO05SAY5i93kHfOBAod6iKQrZBmryV+3ulu/W6y4aX9ewVsd+W7wtFpbr0FyxPZZ4i6/f5MW+dBSYuQiLw3VJRrYVSIWkmd2/UgPupAoz4P7hgkGzUUBiBKwGxlaPCIJbw1ATRJOlnj/Uhq896fkOpp5WXJF/lFkgxefb59hFmjghqRAnhE8at7wYqwxAMkeeMiga4yzygaWNr8m56jCxrypRzBjTjTZtCNXWSGBFMeUu5OibJ44if1kbGtUQ3Fe3QwZvvN6DhYHxq5LaZDYEt8LOTkg+g+kZXkUuH07rVElE1Cq6JrWzawwM1haOTESWSNS4RDr+gffiGPK3q8yi+1P5WRbmefCS8nRCDXP7jJXqX0+eYJKPqkRc+tEU1/auG5wu+lB8PY1eiQjctQdMkKsaz76KBcQlSckvnZOUtIvcNAsCBuT0LetjpwsHcBe+PGl9uNTYHTDrlOSTw7gTorVUAtZD3jm44NSOaEg7tuTCK6/8nJKJXA9RFk25vjf1spgqO91TpDoTfydj6tfVNZWAjO2K0BF3dKNi7c/B2ZSzAc9202GbvuNcwAYvIgQIxYAzMvv+5Ep8jacBQT07sG3KFjNBohqTY9jzmEcD07707oPjzy2FBFnSH1yFah1QlkECmmtlWuqihuWbbh/UdvZa2UYiwPS1xJo1qctKsjwNcj71NeymIwtZB5WvEOvZjJQ/4mOEas5jCR7igqbIyahi2YQzxp/SvmkufJ0Cpfaqk02/APnu9qQTg8m3Z/+Q5AjMOgaNpZhBqI6Zu2v1bpynsJpJvF0idIj+UHMVz5c+7teMkofrdDRmzOEI8hAqDJ4tiz/Gqv1mt6X1o0aALhJsIHKJ2lP0XSoKYwBKZjB78cVYiXjZMmuo+ACqgZ+yNqezixwnr4Cwj2uJMs/CQiAAES5Hu5lqykzL3xBmcGPa2NJPwM6wOQ/6BruxP285OjsID476yYI7fMwpa5glLoHHmssJB/a7+n7Ml9wxRAsAQy4hYuxSajHkmrQpHcNOKcqEEd6+nr3W92VJyAz3qVp8TNzlReD4TufMXwtat+zUL63UgqFW6iAsyFclUI6utnDl7ZgyTPEzKAW7imLC08NP196dVMEpJ9X4HdGA57SHWUfpPsFD2n5G3zCjTLNx5t5I+xFhjXNkSWAj35cJugcpmhaV6a6SGSB8+jvwkO+l6foFtGr3ZAyHvWzqnMOYYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01LjRYEDzX7oN2SGVrgxQ4nu",
+        "name": "lookup_week",
+        "input": {
+          "what": "what's on this week"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 4535,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 218,
+      "output_tokens_details": {
+        "thinking_tokens": 164
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3148
+}

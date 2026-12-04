@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The reply leads with an answer, uses the grounded library pick with the correct day and time, places it in Toronto, and gives the page address in its own bubble. However, it says 'Nothing's on your calendar this week', but the parent declined calendar connection and lookup_week returned empty days, which is an overstatement rather than something Hale knows. It also says the library fits both kids, which is supported by the ages 1 to 3 field, and the tone is friendly and not a list. The unsupported calendar claim is a grounding flaw, so the score drops below perfect.",
-    "score": 3
-  }
-}

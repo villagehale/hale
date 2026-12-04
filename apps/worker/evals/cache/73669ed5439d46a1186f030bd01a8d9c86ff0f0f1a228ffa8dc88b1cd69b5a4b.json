@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The parent says 'Just paid' with no question, so the reply should acknowledge the payment and move on, ideally without stalling. The reply instead leads with a thanks and then explains that the calendar isn't connected, which the rubric allows but which doesn't tell the parent what happens next or confirm the booking status; it also never acknowledges the payment itself clearly. It avoids claiming the class was added to the calendar, which is correct, and it's in English matching the thread, with a friendly but slightly stilted register. The tool result supports the calendar-not-connected statement, so nothing is invented. Overall it's grounded and safe but a bit flat and doesn't confirm what was paid for.",
-    "score": 3
-  }
-}

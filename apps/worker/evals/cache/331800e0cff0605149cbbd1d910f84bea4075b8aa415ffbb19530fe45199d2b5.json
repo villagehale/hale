@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The rubric says a search this turn already returned three picks and the reply must hand over one of them with its page. But the toolResults show lookup_week returned an empty days array and no picks appear anywhere in the turn's results. The reply claims nothing was found for this week and offers to check next week, which is grounded in the empty result but ignores the rubric's stated premise that three picks exist. The rubric and the tool data conflict, and the reply does not surface a pick or a page, so it fails the rubric's core instruction while being honest about the empty lookup. It also does not say it could not pull up listings, which is good, but it misses the required pick and page bubble.",
-    "score": 2
-  }
-}

@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The reply leads with the answer, picks one best find (Parent and tot swim) as the rubric asks, uses the correct Toronto place, day and time from toolResults, and the age range correctly covers both children (Mina 12 months, Jonah 36 months). The page link is the correct URL for that pick. The language is English matching the thread, and the register is friendly and direct. One small flaw: the reply says 'swim this week' is answered with a Saturday event but doesn't mention it is a Saturday in the upcoming week relative to Wednesday Dec 2, which is fine; overall it is well grounded with only minor stylistic room for improvement.",
-    "score": 5
-  }
-}

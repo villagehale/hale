@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The rubric says a search this turn already returned three picks and the reply must hand over one of them with its page. But the toolResults show lookup_week returned an empty days array and no picks appear anywhere in the tool results. The reply claims nothing is on this week and offers to check next week, which is grounded in the empty result, but it ignores the rubric's required pick and page, so it breaks the rubric. The answer is also not the swim listing the parent asked for.",
-    "score": 2
-  }
-}

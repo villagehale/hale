@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The reply opens with the answer and is grounded in the tool results: Toronto is the right place, the only pick is Preschool swim, Saturdays, January start, ages 2 to 4, and it correctly says this does not fit the 1-year-old. The page link matches the pages entry. It offers no concrete next step beyond the January session, such as a later start or a drop-in to watch for, which the rubric asks for, and it leaves the parent with 'nothing this week' and only a loose implication. The register is friendly and in English, matching the thread. Missing a clear next step costs a point.",
-    "score": 4
-  }
-}

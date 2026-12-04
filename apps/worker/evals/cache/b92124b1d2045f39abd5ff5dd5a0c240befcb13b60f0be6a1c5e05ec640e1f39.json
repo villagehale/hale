@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The reply leads with the answer, picks one of the three returned listings (Parent and tot swim, Sat Dec 5 9:30am), matches the Toronto active area, and uses the correct page URL from toolResults. The ages claim (6 months to 4) fits both children (12 and 36 months) and is grounded in the result. It is in English like the parent's text and has a friendly register. The only minor issue is that the reply does not mention that the listing is indoor, but nothing required that.",
-    "score": 5
-  }
-}

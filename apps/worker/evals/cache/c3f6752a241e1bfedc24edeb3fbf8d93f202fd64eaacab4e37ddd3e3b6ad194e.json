@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The reply leads with the library story time, gives its day and time (Saturday Dec 5, 10:30am) and indoor status from the search result, and correctly notes both children fit the 1-3 age range. The page link is in its own bubble as required. It is in English matching the thread, and the register is friendly. It does not hand over the soccer, does not ask about Toronto, and does not offer Gmail, calendar, or group chat. One small issue: 'Nothing is on your own week yet, so Saturday is open' is a reasonable inference from the empty lookup_week result, though it slightly overstates what the empty result means and adds a sentence beyond the single best find.",
-    "score": 4
-  }
-}

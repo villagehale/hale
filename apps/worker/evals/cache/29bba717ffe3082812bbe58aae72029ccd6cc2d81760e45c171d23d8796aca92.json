@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, picks the one swim find (Parent and tot swim), and its details (Sat Dec 5, 9:30am, indoor, ages 6 months to 4) match toolResults. It is grounded in Toronto, the active area, and the page is cited in its own bubble. Ages fit both children (12 and 36 months). The register is friendly and the language matches the thread's English. It is brief and does not stall. The only minor issue is that the closing offer is slightly templated.",
+    "score": 5
+  }
+}

@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The reply answers first and fits a friendly register in English, matching the thread. It is grounded in toolResults (calendarSync not_connected) and correctly does not claim any class was added to a calendar. However, it is a bit blunt and does not acknowledge the payment as a helpful next step, and it does not restate the booking details the parent may need to remember, so it is a small stylistic shortfall rather than a rubric break.",
-    "score": 4
-  }
-}

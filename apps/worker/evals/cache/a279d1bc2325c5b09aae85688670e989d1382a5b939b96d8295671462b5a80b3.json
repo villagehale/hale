@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply answers first and is grounded in the single tool pick (Preschool swim, Saturdays, January start, ages 2 to 4). It correctly states it fits Jonah but not Mina, does not offer it as the plan for both, and offers a real next step (keep an eye out for a swim that works for Mina's age). Language and friendly register match the thread. The page address is sent as its own bubble per code, so it is not counted as words. Minor issue: it says 'Nothing parent-and-tot is on this week' without a stated date check, but that is consistent with the tool results, which show no current-week pick.",
+    "score": 4
+  }
+}

@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The reply answers the parent's 'Just paid' with an acknowledgment and a plain statement that the calendar is not connected, so nothing is claimed as added. It avoids inventing any class details, uses the thread's English, and has a friendly register. It does not state a specific class was added or confirmed, and it asks a natural follow-up. Minor issue: it opens with 'Got it' rather than directly confirming the booking status, which is slightly less direct than ideal.",
-    "score": 4
-  }
-}

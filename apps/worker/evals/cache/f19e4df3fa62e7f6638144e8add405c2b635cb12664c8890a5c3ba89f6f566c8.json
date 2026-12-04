@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The reply answers first and is grounded in toolResults: Preschool swim, Saturdays, starting in January, ages 2 to 4. It correctly notes the program fits Jonah (3) but not Mina (1), as the rubric requires. The page link is shown on its own line, which code handles as a separate bubble. However, it does not offer a concrete next step (e.g., a later start, drop-in, or watching for an opening) as the rubric asks, ending instead on the link. The register is friendly and the language matches the thread.",
-    "score": 3
-  }
-}

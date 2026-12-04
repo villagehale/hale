@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The reply opens with the answer and reacts to the nap and swim constraints. It names only the real soccer find from toolResults with correct date and time, and puts the URL in its own bubble as expected. However, it claims the other story time is 10:30 and 'probably nap time too' — the story time was already the offered plan and the reply reoffers it implicitly, which the rubric disallows, and the 'probably nap time' guess is not grounded. It also says soccer is outdoors, which is not in toolResults (indoor:false supports it, so acceptable). The offered Saturday story-time repeat and the unsupported nap-time claim are the main flaws.",
-    "score": 3
-  }
-}
