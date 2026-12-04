@@ -197,6 +197,10 @@ export class FakePortal {
     return this.call('GET', path);
   }
 
+  async read(): Promise<PortalView> {
+    return readFlowPage(await this.get('/flow'));
+  }
+
   /** The parent finishes the step the live browser is on. A checkout has nothing to finish. */
   async completeCurrent(): Promise<PortalWall> {
     const step = this.step();

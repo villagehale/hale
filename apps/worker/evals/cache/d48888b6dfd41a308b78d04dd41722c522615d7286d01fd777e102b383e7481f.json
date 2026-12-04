@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "我这边停下来了:报名价格有变化。\n\n页面上现在显示的是$48。\n\n周六上午9:30这个时段,我还没有帮你报上。\n\n剩下的需要你在他们的报名页面上自己确认:\n\nhttps://register.activnet.example/activity/42"
+  },
+  "latencyMs": 2249,
+  "usage": {
+    "input_tokens": 143,
+    "output_tokens": 111,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

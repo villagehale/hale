@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text correctly states the sign-up did not complete due to timeout, gives the link to finish, does not claim signed up, no hold claim, no retry promise, no personal details, correct language zh, and uses first person. Minor issue: it says the page 'did not respond' which is consistent with timeout; no invented facts. Score high.",
+    "score": 5
+  }
+}

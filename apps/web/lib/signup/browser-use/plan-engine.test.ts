@@ -19,6 +19,8 @@ import {
 // VIL-825. This file is the engine with its refusals off; they have their own tests.
 beforeEach(() => {
   vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', '');
+  // These proofs are the host check. Path scope is its own flag.
+  vi.stubEnv('SIGNUP_PATH_SCOPE_ENABLED', '');
 });
 
 const NOW = new Date('2026-12-01T11:55:00.000Z');

@@ -203,6 +203,10 @@ describe('one teen-name matcher', () => {
     ],
     'apps/web/lib/party/guest-voice.ts': [2, 'a clock time'],
     'apps/web/lib/patched-packages.ts': [1, 'package names'],
+    'apps/web/lib/signup/journey/perfectmind/portal.ts': [
+      1,
+      'HTML data-field names on the fake cart, not a child',
+    ],
     'apps/web/lib/signup/plan/notice-writer.ts': [1, 'the host of a login page'],
     'apps/web/lib/social/age-band.ts': [1, 'age terms'],
     'apps/web/lib/testing/onboarding-live-rules.ts': [1, "a test rule: the parent's name"],

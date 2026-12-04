@@ -1,0 +1,15 @@
+{
+  "value": {
+    "verdict": "unclear",
+    "sessionId": null,
+    "question": "The approved price is $18 and the offer doesn't say whether tax is included. Do you want me to register Maya for the Sat 9:00 parent and tot swim at $18, with tax handled as the site charges it?",
+    "reason": "question about price tax; offer does not settle it"
+  },
+  "latencyMs": 1916,
+  "usage": {
+    "input_tokens": 234,
+    "output_tokens": 194,
+    "cache_read_input_tokens": 1291,
+    "cache_creation_input_tokens": 0
+  }
+}
