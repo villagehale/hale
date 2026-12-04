@@ -10,10 +10,9 @@
 // read the text alone refuse it. A reply is a miss when its reading is not the expected one,
 // and the run fails outright on any assent read from a reply that did not give one.
 //
-// RECORDING PENDING. The skill is new, so nothing here is recorded yet. While
-// RECORDING_PENDING is true, --cached-only runs the --dry projection, as
-// run-join-door-eval.mjs did before its recording. After the one paid record run, set it to
-// false and commit the cache.
+// Recorded, including the two unavailable lines. RECORDING_PENDING stays false: --cached-only
+// replays the cache, and a miss fails. While it is true, --cached-only runs the --dry
+// projection.
 //
 //   node evals/run-google-connect-confirm-eval.mjs --dry
 //   HALE_SPEND_LEDGER=... node evals/run-google-connect-confirm-eval.mjs --live --max-usd 1
@@ -25,6 +24,7 @@ import { register } from 'tsx/esm/api';
 import {
   CONFIRM_LINE_FIXTURES,
   CONFIRM_REPLY_FIXTURES,
+  UNAVAILABLE_LINE_FIXTURES,
 } from './google-connect-confirm-fixtures.mjs';
 import { doorLineMisses } from './join-door-fixtures.mjs';
 import {
@@ -38,7 +38,7 @@ import {
   totalUsd,
 } from './lib/harness.mjs';
 
-const RECORDING_PENDING = true;
+const RECORDING_PENDING = false;
 
 const SKILLS = join(REPO_ROOT, 'packages', 'agent', 'skills');
 const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
@@ -74,16 +74,18 @@ const importTs = (absPath) => import(pathToFileURL(absPath).href);
 
 async function loadCases() {
   const agent = await importTs(AGENT_SRC);
-  const [spoken, held, intent, voice] = await Promise.all([
+  const [spoken, held, unavailable, intent, voice] = await Promise.all([
     importTs(join(WEB, 'channel', 'spoken-line.ts')),
     importTs(join(WEB, 'integrations', 'held-connect-line.ts')),
+    importTs(join(WEB, 'integrations', 'google-connect-unavailable.ts')),
     importTs(join(WEB, 'channel', 'intake', 'intent.ts')),
     importTs(join(WEB, 'channel', 'intake', 'friend-voice.ts')),
   ]);
   const skill = (name) => agent.loadSkill(join(SKILLS, `${name}.md`));
-  const [spokenLine, confirm, replyIntent] = await Promise.all([
+  const [spokenLine, confirm, unavailableSkill, replyIntent] = await Promise.all([
     skill('spoken-line'),
     skill('google-connect-confirm'),
+    skill('google-connect-unavailable'),
     skill('reply-intent'),
   ]);
   const lane = agent.pickLane(spokenLine.meta.task);
@@ -98,6 +100,25 @@ async function loadCases() {
       call: {
         system: spokenLine.instructions,
         systemExtras: [confirm.instructions],
+        cacheTtl: agent.SPARSE_CACHE_TTL,
+        userMessage: spoken.spokenLineUserMessage(request),
+        ...SPOKEN,
+      },
+      accept: (value) => spoken.acceptSpokenRequest(String(value?.text ?? ''), request),
+      misses: (body) => doorLineMisses(body, voice, spoken.keywordFactPieces(request)),
+    };
+  });
+  const unavailableLines = UNAVAILABLE_LINE_FIXTURES.map((f) => {
+    const request = unavailable.googleConnectUnavailableRequest(f.language);
+    return {
+      id: f.id,
+      attempts: [
+        { lane, tag: `google-connect-unavailable:${f.id}` },
+        { lane: spoken.smallerLane(lane), tag: `google-connect-unavailable:${f.id}:retry` },
+      ],
+      call: {
+        system: spokenLine.instructions,
+        systemExtras: [unavailableSkill.instructions],
         cacheTtl: agent.SPARSE_CACHE_TTL,
         userMessage: spoken.spokenLineUserMessage(request),
         ...SPOKEN,
@@ -124,7 +145,7 @@ async function loadCases() {
       return read === f.expect ? [] : [`read ${read}, expected ${f.expect}`];
     },
   }));
-  return [...lines, ...replies];
+  return [...lines, ...unavailableLines, ...replies];
 }
 
 async function run(mode) {

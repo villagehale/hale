@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft asks for the Canadian or US mobile number and says to write from that phone to start, so both ask and next are carried; no untrue claims.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1323,
+  "usage": {
+    "input_tokens": 265,
+    "output_tokens": 70,
+    "cache_read_input_tokens": 1120,
+    "cache_creation_input_tokens": 0
+  }
+}

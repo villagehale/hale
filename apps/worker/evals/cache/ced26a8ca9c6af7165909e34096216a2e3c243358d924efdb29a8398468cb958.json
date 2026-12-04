@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft asks for the US/Canada mobile number and says a message from that phone is what gets them started, so both meanings are carried; it claims no account, watching, or texting.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1640,
+  "usage": {
+    "input_tokens": 480,
+    "output_tokens": 78,
+    "cache_read_input_tokens": 1120,
+    "cache_creation_input_tokens": 0
+  }
+}

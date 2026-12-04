@@ -541,6 +541,7 @@ export const AUDIT_VERBS = [
   'google_connect_held',
   'google_connect_confirmed',
   'google_connect_declined',
+  'google_connect_unavailable',
   'integration_connected',
   'integration_revoked',
   'integration_ended_for_erasure',
@@ -2042,6 +2043,10 @@ const VERBS: Record<AuditVerb, Verb> = {
     sentence: 'you told Hale to leave a Google connection alone, and nothing was connected',
     family: 'note',
   },
+  google_connect_unavailable: {
+    sentence: 'Google could not connect just then, and Hale kept going without it',
+    family: 'note',
+  },
   // Custody, in the sentence a parent reads on their own trail. "Never hands them to
   // another service" is exactly true and no more: the token goes to the provider that
   // issued it and to nobody else - no broker holds it (the connector audit row carries
@@ -2688,6 +2693,7 @@ export const INTERNAL_TRAIL_VERBS = [
   'google_connect_held',
   'google_connect_confirmed',
   'google_connect_declined',
+  'google_connect_unavailable',
 ] as const satisfies readonly AuditVerb[];
 
 export function isInternalTrailVerb(actionTaken: string): boolean {

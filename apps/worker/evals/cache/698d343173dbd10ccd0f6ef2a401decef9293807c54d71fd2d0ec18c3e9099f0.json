@@ -1,0 +1,18 @@
+{
+  "value": {
+    "reply": "No problem, Dana, we can leave it for now. I'll still have the swim and story time for Maya ready whenever you want reminders. Want reminders for either of those?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "googleLater": true
+  },
+  "latencyMs": 1291,
+  "usage": {
+    "input_tokens": 896,
+    "output_tokens": 235,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 7519
+  }
+}

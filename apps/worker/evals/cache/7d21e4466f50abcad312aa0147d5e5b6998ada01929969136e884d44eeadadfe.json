@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "Hi, I'm Hale, an AI agent that helps families carry the mental load: signups, scheduling, logistics and remembering. I'm run by Village Hale Technologies Inc. (villagehale.com), and Barton Dong is the person accountable for me. You can reach the team at aloha@villagehale.com. Your message reached me from an email address, not a phone number, so I don't know whose family this is and nothing is set up here. Which US or Canadian mobile number is yours? I find or start a family by phone number. What gets you going is a message sent to me from that phone itself. A number typed here won't do it, and I won't message a number typed here."
+  },
+  "latencyMs": 2183,
+  "usage": {
+    "input_tokens": 364,
+    "output_tokens": 222,
+    "cache_read_input_tokens": 1394,
+    "cache_creation_input_tokens": 0
+  }
+}

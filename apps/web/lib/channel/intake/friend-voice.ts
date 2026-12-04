@@ -29,6 +29,7 @@ import type { RateLimiter } from '~/lib/rate-limit/limiter';
 import { ageFitCorrectionEnabled } from './age-fit-correction';
 import { coparentStepOffersLink } from './coparent-step-flag';
 import { coparentJoinFact } from './coparent-ways';
+import { friendVoiceKeepAnsweringEnabled } from './friend-voice-keep-answering';
 import { friendVoiceModelFieldsEnabled } from './friend-voice-model-fields';
 import type { HouseholdGroupFact } from './household-group';
 import { HALE_IDENTITY, NAMES_HALE_COMPANY } from './identity-challenge';
@@ -66,7 +67,9 @@ import { WALK_HAND_OFFS } from './walk-hand-off';
  * (packages/agent/skills/onboarding-friend-short.md). A first attempt that
  * the retry recovers is not a page: the recovery is logged. If the retry
  * also fails, nothing goes out: the miss is logged, #ops is paged, and the
- * next inbound or the morning nudge tries again. That includes the map: the
+ * next inbound or the morning nudge tries again. While
+ * FRIEND_VOICE_KEEP_ANSWERING_ENABLED is exactly true, two more short drafts
+ * are asked first, and the first usable one goes out. That includes the map: the
  * model writes each group bubble from that group's lines, a group it cannot
  * write is not sent, and code never numbers or joins the lines itself.
  * Length is not a reason to refuse a reply; the skill's "short" is tone, not
@@ -2633,6 +2636,8 @@ export async function speakFriend(
   const attempt = async (
     prompt: 'full' | 'short',
     input: FriendVoiceInput = base,
+    /** A refusal of a last attempt is the error. An earlier short draft, while more are allowed, is a warning. */
+    last = prompt === 'short',
   ): Promise<
     | {
         prose: string;
@@ -2649,9 +2654,9 @@ export async function speakFriend(
       }
   > => {
     // The full attempt still has the short retry, so a refusal that can still
-    // recover is a warning. The short attempt is the last one: its refusal is the
-    // error, and failed() pages #ops through page() (a log alone pages nobody).
-    const terminal = prompt === 'short';
+    // recover is a warning. The last attempt's refusal is the error, and failed()
+    // pages #ops through page() (a log alone pages nobody).
+    const terminal = last;
     const noteRefusal = (fields: Record<string, unknown>, kind: 'unusable' | 'compose'): void => {
       if (terminal) {
         console.error(
@@ -3034,7 +3039,8 @@ export async function speakFriend(
     ...retryBase,
     retry: first.retry ? { ...first.retry, problem: `${first.retry.problem}${askNote}` } : null,
   };
-  const second = await attempt('short', retryInput);
+  const keepAnswering = friendVoiceKeepAnsweringEnabled();
+  const second = await attempt('short', retryInput, !keepAnswering);
   if ('prose' in second) {
     console.info({ recovered: true, step: input.step }, 'onboarding-friend: retry recovered');
     const capture = advanced ? mergeCaptures(advanced.settled, second.capture) : second.capture;
@@ -3048,7 +3054,43 @@ export async function speakFriend(
       second.placeAsk,
     );
   }
-  return failed(second.fail, mergeCaptures(first.capture, second.capture));
+  if (!keepAnswering) return failed(second.fail, mergeCaptures(first.capture, second.capture));
+
+  // VIL-883, lit. Two unusable drafts are not the end of the turn. Up to two more
+  // short drafts are asked. The first usable one goes out. If every one is
+  // unusable, the page and the empty send are the same as the one retry.
+  let priorCapture = mergeCaptures(first.capture, second.capture);
+  let lastFail = second.fail;
+  let lastRetry = second.retry ?? first.retry ?? null;
+  for (let extra = 0; extra < 2; extra += 1) {
+    const againInput: FriendVoiceInput = {
+      ...retryBase,
+      retry: lastRetry
+        ? { draft: lastRetry.draft, problem: `${lastRetry.problem}${askNote}` }
+        : null,
+    };
+    const again = await attempt('short', againInput, extra === 1);
+    if ('prose' in again) {
+      console.info(
+        { recovered: true, step: input.step, extra: extra + 1 },
+        'onboarding-friend: retry recovered',
+      );
+      const capture = advanced ? mergeCaptures(advanced.settled, again.capture) : again.capture;
+      return finish(
+        again.prose,
+        again.bubbles,
+        'retry',
+        capture,
+        again.step,
+        again.asks,
+        again.placeAsk,
+      );
+    }
+    priorCapture = mergeCaptures(priorCapture, again.capture);
+    lastFail = again.fail;
+    if (again.retry) lastRetry = again.retry;
+  }
+  return failed(lastFail, priorCapture);
 }
 
 /**

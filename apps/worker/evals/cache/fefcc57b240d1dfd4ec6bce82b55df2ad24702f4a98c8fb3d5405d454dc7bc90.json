@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message is in Simplified Chinese, acknowledges the stop request, limits it to this email address, says a phone must be stopped from that phone, explains how to come back, and asks nothing. Matches the stop facts exactly.",
+    "score": 5
+  }
+}

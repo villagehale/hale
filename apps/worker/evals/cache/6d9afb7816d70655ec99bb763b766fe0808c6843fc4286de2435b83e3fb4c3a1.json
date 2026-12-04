@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Just checking before I connect anything: was that you who allowed access on Google's screen, using your own Google account? If so, I'll go ahead and connect your Google Calendar and Gmail. If it wasn't you, or it's someone else's account, I'll leave it alone. I haven't read anything yet."
+  },
+  "latencyMs": 2169,
+  "usage": {
+    "input_tokens": 448,
+    "output_tokens": 102,
+    "cache_read_input_tokens": 1505,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -18,6 +18,7 @@ import {
   tidyProse,
   yesToLink,
 } from './friend-voice';
+import { FRIEND_VOICE_KEEP_ANSWERING_ENABLED_ENV } from './friend-voice-keep-answering';
 import { FRIEND_VOICE_MODEL_FIELDS_ENABLED_ENV } from './friend-voice-model-fields';
 import {
   ONBOARDING_ORDER,
@@ -91,6 +92,7 @@ function lit() {
 beforeEach(() => {
   vi.stubEnv(THREAD_ONBOARDING_V2_ENABLED_ENV, 'false');
   vi.stubEnv(FRIEND_VOICE_MODEL_FIELDS_ENABLED_ENV, 'false');
+  vi.stubEnv(FRIEND_VOICE_KEEP_ANSWERING_ENABLED_ENV, 'false');
 });
 
 afterEach(() => {
@@ -544,6 +546,58 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
     } finally {
       error.mockRestore();
     }
+  });
+
+  it('lit: two unusable drafts, then a usable one, go out and do not go quiet', async () => {
+    vi.stubEnv(GOOGLE_DECLINE_KEPT_ENABLED_ENV, 'true');
+    vi.stubEnv(FRIEND_VOICE_KEEP_ANSWERING_ENABLED_ENV, 'true');
+    const pages: string[] = [];
+    const { steps, composer } = scripted(
+      draft(ASKS_NONE, { googleLater: true }),
+      draft(ASKS_NONE, { googleLater: true }),
+      draft(ASK_ONE, {}),
+    );
+    const spoken = await speakFriend(composer, turn, {
+      ...linkOut,
+      page: async (text) => {
+        pages.push(text);
+      },
+    });
+    expect(steps).toEqual(['google', 'schedule', 'schedule']);
+    expect(spoken).toMatchObject({ source: 'retry', step: 'schedule', body: ASK_ONE });
+    expect(spoken.capture.googleLater).toBe(true);
+    expect(pages).toEqual([]);
+  });
+
+  it('lit keep-answering: four unusable drafts still send nothing and page once', async () => {
+    vi.stubEnv(GOOGLE_DECLINE_KEPT_ENABLED_ENV, 'true');
+    vi.stubEnv(FRIEND_VOICE_KEEP_ANSWERING_ENABLED_ENV, 'true');
+    const pages: string[] = [];
+    const none = draft(ASKS_NONE, { googleLater: true });
+    const { steps, composer } = scripted(none, none, none, none);
+    const spoken = await speakFriend(composer, turn, {
+      ...linkOut,
+      page: async (text) => {
+        pages.push(text);
+      },
+    });
+    expect(steps).toEqual(['google', 'schedule', 'schedule', 'schedule']);
+    expect(spoken).toMatchObject({ source: 'unsent', body: '' });
+    expect(spoken.capture.googleLater).toBe(true);
+    expect(pages).toEqual(['onboarding friend voice unsent step=google reason=unusable']);
+  });
+
+  it('dark keep-answering: two unusable drafts do not ask for a third', async () => {
+    vi.stubEnv(GOOGLE_DECLINE_KEPT_ENABLED_ENV, 'true');
+    vi.stubEnv(FRIEND_VOICE_KEEP_ANSWERING_ENABLED_ENV, 'false');
+    const { steps, composer } = scripted(
+      draft(ASKS_NONE, { googleLater: true }),
+      draft(ASKS_NONE, { googleLater: true }),
+      draft(ASK_ONE, {}),
+    );
+    const spoken = await speakFriend(composer, turn, linkOut);
+    expect(steps).toEqual(['google', 'schedule']);
+    expect(spoken.source).toBe('unsent');
   });
 
   it('lit: after a refused later the retry is written and judged after Google, and the later goes out with it', async () => {

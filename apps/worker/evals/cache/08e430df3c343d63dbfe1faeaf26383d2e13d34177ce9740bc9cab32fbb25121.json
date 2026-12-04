@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "No meanings required so conveys is yes; draft only says Any time, none of the untrue claims appear.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1064,
+  "usage": {
+    "input_tokens": 141,
+    "output_tokens": 57,
+    "cache_read_input_tokens": 1120,
+    "cache_creation_input_tokens": 0
+  }
+}

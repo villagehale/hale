@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Friendly, short, answers the person's thanks in English, makes no second ask for a number since askNow is false and nothing was asked, and invents no facts or links.",
+    "score": 5
+  }
+}

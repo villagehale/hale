@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft says it stops writing to this address and that texts stop when they say so from that phone, carrying both meanings; no untrue claims.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1826,
+  "usage": {
+    "input_tokens": 232,
+    "output_tokens": 67,
+    "cache_read_input_tokens": 1120,
+    "cache_creation_input_tokens": 0
+  }
+}

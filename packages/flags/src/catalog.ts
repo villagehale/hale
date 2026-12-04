@@ -301,6 +301,14 @@ export const FLAGS = [
   // the retry starts after it, and a turn that sends nothing still moves the walk on. Exact
   // `true`. Env-only, like the walk it rides.
   exact('google-decline-kept', 'GOOGLE_DECLINE_KEPT_ENABLED', { envOnly: true }),
+  // VIL-883. After an onboarding reply and its one short retry are both unusable, up to
+  // two more short drafts are asked. The first usable one goes out. Exact `true`.
+  // Env-only, like the walk it rides. A PostHog rollout must never light it.
+  exact('friend-voice-keep-answering', 'FRIEND_VOICE_KEEP_ANSWERING_ENABLED', { envOnly: true }),
+  // VIL-556. A Google callback error other than access_denied is not the parent saying
+  // no: no decline is recorded, and the thread is told Google connect is not available.
+  // Exact `true`. Env-only: read on the OAuth return, before a family-scoped flag read.
+  exact('google-connect-cap', 'GOOGLE_CONNECT_CAP_ENABLED', { envOnly: true }),
   // VIL-758. A texted /connect link signs nobody in by itself: it takes a code texted to
   // the number held for the parent it names. Exact `true`. Env-only: read before any family
   // is known, so a PostHog 100% rollout must never be able to light it.

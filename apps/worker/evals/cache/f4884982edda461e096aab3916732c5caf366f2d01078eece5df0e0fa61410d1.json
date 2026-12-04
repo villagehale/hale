@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": true,
+    "text": "Thanks for the number. I'm Hale, a family AI agent, and I won't be texting that number or sending a code to it. A number typed here doesn't set anything up. What gets you going is a message sent to me from that phone itself, since that's how I find or start your family. Once you text me from 416-555-0100, we're on."
+  },
+  "latencyMs": 3212,
+  "usage": {
+    "input_tokens": 271,
+    "output_tokens": 117,
+    "cache_read_input_tokens": 1394,
+    "cache_creation_input_tokens": 0
+  }
+}
