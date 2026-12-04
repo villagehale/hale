@@ -51,7 +51,7 @@ export async function zipTownFor(
     postalCode: code,
     areaCoarse: null,
   });
-  if (placed.status !== 'known') return null;
+  if (placed.status !== 'known' || !placed.city) return null;
   return { city: placed.city, region: placed.provinceOrState ?? null };
 }
 
