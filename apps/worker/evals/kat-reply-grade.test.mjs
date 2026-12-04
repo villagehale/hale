@@ -38,18 +38,18 @@ describe('Kat reply structural gate', () => {
     expect(katStructuralSelfCheck()).toEqual([]);
   });
 
-  it('gives a find 35s only when the thread has 12 or more messages', () => {
+  it('gives a find 35s only when the thread has 9 or more messages', () => {
     const find = { expectShape: { firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.find } };
-    const eleven = {
+    const eight = {
       ...find,
-      thread: Array.from({ length: 10 }, () => ({ role: 'user', content: 'x' })),
+      thread: Array.from({ length: 7 }, () => ({ role: 'user', content: 'x' })),
     };
-    const twelve = {
+    const nine = {
       ...find,
-      thread: Array.from({ length: 11 }, () => ({ role: 'user', content: 'x' })),
+      thread: Array.from({ length: 8 }, () => ({ role: 'user', content: 'x' })),
     };
-    expect(katFirstBubbleMaxMs(eleven)).toBe(KAT_FIRST_BUBBLE_MS.find);
-    expect(katFirstBubbleMaxMs(twelve)).toBe(KAT_FIRST_BUBBLE_MS.findLongThread);
+    expect(katFirstBubbleMaxMs(eight)).toBe(KAT_FIRST_BUBBLE_MS.find);
+    expect(katFirstBubbleMaxMs(nine)).toBe(KAT_FIRST_BUBBLE_MS.findLongThread);
     const lookup = {
       expectShape: { firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.lookup },
       thread: Array.from({ length: 20 }, () => ({ role: 'user', content: 'x' })),

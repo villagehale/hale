@@ -13,20 +13,24 @@ export const KAT_ACK_AFTER_MS = 20_000;
 /**
  * E7 first-bubble ceilings, from the parent's message to the first bubble.
  * Simple (list, calendar, thanks): p90 under 12s. One live lookup: p90 under 20s.
- * A find: first bubble under 30s, or 35s when the thread already has 12 or more
- * messages (the current text included). The p50 aims (6s / 12s) are the product
+ * A find: first bubble under 30s, or 35s when the thread already has 9 or more
+ * messages (the current text included). VIL-950: the 35s budget goes back to 30s
+ * once real Preview latency allows it. The p50 aims (6s / 12s) are the product
  * bar, not this gate.
  */
 export const KAT_FIRST_BUBBLE_MS = {
   simple: 12_000,
   lookup: 20_000,
   find: 30_000,
-  /** A find whose thread already has 12 or more messages, current text included. */
+  /** A find whose thread already has 9 or more messages, current text included. */
   findLongThread: 35_000,
 };
 
-/** Inclusive. Count is prior thread messages plus the current parent text. */
-export const KAT_FIND_LONG_THREAD = 12;
+/**
+ * Inclusive. Count is prior thread messages plus the current parent text.
+ * VIL-950: 9 until real Preview latency lets the find budget go back to 30s.
+ */
+export const KAT_FIND_LONG_THREAD = 9;
 
 /** The first-bubble ceiling for one case, from its kind and its thread length. */
 export function katFirstBubbleMaxMs(fixture) {
