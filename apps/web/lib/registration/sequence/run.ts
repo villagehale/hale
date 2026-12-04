@@ -54,6 +54,7 @@ import {
   resolveFamilyOpen,
 } from '~/lib/registration/match-registration-windows';
 import type { RegistrationReader } from '~/lib/registration/read';
+import { sameMinute } from '~/lib/registration/spoken-time';
 import { type FetchPage, createFetchBody, pageCache } from '~/lib/registration/verify-sweep';
 import { loadClaimedWindowIds } from './claims.js';
 import {
@@ -104,7 +105,6 @@ import {
   dueLeg,
   legIsUrgent,
   openLegWindows,
-  openTimeIsPublished,
 } from './schedule.js';
 import {
   type SequenceChild,
@@ -119,7 +119,8 @@ import {
  * The job M4 could not do. M4 says "Toronto opens Tuesday" once and leaves; this takes
  * the morning over: it prepares a shortlist days ahead and holds it for approval, warns
  * a week out, hands over a plan the evening before, taps the parent fifteen minutes
- * before the doors open, and then guards the waitlist clock afterwards. It never
+ * before a published open (or on the morning of a date-only one), and then guards the
+ * waitlist clock afterwards. It never
  * registers for anyone (D8) — there is no credentialed submission and no CAPTCHA path
  * anywhere in this module, and the shortlist's action type has no executor that could
  * grow one.
@@ -434,20 +435,18 @@ const PREP_FATES: readonly PrepFate[] = [
 ];
 
 /**
- * Why a leg that WAS due did not go out (VIL-347). Not a hold — nothing is deferred and
- * no later tick will send it — and not `quiet`, which means nothing was due at all.
- *
- * `open_time_unpublished`: the go leg is a claim about a minute, and this window's
- * source published only a date, so there is no minute to claim. See
- * `openTimeIsPublished`.
+ * Why a leg that WAS due did not go out. Not a hold — nothing is deferred and no later
+ * tick will send it — and not `quiet`, which means nothing was due at all.
  *
  * `date_unconfirmed` (VIL-423, `enforce`): the go leg's whole content is the stored
  * minute, and the page did not corroborate it. The battle plan the evening before
- * already carried what the page said, or the page to check.
+ * already carried what the page said, or the page to check. A date-only opening is
+ * not this: its go is the morning of that day (`openLegWindows`), and the sentence
+ * names the day.
  */
-export type SequenceSkipReason = 'open_time_unpublished' | 'date_unconfirmed';
+export type SequenceSkipReason = 'date_unconfirmed' | 'open_copied_read_stamp';
 
-const SKIP_REASONS: readonly SequenceSkipReason[] = ['open_time_unpublished', 'date_unconfirmed'];
+const SKIP_REASONS: readonly SequenceSkipReason[] = ['date_unconfirmed', 'open_copied_read_stamp'];
 
 /** The legs that state the opening date or time, and so the only ones checked. */
 const DATED_LEGS: ReadonlySet<SequenceLeg> = new Set([
@@ -862,6 +861,14 @@ async function runLegForSequence(
   const stored = ladderAnchor(sequence, checker.mode);
   const { isResidentWindow } = stored;
   const anchor = await pageAnchor(database, sequence, stored.anchor, isResidentWindow, deps);
+  // A window whose open is the minute it was read or inserted has no printed opening.
+  // That instant is the read, and naming it tells the parent a time the page did not.
+  if (
+    sameMinute(anchor, sequence.window.verifiedAt) ||
+    sameMinute(anchor, sequence.window.createdAt)
+  ) {
+    return emptyTally({ skipped: 'open_copied_read_stamp' });
+  }
   // From the registry, never from the row: a municipality Hale has learned to read is a
   // code fact, and it is what lights the readiness leg and the two send-time reads.
   const portal = portalForMunicipality(sequence.window.municipality);
@@ -878,19 +885,6 @@ async function runLegForSequence(
     now,
   );
   if (leg === null) return emptyTally({ quiet: true });
-  // VIL-347 · THE 23:45 TEXT. The go leg is the one rung that names a MINUTE, and it
-  // spends the quiet-hours exemption to do it. Where the town published a date and no
-  // hour the row holds the start of that local day, and fifteen minutes before it is
-  // 23:45 the night before — a text at the hour the exemption exists to protect, naming
-  // a midnight nobody printed. The battle plan already carried the date that evening, so
-  // what is lost is a sentence that was never true.
-  //
-  // DECIDED BEFORE THE HOUSEHOLD IS READ, above the recipient fan-out: there is no
-  // honest version of this leg for anybody, so it is composed for nobody and sent to
-  // nobody rather than held for each parent in turn.
-  if (leg === 'go' && !openTimeIsPublished(anchor, sequence.timeZone)) {
-    return emptyTally({ skipped: 'open_time_unpublished' });
-  }
 
   // BOTH NUMBERS. The sequence row carries one parent id — the seat that was claimed —
   // and it is the ladder's owner, never its audience: one household, one registration

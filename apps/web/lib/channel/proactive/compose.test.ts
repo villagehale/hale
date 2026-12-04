@@ -47,6 +47,20 @@ describe('readWriterText', () => {
     expect(readWriterText({ message: 'It starts at 2:30 on Saturday.' }, [ITEM])).toEqual({
       skipped: 'invented',
     });
+    const stamped: ToolCandidate = {
+      ...ITEM,
+      why: 'registration_opening read=2026-12-03T23:09:00.000Z',
+      worthlessAfter: '2026-12-10T23:43:00.000Z',
+    };
+    expect(readWriterText({ message: 'Opens today at 6:09 p.m.' }, [stamped])).toEqual({
+      skipped: 'invented',
+    });
+    expect(readWriterText({ message: 'Opens Dec 10 at 6:43 p.m.' }, [stamped])).toEqual({
+      skipped: 'invented',
+    });
+    expect(writerContext([stamped], null)).not.toContain('23:09');
+    expect(writerContext([stamped], null)).not.toContain('23:43');
+    expect(writerContext([stamped], null)).not.toContain('6:09');
     expect(readWriterText({ message: '   ' }, [ITEM])).toEqual({ skipped: 'unparsed' });
     expect(readWriterText({ message: null }, [ITEM], true)).toEqual({ skipped: 'repeat' });
     expect(readWriterText({ message: null }, [ITEM])).toEqual({ skipped: 'unparsed' });

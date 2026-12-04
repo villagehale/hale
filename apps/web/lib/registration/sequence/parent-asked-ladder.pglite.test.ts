@@ -10,6 +10,7 @@ import type { VerifiedRegistrationReading } from '../live-reading.js';
 import { statesUnpublishedMidnight } from '../spoken-time.js';
 import type { EveningComposeInput } from './evening-compose.js';
 import type { HeadsUpComposeInput } from './heads-up-compose.js';
+import type { MorningComposeInput } from './morning-compose.js';
 import {
   type SequenceRunDeps,
   defaultSequenceRunDeps,
@@ -323,9 +324,148 @@ describe('a parent-asked watch speaks the page, not a stored midnight', () => {
     expect(said).not.toMatch(/12:00/);
     expect(said).toContain('December 16');
 
-    const morningOf = new Date('2026-12-16T04:45:00.000Z');
-    const go = await runRegistrationSequenceCron(db.database, captured.deps, morningOf);
+    const nightOf = new Date('2026-12-16T04:45:00.000Z');
+    const go = await runRegistrationSequenceCron(db.database, captured.deps, nightOf);
     expect(go.sent).toBe(0);
     expect(statesUnpublishedMidnight(captured.transport.bodies().join('\n'))).toBe(false);
+  });
+});
+
+/** Tue Dec 8 2026, midnight Toronto — a date and no clock. */
+const DEC8_MIDNIGHT = new Date('2026-12-08T05:00:00.000Z');
+/** 23:45 the night before: fifteen minutes before that midnight. */
+const DEC7_2345 = new Date('2026-12-08T04:45:00.000Z');
+/** 07:30 Toronto, still inside quiet hours (21:00–08:00). */
+const DEC8_0730 = new Date('2026-12-08T12:30:00.000Z');
+/** 08:00 Toronto, the first minute quiet hours have ended. */
+const DEC8_0800 = new Date('2026-12-08T13:00:00.000Z');
+/** 08:05 Toronto, the next tick of the same morning. */
+const DEC8_0805 = new Date('2026-12-08T13:05:00.000Z');
+
+function morningPorts(): {
+  deps: SequenceRunDeps;
+  transport: FakeTransport;
+  morning: MorningComposeInput[];
+} {
+  const base = ports();
+  const morning: MorningComposeInput[] = [];
+  return {
+    transport: base.transport,
+    morning,
+    deps: {
+      ...base.deps,
+      transport: base.transport,
+      composeMorning: async (_client, facts) => {
+        morning.push(facts);
+        return `Registration opens today.\n${facts.link}`;
+      },
+    },
+  };
+}
+
+describe('a date-only registration window still gets its go reminder', () => {
+  it('texts the go reminder on the morning of a date-only Dec 8', async () => {
+    const windowId = await seedWindow('toronto_east_york', DEC8_MIDNIGHT);
+    await seedSequence(windowId, true);
+    const captured = morningPorts();
+
+    const result = await runRegistrationSequenceCron(db.database, captured.deps, DEC8_0800);
+
+    expect(result.failed).toBe(0);
+    expect(result.sent).toBe(1);
+    expect(captured.morning).toHaveLength(1);
+    expect(captured.morning[0]?.had).toBeNull();
+    expect(captured.transport.bodies()).toEqual([`Registration opens today.\n${PAGE}`]);
+    expect(statesUnpublishedMidnight(captured.transport.bodies().join('\n'))).toBe(false);
+    const rows = await db.database
+      .select({ dedupeKey: schema.channelMessages.dedupeKey })
+      .from(schema.channelMessages)
+      .where(eq(schema.channelMessages.familyId, familyId));
+    expect(rows.map((row) => row.dedupeKey)).toEqual([
+      `registration_sequence:${familyId}:${windowId}:go:${parentUserId}`,
+    ]);
+  });
+
+  it('does not text that go reminder at midnight or at 23:45 the night before', async () => {
+    const windowId = await seedWindow('toronto_east_york', DEC8_MIDNIGHT);
+    await seedSequence(windowId, true);
+    const captured = morningPorts();
+
+    const night = await runRegistrationSequenceCron(db.database, captured.deps, DEC7_2345);
+    const midnight = await runRegistrationSequenceCron(db.database, captured.deps, DEC8_MIDNIGHT);
+
+    expect(night.failed).toBe(0);
+    expect(midnight.failed).toBe(0);
+    expect(night.sent).toBe(0);
+    expect(midnight.sent).toBe(0);
+    expect(captured.morning).toEqual([]);
+    expect(captured.transport.bodies()).toEqual([]);
+    const rows = await db.database
+      .select({ dedupeKey: schema.channelMessages.dedupeKey })
+      .from(schema.channelMessages)
+      .where(eq(schema.channelMessages.familyId, familyId));
+    expect(rows.some((row) => row.dedupeKey?.includes(':go:'))).toBe(false);
+  });
+
+  it('does not send the date-only go reminder twice', async () => {
+    const windowId = await seedWindow('toronto_east_york', DEC8_MIDNIGHT);
+    await seedSequence(windowId, true);
+    const captured = morningPorts();
+
+    const first = await runRegistrationSequenceCron(db.database, captured.deps, DEC8_0800);
+    const second = await runRegistrationSequenceCron(db.database, captured.deps, DEC8_0805);
+
+    expect(first.sent).toBe(1);
+    expect(second.sent).toBe(0);
+    expect(second.deduped).toBe(1);
+    expect(captured.transport.bodies()).toEqual([`Registration opens today.\n${PAGE}`]);
+    const rows = await db.database
+      .select({ dedupeKey: schema.channelMessages.dedupeKey })
+      .from(schema.channelMessages)
+      .where(eq(schema.channelMessages.familyId, familyId));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.dedupeKey).toBe(
+      `registration_sequence:${familyId}:${windowId}:go:${parentUserId}`,
+    );
+  });
+
+  it('holds the date-only go through quiet hours and sends once they end', async () => {
+    const windowId = await seedWindow('toronto_east_york', DEC8_MIDNIGHT);
+    await seedSequence(windowId, true);
+    const captured = morningPorts();
+
+    const early = await runRegistrationSequenceCron(db.database, captured.deps, DEC8_0730);
+    expect(early.sent).toBe(0);
+    expect(early.failed).toBe(0);
+    expect(captured.morning).toEqual([]);
+
+    const morning = await runRegistrationSequenceCron(db.database, captured.deps, DEC8_0800);
+    expect(morning.sent).toBe(1);
+    expect(morning.failed).toBe(0);
+    expect(captured.morning).toHaveLength(1);
+    expect(captured.transport.bodies()).toEqual([`Registration opens today.\n${PAGE}`]);
+  });
+
+  it('still texts a printed 7:00 open fifteen minutes before, including when the page supplies that clock', async () => {
+    const windowId = await seedWindow('toronto_east_york', DEC8_MIDNIGHT);
+    await seedSequence(windowId, true);
+    await remember(
+      torontoReading(
+        '2026-12-08',
+        '07:00',
+        'Tuesday, December 8, 7 a.m. for Toronto and East York',
+      ),
+    );
+    const captured = morningPorts();
+
+    const beforeOpen = await runRegistrationSequenceCron(db.database, captured.deps, NOW);
+    expect(beforeOpen.failed).toBe(0);
+    expect(beforeOpen.sent).toBe(1);
+    expect(captured.morning[0]?.had).toBe('7 a.m.');
+    expect(statesUnpublishedMidnight(captured.transport.bodies().join('\n'))).toBe(false);
+
+    const afterOpen = await runRegistrationSequenceCron(db.database, captured.deps, DEC8_0800);
+    expect(afterOpen.sent).toBe(0);
+    expect(captured.transport.bodies()).toHaveLength(1);
   });
 });

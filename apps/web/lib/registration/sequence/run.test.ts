@@ -1681,13 +1681,9 @@ describe('VIL-338 · the bound course is read at send time', () => {
 });
 
 /**
- * VIL-347 · THE 23:45 TEXT. Oakville publishes a non-resident DATE and no hour ("14 days
- * after Oakville resident registration begins"), so the row stores the start of that
- * local day — the date-only rule every such row follows. The go leg fires fifteen
- * minutes before its anchor and is one of the two legs exempt from quiet hours, so a
- * start-of-day anchor put "registration opens 12:00 a.m." on a parent's phone at 23:45
- * the night before: a minute nobody published, at the hour the exemption exists to
- * protect, four and three-quarter hours after the battle plan said the same thing.
+ * VIL-347 used to skip the go leg at 23:45, because a date-only row is stored as local
+ * midnight and the old go was fifteen minutes before that. The morning reminder now
+ * fires at 08:00, when quiet hours end. 23:45 is not a send.
  */
 describe('a town that published a date and no hour (VIL-347)', () => {
   /** Oakville's non-resident open as the row stores it: 2026-08-25, 00:00 Toronto. */
@@ -1713,7 +1709,7 @@ describe('a town that published a date and no hour (VIL-347)', () => {
       }),
     });
 
-  it('says nothing at 23:45 rather than naming a midnight nobody published', async () => {
+  it('says nothing at 23:45 and texts the go reminder at 08:00', async () => {
     vi.stubEnv('F14_ENABLED', 'true');
     const h = harness({
       sequences: [oakville(START_OF_DAY)],
@@ -1721,24 +1717,22 @@ describe('a town that published a date and no hour (VIL-347)', () => {
       phones: NUMBERS,
     });
 
-    const result = await runRegistrationSequenceCron(db(), h.deps, goTickFor(START_OF_DAY));
+    const night = await runRegistrationSequenceCron(db(), h.deps, goTickFor(START_OF_DAY));
 
     expect(h.transport.sent).toEqual([]);
-    expect(result.sent).toBe(0);
-    // ONE, not one per parent: the window's data is the household's fact, so the leg is
-    // composed for nobody rather than held twice.
-    expect(result.skipped.open_time_unpublished).toBe(1);
-    // Named, never folded into the bucket that means "nothing was due" (rule #11): a leg
-    // WAS due, and Hale declined to send it. Nor into `held`, which is a deferral the
-    // next tick can resolve.
-    expect(result.quiet).toBe(0);
-    expect(result.held).toEqual({
-      not_enrolled: 0,
-      opt_out_unread: 0,
-      no_watch_consent: 0,
-      quiet_hours: 0,
-      sends_paused: 0,
-    });
+    expect(night.sent).toBe(0);
+    expect(night.quiet).toBe(1);
+    expect(night.skipped.open_copied_read_stamp).toBe(0);
+
+    const morning = await runRegistrationSequenceCron(
+      db(),
+      h.deps,
+      new Date('2026-08-25T12:00:00.000Z'),
+    );
+    expect(morning.sent).toBe(2);
+    expect(h.composedMorning).toHaveLength(1);
+    expect(h.composedMorning[0]?.had).toBeNull();
+    expect(h.composedMorning[0]?.opensOn).toContain('August 25');
   });
 
   it('still sends the go leg to both parents where the town DID print the hour', async () => {
@@ -1752,7 +1746,7 @@ describe('a town that published a date and no hour (VIL-347)', () => {
     const result = await runRegistrationSequenceCron(db(), h.deps, goTickFor(SEVEN_AM));
 
     expect(result.sent).toBe(2);
-    expect(result.skipped.open_time_unpublished).toBe(0);
+    expect(result.skipped.open_copied_read_stamp).toBe(0);
     expect(h.transport.sent.map((sent) => sent.to)).toEqual(['+14165550100', '+16475550199']);
     expect(h.composedMorning).toHaveLength(1);
     expect(h.composedMorning[0]?.had).toBe('7 a.m.');
@@ -1774,7 +1768,7 @@ describe('a town that published a date and no hour (VIL-347)', () => {
     );
 
     expect(result.sent).toBe(2);
-    expect(result.skipped.open_time_unpublished).toBe(0);
+    expect(result.skipped.open_copied_read_stamp).toBe(0);
   });
 });
 

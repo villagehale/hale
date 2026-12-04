@@ -8,6 +8,7 @@ const FACTS: MorningComposeInput = {
   portal: 'Markham ePLAY',
   link: 'https://cityofmarkham.perfectmind.com/x',
   situation: 'moved',
+  opensOn: 'Tuesday, September 15, 2026',
   had: '6:30 a.m.',
   setup: 'told_done',
   ageBand: null,
@@ -29,7 +30,8 @@ describe('VIL-484 · morningRefusals', () => {
     expect(morningRefusals(`Opens at midnight. ${FACTS.link}`, dateOnly)).toContain(
       'unpublished_midnight',
     );
-    expect(morningRefusals(`Opens December 16. ${FACTS.link}`, dateOnly)).toEqual([]);
+    expect(morningRefusals(`Opens December 16. ${FACTS.link}`, dateOnly)).toEqual(['opening_day']);
+    expect(morningRefusals(`Opens Tuesday, September 15. ${FACTS.link}`, dateOnly)).toEqual([]);
   });
 
   it('passes a text carrying the one link', () => {

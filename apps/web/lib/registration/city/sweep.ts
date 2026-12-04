@@ -635,7 +635,7 @@ async function tellFamily(
       category: 'nudge',
       templateKey: REGISTRATION_OPENING_TEMPLATE_KEY,
       what: boundedLine(facts.line),
-      why: `registration_opening read=${reading.readAt.toISOString()}`,
+      why: 'registration_opening',
       sourceUrl: reading.sourceUrl,
       worthlessAfter: facts.opensAt,
       parentRequested: false,

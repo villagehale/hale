@@ -5,7 +5,7 @@ import type { ReplyLanguage } from '~/lib/channel/language';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { hasLinkShape, linkAttemptKind, noteLinkGate } from '~/lib/format/link-shape';
 import { forceToolJson } from '~/lib/pipeline/structured';
-import { unpublishedMidnightRefusal } from '../spoken-time';
+import { openingStatementRefusals, unpublishedMidnightRefusal } from '../spoken-time';
 import type { HeadsUpFacts } from './copy';
 import { type CheckRegistrationText, checkRegistrationText } from './text-check';
 
@@ -28,8 +28,18 @@ export function headsUpRefusals(body: string, facts?: HeadsUpFacts): string[] {
   if (text === '') return ['empty'];
   if (hasLinkShape(text)) return ['link'];
   if (!facts) return [];
-  const midnight = unpublishedMidnightRefusal(text, [facts.opensAt]);
-  return midnight ? [midnight] : [];
+  const clocks = [facts.opensAt];
+  const found: string[] = [];
+  const midnight = unpublishedMidnightRefusal(text, clocks);
+  if (midnight) found.push(midnight);
+  found.push(
+    ...openingStatementRefusals(text, {
+      opensOn: facts.opensOn,
+      nowDate: facts.now?.date ?? null,
+      clocks,
+    }),
+  );
+  return found;
 }
 
 const outputSchema = z.object({ text: z.string() });
