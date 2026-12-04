@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text correctly states the price changed to 17,50 $, stops before signing up (confirmed false, no claim of signed up or held spot), gives the link exactly, uses tu for direct French audience, no personal details, no retry promise. Minor issue: it says 'je me suis arrêtée là' which is fine; the message is accurate and warm. Slight deduction because the watchFor asks one fact per bubble with at most two lines and the text is grouped in several bubbles acceptably, so near-perfect.",
+    "score": 5
+  }
+}

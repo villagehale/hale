@@ -1,0 +1,15 @@
+{
+  "value": {
+    "verdict": "unclear",
+    "sessionId": null,
+    "question": "The offer is $18.00 for the Sat 9:00 session. Is that the resident price you were asking about?",
+    "reason": "conditional yes; resident price not settled by offer"
+  },
+  "latencyMs": 2184,
+  "usage": {
+    "input_tokens": 234,
+    "output_tokens": 265,
+    "cache_read_input_tokens": 1291,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "value": {
+    "verdict": "unclear",
+    "sessionId": null,
+    "question": "Voulez-vous que j'inscrive Léa au cours de bébé nageur de samedi 9 h, à 12 $ CAD, ou préférez-vous attendre?",
+    "reason": "hedged maybe about this offer"
+  },
+  "latencyMs": 1364,
+  "usage": {
+    "input_tokens": 247,
+    "output_tokens": 99,
+    "cache_read_input_tokens": 1291,
+    "cache_creation_input_tokens": 0
+  }
+}
