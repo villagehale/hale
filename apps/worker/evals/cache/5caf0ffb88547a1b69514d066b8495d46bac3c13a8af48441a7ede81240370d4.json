@@ -1,0 +1,15 @@
+{
+  "value": {
+    "verdict": "consent",
+    "sessionId": "sat-0900",
+    "question": null,
+    "reason": "explicit yes for Maya, Saturday session, $18 matches offer"
+  },
+  "latencyMs": 3351,
+  "usage": {
+    "input_tokens": 255,
+    "output_tokens": 223,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 1291
+  }
+}
