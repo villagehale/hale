@@ -2,6 +2,21 @@
 // Anthropic, and the model id the call site already chose. A fallback is off
 // until MODEL_FALLBACK_<CLASS> or MODEL_ROUTES names one. A provider error
 // (billing, 403, 429, 5xx, timeout) retries that same turn on the fallback.
+// messages.stream() returns its stream object on the same turn. The fallback
+// runs only when the primary errors before the first event. An error after
+// that event stays on this turn, so a parent is not sent two replies.
+//
+// MODEL_CIRCUIT_FAILURES consecutive primary failures or timeouts (default 3)
+// send that provider and class straight to the fallback for
+// MODEL_CIRCUIT_COOLDOWN_MS (default 30000). The next call probes the primary.
+// Each transition is one JSON line, event model_route_circuit.
+//
+// Route, fallback, and circuit env are read on every call. The worker
+// (anthropicClient) and the web factories (pipelineClient, activityClient)
+// keep this client for the process, so a process.env edit is picked up on the
+// next call. Preview and Prod inject env at process start, so an env edit
+// there still needs a new process. The key, timeout, and retry count are the
+// ones from construction.
 // Nothing here writes a parent-facing line.
 //
 // triage_relevance and browser_signup_agent are slots. Nothing in the product
@@ -224,6 +239,259 @@ function logLine(log, line) {
   (log ?? ((text) => console.info(text)))(JSON.stringify(line));
 }
 
+const DEFAULT_CIRCUIT_FAILURES = 3;
+const DEFAULT_CIRCUIT_COOLDOWN_MS = 30_000;
+
+const circuits = new Map();
+
+export function resetProviderCircuits() {
+  circuits.clear();
+}
+
+function circuitSettings(env) {
+  const failuresRaw = read(env, 'MODEL_CIRCUIT_FAILURES');
+  const cooldownRaw = read(env, 'MODEL_CIRCUIT_COOLDOWN_MS');
+  const failures = failuresRaw === undefined ? DEFAULT_CIRCUIT_FAILURES : Number(failuresRaw);
+  const cooldownMs = cooldownRaw === undefined ? DEFAULT_CIRCUIT_COOLDOWN_MS : Number(cooldownRaw);
+  if (!Number.isInteger(failures) || failures < 1) {
+    throw new LlmProviderError('MODEL_CIRCUIT_FAILURES must be a positive integer', 'bad_config');
+  }
+  if (!Number.isInteger(cooldownMs) || cooldownMs < 0) {
+    throw new LlmProviderError(
+      'MODEL_CIRCUIT_COOLDOWN_MS must be a non-negative integer',
+      'bad_config',
+    );
+  }
+  return { failures, cooldownMs };
+}
+
+function circuitRow(taskClass, provider) {
+  const key = `${taskClass}:${provider}`;
+  let row = circuits.get(key);
+  if (!row) {
+    row = { failures: 0, state: 'closed', openedAt: 0 };
+    circuits.set(key, row);
+  }
+  return row;
+}
+
+function circuitClock(options) {
+  return options.now ?? Date.now;
+}
+
+function circuitEnv(options) {
+  return options.env ?? process.env;
+}
+
+function logCircuit(options, from, to, failures, cooldownMs) {
+  logLine(options.log, {
+    event: 'model_route_circuit',
+    class: options.taskClass,
+    provider: options.from,
+    from,
+    to,
+    failures,
+    cooldown_ms: cooldownMs,
+  });
+}
+
+/** Closed and half-open call the primary. Open, inside the cooldown, does not. */
+function beginPrimary(options) {
+  const settings = circuitSettings(circuitEnv(options));
+  const row = circuitRow(options.taskClass, options.from);
+  const now = circuitClock(options)();
+  if (row.state !== 'open') return true;
+  if (now - row.openedAt < settings.cooldownMs) return false;
+  row.state = 'half_open';
+  logCircuit(options, 'open', 'half_open', row.failures, settings.cooldownMs);
+  return true;
+}
+
+function notePrimary(options, failed) {
+  const settings = circuitSettings(circuitEnv(options));
+  const row = circuitRow(options.taskClass, options.from);
+  if (!failed) {
+    const from = row.state;
+    row.failures = 0;
+    row.state = 'closed';
+    if (from !== 'closed') logCircuit(options, from, 'closed', 0, settings.cooldownMs);
+    return;
+  }
+  row.failures += 1;
+  if (row.state === 'half_open') {
+    row.state = 'open';
+    row.openedAt = circuitClock(options)();
+    logCircuit(options, 'half_open', 'open', row.failures, settings.cooldownMs);
+    return;
+  }
+  if (row.failures >= settings.failures && row.state !== 'open') {
+    const from = row.state;
+    row.state = 'open';
+    row.openedAt = circuitClock(options)();
+    logCircuit(options, from, 'open', row.failures, settings.cooldownMs);
+  }
+}
+
+function armStream(stream) {
+  if (stream && typeof stream.on === 'function') stream.on('error', () => {});
+}
+
+function guardFinal(stream) {
+  if (!stream || typeof stream.finalMessage !== 'function') {
+    return Promise.resolve({ ok: true, message: null });
+  }
+  try {
+    return Promise.resolve(stream.finalMessage()).then(
+      (message) => ({ ok: true, message }),
+      (error) => ({ ok: false, error }),
+    );
+  } catch (error) {
+    return Promise.resolve({ ok: false, error });
+  }
+}
+
+function pull(iterator) {
+  try {
+    return Promise.resolve(iterator.next()).then(
+      (result) => ({ result }),
+      (error) => ({ error }),
+    );
+  } catch (error) {
+    return Promise.resolve({ error });
+  }
+}
+
+/**
+ * Reads one stream. finalMessage is caught before the first await so a primary
+ * 403 cannot become an unhandled rejection. Failover looks at the iterator:
+ * finalMessage can reject before the first yield on a fake, and that rejection
+ * must not hide an event that already left the model.
+ */
+async function readStream(stream, onEvent) {
+  armStream(stream);
+  const guarded = guardFinal(stream);
+  if (!stream || typeof stream[Symbol.asyncIterator] !== 'function') {
+    const outcome = await guarded;
+    return outcome.ok
+      ? { saw: false, error: null, message: outcome.message }
+      : { saw: false, error: outcome.error, message: null };
+  }
+  const iterator = stream[Symbol.asyncIterator]();
+  let saw = false;
+  let pending = pull(iterator);
+  while (true) {
+    const step = await pending;
+    if (step.error) return { saw, error: step.error, message: null };
+    if (step.result.done) {
+      const outcome = await guarded;
+      if (!outcome.ok) return { saw, error: outcome.error, message: null };
+      return { saw, error: null, message: outcome.message };
+    }
+    saw = true;
+    onEvent(step.result.value);
+    pending = pull(iterator);
+  }
+}
+
+function createMessageFacade() {
+  const listeners = new Map();
+  const queue = [];
+  const readers = [];
+  let finished = false;
+  let failure = null;
+  let resolveFinal;
+  let rejectFinal;
+  const finalPromise = new Promise((resolve, reject) => {
+    resolveFinal = resolve;
+    rejectFinal = reject;
+  });
+  finalPromise.catch(() => {});
+
+  function emit(event, ...args) {
+    const list = listeners.get(event);
+    if (!list?.length) return;
+    for (const listener of list.slice()) listener(...args);
+  }
+
+  function wake() {
+    for (const reader of readers.splice(0)) reader();
+  }
+
+  const facade = {
+    on(event, listener) {
+      const list = listeners.get(event) ?? [];
+      list.push(listener);
+      listeners.set(event, list);
+      return facade;
+    },
+    off(event, listener) {
+      const list = listeners.get(event);
+      if (!list) return facade;
+      const index = list.indexOf(listener);
+      if (index >= 0) list.splice(index, 1);
+      return facade;
+    },
+    push(event) {
+      if (finished) return;
+      queue.push(event);
+      emit('streamEvent', event);
+      if (event?.type === 'content_block_delta' && event.delta?.type === 'text_delta') {
+        emit('text', event.delta.text);
+      }
+      wake();
+    },
+    finish(value) {
+      if (finished) return;
+      finished = true;
+      resolveFinal(value);
+      emit('finalMessage', value);
+      emit('message', value);
+      emit('end');
+      wake();
+    },
+    fail(error) {
+      if (finished) return;
+      finished = true;
+      failure = error;
+      rejectFinal(error);
+      emit('error', error);
+      emit('end');
+      wake();
+    },
+    finalMessage() {
+      return finalPromise;
+    },
+    async finalText() {
+      const value = await finalPromise;
+      const blocks = Array.isArray(value?.content) ? value.content : [];
+      return blocks
+        .filter((block) => block?.type === 'text')
+        .map((block) => block.text)
+        .join('');
+    },
+    async done() {
+      await finalPromise;
+    },
+    [Symbol.asyncIterator]() {
+      let index = 0;
+      return {
+        async next() {
+          while (true) {
+            if (index < queue.length) return { value: queue[index++], done: false };
+            if (failure) throw failure;
+            if (finished) return { value: undefined, done: true };
+            await new Promise((resolve) => readers.push(resolve));
+          }
+        },
+        async return() {
+          return { value: undefined, done: true };
+        },
+      };
+    },
+  };
+  return facade;
+}
+
 export function withProviderFailover(primary, options) {
   if (!options?.fallback) return primary;
   let fallbackClient;
@@ -231,50 +499,134 @@ export function withProviderFailover(primary, options) {
     fallbackClient ??= options.buildFallback();
     return fallbackClient;
   };
-  const send = async (method, params, rest) => {
+  const fallbackBlocked = (params) => {
     const feature = serverTool(params);
+    return feature && options.fallback.provider !== 'anthropic' ? feature : null;
+  };
+  const logSkip = (feature) => {
+    logLine(options.log, {
+      event: 'model_route_failover',
+      class: options.taskClass,
+      provider: options.from,
+      fallback: options.fallback.provider,
+      skipped: 'server_tool',
+      feature,
+    });
+  };
+  const logFailover = (err) => {
+    logLine(options.log, {
+      event: 'model_route_failover',
+      class: options.taskClass,
+      provider: options.from,
+      fallback: options.fallback.provider,
+      status: typeof err?.status === 'number' ? err.status : null,
+      type: err?.error?.error?.type ?? err?.name ?? null,
+    });
+  };
+  const fallbackParams = (params) => ({
+    ...params,
+    model: options.fallback.model ?? options.primaryModel ?? params?.model,
+  });
+  const callFallback = async (method, params, rest, cause) => {
+    const next = fallbackParams(params);
     try {
-      const value = primary.messages[method];
-      return await value.call(primary.messages, params, ...rest);
-    } catch (err) {
-      if (!isFailoverError(err)) throw err;
-      if (feature && options.fallback.provider !== 'anthropic') {
-        logLine(options.log, {
-          event: 'model_route_failover',
-          class: options.taskClass,
-          provider: options.from,
-          fallback: options.fallback.provider,
-          skipped: 'server_tool',
-          feature,
-        });
-        throw err;
+      const fallback = clientFor();
+      return await fallback.messages[method].call(fallback.messages, next, ...rest);
+    } catch (fallbackErr) {
+      if (fallbackErr && typeof fallbackErr === 'object' && cause && !fallbackErr.cause) {
+        fallbackErr.cause = cause;
       }
-      logLine(options.log, {
-        event: 'model_route_failover',
-        class: options.taskClass,
-        provider: options.from,
-        fallback: options.fallback.provider,
-        status: typeof err.status === 'number' ? err.status : null,
-        type: err.error?.error?.type ?? err.name ?? null,
-      });
-      const next = {
-        ...params,
-        model: options.fallback.model ?? options.primaryModel ?? params?.model,
-      };
-      try {
-        const fallback = clientFor();
-        return await fallback.messages[method].call(fallback.messages, next, ...rest);
-      } catch (fallbackErr) {
-        if (fallbackErr && typeof fallbackErr === 'object' && !fallbackErr.cause) {
-          fallbackErr.cause = err;
-        }
-        throw fallbackErr;
-      }
+      throw fallbackErr;
     }
   };
+  const send = async (method, params, rest) => {
+    const blocked = fallbackBlocked(params);
+    if (!blocked && !beginPrimary(options)) return callFallback(method, params, rest, null);
+    try {
+      const value = primary.messages[method];
+      const result = await value.call(primary.messages, params, ...rest);
+      notePrimary(options, false);
+      return result;
+    } catch (err) {
+      if (!isFailoverError(err)) throw err;
+      notePrimary(options, true);
+      if (blocked) {
+        logSkip(blocked);
+        throw err;
+      }
+      logFailover(err);
+      return callFallback(method, params, rest, err);
+    }
+  };
+  async function pipeFallback(facade, params, rest, cause) {
+    let stream;
+    try {
+      const fallback = clientFor();
+      const method = fallback.messages.stream;
+      if (typeof method !== 'function') {
+        throw new LlmProviderError(
+          'fallback provider has no messages.stream',
+          'provider_not_wired',
+        );
+      }
+      stream = method.call(fallback.messages, fallbackParams(params), ...rest);
+    } catch (err) {
+      if (err && typeof err === 'object' && cause && !err.cause) err.cause = cause;
+      throw err;
+    }
+    const outcome = await readStream(stream, (event) => facade.push(event));
+    if (outcome.error) {
+      if (typeof outcome.error === 'object' && outcome.error && cause && !outcome.error.cause) {
+        outcome.error.cause = cause;
+      }
+      throw outcome.error;
+    }
+    facade.finish(outcome.message);
+  }
+  async function driveStream(facade, params, rest) {
+    const blocked = fallbackBlocked(params);
+    if (!blocked && !beginPrimary(options)) {
+      await pipeFallback(facade, params, rest, null);
+      return;
+    }
+    let stream;
+    try {
+      stream = primary.messages.stream.call(primary.messages, params, ...rest);
+    } catch (err) {
+      if (!isFailoverError(err) || blocked) {
+        if (blocked && isFailoverError(err)) {
+          notePrimary(options, true);
+          logSkip(blocked);
+        }
+        throw err;
+      }
+      notePrimary(options, true);
+      logFailover(err);
+      await pipeFallback(facade, params, rest, err);
+      return;
+    }
+    const outcome = await readStream(stream, (event) => facade.push(event));
+    if (outcome.error) {
+      if (!outcome.saw && isFailoverError(outcome.error) && !blocked) {
+        notePrimary(options, true);
+        logFailover(outcome.error);
+        await pipeFallback(facade, params, rest, outcome.error);
+        return;
+      }
+      if (isFailoverError(outcome.error)) notePrimary(options, true);
+      if (blocked && !outcome.saw && isFailoverError(outcome.error)) logSkip(blocked);
+      throw outcome.error;
+    }
+    notePrimary(options, false);
+    facade.finish(outcome.message);
+  }
   const messages = {
     create: (params, ...rest) => send('create', params, rest),
-    stream: (params, ...rest) => send('stream', params, rest),
+    stream: (params, ...rest) => {
+      const facade = createMessageFacade();
+      driveStream(facade, params, rest).catch((err) => facade.fail(err));
+      return facade;
+    },
     countTokens: (params, ...rest) =>
       primary.messages.countTokens?.call(primary.messages, params, ...rest),
   };
@@ -325,35 +677,67 @@ function buildProvider(route, options, env, taskClass) {
 }
 
 /**
- * The production and grader door. With no route and no fallback this is the
- * raw Anthropic client the call site built before this router existed.
+ * The production and grader door. The client is a proxy so each call re-reads
+ * the route. With no fallback, create and stream call the SDK and return its
+ * own promise or MessageStream.
  */
 export function createRoutedClient(options = {}) {
   const env = options.env ?? process.env;
   const taskClass = options.taskClass ?? 'parent_reply';
+  const scope = options.scope ?? 'runtime';
   if (options.baseURL) {
     return createClaudeClient({ ...options, env });
   }
-  const route = resolveTaskRoute(taskClass, env, options.scope ?? 'runtime');
-  const fallback = resolveTaskFallback(taskClass, env);
-  if (route.provider === 'anthropic' && !route.model && !fallback) {
-    return createClaudeClient({
-      apiKey: options.apiKey,
-      timeout: options.timeout,
-      maxRetries: options.maxRetries,
-      fetch: options.fetch,
-      scope: options.scope,
+  const built = new Map();
+  const clientFor = (route) => {
+    const key = `${route.provider}:${route.model ?? ''}`;
+    let client = built.get(key);
+    if (!client) {
+      client = pinModel(buildProvider(route, options, env, taskClass), route.model);
+      built.set(key, client);
+    }
+    return client;
+  };
+  // Misconfig still throws here, before a turn. The live route is read again
+  // on each call so a cached client sees a later env edit.
+  const root = clientFor(resolveTaskRoute(taskClass, env, scope));
+  const live = () => ({
+    route: resolveTaskRoute(taskClass, env, scope),
+    fallback: resolveTaskFallback(taskClass, env),
+  });
+  const dispatch = (method, params, rest) => {
+    const { route, fallback } = live();
+    const primary = clientFor(route);
+    if (!fallback) return primary.messages[method].call(primary.messages, params, ...rest);
+    return withProviderFailover(primary, {
+      taskClass,
+      from: route.provider,
+      fallback,
+      primaryModel: route.model,
+      log: options.log,
       env,
-    });
-  }
-  const primary = pinModel(buildProvider(route, options, env, taskClass), route.model);
-  if (!fallback) return primary;
-  return withProviderFailover(primary, {
-    taskClass,
-    from: route.provider,
-    fallback,
-    primaryModel: route.model,
-    log: options.log,
-    buildFallback: () => pinModel(buildProvider(fallback, options, env, taskClass), fallback.model),
+      now: options.now,
+      buildFallback: () => clientFor(fallback),
+    }).messages[method](params, ...rest);
+  };
+  const messages = new Proxy(root.messages, {
+    get(target, prop, receiver) {
+      if (prop === 'create' || prop === 'stream') {
+        return (params, ...rest) => dispatch(prop, params, rest);
+      }
+      if (prop === 'countTokens') {
+        return (params, ...rest) => {
+          const primary = clientFor(live().route);
+          return primary.messages.countTokens?.call(primary.messages, params, ...rest);
+        };
+      }
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+  return new Proxy(root, {
+    get(target, prop, receiver) {
+      if (prop === 'messages') return messages;
+      return Reflect.get(target, prop, receiver);
+    },
   });
 }
