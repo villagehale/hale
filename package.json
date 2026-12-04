@@ -33,6 +33,7 @@
     "stripe:refund-family": "pnpm --filter @hale/web exec tsx scripts/stripe-refund-family.ts",
     "stripe:first-year-schedules": "pnpm --filter @hale/web exec tsx scripts/stripe-first-year-schedules.ts",
     "signup:stop-plans": "pnpm --filter @hale/web exec tsx scripts/stop-signup-plans.ts",
+    "signup:journey-matrix": "pnpm --filter @hale/web signup:journey-matrix",
     "meta:test-purchase": "pnpm --filter @hale/web exec tsx scripts/meta-test-purchase.ts"
   },
   "devDependencies": {
