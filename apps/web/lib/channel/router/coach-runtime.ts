@@ -152,6 +152,11 @@ export interface ChannelTurnResult {
    */
   spotWatch: SpotWatchIntent | null;
   /**
+   * The parent asked to be reminded when registration opens, and this turn armed
+   * that morning. The claim that a text is coming is backed by the row.
+   */
+  registrationMorning?: true;
+  /**
    * VIL-497 — the one find the model chose to send as a Linq experience card (url from a
    * tool ref, title model-written), or null/absent. Only ever set while
    * `LINQ_EXPERIENCES_ENABLED` is lit on a 1:1 turn; the router delivers it after the text.

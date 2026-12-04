@@ -458,8 +458,8 @@ async function main() {
         await sleep(OWED_CORRECTIONS_STALL_MS);
         return [];
       },
-      buildTools: (_turn, _onDraft, _onOffer, _onShare, _onPromise, _onWatch, offered) =>
-        stubTools(
+      buildTools: (_turn, _onDraft, _onOffer, _onShare, _onPromise, _onWatch, offered) => {
+        const tools = stubTools(
           {
             namedAreaMs: conditionsMod.WEATHER_NAMED_AREA_STUB_MS,
             searchMs: conditionsMod.WEATHER_SEARCH_STUB_MS,
@@ -472,7 +472,22 @@ async function main() {
           fixture,
           offered,
           seen,
-        )(prefix.meta.tools),
+        )(prefix.meta.tools);
+        const arm = agent.defineTool({
+          name: 'arm_registration_morning',
+          description:
+            "Arm a text before this family's registration morning opens. Call it in the same turn you tell them you will text them, and only when they asked to be reminded or to watch that morning. Returns watching true when the morning is armed.",
+          inputSchema: z.object({}).strict(),
+          monetary: false,
+          touchesChildContent: false,
+          handler: async () => {
+            seen.calls.push('arm_registration_morning');
+            return { watching: true };
+          },
+        });
+        const without = tools.filter((tool) => tool.name !== 'arm_registration_morning');
+        return prefix.meta.tools.includes('arm_registration_morning') ? [...without, arm] : without;
+      },
       nearbySaid: async () => null,
       guardDeps: {
         async writeAudit() {},
@@ -591,6 +606,9 @@ async function main() {
         ackSent: false,
         apologyFired: false,
         firstBubbleMs,
+        thread: prior,
+        parentText: fixture.input,
+        katBar: fixture.familyId === 'kat-reply-family',
         expectShape: { ...fixture.expectShape, firstBubbleMaxMs: katFirstBubbleMaxMs(fixture) },
       }),
     );

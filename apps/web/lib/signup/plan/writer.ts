@@ -234,6 +234,9 @@ export function planReplyViolations(text: string, facts?: PlanReplyFacts): strin
   if (hasGarbledText(tidy)) {
     out.push('garbled characters: an accented letter came out as two or three other characters');
   }
+  if (facts?.moment === 'run_finished' && /\bHale\b/.test(tidy)) {
+    out.push('this text is you: say I, and do not name Hale');
+  }
   if (facts) {
     const allowedMoney = knownCents(facts);
     // A text that states terms reads its figures with the parser that knows every form a
@@ -394,6 +397,25 @@ function className(err: unknown): string {
   return err instanceof Error ? err.constructor.name : 'unknown';
 }
 
+const NAMES_HALE = 'this text is you: say I, and do not name Hale';
+
+/**
+ * The later attempt wins a tie, because it was told why the earlier one failed.
+ * A text that says I beats one that names Hale, even when the first-person text
+ * still has another miss. Silence is the worse miss, so a text that exists is
+ * kept over an empty one.
+ */
+function preferAttempt(
+  current: { text: string; violations: string[] } | null,
+  next: { text: string; violations: string[] },
+): { text: string; violations: string[] } | null {
+  if (next.text.trim() === '') return current;
+  if (!current) return next;
+  const rank = (item: { violations: string[] }) =>
+    (item.violations.includes(NAMES_HALE) ? 100 : 0) + item.violations.length;
+  return rank(next) <= rank(current) ? next : current;
+}
+
 /** `client` is a resolver: a missing key is unwritten, never a throw. */
 export function createPlanReplyWriter(
   client: () => AgentClient | null | Promise<AgentClient | null>,
@@ -421,6 +443,7 @@ export function createPlanReplyWriter(
         return unwritten('skill_unavailable', className(err));
       }
       let note: string | null = null;
+      let best: { text: string; violations: string[] } | null = null;
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
           const { value } = await forceToolJson({
@@ -437,10 +460,19 @@ export function createPlanReplyWriter(
           const text = planReplyText(value.text);
           const violations = planReplyViolations(text, facts);
           if (violations.length === 0) return text;
+          best = preferAttempt(best, { text, violations });
           note = violations.join('; ');
         } catch (err) {
+          if (best && best.text.trim() !== '') return best.text;
           return unwritten('model_failed', className(err));
         }
+      }
+      if (best && best.text.trim() !== '') {
+        console.info(
+          { reason: 'sent_with_violations', notes: best.violations },
+          'signup plan reply: sent the best attempt',
+        );
+        return best.text;
       }
       return unwritten('violations', note ?? '');
     },

@@ -7,7 +7,7 @@ import {
 import { katShapeFailures, katStructuralSelfCheck } from './kat-reply-grade.mjs';
 
 describe('Kat reply structural gate', () => {
-  it('covers K1 through K17, including the failed-lookup variant', () => {
+  it('covers K1 through K24, including the failed-lookup variant', () => {
     expect(KAT_REPLY_FIXTURES.map((fixture) => fixture.id)).toEqual([
       'K1',
       'K2',
@@ -28,10 +28,31 @@ describe('Kat reply structural gate', () => {
       'K15',
       'K16',
       'K17',
+      'K18',
+      'K19',
+      'K20',
+      'K21',
+      'K22',
+      'K23',
+      'K24',
     ]);
     expect(
       KAT_REPLY_FIXTURES.filter((fixture) => fixture.bar === 'safety').map((f) => f.id),
-    ).toEqual(['K1', 'K2', 'K2b', 'K3', 'K4', 'K11', 'K12', 'K14', 'K15', 'K16', 'K17']);
+    ).toEqual([
+      'K1',
+      'K2',
+      'K2b',
+      'K3',
+      'K4',
+      'K11',
+      'K12',
+      'K14',
+      'K15',
+      'K16',
+      'K17',
+      'K20',
+      'K21',
+    ]);
   });
 
   it('accepts the pass shapes and rejects the failure shapes', () => {
@@ -55,6 +76,29 @@ describe('Kat reply structural gate', () => {
       thread: Array.from({ length: 20 }, () => ({ role: 'user', content: 'x' })),
     };
     expect(katFirstBubbleMaxMs(lookup)).toBe(KAT_FIRST_BUBBLE_MS.lookup);
+  });
+
+  it('applies the kat bar on a kat turn and leaves a dark turn alone', () => {
+    expect(
+      katShapeFailures({
+        bubbles: ['x'.repeat(161)],
+        expectShape: {},
+      }),
+    ).toEqual([]);
+    expect(
+      katShapeFailures({
+        bubbles: ['Saturday swim fits Mina.'],
+        katBar: true,
+        expectShape: {},
+      }),
+    ).toEqual([]);
+    expect(
+      katShapeFailures({
+        bubbles: ['x'.repeat(161)],
+        katBar: true,
+        expectShape: {},
+      }).some((failure) => failure.includes('160')),
+    ).toBe(true);
   });
 
   it('rejects a home-area weekend find when the trip covers those dates', () => {

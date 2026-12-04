@@ -42,7 +42,13 @@ import {
   prepareGmailDraftTool,
 } from './gmail-draft-tool';
 import { lookupConditionsTool } from './live-conditions';
-import { WEEKDAYS, weekdayOf, weekdayViolation } from './weekday';
+import {
+  WEEKDAYS,
+  type Weekday,
+  parentWeekdayViolation,
+  weekdayOf,
+  weekdayViolation,
+} from './weekday';
 
 /**
  * VIL-221 · C2 — the schedule verbs, over text.
@@ -215,6 +221,17 @@ export interface ChannelCoachToolArgs {
    * AUTHORIZED_SIGNUP_ENABLED is on; absent leaves the tool set unchanged. */
   signupOffer?: SignupOfferToolPorts | null;
   familyId: string;
+  /** This message, so a draft's day can be checked against the day the parent named. */
+  parentWords?: string;
+  /**
+   * Arm the registration morning the parent just asked to be reminded about.
+   * Absent on a turn that is not 1:1. The skill lists the verb only while kat-reply
+   * is lit, so a dark turn's tool grammar is unchanged.
+   */
+  registrationMorning?: {
+    arm: () => Promise<{ watching: true } | { watching: false }>;
+    onArmed: () => void;
+  } | null;
   /** The family row's plan. Absent treats the household as Plus (today's budgets). */
   planTier?: PlanTier;
   /** The family row's country (familyCountryOf). Only a Canadian family's guidance carries
@@ -405,6 +422,17 @@ function refuseMismatchedWeekday(
     timeZone,
     tool,
   });
+  if (violation) throw new Error(violation);
+}
+
+/** The day in this message, when there is exactly one, is the day a draft may use. */
+function refuseParentWeekday(
+  parentWords: string | undefined,
+  weekday: Weekday,
+  tool: string,
+): void {
+  if (!parentWords) return;
+  const violation = parentWeekdayViolation(parentWords, weekday, tool);
   if (violation) throw new Error(violation);
 }
 
@@ -647,6 +675,7 @@ export function buildChannelCoachTools(args: ChannelCoachToolArgs): RegisteredTo
       const event = await requireEvent(input.eventId);
       const timeZone = await reader.timeZone(familyId);
       refuseMismatchedWeekday(input, timeZone, 'propose_calendar_move');
+      refuseParentWeekday(args.parentWords, input.weekday, 'propose_calendar_move');
       const startsAt = zonedLocalInstant(input.date, input.time, timeZone);
       claimDraftBudget();
 
@@ -746,7 +775,11 @@ export function buildChannelCoachTools(args: ChannelCoachToolArgs): RegisteredTo
     handler: async (input, ctx) => {
       const timeZone = await reader.timeZone(familyId);
       refuseMismatchedWeekday(input, timeZone, 'propose_calendar_add');
+      // A page in hand owns the day. The parent weekday check is for a draft
+      // with no page, so a photo of Friday is refused as not on the page
+      // rather than as a different day the parent named.
       if (args.photoDate) return askAboutPageDate(args.photoDate, input);
+      refuseParentWeekday(args.parentWords, input.weekday, 'propose_calendar_add');
       const startsAt = zonedLocalInstant(input.date, input.time, timeZone);
       // A start that has already passed is not an offer (VIL-410). The model reads the
       // refusal and can say so; nothing is drafted.
@@ -915,6 +948,29 @@ export function buildChannelCoachTools(args: ChannelCoachToolArgs): RegisteredTo
   if (args.groupLists) tools.push(...groupListTools(args.groupLists));
   if (args.activitySignup) tools.push(noteActivitySignupTool(args.activitySignup));
   if (args.signupOffer) tools.push(offerSignupTool(args.signupOffer));
+  if (args.registrationMorning) {
+    const morning = args.registrationMorning;
+    tools.push(
+      defineTool({
+        name: 'arm_registration_morning',
+        description:
+          "Arm a text before this family's registration morning opens. Call it in the same turn you tell them you will text them, and only when they asked to be reminded or to watch that morning. Returns watching true when the morning is armed. Do not call it for one class page.",
+        inputSchema: z.object({}).strict(),
+        monetary: false,
+        touchesChildContent: false,
+        handler: async () => {
+          const armed = await morning.arm();
+          if (!armed.watching) {
+            throw new Error(
+              'The registration morning is not armed. Give the date you were handed. Do not say you are not watching it, and do not promise a text.',
+            );
+          }
+          morning.onArmed();
+          return { watching: true as const };
+        },
+      }),
+    );
+  }
   // Always offered. A turn with no activity reader gets `not_configured` from the
   // handler rather than a tool the skill names and the runtime never registered.
   tools.push(

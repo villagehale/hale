@@ -80,3 +80,37 @@ export function weekdayViolation(input: {
   if (actual === input.weekday) return null;
   return `${input.date} is a ${FULL_NAME[actual]}, not a ${FULL_NAME[input.weekday]}. The ${FULL_NAME[input.weekday]} of that week is ${sameWeekDate(input.date, input.weekday, input.timeZone)}. Work out which one the parent meant and call ${input.tool} again with a date and a weekday that agree — and say the same day back to them.`;
 }
+
+/** Day names a parent can say, in either language Hale texts. The token is the
+ * same weekday the draft already has to declare. A short form is its own word,
+ * so "Saturday" is Saturday and not also "sat". */
+const NAMED_DAY: readonly { day: Weekday; pattern: RegExp }[] = [
+  { day: 'sun', pattern: /\b(?:sundays?|dimanches?|sun)\b/i },
+  { day: 'mon', pattern: /\b(?:mondays?|lundis?|mon)\b/i },
+  { day: 'tue', pattern: /\b(?:tuesdays?|mardis?|tue|tues)\b/i },
+  { day: 'wed', pattern: /\b(?:wednesdays?|mercredis?|wed)\b/i },
+  { day: 'thu', pattern: /\b(?:thursdays?|jeudis?|thu|thur|thurs)\b/i },
+  { day: 'fri', pattern: /\b(?:fridays?|vendredis?|fri)\b/i },
+  { day: 'sat', pattern: /\b(?:saturdays?|samedis?|sat)\b/i },
+];
+
+/** The weekdays this message names, once each, in Sunday-first order. */
+export function weekdaysNamedIn(text: string): Weekday[] {
+  return NAMED_DAY.filter((named) => named.pattern.test(text)).map((named) => named.day);
+}
+
+/**
+ * The parent named one day and the draft is a different one. A message that
+ * names two days, or none, is not this check: the date and the weekday token
+ * still have to agree with each other.
+ */
+export function parentWeekdayViolation(
+  parentText: string,
+  weekday: Weekday,
+  tool: string,
+): string | null {
+  const named = weekdaysNamedIn(parentText);
+  const asked = named[0];
+  if (asked === undefined || named.length !== 1 || asked === weekday) return null;
+  return `The parent named ${FULL_NAME[asked]} in this message. Call ${tool} again for ${FULL_NAME[asked]}, not ${FULL_NAME[weekday]}.`;
+}
