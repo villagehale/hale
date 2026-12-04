@@ -182,7 +182,7 @@ describe('liveOpeningSentence', () => {
       new Date('2026-11-20T15:00:00.000Z'),
     );
     expect(sentence).toContain('residents Dec 1');
-    expect(sentence).toContain('everyone else Thu Dec 3 at 7 a.m.');
+    expect(sentence).toContain('non-residents Thu Dec 3 at 7 a.m.');
     expect(sentence).toContain('https://www.milton.ca/en/parks-recreation/registration.aspx');
     expect(sentence).not.toMatch(/not posted/i);
   });

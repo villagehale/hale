@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SPOT_PORTAL_HOSTS } from '~/lib/channel/spots/url';
 import { StructuredOutputError } from '~/lib/pipeline/structured';
 import { registrationWindowFixture } from '~/lib/testing/registration-source';
+import { winterRegistrationWindow } from './city/cycle';
+import { MILTON_LOGIN_JSON } from './fixtures/milton-login-content';
 import { type RegistrationPageFetch, createRegistrationPageBytesFetch } from './page';
 import { MAX_CONCURRENT_PDF_READS, registrationPdfText } from './pdf';
 import { registrationPdfFixture } from './pdf-fixture.test-helper';
@@ -149,6 +151,57 @@ describe('a PerfectMind course page', () => {
   it('sends the same bytes from a non-portal host to the model (control)', async () => {
     const p = ports(RAW, async () => extraction({ found: false, reason: 'not_published' }));
     await createRegistrationReader(p)({ ...target, sourceUrl: 'https://example.org/x' }, NOW);
+    expect(p.extract).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a PerfectMind login-content document', () => {
+  const URL =
+    'https://townofmilton.perfectmind.com/SocialSite/MemberRegistration/GetLoginPageCustomContent?locationId=';
+  const NOW_DEC = new Date('2026-12-04T15:00:00.000Z');
+
+  it('reads the printed mornings without asking the model', async () => {
+    const p = ports(Buffer.from(MILTON_LOGIN_JSON), async () => {
+      throw new Error('the login-content document must not reach the model');
+    });
+    const reading = await createRegistrationReader(p, {
+      yearFromWeekday: winterRegistrationWindow,
+    })(
+      {
+        municipality: 'Milton',
+        programDomain: 'rec_program',
+        cycleLabel: 'Winter 2027',
+        sourceUrl: URL,
+      },
+      NOW_DEC,
+    );
+
+    expect(reading).toMatchObject({
+      status: 'verified',
+      reader: 'perfectmind',
+      timeZone: 'America/Toronto',
+      dates: [
+        { kind: 'preview', date: '2026-11-24', time: '07:00' },
+        { kind: 'resident_open', date: '2026-12-01', time: '07:00' },
+        { kind: 'general_open', date: '2026-12-03', time: '07:00' },
+      ],
+    });
+    expect(p.extract).not.toHaveBeenCalled();
+  });
+
+  it('sends a non-portal copy of the same bytes to the model (control)', async () => {
+    const p = ports(Buffer.from(MILTON_LOGIN_JSON), async () =>
+      extraction({ found: false, reason: 'not_published' }),
+    );
+    await createRegistrationReader(p)(
+      {
+        municipality: 'Milton',
+        programDomain: 'rec_program',
+        cycleLabel: 'Winter 2027',
+        sourceUrl: 'https://example.org/milton.json',
+      },
+      NOW_DEC,
+    );
     expect(p.extract).toHaveBeenCalledTimes(1);
   });
 });

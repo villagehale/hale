@@ -143,6 +143,39 @@ describe('readProgramTerms', () => {
       });
       expect(got.prerequisite).toEqual({ required: 'no', quote: null });
     });
+
+    it('a claimed prerequisite whose quote is not on the page is unknown, and the guessed price is not a rate', async () => {
+      const got = await readProgramTerms(input, {
+        fetchBody: fetched(markham),
+        reader: scripted({
+          ...blank,
+          prerequisite: 'required',
+          prerequisite_quote: 'Must have completed Level 1.',
+          prices: [{ quote: 'Fee: $1.00', rate: 'flat', cents: 100 }],
+        }),
+      });
+      expect(got.prerequisite).toEqual({ required: 'unknown', quote: null });
+      expect(got.rates).toEqual([
+        { rate: 'resident', cents: 8488 },
+        { rate: 'non_resident', cents: 9760 },
+      ]);
+    });
+
+    it('a prerequisite the page itself states replaces the course model no (control)', async () => {
+      const page = markham.replace('</body>', '<p>Must have completed Level 1.</p></body>');
+      const got = await readProgramTerms(input, {
+        fetchBody: fetched(page),
+        reader: scripted({
+          ...blank,
+          prerequisite: 'required',
+          prerequisite_quote: 'Must have completed Level 1.',
+        }),
+      });
+      expect(got.prerequisite).toEqual({
+        required: 'yes',
+        quote: 'Must have completed Level 1.',
+      });
+    });
   });
 
   describe('on a page with no course model', () => {
