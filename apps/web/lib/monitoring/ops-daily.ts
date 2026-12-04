@@ -34,12 +34,19 @@ import {
   parseDeadLetterIdentifier,
   parseHelloIdentifier,
 } from '~/lib/monitoring/failure-page';
+import { countActiveGoogleUsers, noteGoogleOauthUsers } from '~/lib/monitoring/google-oauth-cap';
 import {
   type InboundQueueSnapshot,
   inboundQueueIsStalled,
   loadInboundQueueStall,
 } from '~/lib/monitoring/inbound-queue-stall';
-import { LINQ_CHAT_ID_LIMIT, countDbChatIds } from '~/lib/monitoring/linq-capacity';
+import {
+  LINQ_CHAT_ID_LIMIT,
+  type LinqCountResult,
+  countDbChatIds,
+  countLiveLinqChats,
+  loadLinqChatTotal,
+} from '~/lib/monitoring/linq-capacity';
 import type { OpsPageOutcome } from '~/lib/monitoring/ops-slack';
 import { PROVIDER_INCIDENT_ROUTE, providerIncidentKind } from '~/lib/monitoring/provider-health';
 import { type ReplyLatencyStat, computeReplyLatency } from '~/lib/monitoring/reply-latency';
@@ -83,7 +90,13 @@ import { type OpsErrorReport, composeOpsErrorsSection, readOpsErrors } from './o
  * over the metrics set. Counts only: the papercut row ids those emails listed stay in
  * the database, where `hale-prod-qa` resolves them.
  *
- * The Linq line is the database's chat-id count (VIL-407), not a live list of Linq.
+ * The Linq line is Linq's own chat-id count (GET /v3/chats, deduped by id). When
+ * that call does not answer, the line is the database count and says it is the
+ * DB fallback. There is one function that decides that number.
+ *
+ * The Google line is the distinct users with an active Gmail or Calendar grant.
+ * At 80, #ops is paged once through pageOps. Google's unverified app allows 100.
+ * The page is internal. Nothing is texted to a parent.
  *
  * With REGISTRATION_MONTHLY_SPEND_CAP_ENABLED on, one line says what Browser Use has cost or
  * holds against each of its caps (VIL-870): registrations this Toronto month, the watch over
@@ -227,8 +240,11 @@ export interface OpsDailyReport {
     unmetIntents: Array<{ reason: string; count: number }>;
     papercuts: Record<PapercutSource, number>;
   };
-  /** Distinct chat ids the database has recorded, canary excluded. Not the live Linq total. */
-  linqChatIds: number;
+  /** Chat IDs on the Linq line. `linq` is Linq's own list. `db` is the fallback
+   * when that list did not answer. */
+  linqChatIds: { total: number; source: 'linq' | 'db' };
+  /** Distinct users with an active Gmail or Calendar grant. */
+  googleUsers: number;
   /** The inbound pg-boss queue at the moment of the post. Counts only. */
   queue: InboundQueueSnapshot;
   /**
@@ -648,7 +664,18 @@ async function loadWeek(
   };
 }
 
-export async function aggregateOpsDaily(database: Database, now: Date): Promise<OpsDailyReport> {
+export interface OpsDailyCountDeps {
+  /** Defaults to Linq's list. A test passes a scripted result so it does not fetch. */
+  countApi?: () => Promise<LinqCountResult>;
+  /** Defaults to the database union. A test passes a spy to prove it was not read. */
+  countDb?: (database: Database) => Promise<number>;
+}
+
+export async function aggregateOpsDaily(
+  database: Database,
+  now: Date,
+  deps: OpsDailyCountDeps = {},
+): Promise<OpsDailyReport> {
   const window = opsDailyWindow(now);
   const active = await activeFamilyIds(database, window);
   const excluded = await resolveOpsExclusions(database, active);
@@ -667,16 +694,21 @@ export async function aggregateOpsDaily(database: Database, now: Date): Promise<
   for (const id of canaryIds) metricsExcludedSet.add(id);
   const metricsExcluded = [...metricsExcludedSet];
   const weekStart = new Date(window.end.getTime() - TRAILING_WEEK_MS);
-  const [w4Cohorts, funnel, debt, medical, radar, linqChatIds, week, queue] = await Promise.all([
-    aggregateW4Retention(database, window.end),
-    aggregateFunnelScoreboard(database, weekStart, window.end, metricsExcluded),
-    aggregateCommitmentDebt(database, window.end, metricsExcluded),
-    aggregateMedicalAnswers(database, weekStart, window.end, metricsExcluded),
-    aggregateRadarVerification(database, weekStart, window.end),
-    countDbChatIds(database),
-    loadWeek(database, { start: weekStart, end: window.end }, metricsExcluded),
-    loadInboundQueueStall(database),
-  ]);
+  const [w4Cohorts, funnel, debt, medical, radar, linqChatIds, googleUsers, week, queue] =
+    await Promise.all([
+      aggregateW4Retention(database, window.end),
+      aggregateFunnelScoreboard(database, weekStart, window.end, metricsExcluded),
+      aggregateCommitmentDebt(database, window.end, metricsExcluded),
+      aggregateMedicalAnswers(database, weekStart, window.end, metricsExcluded),
+      aggregateRadarVerification(database, weekStart, window.end),
+      loadLinqChatTotal(database, {
+        countApi: deps.countApi ?? countLiveLinqChats,
+        countDb: deps.countDb ?? countDbChatIds,
+      }),
+      countActiveGoogleUsers(database),
+      loadWeek(database, { start: weekStart, end: window.end }, metricsExcluded),
+      loadInboundQueueStall(database),
+    ]);
   const graded = w4Cohorts.filter((row) => row.weekN === RETENTION_GRADED_WEEK);
   const prioritySupport = await loadPrioritySupport(database, realIds, window);
   const browserUse = await loadBrowserUseSpend(database, now);
@@ -725,7 +757,8 @@ export async function aggregateOpsDaily(database: Database, now: Date): Promise<
     medical,
     reverify: { ran: radar.sweptThisWeek, outcomes: radar.outcomes },
     week,
-    linqChatIds,
+    linqChatIds: { total: linqChatIds.total, source: linqChatIds.source },
+    googleUsers,
     queue,
     errors,
     ...(prioritySupport ? { prioritySupport } : {}),
@@ -842,6 +875,15 @@ function queueLine(queue: InboundQueueSnapshot): string {
     : `Inbound queue: ${body}`;
 }
 
+function linqChatIdLine(ids: OpsDailyReport['linqChatIds']): string {
+  const source = ids.source === 'linq' ? 'Linq count' : 'DB fallback';
+  return `Linq chat IDs (${source}): ${ids.total} of ${LINQ_CHAT_ID_LIMIT}`;
+}
+
+function googleConnectionsLine(users: number): string {
+  return `Google connections: ${users} active users`;
+}
+
 function papercutLine(p: OpsDailyReport['week']['papercuts']): string {
   return `Papercuts (7d): unmet ${p.unmet_intent} | medical fallback ${p.medical_fallback} | reply fallback ${p.reply_fallback} | voice fallback ${p.voice_failure} | turn failures ${p.turn_failure}`;
 }
@@ -891,7 +933,8 @@ export function composeOpsDailyPost(report: OpsDailyReport): string {
     papercutLine(report.week.papercuts),
     prioritySupportLine(report.prioritySupport),
     browserUseLine(report.browserUse),
-    `Linq chat IDs (DB): ${report.linqChatIds} of ${LINQ_CHAT_ID_LIMIT}`,
+    linqChatIdLine(report.linqChatIds),
+    googleConnectionsLine(report.googleUsers),
     queueLine(report.queue),
   ]
     .filter((line): line is string => line !== null)
@@ -985,6 +1028,7 @@ export async function runOpsDaily(
 ): Promise<OpsDailyOutcome> {
   const now = deps.now ?? new Date();
   const report = await aggregateOpsDaily(database, now);
+  await noteGoogleOauthUsers(database, report.googleUsers, { now, post: deps.post });
   return postOnce(
     database,
     { route: OPS_DAILY_ROUTE, identifier: report.window.end.toISOString().slice(0, 10) },
