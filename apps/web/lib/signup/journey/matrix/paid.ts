@@ -1,8 +1,8 @@
+import { isEnabled, paymentEnvEnabled } from '@hale/flags';
+import { BROWSER_USE_SIGNUP_PAYMENT_ENABLED_ENV } from '../../browser-use/flag';
 import { loadPortals } from './discover';
 import { JOURNEY_VARIANTS } from './variants';
 
-const PAYMENT_FLAG = 'BROWSER_USE_SIGNUP_PAYMENT_ENABLED';
-const EMAIL_FLAG = 'SIGNUP_PROVIDER_EMAIL_ENABLED';
 /** VIL-877: the whole matrix stays under this. One run's own cap is lower. */
 export const JOURNEY_SPEND_CEILING_USD = 10;
 
@@ -18,10 +18,12 @@ export interface PaidReport {
  * email on. Without a key, or without a public origin the cloud browser can
  * open, nothing is spent and every cell is left over.
  */
-export async function runPaidMatrix(): Promise<PaidReport> {
+export async function runPaidMatrix(
+  env: Record<string, string | undefined> = process.env,
+): Promise<PaidReport> {
   const cells = await leftoverCells();
-  if (process.env[PAYMENT_FLAG] === 'true' || process.env[EMAIL_FLAG] === 'true') {
-    const flag = process.env[PAYMENT_FLAG] === 'true' ? PAYMENT_FLAG : EMAIL_FLAG;
+  const flag = refusedFlag(env);
+  if (flag) {
     return report({
       ok: false,
       spendUsd: 0,
@@ -29,7 +31,7 @@ export async function runPaidMatrix(): Promise<PaidReport> {
       lines: ['paid: refused', `flag: ${flag}`, 'spend_usd: 0.00'],
     });
   }
-  if (!process.env.BROWSER_USE_API_KEY) {
+  if (!env.BROWSER_USE_API_KEY) {
     return report({
       ok: true,
       spendUsd: 0,
@@ -48,6 +50,14 @@ export async function runPaidMatrix(): Promise<PaidReport> {
       'The cloud browser cannot open a loopback portal. No run was started.',
     ],
   });
+}
+
+function refusedFlag(env: Record<string, string | undefined>): string | null {
+  if (paymentEnvEnabled(BROWSER_USE_SIGNUP_PAYMENT_ENABLED_ENV, undefined, env)) {
+    return BROWSER_USE_SIGNUP_PAYMENT_ENABLED_ENV;
+  }
+  if (isEnabled('signup-provider-email', undefined, env)) return 'SIGNUP_PROVIDER_EMAIL_ENABLED';
+  return null;
 }
 
 async function leftoverCells(): Promise<string[]> {
