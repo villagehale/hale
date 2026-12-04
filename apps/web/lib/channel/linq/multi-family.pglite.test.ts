@@ -263,8 +263,8 @@ describe('multi-family zero-setup', () => {
       },
       { listHandles: listOf(SEVEN), reader: reading('chatter'), composer: voice },
     );
-    // Chatter hands the turn back so the group door (text RSVP) still reads it.
-    expect(banter).toEqual({ handled: false });
+    // Chatter is quiet. The door does not answer it again.
+    expect(banter).toEqual({ handled: false, quiet: true });
     expect(wire.texts).toHaveLength(before);
 
     const mei = (await db.database.select().from(schema.linqSharedGroupPeople)).find(
@@ -278,13 +278,11 @@ describe('multi-family zero-setup', () => {
     expect(mei?.familyId).not.toBe(ada?.familyId);
   });
 
-  for (const [label, intent, composer] of [
-    ['an unclear read', 'unclear', () => fakeSharedGroupComposer()],
-    ['a refused answer', 'question', () => fakeSharedGroupComposer({ decline: true })],
-    ['a failed answer', 'question', () => fakeSharedGroupComposer({ fail: true })],
-    ['a refused yes', 'yes', () => fakeSharedGroupComposer({ decline: true })],
+  for (const [label, intent, composer, quiet] of [
+    ['an unclear read', 'unclear', () => fakeSharedGroupComposer(), true],
+    ['a failed answer', 'question', () => fakeSharedGroupComposer({ fail: true }), false],
   ] as const) {
-    it(`hands the turn back on ${label} so text RSVP still reads it`, async () => {
+    it(`hands the turn back on ${label} so a group-safe reply can still be tried`, async () => {
       await threeFamilies();
       const wire = sender();
       await takeMultiFamilyTurn(
@@ -318,8 +316,55 @@ describe('multi-family zero-setup', () => {
         },
         { listHandles: listOf(SEVEN), reader: reading(intent), composer: composer() },
       );
-      expect(out).toEqual({ handled: false });
+      expect(out).toEqual(quiet ? { handled: false, quiet: true } : { handled: false });
       expect(wire.texts).toHaveLength(before);
+    });
+  }
+
+  for (const [label, intent] of [
+    ['a declined answer', 'question'],
+    ['a declined yes', 'yes'],
+  ] as const) {
+    it(`answers ${label} once decline is closed`, async () => {
+      await threeFamilies();
+      const wire = sender();
+      await takeMultiFamilyTurn(
+        db.database,
+        {
+          chatId: CHAT,
+          senderHandle: MEI,
+          text: 'Hale, Saturday swim — can you keep track?',
+          providerMessageId: 'in-ask',
+          receivedAt: NOW,
+          now: NOW,
+          send: wire.send,
+        },
+        {
+          listHandles: listOf(SEVEN),
+          reader: reading('question'),
+          composer: fakeSharedGroupComposer(),
+        },
+      );
+      const before = wire.texts.length;
+      const out = await takeMultiFamilyTurn(
+        db.database,
+        {
+          chatId: CHAT,
+          senderHandle: TOM,
+          text: 'we are in for saturday',
+          providerMessageId: `in-${label}`,
+          receivedAt: NOW,
+          now: NOW,
+          send: wire.send,
+        },
+        {
+          listHandles: listOf(SEVEN),
+          reader: reading(intent),
+          composer: fakeSharedGroupComposer({ decline: true }),
+        },
+      );
+      expect(out).toMatchObject({ handled: true });
+      expect(wire.texts.length).toBe(before + 1);
     });
   }
 
