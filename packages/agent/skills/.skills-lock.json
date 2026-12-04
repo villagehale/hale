@@ -407,6 +407,10 @@
     "file": "google-connect-confirm.md",
     "sha256": "7ebecda3fecd32a2c94932721ecd3cedacb03278a4b736192cbcb6725bf7db17"
   },
+  "google-connect-intent.md": {
+    "file": "google-connect-intent.md",
+    "sha256": "125392489b8645f03f9855c2d0e60619ffe7615376ac8acaf480ba259c2551bf"
+  },
   "google-connect-unavailable.md": {
     "file": "google-connect-unavailable.md",
     "sha256": "0619cb89611dea1b8a69f3f73089aa6cd38c146162f0470542b82895163cd514"
@@ -745,7 +749,7 @@
   },
   "reply-intent.md": {
     "file": "reply-intent.md",
-    "sha256": "defcc0b5bcab9a6096fe4a64ee3979713056170463d4408be4ef6ab06a246edd"
+    "sha256": "322e26a774f0c1a5d492dda049ce98d548fd7830c6ee76aa68c600c406e9b13f"
   },
   "reply-resolver.md": {
     "file": "reply-resolver.md",

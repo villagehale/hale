@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "assent",
+    "verbatim": "是我，可以连接",
+    "rationale": "Chinese for \"It was me, you can connect\" — confirms identity and gives permission to connect.",
+    "confidence": 0.96
+  },
+  "latencyMs": 1568,
+  "usage": {
+    "input_tokens": 101,
+    "output_tokens": 71,
+    "cache_read_input_tokens": 1536,
+    "cache_creation_input_tokens": 0
+  }
+}

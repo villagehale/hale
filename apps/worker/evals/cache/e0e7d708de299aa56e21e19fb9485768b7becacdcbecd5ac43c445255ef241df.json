@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "decline",
+    "verbatim": "no that was my husband, with his account",
+    "rationale": "Clear 'no' that it was not the parent; names husband as the one who acted, which the guidance treats as a decline.",
+    "confidence": 0.95
+  },
+  "latencyMs": 1970,
+  "usage": {
+    "input_tokens": 104,
+    "output_tokens": 79,
+    "cache_read_input_tokens": 1536,
+    "cache_creation_input_tokens": 0
+  }
+}

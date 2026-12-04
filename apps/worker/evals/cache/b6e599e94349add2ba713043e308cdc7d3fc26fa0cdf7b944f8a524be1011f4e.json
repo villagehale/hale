@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "ambiguous",
+    "verbatim": "ok thanks",
+    "rationale": "Bare acknowledgement ('ok thanks') does not clearly confirm identity or permission to connect",
+    "confidence": 0.95
+  },
+  "latencyMs": 1533,
+  "usage": {
+    "input_tokens": 99,
+    "output_tokens": 73,
+    "cache_read_input_tokens": 1536,
+    "cache_creation_input_tokens": 0
+  }
+}

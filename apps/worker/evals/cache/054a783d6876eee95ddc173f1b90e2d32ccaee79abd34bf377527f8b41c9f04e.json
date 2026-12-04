@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "assent",
+    "verbatim": "yep!",
+    "rationale": "Plain 'yep!' affirms both that it was the parent and that Hale should connect.",
+    "confidence": 0.9
+  },
+  "latencyMs": 1582,
+  "usage": {
+    "input_tokens": 97,
+    "output_tokens": 63,
+    "cache_read_input_tokens": 1536,
+    "cache_creation_input_tokens": 0
+  }
+}

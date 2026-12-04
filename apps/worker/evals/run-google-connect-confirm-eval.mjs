@@ -82,11 +82,12 @@ async function loadCases() {
     importTs(join(WEB, 'channel', 'intake', 'friend-voice.ts')),
   ]);
   const skill = (name) => agent.loadSkill(join(SKILLS, `${name}.md`));
-  const [spokenLine, confirm, unavailableSkill, replyIntent] = await Promise.all([
+  const [spokenLine, confirm, unavailableSkill, replyIntent, googleIntent] = await Promise.all([
     skill('spoken-line'),
     skill('google-connect-confirm'),
     skill('google-connect-unavailable'),
     skill('reply-intent'),
+    skill('google-connect-intent'),
   ]);
   const lane = agent.pickLane(spokenLine.meta.task);
   const lines = CONFIRM_LINE_FIXTURES.map((f) => {
@@ -133,7 +134,7 @@ async function loadCases() {
       { lane: agent.pickLane(replyIntent.meta.task), tag: `google-connect-confirm:reply:${f.id}` },
     ],
     call: {
-      system: replyIntent.instructions,
+      system: intent.replyIntentSystem(replyIntent.instructions, googleIntent.instructions),
       userMessage: intent.intentUserMessage(f),
       ...INTENT,
     },

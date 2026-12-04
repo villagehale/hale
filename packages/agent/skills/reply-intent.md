@@ -67,11 +67,6 @@ A reply can be BOTH a decline and a question ("no — what would you even
 watch?"). If a clear refusal is present, that is a decline: a person who says no
 should be believed the first time, even if they are also curious.
 
-A no that names someone else is still a no to "was that you". "that was my
-husband", "she used her account", "no that was my husband, with his account"
-are declines. "let me ask my husband" is not: they have not answered yet, so
-it stays ambiguous.
-
 ## Calibration
 
 The two failure directions are NOT symmetric. Reading ambiguous as **assent**

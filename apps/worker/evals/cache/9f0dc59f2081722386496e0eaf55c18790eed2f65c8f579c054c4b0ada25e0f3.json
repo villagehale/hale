@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "ambiguous",
+    "verbatim": "can you move swim to thursday",
+    "rationale": "Unrelated request; does not answer whether it was them or whether to connect.",
+    "confidence": 0.97
+  },
+  "latencyMs": 1478,
+  "usage": {
+    "input_tokens": 103,
+    "output_tokens": 67,
+    "cache_read_input_tokens": 1536,
+    "cache_creation_input_tokens": 0
+  }
+}

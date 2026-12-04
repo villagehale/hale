@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "ambiguous",
+    "verbatim": "just the calendar please",
+    "rationale": "Partial/conditional scope (calendar only) that doesn't confirm it was them or agree to the question as asked; requires inference.",
+    "confidence": 0.72
+  },
+  "latencyMs": 936,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 82,
+    "cache_read_input_tokens": 1536,
+    "cache_creation_input_tokens": 0
+  }
+}

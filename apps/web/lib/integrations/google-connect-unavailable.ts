@@ -1,14 +1,15 @@
 import { type Database, schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
+import { defaultFreshLinkPorts } from '~/lib/channel/connect/fresh-link';
 import { claimGoogleSend, sendClaimedGoogleText } from '~/lib/channel/connect/google-send-receipt';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
-import { LinqSendError } from '~/lib/channel/linq/transport';
-import { resolveMessagingDoor } from '~/lib/channel/messaging-door';
 import {
-  createOutboundTransport,
-  sendLinqChatMessage,
-  sendResolvingNewChat,
-} from '~/lib/channel/outbound-transport';
+  type FloorPass,
+  allowFlooredReply,
+  deliverFlooredReply,
+} from '~/lib/channel/linq/group-audience';
+import { resolveMessagingDoor } from '~/lib/channel/messaging-door';
+import { sendResolvingNewChat } from '~/lib/channel/outbound-transport';
 import { readParentLanguage } from '~/lib/channel/parent-language';
 import { type SpokenLineRequest, speak } from '~/lib/channel/spoken-line';
 import { threadProactiveMessage } from '~/lib/channel/thread';
@@ -35,6 +36,7 @@ export type GoogleUnavailableOutcome =
   | 'unwritten'
   | 'no_send_target'
   | 'no_chat'
+  | 'floor_held'
   | 'send_failed'
   | 'gated'
   | 'errored';
@@ -42,11 +44,6 @@ export type GoogleUnavailableOutcome =
 export interface GoogleUnavailablePorts {
   write: (request: SpokenLineRequest) => Promise<string | null>;
   transport: ChannelTransport;
-  imessage?: (input: {
-    chatId: string;
-    body: string;
-    sendKey?: string;
-  }) => Promise<{ providerMessageId: string }>;
   threadMessage: typeof threadProactiveMessage;
   now: () => Date;
 }
@@ -54,13 +51,9 @@ export interface GoogleUnavailablePorts {
 export function defaultGoogleUnavailablePorts(): GoogleUnavailablePorts {
   return {
     write: (request) => speak(request),
-    transport: createOutboundTransport(),
-    imessage: (input) =>
-      sendLinqChatMessage({
-        chatId: input.chatId,
-        text: input.body,
-        ...(input.sendKey ? { sendKey: input.sendKey } : {}),
-      }),
+    // The phone door is the one fresh links already open. This file does not
+    // build another.
+    transport: defaultFreshLinkPorts().transport,
     threadMessage: threadProactiveMessage,
     now: () => new Date(),
   };
@@ -147,6 +140,21 @@ export async function textGoogleConnectUnavailable(
       return 'no_chat';
     }
     const channel = door.channel === 'imessage' ? 'imessage' : 'sms';
+    let floorPass: FloorPass | null = null;
+    if (channel === 'imessage' && chatId) {
+      const floor = await allowFlooredReply(database, {
+        chatId,
+        recipientUserId: who.userId,
+      });
+      if (!floor.allowed) {
+        console.info(
+          { familyId: who.familyId, outcome: 'floor_held', reason: floor.reason },
+          'google connect: unavailable line held by the chat floor, nothing sent',
+        );
+        return 'floor_held';
+      }
+      floorPass = floor.pass;
+    }
     const now = ports.now();
     const claimed = await claimGoogleSend(database, {
       familyId: who.familyId,
@@ -174,9 +182,10 @@ export async function textGoogleConnectUnavailable(
       },
       async (sendKey) => {
         if (channel === 'imessage') {
-          const send = ports.imessage;
-          if (!send || !chatId) throw new LinqSendError('imessage_not_configured', 0, true);
-          return send({ chatId, body, sendKey });
+          if (!floorPass || !chatId) {
+            throw new Error('google connect: unavailable line has no floor pass');
+          }
+          return deliverFlooredReply(floorPass, { chatId, text: body, sendKey });
         }
         return sendResolvingNewChat(ports.transport, { to: phone, body, sendKey });
       },

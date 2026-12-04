@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "assent",
+    "verbatim": "oui c'était moi, vas-y",
+    "rationale": "French 'yes, it was me, go ahead' answers both parts of the question",
+    "confidence": 0.96
+  },
+  "latencyMs": 1494,
+  "usage": {
+    "input_tokens": 106,
+    "output_tokens": 67,
+    "cache_read_input_tokens": 1536,
+    "cache_creation_input_tokens": 0
+  }
+}
