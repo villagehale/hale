@@ -162,7 +162,12 @@ import { emailHandleIntakeEnabled } from './email-handle-flag';
 import type { ExtractedChild, IntakeCollected, IntakeExtractor } from './extract';
 import { findOneThisWeek } from './first-touch-find';
 import { firstTouchLocationCardEnabled } from './first-touch-flag';
-import { type FirstTouchPlace, placeFromVenue } from './first-touch-place';
+import {
+  type FirstTouchPlace,
+  firstTextFriendReadEnabled,
+  intakeLiveRegCityEnabled,
+  placeFromVenue,
+} from './first-touch-place';
 import {
   type FriendChild,
   type FriendFallback,
@@ -182,7 +187,7 @@ import { intakePhotoReadEnabled } from './intake-photo';
 import type { ReplyIntent, ReplyIntentReader } from './intent';
 import { keepKidActivities } from './kid-activity-facts';
 import { keepKidProfiles } from './kid-profile-facts';
-import { intakeAsksLiveOpening } from './live-registration';
+import { intakeAsksLiveOpening, intakeAsksLiveOpeningFor } from './live-registration';
 import { type NumberOrigin, sourceCodeIsQr } from './number-origin';
 import {
   type CoparentGroupMode,
@@ -219,7 +224,7 @@ import {
   sharedOptOutReader,
 } from './opt-out-reader';
 import { optOutHoldUntilStopCommitsEnabled } from './opt-out-turn-flags';
-import { bindPlanV2Inbound, planV2ForInbound } from './plan-v2-turn';
+import { bindFirstTextInbound, firstTextCityAgesForInbound } from './plan-v2-turn';
 import { type ProvisionChild, provisionFromIntake } from './provision';
 import { INTAKE_RADAR_WEEKEND_PICK_TEMPLATE_KEY, type RadarComposer } from './radar';
 import { FIRST_FIND_BEAT, FIRST_FIND_DUE_HOURS } from './radar-voice';
@@ -590,7 +595,7 @@ export async function handleInboundSms(
   inbound: Inbound,
   deps: IntakeDeps,
 ): Promise<IntakeOutcome> {
-  return bindPlanV2Inbound(() => handleBoundInbound(database, inbound, deps));
+  return bindFirstTextInbound(() => handleBoundInbound(database, inbound, deps));
 }
 
 async function handleBoundInbound(
@@ -1356,7 +1361,11 @@ async function intakeRegistrationOpening(
   const postal = input.postalCode?.trim() || null;
   const read = deps.answerComposer.registrationAnswer;
   if (!read) {
-    if (postal && intakeAsksLiveOpening(input.parentWords, postal)) {
+    const city = input.city?.trim() ?? '';
+    if (
+      (postal && intakeAsksLiveOpening(input.parentWords, postal)) ||
+      (city && intakeAsksLiveOpeningFor(input.parentWords, city))
+    ) {
       console.info({ skipped: 'not_configured' }, 'intake registration: live read not configured');
     }
     return null;
@@ -1526,6 +1535,7 @@ async function offScriptReply(
     pendingAsk: string;
     children: readonly ExtractedChild[];
     postalCode?: string | null;
+    city?: string | null;
     /** Every place the session holds, in order. The first Canadian or US code gives
      * the crisis region, the health line's province, and the country and province or
      * state the intake searches look in. Never guessed. */
@@ -1560,11 +1570,12 @@ async function offScriptReply(
   if (identity.challenge) {
     return identity.body ? { body: identity.body, source: 'identity' } : HELD_SILENT;
   }
-  const { numberOrigin: _origin, placeTokens: _placeTokens, ...composeArgs } = args;
+  const { numberOrigin: _origin, placeTokens: _placeTokens, city: _city, ...composeArgs } = args;
   const placed = firstIntakePostal(args.placeTokens);
   const outcome = await deps.answerComposer.compose({
     ...composeArgs,
     regionToken: placed?.token ?? null,
+    city: args.city ?? null,
     familyId: page.familyId,
     parentUserId: page.parentUserId,
   });
@@ -1938,7 +1949,7 @@ async function intakePhotoExtra(
 async function placeCurrency(
   place: Parameters<typeof currencyOfPlace>[0],
 ): Promise<{ currency: 'CAD' | 'USD' } | Record<string, never>> {
-  const currency = currencyOfPlace(place, await planV2ForInbound());
+  const currency = currencyOfPlace(place, firstTextCityAgesForInbound());
   return currency ? { currency } : {};
 }
 
@@ -2254,6 +2265,7 @@ function givenFromStored(
     activitiesNone?: boolean;
     connectGoogle?: boolean | null;
     googleLater?: boolean;
+    expecting?: boolean;
   },
   extra: { scheduled?: FirstTouchScheduled[]; coarseCodeAsked?: boolean } = {},
 ): FirstTouchGiven | null {
@@ -2289,6 +2301,7 @@ function givenFromStored(
     ...(activitiesNone ? { activitiesNone } : {}),
     ...(connectGoogle != null ? { connectGoogle } : {}),
     ...(googleLater ? { googleLater } : {}),
+    ...(prior?.expecting === true || capture.expecting === true ? { expecting: true } : {}),
   };
   if (
     !given.parentName &&
@@ -2308,7 +2321,8 @@ function givenFromStored(
     activities.length === 0 &&
     !activitiesNone &&
     connectGoogle == null &&
-    !googleLater
+    !googleLater &&
+    given.expecting !== true
   ) {
     return null;
   }
@@ -2324,7 +2338,7 @@ function coldTurnChecklist(
   return {
     postal: placeSettled(session.firstTouch),
     kids: kidsKnown(session.collected.children, given),
-    ages: agesKnown(session.collected.children),
+    ages: agesKnown(session.collected.children, given),
     name: nameKnown(given, args.needsName),
     gmail: gmailAnswered(given),
     calendar: calendarAnswered(given),
@@ -2414,8 +2428,11 @@ async function keepParentRole(
   console.info({ wrote, basis: args.guess.basis }, 'onboarding-friend: parent role');
 }
 
-function agesKnown(children: readonly { ageMonths: number | null }[]): boolean {
-  return agesAreComplete(children);
+function agesKnown(
+  children: readonly { ageMonths: number | null }[],
+  given?: { expecting?: boolean } | null,
+): boolean {
+  return agesAreComplete(children) || given?.expecting === true;
 }
 
 function nameKnown(given: FirstTouchGiven | null, needsName: boolean): boolean {
@@ -2438,7 +2455,7 @@ function gmailAnswered(given: FirstTouchGiven | null): boolean {
 }
 
 /**
- * Plan v2, place known, ages not yet. One live pick for this week (or the
+ * City and ages, place known, ages not yet. One live pick for this week (or the
  * model's honest empty line), then the one ages ask. A missing finder is
  * logged `not_configured` and does not become an empty-week claim. No words
  * are invented here: an unsent model reply contributes nothing.
@@ -2536,7 +2553,7 @@ async function deliverColdStartWeek(
 /**
  * One model turn for the pre-family ladder. The model returns the reply and
  * every fact the message contained. Code stores those facts and, once a place
- * and ages are both stored, provisions. While plan v2 is on, a city or town
+ * and ages are both stored, provisions. While the city-ages flag is on, a city or town
  * in the text is a place too. Otherwise code does not read the message to
  * decide which fact arrived.
  */
@@ -2585,8 +2602,8 @@ async function friendOnboardingTurn(
     const venuePlace = venue ? placeFromVenue(venue) : null;
     if (venuePlace) place = persistPlace(venuePlace);
   }
-  const planV2 = await planV2ForInbound();
-  const cold = planV2 ? await readColdStartMessage(inbound.body) : null;
+  const cityAges = firstTextCityAgesForInbound();
+  const cold = cityAges ? await readColdStartMessage(inbound.body) : null;
   if (!place && cold?.place) place = persistPlace(cold.place);
   const knownChildren =
     session.collected.children.length > 0 ? session.collected.children : (cold?.children ?? []);
@@ -2600,14 +2617,14 @@ async function friendOnboardingTurn(
   const priorGiven = session.firstTouch?.given ?? null;
   const photo = await intakePhotoExtra(deps, inbound, place?.timezone ?? null);
   // Pre-family: the map, the schedule and the co-parent ask come after provisioning.
-  // Plan v2 already has the place, so the one ask is ages, not the kids' names.
+  // The city-ages path already has the place, so the one ask is ages, not the kids' names.
   const checklist: OnboardingChecklist = {
     postal: placeSettled({ place, given: priorGiven }),
     kids:
-      planV2 && place != null && !agesKnown(knownChildren)
+      cityAges && place != null && !agesKnown(knownChildren, priorGiven)
         ? true
         : kidsKnown(knownChildren, priorGiven),
-    ages: agesKnown(knownChildren),
+    ages: agesKnown(knownChildren, priorGiven),
     name: Boolean(priorGiven?.parentName) || priorGiven?.nameDeclined === true,
     gmail: gmailAnswered(priorGiven),
     calendar: calendarAnswered(priorGiven),
@@ -2641,10 +2658,11 @@ async function friendOnboardingTurn(
   // Undefined: no postal yet, so a later provision may still read the page.
   // Null: this turn already asked the page and it had nothing to send.
   let registrationOpening: string | null | undefined;
-  if (postalNow) {
+  if (postalNow || (intakeLiveRegCityEnabled() && place?.city)) {
     registrationOpening = await intakeRegistrationOpening(deps, {
       parentWords: inbound.body,
       postalCode: postalNow,
+      city: place?.city ?? null,
       language,
       now,
       familyId: session.familyId,
@@ -2747,7 +2765,7 @@ async function friendOnboardingTurn(
       },
     );
   }
-  if (planV2 && settled && nextPlace) {
+  if (cityAges && settled && nextPlace) {
     const stalePlaceAsk = spoken.step === 'place' || spoken.step === 'place_card';
     const preview = await deliverColdStartWeek(database, ctx, deps, {
       transcript,
@@ -2815,7 +2833,16 @@ async function friendOnboardingTurn(
     if (opening) await reportOpening(deps, session, inbound, language);
     return { status: 'first_touch_unsent', reason: unsentReason(spoken) };
   }
-  ({ transcript } = await sendAndRecord(database, ctx, voiced, deps, transcript));
+  const openerBubbles =
+    (cityAges && opening) || firstTextFriendReadEnabled()
+      ? voiced
+          .split(/\n+/)
+          .map((line) => line.trim())
+          .filter((line) => line.length > 0)
+      : [voiced];
+  for (const bubble of openerBubbles.length > 0 ? openerBubbles : [voiced]) {
+    ({ transcript } = await sendAndRecord(database, ctx, bubble, deps, transcript));
+  }
   const waitingAges = settled != null;
   const clarifyKey = waitingAges ? 'ages' : 'place';
   const priorCount = session.firstTouch?.clarify?.[clarifyKey] ?? 0;
@@ -2846,7 +2873,7 @@ async function friendOnboardingTurn(
   }
   const stuck =
     !opening &&
-    ((session.state === 'awaiting_ages' && !agesKnown(collected.children)) ||
+    ((session.state === 'awaiting_ages' && !agesKnown(collected.children, baseTouch.given)) ||
       (session.state !== 'awaiting_ages' && !settled));
   await saveSession(
     database,
@@ -3188,6 +3215,7 @@ async function friendColdTurn(
   const registrationOpening = await intakeRegistrationOpening(deps, {
     parentWords: inbound.body,
     postalCode: session.collected.postalCode,
+    city: session.firstTouch?.place?.city ?? null,
     language,
     now,
     familyId,
@@ -3768,7 +3796,7 @@ async function withStatedPlace(
   capture: OnboardingCapture,
   place: FirstTouchPlace | null,
 ): Promise<FirstTouchPlace | null> {
-  const planV2 = await planV2ForInbound();
+  const cityAges = firstTextCityAgesForInbound();
   if (intakeStatedPlaceEnabled()) {
     const stated = await resolveStatedPlace({
       postalCode: capture.postalCode,
@@ -3777,9 +3805,9 @@ async function withStatedPlace(
       region: capture.region ?? null,
     });
     if (stated) return stated;
-    if (!planV2) return place;
+    if (!cityAges) return place;
   }
-  if (!planV2) return place;
+  if (!cityAges) return place;
   const cold = await resolveColdStartPlace({
     postalCode: capture.postalCode,
     city: capture.city,
@@ -4074,7 +4102,7 @@ async function provision(
   const firstInbound = gathered.transcript.find((e) => e.direction === 'in');
 
   const language = session.ladderLanguage ?? null;
-  const planV2 = await planV2ForInbound();
+  const cityAges = firstTextCityAgesForInbound();
   const discoveryOn = coldStartLadderEnabled() && session.firstTouch != null;
   const children = discoveryOn
     ? gathered.children.map((child) => ({ ...child, name: kidFirstName(child.name) }))
@@ -4137,10 +4165,10 @@ async function provision(
 
   deps.keepTyping?.();
   // No place, no find: nothing is searched and nothing nearby is said.
-  // Plan v2 does not use the radar. Its civic fill is a catalog, and the first
+  // The city-ages path does not use the radar. Its civic fill is a catalog, and the first
   // text has to be one live pick.
   const radar =
-    planV2 || !location?.timezone
+    cityAges || !location?.timezone
       ? null
       : await deps.radar.compose({
           familyId,
@@ -4151,7 +4179,7 @@ async function provision(
           language,
           ...(discoveryOn ? { activityMap: true } : {}),
         });
-  if (!planV2 && !radar) {
+  if (!cityAges && !radar) {
     console.info(
       { outcome: location ? 'zone_unknown' : 'no_place' },
       location ? 'intake: provisioned without a zone' : 'intake: provisioned without a place',
@@ -4162,7 +4190,7 @@ async function provision(
   let weekOutcome: 'found' | 'empty' | 'not_configured' | 'failed' | 'refused' | 'budget' | null =
     null;
   let weekPick: Awaited<ReturnType<typeof findOneThisWeek>>['pick'] = null;
-  if (planV2) {
+  if (cityAges) {
     const stored = session.firstTouch?.place;
     if (stored && location) {
       const week = await findOneThisWeek({
@@ -4177,7 +4205,7 @@ async function provision(
     } else {
       console.info(
         { outcome: location ? 'no_stored_place' : 'no_place' },
-        'intake: plan v2 week find skipped',
+        'intake: city-ages week find skipped',
       );
     }
   }
@@ -4186,8 +4214,8 @@ async function provision(
     session.firstTouch?.place?.areaCoarse ||
     location?.areaCoarse ||
     null;
-  const findBody = planV2 ? (weekLine ?? '') : (radar?.message ?? '');
-  const findLines = planV2 ? (weekLine ? [weekLine] : []) : linesOfFind(findBody);
+  const findBody = cityAges ? (weekLine ?? '') : (radar?.message ?? '');
+  const findLines = cityAges ? (weekLine ? [weekLine] : []) : linesOfFind(findBody);
   let outboundBody = findBody;
   let outboundAsked = false;
   let outboundKey: string | undefined = radar?.weekendPickOffered
@@ -4254,6 +4282,7 @@ async function provision(
       registrationOpening = await intakeRegistrationOpening(deps, {
         parentWords: inbound.body,
         postalCode: gathered.collected.postalCode,
+        city: session.firstTouch?.place?.city ?? null,
         language,
         now,
         familyId,
@@ -4282,7 +4311,7 @@ async function provision(
     // model round-trip, not two; the sends stay in order.
     const thread = gathered.transcript;
     const step: FriendStep =
-      planV2 && weekOutcome === 'empty'
+      cityAges && weekOutcome === 'empty'
         ? 'find_empty'
         : gap === 'name' && empty && discoveryOn && radar
           ? 'find_empty'
@@ -4293,7 +4322,7 @@ async function provision(
         : [{ category: 'learning_sports_arts', lines: findLines }]
     ).map((group) => ({ category: group.category, lines: [...group.lines] }));
     const [map, spoken] = await Promise.all([
-      (discoveryOn || (planV2 && weekOutcome === 'found')) && !empty
+      (discoveryOn || (cityAges && weekOutcome === 'found')) && !empty
         ? friendSpeak(
             deps,
             { transcript: thread, door: ctx.pipe },
@@ -4311,7 +4340,7 @@ async function provision(
         { transcript: thread, door: ctx.pipe },
         friendFields(step, language, friendAddress(ctx), {
           ...common,
-          introduce: !discoveryOn && !planV2 && step === 'names',
+          introduce: !discoveryOn && !cityAges && step === 'names',
           parentWords: inbound.body,
           findLines,
           listKind: 'none',
@@ -4332,12 +4361,12 @@ async function provision(
       );
       if (delivered !== 'delivered') mapOwed = 'send_failed';
       else if (offered.length) await recordActivityOffers(database, familyId, offered, now);
-      else if (planV2 && weekPick) {
+      else if (cityAges && weekPick) {
         await recordActivityOffers(database, familyId, [withSourceUrl(weekPick)], now);
       }
     }
     const mapUnsent = mapOwed != null;
-    if (planV2 && weekUrl && map && !mapUnsent) {
+    if (cityAges && weekUrl && map && !mapUnsent) {
       await sendAndRecord(database, ctx, weekUrl, deps, []);
     }
     outboundBody = mapUnsent ? '' : (friendOutbound(spoken) ?? '');
@@ -4345,7 +4374,7 @@ async function provision(
     if (discoveryOn && (step === 'find_empty' || step === 'names')) {
       outboundKey = PARENT_NAME_ASK_TEMPLATE_KEY;
     }
-    if (!discoveryOn && !planV2) outboundKey = PARENT_NAME_ASK_TEMPLATE_KEY;
+    if (!discoveryOn && !cityAges) outboundKey = PARENT_NAME_ASK_TEMPLATE_KEY;
     const cardStep = spoken.step;
     if (cardStep === 'google' && outboundBody) {
       // VIL-721. The one card: the ask, then one link for Gmail and the calendar.
@@ -4387,20 +4416,20 @@ async function provision(
       );
       connectorSent = true;
     }
-    if (discoveryOn || planV2) {
+    if (discoveryOn || cityAges) {
       friendCold = {
         step:
           step === 'names' ||
           step === 'find_empty' ||
           mapUnsent ||
-          (planV2 && step === 'kids_names')
+          (cityAges && step === 'kids_names')
             ? 'names'
             : 'follow',
         group: ctx.pipe.isGroup,
         findBody,
         activity: null,
         day: null,
-        nameLineSent: planV2 ? false : !mapUnsent,
+        nameLineSent: cityAges ? false : !mapUnsent,
         ...(mapUnsent ? { findDelivered: false } : {}),
         signupDateKnown: false,
         signupAsked: false,
@@ -4430,7 +4459,7 @@ async function provision(
   let ladderNext: IntakeLadderStep | null = null;
   // Friend voice makes the year bubble the name ask. A second ladder bubble
   // would be a second question in the same turn.
-  if (!discoveryOn && !planV2) {
+  if (!discoveryOn && !cityAges) {
     await shareFreshLinqContactCard(database, {
       familyId,
       parentUserId: userId,
@@ -4443,7 +4472,7 @@ async function provision(
   // The find is the watch. There is no separate yes. The parent's own kids-and-postal
   // text is the verbatim. Consent is written before the stage flip (watch-consent.ts).
   // No place means no find, so nothing implies a watch and the stage stays put.
-  if (radar || (planV2 && weekOutcome === 'found')) {
+  if (radar || (cityAges && weekOutcome === 'found')) {
     await recordWatchConsent(
       database,
       {
@@ -4524,14 +4553,14 @@ async function provision(
           ...(outboundAsked ? { asked: true } : {}),
         },
       ],
-      state: discoveryOn || planV2 ? 'awaiting_cold_start' : 'awaiting_ladder',
+      state: discoveryOn || cityAges ? 'awaiting_cold_start' : 'awaiting_ladder',
       familyId,
       userId,
       lastProviderId: inbound.providerId,
-      findWon: radar?.findWon ?? (planV2 && weekOutcome === 'found'),
-      ladderNext: discoveryOn || planV2 ? null : ladderNext,
+      findWon: radar?.findWon ?? (cityAges && weekOutcome === 'found'),
+      ladderNext: discoveryOn || cityAges ? null : ladderNext,
       ladderLanguage: language,
-      ...((discoveryOn || planV2) && session.firstTouch
+      ...((discoveryOn || cityAges) && session.firstTouch
         ? {
             firstTouch: {
               ...session.firstTouch,
@@ -4684,6 +4713,7 @@ async function handleLadder(
         pendingAsk: '',
         children: session.collected.children,
         postalCode: session.collected.postalCode,
+        city: session.firstTouch?.place?.city ?? null,
         placeTokens: sessionPlaceTokens(session),
         numberOrigin: { kind: 'texted_first', viaQr: sourceCodeIsQr(session.sourceCode) },
         language,
@@ -4714,6 +4744,7 @@ async function handleLadder(
     registrationOpening = await intakeRegistrationOpening(deps, {
       parentWords: inbound.body,
       postalCode: session.collected.postalCode,
+      city: session.firstTouch?.place?.city ?? null,
       language,
       now,
       familyId,
@@ -5017,7 +5048,7 @@ async function helpBody(
   const checklist: OnboardingChecklist = {
     postal: placeSettled(session?.firstTouch),
     kids: kidsKnown(children, given),
-    ages: agesKnown(children),
+    ages: agesKnown(children, given),
     name: Boolean(given?.parentName) || given?.nameDeclined === true,
     gmail: gmailAnswered(given),
     calendar: calendarAnswered(given),
