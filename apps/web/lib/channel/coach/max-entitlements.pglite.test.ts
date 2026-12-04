@@ -392,8 +392,10 @@ describe('MAX_ENTITLEMENTS_ENABLED · the search budget, from the family row', (
           i < calls ? expect.objectContaining({ found: false, reason: 'ground_failed' }) : refused,
         ),
       );
-      expect(new Set(net.searchBudgets)).toEqual(new Set([perCall]));
-      expect(net.searchBudgets.length).toBeGreaterThanOrEqual(calls);
+      // One call spends `perCall` searches side by side, each `max_uses: 1`.
+      // A ground that throws is tried once more, so the turn records twice that.
+      expect(net.searchBudgets.every((uses) => uses === 1)).toBe(true);
+      expect(net.searchBudgets.length).toBe(calls * perCall * 2);
       expect(reply).toBe(MODEL_ANSWER);
     },
     THROUGH_PRODUCTION,
