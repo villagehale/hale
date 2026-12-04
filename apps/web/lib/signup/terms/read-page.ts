@@ -244,7 +244,7 @@ export interface ProgramTermsDeps {
 function courseIdOf(url: string): string | null {
   const parsed = new URL(url);
   if (!COURSE_PAGE_PATH.test(parsed.pathname)) return null;
-  return parsed.searchParams.get('courseId');
+  return parsed.searchParams.get('courseId') ?? parsed.searchParams.get('classId');
 }
 
 export async function readProgramTerms(

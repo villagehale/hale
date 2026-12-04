@@ -56,6 +56,15 @@ describe('readProgramTerms', () => {
     expect(got.age.fit).toBe('in_band');
   });
 
+  it('reads a class page under a tenant prefix from classId', async () => {
+    const url = `https://tenant.example.com/23453/Clients/BookMe4LandingPages/Class?classId=${courseId}`;
+    const got = await readProgramTerms(
+      { ...input, registrationUrl: url },
+      { fetchBody: fetched(markham), reader: scripted(blank) },
+    );
+    expect(got.read).toBe('course_model');
+  });
+
   it('drops a refund quote that is not on the page', async () => {
     const reader = scripted({ ...blank, refund_quote: 'Full refund any time, no questions' });
     const got = await readProgramTerms(input, { fetchBody: fetched(markham), reader });
