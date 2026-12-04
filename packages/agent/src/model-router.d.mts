@@ -47,10 +47,26 @@ export function openAiCompatibleTarget(env?: Record<string, string | undefined>)
 
 export function isFailoverError(err: unknown): boolean;
 
+/** Test hook. Production state lives for the process. */
+export function resetProviderCircuits(): void;
+
+export interface FailoverStream {
+  finalMessage: () => Promise<unknown>;
+  on: (event: string, listener: (...args: unknown[]) => void) => FailoverStream;
+  [Symbol.asyncIterator]: () => AsyncIterator<unknown>;
+}
+
 export interface FailoverClient {
   messages: {
     create: (params: unknown, ...rest: unknown[]) => Promise<unknown>;
     stream?: (params: unknown, ...rest: unknown[]) => unknown;
+  };
+}
+
+export interface RoutedFailoverClient {
+  messages: {
+    create: (params: unknown, ...rest: unknown[]) => Promise<unknown>;
+    stream: (params: unknown, ...rest: unknown[]) => FailoverStream;
   };
 }
 
@@ -62,9 +78,13 @@ export function withProviderFailover(
     fallback: ProviderModel;
     primaryModel?: string | null;
     log?: (line: string) => void;
+    /** Closed env for the circuit threshold. Omitted, the process env is read. */
+    env?: Record<string, string | undefined>;
+    /** Milliseconds. Tests pin the cooldown. */
+    now?: () => number;
     buildFallback: () => FailoverClient;
   },
-): FailoverClient;
+): RoutedFailoverClient;
 
 export function createRoutedClient(options?: {
   taskClass?: string;
@@ -76,4 +96,6 @@ export function createRoutedClient(options?: {
   scope?: 'runtime' | 'eval';
   env?: Record<string, string | undefined>;
   log?: (line: string) => void;
+  /** Milliseconds. Tests pin the circuit cooldown. */
+  now?: () => number;
 }): import('@anthropic-ai/sdk').default;

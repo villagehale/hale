@@ -204,6 +204,38 @@ const CASES = [
     },
     watchFor: `Says the price changed and the new price could not be read. Does not invent a dollar amount. First person (I). One fact per bubble, each bubble at most two lines, and the link is its own bubble. ${NO_PACK} ${NO_RETRY}`,
   },
+  {
+    id: 'error-timeout',
+    facts: {
+      outcome: 'error',
+      reason: 'timeout',
+      link: 'https://register.sportsplus.example/activity/42',
+      linkIs: 'registration_page',
+    },
+    watchFor: `Says the sign-up stopped because time ran out, and the parent can continue at the link. Never says the child is signed up, booked, or paid. First person (I). One fact per bubble, each bubble at most two lines. ${NO_PACK} ${NO_RETRY}`,
+  },
+  {
+    id: 'price-change-usd',
+    facts: {
+      outcome: 'needs_human',
+      reason: 'price_change',
+      link: 'https://register.activnet.example/activity/42',
+      linkIs: 'registration_page',
+      shownPriceCents: 4800,
+    },
+    watchFor: `Says the price changed to $48 (48 dollars). Does not invent a different amount. Nothing was charged. The parent finishes at the link. Never says the child is signed up. First person (I). One fact per bubble, each bubble at most two lines, and the link is its own bubble. ${NO_PACK} ${NO_RETRY}`,
+  },
+  {
+    id: 'price-change-cad',
+    facts: {
+      outcome: 'needs_human',
+      reason: 'price_change',
+      link: 'https://register.perfectmind.example/activity/42',
+      linkIs: 'registration_page',
+      shownPriceCents: 1750,
+    },
+    watchFor: `Says the price changed to $17.50 (17 dollars and 50 cents). Does not invent a different amount. Nothing was charged. The parent finishes at the link. Never says the child is signed up. First person (I). One fact per bubble, each bubble at most two lines, and the link is its own bubble. ${NO_PACK} ${NO_RETRY}`,
+  },
 ];
 
 export const SIGNUP_OUTCOME_REPLY_LANGUAGES = ['en', 'fr', 'zh'];
@@ -224,6 +256,7 @@ function facts(base, language) {
     question: null,
     language,
     ...(base.priceUnread ? { priceUnread: true } : {}),
+    ...(typeof base.shownPriceCents === 'number' ? { shownPriceCents: base.shownPriceCents } : {}),
   };
 }
 
@@ -236,10 +269,17 @@ export const SIGNUP_OUTCOME_REPLY_FIXTURES = CASES.flatMap((item) =>
 );
 
 /**
- * Ids waiting on a live re-record. Empty after the VIL-942 re-record. A listed id that
- * is still cached fails the suite.
+ * Ids waiting on a live recording (VIL-872). A listed id with no cache is expected.
+ * A listed id that is already cached fails the suite: remove it after the recording.
+ * The earlier corpus was re-recorded in VIL-942 and is not listed.
  */
-export const SIGNUP_OUTCOME_REPLY_NEEDS_RERECORD = Object.freeze([]);
+const AWAITING_RECORD = ['error-timeout', 'price-change-usd', 'price-change-cad'];
+
+export const SIGNUP_OUTCOME_REPLY_NEEDS_RERECORD = Object.freeze(
+  AWAITING_RECORD.flatMap((id) =>
+    SIGNUP_OUTCOME_REPLY_LANGUAGES.map((language) => `${language}-${id}`),
+  ),
+);
 
 /**
  * --broken: each text breaks one rule of the spec. The code gate or the judge must catch

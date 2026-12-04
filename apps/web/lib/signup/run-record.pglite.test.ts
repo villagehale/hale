@@ -138,6 +138,8 @@ beforeEach(() => {
   vi.stubEnv('BROWSER_USE_SIGNUP_ENABLED', '');
   vi.stubEnv('BROWSER_USE_SIGNUP_PAYMENT_ENABLED', 'true');
   vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', 'true');
+  // Path scope is its own flag. These proofs keep today's checkout URL.
+  vi.stubEnv('SIGNUP_PATH_SCOPE_ENABLED', '');
   resetPosthogClientsForTests();
   resetAnalyticsAbsenceLogForTests();
   wire.status = 200;

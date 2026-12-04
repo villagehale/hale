@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { classifyAddresses, isActiveNetHost, reportedElsewhere } from './page-witness';
 
 const BOOK = 'https://register.example-rec.test/Clients/BookMe4LandingPages/CoursesLandingPage';
@@ -59,4 +59,25 @@ describe('classifyAddresses', () => {
     );
     expect(reportedElsewhere(null, DENVER)).toBe(false);
   });
+
+  it('path scope keeps a tab under the registration tenant', () => {
+    const home = 'https://cityofvaughan.perfectmind.com/23970/Clients/BookMe4';
+    const otherTenant = 'https://cityofvaughan.perfectmind.com/Checkout';
+    const sameTenant = 'https://cityofvaughan.perfectmind.com/23970/Checkout';
+    vi.stubEnv('SIGNUP_PATH_SCOPE_ENABLED', '');
+    expect(classifyAddresses([otherTenant], home)).toBe('payee_host');
+    vi.stubEnv('SIGNUP_PATH_SCOPE_ENABLED', 'true');
+    expect(classifyAddresses([sameTenant], home)).toBe('payee_host');
+    expect(classifyAddresses([otherTenant], home)).toBe('other_host');
+    expect(reportedElsewhere(otherTenant, home)).toBe(true);
+    expect(reportedElsewhere(sameTenant, home)).toBe(false);
+    vi.stubEnv('SIGNUP_PATH_SCOPE_ENABLED', '');
+    expect(
+      classifyAddresses(['https://anc.apm.activecommunities.com/cnbreg/checkout'], DENVER),
+    ).toBe('other_host');
+  });
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });

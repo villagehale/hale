@@ -32,6 +32,7 @@ async function devToolsPort(): Promise<string> {
 }
 
 beforeAll(async () => {
+  vi.stubEnv('SIGNUP_PATH_SCOPE_ENABLED', '');
   dir = await mkdtemp(join(tmpdir(), 'page-witness-'));
   context = await chromium.launchPersistentContext(dir, { args: ['--remote-debugging-port=0'] });
   await context.route('**/*', (route) =>

@@ -58,6 +58,7 @@ function deps(
   site: OfficialSite = TORONTO_SITE,
   searched: string[] = [],
   siteSearch: SiteSearch | null = null,
+  portals?: CityLookupDeps['portals'],
 ): CityLookupDeps {
   const read: RegistrationReader = async (target) => {
     asked.push(target);
@@ -73,6 +74,7 @@ function deps(
     },
     read,
     siteSearch,
+    ...(portals ? { portals } : {}),
   };
 }
 
@@ -539,6 +541,107 @@ describe("lookupCityRegistration with the official site's own search (VIL-826)",
     );
     expect(noPage).toMatchObject({ reason: 'no_official_page' });
     expect(asks).toEqual([]);
+  });
+});
+
+describe('a portal the official site links', () => {
+  const PORTAL =
+    'https://townofmilton.perfectmind.com/SocialSite/MemberRegistration/GetLoginPageCustomContent?locationId=';
+  const OFF = 'https://other.example/register';
+
+  it('reads the portal and does not search when the site is already referenced', async () => {
+    const searched: string[] = [];
+    const found = await lookupCityRegistration(
+      deps(
+        pages([A]),
+        { [PORTAL]: verified(PORTAL, ['unclassified_open']) },
+        [],
+        TORONTO_SITE,
+        searched,
+        null,
+        async () => {
+          expect(searched).toEqual([]);
+          return [PORTAL];
+        },
+      ),
+      NORTH_YORK,
+      'Winter 2027',
+      NOW,
+    );
+    expect(found).toMatchObject({
+      status: 'verified',
+      sourceUrl: PORTAL,
+      municipality: 'Toronto',
+    });
+    expect(searched).toEqual([]);
+  });
+
+  it('still searches when the portal page states no opening for this season', async () => {
+    const searched: string[] = [];
+    const quiet = {
+      ...source(PORTAL),
+      status: 'unverified',
+      reason: 'no_dates_for_cycle',
+      partialDates: [],
+    } satisfies LiveRegistrationReading;
+    const found = await lookupCityRegistration(
+      deps(
+        pages([A]),
+        { [PORTAL]: quiet, [A]: verified(A, ['unclassified_open']) },
+        [],
+        TORONTO_SITE,
+        searched,
+        null,
+        async () => [PORTAL],
+      ),
+      NORTH_YORK,
+      'Winter 2027',
+      NOW,
+    );
+    expect(searched).toEqual(['Toronto']);
+    expect(found).toMatchObject({ status: 'verified', sourceUrl: A });
+  });
+
+  it('does not open a portal on a site the search has not corroborated', async () => {
+    let calls = 0;
+    const unreferenced: OfficialSite = { ...TORONTO_SITE, referenced: false };
+    const found = await lookupCityRegistration(
+      deps(pages([OFF]), {}, [], unreferenced, [], null, async () => {
+        calls += 1;
+        return [PORTAL];
+      }),
+      NORTH_YORK,
+      'Winter 2027',
+      NOW,
+    );
+    expect(found).toMatchObject({ reason: 'official_site_unconfirmed' });
+    expect(calls).toBe(0);
+  });
+
+  it('reads the portal once the search corroborates an unreferenced site', async () => {
+    const searched: string[] = [];
+    const unreferenced: OfficialSite = { ...TORONTO_SITE, referenced: false };
+    const found = await lookupCityRegistration(
+      deps(
+        pages([A]),
+        {
+          [PORTAL]: verified(PORTAL, ['unclassified_open']),
+          [A]: verified(A, ['unclassified_open']),
+        },
+        [],
+        unreferenced,
+        searched,
+        null,
+        async () => {
+          expect(searched).toEqual(['Toronto']);
+          return [PORTAL];
+        },
+      ),
+      NORTH_YORK,
+      'Winter 2027',
+      NOW,
+    );
+    expect(found).toMatchObject({ status: 'verified', sourceUrl: PORTAL });
   });
 });
 

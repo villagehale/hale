@@ -1,4 +1,6 @@
 import type { Browser } from 'playwright-core';
+import { staysOnRegistrationPath } from '../platform/path-scope';
+import { signupPathScopeEnabled } from './flag';
 import { loadPlaywrightCore } from './seed';
 
 /**
@@ -6,8 +8,9 @@ import { loadPlaywrightCore } from './seed';
  * and again before the card, so a page's words or a redirect cannot change who is paid. The
  * payee is the registration link's own host. On ActiveNet (`activecommunities.com`) the town is
  * the first path segment of that link, so another town on the same host is not the payee.
- * Every tab counts except a pristine `about:blank`. Only a code leaves this file: no address
- * and no CDP URL.
+ * When `SIGNUP_PATH_SCOPE_ENABLED` is exactly true, a tab also has to stay under the
+ * registration link's tenant path. Every tab counts except a pristine `about:blank`. Only a
+ * code leaves this file: no address and no CDP URL.
  */
 export type PageWitness =
   /** The one counted tab is https on the registration link's own payee: the only pass. */
@@ -84,10 +87,12 @@ function samePayee(open: URL, registrationUrl: string): boolean {
     return false;
   }
   if (open.hostname !== registration.hostname) return false;
-  if (!isActiveNetHost(open.hostname)) return true;
-  const wanted = activeNetTownPath(registration);
-  const seen = activeNetTownPath(open);
-  return wanted !== null && seen !== null && wanted === seen;
+  if (isActiveNetHost(open.hostname)) {
+    const wanted = activeNetTownPath(registration);
+    const seen = activeNetTownPath(open);
+    if (wanted === null || seen === null || wanted !== seen) return false;
+  }
+  return !signupPathScopeEnabled() || staysOnRegistrationPath(registrationUrl, open.href);
 }
 
 /**
