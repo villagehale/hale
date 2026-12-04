@@ -288,7 +288,8 @@ describe('text-start mint', () => {
     expect(payload.reason).toBe('no_distinct_id');
     expect(payload.body).toBe(`${PORTAL_INTAKE_PREFILL} (via internal)`);
     expect(fake.rows(schema.textStartTokens)).toHaveLength(0);
-    expect(sourceCodeFromBody(payload.body)).toBeNull();
+    // internal is a registered attribution code, so the composer body still carries it.
+    expect(sourceCodeFromBody(payload.body)).toBe('internal');
   });
 
   it('refuses a sentence that is not one of the two locked hellos', async () => {

@@ -33,6 +33,7 @@ import type { IntentReading } from './intent';
 import { type IntakeDeps, handleInboundSms, writeChannelMessage } from './machine';
 import { acceptOptOutReading } from './opt-out-reader';
 import { scriptedFriendVoice } from './scripted-friend-voice.fixture';
+import { loadOpenSession } from './session';
 import { FakeTransport } from './transport';
 import { claimIntakeTurn } from './turn-claim';
 import { IMPLIED_WATCH_BASIS } from './watch-consent';
@@ -1415,6 +1416,57 @@ describe('intake · a garbled reply sends nothing (VIL-683)', () => {
 
     expect(result).toEqual({ status: 'restarted', ack });
     expect(door.fetchSpy).toHaveBeenCalledTimes(posts);
+  });
+});
+
+/**
+ * VIL-918. A newsletter or a partner link has no venue. The code is stored on the
+ * intake row. The first reply is the same hello an untagged text gets, and no
+ * place is invented from the code.
+ */
+describe('intake · attribution-only source codes', () => {
+  const PREFILL = "Hey Hale, what's going on?";
+
+  async function opened(body: string) {
+    const { fake, transport, deps } = harness({});
+    await text(fake, transport, deps, body);
+    return {
+      transport,
+      row: fake.rows(schema.smsIntakeSessions)[0],
+      session: await loadOpenSession(fake.db, PHONE),
+    };
+  }
+
+  it('stores eemf, nicole and internal, seeds no place, and keeps the ordinary hello', async () => {
+    const plain = await opened(PREFILL);
+    expect(plain.row?.sourceCode ?? null).toBeNull();
+    expect(plain.session?.firstTouch?.place ?? null).toBeNull();
+    expect(plain.session?.state).toBe('awaiting_place');
+
+    for (const code of ['eemf', 'nicole', 'internal'] as const) {
+      const run = await opened(`${PREFILL} (via ${code})`);
+      expect(run.row?.sourceCode).toBe(code);
+      expect(run.session?.sourceCode).toBe(code);
+      expect(run.session?.firstTouch?.place ?? null).toBeNull();
+      expect(run.session?.state).toBe('awaiting_place');
+      expect(run.transport.bodies()).toEqual(plain.transport.bodies());
+      expect(run.transport.bodies().join('\n').toLowerCase()).not.toContain(code);
+    }
+  });
+
+  it('still drops a code the registry does not list', async () => {
+    const plain = await opened(PREFILL);
+    const run = await opened(`${PREFILL} (via atlantis-nowhere)`);
+    expect(run.row?.sourceCode ?? null).toBeNull();
+    expect(run.session?.firstTouch?.place ?? null).toBeNull();
+    expect(run.session?.state).toBe('awaiting_place');
+    expect(run.transport.bodies()).toEqual(plain.transport.bodies());
+  });
+
+  it('still seeds a place from a venue that has one', async () => {
+    const run = await opened('Hi (via LIBRARY)');
+    expect(run.row?.sourceCode).toBe('LIBRARY');
+    expect(run.session?.firstTouch?.place).toMatchObject({ areaCoarse: 'M5V', city: null });
   });
 });
 

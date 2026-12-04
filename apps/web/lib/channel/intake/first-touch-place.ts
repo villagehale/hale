@@ -77,10 +77,6 @@ const POSTAL_IN_TEXT =
 const ZIP_IN_TEXT = /(?:^|[^\d])(\d{5})(?:-(\d{4}))?(?!\d)/;
 
 /**
- * A SOURCE_VENUES code. The poster's city is the place we say back. The FSA
- * is the venue's own coarse area, not a street.
- */
-/**
  * A postal code or a city the model already pulled out as its own field.
  * The field has to be that fact and nothing else. This does not search a sentence.
  */
@@ -97,11 +93,18 @@ export function placeFromGivenFields(input: {
   return null;
 }
 
+/**
+ * A SOURCE_VENUES code. The poster's city is the place we say back. The FSA
+ * is the venue's own coarse area, not a street. No area means no place: a
+ * newsletter or a referral must not invent one.
+ */
 export function placeFromVenue(venue: {
-  areaCoarse: string;
+  areaCoarse?: string | null;
   poster?: string;
 }): FirstTouchPlace | null {
-  const postal = parseIntakePostal(venue.areaCoarse);
+  const area = venue.areaCoarse?.trim();
+  if (!area) return null;
+  const postal = parseIntakePostal(area);
   if (!postal) return null;
   const place = fromPostal(postal);
   const city = venue.poster?.trim();
