@@ -15,6 +15,10 @@ import { users } from './users.js';
  *
  * Deleted when the parent asks, when the last plan on this host finishes plus
  * 45 days, on family erasure (cascade), or by the hourly sweep.
+ *
+ * VIL-926. The auto-registration path does not read or write this table.
+ * A DROP is planned after that path is the one in use and the row count is
+ * still 0. It is not dropped here.
  */
 export const providerSignupCredentials = pgTable(
   'provider_signup_credentials',

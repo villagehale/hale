@@ -1,0 +1,15 @@
+{
+  "value": {
+    "verdict": "unrelated",
+    "sessionId": null,
+    "question": null,
+    "reason": "message only gives a ZIP code"
+  },
+  "latencyMs": 1279,
+  "usage": {
+    "input_tokens": 235,
+    "output_tokens": 43,
+    "cache_read_input_tokens": 1291,
+    "cache_creation_input_tokens": 0
+  }
+}

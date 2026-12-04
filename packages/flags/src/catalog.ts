@@ -143,6 +143,14 @@ export const FLAGS = [
   exact('family-home-metro', 'FAMILY_HOME_METRO_ENABLED'),
   exact('family-tz-resolve', 'FAMILY_TZ_RESOLVE_ENABLED'),
   exact('first-reply-action-line', 'FIRST_REPLY_ACTION_LINE'),
+  // VIL-948. The first text asks the city and the kids' ages (the #1559 path).
+  // Exact `true`. Env-only: nothing in PostHog may light the first text, and
+  // plan v2 does not. `true\n` stays off.
+  exact('first-text-city-ages', 'FIRST_TEXT_CITY_AGES_ENABLED', { envOnly: true }),
+  // VIL-948. A name is a name the first time, an answer is not asked again, an
+  // expecting parent is not asked the baby's age, and a US ZIP gets a reaction.
+  // Exact `true`. Env-only, same reason as the city opener.
+  exact('first-text-friend-read', 'FIRST_TEXT_FRIEND_READ_ENABLED', { envOnly: true }),
   exact('first-touch-location-card', 'FIRST_TOUCH_LOCATION_CARD_ENABLED'),
   exact('followup-asks', 'FOLLOWUP_ASKS_ENABLED', {
     allowlistEnv: 'FOLLOWUP_ASKS_FAMILY_ALLOWLIST',
@@ -167,6 +175,10 @@ export const FLAGS = [
   // inbound photo facts are off. Exact `true`; anything else, `true\n` included, is off.
   exact('inbound-photo-dates', 'INBOUND_PHOTO_DATES_ENABLED', { envOnly: true }),
   exact('intake-stated-place', 'INTAKE_STATED_PLACE_ENABLED'),
+  // VIL-943 residual. A registration question before a postal uses the live page
+  // when the city is already known, and a lookup that does not finish is said
+  // again by the model. Exact `true`. Env-only: the page read is a prod light.
+  exact('intake-live-reg-city', 'INTAKE_LIVE_REG_CITY_ENABLED', { envOnly: true }),
   exact('intake-photo-read', 'INTAKE_PHOTO_READ_ENABLED'),
   exact('interest-passport', 'INTEREST_PASSPORT_ENABLED'),
   exact('join-door-model-copy', 'JOIN_DOOR_MODEL_COPY_ENABLED'),
@@ -226,6 +238,9 @@ export const FLAGS = [
   // VIL-845. An email to a provider after a plan's options did not match. Exact `true`.
   // Env-only: a PostHog answer must not send from a parent's Gmail.
   exact('signup-provider-email', 'SIGNUP_PROVIDER_EMAIL_ENABLED', { envOnly: true }),
+  // VIL-877. A checkout URL stays on the registration link's exact host and tenant path.
+  // Exact `true`. Env-only: PostHog must not widen the page a parent is handed.
+  exact('signup-path-scope', 'SIGNUP_PATH_SCOPE_ENABLED', { envOnly: true }),
   // VIL-871. One PostHog event per finished signup run and the weekly #ops line. Exact
   // `true`. Env-only: both are read by crons with no family.
   exact('signup-run-record', 'SIGNUP_RUN_RECORD_ENABLED', { envOnly: true }),
@@ -234,6 +249,11 @@ export const FLAGS = [
   exact('signup-verified-confirmation', 'SIGNUP_VERIFIED_CONFIRMATION_ENABLED', {
     envOnly: true,
   }),
+  // VIL-925. Per-platform registration fill. Exact `true`. Env-only: a PostHog
+  // answer must not start a browser. The lane stays on today's path until
+  // AUTO_REGISTRATION_PLATFORMS names a platform. The dry-run bar's US towns
+  // are AUTO_REGISTRATION_US_TOWNS, operator config, not a list of towns Hale serves.
+  exact('auto-registration', 'AUTO_REGISTRATION_ENABLED', { envOnly: true }),
   exact('signup-sandbox-runtime', 'SIGNUP_SANDBOX_RUNTIME_ENABLED'),
   exact('travel-brief', 'TRAVEL_BRIEF_ENABLED', {
     allowlistEnv: 'TRAVEL_BRIEF_FAMILY_ALLOWLIST',

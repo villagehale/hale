@@ -123,6 +123,11 @@ export interface OnboardingCapture {
   googleLater?: boolean;
   /** VIL-721, lit only. This text is not an answer to the walk: see walk-hand-off.ts. */
   handOff?: WalkHandOff | null;
+  /**
+   * VIL-948, FIRST_TEXT_FRIEND_READ_ENABLED only (absent while dark). The baby
+   * has not arrived. Ages are not asked again, and no age is invented.
+   */
+  expecting?: boolean;
 }
 
 export const EMPTY_ONBOARDING_CAPTURE: OnboardingCapture = {
@@ -728,7 +733,7 @@ export function checklistAfter(
       capture.placeDeclined ||
       placeFromGivenFields({ postalCode: capture.postalCode, city: capture.city }) != null,
     kids: prior.kids || capture.kidsNamesDeclined || kidsAreNamed(capture.children),
-    ages: prior.ages || agesAreComplete(capture.children),
+    ages: prior.ages || agesAreComplete(capture.children) || capture.expecting === true,
     name: prior.name || capture.parentName != null || capture.nameDeclined,
     gmail: prior.gmail || capture.connectGmail != null || capture.gmailLater,
     calendar: prior.calendar || capture.connectCalendar != null || capture.calendarLater,

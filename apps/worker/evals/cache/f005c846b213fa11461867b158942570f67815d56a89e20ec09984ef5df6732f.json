@@ -1,0 +1,23 @@
+{
+  "value": {
+    "reply": "Hi, I'm Hale. I help parents find nearby kids' programs and keep track of the plans that matter.\n\nWhich city are you in, and how old are the kids?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "placeAsk": "none",
+    "arguedName": false,
+    "reasked": false,
+    "expecting": false,
+    "stillAsksAge": false,
+    "placeReacted": false
+  },
+  "latencyMs": 1795,
+  "usage": {
+    "input_tokens": 590,
+    "output_tokens": 358,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 8329
+  }
+}

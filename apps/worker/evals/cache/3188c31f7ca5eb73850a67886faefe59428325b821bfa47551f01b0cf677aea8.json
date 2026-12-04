@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Le prix a changé pendant que je remplissais l'inscription.\n\nLa page affiche maintenant 48 $ pour sam. 9 h 30.\n\nJe n'ai pas continué, parce que c'est à toi de dire si ça te va.\n\nVoici le lien pour reprendre toi-même :\n\nhttps://register.activnet.example/activity/42"
+  },
+  "latencyMs": 2044,
+  "usage": {
+    "input_tokens": 145,
+    "output_tokens": 135,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

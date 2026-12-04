@@ -1713,7 +1713,7 @@ describe('friend voice onboarding', () => {
     });
   });
 
-  it('keeps asking for a postal code when plan v2 is off', async () => {
+  it('keeps asking for a postal code when the city-ages flag is off', async () => {
     resetPlanV2ForTests();
     const { fake, transport, deps } = harness({ voice: true });
     await handleInboundSms(fake.db, inbound(transport, 'Toronto, 4 and 7'), deps);
@@ -1721,21 +1721,36 @@ describe('friend voice onboarding', () => {
     expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place).toBeNull();
   });
 
-  it('stays on the postal ask when the env kill beats an on edge item', async () => {
+  it('stays on the postal ask when plan v2 is on and the city-ages flag is off', async () => {
     setPlanV2EdgeReaderForTests(async () => true);
-    vi.stubEnv('PLAN_V2_ENABLED', 'false');
     const { fake, transport, deps } = harness({ voice: true });
     await handleInboundSms(fake.db, inbound(transport, 'Toronto, 4 and 7'), deps);
     expect(transport.bodies().at(-1)).toMatch(/postal code/i);
     expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place).toBeNull();
   });
 
+  it('does not treat a trailing newline as the city-ages flag', async () => {
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true\n');
+    const { fake, transport, deps } = harness({ voice: true });
+    await handleInboundSms(fake.db, inbound(transport, 'Toronto, 4 and 7'), deps);
+    expect(transport.bodies().at(-1)).toMatch(/postal code/i);
+    expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place).toBeNull();
+  });
+
+  it('opens with two bubbles asking the city and the kids ages', async () => {
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
+    const { fake, transport, deps } = harness({ voice: true });
+    const done = await handleInboundSms(fake.db, inbound(transport, 'Yes'), deps);
+    expect(done.status).toBe('first_touch');
+    const bodies = transport.bodies();
+    expect(bodies).toHaveLength(2);
+    expect(bodies.join('\n')).not.toMatch(/postal code|\bZIP\b/i);
+    expect(bodies.join('\n')).toMatch(/city/i);
+    expect(bodies.join('\n')).toMatch(/old/i);
+  });
+
   it('provisions a city and ages into one live pick, link in its own bubble', async () => {
-    let reads = 0;
-    setPlanV2EdgeReaderForTests(async () => {
-      reads += 1;
-      return true;
-    });
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
     const seen: { town?: string }[] = [];
     const { fake, transport, deps } = harness({
       voice: true,
@@ -1776,11 +1791,10 @@ describe('friend voice onboarding', () => {
     expect(bodies.join('\n').match(/[?？]/g) ?? []).toHaveLength(1);
     expect((await loadOpenSession(fake.db, PHONE))?.state).toBe('awaiting_cold_start');
     expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place?.city).toBe('Boise');
-    expect(reads).toBe(1);
   });
 
   it('answers a bare city with one pick and one ages question', async () => {
-    setPlanV2EdgeReaderForTests(async () => true);
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
     const { fake, transport, deps } = harness({
       voice: true,
       weekFinder: {
@@ -1821,7 +1835,7 @@ describe('friend voice onboarding', () => {
   });
 
   it('says the week is empty without a catalog line or a postal ask', async () => {
-    setPlanV2EdgeReaderForTests(async () => true);
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
     const { fake, transport, deps } = harness({
       voice: true,
       weekFinder: {
@@ -1844,7 +1858,7 @@ describe('friend voice onboarding', () => {
   });
 
   it('asks which place for a bare shared city and does not search', async () => {
-    setPlanV2EdgeReaderForTests(async () => true);
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
     const seen: { town?: string }[] = [];
     const { fake, transport, deps } = harness({
       voice: true,
@@ -1865,7 +1879,7 @@ describe('friend voice onboarding', () => {
   });
 
   it('places London once the state is named', async () => {
-    setPlanV2EdgeReaderForTests(async () => true);
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
     const seen: { town?: string }[] = [];
     const { fake, transport, deps } = harness({
       voice: true,
@@ -1910,7 +1924,7 @@ describe('friend voice onboarding', () => {
   });
 
   it('asks which city when the English name is shared, then places the named region', async () => {
-    setPlanV2EdgeReaderForTests(async () => true);
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
     const seen: { town?: string }[] = [];
     const { fake, transport, deps } = harness({
       voice: true,

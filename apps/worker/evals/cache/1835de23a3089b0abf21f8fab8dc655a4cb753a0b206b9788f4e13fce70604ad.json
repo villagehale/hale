@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Le prix a changé sur la page d'inscription, alors je me suis arrêtée là.\n\nLa page affiche maintenant 17,50 $ pour la session du sam. 9 h 30.\n\nC'est à toi de voir si ça te va, et de finir l'inscription ici :\n\nhttps://register.perfectmind.example/activity/42"
+  },
+  "latencyMs": 2052,
+  "usage": {
+    "input_tokens": 147,
+    "output_tokens": 127,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

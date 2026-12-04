@@ -1,4 +1,6 @@
 import type { Browser } from 'playwright-core';
+import { staysOnRegistrationPath } from '../platform/path-scope';
+import { signupPathScopeEnabled } from './flag';
 import { loadPlaywrightCore } from './seed';
 
 /**
@@ -46,7 +48,11 @@ function webAddress(address: string): URL | null {
 
 function payeeSeen(url: URL, registrationUrl: string): 'payee_host' | 'not_https' | 'other_host' {
   if (url.protocol !== 'https:') return 'not_https';
-  return url.hostname === new URL(registrationUrl).hostname ? 'payee_host' : 'other_host';
+  if (url.hostname !== new URL(registrationUrl).hostname) return 'other_host';
+  if (signupPathScopeEnabled() && !staysOnRegistrationPath(registrationUrl, url.href)) {
+    return 'other_host';
+  }
+  return 'payee_host';
 }
 
 /**

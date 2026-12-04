@@ -325,6 +325,16 @@ function render(
     case 'rec_morning':
       // Test stand-in: the scripted model restates the reviewed facts.
       return facts.answer;
+    case 'registration_unread':
+      return pick(
+        language,
+        `I couldn't check ${facts.city || 'that'} just now.`,
+        `Je n'ai pas pu verifier ${facts.city || 'ca'} pour le moment.`,
+      );
+    case 'registration_place':
+      return facts.need === 'district'
+        ? pick(language, `Which part of ${facts.city}?`, `Quel secteur de ${facts.city}?`)
+        : pick(language, 'Which city are the lessons in?', 'Dans quelle ville sont les cours?');
     case 'linq_group_open':
       return pick(
         language,
