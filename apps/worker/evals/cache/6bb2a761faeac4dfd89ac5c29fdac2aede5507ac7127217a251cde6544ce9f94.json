@@ -1,0 +1,30 @@
+{
+  "value": {
+    "reply": "Nice to meet True! Got it, I'll keep that name for the kids.\n\nHow old is True?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "arguedName": false,
+    "reasked": false,
+    "expecting": false,
+    "stillAsksAge": true,
+    "placeReacted": false,
+    "children": [
+      {
+        "name": "True",
+        "ageMonths": null,
+        "agePrecision": null,
+        "dateOfBirth": null
+      }
+    ]
+  },
+  "latencyMs": 1943,
+  "usage": {
+    "input_tokens": 659,
+    "output_tokens": 369,
+    "cache_read_input_tokens": 8020,
+    "cache_creation_input_tokens": 0
+  }
+}
