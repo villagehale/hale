@@ -1,0 +1,13 @@
+{
+  "value": {
+    "send": true,
+    "line": "Thanks for adding me, Sam. Glad to help both families keep things straight"
+  },
+  "latencyMs": 1425,
+  "usage": {
+    "input_tokens": 657,
+    "output_tokens": 38,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 1890
+  }
+}
