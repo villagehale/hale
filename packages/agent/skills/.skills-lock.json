@@ -35,6 +35,14 @@
     "file": "area-read.md",
     "sha256": "c2ede60463df19cbe14bc9a8743a83c04a63f6b9695f27242f0ce29cd09ff014"
   },
+  "auto-registration-address-read.md": {
+    "file": "auto-registration-address-read.md",
+    "sha256": "11a3045f38779317de53d8da0ad0792f42a8e87250a30db298160c7a1bbf7d59"
+  },
+  "auto-registration-dry-run-step.md": {
+    "file": "auto-registration-dry-run-step.md",
+    "sha256": "124fe49a4e448660792f88e1ad59ab6bae4530a3dea945813a75838320faf147"
+  },
   "autonomy-notice.md": {
     "file": "autonomy-notice.md",
     "sha256": "2899aeb3100110f88540f906787e8b8144843fb6594b47e1dee44e3fa35a1625"
@@ -878,6 +886,10 @@
   "signup-takeover-notice.md": {
     "file": "signup-takeover-notice.md",
     "sha256": "74564fc04eace05d906408dc5abfe1efc62e440153055dd23d7128243cf4e546"
+  },
+  "signup-walkthrough.md": {
+    "file": "signup-walkthrough.md",
+    "sha256": "253659161f4b1823f0983eaecd4e66d728df33dc118a813a836bdd561df53bc9"
   },
   "spoken-line.md": {
     "file": "spoken-line.md",

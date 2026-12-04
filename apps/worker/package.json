@@ -148,6 +148,7 @@
     "eval:signup-takeover-notice": "node evals/signup-takeover-notice-eval.mjs --cached-only",
     "eval:signup-takeover-notice:broken": "node evals/signup-takeover-notice-eval.mjs --broken --cached-only",
     "eval:signup-takeover-notice:dry": "node evals/signup-takeover-notice-eval.mjs --dry",
+    "eval:signup-walkthrough:dry": "node evals/signup-walkthrough-eval.mjs --dry",
     "eval:linq-sticker": "node evals/linq-sticker-eval.mjs --cached-only",
     "eval:linq-effect": "node evals/linq-effect-eval.mjs --cached-only",
     "eval:linq-edit": "node evals/run-linq-edit-eval.mjs --cached-only",
