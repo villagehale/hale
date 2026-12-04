@@ -327,7 +327,6 @@ const CHAT_SEND_PLACES = [
   'lib/channel/linq/household-calendar.ts#sendCrossParentOneToOne sendLinqChatMessage',
   'lib/channel/linq/household-calendar.ts#sendGroupNotice sendLinqChatMessage',
   'lib/channel/linq/link-preview.ts#sendLinqLinkPreview sendLinqParts',
-  'lib/channel/linq/multi-family.ts#sendOnce sendLinqChatMessage',
   'lib/channel/linq/sticker.ts#applyLinqSticker peelLinqSticker',
   'lib/channel/linq/tapback.ts#applyLinqTapback reactToLinqMessage',
   'lib/channel/linq/tapback.ts#reactToParentMessage reactToLinqMessage',

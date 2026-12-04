@@ -16,7 +16,7 @@ import {
   sharedListTurnModel,
   withSharedListLock,
 } from '~/lib/channel/lists/shared-group-lists';
-import { outboundLineFrom, sendLinqChatMessage } from '~/lib/channel/outbound-transport';
+import { outboundLineFrom } from '~/lib/channel/outbound-transport';
 import { isParentRole } from '~/lib/channel/role-scope';
 import { type SpokenLineRequest, speak as speakLine } from '~/lib/channel/spoken-line';
 import { normalizePhoneE164 } from '~/lib/channels/phone';
@@ -42,6 +42,7 @@ import {
   latestFreeBusyRows,
   withdrawFreeBusyConsent,
 } from './free-busy-consent';
+import { chatFloorAllows, sendFlooredChatMessage } from './group-audience';
 import type { GroupFamilyDirectory } from './group-plan-invites';
 import {
   type PrivateAsideModel,
@@ -278,6 +279,19 @@ async function sendOnce(
     });
     return 'refused_text';
   }
+  const floor = await chatFloorAllows(database, {
+    chatId: input.chatId,
+    recipientUserId: input.parentUserId,
+    lineClass: 'reply',
+    listChatHandles: listLinqParticipantHandles,
+  });
+  if (!floor.allowed) {
+    console.info(
+      { outcome: 'multi_family_line_held', reason: floor.reason },
+      'linq multi-family: the floor held the line, nothing sent',
+    );
+    return 'not_sent';
+  }
   const [claimed] = await database
     .insert(schema.channelMessages)
     .values({
@@ -298,7 +312,10 @@ async function sendOnce(
   try {
     const sent = input.send
       ? await input.send({ chatId: input.chatId, text: input.text })
-      : await sendLinqChatMessage({ chatId: input.chatId, text: input.text });
+      : await sendFlooredChatMessage(floor.pass, 'reply', {
+          chatId: input.chatId,
+          text: input.text,
+        });
     await database
       .update(schema.channelMessages)
       .set({ providerMessageId: sent.providerMessageId })

@@ -87,8 +87,6 @@ const KNOWN_GROUP_BYPASS: Record<string, string> = {
     'VIL-399 PR 1 (queued) owns this file; its group lines move onto the floor there',
   'apps/web/lib/channel/linq/group-onboarding-voice.ts':
     "roster asks and acknowledgements (identity tier); a 'reply' floor here would hold roster_pending asks, a follow-up",
-  'apps/web/lib/channel/linq/multi-family.ts':
-    'multi-family chats have no household roster; their floor is a follow-up',
 };
 
 const SCAN_ROOTS = ['apps/web/app', 'apps/web/lib'];
@@ -281,7 +279,7 @@ describe('every group line passes the family-chat floor', () => {
   });
 
   it('ratchet: a listed bypass that now asks the floor, or a stale entry, fails', () => {
-    const known = 'apps/web/lib/channel/linq/multi-family.ts';
+    const known = 'apps/web/lib/channel/linq/group-coparent.ts';
     expect(
       findings(known, classify('groupAudienceAllows(db, c, "reply", l); sendLinqChatMessage(x)')),
     ).toEqual([`${known}: now asks the floor; remove it from the bypass list`]);
