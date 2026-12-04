@@ -422,6 +422,25 @@ describe('an env-only flag, read before any family is known', () => {
     expect(FLAG_BY_KEY['signup-provider-email'].envOnly).toBe(true);
   });
 
+  it('VIL-877: PostHog cannot light or darken signup path scope', () => {
+    setFlagEvaluatorForTests(() => true);
+    expect(isEnabled('signup-path-scope', undefined, ON)).toBe(false);
+    expect(
+      isEnabled('signup-path-scope', undefined, {
+        ...ON,
+        SIGNUP_PATH_SCOPE_ENABLED: 'true\n',
+      }),
+    ).toBe(false);
+    setFlagEvaluatorForTests(() => false);
+    expect(
+      isEnabled('signup-path-scope', undefined, {
+        ...ON,
+        SIGNUP_PATH_SCOPE_ENABLED: 'true',
+      }),
+    ).toBe(true);
+    expect(FLAG_BY_KEY['signup-path-scope'].envOnly).toBe(true);
+  });
+
   it('VIL-873: PostHog cannot light or darken verified signup confirmation', () => {
     setFlagEvaluatorForTests(() => true);
     expect(isEnabled('signup-verified-confirmation', undefined, ON)).toBe(false);

@@ -94,6 +94,8 @@ beforeEach(async () => {
   // The engines' refusals (VIL-825), the take-back's own reading (VIL-756) and the pre-flight
   // are off here; the tests that light them say so.
   vi.stubEnv(HARDENING, '');
+  // Path scope is its own flag. These proofs keep today's checkout URL.
+  vi.stubEnv('SIGNUP_PATH_SCOPE_ENABLED', '');
   vi.stubEnv(REGISTRATION_TAKE_BACK_UNVERIFIED_ENABLED_ENV, '');
   vi.stubEnv('REGISTRATION_PREFLIGHT_ENABLED', '');
   vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));

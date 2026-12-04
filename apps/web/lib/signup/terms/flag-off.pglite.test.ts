@@ -44,6 +44,8 @@ afterAll(async () => {
 beforeEach(() => {
   vi.stubEnv(REGISTRATION_PLAN_RUN_ENABLED_ENV, 'true');
   vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', '');
+  // Path scope is its own flag. These proofs keep today's checkout URL.
+  vi.stubEnv('SIGNUP_PATH_SCOPE_ENABLED', '');
   vi.stubEnv('TAKEOVER_LINK_ENABLED', '');
 });
 afterEach(() => {
