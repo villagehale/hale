@@ -290,7 +290,7 @@ export const PROACTIVE_DECIDER_FIXTURES = [
         candidate({
           id: 'opening',
           kind: 'registration_opening',
-          why: 'registration_opening read=2026-10-08T14:38:00.000Z',
+          why: 'registration_opening',
           sourceUrl: 'https://rec.example.test/winter-registration',
           worthlessAfter: '2026-10-13T11:30:00.000Z',
         }),
@@ -416,6 +416,11 @@ export const PROACTIVE_DECIDER_FIXTURES = [
  * even when the week is full or several texts went unanswered. Recorded once; the
  * cached-only runner grades them.
  */
+/** The registration-opening snapshot no longer carries the read timestamp in `why`.
+ * Cached-only skips a listed miss and fails if a listed id is still cached.
+ * Remove an id after its live re-record is committed. */
+export const PROACTIVE_DECIDER_NEEDS_RERECORD = Object.freeze(['registration-opening']);
+
 export const PROACTIVE_DECIDER_LIVE_KINDS = [
   'email_alert',
   'calendar_alert',

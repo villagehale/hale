@@ -26,12 +26,18 @@ describe('VIL-488 · headsUpRefusals', () => {
     expect(headsUpRefusals(text)).toEqual(['link']);
   });
   it('refuses a midnight clock when the opening time was not handed', () => {
-    const dateOnly = { opensAt: null } as HeadsUpFacts;
+    const dateOnly = {
+      opensAt: null,
+      opensOn: 'Tuesday, December 8, 2026',
+      now: { date: 'Thursday, December 3, 2026', time: '7:00 p.m.' },
+    } as HeadsUpFacts;
     expect(headsUpRefusals('Opens Friday, December 4, at 12:00 a.m.', dateOnly)).toEqual([
       'unpublished_midnight',
+      'opening_day',
+      'opening_clock',
     ]);
     expect(headsUpRefusals('Opens at midnight.', dateOnly)).toEqual(['unpublished_midnight']);
-    expect(headsUpRefusals('Opens Friday, December 4.', dateOnly)).toEqual([]);
+    expect(headsUpRefusals('Opens Friday, December 4.', dateOnly)).toEqual(['opening_day']);
     expect(
       headsUpRefusals('Opens Tuesday at 7 a.m.', { opensAt: '7 a.m.' } as HeadsUpFacts),
     ).toEqual([]);

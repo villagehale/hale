@@ -422,7 +422,11 @@ export interface MorningFacts {
   /** The one URL the text may carry. */
   link: string;
   situation: MorningSituation;
-  /** The time Hale had told the parent. */
+  /** The day registration opens, weekday included, in the family's zone.
+   * The only day this text may name, besides `pageShows` when that is set. */
+  opensOn: string;
+  /** The clock the page printed, or null when it printed a day and no time.
+   * `now.time` is when this text is sent, and is not this clock. */
   had: string | null;
   /** Null when this morning does not speak about portal setup. */
   setup: 'told_done' | 'not_told' | null;
@@ -457,6 +461,7 @@ export function morningFacts(input: LegCopyInput): MorningFacts {
     },
     window: windowPhrase(input.shortlist),
     portal: portal?.portalLabel ?? null,
+    opensOn: writtenDate(input.anchor, input.timeZone),
     had: spokenOpeningClock(input.anchor, input.timeZone),
     setup: setupFact(input.readinessReady, portal),
     ageBand: null,

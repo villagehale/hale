@@ -8,7 +8,7 @@ import { loadCronSkill } from '~/lib/cron/skill';
 import { hasLinkBeyond, linkAttemptKind, noteLinkGate } from '~/lib/format/link-shape';
 import { voiceClient } from '~/lib/loop/voice/compose';
 import { forceToolJson } from '~/lib/pipeline/structured';
-import { unpublishedMidnightRefusal } from '../spoken-time';
+import { openingStatementRefusals, unpublishedMidnightRefusal } from '../spoken-time';
 import type { CourseBindRefusal } from './prepare-reply.js';
 
 /**
@@ -136,8 +136,26 @@ export function noteRefusals(body: string, facts: RegistrationNoteFacts): string
   if (text === '') return ['empty'];
   const handed = facts.kind === 'approval_card' ? [facts.link] : [];
   if (hasLinkBeyond(text, handed)) return ['other_link'];
-  const midnight = unpublishedMidnightRefusal(text, noteOpeningClocks(facts));
-  return midnight ? [midnight] : [];
+  const clocks = noteOpeningClocks(facts);
+  const found: string[] = [];
+  const midnight = unpublishedMidnightRefusal(text, clocks);
+  if (midnight) found.push(midnight);
+  if ('opensOn' in facts && facts.now) {
+    found.push(
+      ...openingStatementRefusals(text, {
+        opensOn: facts.opensOn,
+        nowDate: facts.now.date,
+        clocks,
+        ...(facts.kind === 'course_bound'
+          ? {
+              alsoDates: [facts.haleHad?.date, facts.residentsOn],
+              alsoWeekdays: [facts.course.day],
+            }
+          : {}),
+      }),
+    );
+  }
+  return found;
 }
 
 /** Opening clocks this note was handed. Empty when the note is not about an opening. */
@@ -145,8 +163,9 @@ function noteOpeningClocks(facts: RegistrationNoteFacts): (string | null)[] {
   switch (facts.kind) {
     case 'readiness_checklist':
     case 'approval_card':
-    case 'course_bound':
       return [facts.opensAt];
+    case 'course_bound':
+      return [facts.opensAt, facts.course.time, facts.haleHad?.time ?? null];
     case 'course_link_refused':
       if (facts.pageOpens === null && facts.haleHas === null) return [];
       return [facts.pageOpens?.time ?? null, facts.haleHas?.time ?? null];

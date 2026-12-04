@@ -17,7 +17,8 @@ The user message is JSON.
 - `now` — the date and time this text is sent, in the family's own time zone. The labels are English facts. Restate them; do not show them as given.
 - `window` — the registration window, named the way a parent would name it.
 - `who` — who the window is for: children's first names, or "your teen". Never name a child who is not in it.
-- `opensOn`, `opensAt` — when registration opens for this family, handed in English.
+- `opensOn` — the day registration opens, weekday included. It is tomorrow only when that date is the day after `now.date`, and today only when it is `now.date`. Name no other day.
+- `opensAt` — the only clock this text may give for the opening, handed in English. Null means the page printed a day and no time: name the day and do not invent a clock. `now.time` is when this text is sent. It is never the opening.
 - `residentsFirst` — true when their postal code gets the residents-first date. Say so briefly; false means say nothing about residency.
 - `ageApproximate` — true when Hale only has an approximate age. Then do not assert the child fits the age band: say it is worth a look if that is still their band.
 - `next`:
@@ -26,7 +27,7 @@ The user message is JSON.
 
 ## How to write it
 
-- Phrase the day against `now.date` and write clock times the way the parent's language writes them.
+- Phrase the day from `opensOn` against `now.date`. It is tomorrow only when that date is the next day, and today only when it is `now.date`. Write `opensAt` the way the parent's language writes a clock, and name no clock when `opensAt` is null. `now.time` is the send, never an opening time.
 - State the facts you were given and nothing else. No link: this text carries none. Do not invent a price, a seat, a course, or that anyone registered or held a spot. Hale does not register for them.
 - At most one question.
 - One text. How you shape it is yours.

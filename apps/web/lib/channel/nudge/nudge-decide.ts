@@ -5,7 +5,6 @@ import {
   type RadarCandidate,
   type RadarChild,
   type WeekendDay,
-  asciiSpaces,
   coverageOf,
   parseAgeRange,
   upcomingWeekend,
@@ -15,11 +14,12 @@ import type { SaturdayPlans } from '~/lib/channel/nudge/saturday-plans';
 import { childCanAttend, parseClockLabel } from '~/lib/channel/nudge/saturday-window';
 import { type WeekdayFinderAsk, printableWeekdayName } from '~/lib/channel/nudge/weekday-care-ask';
 import { isPrintableGsm7Basic } from '~/lib/channel/sms-segments';
-import { dayKeyOf, formatWhenPhrase } from '~/lib/format/datetime';
+import { dayKeyOf } from '~/lib/format/datetime';
 import { safeHttpUrl } from '~/lib/format/http-url';
 import { priceBandLabel } from '~/lib/format/labels';
 import type { HealthChild } from '~/lib/health/match';
 import type { RegistrationMatch } from '~/lib/registration/match-registration-windows';
+import { spokenOpeningWhen } from '~/lib/registration/spoken-time';
 import {
   type HouseholdFindBias,
   biasFindOrder,
@@ -262,7 +262,7 @@ function decideRegistration(input: DecideNudgeInput): RegistrationNudge | null {
       programDomain: match.window.programDomain,
       cycleLabel: match.window.cycleLabel,
     },
-    opensAtLocal: asciiSpaces(formatWhenPhrase(match.opensForFamilyAt, input.timeZone, input.now)),
+    opensAtLocal: spokenOpeningWhen(match.opensForFamilyAt, input.timeZone, input.now),
     kidNames,
     residentNote:
       match.isResidentWindow && match.window.residentOpenAt !== null
