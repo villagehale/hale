@@ -9,11 +9,12 @@ import type { PageSearch } from './search';
 
 /**
  * VIL-684 · one city's registration opening for one season, looked up live: establish the
- * city's official site, search for its registration page, keep only the pages on that
- * site, then read the date off each with the VIL-423 reader. The first page that
- * verifies an opening wins. Nothing here guesses: a city whose page says "later", whose
- * page refuses to be read, or that has no official page Hale could find, is `not_found`
- * with the reason named, and the parent hears Hale does not know yet.
+ * city's official site, then read a registration portal that site links (VIL-944)
+ * before searching. The search keeps only pages on that site, and each page is read
+ * with the VIL-423 reader. The first page that verifies an opening wins. Nothing here
+ * guesses: a city whose page says "later", whose page refuses to be read, or that has
+ * no official page Hale could find, is `not_found` with the reason named, and the
+ * parent hears Hale does not know yet.
  *
  * A read that did not finish (a timeout, a network error, a server error, a model call
  * that failed, Hale out of fetch capacity) says nothing about the page: the lookup is a
@@ -68,6 +69,10 @@ export interface CityLookupDeps {
    * read first. Null while `SITE_AGENT_SEARCH_ENABLED` is off: the pages are read in the
    * search's order, as before. */
   siteSearch: SiteSearch | null;
+  /** VIL-944 · login-content URLs linked from the official site. Read before the model
+   * search, and only once that site is corroborated (a reference, or the search).
+   * Absent on a caller that has no page fetch. */
+  portals?(site: Extract<OfficialSite, { status: 'found' }>, place: CityPlace): Promise<string[]>;
 }
 
 /** What a city's own search is asked: the season and what Hale is looking for. No place
@@ -151,6 +156,19 @@ export async function readCityPage(
   return read(target, now);
 }
 
+function notFoundReason(flags: {
+  readSomething: boolean;
+  noYear: boolean;
+  notYet: boolean;
+  noOpening: boolean;
+}): CityNotFoundReason {
+  if (!flags.readSomething) return 'no_official_page';
+  if (flags.noYear) return 'date_without_year';
+  if (flags.notYet) return 'not_published';
+  if (flags.noOpening) return 'no_opening_for_family';
+  return 'unreadable';
+}
+
 export async function lookupCityRegistration(
   deps: CityLookupDeps,
   place: CityPlace,
@@ -162,10 +180,64 @@ export async function lookupCityRegistration(
   if (site.status === 'not_found') {
     return { status: 'not_found', reason: 'no_official_site', municipality: null, tried: [] };
   }
+
+  const tried: Array<{ url: string; outcome: string }> = [];
+  let unfinished: string | null = null;
+  let notYet = false;
+  let noOpening = false;
+  let noYear = false;
+
+  const consider = async (
+    url: string,
+    municipality: string,
+  ): Promise<Extract<CityLookup, { status: 'verified' }> | null> => {
+    const reading = await readCityPage(
+      deps.read,
+      { place, cycleLabel, municipality, sourceUrl: url },
+      now,
+    );
+    tried.push({ url, outcome: outcomeName(reading) });
+    if (reading.status === 'verified' && opensForSomeone(reading, place)) {
+      return { status: 'verified', municipality, sourceUrl: url, reading };
+    }
+    if (readDidNotFinish(reading)) {
+      unfinished ??=
+        reading.status === 'busy' || !('reason' in reading)
+          ? 'reader_busy'
+          : `page_unread:${reading.reason}`;
+    }
+    if (pageSaysSeasonNotOut(reading)) notYet = true;
+    else if (pageAnsweredWithoutOpening(reading)) noOpening = true;
+    if (reading.status === 'unverified' && reading.reason === 'incomplete_date') noYear = true;
+    return null;
+  };
+
+  const fromPages = async (urls: readonly string[], municipality: string) => {
+    for (const url of urls) {
+      const won = await consider(url, municipality);
+      if (won) return won;
+    }
+    return null;
+  };
+
+  // A referenced site is already corroborated. Read the portal it links before the
+  // model search, which is what runs out of time and hides a date the page printed.
+  if (site.referenced && deps.portals) {
+    const won = await fromPages(await deps.portals(site, place), place.city);
+    if (won) return won;
+  }
+
   const search = await deps.search(place, cycleLabel, now.toISOString().slice(0, 10));
   if (search.outcome === 'failed') return { status: 'retry', reason: search.reason };
   if (search.outcome === 'none') {
-    return { status: 'not_found', reason: 'no_official_page', municipality: null, tried: [] };
+    if (unfinished !== null) return { status: 'retry', reason: unfinished };
+    const readSomething = tried.length > 0;
+    return {
+      status: 'not_found',
+      reason: notFoundReason({ readSomething, noYear, notYet, noOpening }),
+      municipality: readSomething ? place.city : null,
+      tried,
+    };
   }
   const trust = verifyOfficialHost({
     host: site.host,
@@ -181,61 +253,44 @@ export async function lookupCityRegistration(
       status: 'not_found',
       reason: 'official_site_unconfirmed',
       municipality: search.municipality,
-      tried: [],
+      tried,
     };
   }
 
-  const tried: Array<{ url: string; outcome: string }> = [];
+  // An unreferenced site is read only after the search corroborates the host.
+  if (!site.referenced && deps.portals) {
+    const won = await fromPages(await deps.portals(site, place), place.city);
+    if (won) return won;
+  }
+
   const official = search.urls.filter((url) => {
     const on = onOfficialSite(url, site);
     if (!on) tried.push({ url, outcome: 'not_official_site' });
     return on;
   });
   if (official.length === 0) {
+    if (unfinished !== null) return { status: 'retry', reason: unfinished };
     return {
       status: 'not_found',
-      reason: 'no_official_page',
+      reason: notFoundReason({
+        readSomething: tried.some((row) => row.outcome !== 'not_official_site'),
+        noYear,
+        notYet,
+        noOpening,
+      }),
       municipality: search.municipality,
       tried,
     };
   }
-  let unfinished: string | null = null;
-  let notYet = false;
-  let noOpening = false;
-  let noYear = false;
   const pages = deps.siteSearch
     ? await siteNamedFirst(deps.siteSearch, official, cycleLabel)
     : official;
-  for (const url of pages) {
-    const reading = await readCityPage(
-      deps.read,
-      { place, cycleLabel, municipality: search.municipality, sourceUrl: url },
-      now,
-    );
-    tried.push({ url, outcome: outcomeName(reading) });
-    if (reading.status === 'verified' && opensForSomeone(reading, place)) {
-      return { status: 'verified', municipality: search.municipality, sourceUrl: url, reading };
-    }
-    if (readDidNotFinish(reading)) {
-      unfinished ??=
-        reading.status === 'busy' || !('reason' in reading)
-          ? 'reader_busy'
-          : `page_unread:${reading.reason}`;
-    }
-    if (pageSaysSeasonNotOut(reading)) notYet = true;
-    else if (pageAnsweredWithoutOpening(reading)) noOpening = true;
-    if (reading.status === 'unverified' && reading.reason === 'incomplete_date') noYear = true;
-  }
+  const won = await fromPages(pages, search.municipality);
+  if (won) return won;
   if (unfinished !== null) return { status: 'retry', reason: unfinished };
   return {
     status: 'not_found',
-    reason: noYear
-      ? 'date_without_year'
-      : notYet
-        ? 'not_published'
-        : noOpening
-          ? 'no_opening_for_family'
-          : 'unreadable',
+    reason: notFoundReason({ readSomething: true, noYear, notYet, noOpening }),
     municipality: search.municipality,
     tried,
   };

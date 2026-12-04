@@ -164,6 +164,14 @@ describe('signupFunnelExtras', () => {
     });
   });
 
+  it('keeps a venue-less source code', () => {
+    for (const code of ['eemf', 'nicole', 'internal']) {
+      expect(signupFunnelExtras({ sourceCode: code, now }, ON).properties).toEqual({
+        source_code: code,
+      });
+    }
+  });
+
   it('leaves an untagged signup without a source code (absent, not "direct")', () => {
     expect(signupFunnelExtras({ sourceCode: null, now }, ON)).toEqual({
       properties: {},

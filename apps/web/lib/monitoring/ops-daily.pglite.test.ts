@@ -152,6 +152,9 @@ async function run(
 
 beforeAll(async () => {
   vi.stubEnv('APP_ENCRYPTION_KEY', KEY);
+  vi.stubEnv('LINQ_API_KEY', '');
+  vi.stubEnv('PREVIEW_CAPTURE_TRANSPORT', '');
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
   vi.stubEnv('FOUNDER_ALERT_EMAIL', '');
   vi.stubEnv('WELCOME_BCC', '');
   db = await createTestDb();
@@ -274,6 +277,7 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(async () => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   await db.close();
 });
@@ -358,15 +362,43 @@ describe('aggregateOpsDaily', () => {
       derivedFamilies: 0,
       notDerivableFamilies: 0,
     });
-    expect(report.linqChatIds).toBe(1);
+    expect(report.linqChatIds).toEqual({ total: 1, source: 'db' });
+    expect(report.googleUsers).toBe(0);
     const text = composeOpsDailyPost(report);
     expect(text).toContain('W4: no cohort has finished week 4');
     expect(text).toContain('Promises: ledger empty');
     expect(text).toContain('Medical (7d): no medical answers');
     expect(text).toContain('Re-verify (7d): did not run');
-    expect(text).toContain('Linq chat IDs (DB): 1 of 200');
+    expect(text).toContain('Linq chat IDs (DB fallback): 1 of 200');
+    expect(text).toContain('Google connections: 0 active users');
     expect(text).toContain('Inbound queue: unreadable');
     expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/i);
+  });
+
+  it('uses the Linq count, and labels the database count when Linq does not answer', async () => {
+    const countDb = vi.fn(async () => 21);
+    const linq = await aggregateOpsDaily(db.database, NOW, {
+      countApi: async () => ({
+        status: 'ok',
+        count: {
+          total: 28,
+          direct: 22,
+          groups: 6,
+          byService: { iMessage: 28, SMS: 0, RCS: 0, other: 0 },
+          pages: 1,
+        },
+      }),
+      countDb,
+    });
+    expect(linq.linqChatIds).toEqual({ total: 28, source: 'linq' });
+    expect(countDb).not.toHaveBeenCalled();
+    expect(composeOpsDailyPost(linq)).toContain('Linq chat IDs (Linq count): 28 of 200');
+
+    const fallback = await aggregateOpsDaily(db.database, NOW, {
+      countApi: async () => ({ status: 'unreachable', reason: 'timeout' }),
+    });
+    expect(fallback.linqChatIds).toEqual({ total: 1, source: 'db' });
+    expect(composeOpsDailyPost(fallback)).toContain('Linq chat IDs (DB fallback): 1 of 200');
   });
 });
 
@@ -704,7 +736,7 @@ describe('aggregateOpsDaily — the founder counts', () => {
       ran: true,
       outcomes: { checked: 4, confirmed: 3, discrepancies: 1, unverified: 0 },
     });
-    expect(excluded.linqChatIds).toBe(2);
+    expect(excluded.linqChatIds).toEqual({ total: 2, source: 'db' });
 
     const text = composeOpsDailyPost(excluded);
     expect(text).toContain('W4: 1 of 1 texted back in week 4 (pooled)');
@@ -716,7 +748,7 @@ describe('aggregateOpsDaily — the founder counts', () => {
     expect(text).toContain(
       'Re-verify (7d): ran | checked 4 | confirmed 3 | discrepancies 1 | unverified 0',
     );
-    expect(text).toContain('Linq chat IDs (DB): 2 of 200');
+    expect(text).toContain('Linq chat IDs (DB fallback): 2 of 200');
 
     // The poisoned control: the same rows, with the env empty, count the QA households.
     vi.stubEnv(METRICS_EXCLUDED_FAMILIES_ENV, '');

@@ -86,7 +86,8 @@ const SAMPLE: OpsDailyReport = {
       turn_failure: 1,
     },
   },
-  linqChatIds: 47,
+  linqChatIds: { total: 47, source: 'linq' },
+  googleUsers: 12,
   queue: { readable: true, expiredActive: 1, unfinished: 4, oldestSeconds: 2520 },
   errors: { status: 'ok', issues: [] },
 };
@@ -140,7 +141,8 @@ const ZERO: OpsDailyReport = {
       turn_failure: 0,
     },
   },
-  linqChatIds: 0,
+  linqChatIds: { total: 0, source: 'linq' },
+  googleUsers: 0,
   queue: { readable: true, expiredActive: 0, unfinished: 0, oldestSeconds: null },
   errors: { status: 'ok', issues: [] },
 };
@@ -150,7 +152,7 @@ const LONG_DIGITS = /\d{7,}/;
 const NON_ASCII = /[^ -~\n]/;
 
 describe('composeOpsDailyPost', () => {
-  it('renders a day of traffic as nineteen ASCII lines of counts', () => {
+  it('renders a day of traffic as twenty ASCII lines of counts', () => {
     expect(composeOpsDailyPost(SAMPLE)).toBe(
       [
         'Hale daily | 24h to 2026-10-12 13:00 UTC | real families 7 | excluded 3',
@@ -170,7 +172,8 @@ describe('composeOpsDailyPost', () => {
         'Loop (7d): week plans composed 6 | provider incidents: billing 1',
         'Unmet intents (7d): capability_booking 3, domain_medical_records 1',
         'Papercuts (7d): unmet 4 | medical fallback 1 | reply fallback 2 | voice fallback 0 | turn failures 1',
-        'Linq chat IDs (DB): 47 of 200',
+        'Linq chat IDs (Linq count): 47 of 200',
+        'Google connections: 12 active users',
         'Inbound queue: stalled | expired-active 1 | unfinished 4 | oldest 42m00s',
       ].join('\n'),
     );
@@ -224,7 +227,8 @@ describe('composeOpsDailyPost', () => {
         'Loop (7d): week plans composed 0 | provider incidents: none',
         'Unmet intents (7d): none',
         'Papercuts (7d): unmet 0 | medical fallback 0 | reply fallback 0 | voice fallback 0 | turn failures 0',
-        'Linq chat IDs (DB): 0 of 200',
+        'Linq chat IDs (Linq count): 0 of 200',
+        'Google connections: 0 active users',
         'Inbound queue: clear',
       ].join('\n'),
     );
@@ -250,6 +254,16 @@ describe('composeOpsDailyPost', () => {
     expect(text).toContain('Re-verify (7d): ran | no tally');
     expect(text).not.toContain('ledger empty');
     expect(text).not.toContain('did not run');
+  });
+
+  it('names the Linq count, and a database fallback as the DB fallback', () => {
+    expect(composeOpsDailyPost(SAMPLE)).toContain('Linq chat IDs (Linq count): 47 of 200');
+    const fallback = composeOpsDailyPost({
+      ...ZERO,
+      linqChatIds: { total: 21, source: 'db' },
+    });
+    expect(fallback).toContain('Linq chat IDs (DB fallback): 21 of 200');
+    expect(fallback).not.toContain('Linq count');
   });
 
   it('carries no id-shaped or phone-shaped token and no non-ASCII character', () => {

@@ -15,7 +15,9 @@ import {
   checkLinqCapacity,
   composeCapacityAlert,
   countLinqChats,
+  countLiveLinqChats,
   crossingThreshold,
+  loadLinqChatTotal,
 } from './linq-capacity';
 
 const database = {} as Database;
@@ -370,6 +372,34 @@ describe('U7 — the guard reaches Linq only through transport.ts and gates no s
       expect(source).toContain('listLinqChatsPage');
     });
   }
+});
+
+describe('loadLinqChatTotal', () => {
+  it('uses the Linq count and does not read the database', async () => {
+    const countDb = vi.fn(async () => 21);
+    const result = await loadLinqChatTotal(database, {
+      countApi: async () => ({ status: 'ok', count: count(28, 6) }),
+      countDb,
+    });
+    expect(result).toEqual({ source: 'linq', total: 28, count: count(28, 6) });
+    expect(countDb).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the database count when Linq does not answer', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const countDb = vi.fn(async () => 21);
+    const linq = { status: 'unreachable', reason: 'timeout' } as const;
+    await expect(
+      loadLinqChatTotal(database, { countApi: async () => linq, countDb }),
+    ).resolves.toEqual({ source: 'db', total: 21, linq });
+    expect(countDb).toHaveBeenCalledOnce();
+  });
+
+  it('counts through the live list, and a missing key is not a throw', async () => {
+    vi.stubEnv('LINQ_API_KEY', '');
+    vi.stubEnv('PREVIEW_CAPTURE_TRANSPORT', '');
+    await expect(countLiveLinqChats()).resolves.toEqual({ status: 'not_configured' });
+  });
 });
 
 describe('countLinqChats — pagination', () => {

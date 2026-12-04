@@ -5,7 +5,7 @@ import {
   LINQ_MALFORMED_CHAT_PAGE,
   type LinqChatService,
   LinqSendError,
-  type listLinqChatsPage,
+  listLinqChatsPage,
 } from '~/lib/channel/linq/transport';
 import {
   ALERTED_COUNT,
@@ -143,10 +143,11 @@ export async function countLinqChats(deps: {
 
 /**
  * The DB's view of the line: every distinct chat id any table recorded, canary
- * excluded. Fallback only, when Linq cannot answer. It undercounts by design: a
- * parent mid-intake has no family row yet, and an erased family's rows are gone
- * while its chats stay on Linq. A full scan (provider_chat_id is unindexed), so it
- * runs only when the Linq count is not ok.
+ * excluded. Fallback only, when Linq cannot answer. It is the wrong headline
+ * in both directions: a parent mid-intake has no family row yet, an erased
+ * family's rows are gone while its chats stay on Linq, and a stored id can
+ * outlive a chat Linq has dropped. A full scan (provider_chat_id is unindexed),
+ * so it runs only when the Linq count is not ok.
  */
 export async function countDbChatIds(database: Database): Promise<number> {
   const s = schema;
@@ -170,6 +171,33 @@ export async function countDbChatIds(database: Database): Promise<number> {
   const row = (Array.isArray(result) ? result : (result.rows ?? []))[0];
   if (!row) throw new Error('countDbChatIds: count returned no row');
   return Number(row.n);
+}
+
+export type LinqChatTotal =
+  | { source: 'linq'; total: number; count: LinqChatCount }
+  | { source: 'db'; total: number; linq: LinqUnavailable };
+
+/**
+ * The one chat-ID total. Linq's list is the number. A Linq failure reads the
+ * database and names that fallback. Callers do not keep a second way to decide
+ * the headline.
+ */
+export async function loadLinqChatTotal(
+  database: Database,
+  deps: {
+    countApi(): Promise<LinqCountResult>;
+    countDb(database: Database): Promise<number>;
+  },
+): Promise<LinqChatTotal> {
+  const api = await deps.countApi();
+  if (api.status === 'ok') return { source: 'linq', total: api.count.total, count: api.count };
+  console.warn('linq capacity: Linq count unavailable, reading the DB', { status: api.status });
+  return { source: 'db', total: await deps.countDb(database), linq: api };
+}
+
+/** The production list: GET /v3/chats, paginated and deduped inside countLinqChats. */
+export function countLiveLinqChats(): Promise<LinqCountResult> {
+  return countLinqChats({ listPage: listLinqChatsPage });
 }
 
 // ── evaluation ───────────────────────────────────────────────────────────────
@@ -309,19 +337,10 @@ export async function checkLinqCapacity(
   deps: LinqCapacityDeps,
   now: Date,
 ): Promise<LinqCapacityOutcome> {
-  const api = await deps.countApi();
+  const headline = await loadLinqChatTotal(database, deps);
   const latched = await deps.latches.latched(now);
-
-  let total: number;
-  let mayRearm: boolean;
-  if (api.status === 'ok') {
-    total = api.count.total;
-    mayRearm = true;
-  } else {
-    console.warn('linq capacity: Linq count unavailable, reading the DB', { status: api.status });
-    total = await deps.countDb(database);
-    mayRearm = false;
-  }
+  const { total } = headline;
+  const mayRearm = headline.source === 'linq';
 
   const { cross, rearm } = evaluateCapacity({ total, latched, mayRearm });
   for (const t of rearm) {
@@ -331,8 +350,8 @@ export async function checkLinqCapacity(
   }
 
   if (cross.length === 0) {
-    if (api.status !== 'ok') {
-      return { outcome: 'linq_unavailable', reason: api.status, db: total };
+    if (headline.source !== 'linq') {
+      return { outcome: 'linq_unavailable', reason: headline.linq.status, db: total };
     }
     return latched.size > 0
       ? { outcome: 'latched', total }
@@ -354,13 +373,13 @@ export async function checkLinqCapacity(
   if (!threshold) return { outcome: 'latched', total };
 
   const body =
-    api.status === 'ok'
-      ? composeCapacityAlert({ source: 'linq', threshold, count: api.count })
-      : composeCapacityAlert({ source: 'db', threshold, db: total, linq: api });
+    headline.source === 'linq'
+      ? composeCapacityAlert({ source: 'linq', threshold, count: headline.count })
+      : composeCapacityAlert({ source: 'db', threshold, db: total, linq: headline.linq });
   const page = await deps.sendAlert(body);
   if (page === 'sent') {
     for (const t of won) await deps.latches.confirm(t);
-    return { outcome: 'alerted', threshold, total, source: api.status === 'ok' ? 'linq' : 'db' };
+    return { outcome: 'alerted', threshold, total, source: headline.source };
   }
   for (const t of won) await deps.latches.release(t);
   console.error('linq capacity: ops page not delivered', { page, threshold, total });
