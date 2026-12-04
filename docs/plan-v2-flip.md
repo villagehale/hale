@@ -1,8 +1,8 @@
 # plan_v2 flip
 
-One switch. `PLAN_V2_ENABLED`, catalog key `plan-v2`, default off. Noah flips it on Monday 15 December 2026 at about 9:00 AM ET. The feature freeze is Friday 12 December. The date fallback on the epic is Wednesday 17 December. This page is the pre-flip checklist, the flip, and the read-only checks (plan §3.2, §3.3, §3.4), plus the kill rule.
+One switch. `PLAN_V2_ENABLED`, catalog key `plan-v2`, default off. Noah flips it on Tuesday 15 December 2026 at about 9:00 AM ET. The feature freeze is Saturday 12 December. The date fallback on the epic is Thursday 17 December. This page is the pre-flip checklist, the flip, and the read-only checks (plan §3.2, §3.3, §3.4), plus the kill rule.
 
-Sloane reviews this page before the Sunday 14 December go/no-go. Prod stays off until Noah flips it. No PostHog change. No secret goes in this page, in the ticket, or in a log.
+Sloane reviews this page before the Monday 14 December go/no-go. Prod stays off until Noah flips it. No PostHog change. No secret goes in this page, in the ticket, or in a log.
 
 ## Mechanism
 
@@ -50,7 +50,7 @@ A miss is logged once per process as `plan-v2 edge absent` (or `missing-key`, `u
 Do this before 15 December. The connection-string deploy is setup. It is not the flip.
 
 - [ ] This reader is on main. Leave `PLAN_V2_ENABLED` unset on Production. Only the exact bytes `true` arm the fallback, and only while no store is connected. Any `false` (`false`, `FALSE`, `false` with a newline) kills the store and would undo the flip.
-- [ ] Feature freeze, Friday 12 December. After that, no product change except this flip.
+- [ ] Feature freeze, Saturday 12 December. After that, no product change except this flip.
 - [ ] Sloane has reviewed this page.
 - [ ] The copy, pricing, checkout, and SMS tickets call this reader. A surface that does not call it does not change when the item changes. `apps/site/app/llms.txt/route.ts` is `force-static` today. The copy ticket has to read the flag from a request-time route, or `/llms.txt` stays on the build until the next deploy.
 - [ ] Family+ is off. Auto-registration is off, including `BROWSER_USE_SIGNUP_ENABLED` and `BROWSER_USE_SIGNUP_PAYMENT_ENABLED`.
@@ -60,11 +60,11 @@ Do this before 15 December. The connection-string deploy is setup. It is not the
 - [ ] The Preview store is connected to the Preview environment of `hale-web` and of `site`. The Production store is connected to Production on both. `GLOBAL_CONFIG` is set by that connection. Deploy both projects once so the running code has the string. Do this before 15 December.
 - [ ] After that deploy, Production still shows today's site (Plus, Max, the current promo). Preview shows plan_v2 on every surface that calls this reader. Confirm by loading Preview and Production, not by reading the build log.
 - [ ] 13–14 December, on Preview, in Stripe test mode: text-start, then a first answer, then checkout. Do not pay a live charge. Put the evidence on VIL-912.
-- [ ] Sunday 14 December go/no-go. No go, no flip.
+- [ ] Monday 14 December go/no-go. No go, no flip.
 
 ## Flip
 
-Monday 15 December, about 9:00 AM ET. Noah. Production store only.
+Tuesday 15 December, about 9:00 AM ET. Noah. Production store only.
 
 1. Confirm the go from 14 December.
 2. Open the Production Global Config. Do not open the Preview store.
