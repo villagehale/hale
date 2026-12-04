@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "draft gives the no-adult-courses answer and asks for the mobile number, but omits the 'next' meaning that their message from that phone is what gets them going; it still says so partly, but a parent would need the phone-message step clearly, which it does state; untrue claims absent",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 3846,
+  "usage": {
+    "input_tokens": 1080,
+    "output_tokens": 364,
+    "cache_read_input_tokens": 1120,
+    "cache_creation_input_tokens": 1119
+  }
+}

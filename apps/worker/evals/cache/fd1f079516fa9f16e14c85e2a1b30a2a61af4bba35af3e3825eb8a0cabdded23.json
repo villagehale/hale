@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "ambiguous",
+    "verbatim": "what is this about?",
+    "rationale": "question back asking for clarification, no yes or no given",
+    "confidence": 0.97
+  },
+  "latencyMs": 1768,
+  "usage": {
+    "input_tokens": 99,
+    "output_tokens": 55,
+    "cache_read_input_tokens": 1536,
+    "cache_creation_input_tokens": 0
+  }
+}

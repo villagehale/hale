@@ -18,6 +18,8 @@ import {
   finishGoogleBundle,
   textConnectFailed,
 } from '~/lib/integrations/finish-connect';
+import { googleCallbackKind } from '~/lib/integrations/google-callback-kind';
+import { textGoogleConnectUnavailable } from '~/lib/integrations/google-connect-unavailable';
 import { connectOrigin } from '~/lib/integrations/google-oauth';
 import { type HeldConsent, holdConnect } from '~/lib/integrations/held-connect';
 
@@ -87,14 +89,18 @@ export async function GET(req: NextRequest) {
   // Google echoes the state even on a denial, so a denial that CAN be read still
   // answers on the surface its consent started from. One that cannot is the web dead
   // end, and keeps the word it has always had.
-  const declined = Boolean(url.searchParams.get('error')) || !code;
-  if (!state) return back('denied');
+  // VIL-556, lit: access_denied is that denial. Any other Google error is not the
+  // parent saying no.
+  const oauthError = url.searchParams.get('error');
+  const kind = googleCallbackKind({ error: oauthError, code });
+  const declined = kind === 'declined';
+  if (!state) return back(kind === 'unavailable' ? 'error' : 'denied');
 
   let bound: ReturnType<typeof verifyConnectState>;
   try {
     bound = verifyConnectState(state);
   } catch {
-    return back(declined ? 'denied' : 'invalid');
+    return back(kind === 'unavailable' ? 'error' : declined ? 'denied' : 'invalid');
   }
 
   // Bind the completing party to the state's minter (consent-fixation guard, rule #1).
@@ -107,7 +113,10 @@ export async function GET(req: NextRequest) {
   // VIL-721. The one link: one consent for Gmail and the calendar together. Its own
   // path end to end, so the single-connector path below is the code it was.
   if (bound.provider === 'google') {
-    return completeGoogleBundle({ ...bound, provider: 'google' }, { code, declined, back });
+    return completeGoogleBundle(
+      { ...bound, provider: 'google' },
+      { code, declined, kind, error: oauthError, back },
+    );
   }
   // A text surface names a provider Hale has a receipt for, or this deployment did not
   // mint it: fail closed rather than complete a connect whose promised text is a blank.
@@ -133,6 +142,19 @@ export async function GET(req: NextRequest) {
     return back('invalid', surface, bound.provider);
   }
 
+  if (kind === 'unavailable') {
+    const told = await textGoogleConnectUnavailable(
+      db(),
+      { familyId: bound.familyId, userId: bound.userId },
+      { error: oauthError },
+    );
+    console.info(
+      { familyId: bound.familyId, provider: bound.provider, outcome: told },
+      'connector consent: google connect unavailable',
+    );
+    return back('error', surface, bound.provider);
+  }
+
   if (declined) {
     if (surface === 'text' && textProvider) {
       return textFailure('denied', textProvider, {
@@ -142,6 +164,9 @@ export async function GET(req: NextRequest) {
     }
     return back('denied', surface, bound.provider);
   }
+  // proceed is the only kind left, and it always carries a code. A missing one
+  // is the same dead end a decline has always been.
+  if (!code) return back('denied', surface, bound.provider);
 
   const database = db();
   if (textProvider && ownLinkOnly) {
@@ -207,7 +232,13 @@ async function holdForTheirWord(
  */
 async function completeGoogleBundle(
   bound: ConnectState & { provider: 'google' },
-  leg: { code: string | null; declined: boolean; back: Back<NextResponse> },
+  leg: {
+    code: string | null;
+    declined: boolean;
+    kind: 'proceed' | 'declined' | 'unavailable';
+    error: string | null;
+    back: Back<NextResponse>;
+  },
 ): Promise<NextResponse> {
   const { back } = leg;
   if (bound.surface !== 'text') {
@@ -253,6 +284,19 @@ async function completeGoogleBundle(
       'channel sign-in: token burned before the exchange',
     );
     if (!spent.ok) return back('invalid', 'text', 'google');
+  }
+
+  if (leg.kind === 'unavailable') {
+    const told = await textGoogleConnectUnavailable(
+      database,
+      { familyId: bound.familyId, userId: bound.userId },
+      { error: leg.error },
+    );
+    console.info(
+      { familyId: bound.familyId, provider: 'google', outcome: told },
+      'google bundle: connect unavailable',
+    );
+    return back('error', 'text', 'google');
   }
 
   if (leg.declined || !leg.code) return bundleConnectFailed(back, 'denied', bound);

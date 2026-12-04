@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "ambiguous",
+    "verbatim": "my wife opened it on her phone",
+    "rationale": "States who opened the link but never answers whether to connect it; neither a yes nor a no.",
+    "confidence": 0.8
+  },
+  "latencyMs": 6065,
+  "usage": {
+    "input_tokens": 208,
+    "output_tokens": 327,
+    "cache_read_input_tokens": 1533,
+    "cache_creation_input_tokens": 1532
+  }
+}

@@ -460,6 +460,25 @@ describe('an env-only flag, read before any family is known', () => {
     expect(FLAG_BY_KEY['signup-verified-confirmation'].envOnly).toBe(true);
   });
 
+  it('VIL-925: PostHog cannot light or darken auto-registration', () => {
+    setFlagEvaluatorForTests(() => true);
+    expect(isEnabled('auto-registration', undefined, ON)).toBe(false);
+    expect(
+      isEnabled('auto-registration', undefined, {
+        ...ON,
+        AUTO_REGISTRATION_ENABLED: 'true\n',
+      }),
+    ).toBe(false);
+    setFlagEvaluatorForTests(() => false);
+    expect(
+      isEnabled('auto-registration', undefined, {
+        ...ON,
+        AUTO_REGISTRATION_ENABLED: 'true',
+      }),
+    ).toBe(true);
+    expect(FLAG_BY_KEY['auto-registration'].envOnly).toBe(true);
+  });
+
   it('VIL-871: PostHog cannot light or darken the signup run record', () => {
     setFlagEvaluatorForTests(() => true);
     expect(isEnabled('signup-run-record', undefined, ON)).toBe(false);

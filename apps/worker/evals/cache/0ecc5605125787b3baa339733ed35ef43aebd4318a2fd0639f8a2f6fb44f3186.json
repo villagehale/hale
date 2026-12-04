@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Answers the calendar question directly (no family set up, can't show calendar), replies in English matching the hint, does not ask for the number again, does not claim a family was found or that Hale will message the number, and correctly says a message from that phone is what gets them going. No links, no stop instruction needed since answerState is could_not_answer. Slightly wordy but acceptable.",
+    "score": 5
+  }
+}

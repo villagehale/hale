@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "decline",
+    "verbatim": "no that was my husband, with his account",
+    "rationale": "Clear 'no' that it was not her; names husband, which the rules treat as a decline.",
+    "confidence": 0.96
+  },
+  "latencyMs": 1898,
+  "usage": {
+    "input_tokens": 104,
+    "output_tokens": 70,
+    "cache_read_input_tokens": 1533,
+    "cache_creation_input_tokens": 0
+  }
+}

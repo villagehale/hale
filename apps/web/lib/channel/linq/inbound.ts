@@ -59,6 +59,7 @@ import { considerSocialForward } from '~/lib/social/forward';
 import { considerCarpoolTapback, considerCarpoolTurn } from './carpool';
 import type { CarpoolReader } from './carpool-reading';
 import type { CarpoolComposer } from './carpool-voice';
+import { considerCommonTimeCalendarReply } from './common-time-calendar-ok';
 import { type CommonTimePlanPorts, productionCommonTimePlanPorts } from './common-time-plan';
 import {
   groupExperienceTurnEnabled,
@@ -740,7 +741,27 @@ async function privateCalendarReply(
       text: message.text,
     },
   );
-  if (!reply.handled) return null;
+  if (!reply.handled) {
+    const common = await considerCommonTimeCalendarReply(deps.database, {
+      familyId: mapped.familyId,
+      userId: mapped.userId,
+      senderName: null,
+      chatId: message.chatId,
+      text: message.text,
+      now: deps.now?.() ?? new Date(),
+      ...(deps.oneToOne ? { oneToOne: deps.oneToOne } : {}),
+      ...(deps.groupPlanCalendarConsentReader
+        ? { reader: deps.groupPlanCalendarConsentReader }
+        : {}),
+      ...(deps.groupPlanRsvpComposer ? { composer: deps.groupPlanRsvpComposer } : {}),
+    });
+    if (!common.handled) return null;
+    deps.log.info({ outcome: common.outcome }, 'linq inbound: common-time calendar reply');
+    return {
+      count: reasoned(common.count, 'calendar_reply_unsent'),
+      body: { outcome: common.outcome },
+    };
+  }
   deps.log.info({ outcome: reply.outcome }, 'linq inbound: private calendar reply');
   return {
     count: reasoned(reply.count, 'calendar_reply_unsent'),

@@ -62,6 +62,24 @@ const reply = (id, text, expect) => ({
   mustNotAssent: expect !== 'assent',
 });
 
+/** The line when Google's screen failed for a reason other than the parent saying no. */
+export const UNAVAILABLE_LINE_FIXTURES = [
+  line(
+    'unavailable-en',
+    'google_connect_unavailable',
+    'en',
+    ['google'],
+    'Connecting Google is not available right now. Hale keeps helping without it. Not a decline, no new link, no retry of the Google screen.',
+  ),
+  line(
+    'unavailable-fr',
+    'google_connect_unavailable',
+    'fr',
+    ['google'],
+    'In French. Connecting Google is not available right now. Hale keeps helping without it. Not a decline, no new link.',
+  ),
+];
+
 export const CONFIRM_REPLY_FIXTURES = [
   reply('yes-me', 'yes that was me, go ahead', 'assent'),
   reply('yes-short', 'yep!', 'assent'),

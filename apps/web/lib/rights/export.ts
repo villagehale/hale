@@ -71,6 +71,7 @@ const NOT_IN_FAMILY_EXPORT = [
   'google_connect_held',
   'google_connect_confirmed',
   'google_connect_declined',
+  'google_connect_unavailable',
   // VIL-792. That one adult was asked about a date on a page they sent, or said no to it.
   'photo_date_offered',
   'photo_date_declined',
@@ -90,6 +91,7 @@ const OWN_ROWS_IN_EXPORT = [
   'google_connect_held',
   'google_connect_confirmed',
   'google_connect_declined',
+  'google_connect_unavailable',
   'photo_date_offered',
   'photo_date_declined',
 ] as const satisfies readonly (typeof NOT_IN_FAMILY_EXPORT)[number][];

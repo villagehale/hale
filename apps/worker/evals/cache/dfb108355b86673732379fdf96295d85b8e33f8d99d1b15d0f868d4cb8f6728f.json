@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Answers the health emergency first with 911 and the doctor line, asks for the US/Canadian mobile number once since askNow is true, explains why in a few words, says a message from that phone is what gets them going, does not claim a family was found or that Hale will message a number, and includes no link or invented details.",
+    "score": 5
+  }
+}

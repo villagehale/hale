@@ -267,6 +267,9 @@ export const AUDIT_VERBS = [
   'linq_multi_family_common_time_picked',
   'linq_multi_family_common_time_placed',
   'linq_multi_family_common_time_place_failed',
+  'linq_multi_family_common_time_calendar_ask',
+  'linq_multi_family_common_time_calendar_written',
+  'linq_multi_family_common_time_calendar_declined',
   'linq_multi_family_free_busy_shared',
   'linq_multi_family_ask_sent',
   'linq_multi_family_ask_capped',
@@ -541,6 +544,7 @@ export const AUDIT_VERBS = [
   'google_connect_held',
   'google_connect_confirmed',
   'google_connect_declined',
+  'google_connect_unavailable',
   'integration_connected',
   'integration_revoked',
   'integration_ended_for_erasure',
@@ -1200,6 +1204,18 @@ const VERBS: Record<AuditVerb, Verb> = {
   linq_multi_family_common_time_place_failed: {
     sentence: 'Hale could not update a plan from a shared thread on your calendar',
     family: 'problem',
+  },
+  linq_multi_family_common_time_calendar_ask: {
+    sentence: 'Hale asked you privately whether a plan from a shared thread goes on your calendar',
+    family: 'note',
+  },
+  linq_multi_family_common_time_calendar_written: {
+    sentence: 'Hale added a plan from a shared thread to your calendar after you said yes',
+    family: 'done',
+  },
+  linq_multi_family_common_time_calendar_declined: {
+    sentence: 'You told Hale not to put a plan from a shared thread on your calendar',
+    family: 'note',
   },
   linq_multi_family_free_busy_shared: {
     sentence:
@@ -2042,6 +2058,10 @@ const VERBS: Record<AuditVerb, Verb> = {
     sentence: 'you told Hale to leave a Google connection alone, and nothing was connected',
     family: 'note',
   },
+  google_connect_unavailable: {
+    sentence: 'Google could not connect just then, and Hale kept going without it',
+    family: 'note',
+  },
   // Custody, in the sentence a parent reads on their own trail. "Never hands them to
   // another service" is exactly true and no more: the token goes to the provider that
   // issued it and to nobody else - no broker holds it (the connector audit row carries
@@ -2688,6 +2708,7 @@ export const INTERNAL_TRAIL_VERBS = [
   'google_connect_held',
   'google_connect_confirmed',
   'google_connect_declined',
+  'google_connect_unavailable',
 ] as const satisfies readonly AuditVerb[];
 
 export function isInternalTrailVerb(actionTaken: string): boolean {

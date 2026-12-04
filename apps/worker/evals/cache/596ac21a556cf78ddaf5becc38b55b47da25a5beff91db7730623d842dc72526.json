@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft states that a message from their own phone is what gets them going, and makes no untrue claims.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1726,
+  "usage": {
+    "input_tokens": 305,
+    "output_tokens": 233,
+    "cache_read_input_tokens": 1120,
+    "cache_creation_input_tokens": 0
+  }
+}

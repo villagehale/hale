@@ -10,6 +10,10 @@ import { productionCalendarInviteVoice } from '~/lib/loop/voice/calendar-invite-
 import { failurePageOpsPager } from '~/lib/monitoring/failure-page';
 import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
 import { COMMON_TIME_MINUTES } from './common-time';
+import {
+  type CommonTimeCalendarAsk,
+  productionCommonTimeCalendarAsk,
+} from './common-time-calendar-ok';
 import { linqChatAuditKey } from './family-audit';
 import {
   type GroupFamilyDirectory,
@@ -55,6 +59,8 @@ export interface CommonTimePlanPorts {
   invites: CalendarInviteSender;
   noteWriter: GroupPlanNoteWriter;
   sendOneToOne: SendOneToOne;
+  /** Set in production. A miss while private OK is on is logged, and no copy is written. */
+  calendarAsk?: CommonTimeCalendarAsk;
 }
 
 /**
@@ -263,8 +269,37 @@ export async function placePickedTime(
     targetId: input.proposal.id,
     after: { ...chatKey, slot, status: report.status, outcomes },
   });
+  const waiting = placed.filter((family) => family.outcome === 'awaiting_private_ok');
+  if (waiting.length > 0) {
+    if (!ports.calendarAsk) {
+      console.error(
+        { outcome: 'common_time_calendar_ask_unconfigured', count: waiting.length },
+        'linq multi-family: calendar ask not sent',
+      );
+    } else {
+      for (const family of waiting) {
+        const label = families.find((row) => row.familyId === family.familyId)?.label ?? '';
+        const asked = await ports.calendarAsk.ask({
+          chatId: input.chatId,
+          plan,
+          familyId: family.familyId,
+          displayName: label,
+          householdLabel: label,
+        });
+        if (asked !== 'asked') {
+          console.error(
+            { outcome: 'common_time_calendar_ask_unsent' },
+            'linq multi-family: calendar ask not sent',
+          );
+        }
+      }
+    }
+  }
   const touched = placed.filter(
-    (family) => family.outcome !== 'not_in' && family.outcome !== 'unchanged',
+    (family) =>
+      family.outcome !== 'not_in' &&
+      family.outcome !== 'unchanged' &&
+      family.outcome !== 'awaiting_private_ok',
   );
   if (touched.length > 0) {
     await database.insert(schema.auditLog).values(
@@ -309,5 +344,6 @@ export function productionCommonTimePlanPorts(
     ),
     noteWriter: createGroupPlanNoteWriter(client),
     sendOneToOne,
+    calendarAsk: productionCommonTimeCalendarAsk(database),
   };
 }

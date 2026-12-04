@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "assent",
+    "verbatim": "yep!",
+    "rationale": "plain 'yep' answering the yes/no question: it was them and connect it",
+    "confidence": 0.9
+  },
+  "latencyMs": 1849,
+  "usage": {
+    "input_tokens": 97,
+    "output_tokens": 58,
+    "cache_read_input_tokens": 1533,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message answers the request by declining to text the number or send a code, which matches the facts. It does not ask for the number again, and it says a message from that phone is what gets things going, as required. It is in English as the request's language hint suggests. It does not claim a family was found or set up, and it does not say Hale will message the number. The closing 'we're on' is slightly more than the facts state, but nothing is invented. Minor tone issues only.",
+    "score": 5
+  }
+}

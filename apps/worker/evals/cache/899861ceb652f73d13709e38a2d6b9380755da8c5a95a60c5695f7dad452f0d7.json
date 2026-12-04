@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "assent",
+    "verbatim": "yes that was me, go ahead",
+    "rationale": "Plain yes confirming it was them, plus 'go ahead' granting permission to connect.",
+    "confidence": 0.97
+  },
+  "latencyMs": 1974,
+  "usage": {
+    "input_tokens": 104,
+    "output_tokens": 71,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 1533
+  }
+}

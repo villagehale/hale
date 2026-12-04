@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft says their own message from that phone starts or finds the family, so next is carried; it says it won't message the number and claims nothing untrue.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1401,
+  "usage": {
+    "input_tokens": 303,
+    "output_tokens": 68,
+    "cache_read_input_tokens": 1120,
+    "cache_creation_input_tokens": 0
+  }
+}

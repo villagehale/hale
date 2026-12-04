@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Thanks for saying yes. The Google account that just allowed access is already connected here by the other parent, so nothing changed on my end. If you'd like to connect your own Gmail, just ask me for a new link and use your own account."
+  },
+  "latencyMs": 1913,
+  "usage": {
+    "input_tokens": 442,
+    "output_tokens": 77,
+    "cache_read_input_tokens": 1505,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Answers the person's number and kids info in English without asking for the number again, correctly explains that a text from that phone is what sets things up, and invents no dates, prices, links, or claims of setup. Says nothing was set up and does not claim to message the number. Slight issue: it confirms receipt of details and says it will find or start the family from that number, which is consistent with the facts, so only minor deductions.",
+    "score": 5
+  }
+}

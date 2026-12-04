@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Connecter Google (Gmail, Google Calendar) n'est pas possible pour le moment. Pas de souci, je continue de t'aider sans."
+  },
+  "latencyMs": 1620,
+  "usage": {
+    "input_tokens": 266,
+    "output_tokens": 57,
+    "cache_read_input_tokens": 1505,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Answers the soccer signup question first, asks for the US or Canadian mobile number since askNow is true, explains briefly why, and states that a message from that phone is what gets them going. Does not ask for the number again, invent facts, or promise to message a number. Clear, friendly, in English.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Answers the empty message honestly, explains why nothing is set up, asks for a US/Canadian mobile number since askNow is true, says a message from that phone is what gets them going, and does not promise to message a typed number. Language is English matching the request, no link, no invented details, no unnecessary apology. Slight issue: it says the message came through without words, which is accurate, and it does not describe any photo.",
+    "score": 5
+  }
+}

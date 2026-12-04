@@ -110,6 +110,20 @@ describe('parseLinqWebhook', () => {
     expect(parsedGroup.kind === 'group' && parsedGroup.message.isGroup).toBe(true);
   });
 
+  it('stores one sentence when a group post repeats the same text part', () => {
+    const body = received();
+    (body.data as { chat: { is_group: boolean } }).chat.is_group = true;
+    const data = body.data as { parts: unknown[] };
+    data.parts = [
+      { type: 'text', value: 'what should we do this weekend?' },
+      { type: 'text', value: 'what should we do this weekend?' },
+    ];
+    const parsed = parseLinqWebhook(body, FALLBACK);
+    expect(parsed.kind).toBe('group');
+    if (parsed.kind !== 'group') return;
+    expect(parsed.message.text).toBe('what should we do this weekend?');
+  });
+
   it('reads iMessage mentions on a text part, including is_me', () => {
     const body = received();
     (body.data as { chat: { is_group: boolean } }).chat.is_group = true;

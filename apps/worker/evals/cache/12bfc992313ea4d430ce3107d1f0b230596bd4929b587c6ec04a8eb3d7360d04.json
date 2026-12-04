@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft states email stop, scope to this address only, and that SMS stop when they say so from their phone; all required meanings present and nothing untrue claimed.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1004,
+  "usage": {
+    "input_tokens": 343,
+    "output_tokens": 73,
+    "cache_read_input_tokens": 1120,
+    "cache_creation_input_tokens": 0
+  }
+}
