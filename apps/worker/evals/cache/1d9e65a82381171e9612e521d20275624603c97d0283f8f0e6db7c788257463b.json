@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "That sounds exhausting. Another night with nobody sleeping is rough, and I'm sorry you're in it. I'm Hale, a family AI agent that helps carry the mental load: signups, scheduling, logistics and remembering. Your message reached me from an email address, not a phone number, so I don't know whose family this is yet and nothing is set up here. Which US or Canadian mobile number is yours? A message sent to me from that phone itself is what finds or starts your family. A number typed in this thread won't do it, and I won't message a number typed here."
+  },
+  "latencyMs": 2440,
+  "usage": {
+    "input_tokens": 267,
+    "output_tokens": 191,
+    "cache_read_input_tokens": 1394,
+    "cache_creation_input_tokens": 0
+  }
+}

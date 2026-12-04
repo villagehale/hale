@@ -14,7 +14,7 @@ import {
 import { type ReplyLanguage, certainLanguageHint } from '~/lib/channel/language';
 import type { MomentUnwrittenReason } from '~/lib/channel/off-domain/moment-reply';
 import { loadCronSkill } from '~/lib/cron/skill';
-import { linksOutside, noteLinkGate } from '~/lib/format/link-shape';
+import { foreignLinks, noteLinkGate, wordsAsHandsetReads } from '~/lib/format/link-shape';
 import type { ConnectorProvider } from '~/lib/integrations/google-oauth';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import {
@@ -166,7 +166,13 @@ export function acceptSaidLine(text: string, input: SaidLineInput): string | nul
   // The meaning itself is not matched here. The writer asks the convey judge.
   if (!(input.mustConvey ?? []).every((key) => key in input.facts)) return null;
   // A required fact is code's own text (Hale's site, its email): a link only as that word.
-  if (linksOutside(body, required).length > 0) {
+  // foreignLinks treats Hale after a CJK full stop as a sentence ("停了。Hale"), which
+  // linksOutside reads as one host because the name is unspaced from the sentence.
+  const allowed = new Set(required.flatMap(wordsAsHandsetReads).map((word) => word.toLowerCase()));
+  const stray = foreignLinks(body, { handed: [], words: required, email: null }).filter(
+    (word) => !allowed.has(word.toLowerCase()),
+  );
+  if (stray.length > 0) {
     noteLinkGate('said-line', 'refused');
     return null;
   }

@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": true,
+    "text": "Thanks, got it: 416.555.0100 and two kids, 4 and 6. Just so you know, a number typed here doesn't set anything up, and I won't message it. What gets you going is a text sent to me from that phone itself. Once I hear from that number, I can find or start your family from there."
+  },
+  "latencyMs": 2698,
+  "usage": {
+    "input_tokens": 275,
+    "output_tokens": 109,
+    "cache_read_input_tokens": 1394,
+    "cache_creation_input_tokens": 0
+  }
+}

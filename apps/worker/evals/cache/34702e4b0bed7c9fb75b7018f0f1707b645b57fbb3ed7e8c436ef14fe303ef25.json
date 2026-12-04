@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "Bonjour, ici Hale, un agent IA qui aide les familles avec les inscriptions, les horaires et la logistique. Pour les cours pour adultes, non: je m'occupe seulement des activités des enfants. Pour que je puisse retrouver ta famille, j'ai besoin de savoir quel est ton numéro de mobile (US ou Canada). Ton message m'est arrivé depuis une adresse e-mail et non un numéro, donc je ne sais pas encore de quelle famille il s'agit et rien n'est en place ici. Ce qui marche: m'écrire depuis ce téléphone directement. C'est ce message-là qui permet de retrouver ou de démarrer ta famille. Un numéro écrit ici ne suffit pas, et je n'écris pas à un numéro tapé dans cette conversation."
+  },
+  "latencyMs": 3757,
+  "usage": {
+    "input_tokens": 326,
+    "output_tokens": 296,
+    "cache_read_input_tokens": 1394,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -17,11 +17,15 @@ const accountHeldMock = vi.fn();
 const holdNameMock = vi.fn();
 const kickMock = vi.fn();
 const freshMock = vi.fn();
+const unavailableMock = vi.fn();
 const settleSupersededMock = vi.fn();
 const burnMock = vi.fn();
 
 vi.mock('~/lib/channel/connect/fresh-link', () => ({
   textFreshConnectorLink: (...a: unknown[]) => freshMock(...a),
+}));
+vi.mock('~/lib/integrations/google-connect-unavailable', () => ({
+  textGoogleConnectUnavailable: (...a: unknown[]) => unavailableMock(...a),
 }));
 vi.mock('~/auth', () => ({ auth: () => authMock() }));
 vi.mock('~/lib/db', () => ({ db: () => ({}) }));
@@ -95,6 +99,12 @@ async function callCallbackDenied(state: string) {
   return GET(new Request(`http://localhost/api/integrations/callback?${qs}`) as never);
 }
 
+async function callCallbackError(state: string, error: string) {
+  const { GET } = await import('~/app/api/integrations/callback/route');
+  const qs = new URLSearchParams({ error, state }).toString();
+  return GET(new Request(`http://localhost/api/integrations/callback?${qs}`) as never);
+}
+
 function location(res: Response): string {
   return res.headers.get('location') ?? '';
 }
@@ -130,6 +140,7 @@ beforeEach(() => {
     holdNameMock,
     kickMock,
     freshMock,
+    unavailableMock,
     settleSupersededMock,
     burnMock,
   ]) {
@@ -142,6 +153,7 @@ beforeEach(() => {
   vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
   vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
   vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+  vi.stubEnv('GOOGLE_CONNECT_CAP_ENABLED', 'false');
   freshMock.mockResolvedValue('not_enrolled');
   settleSupersededMock.mockResolvedValue('revoked');
   kickMock.mockResolvedValue({ outcome: 'completed' });
@@ -430,5 +442,45 @@ describe('GET /api/integrations/callback — the one Google link (VIL-721)', () 
     expect(saveConnectionMock).toHaveBeenCalledTimes(1);
     expect(noticeMock.mock.calls[0]?.[1]).toMatchObject({ provider: 'gcal' });
     expect(noticeMock.mock.calls[0]?.[1]).not.toHaveProperty('fromBundle');
+  });
+
+  it('a Google error other than access_denied is still a decline while the cap flag is off', async () => {
+    freshMock.mockResolvedValue('sent');
+    const res = await callCallbackError(await bundleState(), 'server_error');
+
+    expect(location(res)).toBe(
+      'https://app.example.com/connected?provider=google&status=denied&fresh=sent',
+    );
+    expect(freshMock).toHaveBeenCalledTimes(1);
+    expect(unavailableMock).not.toHaveBeenCalled();
+    expect(exchangeMock).not.toHaveBeenCalled();
+  });
+
+  it('access_denied stays a decline and a fresh link when the cap flag is on', async () => {
+    vi.stubEnv('GOOGLE_CONNECT_CAP_ENABLED', 'true');
+    freshMock.mockResolvedValue('sent');
+    const res = await callCallbackDenied(await bundleState());
+
+    expect(location(res)).toContain('status=denied');
+    expect(freshMock).toHaveBeenCalledTimes(1);
+    expect(unavailableMock).not.toHaveBeenCalled();
+    expect(exchangeMock).not.toHaveBeenCalled();
+  });
+
+  it('a non-decline Google error tells the parent and mints no link when the cap flag is on', async () => {
+    vi.stubEnv('GOOGLE_CONNECT_CAP_ENABLED', 'true');
+    unavailableMock.mockResolvedValue('sent');
+    const res = await callCallbackError(await bundleState(), 'server_error');
+
+    expect(location(res)).toBe('https://app.example.com/connected?provider=google&status=error');
+    expect(location(res)).not.toContain('fresh=');
+    expect(freshMock).not.toHaveBeenCalled();
+    expect(exchangeMock).not.toHaveBeenCalled();
+    expect(saveConnectionMock).not.toHaveBeenCalled();
+    expect(unavailableMock).toHaveBeenCalledWith(
+      expect.anything(),
+      { familyId: FAMILY, userId: MINTER },
+      { error: 'server_error' },
+    );
   });
 });

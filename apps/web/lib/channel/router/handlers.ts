@@ -3,6 +3,7 @@ import { askPolicyTiersEnabled } from '@hale/worker/autonomy-gate';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { answeredOnTheSameChannel, handleEveningCheckInReply } from '~/lib/channel/checkin/reply';
 import type { EveningRequestReader } from '~/lib/channel/checkin/request';
+import { loadCalendarYesGrounding } from '~/lib/channel/coach/calendar-yes-grounding';
 import { writeConnectorRevokeReply } from '~/lib/channel/connect/copy';
 import {
   type ConnectOfferTarget,
@@ -40,6 +41,7 @@ import {
   handleParentCallNameReply,
   parentNameConfirmPending,
 } from '~/lib/channel/identity/parent-call-name';
+import { inboundPhotoDatesEnabled } from '~/lib/channel/inbound-photo-dates';
 import { threadOnboardingV2Enabled } from '~/lib/channel/intake/thread-onboarding-v2';
 import { walkDisconnectProviders, walkHandOffOf } from '~/lib/channel/intake/walk-hand-off';
 import {
@@ -260,6 +262,32 @@ export function approvalHandler(spine: ApprovalSpine): DeterministicHandler {
         })
       ) {
         return { claimed: true, outcome: 'group_member_not_authorized', reply: null };
+      }
+
+      // VIL-896. A yes on a private calendar draft, with no calendar connected, is
+      // the turn the coach already answers: the add is still a draft, and a
+      // calendar can be connected. Claiming here would approve and send nothing.
+      // A connected or paused calendar still approves. A read that fails is logged
+      // and still approves — unread is not "not connected". Dark turns never read
+      // the rows.
+      if (
+        resolved.polarity === 'yes' &&
+        inboundPhotoDatesEnabled() &&
+        !(await familyGroupTurn(database, ctx))
+      ) {
+        const pending = await spine.listPending(database, ctx.familyId);
+        const target = pending.find((action) => action.actionId === resolved.questionId);
+        if (target?.actionType === 'calendar_add' && target.groupPlan !== true) {
+          const read = await loadCalendarYesGrounding(database, ctx.familyId);
+          if (read.status === 'unavailable') {
+            console.error(
+              { fault: read.fault, reason: 'unavailable' },
+              'approval: calendar yes state unread',
+            );
+          } else if (read.status === 'grounded' && read.fact.calendar === 'not_connected') {
+            return { claimed: false };
+          }
+        }
       }
 
       const outcome = await resolveApproval(

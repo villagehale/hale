@@ -42,12 +42,21 @@ export type ReplyIntentOrigin = { kind: 'parent_text' } | { kind: 'google' } | {
  * it ran. Kept off {@link IntentReading}, which is the consent record's shape. */
 export type ReplyIntentResult = IntentReading & { candidateRefusal: ClearanceRefusal | null };
 
+/** A skill appended after reply-intent. Intake does not set this, so its prompt stays reply-intent. */
+export type ReplyIntentAddendum = 'google-connect-intent';
+
 export interface ReplyIntentReader {
   read(input: {
     question: string;
     reply: string;
     origin: ReplyIntentOrigin;
+    addendum?: ReplyIntentAddendum;
   }): Promise<ReplyIntentResult>;
+}
+
+/** The system string the reader and the confirm eval both send. */
+export function replyIntentSystem(base: string, addendum: string | null): string {
+  return addendum === null ? base : `${base}\n\n${addendum}`;
 }
 
 const INTENTS = ['assent', 'decline', 'ambiguous'] as const satisfies readonly ReplyIntent[];
@@ -110,6 +119,8 @@ export function createReplyIntentReader(
   return {
     async read(input) {
       const skill = await loadCronSkill('reply-intent');
+      const extra = input.addendum ? await loadCronSkill(input.addendum) : null;
+      const system = replyIntentSystem(skill.instructions, extra?.instructions ?? null);
       const mode =
         deps.modelMode ?? parseModelMode(process.env.HALE_REPLY_INTENT_MODEL_MODE, 'reply intent');
       const decision =
@@ -121,7 +132,7 @@ export function createReplyIntentReader(
             {
               state: { question: input.question, reply: input.reply },
               question: 'intent',
-              instructions: `${skill.instructions}\n\nClassify the reply in state using exactly one of the three criteria.`,
+              instructions: `${system}\n\nClassify the reply in state using exactly one of the three criteria.`,
               criteria: JEV_CRITERIA,
             },
             decision.cleared,
@@ -143,7 +154,7 @@ export function createReplyIntentReader(
       const { value } = await forceToolJson({
         client,
         lane: pickLane(skill.meta.task),
-        system: skill.instructions,
+        system,
         userMessage: intentUserMessage(input),
         toolName: 'intent',
         toolDescription: "Return how the parent's reply reads.",

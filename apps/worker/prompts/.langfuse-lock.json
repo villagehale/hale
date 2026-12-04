@@ -137,7 +137,7 @@
   "judges/email-handle-reply": {
     "name": "judges/email-handle-reply",
     "version": null,
-    "sha256": "d6e9ad3845468beb56458023db74f9983813cc53cd96fa352a5e07ff21a0e325"
+    "sha256": "407329c16286c05fcd947e00bec66a2f988acda812422598367eaa0bb8548167"
   },
   "judges/first-text-friend": {
     "name": "judges/first-text-friend",
@@ -173,6 +173,11 @@
     "name": "judges/group-conflict-alert",
     "version": null,
     "sha256": "83c8909fd6b63c19fffde0ae605ae4fe8e59b97109f0b77c434b6590b9e4de77"
+  },
+  "judges/group-kat-voice": {
+    "name": "judges/group-kat-voice",
+    "version": null,
+    "sha256": "51e6569a7ad39b861c5d714895c9da45de48e40d478d99c0f6b5917252af9418"
   },
   "judges/group-lists": {
     "name": "judges/group-lists",

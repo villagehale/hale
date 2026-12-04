@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "ambiguous",
+    "verbatim": "ok thanks",
+    "rationale": "'ok thanks' only acknowledges the message and does not clearly answer whether it was them or whether to connect",
+    "confidence": 0.93
+  },
+  "latencyMs": 1679,
+  "usage": {
+    "input_tokens": 99,
+    "output_tokens": 74,
+    "cache_read_input_tokens": 1533,
+    "cache_creation_input_tokens": 0
+  }
+}

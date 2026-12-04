@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": true,
+    "text": "Thanks for the number. I'm sorry, I can't tell you what's on your calendar, because I don't have anything set up for you here and I don't know whose family this is yet. A number typed in this thread doesn't connect me to your family, and I won't message it. What gets you going is sending me a message from that phone itself, since that's how I find or start your family. Once you do, I can help from there."
+  },
+  "latencyMs": 2473,
+  "usage": {
+    "input_tokens": 283,
+    "output_tokens": 136,
+    "cache_read_input_tokens": 1394,
+    "cache_creation_input_tokens": 0
+  }
+}

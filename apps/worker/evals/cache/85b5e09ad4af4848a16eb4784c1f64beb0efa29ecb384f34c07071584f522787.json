@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "ambiguous",
+    "verbatim": "my wife opened it on her phone",
+    "rationale": "Says someone else opened it but gives no clear yes or no to the question; the system prompt says this stays ambiguous.",
+    "confidence": 0.9
+  },
+  "latencyMs": 1632,
+  "usage": {
+    "input_tokens": 104,
+    "output_tokens": 82,
+    "cache_read_input_tokens": 1536,
+    "cache_creation_input_tokens": 0
+  }
+}

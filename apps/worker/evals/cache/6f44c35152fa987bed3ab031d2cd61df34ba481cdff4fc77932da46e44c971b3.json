@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Answers the restart first in English, says Hale is back in the thread, explains the email-versus-phone gap in a few plain words, asks for the US or Canadian mobile number since askNow is true and none was given, and states that a message from that phone is what gets them going. It does not invent facts or promise texts, and it does not ask for a number the person already gave.",
+    "score": 5
+  }
+}

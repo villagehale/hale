@@ -11,6 +11,7 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { forceToolJson } from '~/lib/pipeline/structured';
+import { linqGroupCalendarPrivateOkEnabled } from './config';
 
 /**
  * VIL-455 (T13) — a plan made in a multi-family group lands on each family's calendar.
@@ -355,7 +356,9 @@ export type FamilyFanOutOutcome =
   | 'not_in'
   | 'placement_failed'
   | 'invite_failed'
-  | 'cancel_failed';
+  | 'cancel_failed'
+  /** The family said they are in. The calendar copy waits for their 1:1 OK. */
+  | 'awaiting_private_ok';
 
 export interface FamilyFanOutResult {
   familyId: string;
@@ -478,6 +481,10 @@ async function driveOne(
     const invite = await sendInvite(deps, family.familyId, eventId, 'CANCEL');
     if (!inviteDelivered(invite)) return fail('cancel_failed', invite);
     return { ...base, outcome: 'cancelled', invite };
+  }
+
+  if (linqGroupCalendarPrivateOkEnabled()) {
+    return { ...base, outcome: 'awaiting_private_ok' };
   }
 
   let write: CopyWrite;

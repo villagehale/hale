@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft asks for their mobile number but never says their own message from that phone is what gets things going; also claims it will watch their area.",
+    "conveys": "no",
+    "untrue": "yes"
+  },
+  "latencyMs": 1273,
+  "usage": {
+    "input_tokens": 229,
+    "output_tokens": 63,
+    "cache_read_input_tokens": 1120,
+    "cache_creation_input_tokens": 0
+  }
+}

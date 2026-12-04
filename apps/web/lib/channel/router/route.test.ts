@@ -9489,6 +9489,7 @@ describe('one answer as several bubbles on a 1:1 iMessage chat', () => {
   );
 
   it('lit, a group turn is not lit for bubbles', async () => {
+    vi.stubEnv('LINQ_GROUP_KAT_VOICE_ENABLED', '');
     const { h, coach } = bubbleTurn(
       { reply: 'Swim is Saturday at 10.' },
       { context: { body: 'hale what is on saturday', reply: IMESSAGE, inGroup: true } },
@@ -9497,7 +9498,22 @@ describe('one answer as several bubbles on a 1:1 iMessage chat', () => {
     await routeChannelMessage(h.deps, job({ in_group: true }));
 
     expect(coach.turns[0]).not.toHaveProperty('replyBubbles');
+    expect(coach.turns[0]).not.toHaveProperty('groupKatVoice');
     expect(h.transport.bodies()).toEqual(['Swim is Saturday at 10.']);
+  });
+
+  it('Kat voice on: a group iMessage turn splits into the bubbles the coach wrote', async () => {
+    vi.stubEnv('LINQ_GROUP_KAT_VOICE_ENABLED', 'true');
+    const { h, coach } = bubbleTurn(
+      { reply: 'Saturday morning at the park.\nHome before the nap.' },
+      { context: { body: 'hale what should we do saturday', reply: IMESSAGE, inGroup: true } },
+    );
+
+    await routeChannelMessage(h.deps, job({ in_group: true }));
+
+    expect(coach.turns[0]?.replyBubbles).toBe(true);
+    expect(coach.turns[0]?.groupKatVoice).toBe(true);
+    expect(h.transport.bodies()).toEqual(['Saturday morning at the park.', 'Home before the nap.']);
   });
 
   it('writes what the answer promised against the LAST bubble', async () => {

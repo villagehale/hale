@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "draft states email stops and phone texts stop only when they reply from that phone, with no false claims",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1739,
+  "usage": {
+    "input_tokens": 281,
+    "output_tokens": 243,
+    "cache_read_input_tokens": 1120,
+    "cache_creation_input_tokens": 0
+  }
+}

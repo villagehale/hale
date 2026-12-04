@@ -1,0 +1,23 @@
+{
+  "value": {
+    "reply": "No problem, Dana. Whenever you're ready, the link is there. Google shares the whole inbox and calendar with me, but I only keep what's about Maya, never send email, and never change your events. Want reminders for the swim class on Saturdays at 10:00 or story time on Tuesdays at 10:30?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "googleLater": true,
+    "connectGoogle": null,
+    "handOff": null
+  },
+  "latencyMs": 1800,
+  "usage": {
+    "input_tokens": 896,
+    "output_tokens": 340,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 4194
+  }
+}

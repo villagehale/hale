@@ -1,5 +1,5 @@
 import { type Database, householdFamilyEvent, schema } from '@hale/db';
-import { type SQL, and, asc, eq, isNotNull, isNull, lte, sql } from 'drizzle-orm';
+import { type SQL, and, asc, desc, eq, isNotNull, isNull, lte, ne, sql } from 'drizzle-orm';
 import { noteGroupChatMemberAdded } from '~/lib/analytics/product-hooks';
 import { knownHouseholdTimezone } from '~/lib/channel/household-timezone';
 import { acceptReplyLanguage } from '~/lib/channel/language';
@@ -16,7 +16,7 @@ import {
   sharedListTurnModel,
   withSharedListLock,
 } from '~/lib/channel/lists/shared-group-lists';
-import { outboundLineFrom, sendLinqChatMessage } from '~/lib/channel/outbound-transport';
+import { outboundLineFrom } from '~/lib/channel/outbound-transport';
 import { isParentRole } from '~/lib/channel/role-scope';
 import { type SpokenLineRequest, speak as speakLine } from '~/lib/channel/spoken-line';
 import { normalizePhoneE164 } from '~/lib/channels/phone';
@@ -42,6 +42,7 @@ import {
   latestFreeBusyRows,
   withdrawFreeBusyConsent,
 } from './free-busy-consent';
+import { chatFloorAllows, sendFlooredChatMessage } from './group-audience';
 import type { GroupFamilyDirectory } from './group-plan-invites';
 import {
   type PrivateAsideModel,
@@ -278,6 +279,19 @@ async function sendOnce(
     });
     return 'refused_text';
   }
+  const floor = await chatFloorAllows(database, {
+    chatId: input.chatId,
+    recipientUserId: input.parentUserId,
+    lineClass: 'reply',
+    listChatHandles: listLinqParticipantHandles,
+  });
+  if (!floor.allowed) {
+    console.info(
+      { outcome: 'multi_family_line_held', reason: floor.reason },
+      'linq multi-family: the floor held the line, nothing sent',
+    );
+    return 'not_sent';
+  }
   const [claimed] = await database
     .insert(schema.channelMessages)
     .values({
@@ -298,7 +312,10 @@ async function sendOnce(
   try {
     const sent = input.send
       ? await input.send({ chatId: input.chatId, text: input.text })
-      : await sendLinqChatMessage({ chatId: input.chatId, text: input.text });
+      : await sendFlooredChatMessage(floor.pass, 'reply', {
+          chatId: input.chatId,
+          text: input.text,
+        });
     await database
       .update(schema.channelMessages)
       .set({ providerMessageId: sent.providerMessageId })
@@ -413,6 +430,7 @@ async function recordInbound(
       providerChatId: input.chatId,
       status: 'delivered',
       body: input.text,
+      inGroup: true,
       sentAt: input.receivedAt,
       handedOffAt: input.now,
     })
@@ -431,6 +449,31 @@ async function recordInbound(
     targetId: id,
   });
   return id;
+}
+
+/** Earlier lines in this chat, not the line being read. The current post is `text`. */
+async function priorGroupLines(
+  database: Database,
+  chatId: string,
+  providerMessageId: string,
+): Promise<string[]> {
+  const rows = await database
+    .select({ body: schema.channelMessages.body })
+    .from(schema.channelMessages)
+    .where(
+      and(
+        eq(schema.channelMessages.providerChatId, chatId),
+        eq(schema.channelMessages.direction, 'in'),
+        ne(schema.channelMessages.providerMessageId, providerMessageId),
+        isNotNull(schema.channelMessages.body),
+      ),
+    )
+    .orderBy(desc(schema.channelMessages.sentAt))
+    .limit(6);
+  return rows
+    .map((row) => row.body?.trim() ?? '')
+    .filter((text) => text.length > 0)
+    .reverse();
 }
 
 export async function joinFamilyToSharedGroup(
@@ -1211,12 +1254,21 @@ function asideReachedFamily(out: PrivateAsideOutcome): boolean {
 async function privateAsideFor(
   database: Database,
   deps: { model: PrivateAsideModel; sendOneToOne: SendOneToOne },
-  input: { chatId: string; inboundId: string; text: string; senderFamilyId: string },
+  input: {
+    chatId: string;
+    inboundId: string;
+    text: string;
+    senderFamilyId: string;
+    prior: readonly string[];
+  },
 ): Promise<AsideTurn> {
   try {
     const out = await runPrivateAside(database, deps, {
-      ...input,
-      recent: [{ from: 'member', text: input.text }],
+      chatId: input.chatId,
+      inboundId: input.inboundId,
+      text: input.text,
+      senderFamilyId: input.senderFamilyId,
+      recent: input.prior.map((text) => ({ from: 'member' as const, text })),
       language: null,
     });
     return { outcome: out.outcome, delivered: asideReachedFamily(out) };
@@ -1678,7 +1730,9 @@ export async function takeMultiFamilyTurn(
     : 'guest';
   if (!inbound) return { handled: true, outcome: 'duplicate', count: 'duplicate' };
 
-  const context = sharedThreadContext([input.text]);
+  const context = sharedThreadContext(
+    await priorGroupLines(database, input.chatId, input.providerMessageId),
+  );
   await audit(database, {
     familyId,
     actor: userId,
@@ -2008,6 +2062,7 @@ export async function takeMultiFamilyTurn(
           inboundId: inbound,
           text: input.text,
           senderFamilyId: channel.familyId,
+          prior: context.threadTexts,
         })
       : undefined;
   const logFallthrough = (why: string, aside: AsideTurn | undefined) => {

@@ -48,6 +48,7 @@ describe('shared group line input', () => {
   it('refuses a private token, a URL, and a second question', () => {
     const answer = sharedGroupLineInput({ kind: 'answer', lookup: null }, 'en');
     expect(sharedLineUsable('Saturday at the pool the thread already named.', answer)).toBe(true);
+    expect(sharedLineUsable('Saturday morning at the park?', answer)).toBe(true);
     expect(sharedLineUsable('Zephyrina has soccer', answer, ['Zephyrina'])).toBe(false);
     expect(sharedLineUsable('See https://example.com', answer)).toBe(false);
     expect(sharedLineUsable('Are you in? What time?', answer)).toBe(false);
