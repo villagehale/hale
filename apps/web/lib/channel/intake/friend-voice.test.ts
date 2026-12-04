@@ -88,6 +88,33 @@ describe('friend voice brief', () => {
     );
   });
 
+  it('appends the registration opening only when this turn already read the page (VIL-943)', async () => {
+    const opening =
+      'Toronto Winter 2027 registration opens Tue Dec 8 at 7 a.m. for Toronto and East York.\nhttps://www.toronto.ca/explore-enjoy/recreation/registration/';
+    const without = await friendVoiceSystem({ step: 'ack' }, false);
+    const addendum = (await loadCronSkill('onboarding-registration-opening')).instructions;
+    expect(without.system).not.toContain(addendum);
+    expect(
+      (await friendVoiceSystem({ step: 'ack', registrationOpening: opening }, false)).system,
+    ).toBe(`${without.system}\n\n${addendum}`);
+    const facts = (input: FriendVoiceInput) =>
+      (friendVoiceContext(input) as { facts: Record<string, unknown> }).facts;
+    expect(facts(blank({ step: 'ack' }))).not.toHaveProperty('registrationOpening');
+    expect(facts(blank({ step: 'ack', registrationOpening: opening })).registrationOpening).toBe(
+      opening,
+    );
+    const refused = judgeFriendReply(
+      "Got it, no Gmail. The date hasn't been posted yet. Want me to connect your calendar?",
+      blank({
+        step: 'email',
+        parentWords: 'when does registration open for the city swim lessons?',
+        registrationOpening: opening,
+      }),
+    );
+    expect(refused.ok).toBe(false);
+    if (!refused.ok) expect(refused.kinds).toContain('registration_unposted');
+  });
+
   it('appends the household-group skill only when the fact rides; other turns keep their bytes (VIL-566)', async () => {
     const base = (await loadOnboardingFriendSkill()).instructions;
     const group = (await loadCronSkill('household-group')).instructions;

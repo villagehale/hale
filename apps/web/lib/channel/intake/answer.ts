@@ -17,6 +17,11 @@ import type { ExtractedChild } from './extract';
 import { groundUserMessage } from './ground-message';
 import { groundCurrentSource, groundPlaceOf, liveLookupReplyFromNotes } from './live-lookup';
 import {
+  type IntakeLiveRegistrationPort,
+  intakeAsksLiveOpening,
+  readIntakeLiveRegistration,
+} from './live-registration';
+import {
   deidentifyOfficialQuery,
   notesGroundADate,
   officialPageReplyFromNotes,
@@ -144,8 +149,9 @@ export const OWED_LINES = [
 export type OwedLine = (typeof OWED_LINES)[number];
 
 export type IntakeAnswerOutcome =
-  /** The whole message: the answer, then Hale's question again in different words. */
-  | { status: 'answered'; body: string }
+  /** The whole message: the answer, then Hale's question again in different words.
+   * `registration` is the city's live opening: the page goes out as its own message. */
+  | { status: 'answered'; body: string; registration?: true }
   /** Not a question. The caller's own reply is the right one and this cost one call. */
   | { status: 'nothing_to_answer' }
   /**
@@ -175,6 +181,12 @@ export interface IntakeAnswerInput {
    */
   postalCode?: string | null;
   /**
+   * The family this turn already belongs to, when intake has provisioned. Used
+   * only to remember the opening the page stated. Never handed to the model.
+   */
+  familyId?: string | null;
+  parentUserId?: string | null;
+  /**
    * The session's stored language, when intake has one. Null means the rec-morning
    * line is written in the language of `parentWords`, not English.
    */
@@ -195,8 +207,23 @@ export interface IntakeAnswerInput {
   answerOnly?: true;
 }
 
+export interface IntakeRegistrationAsk {
+  parentWords: string;
+  postalCode: string | null;
+  language: ReplyLanguage | null;
+  now: Date;
+  familyId: string | null;
+  parentUserId: string | null;
+}
+
 export interface IntakeAnswerComposer {
   compose(input: IntakeAnswerInput): Promise<IntakeAnswerOutcome>;
+  /**
+   * VIL-943. The city's live registration opening when this text asks for it.
+   * Null when it does not, the read did not finish, or this composer has no
+   * live read. Absence of the method is `not_configured` on the machine.
+   */
+  registrationAnswer?(input: IntakeRegistrationAsk): Promise<string | null>;
 }
 
 /**
@@ -391,7 +418,24 @@ async function answerFromOfficialPages(
   client: AgentClient,
   input: IntakeAnswerInput,
   ownTown: CityOpeningFacts | null,
+  live: IntakeLiveRegistrationPort | undefined,
 ): Promise<IntakeAnswerOutcome> {
+  // VIL-943: the city's own page, read the way the coach reads it, before a
+  // web search that cannot see that page and answers "not posted".
+  if (live && input.postalCode) {
+    const read = await readIntakeLiveRegistration(live, {
+      postal: input.postalCode,
+      parentWords: input.parentWords,
+      language: input.language ?? null,
+      now: new Date(),
+      familyId: input.familyId ?? null,
+      parentUserId: input.parentUserId ?? null,
+    });
+    if (read.status === 'answered') {
+      return { status: 'answered', body: read.body, registration: true };
+    }
+    if (read.status === 'silent') return { status: 'nothing_to_answer' };
+  }
   if (ownTown !== null) {
     const own = await answerFromOwnTownOpening(ownTown, input);
     if (own !== null) return own;
@@ -470,6 +514,7 @@ type OwnTownRead = () => Promise<CityOpeningFacts | null>;
 export function createIntakeAnswerComposer(
   client: AgentClient,
   ownTownOpening: IntakeOwnTownOpening,
+  live?: IntakeLiveRegistrationPort,
 ): IntakeAnswerComposer {
   /** VIL-684: the opening of the parent's own town (the line the family is later told),
    * read at most once a turn; null with none on file. */
@@ -515,15 +560,41 @@ export function createIntakeAnswerComposer(
       const ownTownFirst =
         recMorningIntakeAsksOwnTown({ parentWords: input.parentWords, postal: input.postalCode }) &&
         (await ownTown()) !== null;
-      const recMorning = ownTownFirst
-        ? null
-        : await writeRecMorningIntakeReply({
-            parentWords: input.parentWords,
-            pendingAsk: input.pendingAsk,
-            postal: input.postalCode,
-            language: input.language ?? null,
-          });
+      // VIL-943. An opening-date question with the live read is not the hand
+      // catalog's to answer. A past season there is not "not posted".
+      const liveFirst =
+        live !== undefined &&
+        typeof input.postalCode === 'string' &&
+        input.postalCode.trim() !== '' &&
+        intakeAsksLiveOpening(input.parentWords, input.postalCode);
+      const recMorning =
+        ownTownFirst || liveFirst
+          ? null
+          : await writeRecMorningIntakeReply({
+              parentWords: input.parentWords,
+              pendingAsk: input.pendingAsk,
+              postal: input.postalCode,
+              language: input.language ?? null,
+            });
       if (recMorning !== null) return { status: 'answered', body: recMorning };
+
+      // The model's read of the ask cannot outrank the city's page. A keyword
+      // opening with a postal is answered here, or left unsent when the page
+      // was not read. It is never handed to a writer that can say "not posted".
+      if (!input.answerOnly && live && liveFirst && input.postalCode) {
+        const read = await readIntakeLiveRegistration(live, {
+          postal: input.postalCode,
+          parentWords: input.parentWords,
+          language: input.language ?? null,
+          now: new Date(),
+          familyId: input.familyId ?? null,
+          parentUserId: input.parentUserId ?? null,
+        });
+        if (read.status === 'answered') {
+          return { status: 'answered', body: read.body, registration: true };
+        }
+        if (read.status === 'silent') return { status: 'nothing_to_answer' };
+      }
 
       // Loaded INSIDE the fallback boundary, like intake-voice's: this sits in the
       // middle of a stranger's first conversation, and no deploy problem is worth
@@ -553,7 +624,23 @@ export function createIntakeAnswerComposer(
         return unavailable('model_failed', message(err));
       }
 
-      return screenedForTheHealthLine(value, await answerTheRead(client, value, input, ownTown));
+      return screenedForTheHealthLine(
+        value,
+        await answerTheRead(client, value, input, ownTown, live),
+      );
+    },
+    async registrationAnswer(ask) {
+      if (!live || !ask.postalCode) return null;
+      if (!intakeAsksLiveOpening(ask.parentWords, ask.postalCode)) return null;
+      const read = await readIntakeLiveRegistration(live, {
+        postal: ask.postalCode,
+        parentWords: ask.parentWords,
+        language: ask.language,
+        now: ask.now,
+        familyId: ask.familyId,
+        parentUserId: ask.parentUserId,
+      });
+      return read.status === 'answered' ? read.body : null;
     },
   };
 }
@@ -568,6 +655,7 @@ async function answerTheRead(
   value: z.infer<typeof answerSchema>,
   input: IntakeAnswerInput,
   ownTown: OwnTownRead,
+  live: IntakeLiveRegistrationPort | undefined,
 ): Promise<IntakeAnswerOutcome> {
   if (input.answerOnly && (value.askKind === 'program_dates' || value.askKind === 'current_source'))
     return unavailable('unusable', 'answer_alone_not_searched');
@@ -576,7 +664,7 @@ async function answerTheRead(
     // wording) is answered from it, so the answer mid-signup is the date the family is
     // later told; any other is searched.
     case 'program_dates':
-      return answerFromOfficialPages(client, input, await ownTown());
+      return answerFromOfficialPages(client, input, await ownTown(), live);
     case 'current_source':
       return answerFromCurrentSource(client, input);
     case 'cheer_up':
