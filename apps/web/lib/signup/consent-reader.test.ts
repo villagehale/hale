@@ -63,11 +63,28 @@ afterEach(() => {
 });
 
 describe('signup consent reader (mocked model)', () => {
-  it('passes the offer and its sessions with the parent text, and no child data', () => {
+  it('passes the offer and its sessions with the parent text, and no child id', () => {
     const body = JSON.parse(signupConsentUserMessage({ text: 'yes', offer: OFFER }));
     expect(body.offer.sessions.map((s: { id: string }) => s.id)).toEqual(['tue-1630', 'wed-1000']);
     expect(body.offer.registrationUrl).toBe(OFFER.registrationUrl);
+    expect(body.childFirstName).toBeNull();
+    expect(body.priceCurrency).toBeNull();
     expect(body.text).toBe('yes');
+    expect(JSON.stringify(body)).not.toContain('child-1');
+    expect(body.offer).not.toHaveProperty('childId');
+  });
+
+  it('names the child and the currency when Hale knows them, still with no child id', () => {
+    const body = JSON.parse(
+      signupConsentUserMessage({
+        text: 'yes for Maya, the $18 one. our zip is 78702',
+        offer: OFFER,
+        childFirstName: 'Maya',
+        priceCurrency: 'usd',
+      }),
+    );
+    expect(body.childFirstName).toBe('Maya');
+    expect(body.priceCurrency).toBe('usd');
     expect(JSON.stringify(body)).not.toContain('child-1');
   });
 

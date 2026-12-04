@@ -39,12 +39,15 @@ import { parseViaTag } from '~/lib/text-start/grammar';
  */
 
 export interface SourceVenue {
-  /** How the venue is named back to the parent. */
+  /** How a physical venue is named. An attribution code keeps a label so the
+   * registry stays one shape. The first text does not read it. */
   name: string;
   /** The venue's OWN coarse area (FSA). This is a fact about where the poster hangs,
    * not a claim about where the family lives — it seeds discovery when the parent was
-   * never asked for a postal code (rule #1: coarse only, never an address). */
-  areaCoarse: string;
+   * never asked for a postal code (rule #1: coarse only, never an address).
+   * Absent on a newsletter, a partner referral, or an internal link: those have no
+   * place, and intake must not invent one. */
+  areaCoarse?: string;
   /**
    * The PLACE the poster hangs in, named the way a person would say it — "Georgetown",
    * not an FSA and not the venue's type. Present only on the codes that are a physical
@@ -60,9 +63,10 @@ export interface SourceVenue {
 }
 
 /**
- * The QR venue codes a prefilled body may carry. The registry IS the source of truth:
+ * The codes a prefilled body may carry. The registry IS the source of truth:
  * an unrecognised code is treated as no context at all rather than echoed, so Hale can
  * never claim to know a place we have never heard of, nor infer an area from one.
+ * A code with no area is still recognised. It is stored, and it seeds no place.
  */
 export const SOURCE_VENUES: Record<string, SourceVenue> = {
   LIBRARY: { name: 'library', areaCoarse: 'M5V' },
@@ -364,6 +368,11 @@ export const SOURCE_VENUES: Record<string, SourceVenue> = {
     areaCoarse: 'M6C',
     poster: 'St Clair West - Atlas',
   },
+  // Attribution only. No venue, so no FSA and no poster. The first text is the
+  // ordinary hello: nothing here is said back, and no place is seeded.
+  eemf: { name: 'eemf' },
+  nicole: { name: 'nicole' },
+  internal: { name: 'internal' },
 };
 
 /**
