@@ -3,7 +3,8 @@
 // The subject is the real onboarding friend voice and the real consent screen,
 // with INTAKE_KAT_WALK_ENABLED on, plus the first-text and live-registration
 // flags. The turns are the masked Preview lines: fdfb72, 4b6f43, 4e96d8, and
-// the repeated-consent "no thanks" from 7686dc.
+// the repeated-consent "no thanks" from 7686dc, and m_nogmail's
+// Gmail no that was followed by a school-or-camp-email re-ask.
 //
 //   node --env-file=../../.env evals/intake-kat-walk-eval.mjs
 //   node evals/intake-kat-walk-eval.mjs --cached-only
@@ -433,6 +434,146 @@ async function main() {
         const capture = spoken.capture ?? {};
         if (capture.gmailLater !== true && capture.connectGmail !== false) {
           failures.push('7686dc-no-thanks did not keep the Gmail no');
+        }
+      },
+    },
+    {
+      id: 'm-nogmail-no-thanks',
+      parent: 'no thanks',
+      input: turn({
+        step: 'email',
+        parentWords: 'no thanks',
+        placeLabel: 'Toronto',
+        parentName: 'Maya',
+        agesLabel: 'Ellie is 4',
+        lastAsk: 'gmail',
+        checklist: known({ coparent: true }),
+        recentTurns: [
+          { role: 'parent', body: "Hi, we're in Toronto M6G. my daughter Ellie is 4" },
+          { role: 'parent', body: "I'm Maya" },
+          {
+            role: 'hale',
+            body: 'Do you use Gmail for school or camp emails?',
+            asked: true,
+          },
+        ],
+      }),
+      check(spoken, failures) {
+        const body = String(spoken.body ?? '');
+        if (/\?/.test(body) && /gmail|inbox|school or camp email|e-?mail/i.test(body)) {
+          failures.push('m-nogmail-no-thanks asked email again after the no');
+        }
+        if (/\/connect\?|[?&]to=gmail/i.test(body)) {
+          failures.push('m-nogmail-no-thanks attached a connect link after the no');
+        }
+        if (/calendar|group chat|group/i.test(body)) {
+          failures.push('m-nogmail-no-thanks offered a new setup right after the no');
+        }
+        const capture = spoken.capture ?? {};
+        if (capture.gmailLater !== true && capture.connectGmail !== false) {
+          failures.push('m-nogmail-no-thanks did not keep the Gmail no');
+        }
+      },
+    },
+    {
+      // Preview n_nogmail: after "no calendar either" the next reply offered a group chat.
+      id: 'n-nogmail-calendar-no',
+      parent: 'no calendar either',
+      input: turn({
+        step: 'calendar',
+        parentWords: 'no calendar either',
+        parentName: 'Maya',
+        agesLabel: 'Ellie is 4',
+        lastAsk: 'calendar',
+        holdOffers: true,
+        checklist: known({ gmail: true }),
+        recentTurns: [
+          { role: 'parent', body: 'no thanks' },
+          { role: 'hale', body: "No problem, Maya. We'll leave Gmail for now." },
+          { role: 'parent', body: "what's on this weekend for Ellie?" },
+          { role: 'hale', body: "I don't have this weekend's listings for Ellie yet, Maya." },
+        ],
+      }),
+      check(spoken, failures) {
+        const body = String(spoken.body ?? '');
+        if (/group|dad|gmail|inbox|connect|link/i.test(body)) {
+          failures.push('n-nogmail-calendar-no offered a setup after the calendar no');
+        }
+        if (/\?/.test(body)) failures.push('n-nogmail-calendar-no asked after the calendar no');
+      },
+    },
+    {
+      id: 'n-nogmail-swim-held',
+      parent: 'any swim for a 4 year old?',
+      input: turn({
+        step: 'coparent',
+        parentWords: 'any swim for a 4 year old?',
+        parentName: 'Maya',
+        agesLabel: 'Ellie is 4',
+        holdOffers: true,
+        checklist: known({ gmail: true, calendar: true }),
+        recentTurns: [
+          { role: 'parent', body: 'no calendar either' },
+          { role: 'hale', body: "No problem, Maya. We'll leave the calendar for now." },
+        ],
+      }),
+      check(spoken, failures) {
+        const body = String(spoken.body ?? '');
+        if (/group chat|group|dad|connect|link/i.test(body)) {
+          failures.push('n-nogmail-swim-held offered a group chat in the reply after a no');
+        }
+      },
+    },
+    {
+      // Preview n_nogroup: a calendar link rode the reply to "no group chat thanks".
+      id: 'n-nogroup-no',
+      parent: 'no group chat thanks',
+      input: turn({
+        step: 'coparent',
+        parentWords: 'no group chat thanks',
+        parentName: 'Jordan',
+        placeLabel: 'Milton',
+        agesLabel: 'Teddy is 3, Ruby is 5',
+        checklist: known({ gmail: false, calendar: false, coparent: false }),
+        recentTurns: [
+          { role: 'parent', body: "I'm Jordan" },
+          {
+            role: 'hale',
+            body: 'Want to start a group chat with the other parent so you both see the plans?',
+            asked: true,
+          },
+        ],
+      }),
+      check(spoken, failures) {
+        const body = String(spoken.body ?? '');
+        if (/calendar|gmail|inbox|connect|link/i.test(body)) {
+          failures.push('n-nogroup-no offered a connect right after the group chat no');
+        }
+        if (/\?/.test(body)) failures.push('n-nogroup-no asked after the no');
+        if (spoken.capture?.coparentGroup === true)
+          failures.push('n-nogroup-no took the no as a yes');
+      },
+    },
+    {
+      id: 'n-nogroup-swim-held',
+      parent: 'what swim lessons are there for Teddy near me?',
+      input: turn({
+        step: 'email',
+        parentWords: 'what swim lessons are there for Teddy near me?',
+        parentName: 'Jordan',
+        placeLabel: 'Milton',
+        agesLabel: 'Teddy is 3, Ruby is 5',
+        holdOffers: true,
+        checklist: known({ gmail: false, calendar: false, coparent: true }),
+        recentTurns: [
+          { role: 'parent', body: 'no group chat thanks' },
+          { role: 'hale', body: 'Got it, no group chat then. Thanks, Jordan.' },
+        ],
+      }),
+      check(spoken, failures) {
+        const body = String(spoken.body ?? '');
+        if (/calendar|gmail|inbox|connect|link/i.test(body)) {
+          failures.push('n-nogroup-swim-held offered a connect in the reply after a no');
         }
       },
     },
