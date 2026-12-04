@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "Hi, I'm Hale, a family AI agent that helps carry the family's mental load: signups, scheduling, logistics and remembering. Your message came through without any words, so I'm not sure what you wanted to ask. I also don't know whose family this is yet, because this reached me from an email address instead of a phone number, so nothing is set up here. Which US or Canadian mobile number is yours? What gets you going is a message sent to me from that phone itself. A number typed in this thread won't do it, and I won't message a number typed here."
+  },
+  "latencyMs": 2547,
+  "usage": {
+    "input_tokens": 256,
+    "output_tokens": 184,
+    "cache_read_input_tokens": 1394,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "刚才有人在谷歌的授权页面上允许了访问,用的是你的专属链接,涵盖Gmail和Google日历。目前还没有连接,我也没有读取任何内容。想确认一下:刚才是你本人用自己的谷歌账号操作的吗?如果是,我就帮你连接。如果不是你,或者是别人的账号,我就不动它。"
+  },
+  "latencyMs": 2599,
+  "usage": {
+    "input_tokens": 449,
+    "output_tokens": 135,
+    "cache_read_input_tokens": 1505,
+    "cache_creation_input_tokens": 0
+  }
+}

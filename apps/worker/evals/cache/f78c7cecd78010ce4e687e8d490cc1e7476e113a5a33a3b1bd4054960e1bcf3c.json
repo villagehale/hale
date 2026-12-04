@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft asks for the US/Canadian mobile number and says texting from that phone is what gets them going; no untrue claims.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1310,
+  "usage": {
+    "input_tokens": 329,
+    "output_tokens": 64,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 1120
+  }
+}

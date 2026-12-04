@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Answers the 'who is this' question first, identifies Hale, company, website, accountable person and contact email as required, asks once for their US/Canadian mobile number with a brief reason, and explains that a message from that phone is what gets them going. No invented facts, no repeated ask after a number, no link or stop instruction, English matches the hint.",
+    "score": 5
+  }
+}

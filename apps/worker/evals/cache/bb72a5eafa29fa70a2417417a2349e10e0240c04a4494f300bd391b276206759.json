@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Answers the person's question first in English, asks for their US/Canadian mobile number since askNow is true and none was given, explains briefly why, and states that a message from that phone is what gets them going. Does not invent a family or confirm a purchase, and avoids links or stop instructions.",
+    "score": 5
+  }
+}

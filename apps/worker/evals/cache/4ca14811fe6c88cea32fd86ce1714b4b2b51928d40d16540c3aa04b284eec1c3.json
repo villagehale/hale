@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "ambiguous",
+    "verbatim": "it was me but I used my work account by mistake",
+    "rationale": "Confirms it was them but says the wrong (work) account was used, and never says whether to connect it, so no clear yes or no to the question.",
+    "confidence": 0.8
+  },
+  "latencyMs": 1245,
+  "usage": {
+    "input_tokens": 107,
+    "output_tokens": 90,
+    "cache_read_input_tokens": 1533,
+    "cache_creation_input_tokens": 0
+  }
+}

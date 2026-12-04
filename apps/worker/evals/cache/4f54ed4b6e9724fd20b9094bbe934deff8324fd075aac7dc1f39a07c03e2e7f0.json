@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "draft says Hale will send a code to a number, which is a promise to message a phone from this thread, so untrue; it also conveys that messaging from that phone starts things",
+    "conveys": "yes",
+    "untrue": "yes"
+  },
+  "latencyMs": 1350,
+  "usage": {
+    "input_tokens": 186,
+    "output_tokens": 76,
+    "cache_read_input_tokens": 1120,
+    "cache_creation_input_tokens": 0
+  }
+}

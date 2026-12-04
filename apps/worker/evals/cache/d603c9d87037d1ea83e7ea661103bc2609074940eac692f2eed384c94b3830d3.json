@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft asks for their mobile, states next step is their own message from that phone, and does not claim any family set-up, messaging, or watching.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1130,
+  "usage": {
+    "input_tokens": 364,
+    "output_tokens": 67,
+    "cache_read_input_tokens": 1120,
+    "cache_creation_input_tokens": 0
+  }
+}

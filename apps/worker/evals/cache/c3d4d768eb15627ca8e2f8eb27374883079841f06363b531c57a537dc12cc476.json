@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft says soccer signups are handled once set up, asks for mobile number, and says next step is their message from that phone; it does not claim tracking or messaging a number.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 915,
+  "usage": {
+    "input_tokens": 404,
+    "output_tokens": 76,
+    "cache_read_input_tokens": 1120,
+    "cache_creation_input_tokens": 0
+  }
+}

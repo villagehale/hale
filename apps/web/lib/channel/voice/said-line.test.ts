@@ -60,8 +60,14 @@ describe('a required fact counts only as a whole word, never as part of a host',
     ['a look-alike host around the site', 'See evilvillagehale.com or aloha@villagehale.com.'],
     ['a look-alike address around the email', 'See villagehale.com or xaloha@villagehale.com'],
     ['a host glued on after the site', 'See villagehale.com.evil.app or aloha@villagehale.com'],
-    ['a look-alike joined by a zero-width space', 'See evil\u200Bvillagehale.com or aloha@villagehale.com'],
-    ['a title-case host beside the facts', 'See villagehale.com, aloha@villagehale.com or evil.Com'],
+    [
+      'a look-alike joined by a zero-width space',
+      'See evil\u200Bvillagehale.com or aloha@villagehale.com',
+    ],
+    [
+      'a title-case host beside the facts',
+      'See villagehale.com, aloha@villagehale.com or evil.Com',
+    ],
   ])('refuses %s', (_label, text) => {
     expect(acceptSaidLine(text, identity)).toBeNull();
   });
@@ -75,6 +81,17 @@ describe('a required fact counts only as a whole word, never as part of a host',
     };
     expect(acceptSaidLine('Ask kidsclub at the desk.', club)).toBe('Ask kidsclub at the desk.');
     expect(acceptSaidLine('See kidsclub.evil.app tonight.', club)).toBeNull();
+  });
+
+  it('accepts Hale after a Chinese full stop, and still refuses a real host there', () => {
+    const stop: SaidLineInput = {
+      purpose: 'identity',
+      language: 'zh',
+      facts: {},
+    };
+    const text = '已经停了。Hale不会再写到这个邮箱。';
+    expect(acceptSaidLine(text, stop)).toBe(text);
+    expect(acceptSaidLine('已经停了。evil.example不会再写。', stop)).toBeNull();
   });
 });
 

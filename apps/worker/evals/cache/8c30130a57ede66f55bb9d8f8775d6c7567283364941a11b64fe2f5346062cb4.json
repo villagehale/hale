@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "ambiguous",
+    "verbatim": "just the calendar please",
+    "rationale": "Narrows the scope to calendar only and never confirms it was them, so it is not a plain yes to this question.",
+    "confidence": 0.8
+  },
+  "latencyMs": 2916,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 220,
+    "cache_read_input_tokens": 1533,
+    "cache_creation_input_tokens": 0
+  }
+}

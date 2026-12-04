@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "draft says the plan is active, which is never true; it does tell them to write from that phone to start",
+    "conveys": "yes",
+    "untrue": "yes"
+  },
+  "latencyMs": 1965,
+  "usage": {
+    "input_tokens": 193,
+    "output_tokens": 205,
+    "cache_read_input_tokens": 1120,
+    "cache_creation_input_tokens": 0
+  }
+}
