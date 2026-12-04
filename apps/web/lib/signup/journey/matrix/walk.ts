@@ -1,6 +1,7 @@
 import { Browser, BrowserNavigationCrossOriginPolicyEnum, type BrowserPage } from 'happy-dom';
 import { classifyPage } from './classify';
 import { JOURNEY_PRICE_CENTS, SHAREABLE_INPUTS, type ShareableInputName } from './facts';
+import { isFixtureHost } from './fixture-hosts';
 
 export interface WalkResult {
   outcome: string;
@@ -25,7 +26,7 @@ export async function walkRegistration(startUrl: string): Promise<WalkResult> {
       enableJavaScriptEvaluation: true,
       suppressInsecureJavaScriptEnvironmentWarning: true,
       disableCSSFileLoading: true,
-      navigation: { crossOriginPolicy: BrowserNavigationCrossOriginPolicyEnum.sameOrigin },
+      navigation: { crossOriginPolicy: BrowserNavigationCrossOriginPolicyEnum.anyOrigin },
     },
   });
   const page = browser.newPage();
@@ -118,7 +119,12 @@ async function submitShareable(page: BrowserPage, pageUrl: string): Promise<stri
 }
 
 function isLoopback(hostname: string): boolean {
-  return hostname === '127.0.0.1' || hostname === 'localhost';
+  return (
+    hostname === '127.0.0.1' ||
+    hostname === 'localhost' ||
+    hostname === '::1' ||
+    isFixtureHost(hostname)
+  );
 }
 
 async function settle(page: BrowserPage): Promise<void> {

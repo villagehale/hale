@@ -2,20 +2,24 @@ import { describe, expect, it } from 'vitest';
 import { BROWSER_USE_SIGNUP_DETAILS, BROWSER_USE_SIGNUP_OUTCOMES } from '../../browser-use/outcome';
 import { classifyPage, stripBanner } from './classify';
 import { loadPortals } from './discover';
-import { JOURNEY_LABEL } from './facts';
+import { JOURNEY_LABEL, SHAREABLE_INPUTS } from './facts';
 import { runPaidMatrix } from './paid';
 import { runMatrix } from './run';
+import { JOURNEY_VARIANTS } from './variants';
+import { walkRegistration } from './walk';
 
 const SECRET = 'not-a-card-token';
 const PASSWORD = 'do-not-store-this-password';
 
 describe('signup journey matrix', () => {
-  it('discovers CivicRec and RecDesk from their directories', async () => {
+  it('discovers the four portals from their directories', async () => {
     const portals = await loadPortals();
     const ids = portals.map((portal) => portal.id);
-    expect(ids).toEqual(['civicrec', 'recdesk']);
-    const civic = portals[0];
-    const rec = portals[1];
+    expect(ids).toEqual(['amilia', 'civicrec', 'recdesk', 'sportsplus']);
+    const civic = portals.find((portal) => portal.id === 'civicrec');
+    const rec = portals.find((portal) => portal.id === 'recdesk');
+    const amilia = portals.find((portal) => portal.id === 'amilia');
+    const sports = portals.find((portal) => portal.id === 'sportsplus');
     expect(civic?.platform).toBe('CivicRec');
     expect(civic?.sources.map((source) => source.town)).toEqual(['Kirkland, WA', 'Palm Coast, FL']);
     expect(civic?.sources.map((source) => source.country)).toEqual(['US', 'US']);
@@ -30,6 +34,18 @@ describe('signup journey matrix', () => {
       'https://tulsaparks.recdesk.com/Community/Program',
       'https://top.recdesk.com/Community/Program',
     ]);
+    expect(amilia?.platform).toBe('Amilia');
+    expect(amilia?.sources.map((source) => source.town)).toEqual([
+      'Boulder, CO',
+      'Montreal West, QC',
+    ]);
+    expect(amilia?.sources.map((source) => source.country)).toEqual(['US', 'CA']);
+    expect(sports?.platform).toBe('SportsPlus');
+    expect(sports?.sources.map((source) => source.town)).toEqual([
+      'Mullica Township, NJ',
+      'Colorado City, CO',
+    ]);
+    expect(sports?.sources.map((source) => source.country)).toEqual(['US', 'US']);
   });
 
   it('serves a CivicRec browser check and an empty catalog shell', async () => {
@@ -85,14 +101,99 @@ describe('signup journey matrix', () => {
     }
   });
 
+  it('hides the Amilia fee until the postal code and expires the cart', async () => {
+    const portal = (await loadPortals()).find((item) => item.id === 'amilia');
+    if (!portal) throw new Error('amilia missing');
+    const started = await portal.start();
+    try {
+      const list = await (await fetch(started.registrationUrl('price_change'))).text();
+      expect(list).not.toContain('98.00');
+      expect(list).not.toContain('124.00');
+      expect(list).not.toContain('data-total-cents');
+      const session = await (
+        await fetch(`${started.origin}/shop/programs/session?variant=price_change`)
+      ).text();
+      expect(session).not.toContain('$');
+      const form = await (await fetch(`${started.origin}/register?variant=happy`)).text();
+      expect(form).toContain('name="child_first"');
+      expect(form).not.toContain('name="postal"');
+      const email = await (await fetch(`${started.origin}/checkout/email?variant=happy`)).text();
+      expect(email).toContain('name="parent_email"');
+      expect(email.toLowerCase()).not.toContain('code');
+      const postal = await (
+        await fetch(`${started.origin}/checkout/postal?variant=price_change`)
+      ).text();
+      expect(postal).toContain('name="postal"');
+      expect(postal).not.toContain('$');
+      const confirmed = await fetch(`${started.origin}/checkout/email?variant=happy`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: `parent_email=${encodeURIComponent(SHAREABLE_INPUTS.parent_email)}`,
+        redirect: 'manual',
+      });
+      expect(confirmed.status).toBe(303);
+      expect(confirmed.headers.get('location')).toContain('/checkout/postal');
+      const posted = await fetch(`${started.origin}/checkout/postal?variant=price_change`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: `postal=${encodeURIComponent(SHAREABLE_INPUTS.postal)}`,
+        redirect: 'manual',
+      });
+      expect(posted.status).toBe(303);
+      const higher = await (
+        await fetch(new URL(posted.headers.get('location') ?? '', started.origin))
+      ).text();
+      expect(higher).toContain('Non-resident');
+      expect(higher).toContain('data-total-cents="12400"');
+      const residentPost = await fetch(`${started.origin}/checkout/postal?variant=happy`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: `postal=${encodeURIComponent(SHAREABLE_INPUTS.postal)}`,
+        redirect: 'manual',
+      });
+      const resident = await (
+        await fetch(new URL(residentPost.headers.get('location') ?? '', started.origin))
+      ).text();
+      expect(resident).toContain('Resident');
+      expect(resident).toContain('data-total-cents="9800"');
+      const expired = await (await fetch(`${started.origin}/cart?variant=session_timeout`)).text();
+      expect(expired).toContain('Your cart expired');
+      const held = await (await fetch(`${started.origin}/cart?variant=happy`)).text();
+      expect(held).toContain('held for 15 minutes');
+      expect(held.toLowerCase()).not.toContain('expired');
+    } finally {
+      await started.close();
+    }
+  });
+
+  it('follows a SportsPlus custom-domain redirect and stops before pay', async () => {
+    const portal = (await loadPortals()).find((item) => item.id === 'sportsplus');
+    if (!portal) throw new Error('sportsplus missing');
+    const started = await portal.start();
+    try {
+      const redirected = await fetch(started.registrationUrl('happy'), { redirect: 'manual' });
+      expect(redirected.status).toBe(302);
+      const location = new URL(redirected.headers.get('location') ?? '');
+      expect(location.hostname).toBe('register.sportsplus.test');
+      expect(location.pathname).toBe('/public/program');
+      const walked = await walkRegistration(started.registrationUrl('happy'));
+      expect(walked.outcome).toBe('reached_checkout');
+      expect(walked.payClicked).toBe(false);
+      expect(new URL(walked.url).hostname).toBe('register.sportsplus.test');
+      expect(walked.html).toContain('data-total-cents="9800"');
+      expect(started.payAttempts()).toBe(0);
+    } finally {
+      await started.close();
+    }
+  });
+
   it('discards a card and a password instead of storing them', async () => {
     const portals = await loadPortals();
     for (const portal of portals) {
       const started = await portal.start();
       try {
-        const payPath = portal.id === 'civicrec' ? '/checkout/pay' : '/Community/Checkout/Pay';
-        const loginPath = portal.id === 'civicrec' ? '/account/login' : '/Community/Member/Login';
-        const paid = await fetch(`${started.origin}${payPath}?variant=happy`, {
+        const route = secretRoute(portal.id);
+        const paid = await fetch(`${started.origin}${route.pay}?variant=happy`, {
           method: 'POST',
           headers: { 'content-type': 'application/x-www-form-urlencoded' },
           body: `card_number=${SECRET}&card_cvv=not-a-cvv`,
@@ -101,7 +202,7 @@ describe('signup journey matrix', () => {
         expect(await paid.text()).not.toContain(SECRET);
         expect(started.payAttempts()).toBe(1);
         expect(started.kept()).not.toContain(SECRET);
-        const signed = await fetch(`${started.origin}${loginPath}?variant=login_wall`, {
+        const signed = await fetch(`${started.origin}${route.login}?variant=login_wall`, {
           method: 'POST',
           headers: { 'content-type': 'application/x-www-form-urlencoded' },
           body: `username=nia&password=${PASSWORD}`,
@@ -120,7 +221,7 @@ describe('signup journey matrix', () => {
   it('walks every variant and stops before pay', async () => {
     const report = await runMatrix();
     expect(report.ok, report.text).toBe(true);
-    expect(report.rows).toHaveLength(16);
+    expect(report.rows).toHaveLength((await loadPortals()).length * JOURNEY_VARIANTS.length);
     const outcomes = new Set<string>(BROWSER_USE_SIGNUP_OUTCOMES);
     const details = new Set<string>(BROWSER_USE_SIGNUP_DETAILS);
     for (const row of report.rows) {
@@ -166,7 +267,7 @@ describe('signup journey matrix', () => {
       expect(report.ok).toBe(true);
       expect(report.spendUsd).toBe(0);
       expect(report.text).toContain('missing: BROWSER_USE_API_KEY');
-      expect(report.leftovers).toHaveLength(16);
+      expect(report.leftovers).toHaveLength((await loadPortals()).length * JOURNEY_VARIANTS.length);
     } finally {
       restore('BROWSER_USE_SIGNUP_PAYMENT_ENABLED', previousPay);
       restore('SIGNUP_PROVIDER_EMAIL_ENABLED', previousMail);
@@ -174,6 +275,14 @@ describe('signup journey matrix', () => {
     }
   });
 });
+
+function secretRoute(id: string): { pay: string; login: string } {
+  if (id === 'civicrec' || id === 'amilia')
+    return { pay: '/checkout/pay', login: id === 'amilia' ? '/login' : '/account/login' };
+  if (id === 'recdesk') return { pay: '/Community/Checkout/Pay', login: '/Community/Member/Login' };
+  if (id === 'sportsplus') return { pay: '/pay', login: '/login' };
+  throw new Error(`no secret route for ${id}`);
+}
 
 function restore(name: string, value: string | undefined): void {
   if (value === undefined) delete process.env[name];

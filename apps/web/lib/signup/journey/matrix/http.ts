@@ -13,8 +13,8 @@ export function send(res: ServerResponse, status: number, body: string, type: st
   res.end(body);
 }
 
-export function redirect(res: ServerResponse, location: string): void {
-  res.statusCode = 303;
+export function redirect(res: ServerResponse, location: string, status = 303): void {
+  res.statusCode = status;
   res.setHeader('location', location);
   res.setHeader('cache-control', 'no-store');
   res.end();
