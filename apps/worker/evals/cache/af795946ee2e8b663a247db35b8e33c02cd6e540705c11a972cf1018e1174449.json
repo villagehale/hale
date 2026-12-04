@@ -1,0 +1,15 @@
+{
+  "value": {
+    "verdict": "consent",
+    "sessionId": null,
+    "question": null,
+    "reason": "bare yes to the single offered session, price and child match"
+  },
+  "latencyMs": 2250,
+  "usage": {
+    "input_tokens": 227,
+    "output_tokens": 276,
+    "cache_read_input_tokens": 1291,
+    "cache_creation_input_tokens": 0
+  }
+}

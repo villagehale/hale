@@ -1,0 +1,15 @@
+{
+  "value": {
+    "verdict": "unclear",
+    "sessionId": null,
+    "question": "The approved price for this Saturday 9:00 parent and tot swim session is $18, not $80. Would you like Hale to register Maya for it at $18?",
+    "reason": "conditional yes at different amount; no session named"
+  },
+  "latencyMs": 2119,
+  "usage": {
+    "input_tokens": 232,
+    "output_tokens": 264,
+    "cache_read_input_tokens": 1291,
+    "cache_creation_input_tokens": 0
+  }
+}

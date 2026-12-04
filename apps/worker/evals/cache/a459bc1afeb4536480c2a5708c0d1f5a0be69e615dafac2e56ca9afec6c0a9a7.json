@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "I couldn't finish the Sat 9:30 AM sign-up. It timed out on me.\n\nNothing is confirmed, so I wouldn't count on a spot.\n\nYou can do it yourself on their registration page:\n\nhttps://register.sportsplus.example/activity/42"
+  },
+  "latencyMs": 1598,
+  "usage": {
+    "input_tokens": 134,
+    "output_tokens": 104,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 2031
+  }
+}

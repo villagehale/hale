@@ -177,8 +177,13 @@ describe('SPOT_PORTAL_HOSTS', () => {
   it('names the vendor route and nothing wider', () => {
     expect(COURSE_PAGE_PATH.test('/Clients/BookMe4LandingPages/CoursesLandingPage')).toBe(true);
     expect(COURSE_PAGE_PATH.test('/Contacts/BookMe4LandingPages/CoursesLandingPage')).toBe(true);
+    expect(COURSE_PAGE_PATH.test('/23453/Clients/BookMe4LandingPages/Class')).toBe(true);
+    expect(COURSE_PAGE_PATH.test('/25216/Contacts/BookMe4LandingPages/CoursesLandingPage')).toBe(
+      true,
+    );
     expect(COURSE_PAGE_PATH.test('/Clients/BookMe4LandingPages/CoursesLandingPageX')).toBe(false);
     expect(COURSE_PAGE_PATH.test('/Other/BookMe4LandingPages/CoursesLandingPage')).toBe(false);
+    expect(COURSE_PAGE_PATH.test('/Marketing/BookMe4LandingPages/Class')).toBe(false);
   });
 });
 

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "I stopped before paying. The price moved on me.\n\nThe page now shows $17.50 for Sat 9:30 AM.\n\nThat's your call to make, so I left the sign-up for you.\n\nhttps://register.perfectmind.example/activity/42"
+  },
+  "latencyMs": 1969,
+  "usage": {
+    "input_tokens": 147,
+    "output_tokens": 95,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

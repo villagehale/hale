@@ -1,6 +1,7 @@
 import { withoutMark } from '@hale/agent';
 import { isEnabled } from '@hale/flags';
 import { z } from 'zod';
+import { staysOnRegistrationPath } from '../platform/path-scope';
 import {
   SITE_CHOICE_JSON_SCHEMA,
   SITE_FEES_JSON_SCHEMA,
@@ -10,7 +11,7 @@ import {
 } from '../site-choices';
 import { CART_READ_JSON_SCHEMA, cartReadSchema } from '../terms/types';
 import { CARD_MARK, withoutCardNumbers } from './card-shape';
-import { browserUseSignupHardeningEnabled } from './flag';
+import { browserUseSignupHardeningEnabled, signupPathScopeEnabled } from './flag';
 
 /**
  * The structured answer a Browser Use signup run must return. The skill
@@ -435,13 +436,20 @@ export function parseConfirmationOutput(raw: unknown): BrowserUseConfirmationOut
   return parsed.success ? providerConfirmation(parsed.data) : null;
 }
 
-/** Only an https page on the provider's own host family is handed to the parent. */
+/**
+ * Only an https page on the provider's own host family is handed to the parent.
+ * With path scope on, the host is exact and a tenant prefix on the registration URL
+ * has to contain the checkout path. Off, the registrable-domain match is unchanged.
+ */
 export function sameProviderHttpsUrl(raw: string | null, registrationUrl: string): string | null {
   if (!raw) return null;
   try {
     const url = new URL(raw);
     const home = new URL(registrationUrl);
     if (url.protocol !== 'https:' || url.username || url.password) return null;
+    if (signupPathScopeEnabled()) {
+      return staysOnRegistrationPath(registrationUrl, url.href) ? url.href : null;
+    }
     const bare = (host: string) => host.toLowerCase().replace(/^www\./, '');
     const site = (host: string) => bare(host).split('.').slice(-2).join('.');
     return site(url.hostname) === site(home.hostname) ? url.href : null;
