@@ -24,10 +24,10 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import Anthropic from '@anthropic-ai/sdk';
 import { register } from 'tsx/esm/api';
 import { capSdkClient } from '../../web/lib/testing/spend-cap.mjs';
 import {
+  evalClaudeClient,
   installEvalSpendCap,
   priceRates,
   reportEvalGeneration,
@@ -128,7 +128,7 @@ function cachingClient({ cachedOnly, cost }) {
         }
 
         live ??= capSdkClient(
-          wrapEvalAnthropic(new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }), {
+          wrapEvalAnthropic(evalClaudeClient(), {
             suite: 'memory-writeback',
             stage: 'memory_infer',
           }),

@@ -31,7 +31,6 @@ import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import Anthropic from '@anthropic-ai/sdk';
 import { tsImport } from 'tsx/esm/api';
 import { capSdkClient, installSpendCap, readLedger } from '../../web/lib/testing/spend-cap.mjs';
 import { reportEvalGeneration, wrapEvalAnthropic } from './lib/eval-llm-trace.mjs';
@@ -40,6 +39,7 @@ import {
   PRICE as LIST_PRICE,
   cachedGatewayToolCall,
   cachedToolCall,
+  evalClaudeClient,
   evalRunTag,
   cacheGet as harnessCacheGet,
   cacheKey as harnessCacheKey,
@@ -213,7 +213,7 @@ function makeRealInferencer(model, lane, prompt, cachedOnly, cost) {
           cachedOnly,
           getClient: () => {
             client ??= capSdkClient(
-              wrapEvalAnthropic(new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }), {
+              wrapEvalAnthropic(evalClaudeClient(), {
                 suite: 'memory',
                 stage: 'memory_infer',
               }),
@@ -250,7 +250,7 @@ function makeRealInferencer(model, lane, prompt, cachedOnly, cost) {
     }
 
     client ??= capSdkClient(
-      wrapEvalAnthropic(new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }), {
+      wrapEvalAnthropic(evalClaudeClient(), {
         suite: 'memory',
         stage: 'memory_infer',
       }),

@@ -30,11 +30,11 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import Anthropic from '@anthropic-ai/sdk';
 import { tsImport } from 'tsx/esm/api';
 import { capSdkClient } from '../../web/lib/testing/spend-cap.mjs';
 import {
   PRICE,
+  evalClaudeClient,
   installEvalSpendCap,
   liveStructuredCall,
   priceRates,
@@ -218,7 +218,7 @@ function makeRealClassifier(lane, basePrompt, cachedOnly) {
     }
 
     client ??= capSdkClient(
-      wrapEvalAnthropic(new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }), {
+      wrapEvalAnthropic(evalClaudeClient(), {
         suite: 'classifier',
         stage: 'classify_event',
       }),

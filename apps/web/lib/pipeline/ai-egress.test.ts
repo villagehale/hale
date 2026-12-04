@@ -47,6 +47,10 @@ const ALLOWLIST: Record<string, string> = {
     'clearance-gated: assertClearance runs before key read and egress (VIL-495 TTS + transcription)',
   'apps/web/lib/signup/browser-use/client.ts':
     'UNGATED: owned by #1009; §11.2 open decision blocks the privacy sentence',
+  'packages/agent/src/claude-provider.mjs':
+    'forwards a caller baseURL (the clearance-gated gateway in client.ts). Bedrock host is chosen inside the SDK from AWS_REGION',
+  'packages/agent/src/gemini-grader.mjs':
+    'eval_grader only. Production classes set to gemini are rejected. The host is the Gemini API, called with GEMINI_API_KEY',
 };
 
 const SCAN_ROOTS = [

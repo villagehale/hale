@@ -10,11 +10,12 @@ import { describe, expect, it } from 'vitest';
  * get 300s — one stalled call burned the registration-verify sweep's already-spent
  * weekly claim, silently, until next Monday.
  *
- * The invariant: every Anthropic client states its budget where it is constructed,
- * and construction happens at ONE site (`budgetedAnthropic` in pipeline/client.ts),
- * whose signature makes an unbudgeted client unexpressible. A code review cannot
- * keep that true as the codebase grows, so it is a test — same shape as
- * one-door.test.ts, for the same reason.
+ * The invariant: every Anthropic client states its budget where it is asked for,
+ * and `new Anthropic` / `new AnthropicBedrock` happen in ONE file
+ * (packages/agent/src/claude-provider.mjs). The web and worker doors
+ * (budgetedAnthropic, budgetedAiGateway, anthropicClient) are the only production
+ * callers, and each passes an explicit timeout. A code review cannot keep that
+ * true as the codebase grows, so it is a test.
  *
  * Adding a file to the allowlist is a deliberate act: the justification string is
  * the reviewer's contract that the new construction site carries an explicit,
@@ -23,19 +24,25 @@ import { describe, expect, it } from 'vitest';
 
 const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url)).replace(/\/$/, '');
 
-/** The construction token, paren included so prose mentions in comments don't count. */
-const RAW_CONSTRUCTOR = 'new Anthropic(';
+/** Construction tokens, paren included so prose mentions in comments don't count. */
+const RAW_CONSTRUCTORS = ['new Anthropic(', 'new AnthropicBedrock('] as const;
+
+const FACTORY = 'packages/agent/src/claude-provider.mjs';
 
 const ALLOWLIST: Record<string, string> = {
-  'apps/web/lib/pipeline/client.ts':
-    'the door itself — budgetedAnthropic() and the named per-lane budget constants',
-  'apps/worker/src/anthropic/client.ts':
-    'the worker’s single construction site — timeout ANTHROPIC_TIMEOUT_MS (60s) and maxRetries 1, under the function wall',
+  [FACTORY]:
+    'the only Anthropic and AnthropicBedrock constructors. Callers pass a timeout through the web and worker doors',
 };
 
-/** Where a client could hide. Eval harnesses (the per-app evals dirs) are deliberately
- * NOT scanned: they are CLI scripts with their own wall-clock ownership, not code that
- * runs inside a serverless window. */
+/** Production callers of the factory. Eval scripts use evalClaudeClient. */
+const CLIENT_DOORS = new Set([
+  FACTORY,
+  'packages/agent/src/model-router.mjs',
+  'apps/web/lib/pipeline/client.ts',
+  'apps/worker/src/anthropic/client.ts',
+]);
+
+/** Where a client could hide. Eval scripts are included: they build through evalClaudeClient. */
 const SCAN_ROOTS = [
   'apps/web/app',
   'apps/web/lib',
@@ -43,8 +50,11 @@ const SCAN_ROOTS = [
   'apps/web/scripts',
   'apps/worker/src',
   'apps/worker/scripts',
+  'apps/worker/evals',
   'packages',
 ];
+
+const PRODUCTION_ROOTS = SCAN_ROOTS.filter((root) => root !== 'apps/worker/evals');
 
 const SKIP_DIRS = new Set(['node_modules', 'dist', '.next', '.turbo']);
 const SOURCE_EXT = /\.(ts|tsx|mjs|js)$/;
@@ -65,13 +75,13 @@ function sourceFiles(dir: string): string[] {
   return out;
 }
 
-function filesConstructingClients(): string[] {
+function filesContaining(token: string, roots: readonly string[]): string[] {
   const found: string[] = [];
-  for (const root of SCAN_ROOTS) {
+  for (const root of roots) {
     const abs = join(REPO_ROOT, root);
     if (!existsSync(abs)) continue;
     for (const file of sourceFiles(abs)) {
-      if (readFileSync(file, 'utf8').includes(RAW_CONSTRUCTOR)) {
+      if (readFileSync(file, 'utf8').includes(token)) {
         found.push(file.slice(REPO_ROOT.length + 1));
       }
     }
@@ -79,21 +89,28 @@ function filesConstructingClients(): string[] {
   return found.sort();
 }
 
+function filesConstructingClients(): string[] {
+  const found = new Set<string>();
+  for (const token of RAW_CONSTRUCTORS) {
+    for (const file of filesContaining(token, SCAN_ROOTS)) found.add(file);
+  }
+  return [...found].sort();
+}
+
 describe('no raw new Anthropic outside the budgeted construction site (audit P1-7)', () => {
   const found = filesConstructingClients();
 
-  it('positive control: the scanner sees the door itself', () => {
-    // A scan that cannot find pipeline/client.ts is a broken scanner, not a clean
-    // repo — the assertion below would pass vacuously ("a refusal is not evidence").
-    expect(found).toContain('apps/web/lib/pipeline/client.ts');
+  it('positive control: the scanner sees the factory', () => {
+    // A scan that cannot find the factory is a broken scanner, not a clean repo.
+    expect(found).toContain(FACTORY);
   });
 
   it('no file constructs an Anthropic client outside the allowlist', () => {
     const strangers = found.filter((file) => !(file in ALLOWLIST));
     expect(
       strangers,
-      `These files call \`new Anthropic(\` directly — the SDK's silent defaults (600s timeout, 2 retries) outlive every serverless window this app runs in.
-Construct through budgetedAnthropic() in lib/pipeline/client.ts with an explicit budget sized to the hosting function's maxDuration, or add the file here WITH the justification that names its budget:
+      `These files call \`new Anthropic(\` or \`new AnthropicBedrock(\` directly. The SDK's silent defaults (600s timeout, 2 retries) outlive every serverless window this app runs in.
+Construct through createClaudeClient() from the factory, via budgetedAnthropic() or anthropicClient(), with an explicit budget sized to the hosting function's maxDuration:
   ${strangers.join('\n  ')}`,
     ).toEqual([]);
   });
@@ -105,6 +122,28 @@ Construct through budgetedAnthropic() in lib/pipeline/client.ts with an explicit
       stale,
       `These ALLOWLIST entries no longer construct a client — remove them so the list stays the real inventory:
   ${stale.join('\n  ')}`,
+    ).toEqual([]);
+  });
+});
+
+describe('Claude clients are only built from the budgeted doors', () => {
+  const found = [
+    ...new Set([
+      ...filesContaining('createClaudeClient(', PRODUCTION_ROOTS),
+      ...filesContaining('createRoutedClient(', PRODUCTION_ROOTS),
+    ]),
+  ].sort();
+
+  it('positive control: the scanner sees both production doors', () => {
+    expect(found).toContain('apps/web/lib/pipeline/client.ts');
+    expect(found).toContain('apps/worker/src/anthropic/client.ts');
+  });
+
+  it('no other production file builds a Claude client', () => {
+    const strangers = found.filter((file) => !CLIENT_DOORS.has(file));
+    expect(
+      strangers,
+      `These files call createClaudeClient() or createRoutedClient() and can skip the timeout budget. Call budgetedAnthropic() or anthropicClient() instead:\n  ${strangers.join('\n  ')}`,
     ).toEqual([]);
   });
 });
