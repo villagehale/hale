@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { KAT_REPLY_FIXTURES } from './kat-reply-fixtures.mjs';
+import {
+  KAT_FIRST_BUBBLE_MS,
+  KAT_REPLY_FIXTURES,
+  katFirstBubbleMaxMs,
+} from './kat-reply-fixtures.mjs';
 import { katShapeFailures, katStructuralSelfCheck } from './kat-reply-grade.mjs';
 
 describe('Kat reply structural gate', () => {
@@ -32,6 +36,25 @@ describe('Kat reply structural gate', () => {
 
   it('accepts the pass shapes and rejects the failure shapes', () => {
     expect(katStructuralSelfCheck()).toEqual([]);
+  });
+
+  it('gives a find 35s only when the thread has 12 or more messages', () => {
+    const find = { expectShape: { firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.find } };
+    const eleven = {
+      ...find,
+      thread: Array.from({ length: 10 }, () => ({ role: 'user', content: 'x' })),
+    };
+    const twelve = {
+      ...find,
+      thread: Array.from({ length: 11 }, () => ({ role: 'user', content: 'x' })),
+    };
+    expect(katFirstBubbleMaxMs(eleven)).toBe(KAT_FIRST_BUBBLE_MS.find);
+    expect(katFirstBubbleMaxMs(twelve)).toBe(KAT_FIRST_BUBBLE_MS.findLongThread);
+    const lookup = {
+      expectShape: { firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.lookup },
+      thread: Array.from({ length: 20 }, () => ({ role: 'user', content: 'x' })),
+    };
+    expect(katFirstBubbleMaxMs(lookup)).toBe(KAT_FIRST_BUBBLE_MS.lookup);
   });
 
   it('rejects a home-area weekend find when the trip covers those dates', () => {

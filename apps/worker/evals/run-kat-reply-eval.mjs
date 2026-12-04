@@ -22,7 +22,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { register } from 'tsx/esm/api';
 import { z } from 'zod';
-import { KAT_REPLY_FIXTURES, KAT_REPLY_NEEDS_RERECORD } from './kat-reply-fixtures.mjs';
+import {
+  KAT_REPLY_FIXTURES,
+  KAT_REPLY_NEEDS_RERECORD,
+  katFirstBubbleMaxMs,
+} from './kat-reply-fixtures.mjs';
 import { katShapeFailures, katStructuralSelfCheck } from './kat-reply-grade.mjs';
 import { cachedAgentClient as sharedCachedAgentClient } from './lib/cached-agent-client.mjs';
 import { coachHelpLines } from './lib/coach-help-lines.mjs';
@@ -587,7 +591,7 @@ async function main() {
         ackSent: false,
         apologyFired: false,
         firstBubbleMs,
-        expectShape: fixture.expectShape,
+        expectShape: { ...fixture.expectShape, firstBubbleMaxMs: katFirstBubbleMaxMs(fixture) },
       }),
     );
     const verdict = await judge(draw > 1 ? `${fixture.id}#${draw}` : fixture.id, {
