@@ -377,6 +377,21 @@ export interface FriendVoiceInput {
    * of every other turn stay put.
    */
   registrationOpening?: string;
+  /**
+   * Lit walk. Access items the parent already closed with a no, a later, or a
+   * skip. Absent when none, and on a dark turn, so those prompt bytes stay put.
+   */
+  closed?: readonly OnboardingItem[];
+  /**
+   * Lit walk. The access item Hale last asked, when that ask is still open.
+   * Absent on a dark turn and when no such ask is outstanding.
+   */
+  lastAsk?: OnboardingItem | null;
+  /**
+   * Lit walk. A no was just accepted, in the last reply or this one's turn: this reply
+   * makes no new connect or setup offer. Absent on a dark turn.
+   */
+  holdOffers?: boolean;
 }
 
 /**
@@ -584,6 +599,11 @@ type JudgeOptions = Omit<SpeakOptions, 'linkFollows'> & {
   parentAsked?: boolean;
   /** Lit walk. This draft closes the open connector, so the reply asks nothing. */
   closedThis?: boolean;
+  /**
+   * Lit walk, the last draft of the turn. Question count and topic are not held to
+   * the step: a reply that says something goes out before one that says nothing.
+   */
+  lastDitch?: boolean;
   /** Code places the Family page under this reply: they picked the join link. */
   joinPageBelow?: boolean;
   linkFollows?: boolean;
@@ -1334,13 +1354,104 @@ function alsoOpenAfter(
   return missing[0] ?? null;
 }
 
+const ACCESS_ITEMS = new Set<OnboardingItem>(['gmail', 'calendar', 'google']);
+
+function closedAccessOf(input: Pick<FriendVoiceInput, 'closed'>): readonly OnboardingItem[] {
+  return input.closed ?? [];
+}
+
+function isAccessClosed(
+  input: Pick<FriendVoiceInput, 'closed'>,
+  item: OnboardingItem | null,
+): boolean {
+  return item != null && closedAccessOf(input).includes(item);
+}
+
+function captureClosesAccess(capture: OnboardingCapture, item: OnboardingItem): boolean {
+  if (item === 'gmail') return capture.connectGmail === false || capture.gmailLater === true;
+  if (item === 'calendar')
+    return capture.connectCalendar === false || capture.calendarLater === true;
+  if (item === 'google') return capture.connectGoogle === false || capture.googleLater === true;
+  return false;
+}
+
+function captureYesToAccess(capture: OnboardingCapture, item: OnboardingItem): boolean {
+  if (item === 'gmail') return capture.connectGmail === true;
+  if (item === 'calendar') return capture.connectCalendar === true;
+  if (item === 'google') return capture.connectGoogle === true;
+  return false;
+}
+
+function closeAccessCapture(capture: OnboardingCapture, item: OnboardingItem): OnboardingCapture {
+  if (item === 'gmail') return { ...capture, connectGmail: false, gmailLater: true };
+  if (item === 'calendar') return { ...capture, connectCalendar: false, calendarLater: true };
+  if (item === 'google') return { ...capture, connectGoogle: false, googleLater: true };
+  return capture;
+}
+
+/**
+ * Lit. A no, a later, or a skip to the outstanding access ask closes that item
+ * in the capture, even when the model did not set the field. A question they
+ * asked, or a yes, leaves it open.
+ */
+export function closeAccessOnNo(
+  capture: OnboardingCapture,
+  input: FriendVoiceInput,
+  composed: Pick<FriendComposed, 'parentQuestion'>,
+): OnboardingCapture {
+  if (!intakeKatWalkEnabled()) return capture;
+  const item = input.lastAsk ?? null;
+  if (!item || !ACCESS_ITEMS.has(item)) return capture;
+  if (composed.parentQuestion === true) return capture;
+  // A message that gives a fact (a child, a place, their name, a schedule) is not a no.
+  if (
+    capture.children.length > 0 ||
+    capture.postalCode != null ||
+    capture.city != null ||
+    capture.parentName != null ||
+    capture.scheduleAdds.length > 0
+  ) {
+    return capture;
+  }
+  if (captureYesToAccess(capture, item)) return capture;
+  if (captureClosesAccess(capture, item) || isAccessClosed(input, item)) return capture;
+  return closeAccessCapture(capture, item);
+}
+
+function draftReopensClosed(
+  input: FriendVoiceInput,
+  capture: OnboardingCapture,
+  composed: FriendComposed,
+): boolean {
+  if (!intakeKatWalkEnabled()) return false;
+  const closed = new Set<OnboardingItem>([
+    ...closedAccessOf(input),
+    ...(captureClosesAccess(capture, 'gmail') ? (['gmail'] as const) : []),
+    ...(captureClosesAccess(capture, 'calendar') ? (['calendar'] as const) : []),
+    ...(captureClosesAccess(capture, 'google') ? (['google'] as const) : []),
+  ]);
+  if (closed.size === 0) return false;
+  const offered = composed.connectorsOffered ?? [];
+  if (closed.has('gmail') && offered.includes('gmail')) return true;
+  if (closed.has('calendar') && offered.includes('calendar')) return true;
+  // A parent question on this turn may still need an answer. Only a draft that
+  // asks while they are not asking is a re-open of the closed item.
+  if (composed.asks === true && composed.parentQuestion !== true) {
+    const stepItem = itemForStep(input.step);
+    if (stepItem && closed.has(stepItem)) return true;
+  }
+  return false;
+}
+
 /** What the model is handed. No link, no family id, no phone. */
 export function friendVoiceContext(input: FriendVoiceInput): unknown {
   const offered = offeredKidName(input);
   const checklist = input.checklist ?? null;
   const now = input.now ?? null;
   const today = now ? dayKeyIn(now, familyZone(input)) : null;
-  const missing = checklist ? onboardingMissing(checklist) : null;
+  const closed = intakeKatWalkEnabled() ? closedAccessOf(input) : [];
+  const rawMissing = checklist ? onboardingMissing(checklist) : null;
+  const missing = rawMissing ? rawMissing.filter((item) => !closed.includes(item)) : null;
   // Lines carry their number, so an add points at the line the parent meant and
   // not at a zero-based array position.
   const numbered = input.findLines.map((text, index) => ({
@@ -1382,6 +1493,10 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
     order: [...onboardingOrder()],
     known: knownForModel(checklist, input.unread),
     missing,
+    // Lit only. Dark does not grow the prompt with a closed list.
+    ...(intakeKatWalkEnabled() && closed.length > 0 ? { closed } : {}),
+    ...(intakeKatWalkEnabled() && input.lastAsk ? { lastAsk: input.lastAsk } : {}),
+    ...(intakeKatWalkEnabled() && input.holdOffers === true ? { holdOffers: true } : {}),
     // A lone name is the kids' name, even while the checklist still has the place first.
     // Lit, `answering` is the thing this step (and Hale's last ask) is about, even when
     // an earlier optional item is still in `missing`. Dark keeps missing[0] so a
@@ -1400,9 +1515,13 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
     // `alsoOpen`, after `answering`. Dark keeps `next` so a recorded prompt keeps its bytes.
     ...(intakeKatWalkEnabled()
       ? {
-          alsoOpen: ASKS_NOTHING.has(input.step)
-            ? null
-            : alsoOpenAfter(offered ? 'kids' : (itemForStep(input.step) ?? null), missing),
+          // A no to the outstanding access ask is this reply; the next item waits.
+          alsoOpen:
+            ASKS_NOTHING.has(input.step) ||
+            input.holdOffers === true ||
+            (input.lastAsk != null && input.lastAsk === itemForStep(input.step))
+              ? null
+              : alsoOpenAfter(offered ? 'kids' : (itemForStep(input.step) ?? null), missing),
         }
       : { next: ASKS_NOTHING.has(input.step) ? null : (missing?.[1] ?? null) }),
     facts: {
@@ -2364,10 +2483,13 @@ export function judgeFriendReply(
     (options.yesToLink === true && LINK_STEPS.has(input.step)) || options.scheduleRecorded === true;
   const answerFirst = intakeKatWalkEnabled() && options.parentAsked === true;
   const closedThis = intakeKatWalkEnabled() && options.closedThis === true;
+  const lastDitch = intakeKatWalkEnabled() && options.lastDitch === true;
   const flex = FLEX_QUESTION_STEPS.has(input.step) || receipt || answerFirst;
   // Lit, a receipt asks nothing. Code no longer deletes the question, so a
   // count of one is a refusal, not a trim. name_reply may still ask one or none.
-  if (closedThis) {
+  if (lastDitch) {
+    // No count: the draft says something, and a re-ask was already taken out.
+  } else if (closedThis) {
     if ((asked ?? 0) !== 0) return { ok: false, reason: 'question', detail: 'asks_nothing' };
   } else if (fields && receipt) {
     if (asked !== 0) return { ok: false, reason: 'question', detail: 'asks_nothing' };
@@ -2385,7 +2507,7 @@ export function judgeFriendReply(
     if (options.asksName == null) {
       return { ok: false, reason: 'question', detail: 'asks_name_missing' };
     }
-    if (options.asksName && !NAME_STEPS.has(input.step)) {
+    if (options.asksName && !NAME_STEPS.has(input.step) && !lastDitch) {
       return { ok: false, reason: 'question' };
     }
     if (options.speaksAsParent == null) {
@@ -2396,7 +2518,7 @@ export function judgeFriendReply(
     // The question may sit anywhere in the prose, but never above a list it asks about.
     if (asked === 1 && /[?\uFF1F\u061F][\s\S]*\n\s*\d+\.\s/u.test(trimmed))
       return { ok: false, reason: 'question' };
-    if (NAME_ASK.test(trimmed) && !NAME_STEPS.has(input.step)) {
+    if (NAME_ASK.test(trimmed) && !NAME_STEPS.has(input.step) && !lastDitch) {
       return { ok: false, reason: 'question' };
     }
     // Hale is Hale. A reply that answers "Barton" with "I'm Barton" has the roles backwards.
@@ -2465,7 +2587,8 @@ export function judgeFriendReply(
   // The connector ask carries that connector's card: the prose has to be about it.
   // Lit, a question they asked, or a no that just closed the connector, is the reply.
   const walkHoldsTheAsk =
-    intakeKatWalkEnabled() && (options.parentAsked === true || options.closedThis === true);
+    intakeKatWalkEnabled() &&
+    (options.parentAsked === true || options.closedThis === true || options.lastDitch === true);
   if (LINK_STEPS.has(input.step) && options.yesToLink !== true && !walkHoldsTheAsk) {
     if (input.step === 'google') {
       // VIL-721. One link connects both, so the ask is about both, by the model's
@@ -2939,7 +3062,7 @@ export async function speakFriend(
                 noYesInAQuestion(ownNameOnly(parsed, input), marks.parentQuestion),
                 input,
               );
-      const capture =
+      let capture =
         input.parentWords.trim().length > 0
           ? placeOpenUntilCoarseAsked(
               dropTakeBackName(
@@ -2949,6 +3072,9 @@ export async function speakFriend(
               input,
             )
           : empty;
+      if (input.parentWords.trim().length > 0) {
+        capture = closeAccessOnNo(capture, input, composed);
+      }
       if (firstTextFriendReadEnabled() && composed.expecting === true) capture.expecting = true;
       const friendRead = firstTextFriendReadEnabled() ? friendReadProblem(input, composed) : null;
       if (friendRead) {
@@ -2962,10 +3088,34 @@ export async function speakFriend(
           },
         };
       }
-      const katWalk = katWalkProblem(input, composed);
+      let katWalk = katWalkProblem(input, composed);
+      let lastDitch = false;
+      const reopened = draftReopensClosed(input, capture, composed);
+      if (!katWalk && reopened) katWalk = 'closed_again';
       // Length never costs the parent a reply. The first draft goes back once; a long
       // bubble that comes back long is split at its own sentence ends and sent.
-      if (katWalk === 'connect_with_answer' && prompt === 'short') {
+      // A closed topic that comes back is retried; on the last try, question
+      // sentences come out below and the rest still goes, so the parent is not left silent.
+      // A dropped ask or a labelled step on the last try also goes out.
+      const lastTry = prompt === 'short' && last;
+      if (lastTry && (katWalk === 'closed_again' || reopened)) {
+        const stripped = dropQuestionSentences(composed.reply);
+        // Never an empty send: a draft that is only a question keeps its own words.
+        if (stripped.trim().length > 0) {
+          composed = {
+            ...composed,
+            reply: stripped,
+            asks: false,
+            asksCount: 0,
+            connectorsOffered: [],
+          };
+        }
+        katWalk = null;
+        lastDitch = true;
+      } else if (lastTry && (katWalk === 'dropped_ask' || katWalk === 'labels_step')) {
+        katWalk = null;
+        lastDitch = true;
+      } else if (katWalk === 'connect_with_answer' && prompt === 'short') {
         // An answer that also offers a connect still reaches them; silence is worse.
       } else if (katWalk === 'too_long' && prompt === 'short') {
         // Split below, with the rest of the lit walk's replies.
@@ -3174,7 +3324,8 @@ export async function speakFriend(
         ...(intakeKatWalkEnabled()
           ? {
               parentAsked: composed.parentQuestion === true,
-              closedThis: connectorJustClosed(capture),
+              closedThis: connectorJustClosed(capture) || input.holdOffers === true,
+              ...(lastDitch ? { lastDitch: true } : {}),
             }
           : {}),
       };
@@ -3221,9 +3372,43 @@ export async function speakFriend(
         };
       }
       if (!assembled) return { fail: 'unusable', capture };
-      const judged = judgeFriendReply(assembled.judgedText, judgeInput, judgeOptions);
+      let judged = judgeFriendReply(assembled.judgedText, judgeInput, judgeOptions);
+      let sentProse = prose;
+      let sentBubbles = assembled.bubbles;
+      let sentText = assembled.judgedText;
+      // Lit, the last draft of the turn. A count or topic miss (a name asked again after a
+      // skip, no ask where the next step wants one) costs the parent the whole reply. Its
+      // question sentences come out and the rest is judged without the count. A draft that
+      // is only a question keeps its words. Every other check still holds.
+      if (
+        !judged.ok &&
+        intakeKatWalkEnabled() &&
+        prompt === 'short' &&
+        last &&
+        (judged.reason === 'question' || judged.reason === 'topic') &&
+        input.step !== 'find_show'
+      ) {
+        const stripped = dropQuestionSentences(prose);
+        const text = stripped.trim().length > 0 ? stripped : prose;
+        const again = bubblesFor(text);
+        if (again) {
+          const lenient = judgeFriendReply(again.judgedText, judgeInput, {
+            ...judgeOptions,
+            lastDitch: true,
+            asksCount: 0,
+            connectorsOffered: [],
+            asksName: false,
+          });
+          if (lenient.ok) {
+            judged = lenient;
+            sentProse = text;
+            sentBubbles = again.bubbles;
+            sentText = again.judgedText;
+          }
+        }
+      }
       // The promises no row can ever back, refused here as dispatch refuses them.
-      if (judged.ok && claimsNoLedgerCanBack(assembled.judgedText).length > 0) {
+      if (judged.ok && claimsNoLedgerCanBack(sentText).length > 0) {
         noteRefusal({ reason: 'unbacked_claim', step: input.step, prompt }, 'unusable');
         return {
           fail: 'unusable',
@@ -3233,12 +3418,12 @@ export async function speakFriend(
       }
       if (judged.ok) {
         return {
-          prose,
-          bubbles: assembled.bubbles,
+          prose: sentProse,
+          bubbles: sentBubbles,
           capture,
           step: judgeInput.step,
-          asks: marks.asks,
-          placeAsk: marks.placeAsk,
+          asks: sentProse === prose ? marks.asks : false,
+          placeAsk: sentProse === prose ? marks.placeAsk : null,
         };
       }
       return reject(judged);
@@ -3353,7 +3538,10 @@ export async function speakFriend(
   const second = await attempt('short', retryInput, !keepAnswering);
   if ('prose' in second) {
     console.info({ recovered: true, step: input.step }, 'onboarding-friend: retry recovered');
-    const capture = advanced ? mergeCaptures(advanced.settled, second.capture) : second.capture;
+    const capture = mergeCaptures(
+      first.capture,
+      advanced ? mergeCaptures(advanced.settled, second.capture) : second.capture,
+    );
     return finish(
       second.prose,
       second.bubbles,
@@ -3385,7 +3573,10 @@ export async function speakFriend(
         { recovered: true, step: input.step, extra: extra + 1 },
         'onboarding-friend: retry recovered',
       );
-      const capture = advanced ? mergeCaptures(advanced.settled, again.capture) : again.capture;
+      const capture = mergeCaptures(
+        priorCapture,
+        advanced ? mergeCaptures(advanced.settled, again.capture) : again.capture,
+      );
       return finish(
         again.prose,
         again.bubbles,
@@ -3493,7 +3684,7 @@ export type KatWalkProblem =
   | 'connector_closed';
 
 /** The open connector this draft just closed. A name is not one: the walk may move on. */
-function connectorJustClosed(capture: OnboardingCapture): boolean {
+export function connectorJustClosed(capture: OnboardingCapture): boolean {
   return (
     capture.connectGmail === false ||
     capture.gmailLater === true ||
@@ -3537,6 +3728,12 @@ export function katWalkProblem(
  * Whole sentences only, in order, none added or dropped. A single sentence past the
  * limit stays whole. Pieces ride as separate bubbles (a blank line between them).
  */
+/** Drops sentences that ask, keeps the rest in order. Used only so a last retry after a closed topic still reaches them. */
+export function dropQuestionSentences(text: string): string {
+  const kept = sentencesOf(text).filter((sentence) => !sentence.includes('?'));
+  return kept.join(' ');
+}
+
 export function splitAtSentences(text: string, max: number = KAT_BUBBLE_MAX): string {
   return text
     .split(/(\n+)/u)
