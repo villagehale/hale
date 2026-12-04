@@ -32,6 +32,7 @@ import {
   readGroupLeads,
   retryProblem,
   speakFriend,
+  splitAtSentences,
   tidyProse,
 } from './friend-voice';
 import { FRIEND_CONVERSATIONS, fixtureBody } from './friend-voice-fixtures';
@@ -3348,6 +3349,26 @@ describe('kat walk', () => {
     );
   });
 
+  it('does not hand the model a field named next when lit, and dark still has it', async () => {
+    const email = blank({ step: 'email', checklist: open });
+    expect(friendVoiceContext(email)).toHaveProperty('next');
+    const darkSystem = await friendVoiceSystem(email, false);
+    expect(darkSystem.system).toMatch(/ask `next`/);
+
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    expect(friendVoiceContext(email)).not.toHaveProperty('next');
+    expect(friendVoiceContext(email)).toHaveProperty('alsoOpen');
+    const midWalk = blank({
+      step: 'email',
+      checklist: { ...open, kids: false, gmail: false, calendar: false },
+    });
+    expect(friendVoiceContext(midWalk)).toMatchObject({ answering: 'gmail', alsoOpen: 'calendar' });
+    const litSystem = await friendVoiceSystem(email, false);
+    expect(litSystem.system).not.toMatch(/ask `next`/);
+    expect(litSystem.system).toMatch(/ask `alsoOpen`/);
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', undefined);
+  });
+
   it('sends a long access paragraph back, and a no that still asks back', async () => {
     vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
     const input = blank({
@@ -3433,5 +3454,97 @@ describe('kat walk', () => {
       { page: async () => undefined },
     );
     expect(spoken.source).toBe('unsent');
+  });
+
+  it('a reply that stays long after the retry is split at sentences, never dropped', async () => {
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    const input = blank({
+      step: 'email',
+      parentWords: 'yes, still 3. can you just find the swim class?',
+      checklist: open,
+    });
+    const sentences = [
+      'I will keep looking for winter swim that fits her, and I will not stop at the first thing that turns up.',
+      'There is usually more than one pool near you, and some of them fill up fast once the season gets close.',
+      'So I will check the ones that suit a kid her age and tell you what I find as soon as I know.',
+    ];
+    const long = sentences.join(' ');
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          return {
+            reply: long,
+            asks: false,
+            parentQuestion: true,
+            privacyScript: false,
+            droppedAsk: false,
+            tooLong: false,
+            closedAgain: false,
+            capture: {},
+          };
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body.replace(/\s+/g, ' ')).toBe(long);
+    for (const piece of spoken.body.split(/\n\n/u)) {
+      expect(piece.length).toBeLessThanOrEqual(160);
+    }
+  });
+
+  it('splitAtSentences keeps every word and leaves short text alone', () => {
+    expect(splitAtSentences('Short one.')).toBe('Short one.');
+    const text = `${'A'.repeat(90)}. ${'B'.repeat(90)}. ${'C'.repeat(20)}.`;
+    expect(splitAtSentences(text)).toBe(
+      `${'A'.repeat(90)}.\n\n${'B'.repeat(90)}. ${'C'.repeat(20)}.`,
+    );
+  });
+
+  it('an answer that also offers a connect goes back, and a label step is flagged', () => {
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    const input = blank({ step: 'email', parentWords: 'find swim', checklist: open });
+    expect(
+      katWalkProblem(input, {
+        reply: 'Here is the swim.',
+        asks: true,
+        parentQuestion: true,
+        connectorsOffered: ['gmail'],
+      }),
+    ).toBe('connect_with_answer');
+    expect(katWalkProblem(input, { reply: 'Okay.', asks: false, labelsStep: true })).toBe(
+      'labels_step',
+    );
+  });
+
+  it('a lit reply is cut into bubbles of about 80 characters at sentence ends', async () => {
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    const input = blank({
+      step: 'email',
+      parentWords: 'yes, still 3. can you just find the swim class?',
+      checklist: open,
+    });
+    const first = 'I will keep looking for winter swim that fits her.';
+    const second = 'There is usually more than one pool near you.';
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          return {
+            reply: `${first} ${second}`,
+            asks: false,
+            parentQuestion: true,
+            privacyScript: false,
+            droppedAsk: false,
+            tooLong: false,
+            closedAgain: false,
+            capture: {},
+          };
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(spoken.body.split(/\n+/u)).toEqual([first, second]);
   });
 });
