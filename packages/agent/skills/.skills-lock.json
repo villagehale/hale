@@ -257,7 +257,7 @@
   },
   "cold-start-week.md": {
     "file": "cold-start-week.md",
-    "sha256": "21104155917fb13af7c301683cce65087aa8a2a935d9cd41956ba06fa15938b0"
+    "sha256": "fcf74cf32cee544d3d901fc6b91075e4a7813727b7a7a557906d1adcbc52dbfc"
   },
   "connector-disconnect-read.md": {
     "file": "connector-disconnect-read.md",
@@ -362,6 +362,10 @@
   "extract-workstream.md": {
     "file": "extract-workstream.md",
     "sha256": "22739e47888873130a72601a02c22a67a8a180426c8bdfef4c1152b6a9108361"
+  },
+  "first-text-friend.md": {
+    "file": "first-text-friend.md",
+    "sha256": "413a91398718f942e7cc6c880fa48c958dc0da2ac5484d0d0585b3218c007eaa"
   },
   "find-reasoning-judge.md": {
     "file": "find-reasoning-judge.md",
@@ -546,6 +550,10 @@
   "intake-official-ground.md": {
     "file": "intake-official-ground.md",
     "sha256": "f87a740e2be873a3d580f86deb2b25d04949ba042ed8f8483280f3513c843b29"
+  },
+  "intake-registration-gap.md": {
+    "file": "intake-registration-gap.md",
+    "sha256": "b2fa76e98dcbbf1200828ee67142f030d6361e158d65659242ea70382cead729"
   },
   "intake-photo-read.md": {
     "file": "intake-photo-read.md",

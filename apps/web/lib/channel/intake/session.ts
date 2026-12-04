@@ -225,6 +225,8 @@ export interface FirstTouchGiven {
   connectGoogle?: boolean | null;
   /** VIL-721. Not now for the Google link. */
   googleLater?: boolean;
+  /** VIL-948. The baby has not arrived. Absent while the friend-read flag is dark. */
+  expecting?: boolean;
 }
 
 export interface ColdStartProgress {
@@ -467,6 +469,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     activitiesNone?: unknown;
     connectGoogle?: unknown;
     googleLater?: unknown;
+    expecting?: unknown;
   };
   const parentName =
     typeof row.parentName === 'string' && row.parentName.trim() ? row.parentName : null;
@@ -502,6 +505,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
   const connectGoogle =
     row.connectGoogle === true || row.connectGoogle === false ? row.connectGoogle : null;
   const googleLater = row.googleLater === true;
+  const expecting = row.expecting === true;
   if (
     !parentName &&
     activityPick == null &&
@@ -521,7 +525,8 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     activities.length === 0 &&
     !activitiesNone &&
     connectGoogle == null &&
-    !googleLater
+    !googleLater &&
+    !expecting
   ) {
     return null;
   }
@@ -545,6 +550,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     ...(activitiesNone ? { activitiesNone } : {}),
     ...(connectGoogle != null ? { connectGoogle } : {}),
     ...(googleLater ? { googleLater } : {}),
+    ...(expecting ? { expecting } : {}),
   };
 }
 

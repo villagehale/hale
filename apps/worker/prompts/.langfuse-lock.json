@@ -139,6 +139,11 @@
     "version": null,
     "sha256": "d6e9ad3845468beb56458023db74f9983813cc53cd96fa352a5e07ff21a0e325"
   },
+  "judges/first-text-friend": {
+    "name": "judges/first-text-friend",
+    "version": null,
+    "sha256": "a11528a1724b9d47d44e5f767cb7f58123442b93b75a76f53d8c510ca468afc0"
+  },
   "judges/event-notes": {
     "name": "judges/event-notes",
     "version": null,

@@ -74,6 +74,15 @@ describe('friend voice brief', () => {
     expect((await friendVoiceSystem({ step: 'ack' }, false)).system).toBe(`${base}\n\n${addendum}`);
   });
 
+  it('appends the friend-read skill only when lit, so a dark turn keeps its bytes', async () => {
+    const base = (await loadOnboardingFriendSkill()).instructions;
+    expect((await friendVoiceSystem({ step: 'ack' }, false)).system).toBe(base);
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    const addendum = (await loadCronSkill('first-text-friend')).instructions;
+    expect((await friendVoiceSystem({ step: 'ack' }, false)).system).toBe(`${base}\n\n${addendum}`);
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
+  });
+
   it('hands the household group as its own fact, and leaves the key out when it is not in play (VIL-566)', () => {
     const facts = (input: FriendVoiceInput) =>
       (friendVoiceContext(input) as { facts: Record<string, unknown> }).facts;
@@ -3099,5 +3108,93 @@ describe('VIL-541 model fields', () => {
       warn.mockRestore();
       info.mockRestore();
     }
+  });
+});
+
+describe('first text friend read (VIL-948)', () => {
+  it('sends the name back to the model when the draft says it is not a name', async () => {
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    const seen: FriendVoiceInput[] = [];
+    const composer: FriendVoiceComposer = {
+      async compose(input) {
+        seen.push(input);
+        if (seen.length === 1) {
+          return {
+            reply: 'That does not look like a name. What are the kids called?',
+            arguedName: true,
+            asks: true,
+            capture: {},
+          };
+        }
+        return {
+          reply: 'True. How old is True?',
+          arguedName: false,
+          reasked: false,
+          expecting: false,
+          stillAsksAge: true,
+          placeReacted: true,
+          asks: true,
+          capture: { children: [{ name: 'True', ageMonths: null }] },
+        };
+      },
+    };
+    const spoken = await speakFriend(
+      composer,
+      blank({ step: 'kids_names', parentWords: 'True', introduce: false }),
+      { page: async () => undefined },
+    );
+    expect(seen[1]?.retry?.problem).toMatch(/Accept the name/);
+    expect(spoken.body).toMatch(/True/);
+    expect(spoken.body).not.toMatch(/does not look like a name/i);
+  });
+
+  it('accepts a no to names and sends the retry, instead of going silent on a privacy claim', async () => {
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    const seen: FriendVoiceInput[] = [];
+    const composer: FriendVoiceComposer = {
+      async compose(input) {
+        seen.push(input);
+        if (seen.length === 1) {
+          return {
+            reply:
+              "That's okay. I'll never see a name you don't want to share. Want to connect Gmail?",
+            asks: true,
+            capture: { nameDeclined: true, parentName: null },
+          };
+        }
+        return {
+          reply: 'No problem. Want me to watch school and camp email for the dates?',
+          asks: true,
+          capture: { nameDeclined: true, parentName: null },
+        };
+      },
+    };
+    const spoken = await speakFriend(
+      composer,
+      blank({
+        step: 'names',
+        parentWords: "we'd rather not share names…",
+        checklist: {
+          postal: true,
+          kids: true,
+          ages: true,
+          name: false,
+          gmail: false,
+          calendar: false,
+          schedule: true,
+          coparent: true,
+        },
+      }),
+      { page: async () => undefined },
+    );
+    expect(seen[1]?.step).toBe('email');
+    expect(seen[1]?.retry?.problem).toMatch(/would rather not share a name/);
+    expect(seen[1]?.retry?.problem).not.toMatch(/Google shares the whole inbox/);
+    expect(seen[1]?.retry?.problem).not.toMatch(/trust line/);
+    expect(spoken.source).toBe('retry');
+    expect(spoken.body).toMatch(/No problem/);
+    expect(spoken.capture.nameDeclined).toBe(true);
+    expect(spoken.fallback).toBeNull();
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
   });
 });

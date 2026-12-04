@@ -29,6 +29,7 @@ import type { RateLimiter } from '~/lib/rate-limit/limiter';
 import { ageFitCorrectionEnabled } from './age-fit-correction';
 import { coparentStepOffersLink } from './coparent-step-flag';
 import { coparentJoinFact } from './coparent-ways';
+import { firstTextFriendReadEnabled, messageHasUsZip } from './first-touch-place';
 import { friendVoiceModelFieldsEnabled } from './friend-voice-model-fields';
 import type { HouseholdGroupFact } from './household-group';
 import { HALE_IDENTITY, NAMES_HALE_COMPANY } from './identity-challenge';
@@ -49,7 +50,7 @@ import {
   onboardingMissing,
   onboardingOrder,
 } from './onboarding-turn';
-import { planV2ForInbound } from './plan-v2-turn';
+import { firstTextCityAgesForInbound } from './plan-v2-turn';
 import { intakeStatedPlaceEnabled } from './stated-place';
 import { googleDeclineKeptEnabled, threadOnboardingV2Enabled } from './thread-onboarding-v2';
 import { WALK_HAND_OFFS } from './walk-hand-off';
@@ -434,6 +435,16 @@ export interface FriendComposed {
   messageOnlyName?: string | null;
   /** A question in `reply` sits above a numbered list. Omitted: not said. */
   questionBeforeList?: boolean;
+  /** VIL-948. True only when the reply says a name they gave is not a name. */
+  arguedName?: boolean;
+  /** VIL-948. True only when the reply acknowledges an answer and asks it again. */
+  reasked?: boolean;
+  /** VIL-948. The baby has not arrived. */
+  expecting?: boolean;
+  /** VIL-948. The reply asks how old a child or the baby is. */
+  stillAsksAge?: boolean;
+  /** VIL-948. The reply reacts to the place they just gave. False files the code and moves on. */
+  placeReacted?: boolean;
 }
 
 export type OfferedConnector = 'gmail' | 'calendar';
@@ -688,6 +699,12 @@ const replyFields = z.object({
   messageIsYes: z.boolean().optional(),
   messageOnlyName: z.string().nullable().optional(),
   questionBeforeList: z.boolean().optional(),
+  // VIL-948. Optional with no default, so a dark tool value parses to what it did.
+  arguedName: z.boolean().optional(),
+  reasked: z.boolean().optional(),
+  expecting: z.boolean().optional(),
+  stillAsksAge: z.boolean().optional(),
+  placeReacted: z.boolean().optional(),
   // BCP-47, or null when the model omits it. A sentence is not a tag.
   language: z.string().nullable().optional().default(null).catch(null),
   // VIL-721. Optional with no default, so a dark tool value parses to what it did
@@ -856,7 +873,7 @@ const COLD_START_REGION_DESCRIPTION =
 const COLD_START_COUNTRY_DESCRIPTION =
   'CA or US only when their words named the country. Empty otherwise. Do not guess.';
 
-/** Plan v2 only. The city field is the postal table's English name, never a translation. */
+/** City-ages first text only. The city field is the postal table's English name, never a translation. */
 export function withColdStartPlaceFields<T extends { properties: Record<string, unknown> }>(
   schema: T,
 ): T {
@@ -881,13 +898,62 @@ export function withColdStartPlaceFields<T extends { properties: Record<string, 
   return { ...schema, properties };
 }
 
-/** The tool schema for this turn. Plan v2 adds the English-name city rule. */
+const FRIEND_READ_FIELDS = [
+  'arguedName',
+  'reasked',
+  'expecting',
+  'stillAsksAge',
+  'placeReacted',
+] as const;
+
+const FRIEND_READ_JSON: Record<
+  (typeof FRIEND_READ_FIELDS)[number],
+  { type: 'boolean'; description: string }
+> = {
+  arguedName: {
+    type: 'boolean',
+    description:
+      'True only when reply says a name they gave is not a name. False when that name is kept.',
+  },
+  reasked: {
+    type: 'boolean',
+    description:
+      'True only when reply acknowledges an answer and asks that same question again. False otherwise.',
+  },
+  expecting: {
+    type: 'boolean',
+    description: 'True when the baby has not arrived yet. False otherwise. Do not invent an age.',
+  },
+  stillAsksAge: {
+    type: 'boolean',
+    description: 'True only when reply asks how old a child or the baby is.',
+  },
+  placeReacted: {
+    type: 'boolean',
+    description:
+      'True when reply reacts to the place they just gave, a US ZIP included. False when it only files the code and moves on.',
+  },
+};
+
+/** Friend-read only. A dark turn's tool does not carry these, so its bytes stay. */
+function withFriendReadSchema<
+  T extends { properties: Record<string, unknown>; required: readonly string[] },
+>(schema: T): T {
+  if (!firstTextFriendReadEnabled()) return schema;
+  return {
+    ...schema,
+    properties: { ...schema.properties, ...FRIEND_READ_JSON },
+    required: [...schema.required, ...FRIEND_READ_FIELDS],
+  };
+}
+
+/** The tool schema for this turn. The city-ages flag adds the English-name city rule. */
 export async function onboardingReplySchemaForTurn(
   input?: Parameters<typeof onboardingReplyToolSchema>[0],
 ): Promise<ReturnType<typeof onboardingReplyToolSchema>> {
   const schema = onboardingReplyToolSchema(input);
-  if (!(await planV2ForInbound())) return schema;
-  return withColdStartPlaceFields(schema);
+  const withCity = firstTextCityAgesForInbound() ? withColdStartPlaceFields(schema) : schema;
+  return withFriendReadSchema(withCity);
 }
 
 /** VIL-721. The fields the lit walk reads. Optional: the model fills what this message gives. */
@@ -2696,6 +2762,16 @@ export async function speakFriend(
               input,
             )
           : empty;
+      if (firstTextFriendReadEnabled() && composed.expecting === true) capture.expecting = true;
+      const friendRead = firstTextFriendReadEnabled() ? friendReadProblem(input, composed) : null;
+      if (friendRead) {
+        noteRefusal({ reason: friendRead, step: input.step, prompt }, 'unusable');
+        return {
+          fail: 'unusable',
+          capture: empty,
+          retry: { draft: composed.reply.trim(), problem: retryProblem(friendRead) },
+        };
+      }
       const draft = composed.reply.trim();
       if (await options.replyDiscardedWhen?.(capture)) {
         return {
@@ -2962,12 +3038,20 @@ export async function speakFriend(
           },
           'unusable',
         );
+        const nameDecline =
+          firstTextFriendReadEnabled() &&
+          judged.reason === 'privacy' &&
+          (capture.nameDeclined || capture.kidsNamesDeclined);
         return {
           fail: 'unusable' as const,
           capture,
           retry: {
             draft,
-            problem: retryProblem(judged.reason, judged.detail, judgeInput),
+            problem: retryProblem(
+              judged.reason,
+              nameDecline ? 'name_declined' : judged.detail,
+              judgeInput,
+            ),
           },
         };
       }
@@ -3024,10 +3108,12 @@ export async function speakFriend(
   const advanced = first.fail === 'unusable' ? advancedInput(input, first.capture) : null;
   const retryBase = advanced?.input ?? input;
   const nextStep = judgeInputFor(retryBase, first.capture).step;
-  const askNote =
-    ZERO_QUESTION_STEPS.has(nextStep) ||
-    FLEX_QUESTION_STEPS.has(nextStep) ||
-    yesToLink(retryBase, first.capture)
+  const declinedName = first.retry?.problem.startsWith('They would rather not share a name.');
+  const askNote = declinedName
+    ? ` Then ${askInWords(nextStep, retryBase).replace(/ \(one trust line from facts\.access[^)]*\)/g, '')}. Do not describe what you see, read, or keep.`
+    : ZERO_QUESTION_STEPS.has(nextStep) ||
+        FLEX_QUESTION_STEPS.has(nextStep) ||
+        yesToLink(retryBase, first.capture)
       ? ''
       : ` This message should ${askInWords(nextStep, retryBase)}.`;
   const retryInput = {
@@ -3076,6 +3162,30 @@ function carriesJoin(prose: string, join: { line: string; phrase: string }): boo
   );
 }
 
+/**
+ * VIL-948. The model's own fields. An omitted field is not a refusal: only an
+ * explicit miss is sent back. Nothing here reads the parent's words except the
+ * US ZIP shape, which is the same postal parse the place reader already uses.
+ */
+export function friendReadProblem(
+  input: FriendVoiceInput,
+  composed: FriendComposed,
+): 'argued_name' | 'reasked' | 'expecting_age' | 'zip_unreacted' | 'postal_opener' | null {
+  if (composed.arguedName === true) return 'argued_name';
+  if (composed.reasked === true) return 'reasked';
+  if (composed.expecting === true && composed.stillAsksAge === true) return 'expecting_age';
+  if (messageHasUsZip(input.parentWords) && composed.placeReacted === false) return 'zip_unreacted';
+  if (
+    firstTextCityAgesForInbound() &&
+    input.introduce === true &&
+    !input.placeLabel &&
+    composed.placeAsk === 'full'
+  ) {
+    return 'postal_opener';
+  }
+  return null;
+}
+
 /** What the retry is told about the draft that was not sent. Plain words for the model. */
 export function retryProblem(
   reason:
@@ -3088,13 +3198,28 @@ export function retryProblem(
     | 'no_group_bubble'
     | 'stop_still_asking'
     | 'place_closed'
-    | 'model_fields',
+    | 'model_fields'
+    | 'argued_name'
+    | 'reasked'
+    | 'expecting_age'
+    | 'zip_unreacted'
+    | 'postal_opener',
   detail?: string,
   input?: FriendVoiceInput,
 ): string {
   switch (reason) {
     case 'model_fields':
       return 'The reply left out a decision field. Fill asksCount, asksName, speaksAsParent, joinInProse, messageIsYes, messageOnlyName, and questionBeforeList. Write the reply again.';
+    case 'argued_name':
+      return 'Accept the name they gave, the first time, whatever it is. Never say it is not a name. Write the reply again.';
+    case 'reasked':
+      return 'You acknowledged an answer and asked the same thing again. Move on. Write the reply again.';
+    case 'expecting_age':
+      return 'They are expecting. Ask the due date or move on to newborn help. Do not ask how old the baby is. Write the reply again.';
+    case 'zip_unreacted':
+      return 'They gave a US ZIP. React to it like a friend. Do not file the digits and move on as if it were local. Write the reply again.';
+    case 'postal_opener':
+      return 'The first text is two short bubbles: who you are, then which city and how old the kids are. Do not lead with a postal code or a ZIP. Set placeAsk to none. Write the reply again.';
     case 'place_closed':
       return 'They turned the place down twice, so it is settled, and the draft asked for it again. Accept the no and ask `next`, with no code, ZIP or town in it.';
     case 'no_group_bubble':
@@ -3130,6 +3255,9 @@ export function retryProblem(
           : 'This message asks nothing. No question mark.'
         : `Exactly one question: ${askInWords(input?.step, input)}. Never ask for something already known.`;
     case 'privacy':
+      if (detail === 'name_declined') {
+        return 'They would rather not share a name. Accept that and ask the next thing. Do not describe what you see, read, or keep.';
+      }
       return 'It made a privacy claim that is not true. Google shares the whole inbox or calendar with Hale; Hale keeps and uses only what is about the kids. Do not say Hale only reads, only sees, or never sees some of it.';
     case 'invented':
       return `It named something not in facts${detail ? ` (${detail})` : ''}. Name only what facts or the parent gave.`;
@@ -3215,6 +3343,14 @@ function settledFacts(capture: OnboardingCapture): OnboardingCapture {
     ...(capture.connectGoogle !== undefined ? { connectGoogle: capture.connectGoogle } : {}),
     // The parent's second no settles the place whatever the draft said next.
     placeDeclined: capture.placeDeclined,
+    // VIL-948. A no to a name survives a refused draft, so the retry asks the
+    // next thing. Dark, a refused draft still drops it.
+    ...(firstTextFriendReadEnabled()
+      ? {
+          nameDeclined: capture.nameDeclined,
+          kidsNamesDeclined: capture.kidsNamesDeclined,
+        }
+      : {}),
   };
 }
 
@@ -3252,6 +3388,7 @@ function factsOnly(capture: OnboardingCapture): OnboardingCapture {
     parentName: capture.parentName,
     parentRole: capture.parentRole,
     // VIL-721. What the kids do is a fact the parent stated, kept like their names.
+    ...(capture.expecting === true ? { expecting: true } : {}),
     ...(capture.activities !== undefined ? { activities: capture.activities } : {}),
     ...googleDeclineKept(capture),
   };
@@ -3439,9 +3576,14 @@ export async function friendVoiceSystem(
   const threadV2 = threadOnboardingV2Enabled()
     ? await loadCronSkill('onboarding-friend-thread-v2')
     : null;
-  // VIL-915. A city is a place only while plan v2 is on, so a dark turn keeps
-  // today's skill bytes and its cache key. The read is the one for this inbound.
-  const coldStartWeek = (await planV2ForInbound()) ? await loadCronSkill('cold-start-week') : null;
+  // VIL-915. A city is a place only while the city-ages flag is on, so a dark
+  // turn keeps today's skill bytes and its cache key. The read is the one for this inbound.
+  const coldStartWeek = firstTextCityAgesForInbound()
+    ? await loadCronSkill('cold-start-week')
+    : null;
+  // VIL-948. The name, the re-ask, the expecting parent and the ZIP reaction
+  // ride only while the friend-read flag is on, so a dark turn keeps its bytes.
+  const friendRead = firstTextFriendReadEnabled() ? await loadCronSkill('first-text-friend') : null;
   // VIL-943. Only the turn that already has the page's opening, so every other
   // onboarding turn (and its eval cache key) keeps today's skill bytes.
   const registration = input.registrationOpening
@@ -3457,6 +3599,7 @@ export async function friendVoiceSystem(
     modelFields,
     threadV2,
     coldStartWeek,
+    friendRead,
     registration,
   ].flatMap((part) => (part ? [part.instructions] : []));
   const system = [skill.instructions, ...extras].join('\n\n');
@@ -3514,6 +3657,11 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
     messageIsYes: value.messageIsYes,
     messageOnlyName: value.messageOnlyName,
     questionBeforeList: value.questionBeforeList,
+    ...(value.arguedName !== undefined ? { arguedName: value.arguedName } : {}),
+    ...(value.reasked !== undefined ? { reasked: value.reasked } : {}),
+    ...(value.expecting !== undefined ? { expecting: value.expecting } : {}),
+    ...(value.stillAsksAge !== undefined ? { stillAsksAge: value.stillAsksAge } : {}),
+    ...(value.placeReacted !== undefined ? { placeReacted: value.placeReacted } : {}),
   };
 }
 

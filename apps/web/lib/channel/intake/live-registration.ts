@@ -22,6 +22,7 @@ import {
   rememberLiveWindows,
   windowsFromReading,
 } from '~/lib/registration/live-window';
+import { intakeLiveRegCityEnabled } from './first-touch-place';
 
 /**
  * VIL-943 · a registration-date question during intake is answered from the same
@@ -42,6 +43,12 @@ export type IntakeLiveRegistration =
   | { status: 'answered'; body: string }
   /** The page was not read, or it was not this question. The caller must not say "not posted". */
   | { status: 'silent' }
+  /**
+   * VIL-948. The live read did not finish and the retried line was not written.
+   * The caller names that. It does not send "not posted" and it does not pretend
+   * there was nothing to answer.
+   */
+  | { status: 'unwritten' }
   /** Not this city's opening. The caller may look somewhere else. */
   | { status: 'not_this' };
 
@@ -57,6 +64,68 @@ export function intakeAsksLiveOpening(parentWords: string, postal: string): bool
       timeZone: null,
     }),
   );
+}
+
+/**
+ * VIL-948. The same opening-date read, from a city the parent already gave.
+ * Dark unless the city flag is on, so a pre-postal question stays where it was.
+ */
+export function intakeAsksLiveOpeningFor(parentWords: string, city: string): boolean {
+  if (!intakeLiveRegCityEnabled()) return false;
+  const named = city.trim();
+  if (!named) return false;
+  return recMorningAsksOpeningDate(
+    parentWords,
+    resolveRecMorningWhere({
+      city: named,
+      postal: null,
+      country: 'Canada',
+      province: null,
+      timeZone: null,
+    }),
+  );
+}
+
+const REGISTRATION_UNPOSTED =
+  /\b(?:has(?:n't| not) been posted|not been posted|has(?:n't| not) been announced|can(?:not|'t) tell you|not something I can tell)\b/i;
+
+/** A line the model wrote that does not claim the date is unposted. */
+function registrationLineUsable(body: string): boolean {
+  const text = body.trim();
+  return text.length > 0 && !REGISTRATION_UNPOSTED.test(text);
+}
+
+/**
+ * The page was not read, or the city is not specific enough. The model writes
+ * the line, and a line that claims the date is unposted is tried once more.
+ * Both missing is `unwritten`, never a fixed sentence.
+ */
+async function speakRegistrationGap(
+  facts: { purpose: 'registration_unread' | 'registration_place'; need: string; city: string },
+  language: ReplyLanguage | null,
+): Promise<IntakeLiveRegistration> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const body = await speak({
+      purpose: facts.purpose,
+      language,
+      facts,
+      addendum: 'intake-registration-gap',
+    });
+    if (body && registrationLineUsable(body)) return { status: 'answered', body };
+  }
+  console.error(
+    { outcome: 'registration_unwritten', purpose: facts.purpose },
+    'intake registration: no usable reply after the live read',
+  );
+  return { status: 'unwritten' };
+}
+
+async function unreadGap(
+  city: string,
+  language: ReplyLanguage | null,
+): Promise<IntakeLiveRegistration> {
+  if (!intakeLiveRegCityEnabled()) return { status: 'silent' };
+  return speakRegistrationGap({ purpose: 'registration_unread', need: 'unread', city }, language);
 }
 
 /** The ask-path lookup. Unset does not kill it; only an explicit trimmed `false` does.
@@ -125,6 +194,8 @@ export async function readIntakeLiveRegistration(
   port: IntakeLiveRegistrationPort,
   input: {
     postal: string;
+    /** A city already on the session. Used only while the city flag is on. */
+    city?: string | null;
     parentWords: string;
     language: ReplyLanguage | null;
     now: Date;
@@ -139,8 +210,15 @@ export async function readIntakeLiveRegistration(
     );
     return { status: 'silent' };
   }
-  const place = await placeFromPostal(input.postal);
-  if (place === null) return { status: 'not_this' };
+  const resolved = await placeForAsk(input.postal, input.city ?? null);
+  if (resolved.kind === 'skip') return { status: 'not_this' };
+  if (resolved.kind === 'ask') {
+    return speakRegistrationGap(
+      { purpose: 'registration_place', need: resolved.need, city: resolved.city },
+      input.language,
+    );
+  }
+  const place = resolved.place;
   const reading = await sharedRecMorningReader()({
     text: input.parentWords,
     facts: `${place.city} registration opening`,
@@ -164,7 +242,7 @@ export async function readIntakeLiveRegistration(
         { outcome: 'registration_live_unread', reason: 'no_reader' },
         'intake registration live lookup unavailable',
       );
-      return { status: 'silent' };
+      return unreadGap(place.city, input.language);
     }
     if (lookup.status === 'retry') {
       await recordUnfinishedLookup(port.database, place, cycle, lookup.reason, input.now);
@@ -172,7 +250,7 @@ export async function readIntakeLiveRegistration(
         { outcome: 'registration_live_unfinished', reason: lookup.reason },
         'intake registration lookup did not finish',
       );
-      return { status: 'silent' };
+      return unreadGap(place.city, input.language);
     }
     await recordCityReading(port.database, place, cycle, lookup, input.now);
     stored = await latestCityReading(port.database, place, cycle);
@@ -185,7 +263,7 @@ export async function readIntakeLiveRegistration(
         { outcome: 'registration_no_sentence' },
         'intake registration: the page states no opening for this district',
       );
-      return { status: 'silent' };
+      return unreadGap(place.city, input.language);
     }
     if (input.familyId && input.parentUserId) {
       try {
@@ -206,7 +284,7 @@ export async function readIntakeLiveRegistration(
     const body = await speakOpening(input.parentWords, sentence, input.language, [
       stored.reading.sourceUrl,
     ]);
-    return body === null ? { status: 'silent' } : { status: 'answered', body };
+    return body === null ? unreadGap(place.city, input.language) : { status: 'answered', body };
   }
   if (stored?.status === 'not_found') {
     const body = await speakOpening(
@@ -215,7 +293,37 @@ export async function readIntakeLiveRegistration(
       input.language,
       [],
     );
-    return body === null ? { status: 'silent' } : { status: 'answered', body };
+    return body === null ? unreadGap(place.city, input.language) : { status: 'answered', body };
   }
-  return { status: 'silent' };
+  return unreadGap(place.city, input.language);
+}
+
+type ResolvedPlace =
+  | { kind: 'place'; place: OwnCity }
+  | { kind: 'ask'; need: 'district' | 'city'; city: string }
+  | { kind: 'skip' };
+
+/** A real postal stays the postal path. A city is a place only while the flag is on. */
+async function placeForAsk(postal: string, city: string | null): Promise<ResolvedPlace> {
+  const token = postal.trim();
+  if (token && matchPostalToken(token)) {
+    const place = await placeFromPostal(token);
+    return place ? { kind: 'place', place } : { kind: 'skip' };
+  }
+  if (!intakeLiveRegCityEnabled()) return { kind: 'skip' };
+  const named = city?.trim() ?? '';
+  if (!named) return { kind: 'ask', need: 'city', city: '' };
+  const own = await ownCityOfRow({
+    country: 'Canada',
+    province: null,
+    city: named,
+    postalCode: null,
+    areaCoarse: null,
+  });
+  if (own.status === 'known') return { kind: 'place', place: own.place };
+  if (own.reason === 'district_ambiguous') {
+    return { kind: 'place', place: { ...own.place, residencyKnown: false } };
+  }
+  if (own.reason === 'no_district') return { kind: 'ask', need: 'district', city: named };
+  return { kind: 'ask', need: 'city', city: named };
 }
