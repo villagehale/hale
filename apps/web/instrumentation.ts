@@ -22,8 +22,9 @@ export async function register(): Promise<void> {
   }
   const { reportTzdataAtBoot } = await import('~/lib/runtime/tzdata');
   reportTzdataAtBoot();
-  const { reportLinqGroupFlagsAtBoot } = await import('~/lib/channel/linq/group-flag-probe');
-  reportLinqGroupFlagsAtBoot();
+  // The group-flag probe stays on GET /api/ops/linq-group-flags. This file is
+  // also bundled for the edge runtime, and the probe's reader pulls node:
+  // builtins webpack will not compile there.
 
   const { NodeTracerProvider } = await import('@opentelemetry/sdk-trace-node');
   const { langfuseSpanProcessor } = await import('~/lib/telemetry/langfuse');
