@@ -467,6 +467,8 @@ export interface FriendComposed {
   tooLong?: boolean;
   /** Lit walk. This reply asks for something they already closed. */
   closedAgain?: boolean;
+  /** Lit walk. A line labels or announces a step of the walk instead of just asking it. */
+  labelsStep?: boolean;
 }
 
 export type OfferedConnector = 'gmail' | 'calendar';
@@ -736,6 +738,7 @@ const replyFields = z.object({
   privacyScript: z.boolean().optional(),
   tooLong: z.boolean().optional(),
   closedAgain: z.boolean().optional(),
+  labelsStep: z.boolean().optional(),
   // BCP-47, or null when the model omits it. A sentence is not a tag.
   language: z.string().nullable().optional().default(null).catch(null),
   // VIL-721. Optional with no default, so a dark tool value parses to what it did
@@ -990,7 +993,16 @@ export async function onboardingReplySchemaForTurn(
 /** About two short lines on a phone. A longer bubble is sent back while the walk is lit. */
 export const KAT_BUBBLE_MAX = 160;
 
-const KAT_WALK_FIELDS = ['droppedAsk', 'privacyScript', 'tooLong', 'closedAgain'] as const;
+/** A kat-walk reply is cut into bubbles of about this many characters, at sentence ends. */
+export const KAT_BUBBLE_SOFT = 80;
+
+const KAT_WALK_FIELDS = [
+  'droppedAsk',
+  'privacyScript',
+  'tooLong',
+  'closedAgain',
+  'labelsStep',
+] as const;
 
 const KAT_WALK_JSON: Record<
   (typeof KAT_WALK_FIELDS)[number],
@@ -1014,6 +1026,11 @@ const KAT_WALK_JSON: Record<
     type: 'boolean',
     description:
       'True only when this reply asks for something they already closed with a no, a later, or a skip. False otherwise.',
+  },
+  labelsStep: {
+    type: 'boolean',
+    description:
+      'True only when a line of this reply labels or announces a step of the walk instead of just asking it. False otherwise.',
   },
 };
 
@@ -2843,7 +2860,7 @@ export async function speakFriend(
     };
     const empty = acceptOnboardingCapture(null);
     try {
-      const composed = await withTimeout(composer.compose(input, { prompt }), timeoutMs);
+      let composed = await withTimeout(composer.compose(input, { prompt }), timeoutMs);
       const marks = replyMarks(composed);
       const limits = scheduleLimits(input);
       // A message Hale sends on its own (a card, a receipt) answers nothing:
@@ -2887,7 +2904,13 @@ export async function speakFriend(
         };
       }
       const katWalk = katWalkProblem(input, composed);
-      if (katWalk) {
+      // Length never costs the parent a reply. The first draft goes back once; a long
+      // bubble that comes back long is split at its own sentence ends and sent.
+      if (katWalk === 'connect_with_answer' && prompt === 'short') {
+        // An answer that also offers a connect still reaches them; silence is worse.
+      } else if (katWalk === 'too_long' && prompt === 'short') {
+        // Split below, with the rest of the lit walk's replies.
+      } else if (katWalk) {
         noteRefusal({ reason: katWalk, step: input.step, prompt }, 'unusable');
         return {
           fail: 'unusable',
@@ -2898,6 +2921,9 @@ export async function speakFriend(
           },
         };
       }
+      // Lit, a bubble past about one phone line is cut at its own sentence ends. Whole
+      // sentences, in order; nothing is added or dropped.
+      if (intakeKatWalkEnabled()) composed = splitLongBubbles(composed, KAT_BUBBLE_SOFT);
       const draft = composed.reply.trim();
       if (await options.replyDiscardedWhen?.(capture)) {
         return {
@@ -3252,7 +3278,7 @@ export async function speakFriend(
   const askNote = holdAsk
     ? ''
     : declinedName
-      ? ' Then ask the next thing the way a friend would, in one short line. If that is email, ask about school and camp email, not a setup step. Do not say next, next up, or to start. Do not describe what you see, read, or keep.'
+      ? ` Then ask the next thing the way a friend would, in one short line. If that is email, ask about school and camp email, not a setup step. ${intakeKatWalkEnabled() ? 'Write it plainly, in your own words.' : 'Do not say next, next up, or to start.'} Do not describe what you see, read, or keep.`
       : heldName
         ? ''
         : ZERO_QUESTION_STEPS.has(nextStep) ||
@@ -3403,6 +3429,8 @@ export type KatWalkProblem =
   | 'privacy_script'
   | 'too_long'
   | 'closed_again'
+  | 'labels_step'
+  | 'connect_with_answer'
   | 'connector_closed';
 
 /** The open connector this draft just closed. A name is not one: the walk may move on. */
@@ -3431,12 +3459,54 @@ export function katWalkProblem(
   if (composed.droppedAsk === true) return 'dropped_ask';
   if (composed.privacyScript === true) return 'privacy_script';
   if (composed.closedAgain === true) return 'closed_again';
+  if (composed.labelsStep === true) return 'labels_step';
   if (composed.tooLong === true) return 'too_long';
+  // Their message asked for something, and this reply answers it and also offers to
+  // connect. The model's own field says so; the offer waits for a later message.
+  if (composed.parentQuestion === true && (composed.connectorsOffered?.length ?? 0) > 0) {
+    return 'connect_with_answer';
+  }
   const bubbles = [...composed.reply.split(/\n+/u), ...(composed.groupLeads ?? [])]
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
   if (bubbles.some((line) => line.length > KAT_BUBBLE_MAX)) return 'too_long';
   return null;
+}
+
+/**
+ * Splits one text at its own sentence ends so no piece runs past {@link KAT_BUBBLE_MAX}.
+ * Whole sentences only, in order, none added or dropped. A single sentence past the
+ * limit stays whole. Pieces ride as separate bubbles (a blank line between them).
+ */
+export function splitAtSentences(text: string, max: number = KAT_BUBBLE_MAX): string {
+  return text
+    .split(/(\n+)/u)
+    .map((part, index) => {
+      if (index % 2 === 1 || part.trim().length <= max) return part;
+      const pieces: string[] = [];
+      let current = '';
+      for (const sentence of sentencesOf(part)) {
+        if (current && `${current} ${sentence}`.length > max) {
+          pieces.push(current);
+          current = sentence;
+        } else {
+          current = current ? `${current} ${sentence}` : sentence;
+        }
+      }
+      if (current) pieces.push(current);
+      return pieces.join('\n\n');
+    })
+    .join('');
+}
+
+function splitLongBubbles(composed: FriendComposed, max: number = KAT_BUBBLE_MAX): FriendComposed {
+  return {
+    ...composed,
+    reply: splitAtSentences(composed.reply, max),
+    ...(composed.groupLeads
+      ? { groupLeads: composed.groupLeads.map((lead) => splitAtSentences(lead, max)) }
+      : {}),
+  };
 }
 
 /** What the retry is told about the draft that was not sent. Plain words for the model. */
@@ -3513,7 +3583,11 @@ export function retryProblem(
     case 'unbacked_claim':
       return 'It promised something Hale does not do from here (an invite, or a change to how Hale texts). Leave that promise out.';
     case 'question':
-      if (detail === 'asks_nothing') return 'This message asks nothing. Set asksCount to 0.';
+      if (detail === 'asks_nothing') {
+        return intakeKatWalkEnabled()
+          ? "This reply only accepts what they just closed. It has no question at all: not the kids' names, not Gmail, not the calendar, not anything else. Set asksCount to 0."
+          : 'This message asks nothing. Set asksCount to 0.';
+      }
       return input && ZERO_QUESTION_STEPS.has(input.step)
         ? friendVoiceModelFieldsEnabled()
           ? 'This message asks nothing. Set asksCount to 0.'
@@ -3521,7 +3595,7 @@ export function retryProblem(
         : `Exactly one question: ${askInWords(input?.step, input)}. Never ask for something already known.`;
     case 'privacy':
       if (detail === 'name_declined') {
-        return 'They would rather not share a name. Accept that and ask the next thing the way a friend would, in one short line. Do not say next, next up, or to start. Do not describe what you see, read, or keep.';
+        return `They would rather not share a name. Accept that and ask the next thing the way a friend would, in one short line. ${intakeKatWalkEnabled() ? 'Write it plainly, in your own words.' : 'Do not say next, next up, or to start.'} Do not describe what you see, read, or keep.`;
       }
       if (intakeKatWalkEnabled()) {
         return "Leave the walk's next question out. It described access in a way that is not true. Do not describe what is shared or kept. Write it again in one or two short lines.";
@@ -3557,6 +3631,10 @@ export function retryProblem(
       return "Leave the walk's next question out. This reply describes what is shared or kept. Take that out. One or two short lines, in your own words.";
     case 'too_long':
       return "Leave the walk's next question out. A bubble runs past two short lines on a phone. One thought each, most of them a single short line.";
+    case 'connect_with_answer':
+      return "Leave the walk's next question out. They asked for something: answer it and stop there. Do not offer to connect Gmail or the calendar in this reply. connectorsOffered is empty.";
+    case 'labels_step':
+      return "Leave the walk's next question out. A line labels or announces a step. Ask the question itself, plainly, the way you would text a friend, with nothing in front of it.";
     case 'closed_again':
       return "Leave the walk's next question out. They already closed that. Do not ask it again. This reply only accepts the no.";
     case 'connector_closed':
@@ -3755,8 +3833,11 @@ export function tidyProse(
     );
     sentences = opener ? [opener] : [];
   }
+  // Lit walk. The model's own line breaks are its bubbles; joining them with spaces
+  // would turn two short bubbles back into one long one.
+  const joiner = intakeKatWalkEnabled() && /\n/u.test(reply.trim()) ? '\n' : ' ';
   return ZERO_QUESTION_STEPS.has(judgedStep) || input.step === 'connected' || asksNothing
-    ? sentences.join(' ')
+    ? sentences.join(joiner)
     : reply.trim();
 }
 
@@ -3921,7 +4002,16 @@ function withoutAccessScript(text: string): string {
       'one short trust line from `facts.access`, then the question. ',
       'one short question, in their words. ',
     )
-    .replaceAll('One short trust line from `facts.access` (true, in your words). Then ', '');
+    .replaceAll('One short trust line from `facts.access` (true, in your words). Then ', '')
+    .replaceAll('Do not say next, next up, or to start. ', 'Write it plainly, in your own words. ')
+    .replaceAll(
+      'If the next thing is email, ask about school and camp email, not a setup step. ',
+      'If that is email, ask about their email in your own words, not as a setup step. ',
+    )
+    .replaceAll(
+      'Accept it and ask the next thing in the order, the way a friend would, in one short line.',
+      'Accept it in a few words. Then, in one short line of its own, ask the other thing still open, the way a friend would.',
+    );
 }
 
 /** The parsed tool value as the composer hands it to speakFriend. */
@@ -3984,6 +4074,7 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
     ...(value.privacyScript !== undefined ? { privacyScript: value.privacyScript } : {}),
     ...(value.tooLong !== undefined ? { tooLong: value.tooLong } : {}),
     ...(value.closedAgain !== undefined ? { closedAgain: value.closedAgain } : {}),
+    ...(value.labelsStep !== undefined ? { labelsStep: value.labelsStep } : {}),
   };
 }
 
