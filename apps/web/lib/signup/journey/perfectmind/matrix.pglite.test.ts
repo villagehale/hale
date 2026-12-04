@@ -5,7 +5,7 @@ import { type TestDb, createTestDb } from '~/lib/testing/pglite';
 import { SIGNUP_PATH_SCOPE_ENABLED_ENV } from '../../browser-use/flag';
 import { AUTHORIZED_SIGNUP_ENABLED_ENV } from '../../flag';
 import { REGISTRATION_PLAN_RUN_ENABLED_ENV } from '../../plan/flag';
-import type { PlanReplyFacts } from '../../plan/writer';
+import type { PlanReplyFacts, PlanRunFacts } from '../../plan/writer';
 import { Journey, type JourneySite, PLAN_NOTICE, TAKEOVER_NOTICE } from '../harness.fixture';
 import { CALVERT, MILTON, PEARLAND, type PortalFixture } from './fixtures';
 import { PerfectMindPortal, type PortalVariant } from './portal';
@@ -124,7 +124,7 @@ async function drive(
   return { journey, portal, runs };
 }
 
-function finished(runs: PlanReplyFacts[]): PlanReplyFacts['run'] {
+function finished(runs: PlanReplyFacts[]): PlanRunFacts {
   const run = runs.at(-1)?.run;
   if (!run) throw new Error('the run never reached the writer');
   return run;
