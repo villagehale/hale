@@ -1,3 +1,4 @@
+import { INBOUND_TURN_QUEUES } from '~/lib/channel/config';
 import { isPreviewDeploy } from '~/lib/preview/family-scope';
 
 /**
@@ -9,6 +10,9 @@ import { isPreviewDeploy } from '~/lib/preview/family-scope';
  *
  * Implemented as an internal authenticated GET to the SAME cron-secret-gated
  * /api/cron/drain route — no duplicate drain logic, no second pg-boss wiring.
+ * When that GET does not start a drain and the kick is only the inbound slice,
+ * this process runs that slice. Preview answers 200 and skips, and has no minute
+ * reaper, so a kick that only logged the skip left the text sitting.
  *
  * IT MUST BE AWAITED, and that is the whole reason this returns a promise.
  *
@@ -78,6 +82,7 @@ type KickFailure =
   | 'request_failed'
   | 'at_capacity'
   | 'backing_off'
+  | 'cron_skipped'
   | `http_${number}`;
 
 function reportSkipped(reason: KickFailure, detail?: unknown): void {
@@ -99,7 +104,11 @@ async function attemptKick(
       headers: kickHeaders(secret, url),
       signal: AbortSignal.timeout(KICK_TIMEOUT_MS),
     });
-    if (response.ok) return null;
+    if (response.ok) {
+      const skipped = await previewSkip(response);
+      if (skipped) return { reason: 'cron_skipped', detail: skipped };
+      return null;
+    }
     // THE ONE 5xx THAT MUST NOT BE RETRIED: the drain could not get a database
     // connection (route.ts answers 503 for exactly that, and the platform uses the same
     // status when it sheds an invocation). A retry is a second invocation asking for a
@@ -176,6 +185,42 @@ function kickHeaders(secret: string, url: URL): Record<string, string> {
   return headers;
 }
 
+/** A 200 whose body says the cron route refused to run. Preview returns that when the
+ * drain is gated off (no test-family allowlist, or capture transport off). Treating
+ * it as a landed kick left channel.message.received jobs in `created` until some
+ * later text happened to start a drain — the Dec 3 1:57–2:18 batch, 16 minutes. */
+async function previewSkip(response: Response): Promise<string | null> {
+  const text = await response.clone().text();
+  if (!text) return null;
+  try {
+    const body = JSON.parse(text) as { skipped?: unknown };
+    return typeof body.skipped === 'string' ? body.skipped : null;
+  } catch {
+    return null;
+  }
+}
+
+function inboundSlice(queues: readonly string[] | undefined): boolean {
+  return (
+    queues !== undefined &&
+    queues.length > 0 &&
+    queues.every((queue) => INBOUND_TURN_QUEUES.includes(queue))
+  );
+}
+
+/** The HTTP kick did not start a drain. On Preview the every-minute cron is the
+ * same gated route, so "cron will reap" is not a reaper. Run the inbound slice
+ * in this process: the jobs are already committed, and this is the invocation
+ * that just queued them. */
+async function drainInboundHere(queues: readonly string[]): Promise<void> {
+  console.error(
+    { queues },
+    'kick-drain: the HTTP kick did not start a drain — running the inbound slice here',
+  );
+  const { runDrainCron } = await import('~/lib/cron/drain');
+  await runDrainCron({ queues });
+}
+
 /**
  * @param queues Restrict the kicked run to this slice of the drain plan (see
  * `INBOUND_TURN_QUEUES`); omitted kicks a full drain. A slice is what stops a parent's
@@ -186,11 +231,16 @@ function kickHeaders(secret: string, url: URL): Record<string, string> {
  * text waited 81 seconds for the next inbound to kick for it. A second attempt is safe
  * by construction — the drain route is idempotent (pg-boss job locking; the turn ledger
  * dedupes replies) — so the retry converts "cron will reap" into a served turn.
+ *
+ * A kick that does not start a drain, and names only the inbound slice, runs that slice
+ * in this process. Preview's cron route answers 200 and skips, and Preview has no
+ * minute reaper, so trusting the cron left texts sitting until the next kick.
  */
 export async function kickDrain(origin: string, queues?: readonly string[]): Promise<void> {
   const secret = process.env.CRON_SECRET;
   if (!secret) {
     reportSkipped('no_cron_secret');
+    if (queues && inboundSlice(queues)) await drainInboundHeld(queues);
     return;
   }
 
@@ -206,10 +256,14 @@ export async function kickDrain(origin: string, queues?: readonly string[]): Pro
   const url = new URL('/api/cron/drain', origin);
   if (queues) url.searchParams.set('queues', queues.join(','));
 
+  let landed = false;
   inFlight += 1;
   try {
     const first = await attemptKick(url, secret);
-    if (first === null) return;
+    if (first === null) {
+      landed = true;
+      return;
+    }
 
     console.error(
       {
@@ -220,9 +274,27 @@ export async function kickDrain(origin: string, queues?: readonly string[]): Pro
       'kick-drain: first attempt failed — retrying once',
     );
     const second = await attemptKick(url, secret);
-    if (second !== null) {
-      reportSkipped(second.reason, second.detail);
-    }
+    if (second === null) landed = true;
+    else reportSkipped(second.reason, second.detail);
+    // Hold the in-flight slot for the in-process drain. Releasing it first let
+    // every other text start its own drain, which is the connection stampede
+    // the slot exists to stop. A peer that arrives now sheds, and this drain
+    // loops until the inbound queue is empty.
+    if (!landed && queues && inboundSlice(queues)) await drainInboundHere(queues);
+  } finally {
+    inFlight -= 1;
+  }
+}
+
+/** One in-process inbound drain, counted against the same in-flight cap as a kick. */
+async function drainInboundHeld(queues: readonly string[]): Promise<void> {
+  if (inFlight >= MAX_IN_FLIGHT_KICKS) {
+    reportSkipped('at_capacity', { inFlight });
+    return;
+  }
+  inFlight += 1;
+  try {
+    await drainInboundHere(queues);
   } finally {
     inFlight -= 1;
   }
