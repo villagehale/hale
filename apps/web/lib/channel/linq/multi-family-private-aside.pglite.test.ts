@@ -32,6 +32,15 @@ const questionReader: SharedGroupReader = {
     };
   },
 };
+/** A composer that writes nothing on either pass, including the must-answer retry. */
+function groupWritesNothing() {
+  return {
+    async compose() {
+      return { send: false as const, why: 'declined' };
+    },
+  };
+}
+
 /** VIL-456: the shared turn reads and speaks through ports; fakes here, never a word list. */
 const readerOf = (intent: 'chatter' | 'unclear'): SharedGroupReader => ({
   async read() {
@@ -331,7 +340,7 @@ describe('VIL-457 shared-group turn wires the private aside', () => {
 
 describe('VIL-496 aside sends even when the group line does not', () => {
   for (const [label, composer] of [
-    ['declined', () => fakeSharedGroupComposer({ decline: true })],
+    ['declined', () => groupWritesNothing()],
     ['refused (model failed)', () => fakeSharedGroupComposer({ fail: true })],
   ] as const) {
     it(`group ${label}: the clashing family still hears 1:1; the turn is owned, not held`, async () => {
@@ -376,7 +385,7 @@ describe('VIL-496 aside sends even when the group line does not', () => {
           sendOneToOne: privateAsideOneToOne(db.database, { now: NOW, send: dm.send }),
         },
       },
-      { reader: questionReader, composer: fakeSharedGroupComposer({ decline: true }) },
+      { reader: questionReader, composer: groupWritesNothing() },
     );
     expect(out).toEqual({ handled: false });
     expect(m.drafts).toHaveLength(1);
@@ -401,7 +410,7 @@ describe('VIL-496 aside sends even when the group line does not', () => {
           sendOneToOne: privateAsideOneToOne(db.database, { now: NOW, send }),
         },
       },
-      { reader: questionReader, composer: fakeSharedGroupComposer({ decline: true }) },
+      { reader: questionReader, composer: groupWritesNothing() },
     );
     expect(out).toEqual({ handled: false });
     expect(m.drafts).toHaveLength(1);
@@ -420,7 +429,7 @@ describe('VIL-496 aside sends even when the group line does not', () => {
           sendOneToOne: privateAsideOneToOne(db.database, { now: NOW, send: dm.send }),
         },
       },
-      { reader: questionReader, composer: fakeSharedGroupComposer({ decline: true }) },
+      { reader: questionReader, composer: groupWritesNothing() },
     );
     expect(out).toEqual({ handled: false });
     expect(dm.sent).toEqual([]);
@@ -463,7 +472,7 @@ describe('VIL-496 aside sends even when the group line does not', () => {
         },
         { reader: readerOf(intent), composer: fakeSharedGroupComposer({ decline: true }) },
       );
-      expect(out).toEqual({ handled: false });
+      expect(out).toEqual({ handled: false, quiet: true });
       expect(dm.sent).toEqual([]);
     });
   }
@@ -478,7 +487,7 @@ describe('VIL-496 aside sends even when the group line does not', () => {
     };
     const quiet = () => ({
       reader: questionReader,
-      composer: fakeSharedGroupComposer({ decline: true }),
+      composer: groupWritesNothing(),
     });
     await takeMultiFamilyTurn(db.database, { ...turnInput(wire), privateAside }, quiet());
     const again = await takeMultiFamilyTurn(
