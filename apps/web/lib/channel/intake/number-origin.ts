@@ -1,5 +1,6 @@
 import { type Database, schema } from '@hale/db';
 import { and, asc, eq, isNotNull } from 'drizzle-orm';
+import { venueForCode } from '~/lib/channel/intake/copy';
 import { isReferralCode } from '~/lib/channel/referral/code';
 
 /**
@@ -7,9 +8,17 @@ import { isReferralCode } from '~/lib/channel/referral/code';
  * The identity disclosure carries it as a fact when a parent asks "how did you get my
  * number": never a fixed line, never a guess. Null when the record does not say.
  */
-/** A source code is a venue QR only when it is not a referral link's code (#919). */
+/**
+ * A source code is a venue QR when it names a place (#919). A referral link is
+ * not, and neither is a registered code with no area: a newsletter, a partner,
+ * or an internal link. A code the registry does not list stays a QR, so a
+ * poster code already stored still reads as one.
+ */
 export function sourceCodeIsQr(sourceCode: string | null): boolean {
-  return sourceCode !== null && !isReferralCode(sourceCode);
+  if (sourceCode === null || isReferralCode(sourceCode)) return false;
+  const venue = venueForCode(sourceCode);
+  if (venue && !venue.areaCoarse?.trim()) return false;
+  return true;
 }
 
 export type NumberOrigin =
