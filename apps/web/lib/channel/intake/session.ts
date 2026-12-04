@@ -175,6 +175,12 @@ export interface FirstTouchPersisted {
    * that would have asked for them. Absent means nothing extra is stored.
    */
   given?: FirstTouchGiven | null;
+  /**
+   * The access item Hale last asked, when that ask is still open. Lit walk
+   * uses it to close a no, including after an unsent compose. Absent when
+   * none is outstanding.
+   */
+  lastAsk?: 'gmail' | 'calendar' | 'google';
 }
 
 /** One activity written to the calendar during onboarding. */
@@ -249,6 +255,11 @@ export interface ColdStartProgress {
   emailOffered?: boolean;
   /** VIL-721. The one Google link (Gmail and Calendar together) has already gone out. */
   googleOffered?: boolean;
+  /**
+   * The access item Hale last asked, when that ask is still open. Lit walk uses
+   * it to close a no. Absent when none is outstanding.
+   */
+  lastAsk?: 'gmail' | 'calendar' | 'google';
   /**
    * The activity map reached the parent. Absent on older sessions, which did
    * send it. False means both openers failed and nothing was sent, so the next
@@ -435,6 +446,7 @@ function decodeFirstTouch(value: unknown): FirstTouchPersisted | null {
     coldStart?: unknown;
     clarify?: unknown;
     given?: unknown;
+    lastAsk?: unknown;
   };
   const language = acceptReplyLanguage(typeof row.language === 'string' ? row.language : null);
   return {
@@ -444,6 +456,9 @@ function decodeFirstTouch(value: unknown): FirstTouchPersisted | null {
     coldStart: decodeColdStart(row.coldStart),
     clarify: decodeFirstTouchClarify(row.clarify),
     given: decodeFirstTouchGiven(row.given),
+    ...(row.lastAsk === 'gmail' || row.lastAsk === 'calendar' || row.lastAsk === 'google'
+      ? { lastAsk: row.lastAsk }
+      : {}),
   };
 }
 
@@ -628,6 +643,7 @@ function decodeColdStart(value: unknown): ColdStartProgress | null {
     calendarOffered?: unknown;
     emailOffered?: unknown;
     googleOffered?: unknown;
+    lastAsk?: unknown;
     findDelivered?: unknown;
   };
   if (
@@ -654,6 +670,9 @@ function decodeColdStart(value: unknown): ColdStartProgress | null {
     ...(row.calendarOffered === true ? { calendarOffered: true } : {}),
     ...(row.emailOffered === true ? { emailOffered: true } : {}),
     ...(row.googleOffered === true ? { googleOffered: true } : {}),
+    ...(row.lastAsk === 'gmail' || row.lastAsk === 'calendar' || row.lastAsk === 'google'
+      ? { lastAsk: row.lastAsk }
+      : {}),
     ...(row.findDelivered === false ? { findDelivered: false } : {}),
   };
 }

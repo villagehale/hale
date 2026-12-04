@@ -14,7 +14,9 @@ import {
   type FriendVoiceComposer,
   type FriendVoiceInput,
   assembleFriendBody,
+  closeAccessOnNo,
   createFriendVoiceComposer,
+  dropQuestionSentences,
   friendReadProblem,
   friendVoiceContext,
   friendVoiceSystem,
@@ -37,6 +39,7 @@ import {
 } from './friend-voice';
 import { FRIEND_CONVERSATIONS, fixtureBody } from './friend-voice-fixtures';
 import { FRIEND_VOICE_MODEL_FIELDS_ENABLED_ENV } from './friend-voice-model-fields';
+import type { OnboardingCapture } from './onboarding-turn';
 
 const EASTERN = 'America/Toronto';
 
@@ -3427,11 +3430,12 @@ describe('kat walk', () => {
     expect(seen.length).toBeGreaterThan(1);
   });
 
-  it('a connector no that still asks is not sent', async () => {
+  it('a connector no that still asks is retried, then sent without the re-ask', async () => {
     vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
     const input = blank({
       step: 'email',
       parentWords: 'no thanks',
+      lastAsk: 'gmail',
       checklist: open,
       recentTurns: [{ role: 'hale', body: 'Want me to connect Gmail?', asked: true }],
     });
@@ -3453,7 +3457,10 @@ describe('kat walk', () => {
       input,
       { page: async () => undefined },
     );
-    expect(spoken.source).toBe('unsent');
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).toMatch(/skip the calendar/i);
+    expect(spoken.body).not.toMatch(/\?/);
+    expect(spoken.capture.gmailLater).toBe(true);
   });
 
   it('a reply that stays long after the retry is split at sentences, never dropped', async () => {
@@ -3546,5 +3553,147 @@ describe('kat walk', () => {
       { page: async () => undefined },
     );
     expect(spoken.body.split(/\n+/u)).toEqual([first, second]);
+  });
+
+  it('a declined access item leaves missing and alsoOpen, and a no without the field still closes', () => {
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    const openAsk = blank({
+      step: 'email',
+      parentWords: 'no thanks',
+      lastAsk: 'gmail',
+      checklist: open,
+    });
+    expect(friendVoiceContext(openAsk)).toMatchObject({
+      answering: 'gmail',
+      alsoOpen: null,
+      lastAsk: 'gmail',
+    });
+    expect((friendVoiceContext(openAsk) as { missing: string[] }).missing).toContain('gmail');
+
+    const closed = blank({
+      step: 'calendar',
+      lastAsk: null,
+      closed: ['gmail'],
+      checklist: open,
+    });
+    const ctx = friendVoiceContext(closed) as {
+      missing: string[];
+      closed: string[];
+      alsoOpen: string | null;
+    };
+    expect(ctx.missing).not.toContain('gmail');
+    expect(ctx.closed).toEqual(['gmail']);
+    expect(ctx.alsoOpen).not.toBe('gmail');
+
+    const capture = closeAccessOnNo({} as OnboardingCapture, openAsk, { parentQuestion: false });
+    expect(capture.gmailLater).toBe(true);
+    expect(capture.connectGmail).toBe(false);
+
+    const unchanged = closeAccessOnNo({} as OnboardingCapture, openAsk, { parentQuestion: true });
+    expect(unchanged.gmailLater).toBeUndefined();
+
+    expect(
+      dropQuestionSentences('We can skip that. Any school or camp email I should watch?'),
+    ).toBe('We can skip that.');
+  });
+
+  it('a Gmail no whose draft re-asks school or camp email is closed and still sent', async () => {
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    const input = blank({
+      step: 'email',
+      parentWords: 'no thanks',
+      lastAsk: 'gmail',
+      checklist: open,
+      recentTurns: [
+        { role: 'parent', body: "Hi, we're in Toronto M6G. my daughter Ellie is 4" },
+        { role: 'parent', body: "I'm Maya" },
+        {
+          role: 'hale',
+          body: 'Do you use Gmail for school or camp emails?',
+          asked: true,
+        },
+      ],
+    });
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          return {
+            reply:
+              'No problem at all, we can skip that. Do you have any school or camp email I should keep an eye on for Ellie?',
+            asks: true,
+            parentQuestion: false,
+            privacyScript: false,
+            droppedAsk: false,
+            tooLong: false,
+            closedAgain: false,
+            capture: {},
+            connectorsOffered: ['gmail'],
+          };
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.capture.gmailLater).toBe(true);
+    expect(spoken.capture.connectGmail).toBe(false);
+    expect(spoken.body).toMatch(/skip that/i);
+    expect(spoken.body).not.toMatch(/\?/);
+    expect(spoken.body).not.toMatch(/school or camp email/i);
+    expect(spoken.body).not.toMatch(/\/connect\?|[?&]to=gmail/i);
+  });
+
+  it('a name skip whose last draft is judged a question is still sent', async () => {
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    vi.stubEnv('FRIEND_VOICE_KEEP_ANSWERING_ENABLED', 'true');
+    const input = blank({
+      step: 'kids_names',
+      parentWords: "let's skip the name and keep going",
+      lastAsk: 'kids',
+      checklist: { ...open, kids: false },
+      recentTurns: [
+        {
+          role: 'hale',
+          body: "Nice to meet you, [parent]. What's your kid's first name?",
+          asked: true,
+        },
+      ],
+    });
+    let n = 0;
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          n += 1;
+          if (n < 4) {
+            return {
+              reply: "No problem, we'll skip the name. What is the first name?",
+              asks: true,
+              parentQuestion: false,
+              privacyScript: false,
+              droppedAsk: false,
+              tooLong: false,
+              closedAgain: false,
+              capture: {},
+            };
+          }
+          return {
+            reply: "No problem, we'll skip the name. Want to connect Gmail instead?",
+            asks: false,
+            parentQuestion: true,
+            privacyScript: false,
+            droppedAsk: false,
+            tooLong: false,
+            closedAgain: false,
+            capture: {},
+          };
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.capture.kidsNamesDeclined).toBe(true);
+    expect(spoken.body).toMatch(/skip the name/i);
+    expect(spoken.body).not.toMatch(/\?/);
   });
 });

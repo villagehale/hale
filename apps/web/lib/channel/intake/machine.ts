@@ -2498,6 +2498,63 @@ function gmailAnswered(given: FirstTouchGiven | null): boolean {
   return given?.connectGmail != null || given?.gmailLater === true;
 }
 
+function closedAccessItems(given: FirstTouchGiven | null): OnboardingItem[] {
+  const closed: OnboardingItem[] = [];
+  if (given?.connectGmail === false || given?.gmailLater === true) closed.push('gmail');
+  if (given?.connectCalendar === false || given?.calendarLater === true) closed.push('calendar');
+  if (given?.connectGoogle === false || given?.googleLater === true) closed.push('google');
+  return closed;
+}
+
+function lastAccessAsk(
+  given: FirstTouchGiven | null,
+  progress: Pick<
+    ColdStartProgress,
+    'emailOffered' | 'calendarOffered' | 'googleOffered' | 'lastAsk'
+  > | null,
+): OnboardingItem | null {
+  if (
+    progress?.lastAsk === 'gmail' ||
+    progress?.lastAsk === 'calendar' ||
+    progress?.lastAsk === 'google'
+  ) {
+    return progress.lastAsk;
+  }
+  if (progress?.emailOffered && !gmailAnswered(given)) return 'gmail';
+  if (progress?.calendarOffered && !calendarAnswered(given)) return 'calendar';
+  if (progress?.googleOffered && !googleAnswered(given)) return 'google';
+  return null;
+}
+
+function walkAskFields(
+  given: FirstTouchGiven | null,
+  progress: Pick<
+    ColdStartProgress,
+    'emailOffered' | 'calendarOffered' | 'googleOffered' | 'lastAsk'
+  > | null,
+): { closed?: OnboardingItem[]; lastAsk?: OnboardingItem } {
+  const closed = closedAccessItems(given);
+  const lastAsk = lastAccessAsk(given, progress);
+  return {
+    ...(closed.length > 0 ? { closed } : {}),
+    ...(lastAsk ? { lastAsk } : {}),
+  };
+}
+
+function lastAskAfterTurn(
+  spokenStep: FriendStep,
+  after: OnboardingChecklist,
+  prior: Pick<ColdStartProgress, 'lastAsk'> | null,
+): ColdStartProgress['lastAsk'] {
+  if (spokenStep === 'email' && !after.gmail) return 'gmail';
+  if (spokenStep === 'calendar' && !after.calendar) return 'calendar';
+  if (spokenStep === 'google' && after.google !== true) return 'google';
+  if (prior?.lastAsk === 'gmail' && !after.gmail) return 'gmail';
+  if (prior?.lastAsk === 'calendar' && !after.calendar) return 'calendar';
+  if (prior?.lastAsk === 'google' && after.google !== true) return 'google';
+  return undefined;
+}
+
 /**
  * City and ages, place known, ages not yet. One live pick for this week (or the
  * model's honest empty line), then the one ages ask. A missing finder is
@@ -2748,6 +2805,12 @@ async function friendOnboardingTurn(
         ...(priorGiven?.placeDeclined ? { placeDeclined: true } : {}),
         ...kidActivitiesFor(priorGiven, ctx.pipe.isGroup),
         ...(registrationOpening ? { registrationOpening } : {}),
+        ...walkAskFields(priorGiven, {
+          lastAsk: session.firstTouch?.lastAsk ?? session.firstTouch?.coldStart?.lastAsk,
+          emailOffered: session.firstTouch?.coldStart?.emailOffered,
+          calendarOffered: session.firstTouch?.coldStart?.calendarOffered,
+          googleOffered: session.firstTouch?.coldStart?.googleOffered,
+        }),
       },
     ),
     {
@@ -2782,12 +2845,28 @@ async function friendOnboardingTurn(
   });
   const children = withKnownAges(collected.children, now);
   const settled = settledLocation(nextPlace, given);
+  const afterAsk = lastAskAfterTurn(
+    spoken.step,
+    {
+      postal: true,
+      kids: true,
+      ages: true,
+      name: true,
+      gmail: gmailAnswered(given),
+      calendar: calendarAnswered(given),
+      schedule: false,
+      coparent: false,
+      google: googleAnswered(given),
+    },
+    { lastAsk: session.firstTouch?.lastAsk ?? session.firstTouch?.coldStart?.lastAsk },
+  );
   const baseTouch: FirstTouchPersisted = {
     language,
     place: nextPlace,
     locationRequest,
     given,
     clarify: session.firstTouch?.clarify ?? null,
+    ...(afterAsk ? { lastAsk: afterAsk } : {}),
   };
   if (children && children.length > 0 && settled) {
     if (opening) await reportOpening(deps, session, inbound, language);
@@ -3386,6 +3465,7 @@ async function friendColdTurn(
       householdGroup,
       ...kidActivitiesFor(given, ctx.pipe.isGroup),
       ...(registrationOpening ? { registrationOpening } : {}),
+      ...walkAskFields(given, progress),
     }),
     {
       // A card rides only the ask for its own connector, and only the first time.
@@ -3574,6 +3654,7 @@ async function friendColdTurn(
     nameLineSent: parentIsKnown || next === 'name' || next === 'kids' || next == null,
     calendarAsked: after.calendar,
     emailAsked: after.gmail,
+    lastAsk: lastAskAfterTurn(spoken.step, after, progress),
   };
   // The number door recognises its answer by this key (coparent-invite.ts): a number may
   // answer the ask, or follow the reply that took their pick and closed the walk.

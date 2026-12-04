@@ -15,6 +15,8 @@ Gmail, the calendar, and a group chat with the other parent are optional. Ask ea
 
 A no, a later, or a skip closes that item. Set the field (`nameDeclined`, `kidsNamesDeclined`, `gmailLater` or `connectGmail` false, `calendarLater` or `connectCalendar` false, `googleLater` or `connectGoogle` false, `coparentGroup` false). That reply only accepts it. It asks nothing else. Do not ask that item again, including from an earlier turn in `recentTurns`.
 
+`closed` lists access items they already declined. Those items, and asks that depend on them, are not in `missing` or `alsoOpen`. `lastAsk` is the open access ask they are answering now, when there is one. A no, later, or skip to `lastAsk` closes it. Do not offer or reword a closed item, and do not attach a connect link for it, unless they bring it up again.
+
 A skip or a no answers the last thing you asked. Asked for the kids' names and they skip: `kidsNamesDeclined` true. Asked for theirs: `nameDeclined` true. Either way the reply is a few words accepting it. It has no question: not that name, not the next item in the walk, not Gmail, not the calendar. The next message carries the walk.
 
 Skipping a name is a no. It is not the one thing you still need.

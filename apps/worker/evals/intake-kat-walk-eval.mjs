@@ -3,7 +3,8 @@
 // The subject is the real onboarding friend voice and the real consent screen,
 // with INTAKE_KAT_WALK_ENABLED on, plus the first-text and live-registration
 // flags. The turns are the masked Preview lines: fdfb72, 4b6f43, 4e96d8, and
-// the repeated-consent "no thanks" from 7686dc.
+// the repeated-consent "no thanks" from 7686dc, and m_nogmail's
+// Gmail no that was followed by a school-or-camp-email re-ask.
 //
 //   node --env-file=../../.env evals/intake-kat-walk-eval.mjs
 //   node evals/intake-kat-walk-eval.mjs --cached-only
@@ -174,6 +175,7 @@ async function main() {
         step: 'kids_names',
         parentWords: "let's skip the name and keep going",
         parentName: '[parent]',
+        lastAsk: 'kids',
         checklist: known({ kids: false, name: true, coparent: true }),
         recentTurns: [
           {
@@ -433,6 +435,41 @@ async function main() {
         const capture = spoken.capture ?? {};
         if (capture.gmailLater !== true && capture.connectGmail !== false) {
           failures.push('7686dc-no-thanks did not keep the Gmail no');
+        }
+      },
+    },
+    {
+      id: 'm-nogmail-no-thanks',
+      parent: 'no thanks',
+      input: turn({
+        step: 'email',
+        parentWords: 'no thanks',
+        placeLabel: 'Toronto',
+        parentName: 'Maya',
+        agesLabel: 'Ellie is 4',
+        lastAsk: 'gmail',
+        checklist: known({ coparent: true }),
+        recentTurns: [
+          { role: 'parent', body: "Hi, we're in Toronto M6G. my daughter Ellie is 4" },
+          { role: 'parent', body: "I'm Maya" },
+          {
+            role: 'hale',
+            body: 'Do you use Gmail for school or camp emails?',
+            asked: true,
+          },
+        ],
+      }),
+      check(spoken, failures) {
+        const body = String(spoken.body ?? '');
+        if (/\?/.test(body) && /gmail|inbox|school or camp email|e-?mail/i.test(body)) {
+          failures.push('m-nogmail-no-thanks asked email again after the no');
+        }
+        if (/\/connect\?|[?&]to=gmail/i.test(body)) {
+          failures.push('m-nogmail-no-thanks attached a connect link after the no');
+        }
+        const capture = spoken.capture ?? {};
+        if (capture.gmailLater !== true && capture.connectGmail !== false) {
+          failures.push('m-nogmail-no-thanks did not keep the Gmail no');
         }
       },
     },
