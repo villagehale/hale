@@ -767,6 +767,8 @@ async function runToddlerJourney(): Promise<Journey> {
       },
     } as never,
     loadLanguage: async () => 'en',
+    // This household's windows are the catalog rows. No city reading is stored.
+    loadPageReading: async () => null,
     composeMorning: async () => null,
     composeHeadsUp: async (_client, facts) =>
       `${facts.window} opens ${facts.opensOn} for ${facts.who}.`,

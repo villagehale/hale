@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type SpotPortal, portalForMunicipality } from '~/lib/channel/spots/url';
+import { statesUnpublishedMidnight } from '../spoken-time';
 import {
   type LegCopyInput,
   approvalCardFacts,
@@ -1005,5 +1006,72 @@ describe('VIL-543 · a throttled course link is facts for the model', () => {
     expect(
       courseThrottledFacts({ alreadyBound: true, retryMinutes: 10, timeZone: TZ, now: NOW }),
     ).toMatchObject({ alreadyBound: true, retryMinutes: null });
+  });
+});
+
+describe('a date with no printed time is never a clock', () => {
+  const midnight = new Date('2026-12-04T05:00:00.000Z');
+  const seven = new Date('2026-12-08T12:00:00.000Z');
+
+  function texts(anchor: Date) {
+    const input: LegCopyInput = {
+      ...LEG_INPUT,
+      anchor,
+      portal: portalForMunicipality('markham'),
+      shortlist: shortlist({ opensForFamilyAt: anchor }),
+    };
+    const evening = battlePlanDecision(input);
+    return [
+      headsUpFacts(input),
+      evening.kind === 'compose' ? evening.facts : null,
+      morningFacts(input),
+      legNoteFacts('readiness', input),
+      approvalCardFacts(input.shortlist, input.timeZone, input.now, input.portal),
+    ];
+  }
+
+  it('hands no clock, and no midnight, when the opening is the start of a local day', () => {
+    for (const facts of texts(midnight)) {
+      const body = JSON.stringify(facts);
+      expect(statesUnpublishedMidnight(body)).toBe(false);
+      expect(body).not.toMatch(/12:00/);
+    }
+    const evening = battlePlanDecision({
+      ...LEG_INPUT,
+      anchor: midnight,
+      shortlist: shortlist({ opensForFamilyAt: midnight }),
+    });
+    expect(evening.kind).toBe('compose');
+    if (evening.kind === 'compose') expect(evening.facts.opensAt).toBeNull();
+    expect(
+      headsUpFacts({
+        ...LEG_INPUT,
+        anchor: midnight,
+        shortlist: shortlist({ opensForFamilyAt: midnight }),
+      }).opensAt,
+    ).toBeNull();
+    expect(
+      morningFacts({
+        ...LEG_INPUT,
+        anchor: midnight,
+        shortlist: shortlist({ opensForFamilyAt: midnight }),
+      }).had,
+    ).toBeNull();
+  });
+
+  it('hands Tuesday, December 8 at 7 a.m. when that clock was printed', () => {
+    const input: LegCopyInput = {
+      ...LEG_INPUT,
+      anchor: seven,
+      now: new Date('2026-12-07T00:00:00.000Z'),
+      shortlist: shortlist({ opensForFamilyAt: seven }),
+    };
+    const evening = battlePlanDecision(input);
+    expect(evening.kind).toBe('compose');
+    if (evening.kind !== 'compose') return;
+    expect(evening.facts.opensOn).toContain('Tuesday');
+    expect(evening.facts.opensOn).toContain('December 8');
+    expect(evening.facts.opensAt).toBe('7 a.m.');
+    expect(statesUnpublishedMidnight(JSON.stringify(evening.facts))).toBe(false);
   });
 });

@@ -108,6 +108,28 @@ export async function latestCityReading(
   return row ? storedReading(row) : null;
 }
 
+/**
+ * The newest verified reading of one page for one season. The ladder uses it to
+ * schedule from the page's printed date and time when the stored window has lost
+ * them. A page Hale has not verified returns null, and the stored window stands.
+ */
+export async function latestVerifiedReadingForPage(
+  database: Database,
+  sourceUrl: string,
+  cycleLabel: string,
+): Promise<VerifiedRegistrationReading | null> {
+  const t = schema.cityRegistrationReadings;
+  const [row] = await database
+    .select()
+    .from(t)
+    .where(and(eq(t.sourceUrl, sourceUrl), eq(t.cycleLabel, cycleLabel), eq(t.status, 'verified')))
+    .orderBy(desc(t.readAt))
+    .limit(1);
+  if (!row) return null;
+  const stored = storedReading(row);
+  return stored.status === 'verified' ? stored.reading : null;
+}
+
 /** When this city's season is next looked up: set by its newest lookup, whether or not
  * that lookup wrote a reading. Null when it was never looked up. */
 export async function nextCityLookupAt(

@@ -1007,7 +1007,7 @@ describe('recMorningHandler · only a family whose place is in the GTA', () => {
     expect(lookup).toHaveBeenCalledOnce();
     expect(verdict.claimed).toBe(true);
     if (!verdict.claimed || verdict.reply === null) return;
-    expect(verdict.reply).toContain('Dec 8, 7:00 a.m.');
+    expect(verdict.reply).toContain('Tue Dec 8 at 7 a.m.');
     expect(verdict.reply).toContain('Toronto and East York');
     expect(verdict.reply).not.toContain('Dec 9');
     expect(verdict.reply).not.toMatch(/which part/i);
@@ -1207,7 +1207,7 @@ describe('recMorningHandler · only a family whose place is in the GTA', () => {
     });
     expect(verdict.claimed).toBe(true);
     if (!verdict.claimed || verdict.reply === null) return;
-    expect(verdict.reply).toContain('Dec 8, 7:00 a.m.');
+    expect(verdict.reply).toContain('Tue Dec 8 at 7 a.m.');
     expect(verdict.reply).toContain(page);
     expect(verdict.reply).not.toMatch(/not watching/i);
     expect(verdict.reply).not.toMatch(/\.ics|\/api\/ics/i);

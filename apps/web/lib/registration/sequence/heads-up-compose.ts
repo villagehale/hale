@@ -5,6 +5,7 @@ import type { ReplyLanguage } from '~/lib/channel/language';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { hasLinkShape, linkAttemptKind, noteLinkGate } from '~/lib/format/link-shape';
 import { forceToolJson } from '~/lib/pipeline/structured';
+import { unpublishedMidnightRefusal } from '../spoken-time';
 import type { HeadsUpFacts } from './copy';
 import { type CheckRegistrationText, checkRegistrationText } from './text-check';
 
@@ -22,11 +23,13 @@ export interface HeadsUpComposeInput extends HeadsUpFacts {
 
 /** Structural refusals only: empty, or any link, with or without a scheme (the heads-up
  * is handed none). */
-export function headsUpRefusals(body: string): string[] {
+export function headsUpRefusals(body: string, facts?: HeadsUpFacts): string[] {
   const text = body.trim();
   if (text === '') return ['empty'];
   if (hasLinkShape(text)) return ['link'];
-  return [];
+  if (!facts) return [];
+  const midnight = unpublishedMidnightRefusal(text, [facts.opensAt]);
+  return midnight ? [midnight] : [];
 }
 
 const outputSchema = z.object({ text: z.string() });
@@ -71,7 +74,7 @@ export async function composeRegistrationHeadsUp(
         maxTokens: HEADS_UP_MAX_TOKENS,
       });
       const text = value.text.trim();
-      const refusals = headsUpRefusals(text);
+      const refusals = headsUpRefusals(text, facts);
       if (refusals.length > 0) {
         if (refusals.includes('link')) {
           noteLinkGate('heads-up', linkAttemptKind(attempt, HEADS_UP_MAX_ATTEMPTS));

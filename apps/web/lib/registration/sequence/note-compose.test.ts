@@ -54,6 +54,16 @@ describe('VIL-543 · noteRefusals', () => {
     expect(noteRefusals('How did it go? See evil.app', CHECK_IN)).toEqual(['other_link']);
   });
 
+  it('refuses a midnight clock on a date-only opening, and not on a note about no opening', () => {
+    const dateOnly = { ...CARD, opensAt: null };
+    expect(noteRefusals('Opens Friday, December 4, at 12:00 a.m.', dateOnly)).toEqual([
+      'unpublished_midnight',
+    ]);
+    expect(noteRefusals('Opens at midnight.', dateOnly)).toEqual(['unpublished_midnight']);
+    expect(noteRefusals('Opens Friday, December 4.', dateOnly)).toEqual([]);
+    expect(noteRefusals('How did it go at midnight?', CHECK_IN)).toEqual([]);
+  });
+
   it('passes a plain note', () => {
     expect(noteRefusals('How did Springfield swim go this morning?', CHECK_IN)).toEqual([]);
   });

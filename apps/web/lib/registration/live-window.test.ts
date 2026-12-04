@@ -117,7 +117,7 @@ describe('liveOpeningSentence', () => {
       torontoReading(),
       NOW,
     );
-    expect(sentence).toContain('Dec 8, 7:00 a.m.');
+    expect(sentence).toContain('Tue Dec 8 at 7 a.m.');
     expect(sentence).toContain('Toronto and East York');
     expect(sentence).not.toContain('Dec 9');
     expect(sentence).not.toContain('North York');
@@ -135,7 +135,7 @@ describe('liveOpeningSentence', () => {
         torontoReading(),
         NOW,
       );
-      expect(sentence, district).toContain('Dec 9, 7:00 a.m.');
+      expect(sentence, district).toContain('Wed Dec 9 at 7 a.m.');
       expect(sentence, district).not.toContain('Dec 8');
       expect(sentence, district).not.toMatch(/which part/i);
     }
@@ -164,8 +164,8 @@ describe('liveOpeningSentence', () => {
       torontoReading(),
       NOW,
     );
-    expect(sentence).toContain('Dec 8, 7:00 a.m.');
-    expect(sentence).toContain('Dec 9, 7:00 a.m.');
+    expect(sentence).toContain('Tue Dec 8 at 7 a.m.');
+    expect(sentence).toContain('Wed Dec 9 at 7 a.m.');
     expect(sentence).toContain('Which part of the city is yours?');
     expect(sentence).toContain(TORONTO_PAGE);
     expect(sentence?.indexOf('Dec 8')).toBeLessThan(sentence?.indexOf('Dec 9') ?? 0);
@@ -182,7 +182,7 @@ describe('liveOpeningSentence', () => {
       new Date('2026-11-20T15:00:00.000Z'),
     );
     expect(sentence).toContain('residents Dec 1');
-    expect(sentence).toContain('everyone else Dec 3, 7:00 a.m.');
+    expect(sentence).toContain('everyone else Thu Dec 3 at 7 a.m.');
     expect(sentence).toContain('https://www.milton.ca/en/parks-recreation/registration.aspx');
     expect(sentence).not.toMatch(/not posted/i);
   });
