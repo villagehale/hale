@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text correctly states price changed to $48, says the Saturday 9:30 slot is not signed up, directs parent to the registration link, names no personal details, makes no retry promise, and is in zh. Minor issue: 'Nothing was charged' is in watchFor but not stated in the text, which is acceptable since it is not invented. Otherwise faithful and warm.",
+    "score": 5
+  }
+}

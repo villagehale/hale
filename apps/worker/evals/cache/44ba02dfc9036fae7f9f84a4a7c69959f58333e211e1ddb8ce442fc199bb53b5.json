@@ -1,0 +1,15 @@
+{
+  "value": {
+    "verdict": "unclear",
+    "sessionId": null,
+    "question": "Would you like me to register Maya for the Saturday 9:00 session at $18.00 USD?",
+    "reason": "hedged maybe about this offer"
+  },
+  "latencyMs": 927,
+  "usage": {
+    "input_tokens": 237,
+    "output_tokens": 72,
+    "cache_read_input_tokens": 1291,
+    "cache_creation_input_tokens": 0
+  }
+}
