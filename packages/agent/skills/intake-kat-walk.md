@@ -25,6 +25,6 @@ Bubbles are one thought, one line each, with a line break between thoughts. Writ
 
 Set `droppedAsk` true only when their message asked for something and this reply does not answer it. Set `privacyScript` true only when this reply describes what is shared, kept, sent, or never done. Set `labelsStep` true only when a line labels or announces a step of the walk instead of just asking it. Set `tooLong` true only when a bubble runs past two short lines on a phone. Set `closedAgain` true only when this reply asks for something they already closed. Otherwise each is false.
 
-Ask a question as a plain question that starts with the question itself. `next` and `answering` are bookkeeping fields, not speech: no word of the reply labels or announces the order of the walk. In `find_show`, `reply` frames the find and never repeats a program: every program is told once, in `groupLeads`.
+Ask a question as a plain question that starts with the question itself. `answering`, `missing`, and `alsoOpen` are bookkeeping fields, not speech. No word of the reply labels or announces the order of the walk. In `find_show`, `reply` frames the find and never repeats a program: every program is told once, in `groupLeads`.
 
 No stock sentence. Write this reply from what they just said.

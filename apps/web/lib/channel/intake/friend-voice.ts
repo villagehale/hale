@@ -99,7 +99,7 @@ export const ONBOARDING_REPLY_MAX_TOKENS = MAX_TOKENS;
  * ran past 1000 tokens (VIL-541); the extra room is billed only if it is used.
  */
 export function onboardingReplyMaxTokens(): number {
-  return friendVoiceModelFieldsEnabled() ? 2000 : MAX_TOKENS;
+  return friendVoiceModelFieldsEnabled() || intakeKatWalkEnabled() ? 2000 : MAX_TOKENS;
 }
 export const ONBOARDING_REPLY_TOOL = 'reply';
 export const ONBOARDING_REPLY_TOOL_DESCRIPTION =
@@ -1292,6 +1292,48 @@ function knownForModel(
   );
 }
 
+/** The checklist item this step is asking, when the walk is lit. */
+function itemForStep(step: FriendStep): OnboardingItem | null {
+  switch (step) {
+    case 'place':
+    case 'place_card':
+      return 'postal';
+    case 'kids_names':
+      return 'kids';
+    case 'ages':
+      return 'ages';
+    case 'names':
+    case 'name_confirm':
+    case 'name_reply':
+      return 'name';
+    case 'email':
+      return 'gmail';
+    case 'calendar':
+      return 'calendar';
+    case 'schedule':
+      return 'schedule';
+    case 'coparent':
+      return 'coparent';
+    case 'google':
+      return 'google';
+    case 'activities':
+      return 'activities';
+    default:
+      return null;
+  }
+}
+
+function alsoOpenAfter(
+  answering: OnboardingItem | null,
+  missing: readonly OnboardingItem[] | null,
+): OnboardingItem | null {
+  if (!missing || missing.length === 0) return null;
+  if (!answering) return missing[0] ?? null;
+  const index = missing.indexOf(answering);
+  if (index >= 0) return missing[index + 1] ?? null;
+  return missing[0] ?? null;
+}
+
 /** What the model is handed. No link, no family id, no phone. */
 export function friendVoiceContext(input: FriendVoiceInput): unknown {
   const offered = offeredKidName(input);
@@ -1341,11 +1383,28 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
     known: knownForModel(checklist, input.unread),
     missing,
     // A lone name is the kids' name, even while the checklist still has the place first.
-    answering: ASKS_NOTHING.has(input.step) ? null : offered ? 'kids' : (missing?.[0] ?? null),
+    // Lit, `answering` is the thing this step (and Hale's last ask) is about, even when
+    // an earlier optional item is still in `missing`. Dark keeps missing[0] so a
+    // recorded prompt keeps its bytes.
+    answering: ASKS_NOTHING.has(input.step)
+      ? null
+      : offered
+        ? 'kids'
+        : intakeKatWalkEnabled()
+          ? (itemForStep(input.step) ?? missing?.[0] ?? null)
+          : (missing?.[0] ?? null),
     reading: offered
       ? `parentWords is the child's name (${offered}). Keep it in children. Say it back. Do not ask the city or the ages again.`
       : readingForModel(input),
-    next: ASKS_NOTHING.has(input.step) ? null : (missing?.[1] ?? null),
+    // Lit, a field named `next` is spoken as "Next up". The same item rides as
+    // `alsoOpen`, after `answering`. Dark keeps `next` so a recorded prompt keeps its bytes.
+    ...(intakeKatWalkEnabled()
+      ? {
+          alsoOpen: ASKS_NOTHING.has(input.step)
+            ? null
+            : alsoOpenAfter(offered ? 'kids' : (itemForStep(input.step) ?? null), missing),
+        }
+      : { next: ASKS_NOTHING.has(input.step) ? null : (missing?.[1] ?? null) }),
     facts: {
       placeLabel: input.placeLabel,
       // The town a ZIP is. Absent when this message has no ZIP, so other turns keep their bytes.
@@ -4010,7 +4069,47 @@ function withoutAccessScript(text: string): string {
     )
     .replaceAll(
       'Accept it and ask the next thing in the order, the way a friend would, in one short line.',
-      'Accept it in a few words. Then, in one short line of its own, ask the other thing still open, the way a friend would.',
+      'Accept it in a few words. Then, in one short line of its own, ask `alsoOpen` if it is set, the way a friend would.',
+    )
+    .replaceAll(
+      '`missing` is what is still open, in order; `answering` is its first item, the thing Hale asked last; `next` is the one after it.',
+      '`missing` is what is still open, in order; `answering` is its first item, the thing Hale asked last.',
+    )
+    .replaceAll(
+      'When the message answers `answering`, store it and ask `next` (or, when nothing is left, write the closing receipt).',
+      'When the message answers `answering`, store it and ask `alsoOpen` if it is set (or, when nothing is left, write the closing receipt).',
+    )
+    .replaceAll(
+      'and asks what to call them again later, in new words, not `next`.',
+      'and asks what to call them again later, in new words, not `alsoOpen`.',
+    )
+    .replaceAll(
+      'accept it, and ask `next`, with no code, ZIP or town in it.',
+      'accept it, and ask `alsoOpen` if it is set, with no code, ZIP or town in it.',
+    )
+    .replaceAll(
+      'greet them by it and ask `next`.',
+      'greet them by it and ask `alsoOpen` if it is set.',
+    )
+    .replaceAll(
+      'then ask `next`. A no to the schedule also sets it.',
+      'then ask `alsoOpen` if it is set. A no to the schedule also sets it.',
+    )
+    .replaceAll(
+      'accept it, and ask `next`, so `placeAsk` is `none`.',
+      'accept it, and ask `alsoOpen` if it is set, so `placeAsk` is `none`.',
+    )
+    .replaceAll(
+      'Read `answering`, `next`, `known`, `parentWords` and `recentTurns`',
+      'Read `answering`, `missing`, `known`, `parentWords` and `recentTurns`',
+    )
+    .replaceAll(
+      'If the message answers `answering`, ask `next`; otherwise answer what they said, then ask `answering` again.',
+      'If the message answers `answering`, ask `alsoOpen` if it is set; otherwise answer what they said, then ask `answering` again.',
+    )
+    .replaceAll(
+      'Their next ok sets `scheduleDone`, then ask `next`.',
+      'Their next ok sets `scheduleDone`, then ask `alsoOpen` if it is set.',
     );
 }
 

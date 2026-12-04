@@ -3349,6 +3349,26 @@ describe('kat walk', () => {
     );
   });
 
+  it('does not hand the model a field named next when lit, and dark still has it', async () => {
+    const email = blank({ step: 'email', checklist: open });
+    expect(friendVoiceContext(email)).toHaveProperty('next');
+    const darkSystem = await friendVoiceSystem(email, false);
+    expect(darkSystem.system).toMatch(/ask `next`/);
+
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    expect(friendVoiceContext(email)).not.toHaveProperty('next');
+    expect(friendVoiceContext(email)).toHaveProperty('alsoOpen');
+    const midWalk = blank({
+      step: 'email',
+      checklist: { ...open, kids: false, gmail: false, calendar: false },
+    });
+    expect(friendVoiceContext(midWalk)).toMatchObject({ answering: 'gmail', alsoOpen: 'calendar' });
+    const litSystem = await friendVoiceSystem(email, false);
+    expect(litSystem.system).not.toMatch(/ask `next`/);
+    expect(litSystem.system).toMatch(/ask `alsoOpen`/);
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', undefined);
+  });
+
   it('sends a long access paragraph back, and a no that still asks back', async () => {
     vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
     const input = blank({
