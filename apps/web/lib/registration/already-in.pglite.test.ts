@@ -265,7 +265,7 @@ describe('already registered stops the watch', () => {
     const result = await runRegistrationSequenceCron(db.database, deps, TICK);
 
     expect(result.sent).toBe(1);
-    expect(transport.bodies()).toEqual([`Registration opens.\n${PAGE}`]);
+    expect(transport.bodies()).toEqual(['Registration opens.', PAGE]);
   });
 
   it('cancels the sequence and the reminders, replies in the model’s words, and the next ticks send nothing', async () => {

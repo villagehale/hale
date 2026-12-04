@@ -168,7 +168,7 @@ describe('a parent-asked registration watch', () => {
     expect(result.sent).toBe(1);
     expect(result.evaluated).toBe(1);
     expect(result.failed).toBe(0);
-    expect(transport.bodies()).toEqual([`Registration opens in the morning.\n${PAGE}`]);
+    expect(transport.bodies()).toEqual(['Registration opens in the morning.', PAGE]);
     expect(transport.bodies()[0]).not.toMatch(/\.ics|\/api\/ics/i);
     const rows = await db.database
       .select({ dedupeKey: schema.channelMessages.dedupeKey })
@@ -194,7 +194,7 @@ describe('a parent-asked registration watch', () => {
 
     expect(result.sent).toBe(1);
     expect(result.evaluated).toBe(1);
-    expect(transport.bodies()).toEqual([`Registration opens in the morning.\n${PAGE}`]);
+    expect(transport.bodies()).toEqual(['Registration opens in the morning.', PAGE]);
   });
 });
 
@@ -375,7 +375,7 @@ describe('a date-only registration window still gets its go reminder', () => {
     expect(result.sent).toBe(1);
     expect(captured.morning).toHaveLength(1);
     expect(captured.morning[0]?.had).toBeNull();
-    expect(captured.transport.bodies()).toEqual([`Registration opens today.\n${PAGE}`]);
+    expect(captured.transport.bodies()).toEqual(['Registration opens today.', PAGE]);
     expect(statesUnpublishedMidnight(captured.transport.bodies().join('\n'))).toBe(false);
     const rows = await db.database
       .select({ dedupeKey: schema.channelMessages.dedupeKey })
@@ -418,7 +418,7 @@ describe('a date-only registration window still gets its go reminder', () => {
     expect(first.sent).toBe(1);
     expect(second.sent).toBe(0);
     expect(second.deduped).toBe(1);
-    expect(captured.transport.bodies()).toEqual([`Registration opens today.\n${PAGE}`]);
+    expect(captured.transport.bodies()).toEqual(['Registration opens today.', PAGE]);
     const rows = await db.database
       .select({ dedupeKey: schema.channelMessages.dedupeKey })
       .from(schema.channelMessages)
@@ -443,7 +443,7 @@ describe('a date-only registration window still gets its go reminder', () => {
     expect(morning.sent).toBe(1);
     expect(morning.failed).toBe(0);
     expect(captured.morning).toHaveLength(1);
-    expect(captured.transport.bodies()).toEqual([`Registration opens today.\n${PAGE}`]);
+    expect(captured.transport.bodies()).toEqual(['Registration opens today.', PAGE]);
   });
 
   it('still texts a printed 7:00 open fifteen minutes before, including when the page supplies that clock', async () => {
@@ -466,6 +466,6 @@ describe('a date-only registration window still gets its go reminder', () => {
 
     const afterOpen = await runRegistrationSequenceCron(db.database, captured.deps, DEC8_0800);
     expect(afterOpen.sent).toBe(0);
-    expect(captured.transport.bodies()).toHaveLength(1);
+    expect(captured.transport.bodies()).toEqual(['Registration opens today.', PAGE]);
   });
 });

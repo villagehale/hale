@@ -1,7 +1,7 @@
 import type { AgentClient } from '@hale/agent';
 import { type Database, type RegistrationWindow, schema } from '@hale/db';
 import { ageInMonths } from '@hale/types';
-import { and, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, or, sql } from 'drizzle-orm';
 import {
   type FamilyTextRecipient,
   loadFamilyTextRecipients,
@@ -78,7 +78,12 @@ import {
   dateUnconfirmedBody,
 } from './date-unconfirmed-compose.js';
 import { composeRegistrationEvening } from './evening-compose.js';
-import { composeRegistrationHeadsUp } from './heads-up-compose.js';
+import {
+  type HeadsUpRewriteNote,
+  composeRegistrationHeadsUp,
+  headsUpMissFromAfter,
+  headsUpWindowClosed,
+} from './heads-up-compose.js';
 import { composeRegistrationMorning } from './morning-compose.js';
 import { type RegistrationNoteWriter, registrationNoteWriter } from './note-compose.js';
 import {
@@ -97,6 +102,7 @@ import {
   parsePendingChange,
   recheckWatchedDates,
 } from './recheck.js';
+import { reminderBubbles } from './reminder-bubbles.js';
 import {
   HEADS_UP_MINUTE_LOCAL,
   type RegistrationOutcome,
@@ -381,6 +387,16 @@ export interface SequenceRunDeps {
   composeMorning: typeof composeRegistrationMorning;
   /** VIL-488 · the heads-up text, written from facts. Null means nothing is sent. */
   composeHeadsUp: typeof composeRegistrationHeadsUp;
+  /**
+   * VIL-951 · the last refused heads-up, so the next tick writes again from those
+   * reasons. Absent is a named gap: a miss is still audited, and the log says the
+   * next tick will not see it.
+   */
+  loadHeadsUpMiss?(
+    database: Database,
+    sequenceId: string,
+    familyId: string,
+  ): Promise<HeadsUpRewriteNote | null>;
   /** VIL-543 · the approval card and every other leg, written from facts. Null means
    * nothing is sent (and no card is drafted). */
   writeNote: RegistrationNoteWriter;
@@ -1042,6 +1058,7 @@ async function runLegForSequence(
     waitlist: { position: sequence.waitlistPosition, startedAt: sequence.waitlistStartedAt },
   };
   let body: string;
+  let asBubbles = false;
   if (unconfirmed !== null) {
     const facts = dateUnconfirmedFacts(leg, legInput, unconfirmed);
     const language = deps.client ? await deps.loadLanguage(database, sequence.familyId) : null;
@@ -1123,6 +1140,7 @@ async function runLegForSequence(
       return { sent: 0, deduped, refused: 0, held, quiet: false, unwritten: 1, ...effects };
     }
     body = written;
+    asBubbles = true;
   } else if (leg === 'go') {
     // VIL-484 · EVERY morning-of case is composed from facts; nothing is rendered.
     const facts: MorningFacts = morningFacts(legInput);
@@ -1148,15 +1166,74 @@ async function runLegForSequence(
       return { sent: 0, deduped, refused: 0, held, quiet: false, unwritten: 1, ...effects };
     }
     body = written;
+    asBubbles = true;
   } else if (leg === 'heads_up' || (leg === 'readiness' && portal == null)) {
     // VIL-488 · the heads-up is composed from facts; there is no code sentence.
+    // VIL-951 · once the window has opened, stop. A refusal waiting in the audit
+    // does not become a late heads-up.
+    if (headsUpWindowClosed(now, anchor)) {
+      console.error(
+        {
+          familyId: sequence.familyId,
+          sequenceId: sequence.sequenceId,
+          outcome: 'registration_heads_up_window_closed',
+        },
+        'registration heads-up: the window has closed, nothing sent',
+      );
+      await deps.audit(database, {
+        familyId: sequence.familyId,
+        actor: 'system',
+        actionTaken: 'registration_heads_up_unwritten',
+        targetTable: 'registration_sequences',
+        targetId: sequence.sequenceId,
+        after: {
+          leg,
+          windowId: sequence.window.id,
+          outcome: 'registration_heads_up_window_closed',
+        },
+      });
+      return { sent: 0, deduped, refused: 0, held, quiet: false, unwritten: 1, ...effects };
+    }
     const facts = headsUpFacts(legInput);
     const language = deps.client ? await deps.loadLanguage(database, sequence.familyId) : null;
+    const prior = deps.loadHeadsUpMiss
+      ? await deps.loadHeadsUpMiss(database, sequence.sequenceId, sequence.familyId)
+      : null;
+    // A property, not a let: the callback assigns it, and a let assigned only
+    // inside that callback is still `null` to the type checker.
+    const missed: { note: HeadsUpRewriteNote | null } = { note: null };
     const written =
       deps.client && language
-        ? await deps.composeHeadsUp(deps.client, { ...facts, language }, sequence.familyId)
+        ? await deps.composeHeadsUp(deps.client, { ...facts, language }, sequence.familyId, {
+            note: prior,
+            onUnwritten: (next) => {
+              missed.note = next;
+            },
+          })
         : null;
+    const miss = missed.note;
     if (!written) {
+      if (miss && !deps.loadHeadsUpMiss) {
+        console.error(
+          {
+            familyId: sequence.familyId,
+            sequenceId: sequence.sequenceId,
+            outcome: 'registration_heads_up_retry_unwired',
+          },
+          'registration heads-up: refusal was not kept for the next tick',
+        );
+      }
+      console.error(
+        {
+          familyId: sequence.familyId,
+          sequenceId: sequence.sequenceId,
+          outcome: 'registration_heads_up_unwritten',
+          ...(miss ? { willRetry: true } : {}),
+        },
+        miss
+          ? 'registration heads-up: refused, queued again until the window closes'
+          : 'registration heads-up: nothing sent',
+      );
       await deps.audit(database, {
         familyId: sequence.familyId,
         actor: 'system',
@@ -1167,11 +1244,25 @@ async function runLegForSequence(
           leg,
           windowId: sequence.window.id,
           outcome: 'registration_heads_up_unwritten',
+          ...(miss
+            ? { priorDraft: miss.priorDraft, refusedBecause: [...miss.refusedBecause] }
+            : {}),
         },
       });
       return { sent: 0, deduped, refused: 0, held, quiet: false, unwritten: 1, ...effects };
     }
+    // A slow compose can overlap the next tick. A key spent meanwhile means that
+    // tick already sent the one heads-up, so this one sends nothing.
+    for (let index = allowed.length - 1; index >= 0; index -= 1) {
+      const entry = allowed[index];
+      if (entry && (await deps.dedupeActive(database, entry.dedupeKey))) {
+        allowed.splice(index, 1);
+        deduped += 1;
+      }
+    }
+    if (allowed.length === 0) return emptyTally({ deduped, held, ...effects });
     body = written;
+    asBubbles = true;
   } else {
     // VIL-543 · the readiness checklist, the check-in and the waitlist guards are
     // written from facts too; there is no code sentence.
@@ -1201,6 +1292,7 @@ async function runLegForSequence(
     templateKey: `registration_sequence:${leg}`,
     body,
     pages: legPages(legInput),
+    ...(asBubbles ? { bubbles: reminderBubbles(body) } : {}),
     allowed,
     now,
     auditVerb: 'registration_sequence_leg_sent',
@@ -1272,6 +1364,8 @@ async function deliverHouseholdText(
     body: string;
     /** The pages code put on `body`: each its own bubble when Kat bubbles are lit. */
     pages?: readonly string[];
+    /** Sentence bubbles for a reminder. Two or more leave as their own sends. */
+    bubbles?: readonly string[];
     allowed: ReadonlyArray<{
       recipient: FamilyTextRecipient;
       dedupeKey: string;
@@ -1333,6 +1427,7 @@ async function deliverHouseholdText(
       target,
       bubbleKind: 'rec_morning',
       ...(input.pages ? { pages: input.pages } : {}),
+      ...(input.bubbles ? { bubbles: input.bubbles } : {}),
     });
     if (delivered.status === 'held') {
       refused += 1;
@@ -2247,6 +2342,21 @@ export function defaultSequenceRunDeps(): SequenceRunDeps {
     composeEvening: composeRegistrationEvening,
     composeMorning: composeRegistrationMorning,
     composeHeadsUp: composeRegistrationHeadsUp,
+    loadHeadsUpMiss: async (database, sequenceId, familyId) => {
+      const [row] = await database
+        .select({ after: schema.auditLog.after })
+        .from(schema.auditLog)
+        .where(
+          and(
+            eq(schema.auditLog.familyId, familyId),
+            eq(schema.auditLog.targetId, sequenceId),
+            eq(schema.auditLog.actionTaken, 'registration_heads_up_unwritten'),
+          ),
+        )
+        .orderBy(desc(schema.auditLog.occurredAt))
+        .limit(1);
+      return headsUpMissFromAfter(row?.after);
+    },
     writeNote: registrationNoteWriter(),
     createDateReader: liveDateReader,
     composeDateUnconfirmed,

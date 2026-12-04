@@ -213,9 +213,11 @@ function isCoparentAsk(body: string): boolean {
  * `replyIn` is a later answer to an ask made in a 1:1 chat: it goes back into that
  * chat on the legacy transport, threaded, and never to the household group.
  *
- * `pages` are the addresses code put on `body`. With `kat-proactive-bubbles` lit the body
- * goes out the way a friend texts it ({@link pageBubbles}): each page a bubble of its own
- * right after its words, one bubble per paragraph. Each bubble is its own send, in order,
+ * `bubbles`, when there are two or more, are the sends: a registration reminder already
+ * split at its sentences, link included. They go out whether or not `kat-proactive-bubbles`
+ * is lit. Otherwise `pages` are the addresses code put on `body`, and with that flag lit
+ * the body goes out the way a friend texts it ({@link pageBubbles}): each page a bubble of
+ * its own right after its words, one bubble per paragraph. Each bubble is its own send, in order,
  * keyed `<sendKey>:<i>` so a retry is answered by Linq without a second bubble. Media and
  * the thread go on the first. The result is the first bubble's. A later bubble that is
  * held or skipped stops the set, logged, and the first still counts as sent; one that
@@ -240,12 +242,19 @@ export async function deliverFamilyOutbound(
     sendKey?: string;
     /** The addresses code put on `body`, each sent as its own bubble when lit. */
     pages?: readonly string[];
+    /** Sentence bubbles already split by the caller. Two or more are sent as given. */
+    bubbles?: readonly string[];
   },
 ): Promise<FamilyOutboundDelivery> {
+  const handed = (input.bubbles ?? [])
+    .map((bubble) => bubble.trim())
+    .filter((bubble) => bubble !== '');
   const bubbles =
-    input.pages && input.pages.length > 0 && katProactiveBubblesEnabled(input.familyId)
-      ? pageBubbles(input.body, input.pages)
-      : [];
+    handed.length >= 2
+      ? handed
+      : input.pages && input.pages.length > 0 && katProactiveBubblesEnabled(input.familyId)
+        ? pageBubbles(input.body, input.pages)
+        : [];
   if (bubbles.length < 2) return deliverOneBody(database, input);
   // One door for the whole set, read once: every bubble goes where the first one went.
   const target: FamilyOutboundTarget = input.replyIn

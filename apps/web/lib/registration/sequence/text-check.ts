@@ -3,6 +3,7 @@ import { pickLane } from '@hale/agent';
 import { z } from 'zod';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { forceToolJson } from '~/lib/pipeline/structured';
+import type { HeadsUpFacts } from './copy';
 
 /**
  * VIL-488 / VIL-489 · the fact check on a model-written registration text (heads-up and
@@ -34,12 +35,43 @@ export const REGISTRATION_TEXT_CHECK_JSON_SCHEMA = {
   required: ['supported', 'unsupported'],
 } as const;
 
+/**
+ * Facts the heads-up checker is shown on top of the writer's facts.
+ *
+ * `opensAt` null already means the page printed no clock, and `plan_promised`
+ * already means the evening-before plan and the opening-day text are scheduled.
+ * The checker was refusing those sentences because its facts never said so.
+ * These two fields say so, and nothing else: a clock or a day the writer was
+ * not handed is still absent, and an offer still has neither send scheduled.
+ */
+export function headsUpCheckerFacts(facts: HeadsUpFacts): HeadsUpFacts & {
+  pageListsTime: boolean;
+  scheduled: { eveningBefore: boolean; morning: boolean };
+} {
+  const promised = facts.next === 'plan_promised';
+  return {
+    ...facts,
+    pageListsTime: facts.opensAt !== null,
+    scheduled: { eveningBefore: promised, morning: promised },
+  };
+}
+
+function isHeadsUpFacts(facts: unknown): facts is HeadsUpFacts {
+  if (!facts || typeof facts !== 'object') return false;
+  const row = facts as { opensAt?: unknown; next?: unknown };
+  return (
+    (row.opensAt === null || typeof row.opensAt === 'string') &&
+    (row.next === 'plan_promised' || row.next === 'offer')
+  );
+}
+
 export function registrationTextCheckMessage(
   kind: 'heads_up' | 'morning',
   facts: unknown,
   text: string,
 ): string {
-  return JSON.stringify({ text_kind: kind, facts, draft: text });
+  const shown = kind === 'heads_up' && isHeadsUpFacts(facts) ? headsUpCheckerFacts(facts) : facts;
+  return JSON.stringify({ text_kind: kind, facts: shown, draft: text });
 }
 
 export type CheckRegistrationText = (

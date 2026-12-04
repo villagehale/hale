@@ -48,6 +48,7 @@ import { FakeRateLimiter } from '~/lib/rate-limit/fake';
 import { matchRegistrationWindows } from '~/lib/registration/match-registration-windows';
 import { windowPhrase } from '~/lib/registration/sequence/copy';
 import type { RegistrationNoteFacts } from '~/lib/registration/sequence/note-compose';
+import { reminderBubbles } from '~/lib/registration/sequence/reminder-bubbles';
 import {
   type LiveSequence,
   type SequenceFamily,
@@ -1090,11 +1091,17 @@ describe('4 · the 48h sweep passes the gate and stays quiet', () => {
     // answers into this very thread.
     const threaded = journey.fake.rows(schema.messages).filter((row) => row.role === 'assistant');
     expect(threaded).toHaveLength(3);
-    // Nothing invented: every threaded sentence is one that actually went on the wire.
+    // Nothing invented: every threaded sentence went on the wire. A reminder leaves
+    // as its own sentence bubbles, so the thread's whole text is those bubbles.
     const wire = journey.transport.bodies();
-    expect(threaded.every((row) => wire.some((sent) => sent.includes(String(row.content))))).toBe(
-      true,
-    );
+    expect(
+      threaded.every((row) => {
+        const content = String(row.content);
+        if (wire.some((sent) => sent.includes(content))) return true;
+        const bubbles = reminderBubbles(content);
+        return bubbles.length >= 2 && bubbles.every((bubble) => wire.includes(bubble));
+      }),
+    ).toBe(true);
   });
 });
 

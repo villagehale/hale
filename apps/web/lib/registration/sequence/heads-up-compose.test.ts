@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HeadsUpFacts } from './copy';
-import { headsUpRefusals } from './heads-up-compose';
+import { headsUpRefusals, headsUpWindowClosed } from './heads-up-compose';
 
 describe('VIL-488 · headsUpRefusals', () => {
   it('refuses an empty draft', () => {
@@ -49,5 +49,18 @@ describe('VIL-488 · headsUpRefusals', () => {
     'Opens at 7 p.m., e.g. after dinner.',
   ])('passes a plain text: %s', (text) => {
     expect(headsUpRefusals(text)).toEqual([]);
+  });
+});
+
+describe('the heads-up stops when the window has opened', () => {
+  const open = new Date('2026-12-08T05:00:00.000Z');
+
+  it('is closed at the open instant', () => {
+    expect(headsUpWindowClosed(open, open)).toBe(true);
+    expect(headsUpWindowClosed(new Date(open.getTime() + 60_000), open)).toBe(true);
+  });
+
+  it('is still open the minute before', () => {
+    expect(headsUpWindowClosed(new Date(open.getTime() - 1), open)).toBe(false);
   });
 });

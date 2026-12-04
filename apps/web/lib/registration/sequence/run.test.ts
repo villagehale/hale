@@ -13,6 +13,7 @@ import type { RegistrationReader } from '~/lib/registration/read';
 import type { FetchPage } from '~/lib/registration/verify-sweep';
 import type { DateUnconfirmedInput } from './date-unconfirmed-compose.js';
 import type { EveningComposeInput } from './evening-compose.js';
+import { headsUpMissFromAfter } from './heads-up-compose.js';
 import type { MorningComposeInput } from './morning-compose.js';
 import type { RegistrationNoteFacts } from './note-compose.js';
 import {
@@ -357,6 +358,16 @@ function harness(
       throw new Error('unexpected change note');
     },
     ...(options.clock ? { clock: options.clock } : {}),
+    loadHeadsUpMiss: async (_db, sequenceId) => {
+      for (let index = writes.length - 1; index >= 0; index -= 1) {
+        const write = writes[index];
+        if (!write || write.table !== schema.auditLog) continue;
+        if (write.payload.targetId !== sequenceId) continue;
+        if (write.payload.actionTaken !== 'registration_heads_up_unwritten') continue;
+        return headsUpMissFromAfter(write.payload.after);
+      }
+      return null;
+    },
   };
 
   return {
@@ -562,6 +573,67 @@ describe('the legs', () => {
     expect(h.promised).toEqual([]);
   });
 
+  it('sends the heads-up on a later tick after three refusals, and only once', async () => {
+    vi.stubEnv('F14_ENABLED', 'true');
+    const calls: Array<string[] | null> = [];
+    const h = harness({
+      sequences: [live()],
+      composeHeadsUp: async (_client, _facts, _familyId, options) => {
+        calls.push(options?.note ? [...options.note.refusedBecause] : null);
+        if (calls.length === 1) {
+          options?.onUnwritten?.({
+            priorDraft: 'Opens at 7 a.m.',
+            refusedBecause: ['the page does not list a clock'],
+          });
+          return null;
+        }
+        return 'Registration opens Tuesday, September 15.';
+      },
+    });
+
+    const missed = await runRegistrationSequenceCron(db(), h.deps, HEADS_UP_TICK);
+    const sent = await runRegistrationSequenceCron(
+      db(),
+      h.deps,
+      new Date(HEADS_UP_TICK.getTime() + 5 * 60_000),
+    );
+    const again = await runRegistrationSequenceCron(
+      db(),
+      h.deps,
+      new Date(HEADS_UP_TICK.getTime() + 10 * 60_000),
+    );
+
+    expect(missed).toMatchObject({ sent: 0, unwritten: 1 });
+    expect(sent.sent).toBe(1);
+    expect(again).toMatchObject({ sent: 0, deduped: 1 });
+    expect(calls).toEqual([null, ['the page does not list a clock']]);
+    expect(h.transport.bodies()).toEqual(['Registration opens Tuesday, September 15.']);
+  });
+
+  it('does not send the heads-up once the window has closed, even when a refusal is waiting', async () => {
+    vi.stubEnv('F14_ENABLED', 'true');
+    let calls = 0;
+    const h = harness({
+      sequences: [live()],
+      composeHeadsUp: async (_client, _facts, _familyId, options) => {
+        calls += 1;
+        options?.onUnwritten?.({
+          priorDraft: 'Opens at 7 a.m.',
+          refusedBecause: ['the page does not list a clock'],
+        });
+        return null;
+      },
+    });
+
+    const missed = await runRegistrationSequenceCron(db(), h.deps, HEADS_UP_TICK);
+    const closed = await runRegistrationSequenceCron(db(), h.deps, OPEN_AT);
+
+    expect(missed).toMatchObject({ sent: 0, unwritten: 1 });
+    expect(closed.sent).toBe(0);
+    expect(calls).toBe(1);
+    expect(h.transport.bodies()).toEqual([]);
+  });
+
   it("puts the leg in the parent's own text thread, so their reply has an antecedent", async () => {
     vi.stubEnv('F14_ENABLED', 'true');
     // The whole ladder is a conversation: the heads-up asks for a YES, the battle plan
@@ -726,7 +798,7 @@ describe('the legs', () => {
     const h = harness({ sequences: [live()] });
     const result = await runRegistrationSequenceCron(db(), h.deps, GO_TICK);
     expect(result.sent).toBe(1);
-    expect(h.transport.bodies()[0]).toContain(
+    expect(h.transport.bodies().join('\n')).toContain(
       'https://www.richmondhill.ca/en/things-to-do/Community-Recreation-Guide.aspx',
     );
   });
@@ -1076,7 +1148,7 @@ describe('VIL-338 · the bound course is read at send time', () => {
     expect(result.prep.prepared).toBe(1);
     // The page it read is the stored sanitized URL and nothing else went to the network.
     expect(pages).toEqual([MARKHAM_COURSE]);
-    const body = h.transport.bodies()[0] as string;
+    const body = h.transport.bodies().join('\n');
     expect(body).toContain(MARKHAM_SIGN_IN);
     expect(h.composedMorning).toMatchObject([
       { situation: 'opens', setup: 'told_done', link: MARKHAM_SIGN_IN },
@@ -1103,7 +1175,7 @@ describe('VIL-338 · the bound course is read at send time', () => {
     const result = await runRegistrationSequenceCron(db(), h.deps, GO_TICK);
 
     expect(result).toMatchObject({ sent: 1, read: 0, failed: 0 });
-    const body = h.transport.bodies()[0] as string;
+    const body = h.transport.bodies().join('\n');
     expect(body).toContain(win().sourceUrl);
     expect(body).not.toContain('MemberSignIn');
     // The one thing a portal household has that the other thirteen do not.
@@ -1247,7 +1319,7 @@ describe('VIL-338 · the bound course is read at send time', () => {
       new Date(GO_TICK.getTime() + 86_400_000),
     );
     expect(result.sent).toBe(1);
-    expect(onTime.transport.bodies()[0]).toContain(MARKHAM_SIGN_IN);
+    expect(onTime.transport.bodies().join('\n')).toContain(MARKHAM_SIGN_IN);
   });
 
   it('refreshes the anchor at the battle plan, once, under a guard', async () => {
@@ -1425,7 +1497,7 @@ describe('VIL-338 · the bound course is read at send time', () => {
     expect(result).toMatchObject({ sent: 1, failed: 0, read: 1 });
     expect(result.prep.page_unreadable).toBe(1);
     // The link is never withheld because Hale had a bad fetch.
-    expect(h.transport.bodies()[0]).toContain(MARKHAM_SIGN_IN);
+    expect(h.transport.bodies().join('\n')).toContain(MARKHAM_SIGN_IN);
     expect([...h.dedupeKeys]).toEqual(['registration_sequence:fam-1:w-1:go:user-1']);
   });
 
@@ -1548,7 +1620,8 @@ describe('VIL-338 · the bound course is read at send time', () => {
 
       expect(result).toMatchObject({ sent: 3, read: 2, readSkipped: 1 });
       expect(result.prep.page_unreadable).toBe(1);
-      expect(h.transport.sent).toHaveLength(3);
+      // Each morning leaves as the sentence and the link.
+      expect(h.transport.sent).toHaveLength(6);
     } finally {
       vi.useRealTimers();
     }
@@ -1569,7 +1642,7 @@ describe('VIL-338 · the bound course is read at send time', () => {
     const result = await runRegistrationSequenceCron(db(), h.deps, GO_TICK);
 
     expect(result).toMatchObject({ sent: 1, noFit: 1, quiet: 0 });
-    expect(h.transport.bodies()[0]).toContain(MARKHAM_SIGN_IN);
+    expect(h.transport.bodies().join('\n')).toContain(MARKHAM_SIGN_IN);
     expect(h.kept).toEqual([{ kind: 'registration_watch', channelMessageId: 'msg-1' }]);
   });
 
@@ -1747,7 +1820,13 @@ describe('a town that published a date and no hour (VIL-347)', () => {
 
     expect(result.sent).toBe(2);
     expect(result.skipped.open_copied_read_stamp).toBe(0);
-    expect(h.transport.sent.map((sent) => sent.to)).toEqual(['+14165550100', '+16475550199']);
+    // The sentence, then the link, for each parent.
+    expect(h.transport.sent.map((sent) => sent.to)).toEqual([
+      '+14165550100',
+      '+14165550100',
+      '+16475550199',
+      '+16475550199',
+    ]);
     expect(h.composedMorning).toHaveLength(1);
     expect(h.composedMorning[0]?.had).toBe('7 a.m.');
   });
@@ -1818,13 +1897,13 @@ describe('the ladder reaches both parents, on their own numbers', () => {
 
     await runRegistrationSequenceCron(db(), h.deps, GO_TICK);
 
-    const [first, second] = h.transport.bodies();
-    expect(h.transport.sent).toHaveLength(2);
-    expect(first).toContain('composed morning opens');
+    const bodies = h.transport.bodies();
+    expect(h.transport.sent).toHaveLength(4);
+    expect(bodies[0]).toContain('composed morning opens');
     expect(h.composedMorning).toHaveLength(1);
     // Byte-identical: the registration morning is the household's, and two parents in
     // one house reading two different times for it is the failure this forbids.
-    expect(second).toBe(first);
+    expect(bodies.slice(0, 2)).toEqual(bodies.slice(2));
   });
 
   /**
