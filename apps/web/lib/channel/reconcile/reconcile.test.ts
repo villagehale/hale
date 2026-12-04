@@ -279,6 +279,35 @@ describe('reconcile — the spot watch', () => {
   });
 });
 
+describe('reconcile — a text promised when the registration date is not in hand', () => {
+  const bodies = [
+    "I don't have a registration date for the Town of Milton's learn to skate yet, and I'm still looking. I'll text you what I find.",
+    "I don't have the winter 2027 registration dates for Milton residents or non-residents yet. What I found on the Town's pages didn't list them, and the live search ran out of time. I'll keep digging and text you both dates once I have them.",
+    "I can't promise a reminder for a morning that isn't posted. I'll text you what I find by tomorrow.",
+  ];
+
+  it.each(bodies)('refuses the text when no registration watch is armed: %s', (body) => {
+    const verdict = verdictFor(body, view({ pendingKinds: new Set(['activity_followup']) }));
+    expect(verdict.refused.map((r) => r.reason)).toEqual(['no_registration_watch']);
+    expect(verdict.mints).toEqual([]);
+    const [violation] = reconcileViolations(verdict);
+    expect(violation).toContain('do not promise to text them later');
+    expect(violation).toContain('say nothing about watching');
+  });
+
+  it('lets the promise stand when a registration sequence is already armed', () => {
+    const verdict = verdictFor(
+      bodies[0] ?? '',
+      view({
+        pendingKinds: new Set(['activity_followup']),
+        registrationLaddered: true,
+      }),
+    );
+    expect(verdict.refused).toEqual([]);
+    expect(verdict.resolutions[0]).toMatchObject({ status: 'matched', matchedBy: 'live_sequence' });
+  });
+});
+
 describe('reconcile — the activity follow-up', () => {
   const body = "I'm checking details on 5 finds nearby - I'll text you the good ones.";
 

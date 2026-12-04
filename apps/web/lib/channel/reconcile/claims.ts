@@ -261,7 +261,22 @@ function isCoParentInviteClaim(text: string): boolean {
   return /\b(?:invite|invitation)\b/i.test(text);
 }
 
-function kindOf(sentence: string): ClaimKind | null {
+/**
+ * The body says the registration date is not in hand. A later-text promise in that
+ * body is a registration watch: `promise_activity_followup` writes no
+ * `registration_sequences` row, so it cannot make "I'll text you" true.
+ */
+function registrationDateUnpublished(body: string): boolean {
+  const missing =
+    /\b(?:don['’]?t have|do not have|still looking|ran out of time|didn['’]?t list|did not list|no opening|haven['’]?t found|have not found|isn['’]?t posted|is not posted)\b/i.test(
+      body,
+    );
+  if (!missing) return false;
+  if (/\bregistration\b/i.test(body)) return true;
+  return /\b(?:can['’]?t|cannot)\s+promise\b/i.test(body) && /\b(?:reminder|morning)\b/i.test(body);
+}
+
+function kindOf(sentence: string, dateUnpublished: boolean): ClaimKind | null {
   // A question is a proposal, not a claim. "Want me to watch that morning?" asks for
   // permission Hale does not yet have, and refusing it would refuse the honest move.
   if (sentence.trimEnd().endsWith('?')) return null;
@@ -277,6 +292,13 @@ function kindOf(sentence: string): ClaimKind | null {
   const speaks = FIRST_PERSON_FUTURE.test(text) || FIRST_PERSON_PROGRESSIVE.test(text);
   if (speaks) {
     if (CEASE_VERB.test(text) && OWN_OUTPUT.test(text)) return 'self_referential';
+    // Before the activity follow-up. "I'll text you what I find" is that follow-up
+    // when Hale is still searching classes. When this body already says the
+    // registration date is not in hand, the same words promise a text no activity
+    // row will send.
+    if (dateUnpublished && FIRST_PERSON_FUTURE.test(text) && NOTIFY_VERB.test(text)) {
+      return 'registration_watch';
+    }
     if (
       NOTIFY_VERB.test(text) &&
       (REGISTRATION_NAMED.test(text) || REGISTRATION_OPENING.test(text))
@@ -300,6 +322,7 @@ function kindOf(sentence: string): ClaimKind | null {
  * primitive's to check.
  */
 export function extractStateClaims(body: string): StateClaim[] {
+  const dateUnpublished = registrationDateUnpublished(body);
   const claims: StateClaim[] = [];
   for (const { sentence, pieces } of sentencesOf(body)) {
     // Each piece is judged as if it stood alone, and the joined text too, for a claim
@@ -308,7 +331,7 @@ export function extractStateClaims(body: string): StateClaim[] {
     const judged = pieces.length > 1 ? [...pieces, sentence] : [sentence];
     const seen = new Set<ClaimKind>();
     for (const text of judged) {
-      const kind = kindOf(text);
+      const kind = kindOf(text, dateUnpublished);
       if (kind === null || seen.has(kind)) continue;
       seen.add(kind);
       claims.push({
