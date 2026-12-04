@@ -112,12 +112,21 @@ function portalClockZone(host: string): string | null {
   return PORTAL_CLOCK_ZONE[host.toLowerCase().replace(/\.$/, '')] ?? null;
 }
 
+const SEASON_WORDS = new Set(['winter', 'spring', 'summer', 'fall', 'autumn']);
+
+function tokens(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length > 0);
+}
+
 function askedCycle(cycleLabel: string): { season: string; year: string } | null {
-  const season = cycleLabel.match(/\b(winter|spring|summer|fall|autumn)\b/i);
-  const year = cycleLabel.match(/\b(20\d{2})\b/);
-  if (!season?.[1] || !year?.[1]) return null;
-  const name = season[1].toLowerCase();
-  return { season: name === 'autumn' ? 'fall' : name, year: year[1] };
+  const parts = tokens(cycleLabel);
+  const season = parts.find((word) => SEASON_WORDS.has(word));
+  const year = parts.find((word) => /^20\d{2}$/.test(word));
+  if (!season || !year) return null;
+  return { season: season === 'autumn' ? 'fall' : season, year };
 }
 
 function wallClock(hourText: string, minuteText: string, mer: string): string | null {
@@ -329,10 +338,8 @@ export function readPortalLoginSchedule(
 }
 
 function bareHost(host: string): string {
-  return host
-    .toLowerCase()
-    .replace(/\.$/, '')
-    .replace(/^www\./, '');
+  const name = host.toLowerCase().replace(/\.$/, '');
+  return name.startsWith('www.') ? name.slice(4) : name;
 }
 
 function sameSite(host: string, siteHost: string): boolean {

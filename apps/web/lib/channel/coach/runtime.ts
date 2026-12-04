@@ -86,6 +86,7 @@ import { noStopKeywordCopyEnabled } from '~/lib/channel/no-stop-keyword';
 import { readHealthPlace } from '~/lib/channel/off-domain/place';
 import { buildOutboundGatePorts } from '~/lib/channel/outbound-gate';
 import type { PlanOffer } from '~/lib/channel/plan/offer';
+import { resolveRecMorningWhere } from '~/lib/channel/rec-morning/match';
 import { type ReferralShare, referralBlock } from '~/lib/channel/referral/share';
 import {
   type ChannelCoachRuntime,
@@ -205,6 +206,7 @@ import {
   loadRegistrationWindows,
   productionRegistrationContextPorts,
 } from './registration-context';
+import { registrationDateHandedToTurn } from './registration-date-handed';
 import { redactTeenNames } from './reply';
 import { type ReplyChild, joinReplyBubbles, toSmsBubbles, toSmsReply } from './reply';
 import {
@@ -1557,6 +1559,20 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 voiceMemo: voiceChosen && !noticeReady,
                 draftedActionIds,
                 emailRead: emailRead(),
+                ...(registrationDateHandedToTurn({
+                  audience: turn.audience,
+                  parentBody: turn.body,
+                  windows: registrationWindows,
+                  where: resolveRecMorningWhere({
+                    city: familyContext.location.city,
+                    postal: null,
+                    country: familyContext.location.country,
+                    province: familyContext.location.province,
+                    timeZone,
+                  }),
+                }) === false
+                  ? { registrationDateHanded: false }
+                  : {}),
                 // A Gmail draft notice replaces the answer, and the sentence that asked.
                 ...(photoKeep ? { photoDate: { offer: noticeReady ? null : photoDateOffer } } : {}),
                 // Absent on a turn not lit for reactions, so its result is today's.

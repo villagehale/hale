@@ -8,7 +8,8 @@ import { claimsNoLedgerCanBack, extractStateClaims } from './claims';
  * only catches the audit is one that refuses START_ACK on Monday.
  */
 
-const kinds = (body: string) => extractStateClaims(body).map((claim) => claim.kind);
+const kinds = (body: string, context?: Parameters<typeof extractStateClaims>[1]) =>
+  extractStateClaims(body, context).map((claim) => claim.kind);
 
 describe('extractStateClaims — the audit sentences', () => {
   it('reads the Aug 21 registration watch as a registration_watch claim', () => {
@@ -80,13 +81,21 @@ describe('extractStateClaims — the audit sentences', () => {
   });
 });
 
-describe('extractStateClaims — a registration date Hale does not have', () => {
-  it.each([
+describe('extractStateClaims — a registration date the turn was not handed', () => {
+  const NO_DATE = { registrationDateHanded: false } as const;
+  const bodies = [
     "I don't have a registration date for the Town of Milton's learn to skate yet, and I'm still looking. I'll text you what I find.",
     "I don't have the winter 2027 registration dates for Milton residents or non-residents yet. What I found on the Town's pages didn't list them, and the live search ran out of time. I'll keep digging and text you both dates once I have them.",
     "I can't promise a reminder for a morning that isn't posted. I'll text you what I find by tomorrow.",
-  ])('reads the later text as a registration watch: %s', (body) => {
-    expect(kinds(body)).toEqual(['registration_watch']);
+  ];
+
+  it.each(bodies)('reads the later text as a registration watch: %s', (body) => {
+    expect(kinds(body, NO_DATE)).toEqual(['registration_watch']);
+  });
+
+  it('leaves the same find promise as an activity follow-up when the turn was handed a date', () => {
+    expect(kinds(bodies[0] ?? '')).toEqual(['activity_followup']);
+    expect(kinds(bodies[0] ?? '', { registrationDateHanded: true })).toEqual(['activity_followup']);
   });
 });
 

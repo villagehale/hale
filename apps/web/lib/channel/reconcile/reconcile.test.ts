@@ -19,7 +19,11 @@ function view(overrides: Partial<ReconcileView> = {}): ReconcileView {
   };
 }
 
-const verdictFor = (body: string, v: ReconcileView) => reconcile(extractStateClaims(body), v);
+const verdictFor = (
+  body: string,
+  v: ReconcileView,
+  context?: Parameters<typeof extractStateClaims>[1],
+) => reconcile(extractStateClaims(body, context), v);
 const withoutRefusedClaims = (body: string, verdict: ReturnType<typeof reconcile>) => {
   const cut = subtractSpans(body, refusedClaimSpans(body, verdict));
   return cut.status === 'cut' ? cut.text : cut.status;
@@ -279,7 +283,8 @@ describe('reconcile — the spot watch', () => {
   });
 });
 
-describe('reconcile — a text promised when the registration date is not in hand', () => {
+describe('reconcile — a text promised when the turn was handed no registration date', () => {
+  const NO_DATE = { registrationDateHanded: false } as const;
   const bodies = [
     "I don't have a registration date for the Town of Milton's learn to skate yet, and I'm still looking. I'll text you what I find.",
     "I don't have the winter 2027 registration dates for Milton residents or non-residents yet. What I found on the Town's pages didn't list them, and the live search ran out of time. I'll keep digging and text you both dates once I have them.",
@@ -287,7 +292,11 @@ describe('reconcile — a text promised when the registration date is not in han
   ];
 
   it.each(bodies)('refuses the text when no registration watch is armed: %s', (body) => {
-    const verdict = verdictFor(body, view({ pendingKinds: new Set(['activity_followup']) }));
+    const verdict = verdictFor(
+      body,
+      view({ pendingKinds: new Set(['activity_followup']) }),
+      NO_DATE,
+    );
     expect(verdict.refused.map((r) => r.reason)).toEqual(['no_registration_watch']);
     expect(verdict.mints).toEqual([]);
     const [violation] = reconcileViolations(verdict);
@@ -302,6 +311,7 @@ describe('reconcile — a text promised when the registration date is not in han
         pendingKinds: new Set(['activity_followup']),
         registrationLaddered: true,
       }),
+      NO_DATE,
     );
     expect(verdict.refused).toEqual([]);
     expect(verdict.resolutions[0]).toMatchObject({ status: 'matched', matchedBy: 'live_sequence' });
