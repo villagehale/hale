@@ -389,6 +389,98 @@ describe('friend voice onboarding', () => {
     expect(transport.bodies()).toEqual(["What are your kids' names?"]);
   });
 
+  it('a burst that reaches provision with the model down stays unsent, and the same text retries into one reply', async () => {
+    const { fake, transport, deps } = harness({ extractions: [EMPTY, EMPTY, EMPTY], voice: true });
+    const scripted = deps.friendVoice;
+    if (!scripted) throw new Error('harness has no voice');
+    let blockProvision = false;
+    deps.friendVoice = {
+      async compose(input, options) {
+        const provisioning =
+          blockProvision &&
+          input.checklist?.postal === true &&
+          input.checklist?.kids === true &&
+          input.checklist?.ages === true &&
+          input.checklist?.name !== true;
+        if (provisioning) throw new Error('model down');
+        return scripted.compose(input, options);
+      },
+    };
+    const say = (body: string, providerId?: string) =>
+      handleInboundSms(fake.db, inbound(transport, body, providerId ? { providerId } : {}), deps);
+
+    await say('hi! i want to sign my daughter up for soccer this winter');
+    await say('M5R 2E3');
+    await say('Maya and Leo');
+    blockProvision = true;
+    const before = transport.bodies().length;
+    const silent = await say('Maya is 6 and Leo is 4', 'burst-ages');
+
+    expect(silent).toEqual({ status: 'first_touch_unsent', reason: 'model_failed' });
+    expect(transport.bodies()).toHaveLength(before);
+    const parked = await loadOpenSession(fake.db, PHONE);
+    expect(parked?.state).not.toBe('awaiting_ladder');
+    expect(parked?.lastProviderId ?? null).toBeNull();
+    expect(
+      parked?.transcript.some((entry) => entry.direction === 'out' && entry.body.trim() === ''),
+    ).toBe(false);
+
+    blockProvision = false;
+    const answered = await say('Maya is 6 and Leo is 4', 'burst-ages');
+    expect(answered.status).toBe('provisioned');
+    expect(transport.bodies()).toHaveLength(before + 1);
+    expect(transport.bodies().at(-1)).toMatch(/call you/i);
+  });
+
+  it('a ladder reply the model could not write stays on the same step, and the same text retries', async () => {
+    const FAMILY = '00000000-0000-4000-8000-00000000f0a1';
+    const USER = '00000000-0000-4000-8000-00000000a0a1';
+    const { fake, transport, deps } = harness({ voice: true });
+    seedSession(fake, {
+      state: 'awaiting_ladder',
+      ladderNext: 'name_reply',
+      familyId: FAMILY,
+      userId: USER,
+      collected: {
+        children: [{ name: 'Ava', ageMonths: 72, agePrecision: 'years' }],
+        postalCode: 'M5R 2E3',
+      },
+    });
+    const scripted = deps.friendVoice;
+    if (!scripted) throw new Error('harness has no voice');
+    let down = true;
+    deps.friendVoice = {
+      async compose(input, options) {
+        if (down) throw new Error('model down');
+        const turn = await scripted.compose(input, options);
+        if (input.step !== 'email') return turn;
+        return {
+          ...turn,
+          reply: 'Want me to watch school and camp email for the dates?',
+          asks: true,
+          asksName: false,
+          asksCount: 1,
+          connectorsOffered: ['gmail'],
+        };
+      },
+    };
+    const ask = inbound(transport, 'can you remind me when city registration opens?', {
+      providerId: 'remind-1',
+    });
+
+    const silent = await handleInboundSms(fake.db, ask, deps);
+    expect(silent).toEqual({ status: 'first_touch_unsent', reason: 'model_failed' });
+    expect(transport.sent).toHaveLength(0);
+    const parked = await loadOpenSession(fake.db, PHONE);
+    expect(parked?.state).toBe('awaiting_ladder');
+    expect(parked?.ladderNext).toBe('name_reply');
+
+    down = false;
+    const answered = await handleInboundSms(fake.db, ask, deps);
+    expect(answered.status).toBe('ladder_advanced');
+    expect(transport.sent.length).toBeGreaterThan(0);
+  });
+
   it('takes the kids names, then asks their ages, one ask per message', async () => {
     const { fake, transport, deps } = harness({ extractions: [EMPTY, EMPTY], voice: true });
     await handleInboundSms(fake.db, inbound(transport, 'M5V 2T6'), deps);

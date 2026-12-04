@@ -1,6 +1,6 @@
 import { type Database, schema } from '@hale/db';
 import { ageInMonths } from '@hale/types';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import type { AnalyticsEvent } from '~/lib/analytics/events';
 import { signupFunnelExtras } from '~/lib/analytics/funnel';
 import { noteMessage } from '~/lib/analytics/product-hooks';
@@ -1021,6 +1021,22 @@ async function senderWithNoPhone(
  * own consume-once claims, and the C1 fall-through claims nothing so the hand-off's 0085
  * arbitration and its crash-heal retry stay untouched.
  */
+/**
+ * The provision turn links the family and stamps lastProviderId before the model
+ * writes. saveSession ignores a null id, so an unsent reply has to clear it here:
+ * otherwise the retry reads as a duplicate and the parent stays unanswered.
+ */
+async function forgetUnsentProvider(
+  database: Database,
+  sessionId: string,
+  now: Date,
+): Promise<void> {
+  await database
+    .update(schema.smsIntakeSessions)
+    .set({ lastProviderId: null, updatedAt: now })
+    .where(eq(schema.smsIntakeSessions.id, sessionId));
+}
+
 async function claimedTurn(
   database: Database,
   inbound: Inbound,
@@ -1033,7 +1049,12 @@ async function claimedTurn(
   const outcome = await run();
   // The router's record of a hand-off is written after this returns, so a claim kept here
   // would answer the resend of a failed write `duplicate`, and nothing would re-drive it.
-  if (outcome.status === 'ignored' && outcome.walkHandOff) {
+  // An unsent reply is the same shape: the model did not write, the parent heard nothing,
+  // and a claim left finished would make the retry a duplicate that sends nothing.
+  if (
+    (outcome.status === 'ignored' && outcome.walkHandOff) ||
+    outcome.status === 'first_touch_unsent'
+  ) {
     await releaseIntakeTurn(database, inbound.providerId);
     return outcome;
   }
@@ -1462,11 +1483,34 @@ export async function writeChannelMessage(
       // re-driven is a parent answered twice — minutes later, out of context.
       handedOffAt: entry.direction === 'in' ? now : null,
     })
+    .onConflictDoNothing({
+      target: schema.channelMessages.providerMessageId,
+      where: sql`${schema.channelMessages.direction} = 'in' AND ${schema.channelMessages.providerMessageId} IS NOT NULL`,
+    })
     .returning({ id: schema.channelMessages.id });
-  const id = row?.id;
+  // A retry of a turn that recorded the inbound and then sent nothing hits the
+  // provider-id unique index. The row already exists; the retry owes the reply,
+  // not a second ledger line.
+  const id =
+    row?.id ??
+    (entry.direction === 'in' && entry.providerId
+      ? (
+          await database
+            .select({ id: schema.channelMessages.id })
+            .from(schema.channelMessages)
+            .where(
+              and(
+                eq(schema.channelMessages.providerMessageId, entry.providerId),
+                eq(schema.channelMessages.direction, 'in'),
+              ),
+            )
+            .limit(1)
+        )[0]?.id
+      : undefined);
   if (!id) {
     throw new Error('writeChannelMessage: channel_messages insert returned no row');
   }
+  if (!row?.id) return id;
   await database.insert(schema.auditLog).values({
     familyId,
     actor: parentUserId,
@@ -4221,6 +4265,8 @@ async function provision(
   let outboundKey: string | undefined = radar?.weekendPickOffered
     ? INTAKE_RADAR_WEEKEND_PICK_TEMPLATE_KEY
     : undefined;
+  let askUnsent: FriendFallback | null = null;
+  let registrationSent = false;
   let friendCold: ColdStartProgress | null = null;
   let connectorSent = false;
   // VIL-721. The one Google card reached the parent with its link (or already had).
@@ -4290,6 +4336,7 @@ async function provision(
       });
       if (registrationOpening) {
         await sendIntakeRegistration(database, ctx, registrationOpening, deps, gathered.transcript);
+        registrationSent = true;
       }
     }
     const common = {
@@ -4370,6 +4417,7 @@ async function provision(
       await sendAndRecord(database, ctx, weekUrl, deps, []);
     }
     outboundBody = mapUnsent ? '' : (friendOutbound(spoken) ?? '');
+    if (!connectorSent && outboundBody.trim().length === 0) askUnsent = unsentReason(spoken);
     outboundAsked = !mapUnsent && spoken.asks;
     if (discoveryOn && (step === 'find_empty' || step === 'names')) {
       outboundKey = PARENT_NAME_ASK_TEMPLATE_KEY;
@@ -4441,6 +4489,21 @@ async function provision(
         schoolMentioned: false,
       };
     }
+  }
+  // The year-find walk (discovery / city ages) saves an owed map and lets the next
+  // text retry it. The plain ladder does not: an empty body used to be stored as an
+  // outbound, lastProviderId was kept, and the turn returned provisioned. The parent
+  // heard nothing, the retry read as a duplicate, and the thread stayed silent
+  // (Preview f53056 and the 19:12 cluster, 2026-12-03).
+  if (
+    !discoveryOn &&
+    !cityAges &&
+    !connectorSent &&
+    !registrationSent &&
+    outboundBody.trim().length === 0
+  ) {
+    await forgetUnsentProvider(database, session.id, now);
+    return { status: 'first_touch_unsent', reason: askUnsent ?? 'unusable' };
   }
   const sent =
     connectorSent || outboundBody.trim().length === 0
@@ -4812,6 +4875,9 @@ async function handleLadder(
       nameReply: true,
       ...(registrationOpening ? { registrationOpening } : {}),
     });
+    if (!card.sent && !heldForQuestion && !registrationOpening) {
+      return { status: 'first_touch_unsent', reason: card.reason ?? 'unusable' };
+    }
     next = card.next;
   } else if (step === 'calendar' || step === 'gmail') {
     const card = await sendLadderFriendCard(database, ctx, deps, {
@@ -4825,6 +4891,9 @@ async function handleLadder(
       provider: step === 'calendar' ? 'gcal' : 'gmail',
       ...(registrationOpening ? { registrationOpening } : {}),
     });
+    if (!card.sent && !heldForQuestion && !registrationOpening) {
+      return { status: 'first_touch_unsent', reason: card.reason ?? 'unusable' };
+    }
     next = card.next;
   } else {
     // This ask closes the walk, so the link's line goes under it: no later turn places it.
@@ -4849,6 +4918,9 @@ async function handleLadder(
     const reply = friendOutbound(spoken);
     const pageBelow = link && (!moot || spoken.capture.coparentGroupMode === 'link');
     const voiced = reply && pageBelow ? `${reply}\n${familyPageUrl()}` : reply;
+    if (!voiced && !heldForQuestion && !registrationOpening) {
+      return { status: 'first_touch_unsent', reason: unsentReason(spoken) };
+    }
     if (voiced) {
       await sendAndRecord(
         database,
@@ -4907,7 +4979,7 @@ async function sendLadderFriendCard(
     /** Already sent this turn, when the page was read. */
     registrationOpening?: string;
   },
-): Promise<{ next: IntakeLadderStep }> {
+): Promise<{ next: IntakeLadderStep; sent: boolean; reason: FriendFallback | null }> {
   const step: FriendStep = args.provider === 'gcal' ? 'calendar' : 'email';
   const held = args.nameReply
     ? await loadParentCallName(database, {
@@ -4934,7 +5006,11 @@ async function sendLadderFriendCard(
     });
   }
   if (!friendOutbound(spoken)) {
-    return { next: args.provider === 'gcal' ? 'calendar' : 'gmail' };
+    return {
+      next: args.provider === 'gcal' ? 'calendar' : 'gmail',
+      sent: false,
+      reason: unsentReason(spoken),
+    };
   }
   const cards = await sendYearConnectorCards(
     database,
@@ -4952,7 +5028,7 @@ async function sendLadderFriendCard(
   );
   const label = args.provider === 'gcal' ? cards.calendar : cards.gmail;
   if (label === 'sent' || label === 'already_sent') {
-    return { next: args.provider === 'gmail' ? 'calendar' : 'coparent' };
+    return { next: args.provider === 'gmail' ? 'calendar' : 'coparent', sent: true, reason: null };
   }
   const retry = await friendSpeak(
     deps,
@@ -4965,8 +5041,13 @@ async function sendLadderFriendCard(
   const retried = friendOutbound(retry);
   if (retried) {
     await sendAndRecord(database, ctx, retried, deps, args.transcript);
+    return { next: args.provider === 'gcal' ? 'calendar' : 'gmail', sent: true, reason: null };
   }
-  return { next: args.provider === 'gcal' ? 'calendar' : 'gmail' };
+  return {
+    next: args.provider === 'gcal' ? 'calendar' : 'gmail',
+    sent: false,
+    reason: unsentReason(retry),
+  };
 }
 
 async function askParentCallName(
