@@ -5,6 +5,7 @@ import { takeoverLinkEnabled } from '../takeover/flag';
 import { type TakeoverPurpose, takeoverPurpose } from '../takeover/purpose';
 import { chargesNothing, compareCart, hasUnstatedPrice } from '../terms/cart';
 import type { CartDifference, CartRead, SignupTermsApproved } from '../terms/types';
+import { type CartWitness, witnessCart } from './cart-witness';
 import { BrowserUseApiError } from './client';
 import {
   ACTION_MODEL,
@@ -50,7 +51,7 @@ import {
   sameProviderHttpsUrl,
   withPasskey,
 } from './outcome';
-import { witnessPage } from './page-witness';
+import { type PageWitnessPorts, witnessPage } from './page-witness';
 import { type ResumeTurnTracker, resumeSessionRun } from './session-resume';
 
 /**
@@ -517,6 +518,8 @@ export function settleBrowserUsePlanPayment(
 async function tracked(
   input: Pick<BrowserUsePlanInput, 'onConfirmed' | 'waitUntil'> & {
     resume: PlanResumeToken | null;
+    registrationUrl?: string;
+    correlationId?: string;
   },
   deps: BrowserUseEngineDeps,
   drive: (tracker: PlanTracker) => Promise<BrowserUsePlanResult | BrowserUsePlanCheckpoint>,
@@ -568,6 +571,25 @@ async function tracked(
           'signup plans: receipt capture threw',
         );
       });
+  }
+  // A handoff keeps the browser. Hardened, that browser is read again here, so a stop
+  // that returned before the review (no saved card, payment off, a cart that did not
+  // match) still cannot hand the parent a foreign tab.
+  if (
+    result.outcome !== 'checkpointed' &&
+    result.liveViewUrl &&
+    input.registrationUrl &&
+    browserUseSignupHardeningEnabled()
+  ) {
+    const seen = await witnessPage(witnessPorts(deps), {
+      browserId: tracker.browserId,
+      registrationUrl: input.registrationUrl,
+      reported: null,
+    });
+    if (seen !== 'payee_host') {
+      warnUnseen(input.correlationId ?? 'unset', seen);
+      result = offPayee(result);
+    }
   }
   return settleBrowser(deps, result, tracker);
 }
@@ -748,22 +770,48 @@ async function drivePlan(
       output.hold_minutes ?? DEFAULT_CART_HOLD_MINUTES,
       CHECKOUT_KEEP_ALIVE_SECONDS / 60,
     );
+    let sawPayee = false;
+    let sawFinal = false;
+    let pageCart: CartWitness | null = null;
+    if (input.binding && browserUseSignupHardeningEnabled()) {
+      pageCart = await witnessCart(witnessPorts(deps), {
+        browserId: tracker.browserId,
+        registrationUrl: input.registrationUrl,
+        reported: output.checkout_url,
+      });
+      if (pageCart.host !== 'payee_host') {
+        warnUnseen(input.correlationId, pageCart.host);
+        return offPayee({
+          ...stop('needs_human', 'none', choiceIndex),
+          liveViewUrl: live,
+          checkoutUrl: sameProviderHttpsUrl(output.checkout_url, input.registrationUrl),
+          holdExpiresAt: new Date(deps.now().getTime() + holdMinutes * 60_000),
+          cartTotalCents: total,
+        });
+      }
+      sawPayee = true;
+    }
+    const shownTotal = pageCart ? pageCart.totalCents : total;
     const checkout: BrowserUsePlanResult = {
       ...stop('needs_human', 'none', choiceIndex),
       liveViewUrl: live,
       checkoutUrl: sameProviderHttpsUrl(output.checkout_url, input.registrationUrl),
       holdExpiresAt: new Date(deps.now().getTime() + holdMinutes * 60_000),
-      cartTotalCents: total,
+      cartTotalCents: shownTotal,
     };
     const bound = input.binding ? (input.binding.approved.sessions[choiceIndex] ?? null) : null;
     if (input.binding) {
-      const differences = bound
-        ? compareCart(
-            bound,
-            cartForCompare(output.cart_read, total, null, null, output.cart_currency),
-            input.binding,
-            'cart',
+      const readCart = pageCart
+        ? cartForCompare(
+            pageCart.cart,
+            pageCart.totalCents,
+            pageCart.taxCents,
+            pageCart.feesCents,
+            pageCart.currency,
           )
+        : cartForCompare(output.cart_read, total, null, null, output.cart_currency);
+      const differences = bound
+        ? compareCart(bound, readCart, input.binding, pageCart ? 'final' : 'cart')
         : (['unread'] as CartDifference[]);
       await input.onStep({
         step: 'cart_check',
@@ -781,14 +829,18 @@ async function drivePlan(
           (priceUnstated(input) ? ('price_unstated' as const) : null));
       if (hold) return { ...checkout, detail: hold };
     }
-    if (total === null || (!input.binding && (total <= 0 || total > input.maxPriceCents))) {
+    const amountCents = shownTotal ?? total;
+    if (
+      amountCents === null ||
+      (!input.binding && (amountCents <= 0 || amountCents > input.maxPriceCents))
+    ) {
       return { ...checkout, detail: 'price_change' };
     }
-    const free = bound !== null && chargesNothing(bound.amount, total);
+    const free = bound !== null && chargesNothing(bound.amount, amountCents);
     if (!free && !output.saved_card_on_file) return { ...checkout, detail: 'no_saved_card' };
     if (!free && output.security_code_required) return { ...checkout, detail: 'security_code' };
-    const cap = await input.checkSpendingCap(total);
-    await input.onStep({ step: 'spending_cap', amountCents: total, ok: cap.ok });
+    const cap = await input.checkSpendingCap(amountCents);
+    await input.onStep({ step: 'spending_cap', amountCents, ok: cap.ok });
     if (!cap.ok) return { ...checkout, detail: 'spending_cap' };
     if (!(await input.stillAuthorized())) {
       return stop('cancelled', 'authorization_lapsed', choiceIndex);
@@ -801,8 +853,10 @@ async function drivePlan(
       return { ...checkout, detail: 'payment_off' };
     }
     if (!ids.sessionId) return checkout;
-    const offPayee = await payeeStop(input, deps, tracker, checkout, output.checkout_url);
-    if (offPayee) return offPayee;
+    if (!sawPayee) {
+      const stopped = await payeeStop(input, deps, tracker, checkout, output.checkout_url);
+      if (stopped) return stopped;
+    }
 
     await input.onCheckpoint({
       phase: 'signup',
@@ -819,16 +873,17 @@ async function drivePlan(
       liveViewUrl: review.liveViewUrl ?? live,
       costUsd: sumCost(checkout.costUsd, review.costUsd),
     };
+    const shownCurrency = pageCart ? pageCart.currency : output.cart_currency;
     const final = finalTotal(review, {
-      checkoutTotalCents: total,
-      currency: output.cart_currency,
+      checkoutTotalCents: amountCents,
+      currency: shownCurrency,
       maxPriceCents: input.maxPriceCents,
       free,
     });
     const read = review.kind === 'read' ? review.output : null;
     await input.onStep({
       step: 'final_total',
-      checkoutTotalCents: total,
+      checkoutTotalCents: amountCents,
       finalTotalCents: read ? read.total_cents : null,
       taxCents: read ? read.tax_cents : null,
       feesCents: read ? read.fees_cents : null,
@@ -850,19 +905,41 @@ async function drivePlan(
       };
     }
     if (input.binding && read) {
-      const differences = bound
-        ? compareCart(
-            bound,
-            cartForCompare(
-              read.cart_read,
-              read.total_cents,
-              read.tax_cents,
-              read.fees_cents,
-              read.currency,
-            ),
-            input.binding,
-            'final',
+      const pageFinal = browserUseSignupHardeningEnabled()
+        ? await witnessCart(witnessPorts(deps), {
+            browserId: tracker.browserId,
+            registrationUrl: input.registrationUrl,
+            reported: null,
+          })
+        : null;
+      if (pageFinal && pageFinal.host !== 'payee_host') {
+        warnUnseen(input.correlationId, pageFinal.host);
+        return offPayee(reviewed);
+      }
+      if (pageFinal) sawFinal = true;
+      if (
+        pageFinal &&
+        (pageFinal.totalCents === null || pageFinal.totalCents !== read.total_cents)
+      ) {
+        return { ...reviewed, detail: 'total_unread', cartTotalCents: pageFinal.totalCents };
+      }
+      const compared = pageFinal
+        ? cartForCompare(
+            pageFinal.cart,
+            pageFinal.totalCents,
+            pageFinal.taxCents,
+            pageFinal.feesCents,
+            pageFinal.currency,
           )
+        : cartForCompare(
+            read.cart_read,
+            read.total_cents,
+            read.tax_cents,
+            read.fees_cents,
+            read.currency,
+          );
+      const differences = bound
+        ? compareCart(bound, compared, input.binding, 'final')
         : (['unread'] as CartDifference[]);
       await input.onStep({
         step: 'cart_check',
@@ -875,7 +952,7 @@ async function drivePlan(
           ...reviewed,
           detail: 'cart_mismatch',
           cartDifferences: differences,
-          cartTotalCents: read.total_cents,
+          cartTotalCents: pageFinal ? pageFinal.totalCents : read.total_cents,
         };
       }
     }
@@ -894,8 +971,10 @@ async function drivePlan(
       return { ...reviewed, detail: 'prior_charge_unknown', cartTotalCents: final.totalCents };
     }
     const ready: BrowserUsePlanResult = { ...reviewed, cartTotalCents: final.totalCents };
-    const movedOff = await payeeStop(input, deps, tracker, ready, null);
-    if (movedOff) return movedOff;
+    if (!sawFinal) {
+      const movedOff = await payeeStop(input, deps, tracker, ready, null);
+      if (movedOff) return movedOff;
+    }
     return await payWithSavedCard(input, deps, tracker, ready, {
       currency: output.cart_currency,
       free,
@@ -1060,10 +1139,18 @@ async function payeeStop(
     { browserId: tracker.browserId, registrationUrl: input.registrationUrl, reported },
   );
   if (seen === 'payee_host') return null;
-  console.warn(
-    { correlationId: input.correlationId, seen },
-    'signup plans: the payee was not seen',
-  );
+  warnUnseen(input.correlationId, seen);
+  return offPayee(at);
+}
+
+function witnessPorts(deps: BrowserUseEngineDeps): PageWitnessPorts {
+  return {
+    getCdpUrl: async (id) => (await deps.api.getBrowser(id)).cdpUrl,
+    connect: deps.connect,
+  };
+}
+
+function offPayee(at: BrowserUsePlanResult): BrowserUsePlanResult {
   return {
     ...at,
     detail: 'payee_mismatch',
@@ -1071,6 +1158,10 @@ async function payeeStop(
     checkoutUrl: null,
     holdExpiresAt: null,
   };
+}
+
+function warnUnseen(correlationId: string, seen: string): void {
+  console.warn({ correlationId, seen }, 'signup plans: the payee was not seen');
 }
 
 /**

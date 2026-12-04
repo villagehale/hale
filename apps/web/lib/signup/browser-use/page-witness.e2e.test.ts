@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { type BrowserContext, chromium } from '@playwright/test';
 import { chromium as playwrightCore } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { witnessCart } from './cart-witness';
 import { type PageWitnessPorts, witnessPage } from './page-witness';
 
 /**
@@ -115,6 +116,25 @@ describe('which site the browser is on, read over CDP', () => {
     expect(await seen()).toBe('payee_host');
   });
 
+  it('a data tab counts, beside the payee and on its own', async () => {
+    await tabs(`${PAYEE}/Checkout`, 'data:text/html,foreign');
+    expect(await seen()).toBe('many_pages');
+    await tabs('data:text/html,foreign');
+    expect(await seen()).toBe('not_https');
+  });
+
+  it('ActiveNet is the host and the town path', async () => {
+    const denver = 'https://anc.apm.activecommunities.com/denver/home';
+    await tabs('https://anc.apm.activecommunities.com/cnbreg/checkout');
+    expect(await seen(denver)).toBe('other_host');
+    await tabs('https://anc.apm.activecommunities.com/Denver/cart');
+    expect(await seen(denver)).toBe('payee_host');
+    await tabs('https://anc.ca.apm.activecommunities.com/toronto/checkout');
+    expect(await seen('https://anc.ca.apm.activecommunities.com/toronto/activity/search')).toBe(
+      'payee_host',
+    );
+  });
+
   it('a browser with no web page open has no page', async () => {
     await tabs('about:blank');
     expect(await seen()).toBe('no_page');
@@ -205,5 +225,58 @@ describe('what is no pass before anything is read', () => {
       await seen(REGISTRATION, { getCdpUrl: real.getCdpUrl, connect: async () => unreadable }),
     ).toBe('attach_failed');
     expect(close).toHaveBeenCalledTimes(1);
+  });
+});
+
+const CART_HTML = `<!doctype html><table>
+  <tr><th>Activity</th><td>Get Ready Public Speaking</td></tr>
+  <tr><th>Activity number</th><td>283993</td></tr>
+  <tr><th>Participant</th><td>Ada</td></tr>
+  <tr><th>Date</th><td>Jul 11, 2026</td></tr>
+  <tr><th>Time</th><td>9:00 AM</td></tr>
+  <tr><th>Quantity</th><td>1</td></tr>
+  <tr><th>Total</th><td>CAD 84.88</td></tr>
+  <tr><th>Tax</th><td>CAD 0.00</td></tr>
+  <tr><th>Fees</th><td>CAD 0.00</td></tr>
+  <tr><th>Non-resident fee</th><td>CAD 12.00</td></tr>
+</table>`;
+
+describe('the cart read over CDP', () => {
+  it('reads the table on the payee and does not read a foreign tab', async () => {
+    await context.unroute('**/*');
+    await context.route('**/*', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: route.request().url().includes('/cart') ? CART_HTML : '<p>A page</p>',
+      }),
+    );
+    await tabs(`${PAYEE}/cart`);
+    const seen = await witnessCart(real, {
+      browserId: 'browser-1',
+      registrationUrl: REGISTRATION,
+      reported: null,
+    });
+    expect(seen.host).toBe('payee_host');
+    expect(seen.cart).toMatchObject({
+      session_label: 'Get Ready Public Speaking',
+      provider_course_id: '283993',
+      participant_first_name: 'Ada',
+      session_date: '2026-07-11',
+      session_time: '09:00',
+      line_count: 1,
+      quantity: 1,
+    });
+    expect(seen.totalCents).toBe(8488);
+    expect(seen.feesCents).toBe(1200);
+    expect(seen.currency).toBe('cad');
+
+    await tabs('https://pay.elsewhere.test/cart');
+    const foreign = await witnessCart(real, {
+      browserId: 'browser-1',
+      registrationUrl: REGISTRATION,
+      reported: null,
+    });
+    expect(foreign.host).toBe('other_host');
+    expect(foreign.cart).toBeNull();
   });
 });
