@@ -1,6 +1,7 @@
 import { schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LINQ_INTAKE_DRAIN_OWNS_MS } from '~/lib/channel/linq/intake-event';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { PostgresRateLimiter } from '~/lib/rate-limit/postgres';
@@ -47,7 +48,7 @@ beforeEach(() => {
 afterEach(async () => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
-  await db.exec('truncate table sms_intake_sessions, rate_limits cascade');
+  await db.exec('truncate table sms_intake_sessions, rate_limits, linq_inbound_events cascade');
 });
 
 interface Seed {
@@ -411,5 +412,55 @@ describe('first-reply recovery reads the transcript, not the state', () => {
     expect(pages[0]).toContain('reason=model_failed');
     expect(pages[0]).not.toContain('voice_unavailable');
     expect(await stamp(id)).toBeNull();
+  });
+
+  it('leaves a text the drain still owns, and answers one the drain has given up', async () => {
+    const owned = await seed({ state: 'awaiting_place' });
+    const [ownedSession] = await db.database
+      .select({ lastProviderId: schema.smsIntakeSessions.lastProviderId })
+      .from(schema.smsIntakeSessions)
+      .where(eq(schema.smsIntakeSessions.id, owned.id));
+    await db.database.insert(schema.linqInboundEvents).values({
+      eventId: 'evt-owned',
+      providerMessageId: ownedSession?.lastProviderId,
+      createdAt: NOW,
+    });
+    const ownedVoice = composer();
+    const ownedTransport = new FakeTransport();
+
+    const held = await runFirstReplyRecoveryCron(
+      db.database,
+      deps(ownedTransport, ownedVoice),
+      NOW,
+    );
+
+    expect(held.drainHeld).toBe(1);
+    expect(held.sent).toBe(0);
+    expect(ownedVoice.inputs).toEqual([]);
+    expect(ownedTransport.bodies()).toEqual([]);
+    expect(await stamp(owned.id)).toBeNull();
+
+    const aged = await seed({ state: 'awaiting_place' });
+    const [agedSession] = await db.database
+      .select({ lastProviderId: schema.smsIntakeSessions.lastProviderId })
+      .from(schema.smsIntakeSessions)
+      .where(eq(schema.smsIntakeSessions.id, aged.id));
+    await db.database.insert(schema.linqInboundEvents).values({
+      eventId: 'evt-aged',
+      providerMessageId: agedSession?.lastProviderId,
+      createdAt: new Date(NOW.getTime() - LINQ_INTAKE_DRAIN_OWNS_MS - MINUTE),
+    });
+    const agedVoice = composer();
+    const agedTransport = new FakeTransport();
+
+    const released = await runFirstReplyRecoveryCron(
+      db.database,
+      deps(agedTransport, agedVoice),
+      NOW,
+    );
+
+    expect(released.sent).toBe(1);
+    expect(agedTransport.bodies()).toEqual(["Hey, it's Hale. What's your postal code?"]);
+    expect(await stamp(aged.id)).toEqual(NOW);
   });
 });

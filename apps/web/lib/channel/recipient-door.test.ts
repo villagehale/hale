@@ -402,6 +402,9 @@ const WRITERS: Record<string, { why: string; from?: string }> = {
     why: 'The one writer of an intake session: the number that just texted.',
   },
   'lib/channel/intake/session.ts#saveSession update smsIntakeSessions': { why: 'State.' },
+  'lib/channel/linq/intake-turn.ts#reopenUnsentTurn update smsIntakeSessions': {
+    why: 'Clears the provider id on a turn that sent nothing, so the retry can write the reply.',
+  },
   'lib/channel/intake/first-reply-recovery.ts#claimFirstReplyRecovery update smsIntakeSessions': {
     why: 'State.',
   },
