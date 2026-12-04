@@ -1,0 +1,15 @@
+{
+  "value": {
+    "verdict": "unclear",
+    "sessionId": null,
+    "question": "您想报周六9:00还是周日10:00这一场？",
+    "reason": "hedge, no session chosen yet"
+  },
+  "latencyMs": 1428,
+  "usage": {
+    "input_tokens": 319,
+    "output_tokens": 191,
+    "cache_read_input_tokens": 1291,
+    "cache_creation_input_tokens": 0
+  }
+}

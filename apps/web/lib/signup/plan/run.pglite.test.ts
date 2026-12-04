@@ -141,6 +141,8 @@ beforeEach(async () => {
   vi.stubEnv('REGISTRATION_PREFLIGHT_ENABLED', '');
   // VIL-825. This file is the sweep with the engines' refusals off; the last describe lights them.
   vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', '');
+  // Path scope is its own flag. These proofs keep today's checkout URL.
+  vi.stubEnv('SIGNUP_PATH_SCOPE_ENABLED', '');
   // VIL-718 · the takeover link is takeover.pglite.test.ts's.
   vi.stubEnv('TAKEOVER_LINK_ENABLED', '');
   vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));

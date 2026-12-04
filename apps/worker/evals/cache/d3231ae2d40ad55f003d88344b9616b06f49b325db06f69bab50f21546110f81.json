@@ -1,0 +1,15 @@
+{
+  "value": {
+    "verdict": "unclear",
+    "sessionId": null,
+    "question": "Which session should I register Maya for: Saturday 9:00 or Sunday 10:00? Or would you like both?",
+    "reason": "two sessions named"
+  },
+  "latencyMs": 1503,
+  "usage": {
+    "input_tokens": 320,
+    "output_tokens": 135,
+    "cache_read_input_tokens": 1291,
+    "cache_creation_input_tokens": 0
+  }
+}

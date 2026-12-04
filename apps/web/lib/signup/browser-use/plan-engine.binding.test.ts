@@ -313,6 +313,8 @@ const HARDENING = 'BROWSER_USE_SIGNUP_HARDENING_ENABLED';
 
 beforeEach(() => {
   vi.stubEnv(HARDENING, '');
+  // These proofs are the host check. Path scope is its own flag.
+  vi.stubEnv('SIGNUP_PATH_SCOPE_ENABLED', '');
 });
 afterEach(() => {
   vi.unstubAllEnvs();

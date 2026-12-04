@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Je n'ai pas réussi à terminer l'inscription pour sam. 9 h 30.\n\nLe site a mis trop de temps à répondre, alors j'ai arrêté.\n\nTu peux la faire directement sur leur page :\n\nhttps://register.sportsplus.example/activity/42"
+  },
+  "latencyMs": 1756,
+  "usage": {
+    "input_tokens": 134,
+    "output_tokens": 112,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}
