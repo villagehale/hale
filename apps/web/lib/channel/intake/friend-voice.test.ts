@@ -3214,7 +3214,13 @@ describe('first text friend read (VIL-948)', () => {
     coparent: true,
   };
 
-  function draft(reply: string, capture: FriendComposed['capture'] = {}): FriendComposed {
+  function draft(
+    reply: string,
+    capture: {
+      children?: readonly { name: string | null; ageMonths: number | null }[];
+      parentName?: string | null;
+    } = {},
+  ): FriendComposed {
     return {
       reply,
       arguedName: false,
@@ -3224,7 +3230,7 @@ describe('first text friend read (VIL-948)', () => {
       placeReacted: true,
       asks: true,
       capture: { children: [], parentName: null, ...capture },
-    } as FriendComposed;
+    };
   }
 
   it('treats a lone name as the child, and a dark turn does not', () => {

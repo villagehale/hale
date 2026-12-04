@@ -3211,11 +3211,12 @@ function replyAsksCityAndAges(reply: string): boolean {
 
 function heldOfferedName(composed: FriendComposed, name: string): boolean {
   const want = foldMessage(name);
-  const parent = composed.capture.parentName ? foldMessage(composed.capture.parentName) : '';
+  // The tool capture stays unknown until this shape check. A name that does not
+  // pass it was not kept.
+  const capture = acceptOnboardingCapture(composed.capture);
+  const parent = capture.parentName ? foldMessage(capture.parentName) : '';
   if (parent === want) return true;
-  return (composed.capture.children ?? []).some((child) =>
-    child.name ? foldMessage(child.name) === want : false,
-  );
+  return capture.children.some((child) => child.name != null && foldMessage(child.name) === want);
 }
 
 export function friendReadProblem(
