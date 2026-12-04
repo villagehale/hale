@@ -179,6 +179,10 @@ export const FLAGS = [
   // when the city is already known, and a lookup that does not finish is said
   // again by the model. Exact `true`. Env-only: the page read is a prod light.
   exact('intake-live-reg-city', 'INTAKE_LIVE_REG_CITY_ENABLED', { envOnly: true }),
+  // Intake answers the parent first. An optional connect is asked at most once,
+  // and a no or a skip is not asked again. Exact `true`. Env-only: PostHog must
+  // not light the walk, and a dark turn keeps today's prompt bytes.
+  exact('intake-kat-walk', 'INTAKE_KAT_WALK_ENABLED', { envOnly: true }),
   exact('intake-photo-read', 'INTAKE_PHOTO_READ_ENABLED'),
   exact('interest-passport', 'INTEREST_PASSPORT_ENABLED'),
   exact('join-door-model-copy', 'JOIN_DOOR_MODEL_COPY_ENABLED'),
@@ -704,6 +708,23 @@ export function armAllowlistForEval(
   }
   env[spec.env] = '';
   env[spec.allowlistEnv] = familyId;
+}
+
+/**
+ * Turn one exact-true flag on for an eval.
+ *
+ * The write stays in this package so the eval file does not name a catalog env
+ * (direct-env.guard.test.ts). Anything other than exact `true` stays off.
+ */
+export function armExactForEval(
+  key: FlagKey,
+  env: Record<string, string | undefined> = process.env,
+): void {
+  const spec = FLAG_BY_KEY[key];
+  if (spec.parser !== 'exact-true') {
+    throw new Error(`${key} is not an exact-true flag`);
+  }
+  env[spec.env] = 'true';
 }
 
 /** The variant a multivariate is OFF at: its kill variant, else its default. */
