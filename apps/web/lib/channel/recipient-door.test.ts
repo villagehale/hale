@@ -327,7 +327,6 @@ const CHAT_SEND_PLACES = [
   'lib/channel/linq/household-calendar.ts#sendCrossParentOneToOne sendLinqChatMessage',
   'lib/channel/linq/household-calendar.ts#sendGroupNotice sendLinqChatMessage',
   'lib/channel/linq/link-preview.ts#sendLinqLinkPreview sendLinqParts',
-  'lib/channel/linq/multi-family.ts#sendOnce sendLinqChatMessage',
   'lib/channel/linq/sticker.ts#applyLinqSticker peelLinqSticker',
   'lib/channel/linq/tapback.ts#applyLinqTapback reactToLinqMessage',
   'lib/channel/linq/tapback.ts#reactToParentMessage reactToLinqMessage',
@@ -402,6 +401,9 @@ const WRITERS: Record<string, { why: string; from?: string }> = {
     why: 'The one writer of an intake session: the number that just texted.',
   },
   'lib/channel/intake/session.ts#saveSession update smsIntakeSessions': { why: 'State.' },
+  'lib/channel/linq/intake-turn.ts#reopenUnsentTurn update smsIntakeSessions': {
+    why: 'Clears the provider id on a turn that sent nothing, so the retry can write the reply.',
+  },
   'lib/channel/intake/first-reply-recovery.ts#claimFirstReplyRecovery update smsIntakeSessions': {
     why: 'State.',
   },

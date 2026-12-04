@@ -1,7 +1,8 @@
 // Agreement of a grader against labeled verdicts. The default grade replays the
 // known score, so running this file does not call a model. --live calls the
-// configured eval_grader only when a case carries userMessage. Cached judge
-// files store the score and not the prompt, so --live on that cache refuses.
+// configured eval_grader only when a case carries userMessage. A cache record
+// that also carries rubric, schema, system, or model keeps them on the live
+// request. A record that has only the score is replayed offline and is not sent.
 
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -64,25 +65,56 @@ export async function casesFromJudgeCache(dir, { limit = 50 } = {}) {
     }
     const score = json?.parsed?.score;
     if (!Number.isInteger(score)) continue;
+    const schema =
+      json.schema && typeof json.schema === 'object'
+        ? json.schema
+        : json.toolSchema && typeof json.toolSchema === 'object'
+          ? json.toolSchema
+          : null;
     cases.push({
       id: name,
       score,
       ...(typeof json.userMessage === 'string' ? { userMessage: json.userMessage } : {}),
+      ...(typeof json.system === 'string' || Array.isArray(json.system)
+        ? { system: json.system }
+        : {}),
+      ...(typeof json.rubric === 'string' ? { rubric: json.rubric } : {}),
+      ...(schema ? { schema } : {}),
+      ...(typeof json.model === 'string' ? { model: json.model } : {}),
     });
   }
   return cases;
+}
+
+/** The --live judge request. Rubric and schema from the case are sent. */
+export function liveJudgeRequest(item) {
+  const rubric = typeof item.rubric === 'string' ? item.rubric.trim() : '';
+  let system = item.system;
+  if (typeof system === 'string') {
+    system = rubric && !system.includes(rubric) ? `${system}\n\n${rubric}` : system;
+  } else if (system == null || system === '') {
+    system = rubric || 'Score the reply. Return JSON with reason then score.';
+  }
+  const request = {
+    model: item.model,
+    max_tokens: 1024,
+    system,
+    messages: [{ role: 'user', content: item.userMessage }],
+  };
+  if (item.schema && typeof item.schema === 'object') {
+    request.tools = [
+      { name: 'score', description: 'Return the score.', input_schema: item.schema },
+    ];
+    request.tool_choice = { type: 'tool', name: 'score' };
+  }
+  return request;
 }
 
 async function gradeLive(item) {
   const { createRoutedClient } = await import('../../../../packages/agent/src/model-router.mjs');
   const { isVerdict } = await import('./harness.mjs');
   const client = createRoutedClient({ taskClass: 'eval_grader', scope: 'eval' });
-  const message = await client.messages.create({
-    model: item.model,
-    max_tokens: 1024,
-    system: item.system ?? 'Score the reply. Return JSON with reason then score.',
-    messages: [{ role: 'user', content: item.userMessage }],
-  });
+  const message = await client.messages.create(liveJudgeRequest(item));
   const tool = message.content?.find((block) => block.type === 'tool_use');
   const text = (message.content ?? [])
     .filter((block) => block.type === 'text')

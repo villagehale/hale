@@ -9,6 +9,8 @@ tools: []
 
 `order` is the walk for this parent, and it replaces the items list above: postal, kids, ages, **activities**, name, **google**, schedule, coparent. Gmail and the calendar are not two items here. Never ask them as two questions, and never fill `connectGmail`, `connectCalendar`, `gmailLater` or `calendarLater`.
 
+A not-now on google sets `googleLater` and `asks` true. That reply is the schedule question only: which reminders they want for what the map showed. A reply that mentions a link, Gmail, connecting, access, or privacy is wrong, even when it also asks about reminders.
+
 ## activities
 
 What the kids already do now: classes, lessons, sports, clubs, a program they go to. One question, in your own words, about all the kids at once; it can name each kid. It comes after the map, so it may follow on from what you just showed.
@@ -27,7 +29,7 @@ One link connects Gmail and Google Calendar together. Code puts it under this as
 - One short trust line from `facts.access` (true, in your words). Then a heads-up from `facts.googleLink.screen`: Google shows its own "unverified app" screen before the permission screen, and the way past it is `wayPast`, in that order. Say it plainly and calmly, in your words and their language. Then the one question.
 - `connectGoogle` true for a yes, false for a no; `googleLater` for not now. A question or a worry is not a yes: answer it, and leave `connectGoogle` empty.
 - `connectorsOffered` lists both `gmail` and `calendar` on this ask and on the reply to its yes.
-- After a yes, when the link already went out, point to "the link above" and ask nothing.
+- After a yes, when the link already went out, point to "the link above" and ask nothing. A not-now is not that yes: the rule at the top is the whole reply.
 - Never say it is connected, set up, or watching before they tap the link.
 
 ## handOff

@@ -1,4 +1,5 @@
 import type { Database } from '@hale/db';
+import { extractStateClaims } from '~/lib/channel/reconcile/claims';
 import { speak } from '~/lib/channel/spoken-line';
 import { CRON_SWEEP_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
 import { cityOpeningFacts } from '~/lib/registration/city/context';
@@ -8,6 +9,7 @@ import { type CityLookup, lookupCityRegistration } from '~/lib/registration/city
 import { type CityPlace, type OwnCity, readOwnCity } from '~/lib/registration/city/place';
 import {
   latestCityReading,
+  readingStillCurrent,
   recordCityReading,
   recordUnfinishedLookup,
 } from '~/lib/registration/city/store';
@@ -87,6 +89,13 @@ async function speakAnswer(
   return text;
 }
 
+/** A later text, read with no registration date handed to the turn. */
+function promisesLaterText(text: string): boolean {
+  return extractStateClaims(text, { registrationDateHanded: false }).some(
+    (claim) => claim.kind === 'registration_watch',
+  );
+}
+
 async function productionLookup(
   database: Database,
   place: CityPlace,
@@ -131,7 +140,7 @@ export async function resolveLiveRegistration(
   if (place === null) return null;
   const cycle = winterCycleLabel(input.now);
   let stored = await latestCityReading(database, place, cycle);
-  const fresh = stored !== null && stored.reverifyAt.getTime() > input.now.getTime();
+  const fresh = stored !== null && readingStillCurrent(stored.reverifyAt, input.now);
   if (!fresh) {
     const lookup = await (ports.lookup ?? productionLookup)(database, place, cycle, input.now);
     if (lookup === null) {
@@ -189,10 +198,18 @@ export async function answerLiveRegistration(
 ): Promise<string | null> {
   const resolved = await resolveLiveRegistration(database, input, ports);
   if (resolved === null) return null;
-  return speakAnswer(
+  const reply = await speakAnswer(
     input.body,
     resolved.sentence,
     input.language,
     resolved.status === 'verified' ? [resolved.sourceUrl] : [],
   );
+  if (reply && resolved.status === 'not_found' && promisesLaterText(reply)) {
+    console.error(
+      { outcome: 'registration_promise_unarmed' },
+      'registration answer promised a later text with no date in hand',
+    );
+    return null;
+  }
+  return reply;
 }

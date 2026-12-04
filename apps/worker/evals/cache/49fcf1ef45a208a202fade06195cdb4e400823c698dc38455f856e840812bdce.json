@@ -1,0 +1,15 @@
+{
+  "value": {
+    "verdict": "unclear",
+    "sessionId": null,
+    "question": "You said yes for Leo, but the offer is for Maya. Should I register Maya for the Sat 9:00 parent and tot swim at $18.00?",
+    "reason": "yes names a different child than the offer"
+  },
+  "latencyMs": 4372,
+  "usage": {
+    "input_tokens": 478,
+    "output_tokens": 389,
+    "cache_read_input_tokens": 1291,
+    "cache_creation_input_tokens": 1290
+  }
+}

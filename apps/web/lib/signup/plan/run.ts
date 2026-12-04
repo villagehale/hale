@@ -1,8 +1,13 @@
 import { type Database, type SignupPlanPendingNotice, schema } from '@hale/db';
 import { and, eq, ne } from 'drizzle-orm';
 import { noteRegistrationRunFailed, noteTaskCompleted } from '~/lib/analytics/product-hooks';
+import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { readParentLanguage } from '~/lib/channel/parent-language';
 import { pageOps } from '~/lib/monitoring/failure-page';
+import type { RegistrationPageFetch } from '~/lib/registration/page';
+import { autoRegistrationEngineInput } from '../auto-registration/flag';
+import { planAutoRegistration } from '../auto-registration/turn';
+import type { WalkthroughWriter } from '../auto-registration/walkthrough';
 import {
   BrowserUseEngineThrew,
   PAYMENT_RUN_MAX_COST_USD,
@@ -209,7 +214,9 @@ export type PlanRunDetail =
   /** VIL-718 · the model wrote no takeover text: nothing was sent and #ops was paged. */
   | 'takeover_unwritten'
   /** VIL-715 · no approval Hale can read stands behind this plan. Nothing was charged. */
-  | 'terms_unreadable';
+  | 'terms_unreadable'
+  /** The platform is not on, or the page does not fit the parent's address. The exact link was handed back. Nothing was submitted. */
+  | 'platform_walkthrough';
 
 /** Told nothing: a parent whose yes no longer stands (an opt-out, a departure) is not texted. */
 export type PlanNotice = 'sent' | 'failed' | 'withheld';
@@ -238,6 +245,15 @@ export interface PlanRunDeps {
    * Undefined uses the configured Browser Use API. Null never asks.
    */
   readSessionCost?: BrowserUseSessionCostRead | null;
+  /** Registration page read for the auto-registration lane. Undefined uses the public https fetch. */
+  fetchRegistrationPage?: (url: string) => Promise<RegistrationPageFetch>;
+  /** Walkthrough writer. Undefined uses the signup-walkthrough skill. */
+  walkthroughWrite?: WalkthroughWriter;
+  /**
+   * The plan notice door. The walkthrough sends through this, and does not
+   * open another. Undefined names the door absent and the text is not sent.
+   */
+  transport?: ChannelTransport | null;
 }
 
 export type PlanRunSummary =
@@ -512,6 +528,7 @@ const LEFT_NOTHING_DETAILS: ReadonlySet<PlanRunDetail> = new Set<PlanRunDetail>(
   'unexpected_field',
   'session_not_found',
   'page_error',
+  'platform_walkthrough',
 ]);
 const STOPPED_SHORT_OUTCOMES: ReadonlySet<PlanRunOutcome> = new Set<PlanRunOutcome>([
   'cancelled',
@@ -1391,6 +1408,42 @@ async function runOnePlan(
   if (typedOutsideGrant(planFieldsToType(identity, choices), granted)) {
     return handBack('consent_wider');
   }
+  let onAutoPath = false;
+  if (held === null) {
+    const decided = await planAutoRegistration({
+      env: process.env,
+      database,
+      familyId: plan.familyId,
+      parentUserId: plan.parentUserId,
+      offerId: plan.offerId,
+      url: allowed.href,
+      now,
+      childFirstName: identity.childFirstName,
+      sessionLabel: choices[0]?.label ?? null,
+      ...(deps.fetchRegistrationPage ? { fetchPage: deps.fetchRegistrationPage } : {}),
+      ...(deps.walkthroughWrite ? { write: deps.walkthroughWrite } : {}),
+      transport: deps.transport ?? null,
+      audit: (after) => audit(after),
+    });
+    if (decided.action === 'told') {
+      return end(
+        {
+          outcome: 'needs_human',
+          detail: 'platform_walkthrough',
+          choiceIndex: null,
+          cartTotalCents: null,
+          amountChargedCents: null,
+          charged: 'nothing',
+          confirmationNumber: null,
+          liveViewUrl: null,
+          holdExpiresAt: null,
+          started: false,
+        },
+        { notice: decided.notice },
+      );
+    }
+    onAutoPath = decided.action === 'fill';
+  }
   const sessionRead = await loadProviderSession(database, {
     familyId: plan.familyId,
     parentUserId: plan.parentUserId,
@@ -1399,14 +1452,16 @@ async function runOnePlan(
   });
   const stored = sessionRead.status === 'ready' ? sessionRead.session : null;
   const sessionForeign = sessionRead.status === 'other_parent';
-  const credentialRead = providerCredentialsEnabled()
-    ? await readCredentialsForRun(database, {
-        familyId: plan.familyId,
-        providerHost,
-        parentUserId: plan.parentUserId,
-        now,
-      })
-    : { status: 'absent' as const };
+  const credentialRead = onAutoPath
+    ? { status: 'absent' as const }
+    : providerCredentialsEnabled()
+      ? await readCredentialsForRun(database, {
+          familyId: plan.familyId,
+          providerHost,
+          parentUserId: plan.parentUserId,
+          now,
+        })
+      : { status: 'absent' as const };
   const credentials = credentialRead.status === 'ready' ? credentialRead.credentials : null;
   const credentialsForeign = credentialRead.status === 'other_parent';
   if (sessionForeign || credentialsForeign) {
@@ -1425,7 +1480,7 @@ async function runOnePlan(
   }
   // After a takeover the parent is signed in on the browser itself: no saved login is needed,
   // on the sweep that picks the session up or on any sweep that waits on that turn after it.
-  if (!stored && !credentials && !lastTakeover) {
+  if (!stored && !credentials && !lastTakeover && !onAutoPath) {
     return handBack('no_provider_session', 'needs_login');
   }
   // VIL-825. An earlier sweep claimed this plan and stored no run's id: a run that nobody can
@@ -1503,6 +1558,15 @@ async function runOnePlan(
       now,
     });
   }
+  const engine = autoRegistrationEngineInput(onAutoPath, {
+    credentials,
+    paymentEnabled:
+      binding !== null &&
+      browserUseSignupPaymentEnabled(plan.familyId) &&
+      registrationPlanRunEnabled(plan.familyId),
+    accountCreate: providerAccountCreateEnabled(),
+  });
+  const runBinding = onAutoPath && binding ? { ...binding, freeCheckoutEnabled: false } : binding;
   return carry(mayOfferTakeover, () =>
     runner.run({
       mode,
@@ -1515,15 +1579,15 @@ async function runOnePlan(
       waiverAccepted: plan.waiverAccepted,
       // A card only on an approval bound to the terms read from the page; without one the
       // run stops at checkout as with the switch off, and the parent pays in the live view.
-      paymentEnabled:
-        binding !== null &&
-        browserUseSignupPaymentEnabled(plan.familyId) &&
-        registrationPlanRunEnabled(plan.familyId),
-      binding,
-      credentials,
-      accountCreate: providerAccountCreateEnabled(),
+      paymentEnabled: engine.paymentEnabled,
+      binding: runBinding,
+      credentials: engine.credentials,
+      accountCreate: engine.accountCreate,
       // A hold stops at checkout for the parent; a waitlist would finish it without them.
-      joinWaitlist: pick === 'join_waitlist' && !approved?.hold && !waitlistHeld,
+      // The auto path does not submit a waitlist either.
+      joinWaitlist: onAutoPath
+        ? false
+        : pick === 'join_waitlist' && !approved?.hold && !waitlistHeld,
       askedStart: askedStartFromAvailability(plan.availability),
       providerSession: stored
         ? {

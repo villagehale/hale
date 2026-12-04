@@ -5,6 +5,7 @@ import { f14EnabledFor } from '~/lib/channel/f14';
 import { readWindows } from '~/lib/channel/intake/radar';
 import { townLabel } from '~/lib/channel/intake/radar-voice';
 import { loadOpenCommitments } from '~/lib/commitments/ledger';
+import { readFamilyTimezone } from '~/lib/dashboard/trail-query';
 import { loadStatedBookings } from '~/lib/health/reply';
 import { rememberedFamilyOpening } from '~/lib/registration/live-window';
 import { matchRegistrationWindows } from '~/lib/registration/match-registration-windows';
@@ -42,16 +43,19 @@ export async function loadReconcileView(
   input: { familyId: string; now: Date },
 ): Promise<ReconcileView> {
   const { familyId, now } = input;
-  const [openCommitments, laddered, scheduled, mintableWindow, statedBookings] = await Promise.all([
-    loadOpenCommitments(database, familyId, now),
-    hasLiveSequence(database, familyId),
-    loadScheduledTitles(database, familyId, now),
-    loadMintableWindow(database, familyId, now),
-    // VIL-294. The parent's own statements, read from the SAME rows the health sweep
-    // reads to decide whether to raise a checkpoint again — one reader per question, so
-    // a turn cannot acknowledge a booking the sweep is about to ask about.
-    loadStatedBookings(database, familyId, now),
-  ]);
+  const [openCommitments, laddered, scheduled, mintableWindow, statedBookings, timeZone, calendar] =
+    await Promise.all([
+      loadOpenCommitments(database, familyId, now),
+      hasLiveSequence(database, familyId),
+      loadScheduledRows(database, familyId, now),
+      loadMintableWindow(database, familyId, now),
+      // VIL-294. The parent's own statements, read from the SAME rows the health sweep
+      // reads to decide whether to raise a checkpoint again — one reader per question, so
+      // a turn cannot acknowledge a booking the sweep is about to ask about.
+      loadStatedBookings(database, familyId, now),
+      readFamilyTimezone(database, familyId),
+      loadCalendarConnected(database, familyId),
+    ]);
   return {
     openKinds: new Set(openCommitments.map((commitment) => commitment.kind)),
     // Nothing is pending from a background lane: a sweep composes one message and the
@@ -60,7 +64,10 @@ export async function loadReconcileView(
     pendingKinds: new Set(),
     registrationLaddered: laddered,
     mintableWindow,
-    scheduledTitles: scheduled,
+    scheduledTitles: scheduled.map((row) => row.title),
+    scheduled,
+    timeZone,
+    calendar,
     statedBookings,
   };
 }
@@ -89,15 +96,15 @@ async function hasLiveSequence(database: Database, familyId: string): Promise<bo
   return rows.length > 0;
 }
 
-/** Live, future placements — titles only, and they never reach a log. A deleted or past
- * row is not something a parent can be told is booked. */
-async function loadScheduledTitles(
+/** Live, future placements. A deleted or past row is not something a parent can be
+ * told is booked. The start time is what a Saturday claim is checked against. */
+async function loadScheduledRows(
   database: Database,
   familyId: string,
   now: Date,
-): Promise<string[]> {
-  const rows = await database
-    .select({ title: schema.familyEvents.title })
+): Promise<{ title: string; startsAt: Date }[]> {
+  return database
+    .select({ title: schema.familyEvents.title, startsAt: schema.familyEvents.startsAt })
     .from(schema.familyEvents)
     .where(
       and(
@@ -108,7 +115,20 @@ async function loadScheduledTitles(
     )
     .orderBy(asc(schema.familyEvents.startsAt))
     .limit(SCHEDULED_TITLE_LIMIT);
-  return rows.map((row) => row.title);
+}
+
+/** `active` is connected. Paused, missing, and every other status are not a write. */
+async function loadCalendarConnected(
+  database: Database,
+  familyId: string,
+): Promise<'connected' | 'not_connected'> {
+  const rows = await database
+    .select({ status: schema.integrations.status })
+    .from(schema.integrations)
+    .where(
+      and(eq(schema.integrations.familyId, familyId), eq(schema.integrations.provider, 'gcal')),
+    );
+  return rows.some((row) => row.status === 'active') ? 'connected' : 'not_connected';
 }
 
 /**

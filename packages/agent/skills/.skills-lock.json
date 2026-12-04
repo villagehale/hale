@@ -35,6 +35,14 @@
     "file": "area-read.md",
     "sha256": "c2ede60463df19cbe14bc9a8743a83c04a63f6b9695f27242f0ce29cd09ff014"
   },
+  "auto-registration-address-read.md": {
+    "file": "auto-registration-address-read.md",
+    "sha256": "11a3045f38779317de53d8da0ad0792f42a8e87250a30db298160c7a1bbf7d59"
+  },
+  "auto-registration-dry-run-step.md": {
+    "file": "auto-registration-dry-run-step.md",
+    "sha256": "124fe49a4e448660792f88e1ad59ab6bae4530a3dea945813a75838320faf147"
+  },
   "autonomy-notice.md": {
     "file": "autonomy-notice.md",
     "sha256": "2899aeb3100110f88540f906787e8b8144843fb6594b47e1dee44e3fa35a1625"
@@ -199,6 +207,10 @@
     "file": "coach-home-place.md",
     "sha256": "bef39bb45aa2c60a0da2cb6b8362f84ed87d4424c670d3cc57852922f9cfefa6"
   },
+  "coach-kat-reply.md": {
+    "file": "coach-kat-reply.md",
+    "sha256": "750736da10a6df9d5f1cbd12bb507275ba0afffc00b1eb1185ac00dc814829d8"
+  },
   "coach-live-conditions.md": {
     "file": "coach-live-conditions.md",
     "sha256": "e7fa976149c531b1871aea55e8831a8e23f7b59f1a3b9bb7bf422a43b0916fb7"
@@ -257,7 +269,7 @@
   },
   "cold-start-week.md": {
     "file": "cold-start-week.md",
-    "sha256": "21104155917fb13af7c301683cce65087aa8a2a935d9cd41956ba06fa15938b0"
+    "sha256": "fcf74cf32cee544d3d901fc6b91075e4a7813727b7a7a557906d1adcbc52dbfc"
   },
   "connector-disconnect-read.md": {
     "file": "connector-disconnect-read.md",
@@ -321,11 +333,11 @@
   },
   "email-handle-reply-check.md": {
     "file": "email-handle-reply-check.md",
-    "sha256": "0c9768860257152f576560cbceae7977dd3277177f68eab24a6b5bb29bbd7a4b"
+    "sha256": "10ef19fbfe336e7719ac378a3f0c493b6131ad95fc2b900ad3fa32a5e2754782"
   },
   "email-handle-reply.md": {
     "file": "email-handle-reply.md",
-    "sha256": "9e36b8e8672844fa5cec6db190c63738b41aca39db5f696c51b288732f28a94f"
+    "sha256": "179fac5d244b7f7f4bb28fcfa454c6c44764bcdbd2010f78feec2f6834a3601a"
   },
   "evening-request.md": {
     "file": "evening-request.md",
@@ -367,6 +379,10 @@
     "file": "find-reasoning-judge.md",
     "sha256": "f302597195bd54cfab276bb5650cf16e5f31a455559329e1858fce169386308b"
   },
+  "first-text-friend.md": {
+    "file": "first-text-friend.md",
+    "sha256": "c9eccce64d4272d80b6b554b9551357a495bfed077b1c635a362afce41b09510"
+  },
   "flood-line.md": {
     "file": "flood-line.md",
     "sha256": "4aa00a1cfa59796421ef9c5c269fcba15ab9beae7a23cd5d2778aa29c096dfc5"
@@ -407,6 +423,14 @@
     "file": "google-connect-confirm.md",
     "sha256": "7ebecda3fecd32a2c94932721ecd3cedacb03278a4b736192cbcb6725bf7db17"
   },
+  "google-connect-intent.md": {
+    "file": "google-connect-intent.md",
+    "sha256": "125392489b8645f03f9855c2d0e60619ffe7615376ac8acaf480ba259c2551bf"
+  },
+  "google-connect-unavailable.md": {
+    "file": "google-connect-unavailable.md",
+    "sha256": "0619cb89611dea1b8a69f3f73089aa6cd38c146162f0470542b82895163cd514"
+  },
   "group-conflict-alert.md": {
     "file": "group-conflict-alert.md",
     "sha256": "9e212ec16cc0150bed2fe1ae102c5e396e023d092a122fff70c0db21be539a69"
@@ -418,6 +442,10 @@
   "group-experience-voice.md": {
     "file": "group-experience-voice.md",
     "sha256": "fe8caaaf6895d8ff9afa467a0aa493009c59b402e306aca6a2ab62ae93a4054e"
+  },
+  "group-kat-voice.md": {
+    "file": "group-kat-voice.md",
+    "sha256": "b5b9281d8173c7e72d49ae200b9bad97325b66aabf35f38497947ce8b4c6578f"
   },
   "group-mention-read.md": {
     "file": "group-mention-read.md",
@@ -551,6 +579,10 @@
     "file": "intake-photo-read.md",
     "sha256": "b204db32942e91eba1ee69d90532a0270323807b537aeb7791c106297bc8cddd"
   },
+  "intake-registration-gap.md": {
+    "file": "intake-registration-gap.md",
+    "sha256": "b2fa76e98dcbbf1200828ee67142f030d6361e158d65659242ea70382cead729"
+  },
   "interest-passport-voice.md": {
     "file": "interest-passport-voice.md",
     "sha256": "2d3a751c0e6ac252aaea2c12c4f4d0eabad3e9bc645d557271524d06d229106a"
@@ -633,7 +665,7 @@
   },
   "onboarding-friend-thread-v2.md": {
     "file": "onboarding-friend-thread-v2.md",
-    "sha256": "174c9f746b1b06514f0c0574f3ccc002512564d82358d627688178f2bc8d8ea9"
+    "sha256": "005b4dcbc7cae2ce24fb2dcd7f4a7509a9d5fd52f6952d1c8a9d0fa111460d64"
   },
   "onboarding-friend.md": {
     "file": "onboarding-friend.md",
@@ -779,6 +811,10 @@
     "file": "secret-santa-turn.md",
     "sha256": "d9a2b44c9d7bfbcce55ee986442fb4f9b7a724d3630a30d7aa466a1f6de00039"
   },
+  "shared-group-answer.md": {
+    "file": "shared-group-answer.md",
+    "sha256": "39d8dc36d55cde6bf16eec509b429d14846f5c9d59a16b2d91919f26b57bc91d"
+  },
   "shared-group-list-turn.md": {
     "file": "shared-group-list-turn.md",
     "sha256": "42437d2da63cd0c2d4fd0ad46e2c58705b1f01d31f96303e8bd6f5097882d39e"
@@ -801,7 +837,7 @@
   },
   "signup-consent.md": {
     "file": "signup-consent.md",
-    "sha256": "76678bac92e640e4df07fdf1b6b526573c83a89c5a0e1d7e299ec690c50079a7"
+    "sha256": "513194d90d30bb7d18b73c87edf874f0ba900d5a5b5081af2a038673d12b4b45"
   },
   "signup-dob-read.md": {
     "file": "signup-dob-read.md",
@@ -870,6 +906,10 @@
   "signup-takeover-notice.md": {
     "file": "signup-takeover-notice.md",
     "sha256": "74564fc04eace05d906408dc5abfe1efc62e440153055dd23d7128243cf4e546"
+  },
+  "signup-walkthrough.md": {
+    "file": "signup-walkthrough.md",
+    "sha256": "253659161f4b1823f0983eaecd4e66d728df33dc118a813a836bdd561df53bc9"
   },
   "spoken-line.md": {
     "file": "spoken-line.md",

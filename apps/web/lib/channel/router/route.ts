@@ -59,7 +59,7 @@ import { acceptedStatus } from '~/lib/channel/ledger';
 import { queueActivityDecisionFromReply } from '~/lib/channel/linq/activity-decision';
 import { sendLinqAppCard } from '~/lib/channel/linq/app-card';
 import { bubbleGaps, sentUnlessThrown } from '~/lib/channel/linq/bubble-gap';
-import { linqFromE164 } from '~/lib/channel/linq/config';
+import { linqFromE164, linqGroupKatVoiceEnabled } from '~/lib/channel/linq/config';
 import { parseCoParentNumberReply } from '~/lib/channel/linq/coparent-invite';
 import {
   linqMessageEditEnabled,
@@ -151,6 +151,7 @@ import {
   judgeCoachRead,
   survivingMints,
 } from '~/lib/channel/reconcile/coach-enforce';
+import { LISTINGS_IN_HAND, deniesFoundListings } from '~/lib/channel/reconcile/listings-in-hand';
 import {
   type ReconcileVerdict,
   type ReconcileView,
@@ -1525,9 +1526,15 @@ async function routeChannelMessageInner(
     }, LINQ_TYPING_SHOW_DELAY_MS);
     if (typeof typingDelay.unref === 'function') typingDelay.unref();
   }
-  // A 1:1 iMessage turn lit for bubbles (COACH_BUBBLES). Its several messages, the coach's
-  // bubbles or a handler's ordered sends, arrive paced (linq/bubble-gap.ts).
-  const bubblesLit = !inGroup && takesBubbles(route, job) && coachBubblesEnabled(job.family_id);
+  // A 1:1 iMessage turn lit for bubbles (COACH_BUBBLES), or a group iMessage turn
+  // lit for Kat's voice. Its several messages arrive paced (linq/bubble-gap.ts).
+  const groupKatVoice =
+    inGroup &&
+    route.channel === 'imessage' &&
+    route.service === 'iMessage' &&
+    linqGroupKatVoiceEnabled();
+  const bubblesLit =
+    (!inGroup && takesBubbles(route, job) && coachBubblesEnabled(job.family_id)) || groupKatVoice;
   const handlerGaps =
     bubblesLit && route.channel === 'imessage'
       ? bubbleGaps({
@@ -2198,6 +2205,7 @@ async function routeChannelMessageInner(
       unplacedAnswer: natural.status === 'unplaced' ? natural.answer : null,
       audience: inGroup ? 'group' : 'direct',
       replyBubbles: bubblesLit,
+      ...(groupKatVoice ? { groupKatVoice: true } : {}),
       reactions: !inGroup && reactionsLitFor(route, job),
       cardRoute: inGroup ? null : route,
       groupChatId: inGroup && route.channel === 'imessage' ? route.chatId : null,
@@ -2841,6 +2849,8 @@ async function runAgentTurn(
     audience: ChannelTurn['audience'];
     /** The answer may go out as several bubbles (see ChannelTurn.replyBubbles). */
     replyBubbles?: boolean;
+    /** Group Kat voice (see ChannelTurn.groupKatVoice). Set only with replyBubbles. */
+    groupKatVoice?: boolean;
     /** VIL-680 — the coach may choose a tapback (see ChannelTurn.reactions). */
     reactions?: boolean;
     /** VIL-497 — the 1:1 route a card may go to; null on a group turn. */
@@ -3587,6 +3597,7 @@ async function composeReconciledReply(
     audience: ChannelTurn['audience'];
     groupChatId?: string | null;
     replyBubbles?: boolean;
+    groupKatVoice?: boolean;
     reactions?: boolean;
   },
   view: Promise<ReconcileView>,
@@ -3617,25 +3628,32 @@ async function composeReconciledReply(
         audience: args.audience,
         ...(args.groupChatId ? { groupChatId: args.groupChatId } : {}),
         ...(args.replyBubbles ? { replyBubbles: true } : {}),
+        ...(args.groupKatVoice ? { groupKatVoice: true } : {}),
         ...(args.reactions ? { reactions: true } : {}),
       },
       rejected,
     );
-    verdict = reconcile(extractStateClaims(result.reply), {
-      ...(await view),
-      // What THIS turn's tools already registered. A promise the router is about to write
-      // is a promise: the sentence and the row go out together, so the model calling
-      // `promise_activity_followup` is what makes "I'll come back to you" true.
-      pendingKinds: new Set(
-        [
-          result.activityPromise ? ('activity_followup' as const) : null,
-          // The watch the arming verb just registered. Without this the first honest
-          // "I'm watching that class" is refused as an unbacked registration claim and
-          // rewritten away, while the row it names is one send from existing.
-          result.spotWatch ? ('spot_watch' as const) : null,
-        ].filter((kind) => kind !== null),
+    verdict = reconcile(
+      extractStateClaims(
+        result.reply,
+        result.registrationDateHanded === false ? { registrationDateHanded: false } : {},
       ),
-    });
+      {
+        ...(await view),
+        // What THIS turn's tools already registered. A promise the router is about to write
+        // is a promise: the sentence and the row go out together, so the model calling
+        // `promise_activity_followup` is what makes "I'll come back to you" true.
+        pendingKinds: new Set(
+          [
+            result.activityPromise ? ('activity_followup' as const) : null,
+            // The watch the arming verb just registered. Without this the first honest
+            // "I'm watching that class" is refused as an unbacked registration claim and
+            // rewritten away, while the row it names is one send from existing.
+            result.spotWatch ? ('spot_watch' as const) : null,
+          ].filter((kind) => kind !== null),
+        ),
+      },
+    );
     attempts.push({
       reply: result.reply,
       experienceCard: result.experienceCard ?? null,
@@ -3649,7 +3667,8 @@ async function composeReconciledReply(
     // booking in the same sentence (VIL-580).
     enforced = enforcing ? await readCoachAttempt(deps, args.turn, await view, result) : null;
     const readerReasons = enforced?.judged.replyReasons ?? [];
-    if (verdict.refused.length === 0 && readerReasons.length === 0) {
+    const listingsDenied = (result.findsHanded ?? 0) > 0 && deniesFoundListings(result.reply);
+    if (verdict.refused.length === 0 && readerReasons.length === 0 && !listingsDenied) {
       return {
         ...(await withoutRefusedExtras(deps, args.turn.familyId, result, enforced)),
         mints: enforced
@@ -3664,7 +3683,19 @@ async function composeReconciledReply(
         enforced: enforcing,
       };
     }
-    rejected = [...new Set([...reconcileViolations(verdict), ...violationsFor(readerReasons)])];
+    rejected = [
+      ...new Set([
+        ...reconcileViolations(verdict),
+        ...violationsFor(readerReasons),
+        ...(listingsDenied ? [LISTINGS_IN_HAND] : []),
+      ]),
+    ];
+    if (listingsDenied) {
+      deps.log.error(
+        { attempt, reason: 'listings_in_hand' },
+        'channel router: finds were in hand and the reply said the listings could not be pulled',
+      );
+    }
     for (const reason of [...verdict.refused.map((r) => r.reason), ...readerReasons]) {
       deps.log.error(
         { attempt, reason },
@@ -3679,7 +3710,13 @@ async function composeReconciledReply(
   }
 
   // Asked twice, claimed it twice. `result` and `verdict` are both set — the loop runs at
-  // least once and only leaves early on the clean path.
+  // least once and only leaves early on the clean path. A listings denial is not a
+  // sentence the cut can remove, so it does not go out.
+  if (result !== null && (result.findsHanded ?? 0) > 0 && deniesFoundListings(result.reply)) {
+    throw new Error(
+      'channel router: finds were in hand and the reply said the listings could not be pulled',
+    );
+  }
   const composed = await withoutRefusedExtras(
     deps,
     args.turn.familyId,
@@ -3769,7 +3806,12 @@ async function composeReconciledReply(
   // a surviving regex claim of its kind); a mint only from a surviving sentence; a plan
   // offer only while its sentence is still in the reply.
   const cited = enforced ? citedOnSurvivors(enforced.read, enforced.judged, reply) : null;
-  const regexKinds = new Set(extractStateClaims(reply).map((claim) => claim.kind));
+  const regexKinds = new Set(
+    extractStateClaims(
+      reply,
+      composed.registrationDateHanded === false ? { registrationDateHanded: false } : {},
+    ).map((claim) => claim.kind),
+  );
   const armingAck = composed.spotWatch;
   const ackSurvived =
     armingAck === null || cited?.has('p2') === true || regexKinds.has('registration_watch');

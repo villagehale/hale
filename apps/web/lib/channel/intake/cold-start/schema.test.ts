@@ -1,11 +1,12 @@
-import { resetPlanV2ForTests, setPlanV2EdgeReaderForTests } from '@hale/flags';
-import { afterEach, describe, expect, it } from 'vitest';
+import { resetPlanV2ForTests } from '@hale/flags';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { friendVoiceContext, onboardingReplySchemaForTurn } from '../friend-voice';
 import type { FriendVoiceInput } from '../friend-voice';
 
 afterEach(() => {
   resetPlanV2ForTests();
+  vi.unstubAllEnvs();
 });
 
 const turn = {
@@ -26,12 +27,11 @@ const turn = {
 } satisfies FriendVoiceInput;
 
 describe('cold start city field', () => {
-  it('names the English table city only while plan v2 is on', async () => {
-    setPlanV2EdgeReaderForTests(async () => false);
+  it('names the English table city only while the city-ages flag is on', async () => {
     const off = await onboardingReplySchemaForTurn();
     expect(off.properties.city).not.toHaveProperty('description');
 
-    setPlanV2EdgeReaderForTests(async () => true);
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
     const on = await onboardingReplySchemaForTurn();
     const city = on.properties.city as { description?: string };
     expect(city.description).toMatch(/Montréal/);

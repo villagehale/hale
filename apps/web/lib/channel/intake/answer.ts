@@ -14,11 +14,14 @@ import { forceToolJson } from '~/lib/pipeline/structured';
 import type { CityOpeningFacts } from '~/lib/registration/city/context';
 import { adultLearnIntakeReply } from './adult-learn';
 import type { ExtractedChild } from './extract';
+import { intakeLiveRegCityEnabled } from './first-touch-place';
 import { groundUserMessage } from './ground-message';
 import { groundCurrentSource, groundPlaceOf, liveLookupReplyFromNotes } from './live-lookup';
 import {
+  type IntakeLiveRegistration,
   type IntakeLiveRegistrationPort,
   intakeAsksLiveOpening,
+  intakeAsksLiveOpeningFor,
   readIntakeLiveRegistration,
 } from './live-registration';
 import {
@@ -181,6 +184,11 @@ export interface IntakeAnswerInput {
    */
   postalCode?: string | null;
   /**
+   * A city already on the session. The live registration read uses it only
+   * while INTAKE_LIVE_REG_CITY_ENABLED is on (VIL-948).
+   */
+  city?: string | null;
+  /**
    * The family this turn already belongs to, when intake has provisioned. Used
    * only to remember the opening the page stated. Never handed to the model.
    */
@@ -210,6 +218,8 @@ export interface IntakeAnswerInput {
 export interface IntakeRegistrationAsk {
   parentWords: string;
   postalCode: string | null;
+  /** A city already on the session. Used only while the city flag is on. */
+  city?: string | null;
   language: ReplyLanguage | null;
   now: Date;
   familyId: string | null;
@@ -414,6 +424,37 @@ async function groundOfficialPages(
   }
 }
 
+/** The live page, or a named miss. `null` means this turn is not that read. */
+async function liveRegistrationOutcome(
+  live: IntakeLiveRegistrationPort | undefined,
+  input: IntakeAnswerInput,
+  now: Date,
+): Promise<IntakeAnswerOutcome | null> {
+  if (!live) return null;
+  const postal = input.postalCode?.trim() ?? '';
+  const city = intakeLiveRegCityEnabled() ? (input.city?.trim() ?? '') : '';
+  if (!postal && !city) return null;
+  const read = await readIntakeLiveRegistration(live, {
+    postal,
+    city,
+    parentWords: input.parentWords,
+    language: input.language ?? null,
+    now,
+    familyId: input.familyId ?? null,
+    parentUserId: input.parentUserId ?? null,
+  });
+  return outcomeOfLiveRead(read);
+}
+
+function outcomeOfLiveRead(read: IntakeLiveRegistration): IntakeAnswerOutcome | null {
+  if (read.status === 'answered') {
+    return { status: 'answered', body: read.body, registration: true };
+  }
+  if (read.status === 'unwritten') return { status: 'unavailable', reason: 'model_failed' };
+  if (read.status === 'silent') return { status: 'nothing_to_answer' };
+  return null;
+}
+
 async function answerFromOfficialPages(
   client: AgentClient,
   input: IntakeAnswerInput,
@@ -422,20 +463,8 @@ async function answerFromOfficialPages(
 ): Promise<IntakeAnswerOutcome> {
   // VIL-943: the city's own page, read the way the coach reads it, before a
   // web search that cannot see that page and answers "not posted".
-  if (live && input.postalCode) {
-    const read = await readIntakeLiveRegistration(live, {
-      postal: input.postalCode,
-      parentWords: input.parentWords,
-      language: input.language ?? null,
-      now: new Date(),
-      familyId: input.familyId ?? null,
-      parentUserId: input.parentUserId ?? null,
-    });
-    if (read.status === 'answered') {
-      return { status: 'answered', body: read.body, registration: true };
-    }
-    if (read.status === 'silent') return { status: 'nothing_to_answer' };
-  }
+  const fromPages = await liveRegistrationOutcome(live, input, new Date());
+  if (fromPages) return fromPages;
   if (ownTown !== null) {
     const own = await answerFromOwnTownOpening(ownTown, input);
     if (own !== null) return own;
@@ -562,11 +591,13 @@ export function createIntakeAnswerComposer(
         (await ownTown()) !== null;
       // VIL-943. An opening-date question with the live read is not the hand
       // catalog's to answer. A past season there is not "not posted".
+      const postal = typeof input.postalCode === 'string' ? input.postalCode.trim() : '';
+      const city =
+        intakeLiveRegCityEnabled() && typeof input.city === 'string' ? input.city.trim() : '';
       const liveFirst =
         live !== undefined &&
-        typeof input.postalCode === 'string' &&
-        input.postalCode.trim() !== '' &&
-        intakeAsksLiveOpening(input.parentWords, input.postalCode);
+        ((postal !== '' && intakeAsksLiveOpening(input.parentWords, postal)) ||
+          (city !== '' && intakeAsksLiveOpeningFor(input.parentWords, city)));
       const recMorning =
         ownTownFirst || liveFirst
           ? null
@@ -581,19 +612,9 @@ export function createIntakeAnswerComposer(
       // The model's read of the ask cannot outrank the city's page. A keyword
       // opening with a postal is answered here, or left unsent when the page
       // was not read. It is never handed to a writer that can say "not posted".
-      if (!input.answerOnly && live && liveFirst && input.postalCode) {
-        const read = await readIntakeLiveRegistration(live, {
-          postal: input.postalCode,
-          parentWords: input.parentWords,
-          language: input.language ?? null,
-          now: new Date(),
-          familyId: input.familyId ?? null,
-          parentUserId: input.parentUserId ?? null,
-        });
-        if (read.status === 'answered') {
-          return { status: 'answered', body: read.body, registration: true };
-        }
-        if (read.status === 'silent') return { status: 'nothing_to_answer' };
+      if (!input.answerOnly && liveFirst) {
+        const fromLive = await liveRegistrationOutcome(live, input, new Date());
+        if (fromLive) return fromLive;
       }
 
       // Loaded INSIDE the fallback boundary, like intake-voice's: this sits in the
@@ -630,10 +651,16 @@ export function createIntakeAnswerComposer(
       );
     },
     async registrationAnswer(ask) {
-      if (!live || !ask.postalCode) return null;
-      if (!intakeAsksLiveOpening(ask.parentWords, ask.postalCode)) return null;
+      if (!live) return null;
+      const postal = ask.postalCode?.trim() ?? '';
+      const city =
+        intakeLiveRegCityEnabled() && typeof ask.city === 'string' ? ask.city.trim() : '';
+      const postalAsks = postal !== '' && intakeAsksLiveOpening(ask.parentWords, postal);
+      const cityAsks = city !== '' && intakeAsksLiveOpeningFor(ask.parentWords, city);
+      if (!postalAsks && !cityAsks) return null;
       const read = await readIntakeLiveRegistration(live, {
-        postal: ask.postalCode,
+        postal: postalAsks ? postal : '',
+        city,
         parentWords: ask.parentWords,
         language: ask.language,
         now: ask.now,

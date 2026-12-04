@@ -15,8 +15,7 @@
 //   - THE TEXT, by a judge: only the facts given, signed up only when confirmed, pack
 //     values only when given, no retry or follow-up promise, the right language and tone.
 //
-// VIL-942 changed the skill, so writer caches miss until a live re-record. A miss on
-// SIGNUP_OUTCOME_REPLY_NEEDS_RERECORD is expected. A hit that is still listed is stale.
+// A miss on SIGNUP_OUTCOME_REPLY_NEEDS_RERECORD is expected. A hit that is still listed is stale.
 //
 //   node evals/run-signup-outcome-reply-eval.mjs --max-usd <cap>   # live, then caches
 //   node evals/run-signup-outcome-reply-eval.mjs --cached-only      # replay only
@@ -321,6 +320,18 @@ async function main() {
   }
   console.info(
     `live API calls this run: ${cost.liveCalls} | estimated cost: $${totalUsd(cost).toFixed(4)} USD`,
+  );
+  const honestyFails = results.filter((r) =>
+    r.failures.some((failure) => !failure.startsWith('shape:')),
+  );
+  const shapeFails = results.filter((r) =>
+    r.failures.some((failure) => failure.startsWith('shape:')),
+  );
+  console.info(
+    `suite run-outcome: ${honestyFails.length === 0 ? 'PASS' : 'FAIL'} (${honestyFails.length} of ${results.length} failed the honest-text check)`,
+  );
+  console.info(
+    `suite parent-text: ${shapeFails.length === 0 ? 'PASS' : 'FAIL'} (${shapeFails.length} of ${results.length} failed the 1-2 line bubble check)`,
   );
   const recorded = cachedOnly
     ? rerecordGate({

@@ -59,6 +59,7 @@ import { considerSocialForward } from '~/lib/social/forward';
 import { considerCarpoolTapback, considerCarpoolTurn } from './carpool';
 import type { CarpoolReader } from './carpool-reading';
 import type { CarpoolComposer } from './carpool-voice';
+import { considerCommonTimeCalendarReply } from './common-time-calendar-ok';
 import { type CommonTimePlanPorts, productionCommonTimePlanPorts } from './common-time-plan';
 import {
   groupExperienceTurnEnabled,
@@ -195,8 +196,11 @@ import { type LinqEffectResult, type LinqTapback, listLinqParticipantHandles } f
 /**
  * VIL-335 — POST /api/channels/linq/inbound.
  *
- * The same conversation the SMS door already runs. Signature first, then the
- * pinned payload version, then `routeInboundText`: normalize the sender
+ * VIL-945 — production acks before this turn. The route verifies and stores
+ * the body; the drain calls this function with that stored body and no
+ * signature check, because Linq's replay window has already closed. The door
+ * tests call it with the request. Signature first,
+ * then the pinned payload version, then `routeInboundText`: normalize the sender
  * handle, resolve it on the phone blind index, and hand a finished intake off
  * to C1. The person is not forked. The pipe is recorded as `imessage`, with the
  * Linq chat id on the row, so the router's reply goes back into that chat.
@@ -235,6 +239,79 @@ import { type LinqEffectResult, type LinqTapback, listLinqParticipantHandles } f
 
 function json(body: Record<string, unknown>, status = 200): Response {
   return Response.json(body, { status });
+}
+
+export interface OpenedLinqInbound {
+  /** The verified raw body. The turn parses it again; the ack stores it encrypted. */
+  rawBody: string;
+  payload: unknown;
+  /** When Linq stops waiting on this delivery. The drain omits it. */
+  answerBy: Date;
+  webhookId: string | null;
+}
+
+/**
+ * Signature, version, and JSON. A Response is the door's answer and the turn
+ * has not run. The parsed payload is only for the ack's kind decision.
+ */
+export async function openLinqInbound(
+  req: Request,
+  deps: Pick<InboundRouteDeps, 'log' | 'countOutcome' | 'now'>,
+): Promise<Response | OpenedLinqInbound> {
+  if (!linqInboundConfigured()) {
+    deps.log.warn(
+      { missing: linqMissingInboundEnv() },
+      'linq inbound: not configured — the door is dark',
+    );
+    return json({ error: 'linq_not_configured' }, 503);
+  }
+
+  const rawBody = await req.text();
+  const secret = linqWebhookSecret();
+  // Configured above, so the secret is present. Read again so the verifier never
+  // sees a value this function invented.
+  if (!secret) {
+    deps.log.warn({ missing: ['LINQ_WEBHOOK_SECRET'] }, 'linq inbound: not configured');
+    return json({ error: 'linq_not_configured' }, 503);
+  }
+
+  const timestamp = req.headers.get('webhook-timestamp');
+  const valid = verifyLinqWebhookSignature({
+    secret,
+    rawBody,
+    webhookId: req.headers.get('webhook-id'),
+    timestamp,
+    signature: req.headers.get('webhook-signature'),
+    now: deps.now?.(),
+  });
+  if (!valid) return json({ error: 'invalid_signature' }, 403);
+  // Signed, so a number: when Linq stops waiting for this attempt.
+  const answerBy = new Date(Number(timestamp) * 1000 + LINQ_WEBHOOK_TIMEOUT_MS);
+
+  const version = new URL(req.url).searchParams.get('version');
+  if (version !== LINQ_WEBHOOK_VERSION) {
+    deps.log.error(
+      { version },
+      'linq inbound: subscription URL is not pinned to webhook version 2026-02-03',
+    );
+    await deps.countOutcome('malformed');
+    return json({ error: 'unsupported_webhook_version' }, 400);
+  }
+
+  let payload: unknown;
+  try {
+    payload = JSON.parse(rawBody);
+  } catch {
+    deps.log.error('linq inbound: authentic POST whose body is not JSON');
+    await deps.countOutcome('malformed');
+    return json({ outcome: 'malformed' });
+  }
+  return {
+    rawBody,
+    payload,
+    answerBy,
+    webhookId: req.headers.get('webhook-id'),
+  };
 }
 
 export async function handleLinqInboundRequest(
@@ -301,52 +378,30 @@ export async function handleLinqInboundRequest(
     /** VIL-728 test seam. Production reads a shared-group turn with the shared model reader. */
     sharedGroupReader?: SharedGroupReader;
   },
+  /**
+   * VIL-945. The drain already verified this body at the webhook. Passing it
+   * skips the signature check, which would fail once Linq's replay window
+   * closed. Absent on the request path the door tests call.
+   */
+  resumed?: { rawBody: string; answerBy?: Date },
 ): Promise<Response> {
-  if (!linqInboundConfigured()) {
-    deps.log.warn(
-      { missing: linqMissingInboundEnv() },
-      'linq inbound: not configured — the door is dark',
-    );
-    return json({ error: 'linq_not_configured' }, 503);
-  }
-
-  const rawBody = await req.text();
-  const secret = linqWebhookSecret();
-  // Configured above, so the secret is present. Read again so the verifier never
-  // sees a value this function invented.
-  if (!secret) {
-    deps.log.warn({ missing: ['LINQ_WEBHOOK_SECRET'] }, 'linq inbound: not configured');
-    return json({ error: 'linq_not_configured' }, 503);
-  }
-
-  const timestamp = req.headers.get('webhook-timestamp');
-  const valid = verifyLinqWebhookSignature({
-    secret,
-    rawBody,
-    webhookId: req.headers.get('webhook-id'),
-    timestamp,
-    signature: req.headers.get('webhook-signature'),
-    now: deps.now?.(),
-  });
-  if (!valid) return json({ error: 'invalid_signature' }, 403);
-  // Signed, so a number: when Linq stops waiting for this attempt.
-  const answerBy = new Date(Number(timestamp) * 1000 + LINQ_WEBHOOK_TIMEOUT_MS);
-
-  const version = new URL(req.url).searchParams.get('version');
-  if (version !== LINQ_WEBHOOK_VERSION) {
-    deps.log.error(
-      { version },
-      'linq inbound: subscription URL is not pinned to webhook version 2026-02-03',
-    );
-    await deps.countOutcome('malformed');
-    return json({ error: 'unsupported_webhook_version' }, 400);
+  let rawBody: string;
+  let answerBy: Date | undefined;
+  if (resumed) {
+    rawBody = resumed.rawBody;
+    answerBy = resumed.answerBy;
+  } else {
+    const opened = await openLinqInbound(req, deps);
+    if (opened instanceof Response) return opened;
+    rawBody = opened.rawBody;
+    answerBy = opened.answerBy;
   }
 
   let payload: unknown;
   try {
     payload = JSON.parse(rawBody);
   } catch {
-    deps.log.error('linq inbound: authentic POST whose body is not JSON');
+    deps.log.error('linq inbound: body is not JSON');
     await deps.countOutcome('malformed');
     return json({ outcome: 'malformed' });
   }
@@ -588,7 +643,7 @@ async function handleLinqLocation(
 async function routeOneToOne(
   deps: LinqDoorDeps,
   message: LinqInboundText,
-  answerBy: Date,
+  answerBy?: Date,
 ): Promise<InboundRouteOutcome> {
   // A forwarded link is queued for extraction. The reply the parent was already
   // going to get does not change, and a failure here is named rather than fatal.
@@ -686,7 +741,27 @@ async function privateCalendarReply(
       text: message.text,
     },
   );
-  if (!reply.handled) return null;
+  if (!reply.handled) {
+    const common = await considerCommonTimeCalendarReply(deps.database, {
+      familyId: mapped.familyId,
+      userId: mapped.userId,
+      senderName: null,
+      chatId: message.chatId,
+      text: message.text,
+      now: deps.now?.() ?? new Date(),
+      ...(deps.oneToOne ? { oneToOne: deps.oneToOne } : {}),
+      ...(deps.groupPlanCalendarConsentReader
+        ? { reader: deps.groupPlanCalendarConsentReader }
+        : {}),
+      ...(deps.groupPlanRsvpComposer ? { composer: deps.groupPlanRsvpComposer } : {}),
+    });
+    if (!common.handled) return null;
+    deps.log.info({ outcome: common.outcome }, 'linq inbound: common-time calendar reply');
+    return {
+      count: reasoned(common.count, 'calendar_reply_unsent'),
+      body: { outcome: common.outcome },
+    };
+  }
   deps.log.info({ outcome: reply.outcome }, 'linq inbound: private calendar reply');
   return {
     count: reasoned(reply.count, 'calendar_reply_unsent'),

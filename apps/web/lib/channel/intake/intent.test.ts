@@ -185,6 +185,28 @@ describe('createReplyIntentReader rollout', () => {
     expect(client.messages.create).toHaveBeenCalledTimes(1);
   });
 
+  it('appends the google-connect addendum only when the caller names it', async () => {
+    const client = currentClient();
+    const reader = createReplyIntentReader(client, { modelMode: 'current' });
+    await reader.read({ question: 'Was that you?', reply: 'no thanks', origin: PARENT_TEXT });
+    const systemOf = (index: number) =>
+      JSON.stringify((client.messages.create as ReturnType<typeof vi.fn>).mock.calls[index]?.[0]);
+    const plain = systemOf(0);
+    expect(plain).not.toContain('that was my husband');
+
+    await reader.read({
+      question: 'Was that you?',
+      reply: 'no thanks',
+      origin: PARENT_TEXT,
+      addendum: 'google-connect-intent',
+    });
+    const joined = systemOf(1);
+    expect(plain).toContain('CONSENT RECORD');
+    expect(joined).toContain('CONSENT RECORD');
+    expect(joined).toContain('that was my husband');
+    expect(joined).toContain('let me ask my husband');
+  });
+
   it('uses Sonnet 5 when current mode is explicit', async () => {
     const client = currentClient();
     const evaluateChoice = vi.fn();

@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "draft asks for the mobile number and says texting from that phone starts things, so both ask and next are carried; no untrue claims",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 3611,
+  "usage": {
+    "input_tokens": 492,
+    "output_tokens": 318,
+    "cache_read_input_tokens": 2239,
+    "cache_creation_input_tokens": 0
+  }
+}

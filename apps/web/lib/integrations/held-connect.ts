@@ -491,6 +491,7 @@ export async function readHeldConnectAnswer(
       question: decryptString(asked.question),
       reply: reply.body,
       origin: { kind: 'parent_text' },
+      addendum: 'google-connect-intent',
     });
     if (intent === 'ambiguous') return null;
     return {

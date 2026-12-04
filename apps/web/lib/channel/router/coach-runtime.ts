@@ -86,6 +86,13 @@ export interface ChannelTurn {
    */
   replyBubbles?: boolean;
   /**
+   * The router lit this group iMessage turn for Kat's voice: one or two short
+   * bubbles, and help landing a plan the group is already making. Set only
+   * while LINQ_GROUP_KAT_VOICE_ENABLED is on. Absent, a group reply stays one
+   * text and the 1:1 bubble skill is never loaded onto it.
+   */
+  groupKatVoice?: boolean;
+  /**
    * VIL-680 — the router lit this turn for a tapback on the parent's message: a 1:1 chat
    * Linq said is iMessage, with the parent's message id, while LINQ_REACTIONS_ENABLED is lit
    * for the family (router/reaction-plan.ts). Decided in code, never by the model. Absent on
@@ -196,6 +203,17 @@ export interface ChannelTurnResult {
    * production runtime always sets it; absent means no email was read.
    */
   emailRead?: boolean;
+  /**
+   * Finds this turn's search already handed over. Absent when there were none.
+   * A reply that then says the listings could not be pulled is rewritten.
+   */
+  findsHanded?: number;
+  /**
+   * False when this turn asked for a registration opening and was handed no
+   * window and no date. A later text is then a registration watch. Absent on
+   * every other turn, so a find's "I'll text you" stays an activity follow-up.
+   */
+  registrationDateHanded?: boolean;
   /**
    * VIL-792 — present on a lit turn that carried a photo or a PDF. `offer` is the page's
    * own occasion the coach asked about, or null when it asked about none. The router writes

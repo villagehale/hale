@@ -6,7 +6,7 @@ import { normalizePhoneE164 } from '~/lib/channels/phone';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { linqFromE164 } from './config';
 import { type ListChatHandles, isUndefinedTable } from './roster';
-import { LinqSendError } from './transport';
+import { LinqSendError, listLinqParticipantHandles } from './transport';
 
 /**
  * Group onboarding v2 — what a family group may hear.
@@ -174,7 +174,10 @@ async function liveSharedGroup(database: Database, chatId: string): Promise<bool
     .select({ id: schema.linqMultiFamilyJoins.id })
     .from(schema.linqMultiFamilyJoins)
     .where(
-      and(eq(schema.linqMultiFamilyJoins.chatId, chatId), isNull(schema.linqMultiFamilyJoins.leftAt)),
+      and(
+        eq(schema.linqMultiFamilyJoins.chatId, chatId),
+        isNull(schema.linqMultiFamilyJoins.leftAt),
+      ),
     )
     .limit(1);
   if (join) return true;
@@ -438,6 +441,39 @@ function requirePass(pass: FloorPass, chatId: string, lineClass: GroupLineClass)
     'linq floor: refused a send without its pass, nothing sent',
   );
   throw new FloorPassRefused(reason);
+}
+
+/**
+ * A `reply` on a chat that may be a 1:1 or a group. The pass comes from
+ * {@link chatFloorAllows}; a held chat sends nothing.
+ */
+export async function allowFlooredReply(
+  database: Database,
+  input: {
+    chatId: string;
+    recipientUserId: string;
+    listChatHandles?: ListChatHandles;
+  },
+): Promise<ChatFloorVerdict> {
+  return chatFloorAllows(database, {
+    chatId: input.chatId,
+    recipientUserId: input.recipientUserId,
+    lineClass: 'reply',
+    listChatHandles: input.listChatHandles ?? listLinqParticipantHandles,
+  });
+}
+
+/** Sends a reply the floor already allowed. The pass must be the one {@link allowFlooredReply} returned. */
+export async function deliverFlooredReply(
+  pass: FloorPass,
+  input: { chatId: string; text: string; sendKey?: string },
+): Promise<{ providerMessageId: string }> {
+  const sent = await sendFlooredChatMessage(pass, 'reply', {
+    chatId: input.chatId,
+    text: input.text,
+    ...(input.sendKey ? { sendKey: input.sendKey } : {}),
+  });
+  return { providerMessageId: sent.providerMessageId };
 }
 
 /** `lineClass` is the class of what this send carries, and must be the one the pass was given for. */

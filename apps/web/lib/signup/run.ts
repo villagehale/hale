@@ -13,6 +13,7 @@ import { readParentLanguage } from '~/lib/channel/parent-language';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import type { Asked } from '~/lib/channel/router/open-questions';
 import { pageOps } from '~/lib/monitoring/failure-page';
+import type { RegistrationPageFetch } from '~/lib/registration/page';
 import { shownPriceDecision, soleOpenSessionIndex } from './approval';
 import type { SignupApprovalAskWriter } from './approval-ask';
 import {
@@ -25,6 +26,8 @@ import {
 } from './asks';
 import { redactSignupAudit } from './audit';
 import { authorizeSignup } from './authorize';
+import { handWalkthrough, oneShotAutoRegistration } from './auto-registration/turn';
+import type { WalkthroughWriter } from './auto-registration/walkthrough';
 import {
   BrowserUseEngineThrew,
   type BrowserUseSignupResult,
@@ -211,6 +214,10 @@ export interface SignupRunDeps {
    * numbers the reply model restates. Production sets this internally.
    */
   signupHelpSeason?: SignupHelpSeasonFacts | null;
+  /** Registration page read for the auto-registration lane. Undefined uses the public https fetch. */
+  fetchRegistrationPage?: (url: string) => Promise<RegistrationPageFetch>;
+  /** Walkthrough writer. Undefined uses the signup-walkthrough skill. An injection tests the link, not the judgement. */
+  walkthroughWrite?: WalkthroughWriter;
 }
 
 export interface SignupRunResult {
@@ -436,7 +443,7 @@ async function declineOneShot(
   place: AskPlace,
 ): Promise<SignupRunResult | 'unrelated' | 'held'> {
   const reader = deps.consentReader ?? defaultConsentReader();
-  const reading = await reader.read({ text: input.body, offer });
+  const reading = await readSignupConsent(database, input, offer, reader);
   if (!reading) return 'held';
   if (reading.verdict === 'unrelated') return 'unrelated';
   if (reading.verdict !== 'decline') return 'held';
@@ -752,7 +759,7 @@ async function runOneShotAsk(
     input.structuredReading ??
     (picked
       ? { verdict: 'consent', sessionId: picked.id }
-      : await reader.read({ text: input.body, offer }));
+      : await readSignupConsent(database, input, offer, reader));
   // Unreadable (no model, model failure) is not consent and does not claim the message.
   if (!reading) return stoppedTurn('signup_unread', { offerId: offer.id, status: 'pending' });
   if (reading.verdict === 'unrelated') return 'unrelated';
@@ -1017,6 +1024,22 @@ async function runOneShotAsk(
     connector: route.kind === 'connector' ? route.connector.id : null,
     host,
   });
+  const auto = await oneShotAutoRegistration({
+    env: process.env,
+    database,
+    familyId: input.familyId,
+    parentUserId: input.parentUserId,
+    offerId: offer.id,
+    url: allowed.href,
+    childFirstName: identity.childFirstName,
+    sessionLabel: labelFor(offer, decision.sessionId) || null,
+    ...(deps.fetchRegistrationPage ? { fetchPage: deps.fetchRegistrationPage } : {}),
+    ...(deps.walkthroughWrite ? { write: deps.walkthroughWrite } : {}),
+    audit: (after) => writeAudit(database, input, offer.id, after),
+    finish: () => finish(database, input, offer.id, 'handed_back'),
+  });
+  if (auto.action === 'done') return auto.result;
+  const onAutoPath = auto.action === 'fill';
   const hardened = browserUseSignupHardeningEnabled();
   if (browserUseSignupEnabled() && !(hardened && route.kind === 'connector')) {
     const [family] = await database
@@ -1067,6 +1090,7 @@ async function runOneShotAsk(
         seasonCap: season ? cap : null,
         seasonKey: season?.key ?? '',
         resetsOn: season?.resetsOn ?? '',
+        paymentForcedOff: onAutoPath,
       });
       if (result.skipped === 'season_cap') {
         reportDeps = { ...deps, signupHelpSeason: result.signupHelpSeason };
@@ -1083,6 +1107,26 @@ async function runOneShotAsk(
         return result;
       }
     }
+  }
+
+  if (onAutoPath && auto.action === 'fill') {
+    return handWalkthrough({
+      database,
+      familyId: input.familyId,
+      parentUserId: input.parentUserId,
+      offerId: offer.id,
+      childFirstName: identity.childFirstName,
+      sessionLabel: labelFor(offer, decision.sessionId) || null,
+      lane: {
+        kind: 'walkthrough',
+        platform: auto.platform,
+        url: auto.url,
+        handoff: 'link_follows',
+        steps: auto.steps,
+      },
+      ...(deps.walkthroughWrite ? { write: deps.walkthroughWrite } : {}),
+      finish: () => finish(database, input, offer.id, 'handed_back'),
+    });
   }
 
   if (route.kind === 'connector') {
@@ -1444,6 +1488,8 @@ async function runBrowserUseBranch(
     seasonCap: number | null;
     seasonKey: string;
     resetsOn: string;
+    /** Auto-registration never pays, even when the payment flag is on. */
+    paymentForcedOff?: boolean;
   },
 ): Promise<BrowserUseBranchResult> {
   const readCost = browserUseSessionCostReader(deps.readSessionCost);
@@ -1639,7 +1685,9 @@ async function runBrowserUseBranch(
   }
   const stored = sessionRead.session;
 
-  const paymentSkipped = signupPaymentSkipped(input.familyId);
+  const paymentSkipped = ctx.paymentForcedOff
+    ? 'payment_flag_off'
+    : signupPaymentSkipped(input.familyId);
   if (paymentSkipped !== 'payment_flag_off') {
     console.warn(
       { familyId: input.familyId, offerId: ctx.offerId, paymentSkipped },
@@ -1901,6 +1949,23 @@ export function confirmedOutcome(facts: { outcome: string; confirmation?: Signup
   if (facts.outcome !== 'completed') return { outcome: facts.outcome, confirmed: false };
   if (!facts.confirmation) return { outcome: 'unconfirmed', confirmed: false };
   return { outcome: 'completed', confirmed: true };
+}
+
+/** The consent read sees the child's first name and never their id. Currency stays unset. */
+async function readSignupConsent(
+  database: Database,
+  input: SignupRunInput,
+  offer: PendingSignupOffer,
+  reader: SignupConsentReader,
+): Promise<SignupConsentReading | null> {
+  return reader.read({
+    text: input.body,
+    offer,
+    childFirstName: await childFirstName(database, {
+      familyId: input.familyId,
+      childId: offer.childId,
+    }),
+  });
 }
 
 let cachedConsentReader: SignupConsentReader | null = null;

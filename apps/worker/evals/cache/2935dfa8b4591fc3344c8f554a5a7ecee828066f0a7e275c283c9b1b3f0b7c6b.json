@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft asks for their US/Canadian mobile number and says a message from that phone is what gets them going, without claiming any account, watching, or messaging",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 3477,
+  "usage": {
+    "input_tokens": 766,
+    "output_tokens": 326,
+    "cache_read_input_tokens": 2239,
+    "cache_creation_input_tokens": 0
+  }
+}

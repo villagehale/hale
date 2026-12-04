@@ -3,6 +3,7 @@ import {
   FLAGS,
   FLAG_BY_KEY,
   PAYMENT_ENV_ONLY,
+  armAllowlistForEval,
   parseEnvBoolean,
   paymentEnvEnabled,
 } from './catalog.js';
@@ -156,6 +157,18 @@ describe('fallback (PostHog path on)', () => {
   it('falls back to the family allowlist when PostHog misses', () => {
     setFlagEvaluatorForTests(() => undefined);
     expect(isEnabled('f14', 'fam-a', { ...ON, F14_FAMILY_ALLOWLIST: 'fam-a' })).toBe(true);
+  });
+
+  it('arms one family for an eval and turns the global env off', () => {
+    const env = {
+      KAT_REPLY_ENABLED: 'true',
+      KAT_REPLY_FAMILY_ALLOWLIST: 'someone-else',
+    };
+    armAllowlistForEval('kat-reply', 'kat-reply-family', env);
+    expect(env.KAT_REPLY_ENABLED).toBe('');
+    expect(isEnabled('kat-reply', 'kat-reply-family', env)).toBe(true);
+    expect(isEnabled('kat-reply', 'fixture-family', env)).toBe(false);
+    expect(isEnabled('kat-reply', 'someone-else', env)).toBe(false);
   });
 });
 
@@ -422,6 +435,25 @@ describe('an env-only flag, read before any family is known', () => {
     expect(FLAG_BY_KEY['signup-provider-email'].envOnly).toBe(true);
   });
 
+  it('VIL-877: PostHog cannot light or darken signup path scope', () => {
+    setFlagEvaluatorForTests(() => true);
+    expect(isEnabled('signup-path-scope', undefined, ON)).toBe(false);
+    expect(
+      isEnabled('signup-path-scope', undefined, {
+        ...ON,
+        SIGNUP_PATH_SCOPE_ENABLED: 'true\n',
+      }),
+    ).toBe(false);
+    setFlagEvaluatorForTests(() => false);
+    expect(
+      isEnabled('signup-path-scope', undefined, {
+        ...ON,
+        SIGNUP_PATH_SCOPE_ENABLED: 'true',
+      }),
+    ).toBe(true);
+    expect(FLAG_BY_KEY['signup-path-scope'].envOnly).toBe(true);
+  });
+
   it('VIL-873: PostHog cannot light or darken verified signup confirmation', () => {
     setFlagEvaluatorForTests(() => true);
     expect(isEnabled('signup-verified-confirmation', undefined, ON)).toBe(false);
@@ -439,6 +471,25 @@ describe('an env-only flag, read before any family is known', () => {
       }),
     ).toBe(true);
     expect(FLAG_BY_KEY['signup-verified-confirmation'].envOnly).toBe(true);
+  });
+
+  it('VIL-925: PostHog cannot light or darken auto-registration', () => {
+    setFlagEvaluatorForTests(() => true);
+    expect(isEnabled('auto-registration', undefined, ON)).toBe(false);
+    expect(
+      isEnabled('auto-registration', undefined, {
+        ...ON,
+        AUTO_REGISTRATION_ENABLED: 'true\n',
+      }),
+    ).toBe(false);
+    setFlagEvaluatorForTests(() => false);
+    expect(
+      isEnabled('auto-registration', undefined, {
+        ...ON,
+        AUTO_REGISTRATION_ENABLED: 'true',
+      }),
+    ).toBe(true);
+    expect(FLAG_BY_KEY['auto-registration'].envOnly).toBe(true);
   });
 
   it('VIL-871: PostHog cannot light or darken the signup run record', () => {

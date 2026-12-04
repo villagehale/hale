@@ -13,9 +13,10 @@ import { latestCityReading } from './store';
 /**
  * VIL-684 · the family's own city's opening, in the coach's registration-window shape:
  * the town, the season, when THIS family can first register, and the later date for
- * everyone else where the page prints one. Built from the cached reading only; the
- * coach never waits on a search. No reading, or one that verified no opening, is no
- * entry, and the coach then says it has no date for their town yet.
+ * everyone else where the page prints one. Built from the last verified reading. A
+ * re-read that is due, or one that times out, does not drop that date: the live
+ * answer re-reads, and the coach keeps the date it already has. The coach never
+ * waits on a search. No reading, or one that verified no opening, is no entry.
  */
 
 export const REGISTRATION_OPENING_KIND = 'registration_opening';

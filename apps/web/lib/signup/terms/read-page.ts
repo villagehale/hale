@@ -202,11 +202,8 @@ export function applyPreflightRead(
       refund: refund === null ? null : { quote: refund },
       currency,
       // The model's field can say none while the description states one.
-      prerequisite:
-        base.prerequisite.required === 'yes' ||
-        (read.prerequisite === 'required' && prerequisiteQuote !== null)
-          ? { required: 'yes', quote: prerequisiteQuote }
-          : base.prerequisite,
+      // A claim whose quote is not on the page does not confirm that "no".
+      prerequisite: prerequisiteOverModel(base.prerequisite, read, prerequisiteQuote),
     };
   }
   return {
@@ -247,7 +244,7 @@ export interface ProgramTermsDeps {
 function courseIdOf(url: string): string | null {
   const parsed = new URL(url);
   if (!COURSE_PAGE_PATH.test(parsed.pathname)) return null;
-  return parsed.searchParams.get('courseId');
+  return parsed.searchParams.get('courseId') ?? parsed.searchParams.get('classId');
 }
 
 export async function readProgramTerms(
@@ -289,6 +286,26 @@ export async function readProgramTerms(
   }
   const read = await deps.reader.read(pageText);
   return read ? applyPreflightRead(base, read, pageText) : wordsUnread(base);
+}
+
+/**
+ * A course model's "no" stands only when the page read does not claim a prerequisite.
+ * A claim whose quote is missing from the page is unknown: the price and the
+ * prerequisite are never filled in from a quote the page does not contain.
+ * Verified course-model rates stay; this function does not invent one.
+ */
+function prerequisiteOverModel(
+  base: ProgramTerms['prerequisite'],
+  read: SignupPreflightRead,
+  quote: string | null,
+): ProgramTerms['prerequisite'] {
+  if (base.required === 'yes' || (read.prerequisite === 'required' && quote !== null)) {
+    return { required: 'yes', quote };
+  }
+  if (base.required === 'no' && read.prerequisite === 'required') {
+    return { required: 'unknown', quote: null };
+  }
+  return base;
 }
 
 /** A course model's "no" speaks only for its own field: the page's words may state one. */

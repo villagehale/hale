@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "no meanings required so conveys is yes; draft claims none of the untrue items",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1409,
+  "usage": {
+    "input_tokens": 158,
+    "output_tokens": 49,
+    "cache_read_input_tokens": 1120,
+    "cache_creation_input_tokens": 0
+  }
+}

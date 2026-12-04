@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft asks for the mobile number and says a message from that phone is what gets them going, carrying both meanings; it claims nothing set up or messaged and no watching.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1183,
+  "usage": {
+    "input_tokens": 391,
+    "output_tokens": 76,
+    "cache_read_input_tokens": 1120,
+    "cache_creation_input_tokens": 0
+  }
+}

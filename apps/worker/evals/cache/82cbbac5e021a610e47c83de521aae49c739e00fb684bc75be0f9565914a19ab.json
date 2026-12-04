@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft asks for their US/Canadian cell and says texting from that phone gets things started, carrying both ask and next; no untrue claims.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 992,
+  "usage": {
+    "input_tokens": 245,
+    "output_tokens": 69,
+    "cache_read_input_tokens": 1120,
+    "cache_creation_input_tokens": 0
+  }
+}

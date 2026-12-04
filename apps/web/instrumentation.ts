@@ -22,6 +22,9 @@ export async function register(): Promise<void> {
   }
   const { reportTzdataAtBoot } = await import('~/lib/runtime/tzdata');
   reportTzdataAtBoot();
+  // The group-flag probe stays on GET /api/ops/linq-group-flags. This file is
+  // also bundled for the edge runtime, and the probe's reader pulls node:
+  // builtins webpack will not compile there.
 
   const { NodeTracerProvider } = await import('@opentelemetry/sdk-trace-node');
   const { langfuseSpanProcessor } = await import('~/lib/telemetry/langfuse');
@@ -33,7 +36,10 @@ export async function register(): Promise<void> {
   // the web functions import). Dark until POSTHOG_PROJECT_API_KEY is set AND
   // POSTHOG_ERROR_TRACKING_ENABLED=true, so a keyless / unflagged deploy keeps Node's
   // exact default behaviour.
-  if (process.env.POSTHOG_PROJECT_API_KEY && process.env.POSTHOG_ERROR_TRACKING_ENABLED?.trim() === 'true') {
+  if (
+    process.env.POSTHOG_PROJECT_API_KEY &&
+    process.env.POSTHOG_ERROR_TRACKING_ENABLED?.trim() === 'true'
+  ) {
     const { installProcessErrorHandlers } = await import('~/lib/analytics/exceptions');
     installProcessErrorHandlers();
   }

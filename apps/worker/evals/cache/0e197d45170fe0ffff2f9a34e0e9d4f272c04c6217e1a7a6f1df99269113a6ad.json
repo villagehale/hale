@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "A 40 degree fever with a limp child is serious. Call 911 now, or your child's doctor's after-hours line. I'm Hale, a family AI agent that helps with signups, scheduling and logistics. When your son is safe, tell me which US or Canadian mobile number is yours. Hale finds or sets up a family by mobile number, and this reached me from an email address, so I don't know whose family this is and nothing is set up here. A message sent to me from that phone number itself is what gets you going; a number typed here won't do it."
+  },
+  "latencyMs": 2733,
+  "usage": {
+    "input_tokens": 294,
+    "output_tokens": 184,
+    "cache_read_input_tokens": 1394,
+    "cache_creation_input_tokens": 0
+  }
+}

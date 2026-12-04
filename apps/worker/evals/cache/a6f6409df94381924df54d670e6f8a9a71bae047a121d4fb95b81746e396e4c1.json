@@ -1,0 +1,46 @@
+{
+  "response": {
+    "id": "msg_011ChgAobAceBbvUiF1pADJb",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS+ggKEAgUGAI4AUIIdGhpbmtpbmcSDJ787mQwjrI4Mg8n/hoMUpDLmfrVH7rZC1JiIjAWqDL+UHjKUOHvwAt+e5dYDgzbwvUNwnUzLFNrouVEsZb4/LVycRUKGSUOfvNtRssqlwhwAFwrI9Qh8c/DpYcZfTKHjIuRbjBXMmkuHb7ySIT5QEACq1tdBg0KwirjG8hC2XAjK+YDKRuZpaqgnMISyZHRgAVHMOuEOxQSzE5mvIHqoW2/RAApKi5tMd50wPGbi8eHbyRNMuEoGw2MjuUd7YxxG23OobNGwljzrtnIc+w8oUSPcX1OTCJSwYUsownC6cqFw/Kg3JLolY5tYVqB9y9hCxhX09BsaQa2uo4eRm1jGxpJD+Qbebb8gqErZSkQiDISGUMqAuI60a4I9yeKoXcNE5eW6g0sawY83lHRE8cXN0Uk5Qvs4Hzkz9jd3Jjp46dZxjASSNdma8WPx4ij0kNvNR9OT5zqKlSraM2GwPXbolKQnMGTRmkoHH4xjcoNoI10jBJlok4lcfyP7qEruVnubckj+zQB33HJ/n/owxpCVRQE3LfmUaMDQVhZAekaVian2CskPLnM7TQOo5gEcl1cXQh7xX4u/LsPbj+Kpf/6DDvIYICAkvmfltOMYNxE9nu2Aidjax06SspRjmluZOJ3+6Eh+hKjMVb9bEBfLgi6gJZW1Tybi1FufHhTIeSZpAXiHfDpp7Z0xG4FQNJ4cpxVT9DLHdBKZ6qPBLevS5SJKgckmqg65s5QLCHzHHj9KQT4V/BOBIxIVYSRiWHZCexFzn3/uB9tAfb2tye+sF6/sRBigTv3ol/omH+d5r75MP+PxFSjwOQY5JWim6gvsjIliqBknOOsIv89FFMOEyAKWaf1WVuN+erScBhjz0u1BA2CwvuPOfN7JPIbu3MdI3RSJanPsSP0aW+W0NsjGfM2Khjo2XMTVxKqr4QhbyCGoM3NoUmKtUK1v+fdSeqRy5F8RoQ4Z3Aja/aav5Kc6zBhjt+EpWN91j14bfGHVtynVHktvRpyu3WKV/s6Q11ZAWkA5YV0PfqLrfSzAdFt+tJdqKyQZweHG9LkrxPj0EF9EqHIuf5wUMgFHa4MUyF2nmbHT0E52PT234SmxcWm0i17W1R8sHPvvRqdhdcGz/MsQIOLrOiuk7LqgSx9yWm5ABbuijShIopcgrX9MZAWp9UTcOJchfxjftxsnh/0kcyc/Cc8jV0kumJ0UYByM2+CYEaLGn3PGds+gCQcY3UZH+vBOTL8K/97EspxotdvzRUBm8DqBgH85jTX199LOMgboYDjxkJ4E66fA0iBA+HyPLqK3zVnPd9ScnoItD5JLqeSIEf4RoVtI9nFg6cdjaStdrvHuZET4LZ70sIciRUllAS3ELvXkSdWmdzyNhSFva2pSTpENJLDqSVmKYkaLheztQZWCSHJwtKQ07o9xxEdTQoIHKgvH2byKi7zbRtlwqgs3NBw84zIduK8QkKJpAAicqH/kEG/aEmEspwdIgCkvTbuL/9/+ZoxrO0YAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_013SkvYP4uDexFWpWE5xTYs3",
+        "name": "search_village",
+        "input": {
+          "query": "parent and tot swim",
+          "window": "this week"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 5238,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 238,
+      "output_tokens_details": {
+        "thinking_tokens": 162
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2739
+}

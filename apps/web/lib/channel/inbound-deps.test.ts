@@ -10,6 +10,7 @@ import {
   type MessageQueue,
   type QueueOptions,
   sendChannelMessageReceived,
+  sendLinqIntakeTurn,
 } from '~/lib/channel/inbound-deps';
 import type { ChannelMessageReceivedJob } from '~/lib/channel/inbound-route';
 import { channelSmsNoteKey } from '~/lib/coach/note-key';
@@ -295,5 +296,49 @@ describe('the job id is the channel message id', () => {
     await sendChannelMessageReceived(queue, job());
 
     expect(queue.lookups).toEqual([]);
+  });
+});
+
+describe('sendLinqIntakeTurn', () => {
+  const EVENT_ROW = '44444444-4444-4444-8444-444444444444';
+
+  it('uses the conversation queue, its retry, and a pointer payload', async () => {
+    const queue = fakeQueue();
+
+    await sendLinqIntakeTurn(queue, {
+      id: EVENT_ROW,
+      eventId: 'evt-437',
+      receivedAt: '2026-12-04T12:00:00.000Z',
+      singletonKey: 'linq:blind',
+    });
+    await sendLinqIntakeTurn(queue, {
+      id: EVENT_ROW,
+      eventId: 'evt-437',
+      receivedAt: '2026-12-04T12:00:00.000Z',
+      singletonKey: 'linq:blind',
+    });
+
+    expect(queue.created).toContainEqual(
+      expect.objectContaining({
+        name: CHANNEL_MESSAGE_RECEIVED_QUEUE,
+        policy: CHANNEL_MESSAGE_RECEIVED_POLICY,
+        expireInSeconds: CHANNEL_MESSAGE_RECEIVED_EXPIRE_SECONDS,
+        ...CHANNEL_MESSAGE_RECEIVED_RETRY,
+        deadLetter: CHANNEL_MESSAGE_RECEIVED_DLQ,
+      }),
+    );
+    expect(queue.existing.size).toBe(1);
+    expect(queue.sent[0]?.options).toEqual({
+      expireInSeconds: CHANNEL_MESSAGE_RECEIVED_EXPIRE_SECONDS,
+      singletonKey: 'linq:blind',
+      id: EVENT_ROW,
+    });
+    expect(queue.sent[0]?.data).toEqual({
+      kind: 'linq_intake',
+      event_id: 'evt-437',
+      received_at: '2026-12-04T12:00:00.000Z',
+    });
+    expect(JSON.stringify(queue.sent)).not.toContain('+1');
+    expect(JSON.stringify(queue.sent)).not.toContain('437555');
   });
 });

@@ -192,6 +192,7 @@ const REFUSAL_REASONS = Object.keys({
   no_send_record: true,
   no_delivery_record: true,
   no_cancel_record: true,
+  no_calendar_write: true,
 } satisfies Record<RefusalReason, true>) as RefusalReason[];
 
 export interface ShadowComparison {

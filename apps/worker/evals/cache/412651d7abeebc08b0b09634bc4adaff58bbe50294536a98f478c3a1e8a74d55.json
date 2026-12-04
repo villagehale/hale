@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "I couldn't find a current source for the pool's hours, so I can't tell you if it's open today. Calling the pool at 416-555-0111 is your best bet. One thing: that looks like the pool's number, not yours, so I'm not treating it as how to reach you. If you want Hale to get you going, send a message to Hale from your own mobile phone. A number typed in this thread won't do it, and I won't message a number typed here."
+  },
+  "latencyMs": 3249,
+  "usage": {
+    "input_tokens": 270,
+    "output_tokens": 151,
+    "cache_read_input_tokens": 1394,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -21,6 +21,16 @@ export function katProactiveBubblesEnabled(familyId: string | null): boolean {
   return isEnabled('kat-proactive-bubbles', familyId ?? undefined);
 }
 
+/**
+ * Kat style on a 1:1 reply: one best find, and no repeat of a question this thread
+ * already answered or declined. Default off. Exact `true` lights every family; a
+ * family on KAT_REPLY_FAMILY_ALLOWLIST is lit while the env is unset (`kat-reply`
+ * in packages/flags/src/catalog.ts, allowlist mode arm).
+ */
+export function katReplyEnabled(familyId: string): boolean {
+  return isEnabled('kat-reply', familyId);
+}
+
 /** Null returns the same skill object, so a dark turn's prompt bytes are unchanged. */
 export function augmentCoachSkillForBubbles(skill: Skill, addendum: Skill | null): Skill {
   if (addendum === null) return skill;

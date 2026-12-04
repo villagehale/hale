@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Connecting Gmail and Google Calendar isn't available right now, so I'll keep helping without them."
+  },
+  "latencyMs": 1482,
+  "usage": {
+    "input_tokens": 265,
+    "output_tokens": 40,
+    "cache_read_input_tokens": 1505,
+    "cache_creation_input_tokens": 0
+  }
+}

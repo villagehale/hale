@@ -143,6 +143,14 @@ export const FLAGS = [
   exact('family-home-metro', 'FAMILY_HOME_METRO_ENABLED'),
   exact('family-tz-resolve', 'FAMILY_TZ_RESOLVE_ENABLED'),
   exact('first-reply-action-line', 'FIRST_REPLY_ACTION_LINE'),
+  // VIL-948. The first text asks the city and the kids' ages (the #1559 path).
+  // Exact `true`. Env-only: nothing in PostHog may light the first text, and
+  // plan v2 does not. `true\n` stays off.
+  exact('first-text-city-ages', 'FIRST_TEXT_CITY_AGES_ENABLED', { envOnly: true }),
+  // VIL-948. A name is a name the first time, an answer is not asked again, an
+  // expecting parent is not asked the baby's age, and a US ZIP gets a reaction.
+  // Exact `true`. Env-only, same reason as the city opener.
+  exact('first-text-friend-read', 'FIRST_TEXT_FRIEND_READ_ENABLED', { envOnly: true }),
   exact('first-touch-location-card', 'FIRST_TOUCH_LOCATION_CARD_ENABLED'),
   exact('followup-asks', 'FOLLOWUP_ASKS_ENABLED', {
     allowlistEnv: 'FOLLOWUP_ASKS_FAMILY_ALLOWLIST',
@@ -167,6 +175,10 @@ export const FLAGS = [
   // inbound photo facts are off. Exact `true`; anything else, `true\n` included, is off.
   exact('inbound-photo-dates', 'INBOUND_PHOTO_DATES_ENABLED', { envOnly: true }),
   exact('intake-stated-place', 'INTAKE_STATED_PLACE_ENABLED'),
+  // VIL-943 residual. A registration question before a postal uses the live page
+  // when the city is already known, and a lookup that does not finish is said
+  // again by the model. Exact `true`. Env-only: the page read is a prod light.
+  exact('intake-live-reg-city', 'INTAKE_LIVE_REG_CITY_ENABLED', { envOnly: true }),
   exact('intake-photo-read', 'INTAKE_PHOTO_READ_ENABLED'),
   exact('interest-passport', 'INTEREST_PASSPORT_ENABLED'),
   exact('join-door-model-copy', 'JOIN_DOOR_MODEL_COPY_ENABLED'),
@@ -174,6 +186,14 @@ export const FLAGS = [
   // own, right after the words about it, and a text the model wrote as two short
   // paragraphs goes out as two bubbles. Default off.
   exact('kat-proactive-bubbles', 'KAT_PROACTIVE_BUBBLES_ENABLED'),
+  // VIL-913. A 1:1 reply hands over the one best find and does not ask again for
+  // something this thread already answered or declined. Exact `true`, or one family
+  // on the allowlist while the env is unset (arm). Default off: a family that is
+  // not listed keeps today's reply bytes.
+  exact('kat-reply', 'KAT_REPLY_ENABLED', {
+    allowlistEnv: 'KAT_REPLY_FAMILY_ALLOWLIST',
+    allowlistMode: 'arm',
+  }),
   exact('loop-send', 'LOOP_SEND_ENABLED'),
   // The search, watch and sign-up help each plan gets. Exact `true`. Env-only, like the
   // payment rows: nothing in PostHog may change what a paying family is entitled to.
@@ -226,6 +246,9 @@ export const FLAGS = [
   // VIL-845. An email to a provider after a plan's options did not match. Exact `true`.
   // Env-only: a PostHog answer must not send from a parent's Gmail.
   exact('signup-provider-email', 'SIGNUP_PROVIDER_EMAIL_ENABLED', { envOnly: true }),
+  // VIL-877. A checkout URL stays on the registration link's exact host and tenant path.
+  // Exact `true`. Env-only: PostHog must not widen the page a parent is handed.
+  exact('signup-path-scope', 'SIGNUP_PATH_SCOPE_ENABLED', { envOnly: true }),
   // VIL-871. One PostHog event per finished signup run and the weekly #ops line. Exact
   // `true`. Env-only: both are read by crons with no family.
   exact('signup-run-record', 'SIGNUP_RUN_RECORD_ENABLED', { envOnly: true }),
@@ -234,6 +257,11 @@ export const FLAGS = [
   exact('signup-verified-confirmation', 'SIGNUP_VERIFIED_CONFIRMATION_ENABLED', {
     envOnly: true,
   }),
+  // VIL-925. Per-platform registration fill. Exact `true`. Env-only: a PostHog
+  // answer must not start a browser. The lane stays on today's path until
+  // AUTO_REGISTRATION_PLATFORMS names a platform. The dry-run bar's US towns
+  // are AUTO_REGISTRATION_US_TOWNS, operator config, not a list of towns Hale serves.
+  exact('auto-registration', 'AUTO_REGISTRATION_ENABLED', { envOnly: true }),
   exact('signup-sandbox-runtime', 'SIGNUP_SANDBOX_RUNTIME_ENABLED'),
   exact('travel-brief', 'TRAVEL_BRIEF_ENABLED', {
     allowlistEnv: 'TRAVEL_BRIEF_FAMILY_ALLOWLIST',
@@ -301,6 +329,14 @@ export const FLAGS = [
   // the retry starts after it, and a turn that sends nothing still moves the walk on. Exact
   // `true`. Env-only, like the walk it rides.
   exact('google-decline-kept', 'GOOGLE_DECLINE_KEPT_ENABLED', { envOnly: true }),
+  // VIL-883. After an onboarding reply and its one short retry are both unusable, up to
+  // two more short drafts are asked. The first usable one goes out. Exact `true`.
+  // Env-only, like the walk it rides. A PostHog rollout must never light it.
+  exact('friend-voice-keep-answering', 'FRIEND_VOICE_KEEP_ANSWERING_ENABLED', { envOnly: true }),
+  // VIL-556. A Google callback error other than access_denied is not the parent saying
+  // no: no decline is recorded, and the thread is told Google connect is not available.
+  // Exact `true`. Env-only: read on the OAuth return, before a family-scoped flag read.
+  exact('google-connect-cap', 'GOOGLE_CONNECT_CAP_ENABLED', { envOnly: true }),
   // VIL-758. A texted /connect link signs nobody in by itself: it takes a code texted to
   // the number held for the parent it names. Exact `true`. Env-only: read before any family
   // is known, so a PostHog 100% rollout must never be able to light it.
@@ -339,6 +375,12 @@ export const FLAGS = [
   trimmed('linq-group-polls', 'LINQ_GROUP_POLLS_ENABLED'),
   trimmed('linq-group-reminders', 'LINQ_GROUP_REMINDERS_ENABLED'),
   trimmed('linq-group-turn-ai', 'LINQ_GROUP_TURN_AI_ENABLED'),
+  // Group replies as one or two short friend bubbles that help the group land a plan.
+  // Off, a group turn stays one text on the group coach skill it already had.
+  trimmed('linq-group-kat-voice', 'LINQ_GROUP_KAT_VOICE_ENABLED'),
+  // A group plan reaches a family's calendar only after that parent's own 1:1 OK.
+  // Off, a household-group add and a common-time "in" still land as they do today.
+  trimmed('linq-group-calendar-private-ok', 'LINQ_GROUP_CALENDAR_PRIVATE_OK_ENABLED'),
   trimmed('linq-multi-family-groups', 'LINQ_MULTI_FAMILY_GROUPS_ENABLED'),
   trimmed('linq-stickers', 'LINQ_STICKERS_ENABLED'),
   trimmed('linq-reactions', 'LINQ_REACTIONS_ENABLED', {
@@ -642,6 +684,26 @@ export function envVariant(spec: FlagSpec, env: Record<string, string | undefine
   }
   if (raw !== undefined && spec.variants?.includes(raw)) return raw;
   return String(spec.default);
+}
+
+/**
+ * Arm one family on an allowlist flag and turn the global env off.
+ *
+ * Eval harnesses call this so the source under test does not read a catalog env
+ * name itself (direct-env.guard.test.ts). A family that is not `familyId` stays
+ * off, including when the global env was already `true`.
+ */
+export function armAllowlistForEval(
+  key: FlagKey,
+  familyId: string,
+  env: Record<string, string | undefined> = process.env,
+): void {
+  const spec = FLAG_BY_KEY[key];
+  if (spec.allowlistEnv === undefined || spec.allowlistMode !== 'arm') {
+    throw new Error(`${key} is not an arm-allowlist flag`);
+  }
+  env[spec.env] = '';
+  env[spec.allowlistEnv] = familyId;
 }
 
 /** The variant a multivariate is OFF at: its kill variant, else its default. */

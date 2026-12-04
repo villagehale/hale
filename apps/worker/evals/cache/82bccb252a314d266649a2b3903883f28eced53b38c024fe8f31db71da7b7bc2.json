@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "draft says texting from that phone is what lets Hale find the family, so next is conveyed; no untrue claims",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1011,
+  "usage": {
+    "input_tokens": 190,
+    "output_tokens": 59,
+    "cache_read_input_tokens": 1120,
+    "cache_creation_input_tokens": 0
+  }
+}

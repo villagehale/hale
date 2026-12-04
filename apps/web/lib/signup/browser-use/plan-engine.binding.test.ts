@@ -136,10 +136,65 @@ type Outputs = {
 const CDP = 'wss://cdp.browser-use.test/fixture-cdp-token';
 type Attached = Awaited<ReturnType<NonNullable<BrowserUseEngineDeps['connect']>>>;
 
-/** A browser as code sees it over CDP: its tabs' addresses. */
-const showing = (addresses: string[], close: () => Promise<void>): Attached =>
+interface AxNode {
+  role?: string;
+  name?: string;
+  children?: AxNode[];
+}
+
+function cartRow(label: string, value: string): AxNode {
+  return {
+    role: 'row',
+    children: [
+      { role: 'rowheader', name: label },
+      { role: 'cell', name: value },
+    ],
+  };
+}
+
+function moneyCell(cents: unknown, currency: unknown): string {
+  if (typeof cents !== 'number') return '';
+  const amount = (cents / 100).toFixed(2);
+  return typeof currency === 'string' && currency.length > 0
+    ? `${currency.toUpperCase()} ${amount}`
+    : `$${amount}`;
+}
+
+/** The cart the page's accessibility tree shows. Built from the plan so a $0 order still reads $0. */
+function axCart(plan: Record<string, unknown>): AxNode {
+  const read = plan.cart_read;
+  if (!read || typeof read !== 'object') return { role: 'WebArea', name: 'Checkout' };
+  const row = read as Record<string, unknown>;
+  const currency = plan.cart_currency;
+  return {
+    role: 'WebArea',
+    name: 'Checkout',
+    children: [
+      cartRow('Activity', String(row.session_label ?? '')),
+      cartRow('Activity number', String(row.provider_course_id ?? '')),
+      cartRow('Participant', String(row.participant_first_name ?? '')),
+      cartRow('Date', String(row.session_date ?? '')),
+      cartRow('Time', String(row.session_time ?? '')),
+      cartRow('Quantity', String(row.quantity ?? '')),
+      cartRow('Total', moneyCell(plan.cart_total_cents, currency)),
+      cartRow('Tax', moneyCell(0, currency)),
+      cartRow('Fees', moneyCell(0, currency)),
+    ],
+  };
+}
+
+/** A browser as code sees it over CDP: its tabs' addresses, and the cart tree when it reads one. */
+const showing = (addresses: string[], close: () => Promise<void>, tree?: AxNode): Attached =>
   ({
-    contexts: () => [{ pages: () => addresses.map((address) => ({ url: () => address })) }],
+    contexts: () => [
+      {
+        pages: () =>
+          addresses.map((address) => ({
+            url: () => address,
+            accessibility: { snapshot: async () => tree ?? axCart(CHECKOUT) },
+          })),
+      },
+    ],
     close,
   }) as unknown as Attached;
 
@@ -151,6 +206,8 @@ function harness(
     tabs?: (runs: number) => string[];
     cdpUrl?: string | null;
     connect?: BrowserUseEngineDeps['connect'];
+    /** The cart tree. A function is called with how many attaches this run has made, 1-based. */
+    tree?: AxNode | ((attach: number) => AxNode);
   } = {},
 ) {
   const log: { method: string; path: string; body: Record<string, unknown> }[] = [];
@@ -235,9 +292,17 @@ function harness(
       opts.connect ??
       (async () => {
         attaches += 1;
-        return showing(opts.tabs ? opts.tabs(runs) : [URL_], async () => {
-          closes += 1;
-        });
+        const tree =
+          typeof opts.tree === 'function'
+            ? opts.tree(attaches)
+            : (opts.tree ?? axCart(outputs.plan));
+        return showing(
+          opts.tabs ? opts.tabs(runs) : [URL_],
+          async () => {
+            closes += 1;
+          },
+          tree,
+        );
       }),
   };
   const created = () =>
@@ -313,6 +378,8 @@ const HARDENING = 'BROWSER_USE_SIGNUP_HARDENING_ENABLED';
 
 beforeEach(() => {
   vi.stubEnv(HARDENING, '');
+  // These proofs are the host check. Path scope is its own flag.
+  vi.stubEnv('SIGNUP_PATH_SCOPE_ENABLED', '');
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -1522,6 +1589,116 @@ describe('which site the browser is really on (BROWSER_USE_SIGNUP_HARDENING_ENAB
     expect(handedOut).not.toContain('fixture-cdp-token');
     expect(handedOut).not.toContain('fixture-live-view-token');
     expect(JSON.stringify(logged)).toContain('other_host');
+  });
+
+  it('a page that names another child stops before the review, whatever the agent copied', async () => {
+    const h = harness(
+      { plan: CHECKOUT, payment: PAID },
+      {
+        tree: axCart({
+          ...CHECKOUT,
+          cart_read: { ...CART_READ, participant_first_name: 'Ben' },
+        }),
+      },
+    );
+    const { value, steps } = input();
+    const result = await runBrowserUsePlanSignup(value, h.deps);
+    expect(result).toMatchObject({
+      detail: 'cart_mismatch',
+      cartDifferences: expect.arrayContaining(['kid']),
+      liveViewUrl: LIVE,
+    });
+    expect(h.skills()).toEqual([PLAN_SKILL]);
+    expect(steps.some((step) => step.step === 'payment')).toBe(false);
+  });
+
+  it('an agent that names another child still pays when the page names the approved child', async () => {
+    const h = harness(
+      {
+        plan: { ...CHECKOUT, cart_read: { ...CART_READ, participant_first_name: 'Ben' } },
+        payment: PAID,
+      },
+      { tree: axCart(CHECKOUT) },
+    );
+    const result = await runBrowserUsePlanSignup(input().value, h.deps);
+    expect(result).toMatchObject({ outcome: 'completed', charged: { cents: 8488 } });
+    expect(h.skills()).toEqual([PLAN_SKILL, REVIEW_SKILL, PAYMENT_SKILL]);
+  });
+
+  it('a data tab beside the payee is a second page, and no browser is handed out', async () => {
+    const h = harness(
+      { plan: CHECKOUT, payment: PAID },
+      { tabs: () => [URL_, 'data:text/html,foreign'] },
+    );
+    const result = await runBrowserUsePlanSignup(input().value, h.deps);
+    expect(result).toMatchObject(OFF_PAYEE);
+    expect(h.skills()).toEqual([PLAN_SKILL]);
+    expect(h.attaches()).toBe(1);
+  });
+
+  it('another ActiveNet town on the same host is not the payee', async () => {
+    const denver = 'https://anc.apm.activecommunities.com/denver/activity/search/detail/44110';
+    const newport = 'https://anc.apm.activecommunities.com/cnbreg/checkout';
+    const h = harness(
+      {
+        plan: {
+          ...CHECKOUT,
+          checkout_url: 'https://anc.apm.activecommunities.com/denver/checkout',
+        },
+        payment: PAID,
+      },
+      { tabs: () => [newport] },
+    );
+    const result = await runBrowserUsePlanSignup(input({ registrationUrl: denver }).value, h.deps);
+    expect(result).toMatchObject(OFF_PAYEE);
+    expect(h.skills()).toEqual([PLAN_SKILL]);
+    expect(h.attaches()).toBe(1);
+  });
+
+  it('the same ActiveNet town pays, whatever the rest of the path is', async () => {
+    const denver = 'https://anc.apm.activecommunities.com/denver/home';
+    const h = harness(
+      {
+        plan: {
+          ...CHECKOUT,
+          checkout_url: 'https://anc.apm.activecommunities.com/Denver/cart?hold=1',
+        },
+        payment: PAID,
+      },
+      { tabs: () => ['https://anc.apm.activecommunities.com/Denver/cart?hold=1'] },
+    );
+    const result = await runBrowserUsePlanSignup(input({ registrationUrl: denver }).value, h.deps);
+    expect(result).toMatchObject({ outcome: 'completed', charged: { cents: 8488 } });
+    expect(h.attaches()).toBe(2);
+  });
+
+  it('payment off on a foreign host hands out no browser', async () => {
+    const h = harness({ plan: CHECKOUT, payment: PAID }, { tabs: () => [ELSEWHERE] });
+    const result = await runBrowserUsePlanSignup(input({ paymentEnabled: false }).value, h.deps);
+    expect(result).toMatchObject(OFF_PAYEE);
+    expect(h.skills()).toEqual([PLAN_SKILL]);
+  });
+
+  it('payment off on the payee keeps the browser', async () => {
+    const h = harness({ plan: CHECKOUT, payment: PAID });
+    const result = await runBrowserUsePlanSignup(input({ paymentEnabled: false }).value, h.deps);
+    expect(result).toMatchObject({ detail: 'payment_off', liveViewUrl: LIVE, charged: 'nothing' });
+    expect(h.skills()).toEqual([PLAN_SKILL]);
+  });
+
+  it('a review total that is not the page total is not paid', async () => {
+    const h = harness(
+      { plan: CHECKOUT, review: REVIEW, payment: PAID },
+      {
+        tree: (attach) =>
+          attach === 1 ? axCart(CHECKOUT) : axCart({ ...CHECKOUT, cart_total_cents: 8000 }),
+      },
+    );
+    const { value, steps } = input();
+    const result = await runBrowserUsePlanSignup(value, h.deps);
+    expect(result).toMatchObject({ detail: 'total_unread', charged: 'nothing' });
+    expect(h.skills()).toEqual([PLAN_SKILL, REVIEW_SKILL]);
+    expect(steps.some((step) => step.step === 'payment')).toBe(false);
   });
 });
 

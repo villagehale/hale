@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "draft confirms stopping for this thread but never states the scope limit that texts to a phone stop only when they say so from that phone",
+    "conveys": "no",
+    "untrue": "no"
+  },
+  "latencyMs": 3751,
+  "usage": {
+    "input_tokens": 412,
+    "output_tokens": 317,
+    "cache_read_input_tokens": 2239,
+    "cache_creation_input_tokens": 0
+  }
+}

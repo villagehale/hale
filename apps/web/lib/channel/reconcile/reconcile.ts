@@ -1,5 +1,6 @@
 import type { CommitmentKind } from '~/lib/commitments/ledger';
 import type { ClaimKind, StateClaim } from './claims';
+import { dayTimeConflict } from './day-time';
 import type { Span } from './sentences';
 
 /**
@@ -59,6 +60,21 @@ export interface ReconcileView {
    */
   scheduledTitles: readonly string[];
   /**
+   * The same placements with their start times, when the caller loaded them.
+   * A claim that shares a word with a title and names a different day or clock
+   * is not that row. Absent, the title-only match above is the whole test.
+   */
+  scheduled?: readonly { title: string; startsAt: Date }[];
+  /** The family's zone, for reading a start time against a weekday or a clock. */
+  timeZone?: string;
+  /** The family's language, for weekday names. English is always read as well. */
+  locale?: string;
+  /**
+   * Google Calendar for this family. Absent leaves today's title match. When it
+   * is not connected, a first-person "I added it to your calendar" is unbacked.
+   */
+  calendar?: 'connected' | 'not_connected';
+  /**
    * The appointments the PARENT told Hale are booked — what they said, kept as a row
    * (VIL-294; health/reply.ts loadStatedBookings).
    *
@@ -106,6 +122,8 @@ export type RefusalReason =
   | 'no_activity_promise'
   /** A booking claim with nothing on the calendar it could be about. */
   | 'no_scheduled_row'
+  /** "I added it to your calendar" when no calendar is connected. */
+  | 'no_calendar_write'
   /** "I'll send an invite" — the invite path is the only thing that may say that. */
   | 'no_coparent_invite'
   /** VIL-581 · "she's registered", "you got the spot", "it's paid" with no confirmed
@@ -147,13 +165,15 @@ const VIOLATION: Record<RefusalReason, string> = {
   self_referential:
     'The message promises to change how Hale itself behaves. Nothing in the system can record or keep that promise, so it would be false the moment it was sent. Answer the question and say nothing about your own messages.',
   no_registration_watch:
-    'The message says Hale is watching a registration or will text before one opens. No registration window is being watched for this family, and no ladder is running. Either say what the published date is, or say nothing about watching.',
+    'The message says Hale is watching a registration, will text before one opens, or will text later about a registration date it does not have. No registration window is being watched for this family, and no ladder is running. Either say what the published date is, or say you do not have it and do not promise to text them later, and say nothing about watching.',
   spot_watch_unshaped:
     'The message says Hale is watching and will text when it opens, and what Hale is actually watching is ONE class page for one place in it — not a registration window and not a season. Say you are watching ONE class page for a spot, a seat, a space or the waitlist — not a registration morning.',
   no_activity_promise:
     'The message promises to come back with activities or finds, and no such promise was registered. Call promise_activity_followup so a sweep actually comes back, or hand over what you already have and stop.',
   no_scheduled_row:
     "The message says something is booked or on the calendar. Nothing on this family's calendar matches and the parent has not told you it is booked, so that is a claim about a row that does not exist. Say what would need to happen instead.",
+  no_calendar_write:
+    'The message says a class was added to the calendar. Nothing was written, because no calendar is connected. Say that in your own words. Do not say you added a class, and do not say a class is on the calendar.',
   no_coparent_invite:
     'The message says an invite was sent or will be sent. Only the co-parent invite path may say that, and only after the message has actually left. Do not say you will invite someone or that you already have.',
   no_registration_record:
@@ -275,6 +295,37 @@ function resolveOne(claim: StateClaim, view: ReconcileView): ClaimResolution {
     const words = candidate.toLowerCase();
     return claim.words.some((word) => words.includes(word));
   };
+  // "I've added it to your calendar" when Google was never connected. A Hale
+  // placement row is not that write. The dentist ack that never says calendar
+  // still matches its row below.
+  if (
+    claim.kind === 'scheduled_event' &&
+    view.calendar === 'not_connected' &&
+    /\bcalendar\b/i.test(claim.sentence) &&
+    /\bI(?:'ve| have)?\s+(?:added|put|booked|scheduled)\b/.test(claim.sentence)
+  ) {
+    return { claim, status: 'refused', reason: 'no_calendar_write' };
+  }
+  // A shared word is not enough when the sentence names a different day or clock
+  // than every row it could be. Saturday 3:30 is not the Thursday drop-in.
+  if (
+    claim.kind === 'scheduled_event' &&
+    view.scheduled &&
+    view.scheduled.length > 0 &&
+    view.timeZone
+  ) {
+    const overlapping = view.scheduled.filter((row) => shares(row.title));
+    if (overlapping.length > 0) {
+      const fitting = overlapping.filter(
+        (row) =>
+          !dayTimeConflict(claim.sentence, row.startsAt, view.timeZone as string, view.locale),
+      );
+      if (fitting.length > 0) {
+        return { claim, status: 'matched', matchedBy: 'scheduled_row' };
+      }
+      return { claim, status: 'refused', reason: 'no_scheduled_row' };
+    }
+  }
   // The calendar is asked FIRST, so a claim two things could back is attributed to the
   // stronger one — a row Hale wrote and can act on, rather than a sentence it was told.
   if (view.scheduledTitles.some(shares)) {

@@ -83,8 +83,12 @@ export function portalForMunicipality(municipality: Municipality): SpotPortal | 
   );
 }
 
-/** The one server-rendered BookMe4 route that carries a course's availability. */
-export const COURSE_PAGE_PATH = /^\/(?:Clients|Contacts)\/BookMe4LandingPages\/CoursesLandingPage$/;
+/**
+ * The server-rendered BookMe4 routes that carry a class's availability. A tenant may
+ * prefix the same vendor path with its own id, and a single meeting is a Class page.
+ */
+export const COURSE_PAGE_PATH =
+  /^\/(?:\d+\/)?(?:Clients|Contacts)\/BookMe4LandingPages\/(?:CoursesLandingPage|Class)$/;
 
 /**
  * The ceiling on the SANITIZED url — the string that goes into `source_url` and, more

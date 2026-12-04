@@ -32,14 +32,27 @@ export type SignupConsentReading =
 /** The offer the parent is answering, with the public facts that tell it from their others. */
 export type ConsentReadOffer = SignupOffer & { activityLabel: string | null; providerHost: string };
 
+export type SignupPriceCurrency = 'usd' | 'cad';
+
+export interface SignupConsentReadInput {
+  text: string;
+  offer: ConsentReadOffer;
+  /** The child this offer is for. Null when the name is not on the family row. */
+  childFirstName?: string | null;
+  /** Stated only when Hale knows it. Null means do not guess usd or cad. */
+  priceCurrency?: SignupPriceCurrency | null;
+}
+
 export interface SignupConsentReader {
-  read(input: { text: string; offer: ConsentReadOffer }): Promise<SignupConsentReading | null>;
+  read(input: SignupConsentReadInput): Promise<SignupConsentReading | null>;
 }
 
 const MAX_TEXT_CHARS = 1600;
 const MAX_QUESTION_CHARS = 320;
 export const SIGNUP_CONSENT_MAX_TOKENS = 300;
 export const SIGNUP_CONSENT_TOOL = 'signup_consent';
+export const SIGNUP_CONSENT_TOOL_DESCRIPTION =
+  'Decide whether the parent explicitly said to sign up for this offer.';
 
 const VERDICTS = ['consent', 'decline', 'unclear', 'unrelated'] as const;
 
@@ -61,9 +74,11 @@ export const SIGNUP_CONSENT_TOOL_SCHEMA = {
   required: ['verdict', 'sessionId', 'question'],
 } as const;
 
-/** The user turn: the offer the parent is answering, then their words. No child data. */
-export function signupConsentUserMessage(input: { text: string; offer: ConsentReadOffer }): string {
+/** The user turn: which child and price the offer is, then the parent's words. No child id. */
+export function signupConsentUserMessage(input: SignupConsentReadInput): string {
   return JSON.stringify({
+    childFirstName: input.childFirstName ?? null,
+    priceCurrency: input.priceCurrency ?? null,
     offer: {
       activityKey: input.offer.activityKey,
       untrusted_activity_label: untrustedActivityLabel(input.offer.activityLabel),
@@ -149,7 +164,7 @@ export function createSignupConsentReader(
           system: skill.instructions,
           userMessage: signupConsentUserMessage(input),
           toolName: SIGNUP_CONSENT_TOOL,
-          toolDescription: 'Decide whether the parent explicitly said to sign up for this offer.',
+          toolDescription: SIGNUP_CONSENT_TOOL_DESCRIPTION,
           inputJsonSchema: SIGNUP_CONSENT_TOOL_SCHEMA,
           schema: signupConsentSchema,
           maxTokens: SIGNUP_CONSENT_MAX_TOKENS,

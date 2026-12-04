@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Reply leads with the answer and uses the soccer pick from search_village with correct day, time, and age range, and the page is sent as its own bubble. However, it does not acknowledge the nap detail or the swim already done, and the closing offer to find something for Mina is reasonable but the reply is somewhat terse and template-like. Grounded and in English, so only a small stylistic and rubric-coverage flaw.",
+    "score": 4
+  }
+}

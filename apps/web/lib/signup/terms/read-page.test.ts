@@ -56,6 +56,15 @@ describe('readProgramTerms', () => {
     expect(got.age.fit).toBe('in_band');
   });
 
+  it('reads a class page under a tenant prefix from classId', async () => {
+    const url = `https://tenant.example.com/23453/Clients/BookMe4LandingPages/Class?classId=${courseId}`;
+    const got = await readProgramTerms(
+      { ...input, registrationUrl: url },
+      { fetchBody: fetched(markham), reader: scripted(blank) },
+    );
+    expect(got.read).toBe('course_model');
+  });
+
   it('drops a refund quote that is not on the page', async () => {
     const reader = scripted({ ...blank, refund_quote: 'Full refund any time, no questions' });
     const got = await readProgramTerms(input, { fetchBody: fetched(markham), reader });
@@ -127,12 +136,45 @@ describe('readProgramTerms', () => {
       expect(got.prerequisite).toEqual({ required: 'yes', quote: null });
     });
 
-    it('words that were read and name none keep the model\'s no (control)', async () => {
+    it("words that were read and name none keep the model's no (control)", async () => {
       const got = await readProgramTerms(input, {
         fetchBody: fetched(markham),
         reader: scripted(blank),
       });
       expect(got.prerequisite).toEqual({ required: 'no', quote: null });
+    });
+
+    it('a claimed prerequisite whose quote is not on the page is unknown, and the guessed price is not a rate', async () => {
+      const got = await readProgramTerms(input, {
+        fetchBody: fetched(markham),
+        reader: scripted({
+          ...blank,
+          prerequisite: 'required',
+          prerequisite_quote: 'Must have completed Level 1.',
+          prices: [{ quote: 'Fee: $1.00', rate: 'flat', cents: 100 }],
+        }),
+      });
+      expect(got.prerequisite).toEqual({ required: 'unknown', quote: null });
+      expect(got.rates).toEqual([
+        { rate: 'resident', cents: 8488 },
+        { rate: 'non_resident', cents: 9760 },
+      ]);
+    });
+
+    it('a prerequisite the page itself states replaces the course model no (control)', async () => {
+      const page = markham.replace('</body>', '<p>Must have completed Level 1.</p></body>');
+      const got = await readProgramTerms(input, {
+        fetchBody: fetched(page),
+        reader: scripted({
+          ...blank,
+          prerequisite: 'required',
+          prerequisite_quote: 'Must have completed Level 1.',
+        }),
+      });
+      expect(got.prerequisite).toEqual({
+        required: 'yes',
+        quote: 'Must have completed Level 1.',
+      });
     });
   });
 

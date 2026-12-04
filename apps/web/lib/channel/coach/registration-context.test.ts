@@ -211,7 +211,7 @@ describe('the coach registration context', () => {
     expect(asked).toBe(false);
   });
 
-  it('leaves a live-page city row out unless this family is watching that window', async () => {
+  it('never speaks a live-page row clock, even when this family is watching that window', async () => {
     const catalog = haltonHillsFall();
     const livePage = {
       ...catalog,
@@ -241,7 +241,8 @@ describe('the coach registration context', () => {
       TZ,
       NOW,
     );
-    expect(shown.some((window) => window.opensFor.includes('6:43'))).toBe(true);
+    expect(shown.map((window) => window.opensFor)).toEqual(['Sep 1, 7:00 a.m.']);
+    expect(JSON.stringify(shown)).not.toContain('6:43');
 
     let askedOwnCity = false;
     const onlyCache = await loadRegistrationWindows(

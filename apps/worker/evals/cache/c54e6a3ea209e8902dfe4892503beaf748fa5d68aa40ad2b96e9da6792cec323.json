@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011ChgAtt12EDoFkB4FG1xuH",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS0ggKEAgUGAI4AUIIdGhpbmtpbmcSDNrEuSMUia90sJh/oBoMNUK5tsGCmGCh7978IjBeNObeokNTkWIHZIDZR5i2W62yztTJSCvdkGBe/DzQYqCBwTBBEl2GkwTvXVqmeHwq7wd3+Lhk4CLH6/7RRSruxdTJqLK9pv7LrqcuxnZpSfJpBUXvQ3628O12OxSwgs9o7cafOoXxKecBLoPtmexTVKBJ1eO0fQX7RVNj7Lceu3LYqUJU39GpWzczQgkFJ18RX8GGJxtIKbHoB5hAkCwctu/GMqFFmMxRrxGQP+N9TnDsNf13XiJh+eyzbX4bnCh0K7uclNWTQQjhr5cP6VyVP2TMmG//UGr+5D00xBRaWh5w5J40CmrFUFLQa+MDzztNJ+W82W1hkd2rcS6lZOLdM0/55Zj1He0bnxL/dEOUug1Mmtwvxz3WPVs41+/eniY0UBRn2LCSIh0vut2SQe5guWxVte89za42wCtxVqedsVvDEw0r1hjOjOvqKYLl6dS0+U7bsOaN/Z4OMwc/C+LI3m4y8e+oxdJL4rsa9SX0I6tuGRoEvmkCcN3TKvHKL4BTjeOg14vEF/3PyDdRnU04mLA0qbn8L2M+LcnBPhjn/DgdtYUqRqZxcYMXIIilEYvSWm3I7qS8acBJ2MhVPEqOnjsrSaf9uxDmf3ArvHafk5vkltWDS+Py7/XTu/NpvFTGyrQcdKI4B3IkXCdQ5tg49wpjpy22yuk4RqGWc+jOIpYDxgWBeYMrUeJxp6ozjiQ1WPWqj09xZ8CrFDU1mXTuxQhmLtJm8NBHu7XDKtbvcavsUhmw+oyWgnAIvk5GwDqErAI0B3EX3xTOFKTDAc05Q/vwqNhCq1hPTqItMhC0DjC3et6Ij954R/gppDB5KaYiDJ94lP+/xbBbzC646UGhxQqsu3ubB45h2KoJ0S6xoKw17nsZP6tjpHUhVYBIwskBb6uYBfvRyB4yzVul/U6HbmVg4FBVAotELXVTSHeHZ8n6RqkEAaomCIArJ4Zcahe/OmUKH8ooTXpe1+fjMQaTtosnJ8boA7pCROjdf4Bs7vD2E0tq9J3K9HjZaNPq04VJMsol2BPUbHQzmomx0rHD4BF4xbNti2vJhteUVxzL+uoVO4FQDDxUv/9QKBTJCTAJrPqgSR1Ws4F3oABIJgqopOErQ+sA5oQ5n3nRPvcrX7XOD+G+rQxNls0SJBBw6PU93Z2PdVdb/xPOrhlGx4zaK3uxu+XB2IfCbNa5PApYB43GwISfq98VmvEmEdooRkPAnjI991/jcn4gptMp/cCCZTdqGlcfX3//1vTqrmQoPLjyd5BT0lc8gZaDcdk8mkJjdaQhCzfAgKk7u4F3NeBgq5CkEZrewdhlbeHOR4XwQyFEP7bKZlhZLXg7Y1G8B/uVpNWgTsDpfnhEIMM41CLsoHOJ+5n+KqMilX5JMRUHoNMsOtDpwcGCX+3BcjsBfdvPxhgB"
+      },
+      {
+        "type": "text",
+        "text": "Nothing parent-and-tot is on this week that I can see. Closest is Preschool swim, Saturdays, with the session starting in January, for ages 2 to 4. That fits Jonah but not Mina. [link-5aaba3]\n\nWant me to keep an eye out for a swim that works for Mina's age?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 5567,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 5567,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 256,
+      "output_tokens_details": {
+        "thinking_tokens": 153
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3068
+}

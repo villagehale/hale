@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Quick check before I connect your Gmail: was that you allowing access, with your own Google account? If so, I'll go ahead and connect it. If it was anyone else, or someone else's account, I'll leave it alone and nothing gets connected."
+  },
+  "latencyMs": 1797,
+  "usage": {
+    "input_tokens": 441,
+    "output_tokens": 83,
+    "cache_read_input_tokens": 1505,
+    "cache_creation_input_tokens": 0
+  }
+}

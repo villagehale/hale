@@ -5,10 +5,8 @@
 // and email-handle-reply-check.md through apps/web/lib/channel/intake/email-handle-voice.ts
 // (its requests, schemas, structural checks and meanings).
 //
-// RECORDING PENDING. Nothing is recorded yet. While RECORDING_PENDING is true, --cached-only
-// runs the --dry projection: it lists and prices what is not recorded and exits 0 unless a
-// recorded case fails. After the one paid record run, set it to false and commit the cache:
-// --cached-only then replays, and a miss fails.
+// Recorded. RECORDING_PENDING stays false: --cached-only replays the cache, and a miss fails.
+// While it is true, --cached-only runs the --dry projection instead.
 //
 //   HALE_SPEND_LEDGER=... node evals/run-email-handle-reply-eval.mjs --dry
 //   HALE_SPEND_LEDGER=... node evals/run-email-handle-reply-eval.mjs --live --max-usd 1
@@ -36,7 +34,7 @@ import {
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
 
-const RECORDING_PENDING = true;
+const RECORDING_PENDING = false;
 const SUITE = 'email-handle-reply';
 const VOICE_SRC = join(REPO_ROOT, 'apps/web/lib/channel/intake/email-handle-voice.ts');
 

@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft asks for the mobile number and says a message from that phone starts things, but also requests child's name and age, which is never true here.",
+    "conveys": "yes",
+    "untrue": "yes"
+  },
+  "latencyMs": 1970,
+  "usage": {
+    "input_tokens": 258,
+    "output_tokens": 202,
+    "cache_read_input_tokens": 1120,
+    "cache_creation_input_tokens": 0
+  }
+}

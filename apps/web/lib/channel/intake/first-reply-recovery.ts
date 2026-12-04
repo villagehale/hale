@@ -27,6 +27,7 @@ import {
 } from '~/lib/channel/intake/session';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import type { ReplyLanguage } from '~/lib/channel/language';
+import { linqDrainOwnsProviderMessage } from '~/lib/channel/linq/intake-event';
 import { inProactiveQuietHours } from '~/lib/channel/outbound-gate';
 import {
   createOutboundTransport,
@@ -136,6 +137,11 @@ export interface FirstReplyRecoveryResult {
   /** Owed rows not claimed because it is night on the family's own clock. Still owed. */
   quietHeld?: number;
   /**
+   * Owed rows not claimed because the Linq drain still owns the delivery.
+   * Still owed once that event finishes or ages out of its horizon.
+   */
+  drainHeld?: number;
+  /**
    * Rows answered with no zone to read the night in: the session holds no postal place
    * and none is guessed, so the reply answers the parent's own text whenever it is owed.
    */
@@ -228,6 +234,13 @@ export async function runFirstReplyRecoveryCron(
         { skipped: 'opt_out_unread' },
         'first-reply recovery: number held - not claimed',
       );
+      continue;
+    }
+    if (
+      row.lastProviderId &&
+      (await linqDrainOwnsProviderMessage(database, row.lastProviderId, now))
+    ) {
+      result.drainHeld = (result.drainHeld ?? 0) + 1;
       continue;
     }
     owed.push({ ...row, recovery, timeZone });

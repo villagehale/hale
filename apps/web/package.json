@@ -10,6 +10,7 @@
     "lint": "biome lint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "activenet:matrix": "vitest run lib/signup/journey/activenet/portal.test.ts lib/signup/journey/activenet/matrix.test.ts",
     "test:e2e": "playwright test",
     "test:smoke": "playwright test --config playwright.smoke.config.ts",
     "live:onboarding": "LIVE=1 HALE_LLM_NO_STREAM=1 vitest run lib/channel/intake/onboarding-live.test.ts",
@@ -24,6 +25,8 @@
     "stripe:promo-lockdown": "tsx scripts/stripe-promo-lockdown.ts",
     "stripe:refund-family": "tsx scripts/stripe-refund-family.ts",
     "signup:stop-plans": "tsx scripts/stop-signup-plans.ts",
+    "auto-registration:dry-run": "tsx scripts/auto-registration-dry-run.ts",
+    "signup:journey-matrix": "tsx scripts/signup-journey-matrix.ts",
     "meta:test-purchase": "tsx scripts/meta-test-purchase.ts",
     "clean": "rm -rf .next .turbo *.tsbuildinfo"
   },
