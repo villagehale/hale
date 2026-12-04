@@ -28,12 +28,13 @@ function read(
   raw: string,
   host = 'townofmilton.perfectmind.com',
   season: ReturnType<typeof winterRegistrationWindow> | null = winterRegistrationWindow(NOW),
+  cycleLabel = 'Winter 2027',
 ) {
   return readPortalLoginSchedule(raw, {
     sourceUrl: URL,
     checkedAt: NOW,
     host,
-    cycleLabel: 'Winter 2027',
+    cycleLabel,
     season,
   });
 }
@@ -81,6 +82,33 @@ describe('readPortalLoginSchedule', () => {
     expect(sentence).toContain('non-residents Thu Dec 3 at 7 a.m.');
     expect(sentence).toContain(URL);
     expect(sentence).not.toMatch(/12:00 a\.m\.|midnight/i);
+  });
+
+  it('reads the season that comes first in the label, including autumn as fall', () => {
+    const yearFirst = read(
+      MILTON_LOGIN_JSON,
+      'townofmilton.perfectmind.com',
+      winterRegistrationWindow(NOW),
+      '2027 Winter',
+    );
+    expect(yearFirst.status).toBe('verified');
+
+    const fallHeading = MILTON_LOGIN_HTML.replace('2027 Winter', '2027 Fall');
+    const autumn = read(
+      JSON.stringify({ customContentElementContent: fallHeading }),
+      'townofmilton.perfectmind.com',
+      winterRegistrationWindow(NOW),
+      'Autumn 2027',
+    );
+    expect(autumn.status).toBe('verified');
+
+    const fallFirst = read(
+      MILTON_LOGIN_JSON,
+      'townofmilton.perfectmind.com',
+      winterRegistrationWindow(NOW),
+      'Fall 2026 and Winter 2027',
+    );
+    expect(fallFirst).toMatchObject({ status: 'unverified', reason: 'no_dates_for_cycle' });
   });
 
   it('does not invent a midnight when the opening line prints no clock', () => {

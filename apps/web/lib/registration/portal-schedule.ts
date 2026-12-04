@@ -1,3 +1,4 @@
+import { namesAny } from '@hale/types';
 import type { OfficialSite } from './city/official-site';
 import { stripHtml } from './fetch';
 import type { LiveRegistrationDate, LiveRegistrationReading } from './live-reading';
@@ -112,21 +113,20 @@ function portalClockZone(host: string): string | null {
   return PORTAL_CLOCK_ZONE[host.toLowerCase().replace(/\.$/, '')] ?? null;
 }
 
-const SEASON_WORDS = new Set(['winter', 'spring', 'summer', 'fall', 'autumn']);
+const SEASONS = ['winter', 'spring', 'summer', 'fall', 'autumn'] as const;
 
-function tokens(text: string): string[] {
-  return text
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((word) => word.length > 0);
-}
-
+/**
+ * Season and year in the cycle the parent asked about. The season is a whole
+ * word through {@link namesAny}, the one matcher, so this file does not split
+ * the label the way that matcher does. The first season word in the label wins.
+ */
 function askedCycle(cycleLabel: string): { season: string; year: string } | null {
-  const parts = tokens(cycleLabel);
-  const season = parts.find((word) => SEASON_WORDS.has(word));
-  const year = parts.find((word) => /^20\d{2}$/.test(word));
+  const words = cycleLabel.split(/[^A-Za-z0-9]+/).filter((word) => word.length > 0);
+  const season = words.find((word) => namesAny(word, SEASONS));
+  const year = words.find((word) => /^20\d{2}$/.test(word));
   if (!season || !year) return null;
-  return { season: season === 'autumn' ? 'fall' : season, year };
+  const name = season.toLowerCase();
+  return { season: name === 'autumn' ? 'fall' : name, year };
 }
 
 function wallClock(hourText: string, minuteText: string, mer: string): string | null {
