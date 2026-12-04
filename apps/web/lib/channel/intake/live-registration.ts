@@ -1,0 +1,221 @@
+import type { Database } from '@hale/db';
+import type { ReplyLanguage } from '~/lib/channel/language';
+import { matchPostalToken } from '~/lib/channel/off-domain/place';
+import { recMorningAsksOpeningDate, resolveRecMorningWhere } from '~/lib/channel/rec-morning/match';
+import { sharedRecMorningReader } from '~/lib/channel/rec-morning/read';
+import { speak } from '~/lib/channel/spoken-line';
+import { CRON_SWEEP_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
+import { winterCycleLabel } from '~/lib/registration/city/cycle';
+import { ownCityAskLookupKilled } from '~/lib/registration/city/flag';
+import { lookupCityRegistration } from '~/lib/registration/city/lookup';
+import { type OwnCity, ownCityOfRow } from '~/lib/registration/city/place';
+import {
+  latestCityReading,
+  recordCityReading,
+  recordUnfinishedLookup,
+} from '~/lib/registration/city/store';
+import { cityLookupDeps } from '~/lib/registration/city/sweep';
+import type { LiveCityLookup } from '~/lib/registration/live-answer';
+import {
+  liveOpeningSentence,
+  livePageStatesNoDate,
+  rememberLiveWindows,
+  windowsFromReading,
+} from '~/lib/registration/live-window';
+
+/**
+ * VIL-943 · a registration-date question during intake is answered from the same
+ * live page the coach reads (VIL-684 / VIL-939), for the district the postal code
+ * names. The hand catalog is not the source. A lookup that does not finish is
+ * not "not posted": that sentence is what a failed web search used to send.
+ *
+ * `live-answer.ts` is left to the coach (and to VIL-944). This is the intake
+ * door onto the same store, lookup, and sentence.
+ */
+
+export interface IntakeLiveRegistrationPort {
+  database: Database;
+  lookup: LiveCityLookup;
+}
+
+export type IntakeLiveRegistration =
+  | { status: 'answered'; body: string }
+  /** The page was not read, or it was not this question. The caller must not say "not posted". */
+  | { status: 'silent' }
+  /** Not this city's opening. The caller may look somewhere else. */
+  | { status: 'not_this' };
+
+/** The coach's opening-date shape, from the postal already on the turn. */
+export function intakeAsksLiveOpening(parentWords: string, postal: string): boolean {
+  return recMorningAsksOpeningDate(
+    parentWords,
+    resolveRecMorningWhere({
+      city: null,
+      postal,
+      country: null,
+      province: null,
+      timeZone: null,
+    }),
+  );
+}
+
+/** The ask-path lookup. Unset does not kill it; only an explicit trimmed `false` does.
+ * No key means the lookup is absent, and the caller says so. */
+export function intakeRegistrationLookup(): LiveCityLookup {
+  return async (database, place, cycleLabel, now) => {
+    if (!process.env.ANTHROPIC_API_KEY) return null;
+    return lookupCityRegistration(
+      cityLookupDeps(
+        budgetedAnthropic(CRON_SWEEP_CLIENT_OPTIONS, { stage: 'registration' }),
+        database,
+      ),
+      place,
+      cycleLabel,
+      now,
+    );
+  };
+}
+
+async function placeFromPostal(postal: string): Promise<OwnCity | null> {
+  const token = matchPostalToken(postal);
+  if (token === null) return null;
+  const own = await ownCityOfRow({
+    country: token.countryName,
+    province: null,
+    city: null,
+    postalCode: postal,
+    areaCoarse: null,
+  });
+  if (own.status === 'known') return own.place;
+  // A postal code that spans two mornings is still this city. The sentence asks
+  // which part, and no single morning is stored as theirs.
+  if (own.reason === 'district_ambiguous') return { ...own.place, residencyKnown: false };
+  return null;
+}
+
+async function speakOpening(
+  parentWords: string,
+  sentence: string,
+  language: ReplyLanguage | null,
+  verbatim: string[],
+): Promise<string | null> {
+  const body = await speak({
+    purpose: 'rec_morning',
+    language,
+    facts: { answer: sentence, parentWords },
+    verbatim,
+  });
+  if (!body) {
+    console.error(
+      { outcome: 'registration_unwritten' },
+      'intake registration: no model-written reply from the live page',
+    );
+    return null;
+  }
+  return body;
+}
+
+/**
+ * The live opening for this postal, or why there is nothing to send.
+ * A fresh verified reading is spoken as stored. A stale or missing one is
+ * looked up now. Dates come off the page, then the reading is kept as
+ * last-known state so the next ask does not search again while it is fresh.
+ */
+export async function readIntakeLiveRegistration(
+  port: IntakeLiveRegistrationPort,
+  input: {
+    postal: string;
+    parentWords: string;
+    language: ReplyLanguage | null;
+    now: Date;
+    familyId: string | null;
+    parentUserId: string | null;
+  },
+): Promise<IntakeLiveRegistration> {
+  if (ownCityAskLookupKilled()) {
+    console.info(
+      { outcome: 'registration_ask_lookup_killed' },
+      'intake registration ask lookup killed',
+    );
+    return { status: 'silent' };
+  }
+  const place = await placeFromPostal(input.postal);
+  if (place === null) return { status: 'not_this' };
+  const reading = await sharedRecMorningReader()({
+    text: input.parentWords,
+    facts: `${place.city} registration opening`,
+    language: input.language,
+  });
+  if (reading !== 'answers') {
+    console.info(
+      { reading: reading ?? 'read_failed' },
+      'intake registration: own city opening not asked',
+    );
+    return { status: 'not_this' };
+  }
+
+  const cycle = winterCycleLabel(input.now);
+  let stored = await latestCityReading(port.database, place, cycle);
+  const fresh = stored !== null && stored.reverifyAt.getTime() > input.now.getTime();
+  if (!fresh) {
+    const lookup = await port.lookup(port.database, place, cycle, input.now);
+    if (lookup === null) {
+      console.info(
+        { outcome: 'registration_live_unread', reason: 'no_reader' },
+        'intake registration live lookup unavailable',
+      );
+      return { status: 'silent' };
+    }
+    if (lookup.status === 'retry') {
+      await recordUnfinishedLookup(port.database, place, cycle, lookup.reason, input.now);
+      console.info(
+        { outcome: 'registration_live_unfinished', reason: lookup.reason },
+        'intake registration lookup did not finish',
+      );
+      return { status: 'silent' };
+    }
+    await recordCityReading(port.database, place, cycle, lookup, input.now);
+    stored = await latestCityReading(port.database, place, cycle);
+  }
+
+  if (stored?.status === 'verified') {
+    const sentence = liveOpeningSentence(place, cycle, stored.reading, input.now);
+    if (!sentence) {
+      console.info(
+        { outcome: 'registration_no_sentence' },
+        'intake registration: the page states no opening for this district',
+      );
+      return { status: 'silent' };
+    }
+    if (input.familyId && input.parentUserId) {
+      try {
+        await rememberLiveWindows(port.database, windowsFromReading(place, cycle, stored.reading), {
+          familyId: input.familyId,
+          parentUserId: input.parentUserId,
+        });
+      } catch (err) {
+        console.error(
+          {
+            outcome: 'registration_window_unremembered',
+            err: err instanceof Error ? err.name : 'unknown',
+          },
+          'intake registration window from the live page was not stored',
+        );
+      }
+    }
+    const body = await speakOpening(input.parentWords, sentence, input.language, [
+      stored.reading.sourceUrl,
+    ]);
+    return body === null ? { status: 'silent' } : { status: 'answered', body };
+  }
+  if (stored?.status === 'not_found') {
+    const body = await speakOpening(
+      input.parentWords,
+      livePageStatesNoDate(place.city, cycle),
+      input.language,
+      [],
+    );
+    return body === null ? { status: 'silent' } : { status: 'answered', body };
+  }
+  return { status: 'silent' };
+}
