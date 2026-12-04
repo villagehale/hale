@@ -775,8 +775,11 @@ export function buildChannelCoachTools(args: ChannelCoachToolArgs): RegisteredTo
     handler: async (input, ctx) => {
       const timeZone = await reader.timeZone(familyId);
       refuseMismatchedWeekday(input, timeZone, 'propose_calendar_add');
-      refuseParentWeekday(args.parentWords, input.weekday, 'propose_calendar_add');
+      // A page in hand owns the day. The parent weekday check is for a draft
+      // with no page, so a photo of Friday is refused as not on the page
+      // rather than as a different day the parent named.
       if (args.photoDate) return askAboutPageDate(args.photoDate, input);
+      refuseParentWeekday(args.parentWords, input.weekday, 'propose_calendar_add');
       const startsAt = zonedLocalInstant(input.date, input.time, timeZone);
       // A start that has already passed is not an offer (VIL-410). The model reads the
       // refusal and can say so; nothing is drafted.

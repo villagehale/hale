@@ -110,7 +110,7 @@ export function parentWeekdayViolation(
   tool: string,
 ): string | null {
   const named = weekdaysNamedIn(parentText);
-  if (named.length !== 1 || named[0] === weekday) return null;
   const asked = named[0];
+  if (asked === undefined || named.length !== 1 || asked === weekday) return null;
   return `The parent named ${FULL_NAME[asked]} in this message. Call ${tool} again for ${FULL_NAME[asked]}, not ${FULL_NAME[weekday]}.`;
 }
