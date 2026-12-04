@@ -10,3 +10,34 @@ process.env.NODE_ENV ??= 'test';
 // a live key back.
 // biome-ignore lint/performance/noDelete: process.env only unsets with delete
 delete process.env.ANTHROPIC_API_KEY;
+// A shell export must not flip the suite onto Bedrock or a different grader.
+// biome-ignore lint/performance/noDelete: process.env only unsets with delete
+delete process.env.LLM_PROVIDER;
+// biome-ignore lint/performance/noDelete: process.env only unsets with delete
+delete process.env.EVAL_LLM_PROVIDER;
+// biome-ignore lint/performance/noDelete: process.env only unsets with delete
+delete process.env.EVAL_GRADER_MODEL;
+// biome-ignore lint/performance/noDelete: process.env only unsets with delete
+delete process.env.BEDROCK_INFERENCE_GEO;
+for (const key of [
+  'MODEL_ROUTES',
+  'EVAL_GRADER_PROVIDER',
+  'EVAL_GEMINI_MODEL',
+  'EVAL_GEMINI_PRO_MODEL',
+  'TRIAGE_RELEVANCE_MIN_CONFIDENCE',
+  'GEMINI_API_KEY',
+  'OPENAI_COMPAT_BASE_URL',
+  'OPENAI_COMPAT_MODEL',
+]) {
+  delete process.env[key];
+}
+for (const key of Object.keys(process.env)) {
+  if (
+    key.startsWith('MODEL_ROUTE_') ||
+    key.startsWith('MODEL_FALLBACK_') ||
+    key.startsWith('MODEL_ESCALATE_') ||
+    key.startsWith('BEDROCK_AWS_')
+  ) {
+    delete process.env[key];
+  }
+}

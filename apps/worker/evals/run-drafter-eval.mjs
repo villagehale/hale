@@ -26,11 +26,11 @@ import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import Anthropic from '@anthropic-ai/sdk';
 import { tsImport } from 'tsx/esm/api';
 import { capSdkClient } from '../../web/lib/testing/spend-cap.mjs';
 import {
   PRICE as LIST_PRICE,
+  evalClaudeClient,
   installEvalSpendCap,
   judgeLaneFor,
   liveStructuredCall,
@@ -170,7 +170,7 @@ function makeRealDrafter(lane, prompt, cachedOnly, cost) {
     }
 
     client ??= capSdkClient(
-      wrapEvalAnthropic(new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }), {
+      wrapEvalAnthropic(evalClaudeClient(), {
         suite: 'drafter',
         stage: 'drafter',
       }),
@@ -262,7 +262,7 @@ function makeJudge(model, cachedOnly, cost) {
     }
 
     client ??= capSdkClient(
-      wrapEvalAnthropic(new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }), {
+      wrapEvalAnthropic(evalClaudeClient(), {
         suite: 'drafter',
         stage: 'drafter',
       }),

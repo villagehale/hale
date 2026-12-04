@@ -1,5 +1,10 @@
-import Anthropic from '@anthropic-ai/sdk';
-import type { AgentClient } from '@hale/agent';
+import type Anthropic from '@anthropic-ai/sdk';
+import {
+  type AgentClient,
+  createClaudeClient,
+  createRoutedClient,
+  resolveTaskRoute,
+} from '@hale/agent';
 import { type HaleStage, traceAnthropic } from '~/lib/analytics/llm-trace';
 import { type NonGoogleClearance, assertClearance } from './provider-clearance';
 
@@ -79,15 +84,18 @@ export const CRON_SWEEP_CLIENT_OPTIONS = { timeout: 60_000, maxRetries: 1 } as c
 export interface AnthropicBudget {
   timeout: number;
   maxRetries: number;
+  /** Tests point this at a local server. Production leaves it unset. */
+  fetch?: typeof fetch;
 }
 
 /**
- * The ONE place `new Anthropic` may be written in apps/web — enforced by
- * no-raw-anthropic.test.ts (audit P1-7). Constructing here forces every client
- * to state its budget explicitly, because the SDK's silent defaults (600s,
- * 2 retries) are bigger than every serverless window this app runs in. Throws
- * on a missing key (rule #8 — a silent no-op client is not a client); callers
- * that legitimately run keyless check the env themselves first.
+ * The ONE web door that builds a Claude client (audit P1-7). Construction itself
+ * is createRoutedClient in @hale/agent, class parent_reply. This function forces
+ * every caller to state a budget, because the SDK's silent defaults (600s, 2
+ * retries) are bigger than every serverless window this app runs in. On the
+ * Anthropic provider a missing key throws (a silent no-op client is not a client).
+ * A Bedrock route does not require the Anthropic key here. Unset routing is the
+ * same Anthropic client as before.
  */
 /**
  * Every client this factory returns is ALSO handed through `traceAnthropic`
@@ -99,11 +107,23 @@ export function budgetedAnthropic(
   budget: AnthropicBudget,
   trace: { stage?: HaleStage } = {},
 ): Anthropic {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) {
+  if (
+    resolveTaskRoute('parent_reply', process.env, 'runtime').provider === 'anthropic' &&
+    !process.env.ANTHROPIC_API_KEY
+  ) {
     throw new Error('ANTHROPIC_API_KEY is not set');
   }
-  return traceAnthropic(new Anthropic({ apiKey, ...budget }), trace);
+  return traceAnthropic(
+    createRoutedClient({
+      taskClass: 'parent_reply',
+      apiKey: process.env.ANTHROPIC_API_KEY,
+      timeout: budget.timeout,
+      maxRetries: budget.maxRetries,
+      fetch: budget.fetch,
+      scope: 'runtime',
+    }) as Anthropic,
+    trace,
+  );
 }
 
 /** A non-Anthropic transport (VIL-556): built only for a minted clearance, checked
@@ -117,7 +137,14 @@ export function budgetedAiGateway(
   const apiKey = process.env.AI_GATEWAY_API_KEY ?? process.env.VERCEL_KEY ?? process.env.JEV_KEY;
   if (!apiKey) throw new Error('AI_GATEWAY_API_KEY is not set');
   return traceAnthropic(
-    new Anthropic({ apiKey, baseURL: 'https://ai-gateway.vercel.sh', ...budget }),
+    createClaudeClient({
+      apiKey,
+      baseURL: 'https://ai-gateway.vercel.sh',
+      timeout: budget.timeout,
+      maxRetries: budget.maxRetries,
+      fetch: budget.fetch,
+      scope: 'runtime',
+    }),
     trace,
   );
 }

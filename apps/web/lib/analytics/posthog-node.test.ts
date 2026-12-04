@@ -80,9 +80,8 @@ describe('one factory per client', () => {
 });
 
 describe('every Anthropic factory is traced', () => {
-  // `new Anthropic(` may only appear in these two files (no-raw-anthropic.test.ts), so
-  // checking that each construction there is handed straight to traceAnthropic covers
-  // every model call in web and worker.
+  // Construction is packages/agent/src/claude-provider.mjs. These two doors are the
+  // only production callers, and each hands the client to traceAnthropic.
   const factories = [
     join(WEB_ROOT, 'lib/pipeline/client.ts'),
     join(WEB_ROOT, '../worker/src/anthropic/client.ts'),
@@ -90,7 +89,9 @@ describe('every Anthropic factory is traced', () => {
   for (const path of factories) {
     it(`${relative(join(WEB_ROOT, '..'), path)} wraps what it constructs`, () => {
       const src = readFileSync(path, 'utf8');
-      const constructions = src.split('new Anthropic(').length - 1;
+      expect(src.includes('new Anthropic(')).toBe(false);
+      const constructions =
+        src.split('createClaudeClient(').length - 1 + (src.split('createRoutedClient(').length - 1);
       expect(constructions).toBeGreaterThan(0);
       expect(src.match(/traceAnthropic\(/g)?.length ?? 0).toBeGreaterThanOrEqual(constructions);
     });

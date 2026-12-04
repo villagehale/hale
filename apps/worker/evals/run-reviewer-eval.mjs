@@ -28,12 +28,12 @@ import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import Anthropic from '@anthropic-ai/sdk';
 import { tsImport } from 'tsx/esm/api';
 import { capSdkClient } from '../../web/lib/testing/spend-cap.mjs';
 import {
   PRICE,
   evalAnthropicRequest,
+  evalClaudeClient,
   evalSubjectClient,
   evalSubjectRequest,
   installEvalSpendCap,
@@ -89,7 +89,7 @@ const cost = {
 };
 let lazyClient;
 function getClient() {
-  lazyClient ??= wrapEvalAnthropic(new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }), {
+  lazyClient ??= wrapEvalAnthropic(evalClaudeClient(), {
     suite: 'reviewer',
     stage: 'reviewer',
   });

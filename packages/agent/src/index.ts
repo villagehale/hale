@@ -13,3 +13,41 @@ export * from './credit-alert.js';
 export * from './model-failure.js';
 export * from './garbled-text.js';
 export * from './untrusted.js';
+export {
+  BEDROCK_MODELS,
+  LlmProviderError,
+  attachModelRouting,
+  bedrockModelId,
+  createClaudeClient,
+  graderSymbol,
+  inferenceGeo,
+  resolveLlmProvider,
+} from './claude-provider.mjs';
+export type {
+  BedrockModelRow,
+  ClaudeClientOptions,
+  InferenceGeo,
+  LlmProvider,
+  LlmScope,
+  RoutedClient,
+  RoutedMessages,
+} from './claude-provider.mjs';
+export {
+  TASK_CLASSES,
+  createRoutedClient,
+  isFailoverError,
+  openAiCompatibleTarget,
+  resolveTaskFallback,
+  resolveTaskRoute,
+  triageEscalation,
+} from './model-router.mjs';
+export type { ProviderModel, TaskRoute } from './model-router.mjs';
+export {
+  DEFAULT_GEMINI_MODEL,
+  DEFAULT_GEMINI_PRO_MODEL,
+  GEMINI_LIVE_MODELS,
+  createGeminiGraderClient,
+  geminiModelForJudge,
+  geminiModelId,
+  geminiProModelId,
+} from './gemini-grader.mjs';

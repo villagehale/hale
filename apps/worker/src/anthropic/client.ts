@@ -1,4 +1,5 @@
-import Anthropic from '@anthropic-ai/sdk';
+import type Anthropic from '@anthropic-ai/sdk';
+import { createRoutedClient, resolveTaskRoute } from '@hale/agent';
 import { type HaleStage, traceAnthropic } from '../analytics/llm-trace.js';
 import { config } from '../config.js';
 
@@ -28,15 +29,20 @@ let client: Anthropic | undefined;
  * `stage` labels a call site for the LLM dashboard; the raw client stays cached once.
  */
 export function anthropicClient(stage?: HaleStage): Anthropic {
-  if (!config.ANTHROPIC_API_KEY) {
+  if (
+    resolveTaskRoute('parent_reply', process.env, 'runtime').provider === 'anthropic' &&
+    !config.ANTHROPIC_API_KEY
+  ) {
     throw new Error(
       'ANTHROPIC_API_KEY is not set. Configure it in your environment to enable agent calls.',
     );
   }
-  client ??= new Anthropic({
+  client ??= createRoutedClient({
+    taskClass: 'parent_reply',
     apiKey: config.ANTHROPIC_API_KEY,
     timeout: ANTHROPIC_TIMEOUT_MS,
     maxRetries: ANTHROPIC_MAX_RETRIES,
-  });
+    scope: 'runtime',
+  }) as Anthropic;
   return traceAnthropic(client, stage ? { stage } : {});
 }

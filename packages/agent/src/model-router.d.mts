@@ -1,0 +1,79 @@
+export const TASK_CLASSES: readonly [
+  'parent_reply',
+  'background_classify_extract',
+  'hard_reasoning_rules',
+  'vision_photos_flyers',
+  'browser_signup_agent',
+  'eval_grader',
+  'triage_relevance',
+];
+
+export interface ProviderModel {
+  provider: 'anthropic' | 'bedrock' | 'gemini' | 'openai';
+  model: string | null;
+}
+
+export interface TaskRoute extends ProviderModel {
+  source: string;
+}
+
+export function parseProviderModel(spec: string, label: string): ProviderModel;
+
+export function resolveTaskRoute(
+  taskClass: string,
+  env?: Record<string, string | undefined>,
+  scope?: 'runtime' | 'eval',
+): TaskRoute;
+
+export function resolveTaskFallback(
+  taskClass: string,
+  env?: Record<string, string | undefined>,
+): ProviderModel | null;
+
+export function triageEscalation(
+  confidence: number | null | undefined,
+  env?: Record<string, string | undefined>,
+): {
+  escalate: boolean;
+  reason: string;
+  route?: ProviderModel | null;
+  threshold?: number;
+};
+
+export function openAiCompatibleTarget(env?: Record<string, string | undefined>): {
+  endpoint: string | null;
+  model: string | null;
+};
+
+export function isFailoverError(err: unknown): boolean;
+
+export interface FailoverClient {
+  messages: {
+    create: (params: unknown, ...rest: unknown[]) => Promise<unknown>;
+    stream?: (params: unknown, ...rest: unknown[]) => unknown;
+  };
+}
+
+export function withProviderFailover(
+  primary: FailoverClient,
+  options: {
+    taskClass: string;
+    from: string;
+    fallback: ProviderModel;
+    primaryModel?: string | null;
+    log?: (line: string) => void;
+    buildFallback: () => FailoverClient;
+  },
+): FailoverClient;
+
+export function createRoutedClient(options?: {
+  taskClass?: string;
+  apiKey?: string;
+  timeout?: number;
+  maxRetries?: number;
+  fetch?: typeof fetch;
+  baseURL?: string;
+  scope?: 'runtime' | 'eval';
+  env?: Record<string, string | undefined>;
+  log?: (line: string) => void;
+}): import('@anthropic-ai/sdk').default;

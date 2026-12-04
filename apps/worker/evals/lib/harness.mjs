@@ -16,10 +16,20 @@ import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import {
+  createClaudeClient,
+  graderSymbol,
+} from '../../../../packages/agent/src/claude-provider.mjs';
+import { geminiModelForJudge } from '../../../../packages/agent/src/gemini-grader.mjs';
+import {
+  createRoutedClient,
+  resolveTaskFallback,
+  resolveTaskRoute,
+} from '../../../../packages/agent/src/model-router.mjs';
+import {
   cacheAwareWorstUsd,
+  capEnabled,
   capSdkClient,
   cappedCall,
   installSpendCap,
@@ -59,6 +69,14 @@ export const PRICE = {
   'deepseek/deepseek-v4.1-flash': { input: 0.15, output: 0.6 },
   'google/gemini-3.5-flash-lite': { input: 0.3, output: 2.5 },
   'google/gemini-3.8-flash': { input: 0.75, output: 3.75 },
+  // Gemini API paid cards, prompts at or under 200k tokens, read 2026-12-04.
+  // ai.google.dev pricing: Flash $0.75 / $3.75 through 2026-12-31. Pro $2 / $12
+  // is the 3.1 Pro Preview short-prompt card, which gemini-pro-latest tracks.
+  // Over 200k tokens Pro is $4 / $18. gemini-3.5-flash is live and unpriced here.
+  'gemini-3.8-flash': { input: 0.75, output: 3.75 },
+  'gemini-flash-latest': { input: 0.75, output: 3.75 },
+  'gemini-pro-latest': { input: 2.0, output: 12.0 },
+  'gemini-3.1-pro-preview': { input: 2.0, output: 12.0 },
   'openai/gpt-5.4-nano': { input: 0.2, output: 1.25 },
   'openai/gpt-5.6-luna': { input: 0.2, output: 1.2 },
   'openai/gpt-6-luna': { input: 0.1, output: 0.5 },
@@ -128,11 +146,15 @@ export async function readMemoryLimits() {
  * packages/agent's model.ts rather than pinned here, so a re-tier moves the evals with
  * production instead of leaving them grading against a retired id.
  */
-export async function readJudgeModel(tier = 'haiku') {
+export async function readJudgeModel(tier = 'haiku', env = process.env) {
+  const route = resolveTaskRoute('eval_grader', env, 'eval');
+  if (route.provider === 'gemini' && route.model) return route.model;
+  if (route.provider !== 'gemini' && route.model && route.source !== 'default') return route.model;
   const src = await readFile(MODEL_TS, 'utf8');
-  const symbol = tier === 'sonnet' ? 'JUDGE_MODEL' : 'HAIKU_MODEL';
+  const symbol = graderSymbol(tier, env);
   const m = src.match(new RegExp(`${symbol}\\s*=\\s*'([^']+)'`));
   if (!m) throw new Error(`could not parse ${symbol} from ${MODEL_TS}`);
+  if (route.provider === 'gemini') return geminiModelForJudge(m[1], env);
   return m[1];
 }
 
@@ -414,14 +436,30 @@ export function isMain(importMetaUrl, argv1 = process.argv[1]) {
   }
 }
 
+/**
+ * Eval Claude client. EVAL_LLM_PROVIDER wins over LLM_PROVIDER so a grader run
+ * can move to Bedrock while production stays on Anthropic. A baseURL stays on
+ * the Anthropic SDK (the Gateway).
+ */
+export function evalClaudeClient(options = {}) {
+  return createClaudeClient({
+    apiKey: options.apiKey ?? process.env.ANTHROPIC_API_KEY,
+    fetch: options.fetch,
+    baseURL: options.baseURL,
+    timeout: options.timeout,
+    maxRetries: options.maxRetries,
+    scope: 'eval',
+    ...(options.env ? { env: options.env } : {}),
+  });
+}
+
 export function lazyAnthropic(tag = 'eval') {
   let client;
   return () => {
     if (isDryRun()) return dryClient(tag);
     requireSpendGuard(tag);
     client ??= wrapEvalAnthropic(
-      new Anthropic({
-        apiKey: process.env.ANTHROPIC_API_KEY,
+      evalClaudeClient({
         // Native fetch: the SDK's bundled fetch shim breaks on this box's egress proxy.
         fetch: globalThis.fetch,
       }),
@@ -442,7 +480,7 @@ export function evalSubjectClient(getCurrentClient) {
   const apiKey = process.env.AI_GATEWAY_API_KEY ?? process.env.VERCEL_KEY ?? process.env.JEV_KEY;
   if (!apiKey) throw new Error('Set AI_GATEWAY_API_KEY, VERCEL_KEY, or JEV_KEY');
   gatewayAnthropic ??= wrapEvalAnthropic(
-    new Anthropic({
+    evalClaudeClient({
       apiKey,
       baseURL: 'https://ai-gateway.vercel.sh',
     }),
@@ -1328,8 +1366,52 @@ export function callUsd(model, usage) {
 /** A verdict cut off at the judge's output cap. A judge error that stops the run. */
 export class JudgeTruncatedError extends Error {}
 
-export function makeJudge(model, judgeSystemBase, tagPrefix, cachedOnly, getClient, cost, options) {
+export function makeJudge(
+  requestedModel,
+  judgeSystemBase,
+  tagPrefix,
+  cachedOnly,
+  getClient,
+  cost,
+  options,
+) {
   const samples = options?.samples ?? 1;
+  const graderEnv = options?.env ?? process.env;
+  const graderRoute = resolveTaskRoute('eval_grader', graderEnv, 'eval');
+  const graderFallback = resolveTaskFallback('eval_grader', graderEnv);
+  const sameAsSuite =
+    graderRoute.source === 'default' ||
+    ((graderRoute.source === 'LLM_PROVIDER' || graderRoute.source === 'EVAL_LLM_PROVIDER') &&
+      !graderRoute.model &&
+      graderRoute.provider !== 'gemini' &&
+      graderRoute.provider !== 'openai');
+  const passedClient = sameAsSuite && !graderFallback;
+  let model = requestedModel;
+  if (!passedClient) {
+    if (graderRoute.provider === 'gemini') {
+      model = graderRoute.model ?? geminiModelForJudge(requestedModel, graderEnv);
+    } else if (graderRoute.model) model = graderRoute.model;
+  }
+  let routedGrader;
+  const graderClient = () => {
+    if (passedClient) return getClient();
+    if (!routedGrader) {
+      const built = createRoutedClient({
+        taskClass: 'eval_grader',
+        scope: 'eval',
+        env: graderEnv,
+        apiKey: graderEnv.ANTHROPIC_API_KEY,
+        fetch: options?.fetch,
+        timeout: options?.timeout,
+        maxRetries: options?.maxRetries,
+        log: options?.log,
+      });
+      routedGrader = capEnabled()
+        ? capSdkClient(built, { rates: priceRates, tag: `${tagPrefix}:grader` })
+        : built;
+    }
+    return routedGrader;
+  };
   // maxOutputTokens: a hard cap on the verdict, so the spend guard's per-call worst case
   // (input + max_tokens of output) is small. The cap bounds thinking AND verdict together,
   // so a capped judge runs on its tier's thinking-off lane and the cap only has to clear
@@ -1345,7 +1427,7 @@ export function makeJudge(model, judgeSystemBase, tagPrefix, cachedOnly, getClie
   const judgeSystem = judgeSystemBase + renderReferenceTexts(options?.references);
   const logCall = (sampleTag, usage) => {
     if (!options?.logCost) return;
-    console.log(
+    console.info(
       `judge-cost | ${sampleTag} | model=${model} in=${usage?.input_tokens ?? 0} cacheR=${usage?.cache_read_input_tokens ?? 0} cacheW=${usage?.cache_creation_input_tokens ?? 0} out=${usage?.output_tokens ?? 0} | $${callUsd(model, usage).toFixed(5)}`,
     );
   };
@@ -1422,7 +1504,7 @@ export function makeJudge(model, judgeSystemBase, tagPrefix, cachedOnly, getClie
     // tool call itself: forceToolJson refuses a max_tokens stop before the score can
     // be kept, and a cap that already booked the call must not be counted again.
     if (options?.keepTruncatedScore === true) {
-      const response = await getClient().messages.create({
+      const response = await graderClient().messages.create({
         model,
         max_tokens: options?.maxTokens ?? 4096,
         system: judgeSystem,
@@ -1447,7 +1529,7 @@ export function makeJudge(model, judgeSystemBase, tagPrefix, cachedOnly, getClie
     let result;
     try {
       result = await agent.forceToolJson({
-        client: getClient(),
+        client: graderClient(),
         lane: cappedLane ?? judgeLane(agent, model),
         // 1024, not 256. At 256 a judge writing a thorough reason ran out of tokens
         // MID-STRING, and because Anthropic does not hard-enforce a tool's input schema

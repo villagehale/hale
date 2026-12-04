@@ -1,0 +1,317 @@
+// One Claude client for the runtime and the eval harness.
+//
+// LLM_PROVIDER=anthropic|bedrock, default anthropic. EVAL_LLM_PROVIDER overrides
+// that for eval clients only, so a grader run can move first. Unset, this file
+// returns the same Anthropic SDK client the apps built by hand: no proxy, no
+// model rewrite, no AWS import. Prod credentials are BEDROCK_AWS_* because
+// Vercel reserves AWS_*; AWS_* remains the local-dev fallback.
+//
+// Bedrock ids are inference profiles. bedrock-runtime does not take the bare
+// model id for Claude 5.5 outside a single region that is not ours (Opus
+// in-region is eu-west-2 only; Haiku and Sonnet have no in-region id). Checked
+// against the Bedrock model cards on 2026-12-04.
+//
+// Calls Bedrock cannot serve stay on Anthropic, and say so. They are not
+// silently dropped and not sent to a host that will 400:
+//   - server-side tools (web_search, web_fetch, code execution, tool search)
+//   - messages.countTokens (Bedrock CountTokens does not cover Claude 5.5, and
+//     @anthropic-ai/bedrock-sdk 0.12 deletes the method)
+// The Messages body otherwise goes through unchanged, including thinking,
+// output_config, cache_control, and tool_use. Prompt caching (5 minute and 1
+// hour) is supported on Haiku 5.5, Sonnet 5.5, and Opus 5.5. Files API,
+// Message Batches, and beta-only endpoints are unused; do not point them at
+// Bedrock.
+//
+// Bedrock batch (CreateModelInvocationJob) is not wired. It needs an S3 bucket
+// in the job's region, a service role Bedrock can assume (s3:GetObject on the
+// input, s3:PutObject on the output, bedrock:InvokeModel on the profile), JSONL
+// of at least 100 records, and a model card that lists batch. Prompt caching
+// does not apply to batch. Opus 5.5 has been reported unsupported while Opus 5
+// was supported, so confirm the card before building a path.
+
+import { createRequire } from 'node:module';
+import Anthropic from '@anthropic-ai/sdk';
+
+const require = createRequire(import.meta.url);
+
+const noted = new Set();
+
+export class LlmProviderError extends Error {
+  constructor(message, code) {
+    super(message);
+    this.name = 'LlmProviderError';
+    this.code = code;
+  }
+}
+
+/** Hale id -> Bedrock foundation model id and the inference profiles that exist. */
+export const BEDROCK_MODELS = {
+  'claude-haiku-5-5': {
+    modelId: 'anthropic.claude-haiku-5-5',
+    profiles: {
+      us: 'us.anthropic.claude-haiku-5-5',
+      ca: 'ca.anthropic.claude-haiku-5-5',
+      eu: 'eu.anthropic.claude-haiku-5-5',
+      au: 'au.anthropic.claude-haiku-5-5',
+      jp: 'jp.anthropic.claude-haiku-5-5',
+      global: 'global.anthropic.claude-haiku-5-5',
+    },
+  },
+  'claude-sonnet-5-5': {
+    modelId: 'anthropic.claude-sonnet-5-5',
+    profiles: {
+      us: 'us.anthropic.claude-sonnet-5-5',
+      ca: 'ca.anthropic.claude-sonnet-5-5',
+      eu: 'eu.anthropic.claude-sonnet-5-5',
+      au: 'au.anthropic.claude-sonnet-5-5',
+      global: 'global.anthropic.claude-sonnet-5-5',
+    },
+  },
+  'claude-opus-5-5': {
+    modelId: 'anthropic.claude-opus-5-5',
+    profiles: {
+      us: 'us.anthropic.claude-opus-5-5',
+      eu: 'eu.anthropic.claude-opus-5-5',
+      au: 'au.anthropic.claude-opus-5-5',
+      jp: 'jp.anthropic.claude-opus-5-5',
+      global: 'global.anthropic.claude-opus-5-5',
+    },
+  },
+};
+
+const GEOS = new Set(['us', 'ca', 'eu', 'au', 'jp', 'global']);
+
+const SERVER_TOOL_PREFIXES = ['web_search_', 'web_fetch_', 'code_execution_', 'tool_search_'];
+
+const PROFILE_ID = /^(?:us|ca|eu|au|jp|global)\.anthropic\.claude-/;
+
+function read(env, name) {
+  const value = env?.[name];
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed === '' ? undefined : trimmed;
+}
+
+function pickProvider(env, scope) {
+  if (scope === 'eval') {
+    const over = read(env, 'EVAL_LLM_PROVIDER');
+    if (over) return { name: 'EVAL_LLM_PROVIDER', value: over.toLowerCase() };
+  }
+  return { name: 'LLM_PROVIDER', value: (read(env, 'LLM_PROVIDER') ?? '').toLowerCase() };
+}
+
+export function resolveLlmProvider(env = process.env, scope = 'runtime') {
+  const picked = pickProvider(env, scope);
+  if (picked.value === '' || picked.value === 'anthropic') return 'anthropic';
+  if (picked.value === 'bedrock') return 'bedrock';
+  throw new LlmProviderError(`${picked.name} must be anthropic or bedrock`, 'unknown_provider');
+}
+
+export function inferenceGeo(env = process.env) {
+  const raw = (read(env, 'BEDROCK_INFERENCE_GEO') ?? 'us').toLowerCase();
+  if (!GEOS.has(raw)) {
+    throw new LlmProviderError(
+      'BEDROCK_INFERENCE_GEO must be us, ca, eu, au, jp, or global',
+      'unsupported_geo',
+    );
+  }
+  return raw;
+}
+
+export function bedrockModelId(model, geo = 'us') {
+  if (typeof model !== 'string' || model === '') {
+    throw new LlmProviderError('llm_provider: missing model id', 'unknown_model');
+  }
+  if (PROFILE_ID.test(model)) return model;
+  const row = BEDROCK_MODELS[model];
+  if (!row) {
+    throw new LlmProviderError(`llm_provider: no Bedrock model id for ${model}`, 'unknown_model');
+  }
+  const id = row.profiles[geo];
+  if (!id) {
+    throw new LlmProviderError(
+      `llm_provider: ${model} has no ${geo} inference profile on Bedrock`,
+      'unsupported_geo',
+    );
+  }
+  return id;
+}
+
+export function graderSymbol(tier, env = process.env) {
+  const raw = (read(env, 'EVAL_GRADER_MODEL') ?? '').toLowerCase();
+  if (raw === 'haiku') return 'HAIKU_MODEL';
+  if (raw === 'opus') return 'OPUS_MODEL';
+  if (raw === 'sonnet') return 'SONNET_MODEL';
+  if (raw !== '') {
+    throw new LlmProviderError(
+      'EVAL_GRADER_MODEL must be haiku, sonnet, or opus',
+      'unknown_provider',
+    );
+  }
+  return tier === 'sonnet' ? 'JUDGE_MODEL' : 'HAIKU_MODEL';
+}
+
+function serverToolFeature(params) {
+  const tools = params?.tools;
+  if (!Array.isArray(tools)) return null;
+  for (const tool of tools) {
+    const type = tool?.type;
+    if (typeof type !== 'string') continue;
+    for (const prefix of SERVER_TOOL_PREFIXES) {
+      if (type.startsWith(prefix)) return type;
+    }
+  }
+  return null;
+}
+
+function anthropicOptions(options) {
+  const opts = {};
+  if (options.apiKey !== undefined) opts.apiKey = options.apiKey;
+  if (options.timeout !== undefined) opts.timeout = options.timeout;
+  if (options.maxRetries !== undefined) opts.maxRetries = options.maxRetries;
+  if (options.fetch) opts.fetch = options.fetch;
+  if (options.baseURL) opts.baseURL = options.baseURL;
+  return opts;
+}
+
+function loadAnthropicBedrock() {
+  const loaded = require('@anthropic-ai/bedrock-sdk');
+  const ctor = loaded.AnthropicBedrock;
+  if (typeof ctor !== 'function') {
+    throw new LlmProviderError(
+      'llm_provider: @anthropic-ai/bedrock-sdk did not load',
+      'bedrock_config',
+    );
+  }
+  return ctor;
+}
+
+function noteStay(reason, feature) {
+  const key = feature ? `${reason}:${feature}` : reason;
+  if (noted.has(key)) return;
+  noted.add(key);
+  const featurePart = feature ? ` feature=${feature}` : '';
+  console.info(`llm_provider stayed=anthropic reason=${reason}${featurePart}`);
+}
+
+function anthropicStay(options, env, reason, feature) {
+  const apiKey = options.apiKey ?? read(env, 'ANTHROPIC_API_KEY');
+  if (!apiKey) {
+    const featurePart = feature ? ` feature=${feature}` : '';
+    throw new LlmProviderError(
+      `llm_provider stayed=anthropic reason=${reason}${featurePart}; ANTHROPIC_API_KEY is not set`,
+      reason,
+    );
+  }
+  return new Anthropic(anthropicOptions({ ...options, apiKey, baseURL: undefined }));
+}
+
+export function attachModelRouting(client, ctx) {
+  const messages = new Proxy(client.messages, {
+    get(target, prop, receiver) {
+      if (prop !== 'create' && prop !== 'stream' && prop !== 'countTokens') {
+        return Reflect.get(target, prop, receiver);
+      }
+      const value = Reflect.get(target, prop, receiver);
+      return (params, ...rest) => {
+        const feature = serverToolFeature(params);
+        if (feature || prop === 'countTokens') {
+          const reason = feature ? 'server_tool' : 'count_tokens';
+          let stayed;
+          try {
+            stayed = ctx.stay(reason, feature ?? undefined);
+          } catch (err) {
+            return Promise.reject(err);
+          }
+          const method = stayed.messages[prop];
+          return method.call(stayed.messages, params, ...rest);
+        }
+        const model = bedrockModelId(params?.model, ctx.geo);
+        return value.call(target, { ...params, model }, ...rest);
+      };
+    },
+  });
+  return new Proxy(client, {
+    get(target, prop, receiver) {
+      if (prop === 'messages') return messages;
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+}
+
+/**
+ * Vercel reserves AWS_* on hale-web, so Prod and Preview set BEDROCK_AWS_*.
+ * A local shell can keep the standard AWS_* chain. When any BEDROCK_AWS_*
+ * value is present, the standard chain is not mixed in (a leftover session
+ * token would belong to a different account).
+ */
+export function bedrockCredentials(env = process.env) {
+  const prefixed =
+    read(env, 'BEDROCK_AWS_ACCESS_KEY_ID') ||
+    read(env, 'BEDROCK_AWS_SECRET_ACCESS_KEY') ||
+    read(env, 'BEDROCK_AWS_REGION') ||
+    read(env, 'BEDROCK_AWS_SESSION_TOKEN');
+  if (prefixed) {
+    return {
+      region: read(env, 'BEDROCK_AWS_REGION'),
+      accessKey: read(env, 'BEDROCK_AWS_ACCESS_KEY_ID'),
+      secretKey: read(env, 'BEDROCK_AWS_SECRET_ACCESS_KEY'),
+      sessionToken: read(env, 'BEDROCK_AWS_SESSION_TOKEN') ?? null,
+      source: 'BEDROCK_AWS',
+    };
+  }
+  return {
+    region: read(env, 'AWS_REGION') ?? read(env, 'AWS_DEFAULT_REGION'),
+    accessKey: read(env, 'AWS_ACCESS_KEY_ID'),
+    secretKey: read(env, 'AWS_SECRET_ACCESS_KEY'),
+    sessionToken: read(env, 'AWS_SESSION_TOKEN') ?? null,
+    source: 'AWS',
+  };
+}
+
+function bedrockClient(options, env) {
+  const creds = bedrockCredentials(env);
+  if (!creds.region) {
+    throw new LlmProviderError(`${creds.source}_REGION is not set`, 'bedrock_config');
+  }
+  if (!creds.accessKey || !creds.secretKey) {
+    throw new LlmProviderError(
+      `${creds.source}_ACCESS_KEY_ID and ${creds.source}_SECRET_ACCESS_KEY are not set`,
+      'bedrock_config',
+    );
+  }
+  const geo = inferenceGeo(env);
+  const AnthropicBedrock = loadAnthropicBedrock();
+  const raw = new AnthropicBedrock({
+    awsRegion: creds.region,
+    awsAccessKey: creds.accessKey,
+    awsSecretKey: creds.secretKey,
+    awsSessionToken: creds.sessionToken,
+    ...anthropicOptions({
+      timeout: options.timeout,
+      maxRetries: options.maxRetries,
+      fetch: options.fetch,
+    }),
+  });
+  let stayed;
+  return attachModelRouting(raw, {
+    geo,
+    stay(reason, feature) {
+      noteStay(reason, feature);
+      stayed ??= anthropicStay(options, env, reason, feature);
+      return stayed;
+    },
+  });
+}
+
+/**
+ * The only Anthropic / AnthropicBedrock construction in the repo.
+ * A baseURL (the AI Gateway) stays on the Anthropic SDK even when the switch is Bedrock.
+ */
+export function createClaudeClient(options = {}) {
+  const env = options.env ?? process.env;
+  if (options.baseURL || resolveLlmProvider(env, options.scope ?? 'runtime') === 'anthropic') {
+    return new Anthropic(anthropicOptions(options));
+  }
+  return bedrockClient(options, env);
+}

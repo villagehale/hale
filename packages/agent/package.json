@@ -16,7 +16,7 @@
     }
   },
   "scripts": {
-    "build": "tsc -b",
+    "build": "tsc -b && cp src/claude-provider.mjs src/claude-provider.d.mts src/model-router.mjs src/model-router.d.mts src/gemini-grader.mjs src/gemini-grader.d.mts dist/",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "clean": "rm -rf dist .turbo *.tsbuildinfo",
@@ -24,6 +24,7 @@
     "skills:check": "node scripts/check-skills.mjs check"
   },
   "dependencies": {
+    "@anthropic-ai/bedrock-sdk": "0.12.6",
     "@anthropic-ai/sdk": "^0.41.0",
     "zod": "^3.24.1"
   },
