@@ -817,17 +817,14 @@ export async function loadOpenSessionByFamily(
 }
 
 /**
- * Try to open a session for this number — and hand back null when one is already open.
+ * Open the session for this number, or return the one that is already open.
  *
  * The INSERT is the claim. `sms_intake_sessions_phone_open_idx` is unique on the phone
- * hash where `closed_at IS NULL`, so exactly one caller can win a conversation with a
- * given number, and winning it is what confers the right to speak first. A
- * select-then-insert guard is a guard both racers walk through, and the two doors onto
- * intake can now fire at the same moment: a parent who texts while their own call is
- * still being answered would otherwise be greeted twice.
- *
- * Null is a first-class answer, not a failure — see {@link createSession} for the caller
- * that treats it as one.
+ * hash where `closed_at IS NULL`, so exactly one caller creates the row. A second
+ * caller in the same instant used to get no row back and throw, which is the pair of
+ * failed inserts in the burst. The conflict updates nothing but `updated_at` — the
+ * winner's collected facts stay — and the open row is what both callers receive.
+ * Null is only a row that could not be read back afterwards.
  */
 export async function claimIntakeSession(
   database: Database,
@@ -843,37 +840,18 @@ export async function claimIntakeSession(
       sourceCode: input.sourceCode,
       dataEncrypted: encodeData({ collected: EMPTY_COLLECTED, transcript: [] }),
     })
-    .onConflictDoNothing({
+    .onConflictDoUpdate({
       target: schema.smsIntakeSessions.phoneHash,
-      where: sql`${schema.smsIntakeSessions.closedAt} IS NULL`,
+      targetWhere: isNull(schema.smsIntakeSessions.closedAt),
+      set: { updatedAt: sql`now()` },
     })
     .returning({ id: schema.smsIntakeSessions.id });
   if (!row) return null;
-  return {
-    id: row.id,
-    phoneHash,
-    phoneE164: input.phoneE164,
-    state: input.state,
-    sourceCode: input.sourceCode,
-    collected: EMPTY_COLLECTED,
-    transcript: [],
-    followUpCount: 0,
-    clarifyCount: 0,
-    familyId: null,
-    userId: null,
-    lastProviderId: null,
-    findWon: false,
-    ladderNext: null,
-    ladderLanguage: null,
-    linqContactCardClaim: null,
-    firstTouch: null,
-  };
+  return loadOpenSession(database, input.phoneE164);
 }
 
-/** Open a session for a number we have never heard from. The machine has already read
- * `loadOpenSession` and found nothing, so a lost claim here is a genuine race with the
- * other door — and there is no sane way to continue this turn, because the greeting it
- * was about to send belongs to whoever won. */
+/** Open a session for a number, creating it or returning the open one. A burst's
+ * second job must not throw, and must not greet from an empty session of its own. */
 export async function createSession(
   database: Database,
   input: { phoneE164: string; state: IntakeState; sourceCode: string | null },

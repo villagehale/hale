@@ -160,6 +160,7 @@ import {
 } from './email-handle';
 import { emailHandleIntakeEnabled } from './email-handle-flag';
 import type { ExtractedChild, IntakeCollected, IntakeExtractor } from './extract';
+import { FIND_LEAD_BUDGET_MS, type FindLeadClock, runFindLead } from './find-lead';
 import { findOneThisWeek } from './first-touch-find';
 import { firstTouchLocationCardEnabled } from './first-touch-flag';
 import {
@@ -185,6 +186,7 @@ import {
 } from './friend-voice';
 import { householdGroupChat, householdGroupForTurn } from './household-group';
 import { identityChallengeReply } from './identity-challenge';
+import { foldIntakeBurst } from './inbound-burst';
 import { intakePhotoReadEnabled } from './intake-photo';
 import type { ReplyIntent, ReplyIntentReader } from './intent';
 import { keepKidActivities } from './kid-activity-facts';
@@ -226,6 +228,7 @@ import {
   sharedOptOutReader,
 } from './opt-out-reader';
 import { optOutHoldUntilStopCommitsEnabled } from './opt-out-turn-flags';
+import { withIntakePhoneLock } from './phone-lock';
 import { bindFirstTextInbound, firstTextCityAgesForInbound } from './plan-v2-turn';
 import { type ProvisionChild, provisionFromIntake } from './provision';
 import { INTAKE_RADAR_WEEKEND_PICK_TEMPLATE_KEY, type RadarComposer } from './radar';
@@ -395,6 +398,12 @@ export interface IntakeDeps {
    * re-arms. Absent when nothing was armed.
    */
   keepTyping?: () => void;
+  /**
+   * The clock the find lead races. Production uses the wall clock. A test
+   * fires the budget by hand so the first bubble can be asserted before the
+   * search resolves.
+   */
+  findLeadClock?: FindLeadClock;
   /** The funnel's two milestones. Optional because the DEFAULT IS THE REAL EFFECT —
    * `captureServerEvent`, which already names its own absence on a dead PostHog key
    * (rule #11) — so this is a test seam, never a way to withhold the send. */
@@ -1039,31 +1048,110 @@ async function forgetUnsentProvider(
     .where(eq(schema.smsIntakeSessions.id, sessionId));
 }
 
+/** Drops lines this turn already sent, so a later bubble does not ask again. */
+function unseenBubble(sent: Set<string>, bubble: string): string | null {
+  const trimmed = bubble.trim();
+  if (!trimmed || sent.has(trimmed)) return null;
+  const lines = trimmed
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  const fresh = lines.filter((line) => !sent.has(line));
+  if (fresh.length === 0) return null;
+  const text = fresh.join('\n');
+  sent.add(text);
+  for (const line of fresh) sent.add(line);
+  return text;
+}
+
 async function claimedTurn(
   database: Database,
   inbound: Inbound,
   now: Date,
   run: () => Promise<IntakeOutcome>,
 ): Promise<IntakeOutcome> {
+  let phoneHash: string | null = null;
+  try {
+    phoneHash = phoneBlindIndex(normalizePhoneE164(inbound.from) ?? inbound.from);
+  } catch (err) {
+    console.error(
+      { err: err instanceof Error ? err.name : 'unknown' },
+      'intake: phone lock unavailable',
+    );
+  }
+  // The lock covers the claim and the burst fold only. A send that never
+  // returns (Linq took the words and the call did not) must not hold the
+  // phone, or the parent's next text waits forever.
+  const start = () => startClaimedTurn(database, inbound, now, phoneHash);
+  const started = phoneHash ? await withIntakePhoneLock(database, phoneHash, start) : await start();
+  if (started.status === 'duplicate') return started;
+  return finishClaimedTurn(database, inbound, now, started.siblings, run);
+}
+
+async function startClaimedTurn(
+  database: Database,
+  inbound: Inbound,
+  now: Date,
+  phoneHash: string | null,
+): Promise<{ status: 'duplicate' } | { status: 'claimed'; siblings: string[] }> {
   if (!(await claimIntakeTurn(database, inbound.providerId, now))) {
     return { status: 'duplicate' };
   }
-  const outcome = await run();
-  // The router's record of a hand-off is written after this returns, so a claim kept here
-  // would answer the resend of a failed write `duplicate`, and nothing would re-drive it.
-  // An unsent reply is the same shape: the model did not write, the parent heard nothing,
-  // and a claim left finished would make the retry a duplicate that sends nothing.
-  if (
-    (outcome.status === 'ignored' && outcome.walkHandOff) ||
-    outcome.status === 'first_touch_unsent'
-  ) {
-    await releaseIntakeTurn(database, inbound.providerId);
+  const siblings =
+    phoneHash && !inbound.isGroup
+      ? await foldIntakeBurst(database, inbound, phoneHash, now).catch((err: unknown) => {
+          console.error(
+            { err: err instanceof Error ? err.name : 'unknown' },
+            'intake: burst fold failed',
+          );
+          return [] as string[];
+        })
+      : [];
+  return { status: 'claimed', siblings };
+}
+
+async function finishClaimedTurn(
+  database: Database,
+  inbound: Inbound,
+  now: Date,
+  siblings: readonly string[],
+  run: () => Promise<IntakeOutcome>,
+): Promise<IntakeOutcome> {
+  const releaseSiblings = async () => {
+    for (const providerId of siblings) {
+      await releaseIntakeTurn(database, providerId).catch((err: unknown) => {
+        console.error(
+          { err: err instanceof Error ? err.name : 'unknown' },
+          'intake: burst claim release failed',
+        );
+      });
+    }
+  };
+  try {
+    const outcome = await run();
+    // The router's record of a hand-off is written after this returns, so a claim kept here
+    // would answer the resend of a failed write `duplicate`, and nothing would re-drive it.
+    // An unsent reply is the same shape: the model did not write, the parent heard nothing,
+    // and a claim left finished would make the retry a duplicate that sends nothing.
+    if (
+      (outcome.status === 'ignored' && outcome.walkHandOff) ||
+      outcome.status === 'first_touch_unsent'
+    ) {
+      await releaseIntakeTurn(database, inbound.providerId);
+      await releaseSiblings();
+      return outcome;
+    }
+    // Stamped only on a turn that returned: a claim whose completed_at stays NULL is
+    // the named crash residue (rule #11), visible to an operator, never a silence.
+    await completeIntakeTurn(database, inbound.providerId, now);
+    for (const providerId of siblings) {
+      await completeIntakeTurn(database, providerId, now);
+    }
     return outcome;
+  } catch (err) {
+    await releaseSiblings();
+    throw err;
   }
-  // Stamped only on a turn that returned: a claim whose completed_at stays NULL is
-  // the named crash residue (rule #11), visible to an operator, never a silence.
-  await completeIntakeTurn(database, inbound.providerId, now);
-  return outcome;
 }
 
 /**
@@ -2585,13 +2673,6 @@ async function deliverColdStartWeek(
     registrationOpening: string | null;
   },
 ): Promise<{ transcript: TranscriptEntry[]; sent: boolean }> {
-  const found = await findOneThisWeek({
-    finder: deps.weekFinder ?? null,
-    place: args.place as FirstTouchPlace,
-    ageMonths: args.collected.children.flatMap((child) =>
-      child.ageMonths == null ? [] : [child.ageMonths],
-    ),
-  });
   const common = {
     parentWords: args.inbound.body,
     placeLabel: args.place.city || args.place.areaCoarse,
@@ -2604,38 +2685,20 @@ async function deliverColdStartWeek(
     checklist: args.checklist,
     ...(args.registrationOpening ? { registrationOpening: args.registrationOpening } : {}),
   };
-  let prose = '';
-  if (found.outcome === 'found' && found.line) {
-    const shown = await friendSpeak(
-      deps,
-      { transcript: args.transcript, door: ctx.pipe },
-      friendFields('find_show', args.language, friendAddress(ctx), {
-        ...common,
-        findLines: [found.line],
-        findGroups: [{ category: 'learning_sports_arts', lines: [found.line] }],
-      }),
-      { pageScope: ctx.session.id },
-    );
-    if (shown.source !== 'unsent')
-      prose = shown.bubbles.filter((bubble) => bubble.trim()).join('\n');
-  } else if (found.outcome === 'empty') {
-    const shown = await friendSpeak(
-      deps,
-      { transcript: args.transcript, door: ctx.pipe },
-      friendFields('find_empty', args.language, friendAddress(ctx), {
-        ...common,
-        findLines: [],
-        listKind: 'none',
-      }),
-      { pageScope: ctx.session.id },
-    );
-    prose = friendOutbound(shown) ?? '';
-  }
-  let ask = args.stalePlaceAsk ? null : args.voiced;
-  if (args.stalePlaceAsk) {
+  const sentLines = new Set<string>();
+  let transcript = args.transcript;
+  const send = async (bubbles: readonly string[]) => {
+    for (const bubble of bubbles) {
+      const text = unseenBubble(sentLines, bubble);
+      if (!text) continue;
+      ({ transcript } = await sendAndRecord(database, ctx, text, deps, transcript));
+    }
+  };
+  const known = async (): Promise<string[]> => {
+    if (!args.stalePlaceAsk) return args.voiced ? [args.voiced] : [];
     const ages = await friendSpeak(
       deps,
-      { transcript: args.transcript, door: ctx.pipe },
+      { transcript, door: ctx.pipe },
       friendFields('ages', args.language, friendAddress(ctx), {
         ...common,
         checklist: { ...args.checklist, postal: true, kids: true, ages: false },
@@ -2643,19 +2706,56 @@ async function deliverColdStartWeek(
       }),
       { pageScope: ctx.session.id },
     );
-    ask = friendOutbound(ages);
-  }
-  const bubbles = katThread({
-    prose,
-    url: prose.length > 0 && found.outcome === 'found' ? found.url : null,
-    ask,
+    const text = friendOutbound(ages);
+    return text ? [text] : [];
+  };
+  const lead = await runFindLead({
+    find: findOneThisWeek({
+      finder: deps.weekFinder ?? null,
+      place: args.place as FirstTouchPlace,
+      ageMonths: common.ageMonths,
+    }),
+    known,
+    hasLine: (found) => found.outcome === 'found' && Boolean(found.line),
+    isEmpty: (found) => found.outcome === 'empty',
+    composeResults: async (found) => {
+      if (!found.line) return [];
+      const shown = await friendSpeak(
+        deps,
+        { transcript, door: ctx.pipe },
+        friendFields('find_show', args.language, friendAddress(ctx), {
+          ...common,
+          findLines: [found.line],
+          findGroups: [{ category: 'learning_sports_arts', lines: [found.line] }],
+        }),
+        { pageScope: ctx.session.id },
+      );
+      if (shown.source === 'unsent') return [];
+      const prose = shown.bubbles.filter((bubble) => bubble.trim()).join('\n');
+      if (!prose) return [];
+      return katThread({ prose, url: found.url, ask: null });
+    },
+    composeEmpty: async () => {
+      const shown = await friendSpeak(
+        deps,
+        { transcript, door: ctx.pipe },
+        friendFields('find_empty', args.language, friendAddress(ctx), {
+          ...common,
+          findLines: [],
+          listKind: 'none',
+        }),
+        { pageScope: ctx.session.id },
+      );
+      const prose = friendOutbound(shown) ?? '';
+      if (!prose) return [];
+      return katThread({ prose, url: null, ask: null });
+    },
+    deliver: send,
+    budgetMs: FIND_LEAD_BUDGET_MS,
+    ...(deps.findLeadClock ? { clock: deps.findLeadClock } : {}),
+    keepTyping: () => deps.keepTyping?.(),
   });
-  if (bubbles.length === 0) return { transcript: args.transcript, sent: false };
-  let transcript = args.transcript;
-  for (const bubble of bubbles) {
-    ({ transcript } = await sendAndRecord(database, ctx, bubble, deps, transcript));
-  }
-  return { transcript, sent: true };
+  return { transcript, sent: lead.knownSent || lead.resultsSent };
 }
 
 /**
@@ -4329,18 +4429,119 @@ async function provision(
   let weekOutcome: 'found' | 'empty' | 'not_configured' | 'failed' | 'refused' | 'budget' | null =
     null;
   let weekPick: Awaited<ReturnType<typeof findOneThisWeek>>['pick'] = null;
+  let resultsSent = false;
+  const sentBodies = new Set<string>();
+  const placeLabel =
+    session.firstTouch?.place?.city ||
+    session.firstTouch?.place?.areaCoarse ||
+    location?.areaCoarse ||
+    null;
   if (cityAges) {
     const stored = session.firstTouch?.place;
     if (stored && location) {
-      const week = await findOneThisWeek({
-        finder: deps.weekFinder ?? null,
-        place: stored as FirstTouchPlace,
-        ageMonths: gathered.children.map((child) => child.ageMonths),
+      deps.keepTyping?.();
+      const given = session.firstTouch?.given ?? null;
+      const lead = await runFindLead({
+        find: findOneThisWeek({
+          finder: deps.weekFinder ?? null,
+          place: stored as FirstTouchPlace,
+          ageMonths: gathered.children.map((child) => child.ageMonths),
+        }),
+        budgetMs: FIND_LEAD_BUDGET_MS,
+        ...(deps.findLeadClock ? { clock: deps.findLeadClock } : {}),
+        keepTyping: () => deps.keepTyping?.(),
+        deferFastPath: true,
+        hasLine: (week) => week.outcome === 'found' && Boolean(week.line),
+        isEmpty: (week) => week.outcome === 'empty',
+        known: async () => {
+          const nameKnown = Boolean(given?.parentName) || given?.nameDeclined === true;
+          const checklist: OnboardingChecklist = {
+            postal: true,
+            kids: kidsKnown(gathered.collected.children, given),
+            ages: true,
+            name: nameKnown,
+            gmail: gmailAnswered(given),
+            calendar: calendarAnswered(given),
+            schedule: false,
+            coparent: false,
+            ...threadV2Known(given, ctx.pipe.isGroup),
+          };
+          const step = friendStepForGap(onboardingMissing(checklist)[0], false);
+          const shown = await friendSpeak(
+            deps,
+            { transcript: gathered.transcript, door: ctx.pipe },
+            friendFields(step, language, friendAddress(ctx), {
+              placeLabel,
+              agesLabel: summarizeChildren(gathered.collected.children),
+              ageMonths: children.map((child) => child.ageMonths),
+              children: friendChildren(children),
+              parentName: given?.parentName ?? null,
+              parentRole: given?.parentRole ?? null,
+              checklist,
+              parentWords: inbound.body,
+              findLines: [],
+              listKind: 'none',
+            }),
+            { pageScope: familyId },
+          );
+          const text = friendOutbound(shown);
+          return text ? [text] : [];
+        },
+        composeResults: async (week) => {
+          if (!week.line) return [];
+          const shown = await friendSpeak(
+            deps,
+            { transcript: gathered.transcript, door: ctx.pipe },
+            friendFields('find_show', language, friendAddress(ctx), {
+              placeLabel,
+              agesLabel: summarizeChildren(gathered.collected.children),
+              ageMonths: children.map((child) => child.ageMonths),
+              children: friendChildren(children),
+              parentWords: inbound.body,
+              findLines: [week.line],
+              findGroups: [{ category: 'learning_sports_arts', lines: [week.line] }],
+            }),
+            { pageScope: familyId },
+          );
+          if (shown.source === 'unsent') return [];
+          const bubbles = shown.bubbles.map((bubble) => bubble.trim()).filter(Boolean);
+          if (week.url) bubbles.push(week.url);
+          return bubbles;
+        },
+        composeEmpty: async () => {
+          const shown = await friendSpeak(
+            deps,
+            { transcript: gathered.transcript, door: ctx.pipe },
+            friendFields('find_empty', language, friendAddress(ctx), {
+              placeLabel,
+              agesLabel: summarizeChildren(gathered.collected.children),
+              ageMonths: children.map((child) => child.ageMonths),
+              children: friendChildren(children),
+              parentWords: inbound.body,
+              findLines: [],
+              listKind: 'none',
+            }),
+            { pageScope: familyId },
+          );
+          const text = friendOutbound(shown);
+          return text ? [text] : [];
+        },
+        deliver: async (bubbles) => {
+          for (const bubble of bubbles) {
+            const text = unseenBubble(sentBodies, bubble);
+            if (!text) continue;
+            await sendAndRecord(database, ctx, text, deps, []);
+          }
+        },
       });
-      weekLine = week.line;
-      weekUrl = week.url;
-      weekOutcome = week.outcome;
-      weekPick = week.pick;
+      const week = lead.value;
+      if (week) {
+        weekLine = week.line;
+        weekUrl = week.url;
+        weekOutcome = week.outcome;
+        weekPick = week.pick;
+      }
+      resultsSent = lead.resultsSent;
     } else {
       console.info(
         { outcome: location ? 'no_stored_place' : 'no_place' },
@@ -4348,11 +4549,6 @@ async function provision(
       );
     }
   }
-  const placeLabel =
-    session.firstTouch?.place?.city ||
-    session.firstTouch?.place?.areaCoarse ||
-    location?.areaCoarse ||
-    null;
   const findBody = cityAges ? (weekLine ?? '') : (radar?.message ?? '');
   const findLines = cityAges ? (weekLine ? [weekLine] : []) : linesOfFind(findBody);
   let outboundBody = findBody;
@@ -4495,12 +4691,17 @@ async function provision(
       ),
     ]);
     // A map that did not all land is owed, exactly as one the model could not write.
-    if (map?.source === 'unsent') mapOwed = 'unsent';
+    // A slow find already sent its bubbles from the lead. Record the offer, and
+    // do not send the same lines again.
+    const offered = (radar?.groups?.flatMap((group) => group.picks ?? []) ?? []).map(withSourceUrl);
+    if (resultsSent) {
+      if (offered.length) await recordActivityOffers(database, familyId, offered, now);
+      else if (cityAges && weekPick) {
+        await recordActivityOffers(database, familyId, [withSourceUrl(weekPick)], now);
+      }
+    } else if (map?.source === 'unsent') mapOwed = 'unsent';
     else if (map) {
       const delivered = await sendMapBubbles(database, ctx, map.bubbles, deps, []);
-      const offered = (radar?.groups?.flatMap((group) => group.picks ?? []) ?? []).map(
-        withSourceUrl,
-      );
       if (delivered !== 'delivered') mapOwed = 'send_failed';
       else if (offered.length) await recordActivityOffers(database, familyId, offered, now);
       else if (cityAges && weekPick) {
@@ -4508,10 +4709,11 @@ async function provision(
       }
     }
     const mapUnsent = mapOwed != null;
-    if (cityAges && weekUrl && map && !mapUnsent) {
+    if (!resultsSent && cityAges && weekUrl && map && !mapUnsent) {
       await sendAndRecord(database, ctx, weekUrl, deps, []);
     }
     outboundBody = mapUnsent ? '' : (friendOutbound(spoken) ?? '');
+    outboundBody = unseenBubble(sentBodies, outboundBody) ?? '';
     if (!connectorSent && outboundBody.trim().length === 0) askUnsent = unsentReason(spoken);
     outboundAsked = !mapUnsent && spoken.asks;
     if (discoveryOn && (step === 'find_empty' || step === 'names')) {
