@@ -146,7 +146,7 @@ import { traceAgentRun } from '~/lib/telemetry/langfuse';
 import { attachLinks, linkRef } from './activity-links';
 import { armRegistrationMorning } from './arm-morning';
 import { augmentCoachSkillForAutonomySwitchOff } from './autonomy-switch-off-tool';
-import { bubbleLengthViolations } from './bubble-length';
+import { bubbleLengthViolations, fitToTwoPhoneLines } from './bubble-length';
 import { augmentCoachSkillForBubbles, katReplyEnabled } from './bubbles';
 import {
   type CalendarYesFact,
@@ -1558,8 +1558,8 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               }
               const nearby = await nearbyRead;
               // Length is another attempt, not a cut and not a stock line. The converse
-              // lane stays as it is: thinking on, the same ceiling. A bubble past two
-              // phone lines is not sent.
+              // lane stays as it is: thinking on, the same ceiling. If the retry is
+              // still past two phone lines, the model's own sentences go out.
               let outbound = spoken;
               if (katReplyLit && !noticeReady) {
                 for (let pass = 0; pass < 2; pass += 1) {
@@ -1609,16 +1609,14 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 ) {
                   outbound = spoken;
                 }
+                if (outbound.trim() === '') outbound = spoken;
                 if (bubbleLengthViolations(outbound).some((problem) => problem.hard)) {
-                  await ports.recordRun(record('failed'));
-                  throw failed(
-                    'channel coach: reply longer than two phone lines',
-                    undefined,
-                    nothingWritten(),
-                  );
+                  outbound = fitToTwoPhoneLines(outbound);
                 }
               }
-              // VIL-434: the model's answer goes out whole. Code does not slice it.
+              // VIL-434: code does not rewrite the model's words. A dark turn sends
+              // them whole. A kat turn that is still past two phone lines sends those
+              // same words broken at a sentence, then a clause, into bubbles.
               const smsArgs = {
                 children,
                 now,

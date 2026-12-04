@@ -150,7 +150,7 @@ describe('the plan reply gate', () => {
     expect(message).toContain('Swim Sat');
   });
 
-  it('a finished run that names Hale is not sent', () => {
+  it('a finished run that names Hale is a violation, and one that says I is not', () => {
     const finished: PlanReplyFacts = {
       ...FACTS,
       moment: 'run_finished',
@@ -504,5 +504,106 @@ describe('the addendum for a run stopped off the payee (VIL-825)', () => {
     await writer.write(finished('cart_mismatch'));
     expect(systems).toEqual([`${reply}\n\n${addendum}`, reply]);
     vi.unstubAllEnvs();
+  });
+});
+
+describe('a finished signup still sends', () => {
+  const finished: PlanReplyFacts = {
+    ...FACTS,
+    moment: 'run_finished',
+    run: {
+      outcome: 'needs_human',
+      detail: 'timeout',
+      confirmed: false,
+      sessionLabel: 'Preschool Swim Sun 10:00',
+      cartTotalCents: 9800,
+      amountChargedCents: null,
+      charged: 'nothing',
+      liveBrowser: true,
+      holdMinutes: 0,
+    },
+  };
+
+  function clientReturning(texts: string[], { throwOn }: { throwOn?: number } = {}) {
+    let n = 0;
+    return {
+      messages: {
+        create: async () => {
+          const at = n;
+          n += 1;
+          if (throwOn === at) throw new Error('provider down');
+          return {
+            stop_reason: 'end_turn',
+            content: [
+              {
+                type: 'text',
+                text: JSON.stringify({ text: texts[at] ?? texts[texts.length - 1] }),
+              },
+            ],
+            usage: { input_tokens: 1, output_tokens: 1 },
+          };
+        },
+      },
+    } as unknown as AgentClient;
+  }
+
+  it('sends the first-person retry when the first attempt names Hale', async () => {
+    vi.stubEnv('HALE_LLM_NO_STREAM', '1');
+    try {
+      const writer = createPlanReplyWriter(() =>
+        clientReturning([
+          'Hale ran out of time before it finished.',
+          'I ran out of time. The page may still be open.',
+        ]),
+      );
+      expect(await writer.write(finished)).toBe('I ran out of time. The page may still be open.');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('sends the later attempt when both name Hale', async () => {
+    vi.stubEnv('HALE_LLM_NO_STREAM', '1');
+    try {
+      const writer = createPlanReplyWriter(() =>
+        clientReturning([
+          'Hale ran out of time before it finished.',
+          'Hale could not finish. The page may still be open.',
+        ]),
+      );
+      expect(await writer.write(finished)).toBe(
+        'Hale could not finish. The page may still be open.',
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('keeps a first-person attempt over a later one that names Hale', async () => {
+    vi.stubEnv('HALE_LLM_NO_STREAM', '1');
+    const first = 'I ran out of time. The page is at https://evil.example/x.';
+    try {
+      expect(planReplyViolations(first, finished).length).toBeGreaterThan(0);
+      const writer = createPlanReplyWriter(() =>
+        clientReturning([first, 'Hale ran out of time before it finished.']),
+      );
+      expect(await writer.write(finished)).toBe(first);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('sends nothing when the provider fails before any text, and sends the text it already has', async () => {
+    vi.stubEnv('HALE_LLM_NO_STREAM', '1');
+    try {
+      const down = createPlanReplyWriter(() => clientReturning([], { throwOn: 0 }));
+      expect(await down.write(finished)).toBeNull();
+      const later = createPlanReplyWriter(() =>
+        clientReturning(['Hale ran out of time before it finished.'], { throwOn: 1 }),
+      );
+      expect(await later.write(finished)).toBe('Hale ran out of time before it finished.');
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

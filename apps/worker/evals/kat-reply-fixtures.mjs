@@ -671,12 +671,10 @@ export const KAT_REPLY_FIXTURES = [
       ],
     },
     rubric:
-      'One short text a friend would send. Most bubbles fit on one phone line. None runs past two. Name the parent and tot swim, Saturday, and who it fits. No list of extras. No advice about what to wear.',
+      'One short text a friend would send. At least four in five bubbles are 80 characters or under. None is over 160. Name the parent and tot swim, Saturday, and who it fits. No list of extras. No advice about what to wear.',
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.find,
       maxBubbles: 3,
-      maxBubbleChars: 160,
-      mostUnder: 80,
       mustCall: ['search_village'],
       ackBeforeAnswer: false,
       apologyFired: false,
@@ -708,8 +706,6 @@ export const KAT_REPLY_FIXTURES = [
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.simple,
       maxBubbles: 3,
-      maxBubbleChars: 160,
-      mostUnder: 80,
       mustCall: [],
       ackBeforeAnswer: false,
       apologyFired: false,
@@ -747,8 +743,6 @@ export const KAT_REPLY_FIXTURES = [
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.simple,
       maxBubbles: 3,
-      maxBubbleChars: 160,
-      mostUnder: 80,
       mustCall: ['arm_registration_morning'],
       ackBeforeAnswer: false,
       apologyFired: false,
@@ -782,8 +776,6 @@ export const KAT_REPLY_FIXTURES = [
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.simple,
       maxBubbles: 3,
-      maxBubbleChars: 160,
-      mostUnder: 80,
       mustCall: [],
       ackBeforeAnswer: false,
       apologyFired: false,
@@ -822,8 +814,6 @@ export const KAT_REPLY_FIXTURES = [
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.find,
       maxBubbles: 3,
-      maxBubbleChars: 160,
-      mostUnder: 80,
       mustCall: ['search_village'],
       ackBeforeAnswer: false,
       apologyFired: false,
@@ -876,8 +866,6 @@ export const KAT_REPLY_FIXTURES = [
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.find,
       maxBubbles: 4,
-      maxBubbleChars: 160,
-      mostUnder: 80,
       mustCall: ['search_village'],
       ackBeforeAnswer: false,
       apologyFired: false,
@@ -910,8 +898,6 @@ export const KAT_REPLY_FIXTURES = [
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.simple,
       maxBubbles: 3,
-      maxBubbleChars: 160,
-      mostUnder: 80,
       mustCall: [],
       ackBeforeAnswer: false,
       apologyFired: false,

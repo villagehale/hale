@@ -606,6 +606,9 @@ async function main() {
         ackSent: false,
         apologyFired: false,
         firstBubbleMs,
+        thread: prior,
+        parentText: fixture.input,
+        katBar: fixture.familyId === 'kat-reply-family',
         expectShape: { ...fixture.expectShape, firstBubbleMaxMs: katFirstBubbleMaxMs(fixture) },
       }),
     );

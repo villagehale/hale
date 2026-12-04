@@ -29,6 +29,7 @@ import { katReplyEnabled } from './bubbles';
 import { findReplyNotJudged } from './find-reasoning-judge';
 import { OPTIONAL_CONTEXT_BUDGET_MS } from './optional-read';
 import { coachEmailReader } from './read-email-tool';
+import { splitReplyBubbles } from './reply';
 import {
   CHANNEL_COACH_MAX_TOKENS,
   type ChannelCoachPorts,
@@ -150,9 +151,11 @@ describe('channelCoachRuntime', () => {
     expect(reply).toBe('Move swim to Tue 4:30? YES to confirm.');
   });
 
-  it('a kat reply past two phone lines is rewritten, and still not sent if it stays past them', async () => {
+  it('a kat reply past two phone lines is rewritten, and still sent when the retry stays long', async () => {
     vi.stubEnv('KAT_REPLY_ENABLED', 'true');
     const long = 'x'.repeat(200);
+    const stillLong =
+      'Saturday parent and child swim at the east pool is the class they asked for, and it fits Mina this weekend in the morning before the other families arrive at the door. Sunday story time at the library is the other class, and it fits Jonah on the day they already named in the thread today.';
     const calls: Array<{ tools: number; shorten: boolean }> = [];
     const usage = {
       promptTokens: 10,
@@ -160,7 +163,7 @@ describe('channelCoachRuntime', () => {
       cacheReadTokens: 0,
       completionTokens: 10,
     };
-    const run = (second: string) =>
+    const run = (first: string, second: string) =>
       ports({
         runAgent: async (args) => {
           const context = args.context as { shortenThis?: string };
@@ -169,7 +172,7 @@ describe('channelCoachRuntime', () => {
             shorten: typeof context.shortenThis === 'string',
           });
           return {
-            answer: context.shortenThis ? second : long,
+            answer: context.shortenThis ? second : first,
             steps: 1,
             hitMaxSteps: false,
             truncatedRetries: 0,
@@ -178,8 +181,9 @@ describe('channelCoachRuntime', () => {
           };
         },
       });
+    const katTurn = { ...turn(), replyBubbles: true };
     try {
-      const shortened = await channelCoachRuntime(run('Saturday swim fits Mina.')).respond(
+      const shortened = await channelCoachRuntime(run(long, 'Saturday swim fits Mina.')).respond(
         turn(),
         [],
       );
@@ -191,9 +195,17 @@ describe('channelCoachRuntime', () => {
       ]);
 
       calls.length = 0;
-      await expect(channelCoachRuntime(run(long)).respond(turn(), [])).rejects.toThrow(
-        /two phone lines/,
-      );
+      expect(stillLong.length).toBeGreaterThan(160);
+      const sent = await channelCoachRuntime(run(stillLong, stillLong)).respond(katTurn, []);
+      const bubbles = splitReplyBubbles(sent.reply);
+      expect(bubbles.length).toBeGreaterThan(1);
+      expect(bubbles.every((bubble) => bubble.length <= 160)).toBe(true);
+      expect(sent.reply.replace(/\s+/g, ' ').trim()).toBe(stillLong);
+      expect(calls.map((call) => call.shorten)).toEqual([false, true, true]);
+
+      calls.length = 0;
+      const unsplittable = await channelCoachRuntime(run(long, long)).respond(katTurn, []);
+      expect(unsplittable.reply).toContain(long);
     } finally {
       vi.unstubAllEnvs();
     }
@@ -870,7 +882,8 @@ describe('channelCoachRuntime', () => {
    * VIL-434. A sentence longer than two segments used to trigger a shorten rewrite.
    * A dark turn still sends the model's text, and the client is not asked for a
    * second pass. A kat-reply turn is the exception, covered above: another attempt
-   * on this loop, and a bubble past two phone lines is not sent.
+   * on this loop, and a reply that stays past two phone lines is sent as the
+   * model's own sentences.
    */
   it('does not ask for a shorter rewrite when the answer is long', async () => {
     const long = `${'Please sit with him through a boring bedtime '.repeat(8)}tonight`;

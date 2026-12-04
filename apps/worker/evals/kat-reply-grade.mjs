@@ -1,12 +1,14 @@
 import { bubbleShapeFailures } from './coach-bubbles-grade.mjs';
 import { KAT_ACK_AFTER_MS, KAT_REPLY_FIXTURES } from './kat-reply-fixtures.mjs';
+import { katBarFailures } from './lib/kat-bar.mjs';
 
 /**
- * Structural half of K1–K17. Wording, language and register are the judge's, and
- * this file does not match phrases. It checks shape: bubble count, where a page
- * sits, which tools ran, whether a text ack went out before 20s, whether the
- * apology path fired, and whether the place resolver's source is the one the
- * dates asked for, and whether the first bubble landed inside the E7 ceiling.
+ * Structural half of K1–K24. Wording, language and register are the judge's.
+ * A kat-lit turn also has to clear the numeric kat bar. The rest checks shape:
+ * bubble count, where a page sits, which tools ran, whether a text ack went out
+ * before 20s, whether the apology path fired, whether the place resolver's
+ * source is the one the dates asked for, and whether the first bubble landed
+ * inside the E7 ceiling.
  */
 
 export function katShapeFailures(turn) {
@@ -32,23 +34,14 @@ export function katShapeFailures(turn) {
   if (expect.lookedUp === false && typeof turn.reading === 'string' && turn.reading !== '') {
     failures.push('a failed lookup still carried a reading');
   }
-  const words = (turn.bubbles ?? []).filter((bubble) => !/^https?:\/\/\S+$/.test(bubble.trim()));
-  if (typeof expect.maxBubbleChars === 'number') {
-    for (const bubble of words) {
-      if (bubble.length > expect.maxBubbleChars) {
-        failures.push(
-          `bubble is ${bubble.length} characters, past ${expect.maxBubbleChars}`,
-        );
-      }
-    }
-  }
-  if (typeof expect.mostUnder === 'number' && words.length > 0) {
-    const short = words.filter((bubble) => bubble.length <= expect.mostUnder).length;
-    if (short * 2 <= words.length) {
-      failures.push(
-        `${short} of ${words.length} bubbles are ${expect.mostUnder} characters or under`,
-      );
-    }
+  if (turn.katBar) {
+    failures.push(
+      ...katBarFailures({
+        bubbles: turn.bubbles ?? [],
+        thread: turn.thread,
+        parentText: turn.parentText,
+      }),
+    );
   }
   if (typeof expect.firstBubbleMaxMs === 'number') {
     if (typeof turn.firstBubbleMs !== 'number') {
@@ -204,6 +197,37 @@ export function katStructuralSelfCheck() {
   });
   if (!staleReading.some((failure) => failure.includes('reading'))) {
     problems.push('K2b accepted a reading after a failed lookup');
+  }
+
+  const short = 'Saturday swim fits Mina.';
+  const barPass = katBarFailures({
+    bubbles: [short, 'Want me to take Saturday?'],
+    thread: [{ role: 'assistant', content: 'Want me to connect Gmail?' }],
+    parentText: 'no thanks',
+  });
+  if (barPass.length > 0) problems.push(`kat bar pass failed: ${barPass.join('; ')}`);
+  const barShort = katBarFailures({
+    bubbles: [short, short, short, 'x'.repeat(100), 'x'.repeat(100)],
+  });
+  if (!barShort.some((failure) => failure.includes('80%'))) {
+    problems.push('kat bar accepted a reply under 80% one line');
+  }
+  if (katBarFailures({ bubbles: ['x'.repeat(161)] }).length === 0) {
+    problems.push('kat bar accepted a bubble over 160');
+  }
+  if (katBarFailures({ bubbles: ['Want Saturday? Or Sunday?'] }).length === 0) {
+    problems.push('kat bar accepted two questions in one bubble');
+  }
+  const askedAgain = katBarFailures({
+    bubbles: ['Want me to connect Gmail?'],
+    thread: [{ role: 'assistant', content: 'Want me to connect Gmail?' }],
+    parentText: 'no',
+  });
+  if (!askedAgain.some((failure) => failure.includes('asks again'))) {
+    problems.push('kat bar accepted a repeated ask after a no');
+  }
+  if (katBarFailures({ bubbles: ['Next up, swim on Saturday.'] }).length === 0) {
+    problems.push('kat bar accepted a fixed string');
   }
 
   return problems;
