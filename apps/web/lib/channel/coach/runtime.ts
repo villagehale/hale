@@ -976,12 +976,15 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               timeZone,
             })
           : null;
-      // A 1:1 turn the router lit for several bubbles gets their addendum, last. Every
-      // other turn keeps the skill object it already had, and its recordings their keys.
-      const bubblesLit = turn.replyBubbles === true && turn.audience === 'direct';
+      // A 1:1 turn the router lit for several bubbles gets their addendum. A group
+      // turn gets them only when the router set groupKatVoice. Every other turn
+      // keeps one text, and its recordings their keys.
+      const directBubbles = turn.replyBubbles === true && turn.audience === 'direct';
+      const groupKat = turn.groupKatVoice === true && turn.audience === 'group';
+      const bubblesLit = directBubbles || groupKat;
       // VIL-680: the reaction verb and its addendum ride only a 1:1 turn the router lit.
       const reactLit = turn.reactions === true && turn.audience === 'direct';
-      const skillForTurn = augmentCoachSkillForCalendarYes(
+      let skillForTurn = augmentCoachSkillForCalendarYes(
         augmentCoachSkillForBubbles(
           augmentCoachSkillForReactions(
             photoFacts
@@ -995,10 +998,11 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               : coachSkill,
             reactLit ? await loadCronSkill('coach-reaction') : null,
           ),
-          bubblesLit ? await loadCronSkill('coach-bubbles') : null,
+          directBubbles ? await loadCronSkill('coach-bubbles') : null,
         ),
         calendarYes ? await loadCronSkill('coach-calendar-yes') : null,
       );
+      if (groupKat) skillForTurn = await appendGroupKatVoice(skillForTurn);
       if (photoFacts) {
         Object.assign(context, {
           photoFacts: photoKeep
@@ -1661,6 +1665,11 @@ async function appendFactSourceSkill(skill: Skill): Promise<Skill> {
 async function appendGroupCoachSkill(skill: Skill): Promise<Skill> {
   const group = await loadCronSkill('coach-channel-group');
   return { ...skill, instructions: `${skill.instructions}\n\n${group.instructions}` };
+}
+
+async function appendGroupKatVoice(skill: Skill): Promise<Skill> {
+  const kat = await loadCronSkill('group-kat-voice');
+  return { ...skill, instructions: `${skill.instructions}\n\n${kat.instructions}` };
 }
 
 let defaultClient: Anthropic | undefined;

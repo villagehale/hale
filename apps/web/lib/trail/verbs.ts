@@ -267,6 +267,9 @@ export const AUDIT_VERBS = [
   'linq_multi_family_common_time_picked',
   'linq_multi_family_common_time_placed',
   'linq_multi_family_common_time_place_failed',
+  'linq_multi_family_common_time_calendar_ask',
+  'linq_multi_family_common_time_calendar_written',
+  'linq_multi_family_common_time_calendar_declined',
   'linq_multi_family_free_busy_shared',
   'linq_multi_family_ask_sent',
   'linq_multi_family_ask_capped',
@@ -1200,6 +1203,18 @@ const VERBS: Record<AuditVerb, Verb> = {
   linq_multi_family_common_time_place_failed: {
     sentence: 'Hale could not update a plan from a shared thread on your calendar',
     family: 'problem',
+  },
+  linq_multi_family_common_time_calendar_ask: {
+    sentence: 'Hale asked you privately whether a plan from a shared thread goes on your calendar',
+    family: 'note',
+  },
+  linq_multi_family_common_time_calendar_written: {
+    sentence: 'Hale added a plan from a shared thread to your calendar after you said yes',
+    family: 'done',
+  },
+  linq_multi_family_common_time_calendar_declined: {
+    sentence: 'You told Hale not to put a plan from a shared thread on your calendar',
+    family: 'note',
   },
   linq_multi_family_free_busy_shared: {
     sentence:

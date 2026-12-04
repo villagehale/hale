@@ -359,6 +359,12 @@ export const FLAGS = [
   trimmed('linq-group-polls', 'LINQ_GROUP_POLLS_ENABLED'),
   trimmed('linq-group-reminders', 'LINQ_GROUP_REMINDERS_ENABLED'),
   trimmed('linq-group-turn-ai', 'LINQ_GROUP_TURN_AI_ENABLED'),
+  // Group replies as one or two short friend bubbles that help the group land a plan.
+  // Off, a group turn stays one text on the group coach skill it already had.
+  trimmed('linq-group-kat-voice', 'LINQ_GROUP_KAT_VOICE_ENABLED'),
+  // A group plan reaches a family's calendar only after that parent's own 1:1 OK.
+  // Off, a household-group add and a common-time "in" still land as they do today.
+  trimmed('linq-group-calendar-private-ok', 'LINQ_GROUP_CALENDAR_PRIVATE_OK_ENABLED'),
   trimmed('linq-multi-family-groups', 'LINQ_MULTI_FAMILY_GROUPS_ENABLED'),
   trimmed('linq-stickers', 'LINQ_STICKERS_ENABLED'),
   trimmed('linq-reactions', 'LINQ_REACTIONS_ENABLED', {

@@ -174,6 +174,11 @@
     "version": null,
     "sha256": "83c8909fd6b63c19fffde0ae605ae4fe8e59b97109f0b77c434b6590b9e4de77"
   },
+  "judges/group-kat-voice": {
+    "name": "judges/group-kat-voice",
+    "version": null,
+    "sha256": "51e6569a7ad39b861c5d714895c9da45de48e40d478d99c0f6b5917252af9418"
+  },
   "judges/group-lists": {
     "name": "judges/group-lists",
     "version": null,

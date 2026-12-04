@@ -10,7 +10,7 @@ import {
   invokeTool,
   markUntrusted,
 } from '@hale/agent';
-import { QueryTimeoutError, type Database } from '@hale/db';
+import { type Database, QueryTimeoutError } from '@hale/db';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { type HealthPlace, healthNumbersIn } from '~/lib/channel/health-line';
@@ -1592,6 +1592,21 @@ describe('channelCoachRuntime · several bubbles on a 1:1 iMessage turn', () => 
 
     expect(seen[0]).not.toContain(addendum);
     expect(reply).not.toContain('\n');
+  });
+
+  it('group Kat voice splits on the blank line and does not load the 1:1 bubble skill', async () => {
+    const bubbles = (await loadCronSkill('coach-bubbles')).instructions;
+    const kat = (await loadCronSkill('group-kat-voice')).instructions;
+    const seen: string[] = [];
+
+    const { reply } = await channelCoachRuntime(ports({ runAgent: seeing(seen) })).respond(
+      { ...turn(), audience: 'group', replyBubbles: true, groupKatVoice: true },
+      [],
+    );
+
+    expect(seen[0]).toContain(kat);
+    expect(seen[0]).not.toContain(bubbles);
+    expect(reply).toBe('Swim is Saturday at 10.\nWant me to add it to your calendar?');
   });
 });
 
