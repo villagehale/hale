@@ -8,6 +8,7 @@ import { loadCronSkill } from '~/lib/cron/skill';
 import { hasLinkBeyond, linkAttemptKind, noteLinkGate } from '~/lib/format/link-shape';
 import { voiceClient } from '~/lib/loop/voice/compose';
 import { forceToolJson } from '~/lib/pipeline/structured';
+import { unpublishedMidnightRefusal } from '../spoken-time';
 import type { CourseBindRefusal } from './prepare-reply.js';
 
 /**
@@ -36,7 +37,7 @@ export type RegistrationNoteFacts =
             window: string;
             who: string;
             opensOn: string;
-            opensAt: string;
+            opensAt: string | null;
             portal: string;
             account: string;
           }
@@ -81,10 +82,10 @@ export type RegistrationNoteFacts =
             price: string | null;
             courseCode: string | null;
             opensOn: string;
-            opensAt: string;
+            opensAt: string | null;
             clockName: string;
             residentsOn: string | null;
-            haleHad: Moment | null;
+            haleHad: { date: string; time: string | null } | null;
             regForm: boolean;
             prerequisite: boolean;
           }
@@ -94,8 +95,8 @@ export type RegistrationNoteFacts =
             portal: string;
             town: string;
             /** `different_season` only: the morning the page opens, and the one Hale holds. */
-            pageOpens: Moment | null;
-            haleHas: Moment | null;
+            pageOpens: { date: string; time: string | null } | null;
+            haleHas: { date: string; time: string | null } | null;
           }
         | {
             kind: 'course_link_throttled';
@@ -107,7 +108,7 @@ export type RegistrationNoteFacts =
             kind: 'approval_card';
             window: string;
             opensOn: string;
-            opensAt: string;
+            opensAt: string | null;
             link: string;
             residentsFirstDays: number | null;
             who: string;
@@ -135,7 +136,23 @@ export function noteRefusals(body: string, facts: RegistrationNoteFacts): string
   if (text === '') return ['empty'];
   const handed = facts.kind === 'approval_card' ? [facts.link] : [];
   if (hasLinkBeyond(text, handed)) return ['other_link'];
-  return [];
+  const midnight = unpublishedMidnightRefusal(text, noteOpeningClocks(facts));
+  return midnight ? [midnight] : [];
+}
+
+/** Opening clocks this note was handed. Empty when the note is not about an opening. */
+function noteOpeningClocks(facts: RegistrationNoteFacts): (string | null)[] {
+  switch (facts.kind) {
+    case 'readiness_checklist':
+    case 'approval_card':
+    case 'course_bound':
+      return [facts.opensAt];
+    case 'course_link_refused':
+      if (facts.pageOpens === null && facts.haleHas === null) return [];
+      return [facts.pageOpens?.time ?? null, facts.haleHas?.time ?? null];
+    default:
+      return [];
+  }
 }
 
 const outputSchema = z.object({ text: z.string() });

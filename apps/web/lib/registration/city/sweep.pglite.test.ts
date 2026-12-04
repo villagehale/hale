@@ -255,7 +255,7 @@ describe('the own-city registration sweep', () => {
       kind: 'registration_opening',
       category: 'nudge',
       status: 'queued',
-      what: 'Greater Sudbury Winter 2027 registration opens Dec 16, 8:00 a.m.',
+      what: 'Greater Sudbury Winter 2027 registration opens Wed Dec 16 at 8 a.m.',
       sourceUrl: SUDBURY_PAGE,
       worthlessAfter: opensAt,
       parentRequested: false,
@@ -288,7 +288,7 @@ describe('the own-city registration sweep', () => {
       {
         town: 'Greater Sudbury',
         programs: 'Winter 2027',
-        opensFor: 'Dec 16, 8:00 a.m.',
+        opensFor: 'Wed Dec 16 at 8 a.m.',
         residentsFirst: false,
         generalOpens: null,
         ageApproximate: false,
@@ -303,7 +303,7 @@ describe('the own-city registration sweep', () => {
     await runCityRegistrationSweep(db.database, deps(lookup), NOW);
     expect(lookup.reads.map((target) => target.cycleLabel)).toEqual(['Winter 2027 (north york)']);
     const [tell] = await tells(north.familyId);
-    expect(tell?.what).toBe('Toronto Winter 2027 registration opens Dec 9, 7:00 a.m.');
+    expect(tell?.what).toBe('Toronto Winter 2027 registration opens Wed Dec 9 at 7 a.m.');
   });
 
   it('does not look up or tell again inside the cache window', async () => {
@@ -338,7 +338,7 @@ describe('the own-city registration sweep', () => {
     const old = rows.find((row) => row.status === 'dropped');
     expect(old).toMatchObject({ reason: 'date_changed', what: '' });
     const fresh = rows.find((row) => row.status === 'queued');
-    expect(fresh?.what).toContain('Dec 17, 8:00 a.m.');
+    expect(fresh?.what).toContain('Thu Dec 17 at 8 a.m.');
   });
 
   it('takes back a waiting tell when the page no longer confirms the date', async () => {
@@ -568,7 +568,7 @@ describe('the own-city registration sweep', () => {
     await runCityRegistrationSweep(db.database, deps(swim), NOW);
     const [tell] = await tells(family.familyId);
     expect(tell?.what).toBe(
-      'Greater Sudbury Winter Session 2027 – ten-week session registration opens Dec 16, 8:00 a.m.',
+      'Greater Sudbury Winter Session 2027 – ten-week session registration opens Wed Dec 16 at 8 a.m.',
     );
   });
 });
@@ -661,14 +661,14 @@ describe('each family is told the date for its own residency and district', () =
         VAUGHAN_PAGE,
       ]);
       expect(await whatOf(resident.familyId)).toEqual([
-        'Markham Winter 2027 registration opens Dec 1, 6:30 a.m. for Markham residents; everyone else Dec 2, 6:30 a.m.',
+        'Markham Winter 2027 registration opens Tue Dec 1 at 6:30 a.m. for Markham residents; everyone else Wed Dec 2 at 6:30 a.m.',
       ]);
       // Never told Dec 1 is theirs: both mornings, each with who it is for.
       expect(await whatOf(inDoubt.familyId)).toEqual([
-        'Markham Winter 2027 registration opens Dec 1, 6:30 a.m. if they live in Markham, otherwise Dec 2, 6:30 a.m.',
+        'Markham Winter 2027 registration opens Tue Dec 1 at 6:30 a.m. if they live in Markham, otherwise Wed Dec 2 at 6:30 a.m.',
       ]);
       expect(await whatOf(vaughanFamily.familyId)).toEqual([
-        'Vaughan Winter 2027 registration opens Dec 3, 9:00 a.m.',
+        'Vaughan Winter 2027 registration opens Thu Dec 3 at 9 a.m.',
       ]);
       // The tell waits until the earliest morning it may be for.
       expect((await tells(inDoubt.familyId))[0]?.worthlessAfter).toEqual(
@@ -679,21 +679,22 @@ describe('each family is told the date for its own residency and district', () =
       expect(await coachOf(resident)).toMatchObject([
         {
           town: 'Markham',
-          opensFor: 'Dec 1, 6:30 a.m.',
+          opensFor: 'Tue Dec 1 at 6:30 a.m.',
           residentsFirst: true,
-          generalOpens: 'Dec 2, 6:30 a.m.',
+          generalOpens: 'Wed Dec 2 at 6:30 a.m.',
         },
       ]);
       expect(await coachOf(inDoubt)).toMatchObject([
         {
           town: 'Markham',
-          opensFor: 'Dec 1, 6:30 a.m. if they live in Markham, otherwise Dec 2, 6:30 a.m.',
+          opensFor:
+            'Tue Dec 1 at 6:30 a.m. if they live in Markham, otherwise Wed Dec 2 at 6:30 a.m.',
           residentsFirst: false,
           generalOpens: null,
         },
       ]);
       expect(await coachOf(vaughanFamily)).toMatchObject([
-        { town: 'Vaughan', opensFor: 'Dec 3, 9:00 a.m.', generalOpens: null },
+        { town: 'Vaughan', opensFor: 'Thu Dec 3 at 9 a.m.', generalOpens: null },
       ]);
     });
   }
@@ -703,7 +704,7 @@ describe('each family is told the date for its own residency and district', () =
     const same = { ...residents, date: '2026-12-02' };
     await runCityRegistrationSweep(db.database, deps(york([same, nonResidents])), NOW);
     expect(await whatOf(inDoubt.familyId)).toEqual([
-      'Markham Winter 2027 registration opens Dec 2, 6:30 a.m.',
+      'Markham Winter 2027 registration opens Wed Dec 2 at 6:30 a.m.',
     ]);
   });
 
@@ -727,9 +728,9 @@ describe('each family is told the date for its own residency and district', () =
     expect(await readingStatuses()).toEqual(['verified']);
     expect(result).toMatchObject({ verified: 1, notFound: 0, queued: 1, notKnown: 1, past: 0 });
     expect(await whatOf(resident.familyId)).toEqual([
-      'Markham Winter 2027 registration opens Dec 1, 6:30 a.m.',
+      'Markham Winter 2027 registration opens Tue Dec 1 at 6:30 a.m.',
     ]);
-    expect(await coachOf(resident)).toMatchObject([{ opensFor: 'Dec 1, 6:30 a.m.' }]);
+    expect(await coachOf(resident)).toMatchObject([{ opensFor: 'Tue Dec 1 at 6:30 a.m.' }]);
     expect(await whatOf(inDoubt.familyId)).toEqual([]);
     expect(await coachOf(inDoubt)).toEqual([]);
   });
@@ -747,7 +748,7 @@ describe('each family is told the date for its own residency and district', () =
     // residents' morning that has gone, and is not a second tell.
     expect(result).toMatchObject({ lookedUp: 1, past: 0, queued: 0, refreshed: 1 });
     expect((await tells(inDoubt.familyId)).map((row) => [row.status, row.what])).toEqual([
-      ['queued', 'Markham Winter 2027 registration opens Dec 2, 6:30 a.m.'],
+      ['queued', 'Markham Winter 2027 registration opens Wed Dec 2 at 6:30 a.m.'],
     ]);
     expect(
       await ownCityRegistrationContext(
@@ -756,7 +757,7 @@ describe('each family is told the date for its own residency and district', () =
         inDoubt.parentIds[0] as string,
         between,
       ),
-    ).toMatchObject([{ town: 'Markham', opensFor: 'Dec 2, 6:30 a.m.', generalOpens: null }]);
+    ).toMatchObject([{ town: 'Markham', opensFor: 'Wed Dec 2 at 6:30 a.m.', generalOpens: null }]);
 
     // A family in doubt that joins in between is told everyone's morning, and only that
     // (at 9:00, inside the parent's daytime).
@@ -764,7 +765,7 @@ describe('each family is told the date for its own residency and district', () =
     await runCityRegistrationSweep(db.database, deps(lookup), new Date('2026-12-01T14:00:00Z'));
     const [tell] = await tells(late.familyId);
     expect(tell).toMatchObject({
-      what: 'Markham Winter 2027 registration opens Dec 2, 6:30 a.m.',
+      what: 'Markham Winter 2027 registration opens Wed Dec 2 at 6:30 a.m.',
       worthlessAfter: new Date('2026-12-02T11:30:00Z'),
     });
   });
@@ -785,13 +786,16 @@ describe('each family is told the date for its own residency and district', () =
         .map((row) => row.what);
     // For a family in doubt that lives outside Markham, the "otherwise" date is its own.
     expect(await waiting(inDoubt.familyId)).toEqual([
-      'Markham Winter 2027 registration opens Dec 1, 6:30 a.m. if they live in Markham, otherwise Dec 3, 6:30 a.m.',
+      'Markham Winter 2027 registration opens Tue Dec 1 at 6:30 a.m. if they live in Markham, otherwise Thu Dec 3 at 6:30 a.m.',
     ]);
     expect(await waiting(resident.familyId)).toEqual([
-      'Markham Winter 2027 registration opens Dec 1, 6:30 a.m. for Markham residents; everyone else Dec 3, 6:30 a.m.',
+      'Markham Winter 2027 registration opens Tue Dec 1 at 6:30 a.m. for Markham residents; everyone else Thu Dec 3 at 6:30 a.m.',
     ]);
     expect(await coachOf(inDoubt)).toMatchObject([
-      { opensFor: 'Dec 1, 6:30 a.m. if they live in Markham, otherwise Dec 3, 6:30 a.m.' },
+      {
+        opensFor:
+          'Tue Dec 1 at 6:30 a.m. if they live in Markham, otherwise Thu Dec 3 at 6:30 a.m.',
+      },
     ]);
   });
 
@@ -812,7 +816,7 @@ describe('each family is told the date for its own residency and district', () =
 
     expect(result).toMatchObject({ queued: 1, duplicate: 0 });
     expect((await tells(inDoubt.familyId)).find((row) => row.status === 'queued')?.what).toBe(
-      'Markham Winter 2027 registration opens Dec 1, 6:30 a.m. if they live in Markham, otherwise Dec 3, 6:30 a.m.',
+      'Markham Winter 2027 registration opens Tue Dec 1 at 6:30 a.m. if they live in Markham, otherwise Thu Dec 3 at 6:30 a.m.',
     );
   });
 
@@ -887,10 +891,10 @@ describe('each family is told the date for its own residency and district', () =
       ),
     );
     expect(heard).toEqual({
-      toronto_east_york: ['Toronto Winter 2027 registration opens Dec 8, 7:00 a.m.'],
-      etobicoke_york: ['Toronto Winter 2027 registration opens Dec 8, 7:00 a.m.'],
-      north_york: ['Toronto Winter 2027 registration opens Dec 9, 7:00 a.m.'],
-      scarborough: ['Toronto Winter 2027 registration opens Dec 9, 7:00 a.m.'],
+      toronto_east_york: ['Toronto Winter 2027 registration opens Tue Dec 8 at 7 a.m.'],
+      etobicoke_york: ['Toronto Winter 2027 registration opens Tue Dec 8 at 7 a.m.'],
+      north_york: ['Toronto Winter 2027 registration opens Wed Dec 9 at 7 a.m.'],
+      scarborough: ['Toronto Winter 2027 registration opens Wed Dec 9 at 7 a.m.'],
     });
   });
 });
@@ -1069,7 +1073,7 @@ describe("a family Hale cannot place in its own district or residency is never t
       await runCityRegistrationSweep(db.database, deps(fairfax([residents, everyone])), NOW);
 
       expect((await tells(family.familyId)).map((row) => row.what)).toEqual([
-        'Fairfax Winter 2027 registration opens Dec 1, 9:00 a.m. if they live in Fairfax, otherwise Dec 8, 9:00 a.m.',
+        'Fairfax Winter 2027 registration opens Tue Dec 1 at 9 a.m. if they live in Fairfax, otherwise Tue Dec 8 at 9 a.m.',
       ]);
     });
 
@@ -1079,7 +1083,7 @@ describe("a family Hale cannot place in its own district or residency is never t
       await runCityRegistrationSweep(db.database, deps(fairfax([everyone])), NOW);
 
       expect((await tells(family.familyId)).map((row) => row.what)).toEqual([
-        'Fairfax Winter 2027 registration opens Dec 8, 9:00 a.m.',
+        'Fairfax Winter 2027 registration opens Tue Dec 8 at 9 a.m.',
       ]);
     });
   });
@@ -1189,7 +1193,7 @@ describe('one transient failure never cancels a known date or a waiting tell', (
         family.parentIds[0] as string,
         at,
       ),
-    ).toMatchObject([{ town: 'Greater Sudbury', opensFor: 'Dec 16, 8:00 a.m.' }]);
+    ).toMatchObject([{ town: 'Greater Sudbury', opensFor: 'Wed Dec 16 at 8 a.m.' }]);
 
     // The page reads fine again: the same tell stands, nothing new is queued.
     const again = await runCityRegistrationSweep(
@@ -1370,7 +1374,7 @@ describe('one transient failure never cancels a known date or a waiting tell', (
     expect(tell).toMatchObject({
       status: 'queued',
       reason: null,
-      what: 'Greater Sudbury Winter 2027 registration opens Dec 16, 8:00 a.m.',
+      what: 'Greater Sudbury Winter 2027 registration opens Wed Dec 16 at 8 a.m.',
     });
   });
 
@@ -1399,7 +1403,7 @@ describe('one transient failure never cancels a known date or a waiting tell', (
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       status: 'queued',
-      what: 'Greater Sudbury Winter 2027 registration opens Dec 16, 6:30 a.m.',
+      what: 'Greater Sudbury Winter 2027 registration opens Wed Dec 16 at 6:30 a.m.',
       worthlessAfter: new Date('2026-12-16T11:30:00Z'),
     });
   });
@@ -1522,7 +1526,7 @@ describe("a parent mid-signup: does their postal code's town have its own openin
     await seedFamily('P3A 1A1');
     await runCityRegistrationSweep(db.database, deps(scripted()), NOW);
     expect((await postalOwnCityOpening(db.database, 'P3A', NOW))?.line).toBe(
-      'Greater Sudbury Winter 2027 registration opens Dec 16, 8:00 a.m.',
+      'Greater Sudbury Winter 2027 registration opens Wed Dec 16 at 8 a.m.',
     );
     expect(await postalOwnCityOpening(db.database, 'P3A 1A1', NOW)).not.toBeNull();
     // Another town, and the same town once its doors have opened.
@@ -1540,7 +1544,7 @@ describe("a parent mid-signup: does their postal code's town have its own openin
     await runCityRegistrationSweep(db.database, deps(scripted()), NOW);
     // The district's own morning.
     expect((await postalOwnCityOpening(db.database, 'M2N', NOW))?.line).toBe(
-      'Toronto Winter 2027 registration opens Dec 9, 7:00 a.m.',
+      'Toronto Winter 2027 registration opens Wed Dec 9 at 7 a.m.',
     );
     // Toronto, East York: a district with no reading of its own.
     expect(await postalOwnCityOpening(db.database, 'M4C', NOW)).toBeNull();

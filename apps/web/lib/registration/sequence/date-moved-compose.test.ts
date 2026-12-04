@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { DateMovedFacts } from './date-moved-compose';
 import { dateMovedBody, dateMovedRefusals } from './date-moved-compose';
 
 const LINK = 'https://rec.example.org/springfield';
@@ -10,6 +11,17 @@ describe('VIL-423 · the change note: the writer is handed no link, and code app
       expect(dateMovedRefusals(text)).not.toEqual([]);
     },
   );
+
+  it('refuses midnight when neither opening was given a clock', () => {
+    const facts = {
+      was: { date: 'Friday, December 4, 2026', time: null },
+      opens: { date: 'Tuesday, December 8, 2026', time: null },
+    } as DateMovedFacts;
+    expect(dateMovedRefusals('It moved to Friday at 12:00 a.m.', facts)).toEqual([
+      'unpublished_midnight',
+    ]);
+    expect(dateMovedRefusals('It moved to Tuesday, December 8.', facts)).toEqual([]);
+  });
 
   it('passes a plain draft with clock times and abbreviations', () => {
     expect(

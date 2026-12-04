@@ -1,7 +1,8 @@
 import type { RegistrationWindow } from '@hale/db';
 import { flagValue } from '@hale/flags';
 import { CRON_SWEEP_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
-import type { LiveRegistrationReading } from './live-reading';
+import { asTorontoDistrict, familyOpening } from './city/opening';
+import type { LiveRegistrationDate, LiveRegistrationReading } from './live-reading';
 import { registrationAnchor } from './live-reading';
 import {
   type RegistrationReader,
@@ -81,6 +82,7 @@ export function compareWithReading(
   reading: LiveRegistrationReading,
   stated: Date,
   resident: boolean,
+  district: string | null = null,
 ): DateCheck {
   if (reading.status !== 'verified') {
     return {
@@ -89,7 +91,7 @@ export function compareWithReading(
       detail: 'reason' in reading ? reading.reason : null,
     };
   }
-  const date = registrationDate(reading, resident);
+  const date = dateOnPage(reading, resident, district);
   if (date === null) return { outcome: 'unread', reason: 'no_family_date', detail: null };
   const liveAt = registrationAnchor(reading, date);
   if (date.time !== null) {
@@ -148,6 +150,7 @@ export function createDateChecker(
               await reader(windowReadTarget(input.window), now),
               input.stated,
               input.resident,
+              input.window.district,
             );
       tally[result.outcome] += 1;
       console.info(
@@ -165,6 +168,24 @@ export function createDateChecker(
       return result;
     },
   };
+}
+
+/**
+ * The opening this family acts on. A Toronto district takes the date the page ties to
+ * that district. Every other window takes the resident or general date, and never an
+ * unlabelled one.
+ */
+function dateOnPage(
+  reading: LiveRegistrationReading,
+  resident: boolean,
+  district: string | null,
+): LiveRegistrationDate | null {
+  if (reading.status !== 'verified') return null;
+  const known = asTorontoDistrict(district);
+  if (known !== null) {
+    return familyOpening(reading, { district: known, residencyKnown: true })?.own ?? null;
+  }
+  return registrationDate(reading, resident);
 }
 
 /** The production reader factory: null when no model key is configured, which every
