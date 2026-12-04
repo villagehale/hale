@@ -58,9 +58,11 @@ describe('VIL-543 · noteRefusals', () => {
     const dateOnly = { ...CARD, opensAt: null };
     expect(noteRefusals('Opens Friday, December 4, at 12:00 a.m.', dateOnly)).toEqual([
       'unpublished_midnight',
+      'opening_day',
+      'opening_clock',
     ]);
     expect(noteRefusals('Opens at midnight.', dateOnly)).toEqual(['unpublished_midnight']);
-    expect(noteRefusals('Opens Friday, December 4.', dateOnly)).toEqual([]);
+    expect(noteRefusals('Opens Friday, December 4.', dateOnly)).toEqual(['opening_day']);
     expect(noteRefusals('How did it go at midnight?', CHECK_IN)).toEqual([]);
   });
 

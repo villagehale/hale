@@ -55,9 +55,9 @@ describe('the coach registration context', () => {
     expect(window).toMatchObject({
       town: 'Halton Hills',
       programs: 'Fall 2026 recreation programs',
-      opensFor: 'Sep 1, 7:00 a.m.',
+      opensFor: 'Tue Sep 1 at 7 a.m.',
       residentsFirst: true,
-      generalOpens: 'Sep 8, 7:00 a.m.',
+      generalOpens: 'Tue Sep 8 at 7 a.m.',
       ageApproximate: false,
     });
   });
@@ -74,7 +74,7 @@ describe('the coach registration context', () => {
       NOW,
     );
     // The date is still theirs to know; the claim that Hale has the morning is not.
-    expect(dark?.opensFor).toBe('Sep 1, 7:00 a.m.');
+    expect(dark?.opensFor).toBe('Tue Sep 1 at 7 a.m.');
     expect(dark?.watching).toBe(false);
   });
 
@@ -164,7 +164,7 @@ describe('the coach registration context', () => {
     );
     expect(christie).toMatchObject({
       town: 'Toronto and East York',
-      opensFor: 'Sep 15, 7:00 a.m.',
+      opensFor: 'Tue Sep 15 at 7 a.m.',
     });
     expect(christie?.opensFor).not.toContain('Sep 16');
 
@@ -178,7 +178,7 @@ describe('the coach registration context', () => {
       TZ,
       before,
     );
-    expect(willowdale).toMatchObject({ town: 'North York', opensFor: 'Sep 16, 7:00 a.m.' });
+    expect(willowdale).toMatchObject({ town: 'North York', opensFor: 'Wed Sep 16 at 7 a.m.' });
 
     const split = await loadRegistrationWindows(
       ports({
@@ -211,6 +211,27 @@ describe('the coach registration context', () => {
     expect(asked).toBe(false);
   });
 
+  it('never speaks an opening that is the minute the row was verified', async () => {
+    const catalog = haltonHillsFall();
+    const stamp = new Date('2026-09-01T22:09:00.000Z');
+    const copied = {
+      ...catalog,
+      openAt: stamp,
+      verifiedAt: stamp,
+      residentOpenAt: null,
+      notes: null,
+    };
+    const windows = await loadRegistrationWindows(
+      ports({ windows: async () => [copied] }),
+      'fam-1',
+      'parent-1',
+      TZ,
+      NOW,
+    );
+    expect(windows).toEqual([]);
+    expect(JSON.stringify(windows)).not.toContain('6:09');
+  });
+
   it('never speaks a live-page row clock, even when this family is watching that window', async () => {
     const catalog = haltonHillsFall();
     const livePage = {
@@ -228,7 +249,7 @@ describe('the coach registration context', () => {
     });
 
     const hidden = await loadRegistrationWindows(withBoth, 'fam-1', 'parent-1', TZ, NOW);
-    expect(hidden.map((window) => window.opensFor)).toEqual(['Sep 1, 7:00 a.m.']);
+    expect(hidden.map((window) => window.opensFor)).toEqual(['Tue Sep 1 at 7 a.m.']);
     expect(JSON.stringify(hidden)).not.toContain('6:43');
 
     const shown = await loadRegistrationWindows(
@@ -241,7 +262,7 @@ describe('the coach registration context', () => {
       TZ,
       NOW,
     );
-    expect(shown.map((window) => window.opensFor)).toEqual(['Sep 1, 7:00 a.m.']);
+    expect(shown.map((window) => window.opensFor)).toEqual(['Tue Sep 1 at 7 a.m.']);
     expect(JSON.stringify(shown)).not.toContain('6:43');
 
     let askedOwnCity = false;

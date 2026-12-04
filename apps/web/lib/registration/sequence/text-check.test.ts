@@ -34,6 +34,7 @@ const MORNING: MorningFacts & { language: 'en' } = {
   portal: "Oakville's portal",
   link: LINK,
   situation: 'opens',
+  opensOn: 'Tuesday, September 15, 2026',
   had: '10:30 a.m.',
   setup: 'told_done',
   ageBand: null,

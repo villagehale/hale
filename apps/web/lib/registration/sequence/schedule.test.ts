@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { PROACTIVE_QUIET_HOURS } from '~/lib/channel/outbound-gate';
 import { portalForMunicipality } from '~/lib/channel/spots/url';
 import {
   CHECK_IN_LEAD_HOURS,
   CHECK_IN_REPLY_WINDOW_HOURS,
+  DATE_ONLY_GO_MINUTE_LOCAL,
   READINESS_LEAD_DAYS,
   type SequenceState,
   awaitingOutcome,
@@ -411,5 +413,53 @@ describe('openTimeIsPublished', () => {
     expect(openTimeIsPublished(new Date('2026-08-25T07:00:00.000Z'), 'America/Vancouver')).toBe(
       false,
     );
+  });
+});
+
+/**
+ * A date-only row is local midnight. The go used to be the fifteen minutes before
+ * that midnight, which is 23:45 and then skipped. It is the morning of that date.
+ */
+describe('date-only go window', () => {
+  /** Tue Dec 8 2026, midnight America/Toronto (EST, UTC-5). */
+  const DATE_ONLY = new Date('2026-12-08T05:00:00.000Z');
+  /** Tue Dec 8 2026, 7:00 a.m. Toronto — a clock the page printed. */
+  const SEVEN_AM = new Date('2026-12-08T12:00:00.000Z');
+
+  it('places the go at the end of quiet hours on that local morning, not before midnight', () => {
+    const windows = openLegWindows(DATE_ONLY, TZ);
+    expect(DATE_ONLY_GO_MINUTE_LOCAL).toBe(8 * 60);
+    expect(PROACTIVE_QUIET_HOURS.end).toBe('08:00');
+    expect(local(windows.go.from)).toBe('2026-12-08, 08:00');
+    expect(windows.go.from.toISOString()).toBe('2026-12-08T13:00:00.000Z');
+    // The morning reminder stays true until the check-in, so a missed 08:00 tick
+    // still sends. It does not run fifteen minutes before the stored midnight.
+    expect(windows.go.until.toISOString()).toBe('2026-12-08T17:00:00.000Z');
+    expect(local(windows.go.until)).toBe('2026-12-08, 12:00');
+    expect(windows.battle_plan.until.toISOString()).toBe('2026-12-08T04:45:00.000Z');
+    expect(windows.check_in.from.getTime()).toBe(windows.go.until.getTime());
+  });
+
+  it('is due on that morning, and not at midnight, 23:45, or during quiet hours', () => {
+    const dateOnly = state({ openAt: DATE_ONLY });
+    expect(dueLeg(dateOnly, new Date('2026-12-08T04:45:00.000Z'))).toBeNull();
+    expect(dueLeg(dateOnly, DATE_ONLY)).toBeNull();
+    expect(dueLeg(dateOnly, new Date('2026-12-08T12:30:00.000Z'))).toBeNull();
+    expect(dueLeg(dateOnly, new Date('2026-12-08T12:59:00.000Z'))).toBeNull();
+    expect(dueLeg(dateOnly, new Date('2026-12-08T13:00:00.000Z'))).toBe('go');
+    expect(dueLeg(dateOnly, new Date('2026-12-08T16:59:00.000Z'))).toBe('go');
+    expect(dueLeg(dateOnly, new Date('2026-12-08T17:00:00.000Z'))).toBe('check_in');
+  });
+
+  it('leaves a printed clock fifteen minutes before the open', () => {
+    const windows = openLegWindows(SEVEN_AM, TZ);
+    expect(windows.go.from.toISOString()).toBe('2026-12-08T11:45:00.000Z');
+    expect(windows.go.until.getTime()).toBe(SEVEN_AM.getTime());
+    expect(windows.battle_plan.until.getTime()).toBe(windows.go.from.getTime());
+    const timed = state({ openAt: SEVEN_AM });
+    expect(dueLeg(timed, new Date('2026-12-08T04:45:00.000Z'))).toBe('battle_plan');
+    expect(dueLeg(timed, new Date('2026-12-08T11:50:00.000Z'))).toBe('go');
+    expect(dueLeg(timed, SEVEN_AM)).toBeNull();
+    expect(dueLeg(timed, new Date('2026-12-08T13:00:00.000Z'))).toBeNull();
   });
 });

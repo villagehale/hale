@@ -290,7 +290,7 @@ export const PROACTIVE_DECIDER_FIXTURES = [
         candidate({
           id: 'opening',
           kind: 'registration_opening',
-          why: 'registration_opening read=2026-10-08T14:38:00.000Z',
+          why: 'registration_opening',
           sourceUrl: 'https://rec.example.test/winter-registration',
           worthlessAfter: '2026-10-13T11:30:00.000Z',
         }),

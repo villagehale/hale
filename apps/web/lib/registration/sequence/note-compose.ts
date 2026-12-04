@@ -8,7 +8,7 @@ import { loadCronSkill } from '~/lib/cron/skill';
 import { hasLinkBeyond, linkAttemptKind, noteLinkGate } from '~/lib/format/link-shape';
 import { voiceClient } from '~/lib/loop/voice/compose';
 import { forceToolJson } from '~/lib/pipeline/structured';
-import { unpublishedMidnightRefusal } from '../spoken-time';
+import { openingStatementRefusals, unpublishedMidnightRefusal } from '../spoken-time';
 import type { CourseBindRefusal } from './prepare-reply.js';
 
 /**
@@ -136,8 +136,20 @@ export function noteRefusals(body: string, facts: RegistrationNoteFacts): string
   if (text === '') return ['empty'];
   const handed = facts.kind === 'approval_card' ? [facts.link] : [];
   if (hasLinkBeyond(text, handed)) return ['other_link'];
-  const midnight = unpublishedMidnightRefusal(text, noteOpeningClocks(facts));
-  return midnight ? [midnight] : [];
+  const clocks = noteOpeningClocks(facts);
+  const found: string[] = [];
+  const midnight = unpublishedMidnightRefusal(text, clocks);
+  if (midnight) found.push(midnight);
+  if ('opensOn' in facts && facts.now) {
+    found.push(
+      ...openingStatementRefusals(text, {
+        opensOn: facts.opensOn,
+        nowDate: facts.now.date,
+        clocks,
+      }),
+    );
+  }
+  return found;
 }
 
 /** Opening clocks this note was handed. Empty when the note is not about an opening. */

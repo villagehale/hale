@@ -169,9 +169,23 @@ export type WriterSkip =
   | 'repeat';
 export type WriterResult = { message: string } | { skipped: WriterSkip };
 
+const INSTANT_STAMP = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})/g;
+
+/** What the writer may see. A read time or an expiry instant is not an opening. */
+function speakableItems(items: readonly ToolCandidate[]): ToolCandidate[] {
+  return items.map((item) => ({
+    ...item,
+    why: item.why
+      .replace(INSTANT_STAMP, '')
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim(),
+    worthlessAfter: null,
+  }));
+}
+
 function slotsOf(items: readonly ToolCandidate[]): string[] {
-  return items.flatMap((item) =>
-    [item.what, item.why, item.sourceUrl, item.worthlessAfter].filter(
+  return speakableItems(items).flatMap((item) =>
+    [item.what, item.why, item.sourceUrl].filter(
       (part): part is string => typeof part === 'string' && part.length > 0,
     ),
   );
@@ -248,7 +262,7 @@ export function writerContext(
   const lang = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(tag) ? tag : '';
   const recent = recentTexts.map((text) => boundedLine(text)).filter((text) => text.length > 0);
   return JSON.stringify({
-    items,
+    items: speakableItems(items),
     ...(note ? { note } : {}),
     ...(lang ? { language: lang } : {}),
     ...(recent.length > 0 ? { recentTexts: recent } : {}),

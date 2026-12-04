@@ -94,7 +94,7 @@ export const PROACTIVE_WRITER_FIXTURES = [
       {
         id: 'opening',
         what: 'Elm Falls Winter 2027 recreation programs registration opens Dec 1, 6:30 a.m.; everyone else Dec 2, 6:30 a.m.',
-        why: 'registration_opening read=2026-11-12T20:00:00.000Z',
+        why: 'registration_opening',
         sourceUrl: 'https://rec.example.test/winter-registration',
         worthlessAfter: '2026-12-01T11:30:00.000Z',
         parentRequested: false,

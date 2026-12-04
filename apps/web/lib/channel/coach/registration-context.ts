@@ -4,7 +4,6 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { f14EnabledFor } from '~/lib/channel/f14';
 import { readWindows } from '~/lib/channel/intake/radar';
 import { townLabel } from '~/lib/channel/intake/radar-voice';
-import { formatWhenPhrase } from '~/lib/format/datetime';
 import { ownCityRegistrationContext } from '~/lib/registration/city/context';
 import { torontoDistrictName } from '~/lib/registration/fsa-municipalities';
 import {
@@ -12,6 +11,7 @@ import {
   matchRegistrationWindows,
 } from '~/lib/registration/match-registration-windows';
 import { PROGRAM_DOMAIN_LABEL } from '~/lib/registration/sequence/shortlist';
+import { sameMinute, spokenOpeningWhen } from '~/lib/registration/spoken-time';
 
 /**
  * THE RADAR, VISIBLE TO THE COACH (2026-08-21 answer-quality probe).
@@ -94,8 +94,17 @@ const LIVE_PAGE_NOTE = 'Read from the live page.';
  * while the page printed Dec 8 at 7 a.m. The coach speaks a fresh city reading,
  * never this clock.
  */
+function copiesItsStamp(openAt: Date, stamp: Date | null | undefined): boolean {
+  return stamp instanceof Date && sameMinute(openAt, stamp);
+}
+
 function windowsSpokenFromCatalog(windows: RegistrationWindow[]): RegistrationWindow[] {
-  return windows.filter((window) => window.notes !== LIVE_PAGE_NOTE);
+  return windows.filter(
+    (window) =>
+      window.notes !== LIVE_PAGE_NOTE &&
+      !copiesItsStamp(window.openAt, window.verifiedAt) &&
+      !copiesItsStamp(window.openAt, window.createdAt),
+  );
 }
 
 /** The hand-verified windows this family can still act on. Empty with no area on file. */
@@ -143,7 +152,7 @@ export async function loadRegistrationWindows(
     const generalOpens =
       match.generalOpenAt.getTime() === match.opensForFamilyAt.getTime()
         ? null
-        : formatWhenPhrase(match.generalOpenAt, timeZone, now);
+        : spokenOpeningWhen(match.generalOpenAt, timeZone, now);
     return {
       town: torontoDistrictName(match.window.district) ?? townLabel(match.window.municipality),
       programs: [
@@ -151,7 +160,7 @@ export async function loadRegistrationWindows(
           match.cycleWindows.map((w) => `${w.cycleLabel} ${PROGRAM_DOMAIN_LABEL[w.programDomain]}`),
         ),
       ].join(', '),
-      opensFor: formatWhenPhrase(match.opensForFamilyAt, timeZone, now),
+      opensFor: spokenOpeningWhen(match.opensForFamilyAt, timeZone, now),
       residentsFirst: match.isResidentWindow && generalOpens !== null,
       generalOpens,
       ageApproximate: match.ageApproximate,

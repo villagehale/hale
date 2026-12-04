@@ -5,7 +5,7 @@ import type { ReplyLanguage } from '~/lib/channel/language';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { hasLinkBeyond, linkAttemptKind, noteLinkGate } from '~/lib/format/link-shape';
 import { forceToolJson } from '~/lib/pipeline/structured';
-import { unpublishedMidnightRefusal } from '../spoken-time';
+import { openingStatementRefusals, unpublishedMidnightRefusal } from '../spoken-time';
 import type { MorningFacts } from './copy';
 import { type CheckRegistrationText, checkRegistrationText } from './text-check';
 
@@ -28,8 +28,17 @@ export function morningRefusals(body: string, facts: MorningComposeInput): strin
   const found: string[] = [];
   if (hasLinkBeyond(text, [facts.link])) found.push('other_link');
   if (!text.includes(facts.link)) found.push('link_missing');
-  const midnight = unpublishedMidnightRefusal(text, [facts.had, facts.pageShows?.time ?? null]);
+  const clocks = [facts.had, facts.pageShows?.time ?? null];
+  const midnight = unpublishedMidnightRefusal(text, clocks);
   if (midnight) found.push(midnight);
+  found.push(
+    ...openingStatementRefusals(text, {
+      opensOn: facts.opensOn,
+      alsoOn: facts.pageShows?.date ?? null,
+      nowDate: facts.now.date,
+      clocks,
+    }),
+  );
   return found;
 }
 

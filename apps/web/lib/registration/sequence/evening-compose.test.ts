@@ -40,9 +40,12 @@ describe('evening refusals', () => {
       'unpublished_midnight',
     );
     expect(eveningRefusals('Opens at midnight.', dateOnly)).toContain('unpublished_midnight');
-    expect(eveningRefusals('Opens Friday, December 4.', dateOnly)).toEqual([]);
+    expect(eveningRefusals('Opens Friday, December 4.', dateOnly)).toEqual(['opening_day']);
     expect(
       eveningRefusals('Opens Tuesday, December 8, at 7 a.m.', { ...FACTS, opensAt: '7 a.m.' }),
+    ).toEqual(['opening_day']);
+    expect(
+      eveningRefusals('Opens Tuesday, September 15, at 7 a.m.', { ...FACTS, opensAt: '7 a.m.' }),
     ).toEqual([]);
   });
 
