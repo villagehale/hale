@@ -1,5 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { INBOUND_TURN_QUEUES } from '~/lib/channel/config';
+
+const drainRuns = vi.hoisted(() =>
+  vi.fn(async (_input?: { queues?: readonly string[] }) => ({
+    processed: 0,
+    failed: 0,
+    dropped: 0,
+  })),
+);
+vi.mock('~/lib/cron/drain', () => ({
+  runDrainCron: (input: { queues?: readonly string[] }) => drainRuns(input),
+}));
+
 import { inboundDrainOrigin } from './kick-drain';
 
 /**
@@ -30,6 +42,7 @@ describe('kickDrain', () => {
     vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
       errors.push(args);
     });
+    drainRuns.mockClear();
     vi.resetModules();
     ({ kickDrain, MAX_IN_FLIGHT_KICKS, KICK_BACKOFF_MS } = await import('./kick-drain'));
   });
@@ -209,6 +222,53 @@ describe('kickDrain', () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
     await kickDrain(ORIGIN);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('a preview skip is not a landed kick, so the inbound slice drains here', async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ ok: true, skipped: 'preview_no_test_families' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+
+    await kickDrain(ORIGIN, INBOUND_TURN_QUEUES);
+
+    expect(drainRuns).toHaveBeenCalledTimes(1);
+    expect(drainRuns.mock.calls[0]?.[0]).toEqual({ queues: [...INBOUND_TURN_QUEUES] });
+    expect(
+      errors.some(
+        (call) =>
+          call[0] &&
+          typeof call[0] === 'object' &&
+          (call[0] as { reason?: string }).reason === 'cron_skipped',
+      ),
+    ).toBe(true);
+  });
+
+  it('drains the inbound slice here when the kick cannot reach the cron', async () => {
+    fetchMock.mockRejectedValue(new Error('connect ECONNREFUSED'));
+
+    await kickDrain(ORIGIN, INBOUND_TURN_QUEUES);
+
+    expect(drainRuns).toHaveBeenCalledTimes(1);
+    expect(drainRuns.mock.calls[0]?.[0]).toEqual({ queues: [...INBOUND_TURN_QUEUES] });
+  });
+
+  it('does not drain a full cron in process when the kick fails', async () => {
+    fetchMock.mockRejectedValue(new Error('connect ECONNREFUSED'));
+
+    await kickDrain(ORIGIN);
+
+    expect(drainRuns).not.toHaveBeenCalled();
+  });
+
+  it('does not drain in process when the HTTP kick landed', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
+
+    await kickDrain(ORIGIN, INBOUND_TURN_QUEUES);
+
+    expect(drainRuns).not.toHaveBeenCalled();
   });
 
   it('logs a reason when no cron secret is configured', async () => {
