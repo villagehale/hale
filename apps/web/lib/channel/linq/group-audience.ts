@@ -214,7 +214,12 @@ export async function groupAudienceAllows(
   }
 
   if (roster.status !== 'confirmed') {
-    if (lineClass === 'reply' && ASKING.includes(roster.status)) {
+    // A reply carries no household schedule. An asking roster and a mixed-family
+    // roster may hear one. Schedule stays refused until the roster is confirmed.
+    if (
+      lineClass === 'reply' &&
+      (ASKING.includes(roster.status) || roster.status === 'mixed_family')
+    ) {
       return { allowed: true, reason: 'in_scope' };
     }
     if (roster.familyId) {

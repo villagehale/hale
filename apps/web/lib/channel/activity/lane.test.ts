@@ -926,3 +926,51 @@ describe('a turn budget caps the live search (VIL-936)', () => {
     expect(turn.signal.aborted).toBe(false);
   });
 });
+
+describe('parallel search reads', () => {
+  it('waits for the slowest read and logs the serial sum beside it', async () => {
+    const delays = [40, 80, 20];
+    let n = 0;
+    const seen: Seen[] = [];
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    try {
+      const found = await createActivityFinder(
+        makeClient(
+          {
+            ground: () =>
+              new Promise((resolve) => {
+                const ms = delays[n] ?? 20;
+                n += 1;
+                setTimeout(() => resolve(groundResult(1)), ms);
+              }),
+            compose: composeResult({ picks: [WHOLE_PICK] }),
+          },
+          seen,
+        ),
+      ).find(QUERY, { reads: 'parallel' });
+      expect(found.found).toBe(true);
+      const grounds = seen.filter((call) => call.toolChoice !== 'activity_picks');
+      expect(grounds).toHaveLength(3);
+      expect(grounds.every((call) => call.tools?.[0]?.max_uses === 1)).toBe(true);
+      const focuses = grounds.map((call) => JSON.parse(String(call.userMessage)).focus);
+      expect(focuses).toEqual(['programme', 'schedule', 'registration']);
+      const logged = info.mock.calls.find((args) => args[1] === 'activity lane: search reads');
+      expect(logged).toBeTruthy();
+      const timing = logged?.[0] as {
+        reads: number;
+        perReadMs: number[];
+        serialMs: number;
+        parallelMs: number;
+      };
+      expect(timing.reads).toBe(3);
+      expect(timing.perReadMs).toHaveLength(3);
+      expect(timing.serialMs).toBeGreaterThanOrEqual(
+        timing.perReadMs.reduce((sum, ms) => sum + ms, 0),
+      );
+      expect(timing.parallelMs).toBeLessThan(timing.serialMs);
+      expect(timing.parallelMs).toBeLessThan(140);
+    } finally {
+      info.mockRestore();
+    }
+  });
+});

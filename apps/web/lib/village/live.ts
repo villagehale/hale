@@ -232,10 +232,13 @@ export async function findFamilyActivities(
   });
   if (!query.ok) return { picks: [], reason: query.refusal };
   // A stored city is coarse context, not a postal code or precise home address.
-  const found = await (options.finder ?? createActivityFinder(activityClient)).find({
-    ...query.query,
-    stages: [...new Set(eligible.map((child) => deriveStage(child.dateOfBirth, now)))],
-  });
+  const found = await (options.finder ?? createActivityFinder(activityClient)).find(
+    {
+      ...query.query,
+      stages: [...new Set(eligible.map((child) => deriveStage(child.dateOfBirth, now)))],
+    },
+    { reads: 'parallel' },
+  );
   if (found.found) {
     found.picks = found.picks.map((pick) => ({ ...pick, sourceUrl: pick.sourceUrl ?? pick.url }));
     const urls = found.picks.flatMap((pick) => (pick.sourceUrl ? [pick.sourceUrl] : []));

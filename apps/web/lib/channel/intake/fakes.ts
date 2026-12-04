@@ -487,8 +487,8 @@ export function makeFakeDb(): FakeDb {
    *   1. channel_messages(provider_message_id) WHERE direction = 'in' — the inbound
    *      hand-off: the winner is the request that enqueues for C1.
    *   2. sms_intake_sessions(phone_hash) WHERE closed_at IS NULL — one open conversation
-   *      per number: the winner is the door (text, or the voice front door) that speaks
-   *      first.
+   *      per number. The insert upserts: a second caller gets the open row back, not a
+   *      second row and not a thrown violation.
    *   3. channel_messages(dedupe_key) WHERE dedupe_key IS NOT NULL — at-most-once per
    *      logical message: the winner is the only attempt that reaches a provider.
    *   4. parent_channels(phone_e164_hash) WHERE revoked_at IS NULL — one active channel
@@ -623,6 +623,14 @@ export function makeFakeDb(): FakeDb {
       chain.values = (payload: Record<string, unknown> | Record<string, unknown>[]) => {
         const list = Array.isArray(payload) ? payload : [payload];
         const constraint = list.map((value) => conflictingIndex(table, value)).find(Boolean);
+        if (constraint === 'sms_intake_sessions_phone_open_idx' && !Array.isArray(payload)) {
+          const existing = (store.get(table) ?? []).find(
+            (row) =>
+              row.phoneHash === payload.phoneHash &&
+              (row.closedAt === null || row.closedAt === undefined),
+          );
+          return thenable(existing ? [existing] : []);
+        }
         if (constraint) {
           return conflictChain(constraint);
         }

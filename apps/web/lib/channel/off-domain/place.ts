@@ -201,30 +201,51 @@ function expandedKey(name: string): string {
  * The table's row for a name. An exact fold wins, then a match with the periods
  * removed, then St/Saint (and Ste, Mt, Ft) when that spelling is only one city.
  * Two different cities that share an expanded spelling are not collapsed.
+ *
+ * Indexed once per table. A cold-start text is scanned as every window of up to
+ * four words, and each window used to walk both country files.
  */
-function cityIndex(table: PostalTable, name: string): number {
-  const exact = folded(name);
-  const periods = nameKey(name);
-  const expanded = expandedKey(name);
-  let periodAt = -1;
-  let periodCount = 0;
-  let expandedAt = -1;
-  let expandedCount = 0;
+interface CityNameIndex {
+  exact: Map<string, number>;
+  periods: Map<string, number[]>;
+  expanded: Map<string, number[]>;
+}
+
+const cityNameIndexes = new WeakMap<PostalTable, CityNameIndex>();
+
+function pushName(map: Map<string, number[]>, key: string, index: number): void {
+  const list = map.get(key);
+  if (list) list.push(index);
+  else map.set(key, [index]);
+}
+
+function cityNameIndex(table: PostalTable): CityNameIndex {
+  const cached = cityNameIndexes.get(table);
+  if (cached) return cached;
+  const exact = new Map<string, number>();
+  const periods = new Map<string, number[]>();
+  const expanded = new Map<string, number[]>();
   for (let index = 0; index < table.cities.length; index++) {
     const entry = table.cities[index];
     if (entry === undefined) continue;
-    if (folded(entry) === exact) return index;
-    if (nameKey(entry) === periods) {
-      periodAt = index;
-      periodCount += 1;
-    }
-    if (expandedKey(entry) === expanded) {
-      expandedAt = index;
-      expandedCount += 1;
-    }
+    const exactKey = folded(entry);
+    if (!exact.has(exactKey)) exact.set(exactKey, index);
+    pushName(periods, nameKey(entry), index);
+    pushName(expanded, expandedKey(entry), index);
   }
-  if (periodCount === 1) return periodAt;
-  if (expandedCount === 1) return expandedAt;
+  const built = { exact, periods, expanded };
+  cityNameIndexes.set(table, built);
+  return built;
+}
+
+function cityIndex(table: PostalTable, name: string): number {
+  const names = cityNameIndex(table);
+  const exactHit = names.exact.get(folded(name));
+  if (exactHit !== undefined) return exactHit;
+  const periodHits = names.periods.get(nameKey(name));
+  if (periodHits?.length === 1) return periodHits[0] ?? -1;
+  const expandedHits = names.expanded.get(expandedKey(name));
+  if (expandedHits?.length === 1) return expandedHits[0] ?? -1;
   return -1;
 }
 

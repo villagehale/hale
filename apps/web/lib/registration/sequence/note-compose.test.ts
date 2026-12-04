@@ -58,14 +58,42 @@ describe('VIL-543 · noteRefusals', () => {
     const dateOnly = { ...CARD, opensAt: null };
     expect(noteRefusals('Opens Friday, December 4, at 12:00 a.m.', dateOnly)).toEqual([
       'unpublished_midnight',
+      'opening_day',
+      'opening_clock',
     ]);
     expect(noteRefusals('Opens at midnight.', dateOnly)).toEqual(['unpublished_midnight']);
-    expect(noteRefusals('Opens Friday, December 4.', dateOnly)).toEqual([]);
+    expect(noteRefusals('Opens Friday, December 4.', dateOnly)).toEqual(['opening_day']);
     expect(noteRefusals('How did it go at midnight?', CHECK_IN)).toEqual([]);
   });
 
   it('passes a plain note', () => {
     expect(noteRefusals('How did Springfield swim go this morning?', CHECK_IN)).toEqual([]);
+  });
+
+  it('lets a course note name the class day and the other dates it was handed', () => {
+    const course = {
+      kind: 'course_bound',
+      now: { date: 'Tuesday, September 1, 2026', time: '8:00 a.m.' },
+      replaced: false,
+      portal: "Springfield's portal",
+      course: { name: 'Preschool Sports and Games', day: 'Wednesday', time: '10:30 AM' },
+      ageBand: '3 to 5',
+      ageFit: 'fits',
+      who: 'Maya',
+      price: '$280.60',
+      courseCode: '00028147',
+      opensOn: 'Tuesday, September 15, 2026',
+      opensAt: '10:30 a.m.',
+      clockName: 'public',
+      residentsOn: 'Sep 8',
+      haleHad: { date: 'Monday, September 14, 2026', time: '10:30 a.m.' },
+      regForm: true,
+      prerequisite: false,
+    } satisfies RegistrationNoteFacts;
+    const handed =
+      'Preschool Sports and Games is on Wednesdays at 10:30 AM. Residents open Sep 8, and the public date is Tuesday, September 15 at 10:30 a.m. I had Monday, September 14 at 10:30 a.m. before.';
+    expect(noteRefusals(handed, course)).toEqual([]);
+    expect(noteRefusals('Registration opens Friday, December 4.', course)).toEqual(['opening_day']);
   });
 });
 

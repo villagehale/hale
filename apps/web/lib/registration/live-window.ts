@@ -10,6 +10,7 @@ import type {
   LiveRegistrationDate,
   VerifiedRegistrationReading,
 } from '~/lib/registration/live-reading';
+import { dateCopiesReadStamp } from '~/lib/registration/spoken-time';
 
 /**
  * VIL-684 · last-known registration dates, read off a city's own page.
@@ -87,25 +88,31 @@ export function windowsFromReading(
   reading: VerifiedRegistrationReading,
 ): LiveWindowDraft[] {
   if (!reading.sourceUrl.startsWith('https://')) return [];
+  const printed: VerifiedRegistrationReading = {
+    ...reading,
+    dates: reading.dates.filter(
+      (date) => !dateCopiesReadStamp(date, reading.checkedAt, reading.timeZone),
+    ),
+  };
   const slug = municipalitySlug(place.city);
   const base = {
     municipality: slug,
     programDomain: 'rec_program' as const,
     cycleLabel,
-    sourceUrl: reading.sourceUrl,
-    verifiedAt: reading.checkedAt,
+    sourceUrl: printed.sourceUrl,
+    verifiedAt: printed.checkedAt,
     notes: 'Read from the live page.',
   };
 
   const districtRows: LiveWindowDraft[] = [];
   for (const district of TORONTO_DISTRICTS) {
-    const dated = datesForDistrict(reading, district);
+    const dated = datesForDistrict(printed, district);
     const general = dated.find((date) => date.kind !== 'resident_open');
     const resident = dated.find((date) => date.kind === 'resident_open');
     const openDate = openDateFor(dated);
     if (!openDate) continue;
-    const openAt = instant(reading, openDate);
-    const residentAt = resident && general ? instant(reading, resident) : null;
+    const openAt = instant(printed, openDate);
+    const residentAt = resident && general ? instant(printed, resident) : null;
     districtRows.push({
       ...base,
       district,
@@ -116,14 +123,14 @@ export function windowsFromReading(
   }
   if (districtRows.length > 0) return districtRows;
 
-  const resident = reading.dates.find((date) => date.kind === 'resident_open');
+  const resident = printed.dates.find((date) => date.kind === 'resident_open');
   const general =
-    reading.dates.find((date) => date.kind === 'general_open') ??
-    reading.dates.find((date) => date.kind === 'unclassified_open');
+    printed.dates.find((date) => date.kind === 'general_open') ??
+    printed.dates.find((date) => date.kind === 'unclassified_open');
   const openDate = general ?? resident;
   if (!openDate) return [];
-  const openAt = instant(reading, openDate);
-  const residentAt = resident && general ? instant(reading, resident) : null;
+  const openAt = instant(printed, openDate);
+  const residentAt = resident && general ? instant(printed, resident) : null;
   return [
     {
       ...base,

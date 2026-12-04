@@ -573,7 +573,7 @@
   },
   "intake-kat-walk.md": {
     "file": "intake-kat-walk.md",
-    "sha256": "f3f74a29e349d1da2964b243973ab14e91f24a55e92d73532a2f0a2e53c7801e"
+    "sha256": "61c533dc27cbb799acc718e49057b62a4a5045ec328bd8d0cae5c7751d9d5795"
   },
   "intake-live-ground.md": {
     "file": "intake-live-ground.md",
@@ -749,15 +749,15 @@
   },
   "registration-evening.md": {
     "file": "registration-evening.md",
-    "sha256": "218c8e446e9400784aac34806b17b11cfcc6587521e8ac7142b6153e06b20fcc"
+    "sha256": "0364cd7cd0c9a01b6a4151652c95d9db82dadab4a19464b88897fcc18dfaa924"
   },
   "registration-heads-up.md": {
     "file": "registration-heads-up.md",
-    "sha256": "45031f49ff94164ccc51a97d5f977e59c2a1a3bfe8432beafed7190cea1fcb30"
+    "sha256": "b3b8874122e61bdb051b3da338764c3e01854ed3557c47f97f7353a05d87adb4"
   },
   "registration-morning.md": {
     "file": "registration-morning.md",
-    "sha256": "ac3176368591207ed8ef5186b52ccd52c8ba22323d2b01f44a185baa37009506"
+    "sha256": "811c7d0e92a8a6aac0b4396150c3ccf1135a8715330ec88650ddf78612645cc7"
   },
   "registration-note.md": {
     "file": "registration-note.md",
@@ -769,7 +769,7 @@
   },
   "registration-text-check.md": {
     "file": "registration-text-check.md",
-    "sha256": "b67b3163f17eaa4565af70be192ff65eb92cb7aa8b953615ff32502789a3ce9d"
+    "sha256": "d566fd9c3a7fdad124ed0f0fba458002117f9a0be504a2f996658dca669c7cce"
   },
   "reminder.md": {
     "file": "reminder.md",
@@ -821,7 +821,7 @@
   },
   "shared-group-answer.md": {
     "file": "shared-group-answer.md",
-    "sha256": "39d8dc36d55cde6bf16eec509b429d14846f5c9d59a16b2d91919f26b57bc91d"
+    "sha256": "df017f8425f96f25161d43af3902900eb349c8516b78b06fa8b15fe10f383f5d"
   },
   "shared-group-list-turn.md": {
     "file": "shared-group-list-turn.md",
@@ -837,7 +837,7 @@
   },
   "shared-group-voice.md": {
     "file": "shared-group-voice.md",
-    "sha256": "eb4a41467bc4b1315806d27d2ddf110533fa0c5cba8a3e536eab02dc249e1ae4"
+    "sha256": "2c535477a69c40ebb6df9ca341040f8408635baa73a0d58078a8483d4db2a630"
   },
   "signup-approval-ask.md": {
     "file": "signup-approval-ask.md",

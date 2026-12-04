@@ -1,0 +1,13 @@
+{
+  "value": {
+    "send": true,
+    "line": "Mei said Saturday swim is at 9:30 at the pool"
+  },
+  "latencyMs": 916,
+  "usage": {
+    "input_tokens": 118,
+    "output_tokens": 34,
+    "cache_read_input_tokens": 1889,
+    "cache_creation_input_tokens": 0
+  }
+}

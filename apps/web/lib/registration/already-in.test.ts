@@ -7,6 +7,7 @@ import {
   type OpeningMember,
   acceptStopReply,
   childForPrompt,
+  cityWideTwinsToStop,
   createAlreadyInReader,
   groupWatchesByOpening,
   watchesToStop,
@@ -71,6 +72,25 @@ describe('groupWatchesByOpening', () => {
       child: 'Bea',
       watchIds: ['d-child'],
     });
+  });
+
+  it('stops a city-wide row with the district the parent closed, and leaves another district', () => {
+    const members = [
+      member({ id: 'a-rec' }),
+      member({
+        id: 'city',
+        district: null,
+        what: 'Toronto Winter 2027 recreation programs',
+        opensAt: '2026-12-04T05:00:00.000Z',
+      }),
+      member({ id: 'c-north', district: 'north_york' }),
+    ];
+    const openings = groupWatchesByOpening(members);
+    const named = watchesToStop(openings, reading({ watchIds: ['a-rec'] }));
+    expect(named).toEqual(['a-rec']);
+    expect(cityWideTwinsToStop(members, named)).toEqual(['city']);
+    expect(cityWideTwinsToStop(members, ['c-north'])).toEqual(['city']);
+    expect(cityWideTwinsToStop(members, ['c-north'])).not.toContain('a-rec');
   });
 
   it('keeps a link watch, which has no municipality, as its own opening', () => {

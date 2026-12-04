@@ -43,6 +43,7 @@ import {
   withdrawFreeBusyConsent,
 } from './free-busy-consent';
 import { chatFloorAllows, sendFlooredChatMessage } from './group-audience';
+import { joinGroupBubbles } from './group-bubbles';
 import type { GroupFamilyDirectory } from './group-plan-invites';
 import {
   type PrivateAsideModel,
@@ -1050,7 +1051,7 @@ async function readFamilyPrivateSlice(
  * (present or not), and the family whose group this chat is. A union, so losing one source
  * (a forgotten presence row, an ended seat) never narrows it.
  */
-async function denyListForChat(database: Database, chatId: string): Promise<string[]> {
+export async function denyListForChat(database: Database, chatId: string): Promise<string[]> {
   const [present, joins, hosts] = await Promise.all([
     presentHouseholds(database, chatId, { includeStopped: true, includeLeft: true }),
     liveJoins(database, chatId),
@@ -1194,11 +1195,13 @@ async function speak(
     voice: input.ports.composer,
   });
   if (!spoken.send) return spoken.fallback === 'declined' ? 'declined' : 'refused_text';
+  const text = joinGroupBubbles(spoken.body);
+  if (!text) return 'refused_text';
   return deliverShared(database, {
     familyId: input.familyId,
     parentUserId: input.parentUserId,
     chatId: input.chatId,
-    text: spoken.body,
+    text,
     templateKey: input.templateKey,
     dedupeKey: input.dedupeKey,
     now: input.now,
@@ -1220,7 +1223,7 @@ async function hostLedger(
 }
 
 export type MultiFamilyTurnResult =
-  | { handled: false }
+  | { handled: false; quiet?: boolean }
   | {
       handled: true;
       outcome: string;
@@ -2162,20 +2165,28 @@ export async function takeMultiFamilyTurn(
   }
 
   if (intent === 'question' || intent === 'find_time' || intent === 'yes' || intent === 'no') {
-    const notice = await speak(database, {
-      familyId: host.familyId,
-      parentUserId: host.parentUserId,
-      chatId: input.chatId,
-      request: { kind: 'answer', lookup: null },
-      language,
-      parentWords: input.text,
-      threadTexts: context.threadTexts,
-      templateKey: REPLY_TEMPLATE,
-      dedupeKey: `${REPLY_TEMPLATE}:${input.chatId}:${input.providerMessageId}`,
-      now: input.now,
-      ports: wired,
-    });
-    const groupSpoke = notice === 'sent' || notice === 'already_sent';
+    const say = (mustAnswer: boolean) =>
+      speak(database, {
+        familyId: host.familyId,
+        parentUserId: host.parentUserId,
+        chatId: input.chatId,
+        request: { kind: 'answer', lookup: null, ...(mustAnswer ? { mustAnswer: true } : {}) },
+        language,
+        parentWords: input.text,
+        threadTexts: context.threadTexts,
+        templateKey: REPLY_TEMPLATE,
+        dedupeKey: `${REPLY_TEMPLATE}:${input.chatId}:${input.providerMessageId}`,
+        now: input.now,
+        ports: wired,
+      });
+    // A decline is not silence. The first pass may stay quiet on banter. A real
+    // ask is asked again with decline closed, from the thread only.
+    let notice = await say(false);
+    let groupSpoke = notice === 'sent' || notice === 'already_sent';
+    if (!groupSpoke) {
+      notice = await say(true);
+      groupSpoke = notice === 'sent' || notice === 'already_sent';
+    }
     if (groupSpoke) {
       await audit(database, {
         familyId,
@@ -2190,10 +2201,8 @@ export async function takeMultiFamilyTurn(
     // whose own facts the message touches hears 1:1 even when Hale stays quiet here.
     const aside = await runAside();
     if (!groupSpoke) {
-      // Quiet group + a 1:1 that landed: Hale owned this turn, so it must not fall
-      // through to the mixed-family hold. A pick that declined or failed to send
-      // landed nothing — hand the message back so the rest of the group door (text
-      // RSVP for a plan) still reads it.
+      // The model wrote nothing. A 1:1 that landed still owns the turn. Otherwise
+      // hand it back so the door can try one group-safe reply rather than a hold.
       if (aside?.delivered) {
         return {
           handled: true,
@@ -2216,14 +2225,13 @@ export async function takeMultiFamilyTurn(
   }
 
   // Chatter and an unclear read are not Hale's group turn, but a private fact in them
-  // still earns its 1:1 aside. Without a text that landed, hand the message back so
-  // the rest of the group door (text RSVP for a plan) still reads it.
+  // still earns its 1:1 aside. `quiet` tells the door not to answer them again.
   const aside = await runAside();
   if (aside?.delivered) {
     return { handled: true, outcome: 'aside_only', count: 'intake', aside: aside.outcome };
   }
   logFallthrough(intent, aside);
-  return { handled: false };
+  return { handled: false, quiet: true };
 }
 
 /** Hale was just added. One who's-who, then quiet until someone answers or asks. */

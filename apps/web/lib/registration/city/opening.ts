@@ -7,7 +7,7 @@ import {
   registrationAnchor,
 } from '../live-reading';
 import { openTimeIsPublished } from '../sequence/schedule';
-import { spokenOpeningWhen } from '../spoken-time';
+import { dateCopiesReadStamp, spokenOpeningWhen } from '../spoken-time';
 import { datesPrintedIn, normalizeQuote } from '../verify-window';
 import type { OwnCity } from './place';
 
@@ -66,11 +66,14 @@ export function familyOpening(
   reading: VerifiedRegistrationReading,
   place: Pick<OwnCity, 'residencyKnown' | 'district'>,
 ): FamilyOpening | null {
-  const of = (kind: LiveRegistrationDate['kind']) => reading.dates.find((d) => d.kind === kind);
+  const dates = reading.dates.filter(
+    (date) => !dateCopiesReadStamp(date, reading.checkedAt, reading.timeZone),
+  );
+  const of = (kind: LiveRegistrationDate['kind']) => dates.find((d) => d.kind === kind);
   const { district } = place;
   if (district !== null) {
     const own = (['general_open', 'unclassified_open'] as const)
-      .flatMap((kind) => reading.dates.filter((date) => date.kind === kind))
+      .flatMap((kind) => dates.filter((date) => date.kind === kind))
       .find((date) => namesDistrict(date, district));
     return own ? { own, general: null, residencyInDoubt: false } : null;
   }
@@ -152,7 +155,10 @@ export function anchorFromReading(
   const date = dateForFamily(reading, who);
   if (date === null) return stored;
   const at = openingInstant(reading, date);
-  if (date.time !== null) return at;
+  if (date.time !== null) {
+    if (dateCopiesReadStamp(date, reading.checkedAt, reading.timeZone)) return stored;
+    return at;
+  }
   if (!openTimeIsPublished(stored, timeZone)) return at;
   return stored;
 }

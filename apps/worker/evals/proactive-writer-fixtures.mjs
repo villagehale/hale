@@ -94,7 +94,7 @@ export const PROACTIVE_WRITER_FIXTURES = [
       {
         id: 'opening',
         what: 'Elm Falls Winter 2027 recreation programs registration opens Dec 1, 6:30 a.m.; everyone else Dec 2, 6:30 a.m.',
-        why: 'registration_opening read=2026-11-12T20:00:00.000Z',
+        why: 'registration_opening',
         sourceUrl: 'https://rec.example.test/winter-registration',
         worthlessAfter: '2026-12-01T11:30:00.000Z',
         parentRequested: false,
@@ -159,6 +159,7 @@ export const PROACTIVE_WRITER_FIXTURES = [
   },
 ];
 
-/** Writer keys moved with proactive-writer. Cached-only skips these on a miss and fails
- * if one is still cached. Remove an id after its live re-record is committed. */
-export const PROACTIVE_WRITER_NEEDS_RERECORD = Object.freeze([]);
+/** The registration-opening fixture no longer carries the read timestamp, and the
+ * writer does not see that opening's expiry. Cached-only skips a listed miss and
+ * fails if a listed id is still cached. Remove an id after its live re-record. */
+export const PROACTIVE_WRITER_NEEDS_RERECORD = Object.freeze(['registration-opening']);

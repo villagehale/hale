@@ -188,6 +188,35 @@ export function watchesToStop(
 }
 
 /**
+ * A city-wide row (no district) is the same season as a district watch the parent
+ * just closed. It is grouped apart, so the read can still name a district on its
+ * own, and it stops with that district. A different district, or a different
+ * child, stays armed.
+ */
+export function cityWideTwinsToStop(
+  members: readonly OpeningMember[],
+  stoppedIds: readonly string[],
+): string[] {
+  const stopped = new Set(stoppedIds);
+  const named = members.filter((member) => stopped.has(member.id));
+  const extra: string[] = [];
+  for (const member of members) {
+    if (stopped.has(member.id) || member.district !== null) continue;
+    const twin = named.some(
+      (namedMember) =>
+        namedMember.district !== null &&
+        namedMember.municipality !== null &&
+        namedMember.municipality === member.municipality &&
+        namedMember.cycleLabel !== null &&
+        namedMember.cycleLabel === member.cycleLabel &&
+        namedMember.childId === member.childId,
+    );
+    if (twin) extra.push(member.id);
+  }
+  return extra;
+}
+
+/**
  * The model's own stop line, or null when it is not one Hale can send.
  *
  * A question is the confirm this path exists to not ask. A link is a second fact
@@ -610,7 +639,8 @@ export async function handleAlreadyIn(
     );
     return { claimed: false };
   }
-  const ids = watchesToStop(openings, reading);
+  const namedIds = watchesToStop(openings, reading);
+  const ids = [...namedIds, ...cityWideTwinsToStop(armed, namedIds)];
   if (ids.length === 0) return { claimed: false };
 
   const byId = new Map(armed.map((watch) => [watch.id, watch]));
@@ -620,6 +650,22 @@ export async function handleAlreadyIn(
     await recordRegistered(database, { ...input, watch });
   }
   await cancelReminderHooksForRegistered(database, input.familyId, input.parentUserId, input.now);
+  await database
+    .update(schema.proactiveCandidates)
+    .set({
+      status: 'dropped',
+      decision: 'drop',
+      reason: 'already_registered',
+      what: '',
+      decidedAt: input.now,
+    })
+    .where(
+      and(
+        eq(schema.proactiveCandidates.familyId, input.familyId),
+        eq(schema.proactiveCandidates.kind, 'registration_opening'),
+        inArray(schema.proactiveCandidates.status, ['queued', 'held']),
+      ),
+    );
   console.info(
     { outcome: 'registration_already_in', familyId: input.familyId, sequenceIds: ids },
     'registration already-in: reminders stopped',

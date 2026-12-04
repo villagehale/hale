@@ -34,6 +34,7 @@ import {
   sendingLineE164,
 } from '~/lib/channel/proactive/line-health';
 import { normalizePhoneE164 } from '~/lib/channels/phone';
+import { resolveVerifiedChannelByPhone } from '~/lib/channels/sms-consent-core';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { takeHeldReply } from '~/lib/integrations/held-reply';
 import {
@@ -144,6 +145,7 @@ import { groupPlanRsvpTakesTheTurn } from './group-plan-rsvp/turn';
 import type { GroupPlanRsvpComposer } from './group-plan-rsvp/voice';
 import { type PrivateAsideModel, sharedPrivateAsideModel } from './group-private-aside';
 import { groupReplyTally, noteGroupReplySent } from './group-reply-tally';
+import { sendGroupSafeReply } from './group-safe-reply';
 import {
   type GroupTurnReader,
   groupTurnFromReading,
@@ -695,6 +697,7 @@ function rosterPorts(deps: LinqDoorDeps): RosterTurnPorts {
     readReply: deps.readGroupReply,
     send: deps.sendGroupText,
     oneToOne: deps.oneToOne,
+    sharedVoice: deps.sharedGroupVoice,
     listHandles: deps.listChatHandles,
     recordInbound: (message, owner) => recordHandledInbound(deps, message, owner),
   };
@@ -1227,6 +1230,11 @@ async function answerLinqGroup(
         ...(shared.notice ? { notice: shared.notice } : {}),
       });
     }
+    if (shared.quiet) {
+      deps.log.info({ outcome: 'group_shared_quiet' }, 'linq inbound: multi-family group');
+      await deps.countOutcome('ignored', 'group_shared_quiet');
+      return json({ outcome: 'group_shared_quiet' });
+    }
   }
   if (linqGroupOnboardingV2Enabled()) {
     const stopped = await stopInGroup(deps.database, message, rosterPorts(deps));
@@ -1302,6 +1310,30 @@ async function answerLinqGroup(
       deps.log.info({ outcome: 'group_opt_out' }, 'linq inbound: group opt-out, no reply');
       await deps.countOutcome('ignored', 'group_opt_out');
       return json({ outcome: 'group_opt_out' });
+    }
+    if (mapped.status === 'mixed_family') {
+      const sender = await resolveVerifiedChannelByPhone(deps.database, message.senderHandle);
+      if (sender) {
+        const reply = await sendGroupSafeReply(deps.database, {
+          chatId: message.chatId,
+          familyId: sender.familyId,
+          parentUserId: sender.userId,
+          parentWords: message.text,
+          messageId: message.messageId,
+          now: deps.now?.() ?? new Date(),
+          voice: deps.sharedGroupVoice,
+          send: deps.sendGroupText,
+          mustAnswer: true,
+        });
+        if (reply.sent) {
+          deps.log.info(
+            { outcome: 'group_mixed_family_replied', notice: reply.notice },
+            'linq inbound: mixed-family ask',
+          );
+          await deps.countOutcome('intake');
+          return json({ outcome: 'group_mixed_family_replied', notice: reply.notice });
+        }
+      }
     }
     const hold = deps.holdGroup ?? ((input: { chatId: string }) => holdUnknownGroupSender(input));
     const held = await hold({ chatId: message.chatId });
@@ -1556,6 +1588,33 @@ async function routeClaimedGroup(
             targetId: mapped.familyId,
             after: { reason: audience.reason },
           });
+        }
+        // The household coach stays closed while roles are unconfirmed. The ask
+        // still gets a group-safe reply. An empty audience stays silent.
+        if (audience.reason === 'group_roles_unconfirmed' && mapped.status === 'same_family') {
+          const reply = await sendGroupSafeReply(deps.database, {
+            chatId: message.chatId,
+            familyId: mapped.familyId,
+            parentUserId: mapped.userId,
+            parentWords: message.text,
+            messageId: message.messageId,
+            now: deps.now?.() ?? new Date(),
+            voice: deps.sharedGroupVoice,
+            send: deps.sendGroupText,
+            mustAnswer: true,
+          });
+          if (reply.sent) {
+            deps.log.info(
+              { outcome: 'group_safe_reply', reason: audience.reason },
+              'linq inbound: group turn',
+            );
+            await deps.countOutcome('intake');
+            return json({
+              outcome: 'group_safe_reply',
+              reason: audience.reason,
+              notice: reply.notice,
+            });
+          }
         }
         deps.log.info(
           {

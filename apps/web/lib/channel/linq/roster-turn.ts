@@ -9,6 +9,7 @@ import {
 } from './connect-link-1to1';
 import { realHumanPhone } from './group-coparent';
 import type { RoleWordKey } from './group-onboarding-line-input';
+import { sendGroupSafeReply } from './group-safe-reply';
 import type { LinqInboundText } from './payload';
 import { type ListChatHandles, attachRosterToFamily, ensureRoster } from './roster';
 import {
@@ -18,12 +19,14 @@ import {
   askRoster,
   firstName,
   liveRosterMember,
+  primaryParentId,
   readRosterByChat,
   reaskRole,
   sayNoFamilyYet,
 } from './roster-ask';
 import { type RosterReading, readRosterReply } from './roster-reading';
 import { declineRosterMember, seatConfirmedMember } from './roster-seat';
+import type { SharedGroupComposer } from './shared-group-voice';
 
 /**
  * Group onboarding v2 — a group message, read against the roster before anything else.
@@ -39,6 +42,8 @@ import { declineRosterMember, seatConfirmedMember } from './roster-seat';
 
 export interface RosterTurnPorts extends RosterVoicePorts {
   listHandles?: ListChatHandles;
+  /** Group-safe lines (a grant ask, a mixed-family answer). Production uses the model. */
+  sharedVoice?: SharedGroupComposer;
   /** Production reads with the model. Tests pass a reader so seating does not call it. */
   readReply?: (text: string) => Promise<RosterReading>;
   recordInbound: (
@@ -118,7 +123,24 @@ export async function takeRosterTurn(
       return handled(said.outcome, 'ignored', 'notice' in said ? { notice: said.notice } : {});
     }
   }
-  if (roster.status === 'mixed_family') return handled('roster_mixed_family', 'ignored');
+  if (roster.status === 'mixed_family') {
+    const channel = await resolveVerifiedChannelByPhone(database, phone);
+    if (!channel) return handled('roster_mixed_family', 'ignored');
+    const reply = await sendGroupSafeReply(database, {
+      chatId: message.chatId,
+      familyId: channel.familyId,
+      parentUserId: channel.userId,
+      parentWords: message.text,
+      messageId: message.messageId,
+      now: ports.now,
+      voice: ports.sharedVoice,
+      send: ports.send,
+      mustAnswer: true,
+    });
+    return handled('roster_mixed_family', reply.sent ? 'intake' : 'ignored', {
+      notice: reply.notice,
+    });
+  }
   if (
     roster.status !== 'roles_proposed' &&
     roster.status !== 'partial' &&
@@ -202,7 +224,32 @@ export async function takeRosterTurn(
   if (seated.outcome === 'seat_refused') {
     return handled('seat_refused', 'ignored', { reason: seated.reason });
   }
-  if (seated.outcome !== 'seated') return handled(seated.outcome, 'ignored');
+  if (seated.outcome !== 'seated') {
+    if (seated.outcome === 'seat_needs_parent_grant' && roster.familyId && word) {
+      const parentUserId = await primaryParentId(database, roster.familyId);
+      if (parentUserId) {
+        const reply = await sendGroupSafeReply(database, {
+          chatId: message.chatId,
+          familyId: roster.familyId,
+          parentUserId,
+          parentWords: message.text,
+          messageId: message.messageId,
+          now: ports.now,
+          voice: ports.sharedVoice,
+          send: ports.send,
+          mustAnswer: true,
+          needsGrant: {
+            knownParentName: await firstName(database, parentUserId),
+            claimedRole: word,
+          },
+        });
+        return handled(seated.outcome, reply.sent ? 'intake' : 'ignored', {
+          notice: reply.notice,
+        });
+      }
+    }
+    return handled(seated.outcome, 'ignored');
+  }
   if (roster.familyId) {
     await ports.recordInbound(message, { familyId: roster.familyId, userId: seated.userId });
   }

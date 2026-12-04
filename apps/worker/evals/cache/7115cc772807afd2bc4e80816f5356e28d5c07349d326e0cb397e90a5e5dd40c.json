@@ -1,0 +1,13 @@
+{
+  "value": {
+    "send": true,
+    "line": "Pour la nuit d'avant, je rappellerai ici à celui qui conduit, Sam pour samedi matin et Jordan pour dimanche si ça tient"
+  },
+  "latencyMs": 2309,
+  "usage": {
+    "input_tokens": 915,
+    "output_tokens": 68,
+    "cache_read_input_tokens": 1890,
+    "cache_creation_input_tokens": 0
+  }
+}

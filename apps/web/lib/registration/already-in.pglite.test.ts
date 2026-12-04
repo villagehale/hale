@@ -92,7 +92,7 @@ function clockState(openAt: Date, outcome: 'registered' | null) {
 }
 
 async function seedWindow(
-  district: string,
+  district: string | null,
   openAt: Date,
   programDomain: 'swim' | 'rec_program' | 'camp' = 'swim',
 ): Promise<string> {
@@ -265,7 +265,7 @@ describe('already registered stops the watch', () => {
     const result = await runRegistrationSequenceCron(db.database, deps, TICK);
 
     expect(result.sent).toBe(1);
-    expect(transport.bodies()).toEqual([`Registration opens.\n${PAGE}`]);
+    expect(transport.bodies()).toEqual(['Registration opens.', PAGE]);
   });
 
   it('cancels the sequence and the reminders, replies in the model’s words, and the next ticks send nothing', async () => {
@@ -493,6 +493,66 @@ describe('already registered stops the watch', () => {
       }),
     ).handle(db.database, turn('we already registered'));
     expect(verdict).toEqual({ claimed: false });
+  });
+
+  it('closes the city-wide watch and drops the opening tell after the parent registered', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubEnv('LOOP_SEND_ENABLED', 'true');
+    const swimWindow = await seedWindow('toronto_east_york', OPEN, 'swim');
+    const cityWide = await seedWindow(null, new Date('2026-12-04T05:00:00.000Z'), 'rec_program');
+    const northYork = await seedWindow('north_york', LATER, 'swim');
+    const swim = await seedSequence(swimWindow, null, { parentAsked: true });
+    const city = await seedSequence(cityWide, null, { parentAsked: true });
+    const later = await seedSequence(northYork, null, { parentAsked: true });
+    await db.database.insert(schema.proactiveCandidates).values({
+      familyId,
+      parentUserId,
+      kind: 'registration_opening',
+      category: 'nudge',
+      templateKey: 'registration_opening',
+      what: 'Toronto Winter 2027 recreation registration opens tomorrow, Friday, December 4, at 12:00 a.m.',
+      why: 'registration_opening',
+      sourceUrl: PAGE,
+      dedupeKey: 'registration-opening-citywide',
+      status: 'queued',
+    });
+
+    const verdict = await registrationAlreadyInHandler(
+      scripted(async () => {
+        return {
+          alreadyIn: true,
+          watchIds: [swim],
+          reply: "I've stopped the reminder for Toronto Winter 2027 swim lessons",
+        } satisfies AlreadyInReading;
+      }),
+    ).handle(
+      db.database,
+      turn('just to be clear, we already registered for the city swim lessons'),
+    );
+
+    expect(verdict.claimed).toBe(true);
+    expect(await outcomeOf(swim)).toBe('registered');
+    expect(await outcomeOf(city)).toBe('registered');
+    expect(await outcomeOf(later)).toBeNull();
+    const [candidate] = await db.database
+      .select({
+        status: schema.proactiveCandidates.status,
+        reason: schema.proactiveCandidates.reason,
+      })
+      .from(schema.proactiveCandidates)
+      .where(eq(schema.proactiveCandidates.familyId, familyId));
+    expect(candidate).toEqual({ status: 'dropped', reason: 'already_registered' });
+
+    const { deps, transport } = ports();
+    const sequenceTick = await runRegistrationSequenceCron(
+      db.database,
+      deps,
+      new Date('2026-12-04T00:00:00.000Z'),
+    );
+    expect(sequenceTick.sent).toBe(0);
+    expect(sequenceTick.failed).toBe(0);
+    expect(transport.bodies()).toEqual([]);
   });
 
   it('a still-scheduled reminder does not send once the outcome is registered', async () => {

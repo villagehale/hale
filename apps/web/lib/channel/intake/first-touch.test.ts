@@ -1949,6 +1949,152 @@ describe('friend voice onboarding', () => {
     expect(bodies.join('\n').match(/[?？]/g) ?? []).toHaveLength(1);
   });
 
+  it('sends the ages question before a slow week find, then the pick', async () => {
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
+    let started = false;
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const url = 'https://www.kelowna.ca/parks/drop-in';
+    const { fake, transport, deps } = harness({
+      voice: true,
+      weekFinder: {
+        async find() {
+          started = true;
+          await gate;
+          return {
+            found: true,
+            picks: [
+              {
+                name: 'Kelowna Drop-in',
+                ageFit: 'all ages',
+                when: 'Saturday',
+                price: null,
+                sourceName: 'City of Kelowna',
+                source: 'web',
+                url,
+              },
+            ],
+          };
+        },
+      },
+    });
+    const typing: string[] = [];
+    deps.keepTyping = () => {
+      typing.push('typing');
+    };
+    const pending: Array<() => void> = [];
+    deps.findLeadClock = {
+      now: () => 0,
+      delay(_ms, onFire) {
+        pending.push(onFire);
+        return () => {
+          const at = pending.indexOf(onFire);
+          if (at >= 0) pending.splice(at, 1);
+        };
+      },
+    };
+    const done = handleInboundSms(fake.db, inbound(transport, 'Kelowna'), deps);
+    await vi.waitUntil(() => pending.length > 0);
+    expect(transport.bodies().join('\n')).not.toContain(url);
+    pending.shift()?.();
+    await vi.waitUntil(() =>
+      transport.bodies().some((body) => body.includes('How old are your kids?')),
+    );
+    expect(typing.length).toBeGreaterThan(0);
+    expect(transport.bodies().join('\n')).not.toContain(url);
+    expect(transport.bodies().join('\n')).not.toMatch(/I'll look|look for next/);
+    await vi.waitUntil(() => started);
+    release();
+    const opened = await done;
+    expect(opened.status).toBe('first_touch');
+    expect(transport.bodies()).toContain(url);
+    const agesAt = transport.bodies().findIndex((body) => body.includes('How old are your kids?'));
+    const urlAt = transport.bodies().indexOf(url);
+    expect(agesAt).toBeGreaterThanOrEqual(0);
+    expect(urlAt).toBeGreaterThan(agesAt);
+  });
+
+  it('folds a burst into one reply', async () => {
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
+    const heard: string[] = [];
+    const { fake, transport, deps } = harness({
+      voice: true,
+      weekFinder: {
+        async find() {
+          return { found: false, reason: 'no_picks' };
+        },
+      },
+    });
+    const composer = deps.friendVoice;
+    if (!composer) throw new Error('friend voice missing');
+    const compose = composer.compose.bind(composer);
+    deps.friendVoice = {
+      async compose(input: FriendVoiceInput) {
+        heard.push(input.parentWords);
+        return compose(input);
+      },
+    };
+    const phoneHash = phoneBlindIndex(PHONE);
+    const ago = new Date(Date.now() - 10_000);
+    const texts = [
+      'hey',
+      'Toronto M4M, two kids 3 and 1',
+      'remind me about Saturday',
+      "what's on this weekend",
+      'thanks',
+    ];
+    for (const [index, text] of texts.entries()) {
+      const messageId = `burst-${index}`;
+      fake.db.insert(schema.linqInboundEvents).values({
+        eventId: `evt-${index}`,
+        providerMessageId: messageId,
+        senderPhoneHash: phoneHash,
+        bodyEncrypted: encryptString(
+          JSON.stringify({
+            webhook_version: '2026-02-03',
+            event_type: 'message.received',
+            event_id: `evt-${index}`,
+            data: {
+              chat: { id: 'chat-burst', is_group: false },
+              id: messageId,
+              direction: 'inbound',
+              sender_handle: { handle: PHONE, is_me: false },
+              parts: [{ type: 'text', value: text }],
+            },
+          }),
+        ),
+        createdAt: ago,
+      });
+    }
+    const [first, second] = await Promise.all([
+      handleInboundSms(
+        fake.db,
+        inbound(transport, texts[0] ?? 'hey', { providerId: 'burst-0', chatId: 'chat-burst' }),
+        deps,
+      ),
+      handleInboundSms(
+        fake.db,
+        inbound(transport, texts[4] ?? 'thanks', { providerId: 'burst-4', chatId: 'chat-burst' }),
+        deps,
+      ),
+    ]);
+    const statuses = [first.status, second.status];
+    expect(statuses).toContain('duplicate');
+    expect(statuses.filter((status) => status !== 'duplicate')).toHaveLength(1);
+    expect(heard.length).toBeGreaterThan(0);
+    expect(
+      heard.every(
+        (words) =>
+          words.includes('Toronto M4M') && words.includes('3 and 1') && words.includes('hey'),
+      ),
+    ).toBe(true);
+    const said = transport.bodies().join('\n');
+    expect(said.match(/What city are you in/g) ?? []).toHaveLength(0);
+    expect(said.match(/How old are your kids\?/g) ?? []).toHaveLength(0);
+  });
+
   it('asks which place for a bare shared city and does not search', async () => {
     vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
     const seen: { town?: string }[] = [];

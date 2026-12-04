@@ -1191,6 +1191,7 @@ ${INVITE_REPLY}
     },
     finds: [
       'app/api/channels/preview/inbound/route.ts#POST: parameter req (entry POST) .json.().text',
+      "lib/channel/intake/inbound-burst.ts#claimFold: parts.join('\\n')",
       "lib/channel/linq/payload.ts#parseLinqWebhook: texts.join('\\n')",
       'lib/channel/linq/poll.ts#lookupLinqPollOption: row.[].optionText',
       'lib/channel/linq/transport.ts#linqRequest: global globalThis .fetch.().json.().data.features.[].properties.locality',

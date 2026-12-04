@@ -1,7 +1,7 @@
 import type { AgentClient } from '@hale/agent';
 import { type Database, type RegistrationWindow, schema } from '@hale/db';
 import { ageInMonths } from '@hale/types';
-import { and, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, or, sql } from 'drizzle-orm';
 import {
   type FamilyTextRecipient,
   loadFamilyTextRecipients,
@@ -54,6 +54,7 @@ import {
   resolveFamilyOpen,
 } from '~/lib/registration/match-registration-windows';
 import type { RegistrationReader } from '~/lib/registration/read';
+import { sameMinute } from '~/lib/registration/spoken-time';
 import { type FetchPage, createFetchBody, pageCache } from '~/lib/registration/verify-sweep';
 import { loadClaimedWindowIds } from './claims.js';
 import {
@@ -77,7 +78,12 @@ import {
   dateUnconfirmedBody,
 } from './date-unconfirmed-compose.js';
 import { composeRegistrationEvening } from './evening-compose.js';
-import { composeRegistrationHeadsUp } from './heads-up-compose.js';
+import {
+  type HeadsUpRewriteNote,
+  composeRegistrationHeadsUp,
+  headsUpMissFromAfter,
+  headsUpWindowClosed,
+} from './heads-up-compose.js';
 import { composeRegistrationMorning } from './morning-compose.js';
 import { type RegistrationNoteWriter, registrationNoteWriter } from './note-compose.js';
 import {
@@ -96,6 +102,7 @@ import {
   parsePendingChange,
   recheckWatchedDates,
 } from './recheck.js';
+import { reminderBubbles } from './reminder-bubbles.js';
 import {
   HEADS_UP_MINUTE_LOCAL,
   type RegistrationOutcome,
@@ -104,7 +111,6 @@ import {
   dueLeg,
   legIsUrgent,
   openLegWindows,
-  openTimeIsPublished,
 } from './schedule.js';
 import {
   type SequenceChild,
@@ -119,7 +125,8 @@ import {
  * The job M4 could not do. M4 says "Toronto opens Tuesday" once and leaves; this takes
  * the morning over: it prepares a shortlist days ahead and holds it for approval, warns
  * a week out, hands over a plan the evening before, taps the parent fifteen minutes
- * before the doors open, and then guards the waitlist clock afterwards. It never
+ * before a published open (or on the morning of a date-only one), and then guards the
+ * waitlist clock afterwards. It never
  * registers for anyone (D8) — there is no credentialed submission and no CAPTCHA path
  * anywhere in this module, and the shortlist's action type has no executor that could
  * grow one.
@@ -380,6 +387,16 @@ export interface SequenceRunDeps {
   composeMorning: typeof composeRegistrationMorning;
   /** VIL-488 · the heads-up text, written from facts. Null means nothing is sent. */
   composeHeadsUp: typeof composeRegistrationHeadsUp;
+  /**
+   * VIL-951 · the last refused heads-up, so the next tick writes again from those
+   * reasons. Absent is a named gap: a miss is still audited, and the log says the
+   * next tick will not see it.
+   */
+  loadHeadsUpMiss?(
+    database: Database,
+    sequenceId: string,
+    familyId: string,
+  ): Promise<HeadsUpRewriteNote | null>;
   /** VIL-543 · the approval card and every other leg, written from facts. Null means
    * nothing is sent (and no card is drafted). */
   writeNote: RegistrationNoteWriter;
@@ -434,20 +451,18 @@ const PREP_FATES: readonly PrepFate[] = [
 ];
 
 /**
- * Why a leg that WAS due did not go out (VIL-347). Not a hold — nothing is deferred and
- * no later tick will send it — and not `quiet`, which means nothing was due at all.
- *
- * `open_time_unpublished`: the go leg is a claim about a minute, and this window's
- * source published only a date, so there is no minute to claim. See
- * `openTimeIsPublished`.
+ * Why a leg that WAS due did not go out. Not a hold — nothing is deferred and no later
+ * tick will send it — and not `quiet`, which means nothing was due at all.
  *
  * `date_unconfirmed` (VIL-423, `enforce`): the go leg's whole content is the stored
  * minute, and the page did not corroborate it. The battle plan the evening before
- * already carried what the page said, or the page to check.
+ * already carried what the page said, or the page to check. A date-only opening is
+ * not this: its go is the morning of that day (`openLegWindows`), and the sentence
+ * names the day.
  */
-export type SequenceSkipReason = 'open_time_unpublished' | 'date_unconfirmed';
+export type SequenceSkipReason = 'date_unconfirmed' | 'open_copied_read_stamp';
 
-const SKIP_REASONS: readonly SequenceSkipReason[] = ['open_time_unpublished', 'date_unconfirmed'];
+const SKIP_REASONS: readonly SequenceSkipReason[] = ['date_unconfirmed', 'open_copied_read_stamp'];
 
 /** The legs that state the opening date or time, and so the only ones checked. */
 const DATED_LEGS: ReadonlySet<SequenceLeg> = new Set([
@@ -862,6 +877,14 @@ async function runLegForSequence(
   const stored = ladderAnchor(sequence, checker.mode);
   const { isResidentWindow } = stored;
   const anchor = await pageAnchor(database, sequence, stored.anchor, isResidentWindow, deps);
+  // A window whose open is the minute it was read or inserted has no printed opening.
+  // That instant is the read, and naming it tells the parent a time the page did not.
+  if (
+    sameMinute(anchor, sequence.window.verifiedAt) ||
+    sameMinute(anchor, sequence.window.createdAt)
+  ) {
+    return emptyTally({ skipped: 'open_copied_read_stamp' });
+  }
   // From the registry, never from the row: a municipality Hale has learned to read is a
   // code fact, and it is what lights the readiness leg and the two send-time reads.
   const portal = portalForMunicipality(sequence.window.municipality);
@@ -878,19 +901,6 @@ async function runLegForSequence(
     now,
   );
   if (leg === null) return emptyTally({ quiet: true });
-  // VIL-347 · THE 23:45 TEXT. The go leg is the one rung that names a MINUTE, and it
-  // spends the quiet-hours exemption to do it. Where the town published a date and no
-  // hour the row holds the start of that local day, and fifteen minutes before it is
-  // 23:45 the night before — a text at the hour the exemption exists to protect, naming
-  // a midnight nobody printed. The battle plan already carried the date that evening, so
-  // what is lost is a sentence that was never true.
-  //
-  // DECIDED BEFORE THE HOUSEHOLD IS READ, above the recipient fan-out: there is no
-  // honest version of this leg for anybody, so it is composed for nobody and sent to
-  // nobody rather than held for each parent in turn.
-  if (leg === 'go' && !openTimeIsPublished(anchor, sequence.timeZone)) {
-    return emptyTally({ skipped: 'open_time_unpublished' });
-  }
 
   // BOTH NUMBERS. The sequence row carries one parent id — the seat that was claimed —
   // and it is the ladder's owner, never its audience: one household, one registration
@@ -1048,6 +1058,7 @@ async function runLegForSequence(
     waitlist: { position: sequence.waitlistPosition, startedAt: sequence.waitlistStartedAt },
   };
   let body: string;
+  let asBubbles = false;
   if (unconfirmed !== null) {
     const facts = dateUnconfirmedFacts(leg, legInput, unconfirmed);
     const language = deps.client ? await deps.loadLanguage(database, sequence.familyId) : null;
@@ -1129,6 +1140,7 @@ async function runLegForSequence(
       return { sent: 0, deduped, refused: 0, held, quiet: false, unwritten: 1, ...effects };
     }
     body = written;
+    asBubbles = true;
   } else if (leg === 'go') {
     // VIL-484 · EVERY morning-of case is composed from facts; nothing is rendered.
     const facts: MorningFacts = morningFacts(legInput);
@@ -1154,15 +1166,74 @@ async function runLegForSequence(
       return { sent: 0, deduped, refused: 0, held, quiet: false, unwritten: 1, ...effects };
     }
     body = written;
+    asBubbles = true;
   } else if (leg === 'heads_up' || (leg === 'readiness' && portal == null)) {
     // VIL-488 · the heads-up is composed from facts; there is no code sentence.
+    // VIL-951 · once the window has opened, stop. A refusal waiting in the audit
+    // does not become a late heads-up.
+    if (headsUpWindowClosed(now, anchor)) {
+      console.error(
+        {
+          familyId: sequence.familyId,
+          sequenceId: sequence.sequenceId,
+          outcome: 'registration_heads_up_window_closed',
+        },
+        'registration heads-up: the window has closed, nothing sent',
+      );
+      await deps.audit(database, {
+        familyId: sequence.familyId,
+        actor: 'system',
+        actionTaken: 'registration_heads_up_unwritten',
+        targetTable: 'registration_sequences',
+        targetId: sequence.sequenceId,
+        after: {
+          leg,
+          windowId: sequence.window.id,
+          outcome: 'registration_heads_up_window_closed',
+        },
+      });
+      return { sent: 0, deduped, refused: 0, held, quiet: false, unwritten: 1, ...effects };
+    }
     const facts = headsUpFacts(legInput);
     const language = deps.client ? await deps.loadLanguage(database, sequence.familyId) : null;
+    const prior = deps.loadHeadsUpMiss
+      ? await deps.loadHeadsUpMiss(database, sequence.sequenceId, sequence.familyId)
+      : null;
+    // A property, not a let: the callback assigns it, and a let assigned only
+    // inside that callback is still `null` to the type checker.
+    const missed: { note: HeadsUpRewriteNote | null } = { note: null };
     const written =
       deps.client && language
-        ? await deps.composeHeadsUp(deps.client, { ...facts, language }, sequence.familyId)
+        ? await deps.composeHeadsUp(deps.client, { ...facts, language }, sequence.familyId, {
+            note: prior,
+            onUnwritten: (next) => {
+              missed.note = next;
+            },
+          })
         : null;
+    const miss = missed.note;
     if (!written) {
+      if (miss && !deps.loadHeadsUpMiss) {
+        console.error(
+          {
+            familyId: sequence.familyId,
+            sequenceId: sequence.sequenceId,
+            outcome: 'registration_heads_up_retry_unwired',
+          },
+          'registration heads-up: refusal was not kept for the next tick',
+        );
+      }
+      console.error(
+        {
+          familyId: sequence.familyId,
+          sequenceId: sequence.sequenceId,
+          outcome: 'registration_heads_up_unwritten',
+          ...(miss ? { willRetry: true } : {}),
+        },
+        miss
+          ? 'registration heads-up: refused, queued again until the window closes'
+          : 'registration heads-up: nothing sent',
+      );
       await deps.audit(database, {
         familyId: sequence.familyId,
         actor: 'system',
@@ -1173,11 +1244,25 @@ async function runLegForSequence(
           leg,
           windowId: sequence.window.id,
           outcome: 'registration_heads_up_unwritten',
+          ...(miss
+            ? { priorDraft: miss.priorDraft, refusedBecause: [...miss.refusedBecause] }
+            : {}),
         },
       });
       return { sent: 0, deduped, refused: 0, held, quiet: false, unwritten: 1, ...effects };
     }
+    // A slow compose can overlap the next tick. A key spent meanwhile means that
+    // tick already sent the one heads-up, so this one sends nothing.
+    for (let index = allowed.length - 1; index >= 0; index -= 1) {
+      const entry = allowed[index];
+      if (entry && (await deps.dedupeActive(database, entry.dedupeKey))) {
+        allowed.splice(index, 1);
+        deduped += 1;
+      }
+    }
+    if (allowed.length === 0) return emptyTally({ deduped, held, ...effects });
     body = written;
+    asBubbles = true;
   } else {
     // VIL-543 · the readiness checklist, the check-in and the waitlist guards are
     // written from facts too; there is no code sentence.
@@ -1207,6 +1292,7 @@ async function runLegForSequence(
     templateKey: `registration_sequence:${leg}`,
     body,
     pages: legPages(legInput),
+    ...(asBubbles ? { bubbles: reminderBubbles(body) } : {}),
     allowed,
     now,
     auditVerb: 'registration_sequence_leg_sent',
@@ -1278,6 +1364,8 @@ async function deliverHouseholdText(
     body: string;
     /** The pages code put on `body`: each its own bubble when Kat bubbles are lit. */
     pages?: readonly string[];
+    /** Sentence bubbles for a reminder. Two or more leave as their own sends. */
+    bubbles?: readonly string[];
     allowed: ReadonlyArray<{
       recipient: FamilyTextRecipient;
       dedupeKey: string;
@@ -1339,6 +1427,7 @@ async function deliverHouseholdText(
       target,
       bubbleKind: 'rec_morning',
       ...(input.pages ? { pages: input.pages } : {}),
+      ...(input.bubbles ? { bubbles: input.bubbles } : {}),
     });
     if (delivered.status === 'held') {
       refused += 1;
@@ -2253,6 +2342,21 @@ export function defaultSequenceRunDeps(): SequenceRunDeps {
     composeEvening: composeRegistrationEvening,
     composeMorning: composeRegistrationMorning,
     composeHeadsUp: composeRegistrationHeadsUp,
+    loadHeadsUpMiss: async (database, sequenceId, familyId) => {
+      const [row] = await database
+        .select({ after: schema.auditLog.after })
+        .from(schema.auditLog)
+        .where(
+          and(
+            eq(schema.auditLog.familyId, familyId),
+            eq(schema.auditLog.targetId, sequenceId),
+            eq(schema.auditLog.actionTaken, 'registration_heads_up_unwritten'),
+          ),
+        )
+        .orderBy(desc(schema.auditLog.occurredAt))
+        .limit(1);
+      return headsUpMissFromAfter(row?.after);
+    },
     writeNote: registrationNoteWriter(),
     createDateReader: liveDateReader,
     composeDateUnconfirmed,

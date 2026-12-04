@@ -354,7 +354,7 @@ describe('find_activities', () => {
       await call(tool, { subject: 'pottery' });
       await expect(call(tool, { subject: 'soccer' })).rejects.toThrow(/already searched the web 4/);
       expect(seen).toHaveLength(4);
-      expect(options[0]).toEqual({ maxSearches: 8 });
+      expect(options[0]).toEqual({ maxSearches: 8, reads: 'parallel' });
     });
 
     it('does not raise Max above two calls while the flag is off', async () => {

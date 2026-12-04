@@ -229,6 +229,7 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
       const signal = currentTurnSignal();
       const result = await args.finder.find(deidentified.query, {
         maxSearches: limits.activitySearchesPerCall,
+        reads: 'parallel',
         ...(signal ? { signal } : {}),
         ...(typeof allowance === 'number' ? { budgetMs: allowance } : {}),
       });

@@ -25,7 +25,14 @@ export type SharedGroupVoiceRequest =
       roleWord: string | null;
       kidFirstName: string | null;
     }
-  | { kind: 'answer'; lookup: { title: string; when: string | null; place: string | null } | null }
+  | {
+      kind: 'answer';
+      lookup: { title: string; when: string | null; place: string | null } | null;
+      /** A real ask. The model may not decline it. */
+      mustAnswer?: boolean;
+      /** Someone claimed a role the parent has not granted. Ask that parent, in the group's line. */
+      needsGrant?: { knownParentName: string | null; claimedRole: string } | null;
+    }
   | { kind: 'member_stop'; name: string | null }
   | { kind: 'family_left'; leaverFirstName: string | null }
   | { kind: 'family_ask'; askeeFirstName: string; about: string };
@@ -88,14 +95,16 @@ export function sharedGroupLineInput(
         questions: 0,
         mayDecline: false,
       };
-    case 'answer':
+    case 'answer': {
+      const grant = request.needsGrant ?? null;
       return {
         ...base,
         kind: 'answer',
-        facts: { lookup: request.lookup },
-        questions: 0,
-        mayDecline: true,
+        facts: grant ? { lookup: request.lookup, needsGrant: grant } : { lookup: request.lookup },
+        questions: grant ? 1 : 0,
+        mayDecline: request.mustAnswer !== true && grant == null,
       };
+    }
     case 'member_stop':
       return {
         ...base,

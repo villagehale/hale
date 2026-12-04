@@ -8,6 +8,7 @@ import type {
   RegistrationMatch,
 } from '~/lib/registration/match-registration-windows';
 import { AGE_TOLERANCE_MONTHS, inBand } from '~/lib/registration/match-registration-windows';
+import { spokenOpeningWhen } from '~/lib/registration/spoken-time';
 import { type Season, seasonOf } from '~/lib/village/visibility';
 import { type DailyOutlook, isOutdoorFriendly } from '~/lib/weather/open-meteo';
 
@@ -528,7 +529,7 @@ function decideRegistration(input: DecideRadarInput): RegistrationLine | null {
       programDomain: match.window.programDomain,
       cycleLabel: asciiCopy(match.window.cycleLabel),
     },
-    opensAtLocal: asciiSpaces(formatWhenPhrase(match.opensForFamilyAt, input.timeZone, input.now)),
+    opensAtLocal: spokenOpeningWhen(match.opensForFamilyAt, input.timeZone, input.now),
     kidNames,
     residentNote:
       match.isResidentWindow && match.window.residentOpenAt !== null

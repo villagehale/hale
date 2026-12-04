@@ -1,0 +1,14 @@
+{
+  "value": {
+    "send": true,
+    "before": "Thanks Nana, good to have you in the chat.",
+    "question": "Sam, is Nana the kids' grandmother, as she said?"
+  },
+  "latencyMs": 1114,
+  "usage": {
+    "input_tokens": 776,
+    "output_tokens": 55,
+    "cache_read_input_tokens": 1890,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "value": {
+    "send": true,
+    "before": "Hi all, I'm Hale, and I help keep the kids' plans on track for this group.",
+    "question": "Mei added me, so could each of you tell me who you are and which kid you're with, in your own words?"
+  },
+  "latencyMs": 1220,
+  "usage": {
+    "input_tokens": 88,
+    "output_tokens": 76,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 1889
+  }
+}
