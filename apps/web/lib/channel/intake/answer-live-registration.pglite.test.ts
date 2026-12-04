@@ -120,7 +120,7 @@ const ask = {
 };
 
 describe('intake answers a new Toronto family from the live page (VIL-943)', () => {
-  it('grounds Dec 8 at 7:00 a.m. for M6G, with the page on its own line', async () => {
+  it('grounds Tue Dec 8 at 7 a.m. for M6G, with the page on its own line', async () => {
     const lookup = vi.fn(
       async (): Promise<CityLookup> => ({
         status: 'verified',
@@ -140,7 +140,8 @@ describe('intake answers a new Toronto family from the live page (VIL-943)', () 
     expect(outcome).toMatchObject({ status: 'answered', registration: true });
     if (outcome.status !== 'answered') return;
     const [line, url] = outcome.body.split('\n');
-    expect(line).toContain('Dec 8, 7:00 a.m.');
+    expect(line).toContain('Tue Dec 8 at 7 a.m.');
+    expect(line).not.toContain('7:00');
     expect(line).toContain('Toronto and East York');
     expect(line).not.toContain('Dec 9');
     expect(line).not.toMatch(/which part/i);

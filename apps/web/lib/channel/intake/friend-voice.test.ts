@@ -90,7 +90,7 @@ describe('friend voice brief', () => {
 
   it('appends the registration opening only when this turn already read the page (VIL-943)', async () => {
     const opening =
-      'Toronto Winter 2027 registration opens Dec 8, 7:00 a.m. for Toronto and East York.';
+      'Toronto Winter 2027 registration opens Tue Dec 8 at 7 a.m. for Toronto and East York.\nhttps://www.toronto.ca/explore-enjoy/recreation/registration/';
     const without = await friendVoiceSystem({ step: 'ack' }, false);
     const addendum = (await loadCronSkill('onboarding-registration-opening')).instructions;
     expect(without.system).not.toContain(addendum);
