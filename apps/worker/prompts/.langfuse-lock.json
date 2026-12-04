@@ -424,6 +424,11 @@
     "version": null,
     "sha256": "b3a9fafc8d9817d878caa2ff9d359ace63cb66127b5d84114ae09f37355994f3"
   },
+  "judges/signup-walkthrough": {
+    "name": "judges/signup-walkthrough",
+    "version": null,
+    "sha256": "dfa65f4cd74bbb54600572e70bf0b4fcea88291b156ea05eb638212326de4ff9"
+  },
   "judges/spot-open-voice": {
     "name": "judges/spot-open-voice",
     "version": null,
