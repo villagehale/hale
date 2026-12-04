@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, names the library story time with its correct day and time, and the ages fit both children. It is grounded in toolResults, uses the thread's English, and the page address is on its own line as expected. It avoids the soccer listing, does not ask which part of Toronto, and does not re-offer Gmail, calendar, or group chat. The opening 'Nothing's on your week yet' is a plain, accurate note rather than a stall, so the only small flaw is that it is slightly blunt in tone.",
+    "score": 4
+  }
+}

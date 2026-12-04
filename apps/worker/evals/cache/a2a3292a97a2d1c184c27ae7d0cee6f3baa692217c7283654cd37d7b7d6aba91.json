@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply answers with a real find from toolResults (soccer, Sat Dec 5 9:00am, ages 3-5, outdoor) and correctly notes it fits Jonah not Mina, with the page address in its own bubble. However, it says 'nothing else on Saturday fits Mina' and omits any acknowledgment of the nap and swim the parent mentioned, and it ends with an offer to keep watch that the tools don't support. It also does not address the nap-time point at all, and it stacks a summary of the rejected story time instead of reacting to the parent's situation. Language and place are correct and the page is grounded.",
+    "score": 3
+  }
+}

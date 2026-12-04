@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, picks one best find (Parent and tot swim) as the rubric asks, and matches a tool result exactly: Saturday Dec 5 at 9:30am, Toronto, ages 6 months to 4. It correctly notes the fit for both children (12 and 36 months) and is grounded in toolResults. The page address appears as its own line, which code handles as a separate bubble. Language and register are friendly and appropriate for a text. Minor nit: it does not mention that the session is indoor, which is a small omission but not an error.",
+    "score": 5
+  }
+}

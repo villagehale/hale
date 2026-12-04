@@ -165,7 +165,6 @@ import {
   createFindTurnReader,
 } from './find-private';
 import { type FindReplyGate, judgeWholeFindReply } from './find-reasoning-judge';
-import { replyFitViolations } from './fit-reply';
 import { GmailDraftNoticeUnsent } from './gmail-draft-notice';
 import {
   type GmailDraftNoticeBox,
@@ -1553,17 +1552,6 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               const reply = bubblesLit
                 ? joinReplyBubbles(toSmsBubbles(spoken, { ...smsArgs, bubbles: !noticeReady }))
                 : toSmsReply(spoken, smsArgs);
-              // A pick that leaves a child out, or a week that ends on nothing, is
-              // rewritten once. The first attempt's prompt is unchanged, so a reply
-              // that already fits is the same call it was.
-              const fit = noticeReady ? [] : replyFitViolations({ reply, children, now });
-              const freshFit = fit.filter((violation) => !rejectedLastAttempt.includes(violation));
-              if (freshFit.length > 0) {
-                return channelCoachRuntime(ports).respond(turn, [
-                  ...rejectedLastAttempt,
-                  ...freshFit,
-                ]);
-              }
               await ports.recordRun(record('completed'));
               const card = experienceCard as ExperienceCardIntent | null;
               const capabilityNotes: CapabilityNotes | null =

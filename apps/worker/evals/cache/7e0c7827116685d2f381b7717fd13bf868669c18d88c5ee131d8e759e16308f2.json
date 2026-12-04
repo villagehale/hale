@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Reply leads with a real find grounded in toolResults (soccer, Sat Dec 5 9:00am, ages 3-5, outdoor, correct page URL), and correctly notes it fits Jonah only. However it says 'Your Saturday is otherwise clear' which is unsupported since lookup_week returned no days and Hale has no calendar access; it also doesn't react to the nap constraint or to swim, and it offers to put soccer on the calendar despite the user declining calendar connection. Language and tone are fine.",
+    "score": 2
+  }
+}

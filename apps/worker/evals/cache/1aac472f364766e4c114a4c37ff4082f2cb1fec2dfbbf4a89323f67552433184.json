@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011Chg4a4HRo4DmA1ACNWbqJ",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS5goKEAgUGAI4AUIIdGhpbmtpbmcSDGpR9QRhgUNZ7qXlPRoM5CXBAydNPQt5g8uRIjD2MLFkP9HHpMu8/Orv+N7JCoRjSYbcFRTSFidzIN0lXicfc5ZSYgE2Q6Qdgsc0kCMqgwonMx6i8WxEKyjrkxS36ttrOZdy2nguMiPDQAiYvRgmuTt19pJ4t/WK7M0Wsik/NWdN6DMOmWvBw3bMeZgAElClveSnBaLtFo/mvSA48u2uoHvXxJ9dZ62dpLkwze4xFJPXih7wuUkSqwiaGVGBas9wMzF7zGn6AOrT8ZK1L70kVjz1kvxC19lSyOqziFzaD1q1/0qf8avK+k/kSajajD876MeAc8DAm+ljIvbCDNW9aQbQpP5RhVaJlPgee3ALWf9xJYMjDo1AXyt53l10L5SujvhXApqFlmm/YHKg/CnGhS7S2wuO1un42LSTMSEwm7KPaUSXCW8x/zj32KJ6LFEbApJre3crfShtjt+i7mSInWnIxpnLybMP/WomrMh3OPzyT7g2t64Xy6+nUwxRuHsx8HYNjEsNcp/DRUt4Hhgq0A/i45C/GQuinBThLXdWZumDHWk9xZXpv3SRL7T+2JxxhLn76h/N3GmyLJ+R/QvZmeFqVdHKC49LWlUP99li+vqWvfQ3YSNHERXXrOwG8HOi+1nhD+oNBBqyLisphu0owM3ahCK9AMQjTzvtQbnhrG53tshgcs9giXMXbNHRO2XVhNaR1vn19w5tsqaBcO4D1Nv03Tz2Nn7eIih5fIXrJPqno4MnOOWp+vjE0OekFqOGQYHUBcRknesyrGN9ZCHx4YmlfOuRma62QQvnv0j8MKnsVV5dyqbC6c5aZoD2bXuGPfDm8Ls7a3f3v16WzRhX/AfqdTmrZdSyIBuSHLo6Hc1yqDlDpifIwXW4q7ULBrY5z1KGzqv+l88Fz6yU4XiFmOebeLQhGSz8zAKu3bVQPYQp1wsWI3ci5GWW1KjVdDTKNtHkzPdKW9yRX2cRfOeKb8YzEjxl1m+etCFG76IZD9qErPercjy3KfU0ylD5kipoNZmhoHxu/SwcJLjzKkw5MCaKjyjanrdNyWEtGNaDwGZkr1sUt7ac80XE9AvXqQgnBe3W33Kpg55K8dWzhKTFfZTY+U6K4kg5GFPbevm92X43buyAzEIE7QQnOK5cj0oBeTS4M6/DuuR+QBSwKToRN4tFNlgH9Tuo2qGl1liaPk5ePwqwgrbLOhVWVL/bFBEDaEaWMrsv366IRZ9ofZAdO01nAfKHvQyXBWg6ExV6fUoCasMZq8I5mh42cfKZY8e3xefbhiA6d1he/Ruuwrsqd0cDnqGrXF2f3QVrNybAn2WMaKjo+4cBFWllW3i2aLlYLqVWqOEoFUJYaqbdUjlKUfc2pfj2Lsi1TVYfTh4GjncSBPg3YYKFz5f+yUsMU2I6kegQ0raOHe6HyA6lJ7svtXxScQf7fN8KGTgXTrkNF1sl/XLgBaEZRANeh1luEdEfdsU3bhNoLFGCeQx23f3ZUH4xp5+6f1lWGbqoxxuCgVfq4v//5VkBErbBcBaEifCQZx7QWbcTFjzsZ19ZrtggQ3mFbd1q32katZaWehTwF0f5Rx9vwvFO1x2gn3PFuTmKIFBmlnl4KY86tQnXepDOXDtlw4jokSbVKIZahBOMJpPNWd9/ONT5MZjHFS3eSUqHP00WauXda/Rw6mVfzdRK59JXE9soQ7NhVt98lghPUEEjmhYnWUc+3N2apyLYg9QRkz5uKijDcBp+IPUD1klDvjd2i+JGc5tZ4M9zly/GMYRd9ge6H+dY+NYsc78CfJFcZZ8tYVSdRk2yOAClz9W1PuKdQxgB"
+      },
+      {
+        "type": "text",
+        "text": "Preschool soccer at the community centre is Saturday Dec 5 at 9:00am, ages 3 to 5, so it suits Jonah. It's too old for Mina, and it starts before the 10:30 story time you're skipping. [link-eed125]\n\nIt's listed as outdoor, so it's worth dressing for the cold. Does Jonah's swim leave room for a 9am start?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 5234,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 5234,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 377,
+      "output_tokens_details": {
+        "thinking_tokens": 249
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 4653
+}

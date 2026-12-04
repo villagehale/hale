@@ -1,0 +1,46 @@
+{
+  "response": {
+    "id": "msg_011Chg5WTLmMzpQS7vV7yF1W",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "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"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_016kxZQbKcykSRxgSgH7uAav",
+        "name": "promise_activity_followup",
+        "input": {
+          "subject": "Saturday Dec 5 indoor activity for a 12-month-old (Mina), not story time",
+          "date": "2026-12-05"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 5239,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 5239,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 467,
+      "output_tokens_details": {
+        "thinking_tokens": 357
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 5285
+}

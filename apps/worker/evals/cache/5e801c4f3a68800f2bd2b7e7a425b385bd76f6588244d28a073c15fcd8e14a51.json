@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011Chg4ghwWeoqhXYAfWac6a",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSsQYKEAgUGAI4AUIIdGhpbmtpbmcSDNwu7hn38AHo5Wj09hoMPGD0l7hvmR7qnqB2IjDEK1aRfLYnt17QteFtugJsQmbVrIQ/oJrMzRUM32Lf0zcj8q/r7vSuksBTJovrfNEqzgUDfFA9t9LIAP5Q7PG+B/lQnhJcUhCUI3hEfHhB4kcfu6EkMdWrYHq1YNcAMrTMJxmtvXx+CwGlhWtOSuLCAXi1EpxmSvBo8ksR5H1wxRftSwqfQe8XK559PlPNgLyPPfmCqxH08gVmR3whTIZ459OMSDxzYpSxQZ1SwdLFGnhJrrLcUTODPtHnrY8sRRbt30/M32DYLRUU3Ap7RRuQ8sccXCnIUSEF/DfZDgz3ylzXVPKD5SiDrG+aVdrnHJzTAz6siWcd6xHuTd0hnVpMDIVyfvCHLfXs4VAwFT7h8NZ2hAC+0kCZx9mW4JtpgpOWDk0v8JLqq+ZXEQ3AaoW6kGHcmpGda2PgKdZBQusupXyrrvTHds16OkSRHNw5w3ckQARXLSCionAci01LI8GSUjNfi9hlRtUDK+dYRx5AjjWH2BElIjGk7pX08jv69lVph/+ESbA7BQi7nmfOJg8vd0nc3rwxGbMkXEOPMHDnD+/zrgmGq/06mZ/QRBHGvNOqpgsmobszZCK+7OdmZw5bQYX/mbfmAg9qy2K8/BlxhpnOBy3YX7oUGtKF8YysTN2rSpmIoPrvtT03eEmrUThtowjNZPySPdKy0fNKOhyzrKkHhGHDM+w4UT10XWWppyxH60fMX8+SMFl0Jysdki9/5xNIQfAy795mf/lzPscKaiKMcuGyrklJ7LsqGu7kyGKOgnz5yQAGE/iLWoCQA+ErDuEhIKaLHZ9gBSoWlfN6Z/7qRtQ5iKaQelDLNXWcIrsVItHgaMHEIumsLS2dFysOh48MD2PDB114UckskMGRwFoaPvbC/HponK84jH/g1xAxYYg7c7jgpE5mhtFPZySRflu1y7ygi5Qj84Ny+l8FoMkfoJnhFLrV9E4bwWR47gytzCdMdUvotfDlMSoiJJNt5kLyeVFo/JA3MIOKG2/hS34mkHjoiO1pE9zT0dw2nGNPGAE="
+      },
+      {
+        "type": "text",
+        "text": "Past story time, the only other thing I have for Saturday is Preschool soccer at the community centre, Dec 5 at 9:00am. It's ages 3 to 5, so it's one for Jonah and doesn't fit Mina. [link-eed125]\n\nI don't have anything else Saturday that works for Mina, and nothing for both of them outside nap time. Want me to check Sunday?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 225,
+      "cache_read_input_tokens": 27212,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 225,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 156,
+      "output_tokens_details": {
+        "thinking_tokens": 29
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2490
+}

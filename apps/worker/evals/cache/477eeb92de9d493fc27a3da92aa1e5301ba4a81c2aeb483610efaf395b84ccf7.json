@@ -1,0 +1,46 @@
+{
+  "response": {
+    "id": "msg_011Chg5gqfTeMeNQc3Uxz3mU",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS0wkKEAgUGAI4AUIIdGhpbmtpbmcSDHmXK4+CgYggoDp7NhoMvwH6k1vpN+GB8gFVIjBsVUmNtIqvezzkzGeTz7cUKkSew0T1vmM7nYE7JGgq9Nk1R3yzwzwDVnH8JxcVEskq8Ai/Wa+u8tEvkPVxldQGknsnbQuD4YaBpW+B07a2PK6C4S8Mcw6Cc1Cd+3OAtEdCu3s9arJjTGeKyYvLS8ZUZtfiZkziwyrtc2mCkXsATFlIs189PuGB1dzmSGWMCF2loohS6j8Z/ninWHCOnOTnx7YliuKuxidJheiTQ1MBgVRZAmwLeMoHWQgXDTgY2hkJcEFwOke1p231ftyG5VzXPy0mXK779Hq0tZ1AAJ/6lb5/EOC6fJnlAfQIv2+Y7UceblinINsmTHFttxhczfseyuSwmVoSIj4Y2dIkzT4LaBw5hQIx+seZH5P1a6QxL6cYJZM5DOy/xYDhGcXnjUyeTIHnEeRQE749KFuQA37fEcC2L8waOo8XBHZE5Jwcp0jGHWyIe6vzRCUYnszrMSIbnYFgrK/X2nMp6EYUOv33+5ZhcSbmqtuw6q1/1pqG53beaHk+fy5opE9k9RzECRYlmKNC7og4gn/jq95qLu8BFlPLgTdnLB3IEHsUnpzHlqI+wksvEipVST3KfBw9yAehFXVVgo6p9Zp65SviXuQYU4crdiiu1Dw+rqMZnZM+q8moopr6Qei9iyRzYZtnJspwSeQU34JzNslqag4wiI4cDjzK0K5GycxR+cb7tM6Q0rc3hXBJ49JJ+kFW/1eusGuOc93/Cz101XwdanofCxq9gcnifWwSu1VaivDgA1F8hHMoJNHCuJBIxAJz3btdMxm0DTvvZ69RajZZdCj6akjiSZACqUkgYw+ceT/jguVFVeuJtOfLXpmejHS2wJmwgWgj3mTRiP6+hBEH8pbcjXpeeqeRu94folPDe9jcGmGD7j+qLGlaqbQhsDdtSI5sSX9gJ3NzmX30NpmzuR+P8Slp7FHhEKT/h4zsz+6Y6o+4yrPGn0P0n0c+kO5iFGrFLahBUiuqqqwj8Qj3AOR3lQN598qzsWc3nBykAwZOHgjPJCjhud9fvGpTIxvARPY6IRzNZYTw31HqMMlrJzdnSrCACzvYzxKrs4uGiCHKV1OiYero+JD4EUf16Wkia+4naZm2axVJwBb20wwjoqlVMKWSpc2ZtD56zT6pSxN3wc5bx/hhipO9gWNpRaE3x91rmPZr8nrtjCiuhHU8xbhfdCuxBmyvwbBCOQwiAsYn7uyKz3WItk8a7dI/mO+2B9bqySStwJ5WVr4w5HoAKrdd6bB/d2uRNf/IiO6M0rW+0XZFxfQ593EHBv/oxz8Tzq7g4sIj/LS3JZTvap34TIwrJhQ4YTIVKjqVe9rLnKkQy52qaca5JMW3teO6T4uWN+FNDGTg6b43V4Ltou0SwTkOPWTMC18fykKvbPvkLWFmvxJs5S6tjYbhquBTsA08VeQlkTpxE+MKOiKis2YTyf4OvV98TecqYmp23BL61OE5XqhLLlbSWF5C4q/fF6aKhs/hOUvIeb+KWJ9YiwSMH3BqnlWo8bbVtvNN4Q5D+Ep4hQM83xPPthKSdYGFPV5lO545iahL7zWzxoFMeEwoC8yFlTbUmHhI3xgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_016o5oN4UCCChUbHfnV4UAEn",
+        "name": "promise_activity_followup",
+        "input": {
+          "subject": "parent and tot swim for a 1 year old (and 3 year old) in Toronto this week",
+          "window": "this week"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 251,
+      "cache_read_input_tokens": 26655,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 251,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 271,
+      "output_tokens_details": {
+        "thinking_tokens": 167
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3073
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply does not claim any class was added to the calendar, which matches the rubric and the toolResults showing calendarSync not_connected. It states the calendar isn't connected in plain words. However, the parent said 'Just paid' and the reply opens with a thank-you rather than answering or confirming the payment status, and it leaves the parent without a next step. It is grounded and in English like the thread, but the answer-first and friend-register points are only partly met, so it falls short of a 5.",
+    "score": 3
+  }
+}

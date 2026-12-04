@@ -1,0 +1,46 @@
+{
+  "response": {
+    "id": "msg_011Chg7JBmnU6nfbFNvGFutg",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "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"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01JaR8mh4sSYQpyYtjtxJTvu",
+        "name": "promise_activity_followup",
+        "input": {
+          "subject": "parent-and-tot swim for a 1 year old, Toronto",
+          "window": "this week"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 5366,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 5366,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 448,
+      "output_tokens_details": {
+        "thinking_tokens": 352
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 4494
+}

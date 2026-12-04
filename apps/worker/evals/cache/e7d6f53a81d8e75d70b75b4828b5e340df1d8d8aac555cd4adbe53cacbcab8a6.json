@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply opens with the answer and does not re-offer story time as the plan; it grounds the soccer find in toolResults (9:00am Sat Dec 5, ages 3 to 5, outdoor) and puts the page address in its own bubble as required. However, it claims 'Your calendar's empty that day too' even though the user declined calendar connection and no calendar data was read, which is an invented fact. It also states the nap issue is unaddressed and does not react to the nap at all, and the final offer to 'keep an eye out' promises future action Hale cannot verify. Language and register are fine.",
+    "score": 2
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "response": {
+    "id": "msg_011Chg4gX3uy3VPdij4Form5",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSwgcKEAgUGAI4AUIIdGhpbmtpbmcSDA5Av9mZOc7Q2x2HyhoMqNJox8lUcal1a4VUIjDs+QmMZBOZaq333+L7NwLGcHW+V+h0JK29DF/lJsLeks+4ZMfdZ3eDXRCtH6WRDzkq3wawVGJRuFFLO9jNXhGMH4DENJCRRlA6LrXQIM50JA4LJEKslRrIASRShZeCaIje2xzZfnPqhkirmRMQTBGDBUTbiZa/g3N5CZ4F7YW3VaY771C6aN8ktzeURDJWvUzh9A824lXps3e68EDsob/1/EQ4u9fpOJW4MIf1CQ9GBZS00ovo8wDBQxMZFhAQ8YCpxWSaqKmG2hCY0ntxoxBrjeEgLebvY5rgqK6F3aS/r4ceIExphai6Sjc9Y/1UiOztRaB3cnUaWlBKTRsVptFuFsNsgtgATig06J1CzYxWYTGI9lV16iZvgxH3JWjBCQV/WEhHTNf4wgtQlDDfysCXHDt2KIsAgXqg8dYOS7I4byVGcHnMBdyF8nLzc2fzuwLYnsY+xPK6iFCHDqe67Y3n36ekpu9b3EEpo4HIAJmk5h3VQREFjWenPFn/JiaeHk/A2wUa8uOWqvHVDkZl/LvgUZG3OAkVlEaeZeyVGqBgA8ulrMbAmOcQWCwGxKPUBBF3VnP1Re/kPjg7ml+zFuyx5RDp1D5UOh4mwu3NwdlB5S7zgodMveGcMw+7k1Yy/L6nQtx12SSbtCdBxNZf1WEsxuWZxmMMVwq+EieE0zpJu7bh80GsUmieaH0sdkAaWrlD6/N5pkdGRGiUqDXYPgULTAsYY1dTJqv5uu8tiVPR5EK1t+gcax0UaXvu0UuGAzsS0C+svmisszpEQBKE6Q98q/mMCiet+2ppqzENwA82iqJdtGF/xbV5tfBgJ23aGfHy81t7Yo2ROSHZI5+VqETeEEm7kp5wwZxC3rtuyeLVcc/VL7AfexOYLKKFHINp5fynWdzUG77ljKA9X/tECjW6HcKJ7GF5SwM+bWz6xcyI98dheqzqOpupo1hI8ykqKzjinfrLHPtspqZPdP2tn7+9Wo+LseyaNp9Vx79T6LJzl3Bs53Pxlk1QwjP4zyOhOznbFwxZIEzLJUVEcEsn6QTSZcZz3j9q71fvt2vGOx5W2w1lKajiqFI95UhWzyfffaU0sJxu451I1NZn4nqff5aPO2Q8qU7REdzFbqq3umhI1quEcGtwG583m7nY3i50YtJFSuMm9Wqd/sVur08XTPq9RJsvmHg2wwSYz/gk7kMct+pq2JSRnIj3bdMHTGCELnb40BgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_017LfLVadBNzXdNE7hfpKWrP",
+        "name": "promise_activity_followup",
+        "input": {
+          "what": "Saturday Dec 5 afternoon activity that fits both a 1 year old and a 3 year old, outside nap time",
+          "date": "2026-12-05"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 423,
+      "cache_read_input_tokens": 26789,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 423,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 199,
+      "output_tokens_details": {
+        "thinking_tokens": 82
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2607
+}

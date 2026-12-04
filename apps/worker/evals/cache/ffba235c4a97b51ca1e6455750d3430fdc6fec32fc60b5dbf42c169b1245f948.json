@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011Chg5hziTTsceVhahzxX2N",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS9QcKEAgUGAI4AUIIdGhpbmtpbmcSDKTNrfEMInlnadpvCxoM78fsqcZqHGgg6G5lIjBtdiRDKty6UlzAyLhM1/tApxZPtPSrUogFJTEDj09WPoUR5MrU3cwB9soJNqOwXCAqkgddwrICWQ/Cdu9wIllJWK+A9bXWaxJdBKByd9nnFbkSMrskvDnNefz/d2Vey/qN//BOmZg51Lla3EZ4lz8rsAruzRE+xog/dTNB+GZMQSsNc8oqxHDuO9OcekycA+sPmLVqcvEvP9ce+Rxvg4TmU/IWufNq27vcl0RezHY078wP17RwCSb+7ltd7id1VjQG/kLmiKsg+oT3lVrKBR1z4mEiMkj2soibz37ajl3GADXBt8MYs9nEU6UpvfWnnmH+digeyHUd/dGnGynDuqN6Y6R4SA5LPixd0eZCg1y+xW2rGWx+XD/HmTrmZzoSuiL41WiNJo0v+3xCHNCP4ZRft/5hZ5eg/NE4SamRmllxfNp2ituLlh9Zniuu1+OyXFIycaH4/PynmfBdAipV1JRL4g4M3T+jg6ZtZqbH6zLhqERUfttJnmEKvfgcKELJ/Li6cVXHtXXW2SNHNzjHFs0rU3r71OduMC8nMGGwvm3hINiDvF94ffzl/JGHcHRtcZqWzrE1nozeSGeQGsh0YP69CPZctHJzmDwYINxWTaV6RwglyQeG0YNCRNs6I+pr0nDdIfcEKad5XvWGvlBDRI2Teb2pPh+gQpQJLAhBLsqQwBnVB5eQo0gl9QqJS94CwDZuqbp71+OtRzMGHUX69m1yblgO8euAidjjWGLqIy/ZJZbBwWULOMU9N3moK2Il122+mBk8jaK3vcdfHN4RZWsP2HoY5QUxmSK4Ls4hyEXFRvV218bb3aRWFiQgg73loumbtnJGl185wqFQPvDctrIBfzM8wqClWvyC/g4GpVRIyNcowH2EhPE7Etu3zq4OT5HXROmJJTr0oGIaPihnqLycxycFTkoPGZlm+U+NXVz7NG0o/BXM+/pWZAi4tsO/eN1TmUfAhqCKi6xSfVBDIs4RM0lLeXI/Eh1np2QrMQ2ReL4v6C68UJBFZ0rhxQyfJRDUvVFcWKgyjQ5HL/BNWV2qGdoRjscZ8b6apHbldP0pS/qVrLSsHqOrX7tsUT1vu9uAxf5jXq1AJWGgdekZg6kWa1AD5f/N5r6cv++xfG5smqpNbR4XIVUNe6ig8eEFOe6I8rQi21cr6i1fl0Su0rdQi9q4Sne/t8n0HBJ6iA6jd+FDifJ8GwXyhdDRsY/qdQkwDIe76cQ82GEQWFBF2icareWmNwg5Cp0tWryQd57qnHuGMgMGi477HIZasJnn2qCw8m/ycxgB"
+      },
+      {
+        "type": "text",
+        "text": "Got it, but your calendar isn't connected, so it isn't on a calendar I can write to."
+      }
+    ],
+    "usage": {
+      "input_tokens": 4072,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 165,
+      "output_tokens_details": {
+        "thinking_tokens": 133
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2875
+}

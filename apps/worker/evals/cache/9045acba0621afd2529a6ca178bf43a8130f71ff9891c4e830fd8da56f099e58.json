@@ -1,0 +1,47 @@
+{
+  "response": {
+    "id": "msg_011Chg5e5fkoj7WLV7oMdDnZ",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS9ggKEAgUGAI4AUIIdGhpbmtpbmcSDCTbbFMtPK3CRuIgWRoMIvHmUcee9ZNkVOguIjBSRPnSaT4P5dwCbF4NEnEE39Jk2rGNORaGApq0vbjINnAlCX4BVtOAd1v+Jycx2aYqkwhRNYxWhawOH6Mm/618a/4giGkTTcLNkBptL3BcxstQomhtp7u1CyBxC6asNCa0pj2oHTdey/KDT5CDRiBWIwoM2HLrzAbC8Mg/DlQckDe2ju0tqmPvHiMdRXBoqn/ayclT32NDS3ChQeTBtaz0PQc9qaqiJ/BDU9URLWG2Y79baIqLclGe3PTVfQKmRKE+w2my9PhRTlHEj+6SqmbeaBkz+uqKQVWK7qv8Z3LUxQoogqq+oT5+07ksi0/R0nZzfEArG/kfx3nCcuZP+0Jb748CMRe4008o3HgLylLBhQ48WFRUmvwmsJqHIbMGmCH1wkGEw0ylZJT+6YI2AX08xOoIY6J7tD+hQTg4e+bPDTFhyFlwdXrBe7TyEuAXApLmb9POqolnvIrp5GbwB8OW+cytSOBrN5we5I/4GuCCW6PNz3RL5NNvMFRqMVE2+bAiDF5WDV7O9WhcgNtAUeEfQ6ZVhTsVmEWUf7wcTuxPNYGoGr93EWaFkGsl2a5ZQbX5H19s68RGyX8aM8sxhbpT1veIBLok7lyG0FIT0v5ORuF08jwBbaroqxJoRaLdSl5468n1jGOCCWOro6ZQrBOYCS/ao1ZcD+EZ/psGwDGzBDNFD0YFanjaa0zIgfKA8+Oi4CnBOLRoq55hP9PPeEa9F2KZdw0vZnNMZPDZ0YqVa199RyDhe+SY2k59DczFuWxf4I0ju5VzDK/oSWvvz+NAy0daH9Q9tLrNOLZrE0vjFXvpG8Ha5EHR8Pi6+jWN4FMexHKVO7N/MMs0yBCeYQDLkY03ADriVkKrpERaeh6OctjVqepZm+cjDFfnjkKh2g2Elph1GRXzDL1Nfq1Hu+8HAkobsdLRKCqvsUgEMXLqL55YOvLcsE/u/P4o8Vn6SJ5PEHyvUm+6d4nkLBGTt+AxSiL1BPJS1IpMQwEKow0tG+dY/HMNT3A01N8S1AZ0Zdj/tldy3CnGHNUopc+2Ej1e2lPd69jrnEairHjujz+C8DGBqBR2hYWBZzptOTVlydllTnyZM/OXATdMMpbUM6N90djdf6tVvg7HW4s2Ocx5saOmKOtN1L+qTywILEQtqgo12pPDAq9R9sWbQB1wupTjhWpznRKKrdzJiNjvBPerwNH6+OdoAECa97TWMtoA9GP4xJTeNpXyCsULp0LioHUXK1eOxvkVnDCdga5L+XV3UfafRCyzFqUrL2NfhsKhE7CnsiMjTtlNMfA8dl97Gro9vLfONc3YHnDRMrLBIgR2bTEqNq4w0XATCb6iKpwYyupd+zimGYu5sESKiO9YFoaQema0M+hNN4fWekXVSY+2k0G2Dv9eXnXQ2e96V/vatu7iiIOPjLLtMlWgLJqq/93lJ/YKKt5V9ui2zb7pxy6ebtQrI32exhgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_012afGtv7jfQBbsm4beQXMCF",
+        "name": "search_village",
+        "input": {
+          "query": "parent and tot swim",
+          "window": "this week",
+          "date": "2026-12-02"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 4775,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 263,
+      "output_tokens_details": {
+        "thinking_tokens": 161
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2851
+}

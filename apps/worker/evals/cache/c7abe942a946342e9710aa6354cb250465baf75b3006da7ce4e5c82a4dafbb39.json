@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply opens with the answer and is grounded in the search_village result: soccer on Saturday Dec 5 at 9:00am, ages 3 to 5, outdoors, with the correct page URL on its own line. It correctly notes it fits Jonah but not Mina. However, it does not react to the nap or to swim as the rubric asks, it does not avoid the offer ending about Mina which is acceptable, and it says 'Nothing of yours is on Saturday', which is fine since lookup_week was empty. The main flaw is missing the nap and swim reaction, a rubric point, so it falls short of full marks.",
+    "score": 3
+  }
+}

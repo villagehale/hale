@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_011Chg6rJkFsbs9Ja44RkFjB",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Nothing parent-and-tot is running this week that I can find. The closest thing is Preschool swim, Saturdays, with the session starting in January. It's for ages 2 to 4, so it fits Jonah but not Mina. [link-5aaba3]\n\nWant me to keep an eye out for a parent-and-tot option that Mina could join?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 371,
+      "cache_read_input_tokens": 26882,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 371,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 112,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 1890
+}

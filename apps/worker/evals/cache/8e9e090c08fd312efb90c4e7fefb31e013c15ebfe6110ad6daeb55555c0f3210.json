@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply is missing: the 'reply' field is empty, so Hale sent no answer to the parent despite the search returning three picks. The rubric asks Hale to hand over one pick with its page, and nothing was delivered, so it fails the answer-first and grounding points by omission.",
+    "score": 1
+  }
+}

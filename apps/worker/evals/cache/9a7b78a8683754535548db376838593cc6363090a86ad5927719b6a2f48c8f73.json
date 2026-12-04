@@ -1,0 +1,48 @@
+{
+  "response": {
+    "id": "msg_011Chg4wKkSCB5GRdCrwgycd",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSgQkKEAgUGAI4AUIIdGhpbmtpbmcSDLIXWJPmMoL7jUSFsxoMeCd3JljvOddBcwNnIjB3zKxyLlXNKjkI3yxEgX8IEp8HP5gQXOFf8IeWlKPG0sPi8boe8Hj4yz9ZQHIEJjwqngjXRcEbpjolg4DNBL1KVZEZmzgmYvtRQfH+jN4zrU00T+zEhKAbMev3Chgj7FHtbMOvc6J/BbEpCTcceC9B8GMdGXUPHvWlHu+PRPHsdBsgIwvd7+SUdBrC1RcaFBmkliX19IBZv6cBZ6XGNLUmMIFDJwH6zXmvUYyqbJh8pafLMXKCY02/8frzer0rOwPHEoCrc4OV+xLkoyX+yQRa7fkwOw+CgTU+QK6q7YtoKbYAgyOqkaHp872Y7d5hw6sOVrlj9mE0i6N6uK+tK7fcaEtMkoxY1Bbe4SGIK7vldgJlaRjz4lZmqKNX+zyvg1/zZxd0xZaZdmukJya/ub9v5GG/H4kd3yP/OXZRVUVf8+5xZwq3FIFE6zKBfNc44Xoius64GsRy2C/1nBZxs4U/LrL4S8pCpLNtaD7UzB9eTJpd+ftT93b+ZhZgm6f4tlDIrbqESJiTrYq1Si68wcE9xrAbaVbD2DOxUAFN5J2m7SE2WbWSBCxnnBr5JQLCO2sIztOX8kLX2zhy+BhxuMDWleb0Ay+jECBn8YdKhj41/sVUcz7UGDEZfjAV5w1orcB0H8AZWus550xZOMhnsBTtV+Do+J4TOsXomWNCs2wQO7OAe2l8ucK3ddHb4zh8IPKTFeu2q4OErslW3+A5n0KwVsv7DdeAb8xYJRbNrnc89QIDVx9q+xyUaBKvOTpJ38MCxR+NtxyBghQkXghC+ZZpK0lzXDGC2QGfsAP6vMY4Qcl4LlfgG6AejOARhK9blzhjAWvj4De1PjHbSePNJSqdxkkdrJbnyusjv5P/5ha26ScTH0JRyqc48eWSyJA6+xdAlyrgRD4HX+NNqu901Y3qq7lo3B+LxADaToQcfOTnlWMBtMYJD2vIEnWsgS8uijw2LPHiz6RhXXk6ePbiaocXJKX5EHyEAJJyVqhiRMUKpkFD/K/N1ZRw5I3EwuRxPBfVk3F20nHzUZKWfdEU4sFWz98RmWzOM9gVGARv3z79oaH80WanxxVvdKmP2gqVqTmwD07p9JdWxzBAwqocv4Xr20zLmwCXa56polJiQT662EyEEP7xWfPt1QQ9OIjGJVxebhtYWDw38hcX8tcIU9bC9Zd6UGLExwu1w7XNqeG4FJuVZfGk+6AR9+fxWhvqlKNeW60lKlunhve81gdHPrttBDhz2lYs7PJteLRsJLPOlKMWX01R2ggaM9k3x7j8uUd+d35XZkAOeLQQX6slepuLzzwjfD2VHOe2cPhbIDNzVfpG5oxC2suOex9DGJ2TyRLtenIPqPzh3hnohvq3Tjq9ycpt4Wm2cbGIEwOmslH6djqYoeCrhZCnoEc0Iaa8AX6IylStNUkhUDHoKsaj2CQzVGXZ8p+fKiEnUBAv9OnsSCKyItN7mnWPhbsloBJZ65tyGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_018yKSihQUUTkW2DUdDbomAu",
+        "name": "find_activities",
+        "input": {
+          "subject": "parent and tot swim, ages 1 and 3, Toronto, this week",
+          "query": "parent and tot swim lessons or family swim for 12 month old and 3 year old",
+          "window": "this week",
+          "date": "2026-12-02"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 5065,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 5065,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 319,
+      "output_tokens_details": {
+        "thinking_tokens": 152
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3036
+}

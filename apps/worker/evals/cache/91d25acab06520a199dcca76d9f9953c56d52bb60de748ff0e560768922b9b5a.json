@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, picks one of the three real search results (Parent and tot swim, Sat Dec 5 9:30am, indoor, ages 6 months to 4, which matches Mina at 12 months and Jonah at 36 months), and places the page link as its own bubble as the rubric requires. It is grounded in toolResults, uses the right Toronto area, matches the English thread register, and reads like a friend. The only minor issue is the 'nothing swim-related on your week' framing, which is accurate since lookup_week returned no days, but it's slightly awkward to lead with a negative before the pick.",
+    "score": 5
+  }
+}

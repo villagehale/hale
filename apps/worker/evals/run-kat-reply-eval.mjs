@@ -97,6 +97,18 @@ function cachedAgentClient(tag, cachedOnly, getClient, cost, options = {}) {
   });
 }
 
+/** The registration openings and calendar state the case hands the coach, shown to the judge. */
+function handedToCoach(fixture, results) {
+  const handed = {
+    ...(fixture.registrationWindows?.length
+      ? { registrationWindows: fixture.registrationWindows }
+      : {}),
+    ...(fixture.stub?.calendarSync ? { calendarSync: fixture.stub.calendarSync } : {}),
+  };
+  if (Object.keys(handed).length === 0) return results;
+  return [{ tool: 'handed_to_coach_in_context', result: handed }, ...results];
+}
+
 function contextFor(fixture, now, helpLines) {
   return {
     parentName: null,
@@ -582,7 +594,9 @@ async function main() {
       parentText: fixture.input,
       thread: prior,
       calls: seen.calls,
-      toolResults: seen.results,
+      // Facts the coach is handed in its context, not by a tool, are grounded too: the
+      // judge reads them here, under the same key it reads tool results.
+      toolResults: handedToCoach(fixture, seen.results),
       today: `${fixture.now.slice(0, 10)} (${new Intl.DateTimeFormat('en-CA', { weekday: 'long', timeZone: fixture.timeZone }).format(now)})`,
       family: {
         home: fixture.family.home,

@@ -1,0 +1,47 @@
+{
+  "response": {
+    "id": "msg_011Chg5c48RE8TUe837j3WmP",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS5QcKEAgUGAI4AUIIdGhpbmtpbmcSDE7dK5XjtZYZxDNsixoM+Ktqd3f14kYs22pCIjA2gmXOuWGJ6kJIFGUNlevYAJZo2bFjIUFcSK92fD5MDERlvzQA5BhH1zNZos7Pt/gqggceP4qZhcmpmcSg+rTuoCXLKMxHMPgn44zIUxVXkgN1rjshxiP+HQEBwAKQlOHo9iK8He5tesfIBrhlqf6J1LEkIQfmThmzwOEOIzPaPsmORRghaMUTHvfbwZFSxDY3cV+ME5769HTCGlPj1EnhrnPgkdVCjGyInQZK3LIWsiK04AojJyIxAhGtGV7/TQrxw0xP1cO4eUHG18Pe/n1zA0EZgJ/zBhAgA7Os3piBvjsO4iz/UXGXeJ25Q95MVRWJ8ZNaZihKj6gptkNzBV0GtAfa52FMJDeHBA6RcxRGaHOu+XuLrR7Wv1SSehs0v64ASlzfbzaYIuy8U8UOloLic2Uu8hSA8agGV04bPnvYayN7yIaVp1dYIYUN5uiXeWmLR/MzfhO4AQjkkQk4FulRLZY1UoPu8TUSL1KLvcdK8PgHmZFhzZsomoYfAU/lNjnAJg5QquFC3KajUZdA+UwoPNNKIygOM1xzIDY2q7u5R4EBKVakmWOmcPHznMIfBmBrRwdl4rCqRcPdHjEhhX438RbIo5AyugXaXBoIMDDVQvTnpNWLMlCrZvWLvp0p1tso/PuOIlBFi73Pl7Tfh4bQLYGDYjk2yV+xbzutvfzSG4iDcCe3GIzgYqQUgRfHh4ri5q/ptgZOxcAZJE8PHwXgjCb/37Top6kFqUCZR0hwsFMcoDEDJe51XiEM8+HjxscB8ZE/iOSqtMX+rSwftyTHR9U8TEHKDQ/CT5z3oCr5lxpG6z1di9cQQrByqZIgB3XyxyQ7TJBQjNdeAtHY8r3p0NXbJHRClFGJ6Qok8Y/NJBUkx/k23GVn20fFCLREpG4LwWpTe/an3/GdvyizpQijzFTPkBFXzUvfXuUzbIJ6F0osDRQJ1EtBRzUrHXWfZ94q1iawPfRQSSXFbS8kmlhwzV2B76JWEetc/Pk7oi6yVmDtAOCz+33GTCkIW8qkMSLWsQgQmuLEmGJ30DXAVzMAjE1Cc3vsjQWsI/2b53+U1mN1iT0G+wLVxOXqJjp/u7NZfhtEu06uTGI4Q64lo1ojD3BPHP2GI3SGfDlfinaHlYiWxdq6wC8X7V5vfvik1QWTZsC/hiLQd34lXIp6SzGqlBaARdiWmzmyXDEDt3uJ+X3nq/Fv4w6Y+/j9PLov9yUchQEMlmq1cxQNbVthJxX9ny2VHsjzwjNhGedtVnFoK6cJ86D/GAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01CKaUbVK1GTjWFsLSm3pxfq",
+        "name": "find_activities",
+        "input": {
+          "query": "parent and tot swim ages 1 and 3 family swim this week",
+          "subject": "parent and tot swim",
+          "area": "Toronto"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 5068,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 5068,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 227,
+      "output_tokens_details": {
+        "thinking_tokens": 106
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2371
+}

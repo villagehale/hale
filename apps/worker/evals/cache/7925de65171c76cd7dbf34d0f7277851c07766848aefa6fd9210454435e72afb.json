@@ -1,0 +1,47 @@
+{
+  "response": {
+    "id": "msg_011Chg4c5B4iDwnnmaC29W1X",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSvQoKEAgUGAI4AUIIdGhpbmtpbmcSDK+2VjwY4OmhKIitsRoMTjkUdb91A1UGrHbWIjCvh1by3k9eA4cvj0qPhqU3P0r6jHPsp65Yg1hHUPRZZGJK3NsbkJ6ioiTNSObKGb0q2gk8cUrRvSdvH9nYKa1sAfjMEZiFK9h6LdljbtQkY2nlDrxWvDriMP6jqswbESzm32dOdoANshSYXLdF3/KXjq4ta5aKrXjteuW7BsTGVQR7SGVvFM6DcH4Gu/CkOQVQI07Pfd/cc+q1t4awXO+ufyZLt+Y7IlPu2ObVXZW1Aq4v7wnVx83vqcAs6OqWdU1g0t1G4KYnB7zNo6FBtXpPmMOj3jutuP5yTbZtzyOsX9YLDhkUL0kbVkk+dI3wPHwQuBjiMhB96T0hBLU9Rge5NWLGiB3D0if0lqrLUPr5Jn0wUjC3mMOgw4YX9U/1sSB3f6mIShvEb3HUMURv/nJmDo7rmDxa42d4Hz+1wjAFzCAo0NZnxkRZDBRHCpOBmLkH4L6oDRDQwes81zrViZBcX0Rb9JPfqLNpXHhecx0u0W3zRF+0g8ogiYChDaflrz2TDh06ZndcZyvT01+vd/ik+GVqAGRTkZPipyXe0n7xqMtOMEIRSpPJvGeG0sJk+w58s+VbaL4Pys+9Qvxfgn5GZPpA0EeGfJEkWCrwMzEmOQHYnm8DO6Z5LMAAK7kC8iwWYPPhbL3FL+ujHfQix15/Wb5yyTC8EcMVGpYV1UT+PQ2dr9ER1QYUXcoe4k3EtDmuLqxoMwCLhj7m2GJ8neFiMsPjlGhAGF2nOTpLKV7K4947gRVbwoC/EFnXc/ahFbUeVdCYcW2XWG0oOXTgDQqqX04zfWUbZlViZ17/3qVpmxyBZhgg8gK7WYuxJ9cx2vhzmPNhnhCZ//7U0sah27uHa0kgJfr11af+dlreVsuyZeB+F7hDGuy5KfDGI+2y/pEB/Vtv+6Fvy8uBB7xfEovs1ykXUw3tvCVLWEB4ovYiET29RZWTuyqlga4AkMN2CXkz5/VjMoMPtbgPANp4lf/8R7YoKy7aju8vtQvAqu3/soZH0pp6PI3GZnaY11+Z/bBCUU4UkehoX3bkP2sNbJ395rZEhvwwe2fj0rHg68TadDQ1mj4mjFU+l+tOpc3wd3UI7UXPpRPZ04p6ddxew7gXCSMkpn0cTXAOrCgC4j14KO3GhOyX/LVph1y/XPUK8+00w63NMTw+ee/UMV/tA3axBEWKUoMfCPWUyWq4NQpFo/mgoT23AFO5KsI/xVwJMkm79SpmLmwydjCxVRiwWZ+tBilLBfCarQDxJHKF7YmQEVlYVD045oiHDAkrIsbwSqoJNE0R8dIx+nXR8Beh7cahcWwr60JyhI5jOgVdPwEURm6u6jhtrAd/A1OUTJ2kG+52dTRhaj+FP4m8kOq9dxY6HbxXpKKfbZZtgJTRQDEmkpdnssjo3EAV54xbAR6AOWne56+W67xXHVJ++U6mCbu5olZm/Z3WClutG48do4cv17LWh4/9GNJls7NVa+9WI5Qhric9pHaw2nJ3pKxLnBIbipY2zAfaOtdnOIQNNq5x/5xgZdklAAv1MrwQiVi+C1FjVWZMrb74lDasTooIhx6ARQOf6GeP72j2nj7Ne7Xpw8fXmrE32hdoBsZREPqIbEJBDIM0Om3cMligVCD01peOy2YU/S2Kj78X5eNQaU2cH/htZ22VZYS/CxAGoR4Vk6V+O1eDpmt1UrPtlyVQ6fS6XYco3asFPCpkawHZ+k1QDkNSNyDPkQB31W5oQZoYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_019W1LAxft2wyrgpL6kG7T8a",
+        "name": "find_activities",
+        "input": {
+          "subject": "Saturday morning drop-in or class for a 1 year old and 3 year old, Toronto",
+          "date": "2026-12-05",
+          "window": "Saturday morning"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 5217,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 5217,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 357,
+      "output_tokens_details": {
+        "thinking_tokens": 226
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3729
+}

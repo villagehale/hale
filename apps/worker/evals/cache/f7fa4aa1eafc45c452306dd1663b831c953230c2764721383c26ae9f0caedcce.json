@@ -1,0 +1,47 @@
+{
+  "response": {
+    "id": "msg_011Chg5kkHNdyueKVNPgufEX",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQStwkKEAgUGAI4AUIIdGhpbmtpbmcSDJzeF3qkML5GLfQGDRoMXLtAQ4sAWnhZCY0XIjDPwCVXWbpUGH0qyMPVOtHK9fUvdvCy/Bn77bbA9vm/y1z7nMImZQYFXhAEVrFgOEQq1AgUPKu2y7cR91KNVLBIKaxc5RDdn0mrYGWmGIq1MdXS7aEatBPDcxTl3ScTODMOyEvJcY2LqX0UFxdNaH7MlOE/leEBf3+yy8OKjZBDfACnjEfDLy4m17QIE1LFv3PKkFRhzaA5xVm9DpMCRlrOY/M6wWwWxzjUrtSGSSdvxP8qfBPCbKoTSqe/w/zDWWMgO7YDKoZpCPEqN7vtY6SMriFRx2+Jxg2evahFKGL/0ouhknX0mfEcebr4v7c0dfyNug92TjYP6q7wRMv8KD+Nt+tikAS69r8Vzh0Q+lImocjFQefqZOwAUlulrlkcnazYfAvsnv4smR4VU1AxHmIsuZJd60/uqzCf5sOz3CKzx3gAuLRFYKXjMI+ULHVwRC2z764JTQqIrNsJTMFepoDF7pjauR+EiMFw4RD8vgRnpPmySBANAsMb0wQZlCeE7Ftbtr2S8i1RbrrIysltFxAYGc9050hq0YRuLJ/6ZPlyJpTbH5+XBaHPPM03s7m2R3SimUoYNqeVthhbv7KSXS9kZfA3tLCEn/BeT99wV9nQJKQttIboXLeIhCxLsLAb6PscWSo9YnLp9WWol7x/f4kTaFz6i8n5qP77RGrDd/5ta7qtedH65XSh9QTT0Y6fVJxcsg1sUpR4l88ctrZjcOB7+7+rE+DQ9s1fVW/bCdoq8sGc517x8Iwm0ZsmAGUG1RbeS42LUXyCRsPNgq/ucY58zVqpmBZHdtW0ZC1w+pZwt6nLQx136OhK4QRHYK2qHw9H7b30ueyMddQnE2DLGn+g4Z7s3ibZYEC9DtVk6h+8NW0FXeg9HIcANjK5MAxW204x7WaU/bMZJFYi5XZnspitMX36EFlg7O3uC9paYC+UYF9RbRgLiJOxkTZBc1dDlFRmYuX9hZPhQKdlNFs2gREXbS8mXRdqwpXh+0wstYyfV5Q7Qiu5KmT++k8t6To7KHXzlv0LKIYNoO38/NUTUpH/pGDNCwUkagG7N7h7siZbXG8axHMPEQsc6fta1xzlL038y+Ehx4OffcU1JzBSR4EJJg/frnaymqO2l4jMvptkZ6hP/v6XrITIOXE1axOlnUaHEQXkDlBWrspiYOobS0uC78ko8DOFKZqv+A66ZOFF1qSD965ho2N6hA/zGhEL/9QEDv70eOr65jAX9UUJ7sPYjQr0WFJ6Xw+zpVy6ia1+/4+J5F42qZeMZstz6gToQP8uNVeJVSHMJz7DbfnJn/hZXwCTNqWAwVu+edxxycNloBbJgNdc9K9pC20+S4OR8Z67GN+4EXOk2l6S9plX4BG9e6nM7jsW/0i9ycg+PFS/P9E7ze4JiVDhIp81mtYaXeDUzbKOkcROV/kRHvmoMCNBXVRaKfU9Tw0M3uV+nBBXNtuSbCwmJC6yLttvQwqyOlJ8vCbVyCLERmlVZiPymkAmbt+cTBdWfsnHdFVgFS8vlqgnDyqkOAarwFb7AVI7tQf+aNCvyrWKGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01JxqZQxXBMY3HpFRC62WRQL",
+        "name": "search_village",
+        "input": {
+          "query": "swim lessons or family swim",
+          "window": "this week",
+          "date": "2026-12-02"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 4754,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 287,
+      "output_tokens_details": {
+        "thinking_tokens": 183
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3106
+}

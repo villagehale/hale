@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011Chg524ZGnL937h2TS3S3N",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSmwYKEAgUGAI4AUIIdGhpbmtpbmcSDNg4KaTF9MLO6AjAXxoMp/10XTq4YkoXkfamIjCXqXXpJfH8b0XXgSMeGEGEZxJ6AtWkkN5rFVimhEP0hGoZQK7xFwtfkqVBKiUZGJ0quAVhW/Vb4zr48JWkKpk2T6Y8pQgfN/dLvpTY6tNsCIJyeF9avqiRtQTHTaa1LMPcS2LPjTW/hBXVXvAilTwetPWcUh55QZC/5LY0bZ7XdAqaFXFHgeSJSKqFNzG5FSWOFm91Rz2demD4Z4cMmhGSMwrgex8wVqX6W6hpz3x5UHTXeLOazExOuAyFQk0TbjW52CWL2c5Y7LVIPjwkmM7CO55EDq3IaWiabgsK/JehPBqWyecqyhlaH3pJAdHsING2CxnJKMXZGJx/WuULBPv4wEQiNb9vpLQM+LjUhkMtjcfwmvzpdzH+AQbErnxjO/rmMWRlaQxWyoCLltP0+nRkIsq8pTvNsw0PyDiKnq0EG/ivMft6H65Wcl9sDXwIS28prdyzKrQSNhERuZqA0pbLHukqXMeTs2wI0IBpEYszxPG7QHQx5brEaxmMW0LNqD+32lZysUg/N+fulqjHSrjqogHk8CTvJUwkL5jsqU6YqjT+FWuCKhlRJNubs4p4+c5hqt0Rv9IHauFkt+52fv0Rh3nxW+KAAgn+05b0icYG3JoBBHM71d/jzlNJRnYe9d/TBCGsk431GcVoMpp8I4QnXdti5OR6UaswGNdZgU+Jf7w5wRulkJRk0saxDLXeLaufaztm1ewtg8s3zPZnntVYVyCEAmCtUkCnS6bTggZxdBTCCtAdRXBmqvE2D8ttHquG5ENMjLmgH4Zv6lpZ1ZLqEHPFWzRAD1NTwZ+Dt+SHpy/Q78hdQEJtZ8rRQDbPYVT2uoc+UiZJ+xF99Q1IVz4+UIxZS/+b6UXlGYoi2ApPSQdGZzBawjYtDvd8GJFNykyJmwdPov9PlVLf16Z8j3dAT7xD0K71/5lQUhXFNbzDtFLRJkrIoYSXpvIVxXw98sCf7/k6pZBobdqX7gA+TT6cFyCsPgsbllTP+hAYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "I didn't find a parent-and-tot swim running this week.\n\nThe closest is Preschool swim, Saturdays, with the session starting in January. It's for ages 2 to 4, so it fits Jonah but not Mina. [link-5aaba3]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 219,
+      "cache_read_input_tokens": 26826,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 219,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 105,
+      "output_tokens_details": {
+        "thinking_tokens": 23
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 1902
+}

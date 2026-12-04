@@ -1,0 +1,47 @@
+{
+  "response": {
+    "id": "msg_011Chg7Pokd9eDBFfGCFu4ZQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS3QgKEAgUGAI4AUIIdGhpbmtpbmcSDCVUxzddRS+bjLrDZhoM2nMnxI53VaXGRPxvIjAlIL99VIfue1PSkwxf2bHpM9d2T6r2BrMgsq1tK6Dw09Hf4rqKY1JVQI6cGlX1H7wq+gd5uGrwFFBntGNyaKUQeCDf7IEfcPyYqlU381wk9Qqyj+TqctZ2EKeWneVo8nHuLPvp1rlPaywgGgPj2nf+B84Bz48aMECMznpaxuN8Rk3N/UtwPhKQpy3ahJLnuFpd+zVX++kct3Ll8G96IIIyOQ4QhX5J/fDV36k4t3ljLj361yTV/yH5Pf4qLhrKywdaUP3zX5IW1gZixSrLxlC49rBEvGz/3+qH6Y1LCxaJYGrCkOvZSsxfudYAoj+6qd4w3opTl4C9OLDTXd3jOdS/2gMeJWRccB3SM4qWC2z2YetsLxRLF4kpY3m+NbhYgyJ3OOe8241YqcwXLrb3ozkAfX0WGIQibBl29vv13FaDpS+B1JrYOiybJMv73FDlp5/42VWKFjaq7yoqje1r4nrC+NZhBg6Ocn1TJRAGBmCJxdNFPYU6sM0w9ZjXsuUaFTx27X3mhxpZDzjVtK4W/aP3sQICf8XJ178e3jPYySlQPrJL1SZuEkL9+2UCSzjo8ZXrVCx4IHhsou4PiTRaUzUqNpO/PHjVVlT41+HaP48AEu7B89i+Y52bOcx4I60s+kly4w2xzfTcMrQ/m9jHYflvSazDHSKt2IzDVDIGExuILLaJdlYz+RyJWfxYD6vMUtIhvQUZjOSDfpauwwtc271VyM2MMSYDiZs62IA6TKM69f6/5LfjaCGd87xL/ls3MzrsJFNHTJuUaqOZPs5vzHzQeUloc1vzEh5V9hLxlqs4FXvCIUSujm8cDhxLb+9nVzD9+D0xWv3B/4stnO9DkdG19VmPe8fYUDNikD3wjvOhZWX855A2upGhui9OJQhJM4F5IWfadZO6JstKxaoUhaNnaPWdH8wuzyFgsvIN2srC0mHlgoHYw7zNHB1MJ1QIqBqV2TSsOmG8MmY5z+Nt+ThScGVJCZvMc4vTKyJ+smEdDC5SV0DNicSRoZMwKG9K8ER3deegTVEmh65qCh09ToxZFT70p8GwlkwZGBsInm1t8j4scibchl7V/xbB/vIIJeLu1/QAAv+ll8yJmiUTQQ1SBgKVbHYEl7JHmCFzd096gRrip1uJvSgfhqrp0HvPq4ugai6kpP2zB4/7QCz3OrTPZ69uzMVvwhOhPUoTzbTR5CeDZXsrvi+Wc9QYHJEhIUwHcAeI/YlrAGqy6Qa+WRx1EOOffzShJYYuJ8+PAms36CZYEBlQOCbJL2W7vr4cj+4FQRdd8vTgPjZXtJgEAliB4MaI0VcGEtHwakvbOAwiC5X0LfHTa6JzJHmwClk7Te+PxLsQkMArbIz8Ed3D/uXJMdA9p+8kXqfpFYGBbbLVZsS+Uh/5OgTZ72f1KpCpYp6U1pJUu2ZMz/4SUUm5GAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_011xrDQQKae3z1FdvAYHzJAd",
+        "name": "find_activities",
+        "input": {
+          "subject": "parent and tot swim lessons for a 1 year old and a 3 year old",
+          "window": "this week",
+          "date": "2026-12-02"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 5337,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 5337,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 263,
+      "output_tokens_details": {
+        "thinking_tokens": 142
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2785
+}

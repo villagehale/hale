@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011Chg6e5wzPJ9NEMkzQm3oR",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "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"
+      },
+      {
+        "type": "text",
+        "text": "Preschool soccer at the community centre is Saturday Dec 5 at 9:00am, so it's before nap. It's for ages 3 to 5, which fits Jonah but not Mina. [link-eed125]\n\nWant me to keep an eye out for a Saturday morning thing that works for Mina too?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 5475,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 5475,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 386,
+      "output_tokens_details": {
+        "thinking_tokens": 286
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3911
+}

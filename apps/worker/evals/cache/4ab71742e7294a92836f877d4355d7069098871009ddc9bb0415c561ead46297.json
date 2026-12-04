@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer (nothing this week) and is grounded in the tool results: Preschool swim, Saturdays, January start, ages 2 to 4, indoor, Toronto. It correctly notes the pick fits Jonah (3) but not Mina (1), and does not offer it as a plan for both. It ends with a page address that code will bubble separately. Weakness: it offers no real next step (such as a drop-in or a later start to watch for), which the rubric asks for, and the phrasing is a bit terse. Language and place are correct.",
+    "score": 3
+  }
+}

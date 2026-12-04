@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer and is grounded in the search_village result: the library story time on Saturday Dec 5 at 10:30am, ages 1 to 3, indoor, in Toronto, with its page address sent as its own bubble. It covers both children and does not add the soccer, ask about Toronto's districts, or offer Gmail, calendar, or group chat. The opening line about the calendar is a small misstep since lookup_week returned no days, but it is accurate and not invented. The register is friendly and the language matches the thread. The Mina and Jonah mention is correct per family data.",
+    "score": 4
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011Chg6X9HxFnzGSqQFR5SDC",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSkAcKEAgUGAI4AUIIdGhpbmtpbmcSDLFGB9DBt9CxKLQtChoMNIa44V0Xchv1Fu+ZIjDlCARHoxLB7oMDjqPlZbHVLDs1XQvJ6PQmRAhREtYbMqNM46Pto6vUXk3ptuYYlD4qrQbkYiz8WGpbkTPdcsHdSQ9L/NkTm6OTz5VOmgldVGmZeOKn0alS510QI4m/mY6vetEV1A5Uwxh14KL4a9dS4bb9+Pm2zu2x3GdtaWotJCBjkxMNJY7i4Gv62FmlH7N2cRUF7gKe1hL3vXa41B2L4h6g8UT/pV52lOQHWwq6ZQkWCzGRU98ysQQ9g6EsPKme28Ez9d0xfRwjK/hdqSqVR3aj6jmF3dGRUQHzhY3Khk7EjisiFUqm4zoA/8uL//dZ6/6469u8pIQP0A6IdhaUntpdTb9aZhAc2X9wMwjllF/+fetGFFwsF8Mx3czFgu9Y1rtGXO9Gw9nVxpG3X+Wu+mRUGMU2EH8+51yl88XOOgUTrEMkQcemcWlykJ2uEy5ZVUIcNDnPpUc/6gLPBv8MU6tjh1EOdxRelfX9jJhCJen9WUx4XgS8VudIug3yDuUokYTOGHm2AH/H09jtdOnDeYSbUY2WSnJVVwnsLxoApJFhFWc6HQ1pURsZMXhkt3ua5cOpdbJFXKiJK7fho75N6EBvJEA9Ru1XVuTe0e5N+d9UYvRZIB2y66UyK4+rTewah9TDsrUzyMrra0ft8/4SrIkG7uAu4Ysc/V6uzxdFp6Ux7E/H6iNZHNJq4sVyjPl2yN1YWnbWItwqw0qA+U2J2pEuidAR3dlaTYGjxVxN6Yx+J0/bqTFioVUonoyQQu8HWIgpjVVkKnNGhdHyFk3mwrfVoNRyvYM0qh/VljtLIbwuApQl/X0sZiBOj0CG4pKPHkFun1cCVegDRBFO8HkcZSco+K/mg+KqjlD8nmJYKqy/bazzERyAhvY72pPLdlVhKd1zEW+7QVkc/l+cPB4sTMLxlGHJID03klSfBcJqR+xegj37TWwA5UfepNoAZ8h4P+u34vogCeZI9a+1js5H3ldk1cw3xicfgWX2DHjtA9x+sbbk5JjQPcpHcF0YRyXTfW42a27nMVUb/vFJyW1IffmQhmxaFTRu2c/3rZYnyc8lxhTZM1bGKlqCVQK/fKgupt+9DfC/VJsZS7AphsqnO2wlJSydKgHiyIWr+FLznmZIFyxwemAahOY6DhoqBOkYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "Nothing's on your week yet. Toddler story time at Toronto Public Library is Saturday Dec 5, 10:30am, and it's for ages 1 to 3, so it fits both Mina and Jonah. [link-80a1f7] Want me to add it to your Saturday?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 911,
+      "cache_read_input_tokens": 21526,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 911,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 184,
+      "output_tokens_details": {
+        "thinking_tokens": 90
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2302
+}

@@ -1,0 +1,46 @@
+{
+  "response": {
+    "id": "msg_011Chg4mfaWwSvdfb7D3TUnB",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSqwYKEAgUGAI4AUIIdGhpbmtpbmcSDBcql+LnuAs3QZpHnxoMZ3g37ZHO4wux2GRzIjAuiwcXlOSydK46HAL2VhT6YJFpmAgiYLuPZKruT4761g0QJHSrkuyUbwTbvjfIbQcqyAUS8E+vcvXJjil6qgory5TDbEzbjBy3QahlNrE+r3AlpQaHHNbcTzqXsgNWEqvSxklayEXiUGuw8klONJAC9v27JBW3ilV6HMcyMiy+dtob3sCOIZ45tzrIGNPdNE4PdBw1LPzdRm+dP8NF4ymG6QD9MzvBlY135bFAGV4PjM3P3SkcYbR/ipxB+47sstI+rbyXdtC4SrJAzavCiI3E+VzjfrshLWKE1HjVT+1l6aVnhGEmjtETeYsIRZh5EKMrRuG9SyksNXZ97m+SbkxppcEnRuG+lgR6tpxhED+95v+Wb64hFyQEJhNHC57tJUMj9+DIh4VNpYs6vW6OF0t2GFcyQ0qrGGbca7JKa0zRSYOiGCR0tL3G6Wx/GKbBjqKbywwxKDVWfSlFlIf3RoWT40aJBlLCfaibHXBe8QfKsKLwi4IqqVfcl4dsaooc052KpEizcK3f4554yO0mrOyyLFm3o/Bn9QHvfrETWq1Q/siQMygcK+VYvbZXETnx7lMgse2Mx3WGZZu+PLQeySxWydQurn76Dh5stfu6AT/YQaKbgRXdkUuD4nWvdq2Dc+alTVZR9+j8BjTYSxKZoXjtv8UGeni0FfOvvHHwtIsft7POOAatOzd/81NlhgA6iWBFpsRC1J0KUYjOak5gnMBGXd6SAboCNmlx2gn1MrfMG55KC0dNzzNti9VRvldUnVbXm4/3itcqi/f0eJm08b5O/VdX/c9JqatfKlvOTZ9PCufcO6+tePHgELwowjYKA7Ssuyn4UnWN1YGYUO0oOwcVKDx2c2YEFtDKUkdGcE/nTwCnuHRvwwPGOCFwiyPOmEm1DBRCZ9qNWmN12dzR9UA4Xx3+KEpR6soZJSBOu3vfXXNvE6IphdMT9aef2RRTrz6DlEiN4chGJJuZ9U1FJztcyod40ZK2SkbtFsaEDXTtPJ6P7hZbrnJZ+dZNGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01VLKihbpQwPoDFN2ojQkVvi",
+        "name": "find_activities",
+        "input": {
+          "subject": "parent and tot swim for a 1 year old and a 3 year old",
+          "window": "this week"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 5088,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 5088,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 131,
+      "output_tokens_details": {
+        "thinking_tokens": 39
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 1878
+}

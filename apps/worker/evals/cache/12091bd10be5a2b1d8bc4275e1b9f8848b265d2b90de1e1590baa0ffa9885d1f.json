@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011Chg7JWwxFnCBSEgiVfQTt",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSoQkKEAgUGAI4AUIIdGhpbmtpbmcSDAtCQy7RZgHmBrIREBoM9hE3BbR1/NLTv0ZcIjDhzsBOJjvZLaI1kNR0G8LJFf7iAzPqUo1W9aIfpuOXMonFcMFOYTQmSb62Bkt07Acqvgg7oPiZmFQ4PUDhwdRQo+rU3ARw8YYbiWCdrf8j3DtsdPfqMa9z26y6fvg5ja7WKzlXgjyFKcxCEMh6XqvPT4gCLtT3MvkOD9Vb3x8yyWibmedb/x5mhyqBvKjYaJf4kE3+LZYQHpFiKNfHUSZimK6FXKT6/0KOHHn+9SUU6TfuNuOn4tdJ1c6IGAYkf3hEmYKQ3x5KxaigjDKyY1bWnDfFcD5klrOKF99rMAnNZA5MnAgfYmWXD4AZn1NM67WKliyvY5idc93SfWkGlipvvo5iNUTTNasUWsBgMe3U55ro2b55Z7inU7dickrFiau7jfLNmiugP8vME0bqmbn2vbj55HiJOU2VIkxxcR/qAsCEOP+8pVGRZFB9rbPvJhNxrDTOLYpql59sum0jMlEKzRBxXUpdu1S4IzFKldrPTzuHKHk+ALaJpiBEwq560q5Owdnxmo81IKpng/RjttksMrGtBqMZzKjY/Uj6mjTT9ly5ZubO2j8wnF+TNzqCNwXyGWNocqB/z0WEP4rifU6m38TfyNaaY+MeEw1gwipm+j4WxBolEPRAODaDCvTwzPlU7UraPDL8MIOC40iR3WwpYO7yfDXjLsIFRUzlJfvoBu36rVV+B4BsJoHVM456pIVD8oufTvZGMjeuwrYgN+lTcNE5Vj2f6p8/rsTbkKJ7M4V8U+CIUdNQvzZCUmeUHAXgJRFaipByJD8OqlaWijDetLnb6pDh5Mh554laK7eHKjWQs0XnE+RL06OzRo79K3vZhZ8CNhh45luJVHL9cKuoS7cxq8gX+JrJABZlpplz0mvVGdloKcSSlkzFJgdHPSKE3VQ39e8+OJhs6U4pvDuIHxK1s5a9pPKg0whkOWlA7b3jst8mbr+M/jmlsLrhujyBMgJbhyoABzkIxYHRd6svaKzjeVSxKcGwszH+5pr6LgPIHuFIds3c2+r9i7lCFjE8zXLttfjgFD+oI7BG7Kwu/LmMya7uqpMUIheP0tOH5l2yADi7Pqz+khNgDESqCgIqhM3NQr2BxaMTa2H8h6umjtfANADpvUJYAE8C1BrjLZCIfpMRV3DMavwER1Iy2ckg1CKrNVnbwGzUy3MMjHxTMsdSQKLPGG60uYx5CKecQRLQch51j+UG4oqkoesenkPsLK8LvIlkeSEt9nHtEmUqa+GGfpIQq7/mBCDRHAvjeABuOlTTDB577msI/KJ0yCvsmUvL4x9ht1+0vLVOFdlWXHoJ3vgUcO93fsQICqD7dKW9mVB5F4oKKPFXJ86gq/8vg/8EXyJaPqYiNBn9YeKJr+cduebBt7R6rSiTYoYWYzC6JVM4Gct/YfxnaaiXfESOuVZg69JZ5TmKHbw8uUroz0PXq0KzyHxzSLznPF9lGqSBpiGbcXntNnfQqiwjc8VBtjRcHust6BRgWZTQ2aapuk8FsAyo7ysejsDerKdRUbMYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "Nothing parent-and-tot this week that I can find. The nearest is Preschool swim, Saturdays, with the session starting in January, for ages 2 to 4. That fits Jonah but not Mina. [link-5aaba3]\n\nWant me to look for a January parent-and-tot swim for Mina?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 474,
+      "cache_read_input_tokens": 26893,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 474,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 268,
+      "output_tokens_details": {
+        "thinking_tokens": 167
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3449
+}

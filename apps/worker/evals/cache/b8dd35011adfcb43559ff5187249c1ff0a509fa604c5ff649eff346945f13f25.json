@@ -1,0 +1,47 @@
+{
+  "response": {
+    "id": "msg_011Chg6x1WamTNCNfsmqSeeC",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS7gkKEAgUGAI4AUIIdGhpbmtpbmcSDIexVNxXXUra399HXxoMpYl8QZjp3n3Xpbh1IjBxTM91oZMncllWJ2YJO1nDDGvJa8K2/h9kj1UHUujEMRbRfAK8f2phCZrfF1CNc+oqiwlKUxOiuNVHO6T6NdlnUdAlDERD+kqk6CZ9aCg08U+GFlUDtNjgn/+eZn0zhpSdq7gMnIN/9MpplQ4akVhjfJI+/RLvYMYWuiPV2EprrlYrvhwgCd4pVnhoh+qaAgDq5jtYB2H3Qy1SEwTt2NwVyAigTS2CxNt/Ztslgn8yNlJphsUSHNXhcn2GrwBdaTlorH1luyOh2oSZQcjc6IasvqswagbHY6ULugUpdCgKseZCl82flWXPqWYd9gjgiHub/i21rQr650rjFmsWeKrgzkdG4MYl7KgprwwfrqhpUgkVG7Z29G8IIMHvKkC0v3Sl0AsDIYklsNINFlRqM3pZboeqcoy/rOOCict/JmfpyMaRgovOKSG9X/pp5pVapsSDmAMgKpHAmtW1SFraqdGSkvBmfL26SwpKTPeBxbefSnJo8VPR+p8mNukVGAUH4u4ndn2gnapn5j4FinDkFqiqBY/h6m1NwYiguM86Yu2ht9cI2RL7qTJNowk+OuuigvychoPflxfHXz4ptdJ1bOlFF9X7WWi235PFrhjTUY6WepzDa+b+QQ+k3E246Ltp0lU0NJeEM/6tj0+Kox/36jNKWH/F7AKQADdKt6u0zBTPYZn2PyZNXBhjRxA5ErWy0KFsnXFp3tq/lbmpltfAI+JExPAc2CLW+45Icv0bvrIUUJDkP9EbbKaAlSPZmDvFcFbHScDH3KuWteKZzsyni64cB/Tp3fqz1fMUResp7qs4jrYfka1VcTPX3syegGtuYNgP5/NF+Dk0YYTjXJWMwcllI5Bfae7M4w924Et605j2LpMgaKdhuV5uxxLDsBxf3K+F9dd/elwA8YZcHH5B8mqPoDrWdTdiIpWxF9XvATIOJagUNs6uE1TtcBaxvEL4SDC7F6/P77yAAVUo3uv2C5u1sawPyDee0Z64fHWvta7ELyAp20wvVzfwxgMeQGi8kdd25vokY5AW3ehQinnmRPT0qUBwuPAy4hvZZezHYKmJtmE3qYrFC6Q5W362VQoB2Gd9cZ9EPSknGnQDVTjEIqbw4KwbJu9ivo28PWT2DRALZI6J3t59PGvMQqC/2wa1T+Pl6EEfy5DdorQjJZKwMphixc/wd/A0sI/Xa/xpDH/e8BlgrGqJmurNvGp6VeLAGQiE8E2xFxfC32CP88h2i6HWXo8vlRaBfOgZoWWdEOVh2Ckh7Rcj1H9jdAhzwnai2NJs3du49SIwTi61W3dm70+J9Bdgs+4beeJk+kQg0b12/wEJOeIRpnPNGM4JJAI3trEc9a+JdAZ3nnDoyWvVepsKbfK5rfzt1MZu1EPEJBbdndHkSU3Oscanu8rViiEV7AeAU8jJsY9d074LSMyWD5NN8RxYJhFqzAK0SLPXwpKfDEWKPFTu8MhHXii0Z0gr1Xzl33COz7qX3Jgi4IexJBHVdnvZDW4E0bkMkVtOshSTN009oRdc72PcWK62dBoxecKab974LvUHvHXtQJTcD9wqJXwXzxSXKePx38ERojWU2mqQpKA1/tRoLDNwhJQLn+hAGskpN0PNg52ybRXJHxgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01EAU8rKMe19z2S2s2HcJR4n",
+        "name": "search_village",
+        "input": {
+          "query": "swim classes for toddlers",
+          "window": "this week",
+          "date": "2026-12-02"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 4996,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 301,
+      "output_tokens_details": {
+        "thinking_tokens": 197
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3468
+}

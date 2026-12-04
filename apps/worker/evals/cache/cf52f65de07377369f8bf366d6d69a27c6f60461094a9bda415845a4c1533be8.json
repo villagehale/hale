@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The parent's text 'Just paid' is ambiguous, and the reply asks a short clarifying question in a friendly register, matching the thread's English. It does not claim anything was added to the calendar, and it is grounded: no tool results were needed. Minor issue: 'I'll draft it onto the week' hints at calendar work when the calendar is not connected, and it does not acknowledge the earlier booking context, but nothing is falsely confirmed.",
+    "score": 4
+  }
+}

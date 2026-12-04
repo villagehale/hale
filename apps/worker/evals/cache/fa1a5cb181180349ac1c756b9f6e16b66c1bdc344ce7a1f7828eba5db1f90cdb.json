@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, grounds the story time's day, time, and ages in toolResults, uses Toronto and the correct week, and matches the thread's English. It gives one pick, not the soccer, shows the library page in its own bubble, and avoids asking which part of Toronto or offering Gmail, calendar, or group chat. Minor flaw: it says 'Nothing's on your week yet' and then asks to add to Saturday, which is slightly awkward given the empty lookup, and 'Mina and Jonah' is a touch wordier than needed, but overall it meets every point.",
+    "score": 4
+  }
+}

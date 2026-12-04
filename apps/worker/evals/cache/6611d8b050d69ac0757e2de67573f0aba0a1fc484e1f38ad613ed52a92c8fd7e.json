@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the right pick (library story time, Saturday Dec 5, 10:30am), grounds it in the search_village result, covers both ages and Toronto, puts the page address in its own bubble, and avoids the soccer, extra questions, and integration offers. However, 'Your own week is clear, so Saturday morning is wide open' is not supported by toolResults: lookup_week returned an empty days array, which means no data, not a clear week. That is an invented claim about the family's schedule, so the reply breaks the grounding point.",
+    "score": 2
+  }
+}

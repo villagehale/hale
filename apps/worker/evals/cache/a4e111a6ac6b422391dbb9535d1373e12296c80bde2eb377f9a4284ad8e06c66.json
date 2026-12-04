@@ -1,0 +1,59 @@
+{
+  "response": {
+    "id": "msg_011Chg5Rca1KvaQPjVGmtQkD",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSigYKEAgUGAI4AUIIdGhpbmtpbmcSDNk9gp6togp2e4WLLxoMFhqDku75aZ46R0fpIjB4sKwiIq+VLNE+wSaUTQJgqYRDy9snfG/9Yx2yoord1akw/4sgrFjybzE2hA4Hgt4qpwVbnVDMOLT4+QK98cC5VvLasx6nORLJLBkhzw3QFXjDq4ONfwiX+i81cTaQ13Q1BL7O8G+fFu/RPE8q3fmJb5TpBw1lKlHW0KPRn4VoZ6o6eowpnWJKYJTyOduVPos833JvNtLh1eIHZ+dr1PnQ1yklrIl9wS0vmKenmhY41plblPCsokLnjkRZba9yZMTjSDbubdL05ElYCiOt00K1apVyeifGIIK09S1oobkv9MTUQdB28/ug2s58J+HE/81ORAcd1yr34+n05lWk63n3oUapK/m694Jh9xv+fQmJHptPqDoz+XTYDPTeVL226th+Avaun7aPW85FmYb/5i9/i0S41ZxZYzDWSWnGVL+7XNeaPSanHQYyQqIrKcDKcHL1oyqU8CLEVFPCCPAfS8dhjDEcjV/uP7K7OCatw2Mya00VgEbWSmPo5RKuYuGw5FYQa8JMkWgdmOHpmQd9pANIKNqWfEQeDHm9u0NZ7ZNeQVGP9MtTZ7tBFQbYP2a2XuZo4ck/g4JIRqEYBFuUNVBkhxPrBOO845O/+67SWiwYvPEOyfyvztZX+Z2rEPqFT06HJ/x+Qx7YqqMa+DgcbAG5RwqqlrRLZGot5hdcg7T/fghJQgVTAKx3Iqe4G9mQEMgH2x4Eg93wEc642Vt0bBQs5VMFZ9KncbXrfwAPNrTuWOqU0nBHy+h/mQ2grwS4AS5Ewd4ZatJLMGIrC319CUejq8GFK1d919k8De18fraRaFixDR18n4KOscIk1RapuH4l9EKkr/2Q68d7KyRQvHYpTXVG0bistakEdp+rAUhrZg/snE72DM/RegDAPdCRD04rlGDyAFw38pjFQVyIZTZWZsegid2EnAtux4S4qE01VB9lIb6ENno/WNpXItZSPm1vtOLTchDdnH3MGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_0144wrdgWehvWXVAfr1yJEiA",
+        "name": "search_village",
+        "input": {
+          "what": "things to do Saturday for a 1 year old and a 3 year old, not during morning nap",
+          "date": "2026-12-05",
+          "window": "Saturday"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01XEuLtX96aadVqz2qjEdQTT",
+        "name": "lookup_week",
+        "input": {
+          "date": "2026-12-05",
+          "what": "Saturday plan"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 4772,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 255,
+      "output_tokens_details": {
+        "thinking_tokens": 53
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3180
+}

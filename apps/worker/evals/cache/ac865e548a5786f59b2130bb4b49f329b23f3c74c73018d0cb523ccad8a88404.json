@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply answers the question with a real pick from toolResults (soccer, Sat Dec 5 9:00am, ages 3-5) and correctly notes it fits Jonah not Mina, with the page on its own line. It doesn't re-offer story time as the plan, doesn't offer Gmail/calendar/group chat, and doesn't ask which part of Toronto. Minor flaws: it doesn't acknowledge the nap/swim context explicitly beyond 'before nap', and the closing question is a bit of an offer that adds a small stylistic wobble, though it stays within the friend register and the thread's English.",
+    "score": 4
+  }
+}

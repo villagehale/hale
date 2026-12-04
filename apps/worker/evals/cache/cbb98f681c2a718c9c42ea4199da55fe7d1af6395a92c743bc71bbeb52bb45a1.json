@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011Chg5WqbE3NYW1epEgod7C",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSngYKEAgUGAI4AUIIdGhpbmtpbmcSDBnY7cZ3+C+J270JJRoM2Xrps31bBBOZvt6vIjDCM12DqRi4f0nRE2fABToXACjk90KQlCcFIaVImm5SHjx9zBTnwHDv91CIng+QbagquwVscAGKg6wjB5W8kxmgFE2iPJ6soovP9PijhtKSYP9mAnr/mUOXGhSDVrHlCOHyToID4y7x7MzcVEmBb5cXEK31t+uMjRi2lCqgaIhy257wQQYSABrtFGnBFXd9rRf21/Ea+5wGOktQkwpyrt2g8LCnUQVbaCDqDuBjigRDT6S7yAjUO95oVrES1T1wT2yEBXSEZNbS5qni8ZVXjXYbmLEVj6di7yAlXdf0jzDIs0+JXtVHtviGRCDrRJrjcW/ZnyN1BHj5Xqap7j1OCBDg5eJcAD912Qs5rtPXurkO85NrS/ht4Y347jyFDYlzooVgOP4LlbBxgg+m+XevN6az8n2rvNCNCZpegmybdG3zfQaEbl21R+1JuHsVFFHI/ZRuXvnanhaXzXufcKEqUaDnIHA04UE+Xy+E+aAEips6XuA43soLY/hzZLxMFhHQwzNi6n+krg2mfPhtenie4I29sHkk63dvovH53jwSNJ8UVfPRUp1UHP4X2qt2UZt2NguCqIWzgpxIFgmEL43ip/H3DHHTxwk5/0KE28adofAIwrOFSxFQwBB1CuJguI8CkIH5nhe+Q3ujVXERChv1a82xSdDrGXOrPn9DLE1FHYgFA5Wno3n8m0eqvHMmpxPWkKB9jNb6WIj/JyM/fffqQyeKmrt1WBtgx/RCbVM2ynQaiR4BvwGXJHuuoxCAmfPXG3xISaUpyOHE6Unoi0BIyu5RQUJs3gme7kmZ9/ribq8YUu1Tsfs+HfrqbeNUI26P8AtOuFoTblPGJryHMtRraZoKAxE5GphLKelIHGKwW/HI0F3piEgnL1Q7pk4hdiQei+lNZND3AFqsjEyohW6HkqBnCoSiPAu2/yIMYwRTFPqC6xCmy5/G7e5CNGc6rN0r7oMvMPfV6qL1U9lw5t3ce2cFGLjSM6E2lqMJgWJ8ACIYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "Nothing else is on Saturday that suits both, and the other story time is 10:30, so it's probably nap time too. The one other thing I found is Preschool soccer at the community centre, Saturday Dec 5 at 9:00am. [link-eed125]\n\nIt's for Jonah only, since it's ages 3 to 5, so Mina is left out. It's also outdoors, so you'd want to dress for December. Does 9:00 work around Jonah's swim?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 493,
+      "cache_read_input_tokens": 26766,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 493,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 173,
+      "output_tokens_details": {
+        "thinking_tokens": 23
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2671
+}

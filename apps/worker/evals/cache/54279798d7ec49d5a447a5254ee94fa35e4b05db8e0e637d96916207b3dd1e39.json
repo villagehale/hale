@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply is in English, matching the thread, and is grounded in the toolResults: soccer at 9:00am Saturday Dec 5, ages 3 to 5, outdoors, with the correct page address in its own bubble. It answers the question directly and fits the 3-year-old. However, it does not react to the nap or the swim the parent mentioned, and it does not address the story time conflict with nap. It also ends with an offer to add soccer to the calendar, but the user declined calendar access earlier, which breaks the rubric's rule against offering calendar help. Tone is friendly but a little template-like with 'Nothing else is on Saturday for both of them.' The 'listed as outdoors' phrasing is accurate but the claim that soccer doesn't fit Mina is correct from ages.",
+    "score": 2
+  }
+}

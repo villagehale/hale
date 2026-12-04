@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011Chg6sBj7MZbGUTZ7cV97F",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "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"
+      },
+      {
+        "type": "text",
+        "text": "Got it, thanks for telling me. Your calendar isn't connected, so I don't have a calendar I can write that class onto."
+      }
+    ],
+    "usage": {
+      "input_tokens": 4314,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 322,
+      "output_tokens_details": {
+        "thinking_tokens": 280
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 4372
+}

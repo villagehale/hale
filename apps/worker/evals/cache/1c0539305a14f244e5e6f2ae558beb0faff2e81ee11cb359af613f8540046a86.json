@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011Chg6RWqL3uoLTegEHERBM",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSwgYKEAgUGAI4AUIIdGhpbmtpbmcSDIJikUzrEmYOUr/IhBoMyiwbTvdNFD8DLUrXIjB7NhLKF0xeSoXKZWgEV9EM0VO+cE2RMTx2PF1NgQSBxkhsN6UUnms3nmW8490F97Uq3wVFP6QNMmBfO1v2SW6cVDQ5R46eXhfGu4P1OyUwXPTzgmE+vLbudhHNyvD6Im5WRROClDqaclvuPbz3Dp6tHTQA9aWZxtIMf59Wma8F+Q9NrcyZgIt1gMxKCkTGWYQtXFN7xhJcYvE3Nm5txBJxayMjTWebS+Y5cMQ9Kxp4WHvXqb/eDcEI7cCu5rdVaoioXCuzoTLmotw9DPWppPzVWR0fmwMvlxtXdnLQJ8newHh2eEsffRMtweT81m3KjGtUafEUzP9XBzCqxrjOGT4f28VjXwXuXX80an3BAjOugwe2qWC+PN6E9+YvCcbXMQr3IJPXqhi8HBa7hrfb5RAiKzbp/b+I14BxTYS/M6olsZDbTcl4wuk2hqIFYajtjFmgrgpkYdaEc1KFovbXPfTtvs8S0VTlTXuy19P2t4hLE/X6vI8OLlVvhVcB9q/dJg8BRXyHBwfw3ZOPtCVN3LroPZTrbuC55FerXypxqtJNSSkooZ8si5Dv8i1V1HS/mqSRydFOS+S3km6s4zO9DhdEnS6Oaj5ys2G2Mdj54h5vMd2/1r7Fes2IEnfLVwjh/OEMwCZpBSiVe/CQwnf60iGT3L0mpuuWI9Q6Hli+SywD4gyQSceCCUtnbtDRC6rNTJKD8OQK3wtiVbE4Z21R8d+3YWSarwHmCzZDNT4X9uKodbDMCdCIIYbuqDXXgZrYzo1rk4QXT/YwWXuzlpSm/wyk4FCZ4jRLmqASVoORaBiCAsPzdpJH/usuN9ZNQ6rUES9kd3pHynpjxX3OH3pnbblSC+qvtoxQFF7WGM+mhCHTcCDtibWDE24dGVUoznJ3KCmQN7fhp5sV5FyTO3JTi8aWqubNgfE2NWGMJ6rpPOXUQS/Am+0816PNXTophKEYRjHyoLEFyUwSFXsgkuLkTetbVq9EIFNmETXvmTnbTBQVsYuh7/+gthSJznGOLXbue8AlJyFgiS67j1CZvMUYxFZPK10YAQ=="
+      },
+      {
+        "type": "text",
+        "text": "Toronto winter swim registration opens Tue Dec 8 at 7 a.m. I'm not watching that one."
+      }
+    ],
+    "usage": {
+      "input_tokens": 4297,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 120,
+      "output_tokens_details": {
+        "thinking_tokens": 80
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 1622
+}

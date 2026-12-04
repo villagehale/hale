@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, is grounded in the search result (story time, Saturday Dec 5 at 10:30am, Toronto, ages 1 to 3, indoor), uses the page URL as its own bubble, stays in English, and avoids the soccer pick, Gmail/calendar/group chat offers, and asking about the area. One flaw: it opens by stating the calendar is empty, which is an unsupported claim since the lookup_week result was empty and the parent declined calendar connection, so it is a mild overstatement rather than grounded fact, and the register is slightly templated.",
+    "score": 4
+  }
+}

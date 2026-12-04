@@ -1,0 +1,48 @@
+{
+  "response": {
+    "id": "msg_011Chg7LR1p3VJXnkRSrYqUR",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSvAgKEAgUGAI4AUIIdGhpbmtpbmcSDI8ABtxyCq422732jxoMJ9cZWCZ+hUIa2YUOIjDM1TrsRWTNdPR1MFiWirQwgKCkBPmgSph7PqohbPXmeESxLbzRtSGzyw3lgycjYC0q2QfbXBDbS2AnLOyZwAGepJL3xnrjoupuNobeMEEA3T6VETSUQ8SBE3BJ9UuNEqD7BaVStuAtKobz7SgT5CU/H5qC2rdnqzLBQt8zAEZ4GH++gUebYYomsYI+i0Q8JTicwLNXj4fCdT9BXxVjwObMsAFyC3MCVaZls5EhzYhMPkAY3wkvpBbgDYRL3EJpoGM00P5PYhmjEKYOA5phzq1xV9OtU+j2TItpQcCe7t8KTSGPrxdIfdkT49N5VIxo1aSGatVgs59F69LVcW0S+nywiHCkLqLBbmtqKRlo555wAv5DHmHGOS2Xffe0/LiA408q3GNWGYjhkX2TSQxmYm2wYhILU1hY/Yu5Q7fLT7hZaQ82I/NxvUajYg7kX/APRknpRzAmQfoVm+xYTU7AWI6AfbXF0g6rchowhkJsCaJLXjgGtT6FKBTD4BtJjizLJjepj/TkeoMP218AdJe/OUIw843Z+YwXGCJECOwayHKGhLkoNC4nh54ZCY30rMUwO6q/bjDgslHiIIBuE8ooY1yHNh9R1Eo4CIVXyLhSCtVsjHTPhsbpYDhI+qBoo639e1COayEUpCaYpkMzVFRhd3nwCsRmKCcwMo1dKvsJOXU7JAXplecnfZ+wl3q1pMN5wLGjBbq6qkdTBjJRNT1h8y0/mzWAihVIan5iu1v9ecy62mIejCt3GLz9q84xjNvXM2XqxgQ1KJMDTGokBpZ8U1wTe7taXNSqK9JWC5T2Y2t7FOkDOPwQQsxtz55CQqbA3ZpyMXndVuKhsUcKY5664HZYYGAElij+Rg+n2/aVdjoRx2V5gGJiS8u5847mRAcPttG9+fS/ydrf2f6X93BN/fsQ+tIfQ0zOLxQDDokfb5fam14jcqAN77x6GC/rnVQnDtQDShKNKCVHuQo383lyirgtPV5lTXYBMRj6i5jfCYoAc+TLYhPiJDINZ/VUPPo3EahdZ802rQHHmPnOzU2EYJfOYHm9O4ICYl6oXKPjA6dhF87/B6fi0Lt0ii7Xh9El5R+9BX9ERYs/lkfVjHU7W2grs6tSvg6+lh17WEOR7mZ7z/i4U7Gq0EcklK5irAjqpD66b6hyAwWf2FnntSNSghgzFk/wRIesqLRM5V2OCjJq+S0/KZbUbDZnVf5+hXKhAjDDAhbk68z/7rImGJ9I5tltzu8iRSMnKHLC7w97RbnMixEUuaOjF55/RxirnTHUrcoxl1kaYY/wwo0homu3wAAW8xSJwXSdKZ4F3ooFCcsbONjLbW/gbR95ZefziybIcbmG9NFG2F3R/5YU1UE19iM9cCmlLW7kKnuED1/SGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01P3sKqa5e1d2cbx4cbYXhPU",
+        "name": "find_activities",
+        "input": {
+          "subject": "parent and tot swim, ages 1 and 3, Toronto, this week",
+          "query": "parent and tot swim drop-in Toronto December",
+          "window": "this week",
+          "date": "2026-12-02"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 5367,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 5367,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 291,
+      "output_tokens_details": {
+        "thinking_tokens": 134
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2971
+}

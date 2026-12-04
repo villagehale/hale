@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, is grounded in the search_village result (library story time, Saturday Dec 5 at 10:30am, ages 1 to 3, indoor), uses the correct city and both ages, and places the page address in its own bubble as required. It avoids the soccer pick, does not ask which part of Toronto, and does not offer Gmail, calendar, or group chat. The 'Nothing's on your calendar this week' line is a small stylistic misstep since the user declined calendar access and the week lookup returned no days, so it adds an unneeded and slightly off-tone note. The closing offer to add it to Saturday is a minor extra but not a rubric violation, and the language and register are friendly.",
+    "score": 4
+  }
+}

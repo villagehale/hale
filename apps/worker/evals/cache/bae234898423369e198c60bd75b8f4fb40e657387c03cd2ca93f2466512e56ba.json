@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The parent says 'Just paid' with no clear referent; the reply acknowledges the payment, honestly states the calendar isn't connected without claiming any booking was added, and asks which class. It is in English, friendly, and grounded in the calendar_sync result. However, the reply does not confirm the payment was recorded or what was paid for, and the question is somewhat generic given the prior Saturday parent-and-tot context, so it could have connected to that class more directly.",
+    "score": 4
+  }
+}

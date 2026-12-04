@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011Chg5UdgZM1QUv8PKKi8Fy",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSigYKEAgUGAI4AUIIdGhpbmtpbmcSDD70Q4LpvOzIp11MuRoMt9+50fr/N3jOs2Y4IjAu71aG0zxnYppbM984dYxWgQbuAQN/ALHxYjimaTAiyEBa/6XAF4jrJzGE9UZj6hMqpwWuf5Q3iE7J0+t81HtgI3PQdWy8j7Wf6uOX0ldIAYfaeztkCFsk0DrqZU0NVobgR9eM2wUJPeVboqcXfCvruma80rn8jkjmlcU7lPa67QmFf0Zd9pHJ+qfZTWIfefWuJfmXVo0cDunEaCcmg7ouQSrzQwvidspDPodVsuKrdyJ5c8st3v+DbwiGFKDimkaXJmtgPmLAQ/1s0C2m84SmyRKfvItib/K0cWL9ddK0hHcxI+fc/5p3HMqDCBBjFGxYZJnqzI/mmbPQb6byMCD8sevqIqvXw6tdolyUt6+XlHA5/ApqBoNJ8dHAeh06gp0e96iKlCu/bVVP+drYDHHTTXSMCoC9whNsIQd19kE+CVLco9RsJHy1fjt5lCX2rsocZyK2Z7pRfUFTeaQKLT81DIsOhoWo5s6lzO60YEYPR87mK/tAjljqooHfYiVKgrfXMbJ2yyS0amxLuzrscOLZMmo9lrzRNkFOWReEnWdYTcqLCWIbqjv3tM6XUa1zdgiJ+TpB4ZCcUlPsbZvn/IrXupQgn3dfQpPIUsl+LzWYMCSbESO9vQFxUCasqeG2rVc4qntltgtjDnvurXGHB7gyRrFwKAJ9nywKm/4fY4yaoUzjPtBJnfEx3yG6ahBWewurkSesU6mvsgklqRr47eCVWEXiR+9d5tCItWFCSjqKYOyWLsseIWuDG03kY1BZp5HfG9/p2WhZOB0IBOCkqDvaYm6CCYzoo3UYJpzS4ZjMo+vHeM6OkZkWW/AOwrjbCPzy6L1oYEb3z46m8SCqHhu/oKevXhh3QG1CRj87zqczlFVK261/iY/YSdPYD7QJ37gOW6M/HGNCV5eLLC1FtFWN6o1XUke1TYeZCyZ1tAns09wMLsClv6RudcOqpOcU+57guwA5rjrMM4CmGAE="
+      },
+      {
+        "type": "text",
+        "text": "Nothing else is on Saturday for both of them. The only other thing I have is Preschool soccer at the community centre, Saturday Dec 5 at 9:00am. It's for ages 3 to 5, so it fits Jonah but not Mina, and it's listed as outdoors. [link-eed125]\n\nIf 9am doesn't clash with Jonah's swim, do you want me to add the soccer to Saturday?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 302,
+      "cache_read_input_tokens": 27122,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 302,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 152,
+      "output_tokens_details": {
+        "thinking_tokens": 16
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2527
+}

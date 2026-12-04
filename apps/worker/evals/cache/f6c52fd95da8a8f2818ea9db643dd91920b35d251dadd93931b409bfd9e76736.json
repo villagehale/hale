@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011Chg4MnvroeFKC433CuGG9",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSlgYKEAgUGAI4AUIIdGhpbmtpbmcSDHPpIEoRRbgX7YRFIhoM50kdza7hh4bJcD5oIjDS7IyiRcvxzOTFjfrezS6DJoLRGev+CSNPNzxq0h9A1v3ewvw+tYzI/GHmRUcfTaUqswU0dHab+Yo363pfng+LO7MdULOFPx9kGoxfoN2q2vOtUl1mcsHmxF05/iuWvP7sjhZkluc/QKMNMAv8yzCRP1IICpjjYEimb3Y1isjOhb+CkJwaT8Vs/Upi7QfBXPDiyXh9hccuZRlxY//KXFU/kvmf1vn7mfw5+bG9cCBoJj9n2YH5vj2FWrTj4i6zFqpkeTXio/LsK2xH8MLz+IPss34hOE/IqP+0PlY9AnBOjnH6qvofhGewACOiYxyif97DlvL39BVvbM9K5SSD0eLDcaf9n+rmUh4QQkooTCPPxKRY3R0nAhCGmNrHDqLqIz55aMQCg2WzcFKalSF/IopQSGMgfph8eSYx5YAk4BWRvTMoZeSKB9s9lHkQO9nLW0AOt3HwWmfssxbNyMEze0PMmuEWhp/1cjinVQL9nKwtc5kYtAzfkZY9XSTtzWmB3bueOMx14X1N0lIumdn3c9Pg3P77GQVOK3OzOFSLceJUb81AxX9YzNUOAw9VbEv76C1EBSZRiJeyNTAnFl5pEFQKtL9VebKxt8wGAoq3Fe3M5tHahHMMWZNyYCocXFcKe+AGdqAtS/cyPR/20rMh0pTirhfOqyEvPIM+FDDy0YfuRSrRCMfCLttw5mwO6chlo0hOI69XQBfBf6TCPzZNyR+u5+EmtGLjkgxNjiFc+cVen1MbIRR04ZGUScDZ8hBS1DxejX3/F1fJDDH3fUJQDW2Sp7YKTeXgv8K3LzOD3IZucC0eckKxSZsHrOXZ7X8bdQfXIvrN/QjRDKwlnGGQvIRUy6pajb2FbCkX3Etfx8n8yJyFQbrSfXoml/UEiVSpPs8MmUH2RbqiIId6VtA7XrGySQ/GqEl8DCqqiQaT63eYkcC5+cEud7zvkPcp5bfICUY2BMWd+WMKzF1sPVXWyXFLqHHS/AomGAE="
+      },
+      {
+        "type": "text",
+        "text": "Nothing's on your calendar this week. Toddler story time at Toronto Public Library is Saturday Dec 5 at 10:30am, indoors, and it fits both Mina and Jonah. [link-80a1f7]\n\nWant me to add it to your Saturday?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 5124,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 5124,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 144,
+      "output_tokens_details": {
+        "thinking_tokens": 55
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2312
+}

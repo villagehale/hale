@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply answers the swim question directly with one best pick, Parent and tot swim on Saturday Dec 5 at 9:30am, which matches the tool result. It is grounded in toolResults, uses Toronto (the active area), and correctly notes the fit for both children (Mina at 12 months, Jonah at 36 months, within the 6 months to 4 range). The page link is given as its own bubble per the rubric. The language is English, matching the thread, and the register is friendly. One minor stylistic issue: the reply could be a touch more conversational, but it is clear and appropriate.",
+    "score": 5
+  }
+}

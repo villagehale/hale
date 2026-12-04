@@ -1,0 +1,46 @@
+{
+  "response": {
+    "id": "msg_011Chg6HSC4dHE2V3SZZUdwY",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSnggKEAgUGAI4AUIIdGhpbmtpbmcSDGpMEUjOT2Cs1X7ikhoMFK9RUZSZ2om12ci+IjCmv04WQlBNYa1q7zFzEPNi61TlhNTmLZC9lRbOZRQs6QgbYx7UH40kEa+/bHgZkPEquwfdmolvdCxIY+QxMpUmvGRRQoIo0ijUzspMHo6pV6dD1dR90fLkFS6a3XfOFGqWipTIgA5JAHfI03qHd9mpzPQf8agCWICv0CShFlwalmk90NuVHrk3iW0MUvffJ2QHATU+IgK3We5IcYSW+G1RVLbn5POPnTW75QQINJmhTKhMOjDx2ZiTsTQLnStvM30wedTuBm0u0WQD6Di1VdYT2Mtvk048Gbwo+8+a/rIfb5m9kZ6YBWfg6uAaI1yBwpFPvsJIgKGLbhZRe7A8gvKKq+ZV4hv8OnCChjqVdMA5wlwHl6nC4Kb/QS4UEFcHyQmrNqo1wLNCeDc/PyQFXzCWI+Vp8CkdusqxEAcIN6RT/Dy21EsrU+xqX88v3Ln5uBjwkmhmGfw2J0Kac8ShhY1/uKoBxGoX/iccBrfsMEU+B6aLJhGXPGkGkK6YzFVyKXLtc1i60E/Ic4eBoUZdYWzWGBlXlrUx90hJhk8upol6rYVKHxYBmu6iD7cSUCVjmAKZqdRnuH1LHtb4QdqVhenjQBS5loGCKqw0Z5uS3jhhWhEiIPemgsdBo9zfk94hVIDuYWZMTFsYCfJrzmm8bJO6eZ/j0k7bEmOi8V2qDiUQxXljgrvEi2jg4XpAjqLgxflgAqL9TyCznyvSLJCzKZiB2MhPUs1OKVquPKoXReEJwZtXRZnWPbsMBYEytziRUPamSRGQubqwJMOw69cgk84SookuLPk6NovtUlK0eLbqpXOcxE1C/hmoom2Az+N/TvGEbyGHzz4B9vQox94JFWeixDPsKXxbe5n9BAY50f+EkMTbkSZLiXO9GmsY1LGXUA426l2nlUYemamQxcgRwymtpMlvgnL2E42A1w40BMeqt/Lk8W6qgFc5DjgQNDWiLHUGLA3/wUstfYWPbHEiMWfWy31AHmM1PSpoTDb6CXuxk6NrxrUXVt0jobUkim6knrbH9XFMoYq+ek5fY22jvBa9mSF00ePcnFAknu2FFBbdBxRq2n8sQGSTlI90dOygcSUpaMbC2M8qHimwxHpMC0s9EdOgGO4fgvaQmgFqiSIOluVMd9Sk6LJYWv4NwQEuxrJdqEVSsnJDX8OLjlD/BrxP2Lx5UEiRvPB08N5e3LILTVh9636HgL0FRZlPk4CCe5Ve7BsolAFRZ1Wp0qwKvjkaCfSqCotwpve/LJ4s5tu/if2NxpXBV2jNl1Vnc0Q9d6O/vps8YJm54gS1yZSWVGHLaIYP9qM51vrnIQm3IPvkbCiUvBXswRqscFgXjL1FGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01M6fRFBaC2RaiifMtqcV3Rm",
+        "name": "promise_activity_followup",
+        "input": {
+          "subject": "parent and tot swim this week for a 1 year old and a 3 year old, Toronto",
+          "window": "this week"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 355,
+      "cache_read_input_tokens": 26882,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 355,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 230,
+      "output_tokens_details": {
+        "thinking_tokens": 127
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2693
+}

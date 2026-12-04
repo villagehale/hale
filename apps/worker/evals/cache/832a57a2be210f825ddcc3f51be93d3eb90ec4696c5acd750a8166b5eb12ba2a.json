@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011Chg4Uy5kN9oWR7f6iqU9c",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSjwYKEAgUGAI4AUIIdGhpbmtpbmcSDAnf7IYOl3dHqvmCuxoMNjveQo089VEdPIzkIjCa75Dh8fDKj+GGktKm0zJ2ACgnMLEQg4sZSwaYJsc/9pkXEONigVmjVdIXnm+mvYAqrAVwNzsGzlxy3vAq2xSYDelJIhyPvxQgobrNcFvt2Zp3GHWIq8TAhvPqNmdTqniDZW/6qrPWf0Z7AlPynNX32fCctBshMzYgoM9td+FIA8cnKz6I/ntC5GeYTDTC32TzuSmZkt534T/QbWWAOOTwtMh40+RA92K8DVFQKTPGZoja45Gmwud1rllBvJLFKwYL0EpYFh4PG1L1NDu8Tb9nlcLHz2gmsV/Y70PD8TPeCj+kFuNbfvswbDqO2HJ4zLo4Qy1SKdzaBJLM0yrDBHNNMC0gNwWsRrKAspCXejqaOXn3z2gkZFfqAHWcJSbVKEeLtlsHzPGPfKwyp57EIx+H18oSJ8PqEAww1pHDgrpCq1H3CObEQSz6FYaHSCZ5QL6tOvRxpovfKPux9FCnZsSUMmKPtXeWlYXXzEP+vzeiRr95BnH8xJ/VbzYEJFvnmXygTSXnEeokTshwv/km24iObX0mn5bmPjBO5KuO2lRslebmu2RM0G7X12i2Fj23/Nm2F+AXlVqiyTldDFNHaW55woJ5qSZsx246BKzx56Hx7PUTBocRvEX3QxtoTgE1xAg0ApoEL4TMk6JVPHKysHDSpuvV6pqQ2irZR4sM40Gj7n0pKUESPebeyVXXkVOVP/3mtzYIt5uKK8uvjuFvc1gXl22c349mITqpISpqdJzQxFFaIki6bDtml//guNec/KgHMfKWLOlmzJuDlEND/VsRRa12/+w9KbYc1zsaaVMPqp448aRS12hsjoUw4fZvvjyaveEvOXgUY7/42isbKJgcRxX2X9g4hBasWY93a9qCQuXVjbv92KecaIZH94JXYqRdt/PBU90AleqCYT3qn70BtuzSRMA7D4pZ2ZRVLf4aBPIzrB0G1GQJDyYPEtixZpQGboAnuVJ78M2edy1omUQYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "Nothing else on Saturday fits both of them. The one other thing I found is Preschool soccer at the community centre, Saturday Dec 5 at 9:00am, per the listing. It's for ages 3 to 5, so it suits Jonah but not Mina, and it's listed as outdoors. [link-eed125]\n\nWant me to add it for Jonah, or would you rather skip it since swim's already that day?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 249,
+      "cache_read_input_tokens": 27166,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 249,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 152,
+      "output_tokens_details": {
+        "thinking_tokens": 18
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2446
+}

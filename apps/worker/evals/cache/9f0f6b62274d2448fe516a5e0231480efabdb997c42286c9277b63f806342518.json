@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply opens with the answer, grounds the soccer find in toolResults with the correct date, time, age range and page, and properly separates the page address into its own bubble. However, it says 'Nothing else on your week Saturday' even though lookup_week returned no days, which is an unsupported claim of emptiness rather than an honest 'I found nothing'. It also does not acknowledge the nap or swim directly, and ends with a follow-up offer that's fine. The soccer fit comment and Toronto place are correct. Minor stylistic and grounding issues keep it from a full score.",
+    "score": 3
+  }
+}

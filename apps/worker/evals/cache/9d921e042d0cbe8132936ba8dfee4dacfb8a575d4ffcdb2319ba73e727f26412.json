@@ -1,0 +1,45 @@
+{
+  "response": {
+    "id": "msg_011Chg6npZGaNNoxT8hHVwaw",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS+AkKEAgUGAI4AUIIdGhpbmtpbmcSDL2YMCe5YMzLE2kQ5xoMdDNfgH2p6acYifb7IjDqVMraZgQP5euqTH/oST65/Vx/VztP/WRztCGNRH28tiAz9jFx6N6foKulKXcgaeIqlQmUU/90H4qKd9gDLETrZm0MrZvVUTuEoAYHW2HBa00nmKXepxQ1yH4FTeY7x+VzcBZV9bdMG2AS64x0XYzGFpF1GvkZFhCzcAojP9g8lthpE4H1wr6WhlRAMfQ0OdNJTwfRZalgcqosrb5bybRqNmhiuXX7Dk7+P13d87ELUE9hZyq//qlDiNSn/MF/VnLJkDG9QoxRJZMC0P9F/c8pMxp6TcMtPQC5iKuWzH/8ljTK3m2g5P3PNwmf8P/LTPsmx6vFHB24lgMdLfy5kGGntSAfRfuMojZSvSOl9O2c8fSsJ264tTCGwM71GF1Kd1rgpHQr/cMqg76mvYraGy9mnVppFtN3mGO6rac+uDSh4PBDJRJ5TR1VLA7VPashp5nyQkJXpcbjchqASCDIzCDSWX9QcS2dX1WRlR5UXRvhnDLwUzUVJcNC26yQpynAHwEBlWWBPH4C+vuuBi05I29wvbbYnB/sJAzo549TL8FEz8q3FYTz56mTRBiM/NFki2ZJAqGfR2+Jozhumq3PXjPs/Jo3a1DVLKTov1gtnG86CfA6O+KFWMrf+zvXxWLV8xMhPg5/ratoXXTRdnyXQ+YpffQ6J+UxLQItOLHdJp7Tqe6PsrypS6nSchSGQsrSFykqJ7aGvbEOwVEGv4qDoMdbyEBADSmbnJdsRsiVpaimZ9wvSXmlvYeHLCuaya0Aky4W/byMc8g6xN/zI1Cl0GNFPiSbMwlj0K53oSy242kePXyzgY/OotHAUDw+KrMZjUrP6vDk93UJUcNPhJY5eXRO7zTxwwDKhpiIBRcOktgVsepKjoKqpzOTBC2YSv/8hDkSlAI8MKVP/46nL5oO2HIFNlgfzxmG6GKwE3Gxm0r9xoswUU6uVY1YLjc5+BblJOd2dEy6JOU4Y2iQxvsy+Uo8HxgdXtXFf9GSOOH8C0rbUauonBlXWS3JoQzLtm2LGpsD4huzaiaWNMQOV35Zxe6j1o3g/TcLcybQ1NrFmdTRs1mXPYN9jRS+8Zs1tzD2gw+6mWbF0WmNS6jpVw6jGC3WlOnYKGwN9WdsqSQQWPnczz91fsQ1sWYGtB2GUoNgF9lxKusi9lQcfksG7RrJPNtf2GSay/V+w2Oh7vI8ao+gRjg30oPL0s8CZdKCVX4DOfMEy7pZwtwIfhNIcuBFMPnKoRhI1lNt3TNrmcBoXYAq65qYqHSFnFJb20z7w5tn6N+JqRoszJgUTRAM2WxyXQqQFtPn9LChJATpLinyQ7vQ3jHNx3yg+1SVCnNfb6XMDqQnby1rxnsRJbRzo9jdC1af256Gg3/EWP2BeC2UTLwPPCiAB1bT9oV46peds4mwKHRBaaOWZLcPy9YwbN6nlc+14iPHz8IeroZ8zZM0pXLA8avGic1JFRrBX/PBOos9f7FwrIfEVt4wrKs7PFJ27QrtdtU+Jp6qDaab+P9/4awSL0YmgxuNxkzhCOBs5pH6LbbvM7frMzGRjF/ZPHC5kj3xvm7N4GlpE9T+/BnHaZhY2IXxtRFY1gaz+kwAnZGu8mIEJgDbKpSGDFhgJjVeka0YpEplvZe3gPYYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01BPxDY9vMhYAL2RcQjZqgCr",
+        "name": "promise_activity_followup",
+        "input": {
+          "subject": "parent and tot swim for Mina (12 months) this week or soon"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 430,
+      "cache_read_input_tokens": 26832,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 430,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 271,
+      "output_tokens_details": {
+        "thinking_tokens": 197
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3180
+}

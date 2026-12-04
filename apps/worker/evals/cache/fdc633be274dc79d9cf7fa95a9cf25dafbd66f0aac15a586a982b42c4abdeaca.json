@@ -1,0 +1,46 @@
+{
+  "response": {
+    "id": "msg_011Chg4XyepcGF8m3TZGgtoW",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSnQgKEAgUGAI4AUIIdGhpbmtpbmcSDAdDVI0DCS/xUr9EXRoMr8wzasyf8L+S1UdPIjDVBfAeLYdoOJ8az6+NWMEXpLiRxsT8yPRScMkYcbFo5D+p6U+28EePuA+CB5Y/umYqugctQ6kpUtitxmLRR7wcmkeOHzOBmcntm9lUQE6Qim4vg0Pis4vHGIad3zVS2+LtOITVKQnuoS5R/etEBXmGUuTsaeYvRamQsRGswiHuAQHaeI29SF9cNLWdg21tojbG+CYpTH4dedbwl1E/y0um2/AwqprsBknOpAycQ7olZWA17s8lQvBjRAnCkCjsVbyiTU4+GPAC/nEyfh/swLwubcCjF3eOCnniOKgDHIfHz4vjWpoD4X8X2+I3uEF/S0BMVnh8a/LfdgGqkCgoXTQ2PUBnf008oJfr2Dwp6MNF9QH4WVXy3UTYDAlnvKh/k59CWpkH9KtvoJwHiT7CRUvmLgvIo8hu0pwct/j0of+Kx0Iu+frGLTzD1URfJlFtBRZEjA4ydNyXdk6mF4lwrgqVecR2SBvMm5xfSiSzA3jHEGFBImqjMQn0Ysd7JblFddE40mEPEkxY1Q9CcyuIR5poZvk1SE7S6WoTLrucptST0ojsXOA/oiTAQj2HfhkhTpeZMZL61vw5HCML3Ystek/0BerAaYzfYwh1Q2mxvHMNZE5rPukCPVv4vKq9r/nono7EgECsaKsL/ZWYS620QZeq9hmu7gvzkSFktKP99Pws2/UOx1GXwjwZ9bMnDJcG8sGp9pQwtn7GqEWDs3nhfbjXp3b8qQSUU1j2w4bgn//t7byp8hyIS96Vb5x4PgITRc9C/OCHgDQ8DtS5Nz//yhMTYKR8Ecp2/KUvAdmBfTerkgj400I+0rCgAi2yjLVW65nFAJmPkX0p8fgZb04bLeFWcinKZ6sZULE31N51917kqWvEMIFSX9z16sDh9GH/DrP5+S7m8A7ODamNfpte28BwJ4M3MRfQZmNSwQkglgP9DYSc9bks53iqx0nKQMGPfYwJxi6BbQ3ZfTDUFJNKF698x/nHM6BK+bKjFGjGBAvSvt+oXvwJ2Fo7KiwXoRcq81rhCCH7dLqcsTG6OieBVrTgS51pbHORKOY7NOxZOd2q9Zbq+uWzSepxbAzu2G84y2XdrHRuvuP0CcjlZkIZkzLhswoW/R9+glpKyo3C6rjAoYHNLzLhsxnM/N8DS8Xa8UvwDg+ehxXBMf2OGaLf2qJy5G6QdNg1XFQHwmr6iSLJEoEYZR+CWpygThesH99CkHgpaFZePSbyk8WlYA+LS8iTRVhVMlU+vVh6pKIVoUE8B/+mxCV5tPWnKffTUwbVLQmQOLxpmJ2qoTIygSV1fjtYG4UTERfklcvUCcykdJXgVNy8I4WRw2q6LG268UUYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01J7W7c7yvYtB48k8bJ2Ua4A",
+        "name": "promise_activity_followup",
+        "input": {
+          "what": "Saturday Dec 5 activity that fits both a 1-year-old and a 3-year-old, not during morning nap",
+          "date": "2026-12-05"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 398,
+      "cache_read_input_tokens": 26833,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 398,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 237,
+      "output_tokens_details": {
+        "thinking_tokens": 121
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2830
+}

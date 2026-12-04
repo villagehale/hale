@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011Chg7Ra4RiDdnpCTRHGmai",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSggoKEAgUGAI4AUIIdGhpbmtpbmcSDG2VmgO9i6kXmZmX1xoMASUrougKKh5JNXpAIjD4Z9Nyrs5URUfzbd7yLWz0Jq7jb2esyciCcXnOqAJmGXsrZK0fmlw8qAkkTzKaGR8qnwm8/1MkcWeqxvh7q5A1AvkBI7KO/5U4qhfjloKoQQZR/is3v3+dhBxIQFHZfanc3EXhXMzAPpMJRRs1+R45oDcIaYXD0dAZpmT00mXA2oFpps/6sOHU3c87Oc3AUeg6dclysz86xwslEI0mKXGPdrCmVZo2dsI9XBc1uTyA04oGuNV8wNGJsRFO7lUXuaruWf/+6+94YhaGEFpI26pmlcBVPacz3lMrKEFxnnkvgigzoLSJ6x2GoWAARoVWYIE/1WVESflulCAGLK6qDKlY+fvtbJKx+Aml2i61yYZXiS0UoNjDPy3rX1sllOyrLs0PiYuLJ4VY8UzWugbgMWoeaUj71psSr0ZqHMTEk0Pkk8dOLbaJUNwLgU8uFJhfm4/STAeg/XpdlDGn92GRt3f7/+BYrTTwC3xXOfnsySpM7uiUPLoadwqlOIJYMMVZBlR03bCkLXLaVOgA/vwRY4AKvnK4HIXcNfChILaxvW1ye6o1Vn62SF/74o79foilv/ZAOrxW5Z/a5If4D2SdUsyZiz9qe0ZVPH8br+zbBEWGBUcpCRp6UjFd/WOMyN5Qo+oGukUUYEz9Leos4sdmsz6bXa/AeBXyH3ifDby+HRNW+9iF2wW8bLkdjt7+tjfMVU4S3MBIFIJrpRpMMRo7gO0yIz43ryQuSiDPxpbdsz9L+NCPB3wRhypH1g6euJrXaU/jmz1IDRc8fIZx9FKJdjgRte5jiJu4eQUTuXs+0+aMphAqhySWwHhHIGdYaKKNkQrC3rraKpzaXSzIaCMsBw+/JB+gPUSkp/mHWNIzly+GGCsg2axh89K0sFJy/t2hCvG39Hu+UnKmrAp24Bjn4LFrKMkpnkV+jr0y0X/rvSDQbHfWNPRSKlAgxmXyvcNyplruwlCKhxMnvEIzRFW0COU+32y5LrwkrPafXjMuWPXqEBcI85teeQiCk8r/lUTyroT1jky5RpWiXoKRBLXYgEhuqaMRCpWDtkQ4x9k7Bc3wJWsU1BHThkq6jjNtCvnOUVW12gTaL9J7JkIEzKMGRztVhLXAFoiDidl+a4j6xOMvePApjp2ZzO+3yPPlK4dC4npEGGjBhnOlIRcyJ4SJ8vnBKS6LKZc9Akx63XVN8yaqlHTDprJYFutVd13ulbRrybR5Km/be+2fSZZ7oyX2pNXLxr+GsqpM9zXd0ukqQ8Tz7Jl0s7gCDU3SqJcdwVzaNw8ip5tgTEKFnERMs6UCtfGMwbCW+7NqcrQtXR+3oBQrj7ZR+TopszGhbdQLKf+vm6PZbjlVRcER9x0RU4dkgu34+qiwn1ASUdN5rtA8za/pvzq8RNq7StqwwpVT1J9Cph/IYBLVWvLt8sI2ZC0mYYnKdFOPmQKHXa2RxdKkzlr0ZrWfmUrLsEtqcBuEp3d3bY2pbJQ8f2UvgyzfS3ZryW1+YloSlb7nAZ0t/FK3hylpEHOv3hQp2b7yuFforap7/PWOkU3LGOEJTYQFEoiDKj/UkdFh3CWSPSt9TzjXrgZkvd8ZuWCG1QEM7kYy/M+buDA4e09tZMhp27/66vtmwWHD5dNUodyimVDqsmMdWSqnDhCbGAE="
+      },
+      {
+        "type": "text",
+        "text": "Got it, noted that you paid. Your calendar isn't connected, so it isn't on one I can write to."
+      }
+    ],
+    "usage": {
+      "input_tokens": 4362,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 250,
+      "output_tokens_details": {
+        "thinking_tokens": 214
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3357
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, names the library story time with its day, time, indoor setting and ages 1 to 3 that fit both children, all grounded in the search result, and includes the page as its own bubble. It stays in English, friendly register, and avoids the soccer, Gmail, calendar, and group chat offers. Minor issue: it says 'Nothing's on your week yet, so it's open' which is slightly awkward phrasing but grounded in the empty lookup_week result. It also ends with a follow-up question, which is acceptable.",
+    "score": 4
+  }
+}

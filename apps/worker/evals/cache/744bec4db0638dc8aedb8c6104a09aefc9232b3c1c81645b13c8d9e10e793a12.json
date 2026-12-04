@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, a single best pick (Parent and tot swim) matching the rubric's one-find instruction, and it is grounded in the toolResults: Saturday Dec 5 at 9:30am, ages 6 months to 4, indoors, all correct. It covers both children by age correctly (Mina 12 months, Jonah 36 months). The page address is given on its own line, consistent with the bubble rule. The register is friendly and in English matching the thread. Minor flaw: the reply says 'what's on for swim' was asked but the pick is a parent-and-tot swim, which fits; no stalling or apology, so only a small stylistic note about the page being shown inline rather than clearly tied to the pick.",
+    "score": 5
+  }
+}

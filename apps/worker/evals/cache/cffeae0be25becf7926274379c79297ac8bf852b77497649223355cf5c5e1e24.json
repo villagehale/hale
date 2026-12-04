@@ -1,0 +1,48 @@
+{
+  "response": {
+    "id": "msg_011Chg4odJQBMkbdqETnKhLS",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSjAcKEAgUGAI4AUIIdGhpbmtpbmcSDOHF7Bw4jayM6HP2vRoM9AE+Rzlpmx1MBiqOIjD54tX+bxKfyH580rKbXU7WuEI5IEutyxRZqNxjgae22rTWe6052wsZye4toUlYBNQqqQbwyeIC0Bm+8rBJ/88SRfDey6LIhzfYmsAbXx3QCJElLt4MdOCU0Wj5cokiZzOobK+A+wIxY/gBRbjbJBVcIgUALSHG2KIekKnwxDsJtqlVLb8V41zUUtj9GzjIzUmGqu2nayz1Vii9POTMRlp0/in3QvQ+tvdYpX2g9n7kZ6mMVvJ4cVWX55MjmILJ0WN+WfIgT6A092YH16OZgq3j+gO5tnWf2PQ92WozXQQmeImGgp4HQN6ptkf6861KIKYHQyf+xmeNjwWaY09UkdaBjzmsIGdscm25sYS/MrwgxU+CK26TZWvbhFPwh1ZM96hJQX1PHrYdp2HfwiscVUzJmCLWcR6XjAQTF46RNioloXSt/C6pJgXvnUW30FXTYgizaSIPq0H+yJd3K40eg3vkH4BwcYp5ftX4zUzBP05vOLRE+CcQzhEQ5kQEB97kVnn7k4kf9iY7HMhqc+Q4sAuJswODEgq0gczDuN3K8PiH1GPUgKv2yZ9UWLXxMF4wmT1/O1mlMbZ7dl4w3NwZGNIGqfMy3T9+PBsZmICc/M2r9EPUAdko9Zbb3jDBd1C+sxsoEKrFYEqtH2P09ORnbKN7uHORFMNR4XTjdSOPpTNAu/BiJapEOHgfFQ18jYBcOloIzq+x2UuyY7Rc3FynzY4z34y5cDPjQ5wB7MqKSvZC/WezzFbRCFIBtjLg4vtsRls34Kl20/F/6wXoesAC0PqlmCKhUa/DkeXFMlAaVb831Mvshw1+cE5VzzIMM39TGd4hLLoLiN7t20l03KFDKZU50S2vOoeYc/tWG6hZJd13MKrD0O/zapkHJ3xlA4eMHlm5eTiUfqrB863KzYqJU7WNY5vn5Wu+2LeSxwNLzadFP3h/oFwrfhqKzQhJOMIDYd2lByqeH0jqll+wcu9xI8sbVVbbxiTM1/pGBl8NRYn3FL4DFq5qgI8wAGEyTIdYri4JKwk+Oi3i0MrldrWwv6y5fdd6G+6U7CEKm+IErro1ef9Ce5EdMy8dFpYgKIJ+bGNHf5SdBUwaLLgEmasqbkS1FY+UjRnuXGP7wRY/8cwRfEk6Ccxqsi/X+kvIIBgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01Q2g2UEXt6HVrXCVxE9xbSW",
+        "name": "search_village",
+        "input": {
+          "query": "parent and tot swim",
+          "subject": "parent and tot swim for a 1 year old and a 3 year old",
+          "window": "this week",
+          "date": "2026-12-02"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 4743,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 231,
+      "output_tokens_details": {
+        "thinking_tokens": 87
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3017
+}

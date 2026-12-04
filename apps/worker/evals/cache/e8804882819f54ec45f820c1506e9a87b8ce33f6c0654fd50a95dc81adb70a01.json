@@ -1,0 +1,47 @@
+{
+  "response": {
+    "id": "msg_011Chg3VTo2xrG1CGMURUm1u",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSjwgKEAgUGAI4AUIIdGhpbmtpbmcSDIKaB1+53MAZTzroFhoMCo/eGqTLtheBqSnNIjAmipohDKgArF3Vc9TVY5Gdt3oQWUo+oDapollWQBv2WelMJrQSsxdVGmuoTvPT1I0qrAfqqaNjn9zD0/mGOFTcjQ+eY9XqU9gn3eTCqTgy272ftChnAlnQFrF26Tq2oxgkm/v25wEX3BLr7S/58itbWnXBUhUmm9pwjNTrEPi/rhL36xcxMNyGAkpSgUGgRcO6tkAPVGZh3actNcBnOnjTTdtQl/28avpttDk4f6Q3q9U9DsUIcGoNiOHktLXqwz10fG6ragIxikHQhiharCG0r1UR1rUjmZUE+gHIYmRlkadRWL6LQ2vRu+wODdMhj7qw8bDewwiQimHwV6Gha4PXWLeGz1mT/rNTcGtqxMtnTVM5RpWDB3uHz65APA02iU2dka2DNnheFkinEegyEylz1kfBvbt60nOcjRY1gxsrzT0sr1yEOzlHmk09Szy4iKx/NPckSXAlwKHlspcWMRZUZIOBEMNijUbTEaRnP95V2BE+PMsC1YXnbwt/borrgx70+he7lAOtyW7V6FNaXtreHEaLb8KGN/ksKEhz1VimGz6aYBcKq4EHeJukXwReHGPZndHXXfnOE3y2bhZNX2rEpaoFjqfofYLW12IMz22WFBxUhKLs0XQ/3Z/q0L7JH0uYgmHtaTMgcqVwxHw7445GiCrF5ri2VGW6iRyAhrjgtdumF2TdmdJ0PBujNdMhrw4WFJmuIgGW7LR/oPke08WH2rn25E8i71229Z8KmCvetmdFCjoCWRfdwAyZUuM7Fk8KGl0kQDSSC4Y1AiEibByqFdQ1uZEbHrTs/fMCuyeURrzeoSPtU6hfxvDvNh+S+n6ShldfijT4Z/TXANZPvzzNO/Vec5IQIyBqE2WWPf3rSSmBP0AFCSlK7j4yK05y7AhMYsPjIOoehcnkEsUvHFqfoBoB1tciyHNZ1+uxd3mVnYDJSlD6n0W+BbpUe44tPteBUY3tu6+DyndxRv5d/Ak3SiJwJEqU5mP8MZgi1HXBAX8L2KsPmdf5QNI7QNSCCsg3TCKVO44k659VjltM7AM8zI1s4NUI1bKjNAYiQ3wMLUdXRvyTjZvzVNizCU+o6I4AKexfeMTTd824HkxxzWaoKaEHXt5uWDYrv0s34i77wI3c6fq/Sr/pJ4iYHItbviLa+Fng4pBlTVoCVSjbNnVXDNjxKUYQDN+ITtpU8bExt/NTxzG6DhlWtEDfY+I4rGerbpWbe4txAwUgTTSHMMqfcVhog5qtM/C8SZWxvwtMOfI0UMlhfZoQ9syPPfZOVAIO4ryaikHl2Y9PyPTdtzXH4etWAroGJU7DN7u0XSQEGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01KZjK4k3qyrkiEW2hss8v8Q",
+        "name": "find_activities",
+        "input": {
+          "subject": "drop-in play for a 1 year old and a 3 year old, Saturday Dec 5, Toronto, morning or late afternoon",
+          "area": "Toronto",
+          "date": "2026-12-05"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 5127,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 5127,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 262,
+      "output_tokens_details": {
+        "thinking_tokens": 120
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3027
+}

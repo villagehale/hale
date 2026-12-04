@@ -1,0 +1,58 @@
+{
+  "response": {
+    "id": "msg_011Chg7gHFny3RPZVVG6DBMH",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS8gUKEAgUGAI4AUIIdGhpbmtpbmcSDKNLAePCH7jNCCBCKxoMPRAzzIiEr8ahaBeHIjB9ht0IvqmMz4FsRPMV75BPJ3ykqb7SLPJEKM+YNdyWFIEQyKEZnFq9vEyMVwyahsEqjwWutFXdxhJI5V7K3HjsAI+eYjz2LPnmR6Omc4eHiL4X48dBNKFKkSty9z5atSXQ8a0HcyWFHq7CLSAUCdRa0f2k2Fl6AHe9pT5h1ptdbTYDc6taDsyHrAaBab2xL8kPjivy2DliCJe36d1SMGYiX40xxhwRZyiyNgpn9n9o3l3lJUBcCvQzHKnwAhD3sIy9trih02TAchTU/1t872NgXA4LgJ0IdFGq/azngYwH7q5o08OVy0tticEHIvdyMNdmz0q5NI20fdpnoRuGG/0hbuOvp4t5B3dn+Of0I0rm9pAlV2r7o5vgR6LuH3gwA4M7pNk5sy7jb9QIGXCrwZlCyJNMxfBEfK46NuJsYZLszrDtcA91S+pCehLHYRCcSSx/ecGxcWAt5RBJqpt0HAwZGxQUabODj08+N2TWRgbSQ3Sro4tIjGR7KOpMLgq6JlX9pMXmEAOwokpWAIorNeJ+3QugBj/Ets9bAtncmFKHHApz6XZvIShVcWqCHs4AdZ+KsDTPw0yMB3BKmYFRsMBm1bFQa5vTXqet5tZX11DzapPH77VLT8ISk5kqUZ1Yxn9FZCs0gdXyHq/ir7PTNQ5BrBQJohCqlhNjtl59PT33ucHB32hg1RK/tuifFwd0kHMAMu7yxi9qc/cWPags2r9mv4wqcvVuAZJXC62JGs38L/BNtFYNEMQsco2jl2457POBcmdduCOSw3XtXCR1fki7X5vJ4FLzJt/agicZKt5H4AliwtCOlfy1Tf3CCRsZkCGKF5FyaPyW+yle9NBdnnv1CTHOaiIubclMtm05QG4lcxFH2qSS0/RUt7Rzy2fQic0Pc8ZQ9IcXtBeTKbfR6DHkmI6kSo5OgS3pS+OxM0xproL3GAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01JCtt4RrFnQYJKR9gJX5NSX",
+        "name": "lookup_week",
+        "input": {
+          "query": "what's on this week"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_012NhAAk8siF9Qhc1pVk2Z1P",
+        "name": "search_village",
+        "input": {
+          "query": "activities for a 1 and 3 year old this week",
+          "window": "this week",
+          "date": "2026-12-02"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 5158,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 203,
+      "output_tokens_details": {
+        "thinking_tokens": 43
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2198
+}
