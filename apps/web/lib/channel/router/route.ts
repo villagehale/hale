@@ -59,7 +59,7 @@ import { acceptedStatus } from '~/lib/channel/ledger';
 import { queueActivityDecisionFromReply } from '~/lib/channel/linq/activity-decision';
 import { sendLinqAppCard } from '~/lib/channel/linq/app-card';
 import { bubbleGaps, sentUnlessThrown } from '~/lib/channel/linq/bubble-gap';
-import { linqFromE164 } from '~/lib/channel/linq/config';
+import { linqFromE164, linqGroupKatVoiceEnabled } from '~/lib/channel/linq/config';
 import { parseCoParentNumberReply } from '~/lib/channel/linq/coparent-invite';
 import {
   linqMessageEditEnabled,
@@ -1525,9 +1525,15 @@ async function routeChannelMessageInner(
     }, LINQ_TYPING_SHOW_DELAY_MS);
     if (typeof typingDelay.unref === 'function') typingDelay.unref();
   }
-  // A 1:1 iMessage turn lit for bubbles (COACH_BUBBLES). Its several messages, the coach's
-  // bubbles or a handler's ordered sends, arrive paced (linq/bubble-gap.ts).
-  const bubblesLit = !inGroup && takesBubbles(route, job) && coachBubblesEnabled(job.family_id);
+  // A 1:1 iMessage turn lit for bubbles (COACH_BUBBLES), or a group iMessage turn
+  // lit for Kat's voice. Its several messages arrive paced (linq/bubble-gap.ts).
+  const groupKatVoice =
+    inGroup &&
+    route.channel === 'imessage' &&
+    route.service === 'iMessage' &&
+    linqGroupKatVoiceEnabled();
+  const bubblesLit =
+    (!inGroup && takesBubbles(route, job) && coachBubblesEnabled(job.family_id)) || groupKatVoice;
   const handlerGaps =
     bubblesLit && route.channel === 'imessage'
       ? bubbleGaps({
@@ -2198,6 +2204,7 @@ async function routeChannelMessageInner(
       unplacedAnswer: natural.status === 'unplaced' ? natural.answer : null,
       audience: inGroup ? 'group' : 'direct',
       replyBubbles: bubblesLit,
+      ...(groupKatVoice ? { groupKatVoice: true } : {}),
       reactions: !inGroup && reactionsLitFor(route, job),
       cardRoute: inGroup ? null : route,
       groupChatId: inGroup && route.channel === 'imessage' ? route.chatId : null,
@@ -2841,6 +2848,8 @@ async function runAgentTurn(
     audience: ChannelTurn['audience'];
     /** The answer may go out as several bubbles (see ChannelTurn.replyBubbles). */
     replyBubbles?: boolean;
+    /** Group Kat voice (see ChannelTurn.groupKatVoice). Set only with replyBubbles. */
+    groupKatVoice?: boolean;
     /** VIL-680 — the coach may choose a tapback (see ChannelTurn.reactions). */
     reactions?: boolean;
     /** VIL-497 — the 1:1 route a card may go to; null on a group turn. */
@@ -3587,6 +3596,7 @@ async function composeReconciledReply(
     audience: ChannelTurn['audience'];
     groupChatId?: string | null;
     replyBubbles?: boolean;
+    groupKatVoice?: boolean;
     reactions?: boolean;
   },
   view: Promise<ReconcileView>,
@@ -3617,6 +3627,7 @@ async function composeReconciledReply(
         audience: args.audience,
         ...(args.groupChatId ? { groupChatId: args.groupChatId } : {}),
         ...(args.replyBubbles ? { replyBubbles: true } : {}),
+        ...(args.groupKatVoice ? { groupKatVoice: true } : {}),
         ...(args.reactions ? { reactions: true } : {}),
       },
       rejected,

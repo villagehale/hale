@@ -419,6 +419,10 @@
     "file": "group-experience-voice.md",
     "sha256": "fe8caaaf6895d8ff9afa467a0aa493009c59b402e306aca6a2ab62ae93a4054e"
   },
+  "group-kat-voice.md": {
+    "file": "group-kat-voice.md",
+    "sha256": "b5b9281d8173c7e72d49ae200b9bad97325b66aabf35f38497947ce8b4c6578f"
+  },
   "group-mention-read.md": {
     "file": "group-mention-read.md",
     "sha256": "903cd9450c97f4828dc7a00ba77927a92444dc1aaa7a0ad7273a4a6dc78f6584"
@@ -778,6 +782,10 @@
   "secret-santa-turn.md": {
     "file": "secret-santa-turn.md",
     "sha256": "d9a2b44c9d7bfbcce55ee986442fb4f9b7a724d3630a30d7aa466a1f6de00039"
+  },
+  "shared-group-answer.md": {
+    "file": "shared-group-answer.md",
+    "sha256": "39d8dc36d55cde6bf16eec509b429d14846f5c9d59a16b2d91919f26b57bc91d"
   },
   "shared-group-list-turn.md": {
     "file": "shared-group-list-turn.md",

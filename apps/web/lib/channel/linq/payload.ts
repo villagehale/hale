@@ -321,7 +321,7 @@ export function parseLinqWebhook(payload: unknown, receivedAtFallback: Date): Li
       messageId,
       chatId,
       senderHandle,
-      text: texts.join('\n'),
+      text: messageText(texts),
       mediaCount: media.length,
       media,
       receivedAt,
@@ -332,6 +332,17 @@ export function parseLinqWebhook(payload: unknown, receivedAtFallback: Date): Li
       ...(typeof data.service === 'string' ? { service: linqChatService(data.service) } : {}),
     },
   };
+}
+
+/** Identical consecutive parts are one sentence. A group post that arrives as the
+ * same text twice must not be stored as the opener repeated. */
+function messageText(texts: readonly string[]): string {
+  const out: string[] = [];
+  for (const text of texts) {
+    if (out.length > 0 && out[out.length - 1]?.trim() === text.trim()) continue;
+    out.push(text);
+  }
+  return out.join('\n');
 }
 
 /** Linq puts every mention on the text part as `mentions`. `is_me` is whether

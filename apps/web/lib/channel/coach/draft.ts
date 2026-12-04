@@ -4,6 +4,7 @@ import { type Database, schema } from '@hale/db';
 import type { ActionType, CalendarPlacementPayload } from '@hale/types';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { calendarInstantsClose, calendarTitlesEqual } from '~/lib/channel/calendar-ask';
+import { linqGroupCalendarPrivateOkEnabled } from '~/lib/channel/linq/config';
 import { linqChatBlindIndex } from '~/lib/crypto/blind-index';
 import { standingCalendarOfferId } from '~/lib/integrations/email-alert-offer';
 import { dedupHashFor, recordVerdict } from '~/lib/pipeline/record';
@@ -184,6 +185,7 @@ async function groupApprovalPlace(
   if (actionType !== 'calendar_add') return 'private_texts';
   const recorded = await recordOrigin(database, familyId, origin);
   if (recorded === 'group_chat_unknown') return null;
+  if (linqGroupCalendarPrivateOkEnabled()) return 'private_texts';
   return approvalSurfaceOf(recorded).surface === 'household_group' ? 'this_group' : 'private_texts';
 }
 

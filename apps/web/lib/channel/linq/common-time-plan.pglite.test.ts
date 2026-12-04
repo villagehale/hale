@@ -47,6 +47,7 @@ beforeEach(() => {
   vi.stubEnv('LINQ_FROM_E164', FROM);
   vi.stubEnv('LINQ_MULTI_FAMILY_GROUPS_ENABLED', 'true');
   vi.stubEnv('LINQ_GROUP_COMMON_TIME_ENABLED', 'true');
+  vi.stubEnv('LINQ_GROUP_CALENDAR_PRIVATE_OK_ENABLED', '');
 });
 
 afterEach(async () => {
@@ -150,7 +151,7 @@ const chatter = () => reading({ intent: 'chatter' });
  * whose own latest line is "can't make it" is out, any other own line is in. The fan-out
  * still applies the own-word rule.
  */
-function planPorts() {
+function planPorts(calendarAsk?: CommonTimePlanPorts['calendarAsk']) {
   const invites: CalendarInviteRequest[] = [];
   const reads: GroupPlanMessage[][] = [];
   const ports: CommonTimePlanPorts = {
@@ -175,6 +176,7 @@ function planPorts() {
     },
     noteWriter: { write: async () => null },
     sendOneToOne: async () => 'failed',
+    ...(calendarAsk ? { calendarAsk } : {}),
   };
   return { ports, invites, reads };
 }
@@ -591,5 +593,36 @@ describe("a family's yes is never lost to a busy chat", () => {
     expect(plan.invites.filter((i) => i.method === 'CANCEL').map((i) => i.familyId)).toEqual([
       ada.familyId,
     ]);
+  });
+
+  it('with private OK on, a pick asks in 1:1 and writes no calendar copy', async () => {
+    vi.stubEnv('LINQ_GROUP_CALENDAR_PRIVATE_OK_ENABLED', 'true');
+    const { ada, priya } = await threeFamilies();
+    const asked: string[] = [];
+    const { reader } = script([ask, pickOffered(1), pickOffered(1)]);
+    const plan = planPorts({
+      async ask(input) {
+        asked.push(input.familyId);
+        return 'asked';
+      },
+    });
+
+    await turn(reader, plan.ports, {
+      id: 'in-1',
+      from: MEI,
+      text: 'when can we all do the zoo?',
+      minutes: 0,
+    });
+    await turn(reader, plan.ports, {
+      id: 'in-2',
+      from: ADA,
+      text: 'the second one works for us',
+      minutes: 5,
+    });
+    await turn(reader, plan.ports, { id: 'in-3', from: PRIYA, text: 'same for us', minutes: 9 });
+
+    expect(await copies()).toEqual([]);
+    expect(plan.invites).toEqual([]);
+    expect([...new Set(asked)].sort()).toEqual([ada.familyId, priya.familyId].sort());
   });
 });
