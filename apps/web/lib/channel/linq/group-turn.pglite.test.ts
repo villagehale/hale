@@ -22,6 +22,7 @@ import { fakeGroupOnboardingComposer } from './group-onboarding-voice-fake';
 import type { GroupTurnReadInput, GroupTurnReader, GroupTurnReading } from './group-turn-reader';
 import { handleLinqInboundRequest } from './inbound';
 import type { ListChatHandles } from './roster';
+import { fakeSharedGroupComposer } from './shared-group-voice-fake';
 
 /**
  * Group onboarding v2, §4: in the family group Hale answers when it is spoken to. A
@@ -305,21 +306,32 @@ describe('a message in the family group', () => {
     expect(audit).toEqual([{ after: { reason: 'group_audience_empty' } }]);
   });
 
-  it('answers nothing while someone in the group has not yet said who they are', async () => {
+  it('answers in the group while someone has not yet said who they are, and does not run the household coach', async () => {
     const { familyId, userId } = await seedClaimedHousehold();
     await seedRoster(familyId, userId, 'roles_proposed', { status: 'asked', confirmedRole: null });
-    const { deps, jobs } = door('addressed');
+    await db.database
+      .update(schema.linqGroupRosters)
+      .set({ askedAt: NOW })
+      .where(eq(schema.linqGroupRosters.chatId, CHAT));
+    const opened = door('addressed');
+    const voice = fakeSharedGroupComposer({
+      body: 'Nothing in this chat for tomorrow yet.',
+    });
+    Object.assign(opened.deps, { sharedGroupVoice: voice });
 
     const response = await handleLinqInboundRequest(
       signed(groupMessage('Hale, is swim still on tomorrow', 'in-asking')),
-      deps,
+      opened.deps,
     );
 
-    expect(await response.json()).toEqual({
-      outcome: 'group_coach_refused',
+    expect(await response.json()).toMatchObject({
+      outcome: 'group_safe_reply',
       reason: 'group_roles_unconfirmed',
     });
-    expect(jobs).toEqual([]);
+    expect(opened.jobs).toEqual([]);
+    expect(opened.sends).toEqual([
+      { chatId: CHAT, text: 'Nothing in this chat for tomorrow yet.' },
+    ]);
   });
 
   it('goes to the coach in a confirmed group of parents', async () => {

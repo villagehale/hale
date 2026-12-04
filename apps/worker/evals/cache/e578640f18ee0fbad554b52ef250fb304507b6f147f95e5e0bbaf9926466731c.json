@@ -1,0 +1,13 @@
+{
+  "value": {
+    "send": true,
+    "line": "Sam, I can't see your calendar or the kids' plans from here, so I can't say what this weekend holds"
+  },
+  "latencyMs": 953,
+  "usage": {
+    "input_tokens": 850,
+    "output_tokens": 47,
+    "cache_read_input_tokens": 1890,
+    "cache_creation_input_tokens": 0
+  }
+}

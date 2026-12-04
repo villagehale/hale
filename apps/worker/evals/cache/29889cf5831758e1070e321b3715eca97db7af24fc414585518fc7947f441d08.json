@@ -1,0 +1,14 @@
+{
+  "value": {
+    "send": true,
+    "before": "Bonjour à tous, je suis Hale, je vous aide à organiser le calendrier des enfants.",
+    "question": "Pouvez-vous me dire qui vous êtes et quel enfant vous accompagnez, chacun dans vos mots ?"
+  },
+  "latencyMs": 1120,
+  "usage": {
+    "input_tokens": 89,
+    "output_tokens": 95,
+    "cache_read_input_tokens": 1889,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "value": {
+    "send": true,
+    "before": "Thanks Jo, good to have you in the chat.",
+    "question": "Sam, is Jo the kids' other parent, as Jo said?"
+  },
+  "latencyMs": 1602,
+  "usage": {
+    "input_tokens": 691,
+    "output_tokens": 56,
+    "cache_read_input_tokens": 1890,
+    "cache_creation_input_tokens": 0
+  }
+}
