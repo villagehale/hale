@@ -404,6 +404,9 @@ const WRITERS: Record<string, { why: string; from?: string }> = {
   'lib/channel/linq/intake-turn.ts#reopenUnsentTurn update smsIntakeSessions': {
     why: 'Clears the provider id on a turn that sent nothing, so the retry can write the reply.',
   },
+  'lib/channel/intake/machine.ts#forgetUnsentProvider update smsIntakeSessions': {
+    why: 'Clears the provider id when provision wrote the family and then no reply, so the retry is not a duplicate.',
+  },
   'lib/channel/intake/first-reply-recovery.ts#claimFirstReplyRecovery update smsIntakeSessions': {
     why: 'State.',
   },
