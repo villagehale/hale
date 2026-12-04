@@ -26,6 +26,7 @@
     "stripe:refund-family": "tsx scripts/stripe-refund-family.ts",
     "signup:stop-plans": "tsx scripts/stop-signup-plans.ts",
     "auto-registration:dry-run": "tsx scripts/auto-registration-dry-run.ts",
+    "signup:journey-matrix": "tsx scripts/signup-journey-matrix.ts",
     "meta:test-purchase": "tsx scripts/meta-test-purchase.ts",
     "clean": "rm -rf .next .turbo *.tsbuildinfo"
   },
