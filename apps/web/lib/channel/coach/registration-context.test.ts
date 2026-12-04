@@ -210,4 +210,56 @@ describe('the coach registration context', () => {
     expect(windows.map((window) => window.town)).toEqual(['Halton Hills']);
     expect(asked).toBe(false);
   });
+
+  it('leaves a live-page city row out unless this family is watching that window', async () => {
+    const catalog = haltonHillsFall();
+    const livePage = {
+      ...catalog,
+      id: 'live-page',
+      cycleLabel: 'Winter 2027',
+      openAt: new Date('2026-12-10T23:43:00.000Z'),
+      residentOpenAt: null,
+      residentPriorityDays: null,
+      notes: 'Read from the live page.',
+    };
+    const withBoth = ports({
+      windows: async () => [catalog, livePage],
+      familyWatchWindowIds: async () => new Set<string>(),
+    });
+
+    const hidden = await loadRegistrationWindows(withBoth, 'fam-1', 'parent-1', TZ, NOW);
+    expect(hidden.map((window) => window.opensFor)).toEqual(['Sep 1, 7:00 a.m.']);
+    expect(JSON.stringify(hidden)).not.toContain('6:43');
+
+    const shown = await loadRegistrationWindows(
+      ports({
+        windows: async () => [catalog, livePage],
+        familyWatchWindowIds: async () => new Set(['live-page']),
+      }),
+      'fam-1',
+      'parent-1',
+      TZ,
+      NOW,
+    );
+    expect(shown.some((window) => window.opensFor.includes('6:43'))).toBe(true);
+
+    let askedOwnCity = false;
+    const onlyCache = await loadRegistrationWindows(
+      ports({
+        windows: async () => [livePage],
+        familyWatchWindowIds: async () => new Set<string>(),
+        ownCity: async () => {
+          askedOwnCity = true;
+          return [OWN_CITY];
+        },
+      }),
+      'fam-1',
+      'parent-1',
+      TZ,
+      NOW,
+    );
+    expect(onlyCache).toEqual([OWN_CITY]);
+    expect(askedOwnCity).toBe(true);
+    expect(JSON.stringify(onlyCache)).not.toContain('6:43');
+  });
 });
