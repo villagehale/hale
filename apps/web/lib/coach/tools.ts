@@ -215,9 +215,9 @@ export function searchVillageTool(
       const resolved = finder ?? createActivityFinder(activityClient);
       let searched: ActivityQuery | null = null;
       const radarRead: ActivityFinder = {
-        async find(query) {
+        async find(query, options) {
           searched = query;
-          return resolved.find(query);
+          return resolved.find(query, options);
         },
       };
       const found = await findFamilyActivities(database, ctx.familyId, {
@@ -239,7 +239,9 @@ export function searchVillageTool(
                 radar: found.picks,
                 needPage,
                 liveSearch: async () => {
-                  const extra = await resolved.find(liveTopUpQuery(query, found.picks, needPage));
+                  const extra = await resolved.find(liveTopUpQuery(query, found.picks, needPage), {
+                    reads: 'parallel',
+                  });
                   if (!extra.found) {
                     console.info(
                       { reason: extra.reason },

@@ -26,6 +26,24 @@ export type WeekFindOutcome =
 /** How long the first-touch turn waits on the week search. The search may keep running. */
 export const WEEK_FIND_BUDGET_MS = 8_000;
 
+/** The shared finder, with its searches side by side. Counts and milliseconds only. */
+async function timedWeekFind(
+  finder: ActivityFinder,
+  query: Parameters<ActivityFinder['find']>[0],
+): Promise<Awaited<ReturnType<ActivityFinder['find']>>> {
+  const started = Date.now();
+  const found = await finder.find(query, { reads: 'parallel' });
+  console.info(
+    {
+      ms: Date.now() - started,
+      outcome: found.found ? 'found' : found.reason,
+      picks: found.found ? found.picks.length : 0,
+    },
+    'intake: week find',
+  );
+  return found;
+}
+
 export async function findThisWeek(input: {
   finder: ActivityFinder | null;
   place: FirstTouchPlace;
@@ -54,7 +72,7 @@ export async function findThisWeek(input: {
     return { lines: [], outcome: 'refused' };
   }
   try {
-    const found = await input.finder.find(query.query);
+    const found = await timedWeekFind(input.finder, query.query);
     if (!found.found) {
       console.info(
         { outcome: found.reason, municipality, town: query.query.town },
@@ -227,7 +245,7 @@ export async function findOneThisWeek(input: {
     return none('refused', town);
   }
   try {
-    const found = await input.finder.find(query.query);
+    const found = await timedWeekFind(input.finder, query.query);
     if (!found.found) {
       console.info(
         { outcome: found.reason, municipality: input.place.municipality, town },

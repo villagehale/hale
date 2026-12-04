@@ -14,7 +14,7 @@ import { parentFacingActivityUrl } from '~/lib/format/http-url';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import { REGISTRATION_PLATFORM_HOST_MARKERS } from '~/lib/signup/plan/towns';
 import type { ActivityQuery } from './deidentify';
-import { namesAVenue, readEvidence } from './evidence';
+import { type GroundingEvidence, namesAVenue, readEvidence } from './evidence';
 
 /**
  * THE WEB-GROUNDED ACTIVITY LANE — what a parent gets when they ask what their child can
@@ -251,6 +251,14 @@ export interface ActivityFindOptions {
   signal?: AbortSignal;
   /** Wall for this search. Absent, the call is the unbudgeted corpus request. */
   budgetMs?: number;
+  /**
+   * Run each search as its own streamed read and wait for the slowest, not the
+   * sum. Absent keeps the one request the activity-finder eval corpus replays
+   * (`max_uses` of every search on a single stream). Intake and the 1:1 find
+   * pass this. The eval file is left on the serial request so its cache stays
+   * valid until that corpus is re-recorded.
+   */
+  reads?: 'parallel';
 }
 
 export interface ActivityFinder {
@@ -626,6 +634,76 @@ export function toPicks(
   return picks;
 }
 
+/**
+ * What the three searches of one find are for. Data on the leg's user message, the
+ * same split the single stream was spending its `max_uses` on: the program, then
+ * its schedule, then registration. A leg with `max_uses: 1` has to be told which
+ * one it holds, or three copies of the first search come back.
+ */
+const SEARCH_FOCUS = ['programme', 'schedule', 'registration'] as const;
+
+function legUserMessage(query: ActivityQuery, index: number, count: number): string {
+  if (count <= 1) return groundUserMessage(query);
+  const focus = SEARCH_FOCUS[index] ?? SEARCH_FOCUS[0];
+  return JSON.stringify({ ...JSON.parse(groundUserMessage(query)), focus });
+}
+
+function dedupeBy<T>(items: readonly T[], key: (item: T) => string): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const item of items) {
+    const id = key(item);
+    if (id === '' || seen.has(id)) continue;
+    seen.add(id);
+    out.push(item);
+  }
+  return out;
+}
+
+function mergeEvidence(parts: readonly GroundingEvidence[]): GroundingEvidence {
+  return {
+    searchResults: parts.reduce((total, part) => total + part.searchResults, 0),
+    pagesRead: parts.reduce((total, part) => total + part.pagesRead, 0),
+    pagesStale: parts.reduce((total, part) => total + part.pagesStale, 0),
+    pagesRefused: parts.reduce((total, part) => total + part.pagesRefused, 0),
+    urlsRead: dedupeBy(
+      parts.flatMap((part) => part.urlsRead),
+      (url) => url,
+    ),
+    pages: dedupeBy(
+      parts.flatMap((part) => part.pages),
+      (page) => page.url,
+    ),
+    searchHits: dedupeBy(
+      parts.flatMap((part) => part.searchHits ?? []),
+      (hit) => hit.url,
+    ),
+    prose: parts
+      .map((part) => part.prose)
+      .filter((prose) => prose !== '')
+      .join('\n'),
+    notes: parts
+      .map((part) => part.notes)
+      .filter((notes) => notes !== '')
+      .join('\n'),
+  };
+}
+
+/**
+ * Before and after for one find's search reads. `serialMs` is what those same
+ * reads would have cost one after another (the single streamed `max_uses`).
+ * `parallelMs` is the wall the parent waited. Counts and milliseconds only.
+ */
+function logSearchReads(perReadMs: readonly number[], parallelMs: number): void {
+  const serialMs = perReadMs.reduce((total, ms) => total + ms, 0);
+  console.info(
+    { reads: perReadMs.length, perReadMs: [...perReadMs], serialMs, parallelMs },
+    'activity lane: search reads',
+  );
+}
+
+type GroundLeg = { ms: number; evidence?: GroundingEvidence; error?: unknown };
+
 /** One full attempt. Returns the picks, or throws an {@link ActivityUnresolvable} naming
  * the phase that failed. Never returns an ungrounded or half-finished find. */
 async function runActivityOnce(
@@ -635,12 +713,14 @@ async function runActivityOnce(
     maxSearches: number;
     maxFetches: number;
     allowReadPass: boolean;
+    reads: 'parallel' | 'serial';
     signal?: AbortSignal;
     budgetSignal?: AbortSignal;
     turnSignal?: AbortSignal;
   },
 ): Promise<ActivityPick[]> {
-  const { maxSearches, maxFetches, allowReadPass, signal, budgetSignal, turnSignal } = attempt;
+  const { maxSearches, maxFetches, allowReadPass, reads, signal, budgetSignal, turnSignal } =
+    attempt;
   let resolved: AgentClient;
   try {
     resolved = client();
@@ -672,41 +752,106 @@ async function runActivityOnce(
   }
 
   // Phase 1 + 2, as one step so the read pass (needsReadPass) can run it again.
-  const groundAndCompose = async (
+  const streamGround = async (
     readPages: boolean,
-  ): Promise<{ picks: ActivityPick[]; searchResults: number; notes: string }> => {
-    // Phase 1 — GROUND. Bounded at MAX_SEARCHES: the provider bills per search, and a cost
-    // nobody can see is the one that runs away.
-    let research: Anthropic.Message;
+    searches: number,
+    fetches: number,
+    userMessage: string,
+  ): Promise<GroundingEvidence> => {
+    // STREAMED. A non-streamed `messages.create` on this web_search turn dies at the
+    // 50s client timeout (ACTIVITY_CLIENT_OPTIONS): the deep lane measured the same
+    // shape at 50,005 ms and 50,021 ms, and the identical request streamed finished
+    // in ~89s with real results (activity/deep.ts, 2026-08-22). Intake's first year
+    // find is that shape — up to three searches, no named venue — and on Linq it
+    // came back `ground_failed`, which the ladder then read as an empty year.
+    // Streaming makes the 50s bound time-to-headers. A throw is still retried once
+    // by {@link createActivityFinder}; a second failure stays `ground_failed`.
+    const groundRequest = {
+      model: pickModel(skill.meta.task),
+      max_tokens: GROUND_MAX_TOKENS,
+      system: cachedSystemBlocks(bodies, '5m', undefined, extras),
+      tools: groundTools(query, readPages, searches, fetches),
+      messages: [{ role: 'user' as const, content: userMessage }],
+    };
     try {
-      // STREAMED. A non-streamed `messages.create` on this web_search turn dies at the
-      // 50s client timeout (ACTIVITY_CLIENT_OPTIONS): the deep lane measured the same
-      // shape at 50,005 ms and 50,021 ms, and the identical request streamed finished
-      // in ~89s with real results (activity/deep.ts, 2026-08-22). Intake's first year
-      // find is that shape — up to three searches, no named venue — and on Linq it
-      // came back `ground_failed`, which the ladder then read as an empty year.
-      // Streaming makes the 50s bound time-to-headers. A throw is still retried once
-      // by {@link createActivityFinder}; a second failure stays `ground_failed`.
-      const groundRequest = {
-        model: pickModel(skill.meta.task),
-        max_tokens: GROUND_MAX_TOKENS,
-        system: cachedSystemBlocks(bodies, '5m', undefined, extras),
-        tools: groundTools(query, readPages, maxSearches, maxFetches),
-        messages: [{ role: 'user' as const, content: groundUserMessage(query) }],
-      };
-      research = await (signal
+      const research = await (signal
         ? resolved.messages.stream(groundRequest, { signal })
         : resolved.messages.stream(groundRequest)
       ).finalMessage();
+      // `new Date()` here rather than a threaded clock: the only thing freshness feeds in
+      // this lane is the count, and the inline leg makes no claim that rests on it.
+      return readEvidence(new Date(), research.content);
     } catch (err) {
       if (stoppedForBudget(budgetSignal, turnSignal)) {
         throw new ActivityUnresolvable('over_budget');
       }
       throw new ActivityUnresolvable('ground_failed', message(err));
     }
-    // `new Date()` here rather than a threaded clock: the only thing freshness feeds in
-    // this lane is the count, and the inline leg makes no claim that rests on it.
-    const evidence = readEvidence(new Date(), research.content);
+  };
+
+  const groundEvidence = async (readPages: boolean): Promise<GroundingEvidence> => {
+    const count = Math.max(1, maxSearches);
+    // One stream with max_uses N runs the searches one after another. The ones
+    // that finished were measured at 16s, 21s and 23s, and the three-search
+    // stream at ~89s (the comment on INLINE_SEARCH_MS). Parallel legs keep the
+    // same number of searches and the wall is the slowest.
+    const parallel = reads === 'parallel' && count > 1;
+    const fetchesForLeg = readPages || namesAVenue(query.subject) ? 1 : 0;
+    const started = Date.now();
+    const legs: GroundLeg[] = parallel
+      ? await Promise.all(
+          Array.from({ length: count }, async (_, index) => {
+            const at = Date.now();
+            try {
+              const evidence = await streamGround(
+                readPages,
+                1,
+                fetchesForLeg,
+                legUserMessage(query, index, count),
+              );
+              return { ms: Date.now() - at, evidence };
+            } catch (error) {
+              return { ms: Date.now() - at, error };
+            }
+          }),
+        )
+      : [
+          await (async () => {
+            const at = Date.now();
+            const evidence = await streamGround(
+              readPages,
+              maxSearches,
+              maxFetches,
+              groundUserMessage(query),
+            );
+            return { ms: Date.now() - at, evidence };
+          })(),
+        ];
+    logSearchReads(
+      legs.map((leg) => leg.ms),
+      Date.now() - started,
+    );
+    const grounded = legs.flatMap((leg) =>
+      leg.evidence && leg.evidence.searchResults > 0 && leg.evidence.notes !== ''
+        ? [leg.evidence]
+        : [],
+    );
+    if (grounded.length > 0) return mergeEvidence(grounded);
+    const failure = legs.find((leg) => leg.error !== undefined)?.error;
+    if (failure instanceof ActivityUnresolvable) throw failure;
+    if (failure !== undefined) {
+      throw new ActivityUnresolvable('ground_failed', message(failure));
+    }
+    const emptyNotes = legs.some((leg) => leg.evidence && leg.evidence.searchResults > 0);
+    throw new ActivityUnresolvable('not_grounded', emptyNotes ? 'empty_research' : undefined);
+  };
+
+  const groundAndCompose = async (
+    readPages: boolean,
+  ): Promise<{ picks: ActivityPick[]; searchResults: number; notes: string }> => {
+    // Phase 1 — GROUND. Bounded at MAX_SEARCHES: the provider bills per search, and a cost
+    // nobody can see is the one that runs away.
+    const evidence = await groundEvidence(readPages);
     if (evidence.searchResults === 0) throw new ActivityUnresolvable('not_grounded');
     // SEARCH RESULTS ARE NOT RESEARCH. A grounding turn can spend its whole token budget on
     // the results themselves and never write the summary — 24 real results and an empty
@@ -838,6 +983,7 @@ export function createActivityFinder(client: () => AgentClient): ActivityFinder 
               maxSearches,
               maxFetches,
               allowReadPass,
+              reads: options?.reads === 'parallel' ? 'parallel' : 'serial',
               signal,
               budgetSignal,
               turnSignal: options?.signal,
