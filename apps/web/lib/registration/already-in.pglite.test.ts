@@ -31,6 +31,12 @@ const OPEN = new Date('2026-12-08T20:00:00.000Z');
 const TICK = new Date('2026-12-08T19:50:00.000Z');
 /** Far enough out that neither ladder leg nor reminder is due on the tick above. */
 const LATER = new Date('2026-12-29T20:00:00.000Z');
+/** Same East York winter morning, a later clock: the parent-asked recreation watch. */
+const ASKED_OPEN = new Date('2026-12-08T23:00:00.000Z');
+/** Same season and district, a different child, so it is a different opening. */
+const CHILD_OPEN = new Date('2026-12-15T20:00:00.000Z');
+/** After the parent-asked T-1h, still that afternoon, so a scheduled reminder would send. */
+const ASKED_TICK = new Date('2026-12-08T22:10:00.000Z');
 const SAID_AT = new Date('2026-12-03T20:08:00.000Z');
 const PAGE = 'https://www.toronto.ca/explore-enjoy/recreation/registration/';
 const MODEL_REPLY = 'That one is done.\nI stopped the Tuesday registration reminder.';
@@ -85,12 +91,16 @@ function clockState(openAt: Date, outcome: 'registered' | null) {
   };
 }
 
-async function seedWindow(district: string, openAt: Date): Promise<string> {
+async function seedWindow(
+  district: string,
+  openAt: Date,
+  programDomain: 'swim' | 'rec_program' | 'camp' = 'swim',
+): Promise<string> {
   const [row] = await db.database
     .insert(schema.registrationWindows)
     .values({
       municipality: 'toronto',
-      programDomain: 'swim',
+      programDomain,
       cycleLabel: 'Winter 2027',
       district,
       openAt,
@@ -104,6 +114,7 @@ async function seedWindow(district: string, openAt: Date): Promise<string> {
 async function seedSequence(
   windowId: string,
   outcome: 'registered' | null = null,
+  options: { parentAsked?: boolean; childId?: string | null } = {},
 ): Promise<string> {
   const [event] = await db.database
     .insert(schema.events)
@@ -120,7 +131,7 @@ async function seedSequence(
       eventId: event?.id as string,
       familyId,
       actionType: 'registration_reminder',
-      payload: { parentAsked: true },
+      payload: { parentAsked: options.parentAsked ?? true },
       userVisibleState: 'autonomous',
       reviewerVerdict: 'approved',
       executedAt: new Date('2026-12-03T15:00:00.000Z'),
@@ -131,6 +142,7 @@ async function seedSequence(
     .values({
       familyId,
       windowId,
+      childId: options.childId ?? null,
       parentUserId,
       actionId: action?.id as string,
       outcome,
@@ -329,6 +341,92 @@ describe('already registered stops the watch', () => {
       ]),
     );
 
+    const { deps, transport } = ports();
+    const sequenceTick = await runRegistrationSequenceCron(db.database, deps, TICK);
+    expect(sequenceTick.sent).toBe(0);
+    expect(transport.bodies()).toEqual([]);
+  });
+
+  it('stops every watch on that opening, including one the parent asked for', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubEnv('LOOP_SEND_ENABLED', 'true');
+    const [sibling] = await db.database
+      .insert(schema.children)
+      .values({
+        familyId,
+        name: 'Bea',
+        dateOfBirth: '2022-06-01',
+        dobPrecision: 'exact',
+      })
+      .returning({ id: schema.children.id });
+    const seededWindow = await seedWindow('toronto_east_york', OPEN, 'swim');
+    const askedWindow = await seedWindow('toronto_east_york', ASKED_OPEN, 'rec_program');
+    const laterWindow = await seedWindow('north_york', LATER, 'swim');
+    const childWindow = await seedWindow('toronto_east_york', CHILD_OPEN, 'camp');
+    const seeded = await seedSequence(seededWindow, null, { parentAsked: false });
+    const asked = await seedSequence(askedWindow, null, { parentAsked: true });
+    const later = await seedSequence(laterWindow);
+    const child = await seedSequence(childWindow, null, { childId: sibling?.id ?? null });
+    const seededEvent = await seedReminderHooks(OPEN);
+    const askedEvent = await seedReminderHooks(ASKED_OPEN);
+    const laterEvent = await seedReminderHooks(LATER);
+    const childEvent = await seedReminderHooks(CHILD_OPEN);
+
+    const verdict = await registrationAlreadyInHandler(
+      scripted(async (input) => {
+        expect(JSON.stringify(input)).not.toContain('http');
+        const opening = input.watches.find(
+          (watch) => watch.watchIds.includes(seeded) && watch.watchIds.includes(asked),
+        );
+        expect(opening?.watchIds.sort()).toEqual([seeded, asked].sort());
+        expect(opening?.what).toContain('swim lessons');
+        expect(opening?.what).toContain('recreation programs');
+        expect(opening?.child).toBeNull();
+        expect(input.watches.find((watch) => watch.watchIds.includes(later))?.watchIds).toEqual([
+          later,
+        ]);
+        expect(input.watches.find((watch) => watch.id === child)).toMatchObject({
+          child: 'Bea',
+          watchIds: [child],
+        });
+        return {
+          alreadyIn: true,
+          watchIds: [opening?.id ?? ''],
+          reply: MODEL_REPLY,
+        } satisfies AlreadyInReading;
+      }),
+    ).handle(
+      db.database,
+      turn('just to be clear, we already registered for the city swim lessons'),
+    );
+
+    expect(verdict).toMatchObject({ claimed: true, reply: MODEL_REPLY });
+    expect(verdict.claimed && verdict.reply).not.toMatch(/want me to cancel/i);
+    expect(verdict.claimed && verdict.reply).not.toMatch(/\?/);
+    expect(await outcomeOf(seeded)).toBe('registered');
+    expect(await outcomeOf(asked)).toBe('registered');
+    expect(await outcomeOf(later)).toBeNull();
+    expect(await outcomeOf(child)).toBeNull();
+    for (const eventRef of [seededEvent, askedEvent]) {
+      expect(await remindersFor(eventRef)).toEqual(
+        expect.arrayContaining([
+          { offset: '-P1D', status: 'suppressed', suppressReason: 'already_registered' },
+          { offset: '-PT1H', status: 'suppressed', suppressReason: 'already_registered' },
+        ]),
+      );
+    }
+    for (const eventRef of [laterEvent, childEvent]) {
+      expect(await remindersFor(eventRef)).toEqual(
+        expect.arrayContaining([
+          { offset: '-P1D', status: 'scheduled', suppressReason: null },
+          { offset: '-PT1H', status: 'scheduled', suppressReason: null },
+        ]),
+      );
+    }
+
+    const reminderTick = await runReminderCron(db.database, defaultReminderRunDeps(), ASKED_TICK);
+    expect(reminderTick.fired).toBe(0);
     const { deps, transport } = ports();
     const sequenceTick = await runRegistrationSequenceCron(db.database, deps, TICK);
     expect(sequenceTick.sent).toBe(0);

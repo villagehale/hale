@@ -1,6 +1,6 @@
 import { type Database, type RegistrationWindow, schema } from '@hale/db';
 import { ageInMonths } from '@hale/types';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { f14EnabledFor } from '~/lib/channel/f14';
 import { readWindows } from '~/lib/channel/intake/radar';
 import { townLabel } from '~/lib/channel/intake/radar-voice';
@@ -78,6 +78,23 @@ export interface RegistrationContextPorts {
    * season is never two sources. Per parent: whether a tell is waiting is this parent's.
    */
   ownCity(familyId: string, parentUserId: string, now: Date): Promise<RegistrationWindowContext[]>;
+  /**
+   * Window ids this family has a live watch on. A row remembered from the city's
+   * live page is a shared cache. It is offered only when this family is watching
+   * that window. Absent, every window the reader returned is offered.
+   */
+  familyWatchWindowIds?(familyId: string): Promise<ReadonlySet<string>>;
+}
+
+/** The note `rememberLiveWindows` writes on a city-wide cache row. */
+const LIVE_PAGE_NOTE = 'Read from the live page.';
+
+function windowsForThisFamily(
+  windows: RegistrationWindow[],
+  watched: ReadonlySet<string> | null,
+): RegistrationWindow[] {
+  if (watched === null) return windows;
+  return windows.filter((window) => window.notes !== LIVE_PAGE_NOTE || watched.has(window.id));
 }
 
 /** The hand-verified windows this family can still act on. Empty with no area on file. */
@@ -110,7 +127,15 @@ export async function loadRegistrationWindows(
   timeZone: string,
   now: Date,
 ): Promise<RegistrationWindowContext[]> {
-  const matches = await matchHandWindows(ports, familyId, now);
+  const watched = ports.familyWatchWindowIds ? await ports.familyWatchWindowIds(familyId) : null;
+  const matches = await matchHandWindows(
+    {
+      ...ports,
+      windows: async (area) => windowsForThisFamily(await ports.windows(area), watched),
+    },
+    familyId,
+    now,
+  );
   if (matches.length === 0) return ports.ownCity(familyId, parentUserId, now);
 
   const watching = ports.watching(familyId);
@@ -168,5 +193,17 @@ export function productionRegistrationContextPorts(database: Database): Registra
         );
         return [];
       }),
+    familyWatchWindowIds: async (familyId) => {
+      const rows = await database
+        .select({ windowId: schema.registrationSequences.windowId })
+        .from(schema.registrationSequences)
+        .where(
+          and(
+            eq(schema.registrationSequences.familyId, familyId),
+            isNull(schema.registrationSequences.outcome),
+          ),
+        );
+      return new Set(rows.flatMap((row) => (row.windowId === null ? [] : [row.windowId])));
+    },
   };
 }

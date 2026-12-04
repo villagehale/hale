@@ -1,6 +1,7 @@
 import type { AgentClient } from '@hale/agent';
 import { pickLane } from '@hale/agent';
 import { type Database, type ProgramDomain, householdFamilyEvent, schema } from '@hale/db';
+import { TEENAGER_START_MONTHS, ageInMonths } from '@hale/types';
 import { and, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
 import { z } from 'zod';
 import { noteTaskCompleted } from '~/lib/analytics/product-hooks';
@@ -14,6 +15,7 @@ import {
 } from '~/lib/loop/reminders/schedule';
 import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
 import { forceToolJson } from '~/lib/pipeline/structured';
+import { torontoDistrictName } from '~/lib/registration/fsa-municipalities';
 import { recordRegistrationOutcome } from './sequence/reply';
 import { PROGRAM_DOMAIN_LABEL } from './sequence/shortlist';
 
@@ -22,7 +24,8 @@ import { PROGRAM_DOMAIN_LABEL } from './sequence/shortlist';
  *
  * The check-in matcher only files an exact word once the morning has opened, so a
  * parent who is already in never sets the outcome and both crons still send. This
- * read runs on any wording, in any language. Code stops only ids it handed over.
+ * read runs on any wording, in any language. Watches for the same opening are one
+ * group. Code stops only the ids it handed over for the openings the read named.
  * A failed read cancels nothing and sends nothing: the coach answers the turn.
  */
 
@@ -33,9 +36,28 @@ const ALREADY_IN_TOOL_DESCRIPTION =
   'Return whether the parent is already registered or got in for one of these watches.';
 
 export interface AlreadyInWatch {
+  /** The id to return for this opening. One of `watchIds`. */
+  id: string;
+  /** Town, season, and program kind. Several kinds share one opening. */
+  what: string;
+  /** When it opens, or null. The earliest clock when the reminders disagree. */
+  opensAt: string | null;
+  /** The child, or null for the household. A 13+ child's name is not included. */
+  child: string | null;
+  /** Every armed sequence on this opening. These are the only ids code may stop. */
+  watchIds: string[];
+}
+
+/** One armed sequence, before openings are grouped. */
+export interface OpeningMember {
   id: string;
   what: string;
   opensAt: string | null;
+  child: string | null;
+  childId: string | null;
+  municipality: string | null;
+  cycleLabel: string | null;
+  district: string | null;
 }
 
 export interface AlreadyInReadInput {
@@ -71,18 +93,96 @@ const ALREADY_IN_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-/** Ids the read named that are actually armed. A failed or negative read stops nothing. */
+/**
+ * A name for the prompt, or null. A teenager's name stays off the read: the opening
+ * is still its own group, keyed by the child, so it is not stopped with a sibling's.
+ */
+export function childForPrompt(
+  child: { name: string; dateOfBirth: string } | null,
+  now: Date,
+): string | null {
+  if (child === null) return null;
+  if (ageInMonths(child.dateOfBirth, now) >= TEENAGER_START_MONTHS) return null;
+  return child.name;
+}
+
+/**
+ * Same opening: one child (or the household), one municipality, one season, one
+ * district. Program kind and clock are not part of it, so a seeded swim watch and
+ * the recreation watch a parent asked to be reminded about stop together. A link
+ * with no municipality stays its own opening. A different district, season, or
+ * child does not join.
+ */
+function openingKey(
+  member: Pick<OpeningMember, 'id' | 'childId' | 'municipality' | 'cycleLabel' | 'district'>,
+): string {
+  if (!member.municipality || !member.cycleLabel) return `watch|${member.id}`;
+  return [
+    'window',
+    member.childId ?? '',
+    member.municipality,
+    member.cycleLabel,
+    member.district ?? '',
+  ].join('|');
+}
+
+function byId(a: { id: string }, b: { id: string }): number {
+  if (a.id < b.id) return -1;
+  if (a.id > b.id) return 1;
+  return 0;
+}
+
+/** One prompt row per opening. The representative id is the first member id. */
+export function groupWatchesByOpening(members: readonly OpeningMember[]): AlreadyInWatch[] {
+  const groups = new Map<string, OpeningMember[]>();
+  for (const member of members) {
+    const key = openingKey(member);
+    const list = groups.get(key);
+    if (list) list.push(member);
+    else groups.set(key, [member]);
+  }
+  const openings: AlreadyInWatch[] = [];
+  for (const group of groups.values()) {
+    const sorted = [...group].sort(byId);
+    const what = [...new Set(sorted.map((member) => member.what))].join('; ');
+    let opensAt: string | null = null;
+    for (const member of sorted) {
+      if (member.opensAt === null) continue;
+      if (opensAt === null || member.opensAt < opensAt) opensAt = member.opensAt;
+    }
+    openings.push({
+      id: sorted[0]?.id ?? '',
+      what,
+      opensAt,
+      child: sorted[0]?.child ?? null,
+      watchIds: sorted.map((member) => member.id),
+    });
+  }
+  openings.sort(byId);
+  return openings;
+}
+
+/**
+ * Every watch id on an opening the read named. Naming the opening id or any member
+ * stops the whole handed list. An unknown id, a failed read, or a negative read
+ * stops nothing.
+ */
 export function watchesToStop(
-  armedIds: ReadonlySet<string>,
+  openings: readonly AlreadyInWatch[],
   reading: AlreadyInReading | null,
 ): string[] {
   if (reading === null || reading.alreadyIn !== true) return [];
+  const named = new Set(reading.watchIds);
   const seen = new Set<string>();
   const ids: string[] = [];
-  for (const id of reading.watchIds) {
-    if (!armedIds.has(id) || seen.has(id)) continue;
-    seen.add(id);
-    ids.push(id);
+  for (const opening of openings) {
+    const handed = new Set([opening.id, ...opening.watchIds]);
+    if (![...named].some((id) => handed.has(id))) continue;
+    for (const id of opening.watchIds) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      ids.push(id);
+    }
   }
   return ids;
 }
@@ -165,11 +265,7 @@ interface ArmedWindow {
   cycleLabel: string;
 }
 
-interface ArmedWatch {
-  id: string;
-  what: string;
-  opensAt: string | null;
-  openInstants: number[];
+interface ArmedWatch extends OpeningMember {
   window: ArmedWindow | null;
 }
 
@@ -185,34 +281,43 @@ function watchWhat(row: {
   municipality: string | null;
   programDomain: string | null;
   cycleLabel: string | null;
+  district: string | null;
 }): string {
   if (!row.municipality || !row.programDomain || !row.cycleLabel) return 'a registration page';
   const domain = Object.hasOwn(PROGRAM_DOMAIN_LABEL, row.programDomain)
     ? PROGRAM_DOMAIN_LABEL[row.programDomain as ProgramDomain]
     : row.programDomain;
-  return `${placeName(row.municipality)} ${row.cycleLabel} ${domain}`;
+  const place = torontoDistrictName(row.district) ?? placeName(row.municipality);
+  return `${place} ${row.cycleLabel} ${domain}`;
 }
 
-/** Sequences with no outcome yet. The model sees the id and what opens, never a URL. */
+/** Sequences with no outcome yet. The model sees the opening, never a URL. */
 export async function loadArmedWatches(
   database: Database,
   familyId: string,
+  now: Date,
 ): Promise<ArmedWatch[]> {
   const rows = await database
     .select({
       id: schema.registrationSequences.id,
+      childId: schema.registrationSequences.childId,
       courseOpensAt: schema.registrationSequences.courseOpensAt,
       windowId: schema.registrationWindows.id,
       openAt: schema.registrationWindows.openAt,
       municipality: schema.registrationWindows.municipality,
       programDomain: schema.registrationWindows.programDomain,
       cycleLabel: schema.registrationWindows.cycleLabel,
+      district: schema.registrationWindows.district,
+      childName: schema.children.name,
+      childDob: schema.children.dateOfBirth,
+      childFamilyId: schema.children.familyId,
     })
     .from(schema.registrationSequences)
     .leftJoin(
       schema.registrationWindows,
       eq(schema.registrationWindows.id, schema.registrationSequences.windowId),
     )
+    .leftJoin(schema.children, eq(schema.children.id, schema.registrationSequences.childId))
     .where(
       and(
         eq(schema.registrationSequences.familyId, familyId),
@@ -222,9 +327,6 @@ export async function loadArmedWatches(
 
   return rows.map((row) => {
     const opens = row.courseOpensAt ?? row.openAt;
-    const openInstants = [row.courseOpensAt, row.openAt]
-      .filter((instant): instant is Date => instant !== null)
-      .map((instant) => instant.getTime());
     const window =
       row.windowId && row.municipality && row.programDomain && row.cycleLabel
         ? {
@@ -238,8 +340,17 @@ export async function loadArmedWatches(
       id: row.id,
       what: watchWhat(row),
       opensAt: opens ? opens.toISOString() : null,
-      openInstants,
       window,
+      childId: row.childId,
+      child: childForPrompt(
+        row.childFamilyId === familyId && row.childName && row.childDob
+          ? { name: row.childName, dateOfBirth: row.childDob }
+          : null,
+        now,
+      ),
+      municipality: row.municipality,
+      cycleLabel: row.cycleLabel,
+      district: row.district,
     };
   });
 }
@@ -473,23 +584,22 @@ export interface AlreadyInTurn {
 }
 
 /**
- * Stop the watches the read named, then return the model's line. Claimed false
- * leaves the turn to the next handler: no outcome, no reminder change, no text.
+ * Stop every watch on the openings the read named, then return the model's line.
+ * Claimed false leaves the turn to the next handler: no outcome, no reminder
+ * change, no text.
  */
 export async function handleAlreadyIn(
   database: Database,
   input: { familyId: string; parentUserId: string; body: string; now: Date },
   reader: AlreadyInReader,
 ): Promise<AlreadyInTurn | { claimed: false }> {
-  const armed = await loadArmedWatches(database, input.familyId);
+  const armed = await loadArmedWatches(database, input.familyId, input.now);
   if (armed.length === 0) return { claimed: false };
+  const openings = groupWatchesByOpening(armed);
 
   let reading: AlreadyInReading | null = null;
   try {
-    reading = await reader.read({
-      message: input.body,
-      watches: armed.map((watch) => ({ id: watch.id, what: watch.what, opensAt: watch.opensAt })),
-    });
+    reading = await reader.read({ message: input.body, watches: openings });
   } catch (err) {
     console.error(
       {
@@ -500,12 +610,13 @@ export async function handleAlreadyIn(
     );
     return { claimed: false };
   }
-  const ids = watchesToStop(new Set(armed.map((watch) => watch.id)), reading);
+  const ids = watchesToStop(openings, reading);
   if (ids.length === 0) return { claimed: false };
 
-  const chosen = new Set(ids);
-  for (const watch of armed) {
-    if (!chosen.has(watch.id)) continue;
+  const byId = new Map(armed.map((watch) => [watch.id, watch]));
+  for (const id of ids) {
+    const watch = byId.get(id);
+    if (!watch) continue;
     await recordRegistered(database, { ...input, watch });
   }
   await cancelReminderHooksForRegistered(database, input.familyId, input.parentUserId, input.now);

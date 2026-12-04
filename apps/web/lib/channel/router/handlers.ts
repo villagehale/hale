@@ -1045,9 +1045,10 @@ export function sequenceReplyHandler(
  * the check-in window.
  *
  * The registration handler above only files an exact word once the morning has
- * opened. This one asks the model, stops that watch, and sends the model's own
- * line. `detects` stays false on purpose: a side turn that merely looks like a
- * question must not be taken off the real turn, and this read is not free.
+ * opened. This one asks the model, stops every watch on that opening, and sends
+ * the model's own line. `detects` stays false on purpose: a side turn that merely
+ * looks like a question must not be taken off the real turn, and this read is not
+ * free.
  * A failed read claims nothing, so the coach answers.
  */
 export function registrationAlreadyInHandler(
