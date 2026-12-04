@@ -116,7 +116,7 @@ import type { TextStartJoinOutcome } from '~/lib/text-start/join';
 import { rememberTextStart } from '~/lib/text-start/store';
 import { recordActivityOffers, withSourceUrl } from '~/lib/village/live';
 import { groupsFromFindBody } from './activity-map';
-import { type IntakeAnswerComposer, OWED_LINES } from './answer';
+import { type IntakeAnswerComposer, type IntakeRegistrationAsk, OWED_LINES } from './answer';
 import { acceptCalendarDate } from './calendar-date';
 import {
   type RevokedChannelOwner,
@@ -182,6 +182,7 @@ import { intakePhotoReadEnabled } from './intake-photo';
 import type { ReplyIntent, ReplyIntentReader } from './intent';
 import { keepKidActivities } from './kid-activity-facts';
 import { keepKidProfiles } from './kid-profile-facts';
+import { intakeAsksLiveOpening } from './live-registration';
 import { type NumberOrigin, sourceCodeIsQr } from './number-origin';
 import {
   type CoparentGroupMode,
@@ -1343,6 +1344,51 @@ async function sendAndRecord(
   return { transcript: [...transcript, entry], channelMessageId: null };
 }
 
+/**
+ * VIL-943. The live opening when this text asks for the city's registration date.
+ * Null when it does not, or the page was not read. A composer without the read
+ * names that absence instead of pretending the date is unposted.
+ */
+async function intakeRegistrationOpening(
+  deps: IntakeDeps,
+  input: IntakeRegistrationAsk,
+): Promise<string | null> {
+  const postal = input.postalCode?.trim() || null;
+  const read = deps.answerComposer.registrationAnswer;
+  if (!read) {
+    if (postal && intakeAsksLiveOpening(input.parentWords, postal)) {
+      console.info({ skipped: 'not_configured' }, 'intake registration: live read not configured');
+    }
+    return null;
+  }
+  return read({ ...input, postalCode: postal });
+}
+
+/** The opening, then the page on its own. iMessage lifts the one link into a preview
+ * bubble; every other channel sends the page as its own message. */
+async function sendIntakeRegistration(
+  database: Database,
+  ctx: SendContext,
+  body: string,
+  deps: IntakeDeps,
+  transcript: TranscriptEntry[],
+): Promise<{ transcript: TranscriptEntry[]; channelMessageId: string | null }> {
+  if (ctx.pipe.channel === 'imessage') {
+    return sendAndRecord(database, ctx, body, deps, transcript);
+  }
+  let current = transcript;
+  let channelMessageId: string | null = null;
+  for (const part of body
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)) {
+    const sent = await sendAndRecord(database, ctx, part, deps, current);
+    current = sent.transcript;
+    channelMessageId = sent.channelMessageId;
+  }
+  return { transcript: current, channelMessageId };
+}
+
 /** Record an inbound. Same pre/post-provisioning split as {@link sendAndRecord};
  * returns the channel_messages id when there was one to write (the consent evidence
  * points at it). */
@@ -1494,6 +1540,8 @@ async function offScriptReply(
 ): Promise<{
   body: string;
   source: 'composed' | 'safety' | 'identity';
+  /** The city's live opening: send the page as its own message. */
+  registration?: true;
   held?: HealthHeld;
   /** A crisis reply: its send takes the reply mark, so a held copy is not answered again. */
   crisis?: true;
@@ -1517,6 +1565,8 @@ async function offScriptReply(
   const outcome = await deps.answerComposer.compose({
     ...composeArgs,
     regionToken: placed?.token ?? null,
+    familyId: page.familyId,
+    parentUserId: page.parentUserId,
   });
   if (outcome.status === 'mental_crisis') {
     // The answer model saw a crisis the reader did not. The same facts-only writer and
@@ -1567,7 +1617,13 @@ async function offScriptReply(
     }
     return { body: written, source: 'safety' };
   }
-  if (outcome.status === 'answered') return { body: outcome.body, source: 'composed' };
+  if (outcome.status === 'answered') {
+    return {
+      body: outcome.body,
+      source: 'composed',
+      ...(outcome.registration ? { registration: true as const } : {}),
+    };
+  }
   // VIL-326 / VIL-327: unavailable / empty must not fall back to the greet or
   // the pending ask alone when they asked a real question. Safety stays above.
   // #868: the not-posted / no-source / cheer-up lines are the model's words now, and
@@ -2400,6 +2456,8 @@ async function deliverColdStartWeek(
     checklist: OnboardingChecklist;
     voiced: string | null;
     stalePlaceAsk: boolean;
+    /** Already sent this turn, when the page was read. Null when it was not. */
+    registrationOpening: string | null;
   },
 ): Promise<{ transcript: TranscriptEntry[]; sent: boolean }> {
   const found = await findOneThisWeek({
@@ -2419,6 +2477,7 @@ async function deliverColdStartWeek(
     ),
     children: friendChildren(args.collected.children),
     checklist: args.checklist,
+    ...(args.registrationOpening ? { registrationOpening: args.registrationOpening } : {}),
   };
   let prose = '';
   if (found.outcome === 'found' && found.line) {
@@ -2578,6 +2637,29 @@ async function friendOnboardingTurn(
     connectCalendar: priorGiven?.connectCalendar ?? null,
     connectGmail: priorGiven?.connectGmail ?? null,
   };
+  const postalNow = session.collected.postalCode ?? place?.postalCode ?? place?.areaCoarse ?? null;
+  // Undefined: no postal yet, so a later provision may still read the page.
+  // Null: this turn already asked the page and it had nothing to send.
+  let registrationOpening: string | null | undefined;
+  if (postalNow) {
+    registrationOpening = await intakeRegistrationOpening(deps, {
+      parentWords: inbound.body,
+      postalCode: postalNow,
+      language,
+      now,
+      familyId: session.familyId,
+      parentUserId: session.userId,
+    });
+    if (registrationOpening) {
+      ({ transcript } = await sendIntakeRegistration(
+        database,
+        ctx,
+        registrationOpening,
+        deps,
+        transcript,
+      ));
+    }
+  }
   const spoken = await friendSpeak(
     deps,
     { transcript, door: ctx.pipe },
@@ -2603,6 +2685,7 @@ async function friendOnboardingTurn(
         ...(priorGiven?.coarseCodeAsked ? { coarseCodeAsked: true } : {}),
         ...(priorGiven?.placeDeclined ? { placeDeclined: true } : {}),
         ...kidActivitiesFor(priorGiven, ctx.pipe.isGroup),
+        ...(registrationOpening ? { registrationOpening } : {}),
       },
     ),
     {
@@ -2655,7 +2738,13 @@ async function friendOnboardingTurn(
         now,
       },
       deps,
-      { collected, children, location: settled.location, transcript },
+      {
+        collected,
+        children,
+        location: settled.location,
+        transcript,
+        registrationOpening,
+      },
     );
   }
   if (planV2 && settled && nextPlace) {
@@ -2669,6 +2758,7 @@ async function friendOnboardingTurn(
       checklist: { ...checklist, postal: true, kids: true, ages: false },
       voiced: stalePlaceAsk ? null : friendOutbound(spoken),
       stalePlaceAsk,
+      registrationOpening: registrationOpening ?? null,
     });
     if (preview.sent) {
       await saveSession(
@@ -2745,7 +2835,13 @@ async function friendOnboardingTurn(
         now,
       },
       deps,
-      { collected, children: partial, location: settled.location, transcript },
+      {
+        collected,
+        children: partial,
+        location: settled.location,
+        transcript,
+        registrationOpening,
+      },
     );
   }
   const stuck =
@@ -3089,10 +3185,30 @@ async function friendColdTurn(
     transcript: TranscriptEntry[];
     channelMessageId: string | null;
   } | null = null;
+  const registrationOpening = await intakeRegistrationOpening(deps, {
+    parentWords: inbound.body,
+    postalCode: session.collected.postalCode,
+    language,
+    now,
+    familyId,
+    parentUserId: userId,
+  });
+  if (registrationOpening) {
+    const recordedReg = await recordInbound(database, ctx, inbound, session.transcript);
+    const sent = await sendIntakeRegistration(
+      database,
+      ctx,
+      registrationOpening,
+      deps,
+      recordedReg.transcript,
+    );
+    alreadyRecorded = { transcript: sent.transcript, channelMessageId: sent.channelMessageId };
+  }
+  const heardTranscript = alreadyRecorded?.transcript ?? session.transcript;
   if (progress.findDelivered === false) {
     const owed = await friendSpeak(
       deps,
-      { transcript: session.transcript, door: ctx.pipe },
+      { transcript: heardTranscript, door: ctx.pipe },
       friendFields('find_show', language, friendAddress(ctx), {
         parentWords: inbound.body,
         placeLabel:
@@ -3111,6 +3227,7 @@ async function friendColdTurn(
         now,
         timeZone,
         ...coparentFact,
+        ...(registrationOpening ? { registrationOpening } : {}),
       }),
       {
         pageScope: familyId,
@@ -3123,19 +3240,20 @@ async function friendColdTurn(
     }
     if (await handedOff()) return { status: 'duplicate' };
     if (owed.source === 'unsent') {
-      await recordInbound(database, ctx, inbound, session.transcript);
+      if (!alreadyRecorded) await recordInbound(database, ctx, inbound, session.transcript);
       await saveSession(database, session, { lastProviderId: inbound.providerId }, now);
       return { status: 'first_touch_unsent', reason: unsentReason(owed) };
     }
     const bubbles = owed.bubbles.filter((bubble) => bubble.trim().length > 0);
     if (bubbles.length === 0) {
-      await recordInbound(database, ctx, inbound, session.transcript);
+      if (!alreadyRecorded) await recordInbound(database, ctx, inbound, session.transcript);
       await saveSession(database, session, { lastProviderId: inbound.providerId }, now);
       return { status: 'first_touch_unsent', reason: 'unusable' };
     }
     // Deliver the map before any reply-dependent write. A send that does not
     // land leaves the debt and creates no reminders.
-    const recordedMap = await recordInbound(database, ctx, inbound, session.transcript);
+    const recordedMap =
+      alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
     const delivered = await sendMapBubbles(database, ctx, bubbles, deps, recordedMap.transcript);
     if (delivered !== 'delivered') {
       await saveSession(database, session, { lastProviderId: inbound.providerId }, now);
@@ -3168,7 +3286,7 @@ async function friendColdTurn(
   });
   const spoken = await friendSpeak(
     deps,
-    { transcript: session.transcript, door: ctx.pipe },
+    { transcript: heardTranscript, door: ctx.pipe },
     friendFields(step, language, friendAddress(ctx), {
       parentWords: inbound.body,
       placeLabel: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
@@ -3195,6 +3313,7 @@ async function friendColdTurn(
       checklist,
       householdGroup,
       ...kidActivitiesFor(given, ctx.pipe.isGroup),
+      ...(registrationOpening ? { registrationOpening } : {}),
     }),
     {
       // A card rides only the ask for its own connector, and only the first time.
@@ -3941,6 +4060,13 @@ async function provision(
     /** Null when the parent declined to give a place: no find runs, nothing is nearby. */
     location: IntakeLocation | null;
     transcript: TranscriptEntry[];
+    /**
+     * VIL-943. Undefined when this turn has not asked the page yet (no postal
+     * until the reply was read). Null when it asked and there was nothing to
+     * send. A string was already sent; the map and the next ask must not say
+     * the date is unposted.
+     */
+    registrationOpening?: string | null;
   },
 ): Promise<IntakeOutcome> {
   const { session, phoneE164, inbound, now } = args;
@@ -4123,6 +4249,20 @@ async function provision(
       ...threadV2Known(given, ctx.pipe.isGroup),
     };
     const gap = onboardingMissing(checklist)[0];
+    let registrationOpening = gathered.registrationOpening;
+    if (registrationOpening === undefined) {
+      registrationOpening = await intakeRegistrationOpening(deps, {
+        parentWords: inbound.body,
+        postalCode: gathered.collected.postalCode,
+        language,
+        now,
+        familyId,
+        parentUserId: userId,
+      });
+      if (registrationOpening) {
+        await sendIntakeRegistration(database, ctx, registrationOpening, deps, gathered.transcript);
+      }
+    }
     const common = {
       placeLabel,
       agesLabel: summarizeChildren(gathered.collected.children),
@@ -4135,6 +4275,7 @@ async function provision(
       ...(location?.timezone ? { now, timeZone: location.timezone } : {}),
       ...(coparentLink === null ? {} : { coparentLink }),
       ...kidActivitiesFor(given, ctx.pipe.isGroup),
+      ...(registrationOpening ? { registrationOpening } : {}),
     };
     // Step 4: the map, as two or three bubbles with no question, then the next
     // ask as its own message. Both are written at once so this turn costs one
@@ -4556,11 +4697,37 @@ async function handleLadder(
         // A crisis reply is answered once the transport accepted it, never before (VIL-602):
         // the recovery pass then releases a held copy of this text with no second reply.
         if (offScript.crisis) await noteCrisisReplyLeaving(database, inbound.providerId, now);
-        await sendAndRecord(database, ctx, offScript.body, deps, recorded.transcript);
+        if (offScript.registration) {
+          await sendIntakeRegistration(database, ctx, offScript.body, deps, recorded.transcript);
+        } else {
+          await sendAndRecord(database, ctx, offScript.body, deps, recorded.transcript);
+        }
         if (offScript.crisis) await noteCrisisReplySent(database, inbound.providerId, now);
       }
       held = offScript.held;
       heldForQuestion = true;
+    }
+  }
+
+  let registrationOpening: string | null = null;
+  if (!heldForQuestion) {
+    registrationOpening = await intakeRegistrationOpening(deps, {
+      parentWords: inbound.body,
+      postalCode: session.collected.postalCode,
+      language,
+      now,
+      familyId,
+      parentUserId: userId,
+    });
+    if (registrationOpening) {
+      const sent = await sendIntakeRegistration(
+        database,
+        ctx,
+        registrationOpening,
+        deps,
+        recorded.transcript,
+      );
+      recorded.transcript = sent.transcript;
     }
   }
 
@@ -4595,6 +4762,7 @@ async function handleLadder(
         parentWords: inbound.body,
         address: friendAddress(ctx),
         door: ctx.pipe,
+        ...(registrationOpening ? { registrationOpening } : {}),
       },
     });
     next = asked ? 'name_reply' : 'gmail';
@@ -4611,6 +4779,7 @@ async function handleLadder(
       transcript: recorded.transcript,
       provider: 'gmail',
       nameReply: true,
+      ...(registrationOpening ? { registrationOpening } : {}),
     });
     next = card.next;
   } else if (step === 'calendar' || step === 'gmail') {
@@ -4623,6 +4792,7 @@ async function handleLadder(
       inbound,
       transcript: recorded.transcript,
       provider: step === 'calendar' ? 'gcal' : 'gmail',
+      ...(registrationOpening ? { registrationOpening } : {}),
     });
     next = card.next;
   } else {
@@ -4641,6 +4811,7 @@ async function handleLadder(
         coparentJoin: join,
         ...(link === null ? {} : { coparentLink: link }),
         ...(link ? { coparentPage: moot ? ('on_pick' as const) : ('follows' as const) } : {}),
+        ...(registrationOpening ? { registrationOpening } : {}),
       }),
       { trailer: link ? null : coparentTrailer(join, null) },
     );
@@ -4702,6 +4873,8 @@ async function sendLadderFriendCard(
     provider: 'gcal' | 'gmail';
     /** The text being answered is the reply to the name ask. Store what the model read. */
     nameReply?: boolean;
+    /** Already sent this turn, when the page was read. */
+    registrationOpening?: string;
   },
 ): Promise<{ next: IntakeLadderStep }> {
   const step: FriendStep = args.provider === 'gcal' ? 'calendar' : 'email';
@@ -4717,6 +4890,7 @@ async function sendLadderFriendCard(
     friendFields(step, args.language, friendAddress(ctx), {
       parentWords: args.inbound.body,
       parentName: held ? safeGivenName(held.googleGivenName) : null,
+      ...(args.registrationOpening ? { registrationOpening: args.registrationOpening } : {}),
     }),
     { linkFollows: true },
   );
@@ -4754,6 +4928,7 @@ async function sendLadderFriendCard(
     { transcript: args.transcript, door: ctx.pipe },
     friendFields('link_retry', args.language, friendAddress(ctx), {
       parentWords: args.inbound.body,
+      ...(args.registrationOpening ? { registrationOpening: args.registrationOpening } : {}),
     }),
   );
   const retried = friendOutbound(retry);
@@ -4776,6 +4951,7 @@ async function askParentCallName(
       parentWords: string;
       address: 'tu' | 'vous';
       door: TurnDoor;
+      registrationOpening?: string;
     };
   },
 ): Promise<boolean> {
@@ -4806,6 +4982,9 @@ async function askParentCallName(
             {
               parentWords: friend.parentWords,
               parentName: decision.kind === 'confirm' ? decision.first : null,
+              ...(friend.registrationOpening
+                ? { registrationOpening: friend.registrationOpening }
+                : {}),
             },
           ),
         );

@@ -356,6 +356,12 @@ export interface FriendVoiceInput {
    * THREAD_ONBOARDING_V2_ENABLED is on, so a dark turn keeps its prompt bytes.
    */
   kidActivities?: readonly KidActivity[];
+  /**
+   * VIL-943. The opening code already read off the city's page and is sending
+   * as its own messages. Absent when this turn has none, so the prompt bytes
+   * of every other turn stay put.
+   */
+  registrationOpening?: string;
 }
 
 /**
@@ -962,6 +968,10 @@ const COMPLIANCE =
 const REGISTRATION_CLAIM =
   /\b(booked|enrolled|signed[- ]up|signed (?:you|them|her|him|\w+) up|registered|registration (?:is )?done|inscrit[es]?\b|réservé)\b/i;
 
+/** VIL-943. Once the page was read, the friend reply must not take the date back. */
+const REGISTRATION_UNPOSTED =
+  /\b(?:has(?:n't| not) been posted|not been posted|has(?:n't| not) been announced|can(?:not|'t) tell you|not something I can tell)\b/i;
+
 const ACTIVITY_WORD =
   /\b(swims?|swimming|soccer|gym|gymnastics|librar(?:y|ies)|zoo|museum|hockey|dance|ballet|music|storytime|story time|camps?|daycare|earlyon|farm|natation|scouts?|beavers)\b/gi;
 
@@ -1237,6 +1247,8 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       // link is and the Google screen in front of it.
       ...(input.kidActivities ? { kidActivities: input.kidActivities } : {}),
       ...(input.step === 'google' ? { googleLink: GOOGLE_LINK_FACTS } : {}),
+      // Absent unless this turn already read the city's page, so other turns keep their bytes.
+      ...(input.registrationOpening ? { registrationOpening: input.registrationOpening } : {}),
     },
     ...(input.retry ? { retry: input.retry } : {}),
   };
@@ -1569,6 +1581,7 @@ export function friendFactSlots(input: FriendVoiceInput, link?: string | null): 
     if (item.child) slots.push(item.child);
   }
   if (link) slots.push(link);
+  if (input.registrationOpening) slots.push(input.registrationOpening);
   if (input.coparentJoin) slots.push(input.coparentJoin.line, input.coparentJoin.phrase);
   if (input.coparentLink) slots.push('Family page', 'page Famille');
   for (const item of input.scheduled ?? []) slots.push(item.title, item.when);
@@ -2060,10 +2073,16 @@ function linkAllowList(input: FriendVoiceInput, options: JudgeOptions): string[]
     ...theirs,
     ...(options.link ? [options.link] : []),
     ...trailerFacts(options),
+    ...urlsIn(input.registrationOpening),
     HALE_IDENTITY.site,
     `https://${HALE_IDENTITY.site}`,
     HALE_IDENTITY.contact,
   ];
+}
+
+function urlsIn(text: string | null | undefined): string[] {
+  if (!text) return [];
+  return [...text.matchAll(/https:\/\/[^\s)]+/g)].map((match) => match[0].replace(/[.,]$/, ''));
 }
 
 /**
@@ -2086,6 +2105,14 @@ export function judgeFriendReply(
 ): { ok: true } | FriendJudgeRefusal {
   const trimmed = body.trim();
   if (trimmed.length === 0) return { ok: false, reason: 'empty' };
+  if (input.registrationOpening && REGISTRATION_UNPOSTED.test(trimmed)) {
+    return {
+      ok: false,
+      reason: 'invented',
+      detail: 'registration_unposted',
+      kinds: ['registration_unposted'],
+    };
+  }
   const needed = ZERO_QUESTION_STEPS.has(input.step) ? 0 : 1;
   const groupLines = (input.findGroups ?? []).flatMap((group) => group.lines);
   const fields = friendVoiceModelFieldsEnabled();
@@ -3381,7 +3408,12 @@ function photoForModel(photo: NonNullable<FriendVoiceInput['photo']>): unknown {
 export async function friendVoiceSystem(
   input: Pick<
     FriendVoiceInput,
-    'step' | 'householdGroup' | 'coarseCodeAsked' | 'placeDeclined' | 'photo'
+    | 'step'
+    | 'householdGroup'
+    | 'coarseCodeAsked'
+    | 'placeDeclined'
+    | 'photo'
+    | 'registrationOpening'
   >,
   short: boolean,
 ) {
@@ -3415,6 +3447,11 @@ export async function friendVoiceSystem(
   // VIL-915. A city is a place only while plan v2 is on, so a dark turn keeps
   // today's skill bytes and its cache key. The read is the one for this inbound.
   const coldStartWeek = (await planV2ForInbound()) ? await loadCronSkill('cold-start-week') : null;
+  // VIL-943. Only the turn that already has the page's opening, so every other
+  // onboarding turn (and its eval cache key) keeps today's skill bytes.
+  const registration = input.registrationOpening
+    ? await loadCronSkill('onboarding-registration-opening')
+    : null;
   const extras = [
     choice,
     group,
@@ -3425,6 +3462,7 @@ export async function friendVoiceSystem(
     modelFields,
     threadV2,
     coldStartWeek,
+    registration,
   ].flatMap((part) => (part ? [part.instructions] : []));
   const system = [skill.instructions, ...extras].join('\n\n');
   return { skill, system, extras };
