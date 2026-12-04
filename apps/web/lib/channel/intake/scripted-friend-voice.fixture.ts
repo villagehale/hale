@@ -6,7 +6,7 @@
  */
 import type { FriendVoiceComposer, FriendVoiceInput } from './friend-voice';
 import { EMPTY_ONBOARDING_CAPTURE, type OnboardingCapture } from './onboarding-turn';
-import { planV2ForInbound } from './plan-v2-turn';
+import { firstTextCityAgesForInbound } from './plan-v2-turn';
 function offScriptAside(words: string): string | null {
   if (/who is this/i.test(words)) {
     return "I'm Hale, from Village Hale Technologies (villagehale.com). The site has the details, price included.";
@@ -29,7 +29,7 @@ function offScriptAside(words: string): string | null {
  * Gmail, calendar, schedule, co-parent.
  */
 export async function scriptedTurn(input: FriendVoiceInput): Promise<ScriptedReply & ModelFields> {
-  const turn = scriptedReply(input, await planV2ForInbound());
+  const turn = scriptedReply(input, firstTextCityAgesForInbound());
   return { ...turn, ...modelFields(input, turn) };
 }
 
@@ -43,7 +43,7 @@ type ScriptedReply = {
   joinPointer?: 'below' | 'wrong_owner' | 'placeholder' | 'hale_starts' | 'missing' | null;
 };
 
-function scriptedReply(input: FriendVoiceInput, planV2: boolean): ScriptedReply {
+function scriptedReply(input: FriendVoiceInput, cityAges: boolean): ScriptedReply {
   const words = input.parentWords.trim();
   const capture: OnboardingCapture = {
     ...EMPTY_ONBOARDING_CAPTURE,
@@ -205,8 +205,16 @@ function scriptedReply(input: FriendVoiceInput, planV2: boolean): ScriptedReply 
   let ask: string;
   let connectorsOffered: ('gmail' | 'calendar')[] = [];
   // Fixture only. Production asks from the cold-start skill, in the parent's words.
-  if (planV2 && input.placeAmbiguous && !postalKnown) {
+  if (cityAges && input.placeAmbiguous && !postalKnown) {
     ask = speakingFrench ? 'Lequel ?' : 'Which one?';
+  } else if (cityAges && !postalKnown) {
+    ask = input.introduce
+      ? speakingFrench
+        ? "Salut, c'est Hale.\nVous êtes dans quelle ville, et ils ont quel âge?"
+        : "Hey, it's Hale.\nWhat city are you in, and how old are the kids?"
+      : speakingFrench
+        ? 'Vous êtes dans quelle ville, et ils ont quel âge?'
+        : 'What city are you in, and how old are the kids?';
   } else if (speakingFrench && !postalKnown) {
     ask = "Salut, c'est Hale. Quel est ton code postal?";
   } else if (speakingFrench && !kidsKnown) {
@@ -236,9 +244,9 @@ function scriptedReply(input: FriendVoiceInput, planV2: boolean): ScriptedReply 
   } else {
     return { reply: offScriptAside(words) ?? 'All set.', capture };
   }
-  // Fixture only, and only while plan v2 is on. Production writes this line
+  // Fixture only, and only while the city-ages flag is on. Production writes this line
   // from the cold-start skill. Off, this step stays the next ask.
-  if (input.step === 'find_empty' && planV2) {
+  if (input.step === 'find_empty' && cityAges) {
     return {
       reply: `Nothing posted for this week.\n${ask}`,
       capture,
