@@ -4,6 +4,7 @@ import {
   FLAG_BY_KEY,
   PAYMENT_ENV_ONLY,
   armAllowlistForEval,
+  armExactForEval,
   parseEnvBoolean,
   paymentEnvEnabled,
 } from './catalog.js';
@@ -169,6 +170,14 @@ describe('fallback (PostHog path on)', () => {
     expect(isEnabled('kat-reply', 'kat-reply-family', env)).toBe(true);
     expect(isEnabled('kat-reply', 'fixture-family', env)).toBe(false);
     expect(isEnabled('kat-reply', 'someone-else', env)).toBe(false);
+  });
+
+  it('arms an exact-true flag for an eval', () => {
+    const env: Record<string, string | undefined> = {};
+    armExactForEval('intake-kat-walk', env);
+    expect(env.INTAKE_KAT_WALK_ENABLED).toBe('true');
+    expect(isEnabled('intake-kat-walk', undefined, env)).toBe(true);
+    expect(() => armExactForEval('claim-reader-mode', env)).toThrow(/exact-true/);
   });
 });
 

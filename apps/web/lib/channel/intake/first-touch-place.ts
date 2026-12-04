@@ -26,6 +26,14 @@ export function intakeLiveRegCityEnabled(): boolean {
   return isEnabled('intake-live-reg-city');
 }
 
+/**
+ * Intake answers what the parent asked, and an optional connect is asked at most
+ * once. Exact `true` only. Off, the onboarding prompt keeps today's bytes.
+ */
+export function intakeKatWalkEnabled(): boolean {
+  return isEnabled('intake-kat-walk');
+}
+
 /** The message contains a US ZIP. A Canadian postal code is not one. */
 export function messageHasUsZip(body: string): boolean {
   return postalIn(body)?.countryCode === 'US';

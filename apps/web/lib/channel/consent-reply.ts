@@ -1,5 +1,6 @@
 import { type AgentClient, pickLane } from '@hale/agent';
 import { z } from 'zod';
+import { intakeKatWalkEnabled } from '~/lib/channel/intake/first-touch-place';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { forceToolJson } from '~/lib/pipeline/structured';
 
@@ -73,6 +74,22 @@ export const CONSENT_REPLY_TOOL_SCHEMA = {
   required: ['verdict', 'target'],
 } as const;
 
+/**
+ * The screen prompt. The intake addendum rides only while the walk is lit, so a
+ * dark consent read keeps today's system bytes.
+ */
+export async function consentReplyPrompt(): Promise<{
+  system: string;
+  extras: string[];
+  task: Awaited<ReturnType<typeof loadCronSkill>>['meta']['task'];
+}> {
+  const skill = await loadCronSkill('consent-reply');
+  const extras = intakeKatWalkEnabled()
+    ? [(await loadCronSkill('intake-kat-consent')).instructions]
+    : [];
+  return { system: skill.instructions, extras, task: skill.meta.task };
+}
+
 /** The user-turn payload. Shared with the eval, which replicates this request shape. */
 export function consentReplyUserMessage(input: ConsentReadInput): string {
   return JSON.stringify({
@@ -118,9 +135,9 @@ export function createConsentReader(client: () => AgentClient): ConsentReader {
         return unreadable('client_unavailable', message(err));
       }
 
-      let skill: Awaited<ReturnType<typeof loadCronSkill>>;
+      let prompt: Awaited<ReturnType<typeof consentReplyPrompt>>;
       try {
-        skill = await loadCronSkill('consent-reply');
+        prompt = await consentReplyPrompt();
       } catch (err) {
         return unreadable('skill_unavailable', message(err));
       }
@@ -128,8 +145,9 @@ export function createConsentReader(client: () => AgentClient): ConsentReader {
       try {
         const { value } = await forceToolJson({
           client: resolved,
-          lane: pickLane(skill.meta.task),
-          system: skill.instructions,
+          lane: pickLane(prompt.task),
+          system: prompt.system,
+          ...(prompt.extras.length > 0 ? { systemExtras: prompt.extras } : {}),
           userMessage: consentReplyUserMessage({
             question: input.question,
             text: bounded,
