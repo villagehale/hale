@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { type TestDb, createTestDb } from '~/lib/testing/pglite';
 import { AUTHORIZED_SIGNUP_ENABLED_ENV } from '../../flag';
 import { REGISTRATION_PLAN_RUN_ENABLED_ENV } from '../../plan/flag';
-import { formatMatrix, matrixCases, runMatrixCase } from './matrix';
+import { formatMatrix, matrixCases, runMatrixCase } from './matrix.fixture';
 
 /**
  * VIL-877a · one command, every ActiveNet ending.

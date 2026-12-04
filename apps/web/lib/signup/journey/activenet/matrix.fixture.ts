@@ -1,8 +1,8 @@
 import type { Database } from '@hale/db';
 import { fixtureById } from './fixtures';
 import type { ActiveNetFixture } from './fixtures';
-import { ActiveNetJourney, PLAN_NOTICE, TAKEOVER_NOTICE } from './harness';
-import type { ActiveNetOpen } from './harness';
+import { ActiveNetJourney, PLAN_NOTICE, TAKEOVER_NOTICE } from './harness.fixture';
+import type { ActiveNetOpen } from './harness.fixture';
 
 /**
  * VIL-877a · every ActiveNet ending the fixture can reach.
