@@ -1,0 +1,14 @@
+{
+  "value": {
+    "send": true,
+    "before": "Nana, je vous prépare la réponse tout de suite.",
+    "question": "Pouvez-vous apporter le dessert pour le parc samedi, ou préférez-vous vous occuper des boissons ?"
+  },
+  "latencyMs": 1184,
+  "usage": {
+    "input_tokens": 1128,
+    "output_tokens": 80,
+    "cache_read_input_tokens": 1890,
+    "cache_creation_input_tokens": 0
+  }
+}

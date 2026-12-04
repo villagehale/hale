@@ -89,6 +89,8 @@
     "eval:shared-group-calendar-withdraw": "node evals/run-shared-group-calendar-withdraw-eval.mjs --cached-only",
     "eval:shared-group-calendar-withdraw:estimate": "node evals/run-shared-group-calendar-withdraw-eval.mjs --estimate",
     "eval:shared-group-voice:estimate": "node evals/run-shared-group-voice-eval.mjs --estimate",
+    "eval:group-ask-reply": "node evals/run-group-ask-reply-eval.mjs --cached-only",
+    "eval:group-ask-reply:live": "node evals/run-group-ask-reply-eval.mjs --live",
     "eval:group-kat-voice": "node evals/group-kat-voice-eval.mjs --cached-only",
     "eval:group-kat-voice:broken": "node evals/group-kat-voice-eval.mjs --broken --cached-only",
     "eval:group-mention-read": "node evals/run-group-mention-read-eval.mjs --cached-only",

@@ -1,0 +1,16 @@
+{
+  "value": {
+    "send": true,
+    "line": "Understood, Jordan, Hale will not write to you or track anything for you here",
+    "before": "",
+    "question": "",
+    "why": ""
+  },
+  "latencyMs": 1058,
+  "usage": {
+    "input_tokens": 104,
+    "output_tokens": 52,
+    "cache_read_input_tokens": 1889,
+    "cache_creation_input_tokens": 0
+  }
+}

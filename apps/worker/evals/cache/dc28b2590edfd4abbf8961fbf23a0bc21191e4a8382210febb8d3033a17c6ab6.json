@@ -1,0 +1,13 @@
+{
+  "value": {
+    "send": true,
+    "line": "Hale can't see anyone's calendar here, so I don't know what's on this weekend yet"
+  },
+  "latencyMs": 1456,
+  "usage": {
+    "input_tokens": 721,
+    "output_tokens": 42,
+    "cache_read_input_tokens": 1890,
+    "cache_creation_input_tokens": 0
+  }
+}

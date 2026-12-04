@@ -1,0 +1,13 @@
+{
+  "value": {
+    "send": true,
+    "line": "Thanks Ada, got it, you're Leo's mom"
+  },
+  "latencyMs": 2215,
+  "usage": {
+    "input_tokens": 120,
+    "output_tokens": 32,
+    "cache_read_input_tokens": 1889,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,10 +1,6 @@
 import { schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { phoneBlindIndex } from '~/lib/crypto/blind-index';
-import { encryptString } from '~/lib/crypto/string-cipher';
-import { runDeletionSweep } from '~/lib/rights/delete';
-import { assembleFamilyExport } from '~/lib/rights/export';
 import {
   forgetSharedGroupPeople,
   forgetSharedGroupPresence,
@@ -19,6 +15,10 @@ import {
   parseSharedGroupReading,
 } from '~/lib/channel/linq/shared-group-reading';
 import { fakeSharedGroupComposer } from '~/lib/channel/linq/shared-group-voice-fake';
+import { phoneBlindIndex } from '~/lib/crypto/blind-index';
+import { encryptString } from '~/lib/crypto/string-cipher';
+import { runDeletionSweep } from '~/lib/rights/delete';
+import { assembleFamilyExport } from '~/lib/rights/export';
 import { type TestDb, createTestDb } from '~/lib/testing/pglite';
 import {
   type SharedListPerson,
@@ -2656,7 +2656,7 @@ describe('in a multi-family group turn', () => {
   it('does not read lists while the flag is off', async () => {
     const { out, wire, seen } = await claimTurn('chatter');
     expect(seen).toEqual([]);
-    expect(out).toEqual({ handled: false });
+    expect(out).toEqual({ handled: false, quiet: true });
     expect(wire.texts).toEqual([]);
     expect(await items()).toEqual([]);
   });
