@@ -1,4 +1,5 @@
-import { ageInMonths } from '@hale/types';
+import { ageInMonths, namesAny } from '@hale/types';
+import { hasLinkShape } from '~/lib/format/link-shape';
 import type { ReplyChild } from './reply';
 
 /**
@@ -23,11 +24,18 @@ function outsideBand(ageMonths: number, minYears: number, maxYears: number): boo
 
 function identifies(reply: string, child: { name: string | null; ageMonths: number }): boolean {
   if (!GAP.test(reply)) return false;
-  const name = child.name?.trim().toLowerCase();
-  if (name && reply.toLowerCase().includes(name)) return true;
+  const name = child.name?.trim();
+  if (name && namesAny(reply, [name])) return true;
   const years = Math.floor(child.ageMonths / 12);
   if (years < 1) return /\b(?:infant|baby|under one|under 1)\b/i.test(reply);
-  return new RegExp(String.raw`\b${years}\s*[- ]?(?:year|yr)s?(?:\s*[- ]?old)?\b`, 'i').test(reply);
+  const text = reply.toLowerCase();
+  const n = String(years);
+  return (
+    text.includes(`${n}-year`) ||
+    text.includes(`${n} year`) ||
+    text.includes(`${n}-yr`) ||
+    text.includes(`${n} yr`)
+  );
 }
 
 /** The reply offers an age band that leaves a child out and does not say so. */
@@ -56,7 +64,7 @@ export function emptyWeekViolation(reply: string): string | null {
   const aboutThisWeek =
     /\b(?:this week|swim-wise)\b/i.test(text) || /\bnothing\b[^.]{0,40}\bstarts\b/i.test(text);
   if (!aboutThisWeek) return null;
-  if (/https?:\/\//i.test(text)) return null;
+  if (hasLinkShape(text)) return null;
   if (/\b(?:besides|except|other than)\b/i.test(text)) return null;
   if (/\b\d{1,2}:\d{2}\b/.test(text)) return null;
   const sentences = text.split(/(?<=[.!?])\s+/).filter((sentence) => sentence.length > 0);
