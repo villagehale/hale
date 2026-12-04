@@ -1,9 +1,15 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import type { AgentClient } from '@hale/agent';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HeadsUpFacts, MorningFacts } from './copy';
-import { HEADS_UP_MAX_ATTEMPTS, composeRegistrationHeadsUp } from './heads-up-compose';
+import {
+  HEADS_UP_MAX_ATTEMPTS,
+  type HeadsUpRewriteNote,
+  composeRegistrationHeadsUp,
+} from './heads-up-compose';
 import { MORNING_MAX_ATTEMPTS, composeRegistrationMorning } from './morning-compose';
-import { checkRegistrationText } from './text-check';
+import { checkRegistrationText, registrationTextCheckMessage } from './text-check';
 
 const forceToolJson = vi.hoisted(() => vi.fn());
 vi.mock('~/lib/pipeline/structured', () => ({ forceToolJson }));
@@ -200,5 +206,139 @@ describe('checkRegistrationText', () => {
     await expect(
       checkRegistrationText(CLIENT, 'heads_up', HEADS_UP, DRAFT_A, 'fam'),
     ).resolves.toEqual(PASS);
+  });
+});
+
+const DATE_ONLY: HeadsUpFacts & { language: 'en' } = {
+  ...HEADS_UP,
+  now: { date: 'Thursday, December 3, 2026', time: '10:00 a.m.' },
+  window: 'Toronto Winter 2027 recreation programs',
+  who: 'Max',
+  opensOn: 'Tuesday, December 8, 2026',
+  opensAt: null,
+  next: 'plan_promised',
+};
+const NO_TIME = "The page doesn't list a time.";
+const EVENING_PLAN = "I'll send you Max's plan the evening before.";
+
+describe('heads-up fact check sees the true date-only facts', () => {
+  const skill = readFileSync(
+    fileURLToPath(
+      new URL('../../../../../packages/agent/skills/registration-text-check.md', import.meta.url),
+    ),
+    'utf8',
+  );
+
+  it('still refuses a claim the facts do not make', () => {
+    expect(skill).toContain('however small and however likely');
+  });
+
+  it("a date-only draft that says the page doesn't list a time is backed", () => {
+    expect(JSON.parse(registrationTextCheckMessage('heads_up', DATE_ONLY, NO_TIME))).toEqual({
+      text_kind: 'heads_up',
+      facts: {
+        ...DATE_ONLY,
+        pageListsTime: false,
+        scheduled: { eveningBefore: true, morning: true },
+      },
+      draft: NO_TIME,
+    });
+    expect(skill).toContain('pageListsTime');
+  });
+
+  it('the evening-before plan is a scheduled fact when the parent already said yes', () => {
+    expect(
+      JSON.parse(registrationTextCheckMessage('heads_up', DATE_ONLY, EVENING_PLAN)),
+    ).toMatchObject({
+      facts: { scheduled: { eveningBefore: true, morning: true } },
+      draft: EVENING_PLAN,
+    });
+    expect(skill).toContain('eveningBefore');
+  });
+
+  it('an offer does not schedule the evening or morning text', () => {
+    const offer = { ...DATE_ONLY, next: 'offer' as const };
+    expect(JSON.parse(registrationTextCheckMessage('heads_up', offer, EVENING_PLAN))).toMatchObject(
+      {
+        facts: { pageListsTime: false, scheduled: { eveningBefore: false, morning: false } },
+      },
+    );
+  });
+
+  it('a published clock is not described as missing', () => {
+    expect(JSON.parse(registrationTextCheckMessage('heads_up', HEADS_UP, NO_TIME))).toMatchObject({
+      facts: { pageListsTime: true, opensAt: '6:30 a.m.' },
+    });
+  });
+
+  it('a morning check is not given the heads-up fields', () => {
+    expect(JSON.parse(registrationTextCheckMessage('morning', MORNING, DRAFT_A)).facts).toEqual(
+      MORNING,
+    );
+  });
+});
+
+describe('heads-up retry hands the writer the refusal', () => {
+  it('a refused draft is rewritten with the reason, and the next draft sends', async () => {
+    const wrong = 'Opens Friday, December 4, at 7 a.m.';
+    const right = 'Registration opens Tuesday, December 8.';
+    const check = vi.fn(async () => PASS);
+    forceToolJson
+      .mockResolvedValueOnce({ value: { text: wrong } })
+      .mockResolvedValueOnce({ value: { text: right } });
+    await expect(composeRegistrationHeadsUp(CLIENT, DATE_ONLY, 'fam', { check })).resolves.toBe(
+      right,
+    );
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(forceToolJson.mock.calls[0]?.[0].userMessage).toBe(JSON.stringify(DATE_ONLY));
+    expect(JSON.parse(forceToolJson.mock.calls[1]?.[0].userMessage)).toEqual({
+      facts: DATE_ONLY,
+      priorDraft: wrong,
+      refusedBecause: expect.arrayContaining(['opening_day', 'opening_clock']),
+    });
+  });
+
+  it('the first three drafts are refused and a later compose sends', async () => {
+    const check = vi.fn(async () => FAIL);
+    forceToolJson.mockResolvedValue({ value: { text: NO_TIME } });
+    const lines: unknown[][] = [];
+    const original = console.error;
+    console.error = (...args: unknown[]) => {
+      lines.push(args);
+    };
+    let saved: HeadsUpRewriteNote | null = null;
+    try {
+      await expect(
+        composeRegistrationHeadsUp(CLIENT, DATE_ONLY, 'fam', {
+          check,
+          onUnwritten: (miss) => {
+            saved = miss;
+          },
+        }),
+      ).resolves.toBeNull();
+    } finally {
+      console.error = original;
+    }
+    expect(forceToolJson).toHaveBeenCalledTimes(HEADS_UP_MAX_ATTEMPTS);
+    expect(saved).toEqual({ priorDraft: NO_TIME, refusedBecause: FAIL.unsupported });
+    expect(lines).toContainEqual([
+      {
+        familyId: 'fam',
+        outcome: 'registration_heads_up_unwritten',
+        attempts: HEADS_UP_MAX_ATTEMPTS,
+      },
+      'registration heads-up: nothing sent',
+    ]);
+
+    check.mockResolvedValue(PASS);
+    forceToolJson.mockResolvedValue({ value: { text: EVENING_PLAN } });
+    await expect(
+      composeRegistrationHeadsUp(CLIENT, DATE_ONLY, 'fam', { check, note: saved }),
+    ).resolves.toBe(EVENING_PLAN);
+    expect(JSON.parse(forceToolJson.mock.calls.at(-1)?.[0].userMessage)).toEqual({
+      facts: DATE_ONLY,
+      priorDraft: NO_TIME,
+      refusedBecause: FAIL.unsupported,
+    });
   });
 });

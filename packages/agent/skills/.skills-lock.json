@@ -749,15 +749,15 @@
   },
   "registration-evening.md": {
     "file": "registration-evening.md",
-    "sha256": "a1704437f6b61b79574b88fdc93944c80f56016cf83efb5bdd1804d8610e3273"
+    "sha256": "0364cd7cd0c9a01b6a4151652c95d9db82dadab4a19464b88897fcc18dfaa924"
   },
   "registration-heads-up.md": {
     "file": "registration-heads-up.md",
-    "sha256": "e8924c05ce9b984c035316fc1496fe061e8c7d1d6ebf45216fb6833a90ce22d8"
+    "sha256": "b3b8874122e61bdb051b3da338764c3e01854ed3557c47f97f7353a05d87adb4"
   },
   "registration-morning.md": {
     "file": "registration-morning.md",
-    "sha256": "d535d0a2b6336f7885b1490a2c8a3bdf3164df697b0ab34444a4804b78c441b9"
+    "sha256": "811c7d0e92a8a6aac0b4396150c3ccf1135a8715330ec88650ddf78612645cc7"
   },
   "registration-note.md": {
     "file": "registration-note.md",
@@ -769,7 +769,7 @@
   },
   "registration-text-check.md": {
     "file": "registration-text-check.md",
-    "sha256": "b67b3163f17eaa4565af70be192ff65eb92cb7aa8b953615ff32502789a3ce9d"
+    "sha256": "d566fd9c3a7fdad124ed0f0fba458002117f9a0be504a2f996658dca669c7cce"
   },
   "reminder.md": {
     "file": "reminder.md",

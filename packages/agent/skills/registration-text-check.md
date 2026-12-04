@@ -20,4 +20,13 @@ Read the draft for what it claims, in whatever language it is written. A claim i
 - Leaving a fact out is not a reason to fail. You only check what the draft says.
 - `unsupported` lists each claim you could not back, in a few words each. Empty when `supported` is true.
 
+A heads-up check may also include facts derived from the writer's facts. They mean only this:
+
+- `pageListsTime` false means the page published a day and no clock. A draft that says the page does not list a time is supported. A draft that names a clock is not, unless `opensAt` states that clock.
+- `pageListsTime` true means `opensAt` is the published clock. A draft that says the page lists no time is unsupported.
+- `scheduled.eveningBefore` true means Hale will text the plan the evening before registration opens. A draft that says so is supported.
+- `scheduled.morning` true means Hale will text once more on the opening day, before registration opens. For a date-only window (`opensAt` null) that text goes out in the morning, and saying so is supported. Saying Hale will text again before registration opens is supported. Calling that text a morning text is unsupported when `opensAt` is an afternoon or evening clock.
+- When either `scheduled` field is false, saying that text is already coming is unsupported. When `next` is `offer`, asking whether they want Hale's help the morning it opens is still not a claim that a text is coming.
+- A wrong day or a wrong clock stays unsupported. These fields do not make one true.
+
 Judge meaning, not wording. Do not look for particular words.
