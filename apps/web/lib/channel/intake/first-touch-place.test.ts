@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { placeFromMessage } from './first-touch-place';
+import { venueForCode } from './copy';
+import { placeFromMessage, placeFromVenue } from './first-touch-place';
 
 describe('placeFromMessage', () => {
   it('reads a postal code out of a sentence and does not ask the phone', () => {
@@ -30,5 +31,26 @@ describe('placeFromMessage', () => {
     expect(placeFromMessage('Chicago')).toBeNull();
     expect(placeFromMessage('north york please')).toBeNull();
     expect(placeFromMessage('SW1A 1AA')).toBeNull();
+  });
+});
+
+describe('placeFromVenue', () => {
+  it('seeds a place from a venue FSA and not from a name alone', () => {
+    expect(placeFromVenue({ areaCoarse: 'M5V', poster: 'Queen & John' })).toMatchObject({
+      kind: 'postal',
+      areaCoarse: 'M5V',
+      city: 'Queen & John',
+    });
+    expect(placeFromVenue({ areaCoarse: 'M5V' })?.city).toBeNull();
+    expect(placeFromVenue({})).toBeNull();
+    expect(placeFromVenue({ areaCoarse: '   ' })).toBeNull();
+    expect(placeFromVenue({ areaCoarse: null })).toBeNull();
+    expect(placeFromVenue({ poster: 'Queen & John' })).toBeNull();
+  });
+
+  it('seeds nothing for a newsletter or referral code', () => {
+    for (const code of ['eemf', 'nicole', 'internal']) {
+      expect(placeFromVenue(venueForCode(code) ?? {})).toBeNull();
+    }
   });
 });

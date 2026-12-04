@@ -26,6 +26,8 @@ for (const key of [
   'GEMINI_API_KEY',
   'OPENAI_COMPAT_BASE_URL',
   'OPENAI_COMPAT_MODEL',
+  'MODEL_CIRCUIT_FAILURES',
+  'MODEL_CIRCUIT_COOLDOWN_MS',
 ]) {
   delete process.env[key];
 }

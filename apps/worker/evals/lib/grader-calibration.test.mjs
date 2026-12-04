@@ -2,7 +2,12 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { calibrate, casesFromJudgeCache, formatReport } from './grader-calibration.mjs';
+import {
+  calibrate,
+  casesFromJudgeCache,
+  formatReport,
+  liveJudgeRequest,
+} from './grader-calibration.mjs';
 
 const dirs = [];
 
@@ -56,5 +61,41 @@ describe('grader calibration', () => {
     expect(report.agreement).toBe(1);
     expect(report.falsePass).toBe(0);
     expect(report.falseFail).toBe(0);
+  });
+
+  it('keeps the rubric and schema for a live grade', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'hale-grader-'));
+    dirs.push(dir);
+    const schema = {
+      type: 'object',
+      properties: { reason: { type: 'string' }, score: { type: 'integer' } },
+      required: ['reason', 'score'],
+      additionalProperties: false,
+    };
+    await writeFile(
+      join(dir, 'held.json'),
+      JSON.stringify({
+        parsed: { score: 4, reason: 'held' },
+        userMessage: 'the reply',
+        rubric: 'Score warmth. 4 means it held the line.',
+        schema,
+        model: 'gemini-3.8-flash',
+      }),
+    );
+    const cases = await casesFromJudgeCache(dir);
+    expect(cases).toHaveLength(1);
+    expect(cases[0]).toMatchObject({
+      score: 4,
+      userMessage: 'the reply',
+      rubric: 'Score warmth. 4 means it held the line.',
+      model: 'gemini-3.8-flash',
+    });
+    expect(cases[0].schema).toEqual(schema);
+    const request = liveJudgeRequest(cases[0]);
+    expect(request.system).toContain('Score warmth.');
+    expect(request.model).toBe('gemini-3.8-flash');
+    expect(request.messages).toEqual([{ role: 'user', content: 'the reply' }]);
+    expect(request.tools[0].input_schema).toEqual(schema);
+    expect(request.tool_choice).toEqual({ type: 'tool', name: 'score' });
   });
 });
