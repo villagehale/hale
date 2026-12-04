@@ -100,6 +100,7 @@ export const KAT_PROACTIVE_FIXTURES = [
       window: 'Oakville Fall 2026 programs',
       portal: "Oakville's portal",
       link: OAKVILLE_SIGNIN,
+      opensOn: 'Tuesday, September 15, 2026',
       had: '10:30 a.m.',
       setup: 'told_done',
       ageBand: null,
@@ -385,6 +386,7 @@ export const KAT_PROACTIVE_FIXTURES = [
   },
 ];
 
-/** Skills that write these paths changed, and P13–P15 are new. Cached-only skips a miss
- * and fails if a listed id is still cached. Remove an id after its live re-record. */
-export const KAT_PROACTIVE_NEEDS_RERECORD = Object.freeze([]);
+/** The morning and evening skills now state the opening day, so P4 and P5 need a live
+ * re-record. Cached-only skips a listed miss and fails if a listed id is still cached.
+ * Remove an id after its live re-record is committed. */
+export const KAT_PROACTIVE_NEEDS_RERECORD = Object.freeze(['P4', 'P5']);

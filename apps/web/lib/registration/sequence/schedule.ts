@@ -83,8 +83,18 @@ export const READINESS_MINUTE_LOCAL = HEADS_UP_MINUTE_LOCAL;
  * is on the laptop. D1 puts its evening-before reminder in the same slot. */
 export const BATTLE_PLAN_MINUTE_LOCAL = 19 * 60;
 
-/** How close to the open the go leg fires. */
+/** How close to a published open the go leg fires. */
 export const GO_LEAD_MINUTES = 15;
+
+/**
+ * Where a date-only go may first fire, as minutes since local midnight.
+ *
+ * Quiet hours end at 08:00 (`PROACTIVE_QUIET_HOURS.end`). A date with no printed
+ * clock has no earlier minute that is both true and allowed, so the morning
+ * reminder starts at that boundary and not fifteen minutes before the stored
+ * midnight.
+ */
+export const DATE_ONLY_GO_MINUTE_LOCAL = 8 * 60;
 
 /** How long after the open Hale asks how it went. Long enough that the queue has
  * cleared and the parent knows the answer; short enough to still be the same morning. */
@@ -191,13 +201,28 @@ export function openLegWindows(openAt: Date, timeZone: string): OpenLegWindows {
     BATTLE_PLAN_MINUTE_LOCAL,
     timeZone,
   );
-  const goFrom = new Date(openAt.getTime() - GO_LEAD_MINUTES * 60_000);
-  const checkInFrom = new Date(openAt.getTime() + CHECK_IN_LEAD_HOURS * 3_600_000);
+  // A published clock: the go is the fifteen minutes before it, and it ends at
+  // the open, because "it opens at 6:30" sent at 6:31 is a lie.
+  //
+  // A date and no clock is stored as local midnight. Fifteen minutes before that
+  // is 23:45 the night before — quiet hours, naming a minute nobody printed.
+  // The go instead runs on the morning of that local day, from the end of quiet
+  // hours until the check-in. The message names the day, so it stays true through
+  // the morning, and a missed 08:00 tick still lands before Hale asks how it went.
+  // The battle plan keeps its evening end (fifteen minutes before the stored
+  // midnight). Stretching that urgent leg until 08:00 would text the plan at 3 a.m.
+  const beforeStored = new Date(openAt.getTime() - GO_LEAD_MINUTES * 60_000);
+  const published = openTimeIsPublished(openAt, timeZone);
+  const morning = zonedInstant(openDay, DATE_ONLY_GO_MINUTE_LOCAL, timeZone);
+  const goFrom = published ? beforeStored : morning;
+  const checkInFrom = new Date(
+    (published ? openAt : morning).getTime() + CHECK_IN_LEAD_HOURS * 3_600_000,
+  );
   return {
     heads_up: { from: headsUpFrom, until: readinessFrom },
     readiness: { from: readinessFrom, until: battlePlanFrom },
-    battle_plan: { from: battlePlanFrom, until: goFrom },
-    go: { from: goFrom, until: openAt },
+    battle_plan: { from: battlePlanFrom, until: published ? goFrom : beforeStored },
+    go: { from: goFrom, until: published ? openAt : checkInFrom },
     check_in: {
       from: checkInFrom,
       until: new Date(checkInFrom.getTime() + CHECK_IN_REPLY_WINDOW_HOURS * 3_600_000),
@@ -218,7 +243,9 @@ export function openLegWindows(openAt: Date, timeZone: string): OpenLegWindows {
  *
  * So the question is asked of the anchor's own value rather than of a list of towns, and
  * in the FAMILY's zone rather than UTC — the zone the start-of-day rule was applied in is
- * the only one that can recognise its own midnight.
+ * the only one that can recognise its own midnight. `openLegWindows` uses the same
+ * answer: a published clock still goes fifteen minutes before the open, and a date with
+ * no clock goes at the end of quiet hours on that morning, not at 23:45.
  */
 export function openTimeIsPublished(openAt: Date, timeZone: string): boolean {
   return zonedInstant(dayKeyIn(openAt, timeZone), 0, timeZone).getTime() !== openAt.getTime();
