@@ -45,6 +45,21 @@ const QUOTE_PAIRS: ReadonlyArray<readonly [string, string]> = [
 // sentence would be masked into the URL and merged into this one.
 const URL = /https?:\/\/[^\s"“”«»「」『』。！？，；：）]+/g;
 const URL_TAIL = /[.,;:!?)]+$/;
+
+/** http(s) addresses taken out of one sentence, in the order they were read.
+ * Trailing `.,;:!?)` stays with the words. The same address the splitter masks,
+ * so a reminder can send the link as its own bubble without a second pattern. */
+export function liftHttpUrls(sentence: string): { words: string; urls: string[] } {
+  const urls: string[] = [];
+  const words = sentence.replace(URL, (raw) => {
+    const tail = raw.match(URL_TAIL)?.[0] ?? '';
+    const url = raw.slice(0, raw.length - tail.length);
+    if (url !== '') urls.push(url);
+    return tail;
+  });
+  return { words, urls };
+}
+
 const TERMINATOR_TAIL = /[.!?。！？]+$/;
 const MASK = 'x';
 
