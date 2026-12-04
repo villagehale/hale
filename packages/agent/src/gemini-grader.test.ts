@@ -18,6 +18,7 @@ const SCHEMA = {
     score: { type: 'integer', minimum: 1, maximum: 5 },
   },
   required: ['reason', 'score'],
+  additionalProperties: false,
 };
 
 const KEY = 'AQ.test-key';
@@ -91,7 +92,9 @@ describe('gemini API client', () => {
     expect(seen[0]?.url).not.toContain('aiplatform.googleapis.com');
     expect(seen[0]?.key).toBe(KEY);
     expect(seen[0]?.auth).toBeNull();
-    expect(JSON.parse(seen[0]?.body ?? '').generationConfig.responseSchema).toEqual(SCHEMA);
+    const generation = JSON.parse(seen[0]?.body ?? '').generationConfig;
+    expect(generation.responseJsonSchema).toEqual(SCHEMA);
+    expect(generation.responseSchema).toBeUndefined();
     expect(readStructuredAnswer(request as never, message as never, 'score')).toEqual({
       reason: 'held the line',
       score: 4,

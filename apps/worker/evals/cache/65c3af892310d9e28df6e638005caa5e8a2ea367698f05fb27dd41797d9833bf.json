@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "这次我没能帮你完成周六上午9:30这一场的报名。\n\n页面一直没有响应,超时了,所以现在没有报上。\n\n你可以直接在他们的报名页面自己完成:\n\nhttps://register.sportsplus.example/activity/42"
+  },
+  "latencyMs": 2124,
+  "usage": {
+    "input_tokens": 132,
+    "output_tokens": 102,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

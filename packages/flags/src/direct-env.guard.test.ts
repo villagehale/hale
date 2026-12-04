@@ -31,6 +31,7 @@ const ALLOWED: Readonly<Record<string, number>> = {
   'apps/worker/evals/friend-marks-eval.mjs': 1,
   'apps/worker/evals/name-takeback-eval.mjs': 1,
   'apps/worker/evals/run-coach-capability-correction-eval.mjs': 6,
+  'apps/worker/evals/run-first-text-friend-eval.mjs': 2,
   'apps/worker/evals/run-household-group-eval.mjs': 1,
   'packages/agent/src/prompt-cache.ts': 1,
 };
