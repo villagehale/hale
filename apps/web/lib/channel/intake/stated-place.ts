@@ -153,9 +153,9 @@ export function currencyOfPlace(
       }
     | null
     | undefined,
-  planV2 = false,
+  cityAges = false,
 ): 'CAD' | 'USD' | undefined {
-  if ((!intakeStatedPlaceEnabled() && !planV2) || !place) return undefined;
+  if ((!intakeStatedPlaceEnabled() && !cityAges) || !place) return undefined;
   if (place.currency === 'CAD' || place.currency === 'USD') return place.currency;
   const parsed = parseIntakePostal(
     place.postalCode ?? (place.kind === 'postal' ? (place.areaCoarse ?? null) : null),

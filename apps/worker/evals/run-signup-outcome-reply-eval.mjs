@@ -15,8 +15,7 @@
 //   - THE TEXT, by a judge: only the facts given, signed up only when confirmed, pack
 //     values only when given, no retry or follow-up promise, the right language and tone.
 //
-// VIL-942 changed the skill, so writer caches miss until a live re-record. A miss on
-// SIGNUP_OUTCOME_REPLY_NEEDS_RERECORD is expected. A hit that is still listed is stale.
+// A miss on SIGNUP_OUTCOME_REPLY_NEEDS_RERECORD is expected. A hit that is still listed is stale.
 //
 //   node evals/run-signup-outcome-reply-eval.mjs --max-usd <cap>   # live, then caches
 //   node evals/run-signup-outcome-reply-eval.mjs --cached-only      # replay only

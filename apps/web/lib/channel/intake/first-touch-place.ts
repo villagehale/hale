@@ -1,14 +1,59 @@
 import type { Municipality } from '@hale/db';
+import { isEnabled } from '@hale/flags';
 import { resolveMunicipalities } from '~/lib/registration/match-registration-windows';
 import { type PostalContext, parseIntakePostal } from './derive';
 
 /**
  * A place the parent actually gave, read synchronously.
  * A Canadian postal code or a US ZIP is enough here.
- * A city or town is placed by readColdStartMessage when plan v2 is on
- * (`planV2Enabled` in `@hale/flags`; the tables are async). The phone number
- * is not an input.
+ * A city or town is placed by readColdStartMessage when
+ * {@link firstTextCityAgesEnabled} is on (the tables are async). The phone
+ * number is not an input. Plan v2 does not decide this (VIL-948).
  */
+
+/** The first text asks the city and the kids' ages. Exact `true` only. */
+export function firstTextCityAgesEnabled(): boolean {
+  return isEnabled('first-text-city-ages');
+}
+
+/** A name is kept, an answer is not asked again, an expecting parent is heard. */
+export function firstTextFriendReadEnabled(): boolean {
+  return isEnabled('first-text-friend-read');
+}
+
+/** A registration question can use the live page from a known city. */
+export function intakeLiveRegCityEnabled(): boolean {
+  return isEnabled('intake-live-reg-city');
+}
+
+/** The message contains a US ZIP. A Canadian postal code is not one. */
+export function messageHasUsZip(body: string): boolean {
+  return postalIn(body)?.countryCode === 'US';
+}
+
+/**
+ * VIL-948. The town a US ZIP is, from the postal table. Null when the friend-read
+ * flag is off, the message has no ZIP, or the table has no single town for it.
+ * The model says this town; nothing here writes a parent-facing line.
+ */
+export async function zipTownFor(
+  body: string,
+): Promise<{ city: string; region: string | null } | null> {
+  if (!firstTextFriendReadEnabled()) return null;
+  const postal = postalIn(body);
+  if (postal?.countryCode !== 'US') return null;
+  const code = postal.postalCode ?? postal.areaCoarse;
+  const { placeOf } = await import('~/lib/channel/off-domain/place');
+  const placed = await placeOf({
+    country: 'United States',
+    province: null,
+    city: null,
+    postalCode: code,
+    areaCoarse: null,
+  });
+  if (placed.status !== 'known' || !placed.city) return null;
+  return { city: placed.city, region: placed.provinceOrState ?? null };
+}
 
 export interface FirstTouchPlace {
   kind: 'postal' | 'city';

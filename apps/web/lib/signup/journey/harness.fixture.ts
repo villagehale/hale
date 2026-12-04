@@ -28,7 +28,7 @@ import { sentSignupText } from '../sent-text.fixture';
 import { finishTakeover } from '../takeover/store';
 import type { SignupPreflightRead } from '../terms/read-page';
 import { termsAskStamp } from '../terms/store';
-import { JOURNEY_LIVE_VIEW_URL, JourneyBrowserUse } from './browser-use-stub';
+import { JOURNEY_LIVE_VIEW_URL, JourneyBrowserUse, outputFor } from './browser-use-stub';
 import {
   CHILD_FIRST,
   FakePortal,
@@ -38,6 +38,7 @@ import {
   SESSION_ID,
   SESSION_LABEL,
   SESSION_START,
+  coursePageHtml,
   registrationUrl,
 } from './fake-portal';
 
@@ -68,6 +69,31 @@ const PREFLIGHT: SignupPreflightRead = {
 
 const OPAQUE = 'noted';
 
+/**
+ * A loopback site the journey can drive instead of the original fake portal.
+ * Production signup does not import this. A site names its own host and path.
+ */
+export interface JourneySite {
+  start(): Promise<void>;
+  close(): Promise<void>;
+  completeCurrent(): Promise<unknown>;
+  output(): Promise<Record<string, unknown>>;
+  courseHtml(): string;
+  host: string;
+  registrationUrl: string;
+  childFirst: string;
+  childMonths: number;
+  postal: string;
+  timeZone: string;
+  activityLabel: string;
+  sessionId: string;
+  sessionStart: string;
+  sessionEnd: string;
+  waiverAccepted: boolean;
+  /** NANP area of the fixture phone. Existing journeys stay on 202. */
+  phoneArea?: '202' | '437';
+}
+
 export interface JourneyClock {
   date(): Date;
   set(now: Date): void;
@@ -89,7 +115,7 @@ export class Journey {
 
   private constructor(
     readonly database: Database,
-    readonly portal: FakePortal,
+    readonly portal: JourneySite,
     readonly browser: JourneyBrowserUse,
     readonly clock: JourneyClock,
     readonly transport: FakeTransport,
@@ -106,14 +132,19 @@ export class Journey {
 
   static async open(
     database: Database,
-    input: { walls: readonly PortalWall[]; now: Date },
+    input: {
+      walls: readonly PortalWall[];
+      now: Date;
+      site?: JourneySite;
+      writer?: PlanReplyWriter;
+    },
   ): Promise<Journey> {
-    const portal = new FakePortal(input.walls);
-    await portal.start();
+    const site = input.site ?? defaultSite(input.walls);
+    await site.start();
     try {
-      return await Journey.seed(database, portal, input.now);
+      return await Journey.seed(database, site, input.now, input.writer);
     } catch (err) {
-      await portal.close();
+      await site.close();
       throw err;
     }
   }
@@ -259,39 +290,57 @@ export class Journey {
     return row.childId;
   }
 
-  private static async seed(database: Database, portal: FakePortal, now: Date): Promise<Journey> {
+  private static async seed(
+    database: Database,
+    portal: JourneySite,
+    now: Date,
+    writer?: PlanReplyWriter,
+  ): Promise<Journey> {
     const clock = newClock(now);
     const family = await seedFamily(database);
     // A Canadian postal is what gives the approval a currency. The course model states none.
     await database
       .update(schema.families)
-      .set({ postalCode: 'M5V 2T6' })
+      .set({ postalCode: portal.postal })
       .where(eq(schema.families.id, family.familyId));
     await database
       .update(schema.users)
-      .set({ timezone: 'America/Toronto' })
+      .set({ timezone: portal.timeZone })
       .where(eq(schema.users.id, family.parentUserId));
-    const childId = await seedChild(database, family.familyId, CHILD_FIRST, 36, undefined, now);
-    await enrolParent(database, family.familyId, family.parentUserId, now);
+    const childId = await seedChild(
+      database,
+      family.familyId,
+      portal.childFirst,
+      portal.childMonths,
+      undefined,
+      now,
+    );
+    await enrolParent(
+      database,
+      family.familyId,
+      family.parentUserId,
+      now,
+      portal.phoneArea ?? '202',
+    );
     const stored = await storeProviderSession(database, {
       familyId: family.familyId,
       parentUserId: family.parentUserId,
-      providerHost: PORTAL_HOST,
+      providerHost: portal.host,
       storageState: {
-        cookies: [{ name: 'sid', value: 'journey', domain: PORTAL_HOST }],
+        cookies: [{ name: 'sid', value: 'journey', domain: portal.host }],
         origins: [],
       },
       capturedAt: now,
     });
     if (!stored.ok) throw new Error(`provider session: ${stored.reason}`);
 
-    const url = registrationUrl();
+    const url = portal.registrationUrl;
     await inbound(database, family, url, now);
-    const browser = new JourneyBrowserUse(portal);
+    const browser = new JourneyBrowserUse(() => portal.output());
     const transport = new FakeTransport();
-    const planWriter: PlanReplyWriter = { write: async () => OPAQUE };
+    const planWriter: PlanReplyWriter = writer ?? { write: async () => OPAQUE };
     const prepWriter: PlanPrepWriter = {
-      write: async () => ({ bubbles: [OPAQUE], card: { title: PORTAL_HOST, description: null } }),
+      write: async () => ({ bubbles: [OPAQUE], card: { title: portal.host, description: null } }),
     };
     const offered = await offerSignupFromFacts(
       database,
@@ -301,23 +350,23 @@ export class Journey {
         childId,
         now,
         planOpensAt: now,
-        activityLabel: SESSION_LABEL,
+        activityLabel: portal.activityLabel,
         facts: {
           source: 'chat',
           evidence: url,
           registrationUrl: url,
           sessions: [
             {
-              id: SESSION_ID,
-              label: SESSION_LABEL,
-              startsAt: SESSION_START,
-              endsAt: SESSION_END,
+              id: portal.sessionId,
+              label: portal.activityLabel,
+              startsAt: portal.sessionStart,
+              endsAt: portal.sessionEnd,
               full: false,
               priceCents: null,
             },
           ],
           approvedPriceCents: null,
-          childFirstName: CHILD_FIRST,
+          childFirstName: portal.childFirst,
           language: null,
         },
       },
@@ -325,10 +374,10 @@ export class Journey {
         planWriter,
         terms: {
           fetchBody: async (target) => {
-            if (!target.startsWith(`https://${PORTAL_HOST}/`)) {
+            if (!target.startsWith(`https://${portal.host}/`)) {
               return { outcome: 'refused', reason: 'non_public_host' };
             }
-            return { outcome: 'fetched', body: Buffer.from(await portal.get('/course')) };
+            return { outcome: 'fetched', body: Buffer.from(portal.courseHtml()) };
           },
           preflightReader: { read: async () => PREFLIGHT },
         },
@@ -363,9 +412,9 @@ export class Journey {
         planReader: {
           read: async () => ({
             verdict: 'approve',
-            choiceIds: [SESSION_ID],
+            choiceIds: [portal.sessionId],
             maxPriceCents: 0,
-            waiverAccepted: false,
+            waiverAccepted: portal.waiverAccepted,
             named: null,
           }),
         },
@@ -452,13 +501,37 @@ function engineDeps(browser: JourneyBrowserUse, clock: JourneyClock): BrowserUse
   };
 }
 
+function defaultSite(walls: readonly PortalWall[]): JourneySite {
+  const portal = new FakePortal(walls);
+  return {
+    start: () => portal.start(),
+    close: () => portal.close(),
+    completeCurrent: () => portal.completeCurrent(),
+    output: async () => outputFor(await portal.read()),
+    courseHtml: () => coursePageHtml(),
+    host: PORTAL_HOST,
+    registrationUrl: registrationUrl(),
+    childFirst: CHILD_FIRST,
+    childMonths: 36,
+    postal: 'M5V 2T6',
+    timeZone: 'America/Toronto',
+    activityLabel: SESSION_LABEL,
+    sessionId: SESSION_ID,
+    sessionStart: SESSION_START,
+    sessionEnd: SESSION_END,
+    waiverAccepted: false,
+    phoneArea: '202',
+  };
+}
+
 async function enrolParent(
   database: Database,
   familyId: string,
   userId: string,
   now: Date,
+  area: '202' | '437',
 ): Promise<void> {
-  const phone = `+1202555${String(1000 + phoneSeq).padStart(4, '0')}`;
+  const phone = `+1${area}555${String(1000 + phoneSeq).padStart(4, '0')}`;
   phoneSeq += 1;
   await database.insert(schema.parentChannels).values({
     userId,

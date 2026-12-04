@@ -1,0 +1,15 @@
+{
+  "value": {
+    "verdict": "unclear",
+    "sessionId": "sam-0900",
+    "question": "L'inscription est à 12 $ CAD pour cette séance. Voulez-vous que je m'inscrive à 12 $ pour Léa, ou préférez-vous attendre?",
+    "reason": "parent conditions on price 40 but offer is 12 CAD"
+  },
+  "latencyMs": 5040,
+  "usage": {
+    "input_tokens": 480,
+    "output_tokens": 415,
+    "cache_read_input_tokens": 2581,
+    "cache_creation_input_tokens": 0
+  }
+}

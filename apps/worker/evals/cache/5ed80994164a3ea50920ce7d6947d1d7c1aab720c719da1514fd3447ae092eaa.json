@@ -1,0 +1,15 @@
+{
+  "value": {
+    "verdict": "unrelated",
+    "sessionId": null,
+    "question": null,
+    "reason": "message only gives a postal code"
+  },
+  "latencyMs": 1018,
+  "usage": {
+    "input_tokens": 235,
+    "output_tokens": 41,
+    "cache_read_input_tokens": 1291,
+    "cache_creation_input_tokens": 0
+  }
+}

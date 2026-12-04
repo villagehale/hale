@@ -8,18 +8,21 @@ import {
   loadOnboardingFriendSkill,
 } from '~/lib/cron/skill';
 import { FIXTURE_CITY, FIXTURE_POSTAL } from '~/lib/testing/fixture-postal';
+import { zipTownFor } from './first-touch-place';
 import {
   type FriendComposed,
   type FriendVoiceComposer,
   type FriendVoiceInput,
   assembleFriendBody,
   createFriendVoiceComposer,
+  friendReadProblem,
   friendVoiceContext,
   friendVoiceSystem,
   friendWeekAction,
   judgeFriendReply,
   lastInboundFact,
   nameAskVoiceInput,
+  offeredKidName,
   onboardingReplyMaxTokens,
   onboardingReplyToolSchema,
   parentReading,
@@ -72,6 +75,15 @@ describe('friend voice brief', () => {
     vi.stubEnv('INTAKE_STATED_PLACE_ENABLED', 'true');
     const addendum = (await loadCronSkill('onboarding-stated-place')).instructions;
     expect((await friendVoiceSystem({ step: 'ack' }, false)).system).toBe(`${base}\n\n${addendum}`);
+  });
+
+  it('appends the friend-read skill only when lit, so a dark turn keeps its bytes', async () => {
+    const base = (await loadOnboardingFriendSkill()).instructions;
+    expect((await friendVoiceSystem({ step: 'ack' }, false)).system).toBe(base);
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    const addendum = (await loadCronSkill('first-text-friend')).instructions;
+    expect((await friendVoiceSystem({ step: 'ack' }, false)).system).toBe(`${base}\n\n${addendum}`);
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
   });
 
   it('hands the household group as its own fact, and leaves the key out when it is not in play (VIL-566)', () => {
@@ -3099,5 +3111,198 @@ describe('VIL-541 model fields', () => {
       warn.mockRestore();
       info.mockRestore();
     }
+  });
+});
+
+describe('first text friend read (VIL-948)', () => {
+  it('sends the name back to the model when the draft says it is not a name', async () => {
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    const seen: FriendVoiceInput[] = [];
+    const composer: FriendVoiceComposer = {
+      async compose(input) {
+        seen.push(input);
+        if (seen.length === 1) {
+          return {
+            reply: 'That does not look like a name. What are the kids called?',
+            arguedName: true,
+            asks: true,
+            capture: {},
+          };
+        }
+        return {
+          reply: 'True. How old is True?',
+          arguedName: false,
+          reasked: false,
+          expecting: false,
+          stillAsksAge: true,
+          placeReacted: true,
+          asks: true,
+          capture: { children: [{ name: 'True', ageMonths: null }] },
+        };
+      },
+    };
+    const spoken = await speakFriend(
+      composer,
+      blank({ step: 'kids_names', parentWords: 'True', introduce: false }),
+      { page: async () => undefined },
+    );
+    expect(seen[1]?.retry?.problem).toMatch(/Accept the name/);
+    expect(spoken.body).toMatch(/True/);
+    expect(spoken.body).not.toMatch(/does not look like a name/i);
+  });
+
+  it('accepts a no to names and sends the retry, instead of going silent on a privacy claim', async () => {
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    const seen: FriendVoiceInput[] = [];
+    const composer: FriendVoiceComposer = {
+      async compose(input) {
+        seen.push(input);
+        if (seen.length === 1) {
+          return {
+            reply:
+              "That's okay. I'll never see a name you don't want to share. Want to connect Gmail?",
+            asks: true,
+            capture: { nameDeclined: true, parentName: null },
+          };
+        }
+        return {
+          reply: 'No problem. Want me to watch school and camp email for the dates?',
+          asks: true,
+          capture: { nameDeclined: true, parentName: null },
+        };
+      },
+    };
+    const spoken = await speakFriend(
+      composer,
+      blank({
+        step: 'names',
+        parentWords: "we'd rather not share names…",
+        checklist: {
+          postal: true,
+          kids: true,
+          ages: true,
+          name: false,
+          gmail: false,
+          calendar: false,
+          schedule: true,
+          coparent: true,
+        },
+      }),
+      { page: async () => undefined },
+    );
+    expect(seen[1]?.step).toBe('email');
+    expect(seen[1]?.retry?.problem).toMatch(/would rather not share a name/);
+    expect(seen[1]?.retry?.problem).toMatch(/school and camp email/);
+    expect(seen[1]?.retry?.problem).toMatch(/do not say next/i);
+    expect(seen[1]?.retry?.problem).not.toMatch(/Google shares the whole inbox/);
+    expect(seen[1]?.retry?.problem).not.toMatch(/trust line/);
+    expect(spoken.source).toBe('retry');
+    expect(spoken.body).toMatch(/No problem/);
+    expect(spoken.capture.nameDeclined).toBe(true);
+    expect(spoken.fallback).toBeNull();
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
+  });
+
+  const openChecklist = {
+    postal: false,
+    kids: false,
+    ages: false,
+    name: false,
+    gmail: false,
+    calendar: false,
+    schedule: true,
+    coparent: true,
+  };
+
+  function draft(
+    reply: string,
+    capture: {
+      children?: readonly { name: string | null; ageMonths: number | null }[];
+      parentName?: string | null;
+    } = {},
+  ): FriendComposed {
+    return {
+      reply,
+      arguedName: false,
+      reasked: false,
+      expecting: false,
+      stillAsksAge: false,
+      placeReacted: true,
+      asks: true,
+      capture: { children: [], parentName: null, ...capture },
+    };
+  }
+
+  it('treats a lone name as the child, and a dark turn does not', () => {
+    const turn = blank({
+      step: 'place',
+      parentWords: 'True',
+      checklist: openChecklist,
+      recentTurns: [
+        {
+          role: 'hale',
+          body: 'Which city are you in, and how old are the kids?',
+        },
+      ],
+    });
+    const dark = friendVoiceContext(turn) as { answering: string | null; reading: string | null };
+    expect(offeredKidName(turn)).toBeNull();
+    expect(dark.answering).toBe('postal');
+    expect(dark.reading).toBeNull();
+
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    const lit = friendVoiceContext(turn) as { answering: string | null; reading: string | null };
+    expect(offeredKidName(turn)).toBe('True');
+    expect(lit.answering).toBe('kids');
+    expect(lit.reading).toMatch(/True/);
+    expect(lit.reading).toMatch(/Do not ask the city or the ages/);
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
+  });
+
+  it('sends a dropped name back, and a city-and-ages repeat, and a ZIP that names only the country', () => {
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    const asked = blank({
+      step: 'kids_names',
+      parentWords: 'True',
+      checklist: openChecklist,
+      recentTurns: [{ role: 'hale', body: 'Which city are you in, and how old are the kids?' }],
+    });
+    expect(friendReadProblem(asked, draft('How old are your kids, and what city?'))).toBe(
+      'argued_name',
+    );
+    expect(
+      friendReadProblem(
+        asked,
+        draft('True. What should I call you?', { children: [{ name: 'True', ageMonths: null }] }),
+      ),
+    ).toBeNull();
+    expect(
+      friendReadProblem(
+        asked,
+        draft('How old are your kids, and what city are you in?', {
+          children: [{ name: 'True', ageMonths: null }],
+        }),
+      ),
+    ).toBe('reasked');
+    const zip = blank({
+      step: 'place',
+      parentWords: '32712',
+      checklist: { ...openChecklist, kids: true },
+      zipTown: { city: 'Apopka', region: 'Florida' },
+    });
+    expect(friendReadProblem(zip, draft("Thanks, that's a US ZIP, so you're in the US now."))).toBe(
+      'zip_unreacted',
+    );
+    expect(
+      friendReadProblem(zip, draft("32712 is Apopka, Florida. What are the kids' names?")),
+    ).toBeNull();
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
+  });
+
+  it('reads 32712 as Apopka from the postal table', async () => {
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    await expect(zipTownFor('32712')).resolves.toMatchObject({ city: 'Apopka' });
+    expect(await zipTownFor('Yes')).toBeNull();
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
   });
 });

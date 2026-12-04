@@ -1,0 +1,15 @@
+{
+  "value": {
+    "verdict": "consent",
+    "sessionId": "sat-0900",
+    "question": null,
+    "reason": "explicit go-ahead matching child, session, and price"
+  },
+  "latencyMs": 1594,
+  "usage": {
+    "input_tokens": 251,
+    "output_tokens": 175,
+    "cache_read_input_tokens": 1291,
+    "cache_creation_input_tokens": 0
+  }
+}

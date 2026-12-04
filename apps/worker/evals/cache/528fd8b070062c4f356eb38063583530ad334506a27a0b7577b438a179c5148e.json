@@ -1,0 +1,30 @@
+{
+  "value": {
+    "reply": "Nice, I've got True down for the kids. What's the name of the other one, or is it just True?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "arguedName": false,
+    "reasked": false,
+    "expecting": false,
+    "stillAsksAge": false,
+    "placeReacted": false,
+    "children": [
+      {
+        "name": "True",
+        "ageMonths": null,
+        "agePrecision": null,
+        "dateOfBirth": null
+      }
+    ]
+  },
+  "latencyMs": 1879,
+  "usage": {
+    "input_tokens": 762,
+    "output_tokens": 367,
+    "cache_read_input_tokens": 8020,
+    "cache_creation_input_tokens": 0
+  }
+}
