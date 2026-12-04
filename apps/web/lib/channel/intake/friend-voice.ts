@@ -29,7 +29,7 @@ import type { RateLimiter } from '~/lib/rate-limit/limiter';
 import { ageFitCorrectionEnabled } from './age-fit-correction';
 import { coparentStepOffersLink } from './coparent-step-flag';
 import { coparentJoinFact } from './coparent-ways';
-import { firstTextFriendReadEnabled, messageHasUsZip } from './first-touch-place';
+import { firstTextFriendReadEnabled, messageHasUsZip, zipTownFor } from './first-touch-place';
 import { friendVoiceModelFieldsEnabled } from './friend-voice-model-fields';
 import type { HouseholdGroupFact } from './household-group';
 import { HALE_IDENTITY, NAMES_HALE_COMPANY } from './identity-challenge';
@@ -238,6 +238,12 @@ export interface FriendVoiceInput {
   parentWords: string;
   recentTurns: readonly FriendTurn[];
   placeLabel: string | null;
+  /**
+   * VIL-948. The town a US ZIP on this message is, from the postal table. Absent
+   * unless the friend-read flag is on and the table names one town, so a dark
+   * turn keeps its bytes.
+   */
+  zipTown?: { city: string; region: string | null };
   /**
    * The named city is more than one place. Set only when the resolver said so,
    * so a turn without it keeps its prompt bytes. The model asks which one.
@@ -931,7 +937,7 @@ const FRIEND_READ_JSON: Record<
   placeReacted: {
     type: 'boolean',
     description:
-      'True when reply reacts to the place they just gave, a US ZIP included. False when it only files the code and moves on.',
+      'True only when reply names the town a US ZIP is. False when it names only the country or only the digits.',
   },
 };
 
@@ -1204,6 +1210,7 @@ function knownForModel(
 
 /** What the model is handed. No link, no family id, no phone. */
 export function friendVoiceContext(input: FriendVoiceInput): unknown {
+  const offered = offeredKidName(input);
   const checklist = input.checklist ?? null;
   const now = input.now ?? null;
   const today = now ? dayKeyIn(now, familyZone(input)) : null;
@@ -1249,11 +1256,16 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
     order: [...onboardingOrder()],
     known: knownForModel(checklist, input.unread),
     missing,
-    answering: ASKS_NOTHING.has(input.step) ? null : (missing?.[0] ?? null),
-    reading: readingForModel(input),
+    // A lone name is the kids' name, even while the checklist still has the place first.
+    answering: ASKS_NOTHING.has(input.step) ? null : offered ? 'kids' : (missing?.[0] ?? null),
+    reading: offered
+      ? `parentWords is the child's name (${offered}). Keep it in children. Say it back. Do not ask the city or the ages again.`
+      : readingForModel(input),
     next: ASKS_NOTHING.has(input.step) ? null : (missing?.[1] ?? null),
     facts: {
       placeLabel: input.placeLabel,
+      // The town a ZIP is. Absent when this message has no ZIP, so other turns keep their bytes.
+      ...(input.zipTown ? { zipTown: input.zipTown } : {}),
       ...(input.placeAmbiguous ? { placeAmbiguous: true } : {}),
       // Absent unless set, so a turn without it keeps its prompt bytes.
       ...(input.coarseCodeAsked === true ? { coarseCodeAsked: true } : {}),
@@ -1322,6 +1334,25 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
 
 const PLAIN_YES =
   /^(?:ok(?:ay)?(?: fine| sure)?|fine|sure(?: thing)?|yes(?: please)?|yeah|yep|yup|go ahead|sounds good|let['’]?s do it|do it|oui|d['’]accord|ok d['’]accord)[.!]*$/i;
+const NOT_A_NAME = /^(?:no|nope|nah|hi|hey|hello)$/i;
+
+/**
+ * VIL-948. A whole message that is one name, while the kids' names are still open.
+ * "Yes" and a greeting are not names. Dark, and once the kids are named, this is null
+ * so the context keeps its bytes.
+ */
+export function offeredKidName(
+  input: Pick<FriendVoiceInput, 'parentWords'> & {
+    checklist?: Pick<OnboardingChecklist, 'kids'> | null;
+  },
+): string | null {
+  if (!firstTextFriendReadEnabled()) return null;
+  if (input.checklist?.kids === true) return null;
+  const trimmed = input.parentWords.trim().replace(/[.!]+$/u, '');
+  if (!/^\p{L}[\p{L}'’-]*$/u.test(trimmed)) return null;
+  if (PLAIN_YES.test(trimmed) || NOT_A_NAME.test(trimmed)) return null;
+  return trimmed;
+}
 const LONE_NAME = /^\p{Lu}[\p{L}'’-]+(?:\s\p{Lu}[\p{L}'’-]+)?[.!]?$/u;
 const YES_ITEMS = new Set<OnboardingItem>(['gmail', 'calendar', 'coparent']);
 
@@ -2631,7 +2662,8 @@ export async function speakFriend(
         })
       : null;
   const base = pre?.input ?? given;
-  const input = base;
+  const lookedUp = base.zipTown ? null : await zipTownFor(base.parentWords);
+  const input = lookedUp ? { ...base, zipTown: lookedUp } : base;
   const withPre = (capture: OnboardingCapture): OnboardingCapture => {
     if (!pre) return capture;
     const merged = mergeCaptures(pre.settled, capture);
@@ -2768,8 +2800,11 @@ export async function speakFriend(
         noteRefusal({ reason: friendRead, step: input.step, prompt }, 'unusable');
         return {
           fail: 'unusable',
-          capture: empty,
-          retry: { draft: composed.reply.trim(), problem: retryProblem(friendRead) },
+          capture,
+          retry: {
+            draft: composed.reply.trim(),
+            problem: retryProblem(friendRead, undefined, input),
+          },
         };
       }
       const draft = composed.reply.trim();
@@ -3109,13 +3144,16 @@ export async function speakFriend(
   const retryBase = advanced?.input ?? input;
   const nextStep = judgeInputFor(retryBase, first.capture).step;
   const declinedName = first.retry?.problem.startsWith('They would rather not share a name.');
+  const heldName = first.retry?.problem.includes('Do not ask the city or the ages');
   const askNote = declinedName
-    ? ` Then ${askInWords(nextStep, retryBase).replace(/ \(one trust line from facts\.access[^)]*\)/g, '')}. Do not describe what you see, read, or keep.`
-    : ZERO_QUESTION_STEPS.has(nextStep) ||
-        FLEX_QUESTION_STEPS.has(nextStep) ||
-        yesToLink(retryBase, first.capture)
+    ? ' Then ask the next thing the way a friend would, in one short line. If that is email, ask about school and camp email, not a setup step. Do not say next, next up, or to start. Do not describe what you see, read, or keep.'
+    : heldName
       ? ''
-      : ` This message should ${askInWords(nextStep, retryBase)}.`;
+      : ZERO_QUESTION_STEPS.has(nextStep) ||
+          FLEX_QUESTION_STEPS.has(nextStep) ||
+          yesToLink(retryBase, first.capture)
+        ? ''
+        : ` This message should ${askInWords(nextStep, retryBase)}.`;
   const retryInput = {
     ...retryBase,
     retry: first.retry ? { ...first.retry, problem: `${first.retry.problem}${askNote}` } : null,
@@ -3167,14 +3205,44 @@ function carriesJoin(prose: string, join: { line: string; phrase: string }): boo
  * explicit miss is sent back. Nothing here reads the parent's words except the
  * US ZIP shape, which is the same postal parse the place reader already uses.
  */
+function replyAsksCityAndAges(reply: string): boolean {
+  return /\bcity\b|\btown\b/i.test(reply) && /\bhow old\b|\bages?\b/i.test(reply);
+}
+
+function heldOfferedName(composed: FriendComposed, name: string): boolean {
+  const want = foldMessage(name);
+  const parent = composed.capture.parentName ? foldMessage(composed.capture.parentName) : '';
+  if (parent === want) return true;
+  return (composed.capture.children ?? []).some((child) =>
+    child.name ? foldMessage(child.name) === want : false,
+  );
+}
+
 export function friendReadProblem(
   input: FriendVoiceInput,
   composed: FriendComposed,
 ): 'argued_name' | 'reasked' | 'expecting_age' | 'zip_unreacted' | 'postal_opener' | null {
+  const offered = offeredKidName(input);
+  if (offered && !heldOfferedName(composed, offered)) return 'argued_name';
   if (composed.arguedName === true) return 'argued_name';
-  if (composed.reasked === true) return 'reasked';
+  const prior = [...input.recentTurns].reverse().find((turn) => turn.role === 'hale');
+  if (
+    composed.reasked === true ||
+    (prior != null &&
+      replyAsksCityAndAges(prior.body) &&
+      /\bcity\b|\btown\b|\bhow old\b|\bages?\b/i.test(composed.reply))
+  ) {
+    return 'reasked';
+  }
   if (composed.expecting === true && composed.stillAsksAge === true) return 'expecting_age';
-  if (messageHasUsZip(input.parentWords) && composed.placeReacted === false) return 'zip_unreacted';
+  const town = input.zipTown?.city;
+  if (
+    messageHasUsZip(input.parentWords) &&
+    (composed.placeReacted === false ||
+      (town != null && !foldMessage(composed.reply).includes(foldMessage(town))))
+  ) {
+    return 'zip_unreacted';
+  }
   if (
     firstTextCityAgesForInbound() &&
     input.introduce === true &&
@@ -3210,14 +3278,25 @@ export function retryProblem(
   switch (reason) {
     case 'model_fields':
       return 'The reply left out a decision field. Fill asksCount, asksName, speaksAsParent, joinInProse, messageIsYes, messageOnlyName, and questionBeforeList. Write the reply again.';
-    case 'argued_name':
-      return 'Accept the name they gave, the first time, whatever it is. Never say it is not a name. Write the reply again.';
+    case 'argued_name': {
+      const name = input ? offeredKidName(input) : null;
+      return name
+        ? `Accept the name they gave (${name}), the first time, whatever it is. Put it in children. Say it back. Do not ask the city or the ages again. Never say it is not a name. Write the reply again.`
+        : 'Accept the name they gave, the first time, whatever it is. Never say it is not a name. Write the reply again.';
+    }
     case 'reasked':
-      return 'You acknowledged an answer and asked the same thing again. Move on. Write the reply again.';
+      return input && offeredKidName(input)
+        ? 'You asked the city and the ages again after they gave a name. Say the name back and ask one thing you have not asked. Do not ask the city or the ages. Write the reply again.'
+        : 'You acknowledged an answer and asked the same thing again. Move on. Write the reply again.';
     case 'expecting_age':
       return 'They are expecting. Ask the due date or move on to newborn help. Do not ask how old the baby is. Write the reply again.';
-    case 'zip_unreacted':
-      return 'They gave a US ZIP. React to it like a friend. Do not file the digits and move on as if it were local. Write the reply again.';
+    case 'zip_unreacted': {
+      const town = input?.zipTown;
+      const where = town ? `${town.city}${town.region ? `, ${town.region}` : ''}` : null;
+      return where
+        ? `They live in ${where}. Say that town. Do not say only the country, and do not file the digits and move on. Write the reply again.`
+        : 'They gave a US ZIP. React to it like a friend. Do not file the digits and move on as if it were local. Write the reply again.';
+    }
     case 'postal_opener':
       return 'The first text is two short bubbles: who you are, then which city and how old the kids are. Do not lead with a postal code or a ZIP. Set placeAsk to none. Write the reply again.';
     case 'place_closed':
@@ -3256,7 +3335,7 @@ export function retryProblem(
         : `Exactly one question: ${askInWords(input?.step, input)}. Never ask for something already known.`;
     case 'privacy':
       if (detail === 'name_declined') {
-        return 'They would rather not share a name. Accept that and ask the next thing. Do not describe what you see, read, or keep.';
+        return 'They would rather not share a name. Accept that and ask the next thing the way a friend would, in one short line. Do not say next, next up, or to start. Do not describe what you see, read, or keep.';
       }
       return 'It made a privacy claim that is not true. Google shares the whole inbox or calendar with Hale; Hale keeps and uses only what is about the kids. Do not say Hale only reads, only sees, or never sees some of it.';
     case 'invented':

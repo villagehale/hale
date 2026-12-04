@@ -31,6 +31,30 @@ export function messageHasUsZip(body: string): boolean {
   return postalIn(body)?.countryCode === 'US';
 }
 
+/**
+ * VIL-948. The town a US ZIP is, from the postal table. Null when the friend-read
+ * flag is off, the message has no ZIP, or the table has no single town for it.
+ * The model says this town; nothing here writes a parent-facing line.
+ */
+export async function zipTownFor(
+  body: string,
+): Promise<{ city: string; region: string | null } | null> {
+  if (!firstTextFriendReadEnabled()) return null;
+  const postal = postalIn(body);
+  if (postal?.countryCode !== 'US') return null;
+  const code = postal.postalCode ?? postal.areaCoarse;
+  const { placeOf } = await import('~/lib/channel/off-domain/place');
+  const placed = await placeOf({
+    country: 'United States',
+    province: null,
+    city: null,
+    postalCode: code,
+    areaCoarse: null,
+  });
+  if (placed.status !== 'known') return null;
+  return { city: placed.city, region: placed.provinceOrState ?? null };
+}
+
 export interface FirstTouchPlace {
   kind: 'postal' | 'city';
   /** FSA for a postal. The city label for a city. Never a street. */

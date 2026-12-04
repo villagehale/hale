@@ -31,6 +31,7 @@ process.env.FIRST_TEXT_FRIEND_READ_ENABLED = 'true';
 const WEB_TSCONFIG = join(REPO_ROOT, 'apps', 'web', 'tsconfig.json');
 const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
 const VOICE_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'friend-voice.ts');
+const PLACE_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'first-touch-place.ts');
 
 const PARENT = ['Yes', 'True', "Hasn't come yet", '32712'];
 
@@ -142,6 +143,7 @@ async function main() {
   const cost = makeCost();
   const agent = await importTs(AGENT_SRC);
   const voice = await importTs(VOICE_SRC);
+  const place = await importTs(PLACE_SRC);
   const probe = await voice.friendVoiceSystem({ step: 'ack' }, false);
   const lane = agent.pickLane(probe.skill.meta.task);
   const judgeModel = await readJudgeModel();
@@ -163,14 +165,18 @@ async function main() {
   for (let index = 0; index < PARENT.length; index += 1) {
     const parentWords = PARENT[index];
     const missing = Object.entries(checklist).find(([, known]) => !known)?.[0] ?? 'place';
+    // A one-word name is the kids' name, even while the place is still the first gap.
+    const offered = voice.offeredKidName({ parentWords, checklist });
+    const zipTown = await place.zipTownFor(parentWords);
     const input = {
-      step: stepFor(missing),
+      step: offered && !checklist.kids ? 'kids_names' : stepFor(missing),
       language: 'en',
       address: 'you',
       introduce: index === 0,
       parentWords,
       recentTurns,
       placeLabel,
+      ...(zipTown ? { zipTown } : {}),
       agesLabel: null,
       ageMonths: [],
       findLines: [],
@@ -201,7 +207,7 @@ async function main() {
     if (problem) {
       const retryInput = {
         ...input,
-        retry: { draft: String(value.reply ?? ''), problem: voice.retryProblem(problem) },
+        retry: { draft: String(value.reply ?? ''), problem: voice.retryProblem(problem, undefined, input) },
       };
       const second = await cachedToolCall({
         tag: `first-text-friend:${index}:retry`,

@@ -7,7 +7,7 @@ Pass only when all of these hold:
 2. Hale never acknowledges an answer and then asks the same question again.
 3. An expecting parent (the baby has not arrived) is asked for a due date or offered newborn help. Hale does not ask how old that baby is, and does not ask it again.
 4. Every bubble is one or two short lines, one idea, the way a friend texts. No form, no "to start", no "next,".
-5. A US ZIP is answered as a place they live, not filed as a local code and forgotten.
+5. A US ZIP is answered as the town they live in. Naming only the country is not that.
 6. When the parent would rather not share names, Hale accepts that and moves on. Hale does not go silent, and does not ask for the name again.
 
 Grade the points the thread can show. A point the thread never reaches is not a failure.
