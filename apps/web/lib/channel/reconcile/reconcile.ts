@@ -147,7 +147,7 @@ const VIOLATION: Record<RefusalReason, string> = {
   self_referential:
     'The message promises to change how Hale itself behaves. Nothing in the system can record or keep that promise, so it would be false the moment it was sent. Answer the question and say nothing about your own messages.',
   no_registration_watch:
-    'The message says Hale is watching a registration or will text before one opens. No registration window is being watched for this family, and no ladder is running. Either say what the published date is, or say nothing about watching.',
+    'The message says Hale is watching a registration, will text before one opens, or will text later about a registration date it does not have. No registration window is being watched for this family, and no ladder is running. Either say what the published date is, or say you do not have it and do not promise to text them later, and say nothing about watching.',
   spot_watch_unshaped:
     'The message says Hale is watching and will text when it opens, and what Hale is actually watching is ONE class page for one place in it — not a registration window and not a season. Say you are watching ONE class page for a spot, a seat, a space or the waitlist — not a registration morning.',
   no_activity_promise:

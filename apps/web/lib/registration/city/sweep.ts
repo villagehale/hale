@@ -18,6 +18,8 @@ import {
 } from '~/lib/channel/outbound-gate';
 import { type CandidateDraft, queueCheckInForDecider } from '~/lib/channel/proactive/queue';
 import { boundedLine } from '~/lib/channel/proactive/tools';
+import { createRegistrationPageBytesFetch } from '../page';
+import { discoverRegistrationPortals, isPortalLoginScheduleUrl } from '../portal-schedule';
 import { createLiveRegistrationReader } from '../read';
 import { createLiveSiteSearch, siteAgentSearchEnabled } from '../site-search';
 import { REGISTRATION_OPENING_KIND, cityOpeningFacts } from './context';
@@ -147,11 +149,13 @@ export interface CityRegistrationSweepDeps {
 
 export function cityLookupDeps(client: AgentClient, database: Database): CityLookupDeps {
   const source = wikidataSource();
+  const fetchPortalPage = createRegistrationPageBytesFetch();
   return {
     officialSite: (place, now) => cachedOfficialSite(database, source, place, now),
     search: (place, cycleLabel, today) => searchRegistrationPages(client, place, cycleLabel, today),
     read: createLiveRegistrationReader(client, { yearFromWeekday: winterRegistrationWindow }),
     siteSearch: siteAgentSearchEnabled() ? createLiveSiteSearch() : null,
+    portals: (site, place) => discoverRegistrationPortals(fetchPortalPage, site, place.city),
   };
 }
 
@@ -305,9 +309,12 @@ async function refreshCity(
   // A known page is trusted only while it is on the city's official site as it stands now:
   // a page read under a host the source has since dropped (a reverted edit) is not re-read,
   // and its date gives way. A source that did not answer says nothing either way.
+  // A PerfectMind login-content URL is not that case. It was never the official host; it
+  // is the vendor page the official site linked, and it is re-read on its own URL.
   const site = prior?.status === 'verified' ? await lookup.officialSite(place, now) : null;
   const knownPageOffSite =
     prior?.status === 'verified' &&
+    !isPortalLoginScheduleUrl(prior.sourceUrl) &&
     site !== null &&
     site.status !== 'retry' &&
     (site.status === 'not_found' || !onOfficialSite(prior.sourceUrl, site));

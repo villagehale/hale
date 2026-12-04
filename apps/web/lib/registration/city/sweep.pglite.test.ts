@@ -406,6 +406,34 @@ describe('the own-city registration sweep', () => {
     expect(latest).toMatchObject({ status: 'not_found', reason: 'known_page_off_official_site' });
   });
 
+  it('re-reads a portal login page instead of dropping it for living off the official host', async () => {
+    await seedFamily('P3A 1A1');
+    const portal =
+      'https://townofmilton.perfectmind.com/SocialSite/MemberRegistration/GetLoginPageCustomContent?locationId=';
+    let portalUrls = [portal];
+    const lookup = scripted({
+      search: () => ({ outcome: 'none', reason: 'no_official_page' }),
+      read: (target) => verified(target.sourceUrl, '2026-12-01', '07:00'),
+    });
+    lookup.portals = async () => portalUrls;
+
+    await runCityRegistrationSweep(db.database, deps(lookup), NOW);
+    expect(lookup.reads.map((target) => target.sourceUrl)).toEqual([portal]);
+    expect(lookup.searches).toEqual([]);
+    lookup.reads.length = 0;
+    portalUrls = [];
+
+    const stale = new Date(NOW.getTime() + REVERIFY_VERIFIED_MS + 60_000);
+    const result = await runCityRegistrationSweep(db.database, deps(lookup), stale);
+
+    expect(lookup.reads.map((target) => target.sourceUrl)).toEqual([portal]);
+    expect(result).toMatchObject({ verified: 1, notFound: 0 });
+    const latest = (await db.database.select().from(schema.cityRegistrationReadings))
+      .filter((row) => row.status !== 'retry')
+      .sort((a, b) => b.readAt.getTime() - a.readAt.getTime())[0];
+    expect(latest).toMatchObject({ status: 'verified', sourceUrl: portal });
+  });
+
   it('stores "not found" for a city with no official page, and tells nobody', async () => {
     const family = await seedFamily('R3C 1A1');
     const result = await runCityRegistrationSweep(db.database, deps(scripted()), NOW);

@@ -8,7 +8,8 @@ import { claimsNoLedgerCanBack, extractStateClaims } from './claims';
  * only catches the audit is one that refuses START_ACK on Monday.
  */
 
-const kinds = (body: string) => extractStateClaims(body).map((claim) => claim.kind);
+const kinds = (body: string, context?: Parameters<typeof extractStateClaims>[1]) =>
+  extractStateClaims(body, context).map((claim) => claim.kind);
 
 describe('extractStateClaims — the audit sentences', () => {
   it('reads the Aug 21 registration watch as a registration_watch claim', () => {
@@ -73,6 +74,28 @@ describe('extractStateClaims — the audit sentences', () => {
     expect(kinds("I'll send you the Three-Day Potty breakdown after this call.")).toEqual([
       'activity_followup',
     ]);
+  });
+
+  it('keeps a find-promise as an activity follow-up when the date is not what is missing', () => {
+    expect(kinds("I'll text you what I find.")).toEqual(['activity_followup']);
+  });
+});
+
+describe('extractStateClaims — a registration date the turn was not handed', () => {
+  const NO_DATE = { registrationDateHanded: false } as const;
+  const bodies = [
+    "I don't have a registration date for the Town of Milton's learn to skate yet, and I'm still looking. I'll text you what I find.",
+    "I don't have the winter 2027 registration dates for Milton residents or non-residents yet. What I found on the Town's pages didn't list them, and the live search ran out of time. I'll keep digging and text you both dates once I have them.",
+    "I can't promise a reminder for a morning that isn't posted. I'll text you what I find by tomorrow.",
+  ];
+
+  it.each(bodies)('reads the later text as a registration watch: %s', (body) => {
+    expect(kinds(body, NO_DATE)).toEqual(['registration_watch']);
+  });
+
+  it('leaves the same find promise as an activity follow-up when the turn was handed a date', () => {
+    expect(kinds(bodies[0] ?? '')).toEqual(['activity_followup']);
+    expect(kinds(bodies[0] ?? '', { registrationDateHanded: true })).toEqual(['activity_followup']);
   });
 });
 
@@ -177,11 +200,14 @@ describe('extractStateClaims — the false positives that would break production
     ["I can't make it Mon. I'll send an invite.", 'co_parent_invite'],
     ["I'll text you when registration opens on Sat. Does that work?", 'registration_watch'],
     ["I'll text you before it opens on Sept. Sound good?", 'registration_watch'],
-  ])('a claim ending in an abbreviation is not hidden by the sentence it joins: %s', (body, kind) => {
-    // The joined sentence is the span, so a cut never ends at "Sat.", but the question
-    // and the negation that follow it belong to the next piece, not to the claim.
-    expect(extractStateClaims(body)).toEqual([expect.objectContaining({ sentence: body, kind })]);
-  });
+  ])(
+    'a claim ending in an abbreviation is not hidden by the sentence it joins: %s',
+    (body, kind) => {
+      // The joined sentence is the span, so a cut never ends at "Sat.", but the question
+      // and the negation that follow it belong to the next piece, not to the claim.
+      expect(extractStateClaims(body)).toEqual([expect.objectContaining({ sentence: body, kind })]);
+    },
+  );
 
   it('reads a claim that spans the abbreviation it was joined on', () => {
     expect(extractStateClaims("I'll text you when St. Mary's registration opens.")).toEqual([
