@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011Chg46hzmyiBiDNwjoZaza",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-haiku-5-5",
+    "stop_reason": "max_tokens",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS6QYKEAgUGAI4AUIIdGhpbmtpbmcSDPPzh9jjPRqA+rKCsBoMuZoahce5E7fG8sD1IjCgf/YUi3E+zXkGVi6eLjgBkqmD2hxgymhuDslCSmk1JHE3tupkUWxCa+CcNt/neNYqhgbc0JEK3sQrxtoUaXJT8K5Ofdpz1NVRblJFoHv4lU2W0w6mY4m4AofzNySmGbYBru5nsKPf8TPbQ0Dr6L7zuNjfBDGhg8XJGXYuvDlg5Uplgie8BozUjbbMkCtyZz/2/xnwvJ9YE/jdDbsvEm4tS4wgpZ4YMzSj4SAkIt8+jhVe6MXaFTtVedjlLrlM83ltyNb74u2sXDYsXRqYtYs9+O0/pEpfJ/y6g/vg7rqS3aMRaBWZVdcbkqbSAQIXmCo8NrJmrjYQ4hyErKsglKdZURX5SlczQWXmij0iFAmgOZVkavjP5ki0BZkkbZwOqWEAqdQFa70aENrVU+bCeRbfm4wMHHCDyLApCSvuC1rThDh2pOHUZVbSKL57XiX3/Itj5qAySXw3wNLxRfh50qBMREnnAFDKN1hw/dTeflaKeHBNTZ4ILDtCIe3MECu2m6emfMVDzLxfdt5MlheuSCA9WNXBMlN0sAVdQV4qzoHiWT0a3VNERsfMQzYVfCAval+EPp3Xc0OMlRBjiSaYJ+dH1owDiBF2JWhrbABzoXTx/RqRjoersQBs3SnuY740gXYv+uDgRbMq+gG6A0OtY8BbC1e4ydX6gpKOoEULOKJJfELvD2G5SvpgYkrFrWvbxSZoX36RurJv7WxpXFlxsvrbESrQc+JznrPOhMqH9yVQyycNFLKG7zT4hmdVWdBbYPU+1ZFzcKPieQpTBlOVeZwOk8aVzsXXEwkqaXLl29eT/5bg0ZSb8kNzg9MjntckqyI/UFYsAtdtPlSi8Jpt+0pSbOB5QtbKZhlGjT2rtoPY2svGgLvWac0mWpYBrASdn6iH1KVb/2Uv1yNwrayepe6xmBLoQO1MXSUM5536aA3vqxTxJman9R31VvzGgNB3Hs9hmRzL39WMYeZi2tggck7Hthc0Sq19NR3Xx0aZObDA0u7Y1Wso680EbChkP8mxtLN8zZ5mo11n4Jzx5RfNFTrkXn7fYbhD5H9fLtffPZEGZMhxszD0k4zvWTqlkEDHiHDGc9/ahFWOFb4YAQ=="
+      },
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"asks when a swim program's registration opens, which is a sign-up date in the family's week\",\"language\":"
+      }
+    ],
+    "usage": {
+      "input_tokens": 27,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 5509,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 128,
+      "output_tokens_details": {
+        "thinking_tokens": 79
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 1644
+}

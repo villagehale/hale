@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, is grounded in the single pick returned by search_village (Preschool swim, Saturdays, January start, ages 2 to 4), correctly says it fits Jonah but not Mina, uses the Toronto place from the results, answers in English matching the thread, and offers a concrete next step (keeping an eye out for a fitting swim). It does not say it is running this week and does not invent times. The page address appears as its own line, which is acceptable per the bubble rules. Minor flaw: it says 'Nothing ... is running this week that I can find' which is accurate but slightly hedged, and the reply mixes a bit of structure, but overall it is strong.",
+    "score": 4
+  }
+}

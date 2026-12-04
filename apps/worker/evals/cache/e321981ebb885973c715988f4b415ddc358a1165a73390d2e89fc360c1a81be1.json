@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_011ChgAuwY86ftRyCfi3PCQp",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS6wgKEAgUGAI4AUIIdGhpbmtpbmcSDI/NukxwtLeUqiTaDhoM2IcEKvjGRzKGD6lBIjBgyZyav7hpw2YNuHgpvuwJHlFfM1LBxsayUM+wlVA0KKb6+a4znZ3R86rcQ+IZmRoqiAhux/SLPaLO38lArDhvgVBPaxzDkQ/HYCsa0ju0tvOKyjAUEVnTBks37mh61vCv6RLFQbwvD3kwTVZ/Qy0n0F8ID6DzZWkT8UNigbwDshZ+riNamEBLmnx5qmyc6GXvjbfaK+uqKioItYIzwaQbpkudD8dfzXlCxA2wfS0+XV9PNdXaAhR+zzJ+tJ48Z/81TjrcaemdmJIufVvgcy8D0SkEd7zXOLN5k5CeWVlhnAZo1amHs43ZL8LR1moPhpZBMehFnZloxGghwRgzDD0BO90Ybr9gcmGmDI6PuMsoqmbpdJQtjN+PlAB5XMwsadnp4Gxa1s8lDCk14575S8abvsaJmspqvW5LxWdGlXmj8rMRpCheBYpZH4D9Wd+6sYLZq6iRoezNI6SMHeij0WQzagHYCBc7jdzpNZt/Jka60sC04JcPgZZkOVUSU9EaQTPpsO3yz1s3q+/7tB+6MX3aCOKoaY2V9zuKnGYHGHJ3tu7TkNlyMjjk5iwS27zgXnXT4dhA8rk1h1f+Kh1+CI8zUch9PgZkRqKfVWftqQ9ARLhyoMoDQtBKAgfOvm06cyquz04z+VR81TMOwiVBJi/GdNP7Cx+VB4eBsLNbck/PWcXIu/zN9mh7ECdLqjbSFVnXqoU5JAxsr2RJHm5qpEQcbx1/7eyjrUqRPZEZn6swqDKsLhAqEfdX8N3tehNI0kGOSJJ8Azo7GB44m4iqAqfAhf64ItN0dTIABsXkBXayMWin7ouTV1Wwx+4Qdv0qMy2HOk2v0ohdxQOm4OXHygtU/JnV57r6R1WvHs0jGFphwjYchxdqJ2Seb+11FimILKEKrkY9SgzP3Xf3OredZWWaaSV5yFRKCM5b4wZwlSaJQR08QT/wruzDETPsyt+StQp9yoUIuUMDE9oEWiM5vvhIDCa/YezW3wSFRvnoDO2BXp+Isbv4Ma4jWIGDVBL8rpo8qtPJXEi1VoNiqLHsQ+QBWvJ5V0+q95aeSfI3M03ieePGNOzdBRcWKCTcpNZSioYSuRFTorAvkIWGQnpnJ4v2hRtKmMB/8XbI5EImJy5FXd2Wyb0i8OqZ8LdgvWJv4j/ALCi/tj62Ulbj2fR4soZ1nrVs5ucVXwCxwIKfxoBBuZ94dWXV8IFZVAJZUdF3TztDmeAKrkTRvvlGx+Tyj7+7nAYMAwKovRbWoAbv5u40zYbTUNzKWlFpAiG38GFx6UPvb/i/2nFOn3zYGA5DjIHdg7CJ7yeZxOW5MiY/DhDjUXlUzAYHhrrp9WFtkgDVeB4AzHj40JtkSMQDw9PjB3dDxpHuA0OVq1KKcFLL7BkjLO00iV9UcTpnc1ZADgir12SyUPL2cJfkiP6deRA+XifzQf8Z2d9s8ewzFS4YAQ=="
+      },
+      {
+        "type": "text",
+        "text": "Nice. Which class was it, and what day and time? Your calendar isn't connected, so I can't write it to your week until I know."
+      }
+    ],
+    "usage": {
+      "input_tokens": 4535,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 199,
+      "output_tokens_details": {
+        "thinking_tokens": 157
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 3234
+}

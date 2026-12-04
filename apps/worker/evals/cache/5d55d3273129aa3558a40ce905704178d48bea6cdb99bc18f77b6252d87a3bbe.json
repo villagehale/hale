@@ -1,0 +1,47 @@
+{
+  "response": {
+    "id": "msg_011ChgAzmdTf5W3hYmx6kfL5",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS7ggKEAgUGAI4AUIIdGhpbmtpbmcSDN0rq5g/ojweZ4d2UxoM31JDxVM/zpU9HQB8IjACzj52a3NuDVL/60GQhZcSzkCnvbuabc++w92bDTK8yoITQeMLbo0rpUTwzV4ni+MqiwiPVje8/D0varu8m+seAHGqNQV5khf2dRqthALyVtPw30d/RG1TzYCp7UzNmboBuDU4EQe4EgmS+rUoSfVBf2tqZrQ44XtkSodY88nHkwRxSkAdn37dfgWPE+GgOSuelNlNwfhsVODLqA9l76MFvw8NhwqcySi+XrAPlbFDESF9kaAgzE5aera+eyfGkEpVNksDjZ3BC8dY2Q7NDfDe9hVYYbb4NZBYZ3PraYRn8R/CWLwu9yJvoAHOKdi16etlVZxTbvhdy8DyuDVRijVJyqEUwstxQID61Ffhjw8Pvg8hqFFuYas/Ax98QEDQUSRXX2Ej29sKL/+FYMPkzUsFan1ToLeMfhkSggKbjbhZJO3RvUYd0V3cKhVaPvNuqBASN2YMJiYPpJM+a29W95UJ3rAxD012DO0xaB7WgMaZC3Lv+dUZ/oUOc/8YPaBKLEBSTxGR+GKnIeTNPsFNWlUZGUISv1TQmBH6VCwVQb2yUXRE74BFbhCBiG5w3ospfwvF/M5XF6w6xWUHE4bAgKcOQEiHFGOBVgAu+DFd3hi83Tbw7niTcM7OoAd3OPhAL0YGX2eu3vVMWDuMZ7QohTE05/YF35MXZm0+gi1t3wsLNpufOnHYVFtPfEueIF1gXLvdCgLNKH4gLPJxHRA5R2bmHVyD9gi6qSr/plPvAf5HPUhRaN1iR40x2QOv/l7tCj7Bq+awBJ3U8BmfBBZE6RJTpUDnG0YF199+pfbsIpVArcyreEJgXB7FMSIbVMtajiXV5kbgEIJuCHhVXDrm/OZ3IFa8wBcRKGjQssnu6YiV2zE5aVe6UAwNlDZQTKrFlrLbprfuk6kuDIVPXiGUW6Yp477Dhn3WItAEoa62JuOckFm62YYAbzlaH524MEhIMxpnmYH8eWe01ntOgiVFT3mT59kvK7UM/0+4RPbY4KEI9GhEidBS/BH2OH/ddGjBjIOKebJaBMw6Qo3dcFBL16h/OMLjfiQIL8qNJ+siqcJalqovIH47wfzs/5OfRMYi44Nd0/6c/8mFwzKbiKGWU6kr8gyvLr6XcaiuKtty0Lz4ftsu0f1g+cliravZQruJT70pvvoMQtb9be5V5mM/UfX/qOz3r90dgR9NrI1Q5rYPLpkwPk7JPlyvgiRiEKxgfz3GKy1pua0TIe2CG37rXRPX8xCg8N+FOzfzBbohjPxiHTpZxvWSaYWI7NLGcA9PC6Uz1A3S6J1NOUdW3QCo9Y23gL9T1WLm3cOVaIPBX4uFojXCDMGbF7luPJTo/GtWB30ZZVfsEOrQK2lOH61EdH7IVXB1nMNBztVGYu4XYZ/uEjdhejhaFfPDRfXF4c+1FDHPauvXCC3kLnahvKr7crlAfX6qRsW4XA78omtwg1QYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_016syBDmic4qQKb2StNfRiP1",
+        "name": "search_village",
+        "input": {
+          "query": "swim lessons toddler",
+          "window": "this week",
+          "date": "2026-12-02"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 5217,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 258,
+      "output_tokens_details": {
+        "thinking_tokens": 155
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2962
+}

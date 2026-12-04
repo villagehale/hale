@@ -399,6 +399,63 @@ describe('reconcile — the booking claim', () => {
     expect(verdict.refused.map((r) => r.reason)).toEqual(['no_scheduled_row']);
   });
 
+  it('REFUSES a calendar add when no calendar is connected', () => {
+    const verdict = verdictFor(
+      "I've added the Thursday drop-in to your calendar.",
+      view({
+        calendar: 'not_connected',
+        scheduledTitles: ['Thursday drop-in swim'],
+        scheduled: [
+          { title: 'Thursday drop-in swim', startsAt: new Date('2026-12-10T15:00:00.000Z') },
+        ],
+        timeZone: 'America/Toronto',
+      }),
+    );
+    expect(verdict.refused.map((r) => r.reason)).toEqual(['no_calendar_write']);
+  });
+
+  it('still MATCHES an added appointment that never mentions a calendar', () => {
+    const verdict = verdictFor(
+      "I've added the dentist appointment for Thursday.",
+      view({
+        calendar: 'not_connected',
+        scheduledTitles: ['Dentist appointment'],
+      }),
+    );
+    expect(verdict.refused).toEqual([]);
+    expect(verdict.resolutions[0]).toMatchObject({ status: 'matched', matchedBy: 'scheduled_row' });
+  });
+
+  it('REFUSES a Saturday claim that only shares a word with a Thursday row', () => {
+    const verdict = verdictFor(
+      'The Saturday class at 3:30 PM is on your calendar.',
+      view({
+        scheduledTitles: ['Thursday swim class'],
+        scheduled: [
+          { title: 'Thursday swim class', startsAt: new Date('2026-12-10T15:00:00.000Z') },
+        ],
+        timeZone: 'America/Toronto',
+      }),
+    );
+    expect(verdict.refused.map((r) => r.reason)).toEqual(['no_scheduled_row']);
+  });
+
+  it('MATCHES a Saturday claim against the Saturday row', () => {
+    const verdict = verdictFor(
+      'The Saturday class at 3:30 PM is on your calendar.',
+      view({
+        calendar: 'connected',
+        scheduledTitles: ['Saturday swim class'],
+        scheduled: [
+          { title: 'Saturday swim class', startsAt: new Date('2027-01-09T20:30:00.000Z') },
+        ],
+        timeZone: 'America/Toronto',
+      }),
+    );
+    expect(verdict.refused).toEqual([]);
+    expect(verdict.resolutions[0]).toMatchObject({ status: 'matched', matchedBy: 'scheduled_row' });
+  });
+
   it('prefers the calendar row when both could back the claim', () => {
     const verdict = verdictFor(
       'Your well-baby visit is booked.',

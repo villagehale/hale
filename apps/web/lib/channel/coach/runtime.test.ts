@@ -25,6 +25,7 @@ import { watchForOpeningTool } from '~/lib/channel/spots/tool';
 import type { TranscriptMessage } from '~/lib/coach/conversation';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { linkRef } from './activity-links';
+import { katReplyEnabled } from './bubbles';
 import { findReplyNotJudged } from './find-reasoning-judge';
 import { OPTIONAL_CONTEXT_BUDGET_MS } from './optional-read';
 import { coachEmailReader } from './read-email-tool';
@@ -1555,6 +1556,7 @@ describe('channelCoachRuntime · several bubbles on a 1:1 iMessage turn', () => 
 
   it('lit: the bubble addendum rides last and the reply breaks between bubbles', async () => {
     const addendum = (await loadCronSkill('coach-bubbles')).instructions;
+    const kat = (await loadCronSkill('coach-kat-reply')).instructions;
     const seen: string[] = [];
 
     const { reply } = await channelCoachRuntime(ports({ runAgent: seeing(seen) })).respond(
@@ -1562,7 +1564,14 @@ describe('channelCoachRuntime · several bubbles on a 1:1 iMessage turn', () => 
       [],
     );
 
-    expect(seen[0]?.endsWith(`\n\n${addendum}`)).toBe(true);
+    const prompt = seen[0] ?? '';
+    if (katReplyEnabled(FAMILY)) {
+      expect(prompt.endsWith(`\n\n${kat}`)).toBe(true);
+      expect(prompt).toContain(addendum);
+    } else {
+      expect(prompt.endsWith(`\n\n${addendum}`)).toBe(true);
+      expect(prompt).not.toContain(kat);
+    }
     expect(reply).toBe('Swim is Saturday at 10.\nWant me to add it to your calendar?');
   });
 
@@ -1607,6 +1616,55 @@ describe('channelCoachRuntime · several bubbles on a 1:1 iMessage turn', () => 
     expect(seen[0]).toContain(kat);
     expect(seen[0]).not.toContain(bubbles);
     expect(reply).toBe('Swim is Saturday at 10.\nWant me to add it to your calendar?');
+  });
+});
+
+describe('channelCoachRuntime · one best find on a 1:1 (VIL-913)', () => {
+  const KAT = () => loadCronSkill('coach-kat-reply').then((skill) => skill.instructions);
+
+  function seeing(seen: string[]): ChannelCoachPorts['runAgent'] {
+    return async (args) => {
+      seen.push(promptOf(args));
+      return answering('Story time Saturday at 10:30.')(args);
+    };
+  }
+
+  it('stays off the prompt until the family is armed, and a group never gets it', async () => {
+    const kat = await KAT();
+    const seen: string[] = [];
+    const p = ports({ runAgent: seeing(seen) });
+    try {
+      vi.stubEnv('KAT_REPLY_ENABLED', '');
+      vi.stubEnv('KAT_REPLY_FAMILY_ALLOWLIST', '');
+      await channelCoachRuntime(p).respond(turn(), []);
+      vi.stubEnv('KAT_REPLY_FAMILY_ALLOWLIST', FAMILY);
+      await channelCoachRuntime(p).respond({ ...turn(), replyBubbles: true }, []);
+      await channelCoachRuntime(p).respond(
+        { ...turn(), audience: 'group', replyBubbles: true },
+        [],
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    const [dark, lit, group] = seen;
+    expect(dark).not.toContain(kat);
+    expect(lit?.endsWith(`\n\n${kat}`)).toBe(true);
+    expect(lit).toContain('One reply, like a friend');
+    expect(group).not.toContain(kat);
+  });
+
+  it('a dark 1:1 keeps the same prompt bytes as a turn with the flag unset', async () => {
+    const seen: string[] = [];
+    const p = ports({ runAgent: seeing(seen) });
+    try {
+      vi.stubEnv('KAT_REPLY_ENABLED', 'false');
+      await channelCoachRuntime(p).respond({ ...turn(), replyBubbles: true }, []);
+      vi.stubEnv('KAT_REPLY_ENABLED', '');
+      await channelCoachRuntime(p).respond({ ...turn(), replyBubbles: true }, []);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(seen[0]).toBe(seen[1]);
   });
 });
 

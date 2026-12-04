@@ -151,6 +151,7 @@ import {
   judgeCoachRead,
   survivingMints,
 } from '~/lib/channel/reconcile/coach-enforce';
+import { LISTINGS_IN_HAND, deniesFoundListings } from '~/lib/channel/reconcile/listings-in-hand';
 import {
   type ReconcileVerdict,
   type ReconcileView,
@@ -3666,7 +3667,8 @@ async function composeReconciledReply(
     // booking in the same sentence (VIL-580).
     enforced = enforcing ? await readCoachAttempt(deps, args.turn, await view, result) : null;
     const readerReasons = enforced?.judged.replyReasons ?? [];
-    if (verdict.refused.length === 0 && readerReasons.length === 0) {
+    const listingsDenied = (result.findsHanded ?? 0) > 0 && deniesFoundListings(result.reply);
+    if (verdict.refused.length === 0 && readerReasons.length === 0 && !listingsDenied) {
       return {
         ...(await withoutRefusedExtras(deps, args.turn.familyId, result, enforced)),
         mints: enforced
@@ -3681,7 +3683,19 @@ async function composeReconciledReply(
         enforced: enforcing,
       };
     }
-    rejected = [...new Set([...reconcileViolations(verdict), ...violationsFor(readerReasons)])];
+    rejected = [
+      ...new Set([
+        ...reconcileViolations(verdict),
+        ...violationsFor(readerReasons),
+        ...(listingsDenied ? [LISTINGS_IN_HAND] : []),
+      ]),
+    ];
+    if (listingsDenied) {
+      deps.log.error(
+        { attempt, reason: 'listings_in_hand' },
+        'channel router: finds were in hand and the reply said the listings could not be pulled',
+      );
+    }
     for (const reason of [...verdict.refused.map((r) => r.reason), ...readerReasons]) {
       deps.log.error(
         { attempt, reason },
@@ -3696,7 +3710,13 @@ async function composeReconciledReply(
   }
 
   // Asked twice, claimed it twice. `result` and `verdict` are both set — the loop runs at
-  // least once and only leaves early on the clean path.
+  // least once and only leaves early on the clean path. A listings denial is not a
+  // sentence the cut can remove, so it does not go out.
+  if (result !== null && (result.findsHanded ?? 0) > 0 && deniesFoundListings(result.reply)) {
+    throw new Error(
+      'channel router: finds were in hand and the reply said the listings could not be pulled',
+    );
+  }
   const composed = await withoutRefusedExtras(
     deps,
     args.turn.familyId,

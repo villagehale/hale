@@ -207,6 +207,10 @@
     "file": "coach-home-place.md",
     "sha256": "bef39bb45aa2c60a0da2cb6b8362f84ed87d4424c670d3cc57852922f9cfefa6"
   },
+  "coach-kat-reply.md": {
+    "file": "coach-kat-reply.md",
+    "sha256": "750736da10a6df9d5f1cbd12bb507275ba0afffc00b1eb1185ac00dc814829d8"
+  },
   "coach-live-conditions.md": {
     "file": "coach-live-conditions.md",
     "sha256": "e7fa976149c531b1871aea55e8831a8e23f7b59f1a3b9bb7bf422a43b0916fb7"
@@ -371,13 +375,13 @@
     "file": "extract-workstream.md",
     "sha256": "22739e47888873130a72601a02c22a67a8a180426c8bdfef4c1152b6a9108361"
   },
-  "first-text-friend.md": {
-    "file": "first-text-friend.md",
-    "sha256": "c9eccce64d4272d80b6b554b9551357a495bfed077b1c635a362afce41b09510"
-  },
   "find-reasoning-judge.md": {
     "file": "find-reasoning-judge.md",
     "sha256": "f302597195bd54cfab276bb5650cf16e5f31a455559329e1858fce169386308b"
+  },
+  "first-text-friend.md": {
+    "file": "first-text-friend.md",
+    "sha256": "c9eccce64d4272d80b6b554b9551357a495bfed077b1c635a362afce41b09510"
   },
   "flood-line.md": {
     "file": "flood-line.md",
@@ -571,13 +575,13 @@
     "file": "intake-official-ground.md",
     "sha256": "f87a740e2be873a3d580f86deb2b25d04949ba042ed8f8483280f3513c843b29"
   },
-  "intake-registration-gap.md": {
-    "file": "intake-registration-gap.md",
-    "sha256": "b2fa76e98dcbbf1200828ee67142f030d6361e158d65659242ea70382cead729"
-  },
   "intake-photo-read.md": {
     "file": "intake-photo-read.md",
     "sha256": "b204db32942e91eba1ee69d90532a0270323807b537aeb7791c106297bc8cddd"
+  },
+  "intake-registration-gap.md": {
+    "file": "intake-registration-gap.md",
+    "sha256": "b2fa76e98dcbbf1200828ee67142f030d6361e158d65659242ea70382cead729"
   },
   "interest-passport-voice.md": {
     "file": "interest-passport-voice.md",

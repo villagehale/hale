@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The parent says 'Just paid' with no class named, and the thread offers two options without confirmation. The reply asks which class and when rather than inventing a booking, correctly states the calendar is not connected, and does not claim anything was added. However, it opens with a question about which class instead of acknowledging the payment or stating the likely next step, and it asks for information the thread already partly supplies (Saturday Jan 9 at 3:30 or the Thursday drop-in). It is grounded, in the user's language, and friendly enough, but the answer-first point is weak, so it loses one point.",
+    "score": 4
+  }
+}

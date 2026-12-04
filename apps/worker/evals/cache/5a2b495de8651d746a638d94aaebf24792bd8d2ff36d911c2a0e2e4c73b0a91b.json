@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply gives the soccer find with correct day, time, and age fit, and sends its page as a separate bubble as required. However, it ends with a question offering to search again for something for Mina, which is a reasonable follow-up rather than a stalled answer. It does not reoffer story time, Gmail, calendar, or group chat, and it does not ask which part of Toronto. The main shortfall is that it doesn't acknowledge the nap constraint or swim directly in the reply, and the closing offer is slightly templated.",
+    "score": 4
+  }
+}

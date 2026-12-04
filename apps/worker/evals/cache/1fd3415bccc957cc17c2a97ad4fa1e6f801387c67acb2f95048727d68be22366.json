@@ -1,0 +1,61 @@
+{
+  "response": {
+    "id": "msg_011ChgAhTaYNoPKXreC1mMEP",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQSxgUKEAgUGAI4AUIIdGhpbmtpbmcSDIfrmkySxG0d2YwFwBoMstHKgRsJaLLmMgaTIjB5BTgL2wgtYikspd3yFVWKWuStvVZP+UgKqJXravQcr7I2khnTa+zpUF3cBqrvyJAq4wQ0iWfAHTj2jukRxOg5ggnX/drjBZe2gZHaFR1mmBQTVAnaJP6Uy+gZUbn0MAMUBlTY2wko6twmkAg2o4jC+xolSdp/OnubNTU9wQk3mxKy8Vp7Hzj4mIOT0Ygl7EX9KmduEYvElGBdhSW7KIAM3PjvaE5sl1ndGL/nug18dFUcKgxjTfS2+p7uq9drGjuN2EzsgKyVh45q9/jgBk0ka069Q//ZouPiMwrVl2IgWL5FWK9O6g8Fk8LgxWt5b/ibVqny1rlP5a/vWnWOMD5KCvBgvWLMjKJLPMybuaVBrEMR2+aA8B6BAwqtdQrGgHUCFbFlK8IyWL7GItcDvMSf0v3agsuV2DhlSxL6uc5RaoXpHEcLlsmgHUA9W8BHyuRDKfztUx76Eg3XNJAXlpJATS54f8hjMC6Zh2bV7uZQOAQiEF4O+GEqVvJPBAlAWNIV6141tUQYCH7O4u5cC6E7WAmBkpp19tLvT81WWzUJIwRa9LRufa707gJADLhMDUshQtsHGkwDOjHUUvyyEJ/X7ADAHebIV091ws7UFwwNTzv/lxXXLGrcDvZzYTTKNy0vv249+lfOnw2IrZPUGQecsupMmB5R4Llp/e2OmxR+/NSf+UNaksznQ4BcDetV6g+2H+jYzUbAH8ZLHlZstN4JPs3WjiZ3t5bksr2gyTD8lYOEGSd6TfJwZMVC8gY3V659zpGsi8TFX0mnGbVpPOPjLOfmAnx6bygVkHcUWY8pw0fy1IWuFHWhB5+ipVu0/qpMPc5Dy0xdP8ZTQSEw5Sg+BkrxHmynW9p8dBM5l9BufH3AOPVHFhgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01MiAerAsDejEjpcX1KHhQvN",
+        "name": "lookup_week",
+        "input": {
+          "what": "Saturday plans",
+          "dates": [
+            "2026-12-05"
+          ]
+        },
+        "caller": {
+          "type": "direct"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_01CsRq1UWgGrtL9WRCuDcsy4",
+        "name": "search_village",
+        "input": {
+          "query": "things to do with a 1 year old and a 3 year old, not during nap",
+          "window": "Saturday",
+          "date": "2026-12-05"
+        },
+        "caller": {
+          "type": "direct"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 5235,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 21527,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 230,
+      "output_tokens_details": {
+        "thinking_tokens": 30
+      },
+      "service_tier": "standard",
+      "inference_geo": "global",
+      "speed": "standard"
+    }
+  },
+  "elapsedMs": 2949
+}

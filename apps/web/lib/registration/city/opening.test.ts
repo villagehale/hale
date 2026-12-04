@@ -7,6 +7,7 @@ import {
 import type { ExtractedWindow } from '../verify-window';
 import { anchorFromReading, familyOpening, openingInstant, openingPhrase } from './opening';
 import type { OwnCity } from './place';
+import { readingStillCurrent } from './store';
 
 const NOW = new Date('2026-11-12T15:00:00Z');
 
@@ -276,5 +277,13 @@ describe('anchorFromReading', () => {
     );
     const printed = new Date('2026-12-08T12:00:00.000Z');
     expect(anchorFromReading(page, district, printed, 'America/Toronto')).toBe(printed);
+  });
+});
+
+describe('readingStillCurrent', () => {
+  it('is current until the re-read instant and stale at it', () => {
+    const now = new Date('2026-12-02T18:00:00.000Z');
+    expect(readingStillCurrent(new Date(now.getTime() + 1), now)).toBe(true);
+    expect(readingStillCurrent(now, now)).toBe(false);
   });
 });

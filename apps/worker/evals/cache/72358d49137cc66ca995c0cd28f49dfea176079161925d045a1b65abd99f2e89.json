@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply leads with the answer, grounds the story time pick (title, Saturday Dec 5, 10:30am, ages 1 to 3) in the search_village result, and gives its page address as a separate line, which code bubbles. It correctly notes the empty week, stays in Toronto, is in English, and avoids the soccer pick, the Gmail/calendar/group chat offers, and asking which part of Toronto. It is a friendly single pick, not a list. Minor flaw: it does not explicitly tie 'this week' to the Saturday date beyond stating it, and the 'Want me to add it to your Saturday?' follow-up is a small extra, but nothing is invented.",
+    "score": 5
+  }
+}

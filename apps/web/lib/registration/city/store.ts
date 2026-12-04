@@ -22,6 +22,11 @@ import { type CityPlace, cityKey } from './place';
 /** How long a verified date stands before its page is read again. Cache freshness, not a
  * send rule: a city that moves a date is caught within this. */
 export const REVERIFY_VERIFIED_MS = 3 * 86_400_000;
+
+/** A reading is spoken only until it is due to be read again. */
+export function readingStillCurrent(reverifyAt: Date, now: Date): boolean {
+  return reverifyAt.getTime() > now.getTime();
+}
 /** How long "not found" stands before the city is searched again: dates get announced. */
 export const REVERIFY_NOT_FOUND_MS = 2 * 86_400_000;
 

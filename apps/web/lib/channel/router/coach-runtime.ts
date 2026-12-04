@@ -204,6 +204,11 @@ export interface ChannelTurnResult {
    */
   emailRead?: boolean;
   /**
+   * Finds this turn's search already handed over. Absent when there were none.
+   * A reply that then says the listings could not be pulled is rewritten.
+   */
+  findsHanded?: number;
+  /**
    * False when this turn asked for a registration opening and was handed no
    * window and no date. A later text is then a registration watch. Absent on
    * every other turn, so a find's "I'll text you" stays an activity follow-up.

@@ -79,9 +79,9 @@ export interface RegistrationContextPorts {
    */
   ownCity(familyId: string, parentUserId: string, now: Date): Promise<RegistrationWindowContext[]>;
   /**
-   * Window ids this family has a live watch on. A row remembered from the city's
-   * live page is a shared cache. It is offered only when this family is watching
-   * that window. Absent, every window the reader returned is offered.
+   * Kept so a caller can still pass the family's live watches. A live-page row is
+   * not spoken from its stored instant, watched or not. The clock comes from a
+   * fresh city reading.
    */
   familyWatchWindowIds?(familyId: string): Promise<ReadonlySet<string>>;
 }
@@ -89,12 +89,13 @@ export interface RegistrationContextPorts {
 /** The note `rememberLiveWindows` writes on a city-wide cache row. */
 const LIVE_PAGE_NOTE = 'Read from the live page.';
 
-function windowsForThisFamily(
-  windows: RegistrationWindow[],
-  watched: ReadonlySet<string> | null,
-): RegistrationWindow[] {
-  if (watched === null) return windows;
-  return windows.filter((window) => window.notes !== LIVE_PAGE_NOTE || watched.has(window.id));
+/**
+ * A live-page row stores an instant. Formatting it produced "Dec 10, 6:43 p.m."
+ * while the page printed Dec 8 at 7 a.m. The coach speaks a fresh city reading,
+ * never this clock.
+ */
+function windowsSpokenFromCatalog(windows: RegistrationWindow[]): RegistrationWindow[] {
+  return windows.filter((window) => window.notes !== LIVE_PAGE_NOTE);
 }
 
 /** The hand-verified windows this family can still act on. Empty with no area on file. */
@@ -127,11 +128,10 @@ export async function loadRegistrationWindows(
   timeZone: string,
   now: Date,
 ): Promise<RegistrationWindowContext[]> {
-  const watched = ports.familyWatchWindowIds ? await ports.familyWatchWindowIds(familyId) : null;
   const matches = await matchHandWindows(
     {
       ...ports,
-      windows: async (area) => windowsForThisFamily(await ports.windows(area), watched),
+      windows: async (area) => windowsSpokenFromCatalog(await ports.windows(area)),
     },
     familyId,
     now,
