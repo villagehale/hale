@@ -819,6 +819,7 @@ export function signupPlanPrepDepsFromEnv(
 export function signupPlanDepsFromEnv(database: Database): PlanRunDeps {
   const built = browserUseSignupRunnerFromEnv();
   const engine = built.deps;
+  const transport = createOutboundTransport();
   return {
     runner: engine
       ? {
@@ -829,8 +830,9 @@ export function signupPlanDepsFromEnv(database: Database): PlanRunDeps {
       : null,
     notifyParent: createPlanNotifier(database, {
       writer: createPlanReplyWriter(() => resolveReplyClient(undefined)),
-      transport: createOutboundTransport(),
+      transport,
       now: () => new Date(),
     }),
+    transport,
   };
 }

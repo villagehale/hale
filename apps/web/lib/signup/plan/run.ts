@@ -1,6 +1,7 @@
 import { type Database, type SignupPlanPendingNotice, schema } from '@hale/db';
 import { and, eq, ne } from 'drizzle-orm';
 import { noteRegistrationRunFailed, noteTaskCompleted } from '~/lib/analytics/product-hooks';
+import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { readParentLanguage } from '~/lib/channel/parent-language';
 import { pageOps } from '~/lib/monitoring/failure-page';
 import type { RegistrationPageFetch } from '~/lib/registration/page';
@@ -248,6 +249,11 @@ export interface PlanRunDeps {
   fetchRegistrationPage?: (url: string) => Promise<RegistrationPageFetch>;
   /** Walkthrough writer. Undefined uses the signup-walkthrough skill. */
   walkthroughWrite?: WalkthroughWriter;
+  /**
+   * The plan notice door. The walkthrough sends through this, and does not
+   * open another. Undefined names the door absent and the text is not sent.
+   */
+  transport?: ChannelTransport | null;
 }
 
 export type PlanRunSummary =
@@ -1416,6 +1422,7 @@ async function runOnePlan(
       sessionLabel: choices[0]?.label ?? null,
       ...(deps.fetchRegistrationPage ? { fetchPage: deps.fetchRegistrationPage } : {}),
       ...(deps.walkthroughWrite ? { write: deps.walkthroughWrite } : {}),
+      transport: deps.transport ?? null,
       audit: (after) => audit(after),
     });
     if (decided.action === 'told') {

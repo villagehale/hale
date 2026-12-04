@@ -1,9 +1,9 @@
 import type { Database } from '@hale/db';
-import { createOutboundTransport } from '~/lib/channel/outbound-transport';
+import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import type { RegistrationPageFetch } from '~/lib/registration/page';
 
 import { deliverSignupBubbles } from '../deliver-bubbles';
-import { addressFit, pageRequiresStreet, readAddressFields } from './address';
+import { type AddressClassifier, addressFieldsFrom, addressFit, readPageControls } from './address';
 import { autoRegistrationArmed, platformAutoEnabled } from './flag';
 import { pageStepLabels, readRegistrationPage } from './page-read';
 import { detectPlatform } from './platforms';
@@ -43,13 +43,27 @@ export async function decideRegistrationLane(input: {
   url: string;
   profile: ParentAddress;
   fetchPage: (url: string) => Promise<RegistrationPageFetch>;
+  /**
+   * Labels the page's controls. Absent, or a null read, hands the page back:
+   * the lane does not guess which fields are the address.
+   */
+  classify?: AddressClassifier;
 }): Promise<RegistrationLane> {
   if (!autoRegistrationArmed(input.env)) return { kind: 'current' };
   const read = await readRegistrationPage(input.url, input.fetchPage);
   if (read.status === 'unread') return { kind: 'unread', reason: read.reason };
   const platform = detectPlatform(read.url, read.html);
-  const fit = addressFit(readAddressFields(read.html), input.profile);
-  const addressBlocks = fit === 'mismatch' || fit === 'incomplete' || pageRequiresStreet(read.html);
+  const controls = readPageControls(read.html);
+  let addressBlocks = false;
+  if (controls.length > 0) {
+    const labels = input.classify ? await input.classify(controls) : null;
+    const readAddress = labels ? addressFieldsFrom(controls, labels) : null;
+    if (!readAddress?.complete) addressBlocks = true;
+    else {
+      const fit = addressFit(readAddress.fields, input.profile);
+      addressBlocks = fit === 'mismatch' || fit === 'incomplete' || readAddress.streetRequired;
+    }
+  }
   if (addressBlocks || !platformAutoEnabled(platform, input.env)) {
     return {
       kind: 'walkthrough',
@@ -82,9 +96,14 @@ export async function prepareWalkthrough(input: {
   return { action: 'ready', replies };
 }
 
-/** Sends the bubbles the walkthrough already composed. A missing door is named, not dropped. */
+/**
+ * Sends the bubbles the walkthrough already composed, through the plan's
+ * existing door. The number is resolved in deliverSignupBubbles. A missing
+ * door is named, not replaced with a new one.
+ */
 export async function sendWalkthroughBubbles(
   database: Database,
+  transport: ChannelTransport | null,
   input: {
     familyId: string;
     parentUserId: string;
@@ -93,14 +112,8 @@ export async function sendWalkthroughBubbles(
     now: Date;
   },
 ): Promise<'sent' | 'failed' | 'withheld'> {
-  let transport: ReturnType<typeof createOutboundTransport>;
-  try {
-    transport = createOutboundTransport();
-  } catch (err) {
-    console.warn(
-      { absent: 'transport', detail: err instanceof Error ? err.name : 'unknown' },
-      'signup walkthrough: not sent',
-    );
+  if (!transport) {
+    console.warn({ absent: 'transport' }, 'signup walkthrough: not sent');
     return 'failed';
   }
   return deliverSignupBubbles(database, transport, {

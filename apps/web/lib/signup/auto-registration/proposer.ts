@@ -1,7 +1,7 @@
-import Anthropic from '@anthropic-ai/sdk';
 import { type AgentClient, pickLane } from '@hale/agent';
 import { z } from 'zod';
 import { loadCronSkill } from '~/lib/cron/skill';
+import { CRON_SWEEP_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
 import { forceToolJson } from '~/lib/pipeline/structured';
 
 import type { DryAction, DryView } from './dry-run';
@@ -31,9 +31,11 @@ const STEP_TOOL_SCHEMA = {
 } as const;
 
 function client(): AgentClient | null {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return null;
-  return new Anthropic({ apiKey });
+  try {
+    return budgetedAnthropic(CRON_SWEEP_CLIENT_OPTIONS, { stage: 'registration' });
+  } catch {
+    return null;
+  }
 }
 
 /** The next click. No key, or a draft that is not an action: stop, before a browser is asked to type. */

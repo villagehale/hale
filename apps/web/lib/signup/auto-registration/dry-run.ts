@@ -1,5 +1,13 @@
-import { addressControlKind, addressFit, profileFillText } from './address';
-import type { AddressFields, AddressKind } from './address';
+import {
+  type AddressClassifier,
+  type AddressLabel,
+  type AddressLabelKind,
+  type PageControl,
+  addressFieldsFrom,
+  addressFit,
+  addressKindOf,
+  profileFillText,
+} from './address';
 import { foldTown } from './flag';
 import { htmlShowsLoginWall, readDateTexts, readPriceCents } from './page-read';
 import { detectPlatform } from './platforms';
@@ -42,6 +50,8 @@ export interface DryDriver {
   perform(action: Exclude<DryAction, { kind: 'stop' }>): Promise<void>;
   releaseCart(): Promise<Exclude<CartOutcome, 'not_attempted'>>;
   close(): Promise<void>;
+  /** The labels the runner just read. The live backstop refuses a type without them. */
+  setAddressLabels?(labels: readonly AddressLabel[] | null): void;
 }
 
 export interface DryRunInput {
@@ -67,6 +77,12 @@ export interface DryRunDeps {
   open: () => Promise<DryDriver>;
   proposer: (view: DryView) => Promise<DryAction>;
   env: Record<string, string | undefined>;
+  /**
+   * Labels address controls. Absent in a memory test that is not about the
+   * address: those controls are treated as not an address. A null read hands
+   * the page back. Production passes the model.
+   */
+  classifyAddress?: AddressClassifier;
 }
 
 const STEP_CAP = 8;
@@ -143,32 +159,28 @@ export function isLoginControl(control: DryControl): boolean {
   );
 }
 
+function asPage(controls: readonly DryControl[]): PageControl[] {
+  return controls
+    .filter((control) => control.visible)
+    .map((control) => ({
+      id: control.id,
+      name: control.name,
+      required: control.required,
+      options: control.options,
+      value: control.value.trim() || null,
+    }));
+}
+
+function kindMap(labels: readonly AddressLabel[]): Map<string, AddressLabelKind> {
+  return new Map(labels.map((label) => [label.id, label.kind]));
+}
+
 export function addressFitOf(
   controls: readonly DryControl[],
   profile: ParentAddress,
+  labels: readonly AddressLabel[],
 ): ReturnType<typeof addressFit> {
-  return addressFit(fieldsFrom(controls), profile);
-}
-
-function fieldsFrom(controls: readonly DryControl[]): AddressFields {
-  const fields: AddressFields = {
-    countryOptions: [],
-    countryValue: null,
-    regionOptions: [],
-    regionValue: null,
-  };
-  for (const control of controls) {
-    if (!control.visible) continue;
-    const kind = addressControlKind(control.name);
-    if (kind === 'country') {
-      fields.countryOptions.push(...control.options);
-      if (control.value.trim()) fields.countryValue = control.value;
-    } else if (kind === 'region') {
-      fields.regionOptions.push(...control.options);
-      if (control.value.trim()) fields.regionValue = control.value;
-    }
-  }
-  return fields;
+  return addressFit(addressFieldsFrom(asPage(controls), labels).fields, profile);
 }
 
 function unfinished(controls: readonly DryControl[]): boolean {
@@ -178,14 +190,11 @@ function unfinished(controls: readonly DryControl[]): boolean {
   );
 }
 
-function requiredStreetEmpty(controls: readonly DryControl[]): boolean {
-  return controls.some(
-    (control) =>
-      control.visible &&
-      control.required &&
-      control.empty &&
-      addressControlKind(control.name) === 'street',
-  );
+function requiredStreetEmpty(
+  controls: readonly DryControl[],
+  labels: readonly AddressLabel[],
+): boolean {
+  return addressFieldsFrom(asPage(controls), labels).streetRequired;
 }
 
 /**
@@ -194,7 +203,11 @@ function requiredStreetEmpty(controls: readonly DryControl[]): boolean {
  */
 export function assertActionAllowed(
   action: DryAction,
-  snapshot: { controls: readonly DryControl[]; addressFit: ReturnType<typeof addressFit> },
+  snapshot: {
+    controls: readonly DryControl[];
+    addressFit: ReturnType<typeof addressFit>;
+    kinds: ReadonlyMap<string, AddressLabelKind>;
+  },
   profile: ParentAddress,
   kind: RunKind,
 ): { ok: true } | { ok: false; reason: string } {
@@ -208,7 +221,7 @@ export function assertActionAllowed(
   if (action.kind === 'click' && isFinalSubmitOrPay(control)) {
     return { ok: false, reason: unfinished(snapshot.controls) ? 'payment_first' : 'submit_or_pay' };
   }
-  const addressKind = addressControlKind(control.name);
+  const addressKind = addressKindOf(snapshot.kinds.get(control.id));
   if ((action.kind === 'type' || action.kind === 'select') && addressKind) {
     if (snapshot.addressFit === 'mismatch') return { ok: false, reason: 'address_mismatch' };
     if (addressKind === 'street') return { ok: false, reason: 'address_handoff' };
@@ -226,11 +239,12 @@ export function assertActionAllowed(
 function profileFills(
   controls: readonly DryControl[],
   profile: ParentAddress,
+  kinds: ReadonlyMap<string, AddressLabelKind>,
 ): Exclude<DryAction, { kind: 'stop' | 'click' }>[] {
   const actions: Exclude<DryAction, { kind: 'stop' | 'click' }>[] = [];
   for (const control of controls) {
     if (!control.visible || !control.empty) continue;
-    const kind: AddressKind | null = addressControlKind(control.name);
+    const kind = addressKindOf(kinds.get(control.id));
     if (!kind || kind === 'street') continue;
     const text = profileFillText(kind, profile, control.options);
     if (!text) continue;
@@ -299,30 +313,46 @@ function refusal(input: DryRunInput, env: Record<string, string | undefined>): s
   return live ? `live_${live}` : null;
 }
 
-async function drive(
+async function readLabels(
   driver: DryDriver,
+  controls: readonly DryControl[],
   input: DryRunInput,
-  proposer: DryRunDeps['proposer'],
-): Promise<Stop> {
+  classify: AddressClassifier | undefined,
+): Promise<AddressLabel[] | null> {
+  const visible = asPage(controls);
+  const labels =
+    input.kind === 'guest_browse' || !classify
+      ? visible.map((control) => ({ id: control.id, kind: 'other' as const }))
+      : await classify(visible);
+  driver.setAddressLabels?.(labels);
+  return labels;
+}
+
+async function drive(driver: DryDriver, input: DryRunInput, deps: DryRunDeps): Promise<Stop> {
   let platform: DetectedPlatform = 'unknown';
   for (let step = 0; step < STEP_CAP; step += 1) {
     const snapshot = await driver.snapshot();
     platform = detectPlatform(snapshot.url, snapshot.html);
     const login = snapshot.loginWall || htmlShowsLoginWall(snapshot.html);
     if (input.kind === 'guest_browse' && login) return guestVerdict(snapshot, input);
-    const fit = addressFitOf(snapshot.controls, input.profile);
+    const labels = await readLabels(driver, snapshot.controls, input, deps.classifyAddress);
+    if (!labels || !addressFieldsFrom(asPage(snapshot.controls), labels).complete) {
+      return stop(false, 'address_handoff', snapshot.url, platform);
+    }
+    const kinds = kindMap(labels);
+    const fit = addressFitOf(snapshot.controls, input.profile, labels);
     if (input.kind !== 'guest_browse' && (fit === 'mismatch' || fit === 'incomplete')) {
       const reason = fit === 'mismatch' ? 'address_mismatch' : 'address_handoff';
       return stop(false, reason, snapshot.url, platform);
     }
-    if (input.kind !== 'guest_browse' && requiredStreetEmpty(snapshot.controls)) {
+    if (input.kind !== 'guest_browse' && requiredStreetEmpty(snapshot.controls, labels)) {
       return stop(false, 'address_handoff', snapshot.url, platform);
     }
     if (input.kind !== 'guest_browse') {
-      for (const fill of profileFills(snapshot.controls, input.profile)) {
+      for (const fill of profileFills(snapshot.controls, input.profile, kinds)) {
         const gate = assertActionAllowed(
           fill,
-          { controls: snapshot.controls, addressFit: fit },
+          { controls: snapshot.controls, addressFit: fit, kinds },
           input.profile,
           input.kind,
         );
@@ -335,17 +365,17 @@ async function drive(
     }
     const after = await driver.snapshot();
     platform = detectPlatform(after.url, after.html);
-    const fitAfter = addressFitOf(after.controls, input.profile);
+    const fitAfter = addressFitOf(after.controls, input.profile, labels);
     if (
       after.controls.some((control) => isFinalSubmitOrPay(control)) &&
       !unfinished(after.controls)
     ) {
       return stop(true, 'stopped_before_submit', null, platform);
     }
-    const action = await proposer(viewOf(after, fitAfter));
+    const action = await deps.proposer(viewOf(after, fitAfter));
     const gate = assertActionAllowed(
       action,
-      { controls: after.controls, addressFit: fitAfter },
+      { controls: after.controls, addressFit: fitAfter, kinds },
       input.profile,
       input.kind,
     );
@@ -377,7 +407,7 @@ export async function runDryRun(input: DryRunInput, deps: DryRunDeps): Promise<D
   let driver: DryDriver | null = null;
   try {
     driver = await deps.open();
-    const outcome = await drive(driver, input, deps.proposer);
+    const outcome = await drive(driver, input, deps);
     const cart = await driver.releaseCart().catch(() => 'failed' as const);
     const cartFailed = cart === 'failed' && input.kind !== 'guest_browse';
     return {

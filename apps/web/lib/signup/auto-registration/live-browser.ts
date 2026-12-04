@@ -1,3 +1,4 @@
+import type { AddressLabel } from './address';
 import {
   type DryAction,
   type DryControl,
@@ -114,13 +115,23 @@ export async function openLiveDryRun(input: {
     };
   };
 
+  let labels: readonly AddressLabel[] | null = null;
   return {
     snapshot,
+    setAddressLabels: (next) => {
+      labels = next;
+    },
     perform: async (action: Exclude<DryAction, { kind: 'stop' }>) => {
       const current = await snapshot();
+      if (input.kind !== 'guest_browse' && !labels) throw new Error('address_handoff');
+      const known = labels ?? [];
       const gate = assertActionAllowed(
         action,
-        { controls: current.controls, addressFit: addressFitOf(current.controls, input.profile) },
+        {
+          controls: current.controls,
+          addressFit: addressFitOf(current.controls, input.profile, known),
+          kinds: new Map(known.map((label) => [label.id, label.kind])),
+        },
         input.profile,
         input.kind,
       );

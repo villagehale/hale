@@ -14,9 +14,6 @@ export const SIGNUP_WALKTHROUGH_TOOL_DESCRIPTION =
 export const WALKTHROUGH_MAX_BUBBLES = 6;
 export const WALKTHROUGH_MAX_CHARS = 180;
 
-const PLATFORM_WORD =
-  /\b(activenet|activecommunities|perfectmind|civicrec|recdesk|amilia|sportsplus)\b/i;
-
 export const signupWalkthroughSchema = z
   .object({
     bubbles: z.array(z.string()).min(1),
@@ -70,7 +67,6 @@ export function walkthroughShapeViolations(
     const lines = raw.split(/\r?\n/);
     if (lines.length > 2) out.push('more than two lines');
     if (raw.trim().length > WALKTHROUGH_MAX_CHARS) out.push('too long');
-    if (PLATFORM_WORD.test(raw)) out.push('platform name');
     const sent = planReplyText(raw);
     out.push(...planReplyViolations(sent));
     if (moneyCentsIn(sent).some((cents) => !allowed.money.has(cents))) out.push('invented figure');

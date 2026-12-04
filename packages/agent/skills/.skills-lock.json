@@ -35,6 +35,10 @@
     "file": "area-read.md",
     "sha256": "c2ede60463df19cbe14bc9a8743a83c04a63f6b9695f27242f0ce29cd09ff014"
   },
+  "auto-registration-address-read.md": {
+    "file": "auto-registration-address-read.md",
+    "sha256": "11a3045f38779317de53d8da0ad0792f42a8e87250a30db298160c7a1bbf7d59"
+  },
   "auto-registration-dry-run-step.md": {
     "file": "auto-registration-dry-run-step.md",
     "sha256": "124fe49a4e448660792f88e1ad59ab6bae4530a3dea945813a75838320faf147"

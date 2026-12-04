@@ -1,4 +1,5 @@
 import type { Database } from '@hale/db';
+import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { readParentLanguage } from '~/lib/channel/parent-language';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { pageOps } from '~/lib/monitoring/failure-page';
@@ -7,6 +8,7 @@ import {
   createRegistrationPageBytesFetch,
 } from '~/lib/registration/page';
 
+import { classifyAddressControls } from './address-read';
 import { autoRegistrationArmed } from './flag';
 import {
   type RegistrationLane,
@@ -145,6 +147,7 @@ export async function oneShotAutoRegistration(input: {
     url: input.url,
     profile,
     fetchPage: input.fetchPage ?? createRegistrationPageBytesFetch(),
+    classify: classifyAddressControls,
   });
   await input.audit({
     step: 'auto_registration',
@@ -174,6 +177,8 @@ export async function planAutoRegistration(input: {
   sessionLabel: string | null;
   fetchPage?: (url: string) => Promise<RegistrationPageFetch>;
   write?: WalkthroughWriter;
+  /** The plan notice door. The walkthrough does not open a second one. */
+  transport?: ChannelTransport | null;
   audit: Audit;
 }): Promise<PlanAuto> {
   if (!autoRegistrationArmed(input.env)) return { action: 'continue' };
@@ -183,6 +188,7 @@ export async function planAutoRegistration(input: {
     url: input.url,
     profile,
     fetchPage: input.fetchPage ?? createRegistrationPageBytesFetch(),
+    classify: classifyAddressControls,
   });
   await input.audit({
     step: 'auto_registration',
@@ -213,7 +219,7 @@ export async function planAutoRegistration(input: {
     });
     return { action: 'told', notice: 'withheld' };
   }
-  const notice = await sendWalkthroughBubbles(input.database, {
+  const notice = await sendWalkthroughBubbles(input.database, input.transport ?? null, {
     familyId: input.familyId,
     parentUserId: input.parentUserId,
     offerId: input.offerId,

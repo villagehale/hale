@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import type { AddressClassifier } from './address';
 import {
   type DryControl,
   type DryDriver,
@@ -74,6 +75,22 @@ function driver(
   };
   return { driver: impl, performed, closed: () => closed };
 }
+
+/** The labels a model read would return. The test supplies them; the runner still enforces the fit. */
+const labelAddress: AddressClassifier = async (controls) =>
+  controls.map((item) => ({
+    id: item.id,
+    kind:
+      item.name === 'Country'
+        ? 'country'
+        : item.name === 'State'
+          ? 'region'
+          : item.name === 'City'
+            ? 'locality'
+            : item.name === 'Street address'
+              ? 'street'
+              : 'other',
+  }));
 
 const pay = control({
   id: 'pay',
@@ -177,7 +194,7 @@ describe('the hard stop', () => {
     const notes = control({ id: 'notes', name: 'Note', required: false, empty: true, value: '' });
     const gate = assertActionAllowed(
       { kind: 'type', controlId: 'notes', text: '4111111111111111' },
-      { controls: [notes], addressFit: 'absent' },
+      { controls: [notes], addressFit: 'absent', kinds: new Map() },
       PROFILE,
       'real_site',
     );
@@ -218,6 +235,7 @@ describe('the address step', () => {
       {
         open: async () => open.driver,
         proposer: async () => ({ kind: 'type', controlId: 'state', text: 'Ontario' }),
+        classifyAddress: labelAddress,
         env: {},
       },
     );
@@ -257,6 +275,7 @@ describe('the address step', () => {
       {
         open: async () => open.driver,
         proposer: async () => ({ kind: 'type', controlId: 'street', text: '123 Main Street' }),
+        classifyAddress: labelAddress,
         env: {},
       },
     );
@@ -283,6 +302,7 @@ describe('the address step', () => {
       {
         open: async () => open.driver,
         proposer: async () => ({ kind: 'click', controlId: 'pay' }),
+        classifyAddress: labelAddress,
         env: {},
       },
     );

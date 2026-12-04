@@ -21,18 +21,6 @@ export function foldText(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
-export function addressControlKind(name: string): AddressKind | null {
-  const text = foldText(name);
-  if (!text) return null;
-  if (/\b(street|address line|addr(?:ess)?)\b/.test(text) && !/\bemail\b/.test(text))
-    return 'street';
-  if (/\bcountry\b|\bpays\b/.test(text)) return 'country';
-  if (/\b(state|province|region)\b/.test(text)) return 'region';
-  if (/\b(city|town|locality)\b/.test(text)) return 'locality';
-  if (/\b(postal|postcode|zip)\b/.test(text)) return 'postal';
-  return null;
-}
-
 export function countryLabels(country: ParentCountry): readonly string[] {
   return COUNTRY_LABELS[country];
 }
@@ -131,14 +119,6 @@ function stripTags(value: string): string {
     .trim();
 }
 
-function selectBlocks(html: string): { attrs: string; inner: string }[] {
-  const blocks: { attrs: string; inner: string }[] = [];
-  for (const match of html.matchAll(/<select\b([^>]*)>([\s\S]*?)<\/select>/gi)) {
-    blocks.push({ attrs: match[1] ?? '', inner: match[2] ?? '' });
-  }
-  return blocks;
-}
-
 function optionTexts(inner: string): string[] {
   const texts: string[] = [];
   for (const match of inner.matchAll(/<option\b([^>]*)>([\s\S]*?)<\/option>/gi)) {
@@ -162,54 +142,130 @@ function selectedText(inner: string): string | null {
   return null;
 }
 
-function tagSignalsCountry(attrs: string): boolean {
-  return /country|\bpays\b/i.test(attrs);
-}
+export type AddressLabelKind = AddressKind | 'other';
 
-function tagSignalsRegion(attrs: string): boolean {
-  return /\b(state|province|region)\b/i.test(attrs);
+/** One control, as the model labeled it. `other` is not an address. */
+export interface AddressLabel {
+  id: string;
+  kind: AddressLabelKind;
 }
 
 /**
- * Country and region controls on the registration page we just fetched.
- * Used before a browser starts. A later step is the dry-run runner's check.
+ * A form control lifted off the page. The name and the options are the page's
+ * own text. Which kind it is comes from the model, not from a word list.
  */
-export function readAddressFields(html: string): AddressFields {
+export interface PageControl {
+  id: string;
+  name: string;
+  required: boolean;
+  options: string[];
+  value: string | null;
+}
+
+export interface AddressRead {
+  fields: AddressFields;
+  streetRequired: boolean;
+  complete: boolean;
+}
+
+/** The model reads these. A missing label is an incomplete read: nothing is guessed. */
+export type AddressClassifier = (
+  controls: readonly Pick<PageControl, 'id' | 'name' | 'required' | 'options'>[],
+) => Promise<AddressLabel[] | null>;
+
+const SKIPPED_INPUT = new Set(['hidden', 'submit', 'button', 'image', 'file', 'checkbox', 'radio']);
+
+function quotedAttr(attrs: string, key: string): string {
+  const match = attrs.match(new RegExp(String.raw`\b${key}\s*=\s*["']([^"']*)["']`, 'i'));
+  return match?.[1]?.trim() ?? '';
+}
+
+function controlName(attrs: string): string {
+  return (
+    quotedAttr(attrs, 'name') ||
+    quotedAttr(attrs, 'aria-label') ||
+    quotedAttr(attrs, 'placeholder') ||
+    quotedAttr(attrs, 'id')
+  );
+}
+
+function isRequired(attrs: string): boolean {
+  return /\brequired\b/i.test(attrs) || quotedAttr(attrs, 'aria-required') === 'true';
+}
+
+/**
+ * Inputs and selects on the page, in source order, with ids the model can
+ * point at. Hidden, button, and checkbox inputs are not address controls.
+ */
+export function readPageControls(html: string): PageControl[] {
+  const found: { at: number; control: Omit<PageControl, 'id'> }[] = [];
+  for (const match of html.matchAll(/<select\b([^>]*)>([\s\S]*?)<\/select>/gi)) {
+    const attrs = match[1] ?? '';
+    found.push({
+      at: match.index ?? 0,
+      control: {
+        name: controlName(attrs),
+        required: isRequired(attrs),
+        options: optionTexts(match[2] ?? ''),
+        value: selectedText(match[2] ?? ''),
+      },
+    });
+  }
+  for (const match of html.matchAll(/<(input|textarea)\b([^>]*)>/gi)) {
+    const attrs = match[2] ?? '';
+    const type = quotedAttr(attrs, 'type').toLowerCase();
+    if (SKIPPED_INPUT.has(type)) continue;
+    const value = quotedAttr(attrs, 'value');
+    found.push({
+      at: match.index ?? 0,
+      control: {
+        name: controlName(attrs),
+        required: isRequired(attrs),
+        options: [],
+        value: value || null,
+      },
+    });
+  }
+  found.sort((a, b) => a.at - b.at);
+  return found.map((item, index) => ({ id: `c${index}`, ...item.control }));
+}
+
+export function addressKindOf(kind: AddressLabelKind | undefined): AddressKind | null {
+  if (!kind || kind === 'other') return null;
+  return kind;
+}
+
+/**
+ * Country, region, and a required street, from labels the model already gave.
+ * `complete` is false when any control has no label: the caller hands off.
+ */
+export function addressFieldsFrom(
+  controls: readonly PageControl[],
+  labels: readonly AddressLabel[],
+): AddressRead {
+  const kindOf = new Map(labels.map((label) => [label.id, label.kind]));
   const fields: AddressFields = {
     countryOptions: [],
     countryValue: null,
     regionOptions: [],
     regionValue: null,
   };
-  for (const block of selectBlocks(html)) {
-    const options = optionTexts(block.inner);
-    const selected = selectedText(block.inner);
-    if (tagSignalsCountry(block.attrs)) {
-      fields.countryOptions.push(...options);
-      if (selected) fields.countryValue = selected;
-    } else if (tagSignalsRegion(block.attrs)) {
-      fields.regionOptions.push(...options);
-      if (selected) fields.regionValue = selected;
+  let streetRequired = false;
+  for (const control of controls) {
+    const kind = addressKindOf(kindOf.get(control.id));
+    if (kind === 'country') {
+      fields.countryOptions.push(...control.options);
+      if (control.value?.trim()) fields.countryValue = control.value;
+    } else if (kind === 'region') {
+      fields.regionOptions.push(...control.options);
+      if (control.value?.trim()) fields.regionValue = control.value;
+    } else if (kind === 'street' && control.required) {
+      streetRequired = true;
     }
   }
-  for (const match of html.matchAll(/<input\b([^>]*)>/gi)) {
-    const attrs = match[1] ?? '';
-    const value = attrs.match(/\bvalue\s*=\s*["']([^"']*)["']/i)?.[1]?.trim() ?? '';
-    if (!value) continue;
-    if (tagSignalsCountry(attrs)) fields.countryValue = value;
-    else if (tagSignalsRegion(attrs)) fields.regionValue = value;
-  }
-  return fields;
-}
-
-/** A required street input on the page. The profile has no street, so this hands off. */
-export function pageRequiresStreet(html: string): boolean {
-  for (const match of html.matchAll(/<input\b([^>]*)>/gi)) {
-    const attrs = match[1] ?? '';
-    if (!/\brequired\b/i.test(attrs)) continue;
-    const name =
-      attrs.match(/\b(?:name|aria-label|placeholder)\s*=\s*["']([^"']*)["']/i)?.[1] ?? '';
-    if (addressControlKind(name) === 'street') return true;
-  }
-  return false;
+  return {
+    fields,
+    streetRequired,
+    complete: controls.every((control) => kindOf.has(control.id)),
+  };
 }

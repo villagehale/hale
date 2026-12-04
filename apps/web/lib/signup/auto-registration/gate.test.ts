@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { addressFit, matchesCountry, pageRequiresStreet, readAddressFields } from './address';
+import { addressFieldsFrom, addressFit, matchesCountry, readPageControls } from './address';
 import { platformMeetsBar } from './bar';
 import {
   autoRegistrationArmed,
@@ -62,9 +62,13 @@ describe('address fit', () => {
   it('matches the profile country and region, and stops when the controls cannot', () => {
     expect(matchesCountry('United States', 'US')).toBe(true);
     expect(matchesCountry('Canada', 'CA')).toBe(true);
-    const usOnly = readAddressFields(
+    const controls = readPageControls(
       '<select name="country"><option>United States</option></select><select name="state"><option>Colorado</option></select>',
     );
+    const usOnly = addressFieldsFrom(controls, [
+      { id: controls[0]?.id ?? '', kind: 'country' },
+      { id: controls[1]?.id ?? '', kind: 'region' },
+    ]).fields;
     expect(addressFit(usOnly, CA)).toBe('mismatch');
     expect(
       addressFit(usOnly, { country: 'US', region: 'Colorado', city: null, postalCode: null }),
@@ -80,8 +84,14 @@ describe('address fit', () => {
   });
 
   it('sees a required street, which the profile cannot fill', () => {
-    expect(pageRequiresStreet('<input name="street" required>')).toBe(true);
-    expect(pageRequiresStreet('<input name="email" required>')).toBe(false);
+    const street = readPageControls('<input name="street" required>');
+    const email = readPageControls('<input name="email" required>');
+    expect(
+      addressFieldsFrom(street, [{ id: street[0]?.id ?? '', kind: 'street' }]).streetRequired,
+    ).toBe(true);
+    expect(
+      addressFieldsFrom(email, [{ id: email[0]?.id ?? '', kind: 'other' }]).streetRequired,
+    ).toBe(false);
   });
 });
 
@@ -221,6 +231,7 @@ describe('the lane', () => {
       env,
       url: 'https://start.example.com/r',
       profile: CA,
+      classify: async (found) => found.map((control) => ({ id: control.id, kind: 'country' })),
       fetchPage: async (url) =>
         url.includes('start.example.com')
           ? { outcome: 'redirected', location: 'https://ca.apm.activecommunities.com/class' }

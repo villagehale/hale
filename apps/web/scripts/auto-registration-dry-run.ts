@@ -6,6 +6,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { createDb } from '@hale/db';
+import { classifyAddressControls } from '../lib/signup/auto-registration/address-read';
 import {
   liveDryRunRefusal,
   loopbackUrl,
@@ -127,6 +128,7 @@ for (let i = 0; i < runs; i += 1) {
             storageStatePath: storageState,
           }),
         proposer: proposeDryRunStep,
+        classifyAddress: classifyAddressControls,
         env: process.env,
       },
     ),
