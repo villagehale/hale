@@ -1,8 +1,8 @@
 import type { AgentClient } from '@hale/agent';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HeadsUpFacts, MorningFacts } from './copy';
-import { composeRegistrationHeadsUp } from './heads-up-compose';
-import { composeRegistrationMorning } from './morning-compose';
+import { HEADS_UP_MAX_ATTEMPTS, composeRegistrationHeadsUp } from './heads-up-compose';
+import { MORNING_MAX_ATTEMPTS, composeRegistrationMorning } from './morning-compose';
 import { checkRegistrationText } from './text-check';
 
 const forceToolJson = vi.hoisted(() => vi.fn());
@@ -57,21 +57,23 @@ describe.each([
     (check: never) => composeRegistrationHeadsUp(CLIENT, HEADS_UP, 'fam', { check }),
     HEADS_UP,
     '',
+    HEADS_UP_MAX_ATTEMPTS,
   ],
   [
     'morning',
     (check: never) => composeRegistrationMorning(CLIENT, MORNING, 'fam', { check }),
     MORNING,
     ` ${LINK}`,
+    MORNING_MAX_ATTEMPTS,
   ],
 ] as const)(
   'VIL-488 · %s draft is fact-checked before it can send',
-  (kind, compose, facts, suffix) => {
+  (kind, compose, facts, suffix, attempts) => {
     it('sends nothing when every draft fails the check (false spot held / wrong day)', async () => {
       const check = vi.fn(async () => FAIL);
       forceToolJson.mockResolvedValue({ value: { text: `${DRAFT_A}${suffix}` } });
       await expect(compose(check as never)).resolves.toBeNull();
-      expect(check).toHaveBeenCalledTimes(2);
+      expect(check).toHaveBeenCalledTimes(attempts);
       expect(check).toHaveBeenCalledWith(CLIENT, kind, facts, `${DRAFT_A}${suffix}`, 'fam');
     });
 
@@ -99,6 +101,66 @@ describe.each([
 );
 
 describe('morning retry hands the writer the refusal', () => {
+  it('a draft that names another day or clock is refused, and the next draft sends', async () => {
+    const wrong = `Registration opens tomorrow, Friday, December 4, at 12:00 a.m.\n${LINK}`;
+    const right = `Registration opens Tuesday, September 15, at 10:30 a.m.\n${LINK}`;
+    const check = vi.fn(async () => PASS);
+    forceToolJson
+      .mockResolvedValueOnce({ value: { text: wrong } })
+      .mockResolvedValueOnce({ value: { text: right } });
+    await expect(composeRegistrationMorning(CLIENT, MORNING, 'fam', { check })).resolves.toBe(
+      right,
+    );
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(forceToolJson).toHaveBeenCalledTimes(2);
+    expect(forceToolJson.mock.calls[0]?.[0].userMessage).toBe(JSON.stringify(MORNING));
+    expect(JSON.parse(forceToolJson.mock.calls[1]?.[0].userMessage)).toEqual({
+      facts: MORNING,
+      priorDraft: wrong,
+      refusedBecause: expect.arrayContaining(['opening_day', 'opening_clock']),
+    });
+  });
+
+  it('writes again after a second refusal, and that draft sends', async () => {
+    const first = `Registration opens tomorrow, Friday, December 4, at 12:00 a.m.\n${LINK}`;
+    const second = `Opens Friday, December 4.\n${LINK}`;
+    const third = `Registration opens Tuesday, September 15, at 10:30 a.m.\n${LINK}`;
+    const check = vi.fn(async () => PASS);
+    forceToolJson
+      .mockResolvedValueOnce({ value: { text: first } })
+      .mockResolvedValueOnce({ value: { text: second } })
+      .mockResolvedValueOnce({ value: { text: third } });
+    await expect(composeRegistrationMorning(CLIENT, MORNING, 'fam', { check })).resolves.toBe(
+      third,
+    );
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(forceToolJson).toHaveBeenCalledTimes(3);
+    expect(JSON.parse(forceToolJson.mock.calls[2]?.[0].userMessage)).toEqual({
+      facts: MORNING,
+      priorDraft: second,
+      refusedBecause: ['opening_day'],
+    });
+  });
+
+  it('stays quiet and logs the miss when the model call fails', async () => {
+    const lines: unknown[][] = [];
+    const original = console.error;
+    console.error = (...args: unknown[]) => {
+      lines.push(args);
+    };
+    try {
+      forceToolJson.mockResolvedValue(undefined);
+      await expect(composeRegistrationMorning(CLIENT, MORNING, 'fam')).resolves.toBeNull();
+      expect(forceToolJson).toHaveBeenCalledTimes(MORNING_MAX_ATTEMPTS);
+      expect(lines).toContainEqual([
+        { familyId: 'fam', outcome: 'registration_morning_unwritten' },
+        'registration morning: nothing sent',
+      ]);
+    } finally {
+      console.error = original;
+    }
+  });
+
   it('the second call includes the prior draft and why it failed the check', async () => {
     const check = vi.fn().mockResolvedValueOnce(FAIL).mockResolvedValueOnce(PASS);
     forceToolJson

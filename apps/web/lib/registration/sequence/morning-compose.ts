@@ -49,7 +49,9 @@ const outputJsonSchema = {
   required: ['text'],
 } as const;
 
-export const MORNING_MAX_ATTEMPTS = 2;
+/** A refused draft is written again, and a second refusal is written again.
+ * Nothing goes out, and the miss is logged, only once every try has failed. */
+export const MORNING_MAX_ATTEMPTS = 3;
 export const MORNING_MAX_TOKENS = 512;
 
 /** Why a prior draft could not leave, so the next attempt can write it again. */
