@@ -29,7 +29,9 @@ The cron's JSON carries `capacity.outcome`:
 
 - **Linq (the source of truth).** `GET /v3/chats` with the existing `LINQ_API_KEY`, 100 per page, following `next_cursor`, ids deduped. No `from` filter, so it counts every chat the key sees. If the test line shares the prod account, test chats are inside the 200.
 - **DB (fallback only).** Every distinct chat id any Hale table recorded (12 columns, canary chats excluded). It runs only when the Linq count fails.
-- **Why the DB undercounts.** A parent still in intake has no family row yet, so their 1:1 is not in `channel_messages`. An erased family's rows are deleted, but its chats stay on Linq. A Linq count well above the DB count by much more than the number of parents mid-intake means drift worth a look.
+- **Why the DB count is not the line.** It is wrong in both directions. A parent still in intake has no family row yet, so their 1:1 is not in `channel_messages`. An erased family's rows are deleted, but its chats stay on Linq. A stored id can also outlive a chat Linq has dropped. A Linq count well away from the DB count, by much more than the parents mid-intake, means drift worth a look.
+
+The daily #ops post uses this same count. The line is `Linq chat IDs (Linq count): <n> of 200`. When Linq does not answer, the line is `Linq chat IDs (DB fallback): <n> of 200`.
 
 ## Probe
 
