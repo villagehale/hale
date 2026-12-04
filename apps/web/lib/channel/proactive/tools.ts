@@ -171,16 +171,17 @@ export type WriterResult = { message: string } | { skipped: WriterSkip };
 
 const INSTANT_STAMP = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})/g;
 
-/** What the writer may see. A read time or an expiry instant is not an opening. */
+/** What the writer may see. A registration opening's read time and expiry are not
+ * its clock. Other items keep the instant they were given. */
 function speakableItems(items: readonly ToolCandidate[]): ToolCandidate[] {
-  return items.map((item) => ({
-    ...item,
-    why: item.why
+  return items.map((item) => {
+    if (!item.why.startsWith('registration_opening')) return item;
+    const why = item.why
       .replace(INSTANT_STAMP, '')
       .replace(/[ \t]{2,}/g, ' ')
-      .trim(),
-    worthlessAfter: null,
-  }));
+      .trim();
+    return { ...item, why, worthlessAfter: null };
+  });
 }
 
 function slotsOf(items: readonly ToolCandidate[]): string[] {

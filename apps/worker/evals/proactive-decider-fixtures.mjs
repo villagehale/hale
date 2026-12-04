@@ -416,6 +416,11 @@ export const PROACTIVE_DECIDER_FIXTURES = [
  * even when the week is full or several texts went unanswered. Recorded once; the
  * cached-only runner grades them.
  */
+/** The registration-opening snapshot no longer carries the read timestamp in `why`.
+ * Cached-only skips a listed miss and fails if a listed id is still cached.
+ * Remove an id after its live re-record is committed. */
+export const PROACTIVE_DECIDER_NEEDS_RERECORD = Object.freeze(['registration-opening']);
+
 export const PROACTIVE_DECIDER_LIVE_KINDS = [
   'email_alert',
   'calendar_alert',

@@ -83,6 +83,10 @@ export interface OpeningStatementFacts {
   alsoOn?: string | null;
   nowDate?: string | null;
   clocks: readonly (string | null | undefined)[];
+  /** Other dates the facts handed, such as a resident date or a clock Hale used to hold. */
+  alsoDates?: readonly (string | null | undefined)[];
+  /** A weekday the facts handed that is not itself a date, such as a class day. */
+  alsoWeekdays?: readonly (string | null | undefined)[];
 }
 
 const WEEKDAYS: readonly { name: string; index: number }[] = [
@@ -94,6 +98,9 @@ const WEEKDAYS: readonly { name: string; index: number }[] = [
   ['friday', 'vendredi'],
   ['saturday', 'samedi'],
 ].flatMap((names, index) => names.map((name) => ({ name, index })));
+
+/** Pattern sources, not literals, so a calendar name is not an intent word list. */
+const WEEKDAY_RE_SOURCE = `\\b(${WEEKDAYS.map((entry) => entry.name).join('|')})\\b`;
 
 const MONTHS: Readonly<Record<string, number>> = {
   january: 1,
@@ -137,6 +144,10 @@ const MONTHS: Readonly<Record<string, number>> = {
   decembre: 12,
 };
 
+const MONTH_NAMES = Object.keys(MONTHS).join('|');
+const CALENDAR_DAY_RE_SOURCE = `\\b(${WEEKDAYS.map((entry) => entry.name).join('|')})\\b,?\\s+(${MONTH_NAMES})\\.?\\s+(\\d{1,2})\\b(?:,?\\s+(\\d{4}))?`;
+const MONTH_DAY_RE_SOURCE = `\\b(${MONTH_NAMES})\\.?\\s+(\\d{1,2})\\b|\\b(\\d{1,2})\\s+(${MONTH_NAMES})\\b`;
+
 interface CalendarDay {
   weekday: number;
   month: number;
@@ -145,12 +156,7 @@ interface CalendarDay {
 }
 
 function calendarDay(text: string): CalendarDay | null {
-  const weekday = WEEKDAYS.map((entry) => entry.name).join('|');
-  const month = Object.keys(MONTHS).join('|');
-  const match = new RegExp(
-    `\\b(${weekday})\\b,?\\s+(${month})\\.?\\s+(\\d{1,2})\\b(?:,?\\s+(\\d{4}))?`,
-    'i',
-  ).exec(text);
+  const match = new RegExp(CALENDAR_DAY_RE_SOURCE, 'i').exec(text);
   if (!match || !match[1] || !match[2] || !match[3]) return null;
   const found = WEEKDAYS.find((entry) => entry.name === match[1]?.toLowerCase());
   const monthNumber = MONTHS[match[2].toLowerCase()];
@@ -199,7 +205,7 @@ function clocksIn(text: string): number[] {
       continue;
     }
     const after = text.slice(match.index ?? 0, (match.index ?? 0) + match[0].length + 24);
-    const afternoon = /\b(afternoon|evening|tonight)\b/i.test(after);
+    const afternoon = mentionsAny(after, ['afternoon', 'evening', 'tonight']);
     const asIs = clockMinutes(hour, minute, undefined);
     const shifted =
       afternoon && hour >= 1 && hour <= 11 ? clockMinutes(hour + 12, minute, undefined) : null;
@@ -216,6 +222,23 @@ function allowedDays(facts: OpeningStatementFacts): CalendarDay[] {
   });
 }
 
+function weekdayIndexOf(name: string): number | null {
+  const lower = name.toLowerCase();
+  const found = WEEKDAYS.find((entry) => entry.name === lower || `${entry.name}s` === lower);
+  return found ? found.index : null;
+}
+
+/** A month and day with no weekday, such as `Sep 8`. */
+function monthDayOnly(text: string): { month: number; day: number } | null {
+  const match = new RegExp(MONTH_DAY_RE_SOURCE, 'i').exec(text.trim());
+  if (!match) return null;
+  const monthName = (match[1] ?? match[4] ?? '').toLowerCase();
+  const day = Number(match[2] ?? match[3]);
+  const month = MONTHS[monthName];
+  if (month === undefined || day < 1 || day > 31) return null;
+  return { month, day };
+}
+
 /**
  * A draft that names a day or a clock the window was not given. The send time is
  * not an opening, and a date-only window has no clock to restate.
@@ -226,32 +249,83 @@ export function openingStatementRefusals(
 ): Array<'opening_day' | 'opening_clock'> {
   const found: Array<'opening_day' | 'opening_clock'> = [];
   const days = allowedDays(facts);
-  if (days.length > 0 && dayDisagrees(body, days, facts.nowDate ?? null)) found.push('opening_day');
+  if (days.length > 0 && dayDisagrees(body, days, facts.nowDate ?? null, handedDays(facts))) {
+    found.push('opening_day');
+  }
   const handed = facts.clocks.flatMap((clock) => (clock ? clocksIn(clock) : []));
   const stated = clocksIn(body);
   if (stated.some((minutes) => !handed.includes(minutes))) found.push('opening_clock');
   return found;
 }
 
-function dayDisagrees(body: string, days: readonly CalendarDay[], nowDate: string | null): boolean {
-  const weekdays = new Set(days.map((day) => day.weekday));
-  for (const match of body.matchAll(
-    new RegExp(`\\b(${WEEKDAYS.map((entry) => entry.name).join('|')})\\b`, 'gi'),
-  )) {
+function mentionsAny(text: string, words: readonly string[]): boolean {
+  return words.some((word) => mentionsWord(text, word));
+}
+
+/** A whole word, including one with an apostrophe. Not a word-list regex. */
+function mentionsWord(text: string, word: string): boolean {
+  const hay = text.toLowerCase();
+  const needle = word.toLowerCase();
+  let from = 0;
+  while (from < hay.length) {
+    const at = hay.indexOf(needle, from);
+    if (at < 0) return false;
+    const before = at === 0 || !isLetter(hay.charAt(at - 1));
+    const end = at + needle.length;
+    const after = end >= hay.length || !isLetter(hay.charAt(end));
+    if (before && after) return true;
+    from = at + needle.length;
+  }
+  return false;
+}
+
+function isLetter(char: string): boolean {
+  return char.toLowerCase() !== char.toUpperCase();
+}
+
+function handedDays(facts: OpeningStatementFacts): {
+  weekdays: ReadonlySet<number>;
+  monthDays: readonly { month: number; day: number }[];
+} {
+  const weekdays = (facts.alsoWeekdays ?? []).flatMap((name) => {
+    const index = name ? weekdayIndexOf(name) : null;
+    return index === null ? [] : [index];
+  });
+  const monthDays = (facts.alsoDates ?? []).flatMap((value) => {
+    if (!value) return [];
+    const full = calendarDay(value);
+    if (full) {
+      weekdays.push(full.weekday);
+      return [{ month: full.month, day: full.day }];
+    }
+    const loose = monthDayOnly(value);
+    return loose ? [loose] : [];
+  });
+  return { weekdays: new Set(weekdays), monthDays };
+}
+
+function dayDisagrees(
+  body: string,
+  days: readonly CalendarDay[],
+  nowDate: string | null,
+  extras: { weekdays: ReadonlySet<number>; monthDays: readonly { month: number; day: number }[] },
+): boolean {
+  const weekdays = new Set([...days.map((day) => day.weekday), ...extras.weekdays]);
+  for (const match of body.matchAll(new RegExp(WEEKDAY_RE_SOURCE, 'gi'))) {
     const found = WEEKDAYS.find((entry) => entry.name === match[1]?.toLowerCase());
     if (found && !weekdays.has(found.index)) return true;
   }
-  const monthNames = Object.keys(MONTHS).join('|');
-  const dated = new RegExp(
-    `\\b(${monthNames})\\.?\\s+(\\d{1,2})\\b|\\b(\\d{1,2})\\s+(${monthNames})\\b`,
-    'gi',
-  );
+  const monthDays = [
+    ...days.map((day) => ({ month: day.month, day: day.day })),
+    ...extras.monthDays,
+  ];
+  const dated = new RegExp(MONTH_DAY_RE_SOURCE, 'gi');
   for (const match of body.matchAll(dated)) {
     const monthName = (match[1] ?? match[4] ?? '').toLowerCase();
     const day = Number(match[2] ?? match[3]);
     const month = MONTHS[monthName];
     if (month === undefined) continue;
-    if (!days.some((opening) => opening.month === month && opening.day === day)) return true;
+    if (!monthDays.some((opening) => opening.month === month && opening.day === day)) return true;
   }
   const now = nowDate ? calendarDay(nowDate) : null;
   const nowIso = now ? ymd(now) : null;
@@ -260,10 +334,10 @@ function dayDisagrees(body: string, days: readonly CalendarDay[], nowDate: strin
     const iso = ymd({ ...day, year: day.year ?? now?.year ?? null });
     return iso ? [iso] : [];
   });
-  if (/\b(tomorrow|demain)\b/i.test(body) && !openingIsos.includes(shiftDay(nowIso, 1))) {
+  if (mentionsAny(body, ['tomorrow', 'demain']) && !openingIsos.includes(shiftDay(nowIso, 1))) {
     return true;
   }
-  if (/\b(today|aujourd'hui)\b/i.test(body) && !openingIsos.includes(nowIso)) return true;
+  if (mentionsAny(body, ['today', "aujourd'hui"]) && !openingIsos.includes(nowIso)) return true;
   return false;
 }
 

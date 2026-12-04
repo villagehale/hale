@@ -146,6 +146,12 @@ export function noteRefusals(body: string, facts: RegistrationNoteFacts): string
         opensOn: facts.opensOn,
         nowDate: facts.now.date,
         clocks,
+        ...(facts.kind === 'course_bound'
+          ? {
+              alsoDates: [facts.haleHad?.date, facts.residentsOn],
+              alsoWeekdays: [facts.course.day],
+            }
+          : {}),
       }),
     );
   }
@@ -157,8 +163,9 @@ function noteOpeningClocks(facts: RegistrationNoteFacts): (string | null)[] {
   switch (facts.kind) {
     case 'readiness_checklist':
     case 'approval_card':
-    case 'course_bound':
       return [facts.opensAt];
+    case 'course_bound':
+      return [facts.opensAt, facts.course.time, facts.haleHad?.time ?? null];
     case 'course_link_refused':
       if (facts.pageOpens === null && facts.haleHas === null) return [];
       return [facts.pageOpens?.time ?? null, facts.haleHas?.time ?? null];
