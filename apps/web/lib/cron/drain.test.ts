@@ -606,8 +606,8 @@ describe('drainHotQueues', () => {
     vi.stubEnv('POSTHOG_HOST', 'https://ph.example.com');
     resetPosthogClientsForTests();
     resetAgentErrorDedupeForTests();
-    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
-      new Response('{}', { status: 200 }),
+    const fetchMock = vi.fn(
+      async (_input: RequestInfo | URL, _init?: RequestInit) => new Response('{}', { status: 200 }),
     );
     vi.stubGlobal('fetch', fetchMock);
     try {
@@ -839,6 +839,82 @@ describe('channel.message.received', () => {
     const pageArgs = JSON.stringify(pageExpiredTurn.mock.calls);
     expect(pageArgs).not.toContain('SM9');
     expect(pageArgs).not.toContain('+1');
+  });
+
+  function intakeJob(eventId: string) {
+    return {
+      kind: 'linq_intake' as const,
+      event_id: eventId,
+      received_at: '2026-12-04T12:00:00.000Z',
+    };
+  }
+
+  it('runs a deferred Linq turn on the intake handler, not the conversation one', async () => {
+    const linqIntake = vi.fn(async () => undefined);
+    const channelMessage = vi.fn(async () => undefined);
+    const { boss, completed } = makeFakeBoss({
+      [INBOUND]: [{ id: 'j1', data: intakeJob('evt-live') }],
+    });
+
+    const summary = await drainHotQueues(makeDeps(boss, { channelMessage, linqIntake }));
+
+    expect(linqIntake).toHaveBeenCalledTimes(1);
+    expect(linqIntake).toHaveBeenCalledWith(intakeJob('evt-live'));
+    expect(channelMessage).not.toHaveBeenCalled();
+    expect(completed(INBOUND)).toEqual(['j1']);
+    expect(summary.processed).toBe(1);
+  });
+
+  it('fails a deferred Linq turn whose handler is unwired and sends nothing', async () => {
+    const channelMessage = vi.fn(async () => undefined);
+    const { boss, failed } = makeFakeBoss({
+      [INBOUND]: [{ id: 'j2', data: intakeJob('evt-unwired') }],
+    });
+    const deps = makeDeps(boss, { channelMessage });
+
+    await drainHotQueues(deps);
+
+    expect(failed(INBOUND)).toEqual(['j2']);
+    expect(channelMessage).not.toHaveBeenCalled();
+    expect(deps.handlers.channelSend).not.toHaveBeenCalled();
+    expect(deps.log.error).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: 'linq_intake_unwired' }),
+      expect.stringContaining('not configured'),
+    );
+  });
+
+  it('closes an exhausted Linq turn without sending, paging, or fixed copy', async () => {
+    const linqIntakeDead = vi.fn(async () => undefined);
+    const channelMessage = vi.fn(async () => undefined);
+    const pageExpiredTurn = vi.fn(async () => undefined);
+    const foldedInto = vi.fn(async () => []);
+    const { boss, completed } = makeFakeBoss({
+      [DEAD]: [{ id: 'd9', data: intakeJob('evt-expired') }],
+    });
+    const deps = makeDeps(boss, { channelMessage, linqIntakeDead, foldedInto });
+    const error = vi.fn();
+    deps.log = { ...deps.log, error };
+    deps.pageExpiredTurn = pageExpiredTurn;
+
+    const summary = await drainHotQueues(deps);
+
+    expect(linqIntakeDead).toHaveBeenCalledWith(intakeJob('evt-expired'));
+    expect(channelMessage).not.toHaveBeenCalled();
+    expect(deps.handlers.channelSend).not.toHaveBeenCalled();
+    expect(foldedInto).not.toHaveBeenCalled();
+    expect(pageExpiredTurn).not.toHaveBeenCalled();
+    expect(completed(DEAD)).toEqual(['d9']);
+    expect(summary.dropped).toBe(1);
+    expect(deps.log.error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        outcome: TURN_EXPIRED_UNANSWERED,
+        eventId: 'evt-expired',
+      }),
+      expect.stringContaining('never answered'),
+    );
+    const logged = JSON.stringify(error.mock.calls);
+    expect(logged).not.toContain('+1');
+    expect(logged).not.toContain('437555');
   });
 
   /**

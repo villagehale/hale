@@ -32,6 +32,7 @@ import { createRadarComposer } from '~/lib/channel/intake/radar';
 import { createSignupStepReader } from '~/lib/channel/intake/signup-step';
 import type { WelcomeCardPorts } from '~/lib/channel/intake/welcome-card';
 import { resolveGroupMention } from '~/lib/channel/linq/group-mention-reader';
+import type { LinqIntakeEnqueue, LinqIntakeTurnJob } from '~/lib/channel/linq/intake-job';
 import {
   createChatReplyTransport,
   createOutboundTransport,
@@ -179,7 +180,7 @@ export interface MessageQueue {
   updateQueue(name: string, options?: QueueOptions): Promise<void>;
   send(
     name: string,
-    data: ChannelMessageReceivedJob,
+    data: ChannelMessageReceivedJob | LinqIntakeTurnJob,
     options?: { expireInSeconds?: number; singletonKey?: string; id?: string },
   ): Promise<string | null>;
   /** The only thing that can tell an idempotent no-op from a send that went nowhere. */
@@ -227,18 +228,36 @@ function sendOptions(job: ChannelMessageReceivedJob) {
  * the null path we ask it — including the archive, since a job that already ran and was
  * archived is still a text that was delivered to C1.
  */
-async function sendAndConfirm(queue: MessageQueue, job: ChannelMessageReceivedJob): Promise<void> {
-  const created = await queue.send(CHANNEL_MESSAGE_RECEIVED_QUEUE, job, sendOptions(job));
+function inboundQueuePolicy() {
+  return {
+    expireInSeconds: CHANNEL_MESSAGE_RECEIVED_EXPIRE_SECONDS,
+    policy: CHANNEL_MESSAGE_RECEIVED_POLICY,
+    retry: CHANNEL_MESSAGE_RECEIVED_RETRY,
+    deadLetter: CHANNEL_MESSAGE_RECEIVED_DLQ,
+  } as const;
+}
+
+async function sendConfirmed(
+  queue: MessageQueue,
+  data: ChannelMessageReceivedJob | LinqIntakeTurnJob,
+  options: { expireInSeconds: number; singletonKey: string; id: string },
+  label: string,
+): Promise<void> {
+  const created = await queue.send(CHANNEL_MESSAGE_RECEIVED_QUEUE, data, options);
   if (created) return;
 
-  const existing = await queue.getJobById(CHANNEL_MESSAGE_RECEIVED_QUEUE, job.channel_message_id, {
+  const existing = await queue.getJobById(CHANNEL_MESSAGE_RECEIVED_QUEUE, options.id, {
     includeArchive: true,
   });
   if (!existing) {
     throw new Error(
-      `${CHANNEL_MESSAGE_RECEIVED_QUEUE}: pg-boss created no job and none exists for channel message ${job.channel_message_id}`,
+      `${CHANNEL_MESSAGE_RECEIVED_QUEUE}: pg-boss created no job and none exists for ${label}`,
     );
   }
+}
+
+async function sendAndConfirm(queue: MessageQueue, job: ChannelMessageReceivedJob): Promise<void> {
+  await sendConfirmed(queue, job, sendOptions(job), `channel message ${job.channel_message_id}`);
 }
 
 /**
@@ -260,18 +279,56 @@ export async function sendChannelMessageReceived(
   queue: MessageQueue,
   job: ChannelMessageReceivedJob,
 ): Promise<void> {
-  await createQueueWithPolicy(queue, CHANNEL_MESSAGE_RECEIVED_QUEUE, {
-    expireInSeconds: CHANNEL_MESSAGE_RECEIVED_EXPIRE_SECONDS,
-    policy: CHANNEL_MESSAGE_RECEIVED_POLICY,
-    retry: CHANNEL_MESSAGE_RECEIVED_RETRY,
-    deadLetter: CHANNEL_MESSAGE_RECEIVED_DLQ,
-  });
+  await createQueueWithPolicy(queue, CHANNEL_MESSAGE_RECEIVED_QUEUE, inboundQueuePolicy());
   await sendAndConfirm(queue, job);
 }
 
 /** Production entrypoint. The queue setup is cached per process (A3's discipline): one
- * pair of statements per cold start rather than per text. */
+ * pair of statements per cold start rather than per text. Shared by the conversation
+ * enqueue and the deferred Linq turn, because they are the same queue. */
 let queueEnsured = false;
+
+/**
+ * VIL-945 — the same queue, the same retry ceiling, the same dead letter.
+ * The id is the persisted event row, so a Linq retry that enqueues again
+ * does not create a second job. The payload is the pointer only.
+ */
+export async function sendLinqIntakeTurn(
+  queue: MessageQueue,
+  input: LinqIntakeEnqueue,
+): Promise<void> {
+  await createQueueWithPolicy(queue, CHANNEL_MESSAGE_RECEIVED_QUEUE, inboundQueuePolicy());
+  await sendConfirmed(
+    queue,
+    { kind: 'linq_intake', event_id: input.eventId, received_at: input.receivedAt },
+    {
+      expireInSeconds: CHANNEL_MESSAGE_RECEIVED_EXPIRE_SECONDS,
+      singletonKey: input.singletonKey,
+      id: input.id,
+    },
+    `linq event ${input.eventId}`,
+  );
+}
+
+/** Production entrypoint for a deferred Linq turn. Shares the conversation
+ * queue's once-per-process declaration. */
+export async function enqueueLinqIntakeTurn(input: LinqIntakeEnqueue): Promise<void> {
+  const queue = (await getQueue()) as unknown as MessageQueue;
+  if (!queueEnsured) {
+    await createQueueWithPolicy(queue, CHANNEL_MESSAGE_RECEIVED_QUEUE, inboundQueuePolicy());
+    queueEnsured = true;
+  }
+  await sendConfirmed(
+    queue,
+    { kind: 'linq_intake', event_id: input.eventId, received_at: input.receivedAt },
+    {
+      expireInSeconds: CHANNEL_MESSAGE_RECEIVED_EXPIRE_SECONDS,
+      singletonKey: input.singletonKey,
+      id: input.id,
+    },
+    `linq event ${input.eventId}`,
+  );
+}
 
 export async function enqueueChannelMessageReceived(job: ChannelMessageReceivedJob): Promise<void> {
   const queue = (await getQueue()) as unknown as MessageQueue;
