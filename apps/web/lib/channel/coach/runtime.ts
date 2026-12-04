@@ -144,7 +144,7 @@ import { registrationPreflightEnabled } from '~/lib/signup/terms/flag';
 import { traceAgentRun } from '~/lib/telemetry/langfuse';
 import { attachLinks, linkRef } from './activity-links';
 import { augmentCoachSkillForAutonomySwitchOff } from './autonomy-switch-off-tool';
-import { augmentCoachSkillForBubbles } from './bubbles';
+import { augmentCoachSkillForBubbles, katReplyEnabled } from './bubbles';
 import {
   type CalendarYesFact,
   type CalendarYesRead,
@@ -164,6 +164,7 @@ import {
   createFindTurnReader,
 } from './find-private';
 import { type FindReplyGate, judgeWholeFindReply } from './find-reasoning-judge';
+import { replyFitViolations } from './fit-reply';
 import { GmailDraftNoticeUnsent } from './gmail-draft-notice';
 import {
   type GmailDraftNoticeBox,
@@ -764,8 +765,15 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
       // Home place and live conditions are already in groupedSkill. These addenda
       // stay extras. Load them together: they are independent disk reads on the
       // first-bubble path (E7).
+      // VIL-913: the one-find addendum is a 1:1 whose family the flag covers. On an
+      // iMessage turn it rides after the bubble addendum, so it wins over that
+      // addendum's pick layout. On any other 1:1 it rides with nearby-find. A dark
+      // family loads nothing, and the bytes below stay the ones the recordings use.
+      const bubblesLit = turn.replyBubbles === true && turn.audience === 'direct';
+      const katReplyLit = turn.audience === 'direct' && katReplyEnabled(turn.familyId);
       const [
         nearbyFind,
+        katReply,
         noStopSkill,
         findPrivate,
         findDay,
@@ -781,6 +789,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         calendarYes,
       ] = await Promise.all([
         loadCronSkill('coach-nearby-find'),
+        katReplyLit ? loadCronSkill('coach-kat-reply') : null,
         noStopKeywordCopyEnabled() ? loadCronSkill('coach-no-stop-keyword') : null,
         findTurn ? loadCronSkill('coach-find-private') : null,
         findTurn ? loadCronSkill('coach-find-day') : null,
@@ -806,11 +815,17 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
       const askInPrivate =
         signupWaiting === true ? await loadCronSkill('coach-signup-group') : null;
       // Do not append coach-home-place again. Append order below is unchanged
-      // so system bytes, and the recordings keyed on them, stay put.
+      // so system bytes, and the recordings keyed on them, stay put. The one-find
+      // addendum joins nearby-find only when this turn is not already going out as
+      // bubbles; a null addendum leaves this string the one it was.
+      const katBesideNearby = katReply && !bubblesLit ? katReply : null;
+      const nearbyText = katBesideNearby
+        ? `${nearbyFind.instructions}\n\n${katBesideNearby.instructions}`
+        : nearbyFind.instructions;
       const baseSkill = appendNoStopKeywordSkill(
         {
           ...groupedSkill,
-          instructions: `${groupedSkill.instructions}\n\n${nearbyFind.instructions}`,
+          instructions: `${groupedSkill.instructions}\n\n${nearbyText}`,
         },
         noStopSkill,
       );
@@ -974,28 +989,32 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               timeZone,
             })
           : null;
-      // A 1:1 turn the router lit for several bubbles gets their addendum, last. Every
+      // A 1:1 turn the router lit for several bubbles gets their addendum. Every
       // other turn keeps the skill object it already had, and its recordings their keys.
-      const bubblesLit = turn.replyBubbles === true && turn.audience === 'direct';
+      // When kat-reply is also lit, that addendum rides after the bubble addendum and
+      // after a calendar-yes note, so the one-find rule is the last thing the model reads.
       // VIL-680: the reaction verb and its addendum ride only a 1:1 turn the router lit.
       const reactLit = turn.reactions === true && turn.audience === 'direct';
-      const skillForTurn = augmentCoachSkillForCalendarYes(
-        augmentCoachSkillForBubbles(
-          augmentCoachSkillForReactions(
-            photoFacts
-              ? augmentCoachSkillForPhotoFacts(
-                  augmentCoachSkillForPhotoFacts(
-                    coachSkill,
-                    await loadCronSkill('coach-photo-facts'),
-                  ),
-                  photoKeep ? await loadCronSkill('coach-photo-dates') : null,
-                )
-              : coachSkill,
-            reactLit ? await loadCronSkill('coach-reaction') : null,
+      const skillForTurn = augmentCoachSkillForBubbles(
+        augmentCoachSkillForCalendarYes(
+          augmentCoachSkillForBubbles(
+            augmentCoachSkillForReactions(
+              photoFacts
+                ? augmentCoachSkillForPhotoFacts(
+                    augmentCoachSkillForPhotoFacts(
+                      coachSkill,
+                      await loadCronSkill('coach-photo-facts'),
+                    ),
+                    photoKeep ? await loadCronSkill('coach-photo-dates') : null,
+                  )
+                : coachSkill,
+              reactLit ? await loadCronSkill('coach-reaction') : null,
+            ),
+            bubblesLit ? await loadCronSkill('coach-bubbles') : null,
           ),
-          bubblesLit ? await loadCronSkill('coach-bubbles') : null,
+          calendarYes ? await loadCronSkill('coach-calendar-yes') : null,
         ),
-        calendarYes ? await loadCronSkill('coach-calendar-yes') : null,
+        bubblesLit && katReply ? katReply : null,
       );
       if (photoFacts) {
         Object.assign(context, {
@@ -1532,6 +1551,17 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               const reply = bubblesLit
                 ? joinReplyBubbles(toSmsBubbles(spoken, { ...smsArgs, bubbles: !noticeReady }))
                 : toSmsReply(spoken, smsArgs);
+              // A pick that leaves a child out, or a week that ends on nothing, is
+              // rewritten once. The first attempt's prompt is unchanged, so a reply
+              // that already fits is the same call it was.
+              const fit = noticeReady ? [] : replyFitViolations({ reply, children, now });
+              const freshFit = fit.filter((violation) => !rejectedLastAttempt.includes(violation));
+              if (freshFit.length > 0) {
+                return channelCoachRuntime(ports).respond(turn, [
+                  ...rejectedLastAttempt,
+                  ...freshFit,
+                ]);
+              }
               await ports.recordRun(record('completed'));
               const card = experienceCard as ExperienceCardIntent | null;
               const capabilityNotes: CapabilityNotes | null =
@@ -1557,6 +1587,14 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 voiceMemo: voiceChosen && !noticeReady,
                 draftedActionIds,
                 emailRead: emailRead(),
+                // Absent when this turn handed nothing over, so a turn with no finds
+                // keeps the result shape it had.
+                ...(offeredThisTurn.read().length + offeredThisTurn.findLinks().length > 0
+                  ? {
+                      findsHanded:
+                        offeredThisTurn.read().length + offeredThisTurn.findLinks().length,
+                    }
+                  : {}),
                 // A Gmail draft notice replaces the answer, and the sentence that asked.
                 ...(photoKeep ? { photoDate: { offer: noticeReady ? null : photoDateOffer } } : {}),
                 // Absent on a turn not lit for reactions, so its result is today's.

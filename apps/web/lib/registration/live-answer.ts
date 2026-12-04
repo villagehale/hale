@@ -8,6 +8,7 @@ import { type CityLookup, lookupCityRegistration } from '~/lib/registration/city
 import { type CityPlace, type OwnCity, readOwnCity } from '~/lib/registration/city/place';
 import {
   latestCityReading,
+  readingStillCurrent,
   recordCityReading,
   recordUnfinishedLookup,
 } from '~/lib/registration/city/store';
@@ -131,7 +132,7 @@ export async function resolveLiveRegistration(
   if (place === null) return null;
   const cycle = winterCycleLabel(input.now);
   let stored = await latestCityReading(database, place, cycle);
-  const fresh = stored !== null && stored.reverifyAt.getTime() > input.now.getTime();
+  const fresh = stored !== null && readingStillCurrent(stored.reverifyAt, input.now);
   if (!fresh) {
     const lookup = await (ports.lookup ?? productionLookup)(database, place, cycle, input.now);
     if (lookup === null) {

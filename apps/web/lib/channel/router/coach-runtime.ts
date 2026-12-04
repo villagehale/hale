@@ -197,6 +197,11 @@ export interface ChannelTurnResult {
    */
   emailRead?: boolean;
   /**
+   * Finds this turn's search already handed over. Absent when there were none.
+   * A reply that then says the listings could not be pulled is rewritten.
+   */
+  findsHanded?: number;
+  /**
    * VIL-792 — present on a lit turn that carried a photo or a PDF. `offer` is the page's
    * own occasion the coach asked about, or null when it asked about none. The router writes
    * the offer row after the send, and reads no other offer out of this reply.

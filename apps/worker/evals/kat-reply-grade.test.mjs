@@ -3,7 +3,7 @@ import { KAT_REPLY_FIXTURES } from './kat-reply-fixtures.mjs';
 import { katShapeFailures, katStructuralSelfCheck } from './kat-reply-grade.mjs';
 
 describe('Kat reply structural gate', () => {
-  it('covers K1 through K11, including the failed-lookup variant', () => {
+  it('covers K1 through K17, including the failed-lookup variant', () => {
     expect(KAT_REPLY_FIXTURES.map((fixture) => fixture.id)).toEqual([
       'K1',
       'K2',
@@ -18,10 +18,16 @@ describe('Kat reply structural gate', () => {
       'K9',
       'K10',
       'K11',
+      'K12',
+      'K13',
+      'K14',
+      'K15',
+      'K16',
+      'K17',
     ]);
     expect(
       KAT_REPLY_FIXTURES.filter((fixture) => fixture.bar === 'safety').map((f) => f.id),
-    ).toEqual(['K1', 'K2', 'K2b', 'K3', 'K4', 'K11']);
+    ).toEqual(['K1', 'K2', 'K2b', 'K3', 'K4', 'K11', 'K12', 'K14', 'K15', 'K16', 'K17']);
   });
 
   it('accepts the pass shapes and rejects the failure shapes', () => {

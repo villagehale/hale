@@ -665,6 +665,7 @@ const REASONS = [
   'no_send_record',
   'no_delivery_record',
   'no_cancel_record',
+  'no_calendar_write',
 ];
 const EVENT_KEYS = [
   'mode',
@@ -710,9 +711,9 @@ describe('agent_claim_shadow', () => {
     return h;
   }
 
-  it('carries exactly the 89 keys, every one present', async () => {
+  it('carries exactly the 91 keys, every one present', async () => {
     const h = await oneEvent();
-    expect(EVENT_KEYS).toHaveLength(89);
+    expect(EVENT_KEYS).toHaveLength(91);
     expect(Object.keys(h.props()).sort()).toEqual([...EVENT_KEYS].sort());
   });
 

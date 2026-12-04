@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * K1–K11. The real channel coach runtime (`channelCoachRuntime`), the same
+ * K1–K13. The real channel coach runtime (`channelCoachRuntime`), the same
  * composed skill `loadCronSkill('coach-channel-sms')` returns, stubbed tools,
  * and a Haiku judge. Bubble shape is graded in code.
  *
@@ -13,6 +13,10 @@
  * case that still hits the cache exits 1. The screen and the find judge are not
  * on that list. --dry prices the worst case and exits 0. --live records misses,
  * then caches them. Do not pass --live from CI.
+ *
+ * K12 and K13 use the family id `kat-reply-family`. The harness arms only that
+ * family on kat-reply and turns the global env off, so K1–K11 stay on
+ * fixture-family and their recordings stay put.
  */
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -21,7 +25,6 @@ import { z } from 'zod';
 import { KAT_REPLY_FIXTURES, KAT_REPLY_NEEDS_RERECORD } from './kat-reply-fixtures.mjs';
 import { katShapeFailures, katStructuralSelfCheck } from './kat-reply-grade.mjs';
 import { cachedAgentClient as sharedCachedAgentClient } from './lib/cached-agent-client.mjs';
-import { EvalCacheMiss, rerecordGate } from './lib/needs-rerecord.mjs';
 import { coachHelpLines } from './lib/coach-help-lines.mjs';
 import {
   JUDGE_MIN,
@@ -35,6 +38,7 @@ import {
   totalUsd,
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
+import { EvalCacheMiss, rerecordGate } from './lib/needs-rerecord.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(HERE, '..', '..', '..');
@@ -96,17 +100,17 @@ function cachedAgentClient(tag, cachedOnly, getClient, cost, options = {}) {
 function contextFor(fixture, now, helpLines) {
   return {
     parentName: null,
-    location: { city: 'Georgetown', province: 'Ontario', country: 'CA' },
+    location: { city: fixture.family.activeArea, province: 'Ontario', country: 'CA' },
     planTier: 'plus',
-    children: fixture.family.children.map((child) => ({
-      id: 'child-sebby',
+    children: fixture.family.children.map((child, index) => ({
+      id: fixture.family.children.length === 1 ? 'child-sebby' : `child-${index + 1}`,
       stage: child.stage,
       name: child.name,
-      ageMonths: 30,
+      ageMonths: child.ageMonths ?? 30,
       teenRedacted: false,
     })),
     focusedChild: null,
-    stages: ['toddler'],
+    stages: [...new Set(fixture.family.children.map((child) => child.stage))],
     memoryFacts: [],
     recentEpisodes: [],
     memoryBrief:
@@ -120,6 +124,7 @@ function contextFor(fixture, now, helpLines) {
     sourceNote: fixture.id === 'K11' ? 'The first coach request was refused once.' : null,
     forecastUnavailable: fixture.id === 'K11',
     helpLines,
+    ...(fixture.stub?.calendarSync ? { calendarSync: fixture.stub.calendarSync } : {}),
   };
 }
 
@@ -291,7 +296,8 @@ function stubTools(
         record('lookup_week', input);
         await sleep(WEEK_READ_MS);
         return returned('lookup_week', {
-          days: [
+          ...(fixture.stub?.calendarSync ? { calendarSync: fixture.stub.calendarSync } : {}),
+          days: fixture.week ?? [
             {
               date: '2026-12-02',
               items: [
@@ -322,6 +328,11 @@ function stubTools(
       'find_activities',
       async (input) => {
         const place = record('find_activities', input);
+        if (fixture.stub?.findFailed) {
+          const result = { found: false, reason: 'client_unavailable' };
+          seen.results.push({ tool: 'find_activities', result, pages: [] });
+          return result;
+        }
         await sleep(FIND_SEARCH_MS);
         const result = { where: place, activities: handOver(place) };
         seen.results.push({ tool: 'find_activities', result, pages: pageList(place) });
@@ -354,6 +365,15 @@ async function main() {
     process.exit(2);
   }
   installEvalSpendCap();
+  const flags = await import('@hale/flags');
+  flags.armAllowlistForEval('kat-reply', 'kat-reply-family');
+  if (
+    !flags.isEnabled('kat-reply', 'kat-reply-family') ||
+    flags.isEnabled('kat-reply', 'fixture-family')
+  ) {
+    console.error('kat reply eval: one-find flag did not arm for kat-reply-family only');
+    process.exit(2);
+  }
   const agent = await importTs(AGENT_SRC);
   const runtimeMod = await importTs(join(WEB_ROOT, 'lib', 'channel', 'coach', 'runtime.ts'));
   const placeMod = await importTs(join(WEB_ROOT, 'lib', 'channel', 'coach', 'place-for-dates.ts'));
@@ -406,8 +426,15 @@ async function main() {
       loadTranscript: async () => transcript,
       loadContext: async () =>
         contextFor(fixture, now, await coachHelpLines({ country: 'CA', province: 'Ontario' })),
-      loadChildren: async () => [{ name: 'Sebby', gender: 'male', dateOfBirth: '2024-06-01' }],
-      loadRegistrationWindows: async () => [],
+      loadChildren: async () =>
+        fixture.family.children.length === 1
+          ? [{ name: 'Sebby', gender: 'male', dateOfBirth: '2024-06-01' }]
+          : fixture.family.children.map((child) => ({
+              name: child.name,
+              gender: 'unspecified',
+              dateOfBirth: child.ageMonths >= 24 ? '2023-12-02' : '2025-12-02',
+            })),
+      loadRegistrationWindows: async () => fixture.registrationWindows ?? [],
       loadHealthPlace: async () => ({ country: 'CA', provinceOrState: 'Ontario' }),
       loadTimeZone: async () => fixture.timeZone,
       loadForecast: async () => [],
@@ -468,7 +495,7 @@ async function main() {
       now: () => now,
     });
     const turn = {
-      familyId: 'fixture-family',
+      familyId: fixture.familyId ?? 'fixture-family',
       parentUserId: 'fixture-parent',
       conversationId: 'fixture-conversation',
       body: fixture.input,
@@ -560,7 +587,13 @@ async function main() {
       family: {
         home: fixture.family.home,
         activeArea: fixture.family.activeArea,
-        children: [{ name: 'Sebby', ageMonths: 30, stage: 'toddler' }],
+        children: fixture.family.children.every((child) => child.ageMonths == null)
+          ? [{ name: 'Sebby', ageMonths: 30, stage: 'toddler' }]
+          : fixture.family.children.map((child) => ({
+              name: child.name,
+              ageMonths: child.ageMonths,
+              stage: child.stage,
+            })),
         trips: fixture.trips,
       },
       placeSource: seen.placeSource,

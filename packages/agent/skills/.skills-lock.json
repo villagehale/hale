@@ -199,6 +199,10 @@
     "file": "coach-home-place.md",
     "sha256": "bef39bb45aa2c60a0da2cb6b8362f84ed87d4424c670d3cc57852922f9cfefa6"
   },
+  "coach-kat-reply.md": {
+    "file": "coach-kat-reply.md",
+    "sha256": "ed099b86c30753006e2d52aaf13cb2c704f13f6167ee0189953604092fb01da4"
+  },
   "coach-live-conditions.md": {
     "file": "coach-live-conditions.md",
     "sha256": "e7fa976149c531b1871aea55e8831a8e23f7b59f1a3b9bb7bf422a43b0916fb7"

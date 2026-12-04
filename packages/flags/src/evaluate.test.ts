@@ -3,6 +3,7 @@ import {
   FLAGS,
   FLAG_BY_KEY,
   PAYMENT_ENV_ONLY,
+  armAllowlistForEval,
   parseEnvBoolean,
   paymentEnvEnabled,
 } from './catalog.js';
@@ -156,6 +157,18 @@ describe('fallback (PostHog path on)', () => {
   it('falls back to the family allowlist when PostHog misses', () => {
     setFlagEvaluatorForTests(() => undefined);
     expect(isEnabled('f14', 'fam-a', { ...ON, F14_FAMILY_ALLOWLIST: 'fam-a' })).toBe(true);
+  });
+
+  it('arms one family for an eval and turns the global env off', () => {
+    const env = {
+      KAT_REPLY_ENABLED: 'true',
+      KAT_REPLY_FAMILY_ALLOWLIST: 'someone-else',
+    };
+    armAllowlistForEval('kat-reply', 'kat-reply-family', env);
+    expect(env.KAT_REPLY_ENABLED).toBe('');
+    expect(isEnabled('kat-reply', 'kat-reply-family', env)).toBe(true);
+    expect(isEnabled('kat-reply', 'fixture-family', env)).toBe(false);
+    expect(isEnabled('kat-reply', 'someone-else', env)).toBe(false);
   });
 });
 

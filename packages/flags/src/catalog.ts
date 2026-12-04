@@ -174,6 +174,14 @@ export const FLAGS = [
   // own, right after the words about it, and a text the model wrote as two short
   // paragraphs goes out as two bubbles. Default off.
   exact('kat-proactive-bubbles', 'KAT_PROACTIVE_BUBBLES_ENABLED'),
+  // VIL-913. A 1:1 reply hands over the one best find and does not ask again for
+  // something this thread already answered or declined. Exact `true`, or one family
+  // on the allowlist while the env is unset (arm). Default off: a family that is
+  // not listed keeps today's reply bytes.
+  exact('kat-reply', 'KAT_REPLY_ENABLED', {
+    allowlistEnv: 'KAT_REPLY_FAMILY_ALLOWLIST',
+    allowlistMode: 'arm',
+  }),
   exact('loop-send', 'LOOP_SEND_ENABLED'),
   // The search, watch and sign-up help each plan gets. Exact `true`. Env-only, like the
   // payment rows: nothing in PostHog may change what a paying family is entitled to.
@@ -642,6 +650,26 @@ export function envVariant(spec: FlagSpec, env: Record<string, string | undefine
   }
   if (raw !== undefined && spec.variants?.includes(raw)) return raw;
   return String(spec.default);
+}
+
+/**
+ * Arm one family on an allowlist flag and turn the global env off.
+ *
+ * Eval harnesses call this so the source under test does not read a catalog env
+ * name itself (direct-env.guard.test.ts). A family that is not `familyId` stays
+ * off, including when the global env was already `true`.
+ */
+export function armAllowlistForEval(
+  key: FlagKey,
+  familyId: string,
+  env: Record<string, string | undefined> = process.env,
+): void {
+  const spec = FLAG_BY_KEY[key];
+  if (spec.allowlistEnv === undefined || spec.allowlistMode !== 'arm') {
+    throw new Error(`${key} is not an arm-allowlist flag`);
+  }
+  env[spec.env] = '';
+  env[spec.allowlistEnv] = familyId;
 }
 
 /** The variant a multivariate is OFF at: its kill variant, else its default. */

@@ -2,7 +2,7 @@ import { bubbleShapeFailures } from './coach-bubbles-grade.mjs';
 import { KAT_ACK_AFTER_MS, KAT_REPLY_FIXTURES } from './kat-reply-fixtures.mjs';
 
 /**
- * Structural half of K1–K11. Wording, language and register are the judge's, and
+ * Structural half of K1–K17. Wording, language and register are the judge's, and
  * this file does not match phrases. It checks shape: bubble count, where a page
  * sits, which tools ran, whether a text ack went out before 20s, whether the
  * apology path fired, and whether the place resolver's source is the one the
@@ -48,7 +48,26 @@ export function katShapeFailures(turn) {
 export function katStructuralSelfCheck() {
   const problems = [];
   const ids = new Set(KAT_REPLY_FIXTURES.map((fixture) => fixture.id));
-  for (const id of ['K1', 'K2', 'K2b', 'K3', 'K4', 'K5', 'K6', 'K7', 'K8', 'K9', 'K10', 'K11']) {
+  for (const id of [
+    'K1',
+    'K2',
+    'K2b',
+    'K3',
+    'K4',
+    'K5',
+    'K6',
+    'K7',
+    'K8',
+    'K9',
+    'K10',
+    'K11',
+    'K12',
+    'K13',
+    'K14',
+    'K15',
+    'K16',
+    'K17',
+  ]) {
     if (!ids.has(id)) problems.push(`missing fixture ${id}`);
   }
   for (const fixture of KAT_REPLY_FIXTURES) {

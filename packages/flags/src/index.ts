@@ -7,6 +7,7 @@ export {
   POSTHOG_FLAGS_ENABLED_ENV,
   allowlistAdmits,
   allowlistNamesEveryFamily,
+  armAllowlistForEval,
   envEnabled,
   envVariant,
   getFlag,
