@@ -106,6 +106,8 @@ beforeEach(() => {
   vi.stubEnv(AUTHORIZED_SIGNUP_ENABLED_ENV, 'on');
   vi.stubEnv('REGISTRATION_PREFLIGHT_ENABLED', 'true');
   vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
+  // Path scope is its own flag. These proofs keep today's checkout URL.
+  vi.stubEnv('SIGNUP_PATH_SCOPE_ENABLED', '');
 });
 afterEach(() => {
   vi.unstubAllEnvs();
