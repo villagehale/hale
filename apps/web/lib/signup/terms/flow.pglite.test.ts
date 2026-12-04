@@ -2631,17 +2631,21 @@ describe('a class that needs something first', () => {
       });
     });
 
-    it('a quote the page does not hold binds no hold (control)', async () => {
+    it('a claimed prerequisite whose quote is not on the page is unknown and holds checkout', async () => {
       const f = await household();
       const offerId = await askedAndSent(f, {
         read: { ...BLANK, prerequisite: 'required', prerequisite_quote: STATED },
       });
       expect((await termsRow(offerId))?.shown.prerequisite).toEqual({
-        required: 'no',
+        required: 'unknown',
         quote: null,
       });
-      await yes(f, YES, { body: 'yes', reader: approvesWith(8488) });
-      expect((await termsRow(offerId))?.approved).toMatchObject({ hold: null, maxCents: 8488 });
+      const turn = await yes(f, YES, { body: 'yes', reader: approvesWith(8488) });
+      expect(turn.result.outcome).toBe('plan_approved');
+      expect((await termsRow(offerId))?.approved).toMatchObject({
+        hold: 'prerequisite_unconfirmed',
+        maxCents: 8488,
+      });
     });
   });
 

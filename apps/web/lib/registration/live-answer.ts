@@ -1,4 +1,5 @@
 import type { Database } from '@hale/db';
+import { extractStateClaims } from '~/lib/channel/reconcile/claims';
 import { speak } from '~/lib/channel/spoken-line';
 import { CRON_SWEEP_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
 import { cityOpeningFacts } from '~/lib/registration/city/context';
@@ -86,6 +87,13 @@ async function speakAnswer(
     return null;
   }
   return text;
+}
+
+/** A later text, read with no registration date handed to the turn. */
+function promisesLaterText(text: string): boolean {
+  return extractStateClaims(text, { registrationDateHanded: false }).some(
+    (claim) => claim.kind === 'registration_watch',
+  );
 }
 
 async function productionLookup(
@@ -190,10 +198,18 @@ export async function answerLiveRegistration(
 ): Promise<string | null> {
   const resolved = await resolveLiveRegistration(database, input, ports);
   if (resolved === null) return null;
-  return speakAnswer(
+  const reply = await speakAnswer(
     input.body,
     resolved.sentence,
     input.language,
     resolved.status === 'verified' ? [resolved.sourceUrl] : [],
   );
+  if (reply && resolved.status === 'not_found' && promisesLaterText(reply)) {
+    console.error(
+      { outcome: 'registration_promise_unarmed' },
+      'registration answer promised a later text with no date in hand',
+    );
+    return null;
+  }
+  return reply;
 }

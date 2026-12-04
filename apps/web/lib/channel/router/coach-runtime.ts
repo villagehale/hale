@@ -202,6 +202,12 @@ export interface ChannelTurnResult {
    */
   findsHanded?: number;
   /**
+   * False when this turn asked for a registration opening and was handed no
+   * window and no date. A later text is then a registration watch. Absent on
+   * every other turn, so a find's "I'll text you" stays an activity follow-up.
+   */
+  registrationDateHanded?: boolean;
+  /**
    * VIL-792 — present on a lit turn that carried a photo or a PDF. `offer` is the page's
    * own occasion the coach asked about, or null when it asked about none. The router writes
    * the offer row after the send, and reads no other offer out of this reply.

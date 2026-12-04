@@ -834,7 +834,9 @@ describe('a folded text reads as answered to the unanswered sweep, the ops-daily
     expect(sweep.emitted).toBe(1);
     expect(flagged.map((row) => row.identifier)).toEqual([unanswered.channel_message_id]);
 
-    const report = await aggregateOpsDaily(own.database, new Date(Date.now() + 2 * 60 * 60_000));
+    const report = await aggregateOpsDaily(own.database, new Date(Date.now() + 2 * 60 * 60_000), {
+      countApi: async () => ({ status: 'not_configured' }),
+    });
     expect(report.replies.inbound).toBe(3);
     expect(report.replies.answered).toBe(2);
     expect(report.replies.gaps).toBe(1);

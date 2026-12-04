@@ -3622,21 +3622,27 @@ async function composeReconciledReply(
       },
       rejected,
     );
-    verdict = reconcile(extractStateClaims(result.reply), {
-      ...(await view),
-      // What THIS turn's tools already registered. A promise the router is about to write
-      // is a promise: the sentence and the row go out together, so the model calling
-      // `promise_activity_followup` is what makes "I'll come back to you" true.
-      pendingKinds: new Set(
-        [
-          result.activityPromise ? ('activity_followup' as const) : null,
-          // The watch the arming verb just registered. Without this the first honest
-          // "I'm watching that class" is refused as an unbacked registration claim and
-          // rewritten away, while the row it names is one send from existing.
-          result.spotWatch ? ('spot_watch' as const) : null,
-        ].filter((kind) => kind !== null),
+    verdict = reconcile(
+      extractStateClaims(
+        result.reply,
+        result.registrationDateHanded === false ? { registrationDateHanded: false } : {},
       ),
-    });
+      {
+        ...(await view),
+        // What THIS turn's tools already registered. A promise the router is about to write
+        // is a promise: the sentence and the row go out together, so the model calling
+        // `promise_activity_followup` is what makes "I'll come back to you" true.
+        pendingKinds: new Set(
+          [
+            result.activityPromise ? ('activity_followup' as const) : null,
+            // The watch the arming verb just registered. Without this the first honest
+            // "I'm watching that class" is refused as an unbacked registration claim and
+            // rewritten away, while the row it names is one send from existing.
+            result.spotWatch ? ('spot_watch' as const) : null,
+          ].filter((kind) => kind !== null),
+        ),
+      },
+    );
     attempts.push({
       reply: result.reply,
       experienceCard: result.experienceCard ?? null,
@@ -3789,7 +3795,12 @@ async function composeReconciledReply(
   // a surviving regex claim of its kind); a mint only from a surviving sentence; a plan
   // offer only while its sentence is still in the reply.
   const cited = enforced ? citedOnSurvivors(enforced.read, enforced.judged, reply) : null;
-  const regexKinds = new Set(extractStateClaims(reply).map((claim) => claim.kind));
+  const regexKinds = new Set(
+    extractStateClaims(
+      reply,
+      composed.registrationDateHanded === false ? { registrationDateHanded: false } : {},
+    ).map((claim) => claim.kind),
+  );
   const armingAck = composed.spotWatch;
   const ackSurvived =
     armingAck === null || cited?.has('p2') === true || regexKinds.has('registration_watch');

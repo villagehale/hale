@@ -273,7 +273,12 @@ export function liveOpeningSentence(
   const openDate = general ?? resident;
   if (!openDate) return null;
   if (resident && general && resident !== general) {
-    return `${place.city} ${cycleLabel} registration: residents ${openingPhrase(reading, resident, now)}, everyone else ${openingPhrase(reading, general, now)}.\n${reading.sourceUrl}`;
+    // The page's own word for the later morning, when it prints one. "Everyone else"
+    // stays where the page does not say non-residents.
+    const later = general.evidence.some((quote) => /non[-\s]?residents/i.test(quote))
+      ? 'non-residents'
+      : 'everyone else';
+    return `${place.city} ${cycleLabel} registration: residents ${openingPhrase(reading, resident, now)}, ${later} ${openingPhrase(reading, general, now)}.\n${reading.sourceUrl}`;
   }
   const at = instant(reading, openDate);
   const verb = at.getTime() > now.getTime() ? 'opens' : 'opened';

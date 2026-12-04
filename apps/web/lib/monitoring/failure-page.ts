@@ -469,6 +469,12 @@ export const OPS_PAGE_VOCABULARY = {
       'provider_credentials',
     ],
   },
+  /**
+   * Distinct users with an active Gmail or Calendar grant reached 80. Google's
+   * unverified app allows 100. The claim stands until the count falls below 80.
+   * Counts only: no user id.
+   */
+  google_oauth_users: {},
 } as const satisfies Record<string, Readonly<Record<string, readonly string[]>>>;
 
 type OpsPageVocabulary = typeof OPS_PAGE_VOCABULARY;
@@ -528,6 +534,9 @@ const OPS_PAGE_MONTHLY: readonly OpsPageSite[] = [
   'registration_spend_month_80',
   'registration_spend_month_full',
 ];
+
+/** A threshold that does not reset. The claim stays until the caller releases it. */
+const OPS_PAGE_ONCE = ['google_oauth_users'] as const;
 
 /** A page's facts, from its site's vocabulary: never a body, phone or name. `ref` is the
  * id of the one row ops resolves the page from; anything but a row id travels as
@@ -948,12 +957,35 @@ function hourWindowStart(now: Date): Date {
   );
 }
 
-/** The window one page of this site stands for: an hour, a UTC day for one of
- * {@link OPS_PAGE_DAILY}, or a Toronto month for one of {@link OPS_PAGE_MONTHLY}. */
+function isStandingOpsPage(site: string): site is (typeof OPS_PAGE_ONCE)[number] {
+  return (OPS_PAGE_ONCE as readonly string[]).includes(site);
+}
+
+/** The window one page of this site stands for: the epoch for a standing threshold,
+ * an hour, a UTC day for one of {@link OPS_PAGE_DAILY}, or a Toronto month for one
+ * of {@link OPS_PAGE_MONTHLY}. */
 function opsPageWindowStart(page: OpsPage, now: Date): Date {
+  if (isStandingOpsPage(page.site)) return CLAIM_EPOCH;
   if (OPS_PAGE_MONTHLY.includes(page.site)) return spendMonth(now).start;
   if (!OPS_PAGE_DAILY.includes(page.site)) return hourWindowStart(now);
   return new Date(Math.floor(now.getTime() / DAY_MS) * DAY_MS);
+}
+
+/** Drops a standing page's claim so the next crossing can page. Other sites keep
+ * their own windows; releasing one of those would hide an hour. */
+export async function releaseStandingOpsPage(
+  database: Database,
+  site: (typeof OPS_PAGE_ONCE)[number],
+): Promise<void> {
+  await database
+    .delete(schema.rateLimits)
+    .where(
+      and(
+        eq(schema.rateLimits.route, OPS_PAGE_ROUTE),
+        eq(schema.rateLimits.identifier, site),
+        eq(schema.rateLimits.windowStart, CLAIM_EPOCH),
+      ),
+    );
 }
 
 /** No canary household can exist without the encryption key its blind index needs.
@@ -1120,11 +1152,14 @@ async function releaseStaleClaims(database: Database, now: Date): Promise<void> 
       ),
     );
   // A monthly claim stands for its whole month, and goes once the lookback has left it.
+  // A standing claim (OPS_PAGE_ONCE) is the "already paged" mark for a threshold that
+  // does not reset. The caller releases it. The sweep does not.
   await database
     .delete(schema.rateLimits)
     .where(
       and(
         eq(schema.rateLimits.route, OPS_PAGE_ROUTE),
+        notInArray(schema.rateLimits.identifier, [...OPS_PAGE_ONCE]),
         or(
           and(
             lt(schema.rateLimits.windowStart, lookback),
