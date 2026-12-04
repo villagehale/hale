@@ -55,7 +55,7 @@ export interface CommonTimeCalendarAsk {
 interface StoredAsk {
   planId: string;
   slot: string;
-  endsAt: string;
+  endsAt: string | null;
   title: string;
   location: string | null;
   displayName: string;
@@ -117,7 +117,8 @@ function readAsk(after: unknown, status: StoredAsk['status']): StoredAsk | null 
   if (typeof after !== 'object' || after === null) return null;
   const row = after as Record<string, unknown>;
   if (typeof row.planId !== 'string' || typeof row.slot !== 'string') return null;
-  if (typeof row.endsAt !== 'string' || typeof row.title !== 'string') return null;
+  if (row.endsAt !== null && typeof row.endsAt !== 'string') return null;
+  if (typeof row.title !== 'string') return null;
   if (typeof row.spokenStart !== 'string' || typeof row.displayName !== 'string') return null;
   return {
     planId: row.planId,
@@ -241,7 +242,7 @@ export async function askCommonTimeCalendar(
   const ask: Omit<StoredAsk, 'status'> = {
     planId: input.plan.groupPlanId,
     slot,
-    endsAt: input.plan.endsAt.toISOString(),
+    endsAt: input.plan.endsAt?.toISOString() ?? null,
     title: input.plan.title,
     location: input.plan.location,
     displayName,
@@ -400,7 +401,7 @@ export async function considerCommonTimeCalendarReply(
         chatId: input.chatId,
         title: ask.title,
         startsAt: new Date(ask.slot),
-        endsAt: new Date(ask.endsAt),
+        endsAt: ask.endsAt ? new Date(ask.endsAt) : null,
         location: ask.location,
         cancelled: false,
       },

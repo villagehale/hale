@@ -17,12 +17,13 @@ const KEY = Buffer.alloc(32, 7).toString('base64');
 const CHAT = 'chat-common-time-calendar';
 const ZONE = 'America/Toronto';
 
+const ENDS = new Date('2026-11-08T16:00:00.000Z');
 const PLAN: GroupPlan = {
   groupPlanId: randomUUID(),
   chatId: CHAT,
   title: 'Park playdate',
   startsAt: new Date('2026-11-08T15:00:00.000Z'),
-  endsAt: new Date('2026-11-08T16:00:00.000Z'),
+  endsAt: ENDS,
   location: 'east end',
   cancelled: false,
 };
@@ -82,7 +83,7 @@ async function seedAsk(familyId: string) {
       ...linqChatAuditKey(CHAT),
       planId: PLAN.groupPlanId,
       slot: PLAN.startsAt.toISOString(),
-      endsAt: PLAN.endsAt.toISOString(),
+      endsAt: ENDS.toISOString(),
       title: PLAN.title,
       location: PLAN.location,
       displayName: 'Priya',
