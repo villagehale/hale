@@ -33,7 +33,9 @@ export function classifyPage(html: string, approvedCents: number): PageDecision 
   ) {
     return stop('sold_out', 'none');
   }
-  if (/name="child_first"/.test(stripped)) return { kind: 'fill' };
+  if (/<form\b/i.test(stripped) && /name="(?:child_first|parent_email|postal)"/.test(stripped)) {
+    return { kind: 'fill' };
+  }
   const href = nextHref(stripped) ?? signInHref(stripped);
   if (href) return { kind: 'open', href };
   return stop('error', 'page_error');
@@ -75,6 +77,7 @@ function nextHref(html: string): string | null {
     let score = 0;
     if (/\/register\b/i.test(path) || /^register$/i.test(label)) score = 3;
     else if (/\/activity\b|\/detail\b/i.test(path) || /^view$/i.test(label)) score = 2;
+    else if (/^continue$/i.test(label)) score = 2;
     if (score > (best?.score ?? 0)) best = { href, score };
   }
   return best?.href ?? null;
@@ -98,5 +101,5 @@ function pathOnly(href: string): string {
 }
 
 function isSidePath(path: string): boolean {
-  return /\/login\b|\/waitlist\b|\/checkout\b|\/pay\b/i.test(path);
+  return /\/login\b|\/waitlist\b|\/pay\b/i.test(path);
 }

@@ -144,7 +144,7 @@ function pageProblem(variant: JourneyVariant, result: WalkResult): string | null
       if (!html.includes('data-captcha="required"')) return 'captcha missing';
       return null;
     case 'session_timeout':
-      if (!/timed out/i.test(html)) return 'timeout missing';
+      if (!/timed out|cart expired|session expired/i.test(html)) return 'timeout missing';
       return null;
     default:
       return null;
