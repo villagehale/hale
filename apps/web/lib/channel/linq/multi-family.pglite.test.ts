@@ -624,6 +624,88 @@ describe('VIL-399: presence, not an auto-join', () => {
     expect(await multiFamilyConsents()).toEqual([]);
   });
 
+  it('records one group post once, and does not hand that opener back as history', async () => {
+    await threeFamilies();
+    const wire = sender();
+    const voice = fakeSharedGroupComposer();
+    const seen: { text: string; recent: string[] }[] = [];
+    const opener = 'what should we do Saturday with a 7 year old?';
+    const reader: SharedGroupReader = {
+      async read(input) {
+        seen.push({ text: input.text, recent: input.recent.map((line) => line.text) });
+        return {
+          intent: 'question',
+          role: 'unclear',
+          familyLabel: null,
+          kidName: null,
+          confidence: 'high',
+        };
+      },
+    };
+    const first = await takeMultiFamilyTurn(
+      db.database,
+      {
+        chatId: CHAT,
+        senderHandle: MEI,
+        text: opener,
+        providerMessageId: 'in-jo',
+        receivedAt: NOW,
+        now: NOW,
+        send: wire.send,
+      },
+      { listHandles: listOf(SEVEN), reader, composer: voice },
+    );
+    expect(first).toMatchObject({ handled: true, outcome: 'shared_reply' });
+    expect(seen).toEqual([{ text: opener, recent: [] }]);
+    expect(voice.calls[0]?.input.parentWords).toBe(opener);
+    expect(voice.calls[0]?.input.threadSaid).toEqual([]);
+    const inbound = () =>
+      db.database
+        .select({
+          inGroup: schema.channelMessages.inGroup,
+          providerMessageId: schema.channelMessages.providerMessageId,
+          body: schema.channelMessages.body,
+        })
+        .from(schema.channelMessages)
+        .where(eq(schema.channelMessages.direction, 'in'));
+    expect(await inbound()).toEqual([{ inGroup: true, providerMessageId: 'in-jo', body: opener }]);
+
+    const again = await takeMultiFamilyTurn(
+      db.database,
+      {
+        chatId: CHAT,
+        senderHandle: MEI,
+        text: opener,
+        providerMessageId: 'in-jo',
+        receivedAt: NOW,
+        now: NOW,
+        send: wire.send,
+      },
+      { listHandles: listOf(SEVEN), reader, composer: voice },
+    );
+    expect(again).toMatchObject({ handled: true, outcome: 'duplicate' });
+    expect(seen).toHaveLength(1);
+    expect(await inbound()).toHaveLength(1);
+
+    const follow = 'Saturday morning?';
+    await takeMultiFamilyTurn(
+      db.database,
+      {
+        chatId: CHAT,
+        senderHandle: MEI,
+        text: follow,
+        providerMessageId: 'in-jo-2',
+        receivedAt: new Date(NOW.getTime() + 60_000),
+        now: new Date(NOW.getTime() + 60_000),
+        send: wire.send,
+      },
+      { listHandles: listOf(SEVEN), reader, composer: voice },
+    );
+    expect(seen[1]).toEqual({ text: follow, recent: [opener] });
+    expect(voice.calls[1]?.input.threadSaid).toEqual([{ speaker: null, text: opener }]);
+    expect(voice.calls[1]?.input.parentWords).toBe(follow);
+  });
+
   it("a parent's own join is that household's one consent, in their words", async () => {
     const homes = await threeFamilies();
     const wire = sender();

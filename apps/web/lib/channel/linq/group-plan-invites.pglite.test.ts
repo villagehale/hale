@@ -1,7 +1,7 @@
 import { schema } from '@hale/db';
 import type { CalendarInviteReport, CalendarInviteRequest } from '@hale/worker/executor';
 import { eq } from 'drizzle-orm';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type TestDb, createTestDb } from '~/lib/testing/pglite';
 import {
   type GroupPlan,
@@ -28,7 +28,12 @@ beforeAll(async () => {
 afterAll(async () => {
   await db.close();
 });
+beforeEach(() => {
+  vi.stubEnv('LINQ_GROUP_CALENDAR_PRIVATE_OK_ENABLED', '');
+});
+
 afterEach(async () => {
+  vi.unstubAllEnvs();
   await db.exec('truncate table families, users cascade');
 });
 
@@ -382,6 +387,20 @@ describe('VIL-455 group plan fan-out', () => {
     expect(h.invites).toHaveLength(0);
     expect(h.noteAsks).toEqual(['placement_failed']);
     expect(h.notes.map((n) => n.familyId)).toEqual([a]);
+  });
+
+  it('with private OK on, an in family gets no calendar copy', async () => {
+    vi.stubEnv('LINQ_GROUP_CALENDAR_PRIVATE_OK_ENABLED', 'true');
+    const fams = await seedFamilies(1);
+    const familyId = fams[0]?.familyId as string;
+    const h = harness(fams, new Map([[familyId, 'in']]));
+    const report = await driveGroupPlan(h.deps, PLAN, said(fams), new Set());
+    expect(report).toMatchObject({
+      status: 'done',
+      families: [{ familyId, outcome: 'awaiting_private_ok' }],
+    });
+    expect(await liveCopies(familyId)).toEqual([]);
+    expect(h.invites).toEqual([]);
   });
 });
 

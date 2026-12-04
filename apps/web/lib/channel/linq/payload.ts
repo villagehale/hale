@@ -307,6 +307,14 @@ export function parseLinqWebhook(payload: unknown, receivedAtFallback: Date): Li
       media.push(mediaPartFromLinq(part));
     }
   }
+  // A group post that arrives as the same text twice is one sentence.
+  for (let i = texts.length - 1; i > 0; i -= 1) {
+    const current = texts[i];
+    const previous = texts[i - 1];
+    if (current !== undefined && previous !== undefined && current.trim() === previous.trim()) {
+      texts.splice(i, 1);
+    }
+  }
   if (texts.length === 0 && media.length === 0) {
     return { kind: 'ignored', reason: 'malformed' };
   }

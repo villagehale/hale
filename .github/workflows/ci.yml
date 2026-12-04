@@ -432,6 +432,11 @@ jobs:
         continue-on-error: true
         run: pnpm --filter @hale/worker eval:group-privacy
 
+      # No live cache yet, so this is not a run-*.mjs and not a cached-only step.
+      # The broken stand-in needs no API and must fail the judge.
+      - name: Group Kat voice eval broken calibration (cached-only)
+        run: pnpm --filter @hale/worker eval:group-kat-voice:broken
+
       - name: Read-email coach eval (cached-only)
         run: pnpm --filter @hale/worker eval:read-email
 

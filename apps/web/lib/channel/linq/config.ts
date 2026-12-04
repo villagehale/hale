@@ -317,3 +317,22 @@ export function linqAppClipPayEnabled(
 ): boolean {
   return env[LINQ_APP_CLIP_PAY_ENABLED_ENV] === 'true';
 }
+
+/**
+ * Group replies in Kat's voice: one or two short bubbles, and help when the
+ * group is already landing a plan. Trimmed `true` enables it. Unset, empty,
+ * `on`, and `false` stay dark. Default off, so a group turn stays one text.
+ */
+export function linqGroupKatVoiceEnabled(): boolean {
+  return isEnabled('linq-group-kat-voice');
+}
+
+/**
+ * A plan made in a group reaches a family's calendar only after that parent's
+ * 1:1 OK. Trimmed `true` enables it. Unset, empty, `on`, and `false` stay
+ * dark. Default off: a household-group add and a common-time yes still land
+ * the way they do today.
+ */
+export function linqGroupCalendarPrivateOkEnabled(): boolean {
+  return isEnabled('linq-group-calendar-private-ok');
+}

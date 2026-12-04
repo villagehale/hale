@@ -770,7 +770,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
       // iMessage turn it rides after the bubble addendum, so it wins over that
       // addendum's pick layout. On any other 1:1 it rides with nearby-find. A dark
       // family loads nothing, and the bytes below stay the ones the recordings use.
-      const bubblesLit = turn.replyBubbles === true && turn.audience === 'direct';
+      const directBubbles = turn.replyBubbles === true && turn.audience === 'direct';
       const katReplyLit = turn.audience === 'direct' && katReplyEnabled(turn.familyId);
       const [
         nearbyFind,
@@ -819,7 +819,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
       // so system bytes, and the recordings keyed on them, stay put. The one-find
       // addendum joins nearby-find only when this turn is not already going out as
       // bubbles; a null addendum leaves this string the one it was.
-      const katBesideNearby = katReply && !bubblesLit ? katReply : null;
+      const katBesideNearby = katReply && !directBubbles ? katReply : null;
       const nearbyText = katBesideNearby
         ? `${nearbyFind.instructions}\n\n${katBesideNearby.instructions}`
         : nearbyFind.instructions;
@@ -990,13 +990,16 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               timeZone,
             })
           : null;
-      // A 1:1 turn the router lit for several bubbles gets their addendum. Every
-      // other turn keeps the skill object it already had, and its recordings their keys.
-      // When kat-reply is also lit, that addendum rides after the bubble addendum and
-      // after a calendar-yes note, so the one-find rule is the last thing the model reads.
+      // A 1:1 turn the router lit for several bubbles gets their addendum. A group
+      // turn gets them only when the router set groupKatVoice. Every other turn
+      // keeps one text, and its recordings their keys. When kat-reply is also lit on
+      // a 1:1, that addendum rides after the bubble addendum and after a calendar-yes
+      // note, so the one-find rule is the last thing the model reads.
+      const groupKat = turn.groupKatVoice === true && turn.audience === 'group';
+      const bubblesLit = directBubbles || groupKat;
       // VIL-680: the reaction verb and its addendum ride only a 1:1 turn the router lit.
       const reactLit = turn.reactions === true && turn.audience === 'direct';
-      const skillForTurn = augmentCoachSkillForBubbles(
+      let skillForTurn = augmentCoachSkillForBubbles(
         augmentCoachSkillForCalendarYes(
           augmentCoachSkillForBubbles(
             augmentCoachSkillForReactions(
@@ -1011,12 +1014,13 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 : coachSkill,
               reactLit ? await loadCronSkill('coach-reaction') : null,
             ),
-            bubblesLit ? await loadCronSkill('coach-bubbles') : null,
+            directBubbles ? await loadCronSkill('coach-bubbles') : null,
           ),
           calendarYes ? await loadCronSkill('coach-calendar-yes') : null,
         ),
-        bubblesLit && katReply ? katReply : null,
+        directBubbles && katReply ? katReply : null,
       );
+      if (groupKat) skillForTurn = await appendGroupKatVoice(skillForTurn);
       if (photoFacts) {
         Object.assign(context, {
           photoFacts: photoKeep
@@ -1687,6 +1691,11 @@ async function appendFactSourceSkill(skill: Skill): Promise<Skill> {
 async function appendGroupCoachSkill(skill: Skill): Promise<Skill> {
   const group = await loadCronSkill('coach-channel-group');
   return { ...skill, instructions: `${skill.instructions}\n\n${group.instructions}` };
+}
+
+async function appendGroupKatVoice(skill: Skill): Promise<Skill> {
+  const kat = await loadCronSkill('group-kat-voice');
+  return { ...skill, instructions: `${skill.instructions}\n\n${kat.instructions}` };
 }
 
 let defaultClient: Anthropic | undefined;

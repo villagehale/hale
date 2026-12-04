@@ -23,6 +23,8 @@ const HARDENING = 'BROWSER_USE_SIGNUP_HARDENING_ENABLED';
 beforeEach(() => {
   vi.stubEnv(TAKEOVER_LINK_ENABLED_ENV, '');
   vi.stubEnv(HARDENING, '');
+  // Path scope is its own flag. These proofs keep today's checkout URL.
+  vi.stubEnv('SIGNUP_PATH_SCOPE_ENABLED', '');
 });
 afterEach(() => {
   vi.unstubAllEnvs();

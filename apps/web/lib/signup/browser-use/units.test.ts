@@ -125,6 +125,7 @@ describe('browser use outcome', () => {
   });
 
   it('keeps a checkout url only on the provider site over https', () => {
+    vi.stubEnv('SIGNUP_PATH_SCOPE_ENABLED', '');
     const home = 'https://cityofvaughan.perfectmind.com/23970/Clients/BookMe4';
     expect(sameProviderHttpsUrl('https://cityofvaughan.perfectmind.com/Checkout', home)).toBe(
       'https://cityofvaughan.perfectmind.com/Checkout',
@@ -133,6 +134,22 @@ describe('browser use outcome', () => {
     expect(sameProviderHttpsUrl('https://evil.test/perfectmind.com', home)).toBeNull();
     expect(sameProviderHttpsUrl('not a url', home)).toBeNull();
     expect(sameProviderHttpsUrl(null, home)).toBeNull();
+  });
+
+  it('with path scope on, keeps the checkout only under that tenant path', () => {
+    vi.stubEnv('SIGNUP_PATH_SCOPE_ENABLED', 'true');
+    const home = 'https://cityofvaughan.perfectmind.com/23970/Clients/BookMe4';
+    expect(sameProviderHttpsUrl('https://cityofvaughan.perfectmind.com/23970/Checkout', home)).toBe(
+      'https://cityofvaughan.perfectmind.com/23970/Checkout',
+    );
+    expect(sameProviderHttpsUrl('https://cityofvaughan.perfectmind.com/Checkout', home)).toBeNull();
+    expect(
+      sameProviderHttpsUrl('https://othertown.perfectmind.com/23970/Checkout', home),
+    ).toBeNull();
+    expect(sameProviderHttpsUrl('https://cityofvaughan.perfectmind.com/99999/Checkout', home)).toBe(
+      null,
+    );
+    vi.unstubAllEnvs();
   });
 });
 

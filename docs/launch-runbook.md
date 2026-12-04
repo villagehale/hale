@@ -122,6 +122,8 @@ Redeploy steps, same for every flag:
 | `LINQ_GROUP_ONBOARDING_V2_ENABLED` | empty | Hale's own add to a group is acknowledged and nothing else happens (`signal_from_me`; a `chat.created` answers `chat.created`). No roster is read and no chat is claimed. Rosters and claims already written stay. Trimmed `true` enables it. |
 | `LINQ_GROUP_MENTIONS_ENABLED` | empty | Inbound iMessage mentions are parsed and unused. Group replies go out without a `mention` field. Trimmed `true` enables them in any environment, including production. |
 | `LINQ_MULTI_FAMILY_GROUPS_ENABLED` | empty | Shared groups that hold more than one family stay dark. Trimmed `true` enables them. |
+| `LINQ_GROUP_KAT_VOICE_ENABLED` | empty | A group reply stays one text. Trimmed `true` sends it as one or two short bubbles and lets Hale help the group land a plan they are already making. |
+| `LINQ_GROUP_CALENDAR_PRIVATE_OK_ENABLED` | empty | A household-group calendar add, and a common-time yes, still land as they do today. Trimmed `true` waits for that parent's own 1:1 OK before the copy is written. |
 | `LINQ_GROUP_POLLS_ENABLED` | empty | Parent-made group polls stay dark. Trimmed `true` enables them. Native cards also need `LINQ_POLLS=on`. |
 | `LINQ_EFFECTS_ENABLED` | empty | iMessage screen and bubble effects stay dark. Trimmed `true` lets the model attach one to a rare celebratory reply in any environment, including production. |
 | `GROUP_POLLS_ENABLED` | empty | VIL-399 RSVP and time polls stay dark. Trimmed `true` enables them. Native cards also need `LINQ_POLLS=on`; otherwise Hale asks in model-written plain text. Needs migration `0231_linq_group_experience`. |

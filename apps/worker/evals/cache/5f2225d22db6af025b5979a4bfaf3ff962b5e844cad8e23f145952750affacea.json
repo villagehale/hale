@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Answers the stop request first in plain English, states exactly what stopped (this email address only), says phone texts stop when they reply from that phone, explains how to come back, and asks nothing. Matches the stop facts and watchFor notes.",
+    "score": 5
+  }
+}

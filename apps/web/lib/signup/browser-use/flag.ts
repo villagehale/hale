@@ -32,6 +32,19 @@ export function browserUseSignupHardeningEnabled(
   return isEnabled('browser-use-signup-hardening', undefined, env);
 }
 
+export const SIGNUP_PATH_SCOPE_ENABLED_ENV = 'SIGNUP_PATH_SCOPE_ENABLED';
+
+/**
+ * VIL-877 · a checkout link is kept only on the registration URL's exact host, and under
+ * its tenant path when that URL has one. Off, the registrable-domain match is unchanged.
+ * Env-only: PostHog never decides which host a parent is handed.
+ */
+export function signupPathScopeEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return isEnabled('signup-path-scope', undefined, env);
+}
+
 export const REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV = 'REGISTRATION_MONTHLY_SPEND_CAP_ENABLED';
 
 /**

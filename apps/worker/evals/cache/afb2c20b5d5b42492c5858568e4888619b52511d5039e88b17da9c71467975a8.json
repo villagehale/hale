@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Someone just allowed access to Gmail and Google Calendar from your link, but nothing is connected yet and I haven't read anything. Was that you, using your own Google account, and do you want me to connect it? If it wasn't you, or it was someone else's account, I'll leave it alone."
+  },
+  "latencyMs": 2150,
+  "usage": {
+    "input_tokens": 448,
+    "output_tokens": 97,
+    "cache_read_input_tokens": 1505,
+    "cache_creation_input_tokens": 0
+  }
+}

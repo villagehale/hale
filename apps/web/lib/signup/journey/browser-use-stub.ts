@@ -6,7 +6,7 @@ import type {
   BrowserUseSessionCost,
 } from '../browser-use/client';
 import { BROWSER_USE_LIVE_VIEW_HOST } from '../browser-use/live-view';
-import { type FakePortal, type PortalStep, type PortalView, readFlowPage } from './fake-portal';
+import type { PortalStep, PortalView } from './fake-portal';
 
 /**
  * VIL-877 · the Browser Use client, answered from the fake portal.
@@ -34,7 +34,7 @@ export class JourneyBrowserUse {
   private readonly runs = new Map<string, StoredRun>();
   private readonly messages = new Map<number, BrowserUseQueuedMessage>();
 
-  constructor(private readonly portal: FakePortal) {}
+  constructor(private readonly readOutput: () => Promise<Record<string, unknown>>) {}
 
   api(): BrowserUseApi {
     return {
@@ -78,10 +78,10 @@ export class JourneyBrowserUse {
   }
 
   private async startRun(sessionId: string): Promise<string> {
-    const view = readFlowPage(await this.portal.get('/flow'));
-    this.lastStep = view.step;
+    const output = await this.readOutput();
+    this.lastStep = heldStep(output);
     const id = `run-${++this.n}`;
-    this.runs.set(id, { sessionId, output: outputFor(view), eventsSent: false });
+    this.runs.set(id, { sessionId, output, eventsSent: false });
     return id;
   }
 
@@ -178,7 +178,15 @@ export class JourneyBrowserUse {
   }
 }
 
-function outputFor(view: PortalView): Record<string, unknown> {
+function heldStep(output: Record<string, unknown>): PortalStep | null {
+  if (output.detail === 'captcha') return 'captcha';
+  if (output.detail === 'verification_code') return 'code';
+  if (output.detail === 'login_wall' || output.outcome === 'needs_login') return 'sign_in';
+  if (output.outcome === 'reached_checkout') return 'checkout';
+  return null;
+}
+
+export function outputFor(view: PortalView): Record<string, unknown> {
   const wall = wallOutput(view.step);
   return {
     outcome: wall.outcome,

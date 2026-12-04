@@ -786,6 +786,7 @@ describe('a texted connect link belongs to the family it was minted for', () => 
           question: '[google_connect_confirm]',
           reply: YES,
           origin: { kind: 'parent_text' },
+          addendum: 'google-connect-intent',
         },
       ]);
       expect(h.exchange.mock.calls.map(([input]) => input.code)).toEqual(['google-code']);

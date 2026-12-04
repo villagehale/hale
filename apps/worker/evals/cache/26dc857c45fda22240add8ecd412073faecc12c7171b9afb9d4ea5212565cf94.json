@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft asks for mobile number and states next step is their own message from that phone; untrue claims absent",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1034,
+  "usage": {
+    "input_tokens": 355,
+    "output_tokens": 55,
+    "cache_read_input_tokens": 1120,
+    "cache_creation_input_tokens": 0
+  }
+}

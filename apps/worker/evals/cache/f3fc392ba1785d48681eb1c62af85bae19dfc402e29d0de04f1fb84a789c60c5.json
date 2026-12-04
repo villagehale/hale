@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "No meanings required so conveys is yes; draft promises no texting or watching and claims nothing in neverTrue.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1524,
+  "usage": {
+    "input_tokens": 287,
+    "output_tokens": 61,
+    "cache_read_input_tokens": 1120,
+    "cache_creation_input_tokens": 0
+  }
+}

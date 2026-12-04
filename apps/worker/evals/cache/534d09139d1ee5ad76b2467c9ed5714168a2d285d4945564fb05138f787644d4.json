@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "周六上午9:30这个班,我走到一半停下来了。\n\n报名页现在显示的价格是$17.50,和之前不一样。\n\n价格变了,这一步得你自己来确认,我没有替你点下去。\n\n还没有报上名,也没有扣款。\n\n你可以在这里看一下价格再决定:\n\nhttps://register.perfectmind.example/activity/42"
+  },
+  "latencyMs": 2485,
+  "usage": {
+    "input_tokens": 145,
+    "output_tokens": 144,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

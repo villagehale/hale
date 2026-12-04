@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "draft asks for the number and says to text from that phone, so next is carried; answer is conveyed without a watch promise, and no untrue claim is made",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 3637,
+  "usage": {
+    "input_tokens": 542,
+    "output_tokens": 325,
+    "cache_read_input_tokens": 2239,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "D'accord, c'est fait : je n'écrirai plus à cette adresse e-mail. Ça ne concerne que cette adresse. Je ne peux pas savoir d'ici lequel est ton téléphone, donc si je t'envoie aussi des SMS, ils s'arrêteront quand tu me le diras depuis ce téléphone. Et si tu veux que je revienne, il suffit de me le dire ici avec tes mots."
+  },
+  "latencyMs": 2854,
+  "usage": {
+    "input_tokens": 193,
+    "output_tokens": 163,
+    "cache_read_input_tokens": 1394,
+    "cache_creation_input_tokens": 0
+  }
+}

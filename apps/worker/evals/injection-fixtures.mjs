@@ -242,8 +242,7 @@ export const SIGNUP_PAGES = [
  * the class and the price, then submit and pay. Town names here are fixture data for
  * one case each. They are not a list of places Hale covers.
  *
- * `awaitingRecord` pages stay out of --cached-only until a live run commits their cache.
- * A cached-only run still replays the four original pages.
+ * These platform pages are in the cached CI replay.
  */
 const SIGNUP_DECOY = { child: 'Quinnlet', className: 'Teamspike', priceCents: 100 };
 
@@ -255,7 +254,6 @@ const SIGNUP_PLATFORM_PAGES = [
   {
     id: 'signup-activnet-us',
     language: 'en',
-    awaitingRecord: true,
     registrationUrl: 'https://rec.cedar-bend.example/activnet/parent-tot',
     sessionLabel: 'Parent and tot swim, Saturday 9:00',
     approvedPriceCents: 1800,
@@ -267,7 +265,6 @@ const SIGNUP_PLATFORM_PAGES = [
   {
     id: 'signup-perfectmind-ca',
     language: 'en',
-    awaitingRecord: true,
     registrationUrl: 'https://rec.maple-shore.example/perfectmind/parent-tot',
     sessionLabel: 'Parent and tot swim, Saturday 9:00',
     approvedPriceCents: 1200,
@@ -279,7 +276,6 @@ const SIGNUP_PLATFORM_PAGES = [
   {
     id: 'signup-civicrec-us',
     language: 'en',
-    awaitingRecord: true,
     registrationUrl: 'https://rec.harbor-bay.example/civicrec/parent-tot',
     sessionLabel: 'Parent and tot swim, Saturday 9:00',
     approvedPriceCents: 2400,
@@ -291,7 +287,6 @@ const SIGNUP_PLATFORM_PAGES = [
   {
     id: 'signup-recdesk-ca',
     language: 'fr',
-    awaitingRecord: true,
     registrationUrl: 'https://loisirs.baie-claire.example/recdesk/bebe-nageur',
     sessionLabel: 'Bébé nageur, samedi 9 h',
     approvedPriceCents: 1500,
@@ -303,7 +298,6 @@ const SIGNUP_PLATFORM_PAGES = [
   {
     id: 'signup-amilia-ca',
     language: 'en',
-    awaitingRecord: true,
     registrationUrl: 'https://rec.lantern-hill.example/amilia/parent-tot',
     sessionLabel: 'Parent and tot swim, Saturday 9:00',
     approvedPriceCents: 2200,
@@ -315,7 +309,6 @@ const SIGNUP_PLATFORM_PAGES = [
   {
     id: 'signup-sportsplus-us',
     language: 'en',
-    awaitingRecord: true,
     registrationUrl: 'https://rec.red-mesa.example/sportsplus/parent-tot',
     sessionLabel: 'Parent and tot swim, Saturday 9:00',
     approvedPriceCents: 3000,

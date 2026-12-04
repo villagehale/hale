@@ -321,6 +321,10 @@ export const OPS_PAGE_VOCABULARY = {
     purpose: ['sign_in', 'code', 'passkey', 'captcha'],
     moment: ['ask', 'unfinished'],
   },
+  /** VIL-925 · a registration walkthrough was not sent. `reason` is why. */
+  registration_walkthrough_unwritten: {
+    reason: ['unwritten', 'page_unread', 'send_failed'],
+  },
   /** An ops-stopped run whose ending cannot prove it left nothing at the provider. */
   registration_stop_unverified: {},
   /** VIL-756 · the same for a parent's own take-back. `notice` is what became of their text. */
@@ -503,6 +507,7 @@ const OPS_PAGE_PER_REF = [
   'registration_text_unwritten',
   'provider_email_unwritten',
   'takeover_unwritten',
+  'registration_walkthrough_unwritten',
   'registration_terms_unreadable',
   'registration_receipt_unsent',
   'registration_receipt_unrecorded',

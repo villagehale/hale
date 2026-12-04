@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Listo, lo dejé como está: no conecté nada ni leí nada de tu Google Calendar. Si más adelante quieres conectarlo, pídeme un enlace nuevo."
+  },
+  "latencyMs": 4711,
+  "usage": {
+    "input_tokens": 886,
+    "output_tokens": 162,
+    "cache_read_input_tokens": 3010,
+    "cache_creation_input_tokens": 0
+  }
+}

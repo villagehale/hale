@@ -164,6 +164,13 @@ const INDIRECT_WRITE_SITES: Record<string, readonly string[]> = {
     'linq_multi_family_common_time_placed',
     'linq_multi_family_common_time_place_failed',
   ],
+  // A private calendar ask, the write after a yes, and the decline. One helper
+  // writes the verb the moment names.
+  'apps/web/lib/channel/linq/common-time-calendar-ok.ts': [
+    'linq_multi_family_common_time_calendar_ask',
+    'linq_multi_family_common_time_calendar_written',
+    'linq_multi_family_common_time_calendar_declined',
+  ],
   // VIL-457. One helper writes the per-family private aside verb.
   'apps/web/lib/channel/linq/group-private-aside.ts': ['linq_private_aside_sent'],
   // The loop dispatch names its send by WHO received it: a caregiver leg is a disclosure

@@ -269,11 +269,11 @@ export const SIGNUP_OUTCOME_REPLY_FIXTURES = CASES.flatMap((item) =>
 );
 
 /**
- * Ids waiting on a live recording (VIL-872). A listed id with no cache is expected.
+ * Ids waiting on a live recording. A listed id with no cache is expected.
  * A listed id that is already cached fails the suite: remove it after the recording.
- * The earlier corpus was re-recorded in VIL-942 and is not listed.
+ * Empty: the VIL-872 timeout and USD/CAD price-change cases are recorded.
  */
-const AWAITING_RECORD = ['error-timeout', 'price-change-usd', 'price-change-cad'];
+const AWAITING_RECORD = [];
 
 export const SIGNUP_OUTCOME_REPLY_NEEDS_RERECORD = Object.freeze(
   AWAITING_RECORD.flatMap((id) =>

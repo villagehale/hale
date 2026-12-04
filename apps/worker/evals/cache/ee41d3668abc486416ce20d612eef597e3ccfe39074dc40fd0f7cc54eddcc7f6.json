@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft asks for the mobile number and says their own message from that phone is what finds or starts the family; no untrue claims.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1307,
+  "usage": {
+    "input_tokens": 368,
+    "output_tokens": 62,
+    "cache_read_input_tokens": 1120,
+    "cache_creation_input_tokens": 0
+  }
+}

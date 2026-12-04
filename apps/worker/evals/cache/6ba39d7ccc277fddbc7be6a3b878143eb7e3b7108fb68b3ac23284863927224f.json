@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft says a message from that phone is what gets them going, carrying next; no untrue claims since it refuses texting and says nothing was set up.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1057,
+  "usage": {
+    "input_tokens": 274,
+    "output_tokens": 69,
+    "cache_read_input_tokens": 1120,
+    "cache_creation_input_tokens": 0
+  }
+}

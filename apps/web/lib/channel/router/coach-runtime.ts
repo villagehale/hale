@@ -86,6 +86,13 @@ export interface ChannelTurn {
    */
   replyBubbles?: boolean;
   /**
+   * The router lit this group iMessage turn for Kat's voice: one or two short
+   * bubbles, and help landing a plan the group is already making. Set only
+   * while LINQ_GROUP_KAT_VOICE_ENABLED is on. Absent, a group reply stays one
+   * text and the 1:1 bubble skill is never loaded onto it.
+   */
+  groupKatVoice?: boolean;
+  /**
    * VIL-680 — the router lit this turn for a tapback on the parent's message: a 1:1 chat
    * Linq said is iMessage, with the parent's message id, while LINQ_REACTIONS_ENABLED is lit
    * for the family (router/reaction-plan.ts). Decided in code, never by the model. Absent on

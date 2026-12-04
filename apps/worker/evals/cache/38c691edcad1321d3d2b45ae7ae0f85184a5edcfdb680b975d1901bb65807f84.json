@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": true,
+    "text": "Hi Dana, I'm Hale, a family AI agent that carries the family's mental load: signups, scheduling, logistics and remembering. Thanks for the number. I won't message it, and typing it here doesn't set anything up, because this reached me from an email address and I can't tell whose family it is. What gets you going: send me a message from that phone number itself, and that's what finds or starts your family."
+  },
+  "latencyMs": 2198,
+  "usage": {
+    "input_tokens": 276,
+    "output_tokens": 141,
+    "cache_read_input_tokens": 1394,
+    "cache_creation_input_tokens": 0
+  }
+}

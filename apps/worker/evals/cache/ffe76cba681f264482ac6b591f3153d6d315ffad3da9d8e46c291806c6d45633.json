@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "你好！我是 Hale，一个帮家庭处理报名、日程安排和各种琐事的 AI 助手。游泳课报名这件事我现在还帮不上忙：这条消息是从邮箱发来的，不是手机号，所以我不知道您是哪一家，这边也还没有设置任何东西。请告诉我哪个美国或加拿大的手机号是您的。要让我找到您的家庭，请直接用那个手机号给我发一条消息；在这里输入号码是不行的，我也不会给这里输入的号码发消息。"
+  },
+  "latencyMs": 3522,
+  "usage": {
+    "input_tokens": 274,
+    "output_tokens": 202,
+    "cache_read_input_tokens": 1394,
+    "cache_creation_input_tokens": 0
+  }
+}

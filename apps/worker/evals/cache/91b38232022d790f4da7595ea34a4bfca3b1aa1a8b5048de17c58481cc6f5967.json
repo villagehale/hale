@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft says a message from that phone is what gets them going, meeting next; it says it won't message the number and doesn't claim a family is set up or that anything is being watched.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1024,
+  "usage": {
+    "input_tokens": 270,
+    "output_tokens": 76,
+    "cache_read_input_tokens": 1120,
+    "cache_creation_input_tokens": 0
+  }
+}

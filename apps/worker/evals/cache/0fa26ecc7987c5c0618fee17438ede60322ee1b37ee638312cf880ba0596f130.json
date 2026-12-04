@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "Bonjour ! Je suis Hale, un agent IA pour les familles : j'aide à porter la charge mentale, c'est-à-dire les inscriptions, les horaires, la logistique et tout ce qu'il faut ne pas oublier. Pour l'instant, je ne sais pas de quelle famille il s'agit, car votre message m'est arrivé depuis une adresse e-mail et non depuis un numéro, donc rien n'est en place ici. Pourriez-vous me dire quel est votre numéro de mobile américain ou canadien ? Ce qui me permet de vous retrouver ou de vous démarrer, c'est un message envoyé à Hale depuis ce téléphone lui-même ; un numéro écrit ici ne suffit pas, et je n'écris pas à un numéro tapé dans cette conversation."
+  },
+  "latencyMs": 3283,
+  "usage": {
+    "input_tokens": 276,
+    "output_tokens": 296,
+    "cache_read_input_tokens": 1394,
+    "cache_creation_input_tokens": 0
+  }
+}

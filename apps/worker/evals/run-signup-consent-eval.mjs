@@ -6,12 +6,9 @@
 // only for this class, this child and this price. An unclear reading must carry one
 // question. No judge, and no check of the question's words.
 //
-// No `run-` prefix until a live recording is committed, so CI does not replay an empty
-// cache. Rename to run-signup-consent-eval.mjs in that same commit.
-//
-//   node evals/signup-consent-eval.mjs --max-usd <cap>   # live, then caches
-//   node evals/signup-consent-eval.mjs --cached-only      # replay only
-//   node evals/signup-consent-eval.mjs --dry              # price, no client
+//   node evals/run-signup-consent-eval.mjs --max-usd <cap>   # live, then caches
+//   node evals/run-signup-consent-eval.mjs --cached-only      # replay only
+//   node evals/run-signup-consent-eval.mjs --dry              # price, no client
 
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';

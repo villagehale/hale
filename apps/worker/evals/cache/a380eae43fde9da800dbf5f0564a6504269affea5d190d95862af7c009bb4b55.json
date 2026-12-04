@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "I got to the Sat 9:30 AM session, but the price on their page changed while I was signing up.\n\nIt shows $48 now.\n\nI stopped there, so nothing is booked and nothing was paid.\n\nYou'll want to check it and finish on their page:\n\nhttps://register.activnet.example/activity/42"
+  },
+  "latencyMs": 2130,
+  "usage": {
+    "input_tokens": 145,
+    "output_tokens": 116,
+    "cache_read_input_tokens": 2031,
+    "cache_creation_input_tokens": 0
+  }
+}

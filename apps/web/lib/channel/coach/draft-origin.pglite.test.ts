@@ -70,6 +70,7 @@ beforeEach(async () => {
   vi.stubEnv('ANTHROPIC_API_KEY', 'not-used-by-this-test');
   vi.stubEnv('ANTHROPIC_BASE_URL', 'http://127.0.0.1:9');
   vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
+  vi.stubEnv('LINQ_GROUP_CALENDAR_PRIVATE_OK_ENABLED', '');
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
@@ -742,5 +743,26 @@ describe('VIL-525 a calendar draft records its audience at mint', () => {
         chatId: household.chatId,
       }),
     ).toEqual(new Set([addId]));
+  });
+
+  it('private OK on: a household-group calendar add waits in a private text', async () => {
+    vi.stubEnv('LINQ_GROUP_CALENDAR_PRIVATE_OK_ENABLED', 'true');
+    const household = await householdGroup();
+    const port = productionChannelDraftPort(
+      db.database,
+      new Anthropic({
+        apiKey: 'not-used-by-this-test',
+        baseURL: 'http://127.0.0.1:9',
+        maxRetries: 0,
+      }),
+      {
+        now: NOW,
+        parentUserId: family.parentUserId,
+        origin: { surface: 'group', chatId: household.chatId },
+      },
+    );
+    expect(
+      await port.approvalWaitsIn?.({ familyId: family.familyId, actionType: 'calendar_add' }),
+    ).toBe('private_texts');
   });
 });

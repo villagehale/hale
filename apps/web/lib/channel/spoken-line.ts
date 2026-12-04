@@ -25,12 +25,15 @@ const MAX_TOKENS = 400;
 /**
  * VIL-706 · the skills a line may carry after spoken-line's own instructions, each
  * loaded by name (CLAUDE.md rule 2) and only by a caller whose flag is lit: the join and
- * caregiver door lines, the caregiver reminder, and the Google connect confirmation.
+ * caregiver door lines, the caregiver reminder, the Google connect confirmation,
+ * and the line that Google connect is not available.
  */
 export const SPOKEN_LINE_ADDENDA = [
   'door-line',
   'caregiver-reminder',
   'google-connect-confirm',
+  'google-connect-unavailable',
+  'intake-registration-gap',
 ] as const;
 export type SpokenLineAddendum = (typeof SPOKEN_LINE_ADDENDA)[number];
 
