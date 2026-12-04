@@ -29,7 +29,12 @@ import type { RateLimiter } from '~/lib/rate-limit/limiter';
 import { ageFitCorrectionEnabled } from './age-fit-correction';
 import { coparentStepOffersLink } from './coparent-step-flag';
 import { coparentJoinFact } from './coparent-ways';
-import { firstTextFriendReadEnabled, messageHasUsZip, zipTownFor } from './first-touch-place';
+import {
+  firstTextFriendReadEnabled,
+  intakeKatWalkEnabled,
+  messageHasUsZip,
+  zipTownFor,
+} from './first-touch-place';
 import { friendVoiceKeepAnsweringEnabled } from './friend-voice-keep-answering';
 import { friendVoiceModelFieldsEnabled } from './friend-voice-model-fields';
 import type { HouseholdGroupFact } from './household-group';
@@ -454,6 +459,14 @@ export interface FriendComposed {
   stillAsksAge?: boolean;
   /** VIL-948. The reply reacts to the place they just gave. False files the code and moves on. */
   placeReacted?: boolean;
+  /** Lit walk. Their message asked for something and this reply does not answer it. */
+  droppedAsk?: boolean;
+  /** Lit walk. This reply describes what is shared, kept, sent, or never done. */
+  privacyScript?: boolean;
+  /** Lit walk. A bubble runs past two short lines on a phone. */
+  tooLong?: boolean;
+  /** Lit walk. This reply asks for something they already closed. */
+  closedAgain?: boolean;
 }
 
 export type OfferedConnector = 'gmail' | 'calendar';
@@ -565,6 +578,10 @@ export interface SpeakOptions {
 
 /** The judge sees the link decision already made for the step it judges. */
 type JudgeOptions = Omit<SpeakOptions, 'linkFollows'> & {
+  /** Lit walk. Their message asked for something other than the open connector. */
+  parentAsked?: boolean;
+  /** Lit walk. This draft closes the open connector, so the reply asks nothing. */
+  closedThis?: boolean;
   /** Code places the Family page under this reply: they picked the join link. */
   joinPageBelow?: boolean;
   linkFollows?: boolean;
@@ -714,6 +731,11 @@ const replyFields = z.object({
   expecting: z.boolean().optional(),
   stillAsksAge: z.boolean().optional(),
   placeReacted: z.boolean().optional(),
+  // Lit walk. Optional with no default, so a dark tool value parses to what it did.
+  droppedAsk: z.boolean().optional(),
+  privacyScript: z.boolean().optional(),
+  tooLong: z.boolean().optional(),
+  closedAgain: z.boolean().optional(),
   // BCP-47, or null when the model omits it. A sentence is not a tag.
   language: z.string().nullable().optional().default(null).catch(null),
   // VIL-721. Optional with no default, so a dark tool value parses to what it did
@@ -962,7 +984,49 @@ export async function onboardingReplySchemaForTurn(
 ): Promise<ReturnType<typeof onboardingReplyToolSchema>> {
   const schema = onboardingReplyToolSchema(input);
   const withCity = firstTextCityAgesForInbound() ? withColdStartPlaceFields(schema) : schema;
-  return withFriendReadSchema(withCity);
+  return withKatWalkSchema(withFriendReadSchema(withCity));
+}
+
+/** About two short lines on a phone. A longer bubble is sent back while the walk is lit. */
+export const KAT_BUBBLE_MAX = 160;
+
+const KAT_WALK_FIELDS = ['droppedAsk', 'privacyScript', 'tooLong', 'closedAgain'] as const;
+
+const KAT_WALK_JSON: Record<
+  (typeof KAT_WALK_FIELDS)[number],
+  { type: 'boolean'; description: string }
+> = {
+  droppedAsk: {
+    type: 'boolean',
+    description:
+      'True only when their message asked for something and this reply does not answer it. False otherwise.',
+  },
+  privacyScript: {
+    type: 'boolean',
+    description:
+      'True only when this reply describes what an account shares, what you keep, what you send, or what you never do. False otherwise.',
+  },
+  tooLong: {
+    type: 'boolean',
+    description: 'True only when a bubble runs past two short lines on a phone. False otherwise.',
+  },
+  closedAgain: {
+    type: 'boolean',
+    description:
+      'True only when this reply asks for something they already closed with a no, a later, or a skip. False otherwise.',
+  },
+};
+
+/** Lit walk only. A dark turn's tool does not carry these, so its bytes stay. */
+function withKatWalkSchema<
+  T extends { properties: Record<string, unknown>; required: readonly string[] },
+>(schema: T): T {
+  if (!intakeKatWalkEnabled()) return schema;
+  return {
+    ...schema,
+    properties: { ...schema.properties, ...KAT_WALK_JSON },
+    required: [...schema.required, ...KAT_WALK_FIELDS],
+  };
 }
 
 /** VIL-721. The fields the lit walk reads. Optional: the model fills what this message gives. */
@@ -1317,8 +1381,11 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       // Who runs Hale is for when they ask; otherwise the founder's name is
       // one more name the model could take for the parent's.
       identity: input.introduce || input.identityAsked ? HALE_IDENTITY : null,
-      access:
-        input.step === 'email' || input.step === 'calendar'
+      // Lit, the access script is not on the turn. Dark, the lines stay so a recorded
+      // prompt keeps its bytes.
+      access: intakeKatWalkEnabled()
+        ? null
+        : input.step === 'email' || input.step === 'calendar'
           ? { true: ACCESS_FACTS[input.step], untrue: ACCESS_UNTRUE }
           : input.step === 'google'
             ? { true: GOOGLE_ACCESS_FACTS, untrue: ACCESS_UNTRUE }
@@ -2219,10 +2286,14 @@ export function judgeFriendReply(
   }
   const receipt =
     (options.yesToLink === true && LINK_STEPS.has(input.step)) || options.scheduleRecorded === true;
-  const flex = FLEX_QUESTION_STEPS.has(input.step) || receipt;
+  const answerFirst = intakeKatWalkEnabled() && options.parentAsked === true;
+  const closedThis = intakeKatWalkEnabled() && options.closedThis === true;
+  const flex = FLEX_QUESTION_STEPS.has(input.step) || receipt || answerFirst;
   // Lit, a receipt asks nothing. Code no longer deletes the question, so a
   // count of one is a refusal, not a trim. name_reply may still ask one or none.
-  if (fields && receipt) {
+  if (closedThis) {
+    if ((asked ?? 0) !== 0) return { ok: false, reason: 'question', detail: 'asks_nothing' };
+  } else if (fields && receipt) {
     if (asked !== 0) return { ok: false, reason: 'question', detail: 'asks_nothing' };
   } else if (flex) {
     if ((asked ?? 0) > 1) return { ok: false, reason: 'question' };
@@ -2316,7 +2387,10 @@ export function judgeFriendReply(
     return { ok: false, reason: 'premature' };
   }
   // The connector ask carries that connector's card: the prose has to be about it.
-  if (LINK_STEPS.has(input.step) && options.yesToLink !== true) {
+  // Lit, a question they asked, or a no that just closed the connector, is the reply.
+  const walkHoldsTheAsk =
+    intakeKatWalkEnabled() && (options.parentAsked === true || options.closedThis === true);
+  if (LINK_STEPS.has(input.step) && options.yesToLink !== true && !walkHoldsTheAsk) {
     if (input.step === 'google') {
       // VIL-721. One link connects both, so the ask is about both, by the model's
       // own field (no word match on the reply or on the parent's words).
@@ -2812,6 +2886,18 @@ export async function speakFriend(
           },
         };
       }
+      const katWalk = katWalkProblem(input, composed);
+      if (katWalk) {
+        noteRefusal({ reason: katWalk, step: input.step, prompt }, 'unusable');
+        return {
+          fail: 'unusable',
+          capture,
+          retry: {
+            draft: composed.reply.trim(),
+            problem: retryProblem(katWalk, undefined, input),
+          },
+        };
+      }
       const draft = composed.reply.trim();
       if (await options.replyDiscardedWhen?.(capture)) {
         return {
@@ -3000,6 +3086,12 @@ export async function speakFriend(
               connectorsOffered: composed.connectorsOffered,
             }
           : {}),
+        ...(intakeKatWalkEnabled()
+          ? {
+              parentAsked: composed.parentQuestion === true,
+              closedThis: connectorJustClosed(capture),
+            }
+          : {}),
       };
       // A card is for one connector. The model lists what the reply offers to connect.
       const linkInPlay = judgeOptions.linkFollows === true || Boolean(judgeOptions.link);
@@ -3145,20 +3237,29 @@ export async function speakFriend(
   // The parent's message settled the current item (a name, a yes) but the
   // reply was off: the retry writes from where the walk now is, so the model
   // is not left asking for what it was just told.
-  const advanced = first.fail === 'unusable' ? advancedInput(input, first.capture) : null;
-  const retryBase = advanced?.input ?? input;
-  const nextStep = judgeInputFor(retryBase, first.capture).step;
   const declinedName = first.retry?.problem.startsWith('They would rather not share a name.');
   const heldName = first.retry?.problem.includes('Do not ask the city or the ages');
-  const askNote = declinedName
-    ? ' Then ask the next thing the way a friend would, in one short line. If that is email, ask about school and camp email, not a setup step. Do not say next, next up, or to start. Do not describe what you see, read, or keep.'
-    : heldName
-      ? ''
-      : ZERO_QUESTION_STEPS.has(nextStep) ||
-          FLEX_QUESTION_STEPS.has(nextStep) ||
-          yesToLink(retryBase, first.capture)
+  // A closed connector stays the step for the retry, so the rewrite accepts the no
+  // instead of being pointed at the next connect.
+  const holdAsk =
+    intakeKatWalkEnabled() &&
+    (first.retry?.problem.includes("Leave the walk's next question out") === true ||
+      connectorJustClosed(first.capture));
+  const advanced =
+    first.fail === 'unusable' && !holdAsk ? advancedInput(input, first.capture) : null;
+  const retryBase = advanced?.input ?? input;
+  const nextStep = judgeInputFor(retryBase, first.capture).step;
+  const askNote = holdAsk
+    ? ''
+    : declinedName
+      ? ' Then ask the next thing the way a friend would, in one short line. If that is email, ask about school and camp email, not a setup step. Do not say next, next up, or to start. Do not describe what you see, read, or keep.'
+      : heldName
         ? ''
-        : ` This message should ${askInWords(nextStep, retryBase)}.`;
+        : ZERO_QUESTION_STEPS.has(nextStep) ||
+            FLEX_QUESTION_STEPS.has(nextStep) ||
+            yesToLink(retryBase, first.capture)
+          ? ''
+          : ` This message should ${askInWords(nextStep, retryBase)}.`;
   const retryInput = {
     ...retryBase,
     retry: first.retry ? { ...first.retry, problem: `${first.retry.problem}${askNote}` } : null,
@@ -3297,6 +3398,47 @@ export function friendReadProblem(
   return null;
 }
 
+export type KatWalkProblem =
+  | 'dropped_ask'
+  | 'privacy_script'
+  | 'too_long'
+  | 'closed_again'
+  | 'connector_closed';
+
+/** The open connector this draft just closed. A name is not one: the walk may move on. */
+function connectorJustClosed(capture: OnboardingCapture): boolean {
+  return (
+    capture.connectGmail === false ||
+    capture.gmailLater === true ||
+    capture.connectCalendar === false ||
+    capture.calendarLater === true ||
+    capture.connectGoogle === false ||
+    capture.googleLater === true ||
+    capture.coparentGroup === false
+  );
+}
+
+/**
+ * Lit walk. The model marks a reply that dropped their question, recited access,
+ * ran long, or asked something they already closed. Length is also measured:
+ * a bubble past two phone lines goes back. Dark, this is null.
+ */
+export function katWalkProblem(
+  _input: FriendVoiceInput,
+  composed: FriendComposed,
+): KatWalkProblem | null {
+  if (!intakeKatWalkEnabled()) return null;
+  if (composed.droppedAsk === true) return 'dropped_ask';
+  if (composed.privacyScript === true) return 'privacy_script';
+  if (composed.closedAgain === true) return 'closed_again';
+  if (composed.tooLong === true) return 'too_long';
+  const bubbles = [...composed.reply.split(/\n+/u), ...(composed.groupLeads ?? [])]
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  if (bubbles.some((line) => line.length > KAT_BUBBLE_MAX)) return 'too_long';
+  return null;
+}
+
 /** What the retry is told about the draft that was not sent. Plain words for the model. */
 export function retryProblem(
   reason:
@@ -3312,6 +3454,7 @@ export function retryProblem(
     | 'model_fields'
     | 'argued_name'
     | 'reasked'
+    | KatWalkProblem
     | 'expecting_age'
     | 'zip_unreacted'
     | 'postal_opener',
@@ -3380,12 +3523,18 @@ export function retryProblem(
       if (detail === 'name_declined') {
         return 'They would rather not share a name. Accept that and ask the next thing the way a friend would, in one short line. Do not say next, next up, or to start. Do not describe what you see, read, or keep.';
       }
+      if (intakeKatWalkEnabled()) {
+        return "Leave the walk's next question out. It described access in a way that is not true. Do not describe what is shared or kept. Write it again in one or two short lines.";
+      }
       return 'It made a privacy claim that is not true. Google shares the whole inbox or calendar with Hale; Hale keeps and uses only what is about the kids. Do not say Hale only reads, only sees, or never sees some of it.';
     case 'invented':
       return `It named something not in facts${detail ? ` (${detail})` : ''}. Name only what facts or the parent gave.`;
     case 'premature':
       return 'It says the connector is already on. It is not until they tap the link: on a yes, point them to the link above; on the ask, just ask.';
     case 'topic':
+      if (intakeKatWalkEnabled()) {
+        return "Leave the walk's next question out. One short question, in their words, about this connector only. Do not describe what is shared or kept.";
+      }
       if (input?.step === 'google') {
         return 'This message asks to connect Gmail and Google Calendar together, with the one link code puts under it: a trust line from facts.access, a word about the screen in facts.googleLink, then that question. List both gmail and calendar in connectorsOffered.';
       }
@@ -3402,6 +3551,16 @@ export function retryProblem(
         : detail === 'unknown_name'
           ? 'unknown_name'
           : 'You are Hale; talk to the parent, never about them by name, and never call yourself by their name. When they asked who this is, name the company from facts.identity.';
+    case 'dropped_ask':
+      return "Leave the walk's next question out. They asked for something and this reply does not answer it. Answer that. Do not ask to connect anything in this reply.";
+    case 'privacy_script':
+      return "Leave the walk's next question out. This reply describes what is shared or kept. Take that out. One or two short lines, in your own words.";
+    case 'too_long':
+      return "Leave the walk's next question out. A bubble runs past two short lines on a phone. One thought each, most of them a single short line.";
+    case 'closed_again':
+      return "Leave the walk's next question out. They already closed that. Do not ask it again. This reply only accepts the no.";
+    case 'connector_closed':
+      return "Leave the walk's next question out. They just closed that connector. This reply only accepts the no and asks nothing else.";
     default:
       return `It broke a rule (${reason}). Write it again, plainly, keeping every rule.`;
   }
@@ -3413,13 +3572,19 @@ export function askInWords(
 ): string {
   switch (step) {
     case 'email':
-      return 'ask whether they want to connect their Gmail (one trust line from facts.access first)';
+      return intakeKatWalkEnabled()
+        ? 'ask whether they want to connect Gmail, in one short line, in their words'
+        : 'ask whether they want to connect their Gmail (one trust line from facts.access first)';
     case 'calendar':
-      return 'ask whether they want to connect their Google Calendar (one trust line from facts.access first)';
+      return intakeKatWalkEnabled()
+        ? 'ask whether they want to connect their calendar, in one short line, in their words'
+        : 'ask whether they want to connect their Google Calendar (one trust line from facts.access first)';
     case 'activities':
       return 'ask what the kids already do (classes, sports, lessons), as one question';
     case 'google':
-      return "ask whether they want to connect Gmail and Google Calendar with the one link (one trust line from facts.access and a word about Google's screen from facts.googleLink first)";
+      return intakeKatWalkEnabled()
+        ? 'ask whether they want to connect Gmail and the calendar with the one link, in one short line, in their words'
+        : "ask whether they want to connect Gmail and Google Calendar with the one link (one trust line from facts.access and a word about Google's screen from facts.googleLink first)";
     case 'schedule':
       return 'ask which of the map activities they want reminders for (suggest one per kid first)';
     case 'coparent':
@@ -3467,10 +3632,17 @@ function settledFacts(capture: OnboardingCapture): OnboardingCapture {
     placeDeclined: capture.placeDeclined,
     // VIL-948. A no to a name survives a refused draft, so the retry asks the
     // next thing. Dark, a refused draft still drops it.
-    ...(firstTextFriendReadEnabled()
+    ...(firstTextFriendReadEnabled() || intakeKatWalkEnabled()
       ? {
           nameDeclined: capture.nameDeclined,
           kidsNamesDeclined: capture.kidsNamesDeclined,
+        }
+      : {}),
+    ...(intakeKatWalkEnabled()
+      ? {
+          ...(capture.gmailLater ? { gmailLater: true as const } : {}),
+          ...(capture.calendarLater ? { calendarLater: true as const } : {}),
+          ...(capture.coparentGroup === false ? { coparentGroup: false as const } : {}),
         }
       : {}),
   };
@@ -3711,7 +3883,9 @@ export async function friendVoiceSystem(
   const registration = input.registrationOpening
     ? await loadCronSkill('onboarding-registration-opening')
     : null;
-  const extras = [
+  // The walk is off: today's skill bytes, so a dark turn keeps its cache key.
+  const katWalk = intakeKatWalkEnabled() ? await loadCronSkill('intake-kat-walk') : null;
+  const baseExtras = [
     choice,
     group,
     place,
@@ -3724,8 +3898,30 @@ export async function friendVoiceSystem(
     friendRead,
     registration,
   ].flatMap((part) => (part ? [part.instructions] : []));
-  const system = [skill.instructions, ...extras].join('\n\n');
-  return { skill, system, extras };
+  const extras = katWalk
+    ? [...baseExtras.map(withoutAccessScript), katWalk.instructions]
+    : baseExtras;
+  const instructions = katWalk ? withoutAccessScript(skill.instructions) : skill.instructions;
+  const spoken = instructions === skill.instructions ? skill : { ...skill, instructions };
+  const system = [spoken.instructions, ...extras].join('\n\n');
+  return { skill: spoken, system, extras };
+}
+
+/**
+ * Lit only. The trust-line sentences stay in the skill files so a dark turn's
+ * prompt is unchanged. They are not what this turn sends.
+ */
+function withoutAccessScript(text: string): string {
+  return text
+    .replaceAll(
+      'one short trust line from `facts.access` (true; in your words), then the question. Asked whether Hale reads everything, say yes plainly (Google shares all of it), then what Hale keeps. ',
+      'one short question, in their words. ',
+    )
+    .replaceAll(
+      'one short trust line from `facts.access`, then the question. ',
+      'one short question, in their words. ',
+    )
+    .replaceAll('One short trust line from `facts.access` (true, in your words). Then ', '');
 }
 
 /** The parsed tool value as the composer hands it to speakFriend. */
@@ -3784,6 +3980,10 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
     ...(value.expecting !== undefined ? { expecting: value.expecting } : {}),
     ...(value.stillAsksAge !== undefined ? { stillAsksAge: value.stillAsksAge } : {}),
     ...(value.placeReacted !== undefined ? { placeReacted: value.placeReacted } : {}),
+    ...(value.droppedAsk !== undefined ? { droppedAsk: value.droppedAsk } : {}),
+    ...(value.privacyScript !== undefined ? { privacyScript: value.privacyScript } : {}),
+    ...(value.tooLong !== undefined ? { tooLong: value.tooLong } : {}),
+    ...(value.closedAgain !== undefined ? { closedAgain: value.closedAgain } : {}),
   };
 }
 
