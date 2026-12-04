@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { posterLocation, sourceCodeFromBody, venueForCode } from './copy';
+import { placeFromVenue } from './first-touch-place';
+import { numberOriginFact, sourceCodeIsQr } from './number-origin';
 import { LIFETIME_FAMILY_SOURCE_CODES } from './promo';
 
 /**
@@ -107,6 +109,27 @@ describe('sourceCodeFromBody / venueForCode', () => {
   it('carries a coarse area per venue — never a precise address (rule #1)', () => {
     const venue = venueForCode('LIBRARY');
     expect(venue?.areaCoarse).toMatch(/^[A-Z]\d[A-Z]$/); // an FSA, not a full postal code
+  });
+
+  it('stores eemf, nicole and internal, and seeds no place (VIL-918)', () => {
+    for (const code of ['eemf', 'nicole', 'internal']) {
+      expect(sourceCodeFromBody(`Hey Hale, what's going on? (via ${code})`)).toBe(code);
+      expect(sourceCodeFromBody(`HALE ${code}`)).toBe(code);
+      const venue = venueForCode(code);
+      expect(venue?.areaCoarse ?? null).toBeNull();
+      expect(venue?.poster ?? null).toBeNull();
+      expect(placeFromVenue(venue ?? {})).toBeNull();
+      expect(posterLocation(code)).toBeNull();
+      expect(LIFETIME_FAMILY_SOURCE_CODES.has(code)).toBe(false);
+      expect(sourceCodeIsQr(code)).toBe(false);
+      expect(numberOriginFact({ kind: 'texted_first', viaQr: sourceCodeIsQr(code) })).toEqual({
+        how: 'they texted Hale first',
+      });
+    }
+    expect(sourceCodeFromBody("Hey Hale, what's going on? (via atlantis-nowhere)")).toBeNull();
+    expect(sourceCodeIsQr('LIBRARY')).toBe(true);
+    expect(sourceCodeIsQr('MILLIKEN-POOL')).toBe(true);
+    expect(placeFromVenue(venueForCode('LIBRARY') ?? {})?.areaCoarse).toBe('M5V');
   });
 });
 
