@@ -23,6 +23,7 @@ import {
   registrationPageUrl,
 } from './page';
 import { type RegistrationPdfRead, registrationPdfText } from './pdf';
+import { isPortalLoginScheduleUrl, readPortalLoginSchedule } from './portal-schedule';
 import {
   type CycleIdentity,
   type ExtractedWindow,
@@ -121,15 +122,18 @@ export function createRegistrationReader(
     const source: RegistrationReadSource = { sourceUrl: target.sourceUrl, checkedAt: now };
     const course = sanitizeSpotUrl(target.sourceUrl);
     const portal = course.ok ? SPOT_PORTAL_HOSTS[course.host] : undefined;
+    // A login-content URL is the same vendor, read below without the model. The
+    // course registry stays the course pages only.
+    const vendor = Boolean(portal) || isPortalLoginScheduleUrl(target.sourceUrl);
     const unreadable = (reason: UnreadableReadingReason): LiveRegistrationReading => ({
       ...source,
-      reader: portal ? 'perfectmind' : 'ai',
+      reader: vendor ? 'perfectmind' : 'ai',
       status: 'unreadable',
       reason,
     });
     const busy = (reason: BusyReadingReason): LiveRegistrationReading => ({
       ...source,
-      reader: portal ? 'perfectmind' : 'ai',
+      reader: vendor ? 'perfectmind' : 'ai',
       status: 'busy',
       reason,
     });
@@ -167,6 +171,14 @@ export function createRegistrationReader(
           ...source,
           courseId: course.courseId,
           portalTimeZone: portal.timeZone,
+        });
+      }
+      if (isPortalLoginScheduleUrl(url)) {
+        return readPortalLoginSchedule(raw, {
+          ...source,
+          host: new URL(url).hostname,
+          cycleLabel: target.cycleLabel,
+          season: options.yearFromWeekday?.(now) ?? null,
         });
       }
       pageText = stripHtml(raw).slice(0, MAX_PAGE_TEXT_CHARS);

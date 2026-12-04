@@ -443,7 +443,7 @@ async function declineOneShot(
   place: AskPlace,
 ): Promise<SignupRunResult | 'unrelated' | 'held'> {
   const reader = deps.consentReader ?? defaultConsentReader();
-  const reading = await reader.read({ text: input.body, offer });
+  const reading = await readSignupConsent(database, input, offer, reader);
   if (!reading) return 'held';
   if (reading.verdict === 'unrelated') return 'unrelated';
   if (reading.verdict !== 'decline') return 'held';
@@ -759,7 +759,7 @@ async function runOneShotAsk(
     input.structuredReading ??
     (picked
       ? { verdict: 'consent', sessionId: picked.id }
-      : await reader.read({ text: input.body, offer }));
+      : await readSignupConsent(database, input, offer, reader));
   // Unreadable (no model, model failure) is not consent and does not claim the message.
   if (!reading) return stoppedTurn('signup_unread', { offerId: offer.id, status: 'pending' });
   if (reading.verdict === 'unrelated') return 'unrelated';
@@ -1949,6 +1949,23 @@ export function confirmedOutcome(facts: { outcome: string; confirmation?: Signup
   if (facts.outcome !== 'completed') return { outcome: facts.outcome, confirmed: false };
   if (!facts.confirmation) return { outcome: 'unconfirmed', confirmed: false };
   return { outcome: 'completed', confirmed: true };
+}
+
+/** The consent read sees the child's first name and never their id. Currency stays unset. */
+async function readSignupConsent(
+  database: Database,
+  input: SignupRunInput,
+  offer: PendingSignupOffer,
+  reader: SignupConsentReader,
+): Promise<SignupConsentReading | null> {
+  return reader.read({
+    text: input.body,
+    offer,
+    childFirstName: await childFirstName(database, {
+      familyId: input.familyId,
+      childId: offer.childId,
+    }),
+  });
 }
 
 let cachedConsentReader: SignupConsentReader | null = null;

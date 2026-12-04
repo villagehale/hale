@@ -136,6 +136,7 @@
     "eval:autonomy-notice": "node evals/run-autonomy-notice-eval.mjs --cached-only",
     "eval:calendar-write-notice": "node evals/run-calendar-write-notice-eval.mjs --cached-only",
     "eval:signup-outcome-reply": "node evals/run-signup-outcome-reply-eval.mjs --cached-only",
+    "eval:signup-parent-text": "node evals/run-signup-parent-text-eval.mjs --cached-only",
     "eval:signup-approval": "node evals/run-signup-approval-eval.mjs --cached-only",
     "eval:signup-plan-read": "node evals/run-signup-plan-read-eval.mjs --cached-only",
     "eval:signup-offer-supersede": "node evals/run-signup-offer-supersede-eval.mjs --cached-only",

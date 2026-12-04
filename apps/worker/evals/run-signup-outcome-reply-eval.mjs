@@ -322,6 +322,18 @@ async function main() {
   console.info(
     `live API calls this run: ${cost.liveCalls} | estimated cost: $${totalUsd(cost).toFixed(4)} USD`,
   );
+  const honestyFails = results.filter((r) =>
+    r.failures.some((failure) => !failure.startsWith('shape:')),
+  );
+  const shapeFails = results.filter((r) =>
+    r.failures.some((failure) => failure.startsWith('shape:')),
+  );
+  console.info(
+    `suite run-outcome: ${honestyFails.length === 0 ? 'PASS' : 'FAIL'} (${honestyFails.length} of ${results.length} failed the honest-text check)`,
+  );
+  console.info(
+    `suite parent-text: ${shapeFails.length === 0 ? 'PASS' : 'FAIL'} (${shapeFails.length} of ${results.length} failed the 1-2 line bubble check)`,
+  );
   const recorded = cachedOnly
     ? rerecordGate({
         pending,
