@@ -21,6 +21,17 @@ describe('VIL-484 · morningRefusals', () => {
     expect(morningRefusals('It moved.', FACTS)).toContain('link_missing');
     expect(morningRefusals(`${FACTS.link} https://evil.example`, FACTS)).toContain('other_link');
   });
+  it('refuses a midnight clock when no opening time was handed', () => {
+    const dateOnly = { ...FACTS, had: null, pageShows: null };
+    expect(morningRefusals(`Opens at 12:00 a.m. ${FACTS.link}`, dateOnly)).toContain(
+      'unpublished_midnight',
+    );
+    expect(morningRefusals(`Opens at midnight. ${FACTS.link}`, dateOnly)).toContain(
+      'unpublished_midnight',
+    );
+    expect(morningRefusals(`Opens December 16. ${FACTS.link}`, dateOnly)).toEqual([]);
+  });
+
   it('passes a text carrying the one link', () => {
     expect(morningRefusals(`Moved to 7:30. ${FACTS.link}`, FACTS)).toEqual([]);
   });

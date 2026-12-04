@@ -5,6 +5,7 @@ import type { ReplyLanguage } from '~/lib/channel/language';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { hasLinkShape, linkAttemptKind, noteLinkGate } from '~/lib/format/link-shape';
 import { forceToolJson } from '~/lib/pipeline/structured';
+import { unpublishedMidnightRefusal } from '../spoken-time';
 import type { Moment } from './note-compose.js';
 
 /**
@@ -39,11 +40,13 @@ export interface DateMovedFacts {
 export type DateMovedInput = DateMovedFacts & { language: ReplyLanguage };
 
 /** Structural refusals only: empty, or any link (the writer is handed none). */
-export function dateMovedRefusals(body: string): string[] {
+export function dateMovedRefusals(body: string, facts?: DateMovedFacts): string[] {
   const text = body.trim();
   if (text === '') return ['empty'];
   if (hasLinkShape(text)) return ['link'];
-  return [];
+  if (!facts) return [];
+  const midnight = unpublishedMidnightRefusal(text, [facts.was.time, facts.opens.time]);
+  return midnight ? [midnight] : [];
 }
 
 /** What goes on the wire: the writer's text, then the page on its own line. */
@@ -95,7 +98,7 @@ export async function composeDateMoved(
         maxTokens: DATE_MOVED_MAX_TOKENS,
       });
       const text = value.text.trim();
-      const refusals = dateMovedRefusals(text);
+      const refusals = dateMovedRefusals(text, facts);
       if (refusals.length === 0) return text;
       if (refusals.includes('link')) {
         noteLinkGate('date-moved', linkAttemptKind(attempt, DATE_MOVED_MAX_ATTEMPTS));

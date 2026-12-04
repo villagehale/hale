@@ -36,6 +36,8 @@ import { localParts } from '~/lib/loop/prefs';
 import { voiceClient } from '~/lib/loop/voice/compose';
 import { pipelineClient } from '~/lib/pipeline/client';
 import { familyInPreviewScope } from '~/lib/preview/family-scope';
+import { anchorFromReading } from '~/lib/registration/city/opening';
+import { latestVerifiedReadingForPage } from '~/lib/registration/city/store';
 import {
   DATE_CHECK_OUTCOMES,
   type DateCheckMode,
@@ -45,6 +47,7 @@ import {
   createDateChecker,
   liveDateReader,
 } from '~/lib/registration/date-check';
+import type { VerifiedRegistrationReading } from '~/lib/registration/live-reading';
 import {
   type RegistrationMatch,
   matchRegistrationWindows,
@@ -360,6 +363,17 @@ export interface SequenceRunDeps {
   client: AgentClient | null;
   /** The parent's language. The model writes the evening text in it. */
   loadLanguage(database: Database, familyId: string): Promise<ReplyLanguage>;
+  /**
+   * The newest verified reading of this window's page for this season, or null when
+   * Hale has not verified that page. The ladder schedules from it. Required: a tick
+   * with no way to see the reading would speak the stored window and report an
+   * ordinary send (rule #11).
+   */
+  loadPageReading(
+    database: Database,
+    sourceUrl: string,
+    cycleLabel: string,
+  ): Promise<VerifiedRegistrationReading | null>;
   /** Facts in, one text out. Null means nothing is sent. */
   composeEvening: typeof composeRegistrationEvening;
   /** VIL-484 · the morning-of text when the page moved. Null means nothing is sent. */
@@ -840,10 +854,14 @@ async function runLegForSequence(
   checker: DateChecker,
   now: Date,
 ): Promise<LegTally> {
-  // THE ANCHOR, from ladderAnchor. Fed to `dueLeg`, to every interval and to the copy
-  // from this ONE place, so the morning the ladder is scheduled on and the morning its
-  // sentences name can never be two different instants.
-  const { isResidentWindow, anchor } = ladderAnchor(sequence, checker.mode);
+  // THE ANCHOR. The stored window is the claim. When a verified reading of that page
+  // exists, its printed date and time replace the claim before `dueLeg`, so a stored
+  // midnight — or a stored day the page does not show — cannot schedule or name a
+  // morning the page did not print. The morning the ladder is scheduled on and the
+  // morning its sentences name stay one instant.
+  const stored = ladderAnchor(sequence, checker.mode);
+  const { isResidentWindow } = stored;
+  const anchor = await pageAnchor(database, sequence, stored.anchor, isResidentWindow, deps);
   // From the registry, never from the row: a municipality Hale has learned to read is a
   // code fact, and it is what lights the readiness leg and the two send-time reads.
   const portal = portalForMunicipality(sequence.window.municipality);
@@ -1829,6 +1847,33 @@ function ladderAnchor(
   return { isResidentWindow, anchor: sequence.courseOpensAt ?? seen ?? opensForFamilyAt };
 }
 
+/**
+ * The page's printed opening, when Hale has verified that page for this season.
+ * A course the parent bound keeps its own clock. A lookup that finds no verified
+ * reading leaves the stored instant, which is the same ladder as before.
+ */
+async function pageAnchor(
+  database: Database,
+  sequence: CatalogSequence,
+  stored: Date,
+  resident: boolean,
+  deps: SequenceRunDeps,
+): Promise<Date> {
+  if (sequence.courseOpensAt !== null) return stored;
+  const reading = await deps.loadPageReading(
+    database,
+    sequence.window.sourceUrl,
+    sequence.window.cycleLabel,
+  );
+  if (reading === null) return stored;
+  return anchorFromReading(
+    reading,
+    { district: sequence.window.district, resident },
+    stored,
+    sequence.timeZone,
+  );
+}
+
 type LinkWatchFate = { kind: 'undated' } | { kind: 'quiet' } | { kind: 'unread'; leg: SequenceLeg };
 
 /**
@@ -2204,6 +2249,7 @@ export function defaultSequenceRunDeps(): SequenceRunDeps {
     fetchBody: createFetchBody(GO_FETCH_TIMEOUT_MS),
     client: voiceClient(),
     loadLanguage: familyLanguage,
+    loadPageReading: latestVerifiedReadingForPage,
     composeEvening: composeRegistrationEvening,
     composeMorning: composeRegistrationMorning,
     composeHeadsUp: composeRegistrationHeadsUp,

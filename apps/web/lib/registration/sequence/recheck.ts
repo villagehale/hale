@@ -186,7 +186,7 @@ export async function recheckWatchedDates(
       const check =
         reading === null
           ? ({ outcome: 'unread', reason: 'no_reader', detail: null } as const)
-          : compareWithReading(reading, subject.anchor, subject.resident);
+          : compareWithReading(reading, subject.anchor, subject.resident, subject.window.district);
       if (check.outcome === 'unread') {
         results.push({
           subject,

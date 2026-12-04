@@ -5,7 +5,7 @@ import {
   normalizeExtractedRegistration,
 } from '../live-reading';
 import type { ExtractedWindow } from '../verify-window';
-import { familyOpening, openingInstant, openingPhrase } from './opening';
+import { anchorFromReading, familyOpening, openingInstant, openingPhrase } from './opening';
 import type { OwnCity } from './place';
 
 const NOW = new Date('2026-11-12T15:00:00Z');
@@ -235,11 +235,46 @@ describe('openingPhrase', () => {
   it("states the page's own clock, in the page's zone", () => {
     const resident = MARKHAM.dates[1] as LiveRegistrationDate;
     expect(openingInstant(MARKHAM, resident).toISOString()).toBe('2026-12-01T11:30:00.000Z');
-    expect(openingPhrase(MARKHAM, resident, NOW)).toBe('Dec 1, 6:30 a.m.');
+    expect(openingPhrase(MARKHAM, resident, NOW)).toBe('Tue Dec 1 at 6:30 a.m.');
   });
 
   it('states no time the page did not print', () => {
     const dateOnly = reading([date('general_open', '2026-12-16', null)]);
-    expect(openingPhrase(dateOnly, dateOnly.dates[0] as LiveRegistrationDate, NOW)).toBe('Dec 16');
+    const phrase = openingPhrase(dateOnly, dateOnly.dates[0] as LiveRegistrationDate, NOW);
+    expect(phrase).toBe('Dec 16');
+    expect(phrase).not.toMatch(/12:00|midnight/i);
+  });
+});
+
+describe('anchorFromReading', () => {
+  const district = { district: 'toronto_east_york', resident: true };
+
+  it('uses the printed 7 a.m. for Toronto and East York over a stored midnight on another day', () => {
+    const page = reading([
+      date('general_open', '2026-12-08', '07:00', [
+        'Tuesday, December 8, 7 a.m. for Toronto and East York',
+      ]),
+    ]);
+    const stored = new Date('2026-12-04T05:00:00.000Z');
+    expect(anchorFromReading(page, district, stored, 'America/Toronto').toISOString()).toBe(
+      '2026-12-08T12:00:00.000Z',
+    );
+    expect(openingPhrase(page, page.dates[0] as LiveRegistrationDate, NOW)).toBe(
+      'Tue Dec 8 at 7 a.m.',
+    );
+  });
+
+  it('moves a stored midnight onto a date-only page day and leaves a printed clock alone', () => {
+    const page = reading([
+      date('general_open', '2026-12-16', null, [
+        'Wednesday, December 16 for Toronto and East York',
+      ]),
+    ]);
+    const midnight = new Date('2026-12-04T05:00:00.000Z');
+    expect(anchorFromReading(page, district, midnight, 'America/Toronto').toISOString()).toBe(
+      '2026-12-16T05:00:00.000Z',
+    );
+    const printed = new Date('2026-12-08T12:00:00.000Z');
+    expect(anchorFromReading(page, district, printed, 'America/Toronto')).toBe(printed);
   });
 });

@@ -5,6 +5,11 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { F14_ENABLED_ENV } from '~/lib/channel/f14';
 import { FakeTransport } from '~/lib/channel/intake/transport';
 import { type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
+import { recordCityReading } from '../city/store.js';
+import type { VerifiedRegistrationReading } from '../live-reading.js';
+import { statesUnpublishedMidnight } from '../spoken-time.js';
+import type { EveningComposeInput } from './evening-compose.js';
+import type { HeadsUpComposeInput } from './heads-up-compose.js';
 import {
   type SequenceRunDeps,
   defaultSequenceRunDeps,
@@ -58,10 +63,12 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.unstubAllEnvs();
-  await db.exec('truncate table families, users, registration_windows cascade');
+  await db.exec(
+    'truncate table families, users, registration_windows, city_registration_readings cascade',
+  );
 });
 
-async function seedWindow(district: string): Promise<string> {
+async function seedWindow(district: string, openAt: Date = OPEN): Promise<string> {
   const [row] = await db.database
     .insert(schema.registrationWindows)
     .values({
@@ -69,7 +76,7 @@ async function seedWindow(district: string): Promise<string> {
       programDomain: 'rec_program',
       cycleLabel: 'Winter 2027',
       district,
-      openAt: OPEN,
+      openAt,
       sourceUrl: PAGE,
       verifiedAt: new Date('2026-12-03T15:00:00.000Z'),
     })
@@ -187,5 +194,138 @@ describe('a parent-asked registration watch', () => {
     expect(result.sent).toBe(1);
     expect(result.evaluated).toBe(1);
     expect(transport.bodies()).toEqual([`Registration opens in the morning.\n${PAGE}`]);
+  });
+});
+
+const PLACE = {
+  city: 'Toronto',
+  provinceOrState: 'Ontario',
+  country: 'Canada',
+  district: 'toronto_east_york' as const,
+};
+/** Dec 4 2026, midnight Toronto — a date-only instant, and the wrong day. */
+const STORED_MIDNIGHT = new Date('2026-12-04T05:00:00.000Z');
+/** Dec 3 2026, 7 p.m. Toronto: the battle plan for an opening whose local day is Dec 4. */
+const DEC3_EVENING = new Date('2026-12-04T00:00:00.000Z');
+/** Dec 7 2026, 7 p.m. Toronto: the battle plan for a Dec 8 opening. */
+const DEC7_EVENING = new Date('2026-12-08T00:00:00.000Z');
+
+function torontoReading(
+  day: string,
+  time: string | null,
+  quote: string,
+): VerifiedRegistrationReading {
+  return {
+    sourceUrl: PAGE,
+    checkedAt: new Date('2026-12-03T15:00:00.000Z'),
+    reader: 'ai',
+    status: 'verified',
+    timeZone: TZ,
+    dates: [{ kind: 'general_open', date: day, time, evidence: [quote] }],
+    partialDates: [],
+  };
+}
+
+async function remember(reading: VerifiedRegistrationReading): Promise<void> {
+  await recordCityReading(
+    db.database,
+    PLACE,
+    'Winter 2027',
+    { status: 'verified', municipality: 'Toronto', sourceUrl: PAGE, reading },
+    reading.checkedAt,
+  );
+}
+
+function capturingPorts(): {
+  deps: SequenceRunDeps;
+  transport: FakeTransport;
+  headsUp: HeadsUpComposeInput[];
+  evening: EveningComposeInput[];
+} {
+  const transport = new FakeTransport();
+  const headsUp: HeadsUpComposeInput[] = [];
+  const evening: EveningComposeInput[] = [];
+  const base = ports();
+  return {
+    transport,
+    headsUp,
+    evening,
+    deps: {
+      ...base.deps,
+      transport,
+      composeHeadsUp: async (_client, facts) => {
+        headsUp.push(facts);
+        const clock = facts.opensAt === null ? '' : ` at ${facts.opensAt}`;
+        return `Registration opens ${facts.opensOn}${clock}.`;
+      },
+      composeEvening: async (_client, facts) => {
+        evening.push(facts);
+        const clock = facts.opensAt === null ? '' : ` at ${facts.opensAt}`;
+        return `Registration opens ${facts.opensOn}${clock}.`;
+      },
+    },
+  };
+}
+
+describe('a parent-asked watch speaks the page, not a stored midnight', () => {
+  it('says Tue Dec 8 at 7 a.m. for Toronto and East York, and does not text that on Dec 3', async () => {
+    const windowId = await seedWindow('toronto_east_york', STORED_MIDNIGHT);
+    await seedSequence(windowId, true);
+    await remember(
+      torontoReading(
+        '2026-12-08',
+        '07:00',
+        'Tuesday, December 8, 7 a.m. for Toronto and East York',
+      ),
+    );
+    const captured = capturingPorts();
+
+    const early = await runRegistrationSequenceCron(db.database, captured.deps, DEC3_EVENING);
+    expect(early.failed).toBe(0);
+    expect(captured.evening).toEqual([]);
+    expect(captured.headsUp).toHaveLength(1);
+    expect(captured.headsUp[0]?.opensOn).toContain('Tuesday');
+    expect(captured.headsUp[0]?.opensOn).toContain('December 8');
+    expect(captured.headsUp[0]?.opensAt).toBe('7 a.m.');
+    expect(statesUnpublishedMidnight(captured.transport.bodies().join('\n'))).toBe(false);
+
+    const nightBefore = await runRegistrationSequenceCron(db.database, captured.deps, DEC7_EVENING);
+    expect(nightBefore.sent).toBe(1);
+    expect(nightBefore.failed).toBe(0);
+    expect(captured.evening).toHaveLength(1);
+    expect(captured.evening[0]?.opensOn).toContain('Tuesday');
+    expect(captured.evening[0]?.opensOn).toContain('December 8');
+    expect(captured.evening[0]?.opensAt).toBe('7 a.m.');
+    const said = captured.transport.bodies().join('\n');
+    expect(said).toContain('Tuesday, December 8, 2026');
+    expect(said).toContain('7 a.m.');
+    expect(statesUnpublishedMidnight(said)).toBe(false);
+    expect(said).not.toContain('December 4');
+  });
+
+  it('says the date only when the page printed no time, and never midnight', async () => {
+    const windowId = await seedWindow('toronto_east_york', STORED_MIDNIGHT);
+    await seedSequence(windowId, true);
+    await remember(
+      torontoReading('2026-12-16', null, 'Wednesday, December 16 for Toronto and East York'),
+    );
+    const captured = capturingPorts();
+    const nightBefore = new Date('2026-12-16T00:00:00.000Z');
+
+    const result = await runRegistrationSequenceCron(db.database, captured.deps, nightBefore);
+    expect(result.sent).toBe(1);
+    expect(result.failed).toBe(0);
+    expect(captured.evening).toHaveLength(1);
+    expect(captured.evening[0]?.opensAt).toBeNull();
+    expect(captured.evening[0]?.opensOn).toContain('December 16');
+    const said = captured.transport.bodies().join('\n');
+    expect(statesUnpublishedMidnight(said)).toBe(false);
+    expect(said).not.toMatch(/12:00/);
+    expect(said).toContain('December 16');
+
+    const morningOf = new Date('2026-12-16T04:45:00.000Z');
+    const go = await runRegistrationSequenceCron(db.database, captured.deps, morningOf);
+    expect(go.sent).toBe(0);
+    expect(statesUnpublishedMidnight(captured.transport.bodies().join('\n'))).toBe(false);
   });
 });

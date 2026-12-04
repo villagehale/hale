@@ -34,6 +34,18 @@ describe('evening refusals', () => {
     ).toEqual([]);
   });
 
+  it('refuses a midnight clock when the page printed no time, and keeps the date', () => {
+    const dateOnly = { ...FACTS, opensAt: null };
+    expect(eveningRefusals('Opens Friday, December 4, at 12:00 a.m.', dateOnly)).toContain(
+      'unpublished_midnight',
+    );
+    expect(eveningRefusals('Opens at midnight.', dateOnly)).toContain('unpublished_midnight');
+    expect(eveningRefusals('Opens Friday, December 4.', dateOnly)).toEqual([]);
+    expect(
+      eveningRefusals('Opens Tuesday, December 8, at 7 a.m.', { ...FACTS, opensAt: '7 a.m.' }),
+    ).toEqual([]);
+  });
+
   it('refuses any link when none was handed', () => {
     expect(eveningRefusals('https://www.toronto.ca/programs', { ...FACTS, link: null })).toEqual([
       'other_link',

@@ -315,6 +315,8 @@ function harness(
           } as unknown as AgentClient)
         : options.client,
     loadLanguage: async () => 'en',
+    // This harness has no readings table. A stored window is the anchor these cases pin.
+    loadPageReading: async () => null,
     composeEvening:
       options.composeEvening ??
       (async (_client, facts) => {
@@ -1753,7 +1755,7 @@ describe('a town that published a date and no hour (VIL-347)', () => {
     expect(result.skipped.open_time_unpublished).toBe(0);
     expect(h.transport.sent.map((sent) => sent.to)).toEqual(['+14165550100', '+16475550199']);
     expect(h.composedMorning).toHaveLength(1);
-    expect(h.composedMorning[0]?.had).toContain('7:00');
+    expect(h.composedMorning[0]?.had).toBe('7 a.m.');
   });
 
   it('leaves the evening-before plan alone — it names a date, not a minute', async () => {
@@ -2141,7 +2143,7 @@ describe('VIL-423 · the send-time date check (REGISTRATION_DATE_CHECK)', () => 
   }
 
   function headsUpFacts(options: Parameters<typeof harness>[0]) {
-    const facts: Array<{ opensOn: string; opensAt: string }> = [];
+    const facts: Array<{ opensOn: string; opensAt: string | null }> = [];
     const h = harness({
       ...options,
       composeHeadsUp: async (_client, input) => {

@@ -27,9 +27,9 @@ const MARKHAM_PAGE = 'https://www.markham.ca/recreation/registration';
 const RESIDENTS = '2027 Winter Registration for residents: December 1, 2026, at 6:30 AM';
 const NON_RESIDENTS = '2027 Winter Registration for non-residents: December 2, 2026, at 6:30 AM';
 const MARKHAM_RESIDENT_LINE =
-  'Markham Winter 2027 registration opens Dec 1, 6:30 a.m. for Markham residents; everyone else Dec 2, 6:30 a.m.';
+  'Markham Winter 2027 registration opens Tue Dec 1 at 6:30 a.m. for Markham residents; everyone else Wed Dec 2 at 6:30 a.m.';
 const MARKHAM_IN_DOUBT_LINE =
-  'Markham Winter 2027 registration opens Dec 1, 6:30 a.m. if they live in Markham, otherwise Dec 2, 6:30 a.m.';
+  'Markham Winter 2027 registration opens Tue Dec 1 at 6:30 a.m. if they live in Markham, otherwise Wed Dec 2 at 6:30 a.m.';
 
 let db: TestDb;
 
@@ -244,7 +244,7 @@ describe('the signup door answers from the own-city reading the family is told',
 
     expect(outcome).toEqual({
       status: 'answered',
-      body: 'Greater Sudbury Winter 2027 registration opens Dec 16, 8:00 a.m.',
+      body: 'Greater Sudbury Winter 2027 registration opens Wed Dec 16 at 8 a.m.',
     });
     expect(searches()).toBe(0);
   });
@@ -266,7 +266,7 @@ describe('the signup door answers from the own-city reading the family is told',
 
     expect(outcome).toEqual({
       status: 'answered',
-      body: 'Fairfax Winter 2027 registration opens Dec 1, 9:00 a.m. if they live in Fairfax, otherwise Dec 8, 9:00 a.m.',
+      body: 'Fairfax Winter 2027 registration opens Tue Dec 1 at 9 a.m. if they live in Fairfax, otherwise Tue Dec 8 at 9 a.m.',
     });
     expect(searches()).toBe(0);
   });

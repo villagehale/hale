@@ -2,6 +2,7 @@ import { asciiSpaces } from '~/lib/channel/intake/radar-decide';
 import { townLabel } from '~/lib/channel/intake/radar-voice';
 import type { SpotPortal } from '~/lib/channel/spots/url';
 import { dayKeyIn } from '~/lib/plan/spine';
+import { spokenOpeningClock } from '../spoken-time';
 import type { DateMovedFacts } from './date-moved-compose.js';
 import type { DateUnconfirmedFacts } from './date-unconfirmed-compose.js';
 import type { Moment, RegistrationNoteFacts } from './note-compose.js';
@@ -21,7 +22,6 @@ import {
   type SequenceLeg,
   type SequenceOptIn,
   WAITLIST_FINAL_LEAD_HOURS,
-  openTimeIsPublished,
   waitlistDeadline,
 } from './schedule.js';
 import type { FitNote, Shortlist } from './shortlist.js';
@@ -189,7 +189,7 @@ export interface HeadsUpFacts {
   who: string;
   /** When it opens for THIS family, handed in English. */
   opensOn: string;
-  opensAt: string;
+  opensAt: string | null;
   /** The family's postal code gets the residents-first date. */
   residentsFirst: boolean;
   /** The match may rest on an age derived from a spoken age: hedge the band. */
@@ -211,7 +211,7 @@ export function headsUpFacts(input: LegCopyInput): HeadsUpFacts {
     window: windowPhrase(shortlist),
     who: whoPhrase(shortlist.fitNotes),
     opensOn: writtenDate(opens, input.timeZone),
-    opensAt: timeOfDay(opens, input.timeZone),
+    opensAt: spokenOpeningClock(opens, input.timeZone),
     residentsFirst: shortlist.isResidentWindow && shortlist.residentPriorityDays !== null,
     ageApproximate: shortlist.ageApproximate,
     next: headsUpPromisesPlan(input.optIn) ? 'plan_promised' : 'offer',
@@ -237,7 +237,7 @@ export interface EveningFacts {
   window: string;
   /** Who the window is for. A 13+ child is already "your teen", never a name. */
   who: string;
-  opensAt: string;
+  opensAt: string | null;
   opensOn: string;
   /** The one URL the text may carry, or null. */
   link: string | null;
@@ -251,7 +251,7 @@ export interface EveningFacts {
   /** The clock the page shows now, when it disagrees with `opensAt`/`opensOn`:
    * already open since (`already_open`) or opening on another day (`moved_day`).
    * Null in every other situation. */
-  pageShows: { date: string; time: string } | null;
+  pageShows: { date: string; time: string | null } | null;
 }
 
 export type BattlePlanDecision = { kind: 'compose'; facts: EveningFacts };
@@ -281,7 +281,7 @@ function composeEvening(
   extra: {
     courseName?: string | null;
     ageBand?: string | null;
-    opensAt?: string;
+    opensAt?: string | null;
     pageShows?: Date;
   } = {},
 ): BattlePlanDecision {
@@ -294,7 +294,10 @@ function composeEvening(
       },
       window: windowPhrase(input.shortlist),
       who: whoPhrase(input.shortlist.fitNotes),
-      opensAt: extra.opensAt ?? timeOfDay(input.anchor, input.timeZone),
+      opensAt:
+        extra.opensAt !== undefined
+          ? extra.opensAt
+          : spokenOpeningClock(input.anchor, input.timeZone),
       opensOn: writtenDate(input.anchor, input.timeZone),
       link,
       portal: portal?.portalLabel ?? null,
@@ -308,7 +311,7 @@ function composeEvening(
           ? null
           : {
               date: writtenDate(extra.pageShows, input.timeZone),
-              time: timeOfDay(extra.pageShows, input.timeZone),
+              time: spokenOpeningClock(extra.pageShows, input.timeZone),
             },
     },
   };
@@ -379,7 +382,7 @@ function preparedDecision(
       }
       return composeEvening(input, portal, 'course', prep.courseUrl, {
         courseName: printable(verdict.facts.EventName, verdict.backed),
-        opensAt: timeOfDay(clock.at, input.timeZone),
+        opensAt: spokenOpeningClock(clock.at, input.timeZone),
       });
     }
     case 'prepared':
@@ -420,7 +423,7 @@ export interface MorningFacts {
   link: string;
   situation: MorningSituation;
   /** The time Hale had told the parent. */
-  had: string;
+  had: string | null;
   /** Null when this morning does not speak about portal setup. */
   setup: 'told_done' | 'not_told' | null;
   /** The page's own age band, verbatim, only for `age_ineligible` (else null). */
@@ -428,7 +431,7 @@ export interface MorningFacts {
   /** How many birthdays Hale holds for this window. */
   children: number;
   /** What the page shows now, only for `moved` / `already_open` (else null). */
-  pageShows: { date: string; time: string } | null;
+  pageShows: { date: string; time: string | null } | null;
 }
 
 /**
@@ -454,7 +457,7 @@ export function morningFacts(input: LegCopyInput): MorningFacts {
     },
     window: windowPhrase(input.shortlist),
     portal: portal?.portalLabel ?? null,
-    had: timeOfDay(input.anchor, input.timeZone),
+    had: spokenOpeningClock(input.anchor, input.timeZone),
     setup: setupFact(input.readinessReady, portal),
     ageBand: null,
     children: input.shortlist.fitNotes.length,
@@ -495,7 +498,7 @@ export function morningFacts(input: LegCopyInput): MorningFacts {
         situation: verdict.kind === 'late_by_drift' ? 'already_open' : 'moved',
         pageShows: {
           date: writtenDate(clock.at, input.timeZone),
-          time: timeOfDay(clock.at, input.timeZone),
+          time: spokenOpeningClock(clock.at, input.timeZone),
         },
       };
     }
@@ -504,6 +507,11 @@ export function morningFacts(input: LegCopyInput): MorningFacts {
 
 function moment(instant: Date, timeZone: string): Moment {
   return { date: writtenDate(instant, timeZone), time: timeOfDay(instant, timeZone) };
+}
+
+/** An opening the page may have printed with no clock. `time` is null at local midnight. */
+function openingMoment(instant: Date, timeZone: string): { date: string; time: string | null } {
+  return { date: writtenDate(instant, timeZone), time: spokenOpeningClock(instant, timeZone) };
 }
 
 /**
@@ -550,7 +558,7 @@ export function legNoteFacts(
         window: windowPhrase(shortlist),
         who: whoPhrase(shortlist.fitNotes),
         opensOn: writtenDate(input.anchor, input.timeZone),
-        opensAt: timeOfDay(input.anchor, input.timeZone),
+        opensAt: spokenOpeningClock(input.anchor, input.timeZone),
         portal: input.portal.portalLabel,
         account: input.portal.accountLabel,
       };
@@ -611,11 +619,11 @@ export function dateMovedFacts(input: {
     who: whoPhrase(input.shortlist.fitNotes),
     was: {
       date: writtenDate(input.was, timeZone),
-      time: openTimeIsPublished(input.was, timeZone) ? timeOfDay(input.was, timeZone) : null,
+      time: spokenOpeningClock(input.was, timeZone),
     },
     opens: {
       date: writtenDate(input.opens, timeZone),
-      time: input.opensTimePrinted ? timeOfDay(input.opens, timeZone) : null,
+      time: input.opensTimePrinted ? spokenOpeningClock(input.opens, timeZone) : null,
     },
   };
 }
@@ -684,14 +692,16 @@ export function courseBoundFacts(input: CourseBindAckInput): RegistrationNoteFac
     price: priceClause(facts.Prices),
     courseCode: printable(facts.CourseId, backed),
     opensOn: writtenDate(input.clock.at, timeZone),
-    opensAt: timeOfDay(input.clock.at, timeZone),
+    opensAt: spokenOpeningClock(input.clock.at, timeZone),
     clockName: input.clock.name,
     residentsOn:
       residents !== null && input.clock.name === 'public date'
         ? dateOnly(residents, timeZone)
         : null,
     haleHad:
-      drift > WINDOW_DRIFT_TOLERANCE_MINUTES ? moment(input.opensForFamilyAt, timeZone) : null,
+      drift > WINDOW_DRIFT_TOLERANCE_MINUTES
+        ? openingMoment(input.opensForFamilyAt, timeZone)
+        : null,
     regForm: facts.RegFormId != null,
     prerequisite: facts.PrerequisiteEvents === true,
   };
@@ -721,8 +731,8 @@ export function courseRefusedFacts(input: CourseRefusedInput): RegistrationNoteF
     reason: input.reason,
     portal: input.portal.portalLabel,
     town: townLabel(input.municipality),
-    pageOpens: pageOpensAt === null ? null : moment(pageOpensAt, input.timeZone),
-    haleHas: pageOpensAt === null ? null : moment(input.opensForFamilyAt, input.timeZone),
+    pageOpens: pageOpensAt === null ? null : openingMoment(pageOpensAt, input.timeZone),
+    haleHas: pageOpensAt === null ? null : openingMoment(input.opensForFamilyAt, input.timeZone),
   };
 }
 
@@ -789,7 +799,7 @@ export function approvalCardFacts(
     now: moment(now, timeZone),
     window: windowPhrase(shortlist),
     opensOn: writtenDate(opens, timeZone),
-    opensAt: timeOfDay(opens, timeZone),
+    opensAt: spokenOpeningClock(opens, timeZone),
     link: shortlist.sourceUrl,
     residentsFirstDays: shortlist.isResidentWindow ? shortlist.residentPriorityDays : null,
     who: whoPhrase(shortlist.fitNotes),

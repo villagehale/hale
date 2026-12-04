@@ -269,8 +269,8 @@ describe('the scheduled re-read of a watched registration page', () => {
     expect(moved.dateMovedSent).toBe(1);
     expect(p.moved).toHaveLength(1);
     expect(p.moved[0]).toMatchObject({
-      was: { date: 'Sunday, September 20, 2026', time: '10:00 a.m.' },
-      opens: { date: 'Friday, September 18, 2026', time: '10:00 a.m.' },
+      was: { date: 'Sunday, September 20, 2026', time: '10 a.m.' },
+      opens: { date: 'Friday, September 18, 2026', time: '10 a.m.' },
       who: 'Wren',
     });
     const bodies = p.transport.bodies();
