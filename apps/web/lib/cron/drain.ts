@@ -41,7 +41,6 @@ import {
   TURN_EXPIRED_UNANSWERED,
 } from '~/lib/channel/config';
 import type { ChannelMessageReceivedJob } from '~/lib/channel/inbound-route';
-import { linqInboundDeps } from '~/lib/channel/linq/deps';
 import { finishLinqIntakeEvent } from '~/lib/channel/linq/intake-event';
 import { type LinqIntakeTurnJob, linqIntakeTurnPayloadSchema } from '~/lib/channel/linq/intake-job';
 import type { LoopMessage } from '~/lib/channel/types';
@@ -1140,11 +1139,13 @@ export async function runDrainCron(options: DrainOptions = {}): Promise<DrainSum
               buildDispatchPorts(db(), { channels, renderer: loopTemplateRenderer }),
             ).then(() => undefined),
           channelMessage: (job) => routeInboundChannelMessage(db(), job),
-          // Loaded when a job arrives. A static import pulls the Linq door into
-          // every module that reads a drain constant, which binds routeInboundText
-          // before a door test can replace it.
+          // Loaded when a job arrives. drain.ts is imported for a constant by
+          // routes that never see a Linq turn, and a static import of the door
+          // pulls the intake graph into those routes. It also binds
+          // routeInboundText before a door test can replace it.
           linqIntake: async (job) => {
             const { runPersistedLinqIntake } = await import('~/lib/channel/linq/intake-turn');
+            const { linqInboundDeps } = await import('~/lib/channel/linq/deps');
             return runPersistedLinqIntake(db(), job, linqInboundDeps());
           },
           linqIntakeDead: (job) => finishLinqIntakeEvent(db(), job.event_id, new Date()),
