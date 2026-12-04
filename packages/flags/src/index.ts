@@ -8,6 +8,7 @@ export {
   allowlistAdmits,
   allowlistNamesEveryFamily,
   armAllowlistForEval,
+  armExactForEval,
   envEnabled,
   envVariant,
   getFlag,

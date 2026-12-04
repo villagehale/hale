@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  consentReplyPrompt,
   consentReplyUserMessage,
   createConsentReader,
   readConsent,
@@ -65,5 +66,22 @@ describe('readConsent', () => {
     expect(JSON.stringify(logged.mock.calls)).toContain('not_configured');
     expect(JSON.stringify(logged.mock.calls)).not.toContain(text);
     logged.mockRestore();
+  });
+});
+
+describe('consentReplyPrompt', () => {
+  afterEach(() => {
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', undefined);
+  });
+
+  it('keeps the dark screen, and adds the intake reading only while the walk is lit', async () => {
+    const dark = await consentReplyPrompt();
+    expect(dark.extras).toEqual([]);
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    const lit = await consentReplyPrompt();
+    expect(lit.system).toBe(dark.system);
+    expect(lit.extras.join('\n')).toMatch(/neither/);
+    expect(lit.extras.join('\n')).not.toMatch(/closed ones stay closed/);
+    expect(lit.extras.join('\n')).not.toMatch(/Google shares/);
   });
 });

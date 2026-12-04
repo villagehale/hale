@@ -139,15 +139,15 @@
     "version": null,
     "sha256": "407329c16286c05fcd947e00bec66a2f988acda812422598367eaa0bb8548167"
   },
-  "judges/first-text-friend": {
-    "name": "judges/first-text-friend",
-    "version": null,
-    "sha256": "2c1b5c3abfe7ee141ff47ac30cb3fe55e746bb88df20492bdf70bcbc4f058d86"
-  },
   "judges/event-notes": {
     "name": "judges/event-notes",
     "version": null,
     "sha256": "a63cdda5d5ec0b6739f281a46a0d7ab44d8ae511cc0df0aebc6336b4304a87e7"
+  },
+  "judges/first-text-friend": {
+    "name": "judges/first-text-friend",
+    "version": null,
+    "sha256": "2c1b5c3abfe7ee141ff47ac30cb3fe55e746bb88df20492bdf70bcbc4f058d86"
   },
   "judges/flood-line": {
     "name": "judges/flood-line",
@@ -263,6 +263,11 @@
     "name": "judges/intake-answer",
     "version": null,
     "sha256": "17386d8de026d76fe7d8730e95081a081976a4b960d872ef85239a9d80055800"
+  },
+  "judges/intake-kat-walk": {
+    "name": "judges/intake-kat-walk",
+    "version": null,
+    "sha256": "33d21bcd8c5f418374e9a8833fc519ad3154451b9270b44cbbe598eb0d8fba17"
   },
   "judges/intro-group-voice": {
     "name": "judges/intro-group-voice",
