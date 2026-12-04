@@ -20,14 +20,17 @@ import {
   friendVoiceSystem,
   friendWeekAction,
   judgeFriendReply,
+  katWalkProblem,
   lastInboundFact,
   nameAskVoiceInput,
   offeredKidName,
   onboardingReplyMaxTokens,
+  onboardingReplySchemaForTurn,
   onboardingReplyToolSchema,
   parentReading,
   parseReplyTool,
   readGroupLeads,
+  retryProblem,
   speakFriend,
   tidyProse,
 } from './friend-voice';
@@ -42,6 +45,7 @@ beforeEach(() => {
   vi.stubEnv('FRIEND_VOICE_KEEP_ANSWERING_ENABLED', 'false');
   // The co-parent step before it offers only the join link (coparent-step-no-cold-text.pglite.test.ts).
   vi.stubEnv('ADD_COMMAND_NO_COLD_TEXT_ENABLED', '');
+  vi.stubEnv('INTAKE_KAT_WALK_ENABLED', undefined);
 });
 
 function blank(over: Partial<FriendVoiceInput> & Pick<FriendVoiceInput, 'step'>): FriendVoiceInput {
@@ -3305,5 +3309,129 @@ describe('first text friend read (VIL-948)', () => {
     await expect(zipTownFor('32712')).resolves.toMatchObject({ city: 'Apopka' });
     expect(await zipTownFor('Yes')).toBeNull();
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
+  });
+});
+
+describe('kat walk', () => {
+  const open = {
+    postal: true,
+    kids: true,
+    ages: true,
+    name: true,
+    gmail: false,
+    calendar: false,
+    schedule: true,
+    coparent: true,
+  } as const;
+
+  it('leaves the access script off the lit turn and on the dark one', async () => {
+    const email = blank({ step: 'email', checklist: open });
+    const darkFacts = (
+      friendVoiceContext(email) as { facts: { access: { true: string[] } | null } }
+    ).facts.access;
+    expect(darkFacts?.true.join(' ')).toMatch(/Google shares the whole inbox/);
+    const darkSystem = await friendVoiceSystem(email, false);
+    expect(darkSystem.system).toMatch(/facts\.access/);
+
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    const litFacts = (friendVoiceContext(email) as { facts: { access: unknown } }).facts.access;
+    expect(litFacts).toBeNull();
+    const litSystem = await friendVoiceSystem(email, false);
+    expect(litSystem.system).not.toMatch(/trust line from `facts\.access`/);
+    expect(litSystem.system).not.toMatch(/Google shares/);
+    expect(litSystem.system).toMatch(/Intake, like a text to a friend/);
+    expect(retryProblem('privacy')).not.toMatch(/Google shares the whole inbox/);
+    expect(retryProblem('topic', undefined, email)).not.toMatch(/facts\.access/);
+    const schema = await onboardingReplySchemaForTurn(email);
+    expect(schema.required).toEqual(
+      expect.arrayContaining(['droppedAsk', 'privacyScript', 'tooLong', 'closedAgain']),
+    );
+  });
+
+  it('sends a long access paragraph back, and a no that still asks back', async () => {
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    const input = blank({
+      step: 'email',
+      parentWords: 'yes, still 3. can you just find the swim class?',
+      checklist: open,
+    });
+    const wall = `${'Google shares the whole inbox with me, but I only keep what is about the kids. '.repeat(4)}Want me to connect Gmail?`;
+    expect(
+      katWalkProblem(input, {
+        reply: wall,
+        asks: true,
+        privacyScript: true,
+        parentQuestion: true,
+      }),
+    ).toBe('privacy_script');
+    expect(katWalkProblem(input, { reply: 'x'.repeat(161), asks: false, tooLong: false })).toBe(
+      'too_long',
+    );
+
+    const seen: string[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose(turn) {
+          seen.push(turn.parentWords);
+          if (seen.length === 1) {
+            return {
+              reply: wall,
+              asks: true,
+              parentQuestion: true,
+              privacyScript: true,
+              droppedAsk: true,
+              tooLong: true,
+              closedAgain: false,
+              capture: {},
+            };
+          }
+          return {
+            reply: "I'll look for winter swim that fits her.",
+            asks: false,
+            parentQuestion: true,
+            privacyScript: false,
+            droppedAsk: false,
+            tooLong: false,
+            closedAgain: false,
+            capture: {},
+          };
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).toMatch(/winter swim/);
+    expect(spoken.body).not.toMatch(/Google shares/);
+    expect(seen.length).toBeGreaterThan(1);
+  });
+
+  it('a connector no that still asks is not sent', async () => {
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    const input = blank({
+      step: 'email',
+      parentWords: 'no thanks',
+      checklist: open,
+      recentTurns: [{ role: 'hale', body: 'Want me to connect Gmail?', asked: true }],
+    });
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          return {
+            reply: 'Totally fine to skip the calendar. Want me to connect it?',
+            asks: true,
+            parentQuestion: false,
+            privacyScript: false,
+            droppedAsk: false,
+            tooLong: false,
+            closedAgain: true,
+            capture: { gmailLater: true },
+          };
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(spoken.source).toBe('unsent');
   });
 });
