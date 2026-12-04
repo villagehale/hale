@@ -2073,16 +2073,11 @@ function linkAllowList(input: FriendVoiceInput, options: JudgeOptions): string[]
     ...theirs,
     ...(options.link ? [options.link] : []),
     ...trailerFacts(options),
-    ...urlsIn(input.registrationOpening),
+    ...(input.registrationOpening ? linksOutside(input.registrationOpening, []) : []),
     HALE_IDENTITY.site,
     `https://${HALE_IDENTITY.site}`,
     HALE_IDENTITY.contact,
   ];
-}
-
-function urlsIn(text: string | null | undefined): string[] {
-  if (!text) return [];
-  return [...text.matchAll(/https:\/\/[^\s)]+/g)].map((match) => match[0].replace(/[.,]$/, ''));
 }
 
 /**
