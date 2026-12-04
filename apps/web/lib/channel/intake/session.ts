@@ -261,6 +261,11 @@ export interface ColdStartProgress {
    */
   lastAsk?: 'gmail' | 'calendar' | 'google';
   /**
+   * A no was accepted on the last turn. The next reply makes no new connect or setup
+   * offer either. Absent when none.
+   */
+  holdOffers?: boolean;
+  /**
    * The activity map reached the parent. Absent on older sessions, which did
    * send it. False means both openers failed and nothing was sent, so the next
    * inbound or the morning nudge tries the map again before a later ask.
@@ -644,6 +649,7 @@ function decodeColdStart(value: unknown): ColdStartProgress | null {
     emailOffered?: unknown;
     googleOffered?: unknown;
     lastAsk?: unknown;
+    holdOffers?: unknown;
     findDelivered?: unknown;
   };
   if (
@@ -673,6 +679,7 @@ function decodeColdStart(value: unknown): ColdStartProgress | null {
     ...(row.lastAsk === 'gmail' || row.lastAsk === 'calendar' || row.lastAsk === 'google'
       ? { lastAsk: row.lastAsk }
       : {}),
+    ...(row.holdOffers === true ? { holdOffers: true } : {}),
     ...(row.findDelivered === false ? { findDelivered: false } : {}),
   };
 }

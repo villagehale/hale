@@ -15,6 +15,7 @@ import {
   type FriendVoiceInput,
   assembleFriendBody,
   closeAccessOnNo,
+  connectorJustClosed,
   createFriendVoiceComposer,
   dropQuestionSentences,
   friendReadProblem,
@@ -39,7 +40,7 @@ import {
 } from './friend-voice';
 import { FRIEND_CONVERSATIONS, fixtureBody } from './friend-voice-fixtures';
 import { FRIEND_VOICE_MODEL_FIELDS_ENABLED_ENV } from './friend-voice-model-fields';
-import type { OnboardingCapture } from './onboarding-turn';
+import { acceptOnboardingCapture } from './onboarding-turn';
 
 const EASTERN = 'America/Toronto';
 
@@ -3585,12 +3586,25 @@ describe('kat walk', () => {
     expect(ctx.closed).toEqual(['gmail']);
     expect(ctx.alsoOpen).not.toBe('gmail');
 
-    const capture = closeAccessOnNo({} as OnboardingCapture, openAsk, { parentQuestion: false });
+    const capture = closeAccessOnNo(acceptOnboardingCapture(null), openAsk, {
+      parentQuestion: false,
+    });
     expect(capture.gmailLater).toBe(true);
     expect(capture.connectGmail).toBe(false);
 
-    const unchanged = closeAccessOnNo({} as OnboardingCapture, openAsk, { parentQuestion: true });
-    expect(unchanged.gmailLater).toBeUndefined();
+    const unchanged = closeAccessOnNo(acceptOnboardingCapture(null), openAsk, {
+      parentQuestion: true,
+    });
+    const gaveFact = closeAccessOnNo(
+      {
+        ...acceptOnboardingCapture(null),
+        children: [{ name: 'Ellie', ageMonths: 48, agePrecision: 'years' }],
+      },
+      openAsk,
+      { parentQuestion: false },
+    );
+    expect(gaveFact.gmailLater).toBeFalsy();
+    expect(unchanged.gmailLater).toBeFalsy();
 
     expect(
       dropQuestionSentences('We can skip that. Any school or camp email I should watch?'),
@@ -3643,13 +3657,12 @@ describe('kat walk', () => {
     expect(spoken.body).not.toMatch(/\/connect\?|[?&]to=gmail/i);
   });
 
-  it('a name skip whose last draft is judged a question is still sent', async () => {
+  it('a kids-name skip whose every draft re-asks the name still sends the accepting words', async () => {
     vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
     vi.stubEnv('FRIEND_VOICE_KEEP_ANSWERING_ENABLED', 'true');
     const input = blank({
       step: 'kids_names',
       parentWords: "let's skip the name and keep going",
-      lastAsk: 'kids',
       checklist: { ...open, kids: false },
       recentTurns: [
         {
@@ -3659,26 +3672,134 @@ describe('kat walk', () => {
         },
       ],
     });
-    let n = 0;
+    let calls = 0;
     const spoken = await speakFriend(
       {
         async compose() {
-          n += 1;
-          if (n < 4) {
-            return {
-              reply: "No problem, we'll skip the name. What is the first name?",
-              asks: true,
-              parentQuestion: false,
-              privacyScript: false,
-              droppedAsk: false,
-              tooLong: false,
-              closedAgain: false,
-              capture: {},
-            };
-          }
+          calls += 1;
           return {
-            reply: "No problem, we'll skip the name. Want to connect Gmail instead?",
+            reply: "No problem, we'll skip the name. What is your kid's first name?",
+            asks: true,
+            parentQuestion: false,
+            privacyScript: false,
+            droppedAsk: false,
+            tooLong: false,
+            closedAgain: false,
+            capture: { kidsNamesDeclined: true },
+          };
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(calls).toBeGreaterThan(1);
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body.trim().length).toBeGreaterThan(0);
+    expect(spoken.body).toMatch(/skip the name/i);
+    expect(spoken.body).not.toMatch(/\?/);
+    expect(spoken.capture.kidsNamesDeclined).toBe(true);
+  });
+
+  it('a last draft that is only a question is never turned into an empty reply', async () => {
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    const input = blank({
+      step: 'email',
+      parentWords: 'no thanks',
+      lastAsk: 'gmail',
+      checklist: open,
+      recentTurns: [{ role: 'hale', body: 'Want me to connect Gmail?', asked: true }],
+    });
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          return {
+            reply: 'Anything in your inbox I should keep an eye on?',
+            asks: true,
+            parentQuestion: false,
+            privacyScript: false,
+            droppedAsk: false,
+            tooLong: false,
+            closedAgain: false,
+            capture: {},
+          };
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body.trim().length).toBeGreaterThan(0);
+    expect(spoken.capture.gmailLater).toBe(true);
+  });
+
+  it('a dropped ask on the last draft still goes out', async () => {
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    const input = blank({
+      step: 'email',
+      parentWords: 'what swim is there?',
+      checklist: open,
+    });
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          return {
+            reply: 'There is winter swim at a pool near you.',
             asks: false,
+            parentQuestion: true,
+            privacyScript: false,
+            droppedAsk: true,
+            tooLong: false,
+            closedAgain: false,
+            capture: {},
+          };
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).toMatch(/winter swim/i);
+  });
+
+  it('after a no, this reply and the next offer nothing new, and the model is told so', async () => {
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    const noGroup = acceptOnboardingCapture(null);
+    expect(connectorJustClosed({ ...noGroup, coparentGroup: false })).toBe(true);
+    expect(connectorJustClosed({ ...noGroup, gmailLater: true })).toBe(true);
+    expect(connectorJustClosed(noGroup)).toBe(false);
+
+    const held = blank({
+      step: 'coparent',
+      parentWords: 'any swim for a 4 year old?',
+      holdOffers: true,
+      checklist: { ...open, gmail: true, calendar: true, coparent: false },
+    });
+    expect(friendVoiceContext(held)).toMatchObject({ holdOffers: true, alsoOpen: null });
+    const free = blank({
+      step: 'coparent',
+      parentWords: 'any swim for a 4 year old?',
+      checklist: { ...open, gmail: true, calendar: true, coparent: false },
+    });
+    expect(friendVoiceContext(free)).not.toHaveProperty('holdOffers');
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', undefined);
+    expect(friendVoiceContext(held)).not.toHaveProperty('holdOffers');
+  });
+
+  it('a held reply that offers a setup is refused, then sent without the offer', async () => {
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    const input = blank({
+      step: 'coparent',
+      parentWords: 'any swim for a 4 year old?',
+      holdOffers: true,
+      checklist: { ...open, gmail: true, calendar: true, coparent: false },
+    });
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          return {
+            reply:
+              'There is winter swim at a pool near you. Want me to start a group chat with her dad?',
+            asks: true,
             parentQuestion: true,
             privacyScript: false,
             droppedAsk: false,
@@ -3692,8 +3813,7 @@ describe('kat walk', () => {
       { page: async () => undefined },
     );
     expect(spoken.source).not.toBe('unsent');
-    expect(spoken.capture.kidsNamesDeclined).toBe(true);
-    expect(spoken.body).toMatch(/skip the name/i);
-    expect(spoken.body).not.toMatch(/\?/);
+    expect(spoken.body).toMatch(/winter swim/i);
+    expect(spoken.body).not.toMatch(/group chat/i);
   });
 });

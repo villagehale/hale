@@ -165,6 +165,7 @@ import { firstTouchLocationCardEnabled } from './first-touch-flag';
 import {
   type FirstTouchPlace,
   firstTextFriendReadEnabled,
+  intakeKatWalkEnabled,
   intakeLiveRegCityEnabled,
   placeFromVenue,
 } from './first-touch-place';
@@ -177,6 +178,7 @@ import {
   type FriendVoiceResult,
   OPENING_ATTEMPT_TIMEOUT_MS,
   type SpeakOptions,
+  connectorJustClosed,
   pageOncePerDay,
   speakFriend,
   turnsFromTranscript,
@@ -2541,6 +2543,11 @@ function walkAskFields(
   };
 }
 
+/** Lit. A no was accepted this turn, so the next reply holds its offers too. */
+function heldAfterNo(capture: OnboardingCapture): boolean | undefined {
+  return intakeKatWalkEnabled() && connectorJustClosed(capture) ? true : undefined;
+}
+
 function lastAskAfterTurn(
   spokenStep: FriendStep,
   after: OnboardingChecklist,
@@ -3466,13 +3473,15 @@ async function friendColdTurn(
       ...kidActivitiesFor(given, ctx.pipe.isGroup),
       ...(registrationOpening ? { registrationOpening } : {}),
       ...walkAskFields(given, progress),
+      ...(progress.holdOffers === true ? { holdOffers: true } : {}),
     }),
     {
       // A card rides only the ask for its own connector, and only the first time.
       linkFollows: (judged) =>
-        (judged === 'email' && !progress.emailOffered) ||
-        (judged === 'calendar' && !progress.calendarOffered) ||
-        (judged === 'google' && !progress.googleOffered),
+        progress.holdOffers !== true &&
+        ((judged === 'email' && !progress.emailOffered) ||
+          (judged === 'calendar' && !progress.calendarOffered) ||
+          (judged === 'google' && !progress.googleOffered)),
       linkAbove:
         (gap === 'gmail' && progress.emailOffered === true) ||
         (gap === 'calendar' && progress.calendarOffered === true) ||
@@ -3655,6 +3664,8 @@ async function friendColdTurn(
     calendarAsked: after.calendar,
     emailAsked: after.gmail,
     lastAsk: lastAskAfterTurn(spoken.step, after, progress),
+    // Lit. After any no, this reply and the next make no new connect or setup offer.
+    holdOffers: heldAfterNo(spoken.capture),
   };
   // The number door recognises its answer by this key (coparent-invite.ts): a number may
   // answer the ask, or follow the reply that took their pick and closed the walk.
@@ -3699,11 +3710,14 @@ async function friendColdTurn(
   if (trailer && spoken.capture.coparentGroup === true) {
     voiced = `${voiced}\n${trailer}`;
   }
+  const heldNow =
+    intakeKatWalkEnabled() && (progress.holdOffers === true || connectorJustClosed(spoken.capture));
   // A card rides this reply only when the reply is about that connector: a
   // yes whose card has not gone out yet, or the ask itself. A reply written
   // for another step (the name, the schedule) carries no link.
-  const askCard =
-    spoken.step === 'email' && next === 'gmail' && !progress.emailOffered
+  const askCard = heldNow
+    ? null
+    : spoken.step === 'email' && next === 'gmail' && !progress.emailOffered
       ? 'gmail'
       : spoken.step === 'calendar' && next === 'calendar' && !progress.calendarOffered
         ? 'gcal'
