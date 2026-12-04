@@ -1,13 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
   TASK_CLASSES,
   createRoutedClient,
   isFailoverError,
+  resetProviderCircuits,
   resolveTaskFallback,
   resolveTaskRoute,
   triageEscalation,
   withProviderFailover,
 } from './model-router.mjs';
+
+beforeEach(() => {
+  resetProviderCircuits();
+});
 
 const MESSAGE = {
   id: 'msg_test',
@@ -23,6 +28,60 @@ function fail(status: number, type: string, message = 'nope', name = 'APIError')
   const error = new Error(message);
   error.name = name;
   return Object.assign(error, { status, error: { error: { type, message } } });
+}
+
+const TEXT = {
+  type: 'content_block_delta',
+  index: 0,
+  delta: { type: 'text_delta', text: 'ok' },
+};
+
+function streamOf(events: unknown[], final: unknown) {
+  return {
+    async *[Symbol.asyncIterator]() {
+      for (const event of events) yield event;
+    },
+    finalMessage: async () => final,
+    on() {
+      return this;
+    },
+  };
+}
+
+function streamThatRejects(error: Error, events: unknown[] = []) {
+  let armed = false;
+  const stream = {
+    on(event: string) {
+      if (event === 'error') armed = true;
+      return stream;
+    },
+    finalMessage() {
+      armed = true;
+      return Promise.reject(error);
+    },
+    async *[Symbol.asyncIterator]() {
+      for (const event of events) yield event;
+      throw error;
+    },
+  };
+  queueMicrotask(() => {
+    if (!armed) Promise.reject(error);
+  });
+  return stream;
+}
+
+async function quiet<T>(run: () => Promise<T>) {
+  const unhandled: unknown[] = [];
+  const onUnhandled = (error: unknown) => unhandled.push(error);
+  process.on('unhandledRejection', onUnhandled);
+  try {
+    const value = await run();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(unhandled).toEqual([]);
+    return value;
+  } finally {
+    process.off('unhandledRejection', onUnhandled);
+  }
 }
 
 describe('task routes default to today', () => {
@@ -222,6 +281,291 @@ describe('failover', () => {
       /still down/,
     );
   });
+
+  it('retries create when the primary returns 403', async () => {
+    let fallbackCalls = 0;
+    const wrapped = withProviderFailover(
+      {
+        messages: {
+          create: async () => {
+            throw fail(403, 'permission_error');
+          },
+        },
+      },
+      {
+        taskClass: 'parent_reply',
+        from: 'anthropic',
+        fallback: { provider: 'bedrock', model: 'claude-haiku-5-5' },
+        log: () => {},
+        buildFallback: () => ({
+          messages: {
+            create: async () => {
+              fallbackCalls += 1;
+              return { text: 'from-fallback' };
+            },
+          },
+        }),
+      },
+    );
+    await expect(wrapped.messages.create({ model: 'claude-sonnet-5-5' })).resolves.toEqual({
+      text: 'from-fallback',
+    });
+    expect(fallbackCalls).toBe(1);
+  });
+
+  it('streams from the primary when the primary works', async () => {
+    let fallbackCalls = 0;
+    const wrapped = withProviderFailover(
+      {
+        messages: {
+          create: async () => {
+            throw new Error('not used');
+          },
+          stream: () => streamOf([TEXT], { text: 'ok', model: 'primary' }),
+        },
+      },
+      {
+        taskClass: 'parent_reply',
+        from: 'anthropic',
+        fallback: { provider: 'bedrock', model: 'claude-haiku-5-5' },
+        log: () => {},
+        buildFallback: () => {
+          fallbackCalls += 1;
+          return {
+            messages: {
+              create: async () => {
+                throw new Error('not used');
+              },
+              stream: () => streamOf([], { text: 'fallback' }),
+            },
+          };
+        },
+      },
+    );
+    const text: string[] = [];
+    const stream = wrapped.messages.stream({ model: 'claude-sonnet-5-5' });
+    expect(typeof stream.finalMessage).toBe('function');
+    stream.on('text', (part) => text.push(String(part)));
+    const events: unknown[] = [];
+    for await (const event of stream) events.push(event);
+    await expect(stream.finalMessage()).resolves.toEqual({ text: 'ok', model: 'primary' });
+    expect(events).toEqual([TEXT]);
+    expect(text).toEqual(['ok']);
+    expect(fallbackCalls).toBe(0);
+  });
+
+  it('streams the fallback when the primary returns 403 and does not reject unhandled', async () => {
+    const denied = fail(403, 'permission_error');
+    let fallbackCalls = 0;
+    const wrapped = withProviderFailover(
+      {
+        messages: {
+          create: async () => {
+            throw new Error('not used');
+          },
+          stream: () => streamThatRejects(denied),
+        },
+      },
+      {
+        taskClass: 'parent_reply',
+        from: 'anthropic',
+        fallback: { provider: 'bedrock', model: 'claude-haiku-5-5' },
+        log: () => {},
+        buildFallback: () => ({
+          messages: {
+            create: async () => {
+              throw new Error('not used');
+            },
+            stream: () => {
+              fallbackCalls += 1;
+              return streamOf([TEXT], { text: 'from-fallback' });
+            },
+          },
+        }),
+      },
+    );
+    const stream = wrapped.messages.stream({ model: 'claude-sonnet-5-5' });
+    expect(stream.finalMessage).toEqual(expect.any(Function));
+    await quiet(async () => {
+      await expect(stream.finalMessage()).resolves.toEqual({ text: 'from-fallback' });
+    });
+    expect(fallbackCalls).toBe(1);
+  });
+
+  it('does not send the fallback after the primary stream has started', async () => {
+    const died = fail(500, 'api_error', 'mid-stream');
+    let fallbackCalls = 0;
+    const wrapped = withProviderFailover(
+      {
+        messages: {
+          create: async () => {
+            throw new Error('not used');
+          },
+          stream: () => streamThatRejects(died, [TEXT]),
+        },
+      },
+      {
+        taskClass: 'parent_reply',
+        from: 'anthropic',
+        fallback: { provider: 'bedrock', model: 'claude-haiku-5-5' },
+        log: () => {},
+        buildFallback: () => {
+          fallbackCalls += 1;
+          return {
+            messages: {
+              create: async () => {
+                throw new Error('not used');
+              },
+              stream: () => streamOf([], { text: 'nope' }),
+            },
+          };
+        },
+      },
+    );
+    const stream = wrapped.messages.stream({ model: 'claude-sonnet-5-5' });
+    const events: unknown[] = [];
+    await quiet(async () => {
+      await expect(
+        (async () => {
+          for await (const event of stream) events.push(event);
+        })(),
+      ).rejects.toThrow(/mid-stream/);
+      await expect(stream.finalMessage()).rejects.toThrow(/mid-stream/);
+    });
+    expect(events).toEqual([TEXT]);
+    expect(fallbackCalls).toBe(0);
+  });
+});
+
+describe('circuit breaker', () => {
+  function wrapped(options: {
+    failTimes: number;
+    logs: string[];
+    now: () => number;
+    env: Record<string, string>;
+  }) {
+    let primary = 0;
+    let fallback = 0;
+    const client = withProviderFailover(
+      {
+        messages: {
+          create: async () => {
+            primary += 1;
+            if (primary <= options.failTimes) throw fail(403, 'permission_error');
+            return { text: 'primary' };
+          },
+        },
+      },
+      {
+        taskClass: 'parent_reply',
+        from: 'anthropic',
+        fallback: { provider: 'bedrock', model: 'claude-haiku-5-5' },
+        log: (line: string) => options.logs.push(line),
+        env: options.env,
+        now: options.now,
+        buildFallback: () => ({
+          messages: {
+            create: async () => {
+              fallback += 1;
+              return { text: 'fallback' };
+            },
+          },
+        }),
+      },
+    );
+    return {
+      client,
+      primary: () => primary,
+      fallback: () => fallback,
+    };
+  }
+
+  it('skips the primary after N failures, then probes once the cooldown has passed', async () => {
+    const logs: string[] = [];
+    let now = 0;
+    const { client, primary, fallback } = wrapped({
+      failTimes: 2,
+      logs,
+      now: () => now,
+      env: { MODEL_CIRCUIT_FAILURES: '2', MODEL_CIRCUIT_COOLDOWN_MS: '1000' },
+    });
+    await expect(client.messages.create({ model: 'claude-sonnet-5-5' })).resolves.toEqual({
+      text: 'fallback',
+    });
+    await expect(client.messages.create({ model: 'claude-sonnet-5-5' })).resolves.toEqual({
+      text: 'fallback',
+    });
+    expect(primary()).toBe(2);
+    expect(logs.some((line) => line.includes('"to":"open"'))).toBe(true);
+    await expect(client.messages.create({ model: 'claude-sonnet-5-5' })).resolves.toEqual({
+      text: 'fallback',
+    });
+    expect(primary()).toBe(2);
+    expect(fallback()).toBe(3);
+    now = 1000;
+    await expect(client.messages.create({ model: 'claude-sonnet-5-5' })).resolves.toEqual({
+      text: 'primary',
+    });
+    expect(primary()).toBe(3);
+    expect(logs.some((line) => line.includes('"to":"half_open"'))).toBe(true);
+    expect(
+      logs.some((line) => line.includes('"from":"half_open"') && line.includes('"to":"closed"')),
+    ).toBe(true);
+  });
+
+  it('counts a timeout, and a mid-stream error, toward the same breaker', async () => {
+    const logs: string[] = [];
+    let creates = 0;
+    let streams = 0;
+    let fallbackStreams = 0;
+    const timeout = Object.assign(new Error('timed out'), { name: 'APIConnectionTimeoutError' });
+    const mid = fail(500, 'api_error', 'mid-stream');
+    const wrappedClient = withProviderFailover(
+      {
+        messages: {
+          create: async () => {
+            creates += 1;
+            throw timeout;
+          },
+          stream: () => {
+            streams += 1;
+            return streamThatRejects(mid, [TEXT]);
+          },
+        },
+      },
+      {
+        taskClass: 'hard_reasoning_rules',
+        from: 'bedrock',
+        fallback: { provider: 'anthropic', model: 'claude-haiku-5-5' },
+        log: (line: string) => logs.push(line),
+        env: { MODEL_CIRCUIT_FAILURES: '2', MODEL_CIRCUIT_COOLDOWN_MS: '60000' },
+        now: () => 0,
+        buildFallback: () => ({
+          messages: {
+            create: async () => ({ text: 'fallback' }),
+            stream: () => {
+              fallbackStreams += 1;
+              return streamOf([], { text: 'fallback' });
+            },
+          },
+        }),
+      },
+    );
+    await expect(wrappedClient.messages.create({ model: 'claude-sonnet-5-5' })).resolves.toEqual({
+      text: 'fallback',
+    });
+    const stream = wrappedClient.messages.stream({ model: 'claude-sonnet-5-5' });
+    await expect(stream.finalMessage()).rejects.toThrow(/mid-stream/);
+    expect(fallbackStreams).toBe(0);
+    await expect(wrappedClient.messages.create({ model: 'claude-sonnet-5-5' })).resolves.toEqual({
+      text: 'fallback',
+    });
+    expect(creates).toBe(1);
+    expect(streams).toBe(1);
+    expect(
+      logs.some((line) => line.includes('"provider":"bedrock"') && line.includes('"to":"open"')),
+    ).toBe(true);
+  });
 });
 
 describe('createRoutedClient', () => {
@@ -285,5 +629,165 @@ describe('createRoutedClient', () => {
       }),
     ).toThrow(/not wired/);
     expect(called).toBe(false);
+  });
+
+  it('reads a fallback env change on the next call', async () => {
+    const env: Record<string, string> = {};
+    const seen: string[] = [];
+    const client = createRoutedClient({
+      taskClass: 'parent_reply',
+      apiKey: 'test-key',
+      timeout: 1000,
+      maxRetries: 0,
+      env,
+      fetch: async (_input: string | URL | Request, init?: { body?: unknown }) => {
+        const body = typeof init?.body === 'string' ? init.body : '';
+        seen.push(JSON.parse(body).model);
+        return new Response(JSON.stringify(MESSAGE), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      },
+    });
+    const params = {
+      model: 'claude-haiku-5-5',
+      max_tokens: 8,
+      messages: [{ role: 'user' as const, content: 'hi' }],
+    };
+    await client.messages.create(params);
+    env.MODEL_ROUTE_PARENT_REPLY = 'anthropic:claude-opus-5-5';
+    await client.messages.create(params);
+    expect(seen).toEqual(['claude-haiku-5-5', 'claude-opus-5-5']);
+  });
+
+  function sse(text: string) {
+    const message = {
+      ...MESSAGE,
+      content: [{ type: 'text', text }],
+    };
+    const events: Array<[string, object]> = [
+      ['message_start', { message: { ...message, content: [], stop_reason: null } }],
+      ['content_block_start', { index: 0, content_block: { type: 'text', text: '' } }],
+      ['content_block_delta', { index: 0, delta: { type: 'text_delta', text } }],
+      ['content_block_stop', { index: 0 }],
+      ['message_delta', { delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 1 } }],
+      ['message_stop', {}],
+    ];
+    const body = events
+      .map(
+        ([event, data]) => `event: ${event}\ndata: ${JSON.stringify({ type: event, ...data })}\n\n`,
+      )
+      .join('');
+    return new Response(body, {
+      status: 200,
+      headers: { 'content-type': 'text/event-stream', 'request-id': 'req_test' },
+    });
+  }
+
+  it('streams with the SDK when no fallback is set', async () => {
+    const client = createRoutedClient({
+      taskClass: 'parent_reply',
+      apiKey: 'test-key',
+      timeout: 1000,
+      maxRetries: 0,
+      env: {},
+      fetch: async () => sse('hello'),
+    });
+    const stream = client.messages.stream({
+      model: 'claude-haiku-5-5',
+      max_tokens: 8,
+      messages: [{ role: 'user', content: 'hi' }],
+    });
+    expect(typeof stream.finalMessage).toBe('function');
+    const final = await stream.finalMessage();
+    expect(final.content).toEqual([{ type: 'text', text: 'hello' }]);
+  });
+
+  it('streams a working primary when a fallback is set', async () => {
+    let calls = 0;
+    const client = createRoutedClient({
+      taskClass: 'parent_reply',
+      apiKey: 'test-key',
+      timeout: 1000,
+      maxRetries: 0,
+      env: { MODEL_FALLBACK_PARENT_REPLY: 'anthropic:claude-haiku-5-5' },
+      fetch: async () => {
+        calls += 1;
+        return sse('hello');
+      },
+    });
+    const stream = client.messages.stream({
+      model: 'claude-sonnet-5-5',
+      max_tokens: 8,
+      messages: [{ role: 'user' as const, content: 'hi' }],
+    });
+    const texts: string[] = [];
+    for await (const event of stream) {
+      if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
+        texts.push(event.delta.text);
+      }
+    }
+    await expect(stream.finalMessage()).resolves.toMatchObject({
+      content: [{ type: 'text', text: 'hello' }],
+    });
+    expect(texts).toEqual(['hello']);
+    expect(calls).toBe(1);
+  });
+
+  it('fails a 403 stream and a 403 create over to the fallback model', async () => {
+    const models: string[] = [];
+    const client = createRoutedClient({
+      taskClass: 'parent_reply',
+      apiKey: 'test-key',
+      timeout: 1000,
+      maxRetries: 0,
+      env: {
+        MODEL_FALLBACK_PARENT_REPLY: 'anthropic:claude-haiku-5-5',
+        MODEL_CIRCUIT_FAILURES: '5',
+      },
+      fetch: async (_input: string | URL | Request, init?: { body?: unknown }) => {
+        const body = typeof init?.body === 'string' ? init.body : '{}';
+        const model = JSON.parse(body).model as string;
+        models.push(model);
+        if (model === 'claude-sonnet-5-5') {
+          return new Response(
+            JSON.stringify({
+              type: 'error',
+              error: { type: 'permission_error', message: 'no' },
+            }),
+            {
+              status: 403,
+              headers: { 'content-type': 'application/json', 'request-id': 'req_denied' },
+            },
+          );
+        }
+        if (JSON.parse(body).stream === true) return sse('from-fallback');
+        return new Response(JSON.stringify(MESSAGE), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      },
+    });
+    const params = {
+      model: 'claude-sonnet-5-5',
+      max_tokens: 8,
+      messages: [{ role: 'user' as const, content: 'hi' }],
+    };
+    await quiet(async () => {
+      const stream = client.messages.stream(params);
+      expect(typeof stream.finalMessage).toBe('function');
+      await expect(stream.finalMessage()).resolves.toMatchObject({
+        content: [{ type: 'text', text: 'from-fallback' }],
+      });
+      await expect(client.messages.create(params)).resolves.toMatchObject({
+        content: MESSAGE.content,
+      });
+    });
+    expect(models).toEqual([
+      'claude-sonnet-5-5',
+      'claude-haiku-5-5',
+      'claude-sonnet-5-5',
+      'claude-haiku-5-5',
+    ]);
   });
 });

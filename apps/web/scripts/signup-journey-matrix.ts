@@ -3,8 +3,8 @@
 // every portal and variant. Never pays. --paid reports cloud spend and any
 // cells that were not run. A missing key is named, never printed.
 
-import { runPaidMatrix } from '../lib/signup/journey/matrix/paid.ts';
-import { runMatrix } from '../lib/signup/journey/matrix/run.ts';
+import { runPaidMatrix } from '../lib/signup/journey/matrix/paid';
+import { runMatrix } from '../lib/signup/journey/matrix/run';
 
 const report = await runMatrix();
 process.stdout.write(`${report.text}\n`);

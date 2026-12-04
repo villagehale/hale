@@ -9,8 +9,10 @@
 // gemini-pro-latest (EVAL_GEMINI_PRO_MODEL). An explicit provider:model pin
 // wins over both. Ids are not restricted to the list below.
 //
-// The request carries the judge's JSON schema. The response is translated back
-// into an Anthropic message so the existing verdict parser is unchanged.
+// The request carries the judge's JSON schema as generationConfig.responseJsonSchema.
+// responseSchema is an OpenAPI subset and 400s on additionalProperties, which
+// the judge schema sets. The response is translated back into an Anthropic
+// message so the existing verdict parser is unchanged.
 
 import { LlmProviderError } from './claude-provider.mjs';
 
@@ -105,7 +107,7 @@ export function geminiGenerateBody(request) {
   if (system) body.systemInstruction = { parts: [{ text: system }] };
   if (schema.schema) {
     body.generationConfig.responseMimeType = 'application/json';
-    body.generationConfig.responseSchema = schema.schema;
+    body.generationConfig.responseJsonSchema = schema.schema;
   }
   return body;
 }
