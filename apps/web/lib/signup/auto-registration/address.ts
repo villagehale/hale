@@ -175,22 +175,29 @@ export type AddressClassifier = (
 
 const SKIPPED_INPUT = new Set(['hidden', 'submit', 'button', 'image', 'file', 'checkbox', 'radio']);
 
-function quotedAttr(attrs: string, key: string): string {
-  const match = attrs.match(new RegExp(String.raw`\b${key}\s*=\s*["']([^"']*)["']`, 'i'));
-  return match?.[1]?.trim() ?? '';
+const ATTR_NAME = /\bname\s*=\s*["']([^"']*)["']/i;
+const ATTR_ARIA_LABEL = /\baria-label\s*=\s*["']([^"']*)["']/i;
+const ATTR_PLACEHOLDER = /\bplaceholder\s*=\s*["']([^"']*)["']/i;
+const ATTR_ID = /\bid\s*=\s*["']([^"']*)["']/i;
+const ATTR_TYPE = /\btype\s*=\s*["']([^"']*)["']/i;
+const ATTR_VALUE = /\bvalue\s*=\s*["']([^"']*)["']/i;
+const ATTR_ARIA_REQUIRED = /\baria-required\s*=\s*["']([^"']*)["']/i;
+
+function attr(attrs: string, pattern: RegExp): string {
+  return attrs.match(pattern)?.[1]?.trim() ?? '';
 }
 
 function controlName(attrs: string): string {
   return (
-    quotedAttr(attrs, 'name') ||
-    quotedAttr(attrs, 'aria-label') ||
-    quotedAttr(attrs, 'placeholder') ||
-    quotedAttr(attrs, 'id')
+    attr(attrs, ATTR_NAME) ||
+    attr(attrs, ATTR_ARIA_LABEL) ||
+    attr(attrs, ATTR_PLACEHOLDER) ||
+    attr(attrs, ATTR_ID)
   );
 }
 
 function isRequired(attrs: string): boolean {
-  return /\brequired\b/i.test(attrs) || quotedAttr(attrs, 'aria-required') === 'true';
+  return /\brequired\b/i.test(attrs) || attr(attrs, ATTR_ARIA_REQUIRED) === 'true';
 }
 
 /**
@@ -213,9 +220,9 @@ export function readPageControls(html: string): PageControl[] {
   }
   for (const match of html.matchAll(/<(input|textarea)\b([^>]*)>/gi)) {
     const attrs = match[2] ?? '';
-    const type = quotedAttr(attrs, 'type').toLowerCase();
+    const type = attr(attrs, ATTR_TYPE).toLowerCase();
     if (SKIPPED_INPUT.has(type)) continue;
-    const value = quotedAttr(attrs, 'value');
+    const value = attr(attrs, ATTR_VALUE);
     found.push({
       at: match.index ?? 0,
       control: {
