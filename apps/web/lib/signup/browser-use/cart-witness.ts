@@ -11,9 +11,9 @@ import {
 
 /**
  * VIL-825 · the cart, read by code from the page's accessibility tree before a handoff and
- * again before the card. The agent's copy of the cart is not this. A tree that cannot be
- * read is an empty cart, which the comparison treats as unread. The tree itself never
- * leaves this file.
+ * again before the card. The agent's copy of the cart is not this. A reader that returns
+ * nothing is an empty cart, which the comparison treats as unread. A page with no reader
+ * is not a cart: the host check still stands. The tree itself never leaves this file.
  */
 export interface AxNode {
   role?: string;
@@ -24,6 +24,12 @@ export interface AxNode {
 
 export interface CartWitness {
   host: PageWitness;
+  /**
+   * The payee page had an accessibility reader. False means the host was checked and
+   * the cart was not: a stub page that only exposes its address. A reader that returns
+   * nothing is true, and the cart is empty.
+   */
+  treeRead: boolean;
   cart: CartRead | null;
   totalCents: number | null;
   taxCents: number | null;
@@ -32,13 +38,23 @@ export interface CartWitness {
   currency: string | null;
 }
 
-const EMPTY: Omit<CartWitness, 'host'> = {
+interface CartFields {
+  cart: CartRead | null;
+  totalCents: number | null;
+  taxCents: number | null;
+  feesCents: number | null;
+  currency: string | null;
+}
+
+const BLANK: CartFields = {
   cart: null,
   totalCents: null,
   taxCents: null,
   feesCents: null,
   currency: null,
 };
+
+const EMPTY: Omit<CartWitness, 'host'> = { ...BLANK, treeRead: false };
 
 const LABEL: Record<
   string,
@@ -164,10 +180,18 @@ function parseTime(raw: string): string | null {
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
 
+function currencyCode(text: string): string | null {
+  const hit = text
+    .toUpperCase()
+    .split(/[^A-Z]+/)
+    .find((token) => token === 'CAD' || token === 'USD');
+  return hit ? hit.toLowerCase() : null;
+}
+
 function parseMoney(raw: string): { cents: number; currency: string | null } | null {
   const text = raw.trim();
   if (!/[$€£¥]|cad|usd/i.test(text)) return null;
-  const currency = /\b(CAD|USD)\b/i.exec(text)?.[1]?.toLowerCase() ?? null;
+  const currency = currencyCode(text);
   const amount = /(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{2}))?/.exec(text.replace(/\s/g, ''));
   if (!amount?.[1]) return null;
   const whole = Number(amount[1].replace(/,/g, ''));
@@ -189,8 +213,8 @@ function parseQuantity(raw: string): number | null {
  * stays null, so an exact compare cannot treat silence as zero. A non-resident fee is
  * part of the fees, not a separate field.
  */
-export function cartFromAx(root: AxNode | null): Omit<CartWitness, 'host'> {
-  if (!root) return { ...EMPTY };
+export function cartFromAx(root: AxNode | null): CartFields {
+  if (!root) return { ...BLANK };
   const rows: { label: string; value: string }[] = [];
   rowsOf(root, rows);
   const cart: CartRead = {
@@ -249,7 +273,7 @@ export function cartFromAx(root: AxNode | null): Omit<CartWitness, 'host'> {
     totalCents === null &&
     taxCents === null &&
     feesCents === null;
-  return blank ? { ...EMPTY } : { cart, totalCents, taxCents, feesCents, currency };
+  return blank ? { ...BLANK } : { cart, totalCents, taxCents, feesCents, currency };
 }
 
 interface CdpNode {
@@ -289,12 +313,12 @@ function axFromCdp(nodes: readonly CdpNode[]): AxNode | null {
   return build(root);
 }
 
-async function snapshot(page: CartPage): Promise<AxNode | null> {
+async function snapshot(page: CartPage): Promise<AxNode | null | 'no_reader'> {
   if (page.accessibility?.snapshot) {
     return page.accessibility.snapshot({ interestingOnly: false });
   }
-  const session = await page.context?.().newCDPSession(page);
-  if (!session) return null;
+  if (!page.context) return 'no_reader';
+  const session = await page.context().newCDPSession(page);
   try {
     const tree = await session.send('Accessibility.getFullAXTree');
     return axFromCdp(tree.nodes);
@@ -305,7 +329,8 @@ async function snapshot(page: CartPage): Promise<AxNode | null> {
 
 /**
  * One attach: the payee check and, only when it passes, the cart. Off the payee the
- * page is not read. A missing tree on the payee is an empty cart.
+ * page is not read. A reader that returns nothing is an empty cart. A page with no
+ * reader leaves `treeRead` false: the host still stands, and the cart was not read.
  */
 export async function witnessCart(
   ports: PageWitnessPorts,
@@ -325,7 +350,8 @@ export async function witnessCart(
       if (host !== 'payee_host') return { host, ...EMPTY };
       const page = pages.find((item) => !isPristineBlank(item.url())) as CartPage | undefined;
       const tree = page ? await snapshot(page).catch(() => null) : null;
-      return { host, ...cartFromAx(tree) };
+      if (tree === 'no_reader') return { host, ...EMPTY };
+      return { host, ...cartFromAx(tree), treeRead: true };
     } finally {
       await browser.close().catch(() => undefined);
     }

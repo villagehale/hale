@@ -574,19 +574,21 @@ async function tracked(
   }
   // A handoff keeps the browser. Hardened, that browser is read again here, so a stop
   // that returned before the review (no saved card, payment off, a cart that did not
-  // match) still cannot hand the parent a foreign tab.
-  if (
-    result.outcome !== 'checkpointed' &&
-    result.liveViewUrl &&
-    input.registrationUrl &&
-    browserUseSignupHardeningEnabled()
-  ) {
+  // match) still cannot hand the parent a foreign tab. A witness that could not attach
+  // leaves the stop as the run decided it: there is no page here to call foreign.
+  if (result.liveViewUrl && input.registrationUrl && browserUseSignupHardeningEnabled()) {
     const seen = await witnessPage(witnessPorts(deps), {
       browserId: tracker.browserId,
       registrationUrl: input.registrationUrl,
       reported: null,
     });
-    if (seen !== 'payee_host') {
+    if (
+      seen === 'other_host' ||
+      seen === 'many_pages' ||
+      seen === 'not_https' ||
+      seen === 'reported_elsewhere' ||
+      seen === 'no_page'
+    ) {
       warnUnseen(input.correlationId ?? 'unset', seen);
       result = offPayee(result);
     }
@@ -791,7 +793,8 @@ async function drivePlan(
       }
       sawPayee = true;
     }
-    const shownTotal = pageCart ? pageCart.totalCents : total;
+    const pageRead = pageCart?.treeRead === true ? pageCart : null;
+    const shownTotal = pageRead ? pageRead.totalCents : total;
     const checkout: BrowserUsePlanResult = {
       ...stop('needs_human', 'none', choiceIndex),
       liveViewUrl: live,
@@ -801,17 +804,17 @@ async function drivePlan(
     };
     const bound = input.binding ? (input.binding.approved.sessions[choiceIndex] ?? null) : null;
     if (input.binding) {
-      const readCart = pageCart
+      const readCart = pageRead
         ? cartForCompare(
-            pageCart.cart,
-            pageCart.totalCents,
-            pageCart.taxCents,
-            pageCart.feesCents,
-            pageCart.currency,
+            pageRead.cart,
+            pageRead.totalCents,
+            pageRead.taxCents,
+            pageRead.feesCents,
+            pageRead.currency,
           )
         : cartForCompare(output.cart_read, total, null, null, output.cart_currency);
       const differences = bound
-        ? compareCart(bound, readCart, input.binding, pageCart ? 'final' : 'cart')
+        ? compareCart(bound, readCart, input.binding, pageRead ? 'final' : 'cart')
         : (['unread'] as CartDifference[]);
       await input.onStep({
         step: 'cart_check',
@@ -873,7 +876,7 @@ async function drivePlan(
       liveViewUrl: review.liveViewUrl ?? live,
       costUsd: sumCost(checkout.costUsd, review.costUsd),
     };
-    const shownCurrency = pageCart ? pageCart.currency : output.cart_currency;
+    const shownCurrency = pageRead ? pageRead.currency : output.cart_currency;
     const final = finalTotal(review, {
       checkoutTotalCents: amountCents,
       currency: shownCurrency,
@@ -917,19 +920,20 @@ async function drivePlan(
         return offPayee(reviewed);
       }
       if (pageFinal) sawFinal = true;
+      const finalRead = pageFinal?.treeRead === true ? pageFinal : null;
       if (
-        pageFinal &&
-        (pageFinal.totalCents === null || pageFinal.totalCents !== read.total_cents)
+        finalRead &&
+        (finalRead.totalCents === null || finalRead.totalCents !== read.total_cents)
       ) {
-        return { ...reviewed, detail: 'total_unread', cartTotalCents: pageFinal.totalCents };
+        return { ...reviewed, detail: 'total_unread', cartTotalCents: finalRead.totalCents };
       }
-      const compared = pageFinal
+      const compared = finalRead
         ? cartForCompare(
-            pageFinal.cart,
-            pageFinal.totalCents,
-            pageFinal.taxCents,
-            pageFinal.feesCents,
-            pageFinal.currency,
+            finalRead.cart,
+            finalRead.totalCents,
+            finalRead.taxCents,
+            finalRead.feesCents,
+            finalRead.currency,
           )
         : cartForCompare(
             read.cart_read,
@@ -952,7 +956,7 @@ async function drivePlan(
           ...reviewed,
           detail: 'cart_mismatch',
           cartDifferences: differences,
-          cartTotalCents: pageFinal ? pageFinal.totalCents : read.total_cents,
+          cartTotalCents: finalRead ? finalRead.totalCents : read.total_cents,
         };
       }
     }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type AxNode, cartFromAx } from './cart-witness';
+import { type AxNode, cartFromAx, witnessCart } from './cart-witness';
+import type { PageWitnessPorts } from './page-witness';
 
 function row(label: string, value: string): AxNode {
   return {
@@ -98,5 +99,45 @@ describe('cartFromAx', () => {
     expect(seen.feesCents).toBeNull();
     expect(seen.totalCents).toBe(1000);
     expect(seen.currency).toBeNull();
+  });
+});
+
+const PAYEE = 'https://register.example-rec.test/class';
+
+function attached(page: {
+  url(): string;
+  accessibility?: { snapshot(): Promise<AxNode | null> };
+}): PageWitnessPorts {
+  return {
+    getCdpUrl: async () => 'ws://127.0.0.1/cdp',
+    connect: async () =>
+      ({
+        contexts: () => [{ pages: () => [page] }],
+        close: async () => undefined,
+      }) as Awaited<ReturnType<NonNullable<PageWitnessPorts['connect']>>>,
+  };
+}
+
+describe('witnessCart', () => {
+  it('a page with no accessibility reader is the payee and not a cart', async () => {
+    const seen = await witnessCart(attached({ url: () => PAYEE }), {
+      browserId: 'browser-1',
+      registrationUrl: PAYEE,
+      reported: null,
+    });
+    expect(seen.host).toBe('payee_host');
+    expect(seen.treeRead).toBe(false);
+    expect(seen.cart).toBeNull();
+  });
+
+  it('a reader that returns nothing is an empty cart', async () => {
+    const seen = await witnessCart(
+      attached({
+        url: () => PAYEE,
+        accessibility: { snapshot: async () => null },
+      }),
+      { browserId: 'browser-1', registrationUrl: PAYEE, reported: null },
+    );
+    expect(seen).toMatchObject({ host: 'payee_host', treeRead: true, cart: null, feesCents: null });
   });
 });
