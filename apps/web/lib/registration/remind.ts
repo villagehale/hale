@@ -52,8 +52,10 @@ async function windowForOpening(
   return row?.id ?? null;
 }
 
-/** Insert the watch, or return the one this family already has for the window. */
-async function armWatch(
+/** Insert the watch, or return the one this family already has for the window.
+ * The morning text goes out because the parent asked, whether or not the
+ * unsolicited ladder is lit. */
+export async function armWatch(
   database: Database,
   input: { familyId: string; parentUserId: string; windowId: string; sourceUrl: string; now: Date },
 ): Promise<string | null> {
@@ -166,19 +168,22 @@ async function armWatch(
 }
 
 /**
- * Arm the watch and return the model-written confirmation. Unclaimed when this
- * text is not a registration reminder, or when the live page has no opening
- * still ahead to stand the watch on.
+ * Arm the watch from the live page, without writing the confirmation. The
+ * handler speaks after this. The coach uses the same arm, and a catalog window
+ * when the live page has nothing still ahead.
  */
-export async function registrationReminderReply(
+export async function armLiveReminder(
   database: Database,
   input: LiveAnswerInput,
   ports: { lookup?: LiveCityLookup } = {},
-): Promise<{ claimed: true; reply: string | null } | { claimed: false }> {
-  if (!asksRegistrationReminder(input.body)) return { claimed: false };
+): Promise<
+  | { armed: true; town: string; opensFor: string; sourceUrl: string; sequenceId: string }
+  | { armed: false }
+> {
+  if (!asksRegistrationReminder(input.body)) return { armed: false };
   const resolved = await resolveLiveRegistration(database, input, ports);
   if (resolved?.status !== 'verified' || resolved.opensAt === null || resolved.opensFor === null) {
-    return { claimed: false };
+    return { armed: false };
   }
   const windowId = await windowForOpening(
     database,
@@ -191,7 +196,7 @@ export async function registrationReminderReply(
       { outcome: 'registration_reminder_unarmed', reason: 'no_window' },
       'registration reminder: the live opening was not stored',
     );
-    return { claimed: false };
+    return { armed: false };
   }
   const sequenceId = await armWatch(database, {
     familyId: input.familyId,
@@ -200,17 +205,33 @@ export async function registrationReminderReply(
     sourceUrl: resolved.sourceUrl,
     now: input.now,
   });
-  if (sequenceId === null) return { claimed: false };
-  const answer = reminderFacts(resolved.place.city, resolved.opensFor, resolved.sourceUrl);
+  if (sequenceId === null) return { armed: false };
+  return {
+    armed: true,
+    town: resolved.place.city,
+    opensFor: resolved.opensFor,
+    sourceUrl: resolved.sourceUrl,
+    sequenceId,
+  };
+}
+
+export async function registrationReminderReply(
+  database: Database,
+  input: LiveAnswerInput,
+  ports: { lookup?: LiveCityLookup } = {},
+): Promise<{ claimed: true; reply: string | null } | { claimed: false }> {
+  const armed = await armLiveReminder(database, input, ports);
+  if (!armed.armed) return { claimed: false };
+  const answer = reminderFacts(armed.town, armed.opensFor, armed.sourceUrl);
   const reply = await speak({
     purpose: 'rec_morning',
     language: input.language,
     facts: { answer, parentWords: input.body },
-    verbatim: [resolved.sourceUrl],
+    verbatim: [armed.sourceUrl],
   });
   if (!reply) {
     console.error(
-      { outcome: 'registration_reminder_unwritten', sequenceId },
+      { outcome: 'registration_reminder_unwritten', sequenceId: armed.sequenceId },
       'registration reminder: armed, no model-written confirmation',
     );
   }

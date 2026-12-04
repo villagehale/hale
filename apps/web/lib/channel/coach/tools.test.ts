@@ -138,6 +138,7 @@ function harness(
   teenChildIds: ReadonlySet<string> = new Set(),
   offered: readonly OfferedCandidate[] = [],
   pendingIdentical?: ChannelDraftPort['pendingIdentical'],
+  parentWords?: string,
 ): Harness {
   const port = fakePort(pendingIdentical);
   const audit: unknown[] = [];
@@ -154,6 +155,7 @@ function harness(
     spots: null,
     onDraft: (actionId) => minted.push(actionId),
     now: NOW,
+    ...(parentWords ? { parentWords } : {}),
   });
   return {
     tools,
@@ -491,6 +493,25 @@ describe('propose_calendar_add', () => {
     });
     expect(h.port.drafts).toEqual([]);
     expect(h.minted).toEqual([]);
+  });
+
+  it('refuses a Thursday draft when this message named Saturday', async () => {
+    const h = harness(
+      [scheduleEvent()],
+      new Set(),
+      [],
+      undefined,
+      'yes, the Saturday parent and child swim sounds good',
+    );
+    await expect(
+      h.call('propose_calendar_add', {
+        title: 'Parent & Tot Leisure swim',
+        date: '2026-12-10',
+        time: '10:00',
+        weekday: 'thu',
+      }),
+    ).rejects.toThrow(/Saturday/i);
+    expect(h.port.drafts).toEqual([]);
   });
 
   it('drafts an add from a family-local date and time', async () => {

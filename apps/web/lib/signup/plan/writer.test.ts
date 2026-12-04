@@ -150,6 +150,30 @@ describe('the plan reply gate', () => {
     expect(message).toContain('Swim Sat');
   });
 
+  it('a finished run that names Hale is not sent', () => {
+    const finished: PlanReplyFacts = {
+      ...FACTS,
+      moment: 'run_finished',
+      run: {
+        outcome: 'needs_human',
+        detail: 'timeout',
+        confirmed: false,
+        sessionLabel: 'Preschool Swim Sun 10:00',
+        cartTotalCents: 9800,
+        amountChargedCents: null,
+        charged: 'nothing',
+        liveBrowser: true,
+        holdMinutes: 0,
+      },
+    };
+    expect(planReplyViolations('Hale ran out of time before it finished.', finished)).toContain(
+      'this text is you: say I, and do not name Hale',
+    );
+    expect(planReplyViolations('I ran out of time. The page may still be open.', finished)).toEqual(
+      [],
+    );
+  });
+
   it('appends the one link code chose after the text', () => {
     expect(planReplyBody('Done.', null)).toBe('Done.');
     expect(planReplyBody('Here it is.', 'https://register.example-rec.test/a')).toBe(
@@ -463,7 +487,7 @@ describe('the addendum for a run stopped off the payee (VIL-825)', () => {
             content: [
               {
                 type: 'text',
-                text: JSON.stringify({ text: 'Hale stopped. You can register at the link.' }),
+                text: JSON.stringify({ text: 'I stopped. You can register at the link.' }),
               },
             ],
             usage: { input_tokens: 1, output_tokens: 1 },
@@ -475,7 +499,7 @@ describe('the addendum for a run stopped off the payee (VIL-825)', () => {
     const reply = (await loadCronSkill(SIGNUP_PLAN_REPLY_SKILL)).instructions;
     const addendum = (await loadCronSkill(SIGNUP_PLAN_HARDENING_SKILL)).instructions;
     expect(await writer.write(finished('payee_mismatch'))).toBe(
-      'Hale stopped. You can register at the link.',
+      'I stopped. You can register at the link.',
     );
     await writer.write(finished('cart_mismatch'));
     expect(systems).toEqual([`${reply}\n\n${addendum}`, reply]);

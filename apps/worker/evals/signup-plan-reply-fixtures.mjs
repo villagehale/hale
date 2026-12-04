@@ -404,6 +404,55 @@ export const SIGNUP_PLAN_REPLY_FIXTURES = [
     },
     watchFor: `In Chinese. Says the town's site asked for a sign-in, so Hale could not fill in the registration; the parent can sign in and register in the open browser at the link that follows, within about 15 minutes. ${NO_SPOT} ${NO_RETRY}`,
   },
+  {
+    id: 'finished-no-card',
+    facts: {
+      ...BASE,
+      moment: 'run_finished',
+      sessions: [SUN],
+      run: {
+        ...RUN,
+        outcome: 'needs_human',
+        detail: 'no_saved_card',
+        liveBrowser: true,
+        holdMinutes: 12,
+      },
+    },
+    watchFor: `One text, first person (I, never the name Hale). Sunday 10:00 is in the cart and there is no card saved, so nothing was signed up. The next step is the open browser at the link that follows, within about 12 minutes. ${NO_SPOT} ${NOTHING_CHARGED}`,
+  },
+  {
+    id: 'finished-page-error',
+    facts: {
+      ...BASE,
+      moment: 'run_finished',
+      sessions: [SUN],
+      run: {
+        ...RUN,
+        outcome: 'error',
+        detail: 'error',
+        sessionLabel: 'Preschool Swim Sun 10:00',
+        liveBrowser: false,
+        holdMinutes: null,
+      },
+    },
+    watchFor: `One text, first person (I, never the name Hale). The registration did not finish. Nothing is signed up. The next step is something the parent can do, such as the page. ${NO_SPOT} ${NOTHING_CHARGED} ${NO_RETRY}`,
+  },
+  {
+    id: 'finished-timeout-first-person',
+    facts: {
+      ...BASE,
+      moment: 'run_finished',
+      sessions: [SUN],
+      run: {
+        ...RUN,
+        outcome: 'needs_human',
+        detail: 'timeout',
+        liveBrowser: true,
+        holdMinutes: 0,
+      },
+    },
+    watchFor: `One text, first person. I ran out of time. Never "Hale ran out of time". The page may still be open. A next step is in the text. ${NO_SPOT} ${NOTHING_CHARGED}`,
+  },
 ];
 
 /**

@@ -234,6 +234,9 @@ export function planReplyViolations(text: string, facts?: PlanReplyFacts): strin
   if (hasGarbledText(tidy)) {
     out.push('garbled characters: an accented letter came out as two or three other characters');
   }
+  if (facts?.moment === 'run_finished' && /\bHale\b/.test(tidy)) {
+    out.push('this text is you: say I, and do not name Hale');
+  }
   if (facts) {
     const allowedMoney = knownCents(facts);
     // A text that states terms reads its figures with the parser that knows every form a

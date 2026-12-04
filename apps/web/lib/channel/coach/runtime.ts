@@ -144,7 +144,9 @@ import {
 import { registrationPreflightEnabled } from '~/lib/signup/terms/flag';
 import { traceAgentRun } from '~/lib/telemetry/langfuse';
 import { attachLinks, linkRef } from './activity-links';
+import { armRegistrationMorning } from './arm-morning';
 import { augmentCoachSkillForAutonomySwitchOff } from './autonomy-switch-off-tool';
+import { bubbleLengthViolations } from './bubble-length';
 import { augmentCoachSkillForBubbles, katReplyEnabled } from './bubbles';
 import {
   type CalendarYesFact,
@@ -374,6 +376,8 @@ export interface ChannelCoachPorts {
     planTier?: PlanTier,
     /** VIL-792: the page's own occasion the turn asked about; the router records it. */
     onPhotoDate?: (offer: PhotoDateOffer) => void,
+    /** The registration morning this turn armed, so the reply may say the text is coming. */
+    onRegistrationMorning?: () => void,
   ): RegisteredTool[];
   /**
    * WHAT OTHER FAMILIES NEARBY SAID about one of the activities this turn offered, or
@@ -1052,6 +1056,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               const startedAt = Date.now();
               // A fresh tool set per turn: the two-draft cap is a closure inside it, so a
               // reused set would spend this text's budget on the last one's.
+              let registrationMorningArmed = false;
               const builtTools = ports.buildTools(
                 turnForTools,
                 (actionId) => draftedActionIds.push(actionId),
@@ -1082,6 +1087,9 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 familyContext.planTier,
                 (offer) => {
                   photoDateOffer = offer;
+                },
+                () => {
+                  registrationMorningArmed = true;
                 },
               );
               // VIL-439 (T18): no inbox, memory or Gmail tools in a group, and calendar reads
@@ -1187,10 +1195,23 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                     ? skillForTurn.instructions.slice(prefix.length + 2)
                     : '';
               const systemExtras = extraText.length > 0 ? [extraText] : undefined;
-              const skillForAgent =
+              const skillForAgentBase =
                 systemExtras !== undefined
                   ? { ...skillForTurn, instructions: prefix }
                   : skillForTurn;
+              // The morning verb is listed only while kat-reply is lit, so a dark
+              // turn's tool grammar, and the recordings keyed on it, stay put.
+              const skillForAgent = katReplyLit
+                ? {
+                    ...skillForAgentBase,
+                    meta: {
+                      ...skillForAgentBase.meta,
+                      tools: skillForAgentBase.meta.tools.includes('arm_registration_morning')
+                        ? skillForAgentBase.meta.tools
+                        : [...skillForAgentBase.meta.tools, 'arm_registration_morning'],
+                    },
+                  }
+                : skillForAgentBase;
               // Every tool call writes its audit row before its handler runs, so a write
               // here means a tool has acted this turn and the loop must not run again.
               let toolActed = false;
@@ -1536,9 +1557,68 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 }
               }
               const nearby = await nearbyRead;
-              // VIL-434: the model's answer goes out whole. Length is the model's judgment
-              // (the skill, or a rewrite the model chooses). Code does not cut it, and it
-              // does not call a shorten pass because a sentence ran past two segments.
+              // Length is another attempt, not a cut and not a stock line. The converse
+              // lane stays as it is: thinking on, the same ceiling. A bubble past two
+              // phone lines is not sent.
+              let outbound = spoken;
+              if (katReplyLit && !noticeReady) {
+                for (let pass = 0; pass < 2; pass += 1) {
+                  const problems = bubbleLengthViolations(outbound);
+                  if (problems.length === 0) break;
+                  const hard = problems.some((problem) => problem.hard);
+                  if (pass === 1 && !hard) break;
+                  const next = await ports.runAgent({
+                    skill: {
+                      ...skillForAgent,
+                      meta: { ...skillForAgent.meta, tools: [] },
+                    },
+                    ...(systemExtras ? { systemExtras } : {}),
+                    context: {
+                      ...coachContext,
+                      rejectedLastAttempt: [
+                        ...rejectedLastAttempt,
+                        ...problems.map((problem) => problem.note),
+                      ],
+                      shortenThis: outbound,
+                    },
+                    tools: [],
+                    client: ports.client(),
+                    maxSteps: 2,
+                    maxTokens: MAX_TOKENS,
+                    strictTools: false,
+                    toolContext: { familyId: turn.familyId, actor: turn.parentUserId },
+                    guardDeps,
+                    ...(turnSignal ? { signal: turnSignal } : {}),
+                  });
+                  if (next.answer) outbound = next.answer;
+                  if (next.usage && result.usage) {
+                    result.usage = {
+                      promptTokens: result.usage.promptTokens + next.usage.promptTokens,
+                      completionTokens: result.usage.completionTokens + next.usage.completionTokens,
+                      cacheReadTokens: result.usage.cacheReadTokens + next.usage.cacheReadTokens,
+                      cacheCreationTokens:
+                        result.usage.cacheCreationTokens + next.usage.cacheCreationTokens,
+                    };
+                  }
+                }
+                if (
+                  outbound !== spoken &&
+                  handedOverFind &&
+                  attachLinks(outbound, findPages).urls.length === 0 &&
+                  !bubbleLengthViolations(spoken).some((problem) => problem.hard)
+                ) {
+                  outbound = spoken;
+                }
+                if (bubbleLengthViolations(outbound).some((problem) => problem.hard)) {
+                  await ports.recordRun(record('failed'));
+                  throw failed(
+                    'channel coach: reply longer than two phone lines',
+                    undefined,
+                    nothingWritten(),
+                  );
+                }
+              }
+              // VIL-434: the model's answer goes out whole. Code does not slice it.
               const smsArgs = {
                 children,
                 now,
@@ -1554,8 +1634,8 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               // A lit turn's reply breaks between bubbles and nowhere else. A Gmail draft
               // notice is a receipt to read, so it is one bubble.
               const reply = bubblesLit
-                ? joinReplyBubbles(toSmsBubbles(spoken, { ...smsArgs, bubbles: !noticeReady }))
-                : toSmsReply(spoken, smsArgs);
+                ? joinReplyBubbles(toSmsBubbles(outbound, { ...smsArgs, bubbles: !noticeReady }))
+                : toSmsReply(outbound, smsArgs);
               await ports.recordRun(record('completed'));
               const card = experienceCard as ExperienceCardIntent | null;
               const capabilityNotes: CapabilityNotes | null =
@@ -1566,6 +1646,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 planOffer,
                 activityPromise,
                 spotWatch,
+                ...(registrationMorningArmed ? { registrationMorning: true as const } : {}),
                 capabilityNotes,
                 // A Gmail draft notice replaces the answer, and the offer's text with it.
                 signupOffers: noticeReady ? [] : signupOffers,
@@ -1837,6 +1918,7 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
       onSignupOffer,
       planTier,
       onPhotoDate,
+      onRegistrationMorning,
     ) => {
       const listJournal = createGroupListJournal();
       const factReader: FactReader =
@@ -1865,6 +1947,20 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
       ];
       return buildChannelCoachTools({
         familyId: turn.familyId,
+        parentWords: turn.body,
+        registrationMorning:
+          turn.audience === 'direct' && onRegistrationMorning
+            ? {
+                arm: () =>
+                  armRegistrationMorning(database, {
+                    familyId: turn.familyId,
+                    parentUserId: turn.parentUserId,
+                    body: turn.body,
+                    now: turn.now,
+                  }),
+                onArmed: onRegistrationMorning,
+              }
+            : null,
         planTier,
         familyCountry,
         reader: channelScheduleReader(database, turn.now),

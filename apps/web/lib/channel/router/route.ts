@@ -3650,6 +3650,8 @@ async function composeReconciledReply(
             // "I'm watching that class" is refused as an unbacked registration claim and
             // rewritten away, while the row it names is one send from existing.
             result.spotWatch ? ('spot_watch' as const) : null,
+            // The registration morning this turn armed because the parent asked.
+            result.registrationMorning ? ('registration_watch' as const) : null,
           ].filter((kind) => kind !== null),
         ),
       },

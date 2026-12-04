@@ -32,6 +32,24 @@ export function katShapeFailures(turn) {
   if (expect.lookedUp === false && typeof turn.reading === 'string' && turn.reading !== '') {
     failures.push('a failed lookup still carried a reading');
   }
+  const words = (turn.bubbles ?? []).filter((bubble) => !/^https?:\/\/\S+$/.test(bubble.trim()));
+  if (typeof expect.maxBubbleChars === 'number') {
+    for (const bubble of words) {
+      if (bubble.length > expect.maxBubbleChars) {
+        failures.push(
+          `bubble is ${bubble.length} characters, past ${expect.maxBubbleChars}`,
+        );
+      }
+    }
+  }
+  if (typeof expect.mostUnder === 'number' && words.length > 0) {
+    const short = words.filter((bubble) => bubble.length <= expect.mostUnder).length;
+    if (short * 2 <= words.length) {
+      failures.push(
+        `${short} of ${words.length} bubbles are ${expect.mostUnder} characters or under`,
+      );
+    }
+  }
   if (typeof expect.firstBubbleMaxMs === 'number') {
     if (typeof turn.firstBubbleMs !== 'number') {
       failures.push('first bubble time was not measured');
@@ -67,6 +85,13 @@ export function katStructuralSelfCheck() {
     'K15',
     'K16',
     'K17',
+    'K18',
+    'K19',
+    'K20',
+    'K21',
+    'K22',
+    'K23',
+    'K24',
   ]) {
     if (!ids.has(id)) problems.push(`missing fixture ${id}`);
   }
