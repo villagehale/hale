@@ -41,6 +41,8 @@ import {
   TURN_EXPIRED_UNANSWERED,
 } from '~/lib/channel/config';
 import type { ChannelMessageReceivedJob } from '~/lib/channel/inbound-route';
+import { finishLinqIntakeEvent } from '~/lib/channel/linq/intake-event';
+import { type LinqIntakeTurnJob, linqIntakeTurnPayloadSchema } from '~/lib/channel/linq/intake-job';
 import type { LoopMessage } from '~/lib/channel/types';
 import { POLICY_VERSION } from '~/lib/consent';
 import { bindInboundQueue } from '~/lib/cron/singleton-fetch';
@@ -191,6 +193,19 @@ export interface DrainHandlers {
    * the ledger, so a retry re-reads it rather than losing it. Injected so the drain
    * loop is testable without a transport, a model, or a db. */
   channelMessage: (job: ChannelMessageReceivedJob) => Promise<void>;
+  /**
+   * VIL-945 — a Linq delivery the webhook only stored. Same queue as
+   * channelMessage, a different payload. Optional so a drain test that never
+   * fetches one can omit it. A job that arrives without it throws, which
+   * retries, rather than dropping the text.
+   */
+  linqIntake?: (job: LinqIntakeTurnJob) => Promise<void>;
+  /**
+   * Close the stored event when that turn spent every retry. Sends nothing.
+   * Optional: a missing one is logged `skipped_not_configured` and the dead
+   * letter still completes.
+   */
+  linqIntakeDead?: (job: LinqIntakeTurnJob) => Promise<void>;
   /**
    * The ids of the texts folded into an inbound turn (router/burst.ts), read when that
    * turn dead-letters. Their own jobs already stopped at `folded`, so the dead letter's
@@ -395,6 +410,22 @@ async function processChannelMessageJob(
   deps: DrainDeps,
   job: { id: string; data: unknown },
 ): Promise<'processed' | 'dropped'> {
+  const intake = linqIntakeTurnPayloadSchema.safeParse(job.data);
+  if (intake.success) {
+    if (!deps.handlers.linqIntake) {
+      deps.log.error(
+        {
+          queue: CHANNEL_MESSAGE_RECEIVED_QUEUE,
+          jobId: job.id,
+          outcome: 'linq_intake_unwired',
+        },
+        'drain: linq intake handler is not configured',
+      );
+      throw new Error('drain: linq intake handler is not configured');
+    }
+    await deps.handlers.linqIntake(intake.data);
+    return 'processed';
+  }
   const parsed = channelMessageReceivedPayloadSchema.safeParse(job.data);
   if (!parsed.success) {
     deps.log.error(
@@ -479,6 +510,45 @@ async function processExpiredTurnJob(
   deps: DrainDeps,
   job: { id: string; data: unknown },
 ): Promise<'processed' | 'dropped'> {
+  const intake = linqIntakeTurnPayloadSchema.safeParse(job.data);
+  if (intake.success) {
+    // The same ceiling as a conversation turn, and the same trade: send nothing.
+    // Closing the event lets the first-reply sweep answer with the model, still
+    // inside quiet hours and opt-out. This job does not text the parent.
+    deps.log.error(
+      {
+        queue: CHANNEL_MESSAGE_RECEIVED_DLQ,
+        jobId: job.id,
+        eventId: intake.data.event_id,
+        outcome: TURN_EXPIRED_UNANSWERED,
+      },
+      'drain: inbound turn ran out of retries — the parent was never answered',
+    );
+    if (!deps.handlers.linqIntakeDead) {
+      deps.log.error(
+        {
+          queue: CHANNEL_MESSAGE_RECEIVED_DLQ,
+          jobId: job.id,
+          page: 'skipped_not_configured',
+        },
+        'drain: expired linq intake was not closed — linqIntakeDead is not configured',
+      );
+    } else {
+      try {
+        await deps.handlers.linqIntakeDead(intake.data);
+      } catch (err) {
+        deps.log.error(
+          {
+            queue: CHANNEL_MESSAGE_RECEIVED_DLQ,
+            jobId: job.id,
+            err: err instanceof Error ? err.name : 'unknown',
+          },
+          'drain: expired linq intake close threw — the dead letter still completes',
+        );
+      }
+    }
+    return 'dropped';
+  }
   const parsed = channelMessageReceivedPayloadSchema.safeParse(job.data);
   deps.log.error(
     {
@@ -1069,6 +1139,16 @@ export async function runDrainCron(options: DrainOptions = {}): Promise<DrainSum
               buildDispatchPorts(db(), { channels, renderer: loopTemplateRenderer }),
             ).then(() => undefined),
           channelMessage: (job) => routeInboundChannelMessage(db(), job),
+          // Loaded when a job arrives. drain.ts is imported for a constant by
+          // routes that never see a Linq turn, and a static import of the door
+          // pulls the intake graph into those routes. It also binds
+          // routeInboundText before a door test can replace it.
+          linqIntake: async (job) => {
+            const { runPersistedLinqIntake } = await import('~/lib/channel/linq/intake-turn');
+            const { linqInboundDeps } = await import('~/lib/channel/linq/deps');
+            return runPersistedLinqIntake(db(), job, linqInboundDeps());
+          },
+          linqIntakeDead: (job) => finishLinqIntakeEvent(db(), job.event_id, new Date()),
           foldedInto: ({ familyId, channelMessageId }) =>
             foldedMemberIds(db(), { familyId, anchorId: channelMessageId }),
           deepResearch: (job) => keepPromiseNow(db(), job).then(() => undefined),
