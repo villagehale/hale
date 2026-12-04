@@ -202,4 +202,38 @@ describe('intake answers a new Toronto family from the live page (VIL-943)', () 
     expect(searches()).toBe(0);
     expect(outcome).toEqual({ status: 'nothing_to_answer' });
   });
+
+  it('retries an AI line when the lookup does not finish and the city flag is on', async () => {
+    vi.stubEnv('INTAKE_LIVE_REG_CITY_ENABLED', 'true');
+    const lookup = vi.fn(async (): Promise<CityLookup> => ({ status: 'retry', reason: 'timeout' }));
+    const { client, searches } = programDatesClient();
+    const outcome = await createIntakeAnswerComposer(client, async () => null, {
+      database: db.database,
+      lookup,
+    }).compose(ask);
+
+    expect(lookup).toHaveBeenCalledOnce();
+    expect(searches()).toBe(0);
+    expect(outcome.status).toBe('answered');
+    if (outcome.status !== 'answered') return;
+    expect(outcome.body).not.toMatch(/not posted/i);
+    expect(outcome.body.length).toBeGreaterThan(0);
+  });
+
+  it('asks which part of Toronto when the city is known and no postal is', async () => {
+    vi.stubEnv('INTAKE_LIVE_REG_CITY_ENABLED', 'true');
+    const lookup = vi.fn(async (): Promise<CityLookup> => ({ status: 'retry', reason: 'unused' }));
+    const { client, searches } = programDatesClient();
+    const outcome = await createIntakeAnswerComposer(client, async () => null, {
+      database: db.database,
+      lookup,
+    }).compose({ ...ask, postalCode: null, city: 'Toronto' });
+
+    expect(lookup).not.toHaveBeenCalled();
+    expect(searches()).toBe(0);
+    expect(outcome.status).toBe('answered');
+    if (outcome.status !== 'answered') return;
+    expect(outcome.body).toMatch(/which part/i);
+    expect(outcome.body).not.toMatch(/not posted/i);
+  });
 });

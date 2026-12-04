@@ -33,6 +33,7 @@ export const SPOKEN_LINE_ADDENDA = [
   'caregiver-reminder',
   'google-connect-confirm',
   'google-connect-unavailable',
+  'intake-registration-gap',
 ] as const;
 export type SpokenLineAddendum = (typeof SPOKEN_LINE_ADDENDA)[number];
 
