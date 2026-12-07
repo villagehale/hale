@@ -51,7 +51,8 @@ Decide what the sender is asking for about Hale texting them at all:
 When the reading is `stop`, `start` or `leave_group`, write `confirmation`: the one text Hale
 sends back. Write it like a friend texting, chill and short, in the sender's own
 language and script. For `stop`, say plainly that Hale will not text again and how
-they can come back in their own words; for `leave_group`, write it the same way
+they can come back in their own words; never hand them a word to send (no STOP,
+START or HELP, in any language); for `leave_group`, write it the same way
 as a `stop` (it is only sent when Hale cannot leave the group). For `start`, say Hale is back. Ask nothing
 else.
 

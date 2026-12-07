@@ -77,4 +77,21 @@ describe('#868 opt-out reader: one retry, then null', () => {
     });
     expect(calls).toBe(2);
   });
+
+  it('VIL-952: reads again when the confirmation hands over a keyword, and never sends one', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const keyword = {
+      value: { ...STOP.value, confirmation: 'No problem. If you want me back, just text START.' },
+    };
+    forceToolJson.mockResolvedValueOnce(keyword).mockResolvedValueOnce(STOP);
+    const reader = createOptOutReader({} as never);
+    expect((await reader.read({ text: 'leave me be', language: null }))?.confirmation).toBe(
+      'Okay, done.',
+    );
+    forceToolJson.mockReset();
+    forceToolJson.mockResolvedValue(keyword);
+    const twice = await reader.read({ text: 'leave me be', language: null });
+    expect(twice?.intent).toBe('stop');
+    expect(twice?.confirmation).toBe('');
+  });
 });
