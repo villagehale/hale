@@ -2318,6 +2318,16 @@ function weekdaysOfDates(slots: readonly string[], now: Date | undefined): strin
       const month = MONTHS.indexOf((match[1] ?? '').toLowerCase());
       const day = Number(match[2]);
       if (month < 0 || day < 1 || day > 31) continue;
+      // "Thu Oct 8" already names its day, so the calendar year is not a second one.
+      const at = match.index ?? 0;
+      const around = slot.slice(Math.max(0, at - 16), at + match[0].length + 16);
+      if (
+        /\b(?:mon|tue|tues|wed|wednes|thu|thur|thurs|fri|sat|satur|sun|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/iu.test(
+          around,
+        )
+      ) {
+        continue;
+      }
       let date = new Date(Date.UTC(today.getUTCFullYear(), month, day, 12));
       if (date.getTime() < today.getTime() - 60 * 86_400_000) {
         date = new Date(Date.UTC(today.getUTCFullYear() + 1, month, day, 12));

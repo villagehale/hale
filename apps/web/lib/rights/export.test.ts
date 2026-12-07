@@ -255,43 +255,47 @@ function fakeDb(args: {
     if (which === 14) return { from: () => ({ where: consentsWhere }) };
     if (which === 15) return { from: () => ({ where: optInsWhere }) };
     if (which === 16) return { from: () => ({ where: goingCountOptInsWhere }) };
+    // The household's emergency contact, one row or none.
+    if (which === 17) {
+      return { from: () => ({ where: () => ({ limit: vi.fn().mockResolvedValue([]) }) }) };
+    }
     // The four memory reads (facts, episodes, workstreams, commitments), empty here;
     // export.pglite.test.ts covers their content against real Postgres.
-    if (which >= 17 && which <= 20) {
+    if (which >= 18 && which <= 21) {
       return { from: () => ({ where: () => ({ orderBy: vi.fn().mockResolvedValue([]) }) }) };
     }
     // How often each workstream was written, from the audit trail; none here.
-    if (which === 21) {
+    if (which === 22) {
       return { from: () => ({ where: () => ({ groupBy: vi.fn().mockResolvedValue([]) }) }) };
     }
     // The household section (export-household.ts): the calendar, the shared threads,
     // this family's seats and the group lists; export-household.pglite.test.ts covers
     // the content.
-    if (which === 22) return { from: () => ({ where: householdOrderedWhere }) };
-    if (which === 23)
+    if (which === 23) return { from: () => ({ where: householdOrderedWhere }) };
+    if (which === 24)
       return { from: () => ({ leftJoin: () => ({ where: householdOrderedWhere }) }) };
-    if (which === 24) return { from: () => ({ where: seatsWhere }) };
-    if (which === 25)
+    if (which === 25) return { from: () => ({ where: seatsWhere }) };
+    if (which === 26)
       return { from: () => ({ leftJoin: () => ({ where: householdOrderedWhere }) }) };
     // The requester's own section (export-requester.ts): their language settings, their
     // 1:1 thread, their language changes, consent rows, connections, calendar mirrors,
     // private asides, stored claim verdicts and billing notices; export.pglite.test.ts,
     // export-household.pglite.test.ts, group-private-aside.pglite.test.ts and
     // billing/notices/export.pglite.test.ts cover the content.
-    if (which === 26) return { from: () => ({ where: requesterWhere }) };
-    if (which === 27) {
+    if (which === 27) return { from: () => ({ where: requesterWhere }) };
+    if (which === 28) {
       return { from: () => ({ innerJoin: () => ({ where: requesterOrderedWhere }) }) };
     }
-    if (which >= 28 && which <= 30) return { from: () => ({ where: requesterOrderedWhere }) };
-    if (which === 31) {
+    if (which >= 29 && which <= 31) return { from: () => ({ where: requesterOrderedWhere }) };
+    if (which === 32) {
       return { from: () => ({ innerJoin: () => ({ where: requesterOrderedWhere }) }) };
     }
-    if (which === 32 || which === 34) return { from: () => ({ where: requesterOrderedWhere }) };
-    if (which === 33) {
+    if (which === 33 || which === 35) return { from: () => ({ where: requesterOrderedWhere }) };
+    if (which === 34) {
       return { from: () => ({ innerJoin: () => ({ where: requesterOrderedWhere }) }) };
     }
     // VIL-715: what each registration ask showed and bound; none here.
-    if (which === 35) return { from: () => ({ where: requesterOrderedWhere }) };
+    if (which === 36) return { from: () => ({ where: requesterOrderedWhere }) };
     throw new Error(`assembleFamilyExport fake: unexpected select #${which}`);
   });
 
