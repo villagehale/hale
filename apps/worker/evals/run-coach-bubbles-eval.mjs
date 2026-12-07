@@ -358,6 +358,7 @@ async function main() {
       ? { weekRead: turn.weeks.map(({ weekStart, result }) => ({ weekStart, ...result })) }
       : {}),
     drafted: fixture.draftedWhen ?? null,
+    ...(fixture.transcript ? { thread: fixture.transcript } : {}),
     ...(fixture.web ? { web: fixture.web } : {}),
     ...(turn.guidance.length > 0 ? { guidance: turn.guidance } : {}),
   });

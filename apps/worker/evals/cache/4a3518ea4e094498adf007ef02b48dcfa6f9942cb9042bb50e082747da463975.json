@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_zm4Wa4aLHK24xdIPg_zPuQw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_17587758512868910168",
+        "name": "search_village",
+        "input": {},
+        "_gemini_signature": "EtIJCs8JAVjVB3uQELa4tRzQqbAJX5qoto5JCzzghG9D3qYVfePrBHu5jy6OEKY8/rpR87nHE10onIAMWoadCCPrcmK88N6IwxTBpp40g7otBwurJ062gRZ5VZJ71y79l9/oivVihqNrE5ESRT7T6gOdEYTaIY/iX88lb/97Cqz6p86mCDpk0CcwSoAV8c1IS6vSjZs2S4qht+qOvWVVBxRmobtsdTJAzxN0NWWsrEAo56MkDDVdcY58FsaqFngumQt49Ab7oSJUwvJHA4ofJGbPGxuqS0Qyx6/SIoZJRxSdLaLtnT9D5yYw9VWBRShleLIBcIUQQKMK32IY5Da482/kong/BtOYB80BSG7pHapjveU3qCCJUTBvlSFmeq+0+oUO5pXnKNmfc2MoKE8kdM28og29hedlVYGL7J7rWcLsy6WjJCUeeAKWBGWNc41lZfflXvLjjlbRpx4PZbk9uFZkuXHWSG/gsMSsjwO+xqQqv1qWRvkoawdiDzj8LJcXdKRM6oUwH7VZpyr5IM9Iio4qGLrDoEaDd1jUlJXOcKqCFXLr8KnUmjdYHQBq5bURbh4J3NL4lsfWA1d5hfmQQKSB0fr+Iu7ZHkYhxdpQo/7fCWXbQ0RvyUOnpEtSKS6w6Q0s92bSijAv6XXjymQmCc8/lZ1fPQQNCGfEJ0Q415JG+hXInPR69ou3wGr+I4+hecEZ4o+3AFk2gficBz5uRoiXsIM1qLB8uPHcD9lx6SofuzHNLaOm7Pt0Rt7STWtTQfq94EzGIJFCUUXzeTUl9uUrxDKRWFIQPkxhGteXc+FYY5mqcO3ItNoicpQwEYX/tFiBANc579L0fRVikhyULQ4AOkcyxVF5BT6xVoqsUP/ggTAH/xFo035qI3NTlx/wGeYlxkxW2EM3Ic2xYxFMECaaYvWcpR1QSVTOAPmmDpgp33cOzvgDJkJHbK1+8VLktxrWLsj5u26dJzSYeB5klUTX1KnzGSVQekKJ2dvLsEOj+7MEbk50aUbYGcxkXH2FopVJEZ1KOCIh51+cyt+O+KaPf+s1lFvc/noEW1YlG8fomAw5IGVXIOnrgXcDcyfslbgZ0zrp41x4q07Z2Qm53HEosVAxybyDjEk2pBnSntPEFTDfPLemJRWmhLnizidu4WWRKR1nPSW/yRHWgJx8QcG42YTALPTJVCQZSNgh7ICj/V+iIo0vN3HC4rge0eHvXbCWAIShUr7TTub6VMkikrnGcqdaFJozTqosqB/F+KprulrV+ZtKHfGXwz93JbcBNM044xgTWkO8V/k7W6u++XoPqXPsy1WC5VkAEihkkN2CQGooyoDkL7gQ7+U+D/ZF00UnvAPmKr04ZdS2fbq0P9cHR5SUdNjyLgO+IK+dGM5BtdKHymZyRka+rPmBfePPaWz/YbI8A0ZdQUM7qNYq6TPnAo7JOr7H/DTbkLgSAAOa9uMQTsKyLaEKUAFYFB1dvJbVe1RYlrAaynvsEVjeO9lcMAjPP7/6RbGOOkgDXqnHTklBjhGl5rl4NG6kKZEMswszwQeiIkFOS6FBFtXZv8ErqFD3CWnHefSoZXj975d6a4jZHxLVZ6YvTw/Fq4+ZltcXFJccz/oR+w52ynP4a2wEG4Zi79L5jeNSOKQ2m4+rS+EGTA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 19153,
+      "output_tokens": 292,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

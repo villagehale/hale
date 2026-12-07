@@ -724,12 +724,12 @@ describe('toSmsBubbles', () => {
     ).toEqual(['Lights and a market.', PAGE.url]);
   });
 
-  it('appends the plan offer to the last bubble', () => {
+  it('sends the plan offer as the last bubble, on its own (Kat reference)', () => {
     const raw = 'Try a gradual fade.\n\nStart at bedtime.';
 
     expect(
       toSmsBubbles(raw, { children: [], now: NOW, planOffer: OFFER_LINE, bubbles: true }),
-    ).toEqual(['Try a gradual fade.', 'Start at bedtime. Want me to send the full plan?']);
+    ).toEqual(['Try a gradual fade.', 'Start at bedtime.', 'Want me to send the full plan?']);
   });
 
   it('sends the offer once when the model wrote it as its own last bubble', () => {
@@ -737,10 +737,10 @@ describe('toSmsBubbles', () => {
 
     expect(
       toSmsBubbles(raw, { children: [], now: NOW, planOffer: OFFER_LINE, bubbles: true }),
-    ).toEqual(['Try a gradual fade. Want me to send the full plan?']);
+    ).toEqual(['Try a gradual fade.', 'Want me to send the full plan?']);
   });
 
-  it('reads the nearby naming check across every bubble and appends the count to the last', () => {
+  it('reads the nearby naming check across every bubble and sends the count as its own last bubble', () => {
     const nearby = {
       clause: '3 families near you say Riverdale storytime is worth it.',
       title: 'Riverdale storytime',
@@ -750,7 +750,8 @@ describe('toSmsBubbles', () => {
 
     expect(toSmsBubbles(raw, { children: [], now: NOW, nearby, bubbles: true })).toEqual([
       'Riverdale storytime runs Saturdays at 10.',
-      'It fills up fast. 3 families near you say Riverdale storytime is worth it.',
+      'It fills up fast.',
+      '3 families near you say Riverdale storytime is worth it.',
     ]);
   });
 

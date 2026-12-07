@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_VHAWa77cEIClytMPu9P-2AQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Yes, 2am wakings are common around 20 months.\n\nKeep check-ins brief in the dark and lay them back down with one calm phrase.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2530,
+      "output_tokens": 442,
+      "cache_read_input_tokens": 16765,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

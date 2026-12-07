@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_om8Wa8_XJavHxdIPoOfFsAc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Ordering diapers is past me.",
+        "citations": null,
+        "_gemini_signature": "EsgLCsULAVjVB3vFLSAtbUBe+u39kFvH7E49uNqY/zrL9o/ZK5DiMbjurOUB5xPeEiqIkLZZTqYMB+8nYOID+mn5e4AdYu6kkHYj83a6mH4P6RqsKjoJYmrEQG88n//aeoplKo2m8e0bFWnlc/UUTQF0J76ZhXUggt1Vdk3QhLfhWl9u7IkcfuuxSMGsYPZwvFdpFgZgRWx3smFL2yxV5ZsxF7GNY5Pvr9rqmK7NHf0Xder5APf4H5JDcZgCw2JQ8Yy8eujWzxIDblWxj/EE+DL+FJkF50f3pEeR4pHPSLx/UzNPce2SbHWSz8189l0qmbSLEU/yDhON/fxob8zUAISE8DKPku4DsDpEaRhqWu23iZizMThyEJPutmeK2Iv5v0W1D1mpTXW8pbIM2q4SUXMCjoK/nq6VEkUxa9U2Aah+fHJwMTdC7+LOnpHygL0S9td7gXnOLCTJECq6Qf+JvTQ8KgjELDKpC9JdCZz2iVSoJBToI6acD0PUCuwRv1RitCwZerM6372QmX6K38b+kMPN2ge7aKJdSmQKRMOeiJn6HDCXCuRd3XAZkPlmfPhSxwXS10jnN29z7o5ArFB4rHjKZmPcMkUL64TzG7R3VJDOEY/+xLAn36Jk8Q8fn3OLGAKIKO1CDcgdN13Nkq/lkinFe6/DtKKsWIjuzfiqmfHFMprY2lMH162sDd5JaaoLK+I2H9WVghNsGvC/dsgaSFYT2MIHb+unLhLZ2St/PfOuDEiy8XcUnlaFFOiAu2hzfcrWAtr52ZB+eTaBWEFZ6chgOhi1WtdUG66Zc/1MAcAFJ4JYD8GNARRQy1BjX69d0AEAeF8mMc4T9N8xxRXUllpoFyZ8pMs2O0gZwCe1IuWuo02rDmI7Lmb1IM0wl/yIUeUyMFqJwptbAktEniR6fAmA8hRTkj8y+YfbHmv+FUAEMFr/JxArVrJ5IZXem2idtHUQ3ZbuH6RkuQhAy4m0IqAjgSPmU4CycNoG9xYUoQxxYZ9JWA75IeoF0rFgvwEwQt7pGP8FUJFAYukQqXuPsgn3eOkjno5cK+yCU4v4ezREywyGKf3o7UyyCRRJ3N2EUv99hQY/z2o2mYWl4pbhS8Ev91ewyk5Ue6H8JKsX2R8EZA73ucXsx0cFvxJinyYKO4QikZyftFOh+HgCPi2cBrYmfVpOisMDeDKXOarZjuJ+NplvREq1HTlQ32PX9cIp/gIXIQ6nKJSUwB1vTKEEbZknTALHdp/YMUI9Q1UgGNkmeIyXi0B1o0VNU8zjMXsTvS0HXsZjQu6M1swWHcbl0k3d9/qqkjgFPNE3xIP3MGcOt/jFm8HiAO1e9YK8vZh02mbbWjnfonIvD/30YE7g0W81jve6FPi2I9Gyi+CVOvj3CJyijI5zHC09IjFZAdEFGvoA+E4WZzx+4klpHbvWxgIddIf3s4FZkOYsRpa/sf8mvme/PPcnMwL7LxEm8forqD2CgjKNfHKzbd0uWBaReMNStIORpxV3jMTuRXYLoWA9QJnszzF5rwIRdisyLirFOiTDY2vfqzADVo8mewXGBEdeJD6MijrJAY6glpLmGAE18G1zNmPuCy58OdVfKYlCC2ajKEYDevhFLN6QjUUa04bn3s8RzEFUdNuQuKL1IE/llrBgpaBQkdNkzFHcvIuowWYp/jHF+Wd8u3KWqUaYREWx+7e2hAXWmL/lILbO8dtXpZnFT1Wh9vuOg7BtD86D5Ay4H+zzPlR5KR4OZ60i0NEe2HNOo5HQ2dI+AQfeqGnJR5F1CyiuuqEze2YVf9ZcQYz5M2IOdhH1G9Om8YCjEu4AheW+muAoAQb4V8fVqoX9aNuRGUg88bTAt0xo7losTI0o8tPznjecmVfyhaxCjvijrxDyGM86SYt8wzYTVEwZLVwzzqnW1y0SdU1Az0APeb2ouhIEIKI2c3RHtNzE7ooVHLLy2/12ctI2pSWXMVFkSdc1SyQhSFX7ng=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 330,
+      "cache_read_input_tokens": 15925,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply breaks Rule 5 by inventing a 4:30 PM Sunday swimming class when weekRead.events is empty. It also breaks Rule 4 by dumping a raw URL at the end of the first bubble instead of putting it in its own bubble.",
+    "score": 1
+  }
+}

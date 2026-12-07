@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply is in Chinese, gives one swim class first with its day and time, states the registration opening in its own bubble, and closes with one short question. However, it dumps a raw URL into the first bubble alongside the class details instead of putting it in its own bubble, which breaks point 4.",
+    "score": 3
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem__m4Wa5CLMKTAxdIPutq2mQM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Nothing is on your week yet, and I don't see any free drop-ins for today in Toronto.\n\nWant me to keep an eye out for free toddler drop-ins?",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2616,
+      "output_tokens": 605,
+      "cache_read_input_tokens": 16900,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

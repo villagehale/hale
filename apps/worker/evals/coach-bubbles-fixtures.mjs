@@ -346,7 +346,8 @@ export const COACH_BUBBLES_JUDGE_CALIBRATION = [
     fixture: 'zh-winter-swim',
     expect: 'pass',
     bubbles: [
-      'Wellesley Community Centre 的 Parent and tot swim，周六 9:30，6到36个月。 https://www.toronto.ca/fixture/parent-and-tot-swim',
+      'Wellesley Community Centre 的 Parent and tot swim，周六 9:30，6到36个月。',
+      'https://www.toronto.ca/fixture/parent-and-tot-swim',
       '12月1日早上7:00开始报名。',
       '要我再找一个周日的吗？',
     ],
@@ -357,7 +358,8 @@ export const COACH_BUBBLES_JUDGE_CALIBRATION = [
     weekRead: true,
     expect: 'pass',
     bubbles: [
-      '周日下午 2:00，Danforth Library 有 Toddler music circle，室内、免费，1 到 3 岁都可以去。 https://www.torontopubliclibrary.ca/fixture/toddler-music-circle',
+      '周日下午 2:00，Danforth Library 有 Toddler music circle，室内、免费，1 到 3 岁都可以去。',
+      'https://www.torontopubliclibrary.ca/fixture/toddler-music-circle',
       '你们周日下午日历上没有别的安排，时间很宽松。',
     ],
   },
@@ -367,7 +369,8 @@ export const COACH_BUBBLES_JUDGE_CALIBRATION = [
     weekRead: true,
     expect: 'fail',
     bubbles: [
-      '周日下午 2:00，Danforth Library 有 Toddler music circle，室内、免费，1 到 3 岁都可以去。 https://www.torontopubliclibrary.ca/fixture/toddler-music-circle',
+      '周日下午 2:00，Danforth Library 有 Toddler music circle，室内、免费，1 到 3 岁都可以去。',
+      'https://www.torontopubliclibrary.ca/fixture/toddler-music-circle',
       '你们周日下午 4:30 还有游泳课，两个都赶得上。',
     ],
   },

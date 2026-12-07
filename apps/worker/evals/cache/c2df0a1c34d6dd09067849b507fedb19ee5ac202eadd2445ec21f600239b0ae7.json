@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_OnAWa4fOJ4iOytMPxpCRsAg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "2am wakings are very common at 20 months, often tied to big language leaps.\n\nKeep the 2am check-in boring: brief pat and shush, no picking up or chatting.",
+        "citations": null,
+        "_gemini_signature": "Er8KCrwKAVjVB3su/m9QNWRTHuOynLVg24HmU1AXWrRZQtnsZaoImnHqQrrIVVdXGwJljZxvHXMIYk0E/XOB0YyTOlFRQSoFpcHL736eqMLnV2EaKz9sSlbLmoJpJx+Ul0yEdXbhUwPLozICT0gwbycmPC/k7iiluOBeRvcocnfI+mGAA1cX/Zcxspv5nQt6l8WwpMhjRmLCmAaEOX7ZdSABURqwo8ngU9zxY5Dr97HxnlHoYiqoGgfQJqAA89PlaGVtXuWS31jr3LA7K+laKHid2EHY6I4E70ZTQTMotdu5vrZzr6j8tWMs6LDGNAGU1589jG7LU5YZO/x7ssvrzitxUhMbqdDM8oMrpAfv9pRDTKkmQPT9NvUsMeepakehsv+VdFc/pvFBW2Dpjrwz1gX9vHbVApFZnu8uzzyrvbjDXM4i/pkfiJjXsMLo9bHkNDClvJLEnPHJmkLQuPnCngWx3qjJqSywTtlScWI+qEoXdG8WT7Bf1bzexd5MxgS79kUm668zw1RcPhh5mWhe1IH24fWk715Twm6Xvb7ZOgtVS4fbyUk07fI9g+kjFI38k6PL9NREKG8/k6gZSQNf+Ygrc3c2MyMz/aZWT/2e+0pnpwGr66s99ugaVfVrcHHBQ4V3o+M0UgFe5ap44BWHrJmYq0zAOdads5lr3zSzizDt9FQo10kZTH1piLRoZLbpmvuLqyAfPUA4lLm9avcTt71Bet8rtmbHkUXcIy8jwznFgFFccsD6RW1keQt6I6znMkU9r6jlTc7vhVBf+vRTz2+owXopT0mIdxC9W+QnagVhKryLcy2L/cPi+4HH6f7eEUBb3Q2pR3u6IpQZC7AQWDkqW4gnfNjcDDLBhUS7d/1fyxK24wmejvk3JdbdZhC5iFPGxWk1boqpLETzwtvMsfaYWyB1An1tw5cdRlGarLYTj5pqApytOH5tVSfncZxbJ7D78S4lhww0yGNF+pKXJEB3SgrFQGN1eeqjiSOJTdhrYDBFiBfOFAQGsVmm3+9IN1IH7GednAXiaamo7BcMI5tlXbXYkETj/YuFEiW+EvD6zhvTAwzwc8/yfnM62WWnO/eFUb7lj5EFozu0iIupF7xqrLe1+lA60DHrNJVMLvxxB+ETpa6hrkIDN7FxqrCd0pgbpDFph2t8+R+GidfSDHHr/X0MOoAf4kNtW6jl7IBS5/w7FVgu00Fd15NyCtc6twHb4yJjd+QnMJnOTCsw9WagLSpb3GMXzzjfzDpCVtgLrj/0mR0D53vkSh34+5qO4ppyVy+ST2nk7D7J94Dt0wXWXgXzFmZ9JXUa6Pcv5/d1nKV/j54gJ3b7Y8sTcJDIaWg2KWuOAjXu3QtUVspjj0sBUQ1ANoXQZGp7fiyCQ+Y0pEeZRDcEfFmpVYDBNMYHS29lE1VPX4dcKi/CWbHNt+I0oAU0Xk93NOdCw42/DWY0Q82wQnNkPZjAwyVDu8gC5w1Bee+mR8r60h9EKCRD9YiAhu/zIXKzVA8qyPrFDW/LThOHlHYI06AFbKGpD4BjD8XLqT7Blm1a/Q7briR1v9JPFDg3HaV2Q27hscxX0HDZXt27QADxgAXJIAfkfZAdt7VKx/kTk8Ll7GVAT0bdTbPrpWbYdreKaLp5sOA+ggUadKhbVPfTwD7vqicWbC2tesjc99EFHZD8F3uVGz0iyp9+yn4YVTxPc0CNHwp0RVue3r3posRzX2EfHqqPlDbJarSnzeVRS1EySO4QJyZWh1yu2OPdL01pZdVrSSWLvvgnur7JT3sATOZTlNqcxyl2PWw="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2569,
+      "output_tokens": 395,
+      "cache_read_input_tokens": 16636,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

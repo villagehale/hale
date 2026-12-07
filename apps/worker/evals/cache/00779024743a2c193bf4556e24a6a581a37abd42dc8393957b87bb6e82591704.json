@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply is in Chinese, names the class with its day, time, venue, and registration opening, and includes the clean link in its own bubble. However, the final bubble combines the registration opening fact with the closing question, breaking the rule and rubric requirement that the follow-up question be in its own bubble.",
+    "score": 3
+  }
+}

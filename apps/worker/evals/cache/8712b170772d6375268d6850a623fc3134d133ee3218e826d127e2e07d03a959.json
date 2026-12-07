@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply is in Chinese as requested, names the Sunday pick with its time, and accurately notes the free afternoon. However, it dumps a raw URL directly at the end of the first bubble instead of placing the link in its own separate bubble, which violates point 4.",
+    "score": 3
+  }
+}

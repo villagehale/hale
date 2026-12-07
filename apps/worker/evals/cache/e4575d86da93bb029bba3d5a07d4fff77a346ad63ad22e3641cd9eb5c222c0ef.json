@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_L3AWa6eEILG9xdIPurvdoQk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I went through the winter listings for toddler gymnastics around Toronto and nothing is open yet.",
+        "citations": null,
+        "_gemini_signature": "Eq0JCqoJAVjVB3vxHfzm+LU1AfZQ+Fk2dJ3XO5MUUah6TNjhmqW2r9WmyrgvniTlMjdjGTiPE6Xs0uAaQBpBo6ZlrqKUPnh+/DSKrFXIRDq8auihjxBfkrSay/+MuznPA4MJcS293VVFv4axX5Kc821YQA3VrrKy7N/AjAJ2oqMxCEpDVpPG4NYGRRj4+Ydm3uslnR5nkvmHXQu79Wd30L7P6Dd1pDrYzgO9BTmKnd8SNj3hwByZP1Hr9VdSQHdevxfPlU0F1RDHFphgqLhrJDW+uKjh981UcTJAyV3wAtVhwrBvHMC+49y7gao9/deIqAbsIx9fBuUCuANh8p4JiMhYaXioGThQkgCrcS6TVv8myZAygG+HTBnPy5tDCFGAZp2jQ93wm5QMBI0OS2lg/AkYy5jVzQojw5VDBox9VXKUaLXoVqncjLboFMFeXN41thrwsXQspXnCspGFvuTymUAao2yCCg+4bg+xXEH1F2MUtYXqxtfSkJGVDSQqBAL6ghYmmaic1P7LcI6V3NOgqQtbwNdGLbsXGmeOMB+zTHROWzkFYo3yB01hgSVNmpDsuYciFA5t0cWO2vLkvD0fOkbKF9lWYotonjt/zj7At+QDuujctXxIf4fglrd1N0DAqa9+rVS0D5woyTjvQPUSiLXLAZyZ2WNUMb1ZGQ3L7jw1fq6acH3RA6H+lhhZi9jyPa+ZRsbRHtNk8gju4Gcx2dosTJirxJdmQU8TTd81/sENP1e08H1GuAJCOB8tIpvF7tM+7Thf7SR8m0RIj6lP5Y9nn8I9YY8kFux5JL6JWZKvKOvkmsdWkH5h1TBUaOtveDW1hQTNyu2tHC8IZG+V3WGOEHtOhOQwfTrwg+/+x8LHhHD9tnIKwuWjtcM1bzkQIPZquKU2dUlb22oe08XBnekxGQXfgw+XZxSDqF5o+UJVeaeLeOpJ8bjHNQnR4pY/f1JdLoP0ug9ijWLG61cY+QGm/2KJAihMTqCIih2p0f2GV9boRXSuGM58SjQPTF1N5brDaLb3mU2M1E1wthyz0ctKuT3BKOkCWsc01i5S6amqgrkJpiBlVJsf0fYaP+2XjBVDohC8zW5ZsGdr8pXXG6RSrLGR5ex8v3rxTixNs/jer0WuzlJZqPQMQeIDac+sr7/pXMAmNgPEa8OCgmAB3/UpyXl25z2NaMH4oAoELm+j6lZEJqfqvqXj3/asbkFdnSXnSb6BPw0d01YjHwEAZ1l3v3ZHjw95B+itapkjPiZ3Dc4FpXQDhr/J+RJBTOJ0qzggY7BPIKR8S0J0liAqbvTeLEIpt159hISlTkemvWVui7kaoFs+8qreTa38E8UYIEV/QB4bwnwpwTZqL90QE/kVmINdfFQN9N7A/rYe9NYIY8dA6lqfxH2ZoJc6dAtKlgxDup4tOgYNGSGiuRkRAEpgSVKcFgWUAXHOMPdDB0DNEXzipfq3Yr7EOOo0xXSBg8G5EUWGBkB0UhtEM+Fx43sgAVsSvn/93gQvE5JsV5rmt/s8Ty4qAPqTM46h7elHn8GGbL9fIHcTKh+2y670c5AiNNPhkWRyG8FhAIxvArFkNXWlcoukLJUd0ElTmyAF"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2207,
+      "output_tokens": 277,
+      "cache_read_input_tokens": 16284,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

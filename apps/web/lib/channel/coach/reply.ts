@@ -291,6 +291,11 @@ export function toSmsBubbles(raw: string, args: SmsReplyArgs & { bubbles: boolea
   // Nothing but the tail left: the model answered with it and nothing else, so it IS
   // the reply. Joining an empty answer to it would send a leading space.
   if (pieces.length === 0) return [tail];
+  // Kat reference (VIL-952): the follow-up or next step is a bubble of its own.
+  if (args.bubbles) {
+    pieces.push(tail);
+    return pieces;
+  }
   const tailAt = pieces.length - 1;
   if (isPageBubble(pieces[tailAt] as string, urls)) {
     pieces.push(tail);

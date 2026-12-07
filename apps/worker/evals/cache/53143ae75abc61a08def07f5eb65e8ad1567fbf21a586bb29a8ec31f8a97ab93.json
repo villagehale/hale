@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply is in Chinese, gives one swim class first with its day and time, states the registration opening, and closes with one short question in its own bubble. However, the first bubble dumps a raw URL at the end of the text instead of placing the clean page address in its own bubble, breaking point 4 and the rubric's one-fact-per-bubble requirement.",
+    "score": 3
+  }
+}

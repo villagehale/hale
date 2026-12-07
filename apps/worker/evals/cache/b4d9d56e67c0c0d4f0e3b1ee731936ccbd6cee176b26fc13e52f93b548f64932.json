@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_cW4Wa8rIEvDGxdIPr76TsAM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Drop it with Dana Ruiz, the aquatics lead, at the office beside the pool deck.\n\nIt has to be back within 24 hours of the last class.\n\nBring the membership card number when you return it.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 19235,
+      "output_tokens": 650,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}
