@@ -12,7 +12,6 @@ import {
   DECIDER_MAX_TOKENS,
   DECIDER_TOOL,
   DECIDER_TOOL_SCHEMA,
-  DECIDER_TOOL_SCHEMA_BATCH,
   type DeciderDecision,
   parseDeciderDecision,
 } from './tools';
@@ -24,8 +23,6 @@ import {
  */
 
 export const DECIDER_SKILL = 'proactive-decider';
-/** Appended while PROACTIVE_BATCH_WRITER_ENABLED is on: how to read a line's words and age. */
-export const DECIDER_BATCH_SKILL = 'proactive-decider-batch';
 
 export { DECIDER_TOOL_SCHEMA, type DeciderDecision, parseDeciderDecision };
 
@@ -54,7 +51,7 @@ export async function decideForFamily(input: {
   if (input.snapshot.candidates.length === 0) return { decision: null, skipped: 'empty_queue' };
   if (!input.client) return { decision: null, skipped: 'no_client' };
   const skill = await loadCronSkill(DECIDER_SKILL);
-  const system = `${skill.instructions}\n\n${(await loadCronSkill(DECIDER_BATCH_SKILL)).instructions}`;
+  const system = skill.instructions;
   let value: unknown;
   try {
     const result = await forceToolJson({
@@ -64,7 +61,7 @@ export async function decideForFamily(input: {
       userMessage: JSON.stringify(input.snapshot),
       toolName: DECIDER_TOOL,
       toolDescription: 'Your one decision for this family right now.',
-      inputJsonSchema: DECIDER_TOOL_SCHEMA_BATCH,
+      inputJsonSchema: DECIDER_TOOL_SCHEMA,
       schema: z.unknown(),
       maxTokens: DECIDER_MAX_TOKENS,
     });

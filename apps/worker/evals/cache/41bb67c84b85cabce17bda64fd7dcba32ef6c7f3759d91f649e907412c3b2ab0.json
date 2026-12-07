@@ -1,0 +1,14 @@
+{
+  "value": {
+    "drop_item_ids": [],
+    "reason": "Send the travel brief now ahead of their upcoming trip.",
+    "action": "send_now",
+    "frequency_note": null,
+    "item_ids": [
+      "trip"
+    ],
+    "frequency_direction": null,
+    "hold_until": null
+  },
+  "stopReason": "tool_use"
+}

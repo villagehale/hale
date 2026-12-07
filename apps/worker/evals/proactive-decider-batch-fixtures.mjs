@@ -1,5 +1,5 @@
 /**
- * Backlog fixtures for the batch decider (PROACTIVE_BATCH_WRITER_ENABLED): the decider
+ * Backlog fixtures for the decider: the decider
  * reads each queued item's own text (`what`) and when it was queued (`queuedAt`), picks
  * what is still worth telling, and drops the rest (`drop_item_ids`). Modelled on the
  * Dec 7 2026 burst (ten items queued over two weeks released in one review), with an

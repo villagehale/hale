@@ -1,0 +1,15 @@
+{
+  "value": {
+    "frequency_direction": null,
+    "reason": "Dropping both haircut check-in followups as they were queued almost two weeks ago and their moment has passed.",
+    "drop_item_ids": [
+      "haircut-a",
+      "haircut-b"
+    ],
+    "item_ids": [],
+    "frequency_note": null,
+    "hold_until": null,
+    "action": "drop"
+  },
+  "stopReason": "tool_use"
+}

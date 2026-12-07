@@ -1,0 +1,14 @@
+{
+  "value": {
+    "hold_until": null,
+    "frequency_note": null,
+    "reason": "Send the time-critical email alert regarding an upcoming occasion, even with an unanswered streak.",
+    "action": "send_now",
+    "drop_item_ids": [],
+    "frequency_direction": null,
+    "item_ids": [
+      "mail"
+    ]
+  },
+  "stopReason": "tool_use"
+}

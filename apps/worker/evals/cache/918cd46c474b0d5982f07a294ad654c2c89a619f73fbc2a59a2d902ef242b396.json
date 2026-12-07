@@ -1,0 +1,6 @@
+{
+  "value": {
+    "message": "Heads up that Fall swim registration closes tomorrow.\nhttps://rec.example.test/swim-registration\n\nAlso saw Paper Lantern Craft at the Elm Street library is happening Saturday afternoon.\nhttps://library.example.test/programs"
+  },
+  "stopReason": "tool_use"
+}

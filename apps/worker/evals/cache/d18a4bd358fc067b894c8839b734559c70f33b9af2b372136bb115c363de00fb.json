@@ -1,0 +1,21 @@
+{
+  "value": {
+    "frequency_note": null,
+    "action": "send_now",
+    "hold_until": null,
+    "item_ids": [
+      "skate"
+    ],
+    "reason": "Alerting the parent to the Parent & Tot skate starting at 10:30 AM this morning while dropping expired reminders and past follow-ups.",
+    "frequency_direction": null,
+    "drop_item_ids": [
+      "past-dinner",
+      "haircut-a",
+      "haircut-b",
+      "storytime-1",
+      "storytime-2",
+      "storytime-3"
+    ]
+  },
+  "stopReason": "tool_use"
+}

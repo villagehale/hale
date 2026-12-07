@@ -1,0 +1,6 @@
+{
+  "value": {
+    "message": "Just a heads up that Elm Falls Winter 2027 recreation programs registration opens Dec 1 at 6:30 a.m., and Dec 2 at 6:30 a.m. for everyone else.\n\nhttps://rec.example.test/winter-registration"
+  },
+  "stopReason": "tool_use"
+}

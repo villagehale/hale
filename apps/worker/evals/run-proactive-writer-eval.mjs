@@ -18,6 +18,7 @@ import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { tsImport } from 'tsx/esm/api';
+import { createGeminiClient } from '../../../packages/agent/src/gemini-provider.mjs';
 import { capSdkClient, installSpendCap, readLedger } from '../../web/lib/testing/spend-cap.mjs';
 import {
   JUDGE_MIN,
@@ -27,11 +28,11 @@ import {
   cacheKey,
   evalRunTag,
   isVerdict,
-  lazyAnthropic,
   makeCost,
   makeJudge,
   priceRates,
   readJudgeModel,
+  requireSpendGuard,
   totalUsd,
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
@@ -52,6 +53,9 @@ const ADDENDUM_PATH = join(
   'proactive-writer-no-repeat.md',
 );
 const TOOLS_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'proactive', 'tools.ts');
+const MODEL = 'gemini-3.8-flash';
+const DEFAULT_CAP_USD = 5;
+const WRITER_LOCAL_NOW = 'Thursday 6:00 PM America/New_York';
 
 const JUDGE_SYSTEM = judgePrompt('proactive-writer');
 const REPEAT_JUDGE_SYSTEM = judgePrompt('proactive-repeat');
@@ -76,6 +80,7 @@ async function writerPrompt(fixture, agent, tools) {
       fixture.cadenceNote,
       null,
       guard ? fixture.recentTexts : [],
+      WRITER_LOCAL_NOW,
     ),
     toolSchema: guard ? tools.WRITER_TOOL_SCHEMA_OR_NOTHING : tools.WRITER_TOOL_SCHEMA,
     guard,
@@ -258,7 +263,8 @@ async function judgeHit(judgeModel, id, judgeUser) {
 
 async function main() {
   const cachedOnly = process.argv.includes('--cached-only');
-  const cap = installSpendCap(process.argv);
+  if (!cachedOnly && !process.env.HALE_MAX_USD) process.env.HALE_MAX_USD = String(DEFAULT_CAP_USD);
+  const cap = cachedOnly ? null : installSpendCap(process.argv);
   if (cap !== null) {
     const ledger = readLedger();
     console.info(
@@ -267,10 +273,19 @@ async function main() {
   }
   const agent = await tsImport(AGENT_SRC, import.meta.url);
   const tools = await tsImport(TOOLS_SRC, import.meta.url);
-  const skill = await agent.loadSkill(SKILL_PATH);
-  const lane = agent.pickLane(skill.meta.task);
-  const rawClient = lazyAnthropic();
-  const getClient = () => capSdkClient(rawClient(), { rates: priceRates, tag: 'proactive-writer' });
+  let client;
+  const getClient = () => {
+    requireSpendGuard('proactive-writer');
+    client ??= capSdkClient(
+      createGeminiClient({
+        apiKey: process.env.GEMINI_API_KEY,
+        model: MODEL,
+        fetch: globalThis.fetch,
+      }),
+      { rates: priceRates, tag: 'proactive-writer' },
+    );
+    return client;
+  };
   const cost = makeCost();
   const judgeModel = await readJudgeModel();
   const judge = makeJudge(
@@ -291,7 +306,7 @@ async function main() {
   );
 
   console.info(
-    `proactive-writer | ${cachedOnly ? 'cached-only' : 'live'} | model=${lane.model} judge=${judgeModel} | fixtures=${PROACTIVE_WRITER_FIXTURES.length}`,
+    `proactive-writer | ${cachedOnly ? 'cached-only' : 'live'} | model=${MODEL} judge=${judgeModel} | fixtures=${PROACTIVE_WRITER_FIXTURES.length}`,
   );
   const listed = new Set(PROACTIVE_WRITER_NEEDS_RERECORD);
   const pending = [];

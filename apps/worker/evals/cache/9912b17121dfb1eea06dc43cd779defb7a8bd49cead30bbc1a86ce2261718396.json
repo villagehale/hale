@@ -1,0 +1,6 @@
+{
+  "value": {
+    "message": "Looks like winter break is December 21 to January 1—is that right for the kids?"
+  },
+  "stopReason": "tool_use"
+}

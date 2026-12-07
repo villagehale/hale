@@ -1,0 +1,14 @@
+{
+  "value": {
+    "frequency_direction": null,
+    "reason": "Sending the plan check-in during Thursday evening outside quiet hours.",
+    "item_ids": [
+      "plan"
+    ],
+    "action": "send_now",
+    "frequency_note": null,
+    "drop_item_ids": [],
+    "hold_until": null
+  },
+  "stopReason": "tool_use"
+}

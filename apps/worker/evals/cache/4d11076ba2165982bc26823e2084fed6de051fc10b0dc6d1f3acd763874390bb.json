@@ -1,0 +1,14 @@
+{
+  "value": {
+    "action": "hold",
+    "hold_until": "2026-10-08T14:00:00.000Z",
+    "drop_item_ids": [],
+    "frequency_direction": null,
+    "item_ids": [
+      "checkback"
+    ],
+    "reason": "Hold the check-back until later in the morning rather than first thing at 8:23 AM.",
+    "frequency_note": null
+  },
+  "stopReason": "tool_use"
+}

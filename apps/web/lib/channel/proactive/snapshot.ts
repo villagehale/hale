@@ -55,13 +55,10 @@ export interface SnapshotCandidate {
   sourceUrl: string | null;
   worthlessAfter: string | null;
   parentRequested: boolean;
-  /**
-   * The line the sweep wrote, as one bounded text, and when it was queued. Present only
-   * while PROACTIVE_BATCH_WRITER_ENABLED is on, so the decider can tell a line that said
-   * "today" two weeks ago, or one that says what another candidate says, and drop it.
-   */
-  what?: string;
-  queuedAt?: string;
+  /** The line the sweep wrote, as one bounded text. */
+  what: string;
+  /** When the item was queued, so the decider can tell a line that said "today" two weeks ago. */
+  queuedAt: string;
 }
 
 /** What is already on the calendar. A label is a title Hale may read, or "busy". */

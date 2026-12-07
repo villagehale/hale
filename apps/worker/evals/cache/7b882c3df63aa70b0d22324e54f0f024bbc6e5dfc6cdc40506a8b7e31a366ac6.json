@@ -1,0 +1,16 @@
+{
+  "value": {
+    "frequency_direction": null,
+    "reason": "Send the gymnastics activity follow-up now during daytime hours, dropping the holiday dinner invite whose date has already passed.",
+    "hold_until": null,
+    "drop_item_ids": [
+      "past-dinner"
+    ],
+    "frequency_note": null,
+    "action": "send_now",
+    "item_ids": [
+      "gym"
+    ]
+  },
+  "stopReason": "tool_use"
+}

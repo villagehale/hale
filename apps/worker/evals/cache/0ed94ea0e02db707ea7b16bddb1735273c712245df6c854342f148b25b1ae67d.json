@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Hold the registration opening until Thursday evening to batch with pre-weekend planning.",
+    "drop_item_ids": [],
+    "item_ids": [
+      "opening"
+    ],
+    "frequency_direction": null,
+    "frequency_note": null,
+    "hold_until": "2026-10-08T21:00:00.000Z",
+    "action": "hold"
+  },
+  "stopReason": "tool_use"
+}

@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "The parent asked to be texted less, so dropping this unrequested nudge.",
+    "frequency_note": "Can you text me less?",
+    "hold_until": null,
+    "item_ids": [
+      "extra-idea"
+    ],
+    "drop_item_ids": [],
+    "frequency_direction": "less",
+    "action": "drop"
+  },
+  "stopReason": "tool_use"
+}

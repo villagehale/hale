@@ -683,6 +683,7 @@ async function loadOpenItems(
       holdUntil: row.holdUntil ? row.holdUntil.toISOString() : null,
       decidedAt: row.decidedAt ? row.decidedAt.toISOString() : null,
       createdAt: row.createdAt.toISOString(),
+      queuedAt: row.createdAt.toISOString(),
     });
   }
   return items;

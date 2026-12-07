@@ -48,19 +48,26 @@ function candidate(over) {
     sourceUrl: over.sourceUrl ?? null,
     worthlessAfter: over.worthlessAfter ?? null,
     parentRequested: over.parentRequested ?? false,
+    what: over.what ?? over.why,
+    queuedAt: over.queuedAt ?? null,
   };
 }
 
 function snapshot(over) {
+  const now = over.now ?? THURSDAY_EVENING;
   return {
     timeZone: TZ,
-    now: over.now ?? THURSDAY_EVENING,
+    now,
     household: HOUSE,
     calendar: over.calendar ?? [],
     freeWindows: over.freeWindows ?? [],
     deadlines: over.deadlines ?? [],
     watches: over.watches ?? [],
-    candidates: over.candidates,
+    candidates: over.candidates.map((item) => ({
+      ...item,
+      what: item.what ?? item.why,
+      queuedAt: item.queuedAt ?? now,
+    })),
     recentSends: over.recentSends ?? [{ at: '2026-10-06T15:00:00.000Z', replied: true }],
     unansweredStreak: over.unansweredStreak ?? 0,
     frequencyPreference: null,
@@ -419,7 +426,7 @@ export const PROACTIVE_DECIDER_FIXTURES = [
 /** The registration-opening snapshot no longer carries the read timestamp in `why`.
  * Cached-only skips a listed miss and fails if a listed id is still cached.
  * Remove an id after its live re-record is committed. */
-export const PROACTIVE_DECIDER_NEEDS_RERECORD = Object.freeze(['registration-opening']);
+export const PROACTIVE_DECIDER_NEEDS_RERECORD = Object.freeze([]);
 
 export const PROACTIVE_DECIDER_LIVE_KINDS = [
   'email_alert',

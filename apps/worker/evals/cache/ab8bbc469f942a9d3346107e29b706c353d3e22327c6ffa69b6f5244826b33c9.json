@@ -1,0 +1,14 @@
+{
+  "value": {
+    "item_ids": [
+      "checkback"
+    ],
+    "frequency_note": null,
+    "action": "send_now",
+    "reason": "Check back during the day on what the parent started yesterday.",
+    "frequency_direction": null,
+    "drop_item_ids": [],
+    "hold_until": null
+  },
+  "stopReason": "tool_use"
+}

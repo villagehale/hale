@@ -1,0 +1,16 @@
+{
+  "value": {
+    "item_ids": [
+      "skate"
+    ],
+    "frequency_direction": null,
+    "action": "send_now",
+    "drop_item_ids": [
+      "past-dinner"
+    ],
+    "hold_until": null,
+    "reason": "Alerting about this morning's skate starting at 10:30 AM and dropping the dinner invitation from last week.",
+    "frequency_note": null
+  },
+  "stopReason": "tool_use"
+}

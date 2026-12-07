@@ -1570,7 +1570,7 @@ describe('runProactiveReview', () => {
     });
   });
 
-  it('shows the decider a candidate by kind and label, and only the writer its text', async () => {
+  it('shows the decider each candidate’s words and when it was queued, and the writer the same text', async () => {
     vi.stubEnv('PROACTIVE_CADENCE', 'live');
     const id = await enqueue('nudge:weather:w41', {
       what: 'Pip and Juno would love indoor climbing at Riverside Rocks',
@@ -1579,9 +1579,7 @@ describe('runProactiveReview', () => {
 
     await runProactiveReview(db.database, h.deps, THURSDAY_EVENING);
 
-    const seen = JSON.stringify(h.snapshots[0]);
-    expect(seen).not.toContain('Pip');
-    expect(seen).not.toContain('Riverside Rocks');
+    const queuedAt = h.snapshots[0]?.candidates[0]?.queuedAt;
     expect(h.snapshots[0]?.candidates).toEqual([
       {
         id,
@@ -1590,9 +1588,11 @@ describe('runProactiveReview', () => {
         sourceUrl: 'https://example.test/climb',
         worthlessAfter: null,
         parentRequested: false,
+        what: 'Pip and Juno would love indoor climbing at Riverside Rocks',
+        queuedAt,
       },
     ]);
-    // The writer is the one reader of the composed text.
+    expect(queuedAt).toEqual(expect.any(String));
     expect(h.written[0]?.[0]?.what).toBe(
       'Pip and Juno would love indoor climbing at Riverside Rocks',
     );
@@ -2318,7 +2318,7 @@ describe('runProactiveReview', () => {
     expect(summary).toMatchObject({ sent: 1 });
     expect(h.snapshots[0]?.frequencyPreference).toEqual({ direction: 'less' });
     // VIL-393 · the family's stored language tag rides along; no pace words do.
-    expect(handed).toEqual([['client', 'familyId', 'items', 'language']]);
+    expect(handed).toEqual([['client', 'familyId', 'items', 'language', 'localNow']]);
     expect(languages).toEqual(['en']);
   });
 
@@ -3342,7 +3342,7 @@ describe('classes the decider sends for their own sweeps', () => {
     expect(await audits('proactive_cadence_sent')).toEqual([]);
   });
 
-  it('sends a queued email-alert CTA verbatim, without the writer', async () => {
+  it('sends a queued email-alert through the writer, as one written text', async () => {
     vi.stubEnv('PROACTIVE_CADENCE', 'live');
     const cta = 'Swim Level 2 is Thursday at 4. Want me to add it to your week?';
     const id = await enqueue('email_alert:conn:msg-1', {
@@ -3359,8 +3359,9 @@ describe('classes the decider sends for their own sweeps', () => {
     const summary = await runProactiveReview(db.database, h.deps, THURSDAY_EVENING);
 
     expect(summary).toMatchObject({ mode: 'live', sent: 1 });
-    expect(h.composed).toBe(0);
-    expect(h.transport.bodies()).toEqual([cta]);
+    expect(h.composed).toBe(1);
+    expect(h.written[0]?.[0]?.what).toBe(cta);
+    expect(h.transport.bodies()).toEqual([MESSAGE]);
     expect(await candidate(id)).toMatchObject({ status: 'sent' });
     const [sent] = await audits('email_alert_sent');
     expect(sent?.after).toMatchObject({ itemIds: [id], mode: 'live' });

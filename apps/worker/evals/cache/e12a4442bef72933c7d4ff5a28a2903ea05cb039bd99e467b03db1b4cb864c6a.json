@@ -1,0 +1,14 @@
+{
+  "value": {
+    "frequency_note": null,
+    "hold_until": null,
+    "item_ids": [
+      "duty"
+    ],
+    "action": "send_now",
+    "drop_item_ids": [],
+    "frequency_direction": null,
+    "reason": "Sending the duty night question during the evening outside quiet hours."
+  },
+  "stopReason": "tool_use"
+}

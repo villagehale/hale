@@ -26,8 +26,6 @@ import {
 export const WRITER_SKILL = 'proactive-writer';
 /** Loaded only when the repeat guard is on and there is a recent text to compare. */
 export const WRITER_NO_REPEAT_SKILL = 'proactive-writer-no-repeat';
-/** Loaded while PROACTIVE_BATCH_WRITER_ENABLED is on: one short thread for everything due. */
-export const WRITER_BATCH_SKILL = 'proactive-writer-batch';
 
 export { WRITER_TOOL_SCHEMA, type WriterResult, readWriterText, withActivityLinks };
 
@@ -39,14 +37,14 @@ export async function composeProactiveBatch(input: {
   /** Texts Hale already sent this parent. Ignored unless the repeat flag is exactly `true`. */
   recentTexts?: readonly string[];
   familyId?: string;
-  /** The parent's wall clock. Handed to the writer only with the batch writer on. */
+  /** The parent's wall clock. */
   localNow?: string | null;
 }): Promise<WriterResult> {
   if (!input.client) return { skipped: 'no_client' };
   const recent = proactiveNoRepeatEnabled() ? (input.recentTexts ?? []) : [];
   const guard = recent.length > 0;
   const skill = await loadCronSkill(WRITER_SKILL);
-  const parts = [skill.instructions, (await loadCronSkill(WRITER_BATCH_SKILL)).instructions];
+  const parts = [skill.instructions];
   if (guard) parts.push((await loadCronSkill(WRITER_NO_REPEAT_SKILL)).instructions);
   const system = parts.join('\n\n');
   let value: unknown;

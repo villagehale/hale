@@ -1,0 +1,14 @@
+{
+  "value": {
+    "item_ids": [
+      "seat"
+    ],
+    "action": "send_now",
+    "reason": "A watched class spot just opened and needs to be sent before it fills.",
+    "hold_until": null,
+    "frequency_direction": null,
+    "drop_item_ids": [],
+    "frequency_note": null
+  },
+  "stopReason": "tool_use"
+}

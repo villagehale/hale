@@ -1,0 +1,15 @@
+{
+  "value": {
+    "action": "send_now",
+    "reason": "It is Thursday evening with an open Saturday afternoon and an upcoming Friday registration deadline, so both are batched together for weekend planning.",
+    "hold_until": null,
+    "frequency_direction": null,
+    "frequency_note": null,
+    "drop_item_ids": [],
+    "item_ids": [
+      "sat-find",
+      "reg-deadline"
+    ]
+  },
+  "stopReason": "tool_use"
+}

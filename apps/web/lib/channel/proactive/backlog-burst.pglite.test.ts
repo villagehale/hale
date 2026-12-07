@@ -11,12 +11,7 @@ import type { DecideResult, DeciderDecision } from './decide';
 import { type CandidateDraft, handOffProactive } from './queue';
 import { type ProactiveReviewDeps, runProactiveReview } from './review';
 import type { FamilySnapshot } from './snapshot';
-import {
-  DECIDER_TOOL_SCHEMA,
-  DECIDER_TOOL_SCHEMA_BATCH,
-  type ToolCandidate,
-  parseDeciderDecision,
-} from './tools';
+import { DECIDER_TOOL_SCHEMA, type ToolCandidate, parseDeciderDecision } from './tools';
 
 /**
  * 2026-12-07 · a founder's line got one 2,005-character text of ten sweep-written lines at
@@ -259,115 +254,88 @@ async function audits(action: string) {
 }
 
 describe('the 2026-12-07 backlog burst', () => {
-  it('repro, batch writer off: the decider sees no words or age, and every line is joined as written', async () => {
+  it('shows the decider each line and when it was queued', async () => {
     await seedBacklog();
     const h = harness(sendEverything);
 
     await runProactiveReview(db.database, h.deps, BURST_REVIEW);
 
-    const [snapshot] = h.snapshots;
-    expect(snapshot?.candidates).toHaveLength(BACKLOG.length);
-    for (const offered of snapshot?.candidates ?? []) {
-      expect(offered).not.toHaveProperty('what');
-      expect(offered).not.toHaveProperty('queuedAt');
-    }
-    expect(h.written).toEqual([]);
-    const bodies = h.transport.bodies();
-    expect(bodies).toHaveLength(1);
-    const paragraphs = (bodies[0] ?? '').split('\n\n');
-    expect(paragraphs.slice(0, BACKLOG.length)).toEqual(BACKLOG.map((line) => line.what));
-    expect((await rows()).every((row) => row.status === 'sent')).toBe(true);
+    const offered = h.snapshots[0]?.candidates ?? [];
+    expect(
+      offered.map((candidate) => ({ what: candidate.what, queuedAt: candidate.queuedAt })),
+    ).toEqual(
+      BACKLOG.map((line) => ({
+        what: line.what,
+        queuedAt: new Date(line.queuedAt).toISOString(),
+      })),
+    );
   });
 
-  describe('batch writer on', () => {
-    beforeEach(() => {
-      vi.stubEnv('PROACTIVE_BATCH_WRITER_ENABLED', 'true');
-    });
+  it('drops what the decider names stale or a repeat, and writes the rest as one text', async () => {
+    const ids = await seedBacklog();
+    const keep = ids.get('followup:activity:haircut') as string;
+    const h = harness((snapshot) => ({
+      reason: 'Every reminder was for a day that has passed; one haircut check-back is left.',
+      action: 'send_now',
+      itemIds: [keep],
+      holdUntil: null,
+      frequencyPreference: null,
+      dropItemIds: snapshot.candidates.map((c) => c.id).filter((id) => id !== keep),
+    }));
 
-    it('shows the decider each line and when it was queued', async () => {
-      await seedBacklog();
-      const h = harness(sendEverything);
+    const summary = await runProactiveReview(db.database, h.deps, BURST_REVIEW);
 
-      await runProactiveReview(db.database, h.deps, BURST_REVIEW);
+    expect(summary).toMatchObject({ sent: 1 });
+    expect(h.transport.bodies()).toEqual([WRITTEN]);
+    expect(h.written).toHaveLength(1);
+    expect(h.written[0]?.map((item) => item.id)).toEqual([keep]);
+    expect(h.localNows[0]).toMatch(/10:23 AM America\/Toronto/);
+    const after = await rows();
+    expect(after.find((row) => row.id === keep)).toMatchObject({ status: 'sent' });
+    const dropped = after.filter((row) => row.id !== keep);
+    expect(dropped).toHaveLength(BACKLOG.length - 1);
+    for (const row of dropped) {
+      expect(row).toMatchObject({ status: 'dropped', reason: 'stale_or_repeat', what: '' });
+    }
+    const [skipped] = await audits('proactive_cadence_skipped');
+    expect(skipped?.after).toMatchObject({ reason: 'stale_or_repeat' });
+    expect((skipped?.after as { itemIds: string[] }).itemIds).toHaveLength(BACKLOG.length - 1);
+    const [decided] = await audits('proactive_cadence_decision');
+    expect((decided?.after as { dropped: string[] }).dropped).toHaveLength(BACKLOG.length - 1);
+  });
 
-      const offered = h.snapshots[0]?.candidates ?? [];
-      expect(
-        offered.map((candidate) => ({ what: candidate.what, queuedAt: candidate.queuedAt })),
-      ).toEqual(
-        BACKLOG.map((line) => ({
-          what: line.what,
-          queuedAt: new Date(line.queuedAt).toISOString(),
-        })),
-      );
-    });
+  it('writes sweep lines with the rest: one writer call and one text, never the lines joined', async () => {
+    await seedBacklog();
+    const h = harness(sendEverything);
 
-    it('drops what the decider names stale or a repeat, and writes the rest as one text', async () => {
-      const ids = await seedBacklog();
-      const keep = ids.get('followup:activity:haircut') as string;
-      const h = harness((snapshot) => ({
-        reason: 'Every reminder was for a day that has passed; one haircut check-back is left.',
-        action: 'send_now',
-        itemIds: [keep],
-        holdUntil: null,
-        frequencyPreference: null,
-        dropItemIds: snapshot.candidates.map((c) => c.id).filter((id) => id !== keep),
-      }));
+    await runProactiveReview(db.database, h.deps, BURST_REVIEW);
 
-      const summary = await runProactiveReview(db.database, h.deps, BURST_REVIEW);
+    expect(h.written).toHaveLength(1);
+    expect(h.written[0]?.map((item) => item.what)).toEqual(BACKLOG.map((line) => line.what));
+    expect(h.transport.bodies()).toEqual([WRITTEN]);
+  });
 
-      expect(summary).toMatchObject({ sent: 1 });
-      expect(h.transport.bodies()).toEqual([WRITTEN]);
-      expect(h.written).toHaveLength(1);
-      expect(h.written[0]?.map((item) => item.id)).toEqual([keep]);
-      expect(h.localNows[0]).toMatch(/10:23 AM America\/Toronto/);
-      const after = await rows();
-      expect(after.find((row) => row.id === keep)).toMatchObject({ status: 'sent' });
-      const dropped = after.filter((row) => row.id !== keep);
-      expect(dropped).toHaveLength(BACKLOG.length - 1);
-      for (const row of dropped) {
-        expect(row).toMatchObject({ status: 'dropped', reason: 'stale_or_repeat', what: '' });
-      }
-      const [skipped] = await audits('proactive_cadence_skipped');
-      expect(skipped?.after).toMatchObject({ reason: 'stale_or_repeat' });
-      expect((skipped?.after as { itemIds: string[] }).itemIds).toHaveLength(BACKLOG.length - 1);
-      const [decided] = await audits('proactive_cadence_decision');
-      expect((decided?.after as { dropped: string[] }).dropped).toHaveLength(BACKLOG.length - 1);
-    });
+  it('does not drop what the parent asked for on the decider word alone', async () => {
+    await seedBacklog({ parentRequested: true });
+    const h = harness((snapshot) => ({
+      reason: 'All of these have passed.',
+      action: 'drop',
+      itemIds: [],
+      holdUntil: null,
+      frequencyPreference: null,
+      dropItemIds: snapshot.candidates.map((c) => c.id),
+    }));
 
-    it('writes sweep lines with the rest: one writer call and one text, never the lines joined', async () => {
-      await seedBacklog();
-      const h = harness(sendEverything);
+    await runProactiveReview(db.database, h.deps, BURST_REVIEW);
 
-      await runProactiveReview(db.database, h.deps, BURST_REVIEW);
-
-      expect(h.written).toHaveLength(1);
-      expect(h.written[0]?.map((item) => item.what)).toEqual(BACKLOG.map((line) => line.what));
-      expect(h.transport.bodies()).toEqual([WRITTEN]);
-    });
-
-    it('does not drop what the parent asked for on the decider word alone', async () => {
-      await seedBacklog({ parentRequested: true });
-      const h = harness((snapshot) => ({
-        reason: 'All of these have passed.',
-        action: 'drop',
-        itemIds: [],
-        holdUntil: null,
-        frequencyPreference: null,
-        dropItemIds: snapshot.candidates.map((c) => c.id),
-      }));
-
-      await runProactiveReview(db.database, h.deps, BURST_REVIEW);
-
-      expect(h.transport.bodies()).toEqual([]);
-      expect((await rows()).every((row) => row.status === 'held')).toBe(true);
-    });
+    expect(h.transport.bodies()).toEqual([]);
+    expect((await rows()).every((row) => row.status === 'held')).toBe(true);
   });
 });
 
-describe('the batch decider schema', () => {
-  it('asks for drop_item_ids only in the batch schema', () => {
-    expect(DECIDER_TOOL_SCHEMA.required).not.toContain('drop_item_ids');
-    expect(DECIDER_TOOL_SCHEMA_BATCH.required).toContain('drop_item_ids');
+describe('the decider schema', () => {
+  it('asks for drop_item_ids', () => {
+    expect(DECIDER_TOOL_SCHEMA.required).toContain('drop_item_ids');
   });
 
   it('never drops an id it also sends', () => {
@@ -389,7 +357,8 @@ describe('the batch decider schema', () => {
         hold_until: null,
         frequency_direction: null,
         frequency_note: null,
-      }),
-    ).not.toHaveProperty('dropItemIds');
+        drop_item_ids: [],
+      })?.dropItemIds,
+    ).toEqual([]);
   });
 });

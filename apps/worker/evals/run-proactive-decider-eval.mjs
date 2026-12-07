@@ -6,21 +6,23 @@
 // schema and the parse are imported from the runtime's own tools.ts, and `localNow` is
 // rendered by the runtime's own formatter, so neither can drift from production.
 //
-//   ANTHROPIC_API_KEY=... node evals/run-proactive-decider-eval.mjs   # live, populates the cache
+// Recorded on Gemini (GCP credit), never direct Anthropic, capped by HALE_MAX_USD (default $5):
+//   GEMINI_API_KEY=... HALE_SPEND_LEDGER=/tmp/ledger.json node evals/run-proactive-decider-eval.mjs
 //   node evals/run-proactive-decider-eval.mjs --cached-only           # CI: replay, zero API calls
 
 import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { tsImport } from 'tsx/esm/api';
+import { createGeminiClient } from '../../../packages/agent/src/gemini-provider.mjs';
 import { capSdkClient, installSpendCap, readLedger } from '../../web/lib/testing/spend-cap.mjs';
 import {
   REPO_ROOT,
   cacheGet,
   evalRunTag,
-  lazyAnthropic,
   makeCost,
   priceRates,
+  requireSpendGuard,
   totalUsd,
 } from './lib/harness.mjs';
 import { cachedLaneToolCall, laneToolCacheKey } from './lib/lane-tool-call.mjs';
@@ -36,6 +38,8 @@ const PROACTIVE = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'proactive');
 const TOOLS_SRC = join(PROACTIVE, 'tools.ts');
 const DATETIME_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'format', 'datetime.ts');
 const THURSDAY_EVENING = 'Thursday 6:00 PM America/New_York';
+const MODEL = 'gemini-3.8-flash';
+const DEFAULT_CAP_USD = 5;
 
 /** The weekend fixtures are about Thursday evening; fail loudly if the clock moved. */
 function assertThursdayEvening(formatSnapshotLocalNow) {
@@ -149,7 +153,8 @@ export async function uncachedDeciderCalls() {
 
 async function main() {
   const cachedOnly = process.argv.includes('--cached-only');
-  const cap = installSpendCap(process.argv);
+  if (!cachedOnly && !process.env.HALE_MAX_USD) process.env.HALE_MAX_USD = String(DEFAULT_CAP_USD);
+  const cap = cachedOnly ? null : installSpendCap(process.argv);
   if (cap !== null) {
     const ledger = readLedger();
     console.info(
@@ -162,13 +167,23 @@ async function main() {
   assertThursdayEvening(formatSnapshotLocalNow);
   const skill = await agent.loadSkill(SKILL_PATH);
   const lane = agent.pickLane(skill.meta.task);
-  const rawClient = lazyAnthropic();
-  const getClient = () =>
-    capSdkClient(rawClient(), { rates: priceRates, tag: 'proactive-decider' });
+  let client;
+  const getClient = () => {
+    requireSpendGuard('proactive-decider');
+    client ??= capSdkClient(
+      createGeminiClient({
+        apiKey: process.env.GEMINI_API_KEY,
+        model: MODEL,
+        fetch: globalThis.fetch,
+      }),
+      { rates: priceRates, tag: 'proactive-decider' },
+    );
+    return client;
+  };
   const cost = makeCost();
 
   console.info(
-    `proactive-decider | ${cachedOnly ? 'cached-only' : 'live'} | model=${lane.model} | fixtures=${PROACTIVE_DECIDER_FIXTURES.length}`,
+    `proactive-decider | ${cachedOnly ? 'cached-only' : 'live'} | model=${MODEL} | fixtures=${PROACTIVE_DECIDER_FIXTURES.length}`,
   );
   const listed = new Set(PROACTIVE_DECIDER_NEEDS_RERECORD);
   const pending = [];

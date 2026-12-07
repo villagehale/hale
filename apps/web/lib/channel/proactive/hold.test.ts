@@ -20,6 +20,7 @@ function item(over: Partial<OpenCandidate> & Pick<OpenCandidate, 'id' | 'status'
     reason: 'no window yet',
     decidedAt: EARLIER,
     createdAt: '2026-10-08T21:00:00.000Z',
+    queuedAt: '2026-10-08T21:00:00.000Z',
     ...over,
   };
 }

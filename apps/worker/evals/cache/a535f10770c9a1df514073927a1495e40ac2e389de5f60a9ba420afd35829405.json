@@ -1,0 +1,14 @@
+{
+  "value": {
+    "frequency_note": null,
+    "frequency_direction": null,
+    "drop_item_ids": [],
+    "action": "send_now",
+    "item_ids": [
+      "departed"
+    ],
+    "reason": "A co-parent departure must be shared with the remaining parent immediately, even with an unanswered streak.",
+    "hold_until": null
+  },
+  "stopReason": "tool_use"
+}

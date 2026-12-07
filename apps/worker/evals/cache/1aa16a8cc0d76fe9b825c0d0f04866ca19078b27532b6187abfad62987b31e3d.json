@@ -1,0 +1,16 @@
+{
+  "value": {
+    "reason": "Notify the remaining parent that their co-parent departed, dropping the Saturday market find because Saturday is booked with an all-day family visit.",
+    "hold_until": null,
+    "frequency_direction": null,
+    "frequency_note": null,
+    "drop_item_ids": [
+      "market"
+    ],
+    "action": "send_now",
+    "item_ids": [
+      "departed"
+    ]
+  },
+  "stopReason": "tool_use"
+}

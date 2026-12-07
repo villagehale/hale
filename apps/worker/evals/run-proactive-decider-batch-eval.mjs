@@ -1,10 +1,10 @@
 // Proactive decider, batch mode (PROACTIVE_BATCH_WRITER_ENABLED): the backlog fixtures in
 // proactive-decider-batch-fixtures.mjs, graded on what the decider keeps and drops.
 //
-// SUBJECT: packages/agent/skills/proactive-decider.md plus proactive-decider-batch.md,
-// built the way apps/web/lib/channel/proactive/decide.ts builds them with the flag on:
-// the two skills as system, the snapshot (with each item's `what` and `queuedAt`) as the
-// user message, and the batch tool schema from the runtime's own tools.ts.
+// SUBJECT: packages/agent/skills/proactive-decider.md, built the way
+// apps/web/lib/channel/proactive/decide.ts builds the call: the skill as system, the
+// snapshot (with each item's `what` and `queuedAt`) as the user message, and the
+// runtime's own tool schema.
 //
 // Recorded on Gemini (GCP credit), never direct Anthropic (Prod-only), capped by
 // HALE_MAX_USD (default $5 per run):
@@ -83,9 +83,8 @@ async function main() {
   const agent = await tsImport(AGENT_SRC, import.meta.url);
   const tools = await tsImport(TOOLS_SRC, import.meta.url);
   const { formatSnapshotLocalNow } = await tsImport(DATETIME_SRC, import.meta.url);
-  const base = await agent.loadSkill(join(SKILLS, 'proactive-decider.md'));
-  const batch = await agent.loadSkill(join(SKILLS, 'proactive-decider-batch.md'));
-  const system = `${base.instructions}\n\n${batch.instructions}`;
+  const skill = await agent.loadSkill(join(SKILLS, 'proactive-decider.md'));
+  const system = skill.instructions;
   let client;
   const getClient = () => {
     requireSpendGuard('proactive-decider-batch');
@@ -122,7 +121,7 @@ async function main() {
         {
           name: tools.DECIDER_TOOL,
           description: 'Your one decision for this family right now.',
-          input_schema: tools.DECIDER_TOOL_SCHEMA_BATCH,
+          input_schema: tools.DECIDER_TOOL_SCHEMA,
         },
       ],
       tool_choice: { type: 'tool', name: tools.DECIDER_TOOL },
