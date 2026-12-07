@@ -1,0 +1,32 @@
+{
+  "parent": {
+    "firstName": "Test",
+    "lastName": "Parent",
+    "email": "test.parent@example.com",
+    "phone": "555-010-0199",
+    "dateOfBirth": "1990-01-15"
+  },
+  "child": {
+    "firstName": "Test",
+    "lastName": "Child",
+    "dateOfBirth": "2021-04-02",
+    "gender": "girl",
+    "grade": "preschool"
+  },
+  "address": {
+    "street": "123 Example Street",
+    "city": "Sampletown",
+    "region": "Example",
+    "postalCode": "A1A 1A1",
+    "country": "CA"
+  },
+  "account": {
+    "email": "test.parent@example.com",
+    "password": "not-a-real-password"
+  },
+  "waivers": {
+    "liability": true,
+    "photoRelease": false,
+    "terms": true
+  }
+}

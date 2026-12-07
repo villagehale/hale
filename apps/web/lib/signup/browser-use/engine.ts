@@ -11,6 +11,7 @@ import type { SignupIdentity } from '../types';
 import {
   type BrowserUseApi,
   BrowserUseApiError,
+  type BrowserUseRunEvent,
   type BrowserUseRunRequest,
   type BrowserUseRunStatus,
   CaptchaSolverNotOff,
@@ -218,6 +219,11 @@ export interface BrowserUseEngineDeps {
   now: () => Date;
   /** Attaches over CDP to read which site a run's browser is on. Undefined connects with playwright-core. */
   connect?: PageWitnessPorts['connect'];
+  /**
+   * Unset means the captcha solver must be off before the run continues (VIL-880).
+   * The operator dry-run sets `leave_on` and does not send `solveCaptchas: false`.
+   */
+  captchaSolver?: 'require_off' | 'leave_on';
 }
 
 export function failure(
@@ -449,7 +455,9 @@ async function adoptBrowser(
 ): Promise<void> {
   const known = tracker.browserId;
   tracker.browserId = browserId;
-  if (browserId !== known) await requireSolverOff(deps, browserId);
+  if (browserId !== known && deps.captchaSolver !== 'leave_on') {
+    await requireSolverOff(deps, browserId);
+  }
 }
 
 /**
@@ -482,6 +490,12 @@ export async function waitForRunUntil(
   runId: string,
   deadline: number,
   tracker: BrowserTracker = { browserId: null },
+  hooks?: {
+    onEvent?: (event: BrowserUseRunEvent) => void | Promise<void>;
+    /** After this poll's events. A true `halt` ends the wait without another sleep. */
+    afterPoll?: () => void | Promise<void>;
+    halt?: () => boolean;
+  },
 ): Promise<RunWait> {
   let cursor = 0;
   let live: string | null = null;
@@ -492,6 +506,7 @@ export async function waitForRunUntil(
       const events = await deps.api.getRunEvents(runId, cursor);
       for (const event of events.events) {
         cursor = Math.max(cursor, event.id);
+        await hooks?.onEvent?.(event);
         if (event.type === 'browser.ready' || event.type === 'browser.reattached') {
           const announced = event.data.live_view_url;
           const pinned = liveViewUrl(announced);
@@ -514,9 +529,11 @@ export async function waitForRunUntil(
       const found = await lookupSessionBrowser(deps, tracker.sessionId, lookupNoted);
       if (found) await adoptBrowser(deps, tracker, found);
     }
+    await hooks?.afterPoll?.();
     if (TERMINAL_RUN_STATUSES.includes(status)) {
       return { kind: 'terminal', status, liveViewUrl: live };
     }
+    if (hooks?.halt?.()) return { kind: 'terminal', status: 'cancelled', liveViewUrl: live };
     if (deps.now().getTime() >= deadline) return { kind: 'timeout', liveViewUrl: live };
     await deps.sleep(POLL_INTERVAL_MS);
   }
