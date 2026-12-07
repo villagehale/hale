@@ -27,6 +27,9 @@ const API_HOST = 'https://generativelanguage.googleapis.com';
 // Gemini counts thinking inside maxOutputTokens; Claude-sized budgets (400) would be
 // spent thinking. A floor keeps the visible text the call site asked for.
 const MIN_OUTPUT_TOKENS = 4096;
+// Headroom for thinking on top of the caller's visible budget, so a 1024-token tool call
+// is not cut off by the model's own reasoning (seen on Preview: 4096 thought, 0 written).
+const THINKING_HEADROOM_TOKENS = 12288;
 const RESOLVE_TIMEOUT_MS = 3000;
 const PAGE_TIMEOUT_MS = 6000;
 const PAGE_TEXT_LIMIT = 60_000;
@@ -242,7 +245,7 @@ export async function geminiRequestBody(params, options = {}) {
   if (toolConfig) body.toolConfig = toolConfig;
 
   const generationConfig = {
-    maxOutputTokens: Math.max(Number(params.max_tokens) || 0, MIN_OUTPUT_TOKENS),
+    maxOutputTokens: Math.max(Number(params.max_tokens) || 0, MIN_OUTPUT_TOKENS) + THINKING_HEADROOM_TOKENS,
   };
   if (typeof params.temperature === 'number') generationConfig.temperature = params.temperature;
   if (typeof params.top_p === 'number') generationConfig.topP = params.top_p;
