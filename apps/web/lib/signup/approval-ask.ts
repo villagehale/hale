@@ -121,7 +121,11 @@ export function signupApprovalAskViolations(
   }
   if (facts.childFirstName && !joined.includes(facts.childFirstName)) out.push('missing the child');
   const open = facts.sessions.filter((session) => !session.full);
-  const labels = open.length > 0 ? open : facts.sessions;
+  const listed = open.length > 0 ? open : facts.sessions;
+  const picked = facts.chosenSessionLabel
+    ? listed.filter((session) => session.label === facts.chosenSessionLabel)
+    : [];
+  const labels = picked.length > 0 ? picked : listed;
   if (
     labels.length > 0 &&
     !labels.some((session) => session.label && joined.includes(session.label))
