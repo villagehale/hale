@@ -461,7 +461,21 @@ export function assertNotDirectAnthropic(env = process.env, scope = 'eval') {
 }
 
 export function evalClaudeClient(options = {}) {
-  if (!options.baseURL && !isDryRun()) assertNotDirectAnthropic(options.env ?? process.env);
+  const env = options.env ?? process.env;
+  // VIL-952: EVAL_SUBJECT_ROUTE=gemini:<id> (or gateway:<creator/model>) runs the subject
+  // through the same router and transport Prod uses for parent replies. Pair it with
+  // EVAL_RUN_ID so the recordings key apart from the Claude ones.
+  const subjectRoute = env.EVAL_SUBJECT_ROUTE?.trim();
+  if (subjectRoute && !options.baseURL) {
+    return createRoutedClient({
+      taskClass: 'parent_reply',
+      env: { ...env, MODEL_ROUTE_PARENT_REPLY: subjectRoute },
+      fetch: options.fetch,
+      timeout: options.timeout,
+      maxRetries: options.maxRetries,
+    });
+  }
+  if (!options.baseURL && !isDryRun()) assertNotDirectAnthropic(env);
   return createClaudeClient({
     apiKey: options.apiKey ?? process.env.ANTHROPIC_API_KEY,
     fetch: options.fetch,
