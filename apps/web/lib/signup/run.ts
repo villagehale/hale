@@ -25,7 +25,7 @@ import {
   wordsNameAsk,
 } from './asks';
 import { redactSignupAudit } from './audit';
-import { authorizeSignup } from './authorize';
+import { authorizeSignup, consentForProposed } from './authorize';
 import { answerParkedAuto } from './auto-registration/answer';
 import { prepareAutoFill } from './auto-registration/fill';
 import { autoRegistrationEngineInput } from './auto-registration/flag';
@@ -935,7 +935,7 @@ async function runOneShotAsk(
   }
   if (price.kind === 'bound') offer = price.offer;
   const decision = authorizeSignup({
-    reading,
+    reading: consentForProposed(reading, offer.proposedSessionId),
     offer,
     busy: await loadBusy(database, input.familyId),
   });
@@ -1161,6 +1161,7 @@ async function runOneShotAsk(
           const bubble = await (deps.fieldAskWrite ?? writeFieldAsk)(() => defaultAskClient(), {
             field: prepared.field,
             language,
+            ...(prepared.label ? { label: prepared.label } : {}),
           });
           await savePersistedAuto(database, {
             offerId: offer.id,
@@ -2093,6 +2094,7 @@ async function runBrowserUseBranch(
       proxyCountryCode: browserUseProxyFor(ctx.providerHost),
       credentials: engine.credentials,
       accountCreate: engine.accountCreate,
+      ...(ctx.paymentForcedOff ? { siteTermsAccepted: true } : {}),
       ...(emailCode ? { emailCode } : {}),
     });
   let result: BrowserUseSignupResult;

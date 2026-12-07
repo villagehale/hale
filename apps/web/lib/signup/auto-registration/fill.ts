@@ -6,6 +6,7 @@ import { grantAnsweredFields } from '../consent';
 import { type AutoEffect, type AutoRunState, decideAutoStep, freshAutoRun } from './flow';
 import { type FamilyMemory, type MemoryField, isKnown, requiredFromPage } from './memory';
 import { loadFamilyMemory } from './memory-store';
+import { accountUsernameFor, pageFieldGaps } from './page-fit';
 
 export function memoryShareSlot(field: MemoryField): ShareableSignupField {
   switch (field) {
@@ -43,7 +44,8 @@ export type AutoFillReady = {
 
 export type AutoFillAsk = {
   action: 'ask';
-  field: MemoryField;
+  field: string;
+  label: string | null;
   state: AutoRunState;
   required: MemoryField[];
 };
@@ -73,12 +75,34 @@ export async function prepareAutoFill(
     activityKey: string;
     providerHost: string;
     now: Date;
+    random?: (bytes: number) => Buffer;
   },
 ): Promise<AutoFillReady | AutoFillAsk | AutoFillStop> {
   const memory = await loadFamilyMemory(database, input);
   const required = requiredFromPage(input.html, input.streetRequired);
+  const known = {
+    ...(memory.pageAnswers ?? {}),
+    ...(memory.parentEmail ? { parent_email: memory.parentEmail } : {}),
+    ...(memory.parentPhone ? { parent_phone: memory.parentPhone } : {}),
+    ...(memory.parentName ? { parent_name: memory.parentName } : {}),
+    ...(memory.streetAddress ? { street_address: memory.streetAddress } : {}),
+    ...(memory.childFirstName ? { child_first_name: memory.childFirstName } : {}),
+    ...(memory.childLastName ? { child_last_name: memory.childLastName } : {}),
+    ...(memory.childDob ? { child_dob: memory.childDob } : {}),
+  };
+  const prior = input.state ?? freshAutoRun();
+  const generated = accountUsernameFor({
+    email: memory.parentEmail,
+    parentName: memory.parentName,
+    html: input.html,
+    random: input.random,
+  });
   const decided = decideAutoStep({
-    state: input.state ?? freshAutoRun(),
+    state: {
+      ...prior,
+      pageQueue: pageFieldGaps(input.html, known),
+      accountUsername: generated ?? prior.accountUsername,
+    },
     memory,
     required,
     alreadyApproved: input.alreadyApproved,
@@ -112,7 +136,10 @@ async function applyEffect(
   effect: AutoEffect,
 ): Promise<AutoFillReady | AutoFillAsk | AutoFillStop> {
   if (effect.type === 'ask_field') {
-    return { action: 'ask', field: effect.field, state, required };
+    return { action: 'ask', field: effect.field, label: null, state, required };
+  }
+  if (effect.type === 'ask_page_field') {
+    return { action: 'ask', field: effect.field.key, label: effect.field.label, state, required };
   }
   if (effect.type === 'walkthrough') {
     return { action: 'walkthrough', state, required };
@@ -122,7 +149,7 @@ async function applyEffect(
       familyId: input.familyId,
       parentUserId: input.parentUserId,
       providerHost: input.providerHost,
-      username: memory.parentEmail ?? '',
+      username: state.accountUsername ?? memory.parentEmail ?? '',
       parentSaidYes: state.parentSaidYes || input.alreadyApproved,
       now: input.now,
     });

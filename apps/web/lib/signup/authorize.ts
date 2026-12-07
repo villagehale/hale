@@ -21,6 +21,20 @@ export type AuthorizationDecision = AuthorizationOk | AuthorizationStop;
  * is the session. Two fits, a full slot, or a price they have not approved
  * stops the run before any browser opens.
  */
+/**
+ * A bare yes covers the session the ask named. A session the parent named
+ * themselves still wins.
+ */
+export function consentForProposed(
+  reading: SignupConsentReading,
+  proposedSessionId: string | null,
+): SignupConsentReading {
+  if (reading.verdict !== 'consent' || reading.sessionId !== null || !proposedSessionId) {
+    return reading;
+  }
+  return { verdict: 'consent', sessionId: proposedSessionId };
+}
+
 export function authorizeSignup(input: {
   /** The consent read (`consent-reader.ts`). Anything but `consent` is not an authorization. */
   reading: SignupConsentReading | null;

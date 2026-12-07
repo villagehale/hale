@@ -78,7 +78,7 @@ async function skillOrNull(name: string) {
 
 export async function writeFieldAsk(
   client: () => AgentClient | null | Promise<AgentClient | null>,
-  facts: { field: MemoryField; language: string },
+  facts: { field: string; language: string; label?: string },
 ): Promise<string | null> {
   const resolved = await clientOrNull(client);
   const skill = await skillOrNull('signup-field-ask');
@@ -172,6 +172,35 @@ export async function readFieldAnswer(
       maxTokens: 300,
     });
     return answerUpdate(field, value);
+  } catch {
+    return null;
+  }
+}
+
+/** The text the parent gave for a page field that is not a family column. */
+export async function readPageFieldAnswer(
+  client: () => AgentClient | null | Promise<AgentClient | null>,
+  field: { key: string; label: string },
+  body: string,
+): Promise<string | null> {
+  const resolved = await clientOrNull(client);
+  const skill = await skillOrNull('signup-field-read');
+  if (!resolved || !skill) return null;
+  try {
+    const { value } = await forceToolJson({
+      client: resolved,
+      lane: pickLane(skill.meta.task),
+      system: skill.instructions,
+      userMessage: JSON.stringify({ facts: { field: field.key, label: field.label, body } }),
+      toolName: 'signup_field_read',
+      toolDescription: 'The field the parent just answered, or known false.',
+      inputJsonSchema: ANSWER_TOOL,
+      schema: answerSchema,
+      maxTokens: 300,
+    });
+    if (!value.known) return null;
+    const text = value.text?.trim() ?? '';
+    return text || null;
   } catch {
     return null;
   }

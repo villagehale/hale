@@ -15,6 +15,6 @@ Call `signup_field_read` once: `{ "known": true or false, ... }`.
 - `waiver`: `accepted` is true when they accept the participation terms, false when they decline. `known` is false when they did neither.
 - `emergency_contact`: set `emergency_name`, `emergency_phone`, and `emergency_relationship` only when the message gives all three. Otherwise `known` is false.
 - `medical_notes` and `allergy_notes`: `text` is what they said. An answer that there are none is `text` set to an empty string and `known` true.
-- Every other field: `text` is their answer, trimmed to the value itself. A date of birth is `YYYY-MM-DD` only when the message states a day, a month, and a year. Otherwise `known` is false.
+- Every other field, including one named only by `facts.field` or `facts.label`: `text` is their answer, trimmed to the value itself. A date of birth is `YYYY-MM-DD` only when the message states a day, a month, and a year. Otherwise `known` is false.
 
 Do not invent a value the message does not state.

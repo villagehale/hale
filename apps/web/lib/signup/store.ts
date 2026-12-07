@@ -3,9 +3,10 @@ import { deriveStage } from '@hale/types';
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { spendMonth } from '~/lib/memory/period';
 import { pageOps } from '~/lib/monitoring/failure-page';
-import { loadFamilyMemory } from './auto-registration/memory-store';
 import { approvalWindow } from './approval';
 import { redactSignupAudit } from './audit';
+import { loadFamilyMemory } from './auto-registration/memory-store';
+import { pickBestSession } from './auto-registration/page-fit';
 import { type BrowserUseApi, browserUseApiFromEnv } from './browser-use/client';
 import { registrationMonthlySpendCapEnabled } from './browser-use/flag';
 import { signupProviderHost } from './consent';
@@ -409,6 +410,7 @@ async function rememberAskTarget(
   const rows = await database
     .select({
       id: offers.id,
+      childId: offers.childId,
       sessions: offers.sessions,
       askProviderMessageIds: offers.askProviderMessageIds,
     })
@@ -422,9 +424,32 @@ async function rememberAskTarget(
     );
   const now = new Date();
   const providerId = message?.providerMessageId ?? null;
+  const busy = await loadBusy(database, asks.familyId);
+  const childIds = [...new Set(rows.map((row) => row.childId))];
+  const kids =
+    childIds.length === 0
+      ? []
+      : await database
+          .select({
+            id: schema.children.id,
+            dateOfBirth: schema.children.dateOfBirth,
+            dobPrecision: schema.children.dobPrecision,
+          })
+          .from(schema.children)
+          .where(
+            and(eq(schema.children.familyId, asks.familyId), inArray(schema.children.id, childIds)),
+          );
   for (const row of rows) {
     const open = row.sessions.filter((session) => !session.full);
-    const proposed = open.length === 1 ? open[0] : null;
+    const kid = kids.find((item) => item.id === row.childId);
+    const proposed =
+      open.length === 1
+        ? open[0]
+        : pickBestSession(open, {
+            childDob: kid?.dobPrecision === 'exact' ? kid.dateOfBirth : null,
+            busy,
+            now,
+          });
     const prices = [
       ...new Set(
         open.map((session) => session.priceCents).filter((cents): cents is number => cents != null),
@@ -990,6 +1015,9 @@ export async function loadSignupIdentity(
     medicalNotes: memory.medicalNotes,
     allergyNotes: memory.allergyNotes,
     waiverAccepted: memory.waiverAccepted,
+    ...(memory.pageAnswers && Object.keys(memory.pageAnswers).length > 0
+      ? { pageAnswers: memory.pageAnswers }
+      : {}),
   };
 }
 

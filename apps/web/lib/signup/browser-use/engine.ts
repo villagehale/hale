@@ -170,6 +170,8 @@ export interface BrowserUseSignupInput {
    * Never logged and never put in the task text.
    */
   emailCode?: string | null;
+  /** The parent's yes covers the site's terms and privacy checkboxes. */
+  siteTermsAccepted?: boolean;
 }
 
 /** The agent's outcomes plus the two that only the payment step reaches. */
@@ -277,6 +279,7 @@ export function signupFacts(
     | 'joinWaitlist'
     | 'askedStart'
     | 'emailCode'
+    | 'siteTermsAccepted'
   >,
 ): Record<string, unknown> {
   const grant = new Set<string>(input.fieldsAllowed);
@@ -338,6 +341,10 @@ export function signupFacts(
     identity.waiverAccepted !== undefined
       ? { waiver_accepted: identity.waiverAccepted }
       : {}),
+    ...(identity.pageAnswers && Object.keys(identity.pageAnswers).length > 0
+      ? { page_fields: identity.pageAnswers }
+      : {}),
+    ...(input.siteTermsAccepted ? { site_terms: 'accepted' } : {}),
     credentials: input.credentials ? credentialFactAliases(Boolean(input.credentials.totp)) : null,
     account_create: input.accountCreate === true && providerAccountCreateEnabled(),
     ...(input.emailCode ? { email_code_alias: PROVIDER_EMAIL_CODE_ALIAS } : {}),

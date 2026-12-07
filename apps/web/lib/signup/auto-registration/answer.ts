@@ -7,8 +7,14 @@ import { grantAnsweredFields } from '../consent';
 import { slotsToGrant } from './fill';
 import { advance } from './flow';
 import { isKnown } from './memory';
-import { rememberFamilyField } from './memory-store';
-import { defaultAskClient, readFieldAnswer, readParentIn, writeFieldAsk } from './parent-ask';
+import { rememberFamilyField, rememberSignupFact } from './memory-store';
+import {
+  defaultAskClient,
+  readFieldAnswer,
+  readPageFieldAnswer,
+  readParentIn,
+  writeFieldAsk,
+} from './parent-ask';
 import { type ParkedOffer, loadParkedOffer, savePersistedAuto } from './persist';
 
 export interface ParkedReply {
@@ -39,6 +45,7 @@ export async function answerParkedAuto(
     body: string;
     now: Date;
     fieldAnswerRead?: typeof readFieldAnswer;
+    pageAnswerRead?: typeof readPageFieldAnswer;
     parentInRead?: typeof readParentIn;
     fieldAskWrite?: typeof writeFieldAsk;
   },
@@ -73,6 +80,34 @@ export async function answerParkedAuto(
       kind: 'browser',
       offer: { ...parked, persisted: { ...parked.persisted, state: next.state } },
     };
+  }
+  const pageField = parked.persisted.state.pendingPageField;
+  if (pageField) {
+    const text = await (input.pageAnswerRead ?? readPageFieldAnswer)(client, pageField, input.body);
+    if (!text) {
+      await pageOps(database, {
+        site: 'registration_walkthrough_unwritten',
+        facts: { reason: 'field_unread' },
+        ref: parked.offerId,
+      });
+      return { kind: 'reply', reply: quiet() };
+    }
+    const memory = await rememberSignupFact(database, {
+      familyId: input.familyId,
+      childId: parked.childId,
+      parentUserId: input.parentUserId,
+      key: pageField.key,
+      text,
+      now: input.now,
+    });
+    const next = advance(parked.persisted.state, {
+      type: 'page_field_answered',
+      key: pageField.key,
+      stillMissing: !memory.pageAnswers?.[pageField.key]?.trim(),
+      memory,
+      required: parked.persisted.required,
+    });
+    return finishAnswered(database, input, parked, client, memory, next);
   }
   const field = parked.persisted.state.pendingField;
   if (!field) return { kind: 'none' };
@@ -110,15 +145,32 @@ export async function answerParkedAuto(
     memory,
     required: parked.persisted.required,
   });
-  if (next.effect.type === 'ask_field') {
+  return finishAnswered(database, input, parked, client, memory, next);
+}
+
+async function finishAnswered(
+  database: Database,
+  input: {
+    familyId: string;
+    parentUserId: string;
+    now: Date;
+    fieldAskWrite?: typeof writeFieldAsk;
+  },
+  parked: ParkedOffer,
+  client: () => ReturnType<typeof defaultAskClient>,
+  memory: Awaited<ReturnType<typeof rememberFamilyField>>,
+  next: ReturnType<typeof advance>,
+): Promise<ParkedTurn> {
+  if (next.effect.type === 'ask_field' || next.effect.type === 'ask_page_field') {
     const language = await readParentLanguage(database, {
       familyId: input.familyId,
       parentUserId: input.parentUserId,
     });
-    const bubble = await (input.fieldAskWrite ?? writeFieldAsk)(client, {
-      field: next.effect.field,
-      language,
-    });
+    const ask =
+      next.effect.type === 'ask_page_field'
+        ? { field: next.effect.field.key, label: next.effect.field.label, language }
+        : { field: next.effect.field, language };
+    const bubble = await (input.fieldAskWrite ?? writeFieldAsk)(client, ask);
     await savePersistedAuto(database, {
       offerId: parked.offerId,
       familyId: input.familyId,
@@ -169,7 +221,7 @@ export async function answerParkedAuto(
       familyId: input.familyId,
       parentUserId: input.parentUserId,
       providerHost: parked.providerHost,
-      username: memory.parentEmail ?? '',
+      username: next.state.accountUsername ?? memory.parentEmail ?? '',
       parentSaidYes: true,
       now: input.now,
     });

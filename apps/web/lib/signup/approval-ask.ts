@@ -42,6 +42,10 @@ export interface SignupApprovalAskFacts {
   registrationUrl: string | null;
   language: string | null;
   waitlist: boolean;
+  /** The parent's yes is agreement to the site's terms. Omit when it is not. */
+  acceptsSiteTerms?: boolean;
+  /** The one session Hale will register. Their yes covers it. */
+  chosenSessionLabel?: string | null;
 }
 
 export interface SignupApprovalAskDraft {
@@ -124,6 +128,9 @@ export function signupApprovalAskViolations(
   ) {
     out.push('missing the session');
   }
+  if (facts.chosenSessionLabel && !joined.includes(facts.chosenSessionLabel)) {
+    out.push('missing the session Hale chose');
+  }
   if (labels.length > 1 && facts.moment !== 'starting' && facts.moment !== 'closed') {
     for (const session of labels) {
       if (session.label && !joined.includes(session.label)) out.push('missing a choice');
@@ -176,6 +183,8 @@ export function signupApprovalAskUserMessage(
       language: facts.language,
       waitlist: facts.waitlist,
       payer: 'parent',
+      ...(facts.acceptsSiteTerms ? { acceptsSiteTerms: true } : {}),
+      ...(facts.chosenSessionLabel ? { chosenSessionLabel: facts.chosenSessionLabel } : {}),
     },
     violation,
   });

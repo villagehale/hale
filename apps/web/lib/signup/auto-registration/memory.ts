@@ -37,6 +37,8 @@ export interface FamilyMemory {
   medicalNotes: string | null;
   allergyNotes: string | null;
   waiverAccepted: boolean | null;
+  /** Answers to page fields that are not a family column. Keyed by field id. */
+  pageAnswers?: Readonly<Record<string, string>>;
 }
 
 export function blankMemory(): FamilyMemory {
@@ -52,6 +54,7 @@ export function blankMemory(): FamilyMemory {
     medicalNotes: null,
     allergyNotes: null,
     waiverAccepted: null,
+    pageAnswers: {},
   };
 }
 

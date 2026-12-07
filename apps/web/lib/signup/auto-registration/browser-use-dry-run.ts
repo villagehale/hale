@@ -16,6 +16,7 @@ import {
   waitForRunUntil,
 } from '../browser-use/engine';
 import { resumeSessionRun } from '../browser-use/session-resume';
+import type { BusyInterval } from '../types';
 import {
   type CaptchaEvent,
   type CaptchaFeed,
@@ -24,7 +25,13 @@ import {
   foldCaptcha,
   screenshotFrom,
 } from './captcha-watch';
-import { type DryRunIdentity, identityFields } from './identity';
+import type { DryRunIdentity, IdentityField } from './identity';
+import {
+  classifyDryRunGap,
+  coverDryRunGap,
+  isSiteTermsLabel,
+  registrationFields,
+} from './page-fit';
 import { detectPlatform } from './platforms';
 import type { DetectedPlatform } from './types';
 
@@ -62,6 +69,7 @@ export const DRY_RUN_STATES = [
   'reached_payment',
   'captcha_solver_failed',
   'missing_field',
+  'awaiting_field',
   'awaiting_code',
   'error',
 ] as const;
@@ -86,6 +94,8 @@ export interface DryRunResult {
   sessionId: string | null;
   runId: string | null;
   detail: string | null;
+  /** A username generated for this site. Null when the email is the username. */
+  accountUsername: string | null;
 }
 
 export interface BrowserUseDryRunInput {
@@ -94,6 +104,12 @@ export interface BrowserUseDryRunInput {
   capUsd: number;
   /** A code already in hand. Otherwise `readCode` is asked at the pause. */
   code: string | null;
+  /** The registration page, when the caller already has it. The agent still opens the URL. */
+  pageHtml?: string | null;
+  busy?: readonly BusyInterval[];
+  /** Answers already stored, such as a parent gender from a previous ask. */
+  answers?: Readonly<Record<string, string>>;
+  random?: (bytes: number) => Buffer;
 }
 
 export interface BrowserUseDryRunDeps {
@@ -105,6 +121,10 @@ export interface BrowserUseDryRunDeps {
   openCaptcha?: (cdpUrl: string) => CaptchaFeed;
   onPause?: (pause: { state: CodePause; sessionId: string; runId: string }) => void;
   readCode?: () => Promise<string | null>;
+  /** One answer for a field the page requires and the identity does not have. */
+  readField?: (ask: { key: string; label: string }) => Promise<string | null>;
+  /** The username just generated for this site's account. */
+  onUsername?: (username: string) => void | Promise<void>;
   /** Values that must not appear in the result. The API key, when the caller has it. */
   secrets?: readonly string[];
 }
@@ -260,6 +280,21 @@ export async function runBrowserUseDryRun(
   let pause: CodePause | null = null;
   let keepBrowser = false;
   let done = false;
+  const answers: Record<string, string> = { ...(input.answers ?? {}) };
+  let heldUsername: string | null = input.identity.account.username ?? null;
+  let notedUsername: string | null = null;
+  let siteTerms = false;
+  const extra: IdentityField[] = [];
+  const covered = new Set<string>();
+
+  const rememberUsername = async (username: string | null) => {
+    if (!username) return;
+    heldUsername = username;
+    if (!secrets.includes(username)) secrets.push(username);
+    if (notedUsername === username) return;
+    notedUsername = username;
+    await deps.onUsername?.(username);
+  };
 
   const absorb = (feed: CaptchaFeed | null) => {
     if (!feed) return;
@@ -303,6 +338,7 @@ export async function runBrowserUseDryRun(
         sessionId: tracker.sessionId ?? null,
         runId: tracker.runId ?? null,
         detail: 'already_finished',
+        accountUsername: null,
       };
     }
     done = true;
@@ -335,6 +371,7 @@ export async function runBrowserUseDryRun(
       sessionId: tracker.sessionId ?? null,
       runId: tracker.runId ?? null,
       detail: over ? 'over_cap' : detail === null ? null : redact(detail, secrets),
+      accountUsername: heldUsername,
     };
   };
 
@@ -343,13 +380,42 @@ export async function runBrowserUseDryRun(
     for (;;) {
       const room = Math.round((input.capUsd - spent) * 100) / 100;
       if (room <= 0) return await finish('error', 'over_cap');
-      const task = taskWithFacts(skill, {
+      const base = registrationFields(input.identity, {
+        html: input.pageHtml ?? null,
+        busy: input.busy ?? [],
+        now: deps.now(),
+        answers,
+        username: heldUsername,
+        random: input.random,
+      });
+      const byName = new Map(base.map((field) => [field.name, field]));
+      for (const field of extra) byName.set(field.name, field);
+      const fields = [...byName.values()];
+      await rememberUsername(
+        fields.find((field) => field.name === 'account_username')?.value ?? null,
+      );
+      const busy = input.busy ?? [];
+      const facts: Record<string, unknown> = {
         registration_url: input.url,
-        fields: identityFields(input.identity),
+        fields,
         verification_code: code,
         verification_channel: code ? (pause === 'awaiting_sms_code' ? 'sms' : 'email') : null,
         captcha_solved: captchaSolved,
-      });
+      };
+      if (
+        siteTerms ||
+        fields.some(
+          (field) =>
+            field.kind === 'checkbox' &&
+            field.value === 'yes' &&
+            field.name !== 'waiver_terms' &&
+            isSiteTermsLabel(field.name),
+        )
+      ) {
+        facts.site_terms = 'accepted';
+      }
+      if (busy.length > 0) facts.busy = busy;
+      const task = taskWithFacts(skill, facts);
       code = null;
       let runId: string;
       if (!tracker.sessionId) {
@@ -468,7 +534,35 @@ export async function runBrowserUseDryRun(
       }
       if (output.outcome === 'reached_payment') return await finish('reached_payment', null);
       if (output.outcome === 'missing_field') {
-        return await finish('missing_field', output.detail ?? 'missing_field');
+        const detail = output.detail ?? 'missing_field';
+        const gap = classifyDryRunGap(detail);
+        const key = gap.kind === 'ask' ? gap.key : gap.kind;
+        if (covered.has(key) || !tracker.sessionId) {
+          return await finish('missing_field', detail);
+        }
+        if (!costKnown) return await finish('error', 'cost_unread');
+        if (spent > input.capUsd + 0.000_001) return await finish('error', 'over_cap');
+        if (gap.kind === 'ask' && !answers[gap.key]?.trim()) {
+          const given = (await deps.readField?.({ key: gap.key, label: gap.label })) ?? null;
+          if (given?.trim()) answers[gap.key] = given.trim();
+        }
+        const cover = coverDryRunGap({
+          detail,
+          identity: input.identity,
+          html: input.pageHtml ?? null,
+          busy: input.busy ?? [],
+          now: deps.now(),
+          answers,
+          heldUsername,
+          random: input.random,
+        });
+        covered.add(key);
+        if (cover.awaiting) return await finish('awaiting_field', cover.awaiting);
+        if (cover.fields.length === 0) return await finish('missing_field', detail);
+        if (cover.siteTerms) siteTerms = true;
+        extra.push(...cover.fields);
+        await rememberUsername(cover.username);
+        continue;
       }
       if (output.outcome === 'awaiting_email_code' || output.outcome === 'awaiting_sms_code') {
         pause = output.outcome;

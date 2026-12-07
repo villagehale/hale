@@ -29,6 +29,10 @@ export interface SignupOfferFacts {
   /** Set only for a child under 13. The writer may use it; it is not required. */
   childFirstName: string | null;
   language: string | null;
+  /** The parent's yes is agreement to the site's terms. Omit on an older offer. */
+  acceptsSiteTerms?: boolean;
+  /** The session Hale will register. Their yes covers this one. */
+  chosenSessionLabel?: string | null;
 }
 
 export interface SignupOfferWriter {
@@ -58,6 +62,9 @@ export function signupOfferViolations(text: string, facts: SignupOfferFacts): st
   }
   const grounded = facts.sessions.some((session) => tidy.includes(session.label));
   if (!grounded) out.push('missing a session Hale saw');
+  if (facts.chosenSessionLabel && !tidy.includes(facts.chosenSessionLabel)) {
+    out.push('missing the session Hale chose');
+  }
   return out;
 }
 
@@ -78,6 +85,8 @@ export function signupOfferUserMessage(facts: SignupOfferFacts): string {
       approvedPriceCents: facts.approvedPriceCents,
       childFirstName: facts.childFirstName,
       language: facts.language,
+      ...(facts.acceptsSiteTerms ? { acceptsSiteTerms: true } : {}),
+      ...(facts.chosenSessionLabel ? { chosenSessionLabel: facts.chosenSessionLabel } : {}),
     },
   });
 }
