@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   PROD_STATUS_CONTEXT,
   decideCommitStatus,
+  deploymentMarker,
   encodeStatusDescription,
   readStatusMarker,
 } from '../../.github/scripts/prod-text-gate.mjs';
@@ -279,5 +280,32 @@ describe('prod text gate status command', () => {
     });
     expect(result.status).toBe(1);
     expect(`${result.stdout}${result.stderr}`).toContain('GH_TOKEN');
+  });
+});
+
+describe('deployment marker', () => {
+  it('uses the payload id when there is one', () => {
+    expect(deploymentMarker('dpl_abc', 'https://hale-x-team.vercel.app')).toBe('dpl_abc');
+  });
+
+  it('falls back to the candidate host label, so a missing id is not a failure', () => {
+    expect(deploymentMarker('', 'https://hale-c5bxo9deo-village-hale-project.vercel.app')).toBe(
+      'hale-c5bxo9deo-village-hale-project',
+    );
+    expect(deploymentMarker(undefined, 'https://app.villagehale.com')).toBe('');
+    expect(deploymentMarker('', 'not a url')).toBe('');
+  });
+
+  it('a production finish with no payload id still passes on a real answer', () => {
+    const decision = decideCommitStatus({
+      production: true,
+      phase: 'finish',
+      outcome: 'success',
+      stage: 'answered',
+      deploymentId: deploymentMarker('', 'https://hale-c5bxo9deo-village-hale-project.vercel.app'),
+      runId: '5',
+      prior: [],
+    });
+    expect(decision.state).toBe('success');
   });
 });

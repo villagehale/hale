@@ -24,6 +24,84 @@ export const HALE_TEAM_ID = 'team_hnMVowINxJ4MK7qSLHDihNPp';
 
 const REASON_MIN = 8;
 
+const OPS_CHANNEL_DEFAULT = 'C0C5XMCAQ56';
+
+/** Slack mrkdwn treats & < > as markup. The reason is typed by a person. */
+export function slackText(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+/**
+ * One #ops line. The webhook URL is never logged; a refusal logs the HTTP
+ * status only. Returns whether the ping posted.
+ * @param {{ env: Record<string, string | undefined>, fetch: typeof fetch }} deps
+ * @param {(line: string) => void} note
+ * @param {string} text
+ */
+async function pingOps(deps, note, text) {
+  const url = String(deps.env.OPS_SLACK_WEBHOOK_URL || '').trim();
+  if (!url) {
+    note('The #ops ping was not sent — missing Actions secret OPS_SLACK_WEBHOOK_URL.');
+    return false;
+  }
+  if (!url.startsWith('https://')) {
+    note('The #ops ping was not sent — OPS_SLACK_WEBHOOK_URL must be an https URL.');
+    return false;
+  }
+  const channel = String(deps.env.SLACK_OPS_CHANNEL || OPS_CHANNEL_DEFAULT).trim();
+  try {
+    const response = await deps.fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text, channel }),
+    });
+    if (!response.ok) {
+      note(`The #ops ping was not sent — Slack HTTP ${response.status}.`);
+      return false;
+    }
+  } catch {
+    note('The #ops ping was not sent — the Slack request failed.');
+    return false;
+  }
+  note('#ops pinged.');
+  return true;
+}
+
+/** @param {{ permission?: string } | null | undefined} body */
+export function isRepoAdmin(body) {
+  return body?.permission === 'admin';
+}
+
+/**
+ * @param {{ actor: string, reason: string, issueUrl: string, runUrl: string }} input
+ */
+export function startPing(input) {
+  return [
+    `Hale: PROD BREAK-GLASS started by ${slackText(input.actor)}.`,
+    `Why: ${slackText(input.reason)}`,
+    `Issue: ${input.issueUrl}`,
+    `Run: ${input.runUrl}`,
+  ].join('\n');
+}
+
+/**
+ * @param {{ actor: string, ok: boolean, summary: string, sha?: string, deploymentId?: string, issueUrl: string, runUrl: string }} input
+ */
+export function endPing(input) {
+  return [
+    `Hale: prod break-glass ${input.ok ? 'finished' : 'STOPPED'} (${slackText(input.actor)}). ${slackText(input.summary)}`,
+    `Source commit: ${input.sha || 'unknown'}`,
+    input.deploymentId ? `New deployment: ${input.deploymentId}` : '',
+    `Issue: ${input.issueUrl}`,
+    `Run: ${input.runUrl}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
 /**
  * @param {unknown} reason
  */
@@ -212,6 +290,34 @@ export async function runBreakGlass(deps) {
     };
   }
 
+  // Admins only. A lookup that fails is a refusal: the path that skips the
+  // gate does not run on a guess.
+  let permission = { ok: false, status: 0, body: null };
+  try {
+    permission = await github(
+      deps.fetch,
+      ghToken,
+      repository,
+      `/collaborators/${encodeURIComponent(actor)}/permission`,
+      { method: 'GET' },
+    );
+  } catch {
+    permission = { ok: false, status: 0, body: null };
+  }
+  if (!permission.ok || !isRepoAdmin(permission.body)) {
+    note(
+      permission.ok
+        ? `Redeploy did not start — ${actor} is not a repository admin.`
+        : `Redeploy did not start — could not confirm ${actor} is a repository admin (HTTP ${permission.status}).`,
+    );
+    await pingOps(
+      deps,
+      note,
+      `Hale: prod break-glass REFUSED for ${slackText(actor)} (not confirmed as repo admin). Why given: ${slackText(reason.text)}\nRun: ${runUrl}`,
+    );
+    return { ok: false, reason: 'not_admin', lines, aliasMoved: false, issueNumber: null };
+  }
+
   const issue = breakGlassIssue({ actor, reason: reason.text, at, runUrl, runId });
   let created;
   try {
@@ -229,6 +335,27 @@ export async function runBreakGlass(deps) {
     return { ok: false, reason: 'issue_unopened', lines, aliasMoved: false, issueNumber: null };
   }
   note(`Issue: #${issueNumber}`);
+  const issueUrl = String(
+    created.body?.html_url || `https://github.com/${repository}/issues/${issueNumber}`,
+  );
+  await pingOps(deps, note, startPing({ actor, reason: reason.text, issueUrl, runUrl }));
+  let sourceSha = '';
+  const finish = async (result, summary, deploymentId) => {
+    await pingOps(
+      deps,
+      note,
+      endPing({
+        actor,
+        ok: result.ok,
+        summary,
+        sha: sourceSha,
+        deploymentId,
+        issueUrl,
+        runUrl,
+      }),
+    );
+    return result;
+  };
 
   const comment = async (text) => {
     try {
@@ -253,13 +380,19 @@ export async function runBreakGlass(deps) {
     const message = 'Redeploy did not start — missing Actions secret VERCEL_TOKEN.';
     note(message);
     await comment(message);
-    return { ok: false, reason: 'vercel_token_missing', lines, aliasMoved: false, issueNumber };
+    return finish(
+      { ok: false, reason: 'vercel_token_missing', lines, aliasMoved: false, issueNumber },
+      message,
+    );
   }
 
   const stop = async (reasonName, message) => {
     note(message);
     await comment(message);
-    return { ok: false, reason: reasonName, lines, aliasMoved: false, issueNumber };
+    return finish(
+      { ok: false, reason: reasonName, lines, aliasMoved: false, issueNumber },
+      message,
+    );
   };
 
   let current;
@@ -286,7 +419,8 @@ export async function runBreakGlass(deps) {
       `Refused to redeploy: the deployment serving ${PROD_DOMAIN} is not ${HALE_WEB_PROJECT}.`,
     );
   }
-  note(`Source deployment: ${current.body.id}`);
+  sourceSha = String(current.body.meta?.githubCommitSha || '');
+  note(`Source deployment: ${current.body.id}${sourceSha ? ` (${sourceSha})` : ''}`);
 
   let createdDeployment;
   try {
@@ -408,14 +542,18 @@ export async function runBreakGlass(deps) {
   const message = `${PROD_DOMAIN} now serves ${deploymentId}. The text gate was skipped. Source was ${current.body.id}.`;
   note(message);
   await comment(message);
-  return {
-    ok: true,
-    reason: 'aliased',
-    lines,
-    aliasMoved: true,
-    issueNumber,
+  return finish(
+    {
+      ok: true,
+      reason: 'aliased',
+      lines,
+      aliasMoved: true,
+      issueNumber,
+      deploymentId,
+    },
+    message,
     deploymentId,
-  };
+  );
 }
 
 async function main() {
