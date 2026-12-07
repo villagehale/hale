@@ -53,9 +53,11 @@ export interface BrowserUseRunRequest {
 }
 
 /**
- * VIL-880. Hale never solves a captcha: the parent does, on the live browser. Browser Use
- * solves them by itself unless it is told not to, so every browser of ours is created with
- * this, here and nowhere else. A project that may not set it on a run is answered 422.
+ * VIL-880. Hale never solves a captcha on a parent's signup: the parent does, on the live
+ * browser. Browser Use solves them by itself unless it is told not to, so a signup browser
+ * is created with this. The operator dry-run is the exception: it omits the field so the
+ * API default (solver on) stays, and it must not send `solveCaptchas: false`. A project
+ * that may not set the field on a run is answered 422.
  */
 const NO_CAPTCHA_SOLVER = { solveCaptchas: false } as const;
 const UNPROCESSABLE = 422;
@@ -183,8 +185,16 @@ export function browserUseApi(options: {
   apiKey: string;
   fetch: FetchLike;
   baseUrl?: string;
+  /**
+   * Unset keeps the signup default: send `solveCaptchas: false`. `true` is the operator
+   * dry-run. The field is then omitted, on the browser and on a run's browser settings,
+   * so Browser Use's default solver stays on.
+   */
+  solveCaptchas?: boolean;
 }): BrowserUseApi {
   const base = (options.baseUrl ?? BROWSER_USE_API_BASE).replace(/\/+$/, '');
+  const solverOff = options.solveCaptchas !== true;
+  const solverSettings = solverOff ? NO_CAPTCHA_SOLVER : {};
   const call = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
     const response = await options.fetch(`${base}${path}`, {
       method,
@@ -221,7 +231,7 @@ export function browserUseApi(options: {
         timeout: input.timeoutMinutes,
         proxyCountryCode: input.proxyCountryCode,
         enableRecording: false,
-        ...NO_CAPTCHA_SOLVER,
+        ...solverSettings,
       });
       return { id: browser.id, cdpUrl: browser.cdpUrl ?? null };
     },
@@ -262,15 +272,17 @@ export function browserUseApi(options: {
         const run = await call<{ id: string; sessionId: string }>('POST', '/runs', {
           ...input,
           ...(browserSettings
-            ? { browserSettings: { ...browserSettings, ...NO_CAPTCHA_SOLVER } }
+            ? { browserSettings: { ...browserSettings, ...solverSettings } }
             : {}),
         });
         return { id: run.id, sessionId: run.sessionId };
       } catch (error) {
-        // A 422 is the captcha-solver refusal only when this run asked for a browser.
-        // A follow-up on an existing session sends no browserSettings, so its 422 is a
-        // plain refusal of the turn.
+        // A 422 is the captcha-solver refusal only when this run asked for a browser
+        // with the solver off. A follow-up on an existing session sends no browserSettings,
+        // so its 422 is a plain refusal of the turn. The dry-run leaves the solver on and
+        // does not treat a 422 as that refusal.
         if (
+          solverOff &&
           browserSettings &&
           error instanceof BrowserUseApiError &&
           error.status === UNPROCESSABLE

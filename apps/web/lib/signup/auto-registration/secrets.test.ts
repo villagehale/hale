@@ -43,7 +43,10 @@ describe('VIL-926', () => {
       .map((name) => readFileSync(join(HERE, name), 'utf8'));
     product.push(
       readFileSync(join(REPO, 'packages/agent/skills/signup-walkthrough.md'), 'utf8'),
-      readFileSync(join(REPO, 'packages/agent/skills/auto-registration-dry-run-step.md'), 'utf8'),
+      readFileSync(
+        join(REPO, 'packages/agent/skills/auto-registration-browser-use-dry-run.md'),
+        'utf8',
+      ),
       readFileSync(join(REPO, 'apps/worker/prompts/judges/signup-walkthrough.md'), 'utf8'),
     );
     const source = product.join('\n');
