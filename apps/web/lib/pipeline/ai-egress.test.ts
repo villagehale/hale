@@ -49,6 +49,8 @@ const ALLOWLIST: Record<string, string> = {
     'UNGATED: owned by #1009; §11.2 open decision blocks the privacy sentence',
   'packages/agent/src/claude-provider.mjs':
     'forwards a caller baseURL (the clearance-gated gateway in client.ts). Bedrock host is chosen inside the SDK from AWS_REGION',
+  'packages/agent/src/gemini-provider.mjs':
+    "UNGATED by clearance, on Barton's P0 lane plan (VIL-952, Dec 6): runtime classes routed to gemini call Google's own Gemini API with GEMINI_API_KEY (paid tier, no training). Google-origin content goes back to Google, not a third party; VIL-556's Anthropic-only rule is superseded for these routes",
   'packages/agent/src/gemini-grader.mjs':
     'eval_grader only. Production classes set to gemini are rejected. The host is the Gemini API, called with GEMINI_API_KEY',
 };
