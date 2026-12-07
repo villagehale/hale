@@ -206,6 +206,31 @@ function toolConfigFor(choice, hasFunctions, mixed) {
   return Object.keys(config).length > 0 ? config : null;
 }
 
+// The steps that write a find up from results already in hand (VIL-952): the coach step
+// right after `search_village` or `find_activities` came back, and the activity lane's
+// forced `activity_picks` compose. The search and the reasoning are done by then, and on
+// hydrogen medium thinking was 12-20s of a find the parent waited 52-65s for. These steps
+// think low. Every other step keeps its level.
+export const WRITE_STEP_TOOLS = Object.freeze(['search_village', 'find_activities', 'activity_picks']);
+
+function writesUpFind(params, names) {
+  const choice = params.tool_choice;
+  if (choice?.type === 'tool' && names.includes(choice.name)) return true;
+  const messages = params.messages ?? [];
+  const last = messages[messages.length - 1];
+  const answered =
+    last?.role === 'user' &&
+    Array.isArray(last.content) &&
+    last.content.some((block) => block?.type === 'tool_result');
+  if (!answered) return false;
+  const before = messages[messages.length - 2];
+  return (
+    before?.role === 'assistant' &&
+    Array.isArray(before.content) &&
+    before.content.some((block) => block?.type === 'tool_use' && names.includes(block.name))
+  );
+}
+
 export async function geminiRequestBody(params, options = {}) {
   const fetchImpl = options.fetch ?? globalThis.fetch;
   const model = params.model;
@@ -281,7 +306,9 @@ export async function geminiRequestBody(params, options = {}) {
     // parent is waiting on these turns (Preview, Dec 6: effort medium on a screen read
     // took 30s+). max -> high, high -> medium, everything else -> low.
     const level =
-      params.thinking?.type === 'disabled' || !params.thinking
+      params.thinking?.type === 'disabled' ||
+      !params.thinking ||
+      writesUpFind(params, options.writeStepTools ?? WRITE_STEP_TOOLS)
         ? 'low'
         : effort === 'max'
           ? 'high'

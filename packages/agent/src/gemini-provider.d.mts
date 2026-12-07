@@ -2,8 +2,10 @@ export declare const DEFAULT_GEMINI_RUNTIME_MODEL: string;
 export declare function geminiRuntimeAuth(env?: Record<string, string | undefined>): string;
 export declare function geminiRequestBody(
   params: Record<string, unknown>,
-  options?: { fetch?: typeof fetch },
+  options?: { fetch?: typeof fetch; writeStepTools?: readonly string[] },
 ): Promise<Record<string, unknown>>;
+/** Tools whose write-up step thinks low on Gemini (VIL-952). */
+export declare const WRITE_STEP_TOOLS: readonly string[];
 export declare function anthropicMessage(
   input: Record<string, unknown>,
   options?: { fetch?: typeof fetch },

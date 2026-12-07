@@ -110,6 +110,40 @@ describe('geminiRequestBody', () => {
     expect(body.generationConfig.maxOutputTokens).toBeGreaterThanOrEqual(400);
   });
 
+  it('thinks low on the step that writes a find up, and keeps the level elsewhere', async () => {
+    const lane = {
+      model: 'gemini-4-hydrogen',
+      max_tokens: 2000,
+      thinking: { type: 'adaptive' },
+      output_config: { effort: 'high' },
+      tools: [{ name: 'search_village', description: 'x', input_schema: { type: 'object' } }],
+    };
+    const afterFind = (await geminiRequestBody({
+      ...lane,
+      messages: [
+        { role: 'user', content: 'swim this winter?' },
+        {
+          role: 'assistant',
+          content: [{ type: 'tool_use', id: 't1', name: 'search_village', input: {} }],
+        },
+        { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: '[]' }] },
+      ],
+    })) as { generationConfig: { thinkingConfig: unknown } };
+    expect(afterFind.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' });
+    const firstStep = (await geminiRequestBody({
+      ...lane,
+      messages: [{ role: 'user', content: 'swim this winter?' }],
+    })) as { generationConfig: { thinkingConfig: unknown } };
+    expect(firstStep.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'medium' });
+    const compose = (await geminiRequestBody({
+      ...lane,
+      tools: [{ name: 'activity_picks', description: 'x', input_schema: { type: 'object' } }],
+      tool_choice: { type: 'tool', name: 'activity_picks' },
+      messages: [{ role: 'user', content: '{}' }],
+    })) as { generationConfig: { thinkingConfig: unknown } };
+    expect(compose.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' });
+  });
+
   it('carries a JSON schema as responseJsonSchema', async () => {
     const schema = { type: 'object', properties: { kid: { type: 'boolean' } } };
     const body = (await geminiRequestBody({
