@@ -153,6 +153,7 @@ import {
   loadCalendarYesGrounding,
 } from './calendar-yes-grounding';
 import { draftOriginForTurn, productionChannelDraftPort } from './draft';
+import { earlyBubbleFrom, earlyBubbleStream } from './early-bubble';
 import { dropEmailOnlyTokens } from './email-only-tokens';
 import {
   type ExperienceCardIntent,
@@ -961,6 +962,11 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
       if (media.unwatched.length > 0) {
         Object.assign(context, { arrivedMedia: media.unwatched });
       }
+      // VIL-952: a re-ask after the first bubble already went. The model reads what the
+      // parent has, so the rest follows it. Absent on every other turn.
+      if (turn.alreadySent && turn.alreadySent.length > 0) {
+        Object.assign(context, { alreadySent: turn.alreadySent });
+      }
       // VIL-482. Facts from a .vcf the parent attached. Absent when this turn had
       // none, so an ordinary turn's prompt bytes stay the same.
       if (media.contacts.length > 0) {
@@ -1205,6 +1211,48 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 },
               };
               const turnSignal = currentTurnSignal();
+              // VIL-952 · the first bubble early, on a lit 1:1 iMessage turn the router armed.
+              // Not on a turn with a photo or a file (the page read has its own gates), and
+              // not once a tool chose something that changes how the answer goes out.
+              const earlyBubble = turn.earlyBubble;
+              const findPagesNow = () => [
+                ...offeredThisTurn.read().flatMap((item) => (item.url ? [item.url] : [])),
+                ...offeredThisTurn.findLinks().map((link) => link.url),
+              ];
+              const early =
+                directBubbles && earlyBubble && media.blocks.length === 0
+                  ? earlyBubbleStream({
+                      send: earlyBubble,
+                      candidate: (paragraph) =>
+                        earlyBubbleFrom(paragraph, {
+                          children,
+                          now,
+                          activityLinks: turnLinks(),
+                          findPages:
+                            findTurn || findPagesNow().length > 0
+                              ? findPagesNow().map((url) => ({ ref: linkRef(url), url }))
+                              : null,
+                        }),
+                      // A drafted action rides a receipt the failed-turn path owns, so a turn
+                      // that drafted waits for the whole answer.
+                      blocked: () =>
+                        draftedActionIds.length > 0 ||
+                        voiceChosen ||
+                        experienceCard !== null ||
+                        groupLeave !== null ||
+                        reactionChoice !== null ||
+                        photoDateOffer !== null ||
+                        signupOffers.length > 0 ||
+                        gmailNotice !== null ||
+                        emailTexts().length > 0,
+                      onDiverged: () =>
+                        console.warn(
+                          { outcome: 'early_bubble_diverged' },
+                          'channel coach: the step that wrote the early bubble was not the answer',
+                        ),
+                    })
+                  : null;
+              const earlyStarted = () => early?.started() === true;
               const runCoach = (
                 attachments: Anthropic.ContentBlockParam[],
                 coachContext: object,
@@ -1226,6 +1274,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   guardDeps,
                   ...(attachments.length > 0 ? { attachments } : {}),
                   ...(turnSignal ? { signal: turnSignal } : {}),
+                  ...(early && !degraded ? { answerStream: early.hooks } : {}),
                 });
               let coachBlocks = media.blocks;
               let coachContext: object = turnContext;
@@ -1238,7 +1287,9 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 );
                 return runCoach(coachBlocks, coachContext, true);
               };
-              const nothingWritten = () => !toolActed && draftedActionIds.length === 0;
+              // A bubble the parent may already have is written too: nothing retries after it.
+              const nothingWritten = () =>
+                !toolActed && draftedActionIds.length === 0 && !earlyStarted();
               let answeredOnCheapLane = false;
               const answerOnCheapLane = async (why: unknown): Promise<RunAgentResult> => {
                 const lane = pickLane('answer');
@@ -1321,6 +1372,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   if (
                     toolActed ||
                     draftedActionIds.length > 0 ||
+                    earlyStarted() ||
                     !documentRefused(err, media.blocks)
                   )
                     throw err;
@@ -1344,6 +1396,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 if (
                   toolActed ||
                   draftedActionIds.length > 0 ||
+                  earlyStarted() ||
                   !coachRetryRecoverable() ||
                   contextReadAborted(err)
                 ) {
@@ -1557,12 +1610,16 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 ? joinReplyBubbles(toSmsBubbles(spoken, { ...smsArgs, bubbles: !noticeReady }))
                 : toSmsReply(spoken, smsArgs);
               await ports.recordRun(record('completed'));
+              // VIL-952: the early bubble's send settles before the answer is handed back,
+              // so the rest can never overtake it.
+              const sentEarly = early ? await early.settle() : null;
               const card = experienceCard as ExperienceCardIntent | null;
               const capabilityNotes: CapabilityNotes | null =
                 declined.length > 0 || corrected.length > 0 ? { declined, corrected } : null;
               const chosen = reactionChoice as ReactionChoice | null;
               return {
                 reply,
+                ...(sentEarly !== null ? { earlyBubble: sentEarly } : {}),
                 planOffer,
                 activityPromise,
                 spotWatch,

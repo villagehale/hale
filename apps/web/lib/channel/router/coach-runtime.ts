@@ -124,6 +124,17 @@ export interface ChannelTurn {
    * the number. Absent on every other turn.
    */
   optOutUnread?: true;
+  /**
+   * VIL-952 — set by the router on a lit 1:1 iMessage turn while COACH_EARLY_BUBBLE is lit
+   * for the family. The coach offers the first bubble it finishes here, once; the router
+   * runs its claim checks on it and resolves true when it went. Absent on every other turn.
+   */
+  earlyBubble?: (bubble: string) => Promise<boolean>;
+  /**
+   * VIL-952 — on a re-ask after an early bubble went: the bubble the parent already has.
+   * Context for the model, so the rest follows it. Absent on every other turn.
+   */
+  alreadySent?: readonly string[];
 }
 
 /**
@@ -137,6 +148,8 @@ export interface ChannelTurn {
  */
 export interface ChannelTurnResult {
   reply: string;
+  /** VIL-952 — the first bubble the router already sent while the rest was written. */
+  earlyBubble?: string;
   planOffer: PlanOffer | null;
   /**
    * The "I'll come back to you" this turn said out loud, if it said one. The sweep owes

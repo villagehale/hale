@@ -26,7 +26,7 @@ import { recordCanaryCoachReply } from '~/lib/channel/canary/coach-reply';
 import { isCanaryTurn } from '~/lib/channel/canary/config';
 import { canaryProbeHoldsSend } from '~/lib/channel/canary/probe';
 import type { CapabilityNotes, CapabilityNotesOutcome } from '~/lib/channel/capabilities/ledger';
-import { coachBubblesEnabled } from '~/lib/channel/coach/bubbles';
+import { coachBubblesEnabled, coachEarlyBubbleEnabled } from '~/lib/channel/coach/bubbles';
 import { isGmailDraftNoticeUnsent } from '~/lib/channel/coach/gmail-draft-notice';
 import { REPLY_BUBBLE_BREAK, splitReplyBubbles } from '~/lib/channel/coach/reply';
 import {
@@ -1729,6 +1729,7 @@ async function routeChannelMessageInner(
     threadSource: schema.MessageSource | null,
     voiceMemo: boolean,
     stamps: readonly (SendStamp | undefined)[] | undefined,
+    afterEarly = false,
   ) => {
     const whole = bubbles.join(REPLY_BUBBLE_BREAK);
     const folded = await withPassport(whole);
@@ -1743,7 +1744,9 @@ async function routeChannelMessageInner(
       stamps,
       job,
       conversationId,
-      claim: claimAnswer,
+      // VIL-952: the early bubble already claimed the turn; a second claim would read as
+      // a duplicate reply.
+      claim: afterEarly ? undefined : claimAnswer,
       threadSource,
       openAsks: { leaves: null },
       beforeSend: stopTyping,
@@ -1757,6 +1760,43 @@ async function routeChannelMessageInner(
       onHandoff: noteHandoff,
       onAbandon: abandonHandoff,
     });
+  };
+
+  /**
+   * VIL-952 · the answer's first bubble, sent while the coach writes the rest. The same
+   * set send under the same keys, as bubble 0, so the whole answer's send later finds it
+   * on record and never sends it again. Typing shows before it and comes back after it.
+   * It claims the turn: the parent has the start of the answer, so a redelivery never
+   * asks the coach again. The moment read (effect, sticker) is for the whole answer, so
+   * it is not made here. Resolves false, sending nothing, when the send refused it.
+   */
+  const answerEarly = async (bubble: string): Promise<boolean> => {
+    await startTyping();
+    try {
+      await sendReplySet(deps, {
+        route,
+        bodies: [bubble],
+        setKey: `turn-reply:${job.channel_message_id}`,
+        job,
+        conversationId,
+        claim: claimAnswer,
+        threadSource: null,
+        openAsks: 'untouched',
+        beforeSend: stopTyping,
+        voiceMemo: false,
+        onHandoff: noteHandoff,
+        onAbandon: abandonHandoff,
+      });
+    } catch (err) {
+      if (isTurnTimeout(err)) throw err;
+      deps.log.warn(
+        { outcome: 'early_bubble_unsent', err: err instanceof Error ? err.name : 'unknown' },
+        'channel router: the early bubble did not go - the whole answer goes later',
+      );
+      return false;
+    }
+    void startTyping();
+    return true;
   };
 
   // A receipt for its asker alone, on a group turn, goes 1:1 only to the asker's own
@@ -2212,8 +2252,14 @@ async function routeChannelMessageInner(
       job,
       turn,
       answer: (bubbles, threadSource, how) =>
-        bubbles.length > 1
-          ? answerBubbles(bubbles, threadSource, how?.voiceMemo === true, how?.stamps)
+        bubbles.length > 1 || how?.afterEarly === true
+          ? answerBubbles(
+              bubbles,
+              threadSource,
+              how?.voiceMemo === true,
+              how?.stamps,
+              how?.afterEarly === true,
+            )
           : answer(
               bubbles[0] as string,
               null,
@@ -2240,6 +2286,7 @@ async function routeChannelMessageInner(
       audience: inGroup ? 'group' : 'direct',
       replyBubbles: bubblesLit,
       ...(groupKatVoice ? { groupKatVoice: true } : {}),
+      ...(bubblesLit && !inGroup && coachEarlyBubbleEnabled(job.family_id) ? { answerEarly } : {}),
       reactions: !inGroup && reactionsLitFor(route, job),
       cardRoute: inGroup ? null : route,
       groupChatId: inGroup && route.channel === 'imessage' ? route.chatId : null,
@@ -2850,8 +2897,15 @@ async function runAgentTurn(
         voiceMemo?: true;
         stamps?: readonly (SendStamp | undefined)[];
         reaction?: ReactionPlan;
+        /** VIL-952: bubble 0 already went early; the turn is claimed. */
+        afterEarly?: true;
       },
     ) => Promise<SentAnswer>;
+    /**
+     * VIL-952 — sends the answer's first bubble early (COACH_EARLY_BUBBLE, a lit 1:1
+     * iMessage turn). Absent on every other turn.
+     */
+    answerEarly?: (bubble: string) => Promise<boolean>;
     /** Whether the transport has already accepted this turn's answer. */
     hasAnswered: () => boolean;
     /** A send was handed to the transport. A crash after that is not claimed. */
@@ -2913,6 +2967,8 @@ async function runAgentTurn(
       now: args.turn.now,
     });
     const coachStarted = deps.now().getTime();
+    // VIL-952: the first bubble, when it went early (COACH_EARLY_BUBBLE).
+    const early: EarlyBubbleState = { sent: null, pending: null };
     const {
       reply,
       planOffer,
@@ -2930,14 +2986,23 @@ async function runAgentTurn(
       photoDate,
       singleBubble,
       reaction: chosenReaction,
-    } = await composeReconciledReply(deps, args, view).finally(() => {
-      const coachStages = routeStageMs.get(args.job.channel_message_id);
-      if (!coachStages) return;
-      coachStages.coachCallMs = deps.now().getTime() - coachStarted;
-      if (coachStages.coachMs === undefined) {
-        coachStages.coachMs = deps.now().getTime() - coachStages.t0;
-      }
-    });
+    } = await composeReconciledReply(deps, args, view, early)
+      .catch(async (err: unknown) => {
+        // VIL-952: the first bubble went and the rest of the answer failed. The parent has
+        // the start of it and the turn is claimed, so nothing more goes, in its place or
+        // after it. A deadline is still the drain's.
+        if (early.pending) await early.pending.catch(() => false);
+        if (early.sent === null || isTurnTimeout(err) || turnSignalAborted()) throw err;
+        throw new EarlyBubbleOnly(err);
+      })
+      .finally(() => {
+        const coachStages = routeStageMs.get(args.job.channel_message_id);
+        if (!coachStages) return;
+        coachStages.coachCallMs = deps.now().getTime() - coachStarted;
+        if (coachStages.coachMs === undefined) {
+          coachStages.coachMs = deps.now().getTime() - coachStages.t0;
+        }
+      });
     // VIL-616: a reply written after reading an email may repeat the sender's words, so
     // its thread row says so and the nightly memory writer leaves it out.
     // VIL-792: so may a reply about a page, or one written while the ask about it stands,
@@ -2968,26 +3033,41 @@ async function runAgentTurn(
         lane: null,
       });
     }
-    const card = experienceCardDelivery(reply, experienceCard ?? null, args.cardRoute ?? null);
+    // VIL-952: after an early bubble the answer is text. A card would rewrite the words
+    // the parent is already reading, so it does not go.
+    if (early.sent !== null && experienceCard) {
+      deps.log.warn(
+        { outcome: 'early_bubble_card_dropped' },
+        'channel router: the first bubble went early - the card does not go',
+      );
+    }
+    const card =
+      early.sent !== null
+        ? null
+        : experienceCardDelivery(reply, experienceCard ?? null, args.cardRoute ?? null);
     const text = card ? card.text : reply;
     // A line break is a bubble boundary only on a turn lit for bubbles. Anywhere else it
     // is part of the one text (a venue page, a passport line), and is never split.
-    const bubbles = args.replyBubbles && !singleBubble ? splitReplyBubbles(text) : [text];
+    const bubbles = withEarlyBubbleFirst(
+      args.replyBubbles && !singleBubble ? splitReplyBubbles(text) : [text],
+      early.sent,
+    );
     if (bubbles.length > 1) {
       deps.log.info({ bubbles: bubbles.length }, 'channel router: the answer goes as bubbles');
     }
     // VIL-680: what the tapback the coach chose does, after the claim gate, on facts code
     // can see. Planned only on a turn lit for reactions.
-    const reaction = args.reactions
-      ? planParentReaction({
-          choice: chosenReaction ?? null,
-          voiceMemo: voiceMemo === true,
-          attempts: attempts.length,
-          mints: mints.length,
-          unplacedAnswer: args.unplacedAnswer !== null,
-          bubbles,
-        })
-      : null;
+    const reaction =
+      args.reactions && early.sent === null
+        ? planParentReaction({
+            choice: chosenReaction ?? null,
+            voiceMemo: voiceMemo === true,
+            attempts: attempts.length,
+            mints: mints.length,
+            unplacedAnswer: args.unplacedAnswer !== null,
+            bubbles,
+          })
+        : null;
     if (reaction) {
       deps.log.info(
         {
@@ -3073,7 +3153,8 @@ async function runAgentTurn(
     const stamps = signupStamps(deps, args.turn, signupOffers ?? [], bubbles);
     const sent = await args
       .answer(bubbles, threadSource, {
-        ...(voiceMemo === true && !card ? { voiceMemo: true as const } : {}),
+        ...(early.sent !== null ? { afterEarly: true as const } : {}),
+        ...(voiceMemo === true && !card && early.sent === null ? { voiceMemo: true as const } : {}),
         ...(stamps.some((stamp) => stamp !== undefined) ? { stamps } : {}),
         ...(reaction && reaction.kind !== 'none' ? { reaction } : {}),
       })
@@ -3264,6 +3345,26 @@ async function runAgentTurn(
       lane: null,
     });
   } catch (err) {
+    if (err instanceof EarlyBubbleOnly) {
+      deps.log.error(
+        {
+          outcome: 'early_bubble_then_failed',
+          err: err.cause instanceof Error ? err.cause.message : 'unknown',
+        },
+        'channel router: the first bubble went and the rest failed - nothing more sent',
+      );
+      await captureAgentError({
+        lane: 'coach',
+        reason: 'early_bubble_then_failed',
+        familyId: args.turn.familyId,
+      });
+      return finish({
+        status: 'agent_replied',
+        handler: null,
+        conversationId: args.conversationId,
+        lane: null,
+      });
+    }
     // VIL-680: the tapback was the whole answer and landed, and its ledger row did not.
     // It answered, so nothing more is sent; the turn is claimed so a redelivery never
     // asks the coach again.
@@ -3631,6 +3732,33 @@ async function withoutRefusedExtras(
   return out;
 }
 
+/** VIL-952: the answer's first bubble, once it went early. */
+interface EarlyBubbleState {
+  sent: string | null;
+  pending: Promise<boolean> | null;
+}
+
+/** The rest of the answer failed after its first bubble went early. */
+class EarlyBubbleOnly extends Error {
+  constructor(cause: unknown) {
+    super('channel router: the first bubble went early and the rest failed', { cause });
+    this.name = 'EarlyBubbleOnly';
+  }
+}
+
+/**
+ * VIL-952 · the whole answer's bubbles with the early one first, exactly once. The set
+ * send skips bubble 0 by its key, so bubble 0 must be the one that went. An answer that
+ * starts with it is unchanged; one that does not (a re-ask after the claim gate) has it
+ * put first and any copy of it later dropped.
+ */
+export function withEarlyBubbleFirst(bubbles: readonly string[], sent: string | null): string[] {
+  if (sent === null) return [...bubbles];
+  const same = (bubble: string) => bubble.trim() === sent.trim();
+  if (bubbles[0] !== undefined && same(bubbles[0])) return [...bubbles];
+  return [sent, ...bubbles.filter((bubble) => !same(bubble))];
+}
+
 async function composeReconciledReply(
   deps: ChannelRouterDeps,
   args: {
@@ -3641,8 +3769,10 @@ async function composeReconciledReply(
     replyBubbles?: boolean;
     groupKatVoice?: boolean;
     reactions?: boolean;
+    answerEarly?: (bubble: string) => Promise<boolean>;
   },
   view: Promise<ReconcileView>,
+  early: EarlyBubbleState = { sent: null, pending: null },
 ): Promise<
   ChannelTurnResult & {
     mints: readonly RegistrationWatchMint[];
@@ -3662,10 +3792,42 @@ async function composeReconciledReply(
   // What each attempt wrote and what the gate decided about it, for the claim shadow.
   const attempts: CoachShadowAttempt[] = [];
 
+  // VIL-952 · the first bubble early. Offered once, on the first attempt, and only where
+  // the regex claim gate alone decides: a turn the claim reader enforces waits for the
+  // whole answer. A bubble that makes any claim the ledger does not back, needs a row
+  // minted, or denies listings in hand waits too.
+  const answerEarly = args.answerEarly;
+  const earlyGate =
+    answerEarly && args.audience === 'direct' && args.replyBubbles === true && !enforcing
+      ? async (bubble: string): Promise<boolean> => {
+          const checked = reconcile(extractStateClaims(bubble), {
+            ...(await view),
+            pendingKinds: new Set(),
+          });
+          if (
+            checked.refused.length > 0 ||
+            checked.mints.length > 0 ||
+            deniesFoundListings(bubble)
+          ) {
+            deps.log.info(
+              { outcome: 'early_bubble_held' },
+              'channel router: the first bubble waits for the whole answer',
+            );
+            return false;
+          }
+          early.pending = answerEarly(bubble);
+          const ok = await early.pending;
+          if (ok) early.sent = bubble;
+          return ok;
+        }
+      : undefined;
+
   for (let attempt = 1; attempt <= MAX_RECONCILE_ATTEMPTS; attempt += 1) {
     result = await deps.coach.respond(
       {
         ...args.turn,
+        ...(attempt === 1 && earlyGate ? { earlyBubble: earlyGate } : {}),
+        ...(early.sent !== null ? { alreadySent: [early.sent] } : {}),
         standingQuestions,
         audience: args.audience,
         ...(args.groupChatId ? { groupChatId: args.groupChatId } : {}),

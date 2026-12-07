@@ -1575,6 +1575,94 @@ describe('channelCoachRuntime · several bubbles on a 1:1 iMessage turn', () => 
     expect(reply).toBe('Swim is Saturday at 10.\nWant me to add it to your calendar?');
   });
 
+  // VIL-952 · the first bubble early.
+  function streaming(text: string, chunks: string[]): ChannelCoachPorts['runAgent'] {
+    return async (args) => {
+      let soFar = '';
+      for (const chunk of chunks) {
+        soFar += chunk;
+        args.answerStream?.onText(soFar);
+        await Promise.resolve();
+      }
+      return answering(text)(args);
+    };
+  }
+
+  it('early: offers the first finished paragraph once, mid-stream, and hands back what went', async () => {
+    const offered: Array<{ bubble: string; at: number }> = [];
+    let chunk = 0;
+    const chunks = [
+      'Swim is Saturday',
+      ' at 10.',
+      '\n\n',
+      'Want me to add it',
+      ' to your calendar?',
+    ];
+    const runAgent: ChannelCoachPorts['runAgent'] = async (args) => {
+      let soFar = '';
+      for (const piece of chunks) {
+        chunk += 1;
+        soFar += piece;
+        args.answerStream?.onText(soFar);
+      }
+      return answering(TWO_THOUGHTS)(args);
+    };
+    const result = await channelCoachRuntime(ports({ runAgent })).respond(
+      {
+        ...turn(),
+        replyBubbles: true,
+        earlyBubble: async (bubble) => {
+          offered.push({ bubble, at: chunk });
+          return true;
+        },
+      },
+      [],
+    );
+    expect(offered).toEqual([{ bubble: 'Swim is Saturday at 10.', at: 3 }]);
+    expect(result.earlyBubble).toBe('Swim is Saturday at 10.');
+    expect(result.reply).toBe('Swim is Saturday at 10.\nWant me to add it to your calendar?');
+  });
+
+  it('early: a refused offer hands back no early bubble, and a one-paragraph answer offers none', async () => {
+    const refused = await channelCoachRuntime(
+      ports({ runAgent: streaming(TWO_THOUGHTS, [TWO_THOUGHTS]) }),
+    ).respond({ ...turn(), replyBubbles: true, earlyBubble: async () => false }, []);
+    expect(refused.earlyBubble).toBeUndefined();
+    const offered: string[] = [];
+    const one = await channelCoachRuntime(
+      ports({ runAgent: streaming('Swim is Saturday at 10.', ['Swim is Saturday at 10.']) }),
+    ).respond(
+      {
+        ...turn(),
+        replyBubbles: true,
+        earlyBubble: async (bubble) => {
+          offered.push(bubble);
+          return true;
+        },
+      },
+      [],
+    );
+    expect(offered).toEqual([]);
+    expect(one.earlyBubble).toBeUndefined();
+  });
+
+  it('early: never on a group turn or a turn the router did not arm', async () => {
+    const offered: string[] = [];
+    const earlyBubble = async (bubble: string) => {
+      offered.push(bubble);
+      return true;
+    };
+    await channelCoachRuntime(ports({ runAgent: streaming(TWO_THOUGHTS, [TWO_THOUGHTS]) })).respond(
+      { ...turn(), audience: 'group', replyBubbles: true, earlyBubble },
+      [],
+    );
+    await channelCoachRuntime(ports({ runAgent: streaming(TWO_THOUGHTS, [TWO_THOUGHTS]) })).respond(
+      { ...turn(), replyBubbles: false, earlyBubble },
+      [],
+    );
+    expect(offered).toEqual([]);
+  });
+
   it('dark: the same skill bytes as a turn that never heard of bubbles, and one line', async () => {
     const addendum = (await loadCronSkill('coach-bubbles')).instructions;
     const seen: string[] = [];
