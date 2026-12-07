@@ -2,6 +2,12 @@
 // doesn't require real infrastructure. Tests inject their own db handle.
 process.env.DATABASE_URL ??= 'postgres://test:test@localhost:5432/test';
 
+// Opt-out readings are an HMAC under APP_ENCRYPTION_KEY. readReplyOnce hashes
+// the text before the scripted reader runs, so a suite with no key throws on
+// every inbound. 32 bytes, base64, the same shape production supplies. A test
+// that asserts the missing-key error clears this itself.
+process.env.APP_ENCRYPTION_KEY ??= Buffer.alloc(32, 7).toString('base64');
+
 // Removed, not vi.stubEnv and not '': unstubAllEnvs restores whatever a later stub
 // captured, which is already absent, and the worker env schema rejects an empty
 // string. Assigning undefined would store the string "undefined". No test can bring

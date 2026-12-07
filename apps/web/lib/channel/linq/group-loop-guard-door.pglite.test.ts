@@ -657,7 +657,8 @@ describe('a busy group with people Hale does not know in it', () => {
     expect(wire.sends).toHaveLength(60);
     expect(wire.pages).toEqual([]);
     expect(await guardAudits()).toEqual([]);
-  });
+    // Sixty signed door posts. The default 5s is the whole budget on a loaded shard.
+  }, 20_000);
 
   it('several guests answered at once are each counted once', async () => {
     await seedSharedChat();
