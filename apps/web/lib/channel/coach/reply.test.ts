@@ -632,6 +632,21 @@ describe('toSmsBubbles', () => {
     expect(bubbles.join(' ')).toBe(raw.replace('\n\n', ' '));
   });
 
+  it('ends a sentence at a.m. or p.m. when the next word starts one, not inside a time', () => {
+    const raw =
+      'Family Drop-in at the EarlyON centre near St. Clair runs Mondays 9:30 a.m. to 12:30 p.m. and 2:30 to 5:30 p.m. It is free for ages 0-6, so both of your kids fit and you can just walk in.';
+    const bubbles = toSmsBubbles(raw, {
+      children: [],
+      now: new Date('2026-12-07T12:00:00Z'),
+      activityLinks: [],
+      bubbles: true,
+    });
+    expect(bubbles).toEqual([
+      'Family Drop-in at the EarlyON centre near St. Clair runs Mondays 9:30 a.m. to 12:30 p.m. and 2:30 to 5:30 p.m.',
+      'It is free for ages 0-6, so both of your kids fit and you can just walk in.',
+    ]);
+  });
+
   it('keeps one sentence past 160 characters whole', () => {
     const sentence = `Family Time runs ${'every weekday morning at the library, '.repeat(5)}and it is free.`;
     expect(toSmsBubbles(sentence, { children: [], now: NOW, bubbles: true })).toEqual([sentence]);

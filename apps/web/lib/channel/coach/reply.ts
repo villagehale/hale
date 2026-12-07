@@ -196,12 +196,26 @@ export function coachParagraphs(raw: string): string[] {
 
 /** Sentences, split after . ! ? (not after a common abbreviation). Each keeps its punctuation. */
 function coachSentences(text: string): string[] {
-  return text
-    .split(
-      /(?<!\b(?:Inc|Ltd|Co|Corp|Mr|Mrs|Ms|Dr|St|Jr|Sr|vs|e\.g|i\.e|a\.m|p\.m)\.)(?<=[.!?])\s+(?=\S)/u,
-    )
+  const pieces = text
+    .split(/(?<=[.!?])\s+(?=\S)/u)
     .map((part) => part.trim())
     .filter((part) => part !== '');
+  const sentences: string[] = [];
+  for (const piece of pieces) {
+    const previous = sentences.at(-1);
+    if (previous !== undefined && continuesSentence(previous, piece)) {
+      sentences[sentences.length - 1] = `${previous} ${piece}`;
+    } else sentences.push(piece);
+  }
+  return sentences;
+}
+
+/** A title ("Dr.", "St. Clair") never ends a sentence. A time or a company ("9 a.m.",
+ * "Co.") ends one only when the next word starts a sentence (a capital). */
+function continuesSentence(previous: string, next: string): boolean {
+  if (/\b(?:Mr|Mrs|Ms|Dr|St|Jr|Sr|Mt|vs|e\.g|i\.e|approx|no)\.$/iu.test(previous)) return true;
+  if (/\b(?:a\.m|p\.m|Inc|Ltd|Co|Corp)\.$/iu.test(previous)) return !/^\p{Lu}/u.test(next);
+  return false;
 }
 
 export function toSmsBubbles(raw: string, args: SmsReplyArgs & { bubbles: boolean }): string[] {
