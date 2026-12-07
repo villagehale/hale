@@ -13,7 +13,7 @@
 
 import { createHash } from 'node:crypto';
 import { existsSync, realpathSync } from 'node:fs';
-import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
@@ -237,11 +237,13 @@ export function agentCacheMaterial(request, prompt) {
 }
 
 export async function cacheGet(key) {
-  // VIL-952: EVAL_RERECORD=1 on a live run reads no recording, so every call is made again
-  // and written over the old one (a suite moving to another model or to streamed steps).
-  if (process.env.EVAL_RERECORD === '1') return undefined;
   const path = join(CACHE_DIR, `${key}.json`);
   if (!existsSync(path)) return undefined;
+  // VIL-952: EVAL_RERECORD_SINCE=<epoch ms> on a live run reads no recording older than
+  // that, so every call is made again and written over the old one (a suite moving to
+  // another model or to streamed steps). A run cut short resumes: what it wrote is newer.
+  const since = Number(process.env.EVAL_RERECORD_SINCE ?? '0');
+  if (since > 0 && (await stat(path)).mtimeMs < since) return undefined;
   // VIL-952: EVAL_CACHE_TRACE=<file> lists every recording a run replays, so a suite's
   // recordings from another model can be found and retired.
   if (process.env.EVAL_CACHE_TRACE) await appendFile(process.env.EVAL_CACHE_TRACE, `${key}\n`);
