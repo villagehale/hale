@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_Ll4Wa83GK8WDuMYPlN3C-Q4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_190590782676462358",
+        "name": "find_activities",
+        "input": {
+          "window": "winter",
+          "childId": "child-preschool",
+          "subject": "preschool swim"
+        },
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2963,
+      "output_tokens": 417,
+      "cache_read_input_tokens": 17487,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_c14Wa6WxG_Gfo_UP4oGSmQQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_2972463640796606973",
+        "name": "search_village",
+        "input": {},
+        "_gemini_signature": "EssJCsgJAVjVB3vDh9ssYl+uc5CSgaqrSrx2HN7LT/ElyixJZjvXmUcqwAsP/qOAMh+G1Ih+1EqPh8dvKbM3nELR8ZO6/xOxJbF/R9lMIDKVmL3PZrIf27WruUqvphoGzoU5wp5CbdsD/PJuHTQ9+Ub/6trW95eo1InpIWu+b+UX+ILA+Ky0kctfNVkGt5qB97N8gFkUMg4nsUe6z6b4j34rEMyzBSFs6nk3aECbxe0fmf3bKDy0rjajq1g96qSBDM9ONFDEdeMx0UfKIBBmJdPKNlisBP/pk+/09Jlx+wfCmv8wiamKldba7Lei9Kd61cMKqw3kBLHxbPMrjNkzclPZkZHWA1mGd3Q9faK97HKWHCr1KwQybBaw32+jaJe0HWmwRmanbFEmmT+PeE8pXl66wcy7DD2YG4pEF3QepLv+/XFXpLb28G3jWSq/yv2cHwzEgRBPu4KJ7fNbehDONrWHk6xjt7ON/bxpSW0t7logsZQJOGp9Tgv80AjVdWkYWjMStOtpbqH0ACqmSYfkF7tE1LKa8vXQ5UTuCcncWE6A/EI0pZyi0j6S8vOavaBx/d9LoKvaYHhcgWVcKHPzcI+OPzIvODn+Dv6upxegiVjfy5eRrL0LsgvrFWMcUlXaEOIESnMTS6E/i7QuBSrlz3jAS8t17m8hGvZHBbG/htPlExwjibaaVFrtNSBycjXvyKXNnFxioxJNnYYYUJ2YlXtGOaMUNCjawg7Z87zKrr0HuXorao4rBdW+wqsIpeFFlrHDAfVNLJCoid707sbF+sY1q7CUvQJ9RuDCCl9YIfuxdCW7FQ8ita6TwFi7vTKUJ8BhyQRblbbrSt7/wFJk3VwBs6+/tL0PsNI5+Iudtpo/4Mmqu1U3unw2QFmPZLgixk3boR8OukUt0ZIgpZqmQgmwhmDLNfaQOkgfeu5URlMzbtGpxFHReftEwMXR+HnCa4Y97VblatXHdOLenEsNKR4ypTPCdOkGy6Q6v8wwLtzs3mexx6E9hx85wCu48NrNyIWFCzn9PTqy9cG5buu+ApBGIMRQ0bVLD7C6Q+dDcFIMB7zuFzYmP2tPqr52bWM2dmLm34IG2A5CaDpsd2rBMNVIzGJIKdt2Z7qu+nep1TIV1tN3hcgnQ6vR6W/l8E4Gt6RyKqevmuPu2kJwIZYZmqwFO/fgGBOXNz8MvbS+pzA2aY+XXf+EvN7fKJHfx1pVg2CydEhVPzeU/1frMYvsZsEBYL9esYCuAr/GlknP0VPEkysF6NBPHEe2XFWBWqYQ7Dvbyvzcc8ZGV1Q7WSnA8aOXTQbtghachD2JussJPRJ1uztC3cHrvS4iindsDbCL2vnwABegZO5pfb1kOhVkWBj6Te5LVVxujvcFdrTrC3oqhNa0M2mvhQcbnzg6g5EPrnxfmDXpy+vXinrPDJkTAWEeQYVZTeWY9AB/L7B8IzafRMYJ4UVwt9YCMY1rU0Yh8p9Dul2GuzdYT9wiiiJpI19f2BJyITLdwkPWT44x1bOLEk8nYb8TBUL321n2W8lSE4+g623ALC7bunN5GfKkWSUFsZPUQrk5JtSeephN/wNXztAsfD21235FFQIRqEmV2AkZDNligIeJdP1ecvd3xHDEryI72Ecpe/tCIo8/"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2248,
+      "output_tokens": 320,
+      "cache_read_input_tokens": 16851,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

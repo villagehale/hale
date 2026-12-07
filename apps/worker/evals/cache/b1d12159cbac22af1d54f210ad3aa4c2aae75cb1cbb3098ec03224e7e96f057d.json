@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_dl4Wa9C0OcaHytMP5p_yuQ0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_17452047347358605311",
+        "name": "find_activities",
+        "input": {
+          "childId": "child-preschool",
+          "subject": "preschool swim lessons",
+          "window": "winter"
+        },
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2756,
+      "output_tokens": 685,
+      "cache_read_input_tokens": 16851,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

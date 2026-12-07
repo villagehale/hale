@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_VF4Wa59CtJTk2g_R38mIAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I went through the winter swim listings near you and there's nothing up for 3-year-olds yet. I'll keep checking and text you once preschool winter swim opens up.",
+        "citations": null,
+        "_gemini_signature": "Et0ICtoIAVjVB3viSMuay+oZ5Q3wxjPk9LKJmlJ5TRtMIzeAoQc4OYXLf5OfiCxcl2WbkLRqHUtgKavNwryIcFj78bZsn8UK3dp0x3SV8UnJtGxfmAUQSpeQ1cMVZ/Cu9iAAl6rmLJRT3hSNGNr07jr4kSPxNNkmYl0GOOWsrao0s4TA9bGxJxDHL9jpMjMe0eRcwzaMYLloRKcbCwQoMUMQ34tw32xrnw41qa/Me/98FARYE7r6d2SgQftpMs8EgXolocpZ6/0y6xSyTLIHuVlYqTOpmBTG7Bkx74jcc3Dj+2XyzUY+gB7C2w8UqNzqvBONaY9+fFzV2u0AeCPB7go0oU/iaQzbovQTk2MyAy5geJTkC5jEnlPs/Sxq3vCkHJ4Q4pV7WpTf3M2vfjDzuhXTCb6/Nbf3xJvGAdIgeEFkmYCk1LxxzEay3OvZyjv8TnGGMjsUtJfB8EPC9B6pmBcXd5dl4375PXqiO0F57DFQW0AlD4Fiq/AW8li10wHRqKdEmbTkjUGdl7VllBdShcT7GhRRhFBzmMElWAnSz2FHk9olJ2r+n/jRQpNXn7xnAq0l6AW5lS0E0JWcz0a5qPy8FhOXjlWT9YPQ1MojZ+elpt3mJR62q8I5BORzkFca2IgcfeAWOeKn0UYwKn573bFExqt5hHf2/qtgG7VMQIjODK0dfrWn0obp4YeVzdmUuwzBY5+k2e5rWimmszzkHSSDbf5VWvorWAJ9f07j2GPlcl0u2WWrvOkXk2oy40K+gCcm5UouHWLgPO7/Fhj7iCMm/pRmf1ySX0XKVYVPSsqbWu3Rdzab7ft15yi3BpXcymMfUyqFYWU5ekRuR9g0OyyZ4NU8dPpw39nAMYksVlqmDFyXqGtiSxFcB8qUkjYU6Ny4If46+WRAHInmHGzYl64u8EwBVAVrXTDW+E+KtSiZDAHN58FLUSqxLRZ/r1yq+8ClMR0nouZy0DzUsH1Aru7F73JU8+Vw5NvcUvYUWhryK/uVWC+Vdx/9r7lR8KYHHIRDMsN0xIYpfJ55FI657BVZWk6abNUAdufrhFkzF9hsFpKFT4PFcNF7+QIrPswjs9g+IhJFAyWM9efhkL/4phRWbRUy6RLydhtaoDMLMbgoLNTpirxKX2ohjjrAgaoFCfmeMqjkOSQDZwuHa2Ps450GsOXtpDJHm0BEqeNG6VBAQvp49ATtFTDUhYmAG6JvHoPwWQ93VsX/JAzX1yxWv14SPrmVVgd+p+9+gbNJ2pAtCTQv5KN+WR5OPSjSq0KWCwccd7B7k4yYLWYrod0wD0siaQawMlxX9X4kUXNBa1ihi5ZGHFL1wJl6MqywiodDmKcuEyz1go05UBP+IEVGQwcT5oR6Eq7a+wyGckltV1/m1jzZazTlrsupvWzJfGT5m/LG2P60fHbl9KlayLBTKed4clbMuFIVNiXLMevWcJ1O1Q9a55coI9to22tNT0A2vUlnaAadlMnCYK4mswnoUw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2698,
+      "output_tokens": 302,
+      "cache_read_input_tokens": 18901,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}
