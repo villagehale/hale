@@ -251,6 +251,18 @@ export function acceptOptOutReading(
   return { intent: value.intent, confirmation: '', language };
 }
 
+/**
+ * Readers built here are the model. Their answers may be stored. The scripted
+ * reader installed for tests is not one of these: vitest replaces the shared
+ * singleton with it, and a fake database ignores `where`, so storing that
+ * fixture's answer would hand the next text the previous one's verdict.
+ */
+const durableReaders = new WeakSet<OptOutReader>();
+
+export function optOutReadingsAreStored(reader: OptOutReader): boolean {
+  return durableReaders.has(reader);
+}
+
 export function createOptOutReader(
   clientOrResolver: AgentClient | (() => AgentClient),
 ): OptOutReader {
@@ -279,7 +291,7 @@ export function createOptOutReader(
     });
     return acceptOptOutReading(value, input.text);
   };
-  return {
+  const reader: OptOutReader = {
     async read(input) {
       // #868: one retry in this request. Two failures return null. VIL-931: that is not
       // an opt-out and it does not page. The intake machine queues the text, and the
@@ -298,6 +310,8 @@ export function createOptOutReader(
       return null;
     },
   };
+  durableReaders.add(reader);
+  return reader;
 }
 
 /** Test and dry-run double: never calls a model. */

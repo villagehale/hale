@@ -7,11 +7,14 @@ import {
   type OptOutReader,
   TEXT_READ_MAX_ENTRIES,
   acceptOptOutReading,
+  createOptOutReader,
+  optOutReadingsAreStored,
   optOutUserMessage,
   readIntentOnce,
   readReplyOnce,
   textReadCacheSnapshot,
 } from './opt-out-reader';
+import { scriptedOptOutReader } from './scripted-opt-out-reader.fixture';
 
 describe('opt-out reader guards (structural, no model)', () => {
   it('drops a reading whose echo does not match the text', () => {
@@ -29,6 +32,14 @@ describe('opt-out reader guards (structural, no model)', () => {
       '别再发了',
     );
     expect(r).toEqual({ intent: 'stop', confirmation: '好', language: 'zh' });
+  });
+
+  it('stores a reading only for the model reader, never the scripted fixture', () => {
+    const model = createOptOutReader(() => {
+      throw new Error('not called');
+    });
+    expect(optOutReadingsAreStored(model)).toBe(true);
+    expect(optOutReadingsAreStored(scriptedOptOutReader)).toBe(false);
   });
 
   it('none carries no confirmation', () => {

@@ -224,6 +224,7 @@ import {
   type OptOutReading,
   isCrisisReading,
   isIdentityReading,
+  optOutReadingsAreStored,
   readIntentOnce,
   readTurnOnce,
   sharedOptOutReader,
@@ -643,10 +644,12 @@ async function handleBoundInbound(
 /**
  * Milliseconds only. The text this read just saw stays out of the log.
  *
- * The shared reader checks the stored reading first: one primary-key lookup.
- * A hit does not call the model. A miss calls it and stores the reading. An
- * injected reader (tests, a door that brought its own) is left alone. A late
- * read is not stored: its confirmation may mention when the text arrived.
+ * The model reader checks the stored reading first: one primary-key lookup.
+ * A hit does not call the model. A miss calls it and stores the reading.
+ * Tests replace the shared singleton with a scripted reader; that reader is
+ * not stored, because a fake database ignores the hash filter and would serve
+ * the previous text's verdict. A late read is not stored: its confirmation
+ * may mention when the text arrived.
  */
 async function readOptOut(
   database: Database,
@@ -655,7 +658,7 @@ async function readOptOut(
   input: OptOutReadInput,
 ): Promise<OptOutReading | null> {
   const started = Date.now();
-  const store = reader === sharedOptOutReader() && input.late === undefined;
+  const store = optOutReadingsAreStored(reader) && input.late === undefined;
   let cached = 0;
   try {
     if (store) {

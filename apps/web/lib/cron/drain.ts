@@ -1145,11 +1145,14 @@ export async function runDrainCron(options: DrainOptions = {}): Promise<DrainSum
   // now so it overlaps the other imports and the queue declares, instead of
   // sitting between the claim and the turn. Still dynamic: a static import
   // pulls the graph into every route that only needs a drain constant, and it
-  // binds routeInboundText before a door test can replace it.
-  const inboundSlice = !options.queues || options.queues.includes(CHANNEL_MESSAGE_RECEIVED_QUEUE);
-  const linqIntakeReady = inboundSlice
-    ? Promise.all([import('~/lib/channel/linq/intake-turn'), import('~/lib/channel/linq/deps')])
-    : null;
+  // binds routeInboundText before a door test can replace it. The handler
+  // awaits its own import() rather than this promise: a destructured
+  // Promise.all of the two modules is an array to the recipient scan, and it
+  // then follows a locality on that array into a phone send.
+  if (!options.queues || options.queues.includes(CHANNEL_MESSAGE_RECEIVED_QUEUE)) {
+    void import('~/lib/channel/linq/intake-turn');
+    void import('~/lib/channel/linq/deps');
+  }
 
   // Lazily imported here, not at module top: upsertFeedRank pulls the village
   // read chain (queries → family → auth) which drags next-auth into every test
@@ -1258,11 +1261,8 @@ export async function runDrainCron(options: DrainOptions = {}): Promise<DrainSum
             ).then(() => undefined),
           channelMessage: (job) => routeInboundChannelMessage(db(), job),
           linqIntake: async (job) => {
-            const [{ runPersistedLinqIntake }, { linqInboundDeps }] = await (linqIntakeReady ??
-              Promise.all([
-                import('~/lib/channel/linq/intake-turn'),
-                import('~/lib/channel/linq/deps'),
-              ]));
+            const { runPersistedLinqIntake } = await import('~/lib/channel/linq/intake-turn');
+            const { linqInboundDeps } = await import('~/lib/channel/linq/deps');
             return runPersistedLinqIntake(db(), job, linqInboundDeps());
           },
           linqIntakeDead: (job) => finishLinqIntakeEvent(db(), job.event_id, new Date()),
