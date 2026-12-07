@@ -151,6 +151,7 @@ export function modelConfigured(taskClass: ModelTaskClass = 'parent_reply'): boo
     return Boolean(process.env.BEDROCK_AWS_ACCESS_KEY_ID ?? process.env.AWS_ACCESS_KEY_ID);
   }
   if (provider === 'anthropic') return Boolean(process.env.ANTHROPIC_API_KEY);
+  if (provider === 'gateway') return Boolean(process.env.AI_GATEWAY_API_KEY);
   return false;
 }
 

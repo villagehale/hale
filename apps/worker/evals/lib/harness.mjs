@@ -84,6 +84,10 @@ export const PRICE = {
   'gemini-4-neon': { input: 3.0, output: 15.0 },
   'gemini-4-hydrogen': { input: 1.5, output: 7.5 },
   'gemini-3.5-flash-lite': { input: 0.3, output: 2.5 },
+  // AI Gateway list prices read 2026-12-06 for the env-only gateway: lane options.
+  'deepseek/deepseek-v4-flash': { input: 0.13, output: 0.26 },
+  'deepseek/deepseek-v4-pro': { input: 1.32, output: 3.96 },
+  'zai/glm-5.3-flash': { input: 0.15, output: 0.5 },
   'openai/gpt-5.4-nano': { input: 0.2, output: 1.25 },
   'openai/gpt-5.6-luna': { input: 0.2, output: 1.2 },
   'openai/gpt-6-luna': { input: 0.1, output: 0.5 },

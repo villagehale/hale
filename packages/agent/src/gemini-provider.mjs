@@ -245,7 +245,8 @@ export async function geminiRequestBody(params, options = {}) {
   if (toolConfig) body.toolConfig = toolConfig;
 
   const generationConfig = {
-    maxOutputTokens: Math.max(Number(params.max_tokens) || 0, MIN_OUTPUT_TOKENS) + THINKING_HEADROOM_TOKENS,
+    maxOutputTokens:
+      Math.max(Number(params.max_tokens) || 0, MIN_OUTPUT_TOKENS) + THINKING_HEADROOM_TOKENS,
   };
   if (typeof params.temperature === 'number') generationConfig.temperature = params.temperature;
   if (typeof params.top_p === 'number') generationConfig.topP = params.top_p;

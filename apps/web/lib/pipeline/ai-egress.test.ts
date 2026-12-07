@@ -51,6 +51,8 @@ const ALLOWLIST: Record<string, string> = {
     'forwards a caller baseURL (the clearance-gated gateway in client.ts). Bedrock host is chosen inside the SDK from AWS_REGION',
   'packages/agent/src/gemini-provider.mjs':
     "UNGATED by clearance, on Barton's P0 lane plan (VIL-952, Dec 6): runtime classes routed to gemini call Google's own Gemini API with GEMINI_API_KEY (paid tier, no training). Google-origin content goes back to Google, not a third party; VIL-556's Anthropic-only rule is superseded for these routes",
+  'packages/agent/src/model-router.mjs':
+    'UNGATED env-only lane option (VIL-952): gateway:<creator/model> sends a lane to the AI Gateway Messages surface. No route sets it by default; moving a lane there is an env change after a failed Gemini eval',
   'packages/agent/src/gemini-grader.mjs':
     'eval_grader only. Production classes set to gemini are rejected. The host is the Gemini API, called with GEMINI_API_KEY',
 };
