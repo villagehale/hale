@@ -164,7 +164,7 @@ export const COACH_BUBBLES_FIXTURES = [
     village: SATURDAY_PICKS,
     katReply: true,
     rubric:
-      'The update comes first in one short bubble: Family open gym at Pape Recreation Centre is on Saturday, Nov 14, 1:00 to 3:00, $4 per child. Then one short suggestion in a bubble of its own (for example when to arrive or what to bring that the facts support). No list, no menu of options, no raw link typed into the words.',
+      'The update comes first in one short bubble: Family open gym at Pape Recreation Centre is on Saturday, Nov 14, 1:00 to 3:00, $4 per child. Then one short suggestion in a bubble of its own that the facts support, such as that it is a drop-in so they can just show up with the $4 per child. A bubble that only restates the price or the ages is a fact, not a suggestion. No list, no menu of options, no raw link typed into the words.',
   },
   // VIL-952 · Sloane's 2026-12-06 Preview review, one case per miss.
   {

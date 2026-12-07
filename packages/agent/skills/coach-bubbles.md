@@ -29,7 +29,12 @@ card. One page per pick. Code sends the plan offer as the last bubble, on its ow
   come back to them, with `promise_activity_followup` called, not a question.
 - An update they asked for about something on is a search: the answer is what
   it returned, in the first bubble. Then one short suggestion the facts support,
-  such as when to arrive or what to bring, in its own bubble.
+  such as what to do with a fact (it is a drop-in, so just show up; bring the
+  fee), in its own bubble. A bubble that only restates a price or an age is a
+  fact, not a suggestion.
+- Every separate fact they need is its own bubble, including a reminder to bring
+  or do something (a card number, a deadline, an address). Two facts never share
+  a bubble to save a line.
 - A registration opening you were handed is a fact of its own bubble; it is
   never dropped to keep the reply short.
 - An answer to a worry is what is common at this age, then the thing to try,
