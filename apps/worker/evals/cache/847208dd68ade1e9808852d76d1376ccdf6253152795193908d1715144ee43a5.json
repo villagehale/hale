@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_5nEWa5rZGI7m5NoPuv3aoAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Parent and tot swim 在 Wellesley Community Centre pool，1月9日到3月13日每周六早上9:30。[link-fd81ce]\n\n12月1日早上7点开放报名，适合6到36个月亲子共游。\n\n要不要也看看周日的另一班？",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2133,
+      "output_tokens": 764,
+      "cache_read_input_tokens": 16579,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

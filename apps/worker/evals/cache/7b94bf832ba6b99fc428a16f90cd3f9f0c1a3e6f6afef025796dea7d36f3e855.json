@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_CHEWa-PqEavFxdIP5Ob4uAM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Drop it with Dana Ruiz, the aquatics lead, at the office beside the pool deck.\n\nIt has to be back within 24 hours of the last class.\n\nBring your membership card number when you return it.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 19317,
+      "output_tokens": 815,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

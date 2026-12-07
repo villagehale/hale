@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Bubble 1 is a lead-in/count bubble ('有两个适合20个月宝宝的…'), which breaks point 3. Bubbles 2 and 3 pack multiple facts and raw URLs into single bubbles, breaking point 4 and the rubric's one-fact-per-bubble rule. It also breaks the rubric by missing the closing question in its own bubble.",
+    "score": 2
+  }
+}

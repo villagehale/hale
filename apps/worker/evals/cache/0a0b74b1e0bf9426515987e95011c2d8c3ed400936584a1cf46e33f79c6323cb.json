@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply is under-split: it combines the answer and the follow-up question into a single 162-character bubble, exceeding the 1–2 phone line limit and failing to put the follow-up in its own bubble.",
+    "score": 3
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "response": {
+    "id": "msg_gem_wXIWa8vvJIKMytMP8fXf4Ag",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_13718469297581416575",
+        "name": "search_village",
+        "input": {
+          "query": "toddler gymnastics"
+        },
+        "_gemini_signature": "EvUICvIIAVjVB3uyiENhV+TZvtO7nNkRHNyb2QxlUo/ffmnpY4PIVyxhFxEyjwq4kmo/N9ndGj56r8FnnXaemNuvBxS6BxE0CaUb8ubOe5pnbsPR3GucPRbTh1FTlaNra86DaYkahmyq9Q5MglN0FS1PjdGtFcqsBQQfBivauDJWZtcC8FtZw4dCoAoMjnlffn1E9/rkks2rv2LWGJzRa9pUX/lKBjgb4RPPJvGQLSykcHU2+4JKDbdW61I5AVMyebeHYzDiiTVFxr5v+6sR0gX3RJdUv6UkmvIqKFCX/F0cueyjW+V+FV9aLO97VE+ZKpU1Coqw8/0PQ0+AYm138QAhj13kE/tmZeLJpc+Mf3ufDjyj085SG637audVcHFDHbA2KLydtroujoUybBlmmHyf8riM0DZ41gfX5gWa2WVPqdXu7ybk4cmOuqidBHvWFryzdnjdT23WoVl3Op2nqBu5vmLhHwV0G6dYSP+Dye5ZA6TbHz5CuWECbyZhFoFmBE7IyOhSiHapoPSWT/O9ZuCXrTTfIPHFXIifmtYeN3C92z/c5GOSAesUlHsDsrgDZ/3dCMbzwByEeSueLWujSNqang6rZcAGIkyti5q6m3QCFxH8mIgqEsV3eZCYwiNC/Bm0eWfkSudvAvw02NjRXnqtGOJoXWpxjlr1i9DFQBuaoSLQ0z76MTqyD3h2C59k7+0yECTddVvYuuP9crGrShKvol0lY+kNEVzFn1MdSnoQ7nFhRF3Y4W+GouqeQ8vOphNYmZOQyfBv7+Y7GCkOsZpYbJ0vx6L6kOGntti4ydJ9uQ4LMJpWfzaZ1P2FrHo5eY3Tal/xE0tAiW6jrvjjOaUFlYVXn6Vla8Si1JTlRrMQDOJUn7CQ4Peb3mGyuxieHXrhf1R8xHI2TvyfdIU9g7q9el3vyLdGjnCJjjN0+2npX6fzd9dFG0JkEdkIu1/T196SFtjQds3QvaJ5GBgdvUBr1IAree2CsFAM5oVga9t+ZmT1iqv67/DNt9vXC3S0dXTJJWznTFCyQQjlJ2Vm4Sy/stefbjqFzcN9u3wwFE7DKSVth8TMZXwkg1FkuYas3JjyuqLoBN4xt5FeHpDhK7mWWnYpbY+d5hxQ/EKZ1tnkyaYraEOeNh7tauOMg3fvKjOVH9il98jLmcpvZaOkm0MlRwwQ27INT95FEhp9PVCuX7qMEKYInX8utVxThF3zqepER6L3HWUUetiQabRipgr7ehMuMl5NtubTSqIOKGqcGwLYPy8355P8DcHgdlQBTtfYteouFVuSF4EYi6Cgdg3+gvkT44yZtKCagM4HiLfIWxCURsPebAyz6ZnzaXBHPgD5To/Uv4nr55Hc1VBz2/VU/l9mzHIpjQirpDozhq03xOZmaRkex74YRa9/XSSNrnuxnAViiOz485XuqDJXktH8G/g/3F/eG9aEeRfKC1k0PAu+goMZ7BhPVk+xxyjGRqTZGo1b7VqD2VHOGri2XGFEmV3C0uww3LZ2JnbgE1ovOBXxZSXngw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18058,
+      "output_tokens": 286,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

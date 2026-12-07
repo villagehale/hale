@@ -1,0 +1,32 @@
+{
+  "response": {
+    "id": "msg_gem_BXMWa4HJG8moxdIPpKeMmA0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_17231182638324781658",
+        "name": "get_framework_guidance",
+        "input": {
+          "ageMonths": 20,
+          "stage": "toddler"
+        },
+        "_gemini_signature": "Ev4HCvsHAVjVB3tGM7cD3uORS38FE5z6wDg0HZSW9FM+yIKmVm/BAebXKmrXBMBM5Q7H7FyiReQV3XRQlDMn2Dan885Pw3/OHd63sZRf4NZER+2/K5W17NYajQb/L8VYfAthV8DYo+xuFaKQ4oAHcSPh7c/P4Yx9vnBRQ5lxrXiZoJQ/0WbyGMMcnUIe2kAl1bnna9o0nkyXjIE5G6ouk23Q8MmtNyk0RUpC6nSgZv3IzalqPveelJBKKqwu4uRYy/Y2VNuGkLy4oZz7f2dpvWwNCbrqWU3/kuLX6ubjVgyTA09vpgpglUDmaZsTOWeZQ3rzvY3yXmpqtzR0MkAaVlKOUlN1UhBR5oX5wrX12r4TvkjUwaiXEdRhtiC8PypAvprZOp4huJmflza1IPVTSa+PxC4ry0cnXsvv0ovL5+G8ClvjsxiUAi/FXTTnuH74AUv9TygrpAkRYrjPxcG8mDVdPlPHhOsaKfcQ3Dhp2GQLXH8aXO3Y9QAm6qUX48QldM9tzA+MsGwAsL2In7Q+GhAXY7x6vYEmJCiCBQKB9ji7k7958RVWoqu/5POobHmAc6ANrA7nZ6cI1e3SSFnBf+hST3bIxSw34ktS+pLdolUXAsSo06zAlpXvGS0/V/2wEQ+pnbwwpJ8u2gTq/FTMIjKfENl5Bx33ifNpyfm0iMwLqMQhqjSZygwrr9NBrJCwU7OZ4fHzYezn3rqvgezyYth1J7RuoOwZIU2uwhDVs1kJojkqBwL3LNbPpfLEzbM0eW0Rp9Nb2xel0Uk3OMyB5B+MloNTiCY5PKI6S9b6oCvnES4WJBEnzoXwjPTPtQFEu4GdBVh1ZgfzV1IfLZJcKfv86Nnp1nxjijuPtoHWVXp9Obh/IilJV8aDT5qkKkGjyGL1Yfk/AAWp+mZJ1dWCJC/wNKtux1mcGxV7anS+aASJHHQ0cpHq7LxnP6D7q/5rzkDpeV2bUWYxwz1C1RydnwMM2I0wPee0z3VmGDu9QYIt9eYdWgdVRJVschoEKDcwXhye+ocpcoIWscfsowlzLoZwTMCmVuYpeKLtML8Jey6BTaaR0WNp/wv54kl1CjUtdyF772tZFQ410cQy5omaaNoO/g6LLGSRJGFviG2fEsSfBYwarbm2F8pI4l3uWWSPjvmvd7yfWBf0BPA/qgppAwHQzFeltje6Osk2LnEXf+TLJYNOTtZ7QA8ZigRekhoo6vbn+tw+PS/tdr9jovPfEkyL4jK7mkcA8bwr1Qa/+EXcwQYxgTllkKJKFPdxKfdL8aau/a97joAFPVkmESw+3lnQeAH8LWgSg2VIv+YfjBm2XbXEjByOGzh/QNlHuaiqSwQFOpTDgzFIDD4Iu8EUcWk="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18080,
+      "output_tokens": 286,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

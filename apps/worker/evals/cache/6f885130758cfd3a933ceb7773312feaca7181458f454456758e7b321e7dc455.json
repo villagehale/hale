@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_xXIWa9vqIZql5NoPzr7NqAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I went through the winter listings around Toronto for toddler gymnastics and there's nothing up yet. Want me to check back or look for another indoor option?",
+        "citations": null,
+        "_gemini_signature": "Et0LCtoLAVjVB3ttizjad+x6bIXhgu7iVbiSO1DrJmX4xoiR3QGsLurKDs5WiNr1XQ4pqXPnDg3dHMFpctXiIy04/Nki+f2fnC5RU73mwLrmujDIGf1FFywGyOOopxkz4C6mwYXkCeJEEjet0tsek/FOtGyUksWD5oUQ67JgSR3i1D8Et4lCL/315ZhwWmaCsv4Bo6dXhkc5rKnB88ecpCBW80kTV1or1evN6aLklHCVEgHxqxrW2Y+rkwuLCwB3fW+495HSvkjPCGgvWIQDhnUYJNvQDxe62CnNBTcwm79y2UUvrWLaTlza6oFhRsWZG6047yTgu9heaVeBSh8MSirZ98Jka4Ma+LVs9mPKecE/zBKgV/Mg9f/6Ebi3Uw1dgGn1328decdMrIspWaA+lE60eCZ9ArBnketAojhVvXGe1bJaqZzB5iOYAxYpeM/lskQmqex4HcP7lUlJ+9MQwVU7VjtSe61AeYyhjHnXur8zfD1qHvcvajqJTWExhx92DHpnHddujG7uMfNXD+vHvIPWtti8psJjMZyf9iBvyFUXWL0OhsvwVE71meymaeJZi6DwyGrI4U7Hq5eiFs+T5Vx6tdVXOdTE3AiBFB+6fmrWM8mJmyNMGXho/bVbQQtZ5rnrhpV/wkVfNyMH2+7L9GEkxpx3VLduozoeyXoJpdhey468gwTh7n32wv9eqNxblo+LMSI16HR5RUJnZUuvlVlH9ICCNOqvP38tja2bhnLlnDiqFwexG8zO3bb3ZTTAf8HrcveNjQpwGNP3K1g3U0swVsHR4coyHCFiT7gV9pS6oojLP5pmRM+b2yLCEpomxH1YddLL7dsWP/SSo0ph1eifHaLOiOwRapyCoNGL6wT9AEOrp3W6HFhLu0oCpu9/rTHXvdmEbwRYuLH4c/uTYz6TknNQakoYEGVO3YrrTImDRNMdOmHt/aI6pMlmL2V5v/zPCrCIN9RjDrdvV5pepXxD9UdDcR+tCoV+GH5BeNgdXhqz5WLchPSrf7KOKIWdp6waXw2pHPWQg0LjcC55i+Zwbh5ZtAkt35webEy/DcdTEDHX+KXDW8p8szqzMEfUovb0RScie4F0Zhsow6CoyAxmiCU7/70NSxSOWAAg4wqO+/AGb6ek3NofD5QCyUbYWGE3UCTQIBqtd7P6HOMonu/fTiMP2qdm0/qMAEy2QIBjjg4bktKXiKms2X6hc9lZsAziW+uAdOL4uz+msRNSRv8Yli3aPnue1IW5xCTBRMqm8OqXBQvbFWXfgsmA+t7QNLd/8Ii2xstAiC7WTR6qHjyUDzJ+oEI0+Il87yGieEzwAMM7XxZgWyVG7SDi2NUsL5JpnqG/58Ws//b4H3HmfJAKrz13ag1sZeBIOicCkdoy+NHTTrVqtW6okrYgxNx6rHDI5mnRrhsLlUCid1L8ghGNyoRmcHBfEt42VrRDNyahoyzE0su1ARpwdFh354N8Idk6mWd4kYVFh6hPHZrGDyPJfVZVWayTHOSCyR1W3UvWiO+e6IsmBCPDBwncGngQH568YBiw2JoDvqoZJjWm4VY+AW0umS/hMr9npunzjyEGUqS9y3cz6mZXaREh7vT1zvBVurzub2NA5ocDrbW3E2efQ0NqUj8hl2IPP8vPV6h2CzBepfHB5S8vut3xBkIkQRRczxu7auBuqOqpZJI957PuMgzc1BW+tQebGUaWxozGkrgp+ec9xaJuINrVm30AF4/guSO28H6y2nFTz3YKgjc54O+aFpU6wBaERQdQxYU+JJXmRal4en1Yv+e+pTGiTK9zrcnkTQFyh0hSVh2cB6Fd9CorRO0xNIs+a3gPCP0uA2exC13GDbP/UMTyhIw69Hb2vH/K1KIFq1r4mnwD/RG8JRhYikSzp4cht5vpR8+sNdGvLA6UHXRIGpVyCMfy/U8Ez6mExrpwMxlfH4Th7ZX8cxdhgFCYcjZOhtCdicrxTCLGJDErtx+veIJJhPVe9uCDWiC5bQQC1wuwRJ/TzA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2253,
+      "output_tokens": 356,
+      "cache_read_input_tokens": 16328,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

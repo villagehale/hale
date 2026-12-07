@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_9XEWa_ynI9eaiLMP9dKmiAE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Anytime.",
+        "citations": null,
+        "_gemini_signature": "EsIICr8IAVjVB3s/Zf6gpHIRh+VzZwg+FwKAxIMMV8pS7JywWRXyU5VhniOyJpHas+lSngS88yIphUi/ZIUXC7Ntlsn9gOKSCCnQsHPwrGMa282BhDeS4Nn6ddyxexp6lIxqtk5vledxOi7WLVdFukpCxt7s3SllMEfMJPMiLYbF/YaK3zTlZ0PHq9w6QoR7SSvZbyxm9/RRx7tzNFSA8GzPsjWTlHu9j3JOJRFsxrN0vbCunVA6eQYWbI9VHsM/TBgpW8N72tAJZL1v5+ew8rG0UhdZXjt1TlRdw7AfgcQW5ptk0//wftdvzbvXUldG5sck87D6XEXDF6RKPclaN6eJ3v0bQPcKKtupj/6ekLKyNDgguv4kp4NS42/62jakMufCDrNOdIX4FX/Ckej1KMeOrnKcYpayZ6L2jF7gY7QgLp09ZrJ0tuqDO5hcxbUZN0w8HBqrcn2pnD2a3uPhzA7Z/TaARxF16IZ1ENZaV4pVLChpvogoNYCVRs+48yRcvODEBM6k8OEEdQDSuP1zQwZ6e/260o8pUeGgNEhwdBqKF2rx+/Y6nxjeK8CFHNRLEz4A6pPjenZ4QvzapcDewbtz645X4RhbfxBN8N5aIsfAY2KGEJrb6JJ8sIGaRAQp+ovSgnpelPh70RS9ftAAktKDz2R0c2xRUoBIrPtaBx6pUcN6gydG09mKFZnFmZEYdTGR09lkG1+4QyUd4EPAzMOCWPSVftV+0c3Wu2S8eHKUEErfpmmP0m5zVN4KBFGYjFYCiaGW3/AhjUIQHP+gXic2YrM8JxJw1mPyVrkStqine60jSJh0rHA47aQHwTmbN5KJBpVmCyTEtxa38qJgh8vlRS8jYpcPNIk/1ZTcD4lNbmhIPCq2XAqrZsCN7jlkJNe6TCSvpP3Sjkc9E0c/aoQezvZiQBGRF2uVFyS2TSxERIFrgWU/hYM5vu7fN8MVDF+D4xUVpHs3vFOIM9sYRQg2Mp4xDyvXDg38kRAhm1Q7I2QecSTmT6t8VsE22M+3OGFT4oAAECX0mrLm2X+1KsrrTDHqzqU9aK0mPVFL5DYkpSpGZxEe72c8wng4n//EWTz3UmlCv7g4MpKZhBbBsiEeT6UCi5MzsIj2N+sGzN1AhtFgshxYcXCN60T+eEAvjZEw6Cy5WLGf1ZvebiPJKcPoEdUsd07ojNfRLLiaobxo4qnH/bhZhq0npZ0Tz+Nf4AJM9L8VMF8UVUpG6VnBQNzJRWDrAsXJKieTSj2snBBlfs/GwgL+/lGZQMYfysPqC7ReKoRsLZj/mgRkHaghMKF6OYJCHKNPE0LrQVMFdt21zafyxBaPNq2lQ3i1v2PXu6nJNGaiTF0SLffsRuBbE0bJaYfvNVOXZyVrNBlC5VV+kpaFA7QDvlkd+WGCIv43qTBSrFdgoFebzGdLCGMTycS1dl1eTc8rNROg4VeWtZQxw1onxw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 257,
+      "cache_read_input_tokens": 16031,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

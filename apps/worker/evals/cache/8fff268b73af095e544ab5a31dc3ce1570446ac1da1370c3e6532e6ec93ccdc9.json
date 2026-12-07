@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_cHIWa-WkNOnhytMP-tzW2AQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Add the rink shift Sat, Nov 14, 4:00 to 8:00pm?",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 3074,
+      "output_tokens": 506,
+      "cache_read_input_tokens": 16032,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

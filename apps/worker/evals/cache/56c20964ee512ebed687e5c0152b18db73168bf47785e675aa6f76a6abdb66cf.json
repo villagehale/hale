@@ -1,0 +1,32 @@
+{
+  "response": {
+    "id": "msg_gem_zHIWa_HIFJ65xdIPx8X0uQc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_10666684993382771327",
+        "name": "search_village",
+        "input": {
+          "query": "toddler gymnastics",
+          "window": "winter"
+        },
+        "_gemini_signature": "Ev4HCvsHAVjVB3sMTzDh9o49FAmvVCrR8wUhk06FU+gQ+PH6TzZBQ0s1J3sMyeRo250nlDkdPWpI7tJQxziZvMUrV2ytRt+oP3jrOn6GtIUN8jsobZVCRdvXBE+PVZh9Naj6YysXvVd2UrBW/oP3g2m4PtKD30RPSzE9SfifJDE+xLQ5O3COxk7RJVfYKOilznTSnyFfnAfJgim6WoBsrBO1hbhUiKTY0THvwHJ2c0wliGJfSFDQgTCbuDVyworXp3bE7OKP9VMvE7NciLfLvTvRKhBTO2HiqFN9JlBGTwAjGwjKdDT0I4gasI3rT9DbZfsarWgxL9ol744aisgGhszu+mBvt9EDCiLL8euwtsWq1SuP337ggM0BlE9Ncg2S6y1s+sBlilazRye9z5PR7kMB1KphoaAW5h5EC99asMLXu2aIiNC1joGuCRmtl6pPurHc0NhMAkGXUTlokKHpe6+zifI2tP7Wncc8LLe5QAgzoMKi1r3tUhl8TzXwt7W+Y9gMD+M0ceGXVDHGSUOY5yfQgIuvmCWqAi/Aj34Wf4t0KA4BUo0rLvV8ke4hmr6kwYir5lMYfBik35mIAEGp9fcT+bUBYKg9OwHNoDned6VJtQpVNBGXICfNYcMKMtf0V29zYF5E/tUO0qHBpqt6b8Hia119xTo5tnGrBXj4ul67nK/VfQzJ2DKQTVBSRaypfQwBKGuAe04HEfZvRIeMRC30iTxSR7Cxi6KcPGTB2Lnem2j2fyLTla92qbDS/hs4HETdwT+LuOBZT7P4rHGlFjUnq5gpzJNpxvSUkcspxuLgbL4yk0zHf8pabUh9mUPUZmpZiAx8xRAOW4+E2rZb2d+30XCNRP9FWy/DosnV8r/i4NmhFmyKbAtDreENnjxgXfZ7+aLA7x+cWQ1UTDBSf3dv/YLyTxulAZG2uy9SPzUpYu0laPkB1ES8PMJRfQG7imoGXPg8qxUAupbQjPn53JygSY2afS3MaoH0p4FVg2SD7fULWcCxniZKj0YleHLMDy0vr86WjYj10SzgAi+UdVcechikOIhhIBvqBVVepDvV0EO1RZ0QpNIXeug5u8/2cALujTstg47TrIdFrDoJKDMqXs+QdzE/0rPgFx+7CtzryBeoZql1i/1kPOMgcspJ6MCKmO39S/QqZlLkZI7LfiL+KX+XngXqgnflpt0aNzUokXmftCcNro7znb2RxXPaOOYVJG9L3loYQRDdAYP6C3/3TrgUR0Z8+hC0pXPLPXEf1GRuo9kpryAKomke3P/9Zb439B68dpUbkBHNkXTl5n1KcDshLiBLPOgXu2sS+y9VOLlUYoyEgJ5c1qdZiK7zRwhD8/T7bGGHrf7vw0iESXE="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 253,
+      "cache_read_input_tokens": 16009,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

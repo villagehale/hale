@@ -1,0 +1,31 @@
+{
+  "response": {
+    "id": "msg_gem_43IWa-buObmio_UPkvHK4QY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_6327414099319626259",
+        "name": "search_village",
+        "input": {
+          "query": "toddler gymnastics"
+        },
+        "_gemini_signature": "Eo0JCooJAVjVB3taiTlO4fP7fpb/KBxXlG7jHt6n8JLmke7kNmH98BYhx4k1lwU6J1XY4gIOpYuWuPOADiTT9KJTIUox8oy9wN1KMxdJcHejdYROP7P9wd/8g4GMNCOy9UhtT2VEmqloq+XJdouZwbTu5C7u8LU7/jh96SNjhtlDvggNRK7Fj5IZH3p+HEMDdqLzlCv5/WWj62Sjy5M9vHs2AQ9QzMlKmYPMUqLQjf6FIiNwU2OmCPeI3//ydUVJZtq2KwUl1uEOKvRz+TK+qBwjaqgVTBmotUF00bx1IIATY0M0jTQ9UUMk+mWKzLuqybfq5djJGCAHLKKoZg+eEaX0eI5CHV3zfVc+5CUgZ1/3nNvW8jGPzJAj5EeJWPHAqq9JUPOgBtBbXT6R2k5LQNYvhM5P86LXOKNTHVVFoUcLvYaIZlY+Rt3cn7dbfGJ6HoAmgpIdmAmmk0u5m8HBRttb/ywEU72nra213Q2x3GnKUSbDZZw/yYCT/AhaNRB6R1rHaahbGJ+udT70hRojyQ0LHilLRdfP9r08L3bCBqLRrzE55PAszfgoTcHid6JrtIv2pCPShJ8FmBnTfor9R60jT/PdgsRQ92XSJZZzZ1Z3QfmowV+Lw7urRXAeFPO3JCMpcAVcVFNKs+XVS7qlxA65nqTo2H7IVcVIAgYyH7dz/raKfZ9wGiGne+4oPDexwYMCUh+YbOWy4iKwMjkGh0y2rafCurzHnfeHVJTHESH8fBj3QUAMLWNjSr2CJb5SRTkaJEBibvYqU648EEn/DECK3MZza2BDTt/SzvHe40WOALc/qoKG2fz191AC0whnwEYD8UhZPJ5gOvFABivY5d0oa7fRfPW090vn/qs2CyaJhl3S+ZsgOsMfK1UiOme4zTKSslVoqbHir+g/RivBZEShiQFyuT/M5gNjdYkWtVXVy6WcKa0OY5vo78yp68Mg33/LQi/dbQVYEcGexfFiQzUjyGPd2u4Z88km/2Z6XMqwMOFtDsdMJtfgXUdbsnS8thRVhMGGAeESp4+PUx8i4ImfnUEO/19Xr6cRgypv0kT3+8pwQ81j9c3UogLvGSXxRxgAMduwj0DiyYcSzXGn01X8wfCtTgPi2YJ7zeujgCiKWH9GPgEb7ndXy8CB3NxkoMve9v2P4ouVl0n5Nzp2UvBc542TwWxjxNu12y5VcTYrV6BGaXI/pujxvB8vK16SEjfozOGIQktpvbR50mjcWQdt3RKdVRe1ZMsZzmmi9dr1iOpBEZjR1s+10h2FkJNVR5HIgNMweQNENvIoxE+Q3q2zcUBEJjVEqT7KunyKgqGLkbKN+bfUmC3HeWhuONgCO6hH+KykE/P9iNzfwprH7Ol7YT8IgV+q1V8bb5zbtJurGZ6hMVCpcFKEDviiPYY/kbl5QtaIWIqpdODxyFNniuy/1WiytqpqqoBHpR4atejIDBipywj1F02phSGu2AGjDqydKcu98LChZmya5um74tJi0ipt0ruDpGa1BKjZaMb9R+lKiN0tGhdy/qVTuoZvIQhyLr/24tTYQtIsRaDQcQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 283,
+      "cache_read_input_tokens": 16009,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

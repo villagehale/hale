@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_3XEWa9L-CveRytMPy4DTgQk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Wellesley Community Centre pool有Parent and tot swim，1月9日到3月13日每周六9:30，适合6到36个月。[link-fd81ce]\n\n要看看另一个周日的选择吗？",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2080,
+      "output_tokens": 745,
+      "cache_read_input_tokens": 16548,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}
