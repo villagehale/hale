@@ -485,15 +485,33 @@ async function main() {
       // crash: the runtime catches a model error and would otherwise look like a reply.
       client: () => {
         const inner = cachedAgentClient(tag, cachedOnly, getClient, cost, { onMiss: 'throw' });
+        const noteMiss = (err) => {
+          if (err instanceof EvalCacheMiss || err?.name === 'EvalCacheMiss') missed = true;
+        };
         return {
           messages: {
             async create(params) {
               try {
                 return await inner.messages.create(params);
               } catch (err) {
-                if (err instanceof EvalCacheMiss || err?.name === 'EvalCacheMiss') missed = true;
+                noteMiss(err);
                 throw err;
               }
+            },
+            // VIL-952: the coach streams its steps when the first bubble can go early.
+            stream(params, requestOptions) {
+              const live = inner.messages.stream(params, requestOptions);
+              return {
+                async *[Symbol.asyncIterator]() {
+                  try {
+                    yield* live;
+                  } catch (err) {
+                    noteMiss(err);
+                    throw err;
+                  }
+                },
+                finalMessage: () => live.finalMessage(),
+              };
             },
           },
         };
