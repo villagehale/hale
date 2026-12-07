@@ -237,6 +237,9 @@ export function agentCacheMaterial(request, prompt) {
 }
 
 export async function cacheGet(key) {
+  // VIL-952: EVAL_RERECORD=1 on a live run reads no recording, so every call is made again
+  // and written over the old one (a suite moving to another model or to streamed steps).
+  if (process.env.EVAL_RERECORD === '1') return undefined;
   const path = join(CACHE_DIR, `${key}.json`);
   if (!existsSync(path)) return undefined;
   // VIL-952: EVAL_CACHE_TRACE=<file> lists every recording a run replays, so a suite's
