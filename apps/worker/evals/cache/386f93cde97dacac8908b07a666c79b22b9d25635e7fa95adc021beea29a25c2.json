@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_OncWa9C4ApG1xdIPpuub6QQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Je déplace la natation à dimanche 15 novembre à 10h?",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2594,
+      "output_tokens": 770,
+      "cache_read_input_tokens": 16453,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

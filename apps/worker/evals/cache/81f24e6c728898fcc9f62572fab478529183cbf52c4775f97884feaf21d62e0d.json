@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_n3YWa-m6HNeho_UPza_zOQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Family open gym at Pape Recreation Centre is on Sat, Nov 14, 1:00 to 3:00. [link-23b281]\n\nIt's a drop-in, so just show up and bring $4.",
+        "citations": null,
+        "_gemini_signature": "EqAUCp0UAVjVB3vRIIiel+InvbvyLNlbAZeVcoSBiTwOQ2ed83gHrgvyJ6pUC4dFY8g2zN5n5cysAFT0DphDIHTUrfTP3xM6/xZUSmxei8MSWFQVNi04b5Kmv69QZbYdVuqxOBau4g/K7v4r6fsxMyZkak+w/oZby9mRpygJDK4YVUEL1qWPs33CWFkX9wxo/8v3HaaHZeb66uG/cm3W1Ge+QoTkZ2O/Zx+tJjjCNruJerrZ1/kXaQ8RBOvTiI92er7wGFsqM6v2lykRJ6bvG69hW/T0Pgcqg21x3r9ETE1AFuhHEqc9CgKj9YEIrjmDsuDTl0cT1AR8sODMM5C699x54zMzdXp+WvGhUe9Iq86Jaa18/pYVqoEd9VFDp4lK/NiKNeG5xEpvEB/ySyTk8ntZucp0k6eFBMm/9sT3qVzXQf3OH0kHtUqDrrNU2W3VFhTFHLn0hZ8Ury+WYAWADLYeMSFadgM9pUdxpDFoHZY6P6MkXuVafPgXr+6uCCgcAZtzE/BP1kGh1h1YzBaN73a4RxRcGx407XHRkMMWIRHjrbef1qB55WRU3OmB8q1fxPqhqc6yhEpfNNwy+XJBuIHtHnx1fps0ICIkZSdNABlqwhj1qvv8tdbgSy/YB6DUlSkgnYs9pEbVTREUhN9B9xB8mkxKSMkVwqOdCDOYn2+zsW5c9/jIfeQIKVR8X0Sephngse5rWMS4FQ29SAoJSx4Ue0Mf9N0NumLWNjFlhDkiHfbTF6mMJGPMTOe0zRybKAKms1rOyl0nP+fvXyuAqrOaPDvwyYvR01yKZtiyjfF3nQWv9U2vHmU4rz4CVnyV/R70vhhCP14ogq/bsyqDiqnywIigdQb2OLLPmspcKhWn9VXoZHRMCg9OyhoubP5SytJFfBtSuRLtcDPkRrXJV6omlQmOvhceVS3BumhEBhD146k2l4EScgTBjoHLjhBM8Q0uuKTNGWFmPWaFq41FA34m/PovATwZ//MKlBpYHoeGrY6Gp//02mrd8YqDOMSZ+035mF0mTqfQvqRkvTOFXNoom4HxADSo5xf7GJA6A8wEbPf6/CcJa//jRCkKPbK69U7KBXUs0Ccw0HuI1zoDe5urrmlPpSt54kOKRRHblrWzJCrwX8PpeJ9hIaxcNY//hSZctENfBkduEZOLZPaTQbvfJ/9/92T5yvy88PjRSTwJVAM8nN1uBGKBE9USrrwQeLLKV+CdTUsMb0Bn5mLu+80ZliYdX8ECozsr2V3mz6CpFT4OCrhy6pariE7UnCkq6/rV2BTK6M/q7J6tiKIRaPsIjpLSLO3XYDFniM+Ku4YldJpBbGNxNkQT/6FMQsGhGWjLDV2Tnx8o8vE/4g0WYUtYLyKdOZONYCpEFPhVqZxE/amd/PX34oOAGnqNBeAy7iN5uBY0YBgXJQHbAgbhYXu5fLbZMPfx9vj4+unbb4B0A4lUxbeODyJw1lmPXszUGu9yAwccj9hwp/lFHAa3rc2spHZ00T/vkHZpk708wEqG3gswlaD4xSl5jD6W24VMVOreLLIoaNFl2qPU2uUNCqpP37kC8k+DcfpCKxBhuINUpAyZMwjF7WeUPlmHrRRmgzziXLpi/epYivBlRvik1kA1dKgqgvMb6eU20isAjVn2uk4agJeSgkh6pjfHv0JkOQ/lomNJfIiTIo665MwQk908+W45BspLV/Gm82aFWXKBvfy1DuHFJXdvQTFvnf8QXIKQKOFHSzbZj9M/uWspi+0TfpgQBLshPFjo4CQLq+vIxIPOkqBFhlvB1uyNwrLPZMTWZ2tbqVY2VXNjgvPVQILdyjV3U7MZuz+GXgxzT+/vL+xZPuhZiQvP5RkCPgV/+BlOw3AdCz9kkunWlIsw2wfM4+kmbS08L4OnAh6DqT8AeImAQLhlc04FqMqL/EOCnBWuPCPukYaOSqSP6tPS23zDu+FX3y4HxyP0JpIzkGvo+vVDwMgP2ZukixVCKqNdTiQUS0CDAmIZsuttDJ9d5YA7lklex1te05Z39mHQEoZYSxRYaZ7L34FZJ2o0PNA6+T0om1XKwCFI/6dGEgo0dBrA6JLtGU3XA9n0bGxxIzOOTJ9o3pXI3/htZuojgxVKHT/oR0wc2o0Kqmzs1WeuM3YSwra/H8iDQvbfCPetppXoVF2A1wP/rpc28JOkhR+v6UYjw7nMMsmMomn+EE6TWfHMauAxVuS+NIaOLcR8852zbAd+/NsBGNCfKWFPiAjjG6s0Us7YfayadR7w2ygUDnEs2nsoUOSf3FUl/STCtE9ursmGZ5ikU8L5w9U2INJwOSArj98FBzI6EI6wExONOyRD1VmNvnuAglupWZA2Qb8Qjc4FGa9hjWcZoIo45r98rd/ZNC/wv/wlRPS/q6ma2I6JThCEdyRW9kV3JJQqx1Ff5S+nLSUuKpVIMnHcfbQbZcjAK7JtQryLXupBYWKa54w0ELvick8bz9BOBx9D7uUHMoImqhOljG5aInsyUmCEhTuqx9NuRjKeZZLS9SIYOzZ5q4HFNGjrQhm2KJs08tyndHlDKfYQhiYJ4RK3ynoNbbMbYrVWB5MW9OaVJdWwi5wX8hOFLZOcU4F2DEQspZZ5qkQWo8sHecYkP92aqEfi2owh+Nt1dudgoAaPkje1JGh+9oHjDio3N0+zs9/shhdhXlWGTRXn6C3wwpGOJSQJX1msP+3GMf5W9zs1j+dBbXCXreQPShGwYRVOTK0xYOazX10IaJXDayaRIsSVUZ0WcVVNOHETfcLTTJOcCSlPCm/NNboi2Zlgg5AbqixJ9yIK06EdyjcoW7fElvamdSBZvd7F/EqcI7bOyQmP6ZNLGw9kfYB63nWbBhNoMLLOua9Huzvq1eaPoBEHE8DWWbT5v0tMWjmQhAyGAAok+EUrIfcsLXohusfkD4bxU7ZotonyqQJQKD56s7mwPCGE33/UOGek6iJdsU4O2WeQXZ42T9OpclVfutxY2Chl1q4+e29buoMviXCB4Q7otwu8P5oBqKYNNgRe14d4QeGOiavxOLKOUhUxim5EOgifTRApfdzs4EsJOfDmt+rAx9cnpa2wMov9FVF4OaAwY7NnW4G6CPfiHb5nOFiuLoxllw6hSPXISu/RZHNKm0i3Ji+5mocCRSBnCLmQbZ5z8V48Nj7hc7pzF2nKU+2qaetrMZ6QZvljFKlJJP1kHTLrArlCslfctG7P1H0XPENBmbEp26LvgqBaRaCgxVA7I24prQf8cTbff56Z/2Vttk2OREYMV3uT+co/EupRM1u6w8AAgHn4YCT/agcYCa3Rp4qxUBS/Y+/tFLPt69PqIvmgVvnbtswPmX1lAPL85PvE39EOz4w/kW3xDolVnTG+VohIDUIZT9POQlFQwWfSdk9fm0T1jjSlopk7r+q2ukx6OYx3EhT7lPWniBg301PbnhdZWATLHeJq1GjWwh9t+39MvR3hIOze6ego"
+      }
+    ],
+    "usage": {
+      "input_tokens": 3047,
+      "output_tokens": 792,
+      "cache_read_input_tokens": 17129,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

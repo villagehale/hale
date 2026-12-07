@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem__XcWa8STCMaHytMP5p_yuQ0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "周日下午2点Danforth Library有Toddler music circle，室内免费。[link-60f088]\n\n需要我再找找别的吗？",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 19044,
+      "output_tokens": 754,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_PnYWa4zXE5a5xdIP0Za40As",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Drop it with Dana Ruiz, the aquatics lead, at the office beside the pool deck.\n\nIt has to be back within 24 hours of the last class.\n\nBring your membership card number when you return it.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 649,
+      "cache_read_input_tokens": 17415,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

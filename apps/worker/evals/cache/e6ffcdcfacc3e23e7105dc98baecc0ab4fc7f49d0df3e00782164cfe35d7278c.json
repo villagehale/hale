@@ -1,0 +1,32 @@
+{
+  "response": {
+    "id": "msg_gem_VngWa8iEMe2IytMPzcfL4AE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_18439798258809105191",
+        "name": "promise_activity_followup",
+        "input": {
+          "childId": "child-toddler",
+          "subject": "toddler gymnastics winter"
+        },
+        "_gemini_signature": "EtgKCtUKAVjVB3vjdI4lgI1uMfdkMgIFAT4uoeSuqvqi1b7E9/7uFDOzwIWwj+UoxEe2eF/OIU25CZRmjH8O1nArWCp8ALQHNpw+8MDaLb/DbwmVKk8WnFKnQWTYrgNXzgJBGQ1J+MqbzItrXLRyokuIjEIZM+zfx3/0w0TXtoHpKRw8tjKKzqfGCe1vt+LIVGYmEoITPuw1W0VKjGkE8YTUpRoTrloQM7fOG4ABiEZjQn4k/Gzym4CunT6l4k4IGrDF+t6/0t4hY7FgXyYiBvjF30i3CGL8EEAhvxBuEANm+SNFPfiDrVz3xQMYB9A85wF8KFGicd+wHuyGI6Pv2DKSxUU9ryOBMRnGZCJT8dU8xfRUrvd6SVwTqifKYAqiZXlrALwabNzNoV0omzZnhZU6lYB3leypdKg57AdkjKfYcrHuEh6W7hWZtvjvzS3/uo9LAkfC2dW2j+eQYL+NpDEld5P286mR1JSbiTCKZHt93FxzTh8dTpWGWtDGbvQhTrq9V/ee/xx6KqZD+/moGI0Hd9lhs60gTljq1cpwx5vIU2lb4QudLohQXXEe+PgWMxslQt7ENkQAyPda6NhDbj0bcMFbxqQlRHv59SAq51bPE1LBTTeBL8O0N67LPMi7HelHiC6a8MlA2d9mEQ7yfSI9Xnu9R9eJu2DmOEenvyt2m26jKLDvjYrOoqfm/vJcbVU+bOk4envrsKUBTQLLDlf5O0AQM7F4h3qLyl0mL8MqGjKtDCJGCAQzlkJUI5QMYNBT/UkBNJsLtZH4LozW6GtAkPVICS7b54UTGSQyfmzR11a8hnYx6RuKV7I5m6BqEQrBfsHCGy6dNzt12l625jULm130Gio+e5i8IEnPrSws/aNYCQQ2sKYkHaOFKeJPh2bRrmLrRKCIsJyTEE2TzcATbkaOg9B/G4Bi0KRUXts4sSQiAobTVw2BkUNX2WchQG5UkJvo4wCsxWv5LgoV0TYHmbx475kxh7SXvTjWHWT3j9KwOf8YBKLpWBn8WOCuTfrbdTqb//55HaxO8zLiWw2ov+yV8DFb6LhwGsc15k1E6g751i+oENCM2r9C1qhLYVDMHsnKFoJMWx+F0rIjZI+IsVgtdUXIEtk8UAafciYaHk3YAjHZSsYyPApruk9uLu7K7C8lkvLh57zsERyegLgJbAioLgEIEERvNspAngB85pX9lJ4DaSPb75e3WRmbGh11FEch6kvdgaw5SyR7/zB1ysqOQIn8LCmPd4ZGp9SNPoJpE1KN/tz8o2WmZoWDJ9zBk8jjkKCa2PIgCCSn9Uq0DDTKGcer9DG4VmN/fM69zEkhGXkUxbxDw6Bm6wfkwMp8l0Xg9gD/lbY+KsWZ7FZjfj3DyFboIh12f4Qtod2AVfqDnEpVFQH6e/mDf47t15Zbyh4E95p6qLDyVvvICGGHR4H8OjIOB1YgnzeJvS7jBhQFi0Jkp2x2GuUgjK+KFbkmTc38EPcJLebWAAOKIy3efQu4jvqgd9Qu1GQldh9xUf9AF0x20K6OGBXJl06r15qYNNbmfTJJwBP1z/Or8vJyFmpptI7cLhktJThI4knFp/GA9T+mMUnpdUxSIFZ1CnAIC/5FTf/wnCCyDtR1qNVPqtv08fGrfzQ7DbZHTOjV4MlH8EgoaOKiYykynFdzjcSKkl2olLgxTCJ+Nlk1pTjq5rmpXynMtS+KCnYfeIrmK1Jk6XWlXaLj7LYsvOGHpk8wxWgp+4qAN1hhbmtgIOCUeDSRU4DtlxcL5Hq2ElogI/14nRjAjJq2RTWtH24x/00bkIb2Daq8oN/gG26bs6BZc6vDToCX4BWS"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2207,
+      "output_tokens": 353,
+      "cache_read_input_tokens": 16495,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

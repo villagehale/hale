@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_ancWa_wepsbF0g-ZmvioAw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_17270689197679665064",
+        "name": "lookup_week",
+        "input": {},
+        "_gemini_signature": "ErgICrUIAVjVB3tv7dcU0B5Ms/uDohRk3p7XiOtOjMaL6VA24Kpq1wBqenuwU8kTmWFUMNm4aaI69g/tIPqLwaBTdnnXbCFDyQO982vXcMLdXDKADL6mK7E9jW+VILKVODQ34D8qG6/YCXt6s9wcQozsNwWIP+s1CITscApU0daUDtMzcnJtmQGDHWUwhNKmL4vK58l9jydhKmFJUTwBngtBY6RI2/+6lzxmqc8fhlUJEB5sY+FICGAg8D3O0tVy3bHO0cn9eB2Gij1NWYCJ+dlzGbR3qzsDSA2iwZ2nPdBJ9b71ioToH7C16RkvRKVgr1Bypk20mTT5moxCYyuk2UuDE0w6YaruyQ11QyNxU/t+KG+eUzs6W5SD6TiFh/2IPrXKkXapEp/HKhNIljh3XH4FvEs6kvadh+2qWnkw06MG9MOum88q4OJz2QgNnWcZYHqsnTaK8gTSDmSBrtiAdmhOSPKYCa1LqcsQKfxf5yZGVYmGZbFLqZUMzKUZ+PFtWWcpDcAWmtxV1X7my8wakdSLrSL8hGlbT9Gc+Gf8NOpzSP+pGTnq/eLBh7/BniUYo0FictHdWzKvHtBGKyi2TwhUbFTkSS0c3Sl6tThY8qETpBzqqG5oHnjPe+0nc/eoJv8o9hf9x+TXY2tpgn/TDHMBLLUIpNOxFJyXvHv3VCgp3F2LcJn6fXIGIjXKhul8HSQe8ZVovgWAKLtKs6tht9SYv7ioUk8+5ud9V8ye4Gxmd0O4FBsW+3lQEpSKCjE0e1fLfmVMWaBvYOBt8T/6L66S3taF0cWDcpiGS91EIvJsvDSZwqVLIqMDtGszCNQFpc15pwNA8tSdmDKdJ379h+6xUw1v8e5ML2edIecetLsusKTuLGo5yCvIl8BYcQQ2ROTyHqBML5un26JuffOEVmJnqf30RIruUrLw6iINYaTEJ4axFKqO4uHW8D5s56c08VSSH15RrCzcY8XTyzEToGcv+NUnN+x2SWHhJi1Wwir3DD6uT+GqPLrVDd453q98Hai+aJOzDyg4ODkBxuy4vK0E6GG5ll64QRlQK4kyE2lMwEPeqbfElrpRiO+LYcwfmh6HbMTG39v4Fell+1Pdw/yjjH3a0HuksSspkkRwCbmbHUHfOBaPY7ppGUSZNyc5gT4ugMDaSg439HY8TkKQQRfiV/AHVfechaQZ59NcRloNvgGRUQlvJAM+PEuUOUDPDIyoAz9a1J67dukJpWWa85vHby1rmZVxR001g2EE9rG+pHuo8S+pSMVu9kaDeVR4SLIgG01PWusamonMQICx02rz7LF1Z9dVXauGxLAg/8+xAoEHvHi7nVZ8Npby016m7za2V5nCGffOrqJEKC4Q/2MaOXeIiCFzs4MtBk6n3uFbU7yafHptx6gRQeQ/zqizTI8yDV3+A5eWvEiZyaU1aWQQnXc/W9g93DAr"
+      },
+      {
+        "type": "tool_use",
+        "id": "call_17270689197679664527",
+        "name": "search_village",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 280,
+      "cache_read_input_tokens": 16165,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

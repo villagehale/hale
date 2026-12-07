@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply switches cleanly to Chinese to match the parent's text while keeping the venue and program names as given. It gives the Sunday pick with its time and details accurately, places the clean URL in its own bubble right after the pick, and puts a single follow-up question in the last bubble.",
+    "score": 5
+  }
+}

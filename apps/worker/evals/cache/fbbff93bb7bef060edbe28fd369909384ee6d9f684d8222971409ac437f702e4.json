@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_GXcWa_XaHKGfuMYPwqio4QU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Wellesley Community Centre pool 有 Parent and tot swim，1月9日到3月13日每周六9:30。[link-fd81ce]\n\n适合6到36个月宝宝，12月1日早上7点开放报名。\n\n要看看另一个周日的选择吗？",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2708,
+      "output_tokens": 778,
+      "cache_read_input_tokens": 15964,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

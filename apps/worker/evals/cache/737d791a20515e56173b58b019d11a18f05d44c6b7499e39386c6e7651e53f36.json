@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_gem_8XYWa6beOZO_xdIPr_rGiQE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_12897269912275753373",
+        "name": "lookup_week",
+        "input": {},
+        "_gemini_signature": "EoIGCv8FAVjVB3sfvNWCWnUhaR0+zRuK1btH5xw9V0tVUPaH/JsQ/l8yEetWM3+6Y0LWMd/o5nz0vpMkmvyr/NLVbn46r3qRDIRyyF1etEMEDRhvnStDQ5+6/Eb94TXPEJ0qCCFOcYexwPJfyjN9oDCNRurWS52GfLspGytLep5pvqH1LIuKUv5AY151CDv4rTdhYB4sff8JDfEfExuhg5AEaGVfC86AovA3tHHyNJI5UxPFZpTMCohEDlcmnZH8Y4bCKCvQIMxiyVz5yD5Xi0dv76mdBhlQF/I7v0vfq6wxx0N+SjbMVUPa4jWs9Qp1EaM8eRQlAZPPu2Upv6DllgqA38+8ONWqq5ulQoIp17FCjL72RliZ+pHiV6TllDfalABu1LDnqfsiFS88Gjwbq1hlESDyQb7/P0JGVRFh9NtkWrjQRKDF4nU0LyxDXqECG0XgPkZ+/blN6vUccc5C7RiFikrcD0xFLptkIhZniPqFhPyOpi6cNwIEX9Kb4VTi5JC1yGbHQclG4OMUu8+p08OlLclD6NOobmLeLz7COO9OtU8d4FW9rO72qnBJQYFqzETOYru6XONWVUyaUN1Hr/v0wmVjbUKMmfD1IviZCSZy0fFaMs7gjf8dB8PyEUBg2QpX0UDrm0/Lv53E/haRjcf2qZVlvU4DVXnCv94UePd245ltdZMbPHx/OBRw3qkGRDO9pxYo8uYuVpwBWZDALXgbH42jQ4v8117H49b1Of337bAkw6rnNnLSREbz6+I5ffivyw8QCeKtSt43WCLAdR6rkDiyXHC+t3fwIV/wY4OoufzKmz8XJlOXzbgJNsR2UN0A9JP2WDZJN8Mg1BVqH3Zw8P7Dbk6krAGw+OroUz4LDySYcAYKPMuFxC9Afi9GaPieB8Pjt/siEh17ASI1UwZv810uFbXkdIDpZGtzhvFsir52EtpNh1Ho66cFTzVjaEo3DDcDKlhGwvS8n1kzR27j2qnI9vtakqJdlvVx8d6nlmvnUNkezZ1BzTG0zFIaOFSVP5k="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_12897269912275753510",
+        "name": "search_village",
+        "input": {
+          "query": "free activities today toddler"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 241,
+      "cache_read_input_tokens": 17317,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

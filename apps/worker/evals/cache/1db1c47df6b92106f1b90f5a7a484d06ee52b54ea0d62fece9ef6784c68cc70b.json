@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_9HYWa86DE5O6xdIP6NLX0Qs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Toddler drop-in play is at Riverdale Library today at 3:30 pm, free for ages 1 to 4. [link-377fd4]\n\nWant me to keep an eye out for more?",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2123,
+      "output_tokens": 627,
+      "cache_read_input_tokens": 17684,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

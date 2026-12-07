@@ -1,0 +1,46 @@
+{
+  "response": {
+    "id": "msg_gem_jHYWa7f6Ae-P1sgPzdPUmAw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_8051669057641689749",
+        "name": "lookup_week",
+        "input": {},
+        "_gemini_signature": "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"
+      },
+      {
+        "type": "tool_use",
+        "id": "call_8051669057641692438",
+        "name": "search_village",
+        "input": {}
+      },
+      {
+        "type": "tool_use",
+        "id": "call_8051669057641691031",
+        "name": "lookup_conditions",
+        "input": {
+          "what": "open gym at Pape",
+          "dates": [
+            "2026-11-14"
+          ]
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 781,
+      "cache_read_input_tokens": 17325,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

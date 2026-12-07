@@ -1,0 +1,50 @@
+{
+  "response": {
+    "id": "msg_gem_f3YWa9jSDYWzytMPhZHvwQQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_7112052936372655160",
+        "name": "lookup_week",
+        "input": {
+          "weekOffset": 0
+        },
+        "_gemini_signature": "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"
+      },
+      {
+        "type": "tool_use",
+        "id": "call_7112052936372656571",
+        "name": "search_village",
+        "input": {
+          "subject": "open gym at Pape"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "call_7112052936372657982",
+        "name": "lookup_conditions",
+        "input": {
+          "what": "open gym at Pape community centre",
+          "dates": [
+            "2026-11-14"
+          ]
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 19374,
+      "output_tokens": 760,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

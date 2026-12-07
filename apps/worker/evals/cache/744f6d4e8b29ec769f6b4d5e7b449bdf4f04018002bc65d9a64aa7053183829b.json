@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_UXYWa7ePCZ-s5NoP76LymAE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_2389197644048035529",
+        "name": "lookup_week",
+        "input": {},
+        "_gemini_signature": "EvUJCvIJAVjVB3s3myPuy81lFLj7HOj7JozilDer6uyhFBZTdmDL4B77/+IbFdkfPzxHAYHX5cpbFvgUfgWfNx9SUgw27OvAMosmC/iprttNwHXHadgCxEAquWWFZbm4A06BaPCOIotpICLnBU559VJmxRUy4zhSxqygGha3RNyGUmtoxaKLSmIgVfP7fw4ki4/clnN2vjL+nBYIBQJPBhAySG5sZEdavjxOX5KbiUfTUXoRD9RLeWn6Wn6KshlUPo9MVa7yqhD9bQCQMqB6mJFiF8ZWSaRppqDfHhPzbo7bwbF3Ll8Ovfiwf+5HV+N9a2/q6pcYLaIR2ymOhZqn4ZtdL5rqoUc57TJLAsQpF3+CRzVv12G4VJ50yH9fiBTPtoVws37svOhjFNAgNgKRADJs9YtdEjvS3NbWB+wKYc2cwTcY89JO9rgZXvkfepach1VncfJIclrFqN/Twia3gF4ZAAaNdagATHeOK2ep19m7jjL1GOhfAANyp7cdhr8660ROBLlIZmlfe6zoR7Yk8d/XcVU55uNTvzvcEiLAtdlCdxm1Pr9mUGcnqSdKtycmTEpLTUyLRReGvqqnw1GkHimlIgkagTJUfRtodR80minWxQeM4uix8mT2L6JCPOWmGVZsIXOJH4hAxiUbqoFX6hisvnriG0L1gtRJP1GKT4+czbHwv7cGgEQnxpaJb4Tp8lQS+qxCaMEpei5jYXAVJ/mLsUvk8BWUcbUVgQzv7PQ8ZzcRhVIrrNVyK1Uf4lMhHo7vMeAjffYZaoPFQ695VFHkKzl/5o0mn4YUD/4zzZqLXlzTCwld2RlKgP08rMLS3diI3P+xncOlyRWXTg15l7s+RMmNjDSDebhB7IxLjiF/NsabZ/PVUjXItXeP1awZhssoUQKUXr41UhFkA9SGKeVmr3cVeVzp8g/07/csKZ+ZNwlRvQYT9IWHUPRTO9P0XUz4YMK5S4htysCilYgahtNoIt788+oP20bhFi3YFOikxWdhEHVhSOlNx/nQu27VaTUcilr1Rx0kKcr9hDKBA6ejuQ+OjEgkDzJx6cOk1l/Kzk/eqBEWJw7VAKg9CYgN770tGxBgqBmjkIlBMWMl55zfanRLoPZY8T93r7QUNrXPjine+Bh7DJ9byiS9ivM6QhV8Drj/E12XYf2fl4yeRPkKV2zbVXkO0ShvpxEJILIw4x6DWZ8VPuHK885cjPwdq75J1Jc1ppxjJN1uF6c9FfZ6dQdIEQ+KdcvJznFFMYXj8cbGZaWmd89sxA9iId9EqLolByRZ6qQRyV+DBaPCno93bgtBA2Zul9q41QSIs9eRQ13Kkw4dnwbfV67kE5mT13swqzZZJhisvp+2hD2dJo1k6aSie5UaPa/DaQdJc2YSMODiMcXpqk2gjUtUDcYkZhZXhtcmqprqpemzNS7rapqzJkA7PlNy4xamjDl0DBpBq63U9uDzdDvTdrQ9tuseyOSXiaaDJdlRjRxMIk/jCSq96Wvso9Ry7gLRYy4kb3jjuF7uk9Ow7eDxxWFFGox2sKHC8K5FVU3P/M8pIxZSgXAUzNB27vts23ySji3g+68AhYpHebpOU/1Q+uIf+8FpAd397OzOxGml1d0nAKuVFWL4VGZSjeUR4owgLRIM3/ppcUkXSnUi6fElzEd5TRzVM/gd9ygiyxLW0y3uAo11e4QWKayEW/pG"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 306,
+      "cache_read_input_tokens": 17388,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

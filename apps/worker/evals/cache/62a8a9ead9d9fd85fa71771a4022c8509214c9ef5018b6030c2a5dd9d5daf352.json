@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_bHgWa8i_Dt61xdIPzfeNCQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_9467005278992856367",
+        "name": "find_activities",
+        "input": {
+          "childId": "child-toddler",
+          "window": "winter",
+          "subject": "toddler gymnastics"
+        },
+        "_gemini_signature": "EokDCoYDAVjVB3sl+QCRE9S8KpUWDnGUIsGOUs/wi9FQJhtzLrTbwoE5MIEn3d4hN7okdugo49yj/WLvqe0TOtIplYsg+cj31G2lNfwewTvMF/hmSGsyiylARhKwgXOHsR3rmE2n3D0s02jI4SlgM3ud0okMSTPxzNCxdlUAnMea990efvDAvtLW7DvuHrR8oM99hkY2muGH+TAnmwspTheyJ4uAHzHfHEQocEu52xZmD1fAneWpWH8xyziXlKYDjG462wxpnGvj3d/g6Mz13xuMLc0p0HgwLNJuv6XFQh4FcuMTWWH1SuQiOcaAMU+qpX1y4tIMqzHqRHs6xwQ1aKgZ5dPWJoLHe+SEn/6zZ8y1nQy1i8peFEgQcUa1GQ6vVPT497gThs1uJhP7xDkUtXP7bWujttx1jlDZzNRk4nrDuIJtkIhIYT/dOB5EDeDJdjUpAYfEorfh5s/Hd9rlSu6pjjoF0n9kb1lvGts9z9127XIfUeVIqgEzVmU3cUc7UMqzUEivREKEcLiA"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2536,
+      "output_tokens": 106,
+      "cache_read_input_tokens": 15964,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

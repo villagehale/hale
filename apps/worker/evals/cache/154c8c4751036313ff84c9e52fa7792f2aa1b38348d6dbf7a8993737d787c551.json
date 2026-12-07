@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_2XYWa6nSNty0xdIPg6bnoAM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Nothing free is on for today.\n\nI'll keep looking for something for your 20-month-old and text you what I find.",
+        "citations": null,
+        "_gemini_signature": "EpEFCo4FAVjVB3tgsyVawaE9kqNWq0uOwwt4mHymubmT/DtCQUqpAZ5sgKLiMsg84uJjmZ5dZ5EraFhLd9qEUbUVY+3c7njs17nN5IZxw95wqXLtmdwceRpwweuP6W/HYzlfhl6/BN8IarnyNipAKwq+c7nWYu/h6pM+bV2raWQXvNwtUMcZuceIY+xEpTcbqXYviqXUH1ZIEmT837To/tlMMOU+Tx8s/DX4HetS48ZwVannj0OVcGZXycasHBe8W+f7hrRFTAIrwkxfYBAqbUisalPapVoddA7vmqrhg3uxHgkJNIg0rGIKO2n54utxCA4ySI8/DADpmwEfjb0WWekJqgfu/j64zAX9EUSzHM0kVNwVKMY3Yrhyo6JVa2aaKRS/7fz++eGO6x+rI8tMdSZ5+gp4hKWshjubsybMa4xrZaGHDC615TXktNW3KumY6PRsuMTQRkbLVyFxsGXbbUYQPXVlPKBqx4oydiuJ6tWlX61UmV8cyEmkCiMEa1orxh1hGXjJUQpGwBqyGmPBN7Onj7Kw8jVspFGqiXwP7G6fSs5RGUpS1BEXPB/6Qh1eLmSDWj7WlkKdjgj4vHIYvxThW7JHijvH1CnUjKOx3S1v3Ged8t/zjTxDz0/xgw07miO0wWXBwDUagGPaUdi3+35mXAPzT2Un0lrJnPMalP3OCK1Rrn9EDtklnm790s1VVx9cTP3Gu4gs1jqg3ycbw8YshkDQJb0co1dxoFvfFP7lLZbi9NyDh2YOs/kOwWwWS3DygyV3Q+rRtNSgxAKesJqcEoB1WIDeAuxEGold6nWhfD571y5Z+F0LKrIkgWpyHLrp1kZL1I6gcJJy3gejmpUkXeC3Y94IKmoN1bW+JooQnZe8"
+      }
+    ],
+    "usage": {
+      "input_tokens": 3196,
+      "output_tokens": 150,
+      "cache_read_input_tokens": 17317,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

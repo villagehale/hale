@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_43YWa7rpIYSjo_UP0JPKwQE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Nothing free is on for today.\n\nThe next free one is Story time and songs at Riverdale Library on Sat, Nov 14 at 10:30, for ages 2 to 5. [link-46ae38]\n\nWant me to keep an eye out for anything else?",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 19776,
+      "output_tokens": 757,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}
