@@ -99,9 +99,13 @@
     "file": "browser-use-saved-card-payment.md",
     "sha256": "232cad7ae194f907274a60ddc14a3bdbafd332b9580240183962c9dd68b689c6"
   },
+  "browser-use-signup-fill.md": {
+    "file": "browser-use-signup-fill.md",
+    "sha256": "2bc533439ab3b68d5ccbc993026f02e5caa8fa40cbbd00b8c2f1229301b7c96b"
+  },
   "browser-use-signup.md": {
     "file": "browser-use-signup.md",
-    "sha256": "af813437d93232baa0d5a9613c9c2ff5d4f59fafc14b9cc7901939ef585e4710"
+    "sha256": "1a505f89e7fc6bdc5f2aeb40eff563c1298703fbe0ab4d9b358dff81ca29fec3"
   },
   "browser-use-takeover-resume.md": {
     "file": "browser-use-takeover-resume.md",
@@ -901,7 +905,7 @@
   },
   "signup-plan-reply.md": {
     "file": "signup-plan-reply.md",
-    "sha256": "1fa2c3c1d1fc24d983c64237bd613561e75b7f3576d01e81d3501f0250db5b2f"
+    "sha256": "93bb95b822a9e96bef255bb343f72233139595e58aeb365c877f505aeb1f1ee6"
   },
   "signup-plan-terms.md": {
     "file": "signup-plan-terms.md",

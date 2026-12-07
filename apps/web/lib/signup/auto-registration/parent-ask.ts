@@ -2,6 +2,7 @@ import { type AgentClient, pickLane } from '@hale/agent';
 import { z } from 'zod';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { loadCronSkill } from '~/lib/cron/skill';
+import { hasLinkShape } from '~/lib/format/link-shape';
 import { forceToolJson } from '~/lib/pipeline/structured';
 
 import type { MemoryField, MemoryUpdate } from './memory';
@@ -53,7 +54,7 @@ function oneBubble(raw: string): string | null {
   const bubble = raw.trim();
   if (!bubble || bubble.length > BUBBLE_MAX) return null;
   if (bubble.split(/\r?\n/).length > 2) return null;
-  if (/https?:\/\//i.test(bubble)) return null;
+  if (hasLinkShape(bubble)) return null;
   return bubble;
 }
 

@@ -27,7 +27,9 @@ const ALLOWED: Readonly<Record<string, number>> = {
   'apps/web/lib/integrations/team-schedule/apply.ts': 1,
   'apps/web/lib/integrations/team-schedule/flag.ts': 1,
   'apps/web/lib/travel/flag.ts': 1,
-  'apps/web/vitest.setup.ts': 1,
+  // Two: CLAIM_READER_MODE, and the suite unsets AUTO_REGISTRATION_ENABLED so
+  // the all-flags job does not fetch a registration page.
+  'apps/web/vitest.setup.ts': 2,
   'apps/worker/evals/friend-marks-eval.mjs': 1,
   'apps/worker/evals/name-takeback-eval.mjs': 1,
   'apps/worker/evals/run-coach-capability-correction-eval.mjs': 6,

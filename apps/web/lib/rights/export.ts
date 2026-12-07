@@ -1,5 +1,6 @@
 import { type Database, schema } from '@hale/db';
 import { and, eq } from 'drizzle-orm';
+import { decryptString } from '~/lib/crypto/string-cipher';
 import { type FamilyBasicsView, toFamilyBasics } from '~/lib/dashboard/family-basics';
 import { type FamilyMembersView, toFamilyMembersView } from '~/lib/dashboard/family-members';
 import { TEEN_REDACTED_PLACEHOLDER, type TrailView } from '~/lib/dashboard/mappers';
@@ -107,6 +108,17 @@ export interface FamilyExportDocument {
     intents: FamilyBasicsView['intents'];
   };
   children: FamilyBasicsView['children'];
+  /**
+   * The one emergency contact the parent stored for registration forms.
+   * Name and relationship as given. The phone is decrypted for this copy.
+   * Null when the family has not stored one, or the phone cannot be read.
+   */
+  emergencyContact: {
+    name: string;
+    relationship: string;
+    phone: string | null;
+    updatedAt: string;
+  } | null;
   members: FamilyMembersView;
   /**
    * Google given names Hale is holding and has not confirmed. Separate from
@@ -832,6 +844,29 @@ export async function assembleFamilyExport(
     ];
   });
 
+  const emergencyRows = await database
+    .select()
+    .from(schema.familyEmergencyContacts)
+    .where(eq(schema.familyEmergencyContacts.familyId, familyId))
+    .limit(1);
+  const emergencyRow = emergencyRows[0] ?? null;
+  let emergencyPhone: string | null = null;
+  if (emergencyRow) {
+    try {
+      emergencyPhone = decryptString(emergencyRow.phoneEncrypted);
+    } catch {
+      emergencyPhone = null;
+    }
+  }
+  const emergencyContact = emergencyRow
+    ? {
+        name: emergencyRow.name,
+        relationship: emergencyRow.relationship,
+        phone: emergencyPhone,
+        updatedAt: emergencyRow.updatedAt.toISOString(),
+      }
+    : null;
+
   const memory = await loadFamilyMemoryExport(
     database,
     familyId,
@@ -879,6 +914,7 @@ export async function assembleFamilyExport(
       intents: basics.intents,
     },
     children: basics.children,
+    emergencyContact,
     members,
     unconfirmedCallNames,
     savedActivities,

@@ -185,10 +185,15 @@ export async function seedChild(
 ): Promise<string> {
   const dob = new Date(now);
   dob.setMonth(dob.getMonth() - ageMonths);
-  const [child] = await database
-    .insert(schema.children)
-    .values({ ...(id ? { id } : {}), familyId, name, dateOfBirth: dob.toISOString().slice(0, 10) })
-    .returning({ id: schema.children.id });
+  const dateOfBirth = dob.toISOString().slice(0, 10);
+  // Raw SQL, for the same reason as seedFamily: a drizzle insert names every
+  // column, and a test that boots before medical_notes existed cannot insert one.
+  const inserted = (await database.execute(
+    id
+      ? sql`insert into children (id, family_id, name, date_of_birth) values (${id}, ${familyId}, ${name}, ${dateOfBirth}) returning id`
+      : sql`insert into children (family_id, name, date_of_birth) values (${familyId}, ${name}, ${dateOfBirth}) returning id`,
+  )) as unknown as { rows?: Array<{ id: string }> } | Array<{ id: string }>;
+  const child = (Array.isArray(inserted) ? inserted : (inserted.rows ?? []))[0];
   if (!child) throw new Error('seedChild: children insert returned no row');
   return child.id;
 }
