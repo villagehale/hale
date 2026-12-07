@@ -1,6 +1,6 @@
 # Hale
 
-A planner for a child's year. The parent opens the thread. Hale does not text first. It recommends and prepares. The web app is the receipts surface: approvals, the audit trail, and settings.
+A planner for a child's year. Hale texts first: the AI decides when and what to send, and every parent text is AI-written. It recommends and prepares. Completing a registration is not the pitch. The web app is the receipts surface: approvals, the audit trail, and settings.
 
 **Status:** the current design is the Linear document "Product direction 2026-09-21". `docs/superpowers/specs/` is the pre-pivot spec.
 

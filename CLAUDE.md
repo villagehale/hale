@@ -4,7 +4,7 @@ Judgment for changes to this repo. Code comments cite `hard rule #N`. Where a ch
 
 ## Direction
 
-Hale is a planner for a child's year. The parent opens the thread. Hale does not text first. It recommends and prepares. Completing a registration is not the pitch. The web app is the receipts surface.
+Hale is a planner for a child's year. Hale does text first (Barton, 2026-10-08). The AI decides when and what to send, using the family's Gmail and Calendar context, pending watches, and how the parent has been engaging, and batches due items into one short Kat-style thread. There are no fixed volume caps. Code enforces only opt-out (the AI reads it from any wording), quiet hours, same-item dedupe, and dropping stale items on drain. There are no templates or holding texts, and every parent text is AI-written. Hale recommends and prepares. Completing a registration is not the pitch. The web app is the receipts surface.
 
 The current design is the Linear document "Product direction 2026-09-21" and the F14 project. The newborn-platform spec, the "family chief of staff" framing, and the six 2026-07 design documents are history.
 
