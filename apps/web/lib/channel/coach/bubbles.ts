@@ -31,6 +31,15 @@ export function katReplyEnabled(familyId: string): boolean {
   return isEnabled('kat-reply', familyId);
 }
 
+/**
+ * VIL-952 · the first bubble early: on a lit 1:1 iMessage reply, the first finished bubble
+ * goes while the model writes the rest. Default off (`coach-early-bubble` in
+ * packages/flags/src/catalog.ts, allowlist mode arm).
+ */
+export function coachEarlyBubbleEnabled(familyId: string): boolean {
+  return isEnabled('coach-early-bubble', familyId);
+}
+
 /** Null returns the same skill object, so a dark turn's prompt bytes are unchanged. */
 export function augmentCoachSkillForBubbles(skill: Skill, addendum: Skill | null): Skill {
   if (addendum === null) return skill;
