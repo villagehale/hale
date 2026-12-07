@@ -23,6 +23,7 @@ const POSTHOG_KEY = 'phc_test_key';
 const POSTHOG_HOST = 'https://ph.example.com';
 
 function configure(): void {
+  vi.stubEnv('VERCEL_ENV', 'production');
   vi.stubEnv('OPS_SLACK_WEBHOOK_URL', WEBHOOK);
   vi.stubEnv('FOUNDER_ALERT_PHONE', FOUNDER_PHONE);
   vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', POSTHOG_KEY);
@@ -169,6 +170,7 @@ describe('webhookFailureAlert', () => {
 
   it('names a missing OPS_SLACK_WEBHOOK_URL and does not text the founder phone', async () => {
     configure();
+    vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', '');
     const { calls, fetch } = recorder();
 

@@ -1512,6 +1512,7 @@ describe('refusals, holds and the hourly count', () => {
       targetId: familyId,
       after: { planTier: 'plus', source: 'stripe' },
     });
+    vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.invalid/ops');
     const posted: string[] = [];
     const result = await reconcileBillingTiers(db.database, FLAG_OFF, (async (
@@ -1811,6 +1812,7 @@ describe('only a paid period grants a tier', () => {
       ]);
       expect(h.fake.deletes()).toEqual([]);
 
+      vi.stubEnv('VERCEL_ENV', 'production');
       vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.test/ops');
       const bodies: string[] = [];
       await alertUnsettledBillingPlan(h.held[0] ?? { eventId: event.id, reason: 'missing' }, ((

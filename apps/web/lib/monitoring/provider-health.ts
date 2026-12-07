@@ -319,6 +319,26 @@ export async function claimProviderIncident(
   return claimed.length > 0;
 }
 
+/** Drop a claim this process just won. A non-production withhold must not keep the
+ * window: Preview shares Production's database, and Production still has to page. */
+export async function releaseProviderIncident(
+  database: Database,
+  key: string,
+  now: Date,
+): Promise<void> {
+  const windowMs = PROVIDER_INCIDENT_WINDOW_HOURS * 3_600_000;
+  const windowStart = new Date(Math.floor(now.getTime() / windowMs) * windowMs);
+  await database
+    .delete(schema.rateLimits)
+    .where(
+      and(
+        eq(schema.rateLimits.route, PROVIDER_INCIDENT_ROUTE),
+        eq(schema.rateLimits.identifier, key),
+        eq(schema.rateLimits.windowStart, windowStart),
+      ),
+    );
+}
+
 /** The class an incident key names, for reporting: 'provider_health:billing' → 'billing'. */
 export function providerIncidentKind(key: string): string {
   return key.startsWith('provider_health:') ? key.slice('provider_health:'.length) : key;
@@ -504,6 +524,9 @@ export async function raiseProviderIncident(
   console.error({ incident: { ...incident, key } }, subject);
   try {
     const page = await deps.sender.send(subject, text);
+    if (page === 'skipped_not_production') {
+      await releaseProviderIncident(database, key, now);
+    }
     return {
       alerted: page === 'sent',
       deduped: false,

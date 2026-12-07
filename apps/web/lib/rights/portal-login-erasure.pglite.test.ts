@@ -28,6 +28,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
+  vi.stubEnv('VERCEL_ENV', 'production');
   vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.test/ops-fixture');
   vi.stubEnv('BROWSER_USE_API_KEY', '');
   vi.stubEnv('SIGNUP_VERIFIED_CONFIRMATION_ENABLED', '');

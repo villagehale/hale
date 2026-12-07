@@ -603,6 +603,7 @@ describe('connectorLinkHandler', () => {
     it('lit, a one-link text the model cannot write sends nothing and pages #ops', async () => {
       vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
       vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+      vi.stubEnv('VERCEL_ENV', 'production');
       vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.com/services/test');
       const posted: string[] = [];
       vi.stubGlobal(

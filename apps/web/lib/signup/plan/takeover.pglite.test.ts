@@ -109,6 +109,7 @@ const OPS_WEBHOOK = 'https://hooks.slack.test/ops-fixture';
 
 function stubOpsSlack(): string[] {
   const posted: string[] = [];
+  vi.stubEnv('VERCEL_ENV', 'production');
   vi.stubEnv('OPS_SLACK_WEBHOOK_URL', OPS_WEBHOOK);
   vi.stubGlobal('fetch', async (url: string, init?: { body?: string }) => {
     if (url === OPS_WEBHOOK) posted.push(JSON.parse(init?.body ?? '{}').text);

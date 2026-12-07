@@ -302,6 +302,7 @@ const nothingLands = async () => undefined;
 
 /** Every #ops page the sweep posts. */
 function opsPages() {
+  vi.stubEnv('VERCEL_ENV', 'production');
   vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.test/ops-fixture');
   const paged: string[] = [];
   vi.stubGlobal('fetch', async (_url: string, init?: { body?: string }) => {
@@ -891,6 +892,7 @@ describe('a stop that lands while the run is going', () => {
   });
 
   it('a review that may have placed the order still reaches the parent', async () => {
+    vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.test/ops-fixture');
     const paged: string[] = [];
     vi.stubGlobal('fetch', async (_url: string, init?: { body?: string }) => {

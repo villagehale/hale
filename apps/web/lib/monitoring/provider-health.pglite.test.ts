@@ -100,4 +100,34 @@ describe('providerPreflight on a usage-limit 400', () => {
     expect(nextDay.proceed).toBe(false);
     expect(sent).toHaveLength(2);
   });
+
+  it('a non-production withhold does not keep the incident window', async () => {
+    const deps: ProviderHealthDeps = {
+      probe: probeProviderHealth,
+      claim: claimProviderIncident,
+      sender: { send: async () => 'skipped_not_production' },
+    };
+    const when = new Date('2026-10-31T10:00:00Z');
+
+    const held = await providerPreflight(
+      testDb.database,
+      'nudge_sweep',
+      usageLimitClient(),
+      when,
+      deps,
+    );
+
+    expect(held).toMatchObject({ proceed: false, abort: { alerted: false } });
+
+    deps.sender = { send: async () => 'sent' };
+    const again = await providerPreflight(
+      testDb.database,
+      'nudge_sweep',
+      usageLimitClient(),
+      when,
+      deps,
+    );
+
+    expect(again).toMatchObject({ proceed: false, abort: { alerted: true } });
+  });
 });

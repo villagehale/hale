@@ -18,6 +18,7 @@ const WEBHOOK = 'https://hooks.slack.test/ops';
 /** Slack, faked at the webhook fetch: what #ops would have read. */
 function stubWebhook(): string[] {
   const posted: string[] = [];
+  vi.stubEnv('VERCEL_ENV', 'production');
   vi.stubEnv('OPS_SLACK_WEBHOOK_URL', WEBHOOK);
   vi.stubGlobal('fetch', async (url: string, init?: { body?: string }) => {
     if (url === WEBHOOK) posted.push(JSON.parse(init?.body ?? '{}').text);

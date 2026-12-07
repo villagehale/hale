@@ -131,6 +131,7 @@ beforeEach(() => {
   vi.stubEnv('POSTHOG_HOST', '');
   vi.stubEnv('POSTHOG_PROJECT_API_KEY', '');
   vi.stubEnv('POSTHOG_ID_SALT', 'salt-fixture');
+  vi.stubEnv('VERCEL_ENV', 'production');
   vi.stubEnv('OPS_SLACK_WEBHOOK_URL', OPS_WEBHOOK);
   vi.stubEnv('AUTHORIZED_SIGNUP_ENABLED', 'on');
   vi.stubEnv('REGISTRATION_PLAN_RUN_ENABLED', 'true');

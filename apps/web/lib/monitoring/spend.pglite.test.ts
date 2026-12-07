@@ -32,6 +32,7 @@ async function seedRuns(costs: Array<{ costUsd: string; startedAt: Date }>): Pro
 
 beforeEach(async () => {
   testDb = await createTestDb();
+  vi.stubEnv('VERCEL_ENV', 'production');
   vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.com/services/test');
   vi.stubEnv('ANTHROPIC_SPEND_ALERT_USD', '50');
   fetchImpl = vi.fn(async () => new Response('ok', { status: 200 }));
@@ -79,6 +80,7 @@ describe('checkMonthlySpend', () => {
 
   it('names a missing Slack webhook as page_not_configured, not a refused page (Devin)', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', '');
     await seedRuns([{ costUsd: '50.000000', startedAt: THIS_MONTH }]);
 

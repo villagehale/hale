@@ -19,7 +19,8 @@ export function composeDisallowedPriceAlert(input: DisallowedPriceAlert): string
 
 /**
  * Page #ops about a disallowed paid session. The Slack outcome is named on the
- * return (`sent` / `failed` / `skipped_not_configured`) — never dropped as if
+ * return (`sent` / `failed` / `skipped_not_configured` /
+ * `skipped_not_production`) — never dropped as if
  * the page always landed (rule #11).
  */
 export async function alertDisallowedCheckoutPrice(

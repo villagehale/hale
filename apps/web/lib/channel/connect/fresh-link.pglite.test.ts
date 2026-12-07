@@ -226,6 +226,7 @@ describe('textFreshConnectorLink', () => {
   // VIL-721. Every onboarding text is the model's: one it cannot write is not sent, and
   // a human hears about it.
   it('sends nothing and pages #ops when the model cannot write the one-link text', async () => {
+    vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.com/services/test');
     const posted: string[] = [];
     vi.stubGlobal(
@@ -256,6 +257,7 @@ describe('textFreshConnectorLink', () => {
   });
 
   it('sends a one-link text the model did write, once, and pages nobody', async () => {
+    vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.com/services/test');
     const posted: string[] = [];
     vi.stubGlobal(

@@ -28,6 +28,7 @@ describe('alertDisallowedCheckoutPrice', () => {
   });
 
   it('posts the alert to #ops when the webhook is configured', async () => {
+    vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.com/services/test');
     const fetchImpl = vi.fn().mockResolvedValue(new Response('ok', { status: 200 }));
     const outcome = await alertDisallowedCheckoutPrice(
@@ -48,6 +49,7 @@ describe('alertDisallowedCheckoutPrice', () => {
   });
 
   it('names skipped_not_configured when OPS_SLACK_WEBHOOK_URL is absent', async () => {
+    vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', '');
     const fetchImpl = vi.fn();
     await expect(

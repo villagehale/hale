@@ -70,6 +70,7 @@ describe('a crisis with no reply pages #ops through the default pager', () => {
   beforeEach(async () => {
     db = await createTestDb();
     process.env.APP_ENCRYPTION_KEY = KEY;
+    vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', WEBHOOK);
     posted = [];
     vi.stubGlobal('fetch', async (url: string, init?: { body?: string }) => {

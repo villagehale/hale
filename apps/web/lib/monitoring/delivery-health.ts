@@ -1,6 +1,7 @@
 import { type Database, schema } from '@hale/db';
 import { and, desc, eq, gte, inArray, isNotNull, lt, sql } from 'drizzle-orm';
 import { COVERED_BY_COMBINED_NOTICE } from '~/lib/channel/ledger';
+import type { OpsPageOutcome } from '~/lib/monitoring/ops-slack';
 
 /**
  * The `delivery` incident kind — the pageable half of the delivery-truth invariant.
@@ -181,6 +182,26 @@ export async function claimDeliveryIncident(
   return claimed.length > 0;
 }
 
+/** Drop a claim this process just won. A non-production withhold must not keep the
+ * day's slot: Preview shares Production's database, and Production still has to page. */
+export async function releaseDeliveryIncident(
+  database: Database,
+  kind: DeliveryIncidentKind,
+  now: Date,
+): Promise<void> {
+  const windowMs = DELIVERY_INCIDENT_WINDOW_HOURS * 3_600_000;
+  const windowStart = new Date(Math.floor(now.getTime() / windowMs) * windowMs);
+  await database
+    .delete(schema.rateLimits)
+    .where(
+      and(
+        eq(schema.rateLimits.route, DELIVERY_INCIDENT_ROUTE),
+        eq(schema.rateLimits.identifier, kind),
+        eq(schema.rateLimits.windowStart, windowStart),
+      ),
+    );
+}
+
 /** The 15-minute per-instance page floor (the alert.ts convention), spent on
  * the ATTEMPT: whatever the claims say, one instance never pages more often than this. */
 const FOUNDER_PAGE_MIN_INTERVAL_MS = 15 * 60 * 1000;
@@ -197,7 +218,7 @@ export function resetDeliveryAlertWindowForTests(): void {
 export interface DeliveryHealthDeps {
   loadStats(database: Database, since: Date): Promise<DeliveryStats>;
   claim(database: Database, kind: DeliveryIncidentKind, now: Date): Promise<boolean>;
-  sendAlert(body: string): Promise<'sent' | 'failed' | 'skipped_not_configured'>;
+  sendAlert(body: string): Promise<OpsPageOutcome>;
 }
 
 export type DeliveryHealthOutcome =
@@ -207,7 +228,8 @@ export type DeliveryHealthOutcome =
   | { outcome: 'suppressed_instance_window'; kind: DeliveryIncidentKind }
   | { outcome: 'claim_unavailable'; kind: DeliveryIncidentKind }
   | { outcome: 'alert_send_failed'; kind: DeliveryIncidentKind }
-  | { outcome: 'skipped_not_configured'; kind: DeliveryIncidentKind };
+  | { outcome: 'skipped_not_configured'; kind: DeliveryIncidentKind }
+  | { outcome: 'skipped_not_production'; kind: DeliveryIncidentKind };
 
 /**
  * Read the window, page on an incident, at most one Slack page per kind per day and
@@ -255,6 +277,10 @@ export async function checkDeliveryHealth(
   const page = await deps.sendAlert(composeDeliveryAlert(incident));
   if (page === 'sent') {
     return { outcome: 'alerted', kind: incident.kind };
+  }
+  if (page === 'skipped_not_production') {
+    await releaseDeliveryIncident(database, incident.kind, now);
+    return { outcome: 'skipped_not_production', kind: incident.kind };
   }
   console.error('delivery health: founder page not delivered', { page, kind: incident.kind });
   return page === 'skipped_not_configured'

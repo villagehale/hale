@@ -414,6 +414,7 @@ async function sweep(
 ) {
   const { now = NOW, text = TEXT, onPage } = options;
   const paged: string[] = [];
+  vi.stubEnv('VERCEL_ENV', 'production');
   vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.test/ops-fixture');
   vi.stubGlobal('fetch', async (_url: string, init?: { body?: string }) => {
     paged.push(JSON.parse(init?.body ?? '{}').text);

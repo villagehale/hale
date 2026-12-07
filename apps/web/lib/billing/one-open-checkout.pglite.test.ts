@@ -1992,6 +1992,7 @@ describe('ONE_OPEN_CHECKOUT_ENABLED on, a direct /pricing purchase', () => {
       const code = await direct.code(bought);
       vi.stubEnv('ONE_OPEN_CHECKOUT_ENABLED', 'true');
       vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_fake');
+      vi.stubEnv('VERCEL_ENV', 'production');
       vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://slack.example.test/hook');
       let answerSlack: (response: Response) => void = () => undefined;
       const slack = new Promise<Response>((resolve) => {

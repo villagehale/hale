@@ -920,6 +920,8 @@ describe('billing webhook gate and reconcile', () => {
     });
 
     const previous = process.env.OPS_SLACK_WEBHOOK_URL;
+    const previousEnv = process.env.VERCEL_ENV;
+    process.env.VERCEL_ENV = 'production';
     process.env.OPS_SLACK_WEBHOOK_URL = 'https://hooks.slack.com/services/test';
     const fetchImpl = async () => new Response('ok', { status: 200 });
     try {
@@ -931,6 +933,12 @@ describe('billing webhook gate and reconcile', () => {
       });
     } finally {
       process.env.OPS_SLACK_WEBHOOK_URL = previous;
+      if (previousEnv === undefined) {
+        // biome-ignore lint/performance/noDelete: process.env only unsets with delete
+        delete process.env.VERCEL_ENV;
+      } else {
+        process.env.VERCEL_ENV = previousEnv;
+      }
     }
 
     expect(await reconcileBillingTiers(db.database, {})).toEqual({ status: 'flag_off' });

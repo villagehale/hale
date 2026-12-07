@@ -226,6 +226,7 @@ beforeEach(() => {
   vi.stubEnv('INTEREST_PASSPORT_ENABLED', '');
   vi.stubEnv('LINQ_API_KEY', 'linq_test_key_not_a_secret');
   vi.stubEnv('LINQ_FROM_E164', LINE);
+  vi.stubEnv('VERCEL_ENV', 'production');
   vi.stubEnv('OPS_SLACK_WEBHOOK_URL', OPS_WEBHOOK);
   vi.stubEnv(FLAG, 'true');
   for (const level of ['info', 'warn', 'error'] as const) {

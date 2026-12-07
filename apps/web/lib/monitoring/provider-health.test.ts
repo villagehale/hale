@@ -669,6 +669,7 @@ afterEach(() => {
 
 describe('createProviderAlertSender', () => {
   it('posts the subject and body to Slack #ops', async () => {
+    vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.com/services/test');
     const fetchImpl = vi.fn(
       async (_input: RequestInfo | URL, _init?: RequestInit) => new Response('ok', { status: 200 }),
@@ -683,6 +684,7 @@ describe('createProviderAlertSender', () => {
   });
 
   it('names an unconfigured #ops instead of reporting a refused page', async () => {
+    vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', '');
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(await createProviderAlertSender().send('s', 'b')).toBe('skipped_not_configured');

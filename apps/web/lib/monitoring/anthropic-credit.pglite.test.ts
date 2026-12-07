@@ -57,6 +57,7 @@ function enableCredit(over: Record<string, string> = {}): void {
 
 beforeEach(async () => {
   testDb = await createTestDb();
+  vi.stubEnv('VERCEL_ENV', 'production');
   vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.com/services/test');
   fetchImpl = vi.fn(async () => new Response('ok', { status: 200 }));
   vi.stubGlobal('fetch', fetchImpl);

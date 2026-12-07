@@ -386,6 +386,7 @@ describe('the erasure page is recorded with the deletion, so a later throw canno
 
 describe('the production pager records the page where the failure-page cron finds it', () => {
   it('an erasure past the wait leaves an owed counts-only claim when Slack is not configured', async () => {
+    vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', '');
     const erased = await household('Erased');
     await connect(erased.familyId, erased.parentUserId, 'gcal', '1//erased-cal');
