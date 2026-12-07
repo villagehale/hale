@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_PLcWa7yYL5zmwbUPoeS14AM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"asking about library hours on a holiday\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EpYGCpMGAVjVB3uxzfHnPDVQlHzsF/M5f+hcIuZc/rE6c4VkYtUvE3PZ49GmIMPM8Xa0O+e34FDgvYLo3ap7ykDkmpxaqGXFqleV0MBTu6/MSZ+QpHkuoGBkcFbRXe8+pI18kC0SjWzyyGqGcESl9f7BHNsnp5+bNhv1CcOR8GtpduSZRcH9wgmobsqnQVUuB0Sq8fBXtp3wkyD5GTEMvx4uWOXvTo5O4eahwvxJnf/8Ttn1IikE8QNGPBjEi0IREgBEOTTAyXbaO8rlF20Q+XbHcADn6Q1HjDcZlM6xgC8mgZ5rNhTWgMd2n4LTz6vTpsA5+u5ZPrP/HfUUNQhu+67Cv2lNVVUgTM02s/mlb8NrcSv2wmghrLd5vhHoa7JjIkrIORRt4FDNEIfPnF2G6zGJ8ksUXXMmOtiWDZXuIRIZjQ9mOMolQm4vn8qp0JptCLykvHNN04HHMHVmECX/6Ty8VG3r1DKHnvNBkC8fr3xYI6lhwVIKE0Z+uJYXddbjyZqAZO5szBiGcs5tLvl3L8xF4FwQazGBpLzQucVZa25RVuuMfTOQLQYxZY3HgO1xw7WZRTFBk4TScE8cvRS40BO9G43absFJAr4GYq42yq6CCocUkZIDXrP83J/yZjnNAUQsBTrcs3LfdKiP4/B3oRB/oHjYlZWS46yQvtOECIeqHmR49lfZoVRGtto5P3qFo+QiRLu9mGk5ozBgMBTli6DBmyta5j6zyzkliNJX9eARYUaTORDnmuzQU17diX2QxOGm55f0RdMDqszmOtJu0xo5geoYv4uklNF4Idgk1VjSE79llqDj/m9Snrj+UUhQh07cHkivagUUwkeoBoKIhWX2zFWjazWCae6ZFqQl/sV5t1XX1Xqpp1YHgzHB80axQpu81yBuy+jZk/HE3dqmbHCzKbixCtHgOxLG8u75luyJNdwX5Bp3Riyu89X/hIMG/PIGkRKc57U22hLJzVPUUbqAX5L9oEiSitq3Gdq8TvybGRrluMG+RXItxRSZGYRDVq2fxbhP5XssCYihWYIe4ahKb97v+LoSDg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 4166,
+      "output_tokens": 232,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 5004
+}

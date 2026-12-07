@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_GbcWa563Cra5wbUPqfajqQw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"finding local toddler swim classes and checking availability\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EqIECp8EAVjVB3tQg2oQDZEpcbSh7slMtt+b4h0cKVXBziIeCFJfgHZsjI0vPFX/fRscbcHSm04LjdRBvUrUt3cUjE6LM1vEyUWZRrS4n3ufKT+4azIMMLiOkG9pnPXZfaz1KWWg6AM83cqlejME6FlMnY16CeipfEBXMGaRRPduUkoRf6j5bPKEMKDbq2yV1c8chIphNp1dc+RQW0zxmUVRmhXc0Hd/CcPRxSwODWXURa62i+brl9ulJZgvHWvb4uwaAGpqLI+4gsRFOfxyMdcSUE5K5ZvOJKTWUqy66N72zdYzr7scjizbJXFtC/0rZJPMUEWIoCi8+bgMAyC7n9EEi+psPaeGr0sR4+Bj6MPrOjQXfpNvjyhesFH1eFauguSHWmefI4pyg+1jwkX3/p9bNlkSi02gcfy30os8Bc6kEL1RcdPNGvvOFJyFzsYDTG36awx+bXTtDx0txxbSI2oX7LdenkbCeNsJEmSfjybuBAvbWyj0kN2r6FR0UoiKg1j2HdzDEO/Znp1Hr1cVledslRoXzxkGFzc+p8xdhH1G/6giY4EvauQjHQzwirCXOewpsH8E15pqUdqGfZdCjQs4yaM7UY4Mzl8HNMmRmRJxjvVBpUUaS3JJ0gBCLWoL55wE9/gY09OP8VFqdN3wVsfEjXBvcETFQB0PX1+DxV7yEod4t/1pF6OFNsllfxD78Zve4pqCXwwBwbWQ9wrUcpvSzbZo"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 160,
+      "cache_read_input_tokens": 2121,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 4953
+}

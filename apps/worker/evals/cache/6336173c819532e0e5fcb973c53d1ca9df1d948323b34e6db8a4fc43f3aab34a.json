@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Nq0Wa7i0KbOoxdIP15W_mAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"lane\": \"off_domain_general\",\n  \"category\": \"weather\",\n  \"reason\": \"standalone weather question with no family plan\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EqEJCp4JAVjVB3t+cMn/Uri15VUdHffie36l3Q3mZ4sSqnqawQO2WIHSog8b5egHUeMwr8mvLn24zQpC9ZTpakE+Fu8/P5Pk3Hw5IQrZtTajIJm3al5YoR8Nba3JBAC9v1rEohUQmhIzoTJHsK9YJPBtZCTyc0QF1Awg/lLofuInWqVuHQmVBNc0xsC9lTIW2t6e7xLLbG0gKhEAD4/Es2VE8u3QUIA7j/WwCdMZq5c4EMJ03+EEdLROYCUfDK9ILtoUK9IHWmSkahKW1wpGu6xAMAjF8ccGpodCCMx+OJ2vfMz7aZ6ajuGvMwPr2q02HYnrxvPbcJubv1PbF1z81HZz51CuqXA2vIBEnnvkJOX72Qm5SMMlKLIR6H1XMVkvK/lKYkcdxvUMni+83ntu+QLoe5VyKWNRWFmJ4mBvMF0oJZ7mQMBslwpdf2ZgfeLR/A4yijSxFSLrt4pDPuUW/Zzdk4Q7H98xhndaiYw8QXg8LjhgK3lE1Cfx5sdZImTAO0qxc4ZmQ8p3N6k1tcEY8thZvj+5mUuxKG+KXJ1trq9kMhBgioFnK0uAaExs8KMwmy7aM+Rk3rpVz6JB11t4mHR/TdrizU4VFKZFjgWNrlxASFPlA2VFmNaiWsW08sDIL7diO0vvMgI4olyPoSfNsbz5NeHwxHWxff12boTJRpJj2o12wNIKyFvvROTpqu0T1E3uAbdYarPVDm19bgy/eV1BacXDLyWSdAczHGjofaR4kZuE8qto/LjB09/j2zfHH1sLAuzL4nCtm2EIbrYGiX0C7TSh0/tYsdJQDG0f2DK04pVO07kg23Npx7EAvGBTM7FjXNNOpliSV/geoEssOhUyj0j2Uiu8z5qp1GEHdLKWKVXtAjQuKwo59rmKUmE8iGbaQN3FZzB5477xWCjVlF0Y9OV5o45Ttag5q4wPgODObmfOgE0QzLjjzrbvgm5EHaEjnaBm1zBx501jjaAVYY2AzGd0UXTEksScMEbRk7VY/mz86Hkw4aM/OiMJ5ssUiIE1AYH6J8NYQJoK3hhACXMgOUi/jV+kT81T9cp3B662a/WSMJh0t4pMlFqyhp9jpAz5zudhDlX0oKuQh8m6njCsMeg06EX75A7oCmdL4u26FMUy1eshKHFUVekc3m58pC9vPL7KR7gd70zNZh7ivXpmq1zQtRMMt6WY4F+opLZrys+vc9EZNSKMtex0lqp4LM6aH/H9IKJ5etP5fUoWgfkvZM8XjzA6H+aKhatgU/P4TLU2Uw0u8zW7y9yU05dHH6MkBB15jxDKEmteHbVMEJ+X75mww71CWu6zmiULkBqSO4gxoUD+HAYvXEKnQqhQqz2LMTAIP1C2PqswjENLSo6py8r2wSOpVV2/puogLWn30LqlLuooaWSg9YU3kVGbfLontRPJcYCv//ih7x7FoOqLQzOE3Jc5fHAP4LyhM7NVbAmW5dUyYscItXJu2tA5tUqDMTCak8kB24prjuJYUm1FbrBvJSF5vYsBszP3kIWvNireCVPwpvU+4aMrqj3omeC5EVVqRNqnzR9luALi36Ulyg5cXrJIr4A1WqTLvNHwMEZq"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 322,
+      "cache_read_input_tokens": 2106,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2683
+}

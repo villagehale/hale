@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_gem_I6wWa_CZEreHytMPj8DCYQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_14830759408792005813",
+        "name": "find_activities",
+        "input": {
+          "query": "parks playgrounds"
+        },
+        "_gemini_signature": "EtEECs4EAVjVB3s3TirKrYjDuO6CNlRin3qDobAs0fhbwXUGSWcFabsy5oRyQEqJrlxfXDHkVjWUT+dfaL3h7qvOTmR/2hB1uuBG9tLSdSe4BWG1NH+alecRsvX7R6gKaRo5dI2zjm6NK3rqjZmFdCF6FpjF4Q0JpNmITa1JzJ1b+VY98h/V99j0i7lQqQxJ/c32ZTtMa+gS3xU7tMmBxqsZKwr+2/MX0nYFGADszofmiM4jlQsvM/qWkXxk4AJX73d+R/O+L8dqXgoQEHyib9wiSnVfPXHgnugSKnQDec7fqgyquocxO+ymOH1CFQuzu66BItfHmzGo6whXrYG8RubraskVC6YcQVnTK9BJwrYiyy25VCNEWXQ9OYhNxs3p5oAHVAwvKMp8cuO0XdLTQ8v/Z1TgqVew6FD01VyJc5Yh3cm/6uJ5U9jM5FqNUbF06OW4Sngx1UkJMJ4UwwBr+dz69YNbLItySYSsrKN0MvCbIPxLf8Fgn1eWuMk5UTDebQuA9SWAxtoYGdwCIaW89L9vxKoLqgP89N72XZyRmSLZ78s90Xly40rtqkqybyjxS3k8znsVs86CCao1mrXG0RyUXl+EYfPOhG6YNarYykwpaJxufA5lQMllaKF3Nq9+zfZOABHAZGH1A1gdUYqVhQOa0UKDVN6qiT0jX+KYzb4HwG5H3ZD1BkEBa/rjug33LNKOLZvMc1RbDFIQV3RxeI1rX+038BQdTlQnDLBGlVe5fSZ8uGrolEqu2DXu1noVBcph6D+tuFloOGiLsJyivcQSEeQ="
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null
+      }
+    ],
+    "usage": {
+      "input_tokens": 2741,
+      "output_tokens": 123,
+      "cache_read_input_tokens": 16995,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2579
+}

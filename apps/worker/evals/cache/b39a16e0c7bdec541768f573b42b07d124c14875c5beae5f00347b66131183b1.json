@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Oa0Wa7SMF82huMYPrsf-8A8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"weather asked as part of a plan for the kids\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "Ep0FCpoFAVjVB3sIRhyAIRB5YBXmKkBfCCuLA87VGt9SK3tKEZ6iLyVB2PpmTkjd2q/98HVKLwsb34ey/mQWGs+Q8JwOvDkZbTdLDwmz6NL3kGfyL9RV/nckTTUSLZiWI00o61sofJC2p0OF2eunZL7zrg77m8QhwSOuuZZCsdW9OSnwnRIqW7GDz8DDyEWPakLT6Kkn8JiIac1QT6gsyTcAwkBZadwsbTd/gWNnBvRponoVGbQEXTBkI8M1tERfE4sdphAxK7dYCijwmLyHiUnoudnBlAiBFoCN8rO4XxDXSo9OSdSmG3Bsdh+3gr8yFu80T4sthoz+gIvS+kUpk22rojhA0pambJEy7AO6B3bXG/bmq9GKggzFS9oTWiKiWm1RgsCAKcPAK+Kb/27mGQoMwgUnJ+a7MQwac9pb8d5DX5UNNmQ5CMWgw1xMBUDk6IAdeRf98QTM7WdvAthQjzPt9V22Ys6FOY+oH9vGBFxRk+evOLvffeLjbkGN6JkSvAuUhiCqCo2D17zANsrLVJp++5FloV3V5LrezqAKxr0rkYawLKxymW1UjAO4+GwamWV8gjKwtIwH82ALeKA4qe5+7CECKZwQUcKoezkXAczttDsrWnDDWv0aRfJBro5KN8b06RyBHFAzqIzARimwT6A5cWr/QQ+wtTB34Lb922c9xz06DX3D/lr6BiKAO7xQpADAyJ8vDZIWR5QTvEo6xF7i2ZfFeWz6tN9Sinf5Fk7AkqXig4zHhIEM0xkLu2q3BlqDR3Vkr+AO34v6+R2mMa5uqOiaTHC4SKqEw/BzDURMr9hGXoRNk52Q/in3+G5eip8Uzb7xbPXvW6bv4CCbhOy7wjMvitNoGL9rW+O2AQ9ryVMFZa3sIcPD43oR7EXI"
+      }
+    ],
+    "usage": {
+      "input_tokens": 4168,
+      "output_tokens": 210,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2814
+}

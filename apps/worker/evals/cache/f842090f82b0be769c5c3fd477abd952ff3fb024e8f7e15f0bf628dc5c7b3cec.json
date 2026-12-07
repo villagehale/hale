@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply gives the single best option first (Toronto Public Library toddler story time for ages 1 to 3 on Saturday Dec 5 at 10:30am), places the page link in its own bubble, and ends with a short follow-up question in its own bubble. It is grounded in toolResults, avoids the soccer option and any rejected onboarding prompts, and matches the friendly, concise style.",
+    "score": 5
+  }
+}

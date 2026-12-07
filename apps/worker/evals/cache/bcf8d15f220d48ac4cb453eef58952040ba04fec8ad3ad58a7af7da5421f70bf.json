@@ -1,6 +1,6 @@
 {
   "response": {
-    "id": "msg_gem_on4Wa63EFpmhytMPpfzK6QE",
+    "id": "msg_gem_1bYWa8WMJ9itxdIPs5uMqQ8",
     "type": "message",
     "role": "assistant",
     "model": "gemini-4-hydrogen",
@@ -9,19 +9,23 @@
     "content": [
       {
         "type": "tool_use",
-        "id": "call_3968786848242506583",
+        "id": "call_15223457826577258572",
         "name": "search_village",
         "input": {
-          "subject": "swim classes",
           "window": "weekday evenings",
-          "query": "swim classes toddler weekday evenings"
+          "query": "swim classes"
         },
-        "_gemini_signature": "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"
+        "_gemini_signature": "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"
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null
       }
     ],
     "usage": {
       "input_tokens": 18980,
-      "output_tokens": 407,
+      "output_tokens": 364,
       "cache_read_input_tokens": 0,
       "cache_creation_input_tokens": 0,
       "server_tool_use": {
@@ -30,5 +34,5 @@
       }
     }
   },
-  "elapsedMs": 2445
+  "elapsedMs": 5153
 }

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_274Wa-n1Aqy3xdIP66ra-Qo",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"finding parent-and-tot swim activities for the week\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EqkGCqYGAVjVB3s9UqNeMg7oH4YylpmoZo2HAo0ytYpA+KIqq1lULS5IxtqBeWfxpwwtw7lJqELf7csBGeKtMj42HQCcGhwKZYBVglSTiuatFew85JQycLNOrlVTGv8i/R+nceGKt15CdyLw5zhTE/xtKomC4QLnE3YD0t+D097qtNC4jouNV0XY8IdL10SOu9kxal2j6+L+TTX+FRlt3y2VutyCJ0PqVmexvJC9Sn0NM57WQbLMgXF1Glfab/S6oezwkmPSgiWWYdmVD/ykTSYfY3+xkn2HNjYSZidOii5EsRLxu+sxMklQxRIZ0uSaeI4tRMl7EDY7MUkffHxsF9w3ndSvNerjjlRrdGPouVux+n1I2sQm3Ubq7Ox0QSpT+Qqe21ttCDDUnLDWhZuHiH6jruHLGocQc3f8Su+hg503uS2+nCMhA5VFct/qPLmrn+/R1AXYQ8sU791ze5ewrfFXuKtH886JKFTPoF834p1FT0qkjjU4ad1iEswZEzlrR7K6OGtmXTaMOIlu60vMJAQtiuy48f4cgsBnzuu2GmfA5/6qEwc/WWt1mXCrhJsEqud2LbQ39nsX8G7D1+XJClegm6j8jnbUbE5hco5uca9+YdJZt2v9l70wCUFQgnYZljMKKPZuBVhf42puWwuE7qqiZM1p6GTxGCfAIm+s0isyr4QmlfZy6Jjl+GNxpJ7qVqsX+Uo8XLSfhHHXRp5jH5IddLeObNhkOQJrr4jks8u9n+NWga2VqjVGKPvtXa2UY0qaIozJPiMy1ZsUtoz/WGjILDdvfRII+uekFPLE6zv4jRK/Fa7AWxRI+8kIbRYSPMILimIcM7nRBBkZhcjNVjLbwbqdX9APqpclG/luv+vGbVvXJWOTNb4LCl2+9hdUaDmxEkF3So0AElvTRbZiCA+VSWO3O5Dqs7r2/GEsLbpcNFfstxujvbPN25cWO500r7lr3j9KYpnuh0QaFq0eM8zLEyrEjPdjwXlrowbTCtZVbi0W8dkxvcAejAtgs1af2i09a/orGYMIf/ABYEujZAKrPlPQE7PHuLV59pWj2NuudDy20K/bZGKRwE0="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 238,
+      "cache_read_input_tokens": 2127,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2254
+}

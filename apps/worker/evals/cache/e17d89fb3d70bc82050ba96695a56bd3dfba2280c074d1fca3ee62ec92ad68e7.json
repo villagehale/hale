@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Gb0Wa8HnLcHgytMPnJmtgQU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"Parent is asking for family activities on Saturday\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EsAECr0EAVjVB3uZFfaBIwQkp6U2D9PVfFpx+0FkEcUFm8YH7TaDxQgpxN8uGit0ixh6BGXde2dffFJGH1JBideQH7lDhk7GiBUsoFwmNNwBSFKNHiovkddRndPiSr4bhUC7fX+19nHr//JfwZnyEnxbKzcJRY6N5clGjsquMsSeMzCvEkXzsLfj156VlW3hvVteNuM21B1WlCHaebCcKM9+D5O8WKvW5gEPzP73B7PMubNymuEXUuP6l9YlKd/t0X/MNc6P3dA9r8d3/JwStskmVYOtM80sVWwvtvNfMvpIb7GZAG25X8TfvZd6Ec2MX735CnREYJol75m7woSuW4ayAlmvM2CTMWMGCVUcjyoVO+T2ObeuEdwwD8IfhGAPdOM4s0XiyxXTCzghd7UKaFiTknG4K7VF9GMzgDENZXNUdX6bt77bB3uUnABmaW+zWe0gTggo1fm9TY5wTzJygKHaaHtW8jDSySIsxl9QDa11yYkzCzLLpg4oqi9a/g/dwJWSjk+mD/d5noYKn0Ei2sykMKBhrGkEM9Ydu6Apxz9mRZ1vobYjITy5u7w+FyfSoNBbZ8Z8JFJsg6M1gb+l/OqjPNauEVL6uvMVueJNBHLCFwi74jy15+ZB/qhHdCxrTwVivGIvJtXPl43Yyr/itFrEMUW7tSI/OY7nOz7Fc8+s2Mfudm9wRPoiF8HZ3ZWWZekbArwk/HvPwzGIAwqlE/9xyEoeGt7+Fg8PgRTAjAilwungPe92bdDZSIOPbDVWiolO"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 166,
+      "cache_read_input_tokens": 2124,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1723
+}

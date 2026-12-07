@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_XLYWa6jwBPDmwbUP55fzyQs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"Asking for local activities for the family this weekend\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EqgFCqUFAVjVB3vuDtokQw7YBpFq3NxemYDjHacccnYw3rxC14Q7eJ21/kNOg0CqlWny0WjGs9q+dEEyYWA9OjTmC8hnJoqgEMUrKuR958uZOOT6jpymgd1ISDQ/HaEEf9NuY+96kcvr+iFNU7Ej//wSnsUHaXxWa2AWDHfon6VFrvtvW7kTyW6fsN3Ty/baBV0q3W6Dj1RMflpuXVSqrB1RItMyTI3KQeSNSuazoXkVP1u1E9vgo3/YUwCp+E5I65nrPbTwg2uH5enVpJ1/Z3h1K/yvPgP/c8sLL7st6Pb/sRoVshCMr/hgxJkCylusVDb0mWU7xE6XljKZ2NTuQtUAOqHv0n+zwD0sKASgzafatxFJBrW76aW2gx9KKaXUW57qtdMTpIJn1H8sUnyVL0Y8Ij3sOK9de9KvhSmWg++huYEES0vKEsK8lb4+PMZp0JTvQAVUdPwDJdZR7VJ4Nb3+B4qieHL72CaxmQjQKY6X2//BR781ljbvA44DBBVLoWASd2lmj/z2qOedYXA405Axnd8Vj06oOJ0U1mtYwOPBNwyAlyaKfMCPXrPDljtnXBseYASzONckSXgxZVztK1OwTRSzDLlz11r7AWN1gPTlmskx55ltrcEHnT51HCsNlUt573CRWIh9jEnRi+kWIr0TIsQ7YeJ7woO0wMLI9Y0v56jEcW4yMdW7BWoAIWWOhCCqPVXQhawmWBH8xOJ5NqK7kfKCdG2B1njEHtw34orqEVuUM0zEow4cCj75TdMP98ZMR4qWsIAIxHdihQhTLe+gBAE0fvqpt4SSuOUM1CCwaujbF5E3IqaFDPaCbZTz90pWZFbItZ8OMpCrp0ALBmWN9RbaUyNPMgYlJ688A/XUJfWoI51/Dc1l9BoLibDpMZpGe0uH2H+WiE8="
+      }
+    ],
+    "usage": {
+      "input_tokens": 4160,
+      "output_tokens": 201,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2950
+}

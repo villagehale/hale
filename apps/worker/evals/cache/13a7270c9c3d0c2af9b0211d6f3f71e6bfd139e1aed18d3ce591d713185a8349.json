@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_074Wa_GVNdDT0_gPjK3NiQI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Nothing is on this week for parent-and-tot swim.\n\nPreschool swim is Saturdays starting in January for ages 2 to 4, so it fits Jonah but leaves out Mina. [link-5aaba3]\n\nWant me to keep an eye out for an opening that fits Mina too?",
+        "citations": null
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 20735,
+      "output_tokens": 957,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 4096,
+  "firstParagraphMs": 3950
+}

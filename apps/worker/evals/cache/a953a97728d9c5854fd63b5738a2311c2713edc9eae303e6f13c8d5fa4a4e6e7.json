@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_fbYWa-muGZTjytMPpdfQyQ0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\": \"in_domain\", \"category\": \"none\", \"reason\": \"asking for local weekend activities\", \"language\": \"en\", \"language_request\": null}",
+        "citations": null,
+        "_gemini_signature": "EtwDCtkDAVjVB3vDbEC0ZUFALa6JINzM/dbxJ+wwmyxzjRG4XtFzwyO3qM+HZ6TzyoOflsDSqfHA/BtVjYu7cdEh1jMrw2zVxCzfOuRQxUIM0fYexXkO8xEHVClz9e9ImSPqSqnNeirXHmZkiVo3LuJKVzijLX2xKlMvlUKJh4leuw3qg92D5T34CnqtiJaYA62ywsuFhwPXjK7Ox4beVq4iGFCwy3LEO+mbLWZ5oATSAGud42TV9R25HwQRZe1LcUCJuZK9HJvJvzbnQjbidObVU+fec6ohEqqu2UWjhngABnYnshBzy+KSEP/R2KR78HH3Nc9rm0c7dzhY8fR5mlVBNzCuCC8KTVegRhIa8mY5On4Ybiarx+mwfg2uW1ayzY6djLvE+FFEBf8dWHq+pGYpnlQZZnWpMcdC3gRxTOaukxL1S6Vv+D/3OnsoepR+wVxt2ReU6eRGHNxjfNVqe5fzH+8VzBBbnqxE2QE83RSlcK1BxFH7sOZhzWfLcVn2DHDc6ipcZlayVyXqs5HDvfavnE0hZxbzO5V75oVkkv+vkfokaxCDsMHXlSOT9hMSlHFP2oAwoHC7DIl++6+rp9f+hpiBLsRiPOxjtNLsYrGpt/l5Etta4HLenBotY2o="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 140,
+      "cache_read_input_tokens": 2111,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 8701
+}

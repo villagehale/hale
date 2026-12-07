@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_crwWa8ShGri7xdIP99jakAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "EarlyON festival dinner is at 5pm in Acton.",
+        "citations": null
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 10363,
+      "output_tokens": 565,
+      "cache_read_input_tokens": 8192,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3316
+}

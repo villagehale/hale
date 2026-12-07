@@ -1,6 +1,6 @@
 {
   "response": {
-    "id": "msg_gem_UH0Wa87kOreFytMPpNfBqQg",
+    "id": "msg_gem_RKwWa-HaEfmEytMP-dujqQE",
     "type": "message",
     "role": "assistant",
     "model": "gemini-4-hydrogen",
@@ -9,27 +9,33 @@
     "content": [
       {
         "type": "tool_use",
-        "id": "call_7215820973727377188",
+        "id": "call_14219157101564921306",
         "name": "lookup_week",
-        "input": {
-          "date": "2026-12-05",
-          "window": "this weekend"
-        },
-        "_gemini_signature": "EvwKCvkKAVjVB3u3Z7y8SniYNLNhNZKYjgnD9SZqlEZ0AaWUELCyNCRVXBej96kH5V1xxL9U0IT8AM+YBEZ5/sx7YpKrJhjkiwYpaNIm9DGbOWWmIcu84DpBx6YtTXzotyJ6Augbw0OBpA0OTu7URkIE0ET5el9iF+mwvwVr3zjGchAFYpnAe6eG4pV/QZAdSIkVIcAkKanU3PVC1g61hOWlNwoQoeVkJOdxoxvbVg4auASTI2xQNc7As9fyfvelA6xKUF+pYC3nG2Lf/2fB+2OO+RjL5eOUMXpuraKsByKqq4RvJa5Ff4d0V9d3cNg6ZK629n6wLgqD//kC9s6+/c9quMLcCXyprgu6eBrnMwCBamfMjodIzASS8s4dFcG58KciXqSzPRBoFt7BV4/B0MwYQnJ1hyDodO36LbJbkARVsASwGBR2RWkhSqnDpd7mZmrHpjQDIzaakh8FGvoDog1Fno3gaDfyzBdhhlD3YLFVKwU6GFxrNCwy8Wf7QOgww/TTfoa+/SwrfaiZy75NLlaT7Vh6b3HDOQdX0lmq/Lm51voRHqhXp7Txtuf6J9gvEZFrF7EDsGStCMcYE3dq1pf1Uw0LsfdwajerXMFNwhmaHc0rNVw8+RhFP3siUuvGVdBPG7o1Hym6sH85PHdHLseFvwodGfKT1Snyhv4J66J3w2Z36eZ1gxR3I7CCUQYwqeadYcDJPQVYTScTAK50DNwpcCwGfSaCCFgDqtRcknVQIeDMx9N1ziqiHdyPcrTyLfiKNTAYohHdXvR9CsEW/KFqMnWzuG+0QiCLkAw4PkGE1MsvC8IBBbhnknCbf4UZkWW0itu4BKlPuhT5hUtrv5Q/6SVIPBNZKAnHD8pdNEjQiehM3mhLUlXFBNolch6PV4K4F+efXp++fh2/OHfWKb4Oi7DWEeA8t0TcpeDAKnRgVNjA04PtmQjn2/K4qQITCbJgLAz9fBQ285WadTfDeL4gmyJZ0vC35b2SEYrCZlCYZNrJ6/BP+Xrll6fbBrKSa+FeGDUhs8hz17J1ldt+3rTu+YuM4Hzccxf1FdWb3tIiruUAAoRrO1WDniuDE97ipGBNr/KXFrObPDzJP4K8RMPjtIWYjKbJ5iH9ID7VtQBrY6X1iJM8M6P0/xUMA62mIuID4Gh+s++WWtsj3lWEiwhE1VUry+1COYl7AHvwPvhOoxlEyWZ9nThz3onpjh1pYR1xJJJ2hPwJ6ysSYiRKcHRnpuF9L245PaPNGzUCFLfL2N7yRDJ1KOd5+0s5w8avzVSkvP4idyz/ppNK85HkEbNubI26B7+0PJMjA+E0t3+EcH7vD10AgKrOG8vikxZoKJJ3g+6v3Yf95tauSFtOdcSa1Fp2R5R1oqMsZps8xyLyLtp4afiuvMsDvmielsOAnpgZVB+Lclm/nzqUjcm/cwUpL8XoEJVrGTtJwQRB0EvFITZXQD/yZP3ihsrkV1YZroPHBwhQ0dF4O0RBaXgOuXVhVGDwK8bchK0oOiGv/Pf/7ckQ9oBAC20iqXpK+mZWr0wSeyPz9/sUjbEohF55d8ZBWzbiWGiA+jH8kGJQZiMB1fFDPWDIrDX/wFMdom+WtdwjzEP9jm8UlFJZTg88pU+7VaCcXYwn2UiXregWV6EWwUowjkCC8k7VrOzXqeQ9DUhDIS4IVS687iYZ9qOktjxuCmSfDfFKyYBKP9jIB7VMVtmH2HJEi761/D6H3uabfqlw4bTIFrEwWg5/IbSnb0C+f0zLo0lznvGQ+OVCVIZXA+kO/2a5y9y8A5/POYeufWlRQ4lwpYSRxGSqbZRGaNrh1bdQWtRUtcnXQ1rGijYimOaMipc2wyY6NLMOxRgeVDsSzv1D4Hab8i1qEtDb"
-      },
-      {
-        "type": "tool_use",
-        "id": "call_7215820973727378927",
-        "name": "search_village",
         "input": {
           "window": "this weekend",
           "date": "2026-12-05"
+        },
+        "_gemini_signature": "ErkHCrYHAVjVB3u+xT7URT4pUHhmE7gYR6zWMwRqweeNEsaHnq9S7Dv7e2Nxm9286Ba+8fOhp/zHps7N0RtuxJdipMDwbilMI75ZslJ0ueXqzdid9SrGbdnVk6etmvXdHnqX+amg7UvWJZE+GiYNKdhlsWG9sapGQ5Qf9v9zEqvjE62+t3U3TzaBVKEbLwVgGW0bfBJSyM9PZXa6tpjPGkq54qdirT2alJEPKGTuC3GY4zkHi9fL4vqQ5VF2X5ZvTdrl9vmsXbwX/zvFsX79uuwLrb64XBSKDSHe91U1JnjlKgfaAKoJnld4W4yz6LxnjyLGXZT8J7p1LvkOzVcGinS4Q77czDx68EuQhKntDBEV4Qe6EhBjk2WcgPLc98B4TrV20ca3ZrpmRZYHe5+o4gki4UmSNskvE34xtTELJhRhaoYJ65/Qj4FSybqaSQrtt2U/axf01kz/mbRf54UJqryZFwCAj+Ni1U9vnsx/RaRqnwMKTZLcqSpS5415j67hZxjHEpVn/tyhGOwclXCAx3YcWDyar5NaBnWH3Grh2Bndyadh4s0bc8oEcxpbEwfDVEdkeWYa0Vz/D+vqvvpbUewz0xsyrztR9N18ag2GTzzerF+4eNEQ/RXhBr0PlKUSDX2hu09kKaJ1DSOO0FTn7YrF0Pt32zHudaCfFaRq1Zxz1wphZ+ccEwg2zmOimkQJgxLZb9paZa9iWXNwtKdO5ibhw5pw6SeSNEf8ZQP7h1elpuQ5yTtUCkb1eYvjUcKjLWdvdqt/8h5iO1tvO1lOpVJs0K7nFwY+oCQ9Z9QZLSd28cRchgjFHuakS2Mo3qakx8g+sDcCig+1qANsjH+StIYwkEaXQiCqNQBcuTUdf12qrVYLF4Y/Io3loM4/8t/Ehv1aI+iaGU6aEi7+ltYxzUrYrHrqogwROCFlhAfGHOG9lsuQSKJHTaa4SbFJ+loD9FlrdtOtQ/gA1QZZ15pknkrdigECp8g4i1UAvElxnB351hECj37D9kbpV/BE6yjxIHC/hxxWthE3QP9p53Usf7GxZVnEFqCFyrYhY1G9LqTiLbnk/6/VYb/28mGVS7Z2K5MT0kdOgBeYSiuo9A9r9tukouWR5BEYm9FE2ZtwPTTWA1bdJwjtP9Dn6Pr7pWkK3xqGcG8ENe3hjcgMEbd9K1DvEUI0Y4jv/1qx08wij/uAXRJW6WaplThCDfXS+Rqu//x9Gq7MYymkYukJZfa3FC2ypul/D8rFxP6z0YwSVA5oiOH/lQ19MKU6j/c="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_14219157101564922963",
+        "name": "search_village",
+        "input": {
+          "date": "2026-12-05",
+          "subject": "toddler 30 months",
+          "window": "this weekend"
         }
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null
       }
     ],
     "usage": {
       "input_tokens": 18972,
-      "output_tokens": 454,
+      "output_tokens": 298,
       "cache_read_input_tokens": 0,
       "cache_creation_input_tokens": 0,
       "server_tool_use": {
@@ -38,5 +44,5 @@
       }
     }
   },
-  "elapsedMs": 2798
+  "elapsedMs": 2764
 }

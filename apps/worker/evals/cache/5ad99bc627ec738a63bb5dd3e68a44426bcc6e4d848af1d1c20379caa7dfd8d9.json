@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply gives the single best option first with its day, time, and age range grounded in toolResults, puts the page address in its own bubble, and ends with a short closing question in its own bubble. It avoids the soccer option, does not ask which part of Toronto, and does not re-offer Gmail, calendar, or group chat.",
+    "score": 5
+  }
+}

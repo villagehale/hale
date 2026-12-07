@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_7LsWa5_sB765xdIPoerD-Qc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"Asking for indoor toddler activity ideas for Saturday\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EogFCoUFAVjVB3sN9ZJN/pROv4hyy654j2CfXo3c8sQDLWEpChQutQCV28O/4q8jH47ovEOfmrQgqTfTAhiEAm6Z9MvQiW/Ty8xQJ20fqqkIC3F3Cv5/U0xJfW92h6S2NEoNGZZ8gNmN5vLGI3/Ehbw4YIvsJDihgrao3ccQ1C0BtVEvkSNLhKCYE9pQZtJ/V4XWQEb2Va+TAK6eGx5TxhKWfaPr4i5Zl8hMsSv2dvkkUbPPzef+eTPf9TlL2x3Twvv2mWvyA6aUelBgp8ocgQeZLlRSxGJiX5rwDEIg3HexuNBJlCSThvr+ovzs/wtjjb71EyvQkkbgetQxQtjaA3UsBYif8xYpyaRh6MOtNVoOFPOwDxvo/AW4ltFegkVEFZpomINGgCB7B6Hs3jmqZhu8knP7Ra6kp4FXAQKS1BWx0QUwQzGIbi7WHOcyPYDudu7cYA7hR9gW/wjNfY0JxEY+iC5MS/UyM73X21j5gcsgcODQ1Mfk0R2t38IFHk/335yGxV8RB8Z+wDKSkM/bBNDB5f9dvmK04o5dg6RGWksZw/9eFMOauZiYjC6sXIIRx5lzrBQEAtfo1xWCT8FyHUcCUEmanePEYu/WNoGE+5yHMCtx4vx9eZzunlCf2pRALuejcnWIiMT2AciiUhnPz1sL3v3TnLCQMispoZ8H9XNMmm01xcwgCZblRqgR/YdFXCyKPQeVNktJ0Og2ogP8nmIsWz5YuDJTo5FqnE6vd1D1yxO+NdQVNNRYTGc9LnPrIUr0tQzFoGYyYbRwnrwJrCNwtm00qvZGYicxxAaVekj+DYPia+qXiQ2ywRwn3P9vqSZjjbPBrOuhNaxsjC6o1y9KZgCEg7Mnxxlo"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 182,
+      "cache_read_input_tokens": 2111,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 11757
+}

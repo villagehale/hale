@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_hrwWa8HyGZWKytMPlr_D0Q8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"asking for local family activities for young children this week\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EpsFCpgFAVjVB3vb2WY9WMEFqanaVhrlrGEguC4RF54YhIIwcC1qklUTfyqkFrWfzeuwpZp/lgpLd+Hb+bRj5cQyCjTnFd7CoAgjZTFRBzaz7Fna34Sh8sLw/1JPshI3Z142A892QJVdDitz0I8FUIsG2IAocgSpGYkjBxtag5aNE/iHgngwSdH0Cpf0/I0nz0ve8kI5swPpqop0Gglm06dnd3yJ4bc1dl9chhw631Y5IWJFiLUvHMwkZByk8FZnYPP1dWsti8i2BWoxruSoByYYmOjhWZcDvI+N4wZo2hJnEZbvlVXg8Yf1vsgk7Ifvsf5uxiP9KAY6FcHTf1Q7o59kwtiP9VN62tpFp42PtABa6QE+VNCB4UrlcqOsFwxhkUJ5jRRAh310HSLGB7aTp8Vo7nhVKU5t/EOoHW71iYKvVp0u8Fh4kwO3gk+KwOsmxldbnQMzoXhM0dHwOc3fW4rD6sYQ7Ie0bTLGBmYGLR0q3+43acaB5R6uvwTb8cbZu8N9aYb8GBqMxbVvlWcBMIzPJbaUpf7+l4l/D4nELaxBkPV8ApBhy2LXTj+0QcnvCyJmoCnlCGlibv0twSgcv89Z+7l5+zmcv6q4buDw1VW22+5rd7phKXgM9MGbkzoEc1vfGcZAxhuSG59DBN+TRkWA06tPj6UhcI/pHwsGnbA5YjXEf2mqUk107gK8geQQ37rg/BodqbLQW9H5lEWf9VCfu1juYjgt5TmwP+ACeXjkWKTZncd1xFiRjc8t+Z8S479tEDiqPH+X7w56o6k8kF0nXvmYcVRE9Kfvj5wukB8HBRrDhCiIPQGoX/qSWv9EW4ehf9S4ssM3SEAL9MW69sbVELimnLZUxa1tWYs6bXBZn6xJIUGXOndERIzDIA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 4173,
+      "output_tokens": 207,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2255
+}

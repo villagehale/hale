@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_-r4Wa_z6Gvq1xdIPr9jP0QY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"finding parent-and-tot swim activities for the family this week\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EuIDCt8DAVjVB3ubWuCc/RKykjrQaEMUIya3GWRz+ml8JrO58m70/xBEE/fN6hEI6A0UBj8WV0vQwW5x9UMWNf4hSgS7aOHnNUpVQXQpgJaMEpvr4yG81IX2Usj1csTzg1gLDBcC5UdRryZ4n2L9ubRrwdYcwEb6V7hCYuenwdXLfB1zSlFByxmUEn1U7nrgHp1R5lbL8oBDWbkhJlX8Asy1AfU2fNmvJsc+/Pn5cppXulY/JQ0MqJX+lGfuPzkZWIO9xI4Vv8Q/gN4L9SRmkHWaFiUn+KOylke1A28xlZVgWl+icIE/peXz9T6Fu7r1Ye6o9aPMavft1/5udfiXaSB0v5cwnQkOMuwINDuqeZibzOhHl8qkYTAPNbyN9GFaZh1Yf9B4Swg8v7RrPWxqQH0OFlpR2uNyXHw55H59VxS9In4LAj99JEKTHKOAPqlsJ6kyVM+2V4xM4cdrcuQ2Gila8WG9d+/PowQ29QkI17+bzM5YvALvYjNkBs6rn8aV+pfxkJTHfFBHWJZl1gh+JsfTbgE1ICIeXY62Iok0Iooa5ix+4k3L1OUKZ2zqOzPO/lL4j10x5IgEM+0KKKUXkPinnF9qyzqQnLfpGcc+EXVHtQhQFlB+gZcNv/cSnhwkCyxSWDw="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 159,
+      "cache_read_input_tokens": 2127,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2053
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply puts the answer first, is grounded in the tool results and family context (noting both Mina and Jonah fit the 6 months to 4 years age range), includes the matching page in its own bubble, and ends with a short follow-up question in its own bubble. It meets all rubric requirements.",
+    "score": 5
+  }
+}

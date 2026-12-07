@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_ELcWa42xD_-qytMP_MHHoA8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Parent and tot swim, Gellert Community Centre is Tuesdays and Thursdays 6pm. [link-a93d02]\n\nIt fits Sebby and has 3 spots left.\n\nWant to see the other option?",
+        "citations": null
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2120,
+      "output_tokens": 763,
+      "cache_read_input_tokens": 17426,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 4301,
+  "firstParagraphMs": 4284
+}

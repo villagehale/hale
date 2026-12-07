@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_XKwWa-T7J5i-xdIPlO_J4Q0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"finding family activities for the weekend\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EuoDCucDAVjVB3tPV3xz2Xk7PpH7vxsRC19EsllmvM5LjtmYcfCpAX2A9YJreHZW19s8AxSxFd7uXQhmZ6zGIX5my7ddG/0tpo0j3bIefLAFjfPVNDyf9BuwQM6ISfqB7rxmv7Ps7jrTP4eEVtcQrCP11GI9EbqocA+JQC/SCsjJRRVdQTmkqDK00RGYpHsH7JaM/Eu8QDzkydfMavVQdO/C0hG2+dPR+a34xeYJ7pvCaKq0PwEOB8mNtNXaAISKdSpkM+6Djjdnosv/HUNx14PBs+FyQi/48+pyW9Do+LWwLGSnMSItgDpZgDDLPi44FlUdVVZTph3GYMzlOPtCrezJfW9rLu7XuxD+4K7q2i3JqhD21ll1Nq+ac4svVsKBVGMcTaPobI5Cfsq25+6zxAf7FgvN+CYZcA/AdOariiJg9OyVGPzIw+hjMAKc6ZRciF6iQvp3AhxIvBpWMJfheya9c+WnTtc5zXnv5jcNa3AQPJRNz+GBE+xGOv1DY7cOim9ueXGdEP9b1nbMZfrErXlUvF1L2mBGM20Y2tdqI/sxKze5U3wwEv5BroMwQ+/kG8cPfl0NqmHpqsyHKCLcH7X81i/b6IcLZ+ab0E4EQSit3bC5tGTXdX3o2mcr91Wtl9IY14HPuHgGFjgtCg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 145,
+      "cache_read_input_tokens": 2113,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1997
+}

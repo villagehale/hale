@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_la4Wa6ygOf2yytMP3ta_kA4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"lane\": \"off_domain_general\",\n  \"category\": \"weather\",\n  \"reason\": \"standalone weather question without a family plan\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EroFCrcFAVjVB3tu3bWcQZBo8r0O+oXsHbNoULQ+ZX6hgukalZQw91MCvLACMuo/pneoEOMQv/u4gMnNvehb4CTb/ssLq+UMxxM2PPZTmFzBrNK89DEAmHca21Z+3fweQwUhau8FMDued5HjBNKv69fZSTL5V3c3fiLsKSlvgzvGih+DCWybyNz+3HHVo2df9D0tLqyv0DUjqXQFpkdLYMzED0oR5DiQRfuuZe5VY0UV7M0VONHvJQL0WQM+BHijpwoyjtVon3kkte+JGexE1+99bAKgNJKQM8BOnJcBJMf5/1AtL3dl2fioYQQWmsyJfIpcPxOhIrvx3QZwvjs5vZ/haQu6aFr8vo7y2GNjAMpAy+0cFmLn0iJbkDf/keuIoSzLqQHy4wjC+r1+pNCb5eZIsjwizrx+3O04KJo8AYHBI+fitKwSYtHAgLJd1xQ/6rqEJCaKBY/1QClvHBvRQMIwQ/wl/wDRkLY0e4kgvuWA3VV/YO8QFSIZ419Mk4suBPJIAfnqpQrFjlKfWy/ljfgYrQXo9yGUWoVhL9ACVz9LcxbTnocnVhavg8BI6YZ8V7ejpD8Ar3q76rQ4q8WlqOfze2knYQdMQIMyWh6gitb31w7R9nEldCq25lhNYPR0oqf5KJuLQ7BmOA9vYV9dnRTTldL3kfSgEQurZ24lBG3/s50ck+awlZnhlfRU0N5K9bivphGThGClYEInh8dLbKtHccDiP83g5+lFJTSj2Dx2sFhXhGLLBPtS75BqVmIVwbKK/eOoGX8nzkzHmGaY0dLyfgW2GboTppKm06YDGBRKJTndKah3rkW5enYA6FCx+D6CtMMAN4KvRr5CSpC1xe5ueON5nJ+JwkM1L8cOXqBl+XETENekC0sBlTdOwfu317pRYpekHeGtFzSNPVb6xxqUlk65o4sbj7zUbug="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 206,
+      "cache_read_input_tokens": 2109,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3723
+}

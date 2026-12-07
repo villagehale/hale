@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_FLwWa4jBL-7BxdIPyb7lsQQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\": \"in_domain\", \"category\": \"none\", \"reason\": \"asking for indoor toddler activities for a rainy Saturday\", \"language\": \"en\", \"language_request\": null}",
+        "citations": null,
+        "_gemini_signature": "EvsFCvgFAVjVB3tllL45fZ1I+a6OVbiHN629MZ4FtI0Q0eLBlEmAeBCIh4iA2zUlZS7OQrGmY2R7lndLn0yilCj4oj7eav5Cn8bdNlUGWNcyaaCHsgMijloYZ4uylHIUJ+csNGuqFVxnYMLMRfw9awHgHTPyGfOntv/kME8W9WWR5fHF0CW+VJnf2EV+iHTVvKdg+EgS0H+rMHoDcNHrn6on15U81xHZ80G615O021urZBniiJLNxmTDZnpqdBZwXg9biyH9FEakFP/2eTxG0eed4xVhXNWH3Hh0Mfnl/ZEMnqCgVGamacmbyCofvTjFKM/4Lz9wSQZkiju72GY98Z9YS9rK+65jgxE2AoSnl6L/anGVnFeeBkY/3/gmP1ZwyaxLul1yv306QtBmylUmjtx1lN9QoHXUJHy6gfFdTanOtKAU8G38EtAV1BiuX7PYF6l2PuXjS+kH5CnSfx/rYVFjj8sQu+glecUiDGDvy3rOkXGNzVlU0Ch2UAm9GNNkZaB67WLMKXUyedkjfB2ICqChw7erJTLsEiigGdPTSY4rGzuIwLJnR1ZXqOG7tqYVUiPAmsmx6Y2ZXag319yVLPNBH6EkZvobbYZSmzDZEMvaEcv7vBZWdGuhIsg3YLGoat2vh+ik91wUELL48FuH3EeBve1G7Uek7zyw04wr305GE0YttOIWr60Thgvw7m/8nZQq4hf4nJc3zrVEfNPhWwsaJ6pHtu1lWAA2QSFDbDUo8bFhRZsTpVpnvVLL6xjvDe4qzxzbftzSa/ValaOz4MkL1CS6sE92/CAR8geEJXKgbugZ/d5b+/oVCvDLGIpuu2otMRcqGeETlo5Di/trXd0BCdua0qckMsHjds3B5w31uxahSOMIFLsBiggK/vFAD1bxHRUNwHbyinRW0LPbKqYFG16wrM8fynD9KyLWT77oZQ8jxwFdfvO1G3t0kZtCsqX+jBe0CwFsj2hXqRCxhHumPREzSLS75dPr7gE4heVzhJ1deVmeowPdti8DYQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 201,
+      "cache_read_input_tokens": 2111,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3306
+}

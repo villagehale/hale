@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_z7YWa8jLOdS8xdIP_7-sgA0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"Asking to find toddler swim classes and check availability\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EtMDCtADAVjVB3v4CQhnX9GfAOTje/nihGF0wV1JVgVz3/etMT9BRLmA+NS2EjRySS9lWyhcxouGkrIY1uaLiWacAluMlRIpk7BZudjKUrAsjpw9e49Uj+cbw6x9Mdumpw1OwvL43iNKW0x9sc38PgWIFA9N4dmVa74G+GSc4UvQ9WIggRC8olFKgtkqSPYmiqQPhzqK3xv4XEGhoTC5Sb3s+BCTG0+XtxZLXOd0ls282t5gj3dh72RcB565qNhv5Sik4dmPjst+joEvB01OrZQjS+tjtNukMl6xpceUsVZm/UqJL535pNxc0mveI9X9i/WLDW6RmVMJXpTk1OoAkPJ34eHubh3FvNge2puqUlnGYYH7apSeNEaFoeD5WdVBOTlLMbxjkK7t+BFVjXAsnjBSI60RBZvH5X0FlCSet2LAqGHs99OoA2v+FwprxYCqgrd2vEWx3sZE5sLWdw98W5b8b5BR5mT4DNpn0LHVTPYUc9d6ckfPaXOw805eWzpEKXgm6esINTpcyxQx36w7x40VM8i7g1HScagDnUDZ7VWlw2IAmgqZlK+1mJy8vIzIrZB38xi/zwCFdO3fWOSqn7TkdQI5aPw1jx8ZrSrJxGqdk2hLQkE="
+      }
+    ],
+    "usage": {
+      "input_tokens": 4170,
+      "output_tokens": 137,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 5250
+}

@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_96wWa-CGPMCfo_UP6J3PsA4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "City Lights Saturday evening in Honolulu is Saturday Dec 5 at 6pm, all ages. [link-f2bc1f]\n\nWant another option for the weekend?",
+        "citations": null
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2771,
+      "output_tokens": 506,
+      "cache_read_input_tokens": 16656,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2732,
+  "firstParagraphMs": 2691
+}

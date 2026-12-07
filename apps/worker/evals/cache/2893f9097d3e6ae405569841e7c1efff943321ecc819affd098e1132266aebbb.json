@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_m7YWa5buK8_ExdIPqIu-mA8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Toddler story time, Georgetown Library is Saturdays at 10:30am, for Sebby's age. [link-9d337e]\n\nWant another option for this weekend?",
+        "citations": null
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2081,
+      "output_tokens": 653,
+      "cache_read_input_tokens": 17641,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 4920,
+  "firstParagraphMs": 4805
+}

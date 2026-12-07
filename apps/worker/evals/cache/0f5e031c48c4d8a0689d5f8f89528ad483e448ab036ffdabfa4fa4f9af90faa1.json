@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_xL8Wa9L9HKPExdIPuMjXkA8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"asking about swim registration opening date\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EpkFCpYFAVjVB3vJXc8nXpfI+uP+KuEXDsZRLZKyDJjZzMXMGmjAKUmoX//34CsGoucsruJWCPg7Kndp4QCrHScznNTjDWpkFNrJ05LwKRqSaSpYB6TFgJMb1SEcaBtr+wmTrlk3EpjG1LIWBhFztFVWf5TggkZO4LNg2A2SALlt74vMUrCqRv1VY7uJrJ1L5Jm2plmlNvtW6Zy66lJ04VpwwKCfWTo1pdJPqGQtdHGYnsC/eO65eFF0WYyF+awG+yxdjsdpZMxllsazbMfbEburRsTaG11GEc1t+4N+jJ/PSvJP1lRmfyiSWQTeFKzb7xiYd5duoIbG0cXxDDVsdWcG+nCpIet0jwCdxfSI8jEkSvEH0jf8fDb4Xjjy8tJuj0Wc+3J5u0KjRbrpNj3K1TRWJwh2RsmEpfFxBqm/hXYE4GE4FCmoSKGil3gyMEWSaZEBB1yTP8JjXwVNGK8w2cRotFndV9m1O2SEGNAZjOay5S/m/7DO46K0LzoqCZ9o43sJgvZY09iTlBqxp+cBwBsehTnJieLPeh07sj2SyPZC09fR6pu5sPXjTe+HtxLDKkr27fhjE7f5vlkJ3H7jelFw591i+wpdiOpVW/kA2lD7szSSyVLhr0mXudpnXSaUU1UY/ft2wSllN/FNjRHV3wzqFcP+R9CL2BLkOWRd33RdOUaa9lWKQDXB5EQ5FMfQIVMEzFikeiQdlQCha1Gg7lEvCkn0bprqnUAKU63GpCfa1UBJoJ22eQBUDUSCdm5YN1UGrpe+rA2gDFGnam3fhqDsyYaEBH0pMqT7eQkNsmzMnQw4Aq7Erc35s1/SNRuYpYWE1LE9qJDnP7uT1lofbAIHppy6u9Rhy3sc3VcXyCDuXeqoeWMjcExGfS8="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 192,
+      "cache_read_input_tokens": 2111,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 4724
+}

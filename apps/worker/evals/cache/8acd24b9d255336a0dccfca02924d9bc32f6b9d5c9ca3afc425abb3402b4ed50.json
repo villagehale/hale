@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_37wWa8mCJLKNytMP8KCv6A8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"asking for family activities on Saturday\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EoYGCoMGAVjVB3v8F2CpCDAwniHru9oSFbaRjCkANiH3Aedkzm4OK0Khiss6QZ3qVjY2XONMD88DbZemdQ7uGiKnzXY1au1qx8r1655BAMwNK/GfFxzmrcz2n7MLXnbDjkASaMZuGef3+FrOKlwZytrcdJpzjkQFpvkWe5/wDTaHoTgr2gtJMlA9qgQFrNwBx421WCqh1pHEuqj/fkojQdxV5sLlQ183GoUZrJO6ZxJu1LCZAUte0mAa2RVt40yP4yg36YC9yv+ir+BNNYXN6FYeKZvTO5A+DJhs/ErgjlW8oC/yMvIayqkfvjAukSWAt4CjtdEYv/qbNdJxQz5v4Iw+f4uX6tY6s2iFILK4019U2DwNWz7dcgn3jxzE/H0pYWh2sYYHSBUcbqTax06mpb1nFykBYz37tNaQhT1lIa2G5PGDHhMLuT74vW/t21mAwPGdVbMO2+YWZyzKUYT+jGP5QECRtmK0LfFZXy4SmOft7II4ppb8bBFl838E1qGUnKEi+9B4ugDvMLZm2Q0O/mpTKvHHQMz2kMDPd/CRKGQNWkD7i3KS2xZ3UkCAE68DxEk7W+b4y2RQ6QTA72q13QKrkUUXbTQq4EmHZHque4RZV5eLtPhfJUNBszhMd3lGZKqJx8YouBoy/GGxatsPF0IrowncWj7dwd6vA6PCrLspceOuEfwLVoenJ/0u3L3SQyHdpinvGULyOXxMIdgQSoFcdp4pRjAv2B9dV97LDBDCa3uVqd+2AOL4AW+GYRp6V5NDK75mv7JCGOUXm9PCUBfkVa4MV/l8rAyRsXqIQuoFxPXqKGKIolNFQy7TqZVyrcr19ZnD5KnftnLXgMEMCjJdQYBfHzltXTU4U/T0UrcJ2I5lFiGskguPTP9Vo9M6D1Ik2iBwcBvvSDfhz7IPwzztyUkrrTfHsWLQNZ5JILe7q4FhV7MhvfeJ9A+fWwa9XfZTV9GbCTh8DKdFrqRC4lF+ZMLEPU+Qp4t39DgiIRxV+SZa/ObrJ0QEY2f1xRiTifmk63d3L2a7"
+      }
+    ],
+    "usage": {
+      "input_tokens": 4173,
+      "output_tokens": 219,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2064
+}

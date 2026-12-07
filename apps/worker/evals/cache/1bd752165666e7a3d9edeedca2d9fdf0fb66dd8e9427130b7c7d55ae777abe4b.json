@@ -1,6 +1,6 @@
 {
   "response": {
-    "id": "msg_gem_QYQWa5jaDuSoytMPz4PLuQU",
+    "id": "msg_gem_-LsWa_mzGIeio_UPh4yQqQ4",
     "type": "message",
     "role": "assistant",
     "model": "gemini-4-hydrogen",
@@ -9,28 +9,33 @@
     "content": [
       {
         "type": "tool_use",
-        "id": "call_7674466707857029340",
+        "id": "call_16115142210472929339",
         "name": "lookup_week",
         "input": {
           "date": "2026-12-05"
         },
-        "_gemini_signature": "EoAJCv0IAVjVB3uMw5G1QTDXsxuH7x2qUhmW6b4CB3v2n+QvKRuHAqj221UOVHz5lcF6fRcTohpcKgzecUau4s8slqL60/3MjwXQAtqpLjscsGzSAnEPOaERryn+rqk5JpJCBdM0XPWMDJhLF+J7BLig5PnbMS8moisdMAVKgcVbbicILRNuUHEjd4L9CZCI5g4uxM2CQq4VakzfzxXgu/7am2BDLIQslSgb8ZMCUm2uyXvnahFD5Knagv3cGH07x4O48+Ivgo2FHySNC+PCH1zc+9tEv6NCbIHcjL+eqzZUoqWqq/i3ac7fDPpJlYzVIhyrJBXQEQmA/HhOsxt3twgvLuqC27Pap+nekqeUbXYkx6GyRMPsKmGfKYUYs/SdiuQLlOGcN2jYJuXpDmJyirkSDsDIGI8G6l2byuM71FWH4eq7OQ2DO4TrfZfW2CtWm4fTvi6obV6TFUfsuz7NiCDMQjvOEAa+0Ej2jj6QGeFpM8PuQGR5Nw367I7ch+BKAitTFIzgNdUr1o0H5Sot5+v/VcRPFERD88J7sdM85Wq+NQRNAPK4d1CFPmi2Zxb4XQGvQkldNutPRwxNicTEuEQfXTGk+wiX13CAN926iQuQOhGDUvMmN/ScHJ9MYF1OmRUX5+CSL2CIpzto3+8BC5SAMw0CUJBkb0MvhYH08h6pzf10j9mM9+6w6Yl7LA/G0/qKlDHogYXzhmFXWvIUT22gsZUljth1e6/t6FwfuAesWnBb5H5OEJI8xwOjmBFA0tZxWu1vH6xQ8E1bXpGpyQBGqslO2hR//dpm2YaIMI8u7eTzg5jtI9SEZ5RSCxaQLMVXHnzgOP0eZF+wCiIBQJzZq1s0rga8uvOsHyx7/0m+sLA8fQ8lLrFY6oXuvdOFr+J5biAPbMh7eOuFssfNozkFstmrt1Z6amCaQL0gjjTkPfQIlZgMIdpkF81WorNozKjT3WPg3aYEIUysqgXFEvIoLhCNixwPtKgpKHMsG2a2xNhL1CNnfvT7apG5dkUM7xZT50/qKwOOwfnDaM7TA04ElaWOmm/zu/QqZ/z842O4OhoemHIo4mnCgnRM76JNbDD4gd6F7gNpn1MiM07To22lTSkmQBQT6EmNcRrXzTdrZUK4nHokz1kyT2acT+0TiF53QppqpwENqPRVmpWc21+XaVtWzU78q0lGiAukwf7dMjCWJ2tJcctt3p/wp4jA11BEDNGWrQ8QPxKgKEF4y2PDYtoW4z4aA7AjCh2cEE0BmiVPm+7ofeEijWQIBodycozcncq8UwlhEBAfJC6wI9J3lE/yH6+192s50bkbUZFR/M1SXlunys9KztopAzKUq4VKkmwezZ7yH2mY8tyS7n0SX2Z6+0tngBEWRfiWvPzsk/yUe3HxGwzlAqc0hHsdeAtplVT1HZ7xJHPYZFRKYhJxN162MGfFpbkNXSMvktTLCpknBTKaEzOhgDJhY4U7bhGDMjrCGo6c39Wqfirjx/S/99TNb9eA6e1pI18KQEnunUWtEMCuXMzb7pJkDJgc04LE"
+        "_gemini_signature": "EsYICsMIAVjVB3sAG9KDn9lGtrognG+MXUaNWq/mew2yX8vATExvKPSjloNAF0UpqLIgrfUfKC8TCGdYe5Zf8lNViOwtSVb4TUyibAvGjZLpREtLvuMYA+KrFXStj77XJQXJKMvVr2sSngjtGLcA0wXLaR34Zc5UgQlDEUGpC0iGmYhq0LWJF60HKbGGlDspNfzlnmoim5a5dn/TtcDy5rriaMpku+izVqXc2dfOygm3BiKGB0ExWi2STmMsiFSm9v1X0S+mDsLUdKf+bn87U8lIoYOG/qyUip1amPznvHnPSXjZ6QpUvV3LBLG/3FXQZumS8DuU7KHSziqadUqoj/GaAxmlgjv3dTYyHzMddTC84k+rIu8BnZ7LcmrcA7cwNRGVdaipOEb62Bi1nRVZTF14jTeGXg97cA9dAo8Iu9EZ1Z6m+fYaTuLdkdYCKNyG/LPWFX1PgeqgwxP7xyqXm4+n7hwDHQFcwCDVH9dkftSYOsoUhwZHrSgI2kVDIDwiANGcf87NtwePrYiplyiy57WokN7Ju4N0M2YcAO5tJES+ZSjFRsrqYKvNFdiMeKp30tTMCLIkYUurQHAvJg8K7Zl5fEz1NYrsVW4tutRMztTijPndISRyc3L01+/2rZMYIxn7WxNalbHdwhZpaQpqDbYhzNcGoiMS/41a8sFHoTMn+Qlpcbe5t9IYJejGziy9Z3PkFNWiDKzXJhLO6K03YxnC6bzoXMy6P9kqqc6fqfi+a7ZJAsFJGW+SZFCdBizy0gcL8FLyMLMLPTotcnYQJV8TJODMEUxlGc9COsGklV8Q+gC90R6KDVAja/Tfll8izQ/nM/kbb/+Tv61NsdVcwRjQv9/E1qMcGym0Glsd8+3hei/qe6MMMtSdc0QBkORtTC/FO3rWk9TSBm3A6fIX1iL9CWz1qnyTK6fCHvzz6SnaRIu94zIEsLdksEjYHvX3uoqIN+o7mz8sRDBRMPhjq/vO/hTyFaCVGDJFqjFmiPd+M5kUh1cnn1GfBANk1IjCnx2C+/ofXrcVHSX6J4Wa9EYrGbCdtld40l4s1pUI+SOZPiDxnxMwATG1AsyRfgwCzFxbWAv27TgNDob2/w7YeYEbrVKCaovpuGtp5sHL1vSCtu/kisXNSJjlcOOangq/3RxHMvU3NIh17mPf1KZrF2Bv/Syuvs1tRq2Ob0LJ4bFEOPYZrNfb0JROj/QcXDohUXZNm8sBCbZjQn0pP2DXQgAAtzuNAFRvqtIdI0xFPoBwSNIA99kOzI7Ix8SJ9yV8/6Kj4N4gaoANSIFI9CJXeICDV/T0dFfJffAWHTF6T/zRNgy2dvwlHYemMNhJVVSiV9LcTomy7YPSoJBEMKP1PPwEbnIzVdkYRGe8ujShEKt1Tn0x07UyxNFLcJuvV3kG7HUKtWAvTaYaLqQLoFUBIjKUjAUj5Lwb5yIrEBUe2vCqWF0XUwWMPoo="
       },
       {
         "type": "tool_use",
-        "id": "call_7674466707857029793",
+        "id": "call_16115142210472930296",
         "name": "search_village",
         "input": {
           "window": "Saturday",
-          "query": "indoors toddler",
-          "date": "2026-12-05"
+          "date": "2026-12-05",
+          "query": "indoors toddler"
         }
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null
       }
     ],
     "usage": {
-      "input_tokens": 18970,
-      "output_tokens": 399,
-      "cache_read_input_tokens": 0,
+      "input_tokens": 2049,
+      "output_tokens": 322,
+      "cache_read_input_tokens": 16921,
       "cache_creation_input_tokens": 0,
       "server_tool_use": {
         "web_search_requests": 0,
@@ -38,5 +43,5 @@
       }
     }
   },
-  "elapsedMs": 17643
+  "elapsedMs": 4252
 }

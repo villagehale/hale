@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_gL8Wa8GiFcuC1sgP8IWg-Qw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"asking about weekly swim schedule\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EsUDCsIDAVjVB3sApmNiHKmUwmZYKgEVMrkUmRXp1+TFpNtErg3jxqrgxKT5YTUErMb1ltI64XAM1Og/LOpAiv6NhP7VhGAB7xe6Tu4ksHDz2ObpMXygR4aoJcHFDXV4jUtCKygTQTkhxG64X5aLn6spJeutXo/623gCXGNZ0zlX88+OBxg9n3H59e7nuDelQg2heWu+bQg5ADjM9trg1HhMGvcUKOyqXSele6qpCReADHr7PgVRLakAqocTzhA6GoBXxDX/0AMSqxdAZw68UqJj4s81THyJQTxcUIFRxqENvQR2MrmJFfDkhpMWi3PM+EC9gWZZ3l1MzgZN9KqoKfbYn4F/WOq31ReFsm4mQ/q74JIrptviYDvLR2wxoCGBs022VJ1Rbw1brEMpiShChXOCwIFt2lhdfIux52p8w7JG8T9ofwu+gj+lmlmu+HbkpfvA4Y+WavLkgdd3X/j0J4GEBHbICQw8kDqVwH97u9c4CYbcOkt+GjtfpdL1BZBb5FwTZW+Qspqoqj/ICNMzPxd8JreLQ/PfS1rX5w8WdIK8gBKejM1sd8iMAoP8vSqqpSGlrNWWID4tXSZBzNNr8CePJK7YrRjz"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 143,
+      "cache_read_input_tokens": 2112,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1487
+}
