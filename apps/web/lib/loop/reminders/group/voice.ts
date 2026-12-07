@@ -5,7 +5,7 @@ import type { ReplyLanguage } from '~/lib/channel/language';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { hasLinkShape, noteLinkGate } from '~/lib/format/link-shape';
 import { localClockFact, localDateFact } from '~/lib/loop/reminders/compose';
-import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
+import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic, modelConfigured } from '~/lib/pipeline/client';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import type { QuietShift } from './policy';
 
@@ -161,7 +161,7 @@ let shared: GroupReminderVoice | null = null;
 
 /** The production voice, or null when no model key is configured: a named absence. */
 export function sharedGroupReminderVoice(): GroupReminderVoice | null {
-  if (!process.env.ANTHROPIC_API_KEY) return null;
+  if (!modelConfigured()) return null;
   shared ??= createGroupReminderVoice(() =>
     budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, { stage: 'reminder' }),
   );

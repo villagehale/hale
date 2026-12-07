@@ -1,7 +1,11 @@
 import type { Database } from '@hale/db';
 import { extractStateClaims } from '~/lib/channel/reconcile/claims';
 import { speak } from '~/lib/channel/spoken-line';
-import { CRON_SWEEP_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
+import {
+  CRON_SWEEP_CLIENT_OPTIONS,
+  budgetedAnthropic,
+  modelConfigured,
+} from '~/lib/pipeline/client';
 import { cityOpeningFacts } from '~/lib/registration/city/context';
 import { winterCycleLabel } from '~/lib/registration/city/cycle';
 import { ownCityAskLookupKilled } from '~/lib/registration/city/flag';
@@ -102,7 +106,7 @@ async function productionLookup(
   cycleLabel: string,
   now: Date,
 ): Promise<CityLookup | null> {
-  if (!process.env.ANTHROPIC_API_KEY) return null;
+  if (!modelConfigured()) return null;
   return lookupCityRegistration(
     cityLookupDeps(
       budgetedAnthropic(CRON_SWEEP_CLIENT_OPTIONS, { stage: 'registration' }),

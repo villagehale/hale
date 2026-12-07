@@ -2,7 +2,7 @@ import type { AgentClient } from '@hale/agent';
 import { pickLane } from '@hale/agent';
 import { z } from 'zod';
 import { loadCronSkill } from '~/lib/cron/skill';
-import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
+import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic, modelConfigured } from '~/lib/pipeline/client';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import type { PlanRsvpResponse } from '../group-plan-rsvp/tally';
 
@@ -135,7 +135,7 @@ export function createGroupExperienceReader(
 }
 
 export function productionGroupExperienceReader(): GroupExperienceReader | undefined {
-  if (!process.env.ANTHROPIC_API_KEY || process.env.VOICE_DISABLED === 'true') return undefined;
+  if (!modelConfigured() || process.env.VOICE_DISABLED === 'true') return undefined;
   return createGroupExperienceReader(() =>
     budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, { stage: 'group' }),
   );

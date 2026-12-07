@@ -25,6 +25,7 @@
 
 import { LlmProviderError, createClaudeClient } from './claude-provider.mjs';
 import { createGeminiGraderClient, geminiModelId } from './gemini-grader.mjs';
+import { DEFAULT_GEMINI_RUNTIME_MODEL, createGeminiClient } from './gemini-provider.mjs';
 
 export const TASK_CLASSES = Object.freeze([
   'parent_reply',
@@ -501,7 +502,10 @@ export function withProviderFailover(primary, options) {
   };
   const fallbackBlocked = (params) => {
     const feature = serverTool(params);
-    return feature && options.fallback.provider !== 'anthropic' ? feature : null;
+    // Gemini serves web_search / web_fetch through grounding and url_context.
+    const serves =
+      options.fallback.provider === 'anthropic' || options.fallback.provider === 'gemini';
+    return feature && !serves ? feature : null;
   };
   const logSkip = (feature) => {
     logLine(options.log, {
@@ -648,7 +652,13 @@ function buildProvider(route, options, env, taskClass) {
   }
   if (route.provider === 'gemini') {
     if (taskClass !== 'eval_grader') {
-      throw new LlmProviderError('gemini is wired for eval_grader only', 'provider_not_wired');
+      return createGeminiClient({
+        env,
+        model: route.model ?? DEFAULT_GEMINI_RUNTIME_MODEL,
+        timeout: options.timeout,
+        maxRetries: options.maxRetries,
+        fetch: options.fetch,
+      });
     }
     return createGeminiGraderClient({
       env,

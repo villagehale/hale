@@ -1,5 +1,6 @@
 import type { AgentClient } from '@hale/agent';
 import type { Database, GtaRegion, SocialCategory } from '@hale/db';
+import { modelConfigured } from '~/lib/pipeline/client';
 import {
   type DiscoveryMedia,
   type DiscoveryPoll,
@@ -205,7 +206,7 @@ export async function runSocialWatchCron(
   await ensureSocialSeed(database);
   if (!socialWatchlistEnabled()) return { skipped: 'flag_off' };
   const { drizzleSocialPorts } = await import('./store');
-  const llmConfigured = Boolean(process.env.ANTHROPIC_API_KEY);
+  const llmConfigured = modelConfigured();
   let client: AgentClient | null = null;
   if (llmConfigured) client = await loadSweepClient();
   const ports = drizzleSocialPorts(database, now, {

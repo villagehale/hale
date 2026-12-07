@@ -14,8 +14,8 @@
 //   5. after the call, books the REAL `usage`, including
 //      server_tool_use.web_search_requests × $0.01.
 //
-// The ceiling is the lower of HALE_MAX_USD and --max-usd. Both unset means no cap, and
-// this module is then exactly `call()`.
+// The ceiling is the lower of HALE_MAX_USD and --max-usd. Both unset means the default
+// ceiling, DEFAULT_MAX_USD ($5 per run, VIL-952): there is no uncapped live run.
 //
 // Env:
 //   HALE_MAX_USD=2.42              the cap for the whole round, across suites
@@ -62,15 +62,18 @@ function parseUsd(raw, label) {
   return n;
 }
 
+/** The per-run ceiling when neither --max-usd nor HALE_MAX_USD is set. */
+export const DEFAULT_MAX_USD = 5;
+
 /**
  * The ceiling for this process. `--max-usd` and `HALE_MAX_USD` both count; the lower
- * one wins. Null means the cap is off.
+ * one wins. Neither set is DEFAULT_MAX_USD, never "no cap".
  */
 export function readCapUsd(argv = process.argv, env = process.env) {
   const fromFlag = parseUsd(flagValue(argv), '--max-usd');
   const fromEnv = parseUsd(env.HALE_MAX_USD, 'HALE_MAX_USD');
   const values = [fromFlag, fromEnv].filter((n) => n !== null);
-  if (values.length === 0) return null;
+  if (values.length === 0) return DEFAULT_MAX_USD;
   return Math.min(...values);
 }
 

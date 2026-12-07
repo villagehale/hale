@@ -4,7 +4,11 @@ import { matchPostalToken } from '~/lib/channel/off-domain/place';
 import { recMorningAsksOpeningDate, resolveRecMorningWhere } from '~/lib/channel/rec-morning/match';
 import { sharedRecMorningReader } from '~/lib/channel/rec-morning/read';
 import { speak } from '~/lib/channel/spoken-line';
-import { CRON_SWEEP_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
+import {
+  CRON_SWEEP_CLIENT_OPTIONS,
+  budgetedAnthropic,
+  modelConfigured,
+} from '~/lib/pipeline/client';
 import { winterCycleLabel } from '~/lib/registration/city/cycle';
 import { ownCityAskLookupKilled } from '~/lib/registration/city/flag';
 import { lookupCityRegistration } from '~/lib/registration/city/lookup';
@@ -132,7 +136,7 @@ async function unreadGap(
  * No key means the lookup is absent, and the caller says so. */
 export function intakeRegistrationLookup(): LiveCityLookup {
   return async (database, place, cycleLabel, now) => {
-    if (!process.env.ANTHROPIC_API_KEY) return null;
+    if (!modelConfigured()) return null;
     return lookupCityRegistration(
       cityLookupDeps(
         budgetedAnthropic(CRON_SWEEP_CLIENT_OPTIONS, { stage: 'registration' }),

@@ -67,7 +67,7 @@ import {
   syncConnection,
 } from '~/lib/integrations/sync';
 import { decryptTokens } from '~/lib/integrations/token-vault';
-import { budgetedAnthropic, pipelineClient } from '~/lib/pipeline/client';
+import { budgetedAnthropic, modelConfigured, pipelineClient } from '~/lib/pipeline/client';
 import {
   type FamilyChildRef,
   classifyChildEventEmail,
@@ -404,7 +404,7 @@ async function mirrorCalendarWindow(
     return emptyCalendarMirrorCounts('no_timezone');
   }
   let kidJudge: CalendarMirrorKidJudge;
-  if (process.env.ANTHROPIC_API_KEY) {
+  if (modelConfigured()) {
     kidJudge = { mode: 'model', client: kidJudgeClient(), deadline: kidJudgeDeadline };
   } else {
     console.info(
@@ -448,7 +448,7 @@ function calendarKidJudge(injected?: AgentClient):
       kidJudge: { client: AgentClient; deadline: Date };
     }
   | Record<string, never> {
-  const client = injected ?? (process.env.ANTHROPIC_API_KEY ? kidJudgeClient() : undefined);
+  const client = injected ?? (modelConfigured() ? kidJudgeClient() : undefined);
   if (!client) return {};
   return {
     kidJudge: { client, deadline: new Date(Date.now() + KID_JUDGE_SWEEP_BUDGET_MS) },
@@ -465,7 +465,7 @@ function scopeOrHold(
   database: Database,
   item: Parameters<typeof connectorItemScope>[1],
 ): ReturnType<typeof connectorItemScope> {
-  if (!process.env.ANTHROPIC_API_KEY) {
+  if (!modelConfigured()) {
     console.info(
       { familyId: item.familyId, source: item.source },
       'connector scope: no kid judge, not surfaced',

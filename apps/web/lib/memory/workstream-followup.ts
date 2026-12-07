@@ -28,7 +28,7 @@ import { loadCronSkill } from '~/lib/cron/skill';
 import { DEFAULT_TIMEZONE } from '~/lib/format/datetime';
 import { gsmSafe } from '~/lib/loop/templates/weekly-plan/core';
 import { postOpsSlack } from '~/lib/monitoring/ops-slack';
-import { budgetedAnthropic } from '~/lib/pipeline/client';
+import { budgetedAnthropic, modelConfigured } from '~/lib/pipeline/client';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import { addCalendarDays, formatLocalDate, localDateParts, timezoneOffsetMs } from './period';
 import { isoWeekdayIndex, localDate, localWeekday, workstreamLanguage } from './workstream-time';
@@ -82,8 +82,7 @@ export type WorkstreamComposeResult = { ok: true; body: string } | { ok: false; 
 
 /** Placeholder keys are not a client. A missing key is the same absence. */
 export function workstreamFollowupClient(): AgentClient | null {
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key?.startsWith('sk-')) return null;
+  if (!modelConfigured('background_classify_extract')) return null;
   return budgetedAnthropic({ timeout: 20_000, maxRetries: 0 }, { stage: 'memory_infer' });
 }
 
