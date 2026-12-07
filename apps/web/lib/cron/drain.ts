@@ -702,6 +702,19 @@ function familyIdOfJob(data: unknown): string | null {
   return typeof raw === 'string' && JOB_FAMILY_ID.test(raw) ? raw : null;
 }
 
+const DEFERRAL_NAMES = new Set(['TurnDeferred', 'LinqIntakeTurnDeferred']);
+
+/**
+ * A turn the drain will re-drive. The name is the class; the reason is the enum
+ * the router already chose. Importing those classes would cycle this file through
+ * the router, so the check is the name and a token.
+ */
+function deferralReason(err: unknown): string | null {
+  if (!(err instanceof Error) || !DEFERRAL_NAMES.has(err.name)) return null;
+  const reason = (err as { reason?: unknown }).reason;
+  return typeof reason === 'string' && /^[a-z][a-z0-9_]{0,40}$/.test(reason) ? reason : err.name;
+}
+
 function describeThrown(err: unknown): {
   name: string;
   message: string;
@@ -766,6 +779,19 @@ async function settleJob(
   } catch (err) {
     summary.failed += 1;
     const failure = describeThrown(err);
+    const deferred = deferralReason(err);
+    // Fail the job so pg-boss redelivers it. Do not complete it: that would drop
+    // the turn. A deferral is the retry, so it is not an error and not an
+    // $exception — TurnDeferred is not an Error-named class, and thrownCause
+    // used to file it as drain/unclassified.
+    if (deferred) {
+      deps.log.info(
+        { queue, jobId: job.id, deferred },
+        'drain: turn deferred — failing job for retry',
+      );
+      await deps.boss.fail(queue, job.id, failure);
+      return;
+    }
     deps.log.error({ queue, jobId: job.id, err: failure }, 'drain: handler threw — failing job');
     const cause = thrownCause(err);
     await captureAgentError({

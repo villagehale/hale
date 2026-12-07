@@ -6,6 +6,7 @@ import { captureSafeException } from './exceptions';
 import { errorTrackingEnabled, productEventsEnabled } from './flags';
 import { hashTelemetryId, posthogIdSalt } from './identity';
 import { productClient, projectClient } from './posthog-node';
+import { captureCanaryHealth, reasonToken, retriedTurnReason } from './server-capture';
 
 /**
  * Launch product + error events. Fire-and-forget: a caller must never await this on
@@ -213,26 +214,31 @@ export async function captureErrorEventAsync(input: ProductEventInput): Promise<
   }
   const chatHash = input.chatId ? hashTelemetryId(input.chatId) : null;
   const isCanary = input.familyId ? await familyIsCanary(input.familyId) : false;
+  const reason = reasonToken(input.properties?.reason ?? input.properties?.stage ?? input.event);
+  // A canary failure is the probe's signal, not a Prod issue. No turn_failed
+  // event and no Hale_* $exception — those are what error tracking groups.
+  if (isCanary) {
+    await captureCanaryHealth({ distinctId: ids.distinctId, lane: input.event, reason });
+    return 'sent';
+  }
   const outcome = await send(
     client,
     input.event,
     ids.distinctId,
     input.properties ?? {},
     groupsFor(ids.familyHash, chatHash),
-    isCanary,
+    false,
   );
-  const synthetic = new Error('redacted');
-  synthetic.name = `Hale_${input.event}`;
-  void captureSafeException(
-    synthetic,
-    ids.distinctId,
-    {
+  // A deferral the drain will retry is a rate, not Hale_turn_failed.
+  if (!(input.event === 'turn_failed' && retriedTurnReason(reason))) {
+    const synthetic = new Error('redacted');
+    synthetic.name = `Hale_${input.event}`;
+    await captureSafeException(synthetic, ids.distinctId, {
       hale_surface: 'agent',
       stage: input.event,
-      code: String(input.properties?.stage ?? input.properties?.reason ?? input.event),
-    },
-    { canary: isCanary },
-  );
+      code: reason,
+    });
+  }
   return outcome;
 }
 

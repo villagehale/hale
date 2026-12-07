@@ -10,7 +10,7 @@ import { familyIsCanary } from './canary-tag';
 import { type AnalyticsEvent, buildEvent } from './events';
 import { type ExceptionContext, captureSafeException } from './exceptions';
 import { errorTrackingEnabled, posthogWebEnabled } from './flags';
-import { productClient, projectTracingEnabled } from './posthog-node';
+import { productClient, projectClient, projectTracingEnabled } from './posthog-node';
 
 /**
  * Server-side analytics capture for the paths a client hook can't reach.
@@ -581,6 +581,61 @@ export function resetAgentErrorDedupeForTests(): void {
   pagerOverride = null;
 }
 
+/**
+ * Reasons a coach turn throws so the drain will run it again. They are not a
+ * finished failure: the parent is still going to get the reply. `model_unanswered`
+ * is absent because a terminal turn uses that same reason.
+ */
+const RETRIED_TURN_REASONS = new Set([
+  'claim_read_failed',
+  'model_unreachable',
+  'model_failed',
+  'turn_timeout',
+  'moment_unwritten',
+  'side_claim_held',
+]);
+
+export function retriedTurnReason(reason: string): boolean {
+  return RETRIED_TURN_REASONS.has(reason);
+}
+
+const REASON_TOKEN = /^[a-z][a-z0-9_]{0,39}$/;
+
+export function reasonToken(value: unknown): string {
+  return typeof value === 'string' && REASON_TOKEN.test(value) ? value : 'unclassified';
+}
+
+/**
+ * The canary's own signal. Not an $exception: PostHog error tracking treats
+ * `$exception` as a Prod issue even when the event also says `canary: true`.
+ */
+export async function captureCanaryHealth(input: {
+  distinctId: string;
+  lane: string;
+  reason: string;
+}): Promise<void> {
+  try {
+    const client = (keyOrNull() ? productClient() : null) ?? projectClient();
+    if (!client) return;
+    const safe = buildEvent('canary_health', {
+      lane: reasonToken(input.lane),
+      reason: reasonToken(input.reason),
+      canary: true,
+    });
+    client.capture({
+      distinctId: input.distinctId,
+      event: safe.event,
+      properties: safe.properties,
+    });
+    await client.flush();
+  } catch (err) {
+    console.warn('analytics: canary health report failed', {
+      lane: reasonToken(input.lane),
+      err: err instanceof Error ? err.name : 'unknown',
+    });
+  }
+}
+
 function incidentKey(name: string, incidentId: string | undefined): string | null {
   if (!incidentId) return null;
   const token = INCIDENT_TOKEN.test(incidentId) ? incidentId : hashFamilyId(incidentId);
@@ -651,11 +706,16 @@ export async function captureAgentError(error: AgentError): Promise<CaptureOutco
   const isCanary =
     error.familyId && agentReportWillSend() ? await familyIsCanary(error.familyId) : false;
   const extras = canaryCaptureExtras(isCanary, distinctId);
+  const reason = classOf(error);
+  const retried = error.lane === 'coach' && retriedTurnReason(reason);
   // The same failure, also as an $exception. The name and fingerprint carry the
   // cause (`AgentError_coach_apology_sent`), and the value is `coach/apology_sent`.
   // A synthetic error, so the stack is this reporter's and the message stays `redacted`.
-  const reported = reportAgentException(error, distinctId, isCanary);
-  const paged = pageParentFacing(error);
+  // A canary is not a Prod issue. A retried coach deferral is not one either: the
+  // job goes back on the queue, and the product event below is the rate.
+  const reported =
+    isCanary || retried ? Promise.resolve() : reportAgentException(error, distinctId, isCanary);
+  const paged = isCanary || retried ? Promise.resolve() : pageParentFacing(error);
   try {
     const outcome = await captureServerEvent(
       event,
@@ -663,6 +723,9 @@ export async function captureAgentError(error: AgentError): Promise<CaptureOutco
       { ...properties, ...extras.event },
       extras.set ? { set: extras.set } : {},
     );
+    if (isCanary) {
+      await captureCanaryHealth({ distinctId, lane: error.lane, reason });
+    }
     await Promise.all([reported, paged]);
     return outcome;
   } catch (err) {

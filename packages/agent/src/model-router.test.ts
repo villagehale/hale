@@ -1,3 +1,4 @@
+import Anthropic from '@anthropic-ai/sdk';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   TASK_CLASSES,
@@ -168,23 +169,30 @@ describe('triage_relevance stays unwired', () => {
 });
 
 describe('failover', () => {
-  it('names billing, 403, 429, 5xx, and timeouts, and leaves a plain 400 or 401 alone', () => {
+  it('names billing, 400, 403, 429, 5xx, timeouts, and credit or quota, and leaves a 401 or a caller abort alone', () => {
     expect(isFailoverError(fail(402, 'billing_error'))).toBe(true);
     expect(isFailoverError(fail(403, 'permission_error'))).toBe(true);
     expect(isFailoverError(fail(429, 'rate_limit_error'))).toBe(true);
     expect(isFailoverError(fail(500, 'api_error'))).toBe(true);
+    expect(isFailoverError(fail(503, 'api_error'))).toBe(true);
     expect(isFailoverError(fail(529, 'overloaded_error'))).toBe(true);
-    expect(isFailoverError(fail(400, 'invalid_request_error', 'schema'))).toBe(false);
+    expect(isFailoverError(fail(400, 'invalid_request_error', 'schema'))).toBe(true);
     expect(
       isFailoverError(fail(400, 'invalid_request_error', 'Your credit balance is too low')),
     ).toBe(true);
+    expect(isFailoverError(Object.assign(new Error('quota exceeded'), {}))).toBe(true);
     expect(isFailoverError(fail(401, 'authentication_error'))).toBe(false);
+    expect(
+      isFailoverError(Object.assign(new Error('missing key'), { name: 'LlmProviderError' })),
+    ).toBe(false);
     expect(
       isFailoverError(Object.assign(new Error('timed out'), { name: 'APIConnectionTimeoutError' })),
     ).toBe(true);
     expect(isFailoverError(Object.assign(new Error('stop'), { name: 'APIUserAbortError' }))).toBe(
       false,
     );
+    expect(isFailoverError(new Anthropic.APIConnectionTimeoutError())).toBe(true);
+    expect(isFailoverError(new Anthropic.APIUserAbortError())).toBe(false);
   });
 
   it('retries the same turn on the fallback and logs the class and provider', async () => {
@@ -437,6 +445,132 @@ describe('failover', () => {
   });
 });
 
+describe('one failover, then stop', () => {
+  it('a quota error on both providers is two calls, not a loop', async () => {
+    let calls = 0;
+    const wrapped = withProviderFailover(
+      {
+        messages: {
+          create: async () => {
+            calls += 1;
+            throw fail(429, 'rate_limit_error', 'enforced spend limit');
+          },
+        },
+      },
+      {
+        taskClass: 'background_classify_extract',
+        from: 'gemini',
+        fallback: { provider: 'bedrock', model: 'claude-haiku-5-5' },
+        log: () => {},
+        buildFallback: () => ({
+          messages: {
+            create: async () => {
+              calls += 1;
+              throw fail(429, 'rate_limit_error', 'quota exceeded');
+            },
+          },
+        }),
+      },
+    );
+    await expect(
+      quiet(() => wrapped.messages.create({ model: 'claude-haiku-5-5' })),
+    ).rejects.toMatchObject({ status: 429 });
+    expect(calls).toBe(2);
+  });
+});
+
+describe('stream failover does not double-send', () => {
+  it.each([
+    ['timeout', Object.assign(new Error('timed out'), { name: 'APIConnectionTimeoutError' })],
+    ['5xx', fail(503, 'api_error')],
+    ['400', fail(400, 'invalid_request_error', 'schema')],
+    ['credit', fail(400, 'invalid_request_error', 'credit balance too low')],
+  ])('a %s before any event is one fallback reply', async (_label, error) => {
+    let fallback = 0;
+    const wrapped = withProviderFailover(
+      {
+        messages: {
+          create: async () => {
+            throw new Error('not used');
+          },
+          stream: () => streamThatRejects(error),
+        },
+      },
+      {
+        taskClass: 'parent_reply',
+        from: 'gemini',
+        fallback: { provider: 'bedrock', model: 'claude-haiku-5-5' },
+        log: () => {},
+        buildFallback: () => ({
+          messages: {
+            create: async () => {
+              throw new Error('not used');
+            },
+            stream: () => {
+              fallback += 1;
+              return streamOf([TEXT], {
+                text: 'from-fallback',
+                content: [{ type: 'text', text: 'from-fallback' }],
+              });
+            },
+          },
+        }),
+      },
+    );
+    const stream = wrapped.messages.stream({ model: 'claude-sonnet-5-5' });
+    const events: unknown[] = [];
+    await quiet(async () => {
+      for await (const event of stream) events.push(event);
+    });
+    expect(fallback).toBe(1);
+    expect(events).toEqual([TEXT]);
+    const message = (await stream.finalMessage()) as { text: string };
+    expect(message.text).toBe('from-fallback');
+  });
+
+  it('text already pushed is not followed by the other provider', async () => {
+    let fallback = 0;
+    const wrapped = withProviderFailover(
+      {
+        messages: {
+          create: async () => {
+            throw new Error('not used');
+          },
+          stream: () => streamThatRejects(fail(503, 'api_error'), [TEXT]),
+        },
+      },
+      {
+        taskClass: 'parent_reply',
+        from: 'gemini',
+        fallback: { provider: 'bedrock', model: 'claude-haiku-5-5' },
+        log: () => {},
+        buildFallback: () => {
+          fallback += 1;
+          return {
+            messages: {
+              create: async () => {
+                throw new Error('not used');
+              },
+              stream: () => streamOf([], { text: 'second' }),
+            },
+          };
+        },
+      },
+    );
+    const stream = wrapped.messages.stream({ model: 'claude-sonnet-5-5' });
+    const events: unknown[] = [];
+    await quiet(async () => {
+      await expect(
+        (async () => {
+          for await (const event of stream) events.push(event);
+        })(),
+      ).rejects.toMatchObject({ status: 503 });
+    });
+    expect(events).toEqual([TEXT]);
+    expect(fallback).toBe(0);
+  });
+});
+
 describe('circuit breaker', () => {
   function wrapped(options: {
     failTimes: number;
@@ -621,6 +755,176 @@ describe('createRoutedClient', () => {
     expect(message.content[0]?.text).toBe('hi');
     expect(message.model).toBe('gemini-4-carbon');
     expect(urls[0]).toContain('/models/gemini-4-carbon:generateContent');
+    expect(
+      (message as { [key: symbol]: { provider: string } })[Symbol.for('hale.servedRoute')],
+    ).toMatchObject({
+      provider: 'gemini',
+      model: 'gemini-4-carbon',
+    });
+  });
+
+  it('fails a claim-read Gemini timeout, 5xx, 400, and quota over to Bedrock once', async () => {
+    const cases = [
+      { status: 503, body: { error: { message: 'unavailable' } } },
+      { status: 400, body: { error: { message: 'schema' } } },
+      { status: 400, body: { error: { message: 'Your credit balance is too low' } } },
+      { status: 429, body: { error: { message: 'quota exceeded' } } },
+    ];
+    for (const failure of cases) {
+      resetProviderCircuits();
+      const hosts: string[] = [];
+      const client = createRoutedClient({
+        taskClass: 'background_classify_extract',
+        timeout: 1000,
+        maxRetries: 0,
+        env: {
+          MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'gemini:gemini-3.8-flash',
+          GEMINI_API_KEY: 'AQ.test',
+          BEDROCK_AWS_REGION: 'us-east-1',
+          BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
+          BEDROCK_AWS_SECRET_ACCESS_KEY: 'secret',
+        },
+        fetch: (async (url: string | URL | Request) => {
+          const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+          hosts.push(new URL(href).host);
+          if (href.includes('generativelanguage.googleapis.com')) {
+            return new Response(JSON.stringify(failure.body), {
+              status: failure.status,
+              headers: { 'content-type': 'application/json' },
+            });
+          }
+          return new Response(
+            JSON.stringify({ ...MESSAGE, model: 'us.anthropic.claude-haiku-5-5' }),
+            {
+              status: 200,
+              headers: { 'content-type': 'application/json' },
+            },
+          );
+        }) as typeof fetch,
+      });
+      const message = (await quiet(() =>
+        client.messages.create({
+          model: 'claude-haiku-5-5',
+          max_tokens: 32,
+          messages: [{ role: 'user', content: 'read' }],
+        }),
+      )) as unknown as { model: string; [key: symbol]: { provider: string; model: string } };
+      expect(hosts.map((host) => host.split('.')[0])).toEqual([
+        'generativelanguage',
+        'bedrock-runtime',
+      ]);
+      expect(message[Symbol.for('hale.servedRoute')]).toMatchObject({ provider: 'bedrock' });
+      expect(message.model).toBe('us.anthropic.claude-haiku-5-5');
+    }
+  });
+
+  it('keeps the Gemini error when Bedrock refuses the model', async () => {
+    resetProviderCircuits();
+    const hosts: string[] = [];
+    const client = createRoutedClient({
+      taskClass: 'background_classify_extract',
+      timeout: 1000,
+      maxRetries: 0,
+      env: {
+        MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'gemini:gemini-3.8-flash',
+        GEMINI_API_KEY: 'AQ.test',
+        BEDROCK_AWS_REGION: 'us-east-1',
+        BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
+        BEDROCK_AWS_SECRET_ACCESS_KEY: 'secret',
+      },
+      fetch: (async (url: string | URL | Request) => {
+        const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+        hosts.push(new URL(href).host);
+        const status = href.includes('generativelanguage.googleapis.com') ? 503 : 403;
+        return new Response(JSON.stringify({ error: { message: 'no access' } }), {
+          status,
+          headers: { 'content-type': 'application/json' },
+        });
+      }) as typeof fetch,
+    });
+    await expect(
+      quiet(() =>
+        client.messages.create({
+          model: 'claude-haiku-5-5',
+          max_tokens: 8,
+          messages: [{ role: 'user', content: 'read' }],
+        }),
+      ),
+    ).rejects.toMatchObject({ status: 503 });
+    expect(hosts.map((host) => host.split('.')[0])).toEqual([
+      'generativelanguage',
+      'bedrock-runtime',
+    ]);
+  });
+
+  it('keeps the Gemini error when Bedrock is not configured', async () => {
+    const client = createRoutedClient({
+      taskClass: 'background_classify_extract',
+      timeout: 1000,
+      maxRetries: 0,
+      env: {
+        MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'gemini:gemini-3.8-flash',
+        GEMINI_API_KEY: 'AQ.test',
+      },
+      fetch: (async () =>
+        new Response(JSON.stringify({ error: { message: 'unavailable' } }), {
+          status: 503,
+          headers: { 'content-type': 'application/json' },
+        })) as typeof fetch,
+    });
+    await expect(
+      quiet(() =>
+        client.messages.create({
+          model: 'claude-haiku-5-5',
+          max_tokens: 8,
+          messages: [{ role: 'user', content: 'read' }],
+        }),
+      ),
+    ).rejects.toMatchObject({ status: 503 });
+  });
+
+  it('a claim-read Gemini timeout fails over to Bedrock before the budget is gone', async () => {
+    const hosts: string[] = [];
+    const client = createRoutedClient({
+      taskClass: 'background_classify_extract',
+      timeout: 200,
+      maxRetries: 0,
+      env: {
+        MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'gemini:gemini-3.8-flash',
+        GEMINI_API_KEY: 'AQ.test',
+        BEDROCK_AWS_REGION: 'us-east-1',
+        BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
+        BEDROCK_AWS_SECRET_ACCESS_KEY: 'secret',
+      },
+      fetch: (async (url: string | URL | Request, init?: { signal?: AbortSignal }) => {
+        const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+        hosts.push(new URL(href).host);
+        if (href.includes('generativelanguage.googleapis.com')) {
+          await new Promise((_resolve, reject) => {
+            const abort = () => {
+              const err = new Error('aborted');
+              err.name = 'AbortError';
+              reject(err);
+            };
+            if (init?.signal?.aborted) abort();
+            else init?.signal?.addEventListener('abort', abort, { once: true });
+          });
+        }
+        return new Response(JSON.stringify(MESSAGE), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }) as typeof fetch,
+    });
+    await quiet(() =>
+      client.messages.create({
+        model: 'claude-haiku-5-5',
+        max_tokens: 8,
+        messages: [{ role: 'user', content: 'read' }],
+      }),
+    );
+    expect(hosts[0]).toContain('generativelanguage.googleapis.com');
+    expect(hosts[1]).toContain('bedrock');
   });
 
   it('names the OpenAI-compatible slot and does not call it', () => {

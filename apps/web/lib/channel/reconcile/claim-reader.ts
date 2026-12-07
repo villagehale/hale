@@ -56,11 +56,12 @@ export const CLAIM_READ_MIN_BUDGET_MS = 5_000;
 /** Time the router keeps back so the send after a read can finish. */
 export const CLAIM_READ_SEND_RESERVE_MS = 10_000;
 /**
- * A read the turn can no longer fund (VIL-936). Short, and run with thinking
- * off, so it finishes inside the tail the deadline still allows. Above the
- * floor, and equal to the claim-read client's own timeout.
+ * A read the turn can no longer fund (VIL-936). Run with thinking off, inside
+ * the tail the deadline still allows. Two provider attempts (7s, then the other
+ * provider's 7s) fit. One 7s timeout still leaves the 5s floor, so the reader's
+ * own retry runs when the router did not already spend the second attempt.
  */
-export const CLAIM_READ_FRESH_BUDGET_MS = 12_000;
+export const CLAIM_READ_FRESH_BUDGET_MS = 15_000;
 /** Code points. A longer body is not read at all: a cut body would fail open. */
 export const CLAIM_READ_MAX_BODY_CHARS = 8_000;
 /** Code points. Inbound is context only, so a longer one is cut. */

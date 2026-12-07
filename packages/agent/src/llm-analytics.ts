@@ -156,9 +156,46 @@ export function serializeAiOutput(result: { content?: unknown } | null): Array<{
   return [{ role: 'assistant', content: redactLlmPiiDeep(result?.content ?? '') }];
 }
 
+/** Stamped by the router on the message or the error. The request model is the lane id. */
+const SERVED_ROUTE = Symbol.for('hale.servedRoute');
+
+function providerForModel(model: string): string {
+  if (model.startsWith('gemini')) return 'gemini';
+  if (/^(us|ca|eu|au|jp|global)\.anthropic\./.test(model)) return 'bedrock';
+  if (model.includes('/')) return 'gateway';
+  return 'anthropic';
+}
+
+/**
+ * The provider and model that actually ran. A stamp wins. Otherwise the echoed
+ * response model, then the model the caller asked for.
+ */
+export function generationRoute(
+  value: unknown,
+  requestedModel: string,
+): { provider: string; model: string } {
+  if (value && typeof value === 'object') {
+    const served = (value as { [SERVED_ROUTE]?: { provider?: unknown; model?: unknown } })[
+      SERVED_ROUTE
+    ];
+    if (served && typeof served.provider === 'string') {
+      const model =
+        typeof served.model === 'string' && served.model ? served.model : requestedModel;
+      return { provider: served.provider, model };
+    }
+    const echoed = (value as { model?: unknown }).model;
+    if (typeof echoed === 'string' && echoed) {
+      return { provider: providerForModel(echoed), model: echoed };
+    }
+  }
+  return { provider: providerForModel(requestedModel), model: requestedModel };
+}
+
 export function buildGenerationProperties(input: {
   ctx: LlmTraceContext;
   model: string;
+  /** The provider that served the call. Omitted, the historical Anthropic label. */
+  provider?: string;
   latencyMs: number;
   usage?: Usage | null;
   stopReason?: string | null;
@@ -173,7 +210,7 @@ export function buildGenerationProperties(input: {
   const stage = ctx.stage ?? 'unattributed';
   const env = ctx.env ?? llmDeployEnv();
   const props: Record<string, unknown> = {
-    $ai_provider: 'anthropic',
+    $ai_provider: input.provider ?? 'anthropic',
     $ai_model: input.model,
     $ai_latency: input.latencyMs / 1000,
     $ai_trace_id: ctx.traceId ?? randomUUID(),

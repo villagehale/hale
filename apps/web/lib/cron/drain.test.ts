@@ -599,6 +599,52 @@ describe('drainHotQueues', () => {
     });
   });
 
+  it('fails a deferred turn for retry without an error log or an exception', async () => {
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', 'phc_product');
+    vi.stubEnv('POSTHOG_PROJECT_API_KEY', 'phc_project');
+    vi.stubEnv('POSTHOG_ERROR_TRACKING_ENABLED', 'true');
+    vi.stubEnv('POSTHOG_HOST', 'https://ph.example.com');
+    resetPosthogClientsForTests();
+    resetAgentErrorDedupeForTests();
+    const fetchMock = vi.fn(
+      async (_input: RequestInfo | URL, _init?: RequestInit) => new Response('{}', { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const deferred = new Error('channel router: turn deferred (claim_read_failed)');
+      deferred.name = 'TurnDeferred';
+      (deferred as Error & { reason: string }).reason = 'claim_read_failed';
+      const { boss, failed, completed } = makeFakeBoss({
+        [EVENTS]: [{ id: 'e1', data: validIngested() }],
+      });
+      const deps = makeDeps(boss, {
+        runOrchestrator: vi.fn(async () => {
+          throw deferred;
+        }),
+      });
+
+      const summary = await drainHotQueues(deps);
+
+      expect(failed(EVENTS)).toEqual(['e1']);
+      expect(completed(EVENTS)).toEqual([]);
+      expect(summary.failed).toBe(1);
+      expect(deps.log.error).not.toHaveBeenCalled();
+      expect(deps.log.info).toHaveBeenCalledWith(
+        expect.objectContaining({ deferred: 'claim_read_failed', jobId: 'e1' }),
+        'drain: turn deferred — failing job for retry',
+      );
+      const bodies = fetchMock.mock.calls.map((call) => JSON.stringify(call[1] ?? ''));
+      expect(bodies.join('\n')).not.toContain('$exception');
+      expect(bodies.join('\n')).not.toContain('unclassified');
+    } finally {
+      await flushPosthog();
+      resetPosthogClientsForTests();
+      resetAgentErrorDedupeForTests();
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('reports a duplicate-key failure as one exception with the SQLSTATE and no message', async () => {
     vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', '');
     vi.stubEnv('POSTHOG_PROJECT_API_KEY', 'phc_project');
