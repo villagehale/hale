@@ -2,17 +2,9 @@
 
 Read by Devin Review and by every agent that reviews a pull request here.
 
-**What is severe: the hard rules in `CLAUDE.md`.** Read them before reviewing:
-- privacy and teen data;
-- consent before any autonomous action;
-- two-parent consent;
-- the immutable audit row;
-- spending caps;
-- additive migrations;
-- prompts loaded by name;
-- named outcomes for an absent dependency.
+**What is severe:** a change that weakens privacy or teen redaction, consent before an autonomous action, two-parent consent, the append-only audit trail, spending-cap coverage, prompts loaded by name, or a named outcome when a dependency is absent. `CLAUDE.md` is the one-line legend for `hard rule #N`. The code each comment cites is the rule. Treat as severe any change that weakens one of them, and any new path that bypasses that code.
 
-Treat as severe any change that weakens one of them, and any new path that bypasses the code enforcing one. The code's own comments say how each rule is enforced. **This repository is public:** flag any real name, phone number, email or id in code, fixtures, PR text or commit messages.
+**This repository is public:** flag any real name, phone number, email, or id in code, fixtures, PR text, or commit messages.
 
 ## Intended: don't flag these as bugs
 

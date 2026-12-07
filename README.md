@@ -1,18 +1,18 @@
 # Hale
 
-Passive, event-driven, multi-agent household AI assistant for families, across every stage of childhood (0–18). Hale ingests a family's data streams (email, calendar, photos), classifies events, drafts actions in the family's voice, verifies them through an independent reviewer agent, and executes routine work autonomously. Parents receive a daily digest of work done on their behalf.
+A planner for a child's year. The parent opens the thread. Hale does not text first. It recommends and prepares. The web app is the receipts surface: approvals, the audit trail, and settings.
 
-**Status:** Foundation scaffold. See `docs/superpowers/specs/` for the design spec.
+**Status:** the current design is the Linear document "Product direction 2026-09-21". `docs/superpowers/specs/` is the pre-pivot spec.
 
 ## Architecture
 
-The web app and the worker package share a Postgres database. The worker package is library code the Vercel drain imports:
+The web app and the worker share a Postgres database. The worker is library code the web app's cron drain imports:
 
-- **`apps/web`** — Next.js 15 app (UI + thin API + webhook receivers) → deployed to Vercel
-- **`apps/worker`** — Agent runtime + executors, imported by the Vercel `/api/cron/drain` function (yul1)
-- **Postgres** — Supabase Toronto region
+- **`apps/web`** — Next.js app (receipts, API, webhooks), deployed to Vercel
+- **`apps/worker`** — agent runtime and executors, imported by the Vercel `/api/cron/drain` function (yul1)
+- **Postgres** — Supabase, Toronto (`ca-central-1`)
 
-Agent runtime is **Claude Agent SDK** with 5 specialized agents (Classifier, Drafter, Coach, Reviewer, Memory Inferencer) and 3 deterministic services (Orchestrator, Memory Writer, Executor).
+The model client is the raw `@anthropic-ai/sdk`.
 
 ## Repository layout
 
@@ -20,18 +20,16 @@ Agent runtime is **Claude Agent SDK** with 5 specialized agents (Classifier, Dra
 hale/
 ├── apps/
 │   ├── web/                      Next.js app
-│   └── worker/                   Agent Worker service
+│   ├── worker/                   Agent runtime
+│   └── site/                     Marketing site
 ├── packages/
+│   ├── agent/                    Model client and runtime skills
 │   ├── db/                       Drizzle schema + migrations
-│   ├── types/                    Shared TypeScript types
-│   ├── memory/                   Family memory graph helpers
-│   ├── compliance/               PIPEDA / Law 25 audit helpers
-│   └── tools-contracts/          Tool I/O schemas (Zod)
+│   ├── flags/                    Feature flags
+│   ├── tools-contracts/          Tool I/O schemas
+│   └── types/                    Shared types
 ├── docs/
-│   ├── superpowers/specs/        Design docs
-│   ├── architecture/             ADRs
-│   └── compliance/               PIA documents
-└── infra/                        Deployment configs (Vercel, Supabase)
+└── infra/                        Deployment configs
 ```
 
 ## Development
