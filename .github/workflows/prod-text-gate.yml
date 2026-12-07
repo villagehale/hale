@@ -1,24 +1,32 @@
 # Production text gate (VIL-696).
 #
-# Vercel builds a production deployment on every main merge and, until a
-# Deployment Check is required, aliases it straight onto the parent domain.
-# This workflow is that check. It runs when the candidate deployment is ready
-# and not yet aliased, asks THAT deployment to take one synthetic canary turn
-# (webhook, enqueue, drain, answer), and reports a commit status. Vercel moves
-# the production domains only after the status succeeds. A failure leaves the
-# previous deployment serving. This file never aliases and never rolls a
-# deployment back.
+# Vercel builds a production deployment on every main merge and, with the
+# Deployment Check required, holds the parent domain until the commit status
+# below succeeds. This workflow is that check. It does not alias and it does
+# not roll a deployment back.
 #
-# repository_dispatch workflows run from the default branch. The file has to be
-# on main before Vercel can be told to require the status. Require it only
-# after that, or every production deploy waits on a status nothing writes.
+# `vercel.deployment.pending` runs while the build is still going and sets the
+# status to pending, so a success left by an earlier deployment of this SHA
+# cannot satisfy the check for the new one. `vercel.deployment.ready` probes
+# THAT deployment. A build that errors or is canceled is a failure.
+#
+# repository_dispatch runs the workflow file from the default branch. The
+# checkout is that same revision. The candidate is judged over HTTP; checking
+# out the candidate SHA would run an older copy of this script.
 #
 # The status context the project setting must name, exactly:
 #   Vercel - hale-web: prod-text-gate (production)
 #
-# Recovery after a failed check: re-run the failed jobs on that run. The
-# status action reports on the deployment's commit only from this event.
-# There is no separate manual run, because that run cannot update the status.
+# The script writes that status. Do not put the Vercel status action back:
+# with more than one job it grades the first job in the run, and a green
+# receipt job reported success after the probe had failed.
+# A skipped or cancelled production check is a failure. A preview event does
+# not run this job and does not set the status. An older run cannot overwrite
+# a newer status.
+#
+# Recovery after a failed probe: re-run the failed jobs on that run. That
+# probes the same deployment again. The only way to skip the gate is
+# .github/workflows/prod-break-glass.yml.
 #
 # Secrets (Actions → Secrets and variables → Actions). Names only:
 #   CRON_SECRET
@@ -37,10 +45,13 @@ name: Prod text gate
 on:
   repository_dispatch:
     types:
+      - vercel.deployment.pending
       - vercel.deployment.ready
+      - vercel.deployment.error
+      - vercel.deployment.canceled
+      - vercel.deployment.failed
 
 permissions:
-  actions: read
   contents: read
   statuses: write
   issues: write
@@ -51,18 +62,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Prints the names a skipped check job would have filtered on. No status.
-  receipt:
-    name: receipt
-    if: github.event_name == 'repository_dispatch'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Name the deployment
-        run: |
-          echo "project=${{ github.event.client_payload.project.name }}"
-          echo "environment=${{ github.event.client_payload.environment }}"
-          echo "target=${{ github.event.client_payload.target }}"
-
   check:
     name: check
     if: >
@@ -73,21 +72,38 @@ jobs:
       )
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GIT_SHA: ${{ github.event.client_payload.git.sha || github.sha }}
+      DEPLOYMENT_ID: ${{ github.event.client_payload.deployment.id }}
+      RUN_ID: ${{ github.run_id }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      GATE_PROJECT: ${{ github.event.client_payload.project.name }}
+      GATE_ENVIRONMENT: ${{ github.event.client_payload.environment }}
+      GATE_TARGET: ${{ github.event.client_payload.target }}
+      DEPLOYMENT_URL: ${{ github.event.client_payload.url }}
     steps:
-      # Pending now, success or failure in the post step, from this job's conclusions.
-      - name: Tell Vercel the check started
-        if: github.event_name == 'repository_dispatch'
-        uses: vercel/repository-dispatch/actions/status@v1
-        with:
-          name: 'Vercel - hale-web: prod-text-gate (production)'
+      - name: Name the deployment
+        run: |
+          echo "action=${{ github.event.action }}"
+          echo "project=${{ github.event.client_payload.project.name }}"
+          echo "environment=${{ github.event.client_payload.environment }}"
+          echo "target=${{ github.event.client_payload.target }}"
+          echo "deployment=${{ github.event.client_payload.deployment.id }}"
 
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.client_payload.git.sha || github.sha }}
+
+      - name: Mark the check pending
+        run: node .github/scripts/prod-text-gate.mjs --status start
+
+      - name: The probe has not run
+        if: success() && github.event.action == 'vercel.deployment.pending'
+        run: echo "The probe has not run. This run does not alias production." >> "$GITHUB_STEP_SUMMARY"
 
       - name: OIDC token for a Vercel trusted source
         id: oidc
+        if: github.event.action == 'vercel.deployment.ready'
         uses: actions/github-script@v7
         with:
           script: |
@@ -102,14 +118,22 @@ jobs:
 
       - name: Text the candidate build
         id: gate
+        if: github.event.action == 'vercel.deployment.ready'
         env:
-          DEPLOYMENT_URL: ${{ github.event.client_payload.url }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
           VERCEL_OIDC_TOKEN: ${{ steps.oidc.outputs.token }}
-          GIT_SHA: ${{ github.event.client_payload.git.sha || github.sha }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node .github/scripts/prod-text-gate.mjs
+
+      # Pending stays pending: the ready event is what concludes it. A ready
+      # probe that did not answer, and a build that errored or was canceled,
+      # are failures. Skipped and cancelled count as failures too.
+      - name: Report the commit status
+        if: always() && github.event.action != 'vercel.deployment.pending'
+        env:
+          PROBE_OUTCOME: ${{ steps.gate.outcome }}
+          PROBE_STAGE: ${{ steps.gate.outputs.stage }}
+        run: node .github/scripts/prod-text-gate.mjs --status finish
 
       # Runs even when Checkout or the probe never wrote a title. The title
       # matches the script's, so a re-run finds the open issue instead of
@@ -117,12 +141,10 @@ jobs:
       - name: Open a fix task
         if: failure()
         env:
-          GH_TOKEN: ${{ github.token }}
           TITLE: ${{ steps.gate.outputs.title }}
           BODY: ${{ steps.gate.outputs.body }}
           SHA: ${{ github.event.client_payload.git.sha || github.sha }}
           STAGE: ${{ steps.gate.outputs.stage || 'did_not_finish' }}
-          DEPLOYMENT_URL: ${{ github.event.client_payload.url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
@@ -153,6 +175,102 @@ jobs:
           OPS_SLACK_WEBHOOK_URL: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}
           SLACK_OPS_CHANNEL: ${{ vars.SLACK_OPS_CHANNEL }}
           SUMMARY: ${{ steps.gate.outputs.summary || 'prod text gate did not finish' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ -z "${OPS_SLACK_WEBHOOK_URL:-}" ]; then
+            echo "::error::prod text gate failed (${SUMMARY}) but the ops Slack page cannot send — missing Actions secret OPS_SLACK_WEBHOOK_URL. Add an Incoming Webhook for #ops (C0C5XMCAQ56)."
+            exit 1
+          fi
+          node --input-type=module <<'EOF'
+          const url = process.env.OPS_SLACK_WEBHOOK_URL ?? '';
+          if (!url.startsWith('https://')) {
+            console.error('::error::OPS_SLACK_WEBHOOK_URL must be an https incoming-webhook URL');
+            process.exit(1);
+          }
+          const channel = (process.env.SLACK_OPS_CHANNEL || 'C0C5XMCAQ56').trim();
+          const summary = process.env.SUMMARY || 'prod text gate did not finish';
+          const runUrl = process.env.RUN_URL || '';
+          const text = `Hale: prod text gate held production. ${summary} ${runUrl}`;
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ text, channel }),
+            signal: AbortSignal.timeout(15_000),
+          });
+          if (!response.ok) {
+            console.error(`::error::ops Slack webhook refused with HTTP ${response.status}`);
+            process.exit(1);
+          }
+          EOF
+
+  # The check job did not run. A skipped or cancelled production check is a
+  # failure. Preview skips both jobs, so the workflow is skipped and the
+  # production status is untouched.
+  hold:
+    name: hold
+    needs: check
+    if: >
+      always() &&
+      (needs.check.result == 'skipped' || needs.check.result == 'cancelled') &&
+      github.event.client_payload.project.name == 'hale-web' &&
+      (
+        github.event.client_payload.environment == 'production' ||
+        github.event.client_payload.target == 'production'
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GIT_SHA: ${{ github.event.client_payload.git.sha || github.sha }}
+      DEPLOYMENT_ID: ${{ github.event.client_payload.deployment.id }}
+      RUN_ID: ${{ github.run_id }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      GATE_PROJECT: ${{ github.event.client_payload.project.name }}
+      GATE_ENVIRONMENT: ${{ github.event.client_payload.environment }}
+      GATE_TARGET: ${{ github.event.client_payload.target }}
+      DEPLOYMENT_URL: ${{ github.event.client_payload.url }}
+      PROBE_OUTCOME: ${{ needs.check.result }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Report the skipped or cancelled check
+        run: node .github/scripts/prod-text-gate.mjs --status finish
+
+      - name: Open a fix task
+        if: failure()
+        env:
+          SHA: ${{ github.event.client_payload.git.sha || github.sha }}
+          STAGE: ${{ needs.check.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          short="${SHA:-unknown}"
+          short="${short:0:12}"
+          TITLE="Prod text gate held ${short}"
+          BODY="$(printf '%s\n' \
+            "The production text gate did not finish, so the production domains stay on the previous deployment." \
+            "" \
+            "- Stage: \`${STAGE}\`" \
+            "- Commit: \`${SHA:-unknown}\`" \
+            "- Deployment: ${DEPLOYMENT_URL:-unknown}" \
+            "- Run: ${RUN_URL}" \
+            "" \
+            "Re-run the failed jobs on this run. That is what reports the commit status again.")"
+          existing="$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number')"
+          if [ -n "$existing" ]; then
+            echo "issue #$existing already open"
+            exit 0
+          fi
+          gh issue create --title "$TITLE" --body "$BODY"
+
+      - name: Page Slack #ops
+        if: failure()
+        env:
+          OPS_SLACK_WEBHOOK_URL: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}
+          SLACK_OPS_CHANNEL: ${{ vars.SLACK_OPS_CHANNEL }}
+          SUMMARY: prod text gate did not finish
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail

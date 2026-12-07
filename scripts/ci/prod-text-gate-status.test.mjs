@@ -1,0 +1,283 @@
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import {
+  PROD_STATUS_CONTEXT,
+  decideCommitStatus,
+  encodeStatusDescription,
+  readStatusMarker,
+} from '../../.github/scripts/prod-text-gate.mjs';
+
+const script = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../.github/scripts/prod-text-gate.mjs',
+);
+
+const production = { production: true, deploymentId: 'dpl_abc', runId: '200' };
+
+function prior({ state, runId, deploymentId, createdAt, description, targetUrl }) {
+  return {
+    state,
+    context: PROD_STATUS_CONTEXT,
+    created_at: createdAt,
+    description:
+      description ??
+      encodeStatusDescription({
+        deploymentId: deploymentId ?? 'dpl_old',
+        runId,
+        stage: state,
+      }),
+    target_url: targetUrl ?? `https://github.com/villagehale/hale/actions/runs/${runId}`,
+  };
+}
+
+describe('decideCommitStatus', () => {
+  it('does not write the production status for a preview event', () => {
+    const start = decideCommitStatus({
+      production: false,
+      phase: 'start',
+      deploymentId: 'dpl_abc',
+      runId: '200',
+    });
+    expect(start).toMatchObject({ write: false, reason: 'not_production' });
+    const finish = decideCommitStatus({
+      production: false,
+      phase: 'finish',
+      outcome: 'success',
+      stage: 'answered',
+      deploymentId: 'dpl_abc',
+      runId: '200',
+    });
+    expect(finish).toMatchObject({ write: false, reason: 'not_production' });
+  });
+
+  it('sets pending when a production check starts', () => {
+    const decision = decideCommitStatus({ ...production, phase: 'start' });
+    expect(decision).toMatchObject({ write: true, state: 'pending', reason: 'started' });
+    expect(decision.description).toContain('deployment=dpl_abc');
+    expect(decision.description).toContain('run=200');
+  });
+
+  it('sets success only when this run answered', () => {
+    const decision = decideCommitStatus({
+      ...production,
+      phase: 'finish',
+      outcome: 'success',
+      stage: 'answered',
+    });
+    expect(decision).toMatchObject({ write: true, state: 'success', reason: 'answered' });
+  });
+
+  it('fails a probe that did not answer, including a green step with the wrong stage', () => {
+    const held = decideCommitStatus({
+      ...production,
+      phase: 'finish',
+      outcome: 'failure',
+      stage: 'not_landed',
+    });
+    expect(held).toMatchObject({ write: true, state: 'failure', reason: 'not_a_pass' });
+    expect(held.description).toContain('stage=not_landed');
+
+    const wrongStage = decideCommitStatus({
+      ...production,
+      phase: 'finish',
+      outcome: 'success',
+      stage: 'never_answered',
+    });
+    expect(wrongStage.state).toBe('failure');
+  });
+
+  it('counts a skipped or cancelled check as a failure', () => {
+    expect(decideCommitStatus({ ...production, phase: 'finish', outcome: 'skipped' }).reason).toBe(
+      'skipped',
+    );
+    expect(decideCommitStatus({ ...production, phase: 'finish', outcome: '' }).reason).toBe(
+      'skipped',
+    );
+    expect(
+      decideCommitStatus({ ...production, phase: 'finish', outcome: 'cancelled' }).reason,
+    ).toBe('cancelled');
+    for (const outcome of ['skipped', '', 'cancelled']) {
+      expect(decideCommitStatus({ ...production, phase: 'finish', outcome }).state).toBe('failure');
+    }
+  });
+
+  it('does not let an older run overwrite a newer failure or success', () => {
+    const failure = prior({
+      state: 'failure',
+      runId: '200',
+      createdAt: '2026-12-07T15:06:14Z',
+    });
+    const latePass = decideCommitStatus({
+      ...production,
+      runId: '199',
+      phase: 'finish',
+      outcome: 'success',
+      stage: 'answered',
+      prior: [failure],
+    });
+    expect(latePass).toMatchObject({ write: false, reason: 'stale_run' });
+
+    const success = prior({
+      state: 'success',
+      runId: '200',
+      createdAt: '2026-12-07T15:06:14Z',
+    });
+    const lateFailure = decideCommitStatus({
+      ...production,
+      runId: '199',
+      phase: 'finish',
+      outcome: 'failure',
+      stage: 'not_landed',
+      prior: [success],
+    });
+    expect(lateFailure).toMatchObject({ write: false, reason: 'stale_run' });
+
+    const lateStart = decideCommitStatus({
+      ...production,
+      runId: '199',
+      phase: 'start',
+      prior: [failure],
+    });
+    expect(lateStart).toMatchObject({ write: false, reason: 'stale_run' });
+  });
+
+  it('lets a newer pass clear an older failure, and the same run clear its own', () => {
+    const failure = prior({
+      state: 'failure',
+      runId: '200',
+      deploymentId: 'dpl_abc',
+      createdAt: '2026-12-07T15:06:14Z',
+    });
+    const newer = decideCommitStatus({
+      ...production,
+      runId: '201',
+      deploymentId: 'dpl_next',
+      phase: 'finish',
+      outcome: 'success',
+      stage: 'answered',
+      prior: [failure],
+    });
+    expect(newer).toMatchObject({ write: true, state: 'success' });
+    expect(newer.description).toContain('deployment=dpl_next');
+
+    const rerun = decideCommitStatus({
+      ...production,
+      phase: 'finish',
+      outcome: 'success',
+      stage: 'answered',
+      prior: [failure],
+    });
+    expect(rerun).toMatchObject({ write: true, state: 'success' });
+
+    const restart = decideCommitStatus({
+      ...production,
+      phase: 'start',
+      prior: [failure],
+    });
+    expect(restart).toMatchObject({ write: true, state: 'pending' });
+  });
+
+  it('fails when the deployment or the run is missing', () => {
+    const decision = decideCommitStatus({
+      production: true,
+      phase: 'finish',
+      outcome: 'success',
+      stage: 'answered',
+      deploymentId: '',
+      runId: '200',
+    });
+    expect(decision).toMatchObject({
+      write: true,
+      state: 'failure',
+      reason: 'deployment_unknown',
+    });
+  });
+
+  it('keeps the description within 140 characters and reads the run back', () => {
+    const description = encodeStatusDescription({
+      deploymentId: 'dpl_CsaV9YWSgSaT5zrwW4qQTGVFABhT',
+      runId: '47849717994',
+      stage: 'not_landed'.repeat(40),
+    });
+    expect(description.length).toBeLessThanOrEqual(140);
+    const marker = readStatusMarker({
+      state: 'failure',
+      created_at: '2026-12-07T15:06:14Z',
+      description,
+    });
+    expect(marker.deploymentId).toBe('dpl_CsaV9YWSgSaT5zrwW4qQTGVFABhT');
+    expect(marker.runId).toBe('47849717994');
+    expect(marker.stage.startsWith('not_landed')).toBe(true);
+
+    const fromUrl = readStatusMarker({
+      state: 'success',
+      created_at: '2026-12-07T15:06:14Z',
+      description: 'Deployment has completed',
+      target_url: 'https://github.com/villagehale/hale/actions/runs/47849717994/job/146734871710',
+    });
+    expect(fromUrl.runId).toBe('47849717994');
+    const blocked = decideCommitStatus({
+      ...production,
+      runId: '47849717993',
+      phase: 'finish',
+      outcome: 'success',
+      stage: 'answered',
+      prior: [
+        {
+          state: 'failure',
+          created_at: '2026-12-07T15:39:10Z',
+          description: '',
+          target_url:
+            'https://github.com/villagehale/hale/actions/runs/47849717994/job/146734871710',
+        },
+      ],
+    });
+    expect(blocked.reason).toBe('stale_run');
+  });
+});
+
+describe('prod text gate status command', () => {
+  it('a preview finish exits 0 and does not need a token', () => {
+    const result = spawnSync(process.execPath, [script, '--status', 'finish'], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        GATE_PROJECT: 'hale-web',
+        GATE_ENVIRONMENT: 'preview',
+        GATE_TARGET: '',
+        PROBE_OUTCOME: 'success',
+        PROBE_STAGE: 'answered',
+        GH_TOKEN: '',
+        GITHUB_TOKEN: '',
+        GITHUB_STEP_SUMMARY: '',
+      },
+    });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('not_production');
+  });
+
+  it('a production finish without GH_TOKEN exits 1 and names it', () => {
+    const result = spawnSync(process.execPath, [script, '--status', 'finish'], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        GATE_PROJECT: 'hale-web',
+        GATE_ENVIRONMENT: 'production',
+        GATE_TARGET: '',
+        DEPLOYMENT_ID: 'dpl_abc',
+        RUN_ID: '10',
+        GIT_SHA: '2cfdccbbb1037152c6c1548e320e4828092a1043',
+        GITHUB_REPOSITORY: 'villagehale/hale',
+        PROBE_OUTCOME: 'failure',
+        PROBE_STAGE: 'not_landed',
+        GH_TOKEN: '',
+        GITHUB_TOKEN: '',
+        GITHUB_STEP_SUMMARY: '',
+      },
+    });
+    expect(result.status).toBe(1);
+    expect(`${result.stdout}${result.stderr}`).toContain('GH_TOKEN');
+  });
+});

@@ -1,0 +1,49 @@
+# The only way to skip the production text gate.
+#
+# A flag-only pause changes an env var on the deployment that is already
+# serving parents. Vercel does not pick that up until that deployment is
+# rebuilt. `vercel redeploy` from a laptop aliases as soon as this commit's
+# gate status is already success, which skips the probe. This workflow is
+# the path that does it on purpose.
+#
+# It does not edit env. Change the flag on hale-web Production, then run
+# this with a reason. It rebuilds the deployment serving the parent domain
+# with the env saved there, assigns that domain, and records who, why, and
+# when in the job summary and a GitHub issue. It does not write the gate's
+# commit status. A missing VERCEL_TOKEN stops the redeploy and says so.
+#
+# Actions → Prod break-glass → Run workflow. The reason is required.
+
+name: Prod break-glass
+
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: Why this production redeploy skips the text gate (at least 8 characters)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  redeploy:
+    name: redeploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Rebuild the deployment serving production
+        env:
+          REASON: ${{ inputs.reason }}
+          ACTOR: ${{ github.actor }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          GH_TOKEN: ${{ github.token }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: node .github/scripts/prod-break-glass.mjs

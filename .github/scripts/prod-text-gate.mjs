@@ -7,11 +7,17 @@
  *     GET $DEPLOYMENT_URL/api/cron/prod-text-gate and exit with its verdict.
  *   node prod-text-gate.mjs --stdin <httpStatus>
  *     Judge a body on stdin. The test path. No network.
+ *   node prod-text-gate.mjs --status start|finish
+ *     Write the commit status Vercel waits on, or leave it alone.
  *
  * Exit 0 only when the candidate deployment answered the probe itself.
  * Anything else — a refusal, a redirect, an unparseable body, a skipped
- * preview cron — exits 1. A pass is the commit status Vercel waits on before
- * it aliases production. This script never promotes and never rolls back.
+ * preview cron — exits 1. A pass is that commit status. This script never
+ * promotes and never rolls back.
+ *
+ * The route takes the real coach path when COACH_PATH_CANARY_ENABLED is
+ * exactly true, which is how production runs: the probe calls the model.
+ * This script only reads the verdict. It does not text a parent.
  *
  * Names only. The secret values are headers, never logs, never the issue body.
  */
@@ -24,6 +30,142 @@ const FETCH_TIMEOUT_MS = 280_000;
 /** Hosts that already serve parents. A pass against one of these would alias
  * a build this script never called. */
 const LIVE_HOSTS = new Set(['app.villagehale.com', 'villagehale.com', 'www.villagehale.com']);
+
+/** The context the hale-web Deployment Check is required to name. */
+export const PROD_STATUS_CONTEXT = 'Vercel - hale-web: prod-text-gate (production)';
+
+/**
+ * True only for a hale-web production deployment. Preview events are not.
+ * @param {{ project?: string, environment?: string, target?: string }} event
+ */
+export function productionLane(event) {
+  if (event?.project !== 'hale-web') return false;
+  return event.environment === 'production' || event.target === 'production';
+}
+
+/**
+ * @param {{ deploymentId?: string, runId?: string, stage?: string }} marker
+ */
+export function encodeStatusDescription(marker) {
+  const deployment = String(marker.deploymentId || 'unknown').replace(/\s+/g, '');
+  const run = String(marker.runId || 'unknown').replace(/\s+/g, '');
+  let stage = String(marker.stage || 'none').replace(/\s+/g, '');
+  const prefix = `deployment=${deployment} run=${run} stage=`;
+  if (prefix.length + stage.length > 140) {
+    stage = stage.slice(0, Math.max(0, 140 - prefix.length));
+  }
+  return `${prefix}${stage}`.slice(0, 140);
+}
+
+function descriptionField(description, name) {
+  const found = new RegExp(`(?:^|\\s)${name}=([^\\s]+)`).exec(String(description ?? ''));
+  return found ? found[1] : '';
+}
+
+/** One commit status, reduced to the fields the gate compares. */
+export function readStatusMarker(status) {
+  const description = String(status?.description ?? '');
+  const deploymentId = descriptionField(description, 'deployment');
+  const describedRun = descriptionField(description, 'run');
+  const stage = descriptionField(description, 'stage');
+  const target = String(status?.target_url ?? status?.targetUrl ?? '');
+  const urlRun = /\/actions\/runs\/(\d+)/.exec(target)?.[1] ?? '';
+  const runId = describedRun && describedRun !== 'unknown' ? describedRun : urlRun;
+  return {
+    state: String(status?.state ?? ''),
+    createdAt: String(status?.created_at ?? status?.createdAt ?? ''),
+    deploymentId: deploymentId && deploymentId !== 'unknown' ? deploymentId : '',
+    runId: runId || '',
+    stage: stage && stage !== 'none' ? stage : '',
+  };
+}
+
+function runNumber(runId) {
+  const value = Number(runId);
+  return Number.isSafeInteger(value) ? value : 0;
+}
+
+function latestMarker(prior) {
+  const markers = (prior ?? [])
+    .map((status) => readStatusMarker(status))
+    .filter((status) => status.state && status.createdAt);
+  markers.sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
+  return markers.length > 0 ? markers[markers.length - 1] : null;
+}
+
+/**
+ * What to write on `PROD_STATUS_CONTEXT`.
+ *
+ * Preview never writes. A skipped or cancelled probe is a failure. Success is
+ * only this run's probe reaching `answered` on its own deployment. An older
+ * run does not overwrite a newer status: the Vercel status action graded the
+ * first job in the workflow, so the receipt job's success was posted after
+ * the probe had already failed.
+ *
+ * @param {{
+ *   production: boolean,
+ *   phase: 'start' | 'finish',
+ *   outcome?: string,
+ *   stage?: string,
+ *   deploymentId?: string,
+ *   runId?: string,
+ *   prior?: Array<Record<string, unknown>>,
+ * }} input
+ */
+export function decideCommitStatus(input) {
+  if (!input.production) {
+    return { write: false, state: null, reason: 'not_production', description: '' };
+  }
+  const deploymentId = String(input.deploymentId || '').trim();
+  const runId = String(input.runId || '').trim();
+  const latest = latestMarker(input.prior);
+  if (runId && latest && runNumber(runId) < runNumber(latest.runId)) {
+    return { write: false, state: null, reason: 'stale_run', description: '' };
+  }
+  if (!deploymentId || !runId) {
+    return {
+      write: true,
+      state: 'failure',
+      reason: 'deployment_unknown',
+      description: encodeStatusDescription({
+        deploymentId,
+        runId,
+        stage: 'deployment_unknown',
+      }),
+    };
+  }
+  if (input.phase === 'start') {
+    return {
+      write: true,
+      state: 'pending',
+      reason: 'started',
+      description: encodeStatusDescription({ deploymentId, runId, stage: 'pending' }),
+    };
+  }
+  const outcome = String(input.outcome || 'skipped');
+  const stage = String(input.stage || '').trim();
+  const realPass = outcome === 'success' && stage === 'answered';
+  if (!realPass) {
+    const reason =
+      outcome === 'cancelled' ? 'cancelled' : outcome === 'skipped' ? 'skipped' : 'not_a_pass';
+    return {
+      write: true,
+      state: 'failure',
+      reason,
+      description: encodeStatusDescription({
+        deploymentId,
+        runId,
+        stage: stage || reason,
+      }),
+    };
+  }
+  return {
+    write: true,
+    state: 'success',
+    reason: 'answered',
+    description: encodeStatusDescription({ deploymentId, runId, stage: 'answered' }),
+  };
+}
 
 /**
  * The candidate's origin, or a refusal. https, not a live parent domain, and
@@ -88,7 +230,7 @@ export function fixTask({ stage, deploymentUrl, sha, runUrl }) {
     `- Deployment: ${deploymentUrl || 'unknown'}`,
     `- Run: ${runUrl || 'unknown'}`,
     '',
-    'The probe is the synthetic canary line. It does not text a parent. No eval suite ran.',
+    'The probe is the synthetic canary line. With COACH_PATH_CANARY_ENABLED exactly true it is a real coach turn, so it calls the model. It does not text a parent. No eval suite ran.',
     '',
     'Vercel aliases the production domains only after the commit status `Vercel - hale-web: prod-text-gate (production)` succeeds. This run did not succeed.',
   ];
@@ -127,7 +269,130 @@ function taskFor(verdict) {
   });
 }
 
+function statusInput(phase) {
+  return {
+    production: productionLane({
+      project: process.env.GATE_PROJECT,
+      environment: process.env.GATE_ENVIRONMENT,
+      target: process.env.GATE_TARGET,
+    }),
+    phase,
+    outcome: process.env.PROBE_OUTCOME || '',
+    stage: process.env.PROBE_STAGE || '',
+    deploymentId: process.env.DEPLOYMENT_ID || '',
+    runId: process.env.RUN_ID || process.env.GITHUB_RUN_ID || '',
+    prior: [],
+  };
+}
+
+function noteStatus(decision) {
+  const file = process.env.GITHUB_STEP_SUMMARY;
+  if (!file) return;
+  const line = decision.write
+    ? `Prod text gate status ${decision.state} (${decision.reason}). ${decision.description}`
+    : `Prod text gate status not set (${decision.reason}).`;
+  appendFileSync(file, `${line}\n`);
+}
+
+async function githubStatuses(owner, repo, sha, token) {
+  const response = await fetch(
+    `https://api.github.com/repos/${owner}/${repo}/commits/${sha}/status`,
+    {
+      headers: {
+        authorization: `Bearer ${token}`,
+        accept: 'application/vnd.github+json',
+        'x-github-api-version': '2022-11-28',
+        'user-agent': 'hale-prod-text-gate',
+      },
+    },
+  );
+  if (!response.ok) {
+    throw new Error(`GitHub status list HTTP ${response.status}`);
+  }
+  const body = await response.json();
+  const statuses = Array.isArray(body?.statuses) ? body.statuses : [];
+  return statuses.filter((status) => status?.context === PROD_STATUS_CONTEXT);
+}
+
+async function writeCommitStatus(owner, repo, sha, token, decision) {
+  const response = await fetch(`https://api.github.com/repos/${owner}/${repo}/statuses/${sha}`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${token}`,
+      accept: 'application/vnd.github+json',
+      'content-type': 'application/json',
+      'x-github-api-version': '2022-11-28',
+      'user-agent': 'hale-prod-text-gate',
+    },
+    body: JSON.stringify({
+      state: decision.state,
+      context: PROD_STATUS_CONTEXT,
+      description: decision.description,
+      target_url: process.env.RUN_URL || undefined,
+    }),
+  });
+  if (!response.ok) {
+    throw new Error(`GitHub status write HTTP ${response.status}`);
+  }
+}
+
+async function reportStatus(phase) {
+  const input = statusInput(phase);
+  if (!input.production) {
+    const decision = decideCommitStatus(input);
+    noteStatus(decision);
+    console.info(`prod text gate status not set (${decision.reason})`);
+    return;
+  }
+  const sha = String(process.env.GIT_SHA || '').trim();
+  if (!/^[0-9a-f]{40}$/i.test(sha)) {
+    console.error('prod text gate cannot set the commit status — GIT_SHA is missing');
+    process.exitCode = 1;
+    return;
+  }
+  const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '';
+  if (!token) {
+    console.error('prod text gate cannot set the commit status — missing GH_TOKEN');
+    process.exitCode = 1;
+    return;
+  }
+  const repository = String(process.env.GITHUB_REPOSITORY || '');
+  const slash = repository.indexOf('/');
+  if (slash <= 0 || slash !== repository.lastIndexOf('/')) {
+    console.error('prod text gate cannot set the commit status — missing GITHUB_REPOSITORY');
+    process.exitCode = 1;
+    return;
+  }
+  const owner = repository.slice(0, slash);
+  const repo = repository.slice(slash + 1);
+  const prior = await githubStatuses(owner, repo, sha, token);
+  const decision = decideCommitStatus({ ...input, prior });
+  noteStatus(decision);
+  if (!decision.write) {
+    console.info(`prod text gate status not set (${decision.reason})`);
+    const realPass =
+      phase === 'finish' &&
+      input.outcome === 'success' &&
+      String(input.stage || '').trim() === 'answered';
+    if (phase === 'finish' && !realPass) process.exitCode = 1;
+    return;
+  }
+  await writeCommitStatus(owner, repo, sha, token, decision);
+  console.info(`prod text gate status ${decision.state} (${decision.reason})`);
+  if (decision.state === 'failure') process.exitCode = 1;
+}
+
 async function main() {
+  if (process.argv[2] === '--status') {
+    const phase = process.argv[3];
+    if (phase !== 'start' && phase !== 'finish') {
+      console.error('prod text gate --status needs start or finish');
+      process.exitCode = 1;
+      return;
+    }
+    await reportStatus(phase);
+    return;
+  }
   if (process.argv[2] === '--stdin') {
     const status = Number(process.argv[3]);
     const raw = readFileSync(0, 'utf8');
@@ -186,5 +451,9 @@ async function main() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main();
+  main().catch((error) => {
+    const message = error instanceof Error ? error.message : 'status request failed';
+    console.error(`prod text gate status request failed (${message})`);
+    process.exitCode = 1;
+  });
 }

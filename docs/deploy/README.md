@@ -228,21 +228,42 @@ understand:
 
 A ready production build of `hale-web` does not serve the parent domain until
 one synthetic text against **that** build gets a reply. The check is
-`.github/workflows/prod-text-gate.yml`, triggered by Vercel's
-`vercel.deployment.ready` event. It calls `GET /api/cron/prod-text-gate` on the
-deployment URL (not `app.villagehale.com`). That route posts one Linq-signed
-`CANARY` inbound from the synthetic probe number, kicks this deployment's
-drain, and reads the `sms_canary_answered` audit row stamped with this
-deployment id. No model call, no parent text.
+`.github/workflows/prod-text-gate.yml`. Vercel sends `vercel.deployment.pending`
+when the build starts and `vercel.deployment.ready` when it can take traffic.
+The workflow calls `GET /api/cron/prod-text-gate` on the deployment URL (not
+`app.villagehale.com`). That route posts one Linq-signed `CANARY` inbound from
+the synthetic probe number and kicks this deployment's drain.
 
-The workflow sets the commit status
-`Vercel - hale-web: prod-text-gate (production)`. It does not alias and it
-does not roll a deployment back. With the Deployment Check required, Vercel
-aliases the production domains only after that status succeeds. A failure
+With `COACH_PATH_CANARY_ENABLED` exactly `true`, which is how production runs,
+the probe is a real coach turn: the coach calls the model, and the verdict is
+the coach-path audit stamped with this deployment id. With the flag off, the
+verdict is the `sms_canary_answered` audit row and the coach is not called.
+The handler does not text a parent in either case.
+
+`.github/scripts/prod-text-gate.mjs` writes the commit status
+`Vercel - hale-web: prod-text-gate (production)`. Vercel's status action does
+not. A skipped or cancelled production check is a failure. A preview event
+does not set the status. An older run cannot overwrite a newer one. The
+pending event sets the status to pending while the build is still going, so a
+success left by an earlier deployment of the same commit cannot release the
+new one. The workflow does not alias and it does not roll a deployment back.
+With the Deployment Check required, Vercel aliases the production domains only
+after that status succeeds for the deployment that was probed. A failure
 leaves the previous deployment serving, posts one Slack message to #ops, and
 opens one GitHub issue for the commit. A failure before the probe runs still
 opens that issue. After a transient failure, re-run the failed jobs on that
-Actions run. That re-reports the status. A separate manual run cannot.
+Actions run. That probes the same deployment again.
+
+**The only way to skip the gate** is Actions → **Prod break-glass**
+(`.github/workflows/prod-break-glass.yml`). Change the flag on hale-web
+Production first. The workflow does not edit env. The reason has to be at
+least 8 characters. It rebuilds the deployment that is serving
+`app.villagehale.com` with the env saved on Production, assigns that domain
+to the new deployment, and records who, why, and when in the job summary and
+a GitHub issue. It does not set the gate status to success. It needs the
+Actions secret `VERCEL_TOKEN` and stops, naming that secret, when it is
+absent. A laptop `vercel redeploy`, and Redeploy in the Vercel dashboard, are
+not this path. They alias when this commit's gate status is already success.
 
 The route is not in `apps/web/vercel.json`. A schedule would hit the build
 already serving parents.
@@ -267,6 +288,7 @@ here):
 | `CRON_SECRET` | hale-web Production env |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | The bypass created in step 4. Also set it on the hale-web Production env so the deployment can call its own webhook and drain. |
 | `OPS_SLACK_WEBHOOK_URL` | Already used by the cron dead-man. One #ops post when the gate holds. |
+| `VERCEL_TOKEN` | Prod break-glass only. The workflow stops and names this secret when it is absent. |
 
 `LINQ_WEBHOOK_SECRET` stays on the deployment. Actions does not need it.
 

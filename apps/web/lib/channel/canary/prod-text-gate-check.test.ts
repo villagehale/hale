@@ -19,6 +19,9 @@ const CHECKER = fileURLToPath(
 const WORKFLOW = fileURLToPath(
   new URL('../../../../../.github/workflows/prod-text-gate.yml', import.meta.url),
 );
+const BREAK_GLASS = fileURLToPath(
+  new URL('../../../../../.github/workflows/prod-break-glass.yml', import.meta.url),
+);
 const WEB_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
 function runChecker(
@@ -130,8 +133,15 @@ function execFileSyncFail(env: Record<string, string | undefined>): {
 describe('the workflow holds production instead of promoting', () => {
   it('reports one Vercel status, pages #ops, and opens a fix task', () => {
     const yml = readFileSync(WORKFLOW, 'utf8');
-    expect(yml).toContain("name: 'Vercel - hale-web: prod-text-gate (production)'");
+    expect(yml).toContain('Vercel - hale-web: prod-text-gate (production)');
+    expect(yml).not.toContain('uses: vercel/repository-dispatch');
+    expect(yml).toContain('vercel.deployment.pending');
     expect(yml).toContain('vercel.deployment.ready');
+    expect(yml).toContain('vercel.deployment.canceled');
+    expect(yml).toContain('--status start');
+    expect(yml).toContain('--status finish');
+    expect(yml).toContain("needs.check.result == 'skipped'");
+    expect(yml).toContain("needs.check.result == 'cancelled'");
     expect(yml).toContain('OPS_SLACK_WEBHOOK_URL');
     expect(yml).toContain('C0C5XMCAQ56');
     expect(yml).toContain('gh issue create');
@@ -157,5 +167,23 @@ describe('the workflow holds production instead of promoting', () => {
     expect(inbound).toContain('inboundDrainOrigin');
     const script = readFileSync(CHECKER, 'utf8');
     expect(script).toContain('could not read the candidate response');
+    expect(script).toContain('COACH_PATH_CANARY_ENABLED');
+    expect(script).not.toContain('No model call');
+    expect(script).not.toContain('no model call');
+    const probe = readFileSync(fileURLToPath(new URL('./prod-gate.ts', import.meta.url)), 'utf8');
+    expect(probe).toContain('COACH_PATH_CANARY_ENABLED');
+    expect(probe).not.toContain('No model call');
+    expect(probe).toContain('PROD_GATE_POLL_BUDGET_MS = 20_000');
+  });
+
+  it('break-glass is the only skip and does not set the gate status', () => {
+    const yml = readFileSync(BREAK_GLASS, 'utf8');
+    expect(yml).toContain('workflow_dispatch');
+    expect(yml).toContain('reason:');
+    expect(yml).toContain('required: true');
+    expect(yml).toContain('prod-break-glass.mjs');
+    expect(yml).not.toContain('prod-text-gate (production)');
+    expect(yml).not.toContain('vercel/repository-dispatch');
+    expect(yml).not.toContain('statuses: write');
   });
 });

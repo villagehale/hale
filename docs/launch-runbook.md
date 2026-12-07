@@ -92,7 +92,7 @@ All of these are Vercel Cron routes under `apps/web/app/api/cron`, listed in `ap
 
 A cron that returns stamps `cron_heartbeats`. A throw does not. `/api/health/crons` reads that table.
 
-`/api/cron/prod-text-gate` is not in that schedule. GitHub calls it on a candidate production deployment before Vercel aliases the parent domain. One synthetic canary turn; a failure holds the alias, pages #ops once, and opens a GitHub issue. See [the deploy runbook](deploy/README.md#production-text-gate-vil-696).
+`/api/cron/prod-text-gate` is not in that schedule. GitHub calls it on a candidate production deployment before Vercel aliases the parent domain. One synthetic canary turn; a failure holds the alias, pages #ops once, and opens a GitHub issue. The only skip is Actions → Prod break-glass. See [the deploy runbook](deploy/README.md#production-text-gate-vil-696).
 
 ## Rollback
 
@@ -100,13 +100,13 @@ Two different moves.
 
 **Bad deploy.** Vercel → project **hale-web** → Deployments → the last good Production deployment → Promote. That points the production domain at that deployment. It keeps that deployment's environment values.
 
-**Flag.** Change the Production env var, then redeploy the current production code so the functions read the new value. Promoting an older deployment does not pick up an env edit you just saved.
+**Flag.** Change the Production env var, then run Actions → **Prod break-glass** with a reason. That rebuilds the deployment serving `app.villagehale.com` with the saved Production env and assigns the domain. It is the only skip of the production text gate. Promoting an older deployment does not pick up an env edit you just saved. Redeploy in the Vercel dashboard, and `vercel redeploy` on a laptop, are not that path.
 
-Redeploy steps, same for every flag:
+Steps, same for every flag:
 
 1. Vercel → **hale-web** → Settings → Environment Variables. Edit the Production value.
-2. Deployments → the deployment marked Production → Redeploy.
-3. Wait until the new deployment is Production.
+2. GitHub → Actions → Prod break-glass → Run workflow. The reason names the flag and why (at least 8 characters).
+3. The job summary and the GitHub issue it opens name who ran it, the reason, and the new deployment.
 4. Send one text to +1 646 235 2164, or wait for the next inbound-canary tick, and confirm the behavior in the tables below.
 
 | Flag | Set Production to | What changes |
