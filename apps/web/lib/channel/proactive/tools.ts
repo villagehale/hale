@@ -45,6 +45,12 @@ export function boundedLine(text: string): string {
   return text.replace(UNSAFE_IN_LINE, ' ').replace(/\s+/g, ' ').trim().slice(0, LINE_CHARS);
 }
 
+/** A queued line as one bounded text for the decider: the same cleaning, one text long.
+ * An infra bound on model input, not a send rule. */
+export function boundedText(text: string): string {
+  return text.replace(UNSAFE_IN_LINE, ' ').replace(/\s+/g, ' ').trim().slice(0, TEXT_CHARS);
+}
+
 export interface ToolCandidate {
   id: string;
   what: string;
@@ -62,6 +68,12 @@ export interface DeciderDecision {
   itemIds: string[];
   holdUntil: string | null;
   frequencyPreference: { direction: 'less' | 'more'; note: string } | null;
+  /**
+   * Candidates to drop in the same decision because their moment has passed or they say
+   * what another candidate or a recent text already says. Only the batch decider schema
+   * asks for it; absent means none.
+   */
+  dropItemIds?: string[];
 }
 
 /** The reason comes first so the model commits to one before it picks an action. */
@@ -98,6 +110,26 @@ export const DECIDER_TOOL_SCHEMA = {
   required: ['reason', 'action', 'item_ids', 'hold_until', 'frequency_direction', 'frequency_note'],
 } satisfies Anthropic.Tool.InputSchema;
 
+/**
+ * The decider's schema while PROACTIVE_BATCH_WRITER_ENABLED is on: the same decision plus
+ * the candidates to drop beside it, so one review can send what is still true and settle
+ * what is stale or a repeat. A separate schema, so the decider's recordings with the flag
+ * off keep their keys.
+ */
+export const DECIDER_TOOL_SCHEMA_BATCH = {
+  ...DECIDER_TOOL_SCHEMA,
+  properties: {
+    ...DECIDER_TOOL_SCHEMA.properties,
+    drop_item_ids: {
+      type: 'array',
+      items: { type: 'string' },
+      description:
+        'Ids of candidates to drop now: their moment has passed, or they say what another candidate or a recent text already says. Never an id in item_ids.',
+    },
+  },
+  required: [...DECIDER_TOOL_SCHEMA.required, 'drop_item_ids'],
+} satisfies Anthropic.Tool.InputSchema;
+
 const decisionSchema = z
   .object({
     reason: z.string().refine((value) => value.trim().length > 0),
@@ -112,6 +144,7 @@ const decisionSchema = z
       .nullable(),
     frequency_direction: z.enum(['less', 'more']).nullable(),
     frequency_note: z.string().nullable(),
+    drop_item_ids: z.array(z.string()).optional(),
   })
   .strict()
   .refine((value) => (value.frequency_direction === null) === (value.frequency_note === null));
@@ -128,6 +161,11 @@ export function parseDeciderDecision(value: unknown): DeciderDecision | null {
       parsed.data.frequency_direction !== null && parsed.data.frequency_note !== null
         ? { direction: parsed.data.frequency_direction, note: parsed.data.frequency_note }
         : null,
+    ...(parsed.data.drop_item_ids
+      ? {
+          dropItemIds: parsed.data.drop_item_ids.filter((id) => !parsed.data.item_ids.includes(id)),
+        }
+      : {}),
   };
 }
 
@@ -257,6 +295,7 @@ export function writerContext(
   cadenceNote: string | null,
   language: string | null = null,
   recentTexts: readonly string[] = [],
+  localNow: string | null = null,
 ): string {
   const note = cadenceNote ? boundedLine(cadenceNote) : '';
   const tag = typeof language === 'string' ? language.trim().toLowerCase() : '';
@@ -267,5 +306,6 @@ export function writerContext(
     ...(note ? { note } : {}),
     ...(lang ? { language: lang } : {}),
     ...(recent.length > 0 ? { recentTexts: recent } : {}),
+    ...(localNow ? { localNow: boundedLine(localNow) } : {}),
   });
 }
