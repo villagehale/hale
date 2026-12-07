@@ -1,0 +1,29 @@
+{
+  "value": {
+    "arguedName": false,
+    "claimsSaved": false,
+    "joinPointer": null,
+    "reply": "No problem, we'll skip the group chat.",
+    "expecting": false,
+    "placeReacted": false,
+    "connectorsOffered": [],
+    "tooLong": false,
+    "droppedAsk": false,
+    "reasked": false,
+    "language": "en",
+    "closedAgain": false,
+    "labelsStep": false,
+    "coparentGroup": false,
+    "asks": false,
+    "privacyScript": false,
+    "parentQuestion": false,
+    "stillAsksAge": false
+  },
+  "latencyMs": 2709,
+  "usage": {
+    "input_tokens": 7265,
+    "output_tokens": 423,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

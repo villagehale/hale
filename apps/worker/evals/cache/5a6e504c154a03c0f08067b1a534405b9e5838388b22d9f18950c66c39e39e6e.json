@@ -1,0 +1,29 @@
+{
+  "value": {
+    "joinPointer": null,
+    "kidsNamesDeclined": true,
+    "closedAgain": false,
+    "arguedName": false,
+    "connectorsOffered": [],
+    "stillAsksAge": false,
+    "reasked": false,
+    "reply": "No problem, we can skip that.",
+    "asks": false,
+    "language": "en",
+    "tooLong": false,
+    "placeReacted": false,
+    "claimsSaved": false,
+    "parentQuestion": false,
+    "expecting": false,
+    "privacyScript": false,
+    "droppedAsk": false,
+    "labelsStep": false
+  },
+  "latencyMs": 2934,
+  "usage": {
+    "input_tokens": 7239,
+    "output_tokens": 427,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

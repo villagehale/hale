@@ -6,12 +6,10 @@
 // the repeated-consent "no thanks" from 7686dc, and m_nogmail's
 // Gmail no that was followed by a school-or-camp-email re-ask.
 //
-//   node --env-file=../../.env evals/intake-kat-walk-eval.mjs
-//   node evals/intake-kat-walk-eval.mjs --cached-only
+//   EVAL_SUBJECT_ROUTE=gemini:gemini-4-hydrogen node evals/run-intake-kat-walk-eval.mjs
+//   node evals/run-intake-kat-walk-eval.mjs --cached-only
 //
-// Not named run-*.mjs until a live cache is committed. scripts/ci/run-every-eval.sh
-// treats a cache miss as a failed required suite. Rename to run-intake-kat-walk-eval.mjs
-// in the same commit as the cache.
+// Recorded on Gemini hydrogen (VIL-952), so scripts/ci/run-every-eval.sh replays it.
 //
 // Cached-only replays. A live run records the cache and prints the exact USD.
 

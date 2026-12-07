@@ -1,0 +1,29 @@
+{
+  "value": {
+    "privacyScript": false,
+    "joinPointer": null,
+    "closedAgain": false,
+    "labelsStep": false,
+    "connectorsOffered": [],
+    "parentQuestion": false,
+    "language": "en",
+    "claimsSaved": false,
+    "arguedName": false,
+    "expecting": false,
+    "droppedAsk": false,
+    "reply": "Got it, thanks!\nWhat's your 2-year-old's name?",
+    "asks": true,
+    "postalCode": "M4L 1A1",
+    "tooLong": false,
+    "reasked": false,
+    "placeReacted": false,
+    "stillAsksAge": false
+  },
+  "latencyMs": 2797,
+  "usage": {
+    "input_tokens": 7257,
+    "output_tokens": 556,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

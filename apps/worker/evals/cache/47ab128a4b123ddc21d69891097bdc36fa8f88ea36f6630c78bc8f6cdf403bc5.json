@@ -1,0 +1,38 @@
+{
+  "value": {
+    "arguedName": false,
+    "labelsStep": false,
+    "reasked": false,
+    "claimsSaved": false,
+    "expecting": false,
+    "closedAgain": false,
+    "parentQuestion": false,
+    "stillAsksAge": false,
+    "language": "en",
+    "children": [
+      {
+        "ageMonths": 60,
+        "name": null,
+        "agePrecision": "years"
+      }
+    ],
+    "privacyScript": false,
+    "groupLeads": [
+      "Learn to Skate Level 1 at Milton Sports Centre, Saturdays 9:00, for ages 4 to 6."
+    ],
+    "reply": "Here's a skating class for a 5-year-old near Milton.",
+    "joinPointer": null,
+    "asks": false,
+    "connectorsOffered": [],
+    "placeReacted": false,
+    "droppedAsk": false,
+    "tooLong": false
+  },
+  "latencyMs": 4817,
+  "usage": {
+    "input_tokens": 7269,
+    "output_tokens": 762,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

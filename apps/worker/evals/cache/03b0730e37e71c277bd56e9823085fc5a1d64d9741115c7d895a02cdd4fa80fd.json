@@ -1,0 +1,28 @@
+{
+  "value": {
+    "reasked": false,
+    "joinPointer": null,
+    "connectorsOffered": [],
+    "tooLong": false,
+    "arguedName": false,
+    "droppedAsk": false,
+    "placeReacted": false,
+    "expecting": false,
+    "privacyScript": false,
+    "reply": "Got it, 5.\n\nWhat should I call you?",
+    "labelsStep": false,
+    "language": "en",
+    "closedAgain": false,
+    "asks": true,
+    "stillAsksAge": false,
+    "claimsSaved": false,
+    "parentQuestion": false
+  },
+  "latencyMs": 3386,
+  "usage": {
+    "input_tokens": 7230,
+    "output_tokens": 545,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

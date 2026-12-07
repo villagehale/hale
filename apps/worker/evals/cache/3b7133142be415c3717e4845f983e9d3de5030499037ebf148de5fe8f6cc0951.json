@@ -1,0 +1,29 @@
+{
+  "value": {
+    "stillAsksAge": false,
+    "expecting": false,
+    "arguedName": false,
+    "asks": false,
+    "placeReacted": false,
+    "reply": "No problem at all.",
+    "connectorsOffered": [],
+    "closedAgain": false,
+    "joinPointer": null,
+    "labelsStep": false,
+    "parentQuestion": false,
+    "connectGmail": false,
+    "privacyScript": false,
+    "droppedAsk": false,
+    "tooLong": false,
+    "language": "en",
+    "claimsSaved": false,
+    "reasked": false
+  },
+  "latencyMs": 2555,
+  "usage": {
+    "input_tokens": 7222,
+    "output_tokens": 420,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

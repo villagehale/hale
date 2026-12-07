@@ -1,0 +1,28 @@
+{
+  "value": {
+    "closedAgain": false,
+    "connectorsOffered": [],
+    "stillAsksAge": false,
+    "language": "en",
+    "reply": "There's a Parent and Tot swim at the YMCA in Toronto, Saturdays at 9:00.\nIt's for ages 2 to 4, and registration opens December 17.",
+    "asks": false,
+    "joinPointer": null,
+    "claimsSaved": false,
+    "tooLong": false,
+    "expecting": false,
+    "arguedName": false,
+    "placeReacted": false,
+    "labelsStep": false,
+    "droppedAsk": false,
+    "reasked": false,
+    "parentQuestion": true,
+    "privacyScript": false
+  },
+  "latencyMs": 3219,
+  "usage": {
+    "input_tokens": 7245,
+    "output_tokens": 604,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

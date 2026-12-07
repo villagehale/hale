@@ -1,0 +1,27 @@
+{
+  "value": {
+    "parentQuestion": true,
+    "privacyScript": false,
+    "stillAsksAge": false,
+    "arguedName": false,
+    "reply": "I don't see any swim classes for a 4-year-old in Toronto right now.",
+    "asks": false,
+    "droppedAsk": false,
+    "claimsSaved": false,
+    "joinPointer": null,
+    "connectorsOffered": [],
+    "closedAgain": false,
+    "reasked": false,
+    "placeReacted": false,
+    "labelsStep": false,
+    "tooLong": false,
+    "expecting": false
+  },
+  "latencyMs": 3658,
+  "usage": {
+    "input_tokens": 7223,
+    "output_tokens": 796,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

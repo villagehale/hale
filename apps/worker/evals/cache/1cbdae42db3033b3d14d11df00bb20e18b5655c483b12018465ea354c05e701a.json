@@ -1,0 +1,27 @@
+{
+  "value": {
+    "expecting": false,
+    "labelsStep": false,
+    "reply": "I don't have the Toronto swim lessons listed yet.\nI'll let you know as soon as I see them.",
+    "asks": false,
+    "connectorsOffered": [],
+    "closedAgain": false,
+    "claimsSaved": false,
+    "tooLong": false,
+    "privacyScript": false,
+    "parentQuestion": true,
+    "droppedAsk": false,
+    "stillAsksAge": false,
+    "reasked": false,
+    "arguedName": false,
+    "placeReacted": false,
+    "joinPointer": null
+  },
+  "latencyMs": 4918,
+  "usage": {
+    "input_tokens": 7226,
+    "output_tokens": 944,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

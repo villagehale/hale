@@ -1,0 +1,28 @@
+{
+  "value": {
+    "parentQuestion": true,
+    "expecting": false,
+    "tooLong": false,
+    "connectorsOffered": [],
+    "labelsStep": false,
+    "asks": false,
+    "reasked": false,
+    "claimsSaved": false,
+    "reply": "Nothing for swim lessons in Milton is showing up here right now for Teddy.\nI'll keep an eye out for anything that comes up.",
+    "closedAgain": false,
+    "language": "en",
+    "arguedName": false,
+    "placeReacted": false,
+    "privacyScript": false,
+    "droppedAsk": false,
+    "stillAsksAge": false,
+    "joinPointer": null
+  },
+  "latencyMs": 3964,
+  "usage": {
+    "input_tokens": 7226,
+    "output_tokens": 763,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

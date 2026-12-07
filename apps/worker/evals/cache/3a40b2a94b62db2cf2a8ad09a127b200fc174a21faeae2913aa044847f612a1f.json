@@ -1,0 +1,29 @@
+{
+  "value": {
+    "expecting": false,
+    "arguedName": false,
+    "claimsSaved": false,
+    "joinPointer": null,
+    "privacyScript": false,
+    "asks": true,
+    "reasked": false,
+    "tooLong": false,
+    "labelsStep": false,
+    "connectorsOffered": [
+      "calendar"
+    ],
+    "stillAsksAge": false,
+    "parentQuestion": false,
+    "droppedAsk": false,
+    "reply": "Got it, indoor works.\nWant to connect your calendar?",
+    "placeReacted": false,
+    "closedAgain": false
+  },
+  "latencyMs": 2371,
+  "usage": {
+    "input_tokens": 4769,
+    "output_tokens": 416,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

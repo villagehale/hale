@@ -1,0 +1,28 @@
+{
+  "value": {
+    "connectorsOffered": [],
+    "expecting": false,
+    "arguedName": false,
+    "reply": "Got it, Maya. We'll skip the calendar too.",
+    "joinPointer": null,
+    "asks": false,
+    "connectCalendar": false,
+    "stillAsksAge": false,
+    "claimsSaved": false,
+    "reasked": false,
+    "droppedAsk": false,
+    "tooLong": false,
+    "placeReacted": false,
+    "closedAgain": false,
+    "labelsStep": false,
+    "parentQuestion": false,
+    "privacyScript": false
+  },
+  "latencyMs": 2141,
+  "usage": {
+    "input_tokens": 7259,
+    "output_tokens": 372,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

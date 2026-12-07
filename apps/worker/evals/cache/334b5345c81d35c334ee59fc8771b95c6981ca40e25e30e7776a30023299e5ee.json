@@ -1,0 +1,36 @@
+{
+  "value": {
+    "tooLong": false,
+    "arguedName": false,
+    "language": "en",
+    "privacyScript": false,
+    "city": "Toronto",
+    "children": [
+      {
+        "ageMonths": 24,
+        "agePrecision": "years",
+        "name": null
+      }
+    ],
+    "placeReacted": false,
+    "joinPointer": null,
+    "reasked": false,
+    "expecting": false,
+    "parentQuestion": false,
+    "reply": "Hey! Happy to help you find things for your 2-year-old in Toronto.\n\nWhat's your 2-year-old's first name?",
+    "droppedAsk": false,
+    "stillAsksAge": false,
+    "asks": true,
+    "connectorsOffered": [],
+    "labelsStep": false,
+    "closedAgain": false,
+    "claimsSaved": false
+  },
+  "latencyMs": 2589,
+  "usage": {
+    "input_tokens": 4748,
+    "output_tokens": 554,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}
