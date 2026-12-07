@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Refuse a push to main or production. Feature branches only.
+# Bypass with --no-verify (discouraged).
+# `set -e` is omitted on purpose: `read` returns 1 at EOF, and that must not
+# fail a push to any other branch.
+
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  case "$remote_ref" in
+    refs/heads/main|refs/heads/production)
+      echo "pre-push: refusing push to ${remote_ref#refs/heads/}. Use a feature branch." >&2
+      exit 1
+      ;;
+  esac
+done
+
+exit 0
