@@ -94,6 +94,9 @@ export type AnalyticsEvent =
   | 'message_unanswered'
   | 'turn_failed'
   | 'registration_run_failed'
+  // The inbound canary's failures and deferrals. Not an error-tracking event:
+  // a canary must not open a Prod $exception. The probe still needs a signal.
+  | 'canary_health'
   // The quiet failures — one per seam that can break without anybody being told. Their
   // payloads are assembled by `captureAgentError` from a closed union, never by a call
   // site, so a lane, an enum-valued class and a hashed family id are the only things

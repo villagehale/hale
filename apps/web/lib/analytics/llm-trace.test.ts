@@ -241,6 +241,30 @@ describe('with a key: one $ai_generation per call, privacy mode by default', () 
     expect(wire).not.toContain(REPLY_MARKER);
   });
 
+  it('names the routed provider when the request still carries the lane id', async () => {
+    const served = Symbol.for('hale.servedRoute');
+    const failure = Object.assign(new Error('timeout'), { name: 'APIConnectionTimeoutError' });
+    Object.defineProperty(failure, served, {
+      value: { provider: 'gemini', model: 'gemini-3.8-flash' },
+    });
+    const create = vi.fn(async (_params: unknown) => {
+      throw failure;
+    });
+    const ph = fakePosthog();
+    const traced = traceAnthropic({ messages: { create } }, { stage: 'claim_read' }, ph.client);
+    await expect(
+      traced.messages.create({ ...params, model: 'claude-haiku-5-5' } as never),
+    ).rejects.toBe(failure);
+    await vi.waitFor(() => expect(ph.capture).toHaveBeenCalledTimes(1));
+    const sent = ph.capture.mock.calls[0]?.[0] as { properties: Record<string, unknown> };
+    expect(sent.properties).toMatchObject({
+      $ai_provider: 'gemini',
+      $ai_model: 'gemini-3.8-flash',
+      $ai_is_error: true,
+      hale_stage: 'claim_read',
+    });
+  });
+
   it('takes distinct id, trace id and stage from the surrounding context', async () => {
     const ph = fakePosthog();
     const traced = traceAnthropic(fakeAnthropic(), {}, ph.client);

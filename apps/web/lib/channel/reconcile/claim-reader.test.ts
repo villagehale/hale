@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { type AgentClient, strictToolSchema } from '@hale/agent';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CLAIM_READ_CLIENT_OPTIONS } from '~/lib/pipeline/client';
 import { type ClaimCandidateRow, buildClaimCandidates } from './candidates';
 import { claimRowLabel } from './claim-label';
 
@@ -25,10 +26,12 @@ vi.mock('~/lib/cron/skill', async (importOriginal) => {
 });
 vi.resetModules();
 const {
+  CLAIM_READ_FRESH_BUDGET_MS,
   CLAIM_READ_JSON_SCHEMA,
   CLAIM_READ_MAX_BODY_CHARS,
   CLAIM_READ_MAX_BUDGET_MS,
   CLAIM_READ_MAX_INBOUND_CHARS,
+  CLAIM_READ_MIN_BUDGET_MS,
   READ_CLAIM_KINDS,
   acceptClaimRead,
   claimReadNow,
@@ -379,6 +382,41 @@ describe('every failure is named', () => {
     const out = await reader(client, { clock: () => now }).read(input({ budgetMs: 15_000 }));
     expect(out).toMatchObject({ status: 'failed', reason: 'unreachable', attempts: 1 });
     expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('a 7s first failure still retries inside the fresh budget', async () => {
+    let now = 0;
+    const slow = () => {
+      now += CLAIM_READ_CLIENT_OPTIONS.timeout;
+      return new Anthropic.APIConnectionError({ message: 'down' });
+    };
+    const { client, create } = fakeClient(slow, CLEAN);
+    const out = await reader(client, { clock: () => now }).read(
+      input({ budgetMs: CLAIM_READ_FRESH_BUDGET_MS }),
+    );
+    expect(out).toMatchObject({ status: 'read', attempts: 2 });
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+
+  it('two provider timeouts leave no room for another reader attempt', async () => {
+    let now = 0;
+    const both = () => {
+      now += CLAIM_READ_CLIENT_OPTIONS.timeout * 2;
+      return new Anthropic.APIConnectionError({ message: 'down' });
+    };
+    const { client, create } = fakeClient(both, CLEAN);
+    const out = await reader(client, { clock: () => now }).read(
+      input({ budgetMs: CLAIM_READ_FRESH_BUDGET_MS }),
+    );
+    expect(out).toMatchObject({ status: 'failed', reason: 'unreachable', attempts: 1 });
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('the fresh budget fits two provider attempts and a reader retry after one', () => {
+    const timeout = CLAIM_READ_CLIENT_OPTIONS.timeout;
+    expect(timeout * 2).toBeLessThanOrEqual(CLAIM_READ_FRESH_BUDGET_MS);
+    expect(CLAIM_READ_FRESH_BUDGET_MS - timeout).toBeGreaterThanOrEqual(CLAIM_READ_MIN_BUDGET_MS);
+    expect(CLAIM_READ_FRESH_BUDGET_MS).toBeLessThanOrEqual(CLAIM_READ_MAX_BUDGET_MS);
   });
 
   it('a retry with room left happens (control)', async () => {

@@ -65,7 +65,7 @@ const tailHoldMs = new WeakMap<AbortSignal, number>();
 
 /**
  * How long a claim read and its send may keep going after the turn deadline.
- * A fresh read is 12s and a send is 8s; two bubbles need the rest. The queue
+ * A fresh read is 15s and a send is 8s; two bubbles need the rest. The queue
  * still expires the job at 180s, so a tail that itself hangs is still a timeout.
  */
 export const TURN_TAIL_MS = 35_000;

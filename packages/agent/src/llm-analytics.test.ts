@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   buildGenerationProperties,
+  generationRoute,
   hashLlmFamilyId,
   llmContentCaptureEnabled,
   llmDeployEnv,
@@ -178,6 +179,36 @@ describe('buildGenerationProperties', () => {
     });
     expect(props).not.toHaveProperty('$ai_total_cost_usd');
     expect(props.hale_stage).toBe('unattributed');
+  });
+});
+
+describe('generationRoute', () => {
+  const served = Symbol.for('hale.servedRoute');
+
+  it('names the stamped provider, not the lane id the caller asked for', () => {
+    const error = new Error('timeout');
+    Object.defineProperty(error, served, {
+      value: { provider: 'gemini', model: 'gemini-3.8-flash' },
+    });
+    expect(generationRoute(error, 'claude-haiku-5-5')).toEqual({
+      provider: 'gemini',
+      model: 'gemini-3.8-flash',
+    });
+    const props = buildGenerationProperties({
+      ctx: { stage: 'claim_read' },
+      ...generationRoute(error, 'claude-haiku-5-5'),
+      latencyMs: 12_000,
+      error,
+    });
+    expect(props.$ai_provider).toBe('gemini');
+    expect(props.$ai_model).toBe('gemini-3.8-flash');
+  });
+
+  it('reads a Gemini model id off a successful message with no stamp', () => {
+    expect(generationRoute({ model: 'gemini-3.8-flash' }, 'claude-haiku-5-5')).toEqual({
+      provider: 'gemini',
+      model: 'gemini-3.8-flash',
+    });
   });
 });
 

@@ -151,6 +151,67 @@ describe('captureErrorEventAsync', () => {
     resetProductCaptureLogsForTests();
   });
 
+  it('sends Hale_turn_failed for a finished failure', async () => {
+    vi.stubEnv('POSTHOG_ERROR_TRACKING_ENABLED', 'true');
+    vi.stubEnv('POSTHOG_PROJECT_API_KEY', 'phc_project_test');
+    resetPosthogClientsForTests();
+    const fetchMock = vi.fn(
+      async (_url: string, _init: RequestInit) => new Response('{}', { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    await captureErrorEventAsync({
+      event: 'turn_failed',
+      familyId: 'family-uuid-1',
+      properties: { reason: 'apology_sent' },
+    });
+    const events = fetchMock.mock.calls.flatMap((call) => decodeBatch(call[1]).events);
+    expect(events.some((event) => event.event === '$exception')).toBe(true);
+    const exception = events.find((event) => event.event === '$exception');
+    const list = exception?.properties.$exception_list as { type: string }[];
+    expect(list[0]?.type).toBe('Hale_turn_failed');
+  });
+
+  it('does not send Hale_turn_failed for a deferral the drain will retry', async () => {
+    vi.stubEnv('POSTHOG_ERROR_TRACKING_ENABLED', 'true');
+    vi.stubEnv('POSTHOG_PROJECT_API_KEY', 'phc_project_test');
+    resetPosthogClientsForTests();
+    const fetchMock = vi.fn(
+      async (_url: string, _init: RequestInit) => new Response('{}', { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    await captureErrorEventAsync({
+      event: 'turn_failed',
+      familyId: 'family-uuid-1',
+      properties: { reason: 'claim_read_failed' },
+    });
+    const events = fetchMock.mock.calls.flatMap((call) => decodeBatch(call[1]).events);
+    expect(events.some((event) => event.event === 'turn_failed')).toBe(true);
+    expect(events.some((event) => event.event === '$exception')).toBe(false);
+  });
+
+  it('sends a canary deferral as canary_health and not as a Prod exception', async () => {
+    vi.stubEnv('POSTHOG_ERROR_TRACKING_ENABLED', 'true');
+    vi.stubEnv('POSTHOG_PROJECT_API_KEY', 'phc_project_test');
+    resetPosthogClientsForTests();
+    setCanaryFamilyLookupForTests(async () => true);
+    const fetchMock = vi.fn(
+      async (_url: string, _init: RequestInit) => new Response('{}', { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    await captureErrorEventAsync({
+      event: 'turn_failed',
+      familyId: 'family-uuid-1',
+      properties: { reason: 'claim_read_failed' },
+    });
+    const events = fetchMock.mock.calls.flatMap((call) => decodeBatch(call[1]).events);
+    expect(events.map((event) => event.event)).toEqual(['canary_health']);
+    expect(events[0]?.properties).toMatchObject({
+      canary: true,
+      lane: 'turn_failed',
+      reason: 'claim_read_failed',
+    });
+  });
+
   it('stays dark without POSTHOG_ERROR_TRACKING_ENABLED', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);

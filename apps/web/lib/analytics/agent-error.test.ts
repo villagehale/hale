@@ -294,6 +294,58 @@ describe('reporting never makes a failure worse', () => {
     expect(events[0]?.properties.canary).toBe(true);
   });
 
+  it('keeps a canary failure out of error tracking and emits canary_health', async () => {
+    vi.stubEnv('POSTHOG_PROJECT_API_KEY', 'phc_project');
+    vi.stubEnv('POSTHOG_ERROR_TRACKING_ENABLED', 'true');
+    vi.stubEnv('POSTHOG_HOST', 'https://ph.example.com');
+    resetPosthogClientsForTests();
+    setCanaryFamilyLookupForTests(async () => true);
+    const fetchMock = vi.fn(
+      async (_url: string, _init: RequestInit) => new Response(null, { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await captureAgentError({
+      lane: 'claim_read',
+      reason: 'unreachable',
+      familyId: FAMILY,
+    });
+
+    const decoded = fetchMock.mock.calls.map((call) => decodeBatch(call[1]));
+    const events = decoded.flatMap((batch) => batch.events);
+    expect(events.some((event) => event.event === '$exception')).toBe(false);
+    expect(events.some((event) => event.event === 'canary_health')).toBe(true);
+    const health = events.find((event) => event.event === 'canary_health');
+    expect(health?.properties).toMatchObject({
+      canary: true,
+      lane: 'claim_read',
+      reason: 'unreachable',
+    });
+    const text = decoded.map((batch) => batch.text).join('\n');
+    expect(text).not.toContain(FAMILY);
+  });
+
+  it('does not file a retried coach deferral as an exception', async () => {
+    vi.stubEnv('POSTHOG_PROJECT_API_KEY', 'phc_project');
+    vi.stubEnv('POSTHOG_ERROR_TRACKING_ENABLED', 'true');
+    vi.stubEnv('POSTHOG_HOST', 'https://ph.example.com');
+    resetPosthogClientsForTests();
+    const fetchMock = vi.fn(
+      async (_url: string, _init: RequestInit) => new Response(null, { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await captureAgentError({
+      lane: 'coach',
+      reason: 'claim_read_failed',
+      familyId: FAMILY,
+    });
+
+    const events = fetchMock.mock.calls.flatMap((call) => decodeBatch(call[1]).events);
+    expect(events.some((event) => event.event === '$exception')).toBe(false);
+    expect(events.some((event) => event.event === 'agent_turn_failed')).toBe(true);
+  });
+
   it('sends the poisoned-fixture-proof payload on the wire, not just in the builder', async () => {
     const fetchMock = vi.fn(
       async (_url: string, _init: RequestInit) => new Response(null, { status: 200 }),
@@ -401,8 +453,8 @@ describe('one failure is one exception, and a parent-facing one pages once', () 
   });
 
   it('sends the cause on the wire and nothing from the message', async () => {
-    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
-      new Response('{}', { status: 200 }),
+    const fetchMock = vi.fn(
+      async (_input: RequestInfo | URL, _init?: RequestInit) => new Response('{}', { status: 200 }),
     );
     vi.stubGlobal('fetch', fetchMock);
     const cause = thrownCause(
@@ -443,8 +495,8 @@ describe('one failure is one exception, and a parent-facing one pages once', () 
   });
 
   it('collapses a retry of the same incident to one exception', async () => {
-    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
-      new Response('{}', { status: 200 }),
+    const fetchMock = vi.fn(
+      async (_input: RequestInfo | URL, _init?: RequestInit) => new Response('{}', { status: 200 }),
     );
     vi.stubGlobal('fetch', fetchMock);
     const error: AgentError = {

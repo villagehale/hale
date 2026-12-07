@@ -5,6 +5,7 @@ import {
   anthropicCreditAlertEnabled,
   buildGenerationProperties,
   canaryCaptureExtras,
+  generationRoute,
   hashLlmFamilyId,
   llmContentCaptureEnabled,
   logModelFailure,
@@ -66,35 +67,36 @@ function afterCall(
   error: unknown | undefined,
   request: { model?: string; system?: unknown; messages?: unknown } | null,
 ): void {
+  const served = generationRoute(error !== undefined ? error : result, model);
   if (error !== undefined) {
-    logModelFailure({ model, ...(ctx.stage ? { stage: ctx.stage } : {}) }, error);
+    logModelFailure({ model: served.model, ...(ctx.stage ? { stage: ctx.stage } : {}) }, error);
   }
   if (posthog || anthropicCreditAlertEnabled()) {
     observeAnthropicCall(
       error !== undefined
-        ? { model, error }
-        : { model, usage: (result?.usage as never) ?? undefined },
+        ? { model: served.model, error }
+        : { model: served.model, usage: (result?.usage as never) ?? undefined },
     );
   }
-  if (posthog) report(posthog, ctx, model, started, result, error, request);
+  if (posthog) report(posthog, ctx, served, started, result, error, request);
 }
 
 function report(
   client: PostHog,
   ctx: LlmTraceContext,
-  model: string,
+  served: { provider: string; model: string },
   started: number,
   result: { usage?: unknown; stop_reason?: string | null; content?: unknown } | null,
   error?: unknown,
   request?: { model?: string; system?: unknown; messages?: unknown } | null,
 ): void {
-  void stampAndSend(client, ctx, model, started, result, error, request);
+  void stampAndSend(client, ctx, served, started, result, error, request);
 }
 
 async function stampAndSend(
   client: PostHog,
   ctx: LlmTraceContext,
-  model: string,
+  served: { provider: string; model: string },
   started: number,
   result: { usage?: unknown; stop_reason?: string | null; content?: unknown } | null,
   error?: unknown,
@@ -107,7 +109,8 @@ async function stampAndSend(
     const extras = canaryCaptureExtras(isCanary, distinctId);
     const properties = buildGenerationProperties({
       ctx: { ...ctx, canary: isCanary },
-      model,
+      model: served.model,
+      provider: served.provider,
       latencyMs: Date.now() - started,
       usage: (result?.usage as never) ?? null,
       stopReason: result?.stop_reason ?? null,

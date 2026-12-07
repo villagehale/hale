@@ -26,10 +26,12 @@ export const HOT_SMS_CLIENT_OPTIONS = { timeout: 30_000, maxRetries: 1 } as cons
 
 /**
  * Options for the claim reader (VIL-581): a second model call on a turn whose parent is
- * already waiting. One request gets 12s and no SDK retry; the reader's own one retry runs
- * inside its read budget, and the tier spend cap is a 429 that keeps refusing.
+ * already waiting. One provider attempt gets 7s and no SDK retry. That leaves the fresh
+ * read's other 7s for the other provider, and a single 7s timeout still leaves the
+ * reader's 5s floor so its own retry can run. The tier spend cap is a 429 that keeps
+ * refusing on the same bill; the router may try the other provider once.
  */
-export const CLAIM_READ_CLIENT_OPTIONS = { timeout: 12_000, maxRetries: 0 } as const;
+export const CLAIM_READ_CLIENT_OPTIONS = { timeout: 7_000, maxRetries: 0 } as const;
 
 /**
  * Options for the opt-out recovery pass (VIL-553): it re-reads held texts inside the

@@ -1,7 +1,9 @@
 // One config-driven route per task class. Defaults are today's path: direct
-// Anthropic, and the model id the call site already chose. A fallback is off
-// until MODEL_FALLBACK_<CLASS> or MODEL_ROUTES names one. A provider error
-// (billing, 403, 429, 5xx, timeout) retries that same turn on the fallback.
+// Anthropic, and the model id the call site already chose. A Gemini or Bedrock
+// primary also fails over to the other of those two on a timeout, a 5xx, a 400,
+// or a credit/quota error, even when MODEL_FALLBACK_<CLASS> is unset. A
+// configured fallback to a different provider is honored. A same-provider
+// fallback is not the other provider, so the peer is used instead.
 // messages.stream() returns its stream object on the same turn. The fallback
 // runs only when the primary errors before the first event. An error after
 // that event stays on this turn, so a parent is not sent two replies.
@@ -23,7 +25,7 @@
 // calls them yet. Browser Use stays its own client. A TypeSafe Jev client is
 // not built here.
 
-import { LlmProviderError, createClaudeClient } from './claude-provider.mjs';
+import { BEDROCK_MODELS, LlmProviderError, createClaudeClient } from './claude-provider.mjs';
 import { createGeminiGraderClient, geminiModelId } from './gemini-grader.mjs';
 import { DEFAULT_GEMINI_RUNTIME_MODEL, createGeminiClient } from './gemini-provider.mjs';
 
@@ -189,26 +191,142 @@ export function openAiCompatibleTarget(env = process.env) {
   };
 }
 
+function errorKind(err) {
+  // The SDK's APIConnectionTimeoutError and APIUserAbortError leave .name as
+  // "Error". The constructor name is the class. A hand-built test error sets .name.
+  if (typeof err.name === 'string' && err.name !== 'Error' && err.name !== '') return err.name;
+  const ctor = err.constructor?.name;
+  if (typeof ctor === 'string' && ctor !== 'Error' && ctor !== 'Object') return ctor;
+  return typeof err.name === 'string' ? err.name : 'Error';
+}
+
 export function isFailoverError(err) {
   if (!err || typeof err !== 'object') return false;
-  if (err.name === 'APIUserAbortError') return false;
+  const kind = errorKind(err);
+  if (kind === 'APIUserAbortError' || kind === 'LlmProviderError') return false;
   const status = typeof err.status === 'number' ? err.status : null;
   const type = err.error?.error?.type;
   if (type === 'billing_error') return true;
-  if (status === 402 || status === 403 || status === 408 || status === 429) return true;
+  // 400 includes a malformed request and a credit-balance refusal. Both move to
+  // the other provider once. 401 stays: a bad key is not a reason to spend the
+  // other account on the same request. 429 includes the tier spend cap; one
+  // attempt on the other bill, then the error stands.
+  if (status === 400 || status === 402 || status === 403 || status === 408 || status === 429) {
+    return true;
+  }
   if (status !== null && status >= 500) return true;
   if (
-    err.name === 'APIConnectionTimeoutError' ||
-    err.name === 'TimeoutError' ||
-    err.name === 'APIConnectionError'
+    kind === 'APIConnectionTimeoutError' ||
+    kind === 'TimeoutError' ||
+    kind === 'APIConnectionError'
   ) {
     return true;
   }
-  if (status === 400) {
-    const message = String(err.error?.error?.message ?? err.message ?? '').toLowerCase();
-    if (message.includes('credit balance') || message.includes('billing')) return true;
+  const message = String(err.error?.error?.message ?? err.message ?? '').toLowerCase();
+  return (
+    message.includes('credit balance') ||
+    message.includes('billing') ||
+    message.includes('quota') ||
+    message.includes('usage limit') ||
+    message.includes('insufficient credit')
+  );
+}
+
+/** The trace reads this. The request model is the lane id, which is not the provider that ran. */
+const SERVED_ROUTE = Symbol.for('hale.servedRoute');
+
+export function stampServedRoute(value, provider, model) {
+  if (!value || (typeof value !== 'object' && typeof value !== 'function')) return value;
+  const servedModel =
+    typeof value.model === 'string' && value.model
+      ? value.model
+      : typeof model === 'string' && model
+        ? model
+        : null;
+  try {
+    Object.defineProperty(value, SERVED_ROUTE, {
+      value: { provider, model: servedModel },
+      enumerable: false,
+      configurable: true,
+    });
+  } catch {
+    // A frozen error still has its status. The trace falls back to the request model.
   }
-  return false;
+  return value;
+}
+
+function stampStream(stream, provider, model) {
+  if (!stream || typeof stream !== 'object' || typeof stream.finalMessage !== 'function') {
+    return stream;
+  }
+  const original = stream.finalMessage.bind(stream);
+  const finalMessage = async () => {
+    try {
+      return stampServedRoute(await original(), provider, model);
+    } catch (err) {
+      throw stampServedRoute(err, provider, model);
+    }
+  };
+  return new Proxy(stream, {
+    get(target, prop, receiver) {
+      if (prop === 'finalMessage') return finalMessage;
+      const value = Reflect.get(target, prop, receiver);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+}
+
+function isProviderConfigError(err) {
+  if (!err || typeof err !== 'object') return false;
+  if (err.name === 'LlmProviderError') return true;
+  return (
+    err.code === 'bedrock_config' ||
+    err.code === 'gemini_config' ||
+    err.code === 'bad_config' ||
+    err.code === 'unknown_provider' ||
+    err.code === 'provider_not_wired'
+  );
+}
+
+/** The other provider cannot serve this call (missing credentials, or no access
+ * to the model). That refusal must not replace a timeout or a 5xx: the reader
+ * retries those, and a 403 would be filed as a finished rejection. */
+function fallbackUnavailable(err) {
+  if (isProviderConfigError(err)) return true;
+  const status = typeof err?.status === 'number' ? err.status : null;
+  return status === 401 || status === 403;
+}
+
+function bedrockCallerModel(callerModel) {
+  if (typeof callerModel === 'string' && Object.hasOwn(BEDROCK_MODELS, callerModel)) {
+    return callerModel;
+  }
+  return 'claude-haiku-5-5';
+}
+
+/**
+ * The other of Gemini and Bedrock. The Bedrock model is the caller's Claude
+ * lane id when Bedrock has that profile. The Gemini model is never a Claude id.
+ */
+export function crossProviderPeer(route, callerModel) {
+  if (!route) return null;
+  if (route.provider === 'gemini') {
+    return { provider: 'bedrock', model: bedrockCallerModel(callerModel) };
+  }
+  if (route.provider === 'bedrock') {
+    const model =
+      typeof route.model === 'string' && route.model.startsWith('gemini-')
+        ? route.model
+        : DEFAULT_GEMINI_RUNTIME_MODEL;
+    return { provider: 'gemini', model };
+  }
+  return null;
+}
+
+function failoverRoute(route, configured, callerModel) {
+  const peer = crossProviderPeer(route, callerModel);
+  if (configured && configured.provider !== route.provider) return configured;
+  return peer ?? configured;
 }
 
 function serverTool(params) {
@@ -529,24 +647,51 @@ export function withProviderFailover(primary, options) {
       provider: options.from,
       fallback: options.fallback.provider,
       status: typeof err?.status === 'number' ? err.status : null,
-      type: err?.error?.error?.type ?? err?.name ?? null,
+      type: err?.error?.error?.type ?? errorKind(err),
     });
   };
   const fallbackParams = (params) => ({
     ...params,
     model: options.fallback.model ?? options.primaryModel ?? params?.model,
   });
+  const primaryModelOf = (params) => options.primaryModel ?? params?.model ?? null;
+  const fallbackModelOf = (params) =>
+    options.fallback.model ?? options.primaryModel ?? params?.model ?? null;
   const callFallback = async (method, params, rest, cause) => {
     const next = fallbackParams(params);
+    let fallback;
     try {
-      const fallback = clientFor();
-      return await fallback.messages[method].call(fallback.messages, next, ...rest);
+      fallback = clientFor();
+    } catch (configErr) {
+      // A peer that is not configured must not replace the provider error.
+      if (fallbackUnavailable(configErr)) {
+        return refuseFallback(configErr, params, cause);
+      }
+      throw configErr;
+    }
+    try {
+      const result = await fallback.messages[method].call(fallback.messages, next, ...rest);
+      return stampServedRoute(result, options.fallback.provider, fallbackModelOf(params));
     } catch (fallbackErr) {
+      if (fallbackUnavailable(fallbackErr)) return refuseFallback(fallbackErr, params, cause);
       if (fallbackErr && typeof fallbackErr === 'object' && cause && !fallbackErr.cause) {
         fallbackErr.cause = cause;
       }
-      throw fallbackErr;
+      throw stampServedRoute(fallbackErr, options.fallback.provider, fallbackModelOf(params));
     }
+  };
+  const refuseFallback = (err, params, cause) => {
+    logLine(options.log, {
+      event: 'model_route_failover',
+      class: options.taskClass,
+      provider: options.from,
+      fallback: options.fallback.provider,
+      skipped: 'fallback_unavailable',
+      status: typeof err?.status === 'number' ? err.status : null,
+      type: errorKind(err),
+    });
+    if (cause) throw stampServedRoute(cause, options.from, primaryModelOf(params));
+    throw stampServedRoute(err, options.fallback.provider, fallbackModelOf(params));
   };
   const send = async (method, params, rest) => {
     const blocked = fallbackBlocked(params);
@@ -555,13 +700,13 @@ export function withProviderFailover(primary, options) {
       const value = primary.messages[method];
       const result = await value.call(primary.messages, params, ...rest);
       notePrimary(options, false);
-      return result;
+      return stampServedRoute(result, options.from, primaryModelOf(params));
     } catch (err) {
-      if (!isFailoverError(err)) throw err;
+      if (!isFailoverError(err)) throw stampServedRoute(err, options.from, primaryModelOf(params));
       notePrimary(options, true);
       if (blocked) {
         logSkip(blocked);
-        throw err;
+        throw stampServedRoute(err, options.from, primaryModelOf(params));
       }
       logFailover(err);
       return callFallback(method, params, rest, err);
@@ -580,17 +725,25 @@ export function withProviderFailover(primary, options) {
       }
       stream = method.call(fallback.messages, fallbackParams(params), ...rest);
     } catch (err) {
+      if (fallbackUnavailable(err)) refuseFallback(err, params, cause);
       if (err && typeof err === 'object' && cause && !err.cause) err.cause = cause;
-      throw err;
+      throw stampServedRoute(err, options.fallback.provider, fallbackModelOf(params));
     }
     const outcome = await readStream(stream, (event) => facade.push(event));
     if (outcome.error) {
+      // An event already left this stream. Do not swap in the primary error:
+      // the caller has seen the fallback's bytes.
+      if (!outcome.saw && fallbackUnavailable(outcome.error)) {
+        refuseFallback(outcome.error, params, cause);
+      }
       if (typeof outcome.error === 'object' && outcome.error && cause && !outcome.error.cause) {
         outcome.error.cause = cause;
       }
-      throw outcome.error;
+      throw stampServedRoute(outcome.error, options.fallback.provider, fallbackModelOf(params));
     }
-    facade.finish(outcome.message);
+    facade.finish(
+      stampServedRoute(outcome.message, options.fallback.provider, fallbackModelOf(params)),
+    );
   }
   async function driveStream(facade, params, rest) {
     const blocked = fallbackBlocked(params);
@@ -607,7 +760,7 @@ export function withProviderFailover(primary, options) {
           notePrimary(options, true);
           logSkip(blocked);
         }
-        throw err;
+        throw stampServedRoute(err, options.from, primaryModelOf(params));
       }
       notePrimary(options, true);
       logFailover(err);
@@ -624,10 +777,10 @@ export function withProviderFailover(primary, options) {
       }
       if (isFailoverError(outcome.error)) notePrimary(options, true);
       if (blocked && !outcome.saw && isFailoverError(outcome.error)) logSkip(blocked);
-      throw outcome.error;
+      throw stampServedRoute(outcome.error, options.from, primaryModelOf(params));
     }
     notePrimary(options, false);
-    facade.finish(outcome.message);
+    facade.finish(stampServedRoute(outcome.message, options.from, primaryModelOf(params)));
   }
   const messages = {
     create: (params, ...rest) => send('create', params, rest),
@@ -740,17 +893,28 @@ export function createRoutedClient(options = {}) {
   });
   const dispatch = (method, params, rest) => {
     const { route, fallback } = live();
+    const chosen = failoverRoute(route, fallback, params?.model);
     const primary = clientFor(route);
-    if (!fallback) return primary.messages[method].call(primary.messages, params, ...rest);
+    const model = route.model ?? params?.model ?? null;
+    if (!chosen) {
+      const pending = primary.messages[method].call(primary.messages, params, ...rest);
+      if (method === 'stream') return stampStream(pending, route.provider, model);
+      return Promise.resolve(pending).then(
+        (result) => stampServedRoute(result, route.provider, model),
+        (err) => {
+          throw stampServedRoute(err, route.provider, model);
+        },
+      );
+    }
     return withProviderFailover(primary, {
       taskClass,
       from: route.provider,
-      fallback,
+      fallback: chosen,
       primaryModel: route.model,
       log: options.log,
       env,
       now: options.now,
-      buildFallback: () => clientFor(fallback),
+      buildFallback: () => clientFor(chosen),
     }).messages[method](params, ...rest);
   };
   const messages = new Proxy(root.messages, {
