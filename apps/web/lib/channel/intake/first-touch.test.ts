@@ -938,7 +938,7 @@ describe('friend voice onboarding', () => {
         .endsWith('?'),
     ).toBe(true);
   });
-  it('answers off-script at the name, Gmail and calendar steps and keeps that question last', async () => {
+  it('answers off-script after the name ask without asking it again, then at Gmail and calendar', async () => {
     vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
     const { fake, transport, deps } = harness({ voice: true });
     deps.radar = {
@@ -958,17 +958,15 @@ describe('friend voice onboarding', () => {
       },
     };
     await handleInboundSms(fake.db, inbound(transport, 'Maya is 4 and Leo is 1, M5V 2T6'), deps);
+    const asked = transport.bodies().filter((body) => body.includes('What should I call you?'));
+    expect(asked).toHaveLength(1);
+    const before = transport.bodies().length;
+    // VIL-952. The name is asked once at most: an off-script text after the ask
+    // gets its answer and the walk moves on, never a second name ask.
     await handleInboundSms(fake.db, inbound(transport, 'tell me a joke'), deps);
-    const joke = transport.bodies().at(-1) ?? '';
-    expect(joke).toContain("I'm not much of a comic.");
-    expect(joke.trim().endsWith('What should I call you?')).toBe(true);
-
-    await handleInboundSms(fake.db, inbound(transport, 'ok'), deps);
-    const name = transport.bodies().at(-1) ?? '';
-    expect(name).toContain('Got it.');
-    expect(name.trim().endsWith('What should I call you?')).toBe(true);
-
-    await handleInboundSms(fake.db, inbound(transport, 'Dana'), deps);
+    const afterJoke = transport.bodies().slice(before);
+    expect(afterJoke.some((body) => body.includes("I'm not much of a comic."))).toBe(true);
+    expect(afterJoke.some((body) => body.includes('What should I call you?'))).toBe(false);
     const gmail = lastCard(transport);
     expect(gmail).toMatch(/email/i);
     expect(gmail).toContain('/connect?t=');

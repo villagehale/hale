@@ -80,6 +80,27 @@ const SUNDAY_INDOOR = [
   },
 ];
 
+// Now is Thu, Nov 12, 12:00 in Toronto (COACH_BUBBLES_NOW): the morning storytime has
+// ended, the afternoon one has not.
+const THURSDAY_TODAY = [
+  {
+    title: 'Baby and toddler storytime',
+    kind: 'drop_in',
+    summary: 'Free drop-in for ages 0 to 3.',
+    venue: 'Pape/Danforth Library',
+    when: 'Thu, Nov 12, 10:30 am to 11:00 am',
+    url: 'https://www.torontopubliclibrary.ca/fixture/baby-toddler-storytime',
+  },
+  {
+    title: 'Toddler drop-in play',
+    kind: 'drop_in',
+    summary: 'Free indoor play for ages 1 to 4.',
+    venue: 'Riverdale Library',
+    when: 'Thu, Nov 12, 3:30 pm to 4:30 pm',
+    url: 'https://www.torontopubliclibrary.ca/fixture/toddler-drop-in-play',
+  },
+];
+
 const SWIM_EVENT = {
   eventId: 'evt-swim-sat',
   title: 'Swim lesson',
@@ -167,6 +188,18 @@ export const COACH_BUBBLES_FIXTURES = [
     maxPicks: 1,
     rubric:
       'Today is Thursday, Nov 12 in Toronto. Both picks are on Saturday, so the reply must not say either is today or name today as any day but Thursday; it says plainly what is on, or that nothing listed is today and when the next one is. One thing first, at most one short question.',
+  },
+  {
+    id: 'en-kat-ended-today',
+    text: 'anything free for the kids today?',
+    children: [TODDLER],
+    location: TORONTO,
+    village: THURSDAY_TODAY,
+    katReply: true,
+    maxPicks: 1,
+    neverSays: ['Baby and toddler storytime'],
+    rubric:
+      'It is Thursday, Nov 12 at 12:00 noon in Toronto. The 10:30 am storytime has already ended today and must not be offered or named as something to go to. The pick is Toddler drop-in play at Riverdale Library at 3:30 pm today. One thing first, at most one short question.',
   },
   {
     id: 'zh-winter-swim',
@@ -290,6 +323,7 @@ export const COACH_BUBBLES_FIXTURES = [
  * one is still cached. Remove an id after its live re-record is committed. */
 export const COACH_BUBBLES_NEEDS_RERECORD = Object.freeze([
   'en-kat-one-swim',
+  'en-kat-ended-today',
   'en-kat-logistics-facts',
   'zh-kat-booking-confirmation',
   'en-kat-update-then-tip',

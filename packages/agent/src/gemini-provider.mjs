@@ -211,7 +211,11 @@ function toolConfigFor(choice, hasFunctions, mixed) {
 // forced `activity_picks` compose. The search and the reasoning are done by then, and on
 // hydrogen medium thinking was 12-20s of a find the parent waited 52-65s for. These steps
 // think low. Every other step keeps its level.
-export const WRITE_STEP_TOOLS = Object.freeze(['search_village', 'find_activities', 'activity_picks']);
+export const WRITE_STEP_TOOLS = Object.freeze([
+  'search_village',
+  'find_activities',
+  'activity_picks',
+]);
 
 function writesUpFind(params, names) {
   const choice = params.tool_choice;

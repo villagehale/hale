@@ -2468,7 +2468,7 @@ function givenFromStored(
     googleLater?: boolean;
     expecting?: boolean;
   },
-  extra: { scheduled?: FirstTouchScheduled[]; coarseCodeAsked?: boolean } = {},
+  extra: { scheduled?: FirstTouchScheduled[]; coarseCodeAsked?: boolean; nameAsked?: boolean } = {},
 ): FirstTouchGiven | null {
   const scheduled = [...(prior?.scheduled ?? []), ...(extra.scheduled ?? [])];
   // VIL-721. Kept from earlier turns plus what this message added, by kid and phrase.
@@ -2488,6 +2488,8 @@ function givenFromStored(
     connectGmail: stored.connectGmail,
     parentRole: stored.parentRole,
     nameDeclined: prior?.nameDeclined === true || capture.nameDeclined,
+    // VIL-952. The name is asked once at most (nameKnown, storedChecklist).
+    ...(prior?.nameAsked === true || extra.nameAsked === true ? { nameAsked: true } : {}),
     kidsNamesDeclined: prior?.kidsNamesDeclined === true || capture.kidsNamesDeclined,
     placeDeclined: prior?.placeDeclined === true || capture.placeDeclined === true,
     coarseCodeAsked: prior?.coarseCodeAsked === true || extra.coarseCodeAsked === true,
@@ -2511,6 +2513,7 @@ function givenFromStored(
     given.connectGmail == null &&
     !given.parentRole &&
     !given.nameDeclined &&
+    !given.nameAsked &&
     !given.kidsNamesDeclined &&
     !given.placeDeclined &&
     !given.coarseCodeAsked &&
@@ -2636,8 +2639,31 @@ function agesKnown(
   return agesAreComplete(children) || given?.expecting === true;
 }
 
+/** VIL-952. The steps whose reply may ask the parent's name (friend-voice NAME_STEPS). */
+const NAME_ASK_STEPS = new Set<FriendStep>(['names', 'name_confirm', 'name_reply', 'find_empty']);
+
+/** This turn's reply went out and asked the parent's name. */
+function askedTheName(spoken: { asks: boolean; step: FriendStep }, sent: boolean): boolean {
+  return sent && spoken.asks && NAME_ASK_STEPS.has(spoken.step);
+}
+
+function emptyGiven(): FirstTouchGiven {
+  return { parentName: null, activityPick: null, connectCalendar: null, connectGmail: null };
+}
+
+/** Given, declined, or asked once already (VIL-952): the walk does not ask the name. */
+function nameClosed(given: FirstTouchGiven | null | undefined): boolean {
+  return Boolean(given?.parentName) || given?.nameDeclined === true || given?.nameAsked === true;
+}
+
 function nameKnown(given: FirstTouchGiven | null, needsName: boolean): boolean {
-  return !needsName || Boolean(given?.parentName) || given?.nameDeclined === true;
+  return (
+    !needsName ||
+    Boolean(given?.parentName) ||
+    given?.nameDeclined === true ||
+    // VIL-952. Asked once already: the walk does not ask it again.
+    given?.nameAsked === true
+  );
 }
 
 function kidsKnown(
@@ -2900,7 +2926,7 @@ async function friendOnboardingTurn(
         ? true
         : kidsKnown(knownChildren, priorGiven),
     ages: agesKnown(knownChildren, priorGiven),
-    name: Boolean(priorGiven?.parentName) || priorGiven?.nameDeclined === true,
+    name: nameClosed(priorGiven),
     gmail: gmailAnswered(priorGiven),
     calendar: calendarAnswered(priorGiven),
     schedule: false,
@@ -3016,6 +3042,7 @@ async function friendOnboardingTurn(
   // Kept only when the reply that asked it is the one going out.
   const given = givenFromStored(priorGiven, stored, spoken.capture, {
     coarseCodeAsked: friendOutbound(spoken) != null && spoken.placeAsk === 'coarse',
+    nameAsked: askedTheName(spoken, friendOutbound(spoken) != null),
   });
   const children = withKnownAges(collected.children, now);
   const settled = settledLocation(nextPlace, given);
@@ -3798,6 +3825,7 @@ async function friendColdTurn(
       : { scheduled: [], eventIds: [] };
   const nextGiven = givenFromStored(given, stored, spoken.capture, {
     scheduled: written.scheduled,
+    nameAsked: askedTheName(spoken, friendOutbound(spoken) != null),
   });
   await recordOnboardingChoices(database, {
     familyId,
@@ -4521,7 +4549,7 @@ async function provision(
         hasLine: (week) => week.outcome === 'found' && Boolean(week.line),
         isEmpty: (week) => week.outcome === 'empty',
         known: async () => {
-          const nameKnown = Boolean(given?.parentName) || given?.nameDeclined === true;
+          const nameKnown = nameClosed(given);
           const checklist: OnboardingChecklist = {
             postal: true,
             kids: kidsKnown(gathered.collected.children, given),
@@ -4620,6 +4648,7 @@ async function provision(
   const findLines = cityAges ? (weekLine ? [weekLine] : []) : linesOfFind(findBody);
   let outboundBody = findBody;
   let outboundAsked = false;
+  let outboundAskedName = false;
   let outboundKey: string | undefined = radar?.weekendPickOffered
     ? INTAKE_RADAR_WEEKEND_PICK_TEMPLATE_KEY
     : undefined;
@@ -4664,7 +4693,7 @@ async function provision(
       });
     }
     const empty = findLines.length === 0;
-    const nameKnown = Boolean(given?.parentName) || given?.nameDeclined === true;
+    const nameKnown = nameClosed(given);
     const coparentLink = await coparentLinkAtStep(database, {
       familyId,
       linkCanGo: ctx.pipe.channel === 'imessage',
@@ -4783,6 +4812,7 @@ async function provision(
     outboundBody = unseenBubble(sentBodies, outboundBody) ?? '';
     if (!connectorSent && outboundBody.trim().length === 0) askUnsent = unsentReason(spoken);
     outboundAsked = !mapUnsent && spoken.asks;
+    outboundAskedName = askedTheName(spoken, outboundAsked && outboundBody.trim().length > 0);
     if (discoveryOn && (step === 'find_empty' || step === 'names')) {
       outboundKey = PARENT_NAME_ASK_TEMPLATE_KEY;
     }
@@ -4991,6 +5021,9 @@ async function provision(
         ? {
             firstTouch: {
               ...session.firstTouch,
+              ...(outboundAskedName
+                ? { given: { ...emptyGiven(), ...session.firstTouch.given, nameAsked: true } }
+                : {}),
               coldStart: friendCold ?? {
                 step: 'pick',
                 group: ctx.pipe.isGroup,
@@ -5494,7 +5527,7 @@ async function helpBody(
     postal: placeSettled(session?.firstTouch),
     kids: kidsKnown(children, given),
     ages: agesKnown(children, given),
-    name: Boolean(given?.parentName) || given?.nameDeclined === true,
+    name: nameClosed(given),
     gmail: gmailAnswered(given),
     calendar: calendarAnswered(given),
     schedule: scheduleKnown(

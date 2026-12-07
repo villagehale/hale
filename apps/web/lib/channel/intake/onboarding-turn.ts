@@ -700,7 +700,12 @@ export function storedChecklist(
     postal: placeSettled(session.firstTouch),
     kids: given?.kidsNamesDeclined === true || kidsAreNamed(children),
     ages: agesAreComplete(children),
-    name: nameStored || Boolean(given?.parentName) || given?.nameDeclined === true,
+    // VIL-952. A name asked once is not asked again.
+    name:
+      nameStored ||
+      Boolean(given?.parentName) ||
+      given?.nameDeclined === true ||
+      given?.nameAsked === true,
     gmail: gmailIn || given?.connectGmail != null || given?.gmailLater === true,
     calendar: calendarIn || given?.connectCalendar != null || given?.calendarLater === true,
     schedule: lines.length === 0 || given?.scheduleDone === true,

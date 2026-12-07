@@ -144,6 +144,21 @@ function bubbleStats(bubbles) {
   };
 }
 
+const GIVEN_WORDS = new Set(['Toronto', 'Hale', 'Gmail', 'Google', 'Calendar', 'I', 'OK', 'M4L']);
+
+/** Capitalised words mid-sentence that nobody gave: a child or parent name made up. */
+function inventedNames(body) {
+  const names = [];
+  for (const sentence of body.split(/(?<=[.!?])\s+|\n+/u)) {
+    const words = sentence.trim().split(/\s+/u).slice(1);
+    for (const word of words) {
+      const bare = word.replace(/[^\p{L}'’]/gu, '');
+      if (/^\p{Lu}\p{Ll}+$/u.test(bare) && !GIVEN_WORDS.has(bare)) names.push(bare);
+    }
+  }
+  return names;
+}
+
 function voiceBubbleMax() {
   return 160;
 }
@@ -166,6 +181,61 @@ async function main() {
     getClient,
     cost,
   );
+
+  // VIL-952, Preview Dec 6. After "we're in Toronto with a 2 year old", Hale asked the
+  // parent's name; they sent the postal code instead. Both models asked the name again,
+  // and 3.8-flash named the child "Teddy", a name nobody gave. Code now closes a name
+  // ask that was skipped (machine.ts nameAsked), so the walk is past the name here.
+  const unnamedToddler = {
+    placeLabel: 'Toronto',
+    agesLabel: 'a 2-year-old',
+    ageMonths: [24],
+    children: [{ name: null, ageMonths: 24 }],
+  };
+  const katCases = [
+    {
+      id: 'vil952-postal-after-name-ask',
+      parent: 'M4L 1A1',
+      input: turn({
+        ...unnamedToddler,
+        step: 'kids_names',
+        parentWords: 'M4L 1A1',
+        checklist: known({ kids: false, name: true, gmail: false, calendar: false }),
+        recentTurns: [
+          {
+            role: 'parent',
+            body: "hi! a friend said you help with kids activities. we're in Toronto with a 2 year old",
+          },
+          { role: 'hale', body: 'Glad you found me!\nWhat name do you go by?', asked: true },
+        ],
+      }),
+      check(spoken, failures) {
+        const body = String(spoken.body ?? '');
+        if (/call you|go by|your (own )?name|name for you/i.test(body)) {
+          failures.push('vil952-postal-after-name-ask asked the parent name a second time');
+        }
+        for (const name of inventedNames(body)) {
+          failures.push(`vil952-postal-after-name-ask named someone nobody gave: ${name}`);
+        }
+      },
+    },
+    {
+      id: 'vil952-first-text-no-invented-name',
+      parent: "hi! a friend said you help with kids activities. we're in Toronto with a 2 year old",
+      input: turn({
+        ...unnamedToddler,
+        step: 'names',
+        parentWords:
+          "hi! a friend said you help with kids activities. we're in Toronto with a 2 year old",
+        checklist: known({ kids: false, name: false, gmail: false, calendar: false }),
+      }),
+      check(spoken, failures) {
+        for (const name of inventedNames(String(spoken.body ?? ''))) {
+          failures.push(`vil952-first-text-no-invented-name named someone nobody gave: ${name}`);
+        }
+      },
+    },
+  ];
 
   const cases = [
     {
@@ -582,7 +652,7 @@ async function main() {
   const failures = [];
   const allBubbles = [];
   const transcript = [];
-  for (const item of cases) {
+  for (const item of [...katCases, ...cases]) {
     const spoken = await speakCase(voice, agent, item.id, item.input, cachedOnly, getClient, cost);
     const graded = gradeVoice(item.id, spoken);
     failures.push(...graded.failures);
