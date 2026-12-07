@@ -1084,9 +1084,36 @@ export async function routeChannelMessage(
     // A side turn still in flight ends before this job frees the parent's key, so its text
     // cannot start its own turn meanwhile.
     await wait.side?.stop();
-    // A timeout or throw never reaches `done()`, which is the only other delete.
-    routeStageMs.delete(job.channel_message_id);
+    // done() already logged and deleted. A timeout or a defer never reaches it,
+    // and that was the turn whose stages were missing.
+    logUnfinishedStages(deps, job);
   }
+}
+
+function logUnfinishedStages(deps: ChannelRouterDeps, job: ChannelMessageReceivedJob): void {
+  const stages = routeStageMs.get(job.channel_message_id);
+  if (!stages) return;
+  routeStageMs.delete(job.channel_message_id);
+  deps.log.info(stageFields(deps, job, stages), 'channel router: stages');
+}
+
+function stageFields(
+  deps: ChannelRouterDeps,
+  job: ChannelMessageReceivedJob,
+  stages: RouteStageMs,
+): Record<string, unknown> {
+  return {
+    channelMessageId: job.channel_message_id,
+    familyId: job.family_id,
+    elapsedMs: deps.now().getTime() - stages.t0,
+    burstMs: stages.burstMs,
+    resolverMs: stages.resolverMs,
+    handlerMs: stages.handlerMs,
+    screenMs: stages.screenMs,
+    screenCallMs: stages.screenCallMs,
+    coachMs: stages.coachMs,
+    coachCallMs: stages.coachCallMs,
+  };
 }
 
 /** What covers a parent's wait for one turn, ended however the turn ends. */
@@ -1107,7 +1134,11 @@ type RouteStageMs = {
   resolverMs?: number;
   handlerMs?: number;
   screenMs?: number;
+  /** The screen call itself, not the offset from the start of the turn. */
+  screenCallMs?: number;
   coachMs?: number;
+  /** The coach call itself, including a call that then defers. */
+  coachCallMs?: number;
 };
 const routeStageMs = new Map<string, RouteStageMs>();
 
@@ -2070,6 +2101,7 @@ async function routeChannelMessageInner(
     // costs the screen and the lane's own calls and no coach turn at all. An in-domain
     // verdict, including every fail-open one, falls through untouched.
     let verdict: Awaited<ReturnType<OffDomainLane['consider']>>;
+    const screenStarted = deps.now().getTime();
     try {
       verdict = await withTimeout(
         deps.offDomain.consider({
@@ -2100,6 +2132,8 @@ async function routeChannelMessageInner(
       );
       await noteUnanswered(deps, job, OFF_DOMAIN_TIMEOUT);
       verdict = { status: 'in_domain', fallback: null };
+    } finally {
+      stages.screenCallMs = deps.now().getTime() - screenStarted;
     }
     // The screen already read the parent's words. This turn is answered in the language
     // it came in; the tags only feed the one language Hale writes to this parent in
@@ -2878,6 +2912,7 @@ async function runAgentTurn(
       familyId: args.turn.familyId,
       now: args.turn.now,
     });
+    const coachStarted = deps.now().getTime();
     const {
       reply,
       planOffer,
@@ -2895,7 +2930,14 @@ async function runAgentTurn(
       photoDate,
       singleBubble,
       reaction: chosenReaction,
-    } = await composeReconciledReply(deps, args, view);
+    } = await composeReconciledReply(deps, args, view).finally(() => {
+      const coachStages = routeStageMs.get(args.job.channel_message_id);
+      if (!coachStages) return;
+      coachStages.coachCallMs = deps.now().getTime() - coachStarted;
+      if (coachStages.coachMs === undefined) {
+        coachStages.coachMs = deps.now().getTime() - coachStages.t0;
+      }
+    });
     // VIL-616: a reply written after reading an email may repeat the sender's words, so
     // its thread row says so and the nightly memory writer leaves it out.
     // VIL-792: so may a reply about a page, or one written while the ask about it stands,
@@ -5148,16 +5190,10 @@ async function done(
   routeStageMs.delete(job.channel_message_id);
   deps.log.info(
     {
-      channelMessageId: job.channel_message_id,
+      ...(stages ? stageFields(deps, job, stages) : { channelMessageId: job.channel_message_id }),
       status: result.status,
       handler: result.handler,
       lane: result.lane,
-      elapsedMs: stages ? deps.now().getTime() - stages.t0 : undefined,
-      burstMs: stages?.burstMs,
-      resolverMs: stages?.resolverMs,
-      handlerMs: stages?.handlerMs,
-      screenMs: stages?.screenMs,
-      coachMs: stages?.coachMs,
     },
     'channel router: routed',
   );

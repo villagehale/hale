@@ -17,14 +17,17 @@
 // (anthropicClient) and the web factories (pipelineClient, activityClient)
 // keep this client for the process, so a process.env edit is picked up on the
 // next call. Preview and Prod inject env at process start, so an env edit
-// there still needs a new process. The key, timeout, and retry count are the
-// ones from construction.
+// there still needs a new process. The key and timeout are the ones from
+// construction. When a cross-provider peer is armed, the primary is built
+// with maxRetries 0: the caller's retry is the other provider, not a second
+// wait on the one that just timed out.
 // Nothing here writes a parent-facing line.
 //
 // triage_relevance and browser_signup_agent are slots. Nothing in the product
 // calls them yet. Browser Use stays its own client. A TypeSafe Jev client is
 // not built here.
 
+import Anthropic from '@anthropic-ai/sdk';
 import { BEDROCK_MODELS, LlmProviderError, createClaudeClient } from './claude-provider.mjs';
 import { createGeminiGraderClient, geminiModelId } from './gemini-grader.mjs';
 import { DEFAULT_GEMINI_RUNTIME_MODEL, createGeminiClient } from './gemini-provider.mjs';
@@ -202,8 +205,19 @@ function errorKind(err) {
 
 export function isFailoverError(err) {
   if (!err || typeof err !== 'object') return false;
+  // A production bundle renames the SDK class (constructor.name becomes "i")
+  // and the SDK leaves .name as "Error", so errorKind misses a real timeout.
+  // instanceof still matches the class the provider threw. A caller abort is
+  // the turn ending, not a reason to spend the other provider.
+  if (err instanceof Anthropic.APIUserAbortError || err instanceof LlmProviderError) return false;
   const kind = errorKind(err);
   if (kind === 'APIUserAbortError' || kind === 'LlmProviderError') return false;
+  if (
+    err instanceof Anthropic.APIConnectionTimeoutError ||
+    err instanceof Anthropic.APIConnectionError
+  ) {
+    return true;
+  }
   const status = typeof err.status === 'number' ? err.status : null;
   const type = err.error?.error?.type;
   if (type === 'billing_error') return true;
@@ -875,11 +889,14 @@ export function createRoutedClient(options = {}) {
     return createClaudeClient({ ...options, env });
   }
   const built = new Map();
-  const clientFor = (route) => {
-    const key = `${route.provider}:${route.model ?? ''}`;
+  const clientFor = (route, buildOptions = options) => {
+    // The primary and the peer can share a provider:model and still differ in
+    // retries. The key has to say so, or the first build wins for both.
+    const retries = buildOptions.maxRetries ?? 'default';
+    const key = `${route.provider}:${route.model ?? ''}:${String(retries)}`;
     let client = built.get(key);
     if (!client) {
-      client = pinModel(buildProvider(route, options, env, taskClass), route.model);
+      client = pinModel(buildProvider(route, buildOptions, env, taskClass), route.model);
       built.set(key, client);
     }
     return client;
@@ -894,7 +911,9 @@ export function createRoutedClient(options = {}) {
   const dispatch = (method, params, rest) => {
     const { route, fallback } = live();
     const chosen = failoverRoute(route, fallback, params?.model);
-    const primary = clientFor(route);
+    // The second attempt is the other provider. Leaving the caller's retry on
+    // the primary spends another full timeout on the provider that just failed.
+    const primary = clientFor(route, chosen ? { ...options, maxRetries: 0 } : options);
     const model = route.model ?? params?.model ?? null;
     if (!chosen) {
       const pending = primary.messages[method].call(primary.messages, params, ...rest);

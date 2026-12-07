@@ -1,4 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { EventStreamCodec } from '@smithy/eventstream-codec';
+import { fromUtf8, toUtf8 } from '@smithy/util-utf8';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   TASK_CLASSES,
@@ -193,6 +195,36 @@ describe('failover', () => {
     );
     expect(isFailoverError(new Anthropic.APIConnectionTimeoutError())).toBe(true);
     expect(isFailoverError(new Anthropic.APIUserAbortError())).toBe(false);
+  });
+
+  it('fails over a production-minified timeout whose class name is gone', () => {
+    // A production bundle renames the SDK class (constructor.name "i") and the
+    // SDK leaves .name as "Error". instanceof still matches. The name check does not.
+    const timeout = new Anthropic.APIConnectionTimeoutError();
+    Object.defineProperty(timeout, 'name', { value: 'Error' });
+    Object.defineProperty(timeout, 'constructor', {
+      configurable: true,
+      value: class i extends Error {},
+    });
+    expect(timeout instanceof Anthropic.APIConnectionTimeoutError).toBe(true);
+    expect(timeout.constructor.name).toBe('i');
+    expect(isFailoverError(timeout)).toBe(true);
+
+    const connection = new Anthropic.APIConnectionError({ message: 'socket' });
+    Object.defineProperty(connection, 'name', { value: 'Error' });
+    Object.defineProperty(connection, 'constructor', {
+      configurable: true,
+      value: class i extends Error {},
+    });
+    expect(isFailoverError(connection)).toBe(true);
+
+    const abort = new Anthropic.APIUserAbortError();
+    Object.defineProperty(abort, 'name', { value: 'Error' });
+    Object.defineProperty(abort, 'constructor', {
+      configurable: true,
+      value: class i extends Error {},
+    });
+    expect(isFailoverError(abort)).toBe(false);
   });
 
   it('retries the same turn on the fallback and logs the class and provider', async () => {
@@ -927,6 +959,107 @@ describe('createRoutedClient', () => {
     expect(hosts[1]).toContain('bedrock');
   });
 
+  function geminiTimeoutThen(hosts: string[], bedrock: () => Response): typeof fetch {
+    return (async (url: string | URL | Request, init?: { signal?: AbortSignal }) => {
+      const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+      hosts.push(new URL(href).host);
+      if (href.includes('generativelanguage.googleapis.com')) {
+        await new Promise((_resolve, reject) => {
+          const abort = () => {
+            const err = new Error('aborted');
+            err.name = 'AbortError';
+            reject(err);
+          };
+          if (init?.signal?.aborted) abort();
+          else init?.signal?.addEventListener('abort', abort, { once: true });
+        });
+      }
+      return bedrock();
+    }) as typeof fetch;
+  }
+
+  const GEMINI_TIMEOUT_LANES = [
+    ['parent_reply', 'MODEL_ROUTE_PARENT_REPLY', 'claude-sonnet-5-5'],
+    ['background_classify_extract', 'MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT', 'claude-haiku-5-5'],
+    ['hard_reasoning_rules', 'MODEL_ROUTE_HARD_REASONING_RULES', 'claude-opus-5-5'],
+    ['vision_photos_flyers', 'MODEL_ROUTE_VISION_PHOTOS_FLYERS', 'claude-sonnet-5-5'],
+    ['triage_relevance', 'MODEL_ROUTE_TRIAGE_RELEVANCE', 'claude-haiku-5-5'],
+    ['browser_signup_agent', 'MODEL_ROUTE_BROWSER_SIGNUP_AGENT', 'claude-haiku-5-5'],
+  ] as const;
+
+  it.each(GEMINI_TIMEOUT_LANES)(
+    'a Gemini timeout on %s is served by Bedrock, and the retry is not a second Gemini wait',
+    async (taskClass, envKey, callerModel) => {
+      resetProviderCircuits();
+      const hosts: string[] = [];
+      const client = createRoutedClient({
+        taskClass,
+        timeout: 200,
+        // The hot SMS client asks for one retry. That retry is the other provider.
+        maxRetries: 1,
+        env: {
+          [envKey]: 'gemini:gemini-3.8-flash',
+          GEMINI_API_KEY: 'AQ.test',
+          BEDROCK_AWS_REGION: 'us-east-1',
+          BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
+          BEDROCK_AWS_SECRET_ACCESS_KEY: 'secret',
+        },
+        fetch: geminiTimeoutThen(
+          hosts,
+          () =>
+            new Response(JSON.stringify({ ...MESSAGE, model: 'us.anthropic.claude-haiku-5-5' }), {
+              status: 200,
+              headers: { 'content-type': 'application/json' },
+            }),
+        ),
+      });
+      const message = (await quiet(() =>
+        client.messages.create({
+          model: callerModel,
+          max_tokens: 8,
+          messages: [{ role: 'user', content: 'hi' }],
+        }),
+      )) as unknown as { [key: symbol]: { provider: string } };
+      expect(hosts.map((host) => host.split('.')[0])).toEqual([
+        'generativelanguage',
+        'bedrock-runtime',
+      ]);
+      expect(message[Symbol.for('hale.servedRoute')]).toMatchObject({ provider: 'bedrock' });
+    },
+  );
+
+  it('a parent-reply Gemini timeout before the first stream event is served by Bedrock', async () => {
+    resetProviderCircuits();
+    const hosts: string[] = [];
+    const client = createRoutedClient({
+      taskClass: 'parent_reply',
+      timeout: 200,
+      maxRetries: 1,
+      env: {
+        MODEL_ROUTE_PARENT_REPLY: 'gemini:gemini-3.8-flash',
+        GEMINI_API_KEY: 'AQ.test',
+        BEDROCK_AWS_REGION: 'us-east-1',
+        BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
+        BEDROCK_AWS_SECRET_ACCESS_KEY: 'secret',
+      },
+      fetch: geminiTimeoutThen(hosts, () => bedrockStream('from bedrock')),
+    });
+    const stream = client.messages.stream({
+      model: 'claude-sonnet-5-5',
+      max_tokens: 8,
+      messages: [{ role: 'user', content: 'hi' }],
+    });
+    const final = await quiet(() => stream.finalMessage());
+    expect(hosts.map((host) => host.split('.')[0])).toEqual([
+      'generativelanguage',
+      'bedrock-runtime',
+    ]);
+    expect(final.content).toEqual([{ type: 'text', text: 'from bedrock' }]);
+    expect(
+      (final as unknown as { [key: symbol]: { provider: string } })[Symbol.for('hale.servedRoute')],
+    ).toMatchObject({ provider: 'bedrock' });
+  });
+
   it('names the OpenAI-compatible slot and does not call it', () => {
     let called = false;
     expect(() =>
@@ -974,6 +1107,52 @@ describe('createRoutedClient', () => {
     await client.messages.create(params);
     expect(seen).toEqual(['claude-haiku-5-5', 'claude-opus-5-5']);
   });
+
+  function bedrockStream(text: string) {
+    const message = {
+      ...MESSAGE,
+      content: [{ type: 'text', text }],
+    };
+    const events = [
+      { type: 'message_start', message: { ...message, content: [], stop_reason: null } },
+      {
+        type: 'content_block_start',
+        index: 0,
+        content_block: { type: 'text', text: '' },
+      },
+      { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } },
+      { type: 'content_block_stop', index: 0 },
+      {
+        type: 'message_delta',
+        delta: { stop_reason: 'end_turn' },
+        usage: { output_tokens: 1 },
+      },
+      { type: 'message_stop' },
+    ];
+    const codec = new EventStreamCodec(toUtf8, fromUtf8);
+    const frames = events.map((event) =>
+      codec.encode({
+        headers: {
+          ':message-type': { type: 'string', value: 'event' },
+          ':event-type': { type: 'string', value: 'chunk' },
+          ':content-type': { type: 'string', value: 'application/json' },
+        },
+        body: new TextEncoder().encode(
+          JSON.stringify({ bytes: Buffer.from(JSON.stringify(event)).toString('base64') }),
+        ),
+      }),
+    );
+    const body = new Uint8Array(frames.reduce((sum, frame) => sum + frame.length, 0));
+    let offset = 0;
+    for (const frame of frames) {
+      body.set(frame, offset);
+      offset += frame.length;
+    }
+    return new Response(body, {
+      status: 200,
+      headers: { 'content-type': 'application/vnd.amazon.eventstream' },
+    });
+  }
 
   function sse(text: string) {
     const message = {

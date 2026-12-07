@@ -455,6 +455,7 @@ export async function handleLinqInboundRequest(
   if (parsed.kind === 'group') return handleLinqGroup(deps, parsed.message, answerBy);
 
   const message = parsed.message;
+  const turnStarted = Date.now();
   // Read receipt first, overlapping the turn. Linq's mark-as-read is what puts
   // "Read" under the parent's bubble. It must not be able to fail the reply:
   // the promise is awaited below, and every result but `accepted` is a log line.
@@ -562,7 +563,11 @@ export async function handleLinqInboundRequest(
     return json(answered);
   }
   deps.log.info(
-    { outcome: inboundOutcomeName(outcome), providerMessageId: message.messageId },
+    {
+      outcome: inboundOutcomeName(outcome),
+      providerMessageId: message.messageId,
+      elapsedMs: Date.now() - turnStarted,
+    },
     'linq inbound: routed',
   );
   await deps.countOutcome(...countedInbound(outcome));

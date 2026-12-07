@@ -638,6 +638,16 @@ async function handleBoundInbound(
   return outcome;
 }
 
+/** Milliseconds only. The text this read just saw stays out of the log. */
+async function readOptOutTimed<T>(read: () => Promise<T>): Promise<T> {
+  const started = Date.now();
+  try {
+    return await read();
+  } finally {
+    console.info({ optOutReadMs: Date.now() - started }, 'intake: opt-out read');
+  }
+}
+
 async function runIntakeTurn(
   database: Database,
   inbound: Inbound,
@@ -666,10 +676,12 @@ async function runIntakeTurn(
   if (inbound.budget !== 'chat') {
     const decision = await deps.limiter.check(phoneHash, INTAKE_ROUTE, RATE_LIMITS[INTAKE_ROUTE]);
     if (!decision.allowed) {
-      const reading = await readTurnOnce(reader, inbound, {
-        text: inbound.body,
-        language: null,
-      });
+      const reading = await readOptOutTimed(() =>
+        readTurnOnce(reader, inbound, {
+          text: inbound.body,
+          language: null,
+        }),
+      );
       const settled = await settleOptOutHold(
         database,
         phoneHash,
@@ -722,11 +734,13 @@ async function runIntakeTurn(
   // one confirmation; an empty one sends nothing (the revocation still runs).
   let turnIntent: string | null = null;
   if (inbound.body.trim().length > 0) {
-    const reading = await readTurnOnce(reader, inbound, {
-      text: inbound.body,
-      language: found?.ladderLanguage ?? null,
-      region: crisisRegionForSession(found),
-    });
+    const reading = await readOptOutTimed(() =>
+      readTurnOnce(reader, inbound, {
+        text: inbound.body,
+        language: found?.ladderLanguage ?? null,
+        region: crisisRegionForSession(found),
+      }),
+    );
     turnIntent = reading?.intent ?? null;
     read.optOutUnread = reading === null;
     const settled = await settleOptOutHold(
