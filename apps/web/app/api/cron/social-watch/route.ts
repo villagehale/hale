@@ -16,14 +16,18 @@ export const maxDuration = 300;
  * Dark unless SOCIAL_WATCHLIST=on. Missing Meta tokens return a named stub
  * and still tick signup-open watches. No parent-facing copy is produced.
  */
-export const GET = cronRoute('social-watch', async () => {
-  try {
-    const summary = await runSocialWatchCron(db());
-    return NextResponse.json({ ok: true, ...summary }, { status: 200 });
-  } catch (err) {
-    console.error({ err }, 'cron/social-watch failed');
-    throw err;
-  } finally {
-    await flushTelemetry();
-  }
-});
+export const GET = cronRoute(
+  'social-watch',
+  async () => {
+    try {
+      const summary = await runSocialWatchCron(db());
+      return NextResponse.json({ ok: true, ...summary }, { status: 200 });
+    } catch (err) {
+      console.error({ err }, 'cron/social-watch failed');
+      throw err;
+    } finally {
+      await flushTelemetry();
+    }
+  },
+  { proactive: true },
+);

@@ -20,23 +20,27 @@ export const maxDuration = 300;
  * Dark while LINQ_GROUP_PLAN_RSVP_ENABLED is not exactly `true`. Quiet hours
  * and the claim live in the sweep. Cron auth is the spend gate.
  */
-export const GET = cronRoute('group-plan-rsvp-followups', async () => {
-  try {
-    if (!linqGroupPlanRsvpEnabled()) {
-      return NextResponse.json({ ok: true, dark: true, evaluated: 0, sent: 0 }, { status: 200 });
+export const GET = cronRoute(
+  'group-plan-rsvp-followups',
+  async () => {
+    try {
+      if (!linqGroupPlanRsvpEnabled()) {
+        return NextResponse.json({ ok: true, dark: true, evaluated: 0, sent: 0 }, { status: 200 });
+      }
+      const summary = await runGroupPlanFollowups({
+        store: createPostgresGroupPlanRsvpStore(db()),
+        send: async ({ chatId, text }) =>
+          sendGroupPlanRsvpLine(db(), {
+            chatId,
+            text,
+            templateKey: GROUP_PLAN_RSVP_FOLLOWUP_TEMPLATE,
+            now: new Date(),
+          }),
+      });
+      return NextResponse.json({ ok: true, ...summary }, { status: 200 });
+    } finally {
+      await flushTelemetry();
     }
-    const summary = await runGroupPlanFollowups({
-      store: createPostgresGroupPlanRsvpStore(db()),
-      send: async ({ chatId, text }) =>
-        sendGroupPlanRsvpLine(db(), {
-          chatId,
-          text,
-          templateKey: GROUP_PLAN_RSVP_FOLLOWUP_TEMPLATE,
-          now: new Date(),
-        }),
-    });
-    return NextResponse.json({ ok: true, ...summary }, { status: 200 });
-  } finally {
-    await flushTelemetry();
-  }
-});
+  },
+  { proactive: true },
+);

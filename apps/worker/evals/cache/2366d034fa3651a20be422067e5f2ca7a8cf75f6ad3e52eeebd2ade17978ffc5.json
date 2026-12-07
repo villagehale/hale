@@ -1,0 +1,16 @@
+{
+  "value": {
+    "frequency_note": null,
+    "drop_item_ids": [
+      "haircut-b"
+    ],
+    "item_ids": [
+      "haircut-a"
+    ],
+    "action": "drop",
+    "hold_until": null,
+    "reason": "These haircut check-ins were queued nearly two weeks ago and their moment has passed.",
+    "frequency_direction": null
+  },
+  "stopReason": "tool_use"
+}

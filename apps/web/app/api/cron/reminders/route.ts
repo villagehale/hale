@@ -23,18 +23,22 @@ export const maxDuration = 300;
  * gets 401 and NOTHING runs. The SEND itself is additionally gated by LOOP_SEND_ENABLED
  * (default off) — compose-not-send until the founder flips it.
  */
-export const GET = cronRoute('reminders', async (req: Request) => {
-  try {
-    const summary = await runReminderCron(db());
-    // On Preview the sends went into Preview's own pg-boss schema, which no
-    // production drain can claim and no scheduled drain reaches, so Preview drains
-    // them itself right away. Production keeps the every-minute drain.
-    if (isPreviewDeploy()) {
-      const origin = drainOrigin(req);
-      after(() => kickDrain(origin, [CHANNEL_SEND_QUEUE]));
+export const GET = cronRoute(
+  'reminders',
+  async (req: Request) => {
+    try {
+      const summary = await runReminderCron(db());
+      // On Preview the sends went into Preview's own pg-boss schema, which no
+      // production drain can claim and no scheduled drain reaches, so Preview drains
+      // them itself right away. Production keeps the every-minute drain.
+      if (isPreviewDeploy()) {
+        const origin = drainOrigin(req);
+        after(() => kickDrain(origin, [CHANNEL_SEND_QUEUE]));
+      }
+      return NextResponse.json({ ok: true, ...summary }, { status: 200 });
+    } finally {
+      await flushTelemetry();
     }
-    return NextResponse.json({ ok: true, ...summary }, { status: 200 });
-  } finally {
-    await flushTelemetry();
-  }
-});
+  },
+  { proactive: true },
+);

@@ -1,0 +1,16 @@
+{
+  "value": {
+    "action": "send_now",
+    "frequency_direction": null,
+    "drop_item_ids": [
+      "past-dinner"
+    ],
+    "item_ids": [
+      "gym"
+    ],
+    "frequency_note": null,
+    "reason": "Sharing the upcoming winter gymnastics class now that quiet hours have ended, while dropping the past holiday dinner alert.",
+    "hold_until": null
+  },
+  "stopReason": "tool_use"
+}

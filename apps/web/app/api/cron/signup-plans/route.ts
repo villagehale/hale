@@ -24,23 +24,32 @@ export const maxDuration = 800;
  * run of either lane that has ended is sent to PostHog once (`signup_run_finished`). A record
  * that fails does not fail the plans: it is named in the response and the next minute retries.
  */
-export const GET = cronRoute('signup-plans', async () => {
-  const approval = await approvalClockIfOn();
-  if (!registrationPlanRunEnabled(undefined)) {
+export const GET = cronRoute(
+  'signup-plans',
+  async () => {
+    const approval = await approvalClockIfOn();
+    if (!registrationPlanRunEnabled(undefined)) {
+      return NextResponse.json(
+        {
+          ok: true,
+          skipped: 'flag_off',
+          ...(approval ? { approval } : {}),
+          ...(await signupRuns()),
+        },
+        { status: 200 },
+      );
+    }
+    const database = db();
+    const now = new Date();
+    const prep = await runDueSignupPlanPrep(database, { now }, signupPlanPrepDepsFromEnv(database));
+    const result = await runDueSignupPlans(database, { now }, signupPlanDepsFromEnv(database));
     return NextResponse.json(
-      { ok: true, skipped: 'flag_off', ...(approval ? { approval } : {}), ...(await signupRuns()) },
+      { ok: true, ...result, prep, ...(approval ? { approval } : {}), ...(await signupRuns()) },
       { status: 200 },
     );
-  }
-  const database = db();
-  const now = new Date();
-  const prep = await runDueSignupPlanPrep(database, { now }, signupPlanPrepDepsFromEnv(database));
-  const result = await runDueSignupPlans(database, { now }, signupPlanDepsFromEnv(database));
-  return NextResponse.json(
-    { ok: true, ...result, prep, ...(approval ? { approval } : {}), ...(await signupRuns()) },
-    { status: 200 },
-  );
-});
+  },
+  { proactive: true },
+);
 
 /** The approval clock runs only while authorized signup is exactly `on`. Off: no key, no read. */
 async function approvalClockIfOn() {

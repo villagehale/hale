@@ -23,11 +23,15 @@ export const maxDuration = 300;
  * <CRON_SECRET>` → 401 and nothing runs. F14_ENABLED / F14_FAMILY_ALLOWLIST is the D21
  * dark-launch gate, applied per family inside the sweep.
  */
-export const GET = cronRoute('party-reminders', async () => {
-  try {
-    const summary = await runPartyReminderCron(db());
-    return NextResponse.json({ ok: true, ...summary }, { status: 200 });
-  } finally {
-    await flushTelemetry();
-  }
-});
+export const GET = cronRoute(
+  'party-reminders',
+  async () => {
+    try {
+      const summary = await runPartyReminderCron(db());
+      return NextResponse.json({ ok: true, ...summary }, { status: 200 });
+    } finally {
+      await flushTelemetry();
+    }
+  },
+  { proactive: true },
+);

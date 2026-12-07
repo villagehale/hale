@@ -1,0 +1,17 @@
+{
+  "value": {
+    "frequency_note": null,
+    "hold_until": null,
+    "reason": "Share the library storytime reminder outside quiet hours, dropping the older duplicate alerts.",
+    "drop_item_ids": [
+      "storytime-1",
+      "storytime-2"
+    ],
+    "frequency_direction": null,
+    "action": "send_now",
+    "item_ids": [
+      "storytime-3"
+    ]
+  },
+  "stopReason": "tool_use"
+}
