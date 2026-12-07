@@ -261,6 +261,27 @@ describe('Linq inbound acks, then the drain runs the turn', () => {
     expect(row?.senderPhoneHash).not.toContain(PHONE);
   });
 
+  it('tags a prod-gate intake with this deployment and leaves a parent intake untagged', async () => {
+    vi.stubEnv('VERCEL_DEPLOYMENT_ID', 'dpl_candidate');
+    const gate = harness();
+    const gateId = 'hale-prod-gate-11111111-1111-4111-8111-111111111111';
+    const gated = await acknowledgeLinqInbound(
+      signed(messageBody('evt-gate', gateId), 'evt-gate'),
+      gate.deps,
+    );
+    expect(gated.status).toBe(200);
+    expect(gate.intakeJobs[0]?.gateDeploymentId).toBe('dpl_candidate');
+    expect(JSON.stringify(gate.intakeJobs)).not.toContain(PHONE);
+
+    const parent = harness();
+    const plain = await acknowledgeLinqInbound(
+      signed(messageBody('evt-parent', 'msg-parent'), 'evt-parent'),
+      parent.deps,
+    );
+    expect(plain.status).toBe(200);
+    expect(parent.intakeJobs[0]?.gateDeploymentId).toBeUndefined();
+  });
+
   it('processes a duplicate event id exactly once', async () => {
     const h = harness();
     const body = messageBody('evt-once', 'msg-once');

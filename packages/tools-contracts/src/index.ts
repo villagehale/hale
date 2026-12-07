@@ -148,6 +148,9 @@ export const channelMessageReceivedPayloadSchema = z.object({
   // router moves no sign-up ask on that turn. Optional because a job queued before it
   // existed does not carry it; such a job runs as before, guarded by the door's hold row.
   opt_out_unread: z.boolean().optional(),
+  // The prod-text-gate candidate. Absent on a parent's job, which any deployment
+  // may claim. A drain whose id does not match leaves the job for that candidate.
+  gate_deployment_id: z.string().min(1).optional(),
 });
 export type ChannelMessageReceivedPayload = z.infer<typeof channelMessageReceivedPayloadSchema>;
 

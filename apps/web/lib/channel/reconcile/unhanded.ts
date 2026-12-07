@@ -1,5 +1,6 @@
 import { type Database, schema } from '@hale/db';
 import { and, asc, eq, gt, inArray, isNotNull, isNull, lt } from 'drizzle-orm';
+import { gateDeploymentField, gateDeploymentUnset } from '~/lib/channel/canary/probe';
 import type { ChannelMessageReceivedJob } from '~/lib/channel/inbound-route';
 
 /**
@@ -165,6 +166,12 @@ export async function reconcileUnhandedInbound(
 
   for (const row of rows) {
     try {
+      if (gateDeploymentUnset(row.providerMessageId)) {
+        deps.log.error(
+          { channelMessageId: row.id, outcome: 'gate_deployment_unset' },
+          'inbound reconcile: prod gate canary redriven without a deployment id',
+        );
+      }
       await deps.enqueue({
         family_id: row.familyId,
         parent_user_id: row.parentUserId,
@@ -179,6 +186,10 @@ export async function reconcileUnhandedInbound(
         in_group: row.inGroup ?? undefined,
         // A text the door could not read as a stop or not stays unread on the re-drive.
         opt_out_unread: row.optOutUnread ?? undefined,
+        // A gate row redriven here is pinned to this process. The grace window is
+        // two minutes, past the gate's own poll, and the candidate's intake tags
+        // the job in the same turn that records the row.
+        ...gateDeploymentField(row.providerMessageId),
       });
       await deps.database
         .update(schema.channelMessages)

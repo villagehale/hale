@@ -45,7 +45,12 @@ import { finishLinqIntakeEvent } from '~/lib/channel/linq/intake-event';
 import { type LinqIntakeTurnJob, linqIntakeTurnPayloadSchema } from '~/lib/channel/linq/intake-job';
 import type { LoopMessage } from '~/lib/channel/types';
 import { POLICY_VERSION } from '~/lib/consent';
-import { bindInboundQueue, inboundRaceIds, inboundRaceStillOpen } from '~/lib/cron/singleton-fetch';
+import {
+  bindInboundQueue,
+  inboundRaceIds,
+  inboundRaceStillOpen,
+  runningDeploymentId,
+} from '~/lib/cron/singleton-fetch';
 import { startBoss } from '~/lib/pg-boss-start';
 import { queueSchema } from '~/lib/preview/family-scope';
 
@@ -1083,7 +1088,7 @@ export function drainBossFrom(boss: PgBoss): DrainBoss {
     inboundRace: (queue, holding) =>
       holding
         ? inboundRaceStillOpen(boss.getDb(), queueSchema(), holding)
-        : inboundRaceIds(boss.getDb(), queueSchema(), queue),
+        : inboundRaceIds(boss.getDb(), queueSchema(), queue, runningDeploymentId()),
   };
 }
 
@@ -1135,6 +1140,21 @@ export const DRAIN_POOL_IDLE_MS = 1_000;
  * retried without waiting for the queue-maintenance cron. That cron still owns
  * archive and purge, on the schedule in vercel.json — this does not change it.
  */
+/** Start loading one half of the inbound turn. A failure is logged by name and
+ * does not reject: the handler loads the same module again and reports its own
+ * error. The two calls run together. */
+async function preloadInboundIntake(which: 'turn' | 'deps'): Promise<void> {
+  try {
+    if (which === 'turn') await import('~/lib/channel/linq/intake-turn');
+    else await import('~/lib/channel/linq/deps');
+  } catch (err: unknown) {
+    console.error(
+      { err: err instanceof Error ? err.name : 'unknown' },
+      'drain: intake preload failed',
+    );
+  }
+}
+
 export async function runDrainCron(options: DrainOptions = {}): Promise<DrainSummary> {
   const connectionString = process.env.DATABASE_DIRECT_URL ?? process.env.DATABASE_URL;
   if (!connectionString) {
@@ -1148,10 +1168,12 @@ export async function runDrainCron(options: DrainOptions = {}): Promise<DrainSum
   // binds routeInboundText before a door test can replace it. The handler
   // awaits its own import() rather than this promise: a destructured
   // Promise.all of the two modules is an array to the recipient scan, and it
-  // then follows a locality on that array into a phone send.
+  // then follows a locality on that array into a phone send. `.catch` on the
+  // import() is the same class of problem (an unknown caller of every export),
+  // so a rejection is caught here instead of becoming an unhandled rejection.
   if (!options.queues || options.queues.includes(CHANNEL_MESSAGE_RECEIVED_QUEUE)) {
-    void import('~/lib/channel/linq/intake-turn');
-    void import('~/lib/channel/linq/deps');
+    void preloadInboundIntake('turn');
+    void preloadInboundIntake('deps');
   }
 
   // Lazily imported here, not at module top: upsertFeedRank pulls the village

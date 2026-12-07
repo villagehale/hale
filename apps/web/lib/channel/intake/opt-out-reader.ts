@@ -17,6 +17,7 @@ import {
 import { linqGroupLeaveEnabled } from '~/lib/channel/linq/config';
 import { readerConfirmationViolation } from '~/lib/channel/voice/crisis-check';
 import { loadCronSkill } from '~/lib/cron/skill';
+import { optOutReadingIndex } from '~/lib/crypto/blind-index';
 import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
 import { forceToolJson } from '~/lib/pipeline/structured';
 
@@ -368,12 +369,13 @@ function sha256(value: string): string {
 
 /**
  * The durable and in-memory key for one reading. Same words, language, and region
- * are one read. The text is hashed; it is not the key.
+ * are one read. The text is hashed under the app key; it is not the key. A row
+ * stored under the old unsalted digest does not match.
  */
 export function optOutReadingKey(
   input: Pick<OptOutReadInput, 'text' | 'language' | 'region'>,
 ): string {
-  return sha256(
+  return optOutReadingIndex(
     JSON.stringify([
       input.text,
       input.language,

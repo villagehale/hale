@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { strictToolSchema } from '@hale/agent';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CRISIS_SITUATIONS, CRISIS_WHO } from '~/lib/channel/crisis-resources';
 import {
   OPT_OUT_READ_TOOL_SCHEMA,
@@ -15,6 +15,18 @@ import {
   textReadCacheSnapshot,
 } from './opt-out-reader';
 import { scriptedOptOutReader } from './scripted-opt-out-reader.fixture';
+
+const READING_KEY = Buffer.alloc(32, 7).toString('base64');
+const previousReadingKey = process.env.APP_ENCRYPTION_KEY;
+
+beforeEach(() => {
+  if (!process.env.APP_ENCRYPTION_KEY) process.env.APP_ENCRYPTION_KEY = READING_KEY;
+});
+
+afterAll(() => {
+  if (previousReadingKey === undefined) Reflect.deleteProperty(process.env, 'APP_ENCRYPTION_KEY');
+  else process.env.APP_ENCRYPTION_KEY = previousReadingKey;
+});
 
 describe('opt-out reader guards (structural, no model)', () => {
   it('drops a reading whose echo does not match the text', () => {
@@ -403,7 +415,7 @@ describe('text-read cache is bounded', () => {
 });
 
 describe('text-read cache holds no parent text', () => {
-  it('keys on a sha256 of the text, language and region; the raw words are in no key or entry', async () => {
+  it('keys on a keyed digest of the text, language and region; the raw words are in no key or entry', async () => {
     const { reader, calls } = countingReader('crisis_mental');
     const words = `cachedwordsprobe${Math.random().toString(36).slice(2)}`;
     await readReplyOnce(reader, { text: words, language: 'fr', region: 'CA' });
@@ -412,6 +424,7 @@ describe('text-read cache holds no parent text', () => {
     expect(calls).toHaveLength(2);
     const sha = (value: string) => createHash('sha256').update(value).digest('hex');
     const textKey = sha(words);
+    const unsalted = sha(JSON.stringify([words, 'fr', 'CA']));
     // Positive control: both reads are in the cache, so the absence below is not an empty cache.
     const mine = snapshot.filter((entry) => entry.textKey === textKey);
     expect(mine).toHaveLength(2);
@@ -420,6 +433,7 @@ describe('text-read cache holds no parent text', () => {
       expect(entry.textKey).toMatch(/^[0-9a-f]{64}$/);
     }
     expect(new Set(mine.map((entry) => entry.key)).size).toBe(2);
+    expect(mine.map((entry) => entry.key)).not.toContain(unsalted);
     expect(JSON.stringify(snapshot)).not.toContain('cachedwordsprobe');
     // The intent-only read still finds the live read of the same words: no third read.
     expect(await readIntentOnce(reader, { text: words, language: null })).toEqual({

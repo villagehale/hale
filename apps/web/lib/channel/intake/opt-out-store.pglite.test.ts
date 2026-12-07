@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -80,6 +81,39 @@ describe('opt-out text readings', () => {
       language: 'en',
     });
     expect((await readKnownOptOut(db.database, input))?.intent).toBe('stop');
+  });
+
+  it('does not serve a row stored under the old unsalted hash, and a new write still hits', async () => {
+    const input = { text: 'stop texting, old row', language: 'en' as const, region: 'CA' as const };
+    const unsalted = createHash('sha256')
+      .update(
+        JSON.stringify([
+          input.text,
+          input.language,
+          input.region === undefined ? 'region-unset' : input.region,
+        ]),
+      )
+      .digest('hex');
+    expect(unsalted).not.toBe(optOutReadingKey(input));
+    await db.database.insert(schema.optOutTextReadings).values({
+      textHash: unsalted,
+      intent: 'stop',
+      language: 'en',
+      confirmationEncrypted: null,
+      readAt: new Date(),
+    });
+    expect(await readKnownOptOut(db.database, input)).toBeNull();
+
+    await rememberOptOut(db.database, input, {
+      intent: 'stop',
+      confirmation: 'Okay, I will stop.',
+      language: 'en',
+    });
+    expect(await readKnownOptOut(db.database, input)).toEqual({
+      intent: 'stop',
+      confirmation: 'Okay, I will stop.',
+      language: 'en',
+    });
   });
 
   it('fails open when the lookup throws', async () => {

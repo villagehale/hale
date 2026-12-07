@@ -11,6 +11,7 @@ import {
   stopLinqTyping,
 } from '~/lib/channel/linq/transport';
 import { CANARY_CHAT_ID_PREFIX, CANARY_PHONE_E164 } from './config';
+import { gateDeploymentField, gateDeploymentIdFor, gateDeploymentUnset } from './probe';
 import { CANARY_SID_PREFIX } from './run';
 
 /**
@@ -163,5 +164,26 @@ describe('considerLinqReply on a probe chat', () => {
     await considerLinqReply({} as Database, args(fetchMock)).catch(() => undefined);
 
     expect(fetchMock).toHaveBeenCalled();
+  });
+});
+
+describe('prod-gate claim tag', () => {
+  it('tags a prod-gate message id with this deployment, and nothing else', () => {
+    vi.stubEnv('VERCEL_DEPLOYMENT_ID', ' dpl_candidate ');
+
+    expect(gateDeploymentIdFor('hale-prod-gate-abc')).toBe('dpl_candidate');
+    expect(gateDeploymentIdFor('hale-canary-abc')).toBeNull();
+    expect(gateDeploymentIdFor('SM123')).toBeNull();
+    expect(gateDeploymentField('hale-prod-gate-abc')).toEqual({
+      gate_deployment_id: 'dpl_candidate',
+    });
+    expect(gateDeploymentField('SM123')).toEqual({});
+    expect(gateDeploymentUnset('hale-prod-gate-abc')).toBe(false);
+
+    vi.stubEnv('VERCEL_DEPLOYMENT_ID', ' ');
+    expect(gateDeploymentIdFor('hale-prod-gate-abc')).toBeNull();
+    expect(gateDeploymentUnset('hale-prod-gate-abc')).toBe(true);
+    expect(gateDeploymentUnset('SM123')).toBe(false);
+    expect(gateDeploymentUnset('hale-canary-abc')).toBe(false);
   });
 });

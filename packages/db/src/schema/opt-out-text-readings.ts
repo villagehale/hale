@@ -1,9 +1,10 @@
 import { pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 
 /**
- * A previous opt-out reading of the same words. The key is a hash of the text, the
- * language, and the region. The words themselves are not stored. A later text with
- * the same hash is one primary-key read instead of another model call.
+ * A previous opt-out reading of the same words. The key is an HMAC of the text, the
+ * language, and the region, under a key derived from APP_ENCRYPTION_KEY. The words
+ * themselves are not stored. A later text with the same hash is one primary-key
+ * read instead of another model call. A row written before that salt does not match.
  */
 export const optOutTextReadings = pgTable('opt_out_text_readings', {
   textHash: text('text_hash').primaryKey(),

@@ -106,3 +106,41 @@ export function canaryProbeHoldsSend(route: {
   if (route.chatId && isCanaryChatId(route.chatId)) return true;
   return route.to === CANARY_PHONE_E164;
 }
+
+/**
+ * The deployment that must claim this prod-text-gate turn.
+ *
+ * The gate posts to the candidate's own URL, so the webhook and the intake
+ * that follows it run where `VERCEL_DEPLOYMENT_ID` is that candidate. The
+ * hourly canary (`hale-canary-`) and a parent's message id are not tagged:
+ * any deployment may claim those. A gate id with no deployment id is left
+ * untagged, and the gate then fails the way it does when nobody answers.
+ */
+export function gateDeploymentIdFor(providerMessageId: string | null | undefined): string | null {
+  if (
+    typeof providerMessageId !== 'string' ||
+    !providerMessageId.startsWith(PROD_GATE_SID_PREFIX)
+  ) {
+    return null;
+  }
+  const id = process.env.VERCEL_DEPLOYMENT_ID?.trim() ?? '';
+  return id.length > 0 ? id : null;
+}
+
+/** A prod-gate message on a process that cannot name its deployment. */
+export function gateDeploymentUnset(providerMessageId: string | null | undefined): boolean {
+  return (
+    typeof providerMessageId === 'string' &&
+    providerMessageId.startsWith(PROD_GATE_SID_PREFIX) &&
+    gateDeploymentIdFor(providerMessageId) === null
+  );
+}
+
+/** The job-data field, or nothing. Omitted rather than stored as an empty string,
+ * so a parent's payload stays byte-for-byte what it is today. */
+export function gateDeploymentField(
+  providerMessageId: string | null | undefined,
+): { gate_deployment_id: string } | Record<string, never> {
+  const id = gateDeploymentIdFor(providerMessageId);
+  return id ? { gate_deployment_id: id } : {};
+}

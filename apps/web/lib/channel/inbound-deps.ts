@@ -32,7 +32,11 @@ import { createRadarComposer } from '~/lib/channel/intake/radar';
 import { createSignupStepReader } from '~/lib/channel/intake/signup-step';
 import type { WelcomeCardPorts } from '~/lib/channel/intake/welcome-card';
 import { resolveGroupMention } from '~/lib/channel/linq/group-mention-reader';
-import type { LinqIntakeEnqueue, LinqIntakeTurnJob } from '~/lib/channel/linq/intake-job';
+import {
+  type LinqIntakeEnqueue,
+  type LinqIntakeTurnJob,
+  linqIntakeTurnData,
+} from '~/lib/channel/linq/intake-job';
 import {
   createChatReplyTransport,
   createOutboundTransport,
@@ -300,7 +304,7 @@ export async function sendLinqIntakeTurn(
   await createQueueWithPolicy(queue, CHANNEL_MESSAGE_RECEIVED_QUEUE, inboundQueuePolicy());
   await sendConfirmed(
     queue,
-    { kind: 'linq_intake', event_id: input.eventId, received_at: input.receivedAt },
+    linqIntakeTurnData(input),
     {
       expireInSeconds: CHANNEL_MESSAGE_RECEIVED_EXPIRE_SECONDS,
       singletonKey: input.singletonKey,
@@ -320,7 +324,7 @@ export async function enqueueLinqIntakeTurn(input: LinqIntakeEnqueue): Promise<v
   }
   await sendConfirmed(
     queue,
-    { kind: 'linq_intake', event_id: input.eventId, received_at: input.receivedAt },
+    linqIntakeTurnData(input),
     {
       expireInSeconds: CHANNEL_MESSAGE_RECEIVED_EXPIRE_SECONDS,
       singletonKey: input.singletonKey,

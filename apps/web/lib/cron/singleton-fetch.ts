@@ -30,6 +30,27 @@ import { PREVIEW_QUEUE_SCHEMA, PROD_QUEUE_SCHEMA, queueSchema } from '~/lib/prev
 
 const ALLOWED_SCHEMAS = new Set<string>([PROD_QUEUE_SCHEMA, PREVIEW_QUEUE_SCHEMA]);
 
+/** This process's deployment, or '' where Vercel has not set one.
+ * Read at claim time: a drain that started before the env was visible, and a
+ * test that changes it between fetches, both see the current value. */
+export function runningDeploymentId(): string {
+  return process.env.VERCEL_DEPLOYMENT_ID?.trim() ?? '';
+}
+
+/**
+ * A prod-text-gate job carries `gate_deployment_id`. Every production deployment
+ * drains this same queue, so a claim that ignores the tag runs the canary on
+ * whichever deployment reaches it. A missing or empty tag is a parent's job,
+ * or the hourly canary, and stays claimable here. A tag that names another
+ * deployment stays `created` until that deployment claims it.
+ */
+function visibleToDeployment(param: string): string {
+  return `(
+      COALESCE(j.data->>'gate_deployment_id', '') = ''
+      OR j.data->>'gate_deployment_id' = ${param}
+    )`;
+}
+
 /** The slice of pg-boss's db the claim uses. The real `getDb()` and the pglite
  * adapter in tests both satisfy it. */
 export interface QueueSql {
@@ -59,6 +80,7 @@ function nextFreeSql(schema: string): string {
           AND COALESCE(active.singleton_key, '') = COALESCE(j.singleton_key, '')
       )
       AND NOT (COALESCE(j.singleton_key, '') = ANY($2::text[]))
+      AND ${visibleToDeployment('$3')}
     ORDER BY j.priority DESC, j.created_on, j.id
     LIMIT 1
   `;
@@ -97,6 +119,7 @@ export async function fetchSingletonSkippingHeldKeys<T>(
   schema: string,
   queue: string,
   batchSize: number,
+  deploymentId: string = runningDeploymentId(),
 ): Promise<{ jobs: Array<{ id: string; data: T }>; claimConflicts: number }> {
   const safe = assertQueueSchema(schema);
   if (!Number.isInteger(batchSize) || batchSize < 1) {
@@ -107,7 +130,7 @@ export async function fetchSingletonSkippingHeldKeys<T>(
   const jobs: Array<{ id: string; data: T }> = [];
   const excluded: string[] = [];
   while (jobs.length < batchSize) {
-    const next = (await db.executeSql(select, [queue, excluded])).rows[0];
+    const next = (await db.executeSql(select, [queue, excluded, deploymentId])).rows[0];
     if (!next) break;
     let claimed: Record<string, unknown> | undefined;
     try {
@@ -142,12 +165,14 @@ export async function inboundRaceIds(
   db: QueueSql,
   schema: string,
   queue: string,
+  deploymentId: string = runningDeploymentId(),
 ): Promise<string[]> {
   const safe = assertQueueSchema(schema);
   const { rows } = await db.executeSql(
     `SELECT j.id::text AS id
      FROM ${safe}.job j
      WHERE j.name = $1
+       AND ${visibleToDeployment('$2')}
        AND (
          (j.state = 'active' AND j.started_on > now() - interval '3 seconds')
          OR (
@@ -162,7 +187,7 @@ export async function inboundRaceIds(
            )
          )
        )`,
-    [queue],
+    [queue, deploymentId],
   );
   return rows.map((row) => String(row.id));
 }
@@ -233,6 +258,7 @@ export function bindInboundQueue(boss: PgBoss): {
         queueSchema(),
         name,
         options.batchSize,
+        runningDeploymentId(),
       );
       return jobs;
     },

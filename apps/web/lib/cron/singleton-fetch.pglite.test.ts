@@ -22,6 +22,7 @@ import {
   bindInboundQueue,
   countExpiredActive,
   fetchSingletonSkippingHeldKeys,
+  inboundRaceIds,
 } from '~/lib/cron/singleton-fetch';
 import { loadInboundQueueStall } from '~/lib/monitoring/inbound-queue-stall';
 import { type TestDb, createTestDb } from '~/lib/testing/pglite';
@@ -585,5 +586,81 @@ describe('a claim that loses to another drain', () => {
       [{ queue: QUEUE, claimConflicts: 3 }, CLAIM_LOST],
     ]);
     warn.mockRestore();
+  });
+});
+
+/**
+ * Every production deployment drains this one queue. A prod-text-gate job is tagged
+ * with the candidate's deployment id; a drain on any other deployment leaves it, and
+ * a parent's job (no tag) is still claimed by whoever reaches it.
+ */
+describe('a prod-gate canary is claimed only by its deployment', () => {
+  const TARGET = 'dpl_target';
+  const FOREIGN = 'dpl_alias';
+
+  async function sendJob(data: Record<string, unknown>, parent: string): Promise<string> {
+    const id = crypto.randomUUID();
+    const created = await boss.send(QUEUE, data, {
+      id,
+      singletonKey: channelSmsNoteKey(parent),
+      expireInSeconds: CHANNEL_MESSAGE_RECEIVED_EXPIRE_SECONDS,
+    });
+    if (!created) throw new Error('pg-boss created no job');
+    await stampSendOrder(created);
+    return created;
+  }
+
+  async function stateOf(id: string): Promise<string> {
+    const rows = await states();
+    return rows.find((row) => row.id === id)?.state ?? 'missing';
+  }
+
+  it('a foreign deployment skips the canary and still claims the real job behind it', async () => {
+    const canary = await sendJob({ gate_deployment_id: TARGET }, PARENT_A);
+    const parent = await sendJob({ n: 1 }, PARENT_B);
+    await makeDue();
+
+    const result = await fetchSingletonSkippingHeldKeys(boss.getDb(), 'pgboss', QUEUE, 4, FOREIGN);
+
+    expect(result.jobs.map((job) => job.id)).toEqual([parent]);
+    expect(await stateOf(canary)).toBe('created');
+    expect(await stateOf(parent)).toBe('active');
+  });
+
+  it('the target deployment claims the canary', async () => {
+    const canary = await sendJob({ gate_deployment_id: TARGET }, PARENT_A);
+    const parent = await sendJob({ n: 1 }, PARENT_B);
+    await makeDue();
+
+    const result = await fetchSingletonSkippingHeldKeys(boss.getDb(), 'pgboss', QUEUE, 1, TARGET);
+
+    expect(result.jobs.map((job) => job.id)).toEqual([canary]);
+    expect(await stateOf(canary)).toBe('active');
+    expect(await stateOf(parent)).toBe('created');
+  });
+
+  it('a real job with no tag is claimed by a deployment that is not a canary target', async () => {
+    const parent = await sendJob({ n: 1 }, PARENT_A);
+    const hourly = await sendJob({ n: 2 }, PARENT_B);
+    await makeDue();
+
+    const result = await fetchSingletonSkippingHeldKeys(boss.getDb(), 'pgboss', QUEUE, 4, FOREIGN);
+
+    expect(result.jobs.map((job) => job.id)).toEqual([parent, hourly]);
+    expect(await stateOf(parent)).toBe('active');
+    expect(await stateOf(hourly)).toBe('active');
+  });
+
+  it('a foreign kick does not wait on the canary, and the target kick does', async () => {
+    const canary = await sendJob({ gate_deployment_id: TARGET }, PARENT_A);
+    const parent = await sendJob({ n: 1 }, PARENT_B);
+    await makeDue();
+
+    const foreign = await inboundRaceIds(boss.getDb(), 'pgboss', QUEUE, FOREIGN);
+    const target = await inboundRaceIds(boss.getDb(), 'pgboss', QUEUE, TARGET);
+
+    expect(foreign).toEqual([parent]);
+    expect(target).toEqual(expect.arrayContaining([canary, parent]));
+    expect(await stateOf(canary)).toBe('created');
   });
 });
