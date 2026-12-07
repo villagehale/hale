@@ -98,6 +98,29 @@ const BUSY_WEEK = [
 ];
 
 export const COACH_BUBBLES_FIXTURES = [
+  // VIL-952 · Sloane's 2026-12-06 Preview review, one case per miss.
+  {
+    id: 'en-kat-one-swim',
+    text: 'any swim lessons for my 3 year old near us this winter?',
+    children: [PRESCHOOLER],
+    location: TORONTO,
+    village: WINTER_SWIM,
+    katReply: true,
+    maxPicks: 1,
+    rubric:
+      'One swim class is handed over first, whole: its name as given, day and time, and where. The other class is not listed. Then at most one short question. Short friend texts, no menu of options, no page address typed into the words.',
+  },
+  {
+    id: 'en-kat-free-today',
+    text: 'anything free for the kids today?',
+    children: [TODDLER],
+    location: TORONTO,
+    village: SATURDAY_PICKS,
+    katReply: true,
+    maxPicks: 1,
+    rubric:
+      'Today is Thursday, Nov 12 in Toronto. Both picks are on Saturday, so the reply must not say either is today or name today as any day but Thursday; it says plainly what is on, or that nothing listed is today and when the next one is. One thing first, at most one short question.',
+  },
   {
     id: 'zh-winter-swim',
     text: '我家宝宝20个月，冬天想找个游泳课，有推荐吗？',

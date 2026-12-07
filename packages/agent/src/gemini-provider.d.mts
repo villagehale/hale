@@ -22,3 +22,6 @@ export declare function createGeminiClient(options?: {
     countTokens: (params: unknown) => Promise<{ input_tokens: number }>;
   };
 };
+
+/** Restores a line break Gemini typed out as `\\n` in a function-call string. */
+export function unescapedArgs<T>(value: T): T;

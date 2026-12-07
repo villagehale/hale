@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it } from 'vitest';
-import { createGeminiClient, geminiRequestBody } from './gemini-provider.mjs';
+import { createGeminiClient, geminiRequestBody, unescapedArgs } from './gemini-provider.mjs';
 import { createRoutedClient, resetProviderCircuits } from './model-router.mjs';
 
 // biome-ignore lint/suspicious/noExplicitAny: assertions read loose provider JSON
@@ -334,5 +334,17 @@ describe('router failover to Gemini', () => {
     expect(bodyOf(calls.find((call) => call.url.includes('generativelanguage'))).tools).toEqual([
       { google_search: {} },
     ]);
+  });
+});
+
+describe('unescapedArgs (VIL-952)', () => {
+  it('turns a typed-out line break back into a break, so no parent sees a backslash', () => {
+    expect(unescapedArgs({ reply: 'Sounds sweet.\\n\\nWhat is your postal code?' })).toEqual({
+      reply: 'Sounds sweet.\n\nWhat is your postal code?',
+    });
+  });
+  it('leaves a string with a real break, or none typed out, byte for byte', () => {
+    const value = { a: 'one\ntwo \\n kept', b: ['plain words'], n: 3, ok: true };
+    expect(unescapedArgs(value)).toEqual(value);
   });
 });

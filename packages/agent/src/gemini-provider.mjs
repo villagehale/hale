@@ -394,7 +394,7 @@ export async function anthropicMessage(
         type: 'tool_use',
         id: part.functionCall.id || newId('toolu_gem_'),
         name: part.functionCall.name,
-        input: part.functionCall.args ?? {},
+        input: unescapedArgs(part.functionCall.args ?? {}),
       };
       if (part.thoughtSignature) block[GEMINI_SIGNATURE] = part.thoughtSignature;
       content.push(block);
@@ -886,4 +886,24 @@ function createStream() {
     },
   };
   return stream;
+}
+
+/**
+ * Gemini sometimes writes a line break inside a function-call string as the two
+ * characters `\` `n` (the JSON escape typed out). A string with no real line break and
+ * only escaped ones gets them back as line breaks, so a bubble break the model meant is a
+ * break and never reaches a parent as a literal backslash (VIL-952). Any string with a
+ * real line break, or no escaped one, is left byte-for-byte.
+ */
+export function unescapedArgs(value) {
+  if (typeof value === 'string') {
+    return !value.includes('\n') && value.includes('\\n')
+      ? value.replaceAll('\\r\\n', '\n').replaceAll('\\n', '\n')
+      : value;
+  }
+  if (Array.isArray(value)) return value.map(unescapedArgs);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, unescapedArgs(v)]));
+  }
+  return value;
 }
