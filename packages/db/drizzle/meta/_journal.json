@@ -1842,6 +1842,13 @@
       "when": 1796636089442,
       "tag": "0285_auto_signup_memory",
       "breakpoints": true
+    },
+    {
+      "idx": 271,
+      "version": "7",
+      "when": 1796666350605,
+      "tag": "0286_opt_out_text_readings",
+      "breakpoints": true
     }
   ]
 }

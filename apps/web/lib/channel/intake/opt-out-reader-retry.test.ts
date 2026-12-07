@@ -40,6 +40,25 @@ describe('#868 opt-out reader: one retry, then null', () => {
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain('opt_out_unread');
   });
 
+  it('classifies with thinking off, so the call is not a reasoning pass', async () => {
+    forceToolJson.mockResolvedValue({
+      value: { intent: 'none', verbatim: 'hello there', confirmation: '', language: 'en' },
+    });
+    const reading = await createOptOutReader({} as never).read({
+      text: 'hello there',
+      language: null,
+    });
+    expect(reading?.intent).toBe('none');
+    const lane = forceToolJson.mock.calls[0]?.[0]?.lane as {
+      model?: string;
+      thinking?: string;
+      effort?: string;
+    };
+    expect(lane.model).toBe('claude-haiku-5-5');
+    expect(lane.thinking).toBe('disabled');
+    expect(lane.effort).toBe('low');
+  });
+
   it('does not remember a failed read: the next ask reads again', async () => {
     let calls = 0;
     const reader = {

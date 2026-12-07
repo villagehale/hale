@@ -1175,6 +1175,26 @@ describe('drainHotQueues — queue slice', () => {
     expect(fetched).toEqual([INBOUND]);
   });
 
+  it('stays open while a peer holds the inbound job', async () => {
+    const { boss } = makeFakeBoss({});
+    let outstanding = 1;
+    boss.inboundRace = async (_queue, holding) => {
+      if (outstanding === 0) return [];
+      return holding ? [...holding] : ['peer-job'];
+    };
+    let settled = false;
+    const run = drainHotQueues(makeDeps(boss), { queues: INBOUND_TURN_QUEUES }).then((summary) => {
+      settled = true;
+      return summary;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(settled).toBe(false);
+    outstanding = 0;
+    const summary = await run;
+    expect(summary.processed).toBe(0);
+    expect(settled).toBe(true);
+  });
+
   /**
    * The point of the slice, stated as the failure it prevents: a send queue that never
    * empties owns the first 120s of every full run, and the parent's turn is behind it.
@@ -1220,14 +1240,15 @@ describe('drainHotQueues — queue slice', () => {
     expect(pickedUpAt[0]).toBe(0);
   });
 
-  /** Every queue still gets DECLARED — the dead-letter target is a foreign key onto the
-   * queue table, so a partial declaration is how the inbound queue fails to exist. */
-  it('declares every queue even when draining one', async () => {
+  /** An inbound kick declares only that queue. Its helper still creates the dead
+   * letter first, so the foreign key holds, and the other five queues are not four
+   * round trips each before the first fetch. A full run declares every queue. */
+  it('declares only the inbound queue when the kick asks for that slice', async () => {
     const { boss, created } = makeFakeBoss({});
 
     await drainHotQueues(makeDeps(boss), { queues: INBOUND_TURN_QUEUES });
 
-    expect(created.map((call) => call.name)).toEqual(expect.arrayContaining([...ALL_QUEUES]));
+    expect(created.map((call) => call.name)).toEqual(['channel.message.received.dead', INBOUND]);
   });
 
   it('drains every queue when no slice is given', async () => {

@@ -121,6 +121,12 @@ async function states(): Promise<
 }
 
 describe('channel.message.received singleton isolation', () => {
+  it('claims a job inserted with start_after = now(), without backdating it', async () => {
+    const id = await send(PARENT_A, 1);
+    const claimed = await bindInboundQueue(boss).fetch(QUEUE, { batchSize: 1 });
+    expect(claimed.map((job) => job.id)).toEqual([id]);
+  });
+
   it('keeps per-parent order and does not let one held key block another parent', async () => {
     const first = await send(PARENT_A, 1);
     const second = await send(PARENT_A, 2);
@@ -294,6 +300,49 @@ describe('the per-drain expiry sweep', () => {
       return { state: row?.state, retry_count: row?.retry_count };
     });
   }
+
+  it('stays open while a peer holds the just-queued inbound, then returns', async () => {
+    const [parent] = PARENTS as [string, string, string, string];
+    const id = await sendTurn(parent);
+    const claimed = await bindInboundQueue(boss).fetch(QUEUE, { batchSize: 1 });
+    expect(claimed.map((job) => job.id)).toEqual([id]);
+
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    let settled = false;
+    const run = drainHotQueues(drainDeps(vi.fn(async () => undefined)), { queues: [QUEUE] }).then(
+      (summary) => {
+        settled = true;
+        return summary;
+      },
+    );
+    await vi.waitFor(
+      () => {
+        expect(info.mock.calls.some((call) => call[1] === 'drain: inbound held')).toBe(true);
+      },
+      { timeout: 10_000 },
+    );
+    expect(settled).toBe(false);
+    await boss.complete(QUEUE, id);
+    const summary = await run;
+    expect(summary.processed).toBe(0);
+    expect(settled).toBe(true);
+    info.mockRestore();
+  });
+
+  it('does not wait on an inbound job that is not due yet', async () => {
+    const [parent] = PARENTS as [string, string, string, string];
+    const id = await sendTurn(parent);
+    await db.client.query(
+      "update pgboss.job set start_after = now() + interval '30 seconds' where id = $1",
+      [id],
+    );
+    const started = Date.now();
+    const summary = await drainHotQueues(drainDeps(vi.fn(async () => undefined)), {
+      queues: [QUEUE],
+    });
+    expect(summary.processed).toBe(0);
+    expect(Date.now() - started).toBeLessThan(8_000);
+  });
 
   it('never reaps a turn that a live drain still holds', async () => {
     const ids: string[] = [];

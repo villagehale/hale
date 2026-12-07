@@ -219,6 +219,7 @@ import {
   releaseStoppedMessage,
 } from './opt-out-hold';
 import {
+  type OptOutReadInput,
   type OptOutReader,
   type OptOutReading,
   isCrisisReading,
@@ -227,6 +228,7 @@ import {
   readTurnOnce,
   sharedOptOutReader,
 } from './opt-out-reader';
+import { readKnownOptOut, rememberOptOut } from './opt-out-store';
 import { optOutHoldUntilStopCommitsEnabled } from './opt-out-turn-flags';
 import { withIntakePhoneLock } from './phone-lock';
 import { bindFirstTextInbound, firstTextCityAgesForInbound } from './plan-v2-turn';
@@ -638,13 +640,41 @@ async function handleBoundInbound(
   return outcome;
 }
 
-/** Milliseconds only. The text this read just saw stays out of the log. */
-async function readOptOutTimed<T>(read: () => Promise<T>): Promise<T> {
+/**
+ * Milliseconds only. The text this read just saw stays out of the log.
+ *
+ * The shared reader checks the stored reading first: one primary-key lookup.
+ * A hit does not call the model. A miss calls it and stores the reading. An
+ * injected reader (tests, a door that brought its own) is left alone. A late
+ * read is not stored: its confirmation may mention when the text arrived.
+ */
+async function readOptOut(
+  database: Database,
+  reader: OptOutReader,
+  turn: object,
+  input: OptOutReadInput,
+): Promise<OptOutReading | null> {
   const started = Date.now();
+  const store = reader === sharedOptOutReader() && input.late === undefined;
+  let cached = 0;
   try {
-    return await read();
+    if (store) {
+      const known = await readKnownOptOut(database, input);
+      if (known) {
+        cached = 1;
+        return await readTurnOnce({ read: async () => known }, turn, input);
+      }
+    }
+    const reading = await readTurnOnce(reader, turn, input);
+    if (store && reading) await rememberOptOut(database, input, reading);
+    return reading;
   } finally {
-    console.info({ optOutReadMs: Date.now() - started }, 'intake: opt-out read');
+    console.info(
+      cached === 1
+        ? { optOutReadMs: Date.now() - started, cached }
+        : { optOutReadMs: Date.now() - started },
+      'intake: opt-out read',
+    );
   }
 }
 
@@ -676,12 +706,10 @@ async function runIntakeTurn(
   if (inbound.budget !== 'chat') {
     const decision = await deps.limiter.check(phoneHash, INTAKE_ROUTE, RATE_LIMITS[INTAKE_ROUTE]);
     if (!decision.allowed) {
-      const reading = await readOptOutTimed(() =>
-        readTurnOnce(reader, inbound, {
-          text: inbound.body,
-          language: null,
-        }),
-      );
+      const reading = await readOptOut(database, reader, inbound, {
+        text: inbound.body,
+        language: null,
+      });
       const settled = await settleOptOutHold(
         database,
         phoneHash,
@@ -734,13 +762,11 @@ async function runIntakeTurn(
   // one confirmation; an empty one sends nothing (the revocation still runs).
   let turnIntent: string | null = null;
   if (inbound.body.trim().length > 0) {
-    const reading = await readOptOutTimed(() =>
-      readTurnOnce(reader, inbound, {
-        text: inbound.body,
-        language: found?.ladderLanguage ?? null,
-        region: crisisRegionForSession(found),
-      }),
-    );
+    const reading = await readOptOut(database, reader, inbound, {
+      text: inbound.body,
+      language: found?.ladderLanguage ?? null,
+      region: crisisRegionForSession(found),
+    });
     turnIntent = reading?.intent ?? null;
     read.optOutUnread = reading === null;
     const settled = await settleOptOutHold(
