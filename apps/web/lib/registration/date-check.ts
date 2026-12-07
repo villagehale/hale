@@ -1,6 +1,10 @@
 import type { RegistrationWindow } from '@hale/db';
 import { flagValue } from '@hale/flags';
-import { CRON_SWEEP_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
+import {
+  CRON_SWEEP_CLIENT_OPTIONS,
+  budgetedAnthropic,
+  modelConfigured,
+} from '~/lib/pipeline/client';
 import { asTorontoDistrict, familyOpening } from './city/opening';
 import type { LiveRegistrationDate, LiveRegistrationReading } from './live-reading';
 import { registrationAnchor } from './live-reading';
@@ -191,7 +195,7 @@ function dateOnPage(
 /** The production reader factory: null when no model key is configured, which every
  * check then names as `no_reader`. */
 export function liveDateReader(): RegistrationReader | null {
-  if (!process.env.ANTHROPIC_API_KEY) return null;
+  if (!modelConfigured()) return null;
   return createLiveRegistrationReader(
     budgetedAnthropic(CRON_SWEEP_CLIENT_OPTIONS, { stage: 'registration' }),
   );

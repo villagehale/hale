@@ -4,7 +4,12 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LIVE_GUARD_ERROR, capSdkClient, cappedCall } from '../../../web/lib/testing/spend-cap.mjs';
+import {
+  LIVE_GUARD_ERROR,
+  capSdkClient,
+  cappedCall,
+  effectiveCapUsd,
+} from '../../../web/lib/testing/spend-cap.mjs';
 import { cacheGet, spendCappedFetch } from './harness.mjs';
 
 const rates = () => ({ input: 2, output: 10 });
@@ -29,16 +34,11 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe('a live call', () => {
-  it('with no cap refuses, naming both, and makes no call', async () => {
+  it('with no cap holds the call to the $5 default', async () => {
     vi.stubEnv('HALE_SPEND_LEDGER', join(mkdtempSync(join(tmpdir(), 'lg-')), 'l.json'));
-    const m = mocks();
-    await expect(capSdkClient(m.client, { rates }).messages.create(request)).rejects.toThrow(
-      LIVE_GUARD_ERROR,
-    );
-    expect(LIVE_GUARD_ERROR).toMatch(/HALE_MAX_USD/);
+    Reflect.deleteProperty(process.env, 'HALE_MAX_USD');
+    expect(effectiveCapUsd()).toBe(5);
     expect(LIVE_GUARD_ERROR).toMatch(/HALE_SPEND_LEDGER/);
-    expect(m.create).not.toHaveBeenCalled();
-    expect(m.countTokens).not.toHaveBeenCalled();
   });
 
   it('with neither set refuses and makes no call', async () => {

@@ -4,6 +4,7 @@ import type { FamilyEventNotes } from '@hale/db';
 import { isEnabled } from '@hale/flags';
 import { z } from 'zod';
 import { loadCronSkill } from '~/lib/cron/skill';
+import { modelConfigured } from '~/lib/pipeline/client';
 import { forceToolJson } from '~/lib/pipeline/structured';
 
 /**
@@ -116,7 +117,7 @@ function className(err: unknown): string {
 
 export function createEventNotesReader(client: () => AgentClient): EventNotesReader {
   return async ({ title, description }) => {
-    if (!process.env.ANTHROPIC_API_KEY) return null;
+    if (!modelConfigured()) return null;
     let resolved: AgentClient;
     let skill: Awaited<ReturnType<typeof loadCronSkill>>;
     try {

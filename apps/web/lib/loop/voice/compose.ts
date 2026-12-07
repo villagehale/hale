@@ -11,7 +11,7 @@ import type { Database } from '@hale/db';
 import { isEnabled } from '@hale/flags';
 import { type RecordAgentRunInput, recordAgentRun } from '~/lib/agent-run';
 import { buildCronGuardDeps } from '~/lib/cron/guards';
-import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
+import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic, modelConfigured } from '~/lib/pipeline/client';
 import { type AgentTraceName, traceAgentRun } from '~/lib/telemetry/langfuse';
 import { findInventedFacts } from './facts-lint';
 
@@ -68,8 +68,7 @@ let defaultClient: Anthropic | undefined;
  * entirely and renders the deterministic copy — the send still goes (rule #8).
  */
 export function voiceClient(): AgentClient | null {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey || !isEnabled('voice')) return null;
+  if (!modelConfigured() || !isEnabled('voice')) return null;
   // Callers span crons AND the intake radar inside an inbound text turn — the
   // tightest host governs, so this is the SMS-lane budget (audit P1-7).
   defaultClient ??= budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, { stage: 'voice' });

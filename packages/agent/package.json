@@ -16,7 +16,7 @@
     }
   },
   "scripts": {
-    "build": "tsc -b && cp src/claude-provider.mjs src/claude-provider.d.mts src/model-router.mjs src/model-router.d.mts src/gemini-grader.mjs src/gemini-grader.d.mts dist/",
+    "build": "tsc -b && cp src/claude-provider.mjs src/claude-provider.d.mts src/model-router.mjs src/model-router.d.mts src/gemini-grader.mjs src/gemini-grader.d.mts src/gemini-provider.mjs src/gemini-provider.d.mts dist/",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "clean": "rm -rf dist .turbo *.tsbuildinfo",

@@ -53,7 +53,19 @@ afterEach(() => {
 });
 
 describe('spend cap at the call site', () => {
-  it('refuses a live call when no cap is set, before counting or calling', async () => {
+  it('holds a call with no cap set to the $5 default instead of refusing it', async () => {
+    const m = mockClient();
+    await cappedCall({
+      client: m.client,
+      request,
+      call: () => m.client.messages.create(request),
+      rates,
+    });
+    expect(m.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a live call with no ledger, before counting or calling', async () => {
+    vi.stubEnv('HALE_SPEND_LEDGER', '');
     const m = mockClient();
     await expect(
       cappedCall({
@@ -62,7 +74,7 @@ describe('spend cap at the call site', () => {
         call: () => m.client.messages.create(request),
         rates,
       }),
-    ).rejects.toThrow(/HALE_MAX_USD.*HALE_SPEND_LEDGER/);
+    ).rejects.toThrow(/HALE_SPEND_LEDGER/);
     expect(m.countTokens).not.toHaveBeenCalled();
     expect(m.create).not.toHaveBeenCalled();
   });

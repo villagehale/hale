@@ -25,6 +25,7 @@
 
 import { LlmProviderError, createClaudeClient } from './claude-provider.mjs';
 import { createGeminiGraderClient, geminiModelId } from './gemini-grader.mjs';
+import { DEFAULT_GEMINI_RUNTIME_MODEL, createGeminiClient } from './gemini-provider.mjs';
 
 export const TASK_CLASSES = Object.freeze([
   'parent_reply',
@@ -36,7 +37,12 @@ export const TASK_CLASSES = Object.freeze([
   'triage_relevance',
 ]);
 
-const PROVIDERS = new Set(['anthropic', 'bedrock', 'gemini', 'openai']);
+const PROVIDERS = new Set(['anthropic', 'bedrock', 'gemini', 'gateway', 'openai']);
+
+// VIL-952: an env-switchable lane option (DeepSeek V4 Flash/Pro, GLM-5.3 Flash) through
+// the AI Gateway's Anthropic Messages surface. Not a default anywhere: a lane moves to it
+// only by MODEL_ROUTE_<CLASS>=gateway:<creator/model>, after Gemini fails that lane's eval.
+const GATEWAY_MESSAGES_BASE_URL = 'https://ai-gateway.vercel.sh';
 
 const SERVER_TOOL_PREFIXES = ['web_search_', 'web_fetch_', 'code_execution_', 'tool_search_'];
 
@@ -63,7 +69,7 @@ export function parseProviderModel(spec, label) {
   const model = colon === -1 ? null : value.slice(colon + 1).trim();
   if (!PROVIDERS.has(provider)) {
     throw new LlmProviderError(
-      `${label} provider must be anthropic, bedrock, gemini, or openai`,
+      `${label} provider must be anthropic, bedrock, gemini, gateway, or openai`,
       'unknown_provider',
     );
   }
@@ -501,7 +507,10 @@ export function withProviderFailover(primary, options) {
   };
   const fallbackBlocked = (params) => {
     const feature = serverTool(params);
-    return feature && options.fallback.provider !== 'anthropic' ? feature : null;
+    // Gemini serves web_search / web_fetch through grounding and url_context.
+    const serves =
+      options.fallback.provider === 'anthropic' || options.fallback.provider === 'gemini';
+    return feature && !serves ? feature : null;
   };
   const logSkip = (feature) => {
     logLine(options.log, {
@@ -648,12 +657,36 @@ function buildProvider(route, options, env, taskClass) {
   }
   if (route.provider === 'gemini') {
     if (taskClass !== 'eval_grader') {
-      throw new LlmProviderError('gemini is wired for eval_grader only', 'provider_not_wired');
+      return createGeminiClient({
+        env,
+        model: route.model ?? DEFAULT_GEMINI_RUNTIME_MODEL,
+        timeout: options.timeout,
+        maxRetries: options.maxRetries,
+        fetch: options.fetch,
+      });
     }
     return createGeminiGraderClient({
       env,
       model: route.model ?? geminiModelId(env),
       fetch: options.fetch,
+    });
+  }
+  if (route.provider === 'gateway') {
+    const apiKey = read(env, 'AI_GATEWAY_API_KEY');
+    if (!apiKey) {
+      throw new LlmProviderError(
+        `gateway route needs AI_GATEWAY_API_KEY (class=${taskClass})`,
+        'bad_config',
+      );
+    }
+    return createClaudeClient({
+      apiKey,
+      baseURL: GATEWAY_MESSAGES_BASE_URL,
+      timeout: options.timeout,
+      maxRetries: options.maxRetries,
+      fetch: options.fetch,
+      scope: options.scope,
+      env,
     });
   }
   if (route.provider === 'bedrock') {

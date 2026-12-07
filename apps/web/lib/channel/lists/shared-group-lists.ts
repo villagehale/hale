@@ -7,7 +7,7 @@ import type { ChatReaders } from '~/lib/channel/linq/participant-readers';
 import type { FamilyClaim } from '~/lib/channel/linq/shared-group-reading';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { hasLinkShape } from '~/lib/format/link-shape';
-import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
+import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic, modelConfigured } from '~/lib/pipeline/client';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import { foldListText } from './tools';
 
@@ -504,7 +504,7 @@ let shared: SharedListTurnModel | null = null;
 
 /** Production model, or null when no model may run (no key, or voice switched off). */
 export function sharedListTurnModel(): SharedListTurnModel | null {
-  if (!process.env.ANTHROPIC_API_KEY || !isEnabled('voice')) return null;
+  if (!modelConfigured() || !isEnabled('voice')) return null;
   shared ??= {
     async decide(input) {
       const skill = await loadCronSkill(SHARED_LIST_TURN_SKILL);

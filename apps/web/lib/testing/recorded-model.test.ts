@@ -102,7 +102,7 @@ describe('recordedModel cache key', () => {
 });
 
 describe('recordedModel record mode', () => {
-  it('refuses to record without HALE_MAX_USD and never builds the live client', async () => {
+  it('refuses to record with no cap and no ledger and never builds the live client', async () => {
     vi.stubEnv('HALE_RECORD', '1');
     vi.stubEnv('HALE_MAX_USD', '');
     const dir = mkdtempSync(join(tmpdir(), 'recorded-model-'));
@@ -121,7 +121,7 @@ describe('recordedModel record mode', () => {
           system: SYSTEM,
           messages: [{ role: 'user', content: USER }],
         }),
-      ).rejects.toThrow(/needs BOTH HALE_MAX_USD and HALE_SPEND_LEDGER/);
+      ).rejects.toThrow(/needs HALE_SPEND_LEDGER/);
       expect(live).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllEnvs();
@@ -148,7 +148,7 @@ describe('recordedModel record mode', () => {
           system: SYSTEM,
           messages: [{ role: 'user', content: USER }],
         }),
-      ).rejects.toThrow(/needs BOTH HALE_MAX_USD and HALE_SPEND_LEDGER/);
+      ).rejects.toThrow(/needs HALE_SPEND_LEDGER/);
       expect(live).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllEnvs();

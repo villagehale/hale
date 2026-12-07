@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { OpenQuestion } from '~/lib/channel/router/open-questions';
 import { type ReplyReading, toReading } from '~/lib/channel/router/resolve';
 import { loadCronSkill } from '~/lib/cron/skill';
+import { modelConfigured } from '~/lib/pipeline/client';
 import { forceToolJson } from '~/lib/pipeline/structured';
 
 /**
@@ -155,7 +156,7 @@ export function createCalendarOfferReader(client: () => AgentClient): CalendarOf
   return {
     async readParent({ text, questions, now }) {
       if (questions.length === 0) return { status: 'unresolved', reason: 'no_target' };
-      if (!process.env.ANTHROPIC_API_KEY) {
+      if (!modelConfigured()) {
         return { status: 'unresolved', reason: 'client_unavailable' };
       }
       let resolved: AgentClient;
@@ -202,7 +203,7 @@ export function createCalendarOfferReader(client: () => AgentClient): CalendarOf
     },
 
     async readCoach({ text, now, timeZone }) {
-      if (!process.env.ANTHROPIC_API_KEY) return { status: 'none', reason: 'client_unavailable' };
+      if (!modelConfigured()) return { status: 'none', reason: 'client_unavailable' };
       let resolved: AgentClient;
       try {
         resolved = client();

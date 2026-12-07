@@ -9,7 +9,7 @@ export const TASK_CLASSES: readonly [
 ];
 
 export interface ProviderModel {
-  provider: 'anthropic' | 'bedrock' | 'gemini' | 'openai';
+  provider: 'anthropic' | 'bedrock' | 'gemini' | 'gateway' | 'openai';
   model: string | null;
 }
 

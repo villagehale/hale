@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 import { cronRoute } from '~/lib/cron/auth';
 import { db } from '~/lib/db';
-import { CRON_SWEEP_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
+import {
+  CRON_SWEEP_CLIENT_OPTIONS,
+  budgetedAnthropic,
+  modelConfigured,
+} from '~/lib/pipeline/client';
 import {
   defaultCityRegistrationSweepDeps,
   runCityRegistrationSweep,
@@ -23,8 +27,7 @@ export const maxDuration = 300;
  * No model client (no API key) is a named count in the summary, never a silent pass.
  */
 export const GET = cronRoute('city-registration', async () => {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  const client = apiKey
+  const client = modelConfigured()
     ? budgetedAnthropic(CRON_SWEEP_CLIENT_OPTIONS, { stage: 'registration' })
     : null;
   try {

@@ -301,6 +301,9 @@ describe('the name ask after a find', () => {
     expect(await find(linq, 'new words', LATER)).toBe('already_asked');
     expect(linq.bubbles).toEqual(['first words']);
 
+    // createdAt is the database's own clock, not the test's; pin it so the 24h
+    // stranded window is measured from NOW and not from whenever CI runs.
+    await db.database.update(schema.channelMessages).set({ createdAt: NOW });
     const pages: unknown[] = [];
     const settled = await settleStrandedParentSends(db.database, {
       now: LATER,

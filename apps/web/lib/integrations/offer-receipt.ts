@@ -2,6 +2,7 @@ import { type AgentClient, pickLane } from '@hale/agent';
 import { z } from 'zod';
 import { smsSegments } from '~/lib/channel/sms-segments';
 import { loadCronSkill } from '~/lib/cron/skill';
+import { modelConfigured } from '~/lib/pipeline/client';
 import { forceToolJson } from '~/lib/pipeline/structured';
 
 /**
@@ -64,7 +65,7 @@ export function offerReceiptUserMessage(facts: OfferReceiptFacts): string {
 export function createOfferReceiptWriter(client: () => AgentClient): OfferReceiptWriter {
   return {
     async write(facts) {
-      if (!process.env.ANTHROPIC_API_KEY) return null;
+      if (!modelConfigured()) return null;
       let resolved: AgentClient;
       try {
         resolved = client();

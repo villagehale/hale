@@ -44,7 +44,7 @@ import { readParentLanguage } from '~/lib/channel/parent-language';
 import { threadProactiveMessage } from '~/lib/channel/thread';
 import { resolveSendablePhone } from '~/lib/channels/sms-consent-core';
 import type { HeldQuestion } from '~/lib/integrations/held-reply';
-import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
+import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic, modelConfigured } from '~/lib/pipeline/client';
 import { PostgresRateLimiter } from '~/lib/rate-limit/postgres';
 import {
   type KidItemClassifier,
@@ -161,8 +161,9 @@ export function connectedNoticeLabel(outcome: ConnectedNoticeOutcome): Connected
 /** What the callback wires in production. Named here so a test that injects a fake
  * still leaves one path that proves the real transport is reachable. */
 export function defaultConnectedNoticePorts(): ConnectedNoticePorts {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  const client = apiKey ? budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, { stage: 'onboarding' }) : null;
+  const client = modelConfigured()
+    ? budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, { stage: 'onboarding' })
+    : null;
   return {
     transport: createOutboundTransport(),
     imessage: (input) =>

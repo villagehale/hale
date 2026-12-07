@@ -2,7 +2,7 @@ import { pickLane } from '@hale/agent';
 import { z } from 'zod';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { voiceClient } from '~/lib/loop/voice/compose';
-import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
+import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic, modelConfigured } from '~/lib/pipeline/client';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import { groupLineLeaksPrivate } from './privacy';
 
@@ -99,7 +99,7 @@ export function lineUsable(
 }
 
 export function productionGroupExperienceComposer(): GroupExperienceComposer | undefined {
-  if (!process.env.ANTHROPIC_API_KEY || process.env.VOICE_DISABLED === 'true') return undefined;
+  if (!modelConfigured() || process.env.VOICE_DISABLED === 'true') return undefined;
   return {
     async compose(input, options) {
       const skill = await loadCronSkill(GROUP_EXPERIENCE_VOICE_SKILL);

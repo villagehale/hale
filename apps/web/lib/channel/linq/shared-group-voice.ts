@@ -8,7 +8,7 @@ import { hasLinkShape, noteLinkGate } from '~/lib/format/link-shape';
 import { voiceClient } from '~/lib/loop/voice/compose';
 import { findInventedFacts } from '~/lib/loop/voice/facts-lint';
 import { pageOps } from '~/lib/monitoring/failure-page';
-import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
+import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic, modelConfigured } from '~/lib/pipeline/client';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import {
   type SharedGroupLine,
@@ -231,7 +231,7 @@ async function pageUnsent(
 }
 
 function productionComposer(): SharedGroupComposer | undefined {
-  if (!process.env.ANTHROPIC_API_KEY || !isEnabled('voice')) return undefined;
+  if (!modelConfigured() || !isEnabled('voice')) return undefined;
   return {
     async compose(input, options) {
       const skill = await loadCronSkill('shared-group-voice');

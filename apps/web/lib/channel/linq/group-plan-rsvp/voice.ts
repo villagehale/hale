@@ -5,7 +5,7 @@ import { loadCronSkill } from '~/lib/cron/skill';
 import { hasLinkShape, noteLinkGate } from '~/lib/format/link-shape';
 import { type EventDate, textDestination } from '~/lib/loop/voice/calendar-destination';
 import { voiceClient } from '~/lib/loop/voice/compose';
-import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
+import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic, modelConfigured } from '~/lib/pipeline/client';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import { GROUP_PLAN_RSVP_CALENDAR_VOICE_SKILL, type GroupPlanCalendarLineInput } from './calendar';
 import type { GroupPlanRsvpLineInput } from './facts';
@@ -88,7 +88,7 @@ function lineUsable(line: string, input: GroupLineInput): boolean {
 }
 
 export function productionGroupPlanRsvpComposer(): GroupPlanRsvpComposer | undefined {
-  if (!process.env.ANTHROPIC_API_KEY || !isEnabled('voice')) return undefined;
+  if (!modelConfigured() || !isEnabled('voice')) return undefined;
   return {
     async compose(input, options) {
       const skill = await loadCronSkill(input.skill);

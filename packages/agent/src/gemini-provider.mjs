@@ -1,0 +1,889 @@
+// Gemini transport for runtime classes (parent_reply and the background lanes).
+//
+// An Anthropic-shaped client over the Gemini API (generativelanguage.googleapis.com,
+// GEMINI_API_KEY in x-goog-api-key). messages.create and messages.stream take the
+// Anthropic Messages params Hale already builds and return Anthropic-shaped messages
+// and stream events, so call sites and the router do not change shape.
+//
+// Translated:
+//   system, multi-turn, images and PDFs (base64, url, text), client tools with
+//   tool_use / tool_result loops, tool_choice, output_config.format (JSON schema),
+//   thinking/effort -> thinkingConfig.thinkingLevel, stop reasons and usage.
+//   Server tools: web_search_* -> google_search grounding, web_fetch_* -> url_context.
+//   Grounding chunks come back as web_search_tool_result blocks with the real page URL
+//   (the grounding redirect is resolved), and each URL Gemini read comes back as a
+//   web_fetch_tool_result whose text is a plain read of that page, stamped now.
+//   With built-in and client tools together, Gemini needs
+//   toolConfig.includeServerSideToolInvocations; its toolCall/toolResponse parts are
+//   kept on the blocks so the next step replays them with their thought signatures.
+// Ignored: cache_control (Gemini has no per-block breakpoints), metadata.
+// Nothing here writes a parent-facing line.
+
+import Anthropic from '@anthropic-ai/sdk';
+import { LlmProviderError } from './claude-provider.mjs';
+
+export const DEFAULT_GEMINI_RUNTIME_MODEL = 'gemini-3.8-flash';
+const API_HOST = 'https://generativelanguage.googleapis.com';
+// Gemini counts thinking inside maxOutputTokens; Claude-sized budgets (400) would be
+// spent thinking. A floor keeps the visible text the call site asked for.
+const MIN_OUTPUT_TOKENS = 4096;
+// Headroom for thinking on top of the caller's visible budget, so a 1024-token tool call
+// is not cut off by the model's own reasoning (seen on Preview: 4096 thought, 0 written).
+const THINKING_HEADROOM_TOKENS = 12288;
+const RESOLVE_TIMEOUT_MS = 3000;
+const PAGE_TIMEOUT_MS = 6000;
+const PAGE_TEXT_LIMIT = 60_000;
+const DUMMY_SIGNATURE = 'skip_thought_signature_validator';
+const GEMINI_PART = '_gemini_part';
+const GEMINI_SIGNATURE = '_gemini_signature';
+
+function read(env, name) {
+  const value = env?.[name];
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed === '' ? undefined : trimmed;
+}
+
+let idCounter = 0;
+function newId(prefix) {
+  idCounter = (idCounter + 1) % 1_000_000;
+  return `${prefix}${Date.now().toString(36)}${idCounter.toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function isServerTool(tool) {
+  return typeof tool?.type === 'string' && /^(web_search_|web_fetch_)/.test(tool.type);
+}
+
+function supportsThinkingLevel(model) {
+  return /^gemini-(3|4)/.test(model ?? '');
+}
+
+// ── request: Anthropic -> Gemini ─────────────────────────────────────────────
+
+function systemParts(system) {
+  if (typeof system === 'string') return system ? [{ text: system }] : [];
+  if (!Array.isArray(system)) return [];
+  return system
+    .map((block) => (typeof block === 'string' ? block : block?.text))
+    .filter((text) => typeof text === 'string' && text !== '')
+    .map((text) => ({ text }));
+}
+
+async function bytesFromUrl(url, fetchImpl) {
+  const response = await fetchImpl(url, { signal: AbortSignal.timeout(PAGE_TIMEOUT_MS) });
+  if (!response.ok)
+    throw new LlmProviderError(`gemini: media fetch failed (${response.status})`, 'gemini_media');
+  const mimeType = (response.headers.get('content-type') ?? 'application/octet-stream')
+    .split(';')[0]
+    .trim();
+  const data = Buffer.from(await response.arrayBuffer()).toString('base64');
+  return { mimeType, data };
+}
+
+async function mediaPart(block, fetchImpl) {
+  const source = block?.source;
+  if (!source) return null;
+  if (source.type === 'base64')
+    return { inlineData: { mimeType: source.media_type, data: source.data } };
+  if (source.type === 'url' && typeof source.url === 'string') {
+    return { inlineData: await bytesFromUrl(source.url, fetchImpl) };
+  }
+  if (source.type === 'text' && typeof source.data === 'string') return { text: source.data };
+  if (source.type === 'content' && Array.isArray(source.content)) {
+    return { text: source.content.map((b) => b?.text ?? '').join('\n') };
+  }
+  return null;
+}
+
+function toolResultText(content) {
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
+  return content
+    .filter((b) => b?.type === 'text')
+    .map((b) => b.text)
+    .join('\n');
+}
+
+function searchResultText(block) {
+  const hits = Array.isArray(block?.content) ? block.content : [];
+  return hits
+    .map((hit) => [hit?.title, hit?.url].filter(Boolean).join(' — '))
+    .filter(Boolean)
+    .join('\n');
+}
+
+function fetchResultText(block) {
+  const result = block?.content;
+  if (result?.type !== 'web_fetch_result') return '';
+  const data = result.content?.source?.data;
+  return `${result.url ?? ''}\n${typeof data === 'string' ? data.slice(0, 8000) : ''}`.trim();
+}
+
+async function contentParts(message, toolNames, fetchImpl) {
+  const content = message.content;
+  if (typeof content === 'string') return content === '' ? [] : [{ text: content }];
+  if (!Array.isArray(content)) return [];
+  const parts = [];
+  const assistant = message.role === 'assistant';
+  for (const block of content) {
+    if (!block || typeof block !== 'object') continue;
+    if (block[GEMINI_PART]) {
+      parts.push(block[GEMINI_PART]);
+      continue;
+    }
+    switch (block.type) {
+      case 'text':
+        if (block.text) {
+          const part = { text: block.text };
+          if (assistant && block[GEMINI_SIGNATURE]) part.thoughtSignature = block[GEMINI_SIGNATURE];
+          parts.push(part);
+        }
+        break;
+      case 'image':
+      case 'document': {
+        const part = await mediaPart(block, fetchImpl);
+        if (part) parts.push(part);
+        break;
+      }
+      case 'tool_use':
+        toolNames.set(block.id, block.name);
+        parts.push({
+          functionCall: { id: block.id, name: block.name, args: block.input ?? {} },
+          thoughtSignature: block[GEMINI_SIGNATURE] ?? DUMMY_SIGNATURE,
+        });
+        break;
+      case 'tool_result': {
+        const name = toolNames.get(block.tool_use_id) ?? 'tool';
+        const text = toolResultText(block.content);
+        parts.push({
+          functionResponse: {
+            id: block.tool_use_id,
+            name,
+            response: block.is_error ? { error: text } : { result: text },
+          },
+        });
+        if (Array.isArray(block.content)) {
+          for (const inner of block.content) {
+            if (inner?.type === 'image' || inner?.type === 'document') {
+              const part = await mediaPart(inner, fetchImpl);
+              if (part) parts.push(part);
+            }
+          }
+        }
+        break;
+      }
+      case 'web_search_tool_result': {
+        const text = searchResultText(block);
+        if (text) parts.push({ text: `Search results:\n${text}` });
+        break;
+      }
+      case 'web_fetch_tool_result': {
+        const text = fetchResultText(block);
+        if (text) parts.push({ text: `Page read:\n${text}` });
+        break;
+      }
+      // thinking, redacted_thinking, server_tool_use: nothing to replay.
+      default:
+        break;
+    }
+  }
+  return parts;
+}
+
+function toolConfigFor(choice, hasFunctions, mixed) {
+  const config = {};
+  if (hasFunctions && choice && typeof choice === 'object') {
+    if (choice.type === 'any') config.functionCallingConfig = { mode: 'ANY' };
+    else if (choice.type === 'none') config.functionCallingConfig = { mode: 'NONE' };
+    else if (choice.type === 'tool' && choice.name) {
+      config.functionCallingConfig = { mode: 'ANY', allowedFunctionNames: [choice.name] };
+    } else config.functionCallingConfig = { mode: 'AUTO' };
+  }
+  if (mixed) config.includeServerSideToolInvocations = true;
+  return Object.keys(config).length > 0 ? config : null;
+}
+
+export async function geminiRequestBody(params, options = {}) {
+  const fetchImpl = options.fetch ?? globalThis.fetch;
+  const model = params.model;
+  const toolNames = new Map();
+  const contents = [];
+  for (const message of params.messages ?? []) {
+    const role = message.role === 'assistant' ? 'model' : 'user';
+    const parts = await contentParts(message, toolNames, fetchImpl);
+    if (parts.length === 0) continue;
+    const last = contents[contents.length - 1];
+    if (last && last.role === role) last.parts.push(...parts);
+    else contents.push({ role, parts });
+  }
+  if (contents.length === 0) contents.push({ role: 'user', parts: [{ text: '' }] });
+
+  const body = { contents };
+  const system = systemParts(params.system);
+  if (system.length > 0) body.systemInstruction = { parts: system };
+
+  const tools = Array.isArray(params.tools) ? params.tools : [];
+  const functions = tools
+    .filter((tool) => !isServerTool(tool) && tool?.name)
+    .map((tool) => ({
+      name: tool.name,
+      description: tool.description ?? '',
+      parametersJsonSchema: tool.input_schema ?? { type: 'object', properties: {} },
+    }));
+  const wantsSearch = tools.some((tool) => tool?.type?.startsWith('web_search_'));
+  const wantsFetch = tools.some((tool) => tool?.type?.startsWith('web_fetch_'));
+  const geminiTools = [];
+  if (wantsSearch) geminiTools.push({ google_search: {} });
+  if (wantsFetch) geminiTools.push({ url_context: {} });
+  if (functions.length > 0) geminiTools.push({ functionDeclarations: functions });
+  if (geminiTools.length > 0) body.tools = geminiTools;
+  const toolConfig = toolConfigFor(
+    params.tool_choice,
+    functions.length > 0,
+    functions.length > 0 && (wantsSearch || wantsFetch),
+  );
+  if (toolConfig) body.toolConfig = toolConfig;
+
+  const generationConfig = {
+    maxOutputTokens:
+      Math.max(Number(params.max_tokens) || 0, MIN_OUTPUT_TOKENS) + THINKING_HEADROOM_TOKENS,
+  };
+  if (typeof params.temperature === 'number') generationConfig.temperature = params.temperature;
+  if (typeof params.top_p === 'number') generationConfig.topP = params.top_p;
+  if (typeof params.top_k === 'number') generationConfig.topK = params.top_k;
+  if (Array.isArray(params.stop_sequences) && params.stop_sequences.length > 0) {
+    generationConfig.stopSequences = params.stop_sequences.slice(0, 5);
+  }
+  const schema = params.output_config?.format?.schema;
+  if (schema && params.output_config?.format?.type !== 'text') {
+    generationConfig.responseMimeType = 'application/json';
+    generationConfig.responseJsonSchema = schema;
+  }
+  if (supportsThinkingLevel(model)) {
+    const effort = params.output_config?.effort;
+    // One step lighter than the Claude effort: Gemini thinks longer per level, and a
+    // parent is waiting on these turns (Preview, Dec 6: effort medium on a screen read
+    // took 30s+). max -> high, high -> medium, everything else -> low.
+    const level =
+      params.thinking?.type === 'disabled' || !params.thinking
+        ? 'low'
+        : effort === 'max'
+          ? 'high'
+          : effort === 'high'
+            ? 'medium'
+            : 'low';
+    generationConfig.thinkingConfig = { thinkingLevel: level };
+  }
+  body.generationConfig = generationConfig;
+  return body;
+}
+
+// ── response: Gemini -> Anthropic ────────────────────────────────────────────
+
+async function resolveRedirect(uri, fetchImpl) {
+  if (typeof uri !== 'string' || !uri.includes('grounding-api-redirect')) return uri;
+  try {
+    const response = await fetchImpl(uri, {
+      method: 'HEAD',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(RESOLVE_TIMEOUT_MS),
+    });
+    const location = response.headers.get('location');
+    return location || uri;
+  } catch {
+    return uri;
+  }
+}
+
+function htmlToText(html) {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
+    .replace(/<(br|p|div|li|tr|h[1-6])[^>]*>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n\s*\n+/g, '\n')
+    .trim();
+}
+
+async function readPage(url, fetchImpl) {
+  try {
+    const response = await fetchImpl(url, {
+      redirect: 'follow',
+      signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
+      headers: { 'user-agent': 'Mozilla/5.0 (compatible; HaleBot/1.0)' },
+    });
+    if (!response.ok) return null;
+    const type = response.headers.get('content-type') ?? '';
+    if (!/text|html|json|xml/.test(type)) return null;
+    const raw = await response.text();
+    const text = /html/.test(type) ? htmlToText(raw) : raw;
+    return { url: response.url || url, text: text.slice(0, PAGE_TEXT_LIMIT) };
+  } catch {
+    return null;
+  }
+}
+
+function stopReasonFor(finish, hasToolUse, blocked) {
+  if (hasToolUse) return 'tool_use';
+  if (blocked) return 'refusal';
+  if (finish === 'MAX_TOKENS') return 'max_tokens';
+  if (finish === 'STOP' || finish === undefined || finish === null) return 'end_turn';
+  if (
+    ['SAFETY', 'RECITATION', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII', 'IMAGE_SAFETY'].includes(
+      finish,
+    )
+  ) {
+    return 'refusal';
+  }
+  return 'end_turn';
+}
+
+function usageFrom(meta, searches, fetches) {
+  const cached = meta?.cachedContentTokenCount ?? 0;
+  const prompt = (meta?.promptTokenCount ?? 0) + (meta?.toolUsePromptTokenCount ?? 0);
+  return {
+    input_tokens: Math.max(0, prompt - cached),
+    output_tokens: (meta?.candidatesTokenCount ?? 0) + (meta?.thoughtsTokenCount ?? 0),
+    cache_read_input_tokens: cached,
+    cache_creation_input_tokens: 0,
+    server_tool_use: { web_search_requests: searches, web_fetch_requests: fetches },
+  };
+}
+
+/** Assemble one Anthropic message from Gemini parts plus the candidate's metadata. */
+export async function anthropicMessage(
+  { model, parts, finishReason, grounding, urlContext, usage, blocked, responseId },
+  options = {},
+) {
+  const fetchImpl = options.fetch ?? globalThis.fetch;
+  const content = [];
+  const lead = [];
+  let hasToolUse = false;
+  let searches = 0;
+  let fetches = 0;
+  let pendingCall = null;
+
+  for (const part of parts) {
+    if (!part || part.thought) continue;
+    if (typeof part.text === 'string') {
+      const prev = content[content.length - 1];
+      if (prev?.type === 'text' && !prev[GEMINI_SIGNATURE] && !part.thoughtSignature)
+        prev.text += part.text;
+      else {
+        const block = { type: 'text', text: part.text, citations: null };
+        if (part.thoughtSignature)
+          Object.defineProperty(block, GEMINI_SIGNATURE, {
+            value: part.thoughtSignature,
+            enumerable: true,
+          });
+        content.push(block);
+      }
+      continue;
+    }
+    if (part.functionCall) {
+      hasToolUse = true;
+      const block = {
+        type: 'tool_use',
+        id: part.functionCall.id || newId('toolu_gem_'),
+        name: part.functionCall.name,
+        input: part.functionCall.args ?? {},
+      };
+      if (part.thoughtSignature) block[GEMINI_SIGNATURE] = part.thoughtSignature;
+      content.push(block);
+      continue;
+    }
+    if (part.toolCall) {
+      const kind = part.toolCall.toolType;
+      const id = part.toolCall.id || newId('srvtoolu_gem_');
+      pendingCall = { id, kind };
+      if (kind === 'URL_CONTEXT') {
+        fetches += (part.toolCall.args?.urls ?? []).length || 1;
+        content.push({
+          type: 'server_tool_use',
+          id,
+          name: 'web_fetch',
+          input: { url: part.toolCall.args?.urls?.[0] ?? '' },
+          [GEMINI_PART]: part,
+        });
+      } else {
+        searches += (part.toolCall.args?.queries ?? []).length || 1;
+        content.push({
+          type: 'server_tool_use',
+          id,
+          name: 'web_search',
+          input: { query: (part.toolCall.args?.queries ?? []).join(' | ') },
+          [GEMINI_PART]: part,
+        });
+      }
+      continue;
+    }
+    if (part.toolResponse) {
+      const id = part.toolResponse.id || pendingCall?.id || newId('srvtoolu_gem_');
+      if (part.toolResponse.toolType === 'URL_CONTEXT') {
+        content.push({
+          type: 'web_fetch_tool_result',
+          tool_use_id: id,
+          content: { type: 'web_fetch_tool_result_error', error_code: 'unavailable' },
+          [GEMINI_PART]: part,
+        });
+      } else {
+        content.push({
+          type: 'web_search_tool_result',
+          tool_use_id: id,
+          content: [],
+          [GEMINI_PART]: part,
+        });
+      }
+      pendingCall = null;
+    }
+  }
+
+  const queries = grounding?.webSearchQueries ?? [];
+  const chunks = (grounding?.groundingChunks ?? []).filter((chunk) => chunk?.web?.uri);
+  if (queries.length > 0 || chunks.length > 0) {
+    const id = newId('srvtoolu_gem_');
+    searches += Math.max(queries.length, 1);
+    const urls = await Promise.all(
+      chunks.map((chunk) => resolveRedirect(chunk.web.uri, fetchImpl)),
+    );
+    lead.push({
+      type: 'server_tool_use',
+      id,
+      name: 'web_search',
+      input: { query: queries.join(' | ') },
+    });
+    lead.push({
+      type: 'web_search_tool_result',
+      tool_use_id: id,
+      content: chunks.map((chunk, index) => ({
+        type: 'web_search_result',
+        url: urls[index],
+        title: chunk.web.title ?? '',
+        encrypted_content: '',
+        page_age: null,
+      })),
+    });
+  }
+  const read = (urlContext?.urlMetadata ?? urlContext?.url_metadata ?? []).filter(Boolean);
+  if (read.length > 0) {
+    const now = new Date().toISOString();
+    const pages = await Promise.all(
+      read.map(async (meta) => {
+        const retrieved = meta.retrievedUrl ?? meta.retrieved_url;
+        const status = meta.urlRetrievalStatus ?? meta.url_retrieval_status;
+        const url = await resolveRedirect(retrieved, fetchImpl);
+        if (status !== 'URL_RETRIEVAL_STATUS_SUCCESS') return { url, page: null };
+        return { url, page: await readPage(url, fetchImpl) };
+      }),
+    );
+    for (const { url, page } of pages) {
+      const id = newId('srvtoolu_gem_');
+      fetches += 1;
+      lead.push({ type: 'server_tool_use', id, name: 'web_fetch', input: { url } });
+      lead.push({
+        type: 'web_fetch_tool_result',
+        tool_use_id: id,
+        content: page
+          ? {
+              type: 'web_fetch_result',
+              url: page.url,
+              retrieved_at: now,
+              content: {
+                type: 'document',
+                source: { type: 'text', media_type: 'text/plain', data: page.text },
+                title: null,
+              },
+            }
+          : { type: 'web_fetch_tool_result_error', error_code: 'url_not_accessible' },
+      });
+    }
+  }
+
+  return {
+    id: `msg_gem_${responseId ?? newId('')}`,
+    type: 'message',
+    role: 'assistant',
+    model,
+    content: [...lead, ...content],
+    stop_reason: stopReasonFor(finishReason, hasToolUse, blocked),
+    stop_sequence: null,
+    usage: usageFrom(usage, searches, fetches),
+  };
+}
+
+// ── errors ───────────────────────────────────────────────────────────────────
+
+function typeForStatus(status) {
+  if (status === 400) return 'invalid_request_error';
+  if (status === 401) return 'authentication_error';
+  if (status === 403) return 'permission_error';
+  if (status === 404) return 'not_found_error';
+  if (status === 429) return 'rate_limit_error';
+  if (status >= 500) return 'api_error';
+  return 'api_error';
+}
+
+function apiError(status, payload, headers) {
+  const message = payload?.error?.message ?? `Gemini request failed (${status})`;
+  const body = {
+    type: 'error',
+    error: { type: typeForStatus(status), message: `gemini: ${message}` },
+  };
+  return Anthropic.APIError.generate(status, body, `${status} ${JSON.stringify(body)}`, headers);
+}
+
+function transportError(err, signal) {
+  if (signal?.aborted || err?.name === 'AbortError') {
+    if (err?.name === 'TimeoutError' || signal?.reason?.name === 'TimeoutError') {
+      return new Anthropic.APIConnectionTimeoutError();
+    }
+    return new Anthropic.APIUserAbortError();
+  }
+  if (err?.name === 'TimeoutError') return new Anthropic.APIConnectionTimeoutError();
+  return new Anthropic.APIConnectionError({ cause: err });
+}
+
+function retryable(status) {
+  return (
+    status === 408 ||
+    status === 429 ||
+    status === 500 ||
+    status === 502 ||
+    status === 503 ||
+    status === 504
+  );
+}
+
+// ── client ───────────────────────────────────────────────────────────────────
+
+export function geminiRuntimeAuth(env = process.env) {
+  const apiKey = read(env, 'GEMINI_API_KEY');
+  if (!apiKey) throw new LlmProviderError('GEMINI_API_KEY is not set', 'gemini_config');
+  return apiKey;
+}
+
+function combineSignals(...signals) {
+  const live = signals.filter(Boolean);
+  if (live.length === 0) return undefined;
+  if (live.length === 1) return live[0];
+  return AbortSignal.any(live);
+}
+
+export function createGeminiClient(options = {}) {
+  const env = options.env ?? process.env;
+  const apiKey = options.apiKey ?? geminiRuntimeAuth(env);
+  const fetchImpl = options.fetch ?? globalThis.fetch;
+  const defaultModel = options.model ?? DEFAULT_GEMINI_RUNTIME_MODEL;
+  const timeout = options.timeout ?? 60_000;
+  const maxRetries = options.maxRetries ?? 1;
+
+  function modelFor(params) {
+    const model = params?.model;
+    return typeof model === 'string' && model.startsWith('gemini-') ? model : defaultModel;
+  }
+
+  async function post(model, method, body, requestOptions = {}) {
+    const retries = requestOptions.maxRetries ?? maxRetries;
+    const url = `${API_HOST}/v1beta/models/${encodeURIComponent(model)}:${method}`;
+    let attempt = 0;
+    while (true) {
+      const signal = combineSignals(
+        requestOptions.signal,
+        AbortSignal.timeout(requestOptions.timeout ?? timeout),
+      );
+      let response;
+      try {
+        response = await fetchImpl(url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+          body: JSON.stringify(body),
+          signal,
+        });
+      } catch (err) {
+        const mapped = transportError(err, signal);
+        if (attempt < retries && !(mapped instanceof Anthropic.APIUserAbortError)) {
+          attempt += 1;
+          continue;
+        }
+        throw mapped;
+      }
+      if (response.ok) return { response, signal };
+      const payload = await response.json().catch(() => ({}));
+      if (attempt < retries && retryable(response.status)) {
+        attempt += 1;
+        await new Promise((resolve) => setTimeout(resolve, 400 * 2 ** (attempt - 1)));
+        continue;
+      }
+      throw apiError(response.status, payload, response.headers);
+    }
+  }
+
+  async function create(params, requestOptions = {}) {
+    const model = modelFor(params);
+    const body = await geminiRequestBody({ ...params, model }, { fetch: fetchImpl });
+    const { response } = await post(model, 'generateContent', body, requestOptions);
+    const payload = await response.json();
+    const candidate = payload?.candidates?.[0];
+    return anthropicMessage(
+      {
+        model,
+        parts: candidate?.content?.parts ?? [],
+        finishReason: candidate?.finishReason,
+        grounding: candidate?.groundingMetadata,
+        urlContext: candidate?.urlContextMetadata,
+        usage: payload?.usageMetadata,
+        blocked: !candidate && Boolean(payload?.promptFeedback?.blockReason),
+        responseId: payload?.responseId,
+      },
+      { fetch: fetchImpl },
+    );
+  }
+
+  function stream(params, requestOptions = {}) {
+    const model = modelFor(params);
+    const out = createStream();
+    const controller = new AbortController();
+    out.controller = controller;
+    out.abort = () => controller.abort();
+    (async () => {
+      const body = await geminiRequestBody({ ...params, model }, { fetch: fetchImpl });
+      const { response } = await post(model, 'streamGenerateContent?alt=sse', body, {
+        ...requestOptions,
+        signal: combineSignals(requestOptions.signal, controller.signal),
+      });
+      const parts = [];
+      let finishReason;
+      let grounding;
+      let urlContext;
+      let usage;
+      let responseId;
+      let blocked = false;
+      let blockIndex = -1;
+      let textOpen = false;
+      out.push({
+        type: 'message_start',
+        message: {
+          id: 'msg_gem_stream',
+          type: 'message',
+          role: 'assistant',
+          model,
+          content: [],
+          stop_reason: null,
+          stop_sequence: null,
+          usage: { input_tokens: 0, output_tokens: 0 },
+        },
+      });
+      const closeText = () => {
+        if (!textOpen) return;
+        out.push({ type: 'content_block_stop', index: blockIndex });
+        textOpen = false;
+      };
+      const onChunk = (chunk) => {
+        responseId ??= chunk.responseId;
+        if (chunk.usageMetadata) usage = chunk.usageMetadata;
+        if (!chunk.candidates && chunk.promptFeedback?.blockReason) blocked = true;
+        const candidate = chunk.candidates?.[0];
+        if (!candidate) return;
+        if (candidate.finishReason) finishReason = candidate.finishReason;
+        if (candidate.groundingMetadata) grounding = candidate.groundingMetadata;
+        if (candidate.urlContextMetadata) urlContext = candidate.urlContextMetadata;
+        for (const part of candidate.content?.parts ?? []) {
+          parts.push(part);
+          if (part.thought) continue;
+          if (typeof part.text === 'string' && part.text !== '') {
+            if (!textOpen) {
+              blockIndex += 1;
+              textOpen = true;
+              out.push({
+                type: 'content_block_start',
+                index: blockIndex,
+                content_block: { type: 'text', text: '', citations: null },
+              });
+            }
+            out.push({
+              type: 'content_block_delta',
+              index: blockIndex,
+              delta: { type: 'text_delta', text: part.text },
+            });
+          } else if (part.functionCall) {
+            closeText();
+            blockIndex += 1;
+            const id = part.functionCall.id || newId('toolu_gem_');
+            part.functionCall.id = id;
+            out.push({
+              type: 'content_block_start',
+              index: blockIndex,
+              content_block: { type: 'tool_use', id, name: part.functionCall.name, input: {} },
+            });
+            out.push({
+              type: 'content_block_delta',
+              index: blockIndex,
+              delta: {
+                type: 'input_json_delta',
+                partial_json: JSON.stringify(part.functionCall.args ?? {}),
+              },
+            });
+            out.push({ type: 'content_block_stop', index: blockIndex });
+          }
+        }
+      };
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let cut = buffer.indexOf('\n');
+        while (cut !== -1) {
+          const line = buffer.slice(0, cut).trim();
+          buffer = buffer.slice(cut + 1);
+          if (line.startsWith('data:')) {
+            const data = line.slice(5).trim();
+            if (data && data !== '[DONE]') onChunk(JSON.parse(data));
+          }
+          cut = buffer.indexOf('\n');
+        }
+      }
+      const tail = buffer.trim();
+      if (tail.startsWith('data:')) onChunk(JSON.parse(tail.slice(5).trim()));
+      closeText();
+      const message = await anthropicMessage(
+        { model, parts, finishReason, grounding, urlContext, usage, blocked, responseId },
+        { fetch: fetchImpl },
+      );
+      out.push({
+        type: 'message_delta',
+        delta: { stop_reason: message.stop_reason, stop_sequence: null },
+        usage: { output_tokens: message.usage.output_tokens },
+      });
+      out.push({ type: 'message_stop' });
+      out.finish(message);
+    })().catch((err) => out.fail(err));
+    return out;
+  }
+
+  return {
+    messages: {
+      create,
+      stream,
+      countTokens: async (params) => {
+        const raw = JSON.stringify([
+          params?.system ?? '',
+          params?.messages ?? [],
+          params?.tools ?? [],
+        ]);
+        return { input_tokens: Math.max(1, Math.ceil(raw.length / 4)) };
+      },
+    },
+  };
+}
+
+/** A MessageStream-shaped object: async iterator, on/off, finalMessage, finalText, done. */
+function createStream() {
+  const listeners = new Map();
+  const queue = [];
+  const readers = [];
+  let finished = false;
+  let failure = null;
+  let resolveFinal;
+  let rejectFinal;
+  const finalPromise = new Promise((resolve, reject) => {
+    resolveFinal = resolve;
+    rejectFinal = reject;
+  });
+  finalPromise.catch(() => {});
+  const emit = (event, ...args) => {
+    for (const listener of (listeners.get(event) ?? []).slice()) listener(...args);
+  };
+  const wake = () => {
+    for (const reader of readers.splice(0)) reader();
+  };
+  const stream = {
+    on(event, listener) {
+      const list = listeners.get(event) ?? [];
+      list.push(listener);
+      listeners.set(event, list);
+      return stream;
+    },
+    once(event, listener) {
+      const wrapped = (...args) => {
+        stream.off(event, wrapped);
+        listener(...args);
+      };
+      return stream.on(event, wrapped);
+    },
+    off(event, listener) {
+      const list = listeners.get(event);
+      if (list) {
+        const index = list.indexOf(listener);
+        if (index >= 0) list.splice(index, 1);
+      }
+      return stream;
+    },
+    push(event) {
+      if (finished) return;
+      queue.push(event);
+      emit('streamEvent', event);
+      if (event.type === 'content_block_delta' && event.delta?.type === 'text_delta')
+        emit('text', event.delta.text);
+      wake();
+    },
+    finish(message) {
+      if (finished) return;
+      finished = true;
+      resolveFinal(message);
+      emit('finalMessage', message);
+      emit('message', message);
+      emit('end');
+      wake();
+    },
+    fail(error) {
+      if (finished) return;
+      finished = true;
+      failure = error;
+      rejectFinal(error);
+      emit('error', error);
+      emit('end');
+      wake();
+    },
+    finalMessage() {
+      return finalPromise;
+    },
+    async finalText() {
+      const message = await finalPromise;
+      return message.content
+        .filter((b) => b.type === 'text')
+        .map((b) => b.text)
+        .join('');
+    },
+    async done() {
+      await finalPromise;
+    },
+    [Symbol.asyncIterator]() {
+      let index = 0;
+      return {
+        async next() {
+          while (true) {
+            if (index < queue.length) return { value: queue[index++], done: false };
+            if (failure) throw failure;
+            if (finished) return { value: undefined, done: true };
+            await new Promise((resolve) => readers.push(resolve));
+          }
+        },
+        async return() {
+          return { value: undefined, done: true };
+        },
+      };
+    },
+  };
+  return stream;
+}

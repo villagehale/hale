@@ -66,6 +66,17 @@ function parseUsd(raw, label) {
  * The ceiling for this process. `--max-usd` and `HALE_MAX_USD` both count; the lower
  * one wins. Null means the cap is off.
  */
+/**
+ * The per-run ceiling when neither --max-usd nor HALE_MAX_USD is set (VIL-952): a live
+ * paid run is never uncapped.
+ */
+export const DEFAULT_MAX_USD = 5;
+
+/** The ceiling a live call is held to: the set cap, else DEFAULT_MAX_USD. */
+export function effectiveCapUsd(argv = process.argv, env = process.env) {
+  return readCapUsd(argv, env) ?? DEFAULT_MAX_USD;
+}
+
 export function readCapUsd(argv = process.argv, env = process.env) {
   const fromFlag = parseUsd(flagValue(argv), '--max-usd');
   const fromEnv = parseUsd(env.HALE_MAX_USD, 'HALE_MAX_USD');
@@ -75,21 +86,22 @@ export function readCapUsd(argv = process.argv, env = process.env) {
 }
 
 export function capEnabled() {
-  return readCapUsd() !== null || isEstimate();
+  // A ledger means live calls may happen, and they are held to the default cap.
+  return readCapUsd() !== null || isEstimate() || Boolean(process.env.HALE_SPEND_LEDGER);
 }
 
 export const MISSING_LEDGER_ERROR =
   "spend-cap: HALE_SPEND_LEDGER is not set; refusing to start. Set HALE_SPEND_LEDGER to this worktree's own ledger file (there is no default).";
 
 export const LIVE_GUARD_ERROR =
-  'spend-cap: a live model call needs BOTH a cap (--max-usd or HALE_MAX_USD) and HALE_SPEND_LEDGER; refusing the call. Cached replays need neither.';
+  'spend-cap: a live model call needs HALE_SPEND_LEDGER (the cap defaults to $5); refusing the call. Cached replays need neither.';
 
 /**
  * The gate every live (paid) call passes. Missing either the cap or the ledger refuses
  * before anything is counted or sent. Replays never reach a live call, so never reach this.
  */
-export function assertLiveSpendGuard(argv = process.argv, env = process.env) {
-  if (readCapUsd(argv, env) === null || !env.HALE_SPEND_LEDGER) {
+export function assertLiveSpendGuard(_argv = process.argv, env = process.env) {
+  if (!env.HALE_SPEND_LEDGER) {
     throw new Error(LIVE_GUARD_ERROR);
   }
 }
@@ -372,7 +384,7 @@ async function countInputTokens(client, request) {
  */
 export async function cappedCall({ client, request, call, rates, tag = '' }) {
   if (!isEstimate()) assertLiveSpendGuard();
-  const cap = readCapUsd() ?? Number.POSITIVE_INFINITY;
+  const cap = effectiveCapUsd();
   const before = readLedger();
   if (before.halted) throw new Error(`spend-cap: round halted (${before.halted}); refusing ${tag}`);
 
