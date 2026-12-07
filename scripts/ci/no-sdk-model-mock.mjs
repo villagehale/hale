@@ -47,5 +47,10 @@ export function anthropicSdkMockHits(root = REPO_ROOT) {
     if (error && error.status === 1) return [];
     throw error;
   }
-  return out.split('\n').filter((line) => line.length > 0 && mocksAnthropicSdk(line));
+  return out.split('\n').filter((line) => {
+    if (line.length === 0) return false;
+    // The guard's own example strings are the violation on purpose.
+    if (line.startsWith('scripts/ci/no-sdk-model-mock.')) return false;
+    return mocksAnthropicSdk(line);
+  });
 }
