@@ -1,7 +1,8 @@
 import { type Database, schema } from '@hale/db';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { decryptString, encryptString } from '~/lib/crypto/string-cipher';
 import { writeFact } from '~/lib/memory/facts';
+import { signupPageAnswers } from '~/lib/memory/store';
 
 import {
   type EmergencyContact,
@@ -91,45 +92,14 @@ export async function loadFamilyMemory(
       relationship: emergency.relationship,
     };
   }
-  memory.pageAnswers = await loadPageAnswers(database, input.familyId);
+  memory.pageAnswers = await signupPageAnswers(database, {
+    familyId: input.familyId,
+    readerUserId: input.parentUserId,
+  });
   return memory;
 }
 
 const SIGNUP_FACT_PREFIX = 'signup_field:';
-
-async function loadPageAnswers(
-  database: Database,
-  familyId: string,
-): Promise<Record<string, string>> {
-  const facts = schema.familyMemoryFacts;
-  const rows = await database
-    .select({ factKey: facts.factKey, factValue: facts.factValue })
-    .from(facts)
-    .where(
-      and(
-        eq(facts.familyId, familyId),
-        isNull(facts.childId),
-        eq(facts.factType, 'logistic'),
-        isNull(facts.validUntil),
-        sql`${facts.factKey} like 'signup_field:%'`,
-      ),
-    );
-  const answers: Record<string, string> = {};
-  for (const row of rows) {
-    if (!row.factKey.startsWith(SIGNUP_FACT_PREFIX)) continue;
-    const key = row.factKey.slice(SIGNUP_FACT_PREFIX.length);
-    const value = row.factValue;
-    const text =
-      value &&
-      typeof value === 'object' &&
-      'text' in value &&
-      typeof (value as { text: unknown }).text === 'string'
-        ? (value as { text: string }).text.trim()
-        : '';
-    if (key && text) answers[key] = text;
-  }
-  return answers;
-}
 
 /** A page field the parent answered once. Family-wide, so the next run does not ask. */
 export async function rememberSignupFact(

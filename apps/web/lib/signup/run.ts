@@ -633,6 +633,8 @@ async function sayStarting(
     registrationUrl: null,
     language: null,
     waitlist: false,
+    acceptsSiteTerms: true,
+    chosenSessionLabel: facts.session.label,
   });
   if (!draft) {
     console.info(
@@ -757,6 +759,8 @@ async function sendPriceReask(
       parentUserId: input.parentUserId,
     }),
     waitlist: false,
+    acceptsSiteTerms: true,
+    chosenSessionLabel: sessions.find((session) => session.id === spec.sessionId)?.label ?? null,
   });
   if (!draft) {
     console.info({ reason: 'price_reask_unwritten' }, 'authorized signup: price re-ask unwritten');

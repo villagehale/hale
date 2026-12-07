@@ -665,40 +665,17 @@ function resumeRoutes(detail: string) {
 }
 
 describe('recorded missing fields', () => {
-  it('sends both ActiveNet terms boxes as the parent yes and does not ask again', async () => {
-    const denver = page('denver-activenet-terms.html');
+  it('tells the agent the parent yes covers site terms, without naming the boxes', async () => {
     const { requests, run } = harness(baseRoutes(dryOutput()));
-    const result = await run({ pageHtml: denver });
+    const result = await run({ pageHtml: page('denver-activenet-terms.html') });
     expect(result.state).toBe('reached_payment');
-    const fields = factsOf(posts(requests)[0]?.body).fields;
-    expect(fields).toContainEqual({
-      kind: 'checkbox',
-      name: 'I agree to the Denver Terms of Use',
-      value: 'yes',
-    });
-    expect(fields).toContainEqual({
-      kind: 'checkbox',
-      name: 'I agree to the Active Network Terms and Privacy Policy',
-      value: 'yes',
-    });
-    expect(factsOf(posts(requests)[0]?.body)).toMatchObject({ site_terms: 'accepted' });
+    const facts = factsOf(posts(requests)[0]?.body);
+    expect(facts.site_terms).toBe('accepted');
+    expect(facts.fields).toContainEqual({ kind: 'checkbox', name: 'waiver_terms', value: 'yes' });
+    const names = facts.fields.map((field) => field.name);
+    expect(names).not.toContain('I agree to the Denver Terms of Use');
+    expect(names).not.toContain('I agree to the Active Network Terms and Privacy Policy');
     expect(posts(requests)).toHaveLength(1);
-  });
-
-  it('resumes a terms stop with the site checkbox when the page html is not in hand', async () => {
-    const { requests, run } = harness(resumeRoutes('Denver Terms of Use'));
-    const result = await run();
-    expect(result.state).toBe('reached_payment');
-    const sent = posts(requests);
-    expect(sent).toHaveLength(2);
-    const second = factsOf(sent[1]?.body);
-    expect(second.fields).toContainEqual({
-      kind: 'checkbox',
-      name: 'Denver Terms of Use',
-      value: 'yes',
-    });
-    expect(factsOf(sent[1]?.body)).toMatchObject({ site_terms: 'accepted' });
-    expect(stops(requests)).toHaveLength(1);
   });
 
   it('pauses for a parent gender, then resumes with the answer', async () => {

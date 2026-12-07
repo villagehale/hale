@@ -9,7 +9,6 @@ import {
   pickBestSession,
   readClassSessions,
   registrationFields,
-  siteTermsLabels,
   usernameFits,
 } from './page-fit';
 
@@ -31,22 +30,18 @@ function identity(): DryRunIdentity {
 const fixed = () => Buffer.alloc(4, 0);
 
 describe('recorded dry-run gaps', () => {
-  it('maps every site terms checkbox to the parent yes, including two', () => {
-    const denver = html('denver-activenet-terms.html');
+  it('leaves the site terms boxes to the agent when the parent already said yes', () => {
     const named = identityFields(identity()).map((field) => field.name);
     expect(named).toContain('waiver_terms');
-    expect(named).not.toContain('I agree to the Denver Terms of Use');
-    expect(siteTermsLabels(denver)).toEqual([
-      'I agree to the Denver Terms of Use',
-      'I agree to the Active Network Terms and Privacy Policy',
-    ]);
-    const fields = registrationFields(identity(), { html: denver, now: NOW });
-    for (const label of siteTermsLabels(denver)) {
-      expect(fields).toContainEqual({ kind: 'checkbox', name: label, value: 'yes' });
-    }
-    expect(siteTermsLabels(html('mississauga-activenet-terms.html'))).toEqual([
-      'I agree to the Terms of Use and Privacy Policy',
-    ]);
+    const fields = registrationFields(identity(), {
+      html: html('denver-activenet-terms.html'),
+      now: NOW,
+    });
+    const names = fields.map((field) => field.name);
+    expect(names).not.toContain('I agree to the Denver Terms of Use');
+    expect(names).not.toContain('I agree to the Active Network Terms and Privacy Policy');
+    expect(pageFieldGaps(html('denver-activenet-terms.html'), {})).toEqual([]);
+    expect(pageFieldGaps(html('mississauga-activenet-terms.html'), {})).toEqual([]);
   });
 
   it('asks once for a parent gender the family has never stored', () => {

@@ -874,3 +874,47 @@ async function correctFamilyFact(
 function factTypeFor(factKey: string): 'logistic' | 'preference' {
   return isLastingFactKey(factKey) ? 'logistic' : 'preference';
 }
+
+/**
+ * Household answers Hale saved for a registration page. The audience predicate
+ * is what keeps another adult's private fact out of this read.
+ */
+export async function signupPageAnswers(
+  database: Database,
+  input: { familyId: string; readerUserId: string },
+): Promise<Record<string, string>> {
+  const audience = await audiencePredicate(database, input.familyId, {
+    adult: input.readerUserId,
+  });
+  const rows = await database
+    .select({
+      factKey: schema.familyMemoryFacts.factKey,
+      factValue: schema.familyMemoryFacts.factValue,
+    })
+    .from(schema.familyMemoryFacts)
+    .where(
+      and(
+        eq(schema.familyMemoryFacts.familyId, input.familyId),
+        isNull(schema.familyMemoryFacts.childId),
+        eq(schema.familyMemoryFacts.factType, 'logistic'),
+        isNull(schema.familyMemoryFacts.validUntil),
+        sql`${schema.familyMemoryFacts.factKey} like 'signup_field:%'`,
+        audience,
+      ),
+    );
+  const answers: Record<string, string> = {};
+  for (const row of rows) {
+    if (!row.factKey.startsWith('signup_field:')) continue;
+    const key = row.factKey.slice('signup_field:'.length);
+    const value = row.factValue;
+    const text =
+      value &&
+      typeof value === 'object' &&
+      'text' in value &&
+      typeof (value as { text: unknown }).text === 'string'
+        ? (value as { text: string }).text.trim()
+        : '';
+    if (key && text) answers[key] = text;
+  }
+  return answers;
+}

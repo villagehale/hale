@@ -50,19 +50,6 @@ const MEMORY_KEYS = new Set([
   'waiver',
 ]);
 
-export function isSiteTermsLabel(label: string): boolean {
-  return /\b(terms|privacy|conditions)\b/i.test(label);
-}
-
-export function siteTermsLabels(html: string): string[] {
-  const found: string[] = [];
-  for (const label of checkboxLabels(html)) {
-    if (!isSiteTermsLabel(label) || found.includes(label)) continue;
-    found.push(label);
-  }
-  return found;
-}
-
 export function pageFieldGaps(
   html: string,
   known: Readonly<Record<string, string>>,
@@ -73,7 +60,6 @@ export function pageFieldGaps(
     if (control.kind === 'password' || control.kind === 'hidden' || control.kind === 'submit') {
       continue;
     }
-    if (control.kind === 'checkbox' && isSiteTermsLabel(control.label)) continue;
     if (/waiver|liability|photo/i.test(control.label)) continue;
     if (/user\s*name/i.test(control.label)) continue;
     if (control.name === 'class_session' || /class_session/i.test(control.name)) continue;
@@ -235,7 +221,6 @@ export function pickBestSession<T extends Schedulable>(
 }
 
 export type DryRunGap =
-  | { kind: 'terms' }
   | { kind: 'username' }
   | { kind: 'session' }
   | { kind: 'ask'; key: string; label: string };
@@ -243,7 +228,6 @@ export type DryRunGap =
 export function classifyDryRunGap(detail: string): DryRunGap {
   const text = detail.trim();
   if (/user\s*name|username/i.test(text)) return { kind: 'username' };
-  if (/\b(terms|privacy|conditions)\b/i.test(text)) return { kind: 'terms' };
   if (/class_session|choose a (class|session)|select a (class|session)/i.test(text)) {
     return { kind: 'session' };
   }
@@ -274,11 +258,6 @@ export function registrationFields(
     fields.push({ kind: key.endsWith('gender') ? 'radio' : 'text', name: key, value });
   }
   const html = input.html ?? null;
-  if (html && identity.waivers.terms) {
-    for (const label of siteTermsLabels(html)) {
-      fields.push({ kind: 'checkbox', name: label, value: 'yes' });
-    }
-  }
   const pinned = input.username ?? identity.account.username ?? null;
   if (html) {
     const rule = readUsernameRule(html);
@@ -310,7 +289,6 @@ export interface DryRunCover {
   fields: IdentityField[];
   username: string | null;
   awaiting: string | null;
-  siteTerms: boolean;
 }
 
 /** What a missing_field stop can be resumed with. An empty cover stays stopped. */
@@ -325,18 +303,7 @@ export function coverDryRunGap(input: {
   random?: (bytes: number) => Buffer;
 }): DryRunCover {
   const gap = classifyDryRunGap(input.detail);
-  const empty: DryRunCover = { fields: [], username: null, awaiting: null, siteTerms: false };
-  if (gap.kind === 'terms') {
-    if (!input.identity.waivers.terms) return empty;
-    const labels = input.html ? siteTermsLabels(input.html) : [];
-    const names = labels.length > 0 ? labels : [input.detail.trim() || 'terms'];
-    return {
-      fields: names.map((name) => ({ kind: 'checkbox', name, value: 'yes' })),
-      username: null,
-      awaiting: null,
-      siteTerms: true,
-    };
-  }
+  const empty: DryRunCover = { fields: [], username: null, awaiting: null };
   if (gap.kind === 'username') {
     const rule = (input.html ? readUsernameRule(input.html) : null) ?? ruleFromText(input.detail);
     const existing = input.heldUsername ?? input.identity.account.username ?? null;
@@ -353,7 +320,6 @@ export function coverDryRunGap(input: {
       fields: [{ kind: 'text', name: 'account_username', value: username }],
       username,
       awaiting: null,
-      siteTerms: false,
     };
   }
   if (gap.kind === 'session') {
@@ -369,7 +335,6 @@ export function coverDryRunGap(input: {
       fields: [{ kind: 'text', name: 'class_session', value: picked.label }],
       username: null,
       awaiting: null,
-      siteTerms: false,
     };
   }
   const stored =
@@ -387,7 +352,6 @@ export function coverDryRunGap(input: {
     ],
     username: null,
     awaiting: null,
-    siteTerms: false,
   };
 }
 
@@ -407,17 +371,6 @@ function memoryKeyFor(label: string): string | null {
   if (/first name/.test(text)) return 'parent_name';
   if (/last name/.test(text)) return 'parent_name';
   return null;
-}
-
-function checkboxLabels(html: string): string[] {
-  const labels: string[] = [];
-  for (const match of html.matchAll(/<label\b[^>]*>([\s\S]*?)<\/label>/gi)) {
-    const inner = match[1] ?? '';
-    if (!/<input\b[^>]*\btype\s*=\s*["']checkbox["']/i.test(inner)) continue;
-    const text = visible(inner);
-    if (text) labels.push(text);
-  }
-  return labels;
 }
 
 interface PageControl {

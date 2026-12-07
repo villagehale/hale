@@ -26,12 +26,7 @@ import {
   screenshotFrom,
 } from './captcha-watch';
 import type { DryRunIdentity, IdentityField } from './identity';
-import {
-  classifyDryRunGap,
-  coverDryRunGap,
-  isSiteTermsLabel,
-  registrationFields,
-} from './page-fit';
+import { classifyDryRunGap, coverDryRunGap, registrationFields } from './page-fit';
 import { detectPlatform } from './platforms';
 import type { DetectedPlatform } from './types';
 
@@ -283,7 +278,6 @@ export async function runBrowserUseDryRun(
   const answers: Record<string, string> = { ...(input.answers ?? {}) };
   let heldUsername: string | null = input.identity.account.username ?? null;
   let notedUsername: string | null = null;
-  let siteTerms = false;
   const extra: IdentityField[] = [];
   const covered = new Set<string>();
 
@@ -402,18 +396,7 @@ export async function runBrowserUseDryRun(
         verification_channel: code ? (pause === 'awaiting_sms_code' ? 'sms' : 'email') : null,
         captcha_solved: captchaSolved,
       };
-      if (
-        siteTerms ||
-        fields.some(
-          (field) =>
-            field.kind === 'checkbox' &&
-            field.value === 'yes' &&
-            field.name !== 'waiver_terms' &&
-            isSiteTermsLabel(field.name),
-        )
-      ) {
-        facts.site_terms = 'accepted';
-      }
+      if (input.identity.waivers.terms) facts.site_terms = 'accepted';
       if (busy.length > 0) facts.busy = busy;
       const task = taskWithFacts(skill, facts);
       code = null;
@@ -559,7 +542,6 @@ export async function runBrowserUseDryRun(
         covered.add(key);
         if (cover.awaiting) return await finish('awaiting_field', cover.awaiting);
         if (cover.fields.length === 0) return await finish('missing_field', detail);
-        if (cover.siteTerms) siteTerms = true;
         extra.push(...cover.fields);
         await rememberUsername(cover.username);
         continue;
