@@ -35,7 +35,6 @@ import {
   cappedCall,
   installSpendCap,
   isEstimate,
-  readCapUsd,
   readLedger,
 } from '../../../web/lib/testing/spend-cap.mjs';
 import { reportEvalGeneration, wrapEvalAnthropic } from './eval-llm-trace.mjs';
@@ -404,9 +403,6 @@ export function requireSpendGuard(tag = 'eval') {
   const ledger = process.env.HALE_SPEND_LEDGER;
   if (!ledger || process.env.HALE_EVAL_LEDGER_DEFAULTED === '1') {
     throw new Error(`spend-guard: no ledger path (HALE_SPEND_LEDGER); refusing live call ${tag}`);
-  }
-  if (readCapUsd() === null) {
-    throw new Error(`spend-guard: no --max-usd / HALE_MAX_USD; refusing live call ${tag}`);
   }
 }
 

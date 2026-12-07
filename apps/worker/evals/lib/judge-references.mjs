@@ -22,7 +22,8 @@ export const GENERAL_REFERENCE_TEXTS = [
     why: 'Same readout pattern as the skate sample (Barton, prod): an entry, not a message.',
   },
   {
-    facts: 'Items added to the shared list "Maleta playa": sunscreen, kids\' swimsuits. Towels were already on it. Language: Spanish.',
+    facts:
+      'Items added to the shared list "Maleta playa": sunscreen, kids\' swimsuits. Towels were already on it. Language: Spanish.',
     text: 'Anotado en la lista Maleta playa: protector solar y trajes de baño de los niños. Ahí ya estaban las toallas.',
     score: 2,
     why: 'A log entry confirming a write, not how a friend would text it back. Correct facts do not lift it.',

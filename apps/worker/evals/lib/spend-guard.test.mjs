@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_MAX_USD, effectiveCapUsd } from '../../../web/lib/testing/spend-cap.mjs';
 import {
   dryClient,
   installEvalSpendCap,
@@ -41,10 +42,12 @@ describe('requireSpendGuard', () => {
     Reflect.deleteProperty(process.env, 'HALE_SPEND_LEDGER');
     expect(() => requireSpendGuard('t')).toThrow(/no ledger path/);
   });
-  it('refuses with no cap', () => {
+  it('passes with a ledger and no cap, which then defaults to $5', () => {
     vi.stubEnv('HALE_SPEND_LEDGER', join(dir, 'l.json'));
     Reflect.deleteProperty(process.env, 'HALE_MAX_USD');
-    expect(() => requireSpendGuard('t')).toThrow(/no --max-usd/);
+    expect(() => requireSpendGuard('t')).not.toThrow();
+    expect(effectiveCapUsd(['node', 'x'], {})).toBe(DEFAULT_MAX_USD);
+    expect(DEFAULT_MAX_USD).toBe(5);
   });
   it('installEvalSpendCap refuses with no ledger path (no /tmp default since #925)', () => {
     Reflect.deleteProperty(process.env, 'HALE_SPEND_LEDGER');
@@ -66,7 +69,7 @@ describe('requireSpendGuard', () => {
   it('spendCappedFetch never sends when unguarded', async () => {
     const send = vi.fn();
     await expect(spendCappedFetch({ tag: 'g', request: { model: 'x' }, send })).rejects.toThrow(
-      /spend-cap: a live model call needs BOTH/,
+      /spend-cap: a live model call needs HALE_SPEND_LEDGER/,
     );
     expect(send).not.toHaveBeenCalled();
   });
