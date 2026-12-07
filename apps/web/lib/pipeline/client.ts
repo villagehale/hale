@@ -103,26 +103,79 @@ export interface AnthropicBudget {
  * POSTHOG_PROJECT_API_KEY is set, and only the line a failed call logs until then. `stage`
  * labels the call for the LLM dashboard; an unlabeled client reports 'unattributed'.
  */
+/**
+ * Which router class a traced stage runs under, so each lane has its own
+ * MODEL_ROUTE_<CLASS> (VIL-952). Reads, screens, classifiers and extractors that
+ * never write a parent line are background_classify_extract; everything that
+ * writes or reasons toward a parent line stays parent_reply.
+ */
+const BACKGROUND_STAGES: ReadonlySet<HaleStage> = new Set<HaleStage>([
+  'triage',
+  'reply_intent',
+  'memory_infer',
+  'intake_extract',
+  'inbound_screen',
+  'classify_event',
+  'claim_read',
+  'retention',
+  'discovery',
+  'registration',
+  'reviewer',
+]);
+
+export type ModelTaskClass =
+  | 'parent_reply'
+  | 'background_classify_extract'
+  | 'hard_reasoning_rules'
+  | 'vision_photos_flyers'
+  | 'triage_relevance';
+
+export function taskClassForStage(stage: HaleStage | undefined): ModelTaskClass {
+  return stage && BACKGROUND_STAGES.has(stage) ? 'background_classify_extract' : 'parent_reply';
+}
+
+/**
+ * True when the lane's route has its credential. This replaces bare
+ * `process.env.ANTHROPIC_API_KEY` checks, so a lane routed to Gemini still runs
+ * on a deployment that carries no Anthropic key (Preview, Development).
+ */
+export function modelConfigured(taskClass: ModelTaskClass = 'parent_reply'): boolean {
+  let provider: string;
+  try {
+    provider = resolveTaskRoute(taskClass, process.env, 'runtime').provider;
+  } catch {
+    return false;
+  }
+  if (provider === 'gemini') return Boolean(process.env.GEMINI_API_KEY);
+  if (provider === 'bedrock') {
+    return Boolean(process.env.BEDROCK_AWS_ACCESS_KEY_ID ?? process.env.AWS_ACCESS_KEY_ID);
+  }
+  if (provider === 'anthropic') return Boolean(process.env.ANTHROPIC_API_KEY);
+  if (provider === 'gateway') return Boolean(process.env.AI_GATEWAY_API_KEY);
+  return false;
+}
+
 export function budgetedAnthropic(
   budget: AnthropicBudget,
-  trace: { stage?: HaleStage } = {},
+  trace: { stage?: HaleStage; taskClass?: ModelTaskClass } = {},
 ): Anthropic {
+  const taskClass = trace.taskClass ?? taskClassForStage(trace.stage);
   if (
-    resolveTaskRoute('parent_reply', process.env, 'runtime').provider === 'anthropic' &&
+    resolveTaskRoute(taskClass, process.env, 'runtime').provider === 'anthropic' &&
     !process.env.ANTHROPIC_API_KEY
   ) {
     throw new Error('ANTHROPIC_API_KEY is not set');
   }
   return traceAnthropic(
     createRoutedClient({
-      taskClass: 'parent_reply',
+      taskClass,
       apiKey: process.env.ANTHROPIC_API_KEY,
       timeout: budget.timeout,
       maxRetries: budget.maxRetries,
       fetch: budget.fetch,
       scope: 'runtime',
     }) as Anthropic,
-    trace,
+    { stage: trace.stage },
   );
 }
 

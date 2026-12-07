@@ -11,7 +11,7 @@ import { loadCronSkill } from '~/lib/cron/skill';
 import { hasLinkShape, noteLinkGate } from '~/lib/format/link-shape';
 import { composeVoice, firstJsonObject, voiceClient } from '~/lib/loop/voice/compose';
 import { postOpsSlack } from '~/lib/monitoring/ops-slack';
-import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
+import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic, modelConfigured } from '~/lib/pipeline/client';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import { resolveGroupMention } from './group-mention-reader';
 import {
@@ -131,7 +131,7 @@ async function pageUnsent(kind: GroupOnboardingKind, fallback: GroupLineFallback
 function productionComposer(
   scope: { familyId: string; database: Database } | undefined,
 ): GroupOnboardingComposer | undefined {
-  if (!process.env.ANTHROPIC_API_KEY || !isEnabled('voice')) return undefined;
+  if (!modelConfigured() || !isEnabled('voice')) return undefined;
   return {
     async compose(input, options) {
       const skill = await loadCronSkill('group-onboarding-voice');

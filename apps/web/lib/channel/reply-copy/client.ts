@@ -1,5 +1,6 @@
 import type { AgentClient } from '@hale/agent';
 import { isEnabled } from '@hale/flags';
+import { modelConfigured } from '~/lib/pipeline/client';
 
 /**
  * An injected client wins, including an explicit null. Undefined means the
@@ -10,7 +11,7 @@ export async function resolveReplyClient(
   passed: AgentClient | null | undefined,
 ): Promise<AgentClient | null> {
   if (passed !== undefined) return passed;
-  if (!process.env.ANTHROPIC_API_KEY || !isEnabled('voice')) return null;
+  if (!modelConfigured() || !isEnabled('voice')) return null;
   const { voiceClient } = await import('~/lib/loop/voice/compose');
   return voiceClient();
 }

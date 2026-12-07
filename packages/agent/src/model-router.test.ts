@@ -597,19 +597,30 @@ describe('createRoutedClient', () => {
     expect(JSON.parse(seen[0]?.body ?? '')).toMatchObject({ model: 'claude-haiku-5-5' });
   });
 
-  it('refuses Gemini on a parent-facing class and does not call the network', () => {
-    let called = false;
-    expect(() =>
-      createRoutedClient({
-        taskClass: 'parent_reply',
-        env: { MODEL_ROUTE_PARENT_REPLY: 'gemini', GEMINI_API_KEY: 'AQ.test' },
-        fetch: async () => {
-          called = true;
-          throw new Error('fetch should not run');
-        },
-      }),
-    ).toThrow(/eval_grader only/);
-    expect(called).toBe(false);
+  it('routes a parent-facing class to the Gemini runtime transport', async () => {
+    const urls: string[] = [];
+    const client = createRoutedClient({
+      taskClass: 'parent_reply',
+      env: { MODEL_ROUTE_PARENT_REPLY: 'gemini:gemini-4-carbon', GEMINI_API_KEY: 'AQ.test' },
+      fetch: (async (url: string) => {
+        urls.push(String(url));
+        return new Response(
+          JSON.stringify({
+            candidates: [{ content: { parts: [{ text: 'hi' }] }, finishReason: 'STOP' }],
+            usageMetadata: { promptTokenCount: 3, candidatesTokenCount: 1 },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }) as typeof fetch,
+    });
+    const message = (await client.messages.create({
+      model: 'claude-sonnet-5-5',
+      max_tokens: 50,
+      messages: [{ role: 'user', content: 'hello' }],
+    })) as { content: Array<{ text?: string }>; model: string };
+    expect(message.content[0]?.text).toBe('hi');
+    expect(message.model).toBe('gemini-4-carbon');
+    expect(urls[0]).toContain('/models/gemini-4-carbon:generateContent');
   });
 
   it('names the OpenAI-compatible slot and does not call it', () => {
@@ -789,5 +800,48 @@ describe('createRoutedClient', () => {
       'claude-sonnet-5-5',
       'claude-haiku-5-5',
     ]);
+  });
+});
+
+describe('gateway lane option (VIL-952)', () => {
+  it('sends a gateway: route to the AI Gateway Messages surface with the gateway key', async () => {
+    const seen: { url: string; auth: string | null; model: string }[] = [];
+    const fetch = async (url: string | URL | Request, init?: RequestInit) => {
+      const headers = new Headers(init?.headers);
+      seen.push({
+        url: String(url),
+        auth: headers.get('x-api-key') ?? headers.get('authorization'),
+        model: JSON.parse(String(init?.body)).model,
+      });
+      return new Response(
+        JSON.stringify({
+          id: 'msg_1',
+          type: 'message',
+          role: 'assistant',
+          model: 'deepseek/deepseek-v4-flash',
+          content: [{ type: 'text', text: 'ok' }],
+          stop_reason: 'end_turn',
+          usage: { input_tokens: 1, output_tokens: 1 },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    };
+    const client = createRoutedClient({
+      taskClass: 'background_classify_extract',
+      env: {
+        MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'gateway:deepseek/deepseek-v4-flash',
+        AI_GATEWAY_API_KEY: 'gw-test',
+      },
+      fetch: fetch as typeof globalThis.fetch,
+      maxRetries: 0,
+    });
+    await client.messages.create({
+      model: 'claude-haiku-5-5',
+      max_tokens: 10,
+      messages: [{ role: 'user', content: 'hi' }],
+    });
+    expect(seen[0]?.url).toBe('https://ai-gateway.vercel.sh/v1/messages');
+    expect(seen[0]?.auth).toContain('gw-test');
+    expect(seen[0]?.model).toBe('deepseek/deepseek-v4-flash');
   });
 });

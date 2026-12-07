@@ -2,7 +2,11 @@ import { NextResponse } from 'next/server';
 import { defaultSchoolBreakSweepDeps, runSchoolBreakSweep } from '~/lib/care/school-break/sweep';
 import { cronRoute } from '~/lib/cron/auth';
 import { db } from '~/lib/db';
-import { CRON_SWEEP_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
+import {
+  CRON_SWEEP_CLIENT_OPTIONS,
+  budgetedAnthropic,
+  modelConfigured,
+} from '~/lib/pipeline/client';
 import { flushTelemetry } from '~/lib/telemetry/langfuse';
 
 // Node runtime: the sweep reads skills off disk, fetches school pages through the pinned
@@ -21,8 +25,7 @@ export const maxDuration = 300;
  * No model client (no API key) is a named count in the summary, never a silent pass.
  */
 export const GET = cronRoute('school-break', async () => {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  const client = apiKey
+  const client = modelConfigured()
     ? budgetedAnthropic(CRON_SWEEP_CLIENT_OPTIONS, { stage: 'discovery' })
     : null;
   try {

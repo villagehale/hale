@@ -254,7 +254,7 @@ describe('createClaudeClient', () => {
       model: HAIKU,
       max_tokens: 8,
       messages: [{ role: 'user', content: 'hi' }],
-        tools: [{ name: 'web_fetch', type: 'web_fetch_20260209', max_uses: 1 }] as never,
+      tools: [{ name: 'web_fetch', type: 'web_fetch_20260209', max_uses: 1 }] as never,
     });
     expect(seen[0]?.url).toContain('api.anthropic.com');
     expect(seen[0]?.url).not.toContain('bedrock');
@@ -333,7 +333,9 @@ describe('createClaudeClient', () => {
         BEDROCK_AWS_SECRET_ACCESS_KEY: 'bedrock-secret',
       },
       fetch: async (input: string | URL | Request) => {
-        seen.push(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+        seen.push(
+          typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
+        );
         throw new Error('fetch should not run');
       },
     });
@@ -358,7 +360,9 @@ describe('the factory does not open a socket by being constructed', () => {
         maxRetries: 0,
         env: {},
         fetch: async (input: string | URL | Request) => {
-          hits.push(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+          hits.push(
+            typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
+          );
           return new Response('{}', { status: 500 });
         },
       });

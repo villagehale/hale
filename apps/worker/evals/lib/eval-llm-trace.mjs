@@ -12,7 +12,10 @@ const STREET =
   /\b\d{1,5}\s+(?:[A-Za-z0-9.'-]+\s+){0,5}(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr|Lane|Ln|Court|Ct|Way|Place|Pl|Crescent|Cres|Terrace|Ter)\.?\b/gi;
 
 function redact(text) {
-  return String(text).replace(EMAIL, '[email]').replace(PHONE, '[phone]').replace(STREET, '[address]');
+  return String(text)
+    .replace(EMAIL, '[email]')
+    .replace(PHONE, '[phone]')
+    .replace(STREET, '[address]');
 }
 
 function redactDeep(value) {
@@ -31,7 +34,10 @@ function posthog() {
   const key = process.env.POSTHOG_PROJECT_API_KEY;
   if (!key) return null;
   ph ??= new PostHog(key, {
-    host: process.env.POSTHOG_HOST || process.env.NEXT_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com',
+    host:
+      process.env.POSTHOG_HOST ||
+      process.env.NEXT_PUBLIC_POSTHOG_HOST ||
+      'https://us.i.posthog.com',
     flushAt: 1,
     flushInterval: 0,
     disableGeoip: true,
@@ -72,7 +78,8 @@ function captureGeneration(input) {
     if (input.caseName) props.hale_eval_case = input.caseName;
     if (usage.input_tokens != null) props.$ai_input_tokens = usage.input_tokens;
     if (usage.output_tokens != null) props.$ai_output_tokens = usage.output_tokens;
-    if (usage.cache_read_input_tokens != null) props.$ai_cache_read_input_tokens = usage.cache_read_input_tokens;
+    if (usage.cache_read_input_tokens != null)
+      props.$ai_cache_read_input_tokens = usage.cache_read_input_tokens;
     if (usage.cache_creation_input_tokens != null) {
       props.$ai_cache_creation_input_tokens = usage.cache_creation_input_tokens;
     }
@@ -93,7 +100,9 @@ function captureGeneration(input) {
       props.$ai_input = aiInput;
     }
     if (contentOn() && input.response) {
-      props.$ai_output_choices = [{ role: 'assistant', content: redactDeep(input.response.content ?? '') }];
+      props.$ai_output_choices = [
+        { role: 'assistant', content: redactDeep(input.response.content ?? '') },
+      ];
     }
     client.capture({
       distinctId: 'eval',

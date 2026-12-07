@@ -6,11 +6,11 @@ import { z } from 'zod';
 import { withLlmContext } from '~/lib/analytics/llm-trace';
 import { askIsGrounded } from '~/lib/channel/coach/group-leave-tool';
 import { resolveVerifiedChannelByHash } from '~/lib/channels/sms-consent-core';
-import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { loadCronSkill } from '~/lib/cron/skill';
+import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { contactsOutside } from '~/lib/format/contact-shape';
 import { hasLinkShape, noteLinkGate } from '~/lib/format/link-shape';
-import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
+import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic, modelConfigured } from '~/lib/pipeline/client';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import { linqMultiFamilyGroupsEnabled } from './config';
 import { SECRET_SANTA_MIN_PARTICIPANTS, writePairings } from './secret-santa-pairings';
@@ -249,7 +249,7 @@ export interface SecretSantaTurnModel {
 }
 
 function modelMayRun(): boolean {
-  return Boolean(process.env.ANTHROPIC_API_KEY) && isEnabled('voice') && secretSantaEnabled();
+  return modelConfigured() && isEnabled('voice') && secretSantaEnabled();
 }
 
 let sharedTurn: SecretSantaTurnModel | null = null;

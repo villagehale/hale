@@ -23,6 +23,7 @@ vi.mock('~/lib/cron/skill', () => ({
 vi.mock('@hale/agent', async (orig) => ({ ...((await orig()) as object), pickLane: () => 'hot' }));
 vi.mock('~/lib/pipeline/client', () => ({
   budgetedAnthropic: () => ({}),
+  modelConfigured: () => Boolean(process.env.ANTHROPIC_API_KEY),
   HOT_SMS_CLIENT_OPTIONS: {},
 }));
 // The model "invents" a driver and place that are not in the facts.

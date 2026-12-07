@@ -122,9 +122,10 @@ export function recordedModel(path: string, live: () => AgentClient): RecordedMo
    */
   async function liveClient(): Promise<AgentClient> {
     if (capped) return capped;
-    if (!process.env.HALE_MAX_USD || !process.env.HALE_SPEND_LEDGER) {
+    // The cap defaults to $5 (spend-cap DEFAULT_MAX_USD); the ledger has no default.
+    if (!process.env.HALE_SPEND_LEDGER) {
       throw new Error(
-        'recorded-model: HALE_RECORD=1 needs BOTH HALE_MAX_USD and HALE_SPEND_LEDGER; refusing the live recording',
+        'recorded-model: HALE_RECORD=1 needs HALE_SPEND_LEDGER (HALE_MAX_USD defaults to $5); refusing the live recording',
       );
     }
     // spend-cap.mjs is untyped JS; its inferred options type misses `rates`.

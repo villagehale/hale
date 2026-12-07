@@ -20,6 +20,7 @@ import { z } from 'zod';
 import {
   createClaudeClient,
   graderSymbol,
+  resolveLlmProvider,
 } from '../../../../packages/agent/src/claude-provider.mjs';
 import { geminiModelForJudge } from '../../../../packages/agent/src/gemini-grader.mjs';
 import {
@@ -34,7 +35,6 @@ import {
   cappedCall,
   installSpendCap,
   isEstimate,
-  readCapUsd,
   readLedger,
 } from '../../../web/lib/testing/spend-cap.mjs';
 import { reportEvalGeneration, wrapEvalAnthropic } from './eval-llm-trace.mjs';
@@ -77,6 +77,17 @@ export const PRICE = {
   'gemini-flash-latest': { input: 0.75, output: 3.75 },
   'gemini-pro-latest': { input: 2.0, output: 12.0 },
   'gemini-3.1-pro-preview': { input: 2.0, output: 12.0 },
+  // Gemini 4 codenames, AI Gateway list prices read 2026-12-06 (same as the Gemini API
+  // card): carbon and argon are the strongest tier, hydrogen the fast one.
+  'gemini-4-carbon': { input: 4.0, output: 20.0 },
+  'gemini-4-argon': { input: 4.0, output: 20.0 },
+  'gemini-4-neon': { input: 3.0, output: 15.0 },
+  'gemini-4-hydrogen': { input: 1.5, output: 7.5 },
+  'gemini-3.5-flash-lite': { input: 0.3, output: 2.5 },
+  // AI Gateway list prices read 2026-12-06 for the env-only gateway: lane options.
+  'deepseek/deepseek-v4-flash': { input: 0.13, output: 0.26 },
+  'deepseek/deepseek-v4-pro': { input: 1.32, output: 3.96 },
+  'zai/glm-5.3-flash': { input: 0.15, output: 0.5 },
   'openai/gpt-5.4-nano': { input: 0.2, output: 1.25 },
   'openai/gpt-5.6-luna': { input: 0.2, output: 1.2 },
   'openai/gpt-6-luna': { input: 0.1, output: 0.5 },
@@ -397,9 +408,6 @@ export function requireSpendGuard(tag = 'eval') {
   if (!ledger || process.env.HALE_EVAL_LEDGER_DEFAULTED === '1') {
     throw new Error(`spend-guard: no ledger path (HALE_SPEND_LEDGER); refusing live call ${tag}`);
   }
-  if (readCapUsd() === null) {
-    throw new Error(`spend-guard: no --max-usd / HALE_MAX_USD; refusing live call ${tag}`);
-  }
 }
 
 /**
@@ -441,7 +449,19 @@ export function isMain(importMetaUrl, argv1 = process.argv[1]) {
  * can move to Bedrock while production stays on Anthropic. A baseURL stays on
  * the Anthropic SDK (the Gateway).
  */
+export const DIRECT_ANTHROPIC_PROD_ONLY_ERROR =
+  'eval: direct Anthropic is Prod-only (VIL-952). Route evals to Gemini (MODEL_ROUTE_<CLASS>=gemini:<id>) or Bedrock (EVAL_LLM_PROVIDER=bedrock).';
+
+/** Evals, grading and Preview never spend on direct Anthropic; only Prod holds that key. */
+export function assertNotDirectAnthropic(env = process.env, scope = 'eval') {
+  if (env.VERCEL_ENV === 'production') return;
+  if (resolveLlmProvider(env, scope) === 'anthropic') {
+    throw new Error(DIRECT_ANTHROPIC_PROD_ONLY_ERROR);
+  }
+}
+
 export function evalClaudeClient(options = {}) {
+  if (!options.baseURL && !isDryRun()) assertNotDirectAnthropic(options.env ?? process.env);
   return createClaudeClient({
     apiKey: options.apiKey ?? process.env.ANTHROPIC_API_KEY,
     fetch: options.fetch,

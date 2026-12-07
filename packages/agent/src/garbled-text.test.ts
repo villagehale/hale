@@ -128,7 +128,10 @@ describe('garbled text: UTF-8 read back in a one-byte code page', () => {
     ['Vietnamese', 'Lớp bơi thứ Bảy lúc 9 giờ, đã đăng ký.'],
     ['French capitals and punctuation', 'CAFÉ… OUVERT, “CAFÉ”, CAFÉ’S menu, « PASSÉ\u00a0»'],
     ['French capitals before a no-break space', 'BON ÉTÉ\u00a0! C’est CONFIRMÉ\u00a0?'],
-    ['French typography', '«\u00a0C’est fermé\u00a0», dit-elle\u00a0; à bientôt\u00a0! Voilà\u00a0»'],
+    [
+      'French typography',
+      '«\u00a0C’est fermé\u00a0», dit-elle\u00a0; à bientôt\u00a0! Voilà\u00a0»',
+    ],
     ['a quoted word ending in an accent', 'She said “un café…” and left.'],
     ['a quoted Spanish word ending in an accent', 'Dijo “ya voy, mamá…” y colgó.'],
     ['Latvian capital before an ellipsis', 'JĀ…'],
