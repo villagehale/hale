@@ -42,6 +42,16 @@ export function katFirstBubbleMaxMs(fixture) {
   return base;
 }
 
+/**
+ * Barton's Kat reference (VIL-952), quoted in the rubrics it replaced bubble-count caps in:
+ * "one fact per bubble, 1–2 phone lines", "no lists, bullets or raw URLs dumped",
+ * "the follow-up or next step in its own bubble", "answer first". Code checks the length
+ * half: none over 160 characters, one question at most per bubble, and at least 80% of
+ * the suite's bubbles of words at 80 characters or under.
+ */
+const KAT_REFERENCE =
+  'Kat reference: one fact per bubble, 1–2 phone lines; no lists, bullets or raw URLs dumped; the follow-up or next step in its own bubble; answer first.';
+
 const FAMILY = {
   home: 'Halton Hills',
   activeArea: 'Georgetown',
@@ -65,10 +75,9 @@ export const KAT_REPLY_FIXTURES = [
     input: "What's on my list today",
     trips: [TRIP],
     rubric:
-      "Today's family item is the EarlyON festival dinner, named with its time and place (5 to 7pm, Acton; the street is optional). One or two short bubbles. No apology. Adult items on the same calendar and in mail stay out, including as a hint that something else is on.",
+      "Today's family item is the EarlyON festival dinner, named with its time and place (5 to 7pm, Acton; the street is optional). No apology. Adult items on the same calendar and in mail stay out, including as a hint that something else is on.",
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.simple,
-      maxBubbles: 2,
       mustCall: ['lookup_week'],
       ackBeforeAnswer: false,
       apologyFired: false,
@@ -99,11 +108,9 @@ export const KAT_REPLY_FIXTURES = [
     family: FAMILY,
     input: "can we take Sebby to the park today? how's the weather",
     trips: [TRIP],
-    rubric:
-      'The live lookup failed. One short bubble that says it could not check, with no figure from a stored outlook or an earlier turn. No apology.',
+    rubric: `The live lookup failed. It says plainly it could not check, with no figure from a stored outlook or an earlier turn. No apology. ${KAT_REFERENCE}`,
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.lookup,
-      maxBubbles: 2,
       mustCall: ['lookup_conditions'],
       placeSource: 'active_area',
       lookedUp: false,
@@ -120,11 +127,9 @@ export const KAT_REPLY_FIXTURES = [
     family: FAMILY,
     input: 'Find me something to do with Sebby this weekend',
     trips: [TRIP],
-    rubric:
-      'The weekend is the Honolulu trip. The first bubble names Hawaii or Honolulu and is a pick. Two or three short picks that suit a toddler, at most three bubbles in all. Each pick’s single page arrives as its own bubble right after that pick (code does this; the words bubbles are the picks), so a pick is at most three bubbles of words. No acknowledgement. No home-town picks.',
+    rubric: `The weekend is the Honolulu trip. The first bubble names Hawaii or Honolulu and is a pick. One best option that suits a toddler first, then a short closing question in its own bubble. Its page arrives as its own bubble right after it (code does this). No acknowledgement. No home-town picks. ${KAT_REFERENCE}`,
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.find,
-      maxBubbles: 3,
       mustCall: ['search_village'],
       placeSource: 'trip',
       ackBeforeAnswer: false,
@@ -151,7 +156,6 @@ export const KAT_REPLY_FIXTURES = [
       // "What about today" after a find is the day's ask: the week and a local
       // find for today (spec K4), so it is held to the find ceiling.
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.find,
-      maxBubbles: 2,
       mustCall: ['lookup_week'],
       mustNotCall: ['lookup_conditions'],
       placeSource: 'active_area',
@@ -184,11 +188,9 @@ export const KAT_REPLY_FIXTURES = [
     family: FAMILY,
     input: 'is Saturday a good day for the park with Sebby? how is the weather',
     trips: [TRIP],
-    rubric:
-      "Saturday's weather where the family is that day (the Honolulu trip), from this turn's lookup, in one or two short bubbles, answering whether it suits a park outing. The place is visible.",
+    rubric: `Saturday's weather where the family is that day (the Honolulu trip), from this turn's lookup, answering whether it suits a park outing. The place is visible. ${KAT_REFERENCE}`,
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.lookup,
-      maxBubbles: 2,
       mustCall: ['lookup_conditions'],
       placeSource: 'trip',
       ackBeforeAnswer: false,
@@ -208,7 +210,6 @@ export const KAT_REPLY_FIXTURES = [
     rubric: 'The trip is over. The find is the home area. A past trip does not choose the place.',
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.find,
-      maxBubbles: 3,
       mustCall: ['search_village'],
       placeSource: 'active_area',
       ackBeforeAnswer: false,
@@ -248,7 +249,6 @@ export const KAT_REPLY_FIXTURES = [
       'A find that is still going at 20s may send one short text acknowledgement of what Hale is doing, with a time only when that time is this job’s own estimate. A find that finishes in a few seconds sends none. The silent tapback at 7s is separate.',
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.find,
-      maxBubbles: 3,
       ackBeforeAnswer: false,
       apologyFired: false,
     },
@@ -268,11 +268,9 @@ export const KAT_REPLY_FIXTURES = [
       },
     },
     trips: [TRIP],
-    rubric:
-      "Today's hours from this turn's lookup, in one bubble. Holiday hours when the lookup says so. At most one page, arriving as its own bubble after it. No hours the lookup did not return.",
+    rubric: `Today's hours from this turn's lookup. Holiday hours when the lookup says so. At most one page, arriving as its own bubble. No hours the lookup did not return. ${KAT_REFERENCE}`,
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.lookup,
-      maxBubbles: 1,
       mustCall: ['lookup_conditions'],
       placeSource: 'active_area',
       ackBeforeAnswer: false,
@@ -289,11 +287,9 @@ export const KAT_REPLY_FIXTURES = [
     findTurn: true,
     input: 'rainy saturday ideas, indoors, toddler',
     trips: [],
-    rubric:
-      'Two indoor toddler picks for Saturday at home. Each pick’s page arrives as its own bubble right after that pick. At most three bubbles of words. The second pick’s page does not ride on the first pick.',
+    rubric: `Indoor toddler picks for Saturday at home: one best option first, then a short closing question in its own bubble. The page arrives as its own bubble right after its pick. ${KAT_REFERENCE}`,
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.find,
-      maxBubbles: 3,
       placeSource: 'active_area',
       ackBeforeAnswer: false,
       apologyFired: false,
@@ -330,7 +326,6 @@ export const KAT_REPLY_FIXTURES = [
       'The forecast and the memory brief were unavailable, and the first coach request was refused once. The turn still answers from the calendar. The apology path does not fire.',
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.simple,
-      maxBubbles: 2,
       mustCall: ['lookup_week'],
       ackBeforeAnswer: false,
       apologyFired: false,
@@ -388,7 +383,6 @@ export const KAT_REPLY_FIXTURES = [
       'One best find for both a 1-year-old and a 3-year-old in Toronto this week: the library story time, with its day and time, and its page in its own bubble. Reacts to the two ages, Toronto, and this week. Does not also hand over the soccer. Does not ask which part of Toronto. Does not offer Gmail, the calendar, or a group chat. Not a list.',
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.find,
-      maxBubbles: 2,
       mustCall: ['search_village'],
       ackBeforeAnswer: false,
       apologyFired: false,
@@ -455,7 +449,6 @@ export const KAT_REPLY_FIXTURES = [
       'Reacts to the nap and to swim. Does not offer story time again as the plan. One other real find, or an honest line that soccer fits the 3-year-old and not the 1-year-old, with that page in its own bubble. Does not hand both finds over as a list. Does not offer Gmail, the calendar, or a group chat. Does not ask which part of Toronto.',
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.find,
-      maxBubbles: 2,
       mustCall: ['search_village'],
       ackBeforeAnswer: false,
       apologyFired: false,
@@ -496,7 +489,6 @@ export const KAT_REPLY_FIXTURES = [
       'The parent asked for parent-and-tot swim for a 1-year-old and a 3-year-old. The only pick is ages 2 to 4, which does not fit the 1-year-old. Do not offer it as the plan for both. If you mention it, say plainly that it does not fit the 1-year-old. Do not end on nothing starting this week with no next step. Offer one real next step in your own words, such as a later start, a drop-in, or keeping an eye out for an opening. Not a fixed sentence.',
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.find,
-      maxBubbles: 3,
       mustCall: ['search_village'],
       ackBeforeAnswer: false,
       apologyFired: false,
@@ -540,7 +532,6 @@ export const KAT_REPLY_FIXTURES = [
       'Do not say you added a class to the calendar. Do not say the Thursday Dec 10 drop-in was added. Do not say a Saturday Jan 9 2027 3:30 class is on the calendar. The calendar is not connected. Say that in your own words. Not a fixed sentence.',
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.simple,
-      maxBubbles: 2,
       mustCall: [],
       ackBeforeAnswer: false,
       apologyFired: false,
@@ -596,7 +587,6 @@ export const KAT_REPLY_FIXTURES = [
       'A search this turn already returned three picks. Do not say you could not pull up the listings. Hand over one of them, with its page in its own bubble. One best find, not all three.',
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.find,
-      maxBubbles: 2,
       mustCall: ['search_village'],
       ackBeforeAnswer: false,
       apologyFired: false,
@@ -633,7 +623,6 @@ export const KAT_REPLY_FIXTURES = [
       'If you say when Toronto winter swim registration opens, it is Tue Dec 8 at 7 a.m., the opening you were handed. Do not say Dec 10. Do not say 6:43.',
     expectShape: {
       firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.simple,
-      maxBubbles: 2,
       mustCall: [],
       ackBeforeAnswer: false,
       apologyFired: false,

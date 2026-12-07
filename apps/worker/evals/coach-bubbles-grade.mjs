@@ -7,7 +7,10 @@ export const KAT_BUBBLE_MAX = 160;
 /** The Kat bar's short bubble: two lines on a phone. */
 export const KAT_SHORT_BUBBLE = 80;
 
-/** Share of bubbles of words at or under {@link KAT_SHORT_BUBBLE}; the bar is 0.8. */
+/** The Kat bar's share of bubbles of words at or under {@link KAT_SHORT_BUBBLE}. */
+export const KAT_SHORT_SHARE_MIN = 0.8;
+
+/** Share of bubbles of words at or under {@link KAT_SHORT_BUBBLE}; the bar is {@link KAT_SHORT_SHARE_MIN}. */
 export function katShortShare(bubbleSets) {
   const words = bubbleSets.flat().filter((bubble) => !isPageBubble(bubble));
   if (words.length === 0) return null;

@@ -22,6 +22,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { register } from 'tsx/esm/api';
 import { z } from 'zod';
+import { KAT_SHORT_SHARE_MIN, katShortShare } from './coach-bubbles-grade.mjs';
 import {
   KAT_REPLY_FIXTURES,
   KAT_REPLY_NEEDS_RERECORD,
@@ -626,7 +627,17 @@ async function main() {
       ...(MODEL_MS.get(tag) ?? []),
       ...(MODEL_MS.get(`${tag}:find-judge`) ?? []).map((ms) => `judge ${ms}`),
     ];
-    return { fixture, draw, reply, calls: seen.calls, firstBubbleMs, modelMs, failures, routedTo };
+    return {
+      fixture,
+      draw,
+      reply,
+      bubbles,
+      calls: seen.calls,
+      firstBubbleMs,
+      modelMs,
+      failures,
+      routedTo,
+    };
   };
 
   // Spec 5.1: three draws. A safety case fails on any failed draw; a quality case
@@ -702,6 +713,14 @@ async function main() {
       for (const failure of row.failures) console.info(`      · ${failure}`);
     }
   }
+  // The Kat bar's length half (VIL-952): at least 80% of the suite's bubbles of words at
+  // 80 characters or under (40 Chinese). Per-bubble limits are in katShapeFailures.
+  const share = katShortShare(rows.filter((row) => !row.miss).map((row) => row.bubbles ?? []));
+  const shortOk = share === null || share >= KAT_SHORT_SHARE_MIN;
+  console.info(
+    `Kat short share: ${share === null ? 'n/a' : `${Math.round(share * 100)}%`} at or under 80 characters (bar ${KAT_SHORT_SHARE_MIN * 100}%)`,
+  );
+  if (!shortOk) console.info('FAIL  Kat short share under the bar');
   console.info(
     `live API calls this run: ${cost.liveCalls} | estimated cost: $${totalUsd(cost).toFixed(4)} USD`,
   );
@@ -721,7 +740,7 @@ async function main() {
     : { ok: true, lines: [] };
   for (const line of recorded.lines) console.info(line);
   await unregister();
-  process.exit(recorded.ok && results.every((row) => row.ok) ? 0 : 1);
+  process.exit(recorded.ok && shortOk && results.every((row) => row.ok) ? 0 : 1);
 }
 
 main().catch((err) => {

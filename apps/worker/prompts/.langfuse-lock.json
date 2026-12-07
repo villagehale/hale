@@ -287,7 +287,7 @@
   "judges/kat-reply": {
     "name": "judges/kat-reply",
     "version": null,
-    "sha256": "f75ab5328311a684eda31283cfec21468ede39f314cc9031d7886be43c40630a"
+    "sha256": "1ba84b871fac7f65eed609a1ec2c7e1cf9cd3003e7bf561082e9f8b3144d88e7"
   },
   "judges/kid-relevance": {
     "name": "judges/kid-relevance",
