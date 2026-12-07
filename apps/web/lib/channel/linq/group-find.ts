@@ -2,7 +2,7 @@ import type { Database } from '@hale/db';
 import { deidentifyActivityQuery } from '~/lib/channel/activity/deidentify';
 import { type ActivityFinder, createActivityFinder } from '~/lib/channel/activity/lane';
 import { readActivityPlace } from '~/lib/channel/activity/place';
-import { readFamilyToday } from '~/lib/channel/activity/reader';
+import { readFamilyLocalTime, readFamilyToday } from '~/lib/channel/activity/reader';
 import { activityClient, modelConfigured } from '~/lib/pipeline/client';
 
 /** What the group-safe line is handed from a live search: one pick, public facts only. */
@@ -38,6 +38,7 @@ export async function groupAskLookup(
     /** Seams for tests; absent reads the family's place and own day from the DB. */
     readPlace?: typeof readActivityPlace;
     readToday?: typeof readFamilyToday;
+    readLocalTime?: typeof readFamilyLocalTime;
   },
 ): Promise<GroupLookup | null> {
   const finder =
@@ -51,13 +52,17 @@ export async function groupAskLookup(
     () => null,
   );
   if (!place || place.status !== 'known') return logged('no_place');
-  const today = await (input.readToday ?? readFamilyToday)(database, input.familyId, input.now);
+  const [today, localTime] = await Promise.all([
+    (input.readToday ?? readFamilyToday)(database, input.familyId, input.now),
+    (input.readLocalTime ?? readFamilyLocalTime)(database, input.familyId, input.now),
+  ]);
   const query = deidentifyActivityQuery({
     subject: input.words,
     town: place.town,
     stage: null,
     householdNames: [],
     today,
+    localTime,
   });
   if (!query.ok) return logged(`refused_${query.refusal}`);
   const budgetMs = input.budgetMs ?? GROUP_FIND_BUDGET_MS;

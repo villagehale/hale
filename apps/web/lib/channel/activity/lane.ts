@@ -14,6 +14,7 @@ import { parentFacingActivityUrl } from '~/lib/format/http-url';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import { REGISTRATION_PLATFORM_HOST_MARKERS } from '~/lib/signup/plan/towns';
 import type { ActivityQuery } from './deidentify';
+import { withoutEndedToday } from './ended';
 import { type GroundingEvidence, namesAVenue, readEvidence } from './evidence';
 
 /**
@@ -370,6 +371,7 @@ export function groundUserMessage(query: ActivityQuery): string {
     ...(query.window ? { window: query.window } : {}),
     ...(query.date ? { date: query.date } : {}),
     ...(query.today ? { today: query.today } : {}),
+    ...(query.today && query.localTime ? { localTime: query.localTime } : {}),
   });
 }
 
@@ -926,6 +928,7 @@ async function runActivityOnce(
     console.error({ searchResults }, 'activity lane: no picks off snippets - reading pages once');
     ({ picks, notes } = await groundAndCompose(true));
   }
+  picks = withoutEndedToday(picks, query);
   if (picks.length === 0) {
     throw new ActivityUnresolvable('no_picks', undefined, {
       town: query.town,

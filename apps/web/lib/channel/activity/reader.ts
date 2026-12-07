@@ -41,6 +41,8 @@ export interface ActivityFamilyReader {
   /** Today on the family's own clock, `YYYY-MM-DD (Weekday)`, or null when the zone is
    * unknown (VIL-435). */
   today?(database: Database, familyId: string): Promise<string | null>;
+  /** The family's clock now, `HH:MM` (24h). */
+  localTime?(database: Database, familyId: string): Promise<string | null>;
 }
 
 /**
@@ -107,6 +109,8 @@ export interface BoundActivityReader {
   householdNames(familyId: string): Promise<string[]>;
   familyFit?(familyId: string): Promise<FamilyFit>;
   today?(familyId: string): Promise<string | null>;
+  /** The family's clock now, `HH:MM`, beside `today`. */
+  localTime?(familyId: string): Promise<string | null>;
   /** Where the family is on the dates a find or a lookup is about (E5). */
   whereOn?(
     familyId: string,
@@ -128,6 +132,9 @@ export function bindActivityReader(
       ? { familyFit: (familyId: string) => reader.familyFit!(database, familyId, factReader) }
       : {}),
     ...(reader.today ? { today: (familyId: string) => reader.today!(database, familyId) } : {}),
+    ...(reader.localTime
+      ? { localTime: (familyId: string) => reader.localTime!(database, familyId) }
+      : {}),
     whereOn: (familyId, input) => familyPlaceForDates(database, familyId, input),
   };
 }
@@ -156,9 +163,29 @@ export async function readFamilyToday(
   }
 }
 
+/** The family's clock now, `HH:MM` (24h), from their own zone. Null when it is unknown. */
+export async function readFamilyLocalTime(
+  database: Database,
+  familyId: string,
+  now = new Date(),
+): Promise<string | null> {
+  try {
+    const zone = await knownHouseholdTimezone(database, familyId);
+    if (!zone) return null;
+    return familyLocalNow(now, zone).time;
+  } catch (err) {
+    console.error(
+      { fault: err instanceof Error ? err.name : typeof err },
+      'activity reader: family clock unavailable',
+    );
+    return null;
+  }
+}
+
 export function productionActivityFamilyReader(): ActivityFamilyReader {
   return {
     today: (database, familyId) => readFamilyToday(database, familyId),
+    localTime: (database, familyId) => readFamilyLocalTime(database, familyId),
     /**
      * Where the family is now, as a search may be told it (place.ts), or why it cannot
      * be. A postal area that covers two towns is not guessed: the find does not run.

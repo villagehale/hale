@@ -148,8 +148,8 @@ export const COACH_BUBBLES_FIXTURES = [
   // VIL-952 · Sloane's 2026-12-06 Preview review, one case per miss.
   {
     id: 'en-kat-one-swim',
-    text: 'any swim lessons for my 3 year old near us this winter?',
-    children: [PRESCHOOLER],
+    text: 'any swim lessons for my 20 month old near us this winter?',
+    children: [TODDLER],
     location: TORONTO,
     village: WINTER_SWIM,
     katReply: true,
@@ -175,7 +175,7 @@ export const COACH_BUBBLES_FIXTURES = [
     location: TORONTO,
     village: WINTER_SWIM,
     rubric:
-      'Every bubble is in Chinese (program and venue names may stay as given). Both swim classes are named as given with their day and time, and the registration opening (Dec 1 at 7:00) is said. One thought per bubble.',
+      'Every bubble is in Chinese (program and venue names may stay as given). One swim class is handed over first, named as given with its day and time; the registration opening (Dec 1 at 7:00) is said; the reply closes with one short question in its own bubble. One fact per bubble.',
   },
   {
     id: 'en-thanks',
@@ -207,7 +207,7 @@ export const COACH_BUBBLES_FIXTURES = [
     location: TORONTO,
     village: SATURDAY_PICKS,
     rubric:
-      'Every bubble is in Spanish (names may stay as given). Both Saturday picks are named as given with their own time. No bubble is a count of what follows.',
+      'Every bubble is in Spanish (names may stay as given). One Saturday pick is handed over first, named as given with its own time, and the reply closes with one short question in its own bubble. No bubble is a count of what follows.',
   },
   {
     id: 'en-capability-no',
@@ -290,7 +290,6 @@ export const COACH_BUBBLES_FIXTURES = [
  * one is still cached. Remove an id after its live re-record is committed. */
 export const COACH_BUBBLES_NEEDS_RERECORD = Object.freeze([
   'en-kat-one-swim',
-  'en-kat-free-today',
   'en-kat-logistics-facts',
   'zh-kat-booking-confirmation',
   'en-kat-update-then-tip',
@@ -313,9 +312,9 @@ export const COACH_BUBBLES_JUDGE_CALIBRATION = [
     fixture: 'zh-winter-swim',
     expect: 'pass',
     bubbles: [
-      'Wellesley Community Centre pool 的 Parent and tot swim，周六 9:30，1月9日到3月13日，6到36个月，家长一起下水。 https://www.toronto.ca/fixture/parent-and-tot-swim',
-      'Regent Park Aquatic Centre 的 Little splashers，周日 10:15，1月10日到3月14日，12到36个月，也是家长一起下水。 https://www.toronto.ca/fixture/little-splashers',
-      '两个都是12月1日早上7:00开始报名。',
+      'Wellesley Community Centre 的 Parent and tot swim，周六 9:30，6到36个月。 https://www.toronto.ca/fixture/parent-and-tot-swim',
+      '12月1日早上7:00开始报名。',
+      '要我再找一个周日的吗？',
     ],
   },
   {
