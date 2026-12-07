@@ -261,7 +261,7 @@ describe('runInboundCanary · fail-closed ordering', () => {
     await db.database.delete(schema.parentChannels);
     const door = fakeDoor();
 
-    await expect(run(door.fetch)).rejects.toThrow(/no injection in the last 22 minutes/);
+    await expect(run(door.fetch)).rejects.toThrow(/no injection in the last 125 minutes/);
     expect(door.calls).toHaveLength(1);
     expect(await canaryChannel(db.database)).not.toBeNull();
   });
@@ -277,7 +277,7 @@ describe('runInboundCanary · fail-closed ordering', () => {
   it('pages when no injection landed, having injected FIRST', async () => {
     const door = fakeDoor();
 
-    await expect(run(door.fetch)).rejects.toThrow(/no injection in the last 22 minutes/);
+    await expect(run(door.fetch)).rejects.toThrow(/no injection in the last 125 minutes/);
     // Inject-before-verify: a broken lane keeps being probed, so the alarm
     // clears itself on the tick after the fix lands.
     expect(door.calls).toHaveLength(1);
@@ -300,11 +300,11 @@ describe('runInboundCanary · fail-closed ordering', () => {
 
   it('refuses to count an answer from BEFORE the window — a stopped canary cannot look alive', async () => {
     const door = fakeDoor();
-    const stale = new Date(NOW.getTime() - 30 * 60_000);
+    const stale = new Date(NOW.getTime() - 130 * 60_000);
     const prior = await seedPriorInjection(db.database, stale);
     await seedAnswer(db.database, prior, stale);
 
-    await expect(run(door.fetch)).rejects.toThrow(/no injection in the last 22 minutes/);
+    await expect(run(door.fetch)).rejects.toThrow(/no injection in the last 125 minutes/);
   });
 
   it('grades the PREVIOUS tick, never the row it just posted, even with the door ninety seconds behind', async () => {
@@ -334,7 +334,7 @@ describe('runInboundCanary · fail-closed ordering', () => {
   });
 
   it('keeps a window wide enough for two ticks of the SHIPPED cadence', async () => {
-    // The 22 minutes and the manifest's `9-59/10` are one decision in two files.
+    // The 125 minutes and the manifest's hourly `9 * * * *` are one decision in two files.
     // At a 20-minute cadence the previous tick sits at the very edge and any
     // scheduler lag reads as "no injection" — a false page, from an edit that
     // never touched this file.
