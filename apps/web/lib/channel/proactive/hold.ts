@@ -1,5 +1,7 @@
 import { dayKeyOf } from '~/lib/format/datetime';
+import { proactiveBatchWriterEnabled } from './flag';
 import type { LoadedPriorDecision, SnapshotCandidate } from './snapshot';
+import { boundedText } from './tools';
 
 /**
  * VIL-226 · which open candidates this hourly run may hand to the model.
@@ -21,7 +23,7 @@ import type { LoadedPriorDecision, SnapshotCandidate } from './snapshot';
 export interface OpenCandidate extends SnapshotCandidate {
   /** Whose row it is. The snapshot loader reads it; the model never does. */
   parentUserId: string;
-  /** The composed text. The writer reads it; the decider never does. */
+  /** The composed text. The writer reads it; the decider reads it only with the batch writer on. */
   what: string;
   status: 'queued' | 'held';
   /** The decider's last action on the row, or null before it chose one. */
@@ -102,5 +104,8 @@ function asCandidate(item: OpenCandidate): SnapshotCandidate {
     sourceUrl: item.sourceUrl,
     worthlessAfter: item.worthlessAfter,
     parentRequested: item.parentRequested,
+    ...(proactiveBatchWriterEnabled()
+      ? { what: boundedText(item.what), queuedAt: item.createdAt }
+      : {}),
   };
 }

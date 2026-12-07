@@ -109,6 +109,7 @@ import {
 import {
   type ProactiveCadence,
   familyDecisionCapEnabled,
+  proactiveBatchWriterEnabled,
   proactiveCadence,
   proactiveNoRepeatEnabled,
   proactiveReviewGuardsEnabled,
@@ -203,6 +204,8 @@ export interface ProactiveReviewDeps {
     language?: string | null;
     recentTexts?: readonly string[];
     familyId?: string;
+    /** The parent's wall clock, passed only with the batch writer on. */
+    localNow?: string | null;
   }): Promise<WriterResult>;
   buildGate(database: Database): OutboundGatePorts;
   resolveSendablePhone(database: Database, parentUserId: string): Promise<string | null>;
@@ -826,6 +829,7 @@ type SettledReason =
   | 'requested_drop_after_parent_text'
   | 'hold_past_last_send'
   | 'repeat'
+  | 'stale_or_repeat'
   | OpenAskClosedReason;
 
 /**
@@ -1263,7 +1267,20 @@ async function reviewFamily(
   const reason = boundedLine(decision.reason);
 
   const chosen = items.filter((item) => offered.has(item.id) && decision.itemIds.includes(item.id));
-  const unchosen = items.filter((item) => offered.has(item.id) && !chosen.includes(item));
+  // The batch decider read each line's words and age, and named the ones whose moment has
+  // passed or that repeat another. What the parent asked for is not dropped on that word
+  // alone: it stays open with the rest, as an unchosen drop does (rule #3).
+  const dropIds = new Set(decision.dropItemIds ?? []);
+  const staleOrRepeat = items.filter(
+    (item) =>
+      offered.has(item.id) &&
+      dropIds.has(item.id) &&
+      !chosen.includes(item) &&
+      !item.parentRequested,
+  );
+  const unchosen = items.filter(
+    (item) => offered.has(item.id) && !chosen.includes(item) && !staleOrRepeat.includes(item),
+  );
   const hold = clampHold(decision.holdUntil, chosen, now, context.timeZone);
   const cadence = keptCadence(decision, mode, textAuthors, snapshot.parentTextsWithheld);
   // The decision row is where a cadence preference is kept (preference.ts), and the
@@ -1274,6 +1291,7 @@ async function reviewFamily(
     itemIds: chosen.map((item) => item.id),
     unchosen: unchosen.map((item) => item.id),
     holdUntil: hold.holdUntil,
+    ...(staleOrRepeat.length > 0 ? { dropped: staleOrRepeat.map((item) => item.id) } : {}),
     ...(hold.clamped ? { holdClamped: hold.clamped, askedHoldUntil: decision.holdUntil } : {}),
     ...(cadence ? { cadencePreference: cadence } : {}),
     ...(textsRead ? { parentTextsRead: textsRead } : {}),
@@ -1287,6 +1305,22 @@ async function reviewFamily(
     unchosen.map((item) => item.id),
     { status: 'held', reason: 'not_chosen', decision: null, holdUntil: null, now },
   );
+  if (staleOrRepeat.length > 0) {
+    const droppedIds = staleOrRepeat.map((item) => item.id);
+    await mark(database, familyId, droppedIds, {
+      status: 'dropped',
+      reason: 'stale_or_repeat',
+      decision: 'drop',
+      holdUntil: null,
+      now,
+    });
+    await audit(database, familyId, 'proactive_cadence_skipped', {
+      reason: 'stale_or_repeat',
+      itemIds: droppedIds,
+      mode,
+    });
+    summary.dropped += 1;
+  }
 
   if (chosen.length === 0) return;
 
@@ -1430,11 +1464,19 @@ async function reviewFamily(
         now,
         summary,
         language: context.language,
+        localNow: snapshot.localNow,
       });
     }
     return;
   }
-  await sendChosen(database, deps, { familyId, chosen, now, summary, language: context.language });
+  await sendChosen(database, deps, {
+    familyId,
+    chosen,
+    now,
+    summary,
+    language: context.language,
+    localNow: snapshot.localNow,
+  });
 }
 
 /**
@@ -1521,6 +1563,8 @@ async function sendChosen(
     summary: ProactiveReviewSummary;
     /** The family's stored language tag, for the writer (VIL-393). */
     language?: string | null;
+    /** The parent's wall clock from the snapshot, for the batch writer. */
+    localNow?: string | null;
   },
 ): Promise<void> {
   const { familyId, now, summary } = input;
@@ -1618,8 +1662,12 @@ async function sendChosen(
   const writtenFor = new Map<string, WriterResult>();
   const voiced: Array<(typeof gated)[number] & { message: string }> = [];
   for (const copy of gated) {
-    const verbatim = copy.items.filter((item) => isVerbatimKind(item.kind));
-    const rest = copy.items.filter((item) => !isVerbatimKind(item.kind));
+    // With the batch writer on, every chosen line is written as one text, the sweep's own
+    // sentences included: the decider already read their words, and joining them as
+    // written is what put ten paragraphs on one phone (2026-12-07).
+    const batchWriter = proactiveBatchWriterEnabled();
+    const verbatim = batchWriter ? [] : copy.items.filter((item) => isVerbatimKind(item.kind));
+    const rest = batchWriter ? copy.items : copy.items.filter((item) => !isVerbatimKind(item.kind));
     if (verbatim.length > 0) {
       voiced.push({ ...copy, items: verbatim, message: joinVerbatim(verbatim) });
     }
@@ -1656,6 +1704,7 @@ async function sendChosen(
         language,
         familyId,
         ...(recentTexts.length > 0 ? { recentTexts } : {}),
+        ...(batchWriter && input.localNow ? { localNow: input.localNow } : {}),
       });
       writtenFor.set(setKey, written);
     }

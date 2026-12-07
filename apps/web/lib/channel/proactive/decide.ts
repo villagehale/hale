@@ -7,11 +7,13 @@ import {
   classifyChainedProviderFailure,
 } from '~/lib/monitoring/provider-health';
 import { forceToolJson } from '~/lib/pipeline/structured';
+import { proactiveBatchWriterEnabled } from './flag';
 import type { FamilySnapshot } from './snapshot';
 import {
   DECIDER_MAX_TOKENS,
   DECIDER_TOOL,
   DECIDER_TOOL_SCHEMA,
+  DECIDER_TOOL_SCHEMA_BATCH,
   type DeciderDecision,
   parseDeciderDecision,
 } from './tools';
@@ -23,6 +25,8 @@ import {
  */
 
 export const DECIDER_SKILL = 'proactive-decider';
+/** Appended while PROACTIVE_BATCH_WRITER_ENABLED is on: how to read a line's words and age. */
+export const DECIDER_BATCH_SKILL = 'proactive-decider-batch';
 
 export { DECIDER_TOOL_SCHEMA, type DeciderDecision, parseDeciderDecision };
 
@@ -51,16 +55,20 @@ export async function decideForFamily(input: {
   if (input.snapshot.candidates.length === 0) return { decision: null, skipped: 'empty_queue' };
   if (!input.client) return { decision: null, skipped: 'no_client' };
   const skill = await loadCronSkill(DECIDER_SKILL);
+  const batch = proactiveBatchWriterEnabled();
+  const system = batch
+    ? `${skill.instructions}\n\n${(await loadCronSkill(DECIDER_BATCH_SKILL)).instructions}`
+    : skill.instructions;
   let value: unknown;
   try {
     const result = await forceToolJson({
       client: input.client,
       lane: pickLane(skill.meta.task),
-      system: skill.instructions,
+      system,
       userMessage: JSON.stringify(input.snapshot),
       toolName: DECIDER_TOOL,
       toolDescription: 'Your one decision for this family right now.',
-      inputJsonSchema: DECIDER_TOOL_SCHEMA,
+      inputJsonSchema: batch ? DECIDER_TOOL_SCHEMA_BATCH : DECIDER_TOOL_SCHEMA,
       schema: z.unknown(),
       maxTokens: DECIDER_MAX_TOKENS,
     });
