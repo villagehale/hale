@@ -33,7 +33,7 @@ import { seedCanaryHousehold } from './seed';
  * (VIL-602: a thrown error is a log line, and a log line pages nobody), one page per
  * hour, naming the stage it failed at. Then it throws on: `cronRoute` stamps the dead-man
  * ledger only when the handler RETURNS, so `inbound-canary` still reads stale at
- * 2×600+900 = 2100s and the off-Vercel check pages too.
+ * 2×3600+900 = 8100s and the off-Vercel check pages too.
  */
 
 export interface InboundCanaryDeps {
@@ -73,13 +73,14 @@ const INJECTION_TIMEOUT_MS = 10_000;
 
 /**
  * The window the PREVIOUS tick's row must fall in, by TIME rather than by slot
- * arithmetic: a `9-59/10` fire sits sixty seconds from its slot boundary and
+ * arithmetic: a `9 * * * *` fire sits nine minutes from its slot boundary and
  * Vercel lag skips slots, so a floor(now/period) key is the "a cron is a SLOT"
  * landmine wearing a different hat. Two minutes covers the async kick;
- * twenty-two covers two ticks plus lag.
+ * 125 covers two hourly ticks plus lag. Hourly since Dec 6 2026: the canary was
+ * about 43% of Prod model spend at one tick every ten minutes.
  */
 const VERIFY_NOT_AFTER_MS = 2 * 60_000;
-export const VERIFY_NOT_BEFORE_MS = 22 * 60_000;
+export const VERIFY_NOT_BEFORE_MS = 125 * 60_000;
 
 /**
  * Minute-truncated, so two invocations inside one minute collide on
@@ -159,7 +160,7 @@ async function verifyPreviousTick(database: Database, familyId: string, now: Dat
   if (!prior?.sentAt) {
     throw new InboundCanaryFailure(
       'not_landed',
-      'inbound canary: no injection in the last 22 minutes landed as an inbound row — the door, the signature, or the canary channel is broken',
+      'inbound canary: no injection in the last 125 minutes landed as an inbound row — the door, the signature, or the canary channel is broken',
     );
   }
 

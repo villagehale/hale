@@ -9,7 +9,7 @@ export const runtime = 'nodejs';
 export const maxDuration = 30;
 
 /**
- * GET /api/cron/inbound-canary — one synthetic inbound turn, every ten minutes.
+ * GET /api/cron/inbound-canary — one synthetic inbound turn, every hour.
  *
  * Every watchdog Hale has runs on the substrate it watches, and the one that
  * mattered stamped its heartbeat on COMPLETION: a drain whose every inbound job
@@ -20,7 +20,7 @@ export const maxDuration = 30;
  *
  * Nothing is caught here on purpose. A failed tick pages #ops itself, once an
  * hour (run.ts), then throws: `cronRoute` stamps only when the handler returns,
- * so the cron also becomes its own stale alarm at 2×600+900 = 2100s.
+ * so the cron also becomes its own stale alarm at 2×3600+900 = 8100s.
  */
 export const GET = cronRoute('inbound-canary', async () => {
   await runInboundCanary({
