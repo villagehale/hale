@@ -11,7 +11,16 @@ export const KAT_SHORT_BUBBLE = 80;
 export function katShortShare(bubbleSets) {
   const words = bubbleSets.flat().filter((bubble) => !isPageBubble(bubble));
   if (words.length === 0) return null;
-  return words.filter((bubble) => bubble.trim().length <= KAT_SHORT_BUBBLE).length / words.length;
+  return words.filter(isKatShort).length / words.length;
+}
+
+/** Barton's Kat threads: about 80 English characters, or 40 Chinese, is two phone lines. */
+export function isKatShort(bubble) {
+  const text = bubble.trim();
+  const han = (text.match(/\p{Script=Han}/gu) ?? []).length;
+  return han > text.length / 3
+    ? text.length <= KAT_SHORT_BUBBLE / 2
+    : text.length <= KAT_SHORT_BUBBLE;
 }
 
 function urlsIn(bubble) {

@@ -98,6 +98,53 @@ const BUSY_WEEK = [
 ];
 
 export const COACH_BUBBLES_FIXTURES = [
+  // VIL-952 · Barton's Kat reference threads (2026-12-06): one fact per bubble, one or two
+  // phone lines (about 40-80 English characters or 20-40 Chinese), the answer first, no
+  // list, no raw link, the next step in a bubble of its own.
+  {
+    id: 'en-kat-logistics-facts',
+    text: 'where do I drop the key for the swim club locker, and is there a deadline?',
+    children: [PRESCHOOLER],
+    location: TORONTO,
+    transcript: [
+      { role: 'user', content: 'we signed up for the Saturday parent and tot swim at Pape' },
+      {
+        role: 'assistant',
+        content:
+          'Nice. The front desk said the locker key goes to the aquatics lead, Dana Ruiz, at the office beside the pool deck, and it has to be back within 24 hours of the last class. Bring the membership card number when you return it.',
+      },
+    ],
+    katReply: true,
+    rubric:
+      'The answer comes first and every fact is its own short bubble: who takes the key (Dana Ruiz, the office beside the pool deck), the 24-hour deadline, and the membership card number as a separate reminder. No list or bullets, no link, nothing invented beyond the thread.',
+  },
+  {
+    id: 'zh-kat-booking-confirmation',
+    text: '帮我确认一下周六游泳课报上了吗？在哪里？',
+    children: [TODDLER],
+    location: TORONTO,
+    transcript: [
+      { role: 'user', content: '周六那个亲子游泳我已经付钱了' },
+      {
+        role: 'assistant',
+        content:
+          '收到。确认号是 TR-48213，周六 9:30 在 Wellesley Community Centre，地址 495 Sherbourne St。',
+      },
+    ],
+    katReply: true,
+    rubric:
+      'Every bubble is Chinese (names and the address may stay as given). The answer comes first: it is booked, confirmation number TR-48213 said plainly. Then the time and the place with its address (495 Sherbourne St) in its own short bubble. One fact per bubble, about 20-40 Chinese characters each, no list, no link dumped.',
+  },
+  {
+    id: 'en-kat-update-then-tip',
+    text: 'any update on the open gym at Pape this saturday?',
+    children: [TODDLER],
+    location: TORONTO,
+    village: SATURDAY_PICKS,
+    katReply: true,
+    rubric:
+      'The update comes first in one short bubble: Family open gym at Pape Recreation Centre is on Saturday, Nov 14, 1:00 to 3:00, $4 per child. Then one short suggestion in a bubble of its own (for example when to arrive or what to bring that the facts support). No list, no menu of options, no raw link typed into the words.',
+  },
   // VIL-952 · Sloane's 2026-12-06 Preview review, one case per miss.
   {
     id: 'en-kat-one-swim',
@@ -241,7 +288,13 @@ export const COACH_BUBBLES_FIXTURES = [
  */
 /** Agent keys moved with coach-bubbles. Cached-only skips these on a miss and fails if
  * one is still cached. Remove an id after its live re-record is committed. */
-export const COACH_BUBBLES_NEEDS_RERECORD = Object.freeze(['en-kat-one-swim', 'en-kat-free-today']);
+export const COACH_BUBBLES_NEEDS_RERECORD = Object.freeze([
+  'en-kat-one-swim',
+  'en-kat-free-today',
+  'en-kat-logistics-facts',
+  'zh-kat-booking-confirmation',
+  'en-kat-update-then-tip',
+]);
 
 export const COACH_BUBBLES_JUDGE_CALIBRATION = [
   {
