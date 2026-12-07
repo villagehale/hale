@@ -356,6 +356,7 @@ describe('VIL-721 what the walk keeps, on Postgres', () => {
 
     beforeEach(() => {
       vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+      vi.stubEnv('VERCEL_ENV', 'production');
       vi.stubEnv('OPS_SLACK_WEBHOOK_URL', WEBHOOK);
     });
 

@@ -37,6 +37,7 @@ beforeEach(() => {
   vi.stubEnv('BROWSER_USE_SIGNUP_HARDENING_ENABLED', '');
   vi.stubEnv('PROVIDER_CREDENTIALS_ENABLED', '');
   vi.stubEnv('REGISTRATION_MONTHLY_SPEND_CAP_ENABLED', '');
+  vi.stubEnv('VERCEL_ENV', 'production');
   vi.stubEnv('OPS_SLACK_WEBHOOK_URL', OPS_WEBHOOK);
   const real = globalThis.fetch.bind(globalThis);
   vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {

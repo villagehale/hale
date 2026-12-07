@@ -404,6 +404,7 @@ describe('dispatch · storing the verdict never changes the decision', () => {
 
   it('a stored refusal sits on its failed ledger row and pages nobody', async () => {
     vi.stubEnv('CLAIM_REFUSAL_STORE_ENABLED', 'true');
+    vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.example.test/ops');
     const post = vi.fn(async () => new Response('ok', { status: 200 }));
     vi.stubGlobal('fetch', post);
@@ -422,6 +423,7 @@ describe('dispatch · storing the verdict never changes the decision', () => {
 
   it('with the table missing the leg stays refused and unsent, and the page leaves', async () => {
     vi.stubEnv('CLAIM_REFUSAL_STORE_ENABLED', 'true');
+    vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.example.test/ops');
     const post = vi.fn(
       async (_url: string, _init: { body: string }) => new Response('ok', { status: 200 }),

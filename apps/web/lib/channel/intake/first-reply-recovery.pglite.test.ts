@@ -383,6 +383,7 @@ describe('first-reply recovery reads the transcript, not the state', () => {
   });
 
   it('pages #ops at most once a day for a row the model keeps failing, and keeps it owed', async () => {
+    vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.example/ops');
     const pages: string[] = [];
     vi.stubGlobal(

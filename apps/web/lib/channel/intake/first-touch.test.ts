@@ -1412,6 +1412,7 @@ describe('friend voice onboarding', () => {
   });
 
   it('retries once, then sends nothing and pages #ops when the model cannot write the turn', async () => {
+    vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.example/ops');
     const pages: string[] = [];
     vi.stubGlobal(

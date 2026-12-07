@@ -1213,6 +1213,7 @@ describe('the calendar ask on the send receipt', () => {
 
   beforeEach(() => {
     vi.stubEnv('PARENT_SEND_RECEIPT_ENABLED', 'true');
+    vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', '');
   });
 

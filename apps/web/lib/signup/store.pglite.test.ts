@@ -580,6 +580,7 @@ describe('the month cap on Browser Use registrations (VIL-870)', () => {
   beforeEach(async () => {
     vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, 'true');
     posted = [];
+    vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', OPS_WEBHOOK);
     vi.stubGlobal('fetch', async (url: string, init?: { body?: string }) => {
       if (url === OPS_WEBHOOK) posted.push(JSON.parse(init?.body ?? '{}').text);

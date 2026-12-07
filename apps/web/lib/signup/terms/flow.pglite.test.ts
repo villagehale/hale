@@ -149,6 +149,7 @@ type Household = Awaited<ReturnType<typeof household>>;
 /** Slack #ops on the real page path: every text the webhook is posted. */
 function stubOps(): string[] {
   const posted: string[] = [];
+  vi.stubEnv('VERCEL_ENV', 'production');
   vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.test/ops-fixture');
   vi.stubGlobal('fetch', async (_url: string, init?: { body?: string }) => {
     posted.push(JSON.parse(init?.body ?? '{}').text);

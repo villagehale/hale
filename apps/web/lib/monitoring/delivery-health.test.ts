@@ -242,6 +242,26 @@ describe('loadDeliveryStats (real DDL)', () => {
     expect(await claimDeliveryIncident(db.database, 'failure_rate', NOW)).toBe(true);
     expect(await claimDeliveryIncident(db.database, 'failure_rate', NOW)).toBe(false);
   });
+
+  it('a non-production withhold gives the day slot back', async () => {
+    resetDeliveryAlertWindowForTests();
+    const outcome = await checkDeliveryHealth(
+      db.database,
+      {
+        loadStats: async () => ({
+          attempted: 10,
+          failed: 5,
+          codes: [{ code: '30006', count: 5 }],
+        }),
+        claim: claimDeliveryIncident,
+        sendAlert: async () => 'skipped_not_production',
+      },
+      NOW,
+    );
+
+    expect(outcome).toEqual({ outcome: 'skipped_not_production', kind: 'failure_rate' });
+    expect(await claimDeliveryIncident(db.database, 'failure_rate', NOW)).toBe(true);
+  });
 });
 
 describe('checkDeliveryHealth', () => {

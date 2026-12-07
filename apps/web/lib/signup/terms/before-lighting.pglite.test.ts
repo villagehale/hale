@@ -118,6 +118,7 @@ beforeEach(async () => {
   vi.stubEnv(AUTHORIZED_SIGNUP_ENABLED_ENV, 'on');
   vi.stubEnv('REGISTRATION_PREFLIGHT_ENABLED', 'true');
   vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
+  vi.stubEnv('VERCEL_ENV', 'production');
   vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.test/ops-fixture');
   vi.stubGlobal('fetch', async (_url: string, init?: { body?: string }) => {
     posted.push(JSON.parse(init?.body ?? '{}').text);

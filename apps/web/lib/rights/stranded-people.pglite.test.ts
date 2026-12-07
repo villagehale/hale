@@ -50,6 +50,7 @@ afterAll(async () => {
 beforeEach(() => {
   process.env.APP_ENCRYPTION_KEY = KEY;
   vi.stubEnv(ORPHAN_USER_SWEEP_ENABLED_ENV, 'true');
+  vi.stubEnv('VERCEL_ENV', 'production');
   vi.stubEnv('OPS_SLACK_WEBHOOK_URL', WEBHOOK);
   posted = [];
   vi.stubGlobal('fetch', async (url: string, init?: { body?: string }) => {

@@ -6695,6 +6695,7 @@ describe('an iMessage effect does not send the reply twice', () => {
 
   it('does not post a plain copy when Linq accepts and returns no message id', async () => {
     const h = effectTurn();
+    vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.example.test/ops');
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const posts: unknown[] = [];
@@ -7059,6 +7060,7 @@ describe('an iMessage effect does not send the reply twice', () => {
       },
     };
     const h = effectTurn({ coach });
+    vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.example.test/ops');
     const called: string[] = [];
     vi.stubGlobal('fetch', async (url: string) => {
@@ -7895,6 +7897,7 @@ describe('the reply row, written to a real database', () => {
 
     it("pages #ops once and leaves the claim and the texting parent's audit row", async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.stubEnv('VERCEL_ENV', 'production');
       vi.stubEnv('OPS_SLACK_WEBHOOK_URL', WEBHOOK);
       const posted: string[] = [];
       vi.stubGlobal('fetch', async (url: string, init?: { body?: string }) => {

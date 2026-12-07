@@ -176,6 +176,7 @@ describe('a plan handed back at the month cap (VIL-870)', () => {
   let posted: string[];
   beforeEach(() => {
     posted = [];
+    vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', OPS_WEBHOOK);
     vi.stubGlobal('fetch', async (url: string, init?: { body?: string }) => {
       if (url === OPS_WEBHOOK) posted.push(JSON.parse(init?.body ?? '{}').text);

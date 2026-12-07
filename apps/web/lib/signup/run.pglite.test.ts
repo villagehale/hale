@@ -2943,6 +2943,7 @@ describe('authorized signup runner', () => {
 
       it('a run whose captcha solver could not be turned off pages #ops', async () => {
         const posted: string[] = [];
+        vi.stubEnv('VERCEL_ENV', 'production');
         vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.test/ops-fixture');
         vi.stubGlobal('fetch', async (_url: string, init?: { body?: string }) => {
           posted.push(JSON.parse(init?.body ?? '{}').text);
@@ -3219,6 +3220,7 @@ describe('authorized signup runner', () => {
       beforeEach(() => {
         vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, 'true');
         posted = [];
+        vi.stubEnv('VERCEL_ENV', 'production');
         vi.stubEnv('OPS_SLACK_WEBHOOK_URL', OPS_WEBHOOK);
         vi.stubGlobal('fetch', async (url: string, init?: { body?: string }) => {
           if (url === OPS_WEBHOOK) posted.push(JSON.parse(init?.body ?? '{}').text);

@@ -267,7 +267,12 @@ export interface OpsDailyReport {
   browserUse?: { registrationUsd: number | null; watchUsd: number | null } | null;
 }
 
-export type OpsDailyOutcome = 'posted' | 'already_posted' | 'failed' | 'skipped_not_configured';
+export type OpsDailyOutcome =
+  | 'posted'
+  | 'already_posted'
+  | 'failed'
+  | 'skipped_not_configured'
+  | 'skipped_not_production';
 
 /** The 24h ending on the hour `now` falls in. */
 export function opsDailyWindow(now: Date): { start: Date; end: Date } {

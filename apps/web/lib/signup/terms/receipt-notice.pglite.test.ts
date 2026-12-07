@@ -29,6 +29,7 @@ afterAll(async () => {
 beforeEach(() => {
   posted = [];
   vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
+  vi.stubEnv('VERCEL_ENV', 'production');
   vi.stubEnv('OPS_SLACK_WEBHOOK_URL', OPS);
   vi.stubGlobal('fetch', async (url: string, init?: { body?: string }) => {
     if (url === OPS) posted.push(JSON.parse(init?.body ?? '{}').text);

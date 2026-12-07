@@ -74,6 +74,7 @@ beforeEach(async () => {
   vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
   vi.stubEnv('LINQ_WEBHOOK_SECRET', `whsec_${KEY_BYTES.toString('base64')}`);
   vi.stubEnv('LINQ_API_KEY', 'linq_test_key_not_a_secret');
+  vi.stubEnv('VERCEL_ENV', 'production');
   vi.stubEnv('OPS_SLACK_WEBHOOK_URL', WEBHOOK);
   vi.stubEnv(EMAIL_HANDLE_INTAKE_ENV, 'true');
   vi.stubGlobal('fetch', async (url: string | URL, init?: { body?: string }) => {

@@ -852,6 +852,7 @@ describe('who the orphan sweep never touches', () => {
   function stubPortalFetch(status: number) {
     const calls: { method: string; url: string; body: string }[] = [];
     vi.stubEnv('BROWSER_USE_API_KEY', 'test-key');
+    vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.test/ops-fixture');
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
       const target = String(url);

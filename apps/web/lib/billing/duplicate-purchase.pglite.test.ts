@@ -123,6 +123,7 @@ beforeEach(async () => {
     ...ALL_OFF,
     APP_ENCRYPTION_KEY: Buffer.alloc(32, 9).toString('base64'),
     CRON_SECRET: 'cron_fixture',
+    VERCEL_ENV: 'production',
     OPS_SLACK_WEBHOOK_URL: 'https://slack.example.test/hook',
     STRIPE_SECRET_KEY: 'sk_test_fake',
     STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,

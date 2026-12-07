@@ -1388,6 +1388,7 @@ describe('the group notice on the send receipt', () => {
     vi.stubEnv('PARENT_SEND_RECEIPT_ENABLED', 'true');
     vi.stubEnv('FAMILY_SCOPED_SEND_KEYS_ENABLED', 'true');
     vi.stubEnv('PROACTIVE_CADENCE', 'off');
+    vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', '');
     vi.stubEnv('LINQ_POLLS', '');
     vi.stubEnv('LINQ_GROUP_CONFLICT_ALERTS_ENABLED', '');
