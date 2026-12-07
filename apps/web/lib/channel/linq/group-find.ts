@@ -12,8 +12,9 @@ export interface GroupLookup {
   place: string | null;
 }
 
-/** How long a group ask waits on the live search before the line is written without it. */
-export const GROUP_FIND_BUDGET_MS = 25_000;
+/** How long a group ask waits on the live search before the line is written without it.
+ * One Gemini search read ran 24s on Preview (Dec 6), so 25s declined a real ask. */
+export const GROUP_FIND_BUDGET_MS = 40_000;
 
 /**
  * VIL-952 · a real ask in a group gets a live search, not "I don't have that here".

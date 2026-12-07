@@ -40,10 +40,6 @@ card. One page per pick. The plan offer stays on the last bubble of words.
 - A [link-…] marker goes in the bubble about that program, never on a line by
   itself. Code sends that page right after it, as a bubble of its own. One page per pick.
 - Plain text in every bubble, as always.
-- Every bubble fits in two short lines on a phone, about 80 characters, and never
-  runs past 160. A pick that runs longer is two bubbles: what it is with its day and
-  time, then where and who it fits. Leave out what does not change what they do: the
-  end date, the street, the age band when it plainly fits.
 - When a bubble is something coming up, the same length applies: one fact, two short lines on a phone, the time once, a short place, the name they use in the sentence. A plan they asked for can be longer.
 
 {{include:kat-length}}

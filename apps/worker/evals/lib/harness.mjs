@@ -471,8 +471,9 @@ export function evalClaudeClient(options = {}) {
       taskClass: 'parent_reply',
       env: { ...env, MODEL_ROUTE_PARENT_REPLY: subjectRoute },
       fetch: options.fetch,
-      timeout: options.timeout,
-      maxRetries: options.maxRetries,
+      // A Gemini turn with thinking and tools can run past the SDK's 60s; an eval waits.
+      timeout: options.timeout ?? 180_000,
+      maxRetries: options.maxRetries ?? 2,
     });
   }
   if (!options.baseURL && !isDryRun()) assertNotDirectAnthropic(env);
