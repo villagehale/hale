@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { AgentClient } from '@hale/agent';
-import { pickLane } from '@hale/agent';
+import { type AgentClient, HAIKU_MODEL, type LaneConfig, pickLane } from '@hale/agent';
 import { z } from 'zod';
 import {
   CRISIS_SITUATIONS,
@@ -252,15 +251,36 @@ export function acceptOptOutReading(
   return { intent: value.intent, confirmation: '', language };
 }
 
+/**
+ * Readers built here are the model. Their answers may be stored. The scripted
+ * reader installed for tests is not one of these: vitest replaces the shared
+ * singleton with it, and a fake database ignores `where`, so storing that
+ * fixture's answer would hand the next text the previous one's verdict.
+ */
+const durableReaders = new WeakSet<OptOutReader>();
+
+export function optOutReadingsAreStored(reader: OptOutReader): boolean {
+  return durableReaders.has(reader);
+}
+
 export function createOptOutReader(
   clientOrResolver: AgentClient | (() => AgentClient),
 ): OptOutReader {
   const once = async (input: OptOutReadInput): Promise<OptOutReading | null> => {
     const client = typeof clientOrResolver === 'function' ? clientOrResolver() : clientOrResolver;
     const skill = await loadCronSkill('opt-out-read');
+    // The screen lane thinks (adaptive, medium). This call classifies one text and,
+    // for a stop or a start, writes a short confirmation. The 2026-12-07 canary spent
+    // 5875ms on a single call with no re-ask; the screen of the same stage finished
+    // in 1937ms. Thinking off is the budget a classification can finish inside.
+    const lane = pickLane(skill.meta.task);
+    const lookup: LaneConfig =
+      lane.model === HAIKU_MODEL
+        ? { model: HAIKU_MODEL, thinking: 'disabled', effort: 'low' }
+        : lane;
     const { value } = await forceToolJson({
       client,
-      lane: pickLane(skill.meta.task),
+      lane: lookup,
       system: skill.instructions,
       userMessage: optOutUserMessage(input),
       toolName: 'opt_out',
@@ -271,7 +291,7 @@ export function createOptOutReader(
     });
     return acceptOptOutReading(value, input.text);
   };
-  return {
+  const reader: OptOutReader = {
     async read(input) {
       // #868: one retry in this request. Two failures return null. VIL-931: that is not
       // an opt-out and it does not page. The intake machine queues the text, and the
@@ -290,6 +310,8 @@ export function createOptOutReader(
       return null;
     },
   };
+  durableReaders.add(reader);
+  return reader;
 }
 
 /** Test and dry-run double: never calls a model. */
@@ -344,6 +366,47 @@ function sha256(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
+/**
+ * The durable and in-memory key for one reading. Same words, language, and region
+ * are one read. The text is hashed; it is not the key.
+ */
+export function optOutReadingKey(
+  input: Pick<OptOutReadInput, 'text' | 'language' | 'region'>,
+): string {
+  return sha256(
+    JSON.stringify([
+      input.text,
+      input.language,
+      input.region === undefined ? 'region-unset' : input.region,
+    ]),
+  );
+}
+
+/**
+ * A stored reading, checked the same way as a fresh one. The echo is empty on both
+ * sides: the words are not stored, so there is nothing to compare them to.
+ */
+export function optOutReadingFromCache(row: {
+  intent: string;
+  language: string | null;
+  situation: string | null;
+  who: string | null;
+  confirmation: string;
+}): OptOutReading | null {
+  if (!(INTENTS as readonly string[]).includes(row.intent)) return null;
+  return acceptOptOutReading(
+    {
+      intent: row.intent as OptOutIntent,
+      verbatim: '',
+      language: row.language ?? '',
+      situation: row.situation ?? undefined,
+      who: row.who ?? undefined,
+      confirmation: row.confirmation,
+    },
+    '',
+  );
+}
+
 function rememberTextRead(key: string, entry: TextRead): void {
   // A Map iterates in insertion order, so the first key is the oldest read.
   while (textReads.size >= TEXT_READ_MAX_ENTRIES) {
@@ -363,13 +426,7 @@ export function readReplyOnce(
   input: OptOutReadInput,
 ): Promise<OptOutReading | null> {
   if (!reader || input.text.trim().length === 0) return Promise.resolve(null);
-  const key = sha256(
-    JSON.stringify([
-      input.text,
-      input.language,
-      input.region === undefined ? 'region-unset' : input.region,
-    ]),
-  );
+  const key = optOutReadingKey(input);
   const hit = liveTextReads().get(key);
   if (hit) return hit.read;
   const read = reader.read(input);

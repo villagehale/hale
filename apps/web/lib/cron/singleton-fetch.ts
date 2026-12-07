@@ -5,6 +5,10 @@ import { PREVIEW_QUEUE_SCHEMA, PROD_QUEUE_SCHEMA, queueSchema } from '~/lib/prev
 /**
  * VIL-535 — claim inbound turns without letting one singleton key stall the queue.
  *
+ * A job inserted with `start_after = now()` is due on the next statement. pg-boss's
+ * own fetch uses a strict `<`, so a kick that fetches in the same timestamp
+ * sees nothing. This claim uses `<=`.
+ *
  * pg-boss 10.4.2's `fetchNextJob` (plans.js) LIMITs a batch, then activates every
  * selected row whose key is unique inside that batch. It does not look at keys that
  * are already `active`. The singleton unique index is
@@ -46,7 +50,7 @@ function nextFreeSql(schema: string): string {
     FROM ${schema}.job j
     WHERE j.name = $1
       AND j.state < 'active'
-      AND j.start_after < now()
+      AND j.start_after <= now()
       AND NOT EXISTS (
         SELECT 1
         FROM ${schema}.job active
@@ -66,7 +70,7 @@ function claimSql(schema: string): string {
       state = 'active',
       started_on = now(),
       retry_count = CASE WHEN j.started_on IS NOT NULL THEN j.retry_count + 1 ELSE j.retry_count END
-    WHERE j.name = $1 AND j.id = $2 AND j.state < 'active' AND j.start_after < now()
+    WHERE j.name = $1 AND j.id = $2 AND j.state < 'active' AND j.start_after <= now()
     RETURNING j.id, j.data
   `;
 }
@@ -122,6 +126,66 @@ export async function fetchSingletonSkippingHeldKeys<T>(
     );
   }
   return { jobs, claimConflicts };
+}
+
+/**
+ * Jobs an inbound kick must not treat as an empty queue.
+ *
+ * An `active` row started in the last few seconds is the peer that won the race
+ * between the webhook's kick and the gate's kick. A `created` / `retry` row due
+ * within two seconds, whose key is not already active, is a job inserted with
+ * `start_after = now()` that a strict `<` would miss. A turn that has already
+ * been running, and a retry parked 15s out, are not in this set: the minute
+ * cron owns those.
+ */
+export async function inboundRaceIds(
+  db: QueueSql,
+  schema: string,
+  queue: string,
+): Promise<string[]> {
+  const safe = assertQueueSchema(schema);
+  const { rows } = await db.executeSql(
+    `SELECT j.id::text AS id
+     FROM ${safe}.job j
+     WHERE j.name = $1
+       AND (
+         (j.state = 'active' AND j.started_on > now() - interval '3 seconds')
+         OR (
+           j.state < 'active'
+           AND j.start_after <= now() + interval '2 seconds'
+           AND NOT EXISTS (
+             SELECT 1
+             FROM ${safe}.job active
+             WHERE active.name = j.name
+               AND active.state = 'active'
+               AND COALESCE(active.singleton_key, '') = COALESCE(j.singleton_key, '')
+           )
+         )
+       )`,
+    [queue],
+  );
+  return rows.map((row) => String(row.id));
+}
+
+/** Which of the raced ids are still active, or still due and unclaimed. */
+export async function inboundRaceStillOpen(
+  db: QueueSql,
+  schema: string,
+  ids: readonly string[],
+): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const safe = assertQueueSchema(schema);
+  const { rows } = await db.executeSql(
+    `SELECT j.id::text AS id
+     FROM ${safe}.job j
+     WHERE j.id::text = ANY($1::text[])
+       AND (
+         j.state = 'active'
+         OR (j.state < 'active' AND j.start_after <= now() + interval '2 seconds')
+       )`,
+    [ids],
+  );
+  return rows.map((row) => String(row.id));
 }
 
 /** Inbound jobs pg-boss would fail or retry on the next `expire()`. */

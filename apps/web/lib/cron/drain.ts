@@ -45,7 +45,7 @@ import { finishLinqIntakeEvent } from '~/lib/channel/linq/intake-event';
 import { type LinqIntakeTurnJob, linqIntakeTurnPayloadSchema } from '~/lib/channel/linq/intake-job';
 import type { LoopMessage } from '~/lib/channel/types';
 import { POLICY_VERSION } from '~/lib/consent';
-import { bindInboundQueue } from '~/lib/cron/singleton-fetch';
+import { bindInboundQueue, inboundRaceIds, inboundRaceStillOpen } from '~/lib/cron/singleton-fetch';
 import { startBoss } from '~/lib/pg-boss-start';
 import { queueSchema } from '~/lib/preview/family-scope';
 
@@ -166,6 +166,13 @@ export interface DrainBoss {
    * /api/cron/queue-maintenance (VIL-535).
    */
   expire(): Promise<number>;
+  /**
+   * Jobs an inbound kick must not treat as an empty queue. With no ids: the
+   * peer that just claimed, or a row due within a couple of seconds. With ids:
+   * which of those are still open. Absent on the test boss, which then returns
+   * on an empty fetch the way it always has.
+   */
+  inboundRace?(queue: string, holding?: readonly string[]): Promise<string[]>;
 }
 
 export interface DrainHandlers {
@@ -742,6 +749,58 @@ function retryIdempotentDb<T>(run: () => Promise<T>): Promise<T> {
   return retryOnceOnConnectionError(run, { includeStatementCancel: true });
 }
 
+/** How long a kick stays open for a peer that already claimed the inbound. */
+const INBOUND_PICKUP_WAIT_MS = 45_000;
+const INBOUND_PICKUP_POLL_MS = 200;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * The gate and the webhook both kick this queue. One claims the job; the other
+ * used to see an empty fetch and return, and the gate then polled for a reply
+ * the peer had not written yet. Stay until that job is claimable or the peer
+ * has finished it. Null when there is nothing to wait for, so an empty queue
+ * is still one fetch. A turn another drain has been running for longer than
+ * the race window is not this wait: the minute cron owns it.
+ */
+async function waitForInboundPeer(
+  deps: DrainDeps,
+  queue: string,
+  deadlineMs: number,
+  batchSize: number,
+): Promise<Array<{ id: string; data: unknown }> | null> {
+  if (!deps.boss.inboundRace) return null;
+  const raced = await deps.boss.inboundRace(queue);
+  if (raced.length === 0) return null;
+  const started = deps.now();
+  const until = Math.min(deadlineMs, started + INBOUND_PICKUP_WAIT_MS);
+  const wallStart = Date.now();
+  console.info(
+    { queue, outstanding: raced.length, waitMs: INBOUND_PICKUP_WAIT_MS },
+    'drain: inbound held',
+  );
+  let open = raced;
+  while (open.length > 0 && deps.now() < until && Date.now() - wallStart < INBOUND_PICKUP_WAIT_MS) {
+    await sleep(INBOUND_PICKUP_POLL_MS);
+    const jobs = await retryIdempotentDb(() => deps.boss.fetch<unknown>(queue, { batchSize }));
+    if (jobs.length > 0) {
+      console.info(
+        { queue, outstanding: open.length, waitMs: deps.now() - started },
+        'drain: inbound pickup wait',
+      );
+      return jobs;
+    }
+    open = await deps.boss.inboundRace(queue, raced);
+  }
+  console.info(
+    { queue, outstanding: open.length, waitMs: deps.now() - started },
+    'drain: inbound pickup wait',
+  );
+  return [];
+}
+
 async function drainQueue(
   deps: DrainDeps,
   queue: string,
@@ -752,10 +811,16 @@ async function drainQueue(
   deadlineMs: number,
   summary: DrainSummary,
   batchSize: number = BATCH_SIZE,
+  waitForPeer = false,
 ): Promise<void> {
   while (deps.now() < deadlineMs) {
-    const jobs = await retryIdempotentDb(() => deps.boss.fetch<unknown>(queue, { batchSize }));
-    if (jobs.length === 0) return;
+    let jobs = await retryIdempotentDb(() => deps.boss.fetch<unknown>(queue, { batchSize }));
+    if (jobs.length === 0) {
+      if (!waitForPeer || summary.processed > 0) return;
+      const claimed = await waitForInboundPeer(deps, queue, deadlineMs, batchSize);
+      if (!claimed || claimed.length === 0) return;
+      jobs = claimed;
+    }
 
     for (const job of jobs) await settleJob(deps, queue, process, job, summary);
   }
@@ -879,10 +944,12 @@ export interface DrainOptions {
  * The injectable core: drain the hot queues under the run's deps. Exposed for
  * tests; the route calls runDrainCron, which builds the real pg-boss deps.
  *
- * Every queue is DECLARED on every run even when only a slice is drained — the
- * declarations are idempotent (`ON CONFLICT DO NOTHING` + a converging update) and the
- * dead-letter target is a foreign key onto the queue table, so a partial declaration is
- * the one way to leave the inbound queue unable to be created at all.
+ * A slice declares only the queues it will fetch. Each declaration is four round
+ * trips and the drain pool is one connection, so declaring the other five queues
+ * sat inside the ~2s before the canary's first fetch. The helper
+ * still creates that queue's own dead letter first, so the inbound foreign key is
+ * satisfied without those other queues. A full run (no slice) still declares every
+ * queue: that is what converges queues that already exist off pg-boss defaults.
  *
  * Every declaration goes through `createQueueWithPolicy` (audit P0-3): an explicit
  * retry policy and a consumed dead letter are the price of a queue existing, and the
@@ -895,48 +962,59 @@ export async function drainHotQueues(
 ): Promise<DrainSummary> {
   const declareQueue: typeof createQueueWithPolicy = (boss, name, spec) =>
     retryIdempotentDb(() => createQueueWithPolicy(boss, name, spec));
-  await declareQueue(deps.boss, EVENTS_QUEUE, {
-    expireInSeconds: HOT_QUEUE_EXPIRE_SECONDS,
-    retry: HOT_QUEUE_RETRY,
-    deadLetter: EVENTS_DLQ,
-  });
-  await declareQueue(deps.boss, ACTIONS_QUEUE, {
-    expireInSeconds: HOT_QUEUE_EXPIRE_SECONDS,
-    retry: HOT_QUEUE_RETRY,
-    deadLetter: ACTIONS_DLQ,
-  });
-  await declareQueue(deps.boss, RERANK_QUEUE, {
-    expireInSeconds: HOT_QUEUE_EXPIRE_SECONDS,
-    retry: HOT_QUEUE_RETRY,
-    deadLetter: RERANK_DLQ,
-  });
+  const slice = options.queues;
+  const wanted = (name: string) => !slice || slice.includes(name);
+  // Only a kicked slice waits out a peer. The minute cron must not sit behind a
+  // turn some other run already holds.
+  const inboundKick = slice?.includes(CHANNEL_MESSAGE_RECEIVED_QUEUE) ?? false;
+  if (wanted(EVENTS_QUEUE))
+    await declareQueue(deps.boss, EVENTS_QUEUE, {
+      expireInSeconds: HOT_QUEUE_EXPIRE_SECONDS,
+      retry: HOT_QUEUE_RETRY,
+      deadLetter: EVENTS_DLQ,
+    });
+  if (wanted(ACTIONS_QUEUE))
+    await declareQueue(deps.boss, ACTIONS_QUEUE, {
+      expireInSeconds: HOT_QUEUE_EXPIRE_SECONDS,
+      retry: HOT_QUEUE_RETRY,
+      deadLetter: ACTIONS_DLQ,
+    });
+  if (wanted(RERANK_QUEUE))
+    await declareQueue(deps.boss, RERANK_QUEUE, {
+      expireInSeconds: HOT_QUEUE_EXPIRE_SECONDS,
+      retry: HOT_QUEUE_RETRY,
+      deadLetter: RERANK_DLQ,
+    });
   // The audit's P0-3 queue itself: the inbound cure's retry arc, because a transient
   // provider blip must never again out-live two zero-second retries and kill a composed
   // brief — and a dead letter whose consumer writes the failed ledger row.
-  await declareQueue(deps.boss, CHANNEL_SEND_QUEUE, {
-    expireInSeconds: HOT_QUEUE_EXPIRE_SECONDS,
-    retry: CHANNEL_SEND_RETRY,
-    deadLetter: CHANNEL_SEND_DLQ,
-  });
+  if (wanted(CHANNEL_SEND_QUEUE))
+    await declareQueue(deps.boss, CHANNEL_SEND_QUEUE, {
+      expireInSeconds: HOT_QUEUE_EXPIRE_SECONDS,
+      retry: CHANNEL_SEND_RETRY,
+      deadLetter: CHANNEL_SEND_DLQ,
+    });
   // Its OWN expiry, not the hot constant. The two are equal today — P1-4 raised the hot
   // expiry to the same platform-wall ceiling that already priced this one — but a deep
   // pass's number answers to its own minutes-long budget (deep-queue.ts) and must not
   // silently follow future hot-lane tuning.
-  await declareQueue(deps.boss, DEEP_RESEARCH_QUEUE, {
-    expireInSeconds: DEEP_RESEARCH_EXPIRE_SECONDS,
-    retry: DEEP_RESEARCH_RETRY,
-    deadLetter: DEEP_RESEARCH_DLQ,
-  });
+  if (wanted(DEEP_RESEARCH_QUEUE))
+    await declareQueue(deps.boss, DEEP_RESEARCH_QUEUE, {
+      expireInSeconds: DEEP_RESEARCH_EXPIRE_SECONDS,
+      retry: DEEP_RESEARCH_RETRY,
+      deadLetter: DEEP_RESEARCH_DLQ,
+    });
   // The one queue with a POLICY. It is a property of the queue rather than of this
   // loop: pg-boss only enforces a singleton key where the policy says to. Declared here
   // as well as by the producer (inbound-deps.ts) so a cold start in either order
   // lands the same queue.
-  await declareQueue(deps.boss, CHANNEL_MESSAGE_RECEIVED_QUEUE, {
-    expireInSeconds: CHANNEL_MESSAGE_RECEIVED_EXPIRE_SECONDS,
-    policy: CHANNEL_MESSAGE_RECEIVED_POLICY,
-    retry: CHANNEL_MESSAGE_RECEIVED_RETRY,
-    deadLetter: CHANNEL_MESSAGE_RECEIVED_DLQ,
-  });
+  if (wanted(CHANNEL_MESSAGE_RECEIVED_QUEUE))
+    await declareQueue(deps.boss, CHANNEL_MESSAGE_RECEIVED_QUEUE, {
+      expireInSeconds: CHANNEL_MESSAGE_RECEIVED_EXPIRE_SECONDS,
+      policy: CHANNEL_MESSAGE_RECEIVED_POLICY,
+      retry: CHANNEL_MESSAGE_RECEIVED_RETRY,
+      deadLetter: CHANNEL_MESSAGE_RECEIVED_DLQ,
+    });
 
   // Before any fetch. An expired active singleton key otherwise makes pg-boss's
   // own fetch return an empty batch for every family (VIL-535).
@@ -945,7 +1023,6 @@ export async function drainHotQueues(
   const deadlineMs = startedMs + WALL_CLOCK_BUDGET_MS;
   const summary: DrainSummary = { processed: 0, failed: 0, dropped: 0, expiredActive };
 
-  const slice = options.queues;
   for (const step of DRAIN_PLAN) {
     if (slice && !slice.includes(step.queue)) continue;
     const budgetMs = 'budgetMs' in step ? step.budgetMs : undefined;
@@ -957,6 +1034,7 @@ export async function drainHotQueues(
       stepDeadlineMs,
       summary,
       'batchSize' in step ? step.batchSize : undefined,
+      inboundKick && step.queue === CHANNEL_MESSAGE_RECEIVED_QUEUE,
     );
   }
 
@@ -1002,6 +1080,10 @@ export function drainBossFrom(boss: PgBoss): DrainBoss {
       await boss.fail(name, id, data);
     },
     expire: () => inbound.expire(),
+    inboundRace: (queue, holding) =>
+      holding
+        ? inboundRaceStillOpen(boss.getDb(), queueSchema(), holding)
+        : inboundRaceIds(boss.getDb(), queueSchema(), queue),
   };
 }
 
@@ -1057,6 +1139,19 @@ export async function runDrainCron(options: DrainOptions = {}): Promise<DrainSum
   const connectionString = process.env.DATABASE_DIRECT_URL ?? process.env.DATABASE_URL;
   if (!connectionString) {
     throw new Error('DATABASE_DIRECT_URL or DATABASE_URL must be set to drain the queue');
+  }
+
+  // The intake graph is the first thing an inbound job runs. Start loading it
+  // now so it overlaps the other imports and the queue declares, instead of
+  // sitting between the claim and the turn. Still dynamic: a static import
+  // pulls the graph into every route that only needs a drain constant, and it
+  // binds routeInboundText before a door test can replace it. The handler
+  // awaits its own import() rather than this promise: a destructured
+  // Promise.all of the two modules is an array to the recipient scan, and it
+  // then follows a locality on that array into a phone send.
+  if (!options.queues || options.queues.includes(CHANNEL_MESSAGE_RECEIVED_QUEUE)) {
+    void import('~/lib/channel/linq/intake-turn');
+    void import('~/lib/channel/linq/deps');
   }
 
   // Lazily imported here, not at module top: upsertFeedRank pulls the village
@@ -1165,10 +1260,6 @@ export async function runDrainCron(options: DrainOptions = {}): Promise<DrainSum
               buildDispatchPorts(db(), { channels, renderer: loopTemplateRenderer }),
             ).then(() => undefined),
           channelMessage: (job) => routeInboundChannelMessage(db(), job),
-          // Loaded when a job arrives. drain.ts is imported for a constant by
-          // routes that never see a Linq turn, and a static import of the door
-          // pulls the intake graph into those routes. It also binds
-          // routeInboundText before a door test can replace it.
           linqIntake: async (job) => {
             const { runPersistedLinqIntake } = await import('~/lib/channel/linq/intake-turn');
             const { linqInboundDeps } = await import('~/lib/channel/linq/deps');
