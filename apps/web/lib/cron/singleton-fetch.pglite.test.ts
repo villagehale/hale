@@ -20,6 +20,7 @@ import {
 import {
   type QueueSql,
   bindInboundQueue,
+  cancelStrandedGateJobs,
   countExpiredActive,
   fetchSingletonSkippingHeldKeys,
   inboundRaceIds,
@@ -649,6 +650,23 @@ describe('a prod-gate canary is claimed only by its deployment', () => {
     expect(result.jobs.map((job) => job.id)).toEqual([parent, hourly]);
     expect(await stateOf(parent)).toBe('active');
     expect(await stateOf(hourly)).toBe('active');
+  });
+
+  it('cancels a canary no deployment claimed, and never a parent job or a fresh canary', async () => {
+    const old = await sendJob({ gate_deployment_id: TARGET }, PARENT_A);
+    const fresh = await sendJob({ gate_deployment_id: TARGET }, PARENT_B);
+    const parent = await sendJob({ n: 1 }, 'cccccccc-cccc-4ccc-8ccc-ccccccccccc3');
+    await db.client.query(
+      "update pgboss.job set created_on = now() - interval '11 minutes' where id = any($1::uuid[])",
+      [[old, parent]],
+    );
+
+    const cancelled = await cancelStrandedGateJobs(boss.getDb(), 'pgboss', QUEUE);
+
+    expect(cancelled).toBe(1);
+    expect(await stateOf(old)).toBe('cancelled');
+    expect(await stateOf(fresh)).toBe('created');
+    expect(await stateOf(parent)).toBe('created');
   });
 
   it('a foreign kick does not wait on the canary, and the target kick does', async () => {

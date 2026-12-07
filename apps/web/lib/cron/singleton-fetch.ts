@@ -233,6 +233,34 @@ export async function countExpiredActive(
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+/** How long a tagged canary job may sit unclaimed before it is dropped. The gate polls
+ * for 20s; its candidate claims the job within seconds or never. */
+export const STRANDED_GATE_JOB_MINUTES = 10;
+
+/**
+ * Cancel a prod-gate job that nobody claimed. Its tag names a deployment that has
+ * since been replaced or gone, so no drain will ever take it, and left alone it counts
+ * as an unfinished inbound job (the ops-daily stall line) for the queue's whole
+ * retention. A parent's job and the hourly canary carry no tag and are never touched.
+ */
+export async function cancelStrandedGateJobs(
+  db: QueueSql,
+  schema: string,
+  queue: string,
+): Promise<number> {
+  const safe = assertQueueSchema(schema);
+  const { rows } = await db.executeSql(
+    `UPDATE ${safe}.job SET state = 'cancelled', completed_on = now()
+     WHERE name = $1
+       AND state < 'active'
+       AND COALESCE(data->>'gate_deployment_id', '') <> ''
+       AND created_on < now() - make_interval(mins => $2::int)
+     RETURNING id`,
+    [queue, STRANDED_GATE_JOB_MINUTES],
+  );
+  return rows.length;
+}
+
 /**
  * The two methods the drain adds on top of pg-boss's own fetch and maintain.
  *
@@ -266,6 +294,13 @@ export function bindInboundQueue(boss: PgBoss): {
       const schema = assertQueueSchema(queueSchema());
       const expiredActive = await countExpiredActive(db, schema, CHANNEL_MESSAGE_RECEIVED_QUEUE);
       await boss.expire();
+      const stranded = await cancelStrandedGateJobs(db, schema, CHANNEL_MESSAGE_RECEIVED_QUEUE);
+      if (stranded > 0) {
+        console.info(
+          { queue: CHANNEL_MESSAGE_RECEIVED_QUEUE, stranded },
+          'drain: cancelled prod-gate canary jobs no deployment claimed',
+        );
+      }
       if (expiredActive > 0) {
         console.error(
           { queue: CHANNEL_MESSAGE_RECEIVED_QUEUE, expiredActive },
