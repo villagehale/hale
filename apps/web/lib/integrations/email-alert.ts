@@ -18,6 +18,7 @@ import {
   type ProactiveSendRequest,
   type ProactiveSendVerdict,
   holdStatus,
+  nextLocalMorning,
   startsBeforeNextLocalMorning,
 } from '~/lib/channel/outbound-gate';
 import {
@@ -1215,7 +1216,7 @@ export async function alertParentForEmail(
           what: notice.text,
           why: 'email_alert',
           sourceUrl: null,
-          worthlessAfter: eventAt,
+          worthlessAfter: eventAt ?? emailNewsWorthlessAfter(receivedAt, input.timeZone),
           parentRequested: false,
           dedupeKey,
           payload: {
@@ -2424,6 +2425,16 @@ function emailEventInstants(kind: ExtractionKind, event: ExtractedEvent): Date[]
     if (at !== null) instants.push(at);
   }
   return instants;
+}
+
+/**
+ * An email with no event time is news about the email itself ("your calendar sent a
+ * reminder this morning", "a booking came in"). Its own date is when it arrived: it is
+ * worth telling the parent through the rest of that day and the next, and stale once the
+ * second local morning after it arrived comes.
+ */
+export function emailNewsWorthlessAfter(receivedAt: Date, timeZone: string): Date {
+  return nextLocalMorning(nextLocalMorning(receivedAt, timeZone), timeZone);
 }
 
 function soonestInstant(instants: readonly Date[]): Date | null {

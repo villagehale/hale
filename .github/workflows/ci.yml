@@ -520,6 +520,9 @@ jobs:
       - name: Proactive decider eval (cached-only)
         run: pnpm --filter @hale/worker eval:proactive-decider
 
+      - name: Proactive decider batch eval (cached-only)
+        run: pnpm --filter @hale/worker eval:proactive-decider-batch
+
       - name: Proactive writer eval (cached-only)
         run: pnpm --filter @hale/worker eval:proactive-writer
 

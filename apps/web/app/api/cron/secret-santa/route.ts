@@ -23,18 +23,22 @@ export const maxDuration = 300;
  * Dark while SECRET_SANTA is `false` or multi-family groups are off. Retention is NOT here:
  * delete-sweep runs it whatever the flag says. Counts only in the response.
  */
-export const GET = cronRoute('secret-santa', async () => {
-  try {
-    if (!secretSantaEnabled() || !linqMultiFamilyGroupsEnabled()) {
-      return NextResponse.json({ ok: true, dark: true }, { status: 200 });
+export const GET = cronRoute(
+  'secret-santa',
+  async () => {
+    try {
+      if (!secretSantaEnabled() || !linqMultiFamilyGroupsEnabled()) {
+        return NextResponse.json({ ok: true, dark: true }, { status: 200 });
+      }
+      const summary = await runSecretSantaSweep(db(), new Date(), {
+        writer: sharedSecretSantaLineWriter(),
+        deliverGroup: deliverShared,
+      });
+      if (summary.draws > 0) console.info(summary, 'cron/secret-santa: swept');
+      return NextResponse.json({ ok: true, ...summary }, { status: 200 });
+    } finally {
+      await flushTelemetry();
     }
-    const summary = await runSecretSantaSweep(db(), new Date(), {
-      writer: sharedSecretSantaLineWriter(),
-      deliverGroup: deliverShared,
-    });
-    if (summary.draws > 0) console.info(summary, 'cron/secret-santa: swept');
-    return NextResponse.json({ ok: true, ...summary }, { status: 200 });
-  } finally {
-    await flushTelemetry();
-  }
-});
+  },
+  { proactive: true },
+);

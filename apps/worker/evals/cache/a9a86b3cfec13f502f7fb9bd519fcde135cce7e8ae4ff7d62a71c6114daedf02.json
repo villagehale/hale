@@ -1,0 +1,21 @@
+{
+  "value": {
+    "item_ids": [
+      "skate"
+    ],
+    "frequency_note": null,
+    "hold_until": null,
+    "frequency_direction": null,
+    "action": "send_now",
+    "reason": "Send the morning skate reminder right before it starts, while dropping past and stale candidates.",
+    "drop_item_ids": [
+      "past-dinner",
+      "haircut-a",
+      "haircut-b",
+      "storytime-1",
+      "storytime-2",
+      "storytime-3"
+    ]
+  },
+  "stopReason": "tool_use"
+}

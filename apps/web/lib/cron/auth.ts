@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { proactiveSendsPaused } from '~/lib/channel/proactive/flag';
 import { stampCronHeartbeat } from '~/lib/cron/heartbeat';
 import { db } from '~/lib/db';
 import { previewCronSkipReason } from '~/lib/preview/family-scope';
@@ -32,6 +33,16 @@ export function requireCronSecret(req: Request): NextResponse | null {
   return null;
 }
 
+export interface CronRouteOptions {
+  /**
+   * The job texts parents or groups on its own clock. While PROACTIVE_SENDS_PAUSED is
+   * exactly `true` its handler does not run: the route answers `skipped: 'sends_paused'`
+   * and still stamps its heartbeat, since a paused job is alive, not dead. Replies to an
+   * inbound text never come through a cron, so the pause never holds one.
+   */
+  proactive?: boolean;
+}
+
 /**
  * The one door every cron route walks through: the secret gate above, the
  * handler, then a `cron_heartbeats` stamp — the dead-man switch's evidence of
@@ -58,10 +69,16 @@ export function requireCronSecret(req: Request): NextResponse | null {
 export function cronRoute(
   name: string,
   handler: (req: Request) => Promise<Response>,
+  options: CronRouteOptions = {},
 ): (req: Request) => Promise<Response> {
   return async (req: Request) => {
     const denied = requireCronSecret(req);
     if (denied) return denied;
+    if (options.proactive === true && proactiveSendsPaused()) {
+      console.info({ cron: name, skipped: 'sends_paused' }, 'cron: proactive sends paused');
+      await stampHeartbeat(name);
+      return NextResponse.json({ ok: true, skipped: 'sends_paused' }, { status: 200 });
+    }
     // Preview shares prod's database: only family-scoped crons with test families
     // and the capture transport run there. No-op off preview.
     const previewSkip = previewCronSkipReason(name);
@@ -70,17 +87,18 @@ export function cronRoute(
       return NextResponse.json({ ok: true, skipped: previewSkip }, { status: 200 });
     }
     const response = await handler(req);
-    try {
-      await stampCronHeartbeat(db(), name);
-    } catch (err) {
-      console.error(
-        'cron heartbeat stamp failed — this cron will read stale on /api/health/crons',
-        {
-          cron: name,
-          err,
-        },
-      );
-    }
+    await stampHeartbeat(name);
     return response;
   };
+}
+
+async function stampHeartbeat(name: string): Promise<void> {
+  try {
+    await stampCronHeartbeat(db(), name);
+  } catch (err) {
+    console.error('cron heartbeat stamp failed — this cron will read stale on /api/health/crons', {
+      cron: name,
+      err,
+    });
+  }
 }

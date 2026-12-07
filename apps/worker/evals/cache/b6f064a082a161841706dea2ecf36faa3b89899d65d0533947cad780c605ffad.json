@@ -1,0 +1,16 @@
+{
+  "value": {
+    "hold_until": null,
+    "drop_item_ids": [
+      "past-dinner"
+    ],
+    "action": "send_now",
+    "reason": "Alert the parent now about the skate starting in seven minutes, while dropping the past holiday dinner.",
+    "item_ids": [
+      "skate"
+    ],
+    "frequency_note": null,
+    "frequency_direction": null
+  },
+  "stopReason": "tool_use"
+}

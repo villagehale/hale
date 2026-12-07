@@ -188,6 +188,12 @@ export interface FollowupWindow {
   latest: Date;
 }
 
+/** The last moment an ask anchored at `anchor` is still inside its window: the instant
+ * {@link windowOf}'s `earliest` passes it. The lane's own age, read from the item's date. */
+export function askableUntil(anchor: Date, maxAgeDays: number): Date {
+  return new Date(anchor.getTime() + maxAgeDays * DAY_MS);
+}
+
 function windowOf(now: Date, minAgeDays: number, maxAgeDays: number): FollowupWindow {
   const earliest = new Date(now.getTime() - maxAgeDays * DAY_MS);
   return {
@@ -461,6 +467,9 @@ async function sendFollowup(
     templateKey: string;
     dedupeKey: string;
     now: Date;
+    /** The item's own anchor plus its window's oldest age: the moment this sweep itself
+     * would stop asking, so a queued ask stops being worth sending then too. */
+    worthlessAfter: Date;
   },
 ): Promise<SendOutcome> {
   if (await deps.dedupeActive(database, input.dedupeKey)) return { status: 'already_claimed' };
@@ -542,7 +551,7 @@ async function sendFollowup(
         what: spoken,
         why: 'followup',
         sourceUrl: null,
-        worthlessAfter: null,
+        worthlessAfter: input.worthlessAfter,
         parentRequested: false,
         dedupeKey: input.dedupeKey,
         payload: {
@@ -704,6 +713,7 @@ async function runIntroFollowups(
           templateKey: 'followup:intro',
           dedupeKey: `followup:intro:${intro.proposalId}:${side.key}`,
           now,
+          worthlessAfter: askableUntil(intro.introducedAt, INTRO_FOLLOWUP_MAX_AGE_DAYS),
         });
         if (!tally(result, outcome)) continue;
 
@@ -779,6 +789,7 @@ async function runActivityFollowups(
           parentUserId: event.parentUserId,
           ask: { kind: 'activity', activity: event.title },
           origin: event.origin,
+          worthlessAfter: askableUntil(event.startsAt, ACTIVITY_FOLLOWUP_MAX_AGE_DAYS),
           // Anchored at the event's own start, so the scan asks "did they say anything
           // about this SINCE it happened" — a mention from before it is a plan, not a
           // report, and suppressing on one would drop the follow-up for every activity
@@ -894,6 +905,7 @@ async function runDaycareFollowups(
           parentUserId: family.parentUserId,
           ask: { kind: 'daycare', provider: subject.provider },
           origin: 'household',
+          worthlessAfter: askableUntil(subject.validFrom, DAYCARE_FOLLOWUP_MAX_AGE_DAYS),
           // Anchored just PAST the moment they told Hale, and the millisecond is
           // load-bearing rather than defensive: the message that created this subject
           // is the one that said "she's at Little Sprouts", and `inboundSince` is

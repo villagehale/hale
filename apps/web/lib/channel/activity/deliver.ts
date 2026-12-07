@@ -2,12 +2,12 @@ import { type Database, schema } from '@hale/db';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { deliverFamilyOutbound, notePermanentSkip } from '~/lib/channel/linq/family-outbound';
 import { withOptOut } from '~/lib/channel/opt-out';
+import type { OptOutForm } from '~/lib/channel/opt-out';
 import {
   type CadenceLane,
   handOffProactive,
   isQueuedForDecider,
 } from '~/lib/channel/proactive/queue';
-import type { OptOutForm } from '~/lib/channel/opt-out';
 import type { refuseUnbackedSend } from '~/lib/channel/reconcile/gate';
 import type { threadProactiveMessage } from '~/lib/channel/thread';
 import type { fulfillCommitment } from '~/lib/commitments/ledger';
@@ -138,9 +138,7 @@ function carriesFact(field: string | null, kind: 'when' | 'price' | 'registratio
  * on 2026-11-09 a live extract put it third, and the date it had opened a page to read
  * never reached the parent.
  */
-export function textSlots<T extends FollowUpPick>(
-  slots: readonly T[],
-): { picks: T[]; held: T[] } {
+export function textSlots<T extends FollowUpPick>(slots: readonly T[]): { picks: T[]; held: T[] } {
   const picks = slots.slice(0, SLOTS_IN_TEXT);
   const held = slots.slice(SLOTS_IN_TEXT);
   const dated = (slot: T) => carriesFact(slot.registration ?? null, 'registration');
@@ -305,6 +303,28 @@ export type FollowUpDeliveryOutcome =
   | { status: 'skipped'; reason: string }
   | { status: 'queued' };
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const CALENDAR_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * When a queued find stops being worth sending, from the picks' own dates. A find whose
+ * every pick names its day is worth sending until a day after the last of them (a day of
+ * slack, so no zone in the Americas sees it expire before its own evening). A find with an
+ * undated pick (a season class, a program) was read live off its page today, and Hale
+ * says live facts only (registration facts are never cached): it is worth sending until
+ * a day after that read, after which the next sweep reads the page again.
+ */
+export function findWorthlessAfter(picks: readonly FollowUpPick[], readAt: Date): Date {
+  const days = picks.map((pick) => CALENDAR_DAY.exec(pick.eventDate?.trim() ?? ''));
+  if (picks.length > 0 && days.every((day) => day !== null)) {
+    const last = Math.max(
+      ...days.map((day) => Date.UTC(Number(day?.[1]), Number(day?.[2]) - 1, Number(day?.[3]))),
+    );
+    return new Date(last + 2 * DAY_MS);
+  }
+  return new Date(readAt.getTime() + DAY_MS);
+}
+
 /**
  * Compose the message, gate it, send it, and close the promise against the row that
  * carried it.
@@ -413,7 +433,7 @@ export async function deliverFollowUp(
         what: message,
         why: 'activity_followup',
         sourceUrl: null,
-        worthlessAfter: null,
+        worthlessAfter: findWorthlessAfter(input.picks, now),
         parentRequested: false,
         dedupeKey: input.dedupeKey,
         payload: { auditVerb: 'activity_followup_sent', fulfillKind: 'activity_followup' },

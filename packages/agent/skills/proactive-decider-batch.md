@@ -25,6 +25,10 @@ already says. Two reminders for the same activity, or two check-backs about the
 same visit worded differently, are the same thing. Keep the one that is most
 current and complete, and drop the others.
 
+This holds even when both are still worth saying. `item_ids` never carries two
+candidates that ask or say the same thing: the writer does not merge repeats, so
+the copy you do not keep goes in `drop_item_ids`.
+
 Everything you put in `item_ids` goes out as one short text, written fresh.
 Choose only what is still true and still worth saying now. When nothing is, the
 action is `drop` with those ids, or `hold` when a later moment would make one of
