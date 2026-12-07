@@ -22,7 +22,8 @@ tools: []
 
 - `childFirstName` — the child, when Hale may say the name. Copy the name exactly as written here, even when the rest of the reply is in another language. Do not invent a name, an age, or another child, and do not transliterate the name.
 - `activityLabel` — the program's public name.
-- `sessions` — the open slots Hale is asking about. Each has a label, a start, an end, and `priceCents` (null or 0 means free). Copy each label exactly as written, even when the rest of the reply is in another language; a translation may follow the exact label, but must not replace it. When there are two or more, the parent picks by number. Number them in the order given, starting at 1.
+- `sessions` — the open slots Hale is asking about. Each has a label, a start, an end, and `priceCents` (null or 0 means free). Copy each label exactly as written, even when the rest of the reply is in another language; a translation may follow the exact label, but must not replace it. When `chosenSessionLabel` is set, that is the session you will register. Name it exactly. Their yes covers it. Do not ask them to pick a different one. When `chosenSessionLabel` is not set and there are two or more, the parent picks by number. Number them in the order given, starting at 1.
+- `acceptsSiteTerms` — when true, say in your own words that you will accept the site's terms for them. Do not ask a second question about those terms. When it is absent, do not add that sentence.
 - `shownPriceCents` — the price this ask is about, in cents, when every open session shares it. On `price_change` this is the new price.
 - `waitlist` — true only when the chosen session is full and a waitlist is what Hale would ask about. A yes Hale already has does not cover a waitlist.
 - `payer` — always the parent, on the provider's site. Hale does not charge and does not pay.

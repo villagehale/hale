@@ -124,4 +124,55 @@ describe('signup approval ask gate', () => {
       ),
     ).toEqual([]);
   });
+
+  it('accepts a draft that names only the session Hale chose', () => {
+    const sessions = [
+      {
+        label: 'Tiny Tumble',
+        startsAt: '2026-12-07T21:00:00.000Z',
+        endsAt: '2026-12-07T22:00:00.000Z',
+        priceCents: 4500,
+        full: false,
+      },
+      {
+        label: 'Saturday Tumble',
+        startsAt: '2026-12-12T14:00:00.000Z',
+        endsAt: '2026-12-12T15:00:00.000Z',
+        priceCents: 6000,
+        full: false,
+      },
+      {
+        label: 'Big Tumble',
+        startsAt: '2026-12-12T16:00:00.000Z',
+        endsAt: '2026-12-12T17:00:00.000Z',
+        priceCents: 8000,
+        full: false,
+      },
+    ];
+    const named = {
+      bubbles: [
+        'I can sign Maya up for Saturday Tumble.',
+        "It's $60, and you'd pay them. I'll accept the site's terms for you.",
+      ],
+      attachLink: true,
+    };
+    expect(
+      signupApprovalAskViolations(named, {
+        ...ASK,
+        activityLabel: 'Tumble',
+        sessions,
+        shownPriceCents: null,
+        chosenSessionLabel: 'Saturday Tumble',
+        acceptsSiteTerms: true,
+      }),
+    ).toEqual([]);
+    expect(
+      signupApprovalAskViolations(named, {
+        ...ASK,
+        activityLabel: 'Tumble',
+        sessions,
+        shownPriceCents: null,
+      }),
+    ).toContain('missing a choice');
+  });
 });

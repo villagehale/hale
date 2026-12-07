@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authorizeSignup } from './authorize';
+import { authorizeSignup, consentForProposed } from './authorize';
 import type { SignupConsentReading } from './consent-reader';
 
 const CONSENT: SignupConsentReading = { verdict: 'consent', sessionId: null };
@@ -147,5 +147,24 @@ describe('authorization gate', () => {
         busy: [],
       }).ok,
     ).toBe(true);
+  });
+});
+
+describe('consent for the session Hale named', () => {
+  it('binds a bare yes to the proposed session', () => {
+    expect(consentForProposed(CONSENT, 'sat-tumble')).toEqual({
+      verdict: 'consent',
+      sessionId: 'sat-tumble',
+    });
+  });
+
+  it('keeps a session the parent named', () => {
+    expect(consentForProposed(consentFor('tue-1630'), 'sat-tumble')).toEqual(
+      consentFor('tue-1630'),
+    );
+  });
+
+  it('leaves a yes unchanged when nothing was proposed', () => {
+    expect(consentForProposed(CONSENT, null)).toEqual(CONSENT);
   });
 });

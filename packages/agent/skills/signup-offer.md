@@ -20,7 +20,10 @@ tools: []
 
 - Write from these facts only. Do not invent a class, a time, a price, or a page.
 - Do not use a stock sentence, a template, or a slogan. Say what Hale saw, in your own words, and ask whether they want Hale to try signing them up.
-- Say Hale will stop at checkout and will not pay, type a password, or accept a waiver.
+- Say Hale will stop at checkout and will not pay or type a password.
+- When `acceptsSiteTerms` is true, say in your own words that their yes means you will accept the site's terms for them. Do not ask a second question. Do not say you will refuse those terms.
+- When `acceptsSiteTerms` is not set, say Hale will not accept a waiver.
+- When `chosenSessionLabel` is set, name that session as the one the yes covers. Do not ask them to pick among the others.
 - Do not tell the parent which word to reply with.
 - Do not say anything is booked, reserved, or paid.
 - Be short: one or two sentences, warm and plain. No jargon such as offer ids or reason codes.

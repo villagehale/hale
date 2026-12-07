@@ -5,6 +5,7 @@ import type { SignupSession } from '../types';
 
 import { type AutoRunState, PARKED_PHASES, type ParkedPhase, autoActionAudit } from './flow';
 import { MEMORY_FIELDS, type MemoryField } from './memory';
+import type { PageFieldAsk } from './page-fit';
 
 export interface PersistedAuto {
   state: AutoRunState;
@@ -58,6 +59,11 @@ export function parsePersistedAuto(value: unknown): PersistedAuto | null {
     (MEMORY_FIELDS as readonly string[]).includes(row.pendingField)
       ? (row.pendingField as MemoryField)
       : null;
+  const askedPageKeys = Array.isArray(row.askedPageKeys)
+    ? row.askedPageKeys.filter(
+        (item): item is string => typeof item === 'string' && item.length > 0,
+      )
+    : [];
   return {
     required,
     state: {
@@ -65,7 +71,11 @@ export function parsePersistedAuto(value: unknown): PersistedAuto | null {
       parentSaidYes: row.parentSaidYes === true,
       accountLinkSent: row.accountLinkSent === true,
       pendingField: pending,
+      pendingPageField: parsePageField(row.pendingPageField),
       asked,
+      askedPageKeys,
+      pageQueue: parsePageQueue(row.pageQueue),
+      accountUsername: typeof row.accountUsername === 'string' ? row.accountUsername : null,
       actions,
       captcha,
       hasStoredLogin: row.hasStoredLogin === true,
@@ -73,6 +83,22 @@ export function parsePersistedAuto(value: unknown): PersistedAuto | null {
         row.verifyChannel === 'email' || row.verifyChannel === 'sms' ? row.verifyChannel : null,
     },
   };
+}
+
+function parsePageField(value: unknown): PageFieldAsk | null {
+  if (!value || typeof value !== 'object') return null;
+  const row = value as Record<string, unknown>;
+  if (typeof row.key !== 'string' || typeof row.label !== 'string') return null;
+  if (!row.key.trim() || !row.label.trim()) return null;
+  return { key: row.key, label: row.label };
+}
+
+function parsePageQueue(value: unknown): PageFieldAsk[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    const parsed = parsePageField(item);
+    return parsed ? [parsed] : [];
+  });
 }
 
 export function persistedRecord(

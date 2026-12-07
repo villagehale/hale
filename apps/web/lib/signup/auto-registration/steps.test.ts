@@ -7,6 +7,7 @@ import { storeGeneratedAccount } from './account';
 import { emptyCaptcha, noteCaptcha, solverDecision } from './captcha';
 import { advance, autoActionAudit, decideAutoStep, freshAutoRun, parentActionsCount } from './flow';
 import { blankMemory, isKnown, nextAsk, remember, requiredFromPage } from './memory';
+import { accountUsernameFor } from './page-fit';
 import { readGmailVerification } from './verify-gmail';
 import {
   chooseVerifyChannel,
@@ -383,5 +384,45 @@ describe('account password', () => {
     expect(stored).toEqual({ ok: true });
     expect(saved.startsWith('A1!')).toBe(true);
     expect(saved).not.toContain(' ');
+  });
+});
+
+describe('ask once for a page field', () => {
+  it('asks for the parent gender, then continues with the saved answer', () => {
+    const gap = { key: 'parent_gender', label: 'Parent/guardian Gender' };
+    const memory = complete();
+    const first = decideAutoStep({
+      state: freshAutoRun({ pageQueue: [gap], accountUsername: 'testparent0000' }),
+      memory,
+      required: ALL,
+      alreadyApproved: true,
+    });
+    expect(first.effect).toEqual({ type: 'ask_page_field', field: gap });
+    const answered = advance(first.state, {
+      type: 'page_field_answered',
+      key: gap.key,
+      stillMissing: false,
+      memory: { ...memory, pageAnswers: { parent_gender: 'woman' } },
+      required: ALL,
+    });
+    expect(answered.effect).toEqual({ type: 'create_account' });
+    expect(answered.state.accountUsername).toBe('testparent0000');
+    const again = decideAutoStep({
+      state: answered.state,
+      memory: { ...memory, pageAnswers: { parent_gender: 'woman' } },
+      required: ALL,
+      alreadyApproved: true,
+    });
+    expect(again.effect.type).not.toBe('ask_page_field');
+  });
+
+  it('keeps the family email when the page states no username rule', () => {
+    expect(
+      accountUsernameFor({
+        html: '<p>Email</p>',
+        email: 'parent@example.com',
+        parentName: 'Test Parent',
+      }),
+    ).toBeNull();
   });
 });

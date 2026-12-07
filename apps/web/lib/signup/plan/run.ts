@@ -1622,6 +1622,7 @@ async function runOnePlan(
       const bubble = await (deps.fieldAskWrite ?? writeFieldAsk)(() => defaultAskClient(), {
         field: prepared.field,
         language,
+        ...(prepared.label ? { label: prepared.label } : {}),
       });
       await savePersistedAuto(database, {
         offerId: plan.offerId,

@@ -39,7 +39,7 @@ export function echoOfferWriter(): SignupOfferWriter & { facts: SignupOfferFacts
     facts,
     async write(input) {
       facts.push(input);
-      const session = input.sessions[0]?.label ?? 'session';
+      const session = input.chosenSessionLabel ?? input.sessions[0]?.label ?? 'session';
       return `From the ${input.source}: ${session} at ${input.registrationUrl} — want me to try?`;
     },
   };

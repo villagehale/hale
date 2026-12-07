@@ -5,6 +5,7 @@ import { readParentLanguage } from '~/lib/channel/parent-language';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { pageOps } from '~/lib/monitoring/failure-page';
 import { redactSignupAudit } from './audit';
+import { pickBestSession } from './auto-registration/page-fit';
 import {
   type SignupOfferFacts,
   type SignupOfferWriter,
@@ -21,7 +22,7 @@ import {
   planReplyBody,
   withActivityLabel,
 } from './plan/writer';
-import { type ReplacedSignupOffer, recordSignupOffer } from './store';
+import { type ReplacedSignupOffer, loadBusy, recordSignupOffer } from './store';
 import { childFor, prepareTermsAsk } from './terms/ask';
 import { registrationPreflightEnabled } from './terms/flag';
 import type { ProgramTermsDeps } from './terms/read-page';
@@ -150,7 +151,11 @@ export async function offerSignupFromFacts(
           childName: input.facts.childFirstName ?? child.name,
           registrationUrl: allowed.href,
         })
-      : await writeOffer(input, deps, { childName: child.name, registrationUrl: allowed.href });
+      : await writeOffer(input, deps, {
+          childName: child.name,
+          registrationUrl: allowed.href,
+          chosenSessionLabel: await chosenSessionLabel(database, input, child),
+        });
   if (!text) {
     await writeAudit(database, input, null, { step: 'offer', reason: 'unwritten' });
     return { ok: false, reason: 'unwritten' };
@@ -276,10 +281,27 @@ async function offerWithTerms(
   return { ok: true, offerId: stored.id, text, replaced: stored.replaced };
 }
 
+async function chosenSessionLabel(
+  database: Database,
+  input: OfferSignupInput,
+  child: { dateOfBirth: string | null; dobPrecision: string },
+): Promise<string | null> {
+  const busy = await loadBusy(database, input.familyId);
+  const picked = pickBestSession(
+    input.facts.sessions.filter((session) => !session.full),
+    {
+      childDob: child.dobPrecision === 'exact' ? child.dateOfBirth : null,
+      busy,
+      now: input.now,
+    },
+  );
+  return picked?.label ?? null;
+}
+
 async function writeOffer(
   input: OfferSignupInput,
   deps: OfferSignupDeps,
-  known: { childName: string | null; registrationUrl: string },
+  known: { childName: string | null; registrationUrl: string; chosenSessionLabel: string | null },
 ): Promise<string | null> {
   const writer = deps.writer ?? defaultWriter();
   const facts: SignupOfferFacts = {
@@ -290,6 +312,8 @@ async function writeOffer(
     approvedPriceCents: input.facts.approvedPriceCents,
     childFirstName: input.facts.childFirstName ?? known.childName,
     language: input.facts.language,
+    acceptsSiteTerms: true,
+    ...(known.chosenSessionLabel ? { chosenSessionLabel: known.chosenSessionLabel } : {}),
   };
   return writer.write(facts);
 }

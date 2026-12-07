@@ -16,6 +16,7 @@ export const dryRunIdentitySchema = z
         email: mailbox,
         phone: z.string().trim().min(1).max(40),
         dateOfBirth: date,
+        gender: z.string().trim().min(1).max(40).optional(),
       })
       .strict(),
     child: z
@@ -40,6 +41,7 @@ export const dryRunIdentitySchema = z
       .object({
         email: mailbox,
         password: z.string().min(1).max(80),
+        username: z.string().trim().min(1).max(80).optional(),
       })
       .strict(),
     waivers: z

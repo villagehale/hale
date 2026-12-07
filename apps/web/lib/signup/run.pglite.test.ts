@@ -927,6 +927,7 @@ describe('authorized signup runner', () => {
         };
       },
     };
+    let start: { chosenSessionLabel: string | null; acceptsSiteTerms: boolean } | null = null;
     const result = await runAuthorizedSignup(
       db.database,
       {
@@ -940,8 +941,12 @@ describe('authorized signup runner', () => {
       {
         browser,
         approvalAsk: {
-          write: async () => {
+          write: async (input) => {
             order.push('write-start');
+            start = {
+              chosenSessionLabel: input.chosenSessionLabel ?? null,
+              acceptsSiteTerms: input.acceptsSiteTerms === true,
+            };
             return { bubbles: ["I'm filling in the form for Ada now."], attachLink: false };
           },
         },
@@ -951,6 +956,7 @@ describe('authorized signup runner', () => {
       },
     );
     expect(result.outcome).toBe('completed');
+    expect(start).toEqual({ chosenSessionLabel: 'Tue 4:30', acceptsSiteTerms: true });
     expect(order.indexOf('snapshot')).toBeLessThan(order.indexOf('announce'));
     expect(order.indexOf('announce')).toBeLessThan(order.indexOf('select'));
     expect(order.indexOf('announce')).toBeLessThan(order.indexOf('fill'));
@@ -981,7 +987,12 @@ describe('authorized signup runner', () => {
       phoneE164Hash: phoneBlindIndex(phone),
       verifiedAt: new Date(NOW.getTime() - 86_400_000),
     });
-    const facts: { moment: string; shownPriceCents: number | null }[] = [];
+    const facts: {
+      moment: string;
+      shownPriceCents: number | null;
+      chosenSessionLabel: string | null;
+      acceptsSiteTerms: boolean;
+    }[] = [];
     const sent: { body: string; providerMessageId: string }[] = [];
     let n = 0;
     const { browser, calls } = browserFor({ ...SAFE, priceCents: [5500] });
@@ -999,7 +1010,12 @@ describe('authorized signup runner', () => {
         browser,
         approvalAsk: {
           write: async (input) => {
-            facts.push({ moment: input.moment, shownPriceCents: input.shownPriceCents });
+            facts.push({
+              moment: input.moment,
+              shownPriceCents: input.shownPriceCents,
+              chosenSessionLabel: input.chosenSessionLabel ?? null,
+              acceptsSiteTerms: input.acceptsSiteTerms === true,
+            });
             if (input.moment !== 'price_change') return null;
             return {
               bubbles: ['Tue 4:30 is $55.00 now.', 'Want me to fill it out for Ada?'],
@@ -1008,7 +1024,12 @@ describe('authorized signup runner', () => {
           },
         },
         announce: async () => {
-          facts.push({ moment: 'announced', shownPriceCents: null });
+          facts.push({
+            moment: 'announced',
+            shownPriceCents: null,
+            chosenSessionLabel: null,
+            acceptsSiteTerms: false,
+          });
         },
         transport: {
           async send(input) {
@@ -1023,7 +1044,14 @@ describe('authorized signup runner', () => {
     expect(result).toMatchObject({ outcome: 'price_change', reply: null, deliverOnThread: false });
     expect(result.unsent).toBeUndefined();
     expect(calls).toMatchObject({ opened: 1, submitted: 0 });
-    expect(facts).toEqual([{ moment: 'price_change', shownPriceCents: 5500 }]);
+    expect(facts).toEqual([
+      {
+        moment: 'price_change',
+        shownPriceCents: 5500,
+        chosenSessionLabel: 'Tue 4:30',
+        acceptsSiteTerms: true,
+      },
+    ]);
     expect(sent.map((item) => item.body)).toEqual([
       'Tue 4:30 is $55.00 now.',
       'Want me to fill it out for Ada?',

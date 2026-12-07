@@ -51,6 +51,8 @@ export interface SignupIdentity {
   allergyNotes?: string | null;
   /** Null: never asked. False: declined. True: the form may be ticked. */
   waiverAccepted?: boolean | null;
+  /** Page fields the parent already answered. Absent when there are none. */
+  pageAnswers?: Readonly<Record<string, string>>;
 }
 
 export type FieldSlot =

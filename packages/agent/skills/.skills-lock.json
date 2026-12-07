@@ -41,7 +41,7 @@
   },
   "auto-registration-browser-use-dry-run.md": {
     "file": "auto-registration-browser-use-dry-run.md",
-    "sha256": "b09fca5fca89e490bbb803ca17ca98384b5dec5cd518dce0ba4e769d1795ddef"
+    "sha256": "d26d87420597e22c6d50e368ff852148849182c0c55423772354e561f8b37aef"
   },
   "autonomy-notice.md": {
     "file": "autonomy-notice.md",
@@ -101,7 +101,7 @@
   },
   "browser-use-signup-fill.md": {
     "file": "browser-use-signup-fill.md",
-    "sha256": "2bc533439ab3b68d5ccbc993026f02e5caa8fa40cbbd00b8c2f1229301b7c96b"
+    "sha256": "de13d02840143acd5f5d0b61de145973399eb9037cc2807f82caeddcb2cc62c4"
   },
   "browser-use-signup.md": {
     "file": "browser-use-signup.md",
@@ -849,7 +849,7 @@
   },
   "signup-approval-ask.md": {
     "file": "signup-approval-ask.md",
-    "sha256": "5c903d192491b781f22639e8aa805c76748c69443f4db1e967d5ee6627f7307c"
+    "sha256": "309a566167d0ad83a05baa2341b3334788ebb99fab29ea4e335401ef1455a5ac"
   },
   "signup-consent.md": {
     "file": "signup-consent.md",
@@ -861,11 +861,11 @@
   },
   "signup-field-ask.md": {
     "file": "signup-field-ask.md",
-    "sha256": "ec034958fcbbef3c20109b5181f72ad1fcee21bfe79bf1d280ce29618b7c5fc7"
+    "sha256": "db07251531c8283f9a29b61c03c132670ac2a2235cf68aa02b6d71b766f74f96"
   },
   "signup-field-read.md": {
     "file": "signup-field-read.md",
-    "sha256": "3a182ced60de147d841f8c42f66aa84e63bda64dcf0a7975bc85e6ccf3d7f9ea"
+    "sha256": "a68380bfae2499f3721ee8a0ccce66052239514f8d6963fe4aa6bc5bb7ac4b2c"
   },
   "signup-mismatch-read.md": {
     "file": "signup-mismatch-read.md",
@@ -877,7 +877,7 @@
   },
   "signup-offer.md": {
     "file": "signup-offer.md",
-    "sha256": "e2e870f2d2e42df1668815156e15d1052c164436383ad1e299c938b04b69b820"
+    "sha256": "21e5d2ce5f03698ba7205502b839f4bdec6f38c3f2dab88b2d13e879ca310262"
   },
   "signup-outcome-reply.md": {
     "file": "signup-outcome-reply.md",

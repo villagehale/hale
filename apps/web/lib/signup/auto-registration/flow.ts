@@ -1,6 +1,7 @@
 import type { CaptchaNote, CaptchaVendor } from './captcha';
 import { emptyCaptcha } from './captcha';
 import { type FamilyMemory, type MemoryField, nextAsk } from './memory';
+import type { PageFieldAsk } from './page-fit';
 
 export const PARENT_ACTION_TYPES = [
   'yes',
@@ -31,7 +32,13 @@ export interface AutoRunState {
   parentSaidYes: boolean;
   accountLinkSent: boolean;
   pendingField: MemoryField | null;
+  pendingPageField: PageFieldAsk | null;
   asked: MemoryField[];
+  askedPageKeys: string[];
+  /** Required page fields Hale has not stored yet. */
+  pageQueue: PageFieldAsk[];
+  /** A username the site's rule required. Null keeps the email. */
+  accountUsername: string | null;
   actions: ParentActionType[];
   captcha: CaptchaNote;
   hasStoredLogin: boolean;
@@ -41,6 +48,7 @@ export interface AutoRunState {
 export type AutoEffect =
   | { type: 'needs_yes' }
   | { type: 'ask_field'; field: MemoryField }
+  | { type: 'ask_page_field'; field: PageFieldAsk }
   | { type: 'create_account' }
   | { type: 'send_account_link' }
   | { type: 'register' }
@@ -57,6 +65,13 @@ export type AutoEvent =
   | {
       type: 'field_answered';
       field: MemoryField;
+      stillMissing: boolean;
+      memory: FamilyMemory;
+      required: readonly MemoryField[];
+    }
+  | {
+      type: 'page_field_answered';
+      key: string;
       stillMissing: boolean;
       memory: FamilyMemory;
       required: readonly MemoryField[];
@@ -84,13 +99,21 @@ export type AutoEvent =
    */
   | { type: 'code_relayed' };
 
-export function freshAutoRun(input?: { hasStoredLogin?: boolean }): AutoRunState {
+export function freshAutoRun(input?: {
+  hasStoredLogin?: boolean;
+  pageQueue?: PageFieldAsk[];
+  accountUsername?: string | null;
+}): AutoRunState {
   return {
     phase: 'ready',
     parentSaidYes: false,
     accountLinkSent: false,
     pendingField: null,
+    pendingPageField: null,
     asked: [],
+    askedPageKeys: [],
+    pageQueue: input?.pageQueue ?? [],
+    accountUsername: input?.accountUsername ?? null,
     actions: [],
     captcha: emptyCaptcha(),
     hasStoredLogin: input?.hasStoredLogin === true,
@@ -118,6 +141,65 @@ export function autoActionAudit(state: AutoRunState): Record<string, unknown> {
 
 function withAction(state: AutoRunState, action: ParentActionType): AutoRunState {
   return { ...state, actions: [...state.actions, action] };
+}
+
+function nextQueued(
+  state: AutoRunState,
+  known: Readonly<Record<string, string>>,
+): PageFieldAsk | null {
+  for (const gap of state.pageQueue) {
+    if (known[gap.key]?.trim()) continue;
+    if (state.askedPageKeys.includes(gap.key)) continue;
+    return gap;
+  }
+  return null;
+}
+
+function askPage(
+  state: AutoRunState,
+  field: PageFieldAsk,
+): { state: AutoRunState; effect: AutoEffect } {
+  return {
+    state: {
+      ...state,
+      phase: 'awaiting_field',
+      pendingField: null,
+      pendingPageField: field,
+      askedPageKeys: state.askedPageKeys.includes(field.key)
+        ? state.askedPageKeys
+        : [...state.askedPageKeys, field.key],
+    },
+    effect: { type: 'ask_page_field', field },
+  };
+}
+
+function afterKnown(
+  state: AutoRunState,
+  memory: FamilyMemory,
+  required: readonly MemoryField[],
+): { state: AutoRunState; effect: AutoEffect } {
+  const gap = nextAsk(memory, required, state.asked);
+  if (gap) {
+    return {
+      state: {
+        ...state,
+        phase: 'awaiting_field',
+        pendingField: gap,
+        pendingPageField: null,
+        asked: [...state.asked, gap],
+      },
+      effect: { type: 'ask_field', field: gap },
+    };
+  }
+  const page = nextQueued(state, memory.pageAnswers ?? {});
+  if (page) return askPage(state, page);
+  if (!state.parentSaidYes) {
+    return {
+      state: { ...state, phase: 'ready', pendingField: null, pendingPageField: null },
+      effect: { type: 'needs_yes' },
+    };
+  }
+  return continueAfterYes({ ...state, pendingField: null, pendingPageField: null });
 }
 
 function continueAfterYes(state: AutoRunState): { state: AutoRunState; effect: AutoEffect } {
@@ -159,28 +241,15 @@ export function advance(
       ) {
         return { state, effect: { type: 'none' } };
       }
-      const gap = nextAsk(event.memory, event.required, state.asked);
-      if (gap) {
-        return {
-          state: {
-            ...state,
-            phase: 'awaiting_field',
-            pendingField: gap,
-            asked: [...state.asked, gap],
-          },
-          effect: { type: 'ask_field', field: gap },
-        };
-      }
-      if (!state.parentSaidYes)
-        return {
-          state: { ...state, phase: 'ready', pendingField: null },
-          effect: { type: 'needs_yes' },
-        };
-      return continueAfterYes({ ...state, pendingField: null });
+      return afterKnown(state, event.memory, event.required);
     }
     case 'parent_yes': {
-      if (state.parentSaidYes) return continueAfterYes(state);
-      return continueAfterYes(withAction({ ...state, parentSaidYes: true }, 'yes'));
+      const noted = state.parentSaidYes
+        ? state
+        : withAction({ ...state, parentSaidYes: true }, 'yes');
+      const page = nextQueued(noted, {});
+      if (page) return askPage(noted, page);
+      return continueAfterYes(noted);
     }
     case 'field_answered': {
       const noted = withAction({ ...state, pendingField: null }, 'field_answer');
@@ -190,21 +259,24 @@ export function advance(
           effect: { type: 'walkthrough', reason: 'field_unfilled' },
         };
       }
-      const gap = nextAsk(event.memory, event.required, noted.asked);
-      if (gap) {
+      return afterKnown(noted, event.memory, event.required);
+    }
+    case 'page_field_answered': {
+      const noted = withAction(
+        {
+          ...state,
+          pendingPageField: null,
+          pageQueue: state.pageQueue.filter((gap) => gap.key !== event.key),
+        },
+        'field_answer',
+      );
+      if (event.stillMissing) {
         return {
-          state: {
-            ...noted,
-            phase: 'awaiting_field',
-            pendingField: gap,
-            asked: [...noted.asked, gap],
-          },
-          effect: { type: 'ask_field', field: gap },
+          state: { ...noted, phase: 'walkthrough' },
+          effect: { type: 'walkthrough', reason: 'field_unfilled' },
         };
       }
-      if (!noted.parentSaidYes)
-        return { state: { ...noted, phase: 'ready' }, effect: { type: 'needs_yes' } };
-      return continueAfterYes(noted);
+      return afterKnown(noted, event.memory, event.required);
     }
     case 'account_stored':
       return {

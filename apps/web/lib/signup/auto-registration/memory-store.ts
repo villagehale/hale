@@ -1,6 +1,8 @@
 import { type Database, schema } from '@hale/db';
 import { and, eq, isNull } from 'drizzle-orm';
 import { decryptString, encryptString } from '~/lib/crypto/string-cipher';
+import { writeFact } from '~/lib/memory/facts';
+import { signupPageAnswers } from '~/lib/memory/store';
 
 import {
   type EmergencyContact,
@@ -90,7 +92,46 @@ export async function loadFamilyMemory(
       relationship: emergency.relationship,
     };
   }
+  memory.pageAnswers = await signupPageAnswers(database, {
+    familyId: input.familyId,
+    readerUserId: input.parentUserId,
+  });
   return memory;
+}
+
+const SIGNUP_FACT_PREFIX = 'signup_field:';
+
+/** A page field the parent answered once. Family-wide, so the next run does not ask. */
+export async function rememberSignupFact(
+  database: Database,
+  input: {
+    familyId: string;
+    parentUserId: string;
+    key: string;
+    text: string;
+    now: Date;
+    childId: string;
+  },
+): Promise<FamilyMemory> {
+  const text = input.text.trim();
+  const key = input.key.trim();
+  if (text && /^[a-z0-9_]+$/.test(key)) {
+    await writeFact(database, {
+      familyId: input.familyId,
+      childId: null,
+      factType: 'logistic',
+      factKey: `${SIGNUP_FACT_PREFIX}${key}`,
+      factValue: { text },
+      confidence: 1,
+      inferredBy: 'signup-field-read',
+      heard: { in: 'family', userId: input.parentUserId },
+      validFrom: input.now,
+      memoryKind: 'lasting',
+      memorySource: 'parent_message',
+      sourcedAt: input.now,
+    });
+  }
+  return loadFamilyMemory(database, input);
 }
 
 export async function rememberFamilyField(

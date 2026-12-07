@@ -117,6 +117,7 @@ function factsOf(body: unknown): {
   verification_code: string | null;
   verification_channel: string | null;
   captcha_solved: boolean;
+  site_terms?: string;
 } {
   const task = (body as { task: string }).task;
   const match = task.match(/```json\n([\s\S]*?)\n```/);
@@ -630,6 +631,111 @@ describe('solver switch', () => {
       (signupFetch.requests[1]?.body as { browserSettings?: Record<string, unknown> } | undefined)
         ?.browserSettings,
     ).not.toHaveProperty('solveCaptchas');
+  });
+});
+
+function page(name: string): string {
+  return readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
+}
+
+function resumeRoutes(detail: string) {
+  return {
+    'POST /runs': [
+      { body: { id: RUN, sessionId: SESSION } },
+      { body: { id: RUN_2, sessionId: SESSION } },
+    ],
+    [`GET /runs/${RUN}/status`]: { body: { status: 'completed' } },
+    [`GET /runs/${RUN_2}/status`]: { body: { status: 'completed' } },
+    [`GET /runs/${RUN}/events`]: { body: readyEvents() },
+    [`GET /runs/${RUN_2}/events`]: { body: { events: [], nextAfter: null } },
+    [`GET /runs/${RUN}`]: {
+      body: {
+        id: RUN,
+        status: 'completed',
+        output: dryOutput({ outcome: 'missing_field', detail, steps: [detail] }),
+      },
+    },
+    [`GET /runs/${RUN_2}`]: {
+      body: { id: RUN_2, status: 'completed', output: dryOutput({ steps: ['Checkout'] }) },
+    },
+    [`GET /browsers/${BROWSER}`]: { body: { id: BROWSER, cdpUrl: CDP, solveCaptchas: true } },
+    [`PATCH /browsers/${BROWSER}`]: { body: { status: 'stopped' } },
+    [`GET /sessions/${SESSION}/cost`]: { body: costBody('1.000000') },
+  };
+}
+
+describe('recorded missing fields', () => {
+  it('tells the agent the parent yes covers site terms, without naming the boxes', async () => {
+    const { requests, run } = harness(baseRoutes(dryOutput()));
+    const result = await run({ pageHtml: page('denver-activenet-terms.html') });
+    expect(result.state).toBe('reached_payment');
+    const facts = factsOf(posts(requests)[0]?.body);
+    expect(facts.site_terms).toBe('accepted');
+    expect(facts.fields).toContainEqual({ kind: 'checkbox', name: 'waiver_terms', value: 'yes' });
+    const names = facts.fields.map((field) => field.name);
+    expect(names).not.toContain('I agree to the Denver Terms of Use');
+    expect(names).not.toContain('I agree to the Active Network Terms and Privacy Policy');
+    expect(posts(requests)).toHaveLength(1);
+  });
+
+  it('pauses for a parent gender, then resumes with the answer', async () => {
+    const paused = harness(baseRoutes(dryOutput({ outcome: 'missing_field', detail: 'Gender' })));
+    const waiting = await paused.run();
+    expect(waiting.state).toBe('awaiting_field');
+    expect(waiting.detail).toBe('Gender');
+    expect(posts(paused.requests)).toHaveLength(1);
+
+    const { requests, run } = harness(resumeRoutes('Gender'));
+    const result = await run(
+      {},
+      {
+        readField: async (ask) => {
+          expect(ask.key).toBe('parent_gender');
+          return 'woman';
+        },
+      },
+    );
+    expect(result.state).toBe('reached_payment');
+    expect(factsOf(posts(requests)[1]?.body).fields).toContainEqual({
+      kind: 'radio',
+      name: 'parent_gender',
+      value: 'woman',
+    });
+  });
+
+  it('generates a username when the site rejects an email and keeps it for the resume', async () => {
+    const seen: string[] = [];
+    const { requests, run } = harness(resumeRoutes('User Name must contain letters and numbers.'));
+    const result = await run(
+      { random: () => Buffer.alloc(4, 0) },
+      {
+        onUsername: (username) => {
+          seen.push(username);
+        },
+      },
+    );
+    expect(result.state).toBe('reached_payment');
+    expect(result.accountUsername).toBe('testparent0000');
+    expect(seen).toEqual(['testparent0000']);
+    const second = factsOf(posts(requests)[1]?.body).fields.find(
+      (field) => field.name === 'account_username',
+    );
+    expect(second?.value).toBe('testparent0000');
+    expect(JSON.stringify(result.steps)).not.toContain('testparent0000');
+  });
+
+  it('names the calendar-fitting session on the first task', async () => {
+    const { requests, run } = harness(baseRoutes(dryOutput()));
+    const result = await run({
+      pageHtml: page('boulder-amilia-sessions.html'),
+      busy: [{ startsAt: '2026-12-07T21:00:00.000Z', endsAt: '2026-12-07T22:00:00.000Z' }],
+    });
+    expect(result.state).toBe('reached_payment');
+    expect(factsOf(posts(requests)[0]?.body).fields).toContainEqual({
+      kind: 'text',
+      name: 'class_session',
+      value: 'Saturday Tumble',
+    });
   });
 });
 
