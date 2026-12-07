@@ -1,5 +1,6 @@
 import type { AgentClient } from '@hale/agent';
 import { type Database, householdFamilyEvent, schema } from '@hale/db';
+import { isEnabled } from '@hale/flags';
 import {
   and,
   asc,
@@ -59,6 +60,11 @@ import {
   buildOutboundGatePorts,
 } from '~/lib/channel/outbound-gate';
 import { createOutboundTransport, previewCaptureLine } from '~/lib/channel/outbound-transport';
+import {
+  CRON_SWEEP_CLIENT_OPTIONS,
+  budgetedAnthropic,
+  modelConfigured,
+} from '~/lib/pipeline/client';
 import { readParentLanguage } from '~/lib/channel/parent-language';
 import {
   CONTENT_CLASSES,
@@ -78,7 +84,6 @@ import { fulfillCommitment } from '~/lib/commitments/ledger';
 import { MAX_FAMILIES_PER_RUN } from '~/lib/cron/families';
 import { dayKeyOf } from '~/lib/format/datetime';
 import { isWithinQuietHours } from '~/lib/loop/prefs';
-import { voiceClient } from '~/lib/loop/voice/compose';
 import { type OpsPage, pageOps } from '~/lib/monitoring/failure-page';
 import { postOpsSlack } from '~/lib/monitoring/ops-slack';
 import {
@@ -240,9 +245,23 @@ export interface ProactiveReviewDeps {
   fetch?: typeof fetch;
 }
 
+/**
+ * The hourly review is a cron (`maxDuration` 300). It must not share the
+ * 30s SMS-lane budget on `voiceClient`. Gemini's client maps
+ * AbortSignal.timeout to APIConnectionTimeoutError, so a review that
+ * outlasts 30s on yul1 looks like a connection failure and the items
+ * stay queued. Inbound SMS composition stays on the 30s client.
+ */
+export const PROACTIVE_REVIEW_CLIENT_OPTIONS = CRON_SWEEP_CLIENT_OPTIONS;
+
+export function reviewModelClient(): AgentClient | null {
+  if (!modelConfigured() || !isEnabled('voice')) return null;
+  return budgetedAnthropic(PROACTIVE_REVIEW_CLIENT_OPTIONS, { stage: 'voice' });
+}
+
 export function defaultProactiveReviewDeps(): ProactiveReviewDeps {
   return {
-    client: voiceClient(),
+    client: reviewModelClient(),
     transport: createOutboundTransport(),
     decide: decideForFamily,
     compose: composeProactiveBatch,
