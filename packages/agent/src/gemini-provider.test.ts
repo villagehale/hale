@@ -1,6 +1,11 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it } from 'vitest';
-import { createGeminiClient, geminiRequestBody, unescapedArgs } from './gemini-provider.mjs';
+import {
+  SEARCH_FIRST,
+  createGeminiClient,
+  geminiRequestBody,
+  unescapedArgs,
+} from './gemini-provider.mjs';
 import { createRoutedClient, resetProviderCircuits } from './model-router.mjs';
 
 // biome-ignore lint/suspicious/noExplicitAny: assertions read loose provider JSON
@@ -346,5 +351,35 @@ describe('unescapedArgs (VIL-952)', () => {
   it('leaves a string with a real break, or none typed out, byte for byte', () => {
     const value = { a: 'one\ntwo \\n kept', b: ['plain words'], n: 3, ok: true };
     expect(unescapedArgs(value)).toEqual(value);
+  });
+});
+
+describe('search-only turns (VIL-952)', () => {
+  it('asks for the search in the last user turn when web_search is the only tool', async () => {
+    const body: Loose = await geminiRequestBody({
+      model: 'gemini-4-hydrogen',
+      max_tokens: 100,
+      system: 'Find programs.',
+      tools: [{ name: 'web_search', type: 'web_search_20250305', max_uses: 1 }],
+      messages: [{ role: 'user', content: '{"subject":"swim"}' }],
+    });
+    expect(body.contents.at(-1).parts.at(-1).text).toBe(SEARCH_FIRST);
+    expect(body.tools).toEqual([{ google_search: {} }]);
+  });
+  it('leaves a turn with function tools as it was', async () => {
+    const body: Loose = await geminiRequestBody({
+      model: 'gemini-4-hydrogen',
+      max_tokens: 100,
+      tools: [
+        { name: 'web_search', type: 'web_search_20250305', max_uses: 1 },
+        {
+          name: 'lookup_week',
+          description: 'week',
+          input_schema: { type: 'object', properties: {} },
+        },
+      ],
+      messages: [{ role: 'user', content: 'hi' }],
+    });
+    expect(JSON.stringify(body.contents)).not.toContain(SEARCH_FIRST);
   });
 });

@@ -25,3 +25,6 @@ export declare function createGeminiClient(options?: {
 
 /** Restores a line break Gemini typed out as `\\n` in a function-call string. */
 export function unescapedArgs<T>(value: T): T;
+
+/** The search-only turn's transport line (geminiRequestBody). */
+export const SEARCH_FIRST: string;

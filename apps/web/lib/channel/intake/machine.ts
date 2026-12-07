@@ -1424,6 +1424,30 @@ async function sendAndRecord(
     console.error({ reason: 'empty_outbound' }, 'intake: outbound not sent');
     return { transcript, channelMessageId: null };
   }
+  // VIL-952 · with the Kat walk lit, a reply's paragraphs are its bubbles on iMessage,
+  // as the coach sends them: each goes as its own message, in order. The last carries the
+  // template key, since the question something later answers is the last bubble.
+  if (ctx.pipe.channel === 'imessage' && intakeKatWalkEnabled()) {
+    const paragraphs = body
+      .split(/\n[^\S\n]*\n\s*/u)
+      .map((part) => part.trim())
+      .filter((part) => part.length > 0);
+    if (paragraphs.length > 1) {
+      let sentAll = { transcript, channelMessageId: null as string | null };
+      for (const [index, part] of paragraphs.entries()) {
+        const last = index === paragraphs.length - 1;
+        sentAll = await sendAndRecord(
+          database,
+          ctx,
+          part,
+          deps,
+          sentAll.transcript,
+          last ? templateKey : undefined,
+        );
+      }
+      return sentAll;
+    }
+  }
   await quietStopTyping(deps);
   // VIL-573 · on iMessage a link goes once, after the text, as its own bubble.
   const lifted =

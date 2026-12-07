@@ -31,6 +31,9 @@ const MIN_OUTPUT_TOKENS = 4096;
 // is not cut off by the model's own reasoning (seen on Preview: 4096 thought, 0 written).
 const THINKING_HEADROOM_TOKENS = 12288;
 const RESOLVE_TIMEOUT_MS = 3000;
+/** Transport instruction for a search-only turn (see geminiRequestBody). Never parent copy. */
+export const SEARCH_FIRST =
+  'Use Google Search now for this, then answer only from what it returns.';
 const PAGE_TIMEOUT_MS = 6000;
 const PAGE_TEXT_LIMIT = 60_000;
 const DUMMY_SIGNATURE = 'skip_thought_signature_validator';
@@ -220,9 +223,22 @@ export async function geminiRequestBody(params, options = {}) {
 
   const body = { contents };
   const system = systemParts(params.system);
+  const tools = Array.isArray(params.tools) ? params.tools : [];
+  // A web_search tool on Claude is a search the turn runs; Google Search grounding is the
+  // model's own choice, and on the activity lane's prompt Gemini mostly skipped it and
+  // answered from memory (Preview, Dec 6: 10 of 12 legs with no search, so the find came
+  // back not_grounded and the parent waited out the turn). On a search-only turn the last
+  // user turn says the search is the job: in the system prompt it did not move Gemini, in
+  // the user turn hydrogen searched 4 of 4 (VIL-952).
+  if (
+    tools.some((tool) => tool?.type?.startsWith('web_search_')) &&
+    !tools.some((tool) => !isServerTool(tool) && tool?.name)
+  ) {
+    const lastUser = [...contents].reverse().find((content) => content.role === 'user');
+    if (lastUser) lastUser.parts.push({ text: SEARCH_FIRST });
+  }
   if (system.length > 0) body.systemInstruction = { parts: system };
 
-  const tools = Array.isArray(params.tools) ? params.tools : [];
   const functions = tools
     .filter((tool) => !isServerTool(tool) && tool?.name)
     .map((tool) => ({
