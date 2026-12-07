@@ -1,6 +1,7 @@
 import { type Database, schema } from '@hale/db';
 import { and, desc, eq, isNotNull, ne } from 'drizzle-orm';
 import { joinGroupBubbles } from './group-bubbles';
+import { type GroupLookup, groupAskLookup } from './group-find';
 import type { SendGroup } from './multi-family';
 import { deliverShared, denyListForChat } from './multi-family';
 import { familyLanguage } from './roster-ask';
@@ -29,11 +30,18 @@ export async function sendGroupSafeReply(
     send?: SendGroup;
     mustAnswer?: boolean;
     needsGrant?: { knownParentName: string | null; claimedRole: string } | null;
+    /** VIL-952 · the live search a must-answer ask runs. Tests inject; absent runs the finder. */
+    lookup?: (familyId: string, words: string) => Promise<GroupLookup | null>;
   },
 ): Promise<{ sent: boolean; notice: string }> {
   const request: SharedGroupVoiceRequest = {
     kind: 'answer',
-    lookup: null,
+    // VIL-952 · a must-answer ask searches before it speaks, so the line answers, not declines.
+    lookup: input.mustAnswer
+      ? await (input.lookup ?? defaultLookup(database))(input.familyId, input.parentWords).catch(
+          () => null,
+        )
+      : null,
     ...(input.mustAnswer ? { mustAnswer: true } : {}),
     ...(input.needsGrant ? { needsGrant: input.needsGrant } : {}),
   };
@@ -61,6 +69,10 @@ export async function sendGroupSafeReply(
     send: input.send,
   });
   return { sent: notice === 'sent' || notice === 'already_sent', notice };
+}
+
+function defaultLookup(database: Database) {
+  return (familyId: string, words: string) => groupAskLookup(database, { familyId, words });
 }
 
 async function priorGroupLines(

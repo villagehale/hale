@@ -44,6 +44,7 @@ import {
 } from './free-busy-consent';
 import { chatFloorAllows, sendFlooredChatMessage } from './group-audience';
 import { joinGroupBubbles } from './group-bubbles';
+import { groupAskLookup } from './group-find';
 import type { GroupFamilyDirectory } from './group-plan-invites';
 import {
   type PrivateAsideModel,
@@ -2165,12 +2166,22 @@ export async function takeMultiFamilyTurn(
   }
 
   if (intent === 'question' || intent === 'find_time' || intent === 'yes' || intent === 'no') {
-    const say = (mustAnswer: boolean) =>
+    // VIL-952 · a real question starts its live search now, beside the first pass, so the
+    // decline-closed second pass answers from a page rather than declining again.
+    const lookup =
+      intent === 'question'
+        ? groupAskLookup(database, { familyId: host.familyId, words: input.text }).catch(() => null)
+        : Promise.resolve(null);
+    const say = async (mustAnswer: boolean) =>
       speak(database, {
         familyId: host.familyId,
         parentUserId: host.parentUserId,
         chatId: input.chatId,
-        request: { kind: 'answer', lookup: null, ...(mustAnswer ? { mustAnswer: true } : {}) },
+        request: {
+          kind: 'answer',
+          lookup: mustAnswer ? await lookup : null,
+          ...(mustAnswer ? { mustAnswer: true } : {}),
+        },
         language,
         parentWords: input.text,
         threadTexts: context.threadTexts,
