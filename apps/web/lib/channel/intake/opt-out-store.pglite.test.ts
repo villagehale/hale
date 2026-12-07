@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '~/lib/testing/pglite';
 import { optOutReadingKey } from './opt-out-reader';
-import { readKnownOptOut, rememberOptOut } from './opt-out-store';
+import { OPT_OUT_READING_TTL_MS, readKnownOptOut, rememberOptOut } from './opt-out-store';
 
 const KEY = Buffer.alloc(32, 9).toString('base64');
 const TEXT = 'please stop texting me about this';
@@ -63,6 +63,23 @@ describe('opt-out text readings', () => {
       .from(schema.optOutTextReadings)
       .where(eq(schema.optOutTextReadings.textHash, optOutReadingKey(input)));
     expect(row?.confirmationEncrypted).toBeNull();
+  });
+
+  it('does not serve a reading older than the TTL: one old misread cannot pin a stop', async () => {
+    const input = { text: 'enough already, no more', language: 'en' as const, region: null };
+    await rememberOptOut(db.database, input, { intent: 'none', confirmation: '', language: 'en' });
+    expect(await readKnownOptOut(db.database, input)).not.toBeNull();
+    await db.database
+      .update(schema.optOutTextReadings)
+      .set({ readAt: new Date(Date.now() - OPT_OUT_READING_TTL_MS - 60_000) })
+      .where(eq(schema.optOutTextReadings.textHash, optOutReadingKey(input)));
+    expect(await readKnownOptOut(db.database, input)).toBeNull();
+    await rememberOptOut(db.database, input, {
+      intent: 'stop',
+      confirmation: 'Okay.',
+      language: 'en',
+    });
+    expect((await readKnownOptOut(db.database, input))?.intent).toBe('stop');
   });
 
   it('fails open when the lookup throws', async () => {

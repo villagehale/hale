@@ -1,5 +1,5 @@
 import { type Database, schema } from '@hale/db';
-import { eq } from 'drizzle-orm';
+import { and, eq, gt } from 'drizzle-orm';
 import { decryptString, encryptString } from '~/lib/crypto/string-cipher';
 import {
   type OptOutReadInput,
@@ -7,6 +7,15 @@ import {
   optOutReadingFromCache,
   optOutReadingKey,
 } from './opt-out-reader';
+
+/**
+ * A stored reading is served for this long after it was written. One model misread
+ * of a short text (a stop read as nothing) would otherwise be pinned for every
+ * parent who sends the same words, and a parent who texts STOP again would get the
+ * same answer back. The in-memory read cache holds for 60s for the same reason.
+ * An hour covers the gate's repeated canary and bounds the damage of one bad read.
+ */
+export const OPT_OUT_READING_TTL_MS = 60 * 60 * 1000;
 
 /**
  * The hot path for a text we have already read. One primary-key lookup. The words
@@ -27,7 +36,12 @@ export async function readKnownOptOut(
         confirmationEncrypted: schema.optOutTextReadings.confirmationEncrypted,
       })
       .from(schema.optOutTextReadings)
-      .where(eq(schema.optOutTextReadings.textHash, optOutReadingKey(input)))
+      .where(
+        and(
+          eq(schema.optOutTextReadings.textHash, optOutReadingKey(input)),
+          gt(schema.optOutTextReadings.readAt, new Date(Date.now() - OPT_OUT_READING_TTL_MS)),
+        ),
+      )
       .limit(1);
     if (!row) return null;
     const confirmation = row.confirmationEncrypted ? decryptString(row.confirmationEncrypted) : '';
