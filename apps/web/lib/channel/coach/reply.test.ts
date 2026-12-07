@@ -618,6 +618,25 @@ describe('toSmsBubbles', () => {
     ]);
   });
 
+  it('sends a paragraph past 160 characters one whole sentence per bubble, never cut', () => {
+    const raw =
+      'Guardian Swim at Pam McConnell fits ages 6 months to 5 years with a caregiver in the water. It starts the week of Jan 4. Registration opens Tuesday, Dec 8 at 7 a.m.\n\nWant me to remind you that morning?';
+
+    const bubbles = toSmsBubbles(raw, { children: [], now: NOW, bubbles: true });
+    expect(bubbles).toEqual([
+      'Guardian Swim at Pam McConnell fits ages 6 months to 5 years with a caregiver in the water.',
+      'It starts the week of Jan 4.',
+      'Registration opens Tuesday, Dec 8 at 7 a.m.',
+      'Want me to remind you that morning?',
+    ]);
+    expect(bubbles.join(' ')).toBe(raw.replace('\n\n', ' '));
+  });
+
+  it('keeps one sentence past 160 characters whole', () => {
+    const sentence = `Family Time runs ${'every weekday morning at the library, '.repeat(5)}and it is free.`;
+    expect(toSmsBubbles(sentence, { children: [], now: NOW, bubbles: true })).toEqual([sentence]);
+  });
+
   it('drops a paragraph that flattens to nothing', () => {
     const raw = 'Swim is Saturday.\n\n```\nnotes\n```\n\nBring a towel.';
 

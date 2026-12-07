@@ -177,8 +177,35 @@ export const REPLY_BUBBLE_BREAK = '\n';
  *
  * With `bubbles` off the whole answer is one paragraph, which is exactly `toSmsReply`.
  */
+/** The longest bubble a lit 1:1 sends as one piece (the Kat bar's ceiling). */
+export const COACH_BUBBLE_MAX = 160;
+
+/**
+ * The bubbles inside a lit answer: one per paragraph (a blank line between), as the
+ * skill asks. A paragraph whose flattened text runs past {@link COACH_BUBBLE_MAX} goes out
+ * one sentence per bubble: whole sentences, in order, none added or dropped. A single
+ * sentence past it stays whole; code never truncates (VIL-952 Kat bar).
+ */
+export function coachParagraphs(raw: string): string[] {
+  return raw
+    .split(/\n[^\S\n]*\n\s*/)
+    .flatMap((paragraph) =>
+      plainText(paragraph).length <= COACH_BUBBLE_MAX ? [paragraph] : coachSentences(paragraph),
+    );
+}
+
+/** Sentences, split after . ! ? (not after a common abbreviation). Each keeps its punctuation. */
+function coachSentences(text: string): string[] {
+  return text
+    .split(
+      /(?<!\b(?:Inc|Ltd|Co|Corp|Mr|Mrs|Ms|Dr|St|Jr|Sr|vs|e\.g|i\.e|a\.m|p\.m)\.)(?<=[.!?])\s+(?=\S)/u,
+    )
+    .map((part) => part.trim())
+    .filter((part) => part !== '');
+}
+
 export function toSmsBubbles(raw: string, args: SmsReplyArgs & { bubbles: boolean }): string[] {
-  const flattened = (args.bubbles ? raw.split(/\n[^\S\n]*\n\s*/) : [raw])
+  const flattened = (args.bubbles ? coachParagraphs(raw) : [raw])
     .map(plainText)
     .filter((paragraph) => paragraph !== '');
   if (flattened.length === 0) {
