@@ -13,7 +13,7 @@
 
 import { createHash } from 'node:crypto';
 import { existsSync, realpathSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
@@ -239,6 +239,9 @@ export function agentCacheMaterial(request, prompt) {
 export async function cacheGet(key) {
   const path = join(CACHE_DIR, `${key}.json`);
   if (!existsSync(path)) return undefined;
+  // VIL-952: EVAL_CACHE_TRACE=<file> lists every recording a run replays, so a suite's
+  // recordings from another model can be found and retired.
+  if (process.env.EVAL_CACHE_TRACE) await appendFile(process.env.EVAL_CACHE_TRACE, `${key}\n`);
   return JSON.parse(await readFile(path, 'utf8'));
 }
 

@@ -557,9 +557,17 @@ async function main() {
     const pre = preCoachMs(screenMs);
     const startedAt = Date.now();
     let firstBubbleMs = 0;
+    // VIL-952: COACH_EARLY_BUBBLE. The first bubble the coach finishes goes when it is
+    // offered (the router's claim gate on it is regex over one bubble, no model), so the
+    // first bubble's time is that moment; an answer that offers none is timed whole.
+    let earlyAt = null;
+    turn.earlyBubble = async () => {
+      earlyAt ??= Date.now();
+      return true;
+    };
     try {
       const result = await runtime.respond(turn, []);
-      firstBubbleMs = pre + (Date.now() - startedAt);
+      firstBubbleMs = pre + ((earlyAt ?? Date.now()) - startedAt);
       reply = result.reply ?? '';
     } catch (err) {
       firstBubbleMs = pre + (Date.now() - startedAt);
