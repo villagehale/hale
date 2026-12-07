@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_gem_jnQWa5T2KJniytMP1KSlkQY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_15285842790563218004",
+        "name": "propose_calendar_add",
+        "input": {
+          "weekday": "Saturday",
+          "startTime": "16:00",
+          "childId": "child-teen",
+          "location": "Rink",
+          "date": "2026-11-14",
+          "title": "Rink shift",
+          "endTime": "20:00"
+        },
+        "_gemini_signature": "Ev8ICvwIAVjVB3v53+yMFp846bGZz1Zmm546AtfknJ5X42YMr37P4xsODnE2DEv0HBM1XzUz/2iKSe1LYLETWRgzfBiRbBfDrzoi+XOQW3LKKWNw1uWVuHfn7kk+UCEiZnTyukeXLWINGHju94lH/M4X0cP/3i2Fdkf7/lJVe+ExSiwGumEUKJviUDyd6iwHJ5lJAIIAb5/KXI0aiZp/9eUMt6skT1MIUzkPa0jqDFI163fctFOQvE55PPVqXvwO5tJbHJZRxMTgRNrM+HzmmWf253IRR4wuJbzrv+hZl1jmksv6tOg3dLPXurRZ7tZKYuzBqaCJ+GSW/98rgRlpueGgPb9hu8x87G3xoRSim3H6UHBjWguTOs6J737xpdaqODzEFJo7R+1ASReNtHzQ4DxL52Ks4OZZ0hGOKzM3f86ZO/T4q+oq+1f23py6AekaZi6kMU0ofNE4yJr7X09vIEUvMtgzAaH3HBxN3bToAePLf4L9/r7FRyoxeILeu8yB90Hxzz52CaRH0rlOvaVl7m71xujkXZ2bLxAarpvopByOAamaQT82pg8RMo2DgUexKGTTdV8cbM61LcDp1LuWFiwH1w88QyBElgYi7b1c4XBwWrbCYcWvB4CaLhsJCi8FKwA7N3Yo3puu9ojbY+XuyZvUiv+CPO3QxfPi6oDT3hW0lHQID/OsQqv9HF/+rxpt7oaKV9KWeYjSKDcxKEmaaDbiTwHUMUdX+gUN7FeTXuyuhHeYAHmlsEbikzfGpLnkqKu+yqP0Cw30+R/Bx3rJGhF+oXxV6CWVD6GqNYaaoMVOc0zLHVFsUBjg/+bFAlb4J8fqptaDxm/bRekuDmj1oCb1x/2p/a0ty/I/HyeSfOO1BpWzYD//WsPqq3fLJ8VY3++Y/nis3zFfEiLldb08b0rAYsNY1YoiFNzz9YbcBtmp4X55XLEnLgU2SC5hP1IAlYLhhb+TkjhDLeLxXUdABsKkPxiQZE77CMA+0fUdw2rkUZNQio695zQ6OgiLyJiQA/H5Uj6y0tNNjpX94wR8cbuQqIUCHKJ0EFTSoFLq9vA+eDeiRBhiu+OlhiNHVwrMyp2FFzf4Dcs8yyL9JODKs4N8Fx1SEeYK597vQIJmensvOjufbhUHNo2PgkCevhTZ9SfIzIUyYbX8V8z3PkvGlsj+0xIqW8Vt9TspiQ++4ph6DZjjPuO7fZXdUTJvYjNeMZKofqge5dduOa3qJ+6s3yM6q0R/JCOOq9hyJN7KSQ54fHHAzKWWiMdWnzfpLwaa4GwtiqxLjMZRT2H+EvSNhfzKWl/Myhri0Dw353C/nxc5FJ15cL+u5pIO0+tnVixrDSdKcQlOx4EakkDhphSWKqa+06wy7yybm3vHbq0mbtyFxxmmMxrmBYNX8IVDiBOJzI3oh3h30Ww9RJdQDfW6P29wteUfBu8nv5OoXuiwAergphraKL4LpeMzaLcE0Z6dcbaYmIrhgXPlRPSjdtsciVAj7wNWzqbyI80e2C3cv/Y1UWXjqykv8bsC7582KgGFe7E="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2579,
+      "output_tokens": 387,
+      "cache_read_input_tokens": 16095,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

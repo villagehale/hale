@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_tXMWa6uuKcLCxdIPmuPZsQc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Nothing free is on for today.\n\nNext free one is Story time and songs at Riverdale Library, Sat, Nov 14 at 10:30. [link-46ae38]\n\nWant me to keep an eye out for something sooner?",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 19609,
+      "output_tokens": 764,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

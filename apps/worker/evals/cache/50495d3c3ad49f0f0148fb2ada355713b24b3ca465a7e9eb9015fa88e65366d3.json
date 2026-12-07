@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_nHQWa-b7FbeFytMPpNfBqQg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Add the rink shift Sat, Nov 14, 4 to 8pm?",
+        "citations": null,
+        "_gemini_signature": "EpYKCpMKAVjVB3vOMbUO/cr2THSJoakdFspg1ys83hqhVcoKvi0kfQnpo0OAsXfHaNuPtrLlhHiVDOo3ZXYvvpjITMjn+zj0j4z6GeMpM/OBqfpV1C31WYx8UwKtHKAsqxfUMYraiywiAWZCr57DiKrD0YmYWixEAScPGG470dzg2SbxuBZYsss4lgx2WZ5c08STcwS/3Bb0XjGel7d46/i8EJqxQzKFoRZs7GE84Ye78PXRWqeGvtivnsI3KkZKSLlRrEkn1Wqg7H1ErCXgRPjva0p75TQH1n8thLwmcuqdxemxCWg5uq2WXKdCVnVs1fxxegoJodZgc5Y9Cxvr8GzNmd7JV2fb9AyaTeHBGnHEdTSWaA97wMQ95pdkPhFO45HXZLbN+FL7eKjtNwNuspqgya1/9G6DisNPH6oDNLpTMUe/Fs/eHoN0ymq/Nh6isZ//jb/tHBzjiCysN/XOGtxVpZ+QuojVchPTXlPYhFkxMy1A5BGFtVvyT83GTsh4ia745yG6Rnn7sFf90gUH6nq9P21B7rpiKYMps/LIhPK5LvmejFgl4ry3zxQist9CM+ZVDKtiUpatRdUJbS0T8inUWMkakM94Bn0pkhcieFZAcy4ZPtWs9S72fMDw5TbwSMJDgvn8etDXlO9t6oAhgg6tMcHp9KeHjMbP0C3fg+z+6ER+PRd649EgSv1q5ONto7eLcKEWSIu70U0TbByyLvvcwD6Ct6zr49KfLkZCiAwK7epG8uooQQARXBLvXiunu+SBGIJ/abIsmwPN0ZOYJitklgI57KhoACPFF5LC7+rU2y1hSswJA3LRA7s3Ywz+oFIsP56NhbZyytmXDgUKMJFoJ1ejUk8SMOfGOPF8zloBTHTUJT1zXqURz4bqkiwRTLA0DvkdjYejHho77ABbocS66ZSi5t0RZ9I0elv4TRQnrEFI8l8Gap8Gwpw6ezNr3Va8vS6j1GCZWhMIcyoXVGBsVr0bG+B2qkeetSk+77VERUHqIaPTtPUftTrOO8qkdw7XyQhv6Vi7lA2S3+D4NOpny+Hj8CaNMETKKEXUf54Bs/1RPEvUGe/cMimfCnma1iFw0CyU6V5qKw8G8eLYpFL43bm5c6f5TlPQFCX7tM60e+rVaO7sfq5yQpO7MIuAi8QWjVv24NO64uDOb99vI2oKy4WX7JhCJGiBh5N+jpGI8L83O+t2EWFpmd8IHqKKqdK++oba+7iawoTTsXn2B2qHcmWqkMSBZB3FrJ6MRkZRGpatAnduPxuiSYNH/r7UzNQLkJnR7V778kPSWrFJ9SAsirlPdFSktU8tlHyJ0VAMPpgvFOfTfM4aJ0q+RsLPLvQqfGOGlhW4soyA9utftm/oHMrPPSbXWiolRgVQZ014XyRHUZA0kjIisjvgqPYiZaGebp3ccm+wYOu/od7JfTwgOil9tjOEOQZp71BfrgFEvrD5UsQTBXXkVBaQ9qiIp3wjyI2siT18wIEpZW/RxzmR7i8jWXOS4Iq0AAYxQCxAJFUXjTz6aIvfryr9SIH4JJ5E8X1VQJMaQePIWNEvRCr72+leyHMFwA2hI26nFbRkitCE/Wg3LdFZ9zRBxGArMy7E0YKsgD03Fx0uRMVBTIWXgwlpMXbUez3ykp22xeZSEC3sK6LYcGBZIrc9b2RRrGFttdu+H079t1mA3aZVYHI/WjTEbRr6halBX7/5xLz2JjUSy1J79IGYKfC7hrUQ3qgeO2+aJGeY"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2445,
+      "output_tokens": 412,
+      "cache_read_input_tokens": 16812,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

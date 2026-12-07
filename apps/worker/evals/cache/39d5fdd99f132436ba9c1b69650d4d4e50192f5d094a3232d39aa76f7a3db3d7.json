@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_kXQWa8btBvqhytMP5bXowQ0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Add the rink shift on Sat, Nov 14, 4:00 to 8:00?",
+        "citations": null,
+        "_gemini_signature": "Ev4ICvsIAVjVB3t0T/8moyMwxbxr2NgvCn/R5DDDIVFEhPiMkiZBstaQ4H+JyFWDJGc3K2cxLy4+0hyQxz4SZmI3F+0L/jyoA1aqLgpnmSTreUjlAypt5n6pL2ZnpRCCz3y/63AfkdqfMktnIFH8yRAf3jn5tTfQzqzjtbhS5U6ki5CG4WboE5IYawJPMTL/iu0KtqyLrHSItdux/F/uZVPqjWV/a/KKFl8qPG7CCPsqyrMszfSAJIBo6ZdY55cZklzQB+3DB9savLB9aD+4vccK5HgneyfhLvGtifaGBV5ryq9hn6kz3dO7UMDxWI3QAloDrj8F0dQZmksEIHK7R16C9DZR46mp4zH6MWpha3NyQOLQdbBD8Qvmu21mT6JoHhu9P4jdhKBiAe1P0GnTxO0ZTDxapunqBfSALYVFXWI8ZbW27f+f5xenhviZPTaUHpNqUehec640JgCkEGUgEqEgFShc3Ljn463S9D9LtAk8+IgMCJO6jcP3xRnqgjsFC9EhlT0m1zRCBASgYvwRzdU6JVux9MohoqTvBXfIIdBPrVGhNbX4vPa2ISyaFM/6ZJxrIU77fZkJJoga90vtIv7z6IdUB+V2OQNQLssOBH81Ev77oTtNEF+seeoKtovcuhz7SDmXD/9L+InqZLRLflhQ5bMK5cjfuSzEUfCTCietiDLyoic0KeqF21WqQCVQF5Z7mZELjabM9569mjGuJjIKy52d8CJS1iRvcmZYiD8jWyELy5b9Kt0QRS9q6vKmMtEPk6Im7GnhRuL/4UASflQRc3ChK7HVnza+kFjXe9XPG0PYuz5ObwG0tee7ESizTsVcGr2gEB5qPvcZGMfzXQEpMk4k6nllZvnrpN7BhI2iSYROK2gWq8HMmbwhgsCpQWSHz2mqsY5kh9+ATDuU801KM3N/tI7jH938c+9zYSx4zpiWd0QycGy58Rml0QLWbKDCwLWJsT7EfbYNRKlSSScPcdsqooNqPDcgwPRG6le1Lk3ij7UCFQktoBSxp0qGdyL/pjEwag/uTq86deXvXGIhX42a/r5q6sBioBdkxWaQiBp929QYaly+en1/UIr6gGy2/M+/qsPwerDLzrUoUwup56ZM/ISBZZP54eDS2TCBI6hEA6ZGBCXybQSlbyHkL1anh9v1z49btY1nhtnVFdRruYzCfjKa94MFyNUmSEgfcdTRdoaXYnMY9C/+vStd6wMKV6oMAqTz01onFespMNQV6dX8QyKC5PytHygsrI3IDO3LajuwbhJEWkrdJ7dc1yNz+jxcp0uknr4qqtjsHL5twsOvPEjFWmdn18eoncqhmaGtC4dO4kQZPE+aILiT2O5A4G0NSDV6IhhtJ0NyOfpEqDKSDlPE8MUVh5Yrf3hxAccJSEm2k+qIZTsdNV5WugMFFn1MDGhjM2htDyjlnNkXBsQRxpJ4wQjKYW+IDnKNqagxruad3FHjbwrsOtdJNEokh/doSp5h4D4JG/yiHXzRPDSI6B480fjMtIlA67tbonEE/jpQcyk35ccYM+r8Jw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2493,
+      "output_tokens": 331,
+      "cache_read_input_tokens": 16625,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

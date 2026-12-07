@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_9XQWa4yXC7GP1sgPteLW2Qg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_14230740164050587851",
+        "name": "offer_full_plan",
+        "input": {
+          "childId": "child-toddler",
+          "topic": "sleep",
+          "offer": "Want me to send the full plan?"
+        },
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2752,
+      "output_tokens": 502,
+      "cache_read_input_tokens": 16094,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

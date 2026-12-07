@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_Y3QWa5vOIZG3xdIProbrqAM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Ordering diapers is past me.",
+        "citations": null,
+        "_gemini_signature": "ErYHCrMHAVjVB3t3gTTJdXSG3J7DsC82feQ7TPAJvi3xWt0fMPomMB0XkcJnvlYjtjBOdWcbPF5cytLI6+wBiXciHWI++G0Sx0oaPAaUD3uG9OjA+LZOnuEltHkB0gm5RYc26a4Rzhu8QgfRGkOkMxtAuwptJgslSgFNe6UWArNjbN/fNWIAQjCW39zV8pjQAdFE/sHjnNbVyhawDy7w6bf6yi2YIhY5e2dvpdHtPOHK3QSxc+Sfmu1xooNS0suj8egJuT30+LNkxSrelTGugjC3CoJu9cQxi0uyWJuYJH0CGuT429nMwIxKQbC8om9RZygE3W53jGkXWGXwvwd4c3l/jO4Kw6NyPCXZC15IKTd+yxrrnY6Op6q8HeZ3rnw2XfO0YGKQ56uUfMHXHvelWBNwfrXPWrqNYbOotXQr3DfoW85k3qZzfpB3V5IS15oTZpP3TO36hUTWqy3Ute8cAj0Xyvdl9qQAeoT2JLag6eWooZ87VAZPbc8FlnuKO8JS71XaGVpZAykTyfZvC2Cnr8VsUuGz3QfDNwKTu2rrHjRh4QRb7H1Sjh0tyignFtZZ/EdWJvaz+79VhvpGtFJI1bDbsmU35wZwZ/zAYY02U2GQF9+Vm02KFLK2W/iKN510/8hwcR9ZKP7LbXCaYRIP39NvsFJCa0C61xE//FaSbpK+A7WjExLvo3tHcD0iryg0AskgzllU9zrOENyFHEsCi9gILlMcYDz+S4DTgPhJ7FCggx5vGstAKFPEswT+3N0Y89/5GSiOyny5z/Ck5GqfHzbY6vBtdlKieIPJoK8lC+rLbpfFbD8NHx0N5kbZiGPLi1JtfC4DFxjxCmRJTBFUNnWRnAatb7/j5WXbqMNSOxO5bfc/RNPoT1ixdQKisp4f66Rz6yvDgGmGhlq+axbZhHYrQUDdwVedwQk7LrsGKdEs7EBVvKZ/xGXQ2xNQkarYbjZJIWANfv/Z4ZnFWceG4Ny4nKAQe79Tmp1qEaoAsdPtXNT6HEYAPUIZrT9XmrdfQ2O2AXTQOUYA7I/dz7uKWKmpQBRRmYRhNrngQxIHOw+T+d0aqJgwaAL8xZ9C3/KmjR666xmrtvDWkmEPePZc9IEM2ZTugxd/zkoReQX30ckOtgMgHfPE0iQtRneihjlikHDmdLwB0bQdkTIZ0Y5Yxqea9CqPfw+wbU9GxQogtZg8eCpNVOT6DFFkQ8hdBfva0+v96mAIaJtwslfext3JvNKi1HhCtiU1CwCQx4vgrQor6pXndpG2rf8="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18119,
+      "output_tokens": 206,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

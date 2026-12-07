@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_33QWa83WC8TFxdIP3cmOgAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Nothing's up for toddler gymnastics near Toronto this winter yet.\n\nI'll check again tomorrow and text you if anything opens.",
+        "citations": null,
+        "_gemini_signature": "EuwBCukBAVjVB3vCYWJ64fN8CSTDixX7w78qdnWFZsNsZY2YnbxvXG8oT4mJRkHQHz73L+07UY/0E/hoSLgjVbhrf0hsWRYyA99Ql2p1yclnlurrGyuuxoBTeZB+7/IDTxzlN4utaUJl3yoSFbEGnlhRQeHBpQFJz/fsE10c2wr35H1sPXLH29hBeaZuakq3TWZ41IWDat8+6L0oryBJUQaa6NtMjcb5M83e3YY+hIs+zUDsA24ZhlpTGKLO5uLS4Xnp1lx0fVmD1yrawzOOmlMb3ZfesaP19tCm0YJFi5FvCq1XBGOWWjGdS/wUlwQ="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2830,
+      "output_tokens": 41,
+      "cache_read_input_tokens": 16072,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

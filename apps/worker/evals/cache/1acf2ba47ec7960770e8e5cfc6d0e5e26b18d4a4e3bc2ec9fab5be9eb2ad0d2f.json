@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_-HQWa8-KM4mOytMP7e70gAk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Very common at 20 months - big language leaps often disrupt sleep.\n\nKeep 2am check-ins boring: brief pat, quiet voice, no picking up.",
+        "citations": null,
+        "_gemini_signature": "EtkJCtYJAVjVB3t1HQz0I/UihFdobP3wSace/Xok6WqYmTvn9D2E9q2hmbcQvKjtEjjcPjJDY9yTo37ygNwyYPhZ0LO9aKaUk08HFR4HXr9yLCjcZNoXiQixPbMIXYpAwuJNfdNB5WQxeL5zleCgFhkLAyhX+v1eS3r3Q29GD6CWOdPZTTm/zBslI1CZZ3lVg249Ds5B8XaUSHtA+PBQrzzxfyCtl2+gHjNzZn/B7UEiMDj0tFPc5IB/Vd0lNo75gqXoBFThvKbWyQrahUnTivtm+Jp8i7jRl2ELWabNkPYonPoo87NO1VxSziU7ikINJN4A3m6PKXTnjvw4JnXKEFf7FwDgP5GpNwEx1QzxzHS6aU9CUczrIS78wysDQmSshNQ8vBvzrspn0iFcaY8h34zxxUQtNS7Sj0OmB6CHB+2iOg9Tq4aHwecnUuzLEoCuTRPJlfpIVVk0vJ1jprAkYXMey1KdGL5EgMUBkbS7Y14BWTAagWTtiWDu75o6/x4P42Uk+e6U44LBw3JEHUJEMFdrcx9f4zzdYUFMkTOlftMCEs7HzaCNdF6ucxkq1EIPN07+AeuWHerL3+K4UJ+EN7jQR3bwIxUGlPNhts1HP38LUsirGeiJ4bBV9DF6SFslTUgEAcGS4kv9OYhx6cvMTC6bYoxfrGtwNxt/z/C3A2LzVdgur9/EgG0WMDo25yIMUtkz+mEIkOufVgt9PFet91z/R+USp/PAVG9GZ422oOhRpDR65rh771x9BWmgQ6BRW2XEtooOT9Ct8PmL5nuRZN7j+cOiT1LwMNBCl0rErsLUVEGNvcFzwlhn890Huj/S+74tkzzvUEbSUge44BzuXDwpOrn5oA0hpB2t95uhbtKjhlYLkJaVJIQ/EkU2vHdO9zkjjPboUq2VGN2gkBwC6XhIksBvFkjC2Lx8M0KC2nAJm26c3uVlMR0508pawfLpFFnFAx50WCl3kbJRPME0xU+SPmHW0D62u8KVfgn9bPBR1m5BtqzaDrXtFRhX8eJ0RajN92FaHlSO1dxTo6h18AHh4dkN9XFMPzUZaG0uqCEtg5vYe9g2p9DmZruNhIuKz0C1bphiOAhorG3h5Qt5TiRWCbv9H1ZXe+AZkcPjLbka7Wx5sdBQUja9JTnMQiXycOPCwTNlupk0yo7WVCBN8u2Qm07f957u2mO97BWp/qjQU/J0zb6dlr00f6QNYYCsxUYflKArf5lHkMZ0C1uBEbi3OPFN52cb+JLLBj2JpIV1jPcqCJRHSaai/Q2X0SFGp/29XlYkmnT6hLWfsvQqu7mYwDN57gw43XMjq6mdKwHpy2fzlQzDjCZg9EjoW4E70VJ+1aIVoNN5trB2B9qeprc8qWcYEYY73HgFwAqUGSEODO0dWZzmE1dGf/CqTNdnFFlNgTMzxbf3Si6Y1m3ftgNspm9PeOrchISbJAY5O3cRJE7gbCghbO6Gz6RTGp/KvUUvHQBUTR16pn+UvemtcZUJfZ0I7QFLfPreh/nBVH/kSZ8PB0zZNg0hMdwov34YwTyWqwh8GHz0souq0RKFHlHQQUlRVnX3kooD1Vi7gF/u56EcfmtHAJFncsOLGVZAwS76OGZOXT6rE8aNvPo6KO53aFgldB/LOLAC6KgopNdMiuv6SMAZP9oYSPg="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2582,
+      "output_tokens": 346,
+      "cache_read_input_tokens": 16797,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}
