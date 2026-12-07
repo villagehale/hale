@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message puts the key details first, is grounded in the facts, and avoids offering to add it to the calendar. However, it has a slight stylistic flaw: phrasing it as 'runs for 2 hours, and Cedar Grove EarlyON sent a reminder today' is a bit clunky and reads more like an app notification than a friend, whereas '5:00 to 7:00 PM' without the reminder metadata would be cleaner.",
+    "score": 4
+  }
+}

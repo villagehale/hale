@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_YoQWa6ivOL2juMYPrajKqAM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Toddler story time, Georgetown Library is Saturdays at 10:30am, for ages 18 months to 3. [link-9d337e]\n\nWant another indoor option?",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2057,
+      "output_tokens": 642,
+      "cache_read_input_tokens": 17505,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 4040
+}

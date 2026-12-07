@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message leads with the email sender ('Cedar Grove EarlyON sent a reminder this morning about...') instead of putting the event itself first, breaking both the top-item-first rule and the rubric.",
+    "score": 3
+  }
+}

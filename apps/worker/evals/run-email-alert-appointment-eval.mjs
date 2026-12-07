@@ -66,6 +66,9 @@ function extractionOf(fixture) {
 }
 
 function useTestKey() {
+  // Sloane, 2026-12-06: the Anthropic key is Prod-only. On a Gemini subject route the
+  // eval never needs it, and the route's own key is the only credential used.
+  if (process.env.EVAL_SUBJECT_ROUTE?.trim()) return;
   const testKey = process.env.ANTHROPIC_API_KEY_TEST?.trim();
   if (!testKey) {
     console.error('email-alert-appointment: live calls use ANTHROPIC_API_KEY_TEST only');

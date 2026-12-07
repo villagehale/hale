@@ -1,0 +1,10 @@
+{
+  "value": {
+    "clear": false,
+    "reason": "Unplaced sender writing about an unplaced program with no child named or time given.",
+    "text": "",
+    "asks_to_add": false,
+    "about_the_kids": "unsure"
+  },
+  "stopReason": "tool_use"
+}

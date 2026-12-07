@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_OIQWa4bYDfek5NoPlPKT-AQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Toddler story time, Georgetown Library is Saturdays at 10:30am. [link-9d337e]\n\nWant another indoor option for Saturday?",
+        "citations": null,
+        "_gemini_signature": "EuAUCt0UAVjVB3sf0it8yIjEaw5l+pBPq17aTfNdyIMhDLicMsS/8uXpkDqIgb9rJ/JQSbh7cRu3d3/vKBRf479buxjOb4KjT4+3EfThviPMxJPLE94sNTsOnU1488Ak3dG7w9v79miGUAoW/ro6fZ0AU8PLNSdzEx0u3bXFAI1MmKTIHLrrLHYKnT0fWzGRk2ZXzzVl9gIIKcnFGoZRX4vn2OYKaubwxjzpS7NzirYlZDD87il8rs14EZU/XzskxMdbuCYM7mee7AyyPUktyiRnPHgCDLadIOQo7vt6rSYh/RKKlfAR5C9pt1O25YAqru6hLFy5Tgeyfn9HNerU2E7KMAHPuL/YUelNepx1AN0hDrUF0js+ClgOzaNieNZRCzFQBAsuU+SfiRqx5kDZVcHoP6rVVpPk9MtM/j2EW1yG8FfhRvsNO1OOZZ3BoVXvf5Y+gBSL461poL+n9eJa9U9hO6aPWo3rn0EJAveMJsrUxCVJTYq7i0rPYhc6mhLVVLoCoFSiNnp8VaHM7+CaD+K3k/TOjOSe9G561DEro4SGlE7HlG8+iXmn/dndctEEW3wAzbpnLdR4ew0OV6xuZzwKOIOA5Eu49xCwCuKRjuGmEHwPqmreFDQvAjdfYh5vSdRBgcCstF9lZ2olx9tApa4Kfq7ebbnJJV9CzH+2ioQtZFk5EiJDZd+w/mUsWwg0vWjGanWrdXLI5tJCnDdqVxVXUB3gVFWm0YHSHtcM/9N97Xa/dczTzoneOUYbcLpuo5Rl2awAqsjc7fhZMH7OZfopA0wY3cmwO4rCBLhf/Z3xLQAew+Q3iao7Z1REpZ8g6v2eEbA00ZQslvHBKd5hQDPUogihce6LSqLkSq1YoYcDv4o4tJBd1WO0nkedoRkRFdXGWOd1ou4oQyt3xAC95+7Vu6IGxZ0gXIPJGfFUbfYifSpRShw+CiQJ+gA4hX/2pnmrMKSNS2uFb6Lv9wqaknpRHjiDpqOvQOHqwWBi8KdjFR/OVX5yCJfkWH87cK9tSHR1LaLzyzFMSIv8dnoWmDD/9WzCq+KeQMXXcJEy80IoNHAETls+PDQ8eu+HLpxVin+mAZqXR8bMVYD4q3t4SVQgW4uhjrND0FpehknuqqlAtYnjSVRW+WlYOWL1vlNCVP02WL0lhRggSnQ8gsJfhGjMrY/KF8N5aiLOdn6m3X5xyWWJxflu0ITNR7UiUWoq3bhaPx4L7UGRDvTRODFebVlvjj0ynfaNp4VNbkQIB2tRKP/DecR9pujXp8w3hh7ytSLgypuSmXEH29HpJydkOXCud2sNjARzK1zNop+osTBhIAGb3PEuqCPurdSXpa5KwEOVde5keK9frg1MAVWN9rttn/1h4eUw9JPKr847j9DJjhr2/x1zGLBabQAGVSsXtK8xBMA50jJzDj+W3XqMsASaX0R9hTqJt25EeQvp+4ozZPlLwN3Najz1O0hR42oONfQZD3baKwT2p5KDvqWYqAidhBETpTGfVUtKEPqrQuUSFDUnlS22duFtamQXzPQ5NrQjHWl3M3Gseqy3yFZESLcO3fsI0RZh7v6HkXHavvxhTcSLyXgjbU1O76W371OcjBohxEP/Qe5MQBohS3Vuh8iikE0YIBcT+lCbVvXA2RlQatlw/jQW1fLIEnlG3B8GdP3Okyg0CEVrDWGfbrvs9LzWKpK7vd49T3cyHZvbmlSTBTl5ZxWn2TNmt5WwACB03vGzzMe3pmzOZf8P9K5o3GuNCiNJQTIh+Ao6MQ7Oil3hLWTOOdhrkPouzsaGxFuAHIyCFJdhL9REjUcz013OvafQrAh+GDIY4mmFFZNSZvzWtPsdC5bvMdxeyq0jjMe6eRMGAqITUqiDtVF0a1l09cTnfdeIZvsjeMZEX7ffO/cPqPuqYKzCMidZU1fthsCtf59zCUFZsvd4Z+XHO6NZWgBJQYbxu8wsYATJKnmCeoOXkn8SARC5EE1i3PU/O4aX+q13JBYlA53rSL+4WruKrcNgqBHTP/OIy3kclAlLnolGBV7wmg5sbOW7bW2CGetEfqqOTCx3VyxJkZmZ9JEiV0rFkAwnotfCBcn6egjM1gxt7mqcP6nVOxQDKPSp5dHGLZzfKz+uvkTjwG0Bnle+POlU2FKcfSTJZS5biBmxh99FP4pywTJ3iWemzctxCHiNNHCWxIzDxbisOe4WLdSQWpU0P4jbhNSjGO9grAcwZYvvLzviZC6KDQM0f60z5Ueag8s1TEjyYKi2ixbIj/ihLfBaxiVDpqi21jqzy9BjV+NQ10qLFzlsr7eegI65yNsgnfVHRIW2O2Vq/2bZPMgtE/poOSkVqy63Dg7bv62UCW0bkhs0l+oZvkY2l22NeWS2C+lgRPKFTCHA06QqoZfYSheweTj7R54ubvKDCA6QqqHMED6uj29emLK8cLu6hPVJjgUft7TveAjJu7gF89Z4Z54fbHOXjQdU+x6g2sIg9jsd2/m4Tq0Zu82cQXMBrZLYZZmjmpfbqifrzR/mfqATNchc56KdWDCk89WevvW7bTB5FSGEw/H4Yhp/hQKzweOrnGnV6WzAeZWgFS0aykI3Ry5rtM1wR1s8Smn9RuqVSgDZ8AazgmQXCCxnM9H7eTdRk6O0WNVBbtBk1UsV0CAU6t35B3kc4+vHsWRcG/ZGTpxlVgkfM7alBObSOR+S3BZZISYyku4oQAzd1tHH+fA71zmMJiHUAd0JB0ElG62Zv9/YqIHbATiMGjeOFwji74uWj4wOWEeqK+WSWoz/iIecIIgrBQ7T4J9027G5rJlCtv2UjCdCznAWaHQvlgGT1n2gjekL7vp5xXw+f25n7M1PQlkuasgpV3KlznPK05Fa/TCMH+mFCz1cGG0nqZ7FwH/0YJQ2xpY3UuTVeS6K/B4DFQM862zdOX0cGbzce5gahsVeyrk81VbUoMCc0guYJagc5vGS6k2PywwXr0eL75lSpuQvEnEOfGylXEdLm03iNBSpDxBYm8BaeTESOMxbvWhbryfBxqEgSzZ4g1L6nPWF00wlU8NNQKyEfgDk+29ndxPtEsIKh+Owo7BiZOP0p1FFT/UXC4pkS6OieueVAnoeANKD5x0FUS72LrpKh8HYVtUBDYVStIe6G0JRZ7wbfgvspw+EBHL/X+dN9b4+J6v8kQJSpv7+y9vHGQQTZayP/tXRRa4LL56J28xjDbIPwvTyeENiCBVBXmeYQR2pSkeAmAKDkU7FO9seJqNCD6d5KecIFH5a2jAwgJJth991iMUb4qBnUY38DlHm9mxImUms1zvnw+aFFr5cYaJorMDsEKy93T+UySd9/VBT5iWq1ZzErioReV+z13m4Z01TH5LM3VOMqX0MgHbGSuObyXCCkpaC/HFeqdfw0Mdj7yegAKaBrzClZlWF3gORz12ayGlvb1wQKddt4ZaPbFApxKmf7rzsywKVVllyINjINi0uHcdqOT3XlwbmNjytxnmWIvg+AGrt5Sd8Un4DGp1LgfSP8kF5HdF6AYn/86eCl+8hAtTVzB9+UJGdQ3fQf5pSG4wQ6Rt56Q=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 19554,
+      "output_tokens": 777,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 4342
+}

@@ -1,0 +1,10 @@
+{
+  "value": {
+    "about_the_kids": "yes",
+    "text": "Robin's Storytime this Saturday at 1:00 PM is cancelled.\nMaplewood Library sent an email about it on Tuesday.",
+    "reason": "Library storytime cancellation for the 3-year-old, with clear event and time.",
+    "clear": true,
+    "asks_to_add": false
+  },
+  "stopReason": "tool_use"
+}

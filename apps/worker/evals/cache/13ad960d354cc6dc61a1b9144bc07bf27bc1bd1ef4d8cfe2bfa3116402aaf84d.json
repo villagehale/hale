@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message leads with 'Cedar Grove EarlyON sent a reminder this morning about...' instead of putting the top item first ('Robin's holiday dinner is tonight...'), which breaks point 1 and the rubric. It also reads a bit like an app notification rather than a friend, and says 'running for 2 hours' instead of '5:00 to 7:00 PM'.",
+    "score": 3
+  }
+}

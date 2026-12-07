@@ -1,0 +1,41 @@
+{
+  "response": {
+    "id": "msg_gem_h30Wa8qZKveRytMPy4DTgQk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_861155685130397759",
+        "name": "lookup_week",
+        "input": {
+          "date": "2026-12-05"
+        },
+        "_gemini_signature": "EtUICtIIAVjVB3sxlRKEIQmCp0X88W/UhCiayxc8KP8sJqjzOII3pgC95XwazvhiQHxV7/8WeqJotLc+iw/q/s9NiyNNgVfsmuN4zdmomliup+ZNWTfHDAnEA55c66FJNKwOyNm52rFxfEHXldWTeKo/CeuSq3Ofoi7tk5yHIcP03qXbNh8GwxSEzxayahU1Upcvzs0UtQ7WK/zvIxfDMUgLRXNknqfXQIOd1WpHG0I0nefbLofWEuANK6VDFlOd6I/+8ZidIvTEiXGHaVzod20KybkscxrD7FmnaWSRSO5sjfUc6hP5Qg39of9VfkQHybAUkaVX3ixDMQe4Gxxr4JC8IPhh6dr/E7fbi/+mqLGhmt2eRQk3GWMAqbKPvyCWcRbovp7rtGiYIv7ze3pJcQgwfd4uETcJ3axq9oSw+Gr7xls3ZqEyVHRH7hdtWu4Oz+qxvXdiow17uZgueYi97gmlSHBkSZZ1LAWoxKHoeaCe8FS1s7XHkU3P9Ksuu0Do9EjtMPsPhnQK9bA8ZlmXHaon1jnZgiAxy1DAQlPb/j/AoKnrc2mb71MP2dor5u0tpgqP9z5Jq2YxbuqKy3C70v1sl2h0hLY+afZNgK0cPdHRV2s0Du/ldBeAKmlbIIY21XB41El+OORd+4K00hcUtRh9Q4Qc/MLt/6kSMaSe021tuRjRNzVd2vSo7eMX2uyJT3TYlVTQiWKZ4v+JAfU5mu0raEJoZhkGX0fI8qFVKDqxxrg0lc6LsuYXmxPFi7FVxgHZXoN2EcNlrk6HL7fqQ4zm+07pqqP9PIaOcrITvOLd7BPYae7SzHWri+jVpay+MfyosJqlOQ45uqcwEU1dkcYlXZATzfecoHUdBbe6cWsZhH7sXhWZvMxZN6+cDH8wVN+w6mcsCJZKG0v99RIWcacj1fatiquXIvnd8k3bsHTs3JzzRScGCiptt2iy+fx26n1ElkbA9EG/6CI87YecnWmuljRhd4cMxDaopHPXXVgJCvbKk55LD9X1+Jr/y4BLSsrMMf9aZ9ZR4tmWLaJixXvcfKdJ9AgMTqGrVXvKYIcV3BNnFGjTEUaW+jJ4JaS0DGKKwS1YqxCsk51SIfoJwHwTG4Ul6SLqd4qzB4hCw5UYn+i9HTgeYrGWv4ojROXJlkABuSY1XudOVG4GZDVaK6V8gRz7YaSNOkBe2sZZxkD+VQWv86iGJgGyk3rWLCQVpCSRoxReYNANX8zWz1ehvWCe3YymyN0VHPjtXxCKIpcGFp6ERnM9UzMBQXPpVn+sNaM2kXYOMt85ptKGZ3AXruJCvtJGm4dAKFykj8QS/LL3tojUvU82yH8zsWO5p1HulCfUzPWwg+fgMn60klqkT2Qz1MLKJ+aQqEWb9vhId4/15C5mNQWJoXmN3iNksBiKo27cj2EeFFVOK5oxhpeCw60H12B7jBCvc5TOdEZUOsoPT4ealC4PrfAAkK/GS4noTJ9/IJmYzdg="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_861155685130398682",
+        "name": "search_village",
+        "input": {
+          "date": "2026-12-05",
+          "window": "this weekend"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 381,
+      "cache_read_input_tokens": 16923,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3346
+}

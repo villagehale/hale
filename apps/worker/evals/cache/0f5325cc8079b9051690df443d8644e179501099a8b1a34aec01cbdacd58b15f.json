@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_r3wWa-KUMufgytMPgISu6AQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"text\": \"Oakville Fall 2026 programs open today at 10:30 a.m.\\nYou told me setup on Oakville's portal is done.\\nHere's where to go.\\nhttps://townofoakville.example/signin?return=course\"\n}",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 900,
+      "cache_read_input_tokens": 643,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 5495
+}

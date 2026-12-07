@@ -1,0 +1,43 @@
+{
+  "response": {
+    "id": "msg_gem_530Wa_6UAomOytMP7e70gAk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_4641552155336935034",
+        "name": "lookup_conditions",
+        "input": {
+          "dates": [
+            "2026-12-05"
+          ],
+          "what": "weather forecast for Saturday"
+        },
+        "_gemini_signature": "ErsJCrgJAVjVB3slw/lCf0UedEkc+FiCN1ZBPlePjNENzSofQGOw8Wrax8rOuyU4otfR0STJPmJk86lBC+bTlM9ely3RfDX92p/7UZMwP9bMPGL3Qg4mbFIUpP9cVOa6TINQNb4Omp4XL5q1zSXtJzQ8yazOwYhLq97N7VgUkU+5ypgxTLRnvrlDvCVWkYH4sU2dylepMwUfiHQOscIqX5qgRO74E+DHWCb26c1qidQy8Xn9tQ7DTW08XMec3Vw15AqJXmyjWSmpuc8r4FQU7TiODiVQ5S9s/6HoaGDpKg5rlC3ndkDQPtIffDZdh1UtAGWbfEIgX4uW8WwMqpnyL40p9qKxbhA+YtJud7qTlb8lptqqjldrOeu9wyFe/txnsNeoz96jDiIdPiRXIwE3UfCQzxjCcW+QxGd5j8nArOcQGVeYu5n46peWkVIAPpAlBVJd4zgqbCm8Z+6H5sAPxssMWOmjrRCF3artlD8fUgCywXAQbeWnYckVrhCx8vwy9SC12XoMT5GOfktiODVInhSYl0tMDuIFTvyPdFgg/L0BdSr8oTdOnrEiQ37QbHAKcJ/TopQkWQsqegtoWkbqTkNkjfmO4WSCmHb2iuQyt9WxkDG+n17B1zeZFNDKzQSDdMtEB5apuAtGqZA7hnABJ+aRcMOgmbzmIDTvAWLOEq7ATeglQI/fRX+vBr09M4gmFe+YFLBB2/s+Nzn9TIAZvZJMDOxTaRm1SgMEt08HcAPBER4MhyzILYdbWpV1ViL4IUoIy7H2S174QZZjs+MMttbiwwyCQHspsByYalW9iti0tq4PxoSynOeuGbDBnAgVczTuazcGe72kFf3fHJPD6dtDYYt9wS2Ri+Ckubc05I+WvX3tRLenvE5RIQjK8LHbhLbmlIgufDIb5LX92prDgpQozI3O31JbAct6Ur6sCtS6YHxigvENXSD6Td9ad9AyLjFCSIwBCUh0r+LI2PY2RYGlhAsPh7M3zXW5miSc1hX9FaMqzZ8bWEki6lkHJKTHKP7ECdJNRMwhVvgi+QysSsxVNVz5tJZ5ZkvIZQqZ3tBqxd2WZ/JernVlhtix34VCIOjKAK3e2MGIw3y7NhclSj7tBamvEFMbR5APyQyJASU+rXAeCPPzg+HU9fvAilTDIdO/HMdwUkuYpqK9NnEUEOLcd8JvklWtJeqHabgi4MKMFxZuNEiVC/vWqxvwd8tI27gcdk3Cy8ApBRRN1CHiCIei//Pd+LbhtaOG8OlKHBXIoqJcgJdMnH4jiRTqZLuXn601csI2yMb/Ye15zl+FWAHuX+8wl+nxsB3AQJLT5iE0KWmd7G/WKunDhpB+W85PcsXcKr7kYD5e9+LudF5YbjeH1+UKpF6LK3PwAz1paoc3wgmIoMwhD72RXniF3J64vuGp7dJFfaiUHikIQOSAGQAp/38r4QDuGyrE80c8kmieaEKlk7yLsk7BZqlZEi+b0XoyiYGphjgpuxbwUe9KS9d3dB558XxYScjQDIh+6phErjAtqS0rQP60QkEFJmYeLIahiuOgjH2NYwtY/D3rKYiBrI/nVcBvY30LflOdDockrHJDUQRtFINA80Xm8CBvJ2RBa9NO69IyBkvRRT0="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_4641552155336937395",
+        "name": "lookup_week",
+        "input": {
+          "date": "2026-12-05"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 374,
+      "cache_read_input_tokens": 16361,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 6466
+}

@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_-34Wa__YCN3KytMPns260A0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_13301133107299140478",
+        "name": "lookup_conditions",
+        "input": {
+          "area": "Georgetown",
+          "what": "Georgetown library hours and open status today"
+        },
+        "_gemini_signature": "ErsICrgIAVjVB3tkQ+Aso+8pMMCfNtvytRY/fKlUn4kL5JjWdauXZC0d8nr3rNcNgi+yxBZd32HtCEkH/yQyOF6ghdNWGv2jYArkRRteOiBx9E+h4qktznxr5gAax6ymdMCO1MTVjqcS9P+DcbJy559ISYhbq6ivUjVlS95jqaXpFa1QqUZJwmK5UOG9y3/akgUOcjiSRmeokPZndVgy/CWLGCjVrPgrn3WBbyKOtYMjrKUl8K0pAZJ7OhFDfQPj/Nvwo1xgfOLZsHHyUBSU+BF8JW7dVkJO/bYI7cUYvpHgwp9u8LOx7c0Cvpw5lE8NpOzFLsRssdFZ0GGjG+4JTUuxxObrk5nfrisxq2ylZUF3oDmvLZdP77xhp63Un83a3A2xg2j+XFmHOvNT/GwX9bf/7q+q+FQaMbed/rUhMuyXEJRtDsGC6arbCoZX2wB4CM1jKNucTIiU11nolqhr9EqMQcDqyrNMavXLxYwZf12+3Yyz6LpI9ydZyCkqmWhSRZ0dstERxYg8tYvyHXHWlD1NFR0mrY42708tFqpxg89xDYnRa2A9LdHlL730nNhoKHI+ZHVcuYlYasNJWQWeHQw6kMbfMIKmTj6StBYSQqqVNMlVCDlVYWeSzo8e0qedE0OLRXasiBI7xnds5XrYvelZMpU/S7jslHxhf1n5cVx0GOTM7IJgLM//L5uofXVRqO4Cao2KcgGT24gsyPFzHpmtW4C+d4DCjDoL9JY26uWmrmq78XJvHK9svq1txNLZdMZmeAyokjPdNzdg2W1/DfO+iX342H9J24pHRdsAMkcBi5ndQKe1QeCzL8la3Q3K5AUtiW58dN13tznE5o4I570sW4AJiPA/+ZU/bUGoLy16wtqVnzQiW/3yeg6Cokqu4LEjQ7rtO121VnHRHuxUWgdLugrLjMc66r/yCEAZmtLnngJcXoVnJMapw3A95S8M/ky4G/+x2Y4OSeC4ythXBW0VsSJW2ld1ODvBRMgCuyYXFiF47Tgy3jag4Esnsqckcj4lEN7R1kBHJtHSOWdIzDr1uYHVPsoY2+6kyFCTij2uRnUU1v6WmJgHArW16TOZskwlM2bV5cN+YAxTB+8cCHtwnpO29cog6oJxjK9xUhvNuvCLVvemIt28Emjoz9u9xfuwubyICPbZ37khIUKlUvvC2ZN7mLCtJlsPWJAvyY4ErKjdaHu+U5i50GuJMaQq8s4+3mFTu1RK1ehPGDqFHcgt1XgumbHdHcxlJCA20GtgFbSe04Fw4Hq80ySqcGF/b9txFwvswfyjrKgkqE8UGTgn+P7NqWOW/KeftoLD43JjSN3+GRbpNxznd3P7T2YBb3M/TBTy8Rp0rA1Qbu33CCBsY64r3XA49V9WpCuSYfEXhC67CeAsAaSpHasVU7TsGtMLsADqezI/i+52apw6Z0e8p3yhK3gnswEs7Wsa"
+      }
+    ],
+    "usage": {
+      "input_tokens": 18408,
+      "output_tokens": 295,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2098
+}

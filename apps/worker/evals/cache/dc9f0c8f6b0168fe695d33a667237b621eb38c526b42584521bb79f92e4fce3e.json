@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_m30Wa_qbA-PBxdIPqrPouA0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "In Honolulu, City Lights Saturday evening is Saturday Dec 5 at 6pm. [link-f2bc1f]\n\nWant to see another option?",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2863,
+      "output_tokens": 713,
+      "cache_read_input_tokens": 16656,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3579
+}

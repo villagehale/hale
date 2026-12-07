@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_DH8Wa83dFeS0ytMPv4m_iQ0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_7263226588394169259",
+        "name": "lookup_conditions",
+        "input": {
+          "area": "Georgetown",
+          "what": "Georgetown library hours and whether it is open today"
+        },
+        "_gemini_signature": "EvUGCvIGAVjVB3twh9brXukvqKrGOWSfw5JFrUA4ppU8uKPRe6jbcA2yzOLscc0CmBlipN1MAsvITRG0tCzWotZo57kgK2rjALL9sPmxhT5DjAj7W0HiZTbUWP88Ok2tAxbnBV7A4gNMY/jrSih1BY8n4kH2oSluKAHaUJUbUPbE5LopYb1RiHvYu1eYrKH/wEUxTh9HF6j4It09aOO4TWyt+9olzIxgZJnrWtcVGXzZN/s8+7e75w+TJ5OIxT4KDhuSOUcuBx0YRyKFZIEIp5CEp5NQdK8Q7cgCYHQvP1NwT0qzJ/RS6uZuH/jL/25826PdMcXnGCz/7LvjgKAgMzjBBiwsnLTd/y5GRl4aQdieYmZg32R+7gZYAjyT4lYHWJtkXssXOcUQABCqJ8iTbHXdIUVFpvOSdaQk68PuzQ/1UByi/tACHLVH3qJg/84PozjwLjNI/Gh8nmTkdhX8dcds1eML8LLSzwV7RmLsMojuYEycd6JftvIeJCc8rNPtVXVhG3BIhzva71+jXRJKTTuUVa5lP2XKjZP3Uxm/w8RplWU8M8z18d+ILPyxHA7xBVK4PnUCP/8I2QP+dy9CvgTPkiX+uZ2T9XHGbbZdrUKuBNBxrR6/M4+kCRIEsjofsQFnDaDawH0lbuJ244wAwezoHk8Nv8hMVq0KksyiJl8Fmi6riXZ55K3gJJ1gflPERvuh7szdWsHD6gbUj/XqqNfahTo8btiz4/CZNDMY8PoOShCAfywK8Vu6H0qmY4ml/86rGxZcDaMqV9JvwRp9/8EhG+R8enfhULpKTUdbvdstZfSlbd7HFTqslLv6NYOn50bjnrFhALGcLtdLfaY6Y4EK0HaGkrjnDcVzFfy9gzUfFk2b3AjIAW/cEhfB5GqJ/KNKONATzhze42AcjdNlJp8yPZzDEvpMbAQEEig7A4yLrgbBQG0mWkKm7xUo8Z6Y5y/KbXqkE4QO5/iDQ3EXWNe1uITK0Kh43u8By9XB/bF8oh7um2UYVBk+9Suj0q5fhyuL6tsKvKypHbCwpDLTi2YepZiPXllpOAa/RFJwukud+SHZf4cQy+J096s9bsuZ2q3ggb4fOLPaBo2ElqOS4Fb60kBQbGbemjK91OtfUGIJzJpsGbr2/4FyJuqJ3kJcXWYT6Tl0rXOAwEGOBdZkgg/y6Qt9SE04"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 237,
+      "cache_read_input_tokens": 16359,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2987
+}

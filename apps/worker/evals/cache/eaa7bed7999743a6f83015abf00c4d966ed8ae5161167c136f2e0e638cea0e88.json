@@ -1,0 +1,10 @@
+{
+  "value": {
+    "clear": true,
+    "reason": "private 13+ correspondence about a school reschedule",
+    "asks_to_add": false,
+    "about_the_kids": "yes",
+    "text": "A message about school mentions a reschedule. I kept the details out since it's private."
+  },
+  "stopReason": "tool_use"
+}

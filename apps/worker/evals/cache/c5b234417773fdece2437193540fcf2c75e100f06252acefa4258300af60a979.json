@@ -1,0 +1,44 @@
+{
+  "response": {
+    "id": "msg_gem_bH0Wa7jWGOCsiLMP8PyigAE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_15619083950385274756",
+        "name": "lookup_week",
+        "input": {
+          "dates": [
+            "2026-12-05",
+            "2026-12-06"
+          ]
+        },
+        "_gemini_signature": "Es4ICssIAVjVB3ve+7vfDTUNmHPRILdDCZTwiNpZISdS72nL5MkUZXnpYNUxBpw7tWI17G7eT4aAjNNGcRAa/sXZkMBB6D8B4on8lRyKs8tI5+iI8dZVx63SjKWQKlqWcs59H20a+UZSYLMfbagKy3etJqscU4syy601VukWF23/1Z91FcoY6lmAx+gUKQlkfY5EweGocvvGV9F2R3gvzhgUxY7fMqkdl2bQVNq7Fc4BzmVqfvEuIyByZ9rzKOaN86iKSrGbXanXiHt1x9xvDIRnhUkXy9EPcegigsk8hd9dhpOERQ/AC1YtGVd/zXDTyg102YhO/OSPZ/gDZfMZ5JsLW1eLskGNZNhr808w0oeV83BE8YfM6ZzlDE6YjUUS4C2Y6oIkH2O8HP8wBTud/9y9iQfmY+6LPW9i0ouGYxgMuD04pCr9j22O3qKvCybU7+ivXVs+AL16jUydXI2BzlLszEs5x+u08nXcybS8YaqIshuZ0NU5tBbOT5fcqOaiYUbRDsKG+xXGths0Us74GYnadqkZwrkLVSLfYhXWfffR0yfLRJeJTT5pGQSGbp/A9/yfxD0/tMzjinyjJi6NTNQB1R7pJcowmlKPvXnHGquuMHUPHsxKBDYQqntVpGkfJjPhDLq6DmqoOcMbTwO+QLiunEjlIItGO9PAIl2zqCdr/DS31PLRkBBIiE48L5CCJ7VFzwXVZffwkNFBk6o5cIZu0XsOMZptculTkRVlT4TreBGH7oJBV6O7Udqr4LDce+o2Hlr//8sB52FVNa5RKMtpsM9bzGrXIP0pPYtlnQmfX+IEA1pFl3ojTS6nQbhFocaMc12egbusfmxqPpXY5rPSYQmD9LnEeDNAPugHjSn0zeJ0OeqRMGJB7YNd9Ju7KOjvQXyB46mRVrOLMSrUDjAP5xs9okHGqKw8Z+78ijFA77JXxMG+q0zkp49cM5vmF7zntxyBmnozHcfSWdqXWqrGuTqcWGUXlcVTqxWhT/3x0HidDQydZdMWiLqR1GuA/z7bC1aHfBfMcTT8DnC/eNV3BGUn0Gz404xKdfVgaqrRUojI+1W9gHMGxiXJwxf6blI91ny7ombcKqbM6J2sgroL7+u5i6/eO2zHyMNqoCxW+2GatVXU0/s+IHCXxQIcaUC/xLISvKobN9tfJ2HvaMyKv4Ayb4E6qiO+E9wTREDMlx7t8TutWCr6GgKoAvBfVB0HHeHLOWYbcpGTPsAzcMsJtglg8N5RaW4qf0tcH+pHBqi2xoLsjrv+qTGTMKidvWddUr+g0mmhbp3GMCC+4v0GEzvOZOyB1+has5/vS72IAoJOFHx9wrdcJwa/5nq1I/6pR+MYrisDlvs3Fi4yeamCRR3B2TlATkgr+H6QXMXMtf3Yi2npHF7lR3SMHRUI8/PQXHMSnFhAzheDyl3KowJ6viUmj58YdnTspWS66fhyFzwJX+/gl0CQuLkzh5huKg=="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_15619083950385271055",
+        "name": "search_village",
+        "input": {
+          "date": "2026-12-05",
+          "window": "this weekend"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 416,
+      "cache_read_input_tokens": 16923,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2963
+}

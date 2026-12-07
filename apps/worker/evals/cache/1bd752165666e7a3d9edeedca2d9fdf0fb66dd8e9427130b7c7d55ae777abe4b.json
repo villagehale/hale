@@ -1,0 +1,42 @@
+{
+  "response": {
+    "id": "msg_gem_QYQWa5jaDuSoytMPz4PLuQU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_7674466707857029340",
+        "name": "lookup_week",
+        "input": {
+          "date": "2026-12-05"
+        },
+        "_gemini_signature": "EoAJCv0IAVjVB3uMw5G1QTDXsxuH7x2qUhmW6b4CB3v2n+QvKRuHAqj221UOVHz5lcF6fRcTohpcKgzecUau4s8slqL60/3MjwXQAtqpLjscsGzSAnEPOaERryn+rqk5JpJCBdM0XPWMDJhLF+J7BLig5PnbMS8moisdMAVKgcVbbicILRNuUHEjd4L9CZCI5g4uxM2CQq4VakzfzxXgu/7am2BDLIQslSgb8ZMCUm2uyXvnahFD5Knagv3cGH07x4O48+Ivgo2FHySNC+PCH1zc+9tEv6NCbIHcjL+eqzZUoqWqq/i3ac7fDPpJlYzVIhyrJBXQEQmA/HhOsxt3twgvLuqC27Pap+nekqeUbXYkx6GyRMPsKmGfKYUYs/SdiuQLlOGcN2jYJuXpDmJyirkSDsDIGI8G6l2byuM71FWH4eq7OQ2DO4TrfZfW2CtWm4fTvi6obV6TFUfsuz7NiCDMQjvOEAa+0Ej2jj6QGeFpM8PuQGR5Nw367I7ch+BKAitTFIzgNdUr1o0H5Sot5+v/VcRPFERD88J7sdM85Wq+NQRNAPK4d1CFPmi2Zxb4XQGvQkldNutPRwxNicTEuEQfXTGk+wiX13CAN926iQuQOhGDUvMmN/ScHJ9MYF1OmRUX5+CSL2CIpzto3+8BC5SAMw0CUJBkb0MvhYH08h6pzf10j9mM9+6w6Yl7LA/G0/qKlDHogYXzhmFXWvIUT22gsZUljth1e6/t6FwfuAesWnBb5H5OEJI8xwOjmBFA0tZxWu1vH6xQ8E1bXpGpyQBGqslO2hR//dpm2YaIMI8u7eTzg5jtI9SEZ5RSCxaQLMVXHnzgOP0eZF+wCiIBQJzZq1s0rga8uvOsHyx7/0m+sLA8fQ8lLrFY6oXuvdOFr+J5biAPbMh7eOuFssfNozkFstmrt1Z6amCaQL0gjjTkPfQIlZgMIdpkF81WorNozKjT3WPg3aYEIUysqgXFEvIoLhCNixwPtKgpKHMsG2a2xNhL1CNnfvT7apG5dkUM7xZT50/qKwOOwfnDaM7TA04ElaWOmm/zu/QqZ/z842O4OhoemHIo4mnCgnRM76JNbDD4gd6F7gNpn1MiM07To22lTSkmQBQT6EmNcRrXzTdrZUK4nHokz1kyT2acT+0TiF53QppqpwENqPRVmpWc21+XaVtWzU78q0lGiAukwf7dMjCWJ2tJcctt3p/wp4jA11BEDNGWrQ8QPxKgKEF4y2PDYtoW4z4aA7AjCh2cEE0BmiVPm+7ofeEijWQIBodycozcncq8UwlhEBAfJC6wI9J3lE/yH6+192s50bkbUZFR/M1SXlunys9KztopAzKUq4VKkmwezZ7yH2mY8tyS7n0SX2Z6+0tngBEWRfiWvPzsk/yUe3HxGwzlAqc0hHsdeAtplVT1HZ7xJHPYZFRKYhJxN162MGfFpbkNXSMvktTLCpknBTKaEzOhgDJhY4U7bhGDMjrCGo6c39Wqfirjx/S/99TNb9eA6e1pI18KQEnunUWtEMCuXMzb7pJkDJgc04LE"
+      },
+      {
+        "type": "tool_use",
+        "id": "call_7674466707857029793",
+        "name": "search_village",
+        "input": {
+          "window": "Saturday",
+          "query": "indoors toddler",
+          "date": "2026-12-05"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 18970,
+      "output_tokens": 399,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 17643
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_0oUWa5iCIv6-uMYP57qu0AQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Nothing parent-and-tot this week, though Preschool swim is Saturdays starting in January for ages 2 to 4, which fits Jonah. [link-5aaba3]\n\nWant me to keep an eye out for a swim that fits Mina too?",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2882,
+      "output_tokens": 686,
+      "cache_read_input_tokens": 17821,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3498
+}

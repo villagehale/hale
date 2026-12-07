@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply is grounded in toolResults, leads with the answer, and meets every rubric requirement: it gives only the library story time for ages 1 to 3 in Toronto this week with its day, time, and page link in its own bubble, avoids the soccer option, does not ask about neighborhoods or offer integrations, and is not a list.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply puts the answer first, is grounded in the tool results (9:30am to 8:30pm, regular hours with no holiday closure), uses the right place and day, matches the thread's language and friendly register, and follows the rubric with one page address after the text.",
+    "score": 5
+  }
+}

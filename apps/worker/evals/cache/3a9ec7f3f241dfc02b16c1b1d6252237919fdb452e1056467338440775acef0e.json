@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Fn4Wa_mKFIXHxdIP2IzwiQw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Saturday in Honolulu looks great for the park, mostly sunny and 28 C.\n\nJust light trade winds, so it should be comfortable for Sebby.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 19325,
+      "output_tokens": 681,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3616
+}
