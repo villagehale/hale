@@ -16,6 +16,7 @@ import type { SignupIdentity } from '../types';
 import {
   type BrowserUseApi,
   BrowserUseApiError,
+  type BrowserUseRunEvent,
   type BrowserUseRunRequest,
   type BrowserUseRunStatus,
   CaptchaSolverNotOff,
@@ -230,6 +231,11 @@ export interface BrowserUseEngineDeps {
   now: () => Date;
   /** Attaches over CDP to read which site a run's browser is on. Undefined connects with playwright-core. */
   connect?: PageWitnessPorts['connect'];
+  /**
+   * Unset: the solver must be on before a signup run continues. The operator
+   * dry-run sets `leave_on` and does not send `solveCaptchas: false`.
+   */
+  captchaSolver?: 'leave_on';
 }
 
 export function failure(
@@ -499,7 +505,7 @@ async function lookupSessionBrowser(
   }
 }
 
-/** Remember the id before any await, then ask the browser that its solver is off. */
+/** Remember the id before any await, then ask the browser that its solver is on. */
 async function adoptBrowser(
   deps: BrowserUseEngineDeps,
   tracker: BrowserTracker,
@@ -507,7 +513,9 @@ async function adoptBrowser(
 ): Promise<void> {
   const known = tracker.browserId;
   tracker.browserId = browserId;
-  if (browserId !== known) await requireSolverOn(deps, browserId);
+  if (browserId !== known && deps.captchaSolver !== 'leave_on') {
+    await requireSolverOn(deps, browserId);
+  }
 }
 
 /**
@@ -554,6 +562,12 @@ export async function waitForRunUntil(
   runId: string,
   deadline: number,
   tracker: BrowserTracker = { browserId: null },
+  hooks?: {
+    onEvent?: (event: BrowserUseRunEvent) => void | Promise<void>;
+    /** After this poll's events. A true `halt` ends the wait without another sleep. */
+    afterPoll?: () => void | Promise<void>;
+    halt?: () => boolean;
+  },
 ): Promise<RunWait> {
   let cursor = 0;
   let live: string | null = null;
@@ -569,6 +583,7 @@ export async function waitForRunUntil(
           event,
           deps.now().getTime(),
         );
+        await hooks?.onEvent?.(event);
         if (event.type === 'browser.ready' || event.type === 'browser.reattached') {
           const announced = event.data.live_view_url;
           const pinned = liveViewUrl(announced);
@@ -591,9 +606,14 @@ export async function waitForRunUntil(
       const found = await lookupSessionBrowser(deps, tracker.sessionId, lookupNoted);
       if (found) await adoptBrowser(deps, tracker, found);
     }
+    await hooks?.afterPoll?.();
     if (TERMINAL_RUN_STATUSES.includes(status)) {
       logCaptcha(tracker);
       return { kind: 'terminal', status, liveViewUrl: live };
+    }
+    if (hooks?.halt?.()) {
+      logCaptcha(tracker);
+      return { kind: 'terminal', status: 'cancelled', liveViewUrl: live };
     }
     if (deps.now().getTime() >= deadline) {
       logCaptcha(tracker);

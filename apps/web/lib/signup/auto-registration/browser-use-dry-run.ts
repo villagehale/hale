@@ -1,0 +1,511 @@
+import { z } from 'zod';
+import {
+  type BrowserUseApi,
+  BrowserUseApiError,
+  type BrowserUseRunEvent,
+} from '../browser-use/client';
+import {
+  ACTION_MODEL,
+  type BrowserTracker,
+  type BrowserUseEngineDeps,
+  CHECKOUT_KEEP_ALIVE_SECONDS,
+  POLL_INTERVAL_MS,
+  RUN_DEADLINE_MS,
+  stopAndReadCost,
+  taskWithFacts,
+  waitForRunUntil,
+} from '../browser-use/engine';
+import { resumeSessionRun } from '../browser-use/session-resume';
+import {
+  type CaptchaEvent,
+  type CaptchaFeed,
+  type CaptchaWatch,
+  captchaEventFrom,
+  foldCaptcha,
+  screenshotFrom,
+} from './captcha-watch';
+import { type DryRunIdentity, identityFields } from './identity';
+import { detectPlatform } from './platforms';
+import type { DetectedPlatform } from './types';
+
+export const DRY_RUN_SKILL = 'auto-registration-browser-use-dry-run';
+/** Per run, Browser Use session total, which includes the model. */
+export const DEFAULT_DRY_RUN_CAP_USD = 5;
+/** After the agent stops, how long a still-open solver may finish. */
+export const CAPTCHA_WAIT_MS = 20_000;
+const MAX_RESUMES = 3;
+
+const PAY_SUBMIT = [
+  'pay now',
+  'confirm and pay',
+  'complete registration',
+  'submit registration',
+  'submit order',
+  'submit payment',
+  'place order',
+  'place booking',
+  'buy now',
+  'complete purchase',
+  'purchase',
+  'pay',
+];
+
+const OUTCOMES = [
+  'reached_payment',
+  'awaiting_email_code',
+  'awaiting_sms_code',
+  'missing_field',
+  'error',
+] as const;
+
+export const DRY_RUN_STATES = [
+  'reached_payment',
+  'captcha_solver_failed',
+  'missing_field',
+  'awaiting_code',
+  'error',
+] as const;
+
+export type DryRunState = (typeof DRY_RUN_STATES)[number];
+export type CodePause = 'awaiting_email_code' | 'awaiting_sms_code';
+
+export interface DryRunResult {
+  platform: DetectedPlatform;
+  url: string;
+  steps: string[];
+  state: DryRunState;
+  pause: CodePause | null;
+  screenshots: string[];
+  modelCostUsd: string | null;
+  browserUseCostUsd: string | null;
+  captcha: {
+    vendor: CaptchaWatch['vendor'];
+    solverSuccess: boolean | null;
+    solveMs: number | null;
+  };
+  sessionId: string | null;
+  runId: string | null;
+  detail: string | null;
+}
+
+export interface BrowserUseDryRunInput {
+  url: string;
+  identity: DryRunIdentity;
+  capUsd: number;
+  /** A code already in hand. Otherwise `readCode` is asked at the pause. */
+  code: string | null;
+}
+
+export interface BrowserUseDryRunDeps {
+  api: BrowserUseApi;
+  loadTask: (skill: string) => Promise<string>;
+  sleep: (ms: number) => Promise<void>;
+  now: () => Date;
+  /** Opens the CDP captcha feed. Tests pass a fake. The URL is a credential. */
+  openCaptcha?: (cdpUrl: string) => CaptchaFeed;
+  onPause?: (pause: { state: CodePause; sessionId: string; runId: string }) => void;
+  readCode?: () => Promise<string | null>;
+  /** Values that must not appear in the result. The API key, when the caller has it. */
+  secrets?: readonly string[];
+}
+
+const outputSchema = z
+  .object({
+    outcome: z.enum(OUTCOMES),
+    detail: z.string().nullable(),
+    page_url: z.string().nullable(),
+    payment_details_entered: z.boolean(),
+    steps: z.array(z.string().max(160)).max(40),
+  })
+  .strict();
+
+type DryRunOutput = z.infer<typeof outputSchema>;
+
+export const DRY_RUN_OUTPUT_SCHEMA: Record<string, unknown> = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['outcome', 'detail', 'page_url', 'payment_details_entered', 'steps'],
+  properties: {
+    outcome: { type: 'string', enum: [...OUTCOMES] },
+    detail: { type: ['string', 'null'] },
+    page_url: { type: ['string', 'null'] },
+    payment_details_entered: { type: 'boolean' },
+    steps: { type: 'array', items: { type: 'string' } },
+  },
+};
+
+/** A control name that would pay or submit the registration. Checkout itself is the page we stop on. */
+export function isPaySubmitName(name: string): boolean {
+  const text = name.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (text === 'submit waiver' || text === 'next' || text === 'checkout' || text === 'continue') {
+    return false;
+  }
+  return PAY_SUBMIT.includes(text);
+}
+
+export function stepClicksPay(step: string): boolean {
+  const text = step.trim().toLowerCase().replace(/\s+/g, ' ');
+  const name = text.replace(/^(click|clicked|press|pressed|tap|tapped)\s+/, '');
+  return isPaySubmitName(name);
+}
+
+export function readDryRunCapUsd(env: Record<string, string | undefined>): number | null {
+  const raw = env.HALE_MAX_USD;
+  if (raw === undefined || raw.trim() === '') return DEFAULT_DRY_RUN_CAP_USD;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  return Math.round(value * 100) / 100;
+}
+
+/**
+ * Worst case for one dry run, without a browser. The session cap is the whole
+ * budget: Browser Use's reported total includes its model.
+ */
+export function dryCostEstimate(env: Record<string, string | undefined>):
+  | {
+      ok: true;
+      dryCost: true;
+      worstCaseUsd: string;
+      browserUseMaxUsd: string;
+      modelMaxUsd: string;
+      capUsd: string;
+      modelSpend: 'included_in_browser_use';
+    }
+  | { ok: false; refused: 'cap' } {
+  const cap = readDryRunCapUsd(env);
+  if (cap === null) return { ok: false, refused: 'cap' };
+  const text = cap.toFixed(2);
+  return {
+    ok: true,
+    dryCost: true,
+    worstCaseUsd: text,
+    browserUseMaxUsd: text,
+    modelMaxUsd: '0.00',
+    capUsd: text,
+    modelSpend: 'included_in_browser_use',
+  };
+}
+
+export function liveDryRunRefusal(
+  env: Record<string, string | undefined>,
+): 'ci' | 'vitest' | 'not_armed' | null {
+  if (env.CI) return 'ci';
+  if (env.VITEST) return 'vitest';
+  if (env.AUTO_REGISTRATION_DRY_RUN_LIVE !== '1') return 'not_armed';
+  return null;
+}
+
+const SECRET_ARG =
+  /^--(password|passwd|card|cvv|cvc|pan|street|address|address-line|city|postal|state|province)(?:=|$)/i;
+
+export function refusedSecretArg(argv: readonly string[]): boolean {
+  return argv.some((arg) => SECRET_ARG.test(arg));
+}
+
+function money(value: string | null): number | null {
+  if (value === null) return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function redact(text: string, secrets: readonly string[]): string {
+  let out = text.replace(/\b\d{13,19}\b/g, '[redacted]');
+  for (const secret of secrets) {
+    if (secret.length >= 4) out = out.split(secret).join('[redacted]');
+  }
+  return out.slice(0, 160);
+}
+
+function unique(values: readonly string[]): string[] {
+  return [...new Set(values)];
+}
+
+/**
+ * One dry run on the production Browser Use path. Stops on the payment page.
+ * A captcha waits for `BrowserUse.captchaSolverFinished`. An email or SMS code
+ * pauses the same session. The browser stays up only while that code is outstanding.
+ */
+export async function runBrowserUseDryRun(
+  input: BrowserUseDryRunInput,
+  deps: BrowserUseDryRunDeps,
+): Promise<DryRunResult> {
+  const secrets = [
+    input.identity.account.password,
+    input.code ?? '',
+    ...(deps.secrets ?? []),
+  ].filter((secret) => secret.length > 0);
+  const engine: BrowserUseEngineDeps = {
+    api: deps.api,
+    seeder: null,
+    loadTask: deps.loadTask,
+    sleep: deps.sleep,
+    now: deps.now,
+    captchaSolver: 'leave_on',
+  };
+  const tracker: BrowserTracker = {
+    browserId: null,
+    runId: null,
+    sessionId: null,
+    openedAt: deps.now(),
+  };
+  const captchaEvents: CaptchaEvent[] = [];
+  const screenshots: string[] = [];
+  const steps: string[] = [];
+  const feeds: CaptchaFeed[] = [];
+  let spent = 0;
+  let resumes = 0;
+  let held = input.code;
+  let code: string | null = null;
+  let captchaSolved = false;
+  let pause: CodePause | null = null;
+  let keepBrowser = false;
+  let done = false;
+
+  const absorb = (feed: CaptchaFeed | null) => {
+    if (!feed) return;
+    for (const event of feed.snapshot()) {
+      captchaEvents.push(event);
+      const shot = screenshotFrom(event.params, secrets);
+      if (shot) screenshots.push(shot);
+    }
+  };
+
+  const costs = async (): Promise<{ total: string | null; model: string | null }> => {
+    const sessionId = tracker.sessionId;
+    if (!sessionId) return { total: null, model: null };
+    if (!keepBrowser) {
+      await stopAndReadCost(
+        engine,
+        { browserId: tracker.browserId, sessionId, runId: tracker.runId },
+        tracker,
+      );
+    }
+    try {
+      const cost = await deps.api.getSessionCost(sessionId);
+      return { total: cost.totalCostUsd, model: cost.llmCostUsd };
+    } catch {
+      return { total: null, model: null };
+    }
+  };
+
+  const finish = async (state: DryRunState, detail: string | null): Promise<DryRunResult> => {
+    if (done) {
+      return {
+        platform: detectPlatform(input.url, '<html></html>'),
+        url: input.url,
+        steps: [],
+        state: 'error',
+        pause: null,
+        screenshots: [],
+        modelCostUsd: null,
+        browserUseCostUsd: null,
+        captcha: { vendor: 'none', solverSuccess: null, solveMs: null },
+        sessionId: tracker.sessionId ?? null,
+        runId: tracker.runId ?? null,
+        detail: 'already_finished',
+      };
+    }
+    done = true;
+    for (const feed of feeds) feed.close();
+    const preview = tracker.sessionId
+      ? await deps.api
+          .getSessionCost(tracker.sessionId)
+          .then((cost) => ({ total: cost.totalCostUsd, model: cost.llmCostUsd }))
+          .catch(() => ({ total: null as string | null, model: null as string | null }))
+      : { total: null, model: null };
+    const spentNow = money(preview.total);
+    const over = spentNow !== null && spentNow > input.capUsd + 0.000_001;
+    if (over) keepBrowser = false;
+    const cost = await costs();
+    const watch = foldCaptcha(captchaEvents);
+    return {
+      platform: detectPlatform(input.url, '<html></html>'),
+      url: input.url,
+      steps: unique(steps.map((step) => redact(step, secrets))),
+      state: over ? 'error' : state,
+      pause: state === 'awaiting_code' ? pause : null,
+      screenshots: unique(screenshots),
+      modelCostUsd: cost.model,
+      browserUseCostUsd: cost.total,
+      captcha: {
+        vendor: watch.vendor,
+        solverSuccess: watch.solverSuccess,
+        solveMs: watch.solveMs,
+      },
+      sessionId: tracker.sessionId ?? null,
+      runId: tracker.runId ?? null,
+      detail: over ? 'over_cap' : detail === null ? null : redact(detail, secrets),
+    };
+  };
+
+  try {
+    const skill = await deps.loadTask(DRY_RUN_SKILL);
+    for (;;) {
+      const room = Math.round((input.capUsd - spent) * 100) / 100;
+      if (room <= 0) return await finish('error', 'over_cap');
+      const task = taskWithFacts(skill, {
+        registration_url: input.url,
+        fields: identityFields(input.identity),
+        verification_code: code,
+        verification_channel: code ? (pause === 'awaiting_sms_code' ? 'sms' : 'email') : null,
+        captcha_solved: captchaSolved,
+      });
+      code = null;
+      let runId: string;
+      if (!tracker.sessionId) {
+        const created = await deps.api.createRun({
+          task,
+          outputSchema: DRY_RUN_OUTPUT_SCHEMA,
+          ...ACTION_MODEL,
+          keepAlive: CHECKOUT_KEEP_ALIVE_SECONDS,
+          agentmail: false,
+          maxCostUsd: room,
+        });
+        runId = created.id;
+        tracker.runId = created.id;
+        tracker.sessionId = created.sessionId || null;
+      } else {
+        resumes += 1;
+        if (resumes > MAX_RESUMES) return await finish('error', 'resume_cap');
+        const resumed = await resumeSessionRun(
+          engine,
+          { ...tracker, runAttempted: false, turnTaken: false },
+          {
+            sessionId: tracker.sessionId,
+            text: task,
+            maxCostUsd: room,
+            outputSchema: DRY_RUN_OUTPUT_SCHEMA,
+          },
+        );
+        if (!resumed.ok) return await finish('error', resumed.detail);
+        runId = resumed.runId;
+        tracker.runId = resumed.runId;
+      }
+
+      let feed: CaptchaFeed | null = null;
+      let solverFailed = false;
+      const note = (event: CaptchaEvent) => {
+        captchaEvents.push(event);
+        const shot = screenshotFrom(event.params, secrets);
+        if (shot) screenshots.push(shot);
+        if (foldCaptcha(captchaEvents).solverSuccess === false) solverFailed = true;
+      };
+      const waited = await waitForRunUntil(
+        engine,
+        runId,
+        deps.now().getTime() + RUN_DEADLINE_MS,
+        tracker,
+        {
+          onEvent: async (event: BrowserUseRunEvent) => {
+            steps.push(event.type);
+            const parsed = captchaEventFrom({ type: event.type, data: event.data });
+            if (parsed) note(parsed);
+            const shot = screenshotFrom(event.data, secrets);
+            if (shot) screenshots.push(shot);
+            if (feed || !deps.openCaptcha) return;
+            if (event.type !== 'browser.ready' && event.type !== 'browser.reattached') return;
+            const browserId = event.data.browser_session_id;
+            if (typeof browserId !== 'string' || browserId.length === 0) return;
+            try {
+              const browser = await deps.api.getBrowser(browserId);
+              if (!browser.cdpUrl) return;
+              feed = deps.openCaptcha(browser.cdpUrl);
+              feeds.push(feed);
+            } catch {
+              // No CDP feed. A captcha mirrored onto the run events is still counted.
+            }
+          },
+          afterPoll: async () => {
+            absorb(feed);
+            if (foldCaptcha(captchaEvents).solverSuccess === false) solverFailed = true;
+            if (solverFailed) await deps.api.cancelRun(runId).catch(() => undefined);
+          },
+          halt: () => solverFailed,
+        },
+      );
+      absorb(feed);
+      const watchDeadline = deps.now().getTime() + CAPTCHA_WAIT_MS;
+      while (foldCaptcha(captchaEvents).pending && deps.now().getTime() < watchDeadline) {
+        await deps.sleep(POLL_INTERVAL_MS);
+        absorb(feed);
+      }
+      const watch = foldCaptcha(captchaEvents);
+      let costKnown = false;
+      if (tracker.sessionId) {
+        try {
+          const cost = await deps.api.getSessionCost(tracker.sessionId);
+          const total = money(cost.totalCostUsd);
+          if (total !== null) {
+            spent = total;
+            costKnown = true;
+          }
+        } catch {
+          costKnown = false;
+        }
+      }
+      if (watch.solverSuccess === false || solverFailed || watch.pending) {
+        if (waited.kind !== 'terminal') await deps.api.cancelRun(runId).catch(() => undefined);
+        const unfinished = watch.pending && watch.solverSuccess !== false && !solverFailed;
+        return await finish(
+          'captcha_solver_failed',
+          unfinished ? 'captcha_unfinished' : 'captcha_solver_failed',
+        );
+      }
+      if (waited.kind === 'timeout') {
+        await deps.api.cancelRun(runId).catch(() => undefined);
+        return await finish('error', 'timeout');
+      }
+      if (waited.status === 'failed') return await finish('error', 'run_failed');
+      if (waited.status === 'cancelled') return await finish('error', 'run_cancelled');
+
+      const summary = await deps.api.getRun(runId);
+      const parsed = outputSchema.safeParse(summary.output);
+      if (!parsed.success) return await finish('error', 'unreadable_output');
+      const output: DryRunOutput = parsed.data;
+      for (const step of output.steps) steps.push(step);
+      if (output.payment_details_entered || output.steps.some((step) => stepClicksPay(step))) {
+        return await finish('error', 'payment_entered');
+      }
+      if (output.outcome === 'reached_payment') return await finish('reached_payment', null);
+      if (output.outcome === 'missing_field') {
+        return await finish('missing_field', output.detail ?? 'missing_field');
+      }
+      if (output.outcome === 'awaiting_email_code' || output.outcome === 'awaiting_sms_code') {
+        pause = output.outcome;
+        const sessionId = tracker.sessionId;
+        if (!sessionId) return await finish('error', 'no_session');
+        if (!costKnown) return await finish('error', 'cost_unread');
+        if (spent > input.capUsd + 0.000_001) return await finish('error', 'over_cap');
+        deps.onPause?.({ state: pause, sessionId, runId });
+        const next = held ?? (await deps.readCode?.()) ?? null;
+        held = null;
+        if (!next) {
+          keepBrowser = true;
+          return await finish('awaiting_code', pause);
+        }
+        code = next;
+        secrets.push(next);
+        continue;
+      }
+      if (output.outcome === 'error' && output.detail === 'captcha') {
+        if (watch.solverSuccess === true && !captchaSolved) {
+          if (!tracker.sessionId) return await finish('error', 'no_session');
+          if (!costKnown) return await finish('error', 'cost_unread');
+          captchaSolved = true;
+          pause = null;
+          continue;
+        }
+        return await finish('captcha_solver_failed', 'captcha_solver_failed');
+      }
+      return await finish('error', output.detail ?? 'error');
+    }
+  } catch (error) {
+    const detail =
+      error instanceof BrowserUseApiError
+        ? `api_${error.status}`
+        : error instanceof Error
+          ? error.name
+          : 'error';
+    return await finish('error', detail);
+  }
+}

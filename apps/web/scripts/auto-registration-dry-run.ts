@@ -1,28 +1,25 @@
 #!/usr/bin/env tsx
-// Operator dry run. Stops before submit or pay. The family row supplies the
-// address. A secret flag is refused by name; its value is never read or printed.
+// Operator dry run on the production Browser Use path. Stops before payment.
+// A secret flag is refused by name; its value is never read or printed.
 //
-//   pnpm auto-registration:dry-run -- --url https://… --town town-a --kind real_site --family-id <uuid>
+//   pnpm auto-registration:dry-run -- --dry-cost
+//   AUTO_REGISTRATION_DRY_RUN_LIVE=1 pnpm auto-registration:dry-run -- \
+//     --url https://… --identity ./example-identity.json
+//   AUTO_REGISTRATION_DRY_RUN_LIVE=1 pnpm auto-registration:dry-run -- \
+//     --url https://… --identity ./example-identity.json --code 000000 --out result.json
 
-import { writeFileSync } from 'node:fs';
-import { createDb } from '@hale/db';
-import { classifyAddressControls } from '../lib/signup/auto-registration/address-read';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { loadCronSkill } from '../lib/cron/skill';
 import {
+  dryCostEstimate,
   liveDryRunRefusal,
-  loopbackUrl,
+  readDryRunCapUsd,
   refusedSecretArg,
-  runDryRun,
-} from '../lib/signup/auto-registration/dry-run';
-import { usRealTownSet } from '../lib/signup/auto-registration/flag';
-import { openLiveDryRun } from '../lib/signup/auto-registration/live-browser';
-import { readParentAddress } from '../lib/signup/auto-registration/profile';
-import { proposeDryRunStep } from '../lib/signup/auto-registration/proposer';
-import { renderReport } from '../lib/signup/auto-registration/report';
-import type {
-  DryRunRecord,
-  ParentAddress,
-  ParentCountry,
-} from '../lib/signup/auto-registration/types';
+  runBrowserUseDryRun,
+} from '../lib/signup/auto-registration/browser-use-dry-run';
+import { openCaptchaFeed } from '../lib/signup/auto-registration/captcha-watch';
+import { parseDryRunIdentity } from '../lib/signup/auto-registration/identity';
+import { browserUseApi } from '../lib/signup/browser-use/client';
 
 const argv = process.argv.slice(2);
 
@@ -34,116 +31,109 @@ function flag(name: string): string | null {
   return value;
 }
 
-function repeat(name: string): string[] {
-  const out: string[] = [];
-  for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] !== `--${name}`) continue;
-    const value = argv[i + 1];
-    if (value && !value.startsWith('--')) out.push(value);
-  }
-  return out;
-}
-
 function refuse(code: string): never {
   console.error(JSON.stringify({ refused: code }));
   process.exit(2);
 }
 
+if (argv.includes('--dry-cost')) {
+  const estimate = dryCostEstimate(process.env);
+  if (!estimate.ok) refuse(estimate.refused);
+  console.info(JSON.stringify(estimate));
+  process.exit(0);
+}
+
 if (refusedSecretArg(argv)) refuse('secret_arg');
+if (argv.includes('--family-id') || argv.some((arg) => arg.startsWith('--family-id='))) {
+  refuse('family_id');
+}
+
+const armed = liveDryRunRefusal(process.env);
+if (armed) refuse(`live_${armed}`);
 
 const url = flag('url');
-const town = flag('town');
-const kind = flag('kind');
+const identityPath = flag('identity');
 const runsRaw = flag('runs');
 const runs = runsRaw === null ? 1 : Number(runsRaw);
-const countryFlag = flag('country');
-const familyId = flag('family-id');
-const storageState = flag('storage-state');
+const code = flag('code');
 const out = flag('out');
-const priceRaw = flag('expect-price-cents');
-const dates = repeat('expect-date');
 
-if (!url || !town || (kind !== 'real_site' && kind !== 'guest_browse' && kind !== 'fake_portal')) {
-  refuse('usage');
+if (!url || !identityPath) refuse('usage');
+let parsed: URL;
+try {
+  parsed = new URL(url);
+} catch {
+  refuse('url');
 }
+if (parsed.protocol !== 'https:') refuse('url');
 if (!Number.isInteger(runs) || runs < 1 || runs > 30) refuse('runs');
-if (storageState && kind !== 'real_site') refuse('storage_state_kind');
 
-const live =
-  kind === 'fake_portal'
-    ? loopbackUrl(url)
-      ? null
-      : 'fake_portal_host'
-    : liveDryRunRefusal(process.env);
-if (live) refuse(live.startsWith('live_') || live === 'fake_portal_host' ? live : `live_${live}`);
+const capUsd = readDryRunCapUsd(process.env);
+if (capUsd === null) refuse('cap');
 
-if (kind === 'guest_browse' && (priceRaw === null || dates.length === 0))
-  refuse('expectations_missing');
-const priceCents = priceRaw === null ? null : Number(priceRaw);
-if (priceRaw !== null && !Number.isInteger(priceCents)) refuse('expectations_missing');
-
-let profile: ParentAddress = { country: null, region: null, city: null, postalCode: null };
-let country: ParentCountry | null =
-  countryFlag === 'US' || countryFlag === 'CA' ? countryFlag : null;
-if (kind !== 'guest_browse' || familyId) {
-  if (!familyId) refuse('family_id');
-  if (!/^[0-9a-f-]{36}$/i.test(familyId)) refuse('family_id');
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) refuse('database_unset');
-  try {
-    const database = createDb({ connectionString: databaseUrl });
-    profile = await readParentAddress(database, familyId);
-  } catch (err) {
-    const code = err instanceof Error && 'code' in err ? String(err.code) : 'unknown';
-    refuse(code);
-  }
-  if (!profile.country) refuse('address_incomplete');
-  country = profile.country;
+let identityRaw: unknown;
+try {
+  identityRaw = JSON.parse(readFileSync(identityPath, 'utf8'));
+} catch {
+  refuse('identity');
 }
-if (!country) refuse('country');
+const identity = parseDryRunIdentity(identityRaw);
+if (!identity) refuse('identity');
 
-if (!process.env.ANTHROPIC_API_KEY) refuse('proposer_unavailable');
+const apiKey = process.env.BROWSER_USE_API_KEY;
+if (!apiKey) refuse('not_configured');
 
-const expect = priceCents === null ? undefined : { priceCents, dates };
-const records: DryRunRecord[] = [];
+const api = browserUseApi({
+  apiKey,
+  fetch: (input, init) => fetch(input, init),
+  solveCaptchas: true,
+});
+
+function readStdinLine(): Promise<string | null> {
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = [];
+    const finish = (value: string | null) => {
+      process.stdin.pause();
+      process.stdin.removeListener('data', onData);
+      process.stdin.removeListener('end', onEnd);
+      resolve(value);
+    };
+    const onData = (chunk: Buffer | string) => {
+      chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+      const text = Buffer.concat(chunks).toString('utf8');
+      const newline = text.indexOf('\n');
+      if (newline >= 0) finish(text.slice(0, newline).trim() || null);
+    };
+    const onEnd = () => finish(Buffer.concat(chunks).toString('utf8').trim() || null);
+    process.stdin.on('data', onData);
+    process.stdin.on('end', onEnd);
+    process.stdin.resume();
+  });
+}
+
+const results = [];
 for (let i = 0; i < runs; i += 1) {
-  records.push(
-    await runDryRun(
+  results.push(
+    await runBrowserUseDryRun(
+      { url, identity, capUsd, code },
       {
-        url,
-        town,
-        country,
-        kind,
-        profile,
-        ...(expect ? { expect } : {}),
-        transport: 'live',
-      },
-      {
-        open: () =>
-          openLiveDryRun({
-            url,
-            kind,
-            profile,
-            env: process.env,
-            storageStatePath: storageState,
-          }),
-        proposer: proposeDryRunStep,
-        classifyAddress: classifyAddressControls,
-        env: process.env,
+        api,
+        loadTask: async (name) => (await loadCronSkill(name)).instructions,
+        sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+        now: () => new Date(),
+        openCaptcha: openCaptchaFeed,
+        secrets: [apiKey],
+        onPause: (pause) => {
+          console.info(
+            JSON.stringify({ state: pause.state, sessionId: pause.sessionId, runId: pause.runId }),
+          );
+        },
+        readCode: readStdinLine,
       },
     ),
   );
 }
 
-const report = renderReport(records, usRealTownSet(process.env));
-if (out) writeFileSync(out, report.markdown);
-const last = records[records.length - 1];
-console.info(
-  JSON.stringify({
-    passed: records.every((record) => record.passed),
-    reason: last?.reason ?? 'browser_unavailable',
-    platform: last?.platform ?? 'unknown',
-    handoffUrl: records.find((record) => record.handoffUrl)?.handoffUrl ?? null,
-    report: report.reports,
-  }),
-);
+const body = JSON.stringify(runs === 1 ? results[0] : results);
+if (out) writeFileSync(out, `${body}\n`);
+console.info(body);

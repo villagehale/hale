@@ -39,9 +39,9 @@
     "file": "auto-registration-address-read.md",
     "sha256": "11a3045f38779317de53d8da0ad0792f42a8e87250a30db298160c7a1bbf7d59"
   },
-  "auto-registration-dry-run-step.md": {
-    "file": "auto-registration-dry-run-step.md",
-    "sha256": "124fe49a4e448660792f88e1ad59ab6bae4530a3dea945813a75838320faf147"
+  "auto-registration-browser-use-dry-run.md": {
+    "file": "auto-registration-browser-use-dry-run.md",
+    "sha256": "b09fca5fca89e490bbb803ca17ca98384b5dec5cd518dce0ba4e769d1795ddef"
   },
   "autonomy-notice.md": {
     "file": "autonomy-notice.md",

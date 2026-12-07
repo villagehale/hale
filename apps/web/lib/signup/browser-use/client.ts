@@ -53,10 +53,11 @@ export interface BrowserUseRunRequest {
 }
 
 /**
- * Browser Use solves reCAPTCHA and hCaptcha when the browser is created with this.
- * The field is not part of a run's browserSettings, so a run does not send it.
+ * Browser Use solves reCAPTCHA and hCaptcha when a browser is created with this.
+ * A run does not send the field. The operator dry-run omits it instead, so the
+ * API default (solver on) stays, and `solveCaptchas: false` is never sent.
  * Turnstile stays with the stealth browser. An explicit `false` from GET /browsers
- * means the solver is off, and that run stops.
+ * means the solver is off, and that signup run stops.
  */
 const CAPTCHA_SOLVER_ON = { solveCaptchas: true } as const;
 
@@ -172,7 +173,7 @@ export class BrowserUseApiError extends Error {
   }
 }
 
-/** Browser Use would not turn its captcha solver off for a run, or did not. */
+/** The browser said its captcha solver is off, so the signup run does not continue. */
 export class CaptchaSolverNotOff extends BrowserUseApiError {
   override name = 'CaptchaSolverNotOff';
 }
@@ -183,8 +184,15 @@ export function browserUseApi(options: {
   apiKey: string;
   fetch: FetchLike;
   baseUrl?: string;
+  /**
+   * `true` is the operator dry-run: omit the field so the API default solver stays
+   * on. Unset is signup: the browser is created with `solveCaptchas: true`. A run
+   * never sends the field. `false` is not sent.
+   */
+  solveCaptchas?: boolean;
 }): BrowserUseApi {
   const base = (options.baseUrl ?? BROWSER_USE_API_BASE).replace(/\/+$/, '');
+  const omitSolverField = options.solveCaptchas === true;
   const call = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
     const response = await options.fetch(`${base}${path}`, {
       method,
@@ -221,7 +229,7 @@ export function browserUseApi(options: {
         timeout: input.timeoutMinutes,
         proxyCountryCode: input.proxyCountryCode,
         enableRecording: false,
-        ...CAPTCHA_SOLVER_ON,
+        ...(omitSolverField ? {} : CAPTCHA_SOLVER_ON),
       });
       return { id: browser.id, cdpUrl: browser.cdpUrl ?? null };
     },
