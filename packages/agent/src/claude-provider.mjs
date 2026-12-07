@@ -3,7 +3,7 @@
 // LLM_PROVIDER=anthropic|bedrock, default anthropic. EVAL_LLM_PROVIDER overrides
 // that for eval clients only, so a grader run can move first. Unset, this file
 // returns the same Anthropic SDK client the apps built by hand: no proxy, no
-// model rewrite, no AWS import. Prod credentials are BEDROCK_AWS_* because
+// model rewrite. Prod credentials are BEDROCK_AWS_* because
 // Vercel reserves AWS_*; AWS_* remains the local-dev fallback.
 //
 // Bedrock ids are inference profiles. bedrock-runtime does not take the bare
@@ -29,10 +29,8 @@
 // does not apply to batch. Opus 5.5 has been reported unsupported while Opus 5
 // was supported, so confirm the card before building a path.
 
-import { createRequire } from 'node:module';
+import { AnthropicBedrock } from '@anthropic-ai/bedrock-sdk';
 import Anthropic from '@anthropic-ai/sdk';
-
-const require = createRequire(import.meta.url);
 
 const noted = new Set();
 
@@ -174,9 +172,11 @@ function anthropicOptions(options) {
   return opts;
 }
 
+// A static import on purpose: the Next bundler does not follow a runtime
+// createRequire, so Prod shipped without this package and every Bedrock
+// failover threw "Cannot find module" (Dec 6 2026).
 function loadAnthropicBedrock() {
-  const loaded = require('@anthropic-ai/bedrock-sdk');
-  const ctor = loaded.AnthropicBedrock;
+  const ctor = AnthropicBedrock;
   if (typeof ctor !== 'function') {
     throw new LlmProviderError(
       'llm_provider: @anthropic-ai/bedrock-sdk did not load',
