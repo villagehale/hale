@@ -33,6 +33,16 @@ export function requireCronSecret(req: Request): NextResponse | null {
   return null;
 }
 
+export interface CronRouteOptions {
+  /**
+   * The job texts parents or groups on its own clock. While PROACTIVE_SENDS_PAUSED is
+   * exactly `true` its handler does not run: the route answers `skipped: 'sends_paused'`
+   * and still stamps its heartbeat, since a paused job is alive, not dead. Replies to an
+   * inbound text never come through a cron, so the pause never holds one.
+   */
+  proactive?: boolean;
+}
+
 /**
  * The one door every cron route walks through: the secret gate above, the
  * handler, then a `cron_heartbeats` stamp — the dead-man switch's evidence of
@@ -56,16 +66,6 @@ export function requireCronSecret(req: Request): NextResponse | null {
  *   from outside (rule #11 — the missing write IS the alarm signal, never a
  *   silent no-op).
  */
-export interface CronRouteOptions {
-  /**
-   * The job texts parents or groups on its own clock. While PROACTIVE_SENDS_PAUSED is
-   * exactly `true` its handler does not run: the route answers `skipped: 'sends_paused'`
-   * and still stamps its heartbeat, since a paused job is alive, not dead. Replies to an
-   * inbound text never come through a cron, so the pause never holds one.
-   */
-  proactive?: boolean;
-}
-
 export function cronRoute(
   name: string,
   handler: (req: Request) => Promise<Response>,
