@@ -171,7 +171,33 @@ function valueFor(
       return partyValue(control, input.partySize);
     case 'seating_note':
       return noteValue(input.seatingNote);
+    case 'parent_phone':
+      return requiredText(input.identity.parentPhone ?? null);
+    case 'street_address':
+      return requiredText(input.identity.streetAddress ?? null);
+    case 'medical_notes':
+      return knownNote(input.identity.medicalNotes);
+    case 'allergy_notes':
+      return knownNote(input.identity.allergyNotes);
+    case 'emergency_contact':
+      return emergencyValue(input.identity.emergencyContact);
+    case 'waiver':
+      return input.identity.waiverAccepted === true ? 'yes' : stop('unexpected_field');
   }
+}
+
+function knownNote(value: string | null | undefined): string | Inspection {
+  if (value === null || value === undefined) return stop('missing_detail');
+  return value;
+}
+
+function emergencyValue(
+  contact: { name: string; phone: string; relationship: string } | null | undefined,
+): string | Inspection {
+  if (!contact?.name?.trim() || !contact.phone.trim() || !contact.relationship.trim()) {
+    return stop('missing_detail');
+  }
+  return `${contact.name.trim()}, ${contact.phone.trim()}, ${contact.relationship.trim()}`;
 }
 
 function partyValue(control: PageControl, partySize: number | null): string | Inspection {

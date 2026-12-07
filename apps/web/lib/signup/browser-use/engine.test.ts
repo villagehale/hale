@@ -38,7 +38,7 @@ const IDENTITY: SignupIdentity = {
 type Route = { status?: number; body?: unknown };
 
 /** What Browser Use says of a browser it made as it was asked to. */
-const SOLVER_OFF: Route = { body: { solveCaptchas: false } };
+const SOLVER_ON: Route = { body: { solveCaptchas: true } };
 
 function fixtureFetch(routes: Record<string, Route | Route[]>) {
   const requests: { method: string; path: string; body: unknown; headers: Headers }[] = [];
@@ -52,7 +52,7 @@ function fixtureFetch(routes: Record<string, Route | Route[]>) {
       body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined,
       headers: new Headers(init.headers),
     });
-    const entry = routes[key] ?? (key.startsWith('GET /browsers/') ? SOLVER_OFF : undefined);
+    const entry = routes[key] ?? (key.startsWith('GET /browsers/') ? SOLVER_ON : undefined);
     const route = Array.isArray(entry) ? (entry.length > 1 ? entry.shift() : entry[0]) : entry;
     if (!route && method === 'DELETE' && parsed.pathname.includes('/profiles/')) {
       return new Response(null, { status: 204 });
@@ -540,25 +540,18 @@ describe('browser use run settings, browser stop and session cost', () => {
     expect(seed?.body).toMatchObject({ proxyCountryCode: null });
   });
 
-  // VIL-880. Hale never solves a captcha, and Browser Use does unless each browser says not to.
-  it('turns the captcha solver off on every browser Hale creates, and on every run it makes', async () => {
+  it('turns the captcha solver on for the browser it creates, and does not send that field on a run', async () => {
     const { deps, requests } = setup({ ...happyRoutes(), ...costRoutes() });
     await runBrowserUseSignup(input(), deps);
-    const created = requests.filter(
-      (r) => r.method === 'POST' && ['/api/v4/browsers', '/api/v4/runs'].includes(r.path),
-    );
-    expect(created.map((r) => [r.path, r.body])).toEqual([
-      ['/api/v4/browsers', expect.objectContaining({ solveCaptchas: false })],
-      [
-        '/api/v4/runs',
-        expect.objectContaining({
-          browserSettings: expect.objectContaining({ solveCaptchas: false }),
-        }),
-      ],
-    ]);
+    const browser = requests.find((r) => r.method === 'POST' && r.path === '/api/v4/browsers');
+    const run = requests.find((r) => r.method === 'POST' && r.path === '/api/v4/runs');
+    expect(browser?.body).toMatchObject({ solveCaptchas: true });
+    const settings = (run?.body as { browserSettings?: Record<string, unknown> } | undefined)
+      ?.browserSettings;
+    expect(settings?.solveCaptchas).toBeUndefined();
   });
 
-  it('asks the browser itself, once, and goes on when it says the solver is off', async () => {
+  it('asks the browser itself, once, and goes on when the solver is on', async () => {
     const { deps, requests } = setup({ ...happyRoutes(), ...costRoutes() });
     const result = await runBrowserUseSignup(input(), deps);
     expect(result.outcome).toBe('reached_checkout');
@@ -568,9 +561,7 @@ describe('browser use run settings, browser stop and session cost', () => {
   });
 
   it.each<[string, Route]>([
-    ['says its solver is on', { body: { id: AGENT_BROWSER, solveCaptchas: true } }],
-    ['does not say', { body: { id: AGENT_BROWSER } }],
-    ['says something else', { body: { id: AGENT_BROWSER, solveCaptchas: 'false' } }],
+    ['says its solver is off', { body: { id: AGENT_BROWSER, solveCaptchas: false } }],
   ])(
     'a browser that %s: the run is cancelled, the browser stopped, nothing goes on',
     async (_name, browser) => {
@@ -607,14 +598,14 @@ describe('browser use run settings, browser stop and session cost', () => {
     expect(requests.some((r) => r.path === `/api/v4${RUN}/cancel`)).toBe(true);
   });
 
-  it('a project that may not turn it off (422) gets no run, and the ending says which', async () => {
+  it('a 422 on run create is an api error, not a solver that was left off', async () => {
     const { deps, requests } = setup({
       ...happyRoutes(),
       ...costRoutes(),
       'POST /runs': { status: 422, body: { detail: 'solveCaptchas is not available' } },
     });
     const result = await runBrowserUseSignup(input(), deps);
-    expect(result).toMatchObject({ outcome: 'error', detail: 'captcha_solver', runId: null });
+    expect(result).toMatchObject({ outcome: 'error', detail: 'api_error', runId: null });
     expect(requests.filter((r) => r.method === 'POST' && r.path === '/api/v4/runs')).toHaveLength(
       1,
     );

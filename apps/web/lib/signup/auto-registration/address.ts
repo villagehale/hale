@@ -82,13 +82,13 @@ export function addressFit(fields: AddressFields, profile: ParentAddress): Addre
   return 'ok';
 }
 
-/** The only strings the runner may type into an address control. A street is never one of them. */
+/** The only strings the runner may type into an address control. A street is the stored one, or nothing. */
 export function profileFillText(
   kind: AddressKind,
   profile: ParentAddress,
   options: readonly string[],
 ): string | null {
-  if (kind === 'street') return null;
+  if (kind === 'street') return profile.street?.trim() || null;
   if (kind === 'country') {
     if (!profile.country) return null;
     const fromOptions = options.find((option) =>

@@ -136,8 +136,14 @@ async function expectCase(
   if (isTakeover(item.variant)) {
     return expectTakeover(journey, item, first, input.now);
   }
-  if (first.outcome === 'checkpointed') {
-    return row(item, false, `checkpointed/${first.phase}`, 'none', 'this ending is not a takeover');
+  if (first.outcome === 'checkpointed' || first.outcome === 'awaiting_parent') {
+    return row(
+      item,
+      false,
+      `${first.outcome}/${first.phase}`,
+      'none',
+      'this ending is not a takeover',
+    );
   }
   const ending = `${first.outcome}/${first.detail}`;
   const told = journey.runNotices();
@@ -228,11 +234,11 @@ async function expectTakeover(
   await journey.finishStep();
   const done = await journey.sweep();
   const second = done.plans[0];
-  if (!second || second.outcome === 'checkpointed') {
+  if (!second || second.outcome === 'checkpointed' || second.outcome === 'awaiting_parent') {
     return row(
       item,
       false,
-      second ? `checkpointed/${second.phase}` : 'no plan',
+      second ? `${second.outcome}/${second.phase}` : 'no plan',
       'none',
       'resume did not finish',
     );

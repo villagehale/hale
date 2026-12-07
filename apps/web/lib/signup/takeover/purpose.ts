@@ -2,8 +2,9 @@
  * VIL-718 · the steps one takeover link covers: the parent signs in on the provider's own
  * page (`sign_in`), types a one-time code the site sent them by text or email (`code`), signs
  * in another way where the site wants a passkey their phone holds (`passkey`), or answers a
- * "prove you are human" check (`captcha`). Hale never does any of them: the parent does, in
- * Hale's own browser, through the link.
+ * "prove you are human" check (`captcha`). A captcha is the parent's step only after
+ * Browser Use's solver failed or timed out. The other three the parent does, in Hale's
+ * own browser, through the link. The link flag stays off.
  */
 export const TAKEOVER_PURPOSES = ['sign_in', 'code', 'passkey', 'captcha'] as const;
 

@@ -4,6 +4,8 @@ import type { BrowserUseSecretBinding } from '../browser-use/client';
 export const PROVIDER_USERNAME_ALIAS = 'provider_username';
 export const PROVIDER_PASSWORD_ALIAS = 'provider_password';
 export const PROVIDER_TOTP_ALIAS = 'provider_totp';
+/** A code or link read from the parent's Gmail. The value stays in the binding. */
+export const PROVIDER_EMAIL_CODE_ALIAS = 'provider_email_code';
 
 export interface CredentialAliases {
   username_alias: typeof PROVIDER_USERNAME_ALIAS;

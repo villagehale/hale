@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { onboardingStageEnum, planTierEnum } from './enums.js';
 
 export const families = pgTable(
@@ -21,6 +21,18 @@ export const families = pgTable(
     province: text('province'),
     city: text('city'),
     postalCode: text('postal_code'),
+    /**
+     * Street line for a registration form. Not a discovery grain and never
+     * logged. Null until a parent has given one.
+     */
+    streetAddress: text('street_address'),
+    /** Registration phone, ciphertext. Null until asked. A channel number is separate. */
+    parentPhoneEncrypted: text('parent_phone_encrypted'),
+    /**
+     * Activity waiver. Null: never asked. True: the parent accepted, so a form
+     * may be ticked. False: asked and declined; do not tick and do not ask again.
+     */
+    activityWaiverAccepted: boolean('activity_waiver_accepted'),
     /** Coarse area for village discovery (FSA / neighborhood) — never a precise
      * address or child location (rule #1). Nullable: set only when a family opts
      * in to local discovery. Kept = postal_code for back-compat with existing

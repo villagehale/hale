@@ -5,7 +5,12 @@ import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { readParentLanguage } from '~/lib/channel/parent-language';
 import { pageOps } from '~/lib/monitoring/failure-page';
 import type { RegistrationPageFetch } from '~/lib/registration/page';
+import { prepareAutoFill } from '../auto-registration/fill';
 import { autoRegistrationEngineInput } from '../auto-registration/flag';
+import { freshAutoRun } from '../auto-registration/flow';
+import { readFamilyGmailVerification } from '../auto-registration/gmail-inbox';
+import { defaultAskClient, writeAccountLink, writeFieldAsk } from '../auto-registration/parent-ask';
+import { loadPersistedAuto, savePersistedAuto } from '../auto-registration/persist';
 import { planAutoRegistration } from '../auto-registration/turn';
 import type { WalkthroughWriter } from '../auto-registration/walkthrough';
 import {
@@ -46,6 +51,7 @@ import {
 import { signupProviderHost, typedOutsideGrant } from '../consent';
 import { providerAccountCreateEnabled, providerCredentialsEnabled } from '../credentials/flag';
 import { markCredentialsStale, readCredentialsForRun } from '../credentials/store';
+import { deliverSignupBubbles } from '../deliver-bubbles';
 import { signupVerifiedConfirmationEnabled } from '../flag';
 import { loginLinkExpiresAt } from '../login-link/code';
 import { mintFreshLoginLink } from '../login-link/store';
@@ -216,7 +222,9 @@ export type PlanRunDetail =
   /** VIL-715 · no approval Hale can read stands behind this plan. Nothing was charged. */
   | 'terms_unreadable'
   /** The platform is not on, or the page does not fit the parent's address. The exact link was handed back. Nothing was submitted. */
-  | 'platform_walkthrough';
+  | 'platform_walkthrough'
+  /** The generated password cannot be stored, so no account is created. */
+  | 'credentials_flag_off';
 
 /** Told nothing: a parent whose yes no longer stands (an opt-out, a departure) is not texted. */
 export type PlanNotice = 'sent' | 'failed' | 'withheld';
@@ -249,6 +257,10 @@ export interface PlanRunDeps {
   fetchRegistrationPage?: (url: string) => Promise<RegistrationPageFetch>;
   /** Walkthrough writer. Undefined uses the signup-walkthrough skill. */
   walkthroughWrite?: WalkthroughWriter;
+  /** One question for a field Hale has never seen. Undefined uses the signup-field-ask skill. */
+  fieldAskWrite?: typeof writeFieldAsk;
+  /** The bubble before a create-account link. Undefined uses the signup-account-link skill. */
+  accountLinkWrite?: typeof writeAccountLink;
   /**
    * The plan notice door. The walkthrough sends through this, and does not
    * open another. Undefined names the door absent and the text is not sent.
@@ -259,7 +271,14 @@ export interface PlanRunDeps {
 export type PlanRunSummary =
   | { offerId: string; outcome: PlanRunOutcome; detail: PlanRunDetail; notice: PlanNotice }
   /** The run is still going (a queue, a payment); a later sweep picks it up. */
-  | { offerId: string; outcome: 'checkpointed'; phase: PlanResumeToken['phase'] };
+  | { offerId: string; outcome: 'checkpointed'; phase: PlanResumeToken['phase'] }
+  /** Waiting on the parent for one field, a create-account step, or an SMS code. */
+  | {
+      offerId: string;
+      outcome: 'awaiting_parent';
+      phase: 'awaiting_field' | 'awaiting_parent_account' | 'awaiting_parent_code';
+      notice: PlanNotice;
+    };
 
 export type PlanSweepResult =
   | { skipped: 'flag_off' | 'not_configured'; plans: [] }
@@ -1142,14 +1161,148 @@ async function runOnePlan(
     return end(stopped, offered.delivery === 'withheld' ? { notice: 'withheld' } : undefined);
   };
 
+  let onAutoPath = false;
+  let autoCreatingAccount = false;
+  let autoHtml = '';
+  let autoStreetRequired = false;
+
   const carry = async (
     handOver: boolean,
-    go: () => Promise<BrowserUsePlanResult | BrowserUsePlanCheckpoint>,
+    go: (emailCode?: string) => Promise<BrowserUsePlanResult | BrowserUsePlanCheckpoint>,
   ): Promise<PlanRunSummary> => {
     let result: BrowserUsePlanResult | BrowserUsePlanCheckpoint;
     engineRan = true;
     try {
       result = await go();
+      if (
+        onAutoPath &&
+        result.outcome !== 'checkpointed' &&
+        result.detail === 'verification_code'
+      ) {
+        const read = await readFamilyGmailVerification(database, {
+          familyId: plan.familyId,
+          parentUserId: plan.parentUserId,
+          providerHost,
+          now,
+        });
+        if (read.secret) {
+          result = await go(read.secret);
+        } else {
+          const prior = await loadPersistedAuto(database, {
+            offerId: plan.offerId,
+            familyId: plan.familyId,
+          });
+          const base = prior?.state ?? freshAutoRun();
+          await savePersistedAuto(database, {
+            offerId: plan.offerId,
+            familyId: plan.familyId,
+            parentUserId: plan.parentUserId,
+            state: {
+              ...base,
+              phase: 'awaiting_parent_code',
+              parentSaidYes: true,
+              actions: base.actions.includes('yes') ? base.actions : ['yes', ...base.actions],
+              verifyChannel: 'email',
+            },
+            required: prior?.required ?? [],
+            now,
+            releaseClaim: true,
+          });
+          const released = await letBrowserGo(result);
+          await recordBrowserUseCost(database, {
+            offerId: plan.offerId,
+            familyId: plan.familyId,
+            sessionCostUsd: released ?? result.sessionCostUsd ?? (result.sessionId ? null : '0'),
+            sessionId: result.sessionId,
+            now,
+            readCost,
+          });
+          return {
+            offerId: plan.offerId,
+            outcome: 'awaiting_parent',
+            phase: 'awaiting_parent_code',
+            notice: 'withheld',
+          };
+        }
+      }
+      if (
+        onAutoPath &&
+        autoCreatingAccount &&
+        result.outcome !== 'checkpointed' &&
+        result.detail === 'captcha'
+      ) {
+        const language = await readParentLanguage(database, {
+          familyId: plan.familyId,
+          parentUserId: plan.parentUserId,
+        });
+        const bubble = await (deps.accountLinkWrite ?? writeAccountLink)(() => defaultAskClient(), {
+          language,
+          kind: 'create',
+        });
+        const prior = await loadPersistedAuto(database, {
+          offerId: plan.offerId,
+          familyId: plan.familyId,
+        });
+        const base = prior?.state ?? freshAutoRun();
+        const actions: typeof base.actions = base.actions.includes('yes')
+          ? [...base.actions]
+          : ['yes', ...base.actions];
+        if (bubble && !actions.includes('account_link')) actions.push('account_link');
+        await savePersistedAuto(database, {
+          offerId: plan.offerId,
+          familyId: plan.familyId,
+          parentUserId: plan.parentUserId,
+          state: {
+            ...base,
+            phase: 'awaiting_parent_account',
+            parentSaidYes: true,
+            accountLinkSent: bubble !== null || base.accountLinkSent,
+            actions,
+            captcha: result.captcha ?? base.captcha,
+          },
+          required: prior?.required ?? [],
+          now,
+          releaseClaim: true,
+        });
+        const released = await letBrowserGo(result);
+        await recordBrowserUseCost(database, {
+          offerId: plan.offerId,
+          familyId: plan.familyId,
+          sessionCostUsd: released ?? result.sessionCostUsd ?? (result.sessionId ? null : '0'),
+          sessionId: result.sessionId,
+          now,
+          readCost,
+        });
+        const pageUrl = allowed.ok ? allowed.href : null;
+        if (!bubble || !deps.transport || !pageUrl) {
+          await pageOps(database, {
+            site: 'registration_walkthrough_unwritten',
+            facts: {
+              reason: !bubble ? 'account_link_unwritten' : 'transport_absent',
+            },
+            ref: plan.offerId,
+          });
+          return {
+            offerId: plan.offerId,
+            outcome: 'awaiting_parent',
+            phase: 'awaiting_parent_account',
+            notice: 'failed',
+          };
+        }
+        const notice = await deliverSignupBubbles(database, deps.transport, {
+          familyId: plan.familyId,
+          parentUserId: plan.parentUserId,
+          bubbles: [bubble, pageUrl],
+          dedupeKey: `signup-account-link:${plan.offerId}`,
+          now,
+        });
+        return {
+          offerId: plan.offerId,
+          outcome: 'awaiting_parent',
+          phase: 'awaiting_parent_account',
+          notice,
+        };
+      }
     } catch (err) {
       console.warn(
         { offerId: plan.offerId, error: err instanceof Error ? err.name : 'unknown' },
@@ -1389,7 +1542,7 @@ async function runOnePlan(
   if (mode === 'parent') return handBack('parent_town');
   const choices = plan.choiceIds.flatMap((id) => plan.sessions.filter((s) => s.id === id));
   if (choices.length !== plan.choiceIds.length) return handBack('choices_gone');
-  const identity = await loadSignupIdentity(database, {
+  let identity = await loadSignupIdentity(database, {
     familyId: plan.familyId,
     childId: plan.childId,
     parentUserId: plan.parentUserId,
@@ -1397,7 +1550,7 @@ async function runOnePlan(
   });
   if (!identity) return handBack('missing_detail');
   const providerHost = signupProviderHost(host);
-  const granted = await loadPlanConsent(database, {
+  let granted = await loadPlanConsent(database, {
     familyId: plan.familyId,
     parentUserId: plan.parentUserId,
     messageId: plan.messageId,
@@ -1408,7 +1561,6 @@ async function runOnePlan(
   if (typedOutsideGrant(planFieldsToType(identity, choices), granted)) {
     return handBack('consent_wider');
   }
-  let onAutoPath = false;
   if (held === null) {
     const decided = await planAutoRegistration({
       env: process.env,
@@ -1443,6 +1595,123 @@ async function runOnePlan(
       );
     }
     onAutoPath = decided.action === 'fill';
+    if (decided.action === 'fill') {
+      autoHtml = decided.html;
+      autoStreetRequired = decided.streetRequired;
+    }
+  }
+  if (onAutoPath && held === null && autoHtml) {
+    const prepared = await prepareAutoFill(database, {
+      familyId: plan.familyId,
+      childId: plan.childId,
+      parentUserId: plan.parentUserId,
+      html: autoHtml,
+      streetRequired: autoStreetRequired,
+      alreadyApproved: true,
+      state: null,
+      messageId: plan.messageId,
+      activityKey: plan.activityKey,
+      providerHost,
+      now,
+    });
+    if (prepared.action === 'ask') {
+      const language = await readParentLanguage(database, {
+        familyId: plan.familyId,
+        parentUserId: plan.parentUserId,
+      });
+      const bubble = await (deps.fieldAskWrite ?? writeFieldAsk)(() => defaultAskClient(), {
+        field: prepared.field,
+        language,
+      });
+      await savePersistedAuto(database, {
+        offerId: plan.offerId,
+        familyId: plan.familyId,
+        parentUserId: plan.parentUserId,
+        state: prepared.state,
+        required: prepared.required,
+        now,
+        releaseClaim: true,
+      });
+      if (!bubble || !deps.transport) {
+        if (!deps.transport) {
+          console.warn({ absent: 'transport' }, 'signup field ask: not sent');
+        }
+        await pageOps(database, {
+          site: 'registration_walkthrough_unwritten',
+          facts: { reason: bubble ? 'transport_absent' : 'field_unwritten' },
+          ref: plan.offerId,
+        });
+        return {
+          offerId: plan.offerId,
+          outcome: 'awaiting_parent',
+          phase: 'awaiting_field',
+          notice: 'failed',
+        };
+      }
+      const notice = await deliverSignupBubbles(database, deps.transport, {
+        familyId: plan.familyId,
+        parentUserId: plan.parentUserId,
+        bubbles: [bubble],
+        dedupeKey: `signup-field:${plan.offerId}:${prepared.field}`,
+        now,
+      });
+      return { offerId: plan.offerId, outcome: 'awaiting_parent', phase: 'awaiting_field', notice };
+    }
+    if (prepared.action === 'flag_off') {
+      await pageOps(database, {
+        site: 'registration_walkthrough_unwritten',
+        facts: { reason: 'credentials_flag_off' },
+        ref: plan.offerId,
+      });
+      return end(
+        {
+          outcome: 'needs_human',
+          detail: 'credentials_flag_off',
+          choiceIndex: null,
+          cartTotalCents: null,
+          amountChargedCents: null,
+          charged: 'nothing',
+          confirmationNumber: null,
+          liveViewUrl: null,
+          holdExpiresAt: null,
+          started: false,
+        },
+        { notice: 'withheld' },
+      );
+    }
+    if (prepared.action !== 'go') {
+      return end(
+        {
+          outcome: 'needs_human',
+          detail: 'platform_walkthrough',
+          choiceIndex: null,
+          cartTotalCents: null,
+          amountChargedCents: null,
+          charged: 'nothing',
+          confirmationNumber: null,
+          liveViewUrl: null,
+          holdExpiresAt: null,
+          started: false,
+        },
+        { notice: 'withheld' },
+      );
+    }
+    autoCreatingAccount = prepared.creatingAccount;
+    const refreshed = await loadSignupIdentity(database, {
+      familyId: plan.familyId,
+      childId: plan.childId,
+      parentUserId: plan.parentUserId,
+      now,
+    });
+    if (refreshed) identity = refreshed;
+    const widened = await loadPlanConsent(database, {
+      familyId: plan.familyId,
+      parentUserId: plan.parentUserId,
+      messageId: plan.messageId,
+      activityKey: plan.activityKey,
+      providerHost,
+    });
+    if (widened) granted = widened;
   }
   const sessionRead = await loadProviderSession(database, {
     familyId: plan.familyId,
@@ -1452,16 +1721,14 @@ async function runOnePlan(
   });
   const stored = sessionRead.status === 'ready' ? sessionRead.session : null;
   const sessionForeign = sessionRead.status === 'other_parent';
-  const credentialRead = onAutoPath
-    ? { status: 'absent' as const }
-    : providerCredentialsEnabled()
-      ? await readCredentialsForRun(database, {
-          familyId: plan.familyId,
-          providerHost,
-          parentUserId: plan.parentUserId,
-          now,
-        })
-      : { status: 'absent' as const };
+  const credentialRead = providerCredentialsEnabled()
+    ? await readCredentialsForRun(database, {
+        familyId: plan.familyId,
+        providerHost,
+        parentUserId: plan.parentUserId,
+        now,
+      })
+    : { status: 'absent' as const };
   const credentials = credentialRead.status === 'ready' ? credentialRead.credentials : null;
   const credentialsForeign = credentialRead.status === 'other_parent';
   if (sessionForeign || credentialsForeign) {
@@ -1565,9 +1832,10 @@ async function runOnePlan(
       browserUseSignupPaymentEnabled(plan.familyId) &&
       registrationPlanRunEnabled(plan.familyId),
     accountCreate: providerAccountCreateEnabled(),
+    creatingAccount: autoCreatingAccount,
   });
   const runBinding = onAutoPath && binding ? { ...binding, freeCheckoutEnabled: false } : binding;
-  return carry(mayOfferTakeover, () =>
+  return carry(mayOfferTakeover, (emailCode) =>
     runner.run({
       mode,
       correlationId: plan.offerId,
@@ -1576,13 +1844,14 @@ async function runOnePlan(
       fieldsAllowed: granted,
       choices,
       maxPriceCents: plan.maxPriceCents,
-      waiverAccepted: plan.waiverAccepted,
+      waiverAccepted: onAutoPath ? identity.waiverAccepted === true : plan.waiverAccepted,
       // A card only on an approval bound to the terms read from the page; without one the
       // run stops at checkout as with the switch off, and the parent pays in the live view.
       paymentEnabled: engine.paymentEnabled,
       binding: runBinding,
       credentials: engine.credentials,
       accountCreate: engine.accountCreate,
+      ...(emailCode ? { emailCode } : {}),
       // A hold stops at checkout for the parent; a waitlist would finish it without them.
       // The auto path does not submit a waitlist either.
       joinWaitlist: onAutoPath

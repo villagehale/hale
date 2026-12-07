@@ -50,7 +50,7 @@ export class ActiveNetBrowser {
       getBrowser: async (browserId) => ({
         id: browserId,
         cdpUrl: null,
-        solveCaptchas: false,
+        solveCaptchas: true,
       }),
       browserForSession: async () => this.browserId,
       stopBrowser: async () => {},

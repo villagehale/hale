@@ -3,6 +3,7 @@ import { deriveStage } from '@hale/types';
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { spendMonth } from '~/lib/memory/period';
 import { pageOps } from '~/lib/monitoring/failure-page';
+import { loadFamilyMemory } from './auto-registration/memory-store';
 import { approvalWindow } from './approval';
 import { redactSignupAudit } from './audit';
 import { type BrowserUseApi, browserUseApiFromEnv } from './browser-use/client';
@@ -974,6 +975,7 @@ export async function loadSignupIdentity(
     .limit(1);
   if (!family || family.id !== input.familyId) return null;
   const teenager = deriveStage(child.dateOfBirth, input.now) === 'teenager';
+  const memory = await loadFamilyMemory(database, input);
   return {
     childFirstName: child.name,
     childLastName: child.lastName,
@@ -982,6 +984,12 @@ export async function loadSignupIdentity(
     parentEmail: parent?.email ?? null,
     postalCode: family.postalCode,
     teenager,
+    parentPhone: memory.parentPhone,
+    streetAddress: memory.streetAddress,
+    emergencyContact: memory.emergencyContact,
+    medicalNotes: memory.medicalNotes,
+    allergyNotes: memory.allergyNotes,
+    waiverAccepted: memory.waiverAccepted,
   };
 }
 

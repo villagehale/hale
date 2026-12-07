@@ -9,7 +9,7 @@ import {
 } from '~/lib/registration/page';
 
 import { classifyAddressControls } from './address-read';
-import { autoRegistrationArmed } from './flag';
+import { autoRegistrationEnabled } from './flag';
 import {
   type RegistrationLane,
   decideRegistrationLane,
@@ -17,7 +17,7 @@ import {
   sendWalkthroughBubbles,
 } from './lane';
 import { readParentAddress } from './profile';
-import type { Platform } from './types';
+import type { DetectedPlatform } from './types';
 import { type WalkthroughWriter, createWalkthroughWriter } from './walkthrough';
 
 export interface OneShotHandoff {
@@ -31,12 +31,19 @@ export interface OneShotHandoff {
 
 export type OneShotAuto =
   | { action: 'continue' }
-  | { action: 'fill'; platform: Platform; url: string; steps: string[] }
+  | {
+      action: 'fill';
+      platform: DetectedPlatform;
+      url: string;
+      steps: string[];
+      streetRequired: boolean;
+      html: string;
+    }
   | { action: 'done'; result: OneShotHandoff };
 
 export type PlanAuto =
   | { action: 'continue' }
-  | { action: 'fill' }
+  | { action: 'fill'; html: string; streetRequired: boolean }
   | { action: 'told'; notice: 'sent' | 'failed' | 'withheld' };
 
 type Audit = (after: {
@@ -123,8 +130,8 @@ export async function handWalkthrough(input: {
 }
 
 /**
- * Armed: read the page and either fill it or hand the exact link back.
- * Dark, including a master switch with an empty platform list: today's path, and no fetch.
+ * On: read the page and either fill it or hand the exact link back.
+ * Off: today's path, and no fetch. There is no platform list.
  */
 export async function oneShotAutoRegistration(input: {
   env: Record<string, string | undefined>;
@@ -140,7 +147,7 @@ export async function oneShotAutoRegistration(input: {
   audit: Audit;
   finish: () => Promise<void>;
 }): Promise<OneShotAuto> {
-  if (!autoRegistrationArmed(input.env)) return { action: 'continue' };
+  if (!autoRegistrationEnabled(input.env)) return { action: 'continue' };
   const profile = await readParentAddress(input.database, input.familyId);
   const lane = await decideRegistrationLane({
     env: input.env,
@@ -156,7 +163,14 @@ export async function oneShotAutoRegistration(input: {
   });
   if (lane.kind === 'current') return { action: 'continue' };
   if (lane.kind === 'auto') {
-    return { action: 'fill', platform: lane.platform, url: lane.url, steps: lane.steps };
+    return {
+      action: 'fill',
+      platform: lane.platform,
+      url: lane.url,
+      steps: lane.steps,
+      streetRequired: lane.streetRequired,
+      html: lane.html,
+    };
   }
   return {
     action: 'done',
@@ -181,7 +195,7 @@ export async function planAutoRegistration(input: {
   transport?: ChannelTransport | null;
   audit: Audit;
 }): Promise<PlanAuto> {
-  if (!autoRegistrationArmed(input.env)) return { action: 'continue' };
+  if (!autoRegistrationEnabled(input.env)) return { action: 'continue' };
   const profile = await readParentAddress(input.database, input.familyId);
   const lane = await decideRegistrationLane({
     env: input.env,
@@ -196,7 +210,9 @@ export async function planAutoRegistration(input: {
     platform: lane.kind === 'auto' || lane.kind === 'walkthrough' ? lane.platform : null,
   });
   if (lane.kind === 'current' || lane.kind === 'auto') {
-    return lane.kind === 'auto' ? { action: 'fill' } : { action: 'continue' };
+    return lane.kind === 'auto'
+      ? { action: 'fill', html: lane.html, streetRequired: lane.streetRequired }
+      : { action: 'continue' };
   }
   if (lane.kind === 'unread') {
     await pageOps(input.database, {

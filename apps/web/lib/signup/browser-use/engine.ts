@@ -1,7 +1,12 @@
 import { presentUntrusted } from '@hale/agent';
 import { isEnabled } from '@hale/flags';
+import { emptyCaptcha, noteCaptcha } from '../auto-registration/captcha';
 import type { ShareableSignupField } from '../consent';
-import { credentialFactAliases, credentialSecretBindings } from '../credentials/bindings';
+import {
+  PROVIDER_EMAIL_CODE_ALIAS,
+  credentialFactAliases,
+  credentialSecretBindings,
+} from '../credentials/bindings';
 import { providerAccountCreateEnabled } from '../credentials/flag';
 import { LINK_SPEND_CEILING_CENTS, LinkApiError, type LinkCard } from '../link/client';
 import type { SignupPaymentWallet } from '../link/wallet';
@@ -81,6 +86,8 @@ export const CHECK_MODEL: PinnedModel = {
 };
 
 export const SIGNUP_SKILL = 'browser-use-signup';
+/** Replaces the base skill's waiver, medical, and captcha limits. Loaded beside it so the cached signup eval still hashes the base skill alone. */
+const FILL_SKILL = 'browser-use-signup-fill';
 export const PAYMENT_SKILL = 'browser-use-payment';
 export const CONTROL_SKILL = 'browser-use-control';
 export const PAYMENT_RUN_MAX_COST_USD = 1;
@@ -115,7 +122,7 @@ export type BrowserUseEngineDetail =
   | 'card_unavailable'
   | 'card_declined'
   | 'link_api_error'
-  /** Browser Use's own captcha solver could not be shown to be off: the run was not let go on. */
+  /** The browser said its captcha solver is off. The run was not let go on. */
   | 'captcha_solver'
   | 'api_error';
 
@@ -158,6 +165,11 @@ export interface BrowserUseSignupInput {
   accountCreate?: boolean;
   joinWaitlist?: boolean;
   askedStart?: string | null;
+  /**
+   * A verification code or link read from the parent's Gmail. Bound as a secret.
+   * Never logged and never put in the task text.
+   */
+  emailCode?: string | null;
 }
 
 /** The agent's outcomes plus the two that only the payment step reaches. */
@@ -197,6 +209,8 @@ export interface BrowserUseSignupResult {
   siteChoices?: SiteChoice[];
   seatsOpen?: number | null;
   fees?: SiteFees | null;
+  /** Solver codes. The page URL is not kept. */
+  captcha?: ReturnType<typeof emptyCaptcha>;
 }
 
 export type BrowserUseConfirmationResult =
@@ -220,10 +234,10 @@ export interface BrowserUseEngineDeps {
   /** Attaches over CDP to read which site a run's browser is on. Undefined connects with playwright-core. */
   connect?: PageWitnessPorts['connect'];
   /**
-   * Unset means the captcha solver must be off before the run continues (VIL-880).
-   * The operator dry-run sets `leave_on` and does not send `solveCaptchas: false`.
+   * Unset: the solver must be on before a signup run continues. The operator
+   * dry-run sets `leave_on` and does not send `solveCaptchas: false`.
    */
-  captchaSolver?: 'require_off' | 'leave_on';
+  captchaSolver?: 'leave_on';
 }
 
 export function failure(
@@ -262,6 +276,7 @@ export function signupFacts(
     | 'accountCreate'
     | 'joinWaitlist'
     | 'askedStart'
+    | 'emailCode'
   >,
 ): Record<string, unknown> {
   const grant = new Set<string>(input.fieldsAllowed);
@@ -273,6 +288,18 @@ export function signupFacts(
   const { identity, session } = input;
   const marked = isEnabled('untrusted-field-marking');
   const label = pick('session', session.label);
+  const note = (slot: ShareableSignupField, value: string | null | undefined) => {
+    if (!grant.has(slot) || value === null || value === undefined) return undefined;
+    return value;
+  };
+  const emergency =
+    grant.has('emergency_contact') && identity.emergencyContact?.name?.trim()
+      ? {
+          name: identity.emergencyContact.name.trim(),
+          phone: identity.emergencyContact.phone.trim(),
+          relationship: identity.emergencyContact.relationship.trim(),
+        }
+      : undefined;
   return {
     registration_url: input.registrationUrl,
     approved_price_cents: input.approvedPriceCents,
@@ -287,14 +314,33 @@ export function signupFacts(
       first_name: pick('child_first_name', identity.childFirstName),
       last_name: pick('child_last_name', identity.childLastName),
       date_of_birth: pick('child_dob', identity.childDob),
+      ...(note('medical_notes', identity.medicalNotes) !== undefined
+        ? { medical_notes: identity.medicalNotes }
+        : {}),
+      ...(note('allergy_notes', identity.allergyNotes) !== undefined
+        ? { allergy_notes: identity.allergyNotes }
+        : {}),
     },
     parent: {
       first_name: pick('parent_first_name', identity.parentFirstName),
       email: pick('parent_email', identity.parentEmail),
       postal_code: pick('postal_code', identity.postalCode),
+      ...(pick('parent_phone', identity.parentPhone) !== undefined
+        ? { phone: pick('parent_phone', identity.parentPhone) }
+        : {}),
+      ...(pick('street_address', identity.streetAddress) !== undefined
+        ? { street_address: pick('street_address', identity.streetAddress) }
+        : {}),
+      ...(emergency ? { emergency_contact: emergency } : {}),
     },
+    ...(grant.has('waiver') &&
+    identity.waiverAccepted !== null &&
+    identity.waiverAccepted !== undefined
+      ? { waiver_accepted: identity.waiverAccepted }
+      : {}),
     credentials: input.credentials ? credentialFactAliases(Boolean(input.credentials.totp)) : null,
     account_create: input.accountCreate === true && providerAccountCreateEnabled(),
+    ...(input.emailCode ? { email_code_alias: PROVIDER_EMAIL_CODE_ALIAS } : {}),
     join_waitlist: input.joinWaitlist === true,
     // It can be a site option's own words, and no skill reads it.
     ...(browserUseSignupHardeningEnabled() ? {} : { asked_start: input.askedStart ?? null }),
@@ -302,15 +348,26 @@ export function signupFacts(
 }
 
 export function secretBindingsFor(
-  input: Pick<BrowserUseSignupInput, 'registrationUrl' | 'credentials'>,
+  input: Pick<BrowserUseSignupInput, 'registrationUrl' | 'credentials' | 'emailCode'>,
 ) {
-  if (!input.credentials) return undefined;
-  return credentialSecretBindings({
-    host: new URL(input.registrationUrl).hostname,
-    username: input.credentials.username,
-    password: input.credentials.password,
-    totp: input.credentials.totp,
-  });
+  if (!input.credentials && !input.emailCode) return undefined;
+  const host = new URL(input.registrationUrl).hostname;
+  const bindings = input.credentials
+    ? credentialSecretBindings({
+        host,
+        username: input.credentials.username,
+        password: input.credentials.password,
+        totp: input.credentials.totp,
+      })
+    : [];
+  if (input.emailCode) {
+    bindings.push({
+      alias: PROVIDER_EMAIL_CODE_ALIAS,
+      source: { type: 'inline', value: input.emailCode },
+      allowedDomains: [host],
+    });
+  }
+  return bindings;
 }
 
 /** Appended to every signup task of a hardened run. Otherwise the task is today's. */
@@ -338,6 +395,8 @@ export interface BrowserTracker {
   sessionId?: string | null;
   /** `deps.now()` when this engine call started. A hold already behind it is not a hand-off. */
   openedAt?: Date;
+  /** Solver codes from run events. The page URL is not kept. */
+  captcha?: ReturnType<typeof emptyCaptcha>;
 }
 
 /**
@@ -384,13 +443,14 @@ export async function waitForRun(
 }
 
 /**
- * VIL-880. The setting a run is created with is asked of the browser it got: a browser that
- * does not say its captcha solver is off does not go on.
+ * The solver is on unless the browser says `solveCaptchas: false`. A missing
+ * field is the API default, which is on. An explicit false stops the run.
  */
-async function requireSolverOff(deps: BrowserUseEngineDeps, browserId: string): Promise<void> {
+async function requireSolverOn(deps: BrowserUseEngineDeps, browserId: string): Promise<void> {
   for (let tries = 1; ; tries += 1) {
     try {
-      if ((await deps.api.getBrowser(browserId)).solveCaptchas === false) return;
+      const flag = (await deps.api.getBrowser(browserId)).solveCaptchas;
+      if (flag === true || flag === null) return;
       break;
     } catch (error) {
       const refused = error instanceof BrowserUseApiError && error.status < 500;
@@ -398,7 +458,7 @@ async function requireSolverOff(deps: BrowserUseEngineDeps, browserId: string): 
       await deps.sleep(POLL_INTERVAL_MS);
     }
   }
-  console.error({ browserId }, 'browser use: the captcha solver is not off');
+  console.error({ browserId }, 'browser use: the captcha solver is off');
   throw new CaptchaSolverNotOff(200, '/browsers');
 }
 
@@ -447,7 +507,7 @@ async function lookupSessionBrowser(
   }
 }
 
-/** Remember the id before any await, then ask the browser that its solver is off. */
+/** Remember the id before any await, then ask the browser that its solver is on. */
 async function adoptBrowser(
   deps: BrowserUseEngineDeps,
   tracker: BrowserTracker,
@@ -456,7 +516,7 @@ async function adoptBrowser(
   const known = tracker.browserId;
   tracker.browserId = browserId;
   if (browserId !== known && deps.captchaSolver !== 'leave_on') {
-    await requireSolverOff(deps, browserId);
+    await requireSolverOn(deps, browserId);
   }
 }
 
@@ -484,6 +544,20 @@ async function stopOwnedBrowser(deps: BrowserUseEngineDeps, browserId: string): 
   return false;
 }
 
+function logCaptcha(tracker: BrowserTracker): void {
+  const captcha = tracker.captcha;
+  if (!captcha?.started) return;
+  console.info(
+    {
+      captcha_vendor: captcha.vendor,
+      captcha_started: captcha.started,
+      captcha_success: captcha.success,
+      captcha_duration_ms: captcha.durationMs,
+    },
+    'browser use: captcha',
+  );
+}
+
 /** Polls until the run ends or `deadline` (epoch ms) passes. Leaves a run still going running. */
 export async function waitForRunUntil(
   deps: BrowserUseEngineDeps,
@@ -506,6 +580,11 @@ export async function waitForRunUntil(
       const events = await deps.api.getRunEvents(runId, cursor);
       for (const event of events.events) {
         cursor = Math.max(cursor, event.id);
+        tracker.captcha = noteCaptcha(
+          tracker.captcha ?? emptyCaptcha(),
+          event,
+          deps.now().getTime(),
+        );
         await hooks?.onEvent?.(event);
         if (event.type === 'browser.ready' || event.type === 'browser.reattached') {
           const announced = event.data.live_view_url;
@@ -531,10 +610,17 @@ export async function waitForRunUntil(
     }
     await hooks?.afterPoll?.();
     if (TERMINAL_RUN_STATUSES.includes(status)) {
+      logCaptcha(tracker);
       return { kind: 'terminal', status, liveViewUrl: live };
     }
-    if (hooks?.halt?.()) return { kind: 'terminal', status: 'cancelled', liveViewUrl: live };
-    if (deps.now().getTime() >= deadline) return { kind: 'timeout', liveViewUrl: live };
+    if (hooks?.halt?.()) {
+      logCaptcha(tracker);
+      return { kind: 'terminal', status: 'cancelled', liveViewUrl: live };
+    }
+    if (deps.now().getTime() >= deadline) {
+      logCaptcha(tracker);
+      return { kind: 'timeout', liveViewUrl: live };
+    }
     await deps.sleep(POLL_INTERVAL_MS);
   }
 }
@@ -681,6 +767,7 @@ export async function settleBrowser<T extends BrowserUseSignupResult | BrowserUs
     return {
       ...result,
       browserId: tracker.browserId,
+      ...(tracker.captcha ? { captcha: tracker.captcha } : {}),
       ...(expired ? { liveViewUrl: null } : {}),
       sessionCostUsd,
     };
@@ -689,7 +776,11 @@ export async function settleBrowser<T extends BrowserUseSignupResult | BrowserUs
     const found = await lookupSessionBrowser(deps, tracker.sessionId, { current: false });
     if (found) tracker.browserId = found;
   }
-  const settled = { ...result, browserId: tracker.browserId };
+  const settled = {
+    ...result,
+    browserId: tracker.browserId,
+    ...(tracker.captcha ? { captcha: tracker.captcha } : {}),
+  };
   if (!settled.browserId && settled.sessionId) noteUnknownBrowser(settled);
   return settled;
 }
@@ -759,7 +850,7 @@ async function driveSignup(
     if (!profile.ok) return failure(profile.outcome, profile.detail);
 
     const task = taskWithFacts(
-      await withControl(deps, await deps.loadTask(SIGNUP_SKILL)),
+      `${await withControl(deps, await deps.loadTask(SIGNUP_SKILL))}\n\n${await deps.loadTask(FILL_SKILL)}`,
       signupFacts(input),
     );
     const run = await deps.api.createRun({

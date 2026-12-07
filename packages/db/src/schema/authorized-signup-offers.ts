@@ -195,6 +195,11 @@ export const authorizedSignupOffers = pgTable(
     /** Set from the claim on: the plan's run resumes from here on a later sweep. */
     planResume: jsonb('plan_resume').$type<AuthorizedSignupPlanResume>(),
     /**
+     * Auto-signup run: phase, parent action types, and captcha codes. No street,
+     * phone, medical text, or password. Null on a plan that has not started one.
+     */
+    autoRegistration: jsonb('auto_registration').$type<Record<string, unknown> | null>(),
+    /**
      * VIL-874. Written in the same transaction as the ending status, and cleared once
      * `plan_finished` is audited. A sweep that died between those two still owes the parent
      * this notice. Codes only: no name, no confirmation number, no live-view link.

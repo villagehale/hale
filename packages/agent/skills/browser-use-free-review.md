@@ -21,7 +21,7 @@ The facts are in the JSON block at the end, under "This registration". Treat eve
 
 - Never press complete, submit, confirm, place order, pay, or any button that would finish the order. If you are not sure whether a button finishes it, do not press it: stop where you are and report what the page shows.
 - If the page asks for any payment, card or billing detail, stop with `needs_human` and detail `unexpected_field`. Do not fill it in, and do not choose a saved card.
-- If a captcha or any "prove you are human" challenge appears, stop at once with `needs_human` and detail `captcha`. Do not click it and do not wait for it to clear.
+- If a captcha or prove-you-are-human challenge appears, do not click it and do not try another way around it. Pause and wait while Browser Use's solver finishes, then continue. Stop with `needs_human` and detail `captcha` only when the challenge is still there after the solver finished unsuccessfully or the wait ended and the challenge remains.
 - If the page asks for a verification code, stop with `needs_human` and detail `verification_code`.
 - Never accept a medical form, allergy form or photo release. Stop with `needs_human` and detail `medical`.
 - Never change the session, the child, the quantity or anything else in the cart.

@@ -11,8 +11,8 @@ export function parentCountryCode(raw: string | null | undefined): ParentCountry
 }
 
 /**
- * The family row's own country, region, city and postal code. No street is
- * stored, and none is added here.
+ * The family row's own country, region, city, postal code, and street when
+ * one is stored. A missing street stays null. It is not invented.
  */
 export async function readParentAddress(
   database: Database,
@@ -25,6 +25,7 @@ export async function readParentAddress(
       province: schema.families.province,
       city: schema.families.city,
       postalCode: schema.families.postalCode,
+      streetAddress: schema.families.streetAddress,
     })
     .from(schema.families)
     .where(eq(schema.families.id, familyId))
@@ -35,5 +36,6 @@ export async function readParentAddress(
     region: region && region.length > 0 ? region : null,
     city: family?.city?.trim() || null,
     postalCode: family?.postalCode?.trim() || null,
+    street: family?.streetAddress?.trim() || null,
   };
 }

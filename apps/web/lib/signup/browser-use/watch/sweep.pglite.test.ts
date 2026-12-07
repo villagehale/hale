@@ -182,7 +182,7 @@ describe('browser use watch sweep', () => {
       maxCostUsd: WATCH_RUN_MAX_COST_USD,
       keepAlive: WATCH_KEEP_ALIVE_SECONDS,
       agentmail: false,
-      browserSettings: { proxyCountryCode: null, record: false, solveCaptchas: false },
+      browserSettings: { proxyCountryCode: null, record: false },
     });
     expect(WATCH_KEEP_ALIVE_SECONDS).toBe(120);
     expect(stops(fake.requests)).toEqual([
@@ -222,7 +222,6 @@ describe('browser use watch sweep', () => {
     expect(rerun?.body?.browserSettings).toEqual({
       proxyCountryCode: 'ca',
       record: false,
-      solveCaptchas: false,
     });
     expect(rerun?.body?.keepAlive).toBe(WATCH_KEEP_ALIVE_SECONDS);
   });

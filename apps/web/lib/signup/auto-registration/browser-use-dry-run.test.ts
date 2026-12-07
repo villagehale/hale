@@ -587,7 +587,7 @@ describe('browser use dry run', () => {
 });
 
 describe('solver switch', () => {
-  it('omits solveCaptchas only when the dry-run client asks for the default solver', async () => {
+  it('omits solveCaptchas on the dry-run and sends true only on a signup browser', async () => {
     const { fetchImpl, requests } = fixtureFetch({
       'POST /browsers': { body: { id: BROWSER, cdpUrl: null } },
       'POST /runs': { body: { id: RUN, sessionId: SESSION } },
@@ -605,13 +605,17 @@ describe('solver switch', () => {
     expect(requests[0]?.body).not.toHaveProperty('solveCaptchas');
     expect(requests[1]?.body).not.toHaveProperty('solveCaptchas');
 
-    const offFetch = fixtureFetch({
+    const signupFetch = fixtureFetch({
       'POST /browsers': { body: { id: BROWSER } },
       'POST /runs': { body: { id: RUN, sessionId: SESSION } },
     });
-    const off = browserUseApi({ apiKey: API_KEY, fetch: offFetch.fetchImpl });
-    await off.createBrowser({ profileId: 'profile-1', timeoutMinutes: 5, proxyCountryCode: null });
-    await off.createRun({
+    const signup = browserUseApi({ apiKey: API_KEY, fetch: signupFetch.fetchImpl });
+    await signup.createBrowser({
+      profileId: 'profile-1',
+      timeoutMinutes: 5,
+      proxyCountryCode: null,
+    });
+    await signup.createRun({
       task: 'signup',
       outputSchema: {},
       model: 'gpt-6-luna',
@@ -620,10 +624,12 @@ describe('solver switch', () => {
       agentmail: false,
       maxCostUsd: 3,
     });
-    expect(offFetch.requests[0]?.body).toMatchObject({ solveCaptchas: false });
-    expect(offFetch.requests[1]?.body).toMatchObject({
-      browserSettings: { solveCaptchas: false },
-    });
+    expect(signupFetch.requests[0]?.body).toMatchObject({ solveCaptchas: true });
+    expect(signupFetch.requests[1]?.body).not.toHaveProperty('solveCaptchas');
+    expect(
+      (signupFetch.requests[1]?.body as { browserSettings?: Record<string, unknown> } | undefined)
+        ?.browserSettings,
+    ).not.toHaveProperty('solveCaptchas');
   });
 });
 

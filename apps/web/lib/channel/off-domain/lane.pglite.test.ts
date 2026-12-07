@@ -994,10 +994,14 @@ describe('a pending ask on a database without its table', () => {
   });
 
   it('names the table as not there instead of failing the turn', async () => {
-    const [family] = await before0167.database
-      .insert(schema.families)
-      .values({ displayName: 'Household', provinceOrState: 'ON' })
-      .returning({ id: schema.families.id });
+    // Raw SQL: drizzle's insert names every column of today's families row,
+    // including street_address, which this database does not have.
+    const {
+      rows: [family],
+    } = await before0167.client.query<{ id: string }>(
+      'insert into families (display_name, province_or_state) values ($1, $2) returning id',
+      ['Household', 'ON'],
+    );
     // Raw SQL: drizzle's insert names every column of today's schema, and this database
     // stops before the columns later migrations added to users.
     const {

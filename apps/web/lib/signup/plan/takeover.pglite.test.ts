@@ -1770,7 +1770,7 @@ describe('VIL-718 · a stop where a payment may exist is never handed over', () 
         return Response.json({ id, sessionId: 'bu-session-1' });
       }
       if (path.startsWith('/browsers/')) {
-        return Response.json({ solveCaptchas: false, cdpUrl: 'wss://cdp.example.test/fixture' });
+        return Response.json({ solveCaptchas: true, cdpUrl: 'wss://cdp.example.test/fixture' });
       }
       if (path === '/sessions/bu-session-1/cost') {
         return Response.json({ sessionId: 'bu-session-1', totalCostUsd: '0.090000' });
@@ -2302,7 +2302,7 @@ describe('VIL-718 · a takeover on a plan bound by the pre-flight', () => {
         taskOf.set(id, String(body.task));
         return Response.json({ id, sessionId: 'bu-session-1' });
       }
-      if (path === '/browsers/browser-1') return Response.json({ solveCaptchas: false });
+      if (path === '/browsers/browser-1') return Response.json({ solveCaptchas: true });
       if (path === '/sessions/bu-session-1/cost') {
         return Response.json({ sessionId: 'bu-session-1', totalCostUsd: '0.090000' });
       }

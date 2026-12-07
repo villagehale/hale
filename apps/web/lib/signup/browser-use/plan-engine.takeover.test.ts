@@ -145,7 +145,7 @@ function setup(options: {
         totalCostUsd: '0.0400',
       });
     }
-    if (path.startsWith('/browsers/')) return Response.json({ solveCaptchas: false });
+    if (path.startsWith('/browsers/')) return Response.json({ solveCaptchas: true });
     if (path === '/sessions/bu-session-1/cost') {
       return Response.json({ sessionId: 'bu-session-1', totalCostUsd: '0.090000' });
     }

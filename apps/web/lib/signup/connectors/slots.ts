@@ -42,6 +42,18 @@ export function connectorBookingSlots(input: {
         ? String(partySize)
         : null,
     seating_note: note.length > 0 ? note : null,
+    parent_phone: text(input.identity.parentPhone ?? null),
+    street_address: text(input.identity.streetAddress ?? null),
+    medical_notes:
+      input.identity.medicalNotes === undefined || input.identity.medicalNotes === null
+        ? null
+        : input.identity.medicalNotes,
+    allergy_notes:
+      input.identity.allergyNotes === undefined || input.identity.allergyNotes === null
+        ? null
+        : input.identity.allergyNotes,
+    emergency_contact: emergencyText(input.identity.emergencyContact),
+    waiver: input.identity.waiverAccepted === true ? 'yes' : null,
   };
 
   const slots: ConnectorBookingSlot[] = [];
@@ -52,6 +64,17 @@ export function connectorBookingSlots(input: {
     slots.push({ slot: field, value });
   }
   return { ok: true, slots };
+}
+
+function emergencyText(
+  contact: { name: string; phone: string; relationship: string } | null | undefined,
+): string | null {
+  if (!contact) return null;
+  const name = contact.name.trim();
+  const phone = contact.phone.trim();
+  const relationship = contact.relationship.trim();
+  if (!name || !phone || !relationship) return null;
+  return `${name}, ${phone}, ${relationship}`;
 }
 
 function text(value: string | null): string | null {

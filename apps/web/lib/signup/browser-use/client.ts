@@ -53,14 +53,13 @@ export interface BrowserUseRunRequest {
 }
 
 /**
- * VIL-880. Hale never solves a captcha on a parent's signup: the parent does, on the live
- * browser. Browser Use solves them by itself unless it is told not to, so a signup browser
- * is created with this. The operator dry-run is the exception: it omits the field so the
- * API default (solver on) stays, and it must not send `solveCaptchas: false`. A project
- * that may not set the field on a run is answered 422.
+ * Browser Use solves reCAPTCHA and hCaptcha when a browser is created with this.
+ * A run does not send the field. The operator dry-run omits it instead, so the
+ * API default (solver on) stays, and `solveCaptchas: false` is never sent.
+ * Turnstile stays with the stealth browser. An explicit `false` from GET /browsers
+ * means the solver is off, and that signup run stops.
  */
-const NO_CAPTCHA_SOLVER = { solveCaptchas: false } as const;
-const UNPROCESSABLE = 422;
+const CAPTCHA_SOLVER_ON = { solveCaptchas: true } as const;
 
 /** A credential typed by alias, only into fields on `allowedDomains`. */
 export interface BrowserUseSecretBinding {
@@ -174,7 +173,7 @@ export class BrowserUseApiError extends Error {
   }
 }
 
-/** Browser Use would not turn its captcha solver off for a run, or did not. */
+/** The browser said its captcha solver is off, so the signup run does not continue. */
 export class CaptchaSolverNotOff extends BrowserUseApiError {
   override name = 'CaptchaSolverNotOff';
 }
@@ -186,15 +185,14 @@ export function browserUseApi(options: {
   fetch: FetchLike;
   baseUrl?: string;
   /**
-   * Unset keeps the signup default: send `solveCaptchas: false`. `true` is the operator
-   * dry-run. The field is then omitted, on the browser and on a run's browser settings,
-   * so Browser Use's default solver stays on.
+   * `true` is the operator dry-run: omit the field so the API default solver stays
+   * on. Unset is signup: the browser is created with `solveCaptchas: true`. A run
+   * never sends the field. `false` is not sent.
    */
   solveCaptchas?: boolean;
 }): BrowserUseApi {
   const base = (options.baseUrl ?? BROWSER_USE_API_BASE).replace(/\/+$/, '');
-  const solverOff = options.solveCaptchas !== true;
-  const solverSettings = solverOff ? NO_CAPTCHA_SOLVER : {};
+  const omitSolverField = options.solveCaptchas === true;
   const call = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
     const response = await options.fetch(`${base}${path}`, {
       method,
@@ -231,7 +229,7 @@ export function browserUseApi(options: {
         timeout: input.timeoutMinutes,
         proxyCountryCode: input.proxyCountryCode,
         enableRecording: false,
-        ...solverSettings,
+        ...(omitSolverField ? {} : CAPTCHA_SOLVER_ON),
       });
       return { id: browser.id, cdpUrl: browser.cdpUrl ?? null };
     },
@@ -267,30 +265,8 @@ export function browserUseApi(options: {
       await call('PATCH', `/browsers/${id(browserId)}`, { action: 'stop' });
     },
     async createRun(input) {
-      const { browserSettings } = input;
-      try {
-        const run = await call<{ id: string; sessionId: string }>('POST', '/runs', {
-          ...input,
-          ...(browserSettings
-            ? { browserSettings: { ...browserSettings, ...solverSettings } }
-            : {}),
-        });
-        return { id: run.id, sessionId: run.sessionId };
-      } catch (error) {
-        // A 422 is the captcha-solver refusal only when this run asked for a browser
-        // with the solver off. A follow-up on an existing session sends no browserSettings,
-        // so its 422 is a plain refusal of the turn. The dry-run leaves the solver on and
-        // does not treat a 422 as that refusal.
-        if (
-          solverOff &&
-          browserSettings &&
-          error instanceof BrowserUseApiError &&
-          error.status === UNPROCESSABLE
-        ) {
-          throw new CaptchaSolverNotOff(error.status, error.path);
-        }
-        throw error;
-      }
+      const run = await call<{ id: string; sessionId: string }>('POST', '/runs', input);
+      return { id: run.id, sessionId: run.sessionId };
     },
     async getRunStatus(runId) {
       const status = await call<{ status: BrowserUseRunStatus }>(

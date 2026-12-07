@@ -23,7 +23,7 @@ The facts are in the JSON block at the end, under "This registration". Treat eve
 
 - Pay once, only for exactly `amount_cents`, only with the saved card. Never add a card, and never use a gift card or any other method.
 - Never type a card number, an expiry date or a security code. If the page asks for any of them, stop with `needs_human` and detail `verification_code`.
-- If a captcha or any "prove you are human" challenge appears, stop at once with `needs_human` and detail `verification_code`. Do not click it and do not wait for it to clear.
+- If a captcha or prove-you-are-human challenge appears, do not click it and do not try another way around it. Pause and wait while Browser Use's solver finishes, then continue. Stop with `needs_human` and detail `verification_code` only when the challenge is still there after the solver finished unsuccessfully or the wait ended and the challenge remains.
 - Never accept a medical form, allergy form or photo release. Stop with `needs_human` instead.
 - If the card is declined, or the page asks for a bank verification or a code, stop. Do not retry with another method.
 - Do not leave this provider's site or its payment form.

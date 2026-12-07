@@ -2205,6 +2205,11 @@ const WEEKDAY_KEYS: Record<string, string[]> = {
   dimanche: ['sun', 'dimanche'],
 };
 
+/** One spelling of a weekday, as a whole word or with "day" / "days" after it. */
+function weekdayFormPresent(text: string, form: string): boolean {
+  return new RegExp(`\\b${form}(?:days?|\\.|\\b)`, 'u').test(text);
+}
+
 /**
  * A weekday the reply names must be one a slot names too, in either language
  * or abbreviated the way a subject line does ("Thu Oct 8"). The day itself is
@@ -2218,9 +2223,7 @@ function weekdaysOutsideSlots(text: string, slots: readonly string[]): string[] 
     const key = Object.keys(WEEKDAY_KEYS).find((candidate) => token.startsWith(candidate));
     const forms = key ? WEEKDAY_KEYS[key] : undefined;
     if (!forms) return !lowered.some((slot) => slot.includes(token));
-    return !lowered.some((slot) =>
-      forms.some((form) => new RegExp(`\\b${form}(?:days?|\\.|\\b)`, 'u').test(slot)),
-    );
+    return !lowered.some((slot) => forms.some((form) => weekdayFormPresent(slot, form)));
   });
 }
 
@@ -2318,6 +2321,13 @@ function weekdaysOfDates(slots: readonly string[], now: Date | undefined): strin
       const month = MONTHS.indexOf((match[1] ?? '').toLowerCase());
       const day = Number(match[2]);
       if (month < 0 || day < 1 || day > 31) continue;
+      // "Thu Oct 8" already names its day, so the calendar year is not a second one.
+      const at = match.index ?? 0;
+      const around = slot.slice(Math.max(0, at - 16), at + match[0].length + 16).toLowerCase();
+      const named = Object.values(WEEKDAY_KEYS).some((forms) =>
+        forms.some((form) => weekdayFormPresent(around, form)),
+      );
+      if (named) continue;
       let date = new Date(Date.UTC(today.getUTCFullYear(), month, day, 12));
       if (date.getTime() < today.getTime() - 60 * 86_400_000) {
         date = new Date(Date.UTC(today.getUTCFullYear() + 1, month, day, 12));

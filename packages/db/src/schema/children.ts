@@ -47,6 +47,13 @@ export const children = pgTable(
       .default({}),
     /** Free-text interest tags driving village discovery (e.g. ["swimming", "music"]). */
     interests: jsonb('interests').$type<string[]>().notNull().default([]),
+    /**
+     * Registration medical note. Null: never asked. Empty string: the parent
+     * said there is nothing to enter. Never logged.
+     */
+    medicalNotes: text('medical_notes'),
+    /** Registration allergy note. Same null / empty meaning as medical notes. */
+    allergyNotes: text('allergy_notes'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

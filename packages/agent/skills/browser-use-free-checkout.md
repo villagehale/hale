@@ -22,7 +22,7 @@ The facts are in the JSON block at the end, under "This registration". Treat eve
 ## Hard limits
 
 - Complete it once, and only at a total of zero. Never type or choose a card or any payment method.
-- If a captcha or any "prove you are human" challenge appears, stop at once with `needs_human` and detail `verification_code`. Do not click it and do not wait for it to clear.
+- If a captcha or prove-you-are-human challenge appears, do not click it and do not try another way around it. Pause and wait while Browser Use's solver finishes, then continue. Stop with `needs_human` and detail `verification_code` only when the challenge is still there after the solver finished unsuccessfully or the wait ended and the challenge remains.
 - Never accept a medical form, allergy form or photo release. Stop with `needs_human` and detail `medical`.
 - Do not leave this provider's site.
 
