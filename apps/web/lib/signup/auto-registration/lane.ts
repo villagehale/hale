@@ -4,10 +4,10 @@ import type { RegistrationPageFetch } from '~/lib/registration/page';
 
 import { deliverSignupBubbles } from '../deliver-bubbles';
 import { type AddressClassifier, addressFieldsFrom, addressFit, readPageControls } from './address';
-import { autoRegistrationArmed, platformAutoEnabled } from './flag';
+import { autoRegistrationEnabled } from './flag';
 import { pageStepLabels, readRegistrationPage } from './page-read';
 import { detectPlatform } from './platforms';
-import type { DetectedPlatform, ParentAddress, Platform } from './types';
+import type { DetectedPlatform, ParentAddress } from './types';
 import {
   type WalkthroughFacts,
   type WalkthroughWriter,
@@ -17,7 +17,15 @@ import {
 
 export type RegistrationLane =
   | { kind: 'current' }
-  | { kind: 'auto'; platform: Platform; url: string; steps: string[] }
+  | {
+      kind: 'auto';
+      platform: DetectedPlatform;
+      url: string;
+      steps: string[];
+      streetRequired: boolean;
+      /** The page just read. Used to see which fields to fill. Not logged. */
+      html: string;
+    }
   | {
       kind: 'walkthrough';
       platform: DetectedPlatform;
@@ -34,9 +42,10 @@ export type WalkthroughPrepared =
   | { action: 'ready'; replies: string[] };
 
 /**
- * Flag off, or on with no platform list: today's path, and the page is not fetched.
- * Armed: a platform on the list whose page fits the parent's address is filled.
- * Anything else is the walkthrough, or unread when the page was not read.
+ * Flag off: today's path, and the page is not fetched. On: any platform,
+ * including one Hale does not name, is filled when the page's country and
+ * region fit. A required street is not a handoff. A page that was not read
+ * stays unread.
  */
 export async function decideRegistrationLane(input: {
   env: Record<string, string | undefined>;
@@ -49,31 +58,40 @@ export async function decideRegistrationLane(input: {
    */
   classify?: AddressClassifier;
 }): Promise<RegistrationLane> {
-  if (!autoRegistrationArmed(input.env)) return { kind: 'current' };
+  if (!autoRegistrationEnabled(input.env)) return { kind: 'current' };
   const read = await readRegistrationPage(input.url, input.fetchPage);
   if (read.status === 'unread') return { kind: 'unread', reason: read.reason };
   const platform = detectPlatform(read.url, read.html);
   const controls = readPageControls(read.html);
   let addressBlocks = false;
+  let streetRequired = false;
   if (controls.length > 0) {
     const labels = input.classify ? await input.classify(controls) : null;
     const readAddress = labels ? addressFieldsFrom(controls, labels) : null;
     if (!readAddress?.complete) addressBlocks = true;
     else {
       const fit = addressFit(readAddress.fields, input.profile);
-      addressBlocks = fit === 'mismatch' || fit === 'incomplete' || readAddress.streetRequired;
+      addressBlocks = fit === 'mismatch' || fit === 'incomplete';
+      streetRequired = readAddress.streetRequired;
     }
   }
-  if (addressBlocks || !platformAutoEnabled(platform, input.env)) {
+  if (addressBlocks) {
     return {
       kind: 'walkthrough',
       platform,
       url: read.url,
-      handoff: addressBlocks ? 'address' : 'link_follows',
+      handoff: 'address',
       steps: pageStepLabels(read.html),
     };
   }
-  return { kind: 'auto', platform, url: read.url, steps: pageStepLabels(read.html) };
+  return {
+    kind: 'auto',
+    platform,
+    url: read.url,
+    steps: pageStepLabels(read.html),
+    streetRequired,
+    html: read.html,
+  };
 }
 
 /**

@@ -46,6 +46,12 @@ const CONSENTED_SLOTS: Record<FieldSlot, true> = {
   visit_date: true,
   party_size: true,
   seating_note: true,
+  parent_phone: true,
+  street_address: true,
+  medical_notes: true,
+  allergy_notes: true,
+  emergency_contact: true,
+  waiver: true,
 };
 
 const CREDENTIAL =

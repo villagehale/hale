@@ -8,6 +8,10 @@ process.env.DATABASE_URL ??= 'postgres://test:test@localhost:5432/test';
 // a live key back.
 // biome-ignore lint/performance/noDelete: process.env only unsets with delete
 delete process.env.ANTHROPIC_API_KEY;
+// The all-flags job turns AUTO_REGISTRATION_ENABLED on. The lane then fetches a
+// registration page. The suite stays on today's path unless a test sets the flag.
+// biome-ignore lint/performance/noDelete: process.env only unsets with delete
+delete process.env.AUTO_REGISTRATION_ENABLED;
 // A shell export must not flip the suite onto Bedrock or a different grader.
 // biome-ignore lint/performance/noDelete: process.env only unsets with delete
 delete process.env.LLM_PROVIDER;

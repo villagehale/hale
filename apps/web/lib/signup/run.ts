@@ -26,6 +26,17 @@ import {
 } from './asks';
 import { redactSignupAudit } from './audit';
 import { authorizeSignup } from './authorize';
+import { answerParkedAuto } from './auto-registration/answer';
+import { prepareAutoFill } from './auto-registration/fill';
+import { autoRegistrationEngineInput } from './auto-registration/flag';
+import { freshAutoRun } from './auto-registration/flow';
+import { readFamilyGmailVerification } from './auto-registration/gmail-inbox';
+import { defaultAskClient, writeAccountLink, writeFieldAsk } from './auto-registration/parent-ask';
+import {
+  type ParkedOffer,
+  loadPersistedAuto,
+  savePersistedAuto,
+} from './auto-registration/persist';
 import { handWalkthrough, oneShotAutoRegistration } from './auto-registration/turn';
 import type { WalkthroughWriter } from './auto-registration/walkthrough';
 import {
@@ -66,6 +77,8 @@ import {
   type SignupConsentReading,
   createSignupConsentReader,
 } from './consent-reader';
+import { providerAccountCreateEnabled, providerCredentialsEnabled } from './credentials/flag';
+import { readCredentialsForRun } from './credentials/store';
 import { deliverSignupBubbles } from './deliver-bubbles';
 import { type ReportDoor, chooseReportDoor } from './door';
 import { signupVerifiedConfirmationEnabled } from './flag';
@@ -74,6 +87,7 @@ import { type RushSignal, rushOpensAt } from './forms/rush';
 import { collapseSignupFact } from './handoff';
 import { inspectRegistrationPage } from './inspect';
 import { LINK_SPEND_CEILING_CENTS } from './link/client';
+import { mintFreshLoginLink } from './login-link/store';
 import {
   type SignupHelpSeasonFacts,
   type SignupOutcomeFacts,
@@ -91,6 +105,7 @@ import {
 } from './plan/conversation';
 import { bindProviderEmailSender } from './plan/provider-email';
 import { untrustedActivityLabel } from './plan/reader';
+import { loadPlanConsent } from './plan/store';
 import { type BookingConnector, bookingRoute } from './providers';
 import { type GroupSignupDelivery, sendSignupToGroup } from './report';
 import { reportedSignupPriceCents } from './reported-price';
@@ -218,6 +233,14 @@ export interface SignupRunDeps {
   fetchRegistrationPage?: (url: string) => Promise<RegistrationPageFetch>;
   /** Walkthrough writer. Undefined uses the signup-walkthrough skill. An injection tests the link, not the judgement. */
   walkthroughWrite?: WalkthroughWriter;
+  /** One question for a field Hale has never seen. Undefined uses the signup-field-ask skill. */
+  fieldAskWrite?: typeof writeFieldAsk;
+  /** Reads the parent's answer. Undefined uses the signup-field-read skill. */
+  fieldAnswerRead?: Parameters<typeof answerParkedAuto>[1]['fieldAnswerRead'];
+  /** Whether the parent is signed in. Undefined uses the signup-parent-in-read skill. */
+  parentInRead?: Parameters<typeof answerParkedAuto>[1]['parentInRead'];
+  /** The bubble before a create-account or sign-in link. Undefined uses the signup-account-link skill. */
+  accountLinkWrite?: typeof writeAccountLink;
 }
 
 export interface SignupRunResult {
@@ -335,6 +358,44 @@ export async function runAuthorizedSignup(
       'signup asks: a text of theirs may be an unread stop - no ask moves',
     );
     return { ...UNCLAIMED, outcome: 'opt_out_unread' };
+  }
+  const parked = await answerParkedAuto(database, {
+    familyId: input.familyId,
+    parentUserId: input.parentUserId,
+    body: input.body,
+    now: input.now,
+    ...(deps.fieldAnswerRead ? { fieldAnswerRead: deps.fieldAnswerRead } : {}),
+    ...(deps.parentInRead ? { parentInRead: deps.parentInRead } : {}),
+    ...(deps.fieldAskWrite ? { fieldAskWrite: deps.fieldAskWrite } : {}),
+  });
+  if (parked.kind === 'reply') return parked.reply;
+  if (parked.kind === 'walkthrough') {
+    return handWalkthrough({
+      database,
+      familyId: input.familyId,
+      parentUserId: input.parentUserId,
+      offerId: parked.offer.offerId,
+      childFirstName: null,
+      sessionLabel: parked.offer.activityLabel,
+      lane: {
+        kind: 'walkthrough',
+        platform: 'unknown',
+        url: parked.offer.registrationUrl,
+        handoff: 'link_follows',
+        steps: [],
+      },
+      ...(deps.walkthroughWrite ? { write: deps.walkthroughWrite } : {}),
+      finish: () => finish(database, input, parked.offer.offerId, 'handed_back'),
+    });
+  }
+  if (parked.kind === 'login_card') {
+    return sendLoginCard(database, input, parked.offer);
+  }
+  if (parked.kind === 'browser') {
+    if (parked.offer.planOpensAt !== null) {
+      return { claimed: true, outcome: 'awaiting_parent', reply: null, deliverOnThread: false };
+    }
+    return startParkedBrowser(database, input, deps, parked.offer);
   }
   // VIL-715: a registration's terms are the asker's alone, so a yes counts only in their own
   // thread. Elsewhere only a take-back moves an ask (VIL-760); the coach takes any other turn.
@@ -1075,22 +1136,126 @@ async function runOneShotAsk(
       );
     }
     if (!atSeasonCap) {
+      let fillIdentity = identity;
+      let fillFields = consent.fieldsAllowed;
+      let creatingAccount = false;
+      if (onAutoPath && auto.action === 'fill') {
+        const prepared = await prepareAutoFill(database, {
+          familyId: input.familyId,
+          childId: offer.childId,
+          parentUserId: input.parentUserId,
+          html: auto.html,
+          streetRequired: auto.streetRequired,
+          alreadyApproved: true,
+          state: null,
+          messageId: input.inboundChannelMessageId,
+          activityKey: decision.activityKey,
+          providerHost,
+          now: input.now,
+        });
+        if (prepared.action === 'ask') {
+          const language = await readParentLanguage(database, {
+            familyId: input.familyId,
+            parentUserId: input.parentUserId,
+          });
+          const bubble = await (deps.fieldAskWrite ?? writeFieldAsk)(() => defaultAskClient(), {
+            field: prepared.field,
+            language,
+          });
+          await savePersistedAuto(database, {
+            offerId: offer.id,
+            familyId: input.familyId,
+            parentUserId: input.parentUserId,
+            state: prepared.state,
+            required: prepared.required,
+            now: input.now,
+            releaseClaim: false,
+          });
+          if (!bubble) {
+            await pageOps(database, {
+              site: 'registration_walkthrough_unwritten',
+              facts: { reason: 'field_unwritten' },
+              ref: offer.id,
+            });
+            return {
+              claimed: true,
+              outcome: 'awaiting_parent',
+              reply: null,
+              deliverOnThread: false,
+              unsent: 'reply_unwritten',
+            };
+          }
+          return {
+            claimed: true,
+            outcome: 'awaiting_parent',
+            reply: null,
+            replies: [bubble],
+            deliverOnThread: true,
+          };
+        }
+        if (prepared.action === 'flag_off') {
+          await pageOps(database, {
+            site: 'registration_walkthrough_unwritten',
+            facts: { reason: 'credentials_flag_off' },
+            ref: offer.id,
+          });
+          return { claimed: true, outcome: 'flag_off', reply: null, deliverOnThread: false };
+        }
+        if (prepared.action !== 'go') {
+          return handWalkthrough({
+            database,
+            familyId: input.familyId,
+            parentUserId: input.parentUserId,
+            offerId: offer.id,
+            childFirstName: identity.childFirstName,
+            sessionLabel: labelFor(offer, decision.sessionId) || null,
+            lane: {
+              kind: 'walkthrough',
+              platform: auto.platform,
+              url: auto.url,
+              handoff: 'link_follows',
+              steps: auto.steps,
+            },
+            ...(deps.walkthroughWrite ? { write: deps.walkthroughWrite } : {}),
+            finish: () => finish(database, input, offer.id, 'handed_back'),
+          });
+        }
+        creatingAccount = prepared.creatingAccount;
+        const refreshed = await loadSignupIdentity(database, {
+          familyId: input.familyId,
+          childId: offer.childId,
+          parentUserId: input.parentUserId,
+          now: input.now,
+        });
+        if (refreshed) fillIdentity = refreshed;
+        if (input.inboundChannelMessageId) {
+          const granted = await loadPlanConsent(database, {
+            familyId: input.familyId,
+            parentUserId: input.parentUserId,
+            messageId: input.inboundChannelMessageId,
+            activityKey: decision.activityKey,
+            providerHost,
+          });
+          if (granted) fillFields = granted;
+        }
+      }
       const result = await runBrowserUseBranch(database, input, deps, {
         door,
         offerId: offer.id,
         href: allowed.href,
         providerHost,
         host,
-        identity,
+        identity: fillIdentity,
         session,
         activityLabel: offer.activityLabel,
         sessionId: decision.sessionId,
-        fieldsAllowed: consent.fieldsAllowed,
+        fieldsAllowed: fillFields,
         approvedPriceCents: offer.approvedPriceCents,
         seasonCap: season ? cap : null,
         seasonKey: season?.key ?? '',
         resetsOn: season?.resetsOn ?? '',
         paymentForcedOff: onAutoPath,
+        creatingAccount,
       });
       if (result.skipped === 'season_cap') {
         reportDeps = { ...deps, signupHelpSeason: result.signupHelpSeason };
@@ -1457,6 +1622,137 @@ function browserUseAbsent(
   };
 }
 
+async function sendLoginCard(
+  database: Database,
+  input: SignupRunInput,
+  offer: { offerId: string; providerHost: string; activityLabel: string | null },
+): Promise<SignupRunResult> {
+  const language = await readParentLanguage(database, {
+    familyId: input.familyId,
+    parentUserId: input.parentUserId,
+  });
+  const bubble = await writeAccountLink(() => defaultAskClient(), { language, kind: 'sign_in' });
+  if (!bubble) {
+    await pageOps(database, {
+      site: 'registration_walkthrough_unwritten',
+      facts: { reason: 'login_card_unwritten' },
+      ref: offer.offerId,
+    });
+    return {
+      claimed: true,
+      outcome: 'awaiting_parent',
+      reply: null,
+      deliverOnThread: false,
+      unsent: 'reply_unwritten',
+    };
+  }
+  const minted = await mintFreshLoginLink(database, {
+    familyId: input.familyId,
+    parentUserId: input.parentUserId,
+    offerId: offer.offerId,
+    providerHost: offer.providerHost,
+    purpose: {
+      kind: 'login_ask',
+      sessionLabel: offer.activityLabel,
+      opensAt: null,
+      card: null,
+    },
+    now: input.now,
+  });
+  return {
+    claimed: true,
+    outcome: 'awaiting_parent',
+    reply: null,
+    replies: [bubble, minted.url],
+    deliverOnThread: true,
+  };
+}
+
+async function startParkedBrowser(
+  database: Database,
+  input: SignupRunInput,
+  deps: SignupRunDeps,
+  parked: ParkedOffer,
+): Promise<SignupRunResult> {
+  const identity = await loadSignupIdentity(database, {
+    familyId: input.familyId,
+    childId: parked.childId,
+    parentUserId: input.parentUserId,
+    now: input.now,
+  });
+  if (!identity) {
+    return { claimed: true, outcome: 'missing_detail', reply: null, deliverOnThread: false };
+  }
+  const allowed = registrationUrlAllowed(parked.registrationUrl);
+  if (!allowed.ok) {
+    return { claimed: true, outcome: 'url_refused', reply: null, deliverOnThread: false };
+  }
+  const session =
+    parked.sessions.find((item) => item.id === parked.authorizedSessionId) ?? parked.sessions[0];
+  if (!session) {
+    return { claimed: true, outcome: 'session_not_offered', reply: null, deliverOnThread: false };
+  }
+  const granted = parked.authorizingMessageId
+    ? await loadPlanConsent(database, {
+        familyId: input.familyId,
+        parentUserId: input.parentUserId,
+        messageId: parked.authorizingMessageId,
+        activityKey: parked.activityKey,
+        providerHost: parked.providerHost,
+      })
+    : null;
+  if (!granted) {
+    return { claimed: true, outcome: 'consent_missing', reply: null, deliverOnThread: false };
+  }
+  const [family] = await database
+    .select({ planTier: schema.families.planTier })
+    .from(schema.families)
+    .where(eq(schema.families.id, input.familyId))
+    .limit(1);
+  const planTier: PlanTier = family?.planTier ?? 'free';
+  const cap = entitlementsForFamily(planTier, undefined, input.familyId).signupHelpPerSeason;
+  const seasonClock = await parentSeasonClock(database, input.parentUserId, input.now);
+  const season = seasonClock.outcome === 'season' ? seasonClock : null;
+  const result = await runBrowserUseBranch(database, input, deps, {
+    door: await reportDoor(database, input),
+    offerId: parked.offerId,
+    href: allowed.href,
+    providerHost: parked.providerHost,
+    host: parked.providerHost,
+    identity,
+    session,
+    activityLabel: parked.activityLabel,
+    sessionId: session.id,
+    fieldsAllowed: granted,
+    approvedPriceCents: parked.approvedPriceCents,
+    seasonCap: season && cap !== null ? cap : null,
+    seasonKey: season?.key ?? '',
+    resetsOn: season?.resetsOn ?? '',
+    paymentForcedOff: true,
+    creatingAccount: parked.persisted.state.phase === 'creating_account',
+  });
+  if (result.skipped === 'season_cap') {
+    return handWalkthrough({
+      database,
+      familyId: input.familyId,
+      parentUserId: input.parentUserId,
+      offerId: parked.offerId,
+      childFirstName: identity.childFirstName,
+      sessionLabel: parked.activityLabel,
+      lane: {
+        kind: 'walkthrough',
+        platform: 'unknown',
+        url: allowed.href,
+        handoff: 'link_follows',
+        steps: [],
+      },
+      ...(deps.walkthroughWrite ? { write: deps.walkthroughWrite } : {}),
+      finish: () => finish(database, input, parked.offerId, 'handed_back'),
+    });
+  }
+  return result;
+}
+
 /**
  * T8 — the parent's yes, the session, the price and the consent grant were all
  * checked above. Browser Use drives the provider's site through the saved
@@ -1490,6 +1786,8 @@ async function runBrowserUseBranch(
     resetsOn: string;
     /** Auto-registration never pays, even when the payment flag is on. */
     paymentForcedOff?: boolean;
+    /** The generated password was just stored. The browser creates the account with it. */
+    creatingAccount?: boolean;
   },
 ): Promise<BrowserUseBranchResult> {
   const readCost = browserUseSessionCostReader(deps.readSessionCost);
@@ -1676,14 +1974,30 @@ async function runBrowserUseBranch(
     providerHost: ctx.providerHost,
     now: input.now,
   });
-  if (sessionRead.status !== 'ready') {
+  if (sessionRead.status !== 'ready' && !ctx.paymentForcedOff) {
     console.info(
       { offerId: ctx.offerId, session: sessionRead.status },
       'authorized signup: no login of this parent to act in',
     );
     return done(browserUseAbsent('needs_login', 'no_provider_session'));
   }
-  const stored = sessionRead.session;
+  const stored = sessionRead.status === 'ready' ? sessionRead.session : null;
+  const credentialRead =
+    ctx.paymentForcedOff && providerCredentialsEnabled()
+      ? await readCredentialsForRun(database, {
+          familyId: input.familyId,
+          providerHost: ctx.providerHost,
+          parentUserId: input.parentUserId,
+          now: input.now,
+        })
+      : { status: 'absent' as const };
+  const credentials = credentialRead.status === 'ready' ? credentialRead.credentials : null;
+  const engine = autoRegistrationEngineInput(ctx.paymentForcedOff === true, {
+    credentials,
+    paymentEnabled: false,
+    accountCreate: providerAccountCreateEnabled(),
+    creatingAccount: ctx.creatingAccount === true,
+  });
 
   const paymentSkipped = ctx.paymentForcedOff
     ? 'payment_flag_off'
@@ -1744,9 +2058,8 @@ async function runBrowserUseBranch(
     seasonClaimed = true;
   }
 
-  let result: BrowserUseSignupResult;
-  try {
-    result = await runner.run({
+  const runOnce = (emailCode?: string) =>
+    runner.run({
       correlationId: ctx.offerId,
       registrationUrl: ctx.href,
       identity: ctx.identity,
@@ -1754,25 +2067,88 @@ async function runBrowserUseBranch(
       session: ctx.session,
       approvedPriceCents: ctx.approvedPriceCents,
       payment: null,
-      providerSession: {
-        storageState: stored.storageState,
-        browserUseProfileId: stored.browserUseProfileId,
-      },
+      providerSession: stored
+        ? {
+            storageState: stored.storageState,
+            browserUseProfileId: stored.browserUseProfileId,
+          }
+        : { storageState: { cookies: [], origins: [] }, browserUseProfileId: null },
       confirmCapture: () =>
-        providerSessionStill(database, {
-          sessionRowId: stored.id,
-          parentUserId: stored.parentUserId,
-          capturedAt: stored.capturedAt,
-        }),
+        stored
+          ? providerSessionStill(database, {
+              sessionRowId: stored.id,
+              parentUserId: stored.parentUserId,
+              capturedAt: stored.capturedAt,
+            })
+          : Promise.resolve(true),
       onProfileCreated: (profileId) =>
-        recordBrowserUseProfile(database, {
-          sessionRowId: stored.id,
-          profileId,
-          parentUserId: stored.parentUserId,
-          capturedAt: stored.capturedAt,
-        }),
+        stored
+          ? recordBrowserUseProfile(database, {
+              sessionRowId: stored.id,
+              profileId,
+              parentUserId: stored.parentUserId,
+              capturedAt: stored.capturedAt,
+            })
+          : Promise.resolve(true),
       proxyCountryCode: browserUseProxyFor(ctx.providerHost),
+      credentials: engine.credentials,
+      accountCreate: engine.accountCreate,
+      ...(emailCode ? { emailCode } : {}),
     });
+  let result: BrowserUseSignupResult;
+  try {
+    result = await runOnce();
+    if (
+      ctx.paymentForcedOff &&
+      result.outcome === 'needs_human' &&
+      result.detail === 'verification_code'
+    ) {
+      const read = await readFamilyGmailVerification(database, {
+        familyId: input.familyId,
+        parentUserId: input.parentUserId,
+        providerHost: ctx.providerHost,
+        now: input.now,
+      });
+      if (read.secret) {
+        result = await runOnce(read.secret);
+      } else {
+        const prior = await loadPersistedAuto(database, {
+          offerId: ctx.offerId,
+          familyId: input.familyId,
+        });
+        const base = prior?.state ?? freshAutoRun({ hasStoredLogin: engine.credentials !== null });
+        await savePersistedAuto(database, {
+          offerId: ctx.offerId,
+          familyId: input.familyId,
+          parentUserId: input.parentUserId,
+          state: {
+            ...base,
+            phase: 'awaiting_parent_code',
+            parentSaidYes: true,
+            hasStoredLogin: base.hasStoredLogin || engine.credentials !== null,
+            actions: base.actions.includes('yes') ? base.actions : ['yes', ...base.actions],
+            verifyChannel: 'email',
+          },
+          required: prior?.required ?? [],
+          now: input.now,
+          releaseClaim: false,
+        });
+        await recordBrowserUseCost(database, {
+          offerId: ctx.offerId,
+          familyId: input.familyId,
+          sessionCostUsd: result.sessionCostUsd,
+          sessionId: result.sessionId,
+          now: input.now,
+          readCost,
+        });
+        return {
+          claimed: true,
+          outcome: 'awaiting_parent',
+          reply: null,
+          deliverOnThread: false,
+        };
+      }
+    }
   } catch (err) {
     console.warn(
       {
@@ -1800,6 +2176,89 @@ async function runBrowserUseBranch(
   }
   if (result.detail === 'captcha_solver') {
     await pageOps(database, { site: 'registration_captcha_solver', facts: {}, ref: ctx.offerId });
+  }
+  if (ctx.paymentForcedOff && result.outcome === 'needs_human' && result.detail === 'captcha') {
+    await recordBrowserUseCost(database, {
+      offerId: ctx.offerId,
+      familyId: input.familyId,
+      sessionCostUsd: result.sessionCostUsd,
+      sessionId: result.sessionId,
+      now: input.now,
+      readCost,
+    });
+    if (ctx.creatingAccount) {
+      const language = await readParentLanguage(database, {
+        familyId: input.familyId,
+        parentUserId: input.parentUserId,
+      });
+      const bubble = await (deps.accountLinkWrite ?? writeAccountLink)(() => defaultAskClient(), {
+        language,
+        kind: 'create',
+      });
+      const prior = await loadPersistedAuto(database, {
+        offerId: ctx.offerId,
+        familyId: input.familyId,
+      });
+      const base = prior?.state ?? freshAutoRun();
+      const actions: typeof base.actions = base.actions.includes('yes')
+        ? [...base.actions]
+        : ['yes', ...base.actions];
+      if (bubble && !actions.includes('account_link')) actions.push('account_link');
+      await savePersistedAuto(database, {
+        offerId: ctx.offerId,
+        familyId: input.familyId,
+        parentUserId: input.parentUserId,
+        state: {
+          ...base,
+          phase: 'awaiting_parent_account',
+          parentSaidYes: true,
+          accountLinkSent: bubble !== null || base.accountLinkSent,
+          actions,
+          captcha: result.captcha ?? base.captcha,
+        },
+        required: prior?.required ?? [],
+        now: input.now,
+        releaseClaim: false,
+      });
+      if (!bubble) {
+        await pageOps(database, {
+          site: 'registration_walkthrough_unwritten',
+          facts: { reason: 'account_link_unwritten' },
+          ref: ctx.offerId,
+        });
+        return {
+          claimed: true,
+          outcome: 'awaiting_parent',
+          reply: null,
+          deliverOnThread: false,
+          unsent: 'reply_unwritten',
+        };
+      }
+      return {
+        claimed: true,
+        outcome: 'awaiting_parent',
+        reply: null,
+        replies: [bubble, ctx.href],
+        deliverOnThread: true,
+      };
+    }
+    return handWalkthrough({
+      database,
+      familyId: input.familyId,
+      parentUserId: input.parentUserId,
+      offerId: ctx.offerId,
+      childFirstName: ctx.identity.childFirstName,
+      sessionLabel: ctx.activityLabel,
+      lane: {
+        kind: 'walkthrough',
+        platform: 'unknown',
+        url: ctx.href,
+        handoff: 'link_follows',
+        steps: [],
+      },
+      ...(deps.walkthroughWrite ? { write: deps.walkthroughWrite } : {}),
+      finish: () => finish(database, input, ctx.offerId, 'handed_back'),
+    });
   }
   return done(result, paymentSkipped);
 }

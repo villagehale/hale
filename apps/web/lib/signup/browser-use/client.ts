@@ -53,12 +53,12 @@ export interface BrowserUseRunRequest {
 }
 
 /**
- * VIL-880. Hale never solves a captcha: the parent does, on the live browser. Browser Use
- * solves them by itself unless it is told not to, so every browser of ours is created with
- * this, here and nowhere else. A project that may not set it on a run is answered 422.
+ * Browser Use solves reCAPTCHA and hCaptcha when the browser is created with this.
+ * The field is not part of a run's browserSettings, so a run does not send it.
+ * Turnstile stays with the stealth browser. An explicit `false` from GET /browsers
+ * means the solver is off, and that run stops.
  */
-const NO_CAPTCHA_SOLVER = { solveCaptchas: false } as const;
-const UNPROCESSABLE = 422;
+const CAPTCHA_SOLVER_ON = { solveCaptchas: true } as const;
 
 /** A credential typed by alias, only into fields on `allowedDomains`. */
 export interface BrowserUseSecretBinding {
@@ -221,7 +221,7 @@ export function browserUseApi(options: {
         timeout: input.timeoutMinutes,
         proxyCountryCode: input.proxyCountryCode,
         enableRecording: false,
-        ...NO_CAPTCHA_SOLVER,
+        ...CAPTCHA_SOLVER_ON,
       });
       return { id: browser.id, cdpUrl: browser.cdpUrl ?? null };
     },
@@ -257,28 +257,8 @@ export function browserUseApi(options: {
       await call('PATCH', `/browsers/${id(browserId)}`, { action: 'stop' });
     },
     async createRun(input) {
-      const { browserSettings } = input;
-      try {
-        const run = await call<{ id: string; sessionId: string }>('POST', '/runs', {
-          ...input,
-          ...(browserSettings
-            ? { browserSettings: { ...browserSettings, ...NO_CAPTCHA_SOLVER } }
-            : {}),
-        });
-        return { id: run.id, sessionId: run.sessionId };
-      } catch (error) {
-        // A 422 is the captcha-solver refusal only when this run asked for a browser.
-        // A follow-up on an existing session sends no browserSettings, so its 422 is a
-        // plain refusal of the turn.
-        if (
-          browserSettings &&
-          error instanceof BrowserUseApiError &&
-          error.status === UNPROCESSABLE
-        ) {
-          throw new CaptchaSolverNotOff(error.status, error.path);
-        }
-        throw error;
-      }
+      const run = await call<{ id: string; sessionId: string }>('POST', '/runs', input);
+      return { id: run.id, sessionId: run.sessionId };
     },
     async getRunStatus(runId) {
       const status = await call<{ status: BrowserUseRunStatus }>(

@@ -213,6 +213,7 @@ export interface BrowserUsePlanInput
     | 'proxyCountryCode'
     | 'credentials'
     | 'accountCreate'
+    | 'emailCode'
     | 'joinWaitlist'
     | 'askedStart'
   > {

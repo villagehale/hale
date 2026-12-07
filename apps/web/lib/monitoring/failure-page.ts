@@ -323,7 +323,18 @@ export const OPS_PAGE_VOCABULARY = {
   },
   /** VIL-925 · a registration walkthrough was not sent. `reason` is why. */
   registration_walkthrough_unwritten: {
-    reason: ['unwritten', 'page_unread', 'send_failed'],
+    reason: [
+      'unwritten',
+      'page_unread',
+      'send_failed',
+      'field_unwritten',
+      'field_unread',
+      'parent_in_unread',
+      'account_link_unwritten',
+      'login_card_unwritten',
+      'transport_absent',
+      'credentials_flag_off',
+    ],
   },
   /** An ops-stopped run whose ending cannot prove it left nothing at the provider. */
   registration_stop_unverified: {},

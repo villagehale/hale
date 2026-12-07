@@ -2927,7 +2927,7 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
       | 'create_5xx'
       | 'create_refused'
       | 'create_unprocessable'
-      | 'solver_on';
+      | 'solver_off';
     /** Lands while the first run is going. */
     midRun?: () => Promise<unknown>;
     /** The payment run's answer, when not a confirmed payment of the cart total. */
@@ -2988,7 +2988,7 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
       }
       if (path.startsWith('/browsers/')) {
         if (init.method === 'PATCH') stopped.push(path);
-        return Response.json({ solveCaptchas: answers.breaks === 'solver_on', cdpUrl: CDP_URL });
+        return Response.json({ solveCaptchas: answers.breaks !== 'solver_off', cdpUrl: CDP_URL });
       }
       throw new Error(`unexpected ${init.method} ${path}`);
     };
@@ -3166,16 +3166,15 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
     expect((await steps(on.next.offerId)).map((s) => s.step)).not.toContain('plan_payment');
   });
 
-  // VIL-880. Hale never solves a captcha: a run that cannot be shown to have Browser Use's
-  // solver off is not let go on, and no one is asked to try again.
-  it.each<['solver_on' | 'create_unprocessable', string, string[]]>([
-    ['solver_on', '', ['registration_captcha_solver']],
-    ['solver_on', 'true', ['registration_run_unread', 'registration_captcha_solver']],
-    ['create_unprocessable', '', ['registration_captcha_solver']],
-    ['create_unprocessable', 'true', ['registration_captcha_solver']],
+  // A browser that says its solver is off is not let go on. A 422 on create is an API error.
+  it.each<['solver_off' | 'create_unprocessable', string, string[], string]>([
+    ['solver_off', '', ['registration_captcha_solver'], 'captcha_solver'],
+    ['solver_off', 'true', ['registration_run_unread', 'registration_captcha_solver'], 'captcha_solver'],
+    ['create_unprocessable', '', [], 'api_error'],
+    ['create_unprocessable', 'true', [], 'api_error'],
   ])(
     '%s, hardened %j: one run at most, the parent told, #ops paged',
-    async (breaks, flag, sites) => {
+    async (breaks, flag, sites, detail) => {
       vi.stubEnv(HARDENING, flag);
       const posted = stubOpsSlack();
       const family = await boundFamily();
@@ -3185,7 +3184,7 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
       expect(summaryOf(result, family.offerId)).toEqual({
         offerId: family.offerId,
         outcome: 'error',
-        detail: 'captcha_solver',
+        detail,
         notice: 'sent',
       });
       expect(engine.created).toEqual([PLAN_SKILL]);

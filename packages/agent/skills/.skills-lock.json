@@ -57,7 +57,7 @@
   },
   "browser-use-assisted-signup.md": {
     "file": "browser-use-assisted-signup.md",
-    "sha256": "294a7e4ddc858e548c751dc187b74902102a49632c3f498dec732815546178b8"
+    "sha256": "7978374695891312174dea4c8e6b20751a7a58d32f6be651a001c9994e353405"
   },
   "browser-use-cart-read.md": {
     "file": "browser-use-cart-read.md",
@@ -65,7 +65,7 @@
   },
   "browser-use-checkout-review.md": {
     "file": "browser-use-checkout-review.md",
-    "sha256": "59b270c2df1a578c6fb8413816bda6e4f8241d64f17447a6a6b0c0d7247c2acc"
+    "sha256": "44fd077a9d0b6ad74e93852323b6b42dff531680af612ef564ff9aac6ab869da"
   },
   "browser-use-confirmation.md": {
     "file": "browser-use-confirmation.md",
@@ -77,11 +77,11 @@
   },
   "browser-use-free-checkout.md": {
     "file": "browser-use-free-checkout.md",
-    "sha256": "fed11542f442ebef904bb030107f0be256a5ae8c125941a5f5808e7f8db5f580"
+    "sha256": "5e3a729a6738bfc36452bc2ac3b71c50920ffed9268e042ea1e8335a913dbc24"
   },
   "browser-use-free-review.md": {
     "file": "browser-use-free-review.md",
-    "sha256": "4ee314bee183a09e1b7d387367a1d9762dc435470ff86793a7caed19bfcaf0b4"
+    "sha256": "f34a3aec1e2bb87c47230a888f7bfa83d0f983516bcc451c3edc5fbcd1cd0587"
   },
   "browser-use-payment.md": {
     "file": "browser-use-payment.md",
@@ -89,7 +89,7 @@
   },
   "browser-use-plan-signup.md": {
     "file": "browser-use-plan-signup.md",
-    "sha256": "4e7d24c03a383e5e686a4f037b727e2770ad7df59dfac12b2b35cb1f485048d2"
+    "sha256": "acce8c5e1067f98e54c5d2cdd9275ea8c7abf8c294ee12cf4e3bde864c46a284"
   },
   "browser-use-price-unstated.md": {
     "file": "browser-use-price-unstated.md",
@@ -97,11 +97,11 @@
   },
   "browser-use-saved-card-payment.md": {
     "file": "browser-use-saved-card-payment.md",
-    "sha256": "7b6302f30c364555dae0e491fbf33cdab8adc8f8390fd05b9206081db2c47b3a"
+    "sha256": "232cad7ae194f907274a60ddc14a3bdbafd332b9580240183962c9dd68b689c6"
   },
   "browser-use-signup.md": {
     "file": "browser-use-signup.md",
-    "sha256": "1a505f89e7fc6bdc5f2aeb40eff563c1298703fbe0ab4d9b358dff81ca29fec3"
+    "sha256": "af813437d93232baa0d5a9613c9c2ff5d4f59fafc14b9cc7901939ef585e4710"
   },
   "browser-use-takeover-resume.md": {
     "file": "browser-use-takeover-resume.md",
@@ -839,6 +839,10 @@
     "file": "shared-group-voice.md",
     "sha256": "2c535477a69c40ebb6df9ca341040f8408635baa73a0d58078a8483d4db2a630"
   },
+  "signup-account-link.md": {
+    "file": "signup-account-link.md",
+    "sha256": "fcd620312286c683abfaf3a031fd0f40478958f6d3ee94c3f6afdfbadb8ae2a5"
+  },
   "signup-approval-ask.md": {
     "file": "signup-approval-ask.md",
     "sha256": "5c903d192491b781f22639e8aa805c76748c69443f4db1e967d5ee6627f7307c"
@@ -850,6 +854,14 @@
   "signup-dob-read.md": {
     "file": "signup-dob-read.md",
     "sha256": "79a6a0205fed1fa9dad84918d0164e56456765ea4d9ddcc42e6c95954ea86146"
+  },
+  "signup-field-ask.md": {
+    "file": "signup-field-ask.md",
+    "sha256": "ec034958fcbbef3c20109b5181f72ad1fcee21bfe79bf1d280ce29618b7c5fc7"
+  },
+  "signup-field-read.md": {
+    "file": "signup-field-read.md",
+    "sha256": "3a182ced60de147d841f8c42f66aa84e63bda64dcf0a7975bc85e6ccf3d7f9ea"
   },
   "signup-mismatch-read.md": {
     "file": "signup-mismatch-read.md",
@@ -871,6 +883,10 @@
     "file": "signup-page-words.md",
     "sha256": "e2e12a2f64d8886cfba932c988c4987174fb36c9fda62905d98b2164be03eefd"
   },
+  "signup-parent-in-read.md": {
+    "file": "signup-parent-in-read.md",
+    "sha256": "c0914ad2cdbc6f065d9dd3b02684934df96465bbbf51df0895e5d0217a369116"
+  },
   "signup-plan-hardening.md": {
     "file": "signup-plan-hardening.md",
     "sha256": "8305200e0f8e43a9b123c143b014f9f44a04a1d652ca4bb139f12d5de13ac561"
@@ -885,7 +901,7 @@
   },
   "signup-plan-reply.md": {
     "file": "signup-plan-reply.md",
-    "sha256": "93bb95b822a9e96bef255bb343f72233139595e58aeb365c877f505aeb1f1ee6"
+    "sha256": "1fa2c3c1d1fc24d983c64237bd613561e75b7f3576d01e81d3501f0250db5b2f"
   },
   "signup-plan-terms.md": {
     "file": "signup-plan-terms.md",
@@ -913,7 +929,7 @@
   },
   "signup-takeover-notice.md": {
     "file": "signup-takeover-notice.md",
-    "sha256": "74564fc04eace05d906408dc5abfe1efc62e440153055dd23d7128243cf4e546"
+    "sha256": "728965f4156fbf7e104fd79d23891785da06c782c844a850a5ee8acd29b62fc2"
   },
   "signup-walkthrough.md": {
     "file": "signup-walkthrough.md",

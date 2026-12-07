@@ -2172,7 +2172,7 @@ function realEngine(plan: Record<string, unknown>) {
       });
     }
     if (method === 'GET' && path.startsWith('/browsers/')) {
-      return Response.json({ solveCaptchas: false });
+      return Response.json({ solveCaptchas: true });
     }
     if (method === 'PATCH' && path.startsWith('/browsers/')) {
       stopped.push(path);

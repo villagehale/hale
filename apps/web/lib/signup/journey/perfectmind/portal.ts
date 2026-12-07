@@ -12,7 +12,8 @@ import { type FlowPaths, type FlowStep, HOLD_MINUTES, courseDocument, flowPage }
 /**
  * VIL-877 · a PerfectMind-shaped site that exists only in this process.
  * The walker reads the page and follows its continue link. It never posts, never types a
- * card or a code, never solves a captcha, and never waits out the hold.
+ * card or a code, and never waits out the hold. It does not click the captcha widget.
+ * The solver is on. An unfinished challenge is the parent's step.
  */
 
 export const PORTAL_VARIANTS = [

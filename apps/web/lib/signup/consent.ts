@@ -4,8 +4,11 @@ import { redactSignupAudit } from './audit';
 import type { SignupIdentity, SignupSession } from './types';
 
 /**
- * Slots a signup may share. Phone, medical, and allergy notes are absent.
- * The SQL check on authorized_signup_consents.fields_allowed repeats this list.
+ * Slots a signup may share. The SQL check on
+ * authorized_signup_consents.fields_allowed repeats this list (0285).
+ * Phone, street, emergency contact, medical notes, allergy notes, and the
+ * waiver are filled only from family memory the parent already gave, or from
+ * the one question Hale asks when it has never seen that field.
  *
  * What the parent is asked is written by the offer model from these slots.
  * There is no locked sentence.
@@ -16,6 +19,12 @@ export const SHAREABLE_SIGNUP_FIELDS = [
   'child_dob',
   'parent_first_name',
   'parent_email',
+  'parent_phone',
+  'street_address',
+  'emergency_contact',
+  'medical_notes',
+  'allergy_notes',
+  'waiver',
   'postal_code',
   'session',
   'visit_date',
@@ -89,6 +98,12 @@ export function fieldsPreparedToType(
   add('child_dob', Boolean(identity.childDob?.trim()));
   add('parent_first_name', Boolean(identity.parentFirstName?.trim()));
   add('parent_email', Boolean(identity.parentEmail?.trim()));
+  add('parent_phone', Boolean(identity.parentPhone?.trim()));
+  add('street_address', Boolean(identity.streetAddress?.trim()));
+  add('emergency_contact', Boolean(identity.emergencyContact?.name?.trim()));
+  add('medical_notes', identity.medicalNotes !== null && identity.medicalNotes !== undefined);
+  add('allergy_notes', identity.allergyNotes !== null && identity.allergyNotes !== undefined);
+  add('waiver', identity.waiverAccepted !== null && identity.waiverAccepted !== undefined);
   add('postal_code', Boolean(identity.postalCode?.trim()));
   add('session', true);
   add('visit_date', /^\d{4}-\d{2}-\d{2}/.test(session.startsAt));
@@ -199,4 +214,61 @@ export async function ensureSignupConsent(
   if (fieldListWiderThanTyped(stored, fields)) return { ok: false, reason: 'consent_wider' };
   if (typedOutsideGrant(fields, stored)) return { ok: false, reason: 'consent_short' };
   return { ok: true, fieldsAllowed: stored };
+}
+
+/**
+ * Adds slots the parent just answered, or that were already on the family.
+ * The original yes is not rewritten. An added slot is its own audit row.
+ * Returns the grant the run should type against, or null when no row exists.
+ */
+export async function grantAnsweredFields(
+  database: Database,
+  input: {
+    familyId: string;
+    parentUserId: string;
+    messageId: string;
+    activityKey: string;
+    providerHost: string;
+    fields: readonly ShareableSignupField[];
+    now: Date;
+  },
+): Promise<ShareableSignupField[] | null> {
+  const messageId = input.messageId.trim();
+  const providerHost = signupProviderHost(input.providerHost);
+  if (!messageId || !providerHost) return null;
+  const consents = schema.authorizedSignupConsents;
+  const [row] = await database
+    .select({ id: consents.id, fieldsAllowed: consents.fieldsAllowed })
+    .from(consents)
+    .where(
+      and(
+        eq(consents.familyId, input.familyId),
+        eq(consents.parentUserId, input.parentUserId),
+        eq(consents.messageId, messageId),
+        eq(consents.activityKey, input.activityKey),
+        eq(consents.providerHost, providerHost),
+      ),
+    )
+    .limit(1);
+  if (!row) return null;
+  const stored = normalizeShareFields(row.fieldsAllowed);
+  if (!stored) return null;
+  const added = input.fields.filter((field) => !stored.includes(field));
+  if (added.length === 0) return stored;
+  const fields = [...stored, ...added];
+  await database.update(consents).set({ fieldsAllowed: fields }).where(eq(consents.id, row.id));
+  await database.insert(schema.auditLog).values({
+    familyId: input.familyId,
+    actor: input.parentUserId,
+    actionTaken: 'authorized_signup_step',
+    targetTable: 'authorized_signup_consents',
+    targetId: row.id,
+    after: redactSignupAudit({
+      step: 'consent_field',
+      activityKey: input.activityKey,
+      host: providerHost,
+      fields: added,
+    }),
+  });
+  return fields;
 }

@@ -42,6 +42,15 @@ export interface SignupIdentity {
   parentEmail: string | null;
   postalCode: string | null;
   teenager: boolean;
+  /** Present only when the family has a phone Hale may type. */
+  parentPhone?: string | null;
+  streetAddress?: string | null;
+  emergencyContact?: { name: string; phone: string; relationship: string } | null;
+  /** Null: never asked. Empty string: the parent said none. */
+  medicalNotes?: string | null;
+  allergyNotes?: string | null;
+  /** Null: never asked. False: declined. True: the form may be ticked. */
+  waiverAccepted?: boolean | null;
 }
 
 export type FieldSlot =
@@ -50,6 +59,12 @@ export type FieldSlot =
   | 'child_dob'
   | 'parent_first_name'
   | 'parent_email'
+  | 'parent_phone'
+  | 'street_address'
+  | 'emergency_contact'
+  | 'medical_notes'
+  | 'allergy_notes'
+  | 'waiver'
   | 'postal_code'
   | 'session'
   | 'visit_date'

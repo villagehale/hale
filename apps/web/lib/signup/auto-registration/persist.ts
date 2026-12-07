@@ -1,0 +1,198 @@
+import { type Database, schema } from '@hale/db';
+import { and, eq, sql } from 'drizzle-orm';
+import { writePlanAudit } from '../plan/store';
+import type { SignupSession } from '../types';
+
+import { type AutoRunState, PARKED_PHASES, type ParkedPhase, autoActionAudit } from './flow';
+import { MEMORY_FIELDS, type MemoryField } from './memory';
+
+export interface PersistedAuto {
+  state: AutoRunState;
+  required: MemoryField[];
+}
+
+const PHASES = new Set<string>([
+  'ready',
+  'creating_account',
+  'registering',
+  'pay_link',
+  'walkthrough',
+  ...PARKED_PHASES,
+]);
+
+export function parsePersistedAuto(value: unknown): PersistedAuto | null {
+  if (!value || typeof value !== 'object') return null;
+  const row = value as Record<string, unknown>;
+  if (typeof row.phase !== 'string' || !PHASES.has(row.phase)) return null;
+  if (!Array.isArray(row.actions) || !Array.isArray(row.asked) || !Array.isArray(row.required)) {
+    return null;
+  }
+  const required = row.required.filter(
+    (item): item is MemoryField =>
+      typeof item === 'string' && (MEMORY_FIELDS as readonly string[]).includes(item),
+  );
+  const asked = row.asked.filter(
+    (item): item is MemoryField =>
+      typeof item === 'string' && (MEMORY_FIELDS as readonly string[]).includes(item),
+  );
+  const actions = row.actions.filter(
+    (item): item is AutoRunState['actions'][number] =>
+      item === 'yes' ||
+      item === 'pay' ||
+      item === 'field_answer' ||
+      item === 'code_relay' ||
+      item === 'account_link',
+  );
+  const captcha =
+    row.captcha && typeof row.captcha === 'object'
+      ? (row.captcha as AutoRunState['captcha'])
+      : {
+          vendor: 'none' as const,
+          started: false,
+          success: null,
+          durationMs: null,
+          startedAtMs: null,
+        };
+  const pending =
+    typeof row.pendingField === 'string' &&
+    (MEMORY_FIELDS as readonly string[]).includes(row.pendingField)
+      ? (row.pendingField as MemoryField)
+      : null;
+  return {
+    required,
+    state: {
+      phase: row.phase as AutoRunState['phase'],
+      parentSaidYes: row.parentSaidYes === true,
+      accountLinkSent: row.accountLinkSent === true,
+      pendingField: pending,
+      asked,
+      actions,
+      captcha,
+      hasStoredLogin: row.hasStoredLogin === true,
+      verifyChannel:
+        row.verifyChannel === 'email' || row.verifyChannel === 'sms' ? row.verifyChannel : null,
+    },
+  };
+}
+
+export function persistedRecord(
+  state: AutoRunState,
+  required: readonly MemoryField[],
+): Record<string, unknown> {
+  return { ...state, required: [...required] };
+}
+
+export async function loadPersistedAuto(
+  database: Database,
+  input: { offerId: string; familyId: string },
+): Promise<PersistedAuto | null> {
+  const offers = schema.authorizedSignupOffers;
+  const [row] = await database
+    .select({ autoRegistration: offers.autoRegistration })
+    .from(offers)
+    .where(and(eq(offers.id, input.offerId), eq(offers.familyId, input.familyId)))
+    .limit(1);
+  return row ? parsePersistedAuto(row.autoRegistration) : null;
+}
+
+export async function savePersistedAuto(
+  database: Database,
+  input: {
+    offerId: string;
+    familyId: string;
+    parentUserId: string;
+    state: AutoRunState;
+    required: readonly MemoryField[];
+    now: Date;
+    /** A plan goes back to planned with no resume token, so a sweep does not restart it. */
+    releaseClaim: boolean;
+  },
+): Promise<void> {
+  const offers = schema.authorizedSignupOffers;
+  await database
+    .update(offers)
+    .set({
+      autoRegistration: persistedRecord(input.state, input.required),
+      ...(input.releaseClaim
+        ? { status: 'planned' as const, planResume: null, planLeaseUntil: null }
+        : {}),
+      updatedAt: input.now,
+    })
+    .where(and(eq(offers.id, input.offerId), eq(offers.familyId, input.familyId)));
+  await writePlanAudit(database, {
+    familyId: input.familyId,
+    actor: input.parentUserId,
+    offerId: input.offerId,
+    after: autoActionAudit(input.state),
+  });
+}
+
+export interface ParkedOffer {
+  offerId: string;
+  childId: string;
+  parentUserId: string;
+  registrationUrl: string;
+  providerHost: string;
+  activityKey: string;
+  activityLabel: string | null;
+  authorizingMessageId: string | null;
+  authorizedSessionId: string | null;
+  planOpensAt: Date | null;
+  approvedPriceCents: number | null;
+  sessions: SignupSession[];
+  persisted: PersistedAuto;
+}
+
+export function isParkedPhase(phase: string): phase is ParkedPhase {
+  return (PARKED_PHASES as readonly string[]).includes(phase);
+}
+
+export async function loadParkedOffer(
+  database: Database,
+  input: { familyId: string; parentUserId: string },
+): Promise<ParkedOffer | null> {
+  const offers = schema.authorizedSignupOffers;
+  const [row] = await database
+    .select({
+      id: offers.id,
+      childId: offers.childId,
+      parentUserId: offers.parentUserId,
+      registrationUrl: offers.registrationUrl,
+      providerHost: offers.providerHost,
+      activityKey: offers.activityKey,
+      activityLabel: offers.activityLabel,
+      authorizingMessageId: offers.authorizingMessageId,
+      authorizedSessionId: offers.authorizedSessionId,
+      planOpensAt: offers.planOpensAt,
+      approvedPriceCents: offers.approvedPriceCents,
+      sessions: offers.sessions,
+      autoRegistration: offers.autoRegistration,
+    })
+    .from(offers)
+    .where(
+      and(
+        eq(offers.familyId, input.familyId),
+        eq(offers.parentUserId, input.parentUserId),
+        sql`${offers.autoRegistration}->>'phase' in ('awaiting_field', 'awaiting_parent_account', 'awaiting_parent_code')`,
+      ),
+    )
+    .limit(1);
+  if (!row || row.parentUserId !== input.parentUserId) return null;
+  const persisted = parsePersistedAuto(row.autoRegistration);
+  if (!persisted || !isParkedPhase(persisted.state.phase)) return null;
+  return {
+    offerId: row.id,
+    childId: row.childId,
+    parentUserId: row.parentUserId,
+    registrationUrl: row.registrationUrl,
+    providerHost: row.providerHost,
+    activityKey: row.activityKey,
+    activityLabel: row.activityLabel,
+    authorizingMessageId: row.authorizingMessageId,
+    authorizedSessionId: row.authorizedSessionId,
+    planOpensAt: row.planOpensAt,
+    approvedPriceCents: row.approvedPriceCents,
+    sessions: row.sessions,
+    persisted,
+  };
+}

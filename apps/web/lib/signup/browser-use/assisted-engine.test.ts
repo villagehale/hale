@@ -70,7 +70,7 @@ function setup(output: Record<string, unknown>, status: 'completed' | 'running' 
         totalCostUsd: '0.0400',
       });
     }
-    if (path.startsWith('/browsers/')) return Response.json({ solveCaptchas: false });
+    if (path.startsWith('/browsers/')) return Response.json({ solveCaptchas: true });
     if (path === '/sessions/bu-session-1/cost') {
       return Response.json({ sessionId: 'bu-session-1', totalCostUsd: '0.060000' });
     }
@@ -242,20 +242,20 @@ describe('assisted plan engine (ActiveNet)', () => {
     }
   });
 
-  it('turns the captcha solver off, and ends a run whose browser says it is on', async () => {
+  it('does not send solveCaptchas on the run, and ends a run whose browser says the solver is off', async () => {
     const { deps, log } = setup(READY);
     await runBrowserUseAssistedSignup(plan().input, deps);
-    expect(log.find((r) => r.method === 'POST' && r.path === '/runs')?.body).toMatchObject({
-      browserSettings: { solveCaptchas: false },
-    });
+    expect(log.find((r) => r.method === 'POST' && r.path === '/runs')?.body.browserSettings).not.toHaveProperty(
+      'solveCaptchas',
+    );
 
-    const on = setup(READY);
-    const getBrowser = on.deps.api.getBrowser;
-    on.deps.api.getBrowser = async (id) => ({ ...(await getBrowser(id)), solveCaptchas: true });
-    const result = await runBrowserUseAssistedSignup(plan().input, on.deps);
+    const off = setup(READY);
+    const getBrowser = off.deps.api.getBrowser;
+    off.deps.api.getBrowser = async (id) => ({ ...(await getBrowser(id)), solveCaptchas: false });
+    const result = await runBrowserUseAssistedSignup(plan().input, off.deps);
     expect(result).toMatchObject({ outcome: 'error', detail: 'captcha_solver', liveViewUrl: null });
-    expect(browserStopped(on.log)).toBe(true);
-    expect(on.log.some((r) => r.path === '/runs/run-1/cancel')).toBe(true);
+    expect(browserStopped(off.log)).toBe(true);
+    expect(off.log.some((r) => r.path === '/runs/run-1/cancel')).toBe(true);
   });
 
   it('stops the browser on a sold-out answer: there is nothing for the parent to finish', async () => {

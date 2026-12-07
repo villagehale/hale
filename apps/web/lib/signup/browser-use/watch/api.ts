@@ -3,12 +3,8 @@ import {
   BROWSER_USE_API_KEY_ENV,
   BrowserUseApiError,
   type BrowserUseRunStatus,
-  CaptchaSolverNotOff,
   type FetchLike,
 } from '../client';
-
-/** Same merge as client.ts: Hale never turns the captcha solver on. */
-const NO_CAPTCHA_SOLVER = { solveCaptchas: false } as const;
 
 /**
  * The V4 calls the watch job needs and the signup client does not: workspaces, runs
@@ -77,18 +73,8 @@ export function browserUseWatchApi(options: {
       return { id: workspace.id };
     },
     async createRun(input) {
-      try {
-        const run = await call<{ id: string; sessionId: string }>('POST', '/runs', {
-          ...input,
-          browserSettings: { ...input.browserSettings, ...NO_CAPTCHA_SOLVER },
-        });
-        return { id: run.id, sessionId: run.sessionId };
-      } catch (error) {
-        if (error instanceof BrowserUseApiError && error.status === 422) {
-          throw new CaptchaSolverNotOff(error.status, error.path);
-        }
-        throw error;
-      }
+      const run = await call<{ id: string; sessionId: string }>('POST', '/runs', input);
+      return { id: run.id, sessionId: run.sessionId };
     },
     async getRunStatus(runId) {
       const status = await call<{ status: BrowserUseRunStatus }>(

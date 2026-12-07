@@ -2,13 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { addressFieldsFrom, addressFit, matchesCountry, readPageControls } from './address';
 import { platformMeetsBar } from './bar';
-import {
-  autoRegistrationArmed,
-  autoRegistrationEnabled,
-  autoRegistrationEngineInput,
-  platformAutoEnabled,
-  usRealTownSet,
-} from './flag';
+import { autoRegistrationEnabled, autoRegistrationEngineInput, usRealTownSet } from './flag';
 import { decideRegistrationLane, prepareWalkthrough } from './lane';
 import { detectPlatform } from './platforms';
 import { parentCountryCode } from './profile';
@@ -158,35 +152,43 @@ describe('the enable bar', () => {
 });
 
 describe('flags', () => {
-  const on = { AUTO_REGISTRATION_ENABLED: 'true', AUTO_REGISTRATION_PLATFORMS: 'activenet' };
+  const on = { AUTO_REGISTRATION_ENABLED: 'true' };
 
-  it('stays off unless the value is exact true, and stays dark with an empty list', () => {
+  it('stays off unless the value is exact true, with no platform list', () => {
     expect(autoRegistrationEnabled({})).toBe(false);
     expect(autoRegistrationEnabled({ AUTO_REGISTRATION_ENABLED: 'true\n' })).toBe(false);
-    expect(autoRegistrationArmed({ AUTO_REGISTRATION_ENABLED: 'true' })).toBe(false);
-    expect(autoRegistrationArmed(on)).toBe(true);
-    expect(platformAutoEnabled('activenet', on)).toBe(true);
-    expect(platformAutoEnabled('civicrec', on)).toBe(false);
-    expect(platformAutoEnabled('unknown', on)).toBe(false);
+    expect(autoRegistrationEnabled(on)).toBe(true);
     expect(usRealTownSet({})).toEqual(new Set());
     expect(usRealTownSet({ AUTO_REGISTRATION_US_TOWNS: 'Town A, Town B' })).toEqual(
       new Set(['town a', 'town b']),
     );
   });
 
-  it('drops stored credentials and payment on the auto path only', () => {
+  it('keeps a stored login, turns payment off, and creates an account only when there is no login', () => {
     const existing = { credentials: { password: 'no' }, paymentEnabled: true, accountCreate: true };
     expect(autoRegistrationEngineInput(false, existing)).toBe(existing);
     expect(autoRegistrationEngineInput(true, existing)).toEqual({
-      credentials: null,
+      credentials: existing.credentials,
       paymentEnabled: false,
       accountCreate: false,
+    });
+    expect(
+      autoRegistrationEngineInput(true, {
+        credentials: null,
+        paymentEnabled: true,
+        accountCreate: true,
+      }),
+    ).toEqual({ credentials: null, paymentEnabled: false, accountCreate: true });
+    expect(autoRegistrationEngineInput(true, { ...existing, creatingAccount: true })).toEqual({
+      credentials: existing.credentials,
+      paymentEnabled: false,
+      accountCreate: true,
     });
   });
 });
 
 describe('the lane', () => {
-  const env = { AUTO_REGISTRATION_ENABLED: 'true', AUTO_REGISTRATION_PLATFORMS: 'activenet' };
+  const env = { AUTO_REGISTRATION_ENABLED: 'true' };
 
   it('does not fetch while the lane is dark', async () => {
     let called = false;
@@ -205,7 +207,7 @@ describe('the lane', () => {
     expect(called).toBe(false);
   });
 
-  it('fills an enabled platform, and hands off the fetched url otherwise', async () => {
+  it('fills a named platform, an unlisted one, and an unknown host', async () => {
     const html = '<html><title>Swim</title><button>Choose a class</button></html>';
     const auto = await decideRegistrationLane({
       env,
@@ -221,11 +223,33 @@ describe('the lane', () => {
       profile: CA,
       fetchPage: fetched('<html></html>'),
     });
-    expect(other.kind).toBe('walkthrough');
-    if (other.kind === 'walkthrough') {
-      expect(other.url).toBe('https://town.perfectmind.com/r');
-      expect(other.handoff).toBe('link_follows');
-    }
+    expect(other).toMatchObject({ kind: 'auto', platform: 'perfectmind' });
+
+    const unknown = await decideRegistrationLane({
+      env,
+      url: 'https://classes.example-rec.test/r',
+      profile: CA,
+      fetchPage: fetched('<html><title>Swim</title></html>'),
+    });
+    expect(unknown).toMatchObject({ kind: 'auto', platform: 'other' });
+
+    const clash = await decideRegistrationLane({
+      env,
+      url: 'https://town.amilia.com/r',
+      profile: CA,
+      fetchPage: fetched('<html><title>PerfectMind and Amilia</title></html>'),
+    });
+    expect(clash).toMatchObject({ kind: 'auto', platform: 'unknown' });
+
+    const street = await decideRegistrationLane({
+      env,
+      url: 'https://classes.example-rec.test/street',
+      profile: CA,
+      classify: async (found) =>
+        found.map((control) => ({ id: control.id, kind: 'street' as const })),
+      fetchPage: fetched('<input name="street" required>'),
+    });
+    expect(street).toMatchObject({ kind: 'auto', platform: 'other', streetRequired: true });
 
     const address = await decideRegistrationLane({
       env,

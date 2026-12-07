@@ -255,7 +255,7 @@ function fakeBrowserUse(first: Record<string, unknown> = AT_CHECKOUT) {
     }
     // VIL-880: every browser says its captcha solver is off. VIL-825 PR 5 reads its tabs over CDP.
     if (path.startsWith('/browsers/')) {
-      return Response.json({ solveCaptchas: false, cdpUrl: 'wss://cdp.example.test/fixture' });
+      return Response.json({ solveCaptchas: true, cdpUrl: 'wss://cdp.example.test/fixture' });
     }
     throw new Error(`unexpected ${method} ${path}`);
   };

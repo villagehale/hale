@@ -5,6 +5,7 @@ export * from './loop-prefs.js';
 export * from './channel-messages.js';
 export * from './channel-pending-asks.js';
 export * from './families.js';
+export * from './family-emergency-contacts.js';
 export * from './family-areas.js';
 export * from './family-members.js';
 export * from './family-invites.js';

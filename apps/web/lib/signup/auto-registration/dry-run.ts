@@ -199,7 +199,8 @@ function requiredStreetEmpty(
 
 /**
  * Refuses the click or the keystrokes before anything is performed. Address
- * text is allowed only when it is the profile's own value. A street is never typed.
+ * text is allowed only when it is the profile's own value. A street is typed
+ * only when the family row stores that exact street.
  */
 export function assertActionAllowed(
   action: DryAction,
@@ -224,7 +225,6 @@ export function assertActionAllowed(
   const addressKind = addressKindOf(snapshot.kinds.get(control.id));
   if ((action.kind === 'type' || action.kind === 'select') && addressKind) {
     if (snapshot.addressFit === 'mismatch') return { ok: false, reason: 'address_mismatch' };
-    if (addressKind === 'street') return { ok: false, reason: 'address_handoff' };
     const allowed = profileFillText(addressKind, profile, control.options);
     if (!allowed || foldTown(action.text) !== foldTown(allowed)) {
       return { ok: false, reason: 'address_handoff' };
@@ -245,7 +245,7 @@ function profileFills(
   for (const control of controls) {
     if (!control.visible || !control.empty) continue;
     const kind = addressKindOf(kinds.get(control.id));
-    if (!kind || kind === 'street') continue;
+    if (!kind) continue;
     const text = profileFillText(kind, profile, control.options);
     if (!text) continue;
     actions.push(
@@ -345,7 +345,11 @@ async function drive(driver: DryDriver, input: DryRunInput, deps: DryRunDeps): P
       const reason = fit === 'mismatch' ? 'address_mismatch' : 'address_handoff';
       return stop(false, reason, snapshot.url, platform);
     }
-    if (input.kind !== 'guest_browse' && requiredStreetEmpty(snapshot.controls, labels)) {
+    if (
+      input.kind !== 'guest_browse' &&
+      requiredStreetEmpty(snapshot.controls, labels) &&
+      !input.profile.street?.trim()
+    ) {
       return stop(false, 'address_handoff', snapshot.url, platform);
     }
     if (input.kind !== 'guest_browse') {

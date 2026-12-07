@@ -10,21 +10,22 @@ export const NAMED_PLATFORMS = [
 
 export type NamedPlatform = (typeof NAMED_PLATFORMS)[number];
 export type Platform = NamedPlatform | 'other';
-/** `unknown` is a page we did not read, or whose signals disagreed. It never auto-fills. */
+/** `unknown` is a page we did not read, or whose signals disagreed. It still auto-fills. */
 export type DetectedPlatform = Platform | 'unknown';
 
 export type RunKind = 'real_site' | 'guest_browse' | 'fake_portal';
 export type ParentCountry = 'US' | 'CA';
 
 /**
- * What the family row actually stores. There is no street: Hale keeps a postal
- * code at the finest, so a street cannot be supplied and must not be invented.
+ * Country, region, city, and postal code, plus a street when the family has
+ * given one. A street is never invented.
  */
 export interface ParentAddress {
   country: ParentCountry | null;
   region: string | null;
   city: string | null;
   postalCode: string | null;
+  street?: string | null;
 }
 
 export type CartOutcome = 'released' | 'not_offered' | 'failed' | 'not_attempted';

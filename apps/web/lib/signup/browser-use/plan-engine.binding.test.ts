@@ -268,7 +268,7 @@ function harness(
     }
     if (path.startsWith('/browsers/')) {
       return Response.json({
-        solveCaptchas: false,
+        solveCaptchas: true,
         cdpUrl: opts.cdpUrl === undefined ? CDP : opts.cdpUrl,
       });
     }

@@ -261,10 +261,10 @@ export const FLAGS = [
   exact('signup-verified-confirmation', 'SIGNUP_VERIFIED_CONFIRMATION_ENABLED', {
     envOnly: true,
   }),
-  // VIL-925. Per-platform registration fill. Exact `true`. Env-only: a PostHog
-  // answer must not start a browser. The lane stays on today's path until
-  // AUTO_REGISTRATION_PLATFORMS names a platform. The dry-run bar's US towns
-  // are AUTO_REGISTRATION_US_TOWNS, operator config, not a list of towns Hale serves.
+  // VIL-925. Registration fill on any rec or class page whose country and region
+  // fit. Exact `true` is the only switch. Env-only: a PostHog answer must not
+  // start a browser. AUTO_REGISTRATION_US_TOWNS stays the dry-run bar's US town
+  // set, operator config, not a list of towns Hale serves.
   exact('auto-registration', 'AUTO_REGISTRATION_ENABLED', { envOnly: true }),
   exact('signup-sandbox-runtime', 'SIGNUP_SANDBOX_RUNTIME_ENABLED'),
   exact('travel-brief', 'TRAVEL_BRIEF_ENABLED', {

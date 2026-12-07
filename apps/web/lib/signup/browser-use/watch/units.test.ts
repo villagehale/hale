@@ -57,7 +57,7 @@ describe('browser use watch api', () => {
       model: 'gpt-6-luna',
       modelParams: { reasoning: { effort: 'medium' } },
       keepAlive: 120,
-      browserSettings: { proxyCountryCode: null, record: false, solveCaptchas: false },
+      browserSettings: { proxyCountryCode: null, record: false },
       agentmail: false,
     });
     await expect(api.getRun('x')).rejects.toBeInstanceOf(BrowserUseApiError);
