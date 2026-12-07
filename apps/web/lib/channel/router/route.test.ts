@@ -8710,6 +8710,23 @@ describe('VIL-581 PR 3 · enforce: every claim a sentence makes must cite a row'
       expect(coach.calls).toBe(1);
     });
 
+    it('logs the stage offsets when the turn defers before done()', async () => {
+      const coach = scriptedCoach([{ reply: INTRO }]);
+      const h = harness({ coach, claimEnforcer: enforcer(failing()) });
+      await expect(routeChannelMessage(h.deps, job())).rejects.toMatchObject({
+        name: 'TurnDeferred',
+        reason: 'claim_read_failed',
+      });
+      expect(h.logs).toContainEqual([
+        expect.objectContaining({
+          channelMessageId: '33333333-3333-4333-8333-333333333333',
+          elapsedMs: expect.any(Number),
+          coachMs: expect.any(Number),
+        }),
+        'channel router: stages',
+      ]);
+    });
+
     it('names the drafts the coach already made instead of apologising', async () => {
       const coach = scriptedCoach([{ reply: INTRO, drafted: ['action-1', 'action-2'] }]);
       const apology = fakeApology();

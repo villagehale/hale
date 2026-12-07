@@ -9,6 +9,7 @@ import {
   INTAKE_RESEND,
   type IgnoredInbound,
   ignoredFor,
+  inboundOutcomeName,
 } from '~/lib/channel/inbound-outcome';
 import { type IntakeDeps, type KeywordAck, handleInboundSms } from '~/lib/channel/intake/machine';
 import type { InboundMessage } from '~/lib/channel/intake/transport';
@@ -207,6 +208,10 @@ export async function routeInboundText(
     log: deps.log,
     delayMs: 0,
   });
+  const intakeStarted = Date.now();
+  let intakeMs: number | null = null;
+  let handoffMs: number | undefined;
+  let stageOutcome: string | undefined;
   try {
     const intake = {
       ...deps.intake(inbound.transport ?? 'sms', linqTurnBind(inbound)),
@@ -215,15 +220,24 @@ export async function routeInboundText(
     };
 
     const outcome = await handleInboundSms(deps.database, inbound, intake);
+    intakeMs = Date.now() - intakeStarted;
+    stageOutcome = outcome.status;
     if (outcome.status === 'rate_limited') return 'rate_limited';
     if (outcome.status === 'ignored' && outcome.reason === 'no_open_conversation') {
       await typing.stop();
-      return handOffToConversation(
-        deps,
-        inbound,
-        outcome.optOutUnread === true,
-        outcome.walkHandOff ?? null,
-      );
+      const handoffStarted = Date.now();
+      try {
+        const handed = await handOffToConversation(
+          deps,
+          inbound,
+          outcome.optOutUnread === true,
+          outcome.walkHandOff ?? null,
+        );
+        stageOutcome = inboundOutcomeName(handed);
+        return handed;
+      } finally {
+        handoffMs = Date.now() - handoffStarted;
+      }
     }
     if (outcome.status === 'ignored') return ignoredFor(outcome.reason);
     if (outcome.status === 'duplicate') return INTAKE_RESEND;
@@ -280,6 +294,18 @@ export async function routeInboundText(
     return 'intake';
   } finally {
     await typing.stop();
+    if (intakeMs !== null) {
+      // Ids and milliseconds only. The parent's words stay out of the log (rule #1).
+      deps.log.info(
+        {
+          providerMessageId: inbound.providerId,
+          intakeMs,
+          ...(handoffMs === undefined ? {} : { handoffMs }),
+          outcome: stageOutcome,
+        },
+        'inbound: job 1 stages',
+      );
+    }
   }
 }
 

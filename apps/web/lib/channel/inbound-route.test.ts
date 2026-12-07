@@ -416,6 +416,14 @@ describe('handoff to C1', () => {
         opt_out_unread: false,
       },
     ]);
+    expect(h.infos).toContainEqual([
+      expect.objectContaining({
+        intakeMs: expect.any(Number),
+        handoffMs: expect.any(Number),
+      }),
+      'inbound: job 1 stages',
+    ]);
+    expect(JSON.stringify(h.infos)).not.toContain('Thursday');
   });
 
   it("carries the door's own group bit on the job while group onboarding v2 is dark", async () => {
