@@ -23,8 +23,12 @@ import { seedCanaryHousehold } from './seed';
  * Vercel holds the production domains until a GitHub commit status passes.
  * This posts one Linq-signed inbound at THIS deployment's own URL — the
  * synthetic probe number, never a parent's phone — then asks this same
- * deployment to drain. The reply is the canary audit row stamped with this
- * deployment's id. The handler sends nothing. No model call.
+ * deployment to drain. The handler sends nothing to a parent.
+ *
+ * With COACH_PATH_CANARY_ENABLED exactly true, which is how production runs,
+ * the probe is a real coach turn: the coach calls the model, and the reply
+ * is the coach-path audit stamped with this deployment's id. With the flag
+ * off, the reply is the canary audit row and the coach is not called.
  *
  * A build still aliased to the domain does not stamp that id, so its minute
  * cron cannot pass the gate. When it wins the job anyway, the gate tries one
