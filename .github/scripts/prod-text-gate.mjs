@@ -269,6 +269,25 @@ function taskFor(verdict) {
   });
 }
 
+/**
+ * The deployment this run is about. Vercel puts it at `client_payload.id`, not
+ * `client_payload.deployment.id`; the workflow reads both. When neither is
+ * there, the candidate host label (`hale-abc123-team`) names it, so a missing
+ * id cannot turn every production run into a failure.
+ * @param {string | undefined} id
+ * @param {string | undefined} url
+ */
+export function deploymentMarker(id, url) {
+  const named = String(id || '').trim();
+  if (named) return named;
+  try {
+    const host = new URL(String(url ?? '').trim()).hostname;
+    return host.endsWith('.vercel.app') ? host.slice(0, -'.vercel.app'.length) : '';
+  } catch {
+    return '';
+  }
+}
+
 function statusInput(phase) {
   return {
     production: productionLane({
@@ -279,7 +298,7 @@ function statusInput(phase) {
     phase,
     outcome: process.env.PROBE_OUTCOME || '',
     stage: process.env.PROBE_STAGE || '',
-    deploymentId: process.env.DEPLOYMENT_ID || '',
+    deploymentId: deploymentMarker(process.env.DEPLOYMENT_ID, process.env.DEPLOYMENT_URL),
     runId: process.env.RUN_ID || process.env.GITHUB_RUN_ID || '',
     prior: [],
   };

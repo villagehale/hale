@@ -12,7 +12,9 @@
 # when in the job summary and a GitHub issue. It does not write the gate's
 # commit status. A missing VERCEL_TOKEN stops the redeploy and says so.
 #
-# Actions → Prod break-glass → Run workflow. The reason is required.
+# Actions → Prod break-glass → Run workflow. The reason is required. Only a
+# repository admin can run it; every use pings Slack #ops (start and finish)
+# with who, why, the source commit and the issue link.
 
 name: Prod break-glass
 
@@ -46,4 +48,6 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           GH_TOKEN: ${{ github.token }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          OPS_SLACK_WEBHOOK_URL: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}
+          SLACK_OPS_CHANNEL: ${{ vars.SLACK_OPS_CHANNEL }}
         run: node .github/scripts/prod-break-glass.mjs

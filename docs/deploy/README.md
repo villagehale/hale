@@ -260,7 +260,9 @@ Production first. The workflow does not edit env. The reason has to be at
 least 8 characters. It rebuilds the deployment that is serving
 `app.villagehale.com` with the env saved on Production, assigns that domain
 to the new deployment, and records who, why, and when in the job summary and
-a GitHub issue. It does not set the gate status to success. It needs the
+a GitHub issue, and pings Slack #ops at the start and the finish (who, why, the
+source commit, the issue link). Only a repository admin can run it; anyone else
+is refused and #ops is told. It does not set the gate status to success. It needs the
 Actions secret `VERCEL_TOKEN` and stops, naming that secret, when it is
 absent. A laptop `vercel redeploy`, and Redeploy in the Vercel dashboard, are
 not this path. They alias when this commit's gate status is already success.
@@ -289,6 +291,7 @@ here):
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | The bypass created in step 4. Also set it on the hale-web Production env so the deployment can call its own webhook and drain. |
 | `OPS_SLACK_WEBHOOK_URL` | Already used by the cron dead-man. One #ops post when the gate holds. |
 | `VERCEL_TOKEN` | Prod break-glass only. The workflow stops and names this secret when it is absent. |
+| `OPS_SLACK_WEBHOOK_URL` | Also used by break-glass for the #ops ping. A missing webhook is named in the job summary and does not block the redeploy. |
 
 `LINQ_WEBHOOK_SECRET` stays on the deployment. Actions does not need it.
 

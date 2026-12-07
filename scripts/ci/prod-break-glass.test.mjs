@@ -5,6 +5,8 @@ import {
   PROD_DOMAIN,
   breakGlassIssue,
   breakGlassReason,
+  endPing,
+  isRepoAdmin,
   redeployRequest,
   runBreakGlass,
 } from '../../.github/scripts/prod-break-glass.mjs';
@@ -20,15 +22,26 @@ function env(overrides = {}) {
     GH_TOKEN: 'github-token-value',
     GITHUB_REPOSITORY: 'villagehale/hale',
     VERCEL_TOKEN: 'vercel-token-value',
+    OPS_SLACK_WEBHOOK_URL: 'https://hooks.slack.test/services/T000/B000/webhook-secret-value',
     ...overrides,
   };
 }
 
 function harness(routes, overrides = {}) {
   const calls = [];
+  const defaults = [
+    {
+      match: (url, method) => method === 'GET' && url.includes('/collaborators/'),
+      body: { permission: 'admin' },
+    },
+    {
+      match: (url, method) => method === 'POST' && url.startsWith('https://hooks.slack.test/'),
+      body: 'ok',
+    },
+  ];
   const fetch = async (url, init = {}) => {
     calls.push({ url, method: init.method, body: init.body ? JSON.parse(init.body) : null });
-    const route = routes.find((candidate) => candidate.match(url, init.method));
+    const route = [...routes, ...defaults].find((candidate) => candidate.match(url, init.method));
     if (!route) {
       return {
         ok: false,
@@ -43,7 +56,7 @@ function harness(routes, overrides = {}) {
       ok: route.status ? route.status >= 200 && route.status < 300 : true,
       status: route.status ?? 200,
       async text() {
-        return JSON.stringify(payload);
+        return typeof payload === 'string' ? payload : JSON.stringify(payload);
       },
     };
   };
@@ -56,6 +69,7 @@ function harness(routes, overrides = {}) {
         now: () => when,
         sleep: async () => {},
         maxPolls: overrides.maxPolls ?? 3,
+        summary: overrides.summary,
         pollIntervalMs: 0,
       }),
   };
@@ -278,5 +292,159 @@ describe('runBreakGlass', () => {
     expect(result.ok).toBe(false);
     expect(result.reason).toBe('not_hale_web');
     expect(calls.some((call) => call.url.includes('/v13/deployments?'))).toBe(false);
+  });
+});
+
+describe('break-glass admin check and #ops ping', () => {
+  const issueRoute = {
+    match: (url, method) => method === 'POST' && url.endsWith('/issues'),
+    body: { number: 41, html_url: 'https://github.com/villagehale/hale/issues/41' },
+  };
+  const commentRoute = {
+    match: (url, method) => method === 'POST' && url.includes('/comments'),
+    body: { id: 1 },
+  };
+  const slackCalls = (calls) =>
+    calls.filter((call) => call.url.startsWith('https://hooks.slack.test/'));
+
+  it('reads admin only from permission admin', () => {
+    expect(isRepoAdmin({ permission: 'admin' })).toBe(true);
+    expect(isRepoAdmin({ permission: 'write' })).toBe(false);
+    expect(isRepoAdmin(null)).toBe(false);
+  });
+
+  it('refuses a non-admin before any issue or Vercel call, and tells #ops', async () => {
+    const { calls, run } = harness([
+      {
+        match: (url, method) => method === 'GET' && url.includes('/collaborators/'),
+        body: { permission: 'write' },
+      },
+    ]);
+    const result = await run();
+    expect(result.ok).toBe(false);
+    expect(result.reason).toBe('not_admin');
+    expect(calls.some((call) => call.url.endsWith('/issues'))).toBe(false);
+    expect(calls.some((call) => call.url.includes('api.vercel.com'))).toBe(false);
+    expect(slackCalls(calls)).toHaveLength(1);
+    expect(slackCalls(calls)[0].body.text).toContain('REFUSED');
+  });
+
+  it('refuses when the permission lookup fails', async () => {
+    const { calls, run } = harness([
+      {
+        match: (url, method) => method === 'GET' && url.includes('/collaborators/'),
+        status: 403,
+        body: { message: 'forbidden' },
+      },
+    ]);
+    const result = await run();
+    expect(result.reason).toBe('not_admin');
+    expect(result.lines.join('\n')).toContain('HTTP 403');
+    expect(calls.some((call) => call.url.includes('api.vercel.com'))).toBe(false);
+  });
+
+  it('pings #ops at the start and the finish with who, why, the commit and the issue', async () => {
+    const lines = [];
+    const { calls, run } = harness(
+      [
+        issueRoute,
+        commentRoute,
+        {
+          match: (url, method) => method === 'GET' && url.includes(`/deployments/${PROD_DOMAIN}`),
+          body: {
+            id: 'dpl_live',
+            name: HALE_WEB_PROJECT,
+            meta: { githubCommitSha: '271b5f47aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
+          },
+        },
+        {
+          match: (url, method) => method === 'POST' && url.includes('/v13/deployments?'),
+          body: { id: 'dpl_new', readyState: 'READY' },
+        },
+        {
+          match: (url, method) => method === 'POST' && url.includes('/aliases'),
+          body: { alias: PROD_DOMAIN },
+        },
+        {
+          match: (url, method) => method === 'GET' && url.includes('/deployments/dpl_new'),
+          body: { id: 'dpl_new', readyState: 'READY', alias: [PROD_DOMAIN] },
+        },
+      ],
+      { summary: (line) => lines.push(line) },
+    );
+    const result = await run();
+    expect(result.ok).toBe(true);
+    const pings = slackCalls(calls);
+    expect(pings).toHaveLength(2);
+    expect(pings[0].body.channel).toBe('C0C5XMCAQ56');
+    expect(pings[0].body.text).toContain('sloane');
+    expect(pings[0].body.text).toContain('pause the coach flag');
+    expect(pings[0].body.text).toContain('https://github.com/villagehale/hale/issues/41');
+    expect(pings[1].body.text).toContain('271b5f47aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    expect(pings[1].body.text).toContain('dpl_new');
+    expect(pings[1].body.text).toContain('issues/41');
+    expect(lines.join('\n')).not.toContain('webhook-secret-value');
+    expect(result.lines.join('\n')).not.toContain('webhook-secret-value');
+  });
+
+  it('pings #ops when the run stops, and does not hide the stop', async () => {
+    const { calls, run } = harness([
+      issueRoute,
+      commentRoute,
+      {
+        match: (url, method) => method === 'GET' && url.includes(`/deployments/${PROD_DOMAIN}`),
+        status: 403,
+        body: { error: 'forbidden' },
+      },
+    ]);
+    const result = await run();
+    expect(result.ok).toBe(false);
+    expect(result.reason).toBe('source_unreadable');
+    const pings = slackCalls(calls);
+    expect(pings).toHaveLength(2);
+    expect(pings[1].body.text).toContain('STOPPED');
+    expect(pings[1].body.text).toContain('HTTP 403');
+  });
+
+  it('still redeploys when the webhook is missing, and says the ping was not sent', async () => {
+    const { calls, run } = harness(
+      [
+        issueRoute,
+        commentRoute,
+        {
+          match: (url, method) => method === 'GET' && url.includes(`/deployments/${PROD_DOMAIN}`),
+          body: { id: 'dpl_live', name: HALE_WEB_PROJECT },
+        },
+        {
+          match: (url, method) => method === 'POST' && url.includes('/v13/deployments?'),
+          body: { id: 'dpl_new', readyState: 'READY' },
+        },
+        {
+          match: (url, method) => method === 'POST' && url.includes('/aliases'),
+          body: { alias: PROD_DOMAIN },
+        },
+        {
+          match: (url, method) => method === 'GET' && url.includes('/deployments/dpl_new'),
+          body: { id: 'dpl_new', readyState: 'READY', alias: [PROD_DOMAIN] },
+        },
+      ],
+      { env: { OPS_SLACK_WEBHOOK_URL: '' } },
+    );
+    const result = await run();
+    expect(result.ok).toBe(true);
+    expect(slackCalls(calls)).toHaveLength(0);
+    expect(result.lines.join('\n')).toContain('OPS_SLACK_WEBHOOK_URL');
+  });
+
+  it('escapes Slack markup in a typed reason', () => {
+    const text = endPing({
+      actor: 'a<b',
+      ok: true,
+      summary: '<!channel> & more',
+      issueUrl: 'https://github.com/villagehale/hale/issues/1',
+      runUrl: 'https://github.com/villagehale/hale/actions/runs/1',
+    });
+    expect(text).not.toContain('<!channel>');
+    expect(text).toContain('&lt;!channel&gt; &amp; more');
   });
 });

@@ -58,7 +58,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: prod-text-gate-${{ github.event.client_payload.deployment.id || github.run_id }}
+  group: prod-text-gate-${{ github.event.client_payload.id || github.event.client_payload.deployment.id || github.run_id }}
   cancel-in-progress: false
 
 jobs:
@@ -75,7 +75,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GIT_SHA: ${{ github.event.client_payload.git.sha || github.sha }}
-      DEPLOYMENT_ID: ${{ github.event.client_payload.deployment.id }}
+      DEPLOYMENT_ID: ${{ github.event.client_payload.id || github.event.client_payload.deployment.id }}
       RUN_ID: ${{ github.run_id }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       GATE_PROJECT: ${{ github.event.client_payload.project.name }}
@@ -84,12 +84,14 @@ jobs:
       DEPLOYMENT_URL: ${{ github.event.client_payload.url }}
     steps:
       - name: Name the deployment
+        env:
+          EVENT_ACTION: ${{ github.event.action }}
         run: |
-          echo "action=${{ github.event.action }}"
-          echo "project=${{ github.event.client_payload.project.name }}"
-          echo "environment=${{ github.event.client_payload.environment }}"
-          echo "target=${{ github.event.client_payload.target }}"
-          echo "deployment=${{ github.event.client_payload.deployment.id }}"
+          echo "action=${EVENT_ACTION}"
+          echo "project=${GATE_PROJECT}"
+          echo "environment=${GATE_ENVIRONMENT}"
+          echo "target=${GATE_TARGET}"
+          echo "deployment=${DEPLOYMENT_ID}"
 
       - name: Checkout
         uses: actions/checkout@v4
@@ -223,7 +225,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GIT_SHA: ${{ github.event.client_payload.git.sha || github.sha }}
-      DEPLOYMENT_ID: ${{ github.event.client_payload.deployment.id }}
+      DEPLOYMENT_ID: ${{ github.event.client_payload.id || github.event.client_payload.deployment.id }}
       RUN_ID: ${{ github.run_id }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       GATE_PROJECT: ${{ github.event.client_payload.project.name }}
