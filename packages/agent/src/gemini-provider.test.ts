@@ -101,7 +101,7 @@ describe('geminiRequestBody', () => {
       functionCallingConfig: { mode: 'ANY', allowedFunctionNames: ['pick'] },
       includeServerSideToolInvocations: true,
     });
-    expect(body.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'high' });
+    expect(body.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'medium' });
     expect(body.generationConfig.maxOutputTokens).toBeGreaterThanOrEqual(400);
   });
 
