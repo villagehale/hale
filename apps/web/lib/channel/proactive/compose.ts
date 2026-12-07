@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { captureAgentError, thrownCause } from '~/lib/analytics/server-capture';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { forceToolJson } from '~/lib/pipeline/structured';
-import { proactiveBatchWriterEnabled, proactiveNoRepeatEnabled } from './flag';
+import { proactiveNoRepeatEnabled } from './flag';
 import {
   type ToolCandidate,
   WRITER_MAX_TOKENS,
@@ -46,9 +46,7 @@ export async function composeProactiveBatch(input: {
   const recent = proactiveNoRepeatEnabled() ? (input.recentTexts ?? []) : [];
   const guard = recent.length > 0;
   const skill = await loadCronSkill(WRITER_SKILL);
-  const batch = proactiveBatchWriterEnabled();
-  const parts = [skill.instructions];
-  if (batch) parts.push((await loadCronSkill(WRITER_BATCH_SKILL)).instructions);
+  const parts = [skill.instructions, (await loadCronSkill(WRITER_BATCH_SKILL)).instructions];
   if (guard) parts.push((await loadCronSkill(WRITER_NO_REPEAT_SKILL)).instructions);
   const system = parts.join('\n\n');
   let value: unknown;
@@ -63,7 +61,7 @@ export async function composeProactiveBatch(input: {
         null,
         input.language ?? null,
         recent,
-        batch ? (input.localNow ?? null) : null,
+        input.localNow ?? null,
       ),
       toolName: WRITER_TOOL,
       toolDescription: guard

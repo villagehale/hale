@@ -109,7 +109,6 @@ import {
 import {
   type ProactiveCadence,
   familyDecisionCapEnabled,
-  proactiveBatchWriterEnabled,
   proactiveCadence,
   proactiveNoRepeatEnabled,
   proactiveReviewGuardsEnabled,
@@ -130,7 +129,6 @@ import {
   loadFamilySnapshot,
 } from './snapshot';
 import { type ToolCandidate, boundedLine } from './tools';
-import { isVerbatimKind } from './verbatim';
 import { volumeIsUnusual } from './volume';
 
 /**
@@ -1161,19 +1159,6 @@ function writerItem(item: QueuedItem): ToolCandidate {
   };
 }
 
-/** The queued CTAs, in the order they were queued, without rewriting any of them. */
-function joinVerbatim(items: readonly QueuedItem[]): string {
-  const seen = new Set<string>();
-  const lines: string[] = [];
-  for (const item of items) {
-    const key = `${item.kind}\n${item.what}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    lines.push(item.what);
-  }
-  return lines.join('\n\n');
-}
-
 async function reviewFamily(
   database: Database,
   deps: ProactiveReviewDeps,
@@ -1657,20 +1642,13 @@ async function sendChosen(
 
   // One text per distinct set of items: parents who share the same items share one
   // composition, and a parent is never texted about an item that is not theirs.
-  // VIL-612 · a class that queued its own CTA is sent as that sentence. The writer
-  // must not rewrite it.
   const writtenFor = new Map<string, WriterResult>();
   const voiced: Array<(typeof gated)[number] & { message: string }> = [];
   for (const copy of gated) {
-    // With the batch writer on, every chosen line is written as one text, the sweep's own
-    // sentences included: the decider already read their words, and joining them as
-    // written is what put ten paragraphs on one phone (2026-12-07).
-    const batchWriter = proactiveBatchWriterEnabled();
-    const verbatim = batchWriter ? [] : copy.items.filter((item) => isVerbatimKind(item.kind));
-    const rest = batchWriter ? copy.items : copy.items.filter((item) => !isVerbatimKind(item.kind));
-    if (verbatim.length > 0) {
-      voiced.push({ ...copy, items: verbatim, message: joinVerbatim(verbatim) });
-    }
+    // Every chosen line is written as one text, the sweep's own sentences included: the
+    // decider already read their words, and joining them as written is what put ten
+    // paragraphs on one phone (2026-12-07).
+    const rest = copy.items;
     if (rest.length === 0) continue;
     const distinct = new Map<string, ToolCandidate>();
     for (const item of rest) {
@@ -1704,7 +1682,7 @@ async function sendChosen(
         language,
         familyId,
         ...(recentTexts.length > 0 ? { recentTexts } : {}),
-        ...(batchWriter && input.localNow ? { localNow: input.localNow } : {}),
+        ...(input.localNow ? { localNow: input.localNow } : {}),
       });
       writtenFor.set(setKey, written);
     }

@@ -7,7 +7,6 @@ import {
   classifyChainedProviderFailure,
 } from '~/lib/monitoring/provider-health';
 import { forceToolJson } from '~/lib/pipeline/structured';
-import { proactiveBatchWriterEnabled } from './flag';
 import type { FamilySnapshot } from './snapshot';
 import {
   DECIDER_MAX_TOKENS,
@@ -55,10 +54,7 @@ export async function decideForFamily(input: {
   if (input.snapshot.candidates.length === 0) return { decision: null, skipped: 'empty_queue' };
   if (!input.client) return { decision: null, skipped: 'no_client' };
   const skill = await loadCronSkill(DECIDER_SKILL);
-  const batch = proactiveBatchWriterEnabled();
-  const system = batch
-    ? `${skill.instructions}\n\n${(await loadCronSkill(DECIDER_BATCH_SKILL)).instructions}`
-    : skill.instructions;
+  const system = `${skill.instructions}\n\n${(await loadCronSkill(DECIDER_BATCH_SKILL)).instructions}`;
   let value: unknown;
   try {
     const result = await forceToolJson({
@@ -68,7 +64,7 @@ export async function decideForFamily(input: {
       userMessage: JSON.stringify(input.snapshot),
       toolName: DECIDER_TOOL,
       toolDescription: 'Your one decision for this family right now.',
-      inputJsonSchema: batch ? DECIDER_TOOL_SCHEMA_BATCH : DECIDER_TOOL_SCHEMA,
+      inputJsonSchema: DECIDER_TOOL_SCHEMA_BATCH,
       schema: z.unknown(),
       maxTokens: DECIDER_MAX_TOKENS,
     });

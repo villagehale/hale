@@ -98,16 +98,6 @@ export function proactiveNoRepeatEnabled(): boolean {
   return isEnabled('proactive-no-repeat');
 }
 
-/**
- * 2026-12-07 burst · the decider reads each queued line's words and age and may drop the
- * ones that are stale or say the same thing as another, and the writer writes everything
- * chosen, sweep-written lines included, as one short text. Off unless the env is exactly
- * `true`: the decider sees no words and sweep-written lines are joined as written.
- */
-export function proactiveBatchWriterEnabled(): boolean {
-  return isEnabled('proactive-batch-writer');
-}
-
 export const QUEUED_LINE_CONTENT_CLASS_ENV = 'QUEUED_LINE_CONTENT_CLASS_ENABLED';
 
 /**
