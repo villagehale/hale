@@ -82,6 +82,28 @@ export function parseProviderModel(spec, label) {
   return { provider, model };
 }
 
+// Preview and Development carry no Anthropic key (Sloane, 2026-12-06). A branch deploy
+// with no route of its own runs on Gemini, on the models Prod's routes use, so it never
+// falls to the direct-Anthropic default with nothing to call it with. Prod is not
+// touched: VERCEL_ENV must say preview or development, and an explicit MODEL_ROUTE_*,
+// MODEL_ROUTES or LLM_PROVIDER still wins over this.
+const NON_PROD_GEMINI_MODELS = Object.freeze({
+  parent_reply: 'gemini-4-hydrogen',
+  hard_reasoning_rules: 'gemini-4-hydrogen',
+  background_classify_extract: 'gemini-3.8-flash',
+  vision_photos_flyers: 'gemini-3.8-flash',
+  triage_relevance: 'gemini-3.5-flash-lite',
+});
+
+function nonProdGeminiRoute(taskClass, env, scope) {
+  if (scope !== 'runtime') return null;
+  const deploy = read(env, 'VERCEL_ENV');
+  if (deploy !== 'preview' && deploy !== 'development') return null;
+  if (!read(env, 'GEMINI_API_KEY')) return null;
+  const model = NON_PROD_GEMINI_MODELS[taskClass];
+  return model ? { provider: 'gemini', model, source: 'non_prod_default' } : null;
+}
+
 function jsonTable(env) {
   const raw = read(env, 'MODEL_ROUTES');
   if (!raw) return null;
@@ -112,8 +134,9 @@ function routeFromSpec(spec, label) {
 
 /**
  * Primary route. An explicit MODEL_ROUTE_<CLASS> wins, then MODEL_ROUTES,
- * then EVAL_GRADER_PROVIDER for the grader, then LLM_PROVIDER, then Anthropic
- * with the caller's own model id.
+ * then EVAL_GRADER_PROVIDER for the grader, then LLM_PROVIDER, then Gemini on a
+ * Preview or Development deploy that has a Gemini key, then Anthropic with the
+ * caller's own model id.
  */
 export function resolveTaskRoute(taskClass, env = process.env, scope = 'runtime') {
   assertClass(taskClass);
@@ -137,6 +160,8 @@ export function resolveTaskRoute(taskClass, env = process.env, scope = 'runtime'
   }
   const global = read(env, 'LLM_PROVIDER');
   if (global) return routeFromSpec(global, 'LLM_PROVIDER');
+  const nonProd = nonProdGeminiRoute(taskClass, env, scope);
+  if (nonProd) return nonProd;
   return { provider: 'anthropic', model: null, source: 'default' };
 }
 
