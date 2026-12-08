@@ -161,7 +161,10 @@ import {
   augmentCoachSkillForExperienceCards,
   shareExperienceCardTool,
 } from './experience-card-tool';
+import { startEarlySearch } from './early-search';
 import {
+  type FindSearchArgs,
+  type FindTurnReadInput,
   type FindTurnReading,
   augmentCoachSkillForFindPrivate,
   createFindTurnReader,
@@ -459,10 +462,7 @@ export interface ChannelCoachPorts {
    * wires the model read, which answers not a find on a missing client or a failed
    * read (logged), so a calendar edit is never treated as a search.
    */
-  readFindTurn(input: {
-    text: string;
-    transcript: readonly { role: string; content: string }[];
-  }): Promise<FindTurnReading>;
+  readFindTurn(input: FindTurnReadInput): Promise<FindTurnReading>;
   /**
    * VIL-524. On a nearby-find turn, after the model writes, this decides whether
    * the whole reply is internal reasoning. Required: production wires the model
@@ -729,7 +729,10 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
       // not a find. The read is a model call on the SMS hot path, so it runs beside the
       // family context and the other reads rather than in front of them.
       const loadProviderWatch = ports.loadProviderWatch;
-      const [providerWatch, emailLit, { findTurn }, familyContext] = await Promise.all([
+      // VIL-952 · on a lit 1:1 turn the find read also reads the search's arguments, so a
+      // find's search can start before the coach's first step.
+      const earlySearchLit = turn.replyBubbles === true && turn.audience === 'direct';
+      const [providerWatch, emailLit, findReading, familyContext] = await Promise.all([
         withinBudget(
           'provider_watch',
           loadProviderWatch
@@ -748,7 +751,11 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
             : false,
           false,
         ),
-        ports.readFindTurn({ text: turn.body, transcript }),
+        ports.readFindTurn({
+          text: turn.body,
+          transcript,
+          ...(earlySearchLit ? { searchArgs: { localNow: localDay.localNow ?? null } } : {}),
+        }),
         readOr(
           'loadContext',
           () =>
@@ -775,6 +782,9 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
           ),
         ),
       ]);
+      const findTurn = findReading.findTurn;
+      const plannedSearch: FindSearchArgs | null =
+        earlySearchLit && findReading.findTurn ? (findReading.searchArgs ?? null) : null;
       // The 1:1 skill stays byte-identical. The group section is a second file,
       // loaded only when this turn is the family group.
       const cardsLit = turn.audience !== 'group' && (ports.experienceCardsEnabled?.() ?? false);
@@ -1084,7 +1094,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               const startedAt = Date.now();
               // A fresh tool set per turn: the two-draft cap is a closure inside it, so a
               // reused set would spend this text's budget on the last one's.
-              const builtTools = ports.buildTools(
+              const ownTools = ports.buildTools(
                 turnForTools,
                 (actionId) => draftedActionIds.push(actionId),
                 (offer) => {
@@ -1116,6 +1126,24 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   photoDateOffer = offer;
                 },
               );
+              // VIL-952 · a find's search starts now, on the arguments the find read gave,
+              // before the coach's first step. It writes nothing; the model's call takes it
+              // only with exactly those arguments, and anything else throws it away.
+              const searchTool = ownTools.find((tool) => tool.name === 'search_village');
+              const earlySearch =
+                plannedSearch &&
+                directBubbles &&
+                !groupScoped &&
+                media.blocks.length === 0 &&
+                searchTool
+                  ? startEarlySearch(searchTool, plannedSearch, {
+                      familyId: turn.familyId,
+                      actor: turn.parentUserId,
+                    })
+                  : null;
+              const builtTools = earlySearch
+                ? ownTools.map((tool) => (tool === searchTool ? earlySearch.tool : tool))
+                : ownTools;
               // VIL-439 (T18): no inbox, memory or Gmail tools in a group, and calendar reads
               // are busy-only, on every group turn. VIL-615: once read_email returns text,
               // only reads run for the rest of the turn.
@@ -1222,6 +1250,13 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 : null;
               // Only a turn that holds the week is told what it is, so every other turn
               // keeps its prompt bytes.
+              if (earlySearch) {
+                const addendum = await loadCronSkill('coach-planned-search');
+                skillForTurn = {
+                  ...skillForTurn,
+                  instructions: `${skillForTurn.instructions}\n\n${addendum.instructions}`,
+                };
+              }
               if (thisWeek !== null) {
                 const addendum = await loadCronSkill('coach-this-week');
                 skillForTurn = {
@@ -1324,8 +1359,11 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   ...(early && !degraded ? { answerStream: early.hooks } : {}),
                 });
               let coachBlocks = media.blocks;
-              let coachContext: object =
-                thisWeek !== null ? { ...turnContext, thisWeek } : turnContext;
+              let coachContext: object = {
+                ...turnContext,
+                ...(thisWeek !== null ? { thisWeek } : {}),
+                ...(earlySearch && plannedSearch ? { plannedSearch } : {}),
+              };
               let degraded = false;
               const degrade = (err: unknown) => {
                 degraded = true;

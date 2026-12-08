@@ -36,14 +36,25 @@ export type FindTurnNotFindReason =
   | 'off_enum_intent';
 
 export type FindTurnReading =
-  | { findTurn: true }
+  | { findTurn: true; searchArgs?: FindSearchArgs }
   | { findTurn: false; reason: FindTurnNotFindReason };
 
+/** VIL-952 · the `search_village` arguments a find turn's search would run with. */
+export type FindSearchArgs = { query?: string; window?: string; area?: string; date?: string };
+
+export interface FindTurnReadInput {
+  text: string;
+  transcript: readonly { role: string; content: string }[];
+  /**
+   * VIL-952 · also read the `search_village` arguments, beside the find read, so the
+   * search can start before the coach's first step. Absent or false: the one find read,
+   * exactly as before. `localNow` is the family's own day, so a day can become a date.
+   */
+  searchArgs?: { localNow: unknown } | null;
+}
+
 export interface FindTurnReader {
-  read(input: {
-    text: string;
-    transcript: readonly { role: string; content: string }[];
-  }): Promise<FindTurnReading>;
+  read(input: FindTurnReadInput): Promise<FindTurnReading>;
 }
 
 export const findTurnSchema = z.object({
@@ -87,6 +98,81 @@ export function findTurnUserMessage(
   });
 }
 
+export const FIND_SEARCH_ARGS_MAX_TOKENS = 256;
+export const FIND_SEARCH_ARGS_TOOL = 'find_search_args';
+export const FIND_SEARCH_ARGS_SKILL = 'coach-find-search-args';
+
+export const findSearchArgsSchema = z.object({
+  query: z.string().optional(),
+  window: z.string().optional(),
+  area: z.string().optional(),
+  date: z.string().optional(),
+});
+
+export const FIND_SEARCH_ARGS_TOOL_SCHEMA = {
+  type: 'object',
+  properties: {
+    query: { type: 'string' },
+    window: { type: 'string' },
+    area: { type: 'string' },
+    date: { type: 'string', description: 'YYYY-MM-DD' },
+  },
+} as const;
+
+/** The args read's user turn: the find read's payload plus the family's own day. */
+export function findSearchArgsUserMessage(
+  text: string,
+  transcript: readonly { role: string; content: string }[],
+  localNow: unknown,
+): string {
+  return JSON.stringify({
+    text: text.slice(0, MAX_TEXT_CHARS),
+    prior: priorUserTurns(text, transcript),
+    localNow,
+  });
+}
+
+/**
+ * VIL-952 · the `search_village` arguments for a find, read by a model beside the find
+ * read. Null on any failure: the coach then searches as it always has. Empty strings
+ * are dropped, so an omitted field stays omitted.
+ */
+export async function readFindSearchArgs(
+  client: () => AgentClient,
+  input: {
+    text: string;
+    transcript: readonly { role: string; content: string }[];
+    localNow: unknown;
+  },
+): Promise<FindSearchArgs | null> {
+  try {
+    const skill = await loadCronSkill(FIND_SEARCH_ARGS_SKILL);
+    const { value } = await forceToolJson({
+      client: client(),
+      lane: pickLane(skill.meta.task),
+      system: skill.instructions,
+      userMessage: findSearchArgsUserMessage(input.text, input.transcript, input.localNow),
+      toolName: FIND_SEARCH_ARGS_TOOL,
+      toolDescription: 'The search_village arguments for this find.',
+      inputJsonSchema: FIND_SEARCH_ARGS_TOOL_SCHEMA,
+      schema: findSearchArgsSchema,
+      maxTokens: FIND_SEARCH_ARGS_MAX_TOKENS,
+    });
+    const args: FindSearchArgs = {};
+    for (const key of ['query', 'window', 'area', 'date'] as const) {
+      const v = value[key]?.trim();
+      if (v) args[key] = v;
+    }
+    return args;
+  } catch (err) {
+    console.warn(
+      { reason: 'search_args_failed', detail: message(err) },
+      'find turn: no early search',
+    );
+    return null;
+  }
+}
+
 export function toFindTurnReading(raw: { intent: string }): FindTurnReading {
   if (raw.intent === 'find') return { findTurn: true };
   if (raw.intent === 'not_find') return { findTurn: false, reason: 'not_find' };
@@ -113,39 +199,54 @@ function readFailed(
  */
 export function createFindTurnReader(client: () => AgentClient): FindTurnReader {
   return {
-    async read({ text, transcript }) {
-      let resolved: AgentClient;
-      try {
-        resolved = client();
-      } catch (err) {
-        return readFailed('client_unavailable', message(err));
-      }
-
-      let skill: Awaited<ReturnType<typeof loadCronSkill>>;
-      try {
-        skill = await loadCronSkill(FIND_TURN_SKILL);
-      } catch (err) {
-        return readFailed('skill_unavailable', message(err));
-      }
-
-      try {
-        const { value } = await forceToolJson({
-          client: resolved,
-          lane: pickLane(skill.meta.task),
-          system: skill.instructions,
-          userMessage: findTurnUserMessage(text, transcript),
-          toolName: FIND_TURN_TOOL,
-          toolDescription: FIND_TURN_TOOL_DESCRIPTION,
-          inputJsonSchema: FIND_TURN_TOOL_SCHEMA,
-          schema: findTurnSchema,
-          maxTokens: FIND_TURN_MAX_TOKENS,
-        });
-        return toFindTurnReading(value);
-      } catch (err) {
-        return readFailed('model_failed', message(err));
-      }
+    async read({ text, transcript, searchArgs }) {
+      // VIL-952 · the args read runs beside the find read, never in front of it, and
+      // only rides out on a find.
+      const argsRead = searchArgs
+        ? readFindSearchArgs(client, { text, transcript, localNow: searchArgs.localNow })
+        : Promise.resolve(null);
+      const reading = await readFind(client, text, transcript);
+      const args = await argsRead;
+      return reading.findTurn && args ? { findTurn: true, searchArgs: args } : reading;
     },
   };
+}
+
+async function readFind(
+  client: () => AgentClient,
+  text: string,
+  transcript: readonly { role: string; content: string }[],
+): Promise<FindTurnReading> {
+  let resolved: AgentClient;
+  try {
+    resolved = client();
+  } catch (err) {
+    return readFailed('client_unavailable', message(err));
+  }
+
+  let skill: Awaited<ReturnType<typeof loadCronSkill>>;
+  try {
+    skill = await loadCronSkill(FIND_TURN_SKILL);
+  } catch (err) {
+    return readFailed('skill_unavailable', message(err));
+  }
+
+  try {
+    const { value } = await forceToolJson({
+      client: resolved,
+      lane: pickLane(skill.meta.task),
+      system: skill.instructions,
+      userMessage: findTurnUserMessage(text, transcript),
+      toolName: FIND_TURN_TOOL,
+      toolDescription: FIND_TURN_TOOL_DESCRIPTION,
+      inputJsonSchema: FIND_TURN_TOOL_SCHEMA,
+      schema: findTurnSchema,
+      maxTokens: FIND_TURN_MAX_TOKENS,
+    });
+    return toFindTurnReading(value);
+  } catch (err) {
+    return readFailed('model_failed', message(err));
+  }
 }
 
 /** `null` returns the same skill object, so a non-find turn's prompt is unchanged. */

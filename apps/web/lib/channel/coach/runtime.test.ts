@@ -1,3 +1,4 @@
+import { EARLY_SEARCH } from './early-search';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
@@ -3417,5 +3418,137 @@ describe('channelCoachRuntime · this week read before the coach (VIL-952)', () 
     expect(String(seen[0]?.prompt)).not.toContain('This week is already read');
     expect(seen[0]?.tools).toContain('lookup_week');
     expect(result.reply).toBe('Swim is Saturday at 10.');
+  });
+});
+
+/**
+ * VIL-952 · the early search through the runtime. The find read's guessed arguments start
+ * the search before the first step. A miss sends nothing, writes nothing and never shows
+ * the model the early read; a hit commits once.
+ */
+describe('channelCoachRuntime · early search on a find turn (VIL-952)', () => {
+  function earlyTool() {
+    const calls = { read: 0, commit: 0, handler: 0 };
+    const tool = defineTool({
+      name: 'search_village',
+      description: 'x',
+      inputSchema: z.object({ query: z.string().optional() }),
+      readOnly: true,
+      monetary: false,
+      touchesChildContent: false,
+      handler: async (input: { query?: string }) => {
+        calls.handler += 1;
+        return { candidates: [`normal ${input.query ?? ''}`] };
+      },
+    });
+    Object.assign(tool, {
+      [EARLY_SEARCH]: {
+        read: async (input: { query?: string }) => {
+          calls.read += 1;
+          return { picks: [`EARLY-${input.query ?? ''}`] };
+        },
+        commit: async (found: { picks: string[] }) => {
+          calls.commit += 1;
+          return { candidates: found.picks };
+        },
+      },
+    });
+    return { tool, calls };
+  }
+  function calling(
+    seen: Array<{ context: unknown; results: unknown[] }>,
+    input: { query?: string } | null,
+  ): ChannelCoachPorts['runAgent'] {
+    return async (args) => {
+      const results: unknown[] = [];
+      if (input) {
+        const tool = args.tools.find((t) => t.name === 'search_village');
+        if (!tool) throw new Error('no search_village');
+        results.push(await invokeTool(tool, input, args.toolContext, args.guardDeps));
+      }
+      seen.push({ context: args.context, results });
+      return answering('Story time is Saturday at 10.')(args);
+    };
+  }
+  const findWithArgs: ChannelCoachPorts['readFindTurn'] = async () => ({
+    findTurn: true,
+    searchArgs: { query: 'swim' },
+  });
+  function run(input: { query?: string } | null) {
+    const { tool, calls } = earlyTool();
+    const audits: string[] = [];
+    const sent: string[] = [];
+    const seen: Array<{ context: unknown; results: unknown[] }> = [];
+    const respond = channelCoachRuntime(
+      ports({
+        buildTools: () => [tool],
+        readFindTurn: findWithArgs,
+        guardDeps: {
+          async writeAudit(entry) {
+            audits.push(entry.actionTaken);
+          },
+        },
+        runAgent: calling(seen, input),
+      }),
+    ).respond(
+      {
+        ...turn('anything on saturday?'),
+        replyBubbles: true,
+        earlyBubble: async (bubble: string) => {
+          sent.push(bubble);
+          return true;
+        },
+      },
+      [],
+    );
+    return { respond, calls, audits, sent, seen };
+  }
+
+  it('guard: a wrong find guess (no search) commits nothing, writes nothing, sends nothing', async () => {
+    const r = run(null);
+    const result = await r.respond;
+    expect(r.calls.commit).toBe(0);
+    expect(r.calls.handler).toBe(0);
+    expect(r.audits).toEqual([]);
+    expect(r.sent).toEqual([]);
+    expect(JSON.stringify(r.seen)).not.toContain('EARLY-');
+    expect(result.reply).not.toContain('EARLY-');
+  });
+
+  it('guard: other arguments throw the early read away; the model sees only the normal search', async () => {
+    const r = run({ query: 'story time' });
+    await r.respond;
+    expect(r.calls).toEqual({ read: 1, commit: 0, handler: 1 });
+    expect(r.audits).toEqual(['tool:search_village']);
+    expect(r.sent).toEqual([]);
+    expect(r.seen[0]?.results).toEqual([{ candidates: ['normal story time'] }]);
+    expect(JSON.stringify(r.seen)).not.toContain('EARLY-');
+  });
+
+  it('hit: the same arguments commit the early read exactly once, and the plan rides the context', async () => {
+    const r = run({ query: 'swim' });
+    await r.respond;
+    expect(r.calls).toEqual({ read: 1, commit: 1, handler: 0 });
+    expect(r.audits).toEqual(['tool:search_village']);
+    expect(r.seen[0]?.results).toEqual([{ candidates: ['EARLY-swim'] }]);
+    expect((r.seen[0]?.context as Record<string, unknown>).plannedSearch).toEqual({
+      query: 'swim',
+    });
+  });
+
+  it('an unlit turn reads no arguments and starts no search', async () => {
+    const reads: unknown[] = [];
+    const { tool, calls } = earlyTool();
+    await channelCoachRuntime(
+      ports({
+        buildTools: () => [tool],
+        readFindTurn: async (input) => {
+          reads.push(input);
+          return { findTurn: true, searchArgs: { query: 'swim' } };
+        },
+      }),
+    ).respond(turn('anything on saturday?'), []);
+    expect(reads[0]).not.toHaveProperty('searchArgs');
+    expect(calls.read).toBe(0);
   });
 });

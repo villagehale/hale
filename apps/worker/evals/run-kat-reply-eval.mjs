@@ -334,16 +334,35 @@ function stubTools(
       },
       true,
     ),
-    search_village: tool(
-      'search_village',
-      async (input) => {
-        const place = record('search_village', input);
-        await sleep(FIND_SEARCH_MS);
-        const result = { place, picks: handOver(place) };
-        seen.results.push({ tool: 'search_village', result, pages: pageList(place) });
-        return result;
+    // VIL-952: the production tool splits into a read (the slow search, no writes) and a
+    // commit (the offers). The runtime may start the read before the first step; the
+    // stub keeps the same split so the eval times the same order Prod runs.
+    search_village: Object.assign(
+      tool(
+        'search_village',
+        async (input) => {
+          const place = record('search_village', input);
+          await sleep(FIND_SEARCH_MS);
+          const result = { place, picks: handOver(place) };
+          seen.results.push({ tool: 'search_village', result, pages: pageList(place) });
+          return result;
+        },
+        true,
+      ),
+      {
+        [Symbol.for('hale.earlySearch')]: {
+          read: async () => {
+            await sleep(FIND_SEARCH_MS);
+            return {};
+          },
+          commit: async (_read, input) => {
+            const place = record('search_village', input);
+            const result = { place, picks: handOver(place) };
+            seen.results.push({ tool: 'search_village', result, pages: pageList(place) });
+            return result;
+          },
+        },
       },
-      true,
     ),
     find_activities: tool(
       'find_activities',
@@ -400,6 +419,7 @@ async function main() {
   const placeMod = await importTs(join(WEB_ROOT, 'lib', 'channel', 'coach', 'place-for-dates.ts'));
   const linksMod = await importTs(join(WEB_ROOT, 'lib', 'channel', 'coach', 'activity-links.ts'));
   const replyMod = await importTs(join(WEB_ROOT, 'lib', 'channel', 'coach', 'reply.ts'));
+  const findMod = await importTs(join(WEB_ROOT, 'lib', 'channel', 'coach', 'find-private.ts'));
   const judgeMod = await importTs(
     join(WEB_ROOT, 'lib', 'channel', 'coach', 'find-reasoning-judge.ts'),
   );
@@ -535,8 +555,21 @@ async function main() {
           },
         };
       },
-      readFindTurn: async () =>
-        fixture.findTurn === true ? { findTurn: true } : { findTurn: false, reason: 'not_find' },
+      // The find read stays the fixture's label; the search-args read beside it is the
+      // production model call (VIL-952), recorded like every other call.
+      readFindTurn: async (input) => {
+        if (fixture.findTurn !== true) return { findTurn: false, reason: 'not_find' };
+        if (!input?.searchArgs) return { findTurn: true };
+        const searchArgs = await findMod.readFindSearchArgs(
+          () => cachedAgentClient(`${tag}:find-args`, cachedOnly, getClient, cost),
+          {
+            text: input.text,
+            transcript: input.transcript,
+            localNow: input.searchArgs.localNow,
+          },
+        );
+        return searchArgs ? { findTurn: true, searchArgs } : { findTurn: true };
+      },
       // The production find gate, a model call after the draft: its time is part of
       // the first bubble on a find turn.
       judgeFindReply: (draft) =>
