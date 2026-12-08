@@ -94,6 +94,14 @@ describe('poster QR params (?src= with utm_campaign fallback)', () => {
     // An ad campaign is not a card.
     expect(sourceCodeFromSearch('?utm_source=google&utm_campaign=spring')).toBeNull();
   });
+  it('reads ?code= after s and src, and folds a shouted code', () => {
+    expect(sourceCodeFromSearch('?s=CR02')).toBe('cr02');
+    expect(sourceCodeFromSearch('?code=eemf')).toBe('eemf');
+    expect(sourceCodeFromSearch('?code=nicole')).toBe('nicole');
+    expect(sourceCodeFromSearch('?code=familyfun')).toBe('familyfun');
+    expect(sourceCodeFromSearch('?s=eemf&code=nicole')).toBe('eemf');
+    expect(sourceCodeFromSearch('?src=poster-oakville&code=eemf')).toBe('poster-oakville');
+  });
   it('drops an invalid value rather than sending it', () => {
     expect(sourceCodeFromSearch('?src=Maya%20Smith')).toBeNull();
   });

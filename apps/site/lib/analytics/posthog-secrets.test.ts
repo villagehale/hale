@@ -114,6 +114,20 @@ describe('a secret in the URL never reaches PostHog on the marketing site', () =
     expect(hasSecretQuery('?session_id=0')).toBe(true);
   });
 
+  it.each(['/?s=CR02', '/?code=eemf', '/?code=nicole', '/?code=familyfun'])(
+    'loads PostHog on %s',
+    async (path) => {
+      await bootAt(path);
+      expect(requests.some((r) => r.includes('/flags') || r.includes('/config'))).toBe(true);
+    },
+  );
+
+  it('does not load PostHog on an OAuth-style ?code=', async () => {
+    const oauth = '4/0AeaYSHauthorizationcodevalue-longer-than-a-partner-code';
+    await bootAt(`/?code=${encodeURIComponent(oauth)}`);
+    expect(requests).toEqual([]);
+  });
+
   it('PostHog does not load on a co-parent join link, nor on the page reached from a key', async () => {
     const join = `/text?s=join-${'0a'.repeat(16)}`;
     await bootAt(join);
@@ -153,7 +167,9 @@ describe('a secret in the URL never reaches PostHog on the marketing site', () =
       encoded: '%3Fsession_id%3D[redacted]',
       source: 'https://villagehale.com/?source_code=ig1&type=card',
     });
-    expect(out?.$set_once).toEqual({ $initial_current_url: '/checkout/success?session_id=[redacted]' });
+    expect(out?.$set_once).toEqual({
+      $initial_current_url: '/checkout/success?session_id=[redacted]',
+    });
     expect(redactSecretEvent(null)).toBeNull();
   });
 });

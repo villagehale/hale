@@ -118,6 +118,26 @@ describe('landing — structured data and the empty number', () => {
     expect(render()).toContain('SoftwareApplication');
   });
 
+  it('carries a partner code onto /text, folded to lowercase', async () => {
+    vi.stubEnv('NEXT_PUBLIC_HALE_SMS_NUMBER', LIVE_NUMBER);
+    const cases = [
+      { search: { s: 'CR02' }, code: 'cr02' },
+      { search: { code: 'eemf' }, code: 'eemf' },
+      { search: { code: 'nicole' }, code: 'nicole' },
+      { search: { code: 'familyfun' }, code: 'familyfun' },
+    ] as const;
+    for (const { search, code } of cases) {
+      const html = renderToStaticMarkup(
+        await LandingPage({
+          params: Promise.resolve({ locale: 'en' }),
+          searchParams: Promise.resolve(search),
+        }),
+      );
+      expect(html, JSON.stringify(search)).toContain(`href="/text?s=${code}"`);
+    }
+    vi.unstubAllEnvs();
+  });
+
   it('never renders a dead sms: link, and the header falls back to email', () => {
     const html = render({ number: '' });
     expect(html).not.toContain('href="sms:');

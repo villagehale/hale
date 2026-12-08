@@ -64,7 +64,9 @@ export const EARLY_TAP_SCRIPT = `(function () {
       try { seen.push(sessionStorage.getItem('${SOURCE_CODE_STORAGE_KEY}')); } catch (refused) {}
       ${JSON.stringify(SOURCE_CODE_PARAMS)}.forEach(function (key) { seen.push(search.get(key)); });
       if (search.get('utm_source') === 'poster') seen.push(search.get('utm_campaign'));
-      var card = seen.find(function (code) {
+      var card = seen.map(function (code) {
+        return typeof code === 'string' ? code.toLowerCase() : code;
+      }).find(function (code) {
         return code && code.length <= ${SOURCE_CODE_MAX_LENGTH} && ${SOURCE_CODE_PATTERN}.test(code);
       });
       if (card && !${JOIN_CAPABILITY}.test(card)) action += '&source_code=' + card;

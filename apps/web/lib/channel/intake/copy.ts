@@ -373,6 +373,11 @@ export const SOURCE_VENUES: Record<string, SourceVenue> = {
   eemf: { name: 'eemf' },
   nicole: { name: 'nicole' },
   internal: { name: 'internal' },
+  familyfun: { name: 'familyfun' },
+  // EEMF's flip-pack spelling. The site folds CR02 to cr02 before it is stored.
+  // eemf stays the partner code. name attributes this key to EEMF. Analytics
+  // keeps only a lowercase source code, so the shouted form is not a second key.
+  cr02: { name: 'eemf' },
 };
 
 /**

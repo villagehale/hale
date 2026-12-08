@@ -240,6 +240,10 @@ describe('a tap on a sale button React has not hydrated', () => {
 
   it.each<[address: string, stored: string | null, credited: string | undefined]>([
     ['?s=noahtest', null, 'noahtest'],
+    ['?s=CR02', null, 'cr02'],
+    ['?code=eemf', null, 'eemf'],
+    ['?code=nicole', null, 'nicole'],
+    ['?code=familyfun', null, 'familyfun'],
     ['?utm_source=x&s=earlyon-richmondhill&gclid=G', null, 'earlyon-richmondhill'],
     ['?src=poster-one', null, 'poster-one'],
     ['?src=poster-one&s=card-one', null, 'card-one'],

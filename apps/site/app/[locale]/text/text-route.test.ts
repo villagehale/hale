@@ -263,11 +263,42 @@ describe('/text composer carries the ?s= code', () => {
     vi.unstubAllEnvs();
   });
 
+  it('keeps eemf, nicole, familyfun, cr02, CR02 and ?code=CR02 on the composer', async () => {
+    vi.stubEnv('NEXT_PUBLIC_HALE_SMS_NUMBER', LIVE_NUMBER);
+    const cases = [
+      { params: { s: 'eemf' }, code: 'eemf' },
+      { params: { s: 'nicole' }, code: 'nicole' },
+      { params: { s: 'familyfun' }, code: 'familyfun' },
+      { params: { s: 'cr02' }, code: 'cr02' },
+      { params: { s: 'CR02' }, code: 'cr02' },
+      { params: { code: 'CR02' }, code: 'cr02' },
+    ] as const;
+    for (const { params, code } of cases) {
+      const html = renderToStaticMarkup(
+        await TextPage({
+          params: Promise.resolve({ locale: 'en' }),
+          searchParams: Promise.resolve(params),
+        }),
+      );
+      const prefill = intakePrefill('en');
+      const expected = buildSmsHref(LIVE_NUMBER, code, prefill, 'cross');
+      const where = JSON.stringify(params);
+      expect(smsHrefs(html), where).toEqual([]);
+      const door = `${localeHref('en', '/text')}?s=${code}`;
+      expect(html.split(`href="${door}"`).length - 1, where).toBeGreaterThanOrEqual(3);
+      expect(bodyOf(expected), where).toBe(buildSmsBody(code, prefill));
+      expect(qrPath(html), where).toBe(qrPathFor(expected));
+      expect(html, where).not.toContain(`(via ${code})`);
+      expect(html, where).not.toContain('CR02');
+    }
+    vi.unstubAllEnvs();
+  });
+
   it('drops a ?s= that is not a source code, same as leaving the param off', async () => {
     vi.stubEnv('NEXT_PUBLIC_HALE_SMS_NUMBER', LIVE_NUMBER);
     const bare = await renderText('en');
     const rejected: Array<string | string[]> = [
-      'JOIN-ABC',
+      'join_abc',
       'join-',
       ['join-abc123', REFERRAL_CODE],
     ];

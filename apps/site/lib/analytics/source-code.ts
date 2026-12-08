@@ -35,12 +35,13 @@ export const SOURCE_CODE_PARAM = 's';
 
 /**
  * Poster QR URLs carry `?src=<poster-slug>&utm_source=poster&utm_medium=qr&utm_campaign=…`
- * (docs/launch-runbook.md). Read in order: `s` (the original /text card tag), then `src`,
- * then — ONLY on a poster link (`utm_source=poster`) — `utm_campaign` as the fallback.
- * An ad's `utm_campaign` is not a card and must not become one. Every candidate passes
- * the same validator.
+ * (docs/launch-runbook.md). Partner flip packs also use `?code=`. Read in order: `s`
+ * (the original /text card tag), then `src`, then `code`, then — ONLY on a poster
+ * link (`utm_source=poster`) — `utm_campaign` as the fallback. An ad's `utm_campaign`
+ * is not a card and must not become one. Every candidate passes the same validator,
+ * which folds case.
  */
-export const SOURCE_CODE_PARAMS = [SOURCE_CODE_PARAM, 'src'] as const;
+export const SOURCE_CODE_PARAMS = [SOURCE_CODE_PARAM, 'src', 'code'] as const;
 
 /** The first VALID code from the URL, or null. Exported for tests. */
 export function sourceCodeFromSearch(search: string): string | null {

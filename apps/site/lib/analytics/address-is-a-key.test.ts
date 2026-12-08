@@ -108,6 +108,7 @@ describe('hasSecretQuery', () => {
     `?next=${encodeURIComponent(`/text?s=${TAG}`)}`,
     `#${TAG}`,
     `#s=${TAG}`,
+    `?code=${'4/0AeaYSHauthorizationcodevalue-longer-than-a-partner-code'}`,
   ])('%s is a key', (search) => {
     expect(hasSecretQuery(search)).toBe(true);
   });
@@ -120,6 +121,11 @@ describe('hasSecretQuery', () => {
     '?utm_source=chatgpt&gclid=Cj0KCQ',
     '?promo_phase=holiday',
     '#pricing',
+    '?s=CR02',
+    '?code=eemf',
+    '?code=nicole',
+    '?code=familyfun',
+    '?code=CR02',
   ])('%s is not', (search) => {
     expect(hasSecretQuery(search)).toBe(false);
   });
