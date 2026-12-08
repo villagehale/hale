@@ -67,6 +67,37 @@ describe('activation links', () => {
     expect(canonicalActivationLink('https://notactivenetwork.com/x', TORONTO)).toBeNull();
   });
 
+  it('accepts anprod.active.com and anprodca.active.com on either ActiveNet host', () => {
+    const providers = ['anc.apm.activecommunities.com', 'anc.ca.apm.activecommunities.com'];
+    const hosts = ['anprod.active.com', 'anprodca.active.com'];
+    for (const provider of providers) {
+      for (const host of hosts) {
+        const url = `https://${host}/activate?id=fixture-token`;
+        expect(canonicalActivationLink(url, provider)).toBe(url);
+      }
+      expect(canonicalActivationLink('https://evil.active.com/activate', provider)).toBeNull();
+      expect(
+        canonicalActivationLink('https://anprod.active.com.evil.com/activate', provider),
+      ).toBeNull();
+      expect(
+        canonicalActivationLink('https://anprodca.active.com.evil.com/activate', provider),
+      ).toBeNull();
+      expect(
+        canonicalActivationLink('https://evil.anprod.active.com/activate', provider),
+      ).toBeNull();
+      expect(
+        canonicalActivationLink('https://evil.anprodca.active.com/activate', provider),
+      ).toBeNull();
+      expect(canonicalActivationLink('https://active.com/activate', provider)).toBeNull();
+    }
+    expect(
+      canonicalActivationLink('https://anprod.active.com/activate', 'register.example.com'),
+    ).toBeNull();
+    expect(
+      canonicalActivationLink('https://anprodca.active.com/activate', 'register.example.com'),
+    ).toBeNull();
+  });
+
   it('prefers the Richmond Hill activenetwork link over the city homepage', () => {
     expect(extractActivationLink(richmond, TORONTO)).toBe(RICHMOND_LINK);
     expect(canonicalActivationLink('https://www.activenetwork.com/activate?token=a', TORONTO)).toBe(
