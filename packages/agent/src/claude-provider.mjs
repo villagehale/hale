@@ -80,8 +80,9 @@ export const BEDROCK_MODELS = {
 };
 
 // A Bedrock call names the 5.5 profile. The Hale account is not granted Claude 5.5
-// (403, Dec 3 and Dec 7 2026), so parent-reply failover does not stand in a 4.x id.
-// That lane leaves Gemini for Gateway Claude instead. See model-router.mjs.
+// (403, Dec 3 and Dec 7 2026), so a Gemini lane does not fail over to Bedrock.
+// It fails over to Gateway Claude. See model-router.mjs. Bedrock remains a
+// primary when a route asks for it.
 
 const GEOS = new Set(['us', 'ca', 'eu', 'au', 'jp', 'global']);
 
