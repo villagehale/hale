@@ -215,6 +215,12 @@ export interface IntakeAnswerInput {
   answerOnly?: true;
 }
 
+/** The live opening that was sent, and whether the sentence states a date. */
+export interface RegistrationHand {
+  body: string;
+  openingStatesDate: boolean;
+}
+
 export interface IntakeRegistrationAsk {
   parentWords: string;
   postalCode: string | null;
@@ -224,6 +230,8 @@ export interface IntakeRegistrationAsk {
   now: Date;
   familyId: string | null;
   parentUserId: string | null;
+  /** Hale lines already in this chat, so a second ask does not restate the opening. */
+  alreadySent?: string;
 }
 
 export interface IntakeAnswerComposer {
@@ -233,7 +241,7 @@ export interface IntakeAnswerComposer {
    * Null when it does not, the read did not finish, or this composer has no
    * live read. Absence of the method is `not_configured` on the machine.
    */
-  registrationAnswer?(input: IntakeRegistrationAsk): Promise<string | null>;
+  registrationAnswer?(input: IntakeRegistrationAsk): Promise<RegistrationHand | null>;
 }
 
 /**
@@ -666,8 +674,11 @@ export function createIntakeAnswerComposer(
         now: ask.now,
         familyId: ask.familyId,
         parentUserId: ask.parentUserId,
+        alreadySent: ask.alreadySent,
       });
-      return read.status === 'answered' ? read.body : null;
+      return read.status === 'answered'
+        ? { body: read.body, openingStatesDate: read.openingStatesDate }
+        : null;
     },
   };
 }

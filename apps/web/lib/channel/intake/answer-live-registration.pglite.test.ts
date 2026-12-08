@@ -2,10 +2,15 @@ import { schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { REC_MORNING_MODEL_TOPIC_ENABLED_ENV } from '~/lib/channel/rec-morning/flag';
+import { type SpokenLineRequest, setSharedSpokenLineWriter } from '~/lib/channel/spoken-line';
+import { winterCycleLabel } from '~/lib/registration/city/cycle';
 import { OWN_CITY_REGISTRATION_ENABLED_ENV } from '~/lib/registration/city/flag';
 import type { CityLookup } from '~/lib/registration/city/lookup';
+import { ownCityOfRow } from '~/lib/registration/city/place';
+import { recordCityReading } from '~/lib/registration/city/store';
 import type { VerifiedRegistrationReading } from '~/lib/registration/live-reading';
 import { type TestDb, createTestDb } from '~/lib/testing/pglite';
+import { scriptedSpokenLineWriter } from '~/lib/testing/spoken-line.fixture';
 import { createIntakeAnswerComposer } from './answer';
 
 /**
@@ -38,6 +43,7 @@ beforeEach(() => {
 afterEach(async () => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
+  setSharedSpokenLineWriter(scriptedSpokenLineWriter);
   await db.exec('truncate table city_registration_readings');
 });
 
@@ -152,6 +158,186 @@ describe('intake answers a new Toronto family from the live page (VIL-943)', () 
       .from(schema.cityRegistrationReadings)
       .where(eq(schema.cityRegistrationReadings.status, 'verified'));
     expect(stored?.district).toBe('toronto_east_york');
+  });
+
+  it('does not send a no-date line when the page printed the date', async () => {
+    let mornings = 0;
+    setSharedSpokenLineWriter({
+      async write(request) {
+        if (request.purpose === 'rec_morning' && mornings++ === 0) {
+          return {
+            text: `I checked the official page for Toronto Winter 2027, and it doesn't state an opening date yet.\n${PAGE}`,
+            deniesOpeningDate: true,
+          };
+        }
+        return scriptedSpokenLineWriter.write(request);
+      },
+    });
+    const lookup = vi.fn(
+      async (): Promise<CityLookup> => ({
+        status: 'verified',
+        municipality: 'Toronto',
+        sourceUrl: PAGE,
+        reading: torontoReading(),
+      }),
+    );
+    const outcome = await createIntakeAnswerComposer(
+      programDatesClient().client,
+      async () => null,
+      {
+        database: db.database,
+        lookup,
+      },
+    ).compose(ask);
+
+    expect(outcome.status).toBe('answered');
+    if (outcome.status !== 'answered') return;
+    expect(outcome.body).toContain('Tue Dec 8 at 7 a.m.');
+    expect(outcome.body).not.toMatch(/doesn't state|no opening date|not posted/i);
+    expect(mornings).toBe(2);
+  });
+
+  it('keeps a reply that states the date and says there are no dates for drop-in', async () => {
+    const reply = `Registration opens Tue Dec 8 at 7 a.m. for Toronto and East York. There are no dates for drop-in swims on that page.\n${PAGE}`;
+    const seen: string[] = [];
+    setSharedSpokenLineWriter({
+      async write(request) {
+        if (request.purpose !== 'rec_morning') return scriptedSpokenLineWriter.write(request);
+        seen.push(request.facts?.openingStatesDate ?? '');
+        return { text: reply, deniesOpeningDate: false };
+      },
+    });
+    const lookup = vi.fn(
+      async (): Promise<CityLookup> => ({
+        status: 'verified',
+        municipality: 'Toronto',
+        sourceUrl: PAGE,
+        reading: torontoReading(),
+      }),
+    );
+    const outcome = await createIntakeAnswerComposer(
+      programDatesClient().client,
+      async () => null,
+      {
+        database: db.database,
+        lookup,
+      },
+    ).compose(ask);
+
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((flag) => flag === 'true')).toBe(true);
+    expect(outcome.status).toBe('answered');
+    if (outcome.status !== 'answered') return;
+    expect(outcome.body).toContain('Tue Dec 8 at 7 a.m.');
+    expect(outcome.body).toContain('no dates for drop-in');
+    expect(outcome.body.split('\n').some((bubble) => bubble === PAGE)).toBe(true);
+    expect(
+      outcome.body.split('\n').some((bubble) => bubble.includes(PAGE) && bubble !== PAGE),
+    ).toBe(false);
+  });
+
+  it('keeps the register link in its own bubble and shows the line already sent', async () => {
+    const prior = 'Toronto and East York opened Tue Dec 8 at 7 a.m.';
+    const seen: SpokenLineRequest[] = [];
+    setSharedSpokenLineWriter({
+      async write(request) {
+        if (request.purpose !== 'rec_morning') return scriptedSpokenLineWriter.write(request);
+        seen.push(request);
+        return {
+          text: `Toronto Winter 2027 registration opened Tue Dec 8 at 7 a.m. for Toronto and East York. Details: ${PAGE}`,
+          deniesOpeningDate: false,
+        };
+      },
+    });
+    const lookup = vi.fn(
+      async (): Promise<CityLookup> => ({
+        status: 'verified',
+        municipality: 'Toronto',
+        sourceUrl: PAGE,
+        reading: torontoReading(),
+      }),
+    );
+    const hand = await createIntakeAnswerComposer(programDatesClient().client, async () => null, {
+      database: db.database,
+      lookup,
+    }).registrationAnswer?.({
+      parentWords: ASK,
+      postalCode: 'M6G 2L7',
+      language: null,
+      now: NOW,
+      familyId: null,
+      parentUserId: null,
+      alreadySent: prior,
+    });
+
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen[0]?.addendum).toBe('intake-registration-opening');
+    expect(seen[0]?.facts?.alreadySent).toBe(prior);
+    expect(seen[0]?.facts?.proseOver80).toBeUndefined();
+    expect(seen.at(-1)?.facts?.proseOver80).toBe('true');
+    const bubbles = hand?.body.split('\n') ?? [];
+    expect(bubbles.at(-1)).toBe(PAGE);
+    expect(bubbles.some((bubble) => bubble.includes(PAGE) && bubble !== PAGE)).toBe(false);
+  });
+
+  it('re-reads the watched page when a current not_found says there is no official page', async () => {
+    const own = await ownCityOfRow({
+      country: 'Canada',
+      province: null,
+      city: null,
+      postalCode: 'M6G 2L7',
+      areaCoarse: null,
+    });
+    expect(own.status).toBe('known');
+    if (own.status !== 'known') return;
+    const earlier = new Date(NOW.getTime() - 60_000);
+    await recordCityReading(
+      db.database,
+      own.place,
+      winterCycleLabel(NOW),
+      { status: 'not_found', reason: 'no_official_page', municipality: null, tried: [] },
+      earlier,
+    );
+    const lookup = vi.fn(async (): Promise<CityLookup> => {
+      throw new Error('a current not_found must not start another search');
+    });
+    const readWatchedPages = vi.fn(
+      async (): Promise<CityLookup> => ({
+        status: 'verified',
+        municipality: 'Toronto',
+        sourceUrl: PAGE,
+        reading: torontoReading(),
+      }),
+    );
+    const outcome = await createIntakeAnswerComposer(
+      programDatesClient().client,
+      async () => null,
+      {
+        database: db.database,
+        lookup,
+        readWatchedPages,
+      },
+    ).compose(ask);
+
+    expect(lookup).not.toHaveBeenCalled();
+    expect(readWatchedPages).toHaveBeenCalledOnce();
+    expect(outcome.status).toBe('answered');
+    if (outcome.status !== 'answered') return;
+    expect(outcome.body).toContain('Tue Dec 8 at 7 a.m.');
+    expect(outcome.body).toContain('Toronto and East York');
+    expect(outcome.body).toContain(PAGE);
+    const rows = await db.database
+      .select({
+        status: schema.cityRegistrationReadings.status,
+        reason: schema.cityRegistrationReadings.reason,
+      })
+      .from(schema.cityRegistrationReadings);
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        { status: 'not_found', reason: 'no_official_page' },
+        { status: 'verified', reason: null },
+      ]),
+    );
   });
 
   it('does not say the date is unposted when the page was read and states none', async () => {

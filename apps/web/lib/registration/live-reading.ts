@@ -13,8 +13,8 @@ import {
   type SeasonRegistrationWindow,
   type UnfoundReason,
   corroborationFailure,
-  quoteKey,
   pinYearByWeekday,
+  quoteKey,
 } from './verify-window';
 
 /**
@@ -79,7 +79,7 @@ export type BusyReadingReason =
   | Extract<RegistrationPageFetch, { outcome: 'busy' }>['reason']
   | Extract<RegistrationPdfRead, { outcome: 'busy' }>['reason'];
 
-type Reader = 'ai' | 'perfectmind';
+type Reader = 'ai' | 'perfectmind' | 'printed';
 
 export type VerifiedRegistrationReading = RegistrationReadSource & {
   reader: Reader;

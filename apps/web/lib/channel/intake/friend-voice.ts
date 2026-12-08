@@ -15,6 +15,7 @@ import {
 import { linqGroupOnboardingV2Enabled } from '~/lib/channel/linq/config';
 import { inProactiveQuietHours } from '~/lib/channel/outbound-gate';
 import { claimsNoLedgerCanBack } from '~/lib/channel/reconcile/claims';
+import { DENIES_OPENING_DATE_DESCRIPTION } from '~/lib/channel/spoken-line';
 import {
   loadCronSkill,
   loadOnboardingFriendShortSkill,
@@ -391,6 +392,11 @@ export interface FriendVoiceInput {
    */
   registrationOpening?: string;
   /**
+   * The handed opening was built from a printed date. Set by the code that
+   * built the sentence. Absent when this turn has no opening.
+   */
+  openingStatesDate?: boolean;
+  /**
    * Lit walk. Access items the parent already closed with a no, a later, or a
    * skip. Absent when none, and on a dark turn, so those prompt bytes stay put.
    */
@@ -513,6 +519,11 @@ export interface FriendComposed {
   closedAgain?: boolean;
   /** Lit walk. A line labels or announces a step of the walk instead of just asking it. */
   labelsStep?: boolean;
+  /**
+   * The reply claims the page gives no opening date. Set only when a printed
+   * date was handed. Omitted means the model did not say.
+   */
+  deniesOpeningDate?: boolean;
 }
 
 export type OfferedConnector = 'gmail' | 'calendar';
@@ -662,6 +673,8 @@ type JudgeOptions = Omit<SpeakOptions, 'linkFollows'> & {
    * field is required on the dark schema too). The one-link ask is held to it.
    */
   offered?: readonly OfferedConnector[];
+  /** The reply claims the page gives no opening date. The model says so. */
+  deniesOpeningDate?: boolean;
 };
 
 const childSchema = z.object({
@@ -818,6 +831,8 @@ const replyFields = z.object({
   connectGoogle: z.boolean().nullable().optional().catch(undefined),
   googleLater: z.boolean().optional().catch(undefined),
   handOff: z.string().nullable().optional().catch(undefined),
+  // Optional with no default, so a turn whose tool has no such field still parses.
+  deniesOpeningDate: z.boolean().optional(),
 });
 
 const replySchema = replyFields.transform((value) => ({
@@ -1127,13 +1142,38 @@ function withFriendReadSchema<
   };
 }
 
+const DENIES_OPENING_DATE_JSON = {
+  type: 'boolean',
+  description: DENIES_OPENING_DATE_DESCRIPTION,
+} as const;
+
+/**
+ * A printed opening was handed, so the reply marks whether it claims the page
+ * gives no date. Every other turn's tool stays as it was.
+ */
+function withOpeningDenialSchema<
+  T extends { properties: Record<string, unknown>; required: readonly string[] },
+>(schema: T, input?: { openingStatesDate?: boolean }): T {
+  if (input?.openingStatesDate !== true) return schema;
+  return {
+    ...schema,
+    properties: { ...schema.properties, deniesOpeningDate: DENIES_OPENING_DATE_JSON },
+    required: [...schema.required, 'deniesOpeningDate'],
+  };
+}
+
 /** The tool schema for this turn. The city-ages flag adds the English-name city rule. */
 export async function onboardingReplySchemaForTurn(
-  input?: Parameters<typeof onboardingReplyToolSchema>[0],
+  input?: Parameters<typeof onboardingReplyToolSchema>[0] & {
+    openingStatesDate?: boolean;
+  },
 ): Promise<ReturnType<typeof onboardingReplyToolSchema>> {
   const schema = onboardingReplyToolSchema(input);
   const withCity = firstTextCityAgesForInbound() ? withColdStartPlaceFields(schema) : schema;
-  return withKatWalkSchema(withFriendReadSchema(withAnswerFieldSchema(withCity, input)));
+  return withOpeningDenialSchema(
+    withKatWalkSchema(withFriendReadSchema(withAnswerFieldSchema(withCity, input))),
+    input,
+  );
 }
 
 /** About two short lines on a phone. A longer bubble is sent back while the walk is lit. */
@@ -1269,10 +1309,6 @@ const COMPLIANCE =
 /** Adding to the calendar is a reminder. These words claim a registration Hale did not make. */
 const REGISTRATION_CLAIM =
   /\b(booked|enrolled|signed[- ]up|signed (?:you|them|her|him|\w+) up|registered|registration (?:is )?done|inscrit[es]?\b|réservé)\b/i;
-
-/** VIL-943. Once the page was read, the friend reply must not take the date back. */
-const REGISTRATION_UNPOSTED =
-  /\b(?:has(?:n't| not) been posted|not been posted|has(?:n't| not) been announced|can(?:not|'t) tell you|not something I can tell)\b/i;
 
 const ACTIVITY_WORD =
   /\b(swims?|swimming|soccer|gym|gymnastics|librar(?:y|ies)|zoo|museum|hockey|dance|ballet|music|storytime|story time|camps?|daycare|earlyon|farm|natation|scouts?|beavers)\b/gi;
@@ -1717,7 +1753,12 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       ...(input.kidActivities ? { kidActivities: input.kidActivities } : {}),
       ...(input.step === 'google' ? { googleLink: GOOGLE_LINK_FACTS } : {}),
       // Absent unless this turn already read the city's page, so other turns keep their bytes.
-      ...(input.registrationOpening ? { registrationOpening: input.registrationOpening } : {}),
+      ...(input.registrationOpening
+        ? {
+            registrationOpening: input.registrationOpening,
+            openingStatesDate: input.openingStatesDate === true,
+          }
+        : {}),
     },
     ...(input.retry ? { retry: input.retry } : {}),
   };
@@ -2598,7 +2639,9 @@ export function judgeFriendReply(
 ): { ok: true } | FriendJudgeRefusal {
   const trimmed = body.trim();
   if (trimmed.length === 0) return { ok: false, reason: 'empty' };
-  if (input.registrationOpening && REGISTRATION_UNPOSTED.test(trimmed)) {
+  // VIL-943. A printed date was handed, and the model says this reply claims
+  // the page gives no opening date. The words are not scanned.
+  if (input.openingStatesDate === true && options.deniesOpeningDate === true) {
     return {
       ok: false,
       reason: 'invented',
@@ -3531,6 +3574,9 @@ export async function speakFriend(
               ...(lastDitch ? { lastDitch: true } : {}),
             }
           : {}),
+        ...(composed.deniesOpeningDate !== undefined
+          ? { deniesOpeningDate: composed.deniesOpeningDate }
+          : {}),
       };
       // A card is for one connector. The model lists what the reply offers to connect.
       const linkInPlay = judgeOptions.linkFollows === true || Boolean(judgeOptions.link);
@@ -4158,6 +4204,9 @@ export function retryProblem(
       }
       return 'It made a privacy claim that is not true. Google shares the whole inbox or calendar with Hale; Hale keeps and uses only what is about the kids. Do not say Hale only reads, only sees, or never sees some of it.';
     case 'invented':
+      if (detail === 'registration_unposted') {
+        return 'The reply claims the page gives no opening date, and the page states one. Set deniesOpeningDate to false and do not claim there is no opening date. Write the reply again.';
+      }
       return `It named something not in facts${detail ? ` (${detail})` : ''}. Name only what facts or the parent gave.`;
     case 'premature':
       return 'It says the connector is already on. It is not until they tap the link: on a yes, point them to the link above; on the ask, just ask.';
@@ -4722,6 +4771,9 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
     ...(value.tooLong !== undefined ? { tooLong: value.tooLong } : {}),
     ...(value.closedAgain !== undefined ? { closedAgain: value.closedAgain } : {}),
     ...(value.labelsStep !== undefined ? { labelsStep: value.labelsStep } : {}),
+    ...(value.deniesOpeningDate !== undefined
+      ? { deniesOpeningDate: value.deniesOpeningDate }
+      : {}),
   };
 }
 
@@ -4744,7 +4796,10 @@ export function createFriendVoiceComposer(client: AgentClient | null): FriendVoi
         cacheTtl: SPARSE_CACHE_TTL,
         userMessage: JSON.stringify(friendVoiceContext(input)),
         toolName: 'reply',
-        toolDescription: 'Return the onboarding reply and any facts the parent just gave.',
+        toolDescription:
+          input.openingStatesDate === true
+            ? 'Return the onboarding reply and any facts the parent just gave. deniesOpeningDate is true only when the reply claims the page gives no opening date.'
+            : 'Return the onboarding reply and any facts the parent just gave.',
         inputJsonSchema: await onboardingReplySchemaForTurn(input),
         schema: replySchema,
         maxTokens: onboardingReplyMaxTokens(),

@@ -117,7 +117,12 @@ import type { TextStartJoinOutcome } from '~/lib/text-start/join';
 import { rememberTextStart } from '~/lib/text-start/store';
 import { recordActivityOffers, withSourceUrl } from '~/lib/village/live';
 import { groupsFromFindBody } from './activity-map';
-import { type IntakeAnswerComposer, type IntakeRegistrationAsk, OWED_LINES } from './answer';
+import {
+  type IntakeAnswerComposer,
+  type IntakeRegistrationAsk,
+  OWED_LINES,
+  type RegistrationHand,
+} from './answer';
 import { acceptCalendarDate } from './calendar-date';
 import {
   type RevokedChannelOwner,
@@ -1682,10 +1687,19 @@ async function sendAndRecord(
  * Null when it does not, or the page was not read. A composer without the read
  * names that absence instead of pretending the date is unposted.
  */
+/** The opening, for the friend turn: the sentence, and whether it states a date. */
+function registrationVoice(hand: RegistrationHand | null | undefined): {
+  registrationOpening?: string;
+  openingStatesDate?: boolean;
+} {
+  if (!hand) return {};
+  return { registrationOpening: hand.body, openingStatesDate: hand.openingStatesDate };
+}
+
 async function intakeRegistrationOpening(
   deps: IntakeDeps,
   input: IntakeRegistrationAsk,
-): Promise<string | null> {
+): Promise<RegistrationHand | null> {
   const postal = input.postalCode?.trim() || null;
   const read = deps.answerComposer.registrationAnswer;
   if (!read) {
@@ -1699,6 +1713,16 @@ async function intakeRegistrationOpening(
     return null;
   }
   return read({ ...input, postalCode: postal });
+}
+
+/** Hale's earlier lines in this chat. The next registration opening must not restate one. */
+function registrationAlreadySent(transcript: readonly TranscriptEntry[]): string | undefined {
+  const lines = transcript.flatMap((entry) => {
+    if (entry.direction !== 'out') return [];
+    const body = entry.body.trim();
+    return body.length > 0 ? [body] : [];
+  });
+  return lines.length > 0 ? lines.join('\n') : undefined;
 }
 
 /** The opening, then the page on its own. iMessage lifts the one link into a preview
@@ -2976,7 +3000,7 @@ async function deliverColdStartWeek(
     voiced: string | null;
     stalePlaceAsk: boolean;
     /** Already sent this turn, when the page was read. Null when it was not. */
-    registrationOpening: string | null;
+    registrationOpening: RegistrationHand | null;
   },
 ): Promise<{ transcript: TranscriptEntry[]; sent: boolean }> {
   const common = {
@@ -2989,7 +3013,7 @@ async function deliverColdStartWeek(
     ),
     children: friendChildren(args.collected.children),
     checklist: args.checklist,
-    ...(args.registrationOpening ? { registrationOpening: args.registrationOpening } : {}),
+    ...registrationVoice(args.registrationOpening),
   };
   const sentLines = new Set<string>();
   let transcript = args.transcript;
@@ -3169,7 +3193,7 @@ async function friendOnboardingTurn(
   const postalNow = session.collected.postalCode ?? place?.postalCode ?? place?.areaCoarse ?? null;
   // Undefined: no postal yet, so a later provision may still read the page.
   // Null: this turn already asked the page and it had nothing to send.
-  let registrationOpening: string | null | undefined;
+  let registrationOpening: RegistrationHand | null | undefined;
   if (postalNow || (intakeLiveRegCityEnabled() && place?.city)) {
     registrationOpening = await intakeRegistrationOpening(deps, {
       parentWords: inbound.body,
@@ -3179,12 +3203,13 @@ async function friendOnboardingTurn(
       now,
       familyId: session.familyId,
       parentUserId: session.userId,
+      alreadySent: registrationAlreadySent(transcript),
     });
     if (registrationOpening) {
       ({ transcript } = await sendIntakeRegistration(
         database,
         ctx,
-        registrationOpening,
+        registrationOpening.body,
         deps,
         transcript,
       ));
@@ -3215,7 +3240,7 @@ async function friendOnboardingTurn(
         ...(priorGiven?.coarseCodeAsked ? { coarseCodeAsked: true } : {}),
         ...(priorGiven?.placeDeclined ? { placeDeclined: true } : {}),
         ...kidActivitiesFor(priorGiven, ctx.pipe.isGroup),
-        ...(registrationOpening ? { registrationOpening } : {}),
+        ...registrationVoice(registrationOpening),
         ...walkAskFields(priorGiven, {
           lastAsk: session.firstTouch?.lastAsk ?? session.firstTouch?.coldStart?.lastAsk,
           emailOffered: session.firstTouch?.coldStart?.emailOffered,
@@ -3755,13 +3780,14 @@ async function friendColdTurn(
     now,
     familyId,
     parentUserId: userId,
+    alreadySent: registrationAlreadySent(session.transcript),
   });
   if (registrationOpening) {
     const recordedReg = await recordInbound(database, ctx, inbound, session.transcript);
     const sent = await sendIntakeRegistration(
       database,
       ctx,
-      registrationOpening,
+      registrationOpening.body,
       deps,
       recordedReg.transcript,
     );
@@ -3790,7 +3816,7 @@ async function friendColdTurn(
         now,
         timeZone,
         ...coparentFact,
-        ...(registrationOpening ? { registrationOpening } : {}),
+        ...registrationVoice(registrationOpening),
       }),
       {
         pageScope: familyId,
@@ -3877,7 +3903,7 @@ async function friendColdTurn(
       checklist,
       householdGroup,
       ...kidActivitiesFor(given, ctx.pipe.isGroup),
-      ...(registrationOpening ? { registrationOpening } : {}),
+      ...registrationVoice(registrationOpening),
       ...walkAskFields(given, progress),
       ...(progress.holdOffers === true ? { holdOffers: true } : {}),
     }),
@@ -4642,10 +4668,10 @@ async function provision(
     /**
      * VIL-943. Undefined when this turn has not asked the page yet (no postal
      * until the reply was read). Null when it asked and there was nothing to
-     * send. A string was already sent; the map and the next ask must not say
+     * send. A hand was already sent; the map and the next ask must not say
      * the date is unposted.
      */
-    registrationOpening?: string | null;
+    registrationOpening?: RegistrationHand | null;
   },
 ): Promise<IntakeOutcome> {
   const { session, phoneE164, inbound, now } = args;
@@ -4935,9 +4961,16 @@ async function provision(
         now,
         familyId,
         parentUserId: userId,
+        alreadySent: registrationAlreadySent(gathered.transcript),
       });
       if (registrationOpening) {
-        await sendIntakeRegistration(database, ctx, registrationOpening, deps, gathered.transcript);
+        await sendIntakeRegistration(
+          database,
+          ctx,
+          registrationOpening.body,
+          deps,
+          gathered.transcript,
+        );
         registrationSent = true;
       }
     }
@@ -4953,7 +4986,7 @@ async function provision(
       ...(location?.timezone ? { now, timeZone: location.timezone } : {}),
       ...(coparentLink === null ? {} : { coparentLink }),
       ...kidActivitiesFor(given, ctx.pipe.isGroup),
-      ...(registrationOpening ? { registrationOpening } : {}),
+      ...registrationVoice(registrationOpening),
     };
     // Step 4: the map, as two or three bubbles with no question, then the next
     // ask as its own message. Both are written at once so this turn costs one
@@ -5432,7 +5465,7 @@ async function handleLadder(
     }
   }
 
-  let registrationOpening: string | null = null;
+  let registrationOpening: RegistrationHand | null = null;
   if (!heldForQuestion) {
     registrationOpening = await intakeRegistrationOpening(deps, {
       parentWords: inbound.body,
@@ -5442,12 +5475,13 @@ async function handleLadder(
       now,
       familyId,
       parentUserId: userId,
+      alreadySent: registrationAlreadySent(recorded.transcript),
     });
     if (registrationOpening) {
       const sent = await sendIntakeRegistration(
         database,
         ctx,
-        registrationOpening,
+        registrationOpening.body,
         deps,
         recorded.transcript,
       );
@@ -5542,7 +5576,7 @@ async function handleLadder(
         coparentJoin: join,
         ...(link === null ? {} : { coparentLink: link }),
         ...(link ? { coparentPage: moot ? ('on_pick' as const) : ('follows' as const) } : {}),
-        ...(registrationOpening ? { registrationOpening } : {}),
+        ...registrationVoice(registrationOpening),
       }),
       {
         trailer: link ? null : coparentTrailer(join, null),
@@ -5611,7 +5645,7 @@ async function sendLadderFriendCard(
     /** The text being answered is the reply to the name ask. Store what the model read. */
     nameReply?: boolean;
     /** Already sent this turn, when the page was read. */
-    registrationOpening?: string;
+    registrationOpening?: RegistrationHand;
   },
 ): Promise<{ next: IntakeLadderStep; sent: boolean; reason: FriendFallback | null }> {
   const step: FriendStep = args.provider === 'gcal' ? 'calendar' : 'email';
@@ -5627,7 +5661,7 @@ async function sendLadderFriendCard(
     friendFields(step, args.language, friendAddress(ctx), {
       parentWords: args.inbound.body,
       parentName: held ? safeGivenName(held.googleGivenName) : null,
-      ...(args.registrationOpening ? { registrationOpening: args.registrationOpening } : {}),
+      ...registrationVoice(args.registrationOpening),
     }),
     { linkFollows: true, pageTrace: pageTraceFrom(ctx, args.inbound) },
   );
@@ -5669,7 +5703,7 @@ async function sendLadderFriendCard(
     { transcript: args.transcript, door: ctx.pipe },
     friendFields('link_retry', args.language, friendAddress(ctx), {
       parentWords: args.inbound.body,
-      ...(args.registrationOpening ? { registrationOpening: args.registrationOpening } : {}),
+      ...registrationVoice(args.registrationOpening),
     }),
     { pageTrace: pageTraceFrom(ctx, args.inbound) },
   );
@@ -5698,7 +5732,7 @@ async function askParentCallName(
       parentWords: string;
       address: 'tu' | 'vous';
       door: TurnDoor;
-      registrationOpening?: string;
+      registrationOpening?: RegistrationHand;
       pageTrace?: UnsentPageTrace;
     };
   },
@@ -5730,9 +5764,7 @@ async function askParentCallName(
             {
               parentWords: friend.parentWords,
               parentName: decision.kind === 'confirm' ? decision.first : null,
-              ...(friend.registrationOpening
-                ? { registrationOpening: friend.registrationOpening }
-                : {}),
+              ...registrationVoice(friend.registrationOpening),
             },
           ),
           friend.pageTrace ? { pageTrace: friend.pageTrace } : undefined,

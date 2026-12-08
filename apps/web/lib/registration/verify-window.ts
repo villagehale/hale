@@ -635,18 +635,21 @@ export interface SeasonRegistrationWindow {
  * by Claude Code under Barton's 11-03 delegation, and narrow on purpose:
  *   - the quote prints no year and exactly one date, and that date carries its weekday;
  *   - it prints at most one clock (the time, when there is one);
- *   - exactly one of this year and next puts that weekday on that month and day (both or
- *     neither is no year at all);
- *   - that date is still ahead of `now`;
- *   - it falls in the days the season being read registers in (`season`).
- * Anything else is null, and the date stays a partial one. The caller marks a pinned date
- * so it is never mistaken for a year the page printed.
+ *   - exactly one year in the season window puts that weekday on that month and day
+ *     (both or neither is no year at all);
+ *   - that date falls in the days the season being read registers in (`season`).
+ * A morning that has already opened still counts (VIL-943): the page printed it, and
+ * the parent asked when it opens. Dropping the calendar day once it is no longer ahead
+ * of `now` threw out Toronto's own morning on the day it opened. `now` only rejects a
+ * clock that is not a date. Anything else is null, and the date stays a partial one.
+ * The caller marks a pinned date so it is never mistaken for a year the page printed.
  */
 export function pinYearByWeekday(
   quote: string,
   now: Date,
   season: SeasonRegistrationWindow,
 ): { date: string; time: string | null } | null {
+  if (Number.isNaN(now.getTime())) return null;
   const text = normalizeQuote(quote);
   if (yearsIn(text).size > 0) return null;
   const dates = expressionsIn(text, dateExpression);
@@ -658,17 +661,27 @@ export function pinYearByWeekday(
   const time = [...clocks][0] ?? null;
 
   const { weekday, month, day } = only.value;
-  const thisYear = now.getUTCFullYear();
-  const fits = [thisYear, thisYear + 1].filter((year) => {
+  const fromYear = Number(season.from.slice(0, 4));
+  const throughYear = Number(season.through.slice(0, 4));
+  if (!Number.isInteger(fromYear) || !Number.isInteger(throughYear) || throughYear < fromYear) {
+    return null;
+  }
+  const fits: string[] = [];
+  for (let year = fromYear; year <= throughYear; year += 1) {
     const at = new Date(Date.UTC(year, month - 1, day));
-    return at.getUTCMonth() === month - 1 && at.getUTCDay() === weekday;
-  });
-  const [year] = fits;
-  if (fits.length !== 1 || year === undefined) return null;
-  const date = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-  if (date <= now.toISOString().slice(0, 10)) return null;
-  if (date < season.from || date > season.through) return null;
-  return { date, time };
+    if (
+      at.getUTCFullYear() !== year ||
+      at.getUTCMonth() !== month - 1 ||
+      at.getUTCDate() !== day ||
+      at.getUTCDay() !== weekday
+    ) {
+      continue;
+    }
+    const iso = at.toISOString().slice(0, 10);
+    if (iso >= season.from && iso <= season.through) fits.push(iso);
+  }
+  const [date] = fits;
+  return fits.length === 1 && date !== undefined ? { date, time } : null;
 }
 
 /**

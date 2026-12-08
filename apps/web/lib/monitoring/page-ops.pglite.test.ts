@@ -424,9 +424,10 @@ describe('each site family pages through the primitive', () => {
       model.client,
       failurePageOpsPager(() => db.database, { post, now: BASE }),
     );
-    const text = await writer.write({ purpose: 'group_welcome', language: 'en' });
+    const written = await writer.write({ purpose: 'group_welcome', language: 'en' });
+    const text = typeof written === 'string' ? written : (written?.text ?? '');
     expect(model.misses).toEqual([]);
-    expect(text?.trim().length ?? 0).toBeGreaterThan(0);
+    expect(text.trim().length).toBeGreaterThan(0);
     expect(posted).toEqual([]);
   }, 30_000);
 

@@ -3,7 +3,7 @@ import type { ReplyLanguage } from '~/lib/channel/language';
 import { matchPostalToken } from '~/lib/channel/off-domain/place';
 import { recMorningAsksOpeningDate, resolveRecMorningWhere } from '~/lib/channel/rec-morning/match';
 import { sharedRecMorningReader } from '~/lib/channel/rec-morning/read';
-import { speak } from '~/lib/channel/spoken-line';
+import { speak, speakMarked } from '~/lib/channel/spoken-line';
 import {
   CRON_SWEEP_CLIENT_OPTIONS,
   budgetedAnthropic,
@@ -11,8 +11,12 @@ import {
 } from '~/lib/pipeline/client';
 import { winterCycleLabel } from '~/lib/registration/city/cycle';
 import { ownCityAskLookupKilled } from '~/lib/registration/city/flag';
-import { lookupCityRegistration } from '~/lib/registration/city/lookup';
-import { type OwnCity, ownCityOfRow } from '~/lib/registration/city/place';
+import {
+  type CityLookup,
+  lookupCityRegistration,
+  readWatchedCityPages,
+} from '~/lib/registration/city/lookup';
+import { type CityPlace, type OwnCity, ownCityOfRow } from '~/lib/registration/city/place';
 import {
   latestCityReading,
   recordCityReading,
@@ -27,6 +31,12 @@ import {
   windowsFromReading,
 } from '~/lib/registration/live-window';
 import { intakeLiveRegCityEnabled } from './first-touch-place';
+import {
+  REGISTRATION_PROSE_BUBBLE_MAX,
+  longestRegistrationProse,
+  registrationBubbles,
+  registrationUrlSharesProse,
+} from './registration-bubbles';
 
 /**
  * VIL-943 · a registration-date question during intake is answered from the same
@@ -41,10 +51,22 @@ import { intakeLiveRegCityEnabled } from './first-touch-place';
 export interface IntakeLiveRegistrationPort {
   database: Database;
   lookup: LiveCityLookup;
+  /** Re-reads the pages already watched for this city. A current not_found must
+   * not hide one that prints the date. Absent when a test stipulates the lookup. */
+  readWatchedPages?: (
+    place: CityPlace,
+    cycleLabel: string,
+    now: Date,
+  ) => Promise<CityLookup | null>;
 }
 
 export type IntakeLiveRegistration =
-  | { status: 'answered'; body: string }
+  | {
+      status: 'answered';
+      body: string;
+      /** The sentence was built from a printed opening. False when the page states none. */
+      openingStatesDate: boolean;
+    }
   /** The page was not read, or it was not this question. The caller must not say "not posted". */
   | { status: 'silent' }
   /**
@@ -90,6 +112,7 @@ export function intakeAsksLiveOpeningFor(parentWords: string, city: string): boo
   );
 }
 
+/** The two shapes a gap line must not take. Left as they were. */
 const REGISTRATION_UNPOSTED =
   /\b(?:has(?:n't| not) been posted|not been posted|has(?:n't| not) been announced|can(?:not|'t) tell you|not something I can tell)\b/i;
 
@@ -115,7 +138,9 @@ async function speakRegistrationGap(
       facts,
       addendum: 'intake-registration-gap',
     });
-    if (body && registrationLineUsable(body)) return { status: 'answered', body };
+    if (body && registrationLineUsable(body)) {
+      return { status: 'answered', body, openingStatesDate: false };
+    }
   }
   console.error(
     { outcome: 'registration_unwritten', purpose: facts.purpose },
@@ -149,6 +174,21 @@ export function intakeRegistrationLookup(): LiveCityLookup {
   };
 }
 
+/** The pages the discovery list already watches, read without a new web search.
+ * A stored miss stays in the table; a page that prints the date is appended. */
+export function intakeReadWatchedPages(
+  database: Database,
+): NonNullable<IntakeLiveRegistrationPort['readWatchedPages']> {
+  return async (place, cycleLabel, now) => {
+    if (!modelConfigured()) return null;
+    const deps = cityLookupDeps(
+      budgetedAnthropic(CRON_SWEEP_CLIENT_OPTIONS, { stage: 'registration' }),
+      database,
+    );
+    return readWatchedCityPages(deps, place, cycleLabel, now);
+  };
+}
+
 async function placeFromPostal(postal: string): Promise<OwnCity | null> {
   const token = matchPostalToken(postal);
   if (token === null) return null;
@@ -171,21 +211,52 @@ async function speakOpening(
   sentence: string,
   language: ReplyLanguage | null,
   verbatim: string[],
+  /** The sentence was built from a printed opening. A denial of that date is tried once more. */
+  keepsDate: boolean,
+  /** Registration lines already sent in this chat. Empty on the first one. */
+  alreadySent: string | undefined,
 ): Promise<string | null> {
-  const body = await speak({
-    purpose: 'rec_morning',
-    language,
-    facts: { answer: sentence, parentWords },
-    verbatim,
-  });
-  if (!body) {
-    console.error(
-      { outcome: 'registration_unwritten' },
-      'intake registration: no model-written reply from the live page',
-    );
-    return null;
+  const attempts = keepsDate ? 2 : 1;
+  let best: { body: string; prose: number } | null = null;
+  let askShorter = false;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const written = await speakMarked({
+      purpose: 'rec_morning',
+      language,
+      facts: {
+        answer: sentence,
+        parentWords,
+        openingStatesDate: keepsDate ? 'true' : 'false',
+        ...(alreadySent ? { alreadySent } : {}),
+        ...(askShorter ? { proseOver80: 'true' } : {}),
+      },
+      verbatim,
+      addendum: 'intake-registration-opening',
+    });
+    if (!written) {
+      console.error(
+        { outcome: 'registration_unwritten' },
+        'intake registration: no model-written reply from the live page',
+      );
+      return best?.body ?? null;
+    }
+    if (keepsDate && written.deniesOpeningDate) {
+      console.info(
+        { outcome: 'registration_reply_denied_date' },
+        'intake registration: the reply denied a date the page printed',
+      );
+      continue;
+    }
+    const bubbles = registrationBubbles(written.text, verbatim);
+    if (registrationUrlSharesProse(bubbles, verbatim)) continue;
+    const body = bubbles.join('\n');
+    if (!body) continue;
+    const prose = longestRegistrationProse(bubbles, verbatim);
+    if (prose <= REGISTRATION_PROSE_BUBBLE_MAX) return body;
+    if (!best || prose < best.prose) best = { body, prose };
+    askShorter = true;
   }
-  return body;
+  return best?.body ?? null;
 }
 
 /**
@@ -205,6 +276,8 @@ export async function readIntakeLiveRegistration(
     now: Date;
     familyId: string | null;
     parentUserId: string | null;
+    /** Hale lines already in this chat. The next opening must not restate them. */
+    alreadySent?: string;
   },
 ): Promise<IntakeLiveRegistration> {
   if (ownCityAskLookupKilled()) {
@@ -215,7 +288,13 @@ export async function readIntakeLiveRegistration(
     return { status: 'silent' };
   }
   const resolved = await placeForAsk(input.postal, input.city ?? null);
-  if (resolved.kind === 'skip') return { status: 'not_this' };
+  if (resolved.kind === 'skip') {
+    console.info(
+      { outcome: 'registration_skipped' },
+      'intake registration: the live read was skipped',
+    );
+    return { status: 'not_this' };
+  }
   if (resolved.kind === 'ask') {
     return speakRegistrationGap(
       { purpose: 'registration_place', need: resolved.need, city: resolved.city },
@@ -260,6 +339,30 @@ export async function readIntakeLiveRegistration(
     stored = await latestCityReading(port.database, place, cycle);
   }
 
+  // A current not_found is not the last word. The row stays. The pages already
+  // watched for this city are read again, and a date they print is appended.
+  if (fresh && stored?.status === 'not_found' && port.readWatchedPages) {
+    const again = await port.readWatchedPages(place, cycle, input.now);
+    console.info(
+      {
+        outcome: 'registration_watched_reread',
+        status: again?.status ?? 'none',
+        reason: again && 'reason' in again ? again.reason : null,
+      },
+      'intake registration: re-read the watched page',
+    );
+    if (again?.status === 'verified') {
+      await recordCityReading(port.database, place, cycle, again, input.now);
+      stored = await latestCityReading(port.database, place, cycle);
+    } else if (again?.status === 'retry') {
+      console.info(
+        { outcome: 'registration_live_unfinished', reason: again.reason },
+        'intake registration: the watched page was not read',
+      );
+      return unreadGap(place.city, input.language);
+    }
+  }
+
   if (stored?.status === 'verified') {
     const sentence = liveOpeningSentence(place, cycle, stored.reading, input.now);
     if (!sentence) {
@@ -285,19 +388,38 @@ export async function readIntakeLiveRegistration(
         );
       }
     }
-    const body = await speakOpening(input.parentWords, sentence, input.language, [
-      stored.reading.sourceUrl,
-    ]);
-    return body === null ? unreadGap(place.city, input.language) : { status: 'answered', body };
+    console.info(
+      { outcome: 'registration_page_read', district: place.district },
+      'intake registration: the page was read',
+    );
+    const body = await speakOpening(
+      input.parentWords,
+      sentence,
+      input.language,
+      [stored.reading.sourceUrl],
+      true,
+      input.alreadySent,
+    );
+    return body === null
+      ? unreadGap(place.city, input.language)
+      : { status: 'answered', body, openingStatesDate: true };
   }
   if (stored?.status === 'not_found') {
+    console.info(
+      { outcome: 'registration_page_no_date', reason: stored.reason },
+      'intake registration: the page states no opening date',
+    );
     const body = await speakOpening(
       input.parentWords,
       livePageStatesNoDate(place.city, cycle),
       input.language,
       [],
+      false,
+      input.alreadySent,
     );
-    return body === null ? unreadGap(place.city, input.language) : { status: 'answered', body };
+    return body === null
+      ? unreadGap(place.city, input.language)
+      : { status: 'answered', body, openingStatesDate: false };
   }
   return unreadGap(place.city, input.language);
 }

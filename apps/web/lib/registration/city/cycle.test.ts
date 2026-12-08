@@ -25,4 +25,23 @@ describe('the coming winter, and the days it registers in', () => {
       time: '07:00',
     });
   });
+
+  it('pins the opening day itself, including a morning that has already opened', () => {
+    const openingDay = new Date('2026-12-08T15:00:00Z');
+    const season = winterRegistrationWindow(openingDay);
+    expect(pinYearByWeekday('Tuesday, December 8, 7 a.m.', openingDay, season)).toEqual({
+      date: '2026-12-08',
+      time: '07:00',
+    });
+    expect(pinYearByWeekday('Wednesday, December 9, 7 a.m.', openingDay, season)).toEqual({
+      date: '2026-12-09',
+      time: '07:00',
+    });
+    // January is after that December. The year is the season window's, so the
+    // morning that already opened is still the one the page printed.
+    const january = new Date('2027-01-15T15:00:00Z');
+    expect(
+      pinYearByWeekday('Tuesday, December 8, 7 a.m.', january, winterRegistrationWindow(january)),
+    ).toEqual({ date: '2026-12-08', time: '07:00' });
+  });
 });

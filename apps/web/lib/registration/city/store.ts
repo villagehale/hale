@@ -46,7 +46,7 @@ const dateSchema = z.object({
 const verifiedSchema = z.object({
   sourceUrl: z.string(),
   checkedAt: z.coerce.date(),
-  reader: z.enum(['ai', 'perfectmind']),
+  reader: z.enum(['ai', 'perfectmind', 'printed']),
   status: z.literal('verified'),
   timeZone: z.string(),
   dates: z.array(dateSchema),
