@@ -303,7 +303,8 @@ describe('parent-reply hedge', () => {
     const system = JSON.stringify(bodies[0]?.system);
     expect(bodies[0]?.model).toBe(GATEWAY_PARENT_REPLY_MODEL);
     expect(system).toContain('Be brief.');
-    expect(system).toContain('80 characters');
+    expect(system).toContain('Hard formatting limit');
+    expect(system).toContain('80 characters or fewer');
   });
 });
 

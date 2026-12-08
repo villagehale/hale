@@ -1316,8 +1316,9 @@ describe('createRoutedClient', () => {
     expect(hosts.map((host) => host.split('.')[0])).toEqual(['generativelanguage', 'ai-gateway']);
     expect(final.content).toEqual([{ type: 'text', text: 'from gateway' }]);
     expect(bodies[1]?.model).toBe('anthropic/claude-sonnet-5.5');
-    expect(JSON.stringify(bodies[1]?.system)).toContain('80 characters');
-    expect(JSON.stringify(bodies[0]?.system ?? '')).not.toContain('80 characters');
+    expect(JSON.stringify(bodies[1]?.system)).toContain('Hard formatting limit');
+    expect(JSON.stringify(bodies[1]?.system)).toContain('80 characters or fewer');
+    expect(JSON.stringify(bodies[0]?.system ?? '')).not.toContain('Hard formatting limit');
     expect(
       (final as unknown as { [key: symbol]: { provider: string } })[Symbol.for('hale.servedRoute')],
     ).toMatchObject({ provider: 'gateway', model: 'anthropic/claude-sonnet-5.5' });
