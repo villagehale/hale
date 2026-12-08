@@ -1,3 +1,4 @@
+import { hasLinkShape } from '../../format/link-shape';
 import { attachLinks } from './activity-links';
 import { COACH_BUBBLE_MAX, plainText, toSmsBubbles } from './reply';
 
@@ -53,9 +54,9 @@ export function earlyBubbleFrom(paragraph: string, shape: EarlyBubbleShape): str
     return null;
   }
   const first = bubbles[0];
-  if (first === undefined || first.trim() === '' || /^https?:\/\/\S+$/i.test(first.trim())) {
-    return null;
-  }
+  // A bubble that carries a page address waits. The shared link check is the one
+  // place a link shape is recognized (link-shape.ts).
+  if (first === undefined || first.trim() === '' || hasLinkShape(first)) return null;
   return first;
 }
 

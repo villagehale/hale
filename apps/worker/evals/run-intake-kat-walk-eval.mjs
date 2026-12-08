@@ -182,8 +182,9 @@ async function main() {
 
   // VIL-952, Preview Dec 6. After "we're in Toronto with a 2 year old", Hale asked the
   // parent's name; they sent the postal code instead. Both models asked the name again,
-  // and 3.8-flash named the child "Teddy", a name nobody gave. Code now closes a name
-  // ask that was skipped (machine.ts nameAsked), so the walk is past the name here.
+  // and 3.8-flash named the child "Teddy", a name nobody gave. This case is the walk
+  // with the name already settled on the checklist. An unanswered ask does not settle
+  // it: the machine keeps the question until a name or a decline.
   const unnamedToddler = {
     placeLabel: 'Toronto',
     agesLabel: 'a 2-year-old',

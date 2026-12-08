@@ -2488,7 +2488,7 @@ function givenFromStored(
     connectGmail: stored.connectGmail,
     parentRole: stored.parentRole,
     nameDeclined: prior?.nameDeclined === true || capture.nameDeclined,
-    // VIL-952. The name is asked once at most (nameKnown, storedChecklist).
+    // VIL-952. Records that the name was asked. It does not settle the ask.
     ...(prior?.nameAsked === true || extra.nameAsked === true ? { nameAsked: true } : {}),
     kidsNamesDeclined: prior?.kidsNamesDeclined === true || capture.kidsNamesDeclined,
     placeDeclined: prior?.placeDeclined === true || capture.placeDeclined === true,
@@ -2651,19 +2651,14 @@ function emptyGiven(): FirstTouchGiven {
   return { parentName: null, activityPick: null, connectCalendar: null, connectGmail: null };
 }
 
-/** Given, declined, or asked once already (VIL-952): the walk does not ask the name. */
+/** Given or declined. Asking the name does not settle it: the next text still
+ * answers that question, and the connector stays behind it. */
 function nameClosed(given: FirstTouchGiven | null | undefined): boolean {
-  return Boolean(given?.parentName) || given?.nameDeclined === true || given?.nameAsked === true;
+  return Boolean(given?.parentName) || given?.nameDeclined === true;
 }
 
 function nameKnown(given: FirstTouchGiven | null, needsName: boolean): boolean {
-  return (
-    !needsName ||
-    Boolean(given?.parentName) ||
-    given?.nameDeclined === true ||
-    // VIL-952. Asked once already: the walk does not ask it again.
-    given?.nameAsked === true
-  );
+  return !needsName || Boolean(given?.parentName) || given?.nameDeclined === true;
 }
 
 function kidsKnown(

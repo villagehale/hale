@@ -700,12 +700,9 @@ export function storedChecklist(
     postal: placeSettled(session.firstTouch),
     kids: given?.kidsNamesDeclined === true || kidsAreNamed(children),
     ages: agesAreComplete(children),
-    // VIL-952. A name asked once is not asked again.
-    name:
-      nameStored ||
-      Boolean(given?.parentName) ||
-      given?.nameDeclined === true ||
-      given?.nameAsked === true,
+    // Asking the name does not settle it. The connector stays behind the question
+    // until the parent gives a name or declines it.
+    name: nameStored || Boolean(given?.parentName) || given?.nameDeclined === true,
     gmail: gmailIn || given?.connectGmail != null || given?.gmailLater === true,
     calendar: calendarIn || given?.connectCalendar != null || given?.calendarLater === true,
     schedule: lines.length === 0 || given?.scheduleDone === true,

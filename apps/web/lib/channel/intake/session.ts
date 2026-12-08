@@ -206,8 +206,8 @@ export interface FirstTouchGiven {
   /** True once they declined the parent-name ask. Absent on older sessions. */
   nameDeclined?: boolean;
   /**
-   * VIL-952. True once a reply that asked the parent's name went out. The name is asked
-   * once at most: a later message that does not give it closes the ask (`nameDeclined`).
+   * VIL-952. True once a reply that asked the parent's name went out. It records the
+   * ask. It does not settle it: the question stays until a name or a decline.
    */
   nameAsked?: boolean;
   /** True once they declined the kids'-names ask. */

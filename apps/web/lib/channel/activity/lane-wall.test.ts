@@ -5,7 +5,7 @@ import { walledLegs } from './lane';
 const evidence = (searchResults: number) =>
   ({ searchResults, notes: searchResults > 0 ? 'notes' : '' }) as unknown as GroundingEvidence;
 
-function after(ms: number, value: GroundingEvidence, signal: AbortSignal) {
+function resolveAfter(ms: number, value: GroundingEvidence, signal: AbortSignal) {
   return new Promise<GroundingEvidence>((resolve, reject) => {
     const timer = setTimeout(() => resolve(value), ms);
     signal.addEventListener('abort', () => {
@@ -23,7 +23,7 @@ describe('walledLegs', () => {
     const aborted: number[] = [];
     const legs = walledLegs(3, 15_000, (index, signal) => {
       signal.addEventListener('abort', () => aborted.push(index));
-      return after([8_000, 10_000, 45_000][index] as number, evidence(4), signal);
+      return resolveAfter([8_000, 10_000, 45_000][index] as number, evidence(4), signal);
     });
     await vi.advanceTimersByTimeAsync(15_000);
     const back = await legs;
@@ -34,7 +34,7 @@ describe('walledLegs', () => {
   it('keeps waiting past the wall until a leg comes back grounded', async () => {
     vi.useFakeTimers();
     const legs = walledLegs(2, 15_000, (index, signal) =>
-      after(index === 0 ? 5_000 : 20_000, evidence(index === 0 ? 0 : 3), signal),
+      resolveAfter(index === 0 ? 5_000 : 20_000, evidence(index === 0 ? 0 : 3), signal),
     );
     await vi.advanceTimersByTimeAsync(16_000);
     let settled = false;
@@ -50,7 +50,7 @@ describe('walledLegs', () => {
 
   it('settles before the wall when every leg is back', async () => {
     vi.useFakeTimers();
-    const legs = walledLegs(2, 15_000, (_, signal) => after(3_000, evidence(2), signal));
+    const legs = walledLegs(2, 15_000, (_, signal) => resolveAfter(3_000, evidence(2), signal));
     await vi.advanceTimersByTimeAsync(3_000);
     expect(await legs).toHaveLength(2);
   });

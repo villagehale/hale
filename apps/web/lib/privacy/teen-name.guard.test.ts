@@ -191,6 +191,10 @@ describe('one teen-name matcher', () => {
       1,
       'an adult in a gift draw, matched as a substring in unspaced scripts',
     ],
+    'apps/web/lib/channel/activity/ended.ts': [
+      2,
+      'month abbreviations and weekday names on the family clock',
+    ],
     'apps/web/lib/channel/page-date.ts': [1, 'month and weekday names'],
     'apps/web/lib/channel/reconcile/day-time.ts': [1, 'weekday names'],
     'apps/web/lib/channel/voice/crisis-check.ts': [1, 'the scripts of a language'],

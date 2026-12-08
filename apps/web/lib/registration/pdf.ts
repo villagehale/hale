@@ -170,7 +170,12 @@ export async function registrationPdfText(
       reader.on('error', (error) => {
         sawCrashError = true;
         crashError = error;
-        settle(() => readerFault(readerLoaded ? 'reader_crashed' : 'reader_missing', error));
+        // The worker posts reader_loaded before it throws. That message can still
+        // be queued when 'error' arrives; settling here would call a loaded reader
+        // missing. Wait one turn, the same as 'exit', so the message is seen first.
+        setTimeout(() => {
+          settle(() => readerFault(readerLoaded ? 'reader_crashed' : 'reader_missing', error));
+        }, 0);
       });
       reader.on('exit', () => {
         setTimeout(() => {
