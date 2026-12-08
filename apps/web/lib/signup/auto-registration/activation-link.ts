@@ -16,6 +16,9 @@ export const ACTIVE_NET_MAIL_DOMAINS = [
 
 export const ACTIVE_NET_LINK_HOST = 'activenetwork.com';
 
+/** Exact link hosts. Not a suffix and not any other active.com name. */
+const ACTIVE_NET_EXACT_LINK_HOSTS = new Set(['anprod.active.com', 'anprodca.active.com']);
+
 export type ActivationLinkRead =
   | { status: 'link'; url: string }
   | { status: 'none' }
@@ -62,8 +65,10 @@ export function activationSenderTrusted(from: string, providerHost: string): boo
 }
 
 /**
- * https only, on the provider host, and on activenetwork.com when that provider
- * is ActiveNet. Any other host is refused, including active.com.
+ * https only, on the provider host. When that provider is ActiveNet, also on
+ * activenetwork.com and its subdomains, and on the exact hosts anprod.active.com
+ * and anprodca.active.com. Any other host is refused, including every other
+ * active.com name.
  */
 export function canonicalActivationLink(raw: string, providerHost: string): string | null {
   const city = normalizeHost(providerHost);
@@ -77,7 +82,9 @@ export function canonicalActivationLink(raw: string, providerHost: string): stri
   if (url.protocol !== 'https:' || url.username || url.password) return null;
   const host = normalizeHost(url.hostname);
   const onCity = host === city;
-  const onVendor = isActiveNetProviderHost(city) && hostUnder(host, ACTIVE_NET_LINK_HOST);
+  const onVendor =
+    isActiveNetProviderHost(city) &&
+    (hostUnder(host, ACTIVE_NET_LINK_HOST) || ACTIVE_NET_EXACT_LINK_HOSTS.has(host));
   if (!onCity && !onVendor) return null;
   return url.toString();
 }

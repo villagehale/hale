@@ -641,6 +641,24 @@ describe('browser use dry run', () => {
     expect(JSON.stringify(result)).not.toContain('not-a-real-password');
   });
 
+  it('keeps awaiting_email_link when a step line is longer than 160 characters', async () => {
+    const step = 'x'.repeat(162);
+    const { pauses, run } = harness(
+      baseRoutes(
+        dryOutput({
+          outcome: 'awaiting_email_link',
+          steps: [step, 'Opened the mailbox'],
+        }),
+      ),
+    );
+    const result = await run({}, { readActivationLink: async () => ({ status: 'none' }) });
+    expect(pauses).toEqual(['awaiting_email_link']);
+    expect(result.detail).not.toBe('unreadable_output');
+    expect(result.steps).toContain('x'.repeat(160));
+    expect(result.steps).toContain('Opened the mailbox');
+    expect(result.steps.every((line) => line.length <= 160)).toBe(true);
+  });
+
   it('fails closed when no activation link arrives', async () => {
     const opened: string[] = [];
     const { requests, run } = harness(
