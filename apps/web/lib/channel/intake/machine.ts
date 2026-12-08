@@ -8,6 +8,7 @@ import { captureServerEvent, captureWebEvent, hashFamilyId } from '~/lib/analyti
 import { connectLinkFamilyEnabled } from '~/lib/auth/connect-link-family';
 import type { ActivityFinder } from '~/lib/channel/activity/lane';
 import { activityPlaceOfPostal } from '~/lib/channel/activity/place';
+import { splitBlankLineBubbles } from '~/lib/channel/blank-line-bubbles';
 import type { AddThemYourselfVoice } from '~/lib/channel/caregiver/add-them-yourself';
 import {
   declineOpenInviteOnStop,
@@ -25,7 +26,6 @@ import {
   handleKnownNumberInbound,
   handleLapsedInviteReply,
 } from '~/lib/channel/caregiver/route';
-import { splitBlankLineBubbles } from '~/lib/channel/blank-line-bubbles';
 import { coachBubblesEnabled } from '~/lib/channel/coach/bubbles';
 import {} from '~/lib/channel/connect/detect';
 import { readConsent } from '~/lib/channel/consent-reply';
@@ -1125,19 +1125,30 @@ async function forgetUnsentProvider(
     .where(eq(schema.smsIntakeSessions.id, sessionId));
 }
 
-/** Drops lines this turn already sent, so a later bubble does not ask again. */
+/**
+ * Drops lines this turn already sent, so a later bubble does not ask again.
+ * A blank line is a bubble boundary and stays. A single newline stays inside
+ * the bubble.
+ */
 function unseenBubble(sent: Set<string>, bubble: string): string | null {
   const trimmed = bubble.trim();
   if (!trimmed || sent.has(trimmed)) return null;
-  const lines = trimmed
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
-  const fresh = lines.filter((line) => !sent.has(line));
-  if (fresh.length === 0) return null;
-  const text = fresh.join('\n');
+  const kept: string[] = [];
+  for (const part of splitBlankLineBubbles(trimmed)) {
+    const lines = part
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+    const fresh = lines.filter((line) => !sent.has(line));
+    if (fresh.length === 0) continue;
+    const text = fresh.join('\n');
+    sent.add(text);
+    for (const line of fresh) sent.add(line);
+    kept.push(text);
+  }
+  if (kept.length === 0) return null;
+  const text = kept.join('\n\n');
   sent.add(text);
-  for (const line of fresh) sent.add(line);
   return text;
 }
 
