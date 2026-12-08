@@ -114,13 +114,22 @@ describe('a secret in the URL never reaches PostHog on the marketing site', () =
     expect(hasSecretQuery('?session_id=0')).toBe(true);
   });
 
-  it.each(['/?s=CR02', '/?code=eemf', '/?code=nicole', '/?code=familyfun'])(
+  it.each(['/?s=CR02', '/?code=eemf', '/?code=nicole', '/?code=familyfun', '/?code=CR02'])(
     'loads PostHog on %s',
     async (path) => {
       await bootAt(path);
       expect(requests.some((r) => r.includes('/flags') || r.includes('/config'))).toBe(true);
     },
   );
+
+  it.each([
+    [20, 'a1b2c3d4e5f6g7h8i9j0'],
+    [36, 'a1b2c3d4e5f6'.repeat(3)],
+  ] as const)('does not load PostHog on a %s-character ?code=', async (length, code) => {
+    expect(code).toHaveLength(length);
+    await bootAt(`/?code=${code}`);
+    expect(requests).toEqual([]);
+  });
 
   it('does not load PostHog on an OAuth-style ?code=', async () => {
     const oauth = '4/0AeaYSHauthorizationcodevalue-longer-than-a-partner-code';

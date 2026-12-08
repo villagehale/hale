@@ -1,3 +1,5 @@
+import { isPartnerSourceCode } from '@hale/types';
+
 /**
  * M5 entry surfaces (VIL-240) — the /text funnel's pure half.
  *
@@ -59,18 +61,23 @@ export function parseSourceCode(raw: string | string[] | undefined): string | nu
 }
 
 /**
- * The /text door's source. Reads `s`, then `code`, and keeps the first value
- * {@link parseSourceCode} accepts. A repeated value is skipped for that key.
+ * A `?code=` value. That param is also an OAuth secret, so the grammar is not
+ * enough: the folded value has to be a partner code in `SOURCE_VENUES`.
+ */
+export function partnerSourceCode(raw: string | string[] | undefined): string | null {
+  const code = parseSourceCode(raw);
+  return code !== null && isPartnerSourceCode(code) ? code : null;
+}
+
+/**
+ * The /text door's source. Reads `s`, then `code`. `s` is any venue code.
+ * `code` is a partner code only. A repeated value is skipped for that key.
  */
 export function textStartSource(
   params: { s?: string | string[]; code?: string | string[] } | null | undefined,
 ): string | null {
   if (!params) return null;
-  for (const key of ['s', 'code'] as const) {
-    const code = parseSourceCode(params[key]);
-    if (code) return code;
-  }
-  return null;
+  return parseSourceCode(params.s) ?? partnerSourceCode(params.code);
 }
 
 /**

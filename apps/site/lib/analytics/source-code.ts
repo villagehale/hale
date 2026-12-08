@@ -1,4 +1,4 @@
-import { parseSourceCode } from '~/lib/text-entry';
+import { parseSourceCode, partnerSourceCode } from '~/lib/text-entry';
 
 /**
  * FIRST-TOUCH ACQUISITION ATTRIBUTION for the marketing site.
@@ -38,8 +38,9 @@ export const SOURCE_CODE_PARAM = 's';
  * (docs/launch-runbook.md). Partner flip packs also use `?code=`. Read in order: `s`
  * (the original /text card tag), then `src`, then `code`, then — ONLY on a poster
  * link (`utm_source=poster`) — `utm_campaign` as the fallback. An ad's `utm_campaign`
- * is not a card and must not become one. Every candidate passes the same validator,
- * which folds case.
+ * is not a card and must not become one. `s` and `src` pass the venue-code validator,
+ * which folds case. `code` is kept only when that folded value is a partner code in
+ * the venue registry. A short authorization code in that param is not a source.
  */
 export const SOURCE_CODE_PARAMS = [SOURCE_CODE_PARAM, 'src', 'code'] as const;
 
@@ -47,7 +48,8 @@ export const SOURCE_CODE_PARAMS = [SOURCE_CODE_PARAM, 'src', 'code'] as const;
 export function sourceCodeFromSearch(search: string): string | null {
   const params = new URLSearchParams(search);
   for (const name of SOURCE_CODE_PARAMS) {
-    const code = parseSourceCode(params.get(name) ?? undefined);
+    const raw = params.get(name) ?? undefined;
+    const code = name === 'code' ? partnerSourceCode(raw) : parseSourceCode(raw);
     if (code) return code;
   }
   if (params.get('utm_source') === 'poster') {

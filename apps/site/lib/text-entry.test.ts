@@ -91,6 +91,8 @@ describe('textStartSource (/text reads ?s= or ?code=)', () => {
     expect(textStartSource({ s: ['CR02'], code: 'familyfun' })).toBe('familyfun');
     expect(textStartSource({ s: 'NOT A CODE', code: 'CR02' })).toBe('cr02');
     expect(textStartSource({ s: '  FamilyFun  ' })).toBeNull();
+    expect(textStartSource({ code: 'a1b2c3d4e5f6g7h8i9j0' })).toBeNull();
+    expect(textStartSource({ code: 'a1b2c3d4e5f6'.repeat(3) })).toBeNull();
     expect(textStartSource(null)).toBeNull();
     expect(textStartSource({})).toBeNull();
   });

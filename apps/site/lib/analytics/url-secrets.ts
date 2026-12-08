@@ -1,6 +1,5 @@
-import { CHECKOUT_PROOF_PARAM, CHECKOUT_REF_PARAM } from '@hale/types';
+import { CHECKOUT_PROOF_PARAM, CHECKOUT_REF_PARAM, isPartnerSourceCode } from '@hale/types';
 import type { CaptureResult } from 'posthog-js';
-import { parseSourceCode } from '~/lib/text-entry';
 import { SOURCE_CODE_STORAGE_KEY } from './source-code';
 
 /**
@@ -43,14 +42,14 @@ const EVERY_JOIN_TAG = new RegExp(JOIN_TAG, 'gi');
 
 /**
  * `code` is an OAuth secret and also the partner flip-pack's source param.
- * A value the source-code grammar accepts (`cr02`, `eemf`) is not a key.
- * A long authorization code still is.
+ * It is not a secret only when every value, folded to lowercase, is a partner
+ * code in `SOURCE_VENUES`. A short authorization code still is.
  */
 function paramIsSecret(name: string, params: URLSearchParams): boolean {
   const values = params.getAll(name);
   if (values.length === 0) return false;
   if (name !== 'code') return true;
-  return values.some((value) => parseSourceCode(value) === null);
+  return values.some((value) => !isPartnerSourceCode(value.toLowerCase()));
 }
 
 /** True when a query string or hash (with or without its leading `?` or `#`) holds a secret. */

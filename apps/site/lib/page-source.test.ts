@@ -25,6 +25,7 @@ describe('pageSource', () => {
     expect(await pageSource(Promise.resolve({ code: 'eemf' }))).toBe('eemf');
     expect(await pageSource(Promise.resolve({ code: 'nicole' }))).toBe('nicole');
     expect(await pageSource(Promise.resolve({ code: 'familyfun' }))).toBe('familyfun');
+    expect(await pageSource(Promise.resolve({ code: 'CR02' }))).toBe('cr02');
     expect(await pageSource(Promise.resolve({ s: 'eemf', code: 'nicole' }))).toBe('eemf');
     expect(await pageSource(Promise.resolve({ src: 'poster-kensington', code: 'eemf' }))).toBe(
       'poster-kensington',
@@ -32,6 +33,8 @@ describe('pageSource', () => {
   });
   it('drops anything that is not a code', async () => {
     expect(await pageSource(Promise.resolve({ src: 'Maya Smith' }))).toBeNull();
+    expect(await pageSource(Promise.resolve({ code: 'a1b2c3d4e5f6g7h8i9j0' }))).toBeNull();
+    expect(await pageSource(Promise.resolve({ code: 'a1b2c3d4e5f6'.repeat(3) }))).toBeNull();
     expect(await pageSource()).toBeNull();
   });
 });
