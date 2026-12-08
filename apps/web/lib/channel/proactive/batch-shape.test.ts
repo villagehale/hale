@@ -460,14 +460,30 @@ describe('a weekday that only names an explicit date', () => {
   });
 });
 
-describe('a slash number is a date only with a year or a date cue', () => {
-  it.each(['9/10 parents loved this class.', 'Parents rated it 10/10.', '24/7', '1/2', '3/4'])(
-    'keeps %s',
-    (what) => {
-      const item = line({ id: 'note', what, queuedAt: QUEUED_DEC8 });
-      expect(shaped([item], DEC8)).toEqual({ send: [item], drop: [], hold: [] });
-    },
-  );
+describe('a slash number is a date only near the queue day, unless it names a year', () => {
+  it.each([
+    ['9/10 parents loved this class.', QUEUED_DEC8, DEC8],
+    ['Parents rated it 10/10.', QUEUED_DEC8, DEC8],
+    ['9/10 parents', QUEUED_DEC8, DEC8],
+    ['10/10', QUEUED_DEC8, DEC8],
+    ['24/7', QUEUED_DEC8, DEC8],
+    ['1/2', QUEUED_DEC8, DEC8],
+    ['3/4', QUEUED_DEC8, DEC8],
+    ['Ages 3/4', QUEUED_DEC8, DEC8],
+    ['50/50 raffle', QUEUED_DEC8, DEC8],
+    ['Room 2/3', QUEUED_DEC8, DEC8],
+    ['Feedback from 9/10 kids was great.', '2026-12-05T15:00:00.000Z', DEC8],
+    ['It was great by 10/10 standards.', '2026-12-05T15:00:00.000Z', DEC8],
+    ['Saturday 1/2 price', QUEUED_DEC8, DEC8],
+    [
+      'Saturday 1/2 off skate rental.',
+      '2027-06-01T14:00:00.000Z',
+      new Date('2027-06-03T14:00:00.000Z'),
+    ],
+  ] as const)('keeps %s', (what, queuedAt, now) => {
+    const item = line({ id: 'note', what, queuedAt });
+    expect(shaped([item], now)).toEqual({ send: [item], drop: [], hold: [] });
+  });
 
   it('sends a parent-asked score instead of holding it', () => {
     const item = line({

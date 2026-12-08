@@ -233,7 +233,7 @@ function parseLine(line: BatchLine, now: Date, timeZone: string, today: string):
 
 function eventDays(text: string, queuedAt: string, now: Date, timeZone: string): string[] | null {
   const prose = stripUrls(text);
-  const explicit = explicitDayKeys(prose, now, timeZone);
+  const explicit = explicitDayKeys(prose, queuedAt, now, timeZone);
   const relative = queuedAt ? relativeDayKeys(prose, queuedAt, timeZone, explicit.length > 0) : [];
   const days = [...new Set([...explicit, ...relative])];
   return days.length > 0 ? days : null;
@@ -503,10 +503,15 @@ function monthNames(): Map<string, number> {
   return map;
 }
 
-function explicitDayKeys(text: string, now: Date, timeZone: string): string[] {
+/** A yearless slash date counts only this close to the day the line was queued. */
+const SLASH_DATE_WINDOW_DAYS = 45;
+
+function explicitDayKeys(text: string, queuedAt: string, now: Date, timeZone: string): string[] {
   const folded = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const names = monthNames();
   const words = foldedWords(folded);
+  const queued = new Date(queuedAt);
+  const anchor = queuedAt && !Number.isNaN(queued.getTime()) ? queued : now;
   const found: string[] = [];
   for (let i = 0; i < words.length; i++) {
     const word = words[i] ?? '';
@@ -530,12 +535,11 @@ function explicitDayKeys(text: string, now: Date, timeZone: string): string[] {
     const key = `${match[1]}-${match[2]}-${match[3]}`;
     if (realDay(key, timeZone)) found.push(key);
   }
-  // A slash date needs a year ("12/2/2026") or a date cue on the word before it.
-  // A score, a fraction, or "24/7" is not a date.
+  // A year makes a slash pair a date. Without one, it counts only when that month
+  // and day fall within 45 days of the queue day. A score or a ratio does not.
   for (const match of folded.matchAll(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\b/g)) {
     const year = match[3] ? Number(match[3]) : null;
-    if (year === null && !slashDateCue(folded, match.index ?? 0)) continue;
-    const key = closestDay(Number(match[1]), Number(match[2]), year, now, timeZone);
+    const key = slashDay(Number(match[1]), Number(match[2]), year, anchor, timeZone);
     if (key) found.push(key);
   }
   for (const match of folded.matchAll(/(\d{4})年\s*(\d{1,2})月(\d{1,2})日/g)) {
@@ -549,32 +553,6 @@ function explicitDayKeys(text: string, now: Date, timeZone: string): string[] {
   return [...new Set(found)];
 }
 
-const SLASH_DATE_CUES = new Set(['on', 'le', 'du', 'au', 'until', 'by', 'from']);
-
-/** Short names label a slash date ("Wed 12/2"). They are not days on their own. */
-const WEEKDAY_ABBR = new Set([
-  'sun',
-  'mon',
-  'tue',
-  'wed',
-  'thu',
-  'fri',
-  'sat',
-  'dim',
-  'lun',
-  'mar',
-  'mer',
-  'jeu',
-  'ven',
-  'sam',
-]);
-
-function slashDateCue(text: string, at: number): boolean {
-  const words = text.slice(0, at).match(/[\p{L}\p{N}]+/gu);
-  const prev = words?.[words.length - 1] ?? '';
-  return SLASH_DATE_CUES.has(prev) || WEEKDAY_SUN0[prev] !== undefined || WEEKDAY_ABBR.has(prev);
-}
-
 function dayNumberIn(word: string): number | null {
   const match = /^(\d{1,2})(?:st|nd|rd|th)?$/i.exec(word);
   if (!match?.[1]) return null;
@@ -586,6 +564,20 @@ function yearNumberIn(word: string | undefined): number | null {
   if (!word || !/^\d{4}$/.test(word)) return null;
   const year = Number(word);
   return year >= 1900 && year <= 2100 ? year : null;
+}
+
+function slashDay(
+  month: number,
+  day: number,
+  year: number | null,
+  queuedAt: Date,
+  timeZone: string,
+): string | null {
+  const key = closestDay(month, day, year, queuedAt, timeZone);
+  if (!key || year !== null) return key;
+  const queueKey = dayKeyOf(queuedAt, timeZone);
+  const distance = Math.abs(dayNumber(key) - dayNumber(queueKey));
+  return distance <= SLASH_DATE_WINDOW_DAYS ? key : null;
 }
 
 function closestDay(
