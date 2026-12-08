@@ -173,7 +173,7 @@ describe('answers/[slug] route', () => {
 
   it('keeps every published guide’s words, and the FAQPage graph, byte for byte', async () => {
     expect(publishedGuideCopyDigest()).toBe(
-      '85ff788f168417f9630d3ead347333c2f1ad31a2565ea1ea25cc194b6ff399c6',
+      'f0ac019492a6a7296d6f55cdb4f65fb05fdaade94755788ae184e04023d9dc89',
     );
     for (const page of publishedAnswers) {
       const html = await render(page.slug);

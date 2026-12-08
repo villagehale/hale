@@ -496,7 +496,7 @@ describe('/fr/pricing and /zh/pricing', () => {
     'Starting Dec 1, signs them up with your ok.',
     'and we\u2019ll refund you and end the membership.',
     "and we'll refund you and end the membership.",
-    'Hale is the AI agent for family life.',
+    'Hale is an AI family agent.',
   ];
 
   it('contains none of the English FAQ sentences', () => {
@@ -516,12 +516,12 @@ describe('/fr/pricing and /zh/pricing', () => {
       if (locale === 'fr') {
         expect(visible).toContain('Les inscrit avec ton accord.');
         expect(visible).toContain("et on te rembourse et on met fin à l'abonnement.");
-        expect(visible).toContain('agent IA pour la vie de famille.');
+        expect(visible).toContain('agent IA de ta famille.');
         expect(visible).toContain('Aucune appli à télécharger.');
       } else {
         expect(visible).toContain('经你同意帮他们报名。');
         expect(visible).toContain('，我们退款并结束会员。');
-        expect(visible).toContain('Hale 是家庭生活的 AI 智能体。');
+        expect(visible).toContain('Hale 是 AI 家庭智能体。');
         expect(visible).toContain('不用下载应用。');
       }
     }

@@ -392,7 +392,7 @@ const ANSWERS: AnswerPage[] = [
       {
         heading: 'Why tantrums happen',
         body: [
-          'Siegel explains that a young child\'s "upstairs brain" — the part that handles self-control and reasoning — is still under construction, so big emotions can flood the "downstairs brain" faster than a toddler can regulate them. A tantrum is that flood, not a manipulation.',
+          'Siegel explains that a young child\'s "upstairs brain" — the part that manages self-control and reasoning — is still under construction, so big emotions can flood the "downstairs brain" faster than a toddler can regulate them. A tantrum is that flood, not a manipulation.',
           "Markham frames the parent's calm as the child's anchor: a dysregulated child cannot be calmed by a dysregulated adult. Regulating yourself first is the first move.",
         ],
       },

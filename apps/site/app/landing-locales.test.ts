@@ -36,23 +36,23 @@ describe('every locale renders the redesign', () => {
 
   it('opens on the approved H1 in each language', () => {
     expect(HTML.en).toContain('class="h1-lead"');
-    expect(HTML.en).toContain('Every family has a default parent.');
+    expect(HTML.en).toContain('An AI family agent for your home.');
     expect(HTML.en).toContain('h1-name');
-    expect(HTML.en).toContain('Now it’s Hale.');
-    expect(HTML.en).toContain('The AI agent for family life');
-    expect(HTML.en).toContain('It knows your kids, finds what fits');
+    expect(HTML.en).toContain('You say yes.');
+    expect(HTML.en).toContain('An AI family agent');
+    expect(HTML.en).toContain('Hale finds what fits, you say yes');
     expect(HTML.en).toContain('From \u201cwe should\u201d to \u201cwe\u2019re in.\u201d');
     expect(HTML.en).not.toContain('From \u201cwe should\u201d<br/>');
     expect(HTML.en).toContain('Library playgroup');
-    expect(rd(HTML.fr)).toContain('Chaque famille a un parent par défaut.');
-    expect(rd(HTML.fr)).toContain('Maintenant, c’est Hale.');
-    expect(rd(HTML.fr)).toContain('Il connaît tes enfants');
+    expect(rd(HTML.fr)).toContain('Un agent IA pour ta famille, chez toi.');
+    expect(rd(HTML.fr)).toContain('Maintenant, tu dis oui.');
+    expect(rd(HTML.fr)).toContain('Hale remplit l’inscription');
     expect(rd(HTML.fr)).toContain('De « on devrait »');
     expect(rd(HTML.fr)).toContain('à « on y va ».');
     expect(rd(HTML.fr)).not.toContain('From \u201cwe should\u201d');
-    expect(rd(HTML.zh)).toContain('每个家庭都有一位默认家长。');
-    expect(rd(HTML.zh)).toContain('现在是 Hale。');
-    expect(rd(HTML.zh)).toContain('它了解你家的孩子');
+    expect(rd(HTML.zh)).toContain('家庭智能体，就在你们家里。');
+    expect(rd(HTML.zh)).toContain('你说可以就行。');
+    expect(rd(HTML.zh)).toContain('填好报名');
     expect(rd(HTML.zh)).toContain('从“改天吧”');
     expect(rd(HTML.zh)).toContain('到“就这么定了”。');
     expect(rd(HTML.zh)).not.toContain('From \u201cwe should\u201d');
@@ -71,7 +71,7 @@ describe('every locale renders the redesign', () => {
 
   it('keeps the FR and ZH hero and sign-up lines on the English promise', () => {
     const fr = rd(HTML.fr);
-    expect(fr).toContain('Il connaît tes enfants');
+    expect(fr).toContain('Hale remplit l’inscription');
     expect(fr).toContain('Les inscrit.');
     expect(fr).toContain('Hale apprend à connaître ta famille et les garde, saison après saison.');
     expect(fr).toContain('Il surveille plus à la fois.');
@@ -82,7 +82,7 @@ describe('every locale renders the redesign', () => {
     expect(rd(HTML.en)).not.toContain('Every kid, caregivers included');
     expect(rd(HTML.en)).not.toContain('For the whole crew');
     const zh = rd(HTML.zh);
-    expect(zh).toContain('它了解你家的孩子');
+    expect(zh).toContain('填好报名');
     expect(zh).toContain('帮他们报名。');
     expect(zh).toContain('Hale 会慢慢了解你家，一季一季都记着。');
     expect(zh).toContain('它同时盯得更多。');

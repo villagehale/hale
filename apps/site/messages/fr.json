@@ -6,10 +6,10 @@
     "notFoundTitle": "Page introuvable · Hale"
   },
   "HomeMeta": {
-    "title": "Hale: Chaque famille a un parent par défaut. Maintenant, c’est Hale.",
-    "description": "Hale est l’agent IA pour la vie de famille. Il connaît tes enfants, trouve ce qui leur va, les inscrit avec ton accord, et s’occupe de l’horaire, des trajets et des autres parents.",
-    "ogDescription": "Il connaît tes enfants, trouve ce qui leur va, les inscrit avec ton accord, et s’occupe de l’horaire, des trajets et des autres parents.",
-    "twitterDescription": "Il connaît tes enfants, trouve ce qui leur va, les inscrit avec ton accord, et s’occupe de l’horaire, des trajets et des autres parents."
+    "title": "Hale: Un agent IA pour ta famille, chez toi. Maintenant, tu dis oui.",
+    "description": "Hale est l’agent IA de ta famille. Hale trouve ce qui convient, tu dis oui, Hale remplit l’inscription et la met à ton calendrier; tu n’as qu’à payer.",
+    "ogDescription": "Hale trouve ce qui convient, tu dis oui, Hale remplit l’inscription et la met à ton calendrier; tu n’as qu’à payer.",
+    "twitterDescription": "Hale trouve ce qui convient, tu dis oui, Hale remplit l’inscription et la met à ton calendrier; tu n’as qu’à payer."
   },
   "Header": {
     "navPricing": "Tarifs",
@@ -18,7 +18,7 @@
     "signIn": "Se connecter"
   },
   "Footer": {
-    "blurb": "Hale est l’agent IA pour la vie de famille. Il connaît tes enfants, trouve ce qui leur va, les inscrit avec ton accord, et s’occupe de l’horaire, des trajets et des autres parents.",
+    "blurb": "Hale est l’agent IA de ta famille. Hale trouve ce qui convient, tu dis oui, Hale remplit l’inscription et la met à ton calendrier; tu n’as qu’à payer.",
     "pronunciationPrefix": "Hale",
     "pronunciation": "/HAH-leh/",
     "pronunciationSuffix": "— hawaïen pour « maison ».",
@@ -62,12 +62,12 @@
   },
   "About": {
     "metaTitle": "À propos · Hale",
-    "metaDescription": "Hale est l’agent IA pour la vie de famille. Il connaît tes enfants, trouve ce qui leur va, les inscrit avec ton accord, et s’occupe de l’horaire, des trajets et des autres parents. Pour les parents aux États-Unis et au Canada. Créée par Barton Dong et Eugene Song chez Village Hale Technologies Inc."
+    "metaDescription": "Hale est l’agent IA de ta famille. Hale trouve ce qui convient, tu dis oui, Hale remplit l’inscription et la met à ton calendrier; tu n’as qu’à payer. Pour les parents aux États-Unis et au Canada. Créée par Barton Dong et Eugene Song chez Village Hale Technologies Inc."
   },
   "Pricing": {
     "noCharge": "Aucun montant n’a été débité.",
     "metaTitle": "Tarifs · Hale",
-    "metaDescription": "Hale est l’agent IA pour la vie de famille. Il connaît tes enfants, trouve ce qui leur va, les inscrit avec ton accord, et s’occupe de l’horaire, des trajets et des autres parents."
+    "metaDescription": "Hale est l’agent IA de ta famille. Hale trouve ce qui convient, tu dis oui, Hale remplit l’inscription et la met à ton calendrier; tu n’as qu’à payer."
   },
   "Contact": {
     "metaTitle": "Contact · Hale",
@@ -173,11 +173,11 @@
   },
   "Text": {
     "metaTitle": "Texter Hale",
-    "metaDescription": "Hale est l’agent IA pour la vie de famille. Il connaît tes enfants, trouve ce qui leur va, les inscrit avec ton accord, et s’occupe de l’horaire, des trajets et des autres parents."
+    "metaDescription": "Hale est l’agent IA de ta famille. Hale trouve ce qui convient, tu dis oui, Hale remplit l’inscription et la met à ton calendrier; tu n’as qu’à payer."
   },
   "Jsonld": {
-    "orgDescription": "Hale est l’agent IA pour la vie de famille. Il connaît tes enfants, trouve ce qui leur va, les inscrit avec ton accord, et s’occupe de l’horaire, des trajets et des autres parents.",
-    "appDescription": "Hale est l’agent IA pour la vie de famille. Il connaît tes enfants, trouve ce qui leur va, les inscrit avec ton accord, et s’occupe de l’horaire, des trajets et des autres parents."
+    "orgDescription": "Hale est l’agent IA de ta famille. Hale trouve ce qui convient, tu dis oui, Hale remplit l’inscription et la met à ton calendrier; tu n’as qu’à payer.",
+    "appDescription": "Hale est l’agent IA de ta famille. Hale trouve ce qui convient, tu dis oui, Hale remplit l’inscription et la met à ton calendrier; tu n’as qu’à payer."
   },
   "Rd": {
     "0–11 months": "0–11 mois",
@@ -234,7 +234,7 @@
     "Can’t do Tuesday pickup this week 😩": "Je peux pas aller les chercher mardi 😩",
     "Classes at community centres, from toddler gym to art and dance.": "Des cours au centre communautaire, du gym des tout-petits aux arts et à la danse.",
     "Climbing gym · 2:00 PM": "Gym d’escalade · 14 h",
-    "Climbing gym! Booked Sat the 14th at 2": "Gym d’escalade! J’ai réservé samedi le 14 à 14 h",
+    "Climbing gym! Set for Sat the 14th at 2": "Gym d’escalade! C’est samedi le 14 à 14 h",
     "Coming soon": "Bientôt disponible",
     "Contact": "Contact",
     "Copied": "Copié",
@@ -483,12 +483,12 @@
     "Will Hale tell me if a class is any good?": "Hale va me dire si un cours est bon?",
     "With your co-parent or crew": "Avec l’autre parent ou la gang",
     "Works in your group chats": "Dans tes groupes texto",
-    "The AI agent for family life": "L’agent IA pour la vie de famille",
-    "Every family has a default parent.": "Chaque famille a un parent par défaut.",
-    "Now it’s Hale.": "Maintenant, c’est Hale.",
-    "Every family has a default parent. Now it’s Hale.": "Chaque famille a un parent par défaut. Maintenant, c’est Hale.",
-    "It knows your kids, finds what fits, signs them up with your ok, and handles the schedule, the driving and the other parents. Text it one-on-one or add it to a group chat.": "Il connaît tes enfants, trouve ce qui leur va, les inscrit avec ton accord, et s’occupe de l’horaire, des trajets et des autres parents. Texte-le en tête-à-tête, ou ajoute-le à un groupe.",
-    "Hale is the AI agent for family life. It knows your kids, finds what fits, signs them up with your ok, and handles the schedule, the driving and the other parents.": "Hale est l’agent IA pour la vie de famille. Il connaît tes enfants, trouve ce qui leur va, les inscrit avec ton accord, et s’occupe de l’horaire, des trajets et des autres parents.",
+    "An AI family agent": "L’agent IA de ta famille",
+    "An AI family agent for your home.": "Un agent IA pour ta famille, chez toi.",
+    "You say yes.": "Maintenant, tu dis oui.",
+    "An AI family agent for your home. You say yes.": "Un agent IA pour ta famille, chez toi. Maintenant, tu dis oui.",
+    "Hale finds what fits, you say yes, Hale fills in the registration and puts it on your calendar; you tap to pay. Text it one-on-one or add it to a group chat.": "Hale trouve ce qui convient, tu dis oui, Hale remplit l’inscription et la met à ton calendrier; tu n’as qu’à payer. Texte-le en tête-à-tête, ou ajoute-le à un groupe.",
+    "Hale is an AI family agent. Hale finds what fits, you say yes, Hale fills in the registration and puts it on your calendar; you tap to pay.": "Hale est l’agent IA de ta famille. Hale trouve ce qui convient, tu dis oui, Hale remplit l’inscription et la met à ton calendrier; tu n’as qu’à payer.",
     "Sign-ups done for you, when you say yes": "Inscriptions faites pour toi, quand tu dis oui",
     "Help with sign-ups": "De l’aide pour les inscriptions",
     "Yes. Start a group with Hale and whoever shares the load: your co-parent, the carpool, other parents from the class. Ask in the chat and Hale answers there.": "Oui. Pars un groupe avec Hale et ceux qui partagent la charge : l’autre parent, le covoiturage, d’autres parents du cours. Demande dans le groupe et Hale répond là.",
@@ -542,11 +542,9 @@
     "It finds it, signs them up, and sorts it out.": "Il le trouve, les inscrit, et s’arrange.",
     "The same job, in the thread you already have.": "Le même travail, dans le fil que tu as déjà.",
     "From your email": "Depuis ton courriel",
-    "Knows what’s booked and picks up dates from school and rec emails.": "Il sait ce qui est pris et relève les dates dans les courriels de l’école et des loisirs.",
     "Fall programs": "Programmes d’automne",
     "Tuesday · 7:00 a.m.": "Mardi · 7 h",
     "Each kid": "Chaque enfant",
-    "Each kid’s age, what they like, and what’s already booked.": "L’âge de chaque enfant, ce qu’il aime, et ce qui est déjà pris.",
     "Here’s what I know so far.": "Voici ce que je sais pour l’instant.",
     "Mia loves swimming. Theo is 3.": "Mia aime la natation. Theo a 3 ans.",
     "Got it. I’ll use that when I find what fits.": "Compris. Je m’en sers quand je trouve ce qui convient.",
@@ -591,7 +589,7 @@
     "Hale finds real classes and plans near you for your kids' ages, and gets the group chat to a yes.": "Hale trouve de vraies activités près de chez vous pour l'âge de vos enfants, et amène le groupe à un oui.",
     "Every parent should have someone who knows the family. Across every stage of childhood, from the first months to almost grown.": "Chaque parent devrait avoir quelqu’un qui connaît la famille. À chaque étape de l’enfance, des premiers mois à presque adulte.",
     "From the first months to almost grown, not one season or one app.": "Des premiers mois jusqu’à presque adultes, pas une seule saison ni une seule appli.",
-    "Parent-built in Toronto.": "Fait par des parents, à Toronto.",
+    "Parent-built, for families.": "Fait par des parents, pour toi.",
     "Remembers your family, season to season": "Se souvient de ta famille, saison après saison.",
     "Max searches deeper and watches more spots and signups at once. Unlimited chat, on your own or in a group, up to 30 texts an hour on one number, 30 answers an hour in a group, and 20 full replies an hour per parent.": "Max cherche plus en profondeur et surveille plus de places et d’inscriptions à la fois. Textos illimités, pour toi ou dans un groupe : jusqu’à 30 textos l’heure pour un numéro, 30 réponses l’heure dans un groupe, et 20 réponses complètes l’heure par parent.",
     "One plan, everyone on it": "Un plan, tout le monde dessus.",
@@ -625,7 +623,6 @@
     "The winter concert": "Le concert d’hiver",
     "For every one of them": "Pour chacun d’entre eux",
     "Knows the family": "Connaît la famille",
-    "Each kid’s age, what they like, and what’s already booked. One text can fix any of it.": "L’âge de chaque enfant, ce qu’il aime, et ce qui est déjà pris. Un texto peut tout corriger.",
     "Here’s what I know so far about them.": "Voici ce que je sais d’eux pour l’instant.",
     "Got it. I’ll use that when I find what fits, and when I sort the week.": "Compris. Je m’en sers pour trouver ce qui convient, et pour arranger la semaine.",
     "Knows the family so far": "Connaît la famille, pour l’instant",
@@ -659,7 +656,7 @@
     "Swim, camps, drop-ins, the library down the street. Picked for their ages, from the places that run them. Near you.": "Natation, camps, activités libres, la bibliothèque au bout de la rue. Choisi pour leur âge, là où ça se passe. Près de toi.",
     "With your ok, Hale signs them up when you say yes, and you still pay. Near you.": "Avec ton accord, Hale les inscrit quand tu dis oui, et c’est toi qui paies. Près de toi.",
     "It reads school and rec mail and keeps dates that moved. Near you.": "Il lit les courriels de l’école et des loisirs, et il garde les dates qui bougent. Près de toi.",
-    "Each kid’s age, what they like, and what’s already booked. One text can fix any of it. Near you.": "L’âge de chaque enfant, ce qu’il aime, et ce qui est déjà pris. Un texto peut tout corriger. Près de toi.",
+    "Each kid’s age, what they like, and what’s already planned. One text can fix any of it. Near you.": "L’âge de chaque enfant, ce qu’il aime, et ce qui est déjà prévu. Un texto peut tout corriger. Près de toi.",
     "Keeps them, season to season": "Les garde, saison après saison",
     "Searches deeper and watches more spots and signups at once.": "Cherche plus en profondeur et surveille plus de places et d’inscriptions à la fois.",
     "We should": "On devrait",

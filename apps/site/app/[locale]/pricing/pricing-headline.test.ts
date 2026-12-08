@@ -72,10 +72,10 @@ afterEach(() => {
 
 describe('a visit of the pricing page', () => {
   it.each([
-    ['/pricing', 'CA', 'Hale for the mental load. Max is $99/yr.'],
-    ['/pricing', 'US', 'Hale for the mental load. Max is $79/yr.'],
-    ['/pricing/', 'CA', 'Hale for the mental load. Max is $99/yr.'],
-    ['/fr/pricing', 'CA', 'Hale pour la charge mentale. Max à 99 $/an.'],
+    ['/pricing', 'CA', 'You say yes, Hale signs up. Max is $99/yr.'],
+    ['/pricing', 'US', 'You say yes, Hale signs up. Max is $79/yr.'],
+    ['/pricing/', 'CA', 'You say yes, Hale signs up. Max is $99/yr.'],
+    ['/fr/pricing', 'CA', 'Tu dis oui, Hale inscrit. Max à 99 $/an.'],
   ])('%s from %s reads the headline PostHog drew, asked once', async (path, country, line) => {
     expect(await heading(SALE, { path, country })).toBe(line);
     expect(asked).toEqual(['https://us.i.posthog.com/flags/?v=2']);
@@ -132,10 +132,10 @@ describe('a Preview review link', () => {
   });
 
   it.each([
-    ['/pricing?pricing_headline=mental_load', 'CA', 'Hale for the mental load. Max is $99/yr.'],
-    ['/pricing?pricing_headline=mental_load', 'US', 'Hale for the mental load. Max is $79/yr.'],
-    ['/fr/pricing?pricing_headline=mental_load', 'CA', 'Hale pour la charge mentale. Max à 99 $/an.'],
-    ['/zh/pricing?pricing_headline=mental_load', 'CA', '家庭的心力负担，交给 Hale。Max 每年 $99。'],
+    ['/pricing?pricing_headline=mental_load', 'CA', 'You say yes, Hale signs up. Max is $99/yr.'],
+    ['/pricing?pricing_headline=mental_load', 'US', 'You say yes, Hale signs up. Max is $79/yr.'],
+    ['/fr/pricing?pricing_headline=mental_load', 'CA', 'Tu dis oui, Hale inscrit. Max à 99 $/an.'],
+    ['/zh/pricing?pricing_headline=mental_load', 'CA', '你说可以，Hale 帮你报名。Max 每年 $99。'],
     ['/pricing?pricing_headline=control', 'CA', 'Holiday Sale: Max for $99/yr.'],
     ['/zh/pricing?pricing_headline=control', 'CA', '节日特惠：Max 每年 $99。'],
   ])('%s from %s shows that headline and does not ask PostHog', async (path, country, line) => {

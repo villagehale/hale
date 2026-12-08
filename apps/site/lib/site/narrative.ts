@@ -1,11 +1,14 @@
 /**
  * Approved site copy. The homepage headline, the line under it, and the
- * one-liner are three different sentences. The older headline stays only as
- * the group-chat section heading. The homepage share card paints H1. Pillar
- * titles stay the 11-23 names.
+ * one-liner are three different sentences. The homepage share card paints H1.
+ * Pillar titles stay the 11-23 names.
  */
 
-export const H1 = "Every family has a default parent. Now it’s Hale.";
+export const H1_LEAD = 'An AI family agent for your home.';
+
+export const H1_BRUSH = 'You say yes.';
+
+export const H1 = `${H1_LEAD} ${H1_BRUSH}`;
 
 export const PAGE_TITLE = `Hale: ${H1}`;
 
@@ -15,13 +18,12 @@ export const PAGE_TITLE = `Hale: ${H1}`;
  * the page.
  */
 export const HERO_SHARE =
-  'It knows your kids, finds what fits, signs them up with your ok, and handles the schedule, the driving and the other parents.';
+  'Hale finds what fits, you say yes, Hale fills in the registration and puts it on your calendar; you tap to pay.';
 
 /** The line under the homepage H1. Longer than the one-liner, and not the search snippet. */
 export const HERO_SUB = `${HERO_SHARE} Text it one-on-one or add it to a group chat.`;
 
-export const ONE_LINER =
-  'Hale is the AI agent for family life. It knows your kids, finds what fits, signs them up with your ok, and handles the schedule, the driving and the other parents.';
+export const ONE_LINER = `Hale is an AI family agent. ${HERO_SHARE}`;
 
 /** Mission quote with the retired plate clause removed. The age span stays. */
 export const MISSION =

@@ -284,9 +284,9 @@ export function pricingHeadlines(
 
 function mentalLoadMaxHeadline(locale: Locale, saleLabel: string): string {
   const price = promoPriceLabel(locale, saleLabel);
-  if (locale === 'fr') return `Hale pour la charge mentale. Max à ${price}.`;
-  if (locale === 'zh') return `家庭的心力负担，交给 Hale。Max ${price}。`;
-  return `Hale for the mental load. Max is ${price}.`;
+  if (locale === 'fr') return `Tu dis oui, Hale inscrit. Max à ${price}.`;
+  if (locale === 'zh') return `你说可以，Hale 帮你报名。Max ${price}。`;
+  return `You say yes, Hale signs up. Max is ${price}.`;
 }
 
 export function holidayCloseSub(locale: Locale, plusLabel: string): string {

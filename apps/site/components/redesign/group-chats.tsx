@@ -100,7 +100,7 @@ export function groupChatSlides(locale: Locale, framed: boolean): ReactNode[] {
             <div className="im-who">Dana</div>
             <span className="im-pic im-mono">D</span>
             <TypingBubble />
-            <div className="im-b in tail">{t('Climbing gym! Booked Sat the 14th at 2')}</div>
+            <div className="im-b in tail">{t('Climbing gym! Set for Sat the 14th at 2')}</div>
           </div>
         </>,
         <span className="hs-did" {...step('3')}>
