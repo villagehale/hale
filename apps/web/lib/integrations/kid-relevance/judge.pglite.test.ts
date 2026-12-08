@@ -124,6 +124,8 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
+  process.env.FIRST_PASS_HYBRID_ENABLED = undefined;
+  process.env.FIRST_PASS_ESCALATION_ROUTE = undefined;
   process.env.APP_ENCRYPTION_KEY = INPUT_KEY;
   process.env.HALE_LLM_NO_STREAM = '1';
   const family = await seedFamily(db.database);

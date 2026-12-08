@@ -116,6 +116,27 @@ describe('evaluateJevChoice', () => {
     ).rejects.toThrow(ProviderClearanceError);
     expect(injected).not.toHaveBeenCalled();
   });
+
+  it('aborts when timeoutMs elapses', async () => {
+    const fetch = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      return new Promise<Response>((_resolve, reject) => {
+        const signal = init?.signal;
+        if (signal?.aborted) {
+          reject(signal.reason);
+          return;
+        }
+        signal?.addEventListener('abort', () => reject(signal.reason));
+      });
+    });
+    await expect(
+      evaluateJevChoice(ARGS, await parentTextClearance(), {
+        apiKey: 'test',
+        fetch,
+        timeoutMs: 30,
+      }),
+    ).rejects.toThrow();
+    expect(globalHosts).toEqual([]);
+  });
 });
 
 describe('meetsJevConfidence', () => {

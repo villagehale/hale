@@ -131,6 +131,8 @@ const NOT_IN_EXPORT: Record<string, string> = {
   kid_interests: 'unreviewed',
   kid_passport_profiles: 'unreviewed',
   kid_relevance_verdicts: 'unreviewed',
+  kid_relevance_first_pass_decisions:
+    'first-pass decision accounting for a verdict already stored on kid_relevance_verdicts: a label, a model, a confidence and the connector id; no title, place, sender or body',
   linq_group_experience:
     'live RSVP/time/link/mail/private-question keys for one chat; the lines themselves are on exported channel_messages',
   linq_group_carpools: 'unreviewed',
