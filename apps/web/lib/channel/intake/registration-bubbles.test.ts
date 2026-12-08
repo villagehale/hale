@@ -5,7 +5,9 @@ import {
   REGISTRATION_PROSE_BUBBLE_MAX,
   longestRegistrationProse,
   registrationBubbles,
+  registrationLinesAlreadySent,
   registrationUrlSharesProse,
+  restatesRegistrationOpening,
 } from './registration-bubbles';
 
 const PAGE =
@@ -50,6 +52,35 @@ describe('registration bubbles', () => {
     expect(skill).toContain('may be longer than 80 characters');
     expect(skill).toContain('its own bubble');
     expect(skill).toContain('facts.alreadySent');
-    expect(skill).toContain('move forward');
+    expect(skill).toContain('hard constraint');
+    expect(skill).toContain('Answer forward');
+  });
+
+  it('treats a second opening that still says the date as a restatement', () => {
+    const turn2 = 'Toronto Winter 2027 opened Tue Dec 8 at 7 a.m. for Toronto and East York.';
+    const repeated = registrationBubbles(`${turn2} ${PAGE}`, [PAGE]);
+    expect(restatesRegistrationOpening(repeated, turn2, '', [PAGE])).toBe(true);
+    const paraphrased = registrationBubbles(
+      `Toronto Winter 2027 registration opened Tue Dec 8 at 7 a.m. for Toronto and East York.\n${PAGE}`,
+      [PAGE],
+    );
+    expect(restatesRegistrationOpening(paraphrased, turn2, '', [PAGE])).toBe(true);
+    const forward = registrationBubbles(`The page is the next step.\n${PAGE}`, [PAGE]);
+    expect(restatesRegistrationOpening(forward, turn2, '', [PAGE])).toBe(false);
+  });
+
+  it('keeps the hello out of the lines a second opening must not restate', () => {
+    expect(
+      registrationLinesAlreadySent([
+        { direction: 'out', body: "Hi, I'm Hale." },
+        {
+          direction: 'out',
+          body: 'Toronto Winter 2027 opened Tue Dec 8 at 7 a.m. for Toronto and East York.',
+          registration: true,
+        },
+        { direction: 'out', body: PAGE, registration: true },
+        { direction: 'in', body: 'when does registration open?' },
+      ]),
+    ).toBe(`Toronto Winter 2027 opened Tue Dec 8 at 7 a.m. for Toronto and East York.\n${PAGE}`);
   });
 });

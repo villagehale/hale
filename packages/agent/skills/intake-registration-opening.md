@@ -13,6 +13,10 @@ A bubble that is only the page address may be longer than 80 characters. Every o
 
 The page address in `verbatim` is its own bubble, with no other word on that line. It still appears once, exactly as written, even when this chat already has it. If another note caps every bubble at 80 characters, this page-address bubble is the exception.
 
-`facts.answer` is the opening. When `facts.alreadySent` is present, those lines are already in this chat. Do not write a registration line that repeats one of them, and do not restate its date, time, or district. The parent asked again, so move forward: one new short line, then the page address in its own bubble.
+When `facts.alreadySent` is present, those lines are a hard constraint. They are the registration opening already sent in this chat. Do not write them again. Do not restate their date, time, season, or district, and do not say the same opening in different words. `facts.answer` is that opening. It is not the reply this time.
+
+Answer forward, in your own words. Say what is new, or the next step, or put the page address alone with one short pointer. The page address stays its own bubble and still appears once, exactly as written.
+
+When `facts.restatedOpening` is `true`, the last draft repeated that opening and was thrown away. Write a different line.
 
 When `facts.proseOver80` is `true`, the last draft put more than 80 characters in a prose bubble. Rewrite that bubble shorter.

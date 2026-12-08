@@ -115,6 +115,11 @@ export interface TranscriptEntry {
    * first-reply sweep follow up: an unmarked text is never assumed to be owed.
    */
   unsent?: boolean;
+  /**
+   * OUTBOUND only: this bubble was the registration opening, not the hello or a
+   * later ask. A second opening reads these lines and must not restate them.
+   */
+  registration?: boolean;
 }
 
 interface IntakeData {

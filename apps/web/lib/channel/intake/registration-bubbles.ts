@@ -66,6 +66,109 @@ export function registrationUrlSharesProse(
   );
 }
 
+const OPENING_RUN = 6;
+
+function isPageLine(line: string, urls: readonly string[]): boolean {
+  const trimmed = line.trim();
+  if (urls.includes(trimmed)) return true;
+  return trimmed.includes('://') && !trimmed.includes(' ');
+}
+
+function token(raw: string): string {
+  let text = raw;
+  while (
+    text.endsWith('.') ||
+    text.endsWith(',') ||
+    text.endsWith(':') ||
+    text.endsWith(';') ||
+    text.endsWith('!') ||
+    text.endsWith('?')
+  ) {
+    text = text.slice(0, -1);
+  }
+  return text.toLowerCase();
+}
+
+function tokens(text: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  for (const ch of text) {
+    if (ch === ' ' || ch === '\n' || ch === '\t' || ch === '\r') {
+      if (cur) out.push(token(cur));
+      cur = '';
+      continue;
+    }
+    cur += ch;
+  }
+  if (cur) out.push(token(cur));
+  return out.filter((part) => part.length > 0);
+}
+
+function runAt(hay: readonly string[], needle: readonly string[]): boolean {
+  if (needle.length === 0 || hay.length < needle.length) return false;
+  for (let start = 0; start + needle.length <= hay.length; start += 1) {
+    let same = true;
+    for (let at = 0; at < needle.length; at += 1) {
+      if (hay[start + at] !== needle[at]) {
+        same = false;
+        break;
+      }
+    }
+    if (same) return true;
+  }
+  return false;
+}
+
+function lineRepeats(prose: readonly string[], line: string): boolean {
+  const needle = tokens(line);
+  if (needle.length === 0) return false;
+  const width = Math.min(OPENING_RUN, needle.length);
+  for (const bubble of prose) {
+    const hay = tokens(bubble);
+    if (needle.length < OPENING_RUN) {
+      if (runAt(hay, needle)) return true;
+      continue;
+    }
+    for (let start = 0; start + width <= needle.length; start += 1) {
+      if (runAt(hay, needle.slice(start, start + width))) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * The opening was already sent. A draft restates it when its prose still carries
+ * that line, or a run of it, including the sentence the page handed the writer.
+ * A bubble that is only the page address does not restate anything.
+ */
+export function restatesRegistrationOpening(
+  bubbles: readonly string[],
+  alreadySent: string,
+  sentence: string,
+  urls: readonly string[],
+): boolean {
+  const prose = bubbles
+    .map((bubble) => bubble.trim())
+    .filter((bubble) => bubble.length > 0 && !isPageLine(bubble, urls));
+  if (prose.length === 0) return false;
+  const forbidden = [...alreadySent.split('\n'), ...sentence.split('\n')]
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !isPageLine(line, urls));
+  return forbidden.some((line) => lineRepeats(prose, line));
+}
+
+/** Registration bubbles already in this chat. The hello and later asks are not these. */
+export function registrationLinesAlreadySent(
+  lines: readonly { direction: 'in' | 'out'; body: string; registration?: boolean }[],
+): string | undefined {
+  const kept = lines.flatMap((line) => {
+    if (line.direction !== 'out' || line.registration !== true) return [];
+    const body = line.body.trim();
+    return body.length > 0 ? [body] : [];
+  });
+  return kept.length > 0 ? kept.join('\n') : undefined;
+}
+
 /** The longest bubble that is not only a handed page address. */
 export function longestRegistrationProse(
   bubbles: readonly string[],
