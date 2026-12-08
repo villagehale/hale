@@ -118,6 +118,15 @@ Rollback is setting the affected flag to `current` and redeploying/restarting th
 JEV and DeepSeek require `AI_GATEWAY_API_KEY`. Candidate failures retry the current model
 except memory inference, whose tool loop is not retried because that could duplicate writes.
 
+`FIRST_PASS_HYBRID_ENABLED` (exact `true`, default off, env-only) is separate from those
+switches. On, the Gmail and Calendar kid judge asks Jev first and escalates to Haiku 5.5
+through the AI Gateway when the top class is under 0.5. `FIRST_PASS_ESCALATION_ROUTE` can
+move that Haiku call to `bedrock:<model>`; a direct Anthropic provider is rejected.
+Rollback is unsetting the flag, or setting anything except exact `true`, and redeploying
+apps/web. Jev and gateway Haiku need `AI_GATEWAY_API_KEY`. Provider clearance still refuses
+Google-derived content, so those model calls do not run until that allowlist merges. With
+the flag on before then, only the known-miss denylist is new.
+
 ---
 
 ## First-time provisioning

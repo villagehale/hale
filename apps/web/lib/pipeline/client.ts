@@ -118,6 +118,7 @@ const BACKGROUND_STAGES: ReadonlySet<HaleStage> = new Set<HaleStage>([
   'intake_extract',
   'inbound_screen',
   'classify_event',
+  'kid_relevance',
   'claim_read',
   'retention',
   'discovery',
@@ -215,6 +216,74 @@ export function budgetedAiGateway(
       scope: 'runtime',
     }),
     trace,
+  );
+}
+
+/** Haiku for the kid-relevance first pass. One attempt, 12s, then the current judge. */
+export const FIRST_PASS_HAIKU_BUDGET = { timeout: 12_000, maxRetries: 0 } as const;
+
+const FIRST_PASS_ESCALATION_DEFAULT = 'gateway:anthropic/claude-haiku-5.5';
+
+function nonempty(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : undefined;
+}
+
+/**
+ * Escalation route for the kid-relevance first pass. Gateway by default.
+ * `FIRST_PASS_ESCALATION_ROUTE` may name gateway or bedrock. A direct Anthropic
+ * provider is rejected: this path does not use an Anthropic key.
+ */
+export function firstPassEscalationRoute(env: Record<string, string | undefined> = process.env): {
+  provider: 'gateway' | 'bedrock';
+  model: string;
+  spec: string;
+} {
+  const spec = nonempty(env.FIRST_PASS_ESCALATION_ROUTE) ?? FIRST_PASS_ESCALATION_DEFAULT;
+  const colon = spec.indexOf(':');
+  const provider = (colon === -1 ? spec : spec.slice(0, colon)).trim().toLowerCase();
+  const model = colon === -1 ? '' : spec.slice(colon + 1).trim();
+  if (provider !== 'gateway' && provider !== 'bedrock') {
+    throw new Error('FIRST_PASS_ESCALATION_ROUTE must be gateway or bedrock');
+  }
+  if (!model) throw new Error('FIRST_PASS_ESCALATION_ROUTE is missing a model id');
+  return { provider, model, spec: `${provider}:${model}` };
+}
+
+/**
+ * Haiku 5.5 for the first pass, on the AI Gateway unless the route says bedrock.
+ * A minted clearance is required (rule #1). The route is pinned on the env this
+ * client reads, so a preview Gemini default cannot take the call. The gateway
+ * key is copied onto that env: the router reads `AI_GATEWAY_API_KEY` only.
+ */
+export function budgetedFirstPassEscalation(
+  clearance: NonGoogleClearance,
+  trace: { stage?: HaleStage } = {},
+): Anthropic {
+  assertClearance(clearance);
+  const route = firstPassEscalationRoute();
+  const gatewayKey =
+    nonempty(process.env.AI_GATEWAY_API_KEY) ??
+    nonempty(process.env.VERCEL_KEY) ??
+    nonempty(process.env.JEV_KEY);
+  if (route.provider === 'gateway' && !gatewayKey) {
+    throw new Error('AI_GATEWAY_API_KEY is not set');
+  }
+  const env = {
+    ...process.env,
+    MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: route.spec,
+    ...(route.provider === 'gateway' && gatewayKey ? { AI_GATEWAY_API_KEY: gatewayKey } : {}),
+  };
+  return traceAnthropic(
+    createRoutedClient({
+      taskClass: 'background_classify_extract',
+      ...(route.provider === 'gateway' && gatewayKey ? { apiKey: gatewayKey } : {}),
+      timeout: FIRST_PASS_HAIKU_BUDGET.timeout,
+      maxRetries: FIRST_PASS_HAIKU_BUDGET.maxRetries,
+      scope: 'runtime',
+      env,
+    }) as Anthropic,
+    { stage: trace.stage },
   );
 }
 

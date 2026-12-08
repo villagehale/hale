@@ -1,0 +1,150 @@
+import { pickLane } from '@hale/agent';
+import type { Database } from '@hale/db';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { JEV_MODEL } from '~/lib/pipeline/jev';
+import { clearForNonAnthropic } from '~/lib/pipeline/provider-clearance';
+import { firstPassHybridEnabled } from './flag';
+import { hybridPassPredicate, runFirstPass, withDeadline, writeFirstPassDecisions } from './hybrid';
+import type { KidRelevanceItem, KidSkillInput } from './skill-contract';
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  process.env.FIRST_PASS_HYBRID_ENABLED = undefined;
+});
+
+const item = (title: string, source: KidRelevanceItem['source'] = 'gmail'): KidRelevanceItem => ({
+  ref: 'a',
+  source,
+  integrationId: null,
+  itemKey: 'key-a',
+  title,
+  startsAt: null,
+  place: null,
+  sender: null,
+});
+
+describe('withDeadline', () => {
+  it('returns work that finishes inside the deadline', async () => {
+    await expect(withDeadline(Promise.resolve('ok'), 2_000)).resolves.toBe('ok');
+  });
+
+  it('rejects when the work outlasts the deadline', async () => {
+    vi.useFakeTimers();
+    const pending = withDeadline(new Promise(() => {}), 2_000);
+    const expectation = expect(pending).rejects.toThrow(/timed out after 2000ms/);
+    await vi.advanceTimersByTimeAsync(2_000);
+    await expectation;
+  });
+});
+
+describe('hybridPassPredicate', () => {
+  const gmail = item('Wren swim');
+  const bare = item('Registration confirmed');
+  const group = item('Wren soccer', 'group');
+
+  it('stays off the hybrid pass, and does not ask clearance, when the flag is off', async () => {
+    expect(firstPassHybridEnabled()).toBe(false);
+    const clear = vi.fn();
+    const pass = await hybridPassPredicate([gmail, bare], clear);
+    expect(pass(gmail)).toBe(false);
+    expect(pass(bare)).toBe(false);
+    expect(clear).not.toHaveBeenCalled();
+  });
+
+  it('keeps a known miss when clearance refuses, and a google item only when it allows', async () => {
+    vi.stubEnv('FIRST_PASS_HYBRID_ENABLED', 'true');
+    const refused = vi.fn(async () => ({ refused: 'google_derived_input' as const }));
+    const blocked = await hybridPassPredicate([gmail, bare, group], refused);
+    expect(blocked(gmail)).toBe(false);
+    expect(blocked(group)).toBe(false);
+    expect(blocked(bare)).toBe(true);
+    expect(refused).toHaveBeenCalledOnce();
+
+    const allowed = vi.fn((stage: string) => clearForNonAnthropic({ kind: 'parent_text' }, stage));
+    const open = await hybridPassPredicate([gmail, group], allowed);
+    expect(open(gmail)).toBe(true);
+    expect(open(group)).toBe(false);
+  });
+});
+
+describe('runFirstPass request', () => {
+  it('sends the skill and the item text, and no body, through Jev', async () => {
+    vi.stubEnv('AI_GATEWAY_API_KEY', 'test-key-no-network');
+    const bodies: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)));
+        return Response.json({
+          answers: {
+            verdict: { choice: 'adult', probabilities: { adult: 0.91, kid: 0.05, unsure: 0.04 } },
+          },
+        });
+      }),
+    );
+    const swim = item('Wren platypus practice');
+    const result = await runFirstPass({
+      items: [{ ref: 'i0', item: swim }],
+      instructions: 'Which items are about the kids',
+      lane: pickLane('screen'),
+      children: [{ id: 'wren', name: 'Wren', dateOfBirth: '2024-09-01' }],
+      notMineHints: [],
+      now: new Date('2026-10-11T15:00:00.000Z'),
+      currentModel: 'claude-haiku-5-5',
+      clear: (stage) => clearForNonAnthropic({ kind: 'parent_text' }, stage),
+      callCurrent: async () => {
+        throw new Error('current judge should not run');
+      },
+    });
+    expect(result.kind).toBe('answered');
+    const body = bodies[0] as {
+      model: string;
+      state: KidSkillInput;
+      questions: { verdict: { instructions: string } };
+    };
+    expect(body.model).toBe(JEV_MODEL);
+    expect(body.questions.verdict.instructions).toContain('Which items are about the kids');
+    expect(body.state.items[0]?.text).toBe('Wren platypus practice');
+    const keys: string[] = [];
+    const walk = (value: unknown) => {
+      if (!value || typeof value !== 'object') return;
+      for (const [key, child] of Object.entries(value)) {
+        keys.push(key);
+        walk(child);
+      }
+    };
+    walk(body.state);
+    expect(keys).not.toEqual(expect.arrayContaining(['body', 'snippet', 'html', 'payload']));
+  });
+});
+
+describe('writeFirstPassDecisions', () => {
+  it('names an unwritten row and leaves the subject out of the log', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const database = {
+      insert: () => ({
+        values: () => Promise.reject(new Error('sql Registration confirmed')),
+      }),
+    } as unknown as Database;
+    await writeFirstPassDecisions(database, [
+      {
+        familyId: 'family',
+        verdictId: null,
+        source: 'gmail',
+        itemKey: 'message-1',
+        label: 'unsure',
+        model: 'rule:known-unsafe',
+        confidenceMillis: 1000,
+        escalated: false,
+        latencyMs: 0,
+        decidedAt: new Date('2026-10-11T15:00:00.000Z'),
+      },
+    ]);
+    const logged = JSON.stringify(error.mock.calls);
+    expect(logged).toContain('decision_log_unwritten');
+    expect(logged).not.toContain('Registration confirmed');
+  });
+});

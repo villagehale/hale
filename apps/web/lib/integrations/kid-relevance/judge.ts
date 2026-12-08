@@ -5,7 +5,17 @@ import { deriveStage } from '@hale/types';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { loadKidItemClassifierSkill } from '~/lib/cron/skill';
 import { kidRelevanceInputIndex } from '~/lib/crypto/blind-index';
+import type { JevChoiceEvaluator } from '~/lib/pipeline/jev';
+import type { ClearanceDecision } from '~/lib/pipeline/provider-clearance';
 import { StructuredOutputError, forceToolJson, llmTransport } from '~/lib/pipeline/structured';
+import {
+  type FirstPassDecisionDraft,
+  confidenceMillis,
+  googleFirstPassClearance,
+  hybridPassPredicate,
+  runFirstPass,
+  writeFirstPassDecisions,
+} from './hybrid';
 import {
   KID_JUDGE_ITEMS_PER_CALL,
   KID_JUDGE_MAX_TOKENS,
@@ -26,6 +36,9 @@ import {
  * VIL-226 / VIL-403. One AI judge for "is this about the kids?", run before Hale tracks,
  * reminds about or texts about anything it read from a parent's calendar, mailbox or
  * household group.
+ *
+ * `FIRST_PASS_HYBRID_ENABLED` (exact `true`, default off) runs Jev, then Haiku on the
+ * AI Gateway, before this judge. Off, the requests and the stored hashes are unchanged.
  *
  * `unsure` and every failure mean the item is not tracked. A failure is never a verdict:
  * it comes back `held` with why, nothing is written, and the next tick asks again.
@@ -81,6 +94,12 @@ export interface KidJudgePorts {
   children: readonly KidRelevanceChild[];
   /** Kinds of thing the parent said are theirs (see untrack.ts). */
   notMineHints: readonly string[];
+  /** Test seam. Production mints a Google clearance, which today refuses. */
+  clearForHybrid?: (stage: string) => Promise<ClearanceDecision>;
+  /** Test seam. Production calls Jev through the AI Gateway. */
+  evaluateHybridChoice?: JevChoiceEvaluator<KidVerdictValue>;
+  /** Test seam. Production builds the gateway Haiku client. */
+  hybridEscalationClient?: AgentClient;
 }
 
 type VerdictRow = typeof schema.kidRelevanceVerdicts.$inferSelect;
@@ -92,7 +111,12 @@ interface Pending {
 }
 
 type CallResult =
-  | { kind: 'answered'; answer: Map<string, KidVerdictsAnswer['verdicts'][number]> }
+  | {
+      kind: 'answered';
+      answer: Map<string, KidVerdictsAnswer['verdicts'][number]>;
+      models?: ReadonlyMap<string, string>;
+      decisions?: readonly FirstPassDecisionDraft[];
+    }
   | { kind: 'refused' }
   | { kind: 'failed' };
 
@@ -111,7 +135,7 @@ function sha256(text: string): string {
 async function splitStored(
   database: Database,
   input: Pick<KidJudgeInput, 'familyId' | 'items' | 'now'>,
-  ports: Pick<KidJudgePorts, 'children' | 'notMineHints'>,
+  ports: Pick<KidJudgePorts, 'children' | 'notMineHints' | 'clearForHybrid'>,
 ) {
   const representatives = new Map<string, KidRelevanceItem>();
   for (const item of input.items) {
@@ -124,6 +148,8 @@ async function splitStored(
   const skillHash = sha256(`${skill.meta.task}\n${skill.instructions}`);
   const model = lane.model;
   const context = kidSkillInputFor([], ports.children, ports.notMineHints, input.now);
+  const clear = ports.clearForHybrid ?? googleFirstPassClearance;
+  const onHybridPass = await hybridPassPredicate(input.items, clear);
   const hashOf = (item: KidRelevanceItem) =>
     kidRelevanceInputIndex(
       JSON.stringify({
@@ -132,6 +158,7 @@ async function splitStored(
         children: context.children,
         notMineHints: [...ports.notMineHints].sort(),
         item: { source: item.source, text: kidItemText(item), startsAt: item.startsAt },
+        ...(onHybridPass(item) ? { pass: 'first-pass-hybrid' } : {}),
       }),
     );
 
@@ -162,7 +189,7 @@ async function splitStored(
       pending.push({ identity, item, inputHash });
     }
   }
-  return { skill, lane, skillHash, stored, pending };
+  return { skill, lane, skillHash, stored, pending, onHybridPass };
 }
 
 /**
@@ -191,7 +218,11 @@ export async function judgeKidRelevance(
 ): Promise<KidJudgement[]> {
   if (input.items.length === 0) return [];
 
-  const { skill, lane, skillHash, stored, pending } = await splitStored(database, input, ports);
+  const { skill, lane, skillHash, stored, pending, onHybridPass } = await splitStored(
+    database,
+    input,
+    ports,
+  );
   const model = lane.model;
   const resolved = new Map<string, KidJudgement>(stored);
 
@@ -215,18 +246,51 @@ export async function judgeKidRelevance(
     result: Exclude<CallResult, { kind: 'failed' }>,
   ) => {
     const rows = entries.map((entry, index) =>
-      verdictRowFor(input, ports, entry, result, `i${index}`, model, skillHash),
+      verdictRowFor(
+        input,
+        ports,
+        entry,
+        result,
+        `i${index}`,
+        result.kind === 'answered' ? (result.models?.get(`i${index}`) ?? model) : model,
+        skillHash,
+      ),
     );
     await upsertModelVerdicts(database, rows);
-    const stored = await loadVerdictRows(
+    const storedRows = await loadVerdictRows(
       database,
       input.familyId,
       entries.map((entry) => entry.item),
     );
     for (const entry of entries) {
-      const row = stored.get(entry.identity);
+      const row = storedRows.get(entry.identity);
       if (!row) throw new Error('kid-relevance: verdict upsert left no row');
       resolved.set(entry.identity, judgementFrom(entry.item.ref, row));
+    }
+    if (result.kind === 'answered' && result.decisions && result.decisions.length > 0) {
+      await writeFirstPassDecisions(
+        database,
+        result.decisions.flatMap((decision) => {
+          const index = Number(decision.ref.slice(1));
+          const entry = entries[index];
+          const row = entry ? storedRows.get(entry.identity) : undefined;
+          if (!entry || !row) return [];
+          return [
+            {
+              familyId: input.familyId,
+              verdictId: row.id,
+              source: entry.item.source,
+              itemKey: entry.item.itemKey,
+              label: decision.label,
+              model: decision.model,
+              confidenceMillis: confidenceMillis(decision.confidence),
+              escalated: decision.escalated,
+              latencyMs: decision.latencyMs,
+              decidedAt: input.now,
+            },
+          ];
+        }),
+      );
     }
   };
 
@@ -236,7 +300,7 @@ export async function judgeKidRelevance(
       defer(pending.slice(start));
       break;
     }
-    const result = await callJudge(ports, skill.instructions, lane, batch, input.now);
+    const result = await callJudge(ports, skill.instructions, lane, batch, input.now, onHybridPass);
     if (batch.length === 1) {
       if (result.kind === 'failed') hold(batch);
       else await store(batch, result);
@@ -254,7 +318,14 @@ export async function judgeKidRelevance(
         defer(batch.slice(index));
         break;
       }
-      const alone = await callJudge(ports, skill.instructions, lane, [entry], input.now);
+      const alone = await callJudge(
+        ports,
+        skill.instructions,
+        lane,
+        [entry],
+        input.now,
+        onHybridPass,
+      );
       if (alone.kind === 'failed') hold([entry]);
       else await store([entry], alone);
     }
@@ -268,6 +339,54 @@ export async function judgeKidRelevance(
 }
 
 async function callJudge(
+  ports: KidJudgePorts,
+  instructions: string,
+  lane: LaneConfig,
+  batch: readonly Pending[],
+  now: Date,
+  onHybridPass: (item: KidRelevanceItem) => boolean = () => false,
+): Promise<CallResult> {
+  if (!batch.some((entry) => onHybridPass(entry.item))) {
+    return callCurrentJudge(ports, instructions, lane, batch, now);
+  }
+  const tagged = batch.map((entry, index) => ({ ref: `i${index}`, item: entry.item }));
+  const onPass = tagged.filter((row) => onHybridPass(row.item));
+  const offPass = tagged.filter((row) => !onHybridPass(row.item));
+  const pendingFor = (rows: readonly { item: KidRelevanceItem }[]) =>
+    rows.map((row) => {
+      const found = batch.find((entry) => entry.item === row.item);
+      if (!found) throw new Error('kid-relevance: hybrid item missing from the batch');
+      return found;
+    });
+  const hybrid = await runFirstPass({
+    items: onPass,
+    instructions,
+    lane,
+    children: ports.children,
+    notMineHints: ports.notMineHints,
+    now,
+    currentModel: lane.model,
+    clear: ports.clearForHybrid ?? googleFirstPassClearance,
+    evaluate: ports.evaluateHybridChoice,
+    escalationClient: ports.hybridEscalationClient,
+    callCurrent: (items) =>
+      callCurrentJudge(ports, instructions, lane, pendingFor(items.map((item) => ({ item }))), now),
+  });
+  if (hybrid.kind !== 'answered') return hybrid;
+  if (offPass.length === 0) return hybrid;
+  const current = await callCurrentJudge(ports, instructions, lane, pendingFor(offPass), now);
+  if (current.kind !== 'answered') return { kind: 'failed' };
+  const answer = new Map(hybrid.answer);
+  const models = new Map(hybrid.models);
+  for (const [index, row] of offPass.entries()) {
+    const verdict = current.answer.get(`i${index}`);
+    if (!verdict) return { kind: 'failed' };
+    answer.set(row.ref, { ...verdict, ref: row.ref });
+  }
+  return { kind: 'answered', answer, models, decisions: hybrid.decisions };
+}
+
+async function callCurrentJudge(
   ports: KidJudgePorts,
   instructions: string,
   lane: LaneConfig,

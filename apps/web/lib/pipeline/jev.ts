@@ -6,7 +6,7 @@ import {
 } from './provider-clearance';
 
 const ENDPOINT = 'https://ai-gateway.vercel.sh/v1/evaluate';
-const MODEL = 'typesafe-ai/jev';
+export const JEV_MODEL = 'typesafe-ai/jev';
 const TIMEOUT_MS = 3_000;
 
 const responseSchema = z.object({
@@ -70,6 +70,8 @@ export function meetsJevConfidence<TChoice extends string>(
 interface JevDependencies {
   apiKey?: string;
   fetch?: typeof fetch;
+  /** Defaults to 3s. The kid-relevance first pass passes 2s. */
+  timeoutMs?: number;
 }
 
 /** Jev on the Vercel AI Gateway (VIL-556). It runs only for a clearance minted for
@@ -94,7 +96,7 @@ export async function evaluateJevChoice<TChoice extends string>(
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: MODEL,
+      model: JEV_MODEL,
       state: args.state,
       questions: {
         [args.question]: {
@@ -104,7 +106,7 @@ export async function evaluateJevChoice<TChoice extends string>(
         },
       },
     }),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(dependencies.timeoutMs ?? TIMEOUT_MS),
   });
   if (!response.ok) throw new Error(`JEV request failed (${response.status})`);
 
