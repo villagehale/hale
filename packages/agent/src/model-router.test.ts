@@ -126,6 +126,57 @@ describe('task routes default to today', () => {
     ).toBe('anthropic');
   });
 
+  it('runs a Preview or Development deploy with a Gemini key on Gemini, and never Prod', () => {
+    const gemini = { GEMINI_API_KEY: 'AQ.test' };
+    for (const deploy of ['preview', 'development']) {
+      expect(resolveTaskRoute('parent_reply', { ...gemini, VERCEL_ENV: deploy })).toEqual({
+        provider: 'gemini',
+        model: 'gemini-4-hydrogen',
+        source: 'non_prod_default',
+      });
+    }
+    expect(
+      resolveTaskRoute('background_classify_extract', { ...gemini, VERCEL_ENV: 'preview' }),
+    ).toMatchObject({ provider: 'gemini', model: 'gemini-3.8-flash' });
+    expect(
+      resolveTaskRoute('triage_relevance', { ...gemini, VERCEL_ENV: 'preview' }),
+    ).toMatchObject({ provider: 'gemini', model: 'gemini-3.5-flash-lite' });
+    // Prod, an unset VERCEL_ENV (CI, a laptop), no key, and the grader and slot classes stay put.
+    for (const env of [
+      { ...gemini, VERCEL_ENV: 'production' },
+      { ...gemini },
+      { VERCEL_ENV: 'preview' },
+    ]) {
+      expect(resolveTaskRoute('parent_reply', env)).toMatchObject({
+        provider: 'anthropic',
+        source: 'default',
+      });
+    }
+    expect(
+      resolveTaskRoute('eval_grader', { ...gemini, VERCEL_ENV: 'preview' }, 'eval').provider,
+    ).toBe('anthropic');
+    expect(
+      resolveTaskRoute('browser_signup_agent', { ...gemini, VERCEL_ENV: 'preview' }).provider,
+    ).toBe('anthropic');
+    expect(
+      resolveTaskRoute('parent_reply', { ...gemini, VERCEL_ENV: 'preview' }, 'eval').provider,
+    ).toBe('anthropic');
+  });
+
+  it('keeps an explicit route or LLM_PROVIDER over the Preview Gemini default', () => {
+    const env = { GEMINI_API_KEY: 'AQ.test', VERCEL_ENV: 'preview' };
+    expect(
+      resolveTaskRoute('parent_reply', {
+        ...env,
+        MODEL_ROUTE_PARENT_REPLY: 'bedrock:claude-sonnet-5-5',
+      }),
+    ).toMatchObject({ provider: 'bedrock', source: 'MODEL_ROUTE_PARENT_REPLY' });
+    expect(resolveTaskRoute('parent_reply', { ...env, LLM_PROVIDER: 'bedrock' })).toMatchObject({
+      provider: 'bedrock',
+      source: 'LLM_PROVIDER',
+    });
+  });
+
   it('rejects an empty model id', () => {
     expect(() =>
       resolveTaskRoute('parent_reply', { MODEL_ROUTE_PARENT_REPLY: 'bedrock:' }),
