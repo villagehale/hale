@@ -3,7 +3,7 @@ import { pickLane } from '@hale/agent';
 import type { Database } from '@hale/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JEV_MODEL } from '~/lib/pipeline/jev';
-import { clearForNonAnthropic } from '~/lib/pipeline/provider-clearance';
+import { clearForProvider } from '~/lib/pipeline/provider-clearance';
 import { firstPassHybridEnabled } from './flag';
 import { hybridPassPredicate, runFirstPass, withDeadline, writeFirstPassDecisions } from './hybrid';
 import type { KidRelevanceItem, KidSkillInput } from './skill-contract';
@@ -64,7 +64,9 @@ describe('hybridPassPredicate', () => {
     expect(blocked(group)).toBe(false);
     expect(refused).toHaveBeenCalledOnce();
 
-    const allowed = vi.fn((stage: string) => clearForNonAnthropic({ kind: 'parent_text' }, stage));
+    const allowed = vi.fn((stage: string, provider: string) =>
+      clearForProvider({ kind: 'parent_text' }, provider, stage),
+    );
     const open = await hybridPassPredicate([gmail, group], allowed);
     expect(open(gmail)).toBe(true);
     expect(open(group)).toBe(false);
@@ -106,7 +108,7 @@ describe('runFirstPass request', () => {
       notMineHints: [],
       now: new Date('2026-10-11T15:00:00.000Z'),
       currentModel: 'claude-haiku-5-5',
-      clear: (stage) => clearForNonAnthropic({ kind: 'parent_text' }, stage),
+      clear: (stage, provider) => clearForProvider({ kind: 'parent_text' }, provider, stage),
       callCurrent: async () => {
         throw new Error('current judge should not run');
       },

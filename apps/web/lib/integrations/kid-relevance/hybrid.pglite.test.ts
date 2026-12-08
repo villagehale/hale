@@ -3,7 +3,7 @@ import { schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JEV_MODEL, type JevChoiceArgs, type JevChoiceEvaluator } from '~/lib/pipeline/jev';
-import { type ClearanceDecision, clearForNonAnthropic } from '~/lib/pipeline/provider-clearance';
+import { type ClearanceDecision, clearForProvider } from '~/lib/pipeline/provider-clearance';
 import { type TestDb, createTestDb, seedFamily, seedIntegration } from '~/lib/testing/pglite';
 import { structuredReply } from '~/lib/testing/structured-reply';
 import { sampleFirstPassDecisions } from './hybrid';
@@ -101,8 +101,12 @@ function jevAlways(
   return { evaluate, calls };
 }
 
-function allowHybrid(stage: string): Promise<ClearanceDecision> {
-  return clearForNonAnthropic({ kind: 'parent_text' }, stage);
+function allowHybrid(stage: string, provider: string): Promise<ClearanceDecision> {
+  return clearForProvider({ kind: 'parent_text' }, provider, stage);
+}
+
+function refuseHybrid(): Promise<ClearanceDecision> {
+  return Promise.resolve({ refused: 'google_derived_input' });
 }
 
 function calendar(ref: string, title: string, overrides: Partial<KidRelevanceItem> = {}) {
@@ -126,6 +130,7 @@ async function judge(
     evaluate?: JevChoiceEvaluator<KidVerdictValue>;
     escalation?: AgentClient;
     clear?: boolean;
+    refuse?: boolean;
     children?: readonly KidRelevanceChild[];
   },
 ) {
@@ -136,6 +141,7 @@ async function judge(
       client: options.client,
       children: options.children ?? [wren],
       notMineHints: [],
+      ...(options.refuse ? { clearForHybrid: refuseHybrid } : {}),
       ...(options.clear ? { clearForHybrid: allowHybrid } : {}),
       ...(options.evaluate ? { evaluateHybridChoice: options.evaluate } : {}),
       ...(options.escalation ? { hybridEscalationClient: options.escalation } : {}),
@@ -213,7 +219,12 @@ describe('first-pass hybrid judge', () => {
     const jev = jevAlways('kid', 0.99);
     const judged = await judge(
       [calendar('a', 'Registration confirmed'), calendar('swim', 'Wren swim')],
-      { client: current.client, evaluate: jev.evaluate, escalation: failingClient().client },
+      {
+        client: current.client,
+        evaluate: jev.evaluate,
+        escalation: failingClient().client,
+        refuse: true,
+      },
     );
     expect(judged.find((entry) => entry.ref === 'a')).toMatchObject({ verdict: 'kid' });
     expect(judged.find((entry) => entry.ref === 'swim')).toMatchObject({ verdict: 'kid' });

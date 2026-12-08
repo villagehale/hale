@@ -96,8 +96,8 @@ export interface KidJudgePorts {
   children: readonly KidRelevanceChild[];
   /** Kinds of thing the parent said are theirs (see untrack.ts). */
   notMineHints: readonly string[];
-  /** Test seam. Production mints a Google clearance, which today refuses. */
-  clearForHybrid?: (stage: string) => Promise<ClearanceDecision>;
+  /** Test seam. Production mints a Google clearance for the provider of that call. */
+  clearForHybrid?: (stage: string, provider: string) => Promise<ClearanceDecision>;
   /** Test seam. Production calls Jev through the AI Gateway. */
   evaluateHybridChoice?: JevChoiceEvaluator<KidVerdictValue>;
   /** Test seam. Production builds the gateway Haiku client. */

@@ -252,15 +252,17 @@ export function firstPassEscalationRoute(env: Record<string, string | undefined>
 
 /**
  * Haiku 5.5 for the first pass, on the AI Gateway unless the route says bedrock.
- * A minted clearance is required (rule #1). The route is pinned on the env this
+ * A minted clearance for `provider` is required (rule #1): `anthropic` for gateway
+ * Haiku, `bedrock` when the route says bedrock. The route is pinned on the env this
  * client reads, so a preview Gemini default cannot take the call. The gateway
  * key is copied onto that env: the router reads `AI_GATEWAY_API_KEY` only.
  */
 export function budgetedFirstPassEscalation(
-  clearance: NonGoogleClearance,
+  clearance: ProviderClearance,
+  provider: string,
   trace: { stage?: HaleStage } = {},
 ): Anthropic {
-  assertClearance(clearance);
+  assertClearance(clearance, provider);
   const route = firstPassEscalationRoute();
   const gatewayKey =
     nonempty(process.env.AI_GATEWAY_API_KEY) ??

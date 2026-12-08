@@ -124,9 +124,8 @@ or unsure top class under 0.5, escalates to Haiku 5.5 through the AI Gateway.
 `FIRST_PASS_ESCALATION_ROUTE` can move that Haiku call to `bedrock:<model>`; a direct
 Anthropic provider is rejected. There is no keyword fallback. Rollback is unsetting the
 flag, or setting anything except exact `true`, and redeploying apps/web. Jev and gateway
-Haiku need `AI_GATEWAY_API_KEY`. Provider clearance still refuses Google-derived content,
-so those model calls do not run until that allowlist merges. With the flag on before
-then, behaviour is unchanged.
+Haiku need `AI_GATEWAY_API_KEY`. Both are on the provider allowlist, so with the flag
+on those calls run for Gmail and Calendar items.
 
 ---
 

@@ -14,7 +14,11 @@ import {
   evaluateJevChoice,
 } from '~/lib/pipeline/jev';
 import { recordModelFallback } from '~/lib/pipeline/model-fallback';
-import { type ClearanceDecision, clearForNonAnthropic } from '~/lib/pipeline/provider-clearance';
+import {
+  type ClearanceDecision,
+  GOOGLE_CONTENT_PROVIDERS,
+  clearForProvider,
+} from '~/lib/pipeline/provider-clearance';
 import { forceToolJson, llmTransport } from '~/lib/pipeline/structured';
 import { firstPassHybridEnabled } from './flag';
 import {
@@ -40,9 +44,7 @@ import {
  * verdict always escalates, because Jev cannot return `proactive` and a due-prompt
  * must stay don't-text. An adult or unsure verdict under 0.5, or a timeout, escalates
  * too. Haiku returns the full verdict. Haiku failure uses the current judge.
- *
- * Provider clearance still refuses Google-derived content. Until that allowlist lands,
- * the flag changes nothing.
+ * Jev and gateway Haiku are on the provider allowlist, so a cleared Google origin is sent.
  */
 
 export const FIRST_PASS_JEV_TIMEOUT_MS = 2_000;
@@ -107,28 +109,39 @@ export interface FirstPassRun {
   notMineHints: readonly string[];
   now: Date;
   currentModel: string;
-  clear: (stage: string) => Promise<ClearanceDecision>;
+  clear: (stage: string, provider: string) => Promise<ClearanceDecision>;
   evaluate?: JevChoiceEvaluator<KidVerdictValue>;
   escalationClient?: AgentClient;
   callCurrent: (items: readonly KidRelevanceItem[]) => Promise<CurrentResult>;
 }
 
-export function googleFirstPassClearance(stage: string): Promise<ClearanceDecision> {
-  return clearForNonAnthropic({ kind: 'google' }, stage);
+export function googleFirstPassClearance(
+  stage: string,
+  provider: string,
+): Promise<ClearanceDecision> {
+  return clearForProvider({ kind: 'google' }, provider, stage);
+}
+
+/** Gateway Haiku is `anthropic` on the allowlist. A bedrock route is `bedrock`. */
+function escalationClearanceProvider(): string {
+  return firstPassEscalationRoute().provider === 'bedrock'
+    ? GOOGLE_CONTENT_PROVIDERS.bedrock
+    : GOOGLE_CONTENT_PROVIDERS.anthropic;
 }
 
 /**
  * Items whose stored hash carries the hybrid tag. Flag off: nothing. Flag on: a Gmail
- * or Calendar item when clearance allows a non-Anthropic call. The minted clearance
+ * or Calendar item when Jev may receive that Google content. The minted clearance
  * from this probe is discarded. Each later call mints its own.
  */
 export async function hybridPassPredicate(
   items: readonly Pick<KidRelevanceItem, 'source'>[],
-  clear: (stage: string) => Promise<ClearanceDecision> = googleFirstPassClearance,
+  clear: (stage: string, provider: string) => Promise<ClearanceDecision> = googleFirstPassClearance,
 ): Promise<(item: Pick<KidRelevanceItem, 'source'>) => boolean> {
   if (!firstPassHybridEnabled()) return () => false;
   const google = items.some((item) => item.source === 'gmail' || item.source === 'google_calendar');
-  const live = google && 'cleared' in (await clear('kid-relevance first pass'));
+  const live =
+    google && 'cleared' in (await clear('kid-relevance first pass', GOOGLE_CONTENT_PROVIDERS.jev));
   return (item) => live && item.source !== 'group';
 }
 
@@ -245,7 +258,10 @@ export async function runFirstPass(run: FirstPassRun): Promise<FirstPassResult> 
     run.items.map(async (tagged): Promise<Ready | Escalation> => {
       const started = Date.now();
       try {
-        const decision = await run.clear('kid-relevance first pass jev');
+        const decision = await run.clear(
+          'kid-relevance first pass jev',
+          GOOGLE_CONTENT_PROVIDERS.jev,
+        );
         if (!('cleared' in decision)) throw new Error('kid-relevance: jev clearance refused');
         // Family context the skill already requires. The item text is title, place, sender.
         const state = kidSkillInputFor([tagged.item], run.children, run.notMineHints, run.now);
@@ -297,9 +313,10 @@ async function escalate(
     if (run.escalationClient) {
       client = run.escalationClient;
     } else {
-      const decision = await run.clear('kid-relevance first pass haiku');
+      const provider = escalationClearanceProvider();
+      const decision = await run.clear('kid-relevance first pass haiku', provider);
       if (!('cleared' in decision)) throw new Error('kid-relevance: haiku clearance refused');
-      client = budgetedFirstPassEscalation(decision.cleared, { stage: 'kid_relevance' });
+      client = budgetedFirstPassEscalation(decision.cleared, provider, { stage: 'kid_relevance' });
     }
   } catch (error) {
     recordModelFallback('kid-relevance first pass haiku', error);

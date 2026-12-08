@@ -132,17 +132,34 @@ describe('budgetedFirstPassEscalation', () => {
     vi.unstubAllEnvs();
   });
 
-  async function minted() {
-    const decision = await clearForNonAnthropic({ kind: 'parent_text' }, 'first pass test');
+  async function minted(provider: string = GOOGLE_CONTENT_PROVIDERS.anthropic) {
+    const decision = await clearForProvider({ kind: 'parent_text' }, provider, 'first pass test');
     if (!('cleared' in decision)) throw new Error('expected a clearance for parent text');
     return decision.cleared;
   }
 
   it('refuses a forged clearance before it reads a key', () => {
-    const forged = { basis: 'parent_text' } as unknown as NonGoogleClearance;
-    expect(() => budgetedFirstPassEscalation(forged, { stage: 'kid_relevance' })).toThrow(
-      ProviderClearanceError,
+    const forged = { basis: 'parent_text', provider: 'anthropic' } as unknown as ProviderClearance;
+    expect(() =>
+      budgetedFirstPassEscalation(forged, GOOGLE_CONTENT_PROVIDERS.anthropic, {
+        stage: 'kid_relevance',
+      }),
+    ).toThrow(ProviderClearanceError);
+    expect(globalHosts).toEqual([]);
+  });
+
+  it('refuses a Jev clearance offered to gateway Haiku', async () => {
+    const decision = await clearForProvider(
+      { kind: 'google' },
+      GOOGLE_CONTENT_PROVIDERS.jev,
+      'first pass test',
     );
+    if (!('cleared' in decision)) throw new Error('expected a Jev clearance');
+    expect(() =>
+      budgetedFirstPassEscalation(decision.cleared, GOOGLE_CONTENT_PROVIDERS.anthropic, {
+        stage: 'kid_relevance',
+      }),
+    ).toThrow(ProviderClearanceError);
     expect(globalHosts).toEqual([]);
   });
 
@@ -151,24 +168,28 @@ describe('budgetedFirstPassEscalation', () => {
     vi.stubEnv('AI_GATEWAY_API_KEY', 'test-key-no-network');
     expect(() => firstPassEscalationRoute()).toThrow(/gateway or bedrock/);
     const clearance = await minted();
-    expect(() => budgetedFirstPassEscalation(clearance, { stage: 'kid_relevance' })).toThrow(
-      /gateway or bedrock/,
-    );
+    expect(() =>
+      budgetedFirstPassEscalation(clearance, GOOGLE_CONTENT_PROVIDERS.anthropic, {
+        stage: 'kid_relevance',
+      }),
+    ).toThrow(/gateway or bedrock/);
     expect(globalHosts).toEqual([]);
   });
 
   it('names a missing gateway key and sends nothing', async () => {
     const clearance = await minted();
-    expect(() => budgetedFirstPassEscalation(clearance, { stage: 'kid_relevance' })).toThrow(
-      /AI_GATEWAY_API_KEY is not set/,
-    );
+    expect(() =>
+      budgetedFirstPassEscalation(clearance, GOOGLE_CONTENT_PROVIDERS.anthropic, {
+        stage: 'kid_relevance',
+      }),
+    ).toThrow(/AI_GATEWAY_API_KEY is not set/);
     expect(globalHosts).toEqual([]);
   });
 
   it('builds the default gateway Haiku route and sends nothing', async () => {
     vi.stubEnv('AI_GATEWAY_API_KEY', 'test-key-no-network');
     expect(firstPassEscalationRoute().spec).toBe('gateway:anthropic/claude-haiku-5.5');
-    const client = budgetedFirstPassEscalation(await minted(), {
+    const client = budgetedFirstPassEscalation(await minted(), GOOGLE_CONTENT_PROVIDERS.anthropic, {
       stage: 'kid_relevance',
     }) as Anthropic;
     expect(client.timeout).toBe(FIRST_PASS_HAIKU_BUDGET.timeout);
@@ -186,7 +207,11 @@ describe('budgetedFirstPassEscalation', () => {
     vi.stubEnv('FIRST_PASS_ESCALATION_ROUTE', '');
     vi.stubEnv('VERCEL_KEY', 'vercel-test-key');
     const clearance = await minted();
-    expect(() => budgetedFirstPassEscalation(clearance, { stage: 'kid_relevance' })).not.toThrow();
+    expect(() =>
+      budgetedFirstPassEscalation(clearance, GOOGLE_CONTENT_PROVIDERS.anthropic, {
+        stage: 'kid_relevance',
+      }),
+    ).not.toThrow();
     expect(globalHosts).toEqual([]);
   });
 });
