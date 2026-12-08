@@ -5459,7 +5459,7 @@ async function handleLadder(
         parentWords: inbound.body,
         address: friendAddress(ctx),
         door: ctx.pipe,
-        ...registrationVoice(registrationOpening),
+        ...(registrationOpening ? { registrationOpening } : {}),
       },
     });
     next = asked ? 'name_reply' : 'gmail';
@@ -5476,7 +5476,7 @@ async function handleLadder(
       transcript: recorded.transcript,
       provider: 'gmail',
       nameReply: true,
-      ...registrationVoice(registrationOpening),
+      ...(registrationOpening ? { registrationOpening } : {}),
     });
     if (!card.sent && !heldForQuestion && !registrationOpening) {
       return { status: 'first_touch_unsent', reason: card.reason ?? 'unusable' };
@@ -5492,7 +5492,7 @@ async function handleLadder(
       inbound,
       transcript: recorded.transcript,
       provider: step === 'calendar' ? 'gcal' : 'gmail',
-      ...registrationVoice(registrationOpening),
+      ...(registrationOpening ? { registrationOpening } : {}),
     });
     if (!card.sent && !heldForQuestion && !registrationOpening) {
       return { status: 'first_touch_unsent', reason: card.reason ?? 'unusable' };

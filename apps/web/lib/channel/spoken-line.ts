@@ -258,7 +258,7 @@ export function createSpokenLineWriter(
           const accepted = acceptSpokenRequest(value.text, request);
           if (accepted) {
             return marksDenial && 'deniesOpeningDate' in value
-              ? { text: accepted, deniesOpeningDate: value.deniesOpeningDate }
+              ? { text: accepted, deniesOpeningDate: value.deniesOpeningDate === true }
               : accepted;
           }
         } catch (err) {
