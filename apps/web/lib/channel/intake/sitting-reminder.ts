@@ -4,6 +4,7 @@ import { groupsFromFindBody } from '~/lib/channel/intake/activity-map';
 import { findRevokedChannelOwner } from '~/lib/channel/intake/channel-state';
 import { parseIntakePostal } from '~/lib/channel/intake/derive';
 import { type FriendVoiceComposer, speakFriend } from '~/lib/channel/intake/friend-voice';
+import { agesAreComplete } from '~/lib/channel/intake/onboarding-turn';
 import { isSenderHeld } from '~/lib/channel/intake/opt-out-hold';
 import {
   type FirstTouchPersisted,
@@ -456,6 +457,8 @@ async function firstTouchNudgeBody(
   composer: FriendVoiceComposer | undefined,
 ): Promise<string | null> {
   const session = await loadOpenSession(database, phoneE164);
+  // Null keeps the claim. A step they already answered, in any wording, is not asked again.
+  if (session && nudgeAlreadyAnswered(session, state)) return null;
   const language = session?.ladderLanguage ?? session?.firstTouch?.language ?? 'en';
   const cold = session?.firstTouch?.coldStart ?? null;
   // Null keeps the claim: there is no find to nudge about, or they already answered it.
@@ -472,28 +475,83 @@ async function firstTouchNudgeBody(
           .filter((line) => /^\d+\.\s+/.test(line))
           .map((line) => line.replace(/^\d+\.\s+/, ''))
       : [];
-  const spoken = await speakFriend(composer, {
-    step: mapOwed
-      ? 'find_show'
-      : state === 'awaiting_ages'
-        ? 'nudge_ages'
-        : state === 'awaiting_cold_start'
-          ? 'nudge_find'
-          : 'nudge_place',
-    language,
-    address: 'tu',
-    introduce: false,
-    parentWords: '',
-    recentTurns: [],
-    placeLabel: session?.firstTouch?.place?.city || session?.firstTouch?.place?.areaCoarse || null,
-    agesLabel: null,
-    ageMonths: [],
-    findLines,
-    ...(mapOwed && cold ? { findGroups: groupsFromFindBody(cold.findBody) } : {}),
-    listKind: mapOwed ? 'none' : findLines.length > 0 ? 'year' : 'none',
-    activity: cold?.activity ?? null,
-    day: cold?.day ?? null,
-    parentName: session?.firstTouch?.given?.parentName ?? null,
-  });
+  const spoken = await speakFriend(
+    composer,
+    {
+      step: mapOwed
+        ? 'find_show'
+        : state === 'awaiting_ages'
+          ? 'nudge_ages'
+          : state === 'awaiting_cold_start'
+            ? 'nudge_find'
+            : 'nudge_place',
+      language,
+      address: 'tu',
+      introduce: false,
+      parentWords: '',
+      recentTurns: [],
+      placeLabel:
+        session?.firstTouch?.place?.city || session?.firstTouch?.place?.areaCoarse || null,
+      agesLabel: null,
+      ageMonths: [],
+      findLines,
+      ...(mapOwed && cold ? { findGroups: groupsFromFindBody(cold.findBody) } : {}),
+      listKind: mapOwed ? 'none' : findLines.length > 0 ? 'year' : 'none',
+      activity: cold?.activity ?? null,
+      day: cold?.day ?? null,
+      parentName: session?.firstTouch?.given?.parentName ?? null,
+    },
+    {
+      pageTrace: {
+        sessionId: session?.id ?? null,
+        familyId: session?.familyId ?? null,
+        phoneE164,
+      },
+    },
+  );
   return spoken.body;
+}
+
+/** An outbound that asked the age, then any inbound, means ages was answered. */
+function askedAge(body: string): boolean {
+  return /\bhow old\b|\bâge\b|\bages?\b/i.test(body);
+}
+
+/** An outbound that asked for a postal code or ZIP. */
+function askedPlace(body: string): boolean {
+  return /\bpostal\b|\bzip\b|\bcode postal\b/i.test(body);
+}
+
+function answeredAfterAsk(
+  transcript: readonly { direction: string; body: string }[],
+  asked: (body: string) => boolean,
+): boolean {
+  let askedAt = -1;
+  transcript.forEach((entry, index) => {
+    if (entry.direction === 'out' && asked(entry.body)) askedAt = index;
+  });
+  if (askedAt < 0) return false;
+  return transcript
+    .slice(askedAt + 1)
+    .some((entry) => entry.direction === 'in' && entry.body.trim().length > 0);
+}
+
+/**
+ * The morning nudge must not ask a step the parent already answered, even when
+ * the answer was not the shape the walk expected. An empty transcript still nudges.
+ */
+function nudgeAlreadyAnswered(session: IntakeSession, state: string): boolean {
+  const given = session.firstTouch?.given;
+  const children = session.collected.children;
+  if (state === 'awaiting_ages') {
+    if (given?.expecting === true || Boolean(given?.dueDate)) return true;
+    if (agesAreComplete(children) || children.some((child) => Boolean(child.dueDate))) return true;
+    return answeredAfterAsk(session.transcript, askedAge);
+  }
+  if (state === 'awaiting_place') {
+    if (given?.placeDeclined === true) return true;
+    if (session.firstTouch?.place != null) return true;
+    return answeredAfterAsk(session.transcript, askedPlace);
+  }
+  return false;
 }

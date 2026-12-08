@@ -54,6 +54,8 @@ export interface ExtractedChild {
    * only gave an age. Stored as the civil date with no timezone conversion (VIL-531).
    */
   dateOfBirth?: string | null;
+  /** Civil due date YYYY-MM-DD for a baby who has not arrived. Not a birth date. */
+  dueDate?: string | null;
 }
 
 export interface IntakeCollected {

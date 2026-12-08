@@ -680,6 +680,75 @@ describe('runSittingReminderCron', () => {
     expect(fake.rows(schema.smsIntakeSessions)[0]?.sittingReminderSentAt).toEqual(TORONTO_8AM);
   });
 
+  it('does not ask an age the parent already answered, in any wording', async () => {
+    const fake = makeFakeDb();
+    const transport = new FakeTransport();
+    seedSession(fake, {
+      state: 'awaiting_ages',
+      dataEncrypted: encryptString(
+        JSON.stringify({
+          collected: {
+            children: [{ name: 'True', ageMonths: null, agePrecision: null }],
+            postalCode: null,
+          },
+          transcript: [
+            {
+              direction: 'out',
+              body: 'How old is True?',
+              providerId: 'SMout',
+              at: FIRST_HELLO_PREVIOUS_EVENING.toISOString(),
+            },
+            {
+              direction: 'in',
+              body: "Hasn't come yet",
+              providerId: 'SMin',
+              at: FIRST_HELLO_PREVIOUS_EVENING.toISOString(),
+            },
+          ],
+          firstTouch: firstTouchAt(EASTERN_FSA),
+        }),
+      ),
+    });
+    const result = await runSittingReminderCron(fake.db, voiceDeps(transport), TORONTO_8AM);
+    expect(result).toEqual({ evaluated: 1, sent: 0, skipped: 1, failed: 0 });
+    expect(transport.bodies()).toEqual([]);
+    expect(fake.rows(schema.smsIntakeSessions)[0]?.sittingReminderSentAt).toEqual(TORONTO_8AM);
+  });
+
+  it('does not ask an age again when a due date is already stored', async () => {
+    const fake = makeFakeDb();
+    const transport = new FakeTransport();
+    seedSession(fake, {
+      state: 'awaiting_ages',
+      dataEncrypted: encryptString(
+        JSON.stringify({
+          collected: {
+            children: [
+              { name: 'True', ageMonths: null, agePrecision: null, dueDate: '2027-03-03' },
+            ],
+            postalCode: null,
+          },
+          transcript: [],
+          firstTouch: {
+            ...firstTouchAt(EASTERN_FSA),
+            given: {
+              parentName: null,
+              activityPick: null,
+              connectCalendar: null,
+              connectGmail: null,
+              expecting: true,
+              dueDate: '2027-03-03',
+            },
+          },
+        }),
+      ),
+    });
+    const result = await runSittingReminderCron(fake.db, voiceDeps(transport), TORONTO_8AM);
+    expect(result).toEqual({ evaluated: 1, sent: 0, skipped: 1, failed: 0 });
+    expect(transport.bodies()).toEqual([]);
+    expect(fake.rows(schema.smsIntakeSessions)[0]?.sittingReminderSentAt).toEqual(TORONTO_8AM);
+  });
+
   it('nudges a stuck French ages session in French', async () => {
     const fake = makeFakeDb();
     const transport = new FakeTransport();

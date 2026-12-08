@@ -683,6 +683,10 @@
     "file": "onboarding-friend.md",
     "sha256": "71061a434f3640c9f1963f4ea2766468fd3dc25304314b0d797cd6e727f6e5dd"
   },
+  "onboarding-names-expecting.md": {
+    "file": "onboarding-names-expecting.md",
+    "sha256": "6353bddf7e3cc994c977335d7f6e0438d826f95c243dc954349c24c4f9223568"
+  },
   "onboarding-registration-opening.md": {
     "file": "onboarding-registration-opening.md",
     "sha256": "b6fe952ff3dcf513201478f624035d19e1d379f3a2997f5a7a2e41516d7a9faf"

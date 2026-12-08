@@ -56,9 +56,17 @@ import {
   onboardingMissing,
   onboardingOrder,
 } from './onboarding-turn';
+import {
+  applyParentAnswer,
+  givenChildName,
+  namesExpectingSkillInPlay,
+  parentAnswerProblem,
+  replyRejectsGivenName,
+} from './parent-answer';
 import { firstTextCityAgesForInbound } from './plan-v2-turn';
 import { intakeStatedPlaceEnabled } from './stated-place';
 import { googleDeclineKeptEnabled, threadOnboardingV2Enabled } from './thread-onboarding-v2';
+import { type UnsentPageTrace, intakePageTraffic, unsentPageText } from './unsent-page';
 import { WALK_HAND_OFFS } from './walk-hand-off';
 
 /**
@@ -155,6 +163,12 @@ export const SCHEDULE_DAYS_AHEAD = 21;
 
 /** One model attempt. A hang past this retries on the smaller prompt. */
 export const FRIEND_ATTEMPT_TIMEOUT_MS = 12_000;
+
+/**
+ * One model attempt while the place skill is in play. A hang past this continues
+ * the turn without the place, so the parent still gets an answer.
+ */
+export const PLACE_ATTEMPT_TIMEOUT_MS = 20_000;
 
 /**
  * One model attempt on a new parent's opening turn. Both attempts together stay under
@@ -362,6 +376,11 @@ export interface FriendVoiceInput {
    */
   placeDeclined?: boolean;
   /**
+   * A place attempt already timed out. The recovery compose answers without the
+   * place skill. Absent on every other turn, so the prompt keeps its bytes.
+   */
+  placeSkipped?: boolean;
+  /**
    * How long ago the parent's last inbound was, when this reply is picking it up
    * after a real wait. Absent when that text just arrived. Facts only.
    */
@@ -499,14 +518,24 @@ const PLACE_ASKS = ['full', 'coarse', 'none'] as const;
  * so every other turn keeps its bytes.
  */
 function placeInPlay(
-  input: Pick<FriendVoiceInput, 'step' | 'coarseCodeAsked' | 'placeDeclined'>,
+  input: Pick<FriendVoiceInput, 'step' | 'coarseCodeAsked' | 'placeDeclined' | 'placeSkipped'>,
 ): boolean {
+  if (input.placeSkipped === true) return false;
   return (
     input.step === 'place' ||
     input.step === 'place_card' ||
     input.coarseCodeAsked === true ||
     input.placeDeclined === true
   );
+}
+
+/** The budget for one compose. An explicit timeout wins, including the opening turn. */
+export function friendAttemptBudget(
+  input: Pick<FriendVoiceInput, 'step' | 'coarseCodeAsked' | 'placeDeclined' | 'placeSkipped'>,
+  options: Pick<SpeakOptions, 'attemptTimeoutMs'> = {},
+): number {
+  if (options.attemptTimeoutMs != null) return options.attemptTimeoutMs;
+  return placeInPlay(input) ? PLACE_ATTEMPT_TIMEOUT_MS : FRIEND_ATTEMPT_TIMEOUT_MS;
 }
 
 /** What the model says a co-parent yes does with the number code places under the reply. */
@@ -575,8 +604,14 @@ export interface SpeakOptions {
   prompt?: 'full' | 'short';
   /** Test hook. Production pages Slack #ops. */
   page?: (text: string) => Promise<unknown>;
-  /** Per attempt. Absent is {@link FRIEND_ATTEMPT_TIMEOUT_MS}; the opening turn passes
-   * {@link OPENING_ATTEMPT_TIMEOUT_MS}. */
+  /**
+   * Family hash and short session id for the unsent page. The phone is used only
+   * to tell test traffic from a real family, and is never written into the page.
+   */
+  pageTrace?: UnsentPageTrace;
+  /** Per attempt. Absent is {@link FRIEND_ATTEMPT_TIMEOUT_MS}, or
+   * {@link PLACE_ATTEMPT_TIMEOUT_MS} while the place is in play. An explicit value
+   * wins, including the opening turn's {@link OPENING_ATTEMPT_TIMEOUT_MS}. */
   attemptTimeoutMs?: number;
   /**
    * The exact title or subject the model chose to mention. Null means the
@@ -2774,7 +2809,7 @@ function ahaGrounding(body: string, input: FriendVoiceInput, named: string): str
   return null;
 }
 
-class FriendAttemptTimeout extends Error {
+export class FriendAttemptTimeout extends Error {
   constructor() {
     super('onboarding-friend: attempt timed out');
     this.name = 'FriendAttemptTimeout';
@@ -2907,9 +2942,9 @@ export function pageOncePerDay(
   };
 }
 
-/** Step and reason only. Parent words stay out of #ops. */
-function unsentPage(step: FriendStep, reason: FriendFallback): string {
-  return `onboarding friend voice unsent step=${step} reason=${reason}`;
+/** Step, reason, and a trace. Parent words and the phone stay out of #ops. */
+function unsentPage(step: FriendStep, reason: FriendFallback, trace?: UnsentPageTrace): string {
+  return unsentPageText(step, reason, trace);
 }
 
 function scheduleLimits(input: FriendVoiceInput): ScheduleLimits {
@@ -2990,7 +3025,17 @@ export async function speakFriend(
   };
 
   const page = async (reason: FriendFallback): Promise<void> => {
-    const text = unsentPage(input.step, reason);
+    const traffic = intakePageTraffic(options.pageTrace);
+    // Gate, canary, and eval numbers are not a real family's page. The log
+    // names the traffic so the turn is still traceable.
+    if (traffic !== 'live') {
+      console.info(
+        { traffic, fallback: reason, step: input.step },
+        `onboarding friend voice unsent test traffic=${traffic}`,
+      );
+      return;
+    }
+    const text = unsentPage(input.step, reason, options.pageTrace);
     console.error({ fallback: reason, step: input.step }, 'onboarding-friend: reply not sent');
     try {
       await (options.page ?? postOpsSlack)(text);
@@ -3006,8 +3051,6 @@ export async function speakFriend(
     await page('voice_unavailable');
     return unsent('voice_unavailable', input.step);
   }
-
-  const timeoutMs = options.attemptTimeoutMs ?? FRIEND_ATTEMPT_TIMEOUT_MS;
 
   const cardRides = (step: FriendStep): boolean =>
     typeof options.linkFollows === 'function'
@@ -3051,8 +3094,11 @@ export async function speakFriend(
       console.warn(fields, 'onboarding-friend: attempt refused');
     };
     const empty = acceptOnboardingCapture(null);
+    const timeoutMs = friendAttemptBudget(input, options);
     try {
-      let composed = await withTimeout(composer.compose(input, { prompt }), timeoutMs);
+      let composed = normalizeComposed(
+        await withTimeout(composer.compose(input, { prompt }), timeoutMs),
+      );
       const marks = replyMarks(composed);
       const limits = scheduleLimits(input);
       // A message Hale sends on its own (a card, a receipt) answers nothing:
@@ -3086,6 +3132,8 @@ export async function speakFriend(
         capture = closeAccessOnNo(capture, input, composed);
       }
       if (firstTextFriendReadEnabled() && composed.expecting === true) capture.expecting = true;
+      // A name or an unborn baby is kept from their words, even when the draft omitted it.
+      if (input.parentWords.trim().length > 0) capture = applyParentAnswer(capture, input);
       const friendRead = firstTextFriendReadEnabled() ? friendReadProblem(input, composed) : null;
       if (friendRead) {
         noteRefusal({ reason: friendRead, step: input.step, prompt }, 'unusable');
@@ -3098,8 +3146,43 @@ export async function speakFriend(
           },
         };
       }
-      let katWalk = katWalkProblem(input, composed);
       let lastDitch = false;
+      // Their words already answered this. A rejecting or re-asking draft goes back.
+      // On the last try the bad sentence comes out, and the rest still goes.
+      const wordProblem =
+        input.parentWords.trim().length > 0 ? parentAnswerProblem(input, composed.reply) : null;
+      if (wordProblem) {
+        const lastTryWords = prompt === 'short' && last;
+        const stripped =
+          wordProblem === 'argued_name'
+            ? dropNameRejections(composed.reply)
+            : dropQuestionSentences(composed.reply);
+        if (
+          lastTryWords &&
+          stripped.trim().length > 0 &&
+          stripped.trim() !== composed.reply.trim()
+        ) {
+          composed = {
+            ...composed,
+            reply: stripped,
+            asks: false,
+            asksCount: 0,
+            connectorsOffered: [],
+          };
+          lastDitch = true;
+        } else {
+          noteRefusal({ reason: wordProblem, step: input.step, prompt }, 'unusable');
+          return {
+            fail: 'unusable',
+            capture,
+            retry: {
+              draft: composed.reply.trim(),
+              problem: retryProblem(wordProblem, undefined, input),
+            },
+          };
+        }
+      }
+      let katWalk = katWalkProblem(input, composed);
       const reopened = draftReopensClosed(input, capture, composed);
       if (!katWalk && reopened) katWalk = 'closed_again';
       // Length never costs the parent a reply. The first draft goes back once; a long
@@ -3370,7 +3453,8 @@ export async function speakFriend(
           judgedText: assembleFriendBody(text, input, options.link, options.trailer),
         };
       };
-      // A draft that fails the judge is not rewritten. The model is asked once
+      // A registration claim is rewritten here: the claim sentence comes out and
+      // the rest is judged again. Anything else the judge refuses is asked once
       // more; if that also fails, nothing is sent.
       const assembled = bubblesFor(prose);
       if (!assembled && input.step === 'find_show') {
@@ -3386,6 +3470,37 @@ export async function speakFriend(
       let sentProse = prose;
       let sentBubbles = assembled.bubbles;
       let sentText = assembled.judgedText;
+      if (!judged.ok && judged.reason === 'registration_claim') {
+        const cleaned = dropClaimSentences(prose);
+        const cleanedLeads = composed.groupLeads?.map((lead) => dropClaimSentences(lead));
+        const leadsChanged =
+          cleanedLeads != null &&
+          composed.groupLeads != null &&
+          cleanedLeads.some((lead, index) => lead !== (composed.groupLeads ?? [])[index]);
+        if ((cleaned.trim().length > 0 && cleaned.trim() !== prose.trim()) || leadsChanged) {
+          const priorReply = composed.reply;
+          const priorLeads = composed.groupLeads;
+          composed = {
+            ...composed,
+            reply: cleaned.trim().length > 0 ? cleaned : composed.reply,
+            ...(cleanedLeads ? { groupLeads: cleanedLeads } : {}),
+          };
+          const again = bubblesFor((cleaned.trim().length > 0 ? cleaned : prose).trim());
+          if (again) {
+            const rejudged = judgeFriendReply(again.judgedText, judgeInput, judgeOptions);
+            if (rejudged.ok) {
+              judged = rejudged;
+              sentProse = (cleaned.trim().length > 0 ? cleaned : prose).trim();
+              sentBubbles = again.bubbles;
+              sentText = again.judgedText;
+            } else {
+              composed = { ...composed, reply: priorReply, groupLeads: priorLeads };
+            }
+          } else {
+            composed = { ...composed, reply: priorReply, groupLeads: priorLeads };
+          }
+        }
+      }
       // Lit, the last draft of the turn. A count or topic miss (a name asked again after a
       // skip, no ask where the next step wants one) costs the parent the whole reply. Its
       // question sentences come out and the rest is judged without the count. A draft that
@@ -3468,6 +3583,17 @@ export async function speakFriend(
         };
       }
     } catch (err) {
+      // The place lookup ran out. One more compose answers without it.
+      // A caller that set its own budget (the opening turn) is already at that
+      // ceiling. Recovering the place would spend it twice. The 20s place
+      // lookup is the one that continues without the place.
+      if (
+        err instanceof FriendAttemptTimeout &&
+        placeInPlay(input) &&
+        options.attemptTimeoutMs == null
+      ) {
+        return attempt(prompt, { ...input, placeSkipped: true }, last);
+      }
       noteRefusal(
         {
           err: err instanceof Error ? err.name : 'unknown',
@@ -3708,8 +3834,9 @@ export function connectorJustClosed(capture: OnboardingCapture): boolean {
 
 /**
  * Lit walk. The model marks a reply that dropped their question, recited access,
- * ran long, or asked something they already closed. Length is also measured:
- * a bubble past two phone lines goes back. Dark, this is null.
+ * ran long, or asked something they already closed. A line over 160 characters
+ * is refused only when it cannot split into three bubbles of that length. Dark,
+ * this is null.
  */
 export function katWalkProblem(
   _input: FriendVoiceInput,
@@ -3729,8 +3856,22 @@ export function katWalkProblem(
   const bubbles = [...composed.reply.split(/\n+/u), ...(composed.groupLeads ?? [])]
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
-  if (bubbles.some((line) => line.length > KAT_BUBBLE_MAX)) return 'too_long';
+  if (bubbles.some((line) => !lineFitsInThree(line))) return 'too_long';
   return null;
+}
+
+/** A line over 160 characters that still splits into at most three bubbles of that length. */
+function lineFitsInThree(line: string): boolean {
+  if (line.length <= KAT_BUBBLE_MAX) return true;
+  const pieces = splitAtSentences(line, KAT_BUBBLE_MAX)
+    .split(/\n\n/u)
+    .map((piece) => piece.trim())
+    .filter((piece) => piece.length > 0);
+  return (
+    pieces.length > 0 &&
+    pieces.length <= 3 &&
+    pieces.every((piece) => piece.length <= KAT_BUBBLE_MAX)
+  );
 }
 
 /**
@@ -3742,6 +3883,20 @@ export function katWalkProblem(
 export function dropQuestionSentences(text: string): string {
   const kept = sentencesOf(text).filter((sentence) => !sentence.includes('?'));
   return kept.join(' ');
+}
+
+/** Drops a sentence that says the name they gave is not a name. */
+function dropNameRejections(text: string): string {
+  return sentencesOf(text)
+    .filter((sentence) => !replyRejectsGivenName(sentence))
+    .join(' ');
+}
+
+/** Drops a sentence that claims a registration Hale did not make. */
+function dropClaimSentences(text: string): string {
+  return sentencesOf(text)
+    .filter((sentence) => !REGISTRATION_CLAIM.test(sentence))
+    .join(' ');
 }
 
 export function splitAtSentences(text: string, max: number = KAT_BUBBLE_MAX): string {
@@ -3801,7 +3956,7 @@ export function retryProblem(
     case 'model_fields':
       return 'The reply left out a decision field. Fill asksCount, asksName, speaksAsParent, joinInProse, messageIsYes, messageOnlyName, and questionBeforeList. Write the reply again.';
     case 'argued_name': {
-      const name = input ? offeredKidName(input) : null;
+      const name = input ? (offeredKidName(input) ?? givenChildName(input)) : null;
       return name
         ? `Accept the name they gave (${name}), the first time, whatever it is. Put it in children. Say it back. Do not ask the city or the ages again. Never say it is not a name. Write the reply again.`
         : 'Accept the name they gave, the first time, whatever it is. Never say it is not a name. Write the reply again.';
@@ -3811,7 +3966,7 @@ export function retryProblem(
         ? 'You asked the city and the ages again after they gave a name. Say the name back and ask one thing you have not asked. Do not ask the city or the ages. Write the reply again.'
         : 'You acknowledged an answer and asked the same thing again. Move on. Write the reply again.';
     case 'expecting_age':
-      return 'They are expecting. Ask the due date or move on to newborn help. Do not ask how old the baby is. Write the reply again.';
+      return 'They are expecting, and that answers ages. One warm short line in your own words, then one question about what they are looking for: an older sibling, prenatal or new-baby classes, or nothing yet. Do not ask how old the baby is. Do not invent an age or a birth date. Write the reply again.';
     case 'zip_unreacted': {
       const town = input?.zipTown;
       const where = town ? `${town.city}${town.region ? `, ${town.region}` : ''}` : null;
@@ -4027,6 +4182,7 @@ function factsOnly(capture: OnboardingCapture): OnboardingCapture {
     parentRole: capture.parentRole,
     // VIL-721. What the kids do is a fact the parent stated, kept like their names.
     ...(capture.expecting === true ? { expecting: true } : {}),
+    ...(capture.dueDate ? { dueDate: capture.dueDate } : {}),
     ...(capture.activities !== undefined ? { activities: capture.activities } : {}),
     ...googleDeclineKept(capture),
   };
@@ -4144,9 +4300,10 @@ function groupBubbleInventions(
 
 /**
  * The model's bubble for each group, checked against that group's own lines.
- * A bubble that names a time, day, price, name or activity its group does not
- * hold (storytime's hour in the swim bubble) is dropped, and code writes
- * nothing in its place. Null when the model did not write one per group.
+ * A clean bubble is returned as written, including its line breaks. A bubble
+ * that names a time, day, price, name, activity, or registration its group does
+ * not hold keeps only the sentences that are clean. Nothing is written in place
+ * of a sentence that is not. Null when the model did not write one per group.
  */
 export function findShowGroupBubbles(
   leads: readonly string[] | null,
@@ -4157,7 +4314,16 @@ export function findShowGroupBubbles(
   return groups.map((group, index) => {
     const bubble = (leads[index] ?? '').trim();
     if (bubble.length === 0) return '';
-    return groupBubbleInventions(bubble, group, input).length > 0 ? '' : bubble;
+    const dirty =
+      groupBubbleInventions(bubble, group, input).length > 0 || REGISTRATION_CLAIM.test(bubble);
+    if (!dirty) return bubble;
+    return sentencesOf(bubble)
+      .filter(
+        (sentence) =>
+          !REGISTRATION_CLAIM.test(sentence) &&
+          groupBubbleInventions(sentence, group, input).length === 0,
+      )
+      .join(' ');
   });
 }
 
@@ -4185,9 +4351,10 @@ export async function friendVoiceSystem(
     | 'householdGroup'
     | 'coarseCodeAsked'
     | 'placeDeclined'
+    | 'placeLabel'
     | 'photo'
     | 'registrationOpening'
-  >,
+  > & { parentWords?: string },
   short: boolean,
 ) {
   const skill = short ? await loadOnboardingFriendShortSkill() : await loadOnboardingFriendSkill();
@@ -4225,6 +4392,13 @@ export async function friendVoiceSystem(
   // VIL-948. The name, the re-ask, the expecting parent and the ZIP reaction
   // ride only while the friend-read flag is on, so a dark turn keeps its bytes.
   const friendRead = firstTextFriendReadEnabled() ? await loadCronSkill('first-text-friend') : null;
+  // A name or an expecting answer only, and only while the friend-read skill is
+  // off. That skill already says this, so a lit turn keeps the system bytes its
+  // eval recorded. Every other turn keeps its system bytes too.
+  const namesExpecting =
+    !firstTextFriendReadEnabled() && namesExpectingSkillInPlay(input)
+      ? await loadCronSkill('onboarding-names-expecting')
+      : null;
   // VIL-943. Only the turn that already has the page's opening, so every other
   // onboarding turn (and its eval cache key) keeps today's skill bytes.
   const registration = input.registrationOpening
@@ -4243,6 +4417,7 @@ export async function friendVoiceSystem(
     threadV2,
     coldStartWeek,
     friendRead,
+    namesExpecting,
     registration,
   ].flatMap((part) => (part ? [part.instructions] : []));
   const extras = katWalk
@@ -4321,10 +4496,27 @@ function withoutAccessScript(text: string): string {
 }
 
 /** The parsed tool value as the composer hands it to speakFriend. */
+/** A model reply often carries the two characters `\` and `n` where a line break belongs. */
+function normalizeEscapedNewlines(text: string): string {
+  return text.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n');
+}
+
+function normalizeComposed<T extends { reply: string; groupLeads?: readonly string[] | null }>(
+  composed: T,
+): T {
+  return {
+    ...composed,
+    reply: normalizeEscapedNewlines(composed.reply),
+    ...(composed.groupLeads
+      ? { groupLeads: composed.groupLeads.map((lead) => normalizeEscapedNewlines(lead)) }
+      : {}),
+  };
+}
+
 function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
   return {
-    reply: value.reply,
-    groupLeads: value.groupLeads,
+    reply: normalizeEscapedNewlines(value.reply),
+    groupLeads: value.groupLeads?.map((lead) => normalizeEscapedNewlines(lead)) ?? value.groupLeads,
     capture: {
       postalCode: value.postalCode,
       city: value.city,
