@@ -152,6 +152,7 @@ export function RedesignHome({
     </section>
 
     <div className="visual-col">
+      <div className="visual-fit">
       <div className="visual" data-motion-scene="hero" aria-label={t("Example: a family calendar and a text with Hale.")}>
 
         <article className="cal">
@@ -197,9 +198,9 @@ export function RedesignHome({
             <div className="ev new" data-motion-step="2.5">
               <div className="d"><b>{t("SAT")}</b><span>17</span></div>
               <div>
-                <div className="t">{t("Playdate: story time + park")}</div>
-                <div className="m">Maya, Ava, Theo <i /> <span className="mono">{t("10:00 AM")}</span></div>
-                <div className="m who-row" data-motion-step="3.2"><span className="mini-av">J</span>{t("Jen driving")} <span className="tag">{t("Just added")}</span></div>
+                <div className="t">{t("Winter swim")}</div>
+                <div className="m">Leo <i /> <span className="mono">{t("10:00 AM")}</span></div>
+                <div className="m" data-motion-step="3.2">{t("Just signed up")}</div>
               </div>
             </div>
           </div>
@@ -244,6 +245,7 @@ export function RedesignHome({
           </div>
         </div>
 
+      </div>
       </div>
       <HomeMotion />
     </div>

@@ -117,6 +117,44 @@
   display: flex; align-items: center;
   padding: var(--s7) var(--s5);
 }
+/* The feature row is not line-clamped. On a short desktop the hero is
+   vertically centered into the fixed cookie card, which covers the bottom of
+   the subtitles. Lift it while that card is open. A stored choice
+   (data-consent) leaves the hero exactly as it was. Phones already stack. */
+@media (min-width: 641px) and (max-height: 920px) {
+  html:not([data-consent]) .rd .hero,
+  html.cookie-bar-showing .rd .hero,
+  html:has(.consent-banner.is-open) .rd .hero {
+    align-items: flex-start;
+  }
+}
+@media (min-width: 641px) and (max-height: 860px) {
+  html:not([data-consent]) .rd .hero,
+  html.cookie-bar-showing .rd .hero,
+  html:has(.consent-banner.is-open) .rd .hero {
+    padding-top: 0;
+  }
+  html:not([data-consent]) .rd .hero h1,
+  html.cookie-bar-showing .rd .hero h1,
+  html:has(.consent-banner.is-open) .rd .hero h1 {
+    margin-top: var(--s3);
+  }
+  html:not([data-consent]) .rd .hero .sub,
+  html.cookie-bar-showing .rd .hero .sub,
+  html:has(.consent-banner.is-open) .rd .hero .sub {
+    margin-top: var(--s3);
+  }
+  html:not([data-consent]) .rd .hero .cta-row,
+  html.cookie-bar-showing .rd .hero .cta-row,
+  html:has(.consent-banner.is-open) .rd .hero .cta-row {
+    margin-top: var(--s4);
+  }
+  html:not([data-consent]) .rd .hero .loop,
+  html.cookie-bar-showing .rd .hero .loop,
+  html:has(.consent-banner.is-open) .rd .hero .loop {
+    margin-top: var(--s3);
+  }
+}
 
 /* ───────── Live shore background (apps/site v4 hero, light theme, verbatim) ─────────
    Art:    .v4-hero-art    — assets/hale-shore-hero.webp, cover, center 32%
@@ -301,6 +339,8 @@
 /* ───────── Visual: calendar + phone ───────── */
 /* 588 = 6 cols. Calendar 332 + phone 280 − 24 overlap (= the calendar's own
    right padding, so the phone never covers calendar content). */
+/* Desktop: the wrapper is not a box, so the 588×600 art lays out exactly as before. */
+.rd .visual-fit { display: contents; }
 .rd .visual { position: relative; width: 588px; height: 600px; flex: none; text-align: left; }
 
 
@@ -437,7 +477,19 @@
   .rd .cta-row { margin-top: var(--s6); justify-content: center; }
   .rd .hero-pricing { display: inline-flex; }
   .rd .visual-col { margin-top: var(--s7); width: 100%; display: flex; justify-content: center; }
-  .rd .visual { zoom: calc(342 / 588); }   /* 342px wide, so a 390px screen keeps the art inside the 24px gutters */
+  /* zoom doubles and offsets text in Chromium when a child also has a transform
+     (the phone's translateY). Scale the same factor. The wrapper is the layout
+     box, 342px wide, so a 390px screen keeps the art inside the 24px gutters.
+     overflow-clip-margin lets the phone shadow paint without widening the page. */
+  .rd .visual-fit {
+    display: block;
+    flex: none;
+    width: calc(588px * 342 / 588);
+    height: calc(600px * 342 / 588);
+    overflow: clip;
+    overflow-clip-margin: 28px;
+  }
+  .rd .visual { transform: scale(calc(342 / 588)); transform-origin: top left; }
   /* below the artwork the four items sit on the canvas, so no glass plate is needed */
   .rd .loop {
     margin-top: var(--s7); width: 100%;
