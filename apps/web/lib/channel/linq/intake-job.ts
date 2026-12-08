@@ -13,6 +13,9 @@ export const linqIntakeTurnPayloadSchema = z.object({
   kind: z.literal('linq_intake'),
   event_id: z.string().min(1),
   received_at: z.string().datetime(),
+  // Set only for a prod-text-gate turn. The claim skips the job on every other
+  // deployment. Absent on a parent's turn and on a job queued before the tag.
+  gate_deployment_id: z.string().min(1).optional(),
 });
 
 export type LinqIntakeTurnJob = z.infer<typeof linqIntakeTurnPayloadSchema>;
@@ -32,4 +35,17 @@ export interface LinqIntakeEnqueue {
   eventId: string;
   receivedAt: string;
   singletonKey: string;
+  /** The candidate's `VERCEL_DEPLOYMENT_ID`, for a prod-text-gate turn only. */
+  gateDeploymentId?: string;
+}
+
+/** The queue payload. The deployment id is copied onto the job when the webhook
+ * named one, and left off otherwise so an older claim still parses the row. */
+export function linqIntakeTurnData(input: LinqIntakeEnqueue): LinqIntakeTurnJob {
+  return {
+    kind: 'linq_intake',
+    event_id: input.eventId,
+    received_at: input.receivedAt,
+    ...(input.gateDeploymentId ? { gate_deployment_id: input.gateDeploymentId } : {}),
+  };
 }

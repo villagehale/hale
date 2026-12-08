@@ -3,6 +3,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { mediaKindOf } from '~/lib/analytics/product';
 import { noteMessage } from '~/lib/analytics/product-hooks';
 import { isCanaryInbound } from '~/lib/channel/canary/config';
+import { gateDeploymentField, gateDeploymentUnset } from '~/lib/channel/canary/probe';
 import { persistableMedia } from '~/lib/channel/inbound-media';
 import {
   type CountedInbound,
@@ -74,6 +75,11 @@ export interface ChannelMessageReceivedJob {
    * before (the hold row alone).
    */
   opt_out_unread?: boolean;
+  /**
+   * Set only when `provider_message_id` is a prod-text-gate id and this process
+   * has `VERCEL_DEPLOYMENT_ID`. The claim query refuses the job everywhere else.
+   */
+  gate_deployment_id?: string;
 }
 
 export interface InboundRouteDeps {
@@ -553,6 +559,12 @@ async function queueRecordedInbound(
     database: deps.database,
   });
 
+  if (gateDeploymentUnset(inbound.providerId)) {
+    deps.log.error(
+      { channelMessageId, outcome: 'gate_deployment_unset' },
+      'inbound: prod gate canary queued without a deployment id',
+    );
+  }
   try {
     await deps.enqueue({
       family_id: owner.familyId,
@@ -564,6 +576,7 @@ async function queueRecordedInbound(
       // 1:1 thread (the router's `group_unknown`).
       in_group: inbound.isGroup,
       opt_out_unread: optOutUnread,
+      ...gateDeploymentField(inbound.providerId),
     });
   } catch (err) {
     // The ids an operator can act on, and nothing the parent typed (rule #1).

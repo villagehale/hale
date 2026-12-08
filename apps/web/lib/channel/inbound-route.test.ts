@@ -255,6 +255,47 @@ describe('routing', () => {
     expect(row?.replySource).toBeUndefined();
   });
 
+  it('tags a prod-gate handoff with this deployment and leaves a parent job untagged', async () => {
+    vi.stubEnv('VERCEL_DEPLOYMENT_ID', 'dpl_candidate');
+    const h = harness();
+    enrol(h.fake);
+    closeIntake(h.fake);
+
+    await routeInboundText(
+      h.deps,
+      inbound({ providerId: 'hale-prod-gate-11111111-1111-4111-8111-111111111111' }),
+    );
+    await routeInboundText(h.deps, inbound({ providerId: 'SM22222222222222222222222222222222' }));
+
+    expect(h.jobs[0]?.gate_deployment_id).toBe('dpl_candidate');
+    expect(h.jobs[1]).not.toHaveProperty('gate_deployment_id');
+    expect(h.jobs.map((job) => job.provider_message_id)).toEqual([
+      'hale-prod-gate-11111111-1111-4111-8111-111111111111',
+      'SM22222222222222222222222222222222',
+    ]);
+  });
+
+  it('leaves a prod-gate handoff untagged when this process has no deployment id', async () => {
+    vi.stubEnv('VERCEL_DEPLOYMENT_ID', ' ');
+    const h = harness();
+    enrol(h.fake);
+    closeIntake(h.fake);
+
+    const outcome = await routeInboundText(
+      h.deps,
+      inbound({ providerId: 'hale-prod-gate-22222222-2222-4222-8222-222222222222' }),
+    );
+
+    expect(outcome).toBe('handed_off');
+    expect(h.jobs[0]).not.toHaveProperty('gate_deployment_id');
+    expect(h.errors).toEqual([
+      [
+        expect.objectContaining({ outcome: 'gate_deployment_unset' }),
+        'inbound: prod gate canary queued without a deployment id',
+      ],
+    ]);
+  });
+
   it("stores the door's group bit on the inbound row and the job (VIL-463)", async () => {
     const h = harness();
     enrol(h.fake);

@@ -219,6 +219,35 @@ describe('reconcileUnhandedInbound', () => {
     expect(summary).toEqual({ scanned: 1, redriven: 1, failed: 0 });
   });
 
+  it('tags a prod-gate redrive with this deployment and leaves a parent redrive untagged', async () => {
+    vi.stubEnv('VERCEL_DEPLOYMENT_ID', 'dpl_candidate');
+    const jobs: ChannelMessageReceivedJob[] = [];
+    const h = deps(
+      [
+        row({
+          id: '33333333-3333-4333-8333-333333333331',
+          providerMessageId: 'hale-prod-gate-1',
+        }),
+        row({
+          id: '33333333-3333-4333-8333-333333333332',
+          providerMessageId: 'SM9',
+        }),
+      ],
+      async (job) => {
+        jobs.push(job);
+      },
+    );
+
+    try {
+      await reconcileUnhandedInbound(h.deps);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+
+    expect(jobs.map((job) => job.gate_deployment_id)).toEqual(['dpl_candidate', undefined]);
+    expect(jobs[1]).not.toHaveProperty('gate_deployment_id');
+  });
+
   it("passes the row's stored group bit along, and an unstored one as unknown (VIL-463)", async () => {
     const jobs: ChannelMessageReceivedJob[] = [];
     const h = deps(

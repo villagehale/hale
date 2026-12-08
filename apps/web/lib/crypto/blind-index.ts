@@ -36,6 +36,9 @@ const LINQ_HANDLE_BLIND_INDEX_INFO = 'hale-linq-handle-blind-index-v1';
 /** What an email-alert claim was about (an instant, an event ref or a message id). Its own
  * label: an instant is low-entropy, so an unkeyed digest of it is a lookup table. */
 const EMAIL_ALERT_ANCHOR_INFO = 'hale-email-alert-anchor-v1';
+/** A stored opt-out reading. Its own label: the input is the parent's words, and a
+ * phone or email hash must not be probeable against this table. */
+const OPT_OUT_READING_INFO = 'hale-opt-out-reading-v1';
 
 function loadKeyMaterial(): Buffer {
   const raw = process.env.APP_ENCRYPTION_KEY;
@@ -126,4 +129,13 @@ export function linqHandleBlindIndex(handleNormalized: string): string {
  */
 export function emailAlertAnchorIndex(anchor: string): string {
   return createHmac('sha256', blindIndexKey(EMAIL_ALERT_ANCHOR_INFO)).update(anchor).digest('hex');
+}
+
+/**
+ * Key for one stored opt-out reading. HMAC under a key derived from
+ * APP_ENCRYPTION_KEY, so a row is not an oracle for the words. A rotated key,
+ * and every row written before this salt, misses and the model reads the text again.
+ */
+export function optOutReadingIndex(material: string): string {
+  return createHmac('sha256', blindIndexKey(OPT_OUT_READING_INFO)).update(material).digest('hex');
 }

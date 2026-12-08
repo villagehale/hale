@@ -1,4 +1,5 @@
 import { schema } from '@hale/db';
+import { gateDeploymentIdFor, gateDeploymentUnset } from '~/lib/channel/canary/probe';
 import type { InboundRouteDeps } from '~/lib/channel/inbound-route';
 import { normalizePhoneE164 } from '~/lib/channels/phone';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
@@ -116,11 +117,20 @@ async function persistAndEnqueue(
     return json({ outcome: 'duplicate' });
   }
 
+  const providerMessageId = linqProviderMessageId(parsed);
+  const gateDeploymentId = gateDeploymentIdFor(providerMessageId);
+  if (gateDeploymentUnset(providerMessageId)) {
+    deps.log.error(
+      { outcome: 'gate_deployment_unset' },
+      'linq inbound: prod gate canary has no deployment id',
+    );
+  }
   const job: LinqIntakeEnqueue = {
     id: existing.id,
     eventId,
     receivedAt: now.toISOString(),
     singletonKey: linqIntakeSingletonKey(senderHash(parsed), eventId),
+    ...(gateDeploymentId ? { gateDeploymentId } : {}),
   };
   try {
     await deps.enqueueIntake(job);

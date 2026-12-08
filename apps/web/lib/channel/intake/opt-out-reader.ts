@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { type AgentClient, HAIKU_MODEL, type LaneConfig, pickLane } from '@hale/agent';
 import { z } from 'zod';
 import {
@@ -17,6 +17,7 @@ import {
 import { linqGroupLeaveEnabled } from '~/lib/channel/linq/config';
 import { readerConfirmationViolation } from '~/lib/channel/voice/crisis-check';
 import { loadCronSkill } from '~/lib/cron/skill';
+import { optOutReadingIndex } from '~/lib/crypto/blind-index';
 import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
 import { forceToolJson } from '~/lib/pipeline/structured';
 
@@ -367,13 +368,35 @@ function sha256(value: string): string {
 }
 
 /**
- * The durable and in-memory key for one reading. Same words, language, and region
- * are one read. The text is hashed; it is not the key.
+ * The in-memory key for one reading: process-local, never stored, so it needs no app
+ * key. A parent's text must still be read when APP_ENCRYPTION_KEY is missing; only the
+ * durable store then goes without (opt-out-store.ts catches that and asks the model).
+ */
+function optOutMemoryKey(input: Pick<OptOutReadInput, 'text' | 'language' | 'region'>): string {
+  return createHmac('sha256', MEMORY_KEY_SALT)
+    .update(
+      JSON.stringify([
+        input.text,
+        input.language,
+        input.region === undefined ? 'region-unset' : input.region,
+      ]),
+    )
+    .digest('hex');
+}
+
+/** A random salt for this process only. The in-memory key is never stored or compared across
+ * processes, so it is keyed without APP_ENCRYPTION_KEY. */
+const MEMORY_KEY_SALT = randomBytes(32);
+
+/**
+ * The durable key for one reading. Same words, language, and region
+ * are one read. The text is hashed under the app key; it is not the key. A row
+ * stored under the old unsalted digest does not match.
  */
 export function optOutReadingKey(
   input: Pick<OptOutReadInput, 'text' | 'language' | 'region'>,
 ): string {
-  return sha256(
+  return optOutReadingIndex(
     JSON.stringify([
       input.text,
       input.language,
@@ -426,7 +449,7 @@ export function readReplyOnce(
   input: OptOutReadInput,
 ): Promise<OptOutReading | null> {
   if (!reader || input.text.trim().length === 0) return Promise.resolve(null);
-  const key = optOutReadingKey(input);
+  const key = optOutMemoryKey(input);
   const hit = liveTextReads().get(key);
   if (hit) return hit.read;
   const read = reader.read(input);

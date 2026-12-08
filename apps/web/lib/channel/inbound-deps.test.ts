@@ -341,4 +341,23 @@ describe('sendLinqIntakeTurn', () => {
     expect(JSON.stringify(queue.sent)).not.toContain('+1');
     expect(JSON.stringify(queue.sent)).not.toContain('437555');
   });
+
+  it('copies the prod-gate deployment onto the intake payload', async () => {
+    const queue = fakeQueue();
+
+    await sendLinqIntakeTurn(queue, {
+      id: EVENT_ROW,
+      eventId: 'evt-gate',
+      receivedAt: '2026-12-04T12:00:00.000Z',
+      singletonKey: 'linq:blind',
+      gateDeploymentId: 'dpl_candidate',
+    });
+
+    expect(queue.sent[0]?.data).toEqual({
+      kind: 'linq_intake',
+      event_id: 'evt-gate',
+      received_at: '2026-12-04T12:00:00.000Z',
+      gate_deployment_id: 'dpl_candidate',
+    });
+  });
 });

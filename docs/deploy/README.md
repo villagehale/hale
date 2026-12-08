@@ -232,7 +232,11 @@ one synthetic text against **that** build gets a reply. The check is
 when the build starts and `vercel.deployment.ready` when it can take traffic.
 The workflow calls `GET /api/cron/prod-text-gate` on the deployment URL (not
 `app.villagehale.com`). That route posts one Linq-signed `CANARY` inbound from
-the synthetic probe number and kicks this deployment's drain.
+the synthetic probe number and kicks this deployment's drain. The canary's
+queue jobs are tagged with this deployment's id, and a drain on any other
+deployment leaves them. A parent's job is not tagged and is still claimed by
+whichever deployment reaches it. The poll is unchanged: a tagged canary this
+deployment never claims fails as `never_answered`.
 
 With `COACH_PATH_CANARY_ENABLED` exactly `true`, which is how production runs,
 the probe is a real coach turn: the coach calls the model, and the verdict is
