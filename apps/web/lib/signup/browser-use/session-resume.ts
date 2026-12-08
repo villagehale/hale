@@ -1,4 +1,4 @@
-import { BrowserUseApiError } from './client';
+import { BrowserUseApiError, type BrowserUseSecretBinding } from './client';
 import {
   ACTION_MODEL,
   type BrowserTracker,
@@ -40,6 +40,8 @@ export async function resumeSessionRun(
     text: string;
     maxCostUsd: number;
     outputSchema: Record<string, unknown>;
+    /** Credential aliases for the same account. Omitted when the run has none. */
+    secretBindings?: BrowserUseSecretBinding[];
   },
 ): Promise<{ ok: true; runId: string } | { ok: false; detail: 'run_cancelled' | 'timeout' }> {
   tracker.runAttempted = true;
@@ -52,6 +54,7 @@ export async function resumeSessionRun(
       keepAlive: CHECKOUT_KEEP_ALIVE_SECONDS,
       agentmail: false,
       maxCostUsd: input.maxCostUsd,
+      ...(input.secretBindings ? { secretBindings: input.secretBindings } : {}),
     });
     tracker.turnTaken = true;
     tracker.runId = run.id;

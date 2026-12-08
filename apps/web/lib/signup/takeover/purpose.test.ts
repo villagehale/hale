@@ -159,6 +159,7 @@ describe('the passkey detail belongs to the plan and assisted lanes', () => {
       'session_not_found',
       'price_change',
       'page_error',
+      'activation_link',
     ]);
   });
 

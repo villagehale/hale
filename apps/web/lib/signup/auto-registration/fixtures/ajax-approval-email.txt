@@ -1,0 +1,10 @@
+From: Town of Ajax <ajax@active.com>
+To: test.parent@example.com
+Subject: Account Request
+
+Your account request was received and is pending staff approval. This can take 24 business hours. Reference 482913.
+
+https://www.ajax.ca/recreation
+https://evil.example/approve?token=fixture-ajax-token
+
+There is no activation link in this message. The number above is fixture data, not a code to type.

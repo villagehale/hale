@@ -117,6 +117,7 @@ function factsOf(body: unknown): {
   verification_code: string | null;
   verification_channel: string | null;
   captcha_solved: boolean;
+  activation_opened?: boolean;
   site_terms?: string;
 } {
   const task = (body as { task: string }).task;
@@ -388,6 +389,9 @@ describe('browser use dry run', () => {
           order.push('read');
           return '000111';
         },
+        readActivationLink: async () => {
+          throw new Error('a typed code does not read an activation link');
+        },
       },
     );
     expect(order).toEqual(['pause', 'read']);
@@ -409,6 +413,147 @@ describe('browser use dry run', () => {
     expect(stopBeforeResume).toBe(false);
     expect(stops(requests)).toHaveLength(1);
     expect(JSON.stringify(result)).not.toContain('000111');
+  });
+
+  it('opens an activation link in the same session and does not type it', async () => {
+    const link = 'https://www.amilia.com/activate?id=fixture-dry-token';
+    const opened: string[] = [];
+    const { requests, run } = harness({
+      'POST /runs': [
+        { body: { id: RUN, sessionId: SESSION } },
+        { body: { id: RUN_2, sessionId: SESSION } },
+      ],
+      [`GET /runs/${RUN}/status`]: { body: { status: 'completed' } },
+      [`GET /runs/${RUN_2}/status`]: { body: { status: 'completed' } },
+      [`GET /runs/${RUN}/events`]: { body: readyEvents() },
+      [`GET /runs/${RUN_2}/events`]: { body: { events: [], nextAfter: null } },
+      [`GET /runs/${RUN}`]: {
+        body: {
+          id: RUN,
+          status: 'completed',
+          output: dryOutput({ outcome: 'awaiting_email_link', steps: ['Activation email'] }),
+        },
+      },
+      [`GET /runs/${RUN_2}`]: {
+        body: { id: RUN_2, status: 'completed', output: dryOutput({ steps: ['Signed in'] }) },
+      },
+      [`GET /browsers/${BROWSER}`]: { body: { id: BROWSER, cdpUrl: CDP, solveCaptchas: true } },
+      [`PATCH /browsers/${BROWSER}`]: { body: { status: 'stopped' } },
+      [`GET /sessions/${SESSION}/cost`]: { body: costBody('1.000000') },
+    });
+    const result = await run(
+      {},
+      {
+        readCode: async () => {
+          throw new Error('an activation link is not a typed code');
+        },
+        readActivationLink: async () => ({ status: 'link', url: link }),
+        openActivationLink: async ({ url, browserId }) => {
+          opened.push(`${browserId} ${url}`);
+          return 'opened';
+        },
+      },
+    );
+    expect(result.state).toBe('reached_payment');
+    expect(opened).toEqual([`${BROWSER} ${link}`]);
+    const sent = posts(requests);
+    expect(sent).toHaveLength(2);
+    expect(factsOf(sent[1]?.body).activation_opened).toBe(true);
+    expect(factsOf(sent[1]?.body).verification_code).toBeNull();
+    expect(JSON.stringify(sent[1]?.body)).not.toContain('fixture-dry-token');
+    expect(JSON.stringify(result)).not.toContain('fixture-dry-token');
+    const between = requests.findIndex((request) => request.path === `/api/v4/runs/${RUN_2}`);
+    expect(requests.slice(0, between).some((request) => request.method === 'PATCH')).toBe(false);
+  });
+
+  it('keeps the same browser for the parent when activation ends on a sign-in page', async () => {
+    const link = 'https://www.amilia.com/activate?id=fixture-dry-token';
+    const live = 'https://live.browser-use.com/s/fixture-live-view-token';
+    const { requests, run } = harness({
+      'POST /runs': [
+        { body: { id: RUN, sessionId: SESSION } },
+        { body: { id: RUN_2, sessionId: SESSION } },
+      ],
+      [`GET /runs/${RUN}/status`]: { body: { status: 'completed' } },
+      [`GET /runs/${RUN_2}/status`]: { body: { status: 'completed' } },
+      [`GET /runs/${RUN}/events`]: { body: readyEvents() },
+      [`GET /runs/${RUN_2}/events`]: { body: readyEvents() },
+      [`GET /runs/${RUN}`]: {
+        body: {
+          id: RUN,
+          status: 'completed',
+          output: dryOutput({ outcome: 'awaiting_email_link', steps: ['Activation email'] }),
+        },
+      },
+      [`GET /runs/${RUN_2}`]: {
+        body: {
+          id: RUN_2,
+          status: 'completed',
+          output: dryOutput({ outcome: 'needs_sign_in', steps: ['Sign-in page'] }),
+        },
+      },
+      [`GET /browsers/${BROWSER}`]: { body: { id: BROWSER, cdpUrl: CDP, solveCaptchas: true } },
+      [`PATCH /browsers/${BROWSER}`]: { body: { status: 'stopped' } },
+      [`GET /sessions/${SESSION}/cost`]: { body: costBody('1.000000') },
+    });
+    const result = await run(
+      {},
+      {
+        readActivationLink: async () => ({ status: 'link', url: link }),
+        openActivationLink: async () => 'opened',
+      },
+    );
+    expect(result).toMatchObject({
+      state: 'needs_sign_in',
+      detail: 'login_wall',
+      liveViewUrl: live,
+      sessionId: SESSION,
+    });
+    expect(stops(requests)).toHaveLength(0);
+    expect(JSON.stringify(result)).not.toContain('fixture-dry-token');
+    expect(factsOf(posts(requests)[1]?.body).activation_opened).toBe(true);
+  });
+
+  it('fails closed when no activation link arrives', async () => {
+    const opened: string[] = [];
+    const { requests, run } = harness(
+      baseRoutes(dryOutput({ outcome: 'awaiting_email_link', steps: ['Activation email'] })),
+    );
+    const result = await run(
+      {},
+      {
+        readActivationLink: async () => ({ status: 'none' }),
+        openActivationLink: async () => {
+          opened.push('opened');
+          return 'opened';
+        },
+      },
+    );
+    expect(result).toMatchObject({ state: 'error', detail: 'activation_link_timeout' });
+    expect(opened).toEqual([]);
+    expect(posts(requests)).toHaveLength(1);
+    expect(stops(requests)).toHaveLength(1);
+  });
+
+  it('does not open a link on another host', async () => {
+    const opened: string[] = [];
+    const { requests, run } = harness(
+      baseRoutes(dryOutput({ outcome: 'awaiting_email_link', steps: ['Activation email'] })),
+    );
+    const result = await run(
+      {},
+      {
+        readActivationLink: async () => ({ status: 'link', url: 'https://evil.example/activate' }),
+        openActivationLink: async () => {
+          opened.push('opened');
+          return 'opened';
+        },
+      },
+    );
+    expect(result).toMatchObject({ state: 'error', detail: 'activation_link_refused' });
+    expect(opened).toEqual([]);
+    expect(posts(requests)).toHaveLength(1);
+    expect(stops(requests)).toHaveLength(1);
   });
 
   it('keeps the browser when an SMS code never arrives', async () => {
@@ -771,7 +916,27 @@ describe('operator script', () => {
     expect(skill.instructions).toContain('checkbox');
     expect(skill.instructions).toContain('Never press pay');
     expect(skill.instructions).toContain('awaiting_email_code');
+    expect(skill.instructions).toContain('awaiting_email_link');
+    expect(skill.instructions).toContain('needs_sign_in');
+    expect(skill.instructions).toContain('only into a new-account password field');
+    expect(skill.instructions).not.toContain('Sign in to the same account');
     expect(skill.instructions).toContain('awaiting_sms_code');
     expect(skill.instructions).toContain('captcha_solved');
+  });
+
+  it('the signup skills keep the new-account password rule and hand a sign-in back', async () => {
+    const root = join(import.meta.dirname, '../../../../../packages/agent/skills');
+    for (const name of [
+      'browser-use-signup.md',
+      'browser-use-signup-fill.md',
+      'browser-use-plan-signup.md',
+    ]) {
+      const skill = await loadSkill(join(root, name));
+      expect(skill.instructions).toContain('activation_link');
+      expect(skill.instructions).toContain('new-account password field');
+      expect(skill.instructions).toContain('needs_login');
+      expect(skill.instructions).toContain('login_wall');
+      expect(skill.instructions).not.toContain('Sign in to the same account');
+    }
   });
 });

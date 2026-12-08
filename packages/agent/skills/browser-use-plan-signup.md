@@ -28,6 +28,7 @@ The facts for this plan are in the JSON block at the end, under "This registrati
 - Never type, choose, or confirm any card number, expiry date, security code, saved payment method, bank details or gift card. Never press pay, place order, submit payment or complete purchase.
 - Never type a password, a one-time code or a security answer by hand. If `credentials` lists aliases, type only those aliases into the matching fields (Browser Use fills the secret). Never write the secret itself.
 - When `email_code_alias` is set, use that secret as the verification code, or open it when it is a link. Do not ask the parent. If the site offers email or SMS, choose email.
+- When the site has sent an account-activation email and there is no code to type, stop with `needs_human` and detail `activation_link`. Do not open a link and do not create a second account. When `activation_opened` is true, that link was opened in this same browser, the one that created the account. If that account is already signed in, continue to the payment page. Do not type a password into a sign-in field. A password is typed only into a new-account password field. If the page asks for a sign-in, stop with `needs_login` and detail `login_wall`. Do not pay.
 - Create an account only when `account_create` is true, and only with those aliases. If the site rejects the password, stop with `needs_login` and detail `password_rejected`. Copy the site's rejection message and the password rule shown on the page into `password_rejection_message` and `password_rule`, exactly as shown. Do not invent a rule.
 - Fill a medical or allergy note only from the facts. An empty string means the parent said none. When the key is absent, stop with `needs_human` and detail `unexpected_field`. A photo release is still the parent's step.
 - Never add more than one session or more than one child. Never join a waitlist unless `join_waitlist` is true, in which case join only the named choice.
@@ -46,9 +47,9 @@ The facts for this plan are in the JSON block at the end, under "This registrati
   - `sold_out` — every choice is full or closed with no waitlist.
   - `options_mismatch` — the site's real starts or sessions are not what the parent asked for. Nothing was submitted.
   - `needs_login` — the site will not let you continue without a password, code or security answer. Use detail `password_rejected` when an account-create password was refused.
-  - `needs_human` — a captcha the solver did not finish, a verification code you do not have an alias for, a waiver you may not tick, an unknown required field, no session matching any choice, or a total higher than `max_price_cents`.
+  - `needs_human` — a captcha the solver did not finish, a verification code you do not have an alias for, an account-activation email, a waiver you may not tick, an unknown required field, no session matching any choice, or a total higher than `max_price_cents`.
   - `error` — the site failed or you could not continue for another reason.
-- `detail`: the closest of `none`, `captcha`, `verification_code`, `login_wall`, `password_rejected`, `waiting_room`, `timed_open`, `waiver`, `medical`, `unexpected_field`, `session_not_found`, `price_change`, `page_error`.
+- `detail`: the closest of `none`, `captcha`, `verification_code`, `activation_link`, `login_wall`, `password_rejected`, `waiting_room`, `timed_open`, `waiver`, `medical`, `unexpected_field`, `session_not_found`, `price_change`, `page_error`.
 - `choice_index`: for `reached_checkout`, the position in `choices` of the session in the cart, counting from 0 (rank 1 is 0). Otherwise null.
 - `checkout_url`: the address of the page you stopped on when `outcome` is `reached_checkout`, otherwise null.
 - `cart_total_cents`: the total shown in the cart in cents, including admin and membership fees, or null when none is shown.

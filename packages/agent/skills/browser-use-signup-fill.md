@@ -10,6 +10,7 @@ tools: []
 These lines replace the earlier limits about waivers, medical forms, and captchas.
 
 - When `email_code_alias` is set, use that secret as the verification code, or open it when it is a link. Do not ask the parent. If the site offers email or SMS, choose email.
+- When the site has sent an account-activation email and there is no code to type, stop with `needs_human` and detail `activation_link`. Do not open a link and do not create a second account. When `activation_opened` is true, that link was opened in this same browser, the one that created the account. If that account is already signed in, continue to the payment page. Do not type a password into a sign-in field. A password is typed only into a new-account password field. If the page asks for a sign-in, stop with `needs_login` and detail `login_wall`. Do not pay.
 - When `site_terms` is `accepted`, or `waiver_accepted` is true, check every terms, privacy, and conditions box on the page, including more than one. Do not stop and do not ask again. A liability waiver or photo release is ticked only when `waiver_accepted` is true. When `waiver_accepted` is false, do not tick a liability waiver and do not ask again. When neither key is present and the control is a liability waiver, stop with `needs_human` and detail `unexpected_field`.
 - Type `page_fields` into the controls they name. Do not ask again for a key that is present.
 - Type `credentials.username_alias` into User Name. Do not type the email into User Name when that alias is present.

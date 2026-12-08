@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { SignupPaymentWallet } from '../link/wallet';
 import type { SignupIdentity } from '../types';
 import { BrowserUseApiError, browserUseApi } from './client';
 import {
@@ -1211,6 +1212,155 @@ describe("a portal's profile is seeded with that portal's session only (VIL-825)
       expect(empty.loaded).toEqual({ cookies: [], opened: [], stored: [] });
     },
   );
+
+  it('opens an ActiveNet activation link in the same browser and does not pay', async () => {
+    const run2 = '8c3d4e5f-2a6b-4c7d-9e1f-0a1b2c3d4e5f';
+    const link =
+      'https://anc.ca.apm.activecommunities.com/toronto/ActiveNet_Login/NewAccountActivation?id=fixture-toronto-token';
+    const opened: string[] = [];
+    const { deps, requests } = setup({
+      ...happyRoutes(
+        summaryWith({ outcome: 'needs_human', detail: 'activation_link', checkout_url: null }),
+      ),
+      'POST /runs': [{ body: runCreated }, { body: { ...runCreated, id: run2 } }],
+      [`GET /runs/${run2}/status`]: { body: { status: 'completed' } },
+      [`GET /runs/${run2}/events`]: { body: { events: [], nextAfter: null, hasMore: false } },
+      [`GET /runs/${run2}`]: { body: { ...checkoutSummary, id: run2 } },
+    });
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const wallet = {
+      kind: 'stripe_link_agent_wallet',
+      approvalWindowMinutes: 5,
+      api: new Proxy(
+        {},
+        {
+          get: () => () => {
+            throw new Error('paid');
+          },
+        },
+      ),
+    } as SignupPaymentWallet;
+    const result = await runBrowserUseSignup(
+      input({
+        payment: wallet,
+        readActivationLink: async () => ({ status: 'link', url: link }),
+      }),
+      {
+        ...deps,
+        openActivationLink: async ({ url, browserId }) => {
+          opened.push(`${browserId} ${url}`);
+          return 'opened';
+        },
+      },
+    );
+    expect(result).toMatchObject({ outcome: 'reached_checkout', detail: 'none' });
+    expect(opened).toEqual([`040b64a4-e01c-4b87-8179-44f5bc9093fe ${link}`]);
+    const sent = requests.filter(
+      (request) => request.method === 'POST' && request.path === '/api/v4/runs',
+    );
+    expect(sent).toHaveLength(2);
+    expect(sent[1]?.body).toMatchObject({ sessionId: runCreated.sessionId });
+    expect(JSON.stringify(sent[1]?.body)).not.toContain('browserSettings');
+    const task = (sent[1]?.body as { task: string }).task;
+    expect(task).toContain('"activation_opened": true');
+    expect(task).not.toContain('fixture-toronto-token');
+    expect(JSON.stringify(sent)).not.toContain('fixture-toronto-token');
+    expect(JSON.stringify(result)).not.toContain('fixture-toronto-token');
+    expect(
+      [info, warn]
+        .flatMap((spy) => spy.mock.calls.flat())
+        .map(String)
+        .join(' '),
+    ).not.toContain('fixture-toronto-token');
+  });
+
+  it('stops when no activation link arrives and does not open one', async () => {
+    const opened: string[] = [];
+    const { deps, requests } = setup(
+      happyRoutes(
+        summaryWith({ outcome: 'needs_human', detail: 'activation_link', checkout_url: null }),
+      ),
+    );
+    const result = await runBrowserUseSignup(
+      input({ readActivationLink: async () => ({ status: 'none' }) }),
+      {
+        ...deps,
+        openActivationLink: async () => {
+          opened.push('opened');
+          return 'opened';
+        },
+      },
+    );
+    expect(result).toMatchObject({ outcome: 'error', detail: 'activation_link_timeout' });
+    expect(opened).toEqual([]);
+    expect(
+      requests.filter((request) => request.method === 'POST' && request.path === '/api/v4/runs'),
+    ).toHaveLength(1);
+  });
+
+  it('hands the parent the same browser when activation leaves a sign-in page', async () => {
+    const run2 = '9d4e5f60-3b7c-4d8e-a012-1b2c3d4e5f60';
+    const link =
+      'https://anc.ca.apm.activecommunities.com/toronto/ActiveNet_Login/NewAccountActivation?id=fixture-toronto-token';
+    const { deps, requests } = setup({
+      ...happyRoutes(
+        summaryWith({ outcome: 'needs_human', detail: 'activation_link', checkout_url: null }),
+      ),
+      'POST /runs': [{ body: runCreated }, { body: { ...runCreated, id: run2 } }],
+      [`GET /runs/${run2}/status`]: { body: { status: 'completed' } },
+      [`GET /runs/${run2}/events`]: { body: eventsReady },
+      [`GET /runs/${run2}`]: {
+        body: {
+          ...checkoutSummary,
+          id: run2,
+          output: {
+            ...checkoutSummary.output,
+            outcome: 'needs_login',
+            detail: 'login_wall',
+            checkout_url: null,
+            cart_total_cents: null,
+          },
+        },
+      },
+    });
+    const wallet = {
+      kind: 'stripe_link_agent_wallet',
+      approvalWindowMinutes: 5,
+      api: new Proxy(
+        {},
+        {
+          get: () => () => {
+            throw new Error('paid');
+          },
+        },
+      ),
+    } as SignupPaymentWallet;
+    const result = await runBrowserUseSignup(
+      input({
+        payment: wallet,
+        readActivationLink: async () => ({ status: 'link', url: link }),
+      }),
+      {
+        ...deps,
+        openActivationLink: async ({ browserId }) => {
+          expect(browserId).toBe('040b64a4-e01c-4b87-8179-44f5bc9093fe');
+          return 'opened';
+        },
+      },
+    );
+    expect(result).toMatchObject({
+      outcome: 'needs_login',
+      detail: 'login_wall',
+      liveViewUrl: 'https://live.browser-use.com/s/fixture-live-view-token',
+    });
+    expect(JSON.stringify(result)).not.toContain('fixture-toronto-token');
+    expect(
+      requests.some(
+        (request) => request.method === 'PATCH' && request.path.includes('/browsers/040b64a4'),
+      ),
+    ).toBe(false);
+  });
 });
 
 describe('a start written by the site is not given to the acting agent (VIL-825)', () => {

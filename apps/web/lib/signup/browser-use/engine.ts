@@ -1,5 +1,11 @@
 import { presentUntrusted } from '@hale/agent';
 import { isEnabled } from '@hale/flags';
+import type { ActivationLinkRead } from '../auto-registration/activation-link';
+import { withoutActivationLink } from '../auto-registration/activation-link';
+import {
+  type ActivationOpen,
+  openResolvedActivationLink,
+} from '../auto-registration/activation-open';
 import { emptyCaptcha, noteCaptcha } from '../auto-registration/captcha';
 import type { ShareableSignupField } from '../consent';
 import {
@@ -124,7 +130,15 @@ export type BrowserUseEngineDetail =
   | 'link_api_error'
   /** The browser said its captcha solver is off. The run was not let go on. */
   | 'captcha_solver'
-  | 'api_error';
+  | 'api_error'
+  /** No activation link could be read from the family's mailbox. */
+  | 'activation_link_unread'
+  /** The mailbox had no allowed activation link before the wait ended. */
+  | 'activation_link_timeout'
+  /** A link arrived on a host this run does not open. */
+  | 'activation_link_refused'
+  /** The allowed link was not opened in this browser. */
+  | 'activation_link_unopened';
 
 export interface BrowserUseSignupInput {
   /** Opaque id that labels the Browser Use profile. Never a name. */
@@ -172,6 +186,13 @@ export interface BrowserUseSignupInput {
   emailCode?: string | null;
   /** The parent's yes covers the site's terms and privacy checkboxes. */
   siteTermsAccepted?: boolean;
+  /**
+   * One look in the family's signup mailbox. The engine polls it. Absent: an
+   * activation email cannot be opened, and the run stops.
+   */
+  readActivationLink?: () => Promise<ActivationLinkRead>;
+  /** Set only on the follow-up task, after this browser opened the link. */
+  activationOpened?: boolean;
 }
 
 /** The agent's outcomes plus the two that only the payment step reaches. */
@@ -240,6 +261,12 @@ export interface BrowserUseEngineDeps {
    * dry-run sets `leave_on` and does not send `solveCaptchas: false`.
    */
   captchaSolver?: 'leave_on';
+  /** Opens an already-allowed activation link. Unset uses the run's own browser. */
+  openActivationLink?: (input: {
+    url: string;
+    providerHost: string;
+    browserId: string;
+  }) => Promise<ActivationOpen>;
 }
 
 export function failure(
@@ -280,6 +307,7 @@ export function signupFacts(
     | 'askedStart'
     | 'emailCode'
     | 'siteTermsAccepted'
+    | 'activationOpened'
   >,
 ): Record<string, unknown> {
   const grant = new Set<string>(input.fieldsAllowed);
@@ -348,6 +376,7 @@ export function signupFacts(
     credentials: input.credentials ? credentialFactAliases(Boolean(input.credentials.totp)) : null,
     account_create: input.accountCreate === true && providerAccountCreateEnabled(),
     ...(input.emailCode ? { email_code_alias: PROVIDER_EMAIL_CODE_ALIAS } : {}),
+    ...(input.activationOpened ? { activation_opened: true } : {}),
     join_waitlist: input.joinWaitlist === true,
     // It can be a site option's own words, and no skill reads it.
     ...(browserUseSignupHardeningEnabled() ? {} : { asked_start: input.askedStart ?? null }),
@@ -845,6 +874,52 @@ export async function runBrowserUseSignup(
   return settleBrowser(deps, result, tracker);
 }
 
+/**
+ * Opens the activation link in this browser, then continues the same session.
+ * session-resume imports this module, so the resume is loaded from here.
+ * The link is not written into the task.
+ */
+async function followActivationLink(
+  input: BrowserUseSignupInput,
+  deps: BrowserUseEngineDeps,
+  tracker: BrowserTracker,
+  sessionId: string | null,
+): Promise<
+  { ok: true; url: string; runId: string } | { ok: false; detail: BrowserUseEngineDetail }
+> {
+  const providerHost = new URL(input.registrationUrl).hostname;
+  const opened = await openResolvedActivationLink({
+    ...(input.readActivationLink ? { read: input.readActivationLink } : {}),
+    providerHost,
+    browserId: tracker.browserId,
+    sleep: deps.sleep,
+    now: deps.now,
+    ...(deps.openActivationLink ? { open: deps.openActivationLink } : {}),
+    getCdpUrl: async (browserId) => (await deps.api.getBrowser(browserId)).cdpUrl ?? null,
+  });
+  if (!opened.ok) return opened;
+  if (!sessionId) return { ok: false, detail: 'activation_link_unopened' };
+  const { resumeSessionRun } = await import('./session-resume');
+  const task = taskWithFacts(
+    `${await withControl(deps, await deps.loadTask(SIGNUP_SKILL))}\n\n${await deps.loadTask(FILL_SKILL)}`,
+    signupFacts({ ...input, activationOpened: true }),
+  );
+  const bindings = secretBindingsFor(input);
+  const resumed = await resumeSessionRun(
+    deps,
+    { ...tracker, runAttempted: true, turnTaken: true },
+    {
+      sessionId,
+      text: task,
+      maxCostUsd: SIGNUP_RUN_MAX_COST_USD,
+      outputSchema: BROWSER_USE_SIGNUP_OUTPUT_SCHEMA,
+      ...(bindings ? { secretBindings: bindings } : {}),
+    },
+  );
+  if (!resumed.ok) return { ok: false, detail: resumed.detail };
+  return { ok: true, url: opened.url, runId: resumed.runId };
+}
+
 async function driveSignup(
   input: BrowserUseSignupInput,
   deps: BrowserUseEngineDeps,
@@ -852,6 +927,11 @@ async function driveSignup(
 ): Promise<BrowserUseSignupResult> {
   let runId: string | null = null;
   let sessionId: string | null = null;
+  let ids: { runId: string | null; sessionId: string | null; costUsd: string | null } = {
+    runId: null,
+    sessionId: null,
+    costUsd: null,
+  };
   try {
     const profile = await ensureProfile(input, deps);
     if (!profile.ok) return failure(profile.outcome, profile.detail);
@@ -882,17 +962,47 @@ async function driveSignup(
     const waited = await waitForRun(deps, run.id, tracker);
     if (waited.kind === 'timeout') return failure('error', 'timeout', { runId, sessionId });
     const summary = await deps.api.getRun(run.id);
-    const ids = { runId, sessionId: summary.sessionId || sessionId, costUsd: summary.totalCostUsd };
+    ids = { runId, sessionId: summary.sessionId || sessionId, costUsd: summary.totalCostUsd };
     if (ids.sessionId) tracker.sessionId = ids.sessionId;
     if (waited.status === 'failed') return failure('error', 'run_failed', ids);
     if (waited.status === 'cancelled') return failure('error', 'run_cancelled', ids);
 
-    const output = parseSignupOutput(summary.output);
+    let output = parseSignupOutput(summary.output);
     if (!output) return failure('error', 'unreadable_output', ids);
     // Code limit: stop before any payment > $0, even if a payment flag were on.
     if (output.payment_details_entered) return failure('error', 'payment_boundary', ids);
 
-    const live = waited.liveViewUrl;
+    let live = waited.liveViewUrl;
+    let activationFollowed = false;
+    let openedLink: string | null = null;
+    if (output.outcome === 'needs_human' && output.detail === 'activation_link') {
+      const followed = await followActivationLink(input, deps, tracker, ids.sessionId);
+      if (!followed.ok) return failure('error', followed.detail, ids);
+      runId = followed.runId;
+      const nextWait = await waitForRun(deps, followed.runId, tracker);
+      if (nextWait.kind === 'timeout') {
+        return failure('error', 'timeout', { runId: followed.runId, sessionId: ids.sessionId });
+      }
+      const nextSummary = await deps.api.getRun(followed.runId);
+      ids = {
+        runId: followed.runId,
+        sessionId: nextSummary.sessionId || ids.sessionId,
+        costUsd: sumCost(ids.costUsd, nextSummary.totalCostUsd),
+      };
+      if (ids.sessionId) tracker.sessionId = ids.sessionId;
+      if (nextWait.status === 'failed') return failure('error', 'run_failed', ids);
+      if (nextWait.status === 'cancelled') return failure('error', 'run_cancelled', ids);
+      const next = parseSignupOutput(nextSummary.output);
+      if (!next) return failure('error', 'unreadable_output', ids);
+      if (next.payment_details_entered) return failure('error', 'payment_boundary', ids);
+      if (next.outcome === 'needs_human' && next.detail === 'activation_link') {
+        return failure('error', 'activation_link_timeout', ids);
+      }
+      output = next;
+      live = nextWait.liveViewUrl ?? live;
+      activationFollowed = true;
+      openedLink = followed.url;
+    }
     if (output.outcome === 'rush') {
       return { ...failure('rush', output.detail, ids), opensAt: output.opens_at };
     }
@@ -913,12 +1023,17 @@ async function driveSignup(
       const checkout: BrowserUseSignupResult = {
         ...failure(output.outcome, output.detail, ids),
         liveViewUrl: live,
-        checkoutUrl: sameProviderHttpsUrl(output.checkout_url, input.registrationUrl),
+        checkoutUrl: withoutActivationLink(
+          sameProviderHttpsUrl(output.checkout_url, input.registrationUrl),
+          openedLink ?? '',
+        ),
         holdExpiresAt: new Date(deps.now().getTime() + holdMinutes * 60_000),
         cartTotalCents: total,
       };
       // No approval is bound to a one-shot run, and its card hosts are the page's own words.
-      if (!input.payment || browserUseSignupHardeningEnabled()) return checkout;
+      // An activation follow stops on the payment page. It does not pay.
+      if (activationFollowed || !input.payment || browserUseSignupHardeningEnabled())
+        return checkout;
       return await payAtCheckout(input, deps, input.payment, checkout, tracker, {
         total,
         currency: output.cart_currency,

@@ -45,6 +45,8 @@ export const BROWSER_USE_SIGNUP_DETAILS = [
   'session_not_found',
   'price_change',
   'page_error',
+  /** The site sent an account-activation email. Hale opens that link; the agent does not. */
+  'activation_link',
 ] as const;
 
 export type BrowserUseSignupDetail = (typeof BROWSER_USE_SIGNUP_DETAILS)[number];

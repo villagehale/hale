@@ -23,6 +23,8 @@ The facts include `registration_url` and `fields`. Each field has `kind` (`text`
 
 If the site asks for a code sent by email, stop and return `awaiting_email_code`. If it asks for a code sent by text message, stop and return `awaiting_sms_code`. Do not invent a code. When `verification_code` is present, type that value into the code field it names and continue the same registration.
 
+If the site sends an account-activation email and there is no code to type, stop and return `awaiting_email_link`. Do not open a link and do not create a second account. When `activation_opened` is true, that link was opened in this same browser, the one that created the account. If that account is already signed in, continue to the payment page. Type `account_password` only into a new-account password field. If the page asks you to sign in, stop and return `needs_sign_in`. Do not type the password. Do not pay.
+
 ## Captcha
 
 Do not click, refresh, or dismiss a captcha. The browser's own solver handles it. Wait. If you still cannot continue, return `error` with detail `captcha`. When `captcha_solved` is true, the solver has finished; continue the registration and do not click the captcha.
@@ -47,7 +49,7 @@ Do not click, refresh, or dismiss a captcha. The browser's own solver handles it
 
 Return one JSON object:
 
-- `outcome`: `reached_payment`, `awaiting_email_code`, `awaiting_sms_code`, `missing_field`, or `error`.
+- `outcome`: `reached_payment`, `awaiting_email_code`, `awaiting_sms_code`, `awaiting_email_link`, `needs_sign_in`, `missing_field`, or `error`.
 - `detail`: the missing field name, `captcha`, or null.
 - `page_url`: the page you stopped on, or null.
 - `payment_details_entered`: false. True only if a payment field was filled, which must not happen.

@@ -1,3 +1,10 @@
+import {
+  activationSenderTrusted,
+  extractActivationLink,
+  isActiveNetProviderHost,
+  normalizeHost,
+} from './activation-link';
+
 /** Gmail read scope already granted by the Gmail connector. No new scope. */
 export const GMAIL_READONLY_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
 
@@ -16,11 +23,7 @@ export function chooseVerifyChannel(offered: { email: boolean; sms: boolean }):
 }
 
 export function providerMailDomain(providerHost: string): string {
-  return providerHost
-    .trim()
-    .toLowerCase()
-    .replace(/\.$/, '')
-    .replace(/^www\./, '');
+  return normalizeHost(providerHost);
 }
 
 /**
@@ -44,6 +47,26 @@ function hostMatches(hostname: string, domain: string): boolean {
 }
 
 /**
+ * Vendor mail for an ActiveNet city, searched in the whole mailbox. The typed-code
+ * search stays {@link verificationSearch}. Nothing here sends mail.
+ */
+export function activationMailSearch(input: {
+  providerHost: string;
+  since: Date;
+  accountEmail?: string | null;
+}): { q: string; maxResults: number } | null {
+  const city = providerMailDomain(input.providerHost);
+  if (!city || !isActiveNetProviderHost(city)) return null;
+  const from = ['active.com', 'activenetwork.com', 'activecommunities.com', city]
+    .map((domain) => `from:${domain}`)
+    .join(' OR ');
+  const unix = Math.floor(input.since.getTime() / 1000);
+  const account = input.accountEmail?.trim().toLowerCase() ?? '';
+  const to = account.length > 0 ? ` to:${account}` : '';
+  return { q: `in:anywhere (${from}) after:${unix}${to}`, maxResults: 5 };
+}
+
+/**
  * A code or a link from that provider's message. A message from anywhere else
  * is ignored. The body is not returned.
  */
@@ -52,7 +75,17 @@ export function readVerification(
   providerHost: string,
 ): VerificationHit | null {
   const domain = providerMailDomain(providerHost);
-  if (!domain || !message.from.toLowerCase().includes(domain)) return null;
+  if (!domain) return null;
+  if (isActiveNetProviderHost(domain)) return readActiveNetVerification(message, domain);
+  return readHostVerification(message, domain);
+}
+
+/** The typed-code path. A link is returned only when it is already on this host. */
+function readHostVerification(
+  message: { from: string; body: string },
+  domain: string,
+): VerificationHit | null {
+  if (!message.from.toLowerCase().includes(domain)) return null;
   const link = message.body.match(/https:\/\/[^\s<>"']+/i);
   if (link) {
     try {
@@ -67,4 +100,24 @@ export function readVerification(
   const code = message.body.match(/\b(\d{4,8})\b/);
   if (code?.[1]) return { kind: 'code', value: code[1] };
   return null;
+}
+
+/**
+ * ActiveNet mail from the city host keeps the typed-code path. Mail from the
+ * vendor is an activation link or nothing: a staff-approval note has no link
+ * to open, and its digits are not a code.
+ */
+function readActiveNetVerification(
+  message: { from: string; body: string },
+  domain: string,
+): VerificationHit | null {
+  const fromCity = message.from.toLowerCase().includes(domain);
+  const fromVendor = activationSenderTrusted(message.from, domain);
+  if (!fromCity && !fromVendor) return null;
+  if (fromCity) {
+    const hostHit = readHostVerification(message, domain);
+    if (hostHit) return hostHit;
+  }
+  const link = extractActivationLink(message.body, domain);
+  return link ? { kind: 'link', value: link } : null;
 }

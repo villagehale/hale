@@ -30,7 +30,10 @@ import { answerParkedAuto } from './auto-registration/answer';
 import { prepareAutoFill } from './auto-registration/fill';
 import { autoRegistrationEngineInput } from './auto-registration/flag';
 import { freshAutoRun } from './auto-registration/flow';
-import { readFamilyGmailVerification } from './auto-registration/gmail-inbox';
+import {
+  probeFamilyActivationLink,
+  readFamilyGmailVerification,
+} from './auto-registration/gmail-inbox';
 import { defaultAskClient, writeAccountLink, writeFieldAsk } from './auto-registration/parent-ask';
 import {
   type ParkedOffer,
@@ -2100,6 +2103,14 @@ async function runBrowserUseBranch(
       accountCreate: engine.accountCreate,
       ...(ctx.paymentForcedOff ? { siteTermsAccepted: true } : {}),
       ...(emailCode ? { emailCode } : {}),
+      readActivationLink: () =>
+        probeFamilyActivationLink(database, {
+          familyId: input.familyId,
+          parentUserId: input.parentUserId,
+          providerHost: ctx.providerHost,
+          now: input.now,
+          accountEmail: ctx.identity.parentEmail,
+        }),
     });
   let result: BrowserUseSignupResult;
   try {
