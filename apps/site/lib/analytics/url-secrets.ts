@@ -1,4 +1,4 @@
-import { CHECKOUT_PROOF_PARAM, CHECKOUT_REF_PARAM } from '@hale/types';
+import { CHECKOUT_PROOF_PARAM, CHECKOUT_REF_PARAM, isPartnerSourceCode } from '@hale/types';
 import type { CaptureResult } from 'posthog-js';
 import { SOURCE_CODE_STORAGE_KEY } from './source-code';
 
@@ -40,10 +40,25 @@ const JOIN_TAG = '(join(?:-|%2D))[0-9a-f]{32}';
 const HAS_JOIN_TAG = new RegExp(JOIN_TAG, 'i');
 const EVERY_JOIN_TAG = new RegExp(JOIN_TAG, 'gi');
 
+/**
+ * `code` is an OAuth secret and also the partner flip-pack's source param.
+ * It is not a secret only when every value, folded to lowercase, is a partner
+ * code in `SOURCE_VENUES`. A short authorization code still is.
+ */
+function paramIsSecret(name: string, params: URLSearchParams): boolean {
+  const values = params.getAll(name);
+  if (values.length === 0) return false;
+  if (name !== 'code') return true;
+  return values.some((value) => !isPartnerSourceCode(value.toLowerCase()));
+}
+
 /** True when a query string or hash (with or without its leading `?` or `#`) holds a secret. */
 export function hasSecretQuery(search: string): boolean {
   const params = new URLSearchParams(search.replace(/^[?#]/, ''));
-  return SECRET_PARAMS.some((name) => params.has(name)) || HAS_JOIN_TAG.test(params.toString());
+  return (
+    SECRET_PARAMS.some((name) => paramIsSecret(name, params)) ||
+    HAS_JOIN_TAG.test(params.toString())
+  );
 }
 
 /**
@@ -76,7 +91,7 @@ export function pageHoldsSecret(): boolean {
 /** What PostHog refuses to load on: every secret, and the clean success address. */
 export function hasPosthogSecretQuery(search: string): boolean {
   const params = new URLSearchParams(search.replace(/^[?#]/, ''));
-  return POSTHOG_SECRET_PARAMS.some((name) => params.has(name));
+  return POSTHOG_SECRET_PARAMS.some((name) => paramIsSecret(name, params));
 }
 
 function redact<T>(value: T): T {

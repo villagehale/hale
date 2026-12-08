@@ -49,7 +49,7 @@ describe('placeFromVenue', () => {
   });
 
   it('seeds nothing for a newsletter or referral code', () => {
-    for (const code of ['eemf', 'nicole', 'internal']) {
+    for (const code of ['eemf', 'nicole', 'internal', 'familyfun', 'cr02']) {
       expect(placeFromVenue(venueForCode(code) ?? {})).toBeNull();
     }
   });

@@ -114,6 +114,34 @@ describe('a secret in the URL never reaches PostHog on the marketing site', () =
     expect(hasSecretQuery('?session_id=0')).toBe(true);
   });
 
+  it.each(['/?s=CR02', '/?code=eemf', '/?code=nicole', '/?code=familyfun', '/?code=CR02'])(
+    'loads PostHog on %s',
+    async (path) => {
+      await bootAt(path);
+      expect(requests.some((r) => r.includes('/flags') || r.includes('/config'))).toBe(true);
+    },
+  );
+
+  it.each([
+    [20, 'a1b2c3d4e5f6g7h8i9j0'],
+    [36, 'a1b2c3d4e5f6'.repeat(3)],
+  ] as const)('does not load PostHog on a %s-character ?code=', async (length, code) => {
+    expect(code).toHaveLength(length);
+    await bootAt(`/?code=${code}`);
+    expect(requests).toEqual([]);
+  });
+
+  it.each(['constructor', '__proto__'])('does not load PostHog on ?code=%s', async (code) => {
+    await bootAt(`/?code=${code}`);
+    expect(requests).toEqual([]);
+  });
+
+  it('does not load PostHog on an OAuth-style ?code=', async () => {
+    const oauth = '4/0AeaYSHauthorizationcodevalue-longer-than-a-partner-code';
+    await bootAt(`/?code=${encodeURIComponent(oauth)}`);
+    expect(requests).toEqual([]);
+  });
+
   it('PostHog does not load on a co-parent join link, nor on the page reached from a key', async () => {
     const join = `/text?s=join-${'0a'.repeat(16)}`;
     await bootAt(join);
@@ -153,7 +181,9 @@ describe('a secret in the URL never reaches PostHog on the marketing site', () =
       encoded: '%3Fsession_id%3D[redacted]',
       source: 'https://villagehale.com/?source_code=ig1&type=card',
     });
-    expect(out?.$set_once).toEqual({ $initial_current_url: '/checkout/success?session_id=[redacted]' });
+    expect(out?.$set_once).toEqual({
+      $initial_current_url: '/checkout/success?session_id=[redacted]',
+    });
     expect(redactSecretEvent(null)).toBeNull();
   });
 });
